@@ -1,0 +1,7 @@
+/target
+node_modules/
+dist/
+.study/
+*.cany/
+.DS_Store
+src-tauri/gen/
