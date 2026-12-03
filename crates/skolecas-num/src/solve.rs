@@ -413,15 +413,29 @@ fn stationary_point(f: &dyn Fn(f64) -> f64, x: f64, x0: f64, x1: f64) -> Option<
     s.is_finite().then_some(s)
 }
 
-/// Lokale ekstremalpunkter `(x, y, type)` i det indre av `[a, b]`, sortert etter `x`.
+/// Ekstremalpunktene i et intervall.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Extrema {
+    /// `(x, y, type)`, sortert etter `x`.
+    pub points: Vec<(f64, f64, Kind)>,
+    /// `false` når funksjonen svinger tettere enn søket kan se, så det kan mangle punkter.
+    pub complete: bool,
+}
+
+/// Lokale ekstremalpunkter `(x, y, type)` i det indre av `[a, b]`. Se [`extrema_checked`].
+pub fn extrema(expr: &Expr, var: &str, env: &dyn Env, a: f64, b: f64) -> Vec<(f64, f64, Kind)> {
+    extrema_checked(expr, var, env, a, b).points
+}
+
+/// Lokale ekstremalpunkter i det indre av `[a, b]`, sortert etter `x`, og om søket kunne se alle.
 ///
 /// Endepunkter (også kanten av definisjonsmengden), poler, sprang og flate platåer regnes ikke med.
-pub fn extrema(expr: &Expr, var: &str, env: &dyn Env, a: f64, b: f64) -> Vec<(f64, f64, Kind)> {
+pub fn extrema_checked(expr: &Expr, var: &str, env: &dyn Env, a: f64, b: f64) -> Extrema {
     if !valid_interval(a, b) {
-        return Vec::new();
+        return Extrema { points: Vec::new(), complete: true };
     }
     let f = |x: f64| eval_at(expr, var, env, x);
-    let Scan { xs, ys, .. } = scan(&f, a, b, turns);
+    let Scan { xs, ys, complete } = scan(&f, a, b, turns);
     let parts = ys.len() - 1;
     let mut out: Vec<(f64, f64, Kind)> = Vec::new();
     for i in 1..parts {
@@ -463,7 +477,7 @@ pub fn extrema(expr: &Expr, var: &str, env: &dyn Env, a: f64, b: f64) -> Vec<(f6
     out.dedup_by(|next, prev| {
         next.2 == prev.2 && (next.0 - prev.0).abs() <= (b - a) / parts as f64
     });
-    out
+    Extrema { points: out, complete }
 }
 
 /// Skjæringspunktene `(x, y)` mellom grafene til `f` og `g` i `[a, b]`, også tangeringspunkter.
@@ -505,6 +519,20 @@ mod tests {
         for (g, w) in got.iter().zip(want) {
             assert!((g - w).abs() <= tol, "{got:?} != {want:?}");
         }
+    }
+
+    #[test]
+    fn searches_say_when_they_cannot_see_everything() {
+        let search = |s: &str| {
+            let e = parse(s).unwrap();
+            (
+                roots_checked(&e, "x", &EmptyEnv, -1.0, 1.0).complete,
+                extrema_checked(&e, "x", &EmptyEnv, -1.0, 1.0).complete,
+            )
+        };
+        assert_eq!(search("sin(1/x)"), (false, false));
+        assert_eq!(search("x^3 - x/2"), (true, true));
+        assert_eq!(search("sin(x)^2 + cos(x)^2"), (true, true));
     }
 
     #[test]

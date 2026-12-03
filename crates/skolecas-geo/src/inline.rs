@@ -122,6 +122,7 @@ pub(crate) fn add_temporary(
         parents: analysis.parents,
         derived: None,
         named: false,
+        incomplete: false,
     };
     scratch.temporary_names.insert(name.clone(), id);
     scratch.objects.insert(id, Arc::new(object));

@@ -166,6 +166,8 @@ export interface ObjectDto {
   // --- grafsøk ---
   /** Punktet er funnet ved et numerisk søk i dette intervallet. */
   searched?: [number, number];
+  /** Det numeriske søket kunne ikke se alle løsningene. */
+  incomplete?: boolean;
 }
 
 export interface ObjectPatch {
@@ -229,6 +231,7 @@ export interface SuggestionResult {
   found: number;
   /** Intervallet det er søkt numerisk i, når det kan finnes flere løsninger utenfor. */
   searched: [number, number] | null;
+  incomplete?: boolean;
 }
 // --- /grafsøk ---
 

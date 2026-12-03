@@ -44,12 +44,22 @@ pub struct GeoObject {
     // --- named ---
     /// Brukeren har gitt likningen eller ulikheten navnet; da skrives den `k: …`.
     pub(crate) named: bool,
+    // --- ufullstendige søk ---
+    /// Et numerisk søk bak verdien kunne ikke se alle løsningene.
+    pub(crate) incomplete: bool,
 }
 
 impl GeoObject {
     /// Alle uttrykkene objektet har: i definisjonen, i vilkåret og i fargen.
     pub(crate) fn expressions(&self) -> impl Iterator<Item = &Expr> {
         self.definition.expr().into_iter().chain(self.style.look.expressions())
+    }
+
+    // --- ufullstendige søk ---
+    /// Verdien kommer fra et numerisk søk på en graf som svinger tettere enn søket kan se, så det
+    /// kan mangle løsninger (og numrene på løsningene kan være forskjøvet).
+    pub fn search_incomplete(&self) -> bool {
+        self.incomplete
     }
 
     /// Objektene verdien avhenger av direkte.
@@ -221,11 +231,16 @@ impl State {
         {
             object.derived = derived;
         }
-        let Some(value) = self.objects.get(&id).map(|o| compute::evaluate(self, o)) else { return };
-        if self.objects.get(&id).is_some_and(|o| o.value != value)
+        let Some((value, incomplete)) =
+            self.objects.get(&id).map(|o| graph::watching(|| compute::evaluate(self, o)))
+        else {
+            return;
+        };
+        if self.objects.get(&id).is_some_and(|o| o.value != value || o.incomplete != incomplete)
             && let Ok(object) = self.get_mut(id)
         {
             object.value = value;
+            object.incomplete = incomplete;
         }
     }
 
@@ -785,6 +800,7 @@ impl Construction {
                 parents: analysis.parents,
                 derived: None,
                 named: false,
+                incomplete: false,
             };
             Arc::make_mut(&mut state.names).insert(name, id);
             state.objects.insert(id, Arc::new(object));

@@ -596,10 +596,12 @@ impl Session {
             .apply_suggestion(id, *suggestion, from, to)
             .map_err(|e| e.to_string())?
             .len();
+        let (found, incomplete) = self.construction.suggestion_count_checked(id, *suggestion);
         Ok(SuggestionResult {
             created,
-            found: self.construction.suggestion_count(id, *suggestion),
+            found,
             searched: self.construction.suggestion_limit(id, *suggestion),
+            incomplete,
         })
     }
 

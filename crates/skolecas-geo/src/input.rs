@@ -65,24 +65,36 @@ fn no_points() -> GeoError {
 }
 
 /// Meldingen når et numerisk søk i [`DEFAULT_RANGE`] ikke fant noe.
-fn none_in_range(kind: GraphKind) -> GeoError {
+fn none_in_range(kind: GraphKind, incomplete: bool) -> GeoError {
     const {
         assert!(
             DEFAULT_RANGE.0 == -20.0 && DEFAULT_RANGE.1 == 20.0,
             "meldingene nevner intervallet"
         );
     }
+    // Meldingen, med eller uten tillegget om at søket ikke kunne se alt.
+    macro_rules! message {
+        ($text:literal) => {
+            match incomplete {
+                false => $text,
+                true => concat!(
+                    $text,
+                    ". Funksjonen svinger tettere enn søket kan se, så noen kan være oversett"
+                ),
+            }
+        };
+    }
     GeoError::InvalidDefinition(match kind {
-        GraphKind::Roots => {
+        GraphKind::Roots => message!(
             "fant ingen nullpunkter mellom x = -20 og x = 20 (numerisk søk). Søk i et annet \
              område med Nullpunkt(f, fra, til)"
-        }
-        GraphKind::Extrema => {
+        ),
+        GraphKind::Extrema => message!(
             "fant ingen topp- eller bunnpunkter mellom x = -20 og x = 20 (numerisk søk). Søk i \
              et annet område med Ekstremalpunkt(f, fra, til)"
-        }
+        ),
         GraphKind::Intersections => {
-            "fant ingen skjæringspunkter mellom x = -20 og x = 20 (numerisk søk)"
+            message!("fant ingen skjæringspunkter mellom x = -20 og x = 20 (numerisk søk)")
         }
     })
 }
@@ -533,7 +545,12 @@ impl Construction {
     /// Feilen å melde når grafen bare kunne søkes numerisk; `None` når alle løsninger er prøvd.
     fn nothing_in_range(&self, kind: GraphKind, ids: &[ObjectId]) -> Option<GeoError> {
         let definition = graph::definition(&self.state, kind, ids, 0, WHOLE_LINE)?;
-        graph::limited_search(&self.state, &definition).map(|_| none_in_range(kind))
+        graph::limited_search(&self.state, &definition)?;
+        // --- ufullstendige søk ---
+        let (from, to) = WHOLE_LINE;
+        let (_, incomplete) =
+            graph::watching(|| graph::definitions(&self.state, kind, ids, from, to));
+        Some(none_in_range(kind, incomplete))
     }
 
     /// Intervallet det er søkt numerisk i for å finne dette punktet på en graf, når det kan
@@ -567,6 +584,15 @@ impl Construction {
 
     /// Hvor mange løsninger forslaget har akkurat nå, også dem som finnes som punkter fra før.
     pub fn suggestion_count(&self, id: ObjectId, suggestion: Suggestion) -> usize {
+        self.suggestion_count_checked(id, suggestion).0
+    }
+
+    /// Som [`Self::suggestion_count`], og om det numeriske søket meldte at det kan mangle noen.
+    pub fn suggestion_count_checked(&self, id: ObjectId, suggestion: Suggestion) -> (usize, bool) {
+        graph::watching(|| self.count_solutions(id, suggestion))
+    }
+
+    fn count_solutions(&self, id: ObjectId, suggestion: Suggestion) -> usize {
         let (from, to) = WHOLE_LINE;
         match suggestion {
             Suggestion::Roots => graph::root_points(&self.state, id, from, to).len(),

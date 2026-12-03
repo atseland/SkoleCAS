@@ -169,6 +169,8 @@
   "suggest.limited": "Søkte numerisk frå x = {from} til x = {to}; det kan finnast fleire punkt utanfor.",
   "suggest.noneLimited": "Fann ingen punkt frå x = {from} til x = {to} (numerisk søk). Det kan finnast punkt utanfor.",
   "search.limited": "Funne ved numerisk søk frå x = {from} til x = {to}; det kan finnast fleire utanfor.",
+  "search.incomplete": "Funksjonen svingar tettare enn det numeriske søket kan sjå; det kan mangle punkt.",
+  "suggest.incomplete": "Funksjonen svingar tettare enn det numeriske søket kan sjå. Punkta som vart funne, er med, men det kan mangle nokre.",
   "value.length": "Lengd eller radius",
   "value.angle": "Vinkel",
   "value.corners": "Talet på hjørne",
