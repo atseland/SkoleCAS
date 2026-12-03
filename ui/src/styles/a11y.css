@@ -38,7 +38,7 @@
   position: absolute;
   top: -100px;
   left: 8px;
-  z-index: 30;
+  z-index: var(--z-skip);
   padding: 8px 14px;
   border-radius: 8px;
   background: var(--surface);
@@ -54,7 +54,7 @@
   position: absolute;
   top: 56px;
   left: 10px;
-  z-index: 4;
+  z-index: var(--z-navigator);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -173,7 +173,7 @@ label:has(> input[type="radio"]) {
 
 .splitter {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-local);
   flex: 0 0 25px;
   margin-inline: -9px;
   border-inline: 12px solid transparent;

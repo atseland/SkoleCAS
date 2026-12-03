@@ -31,7 +31,7 @@ function lightColors(): (name: string) => string {
   probe.remove();
   if (chosen === undefined) delete root.dataset.theme;
   else root.dataset.theme = chosen;
-  return (name) => (name.startsWith("--") ? known.get(name) || "#1b2430" : name);
+  return (name) => (name.startsWith("--") ? (known.get(name) || known.get("--ink")!) : name);
 }
 
 export async function snapshot3d(scale: number, transparent: boolean): Promise<HTMLCanvasElement> {

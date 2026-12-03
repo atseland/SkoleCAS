@@ -1,5 +1,5 @@
-// Kommandoene for spor, konstruksjonsforklaringen og navngitte perspektiver. Speiler
-// crates/skolecas-api/src/{trace,protocol,perspectives}.rs.
+// Kommandoene for spor, konstruksjonsforklaringen og navngitte perspektiver
+// (crates/skolecas-api/src/{trace,protocol,perspectives}.rs).
 import type { LayoutState } from "./prefsApi";
 import { call } from "./transport";
 import type {

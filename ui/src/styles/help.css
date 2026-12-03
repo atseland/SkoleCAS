@@ -1,7 +1,7 @@
 /* --- help --- Autoforslag, parameterhint og kommandohjelpen. */
 .completion {
   position: fixed;
-  z-index: 40;
+  z-index: var(--z-completion);
   display: flex;
   flex-direction: column;
   gap: 4px;

@@ -1,6 +1,6 @@
 //! DTO-er og fasaden [`Session`] som frontend-kommandoene kaller.
 //!
-//! JSON-formen speiles i `ui/src/api.ts`; endres den ene, må den andre endres.
+//! TypeScript-typene for JSON-formen skrives til `ui/src/generated/` (se [`contract`]).
 //! Alle objekter ligger i [`skolecas_geo::Construction`]; den symbolske motoren kobles på gjennom
 //! [`Cas`].
 

@@ -1,5 +1,5 @@
-// Kommandoene for innstillinger, egenskaper, eksport og eksamensmodus. Speiler
-// crates/skolecas-api/src/{settings,props,export,exam}.rs.
+// Kommandoene for innstillinger, egenskaper, eksport og eksamensmodus
+// (crates/skolecas-api/src/{settings,props,export,exam}.rs).
 import { call } from "./transport";
 import type {
   RoundingMode,
