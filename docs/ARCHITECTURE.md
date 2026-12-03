@@ -117,3 +117,16 @@ perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrundin
   angrehistorikk, én «ulagret»-teller.
 - UI-agenter sender **aldri** syntetisk input til brukerens skrivebord; verifisering skjer i
   headless nettleser mot ekte `Session` (testserver i repoet).
+- Tauri og e2e-testserveren deler én kommandotolk: `skolecas_api::rpc`. Nye kommandoer legges inn der.
+- Filer skrives kun til en sti brukeren har valgt, eller til appens datamappe (autolagring, nylige filer).
+- `.skcas`-objekter spilles av i avhengighetsrekkefølge; `toolDefinition` holder variantnavn + argumenter.
+- E2E: `pnpm -C ui e2e` (headless Chromium mot ekte `Session` via `crates/skolecas-api/examples/e2e_server.rs`).
+
+## Regler for bølge 3 (flere agenter i api/ui samtidig)
+
+- Ny logikk i NYE filer: `crates/skolecas-api/src/<funksjon>.rs` (egen `impl Session`-blokk),
+  `ui/src/components/<Funksjon>*.tsx`, egne CSS-filer `ui/src/styles/<funksjon>.css`.
+- Delte filer (`rpc.rs`, `dto.rs`, `lib.rs`, `session.rs`, `api.ts`, `Workspace.tsx`, `layout.ts`,
+  i18n-JSON, `styles.css`) endres kun additivt og minimalt, i en blokk merket `// --- <funksjon> ---`
+  (i18n: nøkler med prefiks `<funksjon>.`). Ingen omformatering eller omstrukturering av delte filer.
+- Hver agent legger til egne e2e-tester i `ui/e2e/<funksjon>.test.*`.
