@@ -10,7 +10,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Løs(sin(x)/x = 0)`, `Løs(sin(5x)/sin(x) = 0)`, `Løs(sin(6x)/cos(x) = 0)` | Periodisk løsningsfamilie med unntak kan ikke skrives som ett uttrykk. |
 | `Løs(tan(x) = 2sin(x))` og andre trigonometriske likninger uten kjent metode | Uendelig mange løsninger; en liste med de 20 nærmeste ville sett komplett ut. |
 | `NLøs(sin(x) = 0)` uten intervall | Samme grunn. Bruk `NLøs(likning, x, a, b)`. |
-| `Løs(x^2 = cot(x + 3))`, `Løs(x = e^(-x) + cot(x))` | Én rot ved hver pol gir uendelig mange. Lenger ute ligger de tettere inntil polene enn søket kan se. Bruk `NLøs` med intervall. |
+| `Løs(x^2 = cot(x + 3))`, `NLøs(x = e^(-x) + cot(x))` | Én rot ved hver pol gir uendelig mange. Lenger ute ligger de tettere inntil polene enn søket kan se. Bruk `NLøs` med intervall. |
 | `NLøs(x^2 = -1)`, `Nullpunkt(e^x - 2x)`, `NLøs(e^x = 2x, x, 0, 5)`, `Nullpunkt(e^x - 2x, 0, 5)` | Et søk som ikke finner noe, beviser ikke at det ikke finnes løsninger. Meldingen oppgir intervallet. Tom løsningsmengde gis bare når de symbolske metodene viser det (`Nullpunkt(x^2 + 1, -3, 3)`). |
 | `Løs(sin(1/x) = 0)` | Løsningene hoper seg opp mot 0. |
 | Trigonometriske ulikheter uten intervall (`Løs(sin(x) > 0)`) | Periodiske løsningsmengder av intervaller støttes ikke. Oppgi et intervall: `Løs(sin(x) > 0, x, 0, 2π)`. |
@@ -101,6 +101,8 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   viser en dump ned mot null (`|f| < 1`) mellom dem, og kan ellers overses. Det samme kan en
   dobbeltrot som ikke gir fortegnsskifte, og en spiss rot i et irrasjonalt punkt som ikke er
   rot i en egen del av uttrykket (`abs(cbrt(x^2 - 2) + x - sqrt(2))`).
+* **Ekstremalpunkter i spisser utenfor origo** (`Ekstremalpunkt(abs(x - 1)^(1/6), -5, 5)`) kan
+  avvises fordi den deriverte er ren avrundingsstøy tett ved punktet.
 * **Røtter svært nær en pol eller definisjonskant** (avstand rundt `10^-10`) har færre riktige
   sifre enn de 12 som vises; innsetting kan da gi stort avvik.
 * **`NLøs` med intervall** øker oppløsningen til antall røtter står stille. Svært tette røtter kan

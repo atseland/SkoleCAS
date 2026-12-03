@@ -95,8 +95,14 @@ fn two_roots_between_samples_are_both_found() {
 /// tilfeldigvis fant, ville sett komplett ut.
 #[test]
 fn roots_following_endless_poles_are_refused() {
-    for text in ["x^2 = cot(x + 3)", "ln(4x + 2) + 6x^2 = cot(x + 4)", "x = e^(-x) + cot(x)"] {
+    for text in [
+        "x^2 = cot(x + 3)",
+        "ln(4x + 2) + 6x^2 = cot(x + 4)",
+        "x = e^(-x) + cot(x)",
+        "x = ln(sin(x)) + 3",
+    ] {
         assert!(solve(text).is_err(), "{text}");
+        assert!(skolecas_cas::nsolve(&p(text), &["x".into()]).is_err(), "NLøs: {text}");
     }
     // Er definisjonsmengden eller røttene begrenset, gis svaret fortsatt.
     for (text, count) in [("sqrt(25 - x^2) = cot(x)", 4), ("x^2 + 1/sin(x)^2 = 4", 4)] {

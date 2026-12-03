@@ -74,9 +74,9 @@ pub(crate) fn numeric_roots(
         }
         Some(_) => return invalid("Ugyldig intervall."),
         None => {
-            let (mut found, truncated) = numeric::roots_global_counted(&f);
+            let (mut found, endless) = global_roots(&f, &conditions, var);
             add_edge_roots(&mut found, &f, &conditions, var, (f64::NEG_INFINITY, f64::INFINITY));
-            if truncated {
+            if endless {
                 return unsupported(
                     "Det finnes svært mange løsninger. Oppgi et intervall: NLøs(likning, x, a, b).",
                 );

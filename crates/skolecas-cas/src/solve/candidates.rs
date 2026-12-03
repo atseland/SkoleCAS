@@ -42,7 +42,7 @@ pub(crate) fn boundaries(conditions: &[Constraint], var: &str) -> Vec<f64> {
 struct Boundaries {
     /// Stigende. Bare de nærmest origo når `endless`.
     points: Vec<f64>,
-    /// Betingelsen er `≠ 0`, så punktene kan være poler.
+    /// Betingelsen er streng (`≠ 0` eller `> 0`), så funksjonen kan gå mot uendelig i punktene.
     pole: bool,
     /// Det finnes flere enn søket lister opp, som regel uendelig mange (`sin x ≠ 0`).
     endless: bool,
@@ -56,20 +56,24 @@ fn boundary_sets(conditions: &[Constraint], var: &str) -> Vec<Boundaries> {
         }
         if let Ok(fun) = Fun::new(c.argument(), var) {
             let (points, endless) = numeric::roots_global_counted(&|x| fun.at(x));
-            out.push(Boundaries { points, pole: matches!(c, Constraint::NonZero(_)), endless });
+            let pole = !matches!(c, Constraint::NonNegative(_));
+            out.push(Boundaries { points, pole, endless });
         }
     }
     out
 }
 
 /// Følger røttene en uendelig rekke poler (`x^2 = cot(x)`)? Slik er det når søket har funnet en
-/// rot helt ute mellom de ytterste polene som ble listet opp. Lenger ute ligger røttene tettere
-/// inntil polene enn prøvepunktene kan se.
+/// rot helt ute ved de ytterste polene som ble listet opp, eller en rot klistret til en av dem
+/// (`x = ln(sin x)`). Lenger ute ligger røttene tettere inntil polene enn prøvepunktene kan se.
 fn follows_poles(found: &[f64], sets: &[Boundaries]) -> bool {
     sets.iter().filter(|set| set.pole && set.endless).any(|set| {
+        // To mellomrom i hver ende: ved `> 0` er annethvert utenfor definisjonsmengden.
         let p = &set.points;
-        let outermost = [p.get(..2), p.len().checked_sub(2).and_then(|i| p.get(i..))];
-        outermost.into_iter().flatten().any(|w| found.iter().any(|x| *x >= w[0] && *x <= w[1]))
+        let outermost = [p.get(..3), p.len().checked_sub(3).and_then(|i| p.get(i..))];
+        let glued = |x: &f64| p.iter().any(|q| (x - q).abs() <= 1e-6 * q.abs().max(1.0));
+        outermost.into_iter().flatten().any(|w| found.iter().any(|x| *x >= w[0] && *x <= w[2]))
+            || found.iter().any(glued)
     })
 }
 
@@ -133,6 +137,20 @@ pub(crate) fn add_factor_roots(
     Ok(())
 }
 
+/// Røttene til `f` på hele tallinja, med tette prøver ved poler og kanter. Det andre resultatet
+/// er sant når det finnes flere enn søket kan liste opp.
+pub(super) fn global_roots(
+    f: &dyn Fn(f64) -> f64,
+    conditions: &[Constraint],
+    var: &str,
+) -> (Vec<f64>, bool) {
+    let sets = boundary_sets(conditions, var);
+    let special: Vec<f64> = sets.iter().flat_map(|set| set.points.iter().copied()).collect();
+    let (found, truncated) = numeric::roots_global_around(f, &special);
+    let endless = truncated || follows_poles(&found, &sets);
+    (found, endless)
+}
+
 /// Søk etter løsninger numerisk når de symbolske metodene ikke strekker til.
 ///
 /// Søket gir bare svar det kan stå for: finner det ingenting, flere røtter enn grensen, eller
@@ -144,10 +162,8 @@ pub(super) fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<R
     }
     let fun = Fun::new(f, var).map_err(|_| CasError::CannotSolve)?;
     let at = |x: f64| fun.at(x);
-    let sets = boundary_sets(conditions, var);
-    let special: Vec<f64> = sets.iter().flat_map(|set| set.points.iter().copied()).collect();
-    let (found, truncated) = numeric::roots_global_around(&at, &special);
-    if truncated || follows_poles(&found, &sets) {
+    let (found, endless) = global_roots(&at, conditions, var);
+    if endless {
         return unsupported(
             "Likningen har svært mange (kanskje uendelig mange) løsninger. \
              Bruk NLøs med et intervall.",
