@@ -12,7 +12,7 @@ describe("CAS og kalkulator i nettleseren", () => {
 
   const rows = () => t.rpc("cas_rows");
   const outputs = async () => (await rows()).map((r) => r.output?.text);
-  const field = (row) => t.page.getByRole("textbox", { name: `CAS-inntasting for rad ${row}` });
+  const field = (row) => t.page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}` });
   const line = (row) => t.page.locator(".cas-row").nth(row - 1);
   const mode = (name) =>
     t.page.getByRole("toolbar", { name: "Operasjon" }).getByRole("button", { name, exact: true });
@@ -129,7 +129,7 @@ describe("CAS og kalkulator i nettleseren", () => {
 
   it("regner eksakt i kalkulatoren", async () => {
     await t.app("Kalkulator");
-    const input = t.page.getByRole("textbox", { name: "Regnestykke" });
+    const input = t.page.getByRole("combobox", { name: "Regnestykke" });
     const answers = () => t.page.locator(".calc-row output");
     const answer = async (n, kind = "exact") => {
       await answers().nth(n).waitFor();

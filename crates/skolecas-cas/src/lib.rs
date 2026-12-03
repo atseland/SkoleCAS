@@ -41,6 +41,9 @@ use num_traits::Signed;
 use skolecas_expr::{BinaryOp, EmptyEnv, Env, Expr, eval_f64, is_builtin_function};
 
 pub use command::{Mode, eval_command, is_command};
+// --- help ---
+pub use command::command_names;
+// --- /help ---
 pub use condition::{Assumptions, Sign, display_latex, display_text};
 pub use error::{CasError, Result};
 pub use partial::partial_fractions;

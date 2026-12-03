@@ -32,6 +32,7 @@ mod hit;
 mod input;
 mod look;
 mod modes;
+mod names;
 mod naming;
 mod primitives;
 mod record;
@@ -58,6 +59,9 @@ pub use geom::{Point2, Vec2};
 pub use input::Suggestion;
 pub use look::{Dash, LabelContent, Labeling, Look, PointStyle};
 pub use modes::TextPlacement;
+// --- help ---
+pub use names::engine_command_names;
+// --- /help ---
 pub use primitives::{GeoPrimitive, Label, Shape};
 pub use record::{LoadError, Record};
 // --- sheet ---

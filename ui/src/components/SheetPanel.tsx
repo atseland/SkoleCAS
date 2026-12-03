@@ -661,6 +661,12 @@ export default function SheetPanel() {
         <input
           ref={bar}
           type="text"
+          // --- help ---
+          data-complete="sheet"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="completions"
           class="sheet-formula"
           aria-label={t("sheet.formula")}
           value={editing()?.text ?? inputOf(selection().active)}

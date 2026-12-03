@@ -88,7 +88,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     // Kalkulatoren følger dokumentets vinkelenhet.
     await t.app("Kalkulator");
     await t.page.getByRole("button", { name: "Grader", exact: true, pressed: true }).waitFor();
-    const field = t.page.getByRole("textbox", { name: "Regnestykke" });
+    const field = t.page.getByRole("combobox", { name: "Regnestykke" });
     await field.fill("sin(30)");
     await field.press("Enter");
     await t.page.locator('output[data-exact="1/2"]').waitFor();
@@ -344,7 +344,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
 
     // Bare tekst kopiert inne i appen kan limes inn.
     const paste = (text) =>
-      t.page.getByRole("textbox", { name: "Inntasting" }).evaluate((field, text) => {
+      t.page.getByRole("combobox", { name: "Inntasting" }).evaluate((field, text) => {
         const data = new DataTransfer();
         data.setData("text/plain", text);
         const event = new ClipboardEvent("paste", {
@@ -356,7 +356,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
         return event.defaultPrevented;
       }, text);
     assert.equal(await paste("fra et annet program"), true);
-    await t.page.getByRole("textbox", { name: "Inntasting" }).evaluate((field) => {
+    await t.page.getByRole("combobox", { name: "Inntasting" }).evaluate((field) => {
       field.value = "sin(x)";
       field.focus();
       field.select();

@@ -1,5 +1,7 @@
 import { For, Show } from "solid-js";
 import { arrowNav } from "../focus";
+// --- help ---
+import { openHelp } from "../help";
 import { language, LANGUAGES, setLanguage, t, type Language } from "../i18n";
 import {
   app,
@@ -54,6 +56,17 @@ export default function Header() {
           <Icon name="layout" />
           {t("header.perspectives")}
         </button>
+        {/* --- help --- */}
+        <button
+          type="button"
+          class="icon-button help-button"
+          aria-label={t("help.button")}
+          title={`${t("help.button")} (F1)`}
+          onClick={() => void openHelp()}
+        >
+          <span aria-hidden="true">?</span>
+        </button>
+        {/* --- /help --- */}
         <select
           aria-label={t("header.language")}
           value={language()}

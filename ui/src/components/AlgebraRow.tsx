@@ -161,6 +161,12 @@ export default function AlgebraRow(props: {
             }}
           >
             <input
+              // --- help ---
+              data-complete="algebra"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="completions"
               data-math
               type="text"
               class="field"

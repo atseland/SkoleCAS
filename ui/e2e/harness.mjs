@@ -114,7 +114,7 @@ export async function start({ args = [] } = {}) {
 
   /** Skriv i inntastingsfeltet og vent til objektet er der. */
   async function type(text) {
-    const field = page.getByRole("textbox", { name: "Inntasting" });
+    const field = page.getByRole("combobox", { name: "Inntasting" });
     await field.fill(text);
     await field.press("Enter");
     await until(async () => (await field.inputValue()) === "", `at «${text}» ble godtatt`);
@@ -131,7 +131,7 @@ export async function start({ args = [] } = {}) {
     await page.goto(url);
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await page.getByRole("textbox", { name: "Inntasting" }).waitFor();
+    await page.getByRole("combobox", { name: "Inntasting" }).waitFor();
     errors.length = 0;
   }
 
