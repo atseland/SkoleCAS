@@ -27,6 +27,9 @@ importers:
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
+      axe-core:
+        specifier: 4.14.1
+        version: 4.14.1
       playwright-core:
         specifier: 1.65.1
         version: 1.65.1
@@ -473,6 +476,10 @@ packages:
 
   '@types/webxr@0.5.24':
     resolution: {integrity: sha512-h8fgEd/DpoS9CBrjEQXR+dIDraopAEfu4wYVNY2tEPwk60stPWhvZMf4Foo5FakuQ7HFZoa8WceaWFervK2Ovg==}
+
+  axe-core@4.14.1:
+    resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
+    engines: {node: '>=4'}
 
   babel-plugin-jsx-dom-expressions@0.40.14:
     resolution: {integrity: sha512-5RDcd9lN4eVJyvIrkV7xwuGT+EYVTnWmqO9A8alGRVVLY95aA/U0cNGWv3ThWeI+/ufe2MMS6lILyuWsHmFBgA==}
@@ -1063,6 +1070,8 @@ snapshots:
       meshoptimizer: 1.1.1
 
   '@types/webxr@0.5.24': {}
+
+  axe-core@4.14.1: {}
 
   babel-plugin-jsx-dom-expressions@0.40.14(@babel/core@7.29.16):
     dependencies:
