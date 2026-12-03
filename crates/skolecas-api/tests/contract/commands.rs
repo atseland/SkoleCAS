@@ -66,6 +66,9 @@ fn arguments(command: &str, ids: &[u64]) -> Value {
         "a11y_view" => json!({ "view": "graphics", "viewport": viewport, "language": "nb" }),
         "anim_objects" => json!({ "viewport": viewport }),
         "calculate" => json!({ "text": "1 + 1", "answers": [] }),
+        "cas_substitution" => {
+            json!({ "row": 1, "text": "x^2", "variable": "x", "value": "3" })
+        }
         "customtool_candidates" => json!({ "outputs": [ids[2]] }),
         "draw_list" => json!({ "view": "graphics", "viewport": viewport }),
         "help_command" => json!({ "name": "Linje", "language": "nb" }),
@@ -79,6 +82,7 @@ fn arguments(command: &str, ids: &[u64]) -> Value {
         "object_props" => json!({ "ids": ids }),
         "pick" => json!({ "x": 0.0, "y": 0.0, "unitsPerPx": 0.02 }),
         "probability_compute" => json!({ "settings": {}, "target": null }),
+        "probability_nudge" => json!({ "settings": {}, "bound": "b", "up": true }),
         "probability_test" => json!({ "test": {} }),
         "render_svg" => json!({ "view": "graphics", "viewport": viewport }),
         "scene3" => json!({

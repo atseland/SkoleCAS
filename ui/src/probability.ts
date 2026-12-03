@@ -10,6 +10,7 @@ export type { Distribution };
 import { DISTRIBUTIONS } from "./generated/contract";
 import type {
   Mode,
+  BoundKey,
   TestKind,
   TestSettings,
   Settings,
@@ -27,6 +28,7 @@ import type {
 } from "./generated/dto";
 export type {
   Mode,
+  BoundKey,
   TestKind,
   TestSettings,
   Settings,
@@ -56,6 +58,8 @@ export const probabilityApi = {
   save: (settings: Settings) => call<boolean>("probability_save", { settings }),
   compute: (settings: Settings, target: string | null = null) =>
     call<Computed>("probability_compute", { settings, target }),
+  nudge: (settings: Settings, bound: BoundKey, up: boolean) =>
+    call<Settings | null>("probability_nudge", { settings, bound, up }),
   test: (test: TestSettings) => call<TestReply>("probability_test", { test }),
 };
 

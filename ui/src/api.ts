@@ -17,6 +17,7 @@ import type {
   CasMode,
   CasRow,
   CasResult,
+  Substitution,
   CalcAnswer,
   CalcResult,
   Suggestion,
@@ -46,6 +47,7 @@ export type {
   CasMode,
   CasRow,
   CasResult,
+  Substitution,
   CalcAnswer,
   CalcResult,
   Suggestion,
@@ -106,6 +108,8 @@ export const api = {
   casEval: (row: number, text: string, mode: CasMode) =>
     call<CasResult>("cas_eval", { row, text, mode }),
   casDelete: (row: number) => call<boolean>("cas_delete", { row }),
+  casSubstitution: (row: number, text: string, variable: string, value: string) =>
+    call<Substitution | null>("cas_substitution", { row, text, variable, value }),
   // --- cas ---
   casShow: (row: number, shown: boolean) => call<CasResult>("cas_show", { row, shown }),
   // --- calc ---

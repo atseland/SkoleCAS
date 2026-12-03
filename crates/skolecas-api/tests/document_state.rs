@@ -302,3 +302,25 @@ fn an_exam_can_end_once_the_locked_exam_file_is_removed() {
     assert!(!host.exam_active());
     assert!(!Host::new(Some(dir.0.clone())).exam_active());
 }
+
+#[test]
+fn a_substitution_goes_where_it_keeps_the_definitions() {
+    let mut host = Host::new(None);
+    let ask = |host: &mut Host, row: usize, text: &str| {
+        run(
+            host,
+            "cas_substitution",
+            json!({ "row": row, "text": text, "variable": "x", "value": "3" }),
+        )
+    };
+    let at = |row: usize, source: &str| json!({ "row": row, "source": source });
+    assert_eq!(ask(&mut host, 1, "  x^2 "), at(1, "Substituer(x^2, x = 3)"));
+    // Den tomme raden virker på svaret over; øverst er det ikke noe å sette inn i.
+    assert_eq!(ask(&mut host, 3, ""), at(3, "Substituer($2, x = 3)"));
+    assert_eq!(ask(&mut host, 1, " "), Value::Null);
+    // En definisjon beholdes, og innsettingen skrives nederst.
+    for (row, text) in [(1, "p := x^2"), (2, "x + 1")] {
+        host.session.cas_eval(row, text, CasMode::Exact);
+    }
+    assert_eq!(ask(&mut host, 1, "p := x^2"), at(3, "Substituer($1, x = 3)"));
+}

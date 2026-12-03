@@ -303,6 +303,12 @@ export interface DeleteReport {
   revision: number;
 }
 
+/** Raden en innsetting skal stå på, og teksten den får. */
+export interface Substitution {
+  row: number;
+  source: string;
+}
+
 /** Et objekt slik objektlisten i en visning viser det. */
 export interface A11yObject {
   id: number;
@@ -834,6 +840,9 @@ export const MODES = ["left", "between", "right"] as const;
 /** Hvilket intervall det spørres om. */
 export type Mode = (typeof MODES)[number];
 
+/** En av grensene i intervallet. */
+export type BoundKey = "a" | "b";
+
 /** Det brukeren har valgt og skrevet i panelet. Lagres i dokumentet. */
 export interface Settings {
   distribution: Distribution;
@@ -907,6 +916,8 @@ export interface Outcome {
   /** Sannsynligheten kunne ikke treffes eksakt (diskrete fordelinger). */
   inexact: boolean;
   approximation: Approximation | null;
+  /** Kommandoen som gir samme verdi i algebrafeltet; bare `P(X ≤ b)` har en. */
+  command: string | null;
   chart: Chart;
 }
 

@@ -7,7 +7,7 @@ import { arrowNav } from "../focus";
 import { errorText, t } from "../i18n";
 import { insert } from "../keyboard";
 import { setTool, tool } from "../layout";
-import { casRows, change, objects } from "../state";
+import { casRows, change, fail, objects } from "../state";
 import "../styles/cas.css";
 import { inform } from "../toast";
 import { announce, speak } from "../a11y";
@@ -162,15 +162,15 @@ export default function CasPanel() {
   }
 
   function substitute(variable: string, value: string) {
-    let row = substituting()!;
+    const row = substituting()!;
     setSubstituting(undefined);
-    let source = text(row).trim();
-    if (source === "" && row > 1) source = `$${row - 1}`;
-    // En definisjon beholdes; innsettingen skrives på en ny rad som viser til den.
-    else if (source.includes(":=")) [source, row] = [`$${row}`, count() + 1];
-    if (source === "") return focusRow(row);
-    setDraft(row, `Substituer(${source}, ${variable} = ${value})`);
-    run(row, "exact", false);
+    const born = documentEpoch();
+    api.casSubstitution(row, text(row), variable, value).then((found) => {
+      if (born !== documentEpoch()) return;
+      if (!found) return focusRow(row);
+      setDraft(found.row, found.source);
+      run(found.row, "exact", false);
+    }, fail);
   }
 
   // Verktøyet «Sett inn» i verktøylista åpner dialogen for den valgte raden.

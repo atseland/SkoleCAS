@@ -64,7 +64,8 @@ impl Family {
         }
     }
 
-    fn discrete(self) -> bool {
+    /// Har fordelingen bare heltallsverdier?
+    pub fn discrete(self) -> bool {
         matches!(self, Family::Binomial | Family::Hypergeometric | Family::Poisson)
     }
 }
