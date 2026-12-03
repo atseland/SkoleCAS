@@ -183,8 +183,20 @@ const CASES: &[(&str, &str, &str)] = &[
     ),
     ("areal := 5", "areal := 5", r"\mathrm{areal} = 5"),
     ("Areal = 5", "Areal = 5", r"\mathrm{Areal} = 5"),
-    ("g := x^2 = 4", "g = (x^2 = 4)", "g = x^{2} = 4"),
-    ("b = (x < 3)", "b = (x < 3)", "b = x < 3"),
+    ("g := x^2 = 4", "g: x^2 = 4", r"g\colon\ x^{2} = 4"),
+    // Navngitte likninger og ulikheter
+    ("k: x^2/16 + y^2/4 = 1", "k: x^2/16 + y^2/4 = 1", r"k\colon\ \frac{x^{2}}{16} + \frac{y^{2}}{4} = 1"),
+    ("k : y < 2", "k: y < 2", r"k\colon\ y < 2"),
+    ("k: 0 < x < 2", "k: 0 < x and x < 2", r"k\colon\ 0 < x \land x < 2"),
+    ("k: a = 3", "k: a = 3", r"k\colon\ a = 3"),
+    ("k: not x < 1", "k: not x < 1", r"k\colon\ \neg \left(x < 1\right)"),
+    ("l: y == 2x", "l: y = 2*x", r"l\colon\ y = 2 x"),
+    ("linje: y = 2", "linje: y = 2", r"\mathrm{linje}\colon\ y = 2"),
+    ("g1: x + y = 1", "g1: x + y = 1", r"g_{1}\colon\ x + y = 1"),
+    ("k: x^2", "k = x^2", "k = x^{2}"),
+    ("a: 3", "a = 3", "a = 3"),
+    ("k:=3", "k = 3", "k = 3"),
+    ("b = (x < 3)", "b: x < 3", r"b\colon\ x < 3"),
     // Punkter, lister, matriser, intervaller, tekst
     ("(1, 2, 3)", "(1, 2, 3)", r"\left(1, 2, 3\right)"),
     ("(-1, 2) + (3, 4)", "(-1, 2) + (3, 4)", r"\left(-1, 2\right) + \left(3, 4\right)"),
@@ -337,6 +349,38 @@ fn context() {
         assert_eq!(to_text(&e), text, "{input}");
         assert_eq!(parse_with(text, &ctx).unwrap(), e, "rundtur {input}");
     }
+}
+
+#[test]
+fn colon_errors() {
+    for (text, part) in [
+        ("6:2", "«:» brukes bare etter et navn"),
+        ("2 + a: x", "«:» brukes bare etter et navn"),
+        ("(a: 3)", "men fant «:»"),
+        ("sin: 3", "«:» brukes bare etter et navn"),
+        ("k: a: 3", "«:» brukes bare etter et navn"),
+        ("k = x^2/16 + y^2/4 = 1", "Skriv «k: …»"),
+        ("k = y = 2x + 1", "Skriv «k: …»"),
+    ] {
+        let error = parse(text).expect_err(text);
+        assert!(error.message.contains(part), "{text}: {}", error.message);
+    }
+}
+
+#[test]
+fn colon_names_are_assignments() {
+    let Expr::Assign { name, params: None, value } = parse("kule: x^2 + y^2 = 4").unwrap() else {
+        panic!("ikke en tilordning");
+    };
+    assert_eq!(name, "kule");
+    assert!(matches!(*value, Expr::Equation { .. }));
+    // Et definert funksjonsnavn kan få en ny definisjon med kolon.
+    let mut ctx = ParseContext::new();
+    ctx.define_function("f");
+    assert!(matches!(
+        parse_with("f: y = 2", &ctx).unwrap(),
+        Expr::Assign { name, params: None, .. } if name == "f"
+    ));
 }
 
 #[test]

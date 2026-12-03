@@ -48,6 +48,12 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
     if tokens.len() > MAX_TOKENS {
         return Err(ParseError::new("Uttrykket er for langt.", Span::new(0, src.len())));
     }
+    if let Some(named) = named(&tokens) {
+        return named;
+    }
+    if let Some(error) = double_equals(&tokens) {
+        return Err(error);
+    }
 
     if let Some(at) = top_level_position(&tokens, &Tok::Walrus) {
         let walrus = tokens[at].span;
@@ -73,6 +79,48 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
         }
         other => other,
     })
+}
+
+const MISPLACED_COLON: &str =
+    "«:» brukes bare etter et navn først i uttrykket, for eksempel «k: y = 2x». Bruk «/» for deling.";
+
+/// `navn: verdi` gir en likning, ulikhet eller et annet uttrykk et navn. `None` når teksten ikke
+/// har et kolon på øverste nivå etter første enhet.
+fn named(tokens: &[Token]) -> Option<Result<Expr, ParseError>> {
+    if tokens.get(1).map(|t| &t.tok) != Some(&Tok::Colon) {
+        return None;
+    }
+    let name = match &tokens[0].tok {
+        Tok::Name { name, .. } if !builtins::is_builtin_function(name) => name.clone(),
+        _ => {
+            return Some(Err(ParseError::new(MISPLACED_COLON, tokens[1].span)));
+        }
+    };
+    let rest = tokens[2..].to_vec();
+    Some(
+        Parser::new(rest)
+            .complete()
+            .map(|value| Expr::Assign { name, params: None, value: Box::new(value) }),
+    )
+}
+
+/// `k = x^2 = 4`: den vanlige måten å prøve å gi en likning et navn på, med et hint om kolon.
+fn double_equals(tokens: &[Token]) -> Option<ParseError> {
+    let Tok::Name { name, .. } = &tokens.first()?.tok else { return None };
+    if tokens.get(1)?.tok != Tok::Eq || COORDINATES.contains(&name.as_str()) {
+        return None;
+    }
+    let rest = &tokens[2..];
+    let at = top_level_position(rest, &Tok::Eq).or_else(|| {
+        [Tok::Lt, Tok::Le, Tok::Gt, Tok::Ge].iter().find_map(|t| top_level_position(rest, t))
+    })?;
+    Some(ParseError::new(
+        format!(
+            "Kan ikke sette flere likhetstegn eller blande det med ulikheter. \
+             Skriv «{name}: …» for å gi en likning eller ulikhet et navn."
+        ),
+        rest[at].span,
+    ))
 }
 
 /// Navn og eventuelle parametre hvis `lhs` kan stå til venstre for `:=`.
@@ -114,8 +162,8 @@ struct Head {
     params: Option<Vec<String>>,
 }
 
-/// Gjenkjenn `navn(p, q) =`, `navn(p) :=` og `navn :=` i starten av teksten, slik at navnene kan
-/// leses som hele ord.
+/// Gjenkjenn `navn(p, q) =`, `navn(p) :=`, `navn :=` og `navn:` i starten av teksten, slik at
+/// navnene kan leses som hele ord.
 fn definition_head(src: &str) -> Option<Head> {
     fn skip(src: &str, pos: usize) -> usize {
         src.len() - src[pos..].trim_start().len()
@@ -134,7 +182,7 @@ fn definition_head(src: &str) -> Option<Head> {
         return None;
     }
     pos = skip(src, pos);
-    if src[pos..].starts_with(":=") {
+    if src[pos..].starts_with(':') {
         return Some(Head { name, params: None });
     }
     if !src[pos..].starts_with('(') {
@@ -222,6 +270,7 @@ fn describe(tok: &Tok) -> &'static str {
         Tok::Eq => "«=»",
         Tok::EqEq => "«==»",
         Tok::Walrus => "«:=»",
+        Tok::Colon => "«:»",
         Tok::Lt => "«<»",
         Tok::Le => "«≤»",
         Tok::Gt => "«>»",
@@ -301,6 +350,7 @@ impl Parser {
                 Err(self.error(format!("{} har ingen tilhørende start.", describe(self.peek()))))
             }
             Tok::Walrus => Err(self.error("«:=» kan bare brukes etter et navn først i uttrykket.")),
+            Tok::Colon => Err(self.error(MISPLACED_COLON)),
             other => Err(self.error(format!("Uventet {}.", describe(other)))),
         }
     }

@@ -123,6 +123,8 @@ pub(crate) enum Tok {
     Eq,
     EqEq,
     Walrus,
+    /// `:` mellom et navn og det det står for: `k: x^2 + y^2 = 4`.
+    Colon,
     Lt,
     Le,
     Gt,
@@ -560,6 +562,7 @@ impl Lexer<'_> {
                 '⟨' => Tok::LAngle,
                 '⟩' => Tok::RAngle,
                 ',' => Tok::Comma,
+                ':' => Tok::Colon,
                 '=' => Tok::Eq,
                 '<' => Tok::Lt,
                 '>' => Tok::Gt,

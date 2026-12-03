@@ -39,7 +39,11 @@ pub fn to_latex(e: &Expr) -> String {
                 }
                 None => symbol(name),
             };
-            format!("{head} = {}", to_latex(value))
+            if params.is_none() && level(value) < LEVEL_ADD {
+                format!(r"{head}\colon\ {}", to_latex(value))
+            } else {
+                format!("{head} = {}", to_latex(value))
+            }
         }
         Expr::Matrix(rows) => {
             let rows: Vec<String> = rows
