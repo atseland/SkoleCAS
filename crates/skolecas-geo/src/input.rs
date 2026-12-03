@@ -452,6 +452,14 @@ impl Construction {
     ) -> Option<Result<Definition, Option<GeoError>>> {
         let [rest @ .., number] = args else { return None };
         let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
+        // --- inline --- `GrafSkjæring(x^2, x + 2, 1)`.
+        if let Some(found) = command::inline_graph_command(&self.state, call, rest) {
+            return Some(match found {
+                Ok(mut found) if index <= found.len() => Ok(found.swap_remove(index - 1)),
+                Ok(_) => Err(Some(no_points())),
+                Err(e) => Err(Some(e)),
+            });
+        }
         let (kind, ids) = command::graph_command(&self.state, call, rest)?;
         let (from, to) = WHOLE_LINE;
         let mut found = graph::definitions(&self.state, kind, &ids, from, to);

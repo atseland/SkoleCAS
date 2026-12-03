@@ -696,7 +696,7 @@ fn graph_search(
     args: &[Expr],
     written: &mut BTreeMap<String, Expr>,
 ) -> Option<Result<Vec<Definition>, GeoError>> {
-    let intersection = tag_of(name) == Some("Intersection") && args.len() == 2;
+    let intersection = intersects(name) && args.len() == 2;
     let simple = args.iter().all(|a| matches!(a, Expr::Symbol(_)));
     // Nullpunkter og ekstremalpunkter av et skrevet uttrykk hører til CAS.
     if !simple && !intersection {
@@ -750,7 +750,7 @@ fn numbered_search(
     let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
     // Med skrevne uttrykk hører bare skjæringer til geometrien.
     let simple = rest.iter().all(|a| matches!(a, Expr::Symbol(_)));
-    if !simple && !(tag_of(name) == Some("Intersection") && rest.len() == 2) {
+    if !simple && !(intersects(name) && rest.len() == 2) {
         return None;
     }
     let (kind, ids) = graph_arguments(scratch, name, rest, written)?;
@@ -831,6 +831,12 @@ pub(crate) fn graph_command(
     let objects: Vec<_> = ids.iter().filter_map(|id| state.get(*id).ok()).collect();
     let sampled = objects.iter().any(|o| o.kind.may_be_graph());
     (sampled && objects.iter().any(|o| graph::is_graph(o))).then_some((kind, ids))
+}
+
+/// Er det en skjæringskommando? `GrafSkjæring` er formen skjæringer med grafer vises og lagres
+/// med, så den tar de samme skrevne argumentene som `Skjæring`.
+fn intersects(name: &str) -> bool {
+    matches!(tag_of(name), Some("Intersection" | "GraphIntersection"))
 }
 
 /// Varianten kommandonavnet først og fremst står for.
