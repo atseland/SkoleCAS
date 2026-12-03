@@ -26,7 +26,11 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Numerisk(1 - cos(10^-9))` | Leddene nuller ut hverandre; bare uttrykk med tall, røtter, π og e regnes med høy presisjon. |
 | `Numerisk(10^400)`, `Numerisk(1/10^400)` | Utenfor flyttallenes område. |
 | Uttrykk dypere enn 600 nivåer eller med over 20 000 noder | Vakt mot stakkoverløp. |
-| Beregninger over arbeidsbudsjettet (ca. 4 s), f.eks. `Utvid((x+y+z+w)^100)`, `Løs((x+1)^100 = 2)` | Vakt mot heng og minnebruk. |
+| Beregninger over arbeidsbudsjettet (ca. 4 s), f.eks. `Utvid((x+y+z+w)^100)` | Vakt mot heng og minnebruk. Tunge oppgaver nær grensen (`Løs((x+1)^100 = 2)`) kan gå på en rask maskin og avvises på en treg eller i debug-bygg. |
+| Polynomlikninger av høy grad uten kjent metode, der røttene ikke kan bevises eksakt og det numeriske søket heller ikke finner noen | Hver numerisk polynomrot (opp til grad 40) må gi eksakt fortegnsskifte, og antallet må stemme med Sturms setning. |
+| `KLøs` av høyere grad uten eksakt metode, når de komplekse tilnærmingene ikke består kontrollen (gjelder bl.a. grad over 40) | Samme grunn. |
+| `Nullpunkt(sin(x), 0, 100000)`, `NLøs` med intervall og over 1000 røtter | En avkortet liste ville sett komplett ut. |
+| `Tangent` i et punkt der det opprinnelige uttrykket ikke er definert (`Tangent(2, (x^2-4)/(x-2))`) | Det finnes ingen tangent der. |
 | Bestemte integraler der integranden er udefinert i en del av intervallet | Integralet finnes ikke selv om en antiderivert kan settes inn i endepunktene. |
 | Sterkt svingende numeriske integraler som ikke konvergerer | Kvadraturen krever relativ feil under `1e-8`. |
 
@@ -42,6 +46,11 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   sifre enn de 12 som vises; innsetting kan da gi stort avvik.
 * **`NLøs` med intervall** øker oppløsningen til antall røtter står stille. Svært tette røtter kan
   likevel gå tapt.
+* **Polynomer over grad 40** løses med det numeriske søket uten kontroll av antall røtter.
+* **Funksjonsdrøfting**: nullpunkter, ekstremal- og vendepunkter bygger på de samme søkene.
+  Ekstremalpunkter i endepunktet av definisjonsmengden tas ikke med.
+* **`Numerisk` med delvis utslokning** viser færre sifre enn bedt om (`Numerisk(1 - cos(0.0001))`
+  gir `0.000000005`).
 * **Numeriske grenser** (6 sifre) er anslag fra stikkprøver, ikke bevis. En funksjon som først
   endrer seg langt ute (f.eks. et ledd som `x/10^12`) kan lure anslaget.
 * **Numerisk integrasjon** kan overse en svært smal topp langt fra 0 og fra tierpotensene.
@@ -63,6 +72,11 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   (`(x^3+x+1)(x^3-x+1)` står uendret). Svaret er likt inndata, men ikke fullt faktorisert.
 * Det finnes ingen egen kommando for sum eller delbrøkoppspalting.
 * Antiderivasjon mangler bl.a. `sqrt(x^2+1)`, `sin(ln x)` og `x·|x|`.
+* Dype uttrykk (inntil 600 nivåer) regnes på en egen tråd med stor stakk. Enkelte operasjoner
+  på slike, f.eks. integrasjon av hundrevis av nøstede funksjoner, kan ta inntil ca. 10 s i
+  debug-bygg før de gir opp.
+* Utenfor denne craten: `skolecas_expr::parse` leser `factorial(5)` som produktet
+  `f·a·c·t·o·r·i·a·l·5`; fakultet må skrives `5!`.
 * Verdier utregnet i flyttall utenfor motoren (`skolecas_expr::eval_f64`) kan miste presisjon ved
   utslokning, f.eks. i den eksakte roten `10^7 - 3·sqrt(11111111111111)`. `Numerisk` regner slike
   med høy presisjon.

@@ -1019,7 +1019,8 @@ pub fn extrema(f: &Expr, got: &[Expr], a: f64, b: f64) -> Check {
         }
         let h = if x == 0.0 { 1e-4 } else { (1e-4 * x.abs().max(1.0)).min(x.abs() / 2.0) };
         let (left, right) = (at(x - h) - at(x), at(x + h) - at(x));
-        if !(left * right > 0.0) {
+        let same = left * right;
+        if same.is_nan() || same <= 0.0 {
             return Err(format!(
                 "{}: {x} er ikke et ekstremalpunkt ({left:e}, {right:e})",
                 to_text(f)
@@ -1051,7 +1052,8 @@ pub fn inflections(f: &Expr, got: &[Expr], a: f64, b: f64) -> Check {
             return Err(format!("{}: f({x}) = {}, ikke {y}", to_text(f), at(x)));
         }
         let (left, right) = (bend(x - 5e-3), bend(x + 5e-3));
-        if !(left * right < 0.0) {
+        let opposite = left * right;
+        if opposite.is_nan() || opposite >= 0.0 {
             return Err(format!("{}: {x} er ikke et vendepunkt ({left:e}, {right:e})", to_text(f)));
         }
     }
