@@ -174,6 +174,7 @@ pub(crate) fn kind_dto(kind: skolecas_geo::ObjectKind) -> ObjectKind {
         K::Locus => ObjectKind::Locus,
         K::Arc => ObjectKind::Arc,
         K::Sector => ObjectKind::Sector,
+        K::Matrix => ObjectKind::Matrix,
     }
 }
 
