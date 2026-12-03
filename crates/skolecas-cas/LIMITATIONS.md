@@ -124,6 +124,8 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   `sqrt(x)^2 → x`, `e^(ln x) → x`. Likningsløser, ulikheter, grenser mot `±∞` og bestemte
   integraler bruker betingelsene fra det opprinnelige uttrykket (én tabell for alle funksjoner,
   også `cot`, `sec`, `csc` og `root(x, n)`).
+* En irrasjonal eksponent krever `grunntall ≥ 0` (`x^π`), og `> 0` når den er negativ
+  (`x^(-π)`), likt i skrevne og forenklede uttrykk.
 * `nCr(n, k)` og `nPr(n, k)` er definert for hele tall med `n ≥ 0` (og er `0` når `k < 0` eller
   `k > n`), likt i `Forenkle` og i `eval_f64`. Utenfor står de uregnet, i flyttall `NaN`. Mer enn
   1000 faktorer regnes ikke ut.
