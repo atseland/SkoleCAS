@@ -3,6 +3,7 @@
 
 mod corpus;
 mod oracle;
+mod school;
 
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -500,8 +501,12 @@ const REGRESSIONS: &[(&str, &str)] = &[
     ("Faktoriser(1000003*1000033)", "1000003*1000033"),
     ("Faktoriser(10002200057)", "100003*100019"),
     // Trigonometriske likninger ga en avkortet liste som om den var komplett.
-    ("Løs(sin(x) + cos(x) = 1)", "{x = 2*π*n, x = 2*π*n + π/2}"),
-    ("Løs(sin(2x) = cos(x))", "{x = 2*π*n + π/6, x = π*n + π/2, x = 2*π*n + 5*π/6}"),
+    ("Løs(sin(x) + cos(x) = 1)", "{Når(x = 2*π*k, Heltall(k)), Når(x = 2*π*k + π/2, Heltall(k))}"),
+    (
+        "Løs(sin(2x) = cos(x))",
+        "{Når(x = 2*π*k + π/6, Heltall(k)), Når(x = π*k + π/2, Heltall(k)), \
+         Når(x = 2*π*k + 5*π/6, Heltall(k))}",
+    ),
     // Nøstede substitusjoner blandet variablene.
     ("Integral(cos(sin(10x))*10cos(10x), x)", "sin(sin(10*x))"),
     // Grenser: ∞^0, utenfor definisjonsmengden.
@@ -571,6 +576,52 @@ const MUST_REFUSE: &[&str] = &[
     "Numerisk(1 - cos(10^(-9)))",
     "Numerisk(10^400)",
     "Numerisk(1/10^400)",
+    // Matriser, rekker, Taylor og intervaller.
+    "Invers([[1, 2], [2, 4]])",
+    "Invers([[1, 2, 3], [4, 5, 6]])",
+    "Determinant([[1, 2, 3], [4, 5, 6]])",
+    "Invers([[a, 0], [0, 1]])",
+    "Rang([[a, 1], [1, 1]])",
+    "Trappeform([[sqrt(2), 1], [1, 1]])",
+    "Løs([[1, 2], [2, 4]] x = [[1], [2]], x)",
+    "Løs([[1, 2], [3, 4]] x = [[1], [2], [3]], x)",
+    "Løs([[a, 0], [0, 1]] x = [[1], [1]], x)",
+    "Løs(x [[1, 2], [3, 4]] = x, x)",
+    "Taylor(ln(x), x, 0, 3)",
+    "Taylor(ln(x), x, -1, 3)",
+    "Taylor(sqrt(x), x, 0, 1)",
+    "Taylor(cbrt(x), x, 0, 1)",
+    "Taylor(abs(x), x, 0, 1)",
+    "Taylor(sqrt(x^2), x, 0, 2)",
+    "Taylor(floor(x), x, 0, 2)",
+    "Taylor(sin(x)/x, x, 0, 2)",
+    "Taylor(asin(x), x, 1, 1)",
+    "Taylor(1/x, x, 0, 2)",
+    "Taylor(tan(x), x, π/2, 2)",
+    "Taylor(x, x, y, 2)",
+    "Rekke(2^k, k, 0, inf)",
+    "Rekke(1/k, k, 1, inf)",
+    "Rekke((-1)^k, k, 0, inf)",
+    "GeometriskSum(1, 2, inf)",
+    "GeometriskSum(1, -1, inf)",
+    "AritmetiskSum(1, 1, 0)",
+    "AritmetiskSum(1, 1, 5/2)",
+    "Prosentendring(0, 5)",
+    "Vekstfaktor(15%)",
+    "Løs(sin(x) > 1/2, x)",
+    "Løs(sin(x) = 1/2, x, 0, inf)",
+    "Løs(sin(x) = 1/2, x, 6, 0)",
+    "Løs(sin(x) = a, x, 0, 6)",
+    "Løs(x = x, x, 0, 1)",
+    "Løs(floor(x) > 1, x, 0, 6)",
+    "Løs(sin(1/x) > 0, x, 0, 1)",
+    "Løs(sin(x) = 0, x, 0, 10^9)",
+    "Løs(x^n = 16, x, x < 0)",
+    "Løs(x^n = -4, x)",
+    "Løs(x^n = 0, x)",
+    "Løs(x^n = a, x, a < 0)",
+    "Løs((x + 1)^n = -1, x)",
+    "KLøs(x^2 = 1, x, 0, 1)",
     // Ressursvakter.
     "Utvid((x + y + z + w)^100)",
 ];

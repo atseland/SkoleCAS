@@ -60,6 +60,25 @@ fn equation(expr: &Expr) -> Expr {
     }
 }
 
+// --- cas-matrices-series-growth-trig ---
+/// Svaret slik det leses i dokumentets vinkelenhet. `question` er kommandoen på radianform eller
+/// slik den ble skrevet; vinkelsvar på likninger får gradtegn.
+pub(crate) fn in_angle_unit(degrees: bool, question: &Expr, result: &Expr) -> Expr {
+    if !degrees {
+        return result.clone();
+    }
+    skolecas_cas::degree_solutions(question, result).unwrap_or_else(|| angles::degree_form(result))
+}
+/// Desimalformen av et svar skrevet i dokumentets vinkelenhet.
+pub(crate) fn decimal_of(degrees: bool, read: &Expr) -> skolecas_cas::Result<Expr> {
+    if !degrees {
+        return skolecas_cas::numeric(read, DIGITS);
+    }
+    skolecas_cas::degree_decimal(read, DIGITS)
+        .unwrap_or_else(|| skolecas_cas::numeric(&angles::radian_form(read), DIGITS))
+}
+// --- /cas-matrices-series-growth-trig ---
+
 /// Raden slik knappen gjør den om til en kommando. En definisjon beholder navnet utenpå.
 pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
     let Some(command) = command_of(mode) else { return expr.clone() };
@@ -175,7 +194,10 @@ fn literal(expr: &Expr) -> bool {
 }
 
 /// Det symbolske svaret på et objekt definert med kommandoer: eksakt og som desimaltall.
-pub(crate) fn answer(object: &GeoObject) -> Option<Result<(ValueDto, ValueDto), String>> {
+pub(crate) fn answer(
+    object: &GeoObject,
+    degrees: bool,
+) -> Option<Result<(ValueDto, ValueDto), String>> {
     let result = match object.symbolic_result()? {
         Ok(result) => result,
         Err(message) => return Some(Err(message.to_owned())),
@@ -188,8 +210,12 @@ pub(crate) fn answer(object: &GeoObject) -> Option<Result<(ValueDto, ValueDto), 
     let exact = shown(result);
     let decimal = match object.kind {
         // Funksjoner og linjer vises i den eksakte formen også i desimalvisningen.
-        ObjectKind::List => skolecas_cas::numeric(result, DIGITS)
-            .map_or_else(|_| exact.clone(), |e| shown(&format::rounded_expr(&e))),
+        ObjectKind::List => {
+            // --- cas-matrices-series-growth-trig --- svaret står slik det leses i gradmodus;
+            // motoren regner i radianer.
+            decimal_of(degrees, result)
+                .map_or_else(|_| exact.clone(), |e| shown(&format::rounded_expr(&e)))
+        }
         // --- lists --- koeffisientene i en regresjon avrundes i visningen.
         _ if object.is_regression() => shown(&format::short_expr(result)),
         _ => exact.clone(),

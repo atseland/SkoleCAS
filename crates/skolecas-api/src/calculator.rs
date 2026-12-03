@@ -21,6 +21,24 @@ fn has_degree(e: &Expr) -> bool {
     matches!(e, Expr::Unary { op: UnaryOp::Degree, .. }) || e.children().into_iter().any(has_degree)
 }
 
+// --- cas-matrices-series-growth-trig ---
+fn without_degrees(e: &Expr) -> Expr {
+    match e {
+        Expr::Unary { op: UnaryOp::Degree, expr } => without_degrees(expr),
+        Expr::Binary { op, lhs, rhs } => {
+            Expr::binary(*op, without_degrees(lhs), without_degrees(rhs))
+        }
+        Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
+            start: Box::new(without_degrees(start)),
+            end: Box::new(without_degrees(end)),
+            start_closed: *start_closed,
+            end_closed: *end_closed,
+        },
+        other => other.clone(),
+    }
+}
+// --- /cas-matrices-series-growth-trig ---
+
 /// Regn vinklene i trigonometriske funksjoner i grader.
 fn in_degrees(expr: &Expr) -> Expr {
     let go = |e: &Expr| in_degrees(e);
@@ -28,6 +46,14 @@ fn in_degrees(expr: &Expr) -> Expr {
     match expr {
         Expr::Call { name, args } => {
             let mut args = all(args);
+            // --- cas-matrices-series-growth-trig --- i `Løs(likning, x, 0°, 360°)` er grensene
+            // gradtall, som den ukjente.
+            if matches!(name.to_lowercase().as_str(), "løs" | "los" | "solve" | "nløs" | "nsolve")
+            {
+                for bound in args.iter_mut().skip(2) {
+                    *bound = without_degrees(bound);
+                }
+            }
             match name.as_str() {
                 "sin" | "cos" | "tan" | "cot" | "sec" | "csc" if args.len() == 1 => {
                     if !has_degree(&args[0]) {
@@ -136,8 +162,17 @@ impl Session {
             Some(Err(message)) => {
                 return failure(ErrorDto { code: "cas".to_owned(), name: None, message }, text);
             }
-            None => asked,
+            None => asked.clone(),
         };
+        // --- cas-matrices-series-growth-trig --- vinkelsvar på likninger vises med gradtegn, og
+        // desimaltallene regnes av svaret på radianform.
+        if degrees && let Some(read) = skolecas_cas::degree_solutions(&asked, &exact) {
+            let decimal = cas_engine::decimal_of(true, &read)
+                .map_or_else(|_| shown(&read), |e| shown(&rounded_expr(&e)));
+            let exact = shown(&read);
+            return CalcResult::Ok { answer: Box::new(CalcDto { input_latex, exact, decimal }) };
+        }
+        // --- /cas-matrices-series-growth-trig ---
         let number = eval_f64(&exact, &EmptyEnv).ok().filter(|v| v.is_finite());
         let decimal: ValueDto = match number {
             Some(v) => Value::Number(v).dto(),

@@ -294,7 +294,17 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
         if infinite {
             let small =
                 !r.has_symbols() && numeric::value(r).is_some_and(|v| v.abs() < 1.0 - 1e-12);
-            if !small {
+            if r.has_symbols() {
+                let size = node::func1("abs", r.clone());
+                if condition::nonneg(&node::sub(size.clone(), node::n(1)), &none) {
+                    return unsupported("Den geometriske rekken konvergerer ikke: |k| ≥ 1.");
+                }
+                conditions.push(Expr::relation(RelOp::Lt, convert::to_expr(&size)?, Expr::int(1)));
+                // `r^k` med negativ k krever `r ≠ 0`.
+                if lower.is_none_or(|k| k < 0) && !condition::nonzero(r, &none) {
+                    conditions.push(Expr::relation(RelOp::Ne, convert::to_expr(r)?, Expr::int(0)));
+                }
+            } else if !small {
                 return unsupported(
                     "En uendelig geometrisk rekke konvergerer bare når kvotienten er et tall \
                      mellom -1 og 1.",

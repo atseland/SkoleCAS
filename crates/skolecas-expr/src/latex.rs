@@ -50,7 +50,7 @@ pub fn to_latex(e: &Expr) -> String {
                 .iter()
                 .map(|r| r.iter().map(to_latex).collect::<Vec<_>>().join(" & "))
                 .collect();
-            format!(r"\begin{{pmatrix}} {} \end{{pmatrix}}", rows.join(r" \\ "))
+            format!(r"\begin{{bmatrix}} {} \end{{bmatrix}}", rows.join(r" \\ "))
         }
         Expr::Interval { start, end, start_closed, end_closed } => format!(
             r"\left{} {}, {} \right{}",

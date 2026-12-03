@@ -230,11 +230,14 @@ fn solve_exponential_logarithmic_and_radical() {
 #[test]
 fn solve_trigonometric() {
     check(&[
-        ("Løs(sin(x) = 1/2)", "{x = 2*π*n + π/6, x = 2*π*n + 5*π/6}"),
-        ("Løs(cos(x) = 0)", "{x = π*n + π/2}"),
-        ("Løs(tan(x) = 1)", "{x = π*n + π/4}"),
+        (
+            "Løs(sin(x) = 1/2)",
+            "{Når(x = 2*π*k + π/6, Heltall(k)), Når(x = 2*π*k + 5*π/6, Heltall(k))}",
+        ),
+        ("Løs(cos(x) = 0)", "{Når(x = π*k + π/2, Heltall(k))}"),
+        ("Løs(tan(x) = 1)", "{Når(x = π*k + π/4, Heltall(k))}"),
         ("Løs(sin(x) = 2)", "{}"),
-        ("Løs(sin(x) - cos(x) = 0)", "{x = π*n + π/4}"),
+        ("Løs(sin(x) - cos(x) = 0)", "{Når(x = π*k + π/4, Heltall(k))}"),
     ]);
 }
 
@@ -484,4 +487,70 @@ fn subtle_cases() {
     let a = parse("abs(x - 10)").unwrap();
     let b = parse("10 - x").unwrap();
     assert!(!skolecas_cas::is_equal(&a, &b).unwrap());
+}
+
+#[test]
+fn matrices() {
+    check(&[
+        ("Determinant([[1, 2], [3, 4]])", "-2"),
+        ("Invers([[1, 2], [3, 4]])", "[[-2, 1], [3/2, -1/2]]"),
+        ("Transpose([[1, 2, 3]])", "[[1], [2], [3]]"),
+        ("Rank([[1, 2], [2, 4]])", "1"),
+        ("ReducedRowEchelon([[1, 1, 3], [1, -1, 1]])", "[[1, 0, 2], [0, 1, 1]]"),
+        ("Identity(2)", "[[1, 0], [0, 1]]"),
+        ("Forenkle([[1, 2], [3, 4]]^2 - 5 [[1, 2], [3, 4]])", "[[2, 0], [0, 2]]"),
+        ("Løs([[1, 1, 3], [1, -1, 1]])", "{{x = 2, y = 1}}"),
+        ("Løs([[1, 1, 1, 6], [0, 1, 1, 5]])", "{{x = 1, y = -z + 5}}"),
+        ("Løs([[1, 1, 3], [1, 1, 4]])", "{}"),
+        ("Løs(x [[1, 2], [3, 4]] = [[5, 6]], x)", "{x = [[-1, 2]]}"),
+    ]);
+    let error = run("Invers([[1, 2], [2, 4]])").unwrap_err().to_string();
+    assert_eq!(error, "Matrisen er singulær (determinanten er 0) og har ingen invers.");
+    let error = run("Forenkle([[1, 2]] [[3, 4]])").unwrap_err().to_string();
+    assert!(error.starts_with("Kan ikke gange en 1×2-matrise med en 1×2-matrise"), "{error}");
+}
+
+#[test]
+fn school_commands() {
+    check(&[
+        ("Prosent(20, 500)", "100"),
+        ("Vekstfaktor(-15)", "0.85"),
+        ("GrowthFactor(3.5)", "1.035"),
+        ("PercentFromFactor(0.85)", "-15"),
+        ("PercentChange(80, 100)", "25"),
+        ("Prosentendring(3, 4)", "100/3"),
+        ("AritmetiskLedd(2, 3, 10)", "29"),
+        ("AritmetiskSum(1, 1, n)", "n*(n + 1)/2"),
+        ("GeometriskLedd(3, 2, 5)", "48"),
+        ("GeometriskSum(1, 2, 10)", "1023"),
+        ("Taylor(sin(x), x, 0, 5)", "x - x^3/6 + x^5/120"),
+        ("Taylor(ln(x), 1, 3)", "x - 1 - (x - 1)^2/2 + (x - 1)^3/3"),
+        ("Rekke(3 (1/4)^k, k, 0, inf)", "4"),
+    ]);
+}
+
+#[test]
+fn periodic_and_interval_display() {
+    for (input, want) in [
+        ("Løs(sin(x) = 1/2)", "x = π/6 + k·2π ∨ x = 5*π/6 + k·2π (k ∈ ℤ)"),
+        ("Løs(sin(x) = 0)", "x = k·π (k ∈ ℤ)"),
+        ("Løs(sin(k x) = 0, x)", "x = n·π/k når k ≠ 0 (n ∈ ℤ)"),
+        ("Løs(sin(x) = 0, x, 0, 2π)", "{x = 0, x = π, x = 2*π}"),
+        ("Løs(sin(x) = 0, x, [0, 2π⟩)", "{x = 0, x = π}"),
+        ("Løs(sin(x) > 1/2, x, 0, 2π)", "{π/6 < x and x < 5*π/6}"),
+        ("Løs(sin(x) >= 1, x, 0, 2π)", "{x = π/2}"),
+        ("Rekke(r^k, k, 0, inf)", "-1/(r - 1) når |r| < 1"),
+        (
+            "Løs(K = K0 (1 + r/100)^n, r)",
+            "{r = 100*(K/K0)^(1/n) - 100 når K/K0 > 0 og n ≠ 0 og K0 ≠ 0}",
+        ),
+        ("Substituer(Løs(sin(x) = 1/2), k = 1)", "{x = 13*π/6, x = 17*π/6}"),
+    ] {
+        let expr = parse(input).unwrap();
+        let Expr::Call { name, args } = expr else { panic!("{input}") };
+        let got = eval_command(&name, &args, Mode::Exact).unwrap();
+        assert_eq!(skolecas_cas::display_text(&got), want, "{input}");
+        // Den lagrede formen kan leses tilbake.
+        assert_eq!(to_text(&parse(&to_text(&got)).unwrap()), to_text(&got), "{input}");
+    }
 }

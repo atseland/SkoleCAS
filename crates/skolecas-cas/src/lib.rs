@@ -14,6 +14,7 @@
 //! ```
 
 mod analysis;
+mod angle;
 mod arith;
 mod budget;
 mod calculus;
@@ -24,14 +25,18 @@ mod error;
 mod factor;
 mod inequality;
 mod integrate;
+mod interval;
+mod matrix;
 mod mpoly;
 mod node;
 mod numeric;
 mod partial;
 mod precise;
+mod school;
 mod series;
 mod simplify;
 mod solve;
+mod taylor;
 mod upoly;
 mod verify;
 
@@ -40,6 +45,7 @@ use num_rational::BigRational;
 use num_traits::Signed;
 use skolecas_expr::{BinaryOp, EmptyEnv, Env, Expr, eval_f64, is_builtin_function};
 
+pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
 pub use command::{Mode, eval_command, is_command};
 // --- help ---
 pub use command::command_names;
@@ -64,7 +70,6 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
         }
         Expr::List(v) => Expr::List(all(v)?),
         Expr::Tuple(v) => Expr::Tuple(all(v)?),
-        Expr::Matrix(rows) => Expr::Matrix(rows.iter().map(|r| all(r)).collect::<Result<_>>()?),
         Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
             start: Box::new(go(start)?),
             end: Box::new(go(end)?),
@@ -76,15 +81,40 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
         }
         Expr::Text(_) => expr.clone(),
         Expr::Call { name, args } if name == condition::WHEN => {
-            let mut args = all(args)?;
-            // Betingelser som er blitt tall som stemmer, faller bort.
-            let mut first = true;
-            args.retain(|c| {
-                std::mem::take(&mut first)
-                    || !(c.free_symbols().is_empty() && eval_f64(c, &EmptyEnv) == Ok(1.0))
-            });
-            if args.len() == 1 { args.remove(0) } else { Expr::call(name.clone(), args) }
+            let mut out = Vec::with_capacity(args.len());
+            for (i, a) in args.iter().enumerate() {
+                match a {
+                    Expr::Call { name, .. } if i > 0 && name == angle::DEGREES => {
+                        out.push(a.clone())
+                    }
+                    Expr::Call { name, args } if i > 0 && name == angle::INTEGER => {
+                        let inner = all(args)?;
+                        // Et tall satt inn for heltallsparameteren velger ett medlem av familien.
+                        match inner.as_slice() {
+                            [k] if k.free_symbols().is_empty() => {
+                                if !eval_f64(k, &EmptyEnv).is_ok_and(|v| v.fract() == 0.0) {
+                                    return error::invalid(
+                                        "Parameteren i en periodisk løsning må være et helt tall.",
+                                    );
+                                }
+                            }
+                            _ => out.push(Expr::call(name.clone(), inner)),
+                        }
+                    }
+                    _ => {
+                        let c = go(a)?;
+                        // Betingelser som er blitt tall som stemmer, faller bort.
+                        if i == 0
+                            || !(c.free_symbols().is_empty() && eval_f64(&c, &EmptyEnv) == Ok(1.0))
+                        {
+                            out.push(c);
+                        }
+                    }
+                }
+            }
+            if out.len() == 1 { out.remove(0) } else { Expr::call(name.clone(), out) }
         }
+        other if matrix::involves(other) => matrix::apply(other, f)?,
         other => f(convert::from_expr(other)?)?,
     })
 }

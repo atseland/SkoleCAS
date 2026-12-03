@@ -217,6 +217,9 @@ impl Speaker {
             Expr::List(items) if items.is_empty() => {
                 self.t("tom liste", "tom liste", "empty list").to_owned()
             }
+            // --- cas-matrices-series-growth-trig ---
+            Expr::List(items) if items.iter().any(is_marked) => self.alternatives(items, tail),
+            // --- /cas-matrices-series-growth-trig ---
             Expr::List(items) => format!(
                 "{}: {}{}",
                 self.t("liste", "liste", "list"),
@@ -231,21 +234,7 @@ impl Speaker {
                 format!("{} {} {}", self.say(lhs, false), self.lang.equals(), self.say(rhs, tail))
             }
             Expr::Relation { op, lhs, rhs } => {
-                let word = match op {
-                    RelOp::Lt => self.t("er mindre enn", "er mindre enn", "is less than"),
-                    RelOp::Le => self.t(
-                        "er mindre enn eller lik",
-                        "er mindre enn eller lik",
-                        "is less than or equal to",
-                    ),
-                    RelOp::Gt => self.t("er større enn", "er større enn", "is greater than"),
-                    RelOp::Ge => self.t(
-                        "er større enn eller lik",
-                        "er større enn eller lik",
-                        "is greater than or equal to",
-                    ),
-                    RelOp::Ne => self.t("er ulik", "er ulik", "is not equal to"),
-                };
+                let word = self.relation_word(*op);
                 format!("{} {word} {}", self.say(lhs, false), self.say(rhs, tail))
             }
             Expr::Assign { name, params, value } => {
@@ -304,6 +293,24 @@ impl Speaker {
                 )
             }
             Expr::Text(s) => s.clone(),
+        }
+    }
+
+    fn relation_word(&self, op: RelOp) -> &'static str {
+        match op {
+            RelOp::Lt => self.t("er mindre enn", "er mindre enn", "is less than"),
+            RelOp::Le => self.t(
+                "er mindre enn eller lik",
+                "er mindre enn eller lik",
+                "is less than or equal to",
+            ),
+            RelOp::Gt => self.t("er større enn", "er større enn", "is greater than"),
+            RelOp::Ge => self.t(
+                "er større enn eller lik",
+                "er større enn eller lik",
+                "is greater than or equal to",
+            ),
+            RelOp::Ne => self.t("er ulik", "er ulik", "is not equal to"),
         }
     }
 
@@ -485,6 +492,20 @@ impl Speaker {
     }
 
     fn call(&self, name: &str, args: &[Expr], tail: bool) -> String {
+        // --- cas-matrices-series-growth-trig ---
+        if name == WHEN && !args.is_empty() {
+            let (mut said, integer) = self.conditional(&args[0], &args[1..], tail);
+            if let Some(k) = integer {
+                said.push_str(&self.integer_note(&self.symbol(&k)));
+            }
+            return said;
+        }
+        if let [x] = args
+            && let Some(word) = self.matrix_word(name)
+        {
+            return self.wrapped(word, x, tail, false);
+        }
+        // --- /cas-matrices-series-growth-trig ---
         match (name, args) {
             ("sqrt", [x]) => self.wrapped(
                 self.t("kvadratroten av", "kvadratrota av", "the square root of"),
@@ -595,6 +616,241 @@ impl Speaker {
     }
 }
 
+// --- cas-matrices-series-growth-trig ---
+
+/// Et svar slik det vises («x = 30° + k·360° ∨ … (k ∈ ℤ)», «x = a^2 når a ≥ 0»), lest opp.
+/// `parse` tolker delene; `None` når teksten ikke er et slikt svar.
+pub(crate) fn speak_answer(
+    text: &str,
+    lang: Lang,
+    parse: &dyn Fn(&str) -> Option<Expr>,
+) -> Option<String> {
+    let text = text.trim();
+    if let Some(inner) = text.strip_prefix('{').and_then(|t| t.strip_suffix('}')) {
+        if !inner.contains(" når ") {
+            return None;
+        }
+        let said: Option<Vec<String>> =
+            split_top(inner).into_iter().map(|i| speak_answer(i, lang, parse)).collect();
+        return Some(said?.join("; "));
+    }
+    let (body, integer) = match text.strip_suffix(" ∈ ℤ)").and_then(|t| t.rsplit_once(" (")) {
+        Some((body, k)) => (body, Some(k)),
+        None => (text, None),
+    };
+    let alternatives: Vec<&str> = body.split(" ∨ ").collect();
+    if integer.is_none() && alternatives.len() == 1 && !body.contains(" når ") {
+        return None;
+    }
+    let speaker = Speaker { lang };
+    let said = |part: &str| parse(part).map(|e| speaker.say(&e, true));
+    let mut out = Vec::with_capacity(alternatives.len());
+    for alternative in alternatives {
+        let (base, conditions) = match alternative.split_once(" når ") {
+            Some((base, conditions)) => (base, Some(conditions)),
+            None => (alternative, None),
+        };
+        let mut line = said(base)?;
+        if let Some(conditions) = conditions {
+            let conditions: Option<Vec<String>> = conditions.split(" og ").map(said).collect();
+            let and = format!(" {} ", speaker.t("og", "og", "and"));
+            line = format!("{line} {} {}", speaker.t("når", "når", "when"), conditions?.join(&and));
+        }
+        out.push(line);
+    }
+    let mut out = out.join(speaker.t(", eller ", ", eller ", ", or "));
+    if let Some(k) = integer {
+        out.push_str(&speaker.integer_note(&speaker.symbol(k)));
+    }
+    Some(out)
+}
+
+/// Delene mellom kommaene som ikke står inni parenteser.
+fn split_top(text: &str) -> Vec<&str> {
+    let mut depth = 0i32;
+    let mut start = 0;
+    let mut out = Vec::new();
+    for (i, c) in text.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ',' if depth == 0 => {
+                out.push(text[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(text[start..].trim());
+    out
+}
+
+/// Kallet som bærer en betinget eller periodisk løsning.
+const WHEN: &str = "Når";
+const INTEGER: &str = "Heltall";
+const DEGREES: &str = "Grader";
+
+fn marker<'a>(e: &'a Expr, wanted: &str) -> Option<&'a [Expr]> {
+    match e {
+        Expr::Call { name, args } if name == wanted => Some(args),
+        _ => None,
+    }
+}
+
+fn is_marked(e: &Expr) -> bool {
+    marker(e, WHEN).is_some_and(|args| {
+        args.iter().skip(1).any(|c| marker(c, INTEGER).is_some() || marker(c, DEGREES).is_some())
+    })
+}
+
+fn has_inverse(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, .. }
+        if matches!(name.as_str(), "asin" | "acos" | "atan" | "acot" | "atan2"))
+        || e.children().into_iter().any(has_inverse)
+}
+
+impl Speaker {
+    fn matrix_word(&self, name: &str) -> Option<&'static str> {
+        Some(match name {
+            "Determinant" => self.t("determinanten til", "determinanten til", "the determinant of"),
+            "Invers" | "Inverse" => self.t("den inverse til", "den inverse til", "the inverse of"),
+            "Transponer" | "Transpose" => {
+                self.t("den transponerte til", "den transponerte til", "the transpose of")
+            }
+            "Rang" | "Rank" => self.t("rangen til", "rangen til", "the rank of"),
+            "Trappeform" | "ReducedRowEchelon" => self.t(
+                "redusert trappeform av",
+                "redusert trappeform av",
+                "the row echelon form of",
+            ),
+            _ => return None,
+        })
+    }
+
+    /// Et ledd i en vinkel; `asin(c)` er allerede en vinkel og får ikke «grader».
+    fn angle(&self, terms: &[(bool, Expr)], degrees: bool) -> String {
+        let mut out = String::new();
+        for (i, (negative, term)) in terms.iter().enumerate() {
+            match (i, negative) {
+                (0, true) => out.push_str("minus "),
+                (0, false) => {}
+                (_, true) => out.push_str(" minus "),
+                (_, false) => out.push_str(self.t(" pluss ", " pluss ", " plus ")),
+            }
+            out.push_str(self.say(term, false).trim_end_matches(','));
+            if degrees && !has_inverse(term) {
+                out.push(' ');
+                out.push_str(self.t("grader", "grader", "degrees"));
+            }
+        }
+        out
+    }
+
+    fn value(&self, e: &Expr, integer: Option<&str>, degrees: bool) -> String {
+        if let Some(k) = integer
+            && let Some((offsets, period)) = skolecas_cas::periodic_parts(e, k)
+        {
+            let step = format!(
+                "{} {} {}",
+                self.symbol(k),
+                self.t("ganger", "gonger", "times"),
+                self.angle(&[(false, period)], degrees)
+            );
+            if offsets.is_empty() {
+                return step;
+            }
+            let plus = self.t("pluss", "pluss", "plus");
+            return format!("{} {plus} {step}", self.angle(&offsets, degrees));
+        }
+        if degrees {
+            self.angle(&skolecas_cas::signed_terms(e), true)
+        } else {
+            self.say(e, false).trim_end_matches(',').to_owned()
+        }
+    }
+
+    fn side(&self, e: &Expr, degrees: bool) -> String {
+        match e {
+            Expr::Symbol(s) => self.symbol(s),
+            other => self.value(other, None, degrees),
+        }
+    }
+
+    fn line(&self, e: &Expr, integer: Option<&str>, degrees: bool) -> String {
+        match e {
+            Expr::Equation { lhs, rhs } => format!(
+                "{} {} {}",
+                self.say(lhs, false),
+                self.lang.equals(),
+                self.value(rhs, integer, degrees)
+            ),
+            Expr::Relation { op, lhs, rhs } if degrees => format!(
+                "{} {} {}",
+                self.side(lhs, true),
+                self.relation_word(*op),
+                self.side(rhs, true)
+            ),
+            Expr::Binary { op: BinaryOp::And, lhs, rhs } if degrees => format!(
+                "{} {} {}",
+                self.line(lhs, integer, true),
+                self.t("og", "og", "and"),
+                self.line(rhs, integer, true)
+            ),
+            other => self.say(other, false).trim_end_matches(',').to_owned(),
+        }
+    }
+
+    /// En løsning med merker og betingelser, og heltallsparameteren som nevnes til slutt.
+    fn conditional(&self, base: &Expr, rest: &[Expr], _tail: bool) -> (String, Option<String>) {
+        let integer = rest.iter().find_map(|c| match marker(c, INTEGER) {
+            Some([Expr::Symbol(k)]) => Some(k.clone()),
+            _ => None,
+        });
+        let degrees = rest.iter().any(|c| marker(c, DEGREES).is_some());
+        let mut said = self.line(base, integer.as_deref(), degrees);
+        let conditions: Vec<String> = rest
+            .iter()
+            .filter(|c| marker(c, INTEGER).is_none() && marker(c, DEGREES).is_none())
+            .map(|c| self.say(c, false).trim_end_matches(',').to_owned())
+            .collect();
+        if !conditions.is_empty() {
+            let when = self.t("når", "når", "when");
+            let and = self.t("og", "og", "and");
+            said = format!("{said} {when} {}", conditions.join(&format!(" {and} ")));
+        }
+        (said, integer)
+    }
+
+    fn integer_note(&self, k: &str) -> String {
+        match self.lang {
+            Lang::Nb => format!(", der {k} er et helt tall"),
+            Lang::Nn => format!(", der {k} er eit heilt tal"),
+            Lang::En => format!(", where {k} is an integer"),
+        }
+    }
+
+    fn alternatives(&self, items: &[Expr], tail: bool) -> String {
+        let mut integer = None;
+        let said: Vec<String> = items
+            .iter()
+            .map(|i| match marker(i, WHEN) {
+                Some([base, rest @ ..]) => {
+                    let (said, k) = self.conditional(base, rest, tail);
+                    integer = integer.take().or(k);
+                    said
+                }
+                _ => self.say(i, false),
+            })
+            .collect();
+        let mut out = said.join(self.t(", eller ", ", eller ", ", or "));
+        if let Some(k) = integer {
+            out.push_str(&self.integer_note(&self.symbol(&k)));
+        }
+        out
+    }
+}
+// --- /cas-matrices-series-growth-trig ---
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -621,6 +877,26 @@ mod tests {
             ("x <= 3", "x er mindre enn eller lik 3"),
             ("sin(x)", "sinus av x"),
             ("{}", "tom liste"),
+        ] {
+            assert_eq!(said(text, Lang::Nb), spoken, "{text}");
+        }
+    }
+
+    #[test]
+    fn leser_matriser_og_periodiske_losninger() {
+        for (text, spoken) in [
+            ("[[1,2],[3,4]]", "matrise med 2 rader og 2 kolonner. rad 1: 1, 2. rad 2: 3, 4"),
+            ("Determinant(A)", "determinanten til A"),
+            (
+                "{Når(x = 360k + 30, Heltall(k), Grader()), Når(x = 360k + 150, Heltall(k), Grader())}",
+                "x er lik 30 grader pluss k ganger 360 grader, eller x er lik 150 grader pluss k ganger 360 grader, der k er et helt tall",
+            ),
+            (
+                "Når(x = π k + π/4, Heltall(k))",
+                "x er lik brøk: teller pi, nevner 4, slutt brøk pluss k ganger pi, der k er et helt tall",
+            ),
+            ("Når(x = 30, Grader())", "x er lik 30 grader"),
+            ("Når(x = a^2, a >= 0)", "x er lik a i andre når a er større enn eller lik 0"),
         ] {
             assert_eq!(said(text, Lang::Nb), spoken, "{text}");
         }

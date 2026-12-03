@@ -849,6 +849,22 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
             };
             solve(x, target)
         }
+        // `w^n = c` med bokstaver i eksponenten forutsetter positivt grunntall: `w = c^(1/n)`.
+        Node::Pow(w, x) if x.as_num().is_none() && !x.depends_on(var) => {
+            // For `c ≤ 0` finnes det ingen positiv løsning, men for noen eksponenter en negativ
+            // (eller null). Et tomt svar ville vært galt for dem.
+            if s.is_some_and(|s| s <= 0) {
+                return unsupported(NO_POSITIVE_BASE);
+            }
+            if s.is_none() && !node::is_positive(c) {
+                required.push(Constraint::Positive(c.clone()));
+            }
+            if !condition::nonzero(x, &Assumptions::default()) {
+                required.push(Constraint::NonZero((**x).clone()));
+            }
+            let power = node::pow(c.clone(), node::pow((**x).clone(), node::n(-1)));
+            Ok(marked(solve(w, simplify(&power)?)?))
+        }
         Node::Pow(w, x) => {
             let Some(r) = x.as_num().filter(|r| r.numer().is_one()) else {
                 return Err(CasError::CannotSolve);
@@ -1355,6 +1371,21 @@ fn complex_input<T>() -> Result<T> {
     unsupported("Uttrykket inneholder tall som ikke er reelle. Bruk KLøs.")
 }
 
+/// En potens med bokstaver i eksponenten forutsetter positivt grunntall, også når den ukjente
+/// står der: `x^n = a` gir bare den positive løsningen.
+fn positive_bases(f: &Node, var: &str, out: &mut Vec<Constraint>) {
+    if let Node::Pow(b, e) = f
+        && b.depends_on(var)
+        && !e.depends_on(var)
+        && e.has_symbols()
+    {
+        out.push(Constraint::Positive((**b).clone()));
+    }
+    for c in f.children() {
+        positive_bases(c, var, out);
+    }
+}
+
 /// Alt om en likning før kandidatene er kontrollert.
 struct Prepared {
     f: Node,
@@ -1375,6 +1406,9 @@ impl Prepared {
         }
         let mut conditions = Vec::new();
         constraints(expr, var, &mut conditions);
+        if domain == Domain::Real {
+            positive_bases(&f, var, &mut conditions);
+        }
         let mut guards = Vec::new();
         for p in expr.free_symbols().iter().filter(|p| *p != var) {
             constraints(expr, p, &mut guards);
@@ -1534,6 +1568,21 @@ fn sample_values(
         .collect()
 }
 
+/// En eksponent nær null i `w^n = c` gir `c^(1/n)` så store eller små at flyttall ikke kan
+/// etterprøve dem; slike stikkprøver flyttes ut fra null (fortegnet beholdes).
+fn tame_exponent(f: &Node, var: &str, name: &str, v: &mut Node) {
+    let exponent = f.any(&|x| {
+        matches!(x, Node::Pow(b, e) if b.depends_on(var) && e.depends_on(name) && !e.depends_on(var))
+    });
+    if exponent
+        && let Some(r) = v.as_num()
+        && r.abs() < BigRational::from_integer(1.into())
+    {
+        let step = BigRational::new(7.into(), 5.into());
+        *v = node::num(if r.is_negative() { r - step } else { r + step });
+    }
+}
+
 /// Stemmer betingelsene med det som skjer når parametrene får tallverdier? I hver stikkprøve må
 /// betingelsene holde nøyaktig når roten faktisk løser likningen.
 fn confirmed(
@@ -1548,7 +1597,10 @@ fn confirmed(
         if crate::budget::charge(2_000) {
             return false;
         }
-        let Some(values) = sample_values(parameters, assumptions, round) else { return false };
+        let Some(mut values) = sample_values(parameters, assumptions, round) else { return false };
+        for (name, v) in &mut values {
+            tame_exponent(&p.f, var, name, v);
+        }
         let distinct =
             (1..values.len()).all(|i| values[..i].iter().all(|(_, v)| *v != values[i].1));
         let at = |n: &Node| values.iter().fold(n.clone(), |acc, (s, v)| acc.subs(s, v));
@@ -1709,6 +1761,18 @@ pub(crate) fn single(
         let mut symbols = expr.free_symbols();
         symbols.insert(var.to_owned());
         assumptions.check(&symbols)?;
+        // Med bokstaver i eksponenten forutsettes positivt grunntall; en negativ ukjent kunne da
+        // gitt «ingen løsning» for en likning som har en.
+        if assumptions
+            .iter()
+            .any(|(n, s)| n == var && matches!(s, Sign::Negative | Sign::NonPositive))
+            && symbolic_power(expr, var)
+        {
+            return unsupported(
+                "Antakelsen kan ikke brukes når den ukjente står i en potens med bokstaver i \
+                 eksponenten.",
+            );
+        }
     }
     let parameters = expr.free_symbols().iter().any(|s| s != var);
     let roots = if parameters && domain == Domain::Real {
@@ -1718,6 +1782,9 @@ pub(crate) fn single(
     };
     if roots.all {
         return Ok(vec![Solution::All { vars: vec![var.to_owned()] }]);
+    }
+    if roots.list.is_empty() && symbolic_power(expr, var) {
+        return unsupported(NO_POSITIVE_BASE);
     }
     roots
         .list
@@ -1730,6 +1797,19 @@ pub(crate) fn single(
             })
         })
         .collect()
+}
+
+const NO_POSITIVE_BASE: &str = "Med bokstaver i eksponenten forutsettes positivt grunntall, og da \
+                                finnes det ingen løsning å gi. For noen eksponenter kan det finnes \
+                                en negativ løsning eller 0. Sett inn et tall for eksponenten.";
+
+/// Står den ukjente i grunntallet til en potens med bokstaver i eksponenten?
+fn symbolic_power(e: &Expr, var: &str) -> bool {
+    matches!(e, Expr::Binary { op: BinaryOp::Pow, lhs, rhs }
+        if lhs.free_symbols().contains(var)
+            && !rhs.free_symbols().is_empty()
+            && !rhs.free_symbols().contains(var))
+        || e.children().into_iter().any(|c| symbolic_power(c, var))
 }
 
 /// Velg ukjent når den ikke er oppgitt.

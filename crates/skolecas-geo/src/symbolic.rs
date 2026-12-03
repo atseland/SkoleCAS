@@ -100,6 +100,8 @@ fn family(name: &str) -> Option<Family> {
             Family::Analysis
         }
         "grense" | "grenseverdi" | "limit" => Family::Limit,
+        // --- cas-matrices-series-growth-trig --- `Taylor(f, x, a, n)`: variabelen settes ikke inn.
+        "taylor" | "taylorpolynom" | "taylorpolynomial" => Family::Integral,
         "tangent" => Family::Tangent,
         _ => Family::Rewrite,
     })
@@ -119,6 +121,10 @@ const SERIES: &[(&str, Series)] = &[
     ("product", Series::Product),
     ("Product", Series::Product),
     ("Produkt", Series::Product),
+    // --- cas-matrices-series-growth-trig ---
+    ("Rekke", Series::Sum),
+    ("Series", Series::Sum),
+    // --- /cas-matrices-series-growth-trig ---
     ("Følge", Series::Sequence),
     ("Sequence", Series::Sequence),
 ];
@@ -627,6 +633,15 @@ impl Evaluator<'_> {
             }
         }
         // --- /conditional-cas ---
+        // --- cas-matrices-series-growth-trig --- en divergent rekke skal gi feilmelding, ikke bli
+        // stående uregnet.
+        let infinite = limits.iter().any(|l| matches!(l, Expr::Constant(Constant::Infinity)));
+        if kind == Series::Sum && args.len() == 4 && infinite {
+            let term = self.walk(&body, bound, &inner, depth)?;
+            return cas::sum(&term, &Expr::symbol(var), &limits[0], &limits[1])
+                .map_err(|e| e.to_string());
+        }
+        // --- /cas-matrices-series-growth-trig ---
         let Some(numbers) = numbers else {
             // Ukjente grenser: la uttrykket stå.
             let body = self.walk(&body, bound, &inner, depth)?;
@@ -1041,7 +1056,10 @@ pub(crate) fn derive(state: &State, definition: &Definition) -> Option<Result<Ex
         if !state.degrees {
             return evaluate(expr, &lookup);
         }
-        evaluate(&angles::radian_form(expr), &lookup).map(|r| angles::degree_form(&r))
+        evaluate(&angles::radian_form(expr), &lookup).map(|r| {
+            // --- cas-matrices-series-growth-trig --- vinkelsvar vises med gradtegn.
+            cas::degree_solutions(expr, &r).unwrap_or_else(|| angles::degree_form(&r))
+        })
     })
 }
 

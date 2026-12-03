@@ -421,6 +421,8 @@ impl Parser {
             | Tok::Sqrt
             | Tok::Cbrt => true,
             Tok::Pipe => self.abs_depth == 0,
+            // `2 [[1, 2], [3, 4]]`; en enkel `[` starter et intervall og ganges ikke.
+            Tok::LBrack => *self.peek_second() == Tok::LBrack,
             _ => false,
         }
     }

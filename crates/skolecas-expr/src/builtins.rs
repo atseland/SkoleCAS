@@ -82,6 +82,18 @@ pub(crate) const COMMAND_WORDS: &[&str] = &[
     "partialfractions",
     "summer",
     "produkt",
+    "rekke",
+    "determinant",
+    "invers",
+    "transponer",
+    "rang",
+    "trappeform",
+    "identitet",
+    "taylor",
+    "taylorpolynom",
+    "prosent",
+    "vekstfaktor",
+    "prosentendring",
 ];
 
 /// Navn som gjenkjennes også inne i et ord (`xsin(x)`, `pix`).

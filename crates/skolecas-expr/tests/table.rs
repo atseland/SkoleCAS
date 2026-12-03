@@ -207,8 +207,10 @@ const CASES: &[(&str, &str, &str)] = &[
     ("{1, 2, 3}", "{1, 2, 3}", r"\left\{1, 2, 3\right\}"),
     ("{}", "{}", r"\left\{\right\}"),
     ("{{1,2},{3}}", "{{1, 2}, {3}}", r"\left\{\left\{1, 2\right\}, \left\{3\right\}\right\}"),
-    ("[[1,2],[3,4]]", "[[1, 2], [3, 4]]", r"\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}"),
-    ("[[1,2,3]]", "[[1, 2, 3]]", r"\begin{pmatrix} 1 & 2 & 3 \end{pmatrix}"),
+    ("[[1,2],[3,4]]", "[[1, 2], [3, 4]]", r"\begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}"),
+    ("[[1,2,3]]", "[[1, 2, 3]]", r"\begin{bmatrix} 1 & 2 & 3 \end{bmatrix}"),
+    ("2 [[1, 2]]", "2*[[1, 2]]", r"2 \begin{bmatrix} 1 & 2 \end{bmatrix}"),
+    ("A [[1], [2]]", "A*[[1], [2]]", r"A \begin{bmatrix} 1 \\ 2 \end{bmatrix}"),
     ("[0, 1]", "[0, 1]", r"\left[ 0, 1 \right]"),
     ("⟨0, 1⟩", "⟨0, 1⟩", r"\left\langle 0, 1 \right\rangle"),
     ("[0, ∞⟩", "[0, ∞⟩", r"\left[ 0, \infty \right\rangle"),
@@ -475,4 +477,31 @@ fn robustness() {
             }
         }
     }
+}
+
+/// Kommandoord med små bokstaver foran en parentes er kall, ikke produkter av bokstaver.
+#[test]
+fn lowercase_school_commands_are_calls() {
+    for name in [
+        "rekke",
+        "determinant",
+        "invers",
+        "transponer",
+        "rang",
+        "trappeform",
+        "identitet",
+        "taylor",
+        "taylorpolynom",
+        "prosent",
+        "vekstfaktor",
+        "prosentendring",
+    ] {
+        let parsed = skolecas_expr::parse(&format!("{name}(x, 2)")).unwrap();
+        assert!(
+            matches!(&parsed, skolecas_expr::Expr::Call { name: n, args } if n == name && args.len() == 2),
+            "{name}: {parsed:?}"
+        );
+    }
+    // En enkel `[` etter et uttrykk er fortsatt ingen multiplikasjon.
+    assert!(skolecas_expr::parse("x [0, 1]").is_err());
 }
