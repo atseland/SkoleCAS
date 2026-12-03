@@ -1,6 +1,7 @@
 // Kommandoene for spor, konstruksjonsforklaringen og navngitte perspektiver. Speiler
 // crates/skolecas-api/src/{trace,protocol,perspectives}.rs.
 import type { Value } from "./api";
+import type { LayoutState } from "./prefsApi";
 import { call } from "./transport";
 
 export interface TraceInfo {
@@ -40,4 +41,24 @@ export const protocolApi = {
   show: (step: number | null) => call<number | null>("protocol_step", { step }),
   save: (format: "markdown" | "html", language: string) =>
     call<{ done: boolean }>("export_protocol", { format, language }),
+};
+
+export interface Perspective {
+  name: string;
+  layout: LayoutState;
+}
+
+export type PerspectiveScope = "document" | "app";
+
+export interface Perspectives {
+  document: Perspective[];
+  app: Perspective[];
+}
+
+export const perspectiveApi = {
+  list: () => call<Perspectives>("perspectives"),
+  save: (name: string, scope: PerspectiveScope, layout: LayoutState) =>
+    call<Perspectives>("perspective_save", { name, scope, layout }),
+  delete: (name: string, scope: PerspectiveScope) =>
+    call<Perspectives>("perspective_delete", { name, scope }),
 };

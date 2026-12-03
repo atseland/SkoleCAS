@@ -61,6 +61,8 @@ pub struct Session {
     pub(crate) traces: crate::trace::Traces,
     /// Steget i konstruksjonsforklaringen grafikkfeltet viser fram til.
     pub(crate) protocol_step: Option<usize>,
+    /// Navngitte perspektiver som hører til dokumentet.
+    pub(crate) perspectives: Vec<crate::Perspective>,
 }
 
 impl Default for Session {
@@ -199,6 +201,7 @@ impl Session {
             // --- dynamics ---
             traces: Default::default(),
             protocol_step: None,
+            perspectives: Vec::new(),
         }
     }
 

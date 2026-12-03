@@ -13,9 +13,11 @@ mod a11y;
 mod calculator;
 // --- dynamics ---
 mod dynamics;
+mod perspectives;
 mod protocol;
 mod templates;
 mod trace;
+pub use perspectives::{Perspective, Perspectives, Scope as PerspectiveScope};
 pub use protocol::{Format as ProtocolFormat, Protocol, ProtocolStep};
 pub use trace::TraceInfo;
 // --- /dynamics ---

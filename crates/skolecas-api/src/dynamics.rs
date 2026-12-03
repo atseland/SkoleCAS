@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use skolecas_doc::Document;
 
 use crate::Session;
+use crate::perspectives::{self, Perspective};
 use crate::trace;
 
 /// Det som står i dokumentets `dynamics`.
@@ -13,14 +14,20 @@ use crate::trace;
 struct Saved {
     #[serde(flatten)]
     traces: Option<trace::Saved>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    perspectives: Vec<Perspective>,
 }
 
 impl Session {
     pub(crate) fn write_dynamics(&self, document: &mut Document) -> Result<(), String> {
-        let saved = Saved { traces: self.traces.saved(&self.construction) };
-        document.dynamics = match saved.traces {
-            None => None,
-            Some(_) => Some(serde_json::to_value(saved).map_err(|e| e.to_string())?),
+        let saved = Saved {
+            traces: self.traces.saved(&self.construction),
+            perspectives: self.perspectives.clone(),
+        };
+        document.dynamics = if saved.traces.is_none() && saved.perspectives.is_empty() {
+            None
+        } else {
+            Some(serde_json::to_value(saved).map_err(|e| e.to_string())?)
         };
         Ok(())
     }
@@ -33,5 +40,6 @@ impl Session {
             .and_then(|v| serde_json::from_value(v.clone()).ok())
             .unwrap_or_default();
         self.traces.reset(saved.traces.unwrap_or_default(), &self.construction);
+        self.perspectives = perspectives::sanitize(saved.perspectives);
     }
 }

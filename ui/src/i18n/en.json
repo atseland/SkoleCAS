@@ -749,5 +749,13 @@
   "value.text": "Text",
   "value.textHint": "%name shows the value of an object, for example “Area = %Area(t)”.",
   "complete.object.arc": "Arc",
-  "complete.object.sector": "Sector"
+  "complete.object.sector": "Sector",
+  "perspective.named": "Saved perspectives",
+  "perspective.name": "Perspective name",
+  "perspective.save": "Save perspective",
+  "perspective.forAll": "For all documents",
+  "perspective.everywhere": "all documents",
+  "perspective.delete": "Delete the perspective {name}",
+  "perspective.saved": "Saved the perspective {name}.",
+  "perspective.applied": "Showing the perspective {name}."
 }

@@ -25,6 +25,9 @@ pub struct Host {
     pub(crate) app: AppSettings,
     pub(crate) exam: Exam,
     // --- /settings/export/exam ---
+    // --- dynamics ---
+    /// Perspektivene som er lagret for alle dokumenter.
+    pub(crate) perspectives: Vec<crate::Perspective>,
 }
 
 impl Host {
@@ -42,6 +45,8 @@ impl Host {
         // --- settings/export/exam ---
         let app = dir.as_deref().map(AppSettings::load).unwrap_or_default();
         let exam = Exam::resume(dir.as_deref());
+        // --- dynamics ---
+        let perspectives = dir.as_deref().map(crate::perspectives::load).unwrap_or_default();
         let mut session = Session::with_engines(Engines::symbolic());
         session.set_defaults(app.defaults.clone());
         // --- ytelse ---
@@ -57,6 +62,7 @@ impl Host {
             untitled: "Uten navn".to_owned(),
             app,
             exam,
+            perspectives,
         }
     }
 

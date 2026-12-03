@@ -749,5 +749,13 @@
   "value.text": "Tekst",
   "value.textHint": "%namn viser verdien til eit objekt, til dømes «Areal = %Areal(t)».",
   "complete.object.arc": "Sirkelboge",
-  "complete.object.sector": "Sektor"
+  "complete.object.sector": "Sektor",
+  "perspective.named": "Lagra perspektiv",
+  "perspective.name": "Namn på perspektivet",
+  "perspective.save": "Lagre perspektivet",
+  "perspective.forAll": "For alle dokument",
+  "perspective.everywhere": "alle dokument",
+  "perspective.delete": "Slett perspektivet {name}",
+  "perspective.saved": "Lagra perspektivet {name}.",
+  "perspective.applied": "Viser perspektivet {name}."
 }

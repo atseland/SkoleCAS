@@ -118,3 +118,47 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+
+.named-perspectives {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.named-perspectives ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.named-perspectives li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.named-perspectives button,
+.named-perspectives form label {
+  min-height: 24px;
+}
+
+.named-perspectives form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.named-perspectives form label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.named-perspectives form .field {
+  width: 14em;
+}
