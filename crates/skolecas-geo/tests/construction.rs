@@ -558,3 +558,26 @@ fn styles_hit_test_and_primitives() {
     c.undo();
     assert!(c.get(line).unwrap().style.visible);
 }
+
+#[test]
+fn assignments_from_parsed_input() {
+    let mut c = Construction::new();
+    let parsed = |c: &Construction, text: &str| D::Expression(c.parse(text).unwrap());
+    let d = parsed(&c, "r = 2");
+    let r = add(&mut c, d);
+    assert_eq!((name(&c, r), number(&c, r)), ("r", 2.0));
+    let d = parsed(&c, "A = (1, -2)");
+    let a = add(&mut c, d);
+    assert_eq!(name(&c, a), "A");
+    c.drag_point(a, 3.0, 4.0).unwrap();
+    assert_point(&c, a, 3.0, 4.0);
+    let d = parsed(&c, "B = (x(A) + r, 0)");
+    let b = add(&mut c, d);
+    assert_point(&c, b, 5.0, 0.0);
+    assert_eq!(c.drag_point(b, 0.0, 0.0), Err(GeoError::NotDraggable));
+    let d = parsed(&c, "r = 7");
+    c.redefine(r, d).unwrap();
+    assert_point(&c, b, 10.0, 0.0);
+    let d = parsed(&c, "r = 1");
+    assert_eq!(c.add(d), Err(GeoError::NameInUse("r".into())));
+}

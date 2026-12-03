@@ -148,6 +148,29 @@ fn is_free(def: &Definition) -> bool {
     matches!(def, Definition::FreePoint { .. } | Definition::PointOnObject { .. })
 }
 
+/// Fjern tilordningshodet fra `navn = verdi`, og gjør et tallpar (`(1, -2)`) til et fritt punkt.
+fn normalize(definition: Definition) -> Definition {
+    let Definition::Expression(mut expr) = definition else { return definition };
+    if let Expr::Assign { params: None, value, .. } = expr {
+        expr = *value;
+    }
+    if let Expr::Tuple(items) = &expr
+        && let [x, y] = items.as_slice()
+        && let (Some(x), Some(y)) = (literal_value(x), literal_value(y))
+    {
+        return Definition::FreePoint { x, y };
+    }
+    Definition::Expression(expr)
+}
+
+fn literal_value(expr: &Expr) -> Option<f64> {
+    match expr {
+        Expr::Number(n) => Some(n.to_f64()),
+        Expr::Unary { op: UnaryOp::Neg, expr } => literal_value(expr).map(|v| -v),
+        _ => None,
+    }
+}
+
 /// Tallet skrevet slik parseren ville laget det.
 fn literal(value: f64) -> Result<Expr, GeoError> {
     if value < 0.0 {
@@ -351,12 +374,11 @@ impl Construction {
 
     // ---- Opprette og endre --------------------------------------------------------------------
 
-    /// Legg til et objekt med automatisk navn. En funksjonsdefinisjon beholder sitt eget navn.
+    /// Legg til et objekt med automatisk navn. Et uttrykk skrevet som tilordning (`r = 2`,
+    /// `A = (1, 2)`, `f(t) = t^2`) får navnet fra tilordningen.
     pub fn add(&mut self, definition: Definition) -> Result<ObjectId, GeoError> {
-        let name = match definition.expr() {
-            Some(Expr::Assign { name, .. }) if matches!(definition, Definition::Expression(_)) => {
-                Some(name.clone())
-            }
+        let name = match &definition {
+            Definition::Expression(Expr::Assign { name, .. }) => Some(name.clone()),
             _ => None,
         };
         self.insert(name, definition)
@@ -370,8 +392,9 @@ impl Construction {
     fn insert(
         &mut self,
         name: Option<String>,
-        mut definition: Definition,
+        definition: Definition,
     ) -> Result<ObjectId, GeoError> {
+        let mut definition = normalize(definition);
         let id = ObjectId(self.next_id + 1);
         self.edit(|state| {
             // Navnesjekk først, slik at en funksjon som viser til sitt eget navn avvises riktig.
@@ -474,7 +497,8 @@ impl Construction {
     }
 
     /// Gi objektet en ny definisjon. Avhengige objekter beholdes og regnes ut på nytt.
-    pub fn redefine(&mut self, id: ObjectId, mut definition: Definition) -> Result<(), GeoError> {
+    pub fn redefine(&mut self, id: ObjectId, definition: Definition) -> Result<(), GeoError> {
+        let mut definition = normalize(definition);
         self.edit(|state| {
             let old = state.get(id)?;
             let (old_kind, name) = (old.kind, old.name.clone());
