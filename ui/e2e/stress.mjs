@@ -7,9 +7,9 @@
 // --throttle  hvor mange ganger siden bremses (1 slår det av)
 // --load      antall prosesser som holder hver sin kjerne opptatt mens testene går
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { run } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -31,8 +31,12 @@ if (![runs, throttle, load].every(Number.isInteger) || runs < 1 || throttle < 1 
   throw new Error("--runs, --throttle og --load må være hele tall");
 }
 
-// Testserveren bygges én gang; testfilene arver miljøet.
-process.env.E2E_SERVER_BIN = buildServer();
+const logs = mkdtempSync(join(tmpdir(), "skolecas-stress-"));
+// Testserveren bygges én gang og kopieres unna, så andre cargo-bygg i samme mappe kan gå mens
+// testene gjør det. Testfilene arver miljøet.
+const built = buildServer();
+process.env.E2E_SERVER_BIN = join(logs, basename(built));
+copyFileSync(built, process.env.E2E_SERVER_BIN);
 process.env.E2E_CPU_THROTTLE = String(throttle);
 // Bremsingen finnes bare i Chromium.
 process.env.E2E_BROWSER = "chromium";
@@ -75,7 +79,6 @@ async function once() {
   return { passed, failed };
 }
 
-const logs = mkdtempSync(join(tmpdir(), "skolecas-stress-"));
 const flakes = new Map();
 let clean = 0;
 console.log(`${runs} kjøringer, ${throttle}× bremset side, ${load} lastprosesser`);
