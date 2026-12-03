@@ -158,7 +158,7 @@ const CASES: &[(&str, &str, &str)] = &[
     ("x ≤ 3", "x <= 3", r"x \le 3"),
     ("x >= 3", "x >= 3", r"x \ge 3"),
     ("x ≠ 3", "x != 3", r"x \ne 3"),
-    ("x!=3", "x != 3", r"x \ne 3"),
+    ("x !=3", "x != 3", r"x \ne 3"),
     ("x! = 3", "x! = 3", "x! = 3"),
     ("1 < x ≤ 5", "1 < x and x <= 5", r"1 < x \land x \le 5"),
     ("x<0 eller x>1", "x < 0 or x > 1", r"x < 0 \lor x > 1"),

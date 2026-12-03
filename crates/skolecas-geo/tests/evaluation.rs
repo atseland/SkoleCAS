@@ -1,0 +1,43 @@
+// Funksjonene evaluatoren regner ut, sett gjennom konstruksjonen (KJ-5, KJ-6, KJ-7, KJ-9).
+use skolecas_geo::Construction;
+
+#[track_caller]
+fn value(c: &mut Construction, text: &str) -> f64 {
+    let expr = c.parse(text).unwrap_or_else(|e| panic!("{text}: {}", e.message));
+    let id = c.input(expr).unwrap_or_else(|e| panic!("{text}: {e}"))[0];
+    let v = c.value(id).unwrap();
+    v.as_number().unwrap_or_else(|| panic!("{text}: {v:?}"))
+}
+
+#[test]
+fn numbers_in_the_algebra_view() {
+    let mut c = Construction::new();
+    for (text, want) in [
+        ("a = gcd(12, 8)", 4.0),
+        ("b = lcm(4, 6)", 12.0),
+        ("d = If(2 < 1, 1, 3 > 1, 2, 3)", 2.0),
+        ("g = If(1 == 1, 2, 3)", 2.0),
+        ("h = If(a == 4, a, b)", 4.0),
+    ] {
+        assert_eq!(value(&mut c, text), want, "{text}");
+    }
+    // Følger verdiene.
+    let a = c.find("a").unwrap();
+    let h = c.find("h").unwrap();
+    let expr = c.parse("a = gcd(18, 12)").unwrap();
+    c.input(expr).unwrap();
+    assert_eq!(c.value(a).unwrap().as_number(), Some(6.0));
+    assert_eq!(c.value(h).unwrap().as_number(), Some(12.0));
+    let message = c.parse("k = 5!=120").unwrap_err().message;
+    assert!(message.contains('≠'), "{message}");
+}
+
+#[test]
+fn piecewise_function_with_several_branches() {
+    let mut c = Construction::new();
+    let expr = c.parse("f(x) = If(x < 0, -x, x == 0, 5, x < 2, x^2, 4)").unwrap();
+    let f = c.input(expr).unwrap()[0];
+    for (x, y) in [(-3.0, 3.0), (0.0, 5.0), (1.5, 2.25), (7.0, 4.0)] {
+        assert_eq!(c.eval_function(f, &[x]), Some(y), "{x}");
+    }
+}

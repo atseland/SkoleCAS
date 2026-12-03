@@ -150,6 +150,25 @@ impl Expr {
         }
     }
 
+    /// Brukes symbolet i uttrykket? Som [`Expr::free_symbols`], men uten å allokere.
+    pub fn mentions(&self, symbol: &str) -> bool {
+        let any = |items: &[Expr]| items.iter().any(|e| e.mentions(symbol));
+        match self {
+            Expr::Symbol(name) => name == symbol,
+            Expr::Number(_) | Expr::Constant(_) | Expr::Text(_) => false,
+            Expr::Unary { expr, .. } => expr.mentions(symbol),
+            Expr::Binary { lhs, rhs, .. }
+            | Expr::Equation { lhs, rhs }
+            | Expr::Relation { lhs, rhs, .. } => lhs.mentions(symbol) || rhs.mentions(symbol),
+            Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => any(items),
+            Expr::Assign { params, value, .. } => {
+                !params.iter().flatten().any(|p| p == symbol) && value.mentions(symbol)
+            }
+            Expr::Matrix(rows) => rows.iter().any(|r| any(r)),
+            Expr::Interval { start, end, .. } => start.mentions(symbol) || end.mentions(symbol),
+        }
+    }
+
     /// Alle symboler som brukes i uttrykket. Parametrene i en funksjonsdefinisjon regnes ikke med,
     /// og funksjonsnavn i kall er ikke symboler.
     pub fn free_symbols(&self) -> BTreeSet<String> {

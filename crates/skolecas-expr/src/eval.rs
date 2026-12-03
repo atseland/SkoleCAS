@@ -50,7 +50,7 @@ impl Env for BindVar<'_> {
     }
     fn call_expr(&self, name: &str, args: &[Expr]) -> Option<Result<f64, EvalError>> {
         // Argumenter som nevner den bundne variabelen må regnes ut her (med bindingen).
-        if args.iter().any(|a| a.free_symbols().contains(self.name)) {
+        if args.iter().any(|a| a.mentions(self.name)) {
             return None;
         }
         self.parent.call_expr(name, args)
@@ -73,7 +73,8 @@ pub enum EvalError {
 }
 
 /// Regner ut et uttrykk som et reelt tall. Udefinerte verdier (f.eks. `sqrt(-1)`, `1/0`) gir
-/// `Ok(NaN)`/`Ok(±inf)` – bare strukturelle feil gir `Err`. Sannhetsverdier er 1.0/0.0.
+/// `Ok(NaN)`/`Ok(±inf)` – bare strukturelle feil gir `Err`. Sannhetsverdier er 1.0/0.0, og NaN
+/// når det ikke kan avgjøres. Likheter regnes bare ut som vilkår (i `If` og logiske uttrykk).
 pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
     let ev = |e: &Expr| eval_f64(e, env);
     Ok(match expr {
@@ -85,12 +86,19 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
             Constant::I => return Err(EvalError::NotNumeric),
         },
         Expr::Symbol(s) => env.var(s).ok_or_else(|| EvalError::UnknownSymbol(s.clone()))?,
+        Expr::Unary { op: UnaryOp::Not, expr } => not(condition(expr, env)?),
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
+            and(condition(lhs, env)?, condition(rhs, env)?)
+        }
+        Expr::Binary { op: BinaryOp::Or, lhs, rhs } => {
+            not(and(not(condition(lhs, env)?), not(condition(rhs, env)?)))
+        }
         Expr::Unary { op, expr } => {
             let v = ev(expr)?;
             match op {
                 UnaryOp::Neg => -v,
-                UnaryOp::Not => bool_f(v == 0.0),
-                UnaryOp::Factorial => gamma(v + 1.0),
+                UnaryOp::Not => not(v),
+                UnaryOp::Factorial => factorial(v),
                 UnaryOp::Percent => v / 100.0,
                 UnaryOp::Degree if env.degrees() => v,
                 UnaryOp::Degree => v.to_radians(),
@@ -104,18 +112,21 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
                 BinaryOp::Mul => a * b,
                 BinaryOp::Div => a / b,
                 BinaryOp::Pow => pow(a, b),
-                BinaryOp::And => bool_f(a != 0.0 && b != 0.0),
-                BinaryOp::Or => bool_f(a != 0.0 || b != 0.0),
+                BinaryOp::And => and(a, b),
+                BinaryOp::Or => not(and(not(a), not(b))),
             }
         }
         Expr::Relation { op, lhs, rhs } => {
             let (a, b) = (ev(lhs)?, ev(rhs)?);
+            if a.is_nan() || b.is_nan() {
+                return Ok(f64::NAN);
+            }
             bool_f(match op {
                 RelOp::Lt => a < b,
                 RelOp::Le => a <= b,
                 RelOp::Gt => a > b,
                 RelOp::Ge => a >= b,
-                RelOp::Ne => a != b,
+                RelOp::Ne => !approximately(a, b),
             })
         }
         Expr::Call { name, args } => return call(name, args, env),
@@ -127,12 +138,145 @@ fn bool_f(b: bool) -> f64 {
     if b { 1.0 } else { 0.0 }
 }
 
+/// Likhet med slingringsmonn for avrunding (`0.1 + 0.2 == 0.3`).
+fn approximately(a: f64, b: f64) -> bool {
+    a == b || (a - b).abs() <= 1e-12 * a.abs().max(b.abs())
+}
+
+/// Verdien av et vilkår: som [`eval_f64`], men en likhet er her sann eller usann.
+fn condition(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
+    let Expr::Equation { lhs, rhs } = expr else { return eval_f64(expr, env) };
+    let (a, b) = (eval_f64(lhs, env)?, eval_f64(rhs, env)?);
+    Ok(if a.is_nan() || b.is_nan() { f64::NAN } else { bool_f(approximately(a, b)) })
+}
+
+/// Treverdig logikk, der NaN er «vet ikke».
+fn not(v: f64) -> f64 {
+    if v.is_nan() { v } else { bool_f(v == 0.0) }
+}
+
+/// «Og» er usant så snart én side er usann, selv om den andre er ukjent.
+fn and(a: f64, b: f64) -> f64 {
+    if a == 0.0 || b == 0.0 {
+        0.0
+    } else if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else {
+        1.0
+    }
+}
+
+/// `If(b1, v1, b2, v2, …, ellers)`. Bare grenen som velges, regnes ut. Er et vilkår ukjent, er
+/// også svaret det.
+fn conditional(args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
+    if args.len() < 2 {
+        return Err(EvalError::Arity("If".into()));
+    }
+    let (pairs, rest) = args.as_chunks::<2>();
+    for [test, value] in pairs {
+        let truth = condition(test, env)?;
+        if truth.is_nan() {
+            return Ok(f64::NAN);
+        }
+        if truth != 0.0 {
+            return eval_f64(value, env);
+        }
+    }
+    match rest {
+        [otherwise] => eval_f64(otherwise, env),
+        _ => Ok(f64::NAN),
+    }
+}
+
+/// Flest ledd en sum eller et produkt regner ut; lengre gir NaN.
+const MAX_TERMS: f64 = 100_000.0;
+
+/// `sum(ledd, k, fra, til)` og `product(…)`, eller summen/produktet av en liste.
+fn series(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
+    let product = name == "product";
+    let start = if product { 1.0 } else { 0.0 };
+    let combine = |total: f64, term: f64| if product { total * term } else { total + term };
+    let (term, variable, from, to) = match args {
+        [Expr::List(items)] => {
+            return items.iter().try_fold(start, |t, e| Ok(combine(t, eval_f64(e, env)?)));
+        }
+        [term, variable, from, to] => (term, variable, from, to),
+        _ => return Err(EvalError::Arity(name.into())),
+    };
+    // `e` og `i` leses som konstanter av parseren, men er her vanlige navn.
+    let (variable, term) = match variable {
+        Expr::Symbol(s) => (s.as_str(), std::borrow::Cow::Borrowed(term)),
+        Expr::Constant(c @ (Constant::E | Constant::I)) => {
+            let letter = if *c == Constant::E { "e" } else { "i" };
+            (letter, std::borrow::Cow::Owned(replace_constant(term, *c, letter)))
+        }
+        _ => return Err(EvalError::NotNumeric),
+    };
+    let (from, to) = (eval_f64(from, env)?, eval_f64(to, env)?);
+    let count = to - from + 1.0;
+    if !(from.fract() == 0.0 && to.fract() == 0.0 && count <= MAX_TERMS) {
+        return Ok(f64::NAN);
+    }
+    (0..count.max(0.0) as usize).try_fold(start, |total, k| {
+        let bound = BindVar { name: variable, value: from + k as f64, parent: env };
+        Ok(combine(total, eval_f64(&term, &bound)?))
+    })
+}
+
+fn replace_constant(expr: &Expr, constant: Constant, name: &str) -> Expr {
+    let go = |e: &Expr| replace_constant(e, constant, name);
+    let boxed = |e: &Expr| Box::new(go(e));
+    match expr {
+        Expr::Constant(c) if *c == constant => Expr::symbol(name),
+        Expr::Unary { op, expr } => Expr::Unary { op: *op, expr: boxed(expr) },
+        Expr::Binary { op, lhs, rhs } => Expr::Binary { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) },
+        Expr::Relation { op, lhs, rhs } => {
+            Expr::Relation { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) }
+        }
+        Expr::Equation { lhs, rhs } => Expr::Equation { lhs: boxed(lhs), rhs: boxed(rhs) },
+        Expr::Call { name: f, args } => {
+            Expr::Call { name: f.clone(), args: args.iter().map(go).collect() }
+        }
+        other => other.clone(),
+    }
+}
+
+/// Største felles divisor og minste felles multiplum av hele tall; andre tall gir NaN.
+fn divisors(least_multiple: bool, values: &[f64]) -> f64 {
+    const EXACT: f64 = 9_007_199_254_740_992.0;
+    if values.iter().any(|v| !(v.fract() == 0.0 && v.abs() <= EXACT)) {
+        return f64::NAN;
+    }
+    let gcd = |mut a: u128, mut b: u128| {
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        a
+    };
+    let mut numbers = values.iter().map(|v| v.abs() as u128);
+    let Some(first) = numbers.next() else { return f64::NAN };
+    let result = numbers.try_fold(first, |a, b| {
+        if !least_multiple {
+            Some(gcd(a, b))
+        } else if a == 0 || b == 0 {
+            Some(0)
+        } else {
+            (a / gcd(a, b)).checked_mul(b)
+        }
+    });
+    result.map_or(f64::NAN, |v| v as f64)
+}
+
 /// Reell potens: negative grunntall med odde rasjonal-nevner (f.eks. `(-8)^(1/3)`) gir reelt svar.
+/// Nevnere til og med 99 kjennes igjen; `root(x, n)` gjelder alle odde `n`.
 fn pow(a: f64, b: f64) -> f64 {
     if a < 0.0 && b.fract() != 0.0 {
-        for den in [3.0, 5.0, 7.0, 9.0] {
+        for den in (3..=99).step_by(2) {
+            let den = f64::from(den);
             let num = b * den;
-            if (num - num.round()).abs() < 1e-9 {
+            // Store nevnere treffer tilfeldige tall med et romslig slingringsmonn.
+            let slack = if den < 10.0 { 1e-9 } else { 1e-12 * num.abs().max(1.0) };
+            if (num - num.round()).abs() < slack {
                 let r = (-a).powf(1.0 / den);
                 let n = num.round();
                 let s = if n.rem_euclid(2.0) == 1.0 { -1.0 } else { 1.0 };
@@ -147,30 +291,33 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
     if let Some(r) = env.call_expr(name, args) {
         return r;
     }
-    if name == "If" {
-        return match args {
-            [c, t] => Ok(if eval_f64(c, env)? != 0.0 { eval_f64(t, env)? } else { f64::NAN }),
-            [c, t, f] => {
-                if eval_f64(c, env)? != 0.0 {
-                    eval_f64(t, env)
-                } else {
-                    eval_f64(f, env)
-                }
-            }
-            _ => Err(EvalError::Arity(name.into())),
-        };
+    match name {
+        "If" => return conditional(args, env),
+        "sum" | "product" => return series(name, args, env),
+        _ => {}
     }
-    let v: Vec<f64> = args.iter().map(|a| eval_f64(a, env)).collect::<Result<_, _>>()?;
-    let one = |f: fn(f64) -> f64| match v.as_slice() {
+    // Korte argumentlister legges på stakken; grafer regner ut tusenvis av kall.
+    let mut few = [0.0; 4];
+    let many: Vec<f64>;
+    let v: &[f64] = if args.len() <= few.len() {
+        for (slot, arg) in few.iter_mut().zip(args) {
+            *slot = eval_f64(arg, env)?;
+        }
+        &few[..args.len()]
+    } else {
+        many = args.iter().map(|a| eval_f64(a, env)).collect::<Result<_, _>>()?;
+        &many
+    };
+    let one = |f: fn(f64) -> f64| match v {
         [x] => Ok(f(*x)),
         _ => Err(EvalError::Arity(name.into())),
     };
-    let two = |f: fn(f64, f64) -> f64| match v.as_slice() {
+    let two = |f: fn(f64, f64) -> f64| match v {
         [x, y] => Ok(f(*x, *y)),
         _ => Err(EvalError::Arity(name.into())),
     };
     if env.degrees()
-        && let Some(result) = in_degrees(name, &v)
+        && let Some(result) = in_degrees(name, v)
     {
         return Ok(result);
     }
@@ -197,27 +344,32 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
         "ln" => one(f64::ln),
         "lg" | "log10" => one(f64::log10),
         "log2" => one(f64::log2),
-        "log" => match v.as_slice() {
+        "log" => match v {
             [x] => Ok(x.log10()),
             [b, x] => Ok(x.ln() / b.ln()),
             _ => Err(EvalError::Arity(name.into())),
         },
         "abs" => one(f64::abs),
-        "factorial" => one(|x| gamma(x + 1.0)),
+        "factorial" => one(factorial),
         "floor" => one(f64::floor),
         "ceil" => one(f64::ceil),
         "round" => one(f64::round),
         "sign" => one(|x| if x == 0.0 { 0.0 } else { x.signum() }),
         "atan2" => two(f64::atan2),
-        "root" => two(|x, n| pow(x, 1.0 / n)),
+        "root" => two(|x, n| {
+            if x < 0.0 && n.rem_euclid(2.0) == 1.0 { -(-x).powf(1.0 / n) } else { pow(x, 1.0 / n) }
+        }),
         "mod" => two(f64::rem_euclid),
         "nCr" | "binom" => {
             two(|n, k| (gamma(n + 1.0) / (gamma(k + 1.0) * gamma(n - k + 1.0))).round())
         }
         "nPr" => two(|n, k| (gamma(n + 1.0) / gamma(n - k + 1.0)).round()),
+        "gcd" | "lcm" if !v.is_empty() => Ok(divisors(name == "lcm", v)),
+        "min" | "max" if !v.is_empty() && v.iter().any(|x| x.is_nan()) => Ok(f64::NAN),
         "min" if !v.is_empty() => Ok(v.iter().copied().fold(f64::INFINITY, f64::min)),
         "max" if !v.is_empty() => Ok(v.iter().copied().fold(f64::NEG_INFINITY, f64::max)),
-        _ => env.call(name, &v).ok_or_else(|| EvalError::UnknownFunction(name.into())),
+        "gcd" | "lcm" | "min" | "max" => Err(EvalError::Arity(name.into())),
+        _ => env.call(name, v).ok_or_else(|| EvalError::UnknownFunction(name.into())),
     }
 }
 
@@ -254,9 +406,21 @@ fn sin_degrees(x: f64) -> f64 {
     }
 }
 
-/// Gammafunksjonen (Lanczos), eksakt for små heltall.
+/// `x!`, udefinert for negative hele tall.
+fn factorial(x: f64) -> f64 {
+    if x < 0.0 && x.fract() == 0.0 { f64::NAN } else { gamma(x + 1.0) }
+}
+
+/// Gammafunksjonen (Lanczos), eksakt for små heltall. Uendelig i polene (0, −1, −2, …) og når
+/// svaret er for stort for et flyttall.
 pub fn gamma(x: f64) -> f64 {
-    if x.fract() == 0.0 && x > 0.0 && x <= 171.0 {
+    if x.fract() == 0.0 && x <= 0.0 {
+        return f64::INFINITY;
+    }
+    if x > 171.624_376_956_302_7 {
+        return f64::INFINITY;
+    }
+    if x.fract() == 0.0 && x <= 171.0 {
         return (1..x as u64).fold(1.0, |acc, k| acc * k as f64);
     }
     if x < 0.5 {
@@ -276,7 +440,9 @@ pub fn gamma(x: f64) -> f64 {
     let x = x - 1.0;
     let t = x + 7.5;
     let s = G.iter().enumerate().skip(1).fold(G[0], |acc, (i, g)| acc + g / (x + i as f64));
-    (2.0 * std::f64::consts::PI).sqrt() * t.powf(x + 0.5) * (-t).exp() * s
+    // Potensen deles i to; hel flyter den over lenge før svaret gjør det.
+    let half = t.powf(0.5 * (x + 0.5));
+    (2.0 * std::f64::consts::PI).sqrt() * half * (half * (-t).exp()) * s
 }
 
 #[cfg(test)]
