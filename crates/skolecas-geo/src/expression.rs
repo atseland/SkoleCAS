@@ -4,6 +4,7 @@
 //! (`x(A)`, `Distance(A, B)` …) er [`Env::call_expr`]-kroker, så de virker overalt der et uttrykk
 //! regnes ut med [`GeoEnv`].
 
+use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::BTreeSet;
 
@@ -100,6 +101,8 @@ impl Hook {
                     || (*b == K::Point && a.is_straight())
             }
             (Hook::Angle, [a, b, c]) => [a, b, c].iter().all(|k| **k == K::Point),
+            // --- conic ---
+            (Hook::Area | Hook::Radius, [K::Conic]) => true,
             (Hook::Area | Hook::Perimeter, [k]) => matches!(k, K::Polygon | K::Circle),
             (Hook::Slope, [k]) => k.has_direction(),
             (Hook::Length, [k]) => matches!(k, K::Segment | K::Vector),
@@ -129,6 +132,8 @@ impl Hook {
             (Hook::Perimeter, [a]) => measure::perimeter(a),
             (Hook::Slope, [a]) => measure::slope(a),
             (Hook::Length, [a]) => measure::length(a),
+            // --- conic ---
+            (Hook::Radius, [GeoValue::Conic(c)]) => c.radius(),
             (Hook::Radius, [a]) => a.as_circle().map(|c| c.1),
             _ => None,
         }
@@ -343,7 +348,14 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             let bound = coordinate_names();
             walk(state, lhs, &bound, p)?;
             walk(state, rhs, &bound, p)?;
-            if is_linear_equation(expr) { ObjectKind::Line } else { ObjectKind::Equation }
+            if is_linear_equation(expr) {
+                ObjectKind::Line
+            // --- conic ---
+            } else if crate::conic::is_conic_equation(expr) {
+                ObjectKind::Conic
+            } else {
+                ObjectKind::Equation
+            }
         }
         e if is_region(e) => {
             walk(state, e, &coordinate_names(), p)?;
@@ -406,6 +418,13 @@ pub(crate) fn walk(
             if let Some(h) = hook(name) {
                 let mut kinds = Vec::new();
                 for arg in args {
+                    // --- nested --- `Volum(Kube(A, B))`.
+                    if let Some(nested) = crate::space::check_nested(state, arg) {
+                        let nested = nested?;
+                        parents.extend(nested.parents);
+                        kinds.push(nested.kind);
+                        continue;
+                    }
                     let Expr::Symbol(s) = arg else {
                         return Err(GeoError::InvalidExpression(format!(
                             "argumentene til «{name}» må være objektnavn"
@@ -648,15 +667,19 @@ impl Env for GeoEnv<'_> {
         let objects = args
             .iter()
             .map(|a| match a {
-                Expr::Symbol(s) => self.state.by_name(s).ok(),
-                _ => None,
+                Expr::Symbol(s) => {
+                    self.state.by_name(s).ok().map(|o| (o.kind, Cow::Borrowed(&o.value)))
+                }
+                // --- nested ---
+                other => crate::space::nested_value(self.state, other)
+                    .map(|(kind, value)| (kind, Cow::Owned(value))),
             })
             .collect::<Option<Vec<_>>>()?;
-        let kinds: Vec<ObjectKind> = objects.iter().map(|o| o.kind).collect();
+        let kinds: Vec<ObjectKind> = objects.iter().map(|(kind, _)| *kind).collect();
         if !hook.accepts(&kinds) {
             return None;
         }
-        let values: Vec<&GeoValue> = objects.iter().map(|o| &o.value).collect();
+        let values: Vec<&GeoValue> = objects.iter().map(|(_, v)| &**v).collect();
         let value = hook.apply(&values).unwrap_or(f64::NAN);
         let value =
             if hook == Hook::Angle && self.state.degrees { value.to_degrees() } else { value };

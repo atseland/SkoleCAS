@@ -4,6 +4,8 @@ use std::f64::consts::{PI, TAU};
 
 use skolecas_expr::{Expr, eval_f64};
 
+// --- conic ---
+use crate::conic;
 use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::geom::{self, Affine, Linear, Point2};
@@ -78,7 +80,7 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
             K::Point
         }
         D::Center { object } => {
-            need(*object, |k| matches!(k, K::Segment | K::Circle))?;
+            need(*object, |k| matches!(k, K::Segment | K::Circle | K::Conic))?;
             K::Point
         }
         D::PointAtDistance { from, angle, .. } => {
@@ -151,7 +153,7 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
                 return Err(GeoError::InvalidDefinition("ugyldig tangentnummer"));
             }
             point(*p)?;
-            need(*circle, |k| k == K::Circle)?;
+            need(*circle, |k| matches!(k, K::Circle | K::Conic))?;
             K::Line
         }
         D::Reflect { object, mirror } => {
@@ -182,7 +184,7 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
             K::Angle
         }
         D::Area { object } => {
-            need(*object, |k| matches!(k, K::Polygon | K::Circle))?;
+            need(*object, |k| matches!(k, K::Polygon | K::Circle | K::Conic))?;
             K::Number
         }
         D::Slope { line } => {
@@ -214,6 +216,8 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
             interval(*from, *to)?;
             K::Point
         }
+        // --- conic ---
+        D::Conic(def) => conic::analyze(state, def)?,
         D::Expression(expr) => {
             let c = expression::check(state, expr)?;
             return Ok(Analysis { kind: c.kind, parents: c.parents });
@@ -231,11 +235,36 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
 
 /// Hvor mange skjæringspunkter to kurvetyper høyst kan ha.
 pub(crate) fn intersection_count(a: ObjectKind, b: ObjectKind) -> usize {
+    // --- conic --- en rett kurve møter et kjeglesnitt i to punkter, to krumme i fire.
+    if a == ObjectKind::Conic || b == ObjectKind::Conic {
+        return if a.is_straight() || b.is_straight() { 2 } else { 4 };
+    }
     if a == ObjectKind::Circle || b == ObjectKind::Circle { 2 } else { 1 }
 }
 
+// --- conic ---
+/// Skjæringspunkt nr. `index` der minst én av kurvene er et kjeglesnitt.
+fn intersect_conic(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
+    let curve = |v: &GeoValue| match v {
+        GeoValue::Conic(c) => Some(c.clone()),
+        GeoValue::Circle { center, radius } => crate::Conic::circle(*center, *radius),
+        _ => None,
+    };
+    match (curve(a), curve(b)) {
+        (Some(p), Some(q)) => conic::intersect_all(&p, &q).get(index).copied(),
+        (Some(c), None) => conic::linear_conic(b.as_linear()?, &c).get(index).copied().flatten(),
+        (None, Some(c)) => conic::linear_conic(a.as_linear()?, &c).get(index).copied().flatten(),
+        (None, None) => None,
+    }
+}
+// --- /conic ---
+
 /// Skjæringspunkt nr. `index` mellom to kurver.
 pub(crate) fn intersect(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
+    // --- conic ---
+    if matches!(a, GeoValue::Conic(_)) || matches!(b, GeoValue::Conic(_)) {
+        return intersect_conic(a, b, index);
+    }
     let pick = |solutions: [Option<Point2>; 2]| solutions.get(index).copied().flatten();
     match (a.as_circle(), b.as_circle()) {
         (Some((c1, r1)), Some((c2, r2))) => pick(geom::circle_circle(c1, r1, c2, r2)),
@@ -272,6 +301,8 @@ pub(crate) mod measure {
         match v {
             GeoValue::Polygon(p) => Some(geom::signed_area(p).abs()),
             GeoValue::Circle { radius, .. } => Some(PI * radius * radius),
+            // --- conic ---
+            GeoValue::Conic(c) => c.area(),
             _ => None,
         }
     }
@@ -360,6 +391,8 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
         D::Center { object } => match value(object)? {
             GeoValue::Circle { center, .. } => GeoValue::Point(*center),
             GeoValue::Segment { start, end } => GeoValue::Point(start.midpoint(*end)),
+            // --- conic ---
+            GeoValue::Conic(c) => GeoValue::Point(c.center()?),
             _ => return None,
         },
         D::PointAtDistance { from, angle, .. } => {
@@ -410,6 +443,11 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
         }
         D::PolygonVertex { polygon, index } => {
             GeoValue::Point(*value(polygon)?.as_polygon()?.get(*index)?)
+        }
+        // --- conic ---
+        D::Tangent { point: p, circle, index } if matches!(value(circle)?, GeoValue::Conic(_)) => {
+            let GeoValue::Conic(c) = value(circle)? else { return None };
+            line(crate::tangent(c, point(p)?, *index))?
         }
         D::Tangent { point: p, circle, index } => {
             let (center, radius) = value(circle)?.as_circle()?;
@@ -466,6 +504,8 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
             GeoValue::Space(crate::space::evaluate(state, object.kind, object.effective_expr()?)?)
         }
         D::Expression(_) => expression_value(object.kind, object.effective_expr()?, &env)?,
+        // --- conic ---
+        D::Conic(def) => conic::evaluate(state, def)?,
     })
 }
 
@@ -521,6 +561,10 @@ fn expression_value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
             GeoValue::Line(equation_line(lhs, rhs, env)?)
         }
         (ObjectKind::Equation | ObjectKind::Inequality, _) => GeoValue::Implicit,
+        // --- conic ---
+        (ObjectKind::Conic, _) => {
+            GeoValue::Conic(crate::Conic::from_coefficients(conic::coefficients(expr, env)?)?)
+        }
         (ObjectKind::Curve, _) => {
             let c = expression::curve_parts(expr)?;
             let (from, to) = (eval(c.from)?, eval(c.to)?);
@@ -538,6 +582,8 @@ pub(crate) fn point_at(carrier: &GeoValue, param: f64) -> Option<Point2> {
     match carrier {
         GeoValue::Circle { center, radius } => Some(*center + Point2::polar(param) * *radius),
         GeoValue::Polygon(points) => geom::polygon_at(points, param),
+        // --- conic ---
+        GeoValue::Conic(c) => c.point_at(param),
         other => {
             let l = other.as_linear()?;
             Some(l.at(param.clamp(l.min, l.max)))
@@ -550,6 +596,8 @@ pub(crate) fn project(carrier: &GeoValue, p: Point2) -> Option<f64> {
     match carrier {
         GeoValue::Circle { center, .. } => Some((p - *center).angle()),
         GeoValue::Polygon(points) => Some(geom::polygon_project(points, p)),
+        // --- conic ---
+        GeoValue::Conic(c) => c.project(p),
         other => other.as_linear().map(|l| l.project(p)),
     }
 }

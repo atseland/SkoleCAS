@@ -58,6 +58,13 @@ pub enum Tool {
     /// Objekt, sentrum og faktor.
     Dilate,
     Slider,
+    // --- conic ---
+    /// To brennpunkter og et punkt på kurven.
+    Ellipse,
+    Hyperbola,
+    /// Brennpunkt og styrelinje, i valgfri rekkefølge.
+    Parabola,
+    ConicFivePoints,
 }
 
 /// Et klikk der kalleren selv har bestemt hva som ble truffet.
@@ -116,7 +123,8 @@ struct Pick {
 }
 
 fn is_circle(k: ObjectKind) -> bool {
-    k == ObjectKind::Circle
+    // --- conic --- tangentverktøyet virker på begge.
+    matches!(k, ObjectKind::Circle | ObjectKind::Conic)
 }
 
 fn is_vector(k: ObjectKind) -> bool {
@@ -124,7 +132,7 @@ fn is_vector(k: ObjectKind) -> bool {
 }
 
 fn has_midpoint(k: ObjectKind) -> bool {
-    matches!(k, ObjectKind::Segment | ObjectKind::Circle)
+    matches!(k, ObjectKind::Segment | ObjectKind::Circle | ObjectKind::Conic)
 }
 
 fn has_endpoints(k: ObjectKind) -> bool {
@@ -132,7 +140,7 @@ fn has_endpoints(k: ObjectKind) -> bool {
 }
 
 fn has_area(k: ObjectKind) -> bool {
-    matches!(k, ObjectKind::Polygon | ObjectKind::Circle)
+    matches!(k, ObjectKind::Polygon | ObjectKind::Circle | ObjectKind::Conic)
 }
 
 fn can_intersect(k: ObjectKind) -> bool {
@@ -196,6 +204,12 @@ impl Tool {
             (T::Reflect, 1) => Some(ObjectOrPoint(K::is_straight)),
             (T::Rotate | T::Dilate, 1) => Some(Point),
             (T::Translate, 1) => Some(Object(is_vector)),
+            // --- conic ---
+            (T::Ellipse | T::Hyperbola, 0..=2) => Some(Point),
+            (T::ConicFivePoints, 0..=4) => Some(Point),
+            (T::Parabola, 0) => Some(ObjectOrPoint(K::is_straight)),
+            (T::Parabola, 1) if first == Some(K::Point) => Some(Object(K::is_straight)),
+            (T::Parabola, 1) => Some(Point),
             _ => None,
         }
     }
@@ -586,10 +600,15 @@ impl ToolSession {
                 let param = c.value(*carrier).and_then(|v| project(v, at)).unwrap_or(0.0);
                 vec![D::PointOnObject { object: *carrier, param }]
             }
-            (T::Intersect, [a, b]) if kinds.iter().all(|k| k.is_intersectable()) => (0
-                ..intersection_count(kinds[0], kinds[1]))
-                .map(|index| D::Intersection { a: *a, b: *b, index })
-                .collect(),
+            // --- conic --- med kjeglesnitt lages bare punktene som finnes (grenen under).
+            (T::Intersect, [a, b])
+                if kinds.iter().all(|k| k.is_intersectable())
+                    && !kinds.contains(&ObjectKind::Conic) =>
+            {
+                (0..intersection_count(kinds[0], kinds[1]))
+                    .map(|index| D::Intersection { a: *a, b: *b, index })
+                    .collect()
+            }
             (T::Intersect, [a, b]) => {
                 let found: Vec<Definition> = intersections_between(c, *a, *b, self.view)
                     .into_iter()
@@ -628,7 +647,26 @@ impl ToolSession {
             }
             (T::Tangents, [_, _]) => {
                 let (circle, point) = point_last(&ids);
-                (0..2).map(|index| D::Tangent { point, circle, index }).collect()
+                // --- conic --- fra et punkt på et kjeglesnitt går det bare én tangent.
+                let count = crate::conic::tangent_count(&c.state, point, circle);
+                (0..count).map(|index| D::Tangent { point, circle, index }).collect()
+            }
+            // --- conic ---
+            (T::Ellipse, [f1, f2, p]) => {
+                vec![D::Conic(crate::ConicDef::EllipsePoint { f1: *f1, f2: *f2, point: *p })]
+            }
+            (T::Hyperbola, [f1, f2, p]) => {
+                vec![D::Conic(crate::ConicDef::HyperbolaPoint { f1: *f1, f2: *f2, point: *p })]
+            }
+            (T::Parabola, [_, _]) => {
+                let (directrix, focus) = point_last(&ids);
+                vec![D::Conic(crate::ConicDef::Parabola { focus, directrix })]
+            }
+            (T::ConicFivePoints, ids) => {
+                let points = ids
+                    .try_into()
+                    .map_err(|_| GeoError::InvalidDefinition("verktøyet mangler valg"))?;
+                vec![D::Conic(crate::ConicDef::FivePoints { points })]
             }
             (T::Polygon, _) => {
                 let mut definitions = vec![D::Polygon { points: ids.clone() }];

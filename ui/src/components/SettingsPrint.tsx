@@ -2,7 +2,9 @@
 import { createResource, For, onCleanup, onMount, Show } from "solid-js";
 import { imageRequest } from "../exporting";
 import { t } from "../i18n";
+import { panels } from "../layout";
 import { prefsApi } from "../prefsApi";
+import { snapshot3d } from "../space/snapshot";
 import { casRows, documentState, fail, objects } from "../state";
 import { printPage } from "../transport";
 import Formula from "./Formula";
@@ -10,8 +12,20 @@ import Formula from "./Formula";
 export default function SettingsPrint(props: { onClose: () => void }) {
   let view!: HTMLDivElement;
   const before = document.activeElement;
-  const [image] = createResource(() =>
-    prefsApi
+  // --- 3d export --- uten 2D-grafikk på skjermen skrives bare 3D-visningen ut.
+  const space = panels().includes("graphics3d");
+  const flat = !space || panels().includes("graphics");
+  const [picture] = createResource(
+    () => space,
+    () =>
+      snapshot3d(2, false)
+        .then((canvas) => canvas.toDataURL("image/png"))
+        .catch((reason) => (fail(reason), undefined)),
+  );
+  const [image] = createResource(
+    () => flat,
+    () =>
+      prefsApi
       .renderSvg(imageRequest("graphics", 1, false))
       .then((svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`)
       .catch((reason) => (fail(reason), undefined)),
@@ -51,6 +65,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
       <article>
         <h1>{documentState().name ?? t("document.untitled")}</h1>
         <Show when={image()}>{(src) => <img src={src()} alt={t("panel.graphics")} />}</Show>
+        <Show when={picture()}>{(src) => <img src={src()} alt={t("panel.graphics3d")} />}</Show>
         <Show when={objects().length > 0}>
           <h2>{t("panel.algebra")}</h2>
           <ul>
@@ -59,7 +74,14 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                 <li>
                   <Formula latex={o.latex} text={o.text} />
                   <Show when={o.decimalValue}>
-                    {(v) => <Formula latex={`\\quad \\approx ${v().latex}`} text={v().text} lead="a11y.approx" />}
+                    {(v) => (
+                      // --- conic --- en likning står etter en pil.
+                      <Formula
+                        latex={`\\quad ${o.conic ? "\\rightarrow" : "\\approx"} ${v().latex}`}
+                        text={v().text}
+                        lead={o.conic ? "a11y.gives" : "a11y.approx"}
+                      />
+                    )}
                   </Show>
                 </li>
               )}

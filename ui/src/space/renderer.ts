@@ -87,7 +87,7 @@ export class SpaceRenderer {
   labels: LabelItem[] = [];
   points: PointItem[] = [];
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.localClippingEnabled = true;
     this.camera.up.set(0, 0, 1);

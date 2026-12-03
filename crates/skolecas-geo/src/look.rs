@@ -56,6 +56,9 @@ pub struct Look {
     pub fixed: bool,
     /// Kan ikke velges i grafikkvisningen.
     pub unselectable: bool,
+    // --- conic ---
+    /// Likningen til et kjeglesnitt vises på generell form i stedet for standardform.
+    pub general_form: bool,
 }
 
 /// Hvilke nye objekter som får etikett.

@@ -658,5 +658,19 @@
   "a11y.completion": "Forslag og parameterhjelp",
   "a11y.patterns": "Skill objekter med mønster og form",
   "a11y.patternsHelp": "Hver farge får også sin egen strek, sitt eget punktmerke og sin egen form på prikken i algebrafeltet.",
-  "a11y.row": "Rad {row}"
+  "a11y.row": "Rad {row}",
+  "group.conics": "Kjeglesnitt",
+  "tool.ellipse": "Ellipse",
+  "tool.hyperbola": "Hyperbel",
+  "tool.parabola": "Parabel",
+  "tool.conic5": "Kjeglesnitt gjennom fem punkter",
+  "hint.ellipse": "Klikk de to brennpunktene og et punkt på ellipsen.",
+  "hint.hyperbola": "Klikk de to brennpunktene og et punkt på hyperbelen.",
+  "hint.parabola": "Klikk brennpunktet og styrelinjen.",
+  "hint.conic5": "Klikk fem punkter.",
+  "complete.object.conic": "Kjeglesnitt",
+  "conic.general": "Vis generell form",
+  "conic.standard": "Vis standardform",
+  "space.asVector": "Gjør om til vektor",
+  "space.asPoint": "Gjør om til punkt"
 }

@@ -265,6 +265,10 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         c if c == "scene3" || c.starts_with("space_") => {
             crate::space::rpc(&mut host.session, c, args)
         }
+        // --- conic ---
+        c if c.starts_with("conic_") => crate::conic::rpc(&mut host.session, c, args),
+        // --- vector form ---
+        "vector_form" => crate::vector_form::rpc(&mut host.session, command, args),
         // --- a11y ---
         c if c.starts_with("a11y_") => crate::a11y::rpc(&mut host.session, c, args),
         // --- help ---

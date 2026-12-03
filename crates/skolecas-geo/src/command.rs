@@ -3,7 +3,9 @@
 
 use skolecas_expr::{EmptyEnv, Expr, eval_f64};
 
-use crate::compute::{analyze, intersection_count};
+use crate::compute::{analyze, intersect, intersection_count};
+// --- conic ---
+use crate::conic;
 use crate::construction::{State, literal};
 use crate::graph;
 use crate::{Definition, GeoError, ObjectId};
@@ -22,7 +24,7 @@ enum P {
 }
 
 /// Ett argument i en definisjon.
-enum Part {
+pub(crate) enum Part {
     Object(ObjectId),
     Index(usize),
     Count(u32),
@@ -82,6 +84,20 @@ specs! {
     Root ["Nullpunkt", "Root"] (Object, Index, Number, Number);
     Extremum ["Ekstremalpunkt", "Extremum"] (Object, Index, Number, Number);
     YIntercept ["SkjæringYAkse", "YIntercept"] (Object);
+    // --- conic ---
+    EllipsePoint ["Ellipse"] (Object, Object, Object);
+    EllipseRadius ["Ellipse"] (Object, Object, Expr);
+    HyperbolaPoint ["Hyperbel", "Hyperbola"] (Object, Object, Object);
+    HyperbolaRadius ["Hyperbel", "Hyperbola"] (Object, Object, Expr);
+    ParabolaFocus ["Parabel", "Parabola"] (Object, Object);
+    ConicFivePoints ["Kjeglesnitt", "Conic"] (Object, Object, Object, Object, Object);
+    ConicFocus ["Brennpunkt", "Focus"] (Object, Index);
+    ConicVertex ["Toppunkt", "Vertex"] (Object, Index);
+    ConicAsymptote ["Asymptote"] (Object, Index);
+    ConicDirectrix ["Styrelinje", "Directrix"] (Object, Index);
+    ConicAxis ["Akse", "Axes", "Axis"] (Object, Index);
+    ConicEccentricity ["Eksentrisitet", "Eccentricity"] (Object);
+    ConicPolar ["Polarlinje", "Polar"] (Object, Object);
 }
 
 /// Varianter uten kommandoform: frie punkter og uttrykk.
@@ -159,6 +175,8 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
         }
         D::YIntercept { object } => ("YIntercept", vec![O(*object)]),
         D::Expression(expr) => (EXPRESSION, vec![E(expr.clone())]),
+        // --- conic ---
+        D::Conic(def) => conic::parts(def),
     }
 }
 
@@ -223,7 +241,8 @@ fn assemble(tag: &str, parts: Vec<Part>) -> Option<Definition> {
         "Extremum" => D::Extremum { object: o(0)?, index: index()?, from: n(0)?, to: n(1)? },
         "YIntercept" => D::YIntercept { object: o(0)? },
         EXPRESSION => D::Expression(e()?),
-        _ => return None,
+        // --- conic ---
+        other => D::Conic(conic::assemble(other, &objects, index(), e())?),
     })
 }
 
@@ -321,7 +340,10 @@ pub(crate) fn interpret(
     for spec in SPECS.iter().filter(|s| s.names.contains(&name)) {
         let optional = spec.params.last() == Some(&P::Index) && args.len() + 1 == spec.params.len();
         let attempts: Vec<Vec<Expr>> = if optional {
-            (1..=2).map(|i| args.iter().cloned().chain([Expr::int(i)]).collect()).collect()
+            // --- conic --- noen egenskaper og skjæringer har inntil fire løsninger.
+            (1..=conic::index_limit(spec.tag) as i64)
+                .map(|i| args.iter().cloned().chain([Expr::int(i)]).collect())
+                .collect()
         } else {
             vec![args.to_vec()]
         };
@@ -346,11 +368,47 @@ pub(crate) fn interpret(
             {
                 found.truncate(intersection_count(state.get(a)?.kind, state.get(b)?.kind));
             }
+            // --- conic ---
+            if optional {
+                trim_solutions(state, &mut found)?;
+            }
             return Ok(found);
         }
     }
     Err(problem)
 }
+
+// --- conic ---
+/// Behold så mange løsninger som finnes akkurat nå: brennpunkter og toppunkter etter undertypen,
+/// skjæringer mellom to krumme kurver, og én tangent når punktet ligger på kjeglesnittet.
+fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoError> {
+    match found.first() {
+        Some(Definition::Conic(def)) => {
+            if let Some(count) = conic::solution_count(state, def) {
+                if count == 0 {
+                    return Err(GeoError::InvalidDefinition(
+                        "kjeglesnittet har ingen slike akkurat nå",
+                    ));
+                }
+                found.truncate(count);
+            }
+        }
+        Some(&Definition::Intersection { a, b, .. }) => {
+            let (first, second) = (state.get(a)?, state.get(b)?);
+            if intersection_count(first.kind, second.kind) == 4 {
+                let count =
+                    (0..4).filter(|i| intersect(&first.value, &second.value, *i).is_some()).count();
+                found.truncate(if count == 0 { 2 } else { count });
+            }
+        }
+        Some(&Definition::Tangent { point, circle, .. }) => {
+            found.truncate(conic::tangent_count(state, point, circle));
+        }
+        _ => {}
+    }
+    Ok(())
+}
+// --- /conic ---
 
 /// Er dette et kall som skjærer grafer: `Skjæring(f, g)` uten nummer og intervall?
 pub(crate) fn graph_command(

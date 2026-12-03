@@ -6,6 +6,8 @@ import { setCalculatorAngle } from "./components/CalculatorPanel";
 import { language, setLanguage } from "./i18n";
 import { layoutState, restoreLayout } from "./layout";
 import { prefsApi, type AppSettings, type DocSettings, type GraphicsSettings } from "./prefsApi";
+// --- camera ---
+import { orbit, restoreOrbit } from "./space/orbit";
 import { fail, refresh } from "./state";
 import { chooseTheme, theme } from "./theme";
 import { setZoom, track } from "./transport";
@@ -87,6 +89,8 @@ export async function loadView() {
       else cameras[view][1](HOME);
     }
     setPending(next);
+    // --- camera ---
+    restoreOrbit(state.camera);
     generation = state.generation;
     schedule();
   } catch (reason) {
@@ -112,6 +116,8 @@ export async function flushView() {
       layout: layoutState(),
       graphics: bounds("graphics"),
       graphics2: bounds("graphics2"),
+      // --- camera ---
+      camera: orbit(),
     });
     // Motoren har byttet innhold uten at grensesnittet har hentet det ennå.
     if (!accepted && generation === sent) await loadView();
@@ -132,6 +138,8 @@ createRoot(() => {
     layoutState();
     bounds("graphics");
     bounds("graphics2");
+    // --- camera ---
+    orbit();
     schedule();
   });
 });

@@ -21,6 +21,8 @@ bare en del av WCAG-kravene og er ingen samsvarserklæring.
 ### Skjermleser
 - Hvert objekt beskrives i vanlig språk på bokmål, nynorsk og engelsk, f.eks. «Funksjonen f av x er
   lik x i andre minus 3; nullpunkter ved x lik minus 1,73 og 1,73; bunnpunkt i (0, minus 3)».
+- Kjeglesnitt beskrives med undertype, plassering og likning, f.eks. «Ellipsen c med sentrum (0, 0)
+  og halvakser 3 og 2; likning …».
 - Grafikkfeltet har en oppsummering: utsnittet, antall objekter og navnene.
 - Formler (KaTeX) har en etikett lest fra uttrykkstreet («brøk: teller …, nevner …»,
   «kvadratroten av …»). MathML følger fortsatt med.

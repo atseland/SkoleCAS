@@ -102,7 +102,9 @@ export type ObjectKind =
   | "polygon3"
   | "solid"
   | "surface"
-  | "curve3";
+  | "curve3"
+  // --- conic ---
+  | "conic";
 
 export interface Value {
   text: string;
@@ -140,6 +142,11 @@ export interface ObjectDto {
   /** Verdien venter på at en dra- eller gliderbevegelse skal slippes. */
   pending?: boolean;
   // --- /ytelse ---
+  // --- conic ---
+  conic?: import("./conicApi").ConicInfo;
+  // --- vector form ---
+  /** For objekter som kan være punkt eller vektor: `true` når det er vektoren. */
+  vectorForm?: boolean;
 }
 
 export interface ObjectPatch {

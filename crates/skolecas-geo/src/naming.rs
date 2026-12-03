@@ -19,6 +19,8 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Line | ObjectKind::Ray | ObjectKind::Function => (LOWER, 'f'),
         ObjectKind::Segment => (LOWER, 'a'),
         ObjectKind::Circle => (LOWER, 'c'),
+        // --- conic ---
+        ObjectKind::Conic => (LOWER, 'c'),
         ObjectKind::Vector => (VECTORS, 'u'),
         ObjectKind::Number | ObjectKind::Angle => (GREEK, 'α'),
         ObjectKind::Polygon => return numbered("poly", taken),
@@ -130,6 +132,8 @@ mod tests {
             ObjectKind::Solid,
             ObjectKind::Surface,
             ObjectKind::Curve3,
+            // --- conic ---
+            ObjectKind::Conic,
         ] {
             let mut used: Vec<String> = Vec::new();
             for _ in 0..60 {

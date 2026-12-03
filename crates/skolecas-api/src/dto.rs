@@ -129,6 +129,8 @@ pub enum ObjectKind {
     Solid,
     Surface,
     Curve3,
+    // --- conic ---
+    Conic,
 }
 
 /// En utregnet verdi, klar til visning.
@@ -188,6 +190,14 @@ pub struct ObjectDto {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pending: bool,
     // --- /ytelse ---
+    // --- conic ---
+    /// Undertype og likningsform for kjeglesnitt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conic: Option<crate::ConicDto>,
+    // --- vector form ---
+    /// For objekter som kan være punkt eller vektor: `true` når det er vektoren.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vector_form: Option<bool>,
 }
 
 /// Endringer av et objekt. Felter som mangler, beholdes.
