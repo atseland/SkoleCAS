@@ -7,7 +7,7 @@
 // --throttle  hvor mange ganger siden bremses (1 slår det av)
 // --load      antall prosesser som holder hver sin kjerne opptatt mens testene går
 import { spawn } from "node:child_process";
-import { copyFileSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { run } from "node:test";
@@ -50,7 +50,12 @@ const burners = Array.from({ length: load }, () =>
   spawn(process.execPath, ["-e", BUSY], { stdio: "ignore" }),
 );
 const quiet = () => burners.forEach((b) => b.kill("SIGKILL"));
-process.on("exit", quiet);
+const flakes = new Map();
+// Kopien av serveren fjernes alltid; mappen blir bare liggende når den har feilmeldinger.
+process.on("exit", () => {
+  quiet();
+  rmSync(flakes.size ? process.env.E2E_SERVER_BIN : logs, { recursive: true, force: true });
+});
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(130));
 
 const files = readdirSync(here)
@@ -79,7 +84,6 @@ async function once() {
   return { passed, failed };
 }
 
-const flakes = new Map();
 let clean = 0;
 console.log(`${runs} kjøringer, ${throttle}× bremset side, ${load} lastprosesser`);
 try {
