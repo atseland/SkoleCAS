@@ -280,3 +280,48 @@ fn degree_mode_visibility_and_locking_apply_in_space() {
     c.set_style(o, style).unwrap();
     assert!(!c.is_free_point3(o) && c.drag_point3(o, [1.0; 3]).is_err());
 }
+
+#[test]
+fn english_command_names_work_in_space() {
+    let mut c = Construction::new();
+    for text in [
+        "O = (0, 0, 0)",
+        "A = (2, 0, 0)",
+        "g = Line(O, (1, 1, 1))",
+        "h = Segment(O, A)",
+        "u = Vector(O, A)",
+        "M = Midpoint(O, A)",
+        "p = Plane((1, 0, 0), (0, 1, 0), (0, 0, 1))",
+        "S = Intersect(g, p)",
+        "n = Perpendicular(O, p)",
+        "s = Sphere(O, 1)",
+        "q = Polygon(O, A, (0, 2, 0))",
+        "a = Prism(q, 1)",
+        "b = Pyramid(q, 3)",
+        "k = Cube(O, A)",
+        "t = Tetrahedron(O, A)",
+        "o = Octahedron(O, A)",
+        "d = Dodecahedron(O, A)",
+        "j = Icosahedron(O, A)",
+        "c = Cylinder(O, A, 1)",
+        "w = Cone(O, A, 1)",
+        "V = Volume(k)",
+        "F = SurfaceArea(k)",
+        "D = Distance(O, p)",
+        "v = Angle(g, p)",
+        "r = Curve(t_1, t_1, t_1, t_1, 0, 1)",
+        "m = Surface((u_1, v_1, 1), u_1, 0, 1, v_1, 0, 1)",
+    ] {
+        input(&mut c, text);
+    }
+    assert!(
+        c.objects().all(|o| o.value.is_defined()),
+        "{:?}",
+        c.objects().find(|o| !o.value.is_defined())
+    );
+    assert!(near(number(&c, "V"), 8.0) && near(number(&c, "F"), 24.0));
+    assert!(near(number(&c, "D"), 1.0 / 3f64.sqrt()));
+    for name in ["a", "b", "k", "t", "o", "d", "j", "c", "w"] {
+        assert_eq!(kind(&c, name), K::Solid, "{name}");
+    }
+}

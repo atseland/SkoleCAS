@@ -149,7 +149,7 @@ export class SpaceRenderer {
     if (grid.length) {
       const geometry = this.keep(new BufferGeometry());
       geometry.setAttribute("position", new BufferAttribute(new Float32Array(grid), 3));
-      const material = this.keep(new LineBasicMaterial({ color: color("--space-grid") }));
+      const material = this.keep(new LineBasicMaterial({ color: color("--grid") }));
       this.scene.add(new LineSegments(geometry, material));
     }
     this.applyHighlight();

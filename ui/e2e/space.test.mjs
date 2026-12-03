@@ -286,6 +286,28 @@ describe("3D", () => {
     );
   });
 
+  it("virker med egenskapsdialogen og utskriften", async () => {
+    await t.type("M = (1, 0, 0)");
+    await t.type("k = Kule(M, 2)");
+    const { text, id } = await t.named("k");
+    await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
+    await t.page.getByRole("menuitem", { name: "Innstillinger" }).click();
+    const box = t.page.getByRole("dialog", { name: /^Egenskaper/ });
+    await box.waitFor();
+    await t.page.keyboard.press("Escape");
+    await box.waitFor({ state: "detached" });
+    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    await t.page.getByRole("menuitem", { name: "Skriv ut …", exact: true }).click();
+    const print = t.page.getByRole("dialog", { name: "Utskrift" });
+    await print.waitFor();
+    await t.page.keyboard.press("Escape");
+    await print.waitFor({ state: "detached" });
+    // Et skjult objekt forsvinner fra scenen.
+    assert.ok((await scene()).items.some((i) => i.object === id));
+    await t.rpc("update_object", { id, patch: { visible: false } });
+    assert.ok(!(await scene()).items.some((i) => i.object === id));
+  });
+
   it("viser plane objekter i xy-planet og tegner noe synlig", async () => {
     await t.type("A = (1, 2)");
     await t.type("f(x) = x^2 / 4");
@@ -297,7 +319,16 @@ describe("3D", () => {
     for (let i = 2, xs = floats(curve.points); i < xs.length; i += 3) assert.equal(xs[i], 0);
     await drawn(1);
     await t.page.waitForTimeout(100);
-    const image = (await space().screenshot()).toString("base64");
+    // Bare lerretet: tekstene over det skal ikke telle med.
+    await t.page.addStyleTag({ content: ".space-overlay, .space .corner { display: none }" });
+    const area = await canvas().boundingBox();
+    const clip = {
+      x: area.x + area.width / 4,
+      y: area.y + area.height / 4,
+      width: area.width / 2,
+      height: area.height / 2,
+    };
+    const image = (await t.page.screenshot({ clip })).toString("base64");
     const colors = await t.page.evaluate(async (data) => {
       const picture = new Image();
       picture.src = `data:image/png;base64,${data}`;
