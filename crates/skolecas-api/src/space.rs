@@ -94,7 +94,12 @@ impl Session {
         let pending = self.space_tool.iter().flat_map(SpaceToolSession::pending);
         for [x, y] in pending {
             let style = Style3 { dashed: true, opacity: 0.6, ..Style3::color("--geo-ink") };
-            scene.items.extend(skolecas_space::Item3::point(Vec3::new(x, y, 0.0), style, None, None));
+            scene.items.extend(skolecas_space::Item3::point(
+                Vec3::new(x, y, 0.0),
+                style,
+                None,
+                None,
+            ));
         }
         scene
     }
@@ -200,8 +205,8 @@ fn arguments<T: serde::de::DeserializeOwned>(args: Json) -> Result<T, String> {
     serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
 }
 
-/// Kommandoene til 3D-visningen; `None` for andre.
-pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Option<Result<Json, String>> {
+/// Kommandoene til 3D-visningen.
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Json, String> {
     #[derive(Deserialize)]
     struct SceneArgs {
         view: ViewBox,
@@ -220,16 +225,17 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Option<Re
     struct ClickArgs {
         click: SpaceToolClick,
     }
-    Some(match command {
-        "scene3" => arguments::<SceneArgs>(args)
-            .map(|a| encode(&session.scene3(a.view, a.quality))),
-        "move_point3" => arguments::<MoveArgs>(args)
+    match command {
+        "scene3" => {
+            arguments::<SceneArgs>(args).map(|a| encode(&session.scene3(a.view, a.quality)))
+        }
+        "space_move_point" => arguments::<MoveArgs>(args)
             .map(|a| json!(session.move_point3(a.id, a.pos, a.units_per_px, a.gesture))),
         "space_tool_click" => arguments::<ClickArgs>(args).and_then(|a| {
             serde_json::to_value(session.space_tool_click(&a.click)).map_err(|e| e.to_string())
         }),
-        _ => return None,
-    })
+        other => Err(format!("ukjent kommando «{other}»")),
+    }
 }
 
 // ---- Pakking ----------------------------------------------------------------------------------
@@ -293,8 +299,24 @@ fn tuple(v: Vec3) -> Value {
     Value::Tuple(vec![Value::Number(v.x), Value::Number(v.y), Value::Number(v.z)])
 }
 
+/// Heltallskoeffisienter forkortes med største felles faktor.
+fn reduced(k: [f64; 4]) -> [f64; 4] {
+    if !k.iter().all(|v| v.fract() == 0.0 && v.abs() < 1e12) {
+        return k;
+    }
+    let gcd = k.iter().fold(0u64, |mut a, v| {
+        let mut b = v.abs() as u64;
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        a
+    });
+    if gcd > 1 { k.map(|v| v / gcd as f64) } else { k }
+}
+
 /// `ax + by + cz = d`, uten ledd med koeffisient null.
-fn linear(coefficients: [f64; 3], d: f64) -> String {
+fn linear([a, b, c, d]: [f64; 4]) -> String {
+    let coefficients = [a, b, c];
     let mut out = String::new();
     for (k, name) in coefficients.into_iter().zip(["x", "y", "z"]) {
         if k.abs() < 1e-12 {
@@ -347,7 +369,7 @@ pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {
         SpaceValue::Plane(_) | SpaceValue::Surface | SpaceValue::Curve if typed => return None,
         SpaceValue::Plane(p) => {
             let n = p.normal;
-            plain(linear([n.x, n.y, n.z], p.d))
+            plain(linear(reduced([n.x, n.y, n.z, p.d])))
         }
         SpaceValue::Sphere(s) => {
             let c = s.center;
@@ -395,7 +417,9 @@ mod tests {
 
     #[test]
     fn plane_equations_read_naturally() {
-        assert_eq!(linear([1.0, -2.0, 0.0], 3.0), "x - 2y = 3");
-        assert_eq!(linear([-1.0, 0.0, 1.0], -0.0), "-x + z = 0");
+        assert_eq!(linear([1.0, -2.0, 0.0, 3.0]), "x - 2y = 3");
+        assert_eq!(linear([-1.0, 0.0, 1.0, -0.0]), "-x + z = 0");
+        assert_eq!(linear(reduced([4.0, 4.0, 4.0, 8.0])), "x + y + z = 2");
+        assert_eq!(reduced([0.5, 1.0, 0.0, 2.0]), [0.5, 1.0, 0.0, 2.0]);
     }
 }

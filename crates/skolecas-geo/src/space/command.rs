@@ -356,9 +356,7 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
             let (p, q) = (a.point(0)?, a.point(1)?);
             SpaceValue::Segment { a: p, b: q }
         }
-        Cmd::Vector if tys.len() == 1 => {
-            SpaceValue::Vector { start: Vec3::ZERO, end: a.point(0)? }
-        }
+        Cmd::Vector if tys.len() == 1 => SpaceValue::Vector { start: Vec3::ZERO, end: a.point(0)? },
         Cmd::Vector => SpaceValue::Vector { start: a.point(0)?, end: a.point(1)? },
         Cmd::Midpoint if tys.len() == 1 => {
             let s = a.straight(0)?;

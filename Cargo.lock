@@ -2879,6 +2879,7 @@ dependencies = [
  "skolecas-expr",
  "skolecas-geo",
  "skolecas-num",
+ "skolecas-space",
  "thiserror 2.0.21",
 ]
 

@@ -25,6 +25,8 @@ mod object;
 pub mod rpc;
 mod seams;
 mod session;
+// --- 3d ---
+mod space;
 // --- sheet ---
 mod sheet;
 mod stats;
@@ -45,3 +47,5 @@ pub use dto::{CalcDto, CalcResult};
 pub use sheet::{CellDto, SheetReply, SheetView};
 pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
 pub use table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
+// --- 3d ---
+pub use space::{SceneQuality, SpaceToolClick};

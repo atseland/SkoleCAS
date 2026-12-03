@@ -46,10 +46,7 @@ fn scene(c: &Construction) -> Vec<Item3> {
 
 fn meshes(c: &Construction, name: &str) -> usize {
     let id = c.find(name).unwrap().0;
-    scene(c)
-        .iter()
-        .filter(|i| matches!(i, Item3::Mesh { object: Some(o), .. } if *o == id))
-        .count()
+    scene(c).iter().filter(|i| matches!(i, Item3::Mesh { object: Some(o), .. } if *o == id)).count()
 }
 
 #[test]

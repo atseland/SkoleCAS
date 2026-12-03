@@ -54,8 +54,7 @@ impl Painter<'_> {
             run.clear();
         };
         for point in points {
-            let clipped =
-                previous.and_then(|a| self.view.clip_segment(&Segment3 { a, b: point }));
+            let clipped = previous.and_then(|a| self.view.clip_segment(&Segment3 { a, b: point }));
             match clipped {
                 Some(s) => {
                     if run.last() != Some(&s.a) {

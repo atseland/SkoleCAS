@@ -59,7 +59,10 @@ impl Style {
                 _ => 0.0,
             },
             visible: true,
-            label_visible: matches!(kind, ObjectKind::Point | ObjectKind::Angle | ObjectKind::Point3),
+            label_visible: matches!(
+                kind,
+                ObjectKind::Point | ObjectKind::Angle | ObjectKind::Point3
+            ),
             layer: 0,
             exact: false,
         }

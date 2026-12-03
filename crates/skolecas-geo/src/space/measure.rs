@@ -73,7 +73,10 @@ fn thing(v: &GeoValue) -> Option<Thing> {
 fn point_straight(p: Point3, s: &Straight) -> f64 {
     let t = s.line.parameter_of(p);
     if s.min == 0.0 && s.max == 1.0 {
-        distance_point_segment(p, &skolecas_space::Segment3 { a: s.line.at(0.0), b: s.line.at(1.0) })
+        distance_point_segment(
+            p,
+            &skolecas_space::Segment3 { a: s.line.at(0.0), b: s.line.at(1.0) },
+        )
     } else if t < s.min {
         p.distance(s.line.at(s.min))
     } else {

@@ -2,12 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 use skolecas_expr::{Env, Expr, eval_f64};
-use skolecas_space::{
-    Circle3, Cone, Cylinder, Line3, Plane, Point3, Polyhedron, Sphere, Vec3,
-};
+use skolecas_space::{Circle3, Cone, Cylinder, Line3, Plane, Point3, Polyhedron, Sphere, Vec3};
 
-use crate::geom::Point2;
 use crate::GeoValue;
+use crate::geom::Point2;
 
 /// En romfigur.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -39,9 +37,15 @@ impl Solid {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum SpaceValue {
     Point(Point3),
-    Vector { start: Point3, end: Point3 },
+    Vector {
+        start: Point3,
+        end: Point3,
+    },
     Line(Line3),
-    Segment { a: Point3, b: Point3 },
+    Segment {
+        a: Point3,
+        b: Point3,
+    },
     Plane(Plane),
     Sphere(Sphere),
     Circle(Circle3),
@@ -158,9 +162,7 @@ pub(crate) fn polygon(value: &GeoValue) -> Option<Vec<Point3>> {
 
 pub(crate) fn circle(value: &GeoValue) -> Option<Circle3> {
     match value {
-        GeoValue::Circle { center, radius } => {
-            Circle3::new(lift(*center), Vec3::Z, *radius).ok()
-        }
+        GeoValue::Circle { center, radius } => Circle3::new(lift(*center), Vec3::Z, *radius).ok(),
         GeoValue::Space(SpaceValue::Circle(c)) => Some(*c),
         _ => None,
     }

@@ -189,11 +189,7 @@ impl SpaceToolSession {
         result
     }
 
-    fn finish(
-        &self,
-        c: &mut Construction,
-        value: Option<Expr>,
-    ) -> Result<ToolOutcome, GeoError> {
+    fn finish(&self, c: &mut Construction, value: Option<Expr>) -> Result<ToolOutcome, GeoError> {
         use SpaceTool as T;
         c.transaction(|c| {
             let mut created = Vec::new();

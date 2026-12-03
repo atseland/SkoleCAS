@@ -27,6 +27,18 @@ fn kind(object: &GeoObject) -> ObjectKind {
         Kind::Curve => ObjectKind::Curve,
         Kind::List => ObjectKind::List,
         Kind::Text => ObjectKind::Text,
+        // --- 3d ---
+        Kind::Point3 => ObjectKind::Point3,
+        Kind::Vector3 => ObjectKind::Vector3,
+        Kind::Line3 => ObjectKind::Line3,
+        Kind::Segment3 => ObjectKind::Segment3,
+        Kind::Plane => ObjectKind::Plane,
+        Kind::Sphere => ObjectKind::Sphere,
+        Kind::Circle3 => ObjectKind::Circle3,
+        Kind::Polygon3 => ObjectKind::Polygon3,
+        Kind::Solid => ObjectKind::Solid,
+        Kind::Surface => ObjectKind::Surface,
+        Kind::Curve3 => ObjectKind::Curve3,
     }
 }
 
@@ -171,6 +183,14 @@ fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
         GeoValue::Circle { center, radius } => Some(circle_equation(*center, *radius)),
         GeoValue::Polygon(points) => {
             Some(Value::Number(skolecas_geo::geom::signed_area(points).abs()).dto())
+        }
+        // --- 3d ---
+        value @ GeoValue::Space(_) => {
+            let typed = matches!(
+                &object.definition,
+                Definition::Expression(Expr::Equation { .. } | Expr::Assign { .. })
+            );
+            crate::space::value_text(value, typed)
         }
         other => value_of(other).map(|v| v.dto()),
     }

@@ -152,7 +152,8 @@ fn written_all_the_way(c: &Construction, object: &GeoObject) -> bool {
             continue;
         }
         let Some(parent) = c.get(id) else { return false };
-        if !matches!(parent.definition, Source::Expression(_)) {
+        // --- 3d --- målinger i rommet regnes numerisk.
+        if !matches!(parent.definition, Source::Expression(_)) || parent.kind.is_space() {
             return false;
         }
         stack.extend(parent.parents());

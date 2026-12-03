@@ -153,8 +153,10 @@ pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
     command::needs_index(state, call, args).then(|| {
         (1..=2)
             .map(|index| {
-                let value =
-                    Expr::call(call.clone(), args.iter().cloned().chain([Expr::int(index)]).collect());
+                let value = Expr::call(
+                    call.clone(),
+                    args.iter().cloned().chain([Expr::int(index)]).collect(),
+                );
                 match name.filter(|_| index == 1) {
                     Some(name) => {
                         Expr::Assign { name: name.clone(), params: None, value: Box::new(value) }
@@ -178,12 +180,10 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Option<Result<Checked, GeoErr
     let Expr::Call { name, args } = expr else { return None };
     if measure::is_angle(state, name, args) {
         let mut parents = BTreeSet::new();
-        return Some(
-            expression::walk(state, expr, &[], &mut parents).map(|()| Checked {
-                kind: ObjectKind::Angle,
-                parents: parents.into_iter().collect(),
-            }),
-        );
+        return Some(expression::walk(state, expr, &[], &mut parents).map(|()| Checked {
+            kind: ObjectKind::Angle,
+            parents: parents.into_iter().collect(),
+        }));
     }
     command::find(state, name, args).map(|cmd| command::check(state, cmd, args))
 }
