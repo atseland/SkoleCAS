@@ -14,7 +14,8 @@ use skolecas_sheet::{CellRef, Sheet, SheetPatch, Value};
 
 use crate::construction::{State, parse_context};
 use crate::expression::{self, GeoEnv};
-use crate::{Construction, GeoError, ObjectId, ObjectKind};
+use crate::text::Renamed;
+use crate::{Construction, GeoError, GeoObject, ObjectId, ObjectKind};
 
 /// Flest vekslinger mellom celler og objekter i én omregning.
 const MAX_ROUNDS: usize = 64;
@@ -142,6 +143,46 @@ fn cells_of(state: &State, id: ObjectId) -> Vec<CellRef> {
         .filter(|n| !state.names.contains_key(*n))
         .filter_map(|n| cell_name(n))
         .collect()
+}
+
+/// Cellene et objekt viser til noe sted: i definisjonen, i en tekst, i vilkåret eller i fargen.
+/// Til forskjell fra [`cells_of`] er ikke alle disse avhengigheter, men alle må flyttes med arket.
+fn mentioned_cells(state: &State, object: &GeoObject) -> BTreeSet<CellRef> {
+    fn collect(expr: &Expr, out: &mut BTreeSet<String>) {
+        if let Expr::Text(template) = expr {
+            out.extend(crate::text::names(template));
+        }
+        expr.children().into_iter().for_each(|e| collect(e, out));
+    }
+    let mut names = BTreeSet::new();
+    for expr in object.expressions() {
+        names.extend(expression::free_names(expr));
+        collect(expr, &mut names);
+    }
+    names.iter().filter(|n| !state.names.contains_key(*n)).filter_map(|n| cell_name(n)).collect()
+}
+
+/// Flytt referansene til cellene i alt et objekt viser til. Et vilkår eller en farge som viser
+/// til en slettet celle, faller bort, slik objektet ellers vises når noe vilkåret bruker slettes.
+fn shift_object(object: &mut GeoObject, map: &impl Fn(&str) -> Option<Option<CellRef>>) {
+    if let Some(expr) = object.definition.expr_mut() {
+        shift_references(expr, map);
+    }
+    let lost =
+        |expr: &Expr| expression::free_names(expr).iter().any(|n| matches!(map(n), Some(None)));
+    let look = &mut object.style.look;
+    if look.condition.as_ref().is_some_and(lost) {
+        look.condition = None;
+    }
+    if look.color_rule.as_ref().is_some_and(|r| r.channels().iter().any(lost)) {
+        look.color_rule = None;
+    }
+    if let Some(condition) = &mut look.condition {
+        shift_references(condition, map);
+    }
+    for channel in look.color_rule.iter_mut().flat_map(|r| r.channels_mut()) {
+        shift_references(channel, map);
+    }
 }
 
 fn readers(state: &State) -> HashMap<ObjectId, Vec<CellRef>> {
@@ -468,18 +509,14 @@ fn shift_references(expr: &mut Expr, map: &impl Fn(&str) -> Option<Option<CellRe
             }
             None => {}
         },
-        Expr::Unary { expr, .. } => shift_references(expr, map),
-        Expr::Binary { lhs, rhs, .. }
-        | Expr::Relation { lhs, rhs, .. }
-        | Expr::Equation { lhs, rhs } => {
-            shift_references(lhs, map);
-            shift_references(rhs, map);
+        Expr::Text(template) => {
+            *template = crate::text::rewrite_names(template, &|name| match map(name) {
+                Some(Some(cell)) => Renamed::To(cell.to_string()),
+                Some(None) => Renamed::Gone,
+                None => Renamed::Keep,
+            });
         }
-        Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => {
-            items.iter_mut().for_each(|e| shift_references(e, map));
-        }
-        Expr::Assign { value, .. } => shift_references(value, map),
-        _ => {}
+        other => other.children_mut().into_iter().for_each(|e| shift_references(e, map)),
     }
 }
 
@@ -529,6 +566,12 @@ impl Construction {
             sync_names(state);
             // Objektene må flyttes før arket regnes om, mens referansene ennå er kjent.
             let reading = readers(state);
+            let mentions: Vec<(ObjectId, BTreeSet<CellRef>)> = state
+                .objects
+                .values()
+                .map(|o| (o.id, mentioned_cells(state, o)))
+                .filter(|(_, cells)| !cells.is_empty())
+                .collect();
             with_sheet(state, |sheet, env| match (rows, delete) {
                 (true, false) => sheet.insert_rows(at, count, env),
                 (true, true) => sheet.delete_rows(at, count, env),
@@ -544,14 +587,12 @@ impl Construction {
                 });
                 state.sheet.widths = Arc::new(moved.collect());
             }
-            for (id, cells) in &reading {
+            for (id, cells) in &mentions {
                 let map = |name: &str| {
                     let cell = cell_name(name).filter(|c| cells.contains(c))?;
                     Some(shifted(cell, rows, delete, at, count))
                 };
-                if let Some(expr) = state.get_mut(*id)?.definition.expr_mut() {
-                    shift_references(expr, &map);
-                }
+                shift_object(state.get_mut(*id)?, &map);
             }
             let ids: Vec<ObjectId> = reading.keys().copied().collect();
             for id in state.ordered(&state.closure(&ids)) {

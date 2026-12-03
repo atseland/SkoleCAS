@@ -218,17 +218,7 @@ fn acceptor(kind: ObjectKind) -> fn(ObjectKind) -> bool {
 // ---- Innsetting -------------------------------------------------------------------------------
 
 fn nodes(expr: &Expr) -> usize {
-    1 + match expr {
-        Expr::Unary { expr, .. } => nodes(expr),
-        Expr::Binary { lhs, rhs, .. }
-        | Expr::Relation { lhs, rhs, .. }
-        | Expr::Equation { lhs, rhs } => nodes(lhs) + nodes(rhs),
-        Expr::Call { args: items, .. } | Expr::Tuple(items) | Expr::List(items) => {
-            items.iter().map(nodes).sum()
-        }
-        Expr::Assign { value, .. } => nodes(value),
-        _ => 0,
-    }
+    1 + expr.children().into_iter().map(nodes).sum::<usize>()
 }
 
 const UNWRITABLE: GeoError = GeoError::InvalidDefinition("mellomleddet kan ikke skrives inn");
@@ -283,18 +273,6 @@ fn substitute(
             };
             Expr::Call { name: new, args }
         }
-        Expr::Unary { op, expr } => Expr::Unary { op: *op, expr: Box::new(walk(expr)?) },
-        Expr::Binary { op, lhs, rhs } => {
-            Expr::Binary { op: *op, lhs: Box::new(walk(lhs)?), rhs: Box::new(walk(rhs)?) }
-        }
-        Expr::Relation { op, lhs, rhs } => {
-            Expr::Relation { op: *op, lhs: Box::new(walk(lhs)?), rhs: Box::new(walk(rhs)?) }
-        }
-        Expr::Equation { lhs, rhs } => {
-            Expr::Equation { lhs: Box::new(walk(lhs)?), rhs: Box::new(walk(rhs)?) }
-        }
-        Expr::Tuple(items) => Expr::Tuple(each(items)?),
-        Expr::List(items) => Expr::List(each(items)?),
         Expr::Assign { name, params, value } => {
             let mut inner = bound.to_vec();
             inner.extend(params.iter().flatten().cloned());
@@ -322,7 +300,7 @@ fn substitute(
             }
             Expr::Text(out)
         }
-        other => other.clone(),
+        other => other.try_map_children(walk)?,
     })
 }
 

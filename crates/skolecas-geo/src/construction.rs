@@ -45,6 +45,11 @@ pub struct GeoObject {
 }
 
 impl GeoObject {
+    /// Alle uttrykkene objektet har: i definisjonen, i vilkåret og i fargen.
+    pub(crate) fn expressions(&self) -> impl Iterator<Item = &Expr> {
+        self.definition.expr().into_iter().chain(self.style.look.expressions())
+    }
+
     /// Objektene verdien avhenger av direkte.
     pub fn parents(&self) -> &[ObjectId] {
         &self.parents
@@ -910,18 +915,14 @@ impl Construction {
                     expression::rename_references(expr, &old, new, &[])?;
                 }
             }
+            // Vilkår og farger er ikke avhengigheter, så alle objekter må ses gjennom.
             for object in state.objects.values_mut() {
                 let look = &object.style.look;
                 if look.condition.is_none() && look.color_rule.is_none() {
                     continue;
                 }
-                let look = &mut Arc::make_mut(object).style.look;
-                if let Some(condition) = &mut look.condition {
-                    expression::rename_references(condition, &old, new, &[])?;
-                }
-                // --- dynamics ---
-                for channel in look.color_rule.iter_mut().flat_map(|r| r.channels_mut()) {
-                    expression::rename_references(channel, &old, new, &[])?;
+                for expr in Arc::make_mut(object).style.look.expressions_mut() {
+                    expression::rename_references(expr, &old, new, &[])?;
                 }
             }
             let names = Arc::make_mut(&mut state.names);

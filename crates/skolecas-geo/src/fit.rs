@@ -141,7 +141,7 @@ pub(crate) fn fit(model: Model, args: &[Expr]) -> Result<Fit, String> {
 fn tidy(expr: &Expr) -> Result<Expr, String> {
     Ok(match expr {
         Expr::Number(Number::Decimal { value, .. }) => symbolic::number(*value)?,
-        other => symbolic::map_children(other, &mut |e| tidy(e))?,
+        other => other.try_map_children(tidy)?,
     })
 }
 
