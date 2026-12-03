@@ -315,7 +315,6 @@ fn longest_number(text: &str) -> usize {
 }
 
 #[test]
-#[ignore = "venter"]
 fn a_regression_gives_an_object_with_the_coefficients_the_dialog_shows() {
     for model in [
         "linear",
@@ -356,7 +355,6 @@ fn a_regression_gives_an_object_with_the_coefficients_the_dialog_shows() {
 }
 
 #[test]
-#[ignore = "venter"]
 fn a_regression_on_years_is_not_ruined_by_rounding() {
     let mut h = host();
     let data = "2000\t10\n2005\t23\n2010\t41\n2015\t64\n2020\t92";

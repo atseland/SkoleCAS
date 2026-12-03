@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
-use skolecas_expr::Expr;
+use skolecas_expr::{Expr, Number};
 use skolecas_geo::angles;
 use skolecas_geo::symbolic::{self, Binding, Lookup};
 use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
@@ -221,6 +221,10 @@ pub(crate) fn answer(
         Expr::Assign { value, .. } => value,
         other => other,
     };
+    // Koeffisientene i en regresjon er flyttall og avrundes i all visning; den full presisjonen
+    // beholdes i objektet.
+    let rounded = object.is_regression().then(|| format::short_expr(result));
+    let result = rounded.as_ref().unwrap_or(result);
     let exact = shown(result);
     let decimal = match object.kind {
         // Funksjoner og linjer vises i den eksakte formen også i desimalvisningen.
@@ -231,11 +235,14 @@ pub(crate) fn answer(
             decimal_of(degrees, result)
                 .map_or_else(|_| exact.clone(), |e| shown(&format::rounded_expr(&e)))
         }
-        // --- lists --- koeffisientene i en regresjon avrundes i visningen.
-        _ if object.is_regression() => shown(&format::short_expr(result)),
         _ => exact.clone(),
     };
     Some(Ok((result.clone(), decimal)))
+}
+
+fn has_decimal(expr: &Expr) -> bool {
+    matches!(expr, Expr::Number(Number::Decimal { .. }))
+        || expr.children().into_iter().any(has_decimal)
 }
 
 /// Den eksakte, forenklede formen av et inntastet objekt, når den skiller seg fra definisjonen.
@@ -269,6 +276,11 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -
     } else {
         asked
     };
+    // Desimaltall i et uttrykk med ukjente (en regresjonsmodell, `y = 1.99x`) står slik de er;
+    // omskrevet til brøker sier de ingenting mer.
+    if has_decimal(&source) && !source.free_symbols().is_empty() {
+        return None;
+    }
     let simple = cas.simplify(&source)?;
     let simple = if c.degrees() { angles::degree_form(&simple) } else { simple };
     (simple != *value).then_some(simple)
