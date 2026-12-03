@@ -90,7 +90,7 @@ fn testable(e: &Expr) -> bool {
 
 fn case(seed: u64) -> (String, Box<dyn FnOnce() -> Check + Send>) {
     let mut rng = Rng(seed.wrapping_mul(0x2545_F491_4F6C_DD1D) ^ 0x1234_5678);
-    let kind = rng.below(11);
+    let kind = rng.below(14);
     let text = expression(&mut rng, 3);
     match kind {
         0..=2 => {
@@ -201,6 +201,47 @@ fn case(seed: u64) -> (String, Box<dyn FnOnce() -> Check + Send>) {
                     match skolecas_cas::solve(&e, &["x".into(), "y".into()]) {
                         Ok(s) => oracle::system(items, &s),
                         Err(_) => Ok(()),
+                    }
+                }),
+            )
+        }
+        11 => {
+            let (l, r) = equation(&mut rng);
+            let text = format!("{l} - ({r})");
+            let extremum = rng.below(2) == 0;
+            let name = if extremum { "ekstremalpunkt" } else { "nullpunkt" };
+            (
+                format!("{name}({text}, -5.5, 6.25)"),
+                Box::new(move || {
+                    let e = parse(&text).map_err(|e| e.to_string())?;
+                    if !e.free_symbols().contains("x") || !testable(&e) {
+                        return Ok(());
+                    }
+                    let range = Some((-5.5, 6.25));
+                    if extremum {
+                        match skolecas_cas::extrema(&e, "x", range) {
+                            Ok(v) => oracle::extrema(&e, &v, -5.4, 6.2),
+                            Err(_) => Ok(()),
+                        }
+                    } else {
+                        match skolecas_cas::roots(&e, "x", range) {
+                            Ok(v) => oracle::zeros(&e, &v, -5.5, 6.25),
+                            Err(_) => Ok(()),
+                        }
+                    }
+                }),
+            )
+        }
+        12 => {
+            let at = rng.below(9) as i64 - 4;
+            (
+                format!("tangent({text}, {at})"),
+                Box::new(move || {
+                    let e = parse(&text).map_err(|e| e.to_string())?;
+                    let point = parse(&at.to_string()).map_err(|e| e.to_string())?;
+                    match skolecas_cas::tangent(&e, "x", &point) {
+                        Ok(line) if testable(&e) => oracle::tangent(&e, at as f64, &line),
+                        _ => Ok(()),
                     }
                 }),
             )

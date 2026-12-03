@@ -51,6 +51,9 @@ fn cancellation(node: &Node) -> f64 {
 }
 
 pub(crate) fn reliable(node: &Node) -> Value {
+    if crate::budget::charge(node.size() as u64 / 8) {
+        return Value::Failed;
+    }
     let Some(v) = float(node) else { return Value::Failed };
     let loss = cancellation(node);
     let degenerate = v == 0.0 || !v.is_finite() || v.abs() < f64::MIN_POSITIVE;
@@ -71,17 +74,24 @@ pub(crate) fn reliable(node: &Node) -> Value {
 pub(crate) struct Fun {
     expr: Expr,
     var: String,
+    /// Arbeidsenheter per utregning.
+    cost: u64,
 }
 
 impl Fun {
     /// Feiler når uttrykket har andre ukjente enn `var`, eller ikke kan regnes ut.
     pub(crate) fn new(node: &Node, var: &str) -> Result<Fun> {
-        let f = Fun { expr: convert::to_expr(node)?, var: var.to_owned() };
+        let cost = 1 + node.size() as u64 / 4;
+        let f = Fun { expr: convert::to_expr(node)?, var: var.to_owned(), cost };
         eval_f64(&f.expr, &BindVar { name: var, value: 0.5, parent: &EmptyEnv })?;
         Ok(f)
     }
 
     pub(crate) fn at(&self, x: f64) -> f64 {
+        // Uten budsjett igjen blir hele kallet forkastet; da er det ingen grunn til å regne.
+        if crate::budget::charge(self.cost) {
+            return f64::NAN;
+        }
         let env = BindVar { name: &self.var, value: x, parent: &EmptyEnv };
         eval_f64(&self.expr, &env).unwrap_or(f64::NAN)
     }
@@ -164,6 +174,27 @@ fn approach_edge(f: &dyn Fn(f64) -> f64, edge: f64, from: f64, out: &mut Vec<f64
     }
 }
 
+/// En rot uten fortegnsskifte finnes bare med halve presisjonen av `|f|` alene. Prøv et pent
+/// tall i nærheten, ellers nullpunktet for den numeriske deriverte.
+fn refine_tangent(f: &dyn Fn(f64) -> f64, m: f64) -> f64 {
+    let simple = (m * 2520.0).round() / 2520.0;
+    if (simple - m).abs() <= 1e-6 && f(simple).abs() <= f(m).abs() {
+        return simple;
+    }
+    let slope = |x: f64| f(x + 1e-5) - f(x - 1e-5);
+    let (mut a, mut b) = (m - 1e-6, m + 1e-6);
+    let rising = slope(a) > 0.0;
+    if (slope(b) > 0.0) == rising {
+        return m;
+    }
+    for _ in 0..40 {
+        let c = 0.5 * (a + b);
+        if (slope(c) > 0.0) == rising { a = c } else { b = c }
+    }
+    let c = 0.5 * (a + b);
+    if f(c).abs() < 1e-10 { c } else { m }
+}
+
 fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], out: &mut Vec<f64>) {
     let values: Vec<f64> = points.iter().map(|x| f(*x)).collect();
     for i in 0..points.len() {
@@ -209,11 +240,40 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], out: &mut Vec<f64>) {
             if y.abs() < p.abs() && y.abs() < q.abs() && (p < 0.0) == (q < 0.0) && y.abs() < 1.0 {
                 let m = minimize_abs(f, points[i - 1], points[i + 1]);
                 if f(m).abs() < 1e-10 {
-                    out.push(m);
+                    out.push(refine_tangent(f, m));
                 }
             }
         }
     }
+}
+
+/// Av røtter som ligger nesten oppå hverandre (avrundingsstøy rundt en dobbeltrot) beholdes
+/// den med minst `|f|`, eller et pent tall like ved som passer minst like godt.
+fn closest(f: &dyn Fn(f64) -> f64, mut roots: Vec<f64>) -> Vec<f64> {
+    roots.retain(|r| r.is_finite());
+    roots.sort_by(f64::total_cmp);
+    let near = |a: f64, b: f64| (a - b).abs() <= 1e-6 * b.abs().max(1.0);
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < roots.len() {
+        let mut best = roots[i];
+        let mut value = f(best).abs();
+        let mut j = i + 1;
+        while j < roots.len() && near(roots[j - 1], roots[j]) {
+            let v = f(roots[j]).abs();
+            if v < value {
+                (best, value) = (roots[j], v);
+            }
+            j += 1;
+        }
+        let simple = (best * 2520.0).round() / 2520.0;
+        if near(simple, best) && f(simple).abs() <= value {
+            best = simple;
+        }
+        out.push(best);
+        i = j;
+    }
+    out
 }
 
 fn dedupe(mut roots: Vec<f64>) -> Vec<f64> {
@@ -259,7 +319,7 @@ fn sampled_roots(f: &dyn Fn(f64) -> f64, a: f64, b: f64, steps: usize) -> Vec<f6
     let points: Vec<f64> = (0..=steps).map(|i| a + h * i as f64).collect();
     let mut out = Vec::new();
     scan_points(f, &points, &mut out);
-    dedupe(out)
+    dedupe(closest(f, out))
 }
 
 pub(crate) const MAX_ROOTS: usize = 20;
@@ -329,7 +389,7 @@ pub(crate) fn roots_global_around(f: &dyn Fn(f64) -> f64, special: &[f64]) -> (V
     }
     let mut out = Vec::new();
     scan_points(f, &points, &mut out);
-    let mut out = dedupe(out);
+    let mut out = dedupe(closest(f, out));
     // Ved uendelig mange røtter beholdes de nærmest origo.
     let truncated = out.len() > MAX_ROOTS;
     if truncated {
@@ -420,6 +480,9 @@ fn horner(c: &[f64], x: f64) -> f64 {
 
 /// Alle reelle røtter i et polynom (koeffisienter fra grad 0), isolert via de deriverte.
 pub(crate) fn polynomial_roots(c: &[f64]) -> Vec<f64> {
+    if crate::budget::charge((c.len() * c.len()) as u64 * 8) {
+        return Vec::new();
+    }
     let mut c = c.to_vec();
     while c.last() == Some(&0.0) {
         c.pop();
@@ -615,6 +678,22 @@ pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
     Ok(if v < 0.0 { Expr::negate(number) } else { number })
 }
 
+/// Hvor mange av de ønskede sifrene overlever utslokningen når uttrykket bare kan regnes i
+/// flyttall?
+fn trusted_digits(node: &Node, wanted: u8) -> Result<u8> {
+    let loss = cancellation(node);
+    if loss >= 1e-3 || precise::evaluate(node).is_some() {
+        return Ok(wanted);
+    }
+    let left = (15.0 + loss.log10()).floor();
+    if left < 3.0 {
+        return unsupported(
+            "Leddene nuller nesten ut hverandre, så desimalverdien blir upålitelig.",
+        );
+    }
+    Ok(wanted.min(left as u8))
+}
+
 /// Erstatt alle konstante deluttrykk med desimaltilnærminger.
 pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
     let constant = expr.free_symbols().is_empty();
@@ -634,7 +713,9 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             return decimal_expr(v, digits);
         }
         return match reliable(&node) {
-            Value::Good(w) if w.is_finite() && w != 0.0 => decimal_expr(w, digits),
+            Value::Good(w) if w.is_finite() && w != 0.0 => {
+                decimal_expr(w, trusted_digits(&node, digits)?)
+            }
             Value::Good(w) if w.is_nan() => decimal_expr(w, digits),
             Value::Good(w) if w == 0.0 && precise::evaluate(&node).is_some() => {
                 decimal_expr(w, digits)

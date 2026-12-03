@@ -31,6 +31,9 @@ mod simplify;
 mod solve;
 mod upoly;
 
+use num_bigint::BigInt;
+use num_rational::BigRational;
+use num_traits::Signed;
 use skolecas_expr::{BinaryOp, Env, Expr, eval_f64, is_builtin_function};
 
 pub use command::{Mode, eval_command, is_command};
@@ -349,6 +352,39 @@ fn is_algebraic(node: &Node) -> bool {
     }
 }
 
+/// To algebraiske uttrykk sammenliknet i flere brøktallspunkter med høy presisjon. To
+/// forskjellige uttrykk er praktisk talt aldri like i alle punktene.
+fn equal_algebraic(p: &Node, q: &Node) -> Result<bool> {
+    let mut names = p.symbols();
+    names.extend(q.symbols());
+    let mut checked = 0;
+    for round in 0..60i64 {
+        let (mut a, mut b) = (p.clone(), q.clone());
+        for (k, name) in names.iter().enumerate() {
+            let k = k as i64;
+            let top = (round * 37 + k * 101 + 13) % 53 - 26;
+            let value = node::ratio(if top == 0 { 27 } else { top }, 17 + (round + 3 * k) % 5);
+            a = a.subs(name, &value);
+            b = b.subs(name, &value);
+        }
+        // Udefinerte punkter (divisjon med null, rot av negativt) hoppes over.
+        let (Some(x), Some(y)) = (precise::evaluate(&a), precise::evaluate(&b)) else {
+            continue;
+        };
+        let one = BigRational::from_integer(1.into());
+        let scale = x.abs().max(y.abs()).max(one);
+        let tolerance = scale / BigRational::from_integer(BigInt::from(1) << 200);
+        if (x - y).abs() > tolerance {
+            return Ok(false);
+        }
+        checked += 1;
+        if checked == 6 || names.is_empty() {
+            return Ok(true);
+        }
+    }
+    Err(CasError::TooLarge)
+}
+
 /// Er de to uttrykkene (eller likningene) matematisk like? Når symbolsk forenkling ikke avgjør
 /// det, brukes numeriske stikkprøver.
 pub fn is_equal(a: &Expr, b: &Expr) -> Result<bool> {
@@ -377,13 +413,13 @@ pub fn is_equal(a: &Expr, b: &Expr) -> Result<bool> {
             (Expr::Equation { .. }, _) | (_, Expr::Equation { .. }) => Ok(false),
             _ => {
                 let (p, q) = (convert::from_expr(a)?, convert::from_expr(b)?);
+                // For tall og rasjonale uttrykk avgjøres det med eksakte stikkprøver; flyttall
+                // ville godtatt `10^20 = 10^20 + 1`, og utmultiplisering kan bli for stor.
+                if is_algebraic(&p) && is_algebraic(&q) {
+                    return equal_algebraic(&p, &q);
+                }
                 if simplify::is_zero(&node::sub(p.clone(), q.clone())) {
                     return Ok(true);
-                }
-                // For tall og rasjonale uttrykk avgjør den eksakte regningen; stikkprøver ville
-                // godtatt `10^20 = 10^20 + 1`.
-                if is_algebraic(&p) && is_algebraic(&q) {
-                    return Ok(false);
                 }
                 Ok(agree_numerically(&convert::to_expr(&p)?, &convert::to_expr(&q)?))
             }
@@ -391,10 +427,21 @@ pub fn is_equal(a: &Expr, b: &Expr) -> Result<bool> {
     })
 }
 
+/// Definisjonsbetingelsene til en funksjon slik den er skrevet.
+fn domain_of(expr: &Expr, var: &str) -> Result<Vec<solve::Constraint>> {
+    let body = body(expr)?;
+    if solve::has_unreal_constant(body) {
+        return Err(CasError::Undefined);
+    }
+    let mut out = Vec::new();
+    solve::constraints(body, var, &mut out);
+    Ok(out)
+}
+
 /// Nullpunktene til en funksjon som likninger `x = …`, eventuelt bare i et intervall.
 pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
     budget::run(&[expr], || {
-        analysis::roots(&function_node(expr)?, var, range)?
+        analysis::roots(&function_node(expr)?, var, range, &domain_of(expr, var)?)?
             .iter()
             .map(|r| Ok(Expr::equation(Expr::symbol(var), r.to_expr()?)))
             .collect()
@@ -403,20 +450,23 @@ pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Ex
 
 /// Lokale topp- og bunnpunkter.
 pub fn extrema(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
-    budget::run(&[expr], || analysis::extrema(&function_node(expr)?, var, range))
+    budget::run(&[expr], || {
+        analysis::extrema(&function_node(expr)?, var, range, &domain_of(expr, var)?)
+    })
 }
 
 /// Vendepunkter.
 pub fn inflection_points(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
-    budget::run(&[expr], || analysis::inflections(&function_node(expr)?, var, range))
+    budget::run(&[expr], || {
+        analysis::inflections(&function_node(expr)?, var, range, &domain_of(expr, var)?)
+    })
 }
 
 /// Tangenten i `var = at`, som likningen `y = …`.
 pub fn tangent(expr: &Expr, var: &str, at: &Expr) -> Result<Expr> {
     budget::run(&[expr, at], || {
         let at = convert::from_expr(at)?;
-        let mut conditions = Vec::new();
-        solve::constraints(body(expr)?, var, &mut conditions);
+        let conditions = domain_of(expr, var)?;
         let root = solve::Root::exact(at.clone());
         if !conditions.iter().all(|c| c.holds(var, &root)) {
             return Err(CasError::Undefined);

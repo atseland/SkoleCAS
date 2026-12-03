@@ -1057,11 +1057,32 @@ fn sort_roots(list: &mut Vec<Root>) {
 pub(crate) fn boundaries(conditions: &[Constraint], var: &str) -> Vec<f64> {
     let mut out = Vec::new();
     for c in conditions {
+        if crate::budget::exhausted() {
+            break;
+        }
         if let Ok(fun) = Fun::new(c.argument(), var) {
             out.extend(numeric::roots_global(&|x| fun.at(x)));
         }
     }
     out
+}
+
+/// Røtter akkurat på kanten av definisjonsmengden (`√x − x` i 0) gir ikke fortegnsskifte og
+/// treffes bare tilfeldig av prøvepunktene.
+pub(crate) fn add_edge_roots(
+    found: &mut Vec<f64>,
+    f: &dyn Fn(f64) -> f64,
+    conditions: &[Constraint],
+    var: &str,
+    (low, high): (f64, f64),
+) {
+    for x in boundaries(conditions, var) {
+        let near = |r: &f64| (r - x).abs() <= 1e-6 * x.abs().max(1.0);
+        if x >= low && x <= high && f(x).abs() <= 1e-12 && !found.iter().any(near) {
+            found.push(x);
+        }
+    }
+    found.sort_by(f64::total_cmp);
 }
 
 /// Søk etter løsninger numerisk når de symbolske metodene ikke strekker til.
@@ -1719,11 +1740,18 @@ pub(crate) fn numeric_roots(
 ) -> Result<Vec<Solution>> {
     let fun = function_of(expr, var)?;
     let f = |x: f64| fun.at(x);
+    let mut conditions = Vec::new();
+    constraints(expr, var, &mut conditions);
     let found = match range {
-        Some((a, b)) if a.is_finite() && b.is_finite() && a < b => numeric::all_roots_in(&f, a, b)?,
+        Some((a, b)) if a.is_finite() && b.is_finite() && a < b => {
+            let mut found = numeric::all_roots_in(&f, a, b)?;
+            add_edge_roots(&mut found, &f, &conditions, var, (a, b));
+            found
+        }
         Some(_) => return invalid("Ugyldig intervall."),
         None => {
-            let (found, truncated) = numeric::roots_global_counted(&f);
+            let (mut found, truncated) = numeric::roots_global_counted(&f);
+            add_edge_roots(&mut found, &f, &conditions, var, (f64::NEG_INFINITY, f64::INFINITY));
             if truncated {
                 return unsupported(
                     "Det finnes svært mange løsninger. Oppgi et intervall: NLøs(likning, x, a, b).",

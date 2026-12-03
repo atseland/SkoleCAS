@@ -278,6 +278,16 @@ const REGRESSIONS: &[(&str, &str)] = &[
     // Knekkpunkter manglet.
     ("Ekstremalpunkt(abs(x - 2))", "{(2, 0)}"),
     ("Vendepunkt(cbrt(x))", "{(0, 0)}"),
+    // Røtter på kanten av definisjonsmengden manglet i intervallsøk.
+    ("Nullpunkt(sqrt(x) - x, -3.5, 7.25)", "{x = 0, x = 1}"),
+    ("Nullpunkt(x sqrt(4 - x^2), -3.5, 7.25)", "{x = -2, x = 0, x = 2}"),
+    ("NLøs(sqrt(x) = x)", "{x = 0, x = 1}"),
+    // Betingelser som forenklingen fjerner, og en dobbeltrot med full presisjon.
+    ("Nullpunkt(1/x^2 + 0 ln(x) - 5)", "{x = sqrt(5)/5}"),
+    ("Ekstremalpunkt(abs(x^2 + 4x + 4) - 5, -5.5, 6.25)", "{(-2, -5)}"),
+    ("Løs(e^(x^2 - 3x + 2) = abs(x - 1))", "{x = 2}"),
+    // Delvis utslokning: bare de pålitelige sifrene vises.
+    ("Numerisk(1 - cos(0.0001))", "0.000000005"),
     // Smal topp i et bredt intervall ga 0.
     ("Integral(e^(-x^2), 0, 10^9)", "0.886226925453"),
 ];
@@ -295,6 +305,7 @@ const MUST_REFUSE: &[&str] = &[
     "Løs(floor(x) > 2)",
     "KLøs(e^x = -1)",
     "NLøs(sin(x) = 0)",
+    "Nullpunkt(sin(x), 0, 100000)",
     "Grense(sin(2 pi x), inf)",
     "Grense(x sin(x), inf)",
     "Grense(sqrt(x - 1), 0)",
@@ -397,6 +408,9 @@ fn exactness_and_equality() {
     assert!(same("0.1 + 0.2", "3/10"));
     assert!(same("(x + 1)^2", "x^2 + 2x + 1"));
     assert!(same("ln(x^2)", "2 ln(abs(x))"));
+    // For store uttrykk til å utvides avgjøres likhet med eksakte stikkprøver.
+    assert!(same("(x + y + z)^40 (x + y - z)^40", "((x + y)^2 - z^2)^40"));
+    assert!(!same("(x + y + z)^40 (x + y - z)^40", "((x + y)^2 - z^2)^40 + 1"));
     assert_eq!(to_text(&skolecas_cas::simplify(&p("0.1 + 0.2")).unwrap()), "3/10");
 }
 
@@ -451,4 +465,99 @@ fn too_deep_is_refused() {
     assert!(skolecas_cas::derivative(&deep, "x", 1).is_err());
     // Selve `Expr` frigjøres rekursivt.
     std::mem::forget(deep);
+}
+
+/// Funksjonsdrøfting og numerisk løsning mot egen fasit.
+#[test]
+fn analysis() {
+    let mut report = Report::new("drøfting");
+    for s in corpus::FUNCTIONS {
+        report.run(&format!("Ekstremalpunkt({s})"), move || {
+            let e = p(s);
+            judged(skolecas_cas::extrema(&e, "x", None), |v| oracle::extrema(&e, &v, -40.0, 40.0))
+        });
+        report.run(&format!("Vendepunkt({s})"), move || {
+            let e = p(s);
+            judged(skolecas_cas::inflection_points(&e, "x", None), |v| {
+                oracle::inflections(&e, &v, -40.0, 40.0)
+            })
+        });
+        report.run(&format!("Nullpunkt({s})"), move || {
+            let e = p(s);
+            judged(skolecas_cas::roots(&e, "x", None), |v| oracle::zeros(&e, &v, -50.0, 50.0))
+        });
+        report.run(&format!("Nullpunkt({s}, -3.5, 7.25)"), move || {
+            let e = p(s);
+            judged(skolecas_cas::roots(&e, "x", Some((-3.5, 7.25))), |v| {
+                oracle::zeros(&e, &v, -3.5, 7.25)
+            })
+        });
+        report.run(&format!("Ekstremalpunkt({s}, -3.5, 7.25)"), move || {
+            let e = p(s);
+            judged(skolecas_cas::extrema(&e, "x", Some((-3.5, 7.25))), |v| {
+                oracle::extrema(&e, &v, -3.4, 7.2)
+            })
+        });
+        for at in ["-2", "0", "1/2", "3"] {
+            report.run(&format!("Tangent({s}, {at})"), move || {
+                let (e, a) = (p(s), p(at));
+                judged(skolecas_cas::tangent(&e, "x", &a), |line| {
+                    oracle::tangent(&e, oracle::ev(&a, &oracle::Vals::default()), &line)
+                })
+            });
+        }
+        report.run(&format!("NLøs({s} = 1)"), move || {
+            let e = p(&format!("{s} = 1"));
+            judged(skolecas_cas::nsolve(&e, &["x".into()]), |v| oracle::equation(&e, "x", &v))
+        });
+    }
+    for (s, a, b) in [
+        ("sin(x)", 0.0, 100.0),
+        ("sin(50x)", 0.0, 10.0),
+        ("sin(x)", 0.0, 1e5),
+        ("cos(20x) - x/50", -40.0, 40.0),
+    ] {
+        report.run(&format!("Nullpunkt({s}, {a}, {b})"), move || {
+            let e = p(s);
+            judged(skolecas_cas::roots(&e, "x", Some((a, b))), |v| {
+                oracle::zeros(&e, &v, a, b.min(200.0))
+            })
+        });
+    }
+    for (s, a, b) in [("sin(x)", 0.0, 20.0), ("sin(50x)", 0.0, 4.0)] {
+        report.run(&format!("Ekstremalpunkt({s}, {a}, {b})"), move || {
+            let e = p(s);
+            judged(skolecas_cas::extrema(&e, "x", Some((a, b))), |v| {
+                oracle::extrema(&e, &v, a + 0.05, b - 0.05)
+            })
+        });
+    }
+    report.finish();
+}
+
+/// Trær tett oppunder dybdegrensen regnes på en egen stakk og må ikke sprenge kallerens.
+#[test]
+fn near_the_depth_limit() {
+    type Wrap = fn(Expr) -> Expr;
+    let shapes: [Wrap; 4] = [
+        |e| Expr::call("sin", vec![e]),
+        |e| Expr::unary(skolecas_expr::UnaryOp::Neg, e),
+        |e| Expr::binary(skolecas_expr::BinaryOp::Add, e, Expr::symbol("x")),
+        |e| Expr::binary(skolecas_expr::BinaryOp::Pow, e, Expr::int(2)),
+    ];
+    for wrap in shapes {
+        let deep = (0..595).fold(Expr::symbol("x"), |e, _| wrap(e));
+        std::thread::scope(|s| {
+            std::thread::Builder::new()
+                .stack_size(2 << 20)
+                .spawn_scoped(s, || {
+                    let _ = skolecas_cas::simplify(&deep);
+                    let _ = skolecas_cas::derivative(&deep, "x", 1);
+                })
+                .expect("tråd")
+                .join()
+                .expect("ingen panikk");
+        });
+        std::mem::forget(deep);
+    }
 }

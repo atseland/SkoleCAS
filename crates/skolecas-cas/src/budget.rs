@@ -7,7 +7,7 @@
 use std::cell::Cell;
 use std::time::{Duration, Instant};
 
-use skolecas_expr::Expr;
+use skolecas_expr::{BinaryOp, Expr};
 
 use crate::error::{CasError, Result};
 
@@ -15,8 +15,12 @@ use crate::error::{CasError, Result};
 const UNITS: u64 = 20_000_000;
 /// Sikkerhetsnett i tid, for arbeid som koster mer enn enhetene tilsier.
 const TIME: Duration = Duration::from_secs(4);
-/// Dypeste uttrykkstre som godtas. Motoren er rekursiv og må ikke sprenge stakken.
+/// Dypeste uttrykkstre som godtas.
 const MAX_DEPTH: usize = 600;
+/// Tyngste gren (se [`weight`]) som regnes direkte på kallerens stakk. Motoren er rekursiv, så
+/// dypere uttrykk får en egen tråd med stor stakk.
+const INLINE_WEIGHT: usize = 100;
+const LARGE_STACK: usize = 64 << 20;
 /// Flest noder i et uttrykk.
 const MAX_NODES: usize = 20_000;
 
@@ -56,18 +60,29 @@ pub(crate) fn exhausted() -> bool {
     STATE.with(|cell| cell.get().is_some_and(|s| s.exhausted))
 }
 
-/// Er treet lite og grunt nok? Går gjennom det uten rekursjon.
-fn check(expr: &Expr) -> Result<()> {
-    let mut stack = vec![(expr, 1usize)];
+/// Omtrent hvor mye stakk ett nivå av denne noden bruker, målt i ledd av en sum.
+fn weight(e: &Expr) -> usize {
+    match e {
+        Expr::Call { .. } | Expr::Binary { op: BinaryOp::Pow, .. } => 4,
+        Expr::Binary { op: BinaryOp::Div, .. } => 2,
+        _ => 1,
+    }
+}
+
+/// Er treet lite og grunt nok? Går gjennom det uten rekursjon. Gir vekten til tyngste gren.
+fn check(expr: &Expr) -> Result<usize> {
+    let mut stack = vec![(expr, 1usize, weight(expr))];
     let mut nodes = 0;
-    while let Some((e, depth)) = stack.pop() {
+    let mut heaviest = 0;
+    while let Some((e, depth, total)) = stack.pop() {
         nodes += 1;
         if depth > MAX_DEPTH || nodes > MAX_NODES {
             return Err(CasError::TooLarge);
         }
-        stack.extend(e.children().into_iter().map(|c| (c, depth + 1)));
+        heaviest = heaviest.max(total);
+        stack.extend(e.children().into_iter().map(|c| (c, depth + 1, total + weight(c))));
     }
-    Ok(())
+    Ok(heaviest)
 }
 
 struct Reset;
@@ -79,14 +94,28 @@ impl Drop for Reset {
 }
 
 /// Kjør ett offentlig kall med vakt for størrelsen på `inputs` og et felles budsjett.
-pub(crate) fn run<T>(inputs: &[&Expr], job: impl FnOnce() -> Result<T>) -> Result<T> {
+pub(crate) fn run<T: Send>(inputs: &[&Expr], job: impl FnOnce() -> Result<T> + Send) -> Result<T> {
     // Nøstede kall deler budsjettet til det ytterste.
     if STATE.with(|cell| cell.get().is_some()) {
         return job();
     }
+    let mut heaviest = 0;
     for e in inputs {
-        check(e)?;
+        heaviest = heaviest.max(check(e)?);
     }
+    if heaviest <= INLINE_WEIGHT {
+        return budgeted(job);
+    }
+    std::thread::scope(|scope| {
+        let thread = std::thread::Builder::new()
+            .stack_size(LARGE_STACK)
+            .spawn_scoped(scope, || budgeted(job))
+            .map_err(|_| CasError::TooLarge)?;
+        thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    })
+}
+
+fn budgeted<T>(job: impl FnOnce() -> Result<T>) -> Result<T> {
     let state = State { used: 0, checked: 0, start: Instant::now(), exhausted: false };
     STATE.with(|cell| cell.set(Some(state)));
     let _reset = Reset;

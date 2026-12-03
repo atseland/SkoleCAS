@@ -138,7 +138,14 @@ fn residual(l: &Expr, r: &Expr, v: &Vals) -> Option<(f64, f64)> {
 /// Er `x` et «pent» tall (nevner som deler 2520)? Slike svar må stemme nøyaktig.
 fn simple(x: f64) -> Option<f64> {
     let p = (x * 2520.0).round() / 2520.0;
-    ((p - x).abs() <= 5e-10 * x.abs().max(1.0)).then_some(p)
+    // Nær null må avstanden være liten målt mot `x` selv: `-3e-14` er ikke `0`.
+    let allowed = if p == 0.0 { 1e-16 } else { 5e-10 * p.abs().max(1.0) };
+    ((p - x).abs() <= allowed).then_some(p)
+}
+
+/// Pent helt ned til flyttallsstøy: da er det ingen avrunding å skylde på.
+fn exactly_simple(x: f64) -> bool {
+    simple(x).is_some_and(|p| (p - x).abs() <= 2e-12 * x.abs().max(1.0))
 }
 
 /// Godtar `x` bare når likningen er oppfylt der, eller når det finnes et ekte nullpunkt (liten
@@ -537,10 +544,10 @@ pub fn inequality(input: &Expr, var: &str, sols: &[Solution]) -> Check {
         let (t, m) = (truth(input, &v), member(x));
         // Avrundede desimalendepunkter kan ligge på begge sider av det sanne endepunktet.
         let h = 2e-11 * x.abs().max(1.0);
-        let rounded = simple(x).is_none()
+        let rounded = !exactly_simple(x)
             && truth(input, &Vals::one(var, x - h)) != truth(input, &Vals::one(var, x + h));
         // Rett utenfor definisjonsmengden på grunn av avrunding.
-        let outside = simple(x).is_none()
+        let outside = !exactly_simple(x)
             && [-h, 0.0, h].iter().any(|d| !defined(input, &Vals::one(var, x + d)));
         if t != m && !rounded && !outside {
             return Err(format!("endepunkt {var} = {x}: ulikheten er {t}, svaret sier {m}"));
@@ -978,4 +985,140 @@ pub fn limit(f: &Expr, var: &str, at: f64, got: &Expr) -> Check {
         }
     }
     Ok(())
+}
+
+fn tuple(e: &Expr) -> Result<(f64, f64), String> {
+    match e {
+        Expr::Tuple(v) if v.len() == 2 => {
+            Ok((ev(&v[0], &Vals::default()), ev(&v[1], &Vals::default())))
+        }
+        other => Err(format!("ventet et punkt, fikk {}", to_text(other))),
+    }
+}
+
+/// Er funksjonen pen (endelig, moderat og uten sprang) i et nabolag av `x`?
+fn tame(f: &dyn Fn(f64) -> f64, x: f64) -> bool {
+    let y = f(x);
+    y.is_finite()
+        && y.abs() < 1e5
+        && [-0.02, -0.01, -1e-4, 1e-4, 0.01, 0.02].iter().all(|d| {
+            let v = f(x + d);
+            v.is_finite() && (v - y).abs() < 1.0
+        })
+}
+
+/// Lokale topp- og bunnpunkter: hvert svar må være et, og ingen i `[a, b]` kan mangle.
+pub fn extrema(f: &Expr, got: &[Expr], a: f64, b: f64) -> Check {
+    let at = |x: f64| ev(f, &Vals::one("x", x));
+    let mut found = Vec::new();
+    for point in got {
+        let (x, y) = tuple(point)?;
+        found.push(x);
+        if !close(at(x), y, 1e-7) {
+            return Err(format!("{}: f({x}) = {}, ikke {y}", to_text(f), at(x)));
+        }
+        let h = if x == 0.0 { 1e-4 } else { (1e-4 * x.abs().max(1.0)).min(x.abs() / 2.0) };
+        let (left, right) = (at(x - h) - at(x), at(x + h) - at(x));
+        if !(left * right > 0.0) {
+            return Err(format!(
+                "{}: {x} er ikke et ekstremalpunkt ({left:e}, {right:e})",
+                to_text(f)
+            ));
+        }
+    }
+    let n = ((b - a) * 500.0) as usize;
+    for i in 1..n {
+        let step = (b - a) / n as f64;
+        let x = a + step * i as f64 + 0.000_317;
+        let (p, y, q) = (at(x - step), at(x), at(x + step));
+        let peak = (y > p + 1e-10 && y > q + 1e-10) || (y < p - 1e-10 && y < q - 1e-10);
+        if peak && tame(&at, x) && !found.iter().any(|v| (v - x).abs() <= 3.0 * step) {
+            return Err(format!("{}: mangler ekstremalpunkt nær {x} (fant {found:?})", to_text(f)));
+        }
+    }
+    Ok(())
+}
+
+/// Vendepunkter: andrederiverte skifter fortegn i hvert svar, og ingen skifter mangler.
+pub fn inflections(f: &Expr, got: &[Expr], a: f64, b: f64) -> Check {
+    let at = |x: f64| ev(f, &Vals::one("x", x));
+    let bend = |x: f64| (at(x + 1e-3) - 2.0 * at(x) + at(x - 1e-3)) / 1e-6;
+    let mut found = Vec::new();
+    for point in got {
+        let (x, y) = tuple(point)?;
+        found.push(x);
+        if !close(at(x), y, 1e-7) {
+            return Err(format!("{}: f({x}) = {}, ikke {y}", to_text(f), at(x)));
+        }
+        let (left, right) = (bend(x - 5e-3), bend(x + 5e-3));
+        if !(left * right < 0.0) {
+            return Err(format!("{}: {x} er ikke et vendepunkt ({left:e}, {right:e})", to_text(f)));
+        }
+    }
+    let n = ((b - a) * 50.0) as usize;
+    let step = (b - a) / n as f64;
+    for i in 1..n {
+        let x = a + step * i as f64 + 0.000_317;
+        let (p, q) = (bend(x), bend(x + step));
+        if p * q < 0.0
+            && p.abs() > 1e-2
+            && q.abs() > 1e-2
+            && p.abs() < 1e3
+            && q.abs() < 1e3
+            && tame(&at, x)
+            && !found.iter().any(|v| (v - x).abs() <= 3.0 * step)
+        {
+            return Err(format!("{}: mangler vendepunkt nær {x} (fant {found:?})", to_text(f)));
+        }
+    }
+    Ok(())
+}
+
+/// Nullpunkter `x = …` i `[a, b]`.
+pub fn zeros(f: &Expr, got: &[Expr], a: f64, b: f64) -> Check {
+    let zero = Expr::int(0);
+    let mut found = Vec::new();
+    for e in got {
+        let Expr::Equation { rhs, .. } = e else { return Err("ventet x = …".into()) };
+        let x = ev(rhs, &Vals::default());
+        found.push(x);
+        is_solution(f, &zero, &Vals::one("x", x), "x", 1e-6)?;
+    }
+    for root in scan_roots(f, &zero, "x", &Vals::default(), a, b, 20_000) {
+        // Underflyt (`e^(1/(x + 3))`) ser ut som et nullpunkt.
+        if degenerate(f, &Vals::one("x", root)) {
+            continue;
+        }
+        if root >= a
+            && root <= b
+            && !found.iter().any(|x| (x - root).abs() <= 2e-4 * root.abs().max(1.0))
+        {
+            return Err(format!("{}: mangler nullpunktet {root} (fant {found:?})", to_text(f)));
+        }
+    }
+    Ok(())
+}
+
+/// Tangenten `y = m·x + b` i `x = at`.
+pub fn tangent(f: &Expr, at: f64, line: &Expr) -> Check {
+    let value = |x: f64| ev(f, &Vals::one("x", x));
+    if !value(at).is_finite() {
+        return Err(format!(
+            "{} er udefinert i {at}, men har tangent {}",
+            to_text(f),
+            to_text(line)
+        ));
+    }
+    let Expr::Equation { rhs, .. } = line else { return Err("ventet y = …".into()) };
+    let on = |x: f64| ev(rhs, &Vals::one("x", x));
+    let slope = on(at + 1.0) - on(at);
+    if !close(on(at), value(at), 1e-7) {
+        return Err(format!("tangenten {} går ikke gjennom ({at}, {})", to_text(line), value(at)));
+    }
+    match central(&value, at) {
+        Some(m) if !close(slope, m, 1e-5) => {
+            Err(format!("tangenten {} har stigning {slope}, ikke {m}", to_text(line)))
+        }
+        _ => Ok(()),
+    }
 }
