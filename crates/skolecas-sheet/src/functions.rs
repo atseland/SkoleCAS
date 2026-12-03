@@ -151,13 +151,8 @@ impl<'a> Scope<'a> {
                     };
                 }
             }
-            Expr::Call { name, args } if name == "If" && matches!(args.len(), 2 | 3) => {
-                return match eval_f64(&args[0], self) {
-                    Err(e) => Value::Error(eval_error(e)),
-                    Ok(c) if c.is_nan() => Value::Error(CellError::Num),
-                    Ok(c) if c != 0.0 => self.top(&args[1]),
-                    Ok(_) => args.get(2).map_or(Value::Empty, |e| self.top(e)),
-                };
+            Expr::Call { name, args } if name == "If" && args.len() >= 2 => {
+                return self.branch(args);
             }
             _ => {}
         }
@@ -169,6 +164,20 @@ impl<'a> Scope<'a> {
             }
             Ok(_) => Value::Error(CellError::Num),
         }
+    }
+
+    /// `Hvis(b1; v1; b2; v2; …; ellers)` øverst i en formel, der grenene også kan være tekst.
+    fn branch(&self, args: &[Expr]) -> Value {
+        let (pairs, rest) = args.as_chunks::<2>();
+        for [test, value] in pairs {
+            match eval_f64(test, self) {
+                Err(e) => return Value::Error(eval_error(e)),
+                Ok(c) if c.is_nan() => return Value::Error(CellError::Num),
+                Ok(c) if c != 0.0 => return self.top(value),
+                Ok(_) => {}
+            }
+        }
+        rest.first().map_or(Value::Empty, |e| self.top(e))
     }
 
     fn divides_by_zero(&self, expr: &Expr) -> bool {
@@ -207,7 +216,12 @@ impl<'a> Scope<'a> {
         if (empty(a) && blank(b)) || (blank(a) && empty(b)) {
             return Ok(1.0);
         }
-        Ok(truth(equal(&self.operand(a)?, &self.operand(b)?)))
+        let (a, b) = (self.operand(a)?, self.operand(b)?);
+        let unknown = |o: &Operand| matches!(o, Operand::Number(v) if v.is_nan());
+        if unknown(&a) || unknown(&b) {
+            return Ok(f64::NAN);
+        }
+        Ok(truth(equal(&a, &b)))
     }
 
     /// Tallene i argumentene. Tomme celler og tekst hoppes over. Med `strict` gir en feilcelle
@@ -302,7 +316,8 @@ impl<'a> Scope<'a> {
             for v in &values {
                 if let Operand::Number(v) = v {
                     let bound = BindVar { name: "x", value: *v, parent: self };
-                    count += usize::from(eval_f64(criterion, &bound)? != 0.0);
+                    let holds = eval_f64(criterion, &bound)?;
+                    count += usize::from(!holds.is_nan() && holds != 0.0);
                 }
             }
             return Ok(count as f64);
@@ -376,6 +391,7 @@ impl Env for Scope<'_> {
     fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
         // Hit kommer likheter inne i et vilkår i `x`, se `BindVar::call_expr`.
         match (name, args) {
+            (EQUALS, [a, b]) if a.is_nan() || b.is_nan() => Some(f64::NAN),
             (EQUALS, [a, b]) => Some(truth(approx(*a, *b))),
             _ => self.external.call(name, args),
         }

@@ -445,7 +445,7 @@ fn applied(condition: &Expr, var: &str, item: &Expr, datum: Datum) -> Result<Exp
         Datum::Number(v) => Some(symbolic::number(v)?),
         _ => None,
     };
-    Ok(symbolic::rewrite(condition, &|e| match (e, &point) {
+    let test = symbolic::rewrite(condition, &|e| match (e, &point) {
         (Expr::Call { name, args }, Some((x, y))) if matches!(args.as_slice(), [Expr::Symbol(s)] if s == var) => {
             match name.as_str() {
                 "x" => Some(x.clone()),
@@ -465,7 +465,12 @@ fn applied(condition: &Expr, var: &str, item: &Expr, datum: Datum) -> Result<Exp
         (Expr::Symbol(s), Some((_, y))) if s == "y" => Some(y.clone()),
         (Expr::Symbol(s), None) if s == var => Some(value.clone().unwrap_or_else(|| item.clone())),
         _ => None,
-    }))
+    });
+    // En likhet regnes bare ut som vilkår i `If`.
+    Ok(match test {
+        e @ Expr::Equation { .. } => Expr::call("If", vec![e, Expr::int(1), Expr::int(0)]),
+        e => e,
+    })
 }
 
 fn filter(

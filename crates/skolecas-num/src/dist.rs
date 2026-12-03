@@ -15,6 +15,8 @@ pub trait Discrete {
     fn pmf(&self, k: i64) -> f64;
     /// P(X ≤ k).
     fn cdf(&self, k: i64) -> f64;
+    /// P(X > k), nøyaktig også langt ute i halen.
+    fn sf(&self, k: i64) -> f64;
     /// Minste og største mulige verdi (`None` = ubegrenset).
     fn support(&self) -> (i64, Option<i64>);
     fn mean(&self) -> f64;
@@ -25,7 +27,11 @@ pub trait Discrete {
         if a > b {
             return 0.0;
         }
-        (self.cdf(b) - self.cdf(a.saturating_sub(1))).max(0.0)
+        let before = a.saturating_sub(1);
+        let below = self.cdf(before);
+        // Regner i den halen der tallene er minst, for å unngå kansellering.
+        let p = if below > 0.5 { self.sf(before) - self.sf(b) } else { self.cdf(b) - below };
+        p.max(0.0)
     }
 
     /// Minste `k` med P(X ≤ k) ≥ p. `p = 0` gir minste mulige verdi; `p = 1` gir den største,
@@ -41,13 +47,21 @@ pub trait Discrete {
         if p == 1.0 {
             return max;
         }
-        // Slingringsmonn for avrunding når p treffer en kumulativ verdi.
-        let target = p * (1.0 - 1e-12);
+        // Slingringsmonn for avrunding når p treffer en kumulativ verdi. I øvre halvdel
+        // sammenliknes halene, så monnet blir lite også tett ved p = 1; i tillegg kommer
+        // avrundingen av selve p.
+        let reached = |k: i64| {
+            if p > 0.5 {
+                self.sf(k) <= (1.0 - p) * (1.0 + 1e-12) + f64::EPSILON / 2.0
+            } else {
+                self.cdf(k) >= p * (1.0 - 1e-12)
+            }
+        };
         let mut hi = match max {
             Some(max) => max,
             None => {
                 let mut hi = min + 1;
-                while self.cdf(hi) < target {
+                while !reached(hi) {
                     hi = hi.checked_mul(2)?;
                 }
                 hi
@@ -56,7 +70,7 @@ pub trait Discrete {
         let mut lo = min;
         while lo < hi {
             let mid = lo + (hi - lo) / 2;
-            if self.cdf(mid) >= target {
+            if reached(mid) {
                 hi = mid;
             } else {
                 lo = mid + 1;
@@ -165,6 +179,16 @@ impl Discrete for Binomial {
         }
     }
 
+    fn sf(&self, k: i64) -> f64 {
+        if k < 0 {
+            1.0
+        } else if k as u64 >= self.n {
+            0.0
+        } else {
+            beta_i(k as f64 + 1.0, (self.n - k as u64) as f64, self.p, 1.0 - self.p)
+        }
+    }
+
     fn support(&self) -> (i64, Option<i64>) {
         (0, Some(self.n as i64))
     }
@@ -197,6 +221,31 @@ impl Hypergeometric {
         let min = (self.draws + self.successes).saturating_sub(self.population);
         (min as i64, self.draws.min(self.successes) as i64)
     }
+
+    /// Summen av en hale, ledd for ledd bort fra forventningen, så langt leddene teller.
+    fn tail(&self, terms: impl Iterator<Item = i64>) -> f64 {
+        let mut total = 0.0;
+        for k in terms {
+            let term = self.pmf(k);
+            total += term;
+            if term <= total * 1e-17 {
+                break;
+            }
+        }
+        total.min(1.0)
+    }
+
+    /// `(P(X ≤ k), P(X > k))` for `min ≤ k < max`. Halen bortenfor forventningen summeres.
+    fn split(&self, k: i64) -> (f64, f64) {
+        let (min, max) = self.bounds();
+        if (k as f64) < self.mean() {
+            let lower = self.tail((min..=k).rev());
+            (lower, 1.0 - lower)
+        } else {
+            let upper = self.tail(k + 1..=max);
+            (1.0 - upper, upper)
+        }
+    }
 }
 
 impl Discrete for Hypergeometric {
@@ -219,13 +268,18 @@ impl Discrete for Hypergeometric {
         if k >= max {
             return 1.0;
         }
-        // Summerer den korteste halen.
-        let total: f64 = if k - min <= max - k {
-            (min..=k).map(|i| self.pmf(i)).sum()
+        self.split(k).0
+    }
+
+    fn sf(&self, k: i64) -> f64 {
+        let (min, max) = self.bounds();
+        if k < min {
+            1.0
+        } else if k >= max {
+            0.0
         } else {
-            1.0 - (k + 1..=max).map(|i| self.pmf(i)).sum::<f64>()
-        };
-        total.clamp(0.0, 1.0)
+            self.split(k).1
+        }
     }
 
     fn support(&self) -> (i64, Option<i64>) {
@@ -273,6 +327,10 @@ impl Discrete for Poisson {
 
     fn cdf(&self, k: i64) -> f64 {
         if k < 0 { 0.0 } else { gamma_pq(k as f64 + 1.0, self.lambda).1 }
+    }
+
+    fn sf(&self, k: i64) -> f64 {
+        if k < 0 { 1.0 } else { gamma_pq(k as f64 + 1.0, self.lambda).0 }
     }
 
     fn support(&self) -> (i64, Option<i64>) {

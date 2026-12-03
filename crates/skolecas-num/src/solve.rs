@@ -1,15 +1,28 @@
 //! Numerisk derivasjon, nullpunkter, ekstremalpunkter og skjæringspunkter på et intervall.
 //!
-//! Alle søk skanner intervallet i [`SCAN`] like deler og forfiner kandidatene. To nullpunkter
-//! eller ekstremalpunkter som ligger tettere enn én del, kan derfor bli oversett.
+//! Alle søk skanner intervallet i minst [`SCAN`] like deler og forfiner kandidatene. Tyder
+//! prøvene på at funksjonen svinger tettere enn det, deles intervallet finere, opptil
+//! [`MAX_SCAN`] deler. Rekker ikke det, meldes søket som ufullstendig ([`roots_checked`]). To
+//! nullpunkter eller ekstremalpunkter som ligger tett i en ellers rolig funksjon, kan likevel
+//! bli oversett.
 
 use serde::{Deserialize, Serialize};
 use skolecas_expr::{BinaryOp, Env, Expr};
 
 use crate::func::eval_at;
 
-/// Antall deler et søkeintervall skannes i.
+/// Antall deler et søkeintervall skannes i til å begynne med.
 const SCAN: usize = 2000;
+/// Flest deler et søkeintervall skannes i.
+const MAX_SCAN: usize = SCAN * 64;
+/// Færre deler enn dette per fortegnsskifte betyr at det kan ligge flere imellom.
+const PARTS_PER_CHANGE: usize = 8;
+/// Så små absoluttverdier overalt, med flere enn [`NOISE_CHANGES`] fortegnsskifter, er
+/// avrundingsstøy.
+const FLAT: f64 = 1e-12;
+const NOISE_CHANGES: usize = 100;
+/// Mindre verdier enn dette tett ved en null betyr at funksjonen har underflytet.
+const UNDERFLOW: f64 = 1e-290;
 /// Absolutt verdi som kan være ren avrundingsstøy i et uttrykk med ledd av moderat størrelse.
 const NOISE: f64 = 1e-13;
 
@@ -126,49 +139,134 @@ fn snap(x: f64, better: impl Fn(f64) -> bool) -> f64 {
     }
 }
 
-fn scan(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> (Vec<f64>, Vec<f64>) {
-    let xs = crate::linspace(a, b, SCAN + 1);
-    let ys = xs.iter().map(|&x| f(x)).collect();
-    (xs, ys)
+/// Prøvene av en funksjon over et intervall.
+struct Scan {
+    xs: Vec<f64>,
+    ys: Vec<f64>,
+    /// Alle endringer prøvene kan se, er med.
+    complete: bool,
+}
+
+/// Skann `[a, b]` så fint at `changes` (antall skifter i en rekke verdier) ikke lenger endrer seg
+/// når det prøves i ett punkt til inni hver del. Går det ikke, gis den første, grove skanningen
+/// tilbake: finere prøver av noe som ikke kan skilles (eller bare er avrundingsstøy) gir bare
+/// flere tilfeldige treff.
+fn scan(f: &dyn Fn(f64) -> f64, a: f64, b: f64, changes: fn(&[f64]) -> usize) -> Scan {
+    /// Hvor i delen det ekstra punktet ligger; skjevt, så det ikke faller i takt med funksjonen.
+    const OFFSET: f64 = std::f64::consts::SQRT_2 - 1.0;
+    let mut parts = SCAN;
+    let mut first = None;
+    loop {
+        let xs = crate::linspace(a, b, parts + 1);
+        let ys: Vec<f64> = xs.iter().map(|&x| f(x)).collect();
+        let mut both = Vec::with_capacity(2 * parts + 1);
+        for i in 0..parts {
+            both.push(ys[i]);
+            both.push(f(xs[i] + OFFSET * (xs[i + 1] - xs[i])));
+        }
+        both.push(ys[parts]);
+        let (coarse, fine) = (changes(&ys), changes(&both));
+        let dense = coarse.max(fine) * PARTS_PER_CHANGE > parts;
+        if fine == coarse && !dense {
+            return Scan { xs, ys, complete: true };
+        }
+        if parts >= MAX_SCAN {
+            if fine == coarse && coarse * PARTS_PER_CHANGE / 2 <= parts {
+                return Scan { xs, ys, complete: true };
+            }
+            let (xs, ys) = first.unwrap_or((xs, ys));
+            return Scan { xs, ys, complete: false };
+        }
+        first.get_or_insert((xs, ys));
+        parts *= 4;
+    }
+}
+
+/// Antall fortegnsskifter mellom endelige verdier som ikke er null.
+fn sign_changes(values: &[f64]) -> usize {
+    let mut last = 0.0;
+    let mut count = 0;
+    for &v in values {
+        if !v.is_finite() {
+            last = 0.0;
+        } else if v != 0.0 {
+            count += usize::from(last != 0.0 && (v > 0.0) != (last > 0.0));
+            last = v;
+        }
+    }
+    count
+}
+
+/// Antall ganger verdiene snur mellom å stige og synke, utover avrundingsstøy.
+fn turns(values: &[f64]) -> usize {
+    let steps: Vec<f64> = values
+        .windows(2)
+        .map(|w| {
+            let step = w[1] - w[0];
+            if step.abs() <= 1e-13 * w[0].abs().max(1.0) { 0.0 } else { step }
+        })
+        .collect();
+    sign_changes(&steps)
 }
 
 fn valid_interval(a: f64, b: f64) -> bool {
     a < b && (b - a).is_finite()
 }
 
-/// Nullpunktene til `expr` i `[a, b]`, sortert.
+/// Nullpunktene i et intervall.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Roots {
+    /// Sortert stigende.
+    pub points: Vec<f64>,
+    /// `false` når funksjonen svinger tettere enn søket kan se, så det kan mangle nullpunkter.
+    pub complete: bool,
+}
+
+/// Nullpunktene til `expr` i `[a, b]`, sortert. Se [`roots_checked`].
+pub fn roots(expr: &Expr, var: &str, env: &dyn Env, a: f64, b: f64) -> Vec<f64> {
+    roots_checked(expr, var, env, a, b).points
+}
+
+/// Nullpunktene til `expr` i `[a, b]`, og om søket kunne se alle.
 ///
 /// Finner fortegnsskifter (Brent), tangeringsnullpunkter (minima for `|f|`) og nullpunkter på
-/// kanten av definisjonsmengden (`sqrt(x - 1)`). Poler og sprang regnes ikke med. Er funksjonen
-/// null på et helt delintervall, rapporteres bare ett punkt der; er den null overalt, ingen.
-pub fn roots(expr: &Expr, var: &str, env: &dyn Env, a: f64, b: f64) -> Vec<f64> {
+/// kanten av definisjonsmengden (`sqrt(x - 1)`). Poler og sprang regnes ikke med, heller ikke
+/// strekk der funksjonen bare er blitt for liten for et flyttall (`exp(-x^2)` langt ute). Er
+/// funksjonen null på et helt delintervall, rapporteres bare ett punkt der; er den null overalt
+/// (eller bare avrundingsstøy), ingen.
+pub fn roots_checked(expr: &Expr, var: &str, env: &dyn Env, a: f64, b: f64) -> Roots {
     if !valid_interval(a, b) {
-        return Vec::new();
+        return Roots { points: Vec::new(), complete: true };
     }
     roots_of(&|x| eval_at(expr, var, env, x), a, b)
 }
 
-pub(crate) fn roots_of(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Vec<f64> {
-    let (xs, ys) = scan(f, a, b);
-    if ys.iter().all(|&y| y == 0.0) {
-        return Vec::new();
+pub(crate) fn roots_of(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Roots {
+    let Scan { xs, ys, complete } = scan(f, a, b, sign_changes);
+    let parts = ys.len() - 1;
+    let noise =
+        ys.iter().all(|y| !y.is_finite() || y.abs() < FLAT) && sign_changes(&ys) > NOISE_CHANGES;
+    if noise || ys.iter().all(|&y| y == 0.0) {
+        return Roots { points: Vec::new(), complete: true };
     }
     let mut found = Vec::new();
 
     // Eksakte nuller i prøvepunktene; sammenhengende strekk slås sammen.
     let mut i = 0;
-    while i <= SCAN {
+    while i <= parts {
         if ys[i] == 0.0 {
             let start = i;
-            while i < SCAN && ys[i + 1] == 0.0 {
+            while i < parts && ys[i + 1] == 0.0 {
                 i += 1;
             }
-            found.push(xs[(start + i) / 2]);
+            if is_root(f, &xs, &ys, start, i) {
+                found.push(xs[(start + i) / 2]);
+            }
         }
         i += 1;
     }
 
-    for i in 0..SCAN {
+    for i in 0..parts {
         let (x0, x1, y0, y1) = (xs[i], xs[i + 1], ys[i], ys[i + 1]);
         match (y0.is_finite(), y1.is_finite()) {
             (true, true) if y0 != 0.0 && y1 != 0.0 && y0.signum() != y1.signum() => {
@@ -181,7 +279,7 @@ pub(crate) fn roots_of(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Vec<f64> {
     }
 
     // Tangering: lokale minima for |f| uten fortegnsskifte.
-    for i in 1..SCAN {
+    for i in 1..parts {
         let (l, m, r) = (ys[i - 1], ys[i], ys[i + 1]);
         if !(l.is_finite() && m.is_finite() && r.is_finite()) || m == 0.0 || l == 0.0 || r == 0.0 {
             continue;
@@ -195,8 +293,8 @@ pub(crate) fn roots_of(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Vec<f64> {
     }
 
     // Endepunkter som er null innenfor avrundingsfeil, f.eks. sin(x) i π.
-    for (x, y, next) in [(xs[0], ys[0], ys[1]), (xs[SCAN], ys[SCAN], ys[SCAN - 1])] {
-        if y.abs() < 1e-12 && y.abs() <= 1e-6 * next.abs() {
+    for (x, y, inner) in [(xs[0], ys[0], xs[1]), (xs[parts], ys[parts], xs[parts - 1])] {
+        if y.abs() > 1e-30 && zero_within_rounding(f, x, y, inner) {
             found.push(x);
         }
     }
@@ -205,7 +303,50 @@ pub(crate) fn roots_of(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Vec<f64> {
         found.into_iter().map(|x| snap(x, |r| f(r).abs() <= f(x).abs())).collect();
     found.sort_by(f64::total_cmp);
     found.dedup_by(|next, prev| (*next - *prev).abs() <= 1e-7 * prev.abs().max(1.0));
-    found
+    Roots { points: found, complete }
+}
+
+/// Er verdien `y` i endepunktet `x` null innenfor avrundingsfeilen? `inner` er neste prøvepunkt.
+fn zero_within_rounding(f: &dyn Fn(f64) -> f64, x: f64, y: f64, inner: f64) -> bool {
+    // Et steg med Newtons metode flytter ikke x mer enn avrundingen av x selv.
+    let step = 1e-7 * (inner - x);
+    let slope = (f(x + step) - y) / step;
+    y.abs() < 1e-8 && (y / slope).abs() <= 16.0 * f64::EPSILON * x.abs().max(1.0)
+}
+
+/// Er strekket `start..=end` av prøver med verdien null et nullpunkt, og ikke bare et sted der
+/// funksjonen er blitt for liten for et flyttall?
+fn is_root(f: &dyn Fn(f64) -> f64, xs: &[f64], ys: &[f64], start: usize, end: usize) -> bool {
+    let before = start.checked_sub(1);
+    let after = (end + 1 < ys.len()).then_some(end + 1);
+    // Fortegnsskifte over strekket: funksjonen går gjennom null.
+    if let (Some(l), Some(r)) = (before, after)
+        && ys[l] * ys[r].signum() < 0.0
+    {
+        return true;
+    }
+    let neighbours = [before.map(|l| (l, start)), after.map(|r| (r, end))];
+    neighbours.into_iter().flatten().any(|(outside, zero)| {
+        if !ys[outside].is_finite() {
+            return true;
+        }
+        // Halver mot kanten av nullområdet og se hvor små verdiene er der.
+        let (mut some, mut none) = (xs[outside], xs[zero]);
+        for _ in 0..60 {
+            let middle = 0.5 * (some + none);
+            if middle == some || middle == none {
+                break;
+            }
+            if f(middle) == 0.0 {
+                none = middle;
+            } else {
+                some = middle;
+            }
+        }
+        // Et nullpunkt av høy orden gir også ørsmå verdier, men bare helt inntil ett punkt.
+        let wide = start != end || (some - xs[zero]).abs() > 1e-3 * (xs[outside] - xs[zero]).abs();
+        f(some).abs() >= UNDERFLOW || !wide
+    })
 }
 
 /// Nullpunkt mellom to punkter med motsatt fortegn, hvis det ikke er en pol eller et sprang.
@@ -280,11 +421,12 @@ pub fn extrema(expr: &Expr, var: &str, env: &dyn Env, a: f64, b: f64) -> Vec<(f6
         return Vec::new();
     }
     let f = |x: f64| eval_at(expr, var, env, x);
-    let (xs, ys) = scan(&f, a, b);
+    let Scan { xs, ys, .. } = scan(&f, a, b, turns);
+    let parts = ys.len() - 1;
     let mut out: Vec<(f64, f64, Kind)> = Vec::new();
-    for i in 1..SCAN {
+    for i in 1..parts {
         // To like prøveverdier kan ligge symmetrisk om toppen; lengre like strekk er platåer.
-        let j = if ys[i + 1] == ys[i] && i + 2 <= SCAN { i + 1 } else { i };
+        let j = if ys[i + 1] == ys[i] && i + 2 <= parts { i + 1 } else { i };
         let (l, m, r) = (ys[i - 1], ys[i], ys[j + 1]);
         if !(l.is_finite() && m.is_finite() && r.is_finite()) {
             continue;
@@ -318,7 +460,9 @@ pub fn extrema(expr: &Expr, var: &str, env: &dyn Env, a: f64, b: f64) -> Vec<(f6
             out.push((x, y, kind));
         }
     }
-    out.dedup_by(|next, prev| next.2 == prev.2 && (next.0 - prev.0).abs() <= (b - a) / SCAN as f64);
+    out.dedup_by(|next, prev| {
+        next.2 == prev.2 && (next.0 - prev.0).abs() <= (b - a) / parts as f64
+    });
     out
 }
 

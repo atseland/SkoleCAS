@@ -18,7 +18,7 @@ use skolecas_geo::{
     Click, Construction, Definition, GeoObject, GeoValue, ObjectId, ObjectKind as Kind, Point2,
     SpaceValue, ToolSession,
 };
-use skolecas_num::{Kind as Extremum, extrema, roots};
+use skolecas_num::{Kind as Extremum, extrema, roots_checked};
 
 use crate::format::decimal_text;
 use crate::sheet::{arguments, encode};
@@ -145,8 +145,18 @@ fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Lang) -> S
     let expr = body(expr);
     let (from, to) = range;
     let mut out = String::new();
-    let zeros = roots(expr, variable, &env, from, to);
-    if !zeros.is_empty() && zeros.len() <= FEATURES {
+    let search = roots_checked(expr, variable, &env, from, to);
+    let zeros = search.points;
+    if !search.complete {
+        out.push_str(&format!(
+            "; {}",
+            lang.pick(
+                "mange nullpunkter i utsnittet",
+                "mange nullpunkt i utsnittet",
+                "many zeros in view"
+            )
+        ));
+    } else if !zeros.is_empty() && zeros.len() <= FEATURES {
         let found: Vec<String> = zeros.iter().map(|x| short(*x, lang)).collect();
         let word = if found.len() == 1 {
             lang.pick("nullpunkt", "nullpunkt", "zero")
@@ -668,6 +678,13 @@ mod tests {
         );
         assert_eq!(view.step, [2.0, 2.0]);
         assert_eq!(described(&s, "A", "en"), "Point A at (2, 3)");
+    }
+
+    #[test]
+    fn sier_fra_nar_nullpunktene_ikke_kan_telles() {
+        let s = session(&["f(x) = sin(1000000x)"]);
+        let said = described(&s, "f", "nb");
+        assert!(said.contains("; mange nullpunkter i utsnittet"), "{said}");
     }
 
     #[test]

@@ -143,9 +143,3 @@ fn dependencies(
         }
     }
 }
-
-/// Tolk et uttrykk utenfor regnearket som kan bruke cellereferanser, områder og
-/// regnearkfunksjonene (f.eks. `Snitt(A1:A10) + a`). Evalueres med [`SheetEnv`](crate::SheetEnv).
-pub fn parse_expression(text: &str, ctx: &ParseContext) -> Result<Expr, CellError> {
-    compile(text, &Arc::new(ctx.clone())).expr
-}

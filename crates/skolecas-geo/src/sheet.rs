@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use skolecas_expr::{Env, Expr, ParseContext};
-use skolecas_sheet::{CellRef, Sheet, SheetPatch, Value};
+use skolecas_sheet::{CellRef, Sheet, SheetPatch};
 
 use crate::construction::{State, parse_context};
 use crate::expression::{self, GeoEnv};
@@ -93,11 +93,7 @@ pub(crate) fn refers_to_cell(state: &State, name: &str) -> bool {
 
 /// Cellen som tall: tomme celler og feil er udefinerte, tekst er ikke et tall.
 pub(crate) fn cell_value(state: &State, name: &str) -> Option<f64> {
-    match state.sheet.sheet.value(cell_name(name)?) {
-        Value::Number(v) => Some(*v),
-        Value::Empty | Value::Error(_) => Some(f64::NAN),
-        Value::Text(_) => None,
-    }
+    state.sheet.sheet.reference_value(cell_name(name)?)
 }
 
 /// Gjør cellenavnene i teksten kjent for parseren, så `B12` leses som ett navn.
