@@ -51,8 +51,28 @@ fn cancellation(node: &Node) -> f64 {
     worst
 }
 
+/// Største argument en periodisk funksjon kan få når det ikke er et eksakt flyttall. Feilen i
+/// argumentet er omtrent `|x|·10^-16`, og den slår rett ut i funksjonsverdien.
+const MAX_INEXACT_ANGLE: f64 = 1e6;
+
+/// Har uttrykket en periodisk funksjon av et så stort tall at flyttallsverdien er meningsløs?
+fn lost_period(node: &Node) -> bool {
+    node.any(&|n| {
+        let Node::Func(name, args) = n else { return false };
+        let periodic = matches!(name.as_str(), "sin" | "cos" | "tan" | "cot" | "sec" | "csc");
+        let [a] = args.as_slice() else { return false };
+        if !periodic || a.has_symbols() {
+            return false;
+        }
+        let Some(v) = float(a) else { return false };
+        // Et tall som er nøyaktig et flyttall, reduseres riktig uansett størrelse.
+        v.abs() > MAX_INEXACT_ANGLE
+            && !a.as_num().is_some_and(|r| BigRational::from_float(v).as_ref() == Some(r))
+    })
+}
+
 pub(crate) fn reliable(node: &Node) -> Value {
-    if crate::budget::charge(node.size() as u64 / 8) {
+    if crate::budget::charge(node.size() as u64 / 8) || lost_period(node) {
         return Value::Failed;
     }
     let Some(v) = float(node) else { return Value::Failed };
@@ -704,27 +724,42 @@ fn kronrod(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> (f64, f64) {
     (k * half, ((k - g) * half).abs())
 }
 
-/// Adaptiv numerisk integrasjon.
-pub(crate) fn quadrature(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<f64> {
-    // Del opp rundt origo i tierpotenser, ellers forsvinner en smal topp i et bredt intervall.
-    let (low, high) = (a.min(b), a.max(b));
-    let mut cuts = vec![low, high];
+/// Flest punkter integranden kan ha strukturen sin samlet rundt.
+const MAX_FEATURES: usize = 40;
+
+/// Delepunkter rundt origo i tierpotenser og jevnt utover, ellers forsvinner en smal topp i et
+/// bredt intervall.
+fn base_cuts(low: f64, high: f64, parts: u32) -> Vec<f64> {
+    let mut cuts = vec![low, high, 0.0];
     for k in 0..40 {
         let p = 10f64.powi(k);
         cuts.extend([p, -p, 3.0 * p, -3.0 * p]);
     }
-    cuts.push(0.0);
-    cuts.extend((1..32).map(|i| low + (high - low) * f64::from(i) / 32.0));
+    cuts.extend((1..parts).map(|i| low + (high - low) * f64::from(i) / f64::from(parts)));
+    cuts
+}
+
+/// Et anslag for integralet over en oppdeling.
+struct Estimate {
+    total: f64,
+    /// Omtrent `∫|f|`, målestokken feilen vurderes mot.
+    mass: f64,
+}
+
+fn adaptive(f: &dyn Fn(f64) -> f64, mut cuts: Vec<f64>, low: f64, high: f64) -> Result<Estimate> {
     cuts.retain(|c| (low..=high).contains(c));
     cuts.sort_by(f64::total_cmp);
     cuts.dedup();
-    let sign = if a <= b { 1.0 } else { -1.0 };
-    let mut stack: Vec<(f64, f64, u32)> = cuts.windows(2).rev().map(|w| (w[0], w[1], 0)).collect();
-    let mut total = 0.0;
-    let mut error = 0.0;
-    let mut work = 0;
-    while let Some((a, b, depth)) = stack.pop() {
-        let (value, err) = kronrod(f, a, b);
+    let mut first = Vec::with_capacity(cuts.len());
+    for w in cuts.windows(2) {
+        first.push((w[0], w[1], 0u32, kronrod(f, w[0], w[1])));
+    }
+    let rough: f64 = first.iter().map(|p| p.3.0.abs()).filter(|v| v.is_finite()).sum();
+    let floor = rough.min(1.0);
+    let limit = 40_000 + first.len();
+    let mut stack: Vec<_> = first.into_iter().rev().collect();
+    let (mut total, mut mass, mut error, mut work) = (0.0, 0.0, 0.0, 0);
+    while let Some((a, b, depth, (value, err))) = stack.pop() {
         work += 1;
         if value.is_nan() {
             return Err(CasError::Undefined);
@@ -732,19 +767,60 @@ pub(crate) fn quadrature(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<f64> 
         if !value.is_finite() {
             return Err(CasError::DivergentIntegral);
         }
-        if err <= 1e-11 * value.abs().max(1.0) || depth >= 40 || work > 40_000 {
+        if err <= 1e-11 * value.abs().max(floor) || err < 1e-300 || depth >= 40 || work > limit {
             total += value;
+            mass += value.abs();
             error += err;
         } else {
             let m = 0.5 * (a + b);
-            stack.push((a, m, depth + 1));
-            stack.push((m, b, depth + 1));
+            stack.push((m, b, depth + 1, kronrod(f, m, b)));
+            stack.push((a, m, depth + 1, kronrod(f, a, m)));
         }
     }
-    if error > 1e-8 * total.abs().max(1.0) || total.abs() > 1e15 {
+    if error > 1e-8 * total.abs().max(mass.min(1.0)) || total.abs() > 1e15 {
         return Err(CasError::DivergentIntegral);
     }
-    Ok(sign * total)
+    Ok(Estimate { total, mass })
+}
+
+/// Adaptiv numerisk integrasjon.
+///
+/// `features` er alle punkter der integranden kan ha en topp eller et knekkpunkt, når de er
+/// kjent; da deles det tett rundt dem og endepunktene. Uten dem må to ulike oppdelinger være
+/// enige, og en integrand som ser ut til å være null overalt avvises.
+pub(crate) fn quadrature(
+    f: &dyn Fn(f64) -> f64,
+    a: f64,
+    b: f64,
+    features: Option<&[f64]>,
+) -> Result<f64> {
+    let (low, high) = (a.min(b), a.max(b));
+    let sign = if a <= b { 1.0 } else { -1.0 };
+    let features = features.filter(|p| p.len() <= MAX_FEATURES);
+    let mut cuts = base_cuts(low, high, 32);
+    for c in features.unwrap_or_default().iter().chain([&low, &high]) {
+        cuts.push(*c);
+        for k in -12..=5 {
+            for m in [1.0, 3.0] {
+                let d = m * 10f64.powi(k);
+                cuts.extend([c - d, c + d]);
+            }
+        }
+    }
+    let result = adaptive(f, cuts, low, high)?;
+    if features.is_none() {
+        let other = adaptive(f, base_cuts(low, high, 47), low, high)?;
+        let scale = result.total.abs().max(result.mass.min(1.0));
+        if result.mass < 1e-12 || (result.total - other.total).abs() > 1e-8 * scale {
+            return unsupported(
+                "Integralet kan ikke regnes ut sikkert: en smal topp i integranden kan bli \
+                 oversett.",
+            );
+        }
+    }
+    // Ledd som nuller hverandre ut, etterlater avrundingsstøy.
+    let noise = result.total.abs() <= 1e-12 * result.mass;
+    Ok(if noise { 0.0 } else { sign * result.total })
 }
 
 /// Avrund til `digits` gjeldende siffer.
@@ -808,6 +884,12 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
         let Ok(node) = convert::from_expr(expr) else { return decimal_expr(v, digits) };
         if node.is_zero() || node.any(&|x| *x == Node::Const(Cn::Inf)) {
             return decimal_expr(v, digits);
+        }
+        if lost_period(&node) {
+            return unsupported(
+                "Argumentet til en trigonometrisk funksjon er for stort til at desimalverdien \
+                 kan regnes ut sikkert.",
+            );
         }
         return match reliable(&node) {
             Value::Good(w) if w.is_finite() && w != 0.0 => {

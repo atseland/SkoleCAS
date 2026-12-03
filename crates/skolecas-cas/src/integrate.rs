@@ -1,12 +1,14 @@
 //! Antiderivasjon (tabell, linearitet, substitusjon, delvis integrasjon og delbrøk) og bestemte
 //! integraler.
 
+use std::cell::{Cell, OnceCell};
+
 use num_rational::BigRational;
 use num_traits::{Signed, ToPrimitive, Zero};
 
 use crate::arith;
 use crate::calculus::{self, differentiate};
-use crate::error::{CasError, Result};
+use crate::error::{CasError, Result, unsupported};
 use crate::mpoly;
 use crate::node::{self, Node, func1};
 use crate::numeric::{self, Fun};
@@ -729,6 +731,26 @@ fn outside_domain(conditions: &[Constraint], x: &str, low: f64, high: f64) -> bo
     })
 }
 
+/// Punktene der integranden kan ha en topp eller et knekkpunkt: nullpunktene til den deriverte.
+/// `None` når de ikke kan finnes alle sammen.
+fn features(f: &Node, x: &str) -> Option<Vec<f64>> {
+    let kinks =
+        |n: &Node| matches!(n, Node::Func(m, _) if matches!(m.as_str(), "abs" | "min" | "max"));
+    if numeric::has_steps(f) || f.any(&kinks) {
+        return None;
+    }
+    let slope = simplify(&differentiate(f, x).ok()?).ok()?;
+    if slope.size() > 300 {
+        return None;
+    }
+    let roots = solve::zeros(&solve::prepare(&slope, x), x, Domain::Real, 0).ok()?;
+    if roots.list.iter().any(|r| r.param.is_some()) {
+        return None;
+    }
+    // Røtter uten reell verdi er ikke steder på tallinja.
+    Some(roots.list.iter().filter_map(|r| numeric::value(&r.value)).collect())
+}
+
 /// Bestemt integral. Det andre resultatet er usant når svaret er numerisk.
 pub(crate) fn definite(
     f: &Node,
@@ -759,17 +781,27 @@ pub(crate) fn definite(
     {
         return Err(CasError::Undefined);
     }
+    let found = OnceCell::new();
     let numeric_value = |low: f64, high: f64| -> Result<f64> {
         if !low.is_finite() || !high.is_finite() {
-            return Err(CasError::DivergentIntegral);
+            return unsupported(
+                "Kan ikke regne ut det uegentlige integralet: fant ingen eksakt grense, og \
+                 numerisk integrasjon støtter ikke uendelige grenser. Det kan godt konvergere.",
+            );
         }
         let fun = Fun::new(&f, x)?;
-        numeric::quadrature(&|t| fun.at(t), low, high)
+        let features = found.get_or_init(|| features(&f, x));
+        numeric::quadrature(&|t| fun.at(t), low, high, features.as_deref())
     };
+    // En antiderivert uten endelig grense viser at integralet divergerer.
+    let diverges = Cell::new(false);
     let exact = antiderivative(&f, x).ok().and_then(|primitive| {
         let at = |end: &Node| -> Option<Node> {
             if infinite(end) {
                 let (v, exact) = calculus::limit(&primitive, x, end).ok()?;
+                if exact && infinite(&v) {
+                    diverges.set(true);
+                }
                 return (exact && !infinite(&v)).then_some(v);
             }
             let direct = primitive.subs(x, end);
@@ -797,9 +829,11 @@ pub(crate) fn definite(
     if let Some(v) = exact {
         return Ok((v, true));
     }
+    if diverges.get() {
+        return Err(CasError::DivergentIntegral);
+    }
     let (Some(low), Some(high)) = (low, high) else { return Err(CasError::CannotIntegrate) };
     let v = numeric_value(low, high)?;
     let v = numeric::round_significant(v, 12);
-    let v = if v.abs() < 1e-12 { 0.0 } else { v };
     BigRational::from_float(v).map(|r| (node::num(r), false)).ok_or(CasError::DivergentIntegral)
 }
