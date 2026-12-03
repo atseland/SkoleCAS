@@ -2,16 +2,16 @@
 //!
 //! Hver rad sier hva kommandoen er ([`Op`], og dermed hvilken motor som eier den), skrivemåtene
 //! med språk, og hvor mange argumenter den tar. Leksikalanalysen, motorene (CAS, konstruksjonen,
-//! rommet, fordelingene, regnearket), navnereglene, kommandohjelpen og opplesningen leser herfra;
-//! ingen av dem har egne navnelister. En motor kobler [`Op`] til sin egen utregning med en
-//! uttømmende `match`, så en ny rad ikke kan glemmes.
+//! rommet, fordelingene, regnearket), navnereglene og opplesningen leser herfra uten egne
+//! navnelister. Kommandohjelpen skriver navnene selv, og testene der holder den i takt. En motor
+//! kobler [`Op`] til sin egen utregning med en uttømmende `match`, så en ny rad ikke kan glemmes.
 //!
 //! Slik legges en kommando til: en rad i [`COMMANDS`] (og en variant i operasjonen), grenen i
 //! motoren, og en oppføring med hjelpetekst i `skolecas-api/src/commands_help/registry.rs`.
 //!
 //! Rekkefølgen i tabellen betyr noe på to måter: konstruksjonsvarianter som deler navn prøves i
 //! den rekkefølgen, og den første skrivemåten av en konstruksjonskommando er den som lagres og
-//! vises. Hvem som får et navn flere eiere deler, står i [`PRECEDENCE`].
+//! vises. Hvem som spørres før konstruksjonen om et delt navn, står i [`PRECEDENCE`].
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::LazyLock;
@@ -401,9 +401,9 @@ impl Command {
     }
 }
 
-/// Hvem som spørres først når flere eiere deler et navn: kallet går til den første som kjennes
-/// ved argumentene. En eier som står foran [`Owner::Construction`], tar kallet fra
-/// konstruksjonskommandoen med samme navn (`Median` av annet enn tre punkter er statistikk,
+/// Eierne, i den rekkefølgen de går foran hverandre når de deler et navn. En eier som står foran
+/// [`Owner::Construction`] og kjenner igjen argumentene, tar kallet fra konstruksjonskommandoen
+/// med samme navn (`Median` av annet enn tre punkter er statistikk,
 /// `Normal` med tall er fordelingen, `Vektor(P)` er en stedsvektor).
 pub const PRECEDENCE: [Owner; 15] = [
     Owner::Action,
