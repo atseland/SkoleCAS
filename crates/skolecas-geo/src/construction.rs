@@ -1,6 +1,7 @@
 //! Konstruksjonen: objektene, avhengighetsgrafen, endringer og angrelogg.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -516,14 +517,19 @@ impl Construction {
         }
         self.state.deferred.spent = Duration::ZERO;
         let before = self.snapshot();
-        match f(&mut self.state) {
-            Ok(v) => {
-                if before.state != self.state {
-                    // Celler og objekter som viser til hverandre holdes i takt.
-                    if let Err(e) = sheet::settle(&before.state, &mut self.state) {
-                        self.state = before.state;
-                        return Err(e);
-                    }
+        // --- skall --- også en panic ruller endringen tilbake, før den går videre.
+        let applied = panic::catch_unwind(AssertUnwindSafe(|| {
+            let value = f(&mut self.state)?;
+            let changed = before.state != self.state;
+            if changed {
+                // Celler og objekter som viser til hverandre holdes i takt.
+                sheet::settle(&before.state, &mut self.state)?;
+            }
+            Ok((value, changed))
+        }));
+        match applied {
+            Ok(Ok((v, changed))) => {
+                if changed {
                     self.last_revision += 1;
                     self.revision = self.last_revision;
                     if self.groups.is_empty() {
@@ -532,9 +538,13 @@ impl Construction {
                 }
                 Ok(v)
             }
-            Err(e) => {
+            Ok(Err(e)) => {
                 self.state = before.state;
                 Err(e)
+            }
+            Err(payload) => {
+                self.state = before.state;
+                panic::resume_unwind(payload)
             }
         }
     }
@@ -610,6 +620,16 @@ impl Construction {
             self.revision = before.revision;
         }
     }
+
+    // --- skall ---
+    /// Forkast alle åpne grupper: tilstanden går tilbake til slik den var da den ytterste
+    /// begynte. Til opprydding etter en panic, der gruppene aldri blir avsluttet. Regner ingenting
+    /// ut, så den kan ikke feile på det samme en gang til.
+    pub fn abandon_groups(&mut self) {
+        self.groups.truncate(1);
+        self.cancel_group();
+    }
+    // --- /skall ---
 
     /// Utfør flere endringer som ett angresteg; ved feil er ingenting endret.
     pub fn transaction<T>(
@@ -1244,3 +1264,8 @@ fn command_head(text: &str) -> Option<&str> {
     // --- /probability ---
     (is_call && is_valid_name(name)).then_some(name)
 }
+
+// --- skall ---
+#[cfg(test)]
+mod panic_tests;
+// --- /skall ---
