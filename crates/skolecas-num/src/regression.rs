@@ -227,18 +227,28 @@ fn average(values: impl Iterator<Item = f64>) -> f64 {
     sum(&v) / v.len() as f64
 }
 
-fn fit(curve: Curve, points: &Points) -> Fit {
+/// Forklaringsgraden `R² = 1 − SSres/SStot` for `predict` mot punktene. Er alle y-verdiene like,
+/// er den 1 når `predict` treffer dem og ellers NaN. NaN også uten punkter.
+pub fn r_squared(points: &Points, predict: impl Fn(f64) -> f64) -> f64 {
+    if points.is_empty() {
+        return f64::NAN;
+    }
     let mean = average(points.iter().map(|p| p.1));
-    let residual: f64 = points.iter().map(|p| (p.1 - curve.predict(p.0)).powi(2)).sum();
+    let residual: f64 = points.iter().map(|p| (p.1 - predict(p.0)).powi(2)).sum();
     let total: f64 = points.iter().map(|p| (p.1 - mean).powi(2)).sum();
     let size: f64 = points.iter().map(|p| p.1 * p.1).sum();
-    let r_squared = if total > 1e-28 * size {
+    // Avvik på størrelse med avrundingen regnes som null.
+    if total > 1e-28 * size {
         1.0 - residual / total
     } else if residual <= 1e-24 * size {
         1.0
     } else {
         f64::NAN
-    };
+    }
+}
+
+fn fit(curve: Curve, points: &Points) -> Fit {
+    let r_squared = r_squared(points, |x| curve.predict(x));
     Fit { curve, r_squared }
 }
 

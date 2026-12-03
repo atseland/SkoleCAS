@@ -47,7 +47,8 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
         }
     };
     let interval = |from: f64, to: f64| {
-        if from.is_finite() && to.is_finite() && from < to {
+        // Hele tallinja, eller et valgt, endelig intervall.
+        if crate::search::is_whole(from, to) || from.is_finite() && to.is_finite() && from < to {
             Ok(())
         } else {
             Err(GeoError::InvalidDefinition("intervallet må ha fra < til"))
@@ -580,10 +581,23 @@ fn equation_line(lhs: &Expr, rhs: &Expr, env: &GeoEnv<'_>) -> Option<Line> {
     Line::new(origin, Point2::new(b, -a))
 }
 
+/// Kan et objekt av typen `kind` ha verdien? Tall og punkter er de leddene typen ikke kan sees av
+/// uten verdien.
+fn fits(kind: ObjectKind, value: &GeoValue) -> bool {
+    match value {
+        GeoValue::Number(_) => kind.is_numeric(),
+        GeoValue::Point(_) => kind == ObjectKind::Point,
+        GeoValue::Undefined => true,
+        _ => !kind.is_numeric() && kind != ObjectKind::Point,
+    }
+}
+
 fn expression_value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<GeoValue> {
     // --- lists --- lister og vektorregning.
     if let Some(value) = lists::value(env.state(), expr) {
-        return Some(value);
+        // `Element(l, n)` i en blandet liste kan peke på et ledd av en annen type enn den
+        // objektet fikk da det ble laget; da er det udefinert.
+        return fits(kind, &value).then_some(value);
     }
     if matches!(kind, ObjectKind::Point | ObjectKind::Vector)
         && let Some(value) = vectors::value(env.state(), expr)

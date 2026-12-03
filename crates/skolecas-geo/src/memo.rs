@@ -72,6 +72,19 @@ pub(crate) fn key(expr: &Expr, lookup: &dyn Lookup, degrees: bool) -> String {
             }
             Some(Binding::Unusable) | None => {}
         }
+        // Motoren spør også om hva slags navn det er, og om definisjonen slik den er skrevet
+        // (`Forklaringsgrad(f)` leser dataene bak regresjonen).
+        let _ = write!(
+            out,
+            "|{}{}{}",
+            u8::from(lookup.defines(&name)),
+            u8::from(lookup.is_list(&name)),
+            u8::from(lookup.is_matrix(&name)),
+        );
+        if let Some(written) = lookup.definition(&name) {
+            let _ = write!(out, ":={written:?}");
+            describe(&mut out, &written, lookup, &mut stack);
+        }
     }
     out
 }
@@ -118,6 +131,24 @@ mod tests {
         c.set_number(a, 3.0).expect("tall");
         assert_ne!(first, key(&ask, &symbolic::lookup(&c), false));
         c.set_number(a, 2.0).expect("tall");
+        assert_eq!(first, key(&ask, &symbolic::lookup(&c), false));
+    }
+
+    #[test]
+    fn the_key_follows_the_data_behind_a_regression() {
+        let mut c = Construction::new();
+        for text in ["d = 2", "A = (1, 1 + d)", "B = (2, 2 - 2d)", "C = (3, 3 + d)"] {
+            add(&mut c, text);
+        }
+        add(&mut c, "l = {A, B, C}");
+        add(&mut c, "f(x) = RegLin(l)");
+        // Regresjonslinjen er den samme for alle `d`; bare dataene endres.
+        let ask = c.parse("Forklaringsgrad(f)").expect("tolkes");
+        let first = key(&ask, &symbolic::lookup(&c), false);
+        let d = c.find("d").expect("d");
+        c.set_number(d, 3.0).expect("tall");
+        assert_ne!(first, key(&ask, &symbolic::lookup(&c), false));
+        c.set_number(d, 2.0).expect("tall");
         assert_eq!(first, key(&ask, &symbolic::lookup(&c), false));
     }
 }

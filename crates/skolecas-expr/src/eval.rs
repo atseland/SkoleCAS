@@ -3,7 +3,7 @@
 //! Dette er den ENESTE flyttallsevaluatoren i workspacet. cas, num, geo og api bruker den via
 //! [`Env`] for å slå opp variabler og brukerdefinerte funksjoner. Utvid her, ikke dupliser.
 
-use crate::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
+use crate::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp, combinatorics};
 
 /// Oppslag av navn under evaluering.
 pub trait Env {
@@ -98,7 +98,7 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
             match op {
                 UnaryOp::Neg => -v,
                 UnaryOp::Not => not(v),
-                UnaryOp::Factorial => factorial(v),
+                UnaryOp::Factorial => gamma(v + 1.0),
                 UnaryOp::Percent => v / 100.0,
                 UnaryOp::Degree if env.degrees() => v,
                 UnaryOp::Degree => v.to_radians(),
@@ -246,47 +246,10 @@ fn series(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
 }
 
 fn replace_constant(expr: &Expr, constant: Constant, name: &str) -> Expr {
-    let go = |e: &Expr| replace_constant(e, constant, name);
-    let boxed = |e: &Expr| Box::new(go(e));
     match expr {
         Expr::Constant(c) if *c == constant => Expr::symbol(name),
-        Expr::Unary { op, expr } => Expr::Unary { op: *op, expr: boxed(expr) },
-        Expr::Binary { op, lhs, rhs } => Expr::Binary { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) },
-        Expr::Relation { op, lhs, rhs } => {
-            Expr::Relation { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) }
-        }
-        Expr::Equation { lhs, rhs } => Expr::Equation { lhs: boxed(lhs), rhs: boxed(rhs) },
-        Expr::Call { name: f, args } => {
-            Expr::Call { name: f.clone(), args: args.iter().map(go).collect() }
-        }
-        other => other.clone(),
+        other => other.map_children(|e| replace_constant(e, constant, name)),
     }
-}
-
-/// Største felles divisor og minste felles multiplum av hele tall; andre tall gir NaN.
-fn divisors(least_multiple: bool, values: &[f64]) -> f64 {
-    const EXACT: f64 = 9_007_199_254_740_992.0;
-    if values.iter().any(|v| !(v.fract() == 0.0 && v.abs() <= EXACT)) {
-        return f64::NAN;
-    }
-    let gcd = |mut a: u128, mut b: u128| {
-        while b != 0 {
-            (a, b) = (b, a % b);
-        }
-        a
-    };
-    let mut numbers = values.iter().map(|v| v.abs() as u128);
-    let Some(first) = numbers.next() else { return f64::NAN };
-    let result = numbers.try_fold(first, |a, b| {
-        if !least_multiple {
-            Some(gcd(a, b))
-        } else if a == 0 || b == 0 {
-            Some(0)
-        } else {
-            (a / gcd(a, b)).checked_mul(b)
-        }
-    });
-    result.map_or(f64::NAN, |v| v as f64)
 }
 
 /// Reell potens: negative grunntall med odde rasjonal-nevner (f.eks. `(-8)^(1/3)`) gir reelt svar.
@@ -372,7 +335,7 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
             _ => Err(EvalError::Arity(name.into())),
         },
         "abs" => one(f64::abs),
-        "factorial" => one(factorial),
+        "factorial" => one(|x| gamma(x + 1.0)),
         "floor" => one(f64::floor),
         "ceil" => one(f64::ceil),
         "round" => one(f64::round),
@@ -382,11 +345,9 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
             if x < 0.0 && n.rem_euclid(2.0) == 1.0 { -(-x).powf(1.0 / n) } else { pow(x, 1.0 / n) }
         }),
         "mod" => two(f64::rem_euclid),
-        "nCr" | "binom" => {
-            two(|n, k| (gamma(n + 1.0) / (gamma(k + 1.0) * gamma(n - k + 1.0))).round())
-        }
-        "nPr" => two(|n, k| (gamma(n + 1.0) / gamma(n - k + 1.0)).round()),
-        "gcd" | "lcm" if !v.is_empty() => Ok(divisors(name == "lcm", v)),
+        "nCr" | "binom" => two(|n, k| combinatorics::float("nCr", &[n, k])),
+        "nPr" => two(|n, k| combinatorics::float("nPr", &[n, k])),
+        "gcd" | "lcm" if !v.is_empty() => Ok(combinatorics::float(name, v)),
         "min" | "max" if !v.is_empty() && v.iter().any(|x| x.is_nan()) => Ok(f64::NAN),
         "min" if !v.is_empty() => Ok(v.iter().copied().fold(f64::INFINITY, f64::min)),
         "max" if !v.is_empty() => Ok(v.iter().copied().fold(f64::NEG_INFINITY, f64::max)),
@@ -428,16 +389,12 @@ fn sin_degrees(x: f64) -> f64 {
     }
 }
 
-/// `x!`, udefinert for negative hele tall.
-fn factorial(x: f64) -> f64 {
-    if x < 0.0 && x.fract() == 0.0 { f64::NAN } else { gamma(x + 1.0) }
-}
-
-/// Gammafunksjonen (Lanczos), eksakt for små heltall. Uendelig i polene (0, −1, −2, …) og når
-/// svaret er for stort for et flyttall.
+/// Gammafunksjonen (Lanczos), eksakt for små heltall. Udefinert (NaN) i polene (0, −1, −2, …),
+/// uendelig når svaret er for stort for et flyttall.
 pub fn gamma(x: f64) -> f64 {
+    // Polene i 0, -1, -2, …: refleksjonsformelen ville gitt store, meningsløse tall der.
     if x.fract() == 0.0 && x <= 0.0 {
-        return f64::INFINITY;
+        return f64::NAN;
     }
     if x > 171.624_376_956_302_7 {
         return f64::INFINITY;

@@ -32,7 +32,6 @@ import {
 } from "../state";
 import { colors } from "../theme";
 import { click, picked, pickObject } from "../tools";
-import { setVisibleRange } from "../view";
 import { cameraFor, cameras, HOME, pending, setPending, sizes, viewportOf } from "../viewstate";
 import A11yNavigator from "./A11yNavigator";
 import GraphicsTexts from "./GraphicsTexts";
@@ -142,7 +141,6 @@ export default function GraphicsView(props: { view: ViewId }) {
     revision();
     if (s.width < 1 || s.height < 1) return;
     const next = viewport(cam, s);
-    setVisibleRange([next.xmin, next.xmax]);
     const sequence = ++requested;
     api
       .drawList(props.view, next)

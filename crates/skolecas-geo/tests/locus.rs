@@ -185,3 +185,19 @@ fn the_arguments_are_checked() {
         assert!(c.input(expr).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn a_slow_chain_still_gives_a_whole_curve() {
+    // Hvert punkt koster flere millisekunder. Kurven begrenses av antall utregninger, ikke av
+    // klokka, så den blir ikke borte på en treg maskin.
+    let mut c = Construction::new();
+    input(&mut c, "t = 1");
+    let sums = ["p", "q", "r"];
+    for (i, name) in sums.iter().enumerate() {
+        input(&mut c, &format!("{name} = Sum((t/{})^k/k, k, 1, 10)", i + 5));
+    }
+    let ids = inputs(&mut c, &["P = (t, p + q + r)", "s = GeometriskSted(P, t)"]);
+    let found = points(&c, ids[1]);
+    assert!(found.len() > 70, "{} punkter", found.len());
+    assert!((found[0].x + 5.0).abs() < 1e-9 && (found[found.len() - 1].x - 5.0).abs() < 1e-9);
+}

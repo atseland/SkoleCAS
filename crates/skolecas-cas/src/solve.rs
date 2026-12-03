@@ -1,5 +1,6 @@
 //! Likninger og likningssystemer.
 
+use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
 use num_bigint::BigInt;
@@ -239,33 +240,41 @@ impl Constraint {
     }
 
     pub(crate) fn holds(&self, var: &str, root: &Root) -> bool {
-        let g = self.argument().subs(var, &root.sample());
-        if g == Node::Undefined {
-            return false;
+        self.satisfied(&self.argument().subs(var, &root.sample()), root.exact) == Some(true)
+    }
+
+    /// Holder betingelsen når argumentet har fått verdien `g`? `exact` sier om verdiene som er
+    /// satt inn er eksakte. `None` når verdien ikke kan regnes ut.
+    pub(crate) fn satisfied(&self, g: &Node, exact: bool) -> Option<bool> {
+        if *g == Node::Undefined {
+            return Some(false);
         }
         if g.has_symbols() {
-            return !(matches!(self, Constraint::NonZero(_) | Constraint::Positive(_))
-                && simplify::is_zero(&g));
+            return Some(
+                !(matches!(self, Constraint::NonZero(_) | Constraint::Positive(_))
+                    && simplify::is_zero(g)),
+            );
         }
         if g.any(&|x| *x == Node::Const(Cn::I)) {
             // Numeriske komplekse røtter kan ikke kontrolleres eksakt.
-            return !(matches!(self, Constraint::NonZero(_))
-                && root.exact
-                && simplify::is_zero(&g));
+            return Some(
+                !(matches!(self, Constraint::NonZero(_)) && exact && simplify::is_zero(g)),
+            );
         }
-        let Some(v) = numeric::value(&g) else { return false };
-        let zero = v.abs() < 1e-9 && (!root.exact || simplify::is_zero(&g));
-        match self {
+        let v = numeric::value(g)?;
+        // En liten eksakt verdi er bare null når det kan bevises.
+        let zero = v.abs() < 1e-9 && (!exact || simplify::is_zero(g));
+        Some(match self {
             Constraint::NonZero(_) => !zero,
             Constraint::Positive(_) => v > 0.0 && !zero,
             Constraint::NonNegative(_) => v >= 0.0 || zero,
-        }
+        })
     }
 }
 
 /// Finn definisjonsbetingelsene slik uttrykket er skrevet.
 pub(crate) fn constraints(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
-    let mut add = |e: &Expr, make: fn(Node) -> Constraint| {
+    let add = |out: &mut Vec<Constraint>, e: &Expr, make: fn(Node) -> Constraint| {
         if e.free_symbols().contains(var)
             && let Ok(n) = convert::from_expr(e)
         {
@@ -273,57 +282,38 @@ pub(crate) fn constraints(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
         }
     };
     match expr {
-        Expr::Binary { op: BinaryOp::Div, rhs, .. } => add(rhs, Constraint::NonZero),
+        Expr::Binary { op: BinaryOp::Div, rhs, .. } => add(out, rhs, Constraint::NonZero),
         Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
             if let Ok(x) = convert::from_expr(rhs)
                 && let Some(r) = x.as_num()
             {
                 if r.denom().is_even() {
-                    add(lhs, Constraint::NonNegative);
+                    add(out, lhs, Constraint::NonNegative);
                 }
                 if r.is_negative() {
-                    add(lhs, Constraint::NonZero);
+                    add(out, lhs, Constraint::NonZero);
                 }
             } else if lhs.free_symbols().contains(var) {
                 if rhs.free_symbols().contains(var) {
                     // u^v med variabel i begge er bare definert (sammenhengende) for u > 0.
-                    add(lhs, Constraint::Positive);
+                    add(out, lhs, Constraint::Positive);
                 } else if rhs.free_symbols().is_empty() {
                     // Irrasjonal eksponent: x^π krever x ≥ 0.
-                    add(lhs, Constraint::NonNegative);
+                    add(out, lhs, Constraint::NonNegative);
                 }
             }
         }
-        Expr::Call { name, args } => match (name.as_str(), args.as_slice()) {
-            ("ln" | "lg" | "log10" | "log2" | "log", [a]) => add(a, Constraint::Positive),
-            ("log", [b, a]) => {
-                add(b, Constraint::Positive);
-                add(a, Constraint::Positive);
+        Expr::Call { name, args } if args.iter().any(|a| a.free_symbols().contains(var)) => {
+            let nodes: Result<Vec<Node>> = args.iter().map(convert::from_expr).collect();
+            if let Some(found) = nodes.ok().and_then(|n| condition::function_conditions(name, &n)) {
+                out.extend(found.into_iter().filter(|c| c.argument().depends_on(var)));
             }
-            ("sqrt", [a]) => add(a, Constraint::NonNegative),
-            ("asin" | "acos", [a]) => add(&unit_distance(a), Constraint::NonNegative),
-            ("atanh", [a]) => add(&unit_distance(a), Constraint::Positive),
-            ("acosh", [a]) => {
-                let c = Expr::binary(BinaryOp::Sub, a.clone(), Expr::int(1));
-                add(&c, Constraint::NonNegative);
-            }
-            ("tan", [a]) => {
-                let c = Expr::call("cos", vec![a.clone()]);
-                add(&c, Constraint::NonZero);
-            }
-            _ => {}
-        },
+        }
         _ => {}
     }
     for c in expr.children() {
         constraints(c, var, out);
     }
-}
-
-/// `1 - a²`, som må være ikke-negativ for `asin(a)`.
-fn unit_distance(a: &Expr) -> Expr {
-    let square = Expr::binary(BinaryOp::Pow, a.clone(), Expr::int(2));
-    Expr::binary(BinaryOp::Sub, Expr::int(1), square)
 }
 
 /// Stemmer kandidaten i likningen `f = 0`?
@@ -959,7 +949,33 @@ fn angle_range(name: &str, c: &Node) -> [Constraint; 2] {
     }
 }
 
-/// Generell løsning av en trigonometrisk grunnlikning, med heltallsparameter `n`.
+/// Internt navn på heltallsparameteren mens likningen løses.
+const PARAMETER: &str = "\u{4}n";
+
+/// Navnene heltallsparameteren kan få, i prioritert rekkefølge.
+pub(crate) const PARAMETER_NAMES: [&str; 8] = ["n", "k", "m", "j", "h", "p", "q", "r"];
+
+/// Gi heltallsparameteren et navn som ikke står i likningen.
+fn name_parameter(roots: &mut Roots, taken: &BTreeSet<String>) {
+    let free = PARAMETER_NAMES.iter().map(|n| (*n).to_owned());
+    let numbered = (1..).map(|i| format!("n_{i}"));
+    let Some(name) = free.chain(numbered).find(|n| !taken.contains(n)) else { return };
+    for root in &mut roots.list {
+        if root.param.as_deref() == Some(PARAMETER) {
+            let to = node::sym(&name);
+            root.value = root.value.subs(PARAMETER, &to);
+            for c in &mut root.conditions {
+                *c = c.subs(PARAMETER, &to);
+            }
+            for input in &mut root.inputs {
+                *input = input.subs(PARAMETER, &to);
+            }
+            root.param = Some(name.clone());
+        }
+    }
+}
+
+/// Generell løsning av en trigonometrisk grunnlikning, med en heltallsparameter.
 fn periodic(
     name: &str,
     w: &Node,
@@ -968,7 +984,8 @@ fn periodic(
     domain: Domain,
     depth: u32,
 ) -> Result<Roots> {
-    let param = if var == "n" || w.depends_on("n") || c.depends_on("n") { "k" } else { "n" };
+    // Et internt navn her; [`name_parameter`] velger et ledig navn når hele likningen er kjent.
+    let param = PARAMETER;
     let n = node::sym(param);
     let turn = node::mul(vec![node::n(2), node::pi(), n.clone()]);
     let half = node::mul(vec![node::pi(), n]);
@@ -1126,7 +1143,8 @@ fn quadratic(a: &Node, b: &Node, c: &Node, domain: Domain) -> Result<Vec<Root>> 
 
 fn sort_roots(list: &mut Vec<Root>) {
     let key = |r: &Root| numeric::value(&r.sample()).unwrap_or(f64::INFINITY);
-    list.sort_by(|a, b| key(a).total_cmp(&key(b)));
+    let plain = |r: &Root| r.param.is_none().then_some(&r.value).cloned();
+    list.sort_by(|a, b| compare_values((plain(a).as_ref(), key(a)), (plain(b).as_ref(), key(b))));
     let mut out: Vec<Root> = Vec::new();
     for r in list.drain(..) {
         let k = key(&r);
@@ -1135,7 +1153,7 @@ fn sort_roots(list: &mut Vec<Root>) {
                 || (o.param.is_none()
                     && r.param.is_none()
                     && k.is_finite()
-                    && (key(o) - k).abs() <= 1e-10 * k.abs().max(1.0))
+                    && same_value((&o.value, key(o), o.exact), (&r.value, k, r.exact)))
         };
         let within = |a: &Root, b: &Root| a.conditions.iter().all(|c| b.conditions.contains(c));
         // Av to like verdier beholdes den med færrest betingelser; ulike betingelser beholdes.
@@ -1148,6 +1166,50 @@ fn sort_roots(list: &mut Vec<Root>) {
         }
     }
     *list = out;
+}
+
+/// Rekkefølgen på tallinja. Flyttall skiller ikke alltid to eksakte tall som ligger tett, så da
+/// avgjør fortegnet til differansen.
+pub(crate) fn compare_values(a: (Option<&Node>, f64), b: (Option<&Node>, f64)) -> Ordering {
+    let rough = a.1.total_cmp(&b.1);
+    let (Some(p), Some(q)) = (a.0, b.0) else { return rough };
+    if p == q || (a.1 - b.1).abs() > 1e-10 * a.1.abs().max(1.0) {
+        return rough;
+    }
+    match sign(&node::sub(p.clone(), q.clone())) {
+        Some(s) => s.cmp(&0),
+        None => rough,
+    }
+}
+
+/// Er to endelige verdier samme tall? To eksakte verdier slås bare sammen når forenklingen eller
+/// utregning med høy presisjon viser at de er like; toleransen gjelder tilnærminger.
+pub(crate) fn same_value(a: (&Node, f64, bool), b: (&Node, f64, bool)) -> bool {
+    let ((p, x, p_exact), (q, y, q_exact)) = (a, b);
+    if p == q {
+        return true;
+    }
+    if (x - y).abs() > 1e-10 * x.abs().max(1.0) {
+        return false;
+    }
+    if !(p_exact && q_exact) {
+        return true;
+    }
+    let difference = node::sub(p.clone(), q.clone());
+    if simplify::is_zero(&difference) {
+        return true;
+    }
+    if simplify::simplify(&difference).is_ok_and(|d| d.as_num().is_some()) {
+        return false;
+    }
+    match (precise::evaluate(p), precise::evaluate(q)) {
+        (Some(a), Some(b)) => {
+            let scale = a.abs().max(BigRational::one());
+            (a - b).abs() <= scale / BigRational::from_integer(BigInt::one() << 300)
+        }
+        // Logaritmer og vinkler: bare verdier flyttall ikke kan skille, regnes som samme tall.
+        _ => (x - y).abs() <= 4.0 * f64::EPSILON * x.abs(),
+    }
 }
 
 /// Poler og kanter av definisjonsmengden: nullpunktene til betingelsene.
@@ -1389,6 +1451,8 @@ fn positive_bases(f: &Node, var: &str, out: &mut Vec<Constraint>) {
 /// Alt om en likning før kandidatene er kontrollert.
 struct Prepared {
     f: Node,
+    /// Navnene som står i likningen, og den ukjente.
+    taken: BTreeSet<String>,
     conditions: Vec<Constraint>,
     guards: Vec<Constraint>,
 }
@@ -1414,7 +1478,9 @@ impl Prepared {
             constraints(expr, p, &mut guards);
         }
         guards.retain(|c| !c.argument().depends_on(var));
-        Ok(Prepared { f, conditions, guards })
+        let mut taken = expr.free_symbols();
+        taken.insert(var.to_owned());
+        Ok(Prepared { f, taken, conditions, guards })
     }
 
     fn test<'a>(&'a self, var: &'a str) -> Test<'a> {
@@ -1430,7 +1496,10 @@ impl Prepared {
     fn candidates(&self, var: &str, domain: Domain) -> Result<(Roots, bool)> {
         let prepared = double_angles(&prepare(&self.f, var));
         match zeros(&prepared, var, domain, 0) {
-            Ok(r) => Ok((r, false)),
+            Ok(mut r) => {
+                name_parameter(&mut r, &self.taken);
+                Ok((r, false))
+            }
             // Et numerisk søk finner bare reelle røtter.
             Err(CasError::CannotSolve | CasError::TooLarge)
                 if domain == Domain::Real && !crate::budget::exhausted() =>
@@ -2143,20 +2212,8 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
     let mut out = Vec::new();
     for (assignment, exact) in solutions {
         let apply = |f: &Node| assignment.iter().fold(f.clone(), |acc, (v, x)| acc.subs(v, x));
-        let defined = conditions.iter().all(|c| {
-            let g = apply(c.argument());
-            if g == Node::Undefined {
-                return false;
-            }
-            let Some(v) = (!g.has_symbols()).then(|| numeric::value(&g)).flatten() else {
-                return true;
-            };
-            match c {
-                Constraint::NonZero(_) => v.abs() > 1e-9,
-                Constraint::Positive(_) => v > 0.0,
-                Constraint::NonNegative(_) => v > -1e-9,
-            }
-        });
+        let defined =
+            conditions.iter().all(|c| c.satisfied(&apply(c.argument()), exact) != Some(false));
         if !defined {
             continue;
         }

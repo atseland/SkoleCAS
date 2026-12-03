@@ -141,7 +141,7 @@ pub(crate) fn fit(model: Model, args: &[Expr]) -> Result<Fit, String> {
 fn tidy(expr: &Expr) -> Result<Expr, String> {
     Ok(match expr {
         Expr::Number(Number::Decimal { value, .. }) => symbolic::number(*value)?,
-        other => symbolic::map_children(other, &mut |e| tidy(e))?,
+        other => other.try_map_children(tidy)?,
     })
 }
 
@@ -158,14 +158,10 @@ pub(crate) fn r_squared(points: &[Expr], body: &Expr, var: &str) -> Result<f64, 
     if points.is_empty() {
         return Err("Listen er tom.".to_owned());
     }
-    let ys: Vec<f64> = points.iter().map(|p| p.1).collect();
-    let mean = skolecas_num::mean(&ys).unwrap_or(f64::NAN);
     let predicted = |x: f64| {
         eval_f64(body, &BindVar { name: var, value: x, parent: &EmptyEnv }).unwrap_or(f64::NAN)
     };
-    let residual: f64 = points.iter().map(|p| (p.1 - predicted(p.0)).powi(2)).sum();
-    let total: f64 = ys.iter().map(|y| (y - mean).powi(2)).sum();
-    Ok(1.0 - residual / total)
+    Ok(skolecas_num::r_squared(&points, predicted))
 }
 
 impl crate::Construction {

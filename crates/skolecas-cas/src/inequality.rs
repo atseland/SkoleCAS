@@ -1,12 +1,13 @@
 //! Ulikheter i én variabel, løst med fortegnsskjema.
 
+use std::cmp::Ordering;
+
 use skolecas_expr::{BinaryOp, Constant, Expr, RelOp};
 
 use crate::convert;
 use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
-use crate::simplify;
 use crate::solve::{self, Constraint, Domain, Solution};
 
 /// Et endepunkt: `node` er `None` for uendelig.
@@ -30,53 +31,65 @@ struct Piece {
     high: End,
 }
 
-fn same(a: f64, b: f64) -> bool {
-    a == b || (a.is_finite() && b.is_finite() && (a - b).abs() <= 1e-10 * a.abs().max(1.0))
+/// Er to endepunkter (eller delepunkter) samme tall?
+fn same(a: &End, b: &End) -> bool {
+    match (&a.node, &b.node) {
+        (Some(p), Some(q)) => solve::same_value((p, a.value, a.exact), (q, b.value, b.exact)),
+        _ => a.value == b.value,
+    }
+}
+
+/// Rekkefølgen på tallinja. Flyttall skiller ikke alltid to eksakte tall som ligger tett.
+fn order(a: &End, b: &End) -> Ordering {
+    solve::compare_values((a.node.as_ref(), a.value), (b.node.as_ref(), b.value))
+}
+
+fn before(a: &End, b: &End) -> bool {
+    order(a, b) == Ordering::Less
 }
 
 fn intersect(a: &[Piece], b: &[Piece]) -> Vec<Piece> {
     let mut out = Vec::new();
     for x in a {
         for y in b {
-            let low = if same(x.low.value, y.low.value) {
+            let low = if same(&x.low, &y.low) {
                 let mut e = x.low.clone();
                 e.closed = x.low.closed && y.low.closed;
                 e
-            } else if x.low.value > y.low.value {
+            } else if before(&y.low, &x.low) {
                 x.low.clone()
             } else {
                 y.low.clone()
             };
-            let high = if same(x.high.value, y.high.value) {
+            let high = if same(&x.high, &y.high) {
                 let mut e = x.high.clone();
                 e.closed = x.high.closed && y.high.closed;
                 e
-            } else if x.high.value < y.high.value {
+            } else if before(&x.high, &y.high) {
                 x.high.clone()
             } else {
                 y.high.clone()
             };
-            let point = same(low.value, high.value);
-            if (point && low.closed && high.closed) || (!point && low.value < high.value) {
+            let point = same(&low, &high);
+            if (point && low.closed && high.closed) || (!point && before(&low, &high)) {
                 out.push(Piece { low, high });
             }
         }
     }
-    out.sort_by(|a, b| a.low.value.total_cmp(&b.low.value));
+    out.sort_by(|a, b| order(&a.low, &b.low));
     out
 }
 
 fn union(mut pieces: Vec<Piece>) -> Vec<Piece> {
-    pieces
-        .sort_by(|a, b| a.low.value.total_cmp(&b.low.value).then(b.low.closed.cmp(&a.low.closed)));
+    pieces.sort_by(|a, b| order(&a.low, &b.low).then(b.low.closed.cmp(&a.low.closed)));
     let mut out: Vec<Piece> = Vec::new();
     for p in pieces {
         if let Some(last) = out.last_mut() {
-            let touching = same(p.low.value, last.high.value) && (p.low.closed || last.high.closed);
-            if touching || p.low.value < last.high.value && !same(p.low.value, last.high.value) {
-                if same(p.high.value, last.high.value) {
+            let touching = same(&p.low, &last.high) && (p.low.closed || last.high.closed);
+            if touching || before(&p.low, &last.high) && !same(&p.low, &last.high) {
+                if same(&p.high, &last.high) {
                     last.high.closed |= p.high.closed;
-                } else if p.high.value > last.high.value {
+                } else if before(&last.high, &p.high) {
                     last.high = p.high;
                 }
                 continue;
@@ -154,7 +167,10 @@ fn collect(
         let Some(value) = numeric::value(&r.value) else { continue };
         // Falske røtter (etter kvadrering o.l.) er bare vanlige delepunkter.
         let zero = zero && (!r.needs_check() || solve::satisfies(f, var, &r));
-        match points.iter_mut().find(|p| same(p.value, value)) {
+        let found = points
+            .iter_mut()
+            .find(|p| solve::same_value((&p.node, p.value, p.exact), (&r.value, value, r.exact)));
+        match found {
             Some(p) => p.zero |= zero,
             None => points.push(Critical { node: r.value, value, exact: r.exact, zero }),
         }
@@ -185,6 +201,12 @@ fn between(
             .map(|t| a + (b - a) * t)
             .collect(),
     };
+    // Delepunkter som er (nesten) samme flyttall, har ingen prøvepunkter mellom seg.
+    let inside = |x: &f64| a.is_none_or(|a| *x > a) && b.is_none_or(|b| *x < b);
+    let samples: Vec<f64> = samples.into_iter().filter(inside).collect();
+    if samples.is_empty() {
+        return Err(CasError::CannotSolve);
+    }
     let mut verdict = None;
     let mut equal = false;
     let mut undefined = 0;
@@ -294,7 +316,8 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     for c in &conditions {
         collect(&mut points, c.argument(), var, false, &[])?;
     }
-    points.sort_by(|a, b| a.value.total_cmp(&b.value));
+    points
+        .sort_by(|a, b| solve::compare_values((Some(&a.node), a.value), (Some(&b.node), b.value)));
     let l = Fun::new(&left, var)?;
     let r = Fun::new(&right, var)?;
     let domain = conditions
@@ -349,17 +372,7 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
 }
 
 fn holds(c: &Constraint, var: &str, p: &Critical) -> bool {
-    let g = c.argument().subs(var, &p.node);
-    if g == Node::Undefined {
-        return false;
-    }
-    let Some(v) = numeric::value(&g) else { return false };
-    let zero = v.abs() < 1e-9 && (!p.exact || simplify::is_zero(&g));
-    match c {
-        Constraint::NonZero(_) => !zero,
-        Constraint::Positive(_) => v > 0.0 && !zero,
-        Constraint::NonNegative(_) => v >= 0.0 || zero,
-    }
+    c.satisfied(&c.argument().subs(var, &p.node), p.exact) == Some(true)
 }
 
 fn set(expr: &Expr, var: &str) -> Result<Vec<Piece>> {
@@ -425,7 +438,7 @@ pub(crate) fn solve_inequality(expr: &Expr, var: &str) -> Result<Vec<Solution>> 
             if p.low.node.is_none() && p.high.node.is_none() {
                 return Ok(Solution::All { vars: vec![var.to_owned()] });
             }
-            if p.low.node.is_some() && p.high.node.is_some() && same(p.low.value, p.high.value) {
+            if p.low.node.is_some() && p.high.node.is_some() && same(&p.low, &p.high) {
                 return Ok(Solution::Values {
                     values: vec![(var.to_owned(), end_expr(&p.low)?)],
                     exact: p.low.exact,

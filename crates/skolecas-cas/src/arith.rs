@@ -61,6 +61,12 @@ pub(crate) fn rational_sqrt(r: &BigRational) -> Option<BigRational> {
     Some(BigRational::new(exact_root(r.numer(), 2)?, exact_root(r.denom(), 2)?))
 }
 
+/// Meld forbruket i prøvedivisjonen, i bolker. Når budsjettet er brukt opp, forkaster
+/// [`crate::budget::run`] hele resultatet, så et avbrutt svar slipper aldri ut.
+fn out_of_budget(p: u64, rest: &BigInt) -> bool {
+    p % 128 == 127 && crate::budget::charge(8 * (1 + rest.bits() / 64))
+}
+
 /// Skriv `n^(1/q)` som `utenfor * innenfor^(1/indeks)` for `n > 0` og `q >= 2`.
 pub(crate) fn extract_root(n: &BigInt, q: u32) -> (BigInt, BigInt, u32) {
     let mut rest = n.clone();
@@ -68,6 +74,9 @@ pub(crate) fn extract_root(n: &BigInt, q: u32) -> (BigInt, BigInt, u32) {
     let mut inside = BigInt::one();
     let mut p: u64 = 2;
     while p <= TRIAL_LIMIT {
+        if out_of_budget(p, &rest) {
+            break;
+        }
         let bp = BigInt::from(p);
         if num_traits::pow(bp.clone(), q as usize) > rest {
             break;
@@ -111,6 +120,9 @@ pub(crate) fn factor_integer(n: &BigInt) -> Vec<(BigInt, u32)> {
     }
     let mut p: u64 = 2;
     while p <= TRIAL_LIMIT {
+        if out_of_budget(p, &rest) {
+            return out;
+        }
         let bp = BigInt::from(p);
         if &bp * &bp > rest {
             break;

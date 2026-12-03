@@ -218,6 +218,10 @@ pub struct ObjectDto {
     /// Objektet etterlater et spor.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trace: bool,
+    // --- grafsøk ---
+    /// Punktet er funnet ved et numerisk søk i dette intervallet; det kan finnes flere utenfor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub searched: Option<(f64, f64)>,
 }
 
 /// Endringer av et objekt. Felter som mangler, beholdes.
@@ -321,6 +325,20 @@ pub struct SuggestionDto {
     /// `false` så lenge ingen motor kan utføre forslaget.
     pub available: bool,
 }
+
+// --- grafsøk ---
+/// Utfallet av et forslag på en graf.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestionResult {
+    /// Antall nye punkter.
+    pub created: usize,
+    /// Antall løsninger, også dem som fantes som punkter fra før.
+    pub found: usize,
+    /// Intervallet det er søkt numerisk i, når det kan finnes flere løsninger utenfor.
+    pub searched: Option<(f64, f64)>,
+}
+// --- /grafsøk ---
 
 /// Et klikk i en visning med et verktøy valgt.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

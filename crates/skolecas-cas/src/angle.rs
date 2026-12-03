@@ -22,7 +22,7 @@ pub(crate) const INTEGER: &str = "Heltall";
 /// Merket for vinkler i grader.
 pub(crate) const DEGREES: &str = "Grader";
 
-const PERIODIC_NAMES: [&str; 5] = ["k", "n", "m", "j", "h"];
+const PERIODIC_NAMES: [&str; 8] = ["k", "n", "m", "j", "h", "p", "q", "r"];
 const TRIG: [&str; 6] = ["sin", "cos", "tan", "cot", "sec", "csc"];
 const INVERSE: [&str; 5] = ["asin", "acos", "atan", "acot", "atan2"];
 
@@ -54,7 +54,7 @@ pub(crate) fn mark_periodic(solutions: &mut [Solution], question: &Expr, vars: &
             .collect();
         let mut new = new.into_iter();
         let (Some(old), None) = (new.next(), new.next()) else { continue };
-        if old != "n" && old != "k" {
+        if !crate::solve::PARAMETER_NAMES.contains(&old.as_str()) && !old.starts_with("n_") {
             continue;
         }
         for (_, e) in values.iter_mut() {

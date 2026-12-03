@@ -158,7 +158,7 @@ vanlige reglene brukes der. Dermed:
 
 Målefunksjoner i tall (`2*Avstand((0, 0), A)`) tar de samme argumentene, men ikke inne i
 funksjoner, der kladden måtte bygges for hver `x`. Kladden koster en kopi av objekttabellen per
-utregning av et slikt objekt.
+utregning av et slikt objekt; navnetabellen deles, og de midlertidige navnene står ved siden av.
 
 
 ## Lister, vektorregning og regresjon
@@ -198,7 +198,10 @@ så lagring, angring og navnebytte følger med.
 - **Geometrisk sted** (`Definition::Locus`, `skolecas_geo::locus`) regnes ut av geometrikjernen og
   lagres som polylinjer i verdien. Samplingen skjer i en kladd med bare det punktet bygger på, med
   grafsøkenes deling slått av. Kurven huskes til noe den bygger på endres (driverens egen verdi teller
-  ikke). Under en bevegelse samples den grovt og står i `pending`; slippet gir den fine kurven.
+  ikke). Under en bevegelse samples den grovt og står i `pending`; slippet gir den fine kurven. Den
+  fine kurven begrenses av antall utregninger (færre når kjeden går gjennom den symbolske motoren),
+  ikke av klokka, så den avhenger bare av innholdet. Tidsgrensen er en nødbrems som forkaster hele
+  kurven; den prøves én gang til, og deretter står stedet udefinert til noe det bygger på endres.
 - **Spor** er en egenskap (`Look::trace`, angres og lagres), mens selve sporet ligger i
   `Session` (`skolecas-api/src/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
   ikke av tegningen, og lagres bare med «behold i fila».
@@ -273,3 +276,11 @@ så lagring, angring og navnebytte følger med.
   vindu er borte), så `quit_macos.rs` gir app-delegaten `applicationShouldTerminate:`, med samme
   beslutning.
 
+## Søk på grafer
+
+- `Nullpunkt(f)`, `Ekstremalpunkt(f)`, `Skjæring(f, g)` og forslagsknappene gjelder **hele
+  tallinja** (`skolecas_geo::search`): polynomer løses direkte, ellers spørres den symbolske motoren.
+  Kan ingen av dem stå for alle løsningene (uendelig mange, uløst), søkes det numerisk i
+  `[-20, 20]`, og punktene merkes (`ObjectDto::searched`).
+- Et slikt punkt lagres uten intervall (`Nullpunkt(f, 2)`). Eldre filer lagrer intervallet
+  (`Nullpunkt(f, 1, -20, 20)`); det filtrerer fortsatt, så numrene deres betyr det samme.

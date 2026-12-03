@@ -92,6 +92,9 @@ fn bound(e: &Expr, var: &str) -> Result<Bound> {
     }
     match n.as_num().filter(|r| r.is_integer()).and_then(|r| r.numer().to_i64()) {
         Some(k) if k.unsigned_abs() <= 1_000_000_000_000 => Ok(Bound::Whole(k)),
+        _ if n.as_num().is_some_and(BigRational::is_integer) => {
+            invalid("Grensene kan høyst være 10^12 i tallverdi.")
+        }
         _ => invalid("Grensene må være hele tall."),
     }
 }

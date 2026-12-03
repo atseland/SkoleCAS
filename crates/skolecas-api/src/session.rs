@@ -8,7 +8,7 @@ use skolecas_doc::Document;
 use skolecas_expr::{Expr, Span};
 use skolecas_geo::{
     Construction, DeferPolicy, GeoError, ObjectId, Point2, SliderSpec, Suggestion, Tool,
-    ToolOutcome, ToolSession,
+    ToolOutcome, ToolSession, WHOLE_LINE,
 };
 
 use crate::Cas;
@@ -18,8 +18,8 @@ use crate::perf::DrawCache;
 use crate::settings::{self, DocSettings};
 use crate::{
     CasMode, CasResult, CasRowDto, DocumentState, DrawList, Engines, ErrorDto, InputResult,
-    ObjectDto, ObjectPatch, PickDto, SuggestionDto, ToolClick, ToolResult, ToolStatus, Viewport,
-    document, draw, grid, object,
+    ObjectDto, ObjectPatch, PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult,
+    ToolStatus, Viewport, document, draw, grid, object,
 };
 
 /// Hvor nær pekeren må være et objekt, i piksler.
@@ -582,23 +582,25 @@ impl Session {
             .collect()
     }
 
-    /// Lag punktene et forslag gir i `[from, to]`. Gir antall nye punkter.
-    pub fn apply_suggestion(
-        &mut self,
-        id: u64,
-        key: &str,
-        from: f64,
-        to: f64,
-    ) -> Result<usize, String> {
+    /// Lag punktene et forslag gir; søket er det samme som den tilsvarende kommandoen gjør.
+    pub fn apply_suggestion(&mut self, id: u64, key: &str) -> Result<SuggestionResult, String> {
         self.end_gesture();
         let (suggestion, _) = SUGGESTIONS
             .iter()
             .find(|(_, k)| *k == key)
             .ok_or_else(|| format!("ukjent forslag «{key}»"))?;
-        self.construction
-            .apply_suggestion(ObjectId(id), *suggestion, from, to)
-            .map(|created| created.len())
-            .map_err(|e| e.to_string())
+        let id = ObjectId(id);
+        let (from, to) = WHOLE_LINE;
+        let created = self
+            .construction
+            .apply_suggestion(id, *suggestion, from, to)
+            .map_err(|e| e.to_string())?
+            .len();
+        Ok(SuggestionResult {
+            created,
+            found: self.construction.suggestion_count(id, *suggestion),
+            searched: self.construction.suggestion_limit(id, *suggestion),
+        })
     }
 
     // ---- Verktøy ------------------------------------------------------------------------------

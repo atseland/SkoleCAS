@@ -68,6 +68,17 @@ pub struct Look {
     pub color_rule: Option<crate::ColorRule>,
 }
 
+impl Look {
+    /// Uttrykkene utseendet regnes ut av: vilkåret og fargekanalene.
+    pub(crate) fn expressions(&self) -> impl Iterator<Item = &Expr> {
+        self.condition.iter().chain(self.color_rule.iter().flat_map(|r| r.channels()))
+    }
+
+    pub(crate) fn expressions_mut(&mut self) -> impl Iterator<Item = &mut Expr> {
+        self.condition.iter_mut().chain(self.color_rule.iter_mut().flat_map(|r| r.channels_mut()))
+    }
+}
+
 /// Hvilke nye objekter som får etikett.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

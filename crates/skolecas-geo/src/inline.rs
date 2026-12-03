@@ -123,7 +123,7 @@ pub(crate) fn add_temporary(
         derived: None,
         named: false,
     };
-    Arc::make_mut(&mut scratch.names).insert(name.clone(), id);
+    scratch.temporary_names.insert(name.clone(), id);
     scratch.objects.insert(id, Arc::new(object));
     scratch.refresh(id);
     Ok(name)
@@ -216,6 +216,16 @@ pub(crate) fn check(state: &State, def: &InlineDef) -> Result<Checked, GeoError>
     Ok(Checked { kind: analysis.kind, parents: real_parents(state, &scratch, &analysis.parents) })
 }
 
+/// [`crate::graph::limited_search`] for en kommando med skrevne argumenter.
+pub(crate) fn limited_search(state: &State, def: &InlineDef) -> Option<(f64, f64)> {
+    // Bare søk på grafer; kladden koster en kopi av tilstanden.
+    if !matches!(def.tag.as_str(), "Root" | "Extremum" | "GraphIntersection") {
+        return None;
+    }
+    let (scratch, plain) = build(state, def).ok()?;
+    crate::graph::limited_search(&scratch, &plain)
+}
+
 pub(crate) fn evaluate(state: &State, def: &InlineDef) -> Option<GeoValue> {
     let (mut scratch, plain) = build(state, def).ok()?;
     let name = add_temporary(&mut scratch, plain).ok()?;
@@ -258,4 +268,24 @@ pub(crate) fn dragged(state: &State, def: &InlineDef, target: Point2) -> Option<
     let mut args = def.arguments().to_vec();
     *args.get_mut(1)? = literal(param).ok()?;
     Some(InlineDef::new(&def.tag, args))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Construction;
+
+    /// En kladd for skrevne argumenter kopierer ikke navnetabellen (den vokser med konstruksjonen,
+    /// og hvert skrevet argument lager en kladd ved hver omregning).
+    #[test]
+    fn a_scratch_shares_the_name_table() {
+        let mut c = Construction::new();
+        let a = c.parse("A = (0, 0)").unwrap();
+        c.input(a).unwrap();
+        let mut scratch = c.state.clone();
+        let written = c.parse("(A + (1, 2))").unwrap();
+        let (name, _) = materialize(&mut scratch, &written).unwrap();
+        assert!(Arc::ptr_eq(&scratch.names, &c.state.names));
+        assert!(scratch.by_name(&name).unwrap().value.as_point().is_some());
+    }
 }

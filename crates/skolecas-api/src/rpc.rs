@@ -132,8 +132,6 @@ struct View {
 struct Suggest {
     id: u64,
     key: String,
-    from: f64,
-    to: f64,
 }
 
 #[derive(Deserialize)]
@@ -229,7 +227,7 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         "suggestions" => reply(host.session.suggestions(arguments::<Id>(args)?.id)),
         "apply_suggestion" => {
             let a: Suggest = arguments(args)?;
-            reply(host.session.apply_suggestion(a.id, &a.key, a.from, a.to)?)
+            reply(host.session.apply_suggestion(a.id, &a.key)?)
         }
         "undo" => reply(host.session.undo()),
         "redo" => reply(host.session.redo()),

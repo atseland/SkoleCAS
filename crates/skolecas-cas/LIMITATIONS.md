@@ -18,6 +18,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Løs(A x = b, x)` der `A` er singulær og systemet har uendelig mange løsninger | Matriselikningen har ingen entydig løsning. `Løs([[…]])` med totalmatrisen viser dem. Matriser kan høyst være 20×20. |
 | `Taylor(ln(x), x, 0, 3)`, `Taylor(sqrt(x), x, 0, 1)`, `Taylor(abs(x), x, 0, 1)`, `Taylor(sin(x)/x, x, 0, 2)`, funksjoner med sprang | Funksjonen må være definert og deriverbar i en omegn av utviklingspunktet, kontrollert på uttrykket slik det er skrevet (også hevbare hull avvises). Orden høyst 20. |
 | Ulikheter med `floor`, `ceil`, `round`, `sign`, `mod`, `If` | Løsningsmengden har sprang som ikke finnes av fortegnsskjemaet. |
+| `Løs((x - 10^20)(x - 10^20 - 1) < 0)` | Delepunktene er samme flyttall, så fortegnet mellom dem kan ikke etterprøves. Likningen løses eksakt. |
 | `Løs(floor(x) = 2)` | Hele intervaller er løsninger. |
 | `Løs(sqrt(sin(x)) = a, x)`, `Løs(floor(x) = a, x)` og andre parameterlikninger der betingelsene ikke kan stilles opp eller ikke består kontrollen | Et svar uten riktige betingelser ville vært galt for noen parameterverdier. |
 | `Løs(x^2 = a, x, a > 1)` og andre antakelser enn fortegn (`> 0`, `>= 0`, `< 0`, `<= 0`, `!= 0`), antakelser på systemer og ulikheter, `Løs(sin(x) = 0, x, x > 0)` | Antakelsen kan ikke brukes. |
@@ -31,10 +32,14 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Grense(x sin(x), inf)`, `Grense(sin(2πx), inf)` | Ingen grense. |
 | `Grense((cos x)^(1/x^2), 0)` (sann verdi `e^(-1/2)`) | Utslokning i flyttall; symbolsk metode for `1^∞` mangler. |
 | `Grense((2^x + 3^x)^(1/x), inf)` (sann verdi 3) | Overløp før verdiene har stabilisert seg. |
-| Sakte konvergerende grenser og sakte divergens som ingen symbolsk regel dekker | Det numeriske anslaget krever tydelig konvergens. |
+| `Grense(sin(ln(x))/10^6, inf)`, `Grense(ln(x) - x^(1/20) + sin(x), inf)` og andre sakte forløp som vekstrangeringen ikke dekker | Mot `±∞` rangeres logaritmer, potenser og eksponentialfunksjoner symbolsk. Ellers må stikkprøvene vise tydelig konvergens (relativt til størrelsen på verdiene), og for sakte forløp må prøver helt ut til `10^200` stemme. |
+| `Grense(1/sqrt(x), x, -inf)`, `Grense(asin(x), inf)` | Funksjonen er ikke definert når variabelen går den veien. |
 | Faktorisering av heltall over 200 biter, eller med to svært store primfaktorer | Et sammensatt tall skal aldri vises som primfaktor. |
 | `Numerisk(1 - cos(10^-9))` | Leddene nuller ut hverandre; bare uttrykk med tall, røtter, π og e regnes med høy presisjon. |
 | `Numerisk(10^400)`, `Numerisk(1/10^400)` | Utenfor flyttallenes område. |
+| `Numerisk(sin(10^23))`, `Numerisk(sin(10^6 π + 1/3))` | Argumentet til en trigonometrisk funksjon er over `10^6` og ikke et eksakt flyttall, så desimalene ville vært meningsløse. `abs` av slike står uregnet. |
+| `Faktoriser(x^105 - 1)` | Faktorisering stopper ved grad 100. |
+| `Deriver(f, x, 25)`, `Sum(k, k, 1, 10^13)` | Høyst orden 20, og summegrenser høyst `10^12` i tallverdi. |
 | Uttrykk dypere enn 600 nivåer eller med over 20 000 noder | Vakt mot stakkoverløp. |
 | Beregninger over arbeidsbudsjettet (ca. 4 s), f.eks. `Utvid((x+y+z+w)^100)` | Vakt mot heng og minnebruk. Tunge oppgaver nær grensen (`Løs((x+1)^100 = 2)`) kan gå på en rask maskin og avvises på en treg eller i debug-bygg. |
 | Polynomlikninger av høy grad uten kjent metode, der røttene ikke kan bevises eksakt og det numeriske søket heller ikke finner noen | Hver numerisk polynomrot (opp til grad 40) må gi eksakt fortegnsskifte, og antallet må stemme med Sturms setning. |
@@ -43,6 +48,8 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Tangent` i et punkt der det opprinnelige uttrykket ikke er definert (`Tangent(2, (x^2-4)/(x-2))`) | Det finnes ingen tangent der. |
 | Bestemte integraler der integranden er udefinert i en del av intervallet | Integralet finnes ikke selv om en antiderivert kan settes inn i endepunktene. |
 | Sterkt svingende numeriske integraler som ikke konvergerer | Kvadraturen krever relativ feil under `1e-8`. |
+| `Integral(e^(-x^2), x, -inf, inf)` | Integraler over uendelige intervaller finnes bare gjennom en antiderivert med eksakte grenser; numerisk integrasjon støtter dem ikke. Bare når antideriverten går mot `±∞`, meldes integralet som divergent. |
+| `Integral(e^(-10^6 (x - 7.123456)^2 + sin(x)/10^9), x, -900, 1000)` | De stasjonære punktene kan ikke finnes, og oppdelingene ser bare null: en smal topp kunne blitt oversett. |
 
 ## Differensiallikninger (`LøsODE`)
 
@@ -100,15 +107,24 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   Ekstremalpunkter i endepunktet av definisjonsmengden tas ikke med.
 * **`Numerisk` med delvis utslokning** viser færre sifre enn bedt om (`Numerisk(1 - cos(0.0001))`
   gir `0.000000005`).
-* **Numeriske grenser** (6 sifre) er anslag fra stikkprøver, ikke bevis. En funksjon som først
-  endrer seg langt ute (f.eks. et ledd som `x/10^12`) kan lure anslaget.
-* **Numerisk integrasjon** kan overse en svært smal topp langt fra 0 og fra tierpotensene.
+* **Numeriske grenser** (6 sifre) er anslag fra stikkprøver, ikke bevis, også når svaret er `∞`
+  eller `-∞`. En funksjon som først endrer seg langt ute (f.eks. et ledd som `x/10^12`) kan lure
+  anslaget.
+* **Numerisk integrasjon** deler tett rundt endepunktene og nullpunktene til den deriverte. Når
+  de ikke kan finnes (også med `abs`, `min`, `max` og funksjoner med sprang), må to ulike
+  oppdelinger være enige; en smal topp i en integrand som også har annet innhold, kan da bli
+  oversett begge ganger.
 
 ## Definisjonsmengder
 
 * `Forenkle` utvider av og til definisjonsmengden, som i andre CAS: `x/x → 1`,
-  `sqrt(x)^2 → x`, `e^(ln x) → x`. Likningsløser, ulikheter og bestemte integraler bruker
-  betingelsene fra det opprinnelige uttrykket.
+  `sqrt(x)^2 → x`, `e^(ln x) → x`. Likningsløser, ulikheter, grenser mot `±∞` og bestemte
+  integraler bruker betingelsene fra det opprinnelige uttrykket (én tabell for alle funksjoner,
+  også `cot`, `sec`, `csc` og `root(x, n)`).
+* `nCr(n, k)` og `nPr(n, k)` er definert for hele tall med `n ≥ 0` (og er `0` når `k < 0` eller
+  `k > n`), likt i `Forenkle` og i `eval_f64`. Utenfor står de uregnet, i flyttall `NaN`. Mer enn
+  1000 faktorer regnes ikke ut.
+* Heltallsparameteren i periodiske løsninger får et navn som ikke står i likningen.
 * `Løs` kan svare «alle reelle tall» for identiteter; det betyr alle tall der uttrykket er
   definert.
 * `Løs` av én likning med parametre gir betingede svar: `Løs(sqrt(x) = a, x)` gir
@@ -152,7 +168,8 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   variabel).
 * I appen setter geometrilaget inn dokumentets definisjoner før motoren får uttrykket: en
   definert løpevariabel i `Produkt`/`PartialFractions` kan komme i veien.
-* Antiderivasjon mangler bl.a. `sqrt(x^2+1)`, `sin(ln x)` og `x·|x|`.
+* Antiderivasjon mangler bl.a. `sqrt(x^2+1)`, `sqrt(1-x^2)`, `sin(ln x)`, `x·|x|`, `sin(x)^4`,
+  `sin(x)^2 cos(x)^2`, `1/(x^2+1)^2` og `x/(x^4+1)`. Bestemte integraler av slike regnes numerisk.
 * Dype uttrykk (inntil 600 nivåer) regnes på en egen tråd med stor stakk. Enkelte operasjoner
   på slike, f.eks. integrasjon av hundrevis av nøstede funksjoner, kan ta inntil ca. 10 s i
   debug-bygg før de gir opp.

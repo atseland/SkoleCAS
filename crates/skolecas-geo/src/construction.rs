@@ -47,6 +47,11 @@ pub struct GeoObject {
 }
 
 impl GeoObject {
+    /// Alle uttrykkene objektet har: i definisjonen, i vilkåret og i fargen.
+    pub(crate) fn expressions(&self) -> impl Iterator<Item = &Expr> {
+        self.definition.expr().into_iter().chain(self.style.look.expressions())
+    }
+
     /// Objektene verdien avhenger av direkte.
     pub fn parents(&self) -> &[ObjectId] {
         &self.parents
@@ -95,6 +100,9 @@ pub(crate) struct State {
     /// Delt mellom tilstandene i angreloggen; et objekt kopieres først når det endres.
     pub objects: BTreeMap<ObjectId, Arc<GeoObject>>,
     pub(crate) names: Arc<BTreeMap<String, ObjectId>>,
+    /// Navnene på de midlertidige objektene i en kladd (se [`crate::inline`]), holdt utenfor
+    /// `names` så kladden deler navnetabellen. Tom ellers.
+    pub(crate) temporary_names: BTreeMap<String, ObjectId>,
     pub(crate) rows: Vec<TextRow>,
     /// Vinkelenheten verdiene er regnet ut med.
     pub(crate) degrees: bool,
@@ -135,10 +143,13 @@ impl State {
         self.objects.get_mut(&id).map(Arc::make_mut).ok_or(GeoError::UnknownObject(id))
     }
 
+    pub(crate) fn id_of(&self, name: &str) -> Option<ObjectId> {
+        self.names.get(name).or_else(|| self.temporary_names.get(name)).copied()
+    }
+
     pub fn by_name(&self, name: &str) -> Result<&GeoObject, GeoError> {
-        self.names
-            .get(name)
-            .and_then(|id| self.objects.get(id))
+        self.id_of(name)
+            .and_then(|id| self.objects.get(&id))
             .map(|o| &**o)
             .ok_or_else(|| GeoError::UnknownName(name.to_owned()))
     }
@@ -622,8 +633,15 @@ impl Construction {
         }
     }
 
-    /// Forkast endringene i den innerste gruppen.
+    /// Forkast endringene i den innerste gruppen. Vinkelenheten hører ikke til endringene og
+    /// gjelder fortsatt.
     pub fn cancel_group(&mut self) {
+        self.restore_group();
+        self.sync_mode();
+    }
+
+    /// Gå tilbake til tilstanden den innerste gruppen begynte med, uten å regne noe ut.
+    fn restore_group(&mut self) {
         if let Some(before) = self.groups.pop() {
             self.state = before.state;
             self.revision = before.revision;
@@ -636,7 +654,7 @@ impl Construction {
     /// ut, så den kan ikke feile på det samme en gang til.
     pub fn abandon_groups(&mut self) {
         self.groups.truncate(1);
-        self.cancel_group();
+        self.restore_group();
     }
     // --- /skall ---
 
@@ -919,18 +937,14 @@ impl Construction {
                     expression::rename_references(expr, &old, new, &[])?;
                 }
             }
+            // Vilkår og farger er ikke avhengigheter, så alle objekter må ses gjennom.
             for object in state.objects.values_mut() {
                 let look = &object.style.look;
                 if look.condition.is_none() && look.color_rule.is_none() {
                     continue;
                 }
-                let look = &mut Arc::make_mut(object).style.look;
-                if let Some(condition) = &mut look.condition {
-                    expression::rename_references(condition, &old, new, &[])?;
-                }
-                // --- dynamics ---
-                for channel in look.color_rule.iter_mut().flat_map(|r| r.channels_mut()) {
-                    expression::rename_references(channel, &old, new, &[])?;
+                for expr in Arc::make_mut(object).style.look.expressions_mut() {
+                    expression::rename_references(expr, &old, new, &[])?;
                 }
             }
             let names = Arc::make_mut(&mut state.names);

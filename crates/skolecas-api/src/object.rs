@@ -307,5 +307,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         boolean,
         // --- dynamics ---
         trace: object.style.look.trace,
+        // --- grafsøk ---
+        searched: c.search_limit(object.id),
     }
 }

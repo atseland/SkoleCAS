@@ -702,25 +702,17 @@ pub(crate) fn rename_references(
                 rename_references(a, old, new, bound)?;
             }
         }
-        Expr::Unary { expr, .. } => rename_references(expr, old, new, bound)?,
-        Expr::Binary { lhs, rhs, .. }
-        | Expr::Relation { lhs, rhs, .. }
-        | Expr::Equation { lhs, rhs } => {
-            rename_references(lhs, old, new, bound)?;
-            rename_references(rhs, old, new, bound)?;
-        }
-        Expr::Tuple(items) | Expr::List(items) => {
-            for item in items {
-                rename_references(item, old, new, bound)?;
-            }
-        }
         // --- dynamics --- verdiene en tekst viser.
         Expr::Text(text) => *text = crate::text::rename(text, old, new),
         Expr::Assign { params, value, .. } => {
             let params = params.clone().unwrap_or_default();
             rename_references(value, old, new, &params)?;
         }
-        _ => {}
+        other => {
+            for child in other.children_mut() {
+                rename_references(child, old, new, bound)?;
+            }
+        }
     }
     Ok(())
 }

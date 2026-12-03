@@ -23,6 +23,7 @@ mod condition;
 mod convert;
 mod error;
 mod factor;
+mod growth;
 mod inequality;
 mod integrate;
 mod interval;
@@ -43,10 +44,7 @@ mod taylor;
 mod upoly;
 mod verify;
 
-use num_bigint::BigInt;
-use num_rational::BigRational;
-use num_traits::Signed;
-use skolecas_expr::{BinaryOp, EmptyEnv, Env, Expr, eval_f64, is_builtin_function};
+use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
 
 pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
 pub use command::{Mode, eval_command, is_command};
@@ -340,8 +338,11 @@ pub fn limit(expr: &Expr, var: &str, point: &Expr) -> Result<Expr> {
         if solve::has_unreal_constant(body(expr)?) {
             return Err(CasError::NoLimit);
         }
-        let (value, exact) =
-            calculus::limit(&function_node(expr)?, var, &convert::from_expr(point)?)?;
+        let point = convert::from_expr(point)?;
+        let mut conditions = Vec::new();
+        solve::constraints(body(expr)?, var, &mut conditions);
+        calculus::require_defined_towards(&conditions, var, &point)?;
+        let (value, exact) = calculus::limit(&function_node(expr)?, var, &point)?;
         if solve::is_unreal(&value) {
             return Err(CasError::NoLimit);
         }
@@ -390,139 +391,6 @@ pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
     budget::run(&[expr], || {
         let exact = simplify(expr)?;
         numeric::approximate(&exact, digits.clamp(1, 15))
-    })
-}
-
-/// Verdier for variablene ved stikkprøver.
-struct Sample<'a>(&'a [String], f64);
-
-impl Env for Sample<'_> {
-    fn var(&self, name: &str) -> Option<f64> {
-        let i = self.0.iter().position(|v| v == name)?;
-        Some(self.1 * (1.0 + 0.377 * i as f64) + 0.113 * i as f64)
-    }
-}
-
-fn agree_numerically(a: &Expr, b: &Expr) -> bool {
-    let mut names = a.free_symbols();
-    names.extend(b.free_symbols());
-    let names: Vec<String> = names.into_iter().collect();
-    let mut checked = 0;
-    const POINTS: [f64; 13] = [
-        0.3127, 0.7719, 1.2931, 2.4177, 3.8713, 5.5511, 17.337, 211.73, -0.4391, -1.6183, -2.9137,
-        -23.119, -307.41,
-    ];
-    for x in POINTS {
-        let env = Sample(&names, x);
-        let (Ok(p), Ok(q)) = (eval_f64(a, &env), eval_f64(b, &env)) else { return false };
-        if p.is_finite() != q.is_finite() {
-            return false;
-        }
-        if p.is_finite() {
-            if (p - q).abs() > 1e-9 * p.abs().max(q.abs()) + 1e-12 {
-                return false;
-            }
-            checked += 1;
-        }
-    }
-    checked >= 3 || (names.is_empty() && checked > 0)
-}
-
-/// Bygget kun av tall, symboler, `+`, `·` og heltallspotenser (og tallrøtter)?
-fn is_algebraic(node: &Node) -> bool {
-    match node {
-        Node::Num(_) | Node::Sym(_) => true,
-        Node::Add(a) | Node::Mul(a) => a.iter().all(is_algebraic),
-        Node::Pow(b, e) => e
-            .as_num()
-            .is_some_and(|r| is_algebraic(b) && (r.is_integer() || matches!(**b, Node::Num(_)))),
-        Node::Const(_) | Node::Func(..) | Node::Undefined => false,
-    }
-}
-
-/// To algebraiske uttrykk sammenliknet i flere brøktallspunkter med høy presisjon. To
-/// forskjellige uttrykk er praktisk talt aldri like i alle punktene.
-fn equal_algebraic(p: &Node, q: &Node) -> Result<bool> {
-    let mut names = p.symbols();
-    names.extend(q.symbols());
-    let mut checked = 0;
-    for round in 0..60i64 {
-        let (mut a, mut b) = (p.clone(), q.clone());
-        for (k, name) in names.iter().enumerate() {
-            let k = k as i64;
-            let top = (round * 37 + k * 101 + 13) % 53 - 26;
-            let value = node::ratio(if top == 0 { 27 } else { top }, 17 + (round + 3 * k) % 5);
-            a = a.subs(name, &value);
-            b = b.subs(name, &value);
-        }
-        // Rene brøktall sammenliknes helt eksakt.
-        if let (Some(x), Some(y)) = (a.as_num(), b.as_num()) {
-            if x != y {
-                return Ok(false);
-            }
-            checked += 1;
-            if checked == 6 || names.is_empty() {
-                return Ok(true);
-            }
-            continue;
-        }
-        // Udefinerte punkter (divisjon med null, rot av negativt) hoppes over.
-        let (Some(x), Some(y)) = (precise::evaluate(&a), precise::evaluate(&b)) else {
-            continue;
-        };
-        let one = BigRational::from_integer(1.into());
-        let scale = x.abs().max(y.abs()).max(one);
-        let tolerance = scale / BigRational::from_integer(BigInt::from(1) << 300);
-        if (x - y).abs() > tolerance {
-            return Ok(false);
-        }
-        checked += 1;
-        if checked == 6 || names.is_empty() {
-            return Ok(true);
-        }
-    }
-    Err(CasError::TooLarge)
-}
-
-/// Er de to uttrykkene (eller likningene) matematisk like? Når symbolsk forenkling ikke avgjør
-/// det, brukes numeriske stikkprøver.
-pub fn is_equal(a: &Expr, b: &Expr) -> Result<bool> {
-    budget::run(&[a, b], || {
-        match (a, b) {
-            (Expr::Equation { .. }, Expr::Equation { .. }) => {
-                let (p, q) = (convert::difference(a)?, convert::difference(b)?);
-                if simplify::is_zero(&q) || simplify::is_zero(&p) {
-                    return Ok(simplify::is_zero(&p) && simplify::is_zero(&q));
-                }
-                // Likningene er like når den ene er en konstant (≠ 0) ganger den andre.
-                let ratio = simplify::simplify(&node::div(p, q))?;
-                Ok(!ratio.has_symbols() && !ratio.is_zero())
-            }
-            (Expr::List(x), Expr::List(y)) | (Expr::Tuple(x), Expr::Tuple(y)) => {
-                if x.len() != y.len() {
-                    return Ok(false);
-                }
-                for (p, q) in x.iter().zip(y) {
-                    if !is_equal(p, q)? {
-                        return Ok(false);
-                    }
-                }
-                Ok(true)
-            }
-            (Expr::Equation { .. }, _) | (_, Expr::Equation { .. }) => Ok(false),
-            _ => {
-                let (p, q) = (convert::from_expr(a)?, convert::from_expr(b)?);
-                // For tall og rasjonale uttrykk avgjøres det med eksakte stikkprøver; flyttall
-                // ville godtatt `10^20 = 10^20 + 1`, og utmultiplisering kan bli for stor.
-                if is_algebraic(&p) && is_algebraic(&q) {
-                    return equal_algebraic(&p, &q);
-                }
-                if simplify::is_zero(&node::sub(p.clone(), q.clone())) {
-                    return Ok(true);
-                }
-                Ok(agree_numerically(&convert::to_expr(&p)?, &convert::to_expr(&q)?))
-            }
-        }
     })
 }
 

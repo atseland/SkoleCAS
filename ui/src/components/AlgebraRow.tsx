@@ -12,7 +12,6 @@ import { booleanValue } from "../lists";
 import { clearMarks, marked, openProperties, toggleMark } from "../selection";
 import { spaceApi } from "../spaceApi";
 import { change, pause, revision, setNotice } from "../state";
-import { visibleRange } from "../view";
 import ContextMenu from "./ContextMenu";
 import Formula from "./Formula";
 import Icon from "./Icon";
@@ -46,9 +45,14 @@ export default function AlgebraRow(props: {
   );
 
   async function suggest(key: string) {
-    const [from, to] = visibleRange();
-    const created = await change(api.applySuggestion(object().id, key, from, to));
-    if (created === 0) setNotice(t("suggest.none"));
+    const result = await change(api.applySuggestion(object().id, key));
+    if (!result) return;
+    if (result.searched) {
+      const [from, to] = result.searched;
+      setNotice(t(result.found ? "suggest.limited" : "suggest.noneLimited", { from, to }));
+    } else if (result.created === 0) {
+      setNotice(t(result.found ? "suggest.exists" : "suggest.none"));
+    }
   }
 
   const toggle = () => void change(api.updateObject(object().id, { visible: !object().visible }));
@@ -229,6 +233,11 @@ export default function AlgebraRow(props: {
                 lead={r().sign === "=" ? "a11y.equals" : r().sign === "\\approx" ? "a11y.approx" : "a11y.gives"}
               />
             </div>
+          )}
+        </Show>
+        <Show when={object().searched}>
+          {(range) => (
+            <p class="search-note">{t("search.limited", { from: range()[0], to: range()[1] })}</p>
           )}
         </Show>
         <Show when={object().slider}>

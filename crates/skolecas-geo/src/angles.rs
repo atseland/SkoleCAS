@@ -18,34 +18,6 @@ fn pi() -> Expr {
     Expr::Constant(Constant::Pi)
 }
 
-/// Kopi av uttrykket der `f` får bytte ut deluttrykkene.
-fn map(expr: &Expr, f: &dyn Fn(&Expr) -> Expr) -> Expr {
-    let boxed = |e: &Expr| Box::new(f(e));
-    let all = |v: &[Expr]| v.iter().map(f).collect::<Vec<_>>();
-    match expr {
-        Expr::Number(_) | Expr::Symbol(_) | Expr::Constant(_) | Expr::Text(_) => expr.clone(),
-        Expr::Unary { op, expr } => Expr::Unary { op: *op, expr: boxed(expr) },
-        Expr::Binary { op, lhs, rhs } => Expr::Binary { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) },
-        Expr::Equation { lhs, rhs } => Expr::Equation { lhs: boxed(lhs), rhs: boxed(rhs) },
-        Expr::Relation { op, lhs, rhs } => {
-            Expr::Relation { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) }
-        }
-        Expr::Call { name, args } => Expr::Call { name: name.clone(), args: all(args) },
-        Expr::List(v) => Expr::List(all(v)),
-        Expr::Tuple(v) => Expr::Tuple(all(v)),
-        Expr::Assign { name, params, value } => {
-            Expr::Assign { name: name.clone(), params: params.clone(), value: boxed(value) }
-        }
-        Expr::Matrix(rows) => Expr::Matrix(rows.iter().map(|r| all(r)).collect()),
-        Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
-            start: boxed(start),
-            end: boxed(end),
-            start_closed: *start_closed,
-            end_closed: *end_closed,
-        },
-    }
-}
-
 /// Et uttrykk skrevet i gradmodus, gjort om til radianregning med samme verdi: `sin(a)` blir
 /// `sin(a°)`, `asin(b)` blir `asin(b)·180/π`, og `30°` er tallet 30.
 pub fn radian_form(expr: &Expr) -> Expr {
@@ -56,10 +28,10 @@ pub fn radian_form(expr: &Expr) -> Expr {
         }
         Expr::Call { name, .. } if TO_ANGLE.contains(&name.as_str()) => Expr::binary(
             BinaryOp::Mul,
-            map(expr, &radian_form),
+            expr.map_children(radian_form),
             Expr::binary(BinaryOp::Div, half_turn(), pi()),
         ),
-        other => map(other, &radian_form),
+        other => other.map_children(radian_form),
     }
 }
 
@@ -87,7 +59,7 @@ fn in_degrees(expr: &Expr) -> Expr {
 /// Et radianuttrykk fra den symbolske motoren, skrevet slik det leses i gradmodus.
 pub fn degree_form(expr: &Expr) -> Expr {
     if let Some(inverse) = written_inverse(expr) {
-        return map(inverse, &degree_form);
+        return inverse.map_children(degree_form);
     }
     match expr {
         // `v°` er `v·π/180` i radianregning.
@@ -101,10 +73,10 @@ pub fn degree_form(expr: &Expr) -> Expr {
         }
         Expr::Call { name, .. } if TO_ANGLE.contains(&name.as_str()) => Expr::binary(
             BinaryOp::Mul,
-            map(expr, &degree_form),
+            expr.map_children(degree_form),
             Expr::binary(BinaryOp::Div, pi(), half_turn()),
         ),
-        other => map(other, &degree_form),
+        other => other.map_children(degree_form),
     }
 }
 

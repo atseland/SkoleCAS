@@ -387,6 +387,13 @@ button.primary {
   font-size: 13px;
 }
 
+/* --- grafsøk --- */
+.search-note {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .objects,
 .cas-rows {
   flex: 0 1 auto;
