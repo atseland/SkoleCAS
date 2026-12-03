@@ -22,21 +22,56 @@ export function toWorld(cam: Camera, size: Size, [sx, sy]: Vec2): Vec2 {
   return [cam.cx + (sx - size.width / 2) / cam.scale, cam.cy - (sy - size.height / 2) / cam.scale];
 }
 
-function stroke(ctx: CanvasRenderingContext2D, style: Style) {
+interface Painter {
+  ctx: CanvasRenderingContext2D;
+  color: (name: string) => string;
+  font: string;
+  /** Fysiske piksler per CSS-piksel. */
+  ratio: number;
+}
+
+function painter(ctx: CanvasRenderingContext2D, ratio: number): Painter {
+  const css = getComputedStyle(ctx.canvas);
+  const cache = new Map<string, string>();
+  const color = (name: string) => {
+    if (!name.startsWith("--")) return name;
+    let value = cache.get(name);
+    if (value === undefined) {
+      value = css.getPropertyValue(name).trim() || css.color;
+      cache.set(name, value);
+    }
+    return value;
+  };
+  return { ctx, color, font: css.fontFamily, ratio };
+}
+
+function stroke({ ctx, color }: Painter, style: Style) {
   if (style.width <= 0) return;
-  ctx.strokeStyle = style.color;
+  ctx.strokeStyle = color(style.color);
   ctx.lineWidth = style.width;
+  ctx.lineJoin = "round";
   ctx.setLineDash(style.dash ?? []);
   ctx.stroke();
 }
 
-function fill(ctx: CanvasRenderingContext2D, style: Style) {
+function fill({ ctx, color }: Painter, style: Style) {
   if (style.fillOpacity <= 0) return;
   ctx.save();
   ctx.globalAlpha = style.fillOpacity;
-  ctx.fillStyle = style.color;
+  ctx.fillStyle = color(style.color);
   ctx.fill();
   ctx.restore();
+}
+
+/** Legg loddrette og vannrette linjer midt i en fysisk piksel, så de blir skarpe. */
+function crisp(points: Vec2[], width: number, ratio: number): Vec2[] {
+  if (points.length !== 2) return points;
+  const odd = Math.round(width * ratio) % 2 === 1;
+  const snap = (v: number) => (Math.round(v * ratio - (odd ? 0.5 : 0)) + (odd ? 0.5 : 0)) / ratio;
+  const [[x1, y1], [x2, y2]] = points;
+  if (x1 === x2) return [[snap(x1), y1], [snap(x2), y2]];
+  if (y1 === y2) return [[x1, snap(y1)], [x2, snap(y2)]];
+  return points;
 }
 
 function path(ctx: CanvasRenderingContext2D, points: Vec2[]) {
@@ -44,50 +79,67 @@ function path(ctx: CanvasRenderingContext2D, points: Vec2[]) {
   points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
 }
 
-function label(ctx: CanvasRenderingContext2D, style: Style, text: string, [x, y]: Vec2) {
-  ctx.fillStyle = style.color;
-  ctx.font = `${style.pointSize}px system-ui, sans-serif`;
-  ctx.fillText(text, x, y);
+function text(p: Painter, color: string, size: number, content: string, [x, y]: Vec2) {
+  p.ctx.font = `${size}px ${p.font}`;
+  p.ctx.lineWidth = 3;
+  p.ctx.setLineDash([]);
+  p.ctx.strokeStyle = p.color("--surface");
+  p.ctx.strokeText(content, x, y);
+  p.ctx.fillStyle = p.color(color);
+  p.ctx.fillText(content, x, y);
 }
 
-export function render(ctx: CanvasRenderingContext2D, list: DrawList, cam: Camera, size: Size) {
+export function render(
+  ctx: CanvasRenderingContext2D,
+  list: DrawList,
+  cam: Camera,
+  size: Size,
+  ratio: number,
+  highlight: number | null,
+) {
   ctx.clearRect(0, 0, size.width, size.height);
-  const screen = (p: Vec2) => toScreen(cam, size, p);
+  const p = painter(ctx, ratio);
+  const screen = (point: Vec2) => toScreen(cam, size, point);
   for (const item of list.items) {
     switch (item.type) {
       case "polyline":
-        path(ctx, item.points.map(screen));
-        stroke(ctx, item.style);
+        path(ctx, crisp(item.points.map(screen), item.style.width, p.ratio));
+        stroke(p, item.style);
         break;
       case "polygon":
         path(ctx, item.points.map(screen));
         ctx.closePath();
-        fill(ctx, item.style);
-        stroke(ctx, item.style);
+        fill(p, item.style);
+        stroke(p, item.style);
         break;
       case "circle": {
         const [x, y] = screen(item.center);
         ctx.beginPath();
         ctx.arc(x, y, Math.abs(item.radius) * cam.scale, 0, 2 * Math.PI);
-        fill(ctx, item.style);
-        stroke(ctx, item.style);
+        fill(p, item.style);
+        stroke(p, item.style);
         break;
       }
       case "point": {
         const [x, y] = screen(item.pos);
         const radius = item.style.pointSize / 2;
+        if (item.object !== null && item.object === highlight) {
+          ctx.beginPath();
+          ctx.arc(x, y, radius * 2.2, 0, 2 * Math.PI);
+          fill(p, { ...item.style, fillOpacity: 0.22 });
+        }
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, 2 * Math.PI);
-        ctx.fillStyle = item.style.color;
+        ctx.fillStyle = p.color(item.style.color);
         ctx.fill();
         if (item.label !== null) {
           // Punktstørrelsen er diameteren, så etiketten får fast skriftstørrelse.
-          label(ctx, { ...item.style, pointSize: 14 }, item.label, [x + radius + 3, y - radius - 3]);
+          text(p, item.style.color, 14, item.label, [x + radius + 3, y - radius - 3]);
         }
         break;
       }
       case "text":
-        label(ctx, item.style, item.text, screen(item.pos));
+        text(p, item.style.color, item.style.pointSize, item.text, screen(item.pos));
         break;
     }
   }

@@ -1,0 +1,113 @@
+// Panelene side om side, med skillelinjer som kan dras.
+import { For, Match, Show, Switch } from "solid-js";
+import { t } from "../i18n";
+import { panels, setWeights, weight, type PanelId } from "../layout";
+import AlgebraPanel from "./AlgebraPanel";
+import CalculatorPanel from "./CalculatorPanel";
+import CasPanel from "./CasPanel";
+import GraphicsView from "./GraphicsView";
+import ToolsPanel from "./ToolsPanel";
+
+/** Smaleste panel, i piksler. */
+const MIN_WIDTH = 240;
+const KEY_STEP = 24;
+
+function Content(props: { panel: PanelId }) {
+  return (
+    <Switch fallback={<p class="hint">{t("panel.later")}</p>}>
+      <Match when={props.panel === "algebra"}>
+        <AlgebraPanel />
+      </Match>
+      <Match when={props.panel === "tools"}>
+        <ToolsPanel />
+      </Match>
+      <Match when={props.panel === "cas"}>
+        <CasPanel />
+      </Match>
+      <Match when={props.panel === "calculator"}>
+        <CalculatorPanel />
+      </Match>
+      <Match when={props.panel === "graphics"}>
+        <GraphicsView view="graphics" />
+      </Match>
+      <Match when={props.panel === "graphics2"}>
+        <GraphicsView view="graphics2" />
+      </Match>
+    </Switch>
+  );
+}
+
+function Splitter(props: { left: PanelId; right: PanelId }) {
+  let element!: HTMLDivElement;
+  let start: { x: number; left: number; right: number } | undefined;
+
+  const widths = () => ({
+    left: (element.previousElementSibling as HTMLElement).offsetWidth,
+    right: (element.nextElementSibling as HTMLElement).offsetWidth,
+  });
+
+  /** Flytt skillet `delta` piksler; summen av de to vektene er uendret. */
+  function resize(from: { left: number; right: number }, delta: number) {
+    const total = from.left + from.right;
+    if (total < 2 * MIN_WIDTH) return;
+    const left = Math.min(total - MIN_WIDTH, Math.max(MIN_WIDTH, from.left + delta));
+    const sum = weight(props.left) + weight(props.right);
+    setWeights((all) => ({
+      ...all,
+      [props.left]: (sum * left) / total,
+      [props.right]: (sum * (total - left)) / total,
+    }));
+  }
+
+  return (
+    <div
+      ref={element}
+      class="splitter"
+      role="separator"
+      tabindex="0"
+      aria-orientation="vertical"
+      aria-label={t("panel.resize")}
+      aria-valuenow={Math.round((100 * weight(props.left)) / (weight(props.left) + weight(props.right)))}
+      aria-valuemin="0"
+      aria-valuemax="100"
+      onPointerDown={(event) => {
+        element.setPointerCapture(event.pointerId);
+        start = { x: event.clientX, ...widths() };
+      }}
+      onPointerMove={(event) => start && resize(start, event.clientX - start.x)}
+      onLostPointerCapture={() => (start = undefined)}
+      onKeyDown={(event) => {
+        const step = { ArrowLeft: -KEY_STEP, ArrowRight: KEY_STEP }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        resize(widths(), step);
+      }}
+    />
+  );
+}
+
+export default function Workspace() {
+  return (
+    <main class="workspace">
+      <Show when={panels().length > 0} fallback={<p class="hint">{t("panel.empty")}</p>}>
+        <For each={panels()}>
+          {(panel, index) => (
+            <>
+              <Show when={index() > 0}>
+                <Splitter left={panels()[index() - 1]} right={panel} />
+              </Show>
+              <section
+                class={`panel panel-${panel}`}
+                style={{ flex: `${weight(panel)} 1 0px` }}
+                aria-label={t(`panel.${panel}`)}
+              >
+                <h2>{t(`panel.${panel}`)}</h2>
+                <Content panel={panel} />
+              </section>
+            </>
+          )}
+        </For>
+      </Show>
+    </main>
+  );
+}

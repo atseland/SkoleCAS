@@ -1,0 +1,104 @@
+// Delappene (forhåndsvalgte oppsett med verktøyliste) og panelene som vises.
+import { createSignal } from "solid-js";
+import type { Key } from "./i18n";
+
+export const APPS = ["graph", "geometry", "threeD", "cas", "probability", "calculator"] as const;
+export type AppId = (typeof APPS)[number];
+
+export const PANELS = [
+  "algebra",
+  "tools",
+  "table",
+  "sheet",
+  "cas",
+  "graphics",
+  "graphics2",
+  "graphics3d",
+  "probability",
+  "calculator",
+] as const;
+export type PanelId = (typeof PANELS)[number];
+
+/** Panelene i venstre sidefelt. Utenfor perspektivmodus vises ett av dem om gangen. */
+export const SIDE_PANELS: PanelId[] = ["algebra", "tools", "table", "sheet", "cas"];
+
+export interface ToolGroup {
+  title: Key;
+  tools: string[];
+}
+
+interface Preset {
+  panels: PanelId[];
+  tools: ToolGroup[];
+}
+
+const MOVE: ToolGroup = { title: "group.basic", tools: ["move"] };
+
+export const PRESETS: Record<AppId, Preset> = {
+  graph: {
+    panels: ["algebra", "graphics"],
+    tools: [MOVE, { title: "group.points", tools: ["point", "intersect"] }],
+  },
+  geometry: {
+    panels: ["tools", "graphics"],
+    tools: [
+      MOVE,
+      { title: "group.points", tools: ["point", "midpoint", "intersect"] },
+      { title: "group.lines", tools: ["line", "segment", "ray"] },
+      { title: "group.constructions", tools: ["perpendicular", "parallel"] },
+      { title: "group.shapes", tools: ["circle", "polygon"] },
+    ],
+  },
+  threeD: {
+    panels: ["algebra", "graphics3d"],
+    tools: [MOVE, { title: "group.solids", tools: ["point", "plane", "sphere"] }],
+  },
+  cas: {
+    panels: ["cas", "graphics"],
+    tools: [MOVE, { title: "group.symbolic", tools: ["substitute"] }],
+  },
+  probability: {
+    panels: ["algebra", "probability"],
+    tools: [{ title: "group.distributions", tools: ["normal", "binomial"] }],
+  },
+  calculator: { panels: ["calculator"], tools: [] },
+};
+
+const presets = () =>
+  Object.fromEntries(APPS.map((a) => [a, [...PRESETS[a].panels]])) as Record<AppId, PanelId[]>;
+
+export const [app, setAppSignal] = createSignal<AppId>("graph");
+export const [tool, setTool] = createSignal("move");
+export const [perspective, setPerspective] = createSignal(false);
+const [layouts, setLayouts] = createSignal(presets());
+export const [weights, setWeights] = createSignal<Partial<Record<PanelId, number>>>({});
+
+export const panels = () => layouts()[app()];
+
+export const weight = (panel: PanelId) =>
+  weights()[panel] ?? (SIDE_PANELS.includes(panel) ? 1 : 2.2);
+
+export function setApp(next: AppId) {
+  setAppSignal(next);
+  setTool("move");
+}
+
+const setPanels = (next: PanelId[]) => setLayouts((all) => ({ ...all, [app()]: next }));
+
+export function togglePanel(panel: PanelId) {
+  const current = panels();
+  if (current.includes(panel)) {
+    setPanels(current.filter((p) => p !== panel));
+  } else if (SIDE_PANELS.includes(panel)) {
+    const rest = perspective() ? current : current.filter((p) => !SIDE_PANELS.includes(p));
+    const at = rest.findIndex((p) => !SIDE_PANELS.includes(p));
+    setPanels(at < 0 ? [...rest, panel] : [...rest.slice(0, at), panel, ...rest.slice(at)]);
+  } else {
+    setPanels([...current, panel]);
+  }
+}
+
+export function resetLayout() {
+  setPanels([...PRESETS[app()].panels]);
+  setWeights({});
+}

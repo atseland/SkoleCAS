@@ -1,0 +1,236 @@
+import { createResource, createSignal, For, Show } from "solid-js";
+import { api, type ObjectDto } from "../api";
+import { errorText, t, type Key } from "../i18n";
+import { change, pause } from "../state";
+import ContextMenu from "./ContextMenu";
+import Formula from "./Formula";
+import Icon from "./Icon";
+import InputError, { type SourcedFailure } from "./InputError";
+import ObjectSettings from "./ObjectSettings";
+import SliderControl from "./SliderControl";
+
+export default function AlgebraRow(props: {
+  object: ObjectDto;
+  selected: boolean;
+  onSelect: () => void;
+  onRemove: () => void;
+}) {
+  let row!: HTMLLIElement;
+  const [draft, setDraft] = createSignal<string>();
+  const [error, setError] = createSignal<SourcedFailure>();
+  const [menu, setMenu] = createSignal<{ x: number; y: number }>();
+  const [settings, setSettings] = createSignal(false);
+  const object = () => props.object;
+  // Pekerfokus velger raden først når klikket er ferdig: valget viser og skjuler forslag, og
+  // flyttet innholdet seg mellom ned og opp, gikk klikket tapt.
+  let pressed = false;
+  const press = () => {
+    pressed = true;
+    window.addEventListener("pointerup", () => setTimeout(() => (pressed = false)), { once: true });
+  };
+  const [suggestions] = createResource(
+    () => (props.selected && !object().error ? object().id : false),
+    (id) => api.suggestions(id).catch(() => []),
+  );
+
+  const toggle = () => void change(api.updateObject(object().id, { visible: !object().visible }));
+  const duplicate = () => void change(api.duplicateObject(object().id));
+  function remove() {
+    pause(object().id);
+    props.onRemove();
+  }
+
+  function edit() {
+    setDraft(object().text);
+    queueMicrotask(() => {
+      const input = row.querySelector<HTMLInputElement>("input[data-math]");
+      // `select` alene gir ikke fokus i alle nettlesermotorer.
+      input?.focus();
+      input?.select();
+    });
+  }
+
+  function leave(focus = true) {
+    setDraft(undefined);
+    setError(undefined);
+    if (focus) row.focus();
+  }
+
+  async function commit(focus: boolean) {
+    const text = draft();
+    if (text === undefined) return;
+    if (text === object().text) return leave(focus);
+    const result = await change(api.updateObject(object().id, { text }));
+    if (result?.status === "error") setError({ ...result, source: text });
+    else if (result) leave(focus);
+  }
+
+  function openMenu(x?: number, y?: number) {
+    props.onSelect();
+    const box = row.getBoundingClientRect();
+    setMenu({ x: x ?? box.right - 160, y: y ?? box.top + 32 });
+  }
+
+  function keys(event: KeyboardEvent) {
+    if (event.target !== row) return;
+    if (event.key === "Enter" || event.key === "F2") edit();
+    else if (event.key === " ") toggle();
+    else if (event.key === "Delete" || event.key === "Backspace") remove();
+    else if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) openMenu();
+    else return;
+    event.preventDefault();
+  }
+
+  const result = () => {
+    const o = object();
+    if (o.exact) return o.exactValue && { sign: "=", value: o.exactValue };
+    return o.decimalValue && { sign: "\\approx", value: o.decimalValue };
+  };
+
+  return (
+    <li
+      ref={row}
+      class="row"
+      classList={{ selected: props.selected, hidden: !object().visible }}
+      data-row
+      tabindex={props.selected ? 0 : -1}
+      aria-label={t("row.label", { text: object().text })}
+      aria-current={props.selected}
+      onPointerDown={press}
+      onFocusIn={() => !pressed && props.onSelect()}
+      onClick={() => props.onSelect()}
+      onKeyDown={keys}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        openMenu(event.clientX, event.clientY);
+      }}
+    >
+      <button
+        type="button"
+        class="dot"
+        style={{ "--dot": `var(${object().color})` }}
+        aria-pressed={object().visible}
+        aria-label={t(object().visible ? "row.hide" : "row.show", { text: object().text })}
+        title={t(object().visible ? "row.hide" : "row.show", { text: object().text })}
+        onClick={toggle}
+      />
+      <div class="row-body">
+        <Show
+          when={draft() !== undefined}
+          fallback={
+            <button type="button" class="definition" title={t("row.edit")} onClick={edit}>
+              <Formula latex={object().latex} />
+            </button>
+          }
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void commit(true);
+            }}
+          >
+            <input
+              data-math
+              type="text"
+              class="field"
+              aria-label={t("row.edit")}
+              aria-invalid={error() !== undefined}
+              value={draft()}
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck={false}
+              onInput={(e) => setDraft(e.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape") return;
+                event.preventDefault();
+                leave();
+              }}
+              onBlur={(event) => {
+                const next = event.relatedTarget;
+                if (next instanceof Element && next.closest("[data-keyboard]")) return;
+                // Fjernes feltet, kommer det også et blur; da er utkastet allerede borte.
+                if (!error()) void commit(false);
+              }}
+            />
+          </form>
+        </Show>
+        <Show when={result()}>
+          {(r) => (
+            <div class="result">
+              <Formula latex={`${r().sign} ${r().value.latex}`} />
+            </div>
+          )}
+        </Show>
+        <Show when={object().slider}>
+          <SliderControl object={object()} />
+        </Show>
+        <Show when={error()}>{(e) => <InputError error={e()} />}</Show>
+        <Show when={object().error}>
+          {(e) => (
+            <p class="error" role="status">
+              {errorText(e())}
+            </p>
+          )}
+        </Show>
+        <Show when={props.selected && suggestions()?.length}>
+          <div class="suggestions" role="group" aria-label={t("suggest.label")}>
+            <For each={suggestions()}>
+              {(suggestion) => (
+                <button
+                  type="button"
+                  class="chip"
+                  aria-disabled={!suggestion.available}
+                  title={suggestion.available ? undefined : t("suggest.later")}
+                >
+                  {t(`suggest.${suggestion.key}` as Key)}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
+      </div>
+      <div class="row-actions">
+        <Show when={object().decimalValue || object().exactValue}>
+          <button
+            type="button"
+            class="icon-button"
+            aria-label={t(object().exact ? "row.decimal" : "row.exact")}
+            title={t(object().exact ? "row.decimal" : "row.exact")}
+            onClick={() => void change(api.updateObject(object().id, { exact: !object().exact }))}
+          >
+            {object().exact ? "≈" : "="}
+          </button>
+        </Show>
+        <button
+          type="button"
+          class="icon-button"
+          aria-haspopup="menu"
+          aria-label={t("row.menu", { text: object().text })}
+          onClick={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            openMenu(box.left, box.bottom);
+          }}
+        >
+          <Icon name="more" />
+        </button>
+      </div>
+      <Show when={menu()}>
+        {(at) => (
+          <ContextMenu
+            {...at()}
+            label={t("row.menu", { text: object().text })}
+            onClose={() => setMenu(undefined)}
+            items={[
+              { label: t("row.delete"), run: remove },
+              { label: t("row.duplicate"), run: duplicate },
+              { label: t("row.settings"), run: () => setSettings(true) },
+            ]}
+          />
+        )}
+      </Show>
+      <Show when={settings()}>
+        <ObjectSettings object={object()} onClose={() => setSettings(false)} />
+      </Show>
+    </li>
+  );
+}

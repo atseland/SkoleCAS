@@ -1,88 +1,112 @@
-import { createSignal, For, onMount, Show } from "solid-js";
-import { api, type InputResult, type ObjectDto } from "../api";
-import Formula from "./Formula";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { api, type ObjectDto } from "../api";
+import { t } from "../i18n";
+import { change, objects } from "../state";
+import AlgebraRow from "./AlgebraRow";
+import InputError, { type SourcedFailure } from "./InputError";
 
-type InputError = Extract<InputResult, { status: "error" }> & { source: string };
-
-export default function AlgebraPanel(props: { onChange: () => void }) {
+export default function AlgebraPanel() {
+  let list!: HTMLOListElement;
+  let field!: HTMLInputElement;
   const [input, setInput] = createSignal("");
-  const [objects, setObjects] = createSignal<ObjectDto[]>([]);
-  const [error, setError] = createSignal<InputError>();
-  const [failure, setFailure] = createSignal<string>();
+  const [error, setError] = createSignal<SourcedFailure>();
+  const [selected, setSelected] = createSignal<number>();
   let busy = false;
 
-  const fail = (reason: unknown) => setFailure(`Får ikke kontakt med SkoleCAS-motoren: ${reason}`);
+  // Radene følger id-en, så en rad beholder fokus og tilstand når innholdet hentes på nytt.
+  const ids = createMemo(() => objects().map((o) => o.id));
+  const byId = createMemo(() => new Map(objects().map((o) => [o.id, o])));
+  const current = () => (ids().includes(selected()!) ? selected() : ids()[0]);
 
-  const refresh = async () => setObjects(await api.objects());
-
-  onMount(() => void refresh().catch(fail));
+  const rows = () => [...list.querySelectorAll<HTMLElement>("[data-row]")];
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     const source = input();
     if (busy || source.trim() === "") return;
     busy = true;
-    try {
-      const result = await api.evalInput(source);
-      setFailure(undefined);
-      if (result.status === "error") {
-        setError({ ...result, source });
-      } else {
-        setError(undefined);
-        setInput("");
-        await refresh();
-        props.onChange();
-      }
-    } catch (reason) {
-      fail(reason);
-    } finally {
-      busy = false;
+    const result = await change(api.evalInput(source));
+    busy = false;
+    if (!result) return;
+    if (result.status === "error") {
+      setError({ ...result, source });
+    } else {
+      setError(undefined);
+      setInput("");
+      setSelected(result.object.id);
+      list.querySelector(`[aria-current="true"]`)?.scrollIntoView({ block: "nearest" });
     }
   }
 
+  async function remove(id: number) {
+    const at = ids().indexOf(id);
+    await change(api.deleteObject(id));
+    const next = rows()[Math.min(at, rows().length - 1)];
+    if (next) next.focus();
+    else field.focus();
+  }
+
+  function navigate(event: KeyboardEvent) {
+    const all = rows();
+    const at = all.indexOf(event.target as HTMLElement);
+    if (at < 0) return;
+    if (event.key === "ArrowDown") (all[at + 1] ?? field).focus();
+    else if (event.key === "ArrowUp") all[at - 1]?.focus();
+    else if (event.key === "Home") all[0]?.focus();
+    else if (event.key === "End") all.at(-1)?.focus();
+    else return;
+    event.preventDefault();
+  }
+
   return (
-    <aside class="panel algebra">
-      <h2>Algebra</h2>
-      <ol class="objects">
-        <For each={objects()}>
-          {(object) => (
-            <li title={object.text}>
-              <Formula latex={object.latex} />
-            </li>
-          )}
+    <div class="panel-body">
+      <ol ref={list} class="objects" aria-label={t("algebra.list")} onKeyDown={navigate}>
+        <For each={ids()}>
+          {(id) => {
+            // Beholder siste verdi mens en slettet rad ryddes bort.
+            const first = byId().get(id)!;
+            const object = createMemo<ObjectDto>((last) => byId().get(id) ?? last, first);
+            return (
+              <AlgebraRow
+                object={object()}
+                selected={current() === id}
+                onSelect={() => setSelected(id)}
+                onRemove={() => void remove(id)}
+              />
+            );
+          }}
         </For>
       </ol>
-      <Show when={error()}>
-        {(e) => (
-          <div class="error" role="alert">
-            <p>{e().message}</p>
-            <code>
-              {e().source.slice(0, e().start)}
-              <mark>{e().source.slice(e().start, e().end) || " "}</mark>
-              {e().source.slice(e().end)}
-            </code>
-          </div>
-        )}
+      <Show when={ids().length === 0}>
+        <p class="hint">{t("algebra.empty")}</p>
       </Show>
-      <Show when={failure()}>
-        <p class="error" role="alert">
-          {failure()}
-        </p>
-      </Show>
+      <Show when={error()}>{(e) => <InputError error={e()} id="algebra-error" />}</Show>
       <form class="input-row" onSubmit={submit}>
         <input
+          ref={field}
+          data-math
           type="text"
+          class="field"
           value={input()}
           onInput={(e) => setInput(e.currentTarget.value)}
-          placeholder="Skriv inn, f.eks. f(x) = x^2"
-          aria-label="Inntasting"
+          onKeyDown={(event) => {
+            if (event.key === "ArrowUp") {
+              event.preventDefault();
+              rows().at(-1)?.focus();
+            }
+          }}
+          placeholder={t("algebra.placeholder")}
+          aria-label={t("algebra.input")}
+          aria-invalid={error() !== undefined}
+          aria-describedby={error() ? "algebra-error" : undefined}
           autocomplete="off"
           autocapitalize="off"
           spellcheck={false}
-          autofocus
         />
-        <button type="submit">Legg til</button>
+        <button type="submit" class="primary">
+          {t("algebra.add")}
+        </button>
       </form>
-    </aside>
+    </div>
   );
 }
