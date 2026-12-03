@@ -99,6 +99,30 @@ pub(crate) const COMMAND_WORDS: &[&str] = &[
     "prosent",
     "vekstfaktor",
     "prosentendring",
+    // --- kommandonavn ---
+    "series",
+    "inverse",
+    "transpose",
+    "rank",
+    "rref",
+    "reducedrowechelon",
+    "reducedrowechelonform",
+    "identity",
+    "taylorpolynomial",
+    "percent",
+    "percentchange",
+    "percentfromfactor",
+    "prosentfravekstfaktor",
+    "growthfactor",
+    "arithmeticsum",
+    "arithmeticterm",
+    "aritmetiskledd",
+    "aritmetisksum",
+    "geometricsum",
+    "geometricterm",
+    "geometriskledd",
+    "geometrisksum",
+    // --- /kommandonavn ---
 ];
 
 /// Navn som gjenkjennes også inne i et ord (`xsin(x)`, `pix`).
@@ -146,6 +170,17 @@ pub(crate) fn canonical(name: &str) -> Option<&'static str> {
     }
     ELEMENTARY.iter().chain(OTHER).find(|n| **n == name).copied()
 }
+
+// --- kommandonavn ---
+/// Kanonisk navn på den innebygde funksjonen med disse bokstavene, uansett store og små.
+pub(crate) fn canonical_in_any_case(name: &str) -> Option<&'static str> {
+    let lower = name.to_lowercase();
+    if let Some((_, to)) = ALIASES.iter().find(|(from, _)| from.to_lowercase() == lower) {
+        return Some(to);
+    }
+    ELEMENTARY.iter().chain(OTHER).find(|n| n.to_lowercase() == lower).copied()
+}
+// --- /kommandonavn ---
 
 /// Er navnet en innebygd funksjon (eller et alias for en)?
 pub fn is_builtin_function(name: &str) -> bool {

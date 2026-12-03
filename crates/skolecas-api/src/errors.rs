@@ -13,6 +13,10 @@ pub(crate) fn error(code: &str, name: Option<&str>) -> ErrorDto {
         "circular" => format!("Definisjonen av{quoted} viser til seg selv."),
         "nameTaken" => format!("Navnet{quoted} er allerede i bruk."),
         "invalidName" => format!("Navnet{quoted} kan ikke brukes."),
+        // --- kommandonavn ---
+        "reservedName" => {
+            format!("Navnet{quoted} er en kommando og kan ikke brukes på et objekt.")
+        }
         "unknownRow" => format!("Det finnes ingen tidligere rad{quoted}."),
         "tooLarge" => "Uttrykket blir for stort.".to_owned(),
         "notFound" => "Objektet finnes ikke.".to_owned(),
@@ -32,6 +36,7 @@ pub(crate) fn geo_error(e: &GeoError, own: Option<&str>) -> ErrorDto {
         GeoError::Cycle => error("circular", own),
         GeoError::NameInUse(n) => error("nameTaken", Some(n)),
         GeoError::InvalidName(n) => error("invalidName", Some(n)),
+        GeoError::ReservedName(n) => error("reservedName", Some(n)),
         GeoError::UnknownObject(_) => error("notFound", None),
         // Meldingen fra den symbolske motoren er ferdig skrevet.
         GeoError::Symbolic(message) => {

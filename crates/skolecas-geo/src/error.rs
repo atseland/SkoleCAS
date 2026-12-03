@@ -15,6 +15,9 @@ pub enum GeoError {
     NameInUse(String),
     #[error("«{0}» kan ikke brukes som navn")]
     InvalidName(String),
+    // --- kommandonavn ---
+    #[error("«{0}» er navnet på en kommando og kan ikke brukes på et objekt")]
+    ReservedName(String),
     #[error("navnet «{0}» ville kollidert med en funksjonsvariabel")]
     NameCaptured(String),
     #[error("«{name}» er {found}, som ikke kan brukes her")]

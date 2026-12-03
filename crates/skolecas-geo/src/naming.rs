@@ -2,9 +2,9 @@
 
 use skolecas_expr::{Expr, ParseContext, parse_with};
 
-use crate::ObjectKind;
 use crate::command::is_command;
 use crate::expression::{CURVE, is_hook};
+use crate::{GeoError, ObjectKind};
 
 const UPPER: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 /// Små bokstaver uten dem som har fast betydning (`e`, `i`, `x`, `y`, `z`).
@@ -70,6 +70,18 @@ fn numbered(prefix: &str, taken: impl Fn(&str) -> bool) -> String {
     (1..).map(|n| format!("{prefix}{n}")).find(|s| !taken(s)).expect("uendelig mange navn")
 }
 
+// --- kommandonavn ---
+/// Hvorfor [`is_valid_name`] avviste navnet.
+pub(crate) fn name_error(name: &str) -> GeoError {
+    let owned = name.to_owned();
+    if crate::names::is_reserved_command_name(name) {
+        GeoError::ReservedName(owned)
+    } else {
+        GeoError::InvalidName(owned)
+    }
+}
+// --- /kommandonavn ---
+
 /// Kan brukeren gi et objekt dette navnet?
 pub(crate) fn is_valid_name(name: &str) -> bool {
     const RESERVED: &[&str] = &[
@@ -89,6 +101,8 @@ pub(crate) fn is_valid_name(name: &str) -> bool {
         // --- ode ---
         || crate::ode::names().any(|n| n == name)
         || skolecas_expr::is_builtin_function(name)
+        // --- kommandonavn --- liste-, regresjons-, fordelings- og CAS-kommandoene.
+        || crate::names::is_reserved_command_name(name)
     {
         return false;
     }

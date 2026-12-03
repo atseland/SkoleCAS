@@ -109,7 +109,11 @@ pub use inputs::SampleKey;
 pub use look::{Dash, LabelContent, Labeling, Look, PointStyle};
 pub use modes::TextPlacement;
 // --- help ---
-pub use names::engine_command_names;
+pub use names::{engine_command_names, is_reserved_command_name};
+// --- kommandonavn ---
+mod legacy;
+pub use legacy::NameRepairs;
+// --- /kommandonavn ---
 // --- /help ---
 pub use primitives::{GeoPrimitive, Label, Shape};
 pub use record::{LoadError, Record};

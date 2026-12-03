@@ -13,7 +13,7 @@ use crate::defer::{self, DeferPolicy, Deferral};
 use crate::expression::{self, CURVE, GeoEnv};
 use crate::graph;
 use crate::history::{Entry, Snapshot};
-use crate::naming::{auto_name, is_valid_name};
+use crate::naming::{auto_name, is_valid_name, name_error};
 use crate::sheet::{self, SheetData};
 use crate::{
     Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, Point2, SliderSpec, Style,
@@ -712,7 +712,7 @@ impl Construction {
             // Navnesjekk først, slik at en funksjon som viser til sitt eget navn avvises riktig.
             if let Some(name) = &name {
                 if !is_valid_name(name) {
-                    return Err(GeoError::InvalidName(name.clone()));
+                    return Err(name_error(name));
                 }
                 if state.names.contains_key(name) {
                     return Err(GeoError::NameInUse(name.clone()));
@@ -878,7 +878,7 @@ impl Construction {
                 return Ok(());
             }
             if !is_valid_name(new) {
-                return Err(GeoError::InvalidName(new.to_owned()));
+                return Err(name_error(new));
             }
             if state.names.contains_key(new) {
                 return Err(GeoError::NameInUse(new.to_owned()));
@@ -1188,7 +1188,8 @@ pub(crate) fn transformed_source(def: &Definition) -> Option<ObjectId> {
 pub(crate) fn parse_context<'a>(
     objects: impl IntoIterator<Item = (&'a str, ObjectKind)>,
 ) -> ParseContext {
-    let mut ctx = ParseContext::new();
+    // --- kommandonavn --- kommandoene kjennes uansett store og små bokstaver.
+    let mut ctx = crate::names::command_context();
     // --- ode --- `K0 (1 + r)` er et produkt så lenge `K0` ikke er en funksjon.
     ctx.read_numbered_names_as_factors();
     // --- /ode ---
@@ -1234,13 +1235,6 @@ fn command_head(text: &str) -> Option<&str> {
     let name = name.trim();
     let (call, _) = rest.trim_start().split_once('(')?;
     let call = call.trim_end();
-    let is_call = command_names().chain(CURVE).any(|c| c == call) || skolecas_cas::is_command(call);
-    // --- lists ---
-    let is_call = is_call || crate::names::list_names().any(|c| c == call);
-    // --- ode ---
-    let is_call = is_call || crate::ode::names().any(|c| c == call);
-    // --- probability ---
-    let is_call = is_call || skolecas_num::distribution_command(call).is_some();
-    // --- /probability ---
+    let is_call = crate::names::is_command_in_any_case(call);
     (is_call && is_valid_name(name)).then_some(name)
 }
