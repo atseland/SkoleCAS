@@ -114,7 +114,12 @@ ressursgrenser ved lasting; `write_atomic` + `.damaged`-kopi + varsel for all ap
    num/cas-numerikk samlet (I), feil som kode + i18n (J), frontend-preferanser og køer (G),
    fjerne bølgemarkører, oppdatere ARCHITECTURE.md, CI.
 
-## Beslutninger som trengs før steg 3
+## Beslutninger (tatt av brukeren 3.12.2026)
+- **Desimaltegn: punktum overalt**, i inndata og visning. Komma er argumentskilletegn. Der et komma ser ut som et
+  desimaltegn, skal feilmeldingen si «Bruk punktum som desimaltegn: 2.5».
+- **Standard resultatform: eksakt.** Uhåndterlige eksakte svar (store brøker) skal i tillegg vise ≈ desimalverdi.
+
+## Opprinnelige spørsmål
 - **Desimalkomma (UX-2):** komma som desimaltegn kolliderer med argumentskilletegn (`f(2,5)`). Alternativer:
   komma som desimaltegn og semikolon mellom argumenter (som i norske regneark), eller punktum overalt med tydelig hjelp.
 - **Standard resultatform (UX-6):** eksakt eller desimal som standard i Kalkulator/Graf.
