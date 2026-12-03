@@ -5,12 +5,12 @@ use std::collections::BTreeSet;
 
 use skolecas_expr::{Expr, UnaryOp};
 
-use crate::command::{self, Kind as GraphKind};
+use crate::command::{self, DEFAULT_RANGE, Kind as GraphKind};
 use crate::compute;
 // --- probability ---
 use crate::distributions;
 // --- /probability ---
-use crate::construction::{literal_value, transformed_source};
+use crate::construction::{image_source, literal_value};
 use crate::expression;
 use crate::graph;
 use crate::naming::{auto_name, is_valid_name, typed_number_name};
@@ -20,8 +20,6 @@ use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, SliderSpec
 
 /// Flest punkter ett forslag lager.
 const MAX_SUGGESTED: usize = 50;
-/// Intervallet grafkommandoer uten intervall søker i.
-const DEFAULT_RANGE: (f64, f64) = (-20.0, 20.0);
 
 /// Noe man kan finne på en graf.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,7 +216,7 @@ impl Construction {
         definition: Definition,
     ) -> Result<Vec<ObjectId>, GeoError> {
         self.transaction(|c| {
-            let corners = transformed_source(&definition)
+            let corners = image_source(&c.state, &definition)
                 .and_then(|source| c.get(source))
                 .filter(|o| o.kind == ObjectKind::Polygon)
                 .and_then(|o| match (&o.definition, o.value.as_polygon()) {
@@ -252,6 +250,8 @@ impl Construction {
                 }
                 return Ok(created);
             }
+            // --- named ---
+            let chosen = matches!(&expr, Expr::Assign { params: None, .. });
             let Parsed { name, expr } = c.shape(expr, None)?;
             if let Some(id) = name.as_deref().and_then(|n| c.find(n)) {
                 // Konstruerte objekter har ofte skjult navn; en inntasting skal ikke ta over et
@@ -264,6 +264,9 @@ impl Construction {
                 }
                 let mut changed = vec![id];
                 changed.extend(c.replace(id, expr)?);
+                if chosen {
+                    c.mark_named(id)?;
+                }
                 c.require_result(id)?;
                 return Ok(changed);
             }
@@ -281,6 +284,9 @@ impl Construction {
                 None => None,
             };
             c.insert_at(id, name, definition)?;
+            if chosen {
+                c.mark_named(id)?;
+            }
             c.dress(id, true)?;
             c.require_result(id)?;
             Ok([id].into_iter().chain(sliders).collect())
@@ -316,10 +322,23 @@ impl Construction {
         if let Some((kind, ids)) = command::graph_command(&self.state, call, args) {
             return self.graph_command(kind, &ids).map(Some);
         }
-        let definitions = match command::interpret(&self.state, call, args) {
+        // --- inline --- `Skjæring(f, y = 2)`.
+        let found = match command::inline_graph_command(&self.state, call, args) {
+            Some(Ok(found)) if found.is_empty() => {
+                return Err(GeoError::InvalidDefinition("fant ingen punkter"));
+            }
+            Some(found) => found,
+            None => command::interpret(&self.state, call, args),
+        };
+        let definitions = match found {
             Ok(definitions) => definitions,
             // `Avstand(A, B)` og lignende er også funksjoner i uttrykk.
-            Err(_) if expression::is_hook(call) => return Ok(None),
+            Err(e) if expression::is_hook(call) => {
+                return match expression::check(&self.state, value) {
+                    Ok(_) => Ok(None),
+                    Err(_) => Err(e),
+                };
+            }
             Err(_) if symbolic::takes_over(&self.state, call, args) => return Ok(None),
             Err(e) => return Err(e),
         };
@@ -373,6 +392,10 @@ impl Construction {
             };
             if let Some(new) = given.as_deref().filter(|n| *n != old) {
                 c.rename(id, new)?;
+            }
+            // --- named ---
+            if matches!(&expr, Expr::Assign { params: None, .. }) {
+                c.mark_named(id)?;
             }
             let name = given.unwrap_or(old);
             let value = match &expr {

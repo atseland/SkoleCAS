@@ -218,6 +218,11 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
         }
         // --- conic ---
         D::Conic(def) => conic::analyze(state, def)?,
+        // --- inline --- kladden gir både typen og foreldrene.
+        D::Inline(def) => {
+            let c = crate::inline::check(state, def)?;
+            return Ok(Analysis { kind: c.kind, parents: c.parents });
+        }
         D::Expression(expr) => {
             let c = expression::check(state, expr)?;
             return Ok(Analysis { kind: c.kind, parents: c.parents });
@@ -506,6 +511,8 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
         D::Expression(_) => expression_value(object.kind, object.effective_expr()?, &env)?,
         // --- conic ---
         D::Conic(def) => conic::evaluate(state, def)?,
+        // --- inline ---
+        D::Inline(def) => crate::inline::evaluate(state, def)?,
     })
 }
 

@@ -34,6 +34,9 @@ pub mod geom;
 mod graph;
 mod history;
 mod hit;
+// --- inline ---
+mod inline;
+// --- /inline ---
 mod input;
 mod inputs;
 mod look;
@@ -67,6 +70,9 @@ pub use definition::{Definition, ObjectKind};
 pub use error::GeoError;
 pub use expression::GeoEnv;
 pub use geom::{Point2, Vec2};
+// --- inline ---
+pub use inline::InlineDef;
+// --- /inline ---
 pub use input::Suggestion;
 pub use inputs::SampleKey;
 pub use look::{Dash, LabelContent, Labeling, Look, PointStyle};

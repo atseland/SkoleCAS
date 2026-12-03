@@ -33,6 +33,9 @@
 //!
 //! # `=` og `:=`
 //!
+//! `navn: verdi` er også en tilordning, og er måten å navngi en likning eller ulikhet på
+//! (`k: x^2 + y^2 = 4`); kanonisk tekst bruker kolon for slike.
+//!
 //! På øverste nivå blir `navn = verdi` en tilordning når navnet er et symbol eller et
 //! funksjonshode med bare variabler (`a = 3`, `A = (1, 2)`, `f(x) = x^2`), unntatt når navnet er
 //! `x`, `y` eller `z`. Alt annet er en likning (`y = 2x + 1`, `x^2 = 4`, `f(2) = 4`).

@@ -48,6 +48,9 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
     if tokens.len() > MAX_TOKENS {
         return Err(ParseError::new("Uttrykket er for langt.", Span::new(0, src.len())));
     }
+    if let Some(named) = named(&tokens) {
+        return named;
+    }
 
     if let Some(at) = top_level_position(&tokens, &Tok::Walrus) {
         let walrus = tokens[at].span;
@@ -65,7 +68,8 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
     }
 
     let double = top_level_position(&tokens, &Tok::EqEq).is_some();
-    let expr = Parser::new(tokens).complete()?;
+    let named = meant_as_name(&tokens);
+    let expr = Parser::new(tokens).complete().map_err(|e| with_colon_hint(e, named))?;
     Ok(match expr {
         Expr::Equation { lhs, rhs } if !double && assigns_with_equals(&lhs) => {
             let (name, params) = assign_head(&lhs).expect("sjekket over");
@@ -73,6 +77,50 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
         }
         other => other,
     })
+}
+
+const SEVERAL_RELATIONS: &str = "Kan ikke sette flere likhetstegn eller blande det med ulikheter.";
+
+const MISPLACED_COLON: &str = "«:» brukes bare etter et navn først i uttrykket, for eksempel «k: y = 2x». Bruk «/» for deling.";
+
+/// `navn: verdi` gir en likning, ulikhet eller et annet uttrykk et navn. `None` når teksten ikke
+/// har et kolon på øverste nivå etter første enhet.
+fn named(tokens: &[Token]) -> Option<Result<Expr, ParseError>> {
+    if tokens.get(1).map(|t| &t.tok) != Some(&Tok::Colon) {
+        return None;
+    }
+    let name = match &tokens[0].tok {
+        Tok::Name { name, .. } if !builtins::is_builtin_function(name) => name.clone(),
+        _ => {
+            return Some(Err(ParseError::new(MISPLACED_COLON, tokens[1].span)));
+        }
+    };
+    let rest = tokens[2..].to_vec();
+    Some(Parser::new(rest).complete().map(|value| Expr::Assign {
+        name,
+        params: None,
+        value: Box::new(value),
+    }))
+}
+
+/// Navnet i `k = …`, når det ikke er en koordinat.
+fn meant_as_name(tokens: &[Token]) -> Option<String> {
+    let Tok::Name { name, .. } = &tokens.first()?.tok else { return None };
+    (tokens.get(1)?.tok == Tok::Eq && !COORDINATES.contains(&name.as_str())).then(|| name.clone())
+}
+
+/// `k = x^2 = 4` er den vanlige måten å prøve å gi en likning et navn på; feilen sier hvordan det
+/// gjøres.
+fn with_colon_hint(error: ParseError, name: Option<String>) -> ParseError {
+    match name {
+        Some(name) if error.message == SEVERAL_RELATIONS => ParseError::new(
+            format!(
+                "{SEVERAL_RELATIONS} Skriv «{name}: …» for å gi en likning eller ulikhet et navn."
+            ),
+            error.span,
+        ),
+        _ => error,
+    }
 }
 
 /// Navn og eventuelle parametre hvis `lhs` kan stå til venstre for `:=`.
@@ -114,8 +162,8 @@ struct Head {
     params: Option<Vec<String>>,
 }
 
-/// Gjenkjenn `navn(p, q) =`, `navn(p) :=` og `navn :=` i starten av teksten, slik at navnene kan
-/// leses som hele ord.
+/// Gjenkjenn `navn(p, q) =`, `navn(p) :=`, `navn :=` og `navn:` i starten av teksten, slik at
+/// navnene kan leses som hele ord.
 fn definition_head(src: &str) -> Option<Head> {
     fn skip(src: &str, pos: usize) -> usize {
         src.len() - src[pos..].trim_start().len()
@@ -134,7 +182,7 @@ fn definition_head(src: &str) -> Option<Head> {
         return None;
     }
     pos = skip(src, pos);
-    if src[pos..].starts_with(":=") {
+    if src[pos..].starts_with(':') {
         return Some(Head { name, params: None });
     }
     if !src[pos..].starts_with('(') {
@@ -222,6 +270,7 @@ fn describe(tok: &Tok) -> &'static str {
         Tok::Eq => "«=»",
         Tok::EqEq => "«==»",
         Tok::Walrus => "«:=»",
+        Tok::Colon => "«:»",
         Tok::Lt => "«<»",
         Tok::Le => "«≤»",
         Tok::Gt => "«>»",
@@ -301,6 +350,7 @@ impl Parser {
                 Err(self.error(format!("{} har ingen tilhørende start.", describe(self.peek()))))
             }
             Tok::Walrus => Err(self.error("«:=» kan bare brukes etter et navn først i uttrykket.")),
+            Tok::Colon => Err(self.error(MISPLACED_COLON)),
             other => Err(self.error(format!("Uventet {}.", describe(other)))),
         }
     }
@@ -393,9 +443,7 @@ impl Parser {
             chain
         };
         if matches!(self.peek(), Tok::Eq | Tok::EqEq) || relation_op(self.peek()).is_some() {
-            return Err(
-                self.error("Kan ikke sette flere likhetstegn eller blande det med ulikheter.")
-            );
+            return Err(self.error(SEVERAL_RELATIONS));
         }
         Ok(result)
     }

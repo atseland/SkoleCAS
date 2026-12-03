@@ -71,7 +71,11 @@ pub fn to_text(e: &Expr) -> String {
                 }
                 out.push(')');
             }
-            if plain {
+            if params.is_none() && level(value) < LEVEL_ADD {
+                // Likninger, ulikheter og logiske uttrykk får navnet med kolon: `k: y = 2*x`.
+                out.push_str(": ");
+                write(&mut out, value);
+            } else if plain {
                 out.push_str(" = ");
                 wrap(&mut out, value, LEVEL_ADD);
             } else {

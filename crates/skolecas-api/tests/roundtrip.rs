@@ -11,7 +11,7 @@ use skolecas_api::{CasMode, Host, InputResult, Session, ToolClick, ToolStatus};
 use skolecas_geo::{Definition as D, GeoValue, Tool};
 
 /// Antall varianter av [`D`]; [`variant`] må utvides sammen med den.
-const VARIANTS: usize = 37;
+const VARIANTS: usize = 38;
 
 /// Uttømmende uten jokertegn, så en ny variant ikke kan glemmes her.
 fn variant(d: &D) -> &'static str {
@@ -54,6 +54,8 @@ fn variant(d: &D) -> &'static str {
         D::Expression(_) => "Expression",
         // --- conic --- alle konstruksjonene prøves i [`conics`].
         D::Conic(_) => "Conic",
+        // --- inline --- se [`written`].
+        D::Inline(_) => "Inline",
     }
 }
 
@@ -260,7 +262,28 @@ fn everything() -> Session {
     conics(&mut s);
     // --- 3d ---
     space_everything(&mut s);
+    // --- inline ---
+    written(&mut s);
     s
+}
+
+// --- inline ---
+/// Navngitte likninger og argumenter skrevet rett inn i kommandoer.
+fn written(s: &mut Session) {
+    for text in [
+        "k_6: x^2/16 + (y + 500)^2/4 = 1",
+        "g_6: y = x/2 - 500",
+        "Skjæring(k_6, y = x/2 - 499)",
+        "l_6 = Linje((0, -520), (1, w_1 - 520))",
+        "Parabel((1, -536), y = -538)",
+        "Skjæring(Linje((0, -540), (1, -540)), Sirkel((0, -540), 2))",
+        "PunktPå(Sirkel((0, -550), 2), 1)",
+        "u_6: x^2 + (y + 560)^2 < 4",
+        "Skjæring(fn1, y = 1)",
+        "d_6 = 2*Avstand((0, 0), Midtpunkt((2, 0), (2, 4)))",
+    ] {
+        input(s, text);
+    }
 }
 
 // --- conic ---

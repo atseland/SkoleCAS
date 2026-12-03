@@ -25,6 +25,9 @@ pub enum GeoError {
     InvalidExpression(String),
     #[error("ugyldig definisjon: {0}")]
     InvalidDefinition(&'static str),
+    // --- inline ---
+    #[error("«{command}» forventer {expected}, fikk {found}")]
+    Arguments { command: String, expected: &'static str, found: String },
     #[error("objektet kan ikke dras")]
     NotDraggable,
     #[error("objektet er ikke et fritt tall")]
