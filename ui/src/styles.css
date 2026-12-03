@@ -262,15 +262,6 @@ button.primary {
   align-items: center;
 }
 
-.notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 12px;
-  background: var(--danger-soft);
-}
-
 .body {
   display: flex;
   flex: 1;
@@ -704,8 +695,7 @@ span.cas-number {
   flex-direction: column;
 }
 
-.coordinates,
-.active-tool {
+.coordinates {
   position: absolute;
   margin: 0;
   padding: 3px 8px;
@@ -719,11 +709,6 @@ span.cas-number {
 .coordinates {
   bottom: 10px;
   left: 10px;
-}
-
-.active-tool {
-  top: 14px;
-  right: 10px;
 }
 
 .overlay {

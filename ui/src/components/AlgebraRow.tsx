@@ -9,9 +9,10 @@ import { errorText, t, type Key } from "../i18n";
 import { prefsApi } from "../prefsApi";
 // --- lists ---
 import { booleanValue } from "../lists";
-import { clearMarks, marked, openProperties, toggleMark } from "../selection";
+import { clearMarks, marked, openProperties, setRenaming, toggleMark } from "../selection";
 import { spaceApi } from "../spaceApi";
-import { change, pause, revision, setNotice } from "../state";
+import { change, pause, revision } from "../state";
+import { inform } from "../toast";
 import ContextMenu from "./ContextMenu";
 import Formula from "./Formula";
 import Icon from "./Icon";
@@ -49,9 +50,9 @@ export default function AlgebraRow(props: {
     if (!result) return;
     if (result.searched) {
       const [from, to] = result.searched;
-      setNotice(t(result.found ? "suggest.limited" : "suggest.noneLimited", { from, to }));
+      inform(t(result.found ? "suggest.limited" : "suggest.noneLimited", { from, to }));
     } else if (result.created === 0) {
-      setNotice(t(result.found ? "suggest.exists" : "suggest.none"));
+      inform(t(result.found ? "suggest.exists" : "suggest.none"));
     }
   }
 
@@ -78,7 +79,7 @@ export default function AlgebraRow(props: {
   // --- vector form ---
   async function showAsVector(vector: boolean) {
     const result = await change(spaceApi.vectorForm(object().id, vector));
-    if (result?.status === "error") setNotice(errorText(result));
+    if (result?.status === "error") inform(errorText(result), "error");
   }
 
   function leave(focus = true) {
@@ -209,7 +210,11 @@ export default function AlgebraRow(props: {
               autocomplete="off"
               autocapitalize="off"
               spellcheck={false}
-              onInput={(e) => setDraft(e.currentTarget.value)}
+              onInput={(e) => {
+                setDraft(e.currentTarget.value);
+                // --- layout-ux --- Feilen gjaldt det som stod der før.
+                setError(undefined);
+              }}
               onKeyDown={(event) => {
                 if (event.key !== "Escape") return;
                 event.preventDefault();
@@ -251,23 +256,6 @@ export default function AlgebraRow(props: {
             </p>
           )}
         </Show>
-        <Show when={props.selected && suggestions.latest?.length}>
-          <div class="suggestions" role="group" aria-label={t("suggest.label")}>
-            <For each={suggestions.latest}>
-              {(suggestion) => (
-                <button
-                  type="button"
-                  class="chip"
-                  aria-disabled={!suggestion.available}
-                  title={suggestion.available ? undefined : t("suggest.later")}
-                  onClick={() => suggestion.available && void suggest(suggestion.key)}
-                >
-                  {t(`suggest.${suggestion.key}` as Key)}
-                </button>
-              )}
-            </For>
-          </div>
-        </Show>
       </div>
       <div class="row-actions">
         <Show when={object().decimalValue || object().exactValue}>
@@ -294,6 +282,24 @@ export default function AlgebraRow(props: {
           <Icon name="more" />
         </button>
       </div>
+      {/* --- layout-ux --- Forslagene får hele bredden, så de ikke blir en høy spalte. */}
+      <Show when={props.selected && suggestions.latest?.length}>
+        <div class="suggestions" role="group" aria-label={t("suggest.label")}>
+          <For each={suggestions.latest}>
+            {(suggestion) => (
+              <button
+                type="button"
+                class="chip"
+                aria-disabled={!suggestion.available}
+                title={suggestion.available ? undefined : t("suggest.later")}
+                onClick={() => suggestion.available && void suggest(suggestion.key)}
+              >
+                {t(`suggest.${suggestion.key}` as Key)}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
       <Show when={menu()}>
         {(at) => (
           <ContextMenu
@@ -326,6 +332,8 @@ export default function AlgebraRow(props: {
               ...(traceable()
                 ? [{ label: t(object().trace ? "trace.off" : "trace.on"), run: toggleTrace }]
                 : []),
+              // --- layout-ux ---
+              ...(object().name ? [{ label: t("row.rename"), run: () => setRenaming(object().id) }] : []),
               { label: t("row.settings"), run: () => openProperties(object().id) },
             ]}
           />

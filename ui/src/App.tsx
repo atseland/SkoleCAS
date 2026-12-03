@@ -29,20 +29,22 @@ import CustomToolDialogs from "./components/CustomToolDialogs";
 import "./styles/custom-tools.css";
 // --- /custom tools ---
 import Header from "./components/Header";
-import Icon from "./components/Icon";
 import MathKeyboard from "./components/MathKeyboard";
 import RecoveryDialog from "./components/RecoveryDialog";
 import Sidebar from "./components/Sidebar";
+import Toasts from "./components/Toasts";
 import ToolValueDialog from "./components/ToolValueDialog";
 import Workspace from "./components/Workspace";
 import { fileCommand } from "./files";
 import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
 import { app, setTool, tool } from "./layout";
-import { documentState, fail, notice, redo, refresh, setNotice, undo } from "./state";
+import { documentState, fail, redo, refresh, undo } from "./state";
 import { applyTheme } from "./theme";
 import { cancel } from "./tools";
 import { inApp, onHost } from "./transport";
+// --- layout-ux --- Sist, så reglene går foran de tidligere.
+import "./styles/layout-ux.css";
 
 export default function App() {
   createEffect(() => {
@@ -83,7 +85,7 @@ export default function App() {
         ? event.shiftKey
           ? "saveAs"
           : "save"
-        : { o: "open", n: "new", ",": "settings", p: "print" }[key];
+        : { o: "open", n: "new", ",": "settings", p: "print", e: "export" }[key];
     if (file) {
       event.preventDefault();
       if (!menuHandlesFiles) fileCommand(file);
@@ -121,21 +123,10 @@ export default function App() {
     <div class="app" classList={{ examining: examActive() }}>
       <ExamBanner />
       <Header />
-      <Show when={notice()}>
-        <div class="notice" role="alert">
-          <span>{notice()}</span>
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={t("common.close")}
-            onClick={() => setNotice(undefined)}
-          >
-            <Icon name="close" />
-          </button>
-        </div>
-      </Show>
       <div class="body">
         <Sidebar />
+        {/* --- layout-ux --- Ligger over arbeidsflaten, så ingenting flytter seg. */}
+        <Toasts />
         <div class="content">
           <Workspace />
           <Show when={keyboardOpen()}>

@@ -8,6 +8,7 @@ import { t } from "./i18n";
 import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
 import { documentState, fail, pauseAll, refresh, setNotice } from "./state";
+import { inform } from "./toast";
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
 export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
@@ -17,6 +18,8 @@ export async function save(saveAs = false): Promise<boolean> {
     await flushView();
     const { done } = await api.save(saveAs);
     await refresh();
+    // --- layout-ux --- Kvittering: filnavnet øverst er lett å overse.
+    if (done) inform(t("filemenu.saved", { name: documentState().name ?? "" }));
     return done;
   } catch (reason) {
     setNotice(t("save.failed", { reason: String(reason) }));
@@ -46,7 +49,7 @@ export function replacing(action: () => Promise<unknown>) {
 
 export const newDocument = () => replacing(api.newDocument);
 export const openDocument = (path: string | null = null) => {
-  if (examActive()) setNotice(t("exam.noOpen"));
+  if (examActive()) inform(t("exam.noOpen"));
   else replacing(() => api.open(path));
 };
 

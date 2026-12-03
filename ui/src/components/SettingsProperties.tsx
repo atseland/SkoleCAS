@@ -8,6 +8,7 @@ import { prefsApi, type ObjectProps, type PropsPatch } from "../prefsApi";
 import { change, fail, objects } from "../state";
 import { cameras, sizes, viewportOf } from "../viewstate";
 import Dialog from "./Dialog";
+import Formula from "./Formula";
 import { Check, Choice } from "./SettingsPreferences";
 import SettingsTabs from "./SettingsTabs";
 
@@ -297,15 +298,24 @@ export default function SettingsProperties(props: { ids: number[]; onClose: () =
         (reason) => (fail(reason), props.onClose(), []),
       ),
   );
+  // --- layout-ux --- Navnet i tittelen og formelen satt under, ikke den rå inntastingen.
+  const shown = () =>
+    props.ids.length === 1 ? objects().find((o) => o.id === props.ids[0]) : undefined;
   const title = () => {
     const all = found() ?? [];
-    return all.length > 1
-      ? t("props.titleMany", { count: all.length })
-      : t("props.title", { text: all[0]?.definition ?? "" });
+    if (all.length > 1) return t("props.titleMany", { count: all.length });
+    const name = shown()?.name;
+    return name ? t("props.title", { text: name }) : t("props.titleObject");
   };
   return (
     <Show when={found()?.length}>
-      <Dialog title={title()} onCancel={props.onClose}>
+      <Dialog
+        title={title()}
+        subtitle={
+          <Show when={shown()}>{(o) => <Formula latex={o().latex} text={o().text} />}</Show>
+        }
+        onCancel={props.onClose}
+      >
         <Form found={found()!} onClose={props.onClose} />
       </Dialog>
     </Show>

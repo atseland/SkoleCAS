@@ -6,17 +6,22 @@ import { api, type ToolClick, type ToolResult, type Viewport } from "./api";
 import { toolHint } from "./customTools";
 import { errorText, t } from "./i18n";
 import { tool } from "./layout";
-import { fail, refresh, setNotice } from "./state";
+import { fail, refresh } from "./state";
+import { inform } from "./toast";
 
 /** Objektene verktøyet har valgt så langt. */
 export const [picked, setPicked] = createSignal<number[]>([]);
+// --- layout-ux ---
+/** Antall valg så langt, til framdriften i veiledningen. */
+export const [pickCount, setPickCount] = createSignal(0);
 /** Verktøyet venter på et tall. */
 export const [needsValue, setNeedsValue] = createSignal(false);
 
 export async function apply(result: ToolResult) {
   setPicked(result.selected);
+  setPickCount(result.status === "created" ? 0 : result.picks);
   setNeedsValue(result.status === "needsValue");
-  if (result.error) setNotice(errorText(result.error));
+  if (result.error) inform(errorText(result.error), "error");
   if (result.status === "created") await refresh();
   // --- a11y --- Utfallet leses opp; feil har sin egen varsling.
   void report(result);
@@ -54,6 +59,7 @@ export function click(send: ToolClick) {
 export function cancel(): Promise<boolean> {
   return enqueue(() => {
     setPicked([]);
+    setPickCount(0);
     setNeedsValue(false);
     return api.toolCancel();
   }).catch((reason) => {

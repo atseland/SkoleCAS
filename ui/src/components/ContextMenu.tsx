@@ -1,16 +1,31 @@
-import { For, onCleanup, onMount } from "solid-js";
+import { For, onCleanup, onMount, Show } from "solid-js";
 import { arrowNav } from "../focus";
 
 export interface MenuItem {
   label: string;
   run: () => void;
+  // --- layout-ux ---
+  /** Hurtigtasten slik den vises, og slik `aria-keyshortcuts` vil ha den. */
+  shortcut?: { shown: string; keys: string };
+  /** Mindre tekst under navnet, f.eks. mappen til en fil. */
+  detail?: string;
+  /** Teksten som vises, når den er kortere enn navnet knappen leses opp som. */
+  short?: string;
+}
+
+/** Valg som hører sammen; gruppene skilles med en strek. */
+export interface MenuSection {
+  heading?: string;
+  items: MenuItem[];
 }
 
 export default function ContextMenu(props: {
   x: number;
   y: number;
   label: string;
-  items: MenuItem[];
+  /** Enten en flat liste, eller grupper med skillelinjer. */
+  items?: MenuItem[];
+  sections?: MenuSection[];
   onClose: () => void;
 }) {
   let menu!: HTMLDivElement;
@@ -23,13 +38,49 @@ export default function ContextMenu(props: {
     if (!menu.contains(event.target as Node)) props.onClose();
   };
   onMount(() => {
-    // Holder menyen inne i vinduet.
-    menu.style.left = `${Math.max(4, Math.min(props.x, window.innerWidth - menu.offsetWidth - 4))}px`;
-    menu.style.top = `${Math.max(4, Math.min(props.y, window.innerHeight - menu.offsetHeight - 4))}px`;
+    // Holder menyen inne i vinduet. Med større skrift er siden forstørret (i nettleseren), og
+    // da regnes vinduet og klikkstedet om til sidens egne piksler.
+    const zoom = Number(document.documentElement.style.zoom) || 1;
+    const [width, height] = [window.innerWidth / zoom, window.innerHeight / zoom];
+    menu.style.maxHeight = `${height - 8}px`;
+    menu.style.left = `${Math.max(4, Math.min(props.x / zoom, width - menu.offsetWidth - 4))}px`;
+    menu.style.top = `${Math.max(4, Math.min(props.y / zoom, height - menu.offsetHeight - 4))}px`;
     menu.querySelector("button")?.focus();
     document.addEventListener("pointerdown", outside, true);
     onCleanup(() => document.removeEventListener("pointerdown", outside, true));
   });
+  const sections = () =>
+    (props.sections ?? [{ items: props.items ?? [] }]).filter((s) => s.items.length > 0);
+  const entry = (item: MenuItem) => (
+    <button
+      type="button"
+      role="menuitem"
+      aria-label={item.short ? item.label : undefined}
+      aria-description={item.detail}
+      aria-keyshortcuts={item.shortcut?.keys}
+      title={item.detail}
+      onClick={() => {
+        close();
+        item.run();
+      }}
+    >
+      <span class="menu-label">
+        {item.short ?? item.label}
+        <Show when={item.detail}>
+          <span class="menu-detail" aria-hidden="true">
+            {item.detail}
+          </span>
+        </Show>
+      </span>
+      <Show when={item.shortcut}>
+        {(shortcut) => (
+          <kbd class="menu-shortcut" aria-hidden="true">
+            {shortcut().shown}
+          </kbd>
+        )}
+      </Show>
+    </button>
+  );
   return (
     <div
       ref={menu}
@@ -44,18 +95,23 @@ export default function ContextMenu(props: {
         } else arrowNav(event);
       }}
     >
-      <For each={props.items}>
-        {(item) => (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              close();
-              item.run();
-            }}
-          >
-            {item.label}
-          </button>
+      <For each={sections()}>
+        {(section, index) => (
+          <>
+            <Show when={index() > 0}>
+              <div class="menu-separator" role="separator" />
+            </Show>
+            <Show when={section.heading} fallback={<For each={section.items}>{entry}</For>}>
+              {(heading) => (
+                <div class="menu-group" role="group" aria-label={heading()}>
+                  <span class="menu-heading" aria-hidden="true">
+                    {heading()}
+                  </span>
+                  <For each={section.items}>{entry}</For>
+                </div>
+              )}
+            </Show>
+          </>
         )}
       </For>
     </div>

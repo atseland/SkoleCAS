@@ -1,5 +1,5 @@
 // --- custom tools ---
-import { toolTitle } from "../customTools";
+import { toolHint } from "../customTools";
 import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { patterned, type A11yObject } from "../a11y";
 import { api, type DrawItem, type DrawList, type Vec2, type ViewId } from "../api";
@@ -35,6 +35,7 @@ import { click, picked, pickObject } from "../tools";
 import { cameraFor, cameras, HOME, pending, setPending, sizes, viewportOf } from "../viewstate";
 import A11yNavigator from "./A11yNavigator";
 import GraphicsTexts from "./GraphicsTexts";
+import ToolGuide from "./ToolGuide";
 import Icon from "./Icon";
 // --- dynamics ---
 import TraceControls from "./TraceControls";
@@ -595,11 +596,8 @@ export default function GraphicsView(props: { view: ViewId }) {
       </div>
       {/* --- dynamics --- */}
       <TraceControls shown={list().items.some((i) => i.type === "dots" || i.type === "ghost")} />
-      <Show when={tool() !== "move"}>
-        <p class="active-tool" role="status">
-          {t("graphics.activeTool", { tool: toolTitle(tool()) })}
-        </p>
-      </Show>
+      {/* --- layout-ux --- */}
+      <ToolGuide hint={tool() === "move" ? undefined : toolHint(tool())} />
       <Show when={coordinates()}>
         <p class="coordinates" aria-label={t("graphics.coordinates")}>
           {coordinates()}

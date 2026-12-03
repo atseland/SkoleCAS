@@ -5,7 +5,7 @@ import { reducedMotion, type A11yObject } from "../a11y";
 import type { Vec2, Viewport } from "../api";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
-import { app, PRESETS, setTool, tool } from "../layout";
+import { app, PRESETS, tool } from "../layout";
 import {
   clampElevation,
   clampHalf,
@@ -37,6 +37,7 @@ import { apply, needsValue, picked } from "../tools";
 import { track } from "../transport";
 import A11yNavigator from "./A11yNavigator";
 import Icon from "./Icon";
+import ToolGuide from "./ToolGuide";
 
 const ZOOM_STEP = 1.3;
 const TURN_STEP = Math.PI / 36;
@@ -48,7 +49,8 @@ const CLICK_SLOP = 5;
 const SETTLE_MS = 220;
 /** Radianer i sekundet når visningen roterer av seg selv. */
 const SPIN_SPEED = 0.5;
-const VIEWS: StandardView[] = ["standard", "top", "front", "side"];
+/** Standardvisningen har egen Hjem-knapp i hjørnet, som i 2D. */
+const VIEWS: StandardView[] = ["top", "front", "side"];
 
 type Drag =
   /** Bakgrunnen dras: roter eller panorer. `clicked` er sant til pekeren har flyttet seg. */
@@ -533,24 +535,6 @@ export default function SpaceView() {
 
   return (
     <div class="space-view">
-      <Show when={tools().length > 0}>
-        <div class="space-tools" role="toolbar" aria-label={t("space.tools")} onKeyDown={arrowNav}>
-          <For each={tools()}>
-            {(id) => (
-              <button
-                type="button"
-                class="icon-button"
-                aria-pressed={tool() === id}
-                aria-label={t(`tool.${id}` as Key)}
-                title={t(`tool.${id}` as Key)}
-                onClick={() => setTool(id)}
-              >
-                <Icon name={id} />
-              </button>
-            )}
-          </For>
-        </div>
-      </Show>
       <div class="space-views" role="toolbar" aria-label={t("space.views")} onKeyDown={arrowNav}>
         <For each={VIEWS}>
           {(id) => (
@@ -630,6 +614,16 @@ export default function SpaceView() {
           </button>
         </div>
         <div class="corner bottom-right">
+          {/* --- layout-ux --- */}
+          <button
+            type="button"
+            class="icon-button"
+            aria-label={t("graphics.home")}
+            title={t("graphics.home")}
+            onClick={() => show("standard")}
+          >
+            <Icon name="home" />
+          </button>
           <button
             type="button"
             class="icon-button"
@@ -667,11 +661,9 @@ export default function SpaceView() {
             <Icon name="minus" />
           </button>
         </div>
-        <Show when={tool() !== "move" && tools().includes(tool())}>
-          <p class="space-hint" role="status">
-            {t(`space.hint.${tool()}` as Key)}
-          </p>
-        </Show>
+        <ToolGuide
+          hint={tool() !== "move" && tools().includes(tool()) ? t(`space.hint.${tool()}` as Key) : undefined}
+        />
         <Show when={failure()}>
           <p class="error overlay" role="alert">
             {failure()}
