@@ -11,7 +11,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use serde_json::Value;
 use skolecas_api::rpc;
-use skolecas_api::{ErrorDto, Host, msg};
+use skolecas_api::{ErrorDto, Host, Language, msg};
 
 use crate::coalesce::{self, Job};
 
@@ -42,6 +42,8 @@ pub(crate) enum Message<R> {
 pub(crate) struct Observed {
     pub(crate) exam: bool,
     pub(crate) title: String,
+    /// Språket brukeren har valgt, til menyen og filvelgerne.
+    pub(crate) language: Language,
 }
 
 /// Vent til alt som står i køen nå, er utført.
@@ -91,7 +93,8 @@ pub(crate) fn run<R: Answer>(
 ) {
     let mut observe = || {
         let seen = rpc::guarded(host, |h| {
-            Ok::<_, ErrorDto>(Observed { exam: h.exam_active(), title: h.title() })
+            let language = h.app_settings().language.unwrap_or_default();
+            Ok::<_, ErrorDto>(Observed { exam: h.exam_active(), title: h.title(), language })
         });
         if let Ok(seen) = seen {
             // En feil i vindushåndteringen skal heller ikke stoppe motoren.
@@ -235,6 +238,22 @@ mod tests {
         run(&inbox, &host, rpc::call, |o| seen.push(o.exam));
         assert_eq!(seen, [true, true]);
         assert_eq!(rpc::lock(&host).exam_status().counts.focus_losses, 1);
+    }
+
+    #[test]
+    fn the_shell_sees_the_chosen_language() {
+        let (jobs, inbox) = mpsc::channel::<Message<Waiting>>();
+        let settings = json!({ "settings": { "language": "en" } });
+        for (command, args) in [("objects", json!({})), ("set_app_settings", settings)] {
+            let job = Job { command: command.to_owned(), args, replies: Vec::new() };
+            jobs.send(Message::Command(job)).unwrap();
+            jobs.send(Message::Task(Box::new(|_| {}))).unwrap();
+        }
+        drop(jobs);
+        let host = Mutex::new(Host::new(None));
+        let mut seen = Vec::new();
+        run(&inbox, &host, rpc::call, |o| seen.push(o.language));
+        assert_eq!(seen, [Language::Nb, Language::Nb, Language::En, Language::En]);
     }
 
     #[test]

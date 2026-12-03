@@ -174,6 +174,8 @@ export async function startPreferences() {
     const found = await prefsApi.appSettings();
     setAppSettings(found);
     if (found.language) setLanguage(found.language);
+    // Motoren skriver menyen og filvelgerne, så den må kjenne et språk som bare er husket her.
+    else if (language() !== "nb") await saveAppSettings({ language: language() });
     if (found.theme) chooseTheme(found.theme);
     if (found.fontSize) setFontSize(found.fontSize);
   } catch (reason) {

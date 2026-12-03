@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 use skolecas_api::rpc::{self, FileChooser, lock};
-use skolecas_api::{ErrorDto, ExamEventKind, Host, msg};
+use skolecas_api::{ErrorDto, ExamEventKind, Host, Language, msg};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
@@ -29,7 +29,7 @@ mod quit_macos;
 mod menu;
 
 use engine::{Answer, EngineReply, Message, Observed};
-use policy::{CSV_FILTER, Closing, Document, FILTER, TOOL_FILTER, filter};
+use policy::{CSV_FILTER, Closing, Document, FILTER, filter, tool_filter};
 
 const MAIN_WINDOW: &str = "main";
 /// Hendelsen som ber grensesnittet spørre om ulagrede endringer.
@@ -50,6 +50,8 @@ struct AppState {
     title: Mutex<String>,
     /// Pågår en eksamen? Oppdateres av motortråden etter hver melding.
     exam: AtomicBool,
+    /// Språket menyen og filvelgerne har. Oppdateres av motortråden.
+    language: Mutex<Language>,
     /// Antall filvelgere som er framme.
     dialogs: AtomicU32,
 }
@@ -83,6 +85,16 @@ fn show_title(app: &AppHandle, title: String) {
     }
 }
 
+/// Bytt menyen og filvelgerne til språket når det endres.
+fn speak(app: &AppHandle, language: Language) {
+    let state = app.state::<AppState>();
+    let mut spoken = lock_plain(&state.language);
+    if *spoken != language {
+        *spoken = language;
+        menu::follow(app, language);
+    }
+}
+
 /// Ikke til bruk fra hovedtråden.
 fn sync_title(app: &AppHandle) {
     let title = lock(&app.state::<AppState>().host).title();
@@ -99,6 +111,10 @@ impl Dialogs<'_> {
         let answer = ask();
         exam::dialog(self.0, false);
         answer
+    }
+
+    fn language(&self) -> Language {
+        *lock_plain(&self.0.state::<AppState>().language)
     }
 
     fn pick(&self, (name, extensions): policy::Filter) -> Option<PathBuf> {
@@ -118,12 +134,12 @@ impl FileChooser for Dialogs<'_> {
     }
 
     fn save_path(&self, suggested: &str) -> Option<PathBuf> {
-        self.pick_save(filter(suggested), suggested)
+        self.pick_save(filter(suggested, self.language()), suggested)
     }
 
     // --- custom tools ---
     fn open_tools_path(&self) -> Option<PathBuf> {
-        self.pick(TOOL_FILTER)
+        self.pick(tool_filter(self.language()))
     }
 
     // --- sheet ---
@@ -176,6 +192,7 @@ fn start_engine(app: AppHandle, inbox: mpsc::Receiver<Message<Channel<EngineRepl
             |seen: Observed| {
                 exam::mirror(&app, seen.exam);
                 show_title(&app, seen.title);
+                speak(&app, seen.language);
             },
         );
     })
@@ -360,15 +377,18 @@ pub fn run() {
             seed(&mut host);
             // Leses før motoren starter; etterpå venter hovedtråden aldri på verten.
             let (title, examining) = (host.title(), host.exam_active());
+            let language = host.app_settings().language.unwrap_or_default();
             let (jobs, inbox) = mpsc::channel();
             app.manage(AppState {
                 host: Arc::new(Mutex::new(host)),
                 jobs: Mutex::new(jobs.clone()),
                 title: Mutex::default(),
                 exam: AtomicBool::new(examining),
+                language: Mutex::default(),
                 dialogs: AtomicU32::new(0),
             });
             show_title(app.handle(), title);
+            speak(app.handle(), language);
             if examining {
                 exam::apply(app.handle(), true);
             }
