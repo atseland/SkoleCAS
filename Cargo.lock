@@ -2879,6 +2879,7 @@ dependencies = [
  "skolecas-expr",
  "skolecas-geo",
  "skolecas-num",
+ "skolecas-space",
  "thiserror 2.0.21",
 ]
 
@@ -2886,6 +2887,7 @@ dependencies = [
 name = "skolecas-app"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "serde_json",
  "skolecas-api",
  "tauri",
@@ -2938,6 +2940,7 @@ dependencies = [
  "skolecas-expr",
  "skolecas-num",
  "skolecas-sheet",
+ "skolecas-space",
  "thiserror 2.0.21",
 ]
 

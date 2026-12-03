@@ -31,6 +31,19 @@ pub enum ObjectKind {
     /// Liste av tall og punkter.
     List,
     Text,
+    // --- 3d --- (uttrykk og kommandoer tolket i `space`)
+    Point3,
+    Vector3,
+    Line3,
+    Segment3,
+    Plane,
+    Sphere,
+    Circle3,
+    Polygon3,
+    Solid,
+    /// Flate `z = f(x, y)`, implisitt flate eller parameterflate.
+    Surface,
+    Curve3,
 }
 
 impl ObjectKind {
@@ -100,6 +113,18 @@ impl fmt::Display for ObjectKind {
             ObjectKind::Curve => "en parameterkurve",
             ObjectKind::List => "en liste",
             ObjectKind::Text => "en tekst",
+            // --- 3d ---
+            ObjectKind::Point3 => "et punkt i rommet",
+            ObjectKind::Vector3 => "en vektor i rommet",
+            ObjectKind::Line3 => "en linje i rommet",
+            ObjectKind::Segment3 => "et linjestykke i rommet",
+            ObjectKind::Plane => "et plan",
+            ObjectKind::Sphere => "en kule",
+            ObjectKind::Circle3 => "en sirkel i rommet",
+            ObjectKind::Polygon3 => "en mangekant i rommet",
+            ObjectKind::Solid => "en romfigur",
+            ObjectKind::Surface => "en flate",
+            ObjectKind::Curve3 => "en romkurve",
         })
     }
 }

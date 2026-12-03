@@ -2,12 +2,14 @@
 //! automatisk sikkerhetskopi.
 
 use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Mutex, PoisonError, TryLockError};
 use std::time::Duration;
 
 use serde_json::Value;
 use skolecas_api::Host;
 use skolecas_api::rpc::{self, FileChooser, lock};
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
@@ -24,6 +26,8 @@ const AUTOSAVE_EVERY: Duration = Duration::from_secs(10);
 
 struct AppState {
     host: Mutex<Host>,
+    /// Køen til motortråden. Se [`engine`].
+    jobs: Mutex<Sender<Job>>,
     /// Tittelen vinduet har nå, så den bare settes når den endres.
     title: Mutex<String>,
 }
@@ -89,13 +93,59 @@ impl FileChooser for Dialogs<'_> {
     }
 }
 
-/// Kommandoer uten filvelger. De kjøres på hovedtråden, så rekkefølgen er bevart.
+/// Én motorkommando i kø, med kanalen svaret skal sendes på.
+struct Job {
+    command: String,
+    args: Value,
+    reply: Channel<EngineReply>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EngineReply {
+    ok: Option<Value>,
+    error: Option<String>,
+}
+
+/// Kommandoer uten filvelger. Synkrone Tauri-kommandoer kjøres på hovedtråden i den rekkefølgen
+/// de kommer, så her legges de bare i kø (det tar ingen tid). Én egen motortråd tar dem i samme
+/// rekkefølge og svarer på `reply`. Slik låser en tung CAS-utregning (opptil ~4 s) aldri vinduet.
 #[tauri::command]
-fn engine(app: AppHandle, command: String, args: Value) -> Result<Value, String> {
-    let result = rpc::call(&mut lock(&app.state::<AppState>().host), &command, args);
-    exam::after_command(&app, &command);
-    sync_title(&app);
-    result
+fn engine(app: AppHandle, command: String, args: Value, reply: Channel<EngineReply>) {
+    let state = app.state::<AppState>();
+    let sent = lock_plain(&state.jobs).send(Job { command, args, reply: reply.clone() });
+    if sent.is_err() {
+        let _ = reply.send(EngineReply { ok: None, error: Some("motoren er stoppet".to_owned()) });
+    }
+}
+
+/// Motortråden: kjører kommandoene én og én, i køens rekkefølge.
+fn start_engine(app: AppHandle) -> Sender<Job> {
+    let (tx, rx) = mpsc::channel::<Job>();
+    std::thread::Builder::new()
+        .name("skolecas-motor".to_owned())
+        .stack_size(64 * 1024 * 1024)
+        .spawn(move || {
+            for job in rx {
+                let result =
+                    rpc::call(&mut lock(&app.state::<AppState>().host), &job.command, job.args);
+                exam::after_command(&app, &job.command);
+                sync_title(&app);
+                let reply = match result {
+                    Ok(v) => EngineReply { ok: Some(v), error: None },
+                    Err(e) => EngineReply { ok: None, error: Some(e) },
+                };
+                if let Err(e) = job.reply.send(reply) {
+                    eprintln!("Kunne ikke sende svar på «{}»: {e}", job.command);
+                }
+            }
+        })
+        .expect("kunne ikke starte motortråden");
+    tx
+}
+
+fn lock_plain<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Kommandoer som kan vise en filvelger.
@@ -174,7 +224,8 @@ pub fn run() {
             let mut host = Host::new(app.path().app_data_dir().ok());
             #[cfg(debug_assertions)]
             seed(&mut host);
-            app.manage(AppState { host: Mutex::new(host), title: Mutex::default() });
+            let jobs = Mutex::new(start_engine(app.handle().clone()));
+            app.manage(AppState { host: Mutex::new(host), jobs, title: Mutex::default() });
             sync_title(app.handle());
             exam::resume(app.handle());
             autosave_regularly(app.handle().clone());
@@ -187,8 +238,14 @@ pub fn run() {
             }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let state = window.state::<AppState>();
-                let mut host = lock(&state.host);
-                if !host.session.dirty() {
+                // Hovedtråden skal ikke vente på en lang utregning: er motoren opptatt,
+                // spør grensesnittet som om dokumentet har ulagrede endringer.
+                let mut host = match state.host.try_lock() {
+                    Ok(host) => Some(host),
+                    Err(TryLockError::Poisoned(p)) => Some(p.into_inner()),
+                    Err(TryLockError::WouldBlock) => None,
+                };
+                if let Some(host) = host.as_mut().filter(|h| !h.session.dirty()) {
                     // Fjerner en utdatert sikkerhetskopi.
                     if let Err(e) = host.autosave() {
                         eprintln!("Kunne ikke fjerne sikkerhetskopien: {e}");

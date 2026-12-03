@@ -9,15 +9,18 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "e2e": "pnpm build && node --test --test-concurrency=1 e2e/*.test.mjs",
-    "e2e:stress": "pnpm build && node e2e/stress.mjs"
+    "e2e:stress": "pnpm build && node e2e/stress.mjs",
+    "e2e:webkit": "pnpm build && node e2e/webkit.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "~2.13.0",
     "katex": "^0.19.1",
-    "solid-js": "^1.9.20"
+    "solid-js": "^1.9.20",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@types/katex": "^0.16.8",
+    "@types/three": "0.187.0",
     "playwright-core": "1.65.1",
     "typescript": "~5.9.3",
     "vite": "^7.3.8",

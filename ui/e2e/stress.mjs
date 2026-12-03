@@ -34,6 +34,8 @@ if (![runs, throttle, load].every(Number.isInteger) || runs < 1 || throttle < 1 
 // Testserveren bygges én gang; testfilene arver miljøet.
 process.env.E2E_SERVER_BIN = buildServer();
 process.env.E2E_CPU_THROTTLE = String(throttle);
+// Bremsingen finnes bare i Chromium.
+process.env.E2E_BROWSER = "chromium";
 
 // En løkke uten pauser. Den gir seg selv om denne prosessen blir drept uten å rydde opp.
 const BUSY = `for (;;) {

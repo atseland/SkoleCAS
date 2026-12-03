@@ -34,9 +34,13 @@ const MAX_DEPTH: u32 = 64;
 const MAX_CALLS: u32 = 20_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Hook {
+pub(crate) enum Hook {
     X,
     Y,
+    // --- 3d ---
+    Z,
+    Volume,
+    SurfaceArea,
     Distance,
     Angle,
     Area,
@@ -62,6 +66,12 @@ const HOOKS: &[(&str, Hook)] = &[
     ("Radius", Hook::Radius),
     ("Perimeter", Hook::Perimeter),
     ("Omkrets", Hook::Perimeter),
+    // --- 3d ---
+    ("z", Hook::Z),
+    ("Volume", Hook::Volume),
+    ("Volum", Hook::Volume),
+    ("SurfaceArea", Hook::SurfaceArea),
+    ("Overflate", Hook::SurfaceArea),
 ];
 
 fn hook(name: &str) -> Option<Hook> {
@@ -79,8 +89,12 @@ pub(crate) fn hook_names() -> impl Iterator<Item = &'static str> {
 impl Hook {
     fn accepts(self, kinds: &[ObjectKind]) -> bool {
         use ObjectKind as K;
+        // --- 3d ---
+        if crate::space::involves_space(self, kinds) {
+            return crate::space::accepts(self, kinds);
+        }
         match (self, kinds) {
-            (Hook::X | Hook::Y, [k]) => matches!(k, K::Point | K::Vector),
+            (Hook::X | Hook::Y | Hook::Z, [k]) => matches!(k, K::Point | K::Vector),
             (Hook::Distance, [a, b]) => {
                 (*a == K::Point && (*b == K::Point || b.is_straight()))
                     || (*b == K::Point && a.is_straight())
@@ -95,7 +109,14 @@ impl Hook {
     }
 
     fn apply(self, v: &[&GeoValue]) -> Option<f64> {
+        // --- 3d ---
+        let space = matches!(self, Hook::Volume | Hook::SurfaceArea)
+            || v.iter().any(|v| matches!(v, GeoValue::Space(_)));
+        if space {
+            return crate::space::apply(self, v);
+        }
         match (self, v) {
+            (Hook::Z, [GeoValue::Point(_) | GeoValue::Vector { .. }]) => Some(0.0),
             (Hook::X, [GeoValue::Point(p)]) => Some(p.x),
             (Hook::Y, [GeoValue::Point(p)]) => Some(p.y),
             (Hook::X, [GeoValue::Vector { start, end }]) => Some(end.x - start.x),
@@ -262,6 +283,10 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
     if symbolic::contains(expr, &StateLookup(state)) {
         return symbolic::check(state, expr);
     }
+    // --- 3d ---
+    if let Some(checked) = crate::space::check(state, expr) {
+        return checked;
+    }
     let mut parents = BTreeSet::new();
     let p = &mut parents;
     let kind = match expr {
@@ -354,7 +379,7 @@ pub(crate) fn check_numeric(state: &State, expr: &Expr) -> Result<Checked, GeoEr
     Ok(Checked { kind: ObjectKind::Number, parents: parents.into_iter().collect() })
 }
 
-fn walk(
+pub(crate) fn walk(
     state: &State,
     expr: &Expr,
     bound: &[String],
@@ -444,6 +469,10 @@ fn walk(
 /// Navnene uttrykket må finne blant objektene: symboler som ikke er bundet av en funksjon, en
 /// kurve eller en likning.
 pub(crate) fn free_names(expr: &Expr) -> BTreeSet<String> {
+    // --- 3d ---
+    if let Some(names) = crate::space::free_names(expr) {
+        return names;
+    }
     let mut names = match curve_parts(expr) {
         Some(c) => {
             let mut inner = c.x.free_symbols();
@@ -491,6 +520,10 @@ pub(crate) fn rename_references(
     bound: &[String],
 ) -> Result<(), GeoError> {
     let is_bound = |s: &str| bound.iter().any(|b| b == s);
+    // --- 3d ---
+    if let Some(done) = crate::space::rename(expr, old, new, bound) {
+        return done;
+    }
     match expr {
         // `f'` følger funksjonen `f`.
         Expr::Symbol(s) if s.trim_end_matches('\'') == old && s != old && !is_bound(old) => {

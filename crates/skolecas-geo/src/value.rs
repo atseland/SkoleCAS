@@ -85,6 +85,8 @@ pub enum GeoValue {
     },
     List(Vec<GeoValue>),
     Text(String),
+    // --- 3d ---
+    Space(crate::SpaceValue),
     Undefined,
 }
 
@@ -187,6 +189,8 @@ impl GeoValue {
             GeoValue::Number(v) => v.is_finite(),
             GeoValue::Angle(a) => a.radians.is_finite(),
             GeoValue::Curve { from, to } => from.is_finite() && to.is_finite(),
+            // --- 3d ---
+            GeoValue::Space(v) => v.is_finite(),
             GeoValue::Function
             | GeoValue::Implicit
             | GeoValue::List(_)

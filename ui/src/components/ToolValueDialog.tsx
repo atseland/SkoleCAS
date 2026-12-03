@@ -30,7 +30,7 @@ function Value() {
     <Dialog title={t(`tool.${tool()}` as Key)} onCancel={() => void cancel()}>
       <form onSubmit={submit}>
         <label>
-          {t(tool() === "rotate" ? "value.angle" : tool() === "regularPolygon" ? "value.corners" : tool() === "dilate" ? "value.factor" : "value.length")}
+          {t(/* --- 3d --- */ tool() === "prism" || tool() === "pyramid" ? "space.height" : tool() === "rotate" ? "value.angle" : tool() === "regularPolygon" ? "value.corners" : tool() === "dilate" ? "value.factor" : "value.length")}
           <input
             type="text"
             class="field"

@@ -43,6 +43,13 @@ impl Style {
             | ObjectKind::Equation
             | ObjectKind::Inequality
             | ObjectKind::Curve => PALETTE[0],
+            // --- 3d ---
+            ObjectKind::Point3 if free => PALETTE[4],
+            ObjectKind::Point3 => DEPENDENT,
+            ObjectKind::Surface | ObjectKind::Curve3 => PALETTE[0],
+            ObjectKind::Plane | ObjectKind::Polygon3 => PALETTE[1],
+            ObjectKind::Sphere | ObjectKind::Vector3 => PALETTE[2],
+            ObjectKind::Solid => PALETTE[3],
             _ => INK,
         };
         Style {
@@ -54,7 +61,10 @@ impl Style {
                 _ => 0.0,
             },
             visible: true,
-            label_visible: matches!(kind, ObjectKind::Point | ObjectKind::Angle),
+            label_visible: matches!(
+                kind,
+                ObjectKind::Point | ObjectKind::Angle | ObjectKind::Point3
+            ),
             layer: 0,
             exact: false,
             look: Look::default(),

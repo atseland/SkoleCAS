@@ -62,7 +62,13 @@ export const PRESETS: Record<AppId, Preset> = {
   },
   threeD: {
     panels: ["algebra", "graphics3d"],
-    tools: [MOVE, { title: "group.solids", tools: ["point", "plane", "sphere"] }],
+    // --- 3d ---
+    tools: [
+      MOVE,
+      { title: "group.points", tools: ["point", "line", "intersect"] },
+      { title: "group.solids", tools: ["plane", "sphere", "prism", "pyramid"] },
+      { title: "group.measure", tools: ["distance", "volume"] },
+    ],
   },
   cas: {
     panels: ["cas", "graphics"],

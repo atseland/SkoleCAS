@@ -1,14 +1,15 @@
-// Testoppsett: den ekte motoren bak en lokal testserver og en hodeløs Chrome. All inndata går til
+// Testoppsett: den ekte motoren bak en lokal testserver og en hodeløs nettleser. All inndata går til
 // den hodeløse siden; ingenting sendes til skrivebordet.
 //
-// Nettleseren er den playwright-core forventer (`pnpm exec playwright-core install chromium`),
-// eller den CHROME_PATH peker på.
+// Nettleseren er Chromium, eller WebKit (nærmest WKWebView, som appen bruker på macOS) når
+// E2E_BROWSER=webkit. Begge er de playwright-core forventer
+// (`pnpm exec playwright-core install chromium webkit`); CHROME_PATH peker ellers på en Chrome.
 //
 // Ingen test venter et fast antall millisekunder. Det ventes på motoren (`until`), på det som
 // vises (Playwrights lokatorer) og på at grensesnittet er ledig (`idle`).
 //
-// Miljøvariabler: E2E_CPU_THROTTLE bremser siden så mange ganger, E2E_SERVER_BIN peker på en
-// ferdig bygget testserver (brukt av stress.mjs).
+// Miljøvariabler: E2E_CPU_THROTTLE bremser siden så mange ganger (bare Chromium), E2E_SERVER_BIN
+// peker på en ferdig bygget testserver (brukt av stress.mjs).
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -16,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { chromium, webkit } from "playwright-core";
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(ui, "..");
@@ -26,6 +27,9 @@ const SCALE = 60;
 
 /** Lengste ventetid. Romslig, så en travel maskin ikke feller en test. */
 const TIMEOUT = 30_000;
+
+/** WebKits melding om et kall som ble avbrutt fordi siden forlates. */
+const CANCELLED = /^(Error: )?Fetch API cannot load .*\/rpc due to access control checks/;
 
 export function buildServer() {
   const built = spawnSync(
@@ -43,7 +47,24 @@ export function buildServer() {
   return binary;
 }
 
-export async function start() {
+/** Nettleseren testene går i. */
+export const BROWSER = process.env.E2E_BROWSER || "chromium";
+
+function launch(args) {
+  if (BROWSER === "webkit") return webkit.launch({ headless: true });
+  if (BROWSER !== "chromium") throw new Error(`ukjent nettleser «${BROWSER}»`);
+  return chromium.launch({
+    headless: true,
+    executablePath: process.env.CHROME_PATH || undefined,
+    args,
+  });
+}
+
+// --- 3d --- WebGL i programvare, så 3D-testene ikke avhenger av en grafikkprosessor.
+export const GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+
+/** `args` er flagg til Chromium; andre nettlesere får dem ikke. */
+export async function start({ args = [] } = {}) {
   const binary = process.env.E2E_SERVER_BIN || buildServer();
   const work = mkdtempSync(join(tmpdir(), "skolecas-e2e-"));
   // Port 0: hver server får sin egen ledige port, så flere arbeidstrær kan teste samtidig.
@@ -80,10 +101,26 @@ export async function start() {
     });
     page = await context.newPage();
     page.setDefaultTimeout(TIMEOUT);
-    page.on("pageerror", (e) => errors.push(String(e)));
-    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    // Et avbrutt kall er bare ventet når siden faktisk forlates rett etterpå.
+    let cancelled = [];
+    const report = (text) => {
+      errors.push(text);
+      if (BROWSER === "webkit" && CANCELLED.test(text)) cancelled.push({ text, at: Date.now() });
+    };
+    page.on("pageerror", (e) => report(String(e)));
+    page.on("console", (m) => m.type() === "error" && report(m.text()));
+    const current = page;
+    page.on("framenavigated", (frame) => {
+      if (frame !== current.mainFrame()) return;
+      for (const { text, at } of cancelled) {
+        const found = errors.indexOf(text);
+        if (found >= 0 && Date.now() - at < 1000) errors.splice(found, 1);
+      }
+      cancelled = [];
+    });
     const throttle = Number(process.env.E2E_CPU_THROTTLE || 1);
-    if (throttle > 1) {
+    // Bremsingen går gjennom DevTools-protokollen, som bare Chromium har.
+    if (throttle > 1 && BROWSER === "chromium") {
       const cdp = await context.newCDPSession(page);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
     }
@@ -98,10 +135,7 @@ export async function start() {
         if (line.startsWith("listening ")) done(line.slice("listening ".length));
       });
     });
-    browser = await chromium.launch({
-      headless: true,
-      executablePath: process.env.CHROME_PATH || undefined,
-    });
+    browser = await launch(args);
     await open();
   } catch (error) {
     await stop();

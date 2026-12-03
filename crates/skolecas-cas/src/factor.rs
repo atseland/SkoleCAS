@@ -227,24 +227,32 @@ fn multiply(items: Vec<Expr>) -> Option<Expr> {
     items.into_iter().reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b))
 }
 
-fn integer_factorisation(r: &BigRational) -> Option<Expr> {
-    if !r.is_integer() || r.numer().bits() > 200 {
-        return None;
+fn integer_factorisation(r: &BigRational) -> Result<Option<Expr>> {
+    if !r.is_integer() {
+        return Ok(None);
     }
-    let parts: Vec<Expr> = arith::factor_integer(r.numer())
+    if r.numer().bits() > 200 {
+        return Err(CasError::TooLarge);
+    }
+    let primes = arith::factor_integer(r.numer());
+    // Et sammensatt tall må aldri vises som om det var en primfaktor.
+    if !primes.iter().all(|(p, _)| arith::is_prime(p)) {
+        return Err(CasError::TooLarge);
+    }
+    let parts: Vec<Expr> = primes
         .into_iter()
         .map(|(p, k)| {
             let base = convert::rational_expr(&BigRational::from_integer(p));
             if k == 1 { base } else { Expr::binary(BinaryOp::Pow, base, Expr::int(i64::from(k))) }
         })
         .collect();
-    (!parts.is_empty()).then(|| convert::signed_product(parts, r.is_negative()))
+    Ok((!parts.is_empty()).then(|| convert::signed_product(parts, r.is_negative())))
 }
 
 /// Faktorisert form av et uttrykk. Heltall primtallsfaktoriseres.
 pub(crate) fn factor(node: &Node) -> Result<Expr> {
     if let Some(r) = node.as_num() {
-        return match integer_factorisation(r) {
+        return match integer_factorisation(r)? {
             Some(e) => Ok(e),
             None => convert::to_expr(node),
         };

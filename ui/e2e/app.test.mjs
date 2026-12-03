@@ -6,6 +6,9 @@ import { start } from "./harness.mjs";
 
 let t;
 
+/** WebKit oppgir pekeren i hele piksler, så et klikk treffer opptil halvannen piksel unna. */
+const PIXELS = 1.5 / 60;
+
 describe("SkoleCAS i nettleseren", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
@@ -65,7 +68,7 @@ describe("SkoleCAS i nettleseren", () => {
     // Bare svaret for det siste pekerstedet teller, ikke et underveis.
     const preview = t.page.waitForResponse((r) => {
       const { command, args } = JSON.parse(r.request().postData() ?? "{}");
-      return command === "tool_preview" && Math.hypot(args.x - 0.02, args.y - 0.02) < 0.005;
+      return command === "tool_preview" && Math.hypot(args.x - 0.02, args.y - 0.02) < PIXELS;
     });
     await t.page.mouse.move(...near, { steps: 3 });
     const { ok } = await (await preview).json();
@@ -96,7 +99,10 @@ describe("SkoleCAS i nettleseren", () => {
     await dialog.getByRole("textbox").fill("2");
     await dialog.getByRole("button", { name: "Bruk" }).click();
     await t.until(async () => (await t.objects()).some((o) => o.kind === "circle"), "sirkelen");
-    assert.equal((await t.named("c")).decimalValue.text, "(x - 1)^2 + (y - 1)^2 = 4");
+    const equation = (await t.named("c")).decimalValue.text;
+    const found = /^\(x - ([\d.]+)\)\^2 \+ \(y - ([\d.]+)\)\^2 = 4$/.exec(equation);
+    assert.ok(found, equation);
+    for (const centre of found.slice(1)) assert.ok(Math.abs(centre - 1) < PIXELS, equation);
   });
 
   it("drar punkter og figurer, og funksjoner av punktet følger med", async () => {

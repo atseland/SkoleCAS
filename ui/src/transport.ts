@@ -1,6 +1,6 @@
 // Veien til motoren: Tauri-kommandoer i appen, HTTP mot testserveren i nettleseren
 // (crates/skolecas-api/examples/e2e_server.rs).
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 export const inApp = "__TAURI_INTERNALS__" in window;
@@ -81,7 +81,13 @@ function post<T>(command: string, args: object): Promise<T> {
 export function call<T>(command: string, args: object = {}): Promise<T> {
   if (!inApp) return post<T>(command, args);
   if (command === "close_window") return invoke<T>(command, args as Record<string, unknown>);
-  return invoke<T>(FILE_COMMANDS.includes(command) ? "file" : "engine", { command, args });
+  if (FILE_COMMANDS.includes(command)) return invoke<T>("file", { command, args });
+  // Motorkommandoer køes i skallet og kjøres på en egen tråd; svaret kommer på kanalen.
+  return new Promise<T>((resolve, reject) => {
+    const reply = new Channel<{ ok?: T; error?: string }>();
+    reply.onmessage = (m) => (m.error != null ? reject(m.error) : resolve(m.ok as T));
+    invoke("engine", { command, args, reply }).catch(reject);
+  });
 }
 
 /** Hendelser fra skallet. I nettleseren kommer de som DOM-hendelsen `skolecas:<navn>`. */

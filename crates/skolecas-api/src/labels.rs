@@ -11,6 +11,8 @@ fn value_text(c: &Construction, o: &GeoObject) -> Option<String> {
     Some(match &o.value {
         GeoValue::Point(p) => format!("({}, {})", decimal_text(p.x), decimal_text(p.y)),
         GeoValue::Number(v) => decimal_text(*v),
+        // --- 3d ---
+        GeoValue::Space(_) if object::decimal_value(o).is_some() => object::decimal_value(o)?.text,
         GeoValue::Segment { start, end } => decimal_text(start.distance(*end)),
         GeoValue::Vector { start, end } => {
             format!("({}, {})", decimal_text(end.x - start.x), decimal_text(end.y - start.y))
