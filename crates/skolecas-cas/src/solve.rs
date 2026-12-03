@@ -12,14 +12,18 @@ use skolecas_expr::{BinaryOp, Constant, EmptyEnv, Expr, RelOp, UnaryOp, eval_f64
 use crate::arith;
 use crate::calculus;
 use crate::condition::{self, Assumptions, Sign};
+use crate::constraint::{self, Constraint};
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::factor;
+use crate::funcs;
 use crate::linear;
 use crate::mpoly::{self, Gens, MPoly};
 use crate::node::{self, Cn, Node};
 use crate::numeric::{self, Fun};
+use crate::placeholder::PARAMETER;
 use crate::precise;
+use crate::sign;
 use crate::simplify::{self, sign, simplify};
 use crate::verify;
 
@@ -176,7 +180,7 @@ impl Root {
     }
 
     /// Verdien med eventuell parameter satt til null.
-    fn sample(&self) -> Node {
+    pub(crate) fn sample(&self) -> Node {
         match &self.param {
             Some(p) => self.value.subs(p, &node::n(0)),
             None => self.value.clone(),
@@ -214,106 +218,6 @@ pub(crate) struct Roots {
 impl Roots {
     fn of(list: Vec<Root>) -> Self {
         Roots { list, all: false }
-    }
-}
-
-/// Betingelser for at et uttrykk skal være definert.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Constraint {
-    NonZero(Node),
-    Positive(Node),
-    NonNegative(Node),
-}
-
-impl Constraint {
-    pub(crate) fn argument(&self) -> &Node {
-        match self {
-            Constraint::NonZero(n) | Constraint::Positive(n) | Constraint::NonNegative(n) => n,
-        }
-    }
-
-    pub(crate) fn subs(&self, var: &str, value: &Node) -> Constraint {
-        match self {
-            Constraint::NonZero(n) => Constraint::NonZero(n.subs(var, value)),
-            Constraint::Positive(n) => Constraint::Positive(n.subs(var, value)),
-            Constraint::NonNegative(n) => Constraint::NonNegative(n.subs(var, value)),
-        }
-    }
-
-    pub(crate) fn holds(&self, var: &str, root: &Root) -> bool {
-        self.satisfied(&self.argument().subs(var, &root.sample()), root.exact) == Some(true)
-    }
-
-    /// Holder betingelsen når argumentet har fått verdien `g`? `exact` sier om verdiene som er
-    /// satt inn er eksakte. `None` når verdien ikke kan regnes ut.
-    pub(crate) fn satisfied(&self, g: &Node, exact: bool) -> Option<bool> {
-        if *g == Node::Undefined {
-            return Some(false);
-        }
-        if g.has_symbols() {
-            return Some(
-                !(matches!(self, Constraint::NonZero(_) | Constraint::Positive(_))
-                    && simplify::is_zero(g)),
-            );
-        }
-        if g.any(&|x| *x == Node::Const(Cn::I)) {
-            // Numeriske komplekse røtter kan ikke kontrolleres eksakt.
-            return Some(
-                !(matches!(self, Constraint::NonZero(_)) && exact && simplify::is_zero(g)),
-            );
-        }
-        let v = numeric::value(g)?;
-        // En liten eksakt verdi er bare null når det kan bevises.
-        let zero = v.abs() < 1e-9 && (!exact || simplify::is_zero(g));
-        Some(match self {
-            Constraint::NonZero(_) => !zero,
-            Constraint::Positive(_) => v > 0.0 && !zero,
-            Constraint::NonNegative(_) => v >= 0.0 || zero,
-        })
-    }
-}
-
-/// Finn definisjonsbetingelsene slik uttrykket er skrevet.
-pub(crate) fn constraints(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
-    let add = |out: &mut Vec<Constraint>, e: &Expr, make: fn(Node) -> Constraint| {
-        if e.free_symbols().contains(var)
-            && let Ok(n) = convert::from_expr(e)
-        {
-            out.push(make(n));
-        }
-    };
-    match expr {
-        Expr::Binary { op: BinaryOp::Div, rhs, .. } => add(out, rhs, Constraint::NonZero),
-        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
-            if let Ok(x) = convert::from_expr(rhs)
-                && let Some(r) = x.as_num()
-            {
-                if r.denom().is_even() {
-                    add(out, lhs, Constraint::NonNegative);
-                }
-                if r.is_negative() {
-                    add(out, lhs, Constraint::NonZero);
-                }
-            } else if lhs.free_symbols().contains(var) {
-                if rhs.free_symbols().contains(var) {
-                    // u^v med variabel i begge er bare definert (sammenhengende) for u > 0.
-                    add(out, lhs, Constraint::Positive);
-                } else if rhs.free_symbols().is_empty() {
-                    // Irrasjonal eksponent: x^π krever x ≥ 0.
-                    add(out, lhs, Constraint::NonNegative);
-                }
-            }
-        }
-        Expr::Call { name, args } if args.iter().any(|a| a.free_symbols().contains(var)) => {
-            let nodes: Result<Vec<Node>> = args.iter().map(convert::from_expr).collect();
-            if let Some(found) = nodes.ok().and_then(|n| condition::function_conditions(name, &n)) {
-                out.extend(found.into_iter().filter(|c| c.argument().depends_on(var)));
-            }
-        }
-        _ => {}
-    }
-    for c in expr.children() {
-        constraints(c, var, out);
     }
 }
 
@@ -816,7 +720,7 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
         zeros(&equation, var, domain, depth + 1)
     };
     // Når fortegnet til en parameter avgjør om det finnes løsninger, må svaret etterprøves.
-    let unknown_sign = s.is_none() && !node::is_nonneg(c);
+    let unknown_sign = s.is_none() && !sign::is_nonneg(c);
     let mut required = Vec::new();
     let mut roots = match g {
         Node::Pow(b, x) if !b.depends_on(var) => {
@@ -824,10 +728,10 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
             if sign(b).is_some_and(|s| s <= 0) {
                 return Err(CasError::CannotSolve);
             }
-            if s.is_some_and(|s| s <= 0) && node::is_positive(b) {
+            if s.is_some_and(|s| s <= 0) && sign::is_positive(b) {
                 return Ok(Roots::default());
             }
-            if s.is_none() && !node::is_positive(c) {
+            if s.is_none() && !sign::is_positive(c) {
                 required.push(Constraint::Positive(c.clone()));
             }
             let target = if **b == node::e() {
@@ -847,10 +751,10 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
             if s.is_some_and(|s| s <= 0) {
                 return unsupported(NO_POSITIVE_BASE);
             }
-            if s.is_none() && !node::is_positive(c) {
+            if s.is_none() && !sign::is_positive(c) {
                 required.push(Constraint::Positive(c.clone()));
             }
-            if !condition::nonzero(x, &Assumptions::default()) {
+            if !sign::nonzero(x, &Assumptions::default()) {
                 required.push(Constraint::NonZero((**x).clone()));
             }
             let power = node::pow(c.clone(), node::pow((**x).clone(), node::n(-1)));
@@ -949,9 +853,6 @@ fn angle_range(name: &str, c: &Node) -> [Constraint; 2] {
         ],
     }
 }
-
-/// Internt navn på heltallsparameteren mens likningen løses.
-const PARAMETER: &str = "\u{4}n";
 
 /// Navnene heltallsparameteren kan få, i prioritert rekkefølge.
 pub(crate) const PARAMETER_NAMES: [&str; 8] = ["n", "k", "m", "j", "h", "p", "q", "r"];
@@ -1281,10 +1182,7 @@ fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<Roots> {
 fn periodic_in(f: &Node, var: &str) -> bool {
     match f {
         Node::Sym(s) => s != var,
-        Node::Func(name, args)
-            if matches!(name.as_str(), "sin" | "cos" | "tan" | "cot" | "sec" | "csc")
-                && args.len() == 1 =>
-        {
+        Node::Func(name, args) if funcs::is_trig(name) && args.len() == 1 => {
             calculus::differentiate(&args[0], var)
                 .and_then(|d| simplify(&d))
                 .is_ok_and(|d| !d.depends_on(var))
@@ -1296,8 +1194,7 @@ fn periodic_in(f: &Node, var: &str) -> bool {
 /// Trigonometriske funksjoner med ikke-lineært argument kan svinge vilkårlig tett.
 fn wild_oscillation(f: &Node, var: &str) -> bool {
     f.any(&|x| {
-        matches!(x, Node::Func(name, _)
-            if matches!(name.as_str(), "sin" | "cos" | "tan" | "cot" | "sec" | "csc"))
+        matches!(x, Node::Func(name, _) if funcs::is_trig(name))
             && x.depends_on(var)
             && !periodic_in(x, var)
     })
@@ -1470,13 +1367,13 @@ impl Prepared {
             return unsupported("KLøs støtter bare polynomlikninger og rasjonale likninger.");
         }
         let mut conditions = Vec::new();
-        constraints(expr, var, &mut conditions);
+        constraint::as_written(expr, var, &mut conditions);
         if domain == Domain::Real {
             positive_bases(&f, var, &mut conditions);
         }
         let mut guards = Vec::new();
         for p in expr.free_symbols().iter().filter(|p| *p != var) {
-            constraints(expr, p, &mut guards);
+            constraint::as_written(expr, p, &mut guards);
         }
         guards.retain(|c| !c.argument().depends_on(var));
         let mut taken = expr.free_symbols();
@@ -1562,7 +1459,7 @@ fn root_conditions(
     let mut sources = vec![&root.value];
     sources.extend(&root.inputs);
     for source in sources {
-        condition::domain(source, &mut raw)?;
+        constraint::domain(source, &mut raw)?;
     }
     let mut reduced = Vec::new();
     let mut i = 0;
@@ -1575,7 +1472,7 @@ fn root_conditions(
         }
         // Betingelsens egne ledd må også være definert.
         let mut inner = Vec::new();
-        condition::domain(raw[i].argument(), &mut inner)?;
+        constraint::domain(raw[i].argument(), &mut inner)?;
         for c in inner {
             if !raw.contains(&c) {
                 raw.push(c);
@@ -2151,7 +2048,7 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
     let mut conditions = Vec::new();
     for e in equations {
         for v in &vars {
-            constraints(e, v, &mut conditions);
+            constraint::as_written(e, v, &mut conditions);
         }
     }
     let mut rows = Vec::new();
@@ -2273,7 +2170,7 @@ pub(crate) fn numeric_roots(
     let fun = function_of(expr, var)?;
     let f = |x: f64| fun.at(x);
     let mut conditions = Vec::new();
-    constraints(expr, var, &mut conditions);
+    constraint::as_written(expr, var, &mut conditions);
     let found = match range {
         Some((a, b)) if a.is_finite() && b.is_finite() && a < b => {
             let mut found = numeric::all_roots_in(&f, a, b)?;

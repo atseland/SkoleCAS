@@ -10,7 +10,9 @@ pub(crate) use skolecas_num::search::{MAX_ROOTS, changes_far_out, complex_roots,
 
 use crate::convert;
 use crate::error::{CasError, Result, unsupported};
+use crate::funcs;
 use crate::node::{self, Cn, Node};
+use crate::placeholder;
 use crate::precise;
 
 /// Verdien til et konstant uttrykk, også når den er uendelig eller udefinert (NaN).
@@ -35,18 +37,14 @@ pub(crate) enum Value {
     Failed,
 }
 
-fn float(node: &Node) -> Option<f64> {
-    eval_f64(&convert::to_expr(node).ok()?, &EmptyEnv).ok()
-}
-
 /// Størst mulig tap av siffer i en sum inne i uttrykket: `min |sum| / max |ledd|`.
 fn cancellation(node: &Node) -> f64 {
     let mut worst = node.children().iter().map(|c| cancellation(c)).fold(1.0, f64::min);
     if let Node::Add(terms) = node
         && !node.has_symbols()
-        && let Some(sum) = float(node)
+        && let Some(sum) = raw_value(node)
     {
-        let largest = terms.iter().filter_map(float).map(f64::abs).fold(0.0, f64::max);
+        let largest = terms.iter().filter_map(raw_value).map(f64::abs).fold(0.0, f64::max);
         if largest > 0.0 && largest.is_finite() {
             worst = worst.min(sum.abs() / largest);
         }
@@ -62,12 +60,11 @@ const MAX_INEXACT_ANGLE: f64 = 1e6;
 fn lost_period(node: &Node) -> bool {
     node.any(&|n| {
         let Node::Func(name, args) = n else { return false };
-        let periodic = matches!(name.as_str(), "sin" | "cos" | "tan" | "cot" | "sec" | "csc");
         let [a] = args.as_slice() else { return false };
-        if !periodic || a.has_symbols() {
+        if !funcs::is_trig(name) || a.has_symbols() {
             return false;
         }
-        let Some(v) = float(a) else { return false };
+        let Some(v) = raw_value(a) else { return false };
         // Et tall som er nøyaktig et flyttall, reduseres riktig uansett størrelse.
         v.abs() > MAX_INEXACT_ANGLE
             && !a.as_num().is_some_and(|r| BigRational::from_float(v).as_ref() == Some(r))
@@ -78,7 +75,7 @@ pub(crate) fn reliable(node: &Node) -> Value {
     if crate::budget::charge(node.size() as u64 / 8) || lost_period(node) {
         return Value::Failed;
     }
-    let Some(v) = float(node) else { return Value::Failed };
+    let Some(v) = raw_value(node) else { return Value::Failed };
     let loss = cancellation(node);
     let degenerate = v == 0.0 || !v.is_finite() || v.abs() < f64::MIN_POSITIVE;
     if loss >= 1e-3 && !degenerate {
@@ -154,7 +151,7 @@ impl Polynomial {
 fn extract_polynomials(node: &Node, var: &str, out: &mut Vec<Polynomial>) -> Node {
     if let Some(p) = Polynomial::new(node, var) {
         out.push(p);
-        return node::sym(&format!("\u{2}p{}", out.len() - 1));
+        return node::sym(&placeholder::polynomial(out.len() - 1));
     }
     match node {
         Node::Func(name, args) => Node::Func(
@@ -190,7 +187,7 @@ impl Env for Point<'_> {
         if name == self.fun.var {
             return Some(self.x);
         }
-        let index: usize = name.strip_prefix("\u{2}p")?.parse().ok()?;
+        let index = placeholder::polynomial_index(name)?;
         self.fun.polynomials.get(index).map(|p| p.at(self.x))
     }
 }
@@ -273,19 +270,12 @@ pub(crate) fn quadrature(
 
 /// Har uttrykket trigonometriske funksjoner av `var`?
 pub(crate) fn has_trig(f: &Node, var: &str) -> bool {
-    f.any(&|x| {
-        matches!(x, Node::Func(n, _)
-            if matches!(n.as_str(), "sin" | "cos" | "tan" | "cot" | "sec" | "csc"))
-            && x.depends_on(var)
-    })
+    f.any(&|x| matches!(x, Node::Func(n, _) if funcs::is_trig(n)) && x.depends_on(var))
 }
 
 /// Har uttrykket funksjoner med sprang?
 pub(crate) fn has_steps(f: &Node) -> bool {
-    f.any(&|x| {
-        matches!(x, Node::Func(n, _)
-            if matches!(n.as_str(), "floor" | "ceil" | "round" | "sign" | "mod" | "If"))
-    })
+    f.any(&|x| matches!(x, Node::Func(n, _) if funcs::has_jumps(n)))
 }
 
 /// Avrund til `digits` gjeldende siffer.
@@ -372,37 +362,17 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
         };
     }
     let go = |e: &Expr| approximate(e, digits);
-    let all = |v: &[Expr]| v.iter().map(go).collect::<Result<Vec<_>>>();
     Ok(match expr {
-        Expr::Unary { op, expr } => Expr::unary(*op, go(expr)?),
-        Expr::Binary { op, lhs, rhs } => {
-            // Heltallseksponenter beholdes eksakte: x^2, ikke x^2.0.
-            let right = match &**rhs {
-                Expr::Number(Number::Integer(_)) if *op == skolecas_expr::BinaryOp::Pow => {
-                    (**rhs).clone()
-                }
-                other => go(other)?,
-            };
-            Expr::binary(*op, go(lhs)?, right)
+        // Heltallseksponenter beholdes eksakte: x^2, ikke x^2.0.
+        Expr::Binary { op: op @ skolecas_expr::BinaryOp::Pow, lhs, rhs }
+            if matches!(&**rhs, Expr::Number(Number::Integer(_))) =>
+        {
+            Expr::binary(*op, go(lhs)?, (**rhs).clone())
         }
-        Expr::Call { name, args } => Expr::call(name.clone(), all(args)?),
-        Expr::List(v) => Expr::List(all(v)?),
-        Expr::Tuple(v) => Expr::Tuple(all(v)?),
-        Expr::Equation { lhs, rhs } => {
-            let left = if matches!(**lhs, Expr::Symbol(_)) { (**lhs).clone() } else { go(lhs)? };
-            Expr::equation(left, go(rhs)?)
+        // En ukjent alene på venstresiden blir stående.
+        Expr::Equation { lhs, rhs } if matches!(**lhs, Expr::Symbol(_)) => {
+            Expr::equation((**lhs).clone(), go(rhs)?)
         }
-        Expr::Relation { op, lhs, rhs } => Expr::relation(*op, go(lhs)?, go(rhs)?),
-        Expr::Assign { name, params, value } => {
-            Expr::Assign { name: name.clone(), params: params.clone(), value: Box::new(go(value)?) }
-        }
-        Expr::Matrix(rows) => Expr::Matrix(rows.iter().map(|r| all(r)).collect::<Result<_>>()?),
-        Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
-            start: Box::new(go(start)?),
-            end: Box::new(go(end)?),
-            start_closed: *start_closed,
-            end_closed: *end_closed,
-        },
-        other => other.clone(),
+        other => other.try_map_children(go)?,
     })
 }

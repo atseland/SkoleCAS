@@ -20,9 +20,11 @@ mod budget;
 mod calculus;
 mod command;
 mod condition;
+mod constraint;
 mod convert;
 mod error;
 mod factor;
+mod funcs;
 mod growth;
 mod inequality;
 mod integrate;
@@ -36,9 +38,11 @@ mod numeric;
 mod ode;
 // --- /ode ---
 mod partial;
+mod placeholder;
 mod precise;
 mod school;
 mod series;
+mod sign;
 mod simplify;
 mod solve;
 mod taylor;
@@ -320,7 +324,7 @@ pub fn integrate_definite(expr: &Expr, var: &str, a: &Expr, b: &Expr) -> Result<
         }
         let f = convert::from_expr(body)?;
         let mut conditions = Vec::new();
-        solve::constraints(body, var, &mut conditions);
+        constraint::as_written(body, var, &mut conditions);
         let (value, exact) = integrate::definite(
             &f,
             &conditions,
@@ -341,7 +345,7 @@ pub fn limit(expr: &Expr, var: &str, point: &Expr) -> Result<Expr> {
         }
         let point = convert::from_expr(point)?;
         let mut conditions = Vec::new();
-        solve::constraints(body(expr)?, var, &mut conditions);
+        constraint::as_written(body(expr)?, var, &mut conditions);
         calculus::require_defined_towards(&conditions, var, &point)?;
         let (value, exact) = calculus::limit(&function_node(expr)?, var, &point)?;
         if solve::is_unreal(&value) {
@@ -361,17 +365,16 @@ pub fn substitute(expr: &Expr, var: &str, value: &Expr) -> Result<Expr> {
 pub fn substitute_all(expr: &Expr, values: &[(String, Expr)]) -> Result<Expr> {
     budget::run(&values.iter().map(|(_, e)| e).chain([expr]).collect::<Vec<_>>(), || {
         // Midlertidige navn gjør innsettingen samtidig.
-        let temporary = |i: usize| format!("\u{1}s{i}");
         let values: Vec<(String, Node)> = values
             .iter()
             .map(|(v, e)| Ok((v.clone(), convert::from_expr(e)?)))
             .collect::<Result<_>>()?;
         map_parts(expr, &|mut n| {
             for (i, (v, _)) in values.iter().enumerate() {
-                n = n.subs(v, &node::sym(&temporary(i)));
+                n = n.subs(v, &node::sym(&placeholder::simultaneous(i)));
             }
             for (i, (_, x)) in values.iter().enumerate() {
-                n = n.subs(&temporary(i), x);
+                n = n.subs(&placeholder::simultaneous(i), x);
             }
             convert::to_expr(&simplify::simplify(&n)?)
         })
@@ -396,13 +399,13 @@ pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
 }
 
 /// Definisjonsbetingelsene til en funksjon slik den er skrevet.
-fn domain_of(expr: &Expr, var: &str) -> Result<Vec<solve::Constraint>> {
+fn domain_of(expr: &Expr, var: &str) -> Result<Vec<constraint::Constraint>> {
     let body = body(expr)?;
     if solve::has_unreal_constant(body) {
         return Err(CasError::Undefined);
     }
     let mut out = Vec::new();
-    solve::constraints(body, var, &mut out);
+    constraint::as_written(body, var, &mut out);
     Ok(out)
 }
 

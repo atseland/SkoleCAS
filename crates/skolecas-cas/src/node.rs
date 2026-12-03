@@ -11,6 +11,7 @@ use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 
 use crate::arith::{self, frac, int};
+use crate::sign::{is_even_integer, is_nonneg, is_positive};
 
 /// Største koeffisient i et produkt.
 const MAX_COEFFICIENT_BITS: u64 = 3_000_000;
@@ -392,42 +393,6 @@ fn mul_depth(factors: Vec<Node>, depth: u8) -> Node {
         out.insert(0, Node::Num(coeff));
     }
     Node::Mul(out)
-}
-
-pub(crate) fn is_positive(node: &Node) -> bool {
-    match node {
-        Node::Num(r) => r.is_positive(),
-        Node::Const(c) => matches!(c, Cn::Pi | Cn::E),
-        Node::Pow(b, x) => {
-            (is_positive(b) && !x.any(&|v| *v == Node::Const(Cn::I)))
-                || (is_even_integer(x) && is_positive(b))
-        }
-        Node::Mul(f) => f.iter().all(is_positive),
-        Node::Add(t) => {
-            t.iter().any(is_positive) && t.iter().all(|x| is_positive(x) || is_nonneg(x))
-        }
-        _ => false,
-    }
-}
-
-pub(crate) fn is_nonneg(node: &Node) -> bool {
-    match node {
-        Node::Num(r) => !r.is_negative(),
-        Node::Func(name, _) => name == "abs",
-        Node::Pow(b, x) => {
-            is_positive(node)
-                || is_even_integer(x)
-                || x.as_num().is_some_and(|r| r.denom().is_even())
-                || (is_nonneg(b) && x.as_num().is_some_and(|r| r.is_positive()))
-        }
-        Node::Mul(f) => f.iter().all(is_nonneg),
-        Node::Add(t) => t.iter().all(is_nonneg),
-        _ => is_positive(node),
-    }
-}
-
-fn is_even_integer(x: &Node) -> bool {
-    x.as_num().is_some_and(|r| r.is_integer() && r.numer().is_even())
 }
 
 fn raw_pow(b: Node, x: Node) -> Node {
