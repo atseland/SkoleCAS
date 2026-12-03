@@ -1,0 +1,108 @@
+//! Automatiske navn og navneregler.
+
+use skolecas_expr::{Expr, ParseContext, parse_with};
+
+use crate::ObjectKind;
+use crate::expression::is_hook;
+
+const UPPER: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+/// Små bokstaver uten dem som har fast betydning (`e`, `i`, `x`, `y`, `z`).
+const LOWER: &str = "abcdfghjklmnopqrstuvw";
+const GREEK: &str = "αβγδεζηθικλμνξρστφχψω";
+const VECTORS: &str = "uvw";
+
+/// Det første ledige navnet for en objekttype.
+pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> String {
+    let (letters, from) = match kind {
+        ObjectKind::Point => (UPPER, 'A'),
+        ObjectKind::Line | ObjectKind::Ray | ObjectKind::Function => (LOWER, 'f'),
+        ObjectKind::Segment => (LOWER, 'a'),
+        ObjectKind::Circle => (LOWER, 'c'),
+        ObjectKind::Vector => (VECTORS, 'u'),
+        ObjectKind::Number | ObjectKind::Angle => (GREEK, 'α'),
+        ObjectKind::Polygon => {
+            return (1..)
+                .map(|n| format!("poly{n}"))
+                .find(|s| !taken(s))
+                .expect("uendelig mange navn");
+        }
+    };
+    let pool: Vec<char> = letters.chars().skip_while(|c| *c != from).collect();
+    (0usize..)
+        .flat_map(|round| {
+            pool.iter().map(move |c| match round {
+                0 => c.to_string(),
+                n => format!("{c}_{n}"),
+            })
+        })
+        .find(|s| !taken(s))
+        .expect("uendelig mange navn")
+}
+
+/// Kan brukeren gi et objekt dette navnet?
+pub(crate) fn is_valid_name(name: &str) -> bool {
+    const RESERVED: &[&str] = &[
+        "x", "y", "z", "e", "i", "pi", "π", "inf", "infinity", "uendelig", "and", "og", "or",
+        "eller", "not", "ikke",
+    ];
+    let starts_with_letter = name.chars().next().is_some_and(char::is_alphabetic);
+    if !starts_with_letter
+        || RESERVED.contains(&name)
+        || is_hook(name)
+        || skolecas_expr::is_builtin_function(name)
+    {
+        return false;
+    }
+    // Navnet må leses tilbake som nøyaktig ett symbol.
+    let mut ctx = ParseContext::new();
+    ctx.define_variable(name);
+    matches!(parse_with(name, &ctx), Ok(Expr::Symbol(s)) if s == name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pools_wrap_with_subscripts() {
+        let mut used: Vec<String> = Vec::new();
+        for _ in 0..28 {
+            let n = auto_name(ObjectKind::Point, |s| used.iter().any(|u| u == s));
+            used.push(n);
+        }
+        assert_eq!(used[0], "A");
+        assert_eq!(used[25], "Z");
+        assert_eq!(used[26], "A_1");
+        assert_eq!(used[27], "B_1");
+    }
+
+    #[test]
+    fn every_auto_name_is_valid() {
+        for kind in [
+            ObjectKind::Point,
+            ObjectKind::Line,
+            ObjectKind::Segment,
+            ObjectKind::Circle,
+            ObjectKind::Vector,
+            ObjectKind::Number,
+            ObjectKind::Polygon,
+        ] {
+            let mut used: Vec<String> = Vec::new();
+            for _ in 0..60 {
+                let n = auto_name(kind, |s| used.iter().any(|u| u == s));
+                assert!(is_valid_name(&n), "{n}");
+                used.push(n);
+            }
+        }
+    }
+
+    #[test]
+    fn reserved_names() {
+        for bad in ["", "x", "e", "pi", "sin", "Distance", "2a", "a b", "a+b"] {
+            assert!(!is_valid_name(bad), "{bad}");
+        }
+        for good in ["A", "r", "A'", "A_1", "radius", "α", "poly1"] {
+            assert!(is_valid_name(good), "{good}");
+        }
+    }
+}

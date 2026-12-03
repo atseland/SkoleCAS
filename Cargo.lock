@@ -2892,9 +2892,7 @@ name = "skolecas-geo"
 version = "0.1.0"
 dependencies = [
  "serde",
- "skolecas-cas",
  "skolecas-expr",
- "skolecas-num",
  "thiserror 2.0.21",
 ]
 
