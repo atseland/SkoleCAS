@@ -1,4 +1,8 @@
 import { createEffect, on, onCleanup, onMount, Show } from "solid-js";
+// --- a11y ---
+import A11yAnnouncer from "./components/A11yAnnouncer";
+import "./styles/a11y.css";
+// --- /a11y ---
 import { api } from "./api";
 import CloseDialog from "./components/CloseDialog";
 // --- settings/export/exam ---
@@ -12,6 +16,9 @@ import "./styles/settings.css";
 import CommandHelpDialog from "./components/CommandHelpDialog";
 import CompletionLayer from "./components/CompletionLayer";
 // --- /help ---
+// --- ytelse ---
+import "./styles/ytelse.css";
+// --- /ytelse ---
 import Header from "./components/Header";
 import Icon from "./components/Icon";
 import MathKeyboard from "./components/MathKeyboard";
@@ -133,6 +140,8 @@ export default function App() {
       <CompletionLayer />
       <CommandHelpDialog />
       {/* --- /help --- */}
+      {/* --- a11y --- */}
+      <A11yAnnouncer />
     </div>
   );
 }

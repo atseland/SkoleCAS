@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { patterned, type A11yObject } from "../a11y";
 import { api, type DrawItem, type DrawList, type Vec2, type ViewId } from "../api";
 import { t, type Key } from "../i18n";
 import { app, tool } from "../layout";
@@ -16,19 +17,22 @@ import {
 import { openProperties } from "../selection";
 import {
   documentState,
+  change,
   fail,
   latest,
   newGesture,
   objects,
   pauseAll,
   redo,
+  release,
   revision,
   undo,
 } from "../state";
 import { colors } from "../theme";
-import { click, picked } from "../tools";
+import { click, picked, pickObject } from "../tools";
 import { setVisibleRange } from "../view";
 import { cameraFor, cameras, HOME, pending, setPending, sizes, viewportOf } from "../viewstate";
+import A11yNavigator from "./A11yNavigator";
 import GraphicsTexts from "./GraphicsTexts";
 import Icon from "./Icon";
 
@@ -76,7 +80,9 @@ export default function GraphicsView(props: { view: ViewId }) {
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
   const [selected, setSelected] = createSignal<number | null>(null);
-  const [announcement, setAnnouncement] = createSignal("");
+  // --- a11y --- Oppsummeringen av visningen, laget i Rust.
+  const [summary, setSummary] = createSignal("");
+  let enterList: (() => void) | undefined;
   const [preview, setPreview] = createSignal<DrawList>(NOTHING);
   const pointers = new Map<number, Vec2>();
   let drag: Drag | undefined;
@@ -163,23 +169,36 @@ export default function GraphicsView(props: { view: ViewId }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    render(ctx, [current, sketch], cam, s, ratio, highlight);
+    render(ctx, [patterned(current), sketch], cam, s, ratio, highlight);
   });
 
-  const description = createMemo(() => {
-    const drawn = objects().filter(
-      (o) => o.visible && !o.error && !["number", "text"].includes(o.kind),
+  // --- a11y ---
+  const visible = () => (size().width >= 1 ? viewport(camera(), size()) : undefined);
+
+  /** Et klikk i punktet `(x, y)` skrevet inn med tastaturet. */
+  function toolAt(x: number, y: number, object: number | null = null) {
+    const { xmin, xmax } = viewport(camera(), size());
+    click({
+      app: app(),
+      tool: tool(),
+      view: props.view,
+      x,
+      y,
+      unitsPerPx: 1 / camera().scale,
+      object,
+      xRange: [xmin, xmax],
+    });
+  }
+
+  async function moveBy(object: A11yObject, [dx, dy]: [number, number, number], unit: number) {
+    const at = object.position;
+    await change(
+      at
+        ? api.movePoint(object.id, at[0] + dx, at[1] + dy, unit, newGesture())
+        : api.dragObject(object.id, dx, dy, newGesture()),
     );
-    return drawn.length === 0
-      ? t("graphics.nothing")
-      : t("graphics.contains", { count: drawn.length, list: drawn.map((o) => o.text).join("; ") });
-  });
-  // Venter litt, så animasjon og dra ikke får skjermleseren til å lese uavbrutt.
-  createEffect(() => {
-    const text = description();
-    const timer = setTimeout(() => setAnnouncement(text), 800);
-    onCleanup(() => clearTimeout(timer));
-  });
+  }
+  // --- /a11y ---
 
   const position = (event: { clientX: number; clientY: number }): Vec2 => {
     const box = canvas.getBoundingClientRect();
@@ -298,6 +317,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     const at = position(event);
     pointers.set(event.pointerId, at);
     if (pointers.size > 1) {
+      letGo();
       drag = undefined;
       return;
     }
@@ -374,28 +394,36 @@ export default function GraphicsView(props: { view: ViewId }) {
   function pointerUp(event: PointerEvent) {
     if (drag?.type === "click" && pointers.has(event.pointerId)) {
       const [x, y] = toWorld(camera(), size(), [drag.x, drag.y]);
-      const { xmin, xmax } = viewport(camera(), size());
-      click({
-        app: app(),
-        tool: tool(),
-        view: props.view,
-        x,
-        y,
-        unitsPerPx: 1 / camera().scale,
-        object: pointAt([drag.x, drag.y])?.object ?? null,
-        xRange: [xmin, xmax],
-      });
+      toolAt(x, y, pointAt([drag.x, drag.y])?.object ?? null);
     }
     pointerEnd(event);
   }
 
   function pointerEnd(event: PointerEvent) {
     pointers.delete(event.pointerId);
+    letGo();
     drag = undefined;
   }
 
+  // --- ytelse ---
+  /** Bevegelsen som pågår, er sluppet. */
+  function letGo() {
+    if (drag?.type === "point") void release(move, drag.gesture);
+    else if (drag?.type === "object") void release(moveObject, drag.gesture);
+    else if (drag?.type === "value") void release(slide, drag.gesture);
+    else if (drag?.type === "widget") void release(moveWidget, drag.gesture);
+  }
+  // --- /ytelse ---
+
   function keys(event: KeyboardEvent) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    // --- a11y --- Menytasten viser egenskapene til det valgte objektet, som høyreklikk.
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      const chosen = selected();
+      if (chosen !== null) openProperties(chosen);
+      event.preventDefault();
+      return;
+    }
     const arrows: Record<string, Vec2> = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
@@ -408,7 +436,9 @@ export default function GraphicsView(props: { view: ViewId }) {
       if (point) {
         const units = 1 / camera().scale;
         const [x, y] = [point.pos[0] + arrow[0] * 10 * units, point.pos[1] - arrow[1] * 10 * units];
-        void move(point.object!, x, y, units, newGesture());
+        const gesture = newGesture();
+        void move(point.object!, x, y, units, gesture);
+        void release(move, gesture);
       }
     } else if (arrow) {
       pan(-arrow[0] * 40, -arrow[1] * 40);
@@ -418,6 +448,12 @@ export default function GraphicsView(props: { view: ViewId }) {
     else if (event.key.toLowerCase() === "n") {
       const ids = points().map((p) => p.object);
       if (ids.length) setSelected(ids[(ids.indexOf(selected()) + 1) % ids.length]);
+    } else if (event.key === "Enter") {
+      // --- a11y --- Enter går til objektlisten, eller gir verktøyet det valgte objektet.
+      const chosen = selected();
+      const vp = visible();
+      if (tool() !== "move" && chosen !== null && vp) pickObject(chosen, vp);
+      else enterList?.();
     } else if (event.key === "Escape" && tool() === "move") {
       setSelected(null);
     } else return;
@@ -466,7 +502,7 @@ export default function GraphicsView(props: { view: ViewId }) {
         ref={canvas}
         tabindex="0"
         role="application"
-        aria-label={t("graphics.canvas")}
+        aria-label={t("a11y.canvas")}
         aria-describedby={`${props.view}-description`}
         style={{
           cursor: hover()?.draggable ? "move" : tool() === "move" ? "grab" : "crosshair",
@@ -486,10 +522,24 @@ export default function GraphicsView(props: { view: ViewId }) {
         onContextMenu={(event) => void contextMenu(event)}
       />
       <GraphicsTexts list={list()} camera={camera()} size={size()} />
-      <p id={`${props.view}-description`} class="visually-hidden" aria-live="polite">
-        {announcement()}
+      <p id={`${props.view}-description`} class="visually-hidden">
+        {summary()}
         <Show when={selectedText()}>{(text) => ` ${t("graphics.selected", { text: text() })}`}</Show>
       </p>
+      <A11yNavigator
+        view={props.view}
+        viewport={visible}
+        selected={selected}
+        onSelect={setSelected}
+        onPick={(id) => {
+          const vp = visible();
+          if (vp) pickObject(id, vp);
+        }}
+        onPoint={(x, y) => toolAt(x, y)}
+        onMove={moveBy}
+        onSummary={setSummary}
+        register={(enter) => (enterList = enter)}
+      />
       <div class="corner top-left">
         <button
           type="button"

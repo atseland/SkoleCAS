@@ -15,12 +15,12 @@ const PALETTE: [(&str, &str); 14] = [
     ("--grid-minor", "#f1f3f7"),
     ("--axis", "#3a4657"),
     ("--axis-label", "#566275"),
-    ("--obj-1", "#0f766e"),
-    ("--obj-2", "#c2410c"),
-    ("--obj-3", "#6d28d9"),
-    ("--obj-4", "#be185d"),
-    ("--obj-5", "#1d4ed8"),
-    ("--obj-6", "#4d7c0f"),
+    ("--obj-1", "#0f7c85"),
+    ("--obj-2", "#c94028"),
+    ("--obj-3", "#8c47e1"),
+    ("--obj-4", "#740666"),
+    ("--obj-5", "#1337a9"),
+    ("--obj-6", "#363f08"),
     ("--geo-ink", "#2b3443"),
     ("--geo-dependent", "#586577"),
 ];
@@ -449,7 +449,7 @@ mod tests {
 
     #[test]
     fn colours_and_text_are_safe() {
-        assert_eq!(color("--obj-1"), "#0f766e");
+        assert_eq!(color("--obj-1"), "#0f7c85");
         assert_eq!(color("#abcdef"), "#abcdef");
         assert_eq!(color(r#"red" onload="x"#), INK);
         assert_eq!(escape("<a & \"b\">"), "&lt;a &amp; &quot;b&quot;&gt;");

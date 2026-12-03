@@ -1,6 +1,7 @@
 //! Regnearkmodellen, avhengighetsgrafen og omregningen.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 
 use skolecas_expr::{Env, ParseContext};
 
@@ -30,18 +31,19 @@ impl Value {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+/// Innholdet deles mellom kopier av arket, så en kopi (angreloggen, omregning) er billig.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) enum Content {
     #[default]
     Blank,
     Number(f64),
-    Text(String),
-    Formula(Box<Formula>),
+    Text(Arc<str>),
+    Formula(Arc<Formula>),
 }
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Cell {
-    pub input: String,
+    pub input: Arc<str>,
     pub format: CellFormat,
     pub content: Content,
     pub value: Value,
@@ -67,14 +69,17 @@ pub type Precedents<'a> = (&'a BTreeSet<CellRef>, &'a BTreeSet<CellRange>, &'a B
 #[derive(Debug, Clone, Default)]
 pub struct Sheet {
     pub(crate) cells: BTreeMap<CellRef, Cell>,
-    context: ParseContext,
+    pub(crate) context: Arc<ParseContext>,
     /// Celle → formler som viser til den enkeltvis.
-    dependents: HashMap<CellRef, BTreeSet<CellRef>>,
+    dependents: Arc<HashMap<CellRef, BTreeSet<CellRef>>>,
     /// Kolonne → områder `(første rad, siste rad, formel)` som dekker den.
-    range_dependents: HashMap<u16, BTreeSet<(u16, u16, CellRef)>>,
+    range_dependents: Arc<RangeDependents>,
     /// Eksternt navn → formler som bruker det.
-    external_dependents: HashMap<String, BTreeSet<CellRef>>,
+    external_dependents: Arc<HashMap<String, BTreeSet<CellRef>>>,
 }
+
+/// Kolonne → områder `(første rad, siste rad, formel)` som dekker den.
+type RangeDependents = HashMap<u16, BTreeSet<(u16, u16, CellRef)>>;
 
 static EMPTY: Value = Value::Empty;
 
@@ -85,7 +90,7 @@ impl Sheet {
 
     /// Råteksten i cellen (tom for tomme celler).
     pub fn input(&self, c: CellRef) -> &str {
-        self.cells.get(&c).map_or("", |cell| &cell.input)
+        self.cells.get(&c).map_or("", |cell| &*cell.input)
     }
 
     pub fn value(&self, c: CellRef) -> &Value {
@@ -164,7 +169,7 @@ impl Sheet {
 
     /// Navnene appen har definert, så formler tolker f.eks. `x(A)` og brukerfunksjoner riktig.
     pub fn set_parse_context(&mut self, context: ParseContext, external: &dyn Env) -> Vec<CellRef> {
-        self.context = context;
+        self.context = Arc::new(context);
         self.rebuild(external)
     }
 
@@ -260,8 +265,8 @@ impl Sheet {
         self.unlink(c);
         let cell = self.cells.entry(c).or_default();
         cell.input = match content {
-            Content::Blank => String::new(),
-            _ => input.to_owned(),
+            Content::Blank => Arc::default(),
+            _ => input.into(),
         };
         cell.content = content;
         self.link(c);
@@ -278,61 +283,76 @@ impl Sheet {
         if input.trim().is_empty() {
             Content::Blank
         } else if let Some(body) = input.trim_start().strip_prefix('=') {
-            Content::Formula(Box::new(compile(body, &self.context)))
+            Content::Formula(Arc::new(compile(body, &self.context)))
         } else if let Some(text) = input.strip_prefix('\'') {
-            Content::Text(text.to_owned())
+            Content::Text(text.into())
         } else if let Some(v) = parse_number(input) {
             Content::Number(v)
         } else {
-            Content::Text(input.to_owned())
+            Content::Text(input.into())
         }
     }
 
-    fn link(&mut self, c: CellRef) {
+    pub(crate) fn link(&mut self, c: CellRef) {
         let Some(Content::Formula(f)) = self.cells.get(&c).map(|x| &x.content) else {
             return;
         };
-        for p in &f.cells {
-            self.dependents.entry(*p).or_default().insert(c);
-        }
-        for r in &f.ranges {
-            for col in r.start().col()..=r.end().col() {
-                self.range_dependents.entry(col).or_default().insert((
-                    r.start().row(),
-                    r.end().row(),
-                    c,
-                ));
+        // Grafen deles med kopier til den faktisk endres.
+        if !f.cells.is_empty() {
+            let dependents = Arc::make_mut(&mut self.dependents);
+            for p in &f.cells {
+                dependents.entry(*p).or_default().insert(c);
             }
         }
-        for name in &f.external {
-            self.external_dependents.entry(name.clone()).or_default().insert(c);
+        if !f.ranges.is_empty() {
+            let ranges = Arc::make_mut(&mut self.range_dependents);
+            for r in &f.ranges {
+                for col in r.start().col()..=r.end().col() {
+                    ranges.entry(col).or_default().insert((r.start().row(), r.end().row(), c));
+                }
+            }
+        }
+        if !f.external.is_empty() {
+            let external = Arc::make_mut(&mut self.external_dependents);
+            for name in &f.external {
+                external.entry(name.clone()).or_default().insert(c);
+            }
         }
     }
 
-    fn unlink(&mut self, c: CellRef) {
+    pub(crate) fn unlink(&mut self, c: CellRef) {
         let Some(Content::Formula(f)) = self.cells.get(&c).map(|x| &x.content) else {
             return;
         };
-        for p in &f.cells {
-            if let Some(set) = self.dependents.get_mut(p) {
-                set.remove(&c);
-                if set.is_empty() {
-                    self.dependents.remove(p);
+        if !f.cells.is_empty() {
+            let dependents = Arc::make_mut(&mut self.dependents);
+            for p in &f.cells {
+                if let Some(set) = dependents.get_mut(p) {
+                    set.remove(&c);
+                    if set.is_empty() {
+                        dependents.remove(p);
+                    }
                 }
             }
         }
-        for r in &f.ranges {
-            for col in r.start().col()..=r.end().col() {
-                if let Some(set) = self.range_dependents.get_mut(&col) {
-                    set.remove(&(r.start().row(), r.end().row(), c));
+        if !f.ranges.is_empty() {
+            let ranges = Arc::make_mut(&mut self.range_dependents);
+            for r in &f.ranges {
+                for col in r.start().col()..=r.end().col() {
+                    if let Some(set) = ranges.get_mut(&col) {
+                        set.remove(&(r.start().row(), r.end().row(), c));
+                    }
                 }
             }
         }
-        for name in &f.external {
-            if let Some(set) = self.external_dependents.get_mut(name) {
-                set.remove(&c);
-                if set.is_empty() {
-                    self.external_dependents.remove(name);
+        if !f.external.is_empty() {
+            let external = Arc::make_mut(&mut self.external_dependents);
+            for name in &f.external {
+                if let Some(set) = external.get_mut(name) {
+                    set.remove(&c);
+                    if set.is_empty() {
+                        external.remove(name);
+                    }
                 }
             }
         }
@@ -353,14 +373,18 @@ impl Sheet {
 
     /// Bygg grafen på nytt (etter endringer i oppsettet) og regn om alt.
     pub(crate) fn rebuild(&mut self, external: &dyn Env) -> Vec<CellRef> {
-        self.dependents.clear();
-        self.range_dependents.clear();
-        self.external_dependents.clear();
+        self.dependents = Arc::default();
+        self.range_dependents = Arc::default();
+        self.external_dependents = Arc::default();
         let all: Vec<CellRef> = self.cells.keys().copied().collect();
         for &c in &all {
             let input = self.cells[&c].input.clone();
             let content = self.classify(&input);
-            if let Some(cell) = self.cells.get_mut(&c) {
+            // En formel som tolkes likt, beholder den delte utgaven, så angreloggen ikke får en
+            // kopi av den.
+            if let Some(cell) = self.cells.get_mut(&c)
+                && cell.content != content
+            {
                 cell.content = content;
             }
             self.link(c);
@@ -415,7 +439,7 @@ impl Sheet {
         match self.cells.get(&c).map(|x| &x.content) {
             None | Some(Content::Blank) => Value::Empty,
             Some(Content::Number(v)) => Value::Number(*v),
-            Some(Content::Text(t)) => Value::Text(t.clone()),
+            Some(Content::Text(t)) => Value::Text(t.to_string()),
             Some(Content::Formula(f)) => match &f.expr {
                 Ok(expr) => Scope::new(self, external).value(expr),
                 Err(e) => Value::Error(e.clone()),

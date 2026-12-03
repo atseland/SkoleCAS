@@ -8,6 +8,7 @@ import { insert } from "../keyboard";
 import { setTool, tool } from "../layout";
 import { casRows, change } from "../state";
 import "../styles/cas.css";
+import { announce, speak } from "../a11y";
 import Formula from "./Formula";
 import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
@@ -105,6 +106,12 @@ export default function CasPanel() {
       setDraft(row, undefined);
     }
     if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
+    // --- a11y --- Svaret leses opp; feil har sin egen varsling.
+    if (result.status === "ok") {
+      const { output, error } = result.row;
+      if (output) announce(`${t("a11y.row", { row })}: ${await speak(output.text)}`);
+      else if (error) announce(`${t("a11y.row", { row })}: ${errorText(error)}`);
+    }
   }
 
   function keys(event: KeyboardEvent, row: number) {
@@ -245,7 +252,17 @@ export default function CasPanel() {
                         <Show when={saved().output}>
                           {(output) => (
                             <output classList={{ echo: saved().status === "echo" }}>
-                              <Formula latex={`${sign(saved().mode, output().text)} ${output().latex}`} />
+                              <Formula
+                                latex={`${sign(saved().mode, output().text)} ${output().latex}`}
+                                text={output().text}
+                                lead={
+                                  sign(saved().mode, output().text) === "="
+                                    ? "a11y.equals"
+                                    : saved().mode === "numeric"
+                                      ? "a11y.approx"
+                                      : "a11y.gives"
+                                }
+                              />
                             </output>
                           )}
                         </Show>

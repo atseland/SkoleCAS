@@ -74,6 +74,7 @@ export async function start({ args = [] } = {}) {
   let browser;
   let context;
   let page;
+  let media = {};
   const errors = [];
 
   async function stop() {
@@ -101,6 +102,7 @@ export async function start({ args = [] } = {}) {
     });
     page = await context.newPage();
     page.setDefaultTimeout(TIMEOUT);
+    await page.emulateMedia(media);
     // Et avbrutt kall er bare ventet når siden faktisk forlates rett etterpå.
     let cancelled = [];
     const report = (text) => {
@@ -258,6 +260,12 @@ export async function start({ args = [] } = {}) {
     press(page.getByRole("navigation", { name: "Velg app" }).getByRole("button", { name }));
   const tool = (name) => press(page.getByRole("button", { name, exact: true }));
 
+  /** Etterlign brukerens medievalg (tema, kontrast, bevegelse). Gjelder til det endres. */
+  async function emulateMedia(change) {
+    media = { ...media, ...change };
+    await page.emulateMedia(change);
+  }
+
   /** Last siden på nytt og vent til oppstarten er ferdig. */
   async function reload() {
     await idle();
@@ -303,6 +311,7 @@ export async function start({ args = [] } = {}) {
     type,
     app,
     tool,
+    emulateMedia,
     reload,
     reset,
     stop,

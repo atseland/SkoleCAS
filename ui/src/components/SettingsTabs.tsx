@@ -1,5 +1,5 @@
 // Faner i en dialog, med piltaster mellom dem.
-import { createSignal, For, type JSX, Show } from "solid-js";
+import { createSignal, createUniqueId, For, type JSX, Show } from "solid-js";
 import { arrowNav } from "../focus";
 
 export interface Tab {
@@ -9,6 +9,7 @@ export interface Tab {
 }
 
 export default function SettingsTabs(props: { label: string; tabs: Tab[] }) {
+  const prefix = createUniqueId();
   const [current, setCurrent] = createSignal(props.tabs[0].id);
   return (
     <>
@@ -18,9 +19,9 @@ export default function SettingsTabs(props: { label: string; tabs: Tab[] }) {
             <button
               type="button"
               role="tab"
-              id={`tab-${tab.id}`}
+              id={`${prefix}-tab-${tab.id}`}
               aria-selected={current() === tab.id}
-              aria-controls={`panel-${tab.id}`}
+              aria-controls={current() === tab.id ? `${prefix}-panel-${tab.id}` : undefined}
               onClick={() => setCurrent(tab.id)}
             >
               {tab.label}
@@ -31,7 +32,7 @@ export default function SettingsTabs(props: { label: string; tabs: Tab[] }) {
       <For each={props.tabs}>
         {(tab) => (
           <Show when={current() === tab.id}>
-            <div class="dialog-tab" role="tabpanel" id={`panel-${tab.id}`} aria-labelledby={`tab-${tab.id}`}>
+            <div class="dialog-tab" role="tabpanel" id={`${prefix}-panel-${tab.id}`} aria-labelledby={`${prefix}-tab-${tab.id}`}>
               {tab.content()}
             </div>
           </Show>

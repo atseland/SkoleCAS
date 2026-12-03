@@ -1,0 +1,424 @@
+/* Universell utforming. Fargene i paletten står i styles.css. */
+
+/* Menyer og knapper som ligger i den mørke topplinjen eller på lys utskriftsbakgrunn. */
+.topbar .menu button {
+  color: var(--ink);
+  background: transparent;
+}
+
+.topbar .menu button:hover,
+.topbar .menu button:focus {
+  background: var(--accent-soft);
+}
+
+.topbar :focus-visible,
+.exam-banner :focus-visible {
+  outline-color: #f6b23d;
+}
+
+.topbar .menu :focus-visible {
+  outline-color: var(--focus);
+}
+
+.exam-banner :focus-visible {
+  outline-color: #1b1004;
+}
+
+.print-actions button:not(.primary) {
+  color: var(--ink);
+}
+
+.row.hidden .definition {
+  opacity: 1;
+  color: var(--muted);
+}
+
+/* Hopplenken vises når den får fokus. */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 8px;
+  z-index: 30;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.skip-link:focus {
+  top: 8px;
+}
+
+/* Objektlisten er et tastaturverktøy: knappen vises når den får fokus. */
+.a11y-navigator {
+  position: absolute;
+  top: 56px;
+  left: 10px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: min(380px, calc(100% - 20px));
+  max-height: calc(100% - 66px);
+  pointer-events: none;
+}
+
+.a11y-navigator > * {
+  pointer-events: auto;
+}
+
+.a11y-navigator:not(.open) .a11y-navigator-toggle:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.a11y-navigator-panel {
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+}
+
+.a11y-navigator-panel p {
+  margin: 0 0 6px;
+  padding: 0;
+}
+
+.a11y-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.a11y-list button,
+.a11y-slider {
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-align: left;
+}
+
+.a11y-list button[aria-pressed="true"] {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.a11y-coordinates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.a11y-coordinates label {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.a11y-coordinates input {
+  width: 6em;
+}
+
+/* Minste trykkflate 24 × 24 piksler. */
+button,
+select,
+input[type="text"],
+input[type="number"],
+input[type="range"],
+input[type="color"] {
+  min-height: 24px;
+}
+
+button {
+  min-width: 24px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 16px;
+  height: 16px;
+}
+
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]) {
+  min-height: 24px;
+  min-width: 24px;
+}
+
+.swatches input[type="radio"] {
+  width: 28px;
+  height: 28px;
+}
+
+.splitter {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 25px;
+  margin-inline: -9px;
+  border-inline: 12px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Prikken som viser og skjuler objektet: 24 piksler å treffe, en skive på 18 inni. Skjult objekt
+   er en ring. */
+.dot {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  margin-top: 4px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 2px var(--dot);
+}
+
+.dot[aria-pressed="true"] {
+  background-color: var(--dot);
+}
+
+/* Med mønstre tegnes fargen som en form. */
+.dot[data-shape],
+.dot[data-shape][aria-pressed="true"] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.dot[data-shape]::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 2px solid var(--dot);
+  border-radius: 50%;
+}
+
+.dot[data-shape][aria-pressed="true"]::before {
+  background: var(--dot);
+}
+
+.dot[data-shape="1"]::before {
+  border-radius: 0;
+}
+
+.dot[data-shape="2"]::before {
+  inset: 5px;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+.dot[data-shape="3"]::before {
+  border-width: 6px;
+  border-style: double;
+}
+
+.dot[data-shape="3"][aria-pressed="true"]::before {
+  background: var(--dot) content-box;
+}
+
+.dot[data-shape="4"]::before {
+  border-style: dashed;
+  border-radius: 4px;
+}
+
+.dot[data-shape="5"]::before {
+  inset: 6px 2px;
+  border-radius: 10px 10px 0 0;
+}
+
+/* Lav eller smal flate, f.eks. 200 % forstørring: alt kommer under hverandre og kan rulles. */
+@media (max-width: 760px), (max-height: 480px) {
+  html,
+  body,
+  #root {
+    height: auto;
+    min-height: 100%;
+    overflow: auto;
+  }
+
+  .app {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .apps {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    order: 10;
+  }
+
+  .body {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .sidebar button {
+    padding: 6px 8px;
+  }
+
+  .sidebar .keyboard-toggle {
+    margin-top: 0;
+  }
+
+  .workspace {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .workspace > .panel {
+    flex: 0 0 auto !important;
+    min-width: 0;
+    height: max(360px, 80vh);
+  }
+
+  .splitter {
+    display: none;
+  }
+
+  .key-row {
+    flex-wrap: wrap;
+  }
+
+  .key {
+    min-width: 32px;
+  }
+
+  dialog {
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Høy kontrast. */
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme="light"] {
+    --ink: #000000;
+    --muted: #1f2937;
+    --line: #4b5563;
+    --surface: #ffffff;
+    --panel: #ffffff;
+    --accent: #064e48;
+    --accent-ink: #ffffff;
+    --accent-soft: #d6ebe8;
+    --danger: #8c1d18;
+    --focus: #7c2d12;
+    --grid: #9aa4b2;
+    --grid-minor: #c8ced8;
+    --axis: #000000;
+    --axis-label: #000000;
+    --geo-ink: #000000;
+    --geo-dependent: #1f2937;
+    --obj-1: #07595f;
+    --obj-2: #96290f;
+    --obj-3: #5b1fb0;
+    --obj-4: #5c0451;
+    --obj-5: #0b2575;
+    --obj-6: #283005;
+  }
+
+  :focus-visible {
+    outline-width: 4px;
+  }
+
+  button,
+  select,
+  input {
+    border-color: var(--line);
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #ffffff;
+    --muted: #e5e9f0;
+    --line: #aab4c3;
+    --surface: #000000;
+    --panel: #000000;
+    --accent: #7ff0e0;
+    --accent-ink: #000000;
+    --accent-soft: #0d3b36;
+    --danger: #ffb4ad;
+    --focus: #ffd166;
+    --grid: #5b6675;
+    --grid-minor: #333c49;
+    --axis: #ffffff;
+    --axis-label: #ffffff;
+    --geo-ink: #ffffff;
+    --geo-dependent: #e5e9f0;
+    --obj-1: #5ff5d0;
+    --obj-2: #ffc766;
+    --obj-3: #d2ccff;
+    --obj-4: #ff94c2;
+    --obj-5: #66bbff;
+    --obj-6: #c3d11f;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root[data-theme="dark"] {
+    --ink: #ffffff;
+    --muted: #e5e9f0;
+    --line: #aab4c3;
+    --surface: #000000;
+    --panel: #000000;
+    --accent: #7ff0e0;
+    --accent-ink: #000000;
+    --accent-soft: #0d3b36;
+    --danger: #ffb4ad;
+    --focus: #ffd166;
+    --grid: #5b6675;
+    --grid-minor: #333c49;
+    --axis: #ffffff;
+    --axis-label: #ffffff;
+    --geo-ink: #ffffff;
+    --geo-dependent: #e5e9f0;
+    --obj-1: #5ff5d0;
+    --obj-2: #ffc766;
+    --obj-3: #d2ccff;
+    --obj-4: #ff94c2;
+    --obj-5: #66bbff;
+    --obj-6: #c3d11f;
+  }
+}

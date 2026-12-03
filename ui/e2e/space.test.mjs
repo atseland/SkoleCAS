@@ -218,10 +218,19 @@ describe("3D", () => {
     assert.ok((await attribute("azimuth")) < azimuth - 0.5);
     await t.page.mouse.wheel(0, -300);
     await t.until(async () => (await attribute("half")) < half, "zoom med hjulet");
-    await view("Roter");
+    // Så lenge visningen roterer, blir grensesnittet aldri ledig: oppsummeringen utsettes for hvert
+    // bilde. Rotasjonen startes, følges og stoppes derfor uten å vente på det.
+    const spin = t.page
+      .getByRole("toolbar", { name: "Visninger" })
+      .getByRole("button", { name: "Roter", exact: true });
+    await t.idle();
     const spinning = await attribute("azimuth");
-    await t.until(async () => (await attribute("azimuth")) > spinning + 0.1, "rotasjonen");
-    await view("Roter");
+    await spin.click();
+    await t.page.waitForFunction(
+      (from) => Number(document.querySelector(".space").dataset.azimuth) > from + 0.1,
+      spinning,
+    );
+    await spin.click();
     await view("Standard visning");
   });
 

@@ -1,6 +1,7 @@
 //! Leksikalsk analyse, inkludert oppdeling av ord til implisitt multiplikasjon.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use crate::builtins::{self, Keyword};
 use crate::{Constant, Number, ParseError, Span};
@@ -8,6 +9,8 @@ use crate::{Constant, Number, ParseError, Span};
 /// Navn som allerede er definert, og som derfor leses som hele ord.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ParseContext {
+    /// Delte navn under de egne; egne definisjoner går foran.
+    base: Option<Arc<ParseContext>>,
     functions: BTreeSet<String>,
     variables: BTreeSet<String>,
     /// Variabler som er punkter/vektorer: `x(A)`, `y(A)`, `z(A)` blir koordinatkall.
@@ -17,6 +20,11 @@ pub struct ParseContext {
 impl ParseContext {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// En kontekst som ser alle navnene i `base` uten å kopiere dem, og kan få egne i tillegg.
+    pub fn over(base: Arc<ParseContext>) -> Self {
+        ParseContext { base: Some(base), ..Self::default() }
     }
 
     /// Registrer en funksjon: `navn(` blir et kall.
@@ -42,19 +50,27 @@ impl ParseContext {
     }
 
     pub fn is_point(&self, name: &str) -> bool {
-        self.points.contains(name)
+        self.points.contains(name) || self.base.as_ref().is_some_and(|b| b.is_point(name))
     }
 
     pub fn is_function(&self, name: &str) -> bool {
         self.functions.contains(name)
+            || !self.variables.contains(name)
+                && self.base.as_ref().is_some_and(|b| b.is_function(name))
     }
 
     pub fn is_variable(&self, name: &str) -> bool {
         self.variables.contains(name)
+            || !self.functions.contains(name)
+                && self.base.as_ref().is_some_and(|b| b.is_variable(name))
     }
 
-    fn names(&self) -> impl Iterator<Item = &String> {
-        self.functions.iter().chain(&self.variables)
+    fn names(&self) -> Box<dyn Iterator<Item = &String> + '_> {
+        let own = self.functions.iter().chain(&self.variables);
+        match &self.base {
+            Some(base) => Box::new(own.chain(base.names())),
+            None => Box::new(own),
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 //! Tolking av formler til uttrykk og avhengigheter.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use skolecas_expr::{Expr, ParseContext, RelOp, UnaryOp, is_builtin_function, parse_with};
 
@@ -10,7 +11,7 @@ use crate::refs::{CellRange, CellRef};
 use crate::scan::{self, Piece, RANGE};
 
 /// En tolket formel.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Formula {
     pub pieces: Vec<Piece>,
     pub expr: Result<Expr, CellError>,
@@ -23,7 +24,7 @@ pub(crate) struct Formula {
 }
 
 /// Tolk formelteksten (uten det ledende `=`).
-pub(crate) fn compile(body: &str, ctx: &ParseContext) -> Formula {
+pub(crate) fn compile(body: &str, ctx: &Arc<ParseContext>) -> Formula {
     let pieces = scan::scan(body, ctx);
     let mut formula = Formula {
         expr: Err(CellError::Ref),
@@ -53,8 +54,9 @@ pub(crate) fn compile(body: &str, ctx: &ParseContext) -> Formula {
     formula
 }
 
-fn expression(pieces: &[Piece], ctx: &ParseContext) -> Result<Expr, CellError> {
-    let mut ctx = ctx.clone();
+fn expression(pieces: &[Piece], ctx: &Arc<ParseContext>) -> Result<Expr, CellError> {
+    // Cellenavnene legges oppå de delte navnene, så de ikke kopieres for hver formel.
+    let mut ctx = ParseContext::over(Arc::clone(ctx));
     for p in pieces {
         match p {
             Piece::Ref(r) => ctx.define_variable(r.cell.to_string()),
@@ -145,5 +147,5 @@ fn dependencies(
 /// Tolk et uttrykk utenfor regnearket som kan bruke cellereferanser, områder og
 /// regnearkfunksjonene (f.eks. `Snitt(A1:A10) + a`). Evalueres med [`SheetEnv`](crate::SheetEnv).
 pub fn parse_expression(text: &str, ctx: &ParseContext) -> Result<Expr, CellError> {
-    compile(text, ctx).expr
+    compile(text, &Arc::new(ctx.clone())).expr
 }

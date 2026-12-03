@@ -1,7 +1,8 @@
 // 3D-visningen: kamera, pekere, tastatur og verktøy. Innholdet regnes ut av motoren og tegnes av
 // `space/renderer.ts`.
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
-import type { Vec2 } from "../api";
+import { reducedMotion, type A11yObject } from "../a11y";
+import type { Vec2, Viewport } from "../api";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import { app, PRESETS, setTool, tool } from "../layout";
@@ -19,10 +20,12 @@ import {
 import { SpaceRenderer, type Hit, type LabelItem, type PointItem } from "../space/renderer";
 import { spaceApi, type Quality, type Scene, type Vec3 } from "../spaceApi";
 import {
+  change,
   documentState,
   fail,
   latest,
   newGesture,
+  release,
   objects,
   pauseAll,
   redo,
@@ -33,6 +36,7 @@ import "../styles/space.css";
 import { colors } from "../theme";
 import { apply, needsValue, picked } from "../tools";
 import { track } from "../transport";
+import A11yNavigator from "./A11yNavigator";
 import Icon from "./Icon";
 
 const ZOOM_STEP = 1.3;
@@ -76,7 +80,9 @@ export default function SpaceView() {
   const [selected, setSelected] = createSignal<number | null>(null);
   const [hover, setHover] = createSignal<Hit>();
   const [spinning, setSpinning] = createSignal(false);
-  const [announcement, setAnnouncement] = createSignal("");
+  // --- a11y --- Oppsummeringen av visningen, laget i Rust.
+  const [summary, setSummary] = createSignal("");
+  let enterList: (() => void) | undefined;
   /** Øker når et verktøy har fått et klikk, så punktene det venter med vises. */
   const [clicks, setClicks] = createSignal(0);
   const pointers = new Map<number, Vec2>();
@@ -217,7 +223,13 @@ export default function SpaceView() {
     if (!spinning()) return;
     let previous: number | undefined;
     let tick = requestAnimationFrame(function step(now) {
-      const elapsed = previous === undefined ? 0 : Math.min(0.1, (now - previous) / 1000);
+      // --- a11y --- Med mindre bevegelse roteres visningen i rolige hopp, ett i sekundet.
+      if (reducedMotion() && previous !== undefined && now - previous < 1000) {
+        tick = requestAnimationFrame(step);
+        return;
+      }
+      const longest = reducedMotion() ? 1 : 0.1;
+      const elapsed = previous === undefined ? 0 : Math.min(longest, (now - previous) / 1000);
       previous = now;
       setOrbit((o) => ({ ...o, azimuth: o.azimuth + elapsed * SPIN_SPEED }));
       tick = requestAnimationFrame(step);
@@ -298,13 +310,16 @@ export default function SpaceView() {
   // ---- Verktøy ----------------------------------------------------------------------------------
 
   let sending: Promise<unknown> = Promise.resolve();
-  function useTool(object: number | null, at?: Vec2) {
+  function useTool(object: number | null, at?: Vec2, typed?: Vec2) {
     if (needsValue()) return;
     const active = tool();
     const o = orbit();
-    const ground = at && view?.meet(at[0], at[1], [o.center[0], o.center[1], 0], [0, 0, 1]);
+    const ground = typed
+      ? ([typed[0], typed[1], 0] as Vec3)
+      : at && view?.meet(at[0], at[1], [o.center[0], o.center[1], 0], [0, 0, 1]);
     // Treff langt utenfor boksen er nesten alltid et klikk mot horisonten.
-    const inside = ground && [0, 1].every((i) => Math.abs(ground[i] - o.center[i]) <= o.half * 1.5);
+    const inside =
+      ground && (typed || [0, 1].every((i) => Math.abs(ground[i] - o.center[i]) <= o.half * 1.5));
     const click = {
       tool: active,
       object,
@@ -334,6 +349,7 @@ export default function SpaceView() {
     pointers.set(event.pointerId, at);
     setSpinning(false);
     if (pointers.size > 1) {
+      if (drag?.type === "point") void release(move, drag.gesture);
       drag = undefined;
       return;
     }
@@ -393,6 +409,7 @@ export default function SpaceView() {
 
   function pointerEnd(event: PointerEvent) {
     pointers.delete(event.pointerId);
+    if (drag?.type === "point") void release(move, drag.gesture);
     drag = undefined;
   }
 
@@ -417,7 +434,9 @@ export default function SpaceView() {
     const units = view.unitsPerPx(point.pos);
     const step = 10 * units;
     const next = point.pos.map((p, i) => p + delta[i] * step) as Vec3;
-    void move(point.object!, next, units, newGesture());
+    const gesture = newGesture();
+    void move(point.object!, next, units, gesture);
+    void release(move, gesture);
     return true;
   }
 
@@ -445,6 +464,8 @@ export default function SpaceView() {
       if (ids.length) setSelected(ids[(ids.indexOf(selected()!) + 1) % ids.length]);
     } else if (event.key === "Enter" && tool() !== "move" && selected() !== null) {
       useTool(selected());
+    } else if (event.key === "Enter") {
+      enterList?.();
     } else if (event.key === "Escape" && tool() === "move" && selected() !== null) {
       setSelected(null);
     } else return;
@@ -453,19 +474,26 @@ export default function SpaceView() {
 
   // ---- Beskrivelse ----------------------------------------------------------------------------
 
-  const description = createMemo(() => {
-    const drawn = objects().filter(
-      (o) => o.visible && !o.error && !["number", "angle", "text"].includes(o.kind),
-    );
-    return drawn.length === 0
-      ? t("space.nothing")
-      : t("space.contains", { count: drawn.length, list: drawn.map((o) => o.text).join("; ") });
-  });
-  createEffect(() => {
-    const text = description();
-    const timer = setTimeout(() => setAnnouncement(text), 800);
-    onCleanup(() => clearTimeout(timer));
-  });
+  // --- a11y --- Utsnittet motoren får: boksen sett ovenfra, med rutesteg på én enhet.
+  const box2d = (): Viewport => {
+    const { center, half } = orbit();
+    return {
+      xmin: center[0] - half,
+      xmax: center[0] + half,
+      ymin: center[1] - half,
+      ymax: center[1] + half,
+      widthPx: 960,
+      heightPx: 960,
+    };
+  };
+
+  async function moveBy(object: A11yObject, delta: [number, number, number], unit: number) {
+    const at = object.position;
+    if (!at || at.length < 2) return;
+    const next = [at[0] + delta[0], at[1] + delta[1], (at[2] ?? 0) + delta[2]] as Vec3;
+    await change(spaceApi.movePoint(object.id, next, unit, newGesture()));
+  }
+
   const selectedText = () => objects().find((o) => o.id === selected())?.text;
 
   const meshes = () => content()?.scene.items.filter((i) => i.type === "mesh").length ?? 0;
@@ -551,7 +579,7 @@ export default function SpaceView() {
           ref={canvas}
           tabindex="0"
           role="application"
-          aria-label={t("space.canvas")}
+          aria-label={t("a11y.canvas3d")}
           aria-describedby="space-description"
           style={{
             cursor: hover()?.point?.draggable && tool() === "move" ? "move" : tool() === "move" ? "grab" : "crosshair",
@@ -566,10 +594,21 @@ export default function SpaceView() {
           onKeyDown={keys}
         />
         <div ref={overlay} class="space-overlay" aria-hidden="true" />
-        <p id="space-description" class="visually-hidden" aria-live="polite">
-          {announcement()}
+        <p id="space-description" class="visually-hidden">
+          {summary()}
           <Show when={selectedText()}>{(text) => ` ${t("space.selected", { text: text() })}`}</Show>
         </p>
+        <A11yNavigator
+          view="graphics3d"
+          viewport={box2d}
+          selected={selected}
+          onSelect={setSelected}
+          onPick={(id) => useTool(id)}
+          onPoint={(x, y) => useTool(null, undefined, [x, y])}
+          onMove={moveBy}
+          onSummary={setSummary}
+          register={(enter) => (enterList = enter)}
+        />
         <div class="corner top-left">
           <button
             type="button"

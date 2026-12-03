@@ -1,5 +1,5 @@
 // Eget skjermtastatur. Tastene tar ikke fokus fra feltet når de klikkes.
-import { createSignal, For } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import { backspace, closeKeyboard, insert, moveCaret, submit } from "../keyboard";
@@ -74,6 +74,21 @@ const GREEK: KeyDef[][] = [
 ];
 
 const TABS = ["123", "f(x)", "ABC", "αβγ"] as const;
+
+// --- a11y ---
+/** Tegnet på en tast, med et navn skjermleseren leser i stedet når tasten har et. */
+export function KeyFace(props: { label: string; name?: Key }) {
+  return (
+    <Show when={props.name} fallback={props.label}>
+      {(name) => (
+        <>
+          <span aria-hidden="true">{props.label}</span>
+          <span class="visually-hidden">{t(name())}</span>
+        </>
+      )}
+    </Show>
+  );
+}
 
 export default function MathKeyboard() {
   const [tab, setTab] = createSignal<(typeof TABS)[number]>("123");
@@ -152,11 +167,11 @@ export default function MathKeyboard() {
                     type="button"
                     class="key"
                     classList={{ wide: key.wide, action: key.run !== undefined }}
-                    aria-label={key.name && t(key.name)}
+                    title={key.name && t(key.name)}
                     aria-pressed={key.name === "key.shift" ? upper() : undefined}
                     onClick={() => press(key)}
                   >
-                    {key.label}
+                    <KeyFace label={key.label} name={key.name} />
                   </button>
                 )}
               </For>

@@ -18,6 +18,14 @@ export default function SettingsPrint(props: { onClose: () => void }) {
   );
   onMount(() => view.querySelector("button")?.focus());
   onCleanup(() => before instanceof HTMLElement && before.isConnected && before.focus());
+  // --- a11y --- Utskriftsvisningen dekker appen, så resten tas ut av tastaturrekkefølgen.
+  onMount(() => {
+    const others = [...(view.parentElement?.children ?? [])].filter(
+      (e): e is HTMLElement => e instanceof HTMLElement && e !== view && !e.inert,
+    );
+    others.forEach((e) => (e.inert = true));
+    onCleanup(() => others.forEach((e) => (e.inert = false)));
+  });
 
   return (
     <div
@@ -49,9 +57,9 @@ export default function SettingsPrint(props: { onClose: () => void }) {
             <For each={objects().filter((o) => o.visible)}>
               {(o) => (
                 <li>
-                  <Formula latex={o.latex} />
+                  <Formula latex={o.latex} text={o.text} />
                   <Show when={o.decimalValue}>
-                    {(v) => <Formula latex={`\\quad \\approx ${v().latex}`} />}
+                    {(v) => <Formula latex={`\\quad \\approx ${v().latex}`} text={v().text} lead="a11y.approx" />}
                   </Show>
                 </li>
               )}
@@ -65,10 +73,10 @@ export default function SettingsPrint(props: { onClose: () => void }) {
               {(row) => (
                 <li>
                   <Show when={row.inputLatex} fallback={<code>{row.input}</code>}>
-                    <Formula latex={row.inputLatex} />
+                    <Formula latex={row.inputLatex} text={row.input} />
                   </Show>
                   <Show when={row.output}>
-                    {(o) => <Formula latex={`\\quad \\rightarrow ${o().latex}`} />}
+                    {(o) => <Formula latex={`\\quad \\rightarrow ${o().latex}`} text={o().text} lead="a11y.gives" />}
                   </Show>
                 </li>
               )}

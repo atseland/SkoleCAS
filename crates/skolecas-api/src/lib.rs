@@ -7,6 +7,9 @@
 // Koblet opp for kommende arbeid, så avhengighetsretningen ligger fast.
 use skolecas_num as _;
 
+// --- a11y ---
+mod a11y;
+// --- /a11y ---
 mod calculator;
 mod cas_engine;
 mod cas_rows;
@@ -35,6 +38,9 @@ pub mod hypothesis;
 pub mod probability;
 // --- /probability ---
 mod object;
+// --- ytelse ---
+mod perf;
+// --- /ytelse ---
 pub mod rpc;
 mod seams;
 mod session;
@@ -45,6 +51,9 @@ mod sheet;
 mod stats;
 mod table;
 
+// --- a11y ---
+pub use a11y::{A11yObject, A11yView};
+// --- /a11y ---
 pub use cas_engine::SymbolicCas;
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,

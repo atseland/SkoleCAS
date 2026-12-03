@@ -1,5 +1,8 @@
 //! Grafer `y = f(x)`, kurver og områder: numerikken kommer fra `skolecas-num`.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use skolecas_expr::{BinaryOp, BindVar, Env, Expr, eval_f64};
 use skolecas_num::{Viewport, extrema, implicit_curve, roots, sample_function, sample_parametric};
 
@@ -87,8 +90,60 @@ fn zeros(f: &dyn Fn(f64) -> f64, from: f64, to: f64) -> Vec<f64> {
     roots(&probe(), "x", &Closure(f), from, to)
 }
 
+/// Et søk på en graf: slaget, grafene og intervallet.
+type Search = (u8, ObjectId, Option<ObjectId>, u64, u64);
+
+thread_local! {
+    /// Svarene i den omregningen som pågår, ellers `None`.
+    static FOUND: RefCell<Option<HashMap<Search, Vec<Point2>>>> = const { RefCell::new(None) };
+}
+
+/// Mens denne lever, deler punktene på samme graf søket: `Ekstremalpunkt(f)` lager ett punkt per
+/// løsning, og hvert av dem ville ellers søkt gjennom hele intervallet. Gjelder bare én omregning
+/// i avhengighetsrekkefølge, der en graf ikke endres etter at punktene på den er begynt.
+pub(crate) struct SharedSearches {
+    outermost: bool,
+}
+
+impl SharedSearches {
+    pub fn begin() -> Self {
+        let outermost = FOUND.with_borrow_mut(|f| {
+            let first = f.is_none();
+            f.get_or_insert_default();
+            first
+        });
+        SharedSearches { outermost }
+    }
+}
+
+impl Drop for SharedSearches {
+    fn drop(&mut self) {
+        if self.outermost {
+            FOUND.set(None);
+        }
+    }
+}
+
+fn shared(search: Search, find: impl FnOnce() -> Vec<Point2>) -> Vec<Point2> {
+    if let Some(known) = FOUND.with_borrow(|f| f.as_ref().and_then(|f| f.get(&search).cloned())) {
+        return known;
+    }
+    // Lånet slippes mens det søkes.
+    let points = find();
+    FOUND.with_borrow_mut(|f| {
+        if let Some(f) = f {
+            f.insert(search, points.clone());
+        }
+    });
+    points
+}
+
 /// Nullpunktene til grafen i `[from, to]`.
 pub(crate) fn root_points(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
+    shared((0, id, None, from.to_bits(), to.to_bits()), || find_roots(state, id, from, to))
+}
+
+fn find_roots(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
     let Some(g) = graph(state, id) else { return Vec::new() };
     let env = GeoEnv::new(state);
     zeros(&|x| g.at(&env, x), from, to).into_iter().map(|x| Point2::new(x, 0.0)).collect()
@@ -96,6 +151,10 @@ pub(crate) fn root_points(state: &State, id: ObjectId, from: f64, to: f64) -> Ve
 
 /// Ekstremalpunktene til grafen i `[from, to]`.
 pub(crate) fn extremum_points(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
+    shared((1, id, None, from.to_bits(), to.to_bits()), || find_extrema(state, id, from, to))
+}
+
+fn find_extrema(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
     let Some(g) = graph(state, id) else { return Vec::new() };
     let env = GeoEnv::new(state);
     let f = |x: f64| g.at(&env, x);
@@ -120,6 +179,12 @@ pub(crate) fn intersections(
     from: f64,
     to: f64,
 ) -> Vec<Point2> {
+    shared((2, a, Some(b), from.to_bits(), to.to_bits()), || {
+        find_intersections(state, a, b, from, to)
+    })
+}
+
+fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f64) -> Vec<Point2> {
     let (Some(g), Some(other)) = (graph(state, a), state.objects.get(&b)) else {
         return Vec::new();
     };
@@ -259,5 +324,34 @@ pub(crate) fn graph_point(
         | Definition::YIntercept { object } => Some((std::mem::discriminant(def), *object)),
         Definition::GraphIntersection { a, .. } => Some((std::mem::discriminant(def), *a)),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Construction;
+
+    #[test]
+    fn points_sharing_a_search_follow_the_graph() {
+        let mut c = Construction::new();
+        for text in ["a = 1", "f(x) = x^2 - a", "N = Nullpunkt(f)"] {
+            let expr = c.parse(text).expect("tolkes");
+            c.input(expr).expect("legges inn");
+        }
+        let a = c.find("a").expect("a");
+        let roots = |c: &Construction| -> Vec<f64> {
+            let mut x: Vec<f64> =
+                c.objects().filter_map(|o| o.value.as_point().map(|p| p.x)).collect();
+            x.sort_by(f64::total_cmp);
+            x
+        };
+        assert_eq!(roots(&c).len(), 2);
+        // Innenfor gliderens grenser.
+        for value in [4.0, 5.0] {
+            c.set_number(a, value).expect("glider");
+            let found = roots(&c);
+            assert!((found[0] + value.sqrt()).abs() < 1e-6, "{found:?}");
+            assert!((found[1] - value.sqrt()).abs() < 1e-6, "{found:?}");
+        }
     }
 }

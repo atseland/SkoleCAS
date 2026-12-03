@@ -339,6 +339,9 @@ export default function CompletionLayer() {
     <>
       <div
         class="completion"
+        // --- a11y --- Et landemerke mens forslagene eller hjelpen er framme.
+        role="region"
+        aria-label={t("a11y.completion")}
         style={css()}
         // Markøren blir stående i feltet.
         onPointerDown={(e) => e.preventDefault()}

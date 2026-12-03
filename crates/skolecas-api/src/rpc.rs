@@ -74,6 +74,13 @@ struct Slide {
     gesture: Option<u64>,
 }
 
+// --- ytelse ---
+#[derive(Deserialize)]
+struct Release {
+    gesture: Option<u64>,
+}
+// --- /ytelse ---
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Move {
@@ -191,6 +198,10 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
             let a: Drag = arguments(args)?;
             reply(host.session.drag_object(a.id, a.dx, a.dy, a.gesture))
         }
+        // --- ytelse ---
+        "end_gesture" => reply(host.session.release_gesture(arguments::<Release>(args)?.gesture)),
+        "refresh_pending" => reply(host.session.refresh_pending()),
+        // --- /ytelse ---
         "pick" => {
             let a: At = arguments(args)?;
             reply(host.session.pick(a.x, a.y, a.units_per_px))
@@ -254,6 +265,8 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         c if c == "scene3" || c.starts_with("space_") => {
             crate::space::rpc(&mut host.session, c, args)
         }
+        // --- a11y ---
+        c if c.starts_with("a11y_") => crate::a11y::rpc(&mut host.session, c, args),
         // --- help ---
         c if c.starts_with("help_") => crate::commands_help::rpc(&mut host.session, c, args),
         // --- /help ---
