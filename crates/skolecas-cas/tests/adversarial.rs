@@ -914,3 +914,217 @@ fn near_the_depth_limit() {
         std::mem::forget(deep);
     }
 }
+
+// --- ode ---
+/// `LøsODE` med likningen og betingelsene; svaret settes inn i likningen numerisk.
+fn ode_task(
+    report: &mut Report,
+    equation: String,
+    var: &'static str,
+    dep: &'static str,
+    given: Vec<oracle::ode::Given>,
+    required: bool,
+) {
+    let order = if equation.contains("''") { 2 } else { 1 };
+    let conditions: String = given
+        .iter()
+        .map(|(d, at, v)| format!(", {dep}{}({at}) = {v}", "'".repeat(*d as usize)))
+        .collect();
+    let label = format!("LøsODE({equation}{conditions})");
+    report.run(&label.clone(), move || {
+        let Expr::Call { args, .. } = p(&label) else { return Err("tolkes ikke som kall".into()) };
+        let result = skolecas_cas::solve_ode(&args);
+        if let (true, Err(e)) = (required, &result) {
+            return Err(format!("avvist: {e}"));
+        }
+        judged(result, |answer| {
+            oracle::ode::solution(&p(&equation), var, dep, order, &given, &answer)
+        })
+    });
+}
+
+#[test]
+fn differential_equations() {
+    let mut report = Report::new("differensiallikninger");
+    // Skal løses.
+    for e in [
+        "y' = 2y",
+        "y' = x^2 - 1",
+        "y' = cos(x) e^x",
+        "y' + 2y = 4",
+        "y' - y = e^x",
+        "y' + 2y = sin(x)",
+        "y' - 3y = x^2 cos(2x)",
+        "y' + y = x e^(-x)",
+        "y' + y/x = x",
+        "x y' + 2y = x^3",
+        "y' = 2x y",
+        "y' = x y + x",
+        "y' + tan(x) y = cos(x)",
+        "y' = y/(x + 1) + 1",
+        "y' = y/(2x)",
+        "y' = k (y - 20)",
+        "y' = x y^2",
+        "y' = y^2",
+        "y' = y^3",
+        "y' = x/y",
+        "y y' = x",
+        "y' = 0.2 y (1 - y/100)",
+        "y' = k y (1 - y/M)",
+        "y' = y^2 - 1",
+        "y' = (y - 1)(y - 3) x",
+        "y' = x (1 + y^2)",
+        "y' = y^2 + 2y + 5",
+        "y' = x (y - 2)^2",
+        "y' = sqrt(y)",
+        "y' = x e^(-y)",
+        "y' = e^(x + y)",
+        "y' = x e^(2y)",
+        "y'' - 5y' + 6y = 0",
+        "y'' + 4y' + 4y = 0",
+        "y'' + 2y' + 5y = 0",
+        "y'' - 2y' - y = 0",
+        "y'' + 9y = 0",
+        "2y'' + 3y' - 2y = 4",
+        // Resonans: høyresiden løser den homogene likningen.
+        "y'' - y = e^x",
+        "y'' - y = x e^(-x)",
+        "y'' + 4y' + 4y = e^(-2x)",
+        "y'' + 4y' + 4y = x e^(-2x)",
+        "y'' + y = sin(x)",
+        "y'' + y = x cos(x)",
+        "y'' + 4y = cos(2x)",
+        "y'' - 2y' + 5y = e^x sin(2x)",
+        "y'' - 3y' = 2x + 1",
+        "y'' = 5",
+        "y'' = x^2",
+        "y'' + y' - 2y = x^2 + 3e^(2x)",
+        "y'' - 2y = sin(3x + 1)",
+        "y'' + y' = 2^x",
+        "y'' + y = cos(-3x) + 1",
+    ] {
+        ode_task(&mut report, e.to_owned(), "x", "y", Vec::new(), true);
+    }
+    // Med betingelser.
+    let with: &[(&str, &[oracle::ode::Given])] = &[
+        ("y' = 2y", &[(0, 0.0, 3.0)]),
+        ("y' = 2y", &[(0, 1.0, -2.0)]),
+        ("y' = cos(x)", &[(0, 0.0, 2.0)]),
+        ("y' + y/x = x", &[(0, -1.0, 4.0)]),
+        ("x y' + 2y = x^3", &[(0, 1.0, 1.0)]),
+        ("y' = y^2", &[(0, 0.0, 1.0)]),
+        // Betingelsen ligger på en løsning konstanten ikke gir.
+        ("y' = y^2", &[(0, 0.0, 0.0)]),
+        ("y' = y^3", &[(0, 0.0, -1.0)]),
+        ("y' = y^3", &[(0, 0.0, 0.0)]),
+        ("y' = x/y", &[(0, 0.0, -2.0)]),
+        ("y' = -x/y", &[(0, 0.0, 5.0)]),
+        ("y' = 0.2 y (1 - y/100)", &[(0, 0.0, 10.0)]),
+        ("y' = 0.2 y (1 - y/100)", &[(0, 0.0, 250.0)]),
+        ("y' = 0.2 y (1 - y/100)", &[(0, 2.0, -5.0)]),
+        ("y' = 0.2 y (1 - y/100)", &[(0, 0.0, 100.0)]),
+        ("y' = 0.2 y (1 - y/100)", &[(0, 0.0, 0.0)]),
+        ("y' = y^2 - 1", &[(0, 0.0, 0.0)]),
+        ("y' = y^2 - 1", &[(0, 0.0, -1.0)]),
+        ("y' = 1 + y^2", &[(0, 0.0, 1.0)]),
+        ("y' = sqrt(y)", &[(0, 0.0, 4.0)]),
+        ("y' = x e^(-y)", &[(0, 0.0, 1.0)]),
+        ("y' = e^(x + y)", &[(0, 0.0, -2.0)]),
+        ("y'' + 4y' + 4y = 0", &[(0, 0.0, 1.0), (1, 0.0, 0.0)]),
+        ("y'' + y = 0", &[(0, 0.0, 0.0), (1, 0.0, 1.0)]),
+        ("y'' - 5y' + 6y = 0", &[(0, 1.0, 2.0), (1, 1.0, -1.0)]),
+        ("y'' - y = e^x", &[(0, 0.0, 0.0), (1, 0.0, 0.0)]),
+        ("y'' + 4y = cos(2x)", &[(0, 0.0, 0.0), (1, 0.0, 0.0)]),
+        // To funksjonsverdier (randverdier).
+        ("y'' + y = 0", &[(0, 0.0, 1.0), (0, 1.0, 2.0)]),
+        ("y'' - y = x", &[(0, 0.0, 1.0), (0, 2.0, 0.0)]),
+        ("y'' + 4y' + 13y = 26", &[(0, 0.0, 3.0), (1, 0.0, 1.0)]),
+        ("y'' = -9.81", &[(0, 0.0, 100.0), (1, 0.0, 0.0)]),
+    ];
+    for (e, given) in with {
+        ode_task(&mut report, (*e).to_owned(), "x", "y", given.to_vec(), true);
+    }
+    // Andre navn og skrivemåter.
+    ode_task(&mut report, "N' = 0.2 N (1 - N/500)".into(), "x", "N", vec![(0, 0.0, 50.0)], true);
+    ode_task(&mut report, "v' = 9.81 - 0.5 v".into(), "x", "v", vec![(0, 0.0, 0.0)], true);
+    ode_task(&mut report, "P' = 3t P".into(), "t", "P", Vec::new(), true);
+    // Tilfeldige likninger med konstante koeffisienter, ofte med resonans.
+    let mut rng = oracle::Rng(0x0de);
+    let mut pick = move |list: &[&str]| list[rng.below(list.len() as u64) as usize].to_owned();
+    for _ in 0..60 {
+        let (r, s) = (pick(&["-2", "-1", "0", "1", "2"]), pick(&["-2", "-1", "0", "1", "3"]));
+        let forced = pick(&[
+            "0",
+            "1",
+            "x",
+            "x^2 - 1",
+            "e^x",
+            "e^(-2x)",
+            "x e^(2x)",
+            "sin(x)",
+            "cos(2x)",
+            "e^x cos(x)",
+            "3 sin(2x) + x",
+            "e^(-x) sin(x)",
+        ]);
+        let a = pick(&["-4", "-2", "0", "2", "4"]);
+        let b = pick(&["-3", "0", "1", "4", "5", "8"]);
+        ode_task(
+            &mut report,
+            format!("y'' + ({a}) y' + ({b}) y = {forced}"),
+            "x",
+            "y",
+            Vec::new(),
+            true,
+        );
+        ode_task(
+            &mut report,
+            format!("y'' - ({r} + {s}) y' + ({r})({s}) y = {forced}"),
+            "x",
+            "y",
+            vec![(0, 0.0, 1.0), (1, 0.0, -1.0)],
+            true,
+        );
+        ode_task(
+            &mut report,
+            format!("y' + ({r}) y = {forced}"),
+            "x",
+            "y",
+            vec![(0, 0.0, 2.0)],
+            true,
+        );
+    }
+    // Får gjerne avvises, men ikke besvares galt.
+    for e in [
+        "y' = x + y^2",
+        "y' = sin(x y)",
+        "y' = y^4",
+        "y' = cos(y)",
+        "y' = y (1 - y) (2 - y)",
+        "y' = y^2 - a",
+        "y' = x y^2 + 1",
+        "y' = sqrt(x y)",
+        "y' = y ln(y)",
+        "y' = (x + y)^2",
+        "y' = y^(1/3)",
+        "y' = abs(y)",
+        "y' = x^2 y^(-2)",
+        "y' = 1/y^2",
+        "y' = 2 sqrt(y - 1)",
+        "y' = x sqrt(1 - y^2)",
+        "y'' + k^2 y = 0",
+        "y'' + x y = 0",
+        "y'' + y = tan(x)",
+        "y'' + y = 1/x",
+        "y' = e^(y^2)",
+        "x^2 y' = y",
+        "y' + y/x^2 = 0",
+        "y' + y = ln(x)",
+    ] {
+        ode_task(&mut report, e.to_owned(), "x", "y", Vec::new(), false);
+        ode_task(&mut report, e.to_owned(), "x", "y", vec![(0, 1.0, 0.5)], false);
+        ode_task(&mut report, e.to_owned(), "x", "y", vec![(0, 1.0, -2.0)], false);
+    }
+    report.finish();
+}
+// --- /ode ---

@@ -506,6 +506,29 @@ impl Speaker {
             return self.wrapped(word, x, tail, false);
         }
         // --- /cas-matrices-series-growth-trig ---
+        // --- ode ---
+        if matches!(name, "LøsODE" | "SolveODE")
+            && let Some((equation, conditions)) = args.split_first()
+        {
+            let word = self.t(
+                "løsningen av differensiallikningen",
+                "løysinga av differensiallikninga",
+                "the solution of the differential equation",
+            );
+            let mut said = format!("{word} {}", self.say(equation, conditions.is_empty() && tail));
+            if !conditions.is_empty() {
+                let with = self.t("med", "med", "with");
+                let and = self.t("og", "og", "and");
+                let parts: Vec<String> = conditions.iter().map(|c| self.say(c, false)).collect();
+                said = format!(
+                    "{}, {with} {}",
+                    said.trim_end_matches(','),
+                    parts.join(&format!(" {and} "))
+                );
+            }
+            return said;
+        }
+        // --- /ode ---
         match (name, args) {
             ("sqrt", [x]) => self.wrapped(
                 self.t("kvadratroten av", "kvadratrota av", "the square root of"),
@@ -877,6 +900,21 @@ mod tests {
             ("x <= 3", "x er mindre enn eller lik 3"),
             ("sin(x)", "sinus av x"),
             ("{}", "tom liste"),
+        ] {
+            assert_eq!(said(text, Lang::Nb), spoken, "{text}");
+        }
+    }
+
+    // --- ode ---
+    #[test]
+    fn leser_differensiallikninger() {
+        for (text, spoken) in [
+            ("y'' + y = 0", "y dobbeltderivert pluss y er lik 0"),
+            ("y'(0) = 1", "y derivert av 0 er lik 1"),
+            (
+                "LøsODE(dy/dx = 2y, y(0) = 3)",
+                "løsningen av differensiallikningen y derivert av x er lik 2 y, med y av 0 er lik 3",
+            ),
         ] {
             assert_eq!(said(text, Lang::Nb), spoken, "{text}");
         }

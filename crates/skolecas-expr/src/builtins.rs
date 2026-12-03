@@ -45,6 +45,11 @@ const ALIASES: &[(&str, &str)] = &[
 pub(crate) const COMMAND_WORDS: &[&str] = &[
     "forenkle",
     "simplify",
+    // --- ode ---
+    "løsode",
+    "losode",
+    "solveode",
+    // --- /ode ---
     "utvid",
     "expand",
     "faktoriser",

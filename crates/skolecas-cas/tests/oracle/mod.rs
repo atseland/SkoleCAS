@@ -3,6 +3,10 @@
 
 #![allow(dead_code)]
 
+// --- ode ---
+pub mod ode;
+// --- /ode ---
+
 use skolecas_cas::Solution;
 use skolecas_expr::{BinaryOp, Constant, Env, Expr, RelOp, UnaryOp, eval_f64, parse, to_text};
 

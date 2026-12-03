@@ -2106,6 +2106,28 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(C | K, "Identitet(3)")],
     ),
+    // --- ode ---
+    command(
+        Category::Functions,
+        &["LøsODE", "SolveODE"],
+        &[
+            f(C | K, &["Differensiallikning"]),
+            f(SYM, &["Differensiallikning", "Betingelse"]),
+            f(SYM, &["Differensiallikning", "Betingelse", "Betingelse"]),
+        ],
+        [
+            "Løser en differensiallikning eksakt: separabel eller lineær av første orden, eller lineær av andre orden med konstante koeffisienter. Skriv den deriverte y', y'' eller dy/dx, og gi startverdier som y(0) = 3.",
+            "Løyser ei differensiallikning eksakt: separabel eller lineær av første orden, eller lineær av andre orden med konstante koeffisientar. Skriv den deriverte y', y'' eller dy/dx, og gi startverdiar som y(0) = 3.",
+            "Solves a differential equation exactly: separable or linear of first order, or linear of second order with constant coefficients. Write the derivative as y', y'' or dy/dx, and give initial values such as y(0) = 3.",
+        ],
+        &[
+            ex(SYM, "LøsODE(y' = 2y, y(0) = 3)"),
+            ex(SYM, "LøsODE(y'' + y = 0, y(0) = 0, y'(0) = 1)"),
+            ex(C | K, "LøsODE(y' = 0.2 y (1 - y/100))"),
+        ],
+    )
+    .hidden(&["Losode"]),
+    // --- /ode ---
     command(
         Category::Functions,
         &["Taylor", "TaylorPolynomial", "Taylorpolynom"],
