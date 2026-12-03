@@ -41,9 +41,12 @@ impl NameRepairs {
             .filter(|(_, kind, _)| *kind == ObjectKind::List)
             .map(|(n, ..)| (*n).to_owned())
             .collect();
+        // Ett bytte per navn: to objekter med samme navn avvises uansett ved lasting, og et søk
+        // etter ledig navn for hvert av dem ville tatt kvadratisk tid.
+        let mut planned = BTreeSet::new();
         let repairs = objects
             .iter()
-            .filter(|(name, ..)| is_reserved_command_name(name))
+            .filter(|(name, ..)| is_reserved_command_name(name) && planned.insert(*name))
             .map(|(name, kind, definition)| {
                 let new = (1..)
                     .map(|n| format!("{name}_{n}"))

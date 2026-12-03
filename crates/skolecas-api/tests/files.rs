@@ -551,3 +551,14 @@ fn an_exam_file_that_cannot_be_read_at_all_keeps_the_exam_going() {
     assert!(host.exam_active());
     assert_eq!(notices(&mut host).len(), 1);
 }
+
+// Navnereparasjonen ved lasting letet etter et ledig navn fra starten for hvert objekt.
+#[test]
+fn many_objects_sharing_a_command_name_are_refused_quickly() {
+    let dir = TempDir::new();
+    let object = json!({ "name": "Snitt", "kind": "Number", "definition": "1", "style": {} });
+    let objects = vec![object; 20_000];
+    let path = document_file(&dir, &json!({ "format": { "major": 1 }, "objects": objects }));
+    let error = open_with_deadline(path).unwrap_err();
+    assert!(error.contains("Snitt"), "{error}");
+}
