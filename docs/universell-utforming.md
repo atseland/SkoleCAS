@@ -84,6 +84,7 @@ en glider eller rotasjon i 3D, går den i hopp, ett i sekundet. Zoom skjer allti
 | 3D-feltet | N, Skift+piltaster, Page Up/Down | Velg punkt, flytt det, flytt i høyden |
 | CAS | Enter / ⌘/Ctrl+Enter / Alt+Enter | Regn ut / desimaltall / behold |
 | CAS | Pil opp/ned | Mellom radene |
+| Konstruksjonsforklaring (tabellen) | Pil opp/ned, Home, End | Forrige / neste steg, start, slutt |
 | Kalkulator | Pil opp/ned | Tidligere regnestykker |
 | Regneark | Piltaster, Home, End, Page Up/Down (Skift merker) | Flytt i rutenettet |
 | Regneark | F2 / Enter / Tab | Rediger / ned / til høyre |

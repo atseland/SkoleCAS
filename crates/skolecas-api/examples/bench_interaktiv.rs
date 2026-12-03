@@ -259,6 +259,20 @@ fn scenario_g() {
         input(&mut h, text);
     }
     drag(&mut h, 13, hub, (0.3, 0.2), (0.01, 0.005), "(g) to steder i 196-objekters konstruksjon");
+
+    // Verste slaget: et numerisk grafsøk for hver verdi av driveren.
+    let mut h = host();
+    let a = slider(&mut h, "a");
+    for text in [
+        "b = 1",
+        "f(x) = x^3 - 3*b*x + a",
+        "E = Ekstremalpunkt(f, 1, -20, 20)",
+        "s = GeometriskSted(E, b)",
+    ] {
+        input(&mut h, text);
+    }
+    let draw = ("draw_list", json!({ "view": "graphics", "viewport": viewport() }));
+    slide(&mut h, a, draw, "(g) sted gjennom et numerisk ekstremalpunktsøk");
 }
 // --- /locus ---
 
