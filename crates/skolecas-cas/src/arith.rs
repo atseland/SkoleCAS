@@ -126,9 +126,114 @@ pub(crate) fn factor_integer(n: &BigInt) -> Vec<(BigInt, u32)> {
         p += if p == 2 { 1 } else { 2 };
     }
     if rest > BigInt::one() {
-        out.push((rest, 1));
+        let mut large = Vec::new();
+        split_large(&rest, &mut large);
+        large.sort();
+        for p in large {
+            match out.last_mut() {
+                Some((q, k)) if *q == p => *k += 1,
+                _ => out.push((p, 1)),
+            }
+        }
     }
     out
+}
+
+/// Største tall vi forsøker å dele opp videre.
+const RHO_BITS: u64 = 130;
+const RHO_STEPS: u32 = 400_000;
+
+/// Miller–Rabin. Sikker for tall under `3·10²⁴`, deretter overveldende sannsynlig.
+pub(crate) fn is_prime(n: &BigInt) -> bool {
+    const BASES: [u32; 13] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41];
+    if *n < BigInt::from(2) {
+        return false;
+    }
+    for p in BASES {
+        let p = BigInt::from(p);
+        if n.is_multiple_of(&p) {
+            return *n == p;
+        }
+    }
+    let minus: BigInt = n - 1u32;
+    let twos: u64 = minus.trailing_zeros().unwrap_or(0);
+    let odd: BigInt = &minus >> twos;
+    BASES.iter().all(|a| {
+        let mut x = BigInt::from(*a).modpow(&odd, n);
+        if x.is_one() || x == minus {
+            return true;
+        }
+        (1..twos).any(|_| {
+            x = &x * &x % n;
+            x == minus
+        })
+    })
+}
+
+/// Pollards rho. `None` når budsjettet tar slutt.
+fn rho(n: &BigInt) -> Option<BigInt> {
+    let mut steps = 0;
+    for c in 1u32..6 {
+        let next = |x: &BigInt| (x * x + c) % n;
+        let (mut x, mut y) = (BigInt::from(2), BigInt::from(2));
+        loop {
+            // Differansene ganges sammen, så sfd bare regnes ut av og til.
+            let (start_x, start_y) = (x.clone(), y.clone());
+            let mut product = BigInt::one();
+            for _ in 0..64 {
+                x = next(&x);
+                y = next(&next(&y));
+                product = product * (&x - &y).abs() % n;
+            }
+            steps += 64;
+            if crate::budget::charge(256) {
+                return None;
+            }
+            let g = product.gcd(n);
+            if g.is_one() {
+                if steps > RHO_STEPS {
+                    return None;
+                }
+                continue;
+            }
+            if g < *n {
+                return Some(g);
+            }
+            // Flere faktorer i samme bolk: gå gjennom den ett steg om gangen.
+            let (mut x, mut y) = (start_x, start_y);
+            for _ in 0..64 {
+                x = next(&x);
+                y = next(&next(&y));
+                let g = (&x - &y).abs().gcd(n);
+                if !g.is_one() {
+                    if g < *n {
+                        return Some(g);
+                    }
+                    break;
+                }
+            }
+            break;
+        }
+    }
+    None
+}
+
+/// Del opp en rest uten små faktorer. Det som ikke lar seg dele, legges inn som det er.
+fn split_large(n: &BigInt, out: &mut Vec<BigInt>) {
+    let small = BigInt::from(TRIAL_LIMIT) * BigInt::from(TRIAL_LIMIT);
+    if *n < small || n.bits() > RHO_BITS || is_prime(n) {
+        out.push(n.clone());
+        return;
+    }
+    let root = n.sqrt();
+    let factor = if &root * &root == *n { Some(root) } else { rho(n) };
+    match factor {
+        Some(f) => {
+            split_large(&f, out);
+            split_large(&(n / &f), out);
+        }
+        None => out.push(n.clone()),
+    }
 }
 
 /// Primfaktorer av et positivt brøktall; nevnerens faktorer har negativ eksponent.

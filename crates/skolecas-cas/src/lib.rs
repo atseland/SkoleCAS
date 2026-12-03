@@ -15,6 +15,7 @@
 
 mod analysis;
 mod arith;
+mod budget;
 mod calculus;
 mod command;
 mod convert;
@@ -25,10 +26,15 @@ mod integrate;
 mod mpoly;
 mod node;
 mod numeric;
+mod precise;
 mod simplify;
 mod solve;
 mod upoly;
+mod verify;
 
+use num_bigint::BigInt;
+use num_rational::BigRational;
+use num_traits::Signed;
 use skolecas_expr::{BinaryOp, Env, Expr, eval_f64, is_builtin_function};
 
 pub use command::{Mode, eval_command, is_command};
@@ -94,27 +100,29 @@ fn function_node(expr: &Expr) -> Result<Node> {
 
 /// Forenkle: regn eksakt, slå sammen like ledd, forkort brøker og bruk kjente identiteter.
 pub fn simplify(expr: &Expr) -> Result<Expr> {
-    map_parts(expr, &|n| convert::to_expr(&simplify::simplify(&n)?))
+    budget::run(&[expr], || map_parts(expr, &|n| convert::to_expr(&simplify::simplify(&n)?)))
 }
 
 /// Multipliser ut parenteser.
 pub fn expand(expr: &Expr) -> Result<Expr> {
-    map_parts(expr, &|n| {
-        let spread = simplify::expand(&n)?;
-        let combined = simplify::simplify(&spread)?;
-        // Går nevneren helt opp, brukes den forkortede formen.
-        let polynomial = !combined.any(&|x| {
-            matches!(x, Node::Pow(b, e)
+    budget::run(&[expr], || {
+        map_parts(expr, &|n| {
+            let spread = simplify::expand(&n)?;
+            let combined = simplify::simplify(&spread)?;
+            // Går nevneren helt opp, brukes den forkortede formen.
+            let polynomial = !combined.any(&|x| {
+                matches!(x, Node::Pow(b, e)
                 if b.has_symbols() && e.as_num().is_some_and(num_traits::Signed::is_negative))
-        });
-        let result = if polynomial { simplify::expand(&combined)? } else { spread };
-        convert::to_expr(&result)
+            });
+            let result = if polynomial { simplify::expand(&combined)? } else { spread };
+            convert::to_expr(&result)
+        })
     })
 }
 
 /// Faktoriser over de rasjonale tallene. Heltall primtallsfaktoriseres.
 pub fn factor(expr: &Expr) -> Result<Expr> {
-    map_parts(expr, &|n| factor::factor(&n))
+    budget::run(&[expr], || map_parts(expr, &|n| factor::factor(&n)))
 }
 
 /// `navn = verdi` på øverste nivå er en likning når den skal løses.
@@ -158,120 +166,144 @@ pub fn solve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
 
 /// Som [`solve()`], men med valgfritt tallområde.
 pub fn solve_in(expr: &Expr, vars: &[String], domain: Domain) -> Result<Vec<Solution>> {
-    let expr = as_equations(expr);
-    match &expr {
-        Expr::List(items) if items.len() == 1 => solve_in(&items[0], vars, domain),
-        Expr::List(items) if items.iter().any(is_inequality) => {
-            inequality::solve_inequality(&expr, &unknown(&expr, vars)?)
-        }
-        Expr::List(items) => solve::system(items, vars),
-        e if is_inequality(e) => inequality::solve_inequality(e, &unknown(e, vars)?),
-        Expr::Binary { op: BinaryOp::And, .. } => {
-            let mut parts = Vec::new();
-            command::leaves(&expr, BinaryOp::And, &mut parts);
-            let parts: Vec<Expr> = parts.into_iter().cloned().collect();
-            solve::system(&parts, vars)
-        }
-        Expr::Binary { op: BinaryOp::Or, .. } => {
-            let mut parts = Vec::new();
-            command::leaves(&expr, BinaryOp::Or, &mut parts);
-            let var = unknown(&expr, vars)?;
-            let mut out: Vec<Solution> = Vec::new();
-            for p in parts {
-                for s in solve::single(p, &var, domain)? {
-                    if !out.contains(&s) {
-                        out.push(s);
+    budget::run(&[expr], || {
+        let expr = as_equations(expr);
+        match &expr {
+            Expr::List(items) if items.len() == 1 => solve_in(&items[0], vars, domain),
+            Expr::List(items) if items.iter().any(is_inequality) => {
+                inequality::solve_inequality(&expr, &unknown(&expr, vars)?)
+            }
+            Expr::List(items) => solve::system(items, vars),
+            e if is_inequality(e) => inequality::solve_inequality(e, &unknown(e, vars)?),
+            Expr::Binary { op: BinaryOp::And, .. } => {
+                let mut parts = Vec::new();
+                command::leaves(&expr, BinaryOp::And, &mut parts);
+                let parts: Vec<Expr> = parts.into_iter().cloned().collect();
+                solve::system(&parts, vars)
+            }
+            Expr::Binary { op: BinaryOp::Or, .. } => {
+                let mut parts = Vec::new();
+                command::leaves(&expr, BinaryOp::Or, &mut parts);
+                let var = unknown(&expr, vars)?;
+                let mut out: Vec<Solution> = Vec::new();
+                for p in parts {
+                    for s in solve::single(p, &var, domain)? {
+                        if !out.contains(&s) {
+                            out.push(s);
+                        }
                     }
                 }
+                Ok(out)
             }
-            Ok(out)
+            _ if vars.len() > 1 => solve::system(std::slice::from_ref(&expr), vars),
+            _ => solve::single(&expr, &unknown(&expr, vars)?, domain),
         }
-        _ if vars.len() > 1 => solve::system(std::slice::from_ref(&expr), vars),
-        _ => solve::single(&expr, &unknown(&expr, vars)?, domain),
-    }
+    })
 }
 
 /// Numeriske løsninger av en likning eller et system.
 pub fn nsolve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
-    match as_equations(expr) {
+    budget::run(&[expr], || match as_equations(expr) {
         Expr::List(items) if items.len() > 1 => solve::numeric_system(&items, vars),
         Expr::List(items) if items.len() == 1 => nsolve(&items[0], vars),
         e => solve::numeric_roots(&e, &unknown(&e, vars)?, None),
-    }
+    })
 }
 
 /// Numerisk løsning med Newtons metode fra `start`.
 pub fn nsolve_near(expr: &Expr, var: &str, start: f64) -> Result<Vec<Solution>> {
-    solve::numeric_near(&as_equations(expr), var, start)
+    budget::run(&[expr], || solve::numeric_near(&as_equations(expr), var, start))
 }
 
 /// Alle numeriske løsninger i `[a, b]`.
 pub fn nsolve_interval(expr: &Expr, var: &str, a: f64, b: f64) -> Result<Vec<Solution>> {
-    solve::numeric_roots(&as_equations(expr), var, Some((a, b)))
+    budget::run(&[expr], || solve::numeric_roots(&as_equations(expr), var, Some((a, b))))
 }
 
 /// Den deriverte av orden `order`, forenklet.
 pub fn derivative(expr: &Expr, var: &str, order: u32) -> Result<Expr> {
-    convert::to_expr(&calculus::derivative(&function_node(expr)?, var, order)?)
+    budget::run(&[expr], || {
+        convert::to_expr(&calculus::derivative(&function_node(expr)?, var, order)?)
+    })
 }
 
 /// En antiderivert (uten integrasjonskonstant).
 pub fn integrate(expr: &Expr, var: &str) -> Result<Expr> {
-    convert::to_expr(&integrate::antiderivative(&function_node(expr)?, var)?)
+    budget::run(&[expr], || {
+        convert::to_expr(&integrate::antiderivative(&function_node(expr)?, var)?)
+    })
 }
 
 /// Bestemt integral. Eksakt når en antiderivert finnes, ellers et desimaltall.
 pub fn integrate_definite(expr: &Expr, var: &str, a: &Expr, b: &Expr) -> Result<Expr> {
-    let body = body(expr)?;
-    let f = convert::from_expr(body)?;
-    let mut conditions = Vec::new();
-    solve::constraints(body, var, &mut conditions);
-    let (value, exact) = integrate::definite(
-        &f,
-        &conditions,
-        var,
-        &convert::from_expr(a)?,
-        &convert::from_expr(b)?,
-    )?;
-    let value = convert::to_expr(&value)?;
-    if exact { Ok(value) } else { numeric::approximate(&value, 12) }
+    budget::run(&[expr, a, b], || {
+        let body = body(expr)?;
+        if solve::has_unreal_constant(body) {
+            return Err(CasError::Undefined);
+        }
+        let f = convert::from_expr(body)?;
+        let mut conditions = Vec::new();
+        solve::constraints(body, var, &mut conditions);
+        let (value, exact) = integrate::definite(
+            &f,
+            &conditions,
+            var,
+            &convert::from_expr(a)?,
+            &convert::from_expr(b)?,
+        )?;
+        let value = convert::to_expr(&value)?;
+        if exact { Ok(value) } else { numeric::approximate(&value, 12) }
+    })
 }
 
 /// Grenseverdien av `expr` når `var` går mot `point` (kan være `∞`).
 pub fn limit(expr: &Expr, var: &str, point: &Expr) -> Result<Expr> {
-    let (value, exact) = calculus::limit(&function_node(expr)?, var, &convert::from_expr(point)?)?;
-    let value = convert::to_expr(&value)?;
-    if exact { Ok(value) } else { numeric::approximate(&value, 6) }
+    budget::run(&[expr, point], || {
+        if solve::has_unreal_constant(body(expr)?) {
+            return Err(CasError::NoLimit);
+        }
+        let (value, exact) =
+            calculus::limit(&function_node(expr)?, var, &convert::from_expr(point)?)?;
+        if solve::is_unreal(&value) {
+            return Err(CasError::NoLimit);
+        }
+        let value = convert::to_expr(&value)?;
+        if exact { Ok(value) } else { numeric::approximate(&value, 6) }
+    })
 }
 
 /// Sett inn `value` for `var` og forenkle.
 pub fn substitute(expr: &Expr, var: &str, value: &Expr) -> Result<Expr> {
-    substitute_all(expr, &[(var.to_owned(), value.clone())])
+    budget::run(&[expr, value], || substitute_all(expr, &[(var.to_owned(), value.clone())]))
 }
 
 /// Sett inn flere verdier samtidig.
 pub fn substitute_all(expr: &Expr, values: &[(String, Expr)]) -> Result<Expr> {
-    // Midlertidige navn gjør innsettingen samtidig.
-    let temporary = |i: usize| format!("\u{1}s{i}");
-    let values: Vec<(String, Node)> = values
-        .iter()
-        .map(|(v, e)| Ok((v.clone(), convert::from_expr(e)?)))
-        .collect::<Result<_>>()?;
-    map_parts(expr, &|mut n| {
-        for (i, (v, _)) in values.iter().enumerate() {
-            n = n.subs(v, &node::sym(&temporary(i)));
-        }
-        for (i, (_, x)) in values.iter().enumerate() {
-            n = n.subs(&temporary(i), x);
-        }
-        convert::to_expr(&simplify::simplify(&n)?)
+    budget::run(&values.iter().map(|(_, e)| e).chain([expr]).collect::<Vec<_>>(), || {
+        // Midlertidige navn gjør innsettingen samtidig.
+        let temporary = |i: usize| format!("\u{1}s{i}");
+        let values: Vec<(String, Node)> = values
+            .iter()
+            .map(|(v, e)| Ok((v.clone(), convert::from_expr(e)?)))
+            .collect::<Result<_>>()?;
+        map_parts(expr, &|mut n| {
+            for (i, (v, _)) in values.iter().enumerate() {
+                n = n.subs(v, &node::sym(&temporary(i)));
+            }
+            for (i, (_, x)) in values.iter().enumerate() {
+                n = n.subs(&temporary(i), x);
+            }
+            convert::to_expr(&simplify::simplify(&n)?)
+        })
     })
 }
 
 /// Desimaltilnærming med `digits` gjeldende siffer (1–15).
 pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
-    let exact = simplify(expr)?;
-    numeric::approximate(&exact, digits.clamp(1, 15))
+    budget::run(&[expr], || {
+        let exact = simplify(expr)?;
+        numeric::approximate(&exact, digits.clamp(1, 15))
+    })
 }
 
 /// Verdier for variablene ved stikkprøver.
@@ -309,60 +341,148 @@ fn agree_numerically(a: &Expr, b: &Expr) -> bool {
     checked >= 3 || (names.is_empty() && checked > 0)
 }
 
+/// Bygget kun av tall, symboler, `+`, `·` og heltallspotenser (og tallrøtter)?
+fn is_algebraic(node: &Node) -> bool {
+    match node {
+        Node::Num(_) | Node::Sym(_) => true,
+        Node::Add(a) | Node::Mul(a) => a.iter().all(is_algebraic),
+        Node::Pow(b, e) => e
+            .as_num()
+            .is_some_and(|r| is_algebraic(b) && (r.is_integer() || matches!(**b, Node::Num(_)))),
+        Node::Const(_) | Node::Func(..) | Node::Undefined => false,
+    }
+}
+
+/// To algebraiske uttrykk sammenliknet i flere brøktallspunkter med høy presisjon. To
+/// forskjellige uttrykk er praktisk talt aldri like i alle punktene.
+fn equal_algebraic(p: &Node, q: &Node) -> Result<bool> {
+    let mut names = p.symbols();
+    names.extend(q.symbols());
+    let mut checked = 0;
+    for round in 0..60i64 {
+        let (mut a, mut b) = (p.clone(), q.clone());
+        for (k, name) in names.iter().enumerate() {
+            let k = k as i64;
+            let top = (round * 37 + k * 101 + 13) % 53 - 26;
+            let value = node::ratio(if top == 0 { 27 } else { top }, 17 + (round + 3 * k) % 5);
+            a = a.subs(name, &value);
+            b = b.subs(name, &value);
+        }
+        // Rene brøktall sammenliknes helt eksakt.
+        if let (Some(x), Some(y)) = (a.as_num(), b.as_num()) {
+            if x != y {
+                return Ok(false);
+            }
+            checked += 1;
+            if checked == 6 || names.is_empty() {
+                return Ok(true);
+            }
+            continue;
+        }
+        // Udefinerte punkter (divisjon med null, rot av negativt) hoppes over.
+        let (Some(x), Some(y)) = (precise::evaluate(&a), precise::evaluate(&b)) else {
+            continue;
+        };
+        let one = BigRational::from_integer(1.into());
+        let scale = x.abs().max(y.abs()).max(one);
+        let tolerance = scale / BigRational::from_integer(BigInt::from(1) << 300);
+        if (x - y).abs() > tolerance {
+            return Ok(false);
+        }
+        checked += 1;
+        if checked == 6 || names.is_empty() {
+            return Ok(true);
+        }
+    }
+    Err(CasError::TooLarge)
+}
+
 /// Er de to uttrykkene (eller likningene) matematisk like? Når symbolsk forenkling ikke avgjør
 /// det, brukes numeriske stikkprøver.
 pub fn is_equal(a: &Expr, b: &Expr) -> Result<bool> {
-    match (a, b) {
-        (Expr::Equation { .. }, Expr::Equation { .. }) => {
-            let (p, q) = (convert::difference(a)?, convert::difference(b)?);
-            if simplify::is_zero(&q) || simplify::is_zero(&p) {
-                return Ok(simplify::is_zero(&p) && simplify::is_zero(&q));
+    budget::run(&[a, b], || {
+        match (a, b) {
+            (Expr::Equation { .. }, Expr::Equation { .. }) => {
+                let (p, q) = (convert::difference(a)?, convert::difference(b)?);
+                if simplify::is_zero(&q) || simplify::is_zero(&p) {
+                    return Ok(simplify::is_zero(&p) && simplify::is_zero(&q));
+                }
+                // Likningene er like når den ene er en konstant (≠ 0) ganger den andre.
+                let ratio = simplify::simplify(&node::div(p, q))?;
+                Ok(!ratio.has_symbols() && !ratio.is_zero())
             }
-            // Likningene er like når den ene er en konstant (≠ 0) ganger den andre.
-            let ratio = simplify::simplify(&node::div(p, q))?;
-            Ok(!ratio.has_symbols() && !ratio.is_zero())
-        }
-        (Expr::List(x), Expr::List(y)) | (Expr::Tuple(x), Expr::Tuple(y)) => {
-            if x.len() != y.len() {
-                return Ok(false);
-            }
-            for (p, q) in x.iter().zip(y) {
-                if !is_equal(p, q)? {
+            (Expr::List(x), Expr::List(y)) | (Expr::Tuple(x), Expr::Tuple(y)) => {
+                if x.len() != y.len() {
                     return Ok(false);
                 }
+                for (p, q) in x.iter().zip(y) {
+                    if !is_equal(p, q)? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
             }
-            Ok(true)
-        }
-        (Expr::Equation { .. }, _) | (_, Expr::Equation { .. }) => Ok(false),
-        _ => {
-            let (p, q) = (convert::from_expr(a)?, convert::from_expr(b)?);
-            if simplify::is_zero(&node::sub(p.clone(), q.clone())) {
-                return Ok(true);
+            (Expr::Equation { .. }, _) | (_, Expr::Equation { .. }) => Ok(false),
+            _ => {
+                let (p, q) = (convert::from_expr(a)?, convert::from_expr(b)?);
+                // For tall og rasjonale uttrykk avgjøres det med eksakte stikkprøver; flyttall
+                // ville godtatt `10^20 = 10^20 + 1`, og utmultiplisering kan bli for stor.
+                if is_algebraic(&p) && is_algebraic(&q) {
+                    return equal_algebraic(&p, &q);
+                }
+                if simplify::is_zero(&node::sub(p.clone(), q.clone())) {
+                    return Ok(true);
+                }
+                Ok(agree_numerically(&convert::to_expr(&p)?, &convert::to_expr(&q)?))
             }
-            Ok(agree_numerically(&convert::to_expr(&p)?, &convert::to_expr(&q)?))
         }
+    })
+}
+
+/// Definisjonsbetingelsene til en funksjon slik den er skrevet.
+fn domain_of(expr: &Expr, var: &str) -> Result<Vec<solve::Constraint>> {
+    let body = body(expr)?;
+    if solve::has_unreal_constant(body) {
+        return Err(CasError::Undefined);
     }
+    let mut out = Vec::new();
+    solve::constraints(body, var, &mut out);
+    Ok(out)
 }
 
 /// Nullpunktene til en funksjon som likninger `x = …`, eventuelt bare i et intervall.
 pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
-    analysis::roots(&function_node(expr)?, var, range)?
-        .iter()
-        .map(|r| Ok(Expr::equation(Expr::symbol(var), r.to_expr()?)))
-        .collect()
+    budget::run(&[expr], || {
+        analysis::roots(&function_node(expr)?, var, range, &domain_of(expr, var)?)?
+            .iter()
+            .map(|r| Ok(Expr::equation(Expr::symbol(var), r.to_expr()?)))
+            .collect()
+    })
 }
 
 /// Lokale topp- og bunnpunkter.
 pub fn extrema(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
-    analysis::extrema(&function_node(expr)?, var, range)
+    budget::run(&[expr], || {
+        analysis::extrema(&function_node(expr)?, var, range, &domain_of(expr, var)?)
+    })
 }
 
 /// Vendepunkter.
 pub fn inflection_points(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
-    analysis::inflections(&function_node(expr)?, var, range)
+    budget::run(&[expr], || {
+        analysis::inflections(&function_node(expr)?, var, range, &domain_of(expr, var)?)
+    })
 }
 
 /// Tangenten i `var = at`, som likningen `y = …`.
 pub fn tangent(expr: &Expr, var: &str, at: &Expr) -> Result<Expr> {
-    analysis::tangent(&function_node(expr)?, var, &convert::from_expr(at)?)
+    budget::run(&[expr, at], || {
+        let at = convert::from_expr(at)?;
+        let conditions = domain_of(expr, var)?;
+        let root = solve::Root::exact(at.clone());
+        if !conditions.iter().all(|c| c.holds(var, &root)) {
+            return Err(CasError::Undefined);
+        }
+        analysis::tangent(&function_node(expr)?, var, &at)
+    })
 }

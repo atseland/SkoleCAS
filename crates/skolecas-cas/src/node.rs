@@ -12,6 +12,8 @@ use num_traits::{One, Signed, ToPrimitive, Zero};
 
 use crate::arith::{self, frac, int};
 
+/// Største koeffisient i et produkt.
+const MAX_COEFFICIENT_BITS: u64 = 3_000_000;
 /// Største heltall det regnes fakultet av.
 const MAX_FACTORIAL: i64 = 1000;
 
@@ -289,14 +291,24 @@ fn mul_depth(factors: Vec<Node>, depth: u8) -> Node {
         if coeff.is_zero() {
             return Node::Undefined;
         }
-        let negative_powers = bases.values().flatten().any(|x| x.as_num().is_none());
-        if bases.is_empty() || !negative_powers {
+        let known =
+            bases.iter().all(|(b, x)| is_positive(b) && x.iter().all(|k| k.as_num().is_some()));
+        if known {
             let s = if coeff.is_negative() { -1 } else { 1 };
             return if s == 1 { inf() } else { Node::Mul(vec![n(-1), inf()]) };
         }
     }
     if coeff.is_zero() {
         return n(0);
+    }
+    let bits = coeff.numer().bits() + coeff.denom().bits();
+    if bits > MAX_COEFFICIENT_BITS || crate::budget::charge(1 + bits / 4096) {
+        crate::budget::exhaust();
+        return Node::Undefined;
+    }
+    if infinite {
+        // Fortegnet er ukjent: behold produktet slik det er.
+        bases.entry(Node::Const(Cn::Inf)).or_default().push(n(1));
     }
     let mut out: Vec<Node> = Vec::new();
     // Tallrøtter med samme rotindeks slås sammen: √2·√3 = √6.

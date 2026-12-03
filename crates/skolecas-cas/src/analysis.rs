@@ -8,17 +8,18 @@ use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
 use crate::simplify::{self, simplify};
-use crate::solve::{self, Domain, Root};
+use crate::solve::{self, Constraint, Domain, Root};
 
 /// Nullpunktene til `f` som løsninger, i stigende rekkefølge.
 fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>> {
     let list = match range {
         Some((a, b)) => {
             let fun = Fun::new(f, var)?;
-            numeric::roots_in(&|x| fun.at(x), a, b)
-                .into_iter()
-                .filter_map(Root::approximate)
-                .collect()
+            let mut conditions = Vec::new();
+            solve::constraints(&convert::to_expr(f)?, var, &mut conditions);
+            let mut found = numeric::all_roots_in(&|x| fun.at(x), a, b)?;
+            solve::add_edge_roots(&mut found, &|x| fun.at(x), &conditions, var, (a, b));
+            found.into_iter().filter_map(Root::approximate).collect()
         }
         None => {
             let roots = solve::equation(&convert::to_expr(f)?, var, Domain::Real)?;
@@ -38,10 +39,18 @@ fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>>
 fn changes_sign(g: &Node, var: &str, at: f64, others: &[f64]) -> Result<bool> {
     let fun = Fun::new(g, var)?;
     let gap =
-        others.iter().map(|o| (o - at).abs()).filter(|d| *d > 1e-9).fold(f64::INFINITY, f64::min);
+        others.iter().map(|o| (o - at).abs()).filter(|d| *d > 1e-6).fold(f64::INFINITY, f64::min);
     let h = (gap / 3.0).min(1e-3 * at.abs().max(1.0));
-    let (a, b) = (fun.at(at - h), fun.at(at + h));
-    Ok(a.is_finite() && b.is_finite() && a * b < 0.0)
+    // Flere avstander: der `g` er null på et helt intervall, gir avrunding tilfeldige fortegn.
+    let sign = |side: f64| -> Option<bool> {
+        let values = [1.0, 0.77, 0.53, 0.31].map(|k| fun.at(at + side * k * h));
+        let positive = values[0] > 0.0;
+        values
+            .iter()
+            .all(|v| v.is_finite() && *v != 0.0 && (*v > 0.0) == positive)
+            .then_some(positive)
+    };
+    Ok(matches!((sign(-1.0), sign(1.0)), (Some(a), Some(b)) if a != b))
 }
 
 fn point(f: &Node, var: &str, root: &Root) -> Result<Option<Expr>> {
@@ -59,36 +68,153 @@ fn point(f: &Node, var: &str, root: &Root) -> Result<Option<Expr>> {
     Ok(Some(Expr::Tuple(vec![x, y])))
 }
 
+/// Punkter der `f` er sammenhengende, men den deriverte `d` ikke finnes (knekk, loddrett
+/// tangent). Der kan `d` skifte fortegn uten å ha et nullpunkt.
+fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>> {
+    let mut conditions = Vec::new();
+    solve::constraints(&convert::to_expr(d)?, var, &mut conditions);
+    let mut suspects: Vec<Node> = conditions.iter().map(|c| c.argument().clone()).collect();
+    absolute_arguments(f, &mut suspects);
+    let fun = Fun::new(f, var)?;
+    let mut out: Vec<Root> = Vec::new();
+    for g in suspects.into_iter().filter(|g| g.depends_on(var)) {
+        // abs(u) og u^(2/3) er null akkurat der u er det.
+        let g = match &g {
+            Node::Func(n, a) if n == "abs" && a.len() == 1 => a[0].clone(),
+            Node::Pow(b, e) if e.as_num().is_some_and(num_traits::Signed::is_positive) => {
+                (**b).clone()
+            }
+            _ => g,
+        };
+        // Eksakte nullpunkter hvis de finnes; ellers numerisk i intervallet.
+        let zeros = match zeros_of(&g, var, None) {
+            Ok(list) => list,
+            Err(e) => match range {
+                Some(_) => zeros_of(&g, var, range)?,
+                None => return Err(e),
+            },
+        };
+        for r in zeros {
+            let Some(at) = numeric::value(&r.value) else { continue };
+            if range.is_some_and(|(a, b)| at < a || at > b) {
+                continue;
+            }
+            let h = 1e-9 * at.abs().max(1.0);
+            let y = fun.at(at);
+            let continuous = y.is_finite()
+                && (fun.at(at - h) - y).abs() < 1e-2
+                && (fun.at(at + h) - y).abs() < 1e-2;
+            if continuous {
+                out.push(r);
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn absolute_arguments(f: &Node, out: &mut Vec<Node>) {
+    if let Node::Func(n, a) = f
+        && n == "abs"
+        && a.len() == 1
+    {
+        out.push(a[0].clone());
+    }
+    for c in f.children() {
+        absolute_arguments(c, out);
+    }
+}
+
 /// Punkter der den deriverte av orden `order - 1` har ekstremalverdi, altså der den deriverte av
 /// orden `order` skifter fortegn.
-fn turning(f: &Node, var: &str, order: u32, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
+fn turning(
+    f: &Node,
+    var: &str,
+    order: u32,
+    range: Option<(f64, f64)>,
+    domain: &[Constraint],
+) -> Result<Vec<Expr>> {
     let f = simplify(f)?;
     let d = calculus::derivative(&f, var, order)?;
     if d.is_zero() {
         return Ok(Vec::new());
     }
-    let roots = zeros_of(&d, var, range)?;
+    let mut roots = zeros_of(&d, var, range)?;
+    let corners = kinks(&f, &d, var, range)?;
+    // Avrunding gir en sverm av falske nullpunkter rundt en knekk; det eksakte punktet gjelder.
+    roots.retain(|r| {
+        r.exact
+            || !corners.iter().any(|k| match (numeric::value(&r.value), numeric::value(&k.value)) {
+                (Some(a), Some(b)) => k.exact && (a - b).abs() <= 1e-4 * b.abs().max(1.0),
+                _ => false,
+            })
+    });
+    roots.extend(corners);
+    let value = |r: &Root| numeric::value(&r.value).unwrap_or(f64::INFINITY);
+    roots.sort_by(|a, b| value(a).total_cmp(&value(b)));
+    roots.dedup_by(|a, b| (value(a) - value(b)).abs() <= 1e-6 * value(b).abs().max(1.0));
     let values: Vec<f64> = roots.iter().filter_map(|r| numeric::value(&r.value)).collect();
     let mut out = Vec::new();
     for r in &roots {
         let Some(at) = numeric::value(&r.value) else { continue };
-        if changes_sign(&d, var, at, &values)? {
+        // Punktet må ligge inne i definisjonsmengden slik uttrykket ble skrevet.
+        if interior(domain, var, r, at)? && changes_sign(&d, var, at, &values)? {
             out.extend(point(&f, var, r)?);
         }
     }
     Ok(out)
 }
 
-pub(crate) fn roots(f: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>> {
-    zeros_of(f, var, range)
+/// Er funksjonen definert i `at` og på begge sider av punktet?
+fn interior(domain: &[Constraint], var: &str, root: &Root, at: f64) -> Result<bool> {
+    if !domain.iter().all(|c| c.holds(var, root)) {
+        return Ok(false);
+    }
+    let h = 1e-6 * at.abs().max(1.0);
+    for c in domain {
+        let fun = Fun::new(c.argument(), var)?;
+        let ok = [at - h, at + h].into_iter().all(|x| {
+            let v = fun.at(x);
+            match c {
+                Constraint::NonZero(_) => !v.is_nan(),
+                Constraint::Positive(_) => v > 0.0,
+                Constraint::NonNegative(_) => v >= 0.0,
+            }
+        });
+        if !ok {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
-pub(crate) fn extrema(f: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
-    turning(f, var, 1, range)
+pub(crate) fn roots(
+    f: &Node,
+    var: &str,
+    range: Option<(f64, f64)>,
+    domain: &[Constraint],
+) -> Result<Vec<Root>> {
+    let mut list = zeros_of(f, var, range)?;
+    // Forenklingen kan ha fjernet betingelser (`0·ln x`), så de hentes fra inndata.
+    list.retain(|r| domain.iter().all(|c| c.holds(var, r)));
+    Ok(list)
 }
 
-pub(crate) fn inflections(f: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
-    turning(f, var, 2, range)
+pub(crate) fn extrema(
+    f: &Node,
+    var: &str,
+    range: Option<(f64, f64)>,
+    domain: &[Constraint],
+) -> Result<Vec<Expr>> {
+    turning(f, var, 1, range, domain)
+}
+
+pub(crate) fn inflections(
+    f: &Node,
+    var: &str,
+    range: Option<(f64, f64)>,
+    domain: &[Constraint],
+) -> Result<Vec<Expr>> {
+    turning(f, var, 2, range, domain)
 }
 
 /// Tangenten til grafen i `x = a`, som likningen `y = …`.
@@ -97,6 +223,10 @@ pub(crate) fn tangent(f: &Node, var: &str, a: &Node) -> Result<Expr> {
     let value = f.subs(var, a);
     let slope = calculus::derivative(&f, var, 1)?.subs(var, a);
     if value == Node::Undefined || slope == Node::Undefined {
+        return Err(CasError::Undefined);
+    }
+    let unreal = |g: &Node| !g.has_symbols() && numeric::value(g).is_none();
+    if unreal(&value) || unreal(&slope) {
         return Err(CasError::Undefined);
     }
     let line = node::add(vec![

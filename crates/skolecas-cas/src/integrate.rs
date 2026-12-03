@@ -17,6 +17,12 @@ use crate::upoly::UPoly;
 const MAX_DEPTH: u32 = 6;
 const SUBSTITUTE: &str = "\u{1}t";
 
+/// Et nytt navn på substitusjonsvariabelen for integralet i `x`. Hvert nivå må ha sitt eget,
+/// ellers blandes variablene når substitusjoner nøstes.
+fn fresh(x: &str) -> String {
+    if x.starts_with(SUBSTITUTE) { format!("{x}'") } else { SUBSTITUTE.to_owned() }
+}
+
 /// En antiderivert av `f` (uten integrasjonskonstant).
 pub(crate) fn antiderivative(f: &Node, x: &str) -> Result<Node> {
     let f = simplify(f)?;
@@ -402,8 +408,8 @@ fn candidates(f: &Node, x: &str, out: &mut Vec<Node>) {
 }
 
 /// Erstatt `u` (og potenser av `u`) med substitusjonsvariabelen.
-fn replace_inner(f: &Node, u: &Node) -> Node {
-    let t = node::sym(SUBSTITUTE);
+fn replace_inner(f: &Node, u: &Node, name: &str) -> Node {
+    let t = node::sym(name);
     if f == u {
         return t;
     }
@@ -424,32 +430,33 @@ fn replace_inner(f: &Node, u: &Node) -> Node {
             }
         }
         if **b == *u {
-            return node::pow(t, replace_inner(e, u));
+            return node::pow(t, replace_inner(e, u, name));
         }
     }
-    f.map(&mut |c| replace_inner(c, u))
+    f.map(&mut |c| replace_inner(c, u, name))
 }
 
 fn substitution(f: &Node, x: &str, depth: u32) -> Option<Node> {
     let mut list = Vec::new();
     candidates(f, x, &mut list);
     list.truncate(20);
+    let name = fresh(x);
     for u in list {
         let Ok(du) = differentiate(&u, x).and_then(|d| simplify(&d)) else { continue };
         if du.is_zero() {
             continue;
         }
         let quotient = node::div(f.clone(), du);
-        let mut q = replace_inner(&quotient, &u);
+        let mut q = replace_inner(&quotient, &u, &name);
         if q.depends_on(x) {
             let Ok(s) = simplify(&quotient) else { continue };
-            q = replace_inner(&s, &u);
+            q = replace_inner(&s, &u, &name);
         }
         if q.depends_on(x) {
             continue;
         }
-        if let Some(g) = attempt(&q, SUBSTITUTE, depth + 1) {
-            return Some(g.subs(SUBSTITUTE, &u));
+        if let Some(g) = attempt(&q, &name, depth + 1) {
+            return Some(g.subs(&name, &u));
         }
     }
     None
@@ -528,7 +535,7 @@ fn by_parts(f: &Node, x: &str, depth: u32) -> Option<Node> {
 /// Skift variabel til `t = a·x + b` når `t` står under en rot eller i en logaritme:
 /// `x·√(x + 3)` blir `(t − 3)·√t`.
 fn linear_change(f: &Node, x: &str, depth: u32) -> Option<Node> {
-    if x == SUBSTITUTE {
+    if x.starts_with(SUBSTITUTE) {
         return None;
     }
     let mut list = Vec::new();
@@ -592,14 +599,15 @@ fn odd_trig_power(f: &Node, x: &str, depth: u32) -> Option<Node> {
         return None;
     };
     // Med t = sin u (eller cos u) blir resten et polynom i t.
-    let t = node::sym(SUBSTITUTE);
+    let variable = fresh(x);
+    let t = node::sym(&variable);
     let (own, other) = if odd == 1 { (sines, cosines) } else { (cosines, sines) };
     let square = node::sub(node::n(1), node::pow(t.clone(), node::n(2)));
     let polynomial =
         node::mul(vec![node::pow(t, node::n(own)), node::pow(square, node::n((other - 1) / 2))]);
-    let integral = attempt(&simplify::expand(&polynomial).ok()?, SUBSTITUTE, depth + 1)?;
+    let integral = attempt(&simplify::expand(&polynomial).ok()?, &variable, depth + 1)?;
     let (name, sign) = if odd == 1 { ("sin", 1) } else { ("cos", -1) };
-    let value = integral.subs(SUBSTITUTE, &func1(name, u));
+    let value = integral.subs(&variable, &func1(name, u));
     Some(node::div(node::mul(vec![node::n(sign), value]), a))
 }
 
@@ -701,6 +709,26 @@ fn logarithmic_endpoint(primitive: &Node, x: &str, end: &Node) -> Option<Node> {
     Some(node::add(values))
 }
 
+/// Er integranden udefinert i en del av `(low, high)`? Da finnes ikke integralet, selv om en
+/// antiderivert kan regnes ut i endepunktene.
+fn outside_domain(conditions: &[Constraint], x: &str, low: f64, high: f64) -> bool {
+    let (low, high) = (low.max(-1e6), high.min(1e6));
+    conditions.iter().any(|c| {
+        if matches!(c, Constraint::NonZero(_)) {
+            return false;
+        }
+        let Ok(fun) = Fun::new(c.argument(), x) else { return false };
+        let mut cuts = vec![low, high];
+        cuts.extend((1..200).map(|i| low + (high - low) * f64::from(i) / 200.0));
+        cuts.extend(numeric::roots_in(&|t| fun.at(t), low, high));
+        cuts.sort_by(f64::total_cmp);
+        cuts.windows(2).filter(|w| w[1] - w[0] > 1e-9 * w[1].abs().max(1.0)).any(|w| {
+            let v = fun.at(0.5 * (w[0] + w[1]));
+            v.is_nan() || v < -1e-9
+        })
+    })
+}
+
 /// Bestemt integral. Det andre resultatet er usant når svaret er numerisk.
 pub(crate) fn definite(
     f: &Node,
@@ -725,6 +753,11 @@ pub(crate) fn definite(
         && singular_inside(&f, conditions, x, low.min(high), low.max(high))
     {
         return Err(CasError::DivergentIntegral);
+    }
+    if let (Some(low), Some(high)) = (low, high)
+        && outside_domain(conditions, x, low.min(high), low.max(high))
+    {
+        return Err(CasError::Undefined);
     }
     let numeric_value = |low: f64, high: f64| -> Result<f64> {
         if !low.is_finite() || !high.is_finite() {

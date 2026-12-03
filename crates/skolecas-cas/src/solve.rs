@@ -6,7 +6,7 @@ use num_bigint::BigInt;
 use num_integer::Integer;
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive};
-use skolecas_expr::{BinaryOp, Constant, Expr, RelOp, UnaryOp};
+use skolecas_expr::{BinaryOp, Constant, EmptyEnv, Expr, RelOp, UnaryOp, eval_f64};
 
 use crate::arith;
 use crate::calculus;
@@ -16,7 +16,9 @@ use crate::factor;
 use crate::mpoly::{self, Gens, MPoly};
 use crate::node::{self, Cn, Node};
 use crate::numeric::{self, Fun};
+use crate::precise;
 use crate::simplify::{self, sign, simplify};
+use crate::verify;
 
 const MAX_DEPTH: u32 = 12;
 /// Gjeldende siffer i numeriske løsninger.
@@ -93,6 +95,36 @@ fn interval_relation(var: &str, interval: &Expr) -> Expr {
     }
 }
 
+/// `a + b·i` med desimaltall.
+fn decimal_complex(value: &Node) -> Result<Expr> {
+    let terms = match value {
+        Node::Add(t) => t.clone(),
+        other => vec![other.clone()],
+    };
+    let (mut re, mut im) = (0.0, 0.0);
+    for t in terms {
+        let (c, rest) = node::split_coeff(&t);
+        let c = c.to_f64().ok_or(CasError::CannotSolve)?;
+        match rest {
+            Node::Const(Cn::I) => im += c,
+            r if r.is_one() => re += c,
+            _ => return convert::to_expr(value),
+        }
+    }
+    let imaginary = Expr::binary(
+        BinaryOp::Mul,
+        numeric::decimal_expr(im.abs(), DIGITS)?,
+        Expr::Constant(Constant::I),
+    );
+    let real = numeric::decimal_expr(re, DIGITS)?;
+    let op = if im < 0.0 { BinaryOp::Sub } else { BinaryOp::Add };
+    Ok(if re == 0.0 {
+        if im < 0.0 { Expr::negate(imaginary) } else { imaginary }
+    } else {
+        Expr::binary(op, real, imaginary)
+    })
+}
+
 /// En kandidat til løsning.
 #[derive(Debug, Clone)]
 pub(crate) struct Root {
@@ -105,7 +137,7 @@ pub(crate) struct Root {
 }
 
 impl Root {
-    fn exact(value: Node) -> Self {
+    pub(crate) fn exact(value: Node) -> Self {
         Root { value, exact: true, check: false, param: None }
     }
 
@@ -122,11 +154,10 @@ impl Root {
         }
     }
 
-    /// Noen medlemmer av en periodisk familie; bare verdien selv uten parameter.
-    fn samples(&self) -> Vec<Root> {
+    /// Medlemmene `-reach..=reach` av en periodisk familie; bare verdien selv uten parameter.
+    fn samples(&self, reach: i64) -> Vec<Root> {
         let Some(p) = &self.param else { return vec![self.clone()] };
-        [0, 1, -1, 2, -2]
-            .into_iter()
+        (-reach..=reach)
             .map(|k| Root { value: self.value.subs(p, &node::n(k)), param: None, ..self.clone() })
             .collect()
     }
@@ -137,6 +168,9 @@ impl Root {
     }
 
     pub(crate) fn to_expr(&self) -> Result<Expr> {
+        if !self.exact && self.value.any(&|x| *x == Node::Const(Cn::I)) {
+            return decimal_complex(&self.value);
+        }
         let e = convert::to_expr(&self.value)?;
         if self.exact { Ok(e) } else { numeric::approximate(&e, DIGITS) }
     }
@@ -169,7 +203,15 @@ impl Constraint {
         }
     }
 
-    fn holds(&self, var: &str, root: &Root) -> bool {
+    fn subs(&self, var: &str, value: &Node) -> Constraint {
+        match self {
+            Constraint::NonZero(n) => Constraint::NonZero(n.subs(var, value)),
+            Constraint::Positive(n) => Constraint::Positive(n.subs(var, value)),
+            Constraint::NonNegative(n) => Constraint::NonNegative(n.subs(var, value)),
+        }
+    }
+
+    pub(crate) fn holds(&self, var: &str, root: &Root) -> bool {
         let g = self.argument().subs(var, &root.sample());
         if g == Node::Undefined {
             return false;
@@ -215,6 +257,14 @@ pub(crate) fn constraints(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
                 if r.is_negative() {
                     add(lhs, Constraint::NonZero);
                 }
+            } else if lhs.free_symbols().contains(var) {
+                if rhs.free_symbols().contains(var) {
+                    // u^v med variabel i begge er bare definert (sammenhengende) for u > 0.
+                    add(lhs, Constraint::Positive);
+                } else if rhs.free_symbols().is_empty() {
+                    // Irrasjonal eksponent: x^π krever x ≥ 0.
+                    add(lhs, Constraint::NonNegative);
+                }
             }
         }
         Expr::Call { name, args } => match (name.as_str(), args.as_slice()) {
@@ -224,6 +274,12 @@ pub(crate) fn constraints(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
                 add(a, Constraint::Positive);
             }
             ("sqrt", [a]) => add(a, Constraint::NonNegative),
+            ("asin" | "acos", [a]) => add(&unit_distance(a), Constraint::NonNegative),
+            ("atanh", [a]) => add(&unit_distance(a), Constraint::Positive),
+            ("acosh", [a]) => {
+                let c = Expr::binary(BinaryOp::Sub, a.clone(), Expr::int(1));
+                add(&c, Constraint::NonNegative);
+            }
             ("tan", [a]) => {
                 let c = Expr::call("cos", vec![a.clone()]);
                 add(&c, Constraint::NonZero);
@@ -237,6 +293,12 @@ pub(crate) fn constraints(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
     }
 }
 
+/// `1 - a²`, som må være ikke-negativ for `asin(a)`.
+fn unit_distance(a: &Expr) -> Expr {
+    let square = Expr::binary(BinaryOp::Pow, a.clone(), Expr::int(2));
+    Expr::binary(BinaryOp::Sub, Expr::int(1), square)
+}
+
 /// Stemmer kandidaten i likningen `f = 0`?
 pub(crate) fn satisfies(f: &Node, var: &str, root: &Root) -> bool {
     let g = f.subs(var, &root.sample());
@@ -246,7 +308,15 @@ pub(crate) fn satisfies(f: &Node, var: &str, root: &Root) -> bool {
     if g.has_symbols() || g.any(&|x| *x == Node::Const(Cn::I)) {
         return true;
     }
-    let terms: Vec<&Node> = match &g {
+    vanishes(&g)
+}
+
+/// Er det konstante uttrykket null, målt mot størrelsen på leddene?
+fn vanishes(g: &Node) -> bool {
+    if g.is_zero() {
+        return true;
+    }
+    let terms: Vec<&Node> = match g {
         Node::Add(t) => t.iter().collect(),
         other => vec![other],
     };
@@ -359,6 +429,9 @@ fn solve_factor(p: &Node, var: &str, domain: Domain, depth: u32) -> Result<Roots
         return Ok(r);
     }
     if let Some(r) = sine_cosine(&poly, &gens, &active, var, domain, depth)? {
+        return Ok(r);
+    }
+    if let Some(r) = pythagorean(&poly, &gens, &active, var, domain, depth)? {
         return Ok(r);
     }
     if let Some(r) = exponentials(&poly, &gens, &active, var, domain, depth)? {
@@ -495,7 +568,7 @@ fn logarithms(
     Ok(Some(marked(zeros(&equation, var, domain, depth + 1)?)))
 }
 
-/// `a·sin u + b·cos u = 0` blir `tan u = -b/a`.
+/// `a·sin u + b·cos u = c` blir `tan u = -b/a` når `c = 0`, ellers `sin(u + φ) = c/√(a² + b²)`.
 fn sine_cosine(
     poly: &MPoly,
     gens: &Gens,
@@ -512,14 +585,117 @@ fn sine_cosine(
         })
     };
     let (Some((s, u)), Some((c, w))) = (find("sin"), find("cos")) else { return Ok(None) };
-    if u != w || poly.0.len() != 2 || poly.degree(s) != 1 || poly.degree(c) != 1 {
+    if u != w || poly.degree(s) != 1 || poly.degree(c) != 1 {
         return Ok(None);
     }
-    let a = poly.coeffs(s)[1].clone();
-    let b = poly.coeffs(c)[1].clone();
-    let (Some(a), Some(b)) = (a.as_constant(), b.as_constant()) else { return Ok(None) };
-    let tan = Node::Func("tan".into(), vec![u]);
-    Ok(Some(invert(&tan, &node::num(-b / a), var, domain, depth + 1)?))
+    let split = poly.coeffs(s);
+    if split[1].degree(c) != 0 {
+        return Ok(None);
+    }
+    let rest = split[0].coeffs(c);
+    let a = split[1].to_node(gens);
+    let b = rest[1].to_node(gens);
+    let d = rest[0].to_node(gens);
+    if [&a, &b, &d].iter().any(|k| k.depends_on(var)) {
+        return Ok(None);
+    }
+    if simplify::is_zero(&d) {
+        let ratio = simplify(&node::neg(node::div(b, a)))?;
+        let tan = Node::Func("tan".into(), vec![u]);
+        return Ok(Some(invert(&tan, &ratio, var, domain, depth + 1)?));
+    }
+    let Some(direction) = sign(&a).filter(|s| *s != 0) else { return Ok(None) };
+    if b.has_symbols() || d.has_symbols() {
+        return Ok(None);
+    }
+    let turn = node::n(i64::from(direction));
+    let a = simplify(&node::mul(vec![turn.clone(), a]))?;
+    let b = simplify(&node::mul(vec![turn.clone(), b]))?;
+    let d = node::mul(vec![turn, d]);
+    let radius = node::sqrt(simplify(&simplify::expand(&node::add(vec![
+        node::pow(a.clone(), node::n(2)),
+        node::pow(b.clone(), node::n(2)),
+    ]))?)?);
+    let target = simplify(&node::neg(node::div(d, radius)))?;
+    let phase = node::func1("atan", simplify(&node::div(b, a))?);
+    let sine = Node::Func("sin".into(), vec![node::add(vec![u, phase])]);
+    Ok(Some(invert(&sine, &target, var, domain, depth + 1)?))
+}
+
+/// Når `sin u` bare forekommer i partallspotenser, kan `sin² u` byttes med `1 − cos² u`
+/// (og omvendt), så likningen blir et polynom i én funksjon.
+fn pythagorean(
+    poly: &MPoly,
+    gens: &Gens,
+    active: &[usize],
+    var: &str,
+    domain: Domain,
+    depth: u32,
+) -> Result<Option<Roots>> {
+    let [i, j] = active else { return Ok(None) };
+    for (even, other) in [(*i, *j), (*j, *i)] {
+        let (Node::Func(a, u), Node::Func(b, w)) = (&gens.list[even], &gens.list[other]) else {
+            return Ok(None);
+        };
+        let pair = matches!((a.as_str(), b.as_str()), ("sin", "cos") | ("cos", "sin"));
+        if !pair || u != w {
+            return Ok(None);
+        }
+        let coefficients = poly.coeffs(even);
+        if coefficients.iter().skip(1).step_by(2).any(|c| !c.is_zero()) {
+            continue;
+        }
+        let square = node::sub(node::n(1), node::pow(gens.list[other].clone(), node::n(2)));
+        let terms = coefficients
+            .iter()
+            .step_by(2)
+            .enumerate()
+            .map(|(k, c)| {
+                node::mul(vec![c.to_node(gens), node::pow(square.clone(), node::n(k as i64))])
+            })
+            .collect();
+        let rewritten = simplify::expand(&node::add(terms))?;
+        return Ok(Some(zeros(&rewritten, var, domain, depth + 1)?));
+    }
+    Ok(None)
+}
+
+/// Skriv `sin 2u` og `cos 2u` med enkle vinkler når `u` også forekommer.
+fn double_angles(f: &Node) -> Node {
+    fn angles(f: &Node, out: &mut Vec<(String, Node)>) {
+        if let Node::Func(name, args) = f
+            && matches!(name.as_str(), "sin" | "cos")
+            && args.len() == 1
+        {
+            out.push((name.clone(), args[0].clone()));
+        }
+        for c in f.children() {
+            angles(c, out);
+        }
+    }
+    let mut list = Vec::new();
+    angles(f, &mut list);
+    let mut out = f.clone();
+    for (name, v) in &list {
+        let half = list.iter().find(|(_, w)| {
+            let twice = node::mul(vec![node::n(2), w.clone()]);
+            v.has_symbols() && simplify::is_zero(&node::sub(v.clone(), twice))
+        });
+        let Some((_, w)) = half else { continue };
+        let has = |n: &str| list.iter().any(|(m, a)| m == n && a == w);
+        let sine = || node::func1("sin", w.clone());
+        let cosine = || node::func1("cos", w.clone());
+        let square = |g: Node, k: i64| node::mul(vec![node::n(k), node::pow(g, node::n(2))]);
+        let value = if name == "sin" {
+            node::mul(vec![node::n(2), sine(), cosine()])
+        } else if has("cos") {
+            node::add(vec![square(cosine(), 2), node::n(-1)])
+        } else {
+            node::add(vec![node::n(1), square(sine(), -2)])
+        };
+        out = out.replace(&Node::Func(name.clone(), vec![v.clone()]), &value);
+    }
+    out
 }
 
 /// To ledd med eksponentialfunksjoner: ta logaritmen av begge sider.
@@ -531,7 +707,10 @@ fn exponentials(
     domain: Domain,
     depth: u32,
 ) -> Result<Option<Roots>> {
-    let exponential = |v: usize| matches!(&gens.list[v], Node::Pow(b, _) if !b.depends_on(var));
+    let exponential = |v: usize| {
+        matches!(&gens.list[v], Node::Pow(b, _)
+            if !b.depends_on(var) && sign(b).is_none_or(|s| s > 0))
+    };
     if poly.0.len() != 2 || !active.iter().all(|v| exponential(*v)) {
         return Ok(None);
     }
@@ -590,8 +769,14 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
         }
         zeros(&equation, var, domain, depth + 1)
     };
+    // Når fortegnet til en parameter avgjør om det finnes løsninger, må svaret etterprøves.
+    let unknown_sign = s.is_none() && !node::is_nonneg(c);
     match g {
         Node::Pow(b, x) if !b.depends_on(var) => {
+            // a^x med a ≤ 0 er ikke en reell eksponentialfunksjon.
+            if sign(b).is_some_and(|s| s <= 0) {
+                return Err(CasError::CannotSolve);
+            }
             if s.is_some_and(|s| s <= 0) && node::is_positive(b) {
                 return Ok(Roots::default());
             }
@@ -612,8 +797,10 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
             if r.denom().is_even() && s == Some(-1) {
                 return Ok(Roots::default());
             }
+            let even = r.denom().is_even();
             let power = node::pow(c.clone(), node::num(r.recip()));
-            solve(w, simplify::expand(&power)?)
+            let roots = solve(w, simplify::expand(&power)?)?;
+            Ok(if even && unknown_sign { marked(roots) } else { roots })
         }
         Node::Func(name, args) => match (name.as_str(), args.as_slice()) {
             ("ln", [w]) => solve(w, node::pow(node::e(), c.clone())),
@@ -630,7 +817,11 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
                 if s != Some(0) {
                     r.list.extend(solve(w, node::neg(c.clone()))?.list);
                 }
-                Ok(r)
+                Ok(if unknown_sign { marked(r) } else { r })
+            }
+            ("cot", [w]) if s == Some(0) => solve(&node::func1("cos", w.clone()), node::n(0)),
+            ("cot", [w]) if s.is_some() => {
+                solve(&node::func1("tan", w.clone()), node::pow(c.clone(), node::n(-1)))
             }
             ("sin" | "cos" | "tan", [w]) => {
                 if name != "tan"
@@ -763,17 +954,23 @@ fn polynomial(coeffs: &[Node], domain: Domain) -> Result<Vec<Root>> {
 }
 
 fn numeric_polynomial(c: &[Node], domain: Domain) -> Result<Vec<Root>> {
-    let values: Option<Vec<f64>> =
-        c.iter().map(|k| if k.has_symbols() { None } else { numeric::value(k) }).collect();
-    let Some(values) = values else { return Err(CasError::CannotSolve) };
+    if c.iter().any(Node::has_symbols) {
+        return Err(CasError::CannotSolve);
+    }
+    // Eksakte koeffisienter, for irrasjonale tall med svært høy presisjon.
+    let exact: Option<Vec<BigRational>> = c.iter().map(precise::evaluate).collect();
+    let values: Option<Vec<f64>> = c.iter().map(numeric::value).collect();
+    let (Some(exact), Some(values)) = (exact, values) else { return Err(CasError::CannotSolve) };
     if domain == Domain::Real {
-        return Ok(numeric::polynomial_roots(&values)
-            .into_iter()
-            .filter_map(Root::approximate)
-            .collect());
+        let roots = verify::real_roots(&exact, &values).ok_or(CasError::CannotSolve)?;
+        return Ok(roots.into_iter().filter_map(Root::approximate).collect());
+    }
+    let found = numeric::complex_roots(&values);
+    if !verify::complex_roots_hold(&exact, &found) {
+        return Err(CasError::CannotSolve);
     }
     let clean = |v: f64| if v.abs() < 1e-10 { 0.0 } else { numeric::round_significant(v, DIGITS) };
-    Ok(numeric::complex_roots(&values)
+    Ok(found
         .into_iter()
         .filter_map(|(re, im)| {
             let re = BigRational::from_float(clean(re))?;
@@ -833,41 +1030,184 @@ fn sort_roots(list: &mut Vec<Root>) {
     *list = out;
 }
 
+/// Poler og kanter av definisjonsmengden: nullpunktene til betingelsene.
+pub(crate) fn boundaries(conditions: &[Constraint], var: &str) -> Vec<f64> {
+    let mut out = Vec::new();
+    for c in conditions {
+        if crate::budget::exhausted() {
+            break;
+        }
+        if let Ok(fun) = Fun::new(c.argument(), var) {
+            out.extend(numeric::roots_global(&|x| fun.at(x)));
+        }
+    }
+    out
+}
+
+/// Røtter akkurat på kanten av definisjonsmengden (`√x − x` i 0) gir ikke fortegnsskifte og
+/// treffes bare tilfeldig av prøvepunktene.
+pub(crate) fn add_edge_roots(
+    found: &mut Vec<f64>,
+    f: &dyn Fn(f64) -> f64,
+    conditions: &[Constraint],
+    var: &str,
+    (low, high): (f64, f64),
+) {
+    for x in boundaries(conditions, var) {
+        let near = |r: &f64| (r - x).abs() <= 1e-6 * x.abs().max(1.0);
+        if x >= low && x <= high && f(x).abs() <= 1e-12 && !found.iter().any(near) {
+            found.push(x);
+        }
+    }
+    found.sort_by(f64::total_cmp);
+}
+
 /// Søk etter løsninger numerisk når de symbolske metodene ikke strekker til.
-fn search(f: &Node, var: &str) -> Result<Roots> {
+///
+/// Søket gir bare svar det kan stå for: finner det ingenting, flere røtter enn grensen, eller
+/// tegn til røtter utenfor søkeområdet, meldes likningen som uløst.
+fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<Roots> {
     // Trappefunksjoner har hele intervaller av løsninger, som et søk ikke finner.
-    let step = f.any(&|x| {
-        matches!(x, Node::Func(n, _)
-            if matches!(n.as_str(), "floor" | "ceil" | "round" | "sign" | "mod" | "If"))
-    });
-    if step || f.symbols().iter().any(|s| s != var) {
+    if numeric::has_steps(f) || wild_oscillation(f, var) || f.symbols().iter().any(|s| s != var) {
         return Err(CasError::CannotSolve);
     }
     let fun = Fun::new(f, var).map_err(|_| CasError::CannotSolve)?;
-    let found = numeric::roots_global(&|x| fun.at(x));
+    let at = |x: f64| fun.at(x);
+    let (found, truncated) = numeric::roots_global_around(&at, &boundaries(conditions, var));
+    if truncated {
+        return unsupported(
+            "Likningen har svært mange (kanskje uendelig mange) løsninger. \
+             Bruk NLøs med et intervall.",
+        );
+    }
+    let (Some(first), Some(last)) = (found.first(), found.last()) else {
+        return Err(CasError::CannotSolve);
+    };
+    // Med trigonometriske ledd og røtter langt ute fortsetter det som regel i det uendelige,
+    // og der er prøvepunktene for spredte.
+    if numeric::has_trig(f, var) && first.abs().max(last.abs()) > 40.0 {
+        return Err(CasError::CannotSolve);
+    }
+    if numeric::changes_far_out(&at, *first, -1.0) || numeric::changes_far_out(&at, *last, 1.0) {
+        return Err(CasError::CannotSolve);
+    }
     Ok(Roots::of(found.into_iter().filter_map(Root::approximate).collect()))
 }
 
+/// Er alle forekomster av `var` inne i trigonometriske funksjoner med lineært argument?
+fn periodic_in(f: &Node, var: &str) -> bool {
+    match f {
+        Node::Sym(s) => s != var,
+        Node::Func(name, args)
+            if matches!(name.as_str(), "sin" | "cos" | "tan" | "cot" | "sec" | "csc")
+                && args.len() == 1 =>
+        {
+            calculus::differentiate(&args[0], var)
+                .and_then(|d| simplify(&d))
+                .is_ok_and(|d| !d.depends_on(var))
+        }
+        _ => f.children().iter().all(|c| periodic_in(c, var)),
+    }
+}
+
+/// Trigonometriske funksjoner med ikke-lineært argument kan svinge vilkårlig tett.
+fn wild_oscillation(f: &Node, var: &str) -> bool {
+    f.any(&|x| {
+        matches!(x, Node::Func(name, _)
+            if matches!(name.as_str(), "sin" | "cos" | "tan" | "cot" | "sec" | "csc"))
+            && x.depends_on(var)
+            && !periodic_in(x, var)
+    })
+}
+
+/// Alt som skal til for å etterprøve en kandidat.
+struct Test<'a> {
+    conditions: &'a [Constraint],
+    /// Betingelser som bare gjelder parametrene, f.eks. `a > 0` fra `ln(a)`.
+    guards: &'a [Constraint],
+    f: &'a Node,
+    var: &'a str,
+}
+
+const PARAMETER_VALUES: [f64; 14] =
+    [-11.3, -3.7, -1.9, -0.8, -0.3, -0.05, 0.07, 0.4, 0.9, 1.6, 2.8, 5.5, 13.0, 40.0];
+
+impl Test<'_> {
+    fn passes(&self, root: &Root) -> bool {
+        self.conditions.iter().all(|c| c.holds(self.var, root))
+            && (!root.check || satisfies(self.f, self.var, root))
+    }
+
+    /// `None` når svaret avhenger av verdien til en parameter.
+    fn verdict(&self, root: &Root) -> Option<bool> {
+        let mut parameters = self.f.symbols();
+        parameters.extend(root.sample().symbols());
+        parameters.remove(self.var);
+        if parameters.is_empty() || (self.conditions.is_empty() && !root.check) {
+            return Some(self.passes(root));
+        }
+        if !self.passes(root) {
+            return Some(false);
+        }
+        let (mut yes, mut no) = (false, false);
+        for round in 0..PARAMETER_VALUES.len() * 2 {
+            let mut f = self.f.clone();
+            let mut value = root.sample();
+            let mut conditions = self.conditions.to_vec();
+            let mut guards = self.guards.to_vec();
+            for (k, p) in parameters.iter().enumerate() {
+                let i = (round * (2 * k + 1) + 5 * k + round / PARAMETER_VALUES.len())
+                    % PARAMETER_VALUES.len();
+                let v = node::num(BigRational::from_float(PARAMETER_VALUES[i])?);
+                f = f.subs(p, &v);
+                value = value.subs(p, &v);
+                for c in conditions.iter_mut().chain(guards.iter_mut()) {
+                    *c = c.subs(p, &v);
+                }
+            }
+            let sampled = Root { value, param: None, ..root.clone() };
+            if numeric::value(&sampled.value).is_none()
+                || !guards.iter().all(|c| c.holds(self.var, &sampled))
+            {
+                continue;
+            }
+            let test = Test { conditions: &conditions, guards: &[], f: &f, var: self.var };
+            if test.passes(&sampled) { yes = true } else { no = true }
+        }
+        match (yes, no) {
+            (true, false) => Some(true),
+            (false, true) => Some(false),
+            _ => None,
+        }
+    }
+}
+
 /// Behold kandidatene som ligger i definisjonsmengden og oppfyller likningen. Gir `None` når
-/// bare noen medlemmer av en periodisk familie gjør det.
-fn admissible(
-    list: Vec<Root>,
-    conditions: &[Constraint],
-    f: &Node,
-    var: &str,
-) -> Option<Vec<Root>> {
+/// det ikke kan avgjøres, f.eks. når bare noen medlemmer av en periodisk familie gjør det.
+fn admissible(list: Vec<Root>, test: &Test<'_>) -> Option<Vec<Root>> {
     let mut out = Vec::new();
     for root in list {
         if root.value == Node::Undefined {
             continue;
         }
+        if root.param.is_some() {
+            let must_check: Vec<&Node> = test
+                .conditions
+                .iter()
+                .map(Constraint::argument)
+                .chain(root.check.then_some(test.f))
+                .collect();
+            // Et endelig utvalg av familien sier bare noe når betingelsene er periodiske.
+            if !must_check.iter().all(|g| periodic_in(g, test.var)) {
+                return None;
+            }
+        }
+        let wide = root.param.is_some() && (root.check || !test.conditions.is_empty());
         let results: Vec<bool> = root
-            .samples()
+            .samples(if wide { 60 } else { 2 })
             .iter()
-            .map(|r| {
-                conditions.iter().all(|c| c.holds(var, r)) && (!root.check || satisfies(f, var, r))
-            })
-            .collect();
+            .map(|r| test.verdict(r))
+            .collect::<Option<_>>()?;
         if results.iter().all(|ok| *ok) {
             out.push(root);
         } else if results.iter().any(|ok| *ok) {
@@ -877,23 +1217,95 @@ fn admissible(
     Some(out)
 }
 
+/// Har inndata konstante deler uten reell verdi, som `√(ln ½)`? Forenklingen kan ellers
+/// regne seg tilbake til reelle tall og skjule det.
+pub(crate) fn has_unreal_constant(expr: &Expr) -> bool {
+    let constant = !matches!(expr, Expr::Equation { .. } | Expr::Relation { .. } | Expr::List(_))
+        && expr.free_symbols().is_empty();
+    if constant && eval_f64(expr, &EmptyEnv).is_ok_and(f64::is_nan) {
+        return true;
+    }
+    expr.children().iter().any(|c| has_unreal_constant(c))
+}
+
+/// Er `var` bare brukt i summer, produkter og heltallspotenser?
+fn rational_in(f: &Node, var: &str) -> bool {
+    match f {
+        _ if !f.depends_on(var) => true,
+        Node::Sym(_) => true,
+        Node::Add(a) | Node::Mul(a) => a.iter().all(|c| rational_in(c, var)),
+        Node::Pow(b, e) => e.as_num().is_some_and(BigRational::is_integer) && rational_in(b, var),
+        _ => false,
+    }
+}
+
+/// Har uttrykket en verdi som ikke er et reelt tall?
+pub(crate) fn is_unreal(value: &Node) -> bool {
+    if value.any(&|x| *x == Node::Const(Cn::I)) {
+        return true;
+    }
+    !value.has_symbols() && numeric::raw_value(value).is_some_and(f64::is_nan)
+}
+
+fn complex_input<T>() -> Result<T> {
+    unsupported("Uttrykket inneholder tall som ikke er reelle. Bruk KLøs.")
+}
+
 /// Løs likningen `expr` (eller `expr = 0`) med hensyn på `var`.
 pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> {
     let f = convert::difference(expr)?;
+    if domain == Domain::Real && (f.any(&|x| *x == Node::Const(Cn::I)) || has_unreal_constant(expr))
+    {
+        return complex_input();
+    }
+    if domain == Domain::Complex && !rational_in(&f, var) {
+        return unsupported("KLøs støtter bare polynomlikninger og rasjonale likninger.");
+    }
     let mut conditions = Vec::new();
     constraints(expr, var, &mut conditions);
-    let (mut roots, searched) = match zeros(&prepare(&f, var), var, domain, 0) {
+    let mut guards = Vec::new();
+    for p in expr.free_symbols().iter().filter(|p| *p != var) {
+        constraints(expr, p, &mut guards);
+    }
+    guards.retain(|c| !c.argument().depends_on(var));
+    let test = Test { conditions: &conditions, guards: &guards, f: &f, var };
+    // Identiteter som `sin² x + cos² x = 1` gjelder overalt hvor de er definert.
+    if f.depends_on(var) && simplify::is_zero(&f) {
+        return Ok(Roots { list: Vec::new(), all: true });
+    }
+    let prepared = double_angles(&prepare(&f, var));
+    let (mut roots, searched) = match zeros(&prepared, var, domain, 0) {
         Ok(r) => (r, false),
-        Err(CasError::CannotSolve | CasError::TooLarge) => (search(&f, var)?, true),
+        // Et numerisk søk finner bare reelle røtter.
+        Err(CasError::CannotSolve | CasError::TooLarge)
+            if domain == Domain::Real && !crate::budget::exhausted() =>
+        {
+            (search(&f, var, &conditions)?, true)
+        }
         Err(other) => return Err(other),
     };
-    roots.list = match admissible(roots.list, &conditions, &f, var) {
-        Some(list) => list,
-        None if !searched => {
-            admissible(search(&f, var)?.list, &conditions, &f, var).ok_or(CasError::CannotSolve)?
+    let parameters = f.symbols().iter().any(|s| s != var);
+    let undecided = || {
+        if parameters {
+            CasError::Unsupported(
+                "Svaret avhenger av verdien til en parameter (for eksempel fortegnet). \
+                 Sett inn tall for parameterne."
+                    .into(),
+            )
+        } else {
+            CasError::CannotSolve
         }
-        None => return Err(CasError::CannotSolve),
     };
+    roots.list = match admissible(roots.list, &test) {
+        Some(list) => list,
+        None if !searched && !parameters => {
+            admissible(search(&f, var, &conditions)?.list, &test).ok_or_else(undecided)?
+        }
+        None => return Err(undecided()),
+    };
+    if domain == Domain::Real && roots.list.iter().any(|r| is_unreal(&r.sample())) {
+        return Err(CasError::CannotSolve);
+    }
     sort_roots(&mut roots.list);
     Ok(roots)
 }
@@ -1088,7 +1500,7 @@ fn substitution(
     let without =
         |name: &str| -> Vec<String> { vars.iter().filter(|v| *v != name).cloned().collect() };
     // Først likninger med lineær variabel med tallkoeffisient, deretter én-variabel-likninger.
-    let mut linear: Option<(usize, String, Node)> = None;
+    let mut linear: Option<(usize, String, Node, Node, Node)> = None;
     'search: for numeric_only in [true, false] {
         if !numeric_only && let Some(i) = remaining.iter().position(|f| count(f) == 1) {
             let f = &remaining[i];
@@ -1122,15 +1534,24 @@ fn substitution(
                 if rest == Node::Undefined {
                     continue;
                 }
-                let value = simplify(&node::neg(node::div(rest, d)))?;
-                linear = Some((i, v.clone(), value));
+                let value = simplify(&node::neg(node::div(rest.clone(), d.clone())))?;
+                linear = Some((i, v.clone(), value, d, rest));
                 break 'search;
             }
         }
     }
-    let Some((i, name, value)) = linear else { return Err(CasError::CannotSolve) };
+    let Some((i, name, value, divisor, remainder)) = linear else {
+        return Err(CasError::CannotSolve);
+    };
     let rest = without(&name);
     let mut out = Vec::new();
+    // Deler vi på et uttrykk med ukjente, må tilfellet der det er null løses for seg.
+    if vars.iter().any(|v| divisor.depends_on(v)) {
+        let mut branch = remaining.clone();
+        branch[i] = divisor;
+        branch.push(remainder);
+        out = substitution(branch, vars, exact, depth + 1)?;
+    }
     for (mut a, e) in substitution(others(i, &name, &value)?, &rest, exact, depth + 1)? {
         let mut v = value.clone();
         for (w, x) in &a {
@@ -1140,9 +1561,47 @@ fn substitution(
             continue;
         }
         a.push((name.clone(), simplify(&v)?));
-        out.push((a, e));
+        if !out.contains(&(a.clone(), e)) {
+            out.push((a, e));
+        }
     }
     Ok(out)
+}
+
+/// Oppfyller tilordningen alle likningene? `None` når det avhenger av frie variabler.
+fn fits(differences: &[Node], assignment: &Assignment) -> Option<bool> {
+    let mut all = true;
+    for d in differences {
+        let g = assignment.iter().fold(d.clone(), |acc, (v, x)| acc.subs(v, x));
+        if g == Node::Undefined {
+            return Some(false);
+        }
+        let symbols = g.symbols();
+        if symbols.is_empty() {
+            all &= vanishes(&g);
+            continue;
+        }
+        if simplify::is_zero(&g) {
+            continue;
+        }
+        let (mut yes, mut no) = (false, false);
+        for round in 0..PARAMETER_VALUES.len() {
+            let mut h = g.clone();
+            for (k, p) in symbols.iter().enumerate() {
+                let i = (round * (2 * k + 1) + 5 * k) % PARAMETER_VALUES.len();
+                h = h.subs(p, &node::num(BigRational::from_float(PARAMETER_VALUES[i])?));
+            }
+            if numeric::value(&h).is_some() {
+                if vanishes(&h) { yes = true } else { no = true }
+            }
+        }
+        match (yes, no) {
+            (true, false) => {}
+            (false, true) => all = false,
+            _ => return None,
+        }
+    }
+    Some(all)
 }
 
 /// Løs et likningssystem.
@@ -1155,6 +1614,11 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
     }
     let vars = if vars.is_empty() { system_variables(equations) } else { vars.to_vec() };
     let differences = equations.iter().map(convert::difference).collect::<Result<Vec<_>>>()?;
+    if differences.iter().any(|d| d.any(&|x| *x == Node::Const(Cn::I)))
+        || equations.iter().any(has_unreal_constant)
+    {
+        return complex_input();
+    }
     let numerators = differences.iter().map(numerator).collect::<Result<Vec<_>>>()?;
     let mut conditions = Vec::new();
     for e in equations {
@@ -1208,6 +1672,13 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
         if !defined {
             continue;
         }
+        if assignment.iter().any(|(_, x)| is_unreal(x)) {
+            return Err(CasError::CannotSolve);
+        }
+        // Kvadrering og lignende kan gi falske løsninger: sett inn i de opprinnelige likningene.
+        if !fits(&differences, &assignment).ok_or(CasError::CannotSolve)? {
+            continue;
+        }
         if assignment.is_empty() {
             out.push(Solution::All { vars: vars.clone() });
             continue;
@@ -1246,10 +1717,30 @@ pub(crate) fn numeric_roots(
 ) -> Result<Vec<Solution>> {
     let fun = function_of(expr, var)?;
     let f = |x: f64| fun.at(x);
+    let mut conditions = Vec::new();
+    constraints(expr, var, &mut conditions);
     let found = match range {
-        Some((a, b)) if a.is_finite() && b.is_finite() && a < b => numeric::roots_in(&f, a, b),
+        Some((a, b)) if a.is_finite() && b.is_finite() && a < b => {
+            let mut found = numeric::all_roots_in(&f, a, b)?;
+            add_edge_roots(&mut found, &f, &conditions, var, (a, b));
+            found
+        }
         Some(_) => return invalid("Ugyldig intervall."),
-        None => numeric::roots_global(&f),
+        None => {
+            let (mut found, truncated) = numeric::roots_global_counted(&f);
+            add_edge_roots(&mut found, &f, &conditions, var, (f64::NEG_INFINITY, f64::INFINITY));
+            if truncated {
+                return unsupported(
+                    "Det finnes svært mange løsninger. Oppgi et intervall: NLøs(likning, x, a, b).",
+                );
+            }
+            if found.is_empty() {
+                return unsupported(
+                    "Fant ingen numeriske løsninger. Prøv et intervall eller en startverdi.",
+                );
+            }
+            found
+        }
     };
     found.into_iter().map(|v| numeric_solution(var, v)).collect()
 }
@@ -1268,7 +1759,7 @@ pub(crate) fn numeric_near(expr: &Expr, var: &str, start: f64) -> Result<Vec<Sol
 
 /// Newtons metode for et kvadratisk system fra flere startpunkter.
 pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution>> {
-    use skolecas_expr::{Env, eval_f64};
+    use skolecas_expr::Env;
     let vars = if vars.is_empty() { system_variables(equations) } else { vars.to_vec() };
     let n = vars.len();
     if n != equations.len() || n > 3 {
