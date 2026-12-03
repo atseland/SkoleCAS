@@ -396,3 +396,20 @@ fn written_arguments_can_read_cells() {
     set(&mut c, "6");
     assert_point(&c, m, 3.0, 0.0);
 }
+
+#[test]
+fn the_remaining_command_families_take_written_arguments() {
+    let mut c = Construction::new();
+    let p = one(&mut c, "PunktIAvstand((1, 1), 2, 0)");
+    assert_point(&c, p, 3.0, 1.0);
+    let crossing = one(&mut c, "SkjæringYAkse(x^2 - 3)");
+    assert_point(&c, crossing, 0.0, -3.0);
+    assert_eq!(input(&mut c, "Styrelinje(x^2/25 + y^2/9 = 1)").len(), 2);
+    assert_eq!(input(&mut c, "Akse(x^2/25 + y^2/9 = 1)").len(), 2);
+    assert_eq!(input(&mut c, "Toppunkt(x^2/25 + y^2/9 = 1)").len(), 4);
+    let bisectors = input(&mut c, "Halveringslinje(y = x, y = -x)");
+    assert_eq!(bisectors.len(), 2);
+    line_through(&c, bisectors[0], 3.0, 0.0);
+    line_through(&c, bisectors[1], 0.0, 3.0);
+    roundtrip(&c);
+}

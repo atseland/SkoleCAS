@@ -371,6 +371,17 @@ fn colon_errors() {
     }
 }
 
+/// Flere likhetstegn skilt av `og`/`eller` er vanlige vilkår, også når de står etter et navn.
+#[test]
+fn conditions_with_several_equalities_still_parse() {
+    for text in ["a = 1 and b = 2", "n = 2 or n = 3", "a = 1 og b < 2", "n = 2 or n > 3 and n < 5"]
+    {
+        let expr = parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
+        let printed = to_text(&expr);
+        assert_eq!(parse(&printed).unwrap_or_else(|e| panic!("{printed}: {e}")), expr, "{text}");
+    }
+}
+
 #[test]
 fn colon_names_are_assignments() {
     let Expr::Assign { name, params: None, value } = parse("kule: x^2 + y^2 = 4").unwrap() else {

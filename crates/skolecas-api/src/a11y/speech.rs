@@ -256,6 +256,17 @@ impl Speaker {
                     }
                     None => self.symbol(name),
                 };
+                // --- named --- `k: x^2 + y^2 = 4` leses ikke «k er lik … er lik 4».
+                let condition = matches!(
+                    &**value,
+                    Expr::Equation { .. }
+                        | Expr::Relation { .. }
+                        | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }
+                        | Expr::Unary { op: UnaryOp::Not, .. }
+                );
+                if params.is_none() && condition {
+                    return format!("{head}: {}", self.say(value, tail));
+                }
                 format!("{head} {} {}", self.lang.equals(), self.say(value, tail))
             }
             Expr::Matrix(rows) => {

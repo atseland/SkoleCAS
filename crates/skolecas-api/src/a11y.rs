@@ -564,6 +564,14 @@ mod tests {
         height_px: 480.0,
     };
 
+    // --- named ---
+    #[test]
+    fn named_equations_are_read_with_their_name_once() {
+        let s = session(&[]);
+        let texts = ["k: x = 1".to_owned(), "u: y < 2".to_owned()];
+        assert_eq!(s.a11y_speech(&texts, "nb"), ["k: x er lik 1", "u: y er mindre enn 2"]);
+    }
+
     fn session(lines: &[&str]) -> Session {
         let mut s = Session::new();
         for line in lines {

@@ -51,9 +51,6 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
     if let Some(named) = named(&tokens) {
         return named;
     }
-    if let Some(error) = double_equals(&tokens) {
-        return Err(error);
-    }
 
     if let Some(at) = top_level_position(&tokens, &Tok::Walrus) {
         let walrus = tokens[at].span;
@@ -71,7 +68,8 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
     }
 
     let double = top_level_position(&tokens, &Tok::EqEq).is_some();
-    let expr = Parser::new(tokens).complete()?;
+    let named = meant_as_name(&tokens);
+    let expr = Parser::new(tokens).complete().map_err(|e| with_colon_hint(e, named))?;
     Ok(match expr {
         Expr::Equation { lhs, rhs } if !double && assigns_with_equals(&lhs) => {
             let (name, params) = assign_head(&lhs).expect("sjekket over");
@@ -80,6 +78,8 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
         other => other,
     })
 }
+
+const SEVERAL_RELATIONS: &str = "Kan ikke sette flere likhetstegn eller blande det med ulikheter.";
 
 const MISPLACED_COLON: &str = "«:» brukes bare etter et navn først i uttrykket, for eksempel «k: y = 2x». Bruk «/» for deling.";
 
@@ -103,23 +103,24 @@ fn named(tokens: &[Token]) -> Option<Result<Expr, ParseError>> {
     }))
 }
 
-/// `k = x^2 = 4`: den vanlige måten å prøve å gi en likning et navn på, med et hint om kolon.
-fn double_equals(tokens: &[Token]) -> Option<ParseError> {
+/// Navnet i `k = …`, når det ikke er en koordinat.
+fn meant_as_name(tokens: &[Token]) -> Option<String> {
     let Tok::Name { name, .. } = &tokens.first()?.tok else { return None };
-    if tokens.get(1)?.tok != Tok::Eq || COORDINATES.contains(&name.as_str()) {
-        return None;
-    }
-    let rest = &tokens[2..];
-    let at = top_level_position(rest, &Tok::Eq).or_else(|| {
-        [Tok::Lt, Tok::Le, Tok::Gt, Tok::Ge].iter().find_map(|t| top_level_position(rest, t))
-    })?;
-    Some(ParseError::new(
-        format!(
-            "Kan ikke sette flere likhetstegn eller blande det med ulikheter. \
-             Skriv «{name}: …» for å gi en likning eller ulikhet et navn."
+    (tokens.get(1)?.tok == Tok::Eq && !COORDINATES.contains(&name.as_str())).then(|| name.clone())
+}
+
+/// `k = x^2 = 4` er den vanlige måten å prøve å gi en likning et navn på; feilen sier hvordan det
+/// gjøres.
+fn with_colon_hint(error: ParseError, name: Option<String>) -> ParseError {
+    match name {
+        Some(name) if error.message == SEVERAL_RELATIONS => ParseError::new(
+            format!(
+                "{SEVERAL_RELATIONS} Skriv «{name}: …» for å gi en likning eller ulikhet et navn."
+            ),
+            error.span,
         ),
-        rest[at].span,
-    ))
+        _ => error,
+    }
 }
 
 /// Navn og eventuelle parametre hvis `lhs` kan stå til venstre for `:=`.
@@ -442,9 +443,7 @@ impl Parser {
             chain
         };
         if matches!(self.peek(), Tok::Eq | Tok::EqEq) || relation_op(self.peek()).is_some() {
-            return Err(
-                self.error("Kan ikke sette flere likhetstegn eller blande det med ulikheter.")
-            );
+            return Err(self.error(SEVERAL_RELATIONS));
         }
         Ok(result)
     }
