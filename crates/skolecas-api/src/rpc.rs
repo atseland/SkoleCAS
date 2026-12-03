@@ -257,6 +257,8 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         // --- settings/export/exam ---
         c if crate::settings_rpc::handles(c) => crate::settings_rpc::call(host, c, args),
         // --- /settings/export/exam ---
+        // --- dynamics ---
+        c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
         // --- sheet ---
         c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
         c if c.starts_with("stats_") => crate::stats::call(host, c, args),

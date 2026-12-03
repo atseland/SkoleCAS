@@ -1,5 +1,5 @@
 // Tegning av tegnelister på Canvas 2D. All matematikk om innholdet ligger i Rust.
-import type { DrawList, Style, Vec2 } from "./api";
+import type { DrawItem, DrawList, Style, Vec2 } from "./api";
 
 export interface Camera {
   /** Verdenskoordinaten midt i visningen. */
@@ -158,8 +158,30 @@ export function render(
   const p = painter(ctx, ratio);
   const screen = (point: Vec2) => toScreen(cam, size, point);
   const marked = (id: number | null) => id !== null && highlight.has(id);
-  for (const item of lists.flatMap((list) => list.items)) {
+  const draw = (item: DrawItem) => {
     switch (item.type) {
+      // --- dynamics ---
+      case "dots": {
+        ctx.save();
+        ctx.globalAlpha *= 0.45;
+        ctx.fillStyle = p.color(item.style.color);
+        ctx.beginPath();
+        const radius = item.style.pointSize * 0.6;
+        for (const point of item.points) {
+          const [x, y] = screen(point);
+          ctx.moveTo(x + radius, y);
+          ctx.arc(x, y, radius, 0, 2 * Math.PI);
+        }
+        ctx.fill();
+        ctx.restore();
+        break;
+      }
+      case "ghost":
+        ctx.save();
+        ctx.globalAlpha *= 0.4;
+        item.items.forEach(draw);
+        ctx.restore();
+        break;
       case "polyline":
         path(ctx, crisp(item.points.map(screen), item.style.width, p.ratio));
         if (marked(item.object)) halo(p, item.style);
@@ -255,5 +277,6 @@ export function render(
       }
       // --- /settings/export/exam ---
     }
-  }
+  };
+  for (const list of lists) list.items.forEach(draw);
 }

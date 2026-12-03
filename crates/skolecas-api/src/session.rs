@@ -57,6 +57,8 @@ pub struct Session {
     pub(crate) defer: Option<DeferPolicy>,
     draw_cache: RefCell<DrawCache>,
     // --- /ytelse ---
+    // --- dynamics ---
+    pub(crate) traces: crate::trace::Traces,
 }
 
 impl Default for Session {
@@ -179,6 +181,8 @@ impl Session {
             defer: None,
             draw_cache: RefCell::default(),
             // --- /ytelse ---
+            // --- dynamics ---
+            traces: Default::default(),
         }
     }
 
@@ -310,7 +314,11 @@ impl Session {
             Err(result) => return *result,
         };
         let own = defined_name(&expr).map(str::to_owned);
-        match self.construction.input(expr) {
+        // --- dynamics --- spor følger også verdier som settes ved inntasting.
+        self.record_traces();
+        let result = self.construction.input(expr);
+        self.record_traces();
+        match result {
             Ok(ids) => match ids.first() {
                 Some(id) => self.ok(*id),
                 None => input_error(error("notFound", None), text),
@@ -412,7 +420,11 @@ impl Session {
             return false;
         }
         self.continue_gesture(gesture.map(|g| (id, g)));
-        self.construction.set_number(ObjectId(id), value).is_ok()
+        // --- dynamics ---
+        self.record_traces();
+        let moved = self.construction.set_number(ObjectId(id), value).is_ok();
+        self.record_traces();
+        moved
     }
 
     /// Dra et punkt. `units_per_px` bestemmer hvor mange desimaler frie koordinater får.
@@ -438,7 +450,11 @@ impl Session {
         let scale = 10f64.powi(decimals);
         let round = |v: f64| (v * scale).round() / scale;
         self.continue_gesture(gesture.map(|g| (id, g)));
-        self.construction.drag_point(ObjectId(id), round(x), round(y)).is_ok()
+        // --- dynamics ---
+        self.record_traces();
+        let moved = self.construction.drag_point(ObjectId(id), round(x), round(y)).is_ok();
+        self.record_traces();
+        moved
     }
 
     /// Forskyv et objekt til `(dx, dy)` fra der drabevegelsen begynte.
@@ -448,8 +464,11 @@ impl Session {
         }
         self.continue_gesture(Some((id, gesture)));
         let applied = self.gesture.as_ref().map_or((0.0, 0.0), |g| g.applied);
+        // --- dynamics ---
+        self.record_traces();
         let moved =
             self.construction.drag_object(ObjectId(id), dx - applied.0, dy - applied.1).is_ok();
+        self.record_traces();
         if moved && let Some(g) = &mut self.gesture {
             g.applied = (dx, dy);
         }
@@ -480,6 +499,11 @@ impl Session {
         }
         let _format = self.format_scope();
         let mut list = grid::grid_with(vp, options);
+        // --- dynamics --- sporene ligger under objektene.
+        if view == "graphics" {
+            self.traces.note_viewport(vp);
+        }
+        list.items.extend(self.traces.items(&self.construction, vp, |_| true));
         // --- ytelse ---
         let mut cache = self.draw_cache.borrow_mut();
         let mut cache = cache.view(&self.construction, view);
@@ -723,6 +747,8 @@ impl Session {
             out.metadata.title = name;
         }
         document::write(&self.construction, &self.cas_rows(), &mut out)?;
+        // --- dynamics ---
+        self.write_dynamics(&mut out)?;
         out.touch();
         Ok(out)
     }
@@ -741,6 +767,8 @@ impl Session {
         self.construction = construction;
         // --- ytelse ---
         self.draw_cache.get_mut().clear();
+        // --- dynamics ---
+        self.read_dynamics(&frame);
         self.frame = frame;
         self.saved_revision = Some(self.revision());
         self.generation = settings::next_generation();
@@ -764,6 +792,8 @@ impl Session {
         // --- ytelse ---
         self.draw_cache.get_mut().clear();
         self.frame = settings::fresh_document(&self.defaults);
+        // --- dynamics ---
+        self.read_dynamics(&Document::default());
         self.saved_revision = Some(self.revision());
         self.generation = settings::next_generation();
         self.tool = None;

@@ -177,6 +177,16 @@ fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Lang) -> S
 
 /// Objektet i vanlig språk. Med `range` beskrives også grafens nullpunkter og topp- og bunnpunkter.
 fn describe(c: &Construction, o: &GeoObject, range: Option<(f64, f64)>, lang: Lang) -> String {
+    // --- dynamics --- spor og dynamisk farge sies etter beskrivelsen.
+    describe_value(c, o, range, lang) + &dynamics::suffix(o, lang)
+}
+
+fn describe_value(
+    c: &Construction,
+    o: &GeoObject,
+    range: Option<(f64, f64)>,
+    lang: Lang,
+) -> String {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     let name = &o.name;
     let head = format!("{} {name}", noun(o.kind, o.slider.is_some(), lang));

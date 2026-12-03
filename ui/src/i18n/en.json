@@ -677,5 +677,13 @@
   "lists.false": "false",
   "group.locus": "Locus",
   "tool.locus": "Locus",
-  "hint.locus": "Click the point that traces the locus, then the point on an object that moves."
+  "hint.locus": "Click the point that traces the locus, then the point on an object that moves.",
+  "trace.label": "Traces",
+  "trace.on": "Turn trace on",
+  "trace.off": "Turn trace off",
+  "trace.clear": "Clear traces",
+  "trace.cleared": "The traces are cleared.",
+  "trace.keep": "Keep in the file",
+  "props.trace": "Trace",
+  "complete.object.locus": "Locus"
 }

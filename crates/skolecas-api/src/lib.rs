@@ -11,6 +11,11 @@ use skolecas_num as _;
 mod a11y;
 // --- /a11y ---
 mod calculator;
+// --- dynamics ---
+mod dynamics;
+mod trace;
+pub use trace::TraceInfo;
+// --- /dynamics ---
 mod cas_engine;
 mod cas_rows;
 // --- help ---

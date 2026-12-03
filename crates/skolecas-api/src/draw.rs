@@ -378,6 +378,26 @@ impl Painter<'_> {
     }
 }
 
+// --- dynamics ---
+/// Én form i et spor.
+pub(crate) fn ghost(primitive: &GeoPrimitive, vp: &Viewport) -> Vec<DrawItem> {
+    let mut painter = Painter::new(vp, false);
+    painter.shape(primitive, false);
+    painter.finish()
+}
+
+/// En tynn strek uten fyll i fargen `color`, til spor.
+pub(crate) fn thin(style: &skolecas_geo::Style, color: &str) -> Style {
+    Style {
+        color: color.to_owned(),
+        width: 1.0,
+        dash: dash_pattern(style.look.dash),
+        fill_opacity: 0.0,
+        point_size: style.point_size * 2.0,
+    }
+}
+// --- /dynamics ---
+
 /// Gummistrikken til et verktøy.
 pub(crate) fn preview(primitives: &[GeoPrimitive], vp: &Viewport) -> Vec<DrawItem> {
     let mut painter = Painter::new(vp, true);

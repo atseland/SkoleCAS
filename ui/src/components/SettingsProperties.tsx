@@ -97,6 +97,8 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
       </Show>
       {text("caption", "props.caption")}
       <Check label={t("props.visible")} checked={values.visible} onChange={(v) => set("visible", v)} />
+      {/* --- dynamics --- */}
+      <Check label={t("props.trace")} checked={values.trace} onChange={(v) => set("trace", v)} />
       <Check label={t("props.showLabel")} checked={values.labelVisible} onChange={(v) => set("labelVisible", v)} />
       <Choice
         label={t("props.labelContent")}

@@ -19,6 +19,8 @@ import CompletionLayer from "./components/CompletionLayer";
 // --- ytelse ---
 import "./styles/ytelse.css";
 // --- /ytelse ---
+// --- dynamics ---
+import "./styles/dynamics.css";
 import Header from "./components/Header";
 import Icon from "./components/Icon";
 import MathKeyboard from "./components/MathKeyboard";

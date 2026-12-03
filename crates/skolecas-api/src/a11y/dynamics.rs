@@ -5,6 +5,16 @@ use skolecas_geo::{Construction, Definition, GeoObject, Point2};
 use super::short;
 use super::speech::Lang;
 
+/// Det objektet gjør utover verdien.
+pub(super) fn suffix(o: &GeoObject, lang: Lang) -> String {
+    let t = |nb, nn, en| lang.pick(nb, nn, en);
+    let mut out = String::new();
+    if o.style.look.trace {
+        out.push_str(t("; med spor", "; med spor", "; leaving a trace"));
+    }
+    out
+}
+
 /// «Det geometriske stedet sted1: banen til M når A flyttes, mellom x lik 1 og 3 …».
 pub(super) fn locus(
     c: &Construction,

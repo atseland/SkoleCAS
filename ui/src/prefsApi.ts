@@ -96,6 +96,9 @@ export interface ObjectProps {
   selectable: boolean;
   hasSlider: boolean;
   sliderShown: boolean;
+  // --- dynamics ---
+  trace: boolean;
+  breakpoint: boolean;
 }
 
 export type PropsPatch = Partial<Omit<ObjectProps, "id" | "kind" | "hasSlider">> & {

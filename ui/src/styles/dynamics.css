@@ -1,0 +1,20 @@
+/* Spor, konstruksjonsforklaring og navngitte perspektiver. */
+.trace-corner {
+  top: 56px;
+  left: 10px;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px 3px 3px;
+  font-size: 12px;
+}
+
+.trace-corner button,
+.trace-corner label {
+  min-height: 24px;
+}
+
+.trace-corner label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}

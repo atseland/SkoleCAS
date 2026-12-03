@@ -172,6 +172,12 @@ pub(crate) fn sort(primitives: &mut [GeoPrimitive]) {
 }
 
 impl Construction {
+    // --- dynamics ---
+    /// Formene til ett objekt, slik det står nå.
+    pub fn primitives_of(&self, id: ObjectId) -> Vec<GeoPrimitive> {
+        self.get(id).map(primitives_of).unwrap_or_default()
+    }
+
     /// Alle synlige, definerte objekter som tegnbare former, i tegnerekkefølge. Funksjoner og
     /// andre samplede objekter fås fra [`Construction::curves`].
     pub fn primitives(&self) -> Vec<GeoPrimitive> {

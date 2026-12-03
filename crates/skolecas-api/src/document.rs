@@ -29,6 +29,11 @@ struct ToolDefinition {
     /// Likningen til et kjeglesnitt vises på generell form.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     general_form: bool,
+    // --- dynamics ---
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    trace: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    breakpoint: bool,
 }
 
 fn doc_mode(mode: CasMode) -> skolecas_doc::CasMode {
@@ -136,6 +141,9 @@ fn look(object: &ObjectRecord) -> Look {
         unselectable: s.unselectable,
         // --- conic --- ligger i geometrikjernens del av posten, se [`record`].
         general_form: false,
+        // --- dynamics --- likeså.
+        trace: false,
+        breakpoint: false,
     }
 }
 
@@ -166,6 +174,9 @@ fn object_record(record: Record) -> ObjectRecord {
         slider: record.slider,
         // --- conic ---
         general_form: record.style.look.general_form,
+        // --- dynamics ---
+        trace: record.style.look.trace,
+        breakpoint: record.style.look.breakpoint,
     };
     let s = record.style;
     let look = s.look;
@@ -263,7 +274,13 @@ fn record(object: &ObjectRecord) -> Result<Record, String> {
             layer: s.layer,
             exact: tool.exact,
             // --- conic ---
-            look: Look { general_form: tool.general_form, ..look(object) },
+            look: Look {
+                general_form: tool.general_form,
+                // --- dynamics ---
+                trace: tool.trace,
+                breakpoint: tool.breakpoint,
+                ..look(object)
+            },
         },
         auxiliary: s.auxiliary,
         slider: tool.slider,

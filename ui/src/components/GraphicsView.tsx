@@ -35,6 +35,8 @@ import { cameraFor, cameras, HOME, pending, setPending, sizes, viewportOf } from
 import A11yNavigator from "./A11yNavigator";
 import GraphicsTexts from "./GraphicsTexts";
 import Icon from "./Icon";
+// --- dynamics ---
+import TraceControls from "./TraceControls";
 
 const MIN_SCALE = 1e-9;
 const MAX_SCALE = 1e9;
@@ -591,6 +593,8 @@ export default function GraphicsView(props: { view: ViewId }) {
           <Icon name="minus" />
         </button>
       </div>
+      {/* --- dynamics --- */}
+      <TraceControls shown={list().items.some((i) => i.type === "dots" || i.type === "ghost")} />
       <Show when={tool() !== "move"}>
         <p class="active-tool" role="status">
           {t("graphics.activeTool", { tool: t(`tool.${tool()}` as Key) })}

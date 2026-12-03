@@ -297,5 +297,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         vector_form: c.vector_form(object.id),
         // --- lists ---
         boolean,
+        // --- dynamics ---
+        trace: object.style.look.trace,
     }
 }

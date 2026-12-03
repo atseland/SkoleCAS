@@ -37,6 +37,9 @@ pub struct PropsDto {
     pub has_slider: bool,
     /// Vises glideren i grafikkfeltet?
     pub slider_shown: bool,
+    // --- dynamics ---
+    pub trace: bool,
+    pub breakpoint: bool,
 }
 
 /// Endringer. Felter som mangler, beholdes. Navn og definisjon gjelder bare ett objekt.
@@ -63,6 +66,9 @@ pub struct PropsPatch {
     pub slider_shown: Option<bool>,
     /// Hvor en glider som slås på, legges.
     pub slider_at: Option<[f64; 2]>,
+    // --- dynamics ---
+    pub trace: Option<bool>,
+    pub breakpoint: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -122,6 +128,9 @@ impl Session {
                     selectable: !style.look.unselectable,
                     has_slider: object.slider.is_some(),
                     slider_shown: object.slider.is_some_and(|s| s.position.is_some()),
+                    // --- dynamics ---
+                    trace: style.look.trace,
+                    breakpoint: style.look.breakpoint,
                 })
             })
             .collect()
@@ -171,6 +180,9 @@ impl Session {
                 if let Some(caption) = &patch.caption {
                     look.caption = caption.chars().take(MAX_CAPTION).collect();
                 }
+                // --- dynamics ---
+                look.trace = patch.trace.unwrap_or(look.trace);
+                look.breakpoint = patch.breakpoint.unwrap_or(look.breakpoint);
                 look.fixed = patch.fixed.unwrap_or(look.fixed);
                 look.unselectable = patch.selectable.map_or(look.unselectable, |s| !s);
                 c.set_style(id, style)?;
@@ -194,6 +206,13 @@ impl Session {
             }
             Ok(())
         });
+        // --- dynamics --- et spor som slås av, fjernes; slås det på, begynner det her.
+        if result.is_ok() && patch.trace == Some(false) {
+            ids.iter().for_each(|id| {
+                self.trace_clear(Some(*id));
+            });
+        }
+        self.record_traces();
         match result {
             Ok(()) => PropsResult::Ok,
             Err(e) => PropsResult::Error { field: field.to_owned(), error: geo_error(&e, None) },

@@ -677,5 +677,13 @@
   "lists.false": "usann",
   "group.locus": "Stad",
   "tool.locus": "Geometrisk stad",
-  "hint.locus": "Klikk punktet som skal teikne staden, deretter punktet på eit objekt som blir flytt."
+  "hint.locus": "Klikk punktet som skal teikne staden, deretter punktet på eit objekt som blir flytt.",
+  "trace.label": "Spor",
+  "trace.on": "Slå på spor",
+  "trace.off": "Slå av spor",
+  "trace.clear": "Tøm spor",
+  "trace.cleared": "Spora er tømde.",
+  "trace.keep": "Behald i fila",
+  "props.trace": "Spor",
+  "complete.object.locus": "Geometrisk stad"
 }
