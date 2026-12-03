@@ -120,6 +120,23 @@ struct Row {
     row: usize,
 }
 
+// --- cas ---
+#[derive(Deserialize)]
+struct Show {
+    row: usize,
+    shown: bool,
+}
+
+// --- calc ---
+#[derive(Deserialize)]
+struct Calculate {
+    text: String,
+    #[serde(default)]
+    degrees: bool,
+    #[serde(default)]
+    answers: Vec<String>,
+}
+
 #[derive(Deserialize)]
 struct Name {
     name: String,
@@ -184,7 +201,16 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
             reply(host.session.cas_eval(a.row, &a.text, a.mode))
         }
         "cas_delete" => reply(host.session.cas_delete(arguments::<Row>(args)?.row)),
-        "calculate" => reply(host.session.calculate(&arguments::<Text>(args)?.text)),
+        // --- cas ---
+        "cas_show" => {
+            let a: Show = arguments(args)?;
+            reply(host.session.cas_show(a.row, a.shown))
+        }
+        // --- calc ---
+        "calculate" => {
+            let a: Calculate = arguments(args)?;
+            reply(host.session.calculate(&a.text, a.degrees, &a.answers))
+        }
         "document_state" => reply(host.session.document_state()),
         "set_untitled_name" => {
             host.untitled = arguments::<Name>(args)?.name;
