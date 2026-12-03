@@ -218,6 +218,10 @@ pub(crate) fn check(state: &State, def: &InlineDef) -> Result<Checked, GeoError>
 
 /// [`crate::graph::limited_search`] for en kommando med skrevne argumenter.
 pub(crate) fn limited_search(state: &State, def: &InlineDef) -> Option<(f64, f64)> {
+    // Bare søk på grafer; kladden koster en kopi av tilstanden.
+    if !matches!(def.tag.as_str(), "Root" | "Extremum" | "GraphIntersection") {
+        return None;
+    }
     let (scratch, plain) = build(state, def).ok()?;
     crate::graph::limited_search(&scratch, &plain)
 }
