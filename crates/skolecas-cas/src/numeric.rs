@@ -130,11 +130,48 @@ fn minimize_abs(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
     0.5 * (a + b)
 }
 
+/// Punktet mellom `a` (der `holds(f)` gjelder) og `b` (der det ikke gjelder).
+fn edge(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64, holds: impl Fn(f64) -> bool) -> f64 {
+    for _ in 0..100 {
+        let m = 0.5 * (a + b);
+        if m == a || m == b {
+            break;
+        }
+        let v = f(m);
+        if v.is_finite() && holds(v) { a = m } else { b = m }
+    }
+    0.5 * (a + b)
+}
+
+/// Let etter fortegnsskifter i punkter som nærmer seg `edge` logaritmisk fra `from`.
+fn approach_edge(f: &dyn Fn(f64) -> f64, edge: f64, from: f64, out: &mut Vec<f64>) {
+    let width = from - edge;
+    let mut previous = (from, f(from));
+    for k in 1..=40 {
+        let x = edge + width * 10f64.powf(-0.35 * f64::from(k));
+        if x == previous.0 || x == edge {
+            break;
+        }
+        let y = f(x);
+        let (p, q) = previous;
+        if y.is_finite() && q.is_finite() && y != 0.0 && q != 0.0 && (y < 0.0) != (q < 0.0) {
+            out.extend(bisect(f, x.min(p), x.max(p)));
+        }
+        previous = (x, y);
+    }
+}
+
 fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], out: &mut Vec<f64>) {
     let values: Vec<f64> = points.iter().map(|x| f(*x)).collect();
     for i in 0..points.len() {
         let (x, y) = (points[i], values[i]);
         if y == 0.0 {
+            // En rot nummer to kan ligge tett inntil.
+            for j in [i.checked_sub(1), Some(i + 1)].into_iter().flatten() {
+                if j < points.len() && values[j] != 0.0 {
+                    approach_edge(f, x, points[j], out);
+                }
+            }
             // Områder der funksjonen er konstant null gir ingen enkeltrøtter.
             let flat =
                 i > 0 && values[i - 1] == 0.0 || i + 1 < points.len() && values[i + 1] == 0.0;
@@ -145,8 +182,23 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], out: &mut Vec<f64>) {
         }
         if i + 1 < points.len() {
             let z = values[i + 1];
+            let next = points[i + 1];
             if y.is_finite() && z.is_finite() && z != 0.0 && (y < 0.0) != (z < 0.0) {
-                out.extend(bisect(f, x, points[i + 1]));
+                match bisect(f, x, next) {
+                    Some(root) => out.push(root),
+                    // En pol: det kan ligge røtter tett inntil den.
+                    None => {
+                        let pole = edge(f, x, next, |v| (v < 0.0) == (y < 0.0));
+                        approach_edge(f, pole, x, out);
+                        approach_edge(f, pole, next, out);
+                    }
+                }
+            }
+            // Kanten av definisjonsmengden (eller en pol i et prøvepunkt).
+            if y.is_finite() != z.is_finite() {
+                let (inside, outside) = if y.is_finite() { (x, next) } else { (next, x) };
+                let border = edge(f, inside, outside, f64::is_finite);
+                approach_edge(f, border, inside, out);
             }
         }
         if i > 0 && i + 1 < points.len() {
@@ -203,6 +255,15 @@ fn sampled_roots(f: &dyn Fn(f64) -> f64, a: f64, b: f64, steps: usize) -> Vec<f6
 
 pub(crate) const MAX_ROOTS: usize = 20;
 
+/// Har uttrykket trigonometriske funksjoner av `var`?
+pub(crate) fn has_trig(f: &Node, var: &str) -> bool {
+    f.any(&|x| {
+        matches!(x, Node::Func(n, _)
+            if matches!(n.as_str(), "sin" | "cos" | "tan" | "cot" | "sec" | "csc"))
+            && x.depends_on(var)
+    })
+}
+
 /// Har uttrykket funksjoner med sprang?
 pub(crate) fn has_steps(f: &Node) -> bool {
     f.any(&|x| {
@@ -231,12 +292,32 @@ pub(crate) fn roots_global(f: &dyn Fn(f64) -> f64) -> Vec<f64> {
 
 /// Som [`roots_global`], og om det fantes flere røtter enn [`MAX_ROOTS`].
 pub(crate) fn roots_global_counted(f: &dyn Fn(f64) -> f64) -> (Vec<f64>, bool) {
+    roots_global_around(f, &[])
+}
+
+/// Som [`roots_global_counted`], med ekstra tette prøver rundt `special` (poler og kanter), der
+/// to fortegnsskifter ellers kan gjemme seg mellom to prøvepunkter.
+pub(crate) fn roots_global_around(f: &dyn Fn(f64) -> f64, special: &[f64]) -> (Vec<f64>, bool) {
     let mut points: Vec<f64> = Vec::new();
     let far: Vec<f64> = (1..=600).map(|i| 100.0 * 10f64.powf(4.0 * i as f64 / 600.0)).collect();
     points.extend(far.iter().rev().map(|x| -x));
     // Forskyvningen hindrer at prøvepunktene treffer poler i heltall.
     points.extend((-10_000..=10_000).map(|i| i as f64 * 0.01));
     points.extend(far.iter());
+    if !special.is_empty() {
+        for s in special {
+            let size = s.abs().max(1.0);
+            points.push(*s);
+            for k in 2..=13 {
+                for m in [1.0, 3.0] {
+                    let d = size * m * 10f64.powi(-k);
+                    points.extend([s - d, s + d]);
+                }
+            }
+        }
+        points.sort_by(f64::total_cmp);
+        points.dedup();
+    }
     let mut out = Vec::new();
     scan_points(f, &points, &mut out);
     let mut out = dedupe(out);
@@ -456,7 +537,20 @@ fn kronrod(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> (f64, f64) {
 
 /// Adaptiv numerisk integrasjon.
 pub(crate) fn quadrature(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<f64> {
-    let mut stack = vec![(a, b, 0u32)];
+    // Del opp rundt origo i tierpotenser, ellers forsvinner en smal topp i et bredt intervall.
+    let (low, high) = (a.min(b), a.max(b));
+    let mut cuts = vec![low, high];
+    for k in 0..40 {
+        let p = 10f64.powi(k);
+        cuts.extend([p, -p, 3.0 * p, -3.0 * p]);
+    }
+    cuts.push(0.0);
+    cuts.extend((1..32).map(|i| low + (high - low) * f64::from(i) / 32.0));
+    cuts.retain(|c| (low..=high).contains(c));
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup();
+    let sign = if a <= b { 1.0 } else { -1.0 };
+    let mut stack: Vec<(f64, f64, u32)> = cuts.windows(2).rev().map(|w| (w[0], w[1], 0)).collect();
     let mut total = 0.0;
     let mut error = 0.0;
     let mut work = 0;
@@ -469,7 +563,7 @@ pub(crate) fn quadrature(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<f64> 
         if !value.is_finite() {
             return Err(CasError::DivergentIntegral);
         }
-        if err <= 1e-11 * value.abs().max(1.0) || depth >= 40 || work > 4000 {
+        if err <= 1e-11 * value.abs().max(1.0) || depth >= 40 || work > 40_000 {
             total += value;
             error += err;
         } else {
@@ -478,10 +572,10 @@ pub(crate) fn quadrature(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<f64> 
             stack.push((m, b, depth + 1));
         }
     }
-    if error > 1e-5 * total.abs().max(1.0) || total.abs() > 1e15 {
+    if error > 1e-8 * total.abs().max(1.0) || total.abs() > 1e15 {
         return Err(CasError::DivergentIntegral);
     }
-    Ok(total)
+    Ok(sign * total)
 }
 
 /// Avrund til `digits` gjeldende siffer.

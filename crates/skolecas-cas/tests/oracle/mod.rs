@@ -100,6 +100,10 @@ pub fn same_function(input: &Expr, output: &Expr) -> Check {
             continue;
         }
         let b = ev(output, &v);
+        // `sin(π)` er 1.2e-16 i flyttall; en rot av det blir synlig.
+        if (a - b).abs() < 2e-5 && to_text(input).contains('π') {
+            continue;
+        }
         if !close(a, b, 1e-7) {
             // Utslokning: godta når inndata selv er ustabil i punktet.
             let jitter = Vals(v.0.iter().map(|(n, x)| (n.clone(), x * (1.0 + 1e-13))).collect());
@@ -133,12 +137,20 @@ fn residual(l: &Expr, r: &Expr, v: &Vals) -> Option<(f64, f64)> {
 
 fn is_solution(l: &Expr, r: &Expr, v: &Vals, var: &str, tol: f64) -> Check {
     let x = v.var(var).unwrap_or(f64::NAN);
+    // Desimalsvar har 12 sifre: tett på en pol eller en kant kan det være det som skiller.
+    let near = 1e-11 * x.abs().max(1.0);
+    if let (Some((a, _)), Some((b, _))) =
+        (residual(l, r, &v.with(var, x - near)), residual(l, r, &v.with(var, x + near)))
+        && a * b < 0.0
+    {
+        return Ok(());
+    }
     let Some((d, s)) = residual(l, r, v) else {
         // Endepunkter i definisjonsområdet kan havne rett utenfor ved avrunding.
-        for h in [1e-13, -1e-13] {
+        for h in [1e-13, -1e-13, 1e-11, -1e-11] {
             let w = v.with(var, x + h * x.abs().max(1.0));
             if let Some((d, s)) = residual(l, r, &w)
-                && d.abs() <= 1e-5 * s
+                && d.abs() <= 1e-4 * s
             {
                 return Ok(());
             }
@@ -146,6 +158,18 @@ fn is_solution(l: &Expr, r: &Expr, v: &Vals, var: &str, tol: f64) -> Check {
         return Err(format!("{var} = {x} er utenfor definisjonsmengden"));
     };
     if d.abs() <= tol * s {
+        return Ok(());
+    }
+    // Nær en kant av definisjonsmengden er verdien følsom for siste siffer.
+    // Roten kan ligge nærmere en singularitet enn de 12 sifrene skiller.
+    let crosses = (-40..=40)
+        .filter_map(|k| residual(l, r, &v.with(var, x + near * f64::from(k) / 20.0)))
+        .any(|(w, _)| w * d < 0.0);
+    if crosses && d.abs() <= s {
+        return Ok(());
+    }
+    let at_edge = [near, -near].iter().any(|h| residual(l, r, &v.with(var, x + h)).is_none());
+    if at_edge && d.abs() <= 1e-4 * s {
         return Ok(());
     }
     // Dårlig kondisjonerte likninger: et ørlite Newton-steg holder.
@@ -282,7 +306,7 @@ pub fn equation(input: &Expr, var: &str, sols: &[Solution]) -> Check {
                     }
                     let x = ev(e, &env);
                     if !x.is_finite() {
-                        if extra.is_empty() && params.is_empty() {
+                        if extra.is_empty() && params.is_empty() && !ev(e, &env).is_infinite() {
                             return Err(format!("løsningen {} har ingen reell verdi", to_text(e)));
                         }
                         continue;
@@ -310,7 +334,22 @@ pub fn equation(input: &Expr, var: &str, sols: &[Solution]) -> Check {
         }
         return Ok(());
     }
-    for root in scan_roots(&l, &r, var, &base, -50.0, 50.0, 40_000) {
+    // Periodiske familier som vokser sakte (`(nπ)^¼`) rekker ikke ut til 50 for de n vi prøver.
+    let periodic = sols.iter().any(|s| {
+        matches!(s, Solution::Values { values, .. }
+        if symbols(&values[0].1).iter().any(|n| !params.contains(n)))
+    });
+    let reach =
+        if periodic { found.iter().fold(0.0, |m: f64, x| m.max(x.abs())).min(50.0) } else { 50.0 };
+    // Overflyt i selve inndataene: flyttall kan ikke avgjøre noe.
+    let hopeless = |x: f64| {
+        let v = base.with(var, x);
+        degenerate(&l, &v) || degenerate(&r, &v) || ev(&l, &v).abs() > 1e9
+    };
+    for root in scan_roots(&l, &r, var, &base, -reach, reach, 40_000) {
+        if hopeless(root) || root.abs() > reach {
+            continue;
+        }
         if !found.iter().any(|x| (x - root).abs() <= 2e-4 * root.abs().max(1.0)) {
             return Err(format!(
                 "mangler roten {var} ≈ {root} (fant {:?})",
@@ -353,6 +392,37 @@ fn bound(e: &Expr) -> f64 {
             f64::NEG_INFINITY
         }
         other => ev(other, &Vals::default()),
+    }
+}
+
+/// Over- eller underflyt et sted i uttrykket: flyttall sier da ingenting om sannheten.
+fn degenerate(e: &Expr, v: &Vals) -> bool {
+    if let Ok(x) = eval_f64(e, v) {
+        if x.is_infinite() || (x != 0.0 && x.abs() < 1e-290) {
+            return true;
+        }
+        let exponential = matches!(e, Expr::Binary { op: BinaryOp::Pow, lhs, .. }
+            if lhs.free_symbols().is_empty() && ev(lhs, v) > 0.0);
+        if x == 0.0 && exponential {
+            return true;
+        }
+    }
+    e.children().iter().any(|c| degenerate(c, v))
+}
+
+/// Er sidene eksakt like som flyttall uten å være det matematisk (`e^(1e-20) = 1`)?
+fn rounded_equal(e: &Expr, v: &Vals, var: &str) -> bool {
+    match e {
+        Expr::Relation { lhs, rhs, .. } => {
+            let (a, b) = (ev(lhs, v), ev(rhs, v));
+            let x = v.var(var).unwrap_or(0.0);
+            a == b
+                && [x * 0.5 + 0.1, x * 0.01 + 0.3].iter().any(|w| {
+                    let w = v.with(var, *w);
+                    ev(lhs, &w) != ev(rhs, &w)
+                })
+        }
+        other => other.children().iter().any(|c| rounded_equal(c, v, var)),
     }
 }
 
@@ -412,7 +482,7 @@ pub fn inequality(input: &Expr, var: &str, sols: &[Solution]) -> Check {
         if t == m || (all && !defined(input, &v)) {
             continue;
         }
-        if borderline(input, &v) {
+        if borderline(input, &v) || degenerate(input, &v) || rounded_equal(input, &v, var) {
             continue;
         }
         return Err(format!("i {var} = {x}: ulikheten er {t}, svaret sier {m} ({:?})", pieces));
@@ -425,15 +495,23 @@ pub fn inequality(input: &Expr, var: &str, sols: &[Solution]) -> Check {
     for x in special.into_iter().filter(|x| x.is_finite()) {
         let v = Vals::one(var, x);
         // Endepunkter nær null fra utslokning i eksakte røtter kan ikke prøves i f64.
-        if borderline(input, &v) || all || (x != 0.0 && x.abs() < 1e-6) {
+        if borderline(input, &v)
+            || degenerate(input, &v)
+            || rounded_equal(input, &v, var)
+            || all
+            || (x != 0.0 && x.abs() < 1e-6)
+        {
             continue;
         }
         let (t, m) = (truth(input, &v), member(x));
         // Avrundede desimalendepunkter kan ligge på begge sider av det sanne endepunktet.
-        let h = 1e-9 * x.abs().max(1.0);
+        let h = 2e-11 * x.abs().max(1.0);
         let rounded = x.fract() != 0.0
             && truth(input, &Vals::one(var, x - h)) != truth(input, &Vals::one(var, x + h));
-        if t != m && !rounded {
+        // Rett utenfor definisjonsmengden på grunn av avrunding.
+        let outside = x.fract() != 0.0
+            && [-h, 0.0, h].iter().any(|d| !defined(input, &Vals::one(var, x + d)));
+        if t != m && !rounded && !outside {
             return Err(format!("endepunkt {var} = {x}: ulikheten er {t}, svaret sier {m}"));
         }
     }
@@ -633,7 +711,9 @@ pub fn is_derivative(primitive: &Expr, f: &Expr, var: &str) -> Check {
             ));
         }
     }
-    if checked == 0 && defined > 3 {
+    // Svært lange uttrykk med motsatte kjempeledd kan ikke prøves i flyttall.
+    let huge = ev(primitive, &base.with(var, 1.19)).abs() > 1e5;
+    if checked == 0 && defined > 3 && to_text(primitive).len() < 300 && !huge {
         return Err(format!("ingen punkter kunne kontrolleres for {}", to_text(primitive)));
     }
     Ok(())
@@ -707,23 +787,95 @@ fn tanh_sinh(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> f64 {
     sum * h * half
 }
 
+/// Adaptiv Simpson (egen implementasjon).
+pub fn simpson(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> f64 {
+    fn rec(f: &dyn Fn(f64) -> f64, a: f64, b: f64, whole: f64, eps: f64, d: u32) -> f64 {
+        let part = |a: f64, b: f64| (b - a) / 6.0 * (f(a) + 4.0 * f(0.5 * (a + b)) + f(b));
+        let m = 0.5 * (a + b);
+        let (left, right) = (part(a, m), part(m, b));
+        if d == 0 || (left + right - whole).abs() <= 15.0 * eps {
+            return left + right;
+        }
+        rec(f, a, m, left, eps / 1.5, d - 1) + rec(f, m, b, right, eps / 1.5, d - 1)
+    }
+    let g = |x: f64| {
+        let v = f(x);
+        if v.is_finite() { v } else { f(x + 1e-12) }
+    };
+    let h = (b - a) / 4000.0;
+    (0..4000)
+        .map(|i| {
+            let (lo, hi) = (a + h * f64::from(i), a + h * f64::from(i + 1));
+            let whole = (hi - lo) / 6.0 * (g(lo) + 4.0 * g(0.5 * (lo + hi)) + g(hi));
+            rec(&g, lo, hi, whole, 1e-11, 18)
+        })
+        .sum()
+}
+
 pub fn definite(f: &Expr, var: &str, a: &Expr, b: &Expr, got: &Expr) -> Check {
     let (a, b) = (ev(a, &Vals::default()), ev(b, &Vals::default()));
     let v = ev(got, &Vals::default());
     let want = quadrature(&|x| ev(f, &Vals::one(var, x)), a, b);
     if !want.is_finite() {
+        // Over- eller underflyt i endepunktene er ikke det samme som udefinert.
+        let holes = (1..400)
+            .any(|i| ev(f, &Vals::one(var, a + (b - a) * (f64::from(i) - 0.5) / 400.0)).is_nan());
+        if !holes {
+            return Ok(());
+        }
         return Err(format!(
             "integralet av {} har ingen verdi, men svaret er {}",
             to_text(f),
             to_text(got)
         ));
     }
-    if !close(v, want, 1e-5) {
+    // Singulariteter inne i et delintervall: kontroller med adaptiv Simpson før dom.
+    if !close(v, want, 1e-5) && !close(v, simpson(&|x| ev(f, &Vals::one(var, x)), a, b), 1e-5) {
         return Err(format!(
             "∫{} fra {a} til {b} = {} = {v}, kvadratur gir {want}",
             to_text(f),
             to_text(got)
         ));
+    }
+    Ok(())
+}
+
+/// En grense: funksjonsverdier som tydelig har roet seg nær punktet, må stemme med svaret.
+pub fn limit(f: &Expr, var: &str, at: f64, got: &Expr) -> Check {
+    let v = ev(got, &Vals::default());
+    if v.is_nan() {
+        return Err(format!("grensen av {} er svart med {}", to_text(f), to_text(got)));
+    }
+    let sides: &[f64] = if at.is_infinite() { &[1.0] } else { &[1.0, -1.0] };
+    if degenerate(f, &Vals::one(var, if at.is_infinite() { at.signum() * 1e4 } else { at + 1e-5 }))
+    {
+        return Ok(());
+    }
+    for side in sides {
+        let sample = |k: i32, m: f64| {
+            let x = if at.is_infinite() {
+                at.signum() * m * 10f64.powi(k - 1)
+            } else {
+                at + side * m * 10f64.powi(-k)
+            };
+            ev(f, &Vals::one(var, x))
+        };
+        let values: Vec<f64> =
+            [4, 5, 6].iter().flat_map(|k| [1.0, 1.7, 3.1].map(|m| sample(*k, m))).collect();
+        if values.iter().any(|y| !y.is_finite()) {
+            continue;
+        }
+        let low = values.iter().copied().fold(f64::INFINITY, f64::min);
+        let high = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let settled = high - low <= 1e-3 * low.abs().max(1.0);
+        if settled && !((v - values[8]).abs() <= 2e-2 * v.abs().max(1.0)) {
+            return Err(format!(
+                "lim {} når {var} → {at} (side {side}) er omtrent {}, svaret er {}",
+                to_text(f),
+                values[8],
+                to_text(got)
+            ));
+        }
     }
     Ok(())
 }

@@ -12,6 +12,8 @@ use num_traits::{One, Signed, ToPrimitive, Zero};
 
 use crate::arith::{self, frac, int};
 
+/// Største koeffisient i et produkt.
+const MAX_COEFFICIENT_BITS: u64 = 3_000_000;
 /// Største heltall det regnes fakultet av.
 const MAX_FACTORIAL: i64 = 1000;
 
@@ -298,6 +300,11 @@ fn mul_depth(factors: Vec<Node>, depth: u8) -> Node {
     }
     if coeff.is_zero() {
         return n(0);
+    }
+    let bits = coeff.numer().bits() + coeff.denom().bits();
+    if bits > MAX_COEFFICIENT_BITS || crate::budget::charge(1 + bits / 4096) {
+        crate::budget::exhaust();
+        return Node::Undefined;
     }
     if infinite {
         // Fortegnet er ukjent: behold produktet slik det er.

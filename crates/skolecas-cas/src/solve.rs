@@ -6,7 +6,7 @@ use num_bigint::BigInt;
 use num_integer::Integer;
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive};
-use skolecas_expr::{BinaryOp, Constant, Expr, RelOp, UnaryOp};
+use skolecas_expr::{BinaryOp, Constant, EmptyEnv, Expr, RelOp, UnaryOp, eval_f64};
 
 use crate::arith;
 use crate::calculus;
@@ -981,18 +981,29 @@ fn sort_roots(list: &mut Vec<Root>) {
     *list = out;
 }
 
+/// Poler og kanter av definisjonsmengden: nullpunktene til betingelsene.
+pub(crate) fn boundaries(conditions: &[Constraint], var: &str) -> Vec<f64> {
+    let mut out = Vec::new();
+    for c in conditions {
+        if let Ok(fun) = Fun::new(c.argument(), var) {
+            out.extend(numeric::roots_global(&|x| fun.at(x)));
+        }
+    }
+    out
+}
+
 /// Søk etter løsninger numerisk når de symbolske metodene ikke strekker til.
 ///
 /// Søket gir bare svar det kan stå for: finner det ingenting, flere røtter enn grensen, eller
 /// tegn til røtter utenfor søkeområdet, meldes likningen som uløst.
-fn search(f: &Node, var: &str) -> Result<Roots> {
+fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<Roots> {
     // Trappefunksjoner har hele intervaller av løsninger, som et søk ikke finner.
     if numeric::has_steps(f) || wild_oscillation(f, var) || f.symbols().iter().any(|s| s != var) {
         return Err(CasError::CannotSolve);
     }
     let fun = Fun::new(f, var).map_err(|_| CasError::CannotSolve)?;
     let at = |x: f64| fun.at(x);
-    let (found, truncated) = numeric::roots_global_counted(&at);
+    let (found, truncated) = numeric::roots_global_around(&at, &boundaries(conditions, var));
     if truncated {
         return unsupported(
             "Likningen har svært mange (kanskje uendelig mange) løsninger. \
@@ -1002,6 +1013,11 @@ fn search(f: &Node, var: &str) -> Result<Roots> {
     let (Some(first), Some(last)) = (found.first(), found.last()) else {
         return Err(CasError::CannotSolve);
     };
+    // Med trigonometriske ledd og røtter langt ute fortsetter det som regel i det uendelige,
+    // og der er prøvepunktene for spredte.
+    if numeric::has_trig(f, var) && first.abs().max(last.abs()) > 40.0 {
+        return Err(CasError::CannotSolve);
+    }
     if numeric::changes_far_out(&at, *first, -1.0) || numeric::changes_far_out(&at, *last, 1.0) {
         return Err(CasError::CannotSolve);
     }
@@ -1131,6 +1147,17 @@ fn admissible(list: Vec<Root>, test: &Test<'_>) -> Option<Vec<Root>> {
     Some(out)
 }
 
+/// Har inndata konstante deler uten reell verdi, som `√(ln ½)`? Forenklingen kan ellers
+/// regne seg tilbake til reelle tall og skjule det.
+pub(crate) fn has_unreal_constant(expr: &Expr) -> bool {
+    let constant = !matches!(expr, Expr::Equation { .. } | Expr::Relation { .. } | Expr::List(_))
+        && expr.free_symbols().is_empty();
+    if constant && eval_f64(expr, &EmptyEnv).is_ok_and(f64::is_nan) {
+        return true;
+    }
+    expr.children().iter().any(|c| has_unreal_constant(c))
+}
+
 /// Er `var` bare brukt i summer, produkter og heltallspotenser?
 fn rational_in(f: &Node, var: &str) -> bool {
     match f {
@@ -1143,7 +1170,7 @@ fn rational_in(f: &Node, var: &str) -> bool {
 }
 
 /// Har uttrykket en verdi som ikke er et reelt tall?
-fn is_unreal(value: &Node) -> bool {
+pub(crate) fn is_unreal(value: &Node) -> bool {
     if value.any(&|x| *x == Node::Const(Cn::I)) {
         return true;
     }
@@ -1157,7 +1184,8 @@ fn complex_input<T>() -> Result<T> {
 /// Løs likningen `expr` (eller `expr = 0`) med hensyn på `var`.
 pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> {
     let f = convert::difference(expr)?;
-    if domain == Domain::Real && f.any(&|x| *x == Node::Const(Cn::I)) {
+    if domain == Domain::Real && (f.any(&|x| *x == Node::Const(Cn::I)) || has_unreal_constant(expr))
+    {
         return complex_input();
     }
     if domain == Domain::Complex && !rational_in(&f, var) {
@@ -1179,15 +1207,17 @@ pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> 
     let (mut roots, searched) = match zeros(&prepared, var, domain, 0) {
         Ok(r) => (r, false),
         // Et numerisk søk finner bare reelle røtter.
-        Err(CasError::CannotSolve | CasError::TooLarge) if domain == Domain::Real => {
-            (search(&f, var)?, true)
+        Err(CasError::CannotSolve | CasError::TooLarge)
+            if domain == Domain::Real && !crate::budget::exhausted() =>
+        {
+            (search(&f, var, &conditions)?, true)
         }
         Err(other) => return Err(other),
     };
     roots.list = match admissible(roots.list, &test) {
         Some(list) => list,
         None if !searched => {
-            admissible(search(&f, var)?.list, &test).ok_or(CasError::CannotSolve)?
+            admissible(search(&f, var, &conditions)?.list, &test).ok_or(CasError::CannotSolve)?
         }
         None => return Err(CasError::CannotSolve),
     };
@@ -1502,7 +1532,9 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
     }
     let vars = if vars.is_empty() { system_variables(equations) } else { vars.to_vec() };
     let differences = equations.iter().map(convert::difference).collect::<Result<Vec<_>>>()?;
-    if differences.iter().any(|d| d.any(&|x| *x == Node::Const(Cn::I))) {
+    if differences.iter().any(|d| d.any(&|x| *x == Node::Const(Cn::I)))
+        || equations.iter().any(has_unreal_constant)
+    {
         return complex_input();
     }
     let numerators = differences.iter().map(numerator).collect::<Result<Vec<_>>>()?;
@@ -1638,7 +1670,7 @@ pub(crate) fn numeric_near(expr: &Expr, var: &str, start: f64) -> Result<Vec<Sol
 
 /// Newtons metode for et kvadratisk system fra flere startpunkter.
 pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution>> {
-    use skolecas_expr::{Env, eval_f64};
+    use skolecas_expr::Env;
     let vars = if vars.is_empty() { system_variables(equations) } else { vars.to_vec() };
     let n = vars.len();
     if n != equations.len() || n > 3 {

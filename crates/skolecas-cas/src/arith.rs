@@ -186,6 +186,9 @@ fn rho(n: &BigInt) -> Option<BigInt> {
                 product = product * (&x - &y).abs() % n;
             }
             steps += 64;
+            if crate::budget::charge(256) {
+                return None;
+            }
             let g = product.gcd(n);
             if g.is_one() {
                 if steps > RHO_STEPS {

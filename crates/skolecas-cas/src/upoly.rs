@@ -10,6 +10,14 @@ use crate::arith;
 const MAX_KRONECKER_TRIES: usize = 20_000;
 
 /// Koeffisienter fra grad 0, uten nuller på slutten.
+/// Anslått arbeid for en operasjon mellom alle koeffisientene i to polynomer.
+fn cost(a: &[BigRational], b: &[BigRational]) -> u64 {
+    let words = |c: &[BigRational]| {
+        c.iter().map(|k| k.numer().bits().max(k.denom().bits())).max().unwrap_or(0) / 64 + 1
+    };
+    (a.len() as u64 * b.len() as u64).saturating_mul(words(a) * words(b))
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct UPoly(pub Vec<BigRational>);
 
@@ -67,6 +75,9 @@ impl UPoly {
             return UPoly(Vec::new());
         }
         let mut out = vec![BigRational::zero(); self.0.len() + o.0.len() - 1];
+        if crate::budget::charge(cost(&self.0, &o.0)) {
+            return UPoly(Vec::new());
+        }
         for (i, a) in self.0.iter().enumerate() {
             for (j, b) in o.0.iter().enumerate() {
                 out[i + j] += a * b;
@@ -82,6 +93,9 @@ impl UPoly {
             return (UPoly(Vec::new()), self.clone());
         }
         let lead = d.lead();
+        if crate::budget::charge(cost(&r, &d.0)) {
+            return (UPoly(Vec::new()), self.clone());
+        }
         let mut q = vec![BigRational::zero(); self.0.len() - d.0.len() + 1];
         for i in (0..q.len()).rev() {
             let c = &r[i + d.degree()] / &lead;
@@ -128,6 +142,9 @@ impl UPoly {
         let mut a = self.primitive().1;
         let mut b = o.primitive().1;
         while !b.is_zero() {
+            if crate::budget::exhausted() {
+                return UPoly::from_ints(&[1]);
+            }
             let r = a.divrem(&b).1.primitive().1;
             a = b;
             b = r;
@@ -147,7 +164,7 @@ impl UPoly {
         let Some(mut b) = p.exact_div(&a) else { return vec![(p, 1)] };
         let Some(mut c) = d.exact_div(&a) else { return vec![(p, 1)] };
         let mut i = 1;
-        while b.degree() > 0 {
+        while b.degree() > 0 && !crate::budget::exhausted() {
             let dd = c.sub(&b.derivative());
             a = if dd.is_zero() { b.primitive().1 } else { b.gcd(&dd) };
             if a.degree() > 0 {
@@ -201,6 +218,9 @@ impl UPoly {
         }
         for t in &tops {
             for b in &bottoms {
+                if crate::budget::charge(q.0.len() as u64 * 4) {
+                    return roots;
+                }
                 for sign in [1i64, -1] {
                     let r = BigRational::new(t * sign, b.clone());
                     if q.eval(&r).is_zero() && !roots.contains(&r) {
@@ -225,6 +245,9 @@ impl UPoly {
         for a in &leads {
             for c in &zeros {
                 for d in &ones {
+                    if crate::budget::charge(p.0.len() as u64 * 8) {
+                        return None;
+                    }
                     for (sc, sd) in [(1i64, 1i64), (1, -1), (-1, 1), (-1, -1)] {
                         let c = c * sc;
                         let b = d * sd - a - &c;

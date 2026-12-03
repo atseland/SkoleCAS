@@ -109,7 +109,13 @@ fn compare(op: RelOp, l: f64, r: f64) -> bool {
 }
 
 /// Returnerer `true` når delepunktene måtte søkes numerisk.
-fn collect(points: &mut Vec<Critical>, f: &Node, var: &str, zero: bool) -> Result<bool> {
+fn collect(
+    points: &mut Vec<Critical>,
+    f: &Node,
+    var: &str,
+    zero: bool,
+    special: &[f64],
+) -> Result<bool> {
     let mut searched = false;
     let roots = match solve::zeros(&solve::prepare(f, var), var, Domain::Real, 0) {
         Ok(r) => r.list,
@@ -117,7 +123,7 @@ fn collect(points: &mut Vec<Critical>, f: &Node, var: &str, zero: bool) -> Resul
             searched = true;
             let fun = Fun::new(f, var)?;
             let at = |x: f64| fun.at(x);
-            let (found, truncated) = numeric::roots_global_counted(&at);
+            let (found, truncated) = numeric::roots_global_around(&at, special);
             // Med uendelig mange fortegnsskifter blir svaret ufullstendig.
             if truncated || found.len() >= numeric::MAX_ROOTS {
                 return unsupported("Ulikheten har for mange løsningsintervaller.");
@@ -126,6 +132,9 @@ fn collect(points: &mut Vec<Critical>, f: &Node, var: &str, zero: bool) -> Resul
             let (Some(first), Some(last)) = (found.first(), found.last()) else {
                 return Err(CasError::CannotSolve);
             };
+            if numeric::has_trig(f, var) && first.abs().max(last.abs()) > 40.0 {
+                return Err(CasError::CannotSolve);
+            }
             if numeric::changes_far_out(&at, *first, -1.0)
                 || numeric::changes_far_out(&at, *last, 1.0)
             {
@@ -152,7 +161,14 @@ fn collect(points: &mut Vec<Critical>, f: &Node, var: &str, zero: bool) -> Resul
 
 /// Sannhetsverdien i det åpne intervallet `(a, b)` uten delepunkter, etterprøvd i flere punkter.
 /// Uenighet betyr at et delepunkt mangler eller at avrunding avgjør, og da gir vi opp.
-fn between(op: RelOp, l: &Fun, r: &Fun, a: Option<f64>, b: Option<f64>) -> Result<bool> {
+fn between(
+    op: RelOp,
+    l: &Fun,
+    r: &Fun,
+    domain: &[(Fun, &Constraint)],
+    a: Option<f64>,
+    b: Option<f64>,
+) -> Result<bool> {
     let samples: Vec<f64> = match (a, b) {
         (None, None) => vec![0.3217, -0.8, -7.3, 4.9, -63.0, 71.0],
         (None, Some(b)) => {
@@ -161,16 +177,26 @@ fn between(op: RelOp, l: &Fun, r: &Fun, a: Option<f64>, b: Option<f64>) -> Resul
         (Some(a), None) => {
             [1.0 + a.abs() * 1e-3, 1e-3, 0.37, 7.7, 53.0].iter().map(|d| a + d).collect()
         }
-        (Some(a), Some(b)) => {
-            [0.4871, 0.02, 0.23, 0.77, 0.98].iter().map(|t| a + (b - a) * t).collect()
-        }
+        (Some(a), Some(b)) => [0.4871, 1e-5, 0.002, 0.02, 0.23, 0.77, 0.98, 0.998, 0.99999]
+            .iter()
+            .map(|t| a + (b - a) * t)
+            .collect(),
     };
     let mut verdict = None;
     let mut equal = false;
     let mut undefined = 0;
     for x in &samples {
         let (p, q) = (l.at(*x), r.at(*x));
-        if p.is_nan() || q.is_nan() {
+        // Forenklingen kan ha utvidet definisjonsmengden (`e^(ln u)` blir `u`).
+        let outside = domain.iter().any(|(g, c)| {
+            let v = g.at(*x);
+            match c {
+                Constraint::NonZero(_) => v == 0.0,
+                Constraint::Positive(_) => !(v > 0.0),
+                Constraint::NonNegative(_) => !(v >= 0.0),
+            }
+        });
+        if outside || p.is_nan() || q.is_nan() {
             undefined += 1;
             continue;
         }
@@ -201,7 +227,9 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     }
     let mut conditions = Vec::new();
     solve::constraints(expr, var, &mut conditions);
-    if difference.any(&|x| *x == Node::Const(crate::node::Cn::I)) {
+    if difference.any(&|x| *x == Node::Const(crate::node::Cn::I))
+        || solve::has_unreal_constant(expr)
+    {
         return unsupported("Ulikheter med komplekse tall gir ikke mening.");
     }
     if numeric::has_steps(&difference) {
@@ -209,23 +237,28 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     }
     let mut points = Vec::new();
     if difference.depends_on(var) {
-        collect(&mut points, &difference, var, true)?;
+        let special = solve::boundaries(&conditions, var);
+        collect(&mut points, &difference, var, true, &special)?;
         let denominator = crate::factor::denominator(&difference)?;
         if denominator.depends_on(var) {
-            collect(&mut points, &denominator, var, false)?;
+            collect(&mut points, &denominator, var, false, &[])?;
         }
     }
     for c in &conditions {
-        collect(&mut points, c.argument(), var, false)?;
+        collect(&mut points, c.argument(), var, false, &[])?;
     }
     points.sort_by(|a, b| a.value.total_cmp(&b.value));
     let l = Fun::new(&left, var)?;
     let r = Fun::new(&right, var)?;
+    let domain = conditions
+        .iter()
+        .map(|c| Ok((Fun::new(c.argument(), var)?, c)))
+        .collect::<Result<Vec<_>>>()?;
     // Annenhver gang et åpent intervall og et punkt.
     let mut truth = Vec::with_capacity(points.len() * 2 + 1);
     for i in 0..=points.len() {
         let low = i.checked_sub(1).map(|j| points[j].value);
-        truth.push(between(op, &l, &r, low, points.get(i).map(|p| p.value))?);
+        truth.push(between(op, &l, &r, &domain, low, points.get(i).map(|p| p.value))?);
         let Some(p) = points.get(i) else { break };
         let defined = conditions.iter().all(|c| holds(c, var, p));
         let value = if !defined {
