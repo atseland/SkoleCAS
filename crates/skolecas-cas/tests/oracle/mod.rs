@@ -1059,19 +1059,26 @@ pub fn inflections(f: &Expr, got: &[Expr], a: f64, b: f64) -> Check {
     }
     let n = ((b - a) * 50.0) as usize;
     let step = (b - a) / n as f64;
+    // Forrige punkt med tydelig krumning; svake verdier tett på vendepunktet hoppes over.
+    let mut previous: Option<(f64, f64)> = None;
     for i in 1..n {
         let x = a + step * i as f64 + 0.000_317;
-        let (p, q) = (bend(x), bend(x + step));
-        if p * q < 0.0
-            && p.abs() > 1e-2
-            && q.abs() > 1e-2
-            && p.abs() < 1e3
-            && q.abs() < 1e3
-            && tame(&at, x)
-            && !found.iter().any(|v| (v - x).abs() <= 3.0 * step)
+        let q = bend(x);
+        if q.is_nan() || q.abs() >= 1e3 || !tame(&at, x) {
+            previous = None;
+            continue;
+        }
+        if q.abs() <= 1e-2 {
+            continue;
+        }
+        if let Some((w, p)) = previous
+            && p * q < 0.0
+            && x - w <= 3.5 * step
+            && !found.iter().any(|v| *v >= w - step && *v <= x + step)
         {
             return Err(format!("{}: mangler vendepunkt nær {x} (fant {found:?})", to_text(f)));
         }
+        previous = Some((x, q));
     }
     Ok(())
 }

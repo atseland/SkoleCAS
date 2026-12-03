@@ -150,3 +150,28 @@ fn wrong_systems_are_rejected() {
     assert!(check(&["x/y = 1", "x + y = 0"], &[("0", "0")]).is_err(), "hull");
     assert!(check(&["x y = 6", "x + y = 5"], &[("2", "3")]).is_err(), "mangler (3, 2)");
 }
+
+#[test]
+fn wrong_analysis_is_rejected() {
+    let list = |items: &[&str]| -> Vec<Expr> { items.iter().map(|s| p(s)).collect() };
+    let cubic = p("x^3 - 3x");
+    let extrema = |got: &[&str]| oracle::extrema(&cubic, &list(got), -3.0, 3.0);
+    assert!(extrema(&["(-1, 2)", "(1, -2)"]).is_ok());
+    assert!(extrema(&["(-1, 2)"]).is_err(), "manglende punkt");
+    assert!(extrema(&["(-1, 2)", "(1, -2)", "(0, 0)"]).is_err(), "ikke et ekstremalpunkt");
+    assert!(extrema(&["(-1, 2)", "(1, 5)"]).is_err(), "gal funksjonsverdi");
+    let inflections = |got: &[&str]| oracle::inflections(&cubic, &list(got), -3.0, 3.0);
+    assert!(inflections(&["(0, 0)"]).is_ok());
+    assert!(inflections(&[]).is_err(), "manglende vendepunkt");
+    assert!(inflections(&["(0, 0)", "(1, -2)"]).is_err(), "ikke et vendepunkt");
+    let square = p("x^2 - 4");
+    let zeros = |got: &[&str]| oracle::zeros(&square, &list(got), -5.0, 5.0);
+    assert!(zeros(&["x = -2", "x = 2"]).is_ok());
+    assert!(zeros(&["x = 2"]).is_err(), "manglende nullpunkt");
+    assert!(zeros(&["x = -2", "x = 2", "x = 0"]).is_err(), "ikke et nullpunkt");
+    let tangent = |line: &str| oracle::tangent(&p("x^2"), 1.0, &p(line));
+    assert!(tangent("y = 2x - 1").is_ok());
+    assert!(tangent("y = 3x - 2").is_err(), "gal stigning");
+    assert!(tangent("y = 2x").is_err(), "går ikke gjennom punktet");
+    assert!(oracle::tangent(&p("ln(x)"), -1.0, &p("y = -x")).is_err(), "udefinert punkt");
+}

@@ -10,6 +10,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Løs(sin(x)/x = 0)`, `Løs(sin(5x)/sin(x) = 0)`, `Løs(sin(6x)/cos(x) = 0)` | Periodisk løsningsfamilie med unntak kan ikke skrives som ett uttrykk. |
 | `Løs(tan(x) = 2sin(x))` og andre trigonometriske likninger uten kjent metode | Uendelig mange løsninger; en liste med de 20 nærmeste ville sett komplett ut. |
 | `NLøs(sin(x) = 0)` uten intervall | Samme grunn. Bruk `NLøs(likning, x, a, b)`. |
+| `NLøs(x^2 = -1)`, `Nullpunkt(e^x - 2x)` og andre uten løsning som bare kan søkes numerisk | Et søk som ikke finner noe, beviser ikke at det ikke finnes løsninger. |
 | `Løs(sin(1/x) = 0)` | Løsningene hoper seg opp mot 0. |
 | Trigonometriske ulikheter (`sin(x) > 0`) | Ikke støttet ennå. |
 | Ulikheter med `floor`, `ceil`, `round`, `sign`, `mod`, `If` | Løsningsmengden har sprang som ikke finnes av fortegnsskjemaet. |
@@ -21,7 +22,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Grense(x sin(x), inf)`, `Grense(sin(2πx), inf)` | Ingen grense. |
 | `Grense((cos x)^(1/x^2), 0)` (sann verdi `e^(-1/2)`) | Utslokning i flyttall; symbolsk metode for `1^∞` mangler. |
 | `Grense((2^x + 3^x)^(1/x), inf)` (sann verdi 3) | Overløp før verdiene har stabilisert seg. |
-| Sakte konvergerende grenser og sakte divergens (`ln(ln x)` uten kjent regel) | Det numeriske anslaget krever tydelig konvergens. |
+| Sakte konvergerende grenser og sakte divergens som ingen symbolsk regel dekker | Det numeriske anslaget krever tydelig konvergens. |
 | Faktorisering av heltall over 200 biter, eller med to svært store primfaktorer | Et sammensatt tall skal aldri vises som primfaktor. |
 | `Numerisk(1 - cos(10^-9))` | Leddene nuller ut hverandre; bare uttrykk med tall, røtter, π og e regnes med høy presisjon. |
 | `Numerisk(10^400)`, `Numerisk(1/10^400)` | Utenfor flyttallenes område. |

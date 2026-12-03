@@ -320,7 +320,6 @@ const MUST_REFUSE: &[&str] = &[
     "Numerisk(1/10^400)",
     // Ressursvakter.
     "Utvid((x + y + z + w)^100)",
-    "Forenkle(((x + y + z)^12 - 1)/((x - y + z)^11 + 2))",
 ];
 
 fn command(text: &str) -> skolecas_cas::Result<Expr> {
@@ -447,6 +446,11 @@ fn exactness_and_equality() {
     assert!(!same("10^20", "10^20 + 1"));
     assert!(!same("1/10^15", "0"));
     assert!(!same("x + 1/10^20", "x"));
+    assert!(!same("x + 1/10^70", "x"));
+    assert!(!same("10^80", "10^80 + 1"));
+    assert!(!same("10^200", "10^200 + 1"));
+    assert!(!same("x + sqrt(2)/10^70", "x"));
+    assert!(same("sqrt(8) x", "2 sqrt(2) x"));
     assert!(same("0.1 + 0.2", "3/10"));
     assert!(same("(x + 1)^2", "x^2 + 2x + 1"));
     assert!(same("ln(x^2)", "2 ln(abs(x))"));
@@ -459,7 +463,7 @@ fn exactness_and_equality() {
 /// Fiendtlige inndata skal gi svar eller feilmelding, på en liten stakk og uten å henge.
 #[test]
 fn hostile_sizes() {
-    let jobs: [&str; 13] = [
+    let jobs: [&str; 14] = [
         "Forenkle(2^(10^9))",
         "Forenkle(10^10^10)",
         "Forenkle(((2^10000)^10000)^10000)",
@@ -468,6 +472,8 @@ fn hostile_sizes() {
         "Faktoriser(10^60 + 1)",
         "Løs(x^100000 = 1)",
         "Løs((x + 1)^100 = 2)",
+        // Svaret eller en feilmelding, avhengig av hvor rask maskinen er.
+        "Forenkle(((x + y + z)^12 - 1)/((x - y + z)^11 + 2))",
         "Løs(x^123456789012 = 2)",
         "Deriver(x^x^x^x, x, 8)",
         "Integral(x^100000 e^x, x)",

@@ -368,13 +368,24 @@ fn equal_algebraic(p: &Node, q: &Node) -> Result<bool> {
             a = a.subs(name, &value);
             b = b.subs(name, &value);
         }
+        // Rene brøktall sammenliknes helt eksakt.
+        if let (Some(x), Some(y)) = (a.as_num(), b.as_num()) {
+            if x != y {
+                return Ok(false);
+            }
+            checked += 1;
+            if checked == 6 || names.is_empty() {
+                return Ok(true);
+            }
+            continue;
+        }
         // Udefinerte punkter (divisjon med null, rot av negativt) hoppes over.
         let (Some(x), Some(y)) = (precise::evaluate(&a), precise::evaluate(&b)) else {
             continue;
         };
         let one = BigRational::from_integer(1.into());
         let scale = x.abs().max(y.abs()).max(one);
-        let tolerance = scale / BigRational::from_integer(BigInt::from(1) << 200);
+        let tolerance = scale / BigRational::from_integer(BigInt::from(1) << 300);
         if (x - y).abs() > tolerance {
             return Ok(false);
         }
