@@ -2,7 +2,9 @@
 
 mod dist;
 mod func;
+mod implicit;
 mod integrate;
+mod regression;
 mod sample;
 mod solve;
 mod special;
@@ -13,7 +15,12 @@ pub use dist::{
     Binomial, ChiSquared, Continuous, Discrete, Exponential, Hypergeometric, Normal, Poisson,
     StudentT, Uniform,
 };
+pub use implicit::implicit_curve;
 pub use integrate::{Integral, area_between, integrate};
+pub use regression::{
+    Curve, Fit, Polynomial, RegressionError, exponential_regression, linear_regression,
+    logarithmic_regression, logistic_regression, polynomial_regression, power_regression,
+};
 pub use sample::{Polyline, sample_function, sample_parametric, sample_polar};
 pub use solve::{Kind, derivative, extrema, intersections, roots};
 pub use special::{erf, erfc};
