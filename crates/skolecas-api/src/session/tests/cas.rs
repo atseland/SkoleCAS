@@ -201,3 +201,19 @@ fn calculator_is_exact_with_decimals_beside() {
     }
     assert!(!s.document_state().dirty);
 }
+
+#[test]
+fn measurements_inside_definitions_reach_rows_and_calculator() {
+    let mut s = session();
+    let a = ok(&mut s, "A = (3, 4)");
+    ok(&mut s, "f(x) = x(A)*x");
+    ok(&mut s, "k = y(A) + 1");
+    assert_eq!(next(&mut s, "f(2)", CasMode::Exact), "6");
+    assert_eq!(next(&mut s, "f", CasMode::Derivative), "3");
+    assert_eq!(next(&mut s, "k + f(1)", CasMode::Exact), "8");
+    assert_eq!(calc(&s, "f(2) + k", false, &[]).exact.text, "11");
+    let d = ok(&mut s, "Derivative(f)");
+    assert_eq!(d.exact_value.unwrap().text, "3");
+    assert!(s.move_point(a.id, 5.0, 4.0, 0.01, None));
+    assert_eq!(outputs(&s), ["10", "5", "10"]);
+}

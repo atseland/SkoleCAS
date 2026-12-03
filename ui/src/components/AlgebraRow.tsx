@@ -94,7 +94,11 @@ export default function AlgebraRow(props: {
     const value = o.exact ? o.exactValue : o.decimalValue;
     if (!value) return value;
     // Likninger og løsninger står etter en pil, så det ikke blir to likhetstegn.
-    const sign = value.text.includes("=") ? "\\rightarrow" : o.exact ? "=" : "\\approx";
+    // Er desimalformen den samme som den eksakte, er ingenting tilnærmet.
+    const exact = o.exact || o.exactValue?.text === value.text;
+    // Løsninger og likninger fra CAS står etter en pil, så det ikke blir to likhetstegn.
+    const arrow = o.exactValue !== null && value.text.includes("=");
+    const sign = arrow ? "\\rightarrow" : exact ? "=" : "\\approx";
     return { sign, value };
   };
 

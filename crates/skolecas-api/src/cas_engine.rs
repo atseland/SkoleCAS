@@ -7,7 +7,7 @@ use skolecas_expr::{Expr, to_latex, to_text};
 use skolecas_geo::symbolic::{self, Binding, Lookup};
 use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
 
-use crate::{Cas, CasMode, Definition, Definitions, ValueDto};
+use crate::{Cas, CasMode, Definition, Definitions, ValueDto, cas_rows};
 
 /// Gjeldende siffer i numeriske svar.
 const DIGITS: u8 = 10;
@@ -123,13 +123,15 @@ impl Cas for SymbolicCas {
 /// Definisjonene i dokumentet, slik CAS-radene og kalkulatoren ser dem.
 pub(crate) fn definitions(c: &Construction) -> Definitions {
     let lookup = symbolic::lookup(c);
+    // Målefunksjoner inne i definisjonene regnes ut her; motoren kjenner ikke objektene.
+    let measured = |e: &Expr| cas_rows::measured(e, c, &Definitions::new());
     c.objects()
         .filter_map(|o| {
             let definition = match lookup.binding(&o.name)? {
                 Binding::Function { params, body } => {
-                    Definition { params: Some(params), value: body }
+                    Definition { params: Some(params), value: measured(&body) }
                 }
-                Binding::Value(value) => Definition { params: None, value },
+                Binding::Value(value) => Definition { params: None, value: measured(&value) },
                 Binding::Unusable => return None,
             };
             Some((o.name.clone(), definition))

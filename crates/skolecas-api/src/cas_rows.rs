@@ -255,7 +255,7 @@ impl Outcome {
 
 /// Målefunksjoner (`x(A)`, `Distance(A, B)`) regnes ut mot konstruksjonen før motoren får se
 /// uttrykket.
-fn measured(expr: &Expr, c: &Construction, definitions: &Definitions) -> Expr {
+pub(crate) fn measured(expr: &Expr, c: &Construction, definitions: &Definitions) -> Expr {
     rewrite(expr, &|e| {
         let Expr::Call { name, args } = e else { return None };
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some());
