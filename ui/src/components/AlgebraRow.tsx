@@ -53,7 +53,7 @@ export default function AlgebraRow(props: {
 
   const toggle = () => void change(api.updateObject(object().id, { visible: !object().visible }));
   // --- dynamics ---
-  const traceable = () => !["number", "text"].includes(object().kind);
+  const traceable = () => !["number", "text", "matrix"].includes(object().kind);
   const toggleTrace = () => void change(prefsApi.setProps([object().id], { trace: !object().trace }));
   const duplicate = () => void change(api.duplicateObject(object().id));
   function remove() {
