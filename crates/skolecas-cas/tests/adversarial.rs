@@ -257,3 +257,196 @@ fn transforms() {
     }
     report.finish();
 }
+
+/// Kommandoer med fasit: hvert tilfelle ga tidligere et galt eller ufullstendig svar.
+const REGRESSIONS: &[(&str, &str)] = &[
+    // Systemer med rot og absoluttverdi ga falske løsninger.
+    ("Løs({y = sqrt(x), y = x - 2})", "{{x = 4, y = 2}}"),
+    ("Løs({y = abs(x), y = 2x + 3})", "{{x = -1, y = 1}}"),
+    // Faktorisering viste sammensatte tall som primtall.
+    ("Faktoriser(1000003*1000033)", "1000003*1000033"),
+    ("Faktoriser(10002200057)", "100003*100019"),
+    // Trigonometriske likninger ga en avkortet liste som om den var komplett.
+    ("Løs(sin(x) + cos(x) = 1)", "{x = 2*π*n, x = 2*π*n + π/2}"),
+    ("Løs(sin(2x) = cos(x))", "{x = 2*π*n + π/6, x = π*n + π/2, x = 2*π*n + 5*π/6}"),
+    // Nøstede substitusjoner blandet variablene.
+    ("Integral(cos(sin(10x))*10cos(10x), x)", "sin(sin(10*x))"),
+    // Grenser: ∞^0, utenfor definisjonsmengden.
+    ("Grense(x^(1/x), inf)", "1"),
+    // Utslokning i desimaltall.
+    ("Numerisk(10000000 - 3*sqrt(11111111111111))", "0.00000005"),
+    // Knekkpunkter manglet.
+    ("Ekstremalpunkt(abs(x - 2))", "{(2, 0)}"),
+    ("Vendepunkt(cbrt(x))", "{(0, 0)}"),
+    // Smal topp i et bredt intervall ga 0.
+    ("Integral(e^(-x^2), 0, 10^9)", "0.886226925453"),
+];
+
+/// Kall som skal feile med melding i stedet for å svare galt.
+const MUST_REFUSE: &[&str] = &[
+    "Løs(x = sqrt(-4))",
+    "Løs((sqrt(ln(1/2)))^2 = ln(x + 5))",
+    "Løs((-2)^x = -9)",
+    "Løs(sqrt(x) = a)",
+    "Løs(abs(x) = a)",
+    "Løs(sqrt(x + a) = x)",
+    "Løs(sin(x)/x = 0)",
+    "Løs(sin(5x)/sin(x) = 0)",
+    "Løs(floor(x) > 2)",
+    "KLøs(e^x = -1)",
+    "NLøs(sin(x) = 0)",
+    "Grense(sin(2 pi x), inf)",
+    "Grense(x sin(x), inf)",
+    "Grense(sqrt(x - 1), 0)",
+    "Grense(ln(x), -1)",
+    "Integral((sqrt(x) x)^4, -2, 0)",
+    "Integral(e^(ln(x)), -1, 0)",
+    "Tangent(-1, ln(x))",
+    "Numerisk(1 - cos(10^(-9)))",
+    "Numerisk(10^400)",
+    "Numerisk(1/10^400)",
+    // Ressursvakter.
+    "Utvid((x + y + z + w)^100)",
+    "Forenkle(((x + y + z)^12 - 1)/((x - y + z)^11 + 2))",
+    "Løs((x + 1)^100 = 2)",
+];
+
+fn command(text: &str) -> skolecas_cas::Result<Expr> {
+    match p(text) {
+        Expr::Call { name, args } => {
+            skolecas_cas::eval_command(&name, &args, skolecas_cas::Mode::Exact)
+        }
+        other => panic!("{text}: {other:?}"),
+    }
+}
+
+#[test]
+fn regressions() {
+    let mut report = Report::new("regresjoner");
+    for (input, want) in REGRESSIONS {
+        report.run(input, move || match command(input) {
+            Ok(got) if to_text(&got) == *want => Ok(None),
+            Ok(got) => Err(format!("fikk {}, ventet {want}", to_text(&got))),
+            Err(e) => Err(e.to_string()),
+        });
+    }
+    for input in MUST_REFUSE {
+        report.run(input, move || match command(input) {
+            Ok(got) => Err(format!("skulle gitt feilmelding, fikk {}", to_text(&got))),
+            Err(_) => Ok(None),
+        });
+    }
+    report.finish();
+}
+
+/// Antiderivert, ulikheter og røtter som tidligere var gale.
+#[test]
+fn regression_oracle() {
+    let mut report = Report::new("regresjoner mot fasit");
+    for s in ["cos(sin(10x))", "ln(ln(-x))", "ln(x/(x*x))", "ln(sin(x/2))", "(ln((1/2)/x))^4"] {
+        report.run(s, move || {
+            let e = p(s);
+            judged(skolecas_cas::integrate(&e, "x"), |g| oracle::is_derivative(&g, &e, "x"))
+        });
+    }
+    for s in [
+        "e^(ln(7/x)) <= -2",
+        "(sqrt(x + 7))^2 < 3",
+        "1/x + 0 ln(x) >= 5x + 3",
+        "(4x - 4)^2 + 3 ln(x) >= 1",
+        "ln(5 - x^2) + 2x^2 > 0",
+        "e^((x^2)^(1/3)) >= 5x + 1",
+        "asin(x) > 0",
+        "(x - 30)(x - 31)(x - 32)(x - 33)(x - 34) > 1",
+    ] {
+        report.run(s, move || {
+            let e = p(s);
+            judged(skolecas_cas::solve(&e, &["x".into()]), |v| oracle::inequality(&e, "x", &v))
+        });
+    }
+    for s in [
+        "ln(x) = 6x - 5",
+        "ln(x + abs(x)) = 5x - 4",
+        "ln(x) - 4 sqrt(x) = -6",
+        "ln((1/2 + x) cos(x)) + 6 abs(x) = 0",
+        "1/(x - 4) + 6 e^x = 0",
+        "1/(x^2 - 2x - 6) - 5 e^x = 0",
+        "sin(x)^2 = cos(x)",
+        "2cos(x)^2 + 3sin(x) = 3",
+        "sin(x) + sqrt(3) cos(x) = 1",
+        "3 sin(2x) + 4 cos(2x) = 2",
+        "cos(2x) + sin(x) = 0",
+        "ln(x) + ln(x - 2) = ln(a)",
+    ] {
+        report.run(s, move || {
+            let e = p(s);
+            judged(skolecas_cas::solve(&e, &["x".into()]), |v| oracle::equation(&e, "x", &v))
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn exactness_and_equality() {
+    let same = |a: &str, b: &str| skolecas_cas::is_equal(&p(a), &p(b)).unwrap();
+    assert!(!same("10^20", "10^20 + 1"));
+    assert!(!same("1/10^15", "0"));
+    assert!(!same("x + 1/10^20", "x"));
+    assert!(same("0.1 + 0.2", "3/10"));
+    assert!(same("(x + 1)^2", "x^2 + 2x + 1"));
+    assert!(same("ln(x^2)", "2 ln(abs(x))"));
+    assert_eq!(to_text(&skolecas_cas::simplify(&p("0.1 + 0.2")).unwrap()), "3/10");
+}
+
+/// Fiendtlige inndata skal gi svar eller feilmelding, på en liten stakk og uten å henge.
+#[test]
+fn hostile_sizes() {
+    let jobs: [&str; 12] = [
+        "Forenkle(2^(10^9))",
+        "Forenkle(10^10^10)",
+        "Forenkle(((2^10000)^10000)^10000)",
+        "Utvid((x + 1)^100000)",
+        "Faktoriser(x^100000 - 1)",
+        "Faktoriser(10^60 + 1)",
+        "Løs(x^100000 = 1)",
+        "Løs(x^123456789012 = 2)",
+        "Deriver(x^x^x^x, x, 8)",
+        "Integral(x^100000 e^x, x)",
+        "Grense(x^100000/e^x, x, inf)",
+        "NLøs(sin(x^3) = 0, x, 0, 1000000)",
+    ];
+    let mut report = Report::new("ressursbruk");
+    for input in jobs {
+        report.run(input, move || match command(input) {
+            Ok(_) => Ok(None),
+            Err(e) => Ok(Some(e.to_string())),
+        });
+    }
+    // Lange summer og dype nøstinger fra tolken.
+    let long = vec!["x"; 480].join(" + x^2 + ");
+    let nested = format!("{}x{}", "sin(".repeat(45), ")".repeat(45));
+    for input in [long, nested] {
+        report.run("dypt uttrykk", move || {
+            let Ok(e) = skolecas_expr::parse(&input) else { return Ok(None) };
+            let _ = skolecas_cas::simplify(&e);
+            let _ = skolecas_cas::derivative(&e, "x", 1);
+            let _ = skolecas_cas::solve(&e, &["x".into()]);
+            Ok(None)
+        });
+    }
+    report.finish();
+}
+
+/// Trær dypere enn tolken lager avvises før de når de rekursive delene av motoren.
+#[test]
+fn too_deep_is_refused() {
+    let mut deep = Expr::symbol("x");
+    for _ in 0..5000 {
+        deep = Expr::call("sin", vec![deep]);
+    }
+    assert_eq!(skolecas_cas::simplify(&deep), Err(skolecas_cas::CasError::TooLarge));
+    assert!(skolecas_cas::solve(&deep, &[]).is_err());
+    assert!(skolecas_cas::derivative(&deep, "x", 1).is_err());
+    // Selve `Expr` frigjøres rekursivt.
+    std::mem::forget(deep);
+}

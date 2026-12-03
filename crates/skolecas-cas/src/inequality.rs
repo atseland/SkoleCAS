@@ -192,8 +192,8 @@ fn between(
             let v = g.at(*x);
             match c {
                 Constraint::NonZero(_) => v == 0.0,
-                Constraint::Positive(_) => !(v > 0.0),
-                Constraint::NonNegative(_) => !(v >= 0.0),
+                Constraint::Positive(_) => v.is_nan() || v <= 0.0,
+                Constraint::NonNegative(_) => v.is_nan() || v < 0.0,
             }
         });
         if outside || p.is_nan() || q.is_nan() {

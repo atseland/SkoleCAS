@@ -630,7 +630,7 @@ fn newton_system(equations: &[(Expr, Expr)], names: &[String]) -> Vec<Vec<f64>> 
             let mut ok = true;
             for c in 0..n {
                 let p = (c..n).max_by(|a, b| m[*a][c].abs().total_cmp(&m[*b][c].abs())).unwrap();
-                if !(m[p][c].abs() > 1e-12) {
+                if m[p][c].abs() <= 1e-12 || m[p][c].is_nan() {
                     ok = false;
                     break;
                 }
@@ -868,7 +868,8 @@ pub fn limit(f: &Expr, var: &str, at: f64, got: &Expr) -> Check {
         let low = values.iter().copied().fold(f64::INFINITY, f64::min);
         let high = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let settled = high - low <= 1e-3 * low.abs().max(1.0);
-        if settled && !((v - values[8]).abs() <= 2e-2 * v.abs().max(1.0)) {
+        let off = (v - values[8]).abs();
+        if settled && (off.is_nan() || off > 2e-2 * v.abs().max(1.0)) {
             return Err(format!(
                 "lim {} når {var} → {at} (side {side}) er omtrent {}, svaret er {}",
                 to_text(f),

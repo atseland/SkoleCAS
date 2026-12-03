@@ -89,6 +89,9 @@ impl Fun {
 
 /// Halveringsmetoden i et intervall med fortegnsskifte. `None` hvis skiftet skyldes en pol.
 fn bisect(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> Option<f64> {
+    if crate::budget::charge(200) {
+        return None;
+    }
     let (mut fa, fb) = (f(a), f(b));
     let reference = fa.abs().min(fb.abs());
     for _ in 0..200 {
@@ -227,12 +230,18 @@ fn dedupe(mut roots: Vec<f64>) -> Vec<f64> {
         .collect()
 }
 
+/// Flest røtter et intervallsøk lister opp.
+const MAX_INTERVAL_ROOTS: usize = 1000;
+
 /// Alle røtter i `[a, b]`: oppløsningen økes til antallet står stille.
 pub(crate) fn all_roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<Vec<f64>> {
     let mut found = sampled_roots(f, a, b, 4000);
     for steps in [11_003, 31_009, 90_001] {
+        if found.len() > MAX_INTERVAL_ROOTS || crate::budget::charge(steps as u64) {
+            break;
+        }
         let finer = sampled_roots(f, a, b, steps);
-        if finer.len() == found.len() {
+        if finer.len() == found.len() && finer.len() <= MAX_INTERVAL_ROOTS {
             return Ok(finer);
         }
         found = finer;
@@ -375,7 +384,7 @@ fn is_root(f: &dyn Fn(f64) -> f64, x: f64) -> bool {
         // Underflyt gir hele områder med nuller.
         return f(x - h) != 0.0 || f(x + h) != 0.0;
     }
-    if !(y.abs() < 1e-7) || x.abs() > 1e15 {
+    if y.is_nan() || y.abs() >= 1e-7 || x.abs() > 1e15 {
         return false;
     }
     let h = 1e-7 * x.abs().max(1.0);

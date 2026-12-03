@@ -429,6 +429,9 @@ fn solve_factor(p: &Node, var: &str, domain: Domain, depth: u32) -> Result<Roots
     if let Some(r) = sine_cosine(&poly, &gens, &active, var, domain, depth)? {
         return Ok(r);
     }
+    if let Some(r) = pythagorean(&poly, &gens, &active, var, domain, depth)? {
+        return Ok(r);
+    }
     if let Some(r) = exponentials(&poly, &gens, &active, var, domain, depth)? {
         return Ok(r);
     }
@@ -615,6 +618,44 @@ fn sine_cosine(
     let phase = node::func1("atan", simplify(&node::div(b, a))?);
     let sine = Node::Func("sin".into(), vec![node::add(vec![u, phase])]);
     Ok(Some(invert(&sine, &target, var, domain, depth + 1)?))
+}
+
+/// Når `sin u` bare forekommer i partallspotenser, kan `sin² u` byttes med `1 − cos² u`
+/// (og omvendt), så likningen blir et polynom i én funksjon.
+fn pythagorean(
+    poly: &MPoly,
+    gens: &Gens,
+    active: &[usize],
+    var: &str,
+    domain: Domain,
+    depth: u32,
+) -> Result<Option<Roots>> {
+    let [i, j] = active else { return Ok(None) };
+    for (even, other) in [(*i, *j), (*j, *i)] {
+        let (Node::Func(a, u), Node::Func(b, w)) = (&gens.list[even], &gens.list[other]) else {
+            return Ok(None);
+        };
+        let pair = matches!((a.as_str(), b.as_str()), ("sin", "cos") | ("cos", "sin"));
+        if !pair || u != w {
+            return Ok(None);
+        }
+        let coefficients = poly.coeffs(even);
+        if coefficients.iter().skip(1).step_by(2).any(|c| !c.is_zero()) {
+            continue;
+        }
+        let square = node::sub(node::n(1), node::pow(gens.list[other].clone(), node::n(2)));
+        let terms = coefficients
+            .iter()
+            .step_by(2)
+            .enumerate()
+            .map(|(k, c)| {
+                node::mul(vec![c.to_node(gens), node::pow(square.clone(), node::n(k as i64))])
+            })
+            .collect();
+        let rewritten = simplify::expand(&node::add(terms))?;
+        return Ok(Some(zeros(&rewritten, var, domain, depth + 1)?));
+    }
+    Ok(None)
 }
 
 /// Skriv `sin 2u` og `cos 2u` med enkle vinkler når `u` også forekommer.
@@ -910,13 +951,44 @@ fn polynomial(coeffs: &[Node], domain: Domain) -> Result<Vec<Root>> {
     numeric_polynomial(&c, domain)
 }
 
+/// Newtonsteg med eksakt utregning av polynomet: flyttallsfeilen i Horners metode kan ellers
+/// ødelegge flere av de siste sifrene.
+fn polish(c: &[BigRational], mut root: f64) -> f64 {
+    let zero = || BigRational::from_integer(0.into());
+    for _ in 0..3 {
+        let Some(x) = BigRational::from_float(root) else { break };
+        if c.len() > 60 || crate::budget::charge(c.len() as u64 * 20) {
+            break;
+        }
+        let (mut value, mut slope) = (zero(), zero());
+        for k in c.iter().rev() {
+            slope = slope * &x + &value;
+            value = value * &x + k;
+        }
+        if slope == zero() {
+            break;
+        }
+        let Some(step) = (value / slope).to_f64() else { break };
+        let next = root - step;
+        // Bare små korreksjoner: ved multiple røtter beholdes utgangspunktet.
+        let moved = (next - root).abs();
+        if moved.is_nan() || moved > 1e-6 * root.abs().max(1.0) || next == root {
+            break;
+        }
+        root = next;
+    }
+    root
+}
+
 fn numeric_polynomial(c: &[Node], domain: Domain) -> Result<Vec<Root>> {
     let values: Option<Vec<f64>> =
         c.iter().map(|k| if k.has_symbols() { None } else { numeric::value(k) }).collect();
     let Some(values) = values else { return Err(CasError::CannotSolve) };
     if domain == Domain::Real {
+        let exact: Option<Vec<BigRational>> = c.iter().map(|k| k.as_num().cloned()).collect();
         return Ok(numeric::polynomial_roots(&values)
             .into_iter()
+            .map(|r| exact.as_deref().map_or(r, |c| polish(c, r)))
             .filter_map(Root::approximate)
             .collect());
     }
@@ -1214,12 +1286,24 @@ pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> 
         }
         Err(other) => return Err(other),
     };
+    let parameters = f.symbols().iter().any(|s| s != var);
+    let undecided = || {
+        if parameters {
+            CasError::Unsupported(
+                "Svaret avhenger av verdien til en parameter (for eksempel fortegnet). \
+                 Sett inn tall for parameterne."
+                    .into(),
+            )
+        } else {
+            CasError::CannotSolve
+        }
+    };
     roots.list = match admissible(roots.list, &test) {
         Some(list) => list,
-        None if !searched => {
-            admissible(search(&f, var, &conditions)?.list, &test).ok_or(CasError::CannotSolve)?
+        None if !searched && !parameters => {
+            admissible(search(&f, var, &conditions)?.list, &test).ok_or_else(undecided)?
         }
-        None => return Err(CasError::CannotSolve),
+        None => return Err(undecided()),
     };
     if domain == Domain::Real && roots.list.iter().any(|r| is_unreal(&r.sample())) {
         return Err(CasError::CannotSolve);
