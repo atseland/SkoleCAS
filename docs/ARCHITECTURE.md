@@ -160,3 +160,21 @@ Målefunksjoner i tall (`2*Avstand((0, 0), A)`) tar de samme argumentene, men ik
 funksjoner, der kladden måtte bygges for hver `x`. Kladden koster en kopi av objekttabellen per
 utregning av et slikt objekt.
 
+
+## Lister, vektorregning og regresjon
+
+Ingen nye `Definition`- eller `ObjectKind`-varianter: alt er vanlige uttrykk (`Definition::Expression`),
+så lagring, angring og navnebytte følger med.
+
+- **Lister** (`skolecas_geo::lists`) virker på leddene som uttrykk, så `{A, B, g}` og kommandoer på den
+  følger objektene. Den symbolske motoren bruker de samme reglene eksakt (CAS-rader). `Lengde`, `Sum`,
+  `max` og de andre oppsummeringene er listekommandoer bare når argumentet er en liste.
+- **Vektorregning** (`vectors`) skrives om til komponentuttrykk med `x(…)`/`y(…)` og regnes ut av den
+  felles evaluatoren. Utregnede vektorer tegnes fra origo. Inne i en funksjon (`f(x) = …`) må
+  vektorregningen stå i en kommando (`Skalarprodukt(u, v)`), ikke som `u·v`.
+- **Regresjon** (`fit`) regnes ut av den symbolske motoren; svaret er funksjonen tilpasset punktene slik
+  de står nå.
+- **Ja/nei-svar** (`ErParallell`, `ErVinkelrett`) er tallet 1 eller 0, vist som sann/usann.
+- **`Normal`** står i registeret to ganger og tolkes etter argumentene: med tall er det
+  `Normalfordeling`, med geometri `Vinkelrett`. Slike dobbeltnavn må stå i `DISPATCHED` i
+  `commands_help/tests.rs`.
