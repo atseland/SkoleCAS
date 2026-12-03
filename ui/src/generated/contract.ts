@@ -124,6 +124,7 @@ export type Command =
   | "trace_clear"
   | "trace_info"
   | "trace_keep"
+  | "ui_snapshot"
   | "undo"
   | "undo_at"
   | "update_object"

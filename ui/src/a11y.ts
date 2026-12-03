@@ -3,6 +3,7 @@
 // Alle beskrivelser lages i Rust (crates/skolecas-api/src/a11y.rs).
 import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
 import type { DrawItem, DrawList, ViewId, Viewport } from "./api";
+import { inMotion } from "./calm";
 import { OBJECT_PALETTE } from "./generated/contract";
 import { language, t } from "./i18n";
 import { store, stored } from "./storage";
@@ -98,6 +99,8 @@ export function useSpeech(text: Accessor<string | undefined>): Accessor<string |
     if (!source) return setSaid(undefined);
     const found = spoken.get(`${lang} ${source}`);
     if (found !== undefined) return setSaid(found);
+    // --- ytelse --- Det som er i bevegelse, leses opp når det står stille.
+    if (inMotion()) return;
     let current = true;
     // --- e2e --- Den utsatte hentingen regnes som underveis.
     const done = track();

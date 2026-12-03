@@ -48,6 +48,7 @@ pub const READ_COMMANDS: &[&str] = &[
     "table_values",
     "tool_preview",
     "trace_info",
+    "ui_snapshot",
     "view_state",
 ];
 

@@ -22,7 +22,7 @@ import {
   documentState,
   change,
   fail,
-  latest,
+  dragSender,
   newGesture,
   objects,
   pauseAll,
@@ -95,18 +95,18 @@ export default function GraphicsView(props: { view: ViewId }) {
   let requested = 0;
   let shown = 0;
 
-  const move = latest((id: number, x: number, y: number, units: number, gesture: number) =>
+  const move = dragSender((id: number, x: number, y: number, units: number, gesture: number) =>
     api.movePoint(id, x, y, units, gesture),
   );
-  const moveObject = latest((id: number, dx: number, dy: number, gesture: number) =>
+  const moveObject = dragSender((id: number, dx: number, dy: number, gesture: number) =>
     api.dragObject(id, dx, dy, gesture),
   );
 
   const viewport = viewportOf;
-  const moveWidget = latest((id: number, x: number, y: number, gesture: number) =>
+  const moveWidget = dragSender((id: number, x: number, y: number, gesture: number) =>
     prefsApi.moveSlider(id, x, y, gesture),
   );
-  const slide = latest((id: number, value: number, gesture: number) =>
+  const slide = dragSender((id: number, value: number, gesture: number) =>
     api.setSlider(id, value, gesture),
   );
 

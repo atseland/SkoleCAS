@@ -27,6 +27,8 @@ import type {
   Pick,
   RecentFile,
   DocumentState,
+  Known,
+  Snapshot,
   ViewId,
   AppNotice,
 } from "./generated/dto";
@@ -57,6 +59,8 @@ export type {
   Pick,
   RecentFile,
   DocumentState,
+  Known,
+  Snapshot,
   ViewId,
   AppNotice,
 };
@@ -115,6 +119,8 @@ export const api = {
   // --- calc ---
   calculate: (text: string, answers: string[]) => call<CalcResult>("calculate", { text, answers }),
   documentState: () => call<DocumentState>("document_state"),
+  /** Alt som vises etter en endring; lister merket i `known` utelates når de er uendret. */
+  snapshot: (known: Known) => call<Snapshot>("ui_snapshot", { known }),
   setUntitledName: (name: string) => call<void>("set_untitled_name", { name }),
   newDocument: () => call<void>("new_document"),
   save: (saveAs: boolean) => call<Done>("save", { saveAs }),

@@ -1,11 +1,13 @@
 // Delt tilstand. Innholdet eies av Rust; her ligger en kopi og valgene for visningen.
-import { batch, createSignal } from "solid-js";
+import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 import { reducedMotion } from "./a11y";
 import { api, type CasRow, type DocumentState, type ObjectDto, type Slider } from "./api";
 import { enterDocument, onNewDocument } from "./documentScope";
 import { t } from "./i18n";
-import { EngineCrashed, onEngineCrash, onHostFailure } from "./transport";
+import { EngineCrashed, onEngineCrash, onHostFailure, track } from "./transport";
 import { coalescing } from "./queue";
+import { inMotion, setAnimating, setDragging } from "./calm";
+import type { Shelves } from "./customToolsApi";
 
 export const [objects, setObjects] = createSignal<ObjectDto[]>([]);
 export const [casRows, setCasRows] = createSignal<CasRow[]>([]);
@@ -30,20 +32,43 @@ export const fail = (reason: unknown) =>
       : t("engine.failed", { reason: String(reason) }),
   );
 
+// --- custom tools --- Verktøyene brukeren har laget kommer med øyeblikksbildet.
+export const [shelves, setShelves] = createSignal<Shelves>({
+  document: [],
+  library: [],
+  libraryHidden: false,
+});
+/** Merkene på listene som allerede vises; motoren sender dem bare når de er andre. */
+const known = { casRows: "", tools: "" };
+
+/** Vis en samling hentet utenom øyeblikksbildet; neste bilde sender den da på nytt. */
+export function showShelves(next: Shelves) {
+  known.tools = "";
+  setShelves(next);
+}
+
+// --- ytelse ---
+/** Er det bedt om en henting som skyldes mer enn at noe flytter på seg? */
+let more = false;
+/** Se [`calmRevision`]. */
+const [calm, setCalm] = createSignal(0);
+
 const reload = coalescing(async () => {
+  const onlyMoved = !more;
+  more = false;
   try {
-    const [nextObjects, nextRows, nextDocument] = await Promise.all([
-      api.objects(),
-      api.casRows(),
-      api.documentState(),
-    ]);
+    const next = await api.snapshot({ ...known });
     batch(() => {
       // --- flyt --- Før innholdet vises, så ingenting fra forrige dokument treffer det.
-      enterDocument(nextDocument.generation);
-      setObjects(nextObjects);
-      setCasRows(nextRows);
-      setDocumentState(nextDocument);
+      enterDocument(next.document.generation);
+      setObjects(next.objects);
+      if (next.casRows) setCasRows(next.casRows);
+      if (next.tools) setShelves(next.tools);
+      known.casRows = next.casStamp;
+      known.tools = next.toolsStamp;
+      setDocumentState(next.document);
       setRevision((r) => r + 1);
+      if (!onlyMoved || !inMotion()) setCalm(revision());
     });
   } catch (reason) {
     fail(reason);
@@ -51,13 +76,16 @@ const reload = coalescing(async () => {
 });
 
 /** Hent innholdet på nytt. Kall som kommer mens en henting pågår, slås sammen til én ny. */
-export const refresh = (): Promise<void> => reload();
+export function refresh(): Promise<void> {
+  more = true;
+  return reload();
+}
 
 /** Utfør en endring i motoren og vis resultatet. */
-export async function change<T>(action: Promise<T>): Promise<T | undefined> {
+export async function change<T>(action: Promise<T>, show = refresh): Promise<T | undefined> {
   try {
     const result = await action;
-    await refresh();
+    await show();
     return result;
   } catch (reason) {
     fail(reason);
@@ -70,17 +98,53 @@ export const latest = <A extends unknown[]>(send: (...args: A) => Promise<unknow
   coalescing((...args: A) => change(send(...args)));
 
 // --- ytelse ---
+let moves = 0;
+let releases = 0;
+
+/** Som [`latest`], men hentingen etterpå viser bare at noe har flyttet på seg. */
+const moving = <A extends unknown[]>(send: (...args: A) => Promise<unknown>) =>
+  coalescing((...args: A) => change(send(...args), () => reload()));
+
+/** Som [`latest`], for verdier som dras: til [`release`] regnes noe for å være i bevegelse. */
+export function dragSender<A extends unknown[]>(send: (...args: A) => Promise<unknown>) {
+  const sender = moving(send);
+  const dragged = (...args: A) => {
+    moves++;
+    setDragging(true);
+    return sender(...args);
+  };
+  return Object.assign(dragged, { idle: sender.idle });
+}
+
 /**
  * Bevegelsen `gesture` er sluppet: vent til siste verdi er sendt, og be motoren regne ut det den
  * har utsatt underveis.
  */
 export async function release(sender: { idle: () => Promise<void> }, gesture: number) {
-  await sender.idle();
+  releases++;
+  const before = moves;
   try {
+    await sender.idle();
     if (await api.endGesture(gesture)) await refresh();
   } catch (reason) {
     fail(reason);
+  } finally {
+    releases--;
+    // Er det dratt videre i mellomtiden, er det den nye bevegelsen som avslutter.
+    if (before === moves) setDragging(false);
   }
+}
+
+// En glider melder ikke alltid fra når den slippes, f.eks. når den ender der den startet.
+for (const type of ["pointerup", "pointercancel", "blur"]) {
+  window.addEventListener(type, () => {
+    // --- e2e --- Den utsatte oppryddingen regnes som underveis.
+    const done = track();
+    setTimeout(() => {
+      if (releases === 0) setDragging(false);
+      done();
+    });
+  });
 }
 // --- /ytelse ---
 
@@ -91,7 +155,20 @@ export const newGesture = () => ++lastGesture;
 const running = new Map<number, number>();
 const releasing = new Map<number, () => void>();
 export const [playing, setPlaying] = createSignal<ReadonlySet<number>>(new Set<number>());
-const publish = () => setPlaying(new Set(running.keys()));
+const publish = () =>
+  batch(() => {
+    setPlaying(new Set(running.keys()));
+    setAnimating(running.size > 0);
+  });
+
+/**
+ * Som [`revision`], men står stille mens hentingene bare skyldes at noe dras eller animeres. Alt
+ * annet som endres underveis, og slutten på bevegelsen, tar den igjen.
+ */
+export { calm as calmRevision };
+createRoot(() =>
+  createEffect(on(inMotion, (moves) => !moves && setCalm(revision()), { defer: true })),
+);
 
 /** Sekunder fra den ene enden av glideren til den andre. */
 const SWEEP_SECONDS = 5;
@@ -119,7 +196,7 @@ export function play(id: number) {
   const start = slider();
   if (!start || running.has(id)) return;
   const gesture = newGesture();
-  const send = latest((value: number) => api.setSlider(id, value, gesture));
+  const send = moving((value: number) => api.setSlider(id, value, gesture));
   releasing.set(id, () => void release(send, gesture));
   let value = start.value;
   let direction = 1;

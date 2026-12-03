@@ -23,7 +23,7 @@ import {
   change,
   documentState,
   fail,
-  latest,
+  dragSender,
   newGesture,
   release,
   objects,
@@ -252,7 +252,7 @@ export default function SpaceView() {
     setOrbit((o) => standard(next, o));
   }
 
-  const move = latest((id: number, pos: Vec3, units: number, gesture: number) =>
+  const move = dragSender((id: number, pos: Vec3, units: number, gesture: number) =>
     spaceApi.movePoint(id, pos, units, gesture),
   );
 

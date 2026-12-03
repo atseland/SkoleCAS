@@ -3,7 +3,18 @@
 // Ett inntastingsfelt ligger over den aktive cellen. Det har fokus hele tiden, er usynlig til man
 // begynner å skrive, og tar imot taster og utklippstavle.
 import type { EngineError } from "../api";
-import { createEffect, createMemo, createSignal, Index, on, onCleanup, onMount, Show } from "solid-js";
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  Index,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  untrack,
+} from "solid-js";
 // --- flyt ---
 import { documentEpoch, onNewDocument } from "../documentScope";
 import { flowApi } from "../flow";
@@ -38,7 +49,8 @@ import {
   type SheetView,
   type StatsRequest,
 } from "../sheet";
-import { change, fail, redo, revision, undo } from "../state";
+import { change, fail, redo, calmRevision,
+  revision, undo } from "../state";
 import "../styles/sheet.css";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import SheetStatsDialog from "./SheetStatsDialog";
@@ -134,25 +146,45 @@ export default function SheetPanel() {
   const rowList = createMemo(() => range(window_()[0], window_()[1]));
   const colList = createMemo(() => range(window_()[2], window_()[3]));
 
+  /** Utsnittet [`view`] gjelder; det ligger etter [`window_`] rett etter rulling. */
+  const [loaded, setLoaded] = createSignal<number[]>();
   const ask = newest();
   createEffect(() => {
-    const [row, rows, col, cols] = window_();
+    const asked = window_();
+    const [row, rows, col, cols] = asked;
     revision();
     const current = ask();
     sheetApi
       .view(row, rows, col, cols)
-      .then((next) => current() && setView(next))
+      .then((next) => {
+        if (!current()) return;
+        batch(() => {
+          setView(next);
+          setLoaded(asked);
+        });
+      })
       .catch(fail);
   });
 
   const cells = createMemo(() => new Map(view().cells.map((c) => [c.row * COLS + c.col, c])));
   const cellAt = (p: Pos): CellDto | undefined => cells().get(p.row * COLS + p.col);
 
-  // Den aktive cellen kan være rullet ut av utsnittet, så råteksten hentes for seg.
+  // Råteksten i den aktive cellen: fra utsnittet, eller hentet for seg når den er rullet ut av det.
   const [known, setKnown] = createSignal({ name: "", input: "" });
+  const within = (area: number[] | undefined, { col, row }: Pos) => {
+    if (!area) return false;
+    const [first, rows, left, cols] = area;
+    return row >= first && row < first + rows && col >= left && col < left + cols;
+  };
+  createEffect(() => {
+    const active = selection().active;
+    if (!within(loaded(), active)) return;
+    setKnown({ name: cellName(active), input: cellAt(active)?.input ?? "" });
+  });
   createEffect(() => {
     const { col, row } = selection().active;
     const name = cellName({ col, row });
+    if (within(window_(), { col, row })) return;
     revision();
     sheetApi
       .view(row, 1, col, 1)
@@ -247,17 +279,19 @@ export default function SheetPanel() {
 
   // ---- Utklippstavlen ------------------------------------------------------------------------
 
-  let prefetched: { range: string; values: string; inputs: string } | undefined;
+  let prefetched: { range: string; at: number; values: string; inputs: string } | undefined;
   createEffect(() => {
     const range = rangeName(selection());
     const b = area();
-    revision();
+    // Hentes ikke på nytt for hvert bilde; et bilde fra før en endring brukes ikke.
+    calmRevision();
+    const at = untrack(revision);
     prefetched = undefined;
     if ((b.right - b.left + 1) * (b.bottom - b.top + 1) > PREFETCH) return;
     void settled().then(() =>
       Promise.all([sheetApi.copy(range, false), sheetApi.copy(range, true)])
         .then(([values, inputs]) => {
-          if (range === rangeName(selection())) prefetched = { range, values, inputs };
+          if (range === rangeName(selection())) prefetched = { range, at, values, inputs };
         })
         .catch(fail),
     );
@@ -269,7 +303,7 @@ export default function SheetPanel() {
     // Bildet tas i køen foran tømmingen, så en klipping får med innholdet.
     const take = () => inOrder(() => flowApi.sheetClip(range, cut));
     const clear = () => cut && void edit(() => sheetApi.clear(range));
-    if (data && prefetched?.range === range) {
+    if (data && prefetched?.range === range && prefetched.at === revision()) {
       data.setData("text/plain", cut ? prefetched.inputs : prefetched.values);
       void take().catch(fail);
       clear();

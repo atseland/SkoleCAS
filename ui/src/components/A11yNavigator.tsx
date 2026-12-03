@@ -8,7 +8,7 @@ import { api, type Viewport } from "../api";
 import { errorText, language, t } from "../i18n";
 import { tool } from "../layout";
 import { openProperties } from "../selection";
-import { change, fail, newGesture, pause, revision } from "../state";
+import { calmRevision, change, fail, newGesture, pause } from "../state";
 import { picked } from "../tools";
 import { track } from "../transport";
 import { newest, serial } from "../queue";
@@ -76,7 +76,7 @@ export default function A11yNavigator(props: NavigatorProps) {
   }
 
   createEffect(() => {
-    revision();
+    calmRevision();
     language();
     props.viewport();
     const delay = open() ? 60 : SETTLE_MS;

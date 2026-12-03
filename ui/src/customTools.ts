@@ -1,9 +1,8 @@
 // --- custom tools --- Verktøyene brukeren har laget, slik grensesnittet viser dem.
-import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { customToolsApi, type CustomTool, type Shelves } from "./customToolsApi";
 import { t, type Key } from "./i18n";
 import { setTool, tool } from "./layout";
-import { fail, refresh, revision } from "./state";
+import { fail, refresh, shelves, showShelves } from "./state";
 
 /** Verktøynavn i klikk og verktøyvalg: `custom:Navn`. */
 export const PREFIX = "custom:";
@@ -34,14 +33,10 @@ export const ICONS = [
   "parabola",
 ] as const;
 
-const EMPTY: Shelves = { document: [], library: [], libraryHidden: false };
+// Samlingen følger innholdet gjennom øyeblikksbildet i state.ts.
+export { shelves };
 
-export const [shelves, setShelves] = createSignal<Shelves>(EMPTY);
-
-export const loadTools = () => customToolsApi.list().then(setShelves).catch(fail);
-
-// Innholdet kan ha byttet verktøy, f.eks. ved åpning eller nytt dokument.
-createRoot(() => createEffect(on(revision, () => void loadTools(), { defer: true })));
+export const loadTools = () => customToolsApi.list().then(showShelves).catch(fail);
 
 /** Verktøyene som kan brukes: dokumentets går foran bibliotekets. */
 export function usableTools(): CustomTool[] {
@@ -82,7 +77,7 @@ export const kindKey = (kind: string) => (KINDS.includes(kind) ? kind : "object"
 /** Etter en endring: vis den nye samlingen, og gå bort fra et verktøy som er borte. */
 export async function changeTools(action: Promise<Shelves>) {
   const next = await action;
-  setShelves(next);
+  showShelves(next);
   if (tool().startsWith(PREFIX) && !named(tool())) setTool("move");
   await refresh();
 }

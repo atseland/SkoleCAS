@@ -309,6 +309,23 @@ export interface Substitution {
   source: string;
 }
 
+/** Merkene på listene spørreren har fra før; tom tekst betyr ingen. */
+export interface Known {
+  casRows?: string;
+  tools?: string;
+}
+
+export interface Snapshot {
+  objects: ObjectDto[];
+  document: DocumentState;
+  /** CAS-radene, eller ingenting når spørreren har dem. */
+  casRows: CasRow[] | null;
+  casStamp: string;
+  /** Verktøyene brukeren har laget, eller ingenting når spørreren har dem. */
+  tools: Shelves | null;
+  toolsStamp: string;
+}
+
 /** Et objekt slik objektlisten i en visning viser det. */
 export interface A11yObject {
   id: number;

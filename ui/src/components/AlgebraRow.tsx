@@ -1,4 +1,4 @@
-import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
+import { createResource, createSignal, For, onCleanup, Show, createMemo } from "solid-js";
 import { paletteIndex, patterns, useSpeech } from "../a11y";
 import { api, type ObjectDto, type ResultLine } from "../api";
 import { cssColor } from "../color";
@@ -13,7 +13,7 @@ import { prefsApi } from "../prefsApi";
 import { booleanValue } from "../lists";
 import { clearMarks, marked, openProperties, setRenaming, toggleMark } from "../selection";
 import { spaceApi } from "../spaceApi";
-import { change, fail, pause, revision } from "../state";
+import { calmRevision, change, fail, pause } from "../state";
 import { inform } from "../toast";
 import ContextMenu from "./ContextMenu";
 import Formula from "./Formula";
@@ -42,10 +42,14 @@ export default function AlgebraRow(props: {
     pressed = true;
     window.addEventListener("pointerup", () => setTimeout(() => (pressed = false)), { once: true });
   };
+  // En tekst, så objektet kan flytte seg uten at det spørres på nytt.
+  const suggested = createMemo(() =>
+    props.selected && !object().error ? `${object().id} ${calmRevision()}` : false,
+  );
   const [suggestions] = createResource(
     // Hvilke forslag som passer, avhenger også av de andre objektene.
-    () => (props.selected && !object().error ? ([object().id, revision()] as const) : false),
-    ([id]) => api.suggestions(id).catch((reason) => (fail(reason), [])),
+    suggested,
+    (key) => api.suggestions(Number(key.split(" ")[0])).catch((reason) => (fail(reason), [])),
   );
 
   async function suggest(key: string) {

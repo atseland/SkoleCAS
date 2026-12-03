@@ -90,6 +90,7 @@ pub mod rpc;
 mod seams;
 mod session;
 // --- 3d ---
+mod snapshot;
 mod space;
 // --- sheet ---
 mod sheet;
@@ -110,6 +111,7 @@ pub use dto::{
 pub use host::Host;
 pub use seams::{Cas, Definition, Definitions, Engines, NoCas};
 pub use session::Session;
+pub use snapshot::{Known, Snapshot};
 // --- conic ---
 pub use conic::ConicDto;
 // --- calc ---

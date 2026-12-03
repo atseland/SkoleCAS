@@ -3,11 +3,11 @@ import { createResource, Show } from "solid-js";
 import { announce } from "../a11y";
 import { traceApi } from "../dynamicsApi";
 import { t } from "../i18n";
-import { change, fail, revision } from "../state";
+import { calmRevision, change, fail } from "../state";
 
 export default function TraceControls(props: { shown: boolean }) {
   const [info] = createResource(
-    () => (props.shown ? revision() + 1 : false),
+    () => (props.shown ? calmRevision() + 1 : false),
     () => traceApi.info().catch((reason) => (fail(reason), undefined)),
   );
 

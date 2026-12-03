@@ -29,6 +29,7 @@ const TOOLS: &str = "skolecas-api/src/custom_tools.rs";
 const ANIMATE: &str = "skolecas-api/src/animate.rs";
 const PERSPECTIVES: &str = "skolecas-api/src/perspectives.rs";
 const PROTOCOL: &str = "skolecas-api/src/protocol.rs";
+const SNAPSHOT: &str = "skolecas-api/src/snapshot.rs";
 const SPACE: &str = "skolecas-api/src/space.rs";
 const PROBABILITY: &str = "skolecas-api/src/probability.rs";
 const CHART: &str = "skolecas-api/src/probability/chart.rs";
@@ -69,6 +70,8 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/appdata.rs", "AppNotice", "AppNotice"),
     out("skolecas-api/src/flow.rs", "DeleteReport", "DeleteReport"),
     out("skolecas-api/src/flow.rs", "Substitution", "Substitution"),
+    input(SNAPSHOT, "Known", "Known"),
+    out(SNAPSHOT, "Snapshot", "Snapshot"),
     out("skolecas-api/src/a11y.rs", "A11yObject", "A11yObject"),
     out("skolecas-api/src/a11y.rs", "A11yView", "A11yView"),
     out(SETTINGS, "DocSettings", "DocSettings"),
