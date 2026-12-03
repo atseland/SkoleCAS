@@ -1,7 +1,7 @@
 // Dynamisk geometri: geometriske steder, spor, konstruksjonsforklaringen, dynamisk farge, de nye
 // verktøyene og navngitte perspektiver. Alt går til en hodeløs side mot den ekte motoren.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
@@ -14,7 +14,10 @@ describe("Dynamisk geometri", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
   const items = async () => (await t.rpc("draw_list", { view: "graphics", viewport: VIEWPORT })).items;
@@ -33,20 +36,17 @@ describe("Dynamisk geometri", () => {
     await t.page.getByRole("menuitem", { name: item, exact: true }).click();
   };
   const written = async (name, action) => {
+    // Utsnitt og paneler som er på vei til motoren, skal med i det som lagres.
+    await t.idle();
     await t.rpc("test_set_dialog_path", { name });
     await action();
     const path = join(t.work, name);
-    return t.until(() => {
-      try {
-        const found = readFileSync(path, "utf8");
-        return found.length > 0 && found;
-      } catch {
-        return undefined;
-      }
-    }, `filen ${name}`);
+    // Filen leses først når kommandoen er ferdig, så den ikke leses halvskrevet.
+    await t.until(() => existsSync(path), `filen ${name}`);
+    return readFileSync(path, "utf8");
   };
   const violations = async () => {
-    await t.page.waitForTimeout(250);
+    await t.idle();
     if (!(await t.page.evaluate(() => "axe" in window))) await t.page.addScriptTag({ path: AXE });
     return t.page.evaluate(async () => {
       const result = await window.axe.run(document, {
@@ -160,7 +160,7 @@ describe("Dynamisk geometri", () => {
     await t.rpc("undo");
     assert.ok((await drawn("P")).length > 0);
     // Fargen kan redigeres i egenskapsdialogen.
-    await t.page.reload();
+    await t.reload();
     await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
     await rowMenu("P", "Innstillinger");
     const box = t.page.getByRole("dialog", { name: /^Egenskaper/ });
@@ -229,7 +229,9 @@ describe("Dynamisk geometri", () => {
     const found = await t.rpc("perspectives");
     assert.deepEqual(found.document.map((p) => p.name), ["Tegning"]);
     assert.deepEqual(found.document[0].layout.panels.map((p) => `panel-${p.id}`), saved);
-    await t.page.reload();
+    // Oppstarten henter det lagrede oppsettet; knappen leses først når det er på plass, ellers
+    // kan klikket skru av perspektivene som nettopp kom fram.
+    await t.reload();
     const toggle = t.page.getByRole("button", { name: "Perspektiver" });
     await toggle.waitFor();
     if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();

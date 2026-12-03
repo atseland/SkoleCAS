@@ -46,7 +46,10 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   const menu = async (item) => {
     await t.page.getByRole("button", { name: "Arkiv" }).click();
@@ -56,8 +59,8 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
   const closed = (box) => box.waitFor({ state: "detached" });
 
   async function accessible(what) {
+    await t.idle();
     const { page } = t;
-    await page.waitForTimeout(250);
     if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ path: AXE });
     const found = await page.evaluate(async () => {
       const result = await window.axe.run(document.querySelector("dialog"), {
@@ -146,7 +149,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await t.rpc("new_document");
     assert.equal((await t.rpc("customtool_list")).document.length, 0);
     await t.rpc("open", {});
-    await t.page.reload();
+    await t.reload();
     await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
     assert.equal((await t.rpc("customtool_list")).document[0].signature, "MinNormal(A, B)");
     await t.type("C = (2, 2)");
@@ -247,7 +250,27 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await box.getByRole("button", { name: "Avbryt eksporten" }).click();
     await box.getByRole("progressbar").waitFor({ state: "detached" });
     await box.getByRole("button", { name: "Lag animasjon", disabled: false }).waitFor();
+    // Avbruddet står i kø bak steget som tegnes; grensesnittet viser det før motoren har fått det.
+    await t.idle();
     await assert.rejects(t.rpc("anim_step"), /ingen eksport/);
     assert.ok(!existsSync(join(t.work, "lang.gif")));
+  });
+
+  it("viser ingen framdrift når eksporten avbrytes mens den starter", async () => {
+    const box = await animation(600);
+    // Starten holdes igjen til det er avbrutt.
+    let release;
+    const cancelled = new Promise((done) => (release = done));
+    await t.page.route("**/rpc", async (route) => {
+      if (route.request().postDataJSON().command === "anim_start") await cancelled;
+      await route.continue();
+    });
+    await box.getByRole("button", { name: "Lag animasjon" }).click();
+    await box.getByRole("button", { name: "Avbryt eksporten" }).click();
+    release();
+    await t.idle();
+    assert.equal(await box.getByRole("progressbar").count(), 0);
+    assert.ok(await box.getByRole("button", { name: "Lag animasjon" }).isEnabled());
+    await assert.rejects(t.rpc("anim_step"), /ingen eksport/);
   });
 });
