@@ -670,5 +670,7 @@
   "hint.conic5": "Klikk fem punkt.",
   "complete.object.conic": "Kjeglesnitt",
   "conic.general": "Vis generell form",
-  "conic.standard": "Vis standardform"
+  "conic.standard": "Vis standardform",
+  "space.asVector": "Gjer om til vektor",
+  "space.asPoint": "Gjer om til punkt"
 }

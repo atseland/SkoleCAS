@@ -6,6 +6,7 @@ import { cssColor } from "../color";
 import { conicApi } from "../conicApi";
 import { errorText, t, type Key } from "../i18n";
 import { clearMarks, marked, openProperties, toggleMark } from "../selection";
+import { spaceApi } from "../spaceApi";
 import { change, pause, revision, setNotice } from "../state";
 import { visibleRange } from "../view";
 import ContextMenu from "./ContextMenu";
@@ -61,6 +62,12 @@ export default function AlgebraRow(props: {
       input?.focus();
       input?.select();
     });
+  }
+
+  // --- vector form ---
+  async function showAsVector(vector: boolean) {
+    const result = await change(spaceApi.vectorForm(object().id, vector));
+    if (result?.status === "error") setNotice(errorText(result));
   }
 
   function leave(focus = true) {
@@ -282,6 +289,15 @@ export default function AlgebraRow(props: {
                       label: t(object().conic!.general ? "conic.standard" : "conic.general"),
                       run: () =>
                         void change(conicApi.form(object().id, !object().conic!.general)),
+                    },
+                  ]
+                : []),
+              // --- vector form ---
+              ...(object().vectorForm !== undefined
+                ? [
+                    {
+                      label: t(object().vectorForm ? "space.asPoint" : "space.asVector"),
+                      run: () => void showAsVector(!object().vectorForm),
                     },
                   ]
                 : []),

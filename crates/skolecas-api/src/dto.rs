@@ -189,6 +189,10 @@ pub struct ObjectDto {
     /// Undertype og likningsform for kjeglesnitt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conic: Option<crate::ConicDto>,
+    // --- vector form ---
+    /// For objekter som kan være punkt eller vektor: `true` når det er vektoren.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vector_form: Option<bool>,
 }
 
 /// Endringer av et objekt. Felter som mangler, beholdes.

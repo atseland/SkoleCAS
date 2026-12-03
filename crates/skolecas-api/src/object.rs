@@ -269,5 +269,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         error: problem,
         // --- conic ---
         conic: crate::conic::info(object),
+        // --- vector form ---
+        vector_form: c.vector_form(object.id),
     }
 }

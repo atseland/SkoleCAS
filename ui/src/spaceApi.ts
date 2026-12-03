@@ -1,5 +1,5 @@
 // 3D-visningen: kommandoene og typene i crates/skolecas-api/src/space.rs.
-import type { ToolResult } from "./api";
+import type { InputResult, ToolResult } from "./api";
 import { call } from "./transport";
 
 export type Vec3 = [number, number, number];
@@ -61,6 +61,8 @@ export const spaceApi = {
   movePoint: (id: number, pos: Vec3, unitsPerPx: number, gesture: number | null) =>
     call<boolean>("space_move_point", { id, pos, unitsPerPx, gesture }),
   toolClick: (click: SpaceClick) => call<ToolResult>("space_tool_click", { click }),
+  /** Bytt mellom punktet `(a, b, c)` og vektoren `Vektor(a, b, c)`. */
+  vectorForm: (id: number, vector: boolean) => call<InputResult>("vector_form", { id, vector }),
 };
 
 function bytes(text: string): ArrayBuffer {

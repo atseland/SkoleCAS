@@ -670,5 +670,7 @@
   "hint.conic5": "Click five points.",
   "complete.object.conic": "Conic",
   "conic.general": "Show general form",
-  "conic.standard": "Show standard form"
+  "conic.standard": "Show standard form",
+  "space.asVector": "Turn into a vector",
+  "space.asPoint": "Turn into a point"
 }

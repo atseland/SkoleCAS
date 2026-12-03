@@ -36,6 +36,9 @@ mod host;
 // --- conic ---
 mod conic;
 // --- /conic ---
+// --- vector form ---
+mod vector_form;
+// --- /vector form ---
 // --- probability ---
 pub mod hypothesis;
 pub mod probability;

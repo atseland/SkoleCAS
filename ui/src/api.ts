@@ -140,6 +140,9 @@ export interface ObjectDto {
   error: EngineError | null;
   // --- conic ---
   conic?: import("./conicApi").ConicInfo;
+  // --- vector form ---
+  /** For objekter som kan være punkt eller vektor: `true` når det er vektoren. */
+  vectorForm?: boolean;
 }
 
 export interface ObjectPatch {

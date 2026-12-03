@@ -366,13 +366,7 @@ fn space_everything(s: &mut Session) {
         "a_7 = Avstand(A_7, p_7)",
         "w_7 = Vinkel(g_7, p_7)",
     ] {
-        // `Plan(…)` kan ikke stå inne i en annen kommando; slike linjer deles opp her.
-        if text.starts_with("l_7") {
-            input(s, "q_7 = Plan((0, 0, 1), (1, 0, 1), (0, 1, 1))");
-            input(s, "l_7 = Skjæring(p_7, q_7)");
-        } else {
-            input(s, text);
-        }
+        input(s, text);
     }
     space_click(s, "point", None, Some([7.0, 7.0]));
     space_click(s, "line", Some("A_7"), None);

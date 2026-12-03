@@ -1150,13 +1150,13 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Vektor", "Vector"],
-        &[f(A, &["Startpunkt", "Endepunkt"]), f(A, &["Punkt"])],
+        &[f(A, &["Startpunkt", "Endepunkt"]), f(A, &["Punkt"]), f(A, &["x", "y", "z"])],
         [
-            "Vektoren fra ett punkt til et annet. I rommet gir ett punkt vektoren fra origo.",
-            "Vektoren frå eitt punkt til eit anna. I rommet gir eitt punkt vektoren frå origo.",
-            "The vector from one point to another. In space one point gives the vector from the origin.",
+            "Vektoren fra ett punkt til et annet. I rommet gir ett punkt eller tre tall vektoren fra origo; (1, 2, 3) alene er et punkt.",
+            "Vektoren frå eitt punkt til eit anna. I rommet gir eitt punkt eller tre tal vektoren frå origo; (1, 2, 3) åleine er eit punkt.",
+            "The vector from one point to another. In space one point or three numbers give the vector from the origin; (1, 2, 3) alone is a point.",
         ],
-        &[with(AB, "Vektor(A, B)"), ex(A, "Vektor((1, 2, 3))")],
+        &[with(AB, "Vektor(A, B)"), ex(A, "Vektor((1, 2, 3))"), ex(A, "Vektor(1, 2, 3)")],
     ),
     command(
         Category::Geometry,
@@ -1406,9 +1406,9 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Skjæring", "Intersect"],
         &[f(A, &["Objekt", "Objekt"]), f(A, &["Objekt", "Objekt", "Nummer"])],
         [
-            "Skjæringspunktene eller skjæringslinjen mellom to objekter, i planet eller rommet.",
-            "Skjeringspunkta eller skjeringslinja mellom to objekt, i planet eller rommet.",
-            "The intersection points or line of two objects, in the plane or in space.",
+            "Skjæringspunktene eller skjæringslinjen mellom to objekter, i planet eller rommet. I rommet kan argumentene selv være kommandoer.",
+            "Skjeringspunkta eller skjeringslinja mellom to objekt, i planet eller rommet. I rommet kan argumenta sjølve vere kommandoar.",
+            "The intersection points or line of two objects, in the plane or in space. In space the arguments may be commands.",
         ],
         &[
             with(TWO_GRAPHS, "Skjæring(f, g)"),
@@ -1416,6 +1416,7 @@ pub(super) static ENTRIES: &[Entry] = &[
                 &["M = (0, 0)", "c = Sirkel(M, 2)", "A = (-3, 1)", "B = (3, 1)", "g = Linje(A, B)"],
                 "Skjæring(c, g)",
             ),
+            with(SPACE3, "Skjæring(Plan(B, C, D), Linje(A, (1, 1, 1)))"),
         ],
     ),
     command(
