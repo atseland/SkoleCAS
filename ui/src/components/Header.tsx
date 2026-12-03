@@ -14,6 +14,7 @@ import {
 } from "../layout";
 import { documentState } from "../state";
 import { nextTheme, theme } from "../theme";
+import FileMenu from "./FileMenu";
 import Icon, { Logo } from "./Icon";
 
 export default function Header() {
@@ -25,6 +26,7 @@ export default function Header() {
           <Logo />
           SkoleCAS
         </h1>
+        <FileMenu />
         <nav class="apps" aria-label={t("app.switcher")} onKeyDown={arrowNav}>
           <For each={APPS}>
             {(id) => (

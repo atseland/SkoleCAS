@@ -4,13 +4,18 @@ import CloseDialog from "./components/CloseDialog";
 import Header from "./components/Header";
 import Icon from "./components/Icon";
 import MathKeyboard from "./components/MathKeyboard";
+import RecoveryDialog from "./components/RecoveryDialog";
 import Sidebar from "./components/Sidebar";
+import ToolValueDialog from "./components/ToolValueDialog";
 import Workspace from "./components/Workspace";
+import { fileCommand } from "./files";
 import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
-import { app } from "./layout";
-import { fail, notice, redo, refresh, setNotice, undo } from "./state";
+import { app, setTool, tool } from "./layout";
+import { documentState, fail, notice, redo, refresh, setNotice, undo } from "./state";
 import { applyTheme } from "./theme";
+import { cancel } from "./tools";
+import { inApp, onHost } from "./transport";
 
 export default function App() {
   createEffect(() => {
@@ -19,6 +24,15 @@ export default function App() {
   });
 
   createEffect(on(app, hideKeyboard, { defer: true }));
+  // Et påbegynt verktøy avbrytes når et annet velges.
+  createEffect(on(tool, () => void cancel(), { defer: true }));
+  createEffect(() => {
+    const { name, dirty } = documentState();
+    document.title = `${name ?? t("document.untitled")}${dirty ? " •" : ""} – SkoleCAS`;
+  });
+
+  // I appen på macOS tar menylinjen filhurtigtastene.
+  const menuHandlesFiles = inApp && navigator.platform.startsWith("Mac");
 
   function shortcuts(event: KeyboardEvent) {
     // Dialoger håndterer tastene sine selv.
@@ -29,14 +43,19 @@ export default function App() {
       closeKeyboard();
       return;
     }
+    // Escape avbryter det verktøyet holder på med, deretter går den tilbake til «Flytt».
+    if (event.key === "Escape" && !event.defaultPrevented && tool() !== "move") {
+      event.preventDefault();
+      void cancel().then((had) => had || setTool("move"));
+      return;
+    }
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
-    if (key === "s") {
+    const file =
+      key === "s" ? (event.shiftKey ? "saveAs" : "save") : { o: "open", n: "new" }[key];
+    if (file) {
       event.preventDefault();
-      api
-        .saveDocument()
-        .then(refresh)
-        .catch((reason) => setNotice(t("save.failed", { reason: String(reason) })));
+      if (!menuHandlesFiles) fileCommand(file);
       return;
     }
     // Tekstfelt har sin egen angring.
@@ -52,7 +71,9 @@ export default function App() {
     applyTheme();
     const unwatch = watchFocus();
     window.addEventListener("keydown", shortcuts);
+    const unmenu = onHost<string>("menu", fileCommand);
     onCleanup(() => {
+      unmenu();
       unwatch();
       window.removeEventListener("keydown", shortcuts);
     });
@@ -84,7 +105,9 @@ export default function App() {
           </Show>
         </div>
       </div>
+      <ToolValueDialog />
       <CloseDialog />
+      <RecoveryDialog />
     </div>
   );
 }

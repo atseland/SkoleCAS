@@ -21,6 +21,8 @@
   --obj-4: #be185d;
   --obj-5: #1d4ed8;
   --obj-6: #4d7c0f;
+  --geo-ink: #2b3443;
+  --geo-dependent: #586577;
   --logo-bg: #0f766e;
   --logo-axis: #8fd3c8;
   --logo-dot: #f6b23d;
@@ -52,6 +54,8 @@
     --obj-4: #f77fb0;
     --obj-5: #82aaff;
     --obj-6: #a3d65c;
+    --geo-ink: #d5dde8;
+    --geo-dependent: #a3afbf;
     color-scheme: dark;
   }
 }
@@ -78,6 +82,8 @@
   --obj-4: #f77fb0;
   --obj-5: #82aaff;
   --obj-6: #a3d65c;
+  --geo-ink: #d5dde8;
+  --geo-dependent: #a3afbf;
   color-scheme: dark;
 }
 

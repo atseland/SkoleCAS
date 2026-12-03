@@ -1,0 +1,38 @@
+// Veien til motoren: Tauri-kommandoer i appen, HTTP mot testserveren i nettleseren
+// (crates/skolecas-api/examples/e2e_server.rs).
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+export const inApp = "__TAURI_INTERNALS__" in window;
+
+/** Kommandoer som kan vise en filvelger. */
+const FILE_COMMANDS = ["save", "open"];
+
+async function post<T>(command: string, args: object): Promise<T> {
+  const response = await fetch("/rpc", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ command, args }),
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const reply = (await response.json()) as { ok?: T; error?: string };
+  if (reply.error !== undefined) throw reply.error;
+  return reply.ok as T;
+}
+
+export function call<T>(command: string, args: object = {}): Promise<T> {
+  if (!inApp) return post<T>(command, args);
+  if (command === "close_window") return invoke<T>(command, args as Record<string, unknown>);
+  return invoke<T>(FILE_COMMANDS.includes(command) ? "file" : "engine", { command, args });
+}
+
+/** Hendelser fra skallet. I nettleseren kommer de som DOM-hendelsen `skolecas:<navn>`. */
+export function onHost<T>(event: "close-requested" | "menu", handler: (payload: T) => void) {
+  if (!inApp) {
+    const forward = (e: Event) => handler((e as CustomEvent<T>).detail);
+    window.addEventListener(`skolecas:${event}`, forward);
+    return () => window.removeEventListener(`skolecas:${event}`, forward);
+  }
+  const stop = listen<T>(event, (e) => handler(e.payload)).catch(() => undefined);
+  return () => void stop.then((unlisten) => unlisten?.());
+}

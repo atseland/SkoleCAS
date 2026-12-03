@@ -1,5 +1,5 @@
-// Speiler DTO-ene i crates/skolecas-api/src/dto.rs og kommandoene i src-tauri/src/lib.rs.
-import { invoke } from "@tauri-apps/api/core";
+// Speiler DTO-ene i crates/skolecas-api/src/dto.rs og kommandoene i crates/skolecas-api/src/rpc.rs.
+import { call } from "./transport";
 
 export interface Viewport {
   xmin: number;
@@ -33,8 +33,8 @@ export type DrawItem =
       draggable: boolean;
     }
   | { type: "text"; pos: Vec2; text: string; style: Style }
-  | { type: "polygon"; points: Vec2[]; style: Style }
-  | { type: "circle"; center: Vec2; radius: number; style: Style };
+  | { type: "polygon"; points: Vec2[]; style: Style; object: number | null }
+  | { type: "circle"; center: Vec2; radius: number; style: Style; object: number | null };
 
 export interface DrawList {
   items: DrawItem[];
@@ -47,7 +47,15 @@ export type ObjectKind =
   | "point"
   | "list"
   | "text"
-  | "expression";
+  | "angle"
+  | "line"
+  | "segment"
+  | "ray"
+  | "circle"
+  | "polygon"
+  | "vector"
+  | "curve"
+  | "inequality";
 
 export interface Value {
   text: string;
@@ -133,6 +141,31 @@ export interface ToolClick {
   y: number;
   unitsPerPx: number;
   object: number | null;
+  /** Synlig x-intervall; skjæringer med grafer søkes der. */
+  xRange: [number, number] | null;
+}
+
+export interface ToolResult {
+  status: "ignored" | "pending" | "needsValue" | "created" | "error";
+  selected: number[];
+  created: number[];
+  error: EngineError | null;
+}
+
+export interface Pick {
+  id: number;
+  point: boolean;
+  draggable: boolean;
+}
+
+export interface RecentFile {
+  path: string;
+  name: string;
+}
+
+export interface Done {
+  /** `false` når brukeren avbrøt filvelgeren. */
+  done: boolean;
 }
 
 export interface DocumentState {
@@ -145,28 +178,43 @@ export interface DocumentState {
 export type ViewId = "graphics" | "graphics2";
 
 export const api = {
-  evalInput: (text: string) => invoke<InputResult>("eval_input", { text }),
+  evalInput: (text: string) => call<InputResult>("eval_input", { text }),
   updateObject: (id: number, patch: ObjectPatch) =>
-    invoke<InputResult>("update_object", { id, patch }),
-  deleteObject: (id: number) => invoke<boolean>("delete_object", { id }),
-  duplicateObject: (id: number) => invoke<InputResult>("duplicate_object", { id }),
+    call<InputResult>("update_object", { id, patch }),
+  deleteObject: (id: number) => call<boolean>("delete_object", { id }),
+  duplicateObject: (id: number) => call<InputResult>("duplicate_object", { id }),
   setSlider: (id: number, value: number, gesture: number | null) =>
-    invoke<boolean>("set_slider", { id, value, gesture }),
+    call<boolean>("set_slider", { id, value, gesture }),
   movePoint: (id: number, x: number, y: number, unitsPerPx: number, gesture: number | null) =>
-    invoke<boolean>("move_point", { id, x, y, unitsPerPx, gesture }),
-  objects: () => invoke<ObjectDto[]>("objects"),
-  drawList: (view: ViewId, viewport: Viewport) => invoke<DrawList>("draw_list", { view, viewport }),
-  suggestions: (id: number) => invoke<Suggestion[]>("suggestions", { id }),
-  undo: () => invoke<boolean>("undo"),
-  redo: () => invoke<boolean>("redo"),
-  toolClick: (click: ToolClick) => invoke<void>("tool_click", { click }),
-  casRows: () => invoke<CasRow[]>("cas_rows"),
+    call<boolean>("move_point", { id, x, y, unitsPerPx, gesture }),
+  dragObject: (id: number, dx: number, dy: number, gesture: number) =>
+    call<boolean>("drag_object", { id, dx, dy, gesture }),
+  pick: (x: number, y: number, unitsPerPx: number) =>
+    call<Pick | null>("pick", { x, y, unitsPerPx }),
+  objects: () => call<ObjectDto[]>("objects"),
+  drawList: (view: ViewId, viewport: Viewport) => call<DrawList>("draw_list", { view, viewport }),
+  suggestions: (id: number) => call<Suggestion[]>("suggestions", { id }),
+  applySuggestion: (id: number, key: string, from: number, to: number) =>
+    call<number>("apply_suggestion", { id, key, from, to }),
+  undo: () => call<boolean>("undo"),
+  redo: () => call<boolean>("redo"),
+  toolClick: (click: ToolClick) => call<ToolResult>("tool_click", { click }),
+  toolValue: (text: string) => call<ToolResult>("tool_value", { text }),
+  toolCancel: () => call<boolean>("tool_cancel"),
+  toolPreview: (tool: string, viewport: Viewport, x: number, y: number) =>
+    call<DrawList>("tool_preview", { tool, viewport, x, y }),
+  casRows: () => call<CasRow[]>("cas_rows"),
   casEval: (row: number, text: string, mode: CasMode) =>
-    invoke<CasResult>("cas_eval", { row, text, mode }),
-  casDelete: (row: number) => invoke<boolean>("cas_delete", { row }),
-  calculate: (text: string) => invoke<CasResult>("calculate", { text }),
-  documentState: () => invoke<DocumentState>("document_state"),
-  setUntitledName: (name: string) => invoke<void>("set_untitled_name", { name }),
-  saveDocument: () => invoke<void>("save_document"),
-  closeWindow: (save: boolean) => invoke<void>("close_window", { save }),
+    call<CasResult>("cas_eval", { row, text, mode }),
+  casDelete: (row: number) => call<boolean>("cas_delete", { row }),
+  calculate: (text: string) => call<CasResult>("calculate", { text }),
+  documentState: () => call<DocumentState>("document_state"),
+  setUntitledName: (name: string) => call<void>("set_untitled_name", { name }),
+  newDocument: () => call<void>("new_document"),
+  save: (saveAs: boolean) => call<Done>("save", { saveAs }),
+  open: (path: string | null) => call<Done>("open", { path }),
+  recentFiles: () => call<RecentFile[]>("recent_files"),
+  recoverable: () => call<string | null>("recoverable"),
+  recover: (accept: boolean) => call<void>("recover", { accept }),
+  closeWindow: (save: boolean) => call<boolean>("close_window", { save }),
 };

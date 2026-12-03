@@ -78,23 +78,23 @@ async fn file(app: AppHandle, command: String, args: Value) -> Result<Value, Str
 }
 
 /// Lukk vinduet etter at brukeren har tatt stilling til ulagrede endringer. Med `save` lagres
-/// dokumentet først, og vinduet blir stående hvis lagringen avbrytes eller feiler.
+/// dokumentet først, og vinduet blir stående (`false`) hvis lagringen avbrytes.
 #[tauri::command]
-async fn close_window(app: AppHandle, save: bool) -> Result<(), String> {
+async fn close_window(app: AppHandle, save: bool) -> Result<bool, String> {
     let state: State<'_, AppState> = app.state();
     if save {
         let saved = rpc::call_file(&state.host, "save", json!({}), &Dialogs(&app))?;
         sync_title(&app);
         if saved["done"] != true {
-            return Ok(());
+            return Ok(false);
         }
     } else {
         lock(&state.host).discard_autosave()?;
     }
-    match app.get_webview_window(MAIN_WINDOW) {
-        Some(window) => window.destroy().map_err(|e| e.to_string()),
-        None => Ok(()),
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        window.destroy().map_err(|e| e.to_string())?;
     }
+    Ok(true)
 }
 
 /// Fyll dokumentet fra `SKOLECAS_SEED` (inntastinger skilt med `;`), til utprøving.

@@ -32,6 +32,9 @@ export default function ToolsPanel() {
           )}
         </For>
         <p class="hint">{t("tools.note")}</p>
+        <p class="hint" role="status">
+          {t(`hint.${tool()}` as Key)}
+        </p>
       </Show>
     </div>
   );
