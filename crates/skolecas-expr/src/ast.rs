@@ -150,6 +150,76 @@ impl Expr {
         }
     }
 
+    /// Direkte deluttrykk, fra venstre mot høyre, til å endre på stedet.
+    pub fn children_mut(&mut self) -> Vec<&mut Expr> {
+        match self {
+            Expr::Number(_) | Expr::Symbol(_) | Expr::Constant(_) | Expr::Text(_) => Vec::new(),
+            Expr::Unary { expr, .. } => vec![expr],
+            Expr::Binary { lhs, rhs, .. }
+            | Expr::Equation { lhs, rhs }
+            | Expr::Relation { lhs, rhs, .. } => vec![lhs, rhs],
+            Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => {
+                items.iter_mut().collect()
+            }
+            Expr::Assign { value, .. } => vec![value],
+            Expr::Matrix(rows) => rows.iter_mut().flatten().collect(),
+            Expr::Interval { start, end, .. } => vec![start, end],
+        }
+    }
+
+    /// Kopi der hvert direkte deluttrykk er byttet ut med det `f` gir; alt annet beholdes.
+    ///
+    /// Gjennomganger av treet bør gå gjennom denne, [`Self::children`] eller
+    /// [`Self::children_mut`] for de nodene de ikke behandler selv, så nye varianter ikke glemmes.
+    pub fn try_map_children<E>(
+        &self,
+        mut f: impl FnMut(&Expr) -> Result<Expr, E>,
+    ) -> Result<Expr, E> {
+        Ok(match self {
+            Expr::Number(_) | Expr::Symbol(_) | Expr::Constant(_) | Expr::Text(_) => self.clone(),
+            Expr::Unary { op, expr } => Expr::Unary { op: *op, expr: Box::new(f(expr)?) },
+            Expr::Binary { op, lhs, rhs } => {
+                Expr::Binary { op: *op, lhs: Box::new(f(lhs)?), rhs: Box::new(f(rhs)?) }
+            }
+            Expr::Equation { lhs, rhs } => {
+                Expr::Equation { lhs: Box::new(f(lhs)?), rhs: Box::new(f(rhs)?) }
+            }
+            Expr::Relation { op, lhs, rhs } => {
+                Expr::Relation { op: *op, lhs: Box::new(f(lhs)?), rhs: Box::new(f(rhs)?) }
+            }
+            Expr::Call { name, args } => Expr::Call {
+                name: name.clone(),
+                args: args.iter().map(f).collect::<Result<_, _>>()?,
+            },
+            Expr::List(items) => Expr::List(items.iter().map(f).collect::<Result<_, _>>()?),
+            Expr::Tuple(items) => Expr::Tuple(items.iter().map(f).collect::<Result<_, _>>()?),
+            Expr::Assign { name, params, value } => Expr::Assign {
+                name: name.clone(),
+                params: params.clone(),
+                value: Box::new(f(value)?),
+            },
+            Expr::Matrix(rows) => Expr::Matrix(
+                rows.iter()
+                    .map(|row| row.iter().map(&mut f).collect::<Result<Vec<_>, _>>())
+                    .collect::<Result<_, _>>()?,
+            ),
+            Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
+                start: Box::new(f(start)?),
+                end: Box::new(f(end)?),
+                start_closed: *start_closed,
+                end_closed: *end_closed,
+            },
+        })
+    }
+
+    /// Som [`Self::try_map_children`], for en `f` som ikke kan feile.
+    pub fn map_children(&self, mut f: impl FnMut(&Expr) -> Expr) -> Expr {
+        match self.try_map_children(|e| Ok::<_, std::convert::Infallible>(f(e))) {
+            Ok(out) => out,
+            Err(never) => match never {},
+        }
+    }
+
     /// Alle symboler som brukes i uttrykket. Parametrene i en funksjonsdefinisjon regnes ikke med,
     /// og funksjonsnavn i kall er ikke symboler.
     pub fn free_symbols(&self) -> BTreeSet<String> {
@@ -176,5 +246,41 @@ impl Expr {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mutable_and_mapping_traversals_reach_the_same_children() {
+        let x = || Expr::symbol("x");
+        let interval = Expr::Interval {
+            start: Box::new(x()),
+            end: Box::new(x()),
+            start_closed: true,
+            end_closed: false,
+        };
+        let mut expr = Expr::List(vec![
+            Expr::Matrix(vec![vec![x(), interval]]),
+            Expr::relation(RelOp::Lt, Expr::negate(x()), Expr::call("f", vec![x()])),
+        ]);
+        fn rename(e: &Expr) -> Expr {
+            match e {
+                Expr::Symbol(_) => Expr::symbol("y"),
+                other => other.map_children(rename),
+            }
+        }
+        let mapped = rename(&expr);
+        fn mutate(e: &mut Expr) {
+            if let Expr::Symbol(s) = e {
+                *s = "y".to_owned();
+            }
+            e.children_mut().into_iter().for_each(mutate);
+        }
+        mutate(&mut expr);
+        assert_eq!(mapped, expr);
+        assert_eq!(expr.free_symbols(), BTreeSet::from(["y".to_owned()]));
     }
 }

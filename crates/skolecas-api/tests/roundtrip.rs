@@ -268,7 +268,7 @@ fn everything() -> Session {
     input(s_, "total := fn3(2) + Area(poly1)");
     let f = s_.objects().into_iter().find(|o| o.name.as_deref() == Some("fn1")).unwrap().id;
     for key in ["roots", "extrema", "yIntercept", "intersections"] {
-        assert!(s_.apply_suggestion(f, key, -20.0 / 3.0, 7.1).unwrap() > 0, "{key}");
+        assert!(s_.apply_suggestion(f, key).unwrap().created > 0, "{key}");
     }
     // Skjæring mellom en graf og en sirkel med verktøyet.
     input(s_, "O_9 = (0, -3)");

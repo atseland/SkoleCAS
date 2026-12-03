@@ -131,8 +131,18 @@ pub(crate) fn parents(state: &State, template: &str, out: &mut BTreeSet<ObjectId
     }
 }
 
-/// Teksten etter at objektet `old` har fått navnet `new`.
-pub(crate) fn rename(template: &str, old: &str, new: &str) -> String {
+/// Hva et navn i en henvisning skal bli.
+pub(crate) enum Renamed {
+    Keep,
+    To(String),
+    /// Det navnet sto for, finnes ikke lenger; henvisningen blir et spørsmålstegn.
+    Gone,
+}
+
+/// Teksten etter at navnene i henvisningene er byttet, alle samtidig: `change` får hvert navn
+/// slik det sto, uten merketegn.
+pub(crate) fn rewrite_names(template: &str, change: &dyn Fn(&str) -> Renamed) -> String {
+    // `None` når et navn i henvisningen er borte.
     let renamed = |source: &str| {
         let mut out = String::new();
         let mut rest = source;
@@ -145,16 +155,18 @@ pub(crate) fn rename(template: &str, old: &str, new: &str) -> String {
             }
             let word = &rest[..length];
             // `f'` følger funksjonen `f`.
-            match word.trim_end_matches('\'') {
-                base if base == old => {
-                    out.push_str(new);
+            let base = word.trim_end_matches('\'');
+            match change(base) {
+                Renamed::Keep => out.push_str(word),
+                Renamed::To(new) => {
+                    out.push_str(&new);
                     out.push_str(&word[base.len()..]);
                 }
-                _ => out.push_str(word),
+                Renamed::Gone => return None,
             }
             rest = &rest[length..];
         }
-        out
+        Some(out)
     };
     let mut out = String::new();
     let mut at = 0;
@@ -162,13 +174,40 @@ pub(crate) fn rename(template: &str, old: &str, new: &str) -> String {
         if let Segment::Reference(source) = segment {
             // Henvisningene ligger inne i `template`, så plassen kan regnes ut av pekerne.
             let start = source.as_ptr() as usize - template.as_ptr() as usize;
-            out.push_str(&template[at..start]);
-            out.push_str(&renamed(source));
+            match renamed(source) {
+                Some(new) => {
+                    out.push_str(&template[at..start]);
+                    out.push_str(&new);
+                }
+                // Prosenttegnet foran går også.
+                None => {
+                    out.push_str(&template[at..start - 1]);
+                    out.push('?');
+                }
+            }
             at = start + source.len();
         }
     }
     out.push_str(&template[at..]);
     out
+}
+
+/// Teksten etter at objektet `old` har fått navnet `new`.
+pub(crate) fn rename(template: &str, old: &str, new: &str) -> String {
+    rewrite_names(template, &|name| match name == old {
+        true => Renamed::To(new.to_owned()),
+        false => Renamed::Keep,
+    })
+}
+
+/// Navnene henvisningene i teksten bruker.
+pub(crate) fn names(template: &str) -> Vec<String> {
+    let found = std::cell::RefCell::new(Vec::new());
+    rewrite_names(template, &|name| {
+        found.borrow_mut().push(name.to_owned());
+        Renamed::Keep
+    });
+    found.into_inner()
 }
 
 impl Construction {

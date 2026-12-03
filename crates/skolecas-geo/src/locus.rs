@@ -21,6 +21,7 @@ use crate::construction::{GeoObject, State, literal};
 use crate::defer::Deferral;
 use crate::graph;
 use crate::inline;
+use crate::symbolic::{self, StateLookup};
 use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, SliderSpec};
 
 /// Punkter lenger unna enn dette regnes som utenfor.
@@ -40,6 +41,10 @@ struct Quality {
     chord: f64,
     /// Tiden samplingen får bruke.
     time: Duration,
+    /// Godtas en kurve som bare rakk å bli delvis forfinet innen tiden? Bare under en bevegelse:
+    /// ellers skal kurven bare avhenge av innholdet, så antall utregninger er grensen, og tiden en
+    /// nødbrems som forkaster hele kurven.
+    partial: bool,
 }
 
 const FINE: Quality = Quality {
@@ -48,8 +53,12 @@ const FINE: Quality = Quality {
     passes: 10,
     flatness: 0.001,
     chord: 0.02,
-    time: Duration::from_millis(500),
+    time: Duration::from_secs(5),
+    partial: false,
 };
+
+/// Som [`FINE`], for kjeder der hvert punkt krever den symbolske motoren.
+const HEAVY: Quality = Quality { start: 72, max: 240, ..FINE };
 
 const COARSE: Quality = Quality {
     start: 72,
@@ -58,6 +67,7 @@ const COARSE: Quality = Quality {
     flatness: 0.006,
     chord: 0.08,
     time: Duration::from_millis(6),
+    partial: true,
 };
 
 /// Verdiene driveren går gjennom.
@@ -127,11 +137,32 @@ impl PartialEq for Key {
     }
 }
 
+/// Så mange ganger prøves en fin kurve med samme innhold før nødbremsens svar blir stående.
+const ATTEMPTS: u8 = 2;
+
 /// Det som huskes om et geometrisk sted. Hører ikke til innholdet.
 #[derive(Debug, Clone)]
 pub(crate) struct Memo {
     key: Key,
     fine: bool,
+    /// Fine kurver med denne nøkkelen som nødbremsen har stanset.
+    failures: u8,
+}
+
+impl Memo {
+    /// Er det ikke mer å regne ut for dette innholdet?
+    fn settled(&self) -> bool {
+        self.fine || self.failures >= ATTEMPTS
+    }
+}
+
+/// Tiden samplingen får bruke.
+fn time_limit(quality: &Quality) -> Duration {
+    #[cfg(test)]
+    if let Some(limit) = tests::TIME_LIMIT.get() {
+        return limit;
+    }
+    quality.time
 }
 
 /// Objektene `id` bygger på, med seg selv sist; foreldre står foran barn.
@@ -293,6 +324,18 @@ impl Plan {
         Some(Plan { key, driver, needed: order })
     }
 
+    /// Hvor nøye den ferdige kurven samples: avgjort av hva kjeden består av, ikke av klokka.
+    fn fine(&self, state: &State) -> &'static Quality {
+        let lookup = StateLookup(state);
+        let heavy = self.key.chain.iter().any(|(_, def)| match def {
+            Definition::Expression(e) => symbolic::contains(e, &lookup),
+            // Søk i en skrevet graf bygger en kladd og kan spørre motoren for hvert punkt.
+            Definition::Inline(d) => d.searches_interval(),
+            other => graph::needs_engine(state, other),
+        });
+        if heavy { &HEAVY } else { &FINE }
+    }
+
     /// Kladden med bare det punktet bygger på.
     fn scratch(&self, state: &State) -> State {
         State {
@@ -302,6 +345,7 @@ impl Plan {
                 .filter_map(|id| state.objects.get(id).map(|o| (*id, Arc::clone(o))))
                 .collect(),
             names: Arc::clone(&state.names),
+            temporary_names: state.temporary_names.clone(),
             degrees: state.degrees,
             sheet: state.sheet.clone(),
             deferred: Deferral::default(),
@@ -353,7 +397,7 @@ impl Plan {
         let mut at = |u: f64| self.point_at(&mut scratch, self.key.domain.at(u));
         let mut samples = Vec::with_capacity(quality.start + 1);
         for i in 0..=quality.start {
-            if i % 8 == 0 && started.elapsed() > quality.time {
+            if i % 8 == 0 && i > 0 && started.elapsed() > time_limit(quality) {
                 return None;
             }
             let u = i as f64 / quality.start as f64;
@@ -371,7 +415,7 @@ impl Plan {
             next.push(samples[0]);
             for (pair, wanted) in samples.windows(2).zip(&open) {
                 let ((u, a), (v, b)) = (pair[0], pair[1]);
-                if *wanted && count < quality.max && started.elapsed() <= quality.time {
+                if *wanted && count < quality.max && started.elapsed() <= time_limit(quality) {
                     let middle = (u + v) / 2.0;
                     let m = at(middle);
                     count += 1;
@@ -393,6 +437,9 @@ impl Plan {
             }
             samples = next;
             open = next_open;
+        }
+        if !quality.partial && started.elapsed() > time_limit(quality) {
+            return None;
         }
         // Et langt sprang mellom naboer som er delt helt ned, er et brudd i kurven.
         let finest = 1.5 / (quality.start as f64 * f64::from(1u32 << quality.passes));
@@ -470,8 +517,10 @@ fn off_chord(a: Point2, b: Point2, m: Point2) -> f64 {
 
 /// Verdien utenfor den vanlige omregningen, f.eks. i en kladd for skrevne argumenter.
 pub(crate) fn evaluate(state: &State, point: ObjectId, driver: ObjectId) -> GeoValue {
-    let quality = if state.deferred.active.is_some() { &COARSE } else { &FINE };
-    value(Plan::new(state, point, driver).and_then(|p| p.sample(state, quality)))
+    value(Plan::new(state, point, driver).and_then(|p| {
+        let quality = if state.deferred.active.is_some() { &COARSE } else { p.fine(state) };
+        p.sample(state, quality)
+    }))
 }
 
 fn value(lines: Option<Vec<Vec<Point2>>>) -> GeoValue {
@@ -500,9 +549,9 @@ pub(crate) fn refresh(state: &mut State, id: ObjectId, point: ObjectId, driver: 
     let policy = state.deferred.active;
     if let Some(memo) = state.loci.get(&id)
         && memo.key == plan.key
-        && (memo.fine || policy.is_some())
+        && (memo.settled() || policy.is_some())
     {
-        if memo.fine {
+        if memo.settled() {
             state.deferred.pending.remove(&id);
         } else {
             state.deferred.pending.insert(id);
@@ -511,7 +560,7 @@ pub(crate) fn refresh(state: &mut State, id: ObjectId, point: ObjectId, driver: 
     }
     let drawn = state.objects.get(&id).is_some_and(|o| o.value.is_defined());
     let lines = match policy {
-        None => plan.sample(state, &FINE),
+        None => plan.sample(state, plan.fine(state)),
         // Er bildebudsjettet brukt opp, står forrige kurve til neste steg.
         Some(policy) if drawn && state.deferred.spent > policy.budget => {
             state.deferred.pending.insert(id);
@@ -533,6 +582,68 @@ pub(crate) fn refresh(state: &mut State, id: ObjectId, point: ObjectId, driver: 
     } else {
         state.deferred.pending.remove(&id);
     }
-    state.loci.insert(id, Arc::new(Memo { key: plan.key, fine: policy.is_none() }));
+    // En kurve nødbremsen stanset, er ikke ferdig og prøves igjen, men ikke i det uendelige.
+    let fine = policy.is_none() && lines.is_some();
+    let failures = if policy.is_none() && lines.is_none() {
+        let before = state.loci.get(&id).filter(|m| m.key == plan.key).map_or(0, |m| m.failures);
+        before.saturating_add(1)
+    } else {
+        0
+    };
+    state.loci.insert(id, Arc::new(Memo { key: plan.key, fine, failures }));
     store(state, id, value(lines));
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+    use crate::Construction;
+
+    thread_local! {
+        /// Erstatter tidsgrensen, så nødbremsen kan prøves uten en treg kjede.
+        pub(super) static TIME_LIMIT: Cell<Option<Duration>> = const { Cell::new(None) };
+    }
+
+    fn limited<T>(limit: Option<Duration>, job: impl FnOnce() -> T) -> T {
+        TIME_LIMIT.set(limit);
+        let result = job();
+        TIME_LIMIT.set(None);
+        result
+    }
+
+    fn add(c: &mut Construction, text: &str) -> ObjectId {
+        let expr = c.parse(text).expect("tolkes");
+        c.input(expr).expect("legges inn")[0]
+    }
+
+    /// Et sted nødbremsen stanset da det ble laget, og driveren.
+    fn stopped(c: &mut Construction) -> (ObjectId, ObjectId) {
+        let t = add(c, "t = 1");
+        add(c, "P = (t, t^2)");
+        let s = limited(Some(Duration::ZERO), || add(c, "s = GeometriskSted(P, t)"));
+        assert_eq!(c.value(s), Some(&GeoValue::Undefined));
+        (t, s)
+    }
+
+    #[test]
+    fn a_stopped_curve_is_tried_again() {
+        let mut c = Construction::new();
+        let (t, s) = stopped(&mut c);
+        c.set_number(t, 2.0).expect("tall");
+        assert!(matches!(c.value(s), Some(GeoValue::Locus(_))), "{:?}", c.value(s));
+    }
+
+    #[test]
+    fn a_curve_that_is_stopped_twice_is_left_alone_until_its_content_changes() {
+        let mut c = Construction::new();
+        let (t, s) = stopped(&mut c);
+        limited(Some(Duration::ZERO), || c.set_number(t, 2.0).expect("tall"));
+        // Driveren er ikke en del av innholdet, så hver innstilling skal ikke koste en ny runde.
+        c.set_number(t, 3.0).expect("tall");
+        assert_eq!(c.value(s), Some(&GeoValue::Undefined));
+        c.set_degrees(true);
+        assert!(matches!(c.value(s), Some(GeoValue::Locus(_))), "{:?}", c.value(s));
+    }
 }

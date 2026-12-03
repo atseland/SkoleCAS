@@ -358,20 +358,11 @@ fn sequence(source: &dyn Source, args: &[Expr]) -> Result<Vec<Expr>, String> {
     (0..count as usize)
         .map(|k| {
             let at = symbolic::number(from + step * k as f64)?;
-            Ok(replace(&args[0], &|e| matches!(e, Expr::Symbol(s) if s == var).then(|| at.clone())))
+            Ok(symbolic::rewrite(&args[0], &|e| {
+                matches!(e, Expr::Symbol(s) if s == var).then(|| at.clone())
+            }))
         })
         .collect()
-}
-
-/// Kopi av uttrykket der `f` får bytte ut noder.
-fn replace(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
-    if let Some(new) = f(expr) {
-        return new;
-    }
-    match symbolic::map_children(expr, &mut |e| Ok::<_, std::convert::Infallible>(replace(e, f))) {
-        Ok(out) => out,
-        Err(never) => match never {},
-    }
 }
 
 fn element(source: &dyn Source, args: &[Expr], depth: u32) -> Result<Expr, String> {
@@ -454,7 +445,7 @@ fn applied(condition: &Expr, var: &str, item: &Expr, datum: Datum) -> Result<Exp
         Datum::Number(v) => Some(symbolic::number(v)?),
         _ => None,
     };
-    Ok(replace(condition, &|e| match (e, &point) {
+    Ok(symbolic::rewrite(condition, &|e| match (e, &point) {
         (Expr::Call { name, args }, Some((x, y))) if matches!(args.as_slice(), [Expr::Symbol(s)] if s == var) => {
             match name.as_str() {
                 "x" => Some(x.clone()),
@@ -708,7 +699,7 @@ fn check_call(
             // Vilkåret prøves med et tall der leddet skal stå.
             let probe = applied(&args[1], &var, &Expr::int(1), Datum::Point(1.0, 1.0))
                 .map_err(GeoError::InvalidExpression)?;
-            let probe = replace(&probe, &|e| {
+            let probe = symbolic::rewrite(&probe, &|e| {
                 matches!(e, Expr::Symbol(s) if *s == var).then(|| Expr::int(1))
             });
             expression::walk(state, &probe, &[], parents)?;

@@ -67,12 +67,9 @@ impl Construction {
                 symbols(e, &mut names);
             }
             for name in names {
-                let found = state.names.get(name).or_else(|| {
-                    let base = name.trim_end_matches('\'');
-                    state.names.get(base)
-                });
+                let found = state.id_of(name).or_else(|| state.id_of(name.trim_end_matches('\'')));
                 match found {
-                    Some(id) => stack.push(*id),
+                    Some(id) => stack.push(id),
                     None if crate::sheet::cell_name(name).is_some() => {
                         key.sheet = Some(state.sheet.shared());
                     }

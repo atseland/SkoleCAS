@@ -9,6 +9,7 @@ use skolecas_num::{Viewport, extrema, implicit_curve, roots, sample_function, sa
 use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::geom::{self, Linear, Point2};
+use crate::search::{self, DEFAULT_RANGE, WHOLE_LINE};
 use crate::{Definition, GeoValue, ObjectId, ObjectKind};
 
 /// Rutebredden i piksler når implisitte kurver spores.
@@ -165,22 +166,40 @@ pub(crate) fn definitions(
     to: f64,
 ) -> Vec<Definition> {
     use crate::command::Kind;
-    match (kind, ids) {
-        (Kind::Roots, &[object]) => (0..root_points(state, object, from, to).len())
-            .map(|index| Definition::Root { object, index, from, to })
-            .collect(),
-        (Kind::Extrema, &[object]) => (0..extremum_points(state, object, from, to).len())
-            .map(|index| Definition::Extremum { object, index, from, to })
-            .collect(),
+    let found = match (kind, ids) {
+        (Kind::Roots, &[object]) => root_points(state, object, from, to).len(),
+        (Kind::Extrema, &[object]) => extremum_points(state, object, from, to).len(),
         (Kind::Intersections, &[a, b]) => {
-            let (a, b) =
-                if state.objects.get(&a).is_some_and(|o| is_graph(o)) { (a, b) } else { (b, a) };
-            (0..intersections(state, a, b, from, to).len())
-                .map(|index| Definition::GraphIntersection { a, b, index, from, to })
-                .collect()
+            let (a, b) = graph_first(state, a, b);
+            intersections(state, a, b, from, to).len()
         }
-        _ => Vec::new(),
-    }
+        _ => 0,
+    };
+    (0..found).filter_map(|index| definition(state, kind, ids, index, (from, to))).collect()
+}
+
+fn graph_first(state: &State, a: ObjectId, b: ObjectId) -> (ObjectId, ObjectId) {
+    if state.objects.get(&a).is_some_and(|o| is_graph(o)) { (a, b) } else { (b, a) }
+}
+
+/// Definisjonen av løsning nr. `index` av en grafkommando, enten den finnes akkurat nå eller ikke.
+pub(crate) fn definition(
+    state: &State,
+    kind: crate::command::Kind,
+    ids: &[ObjectId],
+    index: usize,
+    (from, to): (f64, f64),
+) -> Option<Definition> {
+    use crate::command::Kind;
+    Some(match (kind, ids) {
+        (Kind::Roots, &[object]) => Definition::Root { object, index, from, to },
+        (Kind::Extrema, &[object]) => Definition::Extremum { object, index, from, to },
+        (Kind::Intersections, &[a, b]) => {
+            let (a, b) = graph_first(state, a, b);
+            Definition::GraphIntersection { a, b, index, from, to }
+        }
+        _ => return None,
+    })
 }
 // --- /inline ---
 
@@ -190,6 +209,12 @@ pub(crate) fn root_points(state: &State, id: ObjectId, from: f64, to: f64) -> Ve
 }
 
 fn find_roots(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
+    if search::is_whole(from, to) {
+        return match all_roots(state, id) {
+            Some(xs) => xs.into_iter().map(|x| Point2::new(x, 0.0)).collect(),
+            None => find_roots(state, id, DEFAULT_RANGE.0, DEFAULT_RANGE.1),
+        };
+    }
     let Some(g) = graph(state, id) else { return Vec::new() };
     let env = GeoEnv::new(state);
     zeros(&|x| g.at(&env, x), from, to).into_iter().map(|x| Point2::new(x, 0.0)).collect()
@@ -201,6 +226,12 @@ pub(crate) fn extremum_points(state: &State, id: ObjectId, from: f64, to: f64) -
 }
 
 fn find_extrema(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
+    if search::is_whole(from, to) {
+        return match all_extrema(state, id) {
+            Some(points) => points,
+            None => find_extrema(state, id, DEFAULT_RANGE.0, DEFAULT_RANGE.1),
+        };
+    }
     let Some(g) = graph(state, id) else { return Vec::new() };
     let env = GeoEnv::new(state);
     let f = |x: f64| g.at(&env, x);
@@ -230,7 +261,140 @@ pub(crate) fn intersections(
     })
 }
 
+/// Alle nullpunktene til grafen, eller `None` når bare et avgrenset søk er mulig. En graf som
+/// ikke finnes akkurat nå, har ingen.
+fn all_roots(state: &State, id: ObjectId) -> Option<Vec<f64>> {
+    match graph(state, id) {
+        None => Some(Vec::new()),
+        Some(Graph::Straight { slope, intercept }) => {
+            Some(if slope == 0.0 { Vec::new() } else { vec![-intercept / slope + 0.0] })
+        }
+        Some(Graph::Body { body, var }) => search::zeros(state, body, var, &GeoEnv::new(state)),
+    }
+}
+
+/// Alle topp- og bunnpunktene til grafen, som i [`all_roots`].
+fn all_extrema(state: &State, id: ObjectId) -> Option<Vec<Point2>> {
+    match graph(state, id) {
+        Some(g @ Graph::Body { body, var }) => {
+            let env = GeoEnv::new(state);
+            let xs = search::turning_points(state, body, var, &env)?;
+            let points = xs.into_iter().map(|x| Point2::new(x, g.at(&env, x)));
+            Some(points.filter(|p| p.is_finite()).collect())
+        }
+        _ => Some(Vec::new()),
+    }
+}
+
+/// Grafen skrevet som uttrykk i variabelen sin.
+fn written<'a>(g: &Graph<'a>) -> Option<(Expr, &'a str)> {
+    match *g {
+        Graph::Body { body, var } => Some((body.clone(), var)),
+        Graph::Straight { slope, intercept } => Some((straight(slope, intercept)?, "x")),
+    }
+}
+
+/// `slope·x + intercept`.
+fn straight(slope: f64, intercept: f64) -> Option<Expr> {
+    let number = |v| crate::construction::literal(v).ok();
+    let term = Expr::binary(BinaryOp::Mul, number(slope)?, Expr::symbol("x"));
+    Some(Expr::binary(BinaryOp::Add, term, number(intercept)?))
+}
+
+/// Alle `x` der de to uttrykkene er like.
+fn crossings(state: &State, f: (Expr, &str), g: (Expr, &str)) -> Option<Vec<f64>> {
+    let ((f, var), (g, other)) = (f, g);
+    let g = match other == var {
+        true => g,
+        // Betyr variabelen noe annet i den andre grafen, kan de ikke skrives sammen.
+        false if g.free_symbols().contains(var) => return None,
+        false => crate::symbolic::rewrite(&g, &|e| {
+            matches!(e, Expr::Symbol(s) if s == other).then(|| Expr::symbol(var))
+        }),
+    };
+    let difference = Expr::binary(BinaryOp::Sub, f, g);
+    search::zeros(state, &difference, var, &GeoEnv::new(state))
+}
+
+/// Alle skjæringene mellom grafen `a` og `b`, som i [`all_roots`].
+fn all_intersections(state: &State, a: ObjectId, b: ObjectId) -> Option<Vec<Point2>> {
+    let (Some(g), Some(other)) = (graph(state, a), state.objects.get(&b)) else {
+        return Some(Vec::new());
+    };
+    let env = GeoEnv::new(state);
+    let f = |x: f64| g.at(&env, x);
+    let on_graph = |xs: Vec<f64>| {
+        xs.into_iter().map(|x| Point2::new(x, f(x))).filter(|p| p.is_finite()).collect::<Vec<_>>()
+    };
+    if let Some(l) = other.value.as_linear() {
+        let unit = match l.dir.unit() {
+            // En loddrett linje møter grafen i høyst ett punkt, uansett intervall.
+            Some(unit) if unit.x.abs() > geom::EPS => unit,
+            _ => return Some(straight_intersections(&f, l, WHOLE_LINE.0, WHOLE_LINE.1)),
+        };
+        let slope = unit.y / unit.x;
+        let line = straight(slope, l.origin.y - slope * l.origin.x)?;
+        let xs = crossings(state, written(&g)?, (line, "x"))?;
+        let on_line = |p: &Point2| l.contains_param(l.project_unbounded(*p));
+        return Some(on_graph(xs).into_iter().filter(on_line).collect());
+    }
+    // En sirkel avgrenser søket selv.
+    if other.value.as_circle().is_some() {
+        return Some(find_intersections(state, a, b, WHOLE_LINE.0, WHOLE_LINE.1));
+    }
+    if matches!(other.value, GeoValue::Conic(_)) {
+        return None;
+    }
+    let Some(h) = graph(state, b) else { return Some(Vec::new()) };
+    crossings(state, written(&g)?, written(&h)?).map(on_graph)
+}
+
+/// Er definisjonen et søk over hele tallinja på en graf som ikke er et polynom? Da spørres den
+/// symbolske motoren hver gang verdiene endres.
+pub(crate) fn needs_engine(state: &State, def: &Definition) -> bool {
+    let env = GeoEnv::new(state);
+    let costly = |id: ObjectId| match graph(state, id) {
+        Some(Graph::Body { body, var }) => !search::is_polynomial(body, var, &env),
+        _ => false,
+    };
+    match *def {
+        Definition::Root { object, from, to, .. }
+        | Definition::Extremum { object, from, to, .. } => {
+            search::is_whole(from, to) && costly(object)
+        }
+        Definition::GraphIntersection { a, b, from, to, .. } => {
+            search::is_whole(from, to) && (costly(a) || costly(b))
+        }
+        _ => false,
+    }
+}
+
+/// Intervallet det er søkt i, når en definisjon uten valgt intervall bare kunne søkes numerisk.
+pub(crate) fn limited_search(state: &State, def: &Definition) -> Option<(f64, f64)> {
+    let limited = match *def {
+        Definition::Root { object, from, to, .. } if search::is_whole(from, to) => {
+            all_roots(state, object).is_none()
+        }
+        Definition::Extremum { object, from, to, .. } if search::is_whole(from, to) => {
+            all_extrema(state, object).is_none()
+        }
+        Definition::GraphIntersection { a, b, from, to, .. } if search::is_whole(from, to) => {
+            all_intersections(state, a, b).is_none()
+        }
+        _ => false,
+    };
+    limited.then_some(DEFAULT_RANGE)
+}
+
 fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f64) -> Vec<Point2> {
+    // En sirkel avgrenser søket selv, så den går rett til numerikken.
+    let bounded = state.objects.get(&b).is_some_and(|o| o.value.as_circle().is_some());
+    if search::is_whole(from, to) && !bounded {
+        return match all_intersections(state, a, b) {
+            Some(points) => points,
+            None => find_intersections(state, a, b, DEFAULT_RANGE.0, DEFAULT_RANGE.1),
+        };
+    }
     let (Some(g), Some(other)) = (graph(state, a), state.objects.get(&b)) else {
         return Vec::new();
     };

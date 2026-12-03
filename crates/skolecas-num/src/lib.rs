@@ -26,6 +26,7 @@ pub use integrate::{Integral, area_between, integrate};
 pub use regression::{
     Curve, Fit, Polynomial, RegressionError, exponential_regression, linear_regression,
     logarithmic_regression, logistic_regression, polynomial_regression, power_regression,
+    r_squared,
 };
 pub use sample::{Polyline, sample_function, sample_parametric, sample_polar};
 pub use solve::{Kind, derivative, extrema, intersections, roots};

@@ -301,17 +301,37 @@ fn suggestions_create_points_that_follow_sliders() {
     let keys: Vec<_> = s.suggestions(f.id).into_iter().map(|s| s.key).collect();
     assert_eq!(keys, ["roots", "extrema", "yIntercept"]);
     assert!(s.suggestions(a.id).is_empty());
-    assert_eq!(s.apply_suggestion(f.id, "roots", -10.0, 10.0), Ok(2));
+    assert_eq!(s.apply_suggestion(f.id, "roots").unwrap().created, 2);
     assert_eq!(value(&s, "A"), "(-2, 0)");
     assert_eq!(value(&s, "B"), "(2, 0)");
     s.set_slider(a.id, 1.0, None);
     assert_eq!(value(&s, "B"), "(1, 0)");
     ok(&mut s, "y = x");
     assert!(s.suggestions(f.id).iter().any(|k| k.key == "intersections"));
-    assert_eq!(s.apply_suggestion(f.id, "intersections", -10.0, 10.0), Ok(2));
+    assert_eq!(s.apply_suggestion(f.id, "intersections").unwrap().created, 2);
     assert!(s.undo());
     assert_eq!(s.objects().len(), 5);
-    assert!(s.apply_suggestion(f.id, "noe", 0.0, 1.0).is_err());
+    assert!(s.apply_suggestion(f.id, "noe").is_err());
+}
+
+#[test]
+fn a_suggestion_finds_what_the_command_finds_and_tells_when_the_search_is_limited() {
+    let mut s = Session::new();
+    let f = ok(&mut s, "f(x) = (x - 20)(x - 30)");
+    let result = s.apply_suggestion(f.id, "roots").unwrap();
+    assert_eq!((result.created, result.found, result.searched), (2, 2, None));
+    assert_eq!(value(&s, "B"), "(30, 0)");
+    // Igjen: punktene finnes fra før.
+    let again = s.apply_suggestion(f.id, "roots").unwrap();
+    assert_eq!((again.created, again.found), (0, 2));
+    let g = ok(&mut s, "g(x) = sin(x)");
+    let limited = s.apply_suggestion(g.id, "roots").unwrap();
+    assert_eq!((limited.created, limited.searched), (13, Some((-20.0, 20.0))));
+    let points: Vec<_> = s.objects().into_iter().filter(|o| o.searched.is_some()).collect();
+    assert_eq!(points.len(), 13);
+    let h = ok(&mut s, "h(x) = floor(x) + 0.5");
+    let none = s.apply_suggestion(h.id, "roots").unwrap();
+    assert_eq!((none.found, none.searched), (0, Some((-20.0, 20.0))));
 }
 
 #[test]

@@ -183,51 +183,8 @@ fn series_body(args: &[Expr]) -> Option<(String, Expr)> {
 }
 
 /// Kopi av uttrykket der `f` får bytte ut noder; ellers beholdes de.
-fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
-    if let Some(new) = f(expr) {
-        return new;
-    }
-    match map_children(expr, &mut |e| Ok::<_, std::convert::Infallible>(rewrite(e, f))) {
-        Ok(out) => out,
-        Err(never) => match never {},
-    }
-}
-
-pub(crate) fn map_children<E>(
-    expr: &Expr,
-    f: &mut dyn FnMut(&Expr) -> Result<Expr, E>,
-) -> Result<Expr, E> {
-    let mut boxed = |e: &Expr| f(e).map(Box::new);
-    Ok(match expr {
-        Expr::Number(_) | Expr::Symbol(_) | Expr::Constant(_) | Expr::Text(_) => expr.clone(),
-        Expr::Unary { op, expr } => Expr::Unary { op: *op, expr: boxed(expr)? },
-        Expr::Binary { op, lhs, rhs } => {
-            Expr::Binary { op: *op, lhs: boxed(lhs)?, rhs: boxed(rhs)? }
-        }
-        Expr::Equation { lhs, rhs } => Expr::Equation { lhs: boxed(lhs)?, rhs: boxed(rhs)? },
-        Expr::Relation { op, lhs, rhs } => {
-            Expr::Relation { op: *op, lhs: boxed(lhs)?, rhs: boxed(rhs)? }
-        }
-        Expr::Call { name, args } => {
-            Expr::Call { name: name.clone(), args: args.iter().map(f).collect::<Result<_, _>>()? }
-        }
-        Expr::List(v) => Expr::List(v.iter().map(f).collect::<Result<_, _>>()?),
-        Expr::Tuple(v) => Expr::Tuple(v.iter().map(f).collect::<Result<_, _>>()?),
-        Expr::Assign { name, params, value } => {
-            Expr::Assign { name: name.clone(), params: params.clone(), value: boxed(value)? }
-        }
-        Expr::Matrix(rows) => Expr::Matrix(
-            rows.iter()
-                .map(|r| r.iter().map(&mut *f).collect::<Result<Vec<_>, _>>())
-                .collect::<Result<_, _>>()?,
-        ),
-        Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
-            start: boxed(start)?,
-            end: boxed(end)?,
-            start_closed: *start_closed,
-            end_closed: *end_closed,
-        },
-    })
+pub(crate) fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
+    f(expr).unwrap_or_else(|| expr.map_children(|e| rewrite(e, f)))
 }
 
 fn substitute(expr: &Expr, values: &[(String, Expr)]) -> Expr {
@@ -421,9 +378,9 @@ impl Evaluator<'_> {
             Expr::Assign { params: Some(params), .. } => {
                 let mut inner = bound.clone();
                 inner.extend(params.iter().cloned());
-                map_children(expr, &mut |e| self.walk(e, &inner, keep, depth))?
+                expr.try_map_children(|e| self.walk(e, &inner, keep, depth))?
             }
-            other => map_children(other, &mut |e| self.walk(e, bound, keep, depth))?,
+            other => other.try_map_children(|e| self.walk(e, bound, keep, depth))?,
         };
         if size(&out) > MAX_NODES {
             return Err(too_large());
@@ -878,10 +835,8 @@ pub fn with_functions(expr: &Expr, lookup: &dyn Lookup) -> Expr {
             }
             _ => {}
         }
-        match map_children(expr, &mut |e| Ok::<_, std::convert::Infallible>(go(e, lookup, depth))) {
-            Ok(out) if size(&out) <= MAX_NODES => out,
-            _ => expr.clone(),
-        }
+        let out = expr.map_children(|e| go(e, lookup, depth));
+        if size(&out) <= MAX_NODES { out } else { expr.clone() }
     }
     go(expr, lookup, 0)
 }

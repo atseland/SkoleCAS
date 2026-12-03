@@ -26,7 +26,13 @@ pub(crate) fn real_roots(c: &[f64]) -> Vec<f64> {
     while n > 0 && c[n - 1].abs() <= 1e-14 * largest {
         n -= 1;
     }
-    let c = &c[..n];
+    isolate_roots(&c[..n], TOUCH)
+}
+
+/// Som [`real_roots`], for koeffisienter der den øverste ikke er null. `touch` er hvor nær null,
+/// relativt til leddene, et vendepunkt må være for å telle som dobbel rot.
+pub(crate) fn isolate_roots(c: &[f64], touch: f64) -> Vec<f64> {
+    let n = c.len();
     match n {
         0 | 1 => return Vec::new(),
         2 => return vec![-c[0] / c[1]],
@@ -34,11 +40,11 @@ pub(crate) fn real_roots(c: &[f64]) -> Vec<f64> {
     }
     let derivative: Vec<f64> = c.iter().enumerate().skip(1).map(|(i, v)| v * i as f64).collect();
     let bound = 1.0 + c[..n - 1].iter().fold(0.0f64, |m, v| m.max((v / c[n - 1]).abs()));
-    let turns = real_roots(&derivative);
+    let turns = isolate_roots(&derivative, touch);
     let mut stops = vec![-bound];
     stops.extend(turns.iter().copied().filter(|t| t.abs() < bound));
     stops.push(bound);
-    let flat = |t: f64| horner(c, t).abs() <= TOUCH * magnitude(c, t);
+    let flat = |t: f64| horner(c, t).abs() <= touch * magnitude(c, t);
     let mut roots = Vec::new();
     for (i, pair) in stops.windows(2).enumerate() {
         let (mut lo, mut hi) = (pair[0], pair[1]);
