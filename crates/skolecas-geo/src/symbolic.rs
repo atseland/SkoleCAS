@@ -63,6 +63,13 @@ pub trait Lookup {
         matches!(self.binding(name), Some(Binding::Value(e)) if lists::looks_like_list(&e))
     }
 
+    // --- matrix ---
+    /// Står navnet for en matrise?
+    fn is_matrix(&self, name: &str) -> bool {
+        matches!(self.binding(name), Some(Binding::Value(Expr::Matrix(_))))
+    }
+    // --- /matrix ---
+
     /// Definisjonen bak navnet, slik den er skrevet.
     fn definition(&self, _name: &str) -> Option<Expr> {
         None
@@ -264,8 +271,13 @@ pub fn contains(expr: &Expr, lookup: &dyn Lookup) -> bool {
         Expr::Call { name, args } => {
             is_command_call(name, args, lookup) || derived_function(name, lookup).is_some()
         }
-        Expr::Symbol(name) => derived_function(name, lookup).is_some(),
-        _ => false,
+        Expr::Symbol(name) => {
+            derived_function(name, lookup).is_some()
+                // --- matrix ---
+                || crate::matrices::involves(expr, lookup)
+        }
+        // --- matrix ---
+        _ => crate::matrices::involves(expr, lookup),
     };
     own || expr.children().into_iter().any(|c| contains(c, lookup))
 }
@@ -828,6 +840,41 @@ pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, String> {
     }
 }
 
+// --- ode --- trigonometrien kan skjule seg i en definert funksjon.
+/// Spørsmålet med de definerte funksjonene av én variabel satt inn, uten å regne ut noe. Brukes
+/// til å avgjøre om svaret på en likning er vinkler.
+pub fn with_functions(expr: &Expr, lookup: &dyn Lookup) -> Expr {
+    fn go(expr: &Expr, lookup: &dyn Lookup, depth: u32) -> Expr {
+        let function = |name: &str| match lookup.binding(name) {
+            Some(Binding::Function { mut params, body }) if params.len() == 1 && depth < 6 => {
+                Some((params.remove(0), body))
+            }
+            _ => None,
+        };
+        match expr {
+            Expr::Call { name, args } if args.len() == 1 && !is_builtin_function(name) => {
+                if let Some((param, body)) = function(name) {
+                    let argument = go(&args[0], lookup, depth);
+                    let body = go(&body, lookup, depth + 1);
+                    return substitute(&body, &[(param, argument)]);
+                }
+            }
+            Expr::Symbol(name) => {
+                if let Some((_, body)) = function(name) {
+                    return go(&body, lookup, depth + 1);
+                }
+            }
+            _ => {}
+        }
+        match map_children(expr, &mut |e| Ok::<_, std::convert::Infallible>(go(e, lookup, depth))) {
+            Ok(out) if size(&out) <= MAX_NODES => out,
+            _ => expr.clone(),
+        }
+    }
+    go(expr, lookup, 0)
+}
+// --- /ode ---
+
 // ---- Koblingen til konstruksjonen ------------------------------------------------------------
 
 /// Konstruksjonens objekter sett fra den symbolske motoren.
@@ -851,6 +898,9 @@ impl Lookup for StateLookup<'_> {
                 Binding::Function { params: p.clone(), body: (**value).clone() }
             }
             (ObjectKind::Function, _) => Binding::Unusable,
+            // --- matrix ---
+            (ObjectKind::Matrix, Some(e @ Expr::Matrix(_))) => Binding::Value(e.clone()),
+            (ObjectKind::Matrix, _) => Binding::Unusable,
             // Uttrykk settes inn slik de er skrevet, så `1/3` og `√2` forblir eksakte.
             (ObjectKind::Number | ObjectKind::Angle | ObjectKind::List, Some(e))
                 if !derived || object.value.is_defined() =>
@@ -900,6 +950,11 @@ impl Lookup for StateLookup<'_> {
 
     fn is_list(&self, name: &str) -> bool {
         self.0.by_name(name).is_ok_and(|o| o.kind == ObjectKind::List)
+    }
+
+    // --- matrix ---
+    fn is_matrix(&self, name: &str) -> bool {
+        self.0.by_name(name).is_ok_and(|o| o.kind == ObjectKind::Matrix)
     }
 
     fn definition(&self, name: &str) -> Option<Expr> {
@@ -1113,6 +1168,17 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, G
     }
     // --- lists ---
     let kind = lists::static_kind(state, expr).unwrap_or_else(|| kind_of(expr));
+    // --- matrix ---
+    if let Expr::Assign { params: Some(_), value, .. } = expr
+        && crate::matrices::is_matrix_valued(value, &StateLookup(state))
+    {
+        return Err(GeoError::InvalidDefinition("en funksjon kan ikke gi en matrise"));
+    }
+    let kind = if crate::matrices::is_matrix_valued(expr, &StateLookup(state)) {
+        ObjectKind::Matrix
+    } else {
+        kind
+    };
     Ok(expression::Checked { kind, parents: found.parents.into_iter().collect() })
 }
 
@@ -1126,7 +1192,8 @@ pub(crate) fn derive(state: &State, definition: &Definition) -> Option<Result<Ex
         } else {
             evaluate(&angles::radian_form(expr), &lookup).map(|r| {
                 // --- cas-matrices-series-growth-trig --- vinkelsvar vises med gradtegn.
-                cas::degree_solutions(expr, &r).unwrap_or_else(|| angles::degree_form(&r))
+                cas::degree_solutions(&with_functions(expr, &lookup), &r)
+                    .unwrap_or_else(|| angles::degree_form(&r))
             })
         };
         // --- ode --- objektet er en liste med løsninger når det ikke er en funksjon.
@@ -1152,6 +1219,10 @@ pub(crate) fn result_parameter(
         return Ok(Some("x".to_owned()));
     }
     if lists::static_kind(state, expr).is_some_and(|k| k != ObjectKind::Number) {
+        return Ok(None);
+    }
+    // --- matrix ---
+    if crate::matrices::is_matrix_valued(expr, &StateLookup(state)) {
         return Ok(None);
     }
     // --- /lists ---

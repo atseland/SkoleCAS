@@ -47,6 +47,8 @@ pub enum ObjectKind {
     // --- conic ---
     /// Kjeglesnitt; undertypen (ellipse, hyperbel …) følger verdien.
     Conic,
+    // --- matrix ---
+    Matrix,
 }
 
 impl ObjectKind {
@@ -133,6 +135,8 @@ impl fmt::Display for ObjectKind {
             ObjectKind::Curve3 => "en romkurve",
             // --- conic ---
             ObjectKind::Conic => "et kjeglesnitt",
+            // --- matrix ---
+            ObjectKind::Matrix => "en matrise",
         })
     }
 }

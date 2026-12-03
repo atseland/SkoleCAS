@@ -45,6 +45,9 @@ mod vectors;
 mod input;
 mod inputs;
 mod look;
+// --- matrix ---
+mod matrices;
+// --- /matrix ---
 mod memo;
 mod modes;
 mod names;

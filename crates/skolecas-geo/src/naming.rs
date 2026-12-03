@@ -28,6 +28,8 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Inequality => return numbered("ul", taken),
         ObjectKind::Curve => return numbered("kurve", taken),
         ObjectKind::List => return numbered("liste", taken),
+        // --- matrix ---
+        ObjectKind::Matrix => return numbered("matrise", taken),
         ObjectKind::Text => return numbered("tekst", taken),
         // --- 3d ---
         ObjectKind::Point3 => (UPPER, 'A'),
@@ -134,6 +136,8 @@ mod tests {
             ObjectKind::Curve3,
             // --- conic ---
             ObjectKind::Conic,
+            // --- matrix ---
+            ObjectKind::Matrix,
         ] {
             let mut used: Vec<String> = Vec::new();
             for _ in 0..60 {

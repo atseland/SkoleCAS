@@ -1173,6 +1173,9 @@ pub(crate) fn parse_context<'a>(
     objects: impl IntoIterator<Item = (&'a str, ObjectKind)>,
 ) -> ParseContext {
     let mut ctx = ParseContext::new();
+    // --- ode --- `K0 (1 + r)` er et produkt så lenge `K0` ikke er en funksjon.
+    ctx.read_numbered_names_as_factors();
+    // --- /ode ---
     // --- probability ---
     crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
     skolecas_num::distribution_command_names().for_each(|name| ctx.define_function(name));

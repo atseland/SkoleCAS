@@ -120,13 +120,8 @@ pub fn ode_names(args: &[Expr]) -> Result<OdeNames> {
         None => {
             let mut free = lhs.free_symbols();
             free.extend(rhs.free_symbols());
-            if !free.contains("x") && free.contains("t") && dependent != "t" {
-                "t".to_owned()
-            } else if dependent == "x" {
-                "t".to_owned()
-            } else {
-                "x".to_owned()
-            }
+            let time = !free.contains("x") && free.contains("t") && dependent != "t";
+            if time || dependent == "x" { "t".to_owned() } else { "x".to_owned() }
         }
     };
     if independent == dependent {
@@ -1087,12 +1082,7 @@ fn satisfies(equation: &Node, branch: &Branch, x: &str, order: u32) -> Result<bo
 // ---- Svaret -----------------------------------------------------------------------------------
 
 fn constant_names(taken: &BTreeSet<String>) -> Vec<Node> {
-    (1..)
-        .map(|i| format!("C_{i}"))
-        .filter(|n| !taken.contains(n))
-        .take(2)
-        .map(|n| Node::Sym(n))
-        .collect()
+    (1..).map(|i| format!("C_{i}")).filter(|n| !taken.contains(n)).take(2).map(Node::Sym).collect()
 }
 
 fn answer(branches: Vec<Branch>, names: &OdeNames) -> Result<Expr> {

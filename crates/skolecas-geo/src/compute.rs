@@ -572,6 +572,13 @@ fn expression_value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
         (ObjectKind::Conic, _) => {
             GeoValue::Conic(crate::Conic::from_coefficients(conic::coefficients(expr, env)?)?)
         }
+        // --- matrix ---
+        (ObjectKind::Matrix, Expr::Matrix(rows)) => GeoValue::Matrix(
+            rows.iter()
+                .map(|r| r.iter().map(eval).collect::<Option<Vec<_>>>())
+                .collect::<Option<_>>()?,
+        ),
+        (ObjectKind::Matrix, _) => return None,
         (ObjectKind::Curve, _) => {
             let c = expression::curve_parts(expr)?;
             let (from, to) = (eval(c.from)?, eval(c.to)?);

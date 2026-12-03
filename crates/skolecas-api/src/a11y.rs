@@ -83,6 +83,8 @@ fn noun(kind: Kind, slider: bool, lang: Lang) -> &'static str {
         Kind::Surface => t("Flaten", "Flata", "Surface"),
         // --- conic ---
         Kind::Conic => t("Kjeglesnittet", "Kjeglesnittet", "Conic"),
+        // --- matrix ---
+        Kind::Matrix => t("Matrisen", "Matrisa", "Matrix"),
     }
 }
 
@@ -257,6 +259,14 @@ fn describe(c: &Construction, o: &GeoObject, range: Option<(f64, f64)>, lang: La
             t("og", "og", "and"),
             short(*radius, lang)
         ),
+        // --- matrix ---
+        GeoValue::Matrix(_) => {
+            let said = match o.effective_expr() {
+                Some(e) => speak(body(e), lang),
+                None => definition(c, o, lang),
+            };
+            format!("{head}: {said}")
+        }
         GeoValue::Polygon(points) => {
             let mut corners: Vec<String> =
                 points.iter().take(LISTED).map(|p| point(*p, lang)).collect();
