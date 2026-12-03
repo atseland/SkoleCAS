@@ -890,6 +890,26 @@ pub fn find_any_case(owner: Owner, written: &str) -> Option<&'static Command> {
     found.iter().copied().find(|c| c.owner() == owner)
 }
 
+/// Den første norske (eller felles) skrivemåten av operasjonen: den motorene selv skriver når de
+/// bygger et kall.
+pub fn norwegian(op: Op) -> &'static str {
+    let names = get(op).map_or(&[] as &[Name], |c| c.names);
+    names
+        .iter()
+        .find(|n| matches!(n.language, Language::Norwegian | Language::Both))
+        .map_or_else(|| name(op), |n| n.text)
+}
+
+/// Operasjonen `written` står for hos `owner` når den skrives fullt ut; tilleggsskrivemåtene
+/// ([`Language::Alternative`]) teller ikke.
+pub fn proper(owner: Owner, written: &str) -> Option<Op> {
+    let row = find(owner, written)?;
+    row.names
+        .iter()
+        .any(|n| n.text == written && n.language != Language::Alternative)
+        .then_some(row.op)
+}
+
 /// Raden for en operasjon.
 pub fn get(op: Op) -> Option<&'static Command> {
     COMMANDS.iter().find(|c| c.op == op)

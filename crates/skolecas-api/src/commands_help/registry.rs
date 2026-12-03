@@ -4,6 +4,8 @@
 //! her, hvert navn her må tolkes av en motor, og hvert eksempel må kunne kjøres.
 
 use super::{ALGEBRA, CALCULATOR, CAS, Category, Entry, Example, Form, MORE, SHEET};
+// Parameternavnene CAS skriver i brukstekstene sine.
+use skolecas_expr::commands::signature;
 
 /// Algebrafeltet.
 const A: u8 = ALGEBRA;
@@ -109,7 +111,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(SYM, &["Likning", "Variabel"]),
             f(SYM, &["Likning"]),
-            f(SYM, &["Likning", "Variabel", "Antakelse"]),
+            f(SYM, signature::SOLVE),
             // --- cas-matrices-series-growth-trig ---
             f(SYM, &["Likning", "Variabel", "Fra", "Til"]),
             f(C | K, &["Matrise"]),
@@ -130,7 +132,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Forenkle", "Simplify"],
-        &[f(SYM, &["Uttrykk"])],
+        &[f(SYM, signature::EXPRESSION)],
         [
             "Skriver et uttrykk på en enklere form.",
             "Skriv eit uttrykk på ei enklare form.",
@@ -141,7 +143,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Utvid", "Expand"],
-        &[f(SYM, &["Uttrykk"])],
+        &[f(SYM, signature::EXPRESSION)],
         [
             "Ganger ut parenteser og samler like ledd.",
             "Gongar ut parentesar og samlar like ledd.",
@@ -152,7 +154,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Faktoriser", "Factor"],
-        &[f(SYM, &["Uttrykk"])],
+        &[f(SYM, signature::EXPRESSION)],
         [
             "Skriver et uttrykk eller et helt tall som et produkt av faktorer.",
             "Skriv eit uttrykk eller eit heilt tal som eit produkt av faktorar.",
@@ -163,7 +165,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Delbrøk", "PartialFractions"],
-        &[f(SYM, &["Brøk"]), f(SYM, &["Brøk", "Variabel"])],
+        &[f(SYM, &["Brøk"]), f(SYM, signature::PARTIAL_FRACTIONS)],
         [
             "Spalter en rasjonal funksjon i en sum av delbrøker.",
             "Spaltar ein rasjonal funksjon i ein sum av delbrøkar.",
@@ -174,7 +176,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Substituer", "Substitute"],
-        &[f(SYM, &["Uttrykk", "Variabel", "Verdi"]), f(SYM, &["Uttrykk", "Variabel = verdi"])],
+        &[f(SYM, &["Uttrykk", "Variabel", "Verdi"]), f(SYM, signature::SUBSTITUTE)],
         [
             "Setter en verdi eller et annet uttrykk inn for en variabel.",
             "Set ein verdi eller eit anna uttrykk inn for ein variabel.",
@@ -230,7 +232,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(SYM, &["Likning"]),
             f(SYM, &["Likning", "Variabel = start"]),
             f(SYM, &["Likning", "Fra", "Til"]),
-            f(SYM, &["Likning", "Variabel", "Fra", "Til"]),
+            f(SYM, signature::NUMERIC_SOLVE),
         ],
         [
             "Løser en likning numerisk, eventuelt nær en startverdi eller i et intervall.",
@@ -247,7 +249,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Cas,
         &["KLøs", "CSolve"],
-        &[f(C | K, &["Likning"]), f(C | K, &["Likning", "Variabel"])],
+        &[f(C | K, &["Likning"]), f(C | K, signature::COMPLEX_SOLVE)],
         [
             "Løser en likning over de komplekse tallene.",
             "Løyser ei likning over dei komplekse tala.",
@@ -259,7 +261,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Cas,
         &["Numerisk", "Numeric", "Tilnærm"],
-        &[f(SYM, &["Uttrykk"]), f(SYM, &["Uttrykk", "Antall siffer"])],
+        &[f(SYM, &["Uttrykk"]), f(SYM, signature::NUMERIC)],
         [
             "Regner ut et uttrykk som desimaltall med så mange gjeldende siffer du ønsker.",
             "Reknar ut eit uttrykk som desimaltal med så mange gjeldande siffer du vil ha.",
@@ -274,7 +276,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(SYM, &["Funksjon"]),
             f(SYM, &["Funksjon", "Variabel"]),
-            f(SYM, &["Funksjon", "Variabel", "Orden"]),
+            f(SYM, signature::DERIVATIVE),
         ],
         [
             "Finner den deriverte av en funksjon eller et uttrykk, også av høyere orden.",
@@ -290,7 +292,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(SYM, &["Funksjon"]),
             f(SYM, &["Funksjon", "Variabel"]),
             f(SYM, &["Funksjon", "Fra", "Til"]),
-            f(SYM, &["Funksjon", "Variabel", "Fra", "Til"]),
+            f(SYM, signature::INTEGRAL),
         ],
         [
             "Finner en antiderivert, eller det bestemte integralet mellom to grenser.",
@@ -302,7 +304,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Functions,
         &["Grense", "Limit", "Grenseverdi"],
-        &[f(SYM, &["Funksjon", "Verdi"]), f(SYM, &["Funksjon", "Variabel", "Verdi"])],
+        &[f(SYM, &["Funksjon", "Verdi"]), f(SYM, signature::LIMIT)],
         [
             "Finner grenseverdien når variabelen nærmer seg en verdi.",
             "Finn grenseverdien når variabelen nærmar seg ein verdi.",
@@ -314,7 +316,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         Category::Functions,
         &["Nullpunkt", "Root"],
         &[
-            f(SYM, &["Funksjon"]),
+            f(SYM, signature::FUNCTION),
             f(C | K, &["Funksjon", "Variabel"]),
             f(SYM, &["Funksjon", "Fra", "Til"]),
         ],
@@ -329,7 +331,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         Category::Functions,
         &["Ekstremalpunkt", "Extremum"],
         &[
-            f(SYM, &["Funksjon"]),
+            f(SYM, signature::FUNCTION),
             f(C | K, &["Funksjon", "Variabel"]),
             f(SYM, &["Funksjon", "Fra", "Til"]),
         ],
@@ -344,7 +346,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         Category::Functions,
         &["Vendepunkt", "InflectionPoint"],
         &[
-            f(SYM, &["Funksjon"]),
+            f(SYM, signature::FUNCTION),
             f(SYM, &["Funksjon", "Variabel"]),
             f(SYM, &["Funksjon", "Fra", "Til"]),
         ],
@@ -359,7 +361,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         Category::Functions,
         &["Tangent"],
         &[
-            f(SYM, &["x-verdi", "Funksjon"]),
+            f(SYM, signature::TANGENT),
             f(A, &["Punkt", "Sirkel"]),
             f(A, &["Punkt", "Sirkel", "Nummer"]),
             f(A, &["Punkt", "Kjeglesnitt"]),
@@ -714,7 +716,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         Category::Lists,
         &["Sum", "sum", "Summer"],
         &[
-            f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"]),
+            f(SYM, signature::SERIES),
             f(S, &["Område"]),
             f(S, &["Tall", "Tall", "…"]),
             // --- lists ---
@@ -735,7 +737,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         Category::Lists,
         &["Produkt", "Product", "product"],
         &[
-            f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"]),
+            f(SYM, signature::SERIES),
             // --- lists ---
             f(A | C, &["Liste"]),
         ],
@@ -1156,7 +1158,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Probability,
         &["Fakultet", "Factorial"],
-        &[f(SYM, &["Heltall"])],
+        &[f(SYM, signature::FACTORIAL)],
         [
             "Fakultetet n!, produktet av de hele tallene fra 1 til n.",
             "Fakultetet n!, produktet av dei heile tala frå 1 til n.",
@@ -2195,7 +2197,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Determinant"],
-        &[f(C | K, &["Matrise"])],
+        &[f(C | K, signature::MATRIX)],
         [
             "Determinanten til en kvadratisk matrise, skrevet [[1, 2], [3, 4]].",
             "Determinanten til ei kvadratisk matrise, skriven [[1, 2], [3, 4]].",
@@ -2206,7 +2208,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Invers", "Inverse"],
-        &[f(C | K, &["Matrise"])],
+        &[f(C | K, signature::MATRIX)],
         [
             "Den inverse matrisen. Singulære matriser har ingen invers.",
             "Den inverse matrisa. Singulære matriser har ingen invers.",
@@ -2217,7 +2219,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Transponer", "Transpose"],
-        &[f(C | K, &["Matrise"])],
+        &[f(C | K, signature::MATRIX)],
         [
             "Bytter rader og kolonner i en matrise.",
             "Byter rader og kolonnar i ei matrise.",
@@ -2228,7 +2230,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Rang", "Rank"],
-        &[f(C | K, &["Matrise"])],
+        &[f(C | K, signature::MATRIX)],
         [
             "Rangen til en matrise: antall lineært uavhengige rader.",
             "Rangen til ei matrise: talet på lineært uavhengige rader.",
@@ -2239,7 +2241,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Trappeform", "ReducedRowEchelon"],
-        &[f(C | K, &["Matrise"])],
+        &[f(C | K, signature::MATRIX)],
         [
             "Redusert trappeform med Gauss–Jordan. Løs(matrise) løser systemet med denne totalmatrisen.",
             "Redusert trappeform med Gauss–Jordan. Løs(matrise) løyser systemet med denne totalmatrisa.",
@@ -2251,7 +2253,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Identitet", "Identity"],
-        &[f(C | K, &["Tall"])],
+        &[f(C | K, signature::NUMBER)],
         [
             "Identitetsmatrisen med n rader og kolonner.",
             "Identitetsmatrisa med n rader og kolonnar.",
@@ -2265,7 +2267,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["LøsODE", "SolveODE"],
         &[
             f(C | K, &["Differensiallikning"]),
-            f(SYM, &["Differensiallikning", "Betingelse"]),
+            f(SYM, signature::ODE),
             f(SYM, &["Differensiallikning", "Betingelse", "Betingelse"]),
         ],
         [
@@ -2314,7 +2316,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Functions,
         &["Taylor", "TaylorPolynomial", "Taylorpolynom"],
-        &[f(SYM, &["Funksjon", "Variabel", "Punkt", "Orden"]), f(SYM, &["Funksjon", "Punkt", "Orden"])],
+        &[f(SYM, signature::TAYLOR), f(SYM, &["Funksjon", "Punkt", "Orden"])],
         [
             "Taylorpolynomet til en funksjon om et punkt, eksakt, opp til oppgitt orden.",
             "Taylorpolynomet til ein funksjon om eit punkt, eksakt, opp til oppgjeven orden.",
@@ -2325,7 +2327,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Lists,
         &["Rekke", "Series"],
-        &[f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"])],
+        &[f(SYM, signature::SERIES)],
         [
             "Summen av en rekke, også uendelig. En geometrisk rekke med bokstav som kvotient får konvergensvilkåret med.",
             "Summen av ei rekkje, òg uendeleg. Ei geometrisk rekkje med bokstav som kvotient får konvergensvilkåret med.",
@@ -2336,7 +2338,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Lists,
         &["AritmetiskLedd", "ArithmeticTerm"],
-        &[f(SYM, &["a1", "d", "n"])],
+        &[f(SYM, signature::ARITHMETIC)],
         [
             "Ledd nummer n i en aritmetisk følge med første ledd a1 og differanse d.",
             "Ledd nummer n i ei aritmetisk følgje med første ledd a1 og differanse d.",
@@ -2347,7 +2349,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Lists,
         &["AritmetiskSum", "ArithmeticSum"],
-        &[f(SYM, &["a1", "d", "n"])],
+        &[f(SYM, signature::ARITHMETIC)],
         [
             "Summen av de n første leddene i en aritmetisk rekke.",
             "Summen av dei n første ledda i ei aritmetisk rekkje.",
@@ -2358,7 +2360,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Lists,
         &["GeometriskLedd", "GeometricTerm"],
-        &[f(SYM, &["a1", "k", "n"])],
+        &[f(SYM, signature::GEOMETRIC)],
         [
             "Ledd nummer n i en geometrisk følge med første ledd a1 og kvotient k.",
             "Ledd nummer n i ei geometrisk følgje med første ledd a1 og kvotient k.",
@@ -2369,7 +2371,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Lists,
         &["GeometriskSum", "GeometricSum"],
-        &[f(SYM, &["a1", "k", "n"])],
+        &[f(SYM, signature::GEOMETRIC)],
         [
             "Summen av de n første leddene i en geometrisk rekke; med n = ∞ summen når |k| < 1.",
             "Summen av dei n første ledda i ei geometrisk rekkje; med n = ∞ summen når |k| < 1.",
@@ -2380,7 +2382,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Prosent", "Percent"],
-        &[f(SYM, &["Prosent", "Helhet"])],
+        &[f(SYM, signature::PERCENT)],
         [
             "Så mange prosent av en helhet: Prosent(20, 500) er 100.",
             "Så mange prosent av ein heilskap: Prosent(20, 500) er 100.",
@@ -2391,7 +2393,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Vekstfaktor", "GrowthFactor"],
-        &[f(SYM, &["Prosent"])],
+        &[f(SYM, signature::GROWTH_FACTOR)],
         [
             "Vekstfaktoren for en endring i prosent; negativ prosent er en nedgang.",
             "Vekstfaktoren for ei endring i prosent; negativ prosent er ein nedgang.",
@@ -2402,7 +2404,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["ProsentFraVekstfaktor", "PercentFromFactor"],
-        &[f(SYM, &["Vekstfaktor"])],
+        &[f(SYM, signature::PERCENT_FROM_FACTOR)],
         [
             "Endringen i prosent som svarer til en vekstfaktor.",
             "Endringa i prosent som svarer til ein vekstfaktor.",
@@ -2413,7 +2415,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Prosentendring", "PercentChange"],
-        &[f(SYM, &["Gammel", "Ny"])],
+        &[f(SYM, signature::PERCENT_CHANGE)],
         [
             "Endringen i prosent fra en gammel til en ny verdi.",
             "Endringa i prosent frå ein gammal til ein ny verdi.",

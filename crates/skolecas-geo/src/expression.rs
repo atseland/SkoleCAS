@@ -749,7 +749,7 @@ impl Env for GeoEnv<'_> {
         if let Some(value) = lists::number_call(self.state, name, args) {
             return Some(Ok(value));
         }
-        if matches!(name, "abs" | "Projeksjon" | "Projection" | "Enhetsvektor" | "UnitVector") {
+        if name == "abs" || vectors::gives_vector(name) {
             let call = Expr::call(name, args.to_vec());
             if vectors::is_operation(self.state, &call) {
                 return Some(eval_f64(&vectors::scalar(self.state, &call), self));

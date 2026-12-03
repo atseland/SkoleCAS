@@ -514,7 +514,9 @@ fn resolve(
         }
     }
     // --- lists --- `Normal` med bare tall er nok ment som fordelingen.
-    if name == "Normal" && args.iter().all(|a| distributions::is_numeric(scratch, a)) {
+    if commands::find(Owner::Distribution, name).is_some()
+        && args.iter().all(|a| distributions::is_numeric(scratch, a))
+    {
         return Err(GeoError::InvalidDefinition(distributions::NORMAL_HINT));
     }
     Err(match (failed_argument, problem) {
@@ -748,7 +750,7 @@ fn numbered_search(
     let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
     // Med skrevne uttrykk hører bare skjæringer til geometrien.
     let simple = rest.iter().all(|a| matches!(a, Expr::Symbol(_)));
-    if !simple && !(matches!(name, "Skjæring" | "Intersect") && rest.len() == 2) {
+    if !simple && !(tag_of(name) == Some("Intersection") && rest.len() == 2) {
         return None;
     }
     let (kind, ids) = graph_arguments(scratch, name, rest, written)?;

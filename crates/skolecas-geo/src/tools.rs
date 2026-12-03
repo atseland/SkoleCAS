@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 use skolecas_expr::Expr;
+use skolecas_expr::commands::{self, Op, TextOp};
 
 use crate::compute::{intersect, intersection_count, project};
 // --- dynamics ---
@@ -835,7 +836,7 @@ impl ToolSession {
                 ])
             }
         };
-        c.input(Expr::call("Tekst", vec![text.clone(), at]))
+        c.input(Expr::call(commands::norwegian(Op::Text(TextOp::Plain)), vec![text.clone(), at]))
     }
 
     /// Gummistrikk: formene verktøyet ville laget hvis det ble klikket ved `mouse`, eller en

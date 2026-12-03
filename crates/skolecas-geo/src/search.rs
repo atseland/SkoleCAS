@@ -3,6 +3,7 @@
 //! dem alle løsningene (uendelig mange, uløst), søker kalleren numerisk i [`DEFAULT_RANGE`], og
 //! svaret regnes som avgrenset.
 
+use skolecas_expr::commands::{self, CasOp, Op};
 use skolecas_expr::{BinaryOp, EmptyEnv, Env, Expr, UnaryOp, eval_f64};
 
 use crate::Definition;
@@ -182,7 +183,10 @@ pub(crate) fn zeros(state: &State, body: &Expr, var: &str, env: &dyn Env) -> Opt
     if let Some(roots) = polynomial_roots(body, var, env) {
         return Some(roots);
     }
-    let Expr::List(items) = ask(state, "Nullpunkt", body, var)? else { return None };
+    let Expr::List(items) = ask(state, commands::norwegian(Op::Cas(CasOp::Roots)), body, var)?
+    else {
+        return None;
+    };
     let mut roots = items
         .iter()
         .map(|item| match item {
@@ -219,7 +223,10 @@ pub(crate) fn turning_points(
             .collect();
         return Some(tidy(&mut found));
     }
-    let Expr::List(items) = ask(state, "Ekstremalpunkt", body, var)? else { return None };
+    let Expr::List(items) = ask(state, commands::norwegian(Op::Cas(CasOp::Extremum)), body, var)?
+    else {
+        return None;
+    };
     let mut found = items
         .iter()
         .map(|item| match item {

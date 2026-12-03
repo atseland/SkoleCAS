@@ -4,6 +4,7 @@
 //! formel en etikett herfra. Sammensatte deluttrykk avsluttes tydelig («slutt brøk»), så det går
 //! an å høre hvor de slutter.
 
+use skolecas_expr::commands::{self, CasOp, OdeOp, Op, Owner};
 use skolecas_expr::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
 
 /// Språket det leses på.
@@ -507,7 +508,7 @@ impl Speaker {
         }
         // --- /cas-matrices-series-growth-trig ---
         // --- ode ---
-        if matches!(name, "LøsODE" | "SolveODE")
+        if commands::proper(Owner::Cas, name) == Some(Op::Cas(CasOp::Ode))
             && let Some((equation, conditions)) = args.split_first()
         {
             let word = self.t(
@@ -528,10 +529,10 @@ impl Speaker {
             }
             return said;
         }
-        if matches!(name, "NLøsODE" | "NSolveODE" | "Retningsfelt" | "SlopeField")
+        if let Some(Op::NumericOde(op)) = commands::proper(Owner::NumericOde, name)
             && let Some((equation, rest)) = args.split_first()
         {
-            let word = if matches!(name, "Retningsfelt" | "SlopeField") {
+            let word = if op == OdeOp::SlopeField {
                 self.t("retningsfeltet til", "retningsfeltet til", "the slope field of")
             } else {
                 self.t(
@@ -752,14 +753,17 @@ fn has_inverse(e: &Expr) -> bool {
 
 impl Speaker {
     fn matrix_word(&self, name: &str) -> Option<&'static str> {
-        Some(match name {
-            "Determinant" => self.t("determinanten til", "determinanten til", "the determinant of"),
-            "Invers" | "Inverse" => self.t("den inverse til", "den inverse til", "the inverse of"),
-            "Transponer" | "Transpose" => {
+        let Some(Op::Cas(op)) = commands::proper(Owner::Cas, name) else { return None };
+        Some(match op {
+            CasOp::Determinant => {
+                self.t("determinanten til", "determinanten til", "the determinant of")
+            }
+            CasOp::Inverse => self.t("den inverse til", "den inverse til", "the inverse of"),
+            CasOp::Transpose => {
                 self.t("den transponerte til", "den transponerte til", "the transpose of")
             }
-            "Rang" | "Rank" => self.t("rangen til", "rangen til", "the rank of"),
-            "Trappeform" | "ReducedRowEchelon" => self.t(
+            CasOp::Rank => self.t("rangen til", "rangen til", "the rank of"),
+            CasOp::Echelon => self.t(
                 "redusert trappeform av",
                 "redusert trappeform av",
                 "the row echelon form of",

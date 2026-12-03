@@ -166,7 +166,10 @@ impl crate::Construction {
     pub fn regression_r_squared(&self, id: crate::ObjectId) -> Option<f64> {
         let object = self.get(id)?;
         model_of(object.definition.expr()?)?;
-        let ask = Expr::call("Forklaringsgrad", vec![Expr::symbol(object.name.clone())]);
+        let ask = Expr::call(
+            commands::norwegian(Op::Regression(RegressionOp::RSquared)),
+            vec![Expr::symbol(object.name.clone())],
+        );
         let answer = symbolic::evaluate(&ask, &symbolic::lookup(self)).ok()?;
         eval_f64(&answer, &EmptyEnv).ok().filter(|v| v.is_finite())
     }

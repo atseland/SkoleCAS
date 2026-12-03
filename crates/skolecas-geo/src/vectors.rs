@@ -28,6 +28,12 @@ fn function(name: &str, count: usize) -> Option<Function> {
     }
 }
 
+/// Navnet på en vektorfunksjon som gir en vektor ut fra vektorer: `Projeksjon`, `Enhetsvektor`.
+pub(crate) fn gives_vector(name: &str) -> bool {
+    commands::find(Owner::Vector, name)
+        .is_some_and(|row| matches!(row.op, Op::Vector(Function::Projection | Function::Unit)))
+}
+
 /// Er dette et kall av en vektorfunksjon i planet? Et objekt med samme navn går foran, og
 /// romkommandoene tar vektorene i rommet.
 pub(crate) fn is_call(state: &State, name: &str, args: &[Expr]) -> bool {

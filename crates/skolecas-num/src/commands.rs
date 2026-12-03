@@ -176,6 +176,17 @@ mod tests {
         assert!((run("InversT", &[10.0, 0.975]) - 2.228_138_851_986_27).abs() < 1e-9);
     }
 
+    /// Antallet argumenter i kommandoregisteret er det motoren godtar.
+    #[test]
+    fn the_command_table_tells_the_accepted_arity() {
+        for row in commands::of(Owner::Distribution) {
+            let command = distribution_command(row.name()).unwrap();
+            for count in 0..10 {
+                assert_eq!(command.accepts(count), row.arity.accepts(count), "{}", row.name());
+            }
+        }
+    }
+
     #[test]
     fn invalid_input_is_undefined() {
         assert!(run("Binomial", &[10.5, 0.5, 3.0]).is_nan());

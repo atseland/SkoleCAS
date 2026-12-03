@@ -3,6 +3,7 @@
 //! det trenger, og hele resultatet blir ett angresteg.
 
 use skolecas_expr::Expr;
+use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp};
 
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, ToolOutcome};
 
@@ -210,16 +211,16 @@ impl SpaceToolSession {
             args.extend(value);
             let command = match self.tool {
                 T::Point => return Ok(ToolOutcome::Created(created)),
-                T::Line => "Linje",
-                T::Plane => "Plan",
-                T::Sphere => "Kule",
-                T::Prism => "Prisme",
-                T::Pyramid => "Pyramide",
-                T::Intersect => "Skjæring",
-                T::Distance => "Avstand",
-                T::Volume => "Volum",
+                T::Line => Op::Space(SpaceOp::Line),
+                T::Plane => Op::Space(SpaceOp::Plane),
+                T::Sphere => Op::Space(SpaceOp::Sphere),
+                T::Prism => Op::Space(SpaceOp::Prism),
+                T::Pyramid => Op::Space(SpaceOp::Pyramid),
+                T::Intersect => Op::Space(SpaceOp::Intersect),
+                T::Distance => Op::Measure(MeasureOp::Distance),
+                T::Volume => Op::Measure(MeasureOp::Volume),
             };
-            let ids = c.input(Expr::call(command, args))?;
+            let ids = c.input(Expr::call(commands::norwegian(command), args))?;
             // Skjæringer som ikke finnes, etterlater ingenting.
             if self.tool == T::Intersect
                 && ids.iter().all(|id| c.value(*id).is_none_or(|v| !v.is_defined()))
