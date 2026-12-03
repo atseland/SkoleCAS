@@ -10,9 +10,10 @@
 //
 // Miljøvariabler: E2E_CPU_THROTTLE bremser siden så mange ganger (bare Chromium), E2E_SERVER_BIN
 // peker på en ferdig bygget testserver (brukt av stress.mjs).
+import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -24,6 +25,20 @@ const root = resolve(ui, "..");
 
 /** Utgangsutsnittet i grafikkvisningen: origo midt i, 60 piksler per enhet. */
 const SCALE = 60;
+
+/** Utsnittet testene spør motoren om tegnelisten i. */
+export const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
+
+export function near(actual, expected, slack = 1e-6) {
+  assert.ok(Math.abs(actual - expected) < slack, `${actual} != ${expected}`);
+}
+
+/** Tallene i koordinatene til et punkt eller en vektor. */
+export const coordinates = (object) =>
+  (object.decimalValue?.text ?? object.text.replace(/^.*= /, ""))
+    .replace(/^\(|\)$/g, "")
+    .split(/[,;] /)
+    .map(Number);
 
 /** Lengste ventetid. Romslig, så en travel maskin ikke feller en test. */
 const TIMEOUT = 30_000;
@@ -283,6 +298,48 @@ export async function start({ args = [] } = {}) {
     if ((await button.getAttribute("aria-pressed")) !== "true") await press(button);
   };
 
+  async function typeAll(...texts) {
+    for (const text of texts) await type(text);
+  }
+
+  /** Tegnelisten motoren gir for `view` i utsnittet `VIEWPORT`. */
+  const drawList = async (view = "graphics") =>
+    (await rpc("draw_list", { view, viewport: VIEWPORT })).items;
+  /** Det som tegnes for objektet (navn eller id), eventuelt bare elementer av én type. */
+  async function drawn(object, kind) {
+    const id = typeof object === "string" ? (await named(object)).id : object;
+    return (await drawList()).filter((i) => i.object === id && (!kind || i.type === kind));
+  }
+
+  /** Raden i algebrafeltet for objektet med teksten `text`. */
+  const rowFor = (text) => page.locator(`[data-row][aria-label="Objekt ${text}"]`);
+  const dialog = (name) => page.getByRole("dialog", { name });
+  /** Vent til dialogen er borte og det den satte i gang, er ferdig. */
+  async function closed(box) {
+    await box.waitFor({ state: "detached" });
+    await idle();
+  }
+
+  /** Velg i Arkiv-menyen. */
+  async function menu(item, { exact = true } = {}) {
+    await idle();
+    await page.getByRole("button", { name: "Arkiv" }).click();
+    await page.getByRole("menuitem", { name: item, exact }).click();
+    await idle();
+  }
+
+  /** Utfør `action`, som lagrer til filen `name` gjennom filvelgeren, og gi innholdet. */
+  async function written(name, action) {
+    // Utsnitt og paneler som er på vei til motoren, skal med i det som lagres.
+    await idle();
+    await rpc("test_set_dialog_path", { name });
+    await action();
+    const path = join(work, name);
+    // Filen leses først når kommandoen er ferdig, så den ikke leses halvskrevet.
+    await until(() => existsSync(path), `filen ${name}`);
+    return readFileSync(path);
+  }
+
   /** Etterlign brukerens medievalg (tema, kontrast, bevegelse). Gjelder til det endres. */
   async function emulateMedia(change) {
     media = { ...media, ...change };
@@ -334,7 +391,14 @@ export async function start({ args = [] } = {}) {
     click,
     drag,
     type,
-    press,
+    typeAll,
+    drawList,
+    drawn,
+    rowFor,
+    dialog,
+    closed,
+    menu,
+    written,
     app,
     tool,
     emulateMedia,

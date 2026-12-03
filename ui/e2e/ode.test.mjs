@@ -6,7 +6,6 @@ import { start } from "./harness.mjs";
 
 let t;
 
-const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
 
 describe("Differensiallikninger og matriser", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
@@ -14,11 +13,7 @@ describe("Differensiallikninger og matriser", () => {
   beforeEach(() => t.reset());
   afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
 
-  const drawn = async (name) => {
-    const { id } = await t.named(name);
-    const { items } = await t.rpc("draw_list", { view: "graphics", viewport: VIEWPORT });
-    return items.filter((i) => i.object === id && i.type === "polyline").map((i) => i.points);
-  };
+  const lines = async (name) => (await t.drawn(name, "polyline")).map((i) => i.points);
 
   it("løser en differensiallikning med startverdi i CAS", async () => {
     await t.app("CAS");
@@ -35,7 +30,7 @@ describe("Differensiallikninger og matriser", () => {
   it("tegner retningsfeltet", async () => {
     await t.type("F = Retningsfelt(y' = x - y)");
     assert.equal((await t.named("F")).kind, "curve");
-    const strokes = await drawn("F");
+    const strokes = await lines("F");
     assert.ok(strokes.length > 200, `${strokes.length} streker`);
     for (const [a, b] of strokes) {
       const [x, y] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -46,7 +41,7 @@ describe("Differensiallikninger og matriser", () => {
 
   it("oppdaterer den numeriske løsningen når glideren endres", async () => {
     await t.type("p = NLøsODE(y' = a y, 0, 1, 2)");
-    const end = async () => (await drawn("p"))[0].at(-1);
+    const end = async () => (await lines("p"))[0].at(-1);
     const near = ([x, y], k) => Math.abs(x - 2) < 1e-9 && Math.abs(y - Math.exp(2 * k)) < 1e-5;
     assert.ok(near(await end(), 1), `${await end()}`);
     await t.page.getByRole("slider", { name: "Glider a" }).fill("-1");

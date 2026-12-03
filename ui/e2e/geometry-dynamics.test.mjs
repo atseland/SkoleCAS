@@ -19,32 +19,14 @@ describe("Dynamisk geometri", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
-  const items = async () => (await t.rpc("draw_list", { view: "graphics", viewport: VIEWPORT })).items;
-  const drawn = async (name) => {
-    const { id } = await t.named(name);
-    return (await items()).filter((i) => i.object === id);
-  };
   const dots = async () =>
-    (await items()).filter((i) => i.type === "dots").reduce((n, i) => n + i.points.length, 0);
-  const typeAll = async (...texts) => {
-    for (const text of texts) await t.type(text);
-  };
+    (await t.drawList()).filter((i) => i.type === "dots").reduce((n, i) => n + i.points.length, 0);
   const rowMenu = async (name, item) => {
     const { text } = await t.named(name);
     await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
     await t.page.getByRole("menuitem", { name: item, exact: true }).click();
   };
-  const written = async (name, action) => {
-    // Utsnitt og paneler som er på vei til motoren, skal med i det som lagres.
-    await t.idle();
-    await t.rpc("test_set_dialog_path", { name });
-    await action();
-    const path = join(t.work, name);
-    // Filen leses først når kommandoen er ferdig, så den ikke leses halvskrevet.
-    await t.until(() => existsSync(path), `filen ${name}`);
-    return readFileSync(path, "utf8");
-  };
+  const utf8 = async (name, action) => (await t.written(name, action)).toString("utf8");
   const violations = async () => {
     await t.idle();
     if (!(await t.page.evaluate(() => "axe" in window))) await t.page.addScriptTag({ path: AXE });
@@ -58,7 +40,7 @@ describe("Dynamisk geometri", () => {
 
   /** Alle punktene i polylinjene til et geometrisk sted. */
   const trace = async (name) =>
-    (await drawn(name)).filter((i) => i.type === "polyline").flatMap((i) => i.points);
+    (await t.drawn(name)).filter((i) => i.type === "polyline").flatMap((i) => i.points);
   const assertCircle = (points, [cx, cy], radius) => {
     assert.ok(points.length > 60, `${points.length} punkter`);
     for (const [x, y] of points) assert.ok(Math.abs(Math.hypot(x - cx, y - cy) - radius) < 1e-6, `(${x}, ${y})`);
@@ -68,7 +50,7 @@ describe("Dynamisk geometri", () => {
   };
 
   it("tegner stedet til midtpunktet som en sirkel, og den følger når punktet dras", async () => {
-    await typeAll("O = (0, 0)", "c = Sirkel(O, 2)", "A = PunktPå(c, 1.5708)", "B = (4, 0)", "M = Midtpunkt(A, B)");
+    await t.typeAll("O = (0, 0)", "c = Sirkel(O, 2)", "A = PunktPå(c, 1.5708)", "B = (4, 0)", "M = Midtpunkt(A, B)");
     await t.type("s = GeometriskSted(M, A)");
     assertCircle(await trace("s"), [2, 0], 1);
     await t.drag([4, 0], [4, 2]);
@@ -82,7 +64,7 @@ describe("Dynamisk geometri", () => {
   });
 
   it("lager et geometrisk sted med verktøyet", async () => {
-    await typeAll("O = (0, 0)", "c = Sirkel(O, 2)", "A = PunktPå(c, 1.5708)", "B = (4, 0)", "M = Midtpunkt(A, B)");
+    await t.typeAll("O = (0, 0)", "c = Sirkel(O, 2)", "A = PunktPå(c, 1.5708)", "B = (4, 0)", "M = Midtpunkt(A, B)");
     await t.app("Geometri");
     await t.tool("Geometrisk sted");
     await t.click(2, 1);
@@ -92,7 +74,7 @@ describe("Dynamisk geometri", () => {
   });
 
   it("samler opp sporet mens et punkt dras, og tømmer det", async () => {
-    await typeAll("A = (0, 0)");
+    await t.typeAll("A = (0, 0)");
     await rowMenu("A", "Slå på spor");
     await t.until(async () => (await t.named("A")).trace, "sporet slått på");
     // Sporet får ett merke for hvert sted motoren får.
@@ -101,7 +83,7 @@ describe("Dynamisk geometri", () => {
     await t.drag([3, 1], [1, 2], { every: true });
     await t.until(async () => (await dots()) > found, "flere prikker");
     // Sporet lagres ikke uten at det er valgt.
-    await written("uten.skcas", () => t.rpc("save", { saveAs: true }));
+    await utf8("uten.skcas", () => t.rpc("save", { saveAs: true }));
     const keep = t.page.getByRole("checkbox", { name: "Behold i fila" });
     assert.equal(await keep.isChecked(), false);
     assert.deepEqual(await violations(), []);
@@ -113,13 +95,13 @@ describe("Dynamisk geometri", () => {
   });
 
   it("forklarer konstruksjonen i rekkefølge og spiller den av", async () => {
-    await typeAll("A = (-2, 0)", "B = (2, 0)", "M = Midtpunkt(A, B)", "g = Linje(A, B)");
+    await t.typeAll("A = (-2, 0)", "B = (2, 0)", "M = Midtpunkt(A, B)", "g = Linje(A, B)");
     await t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name: "Forklaring" }).click();
     const panel = t.page.getByRole("region", { name: "Forklaring", exact: true });
     const rows = panel.locator("tbody tr");
     await t.until(async () => (await rows.count()) === 4, "fire steg");
     assert.deepEqual(await panel.locator("tbody th").allInnerTexts().then((n) => n.map((s) => s.trim())), ["A", "B", "M", "g"]);
-    const shown = async () => new Set((await items()).map((i) => i.object).filter((id) => id != null));
+    const shown = async () => new Set((await t.drawList()).map((i) => i.object).filter((id) => id != null));
     assert.equal((await shown()).size, 4);
     await panel.getByRole("button", { name: /til og med steg 2/ }).click();
     await t.until(async () => (await shown()).size === 2, "bare to objekter");
@@ -137,7 +119,7 @@ describe("Dynamisk geometri", () => {
     await panel.getByRole("button", { name: "Forrige steg" }).click();
     await t.until(async () => (await shown()).size === 1, "til stoppunktet");
     assert.deepEqual(await violations(), []);
-    const markdown = await written("forklaring.md", () =>
+    const markdown = await utf8("forklaring.md", () =>
       panel.getByRole("button", { name: "Lagre Markdown …" }).click(),
     );
     assert.match(markdown, /\| 3 \| M \| M = Midtpunkt\(A, B\) \| ≈ \(0, 0\) \|/);
@@ -147,8 +129,8 @@ describe("Dynamisk geometri", () => {
   });
 
   it("lar fargen følge en glider", async () => {
-    await typeAll("a = 0", "P = (1, 1)", "Farge(P, a/5, 0, 1 - a/5)");
-    const colour = async () => (await drawn("P")).find((i) => i.type === "point").style.color;
+    await t.typeAll("a = 0", "P = (1, 1)", "Farge(P, a/5, 0, 1 - a/5)");
+    const colour = async () => (await t.drawn("P")).find((i) => i.type === "point").style.color;
     assert.equal(await colour(), "#0000ff");
     const slider = t.page.getByRole("slider", { name: /\ba\b/ }).first();
     await slider.focus();
@@ -157,9 +139,9 @@ describe("Dynamisk geometri", () => {
     await t.until(async () => (await t.named("P")).color === "#ff0000", "rødt i algebrafeltet");
     // Kommandoene endrer objektet og kan angres.
     await t.type("Skjul(P)");
-    assert.equal((await drawn("P")).length, 0);
+    assert.equal((await t.drawn("P")).length, 0);
     await t.rpc("undo");
-    assert.ok((await drawn("P")).length > 0);
+    assert.ok((await t.drawn("P")).length > 0);
     // Fargen kan redigeres i egenskapsdialogen.
     await t.reload();
     await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
@@ -182,7 +164,7 @@ describe("Dynamisk geometri", () => {
     await t.click(0, 2);
     const sector = await t.until(async () => (await t.objects()).find((o) => o.kind === "sector"), "sektoren");
     assert.equal(sector.decimalValue.text, "3.141592654");
-    const [fill] = (await drawn(sector.name)).filter((i) => i.type === "polygon");
+    const [fill] = (await t.drawn(sector.name)).filter((i) => i.type === "polygon");
     const [[cx, cy], ...arc] = fill.points;
     assert.ok(Math.hypot(cx, cy) < CLICK_ERROR, `sentrum (${cx}, ${cy})`);
     for (const [x, y] of arc) assert.ok(Math.abs(Math.hypot(x - cx, y - cy) - 2) < 1e-9);
@@ -200,7 +182,7 @@ describe("Dynamisk geometri", () => {
     assert.deepEqual(await violations(), []);
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
     await t.until(
-      async () => (await items()).some((i) => i.type === "textBox" && i.plain === "Areal = 3.141592654"),
+      async () => (await t.drawList()).some((i) => i.type === "textBox" && i.plain === "Areal = 3.141592654"),
       "teksten med arealet",
     );
   });
@@ -224,7 +206,7 @@ describe("Dynamisk geometri", () => {
     await t.until(async () => (await panels()).includes("panel-cas"), "CAS-panelet");
     assert.deepEqual(await violations(), []);
 
-    await written("visninger.skcas", () => t.rpc("save", { saveAs: true }));
+    await utf8("visninger.skcas", () => t.rpc("save", { saveAs: true }));
     await t.rpc("new_document");
     assert.deepEqual((await t.rpc("perspectives")).document, []);
     assert.equal((await t.rpc("perspectives")).app.length, 1);

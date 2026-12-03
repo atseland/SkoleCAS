@@ -19,11 +19,6 @@ describe("SkoleCAS i nettleseren", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const drawn = async (id) => {
-    const viewport = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
-    const list = await t.rpc("draw_list", { view: "graphics", viewport });
-    return list.items.filter((i) => i.object === id);
-  };
   const summary = async () =>
     (await t.objects()).map((o) => [o.name, o.kind, o.text, o.decimalValue?.text, o.visible]);
 
@@ -38,7 +33,7 @@ describe("SkoleCAS i nettleseren", () => {
       // En andregradslikning er et kjeglesnitt.
       ["function", "equation", "conic", "curve"],
     );
-    for (const o of all) assert.ok((await drawn(o.id)).length > 0, o.text);
+    for (const o of all) assert.ok((await t.drawn(o.id)).length > 0, o.text);
     assert.equal(await t.page.locator("[data-row]").count(), 4);
 
     const field = t.page.getByRole("combobox", { name: "Inntasting" });
@@ -55,7 +50,7 @@ describe("SkoleCAS i nettleseren", () => {
     );
     await t.page.getByRole("slider", { name: "Glider a" }).fill("2");
     await t.until(async () => (await t.named("a")).slider.value === 2, "glideren");
-    const [line] = await drawn((await t.named("f")).id);
+    const [line] = await t.drawn((await t.named("f")).id);
     const [x, y] = line.points[0];
     assert.ok(Math.abs(y - (2 * x + 1)) < 1e-9);
   });
@@ -116,7 +111,7 @@ describe("SkoleCAS i nettleseren", () => {
     const f = (await t.named("f")).id;
     await t.drag([1, 1], [-2, 2]);
     await t.until(async () => (await t.named("A")).text === "A = (-2, 2)", "at A flyttes");
-    const [line] = await drawn(f);
+    const [line] = await t.drawn(f);
     const [x, y] = line.points[0];
     assert.ok(Math.abs(y - -2 * x) < 1e-9);
 

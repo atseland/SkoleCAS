@@ -15,14 +15,6 @@ describe("skallet", () => {
     await t.reset();
   });
 
-  const dialog = (name) => t.page.getByRole("dialog", { name });
-  async function menu(item) {
-    await t.idle();
-    await t.page.getByRole("button", { name: "Arkiv" }).click();
-    await t.page.getByRole("menuitem", { name: item }).click();
-    await t.idle();
-  }
-
   /** Bytt ut neste kall til `command` med en panic i motoren. */
   async function panicOnNext(command, during) {
     let used = false;
@@ -73,7 +65,7 @@ describe("skallet", () => {
     await t.rpc("test_restart");
     await t.reload();
 
-    const summary = dialog("Eksamensmodus er avsluttet");
+    const summary = t.dialog("Eksamensmodus er avsluttet");
     await summary.waitFor();
     const value = (term) =>
       summary.locator("dt", { hasText: new RegExp(`^${term}`) }).locator("+ dd").innerText();
@@ -85,7 +77,7 @@ describe("skallet", () => {
 
     await t.reload();
     assert.equal(await summary.count(), 0);
-    await menu("Siste eksamenslogg …");
+    await t.menu("Siste eksamenslogg …", { exact: false });
     await summary.waitFor();
     assert.deepEqual(t.errors, []);
   });
