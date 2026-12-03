@@ -86,6 +86,18 @@ fn rows_have_a_local_scope() {
 }
 
 #[test]
+fn equations_in_a_function_are_not_new_definitions() {
+    let mut s = session();
+    next(&mut s, "f(x) := x^2 - 5x + 6", CasMode::Exact);
+    assert_eq!(next(&mut s, "f(x) = 0", CasMode::Solve), "{x = 2, x = 3}");
+    assert_eq!(next(&mut s, "f(x) = 2", CasMode::Exact), "x^2 - 5*x + 6 = 2");
+    assert_eq!(next(&mut s, "f(1)", CasMode::Exact), "2");
+    assert_eq!(next(&mut s, "p(x) = x + 1", CasMode::Exact), "p(x) = x + 1");
+    ok(&mut s, "g(x) = 2x - 4");
+    assert_eq!(next(&mut s, "g(x) = 0", CasMode::Solve), "{x = 2}");
+}
+
+#[test]
 fn rows_report_errors_in_norwegian() {
     let mut s = session();
     let bad = eval(&mut s, 1, "x^x", CasMode::Integral);

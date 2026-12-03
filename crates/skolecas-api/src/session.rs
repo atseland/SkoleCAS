@@ -569,11 +569,11 @@ impl Session {
         })
     }
 
-    fn check_row(&self, text: &str, row: usize, rows: &[Row]) -> Result<(), Box<CasResult>> {
+    fn check_row(&self, saved: &Row, row: usize, rows: &[Row]) -> Result<(), Box<CasResult>> {
         let locals = cas_rows::locals_before(rows, row, &self.construction);
-        cas_rows::parse_row(text, row, &self.construction, &locals)
+        cas_rows::parse_row(saved, row, &self.construction, &locals)
             .map(drop)
-            .map_err(|e| row_failure(text, e))
+            .map_err(|e| row_failure(&saved.input, e))
     }
 
     fn row_result(&self, row: usize) -> CasResult {
@@ -589,11 +589,11 @@ impl Session {
             Ok(text) => text,
             Err(e) => return *row_failure(text, e),
         };
-        if let Err(result) = self.check_row(&text, row, &rows) {
-            return *result;
-        }
         let graphics = rows.get(row - 1).and_then(|r| r.graphics.clone());
         let saved = Row { input: text.clone(), mode, graphics };
+        if let Err(result) = self.check_row(&saved, row, &rows) {
+            return *result;
+        }
         match rows.get_mut(row - 1) {
             Some(existing) => *existing = saved,
             None => rows.push(saved),

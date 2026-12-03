@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
 use skolecas_expr::{to_latex, to_text};
-use skolecas_geo::{Construction, GeoError, GeoValue, ObjectId, symbolic};
+use skolecas_geo::{Construction, GeoError, GeoValue, ObjectId, ObjectKind, symbolic};
 
 use crate::cas_engine::{self, shown};
 use crate::errors::{error, geo_error};
@@ -80,13 +80,37 @@ fn placeholders(text: &str) -> (String, Vec<usize>) {
     (out.unwrap_or_default(), refs)
 }
 
-/// Tolk teksten på rad `row` (fra 1). Bare tidligere rader kan refereres.
+/// `f(x) = 0` er en likning, ikke en ny definisjon, når raden løses eller `f` allerede er en
+/// funksjon og høyresiden ikke bruker parameteren. `:=` definerer alltid.
+fn as_equation(saved: &Row, expr: Expr, c: &Construction, locals: &Locals) -> Expr {
+    let Expr::Assign { name, params: Some(params), value } = &expr else { return expr };
+    if saved.input.contains(":=") {
+        return expr;
+    }
+    let solving = matches!(saved.mode, CasMode::Solve | CasMode::NSolve);
+    let own = saved.graphics.as_deref() == Some(name.as_str());
+    let known = locals.get(name).copied().unwrap_or_else(|| {
+        !own && c
+            .find(name)
+            .and_then(|id| c.get(id))
+            .is_some_and(|o| o.kind == ObjectKind::Function)
+    });
+    let constant = params.iter().all(|p| !value.free_symbols().contains(p));
+    if !(solving || known && constant) {
+        return expr;
+    }
+    let head = Expr::call(name.clone(), params.iter().map(|p| Expr::symbol(p.clone())).collect());
+    Expr::equation(head, (**value).clone())
+}
+
+/// Tolk rad `row` (fra 1). Bare tidligere rader kan refereres.
 pub(crate) fn parse_row(
-    text: &str,
+    saved: &Row,
     row: usize,
     c: &Construction,
     locals: &Locals,
 ) -> Result<(Expr, Vec<usize>), RowError> {
+    let text = saved.input.as_str();
     let (source, refs) = placeholders(text);
     let mut ctx: ParseContext = c.parse_context();
     for (name, function) in locals {
@@ -110,7 +134,7 @@ pub(crate) fn parse_row(
         // Posisjonene gjelder den omskrevne teksten når raden har referanser.
         span: if refs.is_empty() { span } else { Span::new(0, text.len()) },
     })?;
-    Ok((expr, refs))
+    Ok((as_equation(saved, expr, c, locals), refs))
 }
 
 /// Navnet raden definerer for senere rader: `a := 3` eller `f(x) = x^2`. Knappene som utfører en
@@ -126,7 +150,7 @@ fn defines<'a>(text: &str, mode: CasMode, expr: &'a Expr) -> Option<(&'a str, bo
 pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Locals {
     let mut locals = Locals::new();
     for (index, saved) in rows.iter().take(row.saturating_sub(1)).enumerate() {
-        if let Ok((expr, _)) = parse_row(&saved.input, index + 1, c, &locals)
+        if let Ok((expr, _)) = parse_row(saved, index + 1, c, &locals)
             && let Some((name, function)) = defines(&saved.input, saved.mode, &expr)
         {
             locals.insert(name.to_owned(), function);
@@ -350,7 +374,7 @@ fn compute(rows: &[Row], c: &Construction, cas: &dyn Cas) -> (Vec<CasRowDto>, Ve
     let mut locals = Locals::new();
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
-        let (latex, outcome) = match parse_row(&saved.input, row, c, &locals) {
+        let (latex, outcome) = match parse_row(saved, row, c, &locals) {
             Ok((expr, refs)) => {
                 let latex = input_latex(&saved.input, &expr, &refs);
                 let outcome = match substitute(&expr, &results) {
@@ -477,7 +501,7 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
     let mut built: Vec<Option<Expr>> = Vec::new();
     for (index, saved) in rows.iter().take(row).enumerate() {
         let current = index + 1 == row;
-        let parsed = parse_row(&saved.input, index + 1, c, &locals);
+        let parsed = parse_row(saved, index + 1, c, &locals);
         let (expr, _) = match parsed {
             Ok(found) => found,
             Err(e) if current => return Err(GeoError::Symbolic(e.message)),

@@ -91,8 +91,11 @@ export default function AlgebraRow(props: {
 
   const result = () => {
     const o = object();
-    if (o.exact) return o.exactValue && { sign: "=", value: o.exactValue };
-    return o.decimalValue && { sign: "\\approx", value: o.decimalValue };
+    const value = o.exact ? o.exactValue : o.decimalValue;
+    if (!value) return value;
+    // Likninger og løsninger står etter en pil, så det ikke blir to likhetstegn.
+    const sign = value.text.includes("=") ? "\\rightarrow" : o.exact ? "=" : "\\approx";
+    return { sign, value };
   };
 
   return (
