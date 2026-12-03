@@ -2919,6 +2919,7 @@ name = "skolecas-space"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "skolecas-expr",
  "thiserror 2.0.21",
 ]
