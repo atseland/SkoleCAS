@@ -95,6 +95,7 @@ enum Series {
 const SERIES: &[(&str, Series)] = &[
     ("sum", Series::Sum),
     ("Sum", Series::Sum),
+    ("Summer", Series::Sum),
     ("product", Series::Product),
     ("Product", Series::Product),
     ("Produkt", Series::Product),
@@ -242,6 +243,8 @@ fn command_variables(kind: Family, args: &[Expr], lookup: &dyn Lookup) -> BTreeS
     let at = |i: usize| args.get(i).map(symbols_in).unwrap_or_default();
     let explicit = match (kind, args.len()) {
         (Family::Solve | Family::Derivative | Family::Analysis, 2) => at(1),
+        // --- conditional-cas: Løs(likning, x, antakelse) ---
+        (Family::Solve, 3..) => at(1),
         (Family::Derivative, 3) => at(1),
         (Family::NumericSolve, 2 | 4) => at(1),
         (Family::Integral, 2 | 4) => at(1),
@@ -469,6 +472,18 @@ impl Evaluator<'_> {
             .collect::<Result<Vec<_>, _>>()?;
         let numbers: Option<Vec<f64>> =
             limits.iter().map(|e| eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_finite())).collect();
+        // --- conditional-cas: lukkede former når leddene ikke kan telles opp ---
+        let countable = numbers
+            .as_ref()
+            .is_some_and(|n| (n[1] - n[0]) / n.get(2).copied().unwrap_or(1.0) < MAX_TERMS);
+        if kind == Series::Sum && args.len() == 4 && !countable {
+            let term = self.walk(&body, bound, &inner, depth)?;
+            if let Ok(closed) = cas::sum(&term, &Expr::symbol(var.clone()), &limits[0], &limits[1])
+            {
+                return Ok(closed);
+            }
+        }
+        // --- /conditional-cas ---
         let Some(numbers) = numbers else {
             // Ukjente grenser: la uttrykket stå.
             let body = self.walk(&body, bound, &inner, depth)?;

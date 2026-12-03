@@ -93,16 +93,21 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Løs", "Solve"],
-        &[f(SYM, &["Likning", "Variabel"]), f(SYM, &["Likning"])],
+        &[
+            f(SYM, &["Likning", "Variabel"]),
+            f(SYM, &["Likning"]),
+            f(SYM, &["Likning", "Variabel", "Antakelse"]),
+        ],
         [
-            "Løser en likning, en ulikhet eller et likningssystem eksakt over de reelle tallene.",
-            "Løyser ei likning, ein ulikskap eller eit likningssystem eksakt over dei reelle tala.",
-            "Solves an equation, inequality or system exactly over the real numbers.",
+            "Løser en likning, en ulikhet eller et system eksakt. En antakelse som v > 0 avgrenser svaret.",
+            "Løyser ei likning, ein ulikskap eller eit system eksakt. Ein føresetnad som v > 0 avgrensar svaret.",
+            "Solves an equation, inequality or system exactly. An assumption such as v > 0 narrows the answer.",
         ],
         &[
             ex(SYM, "Løs(x^2 - 5x + 6 = 0)"),
             ex(SYM, "Løs({x + y = 5, x - y = 1}, {x, y})"),
-            ex(C, "Løs(x^2 > 4, x)"),
+            // I algebrafeltet ville v og g blitt glidere.
+            ex(C | K, "Løs(v = sqrt(2 g h), h, v > 0)"),
         ],
     )
     .hidden(&["Los"]),
@@ -138,6 +143,17 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Writes an expression or an integer as a product of factors.",
         ],
         &[ex(SYM, "Faktoriser(x^2 - 9)"), ex(SYM, "Faktoriser(360)")],
+    ),
+    command(
+        Category::Algebra,
+        &["Delbrøk", "PartialFractions"],
+        &[f(SYM, &["Brøk"]), f(SYM, &["Brøk", "Variabel"])],
+        [
+            "Spalter en rasjonal funksjon i en sum av delbrøker.",
+            "Spaltar ein rasjonal funksjon i ein sum av delbrøkar.",
+            "Splits a rational function into a sum of partial fractions.",
+        ],
+        &[ex(SYM, "Delbrøk(1/(x^2 - 1))"), ex(SYM, "Delbrøk((3x + 5)/(x^2 + 3x + 2), x)")],
     ),
     command(
         Category::Algebra,
@@ -197,6 +213,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(SYM, &["Likning"]),
             f(SYM, &["Likning", "Variabel = start"]),
+            f(SYM, &["Likning", "Fra", "Til"]),
             f(SYM, &["Likning", "Variabel", "Fra", "Til"]),
         ],
         [
@@ -204,7 +221,11 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Løyser ei likning numerisk, eventuelt nær ein startverdi eller i eit intervall.",
             "Solves an equation numerically, optionally near a start value or within an interval.",
         ],
-        &[ex(SYM, "NLøs(cos(x) = x)"), ex(SYM, "NLøs(x^3 = 20, x, 0, 5)")],
+        &[
+            ex(SYM, "NLøs(cos(x) = x)"),
+            ex(SYM, "NLøs(x^3 = 20, 0, 5)"),
+            ex(SYM, "NLøs(x^3 = 20, x, 0, 5)"),
+        ],
     )
     .hidden(&["NLos"]),
     command(
@@ -673,20 +694,23 @@ pub(super) static ENTRIES: &[Entry] = &[
     // ---- Lister -------------------------------------------------------------------------------
     command(
         Category::Lists,
-        &["Sum", "sum"],
+        &["Sum", "sum", "Summer"],
         &[
             f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"]),
             f(S, &["Område"]),
             f(S, &["Tall", "Tall", "…"]),
         ],
         [
-            "Summerer et uttrykk over hele tall, eller legger sammen celler i regnearket.",
-            "Summerer eit uttrykk over heile tal, eller legg saman celler i reknearket.",
-            "Adds up an expression over integers, or adds up cells in the spreadsheet.",
+            "Summerer et uttrykk over hele tall, også til en bokstavgrense, eller celler i regnearket.",
+            "Summerer eit uttrykk over heile tal, òg til ei bokstavgrense, eller celler i reknearket.",
+            "Adds up an expression over integers, also to a symbolic limit, or cells in the spreadsheet.",
         ],
-        &[ex(SYM, "Sum(k^2, k, 1, 10)"), ex(S, "Sum(2, 4, 9)")],
-    )
-    .hidden(&["summer"]),
+        &[
+            ex(SYM, "Sum(k^2, k, 1, 10)"),
+            ex(C | K, "Sum(k^2, k, 1, n)"),
+            ex(S, "Sum(2, 4, 9)"),
+        ],
+    ),
     command(
         Category::Lists,
         &["Produkt", "Product", "product"],
@@ -836,6 +860,28 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[ex(A | S, "Hvis(3 > 2, 10, 20)")],
     ),
     // ---- Sannsynlighet ------------------------------------------------------------------------
+    command(
+        Category::Probability,
+        &["Fakultet", "Factorial"],
+        &[f(SYM, &["Heltall"])],
+        [
+            "Fakultetet n!, produktet av de hele tallene fra 1 til n.",
+            "Fakultetet n!, produktet av dei heile tala frå 1 til n.",
+            "The factorial n!, the product of the integers from 1 to n.",
+        ],
+        &[ex(SYM, "Fakultet(6)")],
+    ),
+    function(
+        Category::Probability,
+        &["factorial", "fakultet"],
+        &[f(ALL, &["Heltall"])],
+        [
+            "Fakultetet n!, antall måter å ordne n elementer på.",
+            "Fakultetet n!, talet på måtar å ordne n element på.",
+            "The factorial n!, the number of ways to order n items.",
+        ],
+        &[ex(ALL, "factorial(5)")],
+    ),
     function(
         Category::Probability,
         &["nCr", "binom"],

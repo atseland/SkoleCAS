@@ -63,3 +63,37 @@ pub use lexer::ParseContext;
 pub use number::Number;
 pub use parser::{parse, parse_with};
 pub use text::to_text;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn multi_letter_names_are_calls() {
+        let cases = [
+            ("factorial(5)", "factorial(5)"),
+            ("fakultet(5)", "factorial(5)"),
+            ("Fakultet(5)", "Fakultet(5)"),
+            ("2 factorial(n + 1)", "2*factorial(n + 1)"),
+            ("faktoriser(x^2 - 1)", "faktoriser(x^2 - 1)"),
+            ("løs(x = 1)", "løs(x = 1)"),
+            ("nløs (x = 1)", "nløs(x = 1)"),
+            ("summer(k, k, 1, 4)", "summer(k, k, 1, 4)"),
+            ("produkt(k, k, 1, 4)", "produkt(k, k, 1, 4)"),
+            ("delbrøk(1/x)", "delbrøk(1/x)"),
+            ("Delbrøk(1/x)", "Delbrøk(1/x)"),
+            ("PartialFractions(1/x)", "PartialFractions(1/x)"),
+            ("tangent(1, x^2)", "tangent(1, x^2)"),
+            // Uten parentes er det fortsatt bokstaver ganget sammen.
+            ("los", "l*o*s"),
+            ("limit + 1", "l*i*m*i*t + 1"),
+        ];
+        for (input, want) in cases {
+            let e = parse(input).unwrap_or_else(|e| panic!("{input}: {e}"));
+            assert_eq!(to_text(&e), want, "{input}");
+            assert_eq!(parse(&to_text(&e)).unwrap(), e, "{input}");
+        }
+        assert_eq!(eval_f64(&parse("factorial(5)").unwrap(), &EmptyEnv), Ok(120.0));
+        assert_eq!(to_latex(&parse("fakultet(n)").unwrap()), "n!");
+    }
+}

@@ -10,6 +10,7 @@ use skolecas_expr::{BinaryOp, Constant, EmptyEnv, Expr, RelOp, UnaryOp, eval_f64
 
 use crate::arith;
 use crate::calculus;
+use crate::condition::{self, Assumptions, Sign};
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::factor;
@@ -36,8 +37,9 @@ pub enum Domain {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Solution {
     /// Verdier for en eller flere variabler. `exact` er usann for numeriske tilnærminger.
-    /// Variabler som mangler i listen kan velges fritt.
-    Values { values: Vec<(String, Expr)>, exact: bool },
+    /// Variabler som mangler i listen kan velges fritt. `conditions` er ulikheter i parametrene
+    /// (`a ≥ 0`, `g ≠ 0`) som må gjelde for at løsningen skal gjelde; vanligvis tom.
+    Values { values: Vec<(String, Expr)>, exact: bool, conditions: Vec<Expr> },
     /// Et sammenhengende intervall ([`Expr::Interval`]) fra en ulikhet.
     Interval { var: String, interval: Expr },
     /// Alle reelle tall (der uttrykkene er definert).
@@ -45,8 +47,26 @@ pub enum Solution {
 }
 
 impl Solution {
-    /// Løsningen skrevet som likning, ulikhet eller liste av likninger.
+    /// Betingelsene løsningen gjelder under.
+    pub fn conditions(&self) -> &[Expr] {
+        match self {
+            Solution::Values { conditions, .. } => conditions,
+            _ => &[],
+        }
+    }
+
+    /// Løsningen skrevet som likning, ulikhet eller liste av likninger. En betinget løsning
+    /// skrives `Når(løsning, betingelse, …)`; se [`crate::display_text`].
     pub fn to_expr(&self) -> Expr {
+        let plain = self.unconditional();
+        if self.conditions().is_empty() {
+            return plain;
+        }
+        let args = std::iter::once(plain).chain(self.conditions().iter().cloned()).collect();
+        Expr::call(condition::WHEN, args)
+    }
+
+    fn unconditional(&self) -> Expr {
         match self {
             Solution::Values { values, .. } => {
                 let mut list: Vec<Expr> = values
@@ -134,16 +154,23 @@ pub(crate) struct Root {
     check: bool,
     /// Navnet på heltallsparameteren i periodiske løsninger.
     pub param: Option<String>,
+    /// Betingelser på parametrene fra omforminger som bare gjelder for noen verdier.
+    conditions: Vec<Constraint>,
+    /// Mellomregninger med parametre; definisjonsmengden deres må også gjelde.
+    inputs: Vec<Node>,
 }
 
 impl Root {
     pub(crate) fn exact(value: Node) -> Self {
-        Root { value, exact: true, check: false, param: None }
+        Root::new(value, true)
+    }
+
+    fn new(value: Node, exact: bool) -> Self {
+        Root { value, exact, check: false, param: None, conditions: Vec::new(), inputs: Vec::new() }
     }
 
     pub(crate) fn approximate(v: f64) -> Option<Self> {
-        let value = node::num(BigRational::from_float(v)?);
-        Some(Root { value, exact: false, check: false, param: None })
+        Some(Root::new(node::num(BigRational::from_float(v)?), false))
     }
 
     /// Verdien med eventuell parameter satt til null.
@@ -189,7 +216,7 @@ impl Roots {
 }
 
 /// Betingelser for at et uttrykk skal være definert.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Constraint {
     NonZero(Node),
     Positive(Node),
@@ -203,7 +230,7 @@ impl Constraint {
         }
     }
 
-    fn subs(&self, var: &str, value: &Node) -> Constraint {
+    pub(crate) fn subs(&self, var: &str, value: &Node) -> Constraint {
         match self {
             Constraint::NonZero(n) => Constraint::NonZero(n.subs(var, value)),
             Constraint::Positive(n) => Constraint::Positive(n.subs(var, value)),
@@ -375,6 +402,8 @@ pub(crate) fn zeros(f: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
         return Ok(Roots { list: Vec::new(), all: true });
     }
     let mut list = Vec::new();
+    // `a(x - b) = 0` har bare løsningen `b` når `a ≠ 0`.
+    let mut outside = Vec::new();
     for p in factors {
         if p.depends_on(var) {
             let r = solve_factor(&p, var, domain, depth)?;
@@ -382,7 +411,12 @@ pub(crate) fn zeros(f: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
                 return Ok(r);
             }
             list.extend(r.list);
+        } else if p.has_symbols() {
+            outside.push(Constraint::NonZero(p));
         }
+    }
+    for root in &mut list {
+        root.conditions.extend(outside.iter().cloned());
     }
     Ok(Roots::of(list))
 }
@@ -447,6 +481,13 @@ fn marked(mut r: Roots) -> Roots {
     r
 }
 
+/// Krev `g ≥ 0` i hver rot, der `g` kan inneholde den ukjente.
+fn require_at_roots(r: &mut Roots, g: &Node, var: &str) {
+    for root in &mut r.list {
+        root.conditions.push(Constraint::NonNegative(g.subs(var, &root.value)));
+    }
+}
+
 /// Isoler en rot og opphøy begge sider.
 fn radical(
     poly: &MPoly,
@@ -466,6 +507,8 @@ fn radical(
             continue;
         }
         let c = poly.coeffs(v);
+        // Roten er ikke negativ, så den andre siden kan heller ikke være det (partallsrøtter).
+        let mut side = None;
         let equation = if q == 2 {
             // p = A·√w + B  ⇒  A²·w = B²
             let mut a = Vec::new();
@@ -477,11 +520,16 @@ fn radical(
                 ]);
                 if k % 2 == 0 { b.push(term) } else { a.push(term) }
             }
+            let (a_sum, b_sum) = (node::add(a.clone()), node::add(b.clone()));
+            side = Some(node::neg(node::mul(vec![a_sum, b_sum])));
             node::sub(
                 node::mul(vec![node::pow(node::add(a), node::n(2)), (**w).clone()]),
                 node::pow(node::add(b), node::n(2)),
             )
         } else if c.len() == 2 {
+            if q % 2 == 0 {
+                side = Some(node::neg(node::mul(vec![c[0].to_node(gens), c[1].to_node(gens)])));
+            }
             let k = node::n(i64::from(q));
             node::sub(
                 node::mul(vec![node::pow(c[1].to_node(gens), k.clone()), (**w).clone()]),
@@ -491,7 +539,11 @@ fn radical(
             continue;
         };
         let equation = simplify::expand(&equation)?;
-        return Ok(Some(marked(zeros(&equation, var, domain, depth + 1)?)));
+        let mut roots = marked(zeros(&equation, var, domain, depth + 1)?);
+        if let Some(side) = side {
+            require_at_roots(&mut roots, &side, var);
+        }
+        return Ok(Some(roots));
     }
     Ok(None)
 }
@@ -517,7 +569,10 @@ fn absolute(
             if r.all {
                 return unsupported("Likningen har uendelig mange løsninger.").map(Some);
             }
-            list.extend(marked(r).list);
+            let mut r = marked(r);
+            // |u| = w gjelder bare der w ≥ 0.
+            require_at_roots(&mut r, &w, var);
+            list.extend(r.list);
         }
         return Ok(Some(Roots::of(list)));
     }
@@ -771,7 +826,8 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
     };
     // Når fortegnet til en parameter avgjør om det finnes løsninger, må svaret etterprøves.
     let unknown_sign = s.is_none() && !node::is_nonneg(c);
-    match g {
+    let mut required = Vec::new();
+    let mut roots = match g {
         Node::Pow(b, x) if !b.depends_on(var) => {
             // a^x med a ≤ 0 er ikke en reell eksponentialfunksjon.
             if sign(b).is_some_and(|s| s <= 0) {
@@ -779,6 +835,9 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
             }
             if s.is_some_and(|s| s <= 0) && node::is_positive(b) {
                 return Ok(Roots::default());
+            }
+            if s.is_none() && !node::is_positive(c) {
+                required.push(Constraint::Positive(c.clone()));
             }
             let target = if **b == node::e() {
                 node::ln(c.clone())
@@ -800,7 +859,12 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
             let even = r.denom().is_even();
             let power = node::pow(c.clone(), node::num(r.recip()));
             let roots = solve(w, simplify::expand(&power)?)?;
-            Ok(if even && unknown_sign { marked(roots) } else { roots })
+            if even && unknown_sign {
+                required.push(Constraint::NonNegative(c.clone()));
+                Ok(marked(roots))
+            } else {
+                Ok(roots)
+            }
         }
         Node::Func(name, args) => match (name.as_str(), args.as_slice()) {
             ("ln", [w]) => solve(w, node::pow(node::e(), c.clone())),
@@ -817,7 +881,12 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
                 if s != Some(0) {
                     r.list.extend(solve(w, node::neg(c.clone()))?.list);
                 }
-                Ok(if unknown_sign { marked(r) } else { r })
+                if unknown_sign {
+                    required.push(Constraint::NonNegative(c.clone()));
+                    Ok(marked(r))
+                } else {
+                    Ok(r)
+                }
             }
             ("cot", [w]) if s == Some(0) => solve(&node::func1("cos", w.clone()), node::n(0)),
             ("cot", [w]) if s.is_some() => {
@@ -838,11 +907,39 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
                     "acos" => "cos",
                     _ => "tan",
                 };
+                if c.has_symbols() {
+                    required.extend(angle_range(name, c));
+                }
                 Ok(marked(solve(w, node::func1(inverse, c.clone()))?))
             }
             _ => Err(CasError::CannotSolve),
         },
         _ => Err(CasError::CannotSolve),
+    }?;
+    for root in &mut roots.list {
+        root.conditions.extend(required.iter().cloned());
+        if c.has_symbols() {
+            root.inputs.push(c.clone());
+        }
+    }
+    Ok(roots)
+}
+
+/// Verdimengden til `asin`, `acos` og `atan`.
+fn angle_range(name: &str, c: &Node) -> [Constraint; 2] {
+    let half = node::mul(vec![node::ratio(1, 2), node::pi()]);
+    let above = |low: Node| node::sub(c.clone(), low);
+    let below = |high: Node| node::sub(high, c.clone());
+    match name {
+        "asin" => [
+            Constraint::NonNegative(above(node::neg(half.clone()))),
+            Constraint::NonNegative(below(half)),
+        ],
+        "acos" => [Constraint::NonNegative(c.clone()), Constraint::NonNegative(below(node::pi()))],
+        _ => [
+            Constraint::Positive(above(node::neg(half.clone()))),
+            Constraint::Positive(below(half)),
+        ],
     }
 }
 
@@ -918,7 +1015,8 @@ fn polynomial(coeffs: &[Node], domain: Domain) -> Result<Vec<Root>> {
     if degree == 1 {
         return Ok(vec![Root::exact(tidy(node::neg(node::div(c[0].clone(), c[1].clone())))?)]);
     }
-    if degree == 2 {
+    if degree == 2 && !(domain == Domain::Real && c[1].is_zero() && c.iter().any(Node::has_symbols))
+    {
         return quadratic(&c[2], &c[1], &c[0], domain);
     }
     let step = c.iter().enumerate().filter(|(_, k)| !k.is_zero()).fold(0, |g, (i, _)| g.gcd(&i));
@@ -977,7 +1075,7 @@ fn numeric_polynomial(c: &[Node], domain: Domain) -> Result<Vec<Root>> {
             let im = BigRational::from_float(clean(im))?;
             let value =
                 node::add(vec![node::num(re), node::mul(vec![node::num(im), Node::Const(Cn::I)])]);
-            Some(Root { value, exact: false, check: false, param: None })
+            Some(Root::new(value, false))
         })
         .collect())
 }
@@ -1016,15 +1114,21 @@ fn sort_roots(list: &mut Vec<Root>) {
     let mut out: Vec<Root> = Vec::new();
     for r in list.drain(..) {
         let k = key(&r);
-        let duplicate = out.iter().any(|o| {
+        let same = |o: &Root| {
             o.value == r.value
                 || (o.param.is_none()
                     && r.param.is_none()
                     && k.is_finite()
                     && (key(o) - k).abs() <= 1e-10 * k.abs().max(1.0))
-        });
-        if !duplicate {
-            out.push(r);
+        };
+        let within = |a: &Root, b: &Root| a.conditions.iter().all(|c| b.conditions.contains(c));
+        // Av to like verdier beholdes den med færrest betingelser; ulike betingelser beholdes.
+        if out.iter().any(|o| same(o) && within(o, &r)) {
+            continue;
+        }
+        match out.iter().position(|o| same(o) && within(&r, o)) {
+            Some(i) => out[i] = r,
+            None => out.push(r),
         }
     }
     *list = out;
@@ -1251,58 +1355,84 @@ fn complex_input<T>() -> Result<T> {
     unsupported("Uttrykket inneholder tall som ikke er reelle. Bruk KLøs.")
 }
 
-/// Løs likningen `expr` (eller `expr = 0`) med hensyn på `var`.
+/// Alt om en likning før kandidatene er kontrollert.
+struct Prepared {
+    f: Node,
+    conditions: Vec<Constraint>,
+    guards: Vec<Constraint>,
+}
+
+impl Prepared {
+    fn new(expr: &Expr, var: &str, domain: Domain) -> Result<Self> {
+        let f = convert::difference(expr)?;
+        if domain == Domain::Real
+            && (f.any(&|x| *x == Node::Const(Cn::I)) || has_unreal_constant(expr))
+        {
+            return complex_input();
+        }
+        if domain == Domain::Complex && !rational_in(&f, var) {
+            return unsupported("KLøs støtter bare polynomlikninger og rasjonale likninger.");
+        }
+        let mut conditions = Vec::new();
+        constraints(expr, var, &mut conditions);
+        let mut guards = Vec::new();
+        for p in expr.free_symbols().iter().filter(|p| *p != var) {
+            constraints(expr, p, &mut guards);
+        }
+        guards.retain(|c| !c.argument().depends_on(var));
+        Ok(Prepared { f, conditions, guards })
+    }
+
+    fn test<'a>(&'a self, var: &'a str) -> Test<'a> {
+        Test { conditions: &self.conditions, guards: &self.guards, f: &self.f, var }
+    }
+
+    /// Identiteter som `sin² x + cos² x = 1` gjelder overalt hvor de er definert.
+    fn is_identity(&self, var: &str) -> bool {
+        self.f.depends_on(var) && simplify::is_zero(&self.f)
+    }
+
+    /// Mulige løsninger, og om de måtte søkes numerisk.
+    fn candidates(&self, var: &str, domain: Domain) -> Result<(Roots, bool)> {
+        let prepared = double_angles(&prepare(&self.f, var));
+        match zeros(&prepared, var, domain, 0) {
+            Ok(r) => Ok((r, false)),
+            // Et numerisk søk finner bare reelle røtter.
+            Err(CasError::CannotSolve | CasError::TooLarge)
+                if domain == Domain::Real && !crate::budget::exhausted() =>
+            {
+                Ok((search(&self.f, var, &self.conditions)?, true))
+            }
+            Err(other) => Err(other),
+        }
+    }
+}
+
+/// Løs likningen `expr` (eller `expr = 0`) med hensyn på `var`. Med parametre gis bare svar som
+/// gjelder uansett verdiene (bortsett fra enkeltverdier); se [`conditional`] for resten.
 pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> {
-    let f = convert::difference(expr)?;
-    if domain == Domain::Real && (f.any(&|x| *x == Node::Const(Cn::I)) || has_unreal_constant(expr))
-    {
-        return complex_input();
-    }
-    if domain == Domain::Complex && !rational_in(&f, var) {
-        return unsupported("KLøs støtter bare polynomlikninger og rasjonale likninger.");
-    }
-    let mut conditions = Vec::new();
-    constraints(expr, var, &mut conditions);
-    let mut guards = Vec::new();
-    for p in expr.free_symbols().iter().filter(|p| *p != var) {
-        constraints(expr, p, &mut guards);
-    }
-    guards.retain(|c| !c.argument().depends_on(var));
-    let test = Test { conditions: &conditions, guards: &guards, f: &f, var };
-    // Identiteter som `sin² x + cos² x = 1` gjelder overalt hvor de er definert.
-    if f.depends_on(var) && simplify::is_zero(&f) {
+    let p = Prepared::new(expr, var, domain)?;
+    if p.is_identity(var) {
         return Ok(Roots { list: Vec::new(), all: true });
     }
-    let prepared = double_angles(&prepare(&f, var));
-    let (mut roots, searched) = match zeros(&prepared, var, domain, 0) {
-        Ok(r) => (r, false),
-        // Et numerisk søk finner bare reelle røtter.
-        Err(CasError::CannotSolve | CasError::TooLarge)
-            if domain == Domain::Real && !crate::budget::exhausted() =>
-        {
-            (search(&f, var, &conditions)?, true)
-        }
-        Err(other) => return Err(other),
-    };
-    let parameters = f.symbols().iter().any(|s| s != var);
-    let undecided = || {
-        if parameters {
-            CasError::Unsupported(
-                "Svaret avhenger av verdien til en parameter (for eksempel fortegnet). \
-                 Sett inn tall for parameterne."
-                    .into(),
-            )
-        } else {
-            CasError::CannotSolve
-        }
-    };
+    let (mut roots, searched) = p.candidates(var, domain)?;
+    let test = p.test(var);
+    let parameters = p.f.symbols().iter().any(|s| s != var);
+    let failed = || if parameters { undecided() } else { CasError::CannotSolve };
     roots.list = match admissible(roots.list, &test) {
         Some(list) => list,
         None if !searched && !parameters => {
-            admissible(search(&f, var, &conditions)?.list, &test).ok_or_else(undecided)?
+            admissible(search(&p.f, var, &p.conditions)?.list, &test).ok_or_else(failed)?
         }
-        None => return Err(undecided()),
+        None => return Err(failed()),
     };
+    for root in &mut roots.list {
+        root.conditions.clear();
+    }
+    finish(roots, domain)
+}
+
+fn finish(mut roots: Roots, domain: Domain) -> Result<Roots> {
     if domain == Domain::Real && roots.list.iter().any(|r| is_unreal(&r.sample())) {
         return Err(CasError::CannotSolve);
     }
@@ -1310,8 +1440,282 @@ pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> 
     Ok(roots)
 }
 
-pub(crate) fn single(expr: &Expr, var: &str, domain: Domain) -> Result<Vec<Solution>> {
-    let roots = equation(expr, var, domain)?;
+/// Betingelsene roten gjelder under, forenklet. `None` når den aldri gjelder.
+fn root_conditions(
+    root: &Root,
+    p: &Prepared,
+    var: &str,
+    assumptions: &Assumptions,
+) -> Result<Option<Vec<Constraint>>> {
+    let mut raw = root.conditions.clone();
+    raw.extend(p.conditions.iter().map(|c| c.subs(var, &root.value)));
+    raw.extend(p.guards.iter().cloned());
+    for (name, sign) in assumptions.iter() {
+        if name == var {
+            raw.push(assumption_constraint(sign, root.value.clone()));
+        }
+    }
+    let mut sources = vec![&root.value];
+    sources.extend(&root.inputs);
+    for source in sources {
+        condition::domain(source, &mut raw)?;
+    }
+    let mut reduced = Vec::new();
+    let mut i = 0;
+    while i < raw.len() {
+        if raw.len() > 60 {
+            return Err(CasError::TooLarge);
+        }
+        if *raw[i].argument() == Node::Undefined {
+            return Ok(None);
+        }
+        // Betingelsens egne ledd må også være definert.
+        let mut inner = Vec::new();
+        condition::domain(raw[i].argument(), &mut inner)?;
+        for c in inner {
+            if !raw.contains(&c) {
+                raw.push(c);
+            }
+        }
+        if !condition::reduce(&raw[i], assumptions, &mut reduced)? {
+            return Ok(None);
+        }
+        i += 1;
+    }
+    let reduced = condition::tidy(reduced);
+    // En betingelse som inneholder den ukjente eller heltallsparameteren, kan ikke vises.
+    let loose = reduced.iter().any(|c| {
+        c.argument().depends_on(var)
+            || root.param.as_ref().is_some_and(|n| c.argument().depends_on(n))
+    });
+    if loose {
+        return Err(CasError::CannotSolve);
+    }
+    Ok(Some(reduced))
+}
+
+fn assumption_constraint(sign: Sign, value: Node) -> Constraint {
+    match sign {
+        Sign::Positive => Constraint::Positive(value),
+        Sign::NonNegative => Constraint::NonNegative(value),
+        Sign::Negative => Constraint::Positive(node::neg(value)),
+        Sign::NonPositive => Constraint::NonNegative(node::neg(value)),
+        Sign::NonZero => Constraint::NonZero(value),
+    }
+}
+
+/// Antall stikkprøver av parametrene når betingelsene kontrolleres.
+const SAMPLES: u64 = 160;
+
+/// Parameterverdiene i stikkprøve `round`, i samsvar med antakelsene.
+fn sample_values(
+    parameters: &[String],
+    assumptions: &Assumptions,
+    round: u64,
+) -> Option<Vec<(String, Node)>> {
+    parameters
+        .iter()
+        .enumerate()
+        .map(|(k, name)| {
+            let mut z = (round * 31 + k as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            let mut v = PARAMETER_VALUES[((z >> 32) % PARAMETER_VALUES.len() as u64) as usize];
+            for (other, sign) in assumptions.iter() {
+                if other == name {
+                    v = match sign {
+                        Sign::Positive | Sign::NonNegative => v.abs(),
+                        Sign::Negative | Sign::NonPositive => -v.abs(),
+                        Sign::NonZero => v,
+                    };
+                }
+            }
+            Some((name.clone(), node::ratio((v * 100.0).round() as i64, 100)))
+        })
+        .collect()
+}
+
+/// Stemmer betingelsene med det som skjer når parametrene får tallverdier? I hver stikkprøve må
+/// betingelsene holde nøyaktig når roten faktisk løser likningen.
+fn confirmed(
+    root: &Root,
+    claimed: Option<&[Constraint]>,
+    p: &Prepared,
+    var: &str,
+    parameters: &[String],
+    assumptions: &Assumptions,
+) -> bool {
+    for round in 0..SAMPLES {
+        if crate::budget::charge(2_000) {
+            return false;
+        }
+        let Some(values) = sample_values(parameters, assumptions, round) else { return false };
+        let distinct =
+            (1..values.len()).all(|i| values[..i].iter().all(|(_, v)| *v != values[i].1));
+        let at = |n: &Node| values.iter().fold(n.clone(), |acc, (s, v)| acc.subs(s, v));
+        let all = |list: &[Constraint]| -> Vec<Constraint> {
+            list.iter()
+                .map(|c| values.iter().fold(c.clone(), |acc, (s, v)| acc.subs(s, v)))
+                .collect()
+        };
+        let f = at(&p.f);
+        let conditions = all(&p.conditions);
+        let guards = all(&p.guards);
+        let claims = claimed.map(all);
+        let test = Test { conditions: &conditions, guards: &[], f: &f, var };
+        let sampled = Root { value: at(&root.value), check: true, ..root.clone() };
+        for member in sampled.samples(2) {
+            let real = member.value != Node::Undefined
+                && !is_unreal(&member.value)
+                && numeric::value(&member.value).is_some();
+            let holds = real
+                && guards.iter().all(|c| c.holds(var, &member))
+                && test.passes(&member)
+                && assumptions.iter().filter(|(n, _)| *n == var).all(|(_, sign)| {
+                    assumption_constraint(sign, node::sym(var)).holds(var, &member)
+                });
+            let said = claims.as_ref().is_some_and(|list| {
+                list.iter().all(|c| *c.argument() != Node::Undefined && c.holds(var, &member))
+            });
+            // En påstand må alltid holde. At roten også kan gjelde utenfor betingelsene, godtas
+            // bare i enkeltpunkter der to parametre er like (`a^1 = b` for negativ `a = b`).
+            if said && !holds || holds && !said && distinct {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+enum Conditional {
+    Solved(Roots),
+    /// Definisjonsmengden kan ikke skrives som ulikheter (ukjente funksjoner o.l.).
+    Unexpressible,
+    /// Betingelsene besto ikke kontrollen, eller kunne ikke vises.
+    Doubtful,
+}
+
+/// Løsningene av en likning med parametre, hver med betingelsene den gjelder under.
+fn conditional(
+    expr: &Expr,
+    p: &Prepared,
+    var: &str,
+    assumptions: &Assumptions,
+) -> Result<Conditional> {
+    let everything = |roots: Roots| {
+        if assumptions.is_empty() { Conditional::Solved(roots) } else { Conditional::Unexpressible }
+    };
+    if p.is_identity(var) {
+        return Ok(everything(Roots { list: Vec::new(), all: true }));
+    }
+    let (roots, searched) = p.candidates(var, Domain::Real)?;
+    if searched {
+        return Ok(Conditional::Doubtful);
+    }
+    if roots.all {
+        return Ok(everything(roots));
+    }
+    let parameters = parameters_of(expr, var);
+    let mut out = Vec::new();
+    for mut root in roots.list {
+        if root.value == Node::Undefined {
+            continue;
+        }
+        if is_unreal(&root.sample()) {
+            return Ok(Conditional::Doubtful);
+        }
+        let claimed = match root_conditions(&root, p, var, assumptions) {
+            Ok(c) => c,
+            Err(CasError::TooLarge) => return Err(CasError::TooLarge),
+            Err(CasError::Unsupported(_)) => return Ok(Conditional::Unexpressible),
+            Err(_) => return Ok(Conditional::Doubtful),
+        };
+        if !confirmed(&root, claimed.as_deref(), p, var, &parameters, assumptions) {
+            return Ok(Conditional::Doubtful);
+        }
+        if let Some(conditions) = claimed {
+            root.conditions = conditions;
+            out.push(root);
+        }
+    }
+    Ok(Conditional::Solved(finish(Roots::of(out), Domain::Real)?))
+}
+
+fn parameters_of(expr: &Expr, var: &str) -> Vec<String> {
+    let mut all = expr.free_symbols();
+    all.remove(var);
+    all.into_iter().collect()
+}
+
+/// Løs en likning med parametre. Når betingelsene ikke kan stilles opp, gis bare svar uten
+/// betingelser, og var det tvil, må de holde i alle stikkprøvene.
+fn with_parameters(expr: &Expr, var: &str, assumptions: &Assumptions) -> Result<Roots> {
+    let p = Prepared::new(expr, var, Domain::Real)?;
+    let doubtful = match conditional(expr, &p, var, assumptions)? {
+        Conditional::Solved(roots) => return Ok(roots),
+        Conditional::Unexpressible => false,
+        Conditional::Doubtful => true,
+    };
+    let roots = equation(expr, var, Domain::Real)?;
+    let parameters = parameters_of(expr, var);
+    let on_unknown = assumptions.iter().any(|(name, _)| name == var);
+    if on_unknown
+        || (doubtful
+            && !roots
+                .list
+                .iter()
+                .all(|r| confirmed(r, Some(&[]), &p, var, &parameters, assumptions)))
+    {
+        return Err(undecided());
+    }
+    Ok(roots)
+}
+
+fn undecided() -> CasError {
+    CasError::Unsupported(
+        "Svaret avhenger av verdien til en parameter (for eksempel fortegnet). \
+         Sett inn tall for parameterne."
+            .into(),
+    )
+}
+
+/// Behold løsningene uten parametre som oppfyller antakelsene om den ukjente.
+fn assumed(mut roots: Roots, var: &str, assumptions: &Assumptions) -> Result<Roots> {
+    for (name, sign) in assumptions.iter() {
+        if name != var {
+            continue;
+        }
+        if roots.all || roots.list.iter().any(|r| r.param.is_some()) {
+            return unsupported(
+                "Antakelsen kan ikke brukes på en uendelig løsningsmengde. \
+                 Løs ulikheten sammen med likningen: Løs({likning, x > 0}).",
+            );
+        }
+        let wanted = assumption_constraint(sign, node::sym(var));
+        roots.list.retain(|r| wanted.holds(var, r));
+    }
+    Ok(roots)
+}
+
+pub(crate) fn single(
+    expr: &Expr,
+    var: &str,
+    domain: Domain,
+    assumptions: &Assumptions,
+) -> Result<Vec<Solution>> {
+    if !assumptions.is_empty() {
+        if domain == Domain::Complex {
+            return unsupported("KLøs støtter ikke antakelser.");
+        }
+        let mut symbols = expr.free_symbols();
+        symbols.insert(var.to_owned());
+        assumptions.check(&symbols)?;
+    }
+    let parameters = expr.free_symbols().iter().any(|s| s != var);
+    let roots = if parameters && domain == Domain::Real {
+        with_parameters(expr, var, assumptions)?
+    } else {
+        assumed(equation(expr, var, domain)?, var, assumptions)?
+    };
     if roots.all {
         return Ok(vec![Solution::All { vars: vec![var.to_owned()] }]);
     }
@@ -1319,7 +1723,11 @@ pub(crate) fn single(expr: &Expr, var: &str, domain: Domain) -> Result<Vec<Solut
         .list
         .iter()
         .map(|r| {
-            Ok(Solution::Values { values: vec![(var.to_owned(), r.to_expr()?)], exact: r.exact })
+            Ok(Solution::Values {
+                values: vec![(var.to_owned(), r.to_expr()?)],
+                exact: r.exact,
+                conditions: r.conditions.iter().map(condition::relation).collect::<Result<_>>()?,
+            })
         })
         .collect()
 }
@@ -1686,11 +2094,11 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
         let mut values = Vec::new();
         for v in &vars {
             if let Some((_, x)) = assignment.iter().find(|(w, _)| w == v) {
-                let root = Root { value: x.clone(), exact, check: false, param: None };
+                let root = Root::new(x.clone(), exact);
                 values.push((v.clone(), root.to_expr()?));
             }
         }
-        let solution = Solution::Values { values, exact };
+        let solution = Solution::Values { values, exact, conditions: Vec::new() };
         if !out.contains(&solution) {
             out.push(solution);
         }
@@ -1702,11 +2110,50 @@ fn numeric_solution(var: &str, v: f64) -> Result<Solution> {
     Ok(Solution::Values {
         values: vec![(var.to_owned(), numeric::decimal_expr(v, DIGITS)?)],
         exact: false,
+        conditions: Vec::new(),
     })
 }
 
 fn function_of(expr: &Expr, var: &str) -> Result<Fun> {
     Fun::new(&convert::difference(expr)?, var)
+}
+
+/// Området det numeriske søket uten intervall dekker.
+pub(crate) const SEARCHED: (f64, f64) = (-1e6, 1e6);
+
+/// Et søk uten treff er ikke et bevis, og vises derfor ikke som en tom løsningsmengde.
+pub(crate) fn nothing_found(a: f64, b: f64) -> CasError {
+    CasError::Unsupported(format!(
+        "Fant ingen løsning i intervallet [{a}, {b}] \
+         (numerisk søk – beviser ikke at det ikke finnes løsninger)."
+    ))
+}
+
+/// Finner heller ikke det numeriske søket på hele tallinja noe nullpunkt?
+pub(crate) fn search_is_empty(expr: &Expr, var: &str) -> bool {
+    if expr.free_symbols().iter().any(|s| s != var) {
+        return false;
+    }
+    let Ok(fun) = function_of(expr, var) else { return false };
+    !crate::budget::exhausted() && numeric::roots_global(&|x| fun.at(x)).is_empty()
+}
+
+/// Viser de symbolske metodene at det ikke finnes løsninger i `[a, b]`?
+pub(crate) fn proves_no_roots(expr: &Expr, var: &str, (a, b): (f64, f64)) -> bool {
+    let Ok(p) = Prepared::new(expr, var, Domain::Real) else { return false };
+    if p.f.symbols().iter().any(|s| s != var) || p.is_identity(var) {
+        return false;
+    }
+    let Ok(roots) = zeros(&double_angles(&prepare(&p.f, var)), var, Domain::Real, 0) else {
+        return false;
+    };
+    let margin = 1e-6 * a.abs().max(b.abs()).max(1.0);
+    !roots.all
+        && roots.list.iter().all(|r| {
+            r.param.is_none()
+                && (is_unreal(&r.value)
+                    || numeric::value(&r.value).is_some_and(|v| v < a - margin || v > b + margin))
+        })
 }
 
 /// Numeriske løsninger av én likning i `[a, b]`, eller på hele tallinja.
@@ -1723,6 +2170,9 @@ pub(crate) fn numeric_roots(
         Some((a, b)) if a.is_finite() && b.is_finite() && a < b => {
             let mut found = numeric::all_roots_in(&f, a, b)?;
             add_edge_roots(&mut found, &f, &conditions, var, (a, b));
+            if found.is_empty() && !proves_no_roots(expr, var, (a, b)) {
+                return Err(nothing_found(a, b));
+            }
             found
         }
         Some(_) => return invalid("Ugyldig intervall."),
@@ -1735,9 +2185,11 @@ pub(crate) fn numeric_roots(
                 );
             }
             if found.is_empty() {
-                return unsupported(
-                    "Fant ingen numeriske løsninger. Prøv et intervall eller en startverdi.",
-                );
+                let (a, b) = SEARCHED;
+                return unsupported(format!(
+                    "{} Prøv et intervall: NLøs(likning, x, a, b).",
+                    nothing_found(a, b)
+                ));
             }
             found
         }
@@ -1754,6 +2206,10 @@ pub(crate) fn numeric_near(expr: &Expr, var: &str, start: f64) -> Result<Vec<Sol
             .into_iter()
             .min_by(|a, b| (a - start).abs().total_cmp(&(b - start).abs()))
     });
+    if found.is_none() {
+        let (a, b) = SEARCHED;
+        return Err(nothing_found(a, b));
+    }
     found.into_iter().map(|v| numeric_solution(var, v)).collect()
 }
 
@@ -1816,6 +2272,11 @@ pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<
             found.push(p);
         }
     }
+    if found.is_empty() {
+        return unsupported(
+            "Fant ingen løsning (numerisk søk – beviser ikke at det ikke finnes løsninger).",
+        );
+    }
     found.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     found
         .into_iter()
@@ -1828,7 +2289,7 @@ pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<
                     Ok((v.clone(), numeric::decimal_expr(x, DIGITS)?))
                 })
                 .collect::<Result<Vec<_>>>()?;
-            Ok(Solution::Values { values, exact: false })
+            Ok(Solution::Values { values, exact: false, conditions: Vec::new() })
         })
         .collect()
 }

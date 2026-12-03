@@ -181,7 +181,12 @@ impl Entry {
     /// Navnet som settes inn for et grensesnitt på dette språket.
     fn preferred(&self, language: Language) -> &'static str {
         match (self.kind, language, self.names.get(1)) {
-            (Kind::Command, Language::En, Some(english)) => english,
+            // `Sum` heter det samme på engelsk; der er neste navn bare en annen skrivemåte.
+            (Kind::Command, Language::En, Some(english))
+                if !english.eq_ignore_ascii_case(self.name()) =>
+            {
+                english
+            }
             _ => self.name(),
         }
     }

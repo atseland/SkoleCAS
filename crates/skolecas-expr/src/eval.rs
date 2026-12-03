@@ -203,6 +203,7 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
             _ => Err(EvalError::Arity(name.into())),
         },
         "abs" => one(f64::abs),
+        "factorial" => one(|x| gamma(x + 1.0)),
         "floor" => one(f64::floor),
         "ceil" => one(f64::ceil),
         "round" => one(f64::round),

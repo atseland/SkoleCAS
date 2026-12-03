@@ -294,6 +294,9 @@ fn contains_i(e: &Expr) -> bool {
 
 /// Løsningene av én likning: hver løsning må passe, og ingen røtter i `[-50, 50]` kan mangle.
 pub fn equation(input: &Expr, var: &str, sols: &[Solution]) -> Check {
+    if sols.iter().any(|s| !s.conditions().is_empty()) {
+        return conditional(input, var, sols, &[]);
+    }
     let (l, r) = sides(input);
     let mut params = symbols(input);
     params.retain(|n| n != var);
@@ -305,7 +308,7 @@ pub fn equation(input: &Expr, var: &str, sols: &[Solution]) -> Check {
         match s {
             Solution::All { .. } => all = true,
             Solution::Interval { .. } => return Err("intervall som svar på en likning".into()),
-            Solution::Values { values, exact } => {
+            Solution::Values { values, exact, .. } => {
                 let Some((_, e)) = values.iter().find(|(n, _)| n == var) else {
                     return Err("løsningen mangler den ukjente".into());
                 };
@@ -1129,5 +1132,181 @@ pub fn tangent(f: &Expr, at: f64, line: &Expr) -> Check {
             Err(format!("tangenten {} har stigning {slope}, ikke {m}", to_text(line)))
         }
         _ => Ok(()),
+    }
+}
+
+/// Parameterverdier med begge fortegn, store og små.
+const SIGNED: [f64; 12] = [-9.3, -4.1, -2.2, -1.3, -0.7, -0.35, 0.45, 0.8, 1.4, 2.6, 3.9, 8.7];
+
+/// Betingede løsninger av en likning med parametre. I hver stikkprøve (med begge fortegn):
+/// hver løsning der betingelsene holder, skal oppfylle likningen, og hver rot likningen har,
+/// skal være blant disse. `signs` begrenser prøvene til antatte fortegn (`("v", 1.0)`).
+pub fn conditional(input: &Expr, var: &str, sols: &[Solution], signs: &[(&str, f64)]) -> Check {
+    let (l, r) = sides(input);
+    // På øverste nivå leses `v = …` som en tilordning; venstresiden er likevel en parameter.
+    let mut params = symbols(&l);
+    params.extend(symbols(&r));
+    params.sort();
+    params.dedup();
+    params.retain(|n| n != var);
+    let assumed = |n: &str| signs.iter().find(|(s, _)| *s == n).map(|(_, v)| *v);
+    let mut rng = Rng(0x5EED);
+    let mut used = 0;
+    for _ in 0..150 {
+        let env = Vals(
+            params
+                .iter()
+                .enumerate()
+                .map(|(k, n)| {
+                    let v = SIGNED[rng.below(SIGNED.len() as u64) as usize] + 0.0131 * k as f64;
+                    (n.clone(), assumed(n).map_or(v, |s| s * v.abs()))
+                })
+                .collect(),
+        );
+        let allowed = |x: f64| assumed(var).is_none_or(|s| s * x > 0.0);
+        let mut found = Vec::new();
+        for s in sols {
+            let Solution::Values { values, conditions, .. } = s else {
+                return Err(format!("uventet svar {s:?}"));
+            };
+            let e = &values[0].1;
+            let extra: Vec<String> =
+                symbols(e).into_iter().filter(|n| !params.contains(n)).collect();
+            let range: Vec<i64> = if extra.is_empty() { vec![0] } else { (-60..=60).collect() };
+            if !conditions.iter().all(|c| truth(c, &env)) {
+                continue;
+            }
+            used += 1;
+            for k in range {
+                let mut at = env.clone();
+                for n in &extra {
+                    at = at.with(n, k as f64);
+                }
+                let x = ev(e, &at);
+                if !x.is_finite() {
+                    return Err(format!(
+                        "betingelsene holder i {:?}, men {} har ingen verdi",
+                        env.0,
+                        to_text(e)
+                    ));
+                }
+                if !allowed(x) {
+                    // Periodiske familier har medlemmer på begge sider.
+                    if extra.is_empty() {
+                        return Err(format!("{var} = {x} strider mot antakelsen i {:?}", env.0));
+                    }
+                    continue;
+                }
+                found.push(x);
+                if k.abs() <= 3 {
+                    is_solution(&l, &r, &env.with(var, x), var, 1e-7)
+                        .map_err(|m| format!("{m} (svar {} i {:?})", to_text(e), env.0))?;
+                }
+            }
+        }
+        // Periodiske familier rekker bare så langt som de heltallene vi prøver.
+        let periodic = sols.iter().any(|s| {
+            matches!(s, Solution::Values { values, .. }
+                if symbols(&values[0].1).iter().any(|n| !params.contains(n)))
+        });
+        let reach = if periodic {
+            found.iter().fold(0.0, |m: f64, x| m.max(x.abs())).min(30.0)
+        } else {
+            30.0
+        };
+        for root in scan_roots(&l, &r, var, &env, -reach, reach, 4_000) {
+            let v = env.with(var, root);
+            // `scan_roots` prøver alltid heltallene opp til 50.
+            if root.abs() > reach || !allowed(root) || degenerate(&l, &v) || degenerate(&r, &v) {
+                continue;
+            }
+            if !found.iter().any(|x| (x - root).abs() <= 2e-4 * root.abs().max(1.0)) {
+                return Err(format!(
+                    "mangler roten {var} ≈ {root} i {:?} (fant {:?})",
+                    env.0,
+                    &found[..found.len().min(8)]
+                ));
+            }
+        }
+    }
+    if used == 0 && !sols.is_empty() {
+        return Err("betingelsene holdt aldri i stikkprøvene".into());
+    }
+    Ok(())
+}
+
+/// `Σ` eller `Π` regnet ledd for ledd.
+pub fn brute(term: &Expr, var: &str, env: &Vals, from: i64, to: i64, product: bool) -> f64 {
+    (from..=to).fold(if product { 1.0 } else { 0.0 }, |acc, k| {
+        let v = ev(term, &env.with(var, k as f64));
+        if product { acc * v } else { acc + v }
+    })
+}
+
+/// Graden til et polynom skrevet som uttrykk; `None` når det ikke er et polynom.
+fn degree(e: &Expr, var: &str) -> Option<u32> {
+    if !e.free_symbols().contains(var) {
+        return Some(0);
+    }
+    match e {
+        Expr::Symbol(_) => Some(1),
+        Expr::Unary { op: UnaryOp::Neg, expr } => degree(expr, var),
+        Expr::Binary { op, lhs, rhs } => match op {
+            BinaryOp::Add | BinaryOp::Sub => Some(degree(lhs, var)?.max(degree(rhs, var)?)),
+            BinaryOp::Mul => Some(degree(lhs, var)? + degree(rhs, var)?),
+            BinaryOp::Div => (!rhs.free_symbols().contains(var)).then(|| degree(lhs, var))?,
+            BinaryOp::Pow => {
+                let k = ev(rhs, &Vals::default());
+                (k.fract() == 0.0 && k >= 0.0).then(|| degree(lhs, var).map(|d| d * k as u32))?
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Delbrøkformen: hvert ledd har enten ingen nevner, eller nevneren er en potens av en
+/// irreduktibel faktor av grad 1 eller 2, og telleren har lavere grad enn faktoren.
+pub fn partial_form(e: &Expr, var: &str) -> Check {
+    match e {
+        Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs }
+            if degree(e, var).is_none() =>
+        {
+            partial_form(lhs, var)?;
+            partial_form(rhs, var)
+        }
+        Expr::Unary { op: UnaryOp::Neg, expr } => partial_form(expr, var),
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } if rhs.free_symbols().contains(var) => {
+            let bottom = match &**rhs {
+                Expr::Binary { op: BinaryOp::Mul, lhs, rhs } if lhs.free_symbols().is_empty() => {
+                    rhs
+                }
+                other => other,
+            };
+            let base = match bottom {
+                Expr::Binary { op: BinaryOp::Pow, lhs, rhs } if rhs.free_symbols().is_empty() => {
+                    lhs
+                }
+                other => other,
+            };
+            let d = degree(base, var).ok_or("nevneren er ikke et polynom")?;
+            let top = degree(lhs, var).ok_or("telleren er ikke et polynom")?;
+            if d == 0 || d > 2 || top >= d {
+                return Err(format!("{} er ikke en delbrøk", to_text(e)));
+            }
+            if d == 2 {
+                let at = |x: f64| ev(base, &Vals::one(var, x));
+                let (c, p, m) = (at(0.0), at(1.0), at(-1.0));
+                let (a, b) = ((p + m) / 2.0 - c, (p - m) / 2.0);
+                let disc = b * b - 4.0 * a * c;
+                if disc >= 0.0 && disc.sqrt().fract() == 0.0 {
+                    return Err(format!("{} kan faktoriseres", to_text(base)));
+                }
+            }
+            Ok(())
+        }
+        other => {
+            degree(other, var).map(|_| ()).ok_or(format!("{} er ikke en delbrøk", to_text(other)))
+        }
     }
 }

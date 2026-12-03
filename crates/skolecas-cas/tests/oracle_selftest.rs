@@ -7,7 +7,11 @@ use skolecas_cas::Solution;
 use skolecas_expr::Expr;
 
 fn values(pairs: &[(&str, &str)], exact: bool) -> Solution {
-    Solution::Values { values: pairs.iter().map(|(v, e)| ((*v).to_owned(), p(e))).collect(), exact }
+    Solution::Values {
+        values: pairs.iter().map(|(v, e)| ((*v).to_owned(), p(e))).collect(),
+        exact,
+        conditions: Vec::new(),
+    }
 }
 
 fn roots(list: &[&str]) -> Vec<Solution> {
@@ -174,4 +178,29 @@ fn wrong_analysis_is_rejected() {
     assert!(tangent("y = 3x - 2").is_err(), "gal stigning");
     assert!(tangent("y = 2x").is_err(), "går ikke gjennom punktet");
     assert!(oracle::tangent(&p("ln(x)"), -1.0, &p("y = -x")).is_err(), "udefinert punkt");
+}
+
+fn when(var: &str, value: &str, conditions: &[&str]) -> Solution {
+    Solution::Values {
+        values: vec![(var.to_owned(), p(value))],
+        exact: true,
+        conditions: conditions.iter().map(|c| p(c)).collect(),
+    }
+}
+
+/// Fasiten for betingede løsninger må avvise manglende betingelser og manglende løsninger.
+#[test]
+fn conditions_are_checked() {
+    let check = |input: &str, sols: &[Solution]| oracle::conditional(&p(input), "x", sols, &[]);
+    assert!(check("sqrt(x) = a", &[when("x", "a^2", &["a >= 0"])]).is_ok());
+    assert!(check("sqrt(x) = a", &[when("x", "a^2", &[])]).is_err());
+    assert!(check("sqrt(x) = a", &[when("x", "a^2", &["a > 1"])]).is_err());
+    let both = [when("x", "a", &["a >= 0"]), when("x", "-a", &["a >= 0"])];
+    assert!(check("abs(x) = a", &both).is_ok());
+    assert!(check("abs(x) = a", &both[..1]).is_err());
+    assert!(check("a x = 1", &[when("x", "1/a", &["a != 0"])]).is_ok());
+    assert!(check("a x = 1", &[]).is_err());
+    assert!(oracle::partial_form(&p("1/(2(x - 1)) - 1/(2(x + 1))"), "x").is_ok());
+    assert!(oracle::partial_form(&p("1/(x^2 - 1)"), "x").is_err());
+    assert!(oracle::partial_form(&p("x/(x - 1)"), "x").is_err());
 }

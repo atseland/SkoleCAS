@@ -376,15 +376,36 @@ fn rpc_round_trip() {
 #[test]
 fn spreadsheet_spellings_are_not_suggested_elsewhere() {
     let s = session();
-    for text in ["mini", "Summ"] {
-        let offered = at_end(&s, text, &context(Field::Algebra));
-        assert!(
-            offered
-                .suggestions
-                .iter()
-                .all(|x| !x.insert.starts_with("minimum") && !x.insert.starts_with("Summer")),
-            "{:?}",
-            labels(&offered)
-        );
-    }
+    let offered = at_end(&s, "mini", &context(Field::Algebra));
+    assert!(
+        offered.suggestions.iter().all(|x| !x.insert.starts_with("minimum")),
+        "{:?}",
+        labels(&offered)
+    );
+}
+
+#[test]
+fn assumptions_intervals_and_other_new_commands_are_offered() {
+    let s = session();
+    let cas = context(Field::Cas);
+    let hint = |text: &str| {
+        let hint = at_end(&s, text, &cas).signature.unwrap();
+        part(&hint.label, hint.params[hint.active])
+    };
+    assert_eq!(hint("Løs(v = sqrt(2 g h), h, "), "<Antakelse>");
+    assert_eq!(hint("NLøs(x^3 = 20, 0, "), "<Til>");
+    let first = |text: &str| at_end(&s, text, &cas).suggestions[0].insert.clone();
+    assert_eq!(first("Delb"), "Delbrøk(<Brøk>)");
+    assert_eq!(first("Summ"), "Summer(<Uttrykk>, <Variabel>, <Fra>, <Til>)");
+    assert_eq!(first("Fakul"), "Fakultet(<Heltall>)");
+    let english = CompletionContext { language: Language::En, ..cas.clone() };
+    assert_eq!(
+        at_end(&s, "Su", &english)
+            .suggestions
+            .iter()
+            .find(|x| x.id == "Sum")
+            .map(|x| x.insert.as_str()),
+        Some("Sum(<Uttrykk>, <Variabel>, <Fra>, <Til>)")
+    );
+    assert_eq!(command_help("Summer", Language::En)[0].name, "Sum");
 }
