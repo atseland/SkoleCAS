@@ -1,6 +1,7 @@
 //! Tegnelisten som piksler. Rasteriseringen skjer i Rust med medfølgende skrifter, så bildene blir
 //! like på alle plattformer. Formene følger [`crate::svg`] ledd for ledd.
 
+use crate::contract::{KNOB_PX, POINT_LABEL_PX, SLIDER_PX};
 use epaint_default_fonts::{HACK_REGULAR, NOTO_EMOJI_REGULAR, UBUNTU_LIGHT};
 use skolecas_geo::PointStyle;
 use tiny_skia::{
@@ -11,10 +12,6 @@ use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
 use crate::{DrawItem, DrawList, Style, Viewport, svg};
 
-/// Må stemme med [`crate::svg`].
-const POINT_LABEL_PX: f64 = 14.0;
-const SLIDER_PX: f64 = 140.0;
-const KNOB_PX: f64 = 7.0;
 /// Bredden på den hvite randen rundt tekst.
 const HALO_PX: f32 = 3.0;
 

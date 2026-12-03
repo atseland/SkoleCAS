@@ -5,23 +5,7 @@
 use std::collections::VecDeque;
 
 use serde_json::Value;
-
-/// Kommandoer som setter en absolutt verdi, så en nyere helt erstatter en eldre.
-const SUPERSEDABLE: [&str; 5] =
-    ["set_slider", "move_point", "drag_object", "space_move_point", "move_slider"];
-
-/// Kommandoer som bare leser. En eldre bevegelse kan hoppes over selv om de står imellom.
-const READS: [&str; 9] = [
-    "objects",
-    "cas_rows",
-    "document_state",
-    "draw_list",
-    "scene3",
-    "sheet_view",
-    "pick",
-    "tool_preview",
-    "suggestions",
-];
+use skolecas_api::contract::{READ_COMMANDS, SUPERSEDABLE_COMMANDS};
 
 /// Én motorkommando i kø, med dem som venter på svaret.
 pub struct Job<R> {
@@ -36,7 +20,7 @@ fn supersedes<R>(newer: &Job<R>, older: &Job<R>) -> bool {
         let value = older.args.get(key);
         value.is_some_and(|v| !v.is_null()) && value == newer.args.get(key)
     };
-    SUPERSEDABLE.contains(&older.command.as_str())
+    SUPERSEDABLE_COMMANDS.contains(&older.command.as_str())
         && older.command == newer.command
         && same("id")
         // Uten bevegelsesnummer er hver kommando sitt eget angresteg.
@@ -49,7 +33,7 @@ fn successor<R>(job: &Job<R>, queue: &VecDeque<Job<R>>) -> Option<usize> {
         if supersedes(next, job) {
             return Some(at);
         }
-        if !READS.contains(&next.command.as_str()) {
+        if !READ_COMMANDS.contains(&next.command.as_str()) {
             return None;
         }
     }
@@ -114,6 +98,15 @@ mod tests {
         let names: Vec<&str> = order.iter().map(|(c, _)| c.as_str()).collect();
         assert_eq!(names, ["objects", "set_slider", "draw_list"]);
         assert_eq!(order[1].1, [3, 1]);
+    }
+
+    #[test]
+    fn newer_reading_commands_do_not_stop_the_merging() {
+        for read in ["a11y_view", "trace_info", "protocol", "table_values"] {
+            let kept =
+                replies(vec![slide(1, 1.0, Some(5), 1), other(read, 2), slide(1, 2.0, Some(5), 3)]);
+            assert_eq!(kept, [vec![2], vec![3, 1]], "{read}");
+        }
     }
 
     #[test]

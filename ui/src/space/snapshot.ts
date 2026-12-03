@@ -1,6 +1,7 @@
 // Bilde av 3D-visningen: scenen hentes fra motoren og tegnes på nytt i et eget lerret, så det
 // virker også når 3D-panelet ikke er fremme. WebGL-bildet leses i samme omgang som det tegnes, og
 // tekstene, som i visningen er vanlige elementer over lerretet, skrives oppå.
+import { OBJECT_PALETTE } from "../generated/contract";
 import { prefsApi } from "../prefsApi";
 import { spaceApi } from "../spaceApi";
 import "../styles/space.css";
@@ -24,8 +25,7 @@ function lightColors(): (name: string) => string {
   const css = getComputedStyle(probe);
   const known = new Map<string, string>();
   // Alle fargene leses mens temaet er byttet; ingenting rekker å bli tegnet imens.
-  const names = ["--grid", "--focus", "--ink", "--axis-x", "--axis-y", "--axis-z", "--geo-ink", "--geo-dependent"];
-  for (let i = 1; i <= 6; i++) names.push(`--obj-${i}`);
+  const names = ["--grid", "--focus", "--ink", "--axis-x", "--axis-y", "--axis-z", "--geo-ink", "--geo-dependent", ...OBJECT_PALETTE];
   for (const name of names) known.set(name, css.getPropertyValue(name).trim());
   probe.remove();
   if (chosen === undefined) delete root.dataset.theme;

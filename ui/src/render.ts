@@ -1,5 +1,6 @@
 // Tegning av tegnelister på Canvas 2D. All matematikk om innholdet ligger i Rust.
 import type { DrawItem, DrawList, Style, Vec2 } from "./api";
+import { KNOB_PX, POINT_LABEL_PX, SLIDER_PX } from "./generated/contract";
 
 export interface Camera {
   /** Verdenskoordinaten midt i visningen. */
@@ -102,9 +103,7 @@ function halo(p: Painter, style: Style) {
 }
 
 // --- settings/export/exam ---
-/** Lengden på glidersporet og radien til knotten. Må stemme med crates/skolecas-api/src/svg.rs. */
-export const SLIDER_PX = 140;
-export const KNOB_PX = 7;
+export { SLIDER_PX };
 
 export function sliderGeometry(
   item: { pos: Vec2; value: number; min: number; max: number },
@@ -218,7 +217,7 @@ export function render(
         ctx.fill();
         if (item.label !== null) {
           // Punktstørrelsen er diameteren, så etiketten får fast skriftstørrelse.
-          text(p, item.style.color, 14, item.label, [x + radius + 3, y - radius - 3]);
+          text(p, item.style.color, POINT_LABEL_PX, item.label, [x + radius + 3, y - radius - 3]);
         }
         break;
       }
@@ -249,7 +248,7 @@ export function render(
         }
         marker(p, item.shape, item.style, [x, y], radius);
         if (item.label !== null) {
-          text(p, item.style.color, 14, item.label, [x + radius + 3, y - radius - 3]);
+          text(p, item.style.color, POINT_LABEL_PX, item.label, [x + radius + 3, y - radius - 3]);
         }
         break;
       }
@@ -272,7 +271,7 @@ export function render(
         ctx.arc(knob, y, marked(item.object) ? KNOB_PX + 2 : KNOB_PX, 0, 2 * Math.PI);
         ctx.fillStyle = p.color(item.style.color);
         ctx.fill();
-        text(p, item.style.color, 14, item.text, [x, y - 12]);
+        text(p, item.style.color, POINT_LABEL_PX, item.text, [x, y - 12]);
         break;
       }
       // --- /settings/export/exam ---

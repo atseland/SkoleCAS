@@ -4,29 +4,10 @@ import { createSignal } from "solid-js";
 import type { EngineError } from "./api";
 import { onNewDocument } from "./documentScope";
 import { call } from "./transport";
-
-export interface FunctionColumn {
-  id: number;
-  name: string;
-  variable: string;
-  color: string;
-}
-
-export interface Table {
-  columns: FunctionColumn[];
-  rows: { x: string; values: string[] }[];
-  truncated: boolean;
-}
-
-export type TableReply = { status: "ok"; table: Table } | { status: "error"; error: EngineError };
+import type { FunctionColumn, Table, TableReply, ManualTable } from "./generated/dto";
+export type { FunctionColumn, Table, TableReply, ManualTable };
 
 export type Point = [string, string];
-
-export interface ManualTable {
-  id: number;
-  name: string;
-  rows: Point[];
-}
 
 export const tableApi = {
   functions: () => call<FunctionColumn[]>("table_functions"),

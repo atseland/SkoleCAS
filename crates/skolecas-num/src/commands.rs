@@ -9,8 +9,9 @@ use crate::{
     StudentT, Uniform,
 };
 
+/// En fordelingsfamilie.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Family {
+pub enum Family {
     Binomial,
     Hypergeometric,
     Poisson,
@@ -22,8 +23,40 @@ enum Family {
 }
 
 impl Family {
+    /// Alle familiene, i den rekkefølgen de vises.
+    pub const ALL: [Family; 8] = [
+        Family::Binomial,
+        Family::Hypergeometric,
+        Family::Poisson,
+        Family::Normal,
+        Family::Uniform,
+        Family::Exponential,
+        Family::StudentT,
+        Family::ChiSquared,
+    ];
+
+    /// Navnet familien har i lagrede dokumenter og mot grensesnittet.
+    pub fn id(self) -> &'static str {
+        match self {
+            Family::Binomial => "binomial",
+            Family::Hypergeometric => "hypergeometric",
+            Family::Poisson => "poisson",
+            Family::Normal => "normal",
+            Family::Uniform => "uniform",
+            Family::Exponential => "exponential",
+            Family::StudentT => "studentT",
+            Family::ChiSquared => "chiSquared",
+        }
+    }
+
+    /// Kommandoen som regner med fordelingen.
+    pub fn command(self) -> &'static str {
+        let found = FAMILIES.iter().find(|(family, ..)| *family == self);
+        found.and_then(|(_, forward, _)| forward.first().copied()).unwrap_or_default()
+    }
+
     /// Antall parametre i fordelingen.
-    fn parameters(self) -> usize {
+    pub fn parameters(self) -> usize {
         match self {
             Family::Hypergeometric => 3,
             Family::Binomial | Family::Normal | Family::Uniform => 2,

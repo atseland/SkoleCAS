@@ -41,7 +41,10 @@ pub use viewport::Viewport;
 mod commands;
 mod inference;
 
-pub use commands::{DistributionCommand, distribution_command, distribution_command_names};
+pub use commands::{
+    DistributionCommand, Family as DistributionFamily, distribution_command,
+    distribution_command_names,
+};
 pub use inference::{
     Alternative, ChiTest, Test, chi_squared_fit, chi_squared_independence, proportion_test, t_test,
     welch_test, z_test,

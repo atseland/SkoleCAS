@@ -1,0 +1,179 @@
+// GENERERT fra Rust av crates/skolecas-api/tests/contract. Ikke rediger.
+// Oppdater med: UPDATE_TS=1 cargo test -p skolecas-api --test contract
+
+/** Alle kommandoene grensesnittet kan sende. */
+export type Command =
+  | "a11y_describe"
+  | "a11y_speech"
+  | "a11y_tool_pick"
+  | "a11y_view"
+  | "anim_cancel"
+  | "anim_objects"
+  | "anim_save"
+  | "anim_start"
+  | "anim_step"
+  | "app_notices"
+  | "app_settings"
+  | "apply_suggestion"
+  | "calculate"
+  | "cas_delete"
+  | "cas_eval"
+  | "cas_rows"
+  | "cas_show"
+  | "close_window"
+  | "conic_form"
+  | "customtool_candidates"
+  | "customtool_copy"
+  | "customtool_create"
+  | "customtool_delete"
+  | "customtool_export"
+  | "customtool_import"
+  | "customtool_list"
+  | "customtool_move"
+  | "customtool_update"
+  | "delete_object"
+  | "delete_reporting"
+  | "document_state"
+  | "drag_object"
+  | "draw_list"
+  | "duplicate_object"
+  | "end_gesture"
+  | "eval_input"
+  | "exam_end"
+  | "exam_event"
+  | "exam_log_seen"
+  | "exam_save_log"
+  | "exam_start"
+  | "exam_status"
+  | "exam_summary"
+  | "export_csv"
+  | "export_markdown"
+  | "export_png"
+  | "export_protocol"
+  | "export_svg"
+  | "help_command"
+  | "help_command_at"
+  | "help_complete"
+  | "help_example"
+  | "help_list"
+  | "move_point"
+  | "move_slider"
+  | "new_document"
+  | "nudge_point"
+  | "number_fields"
+  | "object_props"
+  | "objects"
+  | "open"
+  | "perspective_delete"
+  | "perspective_save"
+  | "perspectives"
+  | "pick"
+  | "probability_compute"
+  | "probability_save"
+  | "probability_settings"
+  | "probability_test"
+  | "protocol"
+  | "protocol_step"
+  | "recent_files"
+  | "recover"
+  | "recoverable"
+  | "redo"
+  | "refresh_pending"
+  | "render_svg"
+  | "save"
+  | "scene3"
+  | "set_app_settings"
+  | "set_props"
+  | "set_settings"
+  | "set_slider"
+  | "set_untitled_name"
+  | "set_view_state"
+  | "sheet_bold"
+  | "sheet_clear"
+  | "sheet_clip"
+  | "sheet_column_width"
+  | "sheet_copy"
+  | "sheet_copy_paste"
+  | "sheet_export_csv"
+  | "sheet_fill"
+  | "sheet_import_csv"
+  | "sheet_make_list"
+  | "sheet_paste"
+  | "sheet_paste_clip"
+  | "sheet_set"
+  | "sheet_structure"
+  | "sheet_use_points"
+  | "sheet_view"
+  | "space_move_point"
+  | "space_tool_click"
+  | "stats_columns"
+  | "stats_one"
+  | "stats_regression"
+  | "stats_to_graphics"
+  | "suggestions"
+  | "table_functions"
+  | "table_manual"
+  | "table_manual_set"
+  | "table_values"
+  | "tool_cancel"
+  | "tool_click"
+  | "tool_preview"
+  | "tool_value"
+  | "trace_clear"
+  | "trace_info"
+  | "trace_keep"
+  | "undo"
+  | "undo_at"
+  | "update_object"
+  | "vector_form"
+  | "view_state";
+
+/** Kommandoer som kan vise en filvelger. */
+export const FILE_COMMANDS: readonly Command[] = [
+  "anim_save",
+  "customtool_export",
+  "customtool_import",
+  "save",
+  "open",
+  "export_svg",
+  "export_png",
+  "export_markdown",
+  "export_csv",
+  "exam_save_log",
+  "export_protocol",
+  "sheet_import_csv",
+  "sheet_export_csv",
+];
+
+export const DISTRIBUTIONS = [
+  "binomial",
+  "hypergeometric",
+  "poisson",
+  "normal",
+  "uniform",
+  "exponential",
+  "studentT",
+  "chiSquared",
+] as const;
+export type Distribution = (typeof DISTRIBUTIONS)[number];
+
+/** Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler. */
+export const POINT_LABEL_PX = 14;
+/** Lengden på sporet til en glider i grafikkfeltet, i skjermpiksler. */
+export const SLIDER_PX = 140;
+/** Radien til gliderknotten, i skjermpiksler. */
+export const KNOB_PX = 7;
+
+/** Størrelsen på regnearket. */
+export const SHEET_COLS = 702;
+export const SHEET_ROWS = 9999;
+
+/** CSS-variablene objekter får farge fra, i rekkefølge. */
+export const OBJECT_PALETTE = [
+  "--obj-1",
+  "--obj-2",
+  "--obj-3",
+  "--obj-4",
+  "--obj-5",
+  "--obj-6",
+] as const;

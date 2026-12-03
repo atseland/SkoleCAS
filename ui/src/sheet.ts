@@ -1,67 +1,28 @@
 // Regnearket sett fra grensesnittet: kommandoene i crates/skolecas-api/src/sheet.rs og stats.rs,
 // celleadresser og valgene som overlever at panelet skjules.
 import { createSignal } from "solid-js";
-import type { Done, EngineError, InputResult, Value } from "./api";
+import type { Done, EngineError, InputResult } from "./api";
 import { onNewDocument, onPendingEdits } from "./documentScope";
 import { errorText, t, type Key } from "./i18n";
 import nb from "./i18n/nb.json";
+import { SHEET_COLS, SHEET_ROWS } from "./generated/contract";
 import { change } from "./state";
 import { call } from "./transport";
+import type {
+  CellDto,
+  SheetView,
+  SheetReply,
+  StatsReply,
+  OneVariable,
+  Model,
+  Regression,
+} from "./generated/dto";
+export type { CellDto, SheetView, SheetReply, StatsReply, OneVariable, Model, Regression };
+import { MODELS } from "./generated/dto";
+export { MODELS };
 
-export const COLS = 702;
-export const ROWS = 9999;
-
-export interface CellDto {
-  col: number;
-  row: number;
-  input: string;
-  text: string;
-  kind: "number" | "text" | "error" | "empty";
-  bold: boolean;
-  align: "auto" | "left" | "center" | "right";
-}
-
-export interface SheetView {
-  cells: CellDto[];
-  usedRows: number;
-  usedCols: number;
-  widths: [number, number][];
-}
-
-export interface SheetReply {
-  error: EngineError | null;
-}
-
-export type StatsReply<T> = { status: "ok"; result: T } | { status: "error"; error: EngineError };
-
-export interface OneVariable {
-  rows: { key: string; value: string }[];
-  five: [number, number, number, number, number];
-  bins: { start: number; end: number; count: number }[];
-  /** Tallene under diagrammene, ferdig skrevet. */
-  labels: { low: string; high: string; median: string };
-}
-
-export const MODELS = [
-  "linear",
-  "polynomial2",
-  "polynomial3",
-  "polynomial4",
-  "exponential",
-  "power",
-  "logarithmic",
-  "logistic",
-] as const;
-export type Model = (typeof MODELS)[number];
-
-export interface Regression {
-  formula: Value;
-  r2: string;
-  points: [number, number][];
-  curve: [number, number][];
-  /** Aksenes ytterpunkter, ferdig skrevet. */
-  ends: { x0: string; x1: string; y0: string; y1: string };
-}
+export const COLS = SHEET_COLS;
+export const ROWS = SHEET_ROWS;
 
 export const sheetApi = {
   view: (row: number, rows: number, col: number, cols: number) =>

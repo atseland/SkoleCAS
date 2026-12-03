@@ -2,27 +2,13 @@
 // mønstre som skiller objekter uten farge, og brukerens ønske om mindre bevegelse.
 // Alle beskrivelser lages i Rust (crates/skolecas-api/src/a11y.rs).
 import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
-import type { DrawItem, DrawList, Slider, ViewId, Viewport } from "./api";
+import type { DrawItem, DrawList, ViewId, Viewport } from "./api";
+import { OBJECT_PALETTE } from "./generated/contract";
 import { language, t } from "./i18n";
 import { store, stored } from "./storage";
 import { call, track } from "./transport";
-
-export interface A11yObject {
-  id: number;
-  kind: string;
-  name: string;
-  description: string;
-  color: string;
-  movable: boolean;
-  position: number[] | null;
-  slider: Slider | null;
-}
-
-export interface A11yView {
-  summary: string;
-  step: [number, number];
-  objects: A11yObject[];
-}
+import type { A11yObject, A11yView } from "./generated/dto";
+export type { A11yObject, A11yView };
 
 export type A11yViewId = ViewId | "graphics3d";
 
@@ -168,8 +154,8 @@ const SHAPES = ["dot", "square", "diamond", "ring", "cross", "triangle"] as cons
 
 /** Nummeret til fargen i paletten, fra 0. */
 export function paletteIndex(color: string): number | undefined {
-  const found = /^--obj-([1-6])$/.exec(color);
-  return found ? Number(found[1]) - 1 : undefined;
+  const found = (OBJECT_PALETTE as readonly string[]).indexOf(color);
+  return found < 0 ? undefined : found;
 }
 
 /** Tegnelisten der objekter i ulike farger også har ulike mønstre, når brukeren har valgt det. */

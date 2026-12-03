@@ -2,31 +2,10 @@
 // (crates/skolecas-api/examples/e2e_server.rs).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { FILE_COMMANDS, type Command } from "./generated/contract";
 import { t } from "./i18n";
 
 export const inApp = "__TAURI_INTERNALS__" in window;
-
-/** Kommandoer som kan vise en filvelger. */
-const FILE_COMMANDS = [
-  // --- animation export ---
-  "anim_save",
-  // --- custom tools ---
-  "customtool_export",
-  "customtool_import",
-  "save",
-  "open",
-  // --- settings/export/exam ---
-  "export_svg",
-  "export_png",
-  "export_markdown",
-  "export_csv",
-  "exam_save_log",
-  // --- dynamics ---
-  "export_protocol",
-  // --- sheet ---
-  "sheet_import_csv",
-  "sheet_export_csv",
-];
 
 // --- e2e ---
 // Grunnlaget for `window.__skolecasIdle()`, som nettlesertestene venter på: antall kall og
@@ -102,7 +81,7 @@ async function send<T>(body: string): Promise<T> {
   return reply.ok as T;
 }
 
-function post<T>(command: string, args: object): Promise<T> {
+function post<T>(command: Command, args: object): Promise<T> {
   // Argumentene leses nå, ikke når køen kommer til dem.
   const body = JSON.stringify({ command, args });
   const done = track();
@@ -111,7 +90,7 @@ function post<T>(command: string, args: object): Promise<T> {
   return reply;
 }
 
-export function call<T>(command: string, args: object = {}): Promise<T> {
+export function call<T>(command: Command, args: object = {}): Promise<T> {
   if (!inApp) return post<T>(command, args);
   if (command === "close_window")
     return reported(invoke<T>(command, args as Record<string, unknown>));

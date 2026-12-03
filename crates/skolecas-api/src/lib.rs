@@ -66,6 +66,7 @@ mod grid;
 // --- skall ---
 mod guard;
 // --- /skall ---
+pub mod contract;
 mod host;
 // --- conic ---
 mod conic;

@@ -11,9 +11,9 @@ import DecimalInput from "./DecimalInput";
 import Dialog from "./Dialog";
 import Formula from "./Formula";
 import { Check, Choice } from "./SettingsPreferences";
+import { OBJECT_PALETTE } from "../generated/contract";
 import SettingsTabs from "./SettingsTabs";
 
-const PALETTE = [1, 2, 3, 4, 5, 6].map((n) => `--obj-${n}`);
 
 /** Hvor en glider som slås på, legges: øverst til venstre i det synlige utsnittet. */
 function sliderPlace(taken: number): [number, number] {
@@ -141,7 +141,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
     <>
       <fieldset class="swatches">
         <legend>{t("props.palette")}</legend>
-        <For each={PALETTE}>
+        <For each={[...OBJECT_PALETTE]}>
           {(value, index) => (
             <label style={{ "--swatch": `var(${value})` }}>
               <input

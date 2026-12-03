@@ -1,0 +1,137 @@
+//! Det grensesnittet og skallet må vite om kommandoene og tegningen. Dette er den ene kilden:
+//! `ui/src/generated/` skrives herfra (se `tests/contract`), og skallets motorkø leser listene
+//! direkte.
+
+/// Kommandoer som bare leser. Skallets motorkø kan hoppe over en eldre bevegelse selv om slike
+/// står imellom.
+pub const READ_COMMANDS: &[&str] = &[
+    "a11y_describe",
+    "a11y_speech",
+    "a11y_view",
+    "anim_objects",
+    "app_settings",
+    "calculate",
+    "cas_rows",
+    "customtool_candidates",
+    "customtool_list",
+    "document_state",
+    "draw_list",
+    "exam_status",
+    "exam_summary",
+    "help_command",
+    "help_command_at",
+    "help_complete",
+    "help_list",
+    "number_fields",
+    "object_props",
+    "objects",
+    "perspectives",
+    "pick",
+    "probability_compute",
+    "probability_settings",
+    "probability_test",
+    "protocol",
+    "recent_files",
+    "recoverable",
+    "render_svg",
+    "scene3",
+    "sheet_copy",
+    "sheet_view",
+    "stats_columns",
+    "stats_one",
+    "stats_regression",
+    "suggestions",
+    "table_functions",
+    "table_manual",
+    "table_values",
+    "tool_preview",
+    "trace_info",
+    "view_state",
+];
+
+/// Kommandoer som endrer dokumentet, økten eller appens valg, og derfor aldri kan byttes om.
+pub const WRITE_COMMANDS: &[&str] = &[
+    "a11y_tool_pick",
+    "anim_cancel",
+    "anim_start",
+    "anim_step",
+    "app_notices",
+    "apply_suggestion",
+    "cas_delete",
+    "cas_eval",
+    "cas_show",
+    "conic_form",
+    "customtool_copy",
+    "customtool_create",
+    "customtool_delete",
+    "customtool_move",
+    "customtool_update",
+    "delete_object",
+    "delete_reporting",
+    "drag_object",
+    "duplicate_object",
+    "end_gesture",
+    "eval_input",
+    "exam_end",
+    "exam_event",
+    "exam_log_seen",
+    "exam_start",
+    "help_example",
+    "move_point",
+    "move_slider",
+    "new_document",
+    "nudge_point",
+    "perspective_delete",
+    "perspective_save",
+    "probability_save",
+    "protocol_step",
+    "recover",
+    "redo",
+    "refresh_pending",
+    "set_app_settings",
+    "set_props",
+    "set_settings",
+    "set_slider",
+    "set_untitled_name",
+    "set_view_state",
+    "sheet_bold",
+    "sheet_clear",
+    "sheet_clip",
+    "sheet_column_width",
+    "sheet_copy_paste",
+    "sheet_fill",
+    "sheet_make_list",
+    "sheet_paste",
+    "sheet_paste_clip",
+    "sheet_set",
+    "sheet_structure",
+    "sheet_use_points",
+    "space_move_point",
+    "space_tool_click",
+    "stats_to_graphics",
+    "table_manual_set",
+    "tool_cancel",
+    "tool_click",
+    "tool_value",
+    "trace_clear",
+    "trace_keep",
+    "undo",
+    "undo_at",
+    "update_object",
+    "vector_form",
+];
+
+/// Kommandoer som setter en absolutt verdi, så en nyere helt erstatter en eldre i samme
+/// bevegelse.
+pub const SUPERSEDABLE_COMMANDS: &[&str] =
+    &["set_slider", "move_point", "drag_object", "space_move_point", "move_slider"];
+
+/// Kommandoer skallet utfører selv; de går ikke til motoren.
+pub const SHELL_COMMANDS: &[&str] = &["close_window"];
+
+/// Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler.
+pub const POINT_LABEL_PX: f64 = 14.0;
+/// Lengden på sporet til en glider i grafikkfeltet, i skjermpiksler.
+pub const SLIDER_PX: f64 = 140.0;
+/// Radien til gliderknotten, i skjermpiksler.
+pub const KNOB_PX: f64 = 7.0;

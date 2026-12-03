@@ -1,46 +1,9 @@
 // --- custom tools --- Speiler DTO-ene i crates/skolecas-api/src/custom_tools.rs.
-import type { ObjectKind } from "./api";
 import { call } from "./transport";
-
-export type Scope = "document" | "library";
-
-export interface ToolPart {
-  name: string;
-  kind: ObjectKind;
-}
-
-export interface CustomTool {
-  name: string;
-  help: string;
-  icon: string;
-  inputs: ToolPart[];
-  outputs: ToolPart[];
-  /** `Navn(A, B)`. */
-  signature: string;
-}
-
-export interface Shelves {
-  document: CustomTool[];
-  library: CustomTool[];
-  libraryHidden: boolean;
-}
-
-export interface Candidate {
-  id: number;
-  name: string;
-  kind: ObjectKind;
-  free: boolean;
-  proposed: boolean;
-}
-
-export interface NewTool {
-  name: string;
-  help: string;
-  icon: string;
-  inputs: number[];
-  outputs: number[];
-  library: boolean;
-}
+import type { ToolPart, CustomTool, Shelves, Candidate, NewTool } from "./generated/dto";
+export type { ToolPart, CustomTool, Shelves, Candidate, NewTool };
+import type { ToolScope as Scope } from "./generated/dto";
+export type { Scope };
 
 export const customToolsApi = {
   list: () => call<Shelves>("customtool_list"),
