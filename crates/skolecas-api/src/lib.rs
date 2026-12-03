@@ -93,7 +93,7 @@ pub use cas_engine::SymbolicCas;
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
     InputResult, ObjectDto, ObjectKind, ObjectPatch, PickDto, RecentDto, SliderDto, Style,
-    SuggestionDto, ToolClick, ToolResult, ToolStatus, ValueDto, Viewport,
+    SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, ValueDto, Viewport,
 };
 pub use host::Host;
 pub use seams::{Cas, Definition, Definitions, Engines, NoCas};

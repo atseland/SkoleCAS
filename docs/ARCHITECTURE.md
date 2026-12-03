@@ -255,3 +255,11 @@ så lagring, angring og navnebytte følger med.
   vindu er borte), så `quit_macos.rs` gir app-delegaten `applicationShouldTerminate:`, med samme
   beslutning.
 
+## Søk på grafer
+
+- `Nullpunkt(f)`, `Ekstremalpunkt(f)`, `Skjæring(f, g)` og forslagsknappene gjelder **hele
+  tallinja** (`skolecas_geo::search`): polynomer løses direkte, ellers spørres den symbolske motoren.
+  Kan ingen av dem stå for alle løsningene (uendelig mange, uløst), søkes det numerisk i
+  `[-20, 20]`, og punktene merkes (`ObjectDto::searched`).
+- Et slikt punkt lagres uten intervall (`Nullpunkt(f, 2)`). Eldre filer lagrer intervallet
+  (`Nullpunkt(f, 1, -20, 20)`); det filtrerer fortsatt, så numrene deres betyr det samme.

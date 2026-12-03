@@ -216,6 +216,12 @@ pub(crate) fn check(state: &State, def: &InlineDef) -> Result<Checked, GeoError>
     Ok(Checked { kind: analysis.kind, parents: real_parents(state, &scratch, &analysis.parents) })
 }
 
+/// [`crate::graph::limited_search`] for en kommando med skrevne argumenter.
+pub(crate) fn limited_search(state: &State, def: &InlineDef) -> Option<(f64, f64)> {
+    let (scratch, plain) = build(state, def).ok()?;
+    crate::graph::limited_search(&scratch, &plain)
+}
+
 pub(crate) fn evaluate(state: &State, def: &InlineDef) -> Option<GeoValue> {
     let (mut scratch, plain) = build(state, def).ok()?;
     let name = add_temporary(&mut scratch, plain).ok()?;

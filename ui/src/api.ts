@@ -163,6 +163,9 @@ export interface ObjectDto {
   // --- dynamics ---
   /** Objektet etterlater et spor. */
   trace?: boolean;
+  // --- grafsøk ---
+  /** Punktet er funnet ved et numerisk søk i dette intervallet. */
+  searched?: [number, number];
 }
 
 export interface ObjectPatch {
@@ -219,6 +222,15 @@ export interface Suggestion {
   key: string;
   available: boolean;
 }
+
+// --- grafsøk ---
+export interface SuggestionResult {
+  created: number;
+  found: number;
+  /** Intervallet det er søkt numerisk i, når det kan finnes flere løsninger utenfor. */
+  searched: [number, number] | null;
+}
+// --- /grafsøk ---
 
 export interface ToolClick {
   app: string;
@@ -285,8 +297,8 @@ export const api = {
   objects: () => call<ObjectDto[]>("objects"),
   drawList: (view: ViewId, viewport: Viewport) => call<DrawList>("draw_list", { view, viewport }),
   suggestions: (id: number) => call<Suggestion[]>("suggestions", { id }),
-  applySuggestion: (id: number, key: string, from: number, to: number) =>
-    call<number>("apply_suggestion", { id, key, from, to }),
+  applySuggestion: (id: number, key: string) =>
+    call<SuggestionResult>("apply_suggestion", { id, key }),
   undo: () => call<boolean>("undo"),
   redo: () => call<boolean>("redo"),
   toolClick: (click: ToolClick) => call<ToolResult>("tool_click", { click }),

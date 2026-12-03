@@ -9,7 +9,7 @@ use skolecas_expr::{EmptyEnv, Expr, eval_f64};
 use crate::compute::{analyze, intersect, intersection_count};
 // --- conic ---
 use crate::conic;
-use crate::construction::{State, literal};
+use crate::construction::{State, literal, literal_value};
 // --- probability ---
 use crate::distributions;
 // --- /probability ---
@@ -17,6 +17,7 @@ use crate::expression;
 use crate::graph;
 // --- inline ---
 use crate::inline::{self, InlineDef};
+use crate::search;
 use crate::symbolic;
 // --- lists ---
 use crate::vectors;
@@ -138,6 +139,12 @@ impl Spec {
         }
     }
 
+    /// Et søk på en graf lagret uten intervall.
+    fn without_range(&self, count: usize) -> bool {
+        matches!(self.tag, "Root" | "Extremum" | "GraphIntersection")
+            && count + 2 == self.params.len()
+    }
+
     fn fits(&self, count: usize) -> bool {
         match self.params {
             [P::Objects] => count >= 3,
@@ -209,7 +216,7 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
         D::PointOnObject { object, param } => ("PointOnObject", vec![O(*object), N(*param)]),
         D::Intersection { a, b, index } => ("Intersection", vec![O(*a), O(*b), I(*index)]),
         D::GraphIntersection { a, b, index, from, to } => {
-            ("GraphIntersection", vec![O(*a), O(*b), I(*index), N(*from), N(*to)])
+            ("GraphIntersection", ranged(vec![O(*a), O(*b), I(*index)], *from, *to))
         }
         D::Midpoint { a, b } => ("Midpoint", vec![O(*a), O(*b)]),
         D::Center { object } => ("Center", vec![O(*object)]),
@@ -250,10 +257,10 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
         D::Area { object } => ("Area", vec![O(*object)]),
         D::Slope { line } => ("Slope", vec![O(*line)]),
         D::Root { object, index, from, to } => {
-            ("Root", vec![O(*object), I(*index), N(*from), N(*to)])
+            ("Root", ranged(vec![O(*object), I(*index)], *from, *to))
         }
         D::Extremum { object, index, from, to } => {
-            ("Extremum", vec![O(*object), I(*index), N(*from), N(*to)])
+            ("Extremum", ranged(vec![O(*object), I(*index)], *from, *to))
         }
         D::YIntercept { object } => ("YIntercept", vec![O(*object)]),
         D::Expression(expr) => (EXPRESSION, vec![E(expr.clone())]),
@@ -269,6 +276,14 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
             def.arguments().iter().cloned().map(E).collect(),
         ),
     }
+}
+
+/// Argumentene til et søk på en graf. Gjelder det hele tallinja, utelates intervallet.
+fn ranged(mut parts: Vec<Part>, from: f64, to: f64) -> Vec<Part> {
+    if !search::is_whole(from, to) {
+        parts.extend([Part::Number(from), Part::Number(to)]);
+    }
+    parts
 }
 
 /// Bygg definisjonen fra variantnavn og argumenter, i den rekkefølgen [`parts`] gir dem.
@@ -292,13 +307,16 @@ fn assemble(tag: &str, parts: Vec<Part>) -> Option<Definition> {
     let o = |i: usize| objects.get(i).copied();
     let index = || indices.first().copied();
     let n = |i: usize| numbers.get(i).copied();
+    // Søk uten valgt intervall.
+    let from = || n(0).unwrap_or(search::WHOLE_LINE.0);
+    let to = || n(1).unwrap_or(search::WHOLE_LINE.1);
     let e = || exprs.first().cloned();
     Some(match tag {
         FREE_POINT => D::FreePoint { x: n(0)?, y: n(1)? },
         "PointOnObject" => D::PointOnObject { object: o(0)?, param: n(0)? },
         "Intersection" => D::Intersection { a: o(0)?, b: o(1)?, index: index()? },
         "GraphIntersection" => {
-            D::GraphIntersection { a: o(0)?, b: o(1)?, index: index()?, from: n(0)?, to: n(1)? }
+            D::GraphIntersection { a: o(0)?, b: o(1)?, index: index()?, from: from(), to: to() }
         }
         "Midpoint" => D::Midpoint { a: o(0)?, b: o(1)? },
         "Center" => D::Center { object: o(0)? },
@@ -328,8 +346,8 @@ fn assemble(tag: &str, parts: Vec<Part>) -> Option<Definition> {
         "Angle" => D::Angle { a: o(0)?, vertex: o(1)?, c: o(2)? },
         "Area" => D::Area { object: o(0)? },
         "Slope" => D::Slope { line: o(0)? },
-        "Root" => D::Root { object: o(0)?, index: index()?, from: n(0)?, to: n(1)? },
-        "Extremum" => D::Extremum { object: o(0)?, index: index()?, from: n(0)?, to: n(1)? },
+        "Root" => D::Root { object: o(0)?, index: index()?, from: from(), to: to() },
+        "Extremum" => D::Extremum { object: o(0)?, index: index()?, from: from(), to: to() },
         "YIntercept" => D::YIntercept { object: o(0)? },
         EXPRESSION => D::Expression(e()?),
         // --- locus ---
@@ -395,7 +413,7 @@ fn part(state: &State, kind: P, expr: &Expr) -> Result<Part, GeoError> {
 
 fn arguments(state: &State, spec: &Spec, args: &[Expr]) -> Result<Vec<Part>, GeoError> {
     let variadic = spec.params == [P::Objects];
-    if !spec.fits(args.len()) {
+    if !spec.fits(args.len()) && !spec.without_range(args.len()) {
         return Err(GeoError::InvalidDefinition("feil antall argumenter til kommandoen"));
     }
     args.iter()
@@ -711,14 +729,14 @@ fn nested_definitions(
     args: &[Expr],
     written: &mut BTreeMap<String, Expr>,
 ) -> Result<Vec<Definition>, GeoError> {
+    if let Some(found) = numbered_search(scratch, name, args, written) {
+        return Ok(vec![found]);
+    }
     if let Some(found) = graph_search(scratch, name, args, written) {
         return found;
     }
     resolve(scratch, name, args, written)
 }
-
-/// Intervallet grafkommandoer uten intervall søker i.
-pub(crate) const DEFAULT_RANGE: (f64, f64) = (-20.0, 20.0);
 
 /// `Skjæring(f, y = 2)` og lignende der minst én av kurvene er en graf: ett punkt per løsning i
 /// kladden. `None` når kallet ikke er en slik grafkommando.
@@ -734,10 +752,22 @@ fn graph_search(
     if !simple && !intersection {
         return None;
     }
+    let (kind, ids) = graph_arguments(scratch, name, args, written)?;
+    Some(Ok(graph::definitions(scratch, kind, &ids, search::WHOLE_LINE.0, search::WHOLE_LINE.1)))
+}
+
+/// Objektene en grafkommando virker på; skrevne uttrykk blir midlertidige objekter i kladden,
+/// som bare beholdes når kallet er en grafkommando.
+fn graph_arguments(
+    scratch: &mut Cow<'_, State>,
+    name: &str,
+    args: &[Expr],
+    written: &mut BTreeMap<String, Expr>,
+) -> Option<(Kind, Vec<ObjectId>)> {
     let mut bound = args.to_vec();
     let mut made = BTreeMap::new();
     let mut working = None;
-    if !simple {
+    if !args.iter().all(|a| matches!(a, Expr::Symbol(_))) {
         let mut copy = (**scratch).clone();
         for slot in &mut bound {
             if matches!(slot, Expr::Symbol(_)) {
@@ -750,15 +780,31 @@ fn graph_search(
         }
         working = Some(copy);
     }
-    let state: &State = working.as_ref().unwrap_or(scratch);
-    let (kind, ids) = graph_command(state, name, &bound)?;
-    let (from, to) = DEFAULT_RANGE;
-    let found = graph::definitions(state, kind, &ids, from, to);
+    let found = graph_command(working.as_ref().unwrap_or(scratch), name, &bound)?;
     if let Some(copy) = working {
         *scratch = Cow::Owned(copy);
     }
     written.append(&mut made);
-    Some(Ok(found))
+    Some(found)
+}
+
+/// `Nullpunkt(f, 2)` inne i en annen kommando, slik den skrives tilbake: den ene løsningen med
+/// nummeret, også når den ikke finnes akkurat nå.
+fn numbered_search(
+    scratch: &mut Cow<'_, State>,
+    name: &str,
+    args: &[Expr],
+    written: &mut BTreeMap<String, Expr>,
+) -> Option<Definition> {
+    let [rest @ .., number] = args else { return None };
+    let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
+    // Med skrevne uttrykk hører bare skjæringer til geometrien.
+    let simple = rest.iter().all(|a| matches!(a, Expr::Symbol(_)));
+    if !simple && !(matches!(name, "Skjæring" | "Intersect") && rest.len() == 2) {
+        return None;
+    }
+    let (kind, ids) = graph_arguments(scratch, name, rest, written)?;
+    graph::definition(scratch, kind, &ids, index - 1, search::WHOLE_LINE)
 }
 
 /// Punktene en grafkommando med skrevne argumenter lager. `None` for andre kall.
@@ -820,7 +866,9 @@ pub(crate) fn graph_command(
     args: &[Expr],
 ) -> Option<(Kind, Vec<ObjectId>)> {
     let kind = match name {
-        "Skjæring" | "Intersect" if args.len() == 2 => Kind::Intersections,
+        "Skjæring" | "Intersect" | "GrafSkjæring" | "GraphIntersect" if args.len() == 2 => {
+            Kind::Intersections
+        }
         "Nullpunkt" | "Root" if args.len() == 1 => Kind::Roots,
         "Ekstremalpunkt" | "Extremum" if args.len() == 1 => Kind::Extrema,
         _ => return None,

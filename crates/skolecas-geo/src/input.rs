@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use skolecas_expr::{Expr, UnaryOp, to_text};
 
-use crate::command::{self, DEFAULT_RANGE, Kind as GraphKind};
+use crate::command::{self, Kind as GraphKind};
 use crate::compute;
 // --- probability ---
 // --- /probability ---
@@ -13,6 +13,7 @@ use crate::construction::{image_source, literal_value};
 use crate::expression;
 use crate::graph;
 use crate::naming::{auto_name, is_valid_name, typed_number_name};
+use crate::search::{DEFAULT_RANGE, WHOLE_LINE};
 use crate::style::PALETTE;
 use crate::symbolic::{self, StateLookup};
 // --- lists ---
@@ -61,6 +62,29 @@ fn solution_name(taken: impl Fn(&str) -> bool) -> String {
 
 fn no_points() -> GeoError {
     GeoError::InvalidDefinition("fant ingen punkter")
+}
+
+/// Meldingen når et numerisk søk i [`DEFAULT_RANGE`] ikke fant noe.
+fn none_in_range(kind: GraphKind) -> GeoError {
+    const {
+        assert!(
+            DEFAULT_RANGE.0 == -20.0 && DEFAULT_RANGE.1 == 20.0,
+            "meldingene nevner intervallet"
+        );
+    }
+    GeoError::InvalidDefinition(match kind {
+        GraphKind::Roots => {
+            "fant ingen nullpunkter mellom x = -20 og x = 20 (numerisk søk). Søk i et annet \
+             område med Nullpunkt(f, fra, til)"
+        }
+        GraphKind::Extrema => {
+            "fant ingen topp- eller bunnpunkter mellom x = -20 og x = 20 (numerisk søk). Søk i \
+             et annet område med Ekstremalpunkt(f, fra, til)"
+        }
+        GraphKind::Intersections => {
+            "fant ingen skjæringspunkter mellom x = -20 og x = 20 (numerisk søk)"
+        }
+    })
 }
 
 /// Feilen når en redigering må si hvilken løsning den mener, med et eksempel.
@@ -417,11 +441,12 @@ impl Construction {
         let [rest @ .., number] = args else { return None };
         let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
         let (kind, ids) = command::graph_command(&self.state, call, rest)?;
-        let (from, to) = DEFAULT_RANGE;
+        let (from, to) = WHOLE_LINE;
         let mut found = graph::definitions(&self.state, kind, &ids, from, to);
         Some(match index <= found.len() {
             true => Ok(found.swap_remove(index - 1)),
-            false => Err((!found.is_empty()).then(no_points)),
+            false if found.is_empty() => Err(self.nothing_in_range(kind, &ids)),
+            false => Err(Some(no_points())),
         })
     }
 
@@ -459,11 +484,11 @@ impl Construction {
             Intent::Graph(kind, ids) if name.is_none() => self.graph_command(kind, &ids)?,
             // Et skrevet navn skal brukes, også når punktet finnes fra før.
             Intent::Graph(kind, ids) => {
-                let (from, to) = DEFAULT_RANGE;
+                let (from, to) = WHOLE_LINE;
                 let mut found = graph::definitions(&self.state, kind, &ids, from, to);
                 found.truncate(MAX_SUGGESTED);
                 if found.is_empty() {
-                    return Err(no_points());
+                    return Err(self.nothing_in_range(kind, &ids).unwrap_or_else(no_points));
                 }
                 self.input_definitions(name, found)?
             }
@@ -486,7 +511,7 @@ impl Construction {
         kind: GraphKind,
         ids: &[ObjectId],
     ) -> Result<Vec<ObjectId>, GeoError> {
-        let (from, to) = DEFAULT_RANGE;
+        let (from, to) = WHOLE_LINE;
         let created = match (kind, ids) {
             (GraphKind::Roots, [f]) => self.graph_points(*f, None, Suggestion::Roots, from, to)?,
             (GraphKind::Extrema, [f]) => {
@@ -500,9 +525,72 @@ impl Construction {
             _ => Vec::new(),
         };
         if created.is_empty() {
-            return Err(no_points());
+            return Err(self.nothing_in_range(kind, ids).unwrap_or_else(no_points));
         }
         Ok(created)
+    }
+
+    /// Feilen å melde når grafen bare kunne søkes numerisk; `None` når alle løsninger er prøvd.
+    fn nothing_in_range(&self, kind: GraphKind, ids: &[ObjectId]) -> Option<GeoError> {
+        let definition = graph::definition(&self.state, kind, ids, 0, WHOLE_LINE)?;
+        graph::limited_search(&self.state, &definition).map(|_| none_in_range(kind))
+    }
+
+    /// Intervallet det er søkt numerisk i for å finne dette punktet på en graf, når det kan
+    /// finnes flere utenfor. `None` når alle løsninger er med, eller intervallet er valgt.
+    pub fn search_limit(&self, id: ObjectId) -> Option<(f64, f64)> {
+        match &self.state.objects.get(&id)?.definition {
+            Definition::Inline(def) => crate::inline::limited_search(&self.state, def),
+            definition => graph::limited_search(&self.state, definition),
+        }
+    }
+
+    /// Intervallet et forslag på grafen `id` ville søkt numerisk i, som [`Self::search_limit`].
+    pub fn suggestion_limit(&self, id: ObjectId, suggestion: Suggestion) -> Option<(f64, f64)> {
+        let limit = |b: Option<ObjectId>| {
+            let (kind, ids) = match (suggestion, b) {
+                (Suggestion::Roots, _) => (GraphKind::Roots, vec![id]),
+                (Suggestion::Extrema, _) => (GraphKind::Extrema, vec![id]),
+                (Suggestion::Intersections, Some(b)) => (GraphKind::Intersections, vec![id, b]),
+                _ => return None,
+            };
+            let definition = graph::definition(&self.state, kind, &ids, 0, WHOLE_LINE)?;
+            graph::limited_search(&self.state, &definition)
+        };
+        match suggestion {
+            Suggestion::Intersections => {
+                self.other_graphs(id).into_iter().find_map(|b| limit(Some(b)))
+            }
+            _ => limit(None),
+        }
+    }
+
+    /// Hvor mange løsninger forslaget har akkurat nå, også dem som finnes som punkter fra før.
+    pub fn suggestion_count(&self, id: ObjectId, suggestion: Suggestion) -> usize {
+        let (from, to) = WHOLE_LINE;
+        match suggestion {
+            Suggestion::Roots => graph::root_points(&self.state, id, from, to).len(),
+            Suggestion::Extrema => graph::extremum_points(&self.state, id, from, to).len(),
+            Suggestion::YIntercept => usize::from(graph::y_intercept(&self.state, id).is_some()),
+            Suggestion::Intersections => self
+                .other_graphs(id)
+                .into_iter()
+                .map(|b| graph::intersections(&self.state, id, b, from, to).len())
+                .sum(),
+        }
+    }
+
+    /// De andre synlige grafene et forslag om skjæringer gjelder.
+    fn other_graphs(&self, id: ObjectId) -> Vec<ObjectId> {
+        self.objects()
+            .filter(|o| {
+                o.id != id
+                    && self.is_shown(o.id)
+                    && matches!(o.definition, Definition::Expression(_))
+                    && graph::is_graph(o)
+            })
+            .map(|o| o.id)
+            .collect()
     }
 
     /// Endre definisjonen av et objekt til det uttrykket sier. Et nytt navn i uttrykket gir
@@ -527,8 +615,12 @@ impl Construction {
                 Intent::Value => None,
                 Intent::Commands(definitions) => Some(definitions),
                 Intent::Graph(kind, ids) => {
-                    let (from, to) = DEFAULT_RANGE;
-                    Some(graph::definitions(&c.state, kind, &ids, from, to))
+                    let (from, to) = WHOLE_LINE;
+                    let found = graph::definitions(&c.state, kind, &ids, from, to);
+                    if found.is_empty() {
+                        return Err(c.nothing_in_range(kind, &ids).unwrap_or_else(no_points));
+                    }
+                    Some(found)
                 }
                 Intent::Split(parts) => return Err(several_solutions(&expr, parts.len())),
                 Intent::Action => {
@@ -584,7 +676,8 @@ impl Construction {
         out
     }
 
-    /// Lag punktene et forslag gir for grafen `id` i `[from, to]`, som ett angresteg. Punktene
+    /// Lag punktene et forslag gir for grafen `id` i `[from, to]` ([`WHOLE_LINE`] gir det samme
+    /// som den tilsvarende kommandoen), som ett angresteg. Punktene
     /// følger med når grafen endres. Punkter som finnes fra før, lages ikke på nytt.
     pub fn apply_suggestion(
         &mut self,
@@ -600,18 +693,8 @@ impl Construction {
             if suggestion != Suggestion::Intersections {
                 return c.graph_points(id, None, suggestion, from, to);
             }
-            let others: Vec<ObjectId> = c
-                .objects()
-                .filter(|o| {
-                    o.id != id
-                        && c.is_shown(o.id)
-                        && matches!(o.definition, Definition::Expression(_))
-                        && graph::is_graph(o)
-                })
-                .map(|o| o.id)
-                .collect();
             let mut created = Vec::new();
-            for other in others {
+            for other in c.other_graphs(id) {
                 created.extend(c.graph_points(id, Some(other), suggestion, from, to)?);
             }
             Ok(created)

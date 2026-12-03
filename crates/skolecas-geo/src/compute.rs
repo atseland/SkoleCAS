@@ -47,7 +47,8 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
         }
     };
     let interval = |from: f64, to: f64| {
-        if from.is_finite() && to.is_finite() && from < to {
+        // Hele tallinja, eller et valgt, endelig intervall.
+        if crate::search::is_whole(from, to) || from.is_finite() && to.is_finite() && from < to {
             Ok(())
         } else {
             Err(GeoError::InvalidDefinition("intervallet må ha fra < til"))
