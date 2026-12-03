@@ -10,7 +10,10 @@ use skolecas_geo::{Construction, GeoError, GeoValue, ObjectId, ObjectKind, angle
 use crate::cas_engine::{self, shown};
 use crate::errors::{error, geo_error};
 use crate::format::{self, Value};
-use crate::{Cas, CasMode, CasRowDto, CasStatus, Definition, Definitions, ErrorDto};
+use crate::result;
+use crate::{
+    Cas, CasMode, CasRowDto, CasStatus, Definition, Definitions, ErrorDto, ResultLine, ValueDto,
+};
 
 /// En CAS-rad slik den skrives.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -245,11 +248,18 @@ struct Outcome {
     error: Option<ErrorDto>,
     /// Det senere rader får når de viser til denne.
     result: Option<Expr>,
+    lines: Vec<ResultLine>,
 }
 
 impl Outcome {
     fn failed(error: ErrorDto) -> Self {
-        Outcome { output: None, status: CasStatus::Error, error: Some(error), result: None }
+        Outcome {
+            output: None,
+            status: CasStatus::Error,
+            error: Some(error),
+            result: None,
+            lines: Vec::new(),
+        }
     }
 
     fn engine(message: String) -> Self {
@@ -318,7 +328,9 @@ fn run(
     if size(&expr) > MAX_NODES {
         return Outcome::failed(error("tooLarge", None));
     }
-    let ok = |output, result| Outcome {
+    // `read` er svaret slik det leses, `output` teksten raden viser.
+    let ok = |read: &Expr, output: ValueDto, result| Outcome {
+        lines: result::row(mode, read, output.clone(), c.degrees()),
         output: Some(output),
         status: CasStatus::Ok,
         error: None,
@@ -327,19 +339,25 @@ fn run(
     // Radene regnes i radianer; i gradmodus skrives svaret tilbake i grader.
     let readable = |e: &Expr| if c.degrees() { angles::degree_form(e) } else { e.clone() };
     let display = |e: &Expr| format::rounded_expr(&readable(e));
-    let echo = |expr: Expr| Outcome {
-        output: Some(shown(&readable(&expr))),
-        status: CasStatus::Echo,
-        error: None,
-        result: Some(expr),
+    let echo = |expr: Expr| {
+        let read = readable(&expr);
+        let output = shown(&read);
+        Outcome {
+            lines: result::row(mode, &read, output.clone(), c.degrees()),
+            output: Some(output),
+            status: CasStatus::Echo,
+            error: None,
+            result: Some(expr),
+        }
     };
     if mode == CasMode::Keep {
-        return ok(shown(&readable(&expr)), expr);
+        let read = readable(&expr);
+        return ok(&read, shown(&read), expr);
     }
     let expr = measured(&expr, c, definitions);
     // --- probability ---
     if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
-        return ok(shown(&display(&result)), result);
+        return ok(&readable(&result), shown(&display(&result)), result);
     }
     // --- /probability ---
     let answer = cas
@@ -361,7 +379,7 @@ fn run(
             {
                 read = decimal;
             }
-            ok(shown(&format::rounded_expr(&read)), result)
+            ok(&read, shown(&format::rounded_expr(&read)), result)
         }
         Some(Err(message)) => Outcome::engine(message),
         None if mode == CasMode::Numeric => {
@@ -374,7 +392,7 @@ fn run(
                     // Senere rader regner videre med full presisjon.
                     let full = format::unrounded(|| value.dto().text);
                     let result = skolecas_expr::parse(&full).unwrap_or_else(|_| target.clone());
-                    ok(value.dto(), result)
+                    ok(&readable(&result), value.dto(), result)
                 }
                 Err(e) => Outcome::failed(e),
             }
@@ -438,6 +456,7 @@ fn compute(rows: &[Row], c: &Construction, cas: &dyn Cas) -> (Vec<CasRowDto>, Ve
             mode: saved.mode,
             input_latex: latex,
             output: outcome.output,
+            result: outcome.lines,
             status: outcome.status,
             error: outcome.error,
             shown: saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some()),

@@ -12,6 +12,7 @@ import "../styles/calculator.css";
 import Formula from "./Formula";
 import { KeyFace } from "./MathKeyboard";
 import InputError, { type SourcedFailure } from "./InputError";
+import ResultLines, { SIGNS } from "./ResultLines";
 
 interface Entry {
   source: string;
@@ -51,6 +52,9 @@ const KEYS: [string, string, number, Key?][] = [
   ["ans", "ans", 0, "calc.answer"],
 ];
 
+/** Linjene i formen kalkulatoren viser svar i. */
+const lines = (answer: CalcAnswer) => (decimal() ? answer.decimalResult : answer.result);
+
 export default function CalculatorPanel() {
   let field!: HTMLInputElement;
   let log!: HTMLOListElement;
@@ -75,8 +79,10 @@ export default function CalculatorPanel() {
         back = 0;
         log.scrollTop = log.scrollHeight;
         // --- a11y ---
-        const shown = decimal() ? result.answer.decimal : result.answer.exact;
-        announce(`${t(decimal() ? "a11y.approx" : "a11y.equals")} ${await speak(shown.text)}`);
+        const said = lines(result.answer).map(
+          async (line) => `${t(SIGNS[line.sign].lead)} ${await speak(line.value.text)}`,
+        );
+        announce((await Promise.all(said)).join(", "));
       }
     } catch (reason) {
       fail(reason);
@@ -174,15 +180,7 @@ export default function CalculatorPanel() {
                   ans{index() + 1}
                 </button>
                 <output data-exact={entry.answer.exact.text} data-decimal={entry.answer.decimal.text}>
-                  <Formula
-                    latex={
-                      decimal()
-                        ? `\\approx ${entry.answer.decimal.latex}`
-                        : `= ${entry.answer.exact.latex}`
-                    }
-                    text={decimal() ? entry.answer.decimal.text : entry.answer.exact.text}
-                    lead={decimal() ? "a11y.approx" : "a11y.equals"}
-                  />
+                  <ResultLines lines={lines(entry.answer)} />
                 </output>
               </div>
             </li>

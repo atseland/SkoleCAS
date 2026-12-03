@@ -153,6 +153,26 @@ pub struct ValueDto {
     pub latex: String,
 }
 
+/// Tegnet foran en resultatlinje.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ResultSign {
+    Equals,
+    Approx,
+    /// Pil: likninger, løsninger og svar på kommandoer.
+    Gives,
+    /// Inndataene er beholdt uregnet.
+    Check,
+}
+
+/// Én linje i et svar, klar til visning.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResultLine {
+    pub sign: ResultSign,
+    pub value: ValueDto,
+}
+
 /// Innstillingene til en glider.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -195,6 +215,9 @@ pub struct ObjectDto {
     pub exact_value: Option<ValueDto>,
     /// Desimalverdien, for objekter som har en tallverdi som ikke står i definisjonen.
     pub decimal_value: Option<ValueDto>,
+    /// Linjene som vises under definisjonen, i formen raden er satt til.
+    #[serde(default)]
+    pub result: Vec<ResultLine>,
     pub slider: Option<SliderDto>,
     pub error: Option<ErrorDto>,
     // --- ytelse ---
@@ -294,6 +317,9 @@ pub struct CasRowDto {
     pub mode: CasMode,
     pub input_latex: String,
     pub output: Option<ValueDto>,
+    /// Linjene som viser svaret.
+    #[serde(default)]
+    pub result: Vec<ResultLine>,
     pub status: CasStatus,
     pub error: Option<ErrorDto>,
     /// Raden vises som et objekt i grafikken.
@@ -422,6 +448,9 @@ pub struct CalcDto {
     pub input_latex: String,
     pub exact: ValueDto,
     pub decimal: ValueDto,
+    /// Linjene når eksakte svar vises, og når desimaltall vises.
+    pub result: Vec<ResultLine>,
+    pub decimal_result: Vec<ResultLine>,
 }
 
 /// Svaret fra `calculate`.

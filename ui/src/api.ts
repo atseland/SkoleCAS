@@ -121,6 +121,14 @@ export interface Value {
   latex: string;
 }
 
+export type ResultSign = "equals" | "approx" | "gives" | "check";
+
+/** Én linje i et svar, med tegnet motoren har valgt. */
+export interface ResultLine {
+  sign: ResultSign;
+  value: Value;
+}
+
 export interface Slider {
   value: number;
   min: number;
@@ -146,6 +154,8 @@ export interface ObjectDto {
   exact: boolean;
   exactValue: Value | null;
   decimalValue: Value | null;
+  /** Linjene under definisjonen, i formen raden er satt til. */
+  result: ResultLine[];
   slider: Slider | null;
   error: EngineError | null;
   // --- ytelse ---
@@ -201,6 +211,8 @@ export interface CasRow {
   mode: CasMode;
   inputLatex: string;
   output: Value | null;
+  /** Linjene som viser svaret. */
+  result: ResultLine[];
   status: "ok" | "echo" | "error";
   error: EngineError | null;
   /** Raden vises som et objekt i grafikken. */
@@ -214,6 +226,9 @@ export interface CalcAnswer {
   inputLatex: string;
   exact: Value;
   decimal: Value;
+  /** Linjene når eksakte svar vises, og når desimaltall vises. */
+  result: ResultLine[];
+  decimalResult: ResultLine[];
 }
 
 export type CalcResult = { status: "ok"; answer: CalcAnswer } | Failure;

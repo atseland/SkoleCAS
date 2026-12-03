@@ -4,7 +4,10 @@ use skolecas_expr::{Expr, Number, to_latex, to_text};
 use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as Kind, Point2};
 
 use crate::format::{self, Value, decimal_text, number_expr};
-use crate::{Cas, ErrorDto, ObjectDto, ObjectKind, SliderDto, ValueDto, cas_engine};
+use crate::{
+    Cas, ErrorDto, ObjectDto, ObjectKind, ResultLine, ResultSign, SliderDto, ValueDto, cas_engine,
+    result,
+};
 
 pub(crate) fn kind(object: &GeoObject) -> ObjectKind {
     match object.kind {
@@ -238,10 +241,51 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     }
 }
 
+// --- resultatlinjer ---
+/// Linjene under definisjonen, i formen objektet er satt til. Ja/nei-svar skrives av
+/// grensesnittet, på språket som er valgt.
+fn result_lines(
+    object: &GeoObject,
+    exact: Option<&ValueDto>,
+    expr: Option<&Expr>,
+    decimal: Option<&ValueDto>,
+) -> Vec<ResultLine> {
+    if object.is_predicate() {
+        return Vec::new();
+    }
+    // Likninger står etter en pil, så det ikke blir to likhetstegn.
+    let statement = expr.is_some_and(result::is_statement)
+        || matches!(
+            object.kind,
+            Kind::Line
+                | Kind::Circle
+                | Kind::Conic
+                | Kind::Line3
+                | Kind::Circle3
+                | Kind::Plane
+                | Kind::Sphere
+        );
+    let alone = |d: &ValueDto| vec![result::decimal(exact, d.clone(), statement)];
+    if !object.style.exact {
+        return decimal.map(alone).unwrap_or_default();
+    }
+    let sign = if statement { ResultSign::Gives } else { ResultSign::Equals };
+    match (exact, expr) {
+        (Some(value), Some(expr)) => result::exact(sign, value.clone(), expr, || decimal.cloned()),
+        (Some(value), None) => vec![result::line(sign, value.clone())],
+        // Når det eksakte ikke har noen annen form enn definisjonen (`sin(30)`, `1/3`), eller
+        // objektet ikke har noen, står desimalverdien.
+        (None, _) => decimal.map(alone).unwrap_or_default(),
+    }
+}
+// --- /resultatlinjer ---
+
 pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> ObjectDto {
     // Alle objekter i konstruksjonen kan skrives; en tom definisjon vil vise at noe er galt.
     let expr = c.definition_expr(object.id).unwrap_or_else(|_| Expr::symbol(object.name.clone()));
     let mut problem = None;
+    // Det eksakte svaret som uttrykk; kjeglesnitt har bare teksten.
+    let mut exact_expr = None;
     let (exact_value, decimal) = match cas_engine::answer(object, c.degrees()) {
         // Svaret på en CAS-kommando; tall vises som vanlig i desimalvisningen.
         Some(Ok((exact, decimal))) => {
@@ -249,7 +293,9 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
                 Kind::Number | Kind::Angle => decimal_value(object),
                 _ => Some(decimal),
             };
-            (Some(exact), decimal)
+            let value = cas_engine::shown(&exact);
+            exact_expr = Some(exact);
+            (Some(value), decimal)
         }
         Some(Err(message)) => {
             problem = Some(ErrorDto { code: "cas".to_owned(), name: None, message });
@@ -262,7 +308,10 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
             }),
             decimal_value(object),
         ),
-        None => (cas_engine::exact_value(c, object, cas), decimal_value(object)),
+        None => {
+            exact_expr = cas_engine::exact_value(c, object, cas);
+            (exact_expr.as_ref().map(cas_engine::shown), decimal_value(object))
+        }
     };
     // --- lists ---
     let boolean = match object.value {
@@ -270,6 +319,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         _ => None,
     };
     let exact_value = exact_value.filter(|_| !object.is_predicate());
+    let result = result_lines(object, exact_value.as_ref(), exact_expr.as_ref(), decimal.as_ref());
     // --- /lists ---
     let slider = object.slider.and_then(|s| {
         let value = object.value.as_number()?;
@@ -296,6 +346,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         exact: object.style.exact,
         exact_value,
         decimal_value: decimal,
+        result,
         slider,
         error: problem,
         pending: c.is_pending(object.id),

@@ -211,7 +211,7 @@ fn literal(expr: &Expr) -> bool {
 pub(crate) fn answer(
     object: &GeoObject,
     degrees: bool,
-) -> Option<Result<(ValueDto, ValueDto), String>> {
+) -> Option<Result<(Expr, ValueDto), String>> {
     let result = match object.symbolic_result()? {
         Ok(result) => result,
         Err(message) => return Some(Err(message.to_owned())),
@@ -235,11 +235,11 @@ pub(crate) fn answer(
         _ if object.is_regression() => shown(&format::short_expr(result)),
         _ => exact.clone(),
     };
-    Some(Ok((exact, decimal)))
+    Some(Ok((result.clone(), decimal)))
 }
 
 /// Den eksakte, forenklede formen av et inntastet objekt, når den skiller seg fra definisjonen.
-pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Option<ValueDto> {
+pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Option<Expr> {
     // --- 3d --- objekter i rommet har bare tallverdien.
     if object.kind.is_space() {
         return None;
@@ -271,7 +271,7 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -
     };
     let simple = cas.simplify(&source)?;
     let simple = if c.degrees() { angles::degree_form(&simple) } else { simple };
-    (simple != *value).then(|| shown(&simple))
+    (simple != *value).then_some(simple)
 }
 
 #[cfg(test)]

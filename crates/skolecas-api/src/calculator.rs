@@ -9,6 +9,7 @@ use skolecas_geo::{Construction, ObjectKind};
 use crate::cas_engine::{self, shown};
 use crate::errors::{error, geo_error};
 use crate::format::{Value, rounded_expr};
+use crate::result;
 use crate::{CalcDto, CalcResult, CasMode, Definition, Definitions, ErrorDto, Session, ValueDto};
 
 /// Flest tidligere svar som kan refereres.
@@ -103,6 +104,15 @@ fn angle_values(definitions: &mut Definitions, c: &Construction, degrees: bool) 
     }
 }
 
+/// Svaret med linjene det vises med; `read` er det eksakte svaret slik det leses.
+fn answered(input_latex: String, read: &Expr, exact: ValueDto, decimal: ValueDto) -> CalcResult {
+    let lines = result::exact(result::sign_of(read), exact.clone(), read, || Some(decimal.clone()));
+    let statement = result::is_statement(read);
+    let decimal_result = vec![result::decimal(Some(&exact), decimal.clone(), statement)];
+    let answer = CalcDto { input_latex, exact, decimal, result: lines, decimal_result };
+    CalcResult::Ok { answer: Box::new(answer) }
+}
+
 fn failure(e: ErrorDto, text: &str) -> CalcResult {
     let e = crate::errors::explained(e, text);
     CalcResult::Error {
@@ -185,8 +195,7 @@ impl Session {
         {
             let decimal = cas_engine::decimal_of(true, &read)
                 .map_or_else(|_| shown(&read), |e| shown(&rounded_expr(&e)));
-            let exact = shown(&read);
-            return CalcResult::Ok { answer: Box::new(CalcDto { input_latex, exact, decimal }) };
+            return answered(input_latex, &read, shown(&read), decimal);
         }
         // --- /cas-matrices-series-growth-trig ---
         let number = eval_f64(&exact, &EmptyEnv).ok().filter(|v| v.is_finite());
@@ -204,6 +213,6 @@ impl Session {
                 },
             },
         };
-        CalcResult::Ok { answer: Box::new(CalcDto { input_latex, exact: shown(&exact), decimal }) }
+        answered(input_latex, &exact, shown(&exact), decimal)
     }
 }

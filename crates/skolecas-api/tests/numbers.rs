@@ -87,7 +87,6 @@ fn a_decimal_comma_is_explained_wherever_it_is_typed() {
 }
 
 #[test]
-#[ignore = "venter"]
 fn commas_between_arguments_and_elements_still_work() {
     let mut h = host();
     for text in ["A = (2,5)", "L = {1,5}", "n = max(2,5)", "m = nCr(5,2)"] {
@@ -215,7 +214,6 @@ fn spoken_numbers_use_a_decimal_point() {
 }
 
 #[test]
-#[ignore = "venter"]
 fn an_unwieldy_exact_answer_also_gets_a_decimal_value() {
     let mut h = host();
     for (text, expected) in [
@@ -239,10 +237,11 @@ fn an_unwieldy_exact_answer_also_gets_a_decimal_value() {
         lines(&a["result"]),
         ["= 134391637934412192049/100000000000000000", "≈ 1343.916379"]
     );
+    // Står det eksakte svaret alt i definisjonen, kommer desimalverdien under.
     let third = object(&mut h, "b = 1/3");
-    assert_eq!(lines(&third["result"]), ["= 1/3"]);
+    assert_eq!(lines(&third["result"]), ["≈ 0.3333333333"]);
     let sine = object(&mut h, "c = sin(30)");
-    assert_eq!(lines(&sine["result"]).len(), 2, "{sine}");
+    assert_eq!(lines(&sine["result"]), ["≈ -0.9880316241"]);
 
     let row = cas(&mut h, 1, "1000*1.03^10");
     assert_eq!(
@@ -257,7 +256,6 @@ fn an_unwieldy_exact_answer_also_gets_a_decimal_value() {
 }
 
 #[test]
-#[ignore = "venter"]
 fn the_decimal_form_of_a_row_is_marked_by_rust() {
     let mut h = host();
     let third = object(&mut h, "a = 1/3");

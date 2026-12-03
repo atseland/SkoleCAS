@@ -1,0 +1,164 @@
+//! Linjene under et svar: hvilken form som vises, hvilket tegn den får, og når desimalverdien
+//! står i tillegg til det eksakte svaret. Grensesnittet og utskriftene viser bare linjene.
+//!
+//! Eksakt svar er standard. En linje med `≈` kommer i tillegg når svaret har en tallverdi som
+//! skrives annerledes, og det eksakte svaret er uhåndterlig: en brøk med mer enn
+//! [`FRACTION_DIGITS`] siffer til sammen, et heltall med mer enn [`INTEGER_DIGITS`] siffer, en
+//! funksjon av tall som ikke er regnet ut (`sin(30)`, `ln(2)`; røtter regnes ikke med) eller en
+//! tekst lengre enn [`LENGTH`] tegn. I lister, punkter og likninger vurderes hver verdi for seg.
+
+use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Number, UnaryOp, eval_f64};
+use skolecas_geo::angles;
+
+use crate::cas_engine::{self, shown};
+use crate::format::{Value, rounded_expr};
+use crate::{CasMode, ResultLine, ResultSign, ValueDto};
+
+/// Flest siffer i teller og nevner til sammen i en brøk som kan leses.
+const FRACTION_DIGITS: usize = 8;
+/// Flest siffer i et heltall som kan leses.
+const INTEGER_DIGITS: usize = 15;
+/// Lengste tekst for én verdi.
+const LENGTH: usize = 30;
+/// Røtter og tallverdier er lesbare slik de står.
+const READABLE: [&str; 5] = ["sqrt", "cbrt", "root", "nroot", "abs"];
+
+pub(crate) fn line(sign: ResultSign, value: ValueDto) -> ResultLine {
+    ResultLine { sign, value }
+}
+
+/// Likninger, definisjoner og ulikheter har sitt eget tegn, og står derfor etter en pil.
+pub(crate) fn is_statement(expr: &Expr) -> bool {
+    match expr {
+        Expr::Equation { .. } | Expr::Relation { .. } | Expr::Assign { .. } => true,
+        Expr::List(items) => items.iter().any(is_statement),
+        // Betingede løsninger: `Når(x = …, …)`.
+        Expr::Call { args, .. } => args.first().is_some_and(is_statement),
+        _ => false,
+    }
+}
+
+fn digits(text: &str) -> usize {
+    text.chars().filter(char::is_ascii_digit).count()
+}
+
+fn integer_digits(expr: &Expr) -> Option<usize> {
+    match expr {
+        Expr::Number(Number::Integer(text)) => Some(digits(text)),
+        Expr::Unary { op: UnaryOp::Neg, expr } => integer_digits(expr),
+        _ => None,
+    }
+}
+
+/// Store brøker, store heltall eller funksjoner som står uregnet.
+fn heavy(expr: &Expr) -> bool {
+    match expr {
+        Expr::Number(Number::Integer(text)) => digits(text) > INTEGER_DIGITS,
+        Expr::Number(Number::Rational { num, den }) => digits(num) + digits(den) > FRACTION_DIGITS,
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs }
+            if integer_digits(lhs)
+                .zip(integer_digits(rhs))
+                .is_some_and(|(a, b)| a + b > FRACTION_DIGITS) =>
+        {
+            true
+        }
+        Expr::Call { name, .. } if !READABLE.contains(&name.as_str()) => true,
+        other => other.children().into_iter().any(heavy),
+    }
+}
+
+/// Er det eksakte svaret så uhåndterlig at desimalverdien bør stå ved siden av?
+pub(crate) fn unwieldy(expr: &Expr) -> bool {
+    match expr {
+        Expr::List(items) | Expr::Tuple(items) => items.iter().any(unwieldy),
+        Expr::Equation { lhs, rhs } | Expr::Relation { lhs, rhs, .. } => {
+            unwieldy(lhs) || unwieldy(rhs)
+        }
+        Expr::Assign { value, .. } => unwieldy(value),
+        value => {
+            // Uttrykk med ukjente har ingen desimalverdi.
+            value.free_symbols().is_empty()
+                && (heavy(value) || skolecas_cas::display_text(value).chars().count() > LENGTH)
+        }
+    }
+}
+
+fn joined(parts: Vec<ValueDto>, text: [&str; 2], latex: [&str; 2]) -> ValueDto {
+    let join = |f: fn(&ValueDto) -> &String| {
+        parts.iter().map(|p| f(p).as_str()).collect::<Vec<_>>().join(", ")
+    };
+    ValueDto {
+        text: format!("{}{}{}", text[0], join(|p| &p.text), text[1]),
+        latex: format!("{}{}{}", latex[0], join(|p| &p.latex), latex[1]),
+    }
+}
+
+/// Desimalverdien av et svar skrevet i dokumentets vinkelenhet. `None` når det ikke er tall.
+pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
+    let each = |items: &[Expr]| {
+        items.iter().map(|i| approximation(i, degrees)).collect::<Option<Vec<_>>>()
+    };
+    match read {
+        Expr::List(items) => Some(joined(each(items)?, ["{", "}"], [r"\left\{", r"\right\}"])),
+        Expr::Tuple(items) => Some(joined(each(items)?, ["(", ")"], [r"\left(", r"\right)"])),
+        Expr::Equation { lhs, rhs } => {
+            let (head, value) = (shown(lhs), approximation(rhs, degrees)?);
+            Some(ValueDto {
+                text: format!("{} = {}", head.text, value.text),
+                latex: format!("{} = {}", head.latex, value.latex),
+            })
+        }
+        Expr::Assign { value, .. } => approximation(value, degrees),
+        value => {
+            let radians = if degrees { angles::radian_form(value) } else { value.clone() };
+            if let Some(v) = eval_f64(&radians, &EmptyEnv).ok().filter(|v| v.is_finite()) {
+                return Some(Value::Number(v).dto());
+            }
+            let decimal = cas_engine::decimal_of(degrees, value).ok()?;
+            decimal.free_symbols().is_empty().then(|| shown(&rounded_expr(&decimal)))
+        }
+    }
+}
+
+/// Det eksakte svaret, og desimalverdien i tillegg når det er uhåndterlig. `expr` er svaret slik
+/// det leses; `decimal` er desimalverdien når den alt er regnet ut.
+pub(crate) fn exact(
+    sign: ResultSign,
+    value: ValueDto,
+    expr: &Expr,
+    decimal: impl FnOnce() -> Option<ValueDto>,
+) -> Vec<ResultLine> {
+    let extra = unwieldy(expr).then(decimal).flatten().filter(|d| d.text != value.text);
+    let mut lines = vec![line(sign, value)];
+    lines.extend(extra.map(|d| line(ResultSign::Approx, d)));
+    lines
+}
+
+/// Tegnet foran et eksakt svar.
+pub(crate) fn sign_of(expr: &Expr) -> ResultSign {
+    if is_statement(expr) { ResultSign::Gives } else { ResultSign::Equals }
+}
+
+/// Desimalformen alene. Den står med `=` når den er den samme som den eksakte.
+pub(crate) fn decimal(exact: Option<&ValueDto>, value: ValueDto, statement: bool) -> ResultLine {
+    let sign = if statement {
+        ResultSign::Gives
+    } else if exact.is_some_and(|e| e.text == value.text) {
+        ResultSign::Equals
+    } else {
+        ResultSign::Approx
+    };
+    line(sign, value)
+}
+
+/// Linjene til en CAS-rad. `read` er svaret slik det leses i dokumentets vinkelenhet, `value`
+/// teksten raden viser.
+pub(crate) fn row(mode: CasMode, read: &Expr, value: ValueDto, degrees: bool) -> Vec<ResultLine> {
+    match mode {
+        CasMode::Keep => vec![line(ResultSign::Check, value)],
+        CasMode::Numeric if !is_statement(read) => vec![line(ResultSign::Approx, value)],
+        CasMode::Numeric => vec![line(ResultSign::Gives, value)],
+        CasMode::Exact => exact(sign_of(read), value, read, || approximation(read, degrees)),
+        _ => exact(ResultSign::Gives, value, read, || approximation(read, degrees)),
+    }
+}

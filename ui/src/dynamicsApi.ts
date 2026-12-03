@@ -1,6 +1,6 @@
 // Kommandoene for spor, konstruksjonsforklaringen og navngitte perspektiver. Speiler
 // crates/skolecas-api/src/{trace,protocol,perspectives}.rs.
-import type { Value } from "./api";
+import type { ResultLine } from "./api";
 import type { LayoutState } from "./prefsApi";
 import { call } from "./transport";
 
@@ -23,7 +23,7 @@ export interface ProtocolStep {
   kind: string;
   definition: string;
   latex: string;
-  value: Value | null;
+  value: ResultLine | null;
   /** Verktøyet som lager et slikt objekt. */
   icon: string;
   breakpoint: boolean;
