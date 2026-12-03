@@ -4,6 +4,8 @@ import { createSignal } from "solid-js";
 import { HOME, type Orbit } from "./camera";
 
 export const [orbit, setOrbit] = createSignal<Orbit>(HOME);
+/** Størrelsen 3D-visningen sist ble tegnet i. */
+export const [spaceSize, setSpaceSize] = createSignal<{ width: number; height: number }>();
 
 /** Vis kameraet dokumentet ble lagret med, eller utgangspunktet. */
 export const restoreOrbit = (saved: Orbit | null | undefined) => setOrbit(saved ?? HOME);

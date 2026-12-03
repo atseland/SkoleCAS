@@ -15,7 +15,7 @@ import {
   viewBox,
   type StandardView,
 } from "../space/camera";
-import { orbit, setOrbit } from "../space/orbit";
+import { orbit, setOrbit, setSpaceSize } from "../space/orbit";
 import { SpaceRenderer, type Hit, type LabelItem, type PointItem } from "../space/renderer";
 import { spaceApi, type Quality, type Scene, type Vec3 } from "../spaceApi";
 import {
@@ -488,6 +488,8 @@ export default function SpaceView() {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       setSize({ width, height });
+      // --- export ---
+      if (width >= 1 && height >= 1) setSpaceSize({ width, height });
     });
     observer.observe(container);
     // WebKit melder klyp på styreflaten som egne hendelser.

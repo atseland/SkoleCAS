@@ -3,12 +3,17 @@ import { createSignal, Show } from "solid-js";
 import type { ViewId } from "../api";
 import { copyImage, imageRequest, savePng } from "../exporting";
 import { t } from "../i18n";
+import { panels } from "../layout";
 import { prefsApi } from "../prefsApi";
+import { copy3dImage, save3dPng } from "../space/snapshot";
 import Dialog from "./Dialog";
 import { Check, Choice } from "./SettingsPreferences";
 
 export default function SettingsExport(props: { onClose: () => void }) {
-  const [view, setView] = createSignal<ViewId>("graphics");
+  // --- 3d export --- vises bare 3D, er det den som foreslås.
+  type Source = ViewId | "graphics3d";
+  const only3d = panels().includes("graphics3d") && !panels().includes("graphics");
+  const [view, setView] = createSignal<Source>(only3d ? "graphics3d" : "graphics");
   const [scale, setScale] = createSignal(2);
   const [transparent, setTransparent] = createSignal(false);
   const [status, setStatus] = createSignal<string>();
@@ -25,19 +30,23 @@ export default function SettingsExport(props: { onClose: () => void }) {
     }
   }
 
-  const request = () => imageRequest(view(), scale(), transparent());
+  const request = () => imageRequest(view() as ViewId, scale(), transparent());
+  const space = () => view() === "graphics3d";
+  const png = () => (space() ? save3dPng(scale(), transparent()) : savePng(request()));
+  const copy = () => (space() ? copy3dImage(scale(), transparent()) : copyImage(request()));
 
   return (
     <Dialog title={t("export.title")} onCancel={props.onClose}>
       <div class="wide-form">
         <fieldset class="export-group">
           <legend>{t("export.image")}</legend>
-          <Choice<ViewId>
+          <Choice<Source>
             label={t("prefs.view")}
             value={view()}
             options={[
               ["graphics", t("panel.graphics")],
               ["graphics2", t("panel.graphics2")],
+              ["graphics3d", t("panel.graphics3d")],
             ]}
             onChange={setView}
           />
@@ -49,13 +58,15 @@ export default function SettingsExport(props: { onClose: () => void }) {
           />
           <Check label={t("export.transparent")} checked={transparent()} onChange={setTransparent} />
           <div class="export-buttons">
-            <button type="button" onClick={() => void run(() => savePng(request()), "saved")}>
+            <button type="button" onClick={() => void run(png, "saved")}>
               {t("export.png")}
             </button>
-            <button type="button" onClick={() => void run(() => prefsApi.saveSvg(request()), "saved")}>
-              {t("export.svg")}
-            </button>
-            <button type="button" onClick={() => void run(() => copyImage(request()), "copied")}>
+            <Show when={!space()}>
+              <button type="button" onClick={() => void run(() => prefsApi.saveSvg(request()), "saved")}>
+                {t("export.svg")}
+              </button>
+            </Show>
+            <button type="button" onClick={() => void run(copy, "copied")}>
               {t("export.copy")}
             </button>
           </div>
