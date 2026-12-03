@@ -53,6 +53,8 @@ fn sync_title(app: &AppHandle) {
 struct Dialogs<'a>(&'a AppHandle);
 
 const FILTER: (&str, &[&str]) = ("SkoleCAS", &["skcas"]);
+// --- custom tools ---
+const TOOL_FILTER: (&str, &[&str]) = ("SkoleCAS-verktøy", &["skverktøy"]);
 // --- sheet ---
 const CSV_FILTER: (&str, &[&str]) = ("CSV", &["csv", "tsv", "txt"]);
 
@@ -64,6 +66,11 @@ fn filter(suggested: &str) -> (&'static str, &'static [&'static str]) {
         Some("md") => ("Markdown", &["md"]),
         Some("csv") => ("CSV", &["csv"]),
         Some("txt") => ("Tekst", &["txt"]),
+        // --- animation export ---
+        Some("gif") => ("GIF", &["gif"]),
+        Some("zip") => ("Zip", &["zip"]),
+        // --- custom tools ---
+        Some("skverktøy") => TOOL_FILTER,
         _ => FILTER,
     }
 }
@@ -83,6 +90,12 @@ impl FileChooser for Dialogs<'_> {
             .blocking_save_file()?
             .into_path()
             .ok()
+    }
+
+    // --- custom tools ---
+    fn open_tools_path(&self) -> Option<PathBuf> {
+        let dialog = self.0.dialog().file().add_filter(TOOL_FILTER.0, TOOL_FILTER.1);
+        dialog.blocking_pick_file()?.into_path().ok()
     }
 
     // --- sheet ---

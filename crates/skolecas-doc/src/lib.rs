@@ -8,6 +8,8 @@ mod export;
 mod file;
 mod model;
 mod recovery;
+// --- custom tools ---
+mod toolfile;
 
 pub use error::DocError;
 pub use export::{export_cas_rows_markdown, export_objects_csv};
@@ -24,3 +26,5 @@ pub use recovery::{
     MAX_RECENT_FILES, RecentFiles, autosave_path, discard_autosave, recover_autosave,
     write_autosave,
 };
+// --- custom tools ---
+pub use toolfile::{Archive, MAX_TOOL_BYTES, TOOL_EXTENSION, tools_from_bytes, tools_to_bytes};

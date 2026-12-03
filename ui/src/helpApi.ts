@@ -36,7 +36,7 @@ export type Range = [number, number];
 
 export interface Suggestion {
   id: string;
-  kind: "command" | "function" | "constant" | "object";
+  kind: "command" | "function" | "constant" | "object" | /* custom tools */ "tool";
   label: string;
   description: string;
   insert: string;

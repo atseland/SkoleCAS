@@ -211,3 +211,25 @@ så lagring, angring og navnebytte følger med.
 - **Dokumentets `dynamics`-felt** (navngitte perspektiver og beholdte spor) tolkes bare av api-laget.
   Objektenes egne valg (spor, stoppunkt, fargeuttrykk) står i `toolDefinition`. Perspektiver for alle
   dokumenter ligger i `perspectives.json` i datamappen.
+
+## Egendefinerte verktøy og animasjonseksport
+
+- **Verktøyet er en mal** (`skolecas_geo::macros`): inndata som plassholdere og leddene mellom
+  inndata og utdata på lagringsformen (variantnavn og tekst, aldri serialisert AST). Inndata må
+  skjære alle veier til frie punkter; andre frie objekter (tall, funksjoner) blir konstanter.
+- **Bruk lager vanlige objekter.** Mellomleddene settes inn i utdataene som skrevne argumenter
+  (`Definition::Inline`), uten skjulte objekter. Lar det seg ikke skrive (sted, tekst eller funksjon
+  med mellomledd), eller gir den skrevne formen noe annet enn leddene hver for seg, lages
+  mellomleddene som skjulte hjelpeobjekter. Dokumentet avhenger derfor aldri av at verktøyet finnes:
+  å slette eller endre et verktøy rører ingen objekter. Ingen ny `Definition`-variant.
+- **Kommandoformen** `M = Navn(A, B)` leses av api-laget før parseren; argumentene er objektnavn, og
+  kallet må stå alene. Navnet kan ikke være en innebygd kommando. Verktøyene står ikke i
+  `commands_help`-registeret; autoforslagene merker dem `tool`.
+- **Lagring:** dokumentets verktøy i `customTools` i `.skcas`, appens bibliotek i `tools.json` i
+  datamappen, deling som `.skverktøy` (zip med `tools.json`). Dokumentets går foran bibliotekets.
+  Verktøyendringer er ikke i angreloggen. Under eksamen er biblioteket skjult og import sperret.
+- **Animasjonseksport** (`animate`, `raster`): tegnelisten rasteriseres i Rust med `tiny-skia` (uten
+  SIMD) og medfølgende skrifter ([lisenser](lisenser-skrifter.md)); `raster.rs` følger `svg.rs`
+  ledd for ledd. Motoren kjører én kommando om gangen, så eksporten er en jobb: `anim_start` tar et
+  øyeblikksbilde, `anim_step` tegner noen bilder om gangen (framdrift og avbryt), `anim_save` skriver
+  GIF eller PNG-zip dit brukeren velger. Spor tegnes ikke i animasjonen.

@@ -34,7 +34,7 @@ const SLIDER_PX: f64 = 140.0;
 const KNOB_PX: f64 = 7.0;
 
 /// En farge som trygt kan skrives inn i filen.
-fn color(name: &str) -> &str {
+pub(crate) fn color(name: &str) -> &str {
     if let Some((_, value)) = PALETTE.iter().find(|(n, _)| *n == name) {
         return value;
     }

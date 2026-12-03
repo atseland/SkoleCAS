@@ -32,6 +32,8 @@ pub enum SuggestionKind {
     Function,
     Constant,
     Object,
+    /// Et verktøy brukeren har laget; det står ikke i registeret.
+    Tool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -452,6 +454,39 @@ fn suggestions(
         }
     }
 
+    // --- custom tools --- brukerens egne verktøy hører til algebrafeltet.
+    for (order, tool) in session.tools.visible().enumerate() {
+        if field != Field::Algebra {
+            break;
+        }
+        let matched = if query.is_empty() {
+            Some(40)
+        } else {
+            score(&tool.name, &query, word, context.force)
+        };
+        let Some(points) = matched else { continue };
+        let params: Vec<&str> = tool.inputs.iter().map(|i| i.name.as_str()).collect();
+        let (insert, placeholders, caret) = if called {
+            (tool.name.clone(), Vec::new(), utf16(&tool.name))
+        } else {
+            call_text(&tool.name, &params)
+        };
+        found.push((
+            points + 6 + recency(context, &tool.name),
+            (order, fold(&tool.name), 0),
+            Suggestion {
+                id: tool.name.clone(),
+                kind: SuggestionKind::Tool,
+                label: format!("{}({})", tool.name, params.join(", ")),
+                description: tool.help.clone(),
+                insert,
+                placeholders,
+                caret,
+                object_kind: None,
+            },
+        ));
+    }
+
     found.sort_by(|(a, x, _), (b, y, _)| b.cmp(a).then_with(|| x.cmp(y)));
     found.truncate(if context.force { ASKED } else { SHOWN });
     found.into_iter().map(|(_, _, s)| s).collect()
@@ -558,6 +593,16 @@ fn hint(
         let name = &text[start..end];
         if let Some(function) = own.iter().find(|o| o.name == name && !o.params.is_empty()) {
             return Some(own_hint(function, open.commas));
+        }
+        // --- custom tools ---
+        if context.field == Field::Algebra
+            && let Some(tool) = session.tools.find(name)
+        {
+            let params = tool.inputs.iter().map(|i| i.name.clone()).collect();
+            let function = Own { name: name.to_owned(), kind: None, params };
+            let mut hint = own_hint(&function, open.commas);
+            hint.description.clone_from(&tool.help);
+            return Some(hint);
         }
         // `x(` er som regel multiplikasjon.
         if matches!(name, "x" | "y" | "z") {

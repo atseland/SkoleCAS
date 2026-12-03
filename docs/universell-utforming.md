@@ -59,6 +59,7 @@ en glider eller rotasjon i 3D, går den i hopp, ett i sekundet. Zoom skjer allti
 | Overalt | ⌘/Ctrl + S, O, N, P, komma | Lagre, åpne, ny, skriv ut, innstillinger |
 | Overalt | ⌘/Ctrl + Z, Skift+⌘/Ctrl+Z, ⌘/Ctrl+Y | Angre, gjør om |
 | Overalt | F1 | Kommandohjelp |
+| Dialogene for egne verktøy | Tab, Mellomrom, piltaster (ikonvalg) | Velg utdata, inndata og ikon; ↑/↓-knappene endrer rekkefølgen |
 | Verktøylinjer, faner | Piltaster, Home, End | Flytt mellom knappene |
 | Panelskille | Piltast venstre/høyre | Endre bredden |
 | Algebrafeltet | Pil opp/ned, Home, End | Mellom radene |
@@ -95,6 +96,8 @@ en glider eller rotasjon i 3D, går den i hopp, ett i sekundet. Zoom skjer allti
 
 ## Kjente mangler
 
+- Eksporterte animasjoner (GIF og PNG-bilder) har ingen tekstlig beskrivelse.
+- Feilmeldingene fra egne verktøy og animasjonseksport finnes bare på bokmål.
 - VoiceOver i WKWebView er ikke prøvd (se under). NVDA og JAWS er heller ikke prøvd; appen bygges i
   dag for macOS.
 - Plasseringen av gliderfelt og tekstobjekter i grafikkfeltet kan bare endres med pekeren (verdiene

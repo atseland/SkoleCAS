@@ -28,6 +28,12 @@ pub struct Host {
     // --- dynamics ---
     /// Perspektivene som er lagret for alle dokumenter.
     pub(crate) perspectives: Vec<crate::Perspective>,
+    // --- custom tools ---
+    /// Appens verktøybibliotek.
+    pub(crate) library: crate::custom_tools::Shelf,
+    // --- animation export ---
+    /// Eksporten som pågår.
+    pub(crate) animation: Option<crate::animate::Animation>,
 }
 
 impl Host {
@@ -53,7 +59,9 @@ impl Host {
         session.set_defer_policy(Some(skolecas_geo::DeferPolicy::default()));
         // --- /ytelse ---
         // --- /settings/export/exam ---
-        Host {
+        // --- custom tools ---
+        let library = dir.as_deref().map(crate::custom_tools::load_library).unwrap_or_default();
+        let mut host = Host {
             session,
             dir,
             recent,
@@ -63,7 +71,11 @@ impl Host {
             app,
             exam,
             perspectives,
-        }
+            library,
+            animation: None,
+        };
+        host.sync_library();
+        host
     }
 
     /// Vindustittelen, med merke for ulagrede endringer.

@@ -25,6 +25,11 @@ export default function FileMenu() {
       (id) => ({ label: t(`prefs.menu.${id}`), run: () => fileCommand(id) }),
     ),
     // --- /settings/export/exam ---
+    // --- custom tools ---
+    { label: t("tools.menu.create"), run: () => fileCommand("toolCreate") },
+    { label: t("tools.menu.manage"), run: () => fileCommand("toolManage") },
+    // --- animation export ---
+    { label: t("animation.menu"), run: () => fileCommand("animation") },
     ...recent.map((f) => ({
       label: t("file.recent", { name: f.name }),
       run: () => openDocument(f.path),

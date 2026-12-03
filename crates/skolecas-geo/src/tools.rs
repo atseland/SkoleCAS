@@ -123,7 +123,7 @@ pub enum ToolOutcome {
 
 /// Hva neste klikk kan være.
 #[derive(Debug, Clone, Copy)]
-enum Slot {
+pub(crate) enum Slot {
     /// Et punkt; opprettes om nødvendig.
     Point,
     /// Et eksisterende objekt av riktig type.
@@ -133,17 +133,17 @@ enum Slot {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-enum Choice {
+pub(crate) enum Choice {
     Existing(ObjectId),
     /// Et punkt som opprettes når verktøyet fullføres.
     New(Definition),
 }
 
 #[derive(Debug, Clone, PartialEq)]
-struct Pick {
-    choice: Choice,
-    kind: ObjectKind,
-    position: Point2,
+pub(crate) struct Pick {
+    pub(crate) choice: Choice,
+    pub(crate) kind: ObjectKind,
+    pub(crate) position: Point2,
 }
 
 fn is_circle(k: ObjectKind) -> bool {
@@ -279,7 +279,7 @@ fn existing(c: &Construction, id: ObjectId, at: Point2) -> Option<Pick> {
 }
 
 /// Tolk et klikk med oppgitt mål.
-fn resolve_click(c: &Construction, slot: Slot, click: Click) -> Option<Pick> {
+pub(crate) fn resolve_click(c: &Construction, slot: Slot, click: Click) -> Option<Pick> {
     let target = click.target.and_then(|id| c.get(id));
     let wanted = |k: ObjectKind| match slot {
         Slot::Point => k == ObjectKind::Point,
@@ -356,7 +356,7 @@ fn intersection_near(
 }
 
 /// Tolk et klikk i verdenskoordinater ved hjelp av treffsøk.
-fn resolve_world(
+pub(crate) fn resolve_world(
     c: &Construction,
     slot: Slot,
     at: Point2,

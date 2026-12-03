@@ -63,6 +63,8 @@ pub struct Session {
     pub(crate) protocol_step: Option<usize>,
     /// Navngitte perspektiver som hører til dokumentet.
     pub(crate) perspectives: Vec<crate::Perspective>,
+    // --- custom tools ---
+    pub(crate) tools: crate::custom_tools::Tools,
 }
 
 impl Default for Session {
@@ -202,6 +204,8 @@ impl Session {
             traces: Default::default(),
             protocol_step: None,
             perspectives: Vec::new(),
+            // --- custom tools ---
+            tools: Default::default(),
         }
     }
 
@@ -328,6 +332,10 @@ impl Session {
     /// Tolk en inntasting og legg den til. En ny definisjon av et navn erstatter den gamle.
     pub fn eval_input(&mut self, text: &str) -> InputResult {
         self.end_gesture();
+        // --- custom tools ---
+        if let Some(result) = self.eval_custom(text) {
+            return result;
+        }
         let expr = match self.parse(text) {
             Ok(expr) => expr,
             Err(result) => return *result,
@@ -356,6 +364,10 @@ impl Session {
             return input_error(error("notFound", None), &source);
         };
         let own = current.name.clone();
+        // --- custom tools ---
+        if let Some(result) = patch.text.as_deref().and_then(|t| self.reject_custom(t)) {
+            return result;
+        }
         let expr = match &patch.text {
             Some(text) => match self.parse(text) {
                 Ok(expr) => Some(expr),
@@ -601,6 +613,11 @@ impl Session {
         self.protocol_step = None;
         // --- 3d ---
         self.space_tool = None;
+        // --- custom tools ---
+        if click.tool.starts_with(crate::custom_tools::PREFIX) {
+            return self.custom_click(click);
+        }
+        self.tools.session = None;
         let valid = click.x.is_finite() && click.y.is_finite() && click.units_per_px > 0.0;
         let Some(tool) = tool_named(&click.tool).filter(|_| valid) else {
             self.tool = None;
@@ -646,7 +663,9 @@ impl Session {
     pub fn tool_cancel(&mut self) -> bool {
         // --- 3d ---
         let space = self.space_tool_cancel();
-        self.tool.take().is_some_and(|t| t.pick_count() > 0) || space
+        // --- custom tools ---
+        let custom = self.custom_cancel();
+        self.tool.take().is_some_and(|t| t.pick_count() > 0) || space || custom
     }
 
     /// Gummistrikken: det verktøyet ville laget hvis det ble klikket i `(x, y)`.
@@ -780,6 +799,8 @@ impl Session {
         document::write(&self.construction, &self.cas_rows(), &mut out)?;
         // --- dynamics ---
         self.write_dynamics(&mut out)?;
+        // --- custom tools ---
+        self.write_custom_tools(&mut out)?;
         out.touch();
         Ok(out)
     }
@@ -800,6 +821,9 @@ impl Session {
         self.draw_cache.get_mut().clear();
         // --- dynamics ---
         self.read_dynamics(&frame);
+        // --- custom tools ---
+        self.read_custom_tools(&frame);
+        frame.custom_tools = None;
         self.protocol_step = None;
         self.frame = frame;
         self.saved_revision = Some(self.revision());
@@ -826,6 +850,8 @@ impl Session {
         self.frame = settings::fresh_document(&self.defaults);
         // --- dynamics ---
         self.read_dynamics(&Document::default());
+        // --- custom tools ---
+        self.read_custom_tools(&Document::default());
         self.protocol_step = None;
         self.saved_revision = Some(self.revision());
         self.generation = settings::next_generation();
