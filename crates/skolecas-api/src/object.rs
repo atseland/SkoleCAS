@@ -5,8 +5,8 @@ use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as 
 
 use crate::format::{self, Value, decimal_text, number_expr};
 use crate::{
-    Cas, ErrorDto, ObjectDto, ObjectKind, ResultLine, ResultSign, SliderDto, ValueDto, cas_engine,
-    result,
+    Cas, ErrorDto, Extremum, ObjectDto, ObjectKind, ResultLine, ResultSign, SliderDto, ValueDto,
+    cas_engine, result,
 };
 
 pub(crate) fn kind(object: &GeoObject) -> ObjectKind {
@@ -241,6 +241,23 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     }
 }
 
+/// Topp- eller bunnpunkt, for et punkt funnet som ekstremalpunkt på en graf: grafen ligger
+/// henholdsvis under og over punktet på begge sider.
+fn extremum(c: &Construction, object: &GeoObject) -> Option<Extremum> {
+    let Definition::Extremum { object: graph, .. } = &object.definition else { return None };
+    let GeoValue::Point(p) = &object.value else { return None };
+    // Er grafen flat nær punktet, må det sammenliknes lenger ut.
+    [1e-6, 1e-4, 1e-2].into_iter().find_map(|step: f64| {
+        let step = step * p.x.abs().max(1.0);
+        let side = |x: f64| c.eval_function(*graph, &[x]).map(|y| y - p.y);
+        match (side(p.x - step)?, side(p.x + step)?) {
+            (left, right) if left < 0.0 && right < 0.0 => Some(Extremum::Max),
+            (left, right) if left > 0.0 && right > 0.0 => Some(Extremum::Min),
+            _ => None,
+        }
+    })
+}
+
 // --- resultatlinjer ---
 /// Linjene under definisjonen, i formen objektet er satt til. Ja/nei-svar skrives av
 /// grensesnittet, på språket som er valgt.
@@ -347,6 +364,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         exact_value,
         decimal_value: decimal,
         result,
+        extremum: extremum(c, object),
         slider,
         error: problem,
         pending: c.is_pending(object.id),

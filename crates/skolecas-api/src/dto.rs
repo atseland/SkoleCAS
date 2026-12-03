@@ -173,6 +173,16 @@ pub struct ResultLine {
     pub value: ValueDto,
 }
 
+/// Hva slags ekstremalpunkt et punkt er.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Extremum {
+    /// Toppunkt.
+    Max,
+    /// Bunnpunkt.
+    Min,
+}
+
 /// Innstillingene til en glider.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -218,6 +228,9 @@ pub struct ObjectDto {
     /// Linjene som vises under definisjonen, i formen raden er satt til.
     #[serde(default)]
     pub result: Vec<ResultLine>,
+    /// For ekstremalpunkter på en graf: topp- eller bunnpunkt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extremum: Option<Extremum>,
     pub slider: Option<SliderDto>,
     pub error: Option<ErrorDto>,
     // --- ytelse ---

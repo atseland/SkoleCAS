@@ -156,6 +156,8 @@ export interface ObjectDto {
   decimalValue: Value | null;
   /** Linjene under definisjonen, i formen raden er satt til. */
   result: ResultLine[];
+  /** For ekstremalpunkter på en graf: topp- eller bunnpunkt. */
+  extremum?: "max" | "min";
   slider: Slider | null;
   error: EngineError | null;
   // --- ytelse ---

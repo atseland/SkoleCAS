@@ -293,7 +293,6 @@ fn one_angle_unit_applies_to_graph_cas_and_calculator() {
 }
 
 #[test]
-#[ignore = "venter"]
 fn extrema_say_whether_they_are_maxima_or_minima() {
     let mut h = host();
     object(&mut h, "f(x) = x^3 - 3x");

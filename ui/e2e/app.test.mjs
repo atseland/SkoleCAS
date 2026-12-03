@@ -140,7 +140,7 @@ describe("SkoleCAS i nettleseren", () => {
     assert.equal((await t.named("A")).decimalValue.text, "(-2, 0)");
     assert.equal((await t.named("B")).decimalValue.text, "(2, 0)");
     await row.click({ position: { x: 5, y: 5 } });
-    await row.getByRole("button", { name: "Ekstremalpunkter" }).click();
+    await row.getByRole("button", { name: "Topp- og bunnpunkt" }).click();
     // Forslagene tegnes på nytt når innholdet er endret.
     await t.idle();
     await row.getByRole("button", { name: "Skjæring med y-aksen" }).click();

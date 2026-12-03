@@ -214,6 +214,9 @@ export default function AlgebraRow(props: {
             />
           </form>
         </Show>
+        <Show when={object().extremum}>
+          {(kind) => <p class="search-note">{t(`row.extremum.${kind()}`)}</p>}
+        </Show>
         <Show when={result().length > 0}>
           <div class="result">
             <ResultLines lines={result()} />

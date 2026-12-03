@@ -24,7 +24,7 @@ try {
   await t.type("f(x) = k (x - 3)^2 - 2");
   await t.page.getByRole("slider", { name: "Glider k" }).fill("0.8");
   const row = t.page.getByRole("listitem", { name: /Objekt f\(x\)/ });
-  for (const suggestion of ["Nullpunkter", "Ekstremalpunkter"]) {
+  for (const suggestion of ["Nullpunkter", "Topp- og bunnpunkt"]) {
     await row.click({ position: { x: 5, y: 5 } });
     await row.getByRole("button", { name: suggestion }).click();
     await t.page.waitForTimeout(200);
