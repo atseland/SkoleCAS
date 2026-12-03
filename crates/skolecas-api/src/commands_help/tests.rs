@@ -4,37 +4,32 @@ use super::registry::ENTRIES;
 use super::*;
 use crate::{CalcResult, CasMode, CasResult, CasStatus, Engines, InputResult};
 
-/// Skrivemåten en motor sammenligner med.
-fn exact(name: &str) -> String {
-    name.to_owned()
-}
-
-fn lower(name: &str) -> String {
+/// Kommandonavn sammenlignes uten hensyn til store og små bokstaver, likt for alle motorer.
+fn folded(name: &str) -> String {
     name.to_lowercase()
 }
 
-type Rule = fn(&str) -> String;
-
-/// Navnene hver motor tolker, med hvordan den sammenligner dem.
-fn engines() -> Vec<(&'static str, Rule, Vec<&'static str>)> {
+/// Navnene hver motor tolker.
+fn engines() -> Vec<(&'static str, Vec<&'static str>)> {
     vec![
-        ("geometri", exact as Rule, skolecas_geo::engine_command_names().collect()),
-        ("fordelinger", exact, skolecas_num::distribution_command_names().collect()),
-        ("innebygde funksjoner", exact, skolecas_expr::builtin_function_names().collect()),
-        ("konstanter", exact, skolecas_expr::constant_names().collect()),
-        ("CAS", lower, skolecas_cas::command_names().collect()),
-        ("regneark", lower, skolecas_geo::spreadsheet::function_names().collect()),
+        ("geometri", skolecas_geo::engine_command_names().collect()),
+        ("fordelinger", skolecas_num::distribution_command_names().collect()),
+        ("innebygde funksjoner", skolecas_expr::builtin_function_names().collect()),
+        ("konstanter", skolecas_expr::constant_names().collect()),
+        ("CAS", skolecas_cas::command_names().collect()),
+        ("regneark", skolecas_geo::spreadsheet::function_names().collect()),
     ]
 }
 
 #[test]
 fn every_name_the_engines_dispatch_is_documented() {
     let mut missing = Vec::new();
-    for (engine, rule, names) in engines() {
-        let documented: BTreeSet<String> =
-            ENTRIES.iter().flat_map(Entry::all_names).map(rule).collect();
-        missing
-            .extend(names.iter().filter(|n| !documented.contains(&rule(n))).map(|n| (engine, *n)));
+    let documented: BTreeSet<String> =
+        ENTRIES.iter().flat_map(Entry::all_names).map(folded).collect();
+    for (engine, names) in engines() {
+        missing.extend(
+            names.iter().filter(|n| !documented.contains(&folded(n))).map(|n| (engine, *n)),
+        );
     }
     assert!(missing.is_empty(), "mangler i registeret: {missing:?}");
 }
@@ -49,7 +44,7 @@ fn every_documented_name_is_dispatched_by_an_engine() {
         .flat_map(Entry::all_names)
         .filter(|name| !SYMBOLS.contains(name))
         .filter(|name| {
-            !engines.iter().any(|(_, rule, names)| names.iter().any(|n| rule(n) == rule(name)))
+            !engines.iter().any(|(_, names)| names.iter().any(|n| folded(n) == folded(name)))
         })
         .collect();
     assert!(unknown.is_empty(), "ingen motor tolker: {unknown:?}");
@@ -461,4 +456,207 @@ fn cas_rows_see_lists_made_by_commands() {
         panic!("raden")
     };
     assert_eq!(row.output.map(|v| v.text), Some("7".to_owned()), "{:?}", row.error);
+}
+
+// --- kommandonavn ---
+/// Navn leksikalanalysen med hensikt ikke leser som et kall når de står alene foran en parentes:
+/// koordinatene (`x(x + 1)` er et produkt når `x` ikke gjelder et punkt), `r2`, som også er en
+/// celle, og skrivemåter bare regnearkformler har.
+const NOT_CALLS: &[&str] = &[
+    "x",
+    "y",
+    "z",
+    "r2",
+    // Bare regnearket.
+    "minimum",
+    "maksimum",
+    "count",
+    "antall",
+    "stddev",
+    "stdavs",
+    "stddevp",
+    "var",
+    "varp",
+    "q1",
+    "q3",
+    "quartile1",
+    "quartile3",
+    "kvartil1",
+    "kvartil3",
+    "countif",
+    "antallhvis",
+];
+
+/// Navnet kallet fikk, når `written(u)` ble lest som ett kall.
+fn read_as_call(s: &Session, written: &str) -> Option<String> {
+    match s.construction().parse(&format!("{written}(u)")) {
+        Ok(skolecas_expr::Expr::Call { name, .. }) => Some(name),
+        _ => None,
+    }
+}
+
+/// Den innebygde funksjonen et alias står for.
+fn builtin_name(lower: &str) -> &str {
+    match lower {
+        "arcsin" => "asin",
+        "arccos" => "acos",
+        "arctan" => "atan",
+        "fakultet" => "factorial",
+        "hvis" => "if",
+        other => other,
+    }
+}
+
+/// Hver skrivemåte en motor godtar, også med bare små eller bare store bokstaver, må leses som ett
+/// kall. Ellers blir den et produkt av bokstaver med status «ok».
+#[test]
+fn every_command_name_of_every_engine_is_read_as_a_call() {
+    let s = session();
+    let constants: BTreeSet<&str> = skolecas_expr::constant_names().collect();
+    let mut failures = Vec::new();
+    for (engine, names) in engines() {
+        if engine == "konstanter" {
+            continue;
+        }
+        for name in names {
+            for written in [name.to_owned(), name.to_lowercase(), name.to_uppercase()] {
+                let lower = written.to_lowercase();
+                // Koordinatene og konstantene med store bokstaver er andre navn.
+                if constants.contains(lower.as_str()) || NOT_CALLS.contains(&lower.as_str()) {
+                    continue;
+                }
+                match read_as_call(&s, &written) {
+                    Some(found) if builtin_name(&found.to_lowercase()) == builtin_name(&lower) => {}
+                    other => failures.push(format!("{engine} {written}: {other:?}")),
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} navn:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// Alle skrivemåter, med små bokstaver, virker i de samme feltene som med de registrerte.
+#[test]
+fn every_command_works_in_lower_case_in_every_field() {
+    let mut failures = Vec::new();
+    for entry in ENTRIES {
+        for name in entry.all_names() {
+            let lower = name.to_lowercase();
+            // `root(…)` er n-te rot og har sin egen test; `r2` er en celle.
+            if lower == "root" || lower == "r2" {
+                continue;
+            }
+            for (index, example) in entry.examples.iter().enumerate() {
+                if spelled(entry, example.line, &lower) == example.line {
+                    continue;
+                }
+                for field in Field::in_mask(example.contexts) {
+                    // Bare skrivemåter som virker med registrert skrivemåte, prøves.
+                    if run(entry, index, field, Some(name)).is_ok()
+                        && let Err(why) = run(entry, index, field, Some(&lower))
+                    {
+                        failures.push(format!("{field:?} {lower}: {} -> {why}", example.line));
+                    }
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} feil:\n{}", failures.len(), failures.join("\n"));
+}
+
+#[test]
+fn statistics_of_lists_work_with_lower_case_names_outside_the_sheet() {
+    let mut s = session();
+    assert!(matches!(s.eval_input("L = {1, 2, 3, 10}"), InputResult::Ok { .. }));
+    for (name, want) in [("median", "5/2"), ("mean", "4"), ("gjennomsnitt", "4")] {
+        let CasResult::Ok { row } = s.cas_eval(1, &format!("{name}({{1,2,3,10}})"), CasMode::Exact)
+        else {
+            panic!("raden {name}")
+        };
+        assert_eq!(row.output.map(|v| v.text), Some(want.to_owned()), "{name}: {:?}", row.error);
+        let InputResult::Ok { object } = s.eval_input(&format!("{name}(L)")) else {
+            panic!("algebra {name}")
+        };
+        assert!(object.error.is_none(), "{name}: {object:?}");
+        let CalcResult::Ok { answer } = s.calculate(&format!("{name}({{1,2,3,10}})"), false, &[])
+        else {
+            panic!("kalkulator {name}")
+        };
+        assert_eq!(answer.exact.text, want, "{name}");
+    }
+}
+
+#[test]
+fn small_cas_names_are_not_read_as_products_of_letters() {
+    let mut s = session();
+    for (input, want) in [("series(k, k, 1, 5)", "15"), ("identity(2)", "[[1, 0], [0, 1]]")] {
+        let CasResult::Ok { row } = s.cas_eval(1, input, CasMode::Exact) else { panic!("{input}") };
+        assert_eq!(row.output.map(|v| v.text), Some(want.to_owned()), "{input}: {:?}", row.error);
+    }
+    let InputResult::Ok { object } = s.eval_input("transpose([[1,2],[3,4]])") else { panic!() };
+    assert!(object.text.contains("Transpose("), "{}", object.text);
+    let CalcResult::Ok { answer } = s.calculate("series(k,k,1,5)", false, &[]) else { panic!() };
+    assert_eq!(answer.decimal.text, "15");
+}
+
+/// To kommandoer skiller seg aldri bare på store og små bokstaver, så regelen er entydig.
+#[test]
+fn no_two_spellings_differ_only_in_case() {
+    let mut spellings: std::collections::BTreeMap<String, BTreeSet<&str>> = Default::default();
+    for (engine, names) in engines() {
+        // De innebygde funksjonene og regnearket har sine egne skrivemåter med små bokstaver.
+        if matches!(engine, "innebygde funksjoner" | "konstanter" | "regneark") {
+            continue;
+        }
+        for name in names.into_iter().filter(|n| !skolecas_expr::is_builtin_function(n)) {
+            spellings.entry(name.to_lowercase()).or_default().insert(name);
+        }
+    }
+    // To skrivemåter av samme fordeling.
+    spellings.remove("hypergeometric");
+    let clashes: Vec<_> = spellings.into_values().filter(|s| s.len() > 1).collect();
+    assert!(clashes.is_empty(), "{clashes:?}");
+}
+// --- /kommandonavn ---
+
+// --- kommandonavn ---
+/// `root(a, n)` er n-te rot, `Root(f)` nullpunktene. Skrevet med liten forbokstav og ett argument
+/// forklares forskjellen, i stedet for at kallet blir stående urørt.
+#[test]
+fn root_with_one_argument_explains_the_two_meanings() {
+    let mut s = session();
+    let explains = |message: &str| message.contains("Nullpunkt") && message.contains("root(8, 3)");
+    let InputResult::Error { message, .. } = s.eval_input("root(x^2 - 1)") else {
+        panic!("algebra")
+    };
+    assert!(explains(&message), "{message}");
+    let CalcResult::Error { message, .. } = s.calculate("root(8)", false, &[]) else {
+        panic!("kalkulator")
+    };
+    assert!(explains(&message), "{message}");
+    let CasResult::Error { message, .. } = s.cas_eval(1, "root(x^2 - 1)", CasMode::Exact) else {
+        panic!("CAS")
+    };
+    assert!(explains(&message), "{message}");
+    // Begge skrivemåtene virker som før.
+    assert!(matches!(s.eval_input("a = root(8, 3)"), InputResult::Ok { .. }));
+    let CasResult::Ok { row } = s.cas_eval(1, "Root(x^2 - 1)", CasMode::Exact) else {
+        panic!("Root")
+    };
+    assert_eq!(row.status, CasStatus::Ok, "{row:?}");
+}
+
+/// En løsning skrevet i algebrafeltet får et navn som sier hva den er, og kommandoen den
+/// registrerte skrivemåten.
+#[test]
+fn a_solution_typed_in_algebra_is_not_an_anonymous_list() {
+    let mut s = session();
+    let InputResult::Ok { object } = s.eval_input("løs(x^2 = 4)") else { panic!("løsningen") };
+    assert_eq!(object.name.as_deref(), Some("L"));
+    assert!(object.text.starts_with("L = Løs("), "{}", object.text);
+    let InputResult::Ok { object } = s.eval_input("NLøs(x^3 = 20)") else { panic!("numerisk") };
+    assert_eq!(object.name.as_deref(), Some("L_1"));
+    // Et valgt navn beholdes.
+    let InputResult::Ok { object } = s.eval_input("S = Solve(x^2 = 9)") else { panic!("S") };
+    assert_eq!(object.name.as_deref(), Some("S"));
 }

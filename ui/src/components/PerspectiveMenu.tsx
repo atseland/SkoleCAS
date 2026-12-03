@@ -2,6 +2,7 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import { announce } from "../a11y";
 import { perspectiveApi, type Perspective, type PerspectiveScope, type Perspectives } from "../dynamicsApi";
+import { examActive } from "../exam";
 import { t } from "../i18n";
 import { layoutState, restoreLayout, setPerspective } from "../layout";
 import { change, documentState, fail } from "../state";
@@ -85,7 +86,13 @@ export default function PerspectiveMenu() {
           onInput={(e) => setName(e.currentTarget.value)}
         />
         <label>
-          <input type="checkbox" checked={everywhere()} onChange={(e) => setEverywhere(e.currentTarget.checked)} />
+          <input
+            type="checkbox"
+            checked={everywhere()}
+            // --- skall --- appens perspektiver er skjult under eksamen.
+            disabled={examActive()}
+            onChange={(e) => setEverywhere(e.currentTarget.checked)}
+          />
           {t("perspective.forAll")}
         </label>
         <button type="submit" disabled={!name().trim()}>

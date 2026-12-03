@@ -162,6 +162,9 @@ fn save(
         return Ok(json!({ "done": false }));
     };
     crate::appdata::write(&path, &content)?;
+    if command == "exam_save_log" {
+        lock(host).exam_log_seen();
+    }
     Ok(json!({ "done": true }))
 }
 

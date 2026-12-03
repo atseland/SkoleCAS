@@ -2,12 +2,13 @@
 //! samme tolkning, så begge kjører nøyaktig samme kode.
 
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::Mutex;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::exam_policy::{FileCommand, Watched};
 use crate::{CasMode, Host, ObjectPatch, ToolClick, Viewport};
 
 /// Filvelgeren brukeren får se. Uten et valg skrives det aldri noe.
@@ -52,9 +53,9 @@ pub const FILE_COMMANDS: [&str; 13] = [
     "sheet_export_csv",
 ];
 
-pub fn lock(host: &Mutex<Host>) -> MutexGuard<'_, Host> {
-    host.lock().unwrap_or_else(PoisonError::into_inner)
-}
+// --- skall --- vern mot panic, se `guard.rs`.
+pub use crate::guard::{ENGINE_PANIC, call_guarded, guarded, lock, try_lock};
+// --- /skall ---
 
 fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, String> {
     serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
@@ -267,6 +268,10 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         "autosave" => reply(host.autosave()?),
         // --- filer ---
         "app_notices" => reply(host.take_notices()),
+        // --- skall ---
+        #[cfg(debug_assertions)]
+        "test_panic" => crate::guard::test_panic(host, args),
+        // --- /skall ---
         // --- probability ---
         c if c.starts_with("probability_") => crate::probability::rpc(&mut host.session, c, args),
         // --- /probability ---
@@ -318,16 +323,21 @@ struct Open {
 
 /// Forbered lukking etter at brukeren har tatt stilling til ulagrede endringer: med `save` lagres
 /// dokumentet først, ellers forkastes sikkerhetskopien. `false` betyr at lagringen ble avbrutt og
-/// at vinduet skal bli stående.
+/// at vinduet skal bli stående. Under eksamen avvises lukkingen.
 pub fn prepare_close(
     host: &Mutex<Host>,
     save: bool,
     chooser: &dyn FileChooser,
 ) -> Result<bool, String> {
+    guarded(host, Host::refuse_closing)?;
     if save {
         Ok(call_file(host, "save", json!({}), chooser)?["done"] == true)
     } else {
-        lock(host).discard_autosave()?;
+        guarded(host, |host| {
+            // En eksamen kan ha startet siden.
+            host.refuse_closing()?;
+            host.abandon_changes()
+        })?;
         Ok(true)
     }
 }
@@ -340,15 +350,24 @@ pub fn call_file(
     args: Value,
     chooser: &dyn FileChooser,
 ) -> Result<Value, String> {
+    // --- skall ---
+    crate::guard::catching(host, || {
+        // Eksamensreglene for filkommandoer håndheves her, for alle sammen.
+        let _running = FileCommand::begin(host, command)?;
+        dispatch_file(host, command, args, &Watched { host, chooser })
+    })
+    // --- /skall ---
+}
+
+fn dispatch_file(
+    host: &Mutex<Host>,
+    command: &str,
+    args: Value,
+    chooser: &dyn FileChooser,
+) -> Result<Value, String> {
     // --- settings/export/exam ---
-    // At vinduet mister fokus til en filvelger, skal ikke telles under eksamen.
-    let _dialog = crate::exam::FileDialog::open(host);
     if let Some(result) = crate::export::call_file(host, command, args.clone(), chooser) {
         return result;
-    }
-    // Også en CSV-fil er en eksisterende fil.
-    if matches!(command, "open" | "sheet_import_csv") && lock(host).exam_active() {
-        return Err(crate::host::NO_OPENING.to_owned());
     }
     // --- /settings/export/exam ---
     // --- animation export ---
@@ -363,9 +382,10 @@ pub fn call_file(
     match command {
         "save" => {
             let a: Save = arguments(args)?;
-            let (known, suggested) = {
+            let (known, suggested, document) = {
                 let host = lock(host);
-                (host.session.path().map(PathBuf::from), host.suggested_file_name())
+                let known = host.session.path().map(PathBuf::from);
+                (known, host.suggested_file_name(), host.document())
             };
             let path = match known.filter(|_| !a.save_as) {
                 Some(path) => path,
@@ -374,7 +394,9 @@ pub fn call_file(
                     None => return done(false),
                 },
             };
-            lock(host).save_to(path)?;
+            let mut host = lock(host);
+            host.same_document(document)?;
+            host.save_to(path)?;
             done(true)
         }
         "open" => {

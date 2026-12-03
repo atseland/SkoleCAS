@@ -80,7 +80,8 @@ impl Server {
                 rpc::prepare_close(&self.host, args["save"] == true, self).map(|ready| json!(ready))
             }
             c if rpc::FILE_COMMANDS.contains(&c) => rpc::call_file(&self.host, c, args, self),
-            c => rpc::call(&mut lock(&self.host), c, args),
+            // Samme vern mot panic som motortråden i appen.
+            c => rpc::call_guarded(&self.host, c, args),
         }
     }
 

@@ -1,6 +1,7 @@
 //! Konstruksjonen: objektene, avhengighetsgrafen, endringer og angrelogg.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,7 +16,7 @@ use crate::defer::{self, DeferPolicy, Deferral};
 use crate::expression::{self, CURVE, GeoEnv};
 use crate::graph;
 use crate::history::{Entry, Snapshot};
-use crate::naming::{auto_name, is_valid_name};
+use crate::naming::{auto_name, is_valid_name, name_error};
 use crate::sheet::{self, SheetData};
 use crate::{
     Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, Point2, SliderSpec, Style,
@@ -525,14 +526,19 @@ impl Construction {
         }
         self.state.deferred.spent = Duration::ZERO;
         let before = self.snapshot();
-        match f(&mut self.state) {
-            Ok(v) => {
-                if before.state != self.state {
-                    // Celler og objekter som viser til hverandre holdes i takt.
-                    if let Err(e) = sheet::settle(&before.state, &mut self.state) {
-                        self.state = before.state;
-                        return Err(e);
-                    }
+        // --- skall --- også en panic ruller endringen tilbake, før den går videre.
+        let applied = panic::catch_unwind(AssertUnwindSafe(|| {
+            let value = f(&mut self.state)?;
+            let changed = before.state != self.state;
+            if changed {
+                // Celler og objekter som viser til hverandre holdes i takt.
+                sheet::settle(&before.state, &mut self.state)?;
+            }
+            Ok((value, changed))
+        }));
+        match applied {
+            Ok(Ok((v, changed))) => {
+                if changed {
                     self.last_revision += 1;
                     self.revision = self.last_revision;
                     if self.groups.is_empty() {
@@ -541,9 +547,13 @@ impl Construction {
                 }
                 Ok(v)
             }
-            Err(e) => {
+            Ok(Err(e)) => {
                 self.state = before.state;
                 Err(e)
+            }
+            Err(payload) => {
+                self.state = before.state;
+                panic::resume_unwind(payload)
             }
         }
     }
@@ -620,6 +630,16 @@ impl Construction {
         }
     }
 
+    // --- skall ---
+    /// Forkast alle åpne grupper: tilstanden går tilbake til slik den var da den ytterste
+    /// begynte. Til opprydding etter en panic, der gruppene aldri blir avsluttet. Regner ingenting
+    /// ut, så den kan ikke feile på det samme en gang til.
+    pub fn abandon_groups(&mut self) {
+        self.groups.truncate(1);
+        self.cancel_group();
+    }
+    // --- /skall ---
+
     /// Utfør flere endringer som ett angresteg; ved feil er ingenting endret.
     pub fn transaction<T>(
         &mut self,
@@ -652,8 +672,8 @@ impl Construction {
     pub fn undo(&mut self) -> bool {
         self.close_groups();
         let Some(previous) = self.undo.pop() else { return false };
-        let current = std::mem::take(&mut self.state);
-        let (state, revision, back) = previous.swap(current, self.revision);
+        // --- skall --- en kopi, så tilstanden står igjen hvis byttet får panic.
+        let (state, revision, back) = previous.swap(self.state.clone(), self.revision);
         self.redo.push(back);
         (self.state, self.revision) = (state, revision);
         self.sync_mode();
@@ -663,8 +683,8 @@ impl Construction {
     pub fn redo(&mut self) -> bool {
         self.close_groups();
         let Some(next) = self.redo.pop() else { return false };
-        let current = std::mem::take(&mut self.state);
-        let (state, revision, back) = next.swap(current, self.revision);
+        // --- skall --- en kopi, så tilstanden står igjen hvis byttet får panic.
+        let (state, revision, back) = next.swap(self.state.clone(), self.revision);
         self.undo.push(back);
         (self.state, self.revision) = (state, revision);
         self.sync_mode();
@@ -721,7 +741,7 @@ impl Construction {
             // Navnesjekk først, slik at en funksjon som viser til sitt eget navn avvises riktig.
             if let Some(name) = &name {
                 if !is_valid_name(name) {
-                    return Err(GeoError::InvalidName(name.clone()));
+                    return Err(name_error(name));
                 }
                 if state.names.contains_key(name) {
                     return Err(GeoError::NameInUse(name.clone()));
@@ -887,7 +907,7 @@ impl Construction {
                 return Ok(());
             }
             if !is_valid_name(new) {
-                return Err(GeoError::InvalidName(new.to_owned()));
+                return Err(name_error(new));
             }
             if state.names.contains_key(new) {
                 return Err(GeoError::NameInUse(new.to_owned()));
@@ -1197,7 +1217,8 @@ pub(crate) fn transformed_source(def: &Definition) -> Option<ObjectId> {
 pub(crate) fn parse_context<'a>(
     objects: impl IntoIterator<Item = (&'a str, ObjectKind)>,
 ) -> ParseContext {
-    let mut ctx = ParseContext::new();
+    // --- kommandonavn --- kommandoene kjennes uansett store og små bokstaver.
+    let mut ctx = crate::names::command_context();
     // --- ode --- `K0 (1 + r)` er et produkt så lenge `K0` ikke er en funksjon.
     ctx.read_numbered_names_as_factors();
     // --- /ode ---
@@ -1243,13 +1264,11 @@ fn command_head(text: &str) -> Option<&str> {
     let name = name.trim();
     let (call, _) = rest.trim_start().split_once('(')?;
     let call = call.trim_end();
-    let is_call = command_names().chain(CURVE).any(|c| c == call) || skolecas_cas::is_command(call);
-    // --- lists ---
-    let is_call = is_call || crate::names::list_names().any(|c| c == call);
-    // --- ode ---
-    let is_call = is_call || crate::ode::names().any(|c| c == call);
-    // --- probability ---
-    let is_call = is_call || skolecas_num::distribution_command(call).is_some();
-    // --- /probability ---
+    let is_call = crate::names::is_command_in_any_case(call);
     (is_call && is_valid_name(name)).then_some(name)
 }
+
+// --- skall ---
+#[cfg(test)]
+mod panic_tests;
+// --- /skall ---

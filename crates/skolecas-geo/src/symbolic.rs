@@ -119,6 +119,14 @@ fn family(name: &str) -> Option<Family> {
     })
 }
 
+// --- kommandonavn ---
+/// Er uttrykket en løsning av en likning, `Løs(…)`, `NLøs(…)` eller `KLøs(…)`?
+pub(crate) fn is_solution(expr: &Expr) -> bool {
+    matches!(expr, Expr::Call { name, .. }
+        if matches!(family(name), Some(Family::Solve | Family::NumericSolve)))
+}
+// --- /kommandonavn ---
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Series {
     Sum,

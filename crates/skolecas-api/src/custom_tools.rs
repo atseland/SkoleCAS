@@ -623,7 +623,7 @@ impl Host {
     /// Legg inn verktøyene i en fil. Navn som er opptatt, får et nummer.
     fn import_tools(&mut self, scope: Scope, bytes: &[u8]) -> Result<Imported, String> {
         if self.exam_active() {
-            return Err(crate::host::NO_OPENING.to_owned());
+            return Err(crate::exam_policy::NO_OPENING.to_owned());
         }
         let found = skolecas_doc::tools_from_bytes(bytes).map_err(|e| e.to_string())?;
         let mut next = self.shelf(scope)?.clone();
@@ -800,15 +800,17 @@ pub(crate) fn call_file(
         return Ok(json!({ "done": true }));
     }
     let a: Import = arguments(args)?;
-    if lock(host).exam_active() {
-        return Err(crate::host::NO_OPENING.to_owned());
-    }
+    let document = lock(host).document();
     let Some(path) = chooser.open_tools_path() else { return Ok(json!({ "done": false })) };
     let mut bytes = Vec::new();
     fs::File::open(path)
         .and_then(|f| f.take(MAX_TOOL_BYTES + 1).read_to_end(&mut bytes))
         .map_err(|e| e.to_string())?;
-    let imported = lock(host).import_tools(a.scope, &bytes)?;
+    let imported = {
+        let mut host = lock(host);
+        host.same_document(document)?;
+        host.import_tools(a.scope, &bytes)?
+    };
     Ok(json!({ "done": true, "added": imported.added, "skipped": imported.skipped }))
 }
 

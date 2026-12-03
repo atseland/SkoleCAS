@@ -1,17 +1,17 @@
 //! Tauri-skallet: tynne kommandoer rundt [`skolecas_api::rpc`], filvelgere, vindustittel og
 //! automatisk sikkerhetskopi.
 
-use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Mutex, PoisonError, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde_json::Value;
-use skolecas_api::Host;
 use skolecas_api::rpc::{self, FileChooser, lock};
+use skolecas_api::{ExamEventKind, Host};
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 // --- settings/export/exam ---
@@ -20,7 +20,16 @@ mod exam;
 // --- ytelse ---
 mod coalesce;
 // --- /ytelse ---
+// --- skall ---
+mod engine;
+mod policy;
+#[cfg(target_os = "macos")]
+mod quit_macos;
+// --- /skall ---
 mod menu;
+
+use engine::{Answer, EngineReply, Message, Observed};
+use policy::{CSV_FILTER, Closing, Document, FILTER, TOOL_FILTER, filter};
 
 const MAIN_WINDOW: &str = "main";
 /// Hendelsen som ber grensesnittet spørre om ulagrede endringer.
@@ -28,18 +37,43 @@ const CLOSE_REQUESTED: &str = "close-requested";
 /// Hvor ofte ulagrede endringer kopieres til side.
 const AUTOSAVE_EVERY: Duration = Duration::from_secs(10);
 
+/// Køen til motortråden.
+type Queue = Sender<Message<Channel<EngineReply>>>;
+
+/// Appens tilstand. Hovedtråden **venter aldri** på `host`: den leser speilingene under, prøver
+/// låsen uten å vente, og legger resten i motorens kø.
 struct AppState {
-    host: Mutex<Host>,
-    /// Køen til motortråden. Se [`engine`].
-    jobs: Mutex<Sender<Job>>,
+    host: Arc<Mutex<Host>>,
+    /// Se [`engine`](fn@engine).
+    jobs: Mutex<Queue>,
     /// Tittelen vinduet har nå, så den bare settes når den endres.
     title: Mutex<String>,
+    /// Pågår en eksamen? Oppdateres av motortråden etter hver melding.
+    exam: AtomicBool,
+    /// Antall filvelgere som er framme.
+    dialogs: AtomicU32,
 }
 
-fn sync_title(app: &AppHandle) {
+impl AppState {
+    fn queue(&self) -> Queue {
+        lock_plain(&self.jobs).clone()
+    }
+
+    /// Før en hendelse inn i eksamensloggen, med tidspunktet den skjedde.
+    fn report(&self, kind: ExamEventKind) {
+        let at = skolecas_api::exam_clock();
+        let task = Message::Task(Box::new(move |host: &mut Host| {
+            host.exam_event_at(kind, at);
+        }));
+        if self.queue().send(task).is_err() {
+            eprintln!("Kunne ikke loggføre en eksamenshendelse: motoren er stoppet");
+        }
+    }
+}
+
+fn show_title(app: &AppHandle, title: String) {
     let state = app.state::<AppState>();
-    let title = lock(&state.host).title();
-    let mut shown = state.title.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut shown = lock_plain(&state.title);
     if *shown != title
         && let Some(window) = app.get_webview_window(MAIN_WINDOW)
         // En tittel som ikke lar seg sette, er ikke verdt å avbryte for.
@@ -49,75 +83,63 @@ fn sync_title(app: &AppHandle) {
     }
 }
 
+/// Ikke til bruk fra hovedtråden.
+fn sync_title(app: &AppHandle) {
+    let title = lock(&app.state::<AppState>().host).title();
+    show_title(app, title);
+}
+
 /// Filvelgerne i operativsystemet. Må ikke brukes fra hovedtråden.
 struct Dialogs<'a>(&'a AppHandle);
 
-const FILTER: (&str, &[&str]) = ("SkoleCAS", &["skcas"]);
-// --- custom tools ---
-const TOOL_FILTER: (&str, &[&str]) = ("SkoleCAS-verktøy", &["skverktøy"]);
-// --- sheet ---
-const CSV_FILTER: (&str, &[&str]) = ("CSV", &["csv", "tsv", "txt"]);
+impl Dialogs<'_> {
+    /// Vis en velger uten at eksamensvinduet legger seg over den.
+    fn shown<T>(&self, ask: impl FnOnce() -> T) -> T {
+        exam::dialog(self.0, true);
+        let answer = ask();
+        exam::dialog(self.0, false);
+        answer
+    }
 
-/// Filtypen i lagredialogen, etter endelsen på det foreslåtte navnet.
-fn filter(suggested: &str) -> (&'static str, &'static [&'static str]) {
-    match std::path::Path::new(suggested).extension().and_then(|e| e.to_str()) {
-        Some("svg") => ("SVG", &["svg"]),
-        Some("png") => ("PNG", &["png"]),
-        Some("md") => ("Markdown", &["md"]),
-        Some("csv") => ("CSV", &["csv"]),
-        Some("txt") => ("Tekst", &["txt"]),
-        // --- animation export ---
-        Some("gif") => ("GIF", &["gif"]),
-        Some("zip") => ("Zip", &["zip"]),
-        // --- custom tools ---
-        Some("skverktøy") => TOOL_FILTER,
-        _ => FILTER,
+    fn pick(&self, (name, extensions): policy::Filter) -> Option<PathBuf> {
+        let dialog = self.0.dialog().file().add_filter(name, extensions);
+        self.shown(|| dialog.blocking_pick_file())?.into_path().ok()
+    }
+
+    fn pick_save(&self, (name, extensions): policy::Filter, suggested: &str) -> Option<PathBuf> {
+        let dialog = self.0.dialog().file().add_filter(name, extensions).set_file_name(suggested);
+        self.shown(|| dialog.blocking_save_file())?.into_path().ok()
     }
 }
 
 impl FileChooser for Dialogs<'_> {
     fn open_path(&self) -> Option<PathBuf> {
-        self.0.dialog().file().add_filter(FILTER.0, FILTER.1).blocking_pick_file()?.into_path().ok()
+        self.pick(FILTER)
     }
 
     fn save_path(&self, suggested: &str) -> Option<PathBuf> {
-        let (name, extensions) = filter(suggested);
-        self.0
-            .dialog()
-            .file()
-            .add_filter(name, extensions)
-            .set_file_name(suggested)
-            .blocking_save_file()?
-            .into_path()
-            .ok()
+        self.pick_save(filter(suggested), suggested)
     }
 
     // --- custom tools ---
     fn open_tools_path(&self) -> Option<PathBuf> {
-        let dialog = self.0.dialog().file().add_filter(TOOL_FILTER.0, TOOL_FILTER.1);
-        dialog.blocking_pick_file()?.into_path().ok()
+        self.pick(TOOL_FILTER)
     }
 
     // --- sheet ---
     fn open_csv_path(&self) -> Option<PathBuf> {
-        let dialog = self.0.dialog().file().add_filter(CSV_FILTER.0, CSV_FILTER.1);
-        dialog.blocking_pick_file()?.into_path().ok()
+        self.pick(CSV_FILTER)
     }
 
     fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
-        let dialog = self.0.dialog().file().add_filter(CSV_FILTER.0, CSV_FILTER.1);
-        dialog.set_file_name(suggested).blocking_save_file()?.into_path().ok()
+        self.pick_save(CSV_FILTER, suggested)
     }
 }
 
-/// Én motorkommando i kø, med kanalene svaret skal sendes på.
-type Job = coalesce::Job<Channel<EngineReply>>;
-
-#[derive(Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct EngineReply {
-    ok: Option<Value>,
-    error: Option<String>,
+impl Answer for Channel<EngineReply> {
+    fn answer(&self, reply: EngineReply) -> Result<(), String> {
+        self.send(reply).map_err(|e| e.to_string())
+    }
 }
 
 /// Kommandoer uten filvelger. Synkrone Tauri-kommandoer kjøres på hovedtråden i den rekkefølgen
@@ -125,9 +147,8 @@ struct EngineReply {
 /// rekkefølge og svarer på `reply`. Slik låser en tung CAS-utregning (opptil ~4 s) aldri vinduet.
 #[tauri::command]
 fn engine(app: AppHandle, command: String, args: Value, reply: Channel<EngineReply>) {
-    let state = app.state::<AppState>();
-    let sent = lock_plain(&state.jobs).send(Job { command, args, replies: vec![reply.clone()] });
-    if sent.is_err() {
+    let job = coalesce::Job { command, args, replies: vec![reply.clone()] };
+    if app.state::<AppState>().queue().send(Message::Command(job)).is_err() {
         let _ = reply.send(EngineReply { ok: None, error: Some("motoren er stoppet".to_owned()) });
     }
 }
@@ -138,63 +159,57 @@ fn log_frontend_error(text: String) {
     eprintln!("[grensesnitt] {text}");
 }
 
-/// Motortråden: kjører kommandoene én og én, i køens rekkefølge. Bevegelser som er blitt
-/// overflødige mens de ventet, slås sammen (se [`coalesce`]).
-fn start_engine(app: AppHandle) -> Sender<Job> {
-    let (tx, rx) = mpsc::channel::<Job>();
-    std::thread::Builder::new()
-        .name("skolecas-motor".to_owned())
-        .stack_size(64 * 1024 * 1024)
-        .spawn(move || {
-            let mut queue = VecDeque::new();
-            loop {
-                if queue.is_empty() {
-                    let Ok(job) = rx.recv() else { break };
-                    queue.push_back(job);
-                }
-                queue.extend(rx.try_iter());
-                let Some(job) = coalesce::next(&mut queue) else { continue };
+/// Motortråden, se [`engine::run`].
+fn start_engine(app: AppHandle, inbox: mpsc::Receiver<Message<Channel<EngineReply>>>) {
+    let host = Arc::clone(&app.state::<AppState>().host);
+    engine::spawn(move || {
+        engine::run(
+            &inbox,
+            &host,
+            |host, command, args| {
                 #[cfg(debug_assertions)]
                 if std::env::var_os("SKOLECAS_TRACE").is_some() {
-                    eprintln!("[motor] {}", job.command);
+                    eprintln!("[motor] {command}");
                 }
-                let result =
-                    rpc::call(&mut lock(&app.state::<AppState>().host), &job.command, job.args);
-                exam::after_command(&app, &job.command);
-                sync_title(&app);
-                let reply = match result {
-                    Ok(v) => EngineReply { ok: Some(v), error: None },
-                    Err(e) => EngineReply { ok: None, error: Some(e) },
-                };
-                // Svaret kan være stort; det kopieres bare når flere venter på det.
-                let mut replies = job.replies;
-                let last = replies.pop();
-                let failed = |e| eprintln!("Kunne ikke sende svar på «{}»: {e}", job.command);
-                for waiting in replies {
-                    waiting.send(reply.clone()).unwrap_or_else(failed);
-                }
-                if let Some(waiting) = last {
-                    waiting.send(reply).unwrap_or_else(failed);
-                }
-            }
-        })
-        .expect("kunne ikke starte motortråden");
-    tx
+                rpc::call(host, command, args)
+            },
+            |seen: Observed| {
+                exam::mirror(&app, seen.exam);
+                show_title(&app, seen.title);
+            },
+        );
+    })
+    .expect("kunne ikke starte motortråden");
 }
 
-fn lock_plain<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+fn lock_plain<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Kommandoer som kan vise en filvelger.
+/// Arbeid som tar låsen selv og kan vise en filvelger: etter alt som alt står i motorens kø, på en
+/// tråd med motorens stakk.
+async fn after_queued<T: Send + 'static>(
+    app: AppHandle,
+    work: impl FnOnce(&AppHandle, &Mutex<Host>) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        engine::on_big_stack(|| {
+            let state: State<'_, AppState> = app.state();
+            engine::drain(&state.queue());
+            let result = work(&app, &state.host);
+            sync_title(&app);
+            result
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Kommandoer som kan vise en filvelger. De går ikke i motorens kø, som da ville stått stille mens
+/// velgeren er framme; se «Skallet» i `docs/ARCHITECTURE.md`.
 #[tauri::command]
 async fn file(app: AppHandle, command: String, args: Value) -> Result<Value, String> {
-    let state: State<'_, AppState> = app.state();
-    exam::dialog(&app, true);
-    let result = rpc::call_file(&state.host, &command, args, &Dialogs(&app));
-    exam::dialog(&app, false);
-    sync_title(&app);
-    result
+    after_queued(app, move |app, host| rpc::call_file(host, &command, args, &Dialogs(app))).await
 }
 
 // --- settings/export/exam ---
@@ -215,13 +230,13 @@ fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), String> {
 // --- /settings/export/exam ---
 
 /// Lukk vinduet etter at brukeren har tatt stilling til ulagrede endringer. Vinduet blir stående
-/// (`false`) hvis lagringen avbrytes.
+/// (`false`) hvis lagringen avbrytes. Under eksamen avvises det.
 #[tauri::command]
 async fn close_window(app: AppHandle, save: bool) -> Result<bool, String> {
-    let state: State<'_, AppState> = app.state();
-    let ready = rpc::prepare_close(&state.host, save, &Dialogs(&app));
-    sync_title(&app);
-    if !ready? {
+    let ready =
+        after_queued(app.clone(), move |app, host| rpc::prepare_close(host, save, &Dialogs(app)))
+            .await?;
+    if !ready {
         return Ok(false);
     }
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
@@ -229,6 +244,77 @@ async fn close_window(app: AppHandle, save: bool) -> Result<bool, String> {
     }
     Ok(true)
 }
+
+// --- skall ---
+/// Svar på at vinduet vil lukkes eller appen bes avslutte, uten å vente på motoren.
+fn closing(state: &AppState) -> Closing {
+    let Some(mut host) = rpc::try_lock(&state.host) else {
+        return policy::closing(state.exam.load(Ordering::SeqCst), Document::Busy);
+    };
+    let document = if host.session.dirty() { Document::Unsaved } else { Document::Saved };
+    let answer = policy::closing(host.exam_active(), document);
+    // Fjerner en utdatert sikkerhetskopi.
+    if answer == Closing::Allow
+        && let Err(e) = host.autosave()
+    {
+        eprintln!("Kunne ikke fjerne sikkerhetskopien: {e}");
+    }
+    answer
+}
+
+/// Behandle et ønske om å lukke. `true` når det skal stoppes.
+fn hold_open(app: &AppHandle) -> bool {
+    let state = app.state::<AppState>();
+    match closing(&state) {
+        Closing::Allow => false,
+        // Uten et grensesnitt som kan spørre, skal vinduet fortsatt kunne lukkes.
+        Closing::Ask => app.emit(CLOSE_REQUESTED, ()).is_ok(),
+        Closing::Refuse => {
+            state.report(ExamEventKind::CloseAttempt);
+            true
+        }
+    }
+}
+
+/// Kan hele appen avsluttes nå (Dock, utlogging)? Uten et vindu er det ingenting å spørre om.
+#[cfg(target_os = "macos")]
+fn may_quit(app: &AppHandle) -> bool {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else { return true };
+    if !hold_open(app) {
+        return true;
+    }
+    // Spørsmålet skal synes.
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+    false
+}
+
+/// Siste sikkerhetskopi når prosessen likevel avsluttes. Venter ikke på en opptatt motor.
+fn last_backup(app: &AppHandle) {
+    if let Some(mut host) = rpc::try_lock(&app.state::<AppState>().host)
+        && let Err(e) = host.autosave()
+    {
+        eprintln!("Kunne ikke skrive sikkerhetskopien: {e}");
+    }
+}
+
+fn run_event(app: &AppHandle, event: RunEvent) {
+    match event {
+        #[cfg(target_os = "macos")]
+        RunEvent::Ready => {
+            let asked = app.clone();
+            if !quit_macos::install(move || may_quit(&asked)) {
+                eprintln!("Kunne ikke fange opp «Avslutt» fra Dock");
+            }
+        }
+        // `ExitRequested` stoppes ikke: uten kode kommer den først når siste vindu er borte (etter at
+        // `hold_open` har sluppet det), og å stoppe den da ville etterlatt en prosess uten vindu.
+        RunEvent::Exit => last_backup(app),
+        _ => {}
+    }
+}
+// --- /skall ---
 
 /// Fyll dokumentet fra `SKOLECAS_SEED` (inntastinger skilt med `;`), til utprøving.
 #[cfg(debug_assertions)]
@@ -243,12 +329,18 @@ fn seed(host: &mut Host) {
     }
 }
 
-fn autosave_regularly(app: AppHandle) {
+/// Sikkerhetskopien tas i motorkøen, som alt annet arbeid på dokumentet.
+fn autosave_regularly(jobs: Queue) {
     std::thread::spawn(move || {
         loop {
             std::thread::sleep(AUTOSAVE_EVERY);
-            if let Err(e) = lock(&app.state::<AppState>().host).autosave() {
-                eprintln!("Kunne ikke skrive sikkerhetskopien: {e}");
+            let job = coalesce::Job {
+                command: "autosave".to_owned(),
+                args: Value::Null,
+                replies: Vec::new(),
+            };
+            if jobs.send(Message::Command(job)).is_err() {
+                break;
             }
         }
     });
@@ -262,10 +354,21 @@ pub fn run() {
             let mut host = Host::new(app.path().app_data_dir().ok());
             #[cfg(debug_assertions)]
             seed(&mut host);
-            let jobs = Mutex::new(start_engine(app.handle().clone()));
-            app.manage(AppState { host: Mutex::new(host), jobs, title: Mutex::default() });
-            sync_title(app.handle());
-            exam::resume(app.handle());
+            // Leses før motoren starter; etterpå venter hovedtråden aldri på verten.
+            let (title, examining) = (host.title(), host.exam_active());
+            let (jobs, inbox) = mpsc::channel();
+            app.manage(AppState {
+                host: Arc::new(Mutex::new(host)),
+                jobs: Mutex::new(jobs.clone()),
+                title: Mutex::default(),
+                exam: AtomicBool::new(examining),
+                dialogs: AtomicU32::new(0),
+            });
+            show_title(app.handle(), title);
+            if examining {
+                exam::apply(app.handle(), true);
+            }
+            start_engine(app.handle().clone(), inbox);
             // Feilsøking: `SKOLECAS_DEVTOOLS=1` åpner Web Inspector i debug-bygg.
             #[cfg(debug_assertions)]
             if std::env::var_os("SKOLECAS_DEVTOOLS").is_some()
@@ -273,7 +376,7 @@ pub fn run() {
             {
                 window.open_devtools();
             }
-            autosave_regularly(app.handle().clone());
+            autosave_regularly(jobs);
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -281,24 +384,10 @@ pub fn run() {
             if exam::window_event(window, event) {
                 return;
             }
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let state = window.state::<AppState>();
-                // Hovedtråden skal ikke vente på en lang utregning: er motoren opptatt,
-                // spør grensesnittet som om dokumentet har ulagrede endringer.
-                let mut host = match state.host.try_lock() {
-                    Ok(host) => Some(host),
-                    Err(TryLockError::Poisoned(p)) => Some(p.into_inner()),
-                    Err(TryLockError::WouldBlock) => None,
-                };
-                if let Some(host) = host.as_mut().filter(|h| !h.session.dirty()) {
-                    // Fjerner en utdatert sikkerhetskopi.
-                    if let Err(e) = host.autosave() {
-                        eprintln!("Kunne ikke fjerne sikkerhetskopien: {e}");
-                    }
-                } else if window.emit(CLOSE_REQUESTED, ()).is_ok() {
-                    // Uten et grensesnitt som kan spørre, skal vinduet fortsatt kunne lukkes.
-                    api.prevent_close();
-                }
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && hold_open(window.app_handle())
+            {
+                api.prevent_close();
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -309,5 +398,8 @@ pub fn run() {
             print_page,
             set_zoom
         ]);
-    menu::install(builder).run(tauri::generate_context!()).expect("kunne ikke starte SkoleCAS");
+    menu::install(builder)
+        .build(tauri::generate_context!())
+        .expect("kunne ikke starte SkoleCAS")
+        .run(run_event);
 }

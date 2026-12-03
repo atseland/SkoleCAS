@@ -1,5 +1,6 @@
 //! Feilkodene grensesnittet oversetter.
 
+use skolecas_expr::Expr;
 use skolecas_geo::GeoError;
 
 use crate::ErrorDto;
@@ -13,6 +14,10 @@ pub(crate) fn error(code: &str, name: Option<&str>) -> ErrorDto {
         "circular" => format!("Definisjonen av{quoted} viser til seg selv."),
         "nameTaken" => format!("Navnet{quoted} er allerede i bruk."),
         "invalidName" => format!("Navnet{quoted} kan ikke brukes."),
+        // --- kommandonavn ---
+        "reservedName" => {
+            format!("Navnet{quoted} er en kommando og kan ikke brukes på et objekt.")
+        }
         "unknownRow" => format!("Det finnes ingen tidligere rad{quoted}."),
         "tooLarge" => "Uttrykket blir for stort.".to_owned(),
         "notFound" => "Objektet finnes ikke.".to_owned(),
@@ -32,6 +37,7 @@ pub(crate) fn geo_error(e: &GeoError, own: Option<&str>) -> ErrorDto {
         GeoError::Cycle => error("circular", own),
         GeoError::NameInUse(n) => error("nameTaken", Some(n)),
         GeoError::InvalidName(n) => error("invalidName", Some(n)),
+        GeoError::ReservedName(n) => error("reservedName", Some(n)),
         GeoError::UnknownObject(_) => error("notFound", None),
         // Meldingen fra den symbolske motoren er ferdig skrevet.
         GeoError::Symbolic(message) => {
@@ -46,3 +52,17 @@ pub(crate) fn geo_error(e: &GeoError, own: Option<&str>) -> ErrorDto {
         }
     }
 }
+
+// --- kommandonavn ---
+/// `root(a, n)` er n-te rot, `Root(f)` nullpunktene: den ene skrivemåten med liten forbokstav og
+/// ett argument er ment som den andre. `Some` med forklaringen når uttrykket har et slikt kall.
+pub(crate) fn ambiguity(expr: &Expr) -> Option<&'static str> {
+    match expr {
+        Expr::Call { name, args } if name == "root" && args.len() == 1 => Some(
+            "«root(a, n)» med liten forbokstav er n-te rot og trenger to argumenter, for eksempel \
+             root(8, 3). Mente du nullpunktene? Skriv Nullpunkt(f) eller Root(f).",
+        ),
+        other => other.children().into_iter().find_map(ambiguity),
+    }
+}
+// --- /kommandonavn ---

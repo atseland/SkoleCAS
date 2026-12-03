@@ -1,7 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import type { RecentFile } from "../api";
 import { fileCommand, openDocument, recentFiles } from "../files";
-import { examActive } from "../exam";
+import { exam, examActive, showLastLog } from "../exam";
 import { t } from "../i18n";
 import ContextMenu from "./ContextMenu";
 
@@ -25,6 +25,10 @@ export default function FileMenu() {
       (id) => ({ label: t(`prefs.menu.${id}`), run: () => fileCommand(id) }),
     ),
     // --- /settings/export/exam ---
+    // --- skall ---
+    ...(exam().log && !examActive()
+      ? [{ label: t("exam.lastLog"), run: () => void showLastLog() }]
+      : []),
     // --- custom tools ---
     { label: t("tools.menu.create"), run: () => fileCommand("toolCreate") },
     { label: t("tools.menu.manage"), run: () => fileCommand("toolManage") },

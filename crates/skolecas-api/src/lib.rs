@@ -45,8 +45,11 @@ mod dto;
 mod errors;
 // --- settings/export/exam ---
 mod exam;
+mod exam_policy;
 mod export;
 mod labels;
+// --- kommandonavn ---
+mod legacy_names;
 mod props;
 mod region;
 mod settings;
@@ -55,6 +58,9 @@ mod svg;
 // --- /settings/export/exam ---
 mod format;
 mod grid;
+// --- skall ---
+mod guard;
+// --- /skall ---
 mod host;
 // --- conic ---
 mod conic;
@@ -102,7 +108,7 @@ pub use conic::ConicDto;
 // --- calc ---
 pub use dto::{CalcDto, CalcResult};
 // --- settings/export/exam ---
-pub use exam::{ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary};
+pub use exam::{ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary, exam_clock};
 pub use export::ImageRequest;
 pub use props::{PropsDto, PropsPatch, PropsResult};
 pub use settings::{AppSettings, DocSettings, LayoutState, PanelSize, ViewState, ViewUpdate};

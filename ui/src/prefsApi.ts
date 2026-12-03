@@ -122,6 +122,9 @@ export interface ExamCounts {
   minimizeAttempts: number;
   pasteBlocked: number;
   restarts: number;
+  fileDialogs: number;
+  dialogSeconds: number;
+  dialogFocusLosses: number;
 }
 
 export interface ExamStatus extends ExamCounts {
@@ -129,6 +132,10 @@ export interface ExamStatus extends ExamCounts {
   started: number;
   now: number;
   blockPaste: boolean;
+  /** Det finnes en logg fra en avsluttet eksamen. */
+  log: boolean;
+  /** Den loggen er verken lagret eller lukket. */
+  logPending: boolean;
 }
 
 export interface ExamSummary extends ExamCounts {
@@ -170,4 +177,6 @@ export const prefsApi = {
   examEvent: (kind: ExamEventKind) => call<ExamStatus>("exam_event", { kind }),
   examEnd: () => call<ExamSummary>("exam_end"),
   saveExamLog: () => call<Done>("exam_save_log"),
+  examSummary: () => call<ExamSummary | null>("exam_summary"),
+  examLogSeen: () => call<ExamStatus>("exam_log_seen"),
 };

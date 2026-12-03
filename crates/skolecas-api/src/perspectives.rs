@@ -94,7 +94,18 @@ pub(crate) fn sanitize(found: Vec<Perspective>) -> Vec<Perspective> {
 
 impl Host {
     pub fn perspectives(&self) -> Perspectives {
-        Perspectives { document: self.session.perspectives.clone(), app: self.perspectives.clone() }
+        // --- skall --- appens perspektiver kan bære notater, så de skjules under eksamen.
+        let app =
+            if self.exam_hides_stored_text() { Vec::new() } else { self.perspectives.clone() };
+        Perspectives { document: self.session.perspectives.clone(), app }
+    }
+
+    // --- skall ---
+    fn app_perspectives_allowed(&self, scope: Scope) -> Result<(), String> {
+        if scope == Scope::App && self.exam_hides_stored_text() {
+            return Err(crate::exam_policy::PERSPECTIVES_HIDDEN.to_owned());
+        }
+        Ok(())
     }
 
     pub fn save_perspective(
@@ -103,6 +114,7 @@ impl Host {
         scope: Scope,
         layout: LayoutState,
     ) -> Result<Perspectives, String> {
+        self.app_perspectives_allowed(scope)?;
         let perspective = cleaned(name, layout)?;
         match scope {
             Scope::Document => self.session.save_perspective(perspective)?,
@@ -116,6 +128,7 @@ impl Host {
     }
 
     pub fn delete_perspective(&mut self, name: &str, scope: Scope) -> Result<Perspectives, String> {
+        self.app_perspectives_allowed(scope)?;
         match scope {
             Scope::Document => self.session.delete_perspective(name),
             Scope::App => {

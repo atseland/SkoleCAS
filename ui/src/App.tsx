@@ -10,7 +10,7 @@ import CloseDialog from "./components/CloseDialog";
 // --- settings/export/exam ---
 import ExamBanner from "./components/ExamBanner";
 import SettingsDialogs from "./components/SettingsDialogs";
-import { examActive, refreshExam, watchExam } from "./exam";
+import { examActive, offerPendingLog, refreshExam, watchExam } from "./exam";
 import { startPreferences } from "./prefs";
 import "./styles/settings.css";
 // --- /settings/export/exam ---
@@ -113,7 +113,7 @@ export default function App() {
     void showAppNotices();
     // --- settings/export/exam ---
     onCleanup(watchExam());
-    void refreshExam().then(startPreferences);
+    void refreshExam().then(() => (void offerPendingLog(), startPreferences()));
     // --- /settings/export/exam ---
   });
 

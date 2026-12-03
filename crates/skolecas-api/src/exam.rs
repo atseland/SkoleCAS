@@ -6,16 +6,19 @@
 
 use std::fmt::Write;
 use std::fs;
-use std::path::Path;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
 use crate::Host;
-use crate::rpc::lock;
+use crate::exam_policy::{FILES_BUSY, without_free_text};
 
 const EXAM_FILE: &str = "exam.json";
+/// Ferdige logger heter `exam-log-<sluttid>.json`, med `.ny` før endelsen til loggen er lagret
+/// eller lukket.
+const LOG_PREFIX: &str = "exam-log-";
+const UNSEEN: &str = ".ny.json";
 /// Flere hendelser enn dette telles ikke opp; loggen skal ikke kunne fylle disken.
 const MAX_EVENTS: usize = 10_000;
 
@@ -31,6 +34,11 @@ pub enum ExamEventKind {
     /// Appen ble startet på nytt mens eksamensmodus var aktiv.
     Restarted,
     Ended,
+    FileDialogOpened,
+    FileDialogClosed,
+    /// Fokus tapt mens en av appens filvelgere var framme. Velgeren tar selv fokus, så dette kan
+    /// ikke skilles fra et programbytte; varigheten i loggen er det tilsynet har å gå etter.
+    FocusLostInDialog,
 }
 
 impl ExamEventKind {
@@ -44,6 +52,9 @@ impl ExamEventKind {
             ExamEventKind::PasteBlocked => "Innliming utenfra ble stoppet",
             ExamEventKind::Restarted => "Appen ble startet på nytt",
             ExamEventKind::Ended => "Eksamensmodus avsluttet",
+            ExamEventKind::FileDialogOpened => "Filvelger åpnet",
+            ExamEventKind::FileDialogClosed => "Filvelger lukket",
+            ExamEventKind::FocusLostInDialog => "Vinduet mistet fokus mens en filvelger var framme",
         }
     }
 }
@@ -75,6 +86,10 @@ pub struct ExamCounts {
     pub minimize_attempts: usize,
     pub paste_blocked: usize,
     pub restarts: usize,
+    /// Hvor mange ganger en filvelger har vært framme, og til sammen hvor lenge.
+    pub file_dialogs: usize,
+    pub dialog_seconds: u64,
+    pub dialog_focus_losses: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -86,6 +101,10 @@ pub struct ExamStatus {
     pub block_paste: bool,
     #[serde(flatten)]
     pub counts: ExamCounts,
+    /// Det finnes en logg fra en avsluttet eksamen.
+    pub log: bool,
+    /// Den loggen er verken lagret eller lukket.
+    pub log_pending: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -100,9 +119,20 @@ pub struct ExamSummary {
 
 impl Record {
     fn push(&mut self, kind: ExamEventKind) {
+        self.push_at(kind, now());
+    }
+
+    fn push_at(&mut self, kind: ExamEventKind, at: u64) {
         if self.events.len() < MAX_EVENTS || kind == ExamEventKind::Ended {
-            self.events.push(ExamEvent { at: now(), kind });
+            self.events.push(ExamEvent { at, kind });
         }
+    }
+
+    /// Hvor lenge filvelgeren som ble lukket ved hendelse `closed`, var framme.
+    fn open_for(&self, closed: usize) -> Option<u64> {
+        let before = self.events[..closed].iter().rev();
+        let opened = before.into_iter().find(|e| e.kind == ExamEventKind::FileDialogOpened)?;
+        Some(self.events[closed].at.saturating_sub(opened.at))
     }
 
     fn counts(&self) -> ExamCounts {
@@ -113,6 +143,22 @@ impl Record {
             minimize_attempts: count(ExamEventKind::MinimizeAttempt),
             paste_blocked: count(ExamEventKind::PasteBlocked),
             restarts: count(ExamEventKind::Restarted),
+            file_dialogs: count(ExamEventKind::FileDialogOpened),
+            dialog_seconds: (0..self.events.len())
+                .filter(|i| self.events[*i].kind == ExamEventKind::FileDialogClosed)
+                .filter_map(|i| self.open_for(i))
+                .sum::<u64>()
+                / 1000,
+            dialog_focus_losses: count(ExamEventKind::FocusLostInDialog),
+        }
+    }
+
+    fn summary(&self) -> ExamSummary {
+        ExamSummary {
+            started: self.started,
+            ended: self.ended.unwrap_or_else(now),
+            counts: self.counts(),
+            events: self.events.clone(),
         }
     }
 
@@ -128,6 +174,8 @@ impl Record {
             "Start: {}\r\nSlutt: {}\r\nVarighet: {} t {} min {} s\r\n\
              Fokus tapt: {}\r\nForsøk på å lukke: {}\r\nForsøk på å minimere: {}\r\n\
              Stoppede innlimninger: {}\r\nOmstarter av appen: {}\r\n\
+             Filvelger framme: {} ganger, til sammen {} s\r\n\
+             Fokus tapt mens filvelger var framme: {}\r\n\
              Sperre mot innliming utenfra: {}\r\n\r\nHendelser:\r\n",
             clock(self.started, offset),
             clock(ended, offset),
@@ -139,10 +187,18 @@ impl Record {
             counts.minimize_attempts,
             counts.paste_blocked,
             counts.restarts,
+            counts.file_dialogs,
+            counts.dialog_seconds,
+            counts.dialog_focus_losses,
             if self.block_paste { "på" } else { "av" },
         );
-        for event in &self.events {
-            let _ = write!(out, "{}  {}\r\n", clock(event.at, offset), event.kind.description());
+        for (index, event) in self.events.iter().enumerate() {
+            let held = (event.kind == ExamEventKind::FileDialogClosed)
+                .then(|| self.open_for(index))
+                .flatten()
+                .map_or_else(String::new, |ms| format!(" etter {} s", ms / 1000));
+            let _ =
+                write!(out, "{}  {}{held}\r\n", clock(event.at, offset), event.kind.description());
         }
         out.push_str(
             "\r\nLoggen er ikke signert og beviser ikke at ingen har jukset. SkoleCAS er ikke en \
@@ -150,6 +206,11 @@ impl Record {
         );
         out
     }
+}
+
+/// Tidspunktet nå slik eksamensloggen regner, til hendelser som meldes inn senere.
+pub fn exam_clock() -> u64 {
+    now()
 }
 
 fn now() -> u64 {
@@ -184,56 +245,99 @@ fn clock(ms: u64, offset: i32) -> String {
     )
 }
 
-/// Så lenge denne lever, regnes en filvelger som framme.
-pub(crate) struct FileDialog<'a>(&'a Mutex<Host>);
-
-impl<'a> FileDialog<'a> {
-    pub(crate) fn open(host: &'a Mutex<Host>) -> Self {
-        lock(host).exam_dialog(true);
-        FileDialog(host)
-    }
-}
-
-impl Drop for FileDialog<'_> {
-    fn drop(&mut self) {
-        lock(self.0).exam_dialog(false);
-    }
-}
-
 /// Eksamenstilstanden i appen.
 #[derive(Debug, Default)]
 pub(crate) struct Exam {
     active: Option<Record>,
-    /// Den sist avsluttede, til loggen er lagret.
-    finished: Option<Record>,
+    /// Den sist avsluttede.
+    finished: Option<Finished>,
     /// Vinduet har mistet fokus og ikke fått det igjen.
     away: bool,
-    /// En filvelger er framme; at vinduet mister fokus til den, telles ikke.
-    dialog: bool,
+    /// Det samme, meldt mens en filvelger var framme.
+    away_in_dialog: bool,
+    /// Antall filvelgere som er framme, og når den første kom.
+    dialogs: u32,
+    dialog_since: u64,
+    /// Perioden da en filvelger sist var framme.
+    last_dialog: Option<(u64, u64)>,
+    /// Antall filkommandoer som pågår; se [`crate::exam_policy`].
+    pub(crate) files: u32,
+}
+
+#[derive(Debug)]
+struct Finished {
+    record: Record,
+    /// Filen i datamappen, når den er skrevet dit.
+    path: Option<PathBuf>,
+    unseen: bool,
 }
 
 impl Exam {
-    /// Ta opp igjen en eksamen som pågikk da appen ble avsluttet.
+    /// Ta opp igjen en eksamen som pågikk da appen ble avsluttet, og den sist ferdige loggen.
     pub(crate) fn resume(dir: Option<&Path>) -> Exam {
         let mut exam = Exam::default();
-        if let Some(dir) = dir
-            && let Ok(bytes) = fs::read(dir.join(EXAM_FILE))
-        {
+        let Some(dir) = dir else { return exam };
+        if let Ok(bytes) = fs::read(dir.join(EXAM_FILE)) {
             // En uleselig fil gir likevel eksamensmodus; omstarten står i loggen.
             let mut record = serde_json::from_slice::<Record>(&bytes)
                 .unwrap_or_else(|_| Record { started: now(), ..Record::default() });
+            if record.ended.is_some() {
+                // Appen stoppet mellom avslutningen og arkiveringen.
+                exam.finished = Some(Finished::filed(dir, record));
+                return exam;
+            }
             record.push(ExamEventKind::Restarted);
             // Kan ikke fila skrives nå, prøves det igjen ved neste hendelse.
             let _ = store(dir, &record);
             exam.active = Some(record);
         }
+        exam.finished = Finished::latest(dir);
         exam
+    }
+
+    /// Var en filvelger framme ved tidspunktet `at`? Hendelser kan meldes inn etterpå.
+    fn in_dialog(&self, at: u64) -> bool {
+        (self.dialogs > 0 && at >= self.dialog_since)
+            || self.last_dialog.is_some_and(|(from, to)| (from..=to).contains(&at))
+    }
+}
+
+impl Finished {
+    /// Arkiver den avsluttede loggen som ligger i `exam.json`.
+    fn filed(dir: &Path, record: Record) -> Finished {
+        let path = dir.join(format!("{LOG_PREFIX}{}{UNSEEN}", record.ended.unwrap_or(0)));
+        let moved = fs::rename(dir.join(EXAM_FILE), &path).is_ok();
+        Finished { record, path: moved.then_some(path), unseen: true }
+    }
+
+    /// Den nyeste ferdige loggen i datamappen.
+    fn latest(dir: &Path) -> Option<Finished> {
+        let ended = |path: &PathBuf| {
+            let rest = path.file_name()?.to_str()?.strip_prefix(LOG_PREFIX)?;
+            rest.split('.').next()?.parse::<u64>().ok()
+        };
+        let path = fs::read_dir(dir)
+            .ok()?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| ended(p).is_some())
+            .max_by_key(ended)?;
+        let record = serde_json::from_slice::<Record>(&fs::read(&path).ok()?).ok()?;
+        let unseen = path.to_string_lossy().ends_with(UNSEEN);
+        Some(Finished { record, path: Some(path), unseen })
     }
 }
 
 fn store(dir: &Path, record: &Record) -> Result<(), String> {
     let json = serde_json::to_vec_pretty(record).map_err(|e| e.to_string())?;
     crate::appdata::store(dir, EXAM_FILE, &json)
+}
+
+/// Skriv den ferdige loggen, og flytt den bort fra navnet som betyr at eksamen pågår.
+fn archive(dir: &Path, record: &Record) -> Result<Finished, String> {
+    store(dir, record)?;
+    let path = dir.join(format!("{LOG_PREFIX}{}{UNSEEN}", record.ended.unwrap_or(0)));
+    fs::rename(dir.join(EXAM_FILE), &path).map_err(|e| e.to_string())?;
+    Ok(Finished { record: record.clone(), path: Some(path), unseen: true })
 }
 
 impl Host {
@@ -243,12 +347,15 @@ impl Host {
 
     pub fn exam_status(&self) -> ExamStatus {
         let record = self.exam.active.as_ref();
+        let finished = self.exam.finished.as_ref();
         ExamStatus {
             active: record.is_some(),
             started: record.map_or(0, |r| r.started),
             now: now(),
             block_paste: record.is_some_and(|r| r.block_paste),
             counts: record.map(Record::counts).unwrap_or_default(),
+            log: finished.is_some(),
+            log_pending: record.is_none() && finished.is_some_and(|f| f.unseen),
         }
     }
 
@@ -265,6 +372,10 @@ impl Host {
         if self.recovery.is_some() {
             return Err("svar på spørsmålet om gjenoppretting først".to_owned());
         }
+        // En fil som er i ferd med å bli lest, ville ellers havnet i eksamensdokumentet.
+        if self.exam.files > 0 || self.exam.dialogs > 0 {
+            return Err(FILES_BUSY.to_owned());
+        }
         let mut record = Record {
             started: now(),
             block_paste,
@@ -275,74 +386,135 @@ impl Host {
         if let Some(dir) = &self.dir {
             store(dir, &record)?;
         }
+        // Det nye dokumentet skal ikke få fritekst fra appens standardvalg.
+        self.session.set_defaults(without_free_text(&self.app.defaults));
         self.new_document()?;
         self.exam = Exam { active: Some(record), ..Exam::default() };
         // --- custom tools --- biblioteket skjules under eksamen.
         self.sync_library();
-        // --- animation export --- en eksport fra før eksamen hører ikke med.
-        self.animation = None;
         Ok(self.exam_status())
     }
 
     /// Meld en hendelse fra vinduet eller grensesnittet.
     pub fn exam_event(&mut self, kind: ExamEventKind) -> ExamStatus {
+        self.exam_event_at(kind, now())
+    }
+
+    /// Meld en hendelse som skjedde ved `at` (se [`exam_clock`]).
+    pub fn exam_event_at(&mut self, kind: ExamEventKind, at: u64) -> ExamStatus {
         use ExamEventKind as K;
+        // Samme fokusbytte meldes gjerne av både vinduet og nettsiden.
         let counted = match kind {
-            // Samme fokusbytte meldes gjerne av både vinduet og nettsiden.
-            K::FocusLost => !self.exam.dialog && !self.exam.away,
-            K::FocusGained => self.exam.away,
-            K::CloseAttempt | K::MinimizeAttempt | K::PasteBlocked => true,
-            K::Started | K::Restarted | K::Ended => false,
+            K::FocusLost if self.exam.in_dialog(at) => {
+                (!self.exam.away && !self.exam.away_in_dialog).then_some(K::FocusLostInDialog)
+            }
+            K::FocusLost => (!self.exam.away).then_some(kind),
+            K::FocusGained => (self.exam.away || self.exam.away_in_dialog).then_some(kind),
+            K::CloseAttempt | K::MinimizeAttempt | K::PasteBlocked => Some(kind),
+            // Disse meldes bare av motoren selv.
+            K::Started
+            | K::Restarted
+            | K::Ended
+            | K::FileDialogOpened
+            | K::FileDialogClosed
+            | K::FocusLostInDialog => None,
         };
-        if counted && let Some(record) = &mut self.exam.active {
+        if let Some(kind) = counted
+            && self.exam_active()
+        {
             match kind {
                 K::FocusLost => self.exam.away = true,
-                K::FocusGained => self.exam.away = false,
+                K::FocusLostInDialog => self.exam.away_in_dialog = true,
+                K::FocusGained => {
+                    self.exam.away = false;
+                    self.exam.away_in_dialog = false;
+                }
                 _ => {}
             }
-            record.push(kind);
+            self.record(kind, at);
+        }
+        self.exam_status()
+    }
+
+    fn record(&mut self, kind: ExamEventKind, at: u64) {
+        if let Some(record) = &mut self.exam.active {
+            record.push_at(kind, at);
             if let Some(dir) = &self.dir {
                 // Hendelsen står i minnet selv om fila ikke lar seg skrive.
                 let _ = store(dir, record);
             }
         }
-        self.exam_status()
     }
 
+    /// En filvelger kommer fram (`open`) eller forsvinner. Flere kan være framme samtidig.
     pub(crate) fn exam_dialog(&mut self, open: bool) {
-        self.exam.dialog = open;
+        let at = now();
+        if open {
+            self.exam.dialogs += 1;
+            if self.exam.dialogs == 1 {
+                self.exam.dialog_since = at;
+                self.record(ExamEventKind::FileDialogOpened, at);
+            }
+        } else if self.exam.dialogs > 0 {
+            self.exam.dialogs -= 1;
+            if self.exam.dialogs == 0 {
+                self.exam.last_dialog = Some((self.exam.dialog_since, at));
+                self.record(ExamEventKind::FileDialogClosed, at);
+            }
+        }
     }
 
-    /// Avslutt eksamensmodus. Dokumentet blir stående, så det kan lagres.
+    /// Avslutt eksamensmodus. Dokumentet blir stående, så det kan lagres. Loggen skrives til
+    /// datamappen før eksamen regnes som avsluttet.
     pub fn end_exam(&mut self) -> Result<ExamSummary, String> {
         let mut record = self.exam.active.take().ok_or("eksamensmodus er ikke aktiv")?;
         record.push(ExamEventKind::Ended);
-        let ended = now();
-        record.ended = Some(ended);
-        if let Some(dir) = &self.dir {
-            match fs::remove_file(dir.join(EXAM_FILE)) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+        record.ended = Some(now());
+        let finished = match &self.dir {
+            Some(dir) => match archive(dir, &record) {
+                Ok(finished) => finished,
+                Err(e) => {
+                    record.ended = None;
+                    record.events.pop_if(|e| e.kind == ExamEventKind::Ended);
                     self.exam.active = Some(record);
-                    return Err(e.to_string());
+                    return Err(e);
                 }
-                _ => {}
-            }
-        }
-        let summary = ExamSummary {
-            started: record.started,
-            ended,
-            counts: record.counts(),
-            events: record.events.clone(),
+            },
+            None => Finished { record, path: None, unseen: true },
         };
-        self.exam.finished = Some(record);
+        let summary = finished.record.summary();
+        self.exam.finished = Some(finished);
+        self.apply_defaults();
         // --- custom tools ---
         self.sync_library();
         Ok(summary)
     }
 
+    /// Oppsummeringen av den sist avsluttede eksamenen. Ingen mens en ny pågår.
+    pub fn exam_summary(&self) -> Option<ExamSummary> {
+        let finished = self.exam.finished.as_ref().filter(|_| !self.exam_active())?;
+        Some(finished.record.summary())
+    }
+
+    /// Loggen er lagret eller lukket: den meldes ikke av seg selv igjen, men beholdes.
+    pub fn exam_log_seen(&mut self) {
+        let Some(finished) = &mut self.exam.finished else { return };
+        finished.unseen = false;
+        if let Some(path) = &finished.path
+            && let Some(name) = path.file_name().and_then(|n| n.to_str())
+            && let Some(stem) = name.strip_suffix(UNSEEN)
+        {
+            let seen = path.with_file_name(format!("{stem}.json"));
+            // Går ikke omdøpingen, vises loggen en gang til ved neste oppstart.
+            if fs::rename(path, &seen).is_ok() {
+                finished.path = Some(seen);
+            }
+        }
+    }
+
     /// Loggen fra den sist avsluttede eksamenen.
     pub fn exam_log(&self) -> Option<String> {
-        self.exam.finished.as_ref().map(Record::log)
+        self.exam.finished.as_ref().map(|f| f.record.log())
     }
 }
 
@@ -369,6 +541,9 @@ mod tests {
         let dir = folder("restart");
         let mut host = Host::new(Some(dir.clone()));
         host.session.eval_input("a = 1");
+        let existing = dir.join("x.skcas");
+        fs::create_dir_all(&dir).unwrap();
+        host.save_to(existing.clone()).unwrap();
         host.start_exam(true, 60).unwrap();
         assert!(host.session.objects().is_empty());
         assert!(host.start_exam(true, 60).is_err());
@@ -380,7 +555,7 @@ mod tests {
         host.exam_dialog(true);
         host.exam_event(ExamEventKind::FocusLost);
         host.exam_dialog(false);
-        assert!(host.open(dir.join("x.skcas")).is_err());
+        assert_eq!(host.open(existing).unwrap_err(), crate::exam_policy::NO_OPENING);
         assert!(host.recent_files().is_empty());
 
         let mut host = Host::new(Some(dir.clone()));
@@ -391,6 +566,60 @@ mod tests {
         assert_eq!(summary.counts.focus_losses, 1);
         assert!(host.exam_log().unwrap().contains("Fokus tapt: 1"));
         assert!(!Host::new(Some(dir.clone())).exam_active());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn events_are_judged_by_when_they_happened() {
+        let mut host = Host::new(None);
+        host.start_exam(false, 0).unwrap();
+        let before = now();
+        host.exam_dialog(true);
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        let during = now();
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        host.exam_dialog(false);
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        // Meldt inn etter at velgeren er borte, men skjedd mens den var framme.
+        let status = host.exam_event_at(ExamEventKind::FocusLost, during);
+        assert_eq!((status.counts.focus_losses, status.counts.dialog_focus_losses), (0, 1));
+        // Et nytt fokustap etterpå telles selv om vinduet aldri meldte at fokus kom tilbake.
+        let status = host.exam_event(ExamEventKind::FocusLost);
+        assert_eq!((status.counts.focus_losses, status.counts.dialog_focus_losses), (1, 1));
+        let status = host.exam_event(ExamEventKind::FocusGained);
+        assert_eq!(status.counts.file_dialogs, 1);
+        let status = host.exam_event_at(ExamEventKind::FocusLost, before.saturating_sub(10));
+        assert_eq!(status.counts.focus_losses, 2);
+    }
+
+    #[test]
+    fn an_unarchived_log_is_picked_up_after_a_crash() {
+        let dir = folder("unarchived");
+        let record = Record { started: 1, ended: Some(2), ..Record::default() };
+        store(&dir, &record).unwrap();
+        let host = Host::new(Some(dir.clone()));
+        assert!(!host.exam_active());
+        assert!(host.exam_status().log_pending);
+        let mut again = Host::new(Some(dir.clone()));
+        assert!(again.exam_status().log_pending);
+        again.exam_log_seen();
+        assert!(!Host::new(Some(dir.clone())).exam_status().log_pending);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_log_that_cannot_be_written_keeps_the_exam_going() {
+        let dir = folder("unwritable");
+        let mut host = Host::new(Some(dir.clone()));
+        host.start_exam(false, 0).unwrap();
+        // En mappe der filen skal ligge, gjør at den ikke kan skrives.
+        fs::remove_file(dir.join(EXAM_FILE)).unwrap();
+        fs::create_dir(dir.join(EXAM_FILE)).unwrap();
+        assert!(host.end_exam().is_err());
+        assert!(host.exam_active());
+        fs::remove_dir(dir.join(EXAM_FILE)).unwrap();
+        assert_eq!(host.end_exam().unwrap().counts.restarts, 0);
+        assert!(Host::new(Some(dir.clone())).exam_log().unwrap().contains("avsluttet"));
         let _ = fs::remove_dir_all(dir);
     }
 }
