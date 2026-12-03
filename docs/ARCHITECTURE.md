@@ -201,7 +201,7 @@ så lagring, angring og navnebytte følger med.
   ikke). Under en bevegelse samples den grovt og står i `pending`; slippet gir den fine kurven. Den
   fine kurven begrenses av antall utregninger (færre når kjeden går gjennom den symbolske motoren),
   ikke av klokka, så den avhenger bare av innholdet. Tidsgrensen er en nødbrems som forkaster hele
-  kurven; den prøves igjen ved neste omregning.
+  kurven; den prøves én gang til, og deretter står stedet udefinert til noe det bygger på endres.
 - **Spor** er en egenskap (`Look::trace`, angres og lagres), mens selve sporet ligger i
   `Session` (`skolecas-api/src/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
   ikke av tegningen, og lagres bare med «behold i fila».
