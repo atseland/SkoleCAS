@@ -828,11 +828,10 @@ pub(crate) fn quadrature(
 
 /// Avrund til `digits` gjeldende siffer.
 pub(crate) fn round_significant(v: f64, digits: u8) -> f64 {
-    if v == 0.0 || !v.is_finite() {
+    if v == 0.0 {
         return v;
     }
-    let digits = usize::from(digits.clamp(1, 17));
-    format!("{:.*e}", digits - 1, v).parse().unwrap_or(v)
+    skolecas_expr::format::round_significant(v, digits.clamp(1, 17))
 }
 
 /// Desimaltall som uttrykk. Heltallige verdier skrives uten desimaler.

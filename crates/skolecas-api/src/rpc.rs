@@ -288,6 +288,7 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
         c if c.starts_with("stats_") => crate::stats::call(host, c, args),
         c if c.starts_with("table_") => crate::table::call(host, c, args),
+        "number_fields" => crate::table::call(host, command, args),
         // --- 3d ---
         c if c == "scene3" || c.starts_with("space_") => {
             crate::space::rpc(&mut host.session, c, args)

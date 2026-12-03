@@ -127,12 +127,11 @@ pub(crate) fn parse_row(
         }
         ctx.define_variable(format!("{PLACEHOLDER}_{n}"));
     }
-    let expr = parse_with(&source, &ctx).map_err(|ParseError { message, span }| RowError {
-        code: "parse".to_owned(),
-        name: None,
-        message,
+    let expr = parse_with(&source, &ctx).map_err(|ParseError { message, span }| {
+        let ErrorDto { code, name, message } = crate::errors::written("parse", message);
         // Posisjonene gjelder den omskrevne teksten når raden har referanser.
-        span: if refs.is_empty() { span } else { Span::new(0, text.len()) },
+        let span = if refs.is_empty() { span } else { Span::new(0, text.len()) };
+        RowError { code, name, message, span }
     })?;
     // --- kommandonavn ---
     if let Some(message) = crate::errors::ambiguity(&expr) {

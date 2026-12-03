@@ -29,7 +29,8 @@ export interface ManualTable {
 
 export const tableApi = {
   functions: () => call<FunctionColumn[]>("table_functions"),
-  values: (ids: number[], start: number, end: number, step: number) =>
+  /** Intervallet sendes slik det er skrevet; motoren leser tallene. */
+  values: (ids: number[], start: string, end: string, step: string) =>
     call<TableReply>("table_values", { ids, start, end, step }),
   manual: () => call<ManualTable[]>("table_manual"),
   setManual: (id: number | null, rows: Point[]) =>

@@ -60,7 +60,7 @@ fn table_of_values_and_manual_points() {
     assert!(s.table_values(&[id], 0.0, 1e9, 1.0).unwrap().truncated);
 
     let row = |x: &str, y: &str| [x.to_owned(), y.to_owned()];
-    let list = s.table_manual_set(None, &[row("1", "2,5"), row("", "")]).unwrap();
+    let list = s.table_manual_set(None, &[row("1", "2.5"), row("", "")]).unwrap();
     assert_eq!(s.table_manual()[0].rows, [row("1", "2.5")]);
     let again = s.table_manual_set(list, &[row("1", "2"), row("-3", "4")]).unwrap();
     assert_eq!(again, list);
@@ -71,13 +71,17 @@ fn table_of_values_and_manual_points() {
 }
 
 #[test]
-fn csv_with_norwegian_numbers() {
+fn csv_uses_a_period_and_says_when_a_comma_is_kept_as_text() {
     let mut s = Session::new();
-    s.sheet_import_csv("A1", "\u{feff}a;b\r\n1,5;=A2*2\r\n").unwrap();
+    s.sheet_import_csv("A1", "\u{feff}a;b\r\n1.5;=A2*2\r\n").unwrap();
     assert_eq!(rows(&s, "A1:B2"), "a\tb\n1.5\t3");
-    assert_eq!(s.sheet_csv(), "a;b\r\n1,5;3\r\n");
-    // En enkelt kolonne har ikke noe skilletegn.
-    s.sheet_import_csv("D1", "tall\n1,5\n2,25\n").unwrap();
+    assert_eq!(s.sheet_csv(), "a,b\r\n1.5,3\r\n");
+    // En enkelt kolonne har ikke noe skilletegn, og kommaet gjør ikke feltene til tall.
+    let notice = s.sheet_import_csv("D1", "tall\n1,5\n2,25\n").unwrap_err();
+    assert_eq!((notice.code.as_str(), notice.name.as_deref()), ("decimalCommaCells", Some("2")));
+    assert_eq!(rows(&s, "D2:E3"), "1,5\t\n2,25\t");
+    s.sheet_use_points("D1:D3").unwrap();
+    assert_eq!(s.sheet_cell("D2").unwrap().kind, "number");
     assert_eq!(rows(&s, "D2:E3"), "1.5\t\n2.25\t");
 }
 

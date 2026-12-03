@@ -1,7 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { api, type ObjectDto, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
-import { change, latest, newGesture, pause, play, playing, release } from "../state";
+import { change, fail, latest, newGesture, pause, play, playing, release } from "../state";
 import Icon from "./Icon";
 
 const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Key }[] = [
@@ -28,11 +28,17 @@ export default function SliderControl(props: { object: ObjectDto }) {
   }
 
   async function setRange(patch: keyof ObjectPatch, input: HTMLInputElement) {
-    const value = input.valueAsNumber;
-    if (!Number.isFinite(value)) return;
-    const result = await change(api.updateObject(props.object.id, { [patch]: value }));
-    if (result?.status === "error") {
-      setProblem(errorText(result));
+    let read;
+    try {
+      read = await api.numberFields([input.value]);
+    } catch (reason) {
+      return fail(reason);
+    }
+    const result =
+      read.values && (await change(api.updateObject(props.object.id, { [patch]: read.values[0] })));
+    const error = read.error ?? (result?.status === "error" ? result : undefined);
+    if (error) {
+      setProblem(errorText(error));
       input.value = String(slider()[FIELDS.find((f) => f.patch === patch)!.key]);
     } else setProblem(undefined);
   }
@@ -81,8 +87,9 @@ export default function SliderControl(props: { object: ObjectDto }) {
               <label>
                 {t(field.label)}
                 <input
-                  type="number"
-                  step="any"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
                   value={slider()[field.key]}
                   onChange={(e) => void setRange(field.patch, e.currentTarget)}
                 />

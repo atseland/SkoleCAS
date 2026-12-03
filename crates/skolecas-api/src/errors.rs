@@ -1,6 +1,6 @@
 //! Feilkodene grensesnittet oversetter.
 
-use skolecas_expr::Expr;
+use skolecas_expr::{Expr, decimal_comma_of, find_decimal_comma};
 use skolecas_geo::GeoError;
 
 use crate::ErrorDto;
@@ -28,6 +28,26 @@ pub(crate) fn error(code: &str, name: Option<&str>) -> ErrorDto {
     ErrorDto { code: code.to_owned(), name: name.map(str::to_owned), message }
 }
 
+// --- tallformat ---
+/// Feilen med en ferdig skrevet melding. Forklaringen om desimaltegn har sin egen kode, så
+/// grensesnittet kan oversette den.
+pub(crate) fn written(code: &str, message: String) -> ErrorDto {
+    let comma = decimal_comma_of(&message).map(str::to_owned);
+    let code = if comma.is_some() { "decimalComma" } else { code };
+    ErrorDto { code: code.to_owned(), name: comma, message }
+}
+
+/// Feil antall argumenter kommer ofte av at komma er brukt som desimaltegn i `source`; da er det
+/// det som skal sies.
+pub(crate) fn explained(error: ErrorDto, source: &str) -> ErrorDto {
+    let arity = error.code == "arity" || error.message.contains("antall argumenter");
+    match arity.then(|| find_decimal_comma(source)).flatten() {
+        Some(comma) => written(&error.code, comma.message()),
+        None => error,
+    }
+}
+// --- /tallformat ---
+
 /// Feilen fra objektmodellen; `own` er navnet på objektet som ble endret, når det er kjent.
 pub(crate) fn geo_error(e: &GeoError, own: Option<&str>) -> ErrorDto {
     match e {
@@ -39,6 +59,9 @@ pub(crate) fn geo_error(e: &GeoError, own: Option<&str>) -> ErrorDto {
         GeoError::InvalidName(n) => error("invalidName", Some(n)),
         GeoError::ReservedName(n) => error("reservedName", Some(n)),
         GeoError::UnknownObject(_) => error("notFound", None),
+        GeoError::InvalidExpression(message) if decimal_comma_of(message).is_some() => {
+            written("invalid", message.clone())
+        }
         // Meldingen fra den symbolske motoren er ferdig skrevet.
         GeoError::Symbolic(message) => {
             ErrorDto { code: "cas".to_owned(), name: None, message: message.clone() }

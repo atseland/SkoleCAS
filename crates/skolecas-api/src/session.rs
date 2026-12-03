@@ -74,6 +74,7 @@ impl Default for Session {
 }
 
 fn input_error(e: ErrorDto, text: &str) -> InputResult {
+    let e = crate::errors::explained(e, text);
     InputResult::Error {
         code: e.code,
         name: e.name,
@@ -88,6 +89,7 @@ fn utf16(text: &str, byte: usize) -> usize {
 }
 
 fn input_failure(e: ErrorDto, text: &str) -> CasResult {
+    let e = crate::errors::explained(e, text);
     CasResult::Error {
         code: e.code,
         name: e.name,
@@ -98,13 +100,10 @@ fn input_failure(e: ErrorDto, text: &str) -> CasResult {
 }
 
 fn row_failure(text: &str, e: cas_rows::RowError) -> Box<CasResult> {
-    Box::new(CasResult::Error {
-        start: utf16(text, e.span.start),
-        end: utf16(text, e.span.end),
-        code: e.code,
-        name: e.name,
-        message: e.message,
-    })
+    let (start, end) = (utf16(text, e.span.start), utf16(text, e.span.end));
+    let e = ErrorDto { code: e.code, name: e.name, message: e.message };
+    let ErrorDto { code, name, message } = crate::errors::explained(e, text);
+    Box::new(CasResult::Error { start, end, code, name, message })
 }
 
 fn defined_name(expr: &Expr) -> Option<&str> {
@@ -343,10 +342,11 @@ impl Session {
         });
         parsed.map_err(|e| {
             let Span { start, end } = e.span;
+            let ErrorDto { code, name, message } = crate::errors::written("parse", e.message);
             Box::new(InputResult::Error {
-                code: "parse".to_owned(),
-                name: None,
-                message: e.message,
+                code,
+                name,
+                message,
                 start: utf16(text, start),
                 end: utf16(text, end),
             })

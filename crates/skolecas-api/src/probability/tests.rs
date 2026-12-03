@@ -28,7 +28,7 @@ fn near(a: f64, b: f64, tol: f64) {
 #[test]
 fn discrete_intervals() {
     let session = Session::new();
-    let s = settings("binomial", &[("n", "10"), ("p", "0,5")], Mode::Left, "", "3");
+    let s = settings("binomial", &[("n", "10"), ("p", "0.5")], Mode::Left, "", "3");
     let r = session.probability(&s, None);
     near(probability(&r), 0.171875, 1e-14);
     let outcome = r.result.unwrap();
@@ -74,7 +74,7 @@ fn wrong_arity_is_reported_as_such() {
 #[test]
 fn normal_both_ways() {
     let session = Session::new();
-    let s = settings("normal", &[], Mode::Between, "-1,96", "1.96");
+    let s = settings("normal", &[], Mode::Between, "-1.96", "1.96");
     near(probability(&session.probability(&s, None)), 0.950_004_209_703_559, 1e-12);
     let r = session.probability(&settings("normal", &[], Mode::Left, "", ""), Some("0.975"));
     let outcome = r.result.unwrap();
@@ -223,14 +223,14 @@ fn hypothesis_tests() {
         .unwrap();
         session.hypothesis_test(&settings)
     };
-    // t = 1 med én frihetsgrad gir p = 0,5.
+    // t = 1 med én frihetsgrad gir p = 0.5.
     let r = test("tMean", json!({ "data": "0 2", "mu0": "0" }), "two").result.unwrap();
     near(r.statistic, 1.0, 1e-14);
     near(r.p_value, 0.5, 1e-12);
     assert!(!r.reject);
     assert_eq!(r.hypotheses.unwrap().alternative, "μ ≠ 0");
     let summary =
-        json!({ "mean": "2,228138851986", "s": "3,3166247903554", "n": "11", "mu0": "0" });
+        json!({ "mean": "2.228138851986", "s": "3.3166247903554", "n": "11", "mu0": "0" });
     near(test("tMean", summary, "two").result.unwrap().p_value, 0.05, 1e-9);
 
     let r =
@@ -248,7 +248,7 @@ fn hypothesis_tests() {
 
     let field = |kind, fields| test(kind, fields, "two").error.unwrap().field;
     assert_eq!(field("tMean", json!({ "data": "1", "mu0": "0" })), "data");
-    assert_eq!(field("tMean", json!({ "data": "1,2,3", "mu0": "0" })), "data");
+    assert_eq!(field("tMean", json!({ "data": "1,5 2", "mu0": "0" })), "data");
     assert_eq!(
         field("proportion", json!({ "successes": "5", "n": "4", "p0": "0.5" })),
         "successes"

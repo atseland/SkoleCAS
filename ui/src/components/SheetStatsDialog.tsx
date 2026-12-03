@@ -26,8 +26,6 @@ const MARGIN = 28;
 const css = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-const short = (v: number) => String(Number(v.toPrecision(4)));
-
 /** Lerret i riktig oppløsning, tømt og klart til tegning. */
 function prepare(canvas: HTMLCanvasElement, height: number) {
   const ratio = window.devicePixelRatio || 1;
@@ -52,7 +50,7 @@ function Distribution(props: { stats: OneVariable }) {
   const HEIGHT = 230;
   createEffect(() => {
     colors();
-    const { bins, five } = props.stats;
+    const { bins, five, labels } = props.stats;
     const ctx = prepare(canvas, HEIGHT);
     const [min, q1, median, q3, max] = five;
     const low = bins[0]?.start ?? min;
@@ -76,8 +74,8 @@ function Distribution(props: { stats: OneVariable }) {
         ctx.fillText(String(bin.count), (x(bin.start) + x(bin.end)) / 2, base - height - 4);
       }
     }
-    ctx.fillText(short(low), x(low), base + 14);
-    ctx.fillText(short(high), x(high), base + 14);
+    ctx.fillText(labels.low, x(low), base + 14);
+    ctx.fillText(labels.high, x(high), base + 14);
 
     // Boksplottet under, på samme akse.
     const mid = 190;
@@ -99,7 +97,7 @@ function Distribution(props: { stats: OneVariable }) {
     ctx.lineTo(x(median), mid + 14);
     ctx.stroke();
     ctx.fillStyle = css("--axis-label");
-    ctx.fillText(short(median), x(median), mid + 28);
+    ctx.fillText(labels.median, x(median), mid + 28);
   });
   return (
     <canvas
@@ -117,7 +115,7 @@ function Scatter(props: { fit: Regression }) {
   const HEIGHT = 240;
   createEffect(() => {
     colors();
-    const { points, curve } = props.fit;
+    const { points, curve, ends } = props.fit;
     const ctx = prepare(canvas, HEIGHT);
     const xs = points.map((p) => p[0]);
     const ys = points.map((p) => p[1]);
@@ -138,11 +136,11 @@ function Scatter(props: { fit: Regression }) {
       ctx.fill();
     }
     ctx.fillStyle = css("--axis-label");
-    ctx.fillText(short(x0), x(x0), HEIGHT - 8);
-    ctx.fillText(short(x1), x(x1), HEIGHT - 8);
+    ctx.fillText(ends.x0, x(x0), HEIGHT - 8);
+    ctx.fillText(ends.x1, x(x1), HEIGHT - 8);
     ctx.textAlign = "left";
-    ctx.fillText(short(y1), 0, y(y1) + 4);
-    ctx.fillText(short(y0), 0, y(y0) + 4);
+    ctx.fillText(ends.y1, 0, y(y1) + 4);
+    ctx.fillText(ends.y0, 0, y(y0) + 4);
   });
   return (
     <canvas

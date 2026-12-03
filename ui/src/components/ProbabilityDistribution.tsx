@@ -18,6 +18,7 @@ import {
   type Mode,
   type Parameter,
   type Settings,
+  fieldErrorText,
 } from "../probability";
 import { fail, revision } from "../state";
 import ProbabilityChart from "./ProbabilityChart";
@@ -34,7 +35,7 @@ const used = (mode: Mode): ("a" | "b")[] =>
   mode === "left" ? ["b"] : mode === "right" ? ["a"] : ["a", "b"];
 
 const numeric = (text: string) => {
-  const value = Number(text.trim().replace(",", "."));
+  const value = Number(text.trim());
   return text.trim() !== "" && Number.isFinite(value) ? value : undefined;
 };
 
@@ -77,7 +78,7 @@ export default function ProbabilityDistribution() {
       const reply = await probabilityApi.compute(current, text);
       const solved = reply.result?.solved ? reply.result : undefined;
       if (!solved) {
-        setSolveError(reply.error?.message);
+        setSolveError(reply.error ? fieldErrorText(reply.error) : undefined);
         return;
       }
       const bounds = Object.fromEntries(used(current.mode).map((k) => [k, solved[k].text]));
@@ -138,7 +139,7 @@ export default function ProbabilityDistribution() {
       chiSquared: "Kjikvadrat",
     };
     if (!outcome || s().mode !== "left" || computed()?.distribution !== s().distribution) return;
-    const args = [...params().map((p) => parameterText(p).replace(",", ".")), outcome.b.text];
+    const args = [...params().map(parameterText), outcome.b.text];
     return `${names[s().distribution]}(${args.join(", ")}, sann)`;
   };
 
@@ -266,7 +267,7 @@ export default function ProbabilityDistribution() {
         <Show when={error()}>
           {(e) => (
             <p id={ids.error} class="error" role="alert">
-              {e().message}
+              {fieldErrorText(e())}
             </p>
           )}
         </Show>

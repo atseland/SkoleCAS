@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use skolecas_expr::format::round_significant;
 use skolecas_expr::{Expr, Number, to_latex, to_text};
 use skolecas_geo::spreadsheet::CellRange;
 use skolecas_num::{
@@ -52,6 +53,32 @@ pub struct OneVariable {
     /// Minimum, nedre kvartil, median, øvre kvartil og maksimum.
     pub five: [f64; 5],
     pub bins: Vec<BinDto>,
+    /// Tallene under diagrammene: venstre og høyre ende av aksen, og medianen.
+    pub labels: PlotLabels,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlotLabels {
+    pub low: String,
+    pub high: String,
+    pub median: String,
+}
+
+/// Ytterpunktene til punktene, slik aksene i spredningsplottet merkes.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AxisEnds {
+    pub x0: String,
+    pub x1: String,
+    pub y0: String,
+    pub y1: String,
+}
+
+/// Gjeldende siffer i merkene på diagrammene.
+const LABEL_DIGITS: u8 = 4;
+
+/// Et merke på et diagram: kort, men aldri finere enn dokumentets avrunding.
+fn mark(value: f64) -> String {
+    decimal_text(round_significant(value, LABEL_DIGITS))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -62,6 +89,7 @@ pub struct Regression {
     pub points: Vec<[f64; 2]>,
     /// Modellen over x-intervallet til punktene.
     pub curve: Vec<[f64; 2]>,
+    pub ends: AxisEnds,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -148,6 +176,7 @@ impl Session {
 
     /// Nøkkeltall og histogram for alle tallene i et område.
     pub fn stats_one(&self, range: &str) -> Result<OneVariable, ErrorDto> {
+        let _format = self.format_scope();
         let data = self.construction().sheet().column_values(parse_range(range)?);
         let none = || sheet_error("sheetNoNumbers", "Merkingen har ingen tall.");
         let q = quartiles(&data).ok_or_else(none)?;
@@ -169,16 +198,22 @@ impl Session {
         .collect();
         // Sturges' regel.
         let classes = ((data.len() as f64).log2().ceil() as usize + 1).clamp(1, 20);
-        let bins = histogram_equal_width(&data, classes)
+        let bins: Vec<BinDto> = histogram_equal_width(&data, classes)
             .unwrap_or_default()
             .into_iter()
             .map(|b| BinDto { start: b.start, end: b.end, count: b.count })
             .collect();
-        Ok(OneVariable { rows, five: [q.min, q.q1, q.median, q.q3, q.max], bins })
+        let labels = PlotLabels {
+            low: mark(bins.first().map_or(q.min, |b| b.start)),
+            high: mark(bins.last().map_or(q.max, |b| b.end)),
+            median: mark(q.median),
+        };
+        Ok(OneVariable { rows, five: [q.min, q.q1, q.median, q.q3, q.max], bins, labels })
     }
 
     /// Tilpass en modell til punktene i to kolonner.
     pub fn stats_regression(&self, range: &str, model: Model) -> Result<Regression, ErrorDto> {
+        let _format = self.format_scope();
         let points = self.points_in(two_columns(range)?);
         let fit = fit(&points, model)?;
         let mut shown = model_expr(&fit)?;
@@ -187,6 +222,10 @@ impl Session {
         let (lo, hi) = points
             .iter()
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p.0), b.max(p.0)));
+        let (bottom, top) = points
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p.1), b.max(p.1)));
+        let ends = AxisEnds { x0: mark(lo), x1: mark(hi), y0: mark(bottom), y1: mark(top) };
         let curve = skolecas_num::linspace(lo, hi, SAMPLES)
             .into_iter()
             .map(|x| [x, fit.curve.predict(x)])
@@ -197,6 +236,7 @@ impl Session {
             r2: decimal_text(fit.r_squared),
             points: points.into_iter().map(|(x, y)| [x, y]).collect(),
             curve,
+            ends,
         })
     }
 

@@ -385,6 +385,7 @@ fn read_content(document: &Document) -> Result<Construction, String> {
     settings.configure(&mut c);
     // --- probability ---
     if let Some(state) = &document.probability {
+        let state = crate::probability::with_points(state.clone());
         c.set_panel_state(crate::probability::PANEL, state.to_string());
         c.clear_history();
     }

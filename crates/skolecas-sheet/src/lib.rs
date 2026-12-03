@@ -7,7 +7,7 @@
 //! let at = |s: &str| s.parse::<CellRef>().unwrap();
 //! let mut sheet = Sheet::new();
 //! sheet.set(at("A1"), "2", &EmptyEnv);
-//! sheet.set(at("A2"), "3,5", &EmptyEnv);
+//! sheet.set(at("A2"), "3.5", &EmptyEnv);
 //! sheet.set(at("B1"), "=Sum(A1:A2)^2", &EmptyEnv);
 //! assert_eq!(sheet.value(at("B1")), &Value::Number(30.25));
 //! ```
@@ -15,7 +15,7 @@
 //! # Celleinnhold
 //!
 //! * tomt: ingen verdi
-//! * tall, med desimalpunktum eller desimalkomma
+//! * tall, med desimalpunktum (`3,5` er tekst)
 //! * `=formel`
 //! * `'tekst` (apostrofen tvinger tekst), ellers er alt annet tekst
 //!
@@ -53,12 +53,12 @@ mod scan;
 mod sheet;
 mod storage;
 
-pub use csv::CsvOptions;
+pub use csv::{CsvOptions, comma_numbers};
 pub use env::SheetEnv;
 pub use error::{CellError, SheetError};
-pub use format::{Align, CellFormat, format_number};
+pub use format::{Align, CellFormat, exchange_number, format_number};
 pub use formula::parse_expression;
 pub use functions::function_names;
 pub use patch::SheetPatch;
 pub use refs::{CellRange, CellRef, MAX_COLS, MAX_ROWS, column_index, column_name};
-pub use sheet::{Precedents, Sheet, Value, parse_number};
+pub use sheet::{Precedents, Sheet, Value, comma_number, parse_number};

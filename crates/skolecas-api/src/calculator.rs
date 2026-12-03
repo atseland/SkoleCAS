@@ -104,6 +104,7 @@ fn angle_values(definitions: &mut Definitions, c: &Construction, degrees: bool) 
 }
 
 fn failure(e: ErrorDto, text: &str) -> CalcResult {
+    let e = crate::errors::explained(e, text);
     CalcResult::Error {
         code: e.code,
         name: e.name,
@@ -140,9 +141,10 @@ impl Session {
             Ok(expr) => expr,
             Err(ParseError { message, span }) => {
                 let at = |byte: usize| text.get(..byte).map_or(0, |s| s.encode_utf16().count());
+                let ErrorDto { code, name, message } = crate::errors::written("parse", message);
                 return CalcResult::Error {
-                    code: "parse".to_owned(),
-                    name: None,
+                    code,
+                    name,
                     message,
                     start: at(span.start),
                     end: at(span.end),

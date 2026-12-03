@@ -3,10 +3,11 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
+use skolecas_expr::format::Precision;
 use skolecas_expr::{Env, ParseContext};
 
 use crate::error::CellError;
-use crate::format::{CellFormat, format_number};
+use crate::format::{CellFormat, exchange_number, format_number};
 use crate::formula::{Formula, compile};
 use crate::functions::Scope;
 use crate::refs::{CellRange, CellRef};
@@ -49,17 +50,25 @@ pub(crate) struct Cell {
     pub value: Value,
 }
 
-/// Les et tall med desimalpunktum eller desimalkomma. `nan` og `inf` er ikke tall.
+/// Les et tall skrevet med desimalpunktum. `nan` og `inf` er ikke tall.
 pub fn parse_number(s: &str) -> Option<f64> {
     let s = s.trim().replace('−', "-");
-    let allowed = |c: char| c.is_ascii_digit() || matches!(c, '.' | ',' | '+' | '-' | 'e' | 'E');
+    let allowed = |c: char| c.is_ascii_digit() || matches!(c, '.' | '+' | '-' | 'e' | 'E');
     if !s.chars().all(allowed) || !s.chars().any(|c| c.is_ascii_digit()) {
         return None;
     }
-    if s.matches(['.', ',']).count() > 1 {
+    s.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+/// Tallet skrevet med punktum, når teksten er ett tall med komma som desimaltegn. Slik tekst leses
+/// ikke som et tall.
+pub fn comma_number(s: &str) -> Option<String> {
+    let s = s.trim();
+    if s.matches(',').count() != 1 || s.contains('.') {
         return None;
     }
-    s.replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite())
+    let corrected = s.replace(',', ".");
+    parse_number(&corrected).map(|_| corrected)
 }
 
 /// Enkeltceller, områder og eksterne navn en formel viser til.
@@ -101,11 +110,25 @@ impl Sheet {
         self.cells.get(&c).map_or_else(CellFormat::default, |cell| cell.format)
     }
 
-    /// Teksten cellen viser.
+    /// Teksten cellen viser med standard nøyaktighet.
     pub fn display_text(&self, c: CellRef) -> String {
+        self.display_with(c, Precision::Standard)
+    }
+
+    /// Teksten cellen viser når dokumentet har valgt `precision`.
+    pub fn display_with(&self, c: CellRef, precision: Precision) -> String {
+        self.text_of(c, |v, decimals| format_number(v, decimals, precision))
+    }
+
+    /// Verdien som tekst til utklippstavlen, se [`exchange_number`].
+    pub fn exchange_text(&self, c: CellRef) -> String {
+        self.text_of(c, exchange_number)
+    }
+
+    fn text_of(&self, c: CellRef, number: impl Fn(f64, Option<u8>) -> String) -> String {
         match self.value(c) {
             Value::Empty => String::new(),
-            Value::Number(v) => format_number(*v, self.format(c).decimals),
+            Value::Number(v) => number(*v, self.format(c).decimals),
             Value::Text(t) => t.clone(),
             Value::Error(e) => e.code().to_owned(),
         }

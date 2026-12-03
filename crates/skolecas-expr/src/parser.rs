@@ -46,7 +46,7 @@ pub fn parse(src: &str) -> Result<Expr, ParseError> {
 
 /// Tolk en inntasting der navnene i `ctx` er definert fra før.
 pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
-    parse_within(src, ctx, &TYPED)
+    parse_within(src, ctx, &TYPED).map_err(|e| crate::decimal_comma::explain(src, e))
 }
 
 /// Tolk kanonisk tekst fra en lagret fil, med romslige grenser: det som kunne lagres, skal kunne

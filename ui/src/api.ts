@@ -287,6 +287,9 @@ export interface AppNotice {
 // --- /filer ---
 
 export const api = {
+  // --- tallformat --- verdiene i tallfelt, lest av motoren.
+  numberFields: (texts: string[]) =>
+    call<{ values?: number[]; error: EngineError | null }>("number_fields", { texts }),
   evalInput: (text: string) => call<InputResult>("eval_input", { text }),
   updateObject: (id: number, patch: ObjectPatch) =>
     call<InputResult>("update_object", { id, patch }),

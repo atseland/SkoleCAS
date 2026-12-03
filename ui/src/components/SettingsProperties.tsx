@@ -7,6 +7,7 @@ import { errorText, t, type Key } from "../i18n";
 import { prefsApi, type ObjectProps, type PropsPatch } from "../prefsApi";
 import { change, fail, objects } from "../state";
 import { cameras, sizes, viewportOf } from "../viewstate";
+import DecimalInput from "./DecimalInput";
 import Dialog from "./Dialog";
 import { Check, Choice } from "./SettingsPreferences";
 import SettingsTabs from "./SettingsTabs";
@@ -121,14 +122,9 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
                 {(key) => (
                   <label>
                     {t(`slider.${key}`)}
-                    <input
-                      type="number"
-                      step="any"
-                      required
+                    <DecimalInput
                       value={found()[key]}
-                      onInput={(e) =>
-                        setRange({ ...(range() ?? found()), [key]: e.currentTarget.valueAsNumber })
-                      }
+                      onValue={(value) => setRange({ ...(range() ?? found()), [key]: value })}
                     />
                   </label>
                 )}
