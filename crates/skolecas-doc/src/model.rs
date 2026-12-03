@@ -1,0 +1,401 @@
+//! Typene i `document.json`.
+//!
+//! Ukjente felt ignoreres, manglende felt får standardverdien, og ukjente valg i en
+//! opplisting blir til standardvalget. Slik kan filer fra nyere underversjoner åpnes.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
+
+/// Godta ukjente verdier ved å falle tilbake til standardverdien.
+fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned + Default,
+{
+    let value = Value::deserialize(deserializer)?;
+    Ok(T::deserialize(value).unwrap_or_default())
+}
+
+/// Millisekunder siden 1. januar 1970 (UTC).
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+/// Versjon av filformatet. Ny `major` betyr at eldre apper ikke kan lese filen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FormatVersion {
+    pub major: u32,
+    #[serde(default)]
+    pub minor: u32,
+}
+
+impl FormatVersion {
+    pub const CURRENT: FormatVersion = FormatVersion { major: 1, minor: 0 };
+}
+
+impl Default for FormatVersion {
+    fn default() -> Self {
+        Self::CURRENT
+    }
+}
+
+impl fmt::Display for FormatVersion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}.{}", self.major, self.minor)
+    }
+}
+
+/// Et helt SkoleCAS-dokument.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Document {
+    pub format: FormatVersion,
+    pub metadata: Metadata,
+    /// I konstruksjonsrekkefølge: et objekt kommer etter dem det bygger på.
+    pub objects: Vec<ObjectRecord>,
+    pub cas_rows: Vec<CasRow>,
+    /// Rå inntasting per celle, med A1-adresser som nøkler.
+    pub spreadsheet: BTreeMap<String, String>,
+    pub views: Views,
+    pub layout: Layout,
+    pub settings: Settings,
+    pub exam_mode: ExamMode,
+}
+
+impl Document {
+    /// Et tomt dokument med tidsstemplene satt til nå.
+    pub fn new(title: impl Into<String>) -> Self {
+        let now = now_ms();
+        Document {
+            metadata: Metadata {
+                title: title.into(),
+                created: now,
+                modified: now,
+                ..Metadata::default()
+            },
+            ..Document::default()
+        }
+    }
+
+    /// Merk dokumentet som endret nå, av denne appversjonen.
+    pub fn touch(&mut self) {
+        self.metadata.modified = now_ms();
+        self.metadata.app_version = Metadata::default().app_version;
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Metadata {
+    pub title: String,
+    /// Millisekunder siden 1. januar 1970 (UTC).
+    pub created: u64,
+    /// Millisekunder siden 1. januar 1970 (UTC).
+    pub modified: u64,
+    pub app_version: String,
+}
+
+impl Default for Metadata {
+    fn default() -> Self {
+        Metadata {
+            title: String::new(),
+            created: 0,
+            modified: 0,
+            app_version: env!("CARGO_PKG_VERSION").to_owned(),
+        }
+    }
+}
+
+/// Ett objekt i konstruksjonen.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ObjectRecord {
+    pub name: String,
+    /// Typemerke, f.eks. `point` eller `function`. Tolkes ikke her.
+    pub kind: String,
+    /// Kanonisk tekst, som tolkes på nytt ved lasting.
+    pub definition: String,
+    /// Verktøydefinisjon på geometrikjernens eget format,
+    /// f.eks. `{"tool":"Midpoint","args":["A","B"]}`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool_definition: Option<Value>,
+    pub style: Style,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caption: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Style {
+    /// CSS-farge.
+    pub color: String,
+    pub thickness: f32,
+    pub point_size: f32,
+    #[serde(deserialize_with = "lenient")]
+    pub line_dash: LineDash,
+    pub fill_opacity: f32,
+    pub label_visible: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub label_mode: LabelMode,
+    pub layer: u8,
+    pub hidden: bool,
+    pub auxiliary: bool,
+    pub fixed: bool,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Style {
+            color: "#1565c0".to_owned(),
+            thickness: 2.0,
+            point_size: 8.0,
+            line_dash: LineDash::default(),
+            fill_opacity: 0.1,
+            label_visible: true,
+            label_mode: LabelMode::default(),
+            layer: 0,
+            hidden: false,
+            auxiliary: false,
+            fixed: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LineDash {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+    DashDot,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LabelMode {
+    #[default]
+    Name,
+    NameAndValue,
+    Value,
+    Caption,
+}
+
+/// En rad i CAS-visningen.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CasRow {
+    pub input: String,
+    #[serde(deserialize_with = "lenient")]
+    pub mode: CasMode,
+    /// Mellomlagret svar, så dokumentet kan vises før raden regnes ut på nytt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output: Option<CasOutput>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CasMode {
+    #[default]
+    Exact,
+    Numeric,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CasOutput {
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub latex: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Views {
+    pub graphics: GraphicsView,
+    pub graphics2: GraphicsView,
+    pub view3d: View3d,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct GraphicsView {
+    pub viewport: ViewportBounds,
+    pub axes_visible: bool,
+    pub grid_visible: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub grid_type: GridType,
+}
+
+impl Default for GraphicsView {
+    fn default() -> Self {
+        GraphicsView {
+            viewport: ViewportBounds::default(),
+            axes_visible: true,
+            grid_visible: true,
+            grid_type: GridType::default(),
+        }
+    }
+}
+
+/// Utsnittet av verdensplanet.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ViewportBounds {
+    pub xmin: f64,
+    pub xmax: f64,
+    pub ymin: f64,
+    pub ymax: f64,
+}
+
+impl Default for ViewportBounds {
+    fn default() -> Self {
+        ViewportBounds { xmin: -10.0, xmax: 10.0, ymin: -7.0, ymax: 7.0 }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GridType {
+    #[default]
+    Major,
+    MajorAndMinor,
+    Isometric,
+    Polar,
+}
+
+/// 3D-visningen. Foreløpig bare plass til kameraet.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct View3d {
+    pub camera: Camera,
+}
+
+/// Kamera som går i bane rundt et målpunkt. Vinkler i radianer.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Camera {
+    pub azimuth: f64,
+    pub elevation: f64,
+    pub distance: f64,
+    pub target: [f64; 3],
+}
+
+impl Default for Camera {
+    fn default() -> Self {
+        Camera { azimuth: 0.8, elevation: 0.5, distance: 20.0, target: [0.0; 3] }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Layout {
+    #[serde(deserialize_with = "lenient")]
+    pub sub_app: SubApp,
+    /// Panelene i rekkefølge. En tom liste betyr delappens standardoppsett.
+    pub panels: Vec<Panel>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SubApp {
+    #[default]
+    Graf,
+    Geometri,
+    #[serde(rename = "3d")]
+    TreD,
+    Cas,
+    Sannsynlighet,
+    Kalkulator,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Panel {
+    /// F.eks. `algebra`, `graphics` eller `cas`.
+    pub id: String,
+    pub visible: bool,
+    /// Andel av plassen i delingen, fra 0 til 1.
+    pub size: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    pub rounding: Rounding,
+    #[serde(deserialize_with = "lenient")]
+    pub angle_unit: AngleUnit,
+    #[serde(deserialize_with = "lenient")]
+    pub language: Language,
+    pub font_size: u16,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            rounding: Rounding::default(),
+            angle_unit: AngleUnit::default(),
+            language: Language::default(),
+            font_size: 16,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Rounding {
+    #[serde(deserialize_with = "lenient")]
+    pub mode: RoundingMode,
+    /// Antall desimaler eller signifikante siffer.
+    pub digits: u8,
+}
+
+impl Default for Rounding {
+    fn default() -> Self {
+        Rounding { mode: RoundingMode::default(), digits: 2 }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RoundingMode {
+    #[default]
+    Decimals,
+    SignificantFigures,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AngleUnit {
+    #[default]
+    Degrees,
+    Radians,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Language {
+    #[default]
+    Nb,
+    Nn,
+    En,
+}
+
+/// Reservert for eksamensmodus.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ExamMode {
+    pub enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    /// Millisekunder siden 1. januar 1970 (UTC).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub started: Option<u64>,
+}
