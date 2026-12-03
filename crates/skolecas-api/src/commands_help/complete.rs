@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use skolecas_expr::Expr;
 use skolecas_geo::Definition;
 
-use super::{Entry, Field, Form, Kind, Language, MORE, find, registry, signature, utf16};
+use super::{Entry, Field, Form, Kind, Language, MORE, find, localize, registry, signature, utf16};
 use crate::{Session, document};
 
 /// Flest forslag mens brukeren skriver, og når brukeren ber om listen.
@@ -314,6 +314,7 @@ fn insertion(
     form: &Form,
     kind: Kind,
     called: bool,
+    language: Language,
 ) -> (String, Vec<[usize; 2]>, usize) {
     // Står parentesen der allerede, settes bare navnet inn.
     if kind == Kind::Constant || called {
@@ -322,6 +323,7 @@ fn insertion(
     let mut text = format!("{name}(");
     let mut places = Vec::new();
     for (i, param) in form.named().iter().enumerate() {
+        let param = localize::param(param, language);
         if i > 0 {
             text.push_str(", ");
         }
@@ -427,8 +429,9 @@ fn suggestions(
         let total = points + home + recency(context, entry.name());
         let forms = entry.forms.iter().filter(|f| f.contexts & field.bit() != 0);
         for (i, form) in forms.enumerate() {
-            let (insert, placeholders, caret) = insertion(name, form, entry.kind, called);
-            let label = signature(name, form, entry.kind).0;
+            let (insert, placeholders, caret) =
+                insertion(name, form, entry.kind, called, context.language);
+            let label = signature(name, form, entry.kind, context.language).0;
             let kind = match entry.kind {
                 Kind::Command => SuggestionKind::Command,
                 Kind::Function => SuggestionKind::Function,
@@ -495,7 +498,7 @@ fn suggestions(
 /// Kallet av en egen funksjon, med variablene som plassholdere.
 fn call_text(name: &str, params: &[&str]) -> (String, Vec<[usize; 2]>, usize) {
     let form = Form { contexts: 0, params: &[] };
-    let (mut text, ..) = insertion(name, &form, Kind::Function, false);
+    let (mut text, ..) = insertion(name, &form, Kind::Function, false, Language::default());
     text.pop();
     let mut places = Vec::new();
     for (i, p) in params.iter().enumerate() {
@@ -627,7 +630,7 @@ fn hint(
         .find(|(_, f)| fits(f))
         .or_else(|| forms.iter().max_by_key(|(_, f)| f.params.len()))
         .copied()?;
-    let (label, mut params) = signature(name, form, entry.kind);
+    let (label, mut params) = signature(name, form, entry.kind, context.language);
     let mut active = active;
     if form.variadic() {
         // De overskytende argumentene hører til «…».

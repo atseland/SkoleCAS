@@ -12,6 +12,7 @@ use skolecas_expr::msg;
 use crate::Session;
 
 mod complete;
+mod localize;
 mod registry;
 #[cfg(test)]
 mod tests;
@@ -230,7 +231,7 @@ fn find(name: &str) -> Vec<&'static Entry> {
 }
 
 /// `Løs( <Likning>, <Variabel> )`, med plassen til hver parameter i UTF-16.
-fn signature(name: &str, form: &Form, kind: Kind) -> (String, Vec<[usize; 2]>) {
+fn signature(name: &str, form: &Form, kind: Kind, language: Language) -> (String, Vec<[usize; 2]>) {
     if kind == Kind::Constant {
         return (name.to_owned(), Vec::new());
     }
@@ -245,7 +246,7 @@ fn signature(name: &str, form: &Form, kind: Kind) -> (String, Vec<[usize; 2]>) {
             label.push_str(MORE);
         } else {
             label.push('<');
-            label.push_str(param);
+            label.push_str(localize::param(param, language));
             label.push('>');
             places.push([from, utf16(&label)]);
         }
@@ -321,7 +322,7 @@ fn help_of(entry: &'static Entry, language: Language) -> HelpDto {
             .forms
             .iter()
             .map(|form| SignatureDto {
-                label: signature(name, form, entry.kind).0,
+                label: signature(name, form, entry.kind, language).0,
                 fields: Field::in_mask(form.contexts),
             })
             .collect(),
@@ -331,8 +332,12 @@ fn help_of(entry: &'static Entry, language: Language) -> HelpDto {
             .enumerate()
             .map(|(index, e)| ExampleDto {
                 index,
-                line: e.line.to_owned(),
-                setup: e.setup.iter().map(|s| (*s).to_owned()).collect(),
+                line: localize::example(e.line, language).into_owned(),
+                setup: e
+                    .setup
+                    .iter()
+                    .map(|s| localize::example(s, language).into_owned())
+                    .collect(),
                 fields: Field::in_mask(e.contexts),
             })
             .collect(),
@@ -382,6 +387,7 @@ impl Session {
         id: &str,
         index: usize,
         field: Field,
+        language: Language,
     ) -> Result<PreparedExample, Message> {
         let example = registry::ENTRIES
             .iter()
@@ -394,7 +400,10 @@ impl Session {
         } else {
             *Field::in_mask(example.contexts).first().ok_or_else(|| msg!("help.exampleUnusable"))?
         };
-        let (setup, line) = complete::rename_taken(self, example.setup, example.line);
+        let setup: Vec<_> = example.setup.iter().map(|s| localize::example(s, language)).collect();
+        let setup: Vec<&str> = setup.iter().map(AsRef::as_ref).collect();
+        let line = localize::example(example.line, language);
+        let (setup, line) = complete::rename_taken(self, &setup, &line);
         let mut added = Vec::new();
         for input in setup {
             if let crate::InputResult::Error { error, .. } = self.eval_input(&input) {
@@ -442,6 +451,8 @@ struct ExampleArgs {
     index: usize,
     #[serde(default)]
     field: Field,
+    #[serde(default)]
+    language: Language,
 }
 
 /// Er kommandoen en av modulens?
@@ -476,7 +487,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
         }
         "help_example" => {
             let a: ExampleArgs = read(args)?;
-            reply(session.prepare_example(&a.id, a.index, a.field)?)
+            reply(session.prepare_example(&a.id, a.index, a.field, a.language)?)
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

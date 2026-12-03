@@ -118,8 +118,19 @@ fn session() -> Session {
 /// Kjør et eksempel i et felt; `Err` forteller hva som gikk galt. `alias` skrives i stedet for
 /// oppføringens navn.
 fn run(entry: &Entry, index: usize, field: Field, alias: Option<&str>) -> Result<(), String> {
+    run_in(entry, index, field, alias, Language::Nb)
+}
+
+fn run_in(
+    entry: &Entry,
+    index: usize,
+    field: Field,
+    alias: Option<&str>,
+    language: Language,
+) -> Result<(), String> {
     let mut s = session();
-    let prepared = s.prepare_example(entry.name(), index, field).map_err(|e| e.to_string())?;
+    let prepared =
+        s.prepare_example(entry.name(), index, field, language).map_err(|e| e.to_string())?;
     assert_eq!(prepared.field, field);
     let line = match alias {
         Some(alias) => spelled(entry, &prepared.line, alias),
@@ -178,6 +189,62 @@ fn every_example_runs_in_every_field_it_claims() {
         }
     }
     assert!(failures.is_empty(), "{} feil:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// De engelske eksemplene bruker engelske navn, og virker like godt.
+#[test]
+fn every_english_example_runs_with_english_names() {
+    let mut failures = Vec::new();
+    for entry in ENTRIES {
+        for (index, example) in entry.examples.iter().enumerate() {
+            for field in Field::in_mask(example.contexts) {
+                if let Err(why) = run_in(entry, index, field, None, Language::En) {
+                    let shown = localize::example(example.line, Language::En);
+                    failures.push(format!("{field:?} {shown}: {why}"));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} feil:\n{}", failures.len(), failures.join("\n"));
+}
+
+#[test]
+fn help_in_english_has_no_norwegian_words() {
+    let help = command_help("solve", Language::En);
+    assert_eq!(help[0].signatures[0].label, "Solve( <Equation>, <Variable> )");
+    assert_eq!(help[0].examples[0].line, "Solve(x^2 - 5x + 6 = 0)");
+    let mut norwegian = Vec::new();
+    for item in command_list("", None, Language::En) {
+        for help in command_help(&item.id, Language::En) {
+            let shown = help.signatures.iter().map(|s| &s.label);
+            let lines = help.examples.iter().flat_map(|e| e.setup.iter().chain([&e.line]));
+            norwegian
+                .extend(shown.chain(lines).filter(|t| t.contains(['æ', 'ø', 'å', 'Ø'])).cloned());
+        }
+    }
+    assert!(norwegian.is_empty(), "{norwegian:#?}");
+    assert_eq!(
+        command_list("", Some(Category::Geometry), Language::En)
+            .iter()
+            .filter(|i| i.name == "Toppunkt")
+            .count(),
+        0
+    );
+}
+
+/// Hvert parameterord i registeret er oversatt, eller et symbol som er likt overalt.
+#[test]
+fn every_parameter_word_is_translated() {
+    // `x`, `a1`, `f(x, y)` og «…».
+    let symbol =
+        |w: &str| w.chars().nth(1).is_none_or(|second| second.is_ascii_digit() || second == '(');
+    let missing: BTreeSet<&str> = ENTRIES
+        .iter()
+        .flat_map(|e| e.forms.iter())
+        .flat_map(|f| f.params.iter().copied())
+        .filter(|w| !symbol(w) && !localize::WORDS.iter().any(|row| row[0] == *w))
+        .collect();
+    assert!(missing.is_empty(), "uten oversettelse: {missing:?}");
 }
 
 #[test]
@@ -255,7 +322,7 @@ fn a_prefix_suggests_the_command_with_placeholders_in_utf16() {
 fn english_interface_inserts_english_names() {
     let s = session();
     let english = CompletionContext { language: Language::En, ..context(Field::Algebra) };
-    assert_eq!(at_end(&s, "Mid", &english).suggestions[0].insert, "Midpoint(<Punkt>, <Punkt>)");
+    assert_eq!(at_end(&s, "Mid", &english).suggestions[0].insert, "Midpoint(<Point>, <Point>)");
     assert_eq!(
         at_end(&s, "Mid", &context(Field::Algebra)).suggestions[0].insert,
         "Midtpunkt(<Punkt>, <Punkt>)"
@@ -388,7 +455,7 @@ fn help_search_and_lookup() {
 fn examples_never_overwrite_the_users_objects() {
     let mut s = session();
     assert!(matches!(s.eval_input("A = (9, 9)"), InputResult::Ok { .. }));
-    let prepared = s.prepare_example("Midtpunkt", 0, Field::Algebra).unwrap();
+    let prepared = s.prepare_example("Midtpunkt", 0, Field::Algebra, Language::Nb).unwrap();
     assert_eq!(prepared.added, ["A_1 = (0, 0)", "B = (4, 2)"]);
     assert_eq!(prepared.line, "Midtpunkt(A_1, B)");
     assert!(matches!(s.eval_input(&prepared.line), InputResult::Ok { .. }));
@@ -440,7 +507,7 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
             .iter()
             .find(|x| x.id == "Sum")
             .map(|x| x.insert.as_str()),
-        Some("Sum(<Uttrykk>, <Variabel>, <Fra>, <Til>)")
+        Some("Sum(<Expression>, <Variable>, <From>, <To>)")
     );
     assert_eq!(command_help("Summer", Language::En)[0].name, "Sum");
 }
@@ -452,6 +519,8 @@ const DISPATCHED: &[(&str, &[&str])] = &[
     ("Median", &["Median", "Medianlinje"]),
     // Med tall er `Normal` fordelingen, med geometri den vinkelrette linjen.
     ("Normal", &["Normalfordeling", "Vinkelrett"]),
+    // Hjørnene i en mangekant og toppunktene til et kjeglesnitt.
+    ("Vertex", &["Hjørne", "Toppunkt"]),
 ];
 
 #[test]

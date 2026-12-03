@@ -47,9 +47,13 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("src-tauri/src/policy.rs", &["Tekst"]),
 ];
 
-/// Hjelpeteksten har navnene skrevet ut; dens egne tester holder den i takt med motorene.
-const SKIPPED: &[&str] =
-    &["skolecas-expr/src/commands.rs", "skolecas-api/src/commands_help/registry.rs"];
+/// Hjelpeteksten har navnene og parameterordene skrevet ut; dens egne tester holder den i takt
+/// med motorene.
+const SKIPPED: &[&str] = &[
+    "skolecas-expr/src/commands.rs",
+    "skolecas-api/src/commands_help/localize.rs",
+    "skolecas-api/src/commands_help/registry.rs",
+];
 
 fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
