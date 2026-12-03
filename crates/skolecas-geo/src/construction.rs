@@ -164,56 +164,6 @@ impl State {
             .ok_or_else(|| GeoError::UnknownName(name.to_owned()))
     }
 
-    fn children(&self) -> BTreeMap<ObjectId, Vec<ObjectId>> {
-        let mut out: BTreeMap<ObjectId, Vec<ObjectId>> = BTreeMap::new();
-        for o in self.objects.values() {
-            for p in &o.parents {
-                out.entry(*p).or_default().push(o.id);
-            }
-        }
-        out
-    }
-
-    /// `roots` og alt som avhenger av dem.
-    pub(crate) fn closure(&self, roots: &[ObjectId]) -> BTreeSet<ObjectId> {
-        let children = self.children();
-        let mut seen = BTreeSet::new();
-        let mut stack = roots.to_vec();
-        while let Some(id) = stack.pop() {
-            if seen.insert(id) {
-                stack.extend(children.get(&id).into_iter().flatten());
-            }
-        }
-        seen
-    }
-
-    /// Alle objekter med foreldre foran barn; ellers i opprettelsesrekkefølge.
-    pub fn topological_order(&self) -> Vec<ObjectId> {
-        let children = self.children();
-        let mut waiting: BTreeMap<ObjectId, usize> =
-            self.objects.values().map(|o| (o.id, o.parents.len())).collect();
-        let mut ready: BTreeSet<ObjectId> =
-            waiting.iter().filter(|(_, n)| **n == 0).map(|(id, _)| *id).collect();
-        let mut order = Vec::with_capacity(self.objects.len());
-        while let Some(id) = ready.pop_first() {
-            order.push(id);
-            for child in children.get(&id).into_iter().flatten() {
-                if let Some(n) = waiting.get_mut(child) {
-                    *n -= 1;
-                    if *n == 0 {
-                        ready.insert(*child);
-                    }
-                }
-            }
-        }
-        debug_assert_eq!(order.len(), self.objects.len(), "avhengighetsgrafen har en sykel");
-        order
-    }
-
-    pub(crate) fn ordered(&self, set: &BTreeSet<ObjectId>) -> Vec<ObjectId> {
-        self.topological_order().into_iter().filter(|id| set.contains(id)).collect()
-    }
-
     pub(crate) fn refresh(&mut self, id: ObjectId) {
         let Some(object) = self.objects.get(&id).cloned() else { return };
         // --- locus --- samples med egne regler for bildebudsjettet.
@@ -250,43 +200,6 @@ impl State {
         for id in self.affected(changed) {
             self.refresh(id);
         }
-    }
-
-    /// `roots` og alt som avhenger av dem, med foreldre foran barn. Ser bare på den delen av
-    /// grafen som berøres, så et drag ikke sorterer hele konstruksjonen.
-    fn affected(&self, roots: &[ObjectId]) -> Vec<ObjectId> {
-        let children = self.children();
-        let mut set = BTreeSet::new();
-        let mut stack = roots.to_vec();
-        while let Some(id) = stack.pop() {
-            if set.insert(id) {
-                stack.extend(children.get(&id).into_iter().flatten());
-            }
-        }
-        let mut waiting: BTreeMap<ObjectId, usize> = set
-            .iter()
-            .map(|id| {
-                let parents =
-                    self.objects.get(id).map(|o| o.parents.as_slice()).unwrap_or_default();
-                (*id, parents.iter().filter(|p| set.contains(p)).count())
-            })
-            .collect();
-        let mut ready: BTreeSet<ObjectId> =
-            waiting.iter().filter(|(_, n)| **n == 0).map(|(id, _)| *id).collect();
-        let mut order = Vec::with_capacity(set.len());
-        while let Some(id) = ready.pop_first() {
-            order.push(id);
-            for child in children.get(&id).into_iter().flatten() {
-                if let Some(n) = waiting.get_mut(child) {
-                    *n -= 1;
-                    if *n == 0 {
-                        ready.insert(*child);
-                    }
-                }
-            }
-        }
-        debug_assert_eq!(order.len(), set.len(), "avhengighetsgrafen har en sykel");
-        order
     }
 
     /// Valider definisjonen til `id` på nytt (etter at navn eller typer er endret).

@@ -356,19 +356,14 @@ fn definition(
 impl Construction {
     /// Objektene utdataene bygger på, i avhengighetsrekkefølge: det som kan velges som inndata.
     pub fn tool_ancestors(&self, outputs: &[ObjectId]) -> Vec<ObjectId> {
-        let mut seen = BTreeSet::new();
-        let mut stack: Vec<ObjectId> = outputs.to_vec();
-        while let Some(id) = stack.pop() {
-            for parent in self.get(id).map(|o| o.parents()).unwrap_or_default() {
-                if seen.insert(*parent) {
-                    stack.push(*parent);
-                }
-            }
+        let (mut seen, mut lineage) = (BTreeSet::new(), Vec::new());
+        for id in outputs {
+            self.state.lineage(*id, &mut seen, &mut lineage);
         }
         for id in outputs {
             seen.remove(id);
         }
-        self.topological_order().into_iter().filter(|id| seen.contains(id)).collect()
+        self.state.ordered(&seen)
     }
 
     /// Forslaget til inndata: de frie objektene utdataene bygger på.

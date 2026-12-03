@@ -31,6 +31,7 @@ mod conic;
 mod construction;
 mod defer;
 mod definition;
+mod dependencies;
 mod error;
 mod expression;
 pub mod geom;
