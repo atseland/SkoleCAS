@@ -47,9 +47,10 @@ fn expression(rng: &mut Rng, depth: u32) -> String {
 /// Likninger av de formene elevene møter: en funksjon av et lite polynom satt lik noe.
 fn equation(rng: &mut Rng) -> (String, String) {
     let k = |rng: &mut Rng| rng.below(13) as i64 - 6;
-    // To røtter svært tett sammen, også langt fra origo.
+    // To røtter svært tett sammen, også langt fra origo. Lenger ute enn dette skiller
+    // ikke fasiten i flyttall røttene fra hverandre.
     if rng.below(12) == 0 {
-        let far = ["1", "10^6", "10^12"][rng.below(3) as usize];
+        let far = ["1", "10^3", "10^6"][rng.below(3) as usize];
         let a = k(rng);
         return (format!("(x - ({a})*{far})*(x - ({a})*{far} - 1/1000)"), "0".to_owned());
     }
