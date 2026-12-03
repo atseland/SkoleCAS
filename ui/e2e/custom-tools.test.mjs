@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { BROWSER, CLICK_ERROR, start } from "./harness.mjs";
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
@@ -46,7 +46,10 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   const menu = async (item) => {
     await t.page.getByRole("button", { name: "Arkiv" }).click();
@@ -56,8 +59,8 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
   const closed = (box) => box.waitFor({ state: "detached" });
 
   async function accessible(what) {
+    await t.idle();
     const { page } = t;
-    await page.waitForTimeout(250);
     if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ path: AXE });
     const found = await page.evaluate(async () => {
       const result = await window.axe.run(document.querySelector("dialog"), {
@@ -75,11 +78,15 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     const line = items.find((i) => i.object === id && i.type === "polyline");
     assert.ok(line, `${name} tegnes`);
     const xs = line.points.map((p) => p[0]);
-    assert.ok(Math.max(...xs) - Math.min(...xs) < 1e-9, `${name} er loddrett: ${xs}`);
+    // Et dratt punkt rundes til utsnittets oppløsning, et klikket ikke: med hele piksler står
+    // linjen derfor ørlite skjevt.
+    const tilt = BROWSER === "webkit" ? CLICK_ERROR : 1e-9;
+    assert.ok(Math.max(...xs) - Math.min(...xs) < tilt, `${name} er loddrett: ${xs}`);
     return xs[0];
   }
+  /** Linjen står i `x`, så nøyaktig som klikkene den bygger på. */
   const standsAt = (name, x) =>
-    t.until(async () => Math.abs((await verticalAt(name)) - x) < 1e-6, `${name} ved x = ${x}`);
+    t.until(async () => Math.abs((await verticalAt(name)) - x) < CLICK_ERROR, `${name} ved x = ${x}`);
 
   const lines = async () => (await t.objects()).filter((o) => o.kind === "line");
 
@@ -146,7 +153,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await t.rpc("new_document");
     assert.equal((await t.rpc("customtool_list")).document.length, 0);
     await t.rpc("open", {});
-    await t.page.reload();
+    await t.reload();
     await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
     assert.equal((await t.rpc("customtool_list")).document[0].signature, "MinNormal(A, B)");
     await t.type("C = (2, 2)");
@@ -247,7 +254,27 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await box.getByRole("button", { name: "Avbryt eksporten" }).click();
     await box.getByRole("progressbar").waitFor({ state: "detached" });
     await box.getByRole("button", { name: "Lag animasjon", disabled: false }).waitFor();
+    // Avbruddet står i kø bak steget som tegnes; grensesnittet viser det før motoren har fått det.
+    await t.idle();
     await assert.rejects(t.rpc("anim_step"), /ingen eksport/);
     assert.ok(!existsSync(join(t.work, "lang.gif")));
+  });
+
+  it("viser ingen framdrift når eksporten avbrytes mens den starter", async () => {
+    const box = await animation(600);
+    // Starten holdes igjen til det er avbrutt.
+    let release;
+    const cancelled = new Promise((done) => (release = done));
+    await t.page.route("**/rpc", async (route) => {
+      if (route.request().postDataJSON().command === "anim_start") await cancelled;
+      await route.continue();
+    });
+    await box.getByRole("button", { name: "Lag animasjon" }).click();
+    await box.getByRole("button", { name: "Avbryt eksporten" }).click();
+    release();
+    await t.idle();
+    assert.equal(await box.getByRole("progressbar").count(), 0);
+    assert.ok(await box.getByRole("button", { name: "Lag animasjon" }).isEnabled());
+    await assert.rejects(t.rpc("anim_step"), /ingen eksport/);
   });
 });

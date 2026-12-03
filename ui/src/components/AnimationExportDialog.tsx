@@ -138,6 +138,8 @@ function ExportDialog(props: { onClose: () => void }) {
         height,
         format: format(),
       });
+      // Avbrutt mens eksporten startet: da skal ingen framdrift vises.
+      if (run !== mine) return;
       setProgress(at);
       while (run === mine && at.done < at.total) {
         at = await animationApi.step();
