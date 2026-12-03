@@ -28,7 +28,7 @@ pub use regression::{
     logarithmic_regression, logistic_regression, polynomial_regression, power_regression,
 };
 pub use sample::{Polyline, sample_function, sample_parametric, sample_polar};
-pub use solve::{Kind, derivative, extrema, intersections, roots};
+pub use solve::{Kind, Roots, derivative, extrema, intersections, roots, roots_checked};
 pub use special::{erf, erfc};
 pub use stats::{
     Bin, Frequency, Quartiles, frequency_table, histogram, histogram_equal_width, mean, median,
