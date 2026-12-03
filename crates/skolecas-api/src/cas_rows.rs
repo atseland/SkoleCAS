@@ -369,7 +369,7 @@ fn run(
             let question = cas_engine::with_command(mode, &expr);
             // --- ode ---
             let question = cas_engine::with_functions(&question, definitions);
-            let mut read = cas_engine::in_angle_unit(c.degrees(), &question, &result);
+            let mut read = angles::read_back(c.degrees(), &question, &result);
             // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare.
             if c.degrees()
                 && mode == CasMode::Numeric

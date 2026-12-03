@@ -343,8 +343,7 @@ export const api = {
   // --- cas ---
   casShow: (row: number, shown: boolean) => call<CasResult>("cas_show", { row, shown }),
   // --- calc ---
-  calculate: (text: string, degrees: boolean, answers: string[]) =>
-    call<CalcResult>("calculate", { text, degrees, answers }),
+  calculate: (text: string, answers: string[]) => call<CalcResult>("calculate", { text, answers }),
   documentState: () => call<DocumentState>("document_state"),
   setUntitledName: (name: string) => call<void>("set_untitled_name", { name }),
   newDocument: () => call<void>("new_document"),

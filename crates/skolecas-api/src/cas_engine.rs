@@ -11,7 +11,7 @@ use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, Obje
 use crate::{Cas, CasMode, Definition, Definitions, ValueDto, cas_rows, format};
 
 /// Gjeldende siffer i numeriske svar.
-const DIGITS: u8 = 10;
+pub(crate) const DIGITS: u8 = 10;
 /// Så mange svar huskes før hukommelsen tømmes.
 const CACHE: usize = 256;
 
@@ -69,21 +69,9 @@ pub(crate) fn with_functions(question: &Expr, definitions: &Definitions) -> Expr
 // --- /ode ---
 
 // --- cas-matrices-series-growth-trig ---
-/// Svaret slik det leses i dokumentets vinkelenhet. `question` er kommandoen på radianform eller
-/// slik den ble skrevet; vinkelsvar på likninger får gradtegn.
-pub(crate) fn in_angle_unit(degrees: bool, question: &Expr, result: &Expr) -> Expr {
-    if !degrees {
-        return result.clone();
-    }
-    skolecas_cas::degree_solutions(question, result).unwrap_or_else(|| angles::degree_form(result))
-}
 /// Desimalformen av et svar skrevet i dokumentets vinkelenhet.
 pub(crate) fn decimal_of(degrees: bool, read: &Expr) -> skolecas_cas::Result<Expr> {
-    if !degrees {
-        return skolecas_cas::numeric(read, DIGITS);
-    }
-    skolecas_cas::degree_decimal(read, DIGITS)
-        .unwrap_or_else(|| skolecas_cas::numeric(&angles::radian_form(read), DIGITS))
+    angles::decimal(degrees, read, DIGITS)
 }
 // --- /cas-matrices-series-growth-trig ---
 

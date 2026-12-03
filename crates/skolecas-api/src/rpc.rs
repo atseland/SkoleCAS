@@ -171,8 +171,6 @@ struct Show {
 struct Calculate {
     text: String,
     #[serde(default)]
-    degrees: bool,
-    #[serde(default)]
     answers: Vec<String>,
 }
 
@@ -252,7 +250,7 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         // --- calc ---
         "calculate" => {
             let a: Calculate = arguments(args)?;
-            reply(host.session.calculate(&a.text, a.degrees, &a.answers))
+            reply(host.session.calculate(&a.text, &a.answers))
         }
         "document_state" => reply(host.session.document_state()),
         "set_untitled_name" => {

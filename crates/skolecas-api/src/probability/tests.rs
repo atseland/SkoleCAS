@@ -205,8 +205,7 @@ fn commands_in_algebra_and_cas() {
         };
         assert_eq!(row.output.unwrap().text, "0.171875", "{mode:?}");
     }
-    let crate::CalcResult::Ok { answer } =
-        session.calculate("InversNormal(0, 1, 0.975)", false, &[])
+    let crate::CalcResult::Ok { answer } = session.calculate("InversNormal(0, 1, 0.975)", &[])
     else {
         panic!("kalkulatoren skulle regne ut");
     };
