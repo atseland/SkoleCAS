@@ -57,6 +57,11 @@ pub(crate) fn canonical(written: &str) -> Option<&'static str> {
     TABLE.iter().find(|(_, _, a)| a.contains(&lower.as_str())).map(|(n, _, _)| *n)
 }
 
+/// Navnene en formel godtar (uavhengig av store og små bokstaver), for kommandohjelpen.
+pub fn function_names() -> impl Iterator<Item = &'static str> {
+    TABLE.iter().flat_map(|(_, _, aliases)| aliases.iter().copied()).chain(["if", "hvis"])
+}
+
 pub(crate) fn is_function(name: &str) -> bool {
     TABLE.iter().any(|(n, _, _)| *n == name)
 }

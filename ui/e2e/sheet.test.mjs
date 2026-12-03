@@ -24,9 +24,13 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   };
   const cell = (name) => t.page.locator(`[data-cell="${name}"]`);
   const editor = () => t.page.locator(".sheet-editor");
-  const formula = () => t.page.getByRole("textbox", { name: "Formellinje" });
+  const formula = () => t.page.getByRole("combobox", { name: "Formellinje" });
   const address = () => t.page.getByRole("textbox", { name: "Celle eller område" });
-  const key = (name) => t.page.keyboard.press(name);
+  /** En tast sendes først når det er avgjort om forslagslisten er framme og tar den. */
+  const key = async (name) => {
+    await t.idle();
+    await t.page.keyboard.press(name);
+  };
   const copy = (range, inputs = false) => t.rpc("sheet_copy", { range, inputs });
   const expect = (range, wanted) =>
     t.until(async () => (await copy(range)) === wanted, `${range} = ${JSON.stringify(wanted)}`);

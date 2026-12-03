@@ -213,6 +213,12 @@ export default function CasPanel() {
                     }}
                   >
                     <input
+                      // --- help ---
+                      data-complete="cas"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded="false"
+                      aria-controls="completions"
                       data-math
                       data-cas-row={row}
                       type="text"

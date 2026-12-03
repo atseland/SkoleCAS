@@ -241,8 +241,10 @@ export async function start({ args = [] } = {}) {
   /** Skriv i inntastingsfeltet og vent til objektet er der. */
   async function type(text) {
     await idle();
-    const field = page.getByRole("textbox", { name: "Inntasting" });
+    const field = page.getByRole("combobox", { name: "Inntasting" });
     await field.fill(text);
+    // Forslagslisten kommer etter en kort pause, og tar da Enter; ventes den inn, er det avgjort.
+    await idle();
     await field.press("Enter");
     await until(async () => (await field.inputValue()) === "", `at «${text}» ble godtatt`);
   }
@@ -277,7 +279,7 @@ export async function start({ args = [] } = {}) {
     errors.length = 0;
     await open();
     await page.goto(url);
-    await page.getByRole("textbox", { name: "Inntasting" }).waitFor();
+    await page.getByRole("combobox", { name: "Inntasting" }).waitFor();
     await idle();
   }
 

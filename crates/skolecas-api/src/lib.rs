@@ -10,6 +10,9 @@ use skolecas_num as _;
 mod calculator;
 mod cas_engine;
 mod cas_rows;
+// --- help ---
+pub mod commands_help;
+// --- /help ---
 mod document;
 mod draw;
 mod dto;

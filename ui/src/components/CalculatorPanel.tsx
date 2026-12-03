@@ -213,6 +213,12 @@ export default function CalculatorPanel() {
       >
         <input
           ref={field}
+          // --- help ---
+          data-complete="calculator"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="completions"
           data-math
           type="text"
           class="field"
