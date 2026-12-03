@@ -8,17 +8,16 @@ use skolecas_expr::msg;
 use skolecas_expr::{BinaryOp, Expr, UnaryOp};
 
 use crate::calculus;
+use crate::constraint::{self, Constraint};
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Cn, Node};
+use crate::placeholder::SHIFTED;
 use crate::simplify::{self, simplify};
-use crate::solve::{self, Constraint};
+use crate::solve;
 
 /// Høyeste orden.
 const MAX_ORDER: u32 = 20;
-/// Midlertidig navn på `x − a`.
-const SHIFTED: &str = "\u{2}u";
-
 /// Funksjoner med sprang, eller som ikke er definert for reelle tall.
 const NOT_SMOOTH: [&str; 14] = [
     "floor", "ceil", "round", "sign", "mod", "If", "min", "max", "gcd", "lcm", "nCr", "nPr",
@@ -66,7 +65,7 @@ fn smooth(e: &Expr, var: &str, a: &Node) -> Result<()> {
 /// Betingelsene for at funksjonen er definert må holde strengt i punktet.
 fn inside(e: &Expr, var: &str, a: &Node) -> Result<()> {
     let mut conditions = Vec::new();
-    solve::constraints(e, var, &mut conditions);
+    constraint::as_written(e, var, &mut conditions);
     for c in conditions {
         let value = at(c.argument(), var, a)?;
         let holds = match c {
@@ -83,13 +82,9 @@ fn inside(e: &Expr, var: &str, a: &Node) -> Result<()> {
 }
 
 fn replace(e: &Expr, with: &Expr) -> Expr {
-    let go = |x: &Expr| replace(x, with);
     match e {
         Expr::Symbol(s) if s == SHIFTED => with.clone(),
-        Expr::Unary { op, expr } => Expr::unary(*op, go(expr)),
-        Expr::Binary { op, lhs, rhs } => Expr::binary(*op, go(lhs), go(rhs)),
-        Expr::Call { name, args } => Expr::call(name.clone(), args.iter().map(go).collect()),
-        other => other.clone(),
+        other => other.map_children(|x| replace(x, with)),
     }
 }
 

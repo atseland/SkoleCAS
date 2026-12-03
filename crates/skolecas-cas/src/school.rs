@@ -10,6 +10,7 @@ use crate::condition::{self, Assumptions};
 use crate::convert;
 use crate::error::{CasError, Result, invalid};
 use crate::node::{self, Cn, Node};
+use crate::sign;
 use crate::simplify::{self, simplify};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,7 +152,7 @@ fn infinite_geometric(first: &Node, ratio: &Node) -> Result<Expr> {
     let value = || exact(&node::div(first.clone(), node::sub(node::n(1), ratio.clone())));
     if ratio.has_symbols() {
         let size = node::func1("abs", ratio.clone());
-        if condition::nonneg(&node::sub(size.clone(), node::n(1)), &Assumptions::default()) {
+        if sign::nonneg(&node::sub(size.clone(), node::n(1)), &Assumptions::default()) {
             return invalid(msg!("cas.geometricDiverges"));
         }
         return Ok(conditional(
@@ -200,7 +201,7 @@ fn sequence(helper: Helper, args: &[Expr]) -> Result<Expr> {
             }
             let top = node::mul(vec![first, node::sub(node::pow(step.clone(), n), node::n(1))]);
             let value = exact(&node::div(top, one.clone()))?;
-            if step.has_symbols() && !condition::nonzero(&one, &Assumptions::default()) {
+            if step.has_symbols() && !sign::nonzero(&one, &Assumptions::default()) {
                 return Ok(conditional(
                     value,
                     Expr::relation(RelOp::Ne, convert::to_expr(&step)?, Expr::int(1)),

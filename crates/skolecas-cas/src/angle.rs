@@ -12,8 +12,10 @@ use crate::calculus;
 use crate::condition::WHEN;
 use crate::convert;
 use crate::error::Result;
+use crate::funcs::{self, TRIG};
 use crate::node::{self, Node};
 use crate::numeric;
+use crate::placeholder;
 use crate::simplify::simplify;
 use crate::solve::{self, Solution};
 
@@ -23,20 +25,12 @@ pub(crate) const INTEGER: &str = "Heltall";
 pub(crate) const DEGREES: &str = "Grader";
 
 const PERIODIC_NAMES: [&str; 8] = ["k", "n", "m", "j", "h", "p", "q", "r"];
-const TRIG: [&str; 6] = ["sin", "cos", "tan", "cot", "sec", "csc"];
 const INVERSE: [&str; 5] = ["asin", "acos", "atan", "acot", "atan2"];
 
 fn rename(e: &Expr, from: &str, to: &str) -> Expr {
-    let go = |x: &Expr| rename(x, from, to);
     match e {
         Expr::Symbol(s) if s == from => Expr::symbol(to),
-        Expr::Unary { op, expr } => Expr::unary(*op, go(expr)),
-        Expr::Binary { op, lhs, rhs } => Expr::binary(*op, go(lhs), go(rhs)),
-        Expr::Call { name, args } => Expr::call(name.clone(), args.iter().map(go).collect()),
-        Expr::List(v) => Expr::List(v.iter().map(go).collect()),
-        Expr::Relation { op, lhs, rhs } => Expr::relation(*op, go(lhs), go(rhs)),
-        Expr::Equation { lhs, rhs } => Expr::equation(go(lhs), go(rhs)),
-        other => other.clone(),
+        other => other.map_children(|x| rename(x, from, to)),
     }
 }
 
@@ -92,14 +86,7 @@ fn has_call(e: &Expr, names: &[&str]) -> bool {
 fn without_degrees(e: &Expr) -> Expr {
     match e {
         Expr::Unary { op: UnaryOp::Degree, expr } => without_degrees(expr),
-        Expr::Unary { op, expr } => Expr::unary(*op, without_degrees(expr)),
-        Expr::Binary { op, lhs, rhs } => {
-            Expr::binary(*op, without_degrees(lhs), without_degrees(rhs))
-        }
-        Expr::Call { name, args } => {
-            Expr::call(name.clone(), args.iter().map(without_degrees).collect())
-        }
-        other => other.clone(),
+        other => other.map_children(without_degrees),
     }
 }
 
@@ -108,7 +95,7 @@ fn without_degrees(e: &Expr) -> Expr {
 fn only_angle(e: &Expr, var: &str) -> bool {
     match e {
         Expr::Symbol(s) => s != var,
-        Expr::Call { name, args } if TRIG.contains(&name.as_str()) && args.len() == 1 => {
+        Expr::Call { name, args } if funcs::is_trig(name) && args.len() == 1 => {
             let argument = without_degrees(&args[0]);
             if !argument.free_symbols().contains(var) {
                 return true;
@@ -135,13 +122,13 @@ fn degree_value(e: &Expr) -> Option<Expr> {
     let mut found: Vec<Node> = Vec::new();
     collect_inverses(&n, &mut found);
     for (i, f) in found.iter().enumerate() {
-        let placeholder = node::sym(&format!("\u{3}a{i}"));
-        let radians = node::mul(vec![node::ratio(1, 180), node::pi(), placeholder]);
+        let name = node::sym(&placeholder::inverse(i));
+        let radians = node::mul(vec![node::ratio(1, 180), node::pi(), name]);
         n = n.replace(f, &radians);
     }
     let mut n = simplify(&n).ok()?;
     for (i, f) in found.iter().enumerate() {
-        n = n.replace(&node::sym(&format!("\u{3}a{i}")), f);
+        n = n.replace(&node::sym(&placeholder::inverse(i)), f);
     }
     convert::to_expr(&n).ok()
 }
@@ -241,24 +228,12 @@ pub fn degree_solutions(question: &Expr, answer: &Expr) -> Option<Expr> {
 
 /// `asin(c)` o.l. lest som grader, som desimaltall.
 fn inverses_in_degrees(e: &Expr) -> Result<Expr> {
-    let go = inverses_in_degrees;
     Ok(match e {
         Expr::Call { name, .. } if INVERSE.contains(&name.as_str()) => {
             let radians = eval_f64(e, &EmptyEnv)?;
             numeric::decimal_expr(radians.to_degrees(), 15)?
         }
-        Expr::Unary { op, expr } => Expr::unary(*op, go(expr)?),
-        Expr::Binary { op, lhs, rhs } => Expr::binary(*op, go(lhs)?, go(rhs)?),
-        Expr::Equation { lhs, rhs } => Expr::equation(go(lhs)?, go(rhs)?),
-        Expr::Relation { op, lhs, rhs } => Expr::relation(*op, go(lhs)?, go(rhs)?),
-        Expr::Call { name, args } => {
-            Expr::call(name.clone(), args.iter().map(go).collect::<Result<_>>()?)
-        }
-        Expr::List(v) => Expr::List(v.iter().map(go).collect::<Result<_>>()?),
-        Expr::Assign { name, params, value } => {
-            Expr::Assign { name: name.clone(), params: params.clone(), value: Box::new(go(value)?) }
-        }
-        other => other.clone(),
+        other => other.try_map_children(inverses_in_degrees)?,
     })
 }
 

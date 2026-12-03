@@ -1,15 +1,18 @@
-//! Numerikk: funksjonssampling, implisitte kurver, rotfinning, regresjon og sannsynlighet.
+//! Numerikk: funksjonssampling, implisitte kurver, rotsøk ([`search`]), integrasjon
+//! ([`quadrature`]), regresjon og sannsynlighet. Bygger bare på `skolecas-expr`; den symbolske
+//! motoren bygger på denne craten.
 
 mod dist;
 mod func;
 mod implicit;
-mod integrate;
+pub mod linear;
 // --- ode ---
 mod ode;
 // --- /ode ---
+pub mod quadrature;
 mod regression;
 mod sample;
-mod solve;
+pub mod search;
 mod special;
 mod stats;
 mod viewport;
@@ -22,14 +25,14 @@ pub use implicit::implicit_curve;
 // --- ode ---
 pub use ode::{slope_field, solve_ivp};
 // --- /ode ---
-pub use integrate::{Integral, area_between, integrate};
+pub use quadrature::{Integral, area_between, integrate};
 pub use regression::{
     Curve, Fit, Polynomial, RegressionError, exponential_regression, linear_regression,
     logarithmic_regression, logistic_regression, polynomial_regression, power_regression,
     r_squared,
 };
 pub use sample::{Polyline, sample_function, sample_parametric, sample_polar};
-pub use solve::{
+pub use search::{
     Extrema, Kind, Roots, derivative, extrema, extrema_checked, intersections, roots, roots_checked,
 };
 pub use special::{erf, erfc};

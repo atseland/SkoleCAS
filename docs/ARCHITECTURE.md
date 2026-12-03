@@ -29,11 +29,12 @@ crates/
   skolecas-expr     Lexer, parser, AST, pretty-print (tekst + LaTeX), kommandoregisteret.
                     Ingen avhengigheter til andre crates.
   skolecas-cas      Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
-                    expand, faktoriser, løs (polynom, lineære systemer, numerisk fallback),
-                    derivere, integrere (grunnleggende), grenser, summer.
-  skolecas-num      Numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver
-                    (marching squares), rotfinning, ekstremalpunkt, regresjon, statistikk,
-                    sannsynlighetsfordelinger.
+                    expand, faktoriser, løs (polynom, lineære systemer), derivere, integrere
+                    (grunnleggende), grenser, summer. Numerisk fallback går gjennom skolecas-num.
+  skolecas-num      All numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver
+                    (marching squares), rotfinning, ekstremalpunkt, Newtons metode, numerisk
+                    integrasjon, regresjon, statistikk, sannsynlighetsfordelinger. Bygger bare
+                    på skolecas-expr.
   skolecas-geo      Geometrikjerne: objektgraf (DAG) med avhengigheter, punkter/linjer/segmenter/
                     sirkler/polygoner/kjeglesnitt/vektorer, skjæring, konstruksjonsverktøy,
                     oppdatering ved drag, angre/gjør om.
@@ -45,8 +46,15 @@ src-tauri/          Tauri-app: tynne #[tauri::command]-wrappere rundt skolecas-a
 ui/                 Frontend.
 ```
 
-Avhengighetsretning: expr ← cas ← num ← sheet ← geo ← api ← src-tauri (space ← geo; doc bruker bare expr, til meldingene, og brukes av api). (num kan bruke cas for
-evaluering; geo bruker num for skjæringer.)
+Avhengighetsretning (`a ← b` betyr at `b` avhenger av `a`; dette er nøyaktig det `Cargo.toml`-ene
+sier):
+
+- `expr` avhenger ikke av andre crates i arbeidsområdet.
+- `expr ← doc`: doc bruker expr til feilmeldingene.
+- `expr ← num ← cas`: num kjenner ikke den symbolske motoren, og cas bruker num til alt numerisk.
+- `expr, num ← sheet`; `expr ← space`.
+- `expr, num, cas, sheet, space ← geo`.
+- `expr, cas, num, geo, space, doc ← api ← src-tauri`.
 
 ## Kjernekontrakter (stabile – endres kun via orkestrator)
 
@@ -101,7 +109,7 @@ Orkestrator (main) fletter worktree-grener. Implementasjon skjer i worktrees av 
 **Bølge 1 (MVP, vertikalt snitt)**
 - expr: parser/AST/tekst/LaTeX + felles evaluator (`Expr → f64` med `Env`-trait).
 - cas: eksakte rasjonale tall, forenkle/expand/faktoriser, løs lineære og andregrads likninger og
-  lineære systemer, derivasjon, enkel rotfinning (numerisk fallback ligger i cas, ikke num).
+  lineære systemer, derivasjon, numerisk fallback (søkene ligger i num).
 - num: adaptiv sampling med diskontinuiteter, nullpunkter/ekstremalpunkter/skjæring av grafer.
 - geo: punkt, linje, segment, stråle, sirkel, skjæring, midtpunkt, normal/parallell, polygon;
   avhengighets-DAG, dra frie punkter, angre/gjør om.
@@ -129,7 +137,11 @@ perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrundin
   flyttallsevaluatoren. Andre crates utvider den via `Env`, aldri med egne evaluatorer.
 - Navneoppløsning (`xy` → `x*y` vs. definert `xy`) gjøres med `ParseContext` fra api/Session,
   som kjenner definerte navn.
-- Numerisk fallback for løsning ligger i cas (bruker `eval_f64`); num bygger på cas, ikke omvendt.
+- All numerikk (rotsøk, ekstremalpunkter, Newtons metode, numerisk integrasjon) ligger i num og
+  regner på `f64`-funksjoner; cas bygger på num, ikke omvendt. Det cas eier selv, er veien fra
+  symbolsk uttrykk til pålitelig flyttall (`cas/src/numeric.rs`), arbeidsbudsjettet (gis til søkene
+  som en `Charge`) og feilmeldingene. num har to søk og to integrasjonsdrivere med ulike garantier,
+  se modulkommentarene i `num/src/search` og `num/src/quadrature`.
 - `.skcas` lagrer hvert objekts kanoniske tekst (`to_text`) + stil/metadata, ikke serialisert AST
   (unngår serde-rekursjonsgrense; formatet blir lesbart og stabilt).
 - Objektfunksjoner (`x(A)`, `Distance(A,B)`, `Area(poly1)`) evalueres via `Env::call_expr`, som får

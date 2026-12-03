@@ -26,7 +26,7 @@ fn expression(rng: &mut Rng, depth: u32) -> String {
         return leaf(rng);
     }
     let d = depth - 1;
-    match rng.below(14) {
+    match rng.below(16) {
         0 | 1 => format!("({} + {})", expression(rng, d), expression(rng, d)),
         2 => format!("({} - {})", expression(rng, d), expression(rng, d)),
         3 | 4 => format!("({})*({})", expression(rng, d), expression(rng, d)),
@@ -38,6 +38,8 @@ fn expression(rng: &mut Rng, depth: u32) -> String {
         10 => format!("e^({})", expression(rng, d)),
         11 => format!("sin({})", expression(rng, d)),
         12 => format!("cos({})", expression(rng, d)),
+        13 => format!("cot({})", expression(rng, d)),
+        14 => format!("root({}, {})", expression(rng, d), 2 + rng.below(3)),
         _ => format!("({})^(1/3)", expression(rng, d)),
     }
 }
@@ -45,13 +47,20 @@ fn expression(rng: &mut Rng, depth: u32) -> String {
 /// Likninger av de formene elevene møter: en funksjon av et lite polynom satt lik noe.
 fn equation(rng: &mut Rng) -> (String, String) {
     let k = |rng: &mut Rng| rng.below(13) as i64 - 6;
+    // To røtter svært tett sammen, også langt fra origo. Lenger ute enn dette skiller
+    // ikke fasiten i flyttall røttene fra hverandre.
+    if rng.below(12) == 0 {
+        let far = ["1", "10^3", "10^6"][rng.below(3) as usize];
+        let a = k(rng);
+        return (format!("(x - ({a})*{far})*(x - ({a})*{far} - 1/1000)"), "0".to_owned());
+    }
     let inner = match rng.below(4) {
         0 => "x".to_owned(),
         1 => format!("({}x + {})", 1 + rng.below(4), k(rng)),
         2 => format!("(x^2 + {}x + {})", k(rng), k(rng)),
         _ => expression(rng, 2),
     };
-    let wrap = |rng: &mut Rng, u: &str| match rng.below(9) {
+    let wrap = |rng: &mut Rng, u: &str| match rng.below(11) {
         0 => format!("sqrt({u})"),
         1 => format!("abs({u})"),
         2 => format!("ln({u})"),
@@ -60,6 +69,8 @@ fn equation(rng: &mut Rng) -> (String, String) {
         5 => format!("1/({u})"),
         6 => format!("sin({u})"),
         7 => format!("({u})^2"),
+        8 => format!("cot({u})"),
+        9 => format!("root({u}, {})", 2 + rng.below(3)),
         _ => u.to_owned(),
     };
     let mut left = wrap(rng, &inner);

@@ -9,16 +9,18 @@ use num_traits::{Signed, ToPrimitive, Zero};
 
 use crate::arith;
 use crate::calculus::{self, differentiate};
+use crate::constraint::Constraint;
 use crate::error::{CasError, Result, unsupported};
 use crate::mpoly;
 use crate::node::{self, Node, func1};
 use crate::numeric::{self, Fun};
+use crate::partial;
+use crate::placeholder::SUBSTITUTE;
 use crate::simplify::{self, simplify};
-use crate::solve::{self, Constraint, Domain};
+use crate::solve::{self, Domain};
 use crate::upoly::UPoly;
 
 const MAX_DEPTH: u32 = 6;
-const SUBSTITUTE: &str = "\u{1}t";
 
 /// Et nytt navn på substitusjonsvariabelen for integralet i `x`. Hvert nivå må ha sitt eget,
 /// ellers blandes variablene når substitusjoner nøstes.
@@ -172,15 +174,8 @@ fn table(f: &Node, x: &str) -> Option<Node> {
 fn polynomial_in(f: &Node, x: &str) -> Option<UPoly> {
     let (rat, gens) = mpoly::rational_form(f, false).ok()?;
     let scale = rat.d.as_constant()?;
-    let vars = rat.n.vars();
-    if vars.len() > 1 || vars.iter().any(|v| gens.list[*v] != node::sym(x)) {
-        return None;
-    }
-    let c = match vars.iter().next() {
-        Some(v) => rat.n.coeffs(*v).iter().map(|c| c.as_constant()).collect::<Option<Vec<_>>>()?,
-        None => vec![rat.n.as_constant()?],
-    };
-    Some(UPoly::new(c).scale(&scale.recip()))
+    let p = UPoly::from_mpoly(&rat.n, &gens, &node::sym(x))?;
+    Some(p.scale(&scale.recip()))
 }
 
 /// `1/√(c − k·x²)` og `1/√(x² + c)`.
@@ -220,25 +215,14 @@ fn expanded(f: &Node, x: &str, depth: u32) -> Option<Node> {
 /// Rasjonale funksjoner med tallkoeffisienter: polynomdivisjon og delbrøkoppspalting.
 fn rational(f: &Node, x: &str) -> Option<Node> {
     let (rat, gens) = mpoly::rational_form(f, false).ok()?;
-    let convert = |p: &mpoly::MPoly| -> Option<UPoly> {
-        if p.vars().iter().any(|v| gens.list[*v] != node::sym(x)) {
-            return None;
-        }
-        match p.vars().iter().next() {
-            Some(v) => {
-                let c = p.coeffs(*v);
-                Some(UPoly::new(c.iter().map(|c| c.as_constant()).collect::<Option<_>>()?))
-            }
-            None => Some(UPoly::constant(p.as_constant()?)),
-        }
-    };
+    let var = node::sym(x);
+    let convert = |p: &mpoly::MPoly| UPoly::from_mpoly(p, &gens, &var);
     let numerator = convert(&rat.n)?;
     let denominator = convert(&rat.d)?;
     if denominator.degree() == 0 || denominator.degree() > 12 {
         return None;
     }
     let (quotient, remainder) = numerator.divrem(&denominator);
-    let var = node::sym(x);
     let mut terms: Vec<Node> = quotient
         .0
         .iter()
@@ -249,91 +233,36 @@ fn rational(f: &Node, x: &str) -> Option<Node> {
         })
         .collect();
     if !remainder.is_zero() {
-        terms.extend(partial_fractions(&remainder, &denominator, &var)?);
+        terms.extend(integrate_fractions(&remainder, &denominator, &var)?);
     }
     Some(node::add(terms))
 }
 
-fn upoly_node(p: &UPoly, x: &Node) -> Node {
-    node::add(
-        p.0.iter()
-            .enumerate()
-            .map(|(k, c)| {
-                node::mul(vec![node::num(c.clone()), node::pow(x.clone(), node::n(k as i64))])
-            })
-            .collect(),
-    )
-}
-
-fn partial_fractions(numerator: &UPoly, denominator: &UPoly, x: &Node) -> Option<Vec<Node>> {
+pub(crate) fn integrate_fractions(
+    numerator: &UPoly,
+    denominator: &UPoly,
+    x: &Node,
+) -> Option<Vec<Node>> {
     let (unit, factors) = denominator.factor();
     if factors.iter().any(|(f, m)| f.degree() > 2 || (f.degree() == 2 && *m > 1)) {
         return None;
     }
     let monic = denominator.scale(&unit.recip());
     let numerator = numerator.scale(&unit.recip());
-    // Én ukjent konstant per ledd; kolonnen er leddet ganget med hele nevneren.
-    let mut columns = Vec::new();
-    let mut parts = Vec::new();
-    for (f, m) in &factors {
-        let mut power = UPoly::from_ints(&[1]);
-        for k in 1..=*m {
-            power = power.mul(f);
-            let cofactor = monic.exact_div(&power)?;
-            if f.degree() == 1 {
-                columns.push(cofactor);
-                parts.push((f.clone(), k, 0));
-            } else {
-                columns.push(cofactor.clone());
-                parts.push((f.clone(), k, 0));
-                columns.push(cofactor.mul(&UPoly::from_ints(&[0, 1])));
-                parts.push((f.clone(), k, 1));
-            }
-        }
-    }
-    let size = monic.degree();
-    if columns.len() != size {
-        return None;
-    }
-    let mut matrix: Vec<Vec<BigRational>> = (0..size)
-        .map(|row| {
-            let mut r: Vec<BigRational> = columns.iter().map(|c| c.coeff(row)).collect();
-            r.push(numerator.coeff(row));
-            r
-        })
-        .collect();
-    for col in 0..size {
-        let p = (col..size).find(|i| !matrix[*i][col].is_zero())?;
-        matrix.swap(col, p);
-        let inverse = matrix[col][col].recip();
-        for v in &mut matrix[col] {
-            *v *= &inverse;
-        }
-        for i in 0..size {
-            if i != col && !matrix[i][col].is_zero() {
-                let factor = matrix[i][col].clone();
-                for k in 0..=size {
-                    let t = &factor * &matrix[col][k];
-                    matrix[i][k] -= t;
-                }
-            }
-        }
-    }
-    let value: Vec<BigRational> = (0..size).map(|i| matrix[i][size].clone()).collect();
+    let parts: Vec<(&UPoly, u32)> =
+        factors.iter().flat_map(|(f, m)| (1..=*m).map(move |k| (f, k))).collect();
+    let numerators = partial::split(&numerator, &monic, &factors).ok()?;
     let mut out = Vec::new();
-    let mut i = 0;
-    while i < parts.len() {
-        let (f, k, _) = &parts[i];
-        let k = i64::from(*k);
+    for ((f, k), part) in parts.into_iter().zip(numerators) {
+        let k = i64::from(k);
         if f.degree() == 1 {
-            let a = value[i].clone();
-            i += 1;
+            let a = part.coeff(0);
             if a.is_zero() {
                 continue;
             }
             // f = p·x + q
             let p = f.coeff(1);
-            let inner = upoly_node(f, x);
+            let inner = f.to_node(x);
             out.push(if k == 1 {
                 node::mul(vec![node::num(a / p), node::ln(func1("abs", inner))])
             } else {
@@ -343,11 +272,10 @@ fn partial_fractions(numerator: &UPoly, denominator: &UPoly, x: &Node) -> Option
                 ])
             });
         } else {
-            let (c, b) = (value[i].clone(), value[i + 1].clone());
-            i += 2;
+            let (c, b) = (part.coeff(0), part.coeff(1));
             // (b·x + c)/(p·x² + q·x + r)
             let (p, q, r) = (f.coeff(2), f.coeff(1), f.coeff(0));
-            let inner = upoly_node(f, x);
+            let inner = f.to_node(x);
             let log = b.clone() / (arith::int(2) * &p);
             if !log.is_zero() {
                 let argument = func1("abs", inner);

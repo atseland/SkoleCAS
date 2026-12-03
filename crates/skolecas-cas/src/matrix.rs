@@ -12,6 +12,7 @@ use skolecas_expr::{Message, msg};
 
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
+use crate::linear::reduce;
 use crate::node::{self, Node};
 use crate::simplify::{self, simplify};
 use crate::solve::Solution;
@@ -282,53 +283,6 @@ fn rationals(m: &Matrix, what: Message) -> Result<Rationals> {
 
 fn nodes(m: Rationals) -> Matrix {
     m.into_iter().map(|r| r.into_iter().map(node::num).collect()).collect()
-}
-
-fn bits(m: &Rationals) -> u64 {
-    m.iter().flatten().map(|x| x.numer().bits() + x.denom().bits()).max().unwrap_or(0)
-}
-
-/// Redusert trappeform (Gauss–Jordan) over de første `pivots_in` kolonnene, med
-/// pivotkolonnene og determinantfaktoren.
-fn reduce(mut m: Rationals, pivots_in: usize) -> Result<(Rationals, Vec<usize>, BigRational)> {
-    let height = m.len();
-    let width = m.first().map_or(0, Vec::len);
-    let mut pivots = Vec::new();
-    let mut factor = BigRational::one();
-    let mut r = 0;
-    for col in 0..pivots_in.min(width) {
-        if r == height {
-            break;
-        }
-        let Some(p) = (r..height).find(|i| !m[*i][col].is_zero()) else { continue };
-        if p != r {
-            m.swap(p, r);
-            factor = -factor;
-        }
-        let pivot = m[r][col].clone();
-        factor *= &pivot;
-        for x in &mut m[r] {
-            *x /= &pivot;
-        }
-        for i in 0..height {
-            if i == r || m[i][col].is_zero() {
-                continue;
-            }
-            let k = m[i][col].clone();
-            for j in 0..width {
-                let delta = &k * &m[r][j];
-                m[i][j] -= delta;
-            }
-        }
-        let big = bits(&m);
-        if big > 20_000 {
-            return Err(CasError::TooLarge);
-        }
-        charge(height * width * (1 + big as usize / 64))?;
-        pivots.push(col);
-        r += 1;
-    }
-    Ok((m, pivots, factor))
 }
 
 /// Utvikling etter første rad; ingen divisjon, så den gjelder også med bokstaver.

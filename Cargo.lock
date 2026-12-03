@@ -2943,7 +2943,7 @@ dependencies = [
  "num-rational",
  "num-traits",
  "skolecas-expr",
- "thiserror 2.0.21",
+ "skolecas-num",
 ]
 
 [[package]]
@@ -2979,7 +2979,6 @@ dependencies = [
  "skolecas-num",
  "skolecas-sheet",
  "skolecas-space",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2988,7 +2987,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "skolecas-expr",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2999,7 +2997,6 @@ dependencies = [
  "serde_json",
  "skolecas-expr",
  "skolecas-num",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3009,7 +3006,6 @@ dependencies = [
  "serde",
  "serde_json",
  "skolecas-expr",
- "thiserror 2.0.21",
 ]
 
 [[package]]

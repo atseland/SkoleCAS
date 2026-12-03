@@ -11,12 +11,14 @@ use std::cmp::Ordering;
 use skolecas_expr::{BinaryOp, BindVar, EmptyEnv, Expr, RelOp, eval_f64};
 
 use crate::calculus;
+use crate::constraint::{self, Constraint};
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
+use crate::funcs;
 use crate::node::{self, Cn, Node};
 use crate::numeric;
 use crate::simplify::{self, simplify};
-use crate::solve::{self, Constraint, Domain, Root, Solution};
+use crate::solve::{self, Domain, Root, Solution};
 
 /// Flest løsninger (eller delepunkter) i et intervall.
 const MAX_POINTS: i64 = 1_000;
@@ -252,8 +254,7 @@ impl Tree {
 }
 
 fn has_jumps(e: &Expr) -> bool {
-    matches!(e, Expr::Call { name, .. }
-        if matches!(name.as_str(), "floor" | "ceil" | "round" | "sign" | "mod" | "If"))
+    matches!(e, Expr::Call { name, .. } if funcs::has_jumps(name))
         || e.children().into_iter().any(has_jumps)
 }
 
@@ -366,7 +367,7 @@ fn inequality_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>>
                 }
             }
         }
-        solve::constraints(&equation, var, &mut r.domain);
+        constraint::as_written(&equation, var, &mut r.domain);
         for c in &r.domain {
             let g = c.argument();
             if !g.depends_on(var) {

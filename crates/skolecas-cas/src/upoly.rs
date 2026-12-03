@@ -6,6 +6,8 @@ use num_rational::BigRational;
 use num_traits::{One, Signed, Zero};
 
 use crate::arith;
+use crate::mpoly::{Gens, MPoly};
+use crate::node::{self, Node};
 
 const MAX_KRONECKER_TRIES: usize = 20_000;
 
@@ -22,6 +24,34 @@ fn cost(a: &[BigRational], b: &[BigRational]) -> u64 {
 pub(crate) struct UPoly(pub Vec<BigRational>);
 
 impl UPoly {
+    /// Polynomet `p` i uttrykket `x`, når alle variablene i `p` er `x` og koeffisientene tall.
+    pub(crate) fn from_mpoly(p: &MPoly, gens: &Gens, x: &Node) -> Option<UPoly> {
+        let vars = p.vars();
+        if vars.iter().any(|v| gens.list[*v] != *x) {
+            return None;
+        }
+        match vars.iter().next() {
+            Some(&v) => {
+                p.coeffs(v).iter().map(MPoly::as_constant).collect::<Option<_>>().map(UPoly::new)
+            }
+            None => p.as_constant().map(UPoly::constant),
+        }
+    }
+
+    /// Polynomet som uttrykk i `x`.
+    pub(crate) fn to_node(&self, x: &Node) -> Node {
+        node::add(
+            self.0
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| !c.is_zero())
+                .map(|(i, c)| {
+                    node::mul(vec![node::num(c.clone()), node::pow(x.clone(), node::n(i as i64))])
+                })
+                .collect(),
+        )
+    }
+
     pub(crate) fn new(mut c: Vec<BigRational>) -> Self {
         while c.last().is_some_and(Zero::is_zero) {
             c.pop();
