@@ -234,6 +234,17 @@ fn regression_from_points_follows_them() {
 }
 
 #[test]
+fn r_squared_of_constant_data_is_the_same_everywhere() {
+    // Alle y like: 1 når funksjonen treffer dem, ellers udefinert – som i regresjonen selv.
+    let mut c = Construction::new();
+    all(&mut c, &["l = {(1, 2), (2, 2), (3, 2)}", "f = RegLin(l)", "g(x) = x"]);
+    near(value(&mut c, "Forklaringsgrad(f)"), 1.0);
+    near(c.regression_r_squared(c.find("f").unwrap()).unwrap(), 1.0);
+    let off = c.parse("Forklaringsgrad(l, g)").unwrap();
+    assert!(c.input(off).is_err());
+}
+
+#[test]
 fn every_regression_model() {
     let mut c = Construction::new();
     let check = |c: &mut Construction, text: &str, x: f64, y: f64| {
