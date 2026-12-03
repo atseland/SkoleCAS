@@ -65,6 +65,9 @@ pub struct Session {
     pub(crate) perspectives: Vec<crate::Perspective>,
     // --- custom tools ---
     pub(crate) tools: crate::custom_tools::Tools,
+    // --- utklipp ---
+    /// Det som sist ble kopiert i regnearket. Hører ikke til dokumentet, så det overlever «Nytt».
+    pub(crate) clipboard: Option<crate::clipboard::Clipboard>,
 }
 
 impl Default for Session {
@@ -205,6 +208,8 @@ impl Session {
             perspectives: Vec::new(),
             // --- custom tools ---
             tools: Default::default(),
+            // --- utklipp ---
+            clipboard: None,
         }
     }
 
@@ -303,6 +308,9 @@ impl Session {
             dirty: self.dirty(),
             can_undo: self.construction.can_undo(),
             can_redo: self.construction.can_redo(),
+            // --- flyt ---
+            generation: self.generation,
+            revision: self.step(),
         }
     }
 

@@ -122,7 +122,7 @@ impl Host {
             return Ok(());
         }
         // --- filer ---
-        if self.files.is_locked(AUTOSAVE_FILE) {
+        if self.files.is_locked(dir, AUTOSAVE_FILE) {
             return Err("den gamle sikkerhetskopien er uleselig og overskrives ikke".to_owned());
         }
         if !self.session.dirty() {
@@ -185,13 +185,11 @@ impl Host {
     /// avgjør den.
     pub fn discard_autosave(&mut self) -> Result<(), String> {
         self.autosaved = None;
-        if self.recovery.is_some() || self.files.is_locked(AUTOSAVE_FILE) {
+        let Some(dir) = &self.dir else { return Ok(()) };
+        if self.recovery.is_some() || self.files.is_locked(dir, AUTOSAVE_FILE) {
             return Ok(());
         }
-        match &self.dir {
-            Some(dir) => skolecas_doc::discard_autosave(dir).map_err(|e| e.to_string()),
-            None => Ok(()),
-        }
+        skolecas_doc::discard_autosave(dir).map_err(|e| e.to_string())
     }
 
     // --- skall ---
@@ -242,7 +240,7 @@ impl Host {
     fn remember(&mut self, path: &Path) {
         self.recent.add(path);
         if let Some(dir) = &self.dir
-            && !self.files.is_locked(RECENT_FILE)
+            && !self.files.is_locked(dir, RECENT_FILE)
         {
             // Listen er en bekvemmelighet; at den ikke kan skrives, stopper ingenting.
             let _ = self.recent.save(dir);

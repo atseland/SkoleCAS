@@ -283,6 +283,9 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
         c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
         c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),
+        // --- utklipp og flyt --- før «sheet_» og «stats_», som ellers ville tatt dem.
+        c if crate::clipboard::handles(c) => crate::clipboard::rpc(&mut host.session, c, args),
+        c if crate::flow::handles(c) => crate::flow::rpc(&mut host.session, c, args),
         // --- sheet ---
         c if crate::sheet::handles(c) => crate::sheet::rpc(host, c, args),
         c if crate::stats::handles(c) => crate::stats::rpc(host, c, args),
@@ -418,35 +421,39 @@ fn dispatch_file(
 
 #[cfg(test)]
 mod routing_tests {
-    type Handles = fn(&str) -> bool;
+    use serde_json::json;
 
-    /// Modulene med egne kommandoer, hver med eksempler på dem.
-    const MODULES: &[(&[&str], Handles)] = &[
-        (&["probability_settings"], crate::probability::handles),
-        (&["exam_log_seen"], crate::settings_rpc::handles),
-        (&["anim_objects"], crate::animate::handles),
-        (&["customtool_list"], crate::custom_tools::handles),
-        (&["trace_info"], crate::trace::handles),
-        (&["protocol", "protocol_step"], crate::protocol::handles),
-        (&["perspectives"], crate::perspectives::handles),
-        (&["sheet_view"], crate::sheet::handles),
-        (&["stats_one"], crate::stats::handles),
-        (&["table_values", "number_fields"], crate::table::handles),
-        (&["scene3", "space_tool_click"], crate::space::handles),
-        (&["conic_form"], crate::conic::handles),
-        (&["vector_form"], crate::vector_form::handles),
-        (&["a11y_speech"], crate::a11y::handles),
-        (&["help_search"], crate::commands_help::handles),
-    ];
-
-    /// Rekkefølgen i [`super::call`] avgjør ingenting: hver kommando har én modul.
+    /// En kommando fra hver modul, og flere der et prefiks deles (utklipp og flyt står foran
+    /// `sheet_` og `stats_`), når fram til en modul som kjenner den.
     #[test]
-    fn each_command_belongs_to_one_module() {
-        for (owner, (commands, _)) in MODULES.iter().enumerate() {
-            for command in *commands {
-                let found: Vec<usize> =
-                    (0..MODULES.len()).filter(|i| (MODULES[*i].1)(command)).collect();
-                assert_eq!(found, [owner], "{command}");
+    fn every_module_gets_its_commands() {
+        for command in [
+            "probability_settings",
+            "exam_log_seen",
+            "anim_objects",
+            "customtool_list",
+            "trace_info",
+            "protocol",
+            "protocol_step",
+            "perspectives",
+            "sheet_clip",
+            "sheet_paste_clip",
+            "sheet_view",
+            "delete_reporting",
+            "stats_columns",
+            "stats_one",
+            "table_values",
+            "number_fields",
+            "scene3",
+            "space_tool_click",
+            "conic_form",
+            "vector_form",
+            "a11y_speech",
+            "help_list",
+        ] {
+            let mut host = crate::Host::new(None);
+            if let Err(e) = super::call(&mut host, command, json!({})) {
+                assert!(!e.starts_with("ukjent kommando"), "{command}: {e}");
             }
         }
     }

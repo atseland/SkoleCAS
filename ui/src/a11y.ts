@@ -68,8 +68,9 @@ export async function announceObjects(lead: string, ids: number[]) {
     const described = await a11yApi.describe(ids.slice(0, 3));
     const more = ids.length > 3 ? ` ${t("a11y.more", { count: ids.length - 3 })}` : "";
     announce(`${lead} ${described.join(". ")}.${more}`);
-  } catch {
-    // Handlingen er utført; bare opplesningen uteble.
+  } catch (reason) {
+    // Handlingen er utført; bare opplesningen uteble, så det logges uten å avbryte brukeren.
+    console.warn("Kunne ikke beskrive objektene:", reason);
   }
 }
 
@@ -96,8 +97,9 @@ async function flush() {
       spoken.set(`${lang} ${text}`, said[i]);
       batch.get(text)!.forEach((done) => done(said[i]));
     });
-  } catch {
+  } catch (reason) {
     // Formelen har fortsatt MathML.
+    console.warn("Kunne ikke lage opplest matematikk:", reason);
   }
 }
 
@@ -135,7 +137,8 @@ export function useSpeech(text: Accessor<string | undefined>): Accessor<string |
 export const speak = async (text: string) => {
   try {
     return (await a11yApi.speech([text]))[0];
-  } catch {
+  } catch (reason) {
+    console.warn("Kunne ikke lage opplest matematikk:", reason);
     return text;
   }
 };

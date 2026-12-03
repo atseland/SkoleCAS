@@ -53,6 +53,7 @@ mod sheet;
 mod storage;
 
 pub use csv::{CsvOptions, comma_numbers};
+pub use edit::Clip;
 pub use error::{CellError, SheetError};
 pub use format::{Align, CellFormat, exchange_number, format_number};
 pub use functions::function_names;

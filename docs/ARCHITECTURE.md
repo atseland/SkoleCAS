@@ -120,6 +120,8 @@ perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrundin
   headless nettleser mot ekte `Session` (testserver i repoet).
 - Tauri og e2e-testserveren deler én kommandotolk: `skolecas_api::rpc`. Nye kommandoer legges inn der;
   en modul med egne kommandoer har `handles` (hvilke) og `rpc` (utfør), og dispatcheren bare spør.
+  Der to deler et prefiks (utklipp og `sheet_`, flyt og `stats_`), står den med de navngitte
+  kommandoene først.
 - Filer skrives kun til en sti brukeren har valgt, eller til appens datamappe (autolagring, nylige filer).
 - `.skcas`-objekter spilles av i avhengighetsrekkefølge; `toolDefinition` holder variantnavn + argumenter.
 - E2E: `pnpm -C ui e2e` (headless Chromium mot ekte `Session` via `crates/skolecas-api/examples/e2e_server.rs`).

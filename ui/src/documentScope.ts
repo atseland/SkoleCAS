@@ -1,0 +1,48 @@
+// Grensesnittets tilstand som hører til ett dokument: utkast, merking, åpne dialoger og valg. Den
+// nullstilles samlet når et annet dokument tar over (nytt, åpne, gjenoppretting, eksamen), og
+// arbeidsflaten bygges opp på nytt, så ingenting lokalt i komponentene blir med videre.
+//
+// Modul-tilstand melder seg med `onNewDocument`. Det som lever i en komponent, forsvinner med den.
+import { createSignal } from "solid-js";
+
+const resets = new Set<() => void>();
+const queues = new Set<() => unknown>();
+
+function register<T>(set: Set<T>, item: T) {
+  set.add(item);
+  return () => void set.delete(item);
+}
+
+/** `reset` kalles når dokumentet byttes. Returverdien melder den av. */
+export const onNewDocument = (reset: () => void) => register(resets, reset);
+
+/** `settled` er ferdig når endringene modulen holder i kø, er sendt og utført. */
+export const onPendingEdits = (settled: () => unknown) => register(queues, settled);
+
+/**
+ * Send det som er halvskrevet, før dokumentet kanskje byttes ut: feltet med fokus forlates et
+ * øyeblikk, som sender innholdet der feltet gjør det, og køene ventes ut.
+ */
+export async function flushEdits() {
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement && field.closest(".content")) {
+    field.blur();
+    field.focus({ preventScroll: true });
+  }
+  await Promise.all([...queues].map((settled) => settled()));
+}
+
+const [epoch, setEpoch] = createSignal(1);
+/** Øker hver gang dokumentet byttes. Et svar bestilt før det, gjelder ikke lenger. */
+export { epoch as documentEpoch };
+
+let current: number | undefined;
+
+/** Motoren oppgir dokumentnummeret `generation`; er det et nytt, nullstilles tilstanden. */
+export function enterDocument(generation: number) {
+  const previous = current;
+  current = generation;
+  if (previous === undefined || previous === generation) return;
+  resets.forEach((reset) => reset());
+  setEpoch((n) => n + 1);
+}

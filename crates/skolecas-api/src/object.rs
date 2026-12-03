@@ -374,6 +374,8 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         // --- grafsøk ---
         searched: c.search_limit(object.id),
         incomplete: object.search_incomplete(),
+        // --- flyt ---
+        no_values: crate::flow::no_values(c, object),
     }
 }
 
