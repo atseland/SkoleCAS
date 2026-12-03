@@ -61,6 +61,8 @@ pub use ast::{BinaryOp, Constant, Expr, RelOp, UnaryOp};
 pub use builtins::{builtin_function_names, constant_names, is_builtin_function};
 pub use error::{ParseError, Span};
 pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};
+
+pub mod combinatorics;
 pub use latex::to_latex;
 pub use lexer::ParseContext;
 pub use number::Number;

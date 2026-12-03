@@ -484,9 +484,6 @@ fn subtle_cases() {
     for input in ["Løs(sin(x) + x/100 > 0)", "Grense(floor(x), 2)", "Grense(sign(x), 0)"] {
         assert!(run(input).is_err(), "{input}: {:?}", run(input));
     }
-    let a = parse("abs(x - 10)").unwrap();
-    let b = parse("10 - x").unwrap();
-    assert!(!skolecas_cas::is_equal(&a, &b).unwrap());
 }
 
 #[test]

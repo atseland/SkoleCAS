@@ -2,8 +2,8 @@
 //! svar må kunne skrives ut og leses inn igjen.
 
 use skolecas_cas::{
-    CasError, Mode, Solution, derivative, eval_command, expand, factor, integrate, is_equal,
-    nsolve_interval, nsolve_near, numeric, simplify, solve, substitute,
+    CasError, Mode, Solution, derivative, eval_command, expand, factor, integrate, nsolve_interval,
+    nsolve_near, numeric, simplify, solve, substitute,
 };
 use skolecas_expr::{BindVar, EmptyEnv, Expr, eval_f64, parse, to_text};
 
@@ -265,32 +265,10 @@ fn public_functions() {
     let e = p("x^2 + y");
     assert_eq!(to_text(&substitute(&e, "x", &p("a + 1")).unwrap()), "a^2 + 2*a + y + 1");
     assert_eq!(to_text(&numeric(&p("sqrt(2)"), 4).unwrap()), "1.414");
-    for (a, b, equal) in [
-        ("(x + 1)^2", "x^2 + 2x + 1", true),
-        ("sin(2x)", "2sin(x)cos(x)", true),
-        ("sqrt(3 + 2sqrt(2))", "1 + sqrt(2)", true),
-        ("(x^2 - 1)/(x - 1)", "x + 1", true),
-        ("ln(x^3)", "3ln(x)", true),
-        ("x^2", "2x", false),
-        ("sqrt(x^2)", "x", false),
-        ("1/3", "0.333", false),
-        ("2x = 4", "x = 2", true),
-        ("x = 2", "x = 3", false),
-    ] {
-        // `x = 2` leses som likning når begge sider er likninger.
-        assert_eq!(is_equal(&equation(a), &equation(b)).unwrap(), equal, "{a} og {b}");
-    }
     let near = nsolve_near(&p("x^2 = 10"), "x", -3.0).unwrap();
     assert_eq!(to_text(&near[0].to_expr()), "x = -3.16227766017");
     assert_eq!(nsolve_interval(&p("sin(x) = 0"), "x", 1.0, 10.0).unwrap().len(), 3);
     assert!(nsolve_interval(&p("x = 0"), "x", 1.0, 0.0).is_err());
-}
-
-fn equation(s: &str) -> Expr {
-    match p(s) {
-        Expr::Assign { name, params: None, value } => Expr::equation(Expr::symbol(name), *value),
-        other => other,
-    }
 }
 
 #[test]

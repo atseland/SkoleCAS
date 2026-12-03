@@ -235,6 +235,66 @@ pub(crate) fn nonzero(n: &Node, a: &Assumptions) -> bool {
 
 // ---- Definisjonsbetingelser ------------------------------------------------------------------
 
+/// Betingelsene for at `b^x` er et reelt tall.
+fn power_conditions(b: &Node, x: &Node, out: &mut Vec<Constraint>) {
+    match x.as_num() {
+        Some(r) => {
+            let even = num_integer::Integer::is_even(r.denom());
+            if even && r.is_positive() {
+                out.push(Constraint::NonNegative(b.clone()));
+            } else if even {
+                out.push(Constraint::Positive(b.clone()));
+            } else if r.is_negative() {
+                out.push(Constraint::NonZero(b.clone()));
+            }
+        }
+        None => {
+            if !positive(b, &Assumptions::default()) {
+                out.push(Constraint::Positive(b.clone()));
+            }
+        }
+    }
+}
+
+/// Betingelsene funksjonen `name` stiller til argumentene. Dette er den eneste tabellen: den
+/// brukes både på uttrykk slik de er skrevet ([`crate::solve::constraints`]) og på kanonisk form
+/// ([`domain`]). `None` når definisjonsmengden ikke kan skrives som ulikheter.
+pub(crate) fn function_conditions(name: &str, args: &[Node]) -> Option<Vec<Constraint>> {
+    let one_minus_square = |u: &Node| node::sub(node::n(1), node::pow(u.clone(), node::n(2)));
+    let mut out = Vec::new();
+    match (name, args) {
+        (
+            "sin" | "cos" | "sinh" | "cosh" | "tanh" | "asinh" | "atan" | "acot" | "abs" | "floor"
+            | "ceil" | "round" | "sign" | "min" | "max" | "exp" | "cbrt",
+            _,
+        ) => {}
+        ("ln" | "lg" | "log" | "log10" | "log2", [u]) => out.push(Constraint::Positive(u.clone())),
+        ("log", [b, u]) => {
+            out.push(Constraint::Positive(b.clone()));
+            out.push(Constraint::Positive(u.clone()));
+            out.push(Constraint::NonZero(node::sub(b.clone(), node::n(1))));
+        }
+        ("sqrt", [u]) => out.push(Constraint::NonNegative(u.clone())),
+        ("root", [u, k]) => {
+            // `root(u, k)` er `u^(1/k)`; den nullte roten finnes ikke.
+            if k.as_num().is_none() || k.is_zero() {
+                out.push(Constraint::NonZero(k.clone()));
+            }
+            if !k.is_zero() {
+                power_conditions(u, &node::pow(k.clone(), node::n(-1)), &mut out);
+            }
+        }
+        ("asin" | "acos", [u]) => out.push(Constraint::NonNegative(one_minus_square(u))),
+        ("atanh", [u]) => out.push(Constraint::Positive(one_minus_square(u))),
+        ("acosh", [u]) => out.push(Constraint::NonNegative(node::sub(u.clone(), node::n(1)))),
+        ("tan" | "sec", [u]) => out.push(Constraint::NonZero(node::func1("cos", u.clone()))),
+        ("cot" | "csc", [u]) => out.push(Constraint::NonZero(node::func1("sin", u.clone()))),
+        ("mod", [_, m]) => out.push(Constraint::NonZero(m.clone())),
+        _ => return None,
+    }
+    Some(out)
+}
+
 /// Betingelsene for at uttrykket i kanonisk form er et reelt tall. Feil når de ikke kan skrives
 /// som ulikheter.
 pub(crate) fn domain(n: &Node, out: &mut Vec<Constraint>) -> Result<()> {
@@ -242,53 +302,11 @@ pub(crate) fn domain(n: &Node, out: &mut Vec<Constraint>) -> Result<()> {
         Node::Undefined | Node::Const(Cn::I | Cn::Inf) => return Err(CasError::CannotSolve),
         Node::Num(_) | Node::Sym(_) | Node::Const(_) => {}
         Node::Add(_) | Node::Mul(_) => {}
-        Node::Pow(b, x) => match x.as_num() {
-            Some(r) => {
-                let even = num_integer::Integer::is_even(r.denom());
-                if even && r.is_positive() {
-                    out.push(Constraint::NonNegative((**b).clone()));
-                } else if even {
-                    out.push(Constraint::Positive((**b).clone()));
-                } else if r.is_negative() {
-                    out.push(Constraint::NonZero((**b).clone()));
-                }
-            }
-            None => {
-                if !positive(b, &Assumptions::default()) {
-                    out.push(Constraint::Positive((**b).clone()));
-                }
-            }
+        Node::Pow(b, x) => power_conditions(b, x, out),
+        Node::Func(name, args) => match function_conditions(name, args) {
+            Some(found) => out.extend(found),
+            None => return unsupported("Definisjonsmengden til svaret kan ikke uttrykkes."),
         },
-        Node::Func(name, args) => {
-            let one_minus_square =
-                |u: &Node| node::sub(node::n(1), node::pow(u.clone(), node::n(2)));
-            match (name.as_str(), args.as_slice()) {
-                (
-                    "sin" | "cos" | "sinh" | "cosh" | "tanh" | "asinh" | "atan" | "acot" | "abs"
-                    | "floor" | "ceil" | "round" | "sign" | "min" | "max",
-                    _,
-                ) => {}
-                ("ln" | "lg", [u]) => out.push(Constraint::Positive(u.clone())),
-                ("log", [b, u]) => {
-                    out.push(Constraint::Positive(b.clone()));
-                    out.push(Constraint::Positive(u.clone()));
-                    out.push(Constraint::NonZero(node::sub(b.clone(), node::n(1))));
-                }
-                ("asin" | "acos", [u]) => out.push(Constraint::NonNegative(one_minus_square(u))),
-                ("atanh", [u]) => out.push(Constraint::Positive(one_minus_square(u))),
-                ("acosh", [u]) => {
-                    out.push(Constraint::NonNegative(node::sub(u.clone(), node::n(1))));
-                }
-                ("tan" | "sec", [u]) => {
-                    out.push(Constraint::NonZero(node::func1("cos", u.clone())));
-                }
-                ("cot" | "csc", [u]) => {
-                    out.push(Constraint::NonZero(node::func1("sin", u.clone())));
-                }
-                ("mod", [_, m]) => out.push(Constraint::NonZero(m.clone())),
-                _ => return unsupported("Definisjonsmengden til svaret kan ikke uttrykkes."),
-            }
-        }
     }
     for c in n.children() {
         domain(c, out)?;

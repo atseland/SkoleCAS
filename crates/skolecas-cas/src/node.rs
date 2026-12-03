@@ -14,8 +14,6 @@ use crate::arith::{self, frac, int};
 
 /// Største koeffisient i et produkt.
 const MAX_COEFFICIENT_BITS: u64 = 3_000_000;
-/// Største heltall det regnes fakultet av.
-const MAX_FACTORIAL: i64 = 1000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Cn {
@@ -209,6 +207,10 @@ fn make_term(c: BigRational, rest: Node) -> Node {
     }
 }
 
+fn has_infinity(node: &Node) -> bool {
+    node.any(&|x| *x == Node::Const(Cn::Inf))
+}
+
 /// Sum i kanonisk form.
 pub(crate) fn add(terms: Vec<Node>) -> Node {
     let mut flat = Vec::with_capacity(terms.len());
@@ -234,8 +236,18 @@ pub(crate) fn add(terms: Vec<Node>) -> Node {
         }
         *map.entry(rest).or_insert_with(BigRational::zero) += c;
     }
+    // Ledd som inneholder ∞ uten å være `c·∞` (`x·∞`), har ukjent verdi og kan ikke nulle
+    // hverandre ut eller slukes av `∞`.
+    if map.iter().any(|(r, c)| c.is_zero() && has_infinity(r)) {
+        return Node::Undefined;
+    }
     if let Some(positive) = infinity {
-        return if positive { inf() } else { Node::Mul(vec![n(-1), inf()]) };
+        let big = if positive { inf() } else { Node::Mul(vec![n(-1), inf()]) };
+        map.retain(|r, _| has_infinity(r));
+        if map.is_empty() {
+            return big;
+        }
+        map.insert(inf(), int(if positive { 1 } else { -1 }));
     }
     let mut out: Vec<Node> =
         map.into_iter().filter(|(_, c)| !c.is_zero()).map(|(r, c)| make_term(c, r)).collect();
@@ -428,13 +440,15 @@ pub(crate) fn pow(base: Node, exp: Node) -> Node {
         return Node::Undefined;
     }
     if exp.is_zero() {
-        return n(1);
+        // `∞^0` er ubestemt.
+        return if has_infinity(&base) { Node::Undefined } else { n(1) };
     }
     if exp.is_one() {
         return base;
     }
     if base.is_one() {
-        return n(1);
+        // `1^∞` er ubestemt.
+        return if has_infinity(&exp) { Node::Undefined } else { n(1) };
     }
     if base == inf() {
         return match exp.as_num() {
@@ -819,37 +833,9 @@ fn integers(args: &[Node]) -> Option<Vec<BigInt>> {
     args.iter().map(|a| a.as_num().filter(|r| r.is_integer()).map(|r| r.numer().clone())).collect()
 }
 
-fn factorial(k: i64) -> BigInt {
-    (2..=k).fold(BigInt::one(), |acc, i| acc * i)
-}
-
 fn combinatorics(name: &str, args: &[Node]) -> Option<Node> {
     let v = integers(args)?;
-    match (name, v.as_slice()) {
-        ("factorial", [k]) => {
-            let k = k.to_i64().filter(|k| (0..=MAX_FACTORIAL).contains(k))?;
-            Some(num(BigRational::from_integer(factorial(k))))
-        }
-        ("nCr" | "binom" | "nPr", [a, b]) => {
-            let a = a.to_i64().filter(|k| (0..=MAX_FACTORIAL).contains(k))?;
-            let b = b.to_i64().filter(|k| *k >= 0)?;
-            if b > a {
-                return Some(n(0));
-            }
-            let mut r = factorial(a) / factorial(a - b);
-            if name != "nPr" {
-                r /= factorial(b);
-            }
-            Some(num(BigRational::from_integer(r)))
-        }
-        ("gcd", [_, ..]) => {
-            Some(num(BigRational::from_integer(v.iter().fold(BigInt::zero(), |g, x| g.gcd(x)))))
-        }
-        ("lcm", [_, ..]) => {
-            Some(num(BigRational::from_integer(v.iter().fold(BigInt::one(), |g, x| g.lcm(x)))))
-        }
-        _ => None,
-    }
+    skolecas_expr::combinatorics::integer(name, &v).map(|r| num(BigRational::from_integer(r)))
 }
 
 /// Funksjonskall i kanonisk form.

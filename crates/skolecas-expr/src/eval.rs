@@ -3,7 +3,7 @@
 //! Dette er den ENESTE flyttallsevaluatoren i workspacet. cas, num, geo og api bruker den via
 //! [`Env`] for å slå opp variabler og brukerdefinerte funksjoner. Utvid her, ikke dupliser.
 
-use crate::{BinaryOp, Constant, Expr, RelOp, UnaryOp};
+use crate::{BinaryOp, Constant, Expr, RelOp, UnaryOp, combinatorics};
 
 /// Oppslag av navn under evaluering.
 pub trait Env {
@@ -211,10 +211,9 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
         "atan2" => two(f64::atan2),
         "root" => two(|x, n| pow(x, 1.0 / n)),
         "mod" => two(f64::rem_euclid),
-        "nCr" | "binom" => {
-            two(|n, k| (gamma(n + 1.0) / (gamma(k + 1.0) * gamma(n - k + 1.0))).round())
-        }
-        "nPr" => two(|n, k| (gamma(n + 1.0) / gamma(n - k + 1.0)).round()),
+        "nCr" | "binom" => two(|n, k| combinatorics::float("nCr", &[n, k])),
+        "nPr" => two(|n, k| combinatorics::float("nPr", &[n, k])),
+        "gcd" | "lcm" if !v.is_empty() => Ok(combinatorics::float(name, &v)),
         "min" if !v.is_empty() => Ok(v.iter().copied().fold(f64::INFINITY, f64::min)),
         "max" if !v.is_empty() => Ok(v.iter().copied().fold(f64::NEG_INFINITY, f64::max)),
         _ => env.call(name, &v).ok_or_else(|| EvalError::UnknownFunction(name.into())),
@@ -256,6 +255,10 @@ fn sin_degrees(x: f64) -> f64 {
 
 /// Gammafunksjonen (Lanczos), eksakt for små heltall.
 pub fn gamma(x: f64) -> f64 {
+    // Polene i 0, -1, -2, …: refleksjonsformelen ville gitt store, meningsløse tall der.
+    if x.fract() == 0.0 && x <= 0.0 {
+        return f64::NAN;
+    }
     if x.fract() == 0.0 && x > 0.0 && x <= 171.0 {
         return (1..x as u64).fold(1.0, |acc, k| acc * k as f64);
     }

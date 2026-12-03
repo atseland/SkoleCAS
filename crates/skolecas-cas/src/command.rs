@@ -4,7 +4,7 @@ use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
 
 use crate::angle;
 use crate::condition::Assumptions;
-use crate::error::{CasError, Result, invalid};
+use crate::error::{CasError, Result, invalid, unsupported};
 use crate::interval;
 use crate::matrix::{self, Operation};
 use crate::school::{self, Helper};
@@ -205,6 +205,17 @@ fn whole(e: &Expr, max: f64) -> Option<u32> {
     (v.fract() == 0.0 && v >= 0.0 && v <= max).then_some(v as u32)
 }
 
+/// Største orden `Deriver` tar imot.
+const MAX_ORDER: u32 = 20;
+
+fn derivative_order(e: &Expr, wrong: impl Fn() -> CasError) -> Result<u32> {
+    match whole(e, f64::from(u32::MAX)) {
+        Some(k) if k <= MAX_ORDER => Ok(k),
+        Some(_) => unsupported(format!("Deriver støtter høyst orden {MAX_ORDER}.")),
+        None => Err(wrong()),
+    }
+}
+
 fn solutions(list: Vec<Solution>) -> Expr {
     Expr::List(list.iter().map(Solution::to_expr).collect())
 }
@@ -383,11 +394,9 @@ fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError
                 [] => (variable_of(&f, hint)?, 1),
                 [a] => match symbol(a) {
                     Some(v) => (v.to_owned(), 1),
-                    None => (variable_of(&f, hint)?, whole(a, 20.0).ok_or_else(wrong)?),
+                    None => (variable_of(&f, hint)?, derivative_order(a, wrong)?),
                 },
-                [v, k] => {
-                    (symbol(v).ok_or_else(wrong)?.to_owned(), whole(k, 20.0).ok_or_else(wrong)?)
-                }
+                [v, k] => (symbol(v).ok_or_else(wrong)?.to_owned(), derivative_order(k, wrong)?),
                 _ => return Err(wrong()),
             };
             crate::derivative(&f, &var, order)?

@@ -2,11 +2,14 @@
 
 use num_traits::{One, Signed, Zero};
 
-use crate::error::{CasError, Result};
+use crate::condition;
+use crate::error::{CasError, Result, unsupported};
+use crate::growth;
 use crate::mpoly;
 use crate::node::{self, Cn, Node, func1};
 use crate::numeric::{self, Fun};
 use crate::simplify::{self, simplify};
+use crate::solve::Constraint;
 
 fn describe(node: &Node) -> String {
     crate::convert::to_expr(node).map(|e| skolecas_expr::to_text(&e)).unwrap_or_default()
@@ -295,6 +298,25 @@ enum Approach {
     Unknown,
 }
 
+/// To anslag som stemmer overens. Toleransen er relativ: en funksjon med små verdier er ikke
+/// dermed konstant.
+fn agree(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 2e-5 * a.abs().min(b.abs())
+}
+
+fn largest(group: &[f64]) -> f64 {
+    group.iter().fold(0.0, |m, v| f64::max(m, v.abs()))
+}
+
+/// Minst halveres de største verdiene for hver tierpotens helt ut, og blir de mye mindre?
+fn vanishes(groups: &[Vec<f64>]) -> bool {
+    let Some(tail) = groups.get(3..).filter(|t| t.len() >= 3) else { return false };
+    let sizes: Vec<f64> = tail.iter().map(|g| largest(g)).collect();
+    sizes.iter().all(|v| v.is_finite())
+        && sizes.windows(2).all(|w| w[1] <= 0.5 * w[0])
+        && sizes[sizes.len() - 1] <= 1e-2 * sizes[0]
+}
+
 /// Følg funksjonen mot punktet og se om verdiene stabiliserer seg.
 ///
 /// I hver størrelsesorden prøves flere punkter med ulike faktorer, slik at svingende funksjoner
@@ -334,10 +356,12 @@ fn approach(fun: &Fun, at: f64, side: f64) -> Approach {
         return Approach::Unknown;
     }
     let groups = &groups[..usable];
+    if vanishes(groups) {
+        return Approach::Value(0.0);
+    }
     let bounds = |g: &[f64]| {
         g.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)))
     };
-    let agree = |a: f64, b: f64| (a - b).abs() <= 2e-5 * a.abs().min(b.abs()).max(1.0);
     let first = if usable < 4 { 0 } else { 2 };
     for k in first..groups.len() - 1 {
         let (a, b) = bounds(&groups[k]);
@@ -350,16 +374,69 @@ fn approach(fun: &Fun, at: f64, side: f64) -> Approach {
         if !groups[k + 2..].iter().flatten().all(|v| agree(*v, value)) {
             return Approach::Unknown;
         }
-        // Små verdier som fortsatt krymper, går mot null.
-        let vanishing =
-            groups[groups.len() - 1].iter().all(|v| v.abs() <= (0.1 * value.abs()).max(1e-9));
-        return Approach::Value(if vanishing { 0.0 } else { value });
+        // Gruppen med minst spredning ligger nærmest grensen, før avrundingsstøyen tar over.
+        let spread = |g: &&Vec<f64>| {
+            let (a, b) = bounds(g);
+            b - a
+        };
+        let best = groups[k + 1..].iter().min_by(|a, b| spread(a).total_cmp(&spread(b)));
+        return Approach::Value(best.map_or(value, |g| g[0]));
     }
     if diverges(groups) {
         let positive = groups[groups.len() - 1][0] > 0.0;
         return Approach::Value(if positive { f64::INFINITY } else { f64::NEG_INFINITY });
     }
     Approach::Unknown
+}
+
+/// Avstander (fra punktet, eller ut fra origo) for stikkprøver langt forbi de vanlige.
+const FAR: [i32; 5] = [12, 20, 40, 90, 200];
+
+fn far_points(at: f64, side: f64) -> impl Iterator<Item = f64> {
+    FAR.into_iter().filter_map(move |k| {
+        if at.is_infinite() {
+            return Some(at.signum() * 10f64.powi(k));
+        }
+        let x = at + side * 10f64.powi(-k);
+        (x != at).then_some(x)
+    })
+}
+
+/// Har uttrykket ledd som endrer seg så sakte at de vanlige stikkprøvene kan lure oss:
+/// logaritmer av noe som går mot `0` eller `∞`, eller potenser med svært liten eksponent?
+fn creeps(f: &Node, x: &str, at: f64, side: f64) -> bool {
+    f.any(&|n| match n {
+        Node::Func(name, args) if matches!(name.as_str(), "ln" | "lg" | "log") => {
+            let Some(u) = args.last().filter(|u| u.depends_on(x)) else { return false };
+            let Ok(fun) = Fun::new(u, x) else { return true };
+            far_points(at, side).any(|p| {
+                let v = fun.at(p).abs();
+                !(1e-6..=1e6).contains(&v)
+            })
+        }
+        Node::Pow(b, e) => {
+            b.depends_on(x)
+                && e.as_num().is_some_and(|r| !r.is_zero() && r.abs() < crate::arith::frac(1, 10))
+        }
+        _ => false,
+    })
+}
+
+/// Motsier stikkprøver langt ute anslaget? Bare brukt for funksjoner som [`creeps`]; for andre
+/// er verdiene der ute oftest ødelagt av utslokning.
+fn contradicted(fun: &Fun, at: f64, side: f64, value: f64) -> bool {
+    let mut size = 0.0;
+    far_points(at, side).map(|p| fun.at(p)).filter(|w| !w.is_nan()).any(|w| {
+        if value.is_infinite() {
+            let wrong = (w > 0.0) != (value > 0.0) || w.abs() < size;
+            size = w.abs();
+            wrong
+        } else if value == 0.0 {
+            w.abs() > 1e-6
+        } else {
+            !agree(w, value)
+        }
+    })
 }
 
 /// Vokser tallverdiene over alle grenser, med samme fortegn?
@@ -400,13 +477,19 @@ fn numeric_limit(f: &Node, x: &str, at: f64) -> Result<Node> {
         return Err(CasError::NoLimit);
     }
     let fun = Fun::new(f, x)?;
+    let follow = |side: f64| match approach(&fun, at, side) {
+        Approach::Value(v) if creeps(f, x, at, side) && contradicted(&fun, at, side, v) => {
+            Approach::Unknown
+        }
+        other => other,
+    };
     let value = if at.is_infinite() {
-        match approach(&fun, at, 1.0) {
+        match follow(1.0) {
             Approach::Value(v) => v,
             _ => return Err(CasError::NoLimit),
         }
     } else {
-        match (approach(&fun, at, -1.0), approach(&fun, at, 1.0)) {
+        match (follow(-1.0), follow(1.0)) {
             (Approach::Value(a), Approach::Value(b)) => {
                 let close =
                     a.is_finite() && b.is_finite() && (a - b).abs() <= 1e-4 * a.abs().max(1.0);
@@ -441,6 +524,73 @@ fn zero_to_zero(f: &Node, x: &str, a: &Node) -> bool {
     })
 }
 
+/// Fortegnet `g` til slutt får mot `±∞`.
+fn sign_towards(g: &Node, x: &str, positive: bool) -> Option<i8> {
+    if !g.depends_on(x) {
+        return simplify::sign(g);
+    }
+    if let Some(s) = growth::eventual_sign(g, x, positive) {
+        return Some(s);
+    }
+    let value = at_infinity(g, x, positive)?;
+    if is_infinite(&value) {
+        return Some(if node::split_coeff(&value).0.is_positive() { 1 } else { -1 });
+    }
+    simplify::sign(&value).filter(|s| *s != 0)
+}
+
+/// Er betingelsene oppfylt langt ute mot `±∞`? `Some(false)` når en av dem er brutt der, `None`
+/// når det ikke kan avgjøres.
+fn defined_towards(conditions: &[Constraint], x: &str, positive: bool) -> Option<bool> {
+    let mut known = true;
+    for c in conditions.iter().filter(|c| c.argument().depends_on(x)) {
+        let sign = sign_towards(c.argument(), x, positive);
+        match (c, sign) {
+            // Nullpunkter lenger og lenger ute gir ingen grense, men det avgjøres ikke her.
+            (Constraint::NonZero(_), _) => {}
+            (_, Some(-1)) => return Some(false),
+            (_, Some(_)) => {}
+            (_, None) => known = false,
+        }
+    }
+    known.then_some(true)
+}
+
+fn nowhere<T>() -> Result<T> {
+    unsupported("Grensen finnes ikke: funksjonen er ikke definert når variabelen går den veien.")
+}
+
+/// Feiler når uttrykket slik det er skrevet ikke er definert på veien mot `a = ±∞`.
+pub(crate) fn require_defined_towards(conditions: &[Constraint], x: &str, a: &Node) -> Result<()> {
+    if is_infinite(a)
+        && defined_towards(conditions, x, node::split_coeff(a).0.is_positive()) == Some(false)
+    {
+        return nowhere();
+    }
+    Ok(())
+}
+
+/// Grensen ved et endelig punkt, bevist med vekstrangering etter `x = a ± 1/t`.
+fn growth_at(f: &Node, x: &str, a: &Node) -> Option<Node> {
+    let side = |direction: i64| -> Option<Option<Node>> {
+        let step = node::mul(vec![node::n(direction), node::pow(node::sym(x), node::n(-1))]);
+        let g = f.subs(x, &node::add(vec![a.clone(), step]));
+        let mut conditions = Vec::new();
+        condition::domain(&g, &mut conditions).ok()?;
+        match defined_towards(&conditions, x, true) {
+            Some(true) => growth::limit(&g, x, true).map(Some),
+            // Funksjonen finnes ikke på denne siden.
+            Some(false) => Some(None),
+            None => None,
+        }
+    };
+    match (side(-1)?, side(1)?) {
+        (Some(l), Some(r)) => (l == r).then_some(l),
+        (Some(v), None) | (None, Some(v)) => Some(v),
+        (None, None) => None,
+    }
+}
+
 /// Grenseverdien av `f` når `x → a`. Det andre resultatet er usant for numeriske anslag.
 pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
     let f = simplify(f)?;
@@ -449,11 +599,24 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
     }
     if is_infinite(a) {
         let positive = node::split_coeff(a).0.is_positive();
-        if let Some(v) = rational_at_infinity(&f, x, positive)? {
-            return Ok((v, true));
-        }
-        if let Some(v) = at_infinity(&f, x, positive) {
-            return Ok((simplify(&v)?, true));
+        let mut conditions = Vec::new();
+        // Funksjoner uten uttrykkbar definisjonsmengde får ingen betingelser her.
+        let _ = condition::domain(&f, &mut conditions);
+        match defined_towards(&conditions, x, positive) {
+            Some(false) => return nowhere(),
+            Some(true) => {
+                if let Some(v) = rational_at_infinity(&f, x, positive)? {
+                    return Ok((v, true));
+                }
+                if let Some(v) = at_infinity(&f, x, positive) {
+                    return Ok((simplify(&v)?, true));
+                }
+                if let Some(v) = growth::limit(&f, x, positive) {
+                    return Ok((simplify(&v)?, true));
+                }
+            }
+            // Uavklart definisjonsmengde: bare stikkprøvene får svare.
+            None => {}
         }
         let at = if positive { f64::INFINITY } else { f64::NEG_INFINITY };
         return numeric_limit(&f, x, at).map(|v| (v, false));
@@ -495,5 +658,10 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
     let Some(at) = at else {
         return Err(CasError::NoLimit);
     };
+    if !numeric::has_steps(&f)
+        && let Some(v) = growth_at(&f, x, a)
+    {
+        return Ok((simplify(&v)?, true));
+    }
     numeric_limit(&f, x, at).map(|v| (v, false))
 }
