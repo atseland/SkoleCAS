@@ -393,7 +393,8 @@ impl Session {
                 name: o.name.clone(),
                 description: describe(c, o, range, lang),
                 color: o.style.color.clone(),
-                movable: o.slider.is_none() && c.is_movable(o.id),
+                movable: o.slider.is_none()
+                    && (c.is_movable(o.id) || (!o.style.look.fixed && c.is_free_point3(o.id))),
                 position: match &o.value {
                     GeoValue::Point(p) => Some(vec![p.x, p.y]),
                     GeoValue::Space(SpaceValue::Point(p)) => Some(vec![p.x, p.y, p.z]),
@@ -599,6 +600,13 @@ mod tests {
         let slider = s.a11y_view("graphics", &VIEW, "nb");
         let a = slider.objects.iter().find(|o| o.name == "a").unwrap();
         assert!(a.slider.is_some(), "{a:?}");
+    }
+
+    #[test]
+    fn frie_punkter_kan_flyttes_ogsa_i_rommet() {
+        let s = session(&["P = (1, 1, 0)", "A = (0, 0)"]);
+        let view = s.a11y_view("graphics3d", &VIEW, "nb");
+        assert!(view.objects.iter().all(|o| o.movable), "{:?}", view.objects);
     }
 
     #[test]

@@ -1,7 +1,9 @@
 // Tilstanden til det aktive verktøyet. Selve verktøyet ligger i Rust.
 import { createSignal } from "solid-js";
-import { api, type ToolClick, type ToolResult } from "./api";
-import { errorText } from "./i18n";
+import { a11yApi, announce, announceObjects } from "./a11y";
+import { api, type ToolClick, type ToolResult, type Viewport } from "./api";
+import { errorText, t, type Key } from "./i18n";
+import { tool } from "./layout";
 import { fail, refresh, setNotice } from "./state";
 
 /** Objektene verktøyet har valgt så langt. */
@@ -14,6 +16,24 @@ export async function apply(result: ToolResult) {
   setNeedsValue(result.status === "needsValue");
   if (result.error) setNotice(errorText(result.error));
   if (result.status === "created") await refresh();
+  // --- a11y --- Utfallet leses opp; feil har sin egen varsling.
+  void report(result);
+}
+
+async function report(result: ToolResult) {
+  if (result.status === "created") await announceObjects(t("a11y.created"), result.created);
+  else if (result.status === "ignored") announce(t("a11y.ignored"));
+  else if (result.status === "pending") {
+    const hint = t(`hint.${tool()}` as Key);
+    if (result.selected.length === 0) announce(`${t("a11y.pending")} ${hint}`);
+    else await announceObjects(`${t("a11y.pending")} ${hint} ${t("a11y.selected")}`, result.selected);
+  }
+}
+
+/** Gi verktøyet et objekt valgt fra objektlisten, som om det ble klikket på. */
+export function pickObject(id: number, viewport: Viewport) {
+  const active = tool();
+  void enqueue(async () => apply(await a11yApi.toolPick<ToolResult>(active, id, viewport))).catch(fail);
 }
 
 let queue: Promise<unknown> = Promise.resolve();

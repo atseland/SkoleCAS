@@ -269,7 +269,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
           {(fit) => (
             <>
               <p class="stats-formula" data-formula={fit().formula.text}>
-                <Formula latex={fit().formula.latex} />
+                <Formula latex={fit().formula.latex} text={fit().formula.text} />
               </p>
               <p class="stats-r2">R² = {fit().r2}</p>
               <Scatter fit={fit()} />

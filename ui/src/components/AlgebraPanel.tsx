@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { api, type ObjectDto } from "../api";
 import { t } from "../i18n";
 import { change, objects } from "../state";
+import { announceObjects } from "../a11y";
 import AlgebraRow from "./AlgebraRow";
 import InputError, { type SourcedFailure } from "./InputError";
 
@@ -34,6 +35,8 @@ export default function AlgebraPanel() {
       setError(undefined);
       setInput("");
       setSelected(result.object.id);
+      // --- a11y ---
+      void announceObjects(t("a11y.added"), [result.object.id]);
       list.querySelector(`[aria-current="true"]`)?.scrollIntoView({ block: "nearest" });
     }
   }

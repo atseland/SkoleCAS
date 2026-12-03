@@ -1,4 +1,5 @@
 import { createResource, createSignal, For, Show } from "solid-js";
+import { paletteIndex, patterns, useSpeech } from "../a11y";
 import { api, type ObjectDto } from "../api";
 import { cssColor } from "../color";
 import { errorText, t, type Key } from "../i18n";
@@ -22,6 +23,8 @@ export default function AlgebraRow(props: {
   const [error, setError] = createSignal<SourcedFailure>();
   const [menu, setMenu] = createSignal<{ x: number; y: number }>();
   const object = () => props.object;
+  // --- a11y --- Raden leses slik matematikken sies.
+  const said = useSpeech(() => object().text);
   // Pekerfokus velger raden først når klikket er ferdig: valget viser og skjuler forslag, og
   // flyttet innholdet seg mellom ned og opp, gikk klikket tapt.
   let pressed = false;
@@ -114,7 +117,7 @@ export default function AlgebraRow(props: {
       }}
       data-row
       tabindex={props.selected ? 0 : -1}
-      aria-label={t("row.label", { text: object().text })}
+      aria-label={t("row.label", { text: said() ?? object().text })}
       aria-current={props.selected}
       onPointerDown={press}
       onFocusIn={() => !pressed && props.onSelect()}
@@ -134,6 +137,8 @@ export default function AlgebraRow(props: {
       <button
         type="button"
         class="dot"
+        // --- a11y --- Med mønstre skilles fargene også av formen på prikken.
+        data-shape={patterns() ? paletteIndex(object().color) : undefined}
         style={{ "--dot": cssColor(object().color) }}
         aria-pressed={object().visible}
         aria-label={t(object().visible ? "row.hide" : "row.show", { text: object().text })}
@@ -150,7 +155,7 @@ export default function AlgebraRow(props: {
               title={t("row.edit")}
               onClick={(e) => !(e.ctrlKey || e.metaKey) && edit()}
             >
-              <Formula latex={object().latex} />
+              <Formula latex={object().latex} text={object().text} />
             </button>
           }
         >
@@ -194,7 +199,11 @@ export default function AlgebraRow(props: {
         <Show when={result()}>
           {(r) => (
             <div class="result">
-              <Formula latex={`${r().sign} ${r().value.latex}`} />
+              <Formula
+                latex={`${r().sign} ${r().value.latex}`}
+                text={r().value.text}
+                lead={r().sign === "=" ? "a11y.equals" : r().sign === "\\approx" ? "a11y.approx" : "a11y.gives"}
+              />
             </div>
           )}
         </Show>

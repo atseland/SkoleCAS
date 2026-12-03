@@ -16,6 +16,7 @@ import {
 } from "../layout";
 import { documentState } from "../state";
 import { nextTheme, theme } from "../theme";
+import { SkipLink } from "./A11yAnnouncer";
 import FileMenu from "./FileMenu";
 import Icon, { Logo } from "./Icon";
 
@@ -23,6 +24,8 @@ export default function Header() {
   const themeLabel = () => t("header.theme", { theme: t(`theme.${theme()}`) });
   return (
     <header>
+      {/* --- a11y --- */}
+      <SkipLink />
       <div class="topbar">
         <h1>
           <Logo />

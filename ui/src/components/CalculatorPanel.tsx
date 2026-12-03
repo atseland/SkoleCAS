@@ -2,6 +2,7 @@
 // som `ans`. Regningen skjer i Rust; ingenting lagres i dokumentet.
 import { createSignal, For, Show } from "solid-js";
 import { api, type CalcAnswer } from "../api";
+import { announce, speak } from "../a11y";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import { insert } from "../keyboard";
@@ -9,6 +10,7 @@ import { fail } from "../state";
 import { store, stored } from "../storage";
 import "../styles/calculator.css";
 import Formula from "./Formula";
+import { KeyFace } from "./MathKeyboard";
 import InputError, { type SourcedFailure } from "./InputError";
 
 interface Entry {
@@ -72,6 +74,9 @@ export default function CalculatorPanel() {
         setInput("");
         back = 0;
         log.scrollTop = log.scrollHeight;
+        // --- a11y ---
+        const shown = decimal() ? result.answer.decimal : result.answer.exact;
+        announce(`${t(decimal() ? "a11y.approx" : "a11y.equals")} ${await speak(shown.text)}`);
       }
     } catch (reason) {
       fail(reason);
@@ -142,7 +147,7 @@ export default function CalculatorPanel() {
           {t("calc.clear")}
         </button>
       </div>
-      <ol ref={log} class="cas-rows" aria-label={t("calc.history")} aria-live="polite">
+      <ol ref={log} class="cas-rows" aria-label={t("calc.history")}>
         <For each={history()}>
           {(entry, index) => (
             <li class="calc-row">
@@ -150,13 +155,13 @@ export default function CalculatorPanel() {
                 type="button"
                 class="definition"
                 title={t("calc.recall")}
-                aria-label={`${t("calc.recall")}: ${entry.source}`}
                 onClick={() => {
                   setInput(entry.source);
                   field.focus();
                 }}
               >
-                <Formula latex={entry.answer.inputLatex} />
+                <Formula latex={entry.answer.inputLatex} text={entry.source} />
+                <span class="visually-hidden">. {t("calc.recall")}</span>
               </button>
               <div class="calc-answer">
                 <button
@@ -175,6 +180,8 @@ export default function CalculatorPanel() {
                         ? `\\approx ${entry.answer.decimal.latex}`
                         : `= ${entry.answer.exact.latex}`
                     }
+                    text={decimal() ? entry.answer.decimal.text : entry.answer.exact.text}
+                    lead={decimal() ? "a11y.approx" : "a11y.equals"}
                   />
                 </output>
               </div>
@@ -196,10 +203,10 @@ export default function CalculatorPanel() {
             <button
               type="button"
               class="chip"
-              aria-label={name && t(name)}
+              title={name && t(name)}
               onClick={() => put(text, caret)}
             >
-              {label}
+              <KeyFace label={label} name={name} />
             </button>
           )}
         </For>

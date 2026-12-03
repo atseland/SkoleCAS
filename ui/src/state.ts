@@ -1,5 +1,6 @@
 // Delt tilstand. Innholdet eies av Rust; her ligger en kopi og valgene for visningen.
 import { createSignal } from "solid-js";
+import { reducedMotion } from "./a11y";
 import { api, type CasRow, type DocumentState, type ObjectDto, type Slider } from "./api";
 import { t } from "./i18n";
 
@@ -109,7 +110,13 @@ export function play(id: number) {
   const tick = (now: number) => {
     const range = slider();
     if (!range) return pause(id);
-    const elapsed = previous === undefined ? 0 : Math.min(0.1, (now - previous) / 1000);
+    // --- a11y --- Med mindre bevegelse går glideren i rolige hopp, ett i sekundet.
+    if (reducedMotion() && previous !== undefined && now - previous < 1000) {
+      running.set(id, requestAnimationFrame(tick));
+      return;
+    }
+    const longest = reducedMotion() ? 1 : 0.1;
+    const elapsed = previous === undefined ? 0 : Math.min(longest, (now - previous) / 1000);
     previous = now;
     value += (direction * elapsed * (range.max - range.min)) / SWEEP_SECONDS;
     if (value >= range.max) [value, direction] = [range.max, -1];

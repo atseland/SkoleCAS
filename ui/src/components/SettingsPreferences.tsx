@@ -1,6 +1,7 @@
 // Innstillingsdialogen: appens språk og utseende, og valgene som lagres i dokumentet.
 import { createSignal, For, Show } from "solid-js";
 import { createStore, unwrap } from "solid-js/store";
+import { patterns, setPatterns } from "../a11y";
 import type { ViewId } from "../api";
 import { language, LANGUAGES, setLanguage, t, type Key, type Language } from "../i18n";
 import { applySettings, docSettings, fontSize, saveAppSettings, setFontSize } from "../prefs";
@@ -10,7 +11,7 @@ import { chooseTheme, theme, THEMES, type Theme } from "../theme";
 import Dialog from "./Dialog";
 import SettingsTabs from "./SettingsTabs";
 
-const FONT_SIZES = [12, 13, 14, 16, 18, 20, 22, 24];
+const FONT_SIZES = [12, 13, 14, 16, 18, 20, 22, 24, 28];
 
 export function Choice<T extends string | number>(props: {
   label: string;
@@ -55,6 +56,8 @@ export function Check(props: { label: string; checked: boolean; onChange: (on: b
 export default function SettingsPreferences(props: { onClose: () => void }) {
   const [draft, setDraft] = createStore<DocSettings>(structuredClone(unwrap(docSettings())));
   const [chosenLanguage, setChosenLanguage] = createSignal(language());
+  // --- a11y ---
+  const [chosenPatterns, setChosenPatterns] = createSignal(patterns());
   const [chosenTheme, setChosenTheme] = createSignal(theme());
   const [chosenFont, setChosenFont] = createSignal(fontSize());
   const [view, setView] = createSignal<ViewId>("graphics");
@@ -85,6 +88,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         await saveAppSettings({ fontSize: size });
       }
       await applySettings(result());
+      setPatterns(chosenPatterns());
       props.onClose();
     } catch (reason) {
       fail(reason);
@@ -120,6 +124,9 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         options={FONT_SIZES.map((v) => [v, `${v} px`])}
         onChange={setChosenFont}
       />
+      {/* --- a11y --- */}
+      <Check label={t("a11y.patterns")} checked={chosenPatterns()} onChange={setChosenPatterns} />
+      <p class="hint">{t("a11y.patternsHelp")}</p>
     </>
   );
 

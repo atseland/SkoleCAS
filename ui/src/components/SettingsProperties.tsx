@@ -161,7 +161,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         <span>{t("props.customColor")}</span>
         <input
           type="color"
-          value={values.color.startsWith("#") ? values.color : "#0f766e"}
+          value={values.color.startsWith("#") ? values.color : "#0f7c85"}
           onInput={(e) => set("color", e.currentTarget.value)}
         />
       </label>

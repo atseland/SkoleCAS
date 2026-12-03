@@ -694,7 +694,7 @@ export default function SheetPanel() {
       <div class="sheet-grid" role="grid" aria-label={t("panel.sheet")} aria-rowcount={ROWS} aria-colcount={COLS}>
         <div class="sheet-corner" />
         <div class="sheet-columns">
-          <div style={{ transform: `translateX(${-scroll().left}px)` }}>
+          <div role="row" style={{ transform: `translateX(${-scroll().left}px)` }}>
             <Index each={colList()}>
               {(col) => (
                 <div
@@ -731,7 +731,8 @@ export default function SheetPanel() {
               {(row) => (
                 <div
                   class="sheet-head"
-                  role="rowheader"
+                  // --- a11y --- Radnummeret leses fra radens egen overskrift.
+                  aria-hidden="true"
                   classList={{ selected: row() >= area().top && row() <= area().bottom }}
                   style={{ top: `${row() * ROW_H}px` }}
                   onPointerDown={(e) => {
@@ -784,6 +785,9 @@ export default function SheetPanel() {
             <Index each={rowList()}>
               {(row) => (
                 <div class="sheet-row" role="row" aria-rowindex={row() + 1} style={{ top: `${row() * ROW_H}px` }}>
+                  <span class="visually-hidden" role="rowheader">
+                    {row() + 1}
+                  </span>
                   <Index each={colList()}>
                     {(col) => {
                       const cell = () => cellAt({ col: col(), row: row() });
@@ -820,6 +824,9 @@ export default function SheetPanel() {
               <span class="sheet-fill" aria-hidden="true" onPointerDown={startFill} />
             </div>
             <Show when={fillTo()}>{(target) => <div class="sheet-preview" style={box(target())} />}</Show>
+            {/* --- a11y --- Redigeringsfeltet er den aktive cellen i rutenettet. */}
+            <div role="row">
+              <div role="gridcell">
             <input
               ref={sink}
               type="text"
@@ -858,6 +865,8 @@ export default function SheetPanel() {
                 paste(e.clipboardData?.getData("text/plain") ?? "");
               }}
             />
+              </div>
+            </div>
           </div>
         </div>
       </div>

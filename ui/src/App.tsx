@@ -1,4 +1,8 @@
 import { createEffect, on, onCleanup, onMount, Show } from "solid-js";
+// --- a11y ---
+import A11yAnnouncer from "./components/A11yAnnouncer";
+import "./styles/a11y.css";
+// --- /a11y ---
 import { api } from "./api";
 import CloseDialog from "./components/CloseDialog";
 // --- settings/export/exam ---
@@ -133,6 +137,8 @@ export default function App() {
       <CompletionLayer />
       <CommandHelpDialog />
       {/* --- /help --- */}
+      {/* --- a11y --- */}
+      <A11yAnnouncer />
     </div>
   );
 }
