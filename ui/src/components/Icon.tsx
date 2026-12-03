@@ -54,6 +54,8 @@ const PATHS = {
   rotate: ["M19 12a7 7 0 1 1-3-5.7", "M16 3v4h4"],
   translate: ["M3 12h13M12 7l5 5-5 5", "M21 5v14"],
   dilate: ["M4 20h8v-8H4z", "M4 12V4h16v16h-8", "M13 11l4-4M13 7h4v4"],
+  // --- dynamics ---
+  protocol: ["M10 6h10M10 12h10M10 18h10", "M4 5l1 -1v4M4 11h2l-2 3h2M4 17h2v3H4"],
   // --- locus ---
   locus: ["M3 17c3-12 15-12 18 0", "M12 8h.01", "M5 20h.01M10 20h.01M15 20h.01M19 20h.01"],
   slider: ["M3 12h18", "M13 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0"],

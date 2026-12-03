@@ -16,11 +16,13 @@ export const PANELS = [
   "graphics3d",
   "probability",
   "calculator",
+  // --- dynamics ---
+  "protocol",
 ] as const;
 export type PanelId = (typeof PANELS)[number];
 
 /** Panelene i venstre sidefelt. Utenfor perspektivmodus vises ett av dem om gangen. */
-export const SIDE_PANELS: PanelId[] = ["algebra", "tools", "table", "sheet", "cas"];
+export const SIDE_PANELS: PanelId[] = ["algebra", "tools", "table", "sheet", "cas", /* dynamics */ "protocol"];
 
 export interface ToolGroup {
   title: Key;
@@ -97,7 +99,7 @@ export const panels = () => layouts()[app()];
 
 export const weight = (panel: PanelId) =>
   // --- sheet --- (regnearket trenger mer plass enn de andre sidepanelene)
-  weights()[panel] ?? (panel === "sheet" ? 2 : SIDE_PANELS.includes(panel) ? 1 : 2.2);
+  weights()[panel] ?? (panel === "sheet" || panel === "protocol" ? 2 : SIDE_PANELS.includes(panel) ? 1 : 2.2);
 
 export function setApp(next: AppId) {
   setAppSignal(next);

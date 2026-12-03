@@ -15,6 +15,8 @@ const FILE_COMMANDS = [
   "export_markdown",
   "export_csv",
   "exam_save_log",
+  // --- dynamics ---
+  "export_protocol",
   // --- sheet ---
   "sheet_import_csv",
   "sheet_export_csv",

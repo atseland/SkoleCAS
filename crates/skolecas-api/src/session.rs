@@ -59,6 +59,8 @@ pub struct Session {
     // --- /ytelse ---
     // --- dynamics ---
     pub(crate) traces: crate::trace::Traces,
+    /// Steget i konstruksjonsforklaringen grafikkfeltet viser fram til.
+    pub(crate) protocol_step: Option<usize>,
 }
 
 impl Default for Session {
@@ -183,6 +185,7 @@ impl Session {
             // --- /ytelse ---
             // --- dynamics ---
             traces: Default::default(),
+            protocol_step: None,
         }
     }
 
@@ -315,6 +318,7 @@ impl Session {
         };
         let own = defined_name(&expr).map(str::to_owned);
         // --- dynamics --- spor følger også verdier som settes ved inntasting.
+        self.protocol_step = None;
         self.record_traces();
         let result = self.construction.input(expr);
         self.record_traces();
@@ -478,7 +482,9 @@ impl Session {
     /// Objektet nærmest punktet, innenfor pekerens rekkevidde.
     pub fn pick(&self, x: f64, y: f64, units_per_px: f64) -> Option<PickDto> {
         let c = &self.construction;
-        let id = *c.hit_test(x, y, HIT_PX * units_per_px).first()?;
+        // --- dynamics --- steg som ikke spilles av ennå, kan ikke treffes.
+        let hidden = self.step_hidden();
+        let id = *c.hit_test(x, y, HIT_PX * units_per_px).iter().find(|id| !hidden.contains(id))?;
         let object = c.get(id)?;
         Some(PickDto {
             id: id.0,
@@ -503,11 +509,13 @@ impl Session {
         if view == "graphics" {
             self.traces.note_viewport(vp);
         }
-        list.items.extend(self.traces.items(&self.construction, vp, |_| true));
+        let hidden = self.step_hidden();
+        let visible = |id| !hidden.contains(&id);
+        list.items.extend(self.traces.items(&self.construction, vp, visible));
         // --- ytelse ---
         let mut cache = self.draw_cache.borrow_mut();
         let mut cache = cache.view(&self.construction, view);
-        list.items.extend(draw::objects(&self.construction, vp, &mut cache));
+        list.items.extend(draw::objects(&self.construction, vp, &mut cache, visible));
         list
     }
 
@@ -573,6 +581,8 @@ impl Session {
     /// Et klikk med et verktøy valgt.
     pub fn tool_click(&mut self, click: &ToolClick) -> ToolResult {
         self.end_gesture();
+        // --- dynamics --- verktøy virker på hele konstruksjonen.
+        self.protocol_step = None;
         // --- 3d ---
         self.space_tool = None;
         let valid = click.x.is_finite() && click.y.is_finite() && click.units_per_px > 0.0;
@@ -769,6 +779,7 @@ impl Session {
         self.draw_cache.get_mut().clear();
         // --- dynamics ---
         self.read_dynamics(&frame);
+        self.protocol_step = None;
         self.frame = frame;
         self.saved_revision = Some(self.revision());
         self.generation = settings::next_generation();
@@ -794,6 +805,7 @@ impl Session {
         self.frame = settings::fresh_document(&self.defaults);
         // --- dynamics ---
         self.read_dynamics(&Document::default());
+        self.protocol_step = None;
         self.saved_revision = Some(self.revision());
         self.generation = settings::next_generation();
         self.tool = None;

@@ -13,7 +13,9 @@ mod a11y;
 mod calculator;
 // --- dynamics ---
 mod dynamics;
+mod protocol;
 mod trace;
+pub use protocol::{Format as ProtocolFormat, Protocol, ProtocolStep};
 pub use trace::TraceInfo;
 // --- /dynamics ---
 mod cas_engine;

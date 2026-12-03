@@ -424,8 +424,11 @@ impl Session {
         let flat = grid::drawable(vp);
         let range = (flat && !space).then_some((vp.xmin, vp.xmax));
         let mut analysed = 0;
+        // --- dynamics --- bare det som spilles av i konstruksjonsforklaringen.
+        let hidden = self.step_hidden();
         let objects: Vec<A11yObject> = c
             .objects()
+            .filter(|o| !hidden.contains(&o.id))
             .filter(|o| o.style.visible || o.slider.is_some())
             .filter(|o| match o.kind {
                 Kind::Number => o.slider.is_some(),

@@ -268,10 +268,18 @@ impl<'a> Painter<'a> {
     }
 }
 
-/// Alle synlige objekter i utsnittet.
-pub(crate) fn objects(c: &Construction, vp: &Viewport, cache: &mut ViewCache<'_>) -> Vec<DrawItem> {
+/// Alle synlige objekter i utsnittet. `wanted` utelater steg som ikke spilles av ennå.
+pub(crate) fn objects(
+    c: &Construction,
+    vp: &Viewport,
+    cache: &mut ViewCache<'_>,
+    wanted: impl Fn(ObjectId) -> bool,
+) -> Vec<DrawItem> {
     let mut painter = Painter::new(vp, false);
     for mut primitive in c.primitives() {
+        if primitive.id.is_some_and(|id| !wanted(id)) {
+            continue;
+        }
         let object = primitive.id.and_then(|id| c.get(id));
         let draggable =
             object.is_some_and(|o| o.is_draggable_point() && !o.style.look.unselectable);
@@ -280,7 +288,7 @@ pub(crate) fn objects(c: &Construction, vp: &Viewport, cache: &mut ViewCache<'_>
         }
         painter.shape(&primitive, draggable);
     }
-    for object in c.objects().filter(|o| c.is_shown(o.id)) {
+    for object in c.objects().filter(|o| c.is_shown(o.id) && wanted(o.id)) {
         if object.kind.is_sampled() {
             painter.sampled(c, object, cache);
         } else if object.kind == ObjectKind::Text {

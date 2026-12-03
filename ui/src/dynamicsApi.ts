@@ -1,5 +1,6 @@
 // Kommandoene for spor, konstruksjonsforklaringen og navngitte perspektiver. Speiler
 // crates/skolecas-api/src/{trace,protocol,perspectives}.rs.
+import type { Value } from "./api";
 import { call } from "./transport";
 
 export interface TraceInfo {
@@ -12,4 +13,31 @@ export const traceApi = {
   info: () => call<TraceInfo>("trace_info"),
   clear: (id: number | null = null) => call<boolean>("trace_clear", { id }),
   keep: (keep: boolean) => call<TraceInfo>("trace_keep", { keep }),
+};
+
+export interface ProtocolStep {
+  nr: number;
+  id: number;
+  name: string;
+  kind: string;
+  definition: string;
+  latex: string;
+  value: Value | null;
+  /** Verktøyet som lager et slikt objekt. */
+  icon: string;
+  breakpoint: boolean;
+  visible: boolean;
+}
+
+export interface Protocol {
+  steps: ProtocolStep[];
+  /** Grafikkfeltet viser konstruksjonen til og med dette steget; `null` viser alt. */
+  current: number | null;
+}
+
+export const protocolApi = {
+  read: () => call<Protocol>("protocol"),
+  show: (step: number | null) => call<number | null>("protocol_step", { step }),
+  save: (format: "markdown" | "html", language: string) =>
+    call<{ done: boolean }>("export_protocol", { format, language }),
 };
