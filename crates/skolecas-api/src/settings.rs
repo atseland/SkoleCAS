@@ -228,7 +228,10 @@ impl Session {
             && self.path.is_none();
         self.defaults = defaults;
         if untouched {
-            self.new_document();
+            // Valgene byttes på stedet: dokumentet er det samme, så utsnitt og paneler beholdes
+            // og grensesnittets oppdateringer av dem gjelder fortsatt.
+            self.defaults.write(&mut self.frame);
+            self.defaults.configure(&mut self.construction);
         }
     }
 

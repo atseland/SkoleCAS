@@ -165,6 +165,9 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
   });
 
   it("lagrer utsnitt og paneler med dokumentet", async () => {
+    // Et bytte av appens valg i et urørt dokument må ikke stoppe lagringen av utsnittet.
+    await t.page.getByRole("button", { name: /^Fargetema/ }).click();
+    await t.until(async () => (await t.rpc("app_settings")).theme !== null, "appens valg");
     await t.app("Geometri");
     await t.page.getByRole("button", { name: "Punkt", exact: true }).waitFor();
     const centre = async () => {

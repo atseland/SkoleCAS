@@ -30,9 +30,23 @@ er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
 | Tapt fokus | Hver gang vinduet mister fokus, loggføres det og telles i banneret. Appens egne filvelgere telles ikke. |
 | Innliming utenfra (valgfritt) | Bare tekst som er kopiert eller klippet ut inne i appen under eksamen, kan limes inn. Dra og slipp utenfra stoppes. Forsøk loggføres. |
 | Omstart | Eksamensmodus lagres i appens datamappe. Avsluttes appen og startes igjen, er eksamensmodus fortsatt aktiv, og omstarten står i loggen. |
-| Ingen nettverkstrafikk | SkoleCAS bruker ikke nettet, verken i eller utenfor eksamensmodus. Innholdsregelen i appvinduet (CSP) tillater bare appens egne ressurser, og appen har ingen nettverksbibliotek. |
+| Ingen nettverkstrafikk fra appen | SkoleCAS bruker ikke nettet, verken i eller utenfor eksamensmodus. Se «Nettverk» under. |
 
 Du kan fortsatt lagre og eksportere arbeidet ditt under eksamen.
+
+## Nettverk
+
+- Appens egen kode åpner ingen nettverksforbindelser, og eksamensmodus slår derfor ikke av noe.
+- Innholdsregelen i appvinduet (CSP) tillater bare appens egne ressurser og kommunikasjonen med
+  Rust-delen, så grensesnittet kan ikke hente noe utenfra.
+- Skrivebordsutgavene (macOS, Windows og Linux) bygges uten HTTP-bibliotek
+  (`cargo tree -p skolecas-app --target <mål> -e normal` viser verken `reqwest` eller `hyper`).
+- Bygges appen for iOS eller Android, tar Tauri med `reqwest` og `hyper` til sin egen
+  utviklingsserver. Slike utgaver er ikke vurdert her.
+- Nettlesermotoren operativsystemet stiller med (WebKit, WebView2 eller WebKitGTK) styres ikke av
+  SkoleCAS og kan ha egen trafikk.
+- Den automatiske testen kontrollerer at grensesnittet under en eksamen bare henter fra appen
+  selv.
 
 ## Det eksamensmodus **ikke** garanterer
 

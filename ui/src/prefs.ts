@@ -95,15 +95,20 @@ const bounds = (view: ViewId) => {
 /** Send utsnitt og paneler straks, f.eks. før lagring. */
 export async function flushView() {
   clearTimeout(timer);
-  if (generation === undefined) return;
-  await prefsApi
-    .setViewState({
-      generation,
+  const sent = generation;
+  if (sent === undefined) return;
+  try {
+    const accepted = await prefsApi.setViewState({
+      generation: sent,
       layout: layoutState(),
       graphics: bounds("graphics"),
       graphics2: bounds("graphics2"),
-    })
-    .catch(fail);
+    });
+    // Motoren har byttet innhold uten at grensesnittet har hentet det ennå.
+    if (!accepted && generation === sent) await loadView();
+  } catch (reason) {
+    fail(reason);
+  }
 }
 
 function schedule() {
@@ -135,6 +140,8 @@ export async function saveAppSettings(change: Partial<AppSettings>) {
   const next = { ...current, ...change };
   setAppSettings(next);
   setAppSettings(await prefsApi.setAppSettings(next));
+  // Et urørt dokument får nye standardvalg straks.
+  setDocSettings((await prefsApi.viewState()).settings);
   await refresh();
 }
 
