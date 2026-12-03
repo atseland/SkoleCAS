@@ -183,6 +183,11 @@ pub struct ObjectDto {
     pub decimal_value: Option<ValueDto>,
     pub slider: Option<SliderDto>,
     pub error: Option<ErrorDto>,
+    // --- ytelse ---
+    /// Verdien venter på at en dra- eller gliderbevegelse skal slippes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pending: bool,
+    // --- /ytelse ---
 }
 
 /// Endringer av et objekt. Felter som mangler, beholdes.

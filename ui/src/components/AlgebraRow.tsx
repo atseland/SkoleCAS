@@ -111,7 +111,9 @@ export default function AlgebraRow(props: {
         selected: props.selected,
         hidden: !object().visible,
         marked: marked().has(object().id),
+        pending: object().pending === true,
       }}
+      aria-busy={object().pending === true}
       data-row
       tabindex={props.selected ? 0 : -1}
       aria-label={t("row.label", { text: object().text })}

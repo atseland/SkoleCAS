@@ -136,6 +136,10 @@ export interface ObjectDto {
   decimalValue: Value | null;
   slider: Slider | null;
   error: EngineError | null;
+  // --- ytelse ---
+  /** Verdien venter på at en dra- eller gliderbevegelse skal slippes. */
+  pending?: boolean;
+  // --- /ytelse ---
 }
 
 export interface ObjectPatch {
@@ -249,6 +253,9 @@ export const api = {
     call<boolean>("move_point", { id, x, y, unitsPerPx, gesture }),
   dragObject: (id: number, dx: number, dy: number, gesture: number) =>
     call<boolean>("drag_object", { id, dx, dy, gesture }),
+  // --- ytelse ---
+  endGesture: (gesture: number) => call<boolean>("end_gesture", { gesture }),
+  // --- /ytelse ---
   pick: (x: number, y: number, unitsPerPx: number) =>
     call<Pick | null>("pick", { x, y, unitsPerPx }),
   objects: () => call<ObjectDto[]>("objects"),

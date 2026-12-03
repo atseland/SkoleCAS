@@ -17,7 +17,7 @@ fn copied(cell: Option<&Cell>, dc: i32, dr: i32) -> (String, CellFormat) {
     };
     let input = match &cell.content {
         Content::Formula(f) => format!("={}", scan::source(&scan::offset(&f.pieces, dc, dr))),
-        _ => cell.input.clone(),
+        _ => cell.input.to_string(),
     };
     (input, cell.format)
 }
@@ -215,7 +215,7 @@ impl Sheet {
             if let Content::Formula(f) = &cell.content {
                 let pieces = shift.pieces(&f.pieces);
                 if pieces != f.pieces {
-                    cell.input = format!("={}", scan::source(&pieces));
+                    cell.input = format!("={}", scan::source(&pieces)).into();
                 }
             }
             moved.insert(to, cell);

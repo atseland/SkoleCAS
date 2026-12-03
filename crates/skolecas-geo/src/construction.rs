@@ -1,17 +1,20 @@
 //! Konstruksjonen: objektene, avhengighetsgrafen, endringer og angrelogg.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use std::time::Duration;
 
 use skolecas_expr::{Env, Expr, Number, ParseContext, ParseError, UnaryOp, eval_f64, parse_with};
 use skolecas_num::Viewport;
 
 use crate::command::{self, command_names};
 use crate::compute::{self, analyze};
+use crate::defer::{self, DeferPolicy, Deferral};
 use crate::expression::{self, CURVE, GeoEnv};
 use crate::graph;
+use crate::history::{Entry, Snapshot};
 use crate::naming::{auto_name, is_valid_name};
 use crate::sheet::{self, SheetData};
-use crate::symbolic;
 use crate::{
     Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, Point2, SliderSpec, Style,
     modes,
@@ -78,10 +81,11 @@ pub struct TextRow {
     pub tag: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct State {
-    pub objects: BTreeMap<ObjectId, GeoObject>,
-    pub(crate) names: BTreeMap<String, ObjectId>,
+    /// Delt mellom tilstandene i angreloggen; et objekt kopieres først når det endres.
+    pub objects: BTreeMap<ObjectId, Arc<GeoObject>>,
+    pub(crate) names: Arc<BTreeMap<String, ObjectId>>,
     pub(crate) rows: Vec<TextRow>,
     /// Vinkelenheten verdiene er regnet ut med.
     pub(crate) degrees: bool,
@@ -90,21 +94,40 @@ pub(crate) struct State {
     // --- probability ---
     pub(crate) panels: BTreeMap<String, String>,
     // --- /probability ---
+    /// Utsatte symbolske utregninger; ikke en del av innholdet.
+    pub(crate) deferred: Deferral,
+}
+
+impl PartialEq for State {
+    fn eq(&self, other: &Self) -> bool {
+        self.degrees == other.degrees
+            && self.objects.len() == other.objects.len()
+            && self
+                .objects
+                .iter()
+                .zip(&other.objects)
+                .all(|((a, x), (b, y))| a == b && (Arc::ptr_eq(x, y) || x == y))
+            && (Arc::ptr_eq(&self.names, &other.names) || self.names == other.names)
+            && self.rows == other.rows
+            && self.sheet == other.sheet
+            && self.panels == other.panels
+    }
 }
 
 impl State {
     pub fn get(&self, id: ObjectId) -> Result<&GeoObject, GeoError> {
-        self.objects.get(&id).ok_or(GeoError::UnknownObject(id))
+        self.objects.get(&id).map(|o| &**o).ok_or(GeoError::UnknownObject(id))
     }
 
     pub(crate) fn get_mut(&mut self, id: ObjectId) -> Result<&mut GeoObject, GeoError> {
-        self.objects.get_mut(&id).ok_or(GeoError::UnknownObject(id))
+        self.objects.get_mut(&id).map(Arc::make_mut).ok_or(GeoError::UnknownObject(id))
     }
 
     pub fn by_name(&self, name: &str) -> Result<&GeoObject, GeoError> {
         self.names
             .get(name)
             .and_then(|id| self.objects.get(id))
+            .map(|o| &**o)
             .ok_or_else(|| GeoError::UnknownName(name.to_owned()))
     }
 
@@ -159,25 +182,66 @@ impl State {
     }
 
     pub(crate) fn refresh(&mut self, id: ObjectId) {
-        if let Some(object) = self.objects.get(&id) {
-            let derived = symbolic::derive(self, &object.definition);
-            if let Some(object) = self.objects.get_mut(&id) {
-                object.derived = derived;
-            }
+        let Some(object) = self.objects.get(&id).cloned() else { return };
+        // Objektet skrives bare når noe er nytt, så uendrede objekter forblir delt.
+        let derived = defer::derive(self, &object);
+        drop(object);
+        if let Some(derived) = derived
+            && self.objects.get(&id).is_some_and(|o| o.derived != derived)
+            && let Ok(object) = self.get_mut(id)
+        {
+            object.derived = derived;
         }
-        if let Some(object) = self.objects.get(&id) {
-            let value = compute::evaluate(self, object);
-            if let Some(object) = self.objects.get_mut(&id) {
-                object.value = value;
-            }
+        let Some(value) = self.objects.get(&id).map(|o| compute::evaluate(self, o)) else { return };
+        if self.objects.get(&id).is_some_and(|o| o.value != value)
+            && let Ok(object) = self.get_mut(id)
+        {
+            object.value = value;
         }
     }
 
     /// Regn ut `changed` og alt som avhenger av dem på nytt.
     pub(crate) fn recompute(&mut self, changed: &[ObjectId]) {
-        for id in self.ordered(&self.closure(changed)) {
+        for id in self.affected(changed) {
             self.refresh(id);
         }
+    }
+
+    /// `roots` og alt som avhenger av dem, med foreldre foran barn. Ser bare på den delen av
+    /// grafen som berøres, så et drag ikke sorterer hele konstruksjonen.
+    fn affected(&self, roots: &[ObjectId]) -> Vec<ObjectId> {
+        let children = self.children();
+        let mut set = BTreeSet::new();
+        let mut stack = roots.to_vec();
+        while let Some(id) = stack.pop() {
+            if set.insert(id) {
+                stack.extend(children.get(&id).into_iter().flatten());
+            }
+        }
+        let mut waiting: BTreeMap<ObjectId, usize> = set
+            .iter()
+            .map(|id| {
+                let parents =
+                    self.objects.get(id).map(|o| o.parents.as_slice()).unwrap_or_default();
+                (*id, parents.iter().filter(|p| set.contains(p)).count())
+            })
+            .collect();
+        let mut ready: BTreeSet<ObjectId> =
+            waiting.iter().filter(|(_, n)| **n == 0).map(|(id, _)| *id).collect();
+        let mut order = Vec::with_capacity(set.len());
+        while let Some(id) = ready.pop_first() {
+            order.push(id);
+            for child in children.get(&id).into_iter().flatten() {
+                if let Some(n) = waiting.get_mut(child) {
+                    *n -= 1;
+                    if *n == 0 {
+                        ready.insert(*child);
+                    }
+                }
+            }
+        }
+        debug_assert_eq!(order.len(), set.len(), "avhengighetsgrafen har en sykel");
+        order
     }
 
     /// Valider definisjonen til `id` på nytt (etter at navn eller typer er endret).
@@ -254,13 +318,6 @@ pub(crate) fn literal(value: f64) -> Result<Expr, GeoError> {
         .ok_or(GeoError::InvalidDefinition("tallene må være endelige"))
 }
 
-/// En tilstand i angreloggen, med nummeret den hadde.
-#[derive(Debug, Clone)]
-struct Snapshot {
-    state: State,
-    revision: u64,
-}
-
 /// En dynamisk konstruksjon.
 #[derive(Debug, Clone, Default)]
 pub struct Construction {
@@ -270,9 +327,12 @@ pub struct Construction {
     /// Nummeret på gjeldende innhold; angring henter tilbake det gamle nummeret.
     revision: u64,
     last_revision: u64,
-    undo: Vec<Snapshot>,
-    redo: Vec<Snapshot>,
+    undo: Vec<Entry>,
+    redo: Vec<Entry>,
     groups: Vec<Snapshot>,
+    /// Satt mens et dokument leses inn: ingen angrelogg eller tilbakerulling, siden en feil
+    /// forkaster hele konstruksjonen.
+    pub(crate) loading: bool,
     /// Dokumentvalg; de angres ikke.
     pub(crate) degrees: bool,
     pub(crate) labeling: Labeling,
@@ -334,7 +394,7 @@ impl Construction {
     }
 
     pub fn get(&self, id: ObjectId) -> Option<&GeoObject> {
-        self.state.objects.get(&id)
+        self.state.objects.get(&id).map(|o| &**o)
     }
 
     pub fn value(&self, id: ObjectId) -> Option<&GeoValue> {
@@ -347,7 +407,26 @@ impl Construction {
 
     /// Objektene i opprettelsesrekkefølge.
     pub fn objects(&self) -> impl Iterator<Item = &GeoObject> {
-        self.state.objects.values()
+        self.state.objects.values().map(|o| &**o)
+    }
+
+    /// Viser objektet, eller noe det bygger på, et gammelt symbolsk svar?
+    pub fn is_pending(&self, id: ObjectId) -> bool {
+        let pending = &self.state.deferred.pending;
+        if pending.is_empty() {
+            return false;
+        }
+        let mut stack = vec![id];
+        let mut seen = BTreeSet::new();
+        while let Some(id) = stack.pop() {
+            if pending.contains(&id) {
+                return true;
+            }
+            if seen.insert(id) {
+                stack.extend(self.state.objects.get(&id).into_iter().flat_map(|o| &o.parents));
+            }
+        }
+        false
     }
 
     /// Rekkefølgen objektene kan gjenskapes i (foreldre før barn), f.eks. ved lagring.
@@ -407,6 +486,13 @@ impl Construction {
         &mut self,
         f: impl FnOnce(&mut State) -> Result<T, GeoError>,
     ) -> Result<T, GeoError> {
+        if self.loading {
+            let value = f(&mut self.state)?;
+            self.last_revision += 1;
+            self.revision = self.last_revision;
+            return Ok(value);
+        }
+        self.state.deferred.spent = Duration::ZERO;
         let before = self.snapshot();
         match f(&mut self.state) {
             Ok(v) => {
@@ -432,7 +518,7 @@ impl Construction {
     }
 
     fn commit(&mut self, before: Snapshot) {
-        self.undo.push(before);
+        self.undo.push(Entry::new(before, &self.state));
         if self.undo.len() > HISTORY_LIMIT {
             self.undo.remove(0);
         }
@@ -445,7 +531,33 @@ impl Construction {
         self.groups.push(self.snapshot());
     }
 
+    /// Start en interaktiv bevegelse (draing, glider, animasjon): en gruppe der symbolske
+    /// utregninger kan utsettes til den avsluttes med [`Self::end_group`].
+    pub fn begin_gesture(&mut self, policy: Option<DeferPolicy>) {
+        self.begin_group();
+        if self.groups.len() == 1 {
+            self.state.deferred.active = policy;
+        }
+    }
+
+    /// Regn ut det som er utsatt.
+    fn catch_up(&mut self) {
+        self.state.deferred.active = None;
+        let waiting: Vec<ObjectId> =
+            std::mem::take(&mut self.state.deferred.pending).into_iter().collect();
+        if !waiting.is_empty() {
+            // Bare verdier regnes ut, så endringen kan ikke avvises.
+            let _ = self.edit(|state| {
+                state.recompute(&waiting);
+                Ok(())
+            });
+        }
+    }
+
     pub fn end_group(&mut self) {
+        if self.groups.len() == 1 {
+            self.catch_up();
+        }
         if let Some(before) = self.groups.pop()
             && self.groups.is_empty()
         {
@@ -497,9 +609,10 @@ impl Construction {
     pub fn undo(&mut self) -> bool {
         self.close_groups();
         let Some(previous) = self.undo.pop() else { return false };
-        let current = self.snapshot();
-        self.redo.push(current);
-        (self.state, self.revision) = (previous.state, previous.revision);
+        let current = std::mem::take(&mut self.state);
+        let (state, revision, back) = previous.swap(current, self.revision);
+        self.redo.push(back);
+        (self.state, self.revision) = (state, revision);
         self.sync_mode();
         true
     }
@@ -507,9 +620,10 @@ impl Construction {
     pub fn redo(&mut self) -> bool {
         self.close_groups();
         let Some(next) = self.redo.pop() else { return false };
-        let current = self.snapshot();
-        self.undo.push(current);
-        (self.state, self.revision) = (next.state, next.revision);
+        let current = std::mem::take(&mut self.state);
+        let (state, revision, back) = next.swap(current, self.revision);
+        self.undo.push(back);
+        (self.state, self.revision) = (state, revision);
         self.sync_mode();
         true
     }
@@ -590,8 +704,8 @@ impl Construction {
                 parents: analysis.parents,
                 derived: None,
             };
-            state.names.insert(name, id);
-            state.objects.insert(id, object);
+            Arc::make_mut(&mut state.names).insert(name, id);
+            state.objects.insert(id, Arc::new(object));
             state.refresh(id);
             Ok(())
         })?;
@@ -742,12 +856,16 @@ impl Construction {
                 }
             }
             for object in state.objects.values_mut() {
-                if let Some(condition) = &mut object.style.look.condition {
+                if object.style.look.condition.is_none() {
+                    continue;
+                }
+                if let Some(condition) = &mut Arc::make_mut(object).style.look.condition {
                     expression::rename_references(condition, &old, new, &[])?;
                 }
             }
-            state.names.remove(&old);
-            state.names.insert(new.to_owned(), id);
+            let names = Arc::make_mut(&mut state.names);
+            names.remove(&old);
+            names.insert(new.to_owned(), id);
             let object = state.get_mut(id)?;
             object.name = new.to_owned();
             set_function_name(object.definition.expr_mut(), new);
@@ -771,7 +889,8 @@ impl Construction {
             let doomed = state.ordered(&state.closure(ids));
             for id in &doomed {
                 if let Some(o) = state.objects.remove(id) {
-                    state.names.remove(&o.name);
+                    Arc::make_mut(&mut state.names).remove(&o.name);
+                    state.deferred.pending.remove(id);
                 }
             }
             Ok(doomed)

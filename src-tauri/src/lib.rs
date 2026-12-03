@@ -1,6 +1,7 @@
 //! Tauri-skallet: tynne kommandoer rundt [`skolecas_api::rpc`], filvelgere, vindustittel og
 //! automatisk sikkerhetskopi.
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, PoisonError, TryLockError};
@@ -16,6 +17,9 @@ use tauri_plugin_dialog::DialogExt;
 // --- settings/export/exam ---
 mod exam;
 // --- /settings/export/exam ---
+// --- ytelse ---
+mod coalesce;
+// --- /ytelse ---
 mod menu;
 
 const MAIN_WINDOW: &str = "main";
@@ -93,14 +97,10 @@ impl FileChooser for Dialogs<'_> {
     }
 }
 
-/// Én motorkommando i kø, med kanalen svaret skal sendes på.
-struct Job {
-    command: String,
-    args: Value,
-    reply: Channel<EngineReply>,
-}
+/// Én motorkommando i kø, med kanalene svaret skal sendes på.
+type Job = coalesce::Job<Channel<EngineReply>>;
 
-#[derive(serde::Serialize)]
+#[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct EngineReply {
     ok: Option<Value>,
@@ -113,7 +113,7 @@ struct EngineReply {
 #[tauri::command]
 fn engine(app: AppHandle, command: String, args: Value, reply: Channel<EngineReply>) {
     let state = app.state::<AppState>();
-    let sent = lock_plain(&state.jobs).send(Job { command, args, reply: reply.clone() });
+    let sent = lock_plain(&state.jobs).send(Job { command, args, replies: vec![reply.clone()] });
     if sent.is_err() {
         let _ = reply.send(EngineReply { ok: None, error: Some("motoren er stoppet".to_owned()) });
     }
@@ -125,14 +125,22 @@ fn log_frontend_error(text: String) {
     eprintln!("[grensesnitt] {text}");
 }
 
-/// Motortråden: kjører kommandoene én og én, i køens rekkefølge.
+/// Motortråden: kjører kommandoene én og én, i køens rekkefølge. Bevegelser som er blitt
+/// overflødige mens de ventet, slås sammen (se [`coalesce`]).
 fn start_engine(app: AppHandle) -> Sender<Job> {
     let (tx, rx) = mpsc::channel::<Job>();
     std::thread::Builder::new()
         .name("skolecas-motor".to_owned())
         .stack_size(64 * 1024 * 1024)
         .spawn(move || {
-            for job in rx {
+            let mut queue = VecDeque::new();
+            loop {
+                if queue.is_empty() {
+                    let Ok(job) = rx.recv() else { break };
+                    queue.push_back(job);
+                }
+                queue.extend(rx.try_iter());
+                let Some(job) = coalesce::next(&mut queue) else { continue };
                 #[cfg(debug_assertions)]
                 if std::env::var_os("SKOLECAS_TRACE").is_some() {
                     eprintln!("[motor] {}", job.command);
@@ -145,8 +153,10 @@ fn start_engine(app: AppHandle) -> Sender<Job> {
                     Ok(v) => EngineReply { ok: Some(v), error: None },
                     Err(e) => EngineReply { ok: None, error: Some(e) },
                 };
-                if let Err(e) = job.reply.send(reply) {
-                    eprintln!("Kunne ikke sende svar på «{}»: {e}", job.command);
+                for waiting in job.replies {
+                    if let Err(e) = waiting.send(reply.clone()) {
+                        eprintln!("Kunne ikke sende svar på «{}»: {e}", job.command);
+                    }
                 }
             }
         })

@@ -8,6 +8,9 @@ import { examActive, refreshExam, watchExam } from "./exam";
 import { startPreferences } from "./prefs";
 import "./styles/settings.css";
 // --- /settings/export/exam ---
+// --- ytelse ---
+import "./styles/ytelse.css";
+// --- /ytelse ---
 import Header from "./components/Header";
 import Icon from "./components/Icon";
 import MathKeyboard from "./components/MathKeyboard";

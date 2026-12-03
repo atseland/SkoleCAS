@@ -62,25 +62,45 @@ export async function change<T>(action: Promise<T>): Promise<T | undefined> {
 /** Sender bare den nyeste verdien når forrige kall er ferdig; til dra-bevegelser. */
 export function latest<A extends unknown[]>(send: (...args: A) => Promise<unknown>) {
   let waiting: A | undefined;
-  let busy = false;
-  return async (...args: A) => {
-    waiting = args;
-    if (busy) return;
-    busy = true;
+  let draining: Promise<void> | undefined;
+  async function drain() {
     while (waiting) {
       const next: A = waiting;
       waiting = undefined;
       await change(send(...next));
     }
-    busy = false;
+    draining = undefined;
+  }
+  const sender = (...args: A) => {
+    waiting = args;
+    return (draining ??= drain());
   };
+  /** Når alt som er bedt om, er sendt og vist. */
+  sender.idle = () => draining ?? Promise.resolve();
+  return sender;
 }
+
+// --- ytelse ---
+/**
+ * Bevegelsen `gesture` er sluppet: vent til siste verdi er sendt, og be motoren regne ut det den
+ * har utsatt underveis.
+ */
+export async function release(sender: { idle: () => Promise<void> }, gesture: number) {
+  await sender.idle();
+  try {
+    if (await api.endGesture(gesture)) await refresh();
+  } catch (reason) {
+    fail(reason);
+  }
+}
+// --- /ytelse ---
 
 let lastGesture = Date.now();
 export const newGesture = () => ++lastGesture;
 
 // Animasjonen lever utenfor radene, så den fortsetter når panelet skjules.
 const running = new Map<number, number>();
+const releasing = new Map<number, () => void>();
 export const [playing, setPlaying] = createSignal<ReadonlySet<number>>(new Set<number>());
 const publish = () => setPlaying(new Set(running.keys()));
 
@@ -92,6 +112,8 @@ export function pause(id: number) {
   if (frame === undefined) return;
   cancelAnimationFrame(frame);
   running.delete(id);
+  releasing.get(id)?.();
+  releasing.delete(id);
   publish();
 }
 
@@ -103,6 +125,7 @@ export function play(id: number) {
   if (!start || running.has(id)) return;
   const gesture = newGesture();
   const send = latest((value: number) => api.setSlider(id, value, gesture));
+  releasing.set(id, () => void release(send, gesture));
   let value = start.value;
   let direction = 1;
   let previous: number | undefined;

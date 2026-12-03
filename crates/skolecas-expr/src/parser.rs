@@ -28,19 +28,23 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
     if src.trim().is_empty() {
         return Err(ParseError::new("Skriv inn et uttrykk.", Span::new(0, src.len())));
     }
-    let mut ctx = ctx.clone();
-    if let Some(head) = definition_head(src) {
-        match &head.params {
-            Some(params) => {
-                for p in params {
-                    ctx.define_variable(p.clone());
+    // Konteksten kopieres bare når hodet i inntastingen tilfører noe; den kan ha tusenvis av navn.
+    let extended = definition_head(src)
+        .filter(|head| head.params.is_some() || !ctx.is_variable(&head.name))
+        .map(|head| {
+            let mut ctx = ctx.clone();
+            match &head.params {
+                Some(params) => {
+                    for p in params {
+                        ctx.define_variable(p.clone());
+                    }
+                    ctx.define_function(head.name);
                 }
-                ctx.define_function(head.name);
+                None => ctx.define_variable(head.name),
             }
-            None => ctx.define_variable(head.name),
-        }
-    }
-    let tokens = lexer::lex(src, &ctx)?;
+            ctx
+        });
+    let tokens = lexer::lex(src, extended.as_ref().unwrap_or(ctx))?;
     if tokens.len() > MAX_TOKENS {
         return Err(ParseError::new("Uttrykket er for langt.", Span::new(0, src.len())));
     }

@@ -8,6 +8,7 @@ use skolecas_geo::{
     PointStyle, Shape,
 };
 
+use crate::perf::ViewCache;
 use crate::{DrawItem, Style, Viewport, format, labels, region, svg};
 
 /// Skriftstørrelsen på etiketter, i piksler.
@@ -224,7 +225,7 @@ impl<'a> Painter<'a> {
 }
 
 /// Alle synlige objekter i utsnittet.
-pub(crate) fn objects(c: &Construction, vp: &Viewport) -> Vec<DrawItem> {
+pub(crate) fn objects(c: &Construction, vp: &Viewport, cache: &mut ViewCache<'_>) -> Vec<DrawItem> {
     let mut painter = Painter::new(vp, false);
     for mut primitive in c.primitives() {
         let object = primitive.id.and_then(|id| c.get(id));
@@ -235,10 +236,9 @@ pub(crate) fn objects(c: &Construction, vp: &Viewport) -> Vec<DrawItem> {
         }
         painter.shape(&primitive, draggable);
     }
-    let view = numeric(vp);
     for object in c.objects().filter(|o| c.is_shown(o.id)) {
         if object.kind.is_sampled() {
-            painter.sampled(c, object, &view);
+            painter.sampled(c, object, cache);
         } else if object.kind == ObjectKind::Text {
             painter.text_box(c, object);
         }
@@ -249,7 +249,7 @@ pub(crate) fn objects(c: &Construction, vp: &Viewport) -> Vec<DrawItem> {
 
 impl Painter<'_> {
     /// Grafer, kurver og områder.
-    fn sampled(&mut self, c: &Construction, object: &GeoObject, view: &skolecas_geo::Viewport) {
+    fn sampled(&mut self, c: &Construction, object: &GeoObject, cache: &mut ViewCache<'_>) {
         let vp = *self.vp;
         let layer = object.style.layer;
         let mut style = self.style(&object.style);
@@ -258,7 +258,7 @@ impl Painter<'_> {
             && let Ok(expr) = c.definition_expr(object.id)
         {
             if object.style.fill_opacity > 0.0 && object.value.is_defined() {
-                let rings = region::rings(&expr, &c.env(), &vp);
+                let rings = cache.rings(c, object.id, &expr, &vp).clone();
                 if !rings.is_empty() {
                     let fill = Style { width: 0.0, dash: None, ..style.clone() };
                     let item = DrawItem::Region { rings, style: fill, object: Some(id) };
@@ -270,7 +270,7 @@ impl Painter<'_> {
             }
         }
         let mut anchor = None;
-        for line in c.curves(object.id, view) {
+        for line in cache.curves(c, object.id, &vp) {
             let inside = |p: &&(f64, f64)| {
                 p.0 > vp.xmin
                     && p.0 < vp.xmin + 0.85 * (vp.xmax - vp.xmin)
@@ -278,7 +278,7 @@ impl Painter<'_> {
                     && p.1 < vp.ymin + 0.9 * (vp.ymax - vp.ymin)
             };
             anchor = line.iter().rfind(inside).copied().or(anchor);
-            let points = line.into_iter().map(|(x, y)| [x, y]).collect();
+            let points = line.iter().map(|&(x, y)| [x, y]).collect();
             self.polyline(CURVE, layer, points, style.clone(), Some(id));
         }
         if let Some((x, y)) = anchor.filter(|_| object.style.label_visible) {

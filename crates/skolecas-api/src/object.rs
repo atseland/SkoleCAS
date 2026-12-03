@@ -251,5 +251,6 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         decimal_value: decimal,
         slider,
         error: problem,
+        pending: c.is_pending(object.id),
     }
 }

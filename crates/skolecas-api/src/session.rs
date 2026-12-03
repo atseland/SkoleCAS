@@ -1,17 +1,20 @@
 //! Tilstanden til ett åpent dokument: en tynn fasade rundt [`Construction`].
 
+// --- ytelse ---
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use skolecas_doc::Document;
 use skolecas_expr::{Expr, Span};
 use skolecas_geo::{
-    Construction, GeoError, ObjectId, Point2, SliderSpec, Suggestion, Tool, ToolOutcome,
-    ToolSession,
+    Construction, DeferPolicy, GeoError, ObjectId, Point2, SliderSpec, Suggestion, Tool,
+    ToolOutcome, ToolSession,
 };
 
 use crate::Cas;
 use crate::cas_rows::{self, Row};
 use crate::errors::{error, geo_error};
+use crate::perf::DrawCache;
 use crate::settings::{self, DocSettings};
 use crate::{
     CasMode, CasResult, CasRowDto, DocumentState, DrawList, Engines, ErrorDto, InputResult,
@@ -50,6 +53,10 @@ pub struct Session {
     /// Skiller innholdet fra det forrige, se [`crate::ViewState::generation`].
     pub(crate) generation: u64,
     // --- /settings/export/exam ---
+    // --- ytelse ---
+    pub(crate) defer: Option<DeferPolicy>,
+    draw_cache: RefCell<DrawCache>,
+    // --- /ytelse ---
 }
 
 impl Default for Session {
@@ -161,6 +168,10 @@ impl Session {
             defaults,
             frame_revision: 0,
             generation: settings::next_generation(),
+            // --- ytelse ---
+            defer: None,
+            draw_cache: RefCell::default(),
+            // --- /ytelse ---
         }
     }
 
@@ -176,6 +187,13 @@ impl Session {
         &mut self.construction
     }
 
+    // --- ytelse ---
+    /// Nummeret på bevegelsen som pågår.
+    pub(crate) fn gesture_number(&self) -> Option<u64> {
+        self.gesture.as_ref().map(|g| g.key.1)
+    }
+    // --- /ytelse ---
+
     /// Avslutt en pågående drabevegelse før noe annet skjer.
     pub(crate) fn end_gesture(&mut self) {
         if self.gesture.take().is_some() {
@@ -189,7 +207,7 @@ impl Session {
         }
         self.end_gesture();
         if let Some(key) = key {
-            self.construction.begin_group();
+            self.construction.begin_gesture(self.defer);
             self.gesture = Some(Gesture { key, applied: (0.0, 0.0) });
         }
     }
@@ -455,7 +473,10 @@ impl Session {
         }
         let _format = self.format_scope();
         let mut list = grid::grid_with(vp, options);
-        list.items.extend(draw::objects(&self.construction, vp));
+        // --- ytelse ---
+        let mut cache = self.draw_cache.borrow_mut();
+        let mut cache = cache.view(&self.construction, view);
+        list.items.extend(draw::objects(&self.construction, vp, &mut cache));
         list
     }
 
@@ -711,6 +732,8 @@ impl Session {
         frame.objects.clear();
         frame.cas_rows.clear();
         self.construction = construction;
+        // --- ytelse ---
+        self.draw_cache.get_mut().clear();
         self.frame = frame;
         self.saved_revision = Some(self.revision());
         self.generation = settings::next_generation();
@@ -731,6 +754,8 @@ impl Session {
         let mut construction = Construction::new();
         self.defaults.configure(&mut construction);
         self.construction = construction;
+        // --- ytelse ---
+        self.draw_cache.get_mut().clear();
         self.frame = settings::fresh_document(&self.defaults);
         self.saved_revision = Some(self.revision());
         self.generation = settings::next_generation();

@@ -83,6 +83,8 @@ impl Construction {
         let ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
         let mut c = Construction::new();
         c.set_degrees(degrees);
+        // Uten angrelogg: ellers kopieres hele konstruksjonen for hvert objekt.
+        c.loading = true;
         let mut used = BTreeSet::new();
         let mut next = records.len() as u64;
         for record in records {
@@ -93,9 +95,19 @@ impl Construction {
                 used.insert(id);
             }
             let parse = |text: &str| {
-                let mut ctx = ctx.clone();
-                crate::sheet::define_cells(&mut ctx, text);
-                parse_with(text, &ctx).map_err(|e| broken(&record.name, e.message))
+                // Konteksten har alle navnene i filen; den kopieres bare når teksten kan inneholde
+                // en cellereferanse.
+                let own;
+                let ctx = match crate::sheet::may_use_cells(text) {
+                    true => {
+                        let mut copy = ctx.clone();
+                        crate::sheet::define_cells(&mut copy, text);
+                        own = copy;
+                        &own
+                    }
+                    false => &ctx,
+                };
+                parse_with(text, ctx).map_err(|e| broken(&record.name, e.message))
             };
             let definition = if record.tool.is_empty() || record.tool == EXPRESSION {
                 let expr = match parse(&record.definition)? {
@@ -122,6 +134,8 @@ impl Construction {
             .map_err(|e| broken(&record.name, e))?;
         }
         c.set_rows(rows);
+        c.loading = false;
+        crate::sheet::check_names(&c.state).map_err(|e| broken("", e))?;
         c.clear_history();
         Ok(c)
     }
