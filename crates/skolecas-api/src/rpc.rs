@@ -234,6 +234,9 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         "recoverable" => reply(host.recoverable()),
         "recover" => reply(host.recover(arguments::<Accept>(args)?.accept)?),
         "autosave" => reply(host.autosave()?),
+        // --- probability ---
+        c if c.starts_with("probability_") => crate::probability::rpc(&mut host.session, c, args),
+        // --- /probability ---
         // --- sheet ---
         c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
         c if c.starts_with("stats_") => crate::stats::call(host, c, args),

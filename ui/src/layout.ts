@@ -68,10 +68,9 @@ export const PRESETS: Record<AppId, Preset> = {
     panels: ["cas", "graphics"],
     tools: [MOVE, { title: "group.symbolic", tools: ["substitute"] }],
   },
-  probability: {
-    panels: ["algebra", "probability"],
-    tools: [{ title: "group.distributions", tools: ["normal", "binomial"] }],
-  },
+  // --- probability ---
+  probability: { panels: ["probability"], tools: [] },
+  // --- /probability ---
   calculator: { panels: ["calculator"], tools: [] },
 };
 

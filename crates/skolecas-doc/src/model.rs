@@ -71,6 +71,11 @@ pub struct Document {
     pub layout: Layout,
     pub settings: Settings,
     pub exam_mode: ExamMode,
+    // --- probability ---
+    /// Sannsynlighetspanelets innstillinger. Tolkes ikke her.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub probability: Option<Value>,
+    // --- /probability ---
 }
 
 impl Document {
