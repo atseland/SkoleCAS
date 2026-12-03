@@ -162,10 +162,29 @@ fn lists_of_points_and_objects() {
     c.drag_point(c.find("A").unwrap(), 0.0, 9.0).unwrap();
     assert_eq!(list(&c, s), "(0,9) (1,2) (2,5)");
     assert_eq!(pair(&c, e), (0.0, 9.0));
-    // Listene tegnes: hvert punkt blir en form.
-    let points = c.primitives().into_iter().filter(|p| p.id == Some(s)).count();
-    assert_eq!(points, 3);
+    // Listene tegnes, men et punkt som allerede er et objekt, tegnes ikke en gang til.
+    let drawn =
+        |c: &Construction, id| c.primitives().into_iter().filter(|p| p.id == Some(id)).count();
+    assert_eq!(drawn(&c, s), 1, "bare det skrevne punktet");
+    let first = c.hit_test(0.0, 9.0, 0.1)[0];
+    assert_eq!(kind(&c, first), K::Point, "punktet går foran listene");
+    // `P` står allerede der `A` står, så det er `B` som skjules.
+    let b = c.find("B").unwrap();
+    let mut hidden = c.get(b).unwrap().style.clone();
+    hidden.visible = false;
+    c.set_style(b, hidden).unwrap();
+    assert_eq!(drawn(&c, l), 2, "et skjult punkt tegnes av listen");
     roundtrip(&c);
+}
+
+#[test]
+fn numbers_angles_and_segments_stay_numbers_in_lists() {
+    let mut c = Construction::new();
+    all(&mut c, &["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)", "a = 2"]);
+    assert_eq!(listed(&mut c, "l = {s, a}"), "5 2");
+    near(value(&mut c, "Sum(l)"), 7.0);
+    let id = one(&mut c, "Element(l, 1)");
+    assert_eq!(kind(&c, id), K::Number);
 }
 
 #[test]

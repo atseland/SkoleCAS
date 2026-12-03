@@ -448,3 +448,15 @@ fn both_meanings_of_normal_work_and_are_explained() {
     let ids: BTreeSet<&str> = help.iter().map(|h| h.id.as_str()).collect();
     assert_eq!(ids, BTreeSet::from(["Normalfordeling", "Vinkelrett"]));
 }
+
+#[test]
+fn cas_rows_see_lists_made_by_commands() {
+    let mut s = session();
+    for input in ["l = {3, 1, 2}", "s = Sorter(l)"] {
+        assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+    }
+    let CasResult::Ok { row } = s.cas_eval(1, "Sum(s) + Element(s, 1)", CasMode::Exact) else {
+        panic!("raden")
+    };
+    assert_eq!(row.output.map(|v| v.text), Some("7".to_owned()), "{:?}", row.error);
+}

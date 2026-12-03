@@ -145,6 +145,20 @@ pub(crate) fn is_list(expr: &Expr, lookup: &dyn Lookup) -> bool {
     }
 }
 
+/// Gir uttrykket en liste ut fra formen alene? For definisjoner uten noe å slå opp i.
+pub(crate) fn looks_like_list(expr: &Expr) -> bool {
+    match expr {
+        Expr::List(_) => true,
+        Expr::Call { name, args } => {
+            is_sequence(name, args)
+                || named(name).is_some_and(|op| {
+                    op.accepts(args.len()) && !op.summarizes() && op != Op::Element
+                })
+        }
+        _ => false,
+    }
+}
+
 /// Er dette et kall av en listekommando? Et objekt brukeren har gitt samme navn går foran, og
 /// navn som også betyr noe annet (`Lengde`, `Sum`, `max`) er listekommandoer bare på en liste.
 pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<Op> {
@@ -230,7 +244,9 @@ pub(crate) fn item_value(state: &State, item: &Expr) -> GeoValue {
     let eval = |e: &Expr| eval_f64(&vectors::scalar(state, e), &env).ok();
     let value = match item {
         Expr::Symbol(name) => match state.by_name(name) {
-            Ok(object) => Some(object.value.clone()),
+            // Tall, vinkler og linjestykker (lengden) er tall også i en liste.
+            Ok(object) if !object.kind.is_numeric() => Some(object.value.clone()),
+            Ok(_) => eval(item).map(GeoValue::Number),
             Err(_) => eval(item).map(GeoValue::Number),
         },
         Expr::Tuple(v) if v.len() == 2 => {
@@ -716,7 +732,9 @@ fn item_kind(state: &State, expr: &Expr, at: Option<usize>, depth: u32) -> Objec
     let of_item = |item: &Expr| match item {
         Expr::Tuple(_) => ObjectKind::Point,
         Expr::List(_) => ObjectKind::List,
-        Expr::Symbol(s) => state.by_name(s).map_or(ObjectKind::Number, |o| o.kind),
+        Expr::Symbol(s) => state.by_name(s).map_or(ObjectKind::Number, |o| {
+            if o.kind.is_numeric() { ObjectKind::Number } else { o.kind }
+        }),
         other => {
             vectors::check(state, other).and_then(Result::ok).map_or(ObjectKind::Number, |c| c.kind)
         }

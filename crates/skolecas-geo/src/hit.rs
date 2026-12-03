@@ -42,17 +42,23 @@ impl Construction {
     /// Tall og vinkler er ikke med.
     pub fn hit_test(&self, x: f64, y: f64, tolerance: f64) -> Vec<ObjectId> {
         let p = Point2::new(x, y);
-        let mut hits: Vec<(u8, f64, u8, ObjectId)> = self
+        // --- lists --- ved likt treff går objektet selv foran en liste som inneholder det.
+        let mut hits: Vec<(u8, f64, bool, u8, ObjectId)> = self
             .objects()
             .filter(|o| !o.style.look.unselectable && self.is_shown(o.id))
             .filter_map(|o| {
-                self.score(o, p, tolerance).map(|(rank, d)| (rank, d, o.style.layer, o.id))
+                let list = matches!(o.value, GeoValue::List(_));
+                self.score(o, p, tolerance).map(|(rank, d)| (rank, d, list, o.style.layer, o.id))
             })
             .collect();
         // Likt treff: øverste lag, deretter nyeste objekt.
         hits.sort_by(|a, b| {
-            a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(b.2.cmp(&a.2)).then(b.3.cmp(&a.3))
+            a.0.cmp(&b.0)
+                .then(a.1.total_cmp(&b.1))
+                .then(a.2.cmp(&b.2))
+                .then(b.3.cmp(&a.3))
+                .then(b.4.cmp(&a.4))
         });
-        hits.into_iter().map(|h| h.3).collect()
+        hits.into_iter().map(|h| h.4).collect()
     }
 }

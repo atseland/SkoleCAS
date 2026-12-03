@@ -60,7 +60,7 @@ pub trait Lookup {
 
     /// Står navnet for en liste?
     fn is_list(&self, name: &str) -> bool {
-        matches!(self.binding(name), Some(Binding::Value(Expr::List(_))))
+        matches!(self.binding(name), Some(Binding::Value(e)) if lists::looks_like_list(&e))
     }
 
     /// Definisjonen bak navnet, slik den er skrevet.

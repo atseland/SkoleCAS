@@ -77,6 +77,21 @@ describe("Lister, regresjon og vektorer", () => {
     assert.ok(Number(await value("r")) < 0.9);
   });
 
+  it("lar punktene i en navngitt liste fortsatt dras", async () => {
+    await typeAll("A = (0, 0)", "B = (1, 1)", "C = (2, 2)", "D = (3, 3)");
+    await typeAll("l = {A, B, C, D}", "s = Sorter(l)", "f = RegLin(l)");
+    // Listene tegner ikke punktene en gang til oppå dem som finnes.
+    assert.deepEqual(await drawn("l"), []);
+    assert.deepEqual(await drawn("s"), []);
+    await t.drag([3, 3], [3, 1]);
+    await t.until(async () => coordinates(await t.named("D"))[1] < 1.2, "at D flytter seg");
+    const curve = (await drawn("f")).flatMap((i) => i.points ?? []);
+    const [x, y] = curve[0];
+    near(y, 0.4 * x + 0.4, 0.1 * (1 + Math.abs(x)));
+    const view = await t.rpc("a11y_view", { view: "graphics", viewport: VIEWPORT, language: "nb" });
+    assert.match(view.objects.find((o) => o.name === "f").description, /regresjon.*forklaringsgrad/);
+  });
+
   it("regner skalarproduktet av vektorer og tegner dem som piler", async () => {
     await typeAll("A = (1, 2)", "u = Vektor(A, (3, 3))", "v = Vektor((1, 2))");
     await typeAll("s = Skalarprodukt(u, v)", "w = u + v", "p = ErVinkelrett(u, v)");
@@ -89,6 +104,9 @@ describe("Lister, regresjon og vektorer", () => {
 
     assert.equal((await t.named("p")).boolean, false);
     await rowFor("p = ErVinkelrett(u, v)").getByText("usann").first().waitFor();
+    const { id } = await t.named("p");
+    const [said] = await t.rpc("a11y_describe", { ids: [id], language: "nb" });
+    assert.match(said, /^Påstanden p: .* er usann$/);
 
     await t.drag([1, 2], [5, 2]);
     await t.until(async () => Math.abs(Number(await value("s")) - 0) < 0.2, "at skalarproduktet følger A");
