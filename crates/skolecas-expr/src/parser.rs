@@ -770,7 +770,9 @@ impl Parser {
                 }
                 let inner = self.function_exponent();
                 self.depth -= 1;
-                Ok(Expr::negate(inner?))
+                let inner = inner?;
+                self.tallest = self.within_height(self.tallest + 1)?;
+                Ok(Expr::negate(inner))
             }
             Tok::Name { name, .. } => {
                 self.bump();

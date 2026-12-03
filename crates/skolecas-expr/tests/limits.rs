@@ -194,3 +194,19 @@ fn the_deepest_stored_nesting_is_read_on_a_large_stack() {
         .join()
         .unwrap();
 }
+
+// KJ-22: minusene i `sin^---x(…)` er også nivåer i treet.
+#[test]
+fn negated_function_exponents_count_as_levels() {
+    std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(|| {
+            let text = format!("sin^{}x(x){}", "-".repeat(1400), "!".repeat(1400));
+            let error = stored(&text).expect_err("2800 nivåer");
+            assert!(error.message.contains("nivåer"), "{error}");
+            stored(&format!("sin^{}x(x)", "-".repeat(1400))).expect("1400 nivåer");
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
