@@ -662,7 +662,9 @@ impl Lexer<'_> {
         let defined = ["d".to_owned(), format!("d{dependent}"), format!("d{independent}")]
             .iter()
             .any(|n| self.ctx.is_variable(n) || self.ctx.is_function(n));
-        if !ends || defined || dependent == 'd' || dependent == independent {
+        let constant =
+            [dependent, independent].iter().any(|c| builtins::constant(&c.to_string()).is_some());
+        if !ends || defined || constant || dependent == 'd' || dependent == independent {
             return None;
         }
         let name = format!("{dependent}{}", if second { "''" } else { "'" });

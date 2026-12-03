@@ -540,6 +540,17 @@ fn differential_notation() {
     assert!(!to_text(&parsed).contains('\''), "{}", to_text(&parsed));
 }
 
+// KJ-23: en konstant kan ikke deriveres eller deriveres med hensyn på.
+#[test]
+fn constants_are_not_leibniz_notation() {
+    for input in ["dx/di/sqrtxy", "dy/di", "dy/de", "de/dt", "di/dx", "dπ/dt", "d^2y/de^2"] {
+        let Ok(parsed) = parse(input) else { continue };
+        let text = to_text(&parsed);
+        assert!(!text.contains('\''), "{input} → {text}");
+        assert_eq!(parse(&text).unwrap_or_else(|e| panic!("{text}: {e}")), parsed, "{input}");
+    }
+}
+
 #[test]
 fn numbered_names_before_a_bracket() {
     let mut ctx = ParseContext::new();

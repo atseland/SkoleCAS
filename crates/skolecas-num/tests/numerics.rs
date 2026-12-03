@@ -3,7 +3,9 @@
 use std::f64::consts::PI;
 
 use skolecas_expr::{EmptyEnv, parse};
-use skolecas_num::{extrema, integrate, roots, roots_checked};
+use skolecas_num::{
+    Binomial, Discrete, Hypergeometric, Poisson, extrema, integrate, roots, roots_checked,
+};
 
 fn r(text: &str, a: f64, b: f64) -> Vec<f64> {
     roots(&parse(text).unwrap(), "x", &EmptyEnv, a, b)
@@ -107,4 +109,42 @@ fn narrow_peaks_are_not_silently_zero() {
     }
     let zero = integrate(&parse("0").unwrap(), "x", &EmptyEnv, 0.0, 1.0);
     assert!(zero.converged && zero.value == 0.0);
+}
+
+// KJ-18.
+#[track_caller]
+fn close(got: f64, want: f64) {
+    assert!((got - want).abs() <= 1e-9 * want.abs(), "{got:e} != {want:e}");
+}
+
+#[test]
+fn discrete_tails_do_not_drown_in_one_minus_cdf() {
+    let b = Binomial::new(100, 0.5).unwrap();
+    let tail: f64 = (90..=100).map(|k| b.pmf(k)).sum();
+    close(b.between(90, 100), tail);
+    assert!(b.inverse_cdf(1.0 - 1e-15) == Some(87), "{:?}", b.inverse_cdf(1.0 - 1e-15));
+
+    let p = Poisson::new(3.0).unwrap();
+    close(p.between(30, 40), (30..=40).map(|k| p.pmf(k)).sum());
+
+    // Halen langt over forventningen er lengre i k enn den under.
+    let h = Hypergeometric::new(10_000, 1000, 1000).unwrap();
+    close(h.between(250, 1000), (250..=1000).map(|k| h.pmf(k)).sum());
+    // Og speilvendt: en liten nedre hale som er den lengste.
+    let h = Hypergeometric::new(10_000, 9000, 1000).unwrap();
+    close(h.cdf(750), (0..=750).map(|k| h.pmf(k)).sum());
+}
+
+/// Den kumulative sannsynligheten gir tilbake samme `k`, også langt ute i halen.
+#[test]
+fn discrete_inverse_returns_the_value_it_came_from() {
+    let b = Binomial::new(40, 0.3).unwrap();
+    let p = Poisson::new(7.5).unwrap();
+    let h = Hypergeometric::new(60, 25, 20).unwrap();
+    let all: [&dyn Discrete; 3] = [&b, &p, &h];
+    for d in all {
+        for k in 0..=18 {
+            assert_eq!(d.inverse_cdf(d.cdf(k)), Some(k), "k = {k}, F = {}", d.cdf(k));
+        }
+    }
 }
