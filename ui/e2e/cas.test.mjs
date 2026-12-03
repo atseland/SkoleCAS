@@ -8,7 +8,10 @@ describe("CAS og kalkulator i nettleseren", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   const rows = () => t.rpc("cas_rows");
   const outputs = async () => (await rows()).map((r) => r.output?.text);
@@ -22,6 +25,7 @@ describe("CAS og kalkulator i nettleseren", () => {
 
   /** Skriv i en CAS-rad og trykk en tast. */
   async function enter(row, text, key = "Enter") {
+    await t.idle();
     await field(row).fill(text);
     await field(row).press(key);
   }
@@ -82,7 +86,8 @@ describe("CAS og kalkulator i nettleseren", () => {
 
     await enter(4, "x^x");
     await mode("Integrer").waitFor();
-    await t.until(async () => (await rows()).length === 4, "rad 4");
+    // Svaret flytter markøren til rad 5; først da flyttes den tilbake.
+    await t.until(async () => (await focused()) === "CAS-inntasting for rad 5", "rad 5");
     await field(4).focus();
     await mode("Integrer").click();
     await line(4).getByText(/antiderivert/).waitFor();

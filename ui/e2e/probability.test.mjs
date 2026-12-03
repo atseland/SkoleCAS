@@ -8,7 +8,10 @@ describe("Sannsynlighet", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   const panel = () => t.page.getByRole("region", { name: "Sannsynlighet", exact: true });
   const output = () => panel().locator(".probability-value output");
@@ -20,12 +23,23 @@ describe("Sannsynlighet", () => {
   const shows = (text) => t.until(async () => (await output().textContent()) === text, `«${text}»`);
   /** Skriv i et felt og bekreft med linjeskift. */
   const enter = async (name, text) => {
+    // Et svar som er underveis, kan skrive feltet på nytt mellom utfylling og linjeskift.
+    await t.idle();
     await field(name).fill(text);
     await field(name).press("Enter");
+    await t.idle();
   };
   const stored = () => t.rpc("probability_settings");
-  const choose = (name) => panel().getByLabel("Fordeling", { exact: true }).selectOption(name);
-  const mode = (name) => panel().getByRole("button", { name, exact: true }).click();
+  const choose = async (name) => {
+    await t.idle();
+    await panel().getByLabel("Fordeling", { exact: true }).selectOption(name);
+    await t.idle();
+  };
+  const mode = async (name) => {
+    await t.idle();
+    await panel().getByRole("button", { name, exact: true }).click();
+    await t.idle();
+  };
   /** Sannsynligheten motoren gir for de lagrede innstillingene. */
   const computed = async () =>
     (await t.rpc("probability_compute", { settings: await stored() })).result.probability;

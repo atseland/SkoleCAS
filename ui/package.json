@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "e2e": "pnpm build && node --test --test-concurrency=1 e2e/*.test.mjs"
+    "e2e": "pnpm build && node --test --test-concurrency=1 e2e/*.test.mjs",
+    "e2e:stress": "pnpm build && node e2e/stress.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "~2.13.0",
