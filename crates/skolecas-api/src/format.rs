@@ -3,6 +3,7 @@
 use std::cell::Cell;
 
 use skolecas_doc::{Rounding, RoundingMode};
+use skolecas_expr::format::{Precision, number_latex, number_text, trim_zeros};
 use skolecas_expr::{Expr, Number};
 
 use crate::ValueDto;
@@ -38,6 +39,17 @@ pub(crate) fn radians() -> bool {
 pub(crate) fn unrounded<T>(f: impl FnOnce() -> T) -> T {
     let _scope = scope(None, RADIANS.get());
     f()
+}
+
+/// Dokumentets nøyaktighet slik den gjelder her.
+pub(crate) fn precision() -> Precision {
+    match ROUNDING.get() {
+        None => Precision::Standard,
+        Some(Rounding { mode: RoundingMode::SignificantFigures, digits }) => {
+            Precision::Significant(digits)
+        }
+        Some(Rounding { mode: RoundingMode::Decimals, digits }) => Precision::Decimals(digits),
+    }
 }
 
 /// Uttrykket slik det vises: lange desimaltall rundes av etter dokumentets valg.
@@ -81,71 +93,13 @@ fn round_numbers(expr: &mut Expr) {
     }
 }
 
-/// Antall gjeldende siffer i desimalvisningen.
-const DIGITS: i32 = 10;
-
-/// Desimaltekst med høyst [`DIGITS`] gjeldende siffer, uten overflødige nuller.
+/// Desimaltekst med dokumentets nøyaktighet, se [`skolecas_expr::format`].
 pub(crate) fn decimal_text(value: f64) -> String {
-    if value.is_nan() {
-        return "?".to_owned();
-    }
-    if value.is_infinite() {
-        return if value > 0.0 { "∞" } else { "-∞" }.to_owned();
-    }
-    if value == 0.0 {
-        return "0".to_owned();
-    }
-    match ROUNDING.get() {
-        None => significant(value, DIGITS),
-        Some(Rounding { mode: RoundingMode::SignificantFigures, digits }) => {
-            let digits = i32::from(digits.max(1));
-            // Rund av først, så sifrene foran komma også følger valget.
-            let rounded = format!("{value:.precision$e}", precision = (digits - 1) as usize);
-            significant(rounded.parse().unwrap_or(value), digits)
-        }
-        Some(Rounding { mode: RoundingMode::Decimals, digits }) => {
-            if value.abs() >= 1e15 {
-                return significant(value, DIGITS);
-            }
-            let text = format!("{value:.precision$}", precision = usize::from(digits));
-            match trim(&text) {
-                "-0" => "0".to_owned(),
-                other => other.to_owned(),
-            }
-        }
-    }
-}
-
-/// Høyst `digits` gjeldende siffer.
-fn significant(value: f64, digits: i32) -> String {
-    if value == 0.0 {
-        return "0".to_owned();
-    }
-    let magnitude = value.abs().log10().floor() as i32;
-    if !(-7..15).contains(&magnitude) {
-        let text = format!("{value:.precision$e}", precision = (digits - 1) as usize);
-        let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-        return format!("{}·10^{exponent}", trim(mantissa));
-    }
-    let decimals = (digits - 1 - magnitude).max(0) as usize;
-    trim(&format!("{value:.decimals$}")).to_owned()
-}
-
-fn trim(text: &str) -> &str {
-    if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.') } else { text }
+    number_text(value, precision())
 }
 
 fn decimal_latex(value: f64) -> String {
-    let text = decimal_text(value);
-    match text.as_str() {
-        "?" => r"\text{?}".to_owned(),
-        "∞" => r"\infty".to_owned(),
-        "-∞" => r"-\infty".to_owned(),
-        _ => match text.split_once("·10^") {
-            Some((mantissa, exponent)) => format!(r"{mantissa} \cdot 10^{{{exponent}}}"),
-            None => text,
-        },
-    }
+    number_latex(&decimal_text(value))
 }
 
 /// En utregnet verdi: ett tall, et punkt eller en liste.
@@ -184,7 +138,7 @@ impl Value {
 pub(crate) fn number_expr(value: f64, decimals: usize) -> Expr {
     let value = if value.is_finite() { value } else { 0.0 };
     let magnitude = value.abs();
-    let text = trim(&format!("{magnitude:.decimals$}")).to_owned();
+    let text = trim_zeros(&format!("{magnitude:.decimals$}")).to_owned();
     let number = if text.contains('.') {
         Number::Decimal { value: text.parse().unwrap_or(magnitude), text: text.clone() }
     } else {

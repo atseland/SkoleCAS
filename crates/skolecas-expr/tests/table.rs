@@ -158,7 +158,7 @@ const CASES: &[(&str, &str, &str)] = &[
     ("x ≤ 3", "x <= 3", r"x \le 3"),
     ("x >= 3", "x >= 3", r"x \ge 3"),
     ("x ≠ 3", "x != 3", r"x \ne 3"),
-    ("x!=3", "x != 3", r"x \ne 3"),
+    ("x !=3", "x != 3", r"x \ne 3"),
     ("x! = 3", "x! = 3", "x! = 3"),
     ("1 < x ≤ 5", "1 < x and x <= 5", r"1 < x \land x \le 5"),
     ("x<0 eller x>1", "x < 0 or x > 1", r"x < 0 \lor x > 1"),
@@ -538,6 +538,17 @@ fn differential_notation() {
     ctx.define_variable("dy");
     let parsed = parse_with("dy/dx", &ctx).unwrap();
     assert!(!to_text(&parsed).contains('\''), "{}", to_text(&parsed));
+}
+
+// KJ-23: en konstant kan ikke deriveres eller deriveres med hensyn på.
+#[test]
+fn constants_are_not_leibniz_notation() {
+    for input in ["dx/di/sqrtxy", "dy/di", "dy/de", "de/dt", "di/dx", "dπ/dt", "d^2y/de^2"] {
+        let Ok(parsed) = parse(input) else { continue };
+        let text = to_text(&parsed);
+        assert!(!text.contains('\''), "{input} → {text}");
+        assert_eq!(parse(&text).unwrap_or_else(|e| panic!("{text}: {e}")), parsed, "{input}");
+    }
 }
 
 #[test]

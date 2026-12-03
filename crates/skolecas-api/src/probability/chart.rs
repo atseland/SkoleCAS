@@ -2,6 +2,7 @@
 //! område for kontinuerlige. Alt er i verdenskoordinater; grensesnittet bare tegner.
 
 use serde::Serialize;
+use skolecas_expr::format::{significant_text, tick_text};
 use skolecas_num::{Continuous, Discrete, Normal, linspace};
 
 use super::{Model, discrete_cdf, probability_text};
@@ -44,6 +45,57 @@ pub struct Chart {
     pub shade: Vec<Sample>,
     /// Normaltilnærmingen til en diskret fordeling.
     pub approximation: Vec<Sample>,
+    /// Delestrekene på x-aksen, tetthetsaksen og den kumulative aksen.
+    pub x_ticks: Vec<Tick>,
+    pub y_ticks: Vec<Tick>,
+    pub cumulative_ticks: Vec<Tick>,
+    /// Teksten under pekeren for hvert punkt i `curve`.
+    pub readouts: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Tick {
+    pub value: f64,
+    pub label: String,
+}
+
+/// Omtrent så mange delinger hver akse får.
+const X_PARTS: f64 = 8.0;
+const Y_PARTS: f64 = 5.0;
+/// Øverste verdi på den kumulative aksen.
+const CUMULATIVE_TOP: f64 = 1.05;
+/// Gjeldende siffer i teksten under pekeren.
+const READOUT_DIGITS: u8 = 4;
+
+/// Pene delestreker fra `from` til `to`. `whole` gir bare heltall.
+fn ticks(from: f64, to: f64, parts: f64, whole: bool) -> Vec<Tick> {
+    let mut step = skolecas_space::tick_step(to - from, parts);
+    if whole {
+        step = step.round().max(1.0);
+    }
+    let first = (from / step - 1e-9).ceil();
+    let count = ((to / step + 1e-9).floor() - first).clamp(-1.0, 100.0) as i64;
+    (0..=count)
+        .map(|i| {
+            let value = (first + i as f64) * step;
+            Tick { value, label: tick_text(value, step) }
+        })
+        .collect()
+}
+
+fn readout([x, density, total]: Sample) -> String {
+    let short = |v| significant_text(v, READOUT_DIGITS);
+    format!("x = {}:  f(x) = {}   P(X ≤ x) = {}", short(x), short(density), short(total))
+}
+
+impl Chart {
+    fn with_marks(mut self, discrete: bool) -> Chart {
+        self.x_ticks = ticks(self.x_min, self.x_max, X_PARTS, discrete);
+        self.y_ticks = ticks(0.0, self.y_max, Y_PARTS, false);
+        self.cumulative_ticks = ticks(0.0, CUMULATIVE_TOP, Y_PARTS, false);
+        self.readouts = self.curve.iter().map(|s| readout(*s)).collect();
+        self
+    }
 }
 
 fn bars(d: &dyn Discrete, low: f64, high: f64, approximate: bool) -> Chart {
@@ -193,7 +245,7 @@ fn curve(family: &str, d: &dyn Continuous, low: f64, high: f64) -> Chart {
 
 pub(super) fn chart(model: &Model, low: f64, high: f64, approximate: bool) -> Chart {
     match model {
-        Model::Discrete(d) => bars(d.as_ref(), low, high, approximate),
-        Model::Continuous { family, d } => curve(family, d.as_ref(), low, high),
+        Model::Discrete(d) => bars(d.as_ref(), low, high, approximate).with_marks(true),
+        Model::Continuous { family, d } => curve(family, d.as_ref(), low, high).with_marks(false),
     }
 }

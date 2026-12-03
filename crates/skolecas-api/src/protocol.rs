@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_geo::{ConicDef, Definition, GeoObject, ObjectId, ObjectKind as Kind, ShapeDef};
 
-use crate::{ObjectDto, ObjectKind, Session, ValueDto};
+use crate::{ObjectDto, ObjectKind, ResultLine, ResultSign, Session, ValueDto};
 
 /// Ett steg i konstruksjonen.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -24,7 +24,7 @@ pub struct ProtocolStep {
     /// Definisjonen slik den skrives.
     pub definition: String,
     pub latex: String,
-    pub value: Option<ValueDto>,
+    pub value: Option<ResultLine>,
     /// Verktøyet som lager et slikt objekt, til ikonet.
     pub icon: String,
     pub breakpoint: bool,
@@ -144,6 +144,21 @@ fn by_kind(object: &GeoObject) -> &'static str {
     }
 }
 
+/// Den ene linjen forklaringen har plass til: desimalverdien når det eksakte svaret er så
+/// uhåndterlig at den står i tillegg, ellers svaret slik algebrafeltet viser det.
+fn in_brief(
+    mut lines: Vec<ResultLine>,
+    exact: Option<ValueDto>,
+    decimal: Option<ValueDto>,
+) -> Option<ResultLine> {
+    if lines.len() > 1 {
+        return lines.pop();
+    }
+    // Ja/nei-svar har ingen linje; de står med verdien.
+    let value = decimal.or(exact);
+    lines.pop().or_else(|| value.map(|v| crate::result::line(ResultSign::Equals, v)))
+}
+
 /// Overskriftene på språket: tittel, nummer, navn, definisjon og verdi.
 fn headings(language: &str) -> [&'static str; 5] {
     match language {
@@ -196,10 +211,7 @@ impl Session {
             .filter_map(|(i, id)| {
                 let object = self.construction.get(id)?;
                 let dto: ObjectDto = self.object(id.0)?;
-                let value = match dto.exact {
-                    true => dto.exact_value.or(dto.decimal_value),
-                    false => dto.decimal_value.or(dto.exact_value),
-                };
+                let value = in_brief(dto.result, dto.exact_value, dto.decimal_value);
                 Some(ProtocolStep {
                     nr: i + 1,
                     id: id.0,
@@ -221,8 +233,12 @@ impl Session {
     pub fn protocol_text(&self, format: Format, language: &str) -> String {
         let [title, nr, name, definition, value] = headings(language);
         let steps = self.protocol().steps;
-        let shown =
-            |s: &ProtocolStep| s.value.as_ref().map_or_else(String::new, |v| v.text.clone());
+        let shown = |s: &ProtocolStep| {
+            s.value.as_ref().map_or_else(String::new, |v| match v.sign {
+                ResultSign::Approx => format!("≈ {}", v.value.text),
+                _ => v.value.text.clone(),
+            })
+        };
         let document = self.document_state().name;
         let heading = match &document {
             Some(document) => format!("{title} – {document}"),
@@ -352,7 +368,7 @@ mod tests {
         let order: Vec<u64> = found.steps.iter().map(|x| x.id).collect();
         assert_eq!(order, [a, b, g, c, m]);
         assert_eq!(found.steps[4].icon, "midpoint");
-        assert_eq!(found.steps[4].value.as_ref().unwrap().text, "(0.5, 0.5)");
+        assert_eq!(found.steps[4].value.as_ref().unwrap().value.text, "(0.5, 0.5)");
         assert_eq!(drawn(&s), BTreeSet::from([a, b, g, c, m]));
         assert_eq!(s.set_protocol_step(Some(2)), Some(2));
         assert_eq!(drawn(&s), BTreeSet::from([a, b]));

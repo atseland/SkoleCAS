@@ -3,7 +3,7 @@
 import { createSignal } from "solid-js";
 import type { Done, EngineError, InputResult, Value } from "./api";
 import { onNewDocument, onPendingEdits } from "./documentScope";
-import { t, type Key } from "./i18n";
+import { errorText, t, type Key } from "./i18n";
 import nb from "./i18n/nb.json";
 import { change } from "./state";
 import { call } from "./transport";
@@ -38,6 +38,8 @@ export interface OneVariable {
   rows: { key: string; value: string }[];
   five: [number, number, number, number, number];
   bins: { start: number; end: number; count: number }[];
+  /** Tallene under diagrammene, ferdig skrevet. */
+  labels: { low: string; high: string; median: string };
 }
 
 export const MODELS = [
@@ -57,6 +59,8 @@ export interface Regression {
   r2: string;
   points: [number, number][];
   curve: [number, number][];
+  /** Aksenes ytterpunkter, ferdig skrevet. */
+  ends: { x0: string; x1: string; y0: string; y1: string };
 }
 
 export const sheetApi = {
@@ -77,7 +81,9 @@ export const sheetApi = {
   bold: (range: string, bold: boolean) => call<SheetReply>("sheet_bold", { range, bold }),
   makeList: (range: string, points: boolean) =>
     call<InputResult>("sheet_make_list", { range, points }),
-  importCsv: (cell: string) => call<Done>("sheet_import_csv", { cell }),
+  usePoints: (range: string) => call<SheetReply>("sheet_use_points", { range }),
+  importCsv: (cell: string) =>
+    call<Done & { notice?: EngineError | null }>("sheet_import_csv", { cell }),
   exportCsv: () => call<Done>("sheet_export_csv"),
   statsOne: (range: string) => call<StatsReply<OneVariable>>("stats_one", { range }),
   regression: (range: string, model: Model) =>
@@ -89,7 +95,7 @@ export const sheetApi = {
 /** Feil fra regnearket, statistikken og tabellen: oversettes ut fra koden når den er kjent. */
 export function sheetErrorText(error: EngineError): string {
   const key = `sheet.error.${error.code}`;
-  return key in nb ? t(key as Key) : error.message;
+  return key in nb ? t(key as Key, { name: error.name ?? "" }) : errorText(error);
 }
 
 export interface Pos {
@@ -161,14 +167,18 @@ export interface StatsRequest {
 }
 export const [statsRequest, setStatsRequest] = createSignal<StatsRequest>();
 export const [sheetProblem, setSheetProblem] = createSignal<string>();
+/** Området der tall med desimalkomma nettopp ble satt inn som tekst. */
+export const [commaRange, setCommaRange] = createSignal<string>();
 
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Endringer sendes i rekkefølge, så rask skriving ikke bytter om på angrestegene. */
-export function edit(send: () => Promise<SheetReply>): Promise<unknown> {
+export function edit(send: () => Promise<SheetReply>, written?: string): Promise<unknown> {
   queue = queue.then(async () => {
     const reply = await change(send());
-    if (reply) setSheetProblem(reply.error ? sheetErrorText(reply.error) : undefined);
+    if (!reply) return;
+    setCommaRange(reply.error?.code === "decimalCommaCells" ? written : undefined);
+    setSheetProblem(reply.error ? sheetErrorText(reply.error) : undefined);
   });
   return queue;
 }
@@ -191,4 +201,5 @@ onNewDocument(() => {
   scrollMemory.top = 0;
   setStatsRequest(undefined);
   setSheetProblem(undefined);
+  setCommaRange(undefined);
 });

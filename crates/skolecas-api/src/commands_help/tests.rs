@@ -97,7 +97,7 @@ fn run(entry: &Entry, index: usize, field: Field, alias: Option<&str>) -> Result
             CasResult::Ok { row } if row.status == CasStatus::Ok && row.error.is_none() => Ok(()),
             other => Err(format!("{other:?}")),
         },
-        Field::Calculator => match s.calculate(&line, false, &[]) {
+        Field::Calculator => match s.calculate(&line, &[]) {
             // Et svar som bare gjentar kallet, er ikke regnet ut.
             CalcResult::Ok { answer }
                 if !line.split_once('(').is_some_and(|(head, _)| {
@@ -578,8 +578,7 @@ fn statistics_of_lists_work_with_lower_case_names_outside_the_sheet() {
             panic!("algebra {name}")
         };
         assert!(object.error.is_none(), "{name}: {object:?}");
-        let CalcResult::Ok { answer } = s.calculate(&format!("{name}({{1,2,3,10}})"), false, &[])
-        else {
+        let CalcResult::Ok { answer } = s.calculate(&format!("{name}({{1,2,3,10}})"), &[]) else {
             panic!("kalkulator {name}")
         };
         assert_eq!(answer.exact.text, want, "{name}");
@@ -595,7 +594,7 @@ fn small_cas_names_are_not_read_as_products_of_letters() {
     }
     let InputResult::Ok { object } = s.eval_input("transpose([[1,2],[3,4]])") else { panic!() };
     assert!(object.text.contains("Transpose("), "{}", object.text);
-    let CalcResult::Ok { answer } = s.calculate("series(k,k,1,5)", false, &[]) else { panic!() };
+    let CalcResult::Ok { answer } = s.calculate("series(k,k,1,5)", &[]) else { panic!() };
     assert_eq!(answer.decimal.text, "15");
 }
 
@@ -630,7 +629,7 @@ fn root_with_one_argument_explains_the_two_meanings() {
         panic!("algebra")
     };
     assert!(explains(&message), "{message}");
-    let CalcResult::Error { message, .. } = s.calculate("root(8)", false, &[]) else {
+    let CalcResult::Error { message, .. } = s.calculate("root(8)", &[]) else {
         panic!("kalkulator")
     };
     assert!(explains(&message), "{message}");

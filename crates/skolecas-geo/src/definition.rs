@@ -355,6 +355,21 @@ pub enum Definition {
 }
 
 impl Definition {
+    /// Hvor mange argumenter til slutt i kommandoen som er intervallet et grafpunkt søkes i. Søk
+    /// på hele tallinja lagres uten intervall.
+    pub fn interval_arguments(&self) -> usize {
+        match self {
+            Definition::Root { from, to, .. }
+            | Definition::Extremum { from, to, .. }
+            | Definition::GraphIntersection { from, to, .. } => {
+                if crate::search::is_whole(*from, *to) { 0 } else { 2 }
+            }
+            // --- inline ---
+            Definition::Inline(d) => d.interval_arguments(),
+            _ => 0,
+        }
+    }
+
     /// Objektene definisjonen viser til med id (ikke navnene inne i uttrykk).
     pub fn object_parents(&self) -> Vec<ObjectId> {
         use Definition::*;

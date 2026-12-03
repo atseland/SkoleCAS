@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use skolecas_expr::{BinaryOp, Env, EvalError, Expr, eval_f64};
+use skolecas_expr::{BinaryOp, Env, EvalError, Expr, UnaryOp, eval_f64, is_builtin_function};
 
 use crate::env::Bound;
 use crate::{Plane, Point3, Vec3};
@@ -168,9 +168,37 @@ enum Affine {
     No,
 }
 
-/// Avgjør numerisk om `f` er `ax + by + cz − d`: koeffisientene leses av i origo og
-/// enhetspunktene, og kontrolleres i spredte punkter i flere størrelsesordener.
+/// `(nevner x, y eller z, har en byggestein som ikke kan være lineær i dem)`.
+///
+/// Stikkprøver alene går utenom knekker og smale utslag (`max(x, -5000)`,
+/// `exp(-100000(x - 0.5)^2)`). Polynomledd og brukerdefinerte funksjoner avgjøres av prøvene.
+fn shape(e: &Expr, env: &dyn Env) -> (bool, bool) {
+    if let Expr::Symbol(s) = e {
+        return (SPACE.contains(&s.as_str()), false);
+    }
+    let parts: Vec<(bool, bool)> = e.children().into_iter().map(|c| shape(c, env)).collect();
+    let spatial = parts.iter().any(|p| p.0);
+    let bent = parts.iter().any(|p| p.1)
+        || spatial
+            && match e {
+                Expr::Call { name, .. } => is_builtin_function(name),
+                Expr::Unary { op: UnaryOp::Factorial, .. } => true,
+                Expr::Binary { op: BinaryOp::Div, .. } => parts[1].0,
+                Expr::Binary { op: BinaryOp::Pow, rhs, .. } => {
+                    parts[1].0 || !eval_f64(rhs, env).is_ok_and(|n| n >= 0.0 && n.fract() == 0.0)
+                }
+                _ => false,
+            };
+    (spatial, bent)
+}
+
+/// Avgjør om `f` er `ax + by + cz − d`. Uttrykk med [ikke-lineære byggesteiner](shape) er det
+/// ikke; ellers leses koeffisientene av i origo og enhetspunktene, og kontrolleres i spredte
+/// punkter i flere størrelsesordener.
 fn affine(f: &Expr, env: &dyn Env) -> Affine {
+    if shape(f, env).1 {
+        return Affine::No;
+    }
     let mut bound = Bound { names: SPACE, values: [0.0; 3], parent: env };
     let mut at = |p: [f64; 3]| {
         bound.values = p;

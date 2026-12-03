@@ -29,11 +29,6 @@ const FIELDS: { key: "start" | "end" | "step"; label: Key }[] = [
   { key: "step", label: "table.step" },
 ];
 
-const number = (text: string) => {
-  const trimmed = text.trim().replace("−", "-").replace(",", ".");
-  return trimmed === "" ? NaN : Number(trimmed);
-};
-
 function Values() {
   // --- layout-ux --- `undefined` til de er hentet, så den tomme tilstanden ikke blinker.
   const [loaded, setFunctions] = createSignal<FunctionColumn[]>();
@@ -53,14 +48,9 @@ function Values() {
       .map((f) => f.id)
       .filter((id) => !leftOut().has(id));
     const { start, end, step } = tableInterval();
-    const [a, b, d] = [number(start), number(end), number(step)];
     const sequence = ++requested;
-    if (![a, b, d].every(Number.isFinite)) {
-      setProblem(t("sheet.error.tableInterval"));
-      return setTable(undefined);
-    }
     tableApi
-      .values(ids, a, b, d)
+      .values(ids, start, end, step)
       .then((reply) => {
         if (sequence !== requested) return;
         if (reply.status === "ok") {

@@ -11,9 +11,9 @@ import { casRows, change, objects } from "../state";
 import "../styles/cas.css";
 import { inform } from "../toast";
 import { announce, speak } from "../a11y";
-import Formula from "./Formula";
 import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
+import ResultLines from "./ResultLines";
 import SubstituteDialog from "./CasSubstituteDialog";
 
 const MODES: CasMode[] = [
@@ -29,19 +29,6 @@ const MODES: CasMode[] = [
 ];
 /** Knappene som utfører en kommando; Enter på en slik rad beholder den. */
 const COMMANDS: CasMode[] = ["solve", "nSolve", "factor", "expand", "derivative", "integral"];
-
-const SIGNS: Partial<Record<CasMode, string>> = {
-  exact: "=",
-  numeric: "\\approx",
-  keep: "\\checkmark",
-};
-
-/** Tegnet foran svaret. Likninger og definisjoner står etter en pil, så det ikke blir to
- * likhetstegn; kommandoene bruker alltid pil. */
-function sign(mode: CasMode, output: string): string {
-  if (mode !== "keep" && output.includes("=")) return "\\rightarrow";
-  return SIGNS[mode] ?? "\\rightarrow";
-}
 
 type RowFailure = SourcedFailure & { row: number };
 
@@ -280,22 +267,10 @@ export default function CasPanel() {
                   <Show when={!changed(row) && slot()}>
                     {(saved) => (
                       <>
-                        <Show when={saved().output}>
-                          {(output) => (
-                            <output classList={{ echo: saved().status === "echo" }}>
-                              <Formula
-                                latex={`${sign(saved().mode, output().text)} ${output().latex}`}
-                                text={output().text}
-                                lead={
-                                  sign(saved().mode, output().text) === "="
-                                    ? "a11y.equals"
-                                    : saved().mode === "numeric"
-                                      ? "a11y.approx"
-                                      : "a11y.gives"
-                                }
-                              />
-                            </output>
-                          )}
+                        <Show when={saved().result.length > 0}>
+                          <output classList={{ echo: saved().status === "echo" }}>
+                            <ResultLines lines={saved().result} />
+                          </output>
                         </Show>
                         {/* --- flyt --- Definisjoner står ikke i algebrafeltet av seg selv. */}
                         <Show when={casOnly(saved())}>

@@ -1,6 +1,7 @@
 //! Tegnelisten 3D-visningen får, og akser, rutenett og tesselering av gjenkjente objekter.
 
 use serde::{Deserialize, Serialize};
+use skolecas_expr::format::tick_text;
 use skolecas_expr::{Env, Expr, eval_f64};
 
 use crate::{
@@ -170,17 +171,6 @@ fn ticks(lo: f64, hi: f64, step: f64) -> Vec<f64> {
     (0..=count).map(|i| (first + i as f64) * step).collect()
 }
 
-fn format_tick(value: f64, step: f64) -> String {
-    if value.abs() < step * 1e-6 {
-        return "0".into();
-    }
-    if step >= 1e6 || step < 1e-6 {
-        return format!("{value:e}");
-    }
-    let decimals = (-step.log10().floor()).max(0.0) as usize;
-    format!("{value:.decimals$}")
-}
-
 /// Akser med tall og navn, rutenett i xy-planet og eventuelt omrisset av boksen. Ligger origo
 /// utenfor boksen, legges aksene langs nærmeste side.
 pub fn axes(view: &ViewBox, options: AxisOptions) -> Vec<Item3> {
@@ -220,7 +210,7 @@ pub fn axes(view: &ViewBox, options: AxisOptions) -> Vec<Item3> {
                 }
                 let mut p = origin;
                 p.set(axis, t);
-                items.push(Item3::label(p, format_tick(t, steps[axis]), style.clone()));
+                items.push(Item3::label(p, tick_text(t, steps[axis]), style.clone()));
             }
             let mut end = b;
             end.set(axis, view.max.get(axis) + 0.05 * view.size().get(axis));

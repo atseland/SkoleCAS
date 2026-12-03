@@ -17,7 +17,7 @@ fn everywhere(degrees: bool, line: &str) -> [(String, String); 3] {
         CasResult::Ok { row } => row.output.unwrap_or_else(|| panic!("{line}: {:?}", row.error)),
         other => panic!("{line}: {other:?}"),
     };
-    let calculated = match session(degrees).calculate(line, degrees, &[]) {
+    let calculated = match session(degrees).calculate(line, &[]) {
         CalcResult::Ok { answer } => answer,
         other => panic!("{line}: {other:?}"),
     };

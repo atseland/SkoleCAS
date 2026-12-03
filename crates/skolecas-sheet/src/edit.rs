@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use skolecas_expr::Env;
 
 use crate::error::SheetError;
-use crate::format::{CellFormat, round_significant};
+use skolecas_expr::format::round_significant;
+
+use crate::format::CellFormat;
 use crate::refs::{CellRange, CellRef, MAX_COLS, MAX_ROWS};
 use crate::scan::{self, Shift};
 use crate::sheet::{Cell, Content, Sheet};

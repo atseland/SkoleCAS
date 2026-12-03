@@ -4,6 +4,10 @@
 //! vanligvis gjør). `r_squared` regnes for alle modeller på de opprinnelige y-verdiene,
 //! `1 − SSres/SStot`, så modellene kan sammenlignes. På log-skala kan verdien derfor avvike fra
 //! andre verktøy, og den kan bli negativ for en dårlig modell.
+//!
+//! Ligger x-verdiene langt fra origo (årstall), skrives modellen rundt et punkt `x0` i dataene:
+//! `a·b^(x − 2005)`, `Σ c_k·(x − 2010)^k`. Ganget ut ville koeffisientene blitt så store eller
+//! små at funksjonen ikke lenger kunne regnes ut nøyaktig (eller i det hele tatt).
 
 use serde::Serialize;
 use skolecas_expr::{BinaryOp, Constant, Expr, Number};
@@ -35,6 +39,10 @@ pub struct Polynomial {
     center: f64,
     scale: f64,
     scaled: Vec<f64>,
+    /// Formen uttrykket skrives i, `Σ written_k·(x − x0)^k`. `x0` er 0 når den utgangede formen
+    /// er nøyaktig nok.
+    x0: f64,
+    written: Vec<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -45,27 +53,31 @@ pub enum Curve {
         b: f64,
     },
     Polynomial(Polynomial),
-    /// `y = a·b^x`
+    /// `y = a·b^(x − x0)`. `x0` er 0 med mindre dataene ligger langt fra origo.
     Exponential {
         a: f64,
         b: f64,
+        x0: f64,
     },
-    /// `y = a·x^b`
+    /// `y = a·(x/x0)^b`. `x0` er 1 med mindre `a·x^b` ville fått en uleselig `a`.
     Power {
         a: f64,
         b: f64,
+        x0: f64,
     },
     /// `y = a + b·ln x`
     Logarithmic {
         a: f64,
         b: f64,
     },
-    /// `y = c / (1 + a·e^(−b·x))`. `midpoint` er x-verdien der y = c/2.
+    /// `y = c / (1 + a·e^(−b·(x − x0)))`. `midpoint` er x-verdien der y = c/2. `x0` er 0 med
+    /// mindre dataene ligger langt fra origo.
     Logistic {
         c: f64,
         a: f64,
         b: f64,
         midpoint: f64,
+        x0: f64,
     },
 }
 
@@ -74,8 +86,8 @@ impl Curve {
         match self {
             Curve::Linear { a, b } => a * x + b,
             Curve::Polynomial(p) => horner(&p.scaled, (x - p.center) / p.scale),
-            Curve::Exponential { a, b } => a * b.powf(x),
-            Curve::Power { a, b } => a * x.powf(*b),
+            Curve::Exponential { a, b, x0 } => a * b.powf(x - x0),
+            Curve::Power { a, b, x0 } => a * (x / x0).powf(*b),
             Curve::Logarithmic { a, b } => a + b * x.ln(),
             Curve::Logistic { c, b, midpoint, .. } => logistic(*c, *b, *midpoint, x),
         }
@@ -100,16 +112,25 @@ impl Curve {
             };
             Some(bin(op, sum, term))
         };
+        // `x − x0`.
+        let shifted = |x0: f64| {
+            if x0 == 0.0 { Some(x()) } else { plus(x(), -x0, None) }
+        };
+        // `a·f`. En `a` som er blitt 0 eller uendelig, gir ingen brukbar funksjon.
+        let scaled = |a: f64, f: Expr| (a != 0.0).then_some(bin(BinaryOp::Mul, num(a)?, f));
         Some(match self {
             Curve::Linear { a, b } => plus(bin(BinaryOp::Mul, num(*a)?, x()), *b, None)?,
             Curve::Polynomial(p) => {
+                let t = shifted(p.x0)?;
                 let power = |k: usize| match k {
                     0 => None,
-                    1 => Some(x()),
-                    _ => Some(bin(BinaryOp::Pow, x(), Expr::int(k as i64))),
+                    1 => Some(t.clone()),
+                    _ => Some(bin(BinaryOp::Pow, t.clone(), Expr::int(k as i64))),
                 };
-                let mut terms = p.coefficients.iter().enumerate().rev();
-                let (k, &lead) = terms.next()?;
+                let mut terms = p.written.iter().enumerate().rev().filter(|(_, c)| **c != 0.0);
+                let Some((k, &lead)) = terms.next() else {
+                    return Some(Expr::int(0));
+                };
                 let mut out = match power(k) {
                     Some(f) => bin(BinaryOp::Mul, num(lead)?, f),
                     None => num(lead)?,
@@ -119,15 +140,19 @@ impl Curve {
                 }
                 out
             }
-            Curve::Exponential { a, b } => {
-                bin(BinaryOp::Mul, num(*a)?, bin(BinaryOp::Pow, num(*b)?, x()))
+            Curve::Exponential { a, b, x0 } => {
+                scaled(*a, bin(BinaryOp::Pow, num(*b)?, shifted(*x0)?))?
             }
-            Curve::Power { a, b } => {
-                bin(BinaryOp::Mul, num(*a)?, bin(BinaryOp::Pow, x(), num(*b)?))
+            Curve::Power { a, b, x0 } => {
+                let base = if *x0 == 1.0 { x() } else { bin(BinaryOp::Div, x(), num(*x0)?) };
+                scaled(*a, bin(BinaryOp::Pow, base, num(*b)?))?
             }
             Curve::Logarithmic { a, b } => plus(num(*a)?, *b, Some(Expr::call("ln", vec![x()])))?,
-            Curve::Logistic { c, a, b, .. } => {
-                let exponent = bin(BinaryOp::Mul, num(-*b)?, x());
+            Curve::Logistic { c, a, b, x0, .. } => {
+                if *a == 0.0 {
+                    return None;
+                }
+                let exponent = bin(BinaryOp::Mul, num(-*b)?, shifted(*x0)?);
                 let growth = bin(BinaryOp::Pow, Expr::Constant(Constant::E), exponent);
                 let denominator =
                     bin(BinaryOp::Add, Expr::int(1), bin(BinaryOp::Mul, num(*a)?, growth));
@@ -135,6 +160,43 @@ impl Curve {
             }
         })
     }
+}
+
+/// Naturlig logaritme av den største verdien en koeffisient kan ha før den er uleselig.
+const READABLE: f64 = 20.0;
+
+/// Laveste og høyeste x-verdi.
+fn x_range(points: &Points) -> (f64, f64) {
+    points.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p.0), hi.max(p.0)))
+}
+
+/// Ligger x-verdiene så langt fra origo at verdien i `x = 0` ikke sier noe om dem (årstall)?
+fn far_from_origin(points: &Points) -> bool {
+    let (lo, hi) = x_range(points);
+    let reach = (hi - lo).max(100.0);
+    lo > reach || hi < -reach
+}
+
+/// Et «pent» tall nær `v` på en skala `span` bred: helt tier-, ener- eller desimalsted.
+fn round_near(v: f64, span: f64) -> f64 {
+    if !(span > 0.0 && span.is_finite()) {
+        return v;
+    }
+    let exponent = span.log10().floor() as i32;
+    if exponent >= 0 {
+        let unit = 10f64.powi(exponent);
+        (v / unit).round() * unit
+    } else {
+        // Dele på en hel tierpotens gir det nærmeste flyttallet til desimaltallet.
+        let parts = 10f64.powi(-exponent);
+        (v * parts).round() / parts
+    }
+}
+
+/// Startpunktet modellen skrives fra: den første x-verdien, rundet ned.
+fn start_point(points: &Points) -> f64 {
+    let (lo, hi) = x_range(points);
+    if hi - lo >= 1.0 { lo.floor() } else { round_near(lo, hi - lo) }
 }
 
 /// En tilpasset modell.
@@ -190,13 +252,18 @@ fn fit(curve: Curve, points: &Points) -> Fit {
     Fit { curve, r_squared }
 }
 
-/// Rett linje `v = slope·u + intercept` gjennom punktene.
-fn line(points: &Points) -> (f64, f64) {
+/// Rett linje `v = slope·(u − mu) + mv` gjennom punktene, som `(slope, mu, mv)`.
+fn centered_line(points: &Points) -> (f64, f64, f64) {
     let mu = average(points.iter().map(|p| p.0));
     let mv = average(points.iter().map(|p| p.1));
     let sxy: f64 = points.iter().map(|p| (p.0 - mu) * (p.1 - mv)).sum();
     let sxx: f64 = points.iter().map(|p| (p.0 - mu).powi(2)).sum();
-    let slope = sxy / sxx;
+    (sxy / sxx, mu, mv)
+}
+
+/// Rett linje `v = slope·u + intercept` gjennom punktene.
+fn line(points: &Points) -> (f64, f64) {
+    let (slope, mu, mv) = centered_line(points);
     (slope, mv - slope * mu)
 }
 
@@ -257,16 +324,47 @@ pub fn polynomial_regression(points: &Points, degree: usize) -> Result<Fit, Regr
     let scaled = least_squares(columns, points.iter().map(|p| p.1).collect())
         .ok_or(RegressionError::NoFit)?;
 
-    // Ganger ut (x − center)/scale med Horner på koeffisientlister.
+    // Ganget ut i x, så lenge det er nøyaktig nok.
+    let coefficients = expanded(&scaled, center, scale);
+    let height = points.iter().map(|p| p.1.abs()).fold(0.0, f64::max);
+    // Så mye større enn y-verdiene leddene er før de opphever hverandre.
+    let cancellation =
+        points.iter().map(|p| horner_magnitude(&coefficients, p.0.abs())).fold(0.0, f64::max);
+    let (x0, mut written) = if far_from_origin(points) || cancellation > 1e4 * height {
+        let (lo, hi) = x_range(points);
+        let x0 = round_near(center, hi - lo);
+        (x0, expanded(&scaled, center - x0, scale))
+    } else {
+        (0.0, coefficients.clone())
+    };
+    // Ledd som bare er avrundingsrester, skrives ikke.
+    let reach = points.iter().map(|p| (p.0 - x0).abs()).fold(0.0, f64::max);
+    for (k, c) in written.iter_mut().enumerate() {
+        if c.abs() * reach.powi(k as i32) <= 1e-12 * height {
+            *c = 0.0;
+        }
+    }
+    let polynomial = Polynomial { coefficients, center, scale, scaled, x0, written };
+    Ok(fit(Curve::Polynomial(polynomial), points))
+}
+
+/// Koeffisientene i `t` for `Σ d_k·((t − shift)/scale)^k`, ganget ut med Horner.
+fn expanded(d: &[f64], shift: f64, scale: f64) -> Vec<f64> {
+    let degree = d.len() - 1;
     let mut coefficients = vec![0.0; degree + 1];
-    for &d in scaled.iter().rev() {
+    for &d in d.iter().rev() {
         for k in (0..=degree).rev() {
             let lower = if k > 0 { coefficients[k - 1] } else { 0.0 };
-            coefficients[k] = (lower - center * coefficients[k]) / scale;
+            coefficients[k] = (lower - shift * coefficients[k]) / scale;
         }
         coefficients[0] += d;
     }
-    Ok(fit(Curve::Polynomial(Polynomial { coefficients, center, scale, scaled }), points))
+    coefficients
+}
+
+/// `Σ |c_k|·x^k`.
+fn horner_magnitude(c: &[f64], x: f64) -> f64 {
+    c.iter().rev().fold(0.0, |acc, &k| acc * x + k.abs())
 }
 
 fn transformed(points: &Points, f: impl Fn((f64, f64)) -> (f64, f64)) -> Vec<(f64, f64)> {
@@ -279,8 +377,12 @@ pub fn exponential_regression(points: &Points) -> Result<Fit, RegressionError> {
     if points.iter().any(|p| p.1 <= 0.0) {
         return Err(RegressionError::NotPositive);
     }
-    let (slope, intercept) = line(&transformed(points, |(x, y)| (x, y.ln())));
-    Ok(fit(Curve::Exponential { a: intercept.exp(), b: slope.exp() }, points))
+    let (slope, mx, my) = centered_line(&transformed(points, |(x, y)| (x, y.ln())));
+    // ln a, verdien i `x0`.
+    let at = |x0: f64| my - slope * (mx - x0);
+    let x0 =
+        if far_from_origin(points) || at(0.0).abs() > READABLE { start_point(points) } else { 0.0 };
+    Ok(fit(Curve::Exponential { a: at(x0).exp(), b: slope.exp(), x0 }, points))
 }
 
 /// Potensregresjon `y = a·x^b`. Krever `x > 0` og `y > 0`.
@@ -289,8 +391,15 @@ pub fn power_regression(points: &Points) -> Result<Fit, RegressionError> {
     if points.iter().any(|p| p.0 <= 0.0 || p.1 <= 0.0) {
         return Err(RegressionError::NotPositive);
     }
-    let (slope, intercept) = line(&transformed(points, |(x, y)| (x.ln(), y.ln())));
-    Ok(fit(Curve::Power { a: intercept.exp(), b: slope }, points))
+    let (slope, mu, my) = centered_line(&transformed(points, |(x, y)| (x.ln(), y.ln())));
+    // ln a, verdien i `x0`.
+    let at = |x0: f64| my - slope * (mu - x0.ln());
+    let mut x0 = 1.0;
+    if at(x0).abs() > READABLE {
+        let (lo, _) = x_range(points);
+        x0 = if lo >= 1.0 { lo.floor() } else { lo };
+    }
+    Ok(fit(Curve::Power { a: at(x0).exp(), b: slope, x0 }, points))
 }
 
 /// Logaritmisk regresjon `y = a + b·ln x`. Krever `x > 0`.
@@ -359,9 +468,9 @@ fn levenberg_marquardt(mut p: [f64; 3], points: &Points) -> ([f64; 3], f64) {
     (p, error)
 }
 
-/// Logistisk regresjon `y = c / (1 + a·e^(−b·x))` med `c > 0`. Krever `y > 0` og minst tre ulike
-/// x-verdier. Iterativ tilpasning; gir [`RegressionError::NoFit`] hvis den ikke finner en kurve.
-/// `a` kan bli uendelig når x-verdiene ligger langt fra origo; bruk da `midpoint`.
+/// Logistisk regresjon `y = c / (1 + a·e^(−b·(x − x0)))` med `c > 0`. Krever `y > 0` og minst
+/// tre ulike x-verdier. Iterativ tilpasning; gir [`RegressionError::NoFit`] hvis den ikke finner
+/// en kurve.
 pub fn logistic_regression(points: &Points) -> Result<Fit, RegressionError> {
     check(points, 3)?;
     if points.iter().any(|p| p.1 <= 0.0) {
@@ -387,7 +496,12 @@ pub fn logistic_regression(points: &Points) -> Result<Fit, RegressionError> {
     if c > 1e6 * top || (midpoint - 0.5 * (lo + hi)).abs() > 20.0 * (hi - lo) {
         return Err(RegressionError::NoFit);
     }
-    Ok(fit(Curve::Logistic { c, a: (b * midpoint).exp(), b, midpoint }, points))
+    let x0 = if far_from_origin(points) || (b * midpoint).abs() > READABLE {
+        start_point(points)
+    } else {
+        0.0
+    };
+    Ok(fit(Curve::Logistic { c, a: (b * (midpoint - x0)).exp(), b, midpoint, x0 }, points))
 }
 
 #[cfg(test)]
@@ -453,13 +567,15 @@ mod tests {
     #[test]
     fn exponential_power_logarithmic() {
         let f = exponential_regression(&data(&XS, |x| 3.0 * 1.5f64.powf(x))).unwrap();
-        let Curve::Exponential { a, b } = f.curve else { panic!() };
+        let Curve::Exponential { a, b, x0 } = f.curve else { panic!() };
+        assert_eq!(x0, 0.0);
         near(a, 3.0, 1e-12);
         near(b, 1.5, 1e-13);
         near(f.r_squared, 1.0, 1e-13);
         expr_matches(&f);
         let f = power_regression(&data(&XS, |x| 2.0 * x.powf(-0.5))).unwrap();
-        let Curve::Power { a, b } = f.curve else { panic!() };
+        let Curve::Power { a, b, x0 } = f.curve else { panic!() };
+        assert_eq!(x0, 1.0);
         near(a, 2.0, 1e-13);
         near(b, -0.5, 1e-13);
         expr_matches(&f);

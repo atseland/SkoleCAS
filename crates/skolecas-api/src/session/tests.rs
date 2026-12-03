@@ -480,7 +480,7 @@ fn cas_rows_reference_each_other() {
 #[test]
 fn calculator_changes_nothing() {
     let s = Session::new();
-    let CalcResult::Ok { answer } = s.calculate("sqrt(16) + 1", false, &[]) else { panic!() };
+    let CalcResult::Ok { answer } = s.calculate("sqrt(16) + 1", &[]) else { panic!() };
     assert_eq!(answer.decimal.text, "5");
     assert!(!s.document_state().dirty);
 }

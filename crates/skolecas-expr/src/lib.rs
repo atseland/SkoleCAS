@@ -49,6 +49,7 @@
 
 mod ast;
 mod builtins;
+mod decimal_comma;
 mod error;
 mod eval;
 mod latex;
@@ -59,10 +60,12 @@ mod text;
 
 pub use ast::{BinaryOp, Constant, Expr, RelOp, UnaryOp};
 pub use builtins::{builtin_function_names, constant_names, is_builtin_function};
-pub use error::{ParseError, Span};
+pub use decimal_comma::{DecimalComma, find_decimal_comma};
+pub use error::{ParseError, Span, decimal_comma_of};
 pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};
 
 pub mod combinatorics;
+pub mod format;
 pub use latex::to_latex;
 pub use lexer::ParseContext;
 pub use number::Number;

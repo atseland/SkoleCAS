@@ -2,6 +2,7 @@
 //
 // Ett inntastingsfelt ligger over den aktive cellen. Det har fokus hele tiden, er usynlig til man
 // begynner å skrive, og tar imot taster og utklippstavle.
+import type { EngineError } from "../api";
 import { createEffect, createMemo, createSignal, Index, on, onCleanup, onMount, Show } from "solid-js";
 // --- flyt ---
 import { documentEpoch, onNewDocument } from "../documentScope";
@@ -26,7 +27,10 @@ import {
   setStatsRequest,
   settled,
   sheetApi,
+  sheetErrorText,
   sheetProblem,
+  commaRange,
+  setCommaRange,
   statsRequest,
   type CellDto,
   type Pos,
@@ -289,9 +293,13 @@ export default function SheetPanel() {
     const lines = normalize(text).split("\n");
     const width = Math.max(...lines.map((l) => l.split("\t").length));
     const destination = rangeName(s);
-    void edit(() => flowApi.sheetPasteClip(destination, text));
     const from = { col: b.left, row: b.top };
     const to = moved(from, width - 1, lines.length - 1);
+    // --- flyt --- Rust limer fra øyeblikksbildet når teksten er den som ble kopiert her.
+    void edit(
+      () => flowApi.sheetPasteClip(destination, text),
+      rangeName({ active: from, end: to }),
+    );
     setSelection({
       active: from,
       end: { col: Math.max(to.col, b.right), row: Math.max(to.row, b.bottom) },
@@ -352,13 +360,23 @@ export default function SheetPanel() {
   async function fileCommand(command: "import" | "export") {
     await settled();
     const { active } = selection();
+    let notice: EngineError | null | undefined;
+    setCommaRange(undefined);
     try {
-      await (command === "import" ? sheetApi.importCsv(cellName(active)) : sheetApi.exportCsv());
-      setSheetProblem(undefined);
+      if (command === "import") notice = (await sheetApi.importCsv(cellName(active))).notice;
+      else await sheetApi.exportCsv();
+      setSheetProblem(notice ? sheetErrorText(notice) : undefined);
     } catch (reason) {
       setSheetProblem(t("sheet.csvFailed", { reason: String(reason) }));
     }
     await change(Promise.resolve());
+    if (!notice) return;
+    // Det som ble lest inn, ligger nedenfor og til høyre for cellen det ble satt inn i.
+    const end = {
+      col: Math.max(active.col, view().usedCols - 1),
+      row: Math.max(active.row, view().usedRows - 1),
+    };
+    setCommaRange(rangeName({ active, end }));
   }
 
   function toggleBold() {
@@ -712,6 +730,13 @@ export default function SheetPanel() {
       <Show when={sheetProblem()}>
         <p class="error" role="alert">
           {sheetProblem()}
+          <Show when={commaRange()}>
+            {(range) => (
+              <button type="button" onClick={() => void edit(() => sheetApi.usePoints(range()))}>
+                {t("sheet.usePoints")}
+              </button>
+            )}
+          </Show>
         </p>
       </Show>
       <div class="sheet-grid" role="grid" aria-label={t("panel.sheet")} aria-rowcount={ROWS} aria-colcount={COLS}>

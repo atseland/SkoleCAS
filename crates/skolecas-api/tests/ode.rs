@@ -132,7 +132,7 @@ fn matrices_and_curves_work_with_texts_protocol_and_colours() {
     input(&mut s, "Farge(p, \"rød\")");
     let steps = s.protocol().steps;
     let value = steps.iter().find(|p| p.name == "B").and_then(|p| p.value.clone());
-    assert!(value.is_some_and(|v| v.latex.contains("bmatrix")));
+    assert!(value.is_some_and(|v| v.value.latex.contains("bmatrix")));
     assert_eq!(object(&s, "p").color, "#d62828");
     reloaded(&s);
 }

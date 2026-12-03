@@ -56,6 +56,7 @@ mod labels;
 mod legacy_names;
 mod props;
 mod region;
+mod result;
 mod settings;
 mod settings_rpc;
 mod svg;
@@ -101,8 +102,9 @@ pub use appdata::AppNotice;
 pub use cas_engine::SymbolicCas;
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
-    InputResult, ObjectDto, ObjectKind, ObjectPatch, PickDto, RecentDto, SliderDto, Style,
-    SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, ValueDto, Viewport,
+    Extremum, InputResult, ObjectDto, ObjectKind, ObjectPatch, PickDto, RecentDto, ResultLine,
+    ResultSign, SliderDto, Style, SuggestionDto, SuggestionResult, ToolClick, ToolResult,
+    ToolStatus, ValueDto, Viewport,
 };
 pub use host::Host;
 pub use seams::{Cas, Definition, Definitions, Engines, NoCas};

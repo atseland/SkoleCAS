@@ -121,6 +121,14 @@ export interface Value {
   latex: string;
 }
 
+export type ResultSign = "equals" | "approx" | "gives" | "check";
+
+/** Én linje i et svar, med tegnet motoren har valgt. */
+export interface ResultLine {
+  sign: ResultSign;
+  value: Value;
+}
+
 export interface Slider {
   value: number;
   min: number;
@@ -146,6 +154,10 @@ export interface ObjectDto {
   exact: boolean;
   exactValue: Value | null;
   decimalValue: Value | null;
+  /** Linjene under definisjonen, i formen raden er satt til. */
+  result: ResultLine[];
+  /** For ekstremalpunkter på en graf: topp- eller bunnpunkt. */
+  extremum?: "max" | "min";
   slider: Slider | null;
   error: EngineError | null;
   // --- ytelse ---
@@ -203,6 +215,8 @@ export interface CasRow {
   mode: CasMode;
   inputLatex: string;
   output: Value | null;
+  /** Linjene som viser svaret. */
+  result: ResultLine[];
   status: "ok" | "echo" | "error";
   error: EngineError | null;
   /** Raden vises som et objekt i grafikken. */
@@ -218,6 +232,9 @@ export interface CalcAnswer {
   inputLatex: string;
   exact: Value;
   decimal: Value;
+  /** Linjene når eksakte svar vises, og når desimaltall vises. */
+  result: ResultLine[];
+  decimalResult: ResultLine[];
 }
 
 export type CalcResult = { status: "ok"; answer: CalcAnswer } | Failure;
@@ -299,6 +316,9 @@ export interface AppNotice {
 // --- /filer ---
 
 export const api = {
+  // --- tallformat --- verdiene i tallfelt, lest av motoren.
+  numberFields: (texts: string[]) =>
+    call<{ values?: number[]; error: EngineError | null }>("number_fields", { texts }),
   evalInput: (text: string) => call<InputResult>("eval_input", { text }),
   updateObject: (id: number, patch: ObjectPatch) =>
     call<InputResult>("update_object", { id, patch }),
@@ -335,8 +355,7 @@ export const api = {
   // --- cas ---
   casShow: (row: number, shown: boolean) => call<CasResult>("cas_show", { row, shown }),
   // --- calc ---
-  calculate: (text: string, degrees: boolean, answers: string[]) =>
-    call<CalcResult>("calculate", { text, degrees, answers }),
+  calculate: (text: string, answers: string[]) => call<CalcResult>("calculate", { text, answers }),
   documentState: () => call<DocumentState>("document_state"),
   setUntitledName: (name: string) => call<void>("set_untitled_name", { name }),
   newDocument: () => call<void>("new_document"),

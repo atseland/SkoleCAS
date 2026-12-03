@@ -1,5 +1,6 @@
 // Utskriftsvisningen: grafikken som vektorbilde, objektene og CAS-radene, uten knapper og paneler.
 import { createResource, For, onCleanup, onMount, Show } from "solid-js";
+import type { ObjectDto, ResultLine } from "../api";
 import { imageRequest } from "../exporting";
 import { t } from "../i18n";
 import { panels } from "../layout";
@@ -10,6 +11,13 @@ import { snapshot3d } from "../space/snapshot";
 import { casRows, documentState, fail, objects } from "../state";
 import { printPage } from "../transport";
 import Formula from "./Formula";
+import ResultLines from "./ResultLines";
+
+/** Linjene objektet står med på skjermen; ja/nei-svar skrives med ord. */
+const printed = (o: ObjectDto): ResultLine[] => {
+  const answer = booleanValue(o);
+  return answer ? [{ sign: "equals", value: answer }] : o.result;
+};
 
 export default function SettingsPrint(props: { onClose: () => void }) {
   let view!: HTMLDivElement;
@@ -75,17 +83,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
               {(o) => (
                 <li>
                   <Formula latex={o.latex} text={o.text} />
-                  {/* --- lists --- ja/nei-svar skrives med ord. */}
-                  <Show when={booleanValue(o) ?? o.decimalValue}>
-                    {(v) => (
-                      // --- conic --- en likning står etter en pil.
-                      <Formula
-                        latex={`\\quad ${o.conic ? "\\rightarrow" : o.boolean === undefined ? "\\approx" : "="} ${v().latex}`}
-                        text={v().text}
-                        lead={o.conic ? "a11y.gives" : o.boolean === undefined ? "a11y.approx" : "a11y.equals"}
-                      />
-                    )}
-                  </Show>
+                  <ResultLines lines={printed(o)} space="\\quad " />
                 </li>
               )}
             </For>
@@ -100,9 +98,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                   <Show when={row.inputLatex} fallback={<code>{row.input}</code>}>
                     <Formula latex={row.inputLatex} text={row.input} />
                   </Show>
-                  <Show when={row.output}>
-                    {(o) => <Formula latex={`\\quad \\rightarrow ${o().latex}`} text={o().text} lead="a11y.gives" />}
-                  </Show>
+                  <ResultLines lines={row.result} space="\\quad " />
                 </li>
               )}
             </For>

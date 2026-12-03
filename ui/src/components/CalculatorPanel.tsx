@@ -6,13 +6,14 @@ import { announce, speak } from "../a11y";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import { insert } from "../keyboard";
+import { inDegrees, setDegrees } from "../prefs";
 import { fail } from "../state";
 import { inform } from "../toast";
-import { store, stored } from "../storage";
 import "../styles/calculator.css";
 import Formula from "./Formula";
 import { KeyFace } from "./MathKeyboard";
 import InputError, { type SourcedFailure } from "./InputError";
+import ResultLines, { SIGNS } from "./ResultLines";
 
 interface Entry {
   source: string;
@@ -24,20 +25,7 @@ const KEPT = 100;
 
 // Historikken og valgene overlever bytte av delapp.
 const [history, setHistory] = createSignal<Entry[]>([]);
-const [degrees, setDegreesSignal] = createSignal(
-  stored("calc.angle", (v) => v === "deg" || v === "rad", "rad") === "deg",
-);
 const [decimal, setDecimal] = createSignal(false);
-
-function setDegrees(on: boolean) {
-  setDegreesSignal(on);
-  store("calc.angle", on ? "deg" : "rad");
-}
-
-// --- settings/export/exam ---
-/** Kalkulatoren følger dokumentet når det velger en vinkelenhet; valget kan endres her etterpå. */
-export const setCalculatorAngle = setDegrees;
-// --- /settings/export/exam ---
 
 /** Hurtigtaster: etikett, teksten som settes inn og hvor langt markøren flyttes tilbake. */
 const KEYS: [string, string, number, Key?][] = [
@@ -51,6 +39,9 @@ const KEYS: [string, string, number, Key?][] = [
   ["nPr", "nPr(, )", 3],
   ["ans", "ans", 0, "calc.answer"],
 ];
+
+/** Linjene i formen kalkulatoren viser svar i. */
+const lines = (answer: CalcAnswer) => (decimal() ? answer.decimalResult : answer.result);
 
 export default function CalculatorPanel() {
   let field!: HTMLInputElement;
@@ -67,7 +58,7 @@ export default function CalculatorPanel() {
     busy = true;
     try {
       const answers = history().map((e) => e.answer.exact.text);
-      const result = await api.calculate(source, degrees(), answers);
+      const result = await api.calculate(source, answers);
       // --- flyt --- Er det skrevet videre mens svaret ventet, beholdes det nye.
       if (result.status === "error") {
         if (input() === source) setError({ ...result, source });
@@ -78,8 +69,10 @@ export default function CalculatorPanel() {
         back = 0;
         log.scrollTop = log.scrollHeight;
         // --- a11y ---
-        const shown = decimal() ? result.answer.decimal : result.answer.exact;
-        announce(`${t(decimal() ? "a11y.approx" : "a11y.equals")} ${await speak(shown.text)}`);
+        const said = lines(result.answer).map(
+          async (line) => `${t(SIGNS[line.sign].lead)} ${await speak(line.value.text)}`,
+        );
+        announce((await Promise.all(said)).join(", "));
       }
     } catch (reason) {
       fail(reason);
@@ -149,8 +142,8 @@ export default function CalculatorPanel() {
     <div class="panel-body calculator">
       <div class="calc-options">
         <div role="group" aria-label={t("calc.angle")}>
-          {choice("calc.radians", !degrees(), () => setDegrees(false))}
-          {choice("calc.degrees", degrees(), () => setDegrees(true))}
+          {choice("calc.radians", !inDegrees(), () => void setDegrees(false).catch(fail))}
+          {choice("calc.degrees", inDegrees(), () => void setDegrees(true).catch(fail))}
         </div>
         <div role="group" aria-label={t("calc.display")}>
           {choice("calc.exact", !decimal(), () => setDecimal(false))}
@@ -192,15 +185,7 @@ export default function CalculatorPanel() {
                   ans{index() + 1}
                 </button>
                 <output data-exact={entry.answer.exact.text} data-decimal={entry.answer.decimal.text}>
-                  <Formula
-                    latex={
-                      decimal()
-                        ? `\\approx ${entry.answer.decimal.latex}`
-                        : `= ${entry.answer.exact.latex}`
-                    }
-                    text={decimal() ? entry.answer.decimal.text : entry.answer.exact.text}
-                    lead={decimal() ? "a11y.approx" : "a11y.equals"}
-                  />
+                  <ResultLines lines={lines(entry.answer)} />
                 </output>
               </div>
             </li>

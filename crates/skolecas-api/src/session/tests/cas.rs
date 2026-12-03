@@ -176,9 +176,9 @@ fn rows_and_symbolic_objects_survive_saving() {
     assert_eq!(named(&loaded, "q").text, "q(x) = x + 2");
 }
 
-fn calc(s: &Session, text: &str, degrees: bool, answers: &[&str]) -> CalcDto {
+fn calc(s: &Session, text: &str, answers: &[&str]) -> CalcDto {
     let answers: Vec<String> = answers.iter().map(|a| (*a).to_owned()).collect();
-    match s.calculate(text, degrees, &answers) {
+    match s.calculate(text, &answers) {
         CalcResult::Ok { answer } => *answer,
         error => panic!("{text}: {error:?}"),
     }
@@ -187,17 +187,21 @@ fn calc(s: &Session, text: &str, degrees: bool, answers: &[&str]) -> CalcDto {
 #[test]
 fn calculator_is_exact_with_decimals_beside() {
     let s = session();
-    let sum = calc(&s, "1/3 + 1/4", false, &[]);
+    let sum = calc(&s, "1/3 + 1/4", &[]);
     assert_eq!((sum.exact.text.as_str(), sum.decimal.text.as_str()), ("7/12", "0.5833333333"));
-    assert_eq!(calc(&s, "√8", false, &[]).exact.text, "2*sqrt(2)");
-    assert_eq!(calc(&s, "nCr(5, 2) + nPr(5, 2) + 4!", false, &[]).exact.text, "54");
-    assert_eq!(calc(&s, "sin(30)", true, &[]).exact.text, "1/2");
-    assert_eq!(calc(&s, "sin(30°)", true, &[]).exact.text, "1/2");
-    assert_eq!(calc(&s, "asin(1/2)", true, &[]).exact.text, "30");
-    assert_eq!(calc(&s, "asin(1/2)", false, &[]).exact.text, "π/6");
-    assert_eq!(calc(&s, "2ans + ans1", false, &["7/12", "-1/2"]).exact.text, "-5/12");
+    assert_eq!(calc(&s, "√8", &[]).exact.text, "2*sqrt(2)");
+    assert_eq!(calc(&s, "nCr(5, 2) + nPr(5, 2) + 4!", &[]).exact.text, "54");
+    assert_eq!(calc(&s, "asin(1/2)", &[]).exact.text, "π/6");
+    let mut turned = session();
+    let mut settings = turned.settings();
+    settings.angle_unit = skolecas_doc::AngleUnit::Degrees;
+    turned.set_settings(settings);
+    assert_eq!(calc(&turned, "sin(30)", &[]).exact.text, "1/2");
+    assert_eq!(calc(&turned, "sin(30°)", &[]).exact.text, "1/2");
+    assert_eq!(calc(&turned, "asin(1/2)", &[]).exact.text, "30");
+    assert_eq!(calc(&s, "2ans + ans1", &["7/12", "-1/2"]).exact.text, "-5/12");
     for text in ["1/0", "ans", "(1 +"] {
-        assert!(matches!(s.calculate(text, false, &[]), CalcResult::Error { .. }), "{text}");
+        assert!(matches!(s.calculate(text, &[]), CalcResult::Error { .. }), "{text}");
     }
     assert!(!s.document_state().dirty);
 }
@@ -211,7 +215,7 @@ fn measurements_inside_definitions_reach_rows_and_calculator() {
     assert_eq!(next(&mut s, "f(2)", CasMode::Exact), "6");
     assert_eq!(next(&mut s, "f", CasMode::Derivative), "3");
     assert_eq!(next(&mut s, "k + f(1)", CasMode::Exact), "8");
-    assert_eq!(calc(&s, "f(2) + k", false, &[]).exact.text, "11");
+    assert_eq!(calc(&s, "f(2) + k", &[]).exact.text, "11");
     let d = ok(&mut s, "Derivative(f)");
     assert_eq!(d.exact_value.unwrap().text, "3");
     assert!(s.move_point(a.id, 5.0, 4.0, 0.01, None));

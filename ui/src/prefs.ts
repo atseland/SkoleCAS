@@ -2,7 +2,6 @@
 // paneler sendes tilbake så de lagres med dokumentet.
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import type { ViewId } from "./api";
-import { setCalculatorAngle } from "./components/CalculatorPanel";
 import { language, setLanguage } from "./i18n";
 import { layoutState, restoreLayout } from "./layout";
 import { prefsApi, type AppSettings, type DocSettings, type GraphicsSettings } from "./prefsApi";
@@ -64,10 +63,6 @@ function unschedule() {
 }
 // --- /e2e ---
 
-function followAngle(settings: DocSettings) {
-  if (settings.angleUnit !== "standard") setCalculatorAngle(settings.angleUnit === "degrees");
-}
-
 /** Slutt å sende utsnitt, f.eks. mens dokumentet byttes ut. */
 export function holdView() {
   unschedule();
@@ -80,7 +75,7 @@ export async function loadView() {
   try {
     const state = await prefsApi.viewState();
     setDocSettings(state.settings);
-    followAngle(state.settings);
+    radianChoice = "standard";
     if (state.layout) restoreLayout(state.layout);
     const next: ReturnType<typeof pending> = {};
     for (const view of ["graphics", "graphics2"] as const) {
@@ -145,11 +140,21 @@ createRoot(() => {
 });
 
 export async function applySettings(next: DocSettings) {
-  const saved = await prefsApi.setSettings(next);
-  const turned = saved.angleUnit !== docSettings().angleUnit;
-  setDocSettings(saved);
-  if (turned) followAngle(saved);
+  setDocSettings(await prefsApi.setSettings(next));
   await refresh();
+}
+
+/** Valget som gjaldt før grader, så et bytte tilbake ikke endrer hvordan vinkler vises. */
+let radianChoice: Exclude<DocSettings["angleUnit"], "degrees"> = "standard";
+
+/** Regner dokumentet i grader? Samme svar i alle delappene. */
+export const inDegrees = () => docSettings().angleUnit === "degrees";
+
+export async function setDegrees(on: boolean) {
+  const now = docSettings().angleUnit;
+  if ((now === "degrees") === on) return;
+  if (now !== "degrees") radianChoice = now;
+  await applySettings({ ...docSettings(), angleUnit: on ? "degrees" : radianChoice });
 }
 
 export async function saveAppSettings(change: Partial<AppSettings>) {

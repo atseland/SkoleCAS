@@ -18,7 +18,9 @@ use skolecas_geo::{
     Click, Construction, Definition, GeoObject, GeoValue, ObjectId, ObjectKind as Kind, Point2,
     SpaceValue, ToolSession,
 };
-use skolecas_num::{Kind as Extremum, extrema, roots};
+use skolecas_num::{Kind as Extremum, extrema, roots_checked};
+
+use skolecas_expr::format::{Precision, number_text};
 
 use crate::format::decimal_text;
 use crate::sheet::{arguments, encode};
@@ -102,9 +104,7 @@ fn number(value: f64, lang: Lang) -> String {
 
 /// Verdier funnet numerisk sies med to desimaler.
 fn short(value: f64, lang: Lang) -> String {
-    let text = format!("{value:.2}");
-    let text = text.trim_end_matches('0').trim_end_matches('.');
-    lang.number(if text == "-0" { "0" } else { text })
+    lang.number(&number_text(value, Precision::Decimals(2)))
 }
 
 fn point(p: Point2, lang: Lang) -> String {
@@ -145,8 +145,18 @@ fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Lang) -> S
     let expr = body(expr);
     let (from, to) = range;
     let mut out = String::new();
-    let zeros = roots(expr, variable, &env, from, to);
-    if !zeros.is_empty() && zeros.len() <= FEATURES {
+    let search = roots_checked(expr, variable, &env, from, to);
+    let zeros = search.points;
+    if !search.complete {
+        out.push_str(&format!(
+            "; {}",
+            lang.pick(
+                "mange nullpunkter i utsnittet",
+                "mange nullpunkt i utsnittet",
+                "many zeros in view"
+            )
+        ));
+    } else if !zeros.is_empty() && zeros.len() <= FEATURES {
         let found: Vec<String> = zeros.iter().map(|x| short(*x, lang)).collect();
         let word = if found.len() == 1 {
             lang.pick("nullpunkt", "nullpunkt", "zero")
@@ -654,9 +664,8 @@ mod tests {
         assert_eq!(described(&s, "A", "nb"), "Punkt A i (2, 3)");
         assert_eq!(
             described(&s, "f", "nb"),
-            "Funksjonen f av x er lik x i tredje minus 3 x; nullpunkter ved x lik -1,73; 0 og \
-             1,73; toppunkt i (minus 1, 2); bunnpunkt i (1, minus 2)"
-                .replace("-1,73", "minus 1,73")
+            "Funksjonen f av x er lik x i tredje minus 3 x; nullpunkter ved x lik minus 1.73, 0 \
+             og 1.73; toppunkt i (minus 1, 2); bunnpunkt i (1, minus 2)"
         );
         let view = s.a11y_view("graphics", &VIEW, "nb");
         assert!(
@@ -668,6 +677,13 @@ mod tests {
         );
         assert_eq!(view.step, [2.0, 2.0]);
         assert_eq!(described(&s, "A", "en"), "Point A at (2, 3)");
+    }
+
+    #[test]
+    fn sier_fra_nar_nullpunktene_ikke_kan_telles() {
+        let s = session(&["f(x) = sin(1000000x)"]);
+        let said = described(&s, "f", "nb");
+        assert!(said.contains("; mange nullpunkter i utsnittet"), "{said}");
     }
 
     #[test]

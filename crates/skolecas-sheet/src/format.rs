@@ -1,6 +1,7 @@
 //! Utseende per celle og tallformatering.
 
 use serde::{Deserialize, Serialize};
+use skolecas_expr::format::{Precision, fixed_text, number_text};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -28,29 +29,19 @@ impl CellFormat {
     }
 }
 
-/// Tallet som tekst, med desimalpunktum. Uten `decimals` rundes det til 10 gjeldende siffer, og
-/// svært store og små tall skrives som `1.5e20`.
-pub fn format_number(v: f64, decimals: Option<u8>) -> String {
-    let s = match decimals {
-        Some(d) => format!("{v:.*}", usize::from(d.min(15))),
-        None => {
-            let rounded = round_significant(v, 10);
-            let size = rounded.abs();
-            if size != 0.0 && !(1e-9..1e15).contains(&size) {
-                format!("{rounded:e}")
-            } else {
-                rounded.to_string()
-            }
-        }
-    };
-    match s.strip_prefix('-') {
-        Some(rest) if rest.bytes().all(|b| b == b'0' || b == b'.') => rest.to_owned(),
-        _ => s,
+/// Tallet som tekst slik cellen viser det: formatet i cellen går foran `precision`, som er
+/// dokumentets valg. Reglene for tierpotens er [`skolecas_expr::format`] sine.
+pub fn format_number(v: f64, decimals: Option<u8>, precision: Precision) -> String {
+    match decimals {
+        Some(d) => fixed_text(v, d),
+        None => number_text(v, precision),
     }
 }
 
-pub(crate) fn round_significant(v: f64, digits: usize) -> f64 {
-    format!("{v:.*e}", digits - 1).parse().unwrap_or(v)
+/// Tallet som tekst til utklippstavlen: kan limes inn og leses igjen (`1.5e20`), uavhengig av
+/// avrundingen i dokumentet.
+pub fn exchange_number(v: f64, decimals: Option<u8>) -> String {
+    format_number(v, decimals, Precision::Standard).replace("·10^", "e")
 }
 
 #[cfg(test)]
@@ -59,13 +50,17 @@ mod tests {
 
     #[test]
     fn numbers() {
-        assert_eq!(format_number(0.1 + 0.2, None), "0.3");
-        assert_eq!(format_number(1.0 / 3.0, None), "0.3333333333");
-        assert_eq!(format_number(42.0, None), "42");
-        assert_eq!(format_number(1.5e20, None), "1.5e20");
-        assert_eq!(format_number(2.5e-12, None), "2.5e-12");
-        assert_eq!(format_number(2.0, Some(2)), "2.00");
-        assert_eq!(format_number(-0.001, Some(1)), "0.0");
-        assert_eq!(format_number(-0.0, None), "0");
+        let standard = |v| format_number(v, None, Precision::Standard);
+        assert_eq!(standard(0.1 + 0.2), "0.3");
+        assert_eq!(standard(1.0 / 3.0), "0.3333333333");
+        assert_eq!(standard(42.0), "42");
+        assert_eq!(standard(1.5e20), "1.5·10^20");
+        assert_eq!(standard(2.5e-12), "2.5·10^-12");
+        assert_eq!(format_number(1.0 / 3.0, None, Precision::Decimals(2)), "0.33");
+        assert_eq!(format_number(1.0 / 3.0, Some(4), Precision::Decimals(2)), "0.3333");
+        assert_eq!(format_number(2.0, Some(2), Precision::Standard), "2.00");
+        assert_eq!(format_number(-0.001, Some(1), Precision::Standard), "0.0");
+        assert_eq!(standard(-0.0), "0");
+        assert_eq!(exchange_number(2.5e-12, None), "2.5e-12");
     }
 }

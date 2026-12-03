@@ -54,6 +54,10 @@ const GAUSS: [f64; 5] = [
 
 const MAX_INTERVALS: usize = 1000;
 const TOLERANCE: f64 = 1e-10;
+/// Antall deler intervallet prøves i for å finne smale topper.
+const PEAK_SAMPLES: usize = 4000;
+/// Flest topper intervallet deles ved.
+const MAX_PEAKS: usize = 64;
 
 #[derive(Debug, Clone, Copy)]
 struct Piece {
@@ -108,8 +112,11 @@ pub(crate) fn integrate_fn(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Integral {
         let r = integrate_fn(f, b, a);
         return Integral { value: -r.value, ..r };
     }
-    // Starter med flere biter, så smale topper ikke faller mellom nodene.
-    let cuts = crate::linspace(a, b, 9);
+    // Starter med flere biter, og deler ved toppene, så smale topper ikke faller mellom nodene.
+    let mut cuts = crate::linspace(a, b, 9);
+    cuts.extend(around_peaks(f, a, b));
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup();
     let mut pieces: Vec<Piece> = cuts.windows(2).map(|w| gk21(f, w[0], w[1])).collect();
     loop {
         let value: f64 = pieces.iter().map(|p| p.value).sum();
@@ -134,9 +141,31 @@ pub(crate) fn integrate_fn(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Integral {
     }
 }
 
+/// Delepunkter rundt de høyeste toppene til `|f|` i en jevn prøve av intervallet.
+fn around_peaks(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Vec<f64> {
+    let xs = crate::linspace(a, b, PEAK_SAMPLES + 1);
+    let ys: Vec<f64> = xs.iter().map(|&x| f(x).abs()).collect();
+    let mut peaks: Vec<usize> = (1..PEAK_SAMPLES)
+        .filter(|&i| ys[i].is_finite() && ys[i] > ys[i - 1] && ys[i] >= ys[i + 1])
+        .collect();
+    peaks.sort_by(|&i, &j| ys[j].total_cmp(&ys[i]));
+    peaks.iter().take(MAX_PEAKS).flat_map(|&i| [xs[i - 1], xs[i], xs[i + 1]]).collect()
+}
+
 /// Integralet av `expr` fra `a` til `b` (endelige grenser). `a > b` gir motsatt fortegn.
+///
+/// En funksjon som er null i alle prøvepunktene, kan ha en topp smalere enn avstanden mellom dem.
+/// Svaret 0 meldes da som usikkert (`converged: false`).
 pub fn integrate(expr: &Expr, var: &str, env: &dyn Env, a: f64, b: f64) -> Integral {
-    integrate_fn(&|x| eval_at(expr, var, env, x), a, b)
+    let f = |x: f64| eval_at(expr, var, env, x);
+    let result = integrate_fn(&f, a, b);
+    if result.value == 0.0 && a != b && result.converged && expr.mentions(var) {
+        let unseen = crate::linspace(a, b, PEAK_SAMPLES + 1).into_iter().all(|x| f(x) == 0.0);
+        if unseen {
+            return Integral { error: f64::INFINITY, converged: false, ..result };
+        }
+    }
+    result
 }
 
 /// Arealet mellom grafene til `f` og `g` fra `a` til `b`: ∫|f − g|, delt i skjæringspunktene.
@@ -147,7 +176,7 @@ pub fn area_between(f: &Expr, g: &Expr, var: &str, env: &dyn Env, a: f64, b: f64
     let d = |x: f64| eval_at(&difference, var, env, x);
     let mut cuts = vec![a];
     if a < b && (b - a).is_finite() {
-        cuts.extend(roots_of(&d, a, b).into_iter().filter(|&x| x > a && x < b));
+        cuts.extend(roots_of(&d, a, b).points.into_iter().filter(|&x| x > a && x < b));
     }
     cuts.push(b);
     let mut total = Integral { value: 0.0, error: 0.0, converged: true };

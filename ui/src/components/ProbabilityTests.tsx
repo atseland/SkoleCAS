@@ -3,6 +3,7 @@ import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { t, type Key } from "../i18n";
 import {
   commit,
+  fieldErrorText,
   probabilityApi,
   settings,
   TESTS,
@@ -182,7 +183,7 @@ export default function ProbabilityTests() {
         <Show when={error()}>
           {(e) => (
             <p id={errorId} class="error" role="alert">
-              {e().message}
+              {fieldErrorText(e())}
             </p>
           )}
         </Show>
