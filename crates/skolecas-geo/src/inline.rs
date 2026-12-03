@@ -17,6 +17,9 @@ use crate::command;
 use crate::compute::{self, analyze};
 use crate::construction::{GeoObject, State, literal};
 use crate::expression::{self, Checked};
+// --- lists ---
+use crate::{fit, lists};
+// --- /lists ---
 use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, Style};
 
 /// Id-er herfra og opp er midlertidige og finnes bare i kladder.
@@ -116,7 +119,8 @@ fn expression_definition(state: &State, arg: &Expr) -> Definition {
         || expression::is_region(arg)
         || expression::curve_parts(arg).is_some()
         || matches!(arg, Expr::List(_) | Expr::Text(_) | Expr::Tuple(_));
-    if structural || !arg.free_symbols().contains("x") {
+    // --- lists --- en regresjon er en funksjon av x.
+    if structural || !lists::uses_x(arg) && fit::model_of(arg).is_none() {
         return Definition::Expression(arg.clone());
     }
     Definition::Expression(Expr::Assign {

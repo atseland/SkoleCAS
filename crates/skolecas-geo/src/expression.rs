@@ -18,7 +18,10 @@ use crate::symbolic::{self, StateLookup};
 // --- probability ---
 use crate::distributions;
 // --- /probability ---
-use crate::{GeoError, GeoValue, ObjectId, ObjectKind};
+// --- lists ---
+use crate::{lists, vectors};
+// --- /lists ---
+use crate::{GeoError, GeoValue, ObjectId, ObjectKind, Vec2};
 
 /// Koordinatnavnene; de er bundet i likninger og ulikheter og blir aldri glidere.
 pub(crate) const COORDINATES: [&str; 3] = ["x", "y", "z"];
@@ -49,6 +52,10 @@ pub(crate) enum Hook {
     Length,
     Radius,
     Perimeter,
+    // --- lists --- vektorer.
+    Dot,
+    IsParallel,
+    IsPerpendicular,
 }
 
 const HOOKS: &[(&str, Hook)] = &[
@@ -73,7 +80,56 @@ const HOOKS: &[(&str, Hook)] = &[
     ("Volum", Hook::Volume),
     ("SurfaceArea", Hook::SurfaceArea),
     ("Overflate", Hook::SurfaceArea),
+    // --- lists ---
+    ("Skalarprodukt", Hook::Dot),
+    ("ScalarProduct", Hook::Dot),
+    ("ErParallell", Hook::IsParallel),
+    ("IsParallel", Hook::IsParallel),
+    ("ErVinkelrett", Hook::IsPerpendicular),
+    ("IsPerpendicular", Hook::IsPerpendicular),
 ];
+
+// --- lists ---
+/// Er uttrykket et ja/nei-spørsmål (`ErParallell(u, v)`)? Verdien er 1 eller 0.
+fn is_predicate(expr: &Expr) -> bool {
+    let Expr::Call { name, .. } = expr else { return false };
+    matches!(hook(name), Some(Hook::IsParallel | Hook::IsPerpendicular))
+}
+
+impl crate::GeoObject {
+    /// Er verdien et ja/nei-svar (1 eller 0)?
+    pub fn is_predicate(&self) -> bool {
+        self.definition.expr().is_some_and(is_predicate)
+    }
+}
+
+/// Retningen til en vektor, en rett kurve eller et punkt (stedsvektoren).
+fn direction(value: &GeoValue) -> Option<Vec2> {
+    match value {
+        GeoValue::Point(p) => Some(*p),
+        GeoValue::Vector { start, end } => Some(*end - *start),
+        other => other.as_linear().map(|l| l.dir),
+    }
+}
+
+/// Skalarprodukt, vinkel og parallell/vinkelrett mellom to retninger.
+fn between(hook: Hook, a: Vec2, b: Vec2) -> Option<f64> {
+    let (dot, cross) = (a.dot(b), a.x * b.y - a.y * b.x);
+    if hook == Hook::Dot {
+        return Some(dot);
+    }
+    let size = a.x.hypot(a.y) * b.x.hypot(b.y);
+    if size == 0.0 {
+        return None;
+    }
+    let yes = |v: bool| f64::from(u8::from(v));
+    Some(match hook {
+        Hook::IsParallel => yes(cross.abs() <= 1e-9 * size),
+        Hook::IsPerpendicular => yes(dot.abs() <= 1e-9 * size),
+        _ => cross.abs().atan2(dot),
+    })
+}
+// --- /lists ---
 
 fn hook(name: &str) -> Option<Hook> {
     HOOKS.iter().find(|(n, _)| *n == name).map(|(_, h)| *h)
@@ -101,6 +157,13 @@ impl Hook {
                     || (*b == K::Point && a.is_straight())
             }
             (Hook::Angle, [a, b, c]) => [a, b, c].iter().all(|k| **k == K::Point),
+            // --- lists ---
+            (Hook::Angle | Hook::Dot, [a, b]) => {
+                [a, b].iter().all(|k| matches!(k, K::Point | K::Vector))
+            }
+            (Hook::IsParallel | Hook::IsPerpendicular, [a, b]) => {
+                [a, b].iter().all(|k| k.has_direction() || **k == K::Point)
+            }
             // --- conic ---
             (Hook::Area | Hook::Radius, [K::Conic]) => true,
             (Hook::Area | Hook::Perimeter, [k]) => matches!(k, K::Polygon | K::Circle),
@@ -125,6 +188,10 @@ impl Hook {
             (Hook::X, [GeoValue::Vector { start, end }]) => Some(end.x - start.x),
             (Hook::Y, [GeoValue::Vector { start, end }]) => Some(end.y - start.y),
             (Hook::Distance, [a, b]) => measure::distance(a, b),
+            // --- lists ---
+            (Hook::Angle | Hook::Dot | Hook::IsParallel | Hook::IsPerpendicular, [a, b]) => {
+                between(self, direction(a)?, direction(b)?)
+            }
             (Hook::Angle, [a, b, c]) => {
                 measure::angle(a.as_point()?, b.as_point()?, c.as_point()?).map(|a| a.radians)
             }
@@ -292,6 +359,11 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
     if let Some(checked) = crate::space::check(state, expr) {
         return checked;
     }
+    // --- lists ---
+    if let Some(checked) = lists::check(state, expr).or_else(|| vectors::check(state, expr)) {
+        return checked;
+    }
+    // --- /lists ---
     let mut parents = BTreeSet::new();
     let p = &mut parents;
     let kind = match expr {
@@ -308,19 +380,6 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
                 walk(state, item, &[], p)?;
             }
             ObjectKind::Point
-        }
-        Expr::List(items) => {
-            for item in items {
-                match item {
-                    Expr::Tuple(pair) if pair.len() == 2 => {
-                        for coordinate in pair {
-                            walk(state, coordinate, &[], p)?;
-                        }
-                    }
-                    other => walk(state, other, &[], p)?,
-                }
-            }
-            ObjectKind::List
         }
         Expr::Text(_) => ObjectKind::Text,
         e if text_parts(e).is_some() => {
@@ -377,6 +436,10 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             walk(state, other, &[], p)?;
             match other {
                 Expr::Unary { op: UnaryOp::Degree, .. } => ObjectKind::Angle,
+                // --- lists --- vinkelen mellom to vektorer.
+                Expr::Call { name, args } if hook(name) == Some(Hook::Angle) && args.len() == 2 => {
+                    ObjectKind::Angle
+                }
                 _ => ObjectKind::Number,
             }
         }
@@ -397,6 +460,18 @@ pub(crate) fn walk(
     bound: &[String],
     parents: &mut BTreeSet<ObjectId>,
 ) -> Result<(), GeoError> {
+    // --- lists --- vektorregning og listekommandoer.
+    if bound.is_empty()
+        && let Some(lowered) = vectors::as_number(state, expr)
+    {
+        return walk(state, &lowered?, bound, parents);
+    }
+    if let Expr::Call { name, args } = expr
+        && lists::check_number_call(state, name, args, parents)?
+    {
+        return Ok(());
+    }
+    // --- /lists ---
     match expr {
         Expr::Number(_) | Expr::Constant(_) => {}
         Expr::Unary { expr, .. } => walk(state, expr, bound, parents)?,
@@ -671,6 +746,17 @@ impl Env for GeoEnv<'_> {
     }
 
     fn call_expr(&self, name: &str, args: &[Expr]) -> Option<Result<f64, EvalError>> {
+        // --- lists ---
+        if let Some(value) = lists::number_call(self.state, name, args) {
+            return Some(Ok(value));
+        }
+        if matches!(name, "abs" | "Projeksjon" | "Projection" | "Enhetsvektor" | "UnitVector") {
+            let call = Expr::call(name, args.to_vec());
+            if vectors::is_operation(self.state, &call) {
+                return Some(eval_f64(&vectors::scalar(self.state, &call), self));
+            }
+        }
+        // --- /lists ---
         let hook = hook(name)?;
         let objects = args
             .iter()

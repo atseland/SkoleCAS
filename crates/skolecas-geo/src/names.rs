@@ -9,4 +9,12 @@ pub fn engine_command_names() -> impl Iterator<Item = &'static str> {
         .chain(crate::expression::TEXT)
         .chain(crate::expression::hook_names())
         .chain(crate::symbolic::series_names())
+        // --- lists ---
+        .chain(list_names())
+}
+
+// --- lists ---
+/// Liste-, vektor- og regresjonskommandoene.
+pub(crate) fn list_names() -> impl Iterator<Item = &'static str> {
+    crate::lists::names().chain(crate::vectors::names()).chain(crate::fit::names())
 }

@@ -37,6 +37,11 @@ mod hit;
 // --- inline ---
 mod inline;
 // --- /inline ---
+// --- lists ---
+mod fit;
+mod lists;
+mod vectors;
+// --- /lists ---
 mod input;
 mod inputs;
 mod look;

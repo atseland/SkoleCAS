@@ -287,7 +287,7 @@ fn names_defined_in_cas_rows_are_suggested_there() {
 fn context_decides_what_is_offered() {
     let s = session();
     assert!(at_end(&s, "Midt", &context(Field::Cas)).suggestions.is_empty());
-    assert!(at_end(&s, "Snit", &context(Field::Algebra)).suggestions.is_empty());
+    assert!(at_end(&s, "Kvart", &context(Field::Algebra)).suggestions.is_empty());
     // Regnearket gir forslag bare i formler.
     assert!(at_end(&s, "Snit", &context(Field::Sheet)).suggestions.is_empty());
     assert_eq!(at_end(&s, "=Snit", &context(Field::Sheet)).suggestions[0].id, "Snitt");
@@ -408,4 +408,55 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
         Some("Sum(<Uttrykk>, <Variabel>, <Fra>, <Til>)")
     );
     assert_eq!(command_help("Summer", Language::En)[0].name, "Sum");
+}
+
+// --- lists ---
+/// Navn som står i flere oppføringer, og hvordan motoren avgjør hvilken som menes.
+const DISPATCHED: &[(&str, &[&str])] = &[
+    // Med tall er `Normal` fordelingen, med geometri den vinkelrette linjen.
+    ("Normal", &["Normalfordeling", "Vinkelrett"]),
+];
+
+#[test]
+fn no_name_stands_in_two_entries_unless_dispatched() {
+    let mut found: std::collections::BTreeMap<&str, BTreeSet<&str>> = Default::default();
+    for entry in ENTRIES {
+        for name in entry.all_names() {
+            found.entry(name).or_default().insert(entry.name());
+        }
+    }
+    let duplicates: Vec<_> = found
+        .into_iter()
+        .filter(|(_, entries)| entries.len() > 1)
+        .map(|(name, entries)| (name, entries.into_iter().collect::<Vec<_>>()))
+        .collect();
+    let expected: Vec<_> = DISPATCHED.iter().map(|(n, e)| (*n, e.to_vec())).collect();
+    assert_eq!(duplicates, expected);
+}
+
+#[test]
+fn both_meanings_of_normal_work_and_are_explained() {
+    let mut s = session();
+    for input in ["A = (0, 0)", "B = (4, 2)", "g = Linje(A, B)", "P = (1, 3)"] {
+        assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+    }
+    let InputResult::Ok { object } = s.eval_input("h = Normal(g, P)") else { panic!("linjen") };
+    assert_eq!(object.text, "h = Vinkelrett(g, P)");
+    let InputResult::Ok { object } = s.eval_input("p = Normal(0, 1, 0)") else { panic!("tallet") };
+    assert_eq!(object.decimal_value.map(|v| v.text), Some("0.5".to_owned()));
+    let help = command_help("Normal", Language::Nb);
+    let ids: BTreeSet<&str> = help.iter().map(|h| h.id.as_str()).collect();
+    assert_eq!(ids, BTreeSet::from(["Normalfordeling", "Vinkelrett"]));
+}
+
+#[test]
+fn cas_rows_see_lists_made_by_commands() {
+    let mut s = session();
+    for input in ["l = {3, 1, 2}", "s = Sorter(l)"] {
+        assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+    }
+    let CasResult::Ok { row } = s.cas_eval(1, "Sum(s) + Element(s, 1)", CasMode::Exact) else {
+        panic!("raden")
+    };
+    assert_eq!(row.output.map(|v| v.text), Some("7".to_owned()), "{:?}", row.error);
 }

@@ -672,5 +672,7 @@
   "conic.general": "Show general form",
   "conic.standard": "Show standard form",
   "space.asVector": "Turn into a vector",
-  "space.asPoint": "Turn into a point"
+  "space.asPoint": "Turn into a point",
+  "lists.true": "true",
+  "lists.false": "false"
 }

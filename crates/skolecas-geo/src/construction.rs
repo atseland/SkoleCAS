@@ -456,7 +456,10 @@ impl Construction {
     /// Parserkontekst der alle objektnavn, kommandoer og målefunksjoner er kjent. `x(A)` blir et
     /// kall når `A` er et punkt eller en vektor.
     pub fn parse_context(&self) -> ParseContext {
-        parse_context(self.objects().map(|o| (o.name.as_str(), o.kind)))
+        let mut ctx = parse_context(self.objects().map(|o| (o.name.as_str(), o.kind)));
+        // --- lists ---
+        define_r_squared(&mut ctx, self.find("R2").is_some());
+        ctx
     }
 
     /// Tolk en inntasting med konstruksjonens navn.
@@ -1191,6 +1194,16 @@ pub(crate) fn parse_context<'a>(
     ctx
 }
 
+// --- lists ---
+/// `R2(f)` er forklaringsgraden, ikke cellen R2 ganget med `f`. Regnearket får ikke denne
+/// definisjonen, og et objekt med navnet går foran.
+pub(crate) fn define_r_squared(ctx: &mut ParseContext, taken: bool) {
+    if !taken {
+        ctx.define_function("R2");
+    }
+}
+// --- /lists ---
+
 /// Navnet i `navn = Kommando(…)`, så nye navn på flere bokstaver (`poly1`) leses som ett ord.
 fn command_head(text: &str) -> Option<&str> {
     let (name, rest) = text.split_once('=')?;
@@ -1198,6 +1211,8 @@ fn command_head(text: &str) -> Option<&str> {
     let (call, _) = rest.trim_start().split_once('(')?;
     let call = call.trim_end();
     let is_call = command_names().chain(CURVE).any(|c| c == call) || skolecas_cas::is_command(call);
+    // --- lists ---
+    let is_call = is_call || crate::names::list_names().any(|c| c == call);
     // --- probability ---
     let is_call = is_call || skolecas_num::distribution_command(call).is_some();
     // --- /probability ---

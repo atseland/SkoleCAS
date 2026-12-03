@@ -147,6 +147,9 @@ export interface ObjectDto {
   // --- vector form ---
   /** For objekter som kan være punkt eller vektor: `true` når det er vektoren. */
   vectorForm?: boolean;
+  // --- lists ---
+  /** For ja/nei-svar (`ErParallell`): svaret. */
+  boolean?: boolean;
 }
 
 export interface ObjectPatch {

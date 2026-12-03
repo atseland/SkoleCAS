@@ -3,6 +3,8 @@ import { createResource, For, onCleanup, onMount, Show } from "solid-js";
 import { imageRequest } from "../exporting";
 import { t } from "../i18n";
 import { panels } from "../layout";
+// --- lists ---
+import { booleanValue } from "../lists";
 import { prefsApi } from "../prefsApi";
 import { snapshot3d } from "../space/snapshot";
 import { casRows, documentState, fail, objects } from "../state";
@@ -73,13 +75,14 @@ export default function SettingsPrint(props: { onClose: () => void }) {
               {(o) => (
                 <li>
                   <Formula latex={o.latex} text={o.text} />
-                  <Show when={o.decimalValue}>
+                  {/* --- lists --- ja/nei-svar skrives med ord. */}
+                  <Show when={booleanValue(o) ?? o.decimalValue}>
                     {(v) => (
                       // --- conic --- en likning står etter en pil.
                       <Formula
-                        latex={`\\quad ${o.conic ? "\\rightarrow" : "\\approx"} ${v().latex}`}
+                        latex={`\\quad ${o.conic ? "\\rightarrow" : o.boolean === undefined ? "\\approx" : "="} ${v().latex}`}
                         text={v().text}
-                        lead={o.conic ? "a11y.gives" : "a11y.approx"}
+                        lead={o.conic ? "a11y.gives" : o.boolean === undefined ? "a11y.approx" : "a11y.equals"}
                       />
                     )}
                   </Show>

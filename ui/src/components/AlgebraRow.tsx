@@ -5,6 +5,8 @@ import { cssColor } from "../color";
 // --- conic ---
 import { conicApi } from "../conicApi";
 import { errorText, t, type Key } from "../i18n";
+// --- lists ---
+import { booleanValue } from "../lists";
 import { clearMarks, marked, openProperties, toggleMark } from "../selection";
 import { spaceApi } from "../spaceApi";
 import { change, pause, revision, setNotice } from "../state";
@@ -104,6 +106,9 @@ export default function AlgebraRow(props: {
 
   const result = () => {
     const o = object();
+    // --- lists --- ja/nei-svar skrives med ord.
+    const answer = booleanValue(o);
+    if (answer) return { sign: "=", value: answer };
     // --- conic --- dreide kjeglesnitt har ingen eksakt form; da står desimalformen.
     const value = o.exact ? (o.exactValue ?? (o.conic ? o.decimalValue : null)) : o.decimalValue;
     if (!value) return value;

@@ -709,11 +709,13 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"]),
             f(S, &["Område"]),
             f(S, &["Tall", "Tall", "…"]),
+            // --- lists ---
+            f(A | C, &["Liste"]),
         ],
         [
-            "Summerer et uttrykk over hele tall, også til en bokstavgrense, eller celler i regnearket.",
-            "Summerer eit uttrykk over heile tal, òg til ei bokstavgrense, eller celler i reknearket.",
-            "Adds up an expression over integers, also to a symbolic limit, or cells in the spreadsheet.",
+            "Summerer et uttrykk over hele tall (også til en bokstavgrense), tallene i en liste eller celler i regnearket.",
+            "Summerer eit uttrykk over heile tal (òg til ei bokstavgrense), tala i ei liste eller celler i reknearket.",
+            "Adds up an expression over integers (also to a symbolic limit), the numbers in a list or cells in the spreadsheet.",
         ],
         &[
             ex(SYM, "Sum(k^2, k, 1, 10)"),
@@ -724,13 +726,17 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Lists,
         &["Produkt", "Product", "product"],
-        &[f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"])],
-        [
-            "Ganger sammen et uttrykk for hele tall fra og til.",
-            "Gongar saman eit uttrykk for heile tal frå og til.",
-            "Multiplies an expression over a range of integers.",
+        &[
+            f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"]),
+            // --- lists ---
+            f(A | C, &["Liste"]),
         ],
-        &[ex(SYM, "Produkt(k, k, 1, 5)")],
+        [
+            "Ganger sammen et uttrykk for hele tall fra og til, eller tallene i en liste.",
+            "Gongar saman eit uttrykk for heile tal frå og til, eller tala i ei liste.",
+            "Multiplies an expression over a range of integers, or the numbers in a list.",
+        ],
+        &[ex(SYM, "Produkt(k, k, 1, 5)"), ex(A | C, "Produkt({2, 3, 4})")],
     ),
     command(
         Category::Lists,
@@ -746,6 +752,245 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(SYM, "Følge(2n + 1, n, 0, 5)"), ex(SYM, "Følge(k^2, k, 0, 10, 2)")],
     ),
+    // --- lists ---
+    command(
+        Category::Lists,
+        &["Element"],
+        &[f(A | C, &["Liste", "Nummer"])],
+        [
+            "Leddet med et bestemt nummer i en liste, regnet fra 1.",
+            "Leddet med eit bestemt nummer i ei liste, rekna frå 1.",
+            "The item with a given number in a list, counting from 1.",
+        ],
+        &[ex(A | C, "Element({4, 7, 9}, 2)")],
+    ),
+    command(
+        Category::Lists,
+        &["Sorter", "Sort"],
+        &[f(A | C, &["Liste"])],
+        [
+            "Listen i stigende rekkefølge. Punkter sorteres etter x, deretter y.",
+            "Lista i stigande rekkjefølgje. Punkt blir sorterte etter x, deretter y.",
+            "The list in increasing order. Points are ordered by x, then y.",
+        ],
+        &[ex(A | C, "Sorter({3, 1, 2})")],
+    ),
+    command(
+        Category::Lists,
+        &["Snu", "Reverse"],
+        &[f(A | C, &["Liste"])],
+        ["Listen i motsatt rekkefølge.", "Lista i motsett rekkjefølgje.", "The list in reverse order."],
+        &[ex(A | C, "Snu({1, 2, 3})")],
+    ),
+    command(
+        Category::Lists,
+        &["Unik", "Unique"],
+        &[f(A | C, &["Liste"])],
+        [
+            "Listen uten gjentakelser; hvert ledd står der det først forekommer.",
+            "Lista utan gjentakingar; kvart ledd står der det først førekjem.",
+            "The list without repeats; each item stays where it first occurs.",
+        ],
+        &[ex(A | C, "Unik({2, 1, 2, 3, 1})")],
+    ),
+    command(
+        Category::Lists,
+        &["Filtrer", "Filter"],
+        &[f(A | C, &["Liste", "Vilkår"]), f(A | C, &["Liste", "Vilkår", "Variabel"])],
+        [
+            "Leddene som oppfyller vilkåret. Bruk x for leddet (x og y for punkter), eller oppgi variabelen.",
+            "Ledda som oppfyller vilkåret. Bruk x for leddet (x og y for punkt), eller oppgi variabelen.",
+            "The items that meet the condition. Use x for the item (x and y for points), or name the variable.",
+        ],
+        &[ex(A | C, "Filtrer({1, 5, 2, 8}, x > 3)"), ex(A | C, "Filtrer({1, 5, 2, 8}, k < 3, k)")],
+    ),
+    command(
+        Category::Lists,
+        &["Del", "Take"],
+        &[f(A | C, &["Liste", "Antall"]), f(A | C, &["Liste", "Fra", "Til"])],
+        [
+            "De første leddene i en liste, eller leddene fra ett nummer til et annet.",
+            "Dei første ledda i ei liste, eller ledda frå eitt nummer til eit anna.",
+            "The first items of a list, or the items from one number to another.",
+        ],
+        &[ex(A | C, "Del({4, 5, 6, 7}, 2)"), ex(A | C, "Del({4, 5, 6, 7}, 2, 3)")],
+    ),
+    command(
+        Category::Lists,
+        &["Kombiner", "Join"],
+        &[f(A | C, &["Liste", "Liste", "…"])],
+        [
+            "Setter lister etter hverandre til én liste.",
+            "Set lister etter kvarandre til éi liste.",
+            "Puts lists one after another into one list.",
+        ],
+        &[ex(A | C, "Kombiner({1, 2}, {3, 4})")],
+    ),
+    command(
+        Category::Lists,
+        &["Punkter", "Points"],
+        &[f(A | C, &["x-liste", "y-liste"])],
+        [
+            "Lager en liste med punkter av en liste med x-verdier og en med y-verdier.",
+            "Lagar ei liste med punkt av ei liste med x-verdiar og ei med y-verdiar.",
+            "Makes a list of points from a list of x values and a list of y values.",
+        ],
+        &[ex(A | C, "Punkter({1, 2, 3}, {2, 4, 8})")],
+    ),
+    command(
+        Category::Lists,
+        &["Min"],
+        &[f(A | C, &["Liste"])],
+        ["Det minste tallet i en liste.", "Det minste talet i ei liste.", "The smallest number in a list."],
+        &[ex(A | C, "Min({4, 2, 9})")],
+    ),
+    command(
+        Category::Lists,
+        &["Maks", "Max"],
+        &[f(A | C, &["Liste"])],
+        ["Det største tallet i en liste.", "Det største talet i ei liste.", "The largest number in a list."],
+        &[ex(A | C, "Maks({4, 2, 9})")],
+    ),
+    command(
+        Category::Statistics,
+        &["RegLin", "FitLine"],
+        &[f(A | C, &["Punktliste"]), f(A | C, &["x-liste", "y-liste"])],
+        [
+            "Rett linje tilpasset punktene med minste kvadraters metode.",
+            "Rett linje tilpassa punkta med minste kvadrats metode.",
+            "The least-squares straight line through the points.",
+        ],
+        &[ex(A | C, "RegLin({(0, 1), (1, 3), (2, 4)})"), ex(A | C, "RegLin({0, 1, 2}, {1, 3, 4})")],
+    ),
+    command(
+        Category::Statistics,
+        &["RegPoly", "FitPoly"],
+        &[f(A | C, &["Punktliste", "Grad"]), f(A | C, &["x-liste", "y-liste", "Grad"])],
+        [
+            "Polynom av valgt grad tilpasset punktene.",
+            "Polynom av vald grad tilpassa punkta.",
+            "A polynomial of the chosen degree fitted to the points.",
+        ],
+        &[ex(A | C, "RegPoly({(0, 1), (1, 3), (2, 9), (3, 19)}, 2)")],
+    ),
+    command(
+        Category::Statistics,
+        &["RegEksp", "FitExp"],
+        &[f(A | C, &["Punktliste"]), f(A | C, &["x-liste", "y-liste"])],
+        [
+            "Eksponentialfunksjonen a·b^x tilpasset punktene. y-verdiene må være positive.",
+            "Eksponentialfunksjonen a·b^x tilpassa punkta. y-verdiane må vere positive.",
+            "The exponential a·b^x fitted to the points. The y values must be positive.",
+        ],
+        &[ex(A | C, "RegEksp({(0, 2), (1, 5), (2, 13)})")],
+    ),
+    command(
+        Category::Statistics,
+        &["RegPot", "FitPow"],
+        &[f(A | C, &["Punktliste"]), f(A | C, &["x-liste", "y-liste"])],
+        [
+            "Potensfunksjonen a·x^b tilpasset punktene. Alle verdier må være positive.",
+            "Potensfunksjonen a·x^b tilpassa punkta. Alle verdiar må vere positive.",
+            "The power function a·x^b fitted to the points. All values must be positive.",
+        ],
+        &[ex(A | C, "RegPot({(1, 3), (2, 11), (3, 28)})")],
+    ),
+    command(
+        Category::Statistics,
+        &["RegLog", "FitLog"],
+        &[f(A | C, &["Punktliste"]), f(A | C, &["x-liste", "y-liste"])],
+        [
+            "Logaritmefunksjonen a + b·ln x tilpasset punktene. x-verdiene må være positive.",
+            "Logaritmefunksjonen a + b·ln x tilpassa punkta. x-verdiane må vere positive.",
+            "The logarithmic function a + b·ln x fitted to the points. The x values must be positive.",
+        ],
+        &[ex(A | C, "RegLog({(1, 1), (2, 2), (4, 3)})")],
+    ),
+    command(
+        Category::Statistics,
+        &["RegLogistisk", "FitLogistic"],
+        &[f(A | C, &["Punktliste"]), f(A | C, &["x-liste", "y-liste"])],
+        [
+            "Logistisk funksjon tilpasset punktene, for vekst mot en øvre grense.",
+            "Logistisk funksjon tilpassa punkta, for vekst mot ei øvre grense.",
+            "A logistic function fitted to the points, for growth towards a limit.",
+        ],
+        &[ex(A | C, "RegLogistisk({(0, 1), (1, 2.3), (2, 4.5), (3, 7), (4, 8.6), (5, 9.5)})")],
+    ),
+    command(
+        Category::Statistics,
+        &["Forklaringsgrad", "R2", "RSquared"],
+        &[f(A | C, &["Regresjon"]), f(A | C, &["Punktliste", "Funksjon"])],
+        [
+            "Forklaringsgraden R² til en regresjon, eller til en funksjon mot datapunkter.",
+            "Forklaringsgraden R² til ein regresjon, eller til ein funksjon mot datapunkt.",
+            "The coefficient of determination R² of a fit, or of a function against data points.",
+        ],
+        &[
+            ex(A | C, "Forklaringsgrad(RegLin({(0, 1), (1, 3), (2, 4)}))"),
+            with(&["l = {(0, 1), (1, 3), (2, 4)}", "f = RegLin(l)"], "Forklaringsgrad(f)"),
+            with(&["f(x) = 2x + 1"], "Forklaringsgrad({(0, 1), (1, 3), (2, 4)}, f)"),
+        ],
+    ),
+    command(
+        Category::Geometry,
+        &["Skalarprodukt", "ScalarProduct"],
+        &[f(A | C, &["Vektor", "Vektor"])],
+        [
+            "Skalarproduktet u·v av to vektorer i planet.",
+            "Skalarproduktet u·v av to vektorar i planet.",
+            "The scalar product u·v of two plane vectors.",
+        ],
+        &[
+            ex(A | C, "Skalarprodukt((1, 2), (3, 4))"),
+            with(&["u = Vektor((1, 2))", "v = Vektor((3, 4))"], "Skalarprodukt(u, v)"),
+        ],
+    ),
+    command(
+        Category::Geometry,
+        &["Projeksjon", "Projection"],
+        &[f(A | C, &["Vektor", "Vektor"])],
+        [
+            "Projeksjonen av den første vektoren på den andre.",
+            "Projeksjonen av den første vektoren på den andre.",
+            "The projection of the first vector onto the second.",
+        ],
+        &[ex(A | C, "Projeksjon((3, 4), (1, 1))")],
+    ),
+    command(
+        Category::Geometry,
+        &["Enhetsvektor", "UnitVector"],
+        &[f(A | C, &["Vektor"])],
+        [
+            "Vektoren med lengde 1 i samme retning.",
+            "Vektoren med lengd 1 i same retning.",
+            "The vector of length 1 in the same direction.",
+        ],
+        &[ex(A | C, "Enhetsvektor((3, 4))")],
+    ),
+    command(
+        Category::Geometry,
+        &["ErParallell", "IsParallel"],
+        &[f(A, &["Vektor eller linje", "Vektor eller linje"])],
+        [
+            "Sant når to vektorer eller linjer er parallelle.",
+            "Sant når to vektorar eller linjer er parallelle.",
+            "True when two vectors or lines are parallel.",
+        ],
+        &[with(&["u = Vektor((1, 2))", "v = Vektor((2, 4))"], "ErParallell(u, v)")],
+    ),
+    command(
+        Category::Geometry,
+        &["ErVinkelrett", "IsPerpendicular"],
+        &[f(A, &["Vektor eller linje", "Vektor eller linje"])],
+        [
+            "Sant når to vektorer eller linjer står vinkelrett på hverandre.",
+            "Sant når to vektorar eller linjer står vinkelrett på kvarandre.",
+            "True when two vectors or lines are perpendicular.",
+        ],
+        &[with(&["u = Vektor((1, 2))", "v = Vektor((-2, 1))"], "ErVinkelrett(u, v)")],
+    ),
+    // --- /lists ---
     function(
         Category::Lists,
         &["min"],
@@ -766,63 +1011,93 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Statistics,
         &["Snitt", "Mean", "Gjennomsnitt", "Average"],
-        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        &[
+            f(S, &["Område"]),
+            f(S, &["Tall", "Tall", "…"]),
+            // --- lists ---
+            f(A | C, &["Liste"]),
+        ],
         ["Gjennomsnittet av tallene.", "Gjennomsnittet av tala.", "The mean of the numbers."],
-        &[ex(S, "Snitt(3, 5, 10)")],
+        &[ex(S, "Snitt(3, 5, 10)"), ex(A | C, "Snitt({3, 5, 10})")],
     ),
     command(
         Category::Statistics,
         &["Median"],
-        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        &[
+            f(S, &["Område"]),
+            f(S, &["Tall", "Tall", "…"]),
+            // --- lists ---
+            f(A | C, &["Liste"]),
+        ],
         [
             "Den midterste verdien når tallene sorteres.",
             "Den midtarste verdien når tala blir sorterte.",
             "The middle value when the numbers are sorted.",
         ],
-        &[ex(S, "Median(7, 1, 4, 9)")],
+        &[ex(S, "Median(7, 1, 4, 9)"), ex(A | C, "Median({7, 1, 4, 9})")],
     ),
     command(
         Category::Statistics,
         &["Standardavvik", "Stdev", "Stdav"],
-        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        &[
+            f(S, &["Område"]),
+            f(S, &["Tall", "Tall", "…"]),
+            // --- lists ---
+            f(A | C, &["Liste"]),
+        ],
         [
             "Standardavviket til et utvalg (deler på n − 1).",
             "Standardavviket til eit utval (deler på n − 1).",
             "The standard deviation of a sample (divides by n − 1).",
         ],
-        &[ex(S, "Standardavvik(2, 4, 6, 8)")],
+        &[ex(S, "Standardavvik(2, 4, 6, 8)"), ex(A | C, "Standardavvik({2, 4, 6, 8})")],
     )
     .hidden(&["stddev", "stdavs"]),
     command(
         Category::Statistics,
         &["StandardavvikP", "Stdevp", "Stdavp"],
-        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        &[
+            f(S, &["Område"]),
+            f(S, &["Tall", "Tall", "…"]),
+            // --- lists ---
+            f(A | C, &["Liste"]),
+        ],
         [
             "Standardavviket til en hel populasjon (deler på n).",
             "Standardavviket til ein heil populasjon (deler på n).",
             "The standard deviation of a whole population (divides by n).",
         ],
-        &[ex(S, "StandardavvikP(2, 4, 6, 8)")],
+        &[ex(S, "StandardavvikP(2, 4, 6, 8)"), ex(A | C, "StandardavvikP({2, 4, 6, 8})")],
     )
     .hidden(&["stddevp"]),
     command(
         Category::Statistics,
         &["Varians", "Variance"],
-        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        &[
+            f(S, &["Område"]),
+            f(S, &["Tall", "Tall", "…"]),
+            // --- lists ---
+            f(A | C, &["Liste"]),
+        ],
         ["Variansen til et utvalg.", "Variansen til eit utval.", "The variance of a sample."],
-        &[ex(S, "Varians(2, 4, 6, 8)")],
+        &[ex(S, "Varians(2, 4, 6, 8)"), ex(A | C, "Varians({2, 4, 6, 8})")],
     )
     .hidden(&["var"]),
     command(
         Category::Statistics,
         &["VariansP", "Variancep"],
-        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        &[
+            f(S, &["Område"]),
+            f(S, &["Tall", "Tall", "…"]),
+            // --- lists ---
+            f(A | C, &["Liste"]),
+        ],
         [
             "Variansen til en hel populasjon.",
             "Variansen til ein heil populasjon.",
             "The variance of a whole population.",
         ],
-        &[ex(S, "VariansP(2, 4, 6, 8)")],
+        &[ex(S, "VariansP(2, 4, 6, 8)"), ex(A | C, "VariansP({2, 4, 6, 8})")],
     )
     .hidden(&["varp"]),
     command(
@@ -988,18 +1263,20 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Probability,
-        &["Normalfordeling", "Normal"],
+        &["Normalfordeling"],
         &[
             f(M, &["Forventning", "Standardavvik", "x"]),
             f(M, &["Forventning", "Standardavvik", "x", "Kumulativ"]),
         ],
         [
-            "Normalfordeling: P(X ≤ x), eller tettheten når kumulativ er usann.",
-            "Normalfordeling: P(X ≤ x), eller tettleiken når kumulativ er usann.",
-            "Normal distribution: P(X ≤ x), or the density when cumulative is false.",
+            "Normalfordeling: P(X ≤ x), eller tettheten når kumulativ er usann. Den kan også skrives Normal(μ, σ, x) med tall.",
+            "Normalfordeling: P(X ≤ x), eller tettleiken når kumulativ er usann. Ho kan òg skrivast Normal(μ, σ, x) med tal.",
+            "Normal distribution: P(X ≤ x), or the density when cumulative is false. Normal(μ, σ, x) with numbers means the same.",
         ],
         &[ex(M, "Normalfordeling(0, 1, 1.96)"), ex(M, "Normalfordeling(100, 15, 120, usann)")],
-    ),
+    )
+    // --- lists --- `Normal` med tall er fordelingen, med geometri den vinkelrette linjen.
+    .hidden(&["Normal"]),
     command(
         Category::Probability,
         &["InversNormal", "InverseNormal"],
@@ -1175,14 +1452,14 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Geometry,
-        &["Normal", "Perpendicular"],
+        &["Vinkelrett", "Perpendicular", "Normal"],
         &[f(A, &["Linje", "Punkt"]), f(A, &["Punkt", "Plan"])],
         [
-            "Linjen gjennom et punkt som står vinkelrett på en linje eller et plan.",
-            "Linja gjennom eit punkt som står vinkelrett på ei linje eller eit plan.",
-            "The line through a point perpendicular to a line or a plane.",
+            "Linjen gjennom et punkt som står vinkelrett på en linje eller et plan (normalen). Normal(g, P) betyr det samme; Normal med tall er normalfordelingen.",
+            "Linja gjennom eit punkt som står vinkelrett på ei linje eller eit plan (normalen). Normal(g, P) tyder det same; Normal med tal er normalfordelinga.",
+            "The line through a point perpendicular to a line or a plane. Normal(g, P) means the same; Normal with numbers is the normal distribution.",
         ],
-        &[with(LINE_P, "Normal(g, P)")],
+        &[with(LINE_P, "Vinkelrett(g, P)")],
     ),
     command(
         Category::Geometry,
@@ -1483,13 +1760,17 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Vinkel", "Angle"],
-        &[f(M, &["Punkt", "Toppunkt", "Punkt"])],
-        [
-            "Vinkelen med toppunkt i det midterste punktet.",
-            "Vinkelen med toppunkt i det midtarste punktet.",
-            "The angle with its vertex at the middle point.",
+        &[
+            f(M, &["Punkt", "Toppunkt", "Punkt"]),
+            // --- lists ---
+            f(A, &["Vektor", "Vektor"]),
         ],
-        &[measure(ABC, "Vinkel(B, A, C)")],
+        [
+            "Vinkelen med toppunkt i det midterste punktet, eller vinkelen mellom to vektorer.",
+            "Vinkelen med toppunkt i det midtarste punktet, eller vinkelen mellom to vektorar.",
+            "The angle with its vertex at the middle point, or the angle between two vectors.",
+        ],
+        &[measure(ABC, "Vinkel(B, A, C)"), with(&["u = Vektor((1, 0))", "v = Vektor((1, 1))"], "Vinkel(u, v)")],
     ),
     command(
         Category::Geometry,
@@ -1516,13 +1797,17 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Lengde", "Length"],
-        &[f(M, &["Linjestykke"])],
-        [
-            "Lengden av et linjestykke eller en vektor.",
-            "Lengda av eit linjestykke eller ein vektor.",
-            "The length of a segment or vector.",
+        &[
+            f(M, &["Linjestykke"]),
+            // --- lists ---
+            f(A | C, &["Liste"]),
         ],
-        &[measure(&["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)"], "Lengde(s)")],
+        [
+            "Lengden av et linjestykke eller en vektor, eller antall ledd i en liste.",
+            "Lengda av eit linjestykke eller ein vektor, eller talet på ledd i ei liste.",
+            "The length of a segment or vector, or the number of items in a list.",
+        ],
+        &[measure(&["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)"], "Lengde(s)"), ex(A | C, "Lengde({4, 7, 9})")],
     ),
     command(
         Category::Geometry,

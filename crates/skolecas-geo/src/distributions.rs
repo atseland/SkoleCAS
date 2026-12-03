@@ -1,11 +1,15 @@
 //! Fordelingskommandoene i uttrykk: `Binomisk(10, 0.5, 3, sann)`, `Normal(μ, σ, x)` …
 //!
 //! Selve utregningen ligger i [`skolecas_num::distribution_command`]; her er koblingen til
-//! konstruksjonen. Et objekt brukeren har gitt samme navn, går foran kommandoen. `Normal` er også
-//! kommandoen for en normallinje; de skilles på antall argumenter (to mot tre eller fire).
+//! konstruksjonen. Et objekt brukeren har gitt samme navn, går foran kommandoen. Fordelingen heter
+//! `Normalfordeling`; `Normal` er også det gamle navnet på `Vinkelrett`. `Normal` tolkes etter
+//! argumentene: tre eller fire tall er fordelingen, geometri er den vinkelrette linjen.
 
 use skolecas_expr::Expr;
 use skolecas_num::distribution_command;
+
+use crate::ObjectKind;
+use crate::construction::State;
 
 /// Verdiene argumentet `kumulativ` kan skrives med, utover tall.
 const FLAGS: [(&str, f64); 4] = [("sann", 1.0), ("usann", 0.0), ("true", 1.0), ("false", 0.0)];
@@ -22,6 +26,27 @@ pub(crate) fn flag_names() -> impl Iterator<Item = &'static str> {
 /// Er dette et kall av en fordelingskommando med så mange argumenter?
 pub(crate) fn is_call(name: &str, arity: usize) -> bool {
     distribution_command(name).is_some_and(|c| c.accepts(arity))
+}
+
+/// Er argumentet et tall (og ikke geometri)?
+pub(crate) fn is_numeric(state: &State, arg: &Expr) -> bool {
+    match arg {
+        Expr::Symbol(name) => match state.by_name(name) {
+            Ok(object) => object.kind.is_numeric() || object.kind == ObjectKind::Function,
+            Err(_) => true,
+        },
+        Expr::Tuple(_) | Expr::List(_) | Expr::Equation { .. } => false,
+        Expr::Call { name, args } => !crate::command::takes(state, name, args),
+        _ => true,
+    }
+}
+
+pub(crate) const NORMAL_HINT: &str = "«Normal» med tall er normalfordelingen: skriv \
+    Normalfordeling(μ, σ, x). Den vinkelrette linjen er Vinkelrett(linje, punkt).";
+
+/// Skal kallet tolkes som en fordeling? `Normal` med geometri som argumenter er aldri det.
+pub(crate) fn claims(state: &State, name: &str, args: &[Expr]) -> bool {
+    is_call(name, args.len()) && (name != "Normal" || args.iter().all(|a| is_numeric(state, a)))
 }
 
 /// Sannhetsordet argumentet på plass `position` er, når det er plassen til `kumulativ`.
@@ -98,6 +123,28 @@ mod tests {
         let expr = c.parse("h = Normal(g, C)").unwrap();
         let id = c.input(expr).unwrap()[0];
         assert_eq!(c.get(id).unwrap().kind, ObjectKind::Line);
+    }
+
+    #[test]
+    fn normal_is_read_from_its_arguments() {
+        let mut c = Construction::new();
+        for text in ["A = (0, 0)", "B = (2, 0)", "C = (1, 1)", "g = Linje(A, B)", "m = 0"] {
+            let expr = c.parse(text).unwrap();
+            c.input(expr).unwrap();
+        }
+        for text in ["Normal(g, C)", "Vinkelrett(g, C)", "Perpendicular(g, C)"] {
+            let expr = c.parse(text).unwrap();
+            let id = c.input(expr).unwrap()[0];
+            assert_eq!(c.get(id).unwrap().kind, ObjectKind::Line, "{text}");
+        }
+        assert!((input(&mut c, "Normal(m, 1, 0, sann)") - 0.5).abs() < 1e-14);
+        assert!((input(&mut c, "Normalfordeling(m, 1, 0)") - 0.5).abs() < 1e-14);
+        // Geometri blir aldri en fordeling, og tall aldri en linje.
+        for text in ["Normal(g, C, 1)", "Normal(1, 2)"] {
+            let expr = c.parse(text).unwrap();
+            let error = c.input(expr).expect_err(text).to_string();
+            assert!(error.contains("Normal"), "{text}: {error}");
+        }
     }
 
     #[test]

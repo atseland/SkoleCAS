@@ -10,6 +10,9 @@ use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::geom::{self, Affine, Linear, Point2};
 use crate::graph;
+// --- lists ---
+use crate::{lists, vectors};
+// --- /lists ---
 use crate::{AngleArc, AngleValue, Definition, GeoError, GeoValue, Line, ObjectId, ObjectKind};
 
 /// Statisk informasjon utledet av en definisjon.
@@ -381,7 +384,8 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
     let linear = |id: &ObjectId| -> Option<Linear> { value(id)?.as_linear() };
     let env = GeoEnv::new(state);
     let number = || -> Option<f64> {
-        eval_f64(object.definition.expr()?, &env).ok().filter(|v| v.is_finite())
+        let expr = vectors::scalar(state, object.definition.expr()?);
+        eval_f64(&expr, &env).ok().filter(|v| v.is_finite())
     };
 
     Some(match &object.definition {
@@ -543,25 +547,21 @@ fn equation_line(lhs: &Expr, rhs: &Expr, env: &GeoEnv<'_>) -> Option<Line> {
 }
 
 fn expression_value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<GeoValue> {
-    let eval = |e: &Expr| eval_f64(e, env).ok();
+    // --- lists --- lister og vektorregning.
+    if let Some(value) = lists::value(env.state(), expr) {
+        return Some(value);
+    }
+    if matches!(kind, ObjectKind::Point | ObjectKind::Vector)
+        && let Some(value) = vectors::value(env.state(), expr)
+    {
+        return Some(value);
+    }
+    // --- /lists ---
+    let eval = |e: &Expr| eval_f64(&vectors::scalar(env.state(), e), env).ok();
     let pair = |items: &[Expr]| Some(Point2::new(eval(items.first()?)?, eval(items.get(1)?)?));
     Some(match (kind, expr) {
         (ObjectKind::Function, _) => GeoValue::Function,
         (ObjectKind::Point, Expr::Tuple(items)) => GeoValue::Point(pair(items)?),
-        (ObjectKind::List, Expr::List(items)) => GeoValue::List(
-            items
-                .iter()
-                .map(|item| {
-                    let value = match item {
-                        Expr::Tuple(v) => pair(v).map(GeoValue::Point),
-                        // Løsninger `x = …` fra den symbolske motoren.
-                        Expr::Equation { rhs, .. } => eval(rhs).map(GeoValue::Number),
-                        other => eval(other).map(GeoValue::Number),
-                    };
-                    value.unwrap_or(GeoValue::Undefined).finite()
-                })
-                .collect(),
-        ),
         (ObjectKind::Text, Expr::Text(text)) => GeoValue::Text(text.clone()),
         (ObjectKind::Text, _) => GeoValue::Text(expression::text_parts(expr)?.text.to_owned()),
         (ObjectKind::Line, Expr::Equation { lhs, rhs }) => {

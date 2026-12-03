@@ -162,8 +162,19 @@ impl Construction {
     /// Alle synlige, definerte objekter som tegnbare former, i tegnerekkefølge. Funksjoner og
     /// andre samplede objekter fås fra [`Construction::curves`].
     pub fn primitives(&self) -> Vec<GeoPrimitive> {
-        let mut out: Vec<GeoPrimitive> =
-            self.objects().filter(|o| self.is_shown(o.id)).flat_map(primitives_of).collect();
+        let (lists, others): (Vec<_>, Vec<_>) = self
+            .objects()
+            .filter(|o| self.is_shown(o.id))
+            .partition(|o| matches!(o.value, GeoValue::List(_)));
+        let mut out: Vec<GeoPrimitive> = others.into_iter().flat_map(primitives_of).collect();
+        // --- lists --- et ledd som allerede tegnes av et eget objekt, tegnes ikke en gang til:
+        // kopien ville ligget oppå punktet og tatt pekeren fra det.
+        let copies: Vec<GeoPrimitive> = lists
+            .into_iter()
+            .flat_map(primitives_of)
+            .filter(|p| !out.iter().any(|own| own.shape == p.shape))
+            .collect();
+        out.extend(copies);
         sort(&mut out);
         out
     }
