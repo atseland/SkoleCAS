@@ -23,7 +23,6 @@ gif = { version = "=0.14.2", default-features = false, features = ["std", "color
 epaint_default_fonts = "=0.35.0"
 # Tallene i lagrede filer må leses tilbake bit for bit.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
-thiserror.workspace = true
 
 [lints]
 workspace = true

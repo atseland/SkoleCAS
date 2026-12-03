@@ -8,7 +8,6 @@ publish.workspace = true
 
 [dependencies]
 skolecas-expr.workspace = true
-serde.workspace = true
 thiserror.workspace = true
 num-bigint.workspace = true
 num-rational.workspace = true

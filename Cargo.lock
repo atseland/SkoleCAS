@@ -2916,7 +2916,6 @@ dependencies = [
  "skolecas-geo",
  "skolecas-num",
  "skolecas-space",
- "thiserror 2.0.21",
  "tiny-skia",
  "ttf-parser",
  "zip",
@@ -2943,7 +2942,6 @@ dependencies = [
  "num-integer",
  "num-rational",
  "num-traits",
- "serde",
  "skolecas-expr",
  "thiserror 2.0.21",
 ]
