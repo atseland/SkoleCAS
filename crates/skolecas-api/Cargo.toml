@@ -13,7 +13,8 @@ skolecas-num.workspace = true
 skolecas-geo.workspace = true
 skolecas-doc.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# Tallene i lagrede filer må leses tilbake bit for bit.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 thiserror.workspace = true
 
 [lints]

@@ -1,16 +1,30 @@
 //! Uttrykk som viser til objekter: validering, avhengigheter og evaluering.
 //!
 //! All utregning går gjennom [`skolecas_expr::eval_f64`]; her ligger bare oppslagene. Måle­funksjonene
-//! (`x(A)`, `Distance(A, B)` …) er [`Env::call`]-kroker. Argumentene deres er objekter og ikke tall,
-//! så før evaluering skrives de om til `@navn`, som [`GeoEnv`] gir tilbake som en objekt-id.
+//! (`x(A)`, `Distance(A, B)` …) er [`Env::call_expr`]-kroker, så de virker overalt der et uttrykk
+//! regnes ut med [`GeoEnv`].
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 
-use skolecas_expr::{BindVar, Env, Expr, UnaryOp, eval_f64, is_builtin_function};
+use skolecas_expr::{
+    BinaryOp, BindVar, Env, EvalError, Expr, UnaryOp, eval_f64, is_builtin_function,
+};
 
 use crate::compute::measure;
 use crate::construction::State;
 use crate::{GeoError, GeoValue, ObjectId, ObjectKind};
+
+/// Koordinatnavnene; de er bundet i likninger og ulikheter og blir aldri glidere.
+pub(crate) const COORDINATES: [&str; 3] = ["x", "y", "z"];
+
+/// Navnene på kommandoen for parameterkurver.
+pub(crate) const CURVE: [&str; 2] = ["Kurve", "Curve"];
+
+/// Dypeste kjede av brukerfunksjoner under evaluering.
+const MAX_DEPTH: u32 = 64;
+/// Flest funksjonskall i én utregning; en kjede av funksjoner kan ellers vokse eksponentielt.
+const MAX_CALLS: u32 = 20_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Hook {
@@ -93,55 +107,198 @@ impl Hook {
     }
 }
 
+/// Delene av `Kurve(x(t), y(t), t, fra, til)`.
+pub(crate) struct CurveParts<'a> {
+    pub x: &'a Expr,
+    pub y: &'a Expr,
+    pub param: &'a str,
+    pub from: &'a Expr,
+    pub to: &'a Expr,
+}
+
+pub(crate) fn curve_parts(expr: &Expr) -> Option<CurveParts<'_>> {
+    let Expr::Call { name, args } = expr else { return None };
+    if !CURVE.contains(&name.as_str()) {
+        return None;
+    }
+    match args.as_slice() {
+        [x, y, Expr::Symbol(param), from, to] => Some(CurveParts { x, y, param, from, to }),
+        _ => None,
+    }
+}
+
+/// Sammenligning eller en logisk sammensetning av sammenligninger.
+fn is_condition(expr: &Expr) -> bool {
+    matches!(
+        expr,
+        Expr::Relation { .. }
+            | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }
+            | Expr::Unary { op: UnaryOp::Not, .. }
+    )
+}
+
+pub(crate) fn uses_coordinates(expr: &Expr) -> bool {
+    let symbols = expr.free_symbols();
+    symbols.contains("x") || symbols.contains("y")
+}
+
+/// Likning eller ulikhet i `x` og `y`.
+pub(crate) fn is_region(expr: &Expr) -> bool {
+    matches!(expr, Expr::Equation { .. }) || (is_condition(expr) && uses_coordinates(expr))
+}
+
+fn coordinate_names() -> Vec<String> {
+    vec!["x".to_owned(), "y".to_owned()]
+}
+
+/// Likningen `y = g(x)` eller `g(x) = y`: høyresiden `g`.
+pub(crate) fn explicit_graph(expr: &Expr) -> Option<&Expr> {
+    let Expr::Equation { lhs, rhs } = expr else { return None };
+    [(lhs, rhs), (rhs, lhs)].into_iter().find_map(|(side, other)| match &**side {
+        Expr::Symbol(s) if s == "y" && !other.free_symbols().contains("y") => Some(&**other),
+        _ => None,
+    })
+}
+
+/// Polynomgraden i `x` og `y` så langt den kan ses av oppbygningen; `None` når den ikke kan det.
+fn degree(expr: &Expr) -> Option<u32> {
+    let constant = |e: &Expr| degree(e) == Some(0);
+    Some(match expr {
+        Expr::Number(_) | Expr::Constant(_) => 0,
+        Expr::Symbol(s) => u32::from(s == "x" || s == "y"),
+        Expr::Unary { op: UnaryOp::Neg, expr } => degree(expr)?,
+        Expr::Unary { expr, .. } if constant(expr) => 0,
+        Expr::Binary { op, lhs, rhs } => match op {
+            BinaryOp::Add | BinaryOp::Sub => degree(lhs)?.max(degree(rhs)?),
+            BinaryOp::Mul => degree(lhs)?.saturating_add(degree(rhs)?),
+            BinaryOp::Div if constant(rhs) => degree(lhs)?,
+            BinaryOp::Pow if constant(lhs) && constant(rhs) => 0,
+            BinaryOp::Pow if matches!(&**rhs, Expr::Number(n) if n.to_f64() == 1.0) => degree(lhs)?,
+            _ => return None,
+        },
+        Expr::Call { args, .. } if args.iter().all(constant) => 0,
+        _ => return None,
+    })
+}
+
+/// Er likningen en rett linje, uansett hvilke verdier parametrene får?
+pub(crate) fn is_linear_equation(expr: &Expr) -> bool {
+    let Expr::Equation { lhs, rhs } = expr else { return false };
+    degree(lhs).is_some_and(|d| d <= 1) && degree(rhs).is_some_and(|d| d <= 1)
+}
+
+/// Koeffisientene `[a, b, c]` i `a·x + b·y + c` for et uttrykk av grad høyst én. De regnes ut
+/// ledd for ledd, så store konstantledd ikke spiser presisjonen i stigningen.
+pub(crate) fn linear_coefficients(expr: &Expr, env: &dyn Env) -> Option<[f64; 3]> {
+    if degree(expr)? == 0 {
+        return Some([0.0, 0.0, eval_f64(expr, env).ok()?]);
+    }
+    let go = |e: &Expr| linear_coefficients(e, env);
+    Some(match expr {
+        Expr::Symbol(s) if s == "x" => [1.0, 0.0, 0.0],
+        Expr::Symbol(_) => [0.0, 1.0, 0.0],
+        Expr::Unary { op: UnaryOp::Neg, expr } => go(expr)?.map(|v| -v),
+        Expr::Binary { op, lhs, rhs } => {
+            let (a, b) = (go(lhs)?, go(rhs)?);
+            match op {
+                BinaryOp::Add => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+                BinaryOp::Sub => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+                // Én av faktorene er konstant, siden graden er høyst én.
+                BinaryOp::Mul if degree(lhs)? == 0 => b.map(|v| v * a[2]),
+                BinaryOp::Mul => a.map(|v| v * b[2]),
+                BinaryOp::Div => a.map(|v| v / b[2]),
+                BinaryOp::Pow => a,
+                _ => return None,
+            }
+        }
+        _ => return None,
+    })
+}
+
 /// Resultatet av å validere et uttrykk mot konstruksjonen.
 pub(crate) struct Checked {
     pub kind: ObjectKind,
     pub parents: Vec<ObjectId>,
-    pub compiled: Expr,
 }
 
-/// Valider et frittstående uttrykk (et objekts definisjon eller en spørring).
+fn invalid(message: &str) -> GeoError {
+    GeoError::InvalidExpression(message.to_owned())
+}
+
+/// Valider et frittstående uttrykk (et objekts definisjon).
 pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
     let mut parents = BTreeSet::new();
-    let (kind, compiled) = match expr {
-        Expr::Assign { name, params: Some(params), value } => {
+    let p = &mut parents;
+    let kind = match expr {
+        Expr::Assign { params: Some(params), value, .. } => {
             let distinct = params.iter().enumerate().all(|(i, p)| !params[..i].contains(p));
             if params.is_empty() || !distinct {
-                return Err(GeoError::InvalidExpression(
-                    "en funksjon trenger ulike variabler".into(),
-                ));
+                return Err(invalid("en funksjon trenger ulike variabler"));
             }
-            let value = walk(state, value, params, &mut parents)?;
-            let compiled = Expr::Assign {
-                name: name.clone(),
-                params: Some(params.clone()),
-                value: Box::new(value),
-            };
-            (ObjectKind::Function, compiled)
+            walk(state, value, params, p)?;
+            ObjectKind::Function
         }
         Expr::Tuple(items) if items.len() == 2 => {
-            let items = items
-                .iter()
-                .map(|e| walk(state, e, &[], &mut parents))
-                .collect::<Result<_, _>>()?;
-            (ObjectKind::Point, Expr::Tuple(items))
+            for item in items {
+                walk(state, item, &[], p)?;
+            }
+            ObjectKind::Point
+        }
+        Expr::List(items) => {
+            for item in items {
+                match item {
+                    Expr::Tuple(pair) if pair.len() == 2 => {
+                        for coordinate in pair {
+                            walk(state, coordinate, &[], p)?;
+                        }
+                    }
+                    other => walk(state, other, &[], p)?,
+                }
+            }
+            ObjectKind::List
+        }
+        Expr::Text(_) => ObjectKind::Text,
+        Expr::Equation { lhs, rhs } => {
+            if !uses_coordinates(expr) {
+                return Err(invalid("en likning må inneholde x eller y"));
+            }
+            let bound = coordinate_names();
+            walk(state, lhs, &bound, p)?;
+            walk(state, rhs, &bound, p)?;
+            if is_linear_equation(expr) { ObjectKind::Line } else { ObjectKind::Equation }
+        }
+        e if is_region(e) => {
+            walk(state, e, &coordinate_names(), p)?;
+            ObjectKind::Inequality
+        }
+        e if curve_parts(e).is_some() => {
+            let curve = curve_parts(e).ok_or(invalid("ugyldig kurve"))?;
+            let bound = [curve.param.to_owned()];
+            walk(state, curve.x, &bound, p)?;
+            walk(state, curve.y, &bound, p)?;
+            walk(state, curve.from, &[], p)?;
+            walk(state, curve.to, &[], p)?;
+            ObjectKind::Curve
+        }
+        Expr::Call { name, .. } if CURVE.contains(&name.as_str()) => {
+            return Err(invalid("skriv Kurve(x(t), y(t), t, fra, til)"));
         }
         other => {
-            let kind = match other {
+            walk(state, other, &[], p)?;
+            match other {
                 Expr::Unary { op: UnaryOp::Degree, .. } => ObjectKind::Angle,
                 _ => ObjectKind::Number,
-            };
-            (kind, walk(state, other, &[], &mut parents)?)
+            }
         }
     };
-    Ok(Checked { kind, parents: parents.into_iter().collect(), compiled })
+    Ok(Checked { kind, parents: parents.into_iter().collect() })
 }
 
 /// Valider et uttrykk som må gi et tall.
 pub(crate) fn check_numeric(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
     let mut parents = BTreeSet::new();
-    let compiled = walk(state, expr, &[], &mut parents)?;
-    Ok(Checked { kind: ObjectKind::Number, parents: parents.into_iter().collect(), compiled })
+    walk(state, expr, &[], &mut parents)?;
+    Ok(Checked { kind: ObjectKind::Number, parents: parents.into_iter().collect() })
 }
 
 fn walk(
@@ -149,14 +306,13 @@ fn walk(
     expr: &Expr,
     bound: &[String],
     parents: &mut BTreeSet<ObjectId>,
-) -> Result<Expr, GeoError> {
-    let go = |e: &Expr, parents: &mut BTreeSet<ObjectId>| walk(state, e, bound, parents);
-    Ok(match expr {
-        Expr::Number(_) | Expr::Constant(_) => expr.clone(),
-        Expr::Unary { op, expr } => Expr::unary(*op, go(expr, parents)?),
-        Expr::Binary { op, lhs, rhs } => Expr::binary(*op, go(lhs, parents)?, go(rhs, parents)?),
-        Expr::Relation { op, lhs, rhs } => {
-            Expr::relation(*op, go(lhs, parents)?, go(rhs, parents)?)
+) -> Result<(), GeoError> {
+    match expr {
+        Expr::Number(_) | Expr::Constant(_) => {}
+        Expr::Unary { expr, .. } => walk(state, expr, bound, parents)?,
+        Expr::Binary { lhs, rhs, .. } | Expr::Relation { lhs, rhs, .. } => {
+            walk(state, lhs, bound, parents)?;
+            walk(state, rhs, bound, parents)?;
         }
         Expr::Symbol(name) => {
             if !bound.contains(name) {
@@ -166,12 +322,10 @@ fn walk(
                 }
                 parents.insert(object.id);
             }
-            expr.clone()
         }
         Expr::Call { name, args } => {
             if let Some(h) = hook(name) {
                 let mut kinds = Vec::new();
-                let mut compiled = Vec::new();
                 for arg in args {
                     let Expr::Symbol(s) = arg else {
                         return Err(GeoError::InvalidExpression(format!(
@@ -186,17 +340,17 @@ fn walk(
                     let object = state.by_name(s)?;
                     parents.insert(object.id);
                     kinds.push(object.kind);
-                    compiled.push(Expr::symbol(format!("@{s}")));
                 }
                 if !h.accepts(&kinds) {
                     return Err(GeoError::InvalidExpression(format!(
                         "«{name}» kan ikke brukes på disse objektene"
                     )));
                 }
-                return Ok(Expr::call(name.clone(), compiled));
+                return Ok(());
             }
-            if !is_builtin_function(name) && name != "If" {
-                let object = state.by_name(name)?;
+            if !is_builtin_function(name) {
+                let object =
+                    state.by_name(name).map_err(|_| GeoError::UnknownFunction(name.clone()))?;
                 let arity = match object.definition.expr() {
                     Some(Expr::Assign { params: Some(p), .. }) => p.len(),
                     _ => {
@@ -204,22 +358,53 @@ fn walk(
                     }
                 };
                 if arity != args.len() {
-                    return Err(GeoError::InvalidExpression(format!(
-                        "feil antall argumenter til «{name}»"
-                    )));
+                    return Err(GeoError::Arity(name.clone()));
                 }
                 parents.insert(object.id);
             }
-            let args = args.iter().map(|a| go(a, parents)).collect::<Result<_, _>>()?;
-            Expr::call(name.clone(), args)
+            for a in args {
+                walk(state, a, bound, parents)?;
+            }
         }
-        _ => {
-            return Err(GeoError::InvalidExpression("uttrykket gir ikke et tall".into()));
-        }
-    })
+        _ => return Err(invalid("uttrykket gir ikke et tall")),
+    }
+    Ok(())
 }
 
-/// Gi nytt navn til alle henvisninger til et objekt. Bundne funksjonsvariabler røres ikke.
+/// Navnene uttrykket må finne blant objektene: symboler som ikke er bundet av en funksjon, en
+/// kurve eller en likning.
+pub(crate) fn free_names(expr: &Expr) -> BTreeSet<String> {
+    let mut names = match curve_parts(expr) {
+        Some(c) => {
+            let mut inner = c.x.free_symbols();
+            inner.append(&mut c.y.free_symbols());
+            inner.remove(c.param);
+            inner.append(&mut c.from.free_symbols());
+            inner.append(&mut c.to.free_symbols());
+            inner
+        }
+        None => expr.free_symbols(),
+    };
+    for coordinate in COORDINATES {
+        names.remove(coordinate);
+    }
+    names
+}
+
+/// Alle navn på brukerfunksjoner som kalles i uttrykket.
+pub(crate) fn called_names(expr: &Expr, out: &mut BTreeSet<String>) {
+    if let Expr::Call { name, .. } = expr
+        && !is_builtin_function(name)
+        && !is_hook(name)
+    {
+        out.insert(name.clone());
+    }
+    for child in expr.children() {
+        called_names(child, out);
+    }
+}
+
+/// Gi nytt navn til alle henvisninger til et objekt. Bundne variabler røres ikke.
 pub(crate) fn rename_references(
     expr: &mut Expr,
     old: &str,
@@ -234,6 +419,19 @@ pub(crate) fn rename_references(
             }
             *s = new.to_owned();
         }
+        Expr::Call { name, args } if CURVE.contains(&name.as_str()) && args.len() == 5 => {
+            let mut inner = bound.to_vec();
+            if let Expr::Symbol(param) = &args[2] {
+                inner.push(param.clone());
+            }
+            let (curve, range) = args.split_at_mut(3);
+            for a in &mut curve[..2] {
+                rename_references(a, old, new, &inner)?;
+            }
+            for a in range {
+                rename_references(a, old, new, bound)?;
+            }
+        }
         Expr::Call { name, args } => {
             if name == old {
                 *name = new.to_owned();
@@ -243,11 +441,13 @@ pub(crate) fn rename_references(
             }
         }
         Expr::Unary { expr, .. } => rename_references(expr, old, new, bound)?,
-        Expr::Binary { lhs, rhs, .. } | Expr::Relation { lhs, rhs, .. } => {
+        Expr::Binary { lhs, rhs, .. }
+        | Expr::Relation { lhs, rhs, .. }
+        | Expr::Equation { lhs, rhs } => {
             rename_references(lhs, old, new, bound)?;
             rename_references(rhs, old, new, bound)?;
         }
-        Expr::Tuple(items) => {
+        Expr::Tuple(items) | Expr::List(items) => {
             for item in items {
                 rename_references(item, old, new, bound)?;
             }
@@ -262,48 +462,72 @@ pub(crate) fn rename_references(
 }
 
 /// Konstruksjonen sett fra evaluatoren: tall, vinkler og linjestykkelengder som variabler,
-/// brukerfunksjoner og målefunksjoner som kall.
-///
-/// Uttrykk som måler på objekter (`x(A)`) må regnes ut med [`crate::Construction::eval`], som
-/// forbereder argumentene; dette miljøet brukes direkte for tall og funksjoner.
+/// brukerfunksjoner som kall og målefunksjoner (`x(A)`, `Area(poly1)`) på objekter.
 pub struct GeoEnv<'a> {
-    pub(crate) state: &'a State,
+    state: &'a State,
+    depth: Cell<u32>,
+    calls: Cell<u32>,
+}
+
+impl<'a> GeoEnv<'a> {
+    pub(crate) fn new(state: &'a State) -> Self {
+        GeoEnv { state, depth: Cell::new(0), calls: Cell::new(0) }
+    }
+
+    /// Verdien av et funksjonsobjekt. `None` hvis det ikke er en funksjon av så mange variabler.
+    pub(crate) fn function(&self, id: ObjectId, args: &[f64]) -> Option<f64> {
+        let object = self.state.objects.get(&id)?;
+        let Some(Expr::Assign { params: Some(params), value, .. }) = object.definition.expr()
+        else {
+            return None;
+        };
+        if params.len() != args.len() {
+            return None;
+        }
+        if !object.value.is_defined() {
+            return Some(f64::NAN);
+        }
+        if self.depth.get() == 0 {
+            self.calls.set(0);
+        }
+        if self.depth.get() >= MAX_DEPTH || self.calls.get() >= MAX_CALLS {
+            return Some(f64::NAN);
+        }
+        self.depth.set(self.depth.get() + 1);
+        self.calls.set(self.calls.get() + 1);
+        let result = eval_bound(value, params, args, self);
+        self.depth.set(self.depth.get() - 1);
+        Some(result)
+    }
 }
 
 impl Env for GeoEnv<'_> {
     fn var(&self, name: &str) -> Option<f64> {
-        if let Some(handle) = name.strip_prefix('@') {
-            return self.state.by_name(handle).ok().map(|o| o.id.0 as f64);
-        }
         let object = self.state.by_name(name).ok()?;
         object.kind.is_numeric().then(|| object.value.as_number().unwrap_or(f64::NAN))
     }
 
     fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
-        if let Some(h) = hook(name) {
-            let values: Vec<&GeoValue> = args
-                .iter()
-                .map(|a| self.state.objects.get(&ObjectId(*a as u64)).map(|o| &o.value))
-                .collect::<Option<_>>()?;
-            return Some(h.apply(&values).unwrap_or(f64::NAN));
-        }
         let object = self.state.by_name(name).ok()?;
-        eval_function(self.state, object.id, args)
+        self.function(object.id, args)
     }
-}
 
-pub(crate) fn eval_function(state: &State, id: ObjectId, args: &[f64]) -> Option<f64> {
-    let object = state.objects.get(&id)?;
-    let Some(Expr::Assign { params: Some(params), value, .. }) = &object.compiled else {
-        return None;
-    };
-    if params.len() != args.len() {
-        return None;
+    fn call_expr(&self, name: &str, args: &[Expr]) -> Option<Result<f64, EvalError>> {
+        let hook = hook(name)?;
+        let objects = args
+            .iter()
+            .map(|a| match a {
+                Expr::Symbol(s) => self.state.by_name(s).ok(),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let kinds: Vec<ObjectKind> = objects.iter().map(|o| o.kind).collect();
+        if !hook.accepts(&kinds) {
+            return None;
+        }
+        let values: Vec<&GeoValue> = objects.iter().map(|o| &o.value).collect();
+        Some(Ok(hook.apply(&values).unwrap_or(f64::NAN)))
     }
-    if !object.value.is_defined() {
-        return Some(f64::NAN);
-    }
-    Some(eval_bound(value, params, args, &GeoEnv { state }))
 }
 
 fn eval_bound(body: &Expr, params: &[String], args: &[f64], env: &dyn Env) -> f64 {

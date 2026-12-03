@@ -50,9 +50,9 @@ pub enum DrawItem {
     /// `pos` er venstre ende av grunnlinjen.
     Text { pos: [f64; 2], text: String, style: Style },
     /// Lukket flate; fylles med `style.fill_opacity`.
-    Polygon { points: Vec<[f64; 2]>, style: Style },
+    Polygon { points: Vec<[f64; 2]>, style: Style, object: Option<u64> },
     /// `radius` er i verdensenheter.
-    Circle { center: [f64; 2], radius: f64, style: Style },
+    Circle { center: [f64; 2], radius: f64, style: Style, object: Option<u64> },
 }
 
 /// Tegneliste; elementene tegnes i rekkefølge.
@@ -71,7 +71,15 @@ pub enum ObjectKind {
     Point,
     List,
     Text,
-    Expression,
+    Angle,
+    Line,
+    Segment,
+    Ray,
+    Circle,
+    Polygon,
+    Vector,
+    Curve,
+    Inequality,
 }
 
 /// En utregnet verdi, klar til visning.
@@ -236,8 +244,54 @@ pub struct ToolClick {
     pub y: f64,
     /// Verdensenheter per skjermpiksel, til treffsøking.
     pub units_per_px: f64,
-    /// Objektet under pekeren, hvis noe.
+    /// Objektet under pekeren, hvis noe. Treffsøket gjøres uansett i Rust.
     pub object: Option<u64>,
+    /// Synlig `x`-intervall; skjæringer med grafer søkes der.
+    #[serde(default)]
+    pub x_range: Option<[f64; 2]>,
+}
+
+/// Hva et klikk med et verktøy førte til.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ToolStatus {
+    /// Klikket kunne ikke brukes.
+    Ignored,
+    /// Verktøyet venter på flere klikk.
+    Pending,
+    /// Verktøyet venter på et tall (lengde, radius, vinkel, faktor eller antall).
+    NeedsValue,
+    Created,
+    Error,
+}
+
+/// Svaret på et klikk med et verktøy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolResult {
+    pub status: ToolStatus,
+    /// Eksisterende objekter som er valgt så langt.
+    pub selected: Vec<u64>,
+    pub created: Vec<u64>,
+    pub error: Option<ErrorDto>,
+}
+
+/// Objektet under pekeren.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickDto {
+    pub id: u64,
+    pub point: bool,
+    /// Kan objektet dras?
+    pub draggable: bool,
+}
+
+/// En fil i listen over nylig brukte.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentDto {
+    pub path: String,
+    pub name: String,
 }
 
 /// Tilstanden til dokumentet, til vindustittel og knapper.

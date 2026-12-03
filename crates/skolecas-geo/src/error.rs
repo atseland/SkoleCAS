@@ -7,6 +7,10 @@ pub enum GeoError {
     UnknownObject(ObjectId),
     #[error("ukjent navn «{0}»")]
     UnknownName(String),
+    #[error("ukjent funksjon «{0}»")]
+    UnknownFunction(String),
+    #[error("feil antall argumenter til «{0}»")]
+    Arity(String),
     #[error("navnet «{0}» er allerede i bruk")]
     NameInUse(String),
     #[error("«{0}» kan ikke brukes som navn")]

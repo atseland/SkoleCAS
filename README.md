@@ -24,7 +24,7 @@ I utviklingsbygg kan dokumentet fylles ved oppstart, med inntastinger skilt med 
 SKOLECAS_SEED='f(x)=a x^2+b;A=(2,0)' cargo tauri dev
 ```
 
-![Grafvisningen](docs/screenshots/wave1.png)
+![Geometrikonstruksjon og funksjonsgraf](docs/screenshots/wave2.png)
 
 `pnpm -C ui dev` viser grensesnittet i en vanlig nettleser, men uten motoren (alle kommandoer
 feiler, siden de går gjennom Tauri).
@@ -36,7 +36,13 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 pnpm -C ui build       # typesjekk og produksjonsbygg
+pnpm -C ui e2e         # nettlesertester mot den ekte motoren
 ```
+
+`pnpm -C ui e2e` bygger grensesnittet og testserveren (`crates/skolecas-api/examples/e2e_server.rs`)
+og kjører `ui/e2e/` i en hodeløs Chromium. Nettleseren installeres én gang med
+`pnpm -C ui exec playwright-core install chromium` (eller pek `CHROME_PATH` på en). Testene sender
+aldri inndata til skrivebordet. `node ui/e2e/screenshot.mjs` lager skjermbildet over på nytt.
 
 Appen bygger inn `ui/dist` når den kompileres. På en fersk utsjekk lager `src-tauri/build.rs` en tom
 mappe, så Rust-sjekkene virker uten frontenden. Skal du kjøre appen uten Tauri CLI, må du bygge
@@ -53,15 +59,16 @@ cargo run -p skolecas-app --features custom-protocol
 | --- | --- |
 | `crates/skolecas-expr` | lexer, parser, AST, utskrift som tekst og LaTeX (grammatikken er beskrevet i `src/lib.rs`) |
 | `crates/skolecas-cas` | symbolsk motor (skall) |
-| `crates/skolecas-num` | numerikk (skall) |
-| `crates/skolecas-geo` | geometrikjerne (skall) |
-| `crates/skolecas-doc` | dokumentmodell (skall) |
-| `crates/skolecas-api` | DTO-er, `Session` og tegnelister |
+| `crates/skolecas-num` | numerikk: sampling, implisitte kurver, nullpunkter, statistikk |
+| `crates/skolecas-geo` | objektmodellen: alle objekter, avhengigheter, verktøy og angrelogg |
+| `crates/skolecas-doc` | dokumentmodell og filformatet `.skcas` |
+| `crates/skolecas-api` | DTO-er, `Session`, filer og tegnelister |
 | `src-tauri` | Tauri-appen |
 | `ui` | grensesnittet; `src/api.ts` speiler DTO-ene |
 
-Motorcratene kobles på gjennom trait-ene i `crates/skolecas-api/src/seams.rs` (`Cas`, `Sampler`,
-`Analyzer`, `Geometry`, `Storage`), samlet i `Engines` og gitt til `Session::with_engines`.
+Den symbolske motoren kobles på gjennom `Cas` i `crates/skolecas-api/src/seams.rs`, gitt til
+`Session::with_engines`. Tauri-appen og testserveren kaller samme kommandotolk
+(`crates/skolecas-api/src/rpc.rs`).
 
 Ikonet lages fra `src-tauri/app-icon.svg` med `cargo tauri icon src-tauri/app-icon.svg -o src-tauri/icons`
 (mobilikonene kan slettes).

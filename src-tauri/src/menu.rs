@@ -1,7 +1,8 @@
 //! Menylinjen på macOS.
 //!
 //! Standardmenyens «Avslutt» avslutter prosessen uten å spørre vinduet. Her lukker valget heller
-//! hovedvinduet, slik at ulagrede endringer fanges opp.
+//! hovedvinduet, slik at ulagrede endringer fanges opp. Filvalgene sendes til grensesnittet, som
+//! spør om ulagrede endringer før noe byttes ut.
 
 use tauri::{Builder, Wry};
 
@@ -12,10 +13,18 @@ pub(crate) fn install(builder: Builder<Wry>) -> Builder<Wry> {
 
 #[cfg(target_os = "macos")]
 pub(crate) fn install(builder: Builder<Wry>) -> Builder<Wry> {
-    use tauri::Manager;
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+    use tauri::{Emitter, Manager};
 
     const QUIT: &str = "quit";
+    /// Hendelsen grensesnittet lytter på; innholdet er id-en til menyvalget.
+    const MENU: &str = "menu";
+    const FILE: [(&str, &str, &str); 4] = [
+        ("new", "Ny", "CmdOrCtrl+N"),
+        ("open", "Åpne …", "CmdOrCtrl+O"),
+        ("save", "Lagre", "CmdOrCtrl+S"),
+        ("saveAs", "Lagre som …", "CmdOrCtrl+Shift+S"),
+    ];
 
     builder
         .menu(|app| {
@@ -32,6 +41,10 @@ pub(crate) fn install(builder: Builder<Wry>) -> Builder<Wry> {
                     &quit,
                 ],
             )?;
+            let [new, open, save, save_as] =
+                FILE.map(|(id, label, key)| MenuItem::with_id(app, id, label, true, Some(key)));
+            let file =
+                Submenu::with_items(app, "Arkiv", true, &[&new?, &open?, &save?, &save_as?])?;
             // Angre og gjør om står ikke her: grensesnittet tar dem selv, for hele dokumentet.
             let edit = Submenu::with_items(
                 app,
@@ -54,10 +67,13 @@ pub(crate) fn install(builder: Builder<Wry>) -> Builder<Wry> {
                     &PredefinedMenuItem::close_window(app, Some("Lukk vinduet"))?,
                 ],
             )?;
-            Menu::with_items(app, &[&application, &edit, &window])
+            Menu::with_items(app, &[&application, &file, &edit, &window])
         })
         .on_menu_event(|app, event| {
-            if event.id() == QUIT {
+            if let Some((id, ..)) = FILE.iter().find(|(id, ..)| event.id() == *id) {
+                // Uten et grensesnitt er det ingenting å gjøre.
+                let _ = app.emit(MENU, id);
+            } else if event.id() == QUIT {
                 match app.get_webview_window(crate::MAIN_WINDOW) {
                     Some(window) => {
                         let _ = window.close();

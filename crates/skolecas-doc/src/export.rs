@@ -30,6 +30,11 @@ pub fn export_cas_rows_markdown(rows: &[CasRow]) -> String {
         let mode = match row.mode {
             CasMode::Exact => "Eksakt",
             CasMode::Numeric => "Numerisk",
+            CasMode::Solve => "Løs",
+            CasMode::Factor => "Faktoriser",
+            CasMode::Expand => "Utvid",
+            CasMode::Derivative => "Deriver",
+            CasMode::Integral => "Integrer",
         };
         let result = row.output.as_ref().map_or("", |o| o.text.as_str());
         // Skriving til en `String` kan ikke feile.

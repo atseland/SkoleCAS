@@ -1,30 +1,31 @@
 //! DTO-er og fasaden [`Session`] som frontend-kommandoene kaller.
 //!
 //! JSON-formen speiles i `ui/src/api.ts`; endres den ene, må den andre endres.
-//! Motorene (cas, num, geo, doc) kobles på gjennom trait-ene i [`Engines`].
+//! Alle objekter ligger i [`skolecas_geo::Construction`]; den symbolske motoren kobles på gjennom
+//! [`Cas`].
 
 // Koblet opp for kommende arbeid, så avhengighetsretningen ligger fast.
 use skolecas_cas as _;
-use skolecas_doc as _;
-use skolecas_geo as _;
 use skolecas_num as _;
 
 mod cas_rows;
+mod document;
 mod draw;
 mod dto;
+mod errors;
 mod format;
 mod grid;
+mod host;
+mod object;
+pub mod rpc;
 mod seams;
 mod session;
-mod store;
 
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
-    InputResult, ObjectDto, ObjectKind, ObjectPatch, SliderDto, Style, SuggestionDto, ToolClick,
-    ValueDto, Viewport,
+    InputResult, ObjectDto, ObjectKind, ObjectPatch, PickDto, RecentDto, SliderDto, Style,
+    SuggestionDto, ToolClick, ToolResult, ToolStatus, ValueDto, Viewport,
 };
-pub use seams::{
-    Analyzer, Cas, Definition, Definitions, Engines, Geometry, NoCas, NoGeometry, NoStorage,
-    Sampler, SavedCasRow, SavedDocument, SavedObject, Storage, StubAnalyzer, UniformSampler,
-};
+pub use host::Host;
+pub use seams::{Cas, Definition, Definitions, Engines, NoCas};
 pub use session::Session;

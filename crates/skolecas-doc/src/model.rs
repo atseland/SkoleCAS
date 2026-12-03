@@ -206,6 +206,11 @@ pub enum CasMode {
     #[default]
     Exact,
     Numeric,
+    Solve,
+    Factor,
+    Expand,
+    Derivative,
+    Integral,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -3,9 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use skolecas_expr::{Env, Expr, Number, ParseContext, ParseError, UnaryOp, eval_f64, parse_with};
+use skolecas_num::Viewport;
 
+use crate::command::{self, command_names};
 use crate::compute::{self, analyze};
-use crate::expression::{self, GeoEnv};
+use crate::expression::{self, CURVE, GeoEnv};
+use crate::graph;
 use crate::naming::{auto_name, is_valid_name};
 use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, SliderSpec, Style};
 
@@ -25,7 +28,6 @@ pub struct GeoObject {
     pub auxiliary: bool,
     pub slider: Option<SliderSpec>,
     pub(crate) parents: Vec<ObjectId>,
-    pub(crate) compiled: Option<Expr>,
 }
 
 impl GeoObject {
@@ -45,10 +47,20 @@ impl GeoObject {
     }
 }
 
+/// En tekstrad som hører til dokumentet uten å være et objekt (en CAS-rad). Den følger med i
+/// angreloggen, men konstruksjonen tolker den ikke.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextRow {
+    pub input: String,
+    /// Fritt merke fra eieren av raden, f.eks. operasjonen.
+    pub tag: String,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct State {
     pub objects: BTreeMap<ObjectId, GeoObject>,
-    names: BTreeMap<String, ObjectId>,
+    pub(crate) names: BTreeMap<String, ObjectId>,
+    pub(crate) rows: Vec<TextRow>,
 }
 
 impl State {
@@ -56,7 +68,7 @@ impl State {
         self.objects.get(&id).ok_or(GeoError::UnknownObject(id))
     }
 
-    fn get_mut(&mut self, id: ObjectId) -> Result<&mut GeoObject, GeoError> {
+    pub(crate) fn get_mut(&mut self, id: ObjectId) -> Result<&mut GeoObject, GeoError> {
         self.objects.get_mut(&id).ok_or(GeoError::UnknownObject(id))
     }
 
@@ -117,7 +129,7 @@ impl State {
         self.topological_order().into_iter().filter(|id| set.contains(id)).collect()
     }
 
-    fn refresh(&mut self, id: ObjectId) {
+    pub(crate) fn refresh(&mut self, id: ObjectId) {
         if let Some(object) = self.objects.get(&id) {
             let value = compute::evaluate(self, object);
             if let Some(object) = self.objects.get_mut(&id) {
@@ -139,8 +151,29 @@ impl State {
         let object = self.get_mut(id)?;
         object.kind = analysis.kind;
         object.parents = analysis.parents;
-        object.compiled = analysis.compiled;
         Ok(())
+    }
+
+    /// Definisjonen slik den skrives: `f(x) = x^2`, `M = Midtpunkt(A, B)`, `y = 2x + 1`.
+    pub(crate) fn definition_expr(&self, id: ObjectId) -> Result<Expr, GeoError> {
+        let object = self.get(id)?;
+        let named = |value: Expr| Expr::Assign {
+            name: object.name.clone(),
+            params: None,
+            value: Box::new(value),
+        };
+        Ok(match &object.definition {
+            Definition::FreePoint { x, y } => named(Expr::Tuple(vec![literal(*x)?, literal(*y)?])),
+            Definition::Expression(expr) => match expr {
+                Expr::Assign { .. } | Expr::Equation { .. } => expr.clone(),
+                other if expression::is_region(other) => other.clone(),
+                other => named(other.clone()),
+            },
+            other => named(
+                command::describe(self, other)
+                    .ok_or(GeoError::InvalidDefinition("definisjonen kan ikke skrives"))?,
+            ),
+        })
     }
 }
 
@@ -149,7 +182,7 @@ fn is_free(def: &Definition) -> bool {
 }
 
 /// Fjern tilordningshodet fra `navn = verdi`, og gjør et tallpar (`(1, -2)`) til et fritt punkt.
-fn normalize(definition: Definition) -> Definition {
+pub(crate) fn normalize(definition: Definition) -> Definition {
     let Definition::Expression(mut expr) = definition else { return definition };
     if let Expr::Assign { params: None, value, .. } = expr {
         expr = *value;
@@ -163,7 +196,7 @@ fn normalize(definition: Definition) -> Definition {
     Definition::Expression(expr)
 }
 
-fn literal_value(expr: &Expr) -> Option<f64> {
+pub(crate) fn literal_value(expr: &Expr) -> Option<f64> {
     match expr {
         Expr::Number(n) => Some(n.to_f64()),
         Expr::Unary { op: UnaryOp::Neg, expr } => literal_value(expr).map(|v| -v),
@@ -172,7 +205,7 @@ fn literal_value(expr: &Expr) -> Option<f64> {
 }
 
 /// Tallet skrevet slik parseren ville laget det.
-fn literal(value: f64) -> Result<Expr, GeoError> {
+pub(crate) fn literal(value: f64) -> Result<Expr, GeoError> {
     if value < 0.0 {
         return Ok(Expr::negate(literal(-value)?));
     }
@@ -184,20 +217,59 @@ fn literal(value: f64) -> Result<Expr, GeoError> {
         .ok_or(GeoError::InvalidDefinition("tallene må være endelige"))
 }
 
+/// En tilstand i angreloggen, med nummeret den hadde.
+#[derive(Debug, Clone)]
+struct Snapshot {
+    state: State,
+    revision: u64,
+}
+
 /// En dynamisk konstruksjon.
 #[derive(Debug, Clone, Default)]
 pub struct Construction {
     pub(crate) state: State,
     /// Økes bare; id-er gjenbrukes aldri, heller ikke etter angring.
-    next_id: u64,
-    undo: Vec<State>,
-    redo: Vec<State>,
-    groups: Vec<State>,
+    pub(crate) next_id: u64,
+    /// Nummeret på gjeldende innhold; angring henter tilbake det gamle nummeret.
+    revision: u64,
+    last_revision: u64,
+    undo: Vec<Snapshot>,
+    redo: Vec<Snapshot>,
+    groups: Vec<Snapshot>,
 }
 
 impl Construction {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Nummeret på gjeldende innhold. Det endres ved hver endring og kommer tilbake ved angring,
+    /// så eieren kan vite om innholdet er lagret.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Tekstradene i dokumentet.
+    pub fn rows(&self) -> &[TextRow] {
+        &self.state.rows
+    }
+
+    pub fn set_rows(&mut self, rows: Vec<TextRow>) {
+        // Radene har ingen krav som kan feile.
+        let _ = self.edit(|state| {
+            state.rows = rows;
+            Ok(())
+        });
+    }
+
+    /// Definisjonen skrevet som uttrykk, se [`State::definition_expr`].
+    pub fn definition_expr(&self, id: ObjectId) -> Result<Expr, GeoError> {
+        self.state.definition_expr(id)
+    }
+
+    /// Polylinjene som tegner en funksjon, likning, ulikhet eller parameterkurve i utsnittet.
+    pub fn curves(&self, id: ObjectId, view: &Viewport) -> Vec<Vec<(f64, f64)>> {
+        graph::curves(&self.state, id, view)
     }
 
     /// Kopi uten historikk, brukt til forhåndsvisning.
@@ -246,94 +318,113 @@ impl Construction {
 
     // ---- Uttrykk ------------------------------------------------------------------------------
 
-    /// Parserkontekst der alle objektnavn og målefunksjoner er kjent.
+    /// Parserkontekst der alle objektnavn, kommandoer og målefunksjoner er kjent. `x(A)` blir et
+    /// kall når `A` er et punkt eller en vektor.
     pub fn parse_context(&self) -> ParseContext {
-        let mut ctx = ParseContext::new();
-        for name in expression::hook_names() {
-            ctx.define_function(name);
-        }
-        for o in self.objects() {
-            if o.kind == ObjectKind::Function {
-                ctx.define_function(o.name.clone());
-            } else {
-                ctx.define_variable(o.name.clone());
-            }
-        }
-        ctx
+        parse_context(self.objects().map(|o| (o.name.as_str(), o.kind)))
     }
 
+    /// Tolk en inntasting med konstruksjonens navn.
     pub fn parse(&self, text: &str) -> Result<Expr, ParseError> {
-        parse_with(text, &self.parse_context())
+        let mut ctx = self.parse_context();
+        if let Some(name) = command_head(text) {
+            ctx.define_variable(name);
+        }
+        parse_with(text, &ctx)
     }
 
-    /// Regn ut et uttrykk som viser til objekter. `NaN` betyr udefinert.
+    /// Valider og regn ut et tall­uttrykk. `NaN` betyr udefinert.
     pub fn eval(&self, expr: &Expr) -> Result<f64, GeoError> {
-        let checked = expression::check_numeric(&self.state, expr)?;
-        eval_f64(&checked.compiled, &self.env())
-            .map_err(|e| GeoError::InvalidExpression(e.to_string()))
+        expression::check_numeric(&self.state, expr)?;
+        eval_f64(expr, &self.env()).map_err(|e| GeoError::InvalidExpression(e.to_string()))
     }
 
     /// Verdien til et funksjonsobjekt, f.eks. ved plotting.
     pub fn eval_function(&self, id: ObjectId, args: &[f64]) -> Option<f64> {
-        expression::eval_function(&self.state, id, args)
+        GeoEnv::new(&self.state).function(id, args)
     }
 
-    /// Evaluatormiljø med konstruksjonens tall og funksjoner.
+    /// Evaluatormiljø med konstruksjonens tall, funksjoner og målefunksjoner.
     pub fn env(&self) -> impl Env + '_ {
-        GeoEnv { state: &self.state }
+        GeoEnv::new(&self.state)
     }
 
     // ---- Historikk ----------------------------------------------------------------------------
 
+    fn snapshot(&self) -> Snapshot {
+        Snapshot { state: self.state.clone(), revision: self.revision }
+    }
+
     /// Utfør en endring atomisk; ved feil er ingenting endret.
-    fn edit<T>(
+    pub(crate) fn edit<T>(
         &mut self,
         f: impl FnOnce(&mut State) -> Result<T, GeoError>,
     ) -> Result<T, GeoError> {
-        let before = self.state.clone();
+        let before = self.snapshot();
         match f(&mut self.state) {
             Ok(v) => {
-                if self.groups.is_empty() {
-                    self.commit(before);
+                if before.state != self.state {
+                    self.last_revision += 1;
+                    self.revision = self.last_revision;
+                    if self.groups.is_empty() {
+                        self.commit(before);
+                    }
                 }
                 Ok(v)
             }
             Err(e) => {
-                self.state = before;
+                self.state = before.state;
                 Err(e)
             }
         }
     }
 
-    fn commit(&mut self, before: State) {
-        if before != self.state {
-            self.undo.push(before);
-            if self.undo.len() > HISTORY_LIMIT {
-                self.undo.remove(0);
-            }
-            self.redo.clear();
+    fn commit(&mut self, before: Snapshot) {
+        self.undo.push(before);
+        if self.undo.len() > HISTORY_LIMIT {
+            self.undo.remove(0);
         }
+        self.redo.clear();
     }
 
     /// Start en gruppe: alle endringer fram til [`Self::end_group`] blir ett angresteg
     /// (brukes f.eks. rundt en hel drabevegelse). Grupper kan nøstes.
     pub fn begin_group(&mut self) {
-        self.groups.push(self.state.clone());
+        self.groups.push(self.snapshot());
     }
 
     pub fn end_group(&mut self) {
         if let Some(before) = self.groups.pop()
             && self.groups.is_empty()
         {
-            self.commit(before);
+            if before.state == self.state {
+                self.revision = before.revision;
+            } else {
+                self.commit(before);
+            }
         }
     }
 
     /// Forkast endringene i den innerste gruppen.
     pub fn cancel_group(&mut self) {
         if let Some(before) = self.groups.pop() {
-            self.state = before;
+            self.state = before.state;
+            self.revision = before.revision;
         }
+    }
+
+    /// Utfør flere endringer som ett angresteg; ved feil er ingenting endret.
+    pub fn transaction<T>(
+        &mut self,
+        f: impl FnOnce(&mut Construction) -> Result<T, GeoError>,
+    ) -> Result<T, GeoError> {
+        self.begin_group();
+        let result = f(self);
+        match &result {
+            Ok(_) => self.end_group(),
+            Err(_) => self.cancel_group(),
+        }
+        result
     }
 
     fn close_groups(&mut self) {
@@ -343,7 +434,7 @@ impl Construction {
     }
 
     pub fn can_undo(&self) -> bool {
-        !self.undo.is_empty() || self.groups.first().is_some_and(|s| *s != self.state)
+        !self.undo.is_empty() || self.groups.first().is_some_and(|s| s.state != self.state)
     }
 
     pub fn can_redo(&self) -> bool {
@@ -354,14 +445,18 @@ impl Construction {
     pub fn undo(&mut self) -> bool {
         self.close_groups();
         let Some(previous) = self.undo.pop() else { return false };
-        self.redo.push(std::mem::replace(&mut self.state, previous));
+        let current = self.snapshot();
+        self.redo.push(current);
+        (self.state, self.revision) = (previous.state, previous.revision);
         true
     }
 
     pub fn redo(&mut self) -> bool {
         self.close_groups();
         let Some(next) = self.redo.pop() else { return false };
-        self.undo.push(std::mem::replace(&mut self.state, next));
+        let current = self.snapshot();
+        self.undo.push(current);
+        (self.state, self.revision) = (next.state, next.revision);
         true
     }
 
@@ -389,14 +484,28 @@ impl Construction {
         self.insert(Some(name.to_owned()), definition)
     }
 
-    fn insert(
+    pub(crate) fn insert(
         &mut self,
         name: Option<String>,
         definition: Definition,
     ) -> Result<ObjectId, GeoError> {
-        let mut definition = normalize(definition);
         let id = ObjectId(self.next_id + 1);
+        self.insert_at(id, name, definition)?;
+        Ok(id)
+    }
+
+    /// Sett inn med en bestemt id, som må være ledig.
+    pub(crate) fn insert_at(
+        &mut self,
+        id: ObjectId,
+        name: Option<String>,
+        definition: Definition,
+    ) -> Result<(), GeoError> {
+        let mut definition = normalize(definition);
         self.edit(|state| {
+            if state.objects.contains_key(&id) {
+                return Err(GeoError::InvalidDefinition("id-en er allerede i bruk"));
+            }
             // Navnesjekk først, slik at en funksjon som viser til sitt eget navn avvises riktig.
             if let Some(name) = &name {
                 if !is_valid_name(name) {
@@ -412,9 +521,7 @@ impl Construction {
                 image_name(state, &definition)
                     .unwrap_or_else(|| auto_name(analysis.kind, |n| state.names.contains_key(n)))
             });
-            let mut compiled = analysis.compiled;
             set_function_name(definition.expr_mut(), &name);
-            set_function_name(compiled.as_mut(), &name);
             let object = GeoObject {
                 id,
                 name: name.clone(),
@@ -425,15 +532,14 @@ impl Construction {
                 auxiliary: false,
                 slider: None,
                 parents: analysis.parents,
-                compiled,
             };
             state.names.insert(name, id);
             state.objects.insert(id, object);
             state.refresh(id);
             Ok(())
         })?;
-        self.next_id += 1;
-        Ok(id)
+        self.next_id = self.next_id.max(id.0);
+        Ok(())
     }
 
     pub fn add_point(&mut self, x: f64, y: f64) -> Result<ObjectId, GeoError> {
@@ -467,6 +573,24 @@ impl Construction {
                 Err(e)
             }
         }
+    }
+
+    /// Endre grensene til en glider uten å runde verdien til steget; ligger den utenfor, flyttes
+    /// den til nærmeste grense.
+    pub fn set_slider_range(&mut self, id: ObjectId, spec: SliderSpec) -> Result<(), GeoError> {
+        if !spec.is_valid() {
+            return Err(GeoError::InvalidDefinition("ugyldige glidergrenser"));
+        }
+        self.edit(|state| {
+            let current = free_number(state, id)?.value.as_number();
+            state.get_mut(id)?.slider = Some(spec);
+            match current {
+                Some(v) if !(spec.min..=spec.max).contains(&v) => {
+                    assign_number(state, id, v.clamp(spec.min, spec.max))
+                }
+                _ => Ok(()),
+            }
+        })
     }
 
     /// Gi et fritt tall en glider, eller fjern den. Verdien tilpasses grensene.
@@ -508,19 +632,19 @@ impl Construction {
             if analysis.parents.iter().any(|p| downstream.contains(p)) {
                 return Err(GeoError::Cycle);
             }
-            let mut compiled = analysis.compiled;
             set_function_name(definition.expr_mut(), &name);
-            set_function_name(compiled.as_mut(), &name);
             let object = state.get_mut(id)?;
             let new_default = Style::for_kind(analysis.kind, is_free(&definition));
-            if analysis.kind != old_kind || object.style == old_default {
+            if object.style == old_default {
                 let visible = object.style.visible;
                 object.style = Style { visible, ..new_default };
+            } else if analysis.kind != old_kind {
+                // Egne valg beholdes; fyll og etikett følger den nye typen.
+                object.style.fill_opacity = new_default.fill_opacity;
             }
             object.definition = definition;
             object.kind = analysis.kind;
             object.parents = analysis.parents;
-            object.compiled = compiled;
             if object.kind != ObjectKind::Number && object.kind != ObjectKind::Angle
                 || !object.parents.is_empty()
             {
@@ -562,7 +686,6 @@ impl Construction {
             let object = state.get_mut(id)?;
             object.name = new.to_owned();
             set_function_name(object.definition.expr_mut(), new);
-            set_function_name(object.compiled.as_mut(), new);
             for d in dependents {
                 state.reanalyze(d)?;
             }
@@ -612,6 +735,16 @@ impl Construction {
     }
 
     // ---- Draing -------------------------------------------------------------------------------
+
+    /// Kan objektet flyttes, enten som punkt eller ved å flytte punktene det hviler på?
+    pub fn is_movable(&self, id: ObjectId) -> bool {
+        let Some(object) = self.get(id) else { return false };
+        if object.kind == ObjectKind::Point {
+            return object.is_draggable_point();
+        }
+        let mut movers = BTreeSet::new();
+        collect_movers(&self.state, id, &mut movers) && !movers.is_empty()
+    }
 
     /// Dra et fritt punkt, et punkt på et objekt (projiseres på bæreren) eller endepunktet til et
     /// linjestykke med fast lengde (dreies). Legg hele bevegelsen i en gruppe for ett angresteg.
@@ -693,7 +826,8 @@ fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), Geo
         Definition::PointAtDistance { from, angle, .. } => {
             let object = state.get(id)?;
             let anchor = state.get(*from)?.value.as_point();
-            let length = object.compiled.as_ref().and_then(|e| eval_f64(e, &GeoEnv { state }).ok());
+            let length =
+                object.definition.expr().and_then(|e| eval_f64(e, &GeoEnv::new(state)).ok());
             Some(match (anchor, length) {
                 (Some(a), Some(len)) if !a.coincides(target) => {
                     let towards = if len < 0.0 { a - target } else { target - a };
@@ -713,7 +847,7 @@ fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), Geo
     Ok(())
 }
 
-fn free_number(state: &State, id: ObjectId) -> Result<&GeoObject, GeoError> {
+pub(crate) fn free_number(state: &State, id: ObjectId) -> Result<&GeoObject, GeoError> {
     let o = state.get(id)?;
     let number = matches!(o.kind, ObjectKind::Number | ObjectKind::Angle);
     if number && o.parents.is_empty() && matches!(o.definition, Definition::Expression(_)) {
@@ -733,8 +867,7 @@ fn assign_number(state: &mut State, id: ObjectId, value: f64) -> Result<(), GeoE
     // Behold skrivemåten når verdien ikke endres.
     let unchanged = object.value.as_number() == Some(value);
     if !unchanged {
-        object.definition = Definition::Expression(expr.clone());
-        object.compiled = Some(expr);
+        object.definition = Definition::Expression(expr);
         state.recompute(&[id]);
     }
     Ok(())
@@ -748,12 +881,57 @@ fn set_function_name(expr: Option<&mut Expr>, new: &str) {
 
 fn image_name(state: &State, def: &Definition) -> Option<String> {
     let source = match def {
-        Definition::Reflect { object, .. }
-        | Definition::Rotate { object, .. }
-        | Definition::Translate { object, .. }
-        | Definition::Dilate { object, .. } => state.get(*object).ok()?,
-        _ => return None,
+        Definition::PolygonVertex { polygon, index } => {
+            // Hjørnet i bildet av en mangekant får navnet til det tilsvarende hjørnet med merke.
+            let object = transformed_source(&state.get(*polygon).ok()?.definition)?;
+            let Definition::Polygon { points } = &state.get(object).ok()?.definition else {
+                return None;
+            };
+            state.get(*points.get(*index)?).ok()?
+        }
+        other => state.get(transformed_source(other)?).ok()?,
     };
     let name = format!("{}'", source.name);
     (is_valid_name(&name) && !state.names.contains_key(&name)).then_some(name)
+}
+
+/// Objektet en avbildning lager et bilde av.
+pub(crate) fn transformed_source(def: &Definition) -> Option<ObjectId> {
+    match def {
+        Definition::Reflect { object, .. }
+        | Definition::Rotate { object, .. }
+        | Definition::Translate { object, .. }
+        | Definition::Dilate { object, .. } => Some(*object),
+        _ => None,
+    }
+}
+
+/// Parserkontekst for objekter med gitte navn og typer.
+pub(crate) fn parse_context<'a>(
+    objects: impl IntoIterator<Item = (&'a str, ObjectKind)>,
+) -> ParseContext {
+    let mut ctx = ParseContext::new();
+    // `x` og `y` utelates: `x(A)` blir et kall når `A` er et punkt, ellers multiplikasjon.
+    let hooks = expression::hook_names().filter(|n| *n != "x" && *n != "y");
+    for name in hooks.chain(command_names()).chain(CURVE) {
+        ctx.define_function(name);
+    }
+    for (name, kind) in objects {
+        match kind {
+            ObjectKind::Function => ctx.define_function(name),
+            ObjectKind::Point | ObjectKind::Vector => ctx.define_point(name),
+            _ => ctx.define_variable(name),
+        }
+    }
+    ctx
+}
+
+/// Navnet i `navn = Kommando(…)`, så nye navn på flere bokstaver (`poly1`) leses som ett ord.
+fn command_head(text: &str) -> Option<&str> {
+    let (name, rest) = text.split_once('=')?;
+    let name = name.trim();
+    let (call, _) = rest.trim_start().split_once('(')?;
+    let call = call.trim_end();
+    let is_call = command_names().chain(CURVE).any(|c| c == call);
+    (is_call && is_valid_name(name)).then_some(name)
 }

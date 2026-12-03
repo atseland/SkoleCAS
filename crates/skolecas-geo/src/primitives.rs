@@ -90,7 +90,13 @@ fn shape(value: &GeoValue) -> Option<(Shape, Point2)> {
             let arc = a.arc?;
             (Shape::Angle { vertex: arc.vertex, start: arc.start, sweep: a.radians }, arc.vertex)
         }
-        GeoValue::Number(_) | GeoValue::Function | GeoValue::Undefined => return None,
+        GeoValue::Number(_)
+        | GeoValue::Function
+        | GeoValue::Implicit
+        | GeoValue::Curve { .. }
+        | GeoValue::List(_)
+        | GeoValue::Text(_)
+        | GeoValue::Undefined => return None,
     })
 }
 
@@ -109,7 +115,11 @@ pub(crate) fn primitive(object: &GeoObject) -> Option<GeoPrimitive> {
     if !object.style.visible {
         return None;
     }
-    let (shape, anchor) = shape(&object.value)?;
+    of_value(object, &object.value)
+}
+
+fn of_value(object: &GeoObject, value: &GeoValue) -> Option<GeoPrimitive> {
+    let (shape, anchor) = shape(value)?;
     Some(GeoPrimitive {
         id: Some(object.id),
         shape,
@@ -118,14 +128,27 @@ pub(crate) fn primitive(object: &GeoObject) -> Option<GeoPrimitive> {
     })
 }
 
+/// Alle formene til et synlig objekt; en liste gir ett punkt per element som er et punkt.
+fn primitives_of(object: &GeoObject) -> Vec<GeoPrimitive> {
+    match &object.value {
+        GeoValue::List(items) if object.style.visible => items
+            .iter()
+            .filter_map(|v| of_value(object, v))
+            .map(|p| GeoPrimitive { label: None, ..p })
+            .collect(),
+        _ => primitive(object).into_iter().collect(),
+    }
+}
+
 pub(crate) fn sort(primitives: &mut [GeoPrimitive]) {
     primitives.sort_by_key(|p| (p.style.layer, depth(&p.shape), p.id));
 }
 
 impl Construction {
-    /// Alle synlige, definerte objekter som tegnbare former, i tegnerekkefølge.
+    /// Alle synlige, definerte objekter som tegnbare former, i tegnerekkefølge. Funksjoner og
+    /// andre samplede objekter fås fra [`Construction::curves`].
     pub fn primitives(&self) -> Vec<GeoPrimitive> {
-        let mut out: Vec<GeoPrimitive> = self.objects().filter_map(primitive).collect();
+        let mut out: Vec<GeoPrimitive> = self.objects().flat_map(primitives_of).collect();
         sort(&mut out);
         out
     }

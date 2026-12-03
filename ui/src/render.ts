@@ -89,27 +89,38 @@ function text(p: Painter, color: string, size: number, content: string, [x, y]: 
   p.ctx.fillText(content, x, y);
 }
 
+/** Bred, svak strek bak et uthevet objekt. */
+function halo(p: Painter, style: Style) {
+  p.ctx.save();
+  p.ctx.globalAlpha = 0.25;
+  stroke(p, { ...style, width: style.width + 7, dash: null });
+  p.ctx.restore();
+}
+
 export function render(
   ctx: CanvasRenderingContext2D,
-  list: DrawList,
+  lists: DrawList[],
   cam: Camera,
   size: Size,
   ratio: number,
-  highlight: number | null,
+  highlight: ReadonlySet<number>,
 ) {
   ctx.clearRect(0, 0, size.width, size.height);
   const p = painter(ctx, ratio);
   const screen = (point: Vec2) => toScreen(cam, size, point);
-  for (const item of list.items) {
+  const marked = (id: number | null) => id !== null && highlight.has(id);
+  for (const item of lists.flatMap((list) => list.items)) {
     switch (item.type) {
       case "polyline":
         path(ctx, crisp(item.points.map(screen), item.style.width, p.ratio));
+        if (marked(item.object)) halo(p, item.style);
         stroke(p, item.style);
         break;
       case "polygon":
         path(ctx, item.points.map(screen));
         ctx.closePath();
         fill(p, item.style);
+        if (marked(item.object)) halo(p, item.style);
         stroke(p, item.style);
         break;
       case "circle": {
@@ -117,13 +128,14 @@ export function render(
         ctx.beginPath();
         ctx.arc(x, y, Math.abs(item.radius) * cam.scale, 0, 2 * Math.PI);
         fill(p, item.style);
+        if (marked(item.object)) halo(p, item.style);
         stroke(p, item.style);
         break;
       }
       case "point": {
         const [x, y] = screen(item.pos);
         const radius = item.style.pointSize / 2;
-        if (item.object !== null && item.object === highlight) {
+        if (marked(item.object)) {
           ctx.beginPath();
           ctx.arc(x, y, radius * 2.2, 0, 2 * Math.PI);
           fill(p, { ...item.style, fillOpacity: 0.22 });

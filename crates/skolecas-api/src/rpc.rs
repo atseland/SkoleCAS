@@ -1,0 +1,274 @@
+//! Kommandoene grensesnittet kaller, med JSON inn og ut. Tauri-appen og testserveren bruker
+//! samme tolkning, så begge kjører nøyaktig samme kode.
+
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::{CasMode, Host, ObjectPatch, ToolClick, Viewport};
+
+/// Filvelgeren brukeren får se. Uten et valg skrives det aldri noe.
+pub trait FileChooser {
+    fn open_path(&self) -> Option<PathBuf>;
+    fn save_path(&self, suggested: &str) -> Option<PathBuf>;
+}
+
+/// Kommandoene som kan vise en filvelger og derfor må kjøres med [`call_file`].
+pub const FILE_COMMANDS: [&str; 2] = ["save", "open"];
+
+pub fn lock(host: &Mutex<Host>) -> MutexGuard<'_, Host> {
+    host.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, String> {
+    serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+}
+
+fn reply(value: impl Serialize) -> Result<Value, String> {
+    serde_json::to_value(value).map_err(|e| e.to_string())
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Id {
+    id: u64,
+}
+
+#[derive(Deserialize)]
+struct Text {
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct Update {
+    id: u64,
+    patch: ObjectPatch,
+}
+
+#[derive(Deserialize)]
+struct Slide {
+    id: u64,
+    value: f64,
+    gesture: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Move {
+    id: u64,
+    x: f64,
+    y: f64,
+    units_per_px: f64,
+    gesture: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct Drag {
+    id: u64,
+    dx: f64,
+    dy: f64,
+    gesture: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct At {
+    x: f64,
+    y: f64,
+    units_per_px: f64,
+}
+
+#[derive(Deserialize)]
+struct View {
+    view: String,
+    viewport: Viewport,
+}
+
+#[derive(Deserialize)]
+struct Suggest {
+    id: u64,
+    key: String,
+    from: f64,
+    to: f64,
+}
+
+#[derive(Deserialize)]
+struct Click {
+    click: ToolClick,
+}
+
+#[derive(Deserialize)]
+struct Preview {
+    tool: String,
+    viewport: Viewport,
+    x: f64,
+    y: f64,
+}
+
+#[derive(Deserialize)]
+struct CasInput {
+    row: usize,
+    text: String,
+    mode: CasMode,
+}
+
+#[derive(Deserialize)]
+struct Row {
+    row: usize,
+}
+
+#[derive(Deserialize)]
+struct Name {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct Accept {
+    accept: bool,
+}
+
+/// Utfør en kommando uten filvelger.
+pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+    match command {
+        "eval_input" => {
+            let a: Text = arguments(args)?;
+            reply(host.session.eval_input(&a.text))
+        }
+        "update_object" => {
+            let a: Update = arguments(args)?;
+            reply(host.session.update_object(a.id, a.patch))
+        }
+        "delete_object" => reply(host.session.delete_object(arguments::<Id>(args)?.id)),
+        "duplicate_object" => reply(host.session.duplicate_object(arguments::<Id>(args)?.id)),
+        "set_slider" => {
+            let a: Slide = arguments(args)?;
+            reply(host.session.set_slider(a.id, a.value, a.gesture))
+        }
+        "move_point" => {
+            let a: Move = arguments(args)?;
+            reply(host.session.move_point(a.id, a.x, a.y, a.units_per_px, a.gesture))
+        }
+        "drag_object" => {
+            let a: Drag = arguments(args)?;
+            reply(host.session.drag_object(a.id, a.dx, a.dy, a.gesture))
+        }
+        "pick" => {
+            let a: At = arguments(args)?;
+            reply(host.session.pick(a.x, a.y, a.units_per_px))
+        }
+        "objects" => reply(host.session.objects()),
+        "draw_list" => {
+            let a: View = arguments(args)?;
+            reply(host.session.draw_list(&a.view, &a.viewport))
+        }
+        "suggestions" => reply(host.session.suggestions(arguments::<Id>(args)?.id)),
+        "apply_suggestion" => {
+            let a: Suggest = arguments(args)?;
+            reply(host.session.apply_suggestion(a.id, &a.key, a.from, a.to)?)
+        }
+        "undo" => reply(host.session.undo()),
+        "redo" => reply(host.session.redo()),
+        "tool_click" => reply(host.session.tool_click(&arguments::<Click>(args)?.click)),
+        "tool_value" => reply(host.session.tool_value(&arguments::<Text>(args)?.text)),
+        "tool_cancel" => reply(host.session.tool_cancel()),
+        "tool_preview" => {
+            let a: Preview = arguments(args)?;
+            reply(host.session.tool_preview(&a.tool, &a.viewport, a.x, a.y))
+        }
+        "cas_rows" => reply(host.session.cas_rows()),
+        "cas_eval" => {
+            let a: CasInput = arguments(args)?;
+            reply(host.session.cas_eval(a.row, &a.text, a.mode))
+        }
+        "cas_delete" => reply(host.session.cas_delete(arguments::<Row>(args)?.row)),
+        "calculate" => reply(host.session.calculate(&arguments::<Text>(args)?.text)),
+        "document_state" => reply(host.session.document_state()),
+        "set_untitled_name" => {
+            host.untitled = arguments::<Name>(args)?.name;
+            reply(())
+        }
+        "new_document" => reply(host.new_document()?),
+        "recent_files" => reply(host.recent_files()),
+        "recoverable" => reply(host.recoverable()),
+        "recover" => reply(host.recover(arguments::<Accept>(args)?.accept)?),
+        "autosave" => reply(host.autosave()?),
+        other => Err(format!("ukjent kommando «{other}»")),
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct Save {
+    /// «Lagre som»: spør om filen selv om dokumentet har en.
+    save_as: bool,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Open {
+    /// En fil fra listen over nylig brukte; uten den vises filvelgeren.
+    path: Option<String>,
+}
+
+/// Forbered lukking etter at brukeren har tatt stilling til ulagrede endringer: med `save` lagres
+/// dokumentet først, ellers forkastes sikkerhetskopien. `false` betyr at lagringen ble avbrutt og
+/// at vinduet skal bli stående.
+pub fn prepare_close(
+    host: &Mutex<Host>,
+    save: bool,
+    chooser: &dyn FileChooser,
+) -> Result<bool, String> {
+    if save {
+        Ok(call_file(host, "save", json!({}), chooser)?["done"] == true)
+    } else {
+        lock(host).discard_autosave()?;
+        Ok(true)
+    }
+}
+
+/// Utfør en filkommando. Låsen holdes ikke mens filvelgeren vises. Svaret `{"done": false}`
+/// betyr at brukeren avbrøt.
+pub fn call_file(
+    host: &Mutex<Host>,
+    command: &str,
+    args: Value,
+    chooser: &dyn FileChooser,
+) -> Result<Value, String> {
+    let done = |done: bool| Ok(json!({ "done": done }));
+    match command {
+        "save" => {
+            let a: Save = arguments(args)?;
+            let (known, suggested) = {
+                let host = lock(host);
+                (host.session.path().map(PathBuf::from), host.suggested_file_name())
+            };
+            let path = match known.filter(|_| !a.save_as) {
+                Some(path) => path,
+                None => match chooser.save_path(&suggested) {
+                    Some(path) => path,
+                    None => return done(false),
+                },
+            };
+            lock(host).save_to(path)?;
+            done(true)
+        }
+        "open" => {
+            let a: Open = arguments(args)?;
+            let path = match a.path {
+                Some(path) => lock(host)
+                    .recent_path(&path)
+                    .ok_or_else(|| "filen står ikke i listen over nylig brukte".to_owned())?,
+                None => match chooser.open_path() {
+                    Some(path) => path,
+                    None => return done(false),
+                },
+            };
+            lock(host).open(path)?;
+            done(true)
+        }
+        other => Err(format!("ukjent filkommando «{other}»")),
+    }
+}
