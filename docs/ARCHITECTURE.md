@@ -72,3 +72,30 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
 
 Orkestrator (main) fletter worktree-grener. Implementasjon skjer i worktrees av Sonnet-agenter
 (rolle `implementer`), store leseoperasjoner av Haiku (rolle `reader`). Råd fra advisor (Fable 5.2).
+
+## Omfang og bølger (fra docs/study/)
+
+**Bølge 1 (MVP, vertikalt snitt)**
+- expr: parser/AST/tekst/LaTeX + felles evaluator (`Expr → f64` med `Env`-trait).
+- cas: eksakte rasjonale tall, forenkle/expand/faktoriser, løs lineære og andregrads likninger og
+  lineære systemer, derivasjon, enkel rotfinning (numerisk fallback ligger i cas, ikke num).
+- num: adaptiv sampling med diskontinuiteter, nullpunkter/ekstremalpunkter/skjæring av grafer.
+- geo: punkt, linje, segment, stråle, sirkel, skjæring, midtpunkt, normal/parallell, polygon;
+  avhengighets-DAG, dra frie punkter, angre/gjør om.
+- doc: lagring/lasting `.skcas`.
+- api/src-tauri/ui (én integrasjonsagent): app-velger (Suite), sidebar med få ikoner, algebrapanel
+  med eksakt/desimal-veksling og automatiske glidere, grafikkvisning, verktøyliste per delapp,
+  CAS-rader med `$n`-referanser, matematisk tastatur, ulagrede-data-varsel.
+- Tilgjengelighet fra start: ARIA-roller/etiketter, full tastaturnavigasjon.
+
+**Bølge 2**: regneark, verditabell, sannsynlighet, regresjon/statistikk, egenskapsdialog, lag,
+perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrunding, vinkelenhet, språk).
+
+**Bølge 3**: 3D, eksamensmodus, implisitte kurver, integraler/grenser i CAS, kjeglesnitt.
+
+## Regler for parallelt arbeid
+
+- Hver crate-agent rører kun `crates/<sin crate>/` (inkl. egen Cargo.toml). Ingen endring i rot-
+  `workspace.dependencies` uten orkestrator.
+- Én integrasjonsagent eier `skolecas-api`, `src-tauri` og `ui/`.
+- `Cargo.lock`-konflikter løses ved å ta én side og kjøre `cargo build`.
