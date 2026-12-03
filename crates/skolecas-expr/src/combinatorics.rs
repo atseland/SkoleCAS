@@ -1,7 +1,8 @@
 //! Heltallsfunksjonene `nCr`, `nPr`, `factorial`, `gcd` og `lcm`.
 //!
-//! Dette er den eneste definisjonen: den symbolske motoren bruker den eksakt, og
-//! [`crate::eval_f64`] bruker den i flyttall.
+//! Den symbolske motoren bruker [`integer`] eksakt, og [`crate::eval_f64`] bruker den samme
+//! definisjonen i flyttall for `nCr`, `nPr`, `gcd` og `lcm`. `factorial` i flyttall går derimot
+//! gjennom [`crate::gamma`], som også gir verdier mellom de hele tallene (`0.5!`).
 //!
 //! `nCr(n, k)` og `nPr(n, k)` er definert for hele tall med `n ≥ 0`, og er `0` når `k < 0`
 //! eller `k > n`. `factorial(n)` er definert for `n ≥ 0`.
