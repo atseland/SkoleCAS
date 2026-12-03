@@ -75,10 +75,15 @@ export function watchExam(): () => void {
   };
   const dragStart = () => (dragging = true);
   const dragEnd = () => (dragging = false);
-  // I appen melder vinduet selv fra til motoren; i nettleseren gjør siden det.
-  const lost = () => report("focusLost");
-  const gained = () => report("focusGained");
-  const visibility = () => (document.hidden ? lost() : gained());
+  // I appen melder vinduet selv fra til motoren; i nettleseren gjør siden det. Fokus som flytter
+  // seg mellom elementer på siden, går også forbi vinduet og skal ikke telles.
+  const lost = (event: Event) => {
+    if (event.target === window) report("focusLost");
+  };
+  const gained = (event: Event) => {
+    if (event.target === window) report("focusGained");
+  };
+  const visibility = () => report(document.hidden ? "focusLost" : "focusGained");
   const events: [EventTarget, string, EventListener][] = [
     [document, "copy", copied],
     [document, "cut", copied],

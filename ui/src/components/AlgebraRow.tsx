@@ -120,7 +120,8 @@ export default function AlgebraRow(props: {
       onClick={(event) => {
         // Ctrl- eller Cmd-klikk merker flere objekter for felles egenskaper.
         if (event.ctrlKey || event.metaKey) toggleMark(object().id);
-        else clearMarks();
+        // Menyen på raden skal kunne brukes på alle de merkede.
+        else if (!(event.target as Element).closest(".row-actions, .menu")) clearMarks();
         props.onSelect();
       }}
       onKeyDown={keys}
@@ -142,7 +143,12 @@ export default function AlgebraRow(props: {
         <Show
           when={draft() !== undefined}
           fallback={
-            <button type="button" class="definition" title={t("row.edit")} onClick={edit}>
+            <button
+              type="button"
+              class="definition"
+              title={t("row.edit")}
+              onClick={(e) => !(e.ctrlKey || e.metaKey) && edit()}
+            >
               <Formula latex={object().latex} />
             </button>
           }
