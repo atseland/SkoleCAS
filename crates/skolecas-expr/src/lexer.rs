@@ -325,9 +325,13 @@ struct Lexer<'a> {
     src: &'a str,
     ctx: &'a ParseContext,
     out: Vec<Token>,
-    /// Fylles første gang et ord må deles.
+    /// Antall biter delt av ukjente ord, og oppslaget som lages når de blir mange.
+    splits: usize,
     known: Option<Known<'a>>,
 }
+
+/// Så mange biter letes opp navn for navn; flere enn dette lønner det seg å ordne navnene for.
+const SCANNED_SPLITS: usize = 64;
 
 /// De kjente navnene, ordnet så det lengste i starten av et ord kan slås opp.
 struct Known<'a> {
@@ -428,6 +432,17 @@ impl Lexer<'_> {
         Ok(w.end)
     }
 
+    /// Lengden på det lengste kjente navnet først i `rest`.
+    fn known_prefix(&mut self, rest: &str) -> Option<usize> {
+        let ctx = self.ctx;
+        self.splits += 1;
+        if self.splits > SCANNED_SPLITS {
+            return self.known.get_or_insert_with(|| Known::new(ctx)).longest_prefix(rest);
+        }
+        let names = ctx.names().map(String::as_str).chain(builtins::EMBEDDED.iter().copied());
+        names.filter(|n| !n.is_empty() && rest.starts_with(n)).map(str::len).max()
+    }
+
     /// Del et ukjent ord: lengste kjente navn først, ellers én bokstav (med siffer).
     fn split_word(&mut self, w: &Word, start: usize) {
         let base = w.base.as_str();
@@ -443,9 +458,7 @@ impl Lexer<'_> {
                 pos += len;
                 continue;
             }
-            let ctx = self.ctx;
-            let known = self.known.get_or_insert_with(|| Known::new(ctx)).longest_prefix(rest);
-            let len = match known {
+            let len = match self.known_prefix(rest) {
                 Some(len) => len,
                 None => take_while(rest, c.len_utf8(), |c| c.is_ascii_digit()),
             };
@@ -784,5 +797,5 @@ pub(crate) fn integer(digits: &str) -> Number {
 }
 
 pub(crate) fn lex(src: &str, ctx: &ParseContext) -> Result<Vec<Token>, ParseError> {
-    Lexer { src, ctx, out: Vec::new(), known: None }.run()
+    Lexer { src, ctx, out: Vec::new(), splits: 0, known: None }.run()
 }

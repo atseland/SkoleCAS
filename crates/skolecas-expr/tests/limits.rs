@@ -177,3 +177,20 @@ fn long_words_are_split_quickly_among_many_names() {
     assert_eq!(to_text(&parse_with("qqq", &ctx).unwrap()), "qq*q");
     quickly("langt ord", || assert!(parse_with(&"z".repeat(100_000), &ctx).is_err()));
 }
+
+// Parserens egen rekursjon i lagret tekst går helt til grensen, også uten optimalisering.
+#[test]
+fn the_deepest_stored_nesting_is_read_on_a_large_stack() {
+    let nested = |open: &str, count: usize| format!("{}x{}", open.repeat(count), ")".repeat(count));
+    std::thread::Builder::new()
+        .stack_size(32 << 20)
+        .spawn(move || {
+            for text in [nested("(", 1599), nested("-(", 750), nested("1+(", 750)] {
+                stored(&text).unwrap_or_else(|e| panic!("{}: {e}", &text[..6]));
+            }
+            assert!(stored(&nested("(", 1700)).is_err());
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
