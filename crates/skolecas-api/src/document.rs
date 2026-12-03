@@ -2,10 +2,18 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use skolecas_doc::{CasOutput, CasRow, Document, ObjectRecord, Style as DocStyle};
-use skolecas_geo::{Construction, ObjectKind, Record, SliderSpec, Style, TextRow};
+use skolecas_doc::{
+    AngleUnit, CasOutput, CasRow, Document, LabelMode, LineDash, ObjectRecord,
+    PointStyle as DocPoint, Style as DocStyle,
+};
+use skolecas_expr::to_text;
+use skolecas_geo::{
+    Construction, Dash, LabelContent, Look, ObjectKind, PointStyle, Record, SliderSpec, Style,
+    TextRow,
+};
 
 use crate::cas_rows::Row;
+use crate::settings::DocSettings;
 use crate::{CasMode, CasRowDto};
 
 /// Geometrikjernens egen del av en objektpost.
@@ -83,6 +91,66 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
         .collect()
 }
 
+// --- settings/export/exam ---
+fn doc_dash(dash: Dash) -> (LineDash, bool) {
+    match dash {
+        Dash::Auto => (LineDash::Solid, true),
+        Dash::Solid => (LineDash::Solid, false),
+        Dash::Dashed => (LineDash::Dashed, false),
+        Dash::Dotted => (LineDash::Dotted, false),
+        Dash::DashDot => (LineDash::DashDot, false),
+    }
+}
+
+fn look(object: &ObjectRecord) -> Look {
+    let s = &object.style;
+    Look {
+        dash: match s.line_dash {
+            _ if s.dash_auto => Dash::Auto,
+            LineDash::Solid => Dash::Solid,
+            LineDash::Dashed => Dash::Dashed,
+            LineDash::Dotted => Dash::Dotted,
+            LineDash::DashDot => Dash::DashDot,
+        },
+        point_style: match s.point_style {
+            DocPoint::Dot => PointStyle::Dot,
+            DocPoint::Ring => PointStyle::Ring,
+            DocPoint::Cross => PointStyle::Cross,
+            DocPoint::Square => PointStyle::Square,
+            DocPoint::Diamond => PointStyle::Diamond,
+        },
+        label_content: match s.label_mode {
+            LabelMode::Name => LabelContent::Name,
+            LabelMode::NameAndValue => LabelContent::NameAndValue,
+            LabelMode::Value => LabelContent::Value,
+            LabelMode::Caption => LabelContent::Caption,
+        },
+        caption: object.caption.clone().unwrap_or_default(),
+        // Vilkåret tolkes når alle navnene finnes, se [`restore_conditions`].
+        condition: None,
+        fixed: s.fixed,
+        unselectable: s.unselectable,
+    }
+}
+
+fn restore_conditions(c: &mut Construction, objects: &[ObjectRecord]) -> Result<(), String> {
+    for object in objects {
+        let Some(text) = &object.style.condition else { continue };
+        let broken = |e: String| format!("vilkåret til «{}» kunne ikke leses: {e}", object.name);
+        let Some(id) = c.find(&object.name) else { continue };
+        let condition = c.parse(text).map_err(|e| broken(e.message))?;
+        let mut style = c
+            .get(id)
+            .map(|o| o.style.clone())
+            .unwrap_or_else(|| Style::for_kind(skolecas_geo::ObjectKind::Number, false));
+        style.look.condition = Some(condition);
+        c.set_style(id, style).map_err(|e| broken(e.to_string()))?;
+    }
+    c.clear_history();
+    Ok(())
+}
+// --- /settings/export/exam ---
+
 fn object_record(record: Record) -> ObjectRecord {
     let tool = ToolDefinition {
         tool: record.tool,
@@ -92,6 +160,8 @@ fn object_record(record: Record) -> ObjectRecord {
         slider: record.slider,
     };
     let s = record.style;
+    let look = s.look;
+    let (line_dash, dash_auto) = doc_dash(look.dash);
     ObjectRecord {
         name: record.name,
         kind: json!(record.kind).as_str().unwrap_or_default().to_owned(),
@@ -106,9 +176,26 @@ fn object_record(record: Record) -> ObjectRecord {
             layer: s.layer,
             hidden: !s.visible,
             auxiliary: record.auxiliary,
-            ..DocStyle::default()
+            line_dash,
+            dash_auto,
+            point_style: match look.point_style {
+                PointStyle::Dot => DocPoint::Dot,
+                PointStyle::Ring => DocPoint::Ring,
+                PointStyle::Cross => DocPoint::Cross,
+                PointStyle::Square => DocPoint::Square,
+                PointStyle::Diamond => DocPoint::Diamond,
+            },
+            label_mode: match look.label_content {
+                LabelContent::Name => LabelMode::Name,
+                LabelContent::NameAndValue => LabelMode::NameAndValue,
+                LabelContent::Value => LabelMode::Value,
+                LabelContent::Caption => LabelMode::Caption,
+            },
+            condition: look.condition.as_ref().map(to_text),
+            fixed: look.fixed,
+            unselectable: look.unselectable,
         },
-        caption: None,
+        caption: Some(look.caption).filter(|c| !c.is_empty()),
     }
 }
 
@@ -167,6 +254,7 @@ fn record(object: &ObjectRecord) -> Result<Record, String> {
             label_visible: s.label_visible,
             layer: s.layer,
             exact: tool.exact,
+            look: look(object),
         },
         auxiliary: s.auxiliary,
         slider: tool.slider,
@@ -187,7 +275,10 @@ pub(crate) fn read(document: &Document) -> Result<Construction, String> {
             })
         })
         .collect();
-    let mut c = Construction::import(&records, rows).map_err(|e| e.to_string())?;
+    let settings = DocSettings::of(document);
+    let degrees = document.settings.angle_unit == AngleUnit::Degrees;
+    let mut c = Construction::import_with(&records, rows, degrees).map_err(|e| e.to_string())?;
+    settings.configure(&mut c);
     // --- probability ---
     if let Some(state) = &document.probability {
         c.set_panel_state(crate::probability::PANEL, state.to_string());
@@ -196,5 +287,7 @@ pub(crate) fn read(document: &Document) -> Result<Construction, String> {
     // --- /probability ---
     // --- sheet ---
     crate::sheet::read(document, &mut c)?;
+    // Vilkår kan vise til celler, så de kommer sist.
+    restore_conditions(&mut c, &document.objects)?;
     Ok(c)
 }

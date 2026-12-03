@@ -9,6 +9,12 @@ export const inApp = "__TAURI_INTERNALS__" in window;
 const FILE_COMMANDS = [
   "save",
   "open",
+  // --- settings/export/exam ---
+  "export_svg",
+  "export_png",
+  "export_markdown",
+  "export_csv",
+  "exam_save_log",
   // --- sheet ---
   "sheet_import_csv",
   "sheet_export_csv",
@@ -42,3 +48,15 @@ export function onHost<T>(event: "close-requested" | "menu", handler: (payload: 
   const stop = listen<T>(event, (e) => handler(e.payload)).catch(() => undefined);
   return () => void stop.then((unlisten) => unlisten?.());
 }
+
+// --- settings/export/exam ---
+/** Skaler hele grensesnittet. */
+export function setZoom(factor: number) {
+  if (inApp) void invoke("set_zoom", { factor }).catch(() => undefined);
+  else document.documentElement.style.zoom = factor === 1 ? "" : String(factor);
+}
+
+/** Vis systemets utskriftsdialog. */
+export const printPage = (): Promise<void> =>
+  inApp ? invoke<void>("print_page") : Promise.resolve(window.print());
+// --- /settings/export/exam ---

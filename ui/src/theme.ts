@@ -28,3 +28,13 @@ export function nextTheme() {
   store("theme", next);
   applyTheme();
 }
+
+// --- settings/export/exam ---
+export { THEMES };
+
+export function chooseTheme(next: Theme) {
+  setTheme(next);
+  store("theme", next);
+  applyTheme();
+}
+// --- /settings/export/exam ---

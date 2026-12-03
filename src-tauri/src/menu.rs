@@ -19,6 +19,13 @@ pub(crate) fn install(builder: Builder<Wry>) -> Builder<Wry> {
     const QUIT: &str = "quit";
     /// Hendelsen grensesnittet lytter på; innholdet er id-en til menyvalget.
     const MENU: &str = "menu";
+    // --- settings/export/exam ---
+    const EXTRA: [(&str, &str, &str); 3] = [
+        ("settings", "Innstillinger …", "CmdOrCtrl+,"),
+        ("export", "Eksporter …", "CmdOrCtrl+E"),
+        ("print", "Skriv ut …", "CmdOrCtrl+P"),
+    ];
+    // --- /settings/export/exam ---
     const FILE: [(&str, &str, &str); 4] = [
         ("new", "Ny", "CmdOrCtrl+N"),
         ("open", "Åpne …", "CmdOrCtrl+O"),
@@ -43,8 +50,14 @@ pub(crate) fn install(builder: Builder<Wry>) -> Builder<Wry> {
             )?;
             let [new, open, save, save_as] =
                 FILE.map(|(id, label, key)| MenuItem::with_id(app, id, label, true, Some(key)));
-            let file =
-                Submenu::with_items(app, "Arkiv", true, &[&new?, &open?, &save?, &save_as?])?;
+            let [settings, export, print] =
+                EXTRA.map(|(id, label, key)| MenuItem::with_id(app, id, label, true, Some(key)));
+            let file = Submenu::with_items(
+                app,
+                "Arkiv",
+                true,
+                &[&new?, &open?, &save?, &save_as?, &export?, &print?, &settings?],
+            )?;
             // Angre og gjør om står ikke her: grensesnittet tar dem selv, for hele dokumentet.
             let edit = Submenu::with_items(
                 app,
@@ -70,7 +83,7 @@ pub(crate) fn install(builder: Builder<Wry>) -> Builder<Wry> {
             Menu::with_items(app, &[&application, &file, &edit, &window])
         })
         .on_menu_event(|app, event| {
-            if let Some((id, ..)) = FILE.iter().find(|(id, ..)| event.id() == *id) {
+            if let Some((id, ..)) = FILE.iter().chain(&EXTRA).find(|(id, ..)| event.id() == *id) {
                 // Uten et grensesnitt er det ingenting å gjøre.
                 let _ = app.emit(MENU, id);
             } else if event.id() == QUIT {

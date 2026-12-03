@@ -12,7 +12,10 @@ use crate::graph;
 use crate::naming::{auto_name, is_valid_name};
 use crate::sheet::{self, SheetData};
 use crate::symbolic;
-use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, SliderSpec, Style};
+use crate::{
+    Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, Point2, SliderSpec, Style,
+    modes,
+};
 
 /// Hvor mange angresteg som tas vare på.
 const HISTORY_LIMIT: usize = 200;
@@ -56,12 +59,13 @@ impl GeoObject {
 
     /// Kan flyttes med [`Construction::drag_point`].
     pub fn is_draggable_point(&self) -> bool {
-        matches!(
-            self.definition,
-            Definition::FreePoint { .. }
-                | Definition::PointOnObject { .. }
-                | Definition::PointAtDistance { .. }
-        )
+        !self.style.look.fixed
+            && matches!(
+                self.definition,
+                Definition::FreePoint { .. }
+                    | Definition::PointOnObject { .. }
+                    | Definition::PointAtDistance { .. }
+            )
     }
 }
 
@@ -79,6 +83,8 @@ pub(crate) struct State {
     pub objects: BTreeMap<ObjectId, GeoObject>,
     pub(crate) names: BTreeMap<String, ObjectId>,
     pub(crate) rows: Vec<TextRow>,
+    /// Vinkelenheten verdiene er regnet ut med.
+    pub(crate) degrees: bool,
     /// Regnearket; se [`crate::sheet`].
     pub(crate) sheet: SheetData,
     // --- probability ---
@@ -265,6 +271,9 @@ pub struct Construction {
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
     groups: Vec<Snapshot>,
+    /// Dokumentvalg; de angres ikke.
+    pub(crate) degrees: bool,
+    pub(crate) labeling: Labeling,
 }
 
 impl Construction {
@@ -303,7 +312,13 @@ impl Construction {
 
     /// Kopi uten historikk, brukt til forhåndsvisning.
     pub(crate) fn scratch(&self) -> Construction {
-        Construction { state: self.state.clone(), next_id: self.next_id, ..Construction::default() }
+        Construction {
+            state: self.state.clone(),
+            next_id: self.next_id,
+            degrees: self.degrees,
+            labeling: self.labeling,
+            ..Construction::default()
+        }
     }
 
     // ---- Oppslag ------------------------------------------------------------------------------
@@ -483,6 +498,7 @@ impl Construction {
         let current = self.snapshot();
         self.redo.push(current);
         (self.state, self.revision) = (previous.state, previous.revision);
+        self.sync_mode();
         true
     }
 
@@ -492,6 +508,7 @@ impl Construction {
         let current = self.snapshot();
         self.undo.push(current);
         (self.state, self.revision) = (next.state, next.revision);
+        self.sync_mode();
         true
     }
 
@@ -537,6 +554,7 @@ impl Construction {
         definition: Definition,
     ) -> Result<(), GeoError> {
         let mut definition = normalize(definition);
+        let labeling = self.labeling;
         self.edit(|state| {
             if state.objects.contains_key(&id) {
                 return Err(GeoError::InvalidDefinition("id-en er allerede i bruk"));
@@ -560,7 +578,8 @@ impl Construction {
             let object = GeoObject {
                 id,
                 name: name.clone(),
-                style: Style::for_kind(analysis.kind, is_free(&definition)),
+                style: labeling
+                    .apply(analysis.kind, Style::for_kind(analysis.kind, is_free(&definition))),
                 definition,
                 kind: analysis.kind,
                 value: GeoValue::Undefined,
@@ -659,10 +678,12 @@ impl Construction {
     /// Gi objektet en ny definisjon. Avhengige objekter beholdes og regnes ut på nytt.
     pub fn redefine(&mut self, id: ObjectId, definition: Definition) -> Result<(), GeoError> {
         let mut definition = normalize(definition);
+        let labeling = self.labeling;
         self.edit(|state| {
             let old = state.get(id)?;
             let (old_kind, name) = (old.kind, old.name.clone());
-            let old_default = Style::for_kind(old.kind, is_free(&old.definition));
+            let old_default =
+                labeling.apply(old.kind, Style::for_kind(old.kind, is_free(&old.definition)));
             let analysis = analyze(state, &definition)?;
             let downstream = state.closure(&[id]);
             if analysis.parents.iter().any(|p| downstream.contains(p)) {
@@ -670,7 +691,8 @@ impl Construction {
             }
             set_function_name(definition.expr_mut(), &name);
             let object = state.get_mut(id)?;
-            let new_default = Style::for_kind(analysis.kind, is_free(&definition));
+            let new_default =
+                labeling.apply(analysis.kind, Style::for_kind(analysis.kind, is_free(&definition)));
             if object.style == old_default {
                 let visible = object.style.visible;
                 object.style = Style { visible, ..new_default };
@@ -715,6 +737,11 @@ impl Construction {
             for d in &dependents {
                 if let Some(expr) = state.get_mut(*d)?.definition.expr_mut() {
                     expression::rename_references(expr, &old, new, &[])?;
+                }
+            }
+            for object in state.objects.values_mut() {
+                if let Some(condition) = &mut object.style.look.condition {
+                    expression::rename_references(condition, &old, new, &[])?;
                 }
             }
             state.names.remove(&old);
@@ -778,6 +805,12 @@ impl Construction {
         if object.kind == ObjectKind::Point {
             return object.is_draggable_point();
         }
+        if object.kind == ObjectKind::Text {
+            return modes::movable_text(object);
+        }
+        if object.style.look.fixed {
+            return false;
+        }
         let mut movers = BTreeSet::new();
         collect_movers(&self.state, id, &mut movers) && !movers.is_empty()
     }
@@ -788,6 +821,9 @@ impl Construction {
         let target = Point2::new(x, y);
         if !target.is_finite() {
             return Err(GeoError::InvalidDefinition("tallene må være endelige"));
+        }
+        if self.state.get(id)?.style.look.fixed {
+            return Err(GeoError::NotDraggable);
         }
         self.edit(|state| {
             move_point(state, id, target)?;
@@ -809,6 +845,12 @@ impl Construction {
                 return Err(GeoError::NotDraggable);
             };
             return self.drag_point(id, p.x + dx, p.y + dy);
+        }
+        if object.kind == ObjectKind::Text {
+            return self.edit(|state| modes::move_text(state, id, dx, dy));
+        }
+        if object.style.look.fixed {
+            return Err(GeoError::NotDraggable);
         }
         let mut movers = BTreeSet::new();
         if !collect_movers(&self.state, id, &mut movers) || movers.is_empty() {
@@ -842,6 +884,9 @@ fn collect_movers(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) 
 }
 
 fn collect_point(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) -> bool {
+    if state.get(id).is_ok_and(|o| o.style.look.fixed) {
+        return false;
+    }
     match state.get(id).map(|o| &o.definition) {
         Ok(Definition::FreePoint { .. }) => {
             movers.insert(id);
@@ -950,7 +995,7 @@ pub(crate) fn parse_context<'a>(
     // --- /probability ---
     // `x` og `y` utelates: `x(A)` blir et kall når `A` er et punkt, ellers multiplikasjon.
     let hooks = expression::hook_names().filter(|n| *n != "x" && *n != "y");
-    for name in hooks.chain(command_names()).chain(CURVE) {
+    for name in hooks.chain(command_names()).chain(CURVE).chain(expression::TEXT) {
         ctx.define_function(name);
     }
     for (name, kind) in objects {

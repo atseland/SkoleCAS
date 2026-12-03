@@ -113,3 +113,26 @@ export function resetLayout() {
   setPanels([...PRESETS[app()].panels]);
   setWeights({});
 }
+
+// --- settings/export/exam ---
+/** Delappen og panelene slik de lagres med dokumentet. */
+export const layoutState = () => ({
+  app: app(),
+  perspective: perspective(),
+  panels: panels().map((id) => ({ id, size: weight(id) })),
+});
+
+export function restoreLayout(state: {
+  app: string;
+  perspective: boolean;
+  panels: { id: string; size: number }[];
+}) {
+  const next = APPS.find((a) => a === state.app);
+  const known = state.panels.filter((p) => (PANELS as readonly string[]).includes(p.id));
+  if (!next || known.length === 0) return;
+  if (next !== app()) setApp(next);
+  setPerspective(state.perspective);
+  setPanels(known.map((p) => p.id as PanelId));
+  setWeights((all) => ({ ...all, ...Object.fromEntries(known.map((p) => [p.id, p.size])) }));
+}
+// --- /settings/export/exam ---

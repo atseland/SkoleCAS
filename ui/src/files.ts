@@ -1,8 +1,11 @@
 // Dokumentkommandoene: nytt, åpne og lagre, med spørsmål om ulagrede endringer.
 import { createSignal } from "solid-js";
 import { api } from "./api";
+import { dialogCommand } from "./commands";
+import { examActive } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
+import { flushView, holdView, loadView } from "./prefs";
 import { documentState, fail, pauseAll, refresh, setNotice } from "./state";
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
@@ -10,6 +13,7 @@ export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
 
 export async function save(saveAs = false): Promise<boolean> {
   try {
+    await flushView();
     const { done } = await api.save(saveAs);
     await refresh();
     return done;
@@ -20,15 +24,17 @@ export async function save(saveAs = false): Promise<boolean> {
 }
 
 /** Kjør `action` nå, eller etter spørsmålet hvis noe ville gått tapt. */
-function replacing(action: () => Promise<unknown>) {
+export function replacing(action: () => Promise<unknown>) {
   const run = async () => {
     pauseAll();
+    holdView();
     try {
       await action();
       setTool("move");
     } catch (reason) {
       setNotice(t("open.failed", { reason: String(reason) }));
     }
+    await loadView();
     await refresh();
   };
   if (documentState().dirty) setWaiting(() => run);
@@ -36,10 +42,14 @@ function replacing(action: () => Promise<unknown>) {
 }
 
 export const newDocument = () => replacing(api.newDocument);
-export const openDocument = (path: string | null = null) => replacing(() => api.open(path));
+export const openDocument = (path: string | null = null) => {
+  if (examActive()) setNotice(t("exam.noOpen"));
+  else replacing(() => api.open(path));
+};
 
 /** Menyvalg og hurtigtaster. */
 export function fileCommand(id: string) {
+  if (dialogCommand(id)) return;
   if (id === "new") newDocument();
   else if (id === "open") openDocument();
   else if (id === "save") void save();

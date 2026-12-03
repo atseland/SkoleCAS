@@ -716,7 +716,8 @@ pub(crate) fn cas_value(mode: CasMode, expr: &Expr, c: &Construction) -> Option<
         return None;
     }
     let value = c.eval(target).ok().filter(|v| v.is_finite())?;
-    let number = skolecas_expr::parse(&decimal_text(value)).ok()?;
+    // Senere rader regner videre med full presisjon; raden selv avrunder visningen.
+    let number = skolecas_expr::parse(&crate::format::unrounded(|| decimal_text(value))).ok()?;
     Some(match name {
         Some(name) => Expr::Assign { name: name.clone(), params: None, value: Box::new(number) },
         None => number,

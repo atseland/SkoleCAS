@@ -4,11 +4,12 @@
 use skolecas_expr::{
     BinaryOp, Constant, EmptyEnv, Expr, ParseError, UnaryOp, eval_f64, parse_with, to_latex,
 };
+use skolecas_geo::{Construction, ObjectKind};
 
 use crate::cas_engine::{self, shown};
 use crate::errors::{error, geo_error};
-use crate::format::Value;
-use crate::{CalcDto, CalcResult, CasMode, Definition, ErrorDto, Session, ValueDto};
+use crate::format::{Value, rounded_expr};
+use crate::{CalcDto, CalcResult, CasMode, Definition, Definitions, ErrorDto, Session, ValueDto};
 
 /// Flest tidligere svar som kan refereres.
 const MAX_ANSWERS: usize = 100;
@@ -55,6 +56,27 @@ fn in_degrees(expr: &Expr) -> Expr {
     }
 }
 
+/// Vinkelobjektene i kalkulatorens egen enhet: tallet i grader når kalkulatoren regner i grader,
+/// ellers vinkelen i radianer. Dokumentets enhet bestemmer hvordan definisjonen leses.
+fn angle_values(definitions: &mut Definitions, c: &Construction, degrees: bool) {
+    if degrees == c.degrees() {
+        return;
+    }
+    for o in c.objects().filter(|o| o.kind == ObjectKind::Angle) {
+        if let Some(d) = definitions.get_mut(&o.name) {
+            d.value = if degrees {
+                Expr::binary(
+                    BinaryOp::Mul,
+                    d.value.clone(),
+                    Expr::binary(BinaryOp::Div, Expr::int(180), Expr::Constant(Constant::Pi)),
+                )
+            } else {
+                Expr::unary(UnaryOp::Degree, d.value.clone())
+            };
+        }
+    }
+}
+
 fn failure(e: ErrorDto, text: &str) -> CalcResult {
     CalcResult::Error {
         code: e.code,
@@ -68,6 +90,7 @@ fn failure(e: ErrorDto, text: &str) -> CalcResult {
 impl Session {
     /// Regn ut uten å lagre noe. `answers` er de tidligere svarene, eldste først.
     pub fn calculate(&self, text: &str, degrees: bool, answers: &[String]) -> CalcResult {
+        let _format = self.format_scope();
         let c = self.construction();
         let answers = &answers[answers.len().saturating_sub(MAX_ANSWERS)..];
         let mut ctx = c.parse_context();
@@ -104,6 +127,7 @@ impl Session {
         if used.contains(ANSWER) && !definitions.contains_key(ANSWER) {
             return failure(error("noAnswer", None), text);
         }
+        angle_values(&mut definitions, c, degrees);
         let input_latex = to_latex(&expr);
         let asked = if degrees { in_degrees(&expr) } else { expr };
         let cas = self.cas();
@@ -118,7 +142,7 @@ impl Session {
         let decimal: ValueDto = match number {
             Some(v) => Value::Number(v).dto(),
             None => match cas.eval_command(CasMode::Numeric, &exact, &Default::default()) {
-                Some(Ok(result)) => shown(&result),
+                Some(Ok(result)) => shown(&rounded_expr(&result)),
                 Some(Err(message)) => {
                     return failure(ErrorDto { code: "cas".to_owned(), name: None, message }, text);
                 }

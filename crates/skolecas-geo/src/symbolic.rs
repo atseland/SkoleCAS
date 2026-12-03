@@ -12,6 +12,7 @@ use skolecas_expr::{
     BinaryOp, Constant, EmptyEnv, Env, Expr, UnaryOp, eval_f64, is_builtin_function,
 };
 
+use crate::angles;
 use crate::command::is_command as is_geo_command;
 use crate::construction::{State, literal};
 use crate::expression::{self, GeoEnv};
@@ -590,7 +591,7 @@ impl Lookup for StateLookup<'_> {
             return Some(value.map_or(Binding::Unusable, Binding::Value));
         };
         let derived = object.derived.is_some();
-        Some(match (object.kind, object.effective_expr()) {
+        let binding = match (object.kind, object.effective_expr()) {
             (ObjectKind::Function, Some(Expr::Assign { params: Some(p), value, .. }))
                 if object.value.is_defined() =>
             {
@@ -607,9 +608,23 @@ impl Lookup for StateLookup<'_> {
                 Binding::Value(e.clone())
             }
             _ => match value_expr(&object.value) {
+                // Målte vinkler står for det tallet brukeren ser.
+                Some(_) if self.0.degrees && object.kind == ObjectKind::Angle => object
+                    .value
+                    .as_number()
+                    .and_then(|v| number(v.to_degrees()).ok())
+                    .map_or(Binding::Unusable, Binding::Value),
                 Some(e) => Binding::Value(e),
                 None => Binding::Unusable,
             },
+        };
+        // Motoren regner i radianer, også når definisjonene er skrevet i grader.
+        Some(match binding {
+            Binding::Function { params, body } if self.0.degrees => {
+                Binding::Function { params, body: angles::radian_form(&body) }
+            }
+            Binding::Value(e) if self.0.degrees => Binding::Value(angles::radian_form(&e)),
+            other => other,
         })
     }
 
@@ -775,7 +790,12 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, G
 pub(crate) fn derive(state: &State, definition: &Definition) -> Option<Result<Expr, String>> {
     let Definition::Expression(expr) = definition else { return None };
     let lookup = StateLookup(state);
-    contains(expr, &lookup).then(|| evaluate(expr, &lookup))
+    contains(expr, &lookup).then(|| {
+        if !state.degrees {
+            return evaluate(expr, &lookup);
+        }
+        evaluate(&angles::radian_form(expr), &lookup).map(|r| angles::degree_form(&r))
+    })
 }
 
 /// Variabelen en inntasting uten funksjonshode skal være en funksjon av, hvis svaret er en

@@ -5,11 +5,11 @@ use std::collections::BTreeMap;
 
 use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
 use skolecas_expr::{to_latex, to_text};
-use skolecas_geo::{Construction, GeoError, GeoValue, ObjectId, ObjectKind, symbolic};
+use skolecas_geo::{Construction, GeoError, GeoValue, ObjectId, ObjectKind, angles, symbolic};
 
 use crate::cas_engine::{self, shown};
 use crate::errors::{error, geo_error};
-use crate::format::Value;
+use crate::format::{self, Value};
 use crate::{Cas, CasMode, CasRowDto, CasStatus, Definition, Definitions, ErrorDto};
 
 /// En CAS-rad slik den skrives.
@@ -291,7 +291,12 @@ fn numeric(c: &Construction, expr: &Expr) -> Result<Value, ErrorDto> {
     match expr {
         Expr::Tuple(items) => Ok(Value::Tuple(all(items)?)),
         Expr::List(items) => Ok(Value::List(all(items)?)),
-        Expr::Symbol(name) if c.find(name).is_some() => {
+        // Vinkler går gjennom evaluatoren, så de får dokumentets vinkelenhet.
+        Expr::Symbol(name)
+            if c.find(name)
+                .and_then(|id| c.value(id))
+                .is_some_and(|v| !matches!(v, GeoValue::Angle(_))) =>
+        {
             let value = c.find(name).and_then(|id| c.value(id));
             Ok(value.map_or(Value::Number(f64::NAN), from_geo))
         }
@@ -315,26 +320,29 @@ fn run(
         error: None,
         result: Some(result),
     };
+    // Radene regnes i radianer; i gradmodus skrives svaret tilbake i grader.
+    let readable = |e: &Expr| if c.degrees() { angles::degree_form(e) } else { e.clone() };
+    let display = |e: &Expr| format::rounded_expr(&readable(e));
     let echo = |expr: Expr| Outcome {
-        output: Some(shown(&expr)),
+        output: Some(shown(&readable(&expr))),
         status: CasStatus::Echo,
         error: None,
         result: Some(expr),
     };
     if mode == CasMode::Keep {
-        return ok(shown(&expr), expr);
+        return ok(shown(&readable(&expr)), expr);
     }
     let expr = measured(&expr, c, definitions);
     // --- probability ---
     if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
-        return ok(shown(&result), result);
+        return ok(shown(&display(&result)), result);
     }
     // --- /probability ---
     let answer = cas
         .eval_command(mode, &expr, definitions)
         .or_else(|| (mode == CasMode::Exact).then(|| cas.simplify(&expr).map(Ok)).flatten());
     match answer {
-        Some(Ok(result)) => ok(shown(&result), result),
+        Some(Ok(result)) => ok(shown(&display(&result)), result),
         Some(Err(message)) => Outcome::engine(message),
         None if mode == CasMode::Numeric => {
             let target = match &expr {
@@ -343,9 +351,10 @@ fn run(
             };
             match numeric(c, target) {
                 Ok(value) => {
-                    let dto = value.dto();
-                    let result = skolecas_expr::parse(&dto.text).unwrap_or_else(|_| target.clone());
-                    ok(dto, result)
+                    // Senere rader regner videre med full presisjon.
+                    let full = format::unrounded(|| value.dto().text);
+                    let result = skolecas_expr::parse(&full).unwrap_or_else(|_| target.clone());
+                    ok(value.dto(), result)
                 }
                 Err(e) => Outcome::failed(e),
             }
@@ -382,7 +391,9 @@ fn compute(rows: &[Row], c: &Construction, cas: &dyn Cas) -> (Vec<CasRowDto>, Ve
         let (latex, outcome) = match parse_row(saved, row, c, &locals) {
             Ok((expr, refs)) => {
                 let latex = input_latex(&saved.input, &expr, &refs);
-                let outcome = match substitute(&expr, &results) {
+                // Før svar fra tidligere rader settes inn; de er alt på radianform.
+                let asked = if c.degrees() { angles::radian_form(&expr) } else { expr.clone() };
+                let outcome = match substitute(&asked, &results) {
                     Some(full) => run(saved.mode, full, c, cas, &definitions),
                     None => Outcome::failed(error("unknownRow", None)),
                 };
@@ -441,6 +452,7 @@ pub(crate) fn copy_outputs(
             Expr::Assign { value, .. } => value,
             other => other,
         };
+        let value = &if c.degrees() { angles::degree_form(value) } else { value.clone() };
         let copy = to_text(value);
         let atom = matches!(
             value,

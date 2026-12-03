@@ -1,0 +1,169 @@
+// Innstillingene slik grensesnittet viser dem. Motoren eier dem; her holdes en kopi, og utsnitt og
+// paneler sendes tilbake så de lagres med dokumentet.
+import { createEffect, createRoot, createSignal, on } from "solid-js";
+import type { ViewId } from "./api";
+import { setCalculatorAngle } from "./components/CalculatorPanel";
+import { language, setLanguage } from "./i18n";
+import { layoutState, restoreLayout } from "./layout";
+import { prefsApi, type AppSettings, type DocSettings, type GraphicsSettings } from "./prefsApi";
+import { fail, refresh } from "./state";
+import { chooseTheme, theme } from "./theme";
+import { setZoom } from "./transport";
+import { cameras, HOME, pending, setPending, sizes, viewportOf } from "./viewstate";
+
+const GRAPHICS: GraphicsSettings = {
+  viewport: { xmin: -10, xmax: 10, ymin: -7, ymax: 7 },
+  axesVisible: true,
+  gridVisible: true,
+  gridType: "major",
+  numbersVisible: true,
+  xLabel: "",
+  yLabel: "",
+  lockRatio: true,
+  ratio: 1,
+  background: "",
+  viewportSaved: false,
+};
+
+/** Skriftstørrelsen grensesnittet er laget for. */
+export const BASE_FONT = 14;
+
+export const [docSettings, setDocSettings] = createSignal<DocSettings>({
+  rounding: { mode: "significantFigures", digits: 10 },
+  angleUnit: "standard",
+  labeling: "automatic",
+  graphics: GRAPHICS,
+  graphics2: GRAPHICS,
+});
+export const [appSettings, setAppSettings] = createSignal<AppSettings>();
+export const [fontSize, setFontSizeSignal] = createSignal(BASE_FONT);
+
+/** Piksler per enhet loddrett delt på vannrett. */
+export function ratioOf(view: ViewId): number {
+  const graphics = docSettings()[view];
+  return graphics.lockRatio ? 1 : graphics.ratio;
+}
+
+export function setFontSize(size: number) {
+  setFontSizeSignal(size);
+  setZoom(size / BASE_FONT);
+}
+
+/** Dokumentets nummer; `undefined` til dets utsnitt er hentet. */
+let generation: number | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+function followAngle(settings: DocSettings) {
+  if (settings.angleUnit !== "standard") setCalculatorAngle(settings.angleUnit === "degrees");
+}
+
+/** Slutt å sende utsnitt, f.eks. mens dokumentet byttes ut. */
+export function holdView() {
+  clearTimeout(timer);
+  generation = undefined;
+}
+
+/** Vis dokumentet slik det ble lagret: innstillinger, paneler og utsnitt. */
+export async function loadView() {
+  holdView();
+  try {
+    const state = await prefsApi.viewState();
+    setDocSettings(state.settings);
+    followAngle(state.settings);
+    if (state.layout) restoreLayout(state.layout);
+    const next: ReturnType<typeof pending> = {};
+    for (const view of ["graphics", "graphics2"] as const) {
+      const bounds = state[view];
+      if (bounds) next[view] = bounds;
+      else cameras[view][1](HOME);
+    }
+    setPending(next);
+    generation = state.generation;
+    schedule();
+  } catch (reason) {
+    fail(reason);
+  }
+}
+
+const bounds = (view: ViewId) => {
+  const size = sizes[view][0]();
+  if (!size || size.width < 1 || size.height < 1 || pending()[view]) return null;
+  const { xmin, xmax, ymin, ymax } = viewportOf({ ...cameras[view][0](), ratio: ratioOf(view) }, size);
+  return { xmin, xmax, ymin, ymax };
+};
+
+/** Send utsnitt og paneler straks, f.eks. før lagring. */
+export async function flushView() {
+  clearTimeout(timer);
+  const sent = generation;
+  if (sent === undefined) return;
+  try {
+    const accepted = await prefsApi.setViewState({
+      generation: sent,
+      layout: layoutState(),
+      graphics: bounds("graphics"),
+      graphics2: bounds("graphics2"),
+    });
+    // Motoren har byttet innhold uten at grensesnittet har hentet det ennå.
+    if (!accepted && generation === sent) await loadView();
+  } catch (reason) {
+    fail(reason);
+  }
+}
+
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(() => void flushView(), 200);
+}
+
+createRoot(() => {
+  createEffect(() => {
+    // Alt som lagres, leses her, så en endring planlegger en ny sending.
+    layoutState();
+    bounds("graphics");
+    bounds("graphics2");
+    schedule();
+  });
+});
+
+export async function applySettings(next: DocSettings) {
+  const saved = await prefsApi.setSettings(next);
+  const turned = saved.angleUnit !== docSettings().angleUnit;
+  setDocSettings(saved);
+  if (turned) followAngle(saved);
+  await refresh();
+}
+
+export async function saveAppSettings(change: Partial<AppSettings>) {
+  const current = appSettings();
+  if (!current) return;
+  const next = { ...current, ...change };
+  setAppSettings(next);
+  setAppSettings(await prefsApi.setAppSettings(next));
+  // Et urørt dokument får nye standardvalg straks.
+  setDocSettings((await prefsApi.viewState()).settings);
+  await refresh();
+}
+
+/** Hent appens valg ved oppstart, og husk senere bytter av språk og tema. */
+export async function startPreferences() {
+  try {
+    const found = await prefsApi.appSettings();
+    setAppSettings(found);
+    if (found.language) setLanguage(found.language);
+    if (found.theme) chooseTheme(found.theme);
+    if (found.fontSize) setFontSize(found.fontSize);
+  } catch (reason) {
+    fail(reason);
+  }
+  createRoot(() => {
+    createEffect(
+      on(
+        [language, theme],
+        ([language, theme]) => void saveAppSettings({ language, theme }).catch(fail),
+        { defer: true },
+      ),
+    );
+  });
+  await loadView();
+}
