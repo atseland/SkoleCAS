@@ -11,6 +11,7 @@ import { openProperties } from "../selection";
 import { change, fail, newGesture, pause, revision } from "../state";
 import { picked } from "../tools";
 import { track } from "../transport";
+import { newest, serial } from "../queue";
 
 /** Oppsummeringen hentes først når det har vært stille så lenge, så dra og animasjon ikke belastes. */
 const SETTLE_MS = 600;
@@ -51,13 +52,13 @@ export default function A11yNavigator(props: NavigatorProps) {
   const [x, setX] = createSignal("0");
   const [y, setY] = createSignal("0");
 
-  let sequence = 0;
+  const ask = newest();
   async function load(): Promise<A11yView | undefined> {
     const viewport = props.viewport();
     if (!viewport) return undefined;
-    const mine = ++sequence;
+    const current = ask();
     const next = await a11yApi.view(props.view, viewport);
-    if (mine === sequence) {
+    if (current()) {
       setContent(next);
       props.onSummary(next.summary);
       enterNow();
@@ -97,19 +98,17 @@ export default function A11yNavigator(props: NavigatorProps) {
   const items = () => [...root.querySelectorAll<HTMLElement>("[data-a11y-object]")];
 
   /** Flyttingene gjøres i rekkefølge ut fra ferske verdier, så raske tastetrykk ikke går tapt. */
-  let queue: Promise<unknown> = Promise.resolve();
+  const moves = serial();
   const enqueue = (work: (view: A11yView) => Promise<void>) => {
-    queue = queue
-      .then(async () => {
-        const view = await load();
-        if (view) await work(view);
-        const after = await load();
-        const moved = after?.objects.find((o) => o.id === current);
-        if (moved) announce(moved.description);
-      })
-      .catch(fail);
+    void moves(async () => {
+      const view = await load();
+      if (view) await work(view);
+      const after = await load();
+      const moved = after?.objects.find((o) => o.id === chosen);
+      if (moved) announce(moved.description);
+    }).catch(fail);
   };
-  let current = 0;
+  let chosen = 0;
 
   props.register(() => {
     // Hentingen som svarer sist, viser innholdet og flytter fokus dit.
@@ -119,7 +118,7 @@ export default function A11yNavigator(props: NavigatorProps) {
   });
 
   function move(object: number, direction: [number, number, number], fine: boolean) {
-    current = object;
+    chosen = object;
     enqueue(async (view) => {
       const found = view.objects.find((o) => o.id === object);
       if (!found?.movable) return;
@@ -134,7 +133,7 @@ export default function A11yNavigator(props: NavigatorProps) {
   }
 
   function slide(object: number, to: (value: number, min: number, max: number, step: number) => number) {
-    current = object;
+    chosen = object;
     pause(object);
     enqueue(async (view) => {
       const slider = view.objects.find((o) => o.id === object)?.slider;

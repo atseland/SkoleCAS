@@ -9,6 +9,7 @@ import { errorText, t } from "./i18n";
 import { tool } from "./layout";
 import { fail, refresh } from "./state";
 import { inform } from "./toast";
+import { serial } from "./queue";
 
 /** Objektene verktøyet har valgt så langt. */
 export const [picked, setPicked] = createSignal<number[]>([]);
@@ -51,14 +52,8 @@ export function pickObject(id: number, viewport: Viewport) {
   void enqueue(async () => apply(await a11yApi.toolPick<ToolResult>(active, id, viewport))).catch(fail);
 }
 
-let queue: Promise<unknown> = Promise.resolve();
-
 /** Verktøykommandoene sendes i rekkefølge, også når de kommer tett. */
-function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  const next = queue.then(task);
-  queue = next.catch(() => undefined);
-  return next;
-}
+const enqueue = serial();
 
 export function click(send: ToolClick) {
   void enqueue(async () => apply(await api.toolClick(send))).catch(fail);

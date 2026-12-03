@@ -8,6 +8,7 @@ import { arrowNav } from "../focus";
 import { language, t } from "../i18n";
 import { change, fail } from "../state";
 import Dialog from "./Dialog";
+import { newest } from "../queue";
 
 function Contents(props: { request: HelpRequest }) {
   const [query, setQuery] = createSignal("");
@@ -16,17 +17,17 @@ function Contents(props: { request: HelpRequest }) {
   const [selected, setSelected] = createSignal(props.request.topic);
   const [details, setDetails] = createSignal<Help[]>([]);
   const [problem, setProblem] = createSignal<string>();
-  let searches = 0;
-  let lookups = 0;
+  const search = newest();
+  const lookup = newest();
   let list!: HTMLUListElement;
 
   createEffect(
     on([query, category, language], ([text, kind, lang], previous) => {
-      const mine = ++searches;
+      const current = search();
       helpApi
         .list(text, kind, lang)
         .then((found) => {
-          if (mine !== searches) return;
+          if (!current()) return;
           setItems(found);
           // Et nytt søk viser det beste treffet; ved åpning beholdes kommandoen det ble spurt om.
           if (previous || !selected()) setSelected(found[0]?.id);
@@ -40,12 +41,12 @@ function Contents(props: { request: HelpRequest }) {
 
   createEffect(
     on([selected, language], ([name, lang]) => {
-      const mine = ++lookups;
+      const current = lookup();
       setProblem(undefined);
       if (!name) return setDetails([]);
       helpApi
         .command(name, lang)
-        .then((found) => mine === lookups && setDetails(found))
+        .then((found) => current() && setDetails(found))
         .catch(fail);
     }),
   );

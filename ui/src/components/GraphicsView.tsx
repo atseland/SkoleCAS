@@ -40,6 +40,7 @@ import ToolGuide from "./ToolGuide";
 import Icon from "./Icon";
 // --- dynamics ---
 import TraceControls from "./TraceControls";
+import { coalescing } from "../queue";
 
 const MIN_SCALE = 1e-9;
 const MAX_SCALE = 1e9;
@@ -110,25 +111,17 @@ export default function GraphicsView(props: { view: ViewId }) {
   );
 
   // Gummistrikken: bare det nyeste pekerstedet spørres om.
-  let wanted: Vec2 | undefined;
-  let asking = false;
-  async function rubberBand(at: Vec2 | undefined) {
-    wanted = at;
-    if (asking) return;
-    asking = true;
-    while (wanted) {
-      const [x, y] = wanted;
-      const active = tool();
-      wanted = undefined;
-      try {
-        const next = await api.toolPreview(active, viewport(camera(), size()), x, y);
-        if (active === tool() && cursor()) setPreview(next);
-      } catch (reason) {
-        fail(reason);
-      }
+  const sketchAt = coalescing(async ([x, y]: Vec2) => {
+    const active = tool();
+    try {
+      const next = await api.toolPreview(active, viewport(camera(), size()), x, y);
+      if (active === tool() && cursor()) setPreview(next);
+    } catch (reason) {
+      fail(reason);
     }
-    asking = false;
-  }
+  });
+  /** Uten et sted spørres det ikke mer. */
+  const rubberBand = (at: Vec2 | undefined) => (at ? void sketchAt(at) : sketchAt.drop());
   // Skissen gjelder ikke lenger når verktøyet eller innholdet endres.
   createEffect(() => {
     tool();
@@ -364,7 +357,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     const world = toWorld(camera(), size(), at);
     setCursor(world);
     const previous = pointers.get(event.pointerId);
-    if (tool() !== "move") void rubberBand(world);
+    if (tool() !== "move") rubberBand(world);
     if (!previous) {
       setHover(pointAt(at));
       return;
@@ -518,7 +511,7 @@ export default function GraphicsView(props: { view: ViewId }) {
         onPointerLeave={() => {
           setCursor(undefined);
           setHover(undefined);
-          wanted = undefined;
+          rubberBand(undefined);
           setPreview(NOTHING);
         }}
         onKeyDown={keys}

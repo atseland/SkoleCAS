@@ -10,6 +10,7 @@ import { fail, pauseAll } from "../state";
 import DecimalInput from "./DecimalInput";
 import Dialog from "./Dialog";
 import { Choice } from "./SettingsPreferences";
+import { newest } from "../queue";
 
 const SIZES: [string, string][] = [
   ["480x320", "480 × 320"],
@@ -70,8 +71,8 @@ function ExportDialog(props: { onClose: () => void }) {
   const [ready, setReady] = createSignal(false);
   const [status, setStatus] = createSignal<string>();
   const [problem, setProblem] = createSignal<string>();
-  /** Øker når eksporten avbrytes, så en pågående løkke gir seg. */
-  let run = 0;
+  /** Hver ny eksport, og avbryting, gjør den forrige foreldet, så en pågående løkke gir seg. */
+  const begin = newest();
 
   const object = () => found()?.find((o) => o.id === chosen());
   /** Vinkler vises og skrives i grader. */
@@ -97,7 +98,7 @@ function ExportDialog(props: { onClose: () => void }) {
   });
 
   function cancel() {
-    run += 1;
+    begin();
     setWorking(false);
     setReady(false);
     setProgress(undefined);
@@ -105,7 +106,7 @@ function ExportDialog(props: { onClose: () => void }) {
   }
 
   onCleanup(() => {
-    run += 1;
+    begin();
     void animationApi.cancel().catch(fail);
   });
 
@@ -130,7 +131,7 @@ function ExportDialog(props: { onClose: () => void }) {
     event.preventDefault();
     const o = object();
     if (!o) return;
-    const mine = ++run;
+    const current = begin();
     const engine = (v: number) => {
       if (v === shown(o, o.from)) return o.from;
       if (v === shown(o, o.to)) return o.to;
@@ -153,13 +154,13 @@ function ExportDialog(props: { onClose: () => void }) {
         format: format(),
       });
       // Avbrutt mens eksporten startet: da skal ingen framdrift vises.
-      if (run !== mine) return;
+      if (!current()) return;
       setProgress(at);
-      while (run === mine && at.done < at.total) {
+      while (current() && at.done < at.total) {
         at = await animationApi.step();
-        if (run === mine) setProgress(at);
+        if (current()) setProgress(at);
       }
-      if (run !== mine) return;
+      if (!current()) return;
       setWorking(false);
       setReady(true);
       await save();

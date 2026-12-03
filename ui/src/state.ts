@@ -5,6 +5,7 @@ import { api, type CasRow, type DocumentState, type ObjectDto, type Slider } fro
 import { enterDocument, onNewDocument } from "./documentScope";
 import { t } from "./i18n";
 import { EngineCrashed, onEngineCrash, onHostFailure } from "./transport";
+import { coalescing } from "./queue";
 
 export const [objects, setObjects] = createSignal<ObjectDto[]>([]);
 export const [casRows, setCasRows] = createSignal<CasRow[]>([]);
@@ -29,38 +30,28 @@ export const fail = (reason: unknown) =>
       : t("engine.failed", { reason: String(reason) }),
   );
 
-let refreshing: Promise<void> | undefined;
-let stale = false;
+const reload = coalescing(async () => {
+  try {
+    const [nextObjects, nextRows, nextDocument] = await Promise.all([
+      api.objects(),
+      api.casRows(),
+      api.documentState(),
+    ]);
+    batch(() => {
+      // --- flyt --- Før innholdet vises, så ingenting fra forrige dokument treffer det.
+      enterDocument(nextDocument.generation);
+      setObjects(nextObjects);
+      setCasRows(nextRows);
+      setDocumentState(nextDocument);
+      setRevision((r) => r + 1);
+    });
+  } catch (reason) {
+    fail(reason);
+  }
+});
 
 /** Hent innholdet på nytt. Kall som kommer mens en henting pågår, slås sammen til én ny. */
-export function refresh(): Promise<void> {
-  stale = true;
-  refreshing ??= (async () => {
-    try {
-      while (stale) {
-        stale = false;
-        const [nextObjects, nextRows, nextDocument] = await Promise.all([
-          api.objects(),
-          api.casRows(),
-          api.documentState(),
-        ]);
-        batch(() => {
-          // --- flyt --- Før innholdet vises, så ingenting fra forrige dokument treffer det.
-          enterDocument(nextDocument.generation);
-          setObjects(nextObjects);
-          setCasRows(nextRows);
-          setDocumentState(nextDocument);
-          setRevision((r) => r + 1);
-        });
-      }
-    } catch (reason) {
-      fail(reason);
-    } finally {
-      refreshing = undefined;
-    }
-  })();
-  return refreshing;
-}
+export const refresh = (): Promise<void> => reload();
 
 /** Utfør en endring i motoren og vis resultatet. */
 export async function change<T>(action: Promise<T>): Promise<T | undefined> {
@@ -74,26 +65,9 @@ export async function change<T>(action: Promise<T>): Promise<T | undefined> {
   }
 }
 
-/** Sender bare den nyeste verdien når forrige kall er ferdig; til dra-bevegelser. */
-export function latest<A extends unknown[]>(send: (...args: A) => Promise<unknown>) {
-  let waiting: A | undefined;
-  let draining: Promise<void> | undefined;
-  async function drain() {
-    while (waiting) {
-      const next: A = waiting;
-      waiting = undefined;
-      await change(send(...next));
-    }
-    draining = undefined;
-  }
-  const sender = (...args: A) => {
-    waiting = args;
-    return (draining ??= drain());
-  };
-  /** Når alt som er bedt om, er sendt og vist. */
-  sender.idle = () => draining ?? Promise.resolve();
-  return sender;
-}
+/** Sender bare den nyeste verdien når forrige kall er ferdig og vist; til dra-bevegelser. */
+export const latest = <A extends unknown[]>(send: (...args: A) => Promise<unknown>) =>
+  coalescing((...args: A) => change(send(...args)));
 
 // --- ytelse ---
 /**

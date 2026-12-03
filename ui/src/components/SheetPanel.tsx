@@ -42,6 +42,7 @@ import { change, fail, redo, revision, undo } from "../state";
 import "../styles/sheet.css";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import SheetStatsDialog from "./SheetStatsDialog";
+import { newest } from "../queue";
 
 const ROW_H = 24;
 const WIDTH = 88;
@@ -133,14 +134,14 @@ export default function SheetPanel() {
   const rowList = createMemo(() => range(window_()[0], window_()[1]));
   const colList = createMemo(() => range(window_()[2], window_()[3]));
 
-  let requested = 0;
+  const ask = newest();
   createEffect(() => {
     const [row, rows, col, cols] = window_();
     revision();
-    const sequence = ++requested;
+    const current = ask();
     sheetApi
       .view(row, rows, col, cols)
-      .then((next) => sequence === requested && setView(next))
+      .then((next) => current() && setView(next))
       .catch(fail);
   });
 

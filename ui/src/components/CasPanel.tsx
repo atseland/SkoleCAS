@@ -15,6 +15,7 @@ import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines from "./ResultLines";
 import SubstituteDialog from "./CasSubstituteDialog";
+import { serial } from "../queue";
 
 const MODES: CasMode[] = [
   "exact",
@@ -43,7 +44,7 @@ export default function CasPanel() {
   const [error, setError] = createSignal<RowFailure>();
   const [substituting, setSubstituting] = createSignal<number>();
   /** Utregningene kjøres i rekkefølge, så en Enter som kommer tett ikke går tapt. */
-  let queue: Promise<unknown> = Promise.resolve();
+  const evaluations = serial();
 
   const count = () => casRows().length;
   /** Radene og den tomme raden nederst. */
@@ -88,7 +89,9 @@ export default function CasPanel() {
     if (source.trim() === "") return focusRow(row);
     const born = documentEpoch();
     // En utregning som venter i køen, skal ikke havne i et nytt dokument.
-    queue = queue.then(() => (born === documentEpoch() ? evaluate(row, source, mode, advance) : undefined));
+    void evaluations(() =>
+      born === documentEpoch() ? evaluate(row, source, mode, advance) : undefined,
+    ).catch(fail);
   }
 
   async function evaluate(row: number, source: string, mode: CasMode, advance: boolean) {

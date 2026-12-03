@@ -39,6 +39,7 @@ import { track } from "../transport";
 import A11yNavigator from "./A11yNavigator";
 import Icon from "./Icon";
 import ToolGuide from "./ToolGuide";
+import { coalescing, serial } from "../queue";
 
 const ZOOM_STEP = 1.3;
 const TURN_STEP = Math.PI / 36;
@@ -90,26 +91,16 @@ export default function SpaceView() {
   // ---- Henting av scenen ------------------------------------------------------------------------
 
   // Én forespørsel om gangen; bare det nyeste ønsket sendes.
-  let wanted: Quality | undefined;
-  let loading = false;
-  async function load(quality: Quality) {
-    wanted = quality;
-    if (loading) return;
-    loading = true;
-    while (wanted) {
-      const next: Quality = wanted;
-      wanted = undefined;
-      const at = revision();
-      try {
-        const scene = await spaceApi.scene(viewBox(orbit()), next);
-        setContent({ scene, quality: next, revision: at });
-        setFailure(undefined);
-      } catch (reason) {
-        setFailure(t("engine.failed", { reason: String(reason) }));
-      }
+  const load = coalescing(async (quality: Quality) => {
+    const at = revision();
+    try {
+      const scene = await spaceApi.scene(viewBox(orbit()), quality);
+      setContent({ scene, quality, revision: at });
+      setFailure(undefined);
+    } catch (reason) {
+      setFailure(t("engine.failed", { reason: String(reason) }));
     }
-    loading = false;
-  }
+  });
 
   // Boksen endres bare ved zoom og panorering; rotasjon trenger ingen ny scene.
   const box = createMemo(() => JSON.stringify(viewBox(orbit())));
@@ -307,7 +298,7 @@ export default function SpaceView() {
 
   // ---- Verktøy ----------------------------------------------------------------------------------
 
-  let sending: Promise<unknown> = Promise.resolve();
+  const clicking = serial();
   function useTool(object: number | null, at?: Vec2, typed?: Vec2) {
     if (needsValue()) return;
     const active = tool();
@@ -324,12 +315,10 @@ export default function SpaceView() {
       ground: inside ? ([ground[0], ground[1]] as Vec2) : null,
       unitsPerPx: view?.unitsPerPx(inside ? ground : o.center) ?? 0.01,
     };
-    sending = sending
-      .then(async () => {
-        await apply(await spaceApi.toolClick(click));
-        setClicks((n) => n + 1);
-      })
-      .catch(fail);
+    void clicking(async () => {
+      await apply(await spaceApi.toolClick(click));
+      setClicks((n) => n + 1);
+    }).catch(fail);
   }
 
   // ---- Pekere ---------------------------------------------------------------------------------

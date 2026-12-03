@@ -2,7 +2,7 @@
 import { createEffect, createMemo, createSignal, createUniqueId, For, Index, Show } from "solid-js";
 // --- flyt ---
 import { documentEpoch } from "../documentScope";
-import { serial } from "../queue";
+import { newest, serial } from "../queue";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import {
@@ -46,13 +46,13 @@ export default function ProbabilityDistribution() {
   const [inexact, setInexact] = createSignal(false);
   const ids = { error: createUniqueId(), solve: createUniqueId(), result: createUniqueId() };
   let target: HTMLInputElement | undefined;
-  let latest = 0;
+  const ask = newest();
 
   createEffect(() => {
     const current = s();
     revision();
-    const own = ++latest;
-    probabilityApi.compute(current).then((reply) => own === latest && setComputed(reply), fail);
+    const valid = ask();
+    probabilityApi.compute(current).then((reply) => valid() && setComputed(reply), fail);
   });
 
   const result = () => computed()?.result ?? undefined;

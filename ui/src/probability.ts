@@ -45,6 +45,7 @@ export type {
   Tick,
 };
 import { MODES, TESTS } from "./generated/dto";
+import { serial } from "./queue";
 export { MODES, TESTS };
 export { DISTRIBUTIONS };
 
@@ -81,7 +82,7 @@ const canonical = (value: unknown): string =>
 /** Endringer som er vist, men ikke lagret ennå (en glider som dras). */
 let previewing = false;
 let saving = 0;
-let queue: Promise<unknown> = Promise.resolve();
+const saves = serial();
 
 /** Hent innstillingene fra dokumentet, f.eks. etter angring eller åpning. */
 export async function load() {
@@ -106,18 +107,16 @@ export function commit(next: Settings) {
   previewing = false;
   setSettings(next);
   saving += 1;
-  queue = queue
-    .then(() => probabilityApi.save(next))
-    .then(
-      async (changed) => {
-        saving -= 1;
-        if (changed) await refresh();
-      },
-      (reason) => {
-        saving -= 1;
-        fail(reason);
-      },
-    );
+  void saves(async () => {
+    try {
+      const changed = await probabilityApi.save(next);
+      saving -= 1;
+      if (changed) await refresh();
+    } catch (reason) {
+      saving -= 1;
+      fail(reason);
+    }
+  });
 }
 
 /** Lagre det som vises, hvis en glider ble sluppet uten å melde fra om en endring. */
@@ -132,7 +131,7 @@ export function setParameter(s: Settings, key: string, text: string): Settings {
 }
 
 // --- flyt ---
-onPendingEdits(() => queue);
+onPendingEdits(saves.settled);
 onNewDocument(() => {
   previewing = false;
   setSettings(undefined);

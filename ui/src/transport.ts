@@ -4,6 +4,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { FILE_COMMANDS, type Command } from "./generated/contract";
 import { t } from "./i18n";
+import { serial } from "./queue";
 
 export const inApp = "__TAURI_INTERNALS__" in window;
 
@@ -41,7 +42,7 @@ if (!inApp) {
 
 /** Appen utfører kommandoene i den rekkefølgen de sendes. Testserveren tar hver forbindelse for
  * seg, så her sendes neste kommando først når den forrige er besvart. */
-let previous: Promise<unknown> = Promise.resolve();
+const posts = serial();
 // --- /e2e ---
 
 // --- skall ---
@@ -85,8 +86,8 @@ function post<T>(command: Command, args: object): Promise<T> {
   // Argumentene leses nå, ikke når køen kommer til dem.
   const body = JSON.stringify({ command, args });
   const done = track();
-  const reply = previous.then(() => send<T>(body));
-  previous = reply.catch(() => undefined).then(done);
+  const reply = posts(() => send<T>(body));
+  void reply.then(done, done);
   return reply;
 }
 

@@ -19,6 +19,7 @@ import type {
 } from "./generated/dto";
 export type { CellDto, SheetView, SheetReply, StatsReply, OneVariable, Model, Regression };
 import { MODELS } from "./generated/dto";
+import { serial } from "./queue";
 export { MODELS };
 
 export const COLS = SHEET_COLS;
@@ -131,29 +132,24 @@ export const [sheetProblem, setSheetProblem] = createSignal<string>();
 /** Området der tall med desimalkomma nettopp ble satt inn som tekst. */
 export const [commaRange, setCommaRange] = createSignal<string>();
 
-let queue: Promise<unknown> = Promise.resolve();
+const changes = serial();
 
 /** Endringer sendes i rekkefølge, så rask skriving ikke bytter om på angrestegene. */
 export function edit(send: () => Promise<SheetReply>, written?: string): Promise<unknown> {
-  queue = queue.then(async () => {
+  return changes(async () => {
     const reply = await change(send());
     if (!reply) return;
     setCommaRange(reply.error?.code === "decimalCommaCells" ? written : undefined);
     setSheetProblem(reply.error ? sheetErrorText(reply.error) : undefined);
   });
-  return queue;
 }
 
 /** Ferdig når endringene som er sendt, er utført. */
-export const settled = () => queue;
+export const settled = () => changes.settled();
 
 // --- flyt ---
 /** Kjør `send` etter det som alt står i køen, så utklipp og endringer skjer i samme rekkefølge. */
-export function inOrder<T>(send: () => Promise<T>): Promise<T> {
-  const result = queue.then(send);
-  queue = result.catch(() => undefined);
-  return result;
-}
+export const inOrder = <T>(send: () => Promise<T>): Promise<T> => changes(send);
 
 onPendingEdits(settled);
 onNewDocument(() => {
