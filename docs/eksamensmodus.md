@@ -23,7 +23,8 @@ er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
 | Tiltak | Hvordan |
 | --- | --- |
 | Nytt, tomt dokument | Motoren tømmer dokumentet og sikkerhetskopien fra før eksamen. |
-| Eksisterende filer kan ikke åpnes | Motoren avviser «Åpne» og gir en tom liste over nylig brukte filer. |
+| Eksisterende filer kan ikke åpnes | Motoren avviser «Åpne» og gir en tom liste over nylig brukte filer. Verktøyfiler (`.skverktøy`) kan ikke importeres. |
+| Verktøybiblioteket er skjult | Egne verktøy lagret før eksamen kan ikke brukes eller kopieres. Nye kan lages i dokumentet. |
 | Fullskjerm, øverst, uten minimering | Settes av appvinduet. Går vinduet ut av fullskjerm, settes det tilbake når det får fokus igjen. |
 | Lukking stoppes | Lukkeknappen og «Avslutt» i menyen gjør ingenting; forsøket loggføres. |
 | Minimering | Blir vinduet likevel minimert, hentes det fram igjen, og forsøket loggføres. |
@@ -32,7 +33,8 @@ er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
 | Omstart | Eksamensmodus lagres i appens datamappe. Avsluttes appen og startes igjen, er eksamensmodus fortsatt aktiv, og omstarten står i loggen. |
 | Ingen nettverkstrafikk fra appen | SkoleCAS bruker ikke nettet, verken i eller utenfor eksamensmodus. Se «Nettverk» under. |
 
-Du kan fortsatt lagre og eksportere arbeidet ditt under eksamen.
+Du kan fortsatt lagre og eksportere arbeidet ditt under eksamen, også animasjoner. Alt skrives bare
+dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen, forkastes.
 
 ## Nettverk
 

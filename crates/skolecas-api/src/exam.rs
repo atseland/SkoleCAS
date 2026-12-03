@@ -280,6 +280,8 @@ impl Host {
         self.exam = Exam { active: Some(record), ..Exam::default() };
         // --- custom tools --- biblioteket skjules under eksamen.
         self.sync_library();
+        // --- animation export --- en eksport fra før eksamen hører ikke med.
+        self.animation = None;
         Ok(self.exam_status())
     }
 

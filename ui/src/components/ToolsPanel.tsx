@@ -35,7 +35,9 @@ export default function ToolsPanel() {
           )}
         </For>
         {/* --- custom tools --- */}
-        <CustomToolsSection />
+        <Show when={app() === "graph" || app() === "geometry"}>
+          <CustomToolsSection />
+        </Show>
         <p class="hint">{t("tools.note")}</p>
         <p class="hint" role="status">
           {toolHint(tool())}

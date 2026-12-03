@@ -120,7 +120,7 @@ function CreateDialog(props: { onClose: () => void }) {
             <For each={dependent()} fallback={<p class="hint">{t("tools.outputs.none")}</p>}>
               {(o) => (
                 <Check
-                  label={`${o.name}: ${o.text}`}
+                  label={o.text.startsWith(o.name!) ? o.text : `${o.name}: ${o.text}`}
                   checked={outputs().includes(o.id)}
                   onChange={(on) => choose(o.id, on)}
                 />
@@ -376,9 +376,11 @@ function ManageDialog(props: { onClose: () => void }) {
           </ul>
         </Show>
         <div class="export-buttons">
-          <button type="button" onClick={() => void importInto(own.scope)}>
-            {t(`tools.import.${own.scope}`)}
-          </button>
+          <Show when={!shelves().libraryHidden}>
+            <button type="button" onClick={() => void importInto(own.scope)}>
+              {t(`tools.import.${own.scope}`)}
+            </button>
+          </Show>
           <Show when={list().length > 1}>
             <button
               type="button"

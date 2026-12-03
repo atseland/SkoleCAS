@@ -1,0 +1,253 @@
+// Egendefinerte verktøy og animasjonseksport, mot den ekte motoren. Filvelgeren er byttet ut med
+// testkommandoen `test_set_dialog_path`, så alt skrives i testens arbeidsmappe.
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { start } from "./harness.mjs";
+
+const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
+
+let t;
+
+/** Bildene i en GIF, talt ved å gå gjennom blokkene. */
+function gifFrames(bytes) {
+  const table = (packed) => (packed & 0x80 ? 3 * (2 << (packed & 7)) : 0);
+  let at = 13 + table(bytes[10]);
+  const skipBlocks = () => {
+    while (bytes[at] !== 0) at += bytes[at] + 1;
+    at += 1;
+  };
+  let frames = 0;
+  while (at < bytes.length) {
+    const block = bytes[at++];
+    if (block === 0x3b) return frames;
+    if (block === 0x21) {
+      at += 1;
+      skipBlocks();
+    } else if (block === 0x2c) {
+      at += 9 + table(bytes[at + 8]) + 1;
+      skipBlocks();
+      frames += 1;
+    } else throw new Error(`ukjent blokk ${block} ved ${at - 1}`);
+  }
+  throw new Error("GIF-filen mangler avslutningen");
+}
+
+/** Antall filer i en zip, fra slutten av katalogen. */
+function zipEntries(bytes) {
+  const end = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  return bytes.readUInt16LE(end + 10);
+}
+
+describe("Egendefinerte verktøy og animasjonseksport", () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+
+  const menu = async (item) => {
+    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    await t.page.getByRole("menuitem", { name: item, exact: true }).click();
+  };
+  const dialog = (name) => t.page.getByRole("dialog", { name });
+  const closed = (box) => box.waitFor({ state: "detached" });
+
+  async function accessible(what) {
+    const { page } = t;
+    await page.waitForTimeout(250);
+    if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ path: AXE });
+    const found = await page.evaluate(async () => {
+      const result = await window.axe.run(document.querySelector("dialog"), {
+        runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      });
+      return result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" "))}`);
+    });
+    assert.deepEqual(found, [], `axe i ${what}`);
+  }
+
+  /** `x` i den loddrette linjen objektet tegnes som. */
+  async function verticalAt(name) {
+    const { id } = await t.named(name);
+    const { items } = await t.rpc("draw_list", { view: "graphics", viewport: VIEWPORT });
+    const line = items.find((i) => i.object === id && i.type === "polyline");
+    assert.ok(line, `${name} tegnes`);
+    const xs = line.points.map((p) => p[0]);
+    assert.ok(Math.max(...xs) - Math.min(...xs) < 1e-9, `${name} er loddrett: ${xs}`);
+    return xs[0];
+  }
+  const standsAt = (name, x) =>
+    t.until(async () => Math.abs((await verticalAt(name)) - x) < 1e-6, `${name} ved x = ${x}`);
+
+  const lines = async () => (await t.objects()).filter((o) => o.kind === "line");
+
+  /** Lag verktøyet «MinNormal» av en midtnormal gjennom dialogen. */
+  async function createTool({ audit = false } = {}) {
+    await t.type("A = (0, 0)");
+    await t.type("B = (2, 0)");
+    await t.type("g = Midtnormal(A, B)");
+    await menu("Lag nytt verktøy …");
+    const box = dialog("Lag nytt verktøy");
+    await box.getByRole("checkbox", { name: /^g/ }).check();
+    // Forslaget er de frie punktene, i den rekkefølgen de ble laget.
+    await box.getByRole("checkbox", { name: "Inndata: A (punkt)", checked: true }).waitFor();
+    await box.getByRole("checkbox", { name: "Inndata: B (punkt)", checked: true }).waitFor();
+    const order = box.getByRole("list", { name: "Rekkefølgen på inndata" });
+    assert.match(await order.innerText(), /A \(punkt\)[\s\S]*B \(punkt\)/);
+    await box.getByRole("textbox", { name: "Navn (også kommandoen)" }).fill("MinNormal");
+    await box.getByRole("textbox", { name: "Hjelpetekst" }).fill("Midtnormalen til to punkter");
+    await box.getByRole("radio", { name: "Midtnormal" }).focus();
+    await t.page.keyboard.press("Space");
+    if (audit) await accessible("Lag nytt verktøy");
+    await box.getByRole("button", { name: "Lag verktøy", exact: true }).click();
+    await closed(box);
+  }
+
+  it("lager et verktøy, bruker det på nye punkter og som kommando", async () => {
+    await createTool({ audit: true });
+    await t.app("Geometri");
+    await t.tool("MinNormal");
+    const before = (await t.objects()).length;
+    await t.click(-3, -2);
+    await t.click(-1, -2);
+    await t.until(async () => (await t.objects()).length === before + 3, "to punkter og en linje");
+    const made = (await lines()).at(-1);
+    await standsAt(made.name, -2);
+    // Utdataene følger inndataene når de flyttes.
+    await t.tool("Flytt");
+    await t.drag([-1, -2], [3, -2]);
+    await standsAt(made.name, 0);
+
+    // Som kommando, med autoforslag og parameterhint.
+    await t.app("Graf");
+    await t.type("C = (-4, 1)");
+    await t.type("D = (-2, 1)");
+    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    await field.fill("");
+    await field.pressSequentially("MinNo");
+    await t.page.getByRole("option", { name: /MinNormal\(A, B\)/ }).waitFor();
+    await t.type("h = MinNormal(C, D)");
+    await standsAt("h", -3);
+    const wrong = await t.rpc("eval_input", { text: "MinNormal(C)" });
+    assert.equal(wrong.status, "error");
+
+    // Ett angresteg for hele bruken.
+    const count = (await t.objects()).length;
+    await t.rpc("undo");
+    assert.equal((await t.objects()).length, count - 1);
+  });
+
+  it("beholder verktøyet gjennom lagring, eksport, sletting og import", async () => {
+    await createTool();
+    await t.rpc("test_set_dialog_path", { name: "verktoy.skcas" });
+    await t.rpc("save", { saveAs: true });
+    await t.rpc("new_document");
+    assert.equal((await t.rpc("customtool_list")).document.length, 0);
+    await t.rpc("open", {});
+    await t.page.reload();
+    await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
+    assert.equal((await t.rpc("customtool_list")).document[0].signature, "MinNormal(A, B)");
+    await t.type("C = (2, 2)");
+    await t.type("k = MinNormal(A, C)");
+    assert.equal((await t.named("k")).error, null);
+
+    await menu("Administrer verktøy …");
+    const box = dialog("Administrer verktøy");
+    await box.getByText("MinNormal(A, B)").waitFor();
+    await accessible("Administrer verktøy");
+    await t.rpc("test_set_dialog_path", { name: "min.skverktøy" });
+    await box.getByRole("button", { name: "Eksporter verktøyet MinNormal" }).click();
+    const file = join(t.work, "min.skverktøy");
+    await t.until(() => existsSync(file), "verktøyfilen");
+    assert.equal(readFileSync(file).subarray(0, 2).toString(), "PK");
+    await box.getByRole("button", { name: "Slett verktøyet MinNormal" }).click();
+    await t.until(
+      async () => (await t.rpc("customtool_list")).document.length === 0,
+      "at verktøyet er slettet",
+    );
+    // Objektene verktøyet laget, blir stående.
+    assert.ok(await t.named("k"));
+    await box.getByRole("button", { name: "Importer til biblioteket …" }).click();
+    await box.getByText("Importerte 1 verktøy. Hoppet over 0.").waitFor();
+    await box.getByRole("button", { name: "Rediger verktøyet MinNormal" }).click();
+    await box.getByRole("textbox", { name: "Navn (også kommandoen)" }).fill("Speilakse");
+    await box.getByRole("button", { name: "Lagre endringene" }).click();
+    await box.getByText("Speilakse(A, B)").waitFor();
+    await box.getByRole("button", { name: "Lukk", exact: true }).click();
+    await closed(box);
+    // Biblioteket følger med til nye dokumenter og overlever omstart.
+    await t.rpc("test_restart");
+    assert.equal((await t.rpc("customtool_list")).library[0].name, "Speilakse");
+  });
+
+  it("gir verktøyet objekter fra objektlisten med tastaturet", async () => {
+    await createTool();
+    await t.type("C = (4, 2)");
+    await t.app("Geometri");
+    await t.tool("MinNormal");
+    await t.canvas().focus();
+    await t.page.keyboard.press("Enter");
+    await t.page.locator(".a11y-navigator.open [data-a11y-object]").first().waitFor();
+    const before = (await lines()).length;
+    const pick = async (pattern) => {
+      const item = t.page.locator(".a11y-navigator [data-a11y-object]").filter({ hasText: pattern });
+      await item.first().focus();
+      await t.page.keyboard.press("Enter");
+    };
+    await pick(/^Punkt A/);
+    await t.until(
+      async () => /Venter på mer/.test(await t.page.locator("[data-announcer]").textContent()),
+      "at første punkt er valgt",
+    );
+    await pick(/^Punkt C/);
+    await t.until(async () => (await lines()).length === before + 1, "linjen");
+  });
+
+  /** Åpne eksportdialogen og fyll ut antall bilder. */
+  async function animation(frames) {
+    await t.type("a = 1");
+    await t.type("f(x) = a x^2 - 2");
+    await menu("Eksporter animasjon …");
+    const box = dialog("Eksporter animasjon");
+    await box.getByRole("combobox", { name: "Animer" }).waitFor();
+    await box.getByRole("spinbutton", { name: "Antall bilder" }).fill(String(frames));
+    return box;
+  }
+
+  it("eksporterer en glider som GIF og som PNG-bilder", async () => {
+    const box = await animation(8);
+    await accessible("Eksporter animasjon");
+    await t.rpc("test_set_dialog_path", { name: "anim.gif" });
+    const revision = await t.rpc("document_state");
+    await box.getByRole("button", { name: "Lag animasjon" }).click();
+    await box.getByText("Lagret.").waitFor({ timeout: 120_000 });
+    const gif = readFileSync(join(t.work, "anim.gif"));
+    assert.equal(gif.subarray(0, 6).toString(), "GIF89a");
+    assert.equal(gif.readUInt16LE(6), 480);
+    assert.equal(gif.readUInt16LE(8), 320);
+    assert.equal(gifFrames(gif), 8);
+    assert.deepEqual(await t.rpc("document_state"), revision, "dokumentet er urørt");
+
+    await box.getByRole("combobox", { name: "Format" }).selectOption({ label: "PNG-bilder i zip" });
+    await t.rpc("test_set_dialog_path", { name: "bilder.zip" });
+    await box.getByRole("button", { name: "Lag animasjon" }).click();
+    const zip = join(t.work, "bilder.zip");
+    await t.until(() => existsSync(zip), "zip-filen");
+    await box.getByText("Lagret.").waitFor({ timeout: 120_000 });
+    assert.equal(zipEntries(readFileSync(zip)), 8);
+  });
+
+  it("kan avbryte en lang eksport", async () => {
+    const box = await animation(600);
+    await t.rpc("test_set_dialog_path", { name: "lang.gif" });
+    await box.getByRole("button", { name: "Lag animasjon" }).click();
+    await box.getByRole("progressbar").waitFor();
+    await box.getByRole("button", { name: "Avbryt eksporten" }).click();
+    await box.getByRole("progressbar").waitFor({ state: "detached" });
+    await box.getByRole("button", { name: "Lag animasjon", disabled: false }).waitFor();
+    await assert.rejects(t.rpc("anim_step"), /ingen eksport/);
+    assert.ok(!existsSync(join(t.work, "lang.gif")));
+  });
+});

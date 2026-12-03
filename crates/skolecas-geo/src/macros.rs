@@ -500,7 +500,10 @@ impl Construction {
         let made = scratch.apply_tool(&tool, inputs, None)?;
         let originals = tool.outputs().filter_map(|s| self.find(&s.name));
         let same = originals.zip(&made).all(|(old, new)| {
-            format!("{:?}", self.value(old)) == format!("{:?}", scratch.value(*new))
+            // Punktene i et geometrisk sted avhenger av hvor lang tid samplingen får, og en tekst
+            // viser til hjelpeobjektene med de nye navnene.
+            self.get(old).is_some_and(|o| matches!(o.kind, ObjectKind::Locus | ObjectKind::Text))
+                || format!("{:?}", self.value(old)) == format!("{:?}", scratch.value(*new))
         });
         if !same {
             return fail("verktøyet gir ikke det samme som konstruksjonen");
@@ -939,6 +942,31 @@ mod tests {
         let p = id(&c, "A");
         assert_eq!(session.click(&mut c, Click::on(p, 0.0, 0.0)).unwrap(), ToolOutcome::Pending);
         assert_eq!(session.click(&mut c, Click::on(p, 0.0, 0.0)).unwrap(), ToolOutcome::Ignored);
+    }
+
+    #[test]
+    fn loci_polygons_and_texts_can_be_outputs() {
+        let c = construction(&[
+            "O = (0, 0)",
+            "A = (2, 0)",
+            "k = Sirkel(O, A)",
+            "P = PunktPå(k, 1)",
+            "M = Midtpunkt(P, A)",
+            "s = GeometriskSted(M, P)",
+            "p = RegulærMangekant(O, A, 5)",
+            "N = Midtpunkt(O, A)",
+            r#"t = "Midt: %N""#,
+        ]);
+        let outputs = [id(&c, "s"), id(&c, "p"), id(&c, "t")];
+        let inputs = [id(&c, "O"), id(&c, "A")];
+        let tool = c.capture_tool(&inputs, &outputs).unwrap();
+        let mut other = construction(&["B = (1, 1)", "C = (5, 1)"]);
+        let args = [id(&other, "B"), id(&other, "C")];
+        let made = other.apply_tool(&tool, &args, None).unwrap();
+        let kinds: Vec<_> = made.iter().map(|m| other.get(*m).unwrap().kind).collect();
+        assert_eq!(kinds, [ObjectKind::Locus, ObjectKind::Polygon, ObjectKind::Text]);
+        let again = reload(&other);
+        assert_eq!(again.len(), other.len());
     }
 
     #[test]
