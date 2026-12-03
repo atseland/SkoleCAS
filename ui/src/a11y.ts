@@ -7,7 +7,7 @@ import { inMotion } from "./calm";
 import { OBJECT_PALETTE } from "./generated/contract";
 import { language, t } from "./i18n";
 import { patterns, setPatterns } from "./choices";
-import { call, track } from "./transport";
+import { call, logError, track } from "./transport";
 import type { A11yObject, A11yView } from "./generated/dto";
 export type { A11yObject, A11yView };
 
@@ -57,8 +57,14 @@ export async function announceObjects(lead: string, ids: number[]) {
     announce(`${lead} ${described.join(". ")}.${more}`);
   } catch (reason) {
     // Handlingen er utført; bare opplesningen uteble, så det logges uten å avbryte brukeren.
-    console.warn("Kunne ikke beskrive objektene:", reason);
+    warned("Kunne ikke beskrive objektene:", reason);
   }
+}
+
+/** Noe som ikke er verdt å avbryte brukeren for: loggfør det. */
+function warned(what: string, reason: unknown) {
+  console.warn(what, reason);
+  logError(`${what} ${String(reason)}`);
 }
 
 // ---------------------------------------------------------------- opplest matematikk
@@ -86,7 +92,7 @@ async function flush() {
     });
   } catch (reason) {
     // Formelen har fortsatt MathML.
-    console.warn("Kunne ikke lage opplest matematikk:", reason);
+    warned("Kunne ikke lage opplest matematikk:", reason);
   }
 }
 
@@ -127,7 +133,7 @@ export const speak = async (text: string) => {
   try {
     return (await a11yApi.speech([text]))[0];
   } catch (reason) {
-    console.warn("Kunne ikke lage opplest matematikk:", reason);
+    warned("Kunne ikke lage opplest matematikk:", reason);
     return text;
   }
 };

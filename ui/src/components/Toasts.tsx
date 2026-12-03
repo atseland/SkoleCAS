@@ -1,8 +1,7 @@
 // Meldingene: feil som blir stående til de lukkes, og beskjeder som forsvinner av seg selv.
-import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
-import { notice, setNotice } from "../state";
-import { duration, setToast, toast } from "../toast";
+import { dismissNotice, duration, notices, setToast, toast } from "../toast";
 import Icon from "./Icon";
 
 function Close(props: { onClose: () => void }) {
@@ -35,12 +34,14 @@ export default function Toasts() {
 
   return (
     <div class="toasts">
-      <Show when={notice()}>
-        <div class="toast error-toast" role="alert">
-          <span>{notice()}</span>
-          <Close onClose={() => setNotice(undefined)} />
-        </div>
-      </Show>
+      <For each={notices()}>
+        {(text) => (
+          <div class="toast error-toast" role="alert">
+            <span>{text}</span>
+            <Close onClose={() => dismissNotice(text)} />
+          </div>
+        )}
+      </For>
       {/* Området finnes hele tiden, så skjermleseren får med seg det nye innholdet. */}
       <div role="status">
         <Show when={toast()}>

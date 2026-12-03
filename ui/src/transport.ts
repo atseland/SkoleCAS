@@ -121,6 +121,13 @@ export function onHost<T>(event: "close-requested" | "menu", handler: (payload: 
   return () => void stop.then((unlisten) => unlisten?.());
 }
 
+/** Skriv en feil til skallets logg (stderr). I nettleseren finnes ingen. */
+export function logError(reason: unknown) {
+  if (!inApp) return;
+  const text = reason instanceof Error ? `${reason.message}\n${reason.stack ?? ""}` : String(reason);
+  void invoke("log_frontend_error", { text }).catch(() => undefined);
+}
+
 // --- settings/export/exam ---
 /** Skaler hele grensesnittet. */
 export function setZoom(factor: number) {

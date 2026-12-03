@@ -4,7 +4,8 @@ import { reducedMotion } from "./a11y";
 import { api, type CasRow, type DocumentState, type ObjectDto, type Slider } from "./api";
 import { enterDocument, onNewDocument } from "./documentScope";
 import { t } from "./i18n";
-import { EngineCrashed, onEngineCrash, onHostFailure, track } from "./transport";
+import { EngineCrashed, logError, onEngineCrash, onHostFailure, track } from "./transport";
+import { warnUser } from "./toast";
 import { coalescing } from "./queue";
 import { inMotion, setAnimating, setDragging } from "./calm";
 import type { Shelves } from "./customToolsApi";
@@ -22,15 +23,15 @@ export const [documentState, setDocumentState] = createSignal<DocumentState>({
 });
 /** Øker hver gang innholdet kan ha endret seg. */
 export const [revision, setRevision] = createSignal(0);
-/** Melding om noe som gikk galt, vist øverst. */
-export const [notice, setNotice] = createSignal<string>();
-
-export const fail = (reason: unknown) =>
-  setNotice(
+/** Meld fra om noe som gikk galt, og loggfør det. */
+export function fail(reason: unknown) {
+  logError(reason);
+  warnUser(
     reason instanceof EngineCrashed
       ? String(reason)
       : t("engine.failed", { reason: String(reason) }),
   );
+}
 
 // --- custom tools --- Verktøyene brukeren har laget kommer med øyeblikksbildet.
 export const [shelves, setShelves] = createSignal<Shelves>({
@@ -251,7 +252,7 @@ let recovered = 0;
 // hentingen eller tegningen på samme måte, skal det ikke gå i ring.
 onEngineCrash(() => {
   pauseAll();
-  setNotice(t("engine.crashed"));
+  warnUser(t("engine.crashed"));
   if (Date.now() - recovered < RECOVER_MS) return;
   recovered = Date.now();
   void refresh();

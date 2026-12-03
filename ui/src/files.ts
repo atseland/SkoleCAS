@@ -8,7 +8,9 @@ import { examActive } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
-import { documentState, fail, pauseAll, refresh, setNotice } from "./state";
+import { documentState, fail, pauseAll, refresh } from "./state";
+import { warnUser } from "./toast";
+import { logError } from "./transport";
 import { inform } from "./toast";
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
@@ -23,7 +25,8 @@ export async function save(saveAs = false): Promise<boolean> {
     if (done) inform(t("filemenu.saved", { name: documentState().name ?? "" }));
     return done;
   } catch (reason) {
-    setNotice(t("save.failed", { reason: String(reason) }));
+    logError(reason);
+    warnUser(t("save.failed", { reason: String(reason) }));
     return false;
   }
 }
@@ -39,7 +42,8 @@ export function replacing(action: () => Promise<unknown>) {
       await action();
       setTool("move");
     } catch (reason) {
-      setNotice(t("open.failed", { reason: String(reason) }));
+      logError(reason);
+    warnUser(t("open.failed", { reason: String(reason) }));
     }
     await loadView();
     await refresh();

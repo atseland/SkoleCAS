@@ -19,7 +19,8 @@ export { language, type Language };
 export const setLanguage = rememberLanguage;
 
 export function t(key: Key, params: Record<string, string | number> = {}): string {
-  return DICTIONARIES[language()][key].replace(/\{(\w+)\}/g, (all, name) =>
+  // En ukjent nøkkel, f.eks. satt sammen av en kode fra motoren, vises som den er.
+  return (DICTIONARIES[language()][key] ?? key).replace(/\{(\w+)\}/g, (all, name) =>
     name in params ? String(params[name]) : all,
   );
 }
