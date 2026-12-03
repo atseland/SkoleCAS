@@ -52,6 +52,14 @@ impl Ticks {
     }
 }
 
+// --- a11y ---
+/// Avstanden mellom hovedrutelinjene, vannrett og loddrett.
+pub(crate) fn spacing(vp: &Viewport) -> [f64; 2] {
+    [(vp.xmin, vp.xmax, vp.width_px), (vp.ymin, vp.ymax, vp.height_px)]
+        .map(|(min, max, px)| Ticks::new(min, max, px).map_or(1.0, |t| t.step))
+}
+// --- /a11y ---
+
 /// Tallmerke med så mange desimaler som steget krever.
 fn label(value: f64, step: f64) -> String {
     if value == 0.0 {
