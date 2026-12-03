@@ -43,9 +43,6 @@ mod simplify;
 mod solve;
 mod taylor;
 mod upoly;
-// --- midlertidig: gammel mot ny ---
-#[cfg(test)]
-mod oracle_old;
 mod verify;
 
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};

@@ -126,3 +126,95 @@ impl Elimination for Symbolic {
 pub(crate) fn reduce_symbolic(rows: &mut [Vec<Node>], columns: usize) -> Result<Vec<usize>> {
     gauss_jordan(rows, columns, &mut Symbolic)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arith;
+
+    struct Rng(u64);
+
+    impl Rng {
+        fn below(&mut self, n: u64) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0 % n
+        }
+
+        fn fraction(&mut self) -> BigRational {
+            arith::int(self.below(7) as i64 - 3) / arith::int(1 + self.below(3) as i64)
+        }
+    }
+
+    /// Determinanten ved utvikling etter første rad: uavhengig av eliminasjonen.
+    fn determinant(m: &Rationals) -> BigRational {
+        let Some(first) = m.first() else { return BigRational::one() };
+        first.iter().enumerate().fold(BigRational::zero(), |sum, (j, x)| {
+            let minor: Rationals = m[1..]
+                .iter()
+                .map(|r| {
+                    r.iter().enumerate().filter(|(k, _)| *k != j).map(|(_, v)| v.clone()).collect()
+                })
+                .collect();
+            let term = x * determinant(&minor);
+            if j % 2 == 0 { sum + term } else { sum - term }
+        })
+    }
+
+    #[test]
+    fn square_systems_against_determinants() {
+        let mut rng = Rng(5);
+        let (mut regular, mut singular) = (0, 0);
+        for _ in 0..1500 {
+            let n = 1 + rng.below(4) as usize;
+            let mut a: Rationals =
+                (0..n).map(|_| (0..n).map(|_| rng.fraction()).collect()).collect();
+            if n > 1 && rng.below(4) == 0 {
+                a[n - 1] = a[0].iter().map(|x| x * arith::int(-2)).collect();
+            }
+            let b: Vec<BigRational> = (0..n).map(|_| rng.fraction()).collect();
+            let augmented: Rationals =
+                a.iter().zip(&b).map(|(r, b)| r.iter().chain([b]).cloned().collect()).collect();
+            let det = determinant(&a);
+            let (_, pivots, factor) = reduce(a.clone(), n).unwrap();
+            assert_eq!(if pivots.len() == n { factor } else { BigRational::zero() }, det);
+            match solve_square(augmented).unwrap() {
+                Some(x) => {
+                    regular += 1;
+                    assert!(!det.is_zero());
+                    for (row, b) in a.iter().zip(&b) {
+                        let sum =
+                            row.iter().zip(&x).fold(BigRational::zero(), |s, (a, x)| s + a * x);
+                        assert_eq!(sum, *b);
+                    }
+                }
+                None => {
+                    singular += 1;
+                    assert!(det.is_zero());
+                }
+            }
+        }
+        assert!(regular > 500 && singular > 100, "{regular} {singular}");
+    }
+
+    #[test]
+    fn echelon_form_is_reduced() {
+        let mut rng = Rng(9);
+        for _ in 0..500 {
+            let (h, w) = (1 + rng.below(4) as usize, 1 + rng.below(5) as usize);
+            let m: Rationals = (0..h).map(|_| (0..w).map(|_| rng.fraction()).collect()).collect();
+            let (reduced, pivots, _) = reduce(m, w).unwrap();
+            for (row, &column) in pivots.iter().enumerate() {
+                for (i, r) in reduced.iter().enumerate() {
+                    assert_eq!(
+                        r[column],
+                        if i == row { BigRational::one() } else { BigRational::zero() }
+                    );
+                }
+                assert!(reduced[row][..column].iter().all(Zero::is_zero));
+            }
+            assert!(reduced[pivots.len()..].iter().flatten().all(Zero::is_zero));
+        }
+    }
+}

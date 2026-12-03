@@ -98,3 +98,36 @@ pub fn solve_dense(mut rows: Vec<Vec<f64>>) -> Option<Vec<f64>> {
     let Ok(pivots) = gauss_jordan(&mut rows, n, &mut Float);
     (pivots.len() == n).then(|| (0..n).map(|i| rows[i][n] / rows[i][i]).collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dense_systems_are_solved() {
+        let mut state = 1_u64;
+        let mut next = || {
+            state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            ((state >> 33) % 2001) as f64 / 100.0 - 10.0
+        };
+        for n in 1..=5 {
+            for _ in 0..300 {
+                let rows: Vec<Vec<f64>> =
+                    (0..n).map(|_| (0..=n).map(|_| next()).collect()).collect();
+                let Some(x) = solve_dense(rows.clone()) else { continue };
+                for row in &rows {
+                    let sum: f64 = row.iter().zip(&x).map(|(a, x)| a * x).sum();
+                    let size: f64 = row.iter().zip(&x).map(|(a, x)| (a * x).abs()).sum();
+                    assert!((sum - row[n]).abs() <= 1e-7 * size.max(1.0), "{rows:?} {x:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn singular_systems_are_refused() {
+        assert_eq!(solve_dense(vec![vec![1.0, 2.0, 3.0], vec![2.0, 4.0, 6.0]]), None);
+        assert_eq!(solve_dense(vec![vec![0.0, 1.0]]), None);
+        assert_eq!(solve_dense(vec![vec![2.0, 1.0]]), Some(vec![0.5]));
+    }
+}
