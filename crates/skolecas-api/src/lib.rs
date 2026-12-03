@@ -38,6 +38,9 @@ pub mod hypothesis;
 pub mod probability;
 // --- /probability ---
 mod object;
+// --- ytelse ---
+mod perf;
+// --- /ytelse ---
 pub mod rpc;
 mod seams;
 mod session;

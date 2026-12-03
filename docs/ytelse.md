@@ -1,0 +1,121 @@
+# Ytelse
+
+Mål: ett steg under draing eller med en glider (endring + omregning + tegneliste for et utsnitt på
+1200×800) skal holde seg innenfor **16 ms** i motoren.
+
+## Slik måler du
+
+```sh
+cargo run --release -p skolecas-api --example bench_interaktiv            # alle scenariene
+cargo run --release -p skolecas-api --example bench_interaktiv a c        # utvalgte (a–f)
+cargo run --release -p skolecas-api --example bench_dokument              # oppstart, stor fil, minne
+```
+
+Målingene går gjennom `rpc::call`, samme kommandotolk som appen, og regner med serialisering til
+JSON og oppdatering av vindustittelen. Hver bevegelse har 120 steg med nye verdier, og kjøres så
+en gang til over de samme verdiene. Det rapporteres median, p95 og maks:
+
+- **motorsteg**: endringen og tegnelisten (scenen i 3D, utsnittet i regnearket);
+- **hele UI-runden**: i tillegg `objects`, `cas_rows` og `document_state`, som grensesnittet henter
+  etter hver endring;
+- **slipp**: `end_gesture` med ny henting, der utsatte utregninger gjøres.
+
+| Scenario | Innhold |
+|---|---|
+| a | glider `a`: `f(x)=a x^3-3x`, `Deriver`, `Integral(f,0,a)`, `Løs(f(x)=a)`, `Nullpunkt`, tangent |
+| b | draing av fritt punkt i en konstruksjon med 196 objekter |
+| c | 10 000 celler som bygger på en glider |
+| d | 3D-flate med glider, grov kvalitet |
+| e | tillegg: tunge symbolske kommandoer (`NLøs`, `Integral(sin(x^2),0,a)`, femtegradslikning, fjerdederivert, `Ekstremalpunkt` …) |
+| f | tillegg: glider ved siden av 4 implisitte kurver og 12 grafer som ikke avhenger av den |
+
+Merk: tidene er veggklokke. Sammenlign bare tall tatt på samme maskin, annenhver gang gammel og ny
+utgave.
+
+## Resultater (3. desember 2026)
+
+«Før» er motoren slik den var i `93583bf` (målt med målefilene i `79d7593`). Maskinen hadde høy
+last fra andre prosesser (lastsnitt 50–70) under målingen, så tallene er høyere enn på en ledig
+maskin. Før og etter ble kjørt annenhver gang, og tabellen viser medianen over fem kjøringer
+(tre for stor fil).
+
+### Bildebudsjettet (motorsteg, ms)
+
+| Scenario | Før: median / p95 / maks | Etter: median / p95 / maks | Slipp etter |
+|---|---|---|---|
+| a, nye verdier | 2,1 / 2,3 / 2,6 | 1,4 / 1,7 / 2,0 | 0,2 |
+| a, verdiene sett før | 2,1 / 5,3 / 14,0 | 1,1 / 1,2 / 2,2 | 0,2 |
+| b, punkt alt bygger på | 0,3 / 0,4 / 0,5 | 0,3 / 0,3 / 0,6 | 0,7 |
+| b, punkt i én gruppe | 0,3 / 0,3 / 0,5 | 0,2 / 0,3 / 0,4 | 0,7 |
+| c, nye verdier | 8,7 / 20,9 / 30,3 | 3,7 / 7,8 / 17,1 | 0,7 |
+| c, verdiene sett før | 9,7 / 22,8 / 34,7 | 4,1 / 12,3 / 25,6 | 0,6 |
+| d, nye verdier | 1,6 / 1,9 / 2,3 | 1,6 / 1,8 / 2,2 | 1,8 |
+| d, verdiene sett før | 1,6 / 2,0 / 8,4 | 1,6 / 2,6 / 9,8 | 1,9 |
+| e, nye verdier | 58 / 191 / 294 | 4,1 / **20** / 33 | 87 |
+| e, verdiene sett før | 59 / 206 / 304 | 4,7 / **26** / 38 | 0,5 |
+| f, nye verdier | 111 / 125 / 138 | 2,2 / 3,7 / 81 (første tegning) | 1,2 |
+| f, verdiene sett før | 111 / 127 / 142 | 2,3 / 7,5 / 20 | 1,2 |
+
+Scenario a–d lå innenfor budsjettet i median også før; c var over i p95. I c, d og a er enkelte
+maksverdier preget av lasten på maskinen.
+
+### Oppstart, stor fil og minne (5000 objekter og 10 000 celler)
+
+| Måling | Før | Etter |
+|---|---|---|
+| `Host::new` og første skjerm av tomt dokument | under 1 ms | under 1 ms |
+| åpne `.skcas` (112 KiB) | 18,0 s (11,6 s ved lavere last) | 49 ms |
+| toppforbruk av minne under åpning | 900 MiB | 28 MiB |
+| første skjerm etter åpning | 37 ms | 26 ms |
+| angreloggen etter 200 steg (punktflytting og celleendring) | 1563 MiB | 33 MiB |
+| angreloggen etter 100 glidertrekk der 9000 celler endres | 1146 MiB | 52 MiB (ca. 0,5 MiB per steg) |
+| angre / gjøre om 200 steg | 225 / 205 ms | 0,4 / 0,1 ms |
+
+| Steg i den store filen (ms, median / p95) | Motorsteg før | Motorsteg etter | UI-runde før (median) | UI-runde etter |
+|---|---|---|---|---|
+| flytte ett punkt | 11,3 / 23,5 | 5,2 / 14,8 | 39 | 29 |
+| skrive én celle | 8,1 / 19,8 | 1,5 / 3,7 | 33 | 25 |
+| draing av ett punkt | 10,1 / 20,5 | 5,3 / 17,0 | 38 | 31 |
+| glidertrekk der 9000 celler endres | 14,7 / 29,7 | 6,2 / 17,0 | 43 | 32 |
+
+## Hva som er gjort
+
+- **Omregning**: bare objektene som bygger på det endrede, sorteres og regnes ut (det var allerede
+  slik for utregningen; sorteringen gikk gjennom hele konstruksjonen).
+- **Delt tilstand**: objektene ligger bak `Arc`, og et objekt kopieres først når det endres.
+  Regnearket deler celleinnhold og avhengighetsgraf mellom kopier.
+- **Angreloggen**: et steg deler uendrede objekter med nabostegene, og regnearket lagres som en lapp
+  (`SheetPatch`) med endrede celler; for celler der bare verdien er ny, bare verdien.
+- **Lasting**: ingen angrelogg eller tilbakerulling per objekt, og navnekonteksten kopieres ikke
+  lenger for hver tolkning og hver formel (`ParseContext::over`).
+- **Symbolske svar** huskes med nøkkel av definisjonen og alt motoren kan slå opp
+  (`skolecas-geo/src/memo.rs`).
+- **Utsettelse**: under en interaktiv bevegelse får symbolske utregninger 4 ms per steg. Det som
+  ikke får plass, beholder forrige svar, merkes `pending` (dempet i algebrafeltet) og regnes ut når
+  grensesnittet sender `end_gesture`. En animasjon slippes ikke av seg selv, så den sender
+  `refresh_pending` en gang i sekundet. Reglene er på i `Host` (appen og testserveren) og av i
+  `Session::new`.
+- **Grafsøk**: punktene `Nullpunkt`/`Ekstremalpunkt`/skjæring på samme graf deler ett numerisk søk
+  per omregning.
+- **Tegnecache**: punktene i grafer, kurver og ulikheter regnes bare ut på nytt når utsnittet eller
+  noe de leser er endret (`skolecas-api/src/perf.rs`).
+- **Kø i skallet**: ligger motoren etter, hoppes en eldre `set_slider`, `move_point`, `drag_object`,
+  `space_move_point` eller `move_slider` over når en nyere for samme objekt og bevegelse venter; den
+  får samme svar. Andre endringer krysses aldri (`src-tauri/src/coalesce.rs`). Grensesnittet sender
+  allerede høyst ett slikt kall av gangen per kontroll, så dette er en sikring.
+
+## Det som gjenstår
+
+- Scenario e er godt innenfor budsjettet i median, men p95 (20–26 ms under høy last) er over. Det
+  som ikke kan utsettes (numeriske grafsøk og sampling av kurver som faktisk endres), koster
+  fortsatt tid, og slippet koster det de utsatte utregningene koster (opptil 87 ms her).
+- Første tegning av tunge implisitte kurver (og hver endring av utsnittet) koster som før.
+- I en fil med 5000 objekter er motorsteget godt innenfor, men hele UI-runden er over 16 ms:
+  `objects` svarer med 1,5 MB for hver endring. Det krever at grensesnittet bare henter endrede
+  objekter.
+- CAS-radene regnes ut ved hver henting og utsettes ikke.
+- Tegnelisten sendes fortsatt som JSON. Den kostet lite nok i målingene til at et eget format ikke
+  er innført.
+- Angreloggen deler uendrede objekter, men endres tusenvis av objekter i hvert steg, tar hvert
+  steg vare på alle de gamle utgavene.
+- Verste fall for regnearket (9000 celler endret i hvert av 200 steg) vil gi rundt 100 MiB.

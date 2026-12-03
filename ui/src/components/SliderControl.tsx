@@ -1,7 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { api, type ObjectDto, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
-import { change, latest, newGesture, pause, play, playing } from "../state";
+import { change, latest, newGesture, pause, play, playing, release } from "../state";
 import Icon from "./Icon";
 
 const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Key }[] = [
@@ -58,7 +58,10 @@ export default function SliderControl(props: { object: ObjectDto }) {
           value={slider().value}
           onInput={(e) => move(e.currentTarget.valueAsNumber)}
           // Slippes glideren eller tasten, er bevegelsen over og neste får eget angresteg.
-          onChange={() => (gesture = undefined)}
+          onChange={() => {
+            if (gesture !== undefined) void release(send, gesture);
+            gesture = undefined;
+          }}
         />
         <button
           type="button"

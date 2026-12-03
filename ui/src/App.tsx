@@ -16,6 +16,9 @@ import "./styles/settings.css";
 import CommandHelpDialog from "./components/CommandHelpDialog";
 import CompletionLayer from "./components/CompletionLayer";
 // --- /help ---
+// --- ytelse ---
+import "./styles/ytelse.css";
+// --- /ytelse ---
 import Header from "./components/Header";
 import Icon from "./components/Icon";
 import MathKeyboard from "./components/MathKeyboard";

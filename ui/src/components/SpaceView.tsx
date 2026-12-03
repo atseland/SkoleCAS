@@ -25,6 +25,7 @@ import {
   fail,
   latest,
   newGesture,
+  release,
   objects,
   pauseAll,
   redo,
@@ -336,6 +337,7 @@ export default function SpaceView() {
     pointers.set(event.pointerId, at);
     setSpinning(false);
     if (pointers.size > 1) {
+      if (drag?.type === "point") void release(move, drag.gesture);
       drag = undefined;
       return;
     }
@@ -395,6 +397,7 @@ export default function SpaceView() {
 
   function pointerEnd(event: PointerEvent) {
     pointers.delete(event.pointerId);
+    if (drag?.type === "point") void release(move, drag.gesture);
     drag = undefined;
   }
 
@@ -419,7 +422,9 @@ export default function SpaceView() {
     const units = view.unitsPerPx(point.pos);
     const step = 10 * units;
     const next = point.pos.map((p, i) => p + delta[i] * step) as Vec3;
-    void move(point.object!, next, units, newGesture());
+    const gesture = newGesture();
+    void move(point.object!, next, units, gesture);
+    void release(move, gesture);
     return true;
   }
 

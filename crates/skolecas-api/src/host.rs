@@ -44,6 +44,9 @@ impl Host {
         let exam = Exam::resume(dir.as_deref());
         let mut session = Session::with_engines(Engines::symbolic());
         session.set_defaults(app.defaults.clone());
+        // --- ytelse ---
+        session.set_defer_policy(Some(skolecas_geo::DeferPolicy::default()));
+        // --- /ytelse ---
         // --- /settings/export/exam ---
         Host {
             session,

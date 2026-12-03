@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use skolecas_expr::{Env, Expr, ParseContext};
-use skolecas_sheet::{CellRef, Sheet, Value};
+use skolecas_sheet::{CellRef, Sheet, SheetPatch, Value};
 
 use crate::construction::{State, parse_context};
 use crate::expression::{self, GeoEnv};
@@ -30,6 +30,33 @@ pub(crate) struct SheetData {
     widths: Arc<BTreeMap<u16, u16>>,
     /// Navnene og typene formlene sist ble tolket med; `None` før arket har fått noen.
     names: Option<Arc<Vec<(String, ObjectKind)>>>,
+}
+
+impl SheetData {
+    pub(crate) fn shared(&self) -> Arc<Sheet> {
+        Arc::clone(&self.sheet)
+    }
+
+    /// Gjør `self` (tilstanden før et steg) klar for angreloggen: arket byttes mot lappen som
+    /// gjør arket i `after` tilbake til det.
+    pub(crate) fn detach(&mut self, after: &SheetData) -> Option<SheetPatch> {
+        let patch =
+            (!Arc::ptr_eq(&self.sheet, &after.sheet)).then(|| after.sheet.patch_to(&self.sheet));
+        self.sheet = Arc::default();
+        patch
+    }
+
+    /// Det motsatte: hent arket fra `current`, bruk lappen og gi lappen tilbake.
+    pub(crate) fn attach(
+        &mut self,
+        current: &mut SheetData,
+        patch: Option<SheetPatch>,
+    ) -> Option<SheetPatch> {
+        let mut sheet = std::mem::take(&mut current.sheet);
+        let back = patch.map(|p| Arc::make_mut(&mut sheet).apply_patch(p));
+        self.sheet = sheet;
+        back
+    }
 }
 
 impl PartialEq for SheetData {
@@ -94,6 +121,17 @@ pub(crate) fn define_cells(ctx: &mut ParseContext, text: &str) {
     }
 }
 
+/// Kan teksten ha cellereferanser? En stor bokstav fulgt av et siffer, uten annet imellom enn
+/// flere store bokstaver.
+pub(crate) fn may_use_cells(text: &str) -> bool {
+    let mut upper = false;
+    text.bytes().any(|b| {
+        let found = upper && b.is_ascii_digit();
+        upper = b.is_ascii_uppercase();
+        found
+    })
+}
+
 /// Cellene et objekt leser direkte.
 fn cells_of(state: &State, id: ObjectId) -> Vec<CellRef> {
     let Some(expr) = state.objects.get(&id).and_then(|o| o.definition.expr()) else {
@@ -118,7 +156,7 @@ fn readers(state: &State) -> HashMap<ObjectId, Vec<CellRef>> {
 }
 
 /// Et objekt med et cellenavn kan ikke overta navnet mens andre objekter leser cellen.
-fn check_names(state: &State) -> Result<(), GeoError> {
+pub(crate) fn check_names(state: &State) -> Result<(), GeoError> {
     let named: Vec<(&String, ObjectId)> = state
         .names
         .iter()
@@ -242,6 +280,9 @@ fn references_changed(before: &State, after: &State) -> bool {
         || before.objects.len() != after.objects.len()
         || after.objects.values().any(|o| {
             before.objects.get(&o.id).is_none_or(|old| {
+                if Arc::ptr_eq(old, o) {
+                    return false;
+                }
                 old.name != o.name
                     || old.kind != o.kind
                     || old.parents != o.parents
@@ -253,6 +294,17 @@ fn references_changed(before: &State, after: &State) -> bool {
 
 fn names_and_kinds(state: &State) -> Vec<(String, ObjectKind)> {
     state.objects.values().map(|o| (o.name.clone(), o.kind)).collect()
+}
+
+/// Har arket allerede navnene og typene i `state`?
+fn names_current(state: &State) -> bool {
+    state.sheet.names.as_deref().is_some_and(|known| {
+        known.len() == state.objects.len()
+            && known
+                .iter()
+                .zip(state.objects.values())
+                .all(|((n, k), o)| *n == o.name && *k == o.kind)
+    })
 }
 
 /// Regn om arket med objektene i `state` som eksterne navn.
@@ -267,10 +319,10 @@ fn with_sheet<T>(state: &mut State, f: impl FnOnce(&mut Sheet, &dyn Env) -> T) -
 /// Tolk formlene på nytt hvis objektnavnene eller typene er endret. Også et tomt ark må få
 /// navnene, så den første formelen som skrives, tolkes med dem.
 fn sync_names(state: &mut State) {
-    let names = names_and_kinds(state);
-    if state.sheet.names.as_deref() == Some(&names) {
+    if names_current(state) {
         return;
     }
+    let names = names_and_kinds(state);
     let context = parse_context(names.iter().map(|(n, k)| (n.as_str(), *k)));
     with_sheet(state, |sheet, env| {
         sheet.set_parse_context(context, env);
@@ -288,6 +340,7 @@ fn changed_names(before: &State, after: &State) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
     for o in after.objects.values() {
         match before.objects.get(&o.id) {
+            Some(old) if Arc::ptr_eq(old, o) => {}
             Some(old) if old.name == o.name && old.value == o.value => {
                 if old.definition != o.definition {
                     changed.push(o.id);
@@ -323,14 +376,19 @@ pub(crate) fn settle(before: &State, after: &mut State) -> Result<(), GeoError> 
     }
     let rewired = references_changed(before, after);
     sync_names(after);
-    let reading = readers(after);
+    // Hvilke objekter som leser celler, trengs ikke før noe krever det.
+    let mut reading: Option<HashMap<ObjectId, Vec<CellRef>>> = None;
     if rewired
         && !after.sheet.sheet.external_names().is_empty()
-        && mixed_cycle(after, reading.keys().copied())
+        && mixed_cycle(after, reading.insert(readers(after)).keys().copied())
     {
         return Err(GeoError::Cycle);
     }
-    let mut names = changed_names(before, after);
+    // Uten navn utenfor arket kan ingen objekter påvirke cellene.
+    let mut names = match after.sheet.sheet.external_names().is_empty() {
+        true => BTreeSet::new(),
+        false => changed_names(before, after),
+    };
     let mut seen = Arc::clone(&before.sheet.sheet);
     for _ in 0..MAX_ROUNDS {
         let used: Vec<&str> = {
@@ -343,6 +401,10 @@ pub(crate) fn settle(before: &State, after: &mut State) -> Result<(), GeoError> 
             });
         }
         if Arc::ptr_eq(&seen, &after.sheet.sheet) {
+            break;
+        }
+        let reading = reading.get_or_insert_with(|| readers(after));
+        if reading.is_empty() {
             break;
         }
         let dirty = changed_cells(&seen, &after.sheet.sheet);

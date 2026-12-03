@@ -24,6 +24,7 @@ import {
   objects,
   pauseAll,
   redo,
+  release,
   revision,
   undo,
 } from "../state";
@@ -316,6 +317,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     const at = position(event);
     pointers.set(event.pointerId, at);
     if (pointers.size > 1) {
+      letGo();
       drag = undefined;
       return;
     }
@@ -399,8 +401,19 @@ export default function GraphicsView(props: { view: ViewId }) {
 
   function pointerEnd(event: PointerEvent) {
     pointers.delete(event.pointerId);
+    letGo();
     drag = undefined;
   }
+
+  // --- ytelse ---
+  /** Bevegelsen som pågår, er sluppet. */
+  function letGo() {
+    if (drag?.type === "point") void release(move, drag.gesture);
+    else if (drag?.type === "object") void release(moveObject, drag.gesture);
+    else if (drag?.type === "value") void release(slide, drag.gesture);
+    else if (drag?.type === "widget") void release(moveWidget, drag.gesture);
+  }
+  // --- /ytelse ---
 
   function keys(event: KeyboardEvent) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -423,7 +436,9 @@ export default function GraphicsView(props: { view: ViewId }) {
       if (point) {
         const units = 1 / camera().scale;
         const [x, y] = [point.pos[0] + arrow[0] * 10 * units, point.pos[1] - arrow[1] * 10 * units];
-        void move(point.object!, x, y, units, newGesture());
+        const gesture = newGesture();
+        void move(point.object!, x, y, units, gesture);
+        void release(move, gesture);
       }
     } else if (arrow) {
       pan(-arrow[0] * 40, -arrow[1] * 40);
