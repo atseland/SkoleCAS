@@ -228,6 +228,22 @@ fn mixed_cycle(state: &State, roots: impl IntoIterator<Item = ObjectId>) -> bool
     false
 }
 
+/// Kan endringen ha laget en ny sirkel? Nye verdier alene kan ikke det, så draing av glidere
+/// slipper å gå gjennom grafen.
+fn references_changed(before: &State, after: &State) -> bool {
+    before.sheet != after.sheet
+        || before.objects.len() != after.objects.len()
+        || after.objects.values().any(|o| {
+            before.objects.get(&o.id).is_none_or(|old| {
+                old.name != o.name
+                    || old.kind != o.kind
+                    || old.parents != o.parents
+                    || old.definition != o.definition
+                        && cells_of(before, o.id) != cells_of(after, o.id)
+            })
+        })
+}
+
 fn names_and_kinds(state: &State) -> Vec<(String, ObjectKind)> {
     state.objects.values().map(|o| (o.name.clone(), o.kind)).collect()
 }
@@ -300,9 +316,12 @@ pub(crate) fn settle(before: &State, after: &mut State) -> Result<(), GeoError> 
     if empty(before) && empty(after) {
         return Ok(());
     }
+    let rewired = references_changed(before, after);
     sync_names(after);
     let reading = readers(after);
-    if !after.sheet.sheet.external_names().is_empty() && mixed_cycle(after, reading.keys().copied())
+    if rewired
+        && !after.sheet.sheet.external_names().is_empty()
+        && mixed_cycle(after, reading.keys().copied())
     {
         return Err(GeoError::Cycle);
     }

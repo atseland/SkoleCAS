@@ -6,7 +6,13 @@ import { listen } from "@tauri-apps/api/event";
 export const inApp = "__TAURI_INTERNALS__" in window;
 
 /** Kommandoer som kan vise en filvelger. */
-const FILE_COMMANDS = ["save", "open"];
+const FILE_COMMANDS = [
+  "save",
+  "open",
+  // --- sheet ---
+  "sheet_import_csv",
+  "sheet_export_csv",
+];
 
 async function post<T>(command: string, args: object): Promise<T> {
   const response = await fetch("/rpc", {

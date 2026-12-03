@@ -99,3 +99,21 @@ fn the_sheet_is_saved_with_the_document() {
     assert_eq!(loaded.objects().len(), 2);
     assert!(!loaded.dirty());
 }
+
+/// Grovt tak, så en omregning ved draing ikke blir kvadratisk i antall celler.
+#[test]
+fn dragging_a_slider_stays_fast_with_many_formulas() {
+    let mut s = Session::new();
+    s.eval_input("a = 1");
+    s.sheet_set("A1", "=a").unwrap();
+    s.sheet_set("A2", "=A1+a").unwrap();
+    s.sheet_fill("A2", true, 1998).unwrap();
+    s.eval_input("b = A2000");
+    let a = s.objects()[0].id;
+    let started = std::time::Instant::now();
+    for step in 0..10 {
+        assert!(s.set_slider(a, f64::from(step) / 10.0, Some(1)));
+    }
+    assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
+    assert_eq!(s.sheet_copy("A2000", false).unwrap(), "1800");
+}

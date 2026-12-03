@@ -1,0 +1,276 @@
+/* Regnearket og statistikkdialogen. */
+.panel-sheet {
+  min-width: 320px;
+}
+
+.sheet-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.sheet-tools button {
+  padding: 4px 10px;
+}
+
+.sheet-bar {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sheet-bar input {
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.sheet-address {
+  width: 96px;
+}
+
+.sheet-formula {
+  flex: 1;
+}
+
+.sheet-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: 24px minmax(0, 1fr);
+  min-height: 0;
+  background: var(--surface);
+  font-size: 13px;
+  user-select: none;
+}
+
+.sheet-corner {
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.sheet-columns,
+.sheet-rows {
+  position: relative;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.sheet-columns > div,
+.sheet-rows > div {
+  position: relative;
+}
+
+.sheet-head {
+  position: absolute;
+  box-sizing: border-box;
+  height: 24px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  line-height: 23px;
+  text-align: center;
+  cursor: default;
+}
+
+.sheet-rows .sheet-head {
+  left: 0;
+  width: 48px;
+}
+
+.sheet-head.selected {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.sheet-resize {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  z-index: 1;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sheet-body {
+  position: relative;
+  overflow: auto;
+}
+
+.sheet-content {
+  position: relative;
+  overflow: hidden;
+  cursor: cell;
+  touch-action: pinch-zoom;
+}
+
+.sheet-row {
+  position: absolute;
+  left: 0;
+  height: 24px;
+}
+
+.sheet-cell {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  height: 24px;
+  overflow: hidden;
+  padding: 0 5px;
+  border-right: 1px solid var(--grid);
+  border-bottom: 1px solid var(--grid);
+  line-height: 23px;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.sheet-cell[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+}
+
+.sheet-cell.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-cell.error {
+  color: var(--danger);
+  text-align: center;
+}
+
+.sheet-cell.bold {
+  font-weight: 700;
+}
+
+.sheet-cell.align-left {
+  text-align: left;
+}
+
+.sheet-cell.align-center {
+  text-align: center;
+}
+
+.sheet-cell.align-right {
+  text-align: right;
+}
+
+.sheet-selection,
+.sheet-preview {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+}
+
+.sheet-preview {
+  border-style: dashed;
+}
+
+.sheet-fill {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--surface);
+  background: var(--accent);
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.sheet-editor {
+  position: absolute;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 480px;
+  padding: 0 5px;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  font: inherit;
+}
+
+.sheet-editor.editing {
+  z-index: 2;
+  border: 2px solid var(--focus);
+  outline: none;
+  background: var(--surface);
+  opacity: 1;
+  pointer-events: auto;
+  user-select: text;
+}
+
+.sheet-grid:focus-within .sheet-selection {
+  border-color: var(--focus);
+}
+
+dialog:has(.stats) {
+  width: min(510px, calc(100% - 32px));
+}
+
+.stats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stats-modes {
+  display: flex;
+  gap: 6px;
+}
+
+.stats-modes button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.stats-model {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stats-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 16px;
+  margin: 0;
+}
+
+.stats-values div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stats-values dt {
+  color: var(--muted);
+}
+
+.stats-values dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-formula,
+.stats-r2 {
+  margin: 0;
+  overflow-x: auto;
+}
+
+.stats-plot {
+  width: 100%;
+  max-width: 460px;
+}
