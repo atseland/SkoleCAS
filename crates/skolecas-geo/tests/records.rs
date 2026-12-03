@@ -13,7 +13,7 @@ fn check() {
     c.input(c.parse("a = 2").unwrap()).unwrap();
     Construction::check_records(&c.export().unwrap()).unwrap();
     // Programmet kan bygge uttrykk dypere enn det noen kan skrive inn, eller lese igjen.
-    let deep = (0..300).fold(Expr::symbol("a"), |e, _| Expr::call("sqrt", vec![e]));
+    let deep = (0..1600).fold(Expr::symbol("a"), |e, _| Expr::call("sqrt", vec![e]));
     c.input(Expr::Assign { name: "dyp".to_owned(), params: None, value: Box::new(deep) }).unwrap();
     let records = c.export().unwrap();
     let error = Construction::check_records(&records).unwrap_err();

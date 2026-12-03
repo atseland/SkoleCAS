@@ -23,7 +23,9 @@ const TYPED: Limits = Limits { bytes: 200_000, tokens: 60_000, nesting: 100, hei
 
 /// Kanonisk tekst fra lagrede filer. Grensene ligger godt over [`TYPED`]: kanonisk tekst er
 /// lengre enn det som ble skrevet (`2x` blir `2*x`), og store objekter lages også av programmet.
-const STORED: Limits = Limits { bytes: 4_000_000, tokens: 1_200_000, nesting: 200, height: 1500 };
+/// Venstrekjeder av potenser får en parentes per nivå (`((x^2)^2)^2`), så nøstingen må kunne
+/// være like stor som høyden.
+const STORED: Limits = Limits { bytes: 4_000_000, tokens: 1_200_000, nesting: 1600, height: 1500 };
 
 const TOO_LONG: &str = "Uttrykket er for langt.";
 const TOO_DEEP: &str = "Uttrykket har for mange nivåer.";
@@ -664,6 +666,7 @@ impl Parser {
     }
 
     fn after_paren(&mut self) -> Result<Expr, ParseError> {
+        let before = std::mem::take(&mut self.tallest);
         let mut items = vec![self.expr(0)?];
         while self.eat(&Tok::Comma) {
             items.push(self.expr(0)?);
@@ -672,10 +675,17 @@ impl Parser {
             let end_closed = self.bump() == Tok::RBrack;
             let end = items.pop().expect("to elementer");
             let start = items.pop().expect("to elementer");
+            self.tallest = self.tallest.max(before);
             return Ok(interval(start, end, false, end_closed));
         }
         self.expect(&Tok::RParen)?;
-        Ok(if items.len() == 1 { items.pop().expect("ett element") } else { Expr::Tuple(items) })
+        if items.len() > 1 {
+            self.tallest = self.tallest.max(before);
+            return Ok(Expr::Tuple(items));
+        }
+        // Gruppering lager ikke noe nivå i treet; `expr_inner` legger på ett.
+        self.tallest = before.max(self.tallest.saturating_sub(1));
+        Ok(items.pop().expect("ett element"))
     }
 
     fn interval(&mut self, start_closed: bool) -> Result<Expr, ParseError> {

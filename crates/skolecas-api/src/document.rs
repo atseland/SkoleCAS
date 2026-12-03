@@ -262,11 +262,7 @@ pub(crate) fn write(
     document: &mut Document,
 ) -> Result<(), String> {
     let records = c.export().map_err(|e| e.to_string())?;
-    // --- filer --- det som ikke kunne åpnes igjen, skrives ikke.
-    Construction::check_records(&records).map_err(unsaveable)?;
-    check_looks(c, &records).map_err(unsaveable)?;
     document.objects = records.into_iter().map(object_record).collect();
-    // --- /filer ---
     document.cas_rows = rows(c)
         .into_iter()
         .zip(results)
@@ -336,6 +332,14 @@ fn unsaveable(reason: impl std::fmt::Display) -> String {
     )
 }
 
+/// Kan tekstene i konstruksjonen leses igjen? Sjekkes ved lagring til fil, så en fil aldri
+/// erstattes av en som ikke kan åpnes.
+pub(crate) fn check_saveable(c: &Construction) -> Result<(), String> {
+    let records = c.export().map_err(|e| e.to_string())?;
+    Construction::check_records(&records).map_err(unsaveable)?;
+    check_looks(c, &records).map_err(unsaveable)
+}
+
 /// Vilkår og fargeuttrykk tolkes også på nytt ved åpning.
 fn check_looks(c: &Construction, records: &[Record]) -> Result<(), String> {
     for record in records {
@@ -392,4 +396,36 @@ fn read_content(document: &Document) -> Result<Construction, String> {
     // --- dynamics ---
     restore_colors(&mut c, &document.objects)?;
     Ok(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use skolecas_expr::{BinaryOp, Expr, Number};
+    use skolecas_geo::Definition;
+
+    use crate::Session;
+
+    // Et tre som er dypere enn det som kan leses igjen, kan ikke tastes inn, men lages direkte.
+    #[test]
+    fn what_cannot_be_read_back_is_not_saved_to_a_file() {
+        std::thread::Builder::new().stack_size(64 << 20).spawn(refused).unwrap().join().unwrap();
+    }
+
+    fn refused() {
+        let path = std::env::temp_dir().join(format!("skolecas-dyp-{}.skcas", std::process::id()));
+        let mut session = Session::new();
+        session.save_to(path.clone()).unwrap();
+        let before = fs::read(&path).unwrap();
+        let one = || Expr::Number(Number::from(1));
+        let deep = (0..1600).fold(one(), |sum, _| Expr::binary(BinaryOp::Add, sum, one()));
+        session.construction.add_named("a", Definition::Expression(deep)).unwrap();
+        let error = session.save_to(path.clone()).unwrap_err();
+        assert!(error.contains("ikke lagret") && error.contains("«a»"), "{error}");
+        assert_eq!(fs::read(&path).unwrap(), before);
+        // Sikkerhetskopien skrives likevel, så innholdet finnes på disk.
+        assert_eq!(session.to_document().unwrap().objects.len(), 1);
+        let _ = fs::remove_file(path);
+    }
 }

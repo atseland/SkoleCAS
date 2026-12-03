@@ -3,7 +3,9 @@
 
 use std::time::{Duration, Instant};
 
-use skolecas_expr::{ParseContext, parse, parse_stored, parse_with, to_latex, to_text};
+use skolecas_expr::{
+    Expr, ParseContext, ParseError, parse, parse_stored, parse_with, to_latex, to_text,
+};
 
 fn numbers(count: usize) -> String {
     let items: Vec<String> = (0..count).map(|k| format!("{k}.5")).collect();
@@ -78,34 +80,52 @@ fn deep_left_chains_are_refused() {
     });
 }
 
-fn round_trips(links: usize) {
-    for (what, text) in [
+/// Tolk, skriv kanonisk og les tilbake med `read_back`.
+fn round_trips(what: &str, text: String, read_back: fn(&str) -> Result<Expr, ParseError>) {
+    let e = parse(&text).unwrap_or_else(|e| panic!("{what}: {e}"));
+    let copy = e.clone();
+    let again = read_back(&to_text(&copy)).unwrap_or_else(|error| panic!("{what}: {error}"));
+    assert_eq!(again, e, "{what}");
+    assert!(!to_latex(&e).is_empty());
+    let _ = e.free_symbols();
+    let _ = skolecas_expr::eval_f64(&e, &skolecas_expr::EmptyEnv);
+}
+
+fn flat_chains(links: usize) -> [(&'static str, String); 3] {
+    [
         ("fakultet", format!("x{}", "!".repeat(links))),
         ("sum", format!("1{}", "+1".repeat(links / 2))),
         ("faktorer", "x ".repeat(links)),
-    ] {
-        let e = parse(&text).unwrap_or_else(|e| panic!("{what} {links}: {e}"));
-        let copy = e.clone();
-        assert_eq!(parse(&to_text(&copy)).unwrap(), e, "{what}");
-        assert!(!to_latex(&e).is_empty());
-        let _ = e.free_symbols();
-        let _ = skolecas_expr::eval_f64(&e, &skolecas_expr::EmptyEnv);
-    }
+    ]
+}
+
+fn stored(text: &str) -> Result<Expr, ParseError> {
+    parse_stored(text, &ParseContext::default())
 }
 
 // KJ-22: vanlige lengder tåler en tråd med standardstakk, også uten optimalisering.
 #[test]
 fn long_chains_survive_a_default_thread() {
-    on_small_stack(|| round_trips(450));
+    on_small_stack(|| {
+        for (what, text) in flat_chains(450) {
+            round_trips(what, text, parse);
+        }
+    });
 }
 
-// KJ-22: grensen ligger der den gamle grensen på 1000 tegnenheter la den. Så dype trær trenger
-// stor stakk uten optimalisering; motortråden og filarbeidet har det.
+// KJ-22: de dypeste trærne som godtas. Så dype trær trenger stor stakk uten optimalisering;
+// motortråden og filarbeidet har det.
 #[test]
 fn the_deepest_accepted_chains_round_trip() {
     std::thread::Builder::new()
         .stack_size(64 << 20)
-        .spawn(|| round_trips(999))
+        .spawn(|| {
+            for (what, text) in flat_chains(999) {
+                round_trips(what, text, stored);
+            }
+            // Kanonisk tekst får en parentes per ledd: `((x^2)^2)^2`.
+            round_trips("hevede eksponenter", format!("x{}", " ²".repeat(998)), stored);
+        })
         .unwrap()
         .join()
         .unwrap();
@@ -144,4 +164,16 @@ fn empty_names_do_not_hang_the_lexer() {
     ctx.define_function("");
     ctx.define_point("");
     assert_eq!(to_text(&parse_with("qq", &ctx).unwrap()), "q*q");
+}
+
+// KJ-21: delingen av et ukjent ord gikk gjennom alle navnene for hver bit.
+#[test]
+fn long_words_are_split_quickly_among_many_names() {
+    let mut ctx = ParseContext::new();
+    for k in 0..3000 {
+        ctx.define_variable(format!("p_{k}"));
+    }
+    ctx.define_variable("qq");
+    assert_eq!(to_text(&parse_with("qqq", &ctx).unwrap()), "qq*q");
+    quickly("langt ord", || assert!(parse_with(&"z".repeat(100_000), &ctx).is_err()));
 }

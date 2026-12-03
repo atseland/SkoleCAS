@@ -437,3 +437,84 @@ fn sheet_csv_export_neutralises_formulas_in_text() {
         assert_eq!(text(&other), text(&host), "{cell}");
     }
 }
+
+// ---- Etter gjennomgang ------------------------------------------------------------------------
+
+#[test]
+fn a_partly_unreadable_file_is_reported_only_once() {
+    let dir = TempDir::new();
+    let layout = r#"{"app":"cas","perspective":true,"panels":[{"id":"cas","size":1.0}]}"#;
+    let content = format!(r#"[{{"name":"god","layout":{layout}}},{{"name":7}}]"#);
+    fs::write(dir.join("perspectives.json"), &content).unwrap();
+    let mut first = Host::new(Some(dir.0.clone()));
+    let found = notices(&mut first);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["kind"], "partial");
+    assert_eq!(fs::read_to_string(dir.join("perspectives.damaged")).unwrap(), content);
+    let mut second = Host::new(Some(dir.0.clone()));
+    assert!(notices(&mut second).is_empty());
+    assert!(!dir.join("perspectives-2.damaged").exists());
+    let kept = call(&mut second, "perspectives", Value::Null).unwrap();
+    assert_eq!(kept["app"][0]["name"], "god");
+}
+
+/// Hele veien gjennom motoren for de dypeste uttrykkene som godtas, på en tråd med `stack` byte.
+fn through_the_engine(stack: usize) {
+    let dir = TempDir::new();
+    on_stack(stack, || {
+        let mut host = Host::new(Some(dir.join("data")));
+        for text in [
+            format!("s = {}", vec!["1"; 999].join("+")),
+            format!("t = 1{}", "!".repeat(998)),
+            format!("f(x) = {}", "x ".repeat(998)),
+            format!("g(x) = x{}", " ²".repeat(998)),
+            format!("h(x) = x{}", "+x".repeat(998)),
+        ] {
+            input(&mut host, &text);
+        }
+        let view = json!({ "view": "graphics", "viewport": {
+            "xmin": -2.0, "xmax": 2.0, "ymin": -2.0, "ymax": 2.0,
+            "widthPx": 400.0, "heightPx": 400.0 } });
+        host.session.objects();
+        call(&mut host, "draw_list", view.clone()).unwrap();
+        host.autosave().unwrap();
+        let path = dir.join("dyp.skcas");
+        host.save_to(path.clone()).unwrap();
+        let mut other = Host::new(None);
+        other.open(path).unwrap();
+        assert_eq!(definitions(&other), definitions(&host));
+        call(&mut other, "draw_list", view).unwrap();
+        call(&mut other, "cas_rows", Value::Null).unwrap();
+    });
+}
+
+#[test]
+fn the_deepest_typed_expressions_go_through_the_engine() {
+    through_the_engine(64 << 20);
+    // Romslig margin til motortråden.
+    through_the_engine(32 << 20);
+}
+
+#[test]
+fn the_deepest_stored_expressions_can_be_opened_and_shown() {
+    let nested = format!("{}1{}", "(".repeat(1490), " + 1)".repeat(1490));
+    let powers = format!("{}x{}", "(".repeat(1490), "^2)".repeat(1490));
+    let dir = TempDir::new();
+    let path = document_file(
+        &dir,
+        &json!({
+            "format": { "major": 1 },
+            "objects": [
+                { "name": "a", "kind": "Number", "definition": nested, "style": {} },
+                { "name": "f", "kind": "Function", "definition": format!("f(x) = {powers}"),
+                  "style": {} },
+            ],
+        }),
+    );
+    on_stack(32 << 20, || {
+        let mut host = Host::new(None);
+        host.open(path).unwrap();
+        assert_eq!(host.session.objects().len(), 2);
+        host.save_to(dir.join("igjen.skcas")).unwrap();
+    });
+}

@@ -75,7 +75,7 @@ pub(crate) fn load(dir: &Path, files: &mut AppData) -> Vec<Perspective> {
     let found =
         sanitize(stored.into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect());
     if found.len() < count {
-        files.keep_copy(dir, FILE);
+        files.keep_copy(dir, FILE, &found);
     }
     found
 }

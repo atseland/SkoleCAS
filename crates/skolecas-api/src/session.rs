@@ -864,6 +864,8 @@ impl Session {
     /// Lagre til en fil brukeren har valgt.
     pub fn save_to(&mut self, path: PathBuf) -> Result<(), String> {
         self.end_gesture();
+        // --- filer ---
+        document::check_saveable(&self.construction)?;
         let mut out = self.to_document()?;
         if let Some(stem) = path.file_stem() {
             out.metadata.title = stem.to_string_lossy().into_owned();

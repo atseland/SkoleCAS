@@ -91,32 +91,27 @@ impl AppData {
         self.notices.push(AppNotice { kind, file: Some(file.to_owned()), moved_to, version: None });
     }
 
-    /// Noe i fila kunne ikke leses og blir borte ved neste skriving: ta vare på en kopi.
-    pub(crate) fn keep_copy(&mut self, dir: &Path, file: &str) {
+    /// Noe i fila kunne ikke leses: flytt originalen til side og skriv `kept`, det som kunne
+    /// leses, på plassen. Neste oppstart har da ingenting å melde.
+    pub(crate) fn keep_copy<T: Serialize>(&mut self, dir: &Path, file: &str, kept: &T) {
         let path = dir.join(file);
-        let Ok(bytes) = read_bytes(&path) else { return };
-        // Flyttes originalen til side, kan en kopi skrives tilbake på plassen.
-        match skolecas_doc::set_aside(&path) {
+        let (kind, moved_to) = match skolecas_doc::set_aside(&path) {
             Ok(to) => {
-                if write(&path, &bytes).is_err() {
-                    self.locked.insert(file.to_owned());
+                // Går skrivingen galt, ligger alt fortsatt i kopien.
+                if let Err(e) = serde_json::to_vec_pretty(kept)
+                    .map_err(|e| e.to_string())
+                    .and_then(|json| write(&path, &json))
+                {
+                    eprintln!("Kunne ikke skrive «{file}»: {e}");
                 }
-                self.notices.push(AppNotice {
-                    kind: "partial",
-                    file: Some(file.to_owned()),
-                    moved_to: file_name(&to),
-                    version: None,
-                });
+                ("partial", file_name(&to))
             }
             Err(_) => {
                 self.locked.insert(file.to_owned());
-                self.notices.push(AppNotice {
-                    kind: "locked",
-                    file: Some(file.to_owned()),
-                    ..AppNotice::default()
-                });
+                ("locked", None)
             }
-        }
+        };
+        self.notices.push(AppNotice { kind, file: Some(file.to_owned()), moved_to, version: None });
     }
 
     pub(crate) fn is_locked(&self, file: &str) -> bool {

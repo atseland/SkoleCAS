@@ -325,6 +325,28 @@ struct Lexer<'a> {
     src: &'a str,
     ctx: &'a ParseContext,
     out: Vec<Token>,
+    /// Fylles første gang et ord må deles.
+    known: Option<Known<'a>>,
+}
+
+/// De kjente navnene, ordnet så det lengste i starten av et ord kan slås opp.
+struct Known<'a> {
+    names: BTreeSet<&'a str>,
+    lengths: BTreeSet<usize>,
+}
+
+impl<'a> Known<'a> {
+    fn new(ctx: &'a ParseContext) -> Self {
+        let own = ctx.names().map(String::as_str);
+        let names: BTreeSet<&str> = own.chain(builtins::EMBEDDED.iter().copied()).collect();
+        let lengths = names.iter().map(|n| n.len()).filter(|&len| len > 0).collect();
+        Known { names, lengths }
+    }
+
+    fn longest_prefix(&self, text: &str) -> Option<usize> {
+        let mut fitting = self.lengths.range(..=text.len()).rev();
+        fitting.find(|&&len| text.get(..len).is_some_and(|p| self.names.contains(p))).copied()
+    }
 }
 
 impl Lexer<'_> {
@@ -421,15 +443,10 @@ impl Lexer<'_> {
                 pos += len;
                 continue;
             }
-            let known = self
-                .ctx
-                .names()
-                .map(String::as_str)
-                .chain(builtins::EMBEDDED.iter().copied())
-                .filter(|n| rest.starts_with(n))
-                .max_by_key(|n| n.len());
+            let ctx = self.ctx;
+            let known = self.known.get_or_insert_with(|| Known::new(ctx)).longest_prefix(rest);
             let len = match known {
-                Some(n) => n.len(),
+                Some(len) => len,
                 None => take_while(rest, c.len_utf8(), |c| c.is_ascii_digit()),
             };
             let last = pos + len == base.len();
@@ -767,5 +784,5 @@ pub(crate) fn integer(digits: &str) -> Number {
 }
 
 pub(crate) fn lex(src: &str, ctx: &ParseContext) -> Result<Vec<Token>, ParseError> {
-    Lexer { src, ctx, out: Vec::new() }.run()
+    Lexer { src, ctx, out: Vec::new(), known: None }.run()
 }
