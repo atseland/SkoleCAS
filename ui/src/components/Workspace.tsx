@@ -1,5 +1,5 @@
 // Panelene side om side, med skillelinjer som kan dras.
-import { For, Match, Show, Switch } from "solid-js";
+import { For, lazy, Match, Show, Switch } from "solid-js";
 import { t } from "../i18n";
 import { panels, setWeights, weight, type PanelId } from "../layout";
 import AlgebraPanel from "./AlgebraPanel";
@@ -13,6 +13,9 @@ import ProbabilityPanel from "./ProbabilityPanel";
 import SheetPanel from "./SheetPanel";
 import TablePanel from "./TablePanel";
 import ToolsPanel from "./ToolsPanel";
+
+// --- 3d --- three.js lastes først når 3D-panelet vises.
+const SpaceView = lazy(() => import("./SpaceView"));
 
 /** Smaleste panel, i piksler. */
 const MIN_WIDTH = 240;
@@ -50,6 +53,10 @@ function Content(props: { panel: PanelId }) {
       </Match>
       <Match when={props.panel === "table"}>
         <TablePanel />
+      </Match>
+      {/* --- 3d --- */}
+      <Match when={props.panel === "graphics3d"}>
+        <SpaceView />
       </Match>
     </Switch>
   );

@@ -55,7 +55,19 @@ export type ObjectKind =
   | "polygon"
   | "vector"
   | "curve"
-  | "inequality";
+  | "inequality"
+  // --- 3d ---
+  | "point3"
+  | "vector3"
+  | "line3"
+  | "segment3"
+  | "plane"
+  | "sphere"
+  | "circle3"
+  | "polygon3"
+  | "solid"
+  | "surface"
+  | "curve3";
 
 export interface Value {
   text: string;

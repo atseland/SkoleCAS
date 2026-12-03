@@ -1,0 +1,111 @@
+/* 3D-visningen. */
+:root {
+  --axis-x: #c0392b;
+  --axis-y: #2e7d32;
+  --axis-z: #1d4ed8;
+  --space-grid: #d5dbe4;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --axis-x: #ff8a80;
+    --axis-y: #81c784;
+    --axis-z: #82aaff;
+    --space-grid: #35404d;
+  }
+}
+
+:root[data-theme="dark"] {
+  --axis-x: #ff8a80;
+  --axis-y: #81c784;
+  --axis-z: #82aaff;
+  --space-grid: #35404d;
+}
+
+.space-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.space-tools,
+.space-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 10px 6px;
+}
+
+.space-tools button[aria-pressed="true"],
+.space-views button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.space-views button {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.space {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.space canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.space canvas:focus-visible {
+  outline-offset: -3px;
+}
+
+.space-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.space-label,
+.space-point {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px var(--surface),
+    0 0 3px var(--surface);
+}
+
+.space-label {
+  margin: -8px 0 0 3px;
+  font-size: 12px;
+}
+
+.space-point {
+  margin: -20px 0 0 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.space-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  max-width: calc(100% - 80px);
+  margin: 0;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 12px;
+  pointer-events: none;
+}

@@ -196,6 +196,10 @@ pub(crate) fn answer(object: &GeoObject) -> Option<Result<(ValueDto, ValueDto), 
 
 /// Den eksakte, forenklede formen av et inntastet objekt, når den skiller seg fra definisjonen.
 pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Option<ValueDto> {
+    // --- 3d --- objekter i rommet har bare tallverdien.
+    if object.kind.is_space() {
+        return None;
+    }
     let Source::Expression(e) = &object.definition else { return None };
     let value = match e {
         Expr::Assign { value, .. } => value,
