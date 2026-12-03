@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { GL, start } from "./harness.mjs";
+import { BROWSER, GL, start } from "./harness.mjs";
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -349,8 +349,10 @@ const press = async (key) => {
   await t.idle();
   await t.page.keyboard.press(key);
 };
+/** WebKit på macOS tar bare tekstfelt med Tab; Alt (Option) går innom lenker og knapper også. */
+const TAB = BROWSER === "webkit" ? "Alt+Tab" : "Tab";
 /** Tab flytter bare fokus; i lange rekker ventes det ikke mellom hvert trykk. */
-const tab = () => t.page.keyboard.press("Tab");
+const tab = () => t.page.keyboard.press(TAB);
 /** Det fokuserte elementets navn slik testene trenger det. */
 const focused = () =>
   t.page.evaluate(() => {
@@ -377,7 +379,7 @@ async function openList() {
 
 function keyboardTests() {
   it("har en hopplenke til inntastingen som første stopp", async () => {
-    await press("Tab");
+    await press(TAB);
     await focusIs(/^Hopp til inntastingen$/, "hopplenken");
     assert.ok((await t.page.locator(".skip-link").boundingBox()).y >= 0, "synlig med fokus");
     await press("Enter");
