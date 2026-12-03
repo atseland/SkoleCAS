@@ -230,6 +230,11 @@ fn run(mode: CasMode, expr: Expr, c: &Construction, cas: &dyn Cas) -> Outcome {
             Err(e) => Outcome::failed(e),
         };
     }
+    // --- probability ---
+    if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
+        return ok(shown(&result), result);
+    }
+    // --- /probability ---
     let answer = cas
         .eval_command(mode, &expr, &definitions(c))
         .or_else(|| (mode == CasMode::Exact).then(|| cas.simplify(&expr).map(Ok)).flatten());

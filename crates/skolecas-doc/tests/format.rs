@@ -128,6 +128,9 @@ fn full_document() -> Document {
             font_size: 22,
         },
         exam_mode: ExamMode { enabled: true, profile: Some("vgs".into()), started: Some(5) },
+        // --- probability ---
+        probability: Some(serde_json::json!({ "distribution": "normal" })),
+        // --- /probability ---
     }
 }
 

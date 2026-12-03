@@ -35,6 +35,10 @@ mod record;
 mod style;
 mod tools;
 mod value;
+// --- probability ---
+mod distributions;
+mod panel;
+// --- /probability ---
 
 use serde::{Deserialize, Serialize};
 

@@ -13,6 +13,9 @@ use skolecas_expr::{
 
 use crate::compute::measure;
 use crate::construction::State;
+// --- probability ---
+use crate::distributions;
+// --- /probability ---
 use crate::{GeoError, GeoValue, ObjectId, ObjectKind};
 
 /// Koordinatnavnene; de er bundet i likninger og ulikheter og blir aldri glidere.
@@ -348,6 +351,19 @@ fn walk(
                 }
                 return Ok(());
             }
+            // --- probability ---
+            if state.by_name(name).is_err() && distributions::is_call(name, args.len()) {
+                for (position, arg) in args.iter().enumerate() {
+                    // `sann` på plassen til `kumulativ` er ikke et objektnavn.
+                    let flag = distributions::flag_argument(name, position, arg)
+                        .is_some_and(|word| state.by_name(word).is_err());
+                    if !flag {
+                        walk(state, arg, bound, parents)?;
+                    }
+                }
+                return Ok(());
+            }
+            // --- /probability ---
             if !is_builtin_function(name) {
                 let object =
                     state.by_name(name).map_err(|_| GeoError::UnknownFunction(name.clone()))?;
@@ -388,6 +404,12 @@ pub(crate) fn free_names(expr: &Expr) -> BTreeSet<String> {
     for coordinate in COORDINATES {
         names.remove(coordinate);
     }
+    // --- probability ---
+    // `sann` og `usann` skal aldri bli glidere.
+    distributions::flag_names().for_each(|flag| {
+        names.remove(flag);
+    });
+    // --- /probability ---
     names
 }
 
@@ -396,6 +418,9 @@ pub(crate) fn called_names(expr: &Expr, out: &mut BTreeSet<String>) {
     if let Expr::Call { name, .. } = expr
         && !is_builtin_function(name)
         && !is_hook(name)
+        // --- probability ---
+        && skolecas_num::distribution_command(name).is_none()
+    // --- /probability ---
     {
         out.insert(name.clone());
     }
@@ -503,12 +528,16 @@ impl<'a> GeoEnv<'a> {
 
 impl Env for GeoEnv<'_> {
     fn var(&self, name: &str) -> Option<f64> {
-        let object = self.state.by_name(name).ok()?;
+        // --- probability ---
+        let Ok(object) = self.state.by_name(name) else { return distributions::flag_value(name) };
+        // --- /probability ---
         object.kind.is_numeric().then(|| object.value.as_number().unwrap_or(f64::NAN))
     }
 
     fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
-        let object = self.state.by_name(name).ok()?;
+        // --- probability ---
+        let Ok(object) = self.state.by_name(name) else { return distributions::call(name, args) };
+        // --- /probability ---
         self.function(object.id, args)
     }
 

@@ -7,6 +7,9 @@ use skolecas_expr::{Expr, UnaryOp};
 
 use crate::command::{self, Kind as GraphKind};
 use crate::compute;
+// --- probability ---
+use crate::distributions;
+// --- /probability ---
 use crate::construction::{literal_value, transformed_source};
 use crate::expression;
 use crate::graph;
@@ -231,6 +234,12 @@ impl Construction {
             other => (None, other),
         };
         let Expr::Call { name: call, args } = value else { return Ok(None) };
+        // --- probability ---
+        // `Normal(μ, σ, x)` er en fordeling, ikke en normallinje.
+        if distributions::is_call(call, args.len()) {
+            return Ok(None);
+        }
+        // --- /probability ---
         if !command::is_command(call) {
             return Ok(None);
         }
@@ -301,6 +310,9 @@ impl Construction {
             };
             if let Expr::Call { name: call, args } = value
                 && command::is_command(call)
+                // --- probability ---
+                && !distributions::is_call(call, args.len())
+            // --- /probability ---
             {
                 match command::interpret(&c.state, call, args) {
                     Ok(definitions) => {

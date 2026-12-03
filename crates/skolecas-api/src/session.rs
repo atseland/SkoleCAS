@@ -150,6 +150,14 @@ impl Session {
         }
     }
 
+    // --- probability ---
+    /// Konstruksjonen, klar for en endring i panelets tilstand.
+    pub(crate) fn panel_construction(&mut self) -> &mut Construction {
+        self.end_gesture();
+        &mut self.construction
+    }
+    // --- /probability ---
+
     pub fn undo(&mut self) -> bool {
         self.end_gesture();
         self.construction.undo()

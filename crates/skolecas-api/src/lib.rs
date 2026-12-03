@@ -16,6 +16,10 @@ mod errors;
 mod format;
 mod grid;
 mod host;
+// --- probability ---
+pub mod hypothesis;
+pub mod probability;
+// --- /probability ---
 mod object;
 pub mod rpc;
 mod seams;
