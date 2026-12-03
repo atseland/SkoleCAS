@@ -42,6 +42,8 @@ const TABLE: &[([&str; 2], Cmd, bool)] = &[
     (["Midtpunkt", "Midpoint"], Cmd::Midpoint, true),
     (["Mangekant", "Polygon"], Cmd::Polygon, true),
     (["Normal", "Perpendicular"], Cmd::Normal, true),
+    // --- lists --- det entydige navnet.
+    (["Vinkelrett", "Perpendicular"], Cmd::Normal, true),
     (["Skjæring", "Intersect"], Cmd::Intersect, true),
     (["Plan", "Plane"], Cmd::Plane, false),
     (["Kule", "Sphere"], Cmd::Sphere, false),

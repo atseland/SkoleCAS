@@ -18,6 +18,9 @@ use crate::graph;
 // --- inline ---
 use crate::inline::{self, InlineDef};
 use crate::symbolic;
+// --- lists ---
+use crate::vectors;
+// --- /lists ---
 use crate::{Definition, GeoError, ObjectId};
 
 /// Slaget argument en kommando tar.
@@ -71,7 +74,7 @@ specs! {
     Ray ["Stråle", "Ray"] (Object, Object);
     Vector ["Vektor", "Vector"] (Object, Object);
     Parallel ["Parallell", "Parallel"] (Object, Object);
-    Perpendicular ["Normal", "Perpendicular"] (Object, Object);
+    Perpendicular ["Vinkelrett", "Normal", "Perpendicular"] (Object, Object);
     PerpendicularBisector ["Midtnormal", "PerpendicularBisector"] (Object, Object);
     SegmentBisector ["Midtnormal", "PerpendicularBisector"] (Object);
     AngleBisector ["Halveringslinje", "AngleBisector"] (Object, Object, Object);
@@ -513,6 +516,10 @@ fn resolve(
             return Ok(found);
         }
     }
+    // --- lists --- `Normal` med bare tall er nok ment som fordelingen.
+    if name == "Normal" && args.iter().all(|a| distributions::is_numeric(scratch, a)) {
+        return Err(GeoError::InvalidDefinition(distributions::NORMAL_HINT));
+    }
     Err(match (failed_argument, problem) {
         (Some(e), _) => e,
         (None, Some(e)) => explain(scratch, name, e, written),
@@ -589,7 +596,9 @@ fn expected(name: &str) -> &'static str {
 pub(crate) fn takes(state: &State, name: &str, args: &[Expr]) -> bool {
     is_command(name)
         // --- probability ---
-        && !distributions::is_call(name, args.len())
+        && !distributions::claims(state, name, args)
+        // --- lists ---
+        && !vectors::is_call(state, name, args)
         // --- /probability ---
         // --- 3d ---
         && !crate::space::claims(state, name, args)

@@ -1179,6 +1179,11 @@ pub(crate) fn parse_context<'a>(
     for name in hooks.chain(command_names()).chain(CURVE).chain(expression::TEXT) {
         ctx.define_function(name);
     }
+    // --- lists ---
+    for name in crate::names::list_names() {
+        ctx.define_function(name);
+    }
+    // --- /lists ---
     for (name, kind) in objects {
         match kind {
             ObjectKind::Function => ctx.define_function(name),
@@ -1198,6 +1203,8 @@ fn command_head(text: &str) -> Option<&str> {
     let (call, _) = rest.trim_start().split_once('(')?;
     let call = call.trim_end();
     let is_call = command_names().chain(CURVE).any(|c| c == call) || skolecas_cas::is_command(call);
+    // --- lists ---
+    let is_call = is_call || crate::names::list_names().any(|c| c == call);
     // --- probability ---
     let is_call = is_call || skolecas_num::distribution_command(call).is_some();
     // --- /probability ---

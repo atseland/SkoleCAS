@@ -16,6 +16,9 @@ use crate::graph;
 use crate::naming::{auto_name, is_valid_name, typed_number_name};
 use crate::style::PALETTE;
 use crate::symbolic::{self, StateLookup};
+// --- lists ---
+use crate::{lists, vectors};
+// --- /lists ---
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, SliderSpec};
 
 /// Flest punkter ett forslag lager.
@@ -68,7 +71,8 @@ impl Construction {
             || expression::curve_parts(&value).is_some()
             || expression::text_parts(&value).is_some()
             || matches!(value, Expr::List(_) | Expr::Text(_) | Expr::Tuple(_));
-        if structural || !value.free_symbols().contains("x") {
+        // --- lists --- `x` i vilkåret til `Filtrer` gjør ikke uttrykket til en funksjon.
+        if structural || !lists::uses_x(&value) {
             return Parsed { name, expr: value };
         }
         let name = name.or_else(|| keep.map(str::to_owned)).unwrap_or_else(|| {
@@ -144,12 +148,16 @@ impl Construction {
             expression::called_names(expr, &mut called);
             expression::free_names(expr)
         };
+        // --- lists ---
+        let mut reserved = BTreeSet::new();
+        lists::never_sliders(expr, &mut reserved);
         if own.is_some_and(|n| names.contains(n) || called.contains(n)) {
             return Err(GeoError::Cycle);
         }
         let missing: Vec<String> = names
             .into_iter()
             .filter(|n| self.find(n).is_none() && is_valid_name(n))
+            .filter(|n| !reserved.contains(n))
             // Cellereferanser leser fra regnearket og blir aldri glidere.
             .filter(|n| crate::sheet::cell_name(n).is_none())
             .collect();
@@ -311,7 +319,10 @@ impl Construction {
         let Expr::Call { name: call, args } = value else { return Ok(None) };
         // --- probability ---
         // `Normal(μ, σ, x)` er en fordeling, ikke en normallinje.
-        if distributions::is_call(call, args.len()) {
+        if distributions::claims(&self.state, call, args)
+            // --- lists --- `Vektor(P)` er en stedsvektor.
+            || vectors::is_call(&self.state, call, args)
+        {
             return Ok(None);
         }
         // --- /probability ---
@@ -405,7 +416,9 @@ impl Construction {
             if let Expr::Call { name: call, args } = value
                 && command::is_command(call)
                 // --- probability ---
-                && !distributions::is_call(call, args.len())
+                && !distributions::claims(&c.state, call, args)
+                // --- lists ---
+                && !vectors::is_call(&c.state, call, args)
                 // --- /probability ---
                 // --- 3d ---
                 && !crate::space::claims(&c.state, call, args)
