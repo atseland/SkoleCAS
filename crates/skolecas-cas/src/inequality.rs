@@ -109,14 +109,16 @@ fn compare(op: RelOp, l: f64, r: f64) -> bool {
 }
 
 fn collect(points: &mut Vec<Critical>, f: &Node, var: &str, zero: bool) -> Result<()> {
-    let roots = match solve::zeros(f, var, Domain::Real, 0) {
+    let roots = match solve::zeros(&solve::prepare(f, var), var, Domain::Real, 0) {
         Ok(r) => r.list,
         Err(CasError::CannotSolve | CasError::TooLarge) => {
             let fun = Fun::new(f, var)?;
-            numeric::roots_global(&|x| fun.at(x))
-                .into_iter()
-                .filter_map(solve::Root::approximate)
-                .collect()
+            let found = numeric::roots_global(&|x| fun.at(x));
+            // Med uendelig mange fortegnsskifter blir svaret ufullstendig.
+            if found.len() >= numeric::MAX_ROOTS {
+                return unsupported("Ulikheten har for mange løsningsintervaller.");
+            }
+            found.into_iter().filter_map(solve::Root::approximate).collect()
         }
         Err(e) => return Err(e),
     };
@@ -125,6 +127,8 @@ fn collect(points: &mut Vec<Critical>, f: &Node, var: &str, zero: bool) -> Resul
             return unsupported("Trigonometriske ulikheter støttes ikke ennå.");
         }
         let Some(value) = numeric::value(&r.value) else { continue };
+        // Falske røtter (etter kvadrering o.l.) er bare vanlige delepunkter.
+        let zero = zero && (!r.needs_check() || solve::satisfies(f, var, &r));
         match points.iter_mut().find(|p| same(p.value, value)) {
             Some(p) => p.zero |= zero,
             None => points.push(Critical { node: r.value, value, exact: r.exact, zero }),

@@ -122,6 +122,20 @@ impl Root {
         }
     }
 
+    /// Noen medlemmer av en periodisk familie; bare verdien selv uten parameter.
+    fn samples(&self) -> Vec<Root> {
+        let Some(p) = &self.param else { return vec![self.clone()] };
+        [0, 1, -1, 2, -2]
+            .into_iter()
+            .map(|k| Root { value: self.value.subs(p, &node::n(k)), param: None, ..self.clone() })
+            .collect()
+    }
+
+    /// Kommer roten fra en omforming som kan gi falske løsninger?
+    pub(crate) fn needs_check(&self) -> bool {
+        self.check
+    }
+
     pub(crate) fn to_expr(&self) -> Result<Expr> {
         let e = convert::to_expr(&self.value)?;
         if self.exact { Ok(e) } else { numeric::approximate(&e, DIGITS) }
@@ -165,7 +179,10 @@ impl Constraint {
                 && simplify::is_zero(&g));
         }
         if g.any(&|x| *x == Node::Const(Cn::I)) {
-            return !(matches!(self, Constraint::NonZero(_)) && simplify::is_zero(&g));
+            // Numeriske komplekse røtter kan ikke kontrolleres eksakt.
+            return !(matches!(self, Constraint::NonZero(_))
+                && root.exact
+                && simplify::is_zero(&g));
         }
         let Some(v) = numeric::value(&g) else { return false };
         let zero = v.abs() < 1e-9 && (!root.exact || simplify::is_zero(&g));
@@ -221,7 +238,7 @@ pub(crate) fn constraints(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
 }
 
 /// Stemmer kandidaten i likningen `f = 0`?
-fn satisfies(f: &Node, var: &str, root: &Root) -> bool {
+pub(crate) fn satisfies(f: &Node, var: &str, root: &Root) -> bool {
     let g = f.subs(var, &root.sample());
     if g == Node::Undefined {
         return false;
@@ -244,7 +261,7 @@ fn satisfies(f: &Node, var: &str, root: &Root) -> bool {
 }
 
 /// Skriv om eksponentialuttrykk slik at like grunntall slås sammen: `4^(x+1) = 4·2^(2x)`.
-fn prepare(f: &Node, var: &str) -> Node {
+pub(crate) fn prepare(f: &Node, var: &str) -> Node {
     let f = f.map(&mut |c| prepare(c, var));
     let Node::Pow(b, x) = &f else { return f };
     let Some(base) = b.as_num() else {
@@ -548,6 +565,18 @@ fn exponentials(
     Ok(Some(zeros(&simplify::expand(&equation)?, var, domain, depth + 1)?))
 }
 
+/// `log_b(c)` når `c` er et produkt av brøktall og røtter med rasjonal logaritme.
+fn exact_log(base: &BigRational, c: &Node) -> Option<BigRational> {
+    match c {
+        Node::Num(r) => arith::exact_log(base, r),
+        Node::Pow(b, x) => Some(arith::exact_log(base, b.as_num()?)? * x.as_num()?),
+        Node::Mul(f) => f.iter().try_fold(BigRational::from_integer(0.into()), |sum, g| {
+            Some(sum + exact_log(base, g)?)
+        }),
+        _ => None,
+    }
+}
+
 /// Løs `g(x) = c`.
 fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<Roots> {
     if c.any(&|x| *x == Node::Const(Cn::I)) {
@@ -569,11 +598,9 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
             let target = if **b == node::e() {
                 node::ln(c.clone())
             } else {
-                match (b.as_num(), c.as_num()) {
-                    (Some(b), Some(c)) if arith::exact_log(b, c).is_some() => {
-                        node::num(arith::exact_log(b, c).unwrap_or_default())
-                    }
-                    _ => node::div(node::ln(c.clone()), node::ln((**b).clone())),
+                match b.as_num().and_then(|b| exact_log(b, c)) {
+                    Some(r) => node::num(r),
+                    None => node::div(node::ln(c.clone()), node::ln((**b).clone())),
                 }
             };
             solve(x, target)
@@ -806,28 +833,67 @@ fn sort_roots(list: &mut Vec<Root>) {
     *list = out;
 }
 
+/// Søk etter løsninger numerisk når de symbolske metodene ikke strekker til.
+fn search(f: &Node, var: &str) -> Result<Roots> {
+    // Trappefunksjoner har hele intervaller av løsninger, som et søk ikke finner.
+    let step = f.any(&|x| {
+        matches!(x, Node::Func(n, _)
+            if matches!(n.as_str(), "floor" | "ceil" | "round" | "sign" | "mod" | "If"))
+    });
+    if step || f.symbols().iter().any(|s| s != var) {
+        return Err(CasError::CannotSolve);
+    }
+    let fun = Fun::new(f, var).map_err(|_| CasError::CannotSolve)?;
+    let found = numeric::roots_global(&|x| fun.at(x));
+    Ok(Roots::of(found.into_iter().filter_map(Root::approximate).collect()))
+}
+
+/// Behold kandidatene som ligger i definisjonsmengden og oppfyller likningen. Gir `None` når
+/// bare noen medlemmer av en periodisk familie gjør det.
+fn admissible(
+    list: Vec<Root>,
+    conditions: &[Constraint],
+    f: &Node,
+    var: &str,
+) -> Option<Vec<Root>> {
+    let mut out = Vec::new();
+    for root in list {
+        if root.value == Node::Undefined {
+            continue;
+        }
+        let results: Vec<bool> = root
+            .samples()
+            .iter()
+            .map(|r| {
+                conditions.iter().all(|c| c.holds(var, r)) && (!root.check || satisfies(f, var, r))
+            })
+            .collect();
+        if results.iter().all(|ok| *ok) {
+            out.push(root);
+        } else if results.iter().any(|ok| *ok) {
+            return None;
+        }
+    }
+    Some(out)
+}
+
 /// Løs likningen `expr` (eller `expr = 0`) med hensyn på `var`.
 pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> {
     let f = convert::difference(expr)?;
     let mut conditions = Vec::new();
     constraints(expr, var, &mut conditions);
-    let mut roots = match zeros(&prepare(&f, var), var, domain, 0) {
-        Ok(r) => r,
-        Err(CasError::CannotSolve | CasError::TooLarge) => {
-            if f.symbols().iter().any(|s| s != var) {
-                return Err(CasError::CannotSolve);
-            }
-            let fun = Fun::new(&f, var).map_err(|_| CasError::CannotSolve)?;
-            let found = numeric::roots_global(&|x| fun.at(x));
-            Roots::of(found.into_iter().filter_map(Root::approximate).collect())
-        }
+    let (mut roots, searched) = match zeros(&prepare(&f, var), var, domain, 0) {
+        Ok(r) => (r, false),
+        Err(CasError::CannotSolve | CasError::TooLarge) => (search(&f, var)?, true),
         Err(other) => return Err(other),
     };
-    roots.list.retain(|r| {
-        conditions.iter().all(|c| c.holds(var, r))
-            && (!r.check || satisfies(&f, var, r))
-            && r.value != Node::Undefined
-    });
+    roots.list = match admissible(roots.list, &conditions, &f, var) {
+        Some(list) => list,
+        None if !searched => {
+            admissible(search(&f, var)?.list, &conditions, &f, var).ok_or(CasError::CannotSolve)?
+        }
+        None => return Err(CasError::CannotSolve),
+    };
     sort_roots(&mut roots.list);
     Ok(roots)
 }
@@ -907,8 +973,8 @@ fn gauss(mut rows: Vec<Vec<Node>>, vars: &[String]) -> Result<Option<Vec<(String
         };
         rows.swap(r, p);
         let inverse = node::pow(rows[r][col].clone(), node::n(-1));
-        for k in 0..=columns {
-            rows[r][k] = simplify(&node::mul(vec![rows[r][k].clone(), inverse.clone()]))?;
+        for value in &mut rows[r] {
+            *value = simplify(&node::mul(vec![value.clone(), inverse.clone()]))?;
         }
         for i in 0..rows.len() {
             if i == r || rows[i][col].is_zero() {
@@ -982,6 +1048,29 @@ fn substitution(
     }
     if remaining.is_empty() {
         return Ok(vec![(Vec::new(), exact)]);
+    }
+    // Et produkt er null når en av faktorene er det: grenene løses hver for seg.
+    for i in 0..remaining.len() {
+        let (mut factors, _) = factor::numerator_factors(&remaining[i])?;
+        factors.retain(|g| vars.iter().any(|v| g.depends_on(v)));
+        if factors.len() < 2 {
+            // Multiplisiteten spiller ingen rolle for løsningene.
+            if let Some(g) = factors.pop() {
+                remaining[i] = g;
+            }
+            continue;
+        }
+        let mut out: Vec<(Assignment, bool)> = Vec::new();
+        for g in factors {
+            let mut branch = remaining.clone();
+            branch[i] = g;
+            for solution in substitution(branch, vars, exact, depth + 1)? {
+                if !out.contains(&solution) {
+                    out.push(solution);
+                }
+            }
+        }
+        return Ok(out);
     }
     let count = |f: &Node| vars.iter().filter(|v| f.depends_on(v)).count();
     remaining.sort_by_key(|f| (count(f), f.size()));

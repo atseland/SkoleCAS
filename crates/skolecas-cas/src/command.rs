@@ -104,6 +104,9 @@ fn function(e: &Expr) -> Result<(Expr, Option<String>)> {
         Expr::Assign { params: Some(p), value, .. } if p.len() == 1 => {
             Ok(((**value).clone(), Some(p[0].clone())))
         }
+        Expr::Equation { lhs, .. } => {
+            Ok((crate::body(e)?.clone(), crate::function_head(lhs).map(str::to_owned)))
+        }
         other => Ok((crate::body(other)?.clone(), None)),
     }
 }

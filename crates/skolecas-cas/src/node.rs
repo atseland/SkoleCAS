@@ -255,6 +255,16 @@ fn is_radical_number(base: &Node, exp: &Node) -> Option<(BigInt, BigInt, u32)> {
     Some((b.numer().clone(), x.numer().clone(), x.denom().to_u32()?))
 }
 
+/// Legg faktorene i et delprodukt til resultatet, med tallene samlet i koeffisienten.
+fn absorb(factors: Vec<Node>, coeff: &mut BigRational, out: &mut Vec<Node>) {
+    for f in factors {
+        match f {
+            Node::Num(r) => *coeff *= r,
+            other => out.push(other),
+        }
+    }
+}
+
 /// Produkt i kanonisk form.
 pub(crate) fn mul(factors: Vec<Node>) -> Node {
     mul_depth(factors, 0)
@@ -300,7 +310,7 @@ fn mul_depth(factors: Vec<Node>, depth: u8) -> Node {
             Node::Num(r) => coeff *= r,
             Node::Mul(inner) => {
                 again = true;
-                out.extend(inner);
+                absorb(inner, &mut coeff, &mut out);
             }
             Node::Pow(b, x) => match is_radical_number(&b, &x) {
                 Some((base, p, q)) => radicals.entry(q).or_default().push((base, p)),
@@ -328,7 +338,7 @@ fn mul_depth(factors: Vec<Node>, depth: u8) -> Node {
             Node::Num(r) => coeff *= r,
             Node::Mul(inner) => {
                 again = true;
-                out.extend(inner);
+                absorb(inner, &mut coeff, &mut out);
             }
             other => out.push(other),
         }

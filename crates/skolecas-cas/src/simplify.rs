@@ -78,7 +78,7 @@ fn present(rat: &mpoly::Rat, gens: &Gens) -> Result<Node> {
     if rat.d == MPoly::one() {
         return Ok(numerator);
     }
-    let (unit, factors) = factor::factor_mpoly(&rat.d, gens)?;
+    let (unit, factors) = factor::factor_mpoly(&rat.d)?;
     let repeated = factors.iter().any(|(_, m)| *m > 1);
     let denominator = if repeated {
         let mut parts = vec![node::num(unit)];

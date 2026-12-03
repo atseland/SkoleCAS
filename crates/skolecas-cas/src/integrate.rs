@@ -55,7 +55,9 @@ fn attempt(f: &Node, x: &str, depth: u32) -> Option<Node> {
     table(f, x)
         .or_else(|| rational(f, x))
         .or_else(|| expanded(f, x, depth))
+        .or_else(|| odd_trig_power(f, x, depth))
         .or_else(|| substitution(f, x, depth))
+        .or_else(|| linear_change(f, x, depth))
         .or_else(|| by_parts(f, x, depth))
         .or_else(|| exponential_trig(f, x))
 }
@@ -469,12 +471,12 @@ fn is_polynomial(f: &Node, x: &str) -> bool {
 fn by_parts(f: &Node, x: &str, depth: u32) -> Option<Node> {
     let factors = match f {
         Node::Mul(v) => v.clone(),
-        _ => return None,
+        other => vec![other.clone()],
     };
     let (poly, other): (Vec<Node>, Vec<Node>) =
         factors.into_iter().partition(|g| is_polynomial(g, x));
     let p = node::mul(poly);
-    if !p.depends_on(x) || other.len() != 1 {
+    if other.len() != 1 {
         return None;
     }
     let g = other.into_iter().next()?;
@@ -488,13 +490,21 @@ fn by_parts(f: &Node, x: &str, depth: u32) -> Option<Node> {
         }
         _ => false,
     };
-    if integrate_first {
-        // Deriver polynomet til det forsvinner.
-        let capital = attempt(&g, x, depth + 1)?;
-        let dp = simplify::expand(&differentiate(&p, x).ok()?).ok()?;
-        let rest = simplify::expand(&node::mul(vec![dp, capital.clone()])).ok()?;
-        let rest = attempt(&rest, x, depth + 1)?;
-        return Some(node::sub(node::mul(vec![p, capital]), rest));
+    if integrate_first && p.depends_on(x) {
+        // ∫p·g = Σ (−1)^k · p^(k) · G_(k+1); polynomet deriveres til det forsvinner.
+        let mut derivative = simplify::expand(&p).ok()?;
+        let mut integral = g;
+        let mut terms = Vec::new();
+        for k in 0..=60 {
+            if derivative.is_zero() {
+                return simplify::expand(&node::add(terms)).ok();
+            }
+            integral = simplify::expand(&attempt(&integral, x, depth + 1)?).ok()?;
+            let sign = node::n(if k % 2 == 0 { 1 } else { -1 });
+            terms.push(node::mul(vec![sign, derivative.clone(), integral.clone()]));
+            derivative = simplify::expand(&differentiate(&derivative, x).ok()?).ok()?;
+        }
+        return None;
     }
     let logarithmic = |g: &Node| match g {
         Node::Func(n, _) => matches!(n.as_str(), "ln" | "lg" | "log" | "atan" | "asin"),
@@ -513,6 +523,84 @@ fn by_parts(f: &Node, x: &str, depth: u32) -> Option<Node> {
         return Some(node::sub(node::mul(vec![capital, g]), rest));
     }
     None
+}
+
+/// Skift variabel til `t = a·x + b` når `t` står under en rot eller i en logaritme:
+/// `x·√(x + 3)` blir `(t − 3)·√t`.
+fn linear_change(f: &Node, x: &str, depth: u32) -> Option<Node> {
+    if x == SUBSTITUTE {
+        return None;
+    }
+    let mut list = Vec::new();
+    candidates(f, x, &mut list);
+    let t = node::sym(SUBSTITUTE);
+    for u in list {
+        let inside = f.any(&|g| match g {
+            Node::Pow(b, e) => **b == u && e.as_num().is_some_and(|r| !r.is_integer()),
+            Node::Func(n, a) => n == "ln" && a.first() == Some(&u),
+            _ => false,
+        });
+        let Some(a) = slope(&u, x).filter(|_| inside) else { continue };
+        let offset = u.subs(x, &node::n(0));
+        let old = node::div(node::sub(t.clone(), offset), a.clone());
+        let replaced = f.replace(&u, &t).subs(x, &old);
+        let replaced = simplify::expand(&replaced).ok()?;
+        if replaced.depends_on(x) {
+            continue;
+        }
+        if let Some(g) = attempt(&replaced, SUBSTITUTE, depth + 1) {
+            return Some(node::div(g.subs(SUBSTITUTE, &u), a));
+        }
+    }
+    None
+}
+
+/// `sin^m(u)·cos^n(u)` der en av eksponentene er odde: bruk `sin² + cos² = 1` og substituer.
+fn odd_trig_power(f: &Node, x: &str, depth: u32) -> Option<Node> {
+    let factors = match f {
+        Node::Mul(v) => v.clone(),
+        other => vec![other.clone()],
+    };
+    let mut powers: [i64; 2] = [0, 0];
+    let mut argument: Option<Node> = None;
+    for g in &factors {
+        let (base, k) = match g {
+            Node::Pow(b, e) => (&**b, e.as_num().and_then(arith::to_i64)?),
+            other => (other, 1),
+        };
+        let Node::Func(name, args) = base else { return None };
+        let [u] = args.as_slice() else { return None };
+        let index = match name.as_str() {
+            "sin" => 0,
+            "cos" => 1,
+            _ => return None,
+        };
+        if argument.as_ref().is_some_and(|a| a != u) || !(1..=25).contains(&k) {
+            return None;
+        }
+        argument = Some(u.clone());
+        powers[index] = k;
+    }
+    let u = argument?;
+    let a = slope(&u, x)?;
+    let [sines, cosines] = powers;
+    let odd = if cosines % 2 == 1 {
+        1
+    } else if sines % 2 == 1 {
+        0
+    } else {
+        return None;
+    };
+    // Med t = sin u (eller cos u) blir resten et polynom i t.
+    let t = node::sym(SUBSTITUTE);
+    let (own, other) = if odd == 1 { (sines, cosines) } else { (cosines, sines) };
+    let square = node::sub(node::n(1), node::pow(t.clone(), node::n(2)));
+    let polynomial =
+        node::mul(vec![node::pow(t, node::n(own)), node::pow(square, node::n((other - 1) / 2))]);
+    let integral = attempt(&simplify::expand(&polynomial).ok()?, SUBSTITUTE, depth + 1)?;
+    let (name, sign) = if odd == 1 { ("sin", 1) } else { ("cos", -1) };
+    let value = integral.subs(SUBSTITUTE, &func1(name, u));
+    Some(node::div(node::mul(vec![node::n(sign), value]), a))
 }
 
 /// `∫e^(px)·sin(qx) dx` og tilsvarende med cosinus.
@@ -581,6 +669,38 @@ fn singular_inside(f: &Node, expr_conditions: &[Constraint], x: &str, a: f64, b:
     })
 }
 
+/// Verdien i et endepunkt der ledd av typen `x·ln x` går mot null.
+fn logarithmic_endpoint(primitive: &Node, x: &str, end: &Node) -> Option<Node> {
+    let terms = match primitive {
+        Node::Add(t) => t.clone(),
+        other => vec![other.clone()],
+    };
+    let is_log = |g: &Node| {
+        let base = match g {
+            Node::Pow(b, e) if e.as_num().is_some_and(Signed::is_positive) => &**b,
+            other => other,
+        };
+        matches!(base, Node::Func(n, a) if (n == "ln" || n == "lg")
+            && !a.iter().any(|a| a.any(&|y| matches!(y, Node::Pow(_, e) if e.has_symbols()))))
+    };
+    let mut values = Vec::new();
+    for term in terms {
+        let direct = term.subs(x, end);
+        if direct != Node::Undefined {
+            values.push(direct);
+            continue;
+        }
+        let Node::Mul(factors) = &term else { return None };
+        let (logs, others): (Vec<Node>, Vec<Node>) =
+            factors.iter().cloned().partition(|g| is_log(g));
+        let rest = node::mul(others).subs(x, end);
+        if logs.is_empty() || rest == Node::Undefined || !simplify::is_zero(&rest) {
+            return None;
+        }
+    }
+    Some(node::add(values))
+}
+
 /// Bestemt integral. Det andre resultatet er usant når svaret er numerisk.
 pub(crate) fn definite(
     f: &Node,
@@ -623,7 +743,9 @@ pub(crate) fn definite(
             if direct != Node::Undefined {
                 return Some(direct);
             }
-            calculus::limit(&primitive, x, end).ok().filter(|(_, e)| *e).map(|(v, _)| v)
+            logarithmic_endpoint(&primitive, x, end).or_else(|| {
+                calculus::limit(&primitive, x, end).ok().filter(|(_, e)| *e).map(|(v, _)| v)
+            })
         };
         let value = simplify(&node::sub(at(b)?, at(a)?)).ok()?;
         if value.has_symbols() {

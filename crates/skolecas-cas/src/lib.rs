@@ -29,7 +29,7 @@ mod simplify;
 mod solve;
 mod upoly;
 
-use skolecas_expr::{BinaryOp, Env, Expr, eval_f64};
+use skolecas_expr::{BinaryOp, Env, Expr, eval_f64, is_builtin_function};
 
 pub use command::{Mode, eval_command, is_command};
 pub use error::{CasError, Result};
@@ -69,10 +69,22 @@ fn body(expr: &Expr) -> Result<&Expr> {
     match expr {
         Expr::Assign { value, .. } => Ok(value),
         Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(s) if s == "y") => Ok(rhs),
+        Expr::Equation { lhs, rhs } if function_head(lhs).is_some() => Ok(rhs),
         Expr::Equation { .. } | Expr::Relation { .. } | Expr::List(_) => {
             error::invalid("Forventet en funksjon eller et uttrykk.")
         }
         other => Ok(other),
+    }
+}
+
+/// Parameteren i et funksjonshode `f(x)`. Inne i en kommando leses `f(x) = …` som en likning.
+fn function_head(expr: &Expr) -> Option<&str> {
+    match expr {
+        Expr::Call { name, args } if !is_builtin_function(name) => match args.as_slice() {
+            [Expr::Symbol(p)] => Some(p),
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -102,7 +114,7 @@ pub fn expand(expr: &Expr) -> Result<Expr> {
 
 /// Faktoriser over de rasjonale tallene. Heltall primtallsfaktoriseres.
 pub fn factor(expr: &Expr) -> Result<Expr> {
-    map_parts(expr, &|n| factor::factor(&simplify::simplify(&n)?))
+    map_parts(expr, &|n| factor::factor(&n))
 }
 
 /// `navn = verdi` på øverste nivå er en likning når den skal løses.
@@ -277,14 +289,18 @@ fn agree_numerically(a: &Expr, b: &Expr) -> bool {
     names.extend(b.free_symbols());
     let names: Vec<String> = names.into_iter().collect();
     let mut checked = 0;
-    for x in [0.3127, 0.7719, 1.2931, 2.4177, 3.8713, -0.4391, -1.6183, -2.9137, 5.5511] {
+    const POINTS: [f64; 13] = [
+        0.3127, 0.7719, 1.2931, 2.4177, 3.8713, 5.5511, 17.337, 211.73, -0.4391, -1.6183, -2.9137,
+        -23.119, -307.41,
+    ];
+    for x in POINTS {
         let env = Sample(&names, x);
         let (Ok(p), Ok(q)) = (eval_f64(a, &env), eval_f64(b, &env)) else { return false };
         if p.is_finite() != q.is_finite() {
             return false;
         }
         if p.is_finite() {
-            if (p - q).abs() > 1e-9 * p.abs().max(1.0) {
+            if (p - q).abs() > 1e-9 * p.abs().max(q.abs()) + 1e-12 {
                 return false;
             }
             checked += 1;

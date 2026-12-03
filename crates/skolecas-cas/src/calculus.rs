@@ -250,6 +250,7 @@ fn at_infinity(f: &Node, x: &str, positive: bool) -> Option<Node> {
                 ("abs", Some(_)) => node::inf(),
                 (_, Some(_)) => return None,
                 ("ln" | "lg", None) if simplify::sign(&inner) != Some(1) => return None,
+                ("floor" | "ceil" | "round" | "sign", None) => return None,
                 (_, None) => node::func(name, vec![inner]),
             }
         }
@@ -326,6 +327,14 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
         return numeric_limit(&f, x, at).map(|v| (v, false));
     }
     let at = numeric::value(a);
+    // Funksjoner med sprang kan ikke bare settes inn i.
+    let jumps = f.any(&|n| {
+        matches!(n, Node::Func(name, _)
+            if matches!(name.as_str(), "floor" | "ceil" | "round" | "sign" | "mod" | "If"))
+    });
+    if jumps {
+        return numeric_limit(&f, x, at.ok_or(CasError::NoLimit)?).map(|v| (v, false));
+    }
     let direct = f.subs(x, a);
     if direct != Node::Undefined && !direct.any(&|n| *n == Node::Const(Cn::Inf)) {
         let direct = simplify(&direct)?;

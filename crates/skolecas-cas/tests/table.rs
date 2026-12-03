@@ -450,3 +450,38 @@ fn errors() {
     assert!(matches!(eval_command("Tull", &[], Mode::Exact), Err(CasError::UnknownCommand(_))));
     assert!(CasError::Undefined.to_string().contains("ikke definert"));
 }
+
+/// Tilfeller der en for enkel metode gir feil svar uten å si fra.
+#[test]
+fn subtle_cases() {
+    check(&[
+        ("Løs(sqrt(x + 2) <= x)", "{x >= 2}"),
+        ("Løs(sqrt(x + 2) >= x)", "{-2 <= x and x <= 2}"),
+        ("Løs(sqrt(x) - x >= 0)", "{0 <= x and x <= 1}"),
+        ("Løs(abs(x - 1) <= abs(x + 1))", "{x >= 0}"),
+        ("Løs(ln(x - 1) + ln(x + 1) > 0)", "{x > sqrt(2)}"),
+        ("Løs((x^2 - 1)/(x - 1) >= 2)", "{x > 1}"),
+        ("Løs(4^x - 3*2^x + 2 > 0)", "{x < 0, x > 1}"),
+        (
+            "Løs({x*y = 0, x^2 + y^2 = 1})",
+            "{{x = -1, y = 0}, {x = 0, y = -1}, {x = 0, y = 1}, {x = 1, y = 0}}",
+        ),
+        (
+            "Løs({x*y = 6, x^2 + y^2 = 13})",
+            "{{x = -3, y = -2}, {x = -2, y = -3}, {x = 2, y = 3}, {x = 3, y = 2}}",
+        ),
+        ("Løs({x^2 - y^2 = 0, x + 2y = 3})", "{{x = -3, y = 3}, {x = 1, y = 1}}"),
+        ("Forenkle(sqrt(2)*sqrt(3) - sqrt(6))", "0"),
+        ("Forenkle((sqrt(2) + sqrt(3))^2 - 5 - 2sqrt(6))", "0"),
+        ("Faktoriser(sqrt(2)*x + sqrt(2))", "sqrt(2)*(x + 1)"),
+    ]);
+    // En periodisk familie med unntak (x = 0) gis numerisk, ikke som tom mengde.
+    let found = run("Løs(sin(x)/x = 0)").unwrap();
+    assert!(found.contains("x = -3.14159265359, x = 3.14159265359"), "{found}");
+    for input in ["Løs(sin(x) + x/100 > 0)", "Grense(floor(x), 2)", "Grense(sign(x), 0)"] {
+        assert!(run(input).is_err(), "{input}: {:?}", run(input));
+    }
+    let a = parse("abs(x - 10)").unwrap();
+    let b = parse("10 - x").unwrap();
+    assert!(!skolecas_cas::is_equal(&a, &b).unwrap());
+}

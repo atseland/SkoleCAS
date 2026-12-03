@@ -130,6 +130,8 @@ pub(crate) fn roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Vec<f64> {
     dedupe(out)
 }
 
+pub(crate) const MAX_ROOTS: usize = 20;
+
 /// Røtter på hele tallinja: tett rundt origo og logaritmisk utover.
 pub(crate) fn roots_global(f: &dyn Fn(f64) -> f64) -> Vec<f64> {
     let mut points: Vec<f64> = Vec::new();
@@ -141,7 +143,12 @@ pub(crate) fn roots_global(f: &dyn Fn(f64) -> f64) -> Vec<f64> {
     let mut out = Vec::new();
     scan_points(f, &points, &mut out);
     let mut out = dedupe(out);
-    out.truncate(50);
+    // Ved uendelig mange røtter beholdes de nærmest origo.
+    if out.len() > MAX_ROOTS {
+        out.sort_by(|a, b| a.abs().total_cmp(&b.abs()));
+        out.truncate(MAX_ROOTS);
+        out.sort_by(f64::total_cmp);
+    }
     out
 }
 
@@ -317,6 +324,9 @@ pub(crate) fn quadrature(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<f64> 
     while let Some((a, b, depth)) = stack.pop() {
         let (value, err) = kronrod(f, a, b);
         work += 1;
+        if value.is_nan() {
+            return Err(CasError::Undefined);
+        }
         if !value.is_finite() {
             return Err(CasError::DivergentIntegral);
         }
