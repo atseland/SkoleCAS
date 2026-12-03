@@ -12,13 +12,18 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `NLøs(sin(x) = 0)` uten intervall | Samme grunn. Bruk `NLøs(likning, x, a, b)`. |
 | `NLøs(x^2 = -1)`, `Nullpunkt(e^x - 2x)`, `NLøs(e^x = 2x, x, 0, 5)`, `Nullpunkt(e^x - 2x, 0, 5)` | Et søk som ikke finner noe, beviser ikke at det ikke finnes løsninger. Meldingen oppgir intervallet. Tom løsningsmengde gis bare når de symbolske metodene viser det (`Nullpunkt(x^2 + 1, -3, 3)`). |
 | `Løs(sin(1/x) = 0)` | Løsningene hoper seg opp mot 0. |
-| Trigonometriske ulikheter (`sin(x) > 0`) | Ikke støttet ennå. |
+| Trigonometriske ulikheter uten intervall (`Løs(sin(x) > 0)`) | Periodiske løsningsmengder av intervaller støttes ikke. Oppgi et intervall: `Løs(sin(x) > 0, x, 0, 2π)`. |
+| `Løs(sin(x) = a, x, 0, 2π)`, `Løs(x = x, x, 0, 1)`, intervaller med over 1000 løsninger, og ulikheter der nullpunktene eller definisjonsmengden ikke finnes eksakt (`Løs(max(x, 0) > 0, x, -1, 1)`) | På et intervall må alle løsninger kunne telles opp sikkert. Parametre må settes inn som tall først. |
+| `Invers`, `Rang`, `Trappeform` og `Løs` av matriser med bokstaver eller irrasjonale tall | Et pivotelement kunne vært null. `Determinant` med bokstaver støttes opp til 6×6; `+`, `−`, produkt og potens går alltid. |
+| `Løs(A x = b, x)` der `A` er singulær og systemet har uendelig mange løsninger | Matriselikningen har ingen entydig løsning. `Løs([[…]])` med totalmatrisen viser dem. Matriser kan høyst være 20×20. |
+| `Taylor(ln(x), x, 0, 3)`, `Taylor(sqrt(x), x, 0, 1)`, `Taylor(abs(x), x, 0, 1)`, `Taylor(sin(x)/x, x, 0, 2)`, funksjoner med sprang | Funksjonen må være definert og deriverbar i en omegn av utviklingspunktet, kontrollert på uttrykket slik det er skrevet (også hevbare hull avvises). Orden høyst 20. |
 | Ulikheter med `floor`, `ceil`, `round`, `sign`, `mod`, `If` | Løsningsmengden har sprang som ikke finnes av fortegnsskjemaet. |
 | `Løs(floor(x) = 2)` | Hele intervaller er løsninger. |
 | `Løs(sqrt(sin(x)) = a, x)`, `Løs(floor(x) = a, x)` og andre parameterlikninger der betingelsene ikke kan stilles opp eller ikke består kontrollen | Et svar uten riktige betingelser ville vært galt for noen parameterverdier. |
 | `Løs(x^2 = a, x, a > 1)` og andre antakelser enn fortegn (`> 0`, `>= 0`, `< 0`, `<= 0`, `!= 0`), antakelser på systemer og ulikheter, `Løs(sin(x) = 0, x, x > 0)` | Antakelsen kan ikke brukes. |
 | `Delbrøk(1/(x^3 - 2))`, `Delbrøk(1/(x - a))` | Delbrøkoppspalting støtter bare brøktall som koeffisienter og faktorer av grad 1 og 2. |
 | `Sum(1/k, k, 1, n)`, `Sum(k·2^k, k, 1, n)`, `Produkt(k, k, 1, n)` | Lukkede former finnes bare for polynomer og geometriske rekker, og ikke for produkter. |
+| `Sum(2^k, k, 0, ∞)`, `GeometriskSum(1, -1, ∞)`, andre uendelige rekker enn geometriske | Rekken konvergerer ikke, eller det finnes ingen lukket form. Med bokstav som kvotient gis summen med vilkåret `\|r\| < 1`. |
 | Summer uten lukket form og produkter med over 100 000 ledd, produkter som går ut av flyttallenes område, og numeriske summer der leddene nuller nesten ut hverandre | Vakt mot heng og upålitelige desimaltall. |
 | `Løs((-2)^x = -9)` | Negativt grunntall gir ingen reell eksponentialfunksjon. Finner det numeriske søket røtter (`(-2)^x = 4`), gis de som tilnærming. |
 | `Løs(x = sqrt(-4))`, `Løs(sqrt(ln(1/2))^2 = x)` | Inndata inneholder tall som ikke er reelle. |
@@ -78,13 +83,18 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * Betingelsene er ikke alltid de enkleste mulige (`b^2/a^2 når b/a ≥ 0 og a ≠ 0`), noen kan
   følge av de andre, og motstridende antakelser kan gi en løsning med betingelser som aldri holder
   (`Løs(sqrt(a) sqrt(x) = b, x, {x < 0, b > 0})`) i stedet for `{}`.
-* En eksponent med bokstaver forutsetter positivt grunntall (`a^x = b` gir `a > 0`).
+* En eksponent med bokstaver forutsetter positivt grunntall (`a^x = b` gir `a > 0`). Det
+  gjelder også når den ukjente står i grunntallet: `Løs(x^n = a, x)` gir bare `a^(1/n)` når
+  `a > 0`, og `Løs(x^n = 16, x)` nevner ikke `-2` for `n = 4`. En antakelse om at den ukjente er
+  negativ avvises da.
 * Der definisjonsmengden inneholder ukjente funksjoner (`x + g(a) = 0`), er svaret generisk uten
   betingelser. `KLøs`, `Nullpunkt` og lineære systemer med parametre gir fortsatt generiske svar;
   systemene forutsetter at determinanten ikke er null.
 * `K0 (1 + r/100)^n` leses av tolken som et funksjonskall. `Løs` tolker det som et produkt når
-  navnet er en bokstav med tall, argumentet er en sum, differanse eller brøk uten den ukjente.
-  Andre kommandoer gjør ikke det; skriv `K0*(1 + r/100)^n`.
+  navnet er en bokstav med tall og argumentet er en sum, differanse eller brøk uten den ukjente.
+  Står den ukjente i argumentet, gjelder det bare startverdier (`K0`, `N0`) foran en potens med
+  bokstaver i eksponenten. Andre kommandoer, og algebrafeltet når navnet ikke er definert, gjør
+  ikke det; skriv `K0*(1 + r/100)^n`.
 * Summer med bokstaver som grenser forutsetter hele tall der øvre grense er minst én under nedre.
   `Delbrøk` forkorter felles faktorer og kan dermed utvide definisjonsmengden, som `Forenkle`.
 
@@ -92,7 +102,11 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 
 * Faktorisering finner ikke alle faktorer av grad 3 eller høyere uten rasjonale røtter
   (`(x^3+x+1)(x^3-x+1)` står uendret). Svaret er likt inndata, men ikke fullt faktorisert.
-* `Løs` isolerer ikke et grunntall med bokstav i eksponenten (`K = K0 (1 + r/100)^n` for `r`).
+* Matriser regnes i CAS-radene og kalkulatoren. Algebrafeltet har ingen matriseobjekter
+  (`A = [[1, 2], [3, 4]]` gir feilmelding der); kommandoer som gir et tall virker likevel.
+* I gradmodus får løsninger gradtegn bare når spørsmålet er en `Løs`- eller `NLøs`-kommando og
+  den ukjente selv er en vinkel. Skjuler trigonometrien seg i en definert funksjon
+  (`Løs(f(x) = 0, x, 0, 360)`), vises endelige løsninger som vanlige tall (som er gradtall).
 * I appen setter geometrilaget inn dokumentets definisjoner før motoren får uttrykket: en
   definert løpevariabel i `Produkt`/`PartialFractions` kan komme i veien.
 * Antiderivasjon mangler bl.a. `sqrt(x^2+1)`, `sin(ln x)` og `x·|x|`.

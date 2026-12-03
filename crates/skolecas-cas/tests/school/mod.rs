@@ -728,7 +728,10 @@ fn inequalities_on_intervals() {
                 [l, r].iter().any(|side| {
                     let at = |t: f64| ev(side, &Vals::one("x", t));
                     let here = at(x);
-                    [x - 1e-12, x + 1e-12].iter().any(|t| !((at(*t) - here).abs() < 1e-3))
+                    [x - 1e-12, x + 1e-12].iter().any(|t| {
+                        let step = (at(*t) - here).abs();
+                        step.is_nan() || step >= 1e-3
+                    })
                 })
             };
             for (l, h, lc, hc) in &pieces {

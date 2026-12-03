@@ -121,7 +121,8 @@ fn members(root: &Root, range: &Range) -> Result<Vec<Found>> {
     }
     let (x, y) = ((a - o) / p, (b - o) / p);
     let (first, last) = (x.min(y).floor() - 1.0, x.max(y).ceil() + 1.0);
-    if !(last - first <= MAX_POINTS as f64) || first.abs().max(last.abs()) > 1e12 {
+    let span = last - first;
+    if !span.is_finite() || span > MAX_POINTS as f64 || first.abs().max(last.abs()) > 1e12 {
         return unsupported("Intervallet inneholder for mange løsninger.");
     }
     let mut out = Vec::new();
@@ -277,9 +278,11 @@ fn sides(r: &Relation, var: &str, x: f64) -> Option<(f64, f64)> {
 /// Sannhetsverdien mellom to delepunkter, etterprøvd i flere punkter.
 fn between(t: &Tree, relations: &[Relation], var: &str, a: f64, b: f64) -> Result<bool> {
     let mut verdict = None;
-    let mut decided = 0;
     let mut defined: Vec<Option<bool>> = vec![None; relations.len()];
-    'samples: for s in [0.4871, 1e-4, 0.02, 0.117, 0.23, 0.65, 0.77, 0.883, 0.98, 0.9999] {
+    // Prøvene helt inntil delepunktene (de fire første) kan være for nære til å avgjøre. De
+    // andre må avgjøre: ellers kunne sidene være like på en del av intervallet.
+    let samples = [1e-4, 0.9999, 0.02, 0.98, 0.4871, 0.117, 0.23, 0.65, 0.77, 0.883];
+    'samples: for (index, s) in samples.into_iter().enumerate() {
         let x = a + (b - a) * s;
         let mut leaves = Vec::with_capacity(relations.len());
         for (i, r) in relations.iter().enumerate() {
@@ -293,7 +296,10 @@ fn between(t: &Tree, relations: &[Relation], var: &str, a: f64, b: f64) -> Resul
                 Some((p, q)) => {
                     // Så nær at avrunding kan avgjøre: dette punktet sier ingenting.
                     if (p - q).abs() <= 1e-12 * (1.0 + p.abs().max(q.abs())) {
-                        continue 'samples;
+                        if index < 4 {
+                            continue 'samples;
+                        }
+                        return unsure();
                     }
                     compare_values(r.op, p - q)
                 }
@@ -301,14 +307,17 @@ fn between(t: &Tree, relations: &[Relation], var: &str, a: f64, b: f64) -> Resul
         }
         let value = t.value(&leaves);
         if *verdict.get_or_insert(value) != value {
-            return unsupported("Kan ikke stille opp et sikkert fortegnsskjema for ulikheten.");
+            return unsure();
         }
-        decided += 1;
     }
     match verdict {
-        Some(v) if decided >= 3 => Ok(v),
-        _ => unsupported("Kan ikke stille opp et sikkert fortegnsskjema for ulikheten."),
+        Some(v) => Ok(v),
+        None => unsure(),
     }
+}
+
+fn unsure<T>() -> Result<T> {
+    unsupported("Kan ikke stille opp et sikkert fortegnsskjema for ulikheten.")
 }
 
 struct Point {

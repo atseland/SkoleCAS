@@ -222,7 +222,6 @@ pub(crate) fn run(helper: Helper, args: &[Expr]) -> Result<Expr> {
     })
 }
 
-/// `n` uten bruk andre steder: eksportert for testene av desimalformen.
 #[cfg(test)]
 mod tests {
     use super::*;
