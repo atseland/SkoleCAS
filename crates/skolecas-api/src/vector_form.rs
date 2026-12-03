@@ -1,0 +1,44 @@
+//! Valget mellom `(1, 2, 3)` som punkt og som vektoren `Vektor(1, 2, 3)`.
+
+use serde::Deserialize;
+use serde_json::Value;
+use skolecas_geo::ObjectId;
+
+use crate::errors::geo_error;
+use crate::sheet::{arguments, encode};
+use crate::{InputResult, Session};
+
+#[derive(Deserialize)]
+struct Form {
+    id: u64,
+    vector: bool,
+}
+
+impl Session {
+    /// Gjør et punkt i rommet til en vektor (`true`) eller omvendt, som ett angresteg.
+    pub fn set_vector_form(&mut self, id: u64, vector: bool) -> InputResult {
+        self.end_gesture();
+        match self.construction.set_vector_form(ObjectId(id), vector) {
+            Ok(()) => match self.object(id) {
+                Some(object) => InputResult::Ok { object: Box::new(object) },
+                None => self.failed(&skolecas_geo::GeoError::UnknownObject(ObjectId(id))),
+            },
+            Err(e) => self.failed(&e),
+        }
+    }
+
+    fn failed(&self, e: &skolecas_geo::GeoError) -> InputResult {
+        let e = geo_error(e, None);
+        InputResult::Error { code: e.code, name: e.name, message: e.message, start: 0, end: 0 }
+    }
+}
+
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
+    match command {
+        "vector_form" => {
+            let a: Form = arguments(args)?;
+            encode(session.set_vector_form(a.id, a.vector))
+        }
+        other => Err(format!("ukjent kommando «{other}»")),
+    }
+}

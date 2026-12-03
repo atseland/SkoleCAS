@@ -159,6 +159,25 @@ impl Painter<'_> {
                 self.polygon(&points, style, n);
             }
             Shape::Angle { .. } => {}
+            // --- conic --- kurven i xy-planet, så langt boksen rekker.
+            Shape::Conic { conic } => {
+                let (min, max) = (self.view.min, self.view.max);
+                if min.z > 0.0 || max.z < 0.0 {
+                    return;
+                }
+                let plane = Viewport {
+                    xmin: min.x,
+                    xmax: max.x,
+                    ymin: min.y,
+                    ymax: max.y,
+                    px_width: 600.0,
+                    px_height: 600.0,
+                };
+                for line in conic.polylines(&plane) {
+                    let points = line.into_iter().map(|(x, y)| Vec3::new(x, y, 0.0));
+                    self.polyline(points, style, n);
+                }
+            }
         }
     }
 

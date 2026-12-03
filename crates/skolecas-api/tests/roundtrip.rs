@@ -11,7 +11,7 @@ use skolecas_api::{CasMode, Host, InputResult, Session, ToolClick, ToolStatus};
 use skolecas_geo::{Definition as D, GeoValue, Tool};
 
 /// Antall varianter av [`D`]; [`variant`] må utvides sammen med den.
-const VARIANTS: usize = 36;
+const VARIANTS: usize = 37;
 
 /// Uttømmende uten jokertegn, så en ny variant ikke kan glemmes her.
 fn variant(d: &D) -> &'static str {
@@ -52,6 +52,8 @@ fn variant(d: &D) -> &'static str {
         D::YIntercept { .. } => "YIntercept",
         D::GraphIntersection { .. } => "GraphIntersection",
         D::Expression(_) => "Expression",
+        // --- conic --- alle konstruksjonene prøves i [`conics`].
+        D::Conic(_) => "Conic",
     }
 }
 
@@ -110,11 +112,16 @@ fn tool_id(tool: Tool) -> Option<&'static str> {
         Tool::Translate => "translate",
         Tool::Dilate => "dilate",
         Tool::Slider => "slider",
+        // --- conic ---
+        Tool::Ellipse => "ellipse",
+        Tool::Hyperbola => "hyperbola",
+        Tool::Parabola => "parabola",
+        Tool::ConicFivePoints => "conic5",
     })
 }
 
 /// Alle verktøyene; listen følger [`tool_id`].
-const TOOLS: [Tool; 29] = [
+const TOOLS: [Tool; 33] = [
     Tool::Move,
     Tool::Point,
     Tool::PointOnObject,
@@ -144,6 +151,11 @@ const TOOLS: [Tool; 29] = [
     Tool::Translate,
     Tool::Dilate,
     Tool::Slider,
+    // --- conic ---
+    Tool::Ellipse,
+    Tool::Hyperbola,
+    Tool::Parabola,
+    Tool::ConicFivePoints,
 ];
 
 thread_local! {
@@ -244,9 +256,48 @@ fn everything() -> Session {
     assert!(matches!(s_.update_object(a, patch), InputResult::Ok { .. }));
     s.cas_eval(1, "w_1 + 1", CasMode::Numeric);
     s.cas_eval(2, "x^2 = $1", CasMode::Solve);
+    // --- conic ---
+    conics(&mut s);
     // --- 3d ---
     space_everything(&mut s);
     s
+}
+
+// --- conic ---
+/// Verktøyene og kommandoene for kjeglesnitt, langt unna de andre figurene.
+fn conics(s: &mut Session) {
+    tool(s, "ellipse", &[(-103.0, 200.0), (-97.0, 200.0), (-100.0, 204.0)], None);
+    tool(s, "hyperbola", &[(-103.0, 230.0), (-97.0, 230.0), (-98.0, 231.0)], None);
+    tool(s, "line", &[(-101.0, 260.0), (-99.0, 260.0)], None);
+    tool(s, "parabola", &[(-100.5, 260.0), (-99.0, 263.0)], None);
+    tool(
+        s,
+        "conic5",
+        &[(-60.0, 0.0), (-59.0, 2.0), (-57.0, 2.5), (-55.0, 0.5), (-58.0, -2.0)],
+        None,
+    );
+    for text in [
+        "F_8 = (-3, -200)",
+        "G_8 = (3, -200)",
+        "P_8 = (0, -196)",
+        "T_8 = (9, -203)",
+        "k_8 = Ellipse(F_8, G_8, P_8)",
+        "h_8 = Hyperbel(F_8, G_8, w_1 + 1)",
+        "Brennpunkt(k_8)",
+        "Toppunkt(k_8)",
+        "Asymptote(h_8)",
+        "Styrelinje(h_8)",
+        "Akse(k_8)",
+        "n_8 = Eksentrisitet(h_8)",
+        "Polarlinje(T_8, k_8)",
+        "Tangent(T_8, k_8)",
+        "Sentrum(h_8)",
+        "x^2/9 + (y + 300)^2/4 = w_1",
+    ] {
+        input(s, text);
+    }
+    let k = id(s, "k_8");
+    assert!(s.conic_form(k, true));
 }
 
 // --- 3d ---
@@ -315,13 +366,7 @@ fn space_everything(s: &mut Session) {
         "a_7 = Avstand(A_7, p_7)",
         "w_7 = Vinkel(g_7, p_7)",
     ] {
-        // `Plan(…)` kan ikke stå inne i en annen kommando; slike linjer deles opp her.
-        if text.starts_with("l_7") {
-            input(s, "q_7 = Plan((0, 0, 1), (1, 0, 1), (0, 1, 1))");
-            input(s, "l_7 = Skjæring(p_7, q_7)");
-        } else {
-            input(s, text);
-        }
+        input(s, text);
     }
     space_click(s, "point", None, Some([7.0, 7.0]));
     space_click(s, "line", Some("A_7"), None);

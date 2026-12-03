@@ -118,7 +118,8 @@ fn equations_lists_text_curves_and_inequalities() {
         [
             ObjectKind::Line,
             ObjectKind::Line,
-            ObjectKind::Equation,
+            ObjectKind::Conic,
+            // Eksplisitte grafer forblir grafer.
             ObjectKind::Equation,
             ObjectKind::List,
             ObjectKind::Text,

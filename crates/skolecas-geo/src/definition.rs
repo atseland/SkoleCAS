@@ -44,6 +44,9 @@ pub enum ObjectKind {
     /// Flate `z = f(x, y)`, implisitt flate eller parameterflate.
     Surface,
     Curve3,
+    // --- conic ---
+    /// Kjeglesnitt; undertypen (ellipse, hyperbel …) følger verdien.
+    Conic,
 }
 
 impl ObjectKind {
@@ -59,7 +62,10 @@ impl ObjectKind {
 
     /// Kan inngå i skjæringer.
     pub fn is_intersectable(self) -> bool {
-        self.is_straight() || self == ObjectKind::Circle
+        self.is_straight()
+            || self == ObjectKind::Circle
+            // --- conic ---
+            || self == ObjectKind::Conic
     }
 
     /// Kan bære et punkt.
@@ -125,6 +131,8 @@ impl fmt::Display for ObjectKind {
             ObjectKind::Solid => "en romfigur",
             ObjectKind::Surface => "en flate",
             ObjectKind::Curve3 => "en romkurve",
+            // --- conic ---
+            ObjectKind::Conic => "et kjeglesnitt",
         })
     }
 }
@@ -307,6 +315,9 @@ pub enum Definition {
     /// Tall, avhengig punkt (`(x(A), 2)`), funksjon (`Expr::Assign` med parametre), likning,
     /// ulikhet, parameterkurve (`Kurve(…)`), liste eller tekst.
     Expression(Expr),
+    // --- conic ---
+    /// Konstruksjonene med kjeglesnitt.
+    Conic(crate::ConicDef),
 }
 
 impl Definition {
@@ -348,6 +359,8 @@ impl Definition {
             }
             Translate { object, vector } => vec![*object, *vector],
             Slope { line } => vec![*line],
+            // --- conic ---
+            Conic(def) => def.object_parents(),
         }
     }
 
@@ -360,6 +373,8 @@ impl Definition {
             | Rotate { angle: e, .. }
             | Dilate { factor: e, .. }
             | Expression(e) => Some(e),
+            // --- conic ---
+            Conic(def) => def.expr(),
             _ => None,
         }
     }
@@ -372,6 +387,8 @@ impl Definition {
             | Rotate { angle: e, .. }
             | Dilate { factor: e, .. }
             | Expression(e) => Some(e),
+            // --- conic ---
+            Conic(def) => def.expr_mut(),
             _ => None,
         }
     }

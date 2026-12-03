@@ -1,6 +1,8 @@
 //! Universell utforming: beskrivelser av objekter og visninger i vanlig språk, opplest matematikk
 //! og verktøyvalg fra en liste i stedet for med pekeren.
 
+// --- conic ---
+mod conic;
 mod speech;
 
 use serde::{Deserialize, Serialize};
@@ -76,6 +78,8 @@ fn noun(kind: Kind, slider: bool, lang: Lang) -> &'static str {
         Kind::Sphere => t("Kulen", "Kula", "Sphere"),
         Kind::Solid => t("Romfiguren", "Romfiguren", "Solid"),
         Kind::Surface => t("Flaten", "Flata", "Surface"),
+        // --- conic ---
+        Kind::Conic => t("Kjeglesnittet", "Kjeglesnittet", "Conic"),
     }
 }
 
@@ -290,6 +294,8 @@ fn describe(c: &Construction, o: &GeoObject, range: Option<(f64, f64)>, lang: La
         GeoValue::Implicit | GeoValue::Curve { .. } => {
             format!("{head}: {}", definition(c, o, lang))
         }
+        // --- conic ---
+        GeoValue::Conic(shape) => conic::describe(c, o, shape, lang),
         GeoValue::Space(value) => match value {
             SpaceValue::Point(p) => format!("{head} {at} {}", point3(*p, lang)),
             SpaceValue::Sphere(s) => format!(
@@ -318,6 +324,8 @@ fn anchor(c: &Construction, o: &GeoObject, vp: (f64, f64, f64, f64)) -> Point2 {
         GeoValue::Line(l) => l.origin,
         GeoValue::Ray { origin, dir } => *origin + *dir,
         GeoValue::Circle { center, radius } => Point2::new(center.x + radius, center.y),
+        // --- conic ---
+        GeoValue::Conic(conic) => conic.point_at(0.0).unwrap_or(middle),
         GeoValue::Polygon(p) if p.len() > 1 => between(p[0], p[1]),
         GeoValue::Angle(a) => a.arc.map_or(middle, |arc| arc.vertex),
         GeoValue::Function => (0..=8)

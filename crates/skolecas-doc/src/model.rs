@@ -343,11 +343,13 @@ pub enum GridType {
     Polar,
 }
 
-/// 3D-visningen. Foreløpig bare plass til kameraet.
+/// 3D-visningen.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct View3d {
     pub camera: Camera,
+    /// Kameraet er lagret av en visning. Uten dette har filen bare standardverdiene.
+    pub camera_saved: bool,
 }
 
 /// Kamera som går i bane rundt et målpunkt. Vinkler i radianer.

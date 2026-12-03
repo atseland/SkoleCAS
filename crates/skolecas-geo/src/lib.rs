@@ -22,6 +22,9 @@
 pub mod angles;
 mod command;
 mod compute;
+// --- conic ---
+mod conic;
+// --- /conic ---
 mod construction;
 mod defer;
 mod definition;
@@ -55,6 +58,9 @@ mod panel;
 
 use serde::{Deserialize, Serialize};
 
+// --- conic ---
+pub use conic::{Conic, ConicDef, ConicShape, ConicType, polar, tangent};
+// --- /conic ---
 pub use construction::{Construction, GeoObject, TextRow};
 pub use defer::DeferPolicy;
 pub use definition::{Definition, ObjectKind};

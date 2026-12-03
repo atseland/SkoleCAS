@@ -9,14 +9,13 @@ import { app, PRESETS, setTool, tool } from "../layout";
 import {
   clampElevation,
   clampHalf,
-  HOME,
   outward,
   screenAxes,
   standard,
   viewBox,
-  type Orbit,
   type StandardView,
 } from "../space/camera";
+import { orbit, setOrbit, setSpaceSize } from "../space/orbit";
 import { SpaceRenderer, type Hit, type LabelItem, type PointItem } from "../space/renderer";
 import { spaceApi, type Quality, type Scene, type Vec3 } from "../spaceApi";
 import {
@@ -63,9 +62,6 @@ type Drag =
       offset: Vec3;
       last: Vec2;
     };
-
-// Kameraet huskes når panelene bygges om.
-const [orbit, setOrbit] = createSignal<Orbit>(HOME);
 
 export default function SpaceView() {
   let canvas!: HTMLCanvasElement;
@@ -497,6 +493,8 @@ export default function SpaceView() {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       setSize({ width, height });
+      // --- export ---
+      if (width >= 1 && height >= 1) setSpaceSize({ width, height });
     });
     observer.observe(container);
     // WebKit melder klyp på styreflaten som egne hendelser.

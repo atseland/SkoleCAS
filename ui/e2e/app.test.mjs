@@ -28,7 +28,8 @@ describe("SkoleCAS i nettleseren", () => {
     const all = await t.objects();
     assert.deepEqual(
       all.map((o) => o.kind),
-      ["function", "equation", "equation", "curve"],
+      // En andregradslikning er et kjeglesnitt.
+      ["function", "equation", "conic", "curve"],
     );
     for (const o of all) assert.ok((await drawn(o.id)).length > 0, o.text);
     assert.equal(await t.page.locator("[data-row]").count(), 4);

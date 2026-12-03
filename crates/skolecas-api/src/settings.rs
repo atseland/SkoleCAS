@@ -186,6 +186,8 @@ pub struct ViewState {
     pub layout: Option<LayoutState>,
     pub graphics: Option<ViewportBounds>,
     pub graphics2: Option<ViewportBounds>,
+    // --- camera ---
+    pub camera: Option<crate::OrbitState>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -195,6 +197,8 @@ pub struct ViewUpdate {
     pub layout: Option<LayoutState>,
     pub graphics: Option<ViewportBounds>,
     pub graphics2: Option<ViewportBounds>,
+    // --- camera ---
+    pub camera: Option<crate::OrbitState>,
 }
 
 fn valid_bounds(b: &ViewportBounds) -> bool {
@@ -261,6 +265,8 @@ impl Session {
             }),
             graphics: saved(&self.frame.views.graphics),
             graphics2: saved(&self.frame.views.graphics2),
+            // --- camera ---
+            camera: crate::camera::saved(&self.frame),
         }
     }
 
@@ -278,6 +284,10 @@ impl Session {
                 target.viewport = bounds;
                 target.viewport_saved = true;
             }
+        }
+        // --- camera ---
+        if let Some(camera) = update.camera {
+            crate::camera::store(&mut self.frame, camera);
         }
         if let Some(layout) = update.layout
             && let Some((_, app)) = APPS.iter().find(|(n, _)| *n == layout.app)

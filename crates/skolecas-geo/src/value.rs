@@ -87,6 +87,8 @@ pub enum GeoValue {
     Text(String),
     // --- 3d ---
     Space(crate::SpaceValue),
+    // --- conic ---
+    Conic(crate::Conic),
     Undefined,
 }
 
@@ -145,6 +147,8 @@ impl GeoValue {
         match self {
             GeoValue::Point(q) => Some(p.distance(*q)),
             GeoValue::Circle { center, radius } => Some((p.distance(*center) - radius).abs()),
+            // --- conic ---
+            GeoValue::Conic(c) => c.distance(p),
             GeoValue::Polygon(points) => geom::edges(points)
                 .map(|(a, b)| geom::segment(a, b).distance(p))
                 .min_by(f64::total_cmp),
@@ -171,6 +175,8 @@ impl GeoValue {
                 GeoValue::Circle { center: map.point(*center), radius: radius * map.scale() }
             }
             GeoValue::Polygon(p) => GeoValue::Polygon(p.iter().map(|q| map.point(*q)).collect()),
+            // --- conic ---
+            GeoValue::Conic(c) => c.transformed(map).map_or(GeoValue::Undefined, GeoValue::Conic),
             _ => GeoValue::Undefined,
         }
     }
@@ -191,6 +197,8 @@ impl GeoValue {
             GeoValue::Curve { from, to } => from.is_finite() && to.is_finite(),
             // --- 3d ---
             GeoValue::Space(v) => v.is_finite(),
+            // --- conic ---
+            GeoValue::Conic(c) => c.is_finite(),
             GeoValue::Function
             | GeoValue::Implicit
             | GeoValue::List(_)

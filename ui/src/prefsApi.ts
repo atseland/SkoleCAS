@@ -58,6 +58,8 @@ export interface ViewState {
   layout: LayoutState | null;
   graphics: Bounds | null;
   graphics2: Bounds | null;
+  // --- camera ---
+  camera: import("./space/camera").Orbit | null;
 }
 
 export interface ViewUpdate {
@@ -65,6 +67,8 @@ export interface ViewUpdate {
   layout: LayoutState;
   graphics: Bounds | null;
   graphics2: Bounds | null;
+  // --- camera ---
+  camera: import("./space/camera").Orbit;
 }
 
 export type Dash = "auto" | "solid" | "dashed" | "dotted" | "dashDot";

@@ -87,6 +87,15 @@ const SPACE3: &[&str] = &["A = (0, 0, 0)", "B = (3, 0, 0)", "C = (0, 3, 0)", "D 
 const BASE3: &[&str] =
     &["A = (0, 0, 0)", "B = (3, 0, 0)", "C = (0, 3, 0)", "grunnflate = Mangekant(A, B, C)"];
 const SOLID: &[&str] = &["M = (0, 0, 0)", "terning = Kube(M, 2)"];
+// --- conic ---
+const FOCI: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "P = (0, 4)"];
+const FOCI_RIGHT: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "P = (4, 3)"];
+const FOCUS_LINE: &[&str] = &["F = (0, 1)", "A = (0, -1)", "B = (2, -1)", "d = Linje(A, B)"];
+const FIVE: &[&str] = &["A = (3, 0)", "B = (-3, 0)", "C = (0, 2)", "D = (0, -2)", "P = (2, 1.5)"];
+const ELLIPSE: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "k = Ellipse(F, G, 5)"];
+const HYPERBOLA: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "h = Hyperbel(F, G, 2)"];
+const POLE: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "k = Ellipse(F, G, 5)", "P = (8, 2)"];
+// --- /conic ---
 
 pub(super) static ENTRIES: &[Entry] = &[
     // ---- Algebra ------------------------------------------------------------------------------
@@ -345,15 +354,17 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(SYM, &["x-verdi", "Funksjon"]),
             f(A, &["Punkt", "Sirkel"]),
             f(A, &["Punkt", "Sirkel", "Nummer"]),
+            f(A, &["Punkt", "Kjeglesnitt"]),
         ],
         [
-            "Tangenten til en graf ved en x-verdi, eller tangentene fra et punkt til en sirkel.",
-            "Tangenten til ein graf ved ein x-verdi, eller tangentane frå eit punkt til ein sirkel.",
-            "The tangent to a graph at an x value, or the tangents from a point to a circle.",
+            "Tangenten til en graf ved en x-verdi, eller tangentene fra eller i et punkt til en sirkel eller et kjeglesnitt.",
+            "Tangenten til ein graf ved ein x-verdi, eller tangentane frå eller i eit punkt til ein sirkel eller eit kjeglesnitt.",
+            "The tangent to a graph at an x value, or the tangents from or at a point to a circle or conic.",
         ],
         &[
             ex(SYM, "Tangent(2, x^2)"),
             with(&["M = (0, 0)", "c = Sirkel(M, 2)", "P = (4, 0)"], "Tangent(P, c)"),
+            with(POLE, "Tangent(P, k)"),
         ],
     ),
     command(
@@ -1095,9 +1106,13 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Sentrum", "Center"],
-        &[f(A, &["Sirkel"])],
-        ["Sentrum i en sirkel.", "Sentrum i ein sirkel.", "The centre of a circle."],
-        &[with(CIRCLE, "Sentrum(c)")],
+        &[f(A, &["Sirkel"]), f(A, &["Kjeglesnitt"])],
+        [
+            "Sentrum i en sirkel, ellipse eller hyperbel.",
+            "Sentrum i ein sirkel, ellipse eller hyperbel.",
+            "The centre of a circle, ellipse or hyperbola.",
+        ],
+        &[with(CIRCLE, "Sentrum(c)"), with(ELLIPSE, "Sentrum(k)")],
     ),
     command(
         Category::Geometry,
@@ -1135,13 +1150,13 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Vektor", "Vector"],
-        &[f(A, &["Startpunkt", "Endepunkt"]), f(A, &["Punkt"])],
+        &[f(A, &["Startpunkt", "Endepunkt"]), f(A, &["Punkt"]), f(A, &["x", "y", "z"])],
         [
-            "Vektoren fra ett punkt til et annet. I rommet gir ett punkt vektoren fra origo.",
-            "Vektoren frå eitt punkt til eit anna. I rommet gir eitt punkt vektoren frå origo.",
-            "The vector from one point to another. In space one point gives the vector from the origin.",
+            "Vektoren fra ett punkt til et annet. I rommet gir ett punkt eller tre tall vektoren fra origo; (1, 2, 3) alene er et punkt.",
+            "Vektoren frå eitt punkt til eit anna. I rommet gir eitt punkt eller tre tal vektoren frå origo; (1, 2, 3) åleine er eit punkt.",
+            "The vector from one point to another. In space one point or three numbers give the vector from the origin; (1, 2, 3) alone is a point.",
         ],
-        &[with(AB, "Vektor(A, B)"), ex(A, "Vektor((1, 2, 3))")],
+        &[with(AB, "Vektor(A, B)"), ex(A, "Vektor((1, 2, 3))"), ex(A, "Vektor(1, 2, 3)")],
     ),
     command(
         Category::Geometry,
@@ -1229,12 +1244,141 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Hjørne", "Vertex"],
         &[f(A, &["Mangekant", "Nummer"])],
         [
-            "Hjørne nummer n i en mangekant.",
-            "Hjørne nummer n i ein mangekant.",
-            "Vertex number n of a polygon.",
+            "Hjørne nummer n i en mangekant. Vertex virker også på kjeglesnitt, som Toppunkt.",
+            "Hjørne nummer n i ein mangekant. Vertex verkar òg på kjeglesnitt, som Toppunkt.",
+            "Vertex number n of a polygon, or the vertices of a conic.",
         ],
         &[with(TRIANGLE, "Hjørne(poly, 2)")],
     ),
+    // --- conic ---
+    command(
+        Category::Geometry,
+        &["Ellipse"],
+        &[
+            f(A, &["Brennpunkt", "Brennpunkt", "Stor halvakse"]),
+            f(A, &["Brennpunkt", "Brennpunkt", "Punkt"]),
+        ],
+        [
+            "Ellipsen med to brennpunkter og en stor halvakse, eller gjennom et punkt.",
+            "Ellipsen med to brennpunkt og ei stor halvakse, eller gjennom eit punkt.",
+            "The ellipse with two foci and a semi-major axis, or through a point.",
+        ],
+        &[with(FOCI, "Ellipse(F, G, P)"), with(FOCI, "Ellipse(F, G, 5)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Hyperbel", "Hyperbola"],
+        &[
+            f(A, &["Brennpunkt", "Brennpunkt", "Halv hovedakse"]),
+            f(A, &["Brennpunkt", "Brennpunkt", "Punkt"]),
+        ],
+        [
+            "Hyperbelen med to brennpunkter og en halv hovedakse, eller gjennom et punkt.",
+            "Hyperbelen med to brennpunkt og ei halv hovudakse, eller gjennom eit punkt.",
+            "The hyperbola with two foci and a semi-transverse axis, or through a point.",
+        ],
+        &[with(FOCI_RIGHT, "Hyperbel(F, G, P)"), with(FOCI, "Hyperbel(F, G, 2)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Parabel", "Parabola"],
+        &[f(A, &["Brennpunkt", "Styrelinje"])],
+        [
+            "Parabelen med gitt brennpunkt og styrelinje.",
+            "Parabelen med gitt brennpunkt og styrelinje.",
+            "The parabola with a given focus and directrix.",
+        ],
+        &[with(FOCUS_LINE, "Parabel(F, d)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Kjeglesnitt", "Conic"],
+        &[f(A, &["Punkt", "Punkt", "Punkt", "Punkt", "Punkt"])],
+        [
+            "Kjeglesnittet gjennom fem punkter.",
+            "Kjeglesnittet gjennom fem punkt.",
+            "The conic through five points.",
+        ],
+        &[with(FIVE, "Kjeglesnitt(A, B, C, D, P)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Brennpunkt", "Focus"],
+        &[f(A, &["Kjeglesnitt"]), f(A, &["Kjeglesnitt", "Nummer"])],
+        [
+            "Brennpunktene til et kjeglesnitt.",
+            "Brennpunkta til eit kjeglesnitt.",
+            "The foci of a conic.",
+        ],
+        &[with(ELLIPSE, "Brennpunkt(k)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Toppunkt"],
+        &[f(A, &["Kjeglesnitt"]), f(A, &["Kjeglesnitt", "Nummer"])],
+        [
+            "Toppunktene til et kjeglesnitt. På engelsk heter kommandoen Vertex.",
+            "Toppunkta til eit kjeglesnitt. På engelsk heiter kommandoen Vertex.",
+            "The vertices of a conic. The English name is Vertex.",
+        ],
+        &[with(ELLIPSE, "Toppunkt(k)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Asymptote"],
+        &[f(A, &["Hyperbel"]), f(A, &["Hyperbel", "Nummer"])],
+        [
+            "Asymptotene til en hyperbel.",
+            "Asymptotane til ein hyperbel.",
+            "The asymptotes of a hyperbola.",
+        ],
+        &[with(HYPERBOLA, "Asymptote(h)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Styrelinje", "Directrix"],
+        &[f(A, &["Kjeglesnitt"]), f(A, &["Kjeglesnitt", "Nummer"])],
+        [
+            "Styrelinjene til en ellipse, hyperbel eller parabel.",
+            "Styrelinjene til ein ellipse, hyperbel eller parabel.",
+            "The directrices of an ellipse, hyperbola or parabola.",
+        ],
+        &[with(ELLIPSE, "Styrelinje(k)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Akse", "Axes", "Axis"],
+        &[f(A, &["Kjeglesnitt"]), f(A, &["Kjeglesnitt", "Nummer"])],
+        [
+            "Symmetriaksene til et kjeglesnitt, hovedaksen først.",
+            "Symmetriaksane til eit kjeglesnitt, hovudaksen først.",
+            "The axes of symmetry of a conic, the major axis first.",
+        ],
+        &[with(ELLIPSE, "Akse(k)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Eksentrisitet", "Eccentricity"],
+        &[f(A, &["Kjeglesnitt"])],
+        [
+            "Eksentrisiteten til et kjeglesnitt.",
+            "Eksentrisiteten til eit kjeglesnitt.",
+            "The eccentricity of a conic.",
+        ],
+        &[with(ELLIPSE, "Eksentrisitet(k)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Polarlinje", "Polar"],
+        &[f(A, &["Punkt", "Kjeglesnitt"])],
+        [
+            "Polarlinjen til et punkt med hensyn på et kjeglesnitt.",
+            "Polarlinja til eit punkt med omsyn på eit kjeglesnitt.",
+            "The polar line of a point with respect to a conic.",
+        ],
+        &[with(POLE, "Polarlinje(P, k)")],
+    ),
+    // --- /conic ---
     command(
         Category::Geometry,
         &["PunktPå", "PointOn"],
@@ -1262,9 +1406,9 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Skjæring", "Intersect"],
         &[f(A, &["Objekt", "Objekt"]), f(A, &["Objekt", "Objekt", "Nummer"])],
         [
-            "Skjæringspunktene eller skjæringslinjen mellom to objekter, i planet eller rommet.",
-            "Skjeringspunkta eller skjeringslinja mellom to objekt, i planet eller rommet.",
-            "The intersection points or line of two objects, in the plane or in space.",
+            "Skjæringspunktene eller skjæringslinjen mellom to objekter, i planet eller rommet. I rommet kan argumentene selv være kommandoer.",
+            "Skjeringspunkta eller skjeringslinja mellom to objekt, i planet eller rommet. I rommet kan argumenta sjølve vere kommandoar.",
+            "The intersection points or line of two objects, in the plane or in space. In space the arguments may be commands.",
         ],
         &[
             with(TWO_GRAPHS, "Skjæring(f, g)"),
@@ -1272,6 +1416,7 @@ pub(super) static ENTRIES: &[Entry] = &[
                 &["M = (0, 0)", "c = Sirkel(M, 2)", "A = (-3, 1)", "B = (3, 1)", "g = Linje(A, B)"],
                 "Skjæring(c, g)",
             ),
+            with(SPACE3, "Skjæring(Plan(B, C, D), Linje(A, (1, 1, 1)))"),
         ],
     ),
     command(
