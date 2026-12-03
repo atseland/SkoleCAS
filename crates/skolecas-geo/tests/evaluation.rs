@@ -41,3 +41,15 @@ fn piecewise_function_with_several_branches() {
         assert_eq!(c.eval_function(f, &[x]), Some(y), "{x}");
     }
 }
+
+/// Eksakte brøker med hundrevis av siffer i teller og nevner, her fra en sum av potenser.
+#[test]
+fn an_exact_sum_with_hundreds_of_digits() {
+    let mut c = Construction::new();
+    for t in [0.000000123456789012, 0.000123456789012, 1.24938268] {
+        value(&mut c, &format!("t = {t:.18}"));
+        let want: f64 = (1..=20).map(|k| (t / 5.0f64).powi(k) / f64::from(k)).sum();
+        let got = value(&mut c, "q = Sum((t/5)^k/k, k, 1, 20)");
+        assert!((got / want - 1.0).abs() < 1e-9, "{t}: {got} != {want}");
+    }
+}

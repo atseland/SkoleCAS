@@ -1,7 +1,8 @@
 //! Evaluatoren: alt parseren godtar kan regnes ut, vilkår og udefinerte verdier, grenseområder.
 
 use skolecas_expr::{
-    EmptyEnv, ParseContext, builtin_function_names, eval_f64, parse, parse_stored, to_text,
+    EmptyEnv, Expr, Number, ParseContext, builtin_function_names, eval_f64, parse, parse_stored,
+    to_text,
 };
 
 #[track_caller]
@@ -190,4 +191,24 @@ fn glued_not_equal_is_ambiguous() {
     // Lagret tekst fra eldre filer leses som før.
     let stored = parse_stored("x!=3", &ParseContext::default()).unwrap();
     assert_eq!(to_text(&stored), "x != 3");
+}
+
+/// Eksakte brøker med hundrevis av siffer skrives som heltall delt på heltall; hver for seg er
+/// de for store for et flyttall.
+#[test]
+fn quotients_of_huge_integers() {
+    let digits = |lead: &str, zeros: usize| format!("{lead}{}", "0".repeat(zeros));
+    close(&format!("{} / {}", digits("3", 400), digits("2", 400)), 1.5);
+    close(&format!("-{} / {}", digits("3", 400), digits("2", 399)), -15.0);
+    close(&format!("{} / -{}", digits("1", 350), digits("4", 350)), -0.25);
+    // Bare den ene siden er for stor, men kvotienten er endelig.
+    let got = value(&format!("{} / {}", digits("1", 300), digits("1", 400)));
+    assert!((got / 1e-100 - 1.0).abs() < 1e-12, "{got}");
+    close(&format!("{} / {}", digits("1", 310), digits("1", 300)), 1e10);
+    // Kvotienten er virkelig utenfor området.
+    assert_eq!(value(&format!("{} / 2", digits("1", 400))), f64::INFINITY);
+    assert_eq!(value(&format!("2 / {}", digits("1", 400))), 0.0);
+    // Som ett tall (brøk laget av programmet).
+    let fraction = Expr::Number(Number::Rational { num: digits("3", 400), den: digits("2", 400) });
+    assert_eq!(eval_f64(&fraction, &EmptyEnv), Ok(1.5));
 }

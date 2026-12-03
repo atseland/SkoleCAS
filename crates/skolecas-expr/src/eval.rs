@@ -3,7 +3,7 @@
 //! Dette er den ENESTE flyttallsevaluatoren i workspacet. cas, num, geo og api bruker den via
 //! [`Env`] for å slå opp variabler og brukerdefinerte funksjoner. Utvid her, ikke dupliser.
 
-use crate::{BinaryOp, Constant, Expr, RelOp, UnaryOp};
+use crate::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
 
 /// Oppslag av navn under evaluering.
 pub trait Env {
@@ -110,6 +110,10 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
                 BinaryOp::Add => a + b,
                 BinaryOp::Sub => a - b,
                 BinaryOp::Mul => a * b,
+                // Eksakte brøker med hundrevis av siffer: hver side flyter over for seg.
+                BinaryOp::Div if a.is_infinite() || b.is_infinite() => {
+                    integer_quotient(lhs, rhs).unwrap_or(a / b)
+                }
                 BinaryOp::Div => a / b,
                 BinaryOp::Pow => pow(a, b),
                 BinaryOp::And => and(a, b),
@@ -132,6 +136,24 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
         Expr::Call { name, args } => return call(name, args, env),
         _ => return Err(EvalError::NotNumeric),
     })
+}
+
+/// Kvotienten av to skrevne heltall, regnet eksakt. `None` for andre uttrykk.
+fn integer_quotient(lhs: &Expr, rhs: &Expr) -> Option<f64> {
+    fn integer(e: &Expr) -> Option<(bool, &str)> {
+        match e {
+            Expr::Number(Number::Integer(s)) => Some(match s.strip_prefix('-') {
+                Some(digits) => (true, digits),
+                None => (false, s),
+            }),
+            Expr::Unary { op: UnaryOp::Neg, expr } => integer(expr).map(|(n, s)| (!n, s)),
+            _ => None,
+        }
+    }
+    let ((minus_a, a), (minus_b, b)) = (integer(lhs)?, integer(rhs)?);
+    let sign = if minus_a != minus_b { "-" } else { "" };
+    let fraction = Number::Rational { num: format!("{sign}{a}"), den: b.to_owned() };
+    Some(fraction.to_f64()).filter(|v| !v.is_nan())
 }
 
 fn bool_f(b: bool) -> f64 {
