@@ -414,9 +414,9 @@ impl Construction {
         };
         match found {
             Ok(definitions) => Ok(Intent::Commands(definitions)),
-            Err(e) if let Some(solution) = self.numbered_graph_solution(call, args) => solution
-                .map(|found| Intent::Commands(vec![found]))
-                .map_err(|none| none.unwrap_or(e)),
+            Err(_) if let Some(solution) = self.numbered_graph_solution(call, args) => {
+                solution.map(|found| Intent::Commands(vec![found]))
+            }
             // `Avstand(A, B)` og lignende er også funksjoner i uttrykk.
             Err(e) if expression::is_hook(call) => match expression::check(&self.state, value) {
                 Ok(_) => Ok(Intent::Value),
@@ -428,20 +428,20 @@ impl Construction {
     }
 
     /// `Nullpunkt(f, 2)` og `Skjæring(f, g, 1)`: den ene løsningen med nummeret. `None` for andre
-    /// kall; feilen er `None` når grafene ikke har noe å gi.
+    /// kall.
     fn numbered_graph_solution(
         &self,
         call: &str,
         args: &[Expr],
-    ) -> Option<Result<Definition, Option<GeoError>>> {
+    ) -> Option<Result<Definition, GeoError>> {
         let [rest @ .., number] = args else { return None };
         let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
         // --- inline --- `GrafSkjæring(x^2, x + 2, 1)`.
         if let Some(found) = command::inline_graph_command(&self.state, call, rest) {
             return Some(match found {
                 Ok(mut found) if index <= found.len() => Ok(found.swap_remove(index - 1)),
-                Ok(_) => Err(Some(no_points())),
-                Err(e) => Err(Some(e)),
+                Ok(_) => Err(no_points()),
+                Err(e) => Err(e),
             });
         }
         let (kind, ids) = command::graph_command(&self.state, call, rest)?;
@@ -449,8 +449,10 @@ impl Construction {
         let mut found = graph::definitions(&self.state, kind, &ids, from, to);
         Some(match index <= found.len() {
             true => Ok(found.swap_remove(index - 1)),
-            false if found.is_empty() => Err(self.nothing_in_range(kind, &ids)),
-            false => Err(Some(no_points())),
+            false if found.is_empty() => {
+                Err(self.nothing_in_range(kind, &ids).unwrap_or_else(no_points))
+            }
+            false => Err(no_points()),
         })
     }
 

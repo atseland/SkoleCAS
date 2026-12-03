@@ -178,3 +178,33 @@ fn the_shown_text_of_an_intersection_can_be_typed_again() {
         }
     }
 }
+
+/// Et galt antall eller en gal type i en skjæring med en graf forklares; det er ikke et søk
+/// uten treff.
+#[test]
+fn a_wrong_call_on_a_graph_is_explained_instead_of_finding_nothing() {
+    for (written, code) in [
+        ("Skjæring(f, 1, 2)", "geo.arguments"),
+        ("Skjæring(f, 2)", "geo.arguments"),
+        ("GrafSkjæring(f, 2)", "geo.arguments"),
+        ("GrafSkjæring(f, 1, 2)", "geo.arguments"),
+        ("Skjæring(A, f)", "geo.arguments"),
+        ("P = Skjæring(f, 1, 2)", "geo.arguments"),
+        ("M = Midtpunkt(A, Skjæring(f, 1, 2))", "geo.arguments"),
+    ] {
+        let mut c = graphs();
+        let error = input(&mut c, written).expect_err(written);
+        let message = error.message();
+        assert_eq!(message.code, code, "{written}: {message}");
+        // Feilen gjelder det som er galt, ikke grafen.
+        let shown = message.to_string();
+        assert!(!shown.contains("funksjonen f"), "{written}: {shown}");
+    }
+    // Grafer som bare ikke møtes, sier fortsatt det.
+    let mut c = graphs();
+    input(&mut c, "p(x) = x - 3").expect("p");
+    for written in ["Skjæring(f, p)", "Skjæring(f, p, 1)", "GrafSkjæring(x^2, x - 3)"] {
+        let message = input(&mut c, written).expect_err(written).message();
+        assert!(message.to_string().to_lowercase().contains("fant ingen"), "{written}: {message}");
+    }
+}

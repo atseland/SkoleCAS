@@ -75,6 +75,12 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
             K::Point
         }
         D::Intersection { a, b, index } => {
+            // Med en graf på den ene siden er det den andre feilen gjelder.
+            for id in [*a, *b] {
+                if !graph::meets_graphs(state.get(id)?) {
+                    need(id, K::is_intersectable)?;
+                }
+            }
             let (ka, kb) = (need(*a, K::is_intersectable)?, need(*b, K::is_intersectable)?);
             if *index >= intersection_count(ka, kb) {
                 return Err(GeoError::InvalidDefinition(msg!("geo.intersectionNumber")));

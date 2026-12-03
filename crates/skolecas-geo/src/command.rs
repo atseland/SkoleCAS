@@ -522,6 +522,12 @@ fn resolve(
     {
         return Err(GeoError::InvalidDefinition(msg!("geo.normalHint")));
     }
+    if failed_argument.is_none()
+        && problem.is_none()
+        && let Some(e) = unfit_curve(scratch, name, args, written)
+    {
+        problem = Some(e);
+    }
     Err(match (failed_argument, problem) {
         (Some(e), _) => e,
         (None, Some(e)) => explain(scratch, name, e, written),
@@ -530,6 +536,32 @@ fn resolve(
             expected: expected(name),
             found: argument_count(args.len()),
         },
+    })
+}
+
+/// `GrafSkjæring(f, 2)` og `GrafSkjæring(f, 1, 2)` har et antall skjæringer kan ha, men en av
+/// kurvene møter ingen graf.
+fn unfit_curve(
+    scratch: &mut Cow<'_, State>,
+    name: &str,
+    args: &[Expr],
+    written: &mut BTreeMap<String, Expr>,
+) -> Option<GeoError> {
+    if !intersects(name) || !matches!(args.len(), 2 | 3) {
+        return None;
+    }
+    args[..2].iter().find_map(|arg| {
+        let known = match arg {
+            Expr::Symbol(s) => s.clone(),
+            _ => {
+                let (temporary, canonical) = inline::materialize(scratch.to_mut(), arg).ok()?;
+                written.insert(temporary.clone(), canonical);
+                temporary
+            }
+        };
+        let object = scratch.by_name(&known).ok()?;
+        (!graph::meets_graphs(object))
+            .then(|| GeoError::WrongType { name: object.name.clone(), found: object.kind })
     })
 }
 
@@ -823,7 +855,9 @@ pub(crate) fn graph_command(
         .collect::<Option<Vec<_>>>()?;
     let objects: Vec<_> = ids.iter().filter_map(|id| state.get(*id).ok()).collect();
     let sampled = objects.iter().any(|o| o.kind.may_be_graph());
-    (sampled && objects.iter().any(|o| graph::is_graph(o))).then_some((kind, ids))
+    // Et tall eller et punkt møter ingen graf: da er kallet galt, ikke søket uten treff.
+    let meets = objects.iter().all(|o| graph::meets_graphs(o));
+    (sampled && meets && objects.iter().any(|o| graph::is_graph(o))).then_some((kind, ids))
 }
 
 /// Er det en skjæringskommando? `GrafSkjæring` er formen skjæringer med grafer vises og lagres

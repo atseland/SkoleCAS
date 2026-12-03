@@ -56,6 +56,11 @@ pub(crate) fn is_graph(object: &GeoObject) -> bool {
     object.kind == ObjectKind::Line || body(object).is_some()
 }
 
+/// Kan objektet inngå i en skjæring med en graf?
+pub(crate) fn meets_graphs(object: &GeoObject) -> bool {
+    is_graph(object) || object.kind.is_intersectable()
+}
+
 fn graph(state: &State, id: ObjectId) -> Option<Graph<'_>> {
     let object = state.objects.get(&id)?;
     if !object.value.is_defined() {
