@@ -1,10 +1,10 @@
 //! Matriser, rekker, prosent og trigonometri slik de tre inntastingsfeltene viser dem.
 
-use skolecas_api::{CalcResult, CasMode, CasResult, Engines, InputResult, Session};
+use skolecas_api::{CalcResult, CasMode, CasResult, InputResult, Session};
 use skolecas_doc::AngleUnit;
 
 fn session(degrees: bool) -> Session {
-    let mut s = Session::with_engines(Engines::symbolic());
+    let mut s = Session::new();
     let mut settings = s.settings();
     settings.angle_unit = if degrees { AngleUnit::Degrees } else { AngleUnit::Radians };
     s.set_settings(settings);

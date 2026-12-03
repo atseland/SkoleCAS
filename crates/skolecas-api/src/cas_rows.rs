@@ -5,15 +5,14 @@ use std::collections::BTreeMap;
 
 use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
 use skolecas_expr::{to_latex, to_text};
-use skolecas_geo::{Construction, GeoError, GeoValue, ObjectId, ObjectKind, angles, symbolic};
+use skolecas_geo::{Construction, GeoError, ObjectId, ObjectKind, angles, symbolic};
 
 use crate::cas_engine::{self, shown};
-use crate::errors::{error, geo_error};
-use crate::format::{self, Value};
+use crate::cas_engine::{Definition, Definitions, SymbolicCas};
+use crate::errors::error;
+use crate::format;
 use crate::result;
-use crate::{
-    Cas, CasMode, CasRowDto, CasStatus, Definition, Definitions, ErrorDto, ResultLine, ValueDto,
-};
+use crate::{CasMode, CasRowDto, CasStatus, ErrorDto, ResultLine, ValueDto};
 
 /// En CAS-rad slik den skrives.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -286,43 +285,11 @@ pub(crate) fn measured(expr: &Expr, c: &Construction, definitions: &Definitions)
     })
 }
 
-fn from_geo(value: &GeoValue) -> Value {
-    match value {
-        GeoValue::Number(n) => Value::Number(*n),
-        GeoValue::Point(p) => Value::Tuple(vec![Value::Number(p.x), Value::Number(p.y)]),
-        GeoValue::Vector { start, end } => {
-            let d = *end - *start;
-            Value::Tuple(vec![Value::Number(d.x), Value::Number(d.y)])
-        }
-        GeoValue::List(items) => Value::List(items.iter().map(from_geo).collect()),
-        other => Value::Number(other.as_number().unwrap_or(f64::NAN)),
-    }
-}
-
-/// Verdien av et tall, punkt eller en liste, når det ikke finnes en symbolsk motor.
-fn numeric(c: &Construction, expr: &Expr) -> Result<Value, ErrorDto> {
-    let all = |items: &[Expr]| items.iter().map(|i| numeric(c, i)).collect::<Result<_, _>>();
-    match expr {
-        Expr::Tuple(items) => Ok(Value::Tuple(all(items)?)),
-        Expr::List(items) => Ok(Value::List(all(items)?)),
-        // Vinkler går gjennom evaluatoren, så de får dokumentets vinkelenhet.
-        Expr::Symbol(name)
-            if c.find(name)
-                .and_then(|id| c.value(id))
-                .is_some_and(|v| !matches!(v, GeoValue::Angle(_))) =>
-        {
-            let value = c.find(name).and_then(|id| c.value(id));
-            Ok(value.map_or(Value::Number(f64::NAN), from_geo))
-        }
-        other => c.eval(other).map(Value::Number).map_err(|e| geo_error(&e, None)),
-    }
-}
-
 fn run(
     mode: CasMode,
     expr: Expr,
     c: &Construction,
-    cas: &dyn Cas,
+    cas: &SymbolicCas,
     definitions: &Definitions,
 ) -> Outcome {
     if size(&expr) > MAX_NODES {
@@ -339,17 +306,6 @@ fn run(
     // Radene regnes i radianer; i gradmodus skrives svaret tilbake i grader.
     let readable = |e: &Expr| if c.degrees() { angles::degree_form(e) } else { e.clone() };
     let display = |e: &Expr| format::rounded_expr(&readable(e));
-    let echo = |expr: Expr| {
-        let read = readable(&expr);
-        let output = shown(&read);
-        Outcome {
-            lines: result::row(mode, &read, output.clone(), c.degrees()),
-            output: Some(output),
-            status: CasStatus::Echo,
-            error: None,
-            result: Some(expr),
-        }
-    };
     if mode == CasMode::Keep {
         let read = readable(&expr);
         return ok(&read, shown(&read), expr);
@@ -360,11 +316,8 @@ fn run(
         return ok(&readable(&result), shown(&display(&result)), result);
     }
     // --- /probability ---
-    let answer = cas
-        .eval_command(mode, &expr, definitions)
-        .or_else(|| (mode == CasMode::Exact).then(|| cas.simplify(&expr).map(Ok)).flatten());
-    match answer {
-        Some(Ok(result)) => {
+    match cas.evaluate(mode, &expr, definitions) {
+        Ok(result) => {
             // --- cas-matrices-series-growth-trig ---
             let question = cas_engine::with_command(mode, &expr);
             // --- ode ---
@@ -373,7 +326,7 @@ fn run(
             // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare.
             if c.degrees()
                 && mode == CasMode::Numeric
-                && let Some(Ok(exact)) = cas.eval_command(CasMode::Exact, &expr, definitions)
+                && let Ok(exact) = cas.evaluate(CasMode::Exact, &expr, definitions)
                 && let Some(angles) = skolecas_cas::degree_solutions(&question, &exact)
                 && let Ok(decimal) = cas_engine::decimal_of(true, &angles)
             {
@@ -381,23 +334,7 @@ fn run(
             }
             ok(&read, shown(&format::rounded_expr(&read)), result)
         }
-        Some(Err(message)) => Outcome::engine(message),
-        None if mode == CasMode::Numeric => {
-            let target = match &expr {
-                Expr::Assign { params: None, value, .. } => value,
-                other => other,
-            };
-            match numeric(c, target) {
-                Ok(value) => {
-                    // Senere rader regner videre med full presisjon.
-                    let full = format::unrounded(|| value.dto().text);
-                    let result = skolecas_expr::parse(&full).unwrap_or_else(|_| target.clone());
-                    ok(&readable(&result), value.dto(), result)
-                }
-                Err(e) => Outcome::failed(e),
-            }
-        }
-        None => echo(expr),
+        Err(message) => Outcome::engine(message),
     }
 }
 
@@ -419,7 +356,11 @@ fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcom
 
 /// Alle radene regnet ut i rekkefølge mot dokumentet slik det er nå, med resultatet hver rad gir
 /// videre.
-fn compute(rows: &[Row], c: &Construction, cas: &dyn Cas) -> (Vec<CasRowDto>, Vec<Option<Expr>>) {
+fn compute(
+    rows: &[Row],
+    c: &Construction,
+    cas: &SymbolicCas,
+) -> (Vec<CasRowDto>, Vec<Option<Expr>>) {
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
     let mut definitions = cas_engine::definitions(c);
@@ -470,7 +411,7 @@ fn compute(rows: &[Row], c: &Construction, cas: &dyn Cas) -> (Vec<CasRowDto>, Ve
     (out, results)
 }
 
-pub(crate) fn evaluate(rows: &[Row], c: &Construction, cas: &dyn Cas) -> Vec<CasRowDto> {
+pub(crate) fn evaluate(rows: &[Row], c: &Construction, cas: &SymbolicCas) -> Vec<CasRowDto> {
     compute(rows, c, cas).0
 }
 
@@ -480,7 +421,7 @@ pub(crate) fn copy_outputs(
     row: usize,
     rows: &[Row],
     c: &Construction,
-    cas: &dyn Cas,
+    cas: &SymbolicCas,
 ) -> Result<String, RowError> {
     if !text.contains('#') {
         return Ok(text.to_owned());

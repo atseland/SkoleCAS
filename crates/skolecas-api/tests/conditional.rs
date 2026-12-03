@@ -1,6 +1,6 @@
 //! Betingede løsninger og de nye CAS-kommandoene gjennom [`Session`].
 
-use skolecas_api::{CasMode, CasResult, Engines, Session};
+use skolecas_api::{CasMode, CasResult, Session};
 
 fn row(s: &mut Session, number: usize, input: &str) -> Result<(String, String), String> {
     match s.cas_eval(number, input, CasMode::Exact) {
@@ -14,7 +14,7 @@ fn row(s: &mut Session, number: usize, input: &str) -> Result<(String, String), 
 
 #[test]
 fn rows_show_conditions_and_new_commands() {
-    let mut s = Session::with_engines(Engines::symbolic());
+    let mut s = Session::new();
     let (text, latex) = row(&mut s, 1, "Løs(v = sqrt(2 g h), h)").unwrap();
     assert_eq!(text, "{h = v^2/(2*g) når v ≥ 0 og g ≠ 0}");
     assert_eq!(

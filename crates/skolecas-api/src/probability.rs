@@ -764,7 +764,7 @@ fn uses_distribution(expr: &Expr) -> bool {
 /// Verdien av en CAS-rad med en fordelingskommando. Den symbolske motoren kjenner dem ikke, så
 /// de regnes ut numerisk. `None` for andre rader og når raden ikke gir et tall.
 pub(crate) fn cas_value(mode: CasMode, expr: &Expr, c: &Construction) -> Option<Expr> {
-    if mode != CasMode::Exact {
+    if !matches!(mode, CasMode::Exact | CasMode::Numeric) {
         return None;
     }
     let (name, target) = match expr {

@@ -1,10 +1,10 @@
 //! Økten med den symbolske motoren koblet til.
 
 use super::*;
-use crate::{CalcDto, Engines};
+use crate::CalcDto;
 
 fn session() -> Session {
-    Session::with_engines(Engines::symbolic())
+    Session::new()
 }
 
 fn eval(s: &mut Session, line: usize, text: &str, mode: CasMode) -> CasRowDto {

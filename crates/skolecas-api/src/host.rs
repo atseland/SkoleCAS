@@ -7,7 +7,7 @@ use skolecas_doc::{Document, FILE_EXTENSION, RecentFiles};
 use crate::appdata::AppData;
 use crate::exam::Exam;
 use crate::exam_policy::NO_OPENING;
-use crate::{AppSettings, Engines, ErrorDto, RecentDto, Session, deep};
+use crate::{AppSettings, ErrorDto, RecentDto, Session, deep};
 
 // --- filer ---
 const RECENT_FILE: &str = "recent.json";
@@ -75,7 +75,7 @@ impl Host {
         // --- dynamics ---
         let perspectives =
             dir.as_deref().map(|d| crate::perspectives::load(d, &mut files)).unwrap_or_default();
-        let mut session = Session::with_engines(Engines::symbolic());
+        let mut session = Session::new();
         // --- ytelse ---
         session.set_defer_policy(Some(skolecas_geo::DeferPolicy::default()));
         // --- /ytelse ---

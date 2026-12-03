@@ -66,13 +66,13 @@ pub(crate) fn repaired(document: &Document) -> Cow<'_, Document> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{CasMode, CasResult, Engines, InputResult, Session};
+    use crate::{CasMode, CasResult, InputResult, Session};
 
     /// Et dokument med de nye navnene `qa` og `qb` skrevet om til kommandonavn, slik en eldre
     /// versjon kunne lagre det.
     #[test]
     fn an_old_document_with_command_named_objects_opens() {
-        let mut s = Session::with_engines(Engines::symbolic());
+        let mut s = Session::new();
         for input in ["l = {1, 5, 9}", "qa := 3", "m = Snitt(l)", "P = (qa, 1)"] {
             assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
         }
@@ -98,7 +98,7 @@ mod tests {
             *input = old(input);
         }
 
-        let mut s = Session::with_engines(Engines::symbolic());
+        let mut s = Session::new();
         s.load_document(&document).expect("gamle filer kan åpnes");
         let objects = s.objects();
         let named = |name: &str| {

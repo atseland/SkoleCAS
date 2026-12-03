@@ -11,15 +11,15 @@ use skolecas_geo::{
     ToolOutcome, ToolSession, WHOLE_LINE,
 };
 
-use crate::Cas;
+use crate::cas_engine::SymbolicCas;
 use crate::cas_rows::{self, Row};
 use crate::errors::{error, geo_error};
 use crate::perf::DrawCache;
 use crate::settings::{self, DocSettings};
 use crate::{
-    CasMode, CasResult, CasRowDto, DocumentState, DrawList, Engines, ErrorDto, InputResult,
-    ObjectDto, ObjectPatch, PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult,
-    ToolStatus, Viewport, document, draw, grid, object,
+    CasMode, CasResult, CasRowDto, DocumentState, DrawList, ErrorDto, InputResult, ObjectDto,
+    ObjectPatch, PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus,
+    Viewport, document, draw, grid, object,
 };
 
 /// Hvor nær pekeren må være et objekt, i piksler.
@@ -44,7 +44,7 @@ pub struct Session {
     pub(crate) path: Option<PathBuf>,
     /// Tittel, tidsstempler og visningsvalg fra det åpne dokumentet.
     pub(crate) frame: Document,
-    engines: Engines,
+    cas: SymbolicCas,
     // --- settings/export/exam ---
     /// Valgene nye dokumenter får.
     pub(crate) defaults: DocSettings,
@@ -68,12 +68,6 @@ pub struct Session {
     // --- utklipp ---
     /// Det som sist ble kopiert i regnearket. Hører ikke til dokumentet, så det overlever «Nytt».
     pub(crate) clipboard: Option<crate::clipboard::Clipboard>,
-}
-
-impl Default for Session {
-    fn default() -> Self {
-        Self::with_engines(Engines::default())
-    }
 }
 
 fn input_error(e: ErrorDto, text: &str) -> InputResult {
@@ -178,12 +172,14 @@ const SUGGESTIONS: [(Suggestion, &str); 4] = [
     (Suggestion::Intersections, "intersections"),
 ];
 
+impl Default for Session {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Session {
     pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn with_engines(engines: Engines) -> Self {
         let construction = Construction::new();
         let defaults = DocSettings::default();
         Session {
@@ -194,7 +190,7 @@ impl Session {
             gesture: None,
             path: None,
             frame: settings::fresh_document(&defaults),
-            engines,
+            cas: SymbolicCas::default(),
             defaults,
             frame_revision: 0,
             generation: settings::next_generation(),
@@ -317,7 +313,7 @@ impl Session {
     fn dto(&self, id: ObjectId) -> Option<ObjectDto> {
         let _format = self.format_scope();
         let o = self.construction.get(id)?;
-        Some(object::dto(&self.construction, o, self.engines.cas.as_ref()))
+        Some(object::dto(&self.construction, o, &self.cas))
     }
 
     pub fn object(&self, id: u64) -> Option<ObjectDto> {
@@ -326,7 +322,7 @@ impl Session {
 
     pub fn objects(&self) -> Vec<ObjectDto> {
         let _format = self.format_scope();
-        let cas = self.engines.cas.as_ref();
+        let cas = &self.cas;
         self.construction.objects().map(|o| object::dto(&self.construction, o, cas)).collect()
     }
 
@@ -727,8 +723,8 @@ impl Session {
     }
 
     /// Den symbolske motoren økten bruker.
-    pub(crate) fn cas(&self) -> &dyn Cas {
-        self.engines.cas.as_ref()
+    pub(crate) fn cas(&self) -> &SymbolicCas {
+        &self.cas
     }
 
     // ---- CAS ----------------------------------------------------------------------------------
@@ -736,7 +732,7 @@ impl Session {
     pub fn cas_rows(&self) -> Vec<CasRowDto> {
         let _format = self.format_scope();
         let rows = document::rows(&self.construction);
-        cas_rows::evaluate(&rows, &self.construction, self.engines.cas.as_ref())
+        cas_rows::evaluate(&rows, &self.construction, &self.cas)
     }
 
     /// Endre radene og objektene de viser, som ett angresteg.

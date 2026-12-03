@@ -116,7 +116,6 @@
   "cas.placeholder": "f.eks. f(x) := x^2",
   "cas.delete": "Slett rad {row}",
   "cas.reference": "Sett inn ${row}",
-  "cas.echo": "Operasjonen kunne ikke utføres. Viser uttrykket slik det ble tolket.",
   "cas.modes": "Operasjon",
   "cas.mode.exact": "Eksakt =",
   "cas.mode.numeric": "Numerisk ≈",

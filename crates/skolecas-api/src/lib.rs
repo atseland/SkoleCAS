@@ -1,8 +1,8 @@
 //! DTO-er og fasaden [`Session`] som frontend-kommandoene kaller.
 //!
 //! JSON-formen speiles i `ui/src/api.ts`; endres den ene, må den andre endres.
-//! Alle objekter ligger i [`skolecas_geo::Construction`]; den symbolske motoren kobles på gjennom
-//! [`Cas`].
+//! Alle objekter ligger i [`skolecas_geo::Construction`]; CAS-radene regnes av den symbolske
+//! motoren (`skolecas-cas`).
 
 // Koblet opp for kommende arbeid, så avhengighetsretningen ligger fast.
 use skolecas_num as _;
@@ -86,7 +86,6 @@ mod object;
 mod perf;
 // --- /ytelse ---
 pub mod rpc;
-mod seams;
 mod session;
 // --- 3d ---
 mod space;
@@ -99,7 +98,6 @@ mod table;
 pub use a11y::{A11yObject, A11yView};
 // --- /a11y ---
 pub use appdata::AppNotice;
-pub use cas_engine::SymbolicCas;
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
     Extremum, InputResult, ObjectDto, ObjectKind, ObjectPatch, PickDto, RecentDto, ResultLine,
@@ -107,7 +105,6 @@ pub use dto::{
     ToolStatus, ValueDto, Viewport,
 };
 pub use host::Host;
-pub use seams::{Cas, Definition, Definitions, Engines, NoCas};
 pub use session::Session;
 // --- conic ---
 pub use conic::ConicDto;

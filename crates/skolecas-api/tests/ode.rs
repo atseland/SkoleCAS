@@ -1,11 +1,11 @@
 //! Differensiallikninger, matriser i algebrafeltet og vekstformler, gjennom [`Session`].
 
 use skolecas_api::{
-    CasMode, CasResult, DrawItem, Engines, InputResult, ObjectDto, ObjectKind, Session, Viewport,
+    CasMode, CasResult, DrawItem, InputResult, ObjectDto, ObjectKind, Session, Viewport,
 };
 
 fn session() -> Session {
-    Session::with_engines(Engines::symbolic())
+    Session::new()
 }
 
 #[track_caller]

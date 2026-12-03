@@ -322,8 +322,6 @@ pub enum CasMode {
 pub enum CasStatus {
     /// Utdata er et svar.
     Ok,
-    /// Ingen motor kunne utføre operasjonen; utdata er inndata tolket og skrevet ut igjen.
-    Echo,
     Error,
 }
 

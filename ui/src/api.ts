@@ -219,7 +219,7 @@ export interface CasRow {
   output: Value | null;
   /** Linjene som viser svaret. */
   result: ResultLine[];
-  status: "ok" | "echo" | "error";
+  status: "ok" | "error";
   error: EngineError | null;
   /** Raden vises som et objekt i grafikken. */
   shown: boolean;

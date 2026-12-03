@@ -4,11 +4,13 @@
 use skolecas_expr::{EmptyEnv, Expr, ParseError, Span, eval_f64, parse_with, to_latex};
 use skolecas_geo::angles;
 
+use crate::cas_engine::Definition;
 use crate::cas_engine::{self, shown};
-use crate::errors::{error, geo_error};
+use crate::cas_rows;
+use crate::errors::error;
 use crate::format::{Value, rounded_expr};
 use crate::result;
-use crate::{CalcDto, CalcResult, CasMode, Definition, ErrorDto, Session, ValueDto};
+use crate::{CalcDto, CalcResult, CasMode, ErrorDto, Session, ValueDto};
 
 /// Flest tidligere svar som kan refereres.
 const MAX_ANSWERS: usize = 100;
@@ -91,14 +93,17 @@ impl Session {
             return failure(error("noAnswer", None), text);
         }
         let input_latex = to_latex(&expr);
-        let asked = radians(expr);
+        // Målefunksjoner og fordelinger kjenner den symbolske motoren ikke.
+        let asked = cas_rows::measured(&radians(expr), c, &definitions);
         let cas = self.cas();
-        let exact = match cas.eval_command(CasMode::Exact, &asked, &definitions) {
-            Some(Ok(result)) => result,
-            Some(Err(message)) => {
-                return failure(ErrorDto { code: "cas".to_owned(), name: None, message }, text);
-            }
-            None => asked.clone(),
+        let exact = match crate::probability::cas_value(CasMode::Exact, &asked, c) {
+            Some(value) => value,
+            None => match cas.evaluate(CasMode::Exact, &asked, &definitions) {
+                Ok(result) => result,
+                Err(message) => {
+                    return failure(ErrorDto { code: "cas".to_owned(), name: None, message }, text);
+                }
+            },
         };
         let question = cas_engine::with_functions(&asked, &definitions);
         let read = angles::read_back(degrees, &question, &exact);
@@ -110,18 +115,11 @@ impl Session {
         let decimal: ValueDto = match (number, solutions) {
             (Some(v), _) => Value::Number(v).dto(),
             (None, Some(solutions)) => shown(&rounded_expr(&solutions)),
-            (None, None) => match cas.eval_command(CasMode::Numeric, &exact, &Default::default()) {
-                Some(Ok(result)) => {
-                    shown(&rounded_expr(&angles::read_back(degrees, &question, &result)))
-                }
-                Some(Err(message)) => {
+            (None, None) => match cas.evaluate(CasMode::Numeric, &exact, &Default::default()) {
+                Ok(result) => shown(&rounded_expr(&angles::read_back(degrees, &question, &result))),
+                Err(message) => {
                     return failure(ErrorDto { code: "cas".to_owned(), name: None, message }, text);
                 }
-                // Uten symbolsk motor regnes det mot dokumentet.
-                None => match c.eval(&read) {
-                    Ok(v) => Value::Number(v).dto(),
-                    Err(e) => return failure(geo_error(&e, None), text),
-                },
             },
         };
         answered(input_latex, &read, shown(&read), decimal)

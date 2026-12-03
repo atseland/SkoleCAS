@@ -1,6 +1,6 @@
 use super::*;
 use crate::CalcResult;
-use crate::{Cas, CasStatus, Definitions, DrawItem, ObjectKind};
+use crate::{CasStatus, DrawItem, ObjectKind};
 
 fn ok(session: &mut Session, input: &str) -> ObjectDto {
     match session.eval_input(input) {
@@ -471,9 +471,9 @@ fn cas_rows_reference_each_other() {
     let second = row(s.cas_eval(2, "2$1", CasMode::Numeric));
     assert_eq!(second.output.unwrap().text, "8");
     assert!(second.input_latex.contains(r"\$ 1"), "{}", second.input_latex);
-    // Uten CAS-motor gjentas uttrykket.
+    // Svaret fra en tidligere rad settes inn før likningen løses.
     let third = row(s.cas_eval(3, "x^2 = $2", CasMode::Solve));
-    assert_eq!((third.status, third.output.unwrap().text.as_str()), (CasStatus::Echo, "x^2 = 8"));
+    assert_eq!(third.status, CasStatus::Ok);
     // Radene regnes på nytt når dokumentet endres.
     let a = named(&s, "a");
     s.set_slider(a.id, 4.0, None);
@@ -493,29 +493,6 @@ fn calculator_changes_nothing() {
     let CalcResult::Ok { answer } = s.calculate("sqrt(16) + 1", &[]) else { panic!() };
     assert_eq!(answer.decimal.text, "5");
     assert!(!s.document_state().dirty);
-}
-
-struct Doubler;
-
-impl Cas for Doubler {
-    fn simplify(&self, _expr: &Expr) -> Option<Expr> {
-        None
-    }
-
-    fn eval_command(
-        &self,
-        mode: CasMode,
-        expr: &Expr,
-        _definitions: &Definitions,
-    ) -> Option<Result<Expr, String>> {
-        (mode == CasMode::Expand).then(|| Ok(Expr::Tuple(vec![expr.clone(), expr.clone()])))
-    }
-}
-
-#[test]
-fn the_symbolic_engine_can_be_replaced() {
-    let mut s = Session::with_engines(Engines { cas: Box::new(Doubler) });
-    assert_eq!(row(s.cas_eval(1, "1", CasMode::Expand)).output.unwrap().text, "(1, 1)");
 }
 
 // --- cas ---

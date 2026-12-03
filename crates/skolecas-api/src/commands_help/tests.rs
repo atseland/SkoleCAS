@@ -4,7 +4,7 @@ use skolecas_expr::commands::{self, Owner};
 
 use super::registry::ENTRIES;
 use super::*;
-use crate::{CalcResult, CasMode, CasResult, CasStatus, Engines, InputResult};
+use crate::{CalcResult, CasMode, CasResult, CasStatus, InputResult};
 
 /// Kommandonavn sammenlignes uten hensyn til store og små bokstaver, likt for alle motorer.
 fn folded(name: &str) -> String {
@@ -112,7 +112,7 @@ fn entries_are_complete() {
 }
 
 fn session() -> Session {
-    Session::with_engines(Engines::symbolic())
+    Session::new()
 }
 
 /// Kjør et eksempel i et felt; `Err` forteller hva som gikk galt. `alias` skrives i stedet for

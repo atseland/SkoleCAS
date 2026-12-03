@@ -116,7 +116,6 @@
   "cas.placeholder": "e.g. f(x) := x^2",
   "cas.delete": "Delete row {row}",
   "cas.reference": "Insert ${row}",
-  "cas.echo": "The operation could not be carried out. Showing the expression as it was read.",
   "cas.modes": "Operation",
   "cas.mode.exact": "Exact =",
   "cas.mode.numeric": "Numeric ≈",

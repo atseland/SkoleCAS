@@ -5,12 +5,12 @@ use skolecas_doc::{AngleUnit, Rounding, RoundingMode};
 
 use super::*;
 use crate::{
-    CalcResult, DocSettings, Engines, Host, ImageRequest, LayoutState, PanelSize, PropsPatch,
-    PropsResult, ViewUpdate, rpc,
+    CalcResult, DocSettings, Host, ImageRequest, LayoutState, PanelSize, PropsPatch, PropsResult,
+    ViewUpdate, rpc,
 };
 
 fn session() -> Session {
-    Session::with_engines(Engines::symbolic())
+    Session::new()
 }
 
 fn change(s: &mut Session, f: impl FnOnce(&mut DocSettings)) {
