@@ -102,7 +102,9 @@ export type ObjectKind =
   | "polygon3"
   | "solid"
   | "surface"
-  | "curve3";
+  | "curve3"
+  // --- conic ---
+  | "conic";
 
 export interface Value {
   text: string;
@@ -136,6 +138,8 @@ export interface ObjectDto {
   decimalValue: Value | null;
   slider: Slider | null;
   error: EngineError | null;
+  // --- conic ---
+  conic?: import("./conicApi").ConicInfo;
 }
 
 export interface ObjectPatch {

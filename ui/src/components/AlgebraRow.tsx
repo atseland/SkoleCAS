@@ -2,6 +2,8 @@ import { createResource, createSignal, For, Show } from "solid-js";
 import { paletteIndex, patterns, useSpeech } from "../a11y";
 import { api, type ObjectDto } from "../api";
 import { cssColor } from "../color";
+// --- conic ---
+import { conicApi } from "../conicApi";
 import { errorText, t, type Key } from "../i18n";
 import { clearMarks, marked, openProperties, toggleMark } from "../selection";
 import { change, pause, revision, setNotice } from "../state";
@@ -95,13 +97,14 @@ export default function AlgebraRow(props: {
 
   const result = () => {
     const o = object();
-    const value = o.exact ? o.exactValue : o.decimalValue;
+    // --- conic --- dreide kjeglesnitt har ingen eksakt form; da står desimalformen.
+    const value = o.exact ? (o.exactValue ?? (o.conic ? o.decimalValue : null)) : o.decimalValue;
     if (!value) return value;
     // Likninger og løsninger står etter en pil, så det ikke blir to likhetstegn.
     // Er desimalformen den samme som den eksakte, er ingenting tilnærmet.
     const exact = o.exact || o.exactValue?.text === value.text;
     // Løsninger og likninger fra CAS står etter en pil, så det ikke blir to likhetstegn.
-    const arrow = o.exactValue !== null && value.text.includes("=");
+    const arrow = (o.exactValue !== null || o.conic !== undefined) && value.text.includes("=");
     const sign = arrow ? "\\rightarrow" : exact ? "=" : "\\approx";
     return { sign, value };
   };
@@ -272,6 +275,16 @@ export default function AlgebraRow(props: {
             items={[
               { label: t("row.delete"), run: remove },
               { label: t("row.duplicate"), run: duplicate },
+              // --- conic ---
+              ...(object().conic
+                ? [
+                    {
+                      label: t(object().conic!.general ? "conic.standard" : "conic.general"),
+                      run: () =>
+                        void change(conicApi.form(object().id, !object().conic!.general)),
+                    },
+                  ]
+                : []),
               { label: t("row.settings"), run: () => openProperties(object().id) },
             ]}
           />
