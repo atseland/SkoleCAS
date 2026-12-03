@@ -33,6 +33,7 @@ mod naming;
 mod primitives;
 mod record;
 mod style;
+pub mod symbolic;
 mod tools;
 mod value;
 

@@ -13,6 +13,7 @@ use skolecas_expr::{
 
 use crate::compute::measure;
 use crate::construction::State;
+use crate::symbolic::{self, StateLookup};
 use crate::{GeoError, GeoValue, ObjectId, ObjectKind};
 
 /// Koordinatnavnene; de er bundet i likninger og ulikheter og blir aldri glidere.
@@ -227,6 +228,9 @@ fn invalid(message: &str) -> GeoError {
 
 /// Valider et frittstående uttrykk (et objekts definisjon).
 pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
+    if symbolic::contains(expr, &StateLookup(state)) {
+        return symbolic::check(state, expr);
+    }
     let mut parents = BTreeSet::new();
     let p = &mut parents;
     let kind = match expr {
@@ -413,6 +417,10 @@ pub(crate) fn rename_references(
 ) -> Result<(), GeoError> {
     let is_bound = |s: &str| bound.iter().any(|b| b == s);
     match expr {
+        // `f'` følger funksjonen `f`.
+        Expr::Symbol(s) if s.trim_end_matches('\'') == old && s != old && !is_bound(old) => {
+            *s = format!("{new}{}", &s[old.len()..]);
+        }
         Expr::Symbol(s) if s == old && !is_bound(old) => {
             if is_bound(new) {
                 return Err(GeoError::NameCaptured(new.to_owned()));
@@ -433,8 +441,8 @@ pub(crate) fn rename_references(
             }
         }
         Expr::Call { name, args } => {
-            if name == old {
-                *name = new.to_owned();
+            if name.trim_end_matches('\'') == old {
+                *name = format!("{new}{}", &name[old.len()..]);
             }
             for a in args {
                 rename_references(a, old, new, bound)?;
@@ -477,8 +485,7 @@ impl<'a> GeoEnv<'a> {
     /// Verdien av et funksjonsobjekt. `None` hvis det ikke er en funksjon av så mange variabler.
     pub(crate) fn function(&self, id: ObjectId, args: &[f64]) -> Option<f64> {
         let object = self.state.objects.get(&id)?;
-        let Some(Expr::Assign { params: Some(params), value, .. }) = object.definition.expr()
-        else {
+        let Some(Expr::Assign { params: Some(params), value, .. }) = object.effective_expr() else {
             return None;
         };
         if params.len() != args.len() {
