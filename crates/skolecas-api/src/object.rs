@@ -4,7 +4,7 @@ use skolecas_expr::{Expr, Number, to_latex, to_text};
 use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as Kind, Point2};
 
 use crate::format::{Value, decimal_text, number_expr};
-use crate::{Cas, ObjectDto, ObjectKind, SliderDto, ValueDto};
+use crate::{Cas, ErrorDto, ObjectDto, ObjectKind, SliderDto, ValueDto, cas_engine};
 
 fn kind(object: &GeoObject) -> ObjectKind {
     match object.kind {
@@ -179,17 +179,21 @@ fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
 pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> ObjectDto {
     // Alle objekter i konstruksjonen kan skrives; en tom definisjon vil vise at noe er galt.
     let expr = c.definition_expr(object.id).unwrap_or_else(|_| Expr::symbol(object.name.clone()));
-    let exact_value = match &object.definition {
-        Definition::Expression(e) => {
-            let value = match e {
-                Expr::Assign { value, .. } => value,
-                other => other,
+    let mut problem = None;
+    let (exact_value, decimal) = match cas_engine::answer(object) {
+        // Svaret på en CAS-kommando; tall vises som vanlig i desimalvisningen.
+        Some(Ok((exact, decimal))) => {
+            let decimal = match object.kind {
+                Kind::Number | Kind::Angle => decimal_value(object),
+                _ => Some(decimal),
             };
-            cas.simplify(value)
-                .filter(|simple| simple != value)
-                .map(|e| ValueDto { text: to_text(&e), latex: to_latex(&e) })
+            (Some(exact), decimal)
         }
-        _ => None,
+        Some(Err(message)) => {
+            problem = Some(ErrorDto { code: "cas".to_owned(), name: None, message });
+            (None, None)
+        }
+        None => (cas_engine::exact_value(c, object, cas), decimal_value(object)),
     };
     let slider = object.slider.and_then(|s| {
         let value = object.value.as_number()?;
@@ -206,8 +210,8 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         line_width: object.style.line_thickness,
         exact: object.style.exact,
         exact_value,
-        decimal_value: decimal_value(object),
+        decimal_value: decimal,
         slider,
-        error: None,
+        error: problem,
     }
 }

@@ -179,6 +179,10 @@ pub enum CasMode {
     Expand,
     Derivative,
     Integral,
+    /// Løs numerisk.
+    NSolve,
+    /// Behold inntastingen uregnet.
+    Keep,
 }
 
 /// Hvor godt utfallet av en CAS-rad er.
@@ -204,6 +208,8 @@ pub struct CasRowDto {
     pub output: Option<ValueDto>,
     pub status: CasStatus,
     pub error: Option<ErrorDto>,
+    /// Raden vises som et objekt i grafikken.
+    pub shown: bool,
 }
 
 /// Svaret fra `cas_eval`.
@@ -303,4 +309,32 @@ pub struct DocumentState {
     pub dirty: bool,
     pub can_undo: bool,
     pub can_redo: bool,
+}
+
+// --- calc ---
+
+/// Svaret fra kalkulatoren: eksakt form og desimaltall.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalcDto {
+    pub input_latex: String,
+    pub exact: ValueDto,
+    pub decimal: ValueDto,
+}
+
+/// Svaret fra `calculate`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum CalcResult {
+    Ok {
+        answer: Box<CalcDto>,
+    },
+    /// `start` og `end` er posisjoner i UTF-16-enheter.
+    Error {
+        code: String,
+        name: Option<String>,
+        message: String,
+        start: usize,
+        end: usize,
+    },
 }

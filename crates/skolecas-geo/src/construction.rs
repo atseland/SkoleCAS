@@ -10,6 +10,7 @@ use crate::compute::{self, analyze};
 use crate::expression::{self, CURVE, GeoEnv};
 use crate::graph;
 use crate::naming::{auto_name, is_valid_name};
+use crate::symbolic;
 use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, SliderSpec, Style};
 
 /// Hvor mange angresteg som tas vare på.
@@ -28,12 +29,28 @@ pub struct GeoObject {
     pub auxiliary: bool,
     pub slider: Option<SliderSpec>,
     pub(crate) parents: Vec<ObjectId>,
+    /// Svaret fra den symbolske motoren, for definisjoner med CAS-kommandoer.
+    pub(crate) derived: Option<Result<Expr, String>>,
 }
 
 impl GeoObject {
     /// Objektene verdien avhenger av direkte.
     pub fn parents(&self) -> &[ObjectId] {
         &self.parents
+    }
+
+    /// Uttrykket verdien regnes ut fra: svaret fra den symbolske motoren når definisjonen har
+    /// CAS-kommandoer, ellers uttrykket i definisjonen. `None` når kommandoen ikke ga noe svar.
+    pub fn effective_expr(&self) -> Option<&Expr> {
+        match &self.derived {
+            Some(result) => result.as_ref().ok(),
+            None => self.definition.expr(),
+        }
+    }
+
+    /// Svaret fra den symbolske motoren, eller meldingen om hvorfor det mangler.
+    pub fn symbolic_result(&self) -> Option<Result<&Expr, &str>> {
+        self.derived.as_ref().map(|r| r.as_ref().map_err(String::as_str))
     }
 
     /// Kan flyttes med [`Construction::drag_point`].
@@ -130,6 +147,12 @@ impl State {
     }
 
     pub(crate) fn refresh(&mut self, id: ObjectId) {
+        if let Some(object) = self.objects.get(&id) {
+            let derived = symbolic::derive(self, &object.definition);
+            if let Some(object) = self.objects.get_mut(&id) {
+                object.derived = derived;
+            }
+        }
         if let Some(object) = self.objects.get(&id) {
             let value = compute::evaluate(self, object);
             if let Some(object) = self.objects.get_mut(&id) {
@@ -532,6 +555,7 @@ impl Construction {
                 auxiliary: false,
                 slider: None,
                 parents: analysis.parents,
+                derived: None,
             };
             state.names.insert(name, id);
             state.objects.insert(id, object);
@@ -850,11 +874,8 @@ fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), Geo
 pub(crate) fn free_number(state: &State, id: ObjectId) -> Result<&GeoObject, GeoError> {
     let o = state.get(id)?;
     let number = matches!(o.kind, ObjectKind::Number | ObjectKind::Angle);
-    if number && o.parents.is_empty() && matches!(o.definition, Definition::Expression(_)) {
-        Ok(o)
-    } else {
-        Err(GeoError::NotFreeNumber)
-    }
+    let written = matches!(o.definition, Definition::Expression(_)) && o.derived.is_none();
+    if number && o.parents.is_empty() && written { Ok(o) } else { Err(GeoError::NotFreeNumber) }
 }
 
 fn assign_number(state: &mut State, id: ObjectId, value: f64) -> Result<(), GeoError> {
@@ -932,6 +953,6 @@ fn command_head(text: &str) -> Option<&str> {
     let name = name.trim();
     let (call, _) = rest.trim_start().split_once('(')?;
     let call = call.trim_end();
-    let is_call = command_names().chain(CURVE).any(|c| c == call);
+    let is_call = command_names().chain(CURVE).any(|c| c == call) || skolecas_cas::is_command(call);
     (is_call && is_valid_name(name)).then_some(name)
 }
