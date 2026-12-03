@@ -155,6 +155,7 @@ fn full_document() -> Document {
         // --- custom tools ---
         custom_tools: Some(serde_json::json!([{ "name": "Passer" }])),
         // --- /custom tools ---
+        unknown: BTreeMap::from([("senere".into(), json!([1, 2]))]),
     }
 }
 

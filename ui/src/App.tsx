@@ -4,6 +4,8 @@ import A11yAnnouncer from "./components/A11yAnnouncer";
 import "./styles/a11y.css";
 // --- /a11y ---
 import { api } from "./api";
+// --- filer ---
+import { showAppNotices } from "./appdata";
 import CloseDialog from "./components/CloseDialog";
 // --- settings/export/exam ---
 import ExamBanner from "./components/ExamBanner";
@@ -107,6 +109,8 @@ export default function App() {
       window.removeEventListener("keydown", shortcuts);
     });
     void refresh();
+    // --- filer ---
+    void showAppNotices();
     // --- settings/export/exam ---
     onCleanup(watchExam());
     void refreshExam().then(startPreferences);

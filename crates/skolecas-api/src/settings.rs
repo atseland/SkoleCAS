@@ -1,7 +1,6 @@
 //! Innstillinger: dokumentets valg (avrunding, vinkelenhet, etiketter, grafikk), utsnitt og
 //! paneloppsett som lagres i `.skcas`, og appens egne valg i datamappen.
 
-use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -12,6 +11,7 @@ use skolecas_doc::{
 };
 use skolecas_geo::Construction;
 
+use crate::appdata::AppData;
 use crate::format::{self, FormatScope};
 use crate::{Host, Session};
 
@@ -143,12 +143,8 @@ impl AppSettings {
         self
     }
 
-    pub(crate) fn load(dir: &Path) -> Self {
-        fs::read(dir.join(SETTINGS_FILE))
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<AppSettings>(&bytes).ok())
-            .unwrap_or_default()
-            .cleaned()
+    pub(crate) fn load(dir: &Path, files: &mut AppData) -> Self {
+        files.read::<AppSettings>(dir, SETTINGS_FILE).unwrap_or_default().cleaned()
     }
 }
 
@@ -313,13 +309,14 @@ impl Host {
 
     /// Husk appens valg og skriv dem til datamappen.
     pub fn set_app_settings(&mut self, settings: AppSettings) -> Result<AppSettings, String> {
-        self.app = settings.cleaned();
-        self.session.set_defaults(self.app.defaults.clone());
+        let next = settings.cleaned();
+        // Skrives først: kan det ikke lagres, gjelder de gamle valgene.
         if let Some(dir) = &self.dir {
-            fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-            let json = serde_json::to_vec_pretty(&self.app).map_err(|e| e.to_string())?;
-            fs::write(dir.join(SETTINGS_FILE), json).map_err(|e| e.to_string())?;
+            let json = serde_json::to_vec_pretty(&next).map_err(|e| e.to_string())?;
+            self.files.store(dir, SETTINGS_FILE, &json)?;
         }
+        self.app = next;
+        self.session.set_defaults(self.app.defaults.clone());
         Ok(self.app.clone())
     }
 }

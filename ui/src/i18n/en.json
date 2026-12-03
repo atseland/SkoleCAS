@@ -834,5 +834,9 @@
   "animation.start": "Create animation",
   "animation.save": "Save …",
   "animation.cancel": "Cancel export",
-  "animation.progress": "Drawn {done} of {total} frames"
+  "animation.progress": "Drawn {done} of {total} frames",
+  "appdata.damaged": "The file “{file}” in the app data folder could not be read. It has been kept as “{copy}”, and the app continues without its contents.",
+  "appdata.partial": "Part of “{file}” in the app data folder could not be read. The whole old file has been kept as “{copy}”.",
+  "appdata.locked": "The file “{file}” in the app data folder could neither be read nor moved. It will not be overwritten, so changes to it are not saved.",
+  "appdata.newerFormat": "The document was made with a newer version of SkoleCAS (file format {version}). Some of its content may be lost if you save over the file."
 }

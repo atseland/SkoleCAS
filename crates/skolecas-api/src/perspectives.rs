@@ -1,12 +1,12 @@
 //! Navngitte perspektiver: delappen, panelene og delingen, lagret med dokumentet eller for alle
 //! dokumenter i appens datamappe.
 
-use std::fs;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::appdata::AppData;
 use crate::{Host, LayoutState, Session};
 
 const FILE: &str = "perspectives.json";
@@ -69,12 +69,15 @@ fn remove(list: &mut Vec<Perspective>, name: &str) -> bool {
 }
 
 /// Perspektivene som lagres for alle dokumenter.
-pub(crate) fn load(dir: &Path) -> Vec<Perspective> {
-    let found: Vec<Perspective> = fs::read(dir.join(FILE))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default();
-    sanitize(found)
+pub(crate) fn load(dir: &Path, files: &mut AppData) -> Vec<Perspective> {
+    let stored: Vec<Value> = files.read(dir, FILE).unwrap_or_default();
+    let count = stored.len();
+    let found =
+        sanitize(stored.into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect());
+    if found.len() < count {
+        files.keep_copy(dir, FILE);
+    }
+    found
 }
 
 /// Bare gyldige perspektiver, f.eks. fra en fil.
@@ -104,8 +107,9 @@ impl Host {
         match scope {
             Scope::Document => self.session.save_perspective(perspective)?,
             Scope::App => {
-                put(&mut self.perspectives, perspective)?;
-                self.write_perspectives()?;
+                let mut next = self.perspectives.clone();
+                put(&mut next, perspective)?;
+                self.write_perspectives(next)?;
             }
         }
         Ok(self.perspectives())
@@ -115,19 +119,23 @@ impl Host {
         match scope {
             Scope::Document => self.session.delete_perspective(name),
             Scope::App => {
-                if remove(&mut self.perspectives, name) {
-                    self.write_perspectives()?;
+                let mut next = self.perspectives.clone();
+                if remove(&mut next, name) {
+                    self.write_perspectives(next)?;
                 }
             }
         }
         Ok(self.perspectives())
     }
 
-    fn write_perspectives(&self) -> Result<(), String> {
-        let Some(dir) = &self.dir else { return Ok(()) };
-        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        let json = serde_json::to_vec_pretty(&self.perspectives).map_err(|e| e.to_string())?;
-        fs::write(dir.join(FILE), json).map_err(|e| e.to_string())
+    /// Skriv perspektivene for alle dokumenter, og ta dem i bruk når det gikk.
+    fn write_perspectives(&mut self, next: Vec<Perspective>) -> Result<(), String> {
+        if let Some(dir) = &self.dir {
+            let json = serde_json::to_vec_pretty(&next).map_err(|e| e.to_string())?;
+            self.files.store(dir, FILE, &json)?;
+        }
+        self.perspectives = next;
+        Ok(())
     }
 }
 
@@ -190,6 +198,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
 mod tests {
     use super::*;
     use crate::PanelSize;
+    use std::fs;
 
     fn layout(ids: &[(&str, f64)]) -> LayoutState {
         LayoutState {

@@ -566,7 +566,9 @@ pub(crate) fn call_file(
             let a: Cell = arguments(args)?;
             let Some(path) = chooser.open_csv_path() else { return done(false) };
             let text = read_csv(&path)?;
-            lock(host).session.sheet_import_csv(&a.cell, &text).map_err(|e| e.message)?;
+            crate::deep::run(&mut lock(host).session, |session| {
+                session.sheet_import_csv(&a.cell, &text).map_err(|e| e.message)
+            })??;
             done(true)
         }
         "sheet_export_csv" => {
@@ -580,8 +582,7 @@ pub(crate) fn call_file(
             };
             // Merket først i filen gjør at regneark leser den som UTF-8.
             let text = format!("\u{feff}{}", lock(host).session.sheet_csv());
-            std::fs::write(&path, text)
-                .map_err(|e| format!("kunne ikke skrive {}: {e}", path.display()))?;
+            crate::appdata::write(&path, text.as_bytes())?;
             done(true)
         }
         other => Err(format!("ukjent filkommando «{other}»")),

@@ -64,7 +64,7 @@ pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};
 pub use latex::to_latex;
 pub use lexer::ParseContext;
 pub use number::Number;
-pub use parser::{parse, parse_with};
+pub use parser::{parse, parse_stored, parse_with};
 pub use text::to_text;
 
 #[cfg(test)]

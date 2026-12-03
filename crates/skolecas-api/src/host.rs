@@ -1,12 +1,17 @@
 //! Appen rundt dokumentet: filer, nylig brukte, automatisk sikkerhetskopi og gjenoppretting.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use skolecas_doc::{Document, FILE_EXTENSION, RecentFiles};
 
+use crate::appdata::AppData;
 use crate::exam::Exam;
-use crate::{AppSettings, Engines, RecentDto, Session};
+use crate::{AppSettings, Engines, RecentDto, Session, deep};
+
+// --- filer ---
+const RECENT_FILE: &str = "recent.json";
+const AUTOSAVE_FILE: &str = "autosave.skcas";
+// --- /filer ---
 
 pub(crate) const NO_OPENING: &str = "filer kan ikke åpnes i eksamensmodus";
 
@@ -34,25 +39,37 @@ pub struct Host {
     // --- animation export ---
     /// Eksporten som pågår.
     pub(crate) animation: Option<crate::animate::Animation>,
+    // --- filer ---
+    /// Datamappens uleselige filer og meldingene til brukeren.
+    pub(crate) files: AppData,
 }
 
 impl Host {
     pub fn new(dir: Option<PathBuf>) -> Self {
-        let recent = dir.as_deref().map(RecentFiles::load).unwrap_or_default();
+        // --- filer ---
+        let mut files = AppData::default();
+        let recent = dir.as_deref().map(|dir| {
+            skolecas_doc::remove_stale_temp_files(dir);
+            // Leses først for å oppdage en skadet liste.
+            let _ = files.read::<RecentFiles>(dir, RECENT_FILE);
+            RecentFiles::load(dir)
+        });
+        let recent = recent.unwrap_or_default();
         let recovery = dir.as_deref().and_then(|dir| match skolecas_doc::recover_autosave(dir) {
             Ok(found) => found,
             Err(_) => {
                 // En skadet kopi flyttes til side, så den ikke overskrives og ikke meldes igjen.
-                let damaged = skolecas_doc::autosave_path(dir);
-                let _ = fs::rename(&damaged, damaged.with_extension("damaged"));
+                files.set_aside(dir, AUTOSAVE_FILE);
                 None
             }
         });
+        // --- /filer ---
         // --- settings/export/exam ---
-        let app = dir.as_deref().map(AppSettings::load).unwrap_or_default();
+        let app = dir.as_deref().map(|d| AppSettings::load(d, &mut files)).unwrap_or_default();
         let exam = Exam::resume(dir.as_deref());
         // --- dynamics ---
-        let perspectives = dir.as_deref().map(crate::perspectives::load).unwrap_or_default();
+        let perspectives =
+            dir.as_deref().map(|d| crate::perspectives::load(d, &mut files)).unwrap_or_default();
         let mut session = Session::with_engines(Engines::symbolic());
         session.set_defaults(app.defaults.clone());
         // --- ytelse ---
@@ -60,7 +77,10 @@ impl Host {
         // --- /ytelse ---
         // --- /settings/export/exam ---
         // --- custom tools ---
-        let library = dir.as_deref().map(crate::custom_tools::load_library).unwrap_or_default();
+        let library = dir
+            .as_deref()
+            .map(|d| crate::custom_tools::load_library(d, &mut files))
+            .unwrap_or_default();
         let mut host = Host {
             session,
             dir,
@@ -73,6 +93,7 @@ impl Host {
             perspectives,
             library,
             animation: None,
+            files,
         };
         host.sync_library();
         host
@@ -93,6 +114,10 @@ impl Host {
         if self.recovery.is_some() {
             return Ok(());
         }
+        // --- filer ---
+        if self.files.is_locked(AUTOSAVE_FILE) {
+            return Err("den gamle sikkerhetskopien er uleselig og overskrives ikke".to_owned());
+        }
         if !self.session.dirty() {
             if self.autosaved.take().is_some() {
                 skolecas_doc::discard_autosave(dir).map_err(|e| e.to_string())?;
@@ -103,8 +128,10 @@ impl Host {
         if self.autosaved == Some(revision) {
             return Ok(());
         }
-        let document = self.session.to_document()?;
-        skolecas_doc::write_autosave(&document, dir).map_err(|e| e.to_string())?;
+        deep::run(&mut self.session, |session| {
+            let document = session.to_document()?;
+            skolecas_doc::write_autosave(&document, dir).map_err(|e| e.to_string())
+        })??;
         self.autosaved = Some(revision);
         Ok(())
     }
@@ -122,22 +149,29 @@ impl Host {
     pub fn recover(&mut self, accept: bool) -> Result<(), String> {
         let Some(document) = self.recovery.take() else { return Ok(()) };
         if accept {
-            if let Err(e) = self.session.load_document(&document) {
+            let loaded = deep::run(&mut self.session, |session| session.load_document(&document));
+            if let Err(e) = loaded.and_then(|r| r) {
                 self.recovery = Some(document);
                 return Err(e);
             }
             // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
             self.session.mark_unsaved();
             self.autosaved = Some(self.session.revision());
+            self.warn_if_newer();
             Ok(())
         } else {
             self.discard_autosave()
         }
     }
 
-    /// Fjern sikkerhetskopien, f.eks. når brukeren lukker uten å lagre.
+    /// Fjern sikkerhetskopien, f.eks. når brukeren lukker uten å lagre. En kopi fra forrige
+    /// kjøring som brukeren ikke har tatt stilling til, blir liggende; bare [`Host::recover`]
+    /// avgjør den.
     pub fn discard_autosave(&mut self) -> Result<(), String> {
         self.autosaved = None;
+        if self.recovery.is_some() || self.files.is_locked(AUTOSAVE_FILE) {
+            return Ok(());
+        }
         match &self.dir {
             Some(dir) => skolecas_doc::discard_autosave(dir).map_err(|e| e.to_string()),
             None => Ok(()),
@@ -146,7 +180,9 @@ impl Host {
 
     fn remember(&mut self, path: &Path) {
         self.recent.add(path);
-        if let Some(dir) = &self.dir {
+        if let Some(dir) = &self.dir
+            && !self.files.is_locked(RECENT_FILE)
+        {
             // Listen er en bekvemmelighet; at den ikke kan skrives, stopper ingenting.
             let _ = self.recent.save(dir);
         }
@@ -160,9 +196,8 @@ impl Host {
 
     /// Lagre til en fil brukeren har valgt.
     pub fn save_to(&mut self, path: PathBuf) -> Result<(), String> {
-        self.session.save_to(path.clone())?;
+        deep::run(&mut self.session, |session| session.save_to(path.clone()))??;
         self.remember(&path);
-        self.recovery = None;
         self.discard_autosave()
     }
 
@@ -170,25 +205,21 @@ impl Host {
         if self.exam_active() {
             return Err(NO_OPENING.to_owned());
         }
-        if let Err(e) = self.session.open(path.clone()) {
+        let opened = deep::run(&mut self.session, |session| session.open(path.clone()));
+        if let Err(e) = opened.and_then(|r| r) {
             if !path.exists() {
                 self.recent.remove(&path);
             }
             return Err(e);
         }
         self.remember(&path);
-        if self.recovery.is_none() {
-            self.discard_autosave()?;
-        }
-        Ok(())
+        self.warn_if_newer();
+        self.discard_autosave()
     }
 
     pub fn new_document(&mut self) -> Result<(), String> {
         self.session.new_document();
-        if self.recovery.is_none() {
-            self.discard_autosave()?;
-        }
-        Ok(())
+        self.discard_autosave()
     }
 
     pub fn recent_files(&self) -> Vec<RecentDto> {

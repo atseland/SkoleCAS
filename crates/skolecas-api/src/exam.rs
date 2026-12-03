@@ -232,9 +232,8 @@ impl Exam {
 }
 
 fn store(dir: &Path, record: &Record) -> Result<(), String> {
-    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let json = serde_json::to_vec_pretty(record).map_err(|e| e.to_string())?;
-    fs::write(dir.join(EXAM_FILE), json).map_err(|e| e.to_string())
+    crate::appdata::store(dir, EXAM_FILE, &json)
 }
 
 impl Host {

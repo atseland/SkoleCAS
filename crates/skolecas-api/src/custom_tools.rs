@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use skolecas_doc::{Document, MAX_TOOL_BYTES, TOOL_EXTENSION};
 use skolecas_geo::{Click, CustomTool, CustomToolSession, ObjectId, Point2, ToolOutcome};
 
+use crate::appdata::AppData;
 use crate::errors::{error, geo_error};
 use crate::rpc::{FileChooser, lock};
 use crate::{ErrorDto, Host, InputResult, ObjectKind, Session, ToolClick, ToolResult, Viewport};
@@ -469,10 +470,10 @@ impl Session {
 }
 
 /// Appens bibliotek i datamappen.
-pub(crate) fn load_library(dir: &Path) -> Shelf {
-    let found: Option<Value> =
-        fs::read(dir.join(LIBRARY_FILE)).ok().and_then(|b| serde_json::from_slice(&b).ok());
-    Shelf::read(found.as_ref())
+pub(crate) fn load_library(dir: &Path, files: &mut AppData) -> Shelf {
+    // En liste; verktøy i den som ikke kan leses, beholdes urørt av [`Shelf`].
+    let found: Option<Vec<Value>> = files.read(dir, LIBRARY_FILE);
+    Shelf::read(found.map(Value::Array).as_ref())
 }
 
 impl Host {
@@ -514,10 +515,9 @@ impl Host {
                 let mut next = self.library.clone();
                 f(&mut next)?;
                 if let Some(dir) = &self.dir {
-                    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
                     let value = next.write()?.unwrap_or_else(|| json!([]));
                     let bytes = serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?;
-                    fs::write(dir.join(LIBRARY_FILE), bytes).map_err(|e| e.to_string())?;
+                    self.files.store(dir, LIBRARY_FILE, &bytes)?;
                 }
                 self.library = next;
                 self.sync_library();
@@ -796,7 +796,7 @@ pub(crate) fn call_file(
         let Some(path) = chooser.save_tools_path(&format!("{stem}.{TOOL_EXTENSION}")) else {
             return Ok(json!({ "done": false }));
         };
-        fs::write(path, bytes).map_err(|e| e.to_string())?;
+        crate::appdata::write(&path, &bytes)?;
         return Ok(json!({ "done": true }));
     }
     let a: Import = arguments(args)?;

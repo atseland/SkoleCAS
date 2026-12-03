@@ -11,6 +11,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
+use crate::limits;
+
 /// Godta ukjente verdier ved å falle tilbake til standardverdien.
 fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
@@ -38,6 +40,11 @@ pub struct FormatVersion {
 
 impl FormatVersion {
     pub const CURRENT: FormatVersion = FormatVersion { major: 1, minor: 0 };
+
+    /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
+    pub fn minor_is_newer(self) -> bool {
+        self.major == Self::CURRENT.major && self.minor > Self::CURRENT.minor
+    }
 }
 
 impl Default for FormatVersion {
@@ -59,9 +66,12 @@ pub struct Document {
     pub format: FormatVersion,
     pub metadata: Metadata,
     /// I konstruksjonsrekkefølge: et objekt kommer etter dem det bygger på.
+    #[serde(deserialize_with = "limits::objects")]
     pub objects: Vec<ObjectRecord>,
+    #[serde(deserialize_with = "limits::cas_rows")]
     pub cas_rows: Vec<CasRow>,
     /// Rå inntasting per celle, med A1-adresser som nøkler.
+    #[serde(deserialize_with = "limits::cells")]
     pub spreadsheet: BTreeMap<String, String>,
     // --- sheet ---
     /// Formatering og kolonnebredder i regnearket, på regnearkets eget format.
@@ -86,6 +96,9 @@ pub struct Document {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_tools: Option<Value>,
     // --- /custom tools ---
+    /// Felt fra nyere underversjoner. De skrives tilbake, så en lagring her ikke fjerner dem.
+    #[serde(flatten)]
+    pub unknown: BTreeMap<String, Value>,
 }
 
 impl Document {
