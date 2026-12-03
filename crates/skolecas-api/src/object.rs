@@ -95,9 +95,8 @@ fn value_of(value: &GeoValue) -> Option<Value> {
     Some(match value {
         GeoValue::Number(n) => Value::Number(*n),
         GeoValue::Point(p) => point(*p),
-        GeoValue::List(items) => Value::List(
-            items.iter().map(|v| value_of(v).unwrap_or(Value::Number(f64::NAN))).collect(),
-        ),
+        // --- lists --- en liste med andre objekter har ingen verdilinje.
+        GeoValue::List(items) => Value::List(items.iter().map(value_of).collect::<Option<_>>()?),
         GeoValue::Segment { start, end } => Value::Number(start.distance(*end)),
         GeoValue::Vector { start, end } => point(*end - *start),
         GeoValue::Undefined => Value::Number(f64::NAN),
@@ -183,6 +182,14 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     if written_out {
         return None;
     }
+    // --- lists --- ja/nei-svar.
+    if object.is_predicate()
+        && let GeoValue::Number(v) = object.value
+    {
+        let word = if v == 0.0 { "usann" } else { "sann" };
+        return Some(ValueDto { text: word.to_owned(), latex: format!(r"\text{{{word}}}") });
+    }
+    // --- /lists ---
     if object.kind.is_sampled() || object.kind == Kind::Text {
         return (!object.value.is_defined()).then(|| Value::Number(f64::NAN).dto());
     }
@@ -248,6 +255,13 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         ),
         None => (cas_engine::exact_value(c, object, cas), decimal_value(object)),
     };
+    // --- lists ---
+    let boolean = match object.value {
+        GeoValue::Number(v) if object.is_predicate() => Some(v != 0.0),
+        _ => None,
+    };
+    let exact_value = exact_value.filter(|_| !object.is_predicate());
+    // --- /lists ---
     let slider = object.slider.and_then(|s| {
         let value = object.value.as_number()?;
         Some(SliderDto { value, min: s.min, max: s.max, step: s.step })
@@ -279,5 +293,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         conic: crate::conic::info(object),
         // --- vector form ---
         vector_form: c.vector_form(object.id),
+        // --- lists ---
+        boolean,
     }
 }

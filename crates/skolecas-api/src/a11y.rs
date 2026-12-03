@@ -3,6 +3,9 @@
 
 // --- conic ---
 mod conic;
+// --- lists ---
+mod lists;
+// --- /lists ---
 mod speech;
 
 use serde::{Deserialize, Serialize};
@@ -179,6 +182,11 @@ fn describe(c: &Construction, o: &GeoObject, range: Option<(f64, f64)>, lang: La
         let ids = o.definition.object_parents();
         (wanted && ids.len() == 2).then(|| names(c, &ids, lang)).flatten()
     };
+    // --- lists ---
+    if let Some(said) = lists::describe(c, o, range, lang) {
+        return said;
+    }
+    // --- /lists ---
     match &o.value {
         GeoValue::Undefined => {
             format!("{head}, {}", t("ikke definert", "ikkje definert", "undefined"))

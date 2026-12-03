@@ -264,7 +264,51 @@ fn everything() -> Session {
     space_everything(&mut s);
     // --- inline ---
     written(&mut s);
+    // --- lists ---
+    lists(&mut s);
     s
+}
+
+// --- lists ---
+/// Listekommandoer, regresjoner, vektorregning og ja/nei-svar. De lagres som uttrykk.
+fn lists(s: &mut Session) {
+    for text in [
+        "A_5 = (0, 700)",
+        "B_5 = (1, 702)",
+        "C_5 = (2, 705)",
+        "l_5 = {A_5, B_5, C_5, (3, 709)}",
+        "n_5 = {3, 1/3, w_1, 3}",
+        "s_5 = Sorter(n_5)",
+        "r_5 = Snu(Unik(n_5))",
+        "d_5 = Del(s_5, 2, 3)",
+        "k_5 = Kombiner(d_5, {7})",
+        "q_5 = Filtrer(l_5, y > 701)",
+        "t_5 = Filtrer(l_5, x(Z) > 0, Z)",
+        "p_5 = Punkter({1, 2}, n_5)",
+        "F_5 = Følge((k, 710 + k), k, 1, 3)",
+        "E_5 = Element(l_5, 2)",
+        "m_5 = Snitt(n_5) + Median(n_5) + Stdav(n_5) + Lengde(l_5)",
+        "f_5 = RegLin(l_5)",
+        "g_5 = RegPoly(l_5, 2)",
+        "h_5 = RegEksp({1, 2, 3}, {2, 4, 9})",
+        "i_5 = RegPot({(1, 2), (2, 5), (3, 11)})",
+        "j_5 = RegLog({(1, 2), (2, 5), (3, 6)})",
+        "o_5 = RegLogistisk({(0, 1), (1, 2.3), (2, 4.5), (3, 7), (4, 8.6), (5, 9.5)})",
+        "R_5 = Forklaringsgrad(f_5)",
+        "u_5 = Vektor((1, 2))",
+        "v_5 = Vektor(A_5, C_5)",
+        "w_5 = u_5 + 2 v_5",
+        "P_5 = A_5 + u_5",
+        "e_5 = Enhetsvektor(v_5)",
+        "z_5 = Projeksjon(u_5, v_5)",
+        "a_5 = Skalarprodukt(u_5, v_5) + |w_5|",
+        "b_5 = ErParallell(u_5, v_5)",
+        "c_5 = ErVinkelrett(u_5, Vektor((-2, 1)))",
+        "β_5 = Vinkel(u_5, v_5)",
+        "L_5 = Vinkelrett(Linje(A_5, C_5), B_5)",
+    ] {
+        input(s, text);
+    }
 }
 
 // --- inline ---

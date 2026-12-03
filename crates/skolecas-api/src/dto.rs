@@ -198,6 +198,10 @@ pub struct ObjectDto {
     /// For objekter som kan være punkt eller vektor: `true` når det er vektoren.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vector_form: Option<bool>,
+    // --- lists ---
+    /// For ja/nei-svar (`ErParallell`): svaret.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boolean: Option<bool>,
 }
 
 /// Endringer av et objekt. Felter som mangler, beholdes.

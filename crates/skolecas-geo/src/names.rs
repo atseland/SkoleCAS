@@ -14,11 +14,7 @@ pub fn engine_command_names() -> impl Iterator<Item = &'static str> {
 }
 
 // --- lists ---
-/// Liste-, vektor- og regresjonskommandoene. De innebygde funksjonene (`sum`, `max`) kjenner
-/// parseren fra før.
+/// Liste-, vektor- og regresjonskommandoene.
 pub(crate) fn list_names() -> impl Iterator<Item = &'static str> {
-    crate::lists::names()
-        .chain(crate::vectors::names())
-        .chain(crate::fit::names())
-        .filter(|name| !skolecas_expr::is_builtin_function(name))
+    crate::lists::names().chain(crate::vectors::names()).chain(crate::fit::names())
 }

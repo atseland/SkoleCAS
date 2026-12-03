@@ -672,5 +672,7 @@
   "conic.general": "Vis generell form",
   "conic.standard": "Vis standardform",
   "space.asVector": "Gjør om til vektor",
-  "space.asPoint": "Gjør om til punkt"
+  "space.asPoint": "Gjør om til punkt",
+  "lists.true": "sann",
+  "lists.false": "usann"
 }

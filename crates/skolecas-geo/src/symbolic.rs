@@ -735,6 +735,10 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, String> {
 
 fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<Expr, String> {
     let walked = evaluator.walk(expr, bound, &Names::new(), 0)?;
+    // --- lists --- `(1, 2) + (3, 4)`.
+    if let Some(out) = vectors::literal_arithmetic(&walked) {
+        return simplified(&out);
+    }
     if is_single_command(expr, evaluator.lookup) || matches!(expr, Expr::Text(_)) {
         Ok(walked)
     } else {
@@ -812,6 +816,10 @@ impl Lookup for StateLookup<'_> {
     }
 
     fn hook(&self, name: &str, args: &[Expr]) -> Option<Expr> {
+        // --- lists --- `|u|` regnes eksakt av motoren, ikke hentet som et flyttall.
+        if !expression::is_hook(name) {
+            return None;
+        }
         let value = GeoEnv::new(self.0).call_expr(name, args)?;
         number(value.ok()?).ok()
     }

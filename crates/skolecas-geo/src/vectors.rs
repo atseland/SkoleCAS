@@ -335,6 +335,26 @@ pub(crate) fn as_number(state: &State, expr: &Expr) -> Option<Result<Expr, GeoEr
     is_operation(state, expr).then(|| number(state, expr))
 }
 
+/// Regning med tallpar skrevet rett ut (`(1, 2) + (3, 4)`, `|(3, 4)|`), for den symbolske
+/// motoren. `None` når uttrykket ikke er slik regning.
+pub(crate) fn literal_arithmetic(expr: &Expr) -> Option<Expr> {
+    let state = State::default();
+    if !is_operation(&state, expr) {
+        return None;
+    }
+    Some(match lower(&state, expr).ok()? {
+        Low::Scalar(e) => e,
+        Low::Pair(x, y, _) => Expr::Tuple(vec![x, y]),
+    })
+}
+
+impl crate::Construction {
+    /// Tallutttrykket med vektorregningen skrevet ut i komponenter, for den eksakte visningen.
+    pub fn scalar_form<'a>(&self, expr: &'a Expr) -> Cow<'a, Expr> {
+        scalar(&self.state, expr)
+    }
+}
+
 /// Vektorkommandoene på tallpar skrevet rett ut, for den symbolske motoren.
 pub(crate) fn literal(name: &str, args: &[Expr]) -> Option<Expr> {
     let pair = |e: &Expr| match e {

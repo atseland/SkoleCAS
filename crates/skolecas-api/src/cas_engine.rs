@@ -190,6 +190,8 @@ pub(crate) fn answer(object: &GeoObject) -> Option<Result<(ValueDto, ValueDto), 
         // Funksjoner og linjer vises i den eksakte formen også i desimalvisningen.
         ObjectKind::List => skolecas_cas::numeric(result, DIGITS)
             .map_or_else(|_| exact.clone(), |e| shown(&format::rounded_expr(&e))),
+        // --- lists --- koeffisientene i en regresjon avrundes i visningen.
+        _ if object.is_regression() => shown(&format::short_expr(result)),
         _ => exact.clone(),
     };
     Some(Ok((exact, decimal)))
@@ -209,6 +211,14 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -
     if literal(value) || matches!(object.kind, ObjectKind::Angle | ObjectKind::Text) {
         return None;
     }
+    // --- lists --- vektorer og regnede punkter har tallparet som verdi.
+    if object.kind == ObjectKind::Vector
+        || object.kind == ObjectKind::Point && !matches!(value, Expr::Tuple(_))
+    {
+        return None;
+    }
+    let value = &*c.scalar_form(value);
+    // --- /lists ---
     let asked = if c.degrees() { angles::radian_form(value) } else { value.clone() };
     let source = if object.kind == ObjectKind::Number {
         if !object.value.is_defined() || !written_all_the_way(c, object) {

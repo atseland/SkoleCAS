@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use skolecas_expr::{Expr, parse_with, to_text};
 
 use crate::command::{self, EXPRESSION};
-use crate::construction::{TextRow, parse_context};
+use crate::construction::{TextRow, define_r_squared, parse_context};
 use crate::{Construction, GeoError, ObjectId, ObjectKind, SliderSpec, Style};
 
 /// Ett objekt slik det lagres.
@@ -80,7 +80,9 @@ impl Construction {
         degrees: bool,
     ) -> Result<Construction, LoadError> {
         // Alle navnene må være kjent før noe tolkes, så de leses som hele ord.
-        let ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
+        let mut ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
+        // --- lists ---
+        define_r_squared(&mut ctx, records.iter().any(|r| r.name == "R2"));
         let mut c = Construction::new();
         c.set_degrees(degrees);
         // Uten angrelogg: ellers kopieres hele konstruksjonen for hvert objekt.

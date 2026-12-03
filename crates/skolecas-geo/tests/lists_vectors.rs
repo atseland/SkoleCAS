@@ -227,9 +227,8 @@ fn every_regression_model() {
     check(&mut c, "RegEksp({(0, 2), (1, 6), (2, 18)})", 3.0, 54.0);
     check(&mut c, "RegPot({(1, 3), (2, 12), (3, 27)})", 4.0, 48.0);
     check(&mut c, "RegLog({1, 2, 4}, {1, 1 + ln(2), 1 + ln(4)})", 8.0, 1.0 + 8f64.ln());
-    let data: Vec<String> = (0..8)
-        .map(|x| format!("({x}, {})", 10.0 / (1.0 + 9.0 * (-1.0 * x as f64).exp())))
-        .collect();
+    let data: Vec<String> =
+        (0..8).map(|x| format!("({x}, {})", 10.0 / (1.0 + 9.0 * (-f64::from(x)).exp()))).collect();
     check(&mut c, &format!("RegLogistisk({{{}}})", data.join(", ")), 20.0, 10.0);
     let message = refused(&mut c, "RegEksp({(0, -1), (1, 2)})");
     assert!(message.contains("positive"), "{message}");
