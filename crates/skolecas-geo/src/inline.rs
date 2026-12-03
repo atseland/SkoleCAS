@@ -63,6 +63,22 @@ impl InlineDef {
     pub(crate) fn is_point_on_object(&self) -> bool {
         self.tag == POINT_ON_OBJECT
     }
+
+    // --- locus ---
+    /// Et punkt på en skrevet kurve uten parameteren, så to plasser på samme kurve er like.
+    pub(crate) fn without_parameter(&self) -> InlineDef {
+        self.with_parameter(Expr::int(0))
+    }
+
+    /// Punktet på samme skrevne kurve med parameteren `t`.
+    pub(crate) fn with_parameter(&self, t: Expr) -> InlineDef {
+        let mut args = self.arguments().to_vec();
+        if let Some(slot) = args.get_mut(1) {
+            *slot = t;
+        }
+        InlineDef::new(&self.tag, args)
+    }
+    // --- /locus ---
 }
 
 /// Er objektet en midlertidig del av et skrevet argument?
@@ -221,6 +237,15 @@ pub(crate) fn argument_value(state: &State, arg: &Expr) -> Option<(ObjectKind, G
     let object = scratch.by_name(&name).ok()?;
     Some((object.kind, object.value.clone()))
 }
+
+// --- locus ---
+/// Verdien av den skrevne kurven et punkt ligger på.
+pub(crate) fn carrier(state: &State, def: &InlineDef) -> Option<GeoValue> {
+    let (scratch, plain) = build(state, def).ok()?;
+    let Definition::PointOnObject { object, .. } = plain else { return None };
+    scratch.get(object).ok().map(|o| o.value.clone())
+}
+// --- /locus ---
 
 /// Nytt argumentsett etter at et punkt på en skrevet kurve er dratt mot `target`.
 pub(crate) fn dragged(state: &State, def: &InlineDef, target: Point2) -> Option<InlineDef> {

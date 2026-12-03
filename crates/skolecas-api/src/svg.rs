@@ -188,6 +188,27 @@ impl Canvas<'_> {
                 let attributes = format!(r#"d="{d}"{}{}"#, fill(style), stroke(style));
                 self.element("path", &attributes, *object);
             }
+            // --- dynamics ---
+            DrawItem::Dots { points, style, object } => {
+                for p in points {
+                    let (x, y) = self.at(*p);
+                    let attributes = format!(
+                        r#"cx="{}" cy="{}" r="{}" fill="{}" fill-opacity="0.45""#,
+                        n(x),
+                        n(y),
+                        n(f64::from(style.point_size) * 0.3),
+                        color(&style.color)
+                    );
+                    self.element("circle", &attributes, Some(*object));
+                }
+            }
+            DrawItem::Ghost { items, object } => {
+                let _ = writeln!(self.out, r#"<g opacity="0.4" data-trace="{object}">"#);
+                for item in items {
+                    self.item(item);
+                }
+                self.out.push_str("</g>\n");
+            }
             DrawItem::Region { rings, style, object } => {
                 let d: String = rings.iter().map(|r| self.path(r, true)).collect();
                 let attributes = format!(r#"class="region" d="{d}"{}"#, fill(style));

@@ -413,6 +413,8 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
 // --- lists ---
 /// Navn som står i flere oppføringer, og hvordan motoren avgjør hvilken som menes.
 const DISPATCHED: &[(&str, &[&str])] = &[
+    // --- dynamics --- med tre punkter er `Median` medianen i trekanten.
+    ("Median", &["Median", "Medianlinje"]),
     // Med tall er `Normal` fordelingen, med geometri den vinkelrette linjen.
     ("Normal", &["Normalfordeling", "Vinkelrett"]),
 ];

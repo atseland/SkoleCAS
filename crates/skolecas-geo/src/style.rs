@@ -37,6 +37,8 @@ impl Style {
             ObjectKind::Point if free => PALETTE[4],
             ObjectKind::Point => DEPENDENT,
             ObjectKind::Polygon => PALETTE[1],
+            // --- dynamics ---
+            ObjectKind::Sector => PALETTE[1],
             ObjectKind::Angle => PALETTE[0],
             ObjectKind::Vector => PALETTE[2],
             ObjectKind::Function
@@ -57,7 +59,10 @@ impl Style {
             line_thickness: 2.0,
             point_size: 5.0,
             fill_opacity: match kind {
-                ObjectKind::Polygon | ObjectKind::Angle | ObjectKind::Inequality => 0.15,
+                ObjectKind::Polygon
+                | ObjectKind::Angle
+                | ObjectKind::Inequality
+                | ObjectKind::Sector => 0.15,
                 _ => 0.0,
             },
             visible: true,

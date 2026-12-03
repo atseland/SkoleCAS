@@ -166,6 +166,9 @@ impl Hook {
             }
             // --- conic ---
             (Hook::Area | Hook::Radius, [K::Conic]) => true,
+            // --- dynamics ---
+            (Hook::Area | Hook::Perimeter | Hook::Radius, [K::Sector]) => true,
+            (Hook::Length | Hook::Perimeter | Hook::Radius, [K::Arc]) => true,
             (Hook::Area | Hook::Perimeter, [k]) => matches!(k, K::Polygon | K::Circle),
             (Hook::Slope, [k]) => k.has_direction(),
             (Hook::Length, [k]) => matches!(k, K::Segment | K::Vector),
@@ -201,6 +204,8 @@ impl Hook {
             (Hook::Length, [a]) => measure::length(a),
             // --- conic ---
             (Hook::Radius, [GeoValue::Conic(c)]) => c.radius(),
+            // --- dynamics ---
+            (Hook::Radius, [GeoValue::Arc(a)]) => Some(a.radius),
             (Hook::Radius, [a]) => a.as_circle().map(|c| c.1),
             _ => None,
         }
@@ -381,9 +386,15 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             }
             ObjectKind::Point
         }
-        Expr::Text(_) => ObjectKind::Text,
+        Expr::Text(text) => {
+            // --- dynamics --- verdiene teksten viser, er foreldre.
+            crate::text::parents(state, text, p);
+            ObjectKind::Text
+        }
         e if text_parts(e).is_some() => {
             let parts = text_parts(e).ok_or(invalid("ugyldig tekst"))?;
+            // --- dynamics ---
+            crate::text::parents(state, parts.text, p);
             match parts.at {
                 Expr::Tuple(items) if items.len() == 2 => {
                     for item in items {
@@ -679,6 +690,8 @@ pub(crate) fn rename_references(
                 rename_references(item, old, new, bound)?;
             }
         }
+        // --- dynamics --- verdiene en tekst viser.
+        Expr::Text(text) => *text = crate::text::rename(text, old, new),
         Expr::Assign { params, value, .. } => {
             let params = params.clone().unwrap_or_default();
             rename_references(value, old, new, &params)?;

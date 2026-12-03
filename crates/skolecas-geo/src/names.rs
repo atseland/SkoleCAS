@@ -13,6 +13,8 @@ pub fn engine_command_names() -> impl Iterator<Item = &'static str> {
         .chain(crate::symbolic::series_names())
         // --- lists ---
         .chain(list_names())
+        // --- dynamics ---
+        .chain(crate::actions::names())
 }
 
 // --- lists ---

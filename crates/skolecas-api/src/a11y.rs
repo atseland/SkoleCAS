@@ -3,6 +3,9 @@
 
 // --- conic ---
 mod conic;
+// --- dynamics ---
+mod dynamics;
+// --- /dynamics ---
 // --- lists ---
 mod lists;
 // --- /lists ---
@@ -85,6 +88,11 @@ fn noun(kind: Kind, slider: bool, lang: Lang) -> &'static str {
         Kind::Conic => t("Kjeglesnittet", "Kjeglesnittet", "Conic"),
         // --- matrix ---
         Kind::Matrix => t("Matrisen", "Matrisa", "Matrix"),
+        // --- locus ---
+        Kind::Locus => t("Det geometriske stedet", "Den geometriske staden", "Locus"),
+        // --- dynamics ---
+        Kind::Arc => t("Sirkelbuen", "Sirkelbogen", "Arc"),
+        Kind::Sector => t("Sektoren", "Sektoren", "Sector"),
     }
 }
 
@@ -174,6 +182,16 @@ fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Lang) -> S
 
 /// Objektet i vanlig språk. Med `range` beskrives også grafens nullpunkter og topp- og bunnpunkter.
 fn describe(c: &Construction, o: &GeoObject, range: Option<(f64, f64)>, lang: Lang) -> String {
+    // --- dynamics --- spor og dynamisk farge sies etter beskrivelsen.
+    describe_value(c, o, range, lang) + &dynamics::suffix(o, lang)
+}
+
+fn describe_value(
+    c: &Construction,
+    o: &GeoObject,
+    range: Option<(f64, f64)>,
+    lang: Lang,
+) -> String {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     let name = &o.name;
     let head = format!("{} {name}", noun(o.kind, o.slider.is_some(), lang));
@@ -308,12 +326,16 @@ fn describe(c: &Construction, o: &GeoObject, range: Option<(f64, f64)>, lang: La
             };
             format!("{head}: {spoken}")
         }
-        GeoValue::Text(text) => format!("{head}: {text}"),
+        GeoValue::Text(text) => format!("{head}: {}", crate::templates::render(c, text)),
         GeoValue::Implicit | GeoValue::Curve { .. } => {
             format!("{head}: {}", definition(c, o, lang))
         }
         // --- conic ---
         GeoValue::Conic(shape) => conic::describe(c, o, shape, lang),
+        // --- locus ---
+        GeoValue::Locus(lines) => dynamics::locus(c, o, &head, lines, lang),
+        // --- dynamics ---
+        GeoValue::Arc(arc) => dynamics::arc(&head, arc, lang),
         GeoValue::Space(value) => match value {
             SpaceValue::Point(p) => format!("{head} {at} {}", point3(*p, lang)),
             SpaceValue::Sphere(s) => format!(
@@ -344,6 +366,12 @@ fn anchor(c: &Construction, o: &GeoObject, vp: (f64, f64, f64, f64)) -> Point2 {
         GeoValue::Circle { center, radius } => Point2::new(center.x + radius, center.y),
         // --- conic ---
         GeoValue::Conic(conic) => conic.point_at(0.0).unwrap_or(middle),
+        // --- dynamics ---
+        GeoValue::Arc(arc) => arc.at(0.5),
+        // --- locus ---
+        GeoValue::Locus(lines) => {
+            lines.first().and_then(|l| l.get(l.len() / 2)).copied().unwrap_or(middle)
+        }
         GeoValue::Polygon(p) if p.len() > 1 => between(p[0], p[1]),
         GeoValue::Angle(a) => a.arc.map_or(middle, |arc| arc.vertex),
         GeoValue::Function => (0..=8)
@@ -413,8 +441,11 @@ impl Session {
         let flat = grid::drawable(vp);
         let range = (flat && !space).then_some((vp.xmin, vp.xmax));
         let mut analysed = 0;
+        // --- dynamics --- bare det som spilles av i konstruksjonsforklaringen.
+        let hidden = self.step_hidden();
         let objects: Vec<A11yObject> = c
             .objects()
+            .filter(|o| !hidden.contains(&o.id))
             .filter(|o| o.style.visible || o.slider.is_some())
             .filter(|o| match o.kind {
                 Kind::Number => o.slider.is_some(),

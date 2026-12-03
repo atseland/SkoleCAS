@@ -9,6 +9,8 @@ import GraphicsView from "./GraphicsView";
 // --- probability ---
 import ProbabilityPanel from "./ProbabilityPanel";
 // --- /probability ---
+// --- dynamics ---
+import ProtocolPanel from "./ProtocolPanel";
 // --- sheet ---
 import SheetPanel from "./SheetPanel";
 import TablePanel from "./TablePanel";
@@ -46,6 +48,10 @@ function Content(props: { panel: PanelId }) {
       </Match>
       <Match when={props.panel === "graphics2"}>
         <GraphicsView view="graphics2" />
+      </Match>
+      {/* --- dynamics --- */}
+      <Match when={props.panel === "protocol"}>
+        <ProtocolPanel />
       </Match>
       {/* --- sheet --- */}
       <Match when={props.panel === "sheet"}>

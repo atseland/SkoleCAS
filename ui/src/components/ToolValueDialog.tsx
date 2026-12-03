@@ -8,7 +8,7 @@ import Dialog from "./Dialog";
 
 /** Tallet et verktøy trenger: lengde, radius, vinkel, faktor eller antall hjørner. */
 function Value() {
-  const initial: Record<string, string> = { rotate: "45°", regularPolygon: "5", dilate: "2" };
+  const initial: Record<string, string> = { rotate: "45°", regularPolygon: "5", dilate: "2", /* dynamics */ text: "" };
   const [text, setText] = createSignal(initial[tool()] ?? "3");
   const [problem, setProblem] = createSignal<string>();
 
@@ -30,7 +30,7 @@ function Value() {
     <Dialog title={t(`tool.${tool()}` as Key)} onCancel={() => void cancel()}>
       <form onSubmit={submit}>
         <label>
-          {t(/* --- 3d --- */ tool() === "prism" || tool() === "pyramid" ? "space.height" : tool() === "rotate" ? "value.angle" : tool() === "regularPolygon" ? "value.corners" : tool() === "dilate" ? "value.factor" : "value.length")}
+          {t(/* --- dynamics --- */ tool() === "text" ? "value.text" : /* --- 3d --- */ tool() === "prism" || tool() === "pyramid" ? "space.height" : tool() === "rotate" ? "value.angle" : tool() === "regularPolygon" ? "value.corners" : tool() === "dilate" ? "value.factor" : "value.length")}
           <input
             type="text"
             class="field"
@@ -39,6 +39,10 @@ function Value() {
             onInput={(e) => setText(e.currentTarget.value)}
           />
         </label>
+        {/* --- dynamics --- */}
+        <Show when={tool() === "text"}>
+          <p class="hint">{t("value.textHint")}</p>
+        </Show>
         <Show when={problem()}>
           <p class="error" role="alert">
             {problem()}

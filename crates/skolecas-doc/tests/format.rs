@@ -149,6 +149,9 @@ fn full_document() -> Document {
         // --- probability ---
         probability: Some(serde_json::json!({ "distribution": "normal" })),
         // --- /probability ---
+        // --- dynamics ---
+        dynamics: Some(serde_json::json!({ "perspectives": [] })),
+        // --- /dynamics ---
     }
 }
 

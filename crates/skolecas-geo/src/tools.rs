@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 use skolecas_expr::Expr;
 
 use crate::compute::{intersect, intersection_count, project};
+// --- dynamics ---
+use crate::ShapeDef;
+use crate::construction::literal;
 use crate::graph;
 use crate::primitives::{self, primitive};
 use crate::{
@@ -65,6 +68,27 @@ pub enum Tool {
     /// Brennpunkt og styrelinje, i valgfri rekkefølge.
     Parabola,
     ConicFivePoints,
+    // --- locus ---
+    /// Punktet som skal tegne stedet, deretter punktet på et objekt som flyttes.
+    Locus,
+    // --- dynamics ---
+    /// Hjørnet medianen går fra, deretter de to andre.
+    Median,
+    /// En mangekant, eller tre hjørner.
+    Centroid,
+    Circumcenter,
+    Incenter,
+    Incircle,
+    /// Sentrum, startpunkt og et punkt i retningen buen ender.
+    Arc,
+    ArcThrough,
+    Sector,
+    SectorThrough,
+    Semicircle,
+    /// Et linjestykke eller to punkter som gir radien, deretter sentrum.
+    Compass,
+    /// Et punkt eller et sted i planet, deretter teksten.
+    Text,
 }
 
 /// Et klikk der kalleren selv har bestemt hva som ble truffet.
@@ -140,7 +164,7 @@ fn has_endpoints(k: ObjectKind) -> bool {
 }
 
 fn has_area(k: ObjectKind) -> bool {
-    matches!(k, ObjectKind::Polygon | ObjectKind::Circle | ObjectKind::Conic)
+    matches!(k, ObjectKind::Polygon | ObjectKind::Circle | ObjectKind::Conic | ObjectKind::Sector)
 }
 
 fn can_intersect(k: ObjectKind) -> bool {
@@ -156,6 +180,7 @@ impl Tool {
                 | Tool::CircleCenterRadius
                 | Tool::Rotate
                 | Tool::Dilate
+                | Tool::Text
         )
     }
 
@@ -207,6 +232,27 @@ impl Tool {
             // --- conic ---
             (T::Ellipse | T::Hyperbola, 0..=2) => Some(Point),
             (T::ConicFivePoints, 0..=4) => Some(Point),
+            // --- locus ---
+            (T::Locus, 0 | 1) => Some(Object(|k| k == K::Point)),
+            // --- dynamics ---
+            (
+                T::Median
+                | T::Circumcenter
+                | T::Incenter
+                | T::Incircle
+                | T::Arc
+                | T::ArcThrough
+                | T::Sector
+                | T::SectorThrough,
+                0..=2,
+            ) => Some(Point),
+            (T::Semicircle, 0 | 1) => Some(Point),
+            (T::Centroid, 0) => Some(ObjectOrPoint(|k| k == K::Polygon)),
+            (T::Centroid, 1 | 2) if first == Some(K::Point) => Some(Point),
+            (T::Compass, 0) => Some(ObjectOrPoint(|k| k == K::Segment)),
+            (T::Compass, 1) => Some(Point),
+            (T::Compass, 2) if first == Some(K::Point) => Some(Point),
+            (T::Text, 0) => Some(Point),
             (T::Parabola, 0) => Some(ObjectOrPoint(K::is_straight)),
             (T::Parabola, 1) if first == Some(K::Point) => Some(Object(K::is_straight)),
             (T::Parabola, 1) => Some(Point),
@@ -560,6 +606,11 @@ impl ToolSession {
         use Definition as D;
         use Tool as T;
 
+        // --- dynamics --- en tekst på et nytt sted lager ikke noe punkt.
+        if self.tool == T::Text {
+            return self.build_text(c);
+        }
+
         let mut created = Vec::new();
         let mut ids = Vec::new();
         let mut kinds = Vec::new();
@@ -668,6 +719,42 @@ impl ToolSession {
                     .map_err(|_| GeoError::InvalidDefinition("verktøyet mangler valg"))?;
                 vec![D::Conic(crate::ConicDef::FivePoints { points })]
             }
+            // --- locus ---
+            (T::Locus, [point, driver]) => vec![D::Locus { point: *point, driver: *driver }],
+            // --- dynamics ---
+            (T::Centroid, [polygon]) => {
+                vec![D::Shape(ShapeDef::CentroidPolygon { polygon: *polygon })]
+            }
+            (T::Centroid, [a, b, p]) => {
+                vec![D::Shape(ShapeDef::Centroid { points: [*a, *b, *p] })]
+            }
+            (T::Median, [a, b, p]) => vec![D::Shape(ShapeDef::Median { points: [*a, *b, *p] })],
+            (T::Circumcenter, [a, b, p]) => {
+                vec![D::Shape(ShapeDef::Circumcenter { points: [*a, *b, *p] })]
+            }
+            (T::Incenter, [a, b, p]) => {
+                vec![D::Shape(ShapeDef::Incenter { points: [*a, *b, *p] })]
+            }
+            (T::Incircle, [a, b, p]) => {
+                vec![D::Shape(ShapeDef::Incircle { points: [*a, *b, *p] })]
+            }
+            (T::Arc, [a, b, p]) => vec![D::Shape(ShapeDef::Arc { points: [*a, *b, *p] })],
+            (T::Sector, [a, b, p]) => vec![D::Shape(ShapeDef::Sector { points: [*a, *b, *p] })],
+            (T::ArcThrough, [a, b, p]) => {
+                vec![D::Shape(ShapeDef::ArcThrough { points: [*a, *b, *p] })]
+            }
+            (T::SectorThrough, [a, b, p]) => {
+                vec![D::Shape(ShapeDef::SectorThrough { points: [*a, *b, *p] })]
+            }
+            (T::Semicircle, [a, b]) => {
+                vec![D::Shape(ShapeDef::Semicircle { points: [*a, *b] })]
+            }
+            (T::Compass, [segment, center]) => {
+                vec![D::Shape(ShapeDef::CompassSegment { segment: *segment, center: *center })]
+            }
+            (T::Compass, [a, b, m]) => {
+                vec![D::Shape(ShapeDef::Compass { points: [*a, *b, *m] })]
+            }
             (T::Polygon, _) => {
                 let mut definitions = vec![D::Polygon { points: ids.clone() }];
                 for (i, a) in ids.iter().enumerate() {
@@ -723,6 +810,32 @@ impl ToolSession {
             created.extend(c.add_with_companions(None, definition)?);
         }
         Ok(created)
+    }
+
+    // --- dynamics ---
+    /// Teksten i punktet som er valgt, eller på stedet det ble klikket.
+    fn build_text(&self, c: &mut Construction) -> Result<Vec<ObjectId>, GeoError> {
+        let missing = GeoError::InvalidDefinition("verktøyet mangler en verdi");
+        let (Some(pick), Some(text @ Expr::Text(written))) = (self.picks.first(), &self.value)
+        else {
+            return Err(missing);
+        };
+        if written.trim().is_empty() {
+            return Err(GeoError::InvalidDefinition("teksten er tom"));
+        }
+        let at = match &pick.choice {
+            Choice::Existing(id) => {
+                Expr::symbol(c.get(*id).ok_or(GeoError::UnknownObject(*id))?.name.clone())
+            }
+            Choice::New(_) => {
+                let round = |v: f64| (v * 100.0).round() / 100.0;
+                Expr::Tuple(vec![
+                    literal(round(pick.position.x))?,
+                    literal(round(pick.position.y))?,
+                ])
+            }
+        };
+        c.input(Expr::call("Tekst", vec![text.clone(), at]))
     }
 
     /// Gummistrikk: formene verktøyet ville laget hvis det ble klikket ved `mouse`, eller en

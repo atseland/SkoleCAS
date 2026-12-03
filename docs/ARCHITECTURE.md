@@ -192,3 +192,22 @@ så lagring, angring og navnebytte følger med.
   produkt.
 - `ParseContext::read_numbered_names_as_factors` (satt av konstruksjonen) gjør `K0 (…)` til et
   produkt når `K0` ikke er en funksjon.
+
+## Dynamisk geometri: steder, spor, forklaring, farger og perspektiver
+
+- **Geometrisk sted** (`Definition::Locus`, `skolecas_geo::locus`) regnes ut av geometrikjernen og
+  lagres som polylinjer i verdien. Samplingen skjer i en kladd med bare det punktet bygger på, med
+  grafsøkenes deling slått av. Kurven huskes til noe den bygger på endres (driverens egen verdi teller
+  ikke). Under en bevegelse samples den grovt og står i `pending`; slippet gir den fine kurven.
+- **Spor** er en egenskap (`Look::trace`, angres og lagres), mens selve sporet ligger i
+  `Session` (`skolecas-api/src/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
+  ikke av tegningen, og lagres bare med «behold i fila».
+- **Konstruksjonsforklaringen** (`protocol.rs`) følger `topological_order`. Hvilket steg grafikkfeltet
+  viser, er visningstilstand; ny inntasting eller et verktøyklikk viser alt igjen.
+- **Dynamisk farge** (`Look::color_rule`) er uttrykk som regnes ut ved tegning, som synlighetsvilkåret
+  ikke en avhengighet. `Farge`, `Vis`, `Skjul` og `SettVerdi` endrer objekter og lager ingen nye.
+- **Tekster med verdier** (`skolecas_geo::text`): `%navn` og `%Funksjon(…)` i teksten gjør objektene
+  til foreldre; tallene formateres i api-laget.
+- **Dokumentets `dynamics`-felt** (navngitte perspektiver og beholdte spor) tolkes bare av api-laget.
+  Objektenes egne valg (spor, stoppunkt, fargeuttrykk) står i `toolDefinition`. Perspektiver for alle
+  dokumenter ligger i `perspectives.json` i datamappen.

@@ -24,7 +24,7 @@ pub trait FileChooser {
 }
 
 /// Kommandoene som kan vise en filvelger og derfor må kjøres med [`call_file`].
-pub const FILE_COMMANDS: [&str; 9] = [
+pub const FILE_COMMANDS: [&str; 10] = [
     "save",
     "open",
     // --- settings/export/exam ---
@@ -33,6 +33,8 @@ pub const FILE_COMMANDS: [&str; 9] = [
     "export_markdown",
     "export_csv",
     "exam_save_log",
+    // --- dynamics ---
+    "export_protocol",
     // --- sheet ---
     "sheet_import_csv",
     "sheet_export_csv",
@@ -257,6 +259,10 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         // --- settings/export/exam ---
         c if crate::settings_rpc::handles(c) => crate::settings_rpc::call(host, c, args),
         // --- /settings/export/exam ---
+        // --- dynamics ---
+        c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
+        c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
+        c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),
         // --- sheet ---
         c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
         c if c.starts_with("stats_") => crate::stats::call(host, c, args),

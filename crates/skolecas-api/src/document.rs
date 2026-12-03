@@ -8,8 +8,8 @@ use skolecas_doc::{
 };
 use skolecas_expr::to_text;
 use skolecas_geo::{
-    Construction, Dash, LabelContent, Look, ObjectKind, PointStyle, Record, SliderSpec, Style,
-    TextRow,
+    ColorRule, Construction, Dash, LabelContent, Look, ObjectKind, PointStyle, Record, SliderSpec,
+    Style, TextRow,
 };
 
 use crate::cas_rows::Row;
@@ -29,6 +29,14 @@ struct ToolDefinition {
     /// Likningen til et kjeglesnitt vises på generell form.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     general_form: bool,
+    // --- dynamics ---
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    trace: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    breakpoint: bool,
+    /// Uttrykkene bak en dynamisk farge.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    color_rule: Vec<String>,
 }
 
 fn doc_mode(mode: CasMode) -> skolecas_doc::CasMode {
@@ -136,6 +144,10 @@ fn look(object: &ObjectRecord) -> Look {
         unselectable: s.unselectable,
         // --- conic --- ligger i geometrikjernens del av posten, se [`record`].
         general_form: false,
+        // --- dynamics --- likeså. Fargeuttrykkene tolkes med vilkårene.
+        trace: false,
+        breakpoint: false,
+        color_rule: None,
     }
 }
 
@@ -157,6 +169,31 @@ fn restore_conditions(c: &mut Construction, objects: &[ObjectRecord]) -> Result<
 }
 // --- /settings/export/exam ---
 
+// --- dynamics ---
+/// Dynamiske farger kan vise til alle objekter, så de tolkes etter at objektene er laget.
+fn restore_colors(c: &mut Construction, objects: &[ObjectRecord]) -> Result<(), String> {
+    for object in objects {
+        let Some(tool) = &object.tool_definition else { continue };
+        let Ok(tool) = serde_json::from_value::<ToolDefinition>(tool.clone()) else { continue };
+        if tool.color_rule.is_empty() {
+            continue;
+        }
+        let broken = |e: String| format!("fargen til «{}» kunne ikke leses: {e}", object.name);
+        let Some(id) = c.find(&object.name) else { continue };
+        let channels = tool
+            .color_rule
+            .iter()
+            .map(|t| c.parse(t).map_err(|e| broken(e.message)))
+            .collect::<Result<Vec<_>, _>>()?;
+        let Some(mut style) = c.get(id).map(|o| o.style.clone()) else { continue };
+        // Uttrykk som viser til noe som ikke finnes mer, beholdes: fargen virker ikke da.
+        style.look.color_rule = ColorRule::from_channels(channels);
+        c.set_style(id, style).map_err(|e| broken(e.to_string()))?;
+    }
+    c.clear_history();
+    Ok(())
+}
+
 fn object_record(record: Record) -> ObjectRecord {
     let tool = ToolDefinition {
         tool: record.tool,
@@ -166,6 +203,17 @@ fn object_record(record: Record) -> ObjectRecord {
         slider: record.slider,
         // --- conic ---
         general_form: record.style.look.general_form,
+        // --- dynamics ---
+        trace: record.style.look.trace,
+        breakpoint: record.style.look.breakpoint,
+        color_rule: record
+            .style
+            .look
+            .color_rule
+            .iter()
+            .flat_map(ColorRule::channels)
+            .map(to_text)
+            .collect(),
     };
     let s = record.style;
     let look = s.look;
@@ -263,7 +311,13 @@ fn record(object: &ObjectRecord) -> Result<Record, String> {
             layer: s.layer,
             exact: tool.exact,
             // --- conic ---
-            look: Look { general_form: tool.general_form, ..look(object) },
+            look: Look {
+                general_form: tool.general_form,
+                // --- dynamics ---
+                trace: tool.trace,
+                breakpoint: tool.breakpoint,
+                ..look(object)
+            },
         },
         auxiliary: s.auxiliary,
         slider: tool.slider,
@@ -298,5 +352,7 @@ pub(crate) fn read(document: &Document) -> Result<Construction, String> {
     crate::sheet::read(document, &mut c)?;
     // Vilkår kan vise til celler, så de kommer sist.
     restore_conditions(&mut c, &document.objects)?;
+    // --- dynamics ---
+    restore_colors(&mut c, &document.objects)?;
     Ok(c)
 }

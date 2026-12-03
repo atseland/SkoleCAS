@@ -97,6 +97,8 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
       </Show>
       {text("caption", "props.caption")}
       <Check label={t("props.visible")} checked={values.visible} onChange={(v) => set("visible", v)} />
+      {/* --- dynamics --- */}
+      <Check label={t("props.trace")} checked={values.trace} onChange={(v) => set("trace", v)} />
       <Check label={t("props.showLabel")} checked={values.labelVisible} onChange={(v) => set("labelVisible", v)} />
       <Choice
         label={t("props.labelContent")}
@@ -165,7 +167,45 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
           onInput={(e) => set("color", e.currentTarget.value)}
         />
       </label>
+      {dynamicColour()}
     </>
+  );
+
+  // --- dynamics --- farge regnet ut av andre objekter.
+  type ColorMode = "static" | "hue" | "rgb";
+  const colorMode = (): ColorMode =>
+    values.colorRule.length === 3 ? "rgb" : values.colorRule.length === 1 ? "hue" : "static";
+  const chooseColorMode = (mode: ColorMode) =>
+    set("colorRule", mode === "rgb" ? ["1", "0", "0"] : mode === "hue" ? ["0.5"] : []);
+  const dynamicColour = () => (
+    <fieldset class="dynamic-colour">
+      <legend>{t("props.dynamicColor")}</legend>
+      <Choice
+        label={t("props.colorMode")}
+        value={colorMode()}
+        options={(["static", "hue", "rgb"] as const).map((v) => [v, t(`props.colorMode.${v}`)])}
+        onChange={chooseColorMode}
+      />
+      <For each={values.colorRule.map((_, i) => i)}>
+        {(i) => (
+          <label class="field-row">
+            <span>
+              {t(colorMode() === "hue" ? "props.hue" : (["props.red", "props.green", "props.blue"] as const)[i])}
+            </span>
+            <input
+              type="text"
+              class="field"
+              value={values.colorRule[i]}
+              autocomplete="off"
+              spellcheck={false}
+              onInput={(e) =>
+                set("colorRule", values.colorRule.map((v, at) => (at === i ? e.currentTarget.value : v)))
+              }
+            />
+          </label>
+        )}
+      </For>
+    </fieldset>
   );
 
   const style = () => (

@@ -118,6 +118,26 @@ fn matrices_are_objects() {
 }
 
 #[test]
+fn matrices_and_curves_work_with_texts_protocol_and_colours() {
+    let mut s = session();
+    input(&mut s, "A = [[1, 2], [3, 4]]");
+    input(&mut s, "B = A^(-1)");
+    input(&mut s, "T = Tekst(\"Inversen er %B\", (0, 0))");
+    let shown = s.draw_list("graphics", &view()).items.into_iter().any(|i| {
+        matches!(i, DrawItem::TextBox { ref text, .. } if text == "Inversen er [[-2, 1], [1.5, -0.5]]")
+    });
+    assert!(shown, "{:?}", s.draw_list("graphics", &view()).items);
+    input(&mut s, "F = Retningsfelt(y' = x - y)");
+    input(&mut s, "p = NLøsODE(y' = x - y, 0, 1, 3)");
+    input(&mut s, "Farge(p, \"rød\")");
+    let steps = s.protocol().steps;
+    let value = steps.iter().find(|p| p.name == "B").and_then(|p| p.value.clone());
+    assert!(value.is_some_and(|v| v.latex.contains("bmatrix")));
+    assert_eq!(object(&s, "p").color, "#d62828");
+    reloaded(&s);
+}
+
+#[test]
 fn numbered_names_before_a_bracket_are_products() {
     let mut s = session();
     let k = input(&mut s, "K = K0 (1 + r/100)^n");

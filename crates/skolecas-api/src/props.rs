@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use skolecas_expr::to_text;
 use skolecas_geo::{
-    DEPENDENT, Dash, GeoError, INK, LabelContent, ObjectId, PALETTE, Point2, PointStyle,
+    ColorRule, DEPENDENT, Dash, GeoError, INK, LabelContent, ObjectId, PALETTE, Point2, PointStyle,
 };
 
 use crate::errors::geo_error;
@@ -37,6 +37,11 @@ pub struct PropsDto {
     pub has_slider: bool,
     /// Vises glideren i grafikkfeltet?
     pub slider_shown: bool,
+    // --- dynamics ---
+    pub trace: bool,
+    pub breakpoint: bool,
+    /// Uttrykkene bak en dynamisk farge: fargetonen, eller rødt, grønt og blått. Tom uten.
+    pub color_rule: Vec<String>,
 }
 
 /// Endringer. Felter som mangler, beholdes. Navn og definisjon gjelder bare ett objekt.
@@ -63,6 +68,11 @@ pub struct PropsPatch {
     pub slider_shown: Option<bool>,
     /// Hvor en glider som slås på, legges.
     pub slider_at: Option<[f64; 2]>,
+    // --- dynamics ---
+    pub trace: Option<bool>,
+    pub breakpoint: Option<bool>,
+    /// Tom liste fjerner den dynamiske fargen.
+    pub color_rule: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -122,6 +132,16 @@ impl Session {
                     selectable: !style.look.unselectable,
                     has_slider: object.slider.is_some(),
                     slider_shown: object.slider.is_some_and(|s| s.position.is_some()),
+                    // --- dynamics ---
+                    trace: style.look.trace,
+                    breakpoint: style.look.breakpoint,
+                    color_rule: style
+                        .look
+                        .color_rule
+                        .iter()
+                        .flat_map(ColorRule::channels)
+                        .map(to_text)
+                        .collect(),
                 })
             })
             .collect()
@@ -159,6 +179,8 @@ impl Session {
                         return Err(invalid("fargen må skrives som #rrggbb".to_owned()));
                     }
                     style.color = color.clone();
+                    // --- dynamics --- en valgt farge erstatter den dynamiske.
+                    style.look.color_rule = None;
                 }
                 style.line_thickness = clamped(patch.line_width, style.line_thickness, 0.5, 12.0);
                 style.point_size = clamped(patch.point_size, style.point_size, 1.0, 20.0);
@@ -171,9 +193,26 @@ impl Session {
                 if let Some(caption) = &patch.caption {
                     look.caption = caption.chars().take(MAX_CAPTION).collect();
                 }
+                // --- dynamics ---
+                look.trace = patch.trace.unwrap_or(look.trace);
+                look.breakpoint = patch.breakpoint.unwrap_or(look.breakpoint);
                 look.fixed = patch.fixed.unwrap_or(look.fixed);
                 look.unselectable = patch.selectable.map_or(look.unselectable, |s| !s);
                 c.set_style(id, style)?;
+                // --- dynamics ---
+                if let Some(channels) = &patch.color_rule {
+                    field = "colorRule";
+                    let channels = channels
+                        .iter()
+                        .map(|t| c.parse(t.trim()).map_err(|e| invalid(e.message)))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    let given = !channels.is_empty();
+                    let rule = ColorRule::from_channels(channels);
+                    if given && rule.is_none() {
+                        return Err(invalid("oppgi én fargetone eller tre kanaler".to_owned()));
+                    }
+                    c.set_color_rule(id, rule)?;
+                }
                 if let Some(text) = &patch.condition {
                     field = "condition";
                     let condition = match text.trim() {
@@ -194,6 +233,13 @@ impl Session {
             }
             Ok(())
         });
+        // --- dynamics --- et spor som slås av, fjernes; slås det på, begynner det her.
+        if result.is_ok() && patch.trace == Some(false) {
+            ids.iter().for_each(|id| {
+                self.trace_clear(Some(*id));
+            });
+        }
+        self.record_traces();
         match result {
             Ok(()) => PropsResult::Ok,
             Err(e) => PropsResult::Error { field: field.to_owned(), error: geo_error(&e, None) },

@@ -91,6 +91,11 @@ pub enum GeoValue {
     Conic(crate::Conic),
     // --- matrix ---
     Matrix(Vec<Vec<f64>>),
+    // --- locus ---
+    /// Geometrisk sted som polylinjer.
+    Locus(Vec<Vec<Point2>>),
+    // --- dynamics ---
+    Arc(crate::ArcValue),
     Undefined,
 }
 
@@ -149,8 +154,16 @@ impl GeoValue {
         match self {
             GeoValue::Point(q) => Some(p.distance(*q)),
             GeoValue::Circle { center, radius } => Some((p.distance(*center) - radius).abs()),
+            // --- dynamics ---
+            GeoValue::Arc(a) => Some(a.distance(p)),
             // --- conic ---
             GeoValue::Conic(c) => c.distance(p),
+            // --- locus ---
+            GeoValue::Locus(lines) => lines
+                .iter()
+                .flat_map(|line| line.windows(2))
+                .map(|w| geom::segment(w[0], w[1]).distance(p))
+                .min_by(f64::total_cmp),
             GeoValue::Polygon(points) => geom::edges(points)
                 .map(|(a, b)| geom::segment(a, b).distance(p))
                 .min_by(f64::total_cmp),
@@ -179,6 +192,8 @@ impl GeoValue {
             GeoValue::Polygon(p) => GeoValue::Polygon(p.iter().map(|q| map.point(*q)).collect()),
             // --- conic ---
             GeoValue::Conic(c) => c.transformed(map).map_or(GeoValue::Undefined, GeoValue::Conic),
+            // --- dynamics ---
+            GeoValue::Arc(a) => a.transformed(map).map_or(GeoValue::Undefined, GeoValue::Arc),
             _ => GeoValue::Undefined,
         }
     }
@@ -203,7 +218,10 @@ impl GeoValue {
             GeoValue::Space(v) => v.is_finite(),
             // --- conic ---
             GeoValue::Conic(c) => c.is_finite(),
+            // --- dynamics ---
+            GeoValue::Arc(a) => a.is_finite(),
             GeoValue::Function
+            | GeoValue::Locus(_)
             | GeoValue::Implicit
             | GeoValue::List(_)
             | GeoValue::Text(_)
