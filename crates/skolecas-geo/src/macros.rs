@@ -15,7 +15,8 @@ use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
 use crate::command::{self, EXPRESSION};
 use crate::construction::{State, parse_context};
 use crate::expression::is_curve;
-use crate::tools::{Choice, Pick, Slot, resolve_click, resolve_world};
+use crate::picks::Picks;
+use crate::tools::{Pick, Slot, resolve_click, resolve_world};
 use crate::{
     Click, Construction, Dash, Definition, GeoError, ObjectId, ObjectKind, Point2, PointStyle,
     Style, ToolOutcome,
@@ -631,13 +632,13 @@ impl Construction {
 #[derive(Debug, Clone)]
 pub struct CustomToolSession {
     tool: CustomTool,
-    picks: Vec<Pick>,
+    picks: Picks<Pick>,
     view: (f64, f64),
 }
 
 impl CustomToolSession {
     pub fn new(tool: CustomTool) -> Self {
-        CustomToolSession { tool, picks: Vec::new(), view: (-50.0, 50.0) }
+        CustomToolSession { tool, picks: Picks::default(), view: (-50.0, 50.0) }
     }
 
     pub fn tool(&self) -> &CustomTool {
@@ -656,23 +657,11 @@ impl CustomToolSession {
 
     /// Eksisterende objekter som er valgt så langt.
     pub fn selected(&self) -> Vec<ObjectId> {
-        self.picks
-            .iter()
-            .filter_map(|p| match p.choice {
-                Choice::Existing(id) => Some(id),
-                Choice::New(_) => None,
-            })
-            .collect()
+        self.picks.selected()
     }
 
     fn slot(&mut self, c: &Construction) -> Option<Slot> {
-        let alive = |p: &Pick| match &p.choice {
-            Choice::Existing(id) => c.get(*id).is_some(),
-            Choice::New(def) => def.object_parents().iter().all(|id| c.get(*id).is_some()),
-        };
-        if !self.picks.iter().all(alive) {
-            self.picks.clear();
-        }
+        self.picks.forget_deleted(c);
         let input = self.tool.inputs.get(self.picks.len())?;
         Some(match input.kind {
             ObjectKind::Point => Slot::Point,
@@ -709,12 +698,7 @@ impl CustomToolSession {
         pick: Pick,
         tolerance: f64,
     ) -> Result<ToolOutcome, GeoError> {
-        let repeated = self.picks.iter().any(|p| match (&p.choice, &pick.choice) {
-            (Choice::Existing(a), Choice::Existing(b)) => a == b,
-            (Choice::New(_), Choice::New(_)) => p.position.distance(pick.position) <= tolerance,
-            _ => false,
-        });
-        if repeated {
+        if self.picks.repeats(&pick, tolerance) {
             return Ok(ToolOutcome::Ignored);
         }
         self.picks.push(pick);
@@ -723,17 +707,7 @@ impl CustomToolSession {
         }
         let result = c.transaction(|c| {
             let mut created = Vec::new();
-            let mut args = Vec::new();
-            for pick in &self.picks {
-                args.push(match &pick.choice {
-                    Choice::Existing(id) => *id,
-                    Choice::New(def) => {
-                        let id = c.add(def.clone())?;
-                        created.push(id);
-                        id
-                    }
-                });
-            }
+            let args = self.picks.create(c, &mut created)?;
             created.extend(c.apply_tool(&self.tool, &args, None)?);
             Ok(created)
         });
