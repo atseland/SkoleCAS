@@ -198,6 +198,11 @@ describe("SkoleCAS i nettleseren", () => {
     assert.equal((await t.objects()).length, 0);
     await t.page.reload();
     const ask = t.page.getByRole("dialog", { name: "Gjenopprette arbeid?" });
+    // Spørsmålet kan ikke lukkes uten svar.
+    await t.page.keyboard.press("Escape");
+    await t.page.keyboard.press("Escape");
+    await t.page.waitForTimeout(150);
+    assert.ok(await ask.isVisible());
     await ask.getByRole("button", { name: "Gjenopprett" }).click();
     await t.until(async () => (await t.objects()).length === 2, "gjenopprettingen");
     await t.page.locator("[data-row]").nth(1).waitFor();

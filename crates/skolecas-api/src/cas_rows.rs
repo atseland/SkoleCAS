@@ -1,7 +1,7 @@
 //! De nummererte CAS-radene og `$n`-referansene mellom dem.
 
 use skolecas_expr::{Expr, ParseError, Span, parse_with, to_latex, to_text};
-use skolecas_geo::{Construction, GeoValue};
+use skolecas_geo::{Construction, Definition as Source, GeoValue};
 
 use crate::errors::{error, geo_error};
 use crate::format::Value;
@@ -159,9 +159,11 @@ impl Outcome {
     }
 }
 
-/// Definisjonene slik den symbolske motoren ser dem.
+/// Definisjonene slik den symbolske motoren ser dem: uttrykk og frie punkter. Konstruerte objekter
+/// har bare en kommandoform motoren ikke kan regne med.
 fn definitions(c: &Construction) -> Definitions {
     c.objects()
+        .filter(|o| matches!(o.definition, Source::Expression(_) | Source::FreePoint { .. }))
         .filter_map(|o| match c.definition_expr(o.id).ok()? {
             Expr::Assign { name, params, value } => {
                 Some((name, Definition { params, value: *value }))

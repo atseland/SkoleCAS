@@ -380,6 +380,45 @@ fn tools_build_a_triangle() {
     assert_eq!(click(&mut s, "nonsense", 0.0, 0.0).status, ToolStatus::Ignored);
 }
 
+#[test]
+fn typed_input_never_takes_over_constructed_objects() {
+    let mut s = Session::new();
+    click(&mut s, "line", 0.0, 0.0);
+    click(&mut s, "line", 2.0, 1.0);
+    // Linjen heter `f`, og etiketten er skjult.
+    assert_eq!(named(&s, "f").kind, ObjectKind::Line);
+    let result = s.eval_input("f(x) = x^2");
+    assert!(matches!(result, InputResult::Error { ref code, .. } if code == "nameTaken"));
+    assert_eq!(named(&s, "f").text, "f = Linje(A, B)");
+    assert_eq!(ok(&mut s, "x^2").name.as_deref(), Some("g"));
+}
+
+#[test]
+fn parameters_named_like_polygon_sides_refer_to_them() {
+    let mut s = Session::new();
+    for (x, y) in [(0.0, 0.0), (4.0, 0.0), (0.0, 3.0), (0.0, 0.0)] {
+        click(&mut s, "polygon", x, y);
+    }
+    // Sidene heter `a`, `b` og `c`, så de blir lengder og ikke nye glidere.
+    let f = ok(&mut s, "f(x) = a x^2 + b");
+    assert!(s.objects().iter().all(|o| o.slider.is_none()));
+    assert_eq!(ok(&mut s, "f(1)").decimal_value.unwrap().text, "9");
+    assert!(f.error.is_none());
+}
+
+#[test]
+fn editing_the_definition_keeps_the_chosen_colour() {
+    let mut s = Session::new();
+    let f = ok(&mut s, "f(x) = x");
+    let colour = ObjectPatch { color: Some("--obj-6".to_owned()), ..Default::default() };
+    s.update_object(f.id, colour);
+    let text = ObjectPatch { text: Some("f(x) = 2x".to_owned()), ..Default::default() };
+    s.update_object(f.id, text);
+    assert_eq!(named(&s, "f").color, "--obj-6");
+    ok(&mut s, "f(x) = 3x");
+    assert_eq!(named(&s, "f").color, "--obj-6");
+}
+
 fn row(result: CasResult) -> CasRowDto {
     match result {
         CasResult::Ok { row } => *row,

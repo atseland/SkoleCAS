@@ -115,12 +115,5 @@ perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrundin
 - **Én objektmodell**: `skolecas_geo::Construction` er eneste lager for alle objekter (tall, glidere,
   funksjoner, likninger, lister, tekst, geometri). `skolecas_api::Session` pakker den inn: én
   angrehistorikk, én «ulagret»-teller.
-- Kommandoene tolkes ett sted, `skolecas_api::rpc`; Tauri og testserveren
-  (`crates/skolecas-api/examples/e2e_server.rs`, brukt av `pnpm -C ui e2e`) deler koden.
-- Filer skrives bare der brukeren har valgt (filvelger), i appens datamappe (sikkerhetskopi og
-  nylig brukte), aldri til en gjettet sti.
-- `.skcas`-objekter spilles av i avhengighetsrekkefølge. Verktøyobjekter har i `toolDefinition`
-  variantnavn og argumenter med objektnavn (`{"tool":"Midpoint","args":["A","B"],…}`), og
-  `definition` har samme innhold som kommando (`M = Midtpunkt(A, B)`).
 - UI-agenter sender **aldri** syntetisk input til brukerens skrivebord; verifisering skjer i
   headless nettleser mot ekte `Session` (testserver i repoet).

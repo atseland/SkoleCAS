@@ -16,27 +16,26 @@ export async function apply(result: ToolResult) {
   if (result.status === "created") await refresh();
 }
 
-let queue = Promise.resolve();
+let queue: Promise<unknown> = Promise.resolve();
 
-/** Klikkene sendes i rekkefølge, også når de kommer tett. */
-export function click(send: ToolClick) {
-  queue = queue.then(async () => {
-    try {
-      await apply(await api.toolClick(send));
-    } catch (reason) {
-      fail(reason);
-    }
-  });
+/** Verktøykommandoene sendes i rekkefølge, også når de kommer tett. */
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const next = queue.then(task);
+  queue = next.catch(() => undefined);
+  return next;
 }
 
-export async function cancel(): Promise<boolean> {
-  await queue;
-  setPicked([]);
-  setNeedsValue(false);
-  try {
-    return await api.toolCancel();
-  } catch (reason) {
+export function click(send: ToolClick) {
+  void enqueue(async () => apply(await api.toolClick(send))).catch(fail);
+}
+
+export function cancel(): Promise<boolean> {
+  return enqueue(() => {
+    setPicked([]);
+    setNeedsValue(false);
+    return api.toolCancel();
+  }).catch((reason) => {
     fail(reason);
     return false;
-  }
+  });
 }

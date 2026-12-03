@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 use skolecas_api::Host;
 use skolecas_api::rpc::{self, FileChooser, lock};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
@@ -77,19 +77,15 @@ async fn file(app: AppHandle, command: String, args: Value) -> Result<Value, Str
     result
 }
 
-/// Lukk vinduet etter at brukeren har tatt stilling til ulagrede endringer. Med `save` lagres
-/// dokumentet først, og vinduet blir stående (`false`) hvis lagringen avbrytes.
+/// Lukk vinduet etter at brukeren har tatt stilling til ulagrede endringer. Vinduet blir stående
+/// (`false`) hvis lagringen avbrytes.
 #[tauri::command]
 async fn close_window(app: AppHandle, save: bool) -> Result<bool, String> {
     let state: State<'_, AppState> = app.state();
-    if save {
-        let saved = rpc::call_file(&state.host, "save", json!({}), &Dialogs(&app))?;
-        sync_title(&app);
-        if saved["done"] != true {
-            return Ok(false);
-        }
-    } else {
-        lock(&state.host).discard_autosave()?;
+    let ready = rpc::prepare_close(&state.host, save, &Dialogs(&app));
+    sync_title(&app);
+    if !ready? {
+        return Ok(false);
     }
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         window.destroy().map_err(|e| e.to_string())?;

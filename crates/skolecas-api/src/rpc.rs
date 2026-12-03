@@ -213,6 +213,22 @@ struct Open {
     path: Option<String>,
 }
 
+/// Forbered lukking etter at brukeren har tatt stilling til ulagrede endringer: med `save` lagres
+/// dokumentet først, ellers forkastes sikkerhetskopien. `false` betyr at lagringen ble avbrutt og
+/// at vinduet skal bli stående.
+pub fn prepare_close(
+    host: &Mutex<Host>,
+    save: bool,
+    chooser: &dyn FileChooser,
+) -> Result<bool, String> {
+    if save {
+        Ok(call_file(host, "save", json!({}), chooser)?["done"] == true)
+    } else {
+        lock(host).discard_autosave()?;
+        Ok(true)
+    }
+}
+
 /// Utfør en filkommando. Låsen holdes ikke mens filvelgeren vises. Svaret `{"done": false}`
 /// betyr at brukeren avbrøt.
 pub fn call_file(

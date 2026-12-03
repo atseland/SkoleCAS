@@ -102,22 +102,24 @@ impl Construction {
             .into_iter()
             .map(|name| {
                 let id = self.insert(Some(name), Definition::Expression(Expr::int(1)))?;
-                self.dress(id)?;
+                self.dress(id, true)?;
                 Ok(id)
             })
             .collect()
     }
 
-    /// Utseendet et inntastet objekt får: glider på frie tall, farge etter tur.
-    fn dress(&mut self, id: ObjectId) -> Result<(), GeoError> {
+    /// Utseendet et inntastet objekt får: glider på frie tall og, for nye objekter, farge etter
+    /// tur.
+    fn dress(&mut self, id: ObjectId, new: bool) -> Result<(), GeoError> {
         let colored = {
             let used = self.objects().filter(|o| o.id < id).count();
             PALETTE[used % PALETTE.len()]
         };
         self.edit(|state| {
             let object = state.get_mut(id)?;
-            if object.kind.is_sampled()
-                || matches!(object.kind, ObjectKind::Number | ObjectKind::List)
+            if new
+                && (object.kind.is_sampled()
+                    || matches!(object.kind, ObjectKind::Number | ObjectKind::List))
             {
                 object.style.color = colored.to_owned();
             }
@@ -182,6 +184,14 @@ impl Construction {
             }
             let Parsed { name, expr } = c.shape_input(expr, None);
             if let Some(id) = name.as_deref().and_then(|n| c.find(n)) {
+                // Konstruerte objekter har ofte skjult navn; en inntasting skal ikke ta over et
+                // av dem uten at brukeren redigerer det.
+                let typed = c.get(id).is_some_and(|o| {
+                    matches!(o.definition, Definition::Expression(_) | Definition::FreePoint { .. })
+                });
+                if !typed {
+                    return Err(GeoError::NameInUse(name.unwrap_or_default()));
+                }
                 let mut changed = vec![id];
                 changed.extend(c.replace(id, expr)?);
                 return Ok(changed);
@@ -200,7 +210,7 @@ impl Construction {
                 None => None,
             };
             c.insert_at(id, name, definition)?;
-            c.dress(id)?;
+            c.dress(id, true)?;
             Ok([id].into_iter().chain(sliders).collect())
         })
     }
@@ -210,7 +220,7 @@ impl Construction {
         let name = self.state.get(id)?.name.clone();
         let sliders = self.add_missing_sliders(&expr, Some(&name))?;
         self.redefine(id, Definition::Expression(expr))?;
-        self.dress(id)?;
+        self.dress(id, false)?;
         Ok(sliders)
     }
 

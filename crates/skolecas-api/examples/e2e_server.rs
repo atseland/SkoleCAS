@@ -74,14 +74,9 @@ impl Server {
                 Ok(Value::Null)
             }
             "test_title" => Ok(json!(lock(&self.host).title())),
+            // Testsiden har ikke noe vindu å lukke; resten er det samme som i appen.
             "close_window" => {
-                if args["save"] == true {
-                    let saved = rpc::call_file(&self.host, "save", json!({}), self)?;
-                    Ok(json!(saved["done"] == true))
-                } else {
-                    lock(&self.host).discard_autosave()?;
-                    Ok(json!(true))
-                }
+                rpc::prepare_close(&self.host, args["save"] == true, self).map(|ready| json!(ready))
             }
             c if rpc::FILE_COMMANDS.contains(&c) => rpc::call_file(&self.host, c, args, self),
             c => rpc::call(&mut lock(&self.host), c, args),

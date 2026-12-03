@@ -28,8 +28,8 @@ export default function RecoveryDialog() {
   return (
     <Show when={name()}>
       {(found) => (
-        // Lukkes spørsmålet uten svar, beholdes kopien til neste gang.
-        <Dialog title={t("recovery.title")} onCancel={() => setName(undefined)}>
+        // Spørsmålet må besvares: før det er gjort, tas det ingen ny sikkerhetskopi.
+        <Dialog title={t("recovery.title")}>
           <p>{t("recovery.text", { name: found() })}</p>
           <div class="actions">
             <button type="button" onClick={() => void answer(false)}>

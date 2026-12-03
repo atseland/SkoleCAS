@@ -1,6 +1,7 @@
 //! Lagring og lasting: hver definisjonsvariant og hvert verktøy, med verdiene sammenlignet før og
 //! etter.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::mem::discriminant;
 use std::sync::Mutex;
@@ -76,8 +77,83 @@ fn click(s: &mut Session, tool: &str, x: f64, y: f64) -> ToolStatus {
     result.status
 }
 
+/// Verktøynavnet i økten. Uttømmende uten jokertegn, så et nytt verktøy må få et navn her.
+fn tool_id(tool: Tool) -> Option<&'static str> {
+    Some(match tool {
+        // Flytting går utenom verktøyklikkene.
+        Tool::Move => return None,
+        Tool::Point => "point",
+        Tool::PointOnObject => "pointOnObject",
+        Tool::Intersect => "intersect",
+        Tool::Midpoint => "midpoint",
+        Tool::Line => "line",
+        Tool::Segment => "segment",
+        Tool::SegmentFixedLength => "segmentFixed",
+        Tool::Ray => "ray",
+        Tool::Vector => "vector",
+        Tool::Parallel => "parallel",
+        Tool::Perpendicular => "perpendicular",
+        Tool::PerpBisector => "perpBisector",
+        Tool::AngleBisector => "angleBisector",
+        Tool::Tangents => "tangents",
+        Tool::Polygon => "polygon",
+        Tool::RegularPolygon => "regularPolygon",
+        Tool::CircleCenterPoint => "circle",
+        Tool::CircleCenterRadius => "circleRadius",
+        Tool::Circle3Points => "circle3",
+        Tool::Angle => "angle",
+        Tool::Distance => "distance",
+        Tool::Area => "area",
+        Tool::Slope => "slope",
+        Tool::Reflect => "reflect",
+        Tool::Rotate => "rotate",
+        Tool::Translate => "translate",
+        Tool::Dilate => "dilate",
+        Tool::Slider => "slider",
+    })
+}
+
+/// Alle verktøyene; listen følger [`tool_id`].
+const TOOLS: [Tool; 29] = [
+    Tool::Move,
+    Tool::Point,
+    Tool::PointOnObject,
+    Tool::Intersect,
+    Tool::Midpoint,
+    Tool::Line,
+    Tool::Segment,
+    Tool::SegmentFixedLength,
+    Tool::Ray,
+    Tool::Vector,
+    Tool::Parallel,
+    Tool::Perpendicular,
+    Tool::PerpBisector,
+    Tool::AngleBisector,
+    Tool::Tangents,
+    Tool::Polygon,
+    Tool::RegularPolygon,
+    Tool::CircleCenterPoint,
+    Tool::CircleCenterRadius,
+    Tool::Circle3Points,
+    Tool::Angle,
+    Tool::Distance,
+    Tool::Area,
+    Tool::Slope,
+    Tool::Reflect,
+    Tool::Rotate,
+    Tool::Translate,
+    Tool::Dilate,
+    Tool::Slider,
+];
+
+thread_local! {
+    /// Verktøyene testen har brukt.
+    static USED: RefCell<BTreeSet<String>> = RefCell::default();
+}
+
 #[track_caller]
 fn tool(s: &mut Session, name: &str, clicks: &[(f64, f64)], value: Option<&str>) {
+    USED.with(|u| u.borrow_mut().insert(name.to_owned()));
     let mut status = ToolStatus::Ignored;
     for (x, y) in clicks {
         status = click(s, name, *x, *y);
@@ -237,38 +313,10 @@ fn every_variant_and_tool_survives_saving() {
     let covered: BTreeSet<&str> =
         s.construction().objects().map(|o| variant(&o.definition)).collect();
     assert_eq!(covered.len(), VARIANTS, "{covered:?}");
-    // Alle verktøyene i geometrikjernen har et navn i økten og er brukt over.
-    let tools = [
-        Tool::Point,
-        Tool::PointOnObject,
-        Tool::Intersect,
-        Tool::Midpoint,
-        Tool::Line,
-        Tool::Segment,
-        Tool::SegmentFixedLength,
-        Tool::Ray,
-        Tool::Vector,
-        Tool::Parallel,
-        Tool::Perpendicular,
-        Tool::PerpBisector,
-        Tool::AngleBisector,
-        Tool::Tangents,
-        Tool::Polygon,
-        Tool::RegularPolygon,
-        Tool::CircleCenterPoint,
-        Tool::CircleCenterRadius,
-        Tool::Circle3Points,
-        Tool::Angle,
-        Tool::Distance,
-        Tool::Area,
-        Tool::Slope,
-        Tool::Reflect,
-        Tool::Rotate,
-        Tool::Translate,
-        Tool::Dilate,
-        Tool::Slider,
-    ];
-    assert_eq!(tools.len(), 28);
+    let used = USED.with(|u| u.borrow().clone());
+    for id in TOOLS.into_iter().filter_map(tool_id) {
+        assert!(used.contains(id), "verktøyet «{id}» er ikke brukt");
+    }
 
     let dir = scratch("roundtrip");
     let path = dir.join("alt.skcas");
