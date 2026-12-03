@@ -17,8 +17,8 @@ pub use file::{
 };
 pub use model::{
     AngleUnit, Camera, CasMode, CasOutput, CasRow, Document, ExamMode, FormatVersion, GraphicsView,
-    GridType, LabelMode, Language, Layout, LineDash, Metadata, ObjectRecord, Panel, Rounding,
-    RoundingMode, Settings, Style, SubApp, View3d, ViewportBounds, Views,
+    GridType, LabelMode, Labeling, Language, Layout, LineDash, Metadata, ObjectRecord, Panel,
+    PointStyle, Rounding, RoundingMode, Settings, Style, SubApp, View3d, ViewportBounds, Views,
 };
 pub use recovery::{
     MAX_RECENT_FILES, RecentFiles, autosave_path, discard_autosave, recover_autosave,

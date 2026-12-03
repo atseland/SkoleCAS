@@ -1,0 +1,307 @@
+//! Innstillinger: dokumentets valg (avrunding, vinkelenhet, etiketter, grafikk), utsnitt og
+//! paneloppsett som lagres i `.skcas`, og appens egne valg i datamappen.
+
+use std::fs;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use skolecas_doc::{
+    AngleUnit, Document, GraphicsView, Labeling, Panel, Rounding, RoundingMode, SubApp,
+    ViewportBounds,
+};
+use skolecas_geo::Construction;
+
+use crate::format::{self, FormatScope};
+use crate::{Host, Session};
+
+const SETTINGS_FILE: &str = "settings.json";
+const MAX_DIGITS: u8 = 15;
+const MAX_PANELS: usize = 16;
+
+/// Avrundingen en fersk installasjon bruker: ti gjeldende siffer.
+pub(crate) const DEFAULT_ROUNDING: Rounding =
+    Rounding { mode: RoundingMode::SignificantFigures, digits: 10 };
+
+/// Valgene som lagres sammen med dokumentet.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct DocSettings {
+    pub rounding: Rounding,
+    pub angle_unit: AngleUnit,
+    pub labeling: Labeling,
+    pub graphics: GraphicsView,
+    pub graphics2: GraphicsView,
+}
+
+impl Default for DocSettings {
+    fn default() -> Self {
+        DocSettings {
+            rounding: DEFAULT_ROUNDING,
+            angle_unit: AngleUnit::Standard,
+            labeling: Labeling::Automatic,
+            graphics: GraphicsView::default(),
+            graphics2: GraphicsView::default(),
+        }
+    }
+}
+
+fn is_color(text: &str) -> bool {
+    text.len() == 7
+        && text.starts_with('#')
+        && text.chars().skip(1).all(|c| c.is_ascii_hexdigit())
+}
+
+fn clean_view(view: &mut GraphicsView) {
+    if !(view.ratio.is_finite() && (0.01..=100.0).contains(&view.ratio)) {
+        view.ratio = 1.0;
+    }
+    if !view.background.is_empty() && !is_color(&view.background) {
+        view.background.clear();
+    }
+    for label in [&mut view.x_label, &mut view.y_label] {
+        *label = label.chars().filter(|c| !c.is_control()).take(40).collect();
+    }
+}
+
+impl DocSettings {
+    /// Rett opp verdier utenfor gyldig område.
+    fn cleaned(mut self) -> Self {
+        let least = u8::from(self.rounding.mode == RoundingMode::SignificantFigures);
+        self.rounding.digits = self.rounding.digits.clamp(least, MAX_DIGITS);
+        clean_view(&mut self.graphics);
+        clean_view(&mut self.graphics2);
+        self
+    }
+
+    pub(crate) fn of(document: &Document) -> Self {
+        DocSettings {
+            rounding: document.settings.rounding,
+            angle_unit: document.settings.angle_unit,
+            labeling: document.settings.labeling,
+            graphics: document.views.graphics.clone(),
+            graphics2: document.views.graphics2.clone(),
+        }
+    }
+
+    /// Skriv valgene inn i dokumentet. Utsnittene beholdes.
+    pub(crate) fn write(&self, document: &mut Document) {
+        document.settings.rounding = self.rounding;
+        document.settings.angle_unit = self.angle_unit;
+        document.settings.labeling = self.labeling;
+        document.settings.chosen = true;
+        for (target, source) in [
+            (&mut document.views.graphics, &self.graphics),
+            (&mut document.views.graphics2, &self.graphics2),
+        ] {
+            let (viewport, viewport_saved) = (target.viewport, target.viewport_saved);
+            *target = GraphicsView { viewport, viewport_saved, ..source.clone() };
+        }
+    }
+
+    /// Gi konstruksjonen valgene den regner med.
+    pub(crate) fn configure(&self, construction: &mut Construction) {
+        construction.set_degrees(self.angle_unit == AngleUnit::Degrees);
+        construction.set_labeling(match self.labeling {
+            Labeling::Automatic => skolecas_geo::Labeling::Automatic,
+            Labeling::PointsOnly => skolecas_geo::Labeling::PointsOnly,
+            Labeling::Off => skolecas_geo::Labeling::Off,
+        });
+    }
+}
+
+/// Et tomt dokument med appens standardvalg.
+pub(crate) fn fresh_document(defaults: &DocSettings) -> Document {
+    let mut document = Document::new("");
+    defaults.write(&mut document);
+    document
+}
+
+/// Appens egne valg, felles for alle dokumenter. Felt som ikke er valgt, bestemmes av
+/// grensesnittet.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AppSettings {
+    pub language: Option<String>,
+    pub theme: Option<String>,
+    /// Skriftstørrelsen i grensesnittet, i piksler.
+    pub font_size: Option<u16>,
+    /// Valgene nye dokumenter får.
+    pub defaults: DocSettings,
+}
+
+impl AppSettings {
+    fn cleaned(mut self) -> Self {
+        self.language = self.language.filter(|l| ["nb", "nn", "en"].contains(&l.as_str()));
+        self.theme = self.theme.filter(|t| ["system", "light", "dark"].contains(&t.as_str()));
+        self.font_size = self.font_size.map(|s| s.clamp(10, 28));
+        self.defaults = self.defaults.cleaned();
+        self
+    }
+
+    pub(crate) fn load(dir: &Path) -> Self {
+        fs::read(dir.join(SETTINGS_FILE))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<AppSettings>(&bytes).ok())
+            .unwrap_or_default()
+            .cleaned()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PanelSize {
+    pub id: String,
+    pub size: f64,
+}
+
+/// Delappen og panelene.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LayoutState {
+    pub app: String,
+    pub perspective: bool,
+    pub panels: Vec<PanelSize>,
+}
+
+const APPS: [(&str, SubApp); 6] = [
+    ("graph", SubApp::Graf),
+    ("geometry", SubApp::Geometri),
+    ("threeD", SubApp::TreD),
+    ("cas", SubApp::Cas),
+    ("probability", SubApp::Sannsynlighet),
+    ("calculator", SubApp::Kalkulator),
+];
+
+/// Det grensesnittet trenger for å vise et dokument slik det ble lagret.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewState {
+    /// Øker når innholdet byttes ut. Oppdateringer fra et tidligere dokument forkastes.
+    pub generation: u64,
+    pub settings: DocSettings,
+    /// `None` for et dokument uten lagret oppsett.
+    pub layout: Option<LayoutState>,
+    pub graphics: Option<ViewportBounds>,
+    pub graphics2: Option<ViewportBounds>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct ViewUpdate {
+    pub generation: u64,
+    pub layout: Option<LayoutState>,
+    pub graphics: Option<ViewportBounds>,
+    pub graphics2: Option<ViewportBounds>,
+}
+
+fn valid_bounds(b: &ViewportBounds) -> bool {
+    [b.xmin, b.xmax, b.ymin, b.ymax].iter().all(|v| v.is_finite())
+        && b.xmin < b.xmax
+        && b.ymin < b.ymax
+}
+
+impl Session {
+    pub fn settings(&self) -> DocSettings {
+        DocSettings::of(&self.frame)
+    }
+
+    /// Endre dokumentets valg. Dokumentet regnes som endret.
+    pub fn set_settings(&mut self, settings: DocSettings) {
+        let settings = settings.cleaned();
+        if settings == self.settings() && self.frame.settings.chosen {
+            return;
+        }
+        self.end_gesture();
+        settings.write(&mut self.frame);
+        settings.configure(&mut self.construction);
+        self.frame_revision += 1;
+    }
+
+    /// Valgene nye dokumenter får. Et urørt, tomt dokument får dem straks.
+    pub(crate) fn set_defaults(&mut self, defaults: DocSettings) {
+        let untouched = self.construction.is_empty()
+            && self.construction.rows().is_empty()
+            && !self.dirty()
+            && self.path.is_none();
+        self.defaults = defaults;
+        if untouched {
+            self.new_document();
+        }
+    }
+
+    /// Gjør avrunding og vinkelvisning gjeldende så lenge verdien lever.
+    pub(crate) fn format_scope(&self) -> FormatScope {
+        let settings = &self.frame.settings;
+        let rounding = Some(settings.rounding).filter(|r| *r != DEFAULT_ROUNDING);
+        format::scope(rounding, settings.angle_unit == AngleUnit::Radians)
+    }
+
+    pub fn view_state(&self) -> ViewState {
+        let saved = |v: &GraphicsView| v.viewport_saved.then_some(v.viewport);
+        let layout = &self.frame.layout;
+        let app = APPS.iter().find(|(_, a)| *a == layout.sub_app).map_or("graph", |(n, _)| n);
+        ViewState {
+            generation: self.generation,
+            settings: self.settings(),
+            layout: (!layout.panels.is_empty()).then(|| LayoutState {
+                app: app.to_owned(),
+                perspective: layout.perspective,
+                panels: layout
+                    .panels
+                    .iter()
+                    .filter(|p| p.visible)
+                    .map(|p| PanelSize { id: p.id.clone(), size: p.size })
+                    .collect(),
+            }),
+            graphics: saved(&self.frame.views.graphics),
+            graphics2: saved(&self.frame.views.graphics2),
+        }
+    }
+
+    /// Husk utsnitt og paneler, så de lagres med dokumentet. Å flytte på utsnittet gjør ikke
+    /// dokumentet ulagret.
+    pub fn set_view_state(&mut self, update: ViewUpdate) -> bool {
+        if update.generation != self.generation {
+            return false;
+        }
+        for (target, bounds) in [
+            (&mut self.frame.views.graphics, update.graphics),
+            (&mut self.frame.views.graphics2, update.graphics2),
+        ] {
+            if let Some(bounds) = bounds.filter(valid_bounds) {
+                target.viewport = bounds;
+                target.viewport_saved = true;
+            }
+        }
+        if let Some(layout) = update.layout
+            && let Some((_, app)) = APPS.iter().find(|(n, _)| *n == layout.app)
+            && layout.panels.len() <= MAX_PANELS
+        {
+            self.frame.layout.sub_app = *app;
+            self.frame.layout.perspective = layout.perspective;
+            self.frame.layout.panels = layout
+                .panels
+                .into_iter()
+                .filter(|p| p.size.is_finite() && p.size > 0.0)
+                .map(|p| Panel { id: p.id, visible: true, size: p.size })
+                .collect();
+        }
+        true
+    }
+}
+
+impl Host {
+    pub fn app_settings(&self) -> AppSettings {
+        self.app.clone()
+    }
+
+    /// Husk appens valg og skriv dem til datamappen.
+    pub fn set_app_settings(&mut self, settings: AppSettings) -> Result<AppSettings, String> {
+        self.app = settings.cleaned();
+        self.session.set_defaults(self.app.defaults.clone());
+        if let Some(dir) = &self.dir {
+            fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            let json = serde_json::to_vec_pretty(&self.app).map_err(|e| e.to_string())?;
+            fs::write(dir.join(SETTINGS_FILE), json).map_err(|e| e.to_string())?;
+        }
+        Ok(self.app.clone())
+    }
+}

@@ -4,7 +4,7 @@ use skolecas_expr::{Expr, ParseError, Span, parse_with, to_latex, to_text};
 use skolecas_geo::{Construction, Definition as Source, GeoValue};
 
 use crate::errors::{error, geo_error};
-use crate::format::Value;
+use crate::format::{self, Value};
 use crate::{Cas, CasMode, CasRowDto, CasStatus, Definition, Definitions, ErrorDto, ValueDto};
 
 /// En CAS-rad slik den skrives.
@@ -192,7 +192,12 @@ fn numeric(c: &Construction, expr: &Expr) -> Result<Value, ErrorDto> {
     match expr {
         Expr::Tuple(items) => Ok(Value::Tuple(all(items)?)),
         Expr::List(items) => Ok(Value::List(all(items)?)),
-        Expr::Symbol(name) if c.find(name).is_some() => {
+        // Vinkler går gjennom evaluatoren, så de får dokumentets vinkelenhet.
+        Expr::Symbol(name)
+            if c.find(name).and_then(|id| c.value(id)).is_some_and(|v| {
+                !matches!(v, GeoValue::Angle(_))
+            }) =>
+        {
             let value = c.find(name).and_then(|id| c.value(id));
             Ok(value.map_or(Value::Number(f64::NAN), from_geo))
         }
@@ -223,9 +228,10 @@ fn run(mode: CasMode, expr: Expr, c: &Construction, cas: &dyn Cas) -> Outcome {
         };
         return match numeric(c, target) {
             Ok(value) => {
-                let dto = value.dto();
-                let result = skolecas_expr::parse(&dto.text).unwrap_or_else(|_| target.clone());
-                ok(dto, result)
+                // Senere rader regner videre med full presisjon.
+                let full = format::unrounded(|| value.dto().text);
+                let result = skolecas_expr::parse(&full).unwrap_or_else(|_| target.clone());
+                ok(value.dto(), result)
             }
             Err(e) => Outcome::failed(e),
         };
@@ -234,7 +240,7 @@ fn run(mode: CasMode, expr: Expr, c: &Construction, cas: &dyn Cas) -> Outcome {
         .eval_command(mode, &expr, &definitions(c))
         .or_else(|| (mode == CasMode::Exact).then(|| cas.simplify(&expr).map(Ok)).flatten());
     match answer {
-        Some(Ok(result)) => ok(shown(&result), result),
+        Some(Ok(result)) => ok(shown(&format::rounded_expr(&result)), result),
         Some(Err(message)) => {
             Outcome::failed(ErrorDto { code: "cas".to_owned(), name: None, message })
         }

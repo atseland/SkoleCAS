@@ -63,6 +63,13 @@ fn graphics_view(offset: f64, grid_type: GridType) -> GraphicsView {
         axes_visible: false,
         grid_visible: false,
         grid_type,
+        numbers_visible: false,
+        x_label: "t".into(),
+        y_label: "s".into(),
+        lock_ratio: false,
+        ratio: offset,
+        background: "#102030".into(),
+        viewport_saved: true,
     }
 }
 
@@ -94,6 +101,10 @@ fn full_document() -> Document {
                     hidden: true,
                     auxiliary: true,
                     fixed: true,
+                    dash_auto: false,
+                    point_style: PointStyle::Cross,
+                    condition: Some("a > 2".into()),
+                    unselectable: true,
                 },
                 caption: Some("Midtpunktet".into()),
             },
@@ -120,12 +131,15 @@ fn full_document() -> Document {
         layout: Layout {
             sub_app: SubApp::TreD,
             panels: vec![Panel { id: "algebra".into(), visible: true, size: 0.3 }],
+            perspective: true,
         },
         settings: Settings {
             rounding: Rounding { mode: RoundingMode::SignificantFigures, digits: 5 },
             angle_unit: AngleUnit::Radians,
             language: Language::Nn,
             font_size: 22,
+            labeling: Labeling::PointsOnly,
+            chosen: true,
         },
         exam_mode: ExamMode { enabled: true, profile: Some("vgs".into()), started: Some(5) },
     }
