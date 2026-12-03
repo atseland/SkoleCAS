@@ -185,7 +185,11 @@ const CASES: &[(&str, &str, &str)] = &[
     ("Areal = 5", "Areal = 5", r"\mathrm{Areal} = 5"),
     ("g := x^2 = 4", "g: x^2 = 4", r"g\colon\ x^{2} = 4"),
     // Navngitte likninger og ulikheter
-    ("k: x^2/16 + y^2/4 = 1", "k: x^2/16 + y^2/4 = 1", r"k\colon\ \frac{x^{2}}{16} + \frac{y^{2}}{4} = 1"),
+    (
+        "k: x^2/16 + y^2/4 = 1",
+        "k: x^2/16 + y^2/4 = 1",
+        r"k\colon\ \frac{x^{2}}{16} + \frac{y^{2}}{4} = 1",
+    ),
     ("k : y < 2", "k: y < 2", r"k\colon\ y < 2"),
     ("k: 0 < x < 2", "k: 0 < x and x < 2", r"k\colon\ 0 < x \land x < 2"),
     ("k: a = 3", "k: a = 3", r"k\colon\ a = 3"),

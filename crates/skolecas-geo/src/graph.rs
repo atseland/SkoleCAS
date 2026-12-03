@@ -138,6 +138,35 @@ fn shared(search: Search, find: impl FnOnce() -> Vec<Point2>) -> Vec<Point2> {
     points
 }
 
+// --- inline ---
+/// Definisjonene av punktene en grafkommando uten intervall finner akkurat nå.
+pub(crate) fn definitions(
+    state: &State,
+    kind: crate::command::Kind,
+    ids: &[ObjectId],
+    from: f64,
+    to: f64,
+) -> Vec<Definition> {
+    use crate::command::Kind;
+    match (kind, ids) {
+        (Kind::Roots, &[object]) => (0..root_points(state, object, from, to).len())
+            .map(|index| Definition::Root { object, index, from, to })
+            .collect(),
+        (Kind::Extrema, &[object]) => (0..extremum_points(state, object, from, to).len())
+            .map(|index| Definition::Extremum { object, index, from, to })
+            .collect(),
+        (Kind::Intersections, &[a, b]) => {
+            let (a, b) =
+                if state.objects.get(&a).is_some_and(|o| is_graph(o)) { (a, b) } else { (b, a) };
+            (0..intersections(state, a, b, from, to).len())
+                .map(|index| Definition::GraphIntersection { a, b, index, from, to })
+                .collect()
+        }
+        _ => Vec::new(),
+    }
+}
+// --- /inline ---
+
 /// Nullpunktene til grafen i `[from, to]`.
 pub(crate) fn root_points(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
     shared((0, id, None, from.to_bits(), to.to_bits()), || find_roots(state, id, from, to))

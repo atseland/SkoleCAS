@@ -109,10 +109,15 @@ impl Construction {
                 };
                 parse_with(text, ctx).map_err(|e| broken(&record.name, e.message))
             };
+            // --- named --- `k: …` i definisjonen forteller at brukeren har valgt navnet.
+            let mut named = false;
             let definition = if record.tool.is_empty() || record.tool == EXPRESSION {
                 let expr = match parse(&record.definition)? {
                     // `navn = verdi`: navnet står for seg i posten.
-                    Expr::Assign { params: None, value, .. } => *value,
+                    Expr::Assign { params: None, value, .. } => {
+                        named = true;
+                        *value
+                    }
                     other => other,
                 };
                 crate::Definition::Expression(expr)
@@ -128,6 +133,7 @@ impl Construction {
                 let object = state.get_mut(ObjectId(id))?;
                 object.style = record.style.clone();
                 object.auxiliary = record.auxiliary;
+                object.named = named;
                 object.slider = record.slider.filter(SliderSpec::is_valid);
                 Ok(())
             })

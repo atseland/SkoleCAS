@@ -81,8 +81,7 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
     })
 }
 
-const MISPLACED_COLON: &str =
-    "«:» brukes bare etter et navn først i uttrykket, for eksempel «k: y = 2x». Bruk «/» for deling.";
+const MISPLACED_COLON: &str = "«:» brukes bare etter et navn først i uttrykket, for eksempel «k: y = 2x». Bruk «/» for deling.";
 
 /// `navn: verdi` gir en likning, ulikhet eller et annet uttrykk et navn. `None` når teksten ikke
 /// har et kolon på øverste nivå etter første enhet.
@@ -97,11 +96,11 @@ fn named(tokens: &[Token]) -> Option<Result<Expr, ParseError>> {
         }
     };
     let rest = tokens[2..].to_vec();
-    Some(
-        Parser::new(rest)
-            .complete()
-            .map(|value| Expr::Assign { name, params: None, value: Box::new(value) }),
-    )
+    Some(Parser::new(rest).complete().map(|value| Expr::Assign {
+        name,
+        params: None,
+        value: Box::new(value),
+    }))
 }
 
 /// `k = x^2 = 4`: den vanlige måten å prøve å gi en likning et navn på, med et hint om kolon.

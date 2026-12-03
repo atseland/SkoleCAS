@@ -9,6 +9,10 @@ En likning av andre grad i `x` og `y` blir et **kjeglesnitt**: `x^2/9 + y^2/4 = 
 glidere; `e` er Eulers tall). Undertypen – sirkel, ellipse, hyperbel, parabel eller utartet (to
 linjer, én linje, ett punkt, ingen punkter) – følger verdiene og kan skifte når en glider dras.
 
+Likningen kan få et navn med kolon, `k: x^2/16 + y^2/4 = 1`, og navnet brukes i kommandoer:
+`Skjæring(k, y = x/2 + 1)`. Argumenter kan skrives rett inn i alle kommandoer i planet:
+`Parabel((1, 4), y = 2)`, `Skjæring(Linje(A, B), Sirkel(C, 2))`.
+
 Eksplisitte grafer som `y = x^2 - 4` er fortsatt **grafer**, med nullpunkter, ekstremalpunkter og
 forslag. Kommandoene for brennpunkt, toppunkt, akser og de andre virker likevel på dem.
 

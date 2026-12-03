@@ -130,3 +130,33 @@ perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrundin
   i18n-JSON, `styles.css`) endres kun additivt og minimalt, i en blokk merket `// --- <funksjon> ---`
   (i18n: nøkler med prefiks `<funksjon>.`). Ingen omformatering eller omstrukturering av delte filer.
 - Hver agent legger til egne e2e-tester i `ui/e2e/<funksjon>.test.*`.
+
+## Navngitte likninger og skrevne argumenter (inntastingsspråket i planet)
+
+**Navn.** `navn: verdi` tolkes til `Expr::Assign` uten parametre, samme form som `:=` gir; det er
+ingen egen AST-variant. Kanonisk tekst bruker kolon når verdien er en likning, ulikhet eller et
+logisk uttrykk (`k: x^2 + y^2 = 4`), ellers `=`. Objektet lagrer fortsatt den nakne likningen som
+definisjon. At brukeren har valgt navnet (ved inntasting eller navnebytte) står i
+`GeoObject::named`; da skriver `definition_expr` navnet foran. I `.skcas` bæres valget av
+definisjonsteksten, så formatet er uendret og eldre filer åpnes som før.
+
+**Skrevne argumenter.** Der en 2D-kommando venter et objekt, kan det stå et uttrykk: punkt, tall,
+likning, funksjonsuttrykk eller en annen kommando. Da blir definisjonen
+`Definition::Inline`: variantnavnet og argumentene slik de ville blitt lagret, med uttrykkene stående
+på objektenes plasser. Det lages **ingen skjulte objekter**. For typesjekk og utregning bygges en
+kladd av tilstanden (`skolecas_geo::inline`), der hvert uttrykk blir et midlertidig objekt, og de
+vanlige reglene brukes der. Dermed:
+
+- angre, sletting og navnebytte behandler objektet som alle andre; foreldrene er de navngitte
+  objektene uttrykkene viser til;
+- lagring skriver det vanlige verktøynavnet og argumenttekstene, og et argument som ikke er et navn
+  på en objektplass gir `Inline` igjen ved lasting;
+- skrevne punkter er ikke objekter og kan derfor ikke dras; `PunktPå` på en skrevet kurve kan
+  dras langs den;
+- en nøstet kommando må stå for én løsning. Den skrives tilbake med alle argumenter, også
+  løsningsnummeret, så tolkningen ikke endrer seg når verdiene gjør det.
+
+Målefunksjoner i tall (`2*Avstand((0, 0), A)`) tar de samme argumentene, men ikke inne i
+funksjoner, der kladden måtte bygges for hver `x`. Kladden koster en kopi av objekttabellen per
+utregning av et slikt objekt.
+

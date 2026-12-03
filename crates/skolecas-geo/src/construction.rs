@@ -38,6 +38,9 @@ pub struct GeoObject {
     pub(crate) parents: Vec<ObjectId>,
     /// Svaret fra den symbolske motoren, for definisjoner med CAS-kommandoer.
     pub(crate) derived: Option<Result<Expr, String>>,
+    // --- named ---
+    /// Brukeren har gitt likningen eller ulikheten navnet; da skrives den `k: …`.
+    pub(crate) named: bool,
 }
 
 impl GeoObject {
@@ -69,6 +72,9 @@ impl GeoObject {
                     | Definition::PointOnObject { .. }
                     | Definition::PointAtDistance { .. }
             )
+            // --- inline --- et punkt på en skrevet kurve dras langs den.
+            || !self.style.look.fixed
+                && matches!(&self.definition, Definition::Inline(d) if d.is_point_on_object())
     }
 }
 
@@ -265,8 +271,9 @@ impl State {
         Ok(match &object.definition {
             Definition::FreePoint { x, y } => named(Expr::Tuple(vec![literal(*x)?, literal(*y)?])),
             Definition::Expression(expr) => match expr {
-                Expr::Assign { .. } | Expr::Equation { .. } => expr.clone(),
-                other if expression::is_region(other) => other.clone(),
+                Expr::Assign { .. } => expr.clone(),
+                // --- named --- likninger og ulikheter uten eget navn står for seg selv.
+                other if !object.named && expression::is_region(other) => other.clone(),
                 other => named(other.clone()),
             },
             other => named(
@@ -279,6 +286,8 @@ impl State {
 
 fn is_free(def: &Definition) -> bool {
     matches!(def, Definition::FreePoint { .. } | Definition::PointOnObject { .. })
+        // --- inline ---
+        || matches!(def, Definition::Inline(d) if d.is_point_on_object())
         // --- 3d ---
         || crate::space::is_free_point(def)
 }
@@ -716,6 +725,7 @@ impl Construction {
                 slider: None,
                 parents: analysis.parents,
                 derived: None,
+                named: false,
             };
             Arc::make_mut(&mut state.names).insert(name, id);
             state.objects.insert(id, Arc::new(object));
@@ -881,6 +891,8 @@ impl Construction {
             names.insert(new.to_owned(), id);
             let object = state.get_mut(id)?;
             object.name = new.to_owned();
+            // --- named --- et valgt navn vises også for likninger.
+            object.named = true;
             set_function_name(object.definition.expr_mut(), new);
             for d in dependents {
                 state.reanalyze(d)?;
@@ -913,6 +925,21 @@ impl Construction {
     pub fn set_style(&mut self, id: ObjectId, style: Style) -> Result<(), GeoError> {
         self.edit(|state| {
             state.get_mut(id)?.style = style;
+            Ok(())
+        })
+    }
+
+    // --- named ---
+    /// Navnet er valgt av brukeren, så en likning skrives `k: …`.
+    pub(crate) fn mark_named(&mut self, id: ObjectId) -> Result<(), GeoError> {
+        let object = self.state.get(id)?;
+        let equation =
+            matches!(&object.definition, Definition::Expression(e) if expression::is_region(e));
+        if object.named || !equation {
+            return Ok(());
+        }
+        self.edit(|state| {
+            state.get_mut(id)?.named = true;
             Ok(())
         })
     }
@@ -1007,7 +1034,7 @@ impl Construction {
 /// Samle de frie punktene som må flyttes for å forskyve `id`. `false` hvis noe holder objektet fast.
 fn collect_movers(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) -> bool {
     let Ok(object) = state.get(id) else { return false };
-    if matches!(object.definition, Definition::Expression(_)) {
+    if matches!(object.definition, Definition::Expression(_) | Definition::Inline(_)) {
         return false;
     }
     object.definition.object_parents().iter().all(|p| match state.get(*p) {
@@ -1033,6 +1060,12 @@ fn collect_point(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) -
 }
 
 fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), GeoError> {
+    // --- inline ---
+    if let Definition::Inline(def) = &state.get(id)?.definition {
+        let moved = crate::inline::dragged(state, def, target).ok_or(GeoError::NotDraggable)?;
+        state.get_mut(id)?.definition = Definition::Inline(moved);
+        return Ok(());
+    }
     let new_param = match &state.get(id)?.definition {
         Definition::FreePoint { .. } => None,
         Definition::PointOnObject { object, .. } => {
@@ -1095,17 +1128,31 @@ fn image_name(state: &State, def: &Definition) -> Option<String> {
     let source = match def {
         Definition::PolygonVertex { polygon, index } => {
             // Hjørnet i bildet av en mangekant får navnet til det tilsvarende hjørnet med merke.
-            let object = transformed_source(&state.get(*polygon).ok()?.definition)?;
+            let object = image_source(state, &state.get(*polygon).ok()?.definition)?;
             let Definition::Polygon { points } = &state.get(object).ok()?.definition else {
                 return None;
             };
             state.get(*points.get(*index)?).ok()?
         }
-        other => state.get(transformed_source(other)?).ok()?,
+        other => state.get(image_source(state, other)?).ok()?,
     };
     let name = format!("{}'", source.name);
     (is_valid_name(&name) && !state.names.contains_key(&name)).then_some(name)
 }
+
+// --- inline ---
+/// Som [`transformed_source`], også når avbildningen har skrevne argumenter, `Speil(A, y = x)`.
+pub(crate) fn image_source(state: &State, def: &Definition) -> Option<ObjectId> {
+    let Definition::Inline(inline) = def else { return transformed_source(def) };
+    if !matches!(inline.tool(), "Reflect" | "Rotate" | "Translate" | "Dilate") {
+        return None;
+    }
+    match inline.arguments().first()? {
+        Expr::Symbol(name) => state.by_name(name).ok().map(|o| o.id),
+        _ => None,
+    }
+}
+// --- /inline ---
 
 /// Objektet en avbildning lager et bilde av.
 pub(crate) fn transformed_source(def: &Definition) -> Option<ObjectId> {

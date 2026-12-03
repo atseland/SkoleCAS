@@ -68,7 +68,10 @@ fn latex(definition: &Definition, mut expr: Expr) -> String {
             Definition::Root { .. }
                 | Definition::Extremum { .. }
                 | Definition::GraphIntersection { .. }
-        ) {
+        )
+            // --- inline ---
+            || matches!(definition, Definition::Inline(d) if d.searches_interval())
+        {
             args.truncate(args.len().saturating_sub(2));
         }
         for a in args {

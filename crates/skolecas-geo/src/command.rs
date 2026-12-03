@@ -1,13 +1,23 @@
 //! Kommandoformen av definisjonene: `M = Midtpunkt(A, B)`. Den vises i algebrafeltet, kan skrives
 //! inn (norske navn med engelske aliaser) og brukes i lagrede filer.
 
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+
 use skolecas_expr::{EmptyEnv, Expr, eval_f64};
 
 use crate::compute::{analyze, intersect, intersection_count};
 // --- conic ---
 use crate::conic;
 use crate::construction::{State, literal};
+// --- probability ---
+use crate::distributions;
+// --- /probability ---
+use crate::expression;
 use crate::graph;
+// --- inline ---
+use crate::inline::{self, InlineDef};
+use crate::symbolic;
 use crate::{Definition, GeoError, ObjectId};
 
 /// Slaget argument en kommando tar.
@@ -100,6 +110,33 @@ specs! {
     ConicPolar ["Polarlinje", "Polar"] (Object, Object);
 }
 
+impl Spec {
+    /// Skal det stå et objekt på plass nr. `i`?
+    fn takes_object(&self, i: usize) -> bool {
+        match self.params {
+            [P::Objects] => true,
+            params => matches!(params.get(i), Some(P::Object)),
+        }
+    }
+
+    fn fits(&self, count: usize) -> bool {
+        match self.params {
+            [P::Objects] => count >= 3,
+            params => count == params.len(),
+        }
+    }
+
+    /// Kan nummeret på løsningen være utelatt?
+    fn index_omitted(&self, count: usize) -> bool {
+        self.params.last() == Some(&P::Index) && count + 1 == self.params.len()
+    }
+}
+
+/// Skal verktøydefinisjonen `tag` ha et objekt på plass nr. `i`?
+pub(crate) fn object_slot(tag: &str, i: usize) -> bool {
+    SPECS.iter().any(|s| s.tag == tag && s.takes_object(i))
+}
+
 /// Varianter uten kommandoform: frie punkter og uttrykk.
 const FREE_POINT: &str = "FreePoint";
 pub(crate) const EXPRESSION: &str = "Expression";
@@ -177,6 +214,11 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
         D::Expression(expr) => (EXPRESSION, vec![E(expr.clone())]),
         // --- conic ---
         D::Conic(def) => conic::parts(def),
+        // --- inline --- argumentene står slik de ble skrevet.
+        D::Inline(def) => (
+            SPECS.iter().find(|s| s.tag == def.tool()).map_or("", |s| s.tag),
+            def.arguments().iter().cloned().map(E).collect(),
+        ),
     }
 }
 
@@ -298,8 +340,7 @@ fn part(state: &State, kind: P, expr: &Expr) -> Result<Part, GeoError> {
 
 fn arguments(state: &State, spec: &Spec, args: &[Expr]) -> Result<Vec<Part>, GeoError> {
     let variadic = spec.params == [P::Objects];
-    let fits = if variadic { args.len() >= 3 } else { args.len() == spec.params.len() };
-    if !fits {
+    if !spec.fits(args.len()) {
         return Err(GeoError::InvalidDefinition("feil antall argumenter til kommandoen"));
     }
     args.iter()
@@ -317,6 +358,14 @@ pub(crate) fn decode(state: &State, tag: &str, args: &[Expr]) -> Result<Definiti
         }
         _ => {
             let spec = SPECS.iter().find(|s| s.tag == tag).ok_or(UNKNOWN)?;
+            // --- inline --- et argument som ikke er et navn, der det skal stå et objekt.
+            if args
+                .iter()
+                .enumerate()
+                .any(|(i, a)| spec.takes_object(i) && !matches!(a, Expr::Symbol(_)))
+            {
+                return Ok(Definition::Inline(InlineDef::new(tag, args.to_vec())));
+            }
             arguments(state, spec, args)?
         }
     };
@@ -336,16 +385,100 @@ pub(crate) fn interpret(
     name: &str,
     args: &[Expr],
 ) -> Result<Vec<Definition>, GeoError> {
-    let mut problem = GeoError::InvalidDefinition("kommandoen passer ikke til argumentene");
+    let mut scratch = Cow::Borrowed(state);
+    // --- inline --- skrivemåten til de midlertidige objektene, etter navn i kladden.
+    let mut written = BTreeMap::new();
+    let found = resolve(&mut scratch, name, args, &mut written)?;
+    found
+        .into_iter()
+        .map(|definition| {
+            let definition = rewritten(&scratch, definition, &written)?;
+            // Foreldre og ringer sjekkes mot den ekte tilstanden.
+            if matches!(definition, Definition::Inline(_)) {
+                analyze(state, &definition)?;
+            }
+            Ok(definition)
+        })
+        .collect()
+}
+
+// --- inline ---
+/// Definisjonen med de skrevne argumentene satt inn igjen for de midlertidige objektene.
+fn rewritten(
+    scratch: &State,
+    definition: Definition,
+    written: &BTreeMap<String, Expr>,
+) -> Result<Definition, GeoError> {
+    if !definition.object_parents().into_iter().any(inline::is_temporary) {
+        return Ok(definition);
+    }
+    let (tag, args) = encode(scratch, &definition)?;
+    let mut used = false;
+    let args: Vec<Expr> = args
+        .into_iter()
+        .map(|a| match &a {
+            Expr::Symbol(name) => match written.get(name) {
+                Some(original) => {
+                    used = true;
+                    original.clone()
+                }
+                None => a,
+            },
+            _ => a,
+        })
+        .collect();
+    // Midlertidige objekter fra et ytre nivå står igjen med navnet sitt.
+    Ok(if used { Definition::Inline(InlineDef::new(tag, args)) } else { definition })
+}
+
+/// Tolkningene av kommandoen i kladden: skrevne argumenter blir midlertidige objekter der, og
+/// definisjonene viser til dem med id.
+fn resolve(
+    scratch: &mut Cow<'_, State>,
+    name: &str,
+    args: &[Expr],
+    written: &mut BTreeMap<String, Expr>,
+) -> Result<Vec<Definition>, GeoError> {
+    // Hvert skrevet argument lages én gang, uansett hvor mange varianter som prøves.
+    let mut made: Vec<Option<Result<String, GeoError>>> = vec![None; args.len()];
+    let mut failed_argument = None;
+    let mut problem = None;
     for spec in SPECS.iter().filter(|s| s.names.contains(&name)) {
-        let optional = spec.params.last() == Some(&P::Index) && args.len() + 1 == spec.params.len();
+        let optional = spec.index_omitted(args.len());
+        if !optional && !spec.fits(args.len()) {
+            continue;
+        }
+        let mut bound = args.to_vec();
+        let mut usable = true;
+        for (i, slot) in bound.iter_mut().enumerate() {
+            if !spec.takes_object(i) || matches!(slot, Expr::Symbol(_)) {
+                continue;
+            }
+            let result = made[i].get_or_insert_with(|| {
+                inline::materialize(scratch.to_mut(), &args[i]).map(|(temporary, canonical)| {
+                    written.insert(temporary.clone(), canonical);
+                    temporary
+                })
+            });
+            match result {
+                Ok(temporary) => *slot = Expr::Symbol(temporary.clone()),
+                Err(e) => {
+                    failed_argument = Some(e.clone());
+                    usable = false;
+                }
+            }
+        }
+        if !usable {
+            continue;
+        }
+        let state: &State = scratch;
         let attempts: Vec<Vec<Expr>> = if optional {
             // --- conic --- noen egenskaper og skjæringer har inntil fire løsninger.
             (1..=conic::index_limit(spec.tag) as i64)
-                .map(|i| args.iter().cloned().chain([Expr::int(i)]).collect())
+                .map(|i| bound.iter().cloned().chain([Expr::int(i)]).collect())
                 .collect()
         } else {
-            vec![args.to_vec()]
+            vec![bound]
         };
         let mut found = Vec::new();
         for args in attempts {
@@ -357,7 +490,12 @@ pub(crate) fn interpret(
                 .and_then(|def| analyze(state, &def).map(|_| def));
             match attempt {
                 Ok(def) => found.push(def),
-                Err(e) => problem = e,
+                // En feil om typen sier mer enn at et løsningsnummer er for stort.
+                Err(e) => {
+                    if problem.is_none() || !matches!(e, GeoError::InvalidDefinition(_)) {
+                        problem = Some(e);
+                    }
+                }
             }
         }
         if !found.is_empty() {
@@ -375,8 +513,202 @@ pub(crate) fn interpret(
             return Ok(found);
         }
     }
-    Err(problem)
+    Err(match (failed_argument, problem) {
+        (Some(e), _) => e,
+        (None, Some(e)) => explain(scratch, name, e, written),
+        (None, None) => GeoError::Arguments {
+            command: name.to_owned(),
+            expected: expected(name),
+            found: match args.len() {
+                1 => "ett argument".to_owned(),
+                n => format!("{n} argumenter"),
+            },
+        },
+    })
 }
+
+/// Si hva kommandoen venter når et argument har feil type.
+fn explain(
+    state: &State,
+    name: &str,
+    error: GeoError,
+    written: &BTreeMap<String, Expr>,
+) -> GeoError {
+    let found = match &error {
+        GeoError::WrongType { name: object, found } => {
+            if written.contains_key(object) || state.by_name(object).is_err() {
+                found.to_string()
+            } else {
+                format!("«{object}», som er {found}")
+            }
+        }
+        GeoError::InvalidDefinition(_) | GeoError::InvalidExpression(_) => return error,
+        _ => return error,
+    };
+    GeoError::Arguments { command: name.to_owned(), expected: expected(name), found }
+}
+
+/// Det kommandoen tar, slik det står i feilmeldingene.
+fn expected(name: &str) -> &'static str {
+    let first = SPECS.iter().find(|s| s.names.contains(&name)).map_or("", |s| s.tag);
+    match first {
+        "PointOnObject" => "en kurve og et tall",
+        "Intersection" => "to objekter som kan skjære hverandre",
+        "GraphIntersection" => "to grafer, et nummer og et intervall",
+        "Midpoint" => "to punkter, et linjestykke eller en sirkel",
+        "Center" => "et linjestykke, en sirkel eller et kjeglesnitt",
+        "PointAtDistance" => "et punkt, en lengde og en vinkel",
+        "LineThrough" | "Segment" | "Ray" | "Vector" => "to punkter",
+        "Parallel" | "Perpendicular" => "en linje og et punkt",
+        "PerpendicularBisector" => "to punkter eller et linjestykke",
+        "AngleBisector" => "tre punkter eller to rette linjer",
+        "CircleCenterPoint" => "et sentrum og et punkt, et sentrum og en radius, eller tre punkter",
+        "Polygon" => "minst tre punkter",
+        "RegularPolygon" => "to punkter og antall hjørner",
+        "PolygonVertex" => "en mangekant og et hjørnenummer",
+        "Tangent" => "et punkt og en sirkel eller et kjeglesnitt",
+        "Reflect" => "et objekt og et punkt eller en linje å speile om",
+        "Rotate" => "et objekt, et sentrum og en vinkel",
+        "Translate" => "et objekt og en vektor",
+        "Dilate" => "et objekt, et sentrum og en faktor",
+        "Distance" => "to punkter, eller et punkt og en linje",
+        "Angle" => "tre punkter",
+        "Area" => "en mangekant, en sirkel eller et kjeglesnitt",
+        "Slope" => "en linje, et linjestykke eller en vektor",
+        "Root" | "Extremum" | "YIntercept" => "en graf",
+        "EllipsePoint" => "to brennpunkter og et punkt eller en halvakse",
+        "HyperbolaPoint" => "to brennpunkter og et punkt eller en halvakse",
+        "ParabolaFocus" => "et brennpunkt og en styrelinje",
+        "ConicFivePoints" => "fem punkter",
+        "ConicPolar" => "et punkt og et kjeglesnitt",
+        _ => "et kjeglesnitt",
+    }
+}
+
+/// Tolkes kallet av konstruksjonen her, og ikke av rommet eller fordelingene?
+pub(crate) fn takes(state: &State, name: &str, args: &[Expr]) -> bool {
+    is_command(name)
+        // --- probability ---
+        && !distributions::is_call(name, args.len())
+        // --- /probability ---
+        // --- 3d ---
+        && !crate::space::claims(state, name, args)
+}
+
+/// Kan kallet også leses som et vanlig uttrykk (en målefunksjon eller en CAS-kommando)?
+pub(crate) fn also_expression(state: &State, name: &str, args: &[Expr]) -> bool {
+    expression::is_hook(name) || symbolic::takes_over(state, name, args)
+}
+
+/// En kommando skrevet inne i en annen, tolket i kladden: den ene definisjonen den står for, og
+/// skrivemåten med alle argumentene, også løsningsnummeret.
+pub(crate) fn nested(
+    scratch: &mut State,
+    name: &str,
+    args: &[Expr],
+) -> Result<(Definition, Expr), GeoError> {
+    let mut written = BTreeMap::new();
+    let mut working = Cow::Owned(std::mem::take(scratch));
+    let found = nested_definitions(&mut working, name, args, &mut written);
+    *scratch = working.into_owned();
+    let mut found = found?;
+    let several = || {
+        GeoError::InvalidExpression(format!(
+            "«{name}» inne i en annen kommando kan ha flere løsninger; skriv hvilken du mener \
+             som siste argument, for eksempel {name}(…, 1)"
+        ))
+    };
+    if found.len() != 1 {
+        return Err(several());
+    }
+    let definition = found.remove(0);
+    let (tag, encoded) = encode(scratch, &definition)?;
+    let encoded = encoded
+        .into_iter()
+        .map(|a| match &a {
+            Expr::Symbol(s) => written.get(s).cloned().unwrap_or(a),
+            _ => a,
+        })
+        .collect();
+    let spec = SPECS.iter().find(|s| s.tag == tag).ok_or_else(several)?;
+    Ok((definition, Expr::call(spec.names[0], encoded)))
+}
+
+fn nested_definitions(
+    scratch: &mut Cow<'_, State>,
+    name: &str,
+    args: &[Expr],
+    written: &mut BTreeMap<String, Expr>,
+) -> Result<Vec<Definition>, GeoError> {
+    if let Some(found) = graph_search(scratch, name, args, written) {
+        return found;
+    }
+    resolve(scratch, name, args, written)
+}
+
+/// Intervallet grafkommandoer uten intervall søker i.
+pub(crate) const DEFAULT_RANGE: (f64, f64) = (-20.0, 20.0);
+
+/// `Skjæring(f, y = 2)` og lignende der minst én av kurvene er en graf: ett punkt per løsning i
+/// kladden. `None` når kallet ikke er en slik grafkommando.
+fn graph_search(
+    scratch: &mut Cow<'_, State>,
+    name: &str,
+    args: &[Expr],
+    written: &mut BTreeMap<String, Expr>,
+) -> Option<Result<Vec<Definition>, GeoError>> {
+    let intersection = matches!(name, "Skjæring" | "Intersect") && args.len() == 2;
+    let simple = args.iter().all(|a| matches!(a, Expr::Symbol(_)));
+    // Nullpunkter og ekstremalpunkter av et skrevet uttrykk hører til CAS.
+    if !simple && !intersection {
+        return None;
+    }
+    let mut bound = args.to_vec();
+    let mut made = BTreeMap::new();
+    let mut working = None;
+    if !simple {
+        let mut copy = (**scratch).clone();
+        for slot in &mut bound {
+            if matches!(slot, Expr::Symbol(_)) {
+                continue;
+            }
+            // Feilen meldes av den vanlige tolkningen.
+            let (temporary, canonical) = inline::materialize(&mut copy, slot).ok()?;
+            made.insert(temporary.clone(), canonical);
+            *slot = Expr::Symbol(temporary);
+        }
+        working = Some(copy);
+    }
+    let state: &State = working.as_ref().unwrap_or(scratch);
+    let (kind, ids) = graph_command(state, name, &bound)?;
+    let (from, to) = DEFAULT_RANGE;
+    let found = graph::definitions(state, kind, &ids, from, to);
+    if let Some(copy) = working {
+        *scratch = Cow::Owned(copy);
+    }
+    written.append(&mut made);
+    Some(Ok(found))
+}
+
+/// Punktene en grafkommando med skrevne argumenter lager. `None` for andre kall.
+pub(crate) fn inline_graph_command(
+    state: &State,
+    name: &str,
+    args: &[Expr],
+) -> Option<Result<Vec<Definition>, GeoError>> {
+    if args.iter().all(|a| matches!(a, Expr::Symbol(_))) {
+        return None;
+    }
+    let mut scratch = Cow::Borrowed(state);
+    let mut written = BTreeMap::new();
+    let found = graph_search(&mut scratch, name, args, &mut written)?;
+    Some(
+        found.and_then(|found| {
+            found.into_iter().map(|d| rewritten(&scratch, d, &written)).collect()
+        }),
+    )
+}
+// --- /inline ---
 
 // --- conic ---
 /// Behold så mange løsninger som finnes akkurat nå: brennpunkter og toppunkter etter undertypen,

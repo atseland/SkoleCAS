@@ -1101,7 +1101,11 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Midtpunktet mellom to punkt eller på eit linjestykke, eller sentrum i ein sirkel.",
             "The midpoint of two points or of a segment, or the centre of a circle.",
         ],
-        &[with(AB, "Midtpunkt(A, B)"), with(CIRCLE, "Midtpunkt(c)")],
+        &[
+            with(AB, "Midtpunkt(A, B)"),
+            with(CIRCLE, "Midtpunkt(c)"),
+            with(&[], "Midtpunkt((1, 1), (3, 5))"),
+        ],
     ),
     command(
         Category::Geometry,
@@ -1123,7 +1127,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Linja gjennom to punkt. I rommet kan retninga vere ein vektor eller ei linje.",
             "The line through two points. In space the direction may be a vector or a line.",
         ],
-        &[with(AB, "Linje(A, B)")],
+        &[with(AB, "Linje(A, B)"), with(&[], "Linje((0, 2), (1, 2))")],
     ),
     command(
         Category::Geometry,
@@ -1215,7 +1219,11 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Ein sirkel gitt ved sentrum og radius, sentrum og eit punkt, eller tre punkt.",
             "A circle given by centre and radius, centre and a point, or three points.",
         ],
-        &[with(&["M = (0, 0)"], "Sirkel(M, 2)"), with(ABC, "Sirkel(A, B, C)")],
+        &[
+            with(&["M = (0, 0)"], "Sirkel(M, 2)"),
+            with(ABC, "Sirkel(A, B, C)"),
+            with(&[], "Sirkel((0, 0), 3)"),
+        ],
     ),
     command(
         Category::Geometry,
@@ -1288,7 +1296,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Parabelen med gitt brennpunkt og styrelinje.",
             "The parabola with a given focus and directrix.",
         ],
-        &[with(FOCUS_LINE, "Parabel(F, d)")],
+        &[with(FOCUS_LINE, "Parabel(F, d)"), with(&[], "Parabel((1, 4), y = 2)")],
     ),
     command(
         Category::Geometry,
@@ -1406,16 +1414,14 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Skjæring", "Intersect"],
         &[f(A, &["Objekt", "Objekt"]), f(A, &["Objekt", "Objekt", "Nummer"])],
         [
-            "Skjæringspunktene eller skjæringslinjen mellom to objekter, i planet eller rommet. I rommet kan argumentene selv være kommandoer.",
-            "Skjeringspunkta eller skjeringslinja mellom to objekt, i planet eller rommet. I rommet kan argumenta sjølve vere kommandoar.",
-            "The intersection points or line of two objects, in the plane or in space. In space the arguments may be commands.",
+            "Skjæringspunktene eller skjæringslinjen mellom to objekter, i planet eller rommet. Argumentene kan skrives rett inn, som likninger eller andre kommandoer.",
+            "Skjeringspunkta eller skjeringslinja mellom to objekt, i planet eller rommet. Argumenta kan skrivast rett inn, som likningar eller andre kommandoar.",
+            "The intersection points or line of two objects, in the plane or in space. The arguments may be written in place, as equations or other commands.",
         ],
         &[
             with(TWO_GRAPHS, "Skjæring(f, g)"),
-            with(
-                &["M = (0, 0)", "c = Sirkel(M, 2)", "A = (-3, 1)", "B = (3, 1)", "g = Linje(A, B)"],
-                "Skjæring(c, g)",
-            ),
+            // --- inline ---
+            with(&["k: x^2/16 + y^2/4 = 1"], "Skjæring(k, Linje((0, 1), (2, 2)))"),
             with(SPACE3, "Skjæring(Plan(B, C, D), Linje(A, (1, 1, 1)))"),
         ],
     ),

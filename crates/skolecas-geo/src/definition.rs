@@ -318,6 +318,9 @@ pub enum Definition {
     // --- conic ---
     /// Konstruksjonene med kjeglesnitt.
     Conic(crate::ConicDef),
+    // --- inline ---
+    /// En kommando med argumenter skrevet rett inn, `Linje((0, 2), (1, 2))`.
+    Inline(crate::InlineDef),
 }
 
 impl Definition {
@@ -361,6 +364,8 @@ impl Definition {
             Slope { line } => vec![*line],
             // --- conic ---
             Conic(def) => def.object_parents(),
+            // --- inline --- henvisningene står som navn i argumentene.
+            Inline(_) => Vec::new(),
         }
     }
 
@@ -375,6 +380,8 @@ impl Definition {
             | Expression(e) => Some(e),
             // --- conic ---
             Conic(def) => def.expr(),
+            // --- inline ---
+            Inline(def) => Some(&def.args),
             _ => None,
         }
     }
@@ -389,6 +396,8 @@ impl Definition {
             | Expression(e) => Some(e),
             // --- conic ---
             Conic(def) => def.expr_mut(),
+            // --- inline ---
+            Inline(def) => Some(&mut def.args),
             _ => None,
         }
     }

@@ -425,6 +425,14 @@ pub(crate) fn walk(
                         kinds.push(nested.kind);
                         continue;
                     }
+                    // --- inline --- `Avstand((0, 0), A)`; ikke inne i funksjoner, der
+                    // argumentet ville blitt laget på nytt for hver `x`.
+                    if bound.is_empty() && !matches!(arg, Expr::Symbol(_)) {
+                        let written = crate::inline::check_argument(state, arg)?;
+                        parents.extend(written.parents);
+                        kinds.push(written.kind);
+                        continue;
+                    }
                     let Expr::Symbol(s) = arg else {
                         return Err(GeoError::InvalidExpression(format!(
                             "argumentene til «{name}» må være objektnavn"
@@ -670,9 +678,14 @@ impl Env for GeoEnv<'_> {
                 Expr::Symbol(s) => {
                     self.state.by_name(s).ok().map(|o| (o.kind, Cow::Borrowed(&o.value)))
                 }
-                // --- nested ---
-                other => crate::space::nested_value(self.state, other)
-                    .map(|(kind, value)| (kind, Cow::Owned(value))),
+                // --- nested --- // --- inline --- samme fordeling som i typesjekken.
+                other => match other {
+                    Expr::Call { name, args } if crate::space::claims(self.state, name, args) => {
+                        crate::space::nested_value(self.state, other)
+                    }
+                    _ => crate::inline::argument_value(self.state, other),
+                }
+                .map(|(kind, value)| (kind, Cow::Owned(value))),
             })
             .collect::<Option<Vec<_>>>()?;
         let kinds: Vec<ObjectKind> = objects.iter().map(|(kind, _)| *kind).collect();

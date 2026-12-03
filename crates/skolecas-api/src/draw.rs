@@ -291,18 +291,19 @@ impl Painter<'_> {
         let layer = object.style.layer;
         let mut style = self.style(&object.style);
         let ObjectId(id) = object.id;
+        // Definisjonen selv er ulikheten; skrivemåten med navn foran brukes ikke her.
         if object.kind == ObjectKind::Inequality
-            && let Ok(expr) = c.definition_expr(object.id)
+            && let Some(expr) = object.definition.expr()
         {
             if object.style.fill_opacity > 0.0 && object.value.is_defined() {
-                let rings = cache.rings(c, object.id, &expr, &vp).clone();
+                let rings = cache.rings(c, object.id, expr, &vp).clone();
                 if !rings.is_empty() {
                     let fill = Style { width: 0.0, dash: None, ..style.clone() };
                     let item = DrawItem::Region { rings, style: fill, object: Some(id) };
                     self.push(FILL, layer, item);
                 }
             }
-            if object.style.look.dash == Dash::Auto && region::is_strict(&expr) {
+            if object.style.look.dash == Dash::Auto && region::is_strict(expr) {
                 style.dash = Some(DASH.to_vec());
             }
         }
