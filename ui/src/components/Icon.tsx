@@ -55,6 +55,10 @@ const PATHS = {
   substitute: ["M4 8h10l-3-3M20 16H10l3 3"],
   normal: ["M3 19c5 0 5-13 9-13s4 13 9 13", "M3 21h18"],
   binomial: ["M5 20v-4M9.5 20v-10M14 20V6M18.5 20v-7"],
+  // --- 3d ---
+  prism: ["M4 8l6-4 10 3v10l-6 4-10-3z", "M4 8l10 3 6-4M14 11v10"],
+  pyramid: ["M12 3L3 17l10 4 8-6z", "M12 3l1 18"],
+  volume: ["M12 3l8 4.5v9L12 21l-8-4.5v-9z", "M4 7.5l8 4.5 8-4.5M12 12v9"],
 } as const;
 
 export type IconName = keyof typeof PATHS;

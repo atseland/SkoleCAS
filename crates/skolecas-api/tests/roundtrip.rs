@@ -244,7 +244,111 @@ fn everything() -> Session {
     assert!(matches!(s_.update_object(a, patch), InputResult::Ok { .. }));
     s.cas_eval(1, "w_1 + 1", CasMode::Numeric);
     s.cas_eval(2, "x^2 = $1", CasMode::Solve);
+    // --- 3d ---
+    space_everything(&mut s);
     s
+}
+
+// --- 3d ---
+/// Ett klikk i 3D-visningen.
+#[track_caller]
+fn space_click(
+    s: &mut Session,
+    tool: &str,
+    object: Option<&str>,
+    ground: Option<[f64; 2]>,
+) -> skolecas_api::ToolResult {
+    let object = object.map(|name| id(s, name));
+    let result = s.space_tool_click(&skolecas_api::SpaceToolClick {
+        tool: tool.to_owned(),
+        object,
+        ground,
+        units_per_px: 0.01,
+    });
+    assert!(result.error.is_none(), "{tool}: {:?}", result.error);
+    assert_ne!(result.status, ToolStatus::Ignored, "{tool}");
+    result
+}
+
+#[track_caller]
+fn id(s: &Session, name: &str) -> u64 {
+    s.objects()
+        .into_iter()
+        .find(|o| o.name.as_deref() == Some(name))
+        .unwrap_or_else(|| panic!("mangler {name}"))
+        .id
+}
+
+/// Alle slags objekter i rommet, skrevet inn og laget med verktøyene.
+fn space_everything(s: &mut Session) {
+    for text in [
+        "A_7 = (0, 0, 0)",
+        "B_7 = (2, 0, 0)",
+        "C_7 = (0, 2, 0)",
+        "D_7 = (0, 0, 0.30000000000000004)",
+        "E_7 = (x(A_7) + 1, z(D_7), 2)",
+        "k_7 = 1.5",
+        "u_7 = Vektor(A_7, B_7)",
+        "g_7 = Linje(A_7, (1, 1, 1))",
+        "s_7 = Linjestykke(C_7, D_7)",
+        "p_7 = Plan(B_7, C_7, D_7)",
+        "x + y + k_7 z = 4",
+        "K_7 = Kule(A_7, k_7)",
+        "S_7 = Kule(A_7, B_7)",
+        "c_7 = Skjæring(p_7, K_7)",
+        "Skjæring(g_7, K_7)",
+        "l_7 = Skjæring(p_7, Plan((0, 0, 1), (1, 0, 1), (0, 1, 1)))",
+        "P_7 = Mangekant(A_7, B_7, C_7)",
+        "R_7 = Prisme(P_7, k_7)",
+        "Q_7 = Pyramide(A_7, B_7, C_7, D_7)",
+        "W_7 = Kube(A_7, B_7)",
+        "T_7 = Tetraeder(A_7, B_7)",
+        "Y_7 = Sylinder(A_7, D_7, k_7)",
+        "J_7 = Kjegle(A_7, D_7, 1)",
+        "z = x^2 - k_7 y",
+        "x^2 + y^2 + z^2 = 7",
+        "f_7(x, y) = sin(x) y",
+        "r_7(t) = (cos(t), k_7 sin(t), t)",
+        "h_7 = Kurve(t, t^2, k_7 t, t, 0, 1)",
+        "m_7 = Flate((u cos(v), u sin(v), k_7 u), u, 0, 1, v, 0, 6)",
+        "V_7 = Volum(W_7) + Overflate(K_7)",
+        "a_7 = Avstand(A_7, p_7)",
+        "w_7 = Vinkel(g_7, p_7)",
+    ] {
+        // `Plan(…)` kan ikke stå inne i en annen kommando; slike linjer deles opp her.
+        if text.starts_with("l_7") {
+            input(s, "q_7 = Plan((0, 0, 1), (1, 0, 1), (0, 1, 1))");
+            input(s, "l_7 = Skjæring(p_7, q_7)");
+        } else {
+            input(s, text);
+        }
+    }
+    space_click(s, "point", None, Some([7.0, 7.0]));
+    space_click(s, "line", Some("A_7"), None);
+    space_click(s, "line", None, Some([3.0, 4.0]));
+    space_click(s, "plane", Some("A_7"), None);
+    space_click(s, "plane", Some("B_7"), None);
+    space_click(s, "plane", None, Some([-3.0, 4.0]));
+    space_click(s, "sphere", Some("D_7"), None);
+    space_click(s, "sphere", None, Some([1.0, -4.0]));
+    space_click(s, "prism", Some("P_7"), None);
+    assert_eq!(s.tool_value("k_7 + 1").status, ToolStatus::Created);
+    for ground in [[5.0, 5.0], [6.0, 5.0], [5.0, 6.0], [5.0, 5.0]] {
+        space_click(s, "pyramid", None, Some(ground));
+    }
+    assert_eq!(s.tool_value("2").status, ToolStatus::Created);
+    space_click(s, "intersect", Some("g_7"), None);
+    space_click(s, "intersect", Some("p_7"), None);
+    space_click(s, "distance", Some("B_7"), None);
+    space_click(s, "distance", Some("g_7"), None);
+    space_click(s, "volume", Some("R_7"), None);
+    let kinds: BTreeSet<String> = s
+        .construction()
+        .objects()
+        .filter(|o| o.kind.is_space())
+        .map(|o| format!("{:?}", o.kind))
+        .collect();
+    assert_eq!(kinds.len(), 11, "{kinds:?}");
 }
 
 fn near(a: &GeoValue, b: &GeoValue) -> bool {
@@ -335,6 +439,11 @@ fn every_variant_and_tool_survives_saving() {
         assert!(session.set_slider(a, 0.75, None));
         let p = session.objects().into_iter().find(|o| o.name.as_deref() == Some("A")).unwrap().id;
         assert!(session.move_point(p, 100.5, 99.0, 0.01, None));
+        // --- 3d ---
+        let q = id(session, "B_7");
+        assert!(session.move_point3(q, [2.5, 0.25, 0.0], 0.01, None));
+        let k = id(session, "k_7");
+        assert!(session.set_slider(k, 1.2, None));
     }
     assert_same(&s, &loaded);
     // En gang til: lagring av det lastede gir samme dokument.

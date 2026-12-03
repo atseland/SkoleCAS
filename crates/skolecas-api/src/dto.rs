@@ -117,6 +117,18 @@ pub enum ObjectKind {
     Vector,
     Curve,
     Inequality,
+    // --- 3d ---
+    Point3,
+    Vector3,
+    Line3,
+    Segment3,
+    Plane,
+    Sphere,
+    Circle3,
+    Polygon3,
+    Solid,
+    Surface,
+    Curve3,
 }
 
 /// En utregnet verdi, klar til visning.

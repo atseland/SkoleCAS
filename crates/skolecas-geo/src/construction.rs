@@ -174,7 +174,7 @@ impl State {
     }
 
     /// Regn ut `changed` og alt som avhenger av dem på nytt.
-    fn recompute(&mut self, changed: &[ObjectId]) {
+    pub(crate) fn recompute(&mut self, changed: &[ObjectId]) {
         for id in self.ordered(&self.closure(changed)) {
             self.refresh(id);
         }
@@ -214,6 +214,8 @@ impl State {
 
 fn is_free(def: &Definition) -> bool {
     matches!(def, Definition::FreePoint { .. } | Definition::PointOnObject { .. })
+        // --- 3d ---
+        || crate::space::is_free_point(def)
 }
 
 /// Fjern tilordningshodet fra `navn = verdi`, og gjør et tallpar (`(1, -2)`) til et fritt punkt.
@@ -994,7 +996,7 @@ pub(crate) fn parse_context<'a>(
     skolecas_num::distribution_command_names().for_each(|name| ctx.define_function(name));
     // --- /probability ---
     // `x` og `y` utelates: `x(A)` blir et kall når `A` er et punkt, ellers multiplikasjon.
-    let hooks = expression::hook_names().filter(|n| *n != "x" && *n != "y");
+    let hooks = expression::hook_names().filter(|n| !expression::COORDINATES.contains(n));
     for name in hooks.chain(command_names()).chain(CURVE).chain(expression::TEXT) {
         ctx.define_function(name);
     }
@@ -1002,6 +1004,8 @@ pub(crate) fn parse_context<'a>(
         match kind {
             ObjectKind::Function => ctx.define_function(name),
             ObjectKind::Point | ObjectKind::Vector => ctx.define_point(name),
+            // --- 3d ---
+            ObjectKind::Point3 | ObjectKind::Vector3 => ctx.define_point(name),
             _ => ctx.define_variable(name),
         }
     }

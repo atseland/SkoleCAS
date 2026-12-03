@@ -37,6 +37,8 @@ mod primitives;
 mod record;
 // --- sheet ---
 mod sheet;
+// --- 3d ---
+mod space;
 mod style;
 pub mod symbolic;
 mod tools;
@@ -62,6 +64,8 @@ pub use record::{LoadError, Record};
 pub use sheet::SheetCell;
 pub use skolecas_num::Viewport;
 pub use skolecas_sheet as spreadsheet;
+// --- 3d ---
+pub use space::{Solid, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue};
 pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};
 pub use tools::{Click, Tool, ToolOutcome, ToolSession};
 pub use value::{AngleArc, AngleValue, GeoValue, Line};

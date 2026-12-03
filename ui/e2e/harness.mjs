@@ -33,7 +33,10 @@ function buildServer() {
   return binary;
 }
 
-export async function start() {
+// --- 3d --- WebGL i programvare, så 3D-testene ikke avhenger av en grafikkprosessor.
+export const GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+
+export async function start({ args = [] } = {}) {
   const binary = buildServer();
   const work = mkdtempSync(join(tmpdir(), "skolecas-e2e-"));
   const server = spawn(binary, ["--dist", join(ui, "dist"), "--work", work], {
@@ -49,6 +52,7 @@ export async function start() {
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.CHROME_PATH || undefined,
+    args,
   });
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },

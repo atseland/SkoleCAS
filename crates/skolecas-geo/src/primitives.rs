@@ -96,6 +96,8 @@ fn shape(value: &GeoValue) -> Option<(Shape, Point2)> {
         | GeoValue::Curve { .. }
         | GeoValue::List(_)
         | GeoValue::Text(_)
+        // --- 3d --- tegnes av `Construction::space_items`.
+        | GeoValue::Space(_)
         | GeoValue::Undefined => return None,
     })
 }

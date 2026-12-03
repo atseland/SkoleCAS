@@ -32,7 +32,9 @@ struct Gesture {
 
 pub struct Session {
     pub(crate) construction: Construction,
-    tool: Option<ToolSession>,
+    pub(crate) tool: Option<ToolSession>,
+    // --- 3d ---
+    pub(crate) space_tool: Option<skolecas_geo::SpaceToolSession>,
     gesture: Option<Gesture>,
     /// Nummeret på innholdet slik det sist ble lagret eller åpnet.
     saved_revision: Option<u64>,
@@ -151,6 +153,7 @@ impl Session {
             saved_revision: Some(construction.revision()),
             construction,
             tool: None,
+            space_tool: None,
             gesture: None,
             path: None,
             frame: settings::fresh_document(&defaults),
@@ -518,6 +521,8 @@ impl Session {
     /// Et klikk med et verktøy valgt.
     pub fn tool_click(&mut self, click: &ToolClick) -> ToolResult {
         self.end_gesture();
+        // --- 3d ---
+        self.space_tool = None;
         let valid = click.x.is_finite() && click.y.is_finite() && click.units_per_px > 0.0;
         let Some(tool) = tool_named(&click.tool).filter(|_| valid) else {
             self.tool = None;
@@ -541,6 +546,10 @@ impl Session {
 
     /// Oppgi tallet et verktøy venter på.
     pub fn tool_value(&mut self, text: &str) -> ToolResult {
+        // --- 3d ---
+        if let Some(result) = self.space_tool_value(text) {
+            return result;
+        }
         self.end_gesture();
         let outcome = match (&mut self.tool, self.construction.parse(text)) {
             (Some(tool), Ok(expr)) => tool.provide_value(&mut self.construction, expr),
@@ -552,7 +561,9 @@ impl Session {
 
     /// Avbryt verktøyet. `true` hvis det var noe å avbryte.
     pub fn tool_cancel(&mut self) -> bool {
-        self.tool.take().is_some_and(|t| t.pick_count() > 0)
+        // --- 3d ---
+        let space = self.space_tool_cancel();
+        self.tool.take().is_some_and(|t| t.pick_count() > 0) || space
     }
 
     /// Gummistrikken: det verktøyet ville laget hvis det ble klikket i `(x, y)`.
@@ -704,6 +715,7 @@ impl Session {
         self.saved_revision = Some(self.revision());
         self.generation = settings::next_generation();
         self.tool = None;
+        self.space_tool = None;
         self.gesture = None;
         self.path = None;
         Ok(())
@@ -723,6 +735,7 @@ impl Session {
         self.saved_revision = Some(self.revision());
         self.generation = settings::next_generation();
         self.tool = None;
+        self.space_tool = None;
         self.gesture = None;
         self.path = None;
     }

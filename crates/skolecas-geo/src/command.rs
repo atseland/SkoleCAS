@@ -94,7 +94,11 @@ pub(crate) fn is_command(name: &str) -> bool {
 }
 
 pub(crate) fn command_names() -> impl Iterator<Item = &'static str> {
-    SPECS.iter().flat_map(|s| s.names.iter().copied())
+    SPECS
+        .iter()
+        .flat_map(|s| s.names.iter().copied())
+        // --- 3d ---
+        .chain(crate::space::command_names())
 }
 
 /// Del opp definisjonen i variantnavn og argumenter.

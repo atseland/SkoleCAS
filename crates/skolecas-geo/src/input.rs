@@ -65,7 +65,8 @@ impl Construction {
             Expr::Assign { name, params: None, value } => (Some(name), *value),
             other => (None, other),
         };
-        let structural = expression::is_region(&value)
+        let structural = crate::space::is_space_value(&self.state, &value)
+            || expression::is_region(&value)
             || expression::curve_parts(&value).is_some()
             || expression::text_parts(&value).is_some()
             || matches!(value, Expr::List(_) | Expr::Text(_) | Expr::Tuple(_));
@@ -132,7 +133,10 @@ impl Construction {
         own: Option<&str>,
     ) -> Result<Vec<ObjectId>, GeoError> {
         // Kommandoargumenter og målefunksjoner viser til objekter som må finnes.
-        if matches!(expr, Expr::Call { name, .. } if expression::is_hook(name)) {
+        if matches!(expr, Expr::Call { name, args } if expression::is_hook(name)
+            // --- 3d --- kommandoene viser til objekter som må finnes.
+            || crate::space::claims(&self.state, name, args))
+        {
             return Ok(Vec::new());
         }
         let mut called = BTreeSet::new();
@@ -172,6 +176,8 @@ impl Construction {
             let object = state.get_mut(id)?;
             if new
                 && (object.kind.is_sampled()
+                    // --- 3d ---
+                    || matches!(object.kind, ObjectKind::Surface | ObjectKind::Curve3)
                     || matches!(object.kind, ObjectKind::Number | ObjectKind::List))
             {
                 object.style.color = colored.to_owned();
@@ -235,6 +241,14 @@ impl Construction {
             if let Some(created) = c.input_command(&expr)? {
                 return Ok(created);
             }
+            // --- 3d ---
+            if let Some(parts) = crate::space::split(&c.state, &expr) {
+                let mut created = Vec::new();
+                for part in parts {
+                    created.extend(c.input(part)?);
+                }
+                return Ok(created);
+            }
             let Parsed { name, expr } = c.shape(expr, None)?;
             if let Some(id) = name.as_deref().and_then(|n| c.find(n)) {
                 // Konstruerte objekter har ofte skjult navn; en inntasting skal ikke ta over et
@@ -292,7 +306,8 @@ impl Construction {
             return Ok(None);
         }
         // --- /probability ---
-        if !command::is_command(call) {
+        // --- 3d --- romkommandoer er vanlige uttrykk.
+        if !command::is_command(call) || crate::space::claims(&self.state, call, args) {
             return Ok(None);
         }
         if let Some((kind, ids)) = command::graph_command(&self.state, call, args) {
@@ -365,7 +380,9 @@ impl Construction {
                 && command::is_command(call)
                 // --- probability ---
                 && !distributions::is_call(call, args.len())
-            // --- /probability ---
+                // --- /probability ---
+                // --- 3d ---
+                && !crate::space::claims(&c.state, call, args)
             {
                 match command::interpret(&c.state, call, args) {
                     Ok(definitions) => {
