@@ -1,0 +1,98 @@
+import { createSignal, For, Show } from "solid-js";
+import { api, type ObjectDto, type ObjectPatch } from "../api";
+import { errorText, t, type Key } from "../i18n";
+import { change, latest, newGesture, pause, play, playing } from "../state";
+import Icon from "./Icon";
+
+const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Key }[] = [
+  { key: "min", patch: "sliderMin", label: "slider.min" },
+  { key: "max", patch: "sliderMax", label: "slider.max" },
+  { key: "step", patch: "sliderStep", label: "slider.step" },
+];
+
+export default function SliderControl(props: { object: ObjectDto }) {
+  const [editing, setEditing] = createSignal(false);
+  const [problem, setProblem] = createSignal<string>();
+  const send = latest((value: number, gesture: number) =>
+    api.setSlider(props.object.id, value, gesture),
+  );
+  let gesture: number | undefined;
+  const slider = () => props.object.slider!;
+  const name = () => props.object.name ?? "";
+  const isPlaying = () => playing().has(props.object.id);
+
+  function move(value: number) {
+    pause(props.object.id);
+    gesture ??= newGesture();
+    void send(value, gesture);
+  }
+
+  async function setRange(patch: keyof ObjectPatch, input: HTMLInputElement) {
+    const value = input.valueAsNumber;
+    if (!Number.isFinite(value)) return;
+    const result = await change(api.updateObject(props.object.id, { [patch]: value }));
+    if (result?.status === "error") {
+      setProblem(errorText(result));
+      input.value = String(slider()[FIELDS.find((f) => f.patch === patch)!.key]);
+    } else setProblem(undefined);
+  }
+
+  return (
+    <div class="slider" onKeyDown={(e) => e.stopPropagation()}>
+      <div class="slider-row">
+        <button
+          type="button"
+          class="icon-button"
+          aria-label={t(isPlaying() ? "slider.pause" : "slider.play", { name: name() })}
+          title={t(isPlaying() ? "slider.pause" : "slider.play", { name: name() })}
+          onClick={() => (isPlaying() ? pause(props.object.id) : play(props.object.id))}
+        >
+          <Icon name={isPlaying() ? "pause" : "play"} />
+        </button>
+        <input
+          type="range"
+          aria-label={t("slider.label", { name: name() })}
+          min={slider().min}
+          max={slider().max}
+          step={slider().step}
+          value={slider().value}
+          onInput={(e) => move(e.currentTarget.valueAsNumber)}
+          // Slippes glideren eller tasten, er bevegelsen over og neste får eget angresteg.
+          onChange={() => (gesture = undefined)}
+        />
+        <button
+          type="button"
+          class="icon-button"
+          aria-label={t("slider.range")}
+          title={t("slider.range")}
+          aria-expanded={editing()}
+          onClick={() => setEditing(!editing())}
+        >
+          <Icon name="sliders" />
+        </button>
+      </div>
+      <Show when={editing()}>
+        <div class="slider-range">
+          <For each={FIELDS}>
+            {(field) => (
+              <label>
+                {t(field.label)}
+                <input
+                  type="number"
+                  step="any"
+                  value={slider()[field.key]}
+                  onChange={(e) => void setRange(field.patch, e.currentTarget)}
+                />
+              </label>
+            )}
+          </For>
+        </div>
+        <Show when={problem()}>
+          <p class="error" role="alert">
+            {problem()}
+          </p>
+        </Show>
+      </Show>
+    </div>
+  );
+}
