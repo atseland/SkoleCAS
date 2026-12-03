@@ -53,3 +53,18 @@ fn an_exact_sum_with_hundreds_of_digits() {
         assert!((got / want - 1.0).abs() < 1e-9, "{t}: {got} != {want}");
     }
 }
+
+/// KJ-9: likhet som vilkår i `Filtrer`.
+#[test]
+fn filtering_a_list_on_equality() {
+    let mut c = Construction::new();
+    let mut run = |text: &str| {
+        let expr = c.parse(text).unwrap_or_else(|e| panic!("{text}: {}", e.message));
+        let id = c.input(expr).unwrap_or_else(|e| panic!("{text}: {e}"))[0];
+        format!("{:?}", c.value(id).unwrap())
+    };
+    run("l = {1, 2, 3, 2}");
+    assert_eq!(run("a = Filtrer(l, x == 2)"), "List([Number(2.0), Number(2.0)])");
+    assert_eq!(run("b = Filtrer(l, t == 2t - 3, t)"), "List([Number(3.0)])");
+    assert_eq!(run("d = Filtrer(l, x != 2)"), "List([Number(1.0), Number(3.0)])");
+}
