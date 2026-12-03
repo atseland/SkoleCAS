@@ -51,10 +51,16 @@ mod inputs;
 mod locus;
 // --- /locus ---
 mod look;
+// --- matrix ---
+mod matrices;
+// --- /matrix ---
 mod memo;
 mod modes;
 mod names;
 mod naming;
+// --- ode ---
+mod ode;
+// --- /ode ---
 mod primitives;
 mod record;
 // --- dynamics ---

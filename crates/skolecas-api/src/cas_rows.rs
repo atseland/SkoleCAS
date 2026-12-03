@@ -345,6 +345,8 @@ fn run(
         Some(Ok(result)) => {
             // --- cas-matrices-series-growth-trig ---
             let question = cas_engine::with_command(mode, &expr);
+            // --- ode ---
+            let question = cas_engine::with_functions(&question, definitions);
             let mut read = cas_engine::in_angle_unit(c.degrees(), &question, &result);
             // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare.
             if c.degrees()

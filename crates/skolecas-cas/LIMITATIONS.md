@@ -44,6 +44,45 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | Bestemte integraler der integranden er udefinert i en del av intervallet | Integralet finnes ikke selv om en antiderivert kan settes inn i endepunktene. |
 | Sterkt svingende numeriske integraler som ikke konvergerer | Kvadraturen krever relativ feil under `1e-8`. |
 
+## Differensiallikninger (`LøsODE`)
+
+Støttet: `y' = g(x)`; lineære likninger av første orden; separable likninger der `y`-siden er et
+andregradsuttrykk (også den logistiske), `(a y + b)^n` med `n` lik −1, 1/2, 2 eller 3, eller
+`e^(k y)`; lineære likninger av andre orden med konstante koeffisienter, med høyreside satt sammen
+av polynomer, eksponentialfunksjoner, sinus og cosinus (og `y'' = f(x)`). Hvert svar settes inn i
+likningen i tallpunkter før det gis.
+
+Avvises med feilmelding:
+
+| Eksempel | Hvorfor |
+|---|---|
+| `LøsODE(y' = x + y^2)`, `LøsODE(y' = cos(y))`, `LøsODE(y' = y (1 - y)(2 - y))`, `LøsODE(y' = y^4)` | Verken lineær eller en separabel form som støttes. Bruk `NLøsODE`. |
+| `LøsODE(y'' + x y = 0)`, `LøsODE(y'' + y = tan(x))`, systemer og høyere orden | Ingen støttet metode. |
+| `LøsODE(y'' + k^2 y = 0)`, `LøsODE(y' = y^2 - a)` | Løsningsformen avhenger av fortegnet til bokstavene. |
+| `LøsODE(y' + y = ln(x))` | Integrerende faktor gir et integral motoren ikke finner. |
+| `LøsODE(y'' + y = 0, y(0) = 0, y(π) = 0)`, `LøsODE(y' = sqrt(y), y(0) = 0)` | Betingelsene gir ingen entydig løsning. |
+| Andre orden med bare én betingelse | Oppgi to eller ingen. |
+
+Merk:
+
+* Konstante løsninger konstanten ikke gir, står som egne ledd i svaret (`y' = y^2` gir
+  `{y = -1/(C_1 + x), y = 0}`). Når koeffisienten foran `y'` har andre nullpunkter enn `y = 0`
+  (`(y - 1) y' = y - 1`), kan en konstant løsning mangle.
+* En løsning med startverdi gjelder på det største intervallet rundt startpunktet der formelen er
+  definert og deriverbar (`y' = y^2, y(0) = 1` gir `-1/(x - 1)`, gyldig for `x < 1`). Intervallet
+  oppgis ikke.
+* Bokstaver i likningen forutsettes å gi det generiske tilfellet (`y' = k y (1 - y/M)` forutsetter
+  `k ≠ 0` og `M ≠ 0`).
+* Uten `x` eller `t` i likningen er variabelen `x`; skriv `dN/dt` eller `N'(t)` for en annen.
+* Tolken leser `dy/dx` (to forskjellige enkeltbokstaver) som `y'(x)` overalt, med mindre `d`,
+  `dy` eller `dx` er definerte navn. `dv/dt` er altså en derivert, ikke en brøk av produkter.
+* I algebrafeltet er en løsning uten frie konstanter en funksjon som tegnes; en generell løsning
+  vises som en liste og tegnes ikke.
+
+`NLøsODE` og `Retningsfelt` finnes bare i algebrafeltet. Den numeriske kurven stopper ved
+singulariteter og når den har gått langt utenfor utsnittet; svært stive likninger kan stoppe før
+sluttverdien (grensen er 20 000 skritt i hver retning).
+
 ## Svar som kan være ufullstendige eller unøyaktige
 
 Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke utelukkes:
@@ -91,11 +130,11 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * Der definisjonsmengden inneholder ukjente funksjoner (`x + g(a) = 0`), er svaret generisk uten
   betingelser. `KLøs`, `Nullpunkt` og lineære systemer med parametre gir fortsatt generiske svar;
   systemene forutsetter at determinanten ikke er null.
-* `K0 (1 + r/100)^n` leses av tolken som et funksjonskall. `Løs` tolker det som et produkt når
-  navnet er en bokstav med tall og argumentet er en sum, differanse eller brøk uten den ukjente.
-  Står den ukjente i argumentet, gjelder det bare startverdier (`K0`, `N0`) foran en potens med
-  bokstaver i eksponenten. Andre kommandoer, og algebrafeltet når navnet ikke er definert, gjør
-  ikke det; skriv `K0*(1 + r/100)^n`.
+* I appen leses en bokstav med tall foran en parentes (`K0 (1 + r/100)^n`) som et produkt når
+  navnet ikke er en definert funksjon. Motoren brukt alene (`skolecas_expr::parse`) leser det som
+  et kall; `Løs` tolker det da som et produkt når argumentet er en sum, differanse eller brøk uten
+  den ukjente, og med den ukjente i argumentet bare for startverdier (`K0`, `N0`) foran en potens
+  med bokstaver i eksponenten.
 * Summer med bokstaver som grenser forutsetter hele tall der øvre grense er minst én under nedre.
   `Delbrøk` forkorter felles faktorer og kan dermed utvide definisjonsmengden, som `Forenkle`.
 
@@ -103,15 +142,14 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 
 * Faktorisering finner ikke alle faktorer av grad 3 eller høyere uten rasjonale røtter
   (`(x^3+x+1)(x^3-x+1)` står uendret). Svaret er likt inndata, men ikke fullt faktorisert.
-* Matriser regnes i CAS-radene og kalkulatoren. Algebrafeltet har ingen matriseobjekter:
-  `A = [[1, 2], [3, 4]]` gir feilmelding der, og en kommando med matrisesvar
-  (`Invers([[1, 2], [3, 4]])`) blir et tallobjekt med riktig eksakt verdi, men desimalverdien `?`.
-  Kommandoer som gir et tall virker som vanlig.
+* Matrisene i algebrafeltet (`A = [[1, 2], [3, 4]]`) tegnes ikke, kan ikke brukes i funksjoner
+  av `x`, og tall hentet ut av en matrise finnes ikke. Punkter og vektorer kan ikke ganges med en
+  matrise; skriv en kolonne (`[[1], [2]]`).
 * I algebrafeltet blir ukjente bokstaver i en uendelig rekke glidere med verdien 1, så
   `Rekke(r^k, k, 0, ∞)` gir «konvergerer ikke» der. Definer `r` først, eller bruk CAS.
 * I gradmodus får løsninger gradtegn bare når spørsmålet er en `Løs`- eller `NLøs`-kommando og
-  den ukjente selv er en vinkel. Skjuler trigonometrien seg i en definert funksjon
-  (`Løs(f(x) = 0, x, 0, 360)`), vises endelige løsninger som vanlige tall (som er gradtall).
+  den ukjente selv er en vinkel (også når trigonometrien står i en definert funksjon av én
+  variabel).
 * I appen setter geometrilaget inn dokumentets definisjoner før motoren får uttrykket: en
   definert løpevariabel i `Produkt`/`PartialFractions` kan komme i veien.
 * Antiderivasjon mangler bl.a. `sqrt(x^2+1)`, `sin(ln x)` og `x·|x|`.

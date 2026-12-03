@@ -351,7 +351,7 @@ pub(crate) struct Checked {
     pub parents: Vec<ObjectId>,
 }
 
-fn invalid(message: &str) -> GeoError {
+pub(crate) fn invalid(message: &str) -> GeoError {
     GeoError::InvalidExpression(message.to_owned())
 }
 
@@ -431,6 +431,8 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             walk(state, e, &coordinate_names(), p)?;
             ObjectKind::Inequality
         }
+        // --- ode ---
+        e if crate::ode::is_call(e) => return crate::ode::check(state, e),
         e if curve_parts(e).is_some() => {
             let curve = curve_parts(e).ok_or(invalid("ugyldig kurve"))?;
             let bound = [curve.param.to_owned()];
@@ -582,6 +584,13 @@ pub(crate) fn walk(
 /// Navnene uttrykket må finne blant objektene: symboler som ikke er bundet av en funksjon, en
 /// kurve eller en likning.
 pub(crate) fn free_names(expr: &Expr) -> BTreeSet<String> {
+    // --- ode --- variablene i `f(x, y)` blir aldri glidere.
+    if let Some(mut names) = crate::ode::free_names(expr) {
+        distributions::flag_names().for_each(|flag| {
+            names.remove(flag);
+        });
+        return names;
+    }
     // --- 3d ---
     if let Some(names) = crate::space::free_names(expr) {
         return names;

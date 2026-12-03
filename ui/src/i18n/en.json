@@ -633,6 +633,7 @@
   "complete.object.solid": "Solid",
   "complete.object.surface": "Surface",
   "complete.object.curve3": "Space curve",
+  "complete.object.matrix": "Matrix",
   "a11y.skip": "Skip to the input",
   "a11y.more": "And {count} more.",
   "a11y.equals": "equals",

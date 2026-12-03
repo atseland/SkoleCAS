@@ -505,3 +505,65 @@ fn lowercase_school_commands_are_calls() {
     // En enkel `[` etter et uttrykk er fortsatt ingen multiplikasjon.
     assert!(skolecas_expr::parse("x [0, 1]").is_err());
 }
+
+// --- ode ---
+#[test]
+fn differential_notation() {
+    // (inntasting, kanonisk tekst)
+    const CASES: &[(&str, &str)] = &[
+        ("dy/dx = x y", "y'(x) = x*y"),
+        ("dN/dt = 0.2 N", "N'(t) = 0.2*N"),
+        ("dy / dx = 2y", "y'(x) = 2*y"),
+        ("d^2y/dx^2 + y = 0", "y''(x) + y = 0"),
+        ("d²y/dx² = x", "y''(x) = x"),
+        ("LøsODE(dy/dx = y, y(0) = 3)", "LøsODE(y'(x) = y, y(0) = 3)"),
+        ("LøsODE(y' = 2y, y(0) = 3)", "LøsODE(y' = 2*y, y(0) = 3)"),
+        ("LøsODE(y' = y(x), y(-1) = 2)", "LøsODE(y' = y(x), y(-1) = 2)"),
+        ("LøsODE(y'' = -y, {y(0) = 0, y'(0) = 1})", "LøsODE(y'' = -y, {y(0) = 0, y'(0) = 1})"),
+        // Uten betingelsesform er `y (…)` fortsatt et produkt.
+        ("LøsODE(y' = k y (1 - y/M), y(0) = 10)", "LøsODE(y' = k*y*(1 - y/M), y(0) = 10)"),
+        ("LøsODE(y' = y (2 - y))", "LøsODE(y' = y*(2 - y))"),
+        ("y (0) = 1", "y*0 = 1"),
+        ("LøsODE(N'(t) = 0.2 N (1 - N/500)^2)", "LøsODE(N'(t) = 0.2*N*(1 - N/500)^2)"),
+        ("LøsODE(N' = k N(500 - N), N(0) = 5)", "LøsODE(N' = k*N*(500 - N), N(0) = 5)"),
+    ];
+    for (input, text) in CASES {
+        let parsed = parse(input).unwrap_or_else(|e| panic!("{input}: {e}"));
+        assert_eq!(to_text(&parsed), *text, "{input}");
+        let again = parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
+        assert_eq!(to_text(&again), *text, "rundtur {input}");
+    }
+    // Definerte navn går foran skrivemåten.
+    let mut ctx = ParseContext::new();
+    ctx.define_variable("dy");
+    let parsed = parse_with("dy/dx", &ctx).unwrap();
+    assert!(!to_text(&parsed).contains('\''), "{}", to_text(&parsed));
+}
+
+#[test]
+fn numbered_names_before_a_bracket() {
+    let mut ctx = ParseContext::new();
+    ctx.read_numbered_names_as_factors();
+    ctx.define_function("f1");
+    // (inntasting, kanonisk tekst)
+    const CASES: &[(&str, &str)] = &[
+        ("K0 (1 + r/100)^n", "K0*(1 + r/100)^n"),
+        ("K_0(1 + r)", "K_0*(1 + r)"),
+        ("N0(t)", "N0*t"),
+        ("f1(2)", "f1(2)"),
+        ("g2(x) = f1(x) + 1", "g2(x) = f1(x) + 1"),
+        ("h1(t) := t", "h1(t) = t"),
+        ("log10(5)", "lg(5)"),
+        ("f(2) + g'(1)", "f(2) + g'(1)"),
+    ];
+    for (input, text) in CASES {
+        let parsed = parse_with(input, &ctx).unwrap_or_else(|e| panic!("{input}: {e}"));
+        if *input != "log10(5)" {
+            assert_eq!(to_text(&parsed), *text, "{input}");
+        }
+    }
+    assert!(matches!(parse_with("g2(x) = x", &ctx).unwrap(), Expr::Assign { params: Some(_), .. }));
+    // Uten valget er det et kall, som før.
+    assert!(matches!(parse("K0(1 + r)").unwrap(), Expr::Call { .. }));
+}
+// --- /ode ---

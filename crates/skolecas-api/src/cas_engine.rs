@@ -60,6 +60,14 @@ fn equation(expr: &Expr) -> Expr {
     }
 }
 
+// --- ode ---
+/// Spørsmålet med definerte funksjoner satt inn, så vinkelsvar kjennes igjen også da.
+pub(crate) fn with_functions(question: &Expr, definitions: &Definitions) -> Expr {
+    // Svar fra tidligere rader er forenklet til `sin(π·x/180)`; skrevet i grader er det `sin(x)`.
+    angles::degree_form(&symbolic::with_functions(question, &Scope(definitions)))
+}
+// --- /ode ---
+
 // --- cas-matrices-series-growth-trig ---
 /// Svaret slik det leses i dokumentets vinkelenhet. `question` er kommandoen på radianform eller
 /// slik den ble skrevet; vinkelsvar på likninger får gradtegn.
@@ -99,6 +107,12 @@ pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
 }
 
 fn compute(mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
+    // --- ode --- kurver og retningsfelt er tegninger, ikke svar.
+    if let Expr::Call { name, .. } = expr
+        && ["NLøsODE", "NSolveODE", "Retningsfelt", "SlopeField"].contains(&name.as_str())
+    {
+        return Err(format!("«{name}» tegnes i grafikken. Skriv den i algebrafeltet."));
+    }
     let scope = Scope(definitions);
     let result = symbolic::evaluate(&with_command(mode, expr), &scope)?;
     if mode != CasMode::Numeric {
@@ -210,7 +224,8 @@ pub(crate) fn answer(
     let exact = shown(result);
     let decimal = match object.kind {
         // Funksjoner og linjer vises i den eksakte formen også i desimalvisningen.
-        ObjectKind::List => {
+        // --- matrix --- matriser får elementene som desimaltall.
+        ObjectKind::List | ObjectKind::Matrix => {
             // --- cas-matrices-series-growth-trig --- svaret står slik det leses i gradmodus;
             // motoren regner i radianer.
             decimal_of(degrees, result)

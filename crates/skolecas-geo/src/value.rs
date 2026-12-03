@@ -89,6 +89,8 @@ pub enum GeoValue {
     Space(crate::SpaceValue),
     // --- conic ---
     Conic(crate::Conic),
+    // --- matrix ---
+    Matrix(Vec<Vec<f64>>),
     // --- locus ---
     /// Geometrisk sted som polylinjer.
     Locus(Vec<Vec<Point2>>),
@@ -208,6 +210,8 @@ impl GeoValue {
             GeoValue::Circle { center, radius } => center.is_finite() && radius.is_finite(),
             GeoValue::Polygon(p) => p.iter().all(|q| q.is_finite()),
             GeoValue::Number(v) => v.is_finite(),
+            // --- matrix ---
+            GeoValue::Matrix(rows) => rows.iter().flatten().all(|v| v.is_finite()),
             GeoValue::Angle(a) => a.radians.is_finite(),
             GeoValue::Curve { from, to } => from.is_finite() && to.is_finite(),
             // --- 3d ---

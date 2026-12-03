@@ -44,10 +44,15 @@ enum Command {
     Identity,
     Taylor,
     School(Helper),
+    // --- ode ---
+    Ode,
 }
 
 /// Navn (små bokstaver), kommando og bruksanvisning.
 const COMMANDS: &[(&[&str], Command, &str)] = &[
+    // --- ode ---
+    (&["løsode", "losode", "solveode"], Command::Ode, "LøsODE(y' = …, y(0) = …)"),
+    // --- /ode ---
     (&["forenkle", "simplify"], Command::Simplify, "Forenkle(uttrykk)"),
     (&["utvid", "expand"], Command::Expand, "Utvid(uttrykk)"),
     (&["faktoriser", "factor"], Command::Factor, "Faktoriser(uttrykk)"),
@@ -515,6 +520,9 @@ fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError
             let order = whole(order, 1e6).ok_or_else(wrong)?;
             crate::taylor::polynomial(&f, &var, a, order)?
         }
+        // --- ode ---
+        Command::Ode => crate::solve_ode(args)?,
+        // --- /ode ---
         Command::School(helper) => {
             if args.len() != helper.arity() {
                 return Err(wrong());

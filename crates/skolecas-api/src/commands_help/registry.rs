@@ -2259,6 +2259,58 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(C | K, "Identitet(3)")],
     ),
+    // --- ode ---
+    command(
+        Category::Functions,
+        &["LøsODE", "SolveODE"],
+        &[
+            f(C | K, &["Differensiallikning"]),
+            f(SYM, &["Differensiallikning", "Betingelse"]),
+            f(SYM, &["Differensiallikning", "Betingelse", "Betingelse"]),
+        ],
+        [
+            "Løser en differensiallikning eksakt: separabel eller lineær av første orden, eller lineær av andre orden med konstante koeffisienter. Skriv den deriverte y', y'' eller dy/dx, og gi startverdier som y(0) = 3.",
+            "Løyser ei differensiallikning eksakt: separabel eller lineær av første orden, eller lineær av andre orden med konstante koeffisientar. Skriv den deriverte y', y'' eller dy/dx, og gi startverdiar som y(0) = 3.",
+            "Solves a differential equation exactly: separable or linear of first order, or linear of second order with constant coefficients. Write the derivative as y', y'' or dy/dx, and give initial values such as y(0) = 3.",
+        ],
+        &[
+            ex(SYM, "LøsODE(y' = 2y, y(0) = 3)"),
+            ex(SYM, "LøsODE(y'' + y = 0, y(0) = 0, y'(0) = 1)"),
+            ex(C | K, "LøsODE(y' = 0.2 y (1 - y/100))"),
+        ],
+    )
+    .hidden(&["Losode"]),
+    command(
+        Category::Functions,
+        &["NLøsODE", "NSolveODE"],
+        &[
+            f(A, &["f(x, y)", "x0", "y0"]),
+            f(A, &["f(x, y)", "x0", "y0", "Slutt"]),
+            f(A, &["f(x, y)", "Punkt"]),
+        ],
+        [
+            "Tegner løsningen av y' = f(x, y) gjennom et startpunkt, regnet ut numerisk (Runge–Kutta). Uten sluttverdi følges kurven begge veier over hele utsnittet.",
+            "Teiknar løysinga av y' = f(x, y) gjennom eit startpunkt, rekna ut numerisk (Runge–Kutta). Utan sluttverdi blir kurva følgd begge vegar over heile utsnittet.",
+            "Draws the solution of y' = f(x, y) through a starting point, computed numerically (Runge–Kutta). Without an end value the curve is followed both ways across the view.",
+        ],
+        &[
+            ex(A, "NLøsODE(y' = x - y, 0, 1)"),
+            ex(A, "NLøsODE(y' = y (1 - y/5), 0, 1, 10)"),
+            with(&["A = (0, 1)"], "NLøsODE(y' = x - y, A)"),
+        ],
+    ),
+    command(
+        Category::Functions,
+        &["Retningsfelt", "SlopeField"],
+        &[f(A, &["f(x, y)"]), f(A, &["f(x, y)", "Antall"])],
+        [
+            "Tegner retningsfeltet til y' = f(x, y): en kort strek med stigningen f i hvert punkt i et rutenett.",
+            "Teiknar retningsfeltet til y' = f(x, y): ein kort strek med stigninga f i kvart punkt i eit rutenett.",
+            "Draws the slope field of y' = f(x, y): a short dash with slope f at each point of a grid.",
+        ],
+        &[ex(A, "Retningsfelt(y' = x - y)"), ex(A, "Retningsfelt(x/y, 15)")],
+    ),
+    // --- /ode ---
     command(
         Category::Functions,
         &["Taylor", "TaylorPolynomial", "Taylorpolynom"],

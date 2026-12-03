@@ -28,6 +28,8 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Inequality => return numbered("ul", taken),
         ObjectKind::Curve => return numbered("kurve", taken),
         ObjectKind::List => return numbered("liste", taken),
+        // --- matrix ---
+        ObjectKind::Matrix => return numbered("matrise", taken),
         ObjectKind::Text => return numbered("tekst", taken),
         // --- 3d ---
         ObjectKind::Point3 => (UPPER, 'A'),
@@ -84,6 +86,8 @@ pub(crate) fn is_valid_name(name: &str) -> bool {
         // --- 3d ---
         || crate::space::is_command_name(name)
         || CURVE.contains(&name)
+        // --- ode ---
+        || crate::ode::names().any(|n| n == name)
         || skolecas_expr::is_builtin_function(name)
     {
         return false;
@@ -141,6 +145,8 @@ mod tests {
             ObjectKind::Curve3,
             // --- conic ---
             ObjectKind::Conic,
+            // --- matrix ---
+            ObjectKind::Matrix,
             // --- locus ---
             ObjectKind::Locus,
             // --- dynamics ---

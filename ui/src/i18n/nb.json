@@ -633,6 +633,7 @@
   "complete.object.solid": "Romfigur",
   "complete.object.surface": "Flate",
   "complete.object.curve3": "Romkurve",
+  "complete.object.matrix": "Matrise",
   "a11y.skip": "Hopp til inntastingen",
   "a11y.more": "Og {count} til.",
   "a11y.equals": "er lik",

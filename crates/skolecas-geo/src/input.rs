@@ -69,6 +69,8 @@ impl Construction {
         let structural = crate::space::is_space_value(&self.state, &value)
             || expression::is_region(&value)
             || expression::curve_parts(&value).is_some()
+            // --- ode ---
+            || crate::ode::is_call(&value)
             || expression::text_parts(&value).is_some()
             || matches!(value, Expr::List(_) | Expr::Text(_) | Expr::Tuple(_));
         // --- lists --- `x` i vilkåret til `Filtrer` gjør ikke uttrykket til en funksjon.
@@ -190,6 +192,10 @@ impl Construction {
                     || matches!(object.kind, ObjectKind::Number | ObjectKind::List))
             {
                 object.style.color = colored.to_owned();
+            }
+            // --- ode --- navnet ville stått midt i retningsfeltet.
+            if new && object.definition.expr().is_some_and(crate::ode::is_field) {
+                object.style.label_visible = false;
             }
             let free = object.parents().is_empty()
                 && matches!(object.kind, ObjectKind::Number | ObjectKind::Angle);

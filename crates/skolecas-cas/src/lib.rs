@@ -30,6 +30,9 @@ mod matrix;
 mod mpoly;
 mod node;
 mod numeric;
+// --- ode ---
+mod ode;
+// --- /ode ---
 mod partial;
 mod precise;
 mod school;
@@ -52,6 +55,9 @@ pub use command::command_names;
 // --- /help ---
 pub use condition::{Assumptions, Sign, display_latex, display_text};
 pub use error::{CasError, Result};
+// --- ode ---
+pub use ode::{OdeNames, ode_names};
+// --- /ode ---
 pub use partial::partial_fractions;
 pub use series::{product, sum};
 pub use solve::{Domain, Solution};
@@ -369,6 +375,15 @@ pub fn substitute_all(expr: &Expr, values: &[(String, Expr)]) -> Result<Expr> {
         })
     })
 }
+
+// --- ode ---
+/// Løs en differensiallikning. Første argument er likningen, resten betingelser (`y(0) = 3`) og
+/// eventuelt variabelen. Svaret er `y = …`, eller en liste når det er flere grener eller
+/// løsninger konstanten ikke gir.
+pub fn solve_ode(args: &[Expr]) -> Result<Expr> {
+    budget::run(&args.iter().collect::<Vec<_>>(), || ode::solve(args))
+}
+// --- /ode ---
 
 /// Desimaltilnærming med `digits` gjeldende siffer (1–15).
 pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {

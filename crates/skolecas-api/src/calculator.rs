@@ -166,7 +166,12 @@ impl Session {
         };
         // --- cas-matrices-series-growth-trig --- vinkelsvar på likninger vises med gradtegn, og
         // desimaltallene regnes av svaret på radianform.
-        if degrees && let Some(read) = skolecas_cas::degree_solutions(&asked, &exact) {
+        if degrees
+            && let Some(read) = skolecas_cas::degree_solutions(
+                &cas_engine::with_functions(&asked, &definitions),
+                &exact,
+            )
+        {
             let decimal = cas_engine::decimal_of(true, &read)
                 .map_or_else(|_| shown(&read), |e| shown(&rounded_expr(&e)));
             let exact = shown(&read);

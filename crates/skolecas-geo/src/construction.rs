@@ -1189,12 +1189,18 @@ pub(crate) fn parse_context<'a>(
     objects: impl IntoIterator<Item = (&'a str, ObjectKind)>,
 ) -> ParseContext {
     let mut ctx = ParseContext::new();
+    // --- ode --- `K0 (1 + r)` er et produkt så lenge `K0` ikke er en funksjon.
+    ctx.read_numbered_names_as_factors();
+    // --- /ode ---
     // --- probability ---
     crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
     skolecas_num::distribution_command_names().for_each(|name| ctx.define_function(name));
     // --- /probability ---
     // `x` og `y` utelates: `x(A)` blir et kall når `A` er et punkt, ellers multiplikasjon.
     let hooks = expression::hook_names().filter(|n| !expression::COORDINATES.contains(n));
+    // --- ode ---
+    crate::ode::names().for_each(|name| ctx.define_function(name));
+    // --- /ode ---
     // --- dynamics ---
     crate::actions::names().for_each(|name| ctx.define_function(name));
     for name in hooks.chain(command_names()).chain(CURVE).chain(expression::TEXT) {
@@ -1231,6 +1237,8 @@ fn command_head(text: &str) -> Option<&str> {
     let is_call = command_names().chain(CURVE).any(|c| c == call) || skolecas_cas::is_command(call);
     // --- lists ---
     let is_call = is_call || crate::names::list_names().any(|c| c == call);
+    // --- ode ---
+    let is_call = is_call || crate::ode::names().any(|c| c == call);
     // --- probability ---
     let is_call = is_call || skolecas_num::distribution_command(call).is_some();
     // --- /probability ---

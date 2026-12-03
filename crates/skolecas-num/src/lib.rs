@@ -4,6 +4,9 @@ mod dist;
 mod func;
 mod implicit;
 mod integrate;
+// --- ode ---
+mod ode;
+// --- /ode ---
 mod regression;
 mod sample;
 mod solve;
@@ -16,6 +19,9 @@ pub use dist::{
     StudentT, Uniform,
 };
 pub use implicit::implicit_curve;
+// --- ode ---
+pub use ode::{slope_field, solve_ivp};
+// --- /ode ---
 pub use integrate::{Integral, area_between, integrate};
 pub use regression::{
     Curve, Fit, Polynomial, RegressionError, exponential_regression, linear_regression,

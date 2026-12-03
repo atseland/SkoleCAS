@@ -47,6 +47,8 @@ pub enum ObjectKind {
     // --- conic ---
     /// Kjeglesnitt; undertypen (ellipse, hyperbel …) følger verdien.
     Conic,
+    // --- matrix ---
+    Matrix,
     // --- locus ---
     /// Geometrisk sted: banen til et punkt.
     Locus,
@@ -145,6 +147,8 @@ impl fmt::Display for ObjectKind {
             ObjectKind::Curve3 => "en romkurve",
             // --- conic ---
             ObjectKind::Conic => "et kjeglesnitt",
+            // --- matrix ---
+            ObjectKind::Matrix => "en matrise",
             // --- locus ---
             ObjectKind::Locus => "et geometrisk sted",
             // --- dynamics ---

@@ -15,6 +15,9 @@ pub struct ParseContext {
     variables: BTreeSet<String>,
     /// Variabler som er punkter/vektorer: `x(A)`, `y(A)`, `z(A)` blir koordinatkall.
     points: BTreeSet<String>,
+    // --- ode ---
+    /// Navn av typen `K0` og `N_0` foran en parentes er produkter når de ikke er funksjoner.
+    numbered_products: bool,
 }
 
 impl ParseContext {
@@ -48,6 +51,18 @@ impl ParseContext {
         self.define_variable(name.clone());
         self.points.insert(name);
     }
+
+    // --- ode ---
+    /// Les en bokstav med tall foran en parentes, som `K0 (1 + r)`, som et produkt når navnet
+    /// ikke er en definert funksjon.
+    pub fn read_numbered_names_as_factors(&mut self) {
+        self.numbered_products = true;
+    }
+
+    fn numbered_products(&self) -> bool {
+        self.numbered_products || self.base.as_ref().is_some_and(|b| b.numbered_products())
+    }
+    // --- /ode ---
 
     pub fn is_point(&self, name: &str) -> bool {
         self.points.contains(name) || self.base.as_ref().is_some_and(|b| b.is_point(name))
@@ -280,6 +295,19 @@ fn is_single_letter(base: &str) -> bool {
     chars.next().is_some() && chars.all(|c| c.is_ascii_digit())
 }
 
+// --- ode ---
+/// En bokstav med tall bak (`K0`) eller som indeks (`N_0`).
+fn is_numbered(w: &Word) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+    let mut rest = w.base.chars();
+    rest.next();
+    match &w.sub {
+        Some(sub) => rest.next().is_none() && digits(sub),
+        None => digits(rest.as_str()),
+    }
+}
+// --- /ode ---
+
 fn is_command_name(base: &str) -> bool {
     base.chars().count() >= 3
         && base.starts_with(char::is_uppercase)
@@ -341,6 +369,11 @@ impl Lexer<'_> {
             return named(NameKind::Callable);
         }
         if is_single_letter(&w.base) {
+            // --- ode ---
+            if self.ctx.numbered_products() && w.primes == 0 && is_numbered(w) {
+                return named(NameKind::Value);
+            }
+            // --- /ode ---
             return named(letter_kind(&full, w.primes));
         }
         None
@@ -481,6 +514,117 @@ impl Lexer<'_> {
         Ok(end)
     }
 
+    // --- ode ---
+    /// `dy/dx` og `d^2y/dx^2` (også `d²y/dx²`) leses som `y'(x)` og `y''(x)`. Gir posisjonen
+    /// etter uttrykket, eller `None` når teksten er noe annet eller et av navnene er definert.
+    fn leibniz(&mut self, start: usize) -> Option<usize> {
+        fn eat(src: &str, pos: &mut usize, options: &[&str]) -> bool {
+            let found = options.iter().find(|o| src[*pos..].starts_with(**o));
+            found.inspect(|o| *pos += o.len()).is_some()
+        }
+        fn letter(src: &str, pos: &mut usize) -> Option<char> {
+            let c = char_at(src, *pos).filter(|c| is_word_letter(*c))?;
+            *pos += c.len_utf8();
+            Some(c)
+        }
+        let src = self.src;
+        let mut pos = start;
+        if !eat(src, &mut pos, &["d"]) {
+            return None;
+        }
+        let second = eat(src, &mut pos, &["^2", "²"]);
+        if second {
+            pos = take_while(src, pos, char::is_whitespace);
+        }
+        let dependent = letter(src, &mut pos)?;
+        pos = take_while(src, pos, char::is_whitespace);
+        if !eat(src, &mut pos, &["/"]) {
+            return None;
+        }
+        pos = take_while(src, pos, char::is_whitespace);
+        if !eat(src, &mut pos, &["d"]) {
+            return None;
+        }
+        let independent = letter(src, &mut pos)?;
+        if second && !eat(src, &mut pos, &["^2", "²"]) {
+            return None;
+        }
+        let ends = !char_at(src, pos)
+            .is_some_and(|c| c.is_alphanumeric() || c == '_' || is_prime(c) || c == '^');
+        let defined = ["d".to_owned(), format!("d{dependent}"), format!("d{independent}")]
+            .iter()
+            .any(|n| self.ctx.is_variable(n) || self.ctx.is_function(n));
+        if !ends || defined || dependent == 'd' || dependent == independent {
+            return None;
+        }
+        let name = format!("{dependent}{}", if second { "''" } else { "'" });
+        self.name(name, NameKind::Callable, start, pos);
+        self.push(Tok::LParen, start, pos);
+        let variable = independent.to_string();
+        let kind = letter_kind(&variable, 0);
+        self.name(variable, kind, start, pos);
+        self.push(Tok::RParen, start, pos);
+        Some(pos)
+    }
+
+    /// I en differensiallikning er `y` den ukjente funksjonen: `y(x)` og betingelsen `y(0) = 3`
+    /// er kall, mens `y (1 - y)` fortsatt er et produkt.
+    fn unknown_calls(&mut self) {
+        let unknowns: Vec<String> = self
+            .out
+            .iter()
+            .filter_map(|t| match &t.tok {
+                Tok::Name { name, .. } if name.ends_with('\'') => {
+                    Some(name.trim_end_matches('\'').to_owned())
+                }
+                _ => None,
+            })
+            .collect();
+        if unknowns.is_empty() {
+            return;
+        }
+        for i in 0..self.out.len() {
+            let Tok::Name { name, kind } = &self.out[i].tok else { continue };
+            if *kind == NameKind::Builtin
+                || !unknowns.contains(name)
+                || self.ctx.is_function(name)
+                || self.out.get(i + 1).map(|t| &t.tok) != Some(&Tok::LParen)
+            {
+                continue;
+            }
+            let mut depth = 0usize;
+            let Some(end) = (i + 1..self.out.len()).find(|&j| {
+                match self.out[j].tok {
+                    Tok::LParen => depth += 1,
+                    Tok::RParen => depth -= 1,
+                    _ => {}
+                }
+                depth == 0
+            }) else {
+                continue;
+            };
+            let inside = &self.out[i + 2..end];
+            let variable = matches!(inside,
+                [Token { tok: Tok::Name { name, .. }, .. }] if name == "x" || name == "t");
+            let own =
+                inside.iter().any(|t| matches!(&t.tok, Tok::Name { name: n, .. } if n == name));
+            let listed = i > 0 && matches!(self.out[i - 1].tok, Tok::Comma | Tok::LBrace);
+            let condition = listed && self.out.get(end + 1).map(|t| &t.tok) == Some(&Tok::Eq);
+            // `N(500 - N)`: en funksjon av seg selv gir ingen mening, så det er et produkt.
+            let new = if own {
+                NameKind::Value
+            } else if variable || condition {
+                NameKind::Callable
+            } else {
+                continue;
+            };
+            if let Tok::Name { kind, .. } = &mut self.out[i].tok {
+                *kind = new;
+            }
+        }
+    }
+    // --- /ode ---
+
     /// `x ( A )` der `A` er et definert punkt: gjør `x` om til et kall.
     fn coordinate_calls(&mut self) {
         for i in 0..self.out.len().saturating_sub(3) {
@@ -518,6 +662,14 @@ impl Lexer<'_> {
                 pos = self.superscripts(pos)?;
                 continue;
             }
+            // --- ode ---
+            if c == 'd'
+                && let Some(end) = self.leibniz(pos)
+            {
+                pos = end;
+                continue;
+            }
+            // --- /ode ---
             if c.is_alphabetic() && c != 'π' {
                 pos = self.word(pos)?;
                 continue;
@@ -585,6 +737,9 @@ impl Lexer<'_> {
         let len = self.src.len();
         self.push(Tok::Eof, len, len);
         self.coordinate_calls();
+        // --- ode ---
+        self.unknown_calls();
+        // --- /ode ---
         Ok(self.out)
     }
 }

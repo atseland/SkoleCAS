@@ -136,6 +136,8 @@ pub enum ObjectKind {
     Curve3,
     // --- conic ---
     Conic,
+    // --- matrix ---
+    Matrix,
     // --- locus ---
     Locus,
     // --- dynamics ---

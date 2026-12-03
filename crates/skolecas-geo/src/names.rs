@@ -6,6 +6,8 @@
 pub fn engine_command_names() -> impl Iterator<Item = &'static str> {
     crate::command::command_names()
         .chain(crate::expression::CURVE)
+        // --- ode ---
+        .chain(crate::ode::names())
         .chain(crate::expression::TEXT)
         .chain(crate::expression::hook_names())
         .chain(crate::symbolic::series_names())

@@ -506,6 +506,47 @@ impl Speaker {
             return self.wrapped(word, x, tail, false);
         }
         // --- /cas-matrices-series-growth-trig ---
+        // --- ode ---
+        if matches!(name, "LøsODE" | "SolveODE")
+            && let Some((equation, conditions)) = args.split_first()
+        {
+            let word = self.t(
+                "løsningen av differensiallikningen",
+                "løysinga av differensiallikninga",
+                "the solution of the differential equation",
+            );
+            let mut said = format!("{word} {}", self.say(equation, conditions.is_empty() && tail));
+            if !conditions.is_empty() {
+                let with = self.t("med", "med", "with");
+                let and = self.t("og", "og", "and");
+                let parts: Vec<String> = conditions.iter().map(|c| self.say(c, false)).collect();
+                said = format!(
+                    "{}, {with} {}",
+                    said.trim_end_matches(','),
+                    parts.join(&format!(" {and} "))
+                );
+            }
+            return said;
+        }
+        if matches!(name, "NLøsODE" | "NSolveODE" | "Retningsfelt" | "SlopeField")
+            && let Some((equation, rest)) = args.split_first()
+        {
+            let word = if matches!(name, "Retningsfelt" | "SlopeField") {
+                self.t("retningsfeltet til", "retningsfeltet til", "the slope field of")
+            } else {
+                self.t(
+                    "den numeriske løsningen av",
+                    "den numeriske løysinga av",
+                    "the numerical solution of",
+                )
+            };
+            let said = format!("{word} {}", self.say(equation, rest.is_empty() && tail));
+            if rest.is_empty() {
+                return said;
+            }
+            return format!("{}, {}", said.trim_end_matches(','), self.items(rest));
+        }
+        // --- /ode ---
         match (name, args) {
             ("sqrt", [x]) => self.wrapped(
                 self.t("kvadratroten av", "kvadratrota av", "the square root of"),
@@ -877,6 +918,23 @@ mod tests {
             ("x <= 3", "x er mindre enn eller lik 3"),
             ("sin(x)", "sinus av x"),
             ("{}", "tom liste"),
+        ] {
+            assert_eq!(said(text, Lang::Nb), spoken, "{text}");
+        }
+    }
+
+    // --- ode ---
+    #[test]
+    fn leser_differensiallikninger() {
+        for (text, spoken) in [
+            ("y'' + y = 0", "y dobbeltderivert pluss y er lik 0"),
+            ("y'(0) = 1", "y derivert av 0 er lik 1"),
+            ("Retningsfelt(y' = x - y)", "retningsfeltet til y derivert er lik x minus y"),
+            ("NLøsODE(y' = y, 0, 1)", "den numeriske løsningen av y derivert er lik y, 0, 1"),
+            (
+                "LøsODE(dy/dx = 2y, y(0) = 3)",
+                "løsningen av differensiallikningen y derivert av x er lik 2 y, med y av 0 er lik 3",
+            ),
         ] {
             assert_eq!(said(text, Lang::Nb), spoken, "{text}");
         }

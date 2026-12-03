@@ -204,3 +204,21 @@ fn conditions_are_checked() {
     assert!(oracle::partial_form(&p("1/(x^2 - 1)"), "x").is_err());
     assert!(oracle::partial_form(&p("x/(x - 1)"), "x").is_err());
 }
+
+// --- ode ---
+#[test]
+fn wrong_ode_solutions_are_rejected() {
+    let check = |equation: &str, order: u32, given: &[oracle::ode::Given], answer: &str| {
+        oracle::ode::solution(&p(equation), "x", "y", order, given, &p(answer))
+    };
+    assert!(check("y' = 2y", 1, &[], "y = C_1 e^(2x)").is_ok());
+    assert!(check("y' = 2y", 1, &[], "y = C_1 e^(3x)").is_err(), "gal eksponent");
+    assert!(check("y' = 2y", 1, &[], "y = e^(2x)").is_err(), "konstanten mangler");
+    assert!(check("y' = 2y", 1, &[(0, 0.0, 3.0)], "y = 3 e^(2x)").is_ok());
+    assert!(check("y' = 2y", 1, &[(0, 0.0, 3.0)], "y = 2 e^(2x)").is_err(), "gal startverdi");
+    assert!(check("y'' + y = 0", 2, &[], "y = C_1 cos(x) + C_2 sin(x)").is_ok());
+    assert!(check("y'' + y = 0", 2, &[], "y = (C_1 + C_2) cos(x)").is_err(), "avhengige");
+    assert!(check("y'' - y = e^x", 2, &[], "y = C_1 e^x + C_2 e^(-x) + e^x/2").is_err());
+    assert!(check("y' = y^2", 1, &[], "{y = -1/(x + C_1), y = 1}").is_err(), "gal tapt løsning");
+}
+// --- /ode ---

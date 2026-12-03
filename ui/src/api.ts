@@ -106,6 +106,8 @@ export type ObjectKind =
   | "solid"
   | "surface"
   | "curve3"
+  // --- matrix ---
+  | "matrix"
   // --- conic ---
   | "conic"
   // --- locus ---
