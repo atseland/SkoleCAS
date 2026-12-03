@@ -80,17 +80,21 @@ fn session() -> Session {
     Session::with_engines(Engines::symbolic())
 }
 
-/// Kjør et eksempel i et felt; `Err` forteller hva som gikk galt.
-fn run(entry: &Entry, index: usize, field: Field) -> Result<(), String> {
+/// Kjør et eksempel i et felt; `Err` forteller hva som gikk galt. `alias` skrives i stedet for
+/// oppføringens navn.
+fn run(entry: &Entry, index: usize, field: Field, alias: Option<&str>) -> Result<(), String> {
     let mut s = session();
     let prepared = s.prepare_example(entry.name(), index, field)?;
     assert_eq!(prepared.field, field);
-    let line = prepared.line;
+    let line = match alias {
+        Some(alias) => spelled(entry, &prepared.line, alias),
+        None => prepared.line,
+    };
     match field {
         Field::Algebra => match s.eval_input(&line) {
             InputResult::Ok { object } => match object.error {
-                None => Ok(()),
-                Some(e) => Err(format!("{e:?}")),
+                None if object.decimal_value.as_ref().is_none_or(|v| v.text != "?") => Ok(()),
+                _ => Err(format!("{object:?}")),
             },
             error => Err(format!("{error:?}")),
         },
@@ -99,8 +103,15 @@ fn run(entry: &Entry, index: usize, field: Field) -> Result<(), String> {
             other => Err(format!("{other:?}")),
         },
         Field::Calculator => match s.calculate(&line, false, &[]) {
-            CalcResult::Ok { .. } => Ok(()),
-            error => Err(format!("{error:?}")),
+            // Et svar som bare gjentar kallet, er ikke regnet ut.
+            CalcResult::Ok { answer }
+                if !line.split_once('(').is_some_and(|(head, _)| {
+                    answer.decimal.text.starts_with(&format!("{head}("))
+                }) =>
+            {
+                Ok(())
+            }
+            other => Err(format!("{other:?}")),
         },
         Field::Sheet => {
             s.sheet_set("A1", &format!("={line}")).map_err(|e| format!("{e:?}"))?;
@@ -111,14 +122,55 @@ fn run(entry: &Entry, index: usize, field: Field) -> Result<(), String> {
     }
 }
 
+/// Linjen med et annet av oppføringens navn.
+fn spelled(entry: &Entry, line: &str, alias: &str) -> String {
+    match entry.kind {
+        Kind::Constant => line.replace(entry.name(), alias),
+        _ => line.replace(&format!("{}(", entry.name()), &format!("{alias}(")),
+    }
+}
+
 #[test]
 fn every_example_runs_in_every_field_it_claims() {
     let mut failures = Vec::new();
     for entry in ENTRIES {
         for (index, example) in entry.examples.iter().enumerate() {
             for field in Field::in_mask(example.contexts) {
-                if let Err(why) = run(entry, index, field) {
+                if let Err(why) = run(entry, index, field, None) {
                     failures.push(format!("{field:?} {}: {why}", example.line));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} feil:\n{}", failures.len(), failures.join("\n"));
+}
+
+#[test]
+fn every_field_a_signature_claims_has_an_example() {
+    let unproven: Vec<_> = ENTRIES
+        .iter()
+        .filter_map(|e| {
+            let shown = e.examples.iter().fold(0, |mask, x| mask | x.contexts);
+            (shown != e.contexts()).then(|| (e.name(), Field::in_mask(e.contexts() & !shown)))
+        })
+        .collect();
+    assert!(unproven.is_empty(), "felt uten eksempel: {unproven:?}");
+}
+
+/// Alle navn som foreslås, må virke der oppføringen sier den virker.
+#[test]
+fn every_suggested_alias_works_in_the_same_fields() {
+    let mut failures = Vec::new();
+    for entry in ENTRIES {
+        for alias in &entry.names[1..] {
+            for (index, example) in entry.examples.iter().enumerate() {
+                if spelled(entry, example.line, alias) == example.line {
+                    continue;
+                }
+                for field in Field::in_mask(example.contexts) {
+                    if run(entry, index, field, Some(alias)).is_err() {
+                        failures.push(format!("{field:?} {alias}: {}", example.line));
+                    }
                 }
             }
         }
@@ -319,4 +371,20 @@ fn rpc_round_trip() {
     )
     .unwrap();
     assert_eq!(reply["suggestions"][0]["insert"], "Løs(<Likning>, <Variabel>)");
+}
+
+#[test]
+fn spreadsheet_spellings_are_not_suggested_elsewhere() {
+    let s = session();
+    for text in ["mini", "Summ"] {
+        let offered = at_end(&s, text, &context(Field::Algebra));
+        assert!(
+            offered
+                .suggestions
+                .iter()
+                .all(|x| !x.insert.starts_with("minimum") && !x.insert.starts_with("Summer")),
+            "{:?}",
+            labels(&offered)
+        );
+    }
 }

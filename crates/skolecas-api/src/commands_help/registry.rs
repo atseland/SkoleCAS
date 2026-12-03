@@ -17,6 +17,8 @@ const S: u8 = SHEET;
 const ALL: u8 = A | C | K | S;
 /// Der symbolske svar kan vises.
 const SYM: u8 = A | C | K;
+/// Fordelinger og målinger: kalkulatoren regner dem ikke ut.
+const M: u8 = A | C | S;
 
 const fn f(contexts: u8, params: &'static [&'static str]) -> Form {
     Form { contexts, params }
@@ -29,6 +31,11 @@ const fn ex(contexts: u8, line: &'static str) -> Example {
 /// Et eksempel som trenger objekter laget på forhånd.
 const fn with(setup: &'static [&'static str], line: &'static str) -> Example {
     Example { contexts: A, setup, line }
+}
+
+/// En måling av objekter laget på forhånd.
+const fn measure(setup: &'static [&'static str], line: &'static str) -> Example {
+    Example { contexts: M, setup, line }
 }
 
 const fn command(
@@ -53,13 +60,16 @@ const fn function(
 
 const fn constant(
     names: &'static [&'static str],
+    forms: &'static [Form],
     text: [&'static str; 3],
     examples: &'static [Example],
 ) -> Entry {
-    Entry::constant(Category::Algebra, names, CONSTANT, text, examples)
+    Entry::constant(Category::Algebra, names, forms, text, examples)
 }
 
 const CONSTANT: &[Form] = &[f(ALL, &[])];
+const SYMBOLIC_CONSTANT: &[Form] = &[f(SYM, &[])];
+const IMAGINARY: &[Form] = &[f(C | K, &[])];
 
 /// En funksjon av ett tall.
 const ANGLE: &[Form] = &[f(ALL, &["Vinkel"])];
@@ -142,6 +152,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     constant(
         &["pi", "π"],
+        CONSTANT,
         [
             "Tallet pi, forholdet mellom omkretsen og diameteren i en sirkel.",
             "Talet pi, forholdet mellom omkrinsen og diameteren i ein sirkel.",
@@ -151,6 +162,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     constant(
         &["e"],
+        CONSTANT,
         [
             "Eulers tall, grunntallet i den naturlige logaritmen.",
             "Eulers tal, grunntalet i den naturlege logaritmen.",
@@ -160,6 +172,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     constant(
         &["i"],
+        IMAGINARY,
         [
             "Den imaginære enheten, der i² er lik −1.",
             "Den imaginære eininga, der i² er lik −1.",
@@ -169,6 +182,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     constant(
         &["inf", "infinity", "uendelig", "∞"],
+        SYMBOLIC_CONSTANT,
         [
             "Uendelig, brukt blant annet i grenser og integraler.",
             "Uendeleg, brukt mellom anna i grenser og integral.",
@@ -659,7 +673,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     // ---- Lister -------------------------------------------------------------------------------
     command(
         Category::Lists,
-        &["Sum", "sum", "Summer"],
+        &["Sum", "sum"],
         &[
             f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"]),
             f(S, &["Område"]),
@@ -671,7 +685,8 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Adds up an expression over integers, or adds up cells in the spreadsheet.",
         ],
         &[ex(SYM, "Sum(k^2, k, 1, 10)"), ex(S, "Sum(2, 4, 9)")],
-    ),
+    )
+    .hidden(&["summer"]),
     command(
         Category::Lists,
         &["Produkt", "Product", "product"],
@@ -699,11 +714,12 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     function(
         Category::Lists,
-        &["min", "minimum"],
+        &["min"],
         &[f(ALL, &["Tall", "Tall", "…"])],
         ["Det minste av tallene.", "Det minste av tala.", "The smallest of the numbers."],
         &[ex(ALL, "min(4, 2, 9)")],
-    ),
+    )
+    .hidden(&["minimum"]),
     function(
         Category::Lists,
         &["max"],
@@ -846,178 +862,178 @@ pub(super) static ENTRIES: &[Entry] = &[
         Category::Probability,
         &["Binomisk", "Binomial"],
         &[
-            f(ALL, &["Antall forsøk", "Sannsynlighet", "k"]),
-            f(ALL, &["Antall forsøk", "Sannsynlighet", "k", "Kumulativ"]),
+            f(M, &["Antall forsøk", "Sannsynlighet", "k"]),
+            f(M, &["Antall forsøk", "Sannsynlighet", "k", "Kumulativ"]),
         ],
         [
             "Binomisk fordeling: P(X = k), eller P(X ≤ k) når kumulativ er sann.",
             "Binomisk fordeling: P(X = k), eller P(X ≤ k) når kumulativ er sann.",
             "Binomial distribution: P(X = k), or P(X ≤ k) when cumulative is true.",
         ],
-        &[ex(A | C, "Binomisk(10, 0.5, 3)"), ex(A, "Binomisk(10, 0.5, 3, sann)")],
+        &[ex(M, "Binomisk(10, 0.5, 3)"), ex(M, "Binomisk(10, 0.5, 3, sann)")],
     ),
     command(
         Category::Probability,
         &["InversBinomisk", "InverseBinomial"],
-        &[f(ALL, &["Antall forsøk", "Sannsynlighet", "p"])],
+        &[f(M, &["Antall forsøk", "Sannsynlighet", "p"])],
         [
             "Minste k der P(X ≤ k) er minst p i en binomisk fordeling.",
             "Minste k der P(X ≤ k) er minst p i ei binomisk fordeling.",
             "The smallest k with P(X ≤ k) at least p in a binomial distribution.",
         ],
-        &[ex(A, "InversBinomisk(10, 0.5, 0.9)")],
+        &[ex(M, "InversBinomisk(10, 0.5, 0.9)")],
     ),
     command(
         Category::Probability,
         &["Hypergeometrisk", "Hypergeometric", "HyperGeometric"],
         &[
-            f(ALL, &["Populasjon", "Antall merkede", "Utvalg", "k"]),
-            f(ALL, &["Populasjon", "Antall merkede", "Utvalg", "k", "Kumulativ"]),
+            f(M, &["Populasjon", "Antall merkede", "Utvalg", "k"]),
+            f(M, &["Populasjon", "Antall merkede", "Utvalg", "k", "Kumulativ"]),
         ],
         [
             "Hypergeometrisk fordeling: trekk uten tilbakelegging.",
             "Hypergeometrisk fordeling: trekk utan tilbakelegging.",
             "Hypergeometric distribution: drawing without replacement.",
         ],
-        &[ex(A, "Hypergeometrisk(20, 8, 5, 2)")],
+        &[ex(M, "Hypergeometrisk(20, 8, 5, 2)")],
     ),
     command(
         Category::Probability,
         &["InversHypergeometrisk", "InverseHypergeometric"],
-        &[f(ALL, &["Populasjon", "Antall merkede", "Utvalg", "p"])],
+        &[f(M, &["Populasjon", "Antall merkede", "Utvalg", "p"])],
         [
             "Minste k der den kumulative sannsynligheten er minst p.",
             "Minste k der det kumulative sannsynet er minst p.",
             "The smallest k where the cumulative probability is at least p.",
         ],
-        &[ex(A, "InversHypergeometrisk(20, 8, 5, 0.5)")],
+        &[ex(M, "InversHypergeometrisk(20, 8, 5, 0.5)")],
     ),
     command(
         Category::Probability,
         &["Poisson"],
-        &[f(ALL, &["Forventning", "k"]), f(ALL, &["Forventning", "k", "Kumulativ"])],
+        &[f(M, &["Forventning", "k"]), f(M, &["Forventning", "k", "Kumulativ"])],
         [
             "Poissonfordeling: antall hendelser når forventningen er kjent.",
             "Poissonfordeling: talet på hendingar når forventinga er kjend.",
             "Poisson distribution: the number of events when the expectation is known.",
         ],
-        &[ex(A, "Poisson(3, 2)"), ex(A, "Poisson(3, 2, sann)")],
+        &[ex(M, "Poisson(3, 2)"), ex(M, "Poisson(3, 2, sann)")],
     ),
     command(
         Category::Probability,
         &["InversPoisson", "InversePoisson"],
-        &[f(ALL, &["Forventning", "p"])],
+        &[f(M, &["Forventning", "p"])],
         [
             "Minste k der P(X ≤ k) er minst p i en poissonfordeling.",
             "Minste k der P(X ≤ k) er minst p i ei poissonfordeling.",
             "The smallest k with P(X ≤ k) at least p in a Poisson distribution.",
         ],
-        &[ex(A, "InversPoisson(3, 0.95)")],
+        &[ex(M, "InversPoisson(3, 0.95)")],
     ),
     command(
         Category::Probability,
         &["Normalfordeling", "Normal"],
         &[
-            f(ALL, &["Forventning", "Standardavvik", "x"]),
-            f(ALL, &["Forventning", "Standardavvik", "x", "Kumulativ"]),
+            f(M, &["Forventning", "Standardavvik", "x"]),
+            f(M, &["Forventning", "Standardavvik", "x", "Kumulativ"]),
         ],
         [
             "Normalfordeling: P(X ≤ x), eller tettheten når kumulativ er usann.",
             "Normalfordeling: P(X ≤ x), eller tettleiken når kumulativ er usann.",
             "Normal distribution: P(X ≤ x), or the density when cumulative is false.",
         ],
-        &[ex(A, "Normalfordeling(0, 1, 1.96)"), ex(A, "Normalfordeling(100, 15, 120, usann)")],
+        &[ex(M, "Normalfordeling(0, 1, 1.96)"), ex(M, "Normalfordeling(100, 15, 120, usann)")],
     ),
     command(
         Category::Probability,
         &["InversNormal", "InverseNormal"],
-        &[f(ALL, &["Forventning", "Standardavvik", "p"])],
+        &[f(M, &["Forventning", "Standardavvik", "p"])],
         [
             "Verdien x der P(X ≤ x) er lik p i en normalfordeling.",
             "Verdien x der P(X ≤ x) er lik p i ei normalfordeling.",
             "The value x with P(X ≤ x) equal to p in a normal distribution.",
         ],
-        &[ex(A, "InversNormal(0, 1, 0.975)")],
+        &[ex(M, "InversNormal(0, 1, 0.975)")],
     ),
     command(
         Category::Probability,
         &["Uniform"],
-        &[f(ALL, &["Fra", "Til", "x"]), f(ALL, &["Fra", "Til", "x", "Kumulativ"])],
+        &[f(M, &["Fra", "Til", "x"]), f(M, &["Fra", "Til", "x", "Kumulativ"])],
         [
             "Uniform (jevn) fordeling på et intervall.",
             "Uniform (jamn) fordeling på eit intervall.",
             "Uniform distribution on an interval.",
         ],
-        &[ex(A, "Uniform(0, 10, 3)")],
+        &[ex(M, "Uniform(0, 10, 3)")],
     ),
     command(
         Category::Probability,
         &["InversUniform", "InverseUniform"],
-        &[f(ALL, &["Fra", "Til", "p"])],
+        &[f(M, &["Fra", "Til", "p"])],
         [
             "Verdien x der P(X ≤ x) er lik p i en uniform fordeling.",
             "Verdien x der P(X ≤ x) er lik p i ei uniform fordeling.",
             "The value x with P(X ≤ x) equal to p in a uniform distribution.",
         ],
-        &[ex(A, "InversUniform(0, 10, 0.25)")],
+        &[ex(M, "InversUniform(0, 10, 0.25)")],
     ),
     command(
         Category::Probability,
         &["Eksponential", "Exponential"],
-        &[f(ALL, &["Rate", "x"]), f(ALL, &["Rate", "x", "Kumulativ"])],
+        &[f(M, &["Rate", "x"]), f(M, &["Rate", "x", "Kumulativ"])],
         [
             "Eksponentialfordeling, ofte brukt om ventetider.",
             "Eksponentialfordeling, ofte brukt om ventetider.",
             "Exponential distribution, often used for waiting times.",
         ],
-        &[ex(A, "Eksponential(0.5, 2)")],
+        &[ex(M, "Eksponential(0.5, 2)")],
     ),
     command(
         Category::Probability,
         &["InversEksponential", "InverseExponential"],
-        &[f(ALL, &["Rate", "p"])],
+        &[f(M, &["Rate", "p"])],
         [
             "Verdien x der P(X ≤ x) er lik p i en eksponentialfordeling.",
             "Verdien x der P(X ≤ x) er lik p i ei eksponentialfordeling.",
             "The value x with P(X ≤ x) equal to p in an exponential distribution.",
         ],
-        &[ex(A, "InversEksponential(0.5, 0.5)")],
+        &[ex(M, "InversEksponential(0.5, 0.5)")],
     ),
     command(
         Category::Probability,
         &["TFordeling", "StudentT"],
-        &[f(ALL, &["Frihetsgrader", "x"]), f(ALL, &["Frihetsgrader", "x", "Kumulativ"])],
+        &[f(M, &["Frihetsgrader", "x"]), f(M, &["Frihetsgrader", "x", "Kumulativ"])],
         ["Students t-fordeling.", "Students t-fordeling.", "Student's t distribution."],
-        &[ex(A, "TFordeling(10, 2)")],
+        &[ex(M, "TFordeling(10, 2)")],
     ),
     command(
         Category::Probability,
         &["InversT", "InverseT"],
-        &[f(ALL, &["Frihetsgrader", "p"])],
+        &[f(M, &["Frihetsgrader", "p"])],
         [
             "Verdien t der P(T ≤ t) er lik p i en t-fordeling.",
             "Verdien t der P(T ≤ t) er lik p i ei t-fordeling.",
             "The value t with P(T ≤ t) equal to p in a t distribution.",
         ],
-        &[ex(A, "InversT(10, 0.975)")],
+        &[ex(M, "InversT(10, 0.975)")],
     ),
     command(
         Category::Probability,
         &["Kjikvadrat", "ChiSquared"],
-        &[f(ALL, &["Frihetsgrader", "x"]), f(ALL, &["Frihetsgrader", "x", "Kumulativ"])],
+        &[f(M, &["Frihetsgrader", "x"]), f(M, &["Frihetsgrader", "x", "Kumulativ"])],
         ["Kjikvadratfordeling.", "Kjikvadratfordeling.", "Chi-squared distribution."],
-        &[ex(A, "Kjikvadrat(4, 9.49)")],
+        &[ex(M, "Kjikvadrat(4, 9.49)")],
     ),
     command(
         Category::Probability,
         &["InversKjikvadrat", "InverseChiSquared"],
-        &[f(ALL, &["Frihetsgrader", "p"])],
+        &[f(M, &["Frihetsgrader", "p"])],
         [
             "Verdien x der P(X ≤ x) er lik p i en kjikvadratfordeling.",
             "Verdien x der P(X ≤ x) er lik p i ei kjikvadratfordeling.",
             "The value x with P(X ≤ x) equal to p in a chi-squared distribution.",
         ],
-        &[ex(A, "InversKjikvadrat(4, 0.95)")],
+        &[ex(M, "InversKjikvadrat(4, 0.95)")],
     ),
     // ---- Geometri -----------------------------------------------------------------------------
     command(
@@ -1260,105 +1276,105 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Avstand", "Distance"],
-        &[f(ALL, &["Objekt", "Objekt"])],
+        &[f(M, &["Objekt", "Objekt"])],
         [
             "Avstanden mellom to punkter, eller fra et punkt til en linje eller et plan.",
             "Avstanden mellom to punkt, eller frå eit punkt til ei linje eller eit plan.",
             "The distance between two points, or from a point to a line or plane.",
         ],
-        &[with(AB, "Avstand(A, B)")],
+        &[measure(AB, "Avstand(A, B)")],
     ),
     command(
         Category::Geometry,
         &["Vinkel", "Angle"],
-        &[f(ALL, &["Punkt", "Toppunkt", "Punkt"])],
+        &[f(M, &["Punkt", "Toppunkt", "Punkt"])],
         [
             "Vinkelen med toppunkt i det midterste punktet.",
             "Vinkelen med toppunkt i det midtarste punktet.",
             "The angle with its vertex at the middle point.",
         ],
-        &[with(ABC, "Vinkel(B, A, C)")],
+        &[measure(ABC, "Vinkel(B, A, C)")],
     ),
     command(
         Category::Geometry,
         &["Areal", "Area"],
-        &[f(ALL, &["Figur"])],
+        &[f(M, &["Figur"])],
         [
             "Arealet til en mangekant eller sirkel.",
             "Arealet til ein mangekant eller sirkel.",
             "The area of a polygon or circle.",
         ],
-        &[with(TRIANGLE, "Areal(poly)")],
+        &[measure(TRIANGLE, "Areal(poly)")],
     ),
     command(
         Category::Geometry,
         &["Omkrets", "Perimeter"],
-        &[f(ALL, &["Figur"])],
+        &[f(M, &["Figur"])],
         [
             "Omkretsen til en mangekant eller sirkel.",
             "Omkrinsen til ein mangekant eller sirkel.",
             "The perimeter of a polygon or circle.",
         ],
-        &[with(TRIANGLE, "Omkrets(poly)")],
+        &[measure(TRIANGLE, "Omkrets(poly)")],
     ),
     command(
         Category::Geometry,
         &["Lengde", "Length"],
-        &[f(ALL, &["Linjestykke"])],
+        &[f(M, &["Linjestykke"])],
         [
             "Lengden av et linjestykke eller en vektor.",
             "Lengda av eit linjestykke eller ein vektor.",
             "The length of a segment or vector.",
         ],
-        &[with(&["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)"], "Lengde(s)")],
+        &[measure(&["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)"], "Lengde(s)")],
     ),
     command(
         Category::Geometry,
         &["Radius"],
-        &[f(ALL, &["Sirkel"])],
+        &[f(M, &["Sirkel"])],
         ["Radien i en sirkel.", "Radien i ein sirkel.", "The radius of a circle."],
-        &[with(CIRCLE, "Radius(c)")],
+        &[measure(CIRCLE, "Radius(c)")],
     ),
     command(
         Category::Geometry,
         &["Stigning", "Slope"],
-        &[f(ALL, &["Linje"])],
+        &[f(M, &["Linje"])],
         ["Stigningstallet til en linje.", "Stigningstalet til ei linje.", "The slope of a line."],
-        &[with(LINE_P, "Stigning(g)")],
+        &[measure(LINE_P, "Stigning(g)")],
     ),
     function(
         Category::Geometry,
         &["x"],
-        &[f(ALL, &["Punkt"])],
+        &[f(M, &["Punkt"])],
         [
             "x-koordinaten til et punkt eller en vektor.",
             "x-koordinaten til eit punkt eller ein vektor.",
             "The x coordinate of a point or vector.",
         ],
-        &[with(AB, "x(B)")],
+        &[measure(AB, "x(B)")],
     ),
     function(
         Category::Geometry,
         &["y"],
-        &[f(ALL, &["Punkt"])],
+        &[f(M, &["Punkt"])],
         [
             "y-koordinaten til et punkt eller en vektor.",
             "y-koordinaten til eit punkt eller ein vektor.",
             "The y coordinate of a point or vector.",
         ],
-        &[with(AB, "y(B)")],
+        &[measure(AB, "y(B)")],
     ),
     // ---- 3D -----------------------------------------------------------------------------------
     function(
         Category::Space,
         &["z"],
-        &[f(ALL, &["Punkt"])],
+        &[f(M, &["Punkt"])],
         [
             "z-koordinaten til et punkt eller en vektor i rommet.",
             "z-koordinaten til eit punkt eller ein vektor i rommet.",
             "The z coordinate of a point or vector in space.",
         ],
-        &[with(&["P = (1, 2, 3)"], "z(P)")],
+        &[measure(&["P = (1, 2, 3)"], "z(P)")],
     ),
     command(
         Category::Space,
@@ -1495,24 +1511,24 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Volum", "Volume"],
-        &[f(ALL, &["Legeme"])],
+        &[f(M, &["Legeme"])],
         [
             "Volumet til et romlegeme eller en kule.",
             "Volumet til ein romlekam eller ei kule.",
             "The volume of a solid or sphere.",
         ],
-        &[with(SOLID, "Volum(terning)")],
+        &[measure(SOLID, "Volum(terning)")],
     ),
     command(
         Category::Space,
         &["Overflate", "SurfaceArea"],
-        &[f(ALL, &["Legeme"])],
+        &[f(M, &["Legeme"])],
         [
             "Arealet av overflaten til et romlegeme eller en kule.",
             "Arealet av overflata til ein romlekam eller ei kule.",
             "The surface area of a solid or sphere.",
         ],
-        &[with(SOLID, "Overflate(terning)")],
+        &[measure(SOLID, "Overflate(terning)")],
     ),
     // ---- Tekst --------------------------------------------------------------------------------
     command(
