@@ -99,4 +99,34 @@ mod tests {
         assert_eq!(eval_f64(&parse("factorial(5)").unwrap(), &EmptyEnv), Ok(120.0));
         assert_eq!(to_latex(&parse("fakultet(n)").unwrap()), "n!");
     }
+
+    // --- kommandonavn ---
+    #[test]
+    fn registered_commands_are_read_in_any_case() {
+        let mut ctx = ParseContext::new();
+        for name in ["Median", "NLøs", "RREF", "sum", "Sum"] {
+            ctx.define_command(name);
+        }
+        ctx.define_variable("median_1");
+        let read = |text: &str, ctx: &ParseContext| to_text(&parse_with(text, ctx).unwrap());
+        for (input, want) in [
+            ("median(x)", "Median(x)"),
+            ("MEDIAN(x)", "Median(x)"),
+            ("nløs(x)", "NLøs(x)"),
+            ("rref(x)", "RREF(x)"),
+            // Den innebygde funksjonen og kommandoen holdes fra hverandre.
+            ("sum(x)", "sum(x)"),
+            ("Sum(x)", "Sum(x)"),
+            ("SUM(x)", "Sum(x)"),
+            ("NCR(5, 2)", "nCr(5, 2)"),
+        ] {
+            assert_eq!(read(input, &ctx), want, "{input}");
+        }
+        // Brukerens egne navn går foran.
+        let mut own = ctx.clone();
+        own.define_variable("median");
+        assert_eq!(read("median(2)", &own), "median*2");
+        // En definisjon av et navn med små bokstaver er brukerens funksjon.
+        assert_eq!(read("median(x) = x^2", &ctx), "median(x) = x^2");
+    }
 }

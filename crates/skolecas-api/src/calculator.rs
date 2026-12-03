@@ -2,7 +2,7 @@
 //! tidligere svar som `ans`. Ingenting lagres i dokumentet.
 
 use skolecas_expr::{
-    BinaryOp, Constant, EmptyEnv, Expr, ParseError, UnaryOp, eval_f64, parse_with, to_latex,
+    BinaryOp, Constant, EmptyEnv, Expr, ParseError, Span, UnaryOp, eval_f64, parse_with, to_latex,
 };
 use skolecas_geo::{Construction, ObjectKind};
 
@@ -127,7 +127,16 @@ impl Session {
         for name in &names {
             ctx.define_variable(name.clone());
         }
-        let expr = match parse_with(text, &ctx) {
+        let parsed = parse_with(text, &ctx).and_then(|expr| {
+            // --- kommandonavn ---
+            match crate::errors::ambiguity(&expr) {
+                Some(message) => {
+                    Err(ParseError { message: message.to_owned(), span: Span::new(0, text.len()) })
+                }
+                None => Ok(expr),
+            }
+        });
+        let expr = match parsed {
             Ok(expr) => expr,
             Err(ParseError { message, span }) => {
                 let at = |byte: usize| text.get(..byte).map_or(0, |s| s.encode_utf16().count());

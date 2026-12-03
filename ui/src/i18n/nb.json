@@ -225,6 +225,7 @@
   "hint.normal": "Kommer i en senere versjon.",
   "hint.binomial": "Kommer i en senere versjon.",
   "error.invalidName": "Navnet «{name}» kan ikke brukes.",
+  "error.reservedName": "«{name}» er navnet på en kommando og kan ikke brukes på et objekt.",
   "cas.referenceHelp": "Klikk for ${row} (følger svaret), Shift-klikk for #{row} (kopierer det)",
   "cas.pending": "Ikke regnet ut ennå. Trykk Enter.",
   "cas.show": "Vis i grafikk",

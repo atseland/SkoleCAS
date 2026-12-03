@@ -7,7 +7,7 @@ use skolecas_expr::{Expr, parse_with, to_text};
 
 use crate::command::{self, EXPRESSION};
 use crate::construction::{TextRow, define_r_squared, parse_context};
-use crate::{Construction, GeoError, ObjectId, ObjectKind, SliderSpec, Style};
+use crate::{Construction, GeoError, NameRepairs, ObjectId, ObjectKind, SliderSpec, Style};
 
 /// Ett objekt slik det lagres.
 #[derive(Debug, Clone, PartialEq)]
@@ -79,10 +79,25 @@ impl Construction {
         rows: Vec<TextRow>,
         degrees: bool,
     ) -> Result<Construction, LoadError> {
+        // --- kommandonavn --- objekter med navnet til en kommando får nytt navn.
+        let repairs = NameRepairs::plan(
+            records.iter().map(|r| (r.name.as_str(), r.kind, r.definition.as_str())),
+        );
+        let repaired;
+        let (records, rows) = match repairs.is_empty() {
+            true => (records, rows),
+            false => {
+                repaired = repairs.records(records);
+                (repaired.as_slice(), repairs.rows(rows))
+            }
+        };
+        // --- /kommandonavn ---
         // Alle navnene må være kjent før noe tolkes, så de leses som hele ord.
         let mut ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
         // --- lists ---
-        define_r_squared(&mut ctx, records.iter().any(|r| r.name == "R2"));
+        // Lagret tekst har alltid `*` i produkter, så `R2(` er kommandoen selv om et objekt eller
+        // en celle heter R2.
+        define_r_squared(&mut ctx, false);
         let mut c = Construction::new();
         c.set_degrees(degrees);
         // Uten angrelogg: ellers kopieres hele konstruksjonen for hvert objekt.

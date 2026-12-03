@@ -1,6 +1,6 @@
 //! Leksikalsk analyse, inkludert oppdeling av ord til implisitt multiplikasjon.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use crate::builtins::{self, Keyword};
@@ -18,6 +18,11 @@ pub struct ParseContext {
     // --- ode ---
     /// Navn av typen `K0` og `N_0` foran en parentes er produkter når de ikke er funksjoner.
     numbered_products: bool,
+    // --- kommandonavn ---
+    /// Kommandoenes registrerte skrivemåter.
+    commands: BTreeSet<String>,
+    /// Skrivemåten et navn i annen skrivemåte får, etter navnet med små bokstaver.
+    folded_commands: BTreeMap<String, String>,
 }
 
 impl ParseContext {
@@ -51,6 +56,45 @@ impl ParseContext {
         self.define_variable(name.clone());
         self.points.insert(name);
     }
+
+    // --- kommandonavn ---
+    /// Registrer en kommando. Foran `(` leses navnet uten hensyn til store og små bokstaver, og
+    /// kallet får den registrerte skrivemåten. Brukerens egne navn går foran.
+    pub fn define_command(&mut self, name: impl Into<String>) {
+        let name = name.into();
+        let capital = |s: &str| s.starts_with(char::is_uppercase);
+        let lower = name.to_lowercase();
+        if self.folded_commands.get(&lower).is_none_or(|old| !capital(old) && capital(&name)) {
+            self.folded_commands.insert(lower, name.clone());
+        }
+        self.commands.insert(name);
+    }
+
+    /// Den registrerte skrivemåten av kommandoen `written` står for: den skrevne når den er
+    /// registrert, ellers den med de samme bokstavene.
+    pub fn command_spelling(&self, written: &str) -> Option<&str> {
+        self.exact_command(written).or_else(|| self.folded_command(&written.to_lowercase()))
+    }
+
+    /// Er noen kommandoer registrert? Uten dem leses navnene bare slik de står.
+    fn knows_commands(&self) -> bool {
+        !self.commands.is_empty() || self.base.as_ref().is_some_and(|b| b.knows_commands())
+    }
+
+    fn exact_command(&self, written: &str) -> Option<&str> {
+        self.commands
+            .get(written)
+            .map(String::as_str)
+            .or_else(|| self.base.as_ref()?.exact_command(written))
+    }
+
+    fn folded_command(&self, lower: &str) -> Option<&str> {
+        self.folded_commands
+            .get(lower)
+            .map(String::as_str)
+            .or_else(|| self.base.as_ref()?.folded_command(lower))
+    }
+    // --- /kommandonavn ---
 
     // --- ode ---
     /// Les en bokstav med tall foran en parentes, som `K0 (1 + r)`, som et produkt når navnet
@@ -379,6 +423,28 @@ impl Lexer<'_> {
         None
     }
 
+    // --- kommandonavn ---
+    /// `median(`: et kommando- eller funksjonsnavn foran en parentes, skrevet med andre store og
+    /// små bokstaver enn det registrerte. `None` for brukerens egne navn og ord med fast
+    /// betydning slik de står.
+    fn other_spelling(&self, w: &Word) -> Option<(String, NameKind)> {
+        if !self.ctx.knows_commands()
+            || w.sub.is_some()
+            || w.primes > 0
+            || builtins::is_reserved(&w.base)
+            || self.ctx.is_function(&w.base)
+            || self.ctx.is_variable(&w.base)
+            || !self.src[w.end..].trim_start().starts_with('(')
+        {
+            return None;
+        }
+        if let Some(command) = self.ctx.command_spelling(&w.base) {
+            return Some((command.to_owned(), NameKind::Callable));
+        }
+        builtins::canonical_in_any_case(&w.base).map(|f| (f.to_owned(), NameKind::Builtin))
+    }
+    // --- /kommandonavn ---
+
     /// `løs(`: et kommandonavn med små bokstaver foran en parentes.
     fn is_command_call(&self, w: &Word) -> bool {
         w.sub.is_none()
@@ -389,6 +455,11 @@ impl Lexer<'_> {
 
     fn word(&mut self, start: usize) -> Result<usize, ParseError> {
         let w = scan_word(self.src, start)?;
+        // --- kommandonavn ---
+        if let Some((name, kind)) = self.other_spelling(&w) {
+            self.name(name, kind, start, w.end);
+            return Ok(w.end);
+        }
         match self.whole_word(&w) {
             Some(tok) => self.push(tok, start, w.end),
             None if self.is_command_call(&w) => {

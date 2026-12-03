@@ -317,7 +317,17 @@ impl Session {
     }
 
     fn parse(&self, text: &str) -> Result<Expr, Box<InputResult>> {
-        self.construction.parse(text).map_err(|e| {
+        let parsed = self.construction.parse(text).and_then(|expr| {
+            // --- kommandonavn ---
+            match crate::errors::ambiguity(&expr) {
+                Some(message) => Err(skolecas_expr::ParseError {
+                    message: message.to_owned(),
+                    span: Span::new(0, text.len()),
+                }),
+                None => Ok(expr),
+            }
+        });
+        parsed.map_err(|e| {
             let Span { start, end } = e.span;
             Box::new(InputResult::Error {
                 code: "parse".to_owned(),
@@ -808,7 +818,8 @@ impl Session {
     /// Erstatt innholdet med et dokument. Angrehistorikken tømmes, og dokumentet regnes som lagret
     /// uten fil. Ved feil endres ingenting.
     pub fn load_document(&mut self, source: &Document) -> Result<(), String> {
-        let mut frame = source.clone();
+        // --- kommandonavn --- objekter med navnet til en kommando får nytt navn.
+        let mut frame = crate::legacy_names::repaired(source).into_owned();
         // Filer uten egne valg får appens, så de ikke bytter avrunding eller vinkelenhet.
         if !frame.settings.chosen {
             self.defaults.write(&mut frame);

@@ -134,6 +134,11 @@ pub(crate) fn parse_row(
         // Posisjonene gjelder den omskrevne teksten når raden har referanser.
         span: if refs.is_empty() { span } else { Span::new(0, text.len()) },
     })?;
+    // --- kommandonavn ---
+    if let Some(message) = crate::errors::ambiguity(&expr) {
+        let error = ErrorDto { code: "parse".to_owned(), name: None, message: message.to_owned() };
+        return Err(RowError::whole(text, error));
+    }
     Ok((as_equation(saved, expr, c, locals), refs))
 }
 

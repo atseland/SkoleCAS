@@ -43,6 +43,8 @@ mod errors;
 mod exam;
 mod export;
 mod labels;
+// --- kommandonavn ---
+mod legacy_names;
 mod props;
 mod region;
 mod settings;

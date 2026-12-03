@@ -225,6 +225,7 @@
   "hint.normal": "Coming in a later version.",
   "hint.binomial": "Coming in a later version.",
   "error.invalidName": "The name “{name}” cannot be used.",
+  "error.reservedName": "“{name}” is the name of a command and cannot be used for an object.",
   "cas.referenceHelp": "Click for ${row} (follows the answer), Shift-click for #{row} (copies it)",
   "cas.pending": "Not evaluated yet. Press Enter.",
   "cas.show": "Show in graphics",

@@ -48,70 +48,71 @@ enum Command {
     Ode,
 }
 
-/// Navn (små bokstaver), kommando og bruksanvisning.
+/// Navn (de registrerte skrivemåtene), kommando og bruksanvisning. Navnene sammenlignes uten
+/// hensyn til store og små bokstaver.
 const COMMANDS: &[(&[&str], Command, &str)] = &[
     // --- ode ---
-    (&["løsode", "losode", "solveode"], Command::Ode, "LøsODE(y' = …, y(0) = …)"),
+    (&["LøsODE", "Losode", "SolveODE"], Command::Ode, "LøsODE(y' = …, y(0) = …)"),
     // --- /ode ---
-    (&["forenkle", "simplify"], Command::Simplify, "Forenkle(uttrykk)"),
-    (&["utvid", "expand"], Command::Expand, "Utvid(uttrykk)"),
-    (&["faktoriser", "factor"], Command::Factor, "Faktoriser(uttrykk)"),
-    (&["løs", "los", "solve"], Command::Solve, "Løs(likning, variabel, antakelse)"),
-    (&["kløs", "klos", "csolve"], Command::ComplexSolve, "KLøs(likning, variabel)"),
-    (&["nløs", "nlos", "nsolve"], Command::NumericSolve, "NLøs(likning, variabel, a, b)"),
-    (&["deriver", "derivert", "derivative"], Command::Derivative, "Deriver(f, variabel, orden)"),
-    (&["integral", "integrer", "integrate"], Command::Integral, "Integral(f, variabel, a, b)"),
-    (&["substituer", "substitute"], Command::Substitute, "Substituer(uttrykk, x = verdi)"),
-    (&["nullpunkt", "root"], Command::Roots, "Nullpunkt(f)"),
-    (&["ekstremalpunkt", "extremum"], Command::Extremum, "Ekstremalpunkt(f)"),
-    (&["vendepunkt", "inflectionpoint"], Command::Inflection, "Vendepunkt(f)"),
-    (&["tangent"], Command::Tangent, "Tangent(a, f)"),
-    (&["grense", "grenseverdi", "limit"], Command::Limit, "Grense(f, variabel, a)"),
-    (&["numerisk", "numeric", "tilnærm"], Command::Numeric, "Numerisk(uttrykk, siffer)"),
-    (&["delbrøk", "partialfractions"], Command::PartialFractions, "Delbrøk(brøk, variabel)"),
-    (&["sum", "summer", "rekke", "series"], Command::Sum, "Summer(ledd, k, a, b)"),
-    (&["produkt", "product"], Command::Product, "Produkt(ledd, k, a, b)"),
-    (&["fakultet", "factorial"], Command::Factorial, "Fakultet(n)"),
-    (&["determinant"], Command::Matrix(Operation::Determinant), "Determinant(matrise)"),
-    (&["invers", "inverse"], Command::Matrix(Operation::Inverse), "Invers(matrise)"),
-    (&["transponer", "transpose"], Command::Matrix(Operation::Transpose), "Transponer(matrise)"),
-    (&["rang", "rank"], Command::Matrix(Operation::Rank), "Rang(matrise)"),
+    (&["Forenkle", "Simplify"], Command::Simplify, "Forenkle(uttrykk)"),
+    (&["Utvid", "Expand"], Command::Expand, "Utvid(uttrykk)"),
+    (&["Faktoriser", "Factor"], Command::Factor, "Faktoriser(uttrykk)"),
+    (&["Løs", "Los", "Solve"], Command::Solve, "Løs(likning, variabel, antakelse)"),
+    (&["KLøs", "KLos", "CSolve"], Command::ComplexSolve, "KLøs(likning, variabel)"),
+    (&["NLøs", "NLos", "NSolve"], Command::NumericSolve, "NLøs(likning, variabel, a, b)"),
+    (&["Deriver", "Derivert", "Derivative"], Command::Derivative, "Deriver(f, variabel, orden)"),
+    (&["Integral", "Integrer", "Integrate"], Command::Integral, "Integral(f, variabel, a, b)"),
+    (&["Substituer", "Substitute"], Command::Substitute, "Substituer(uttrykk, x = verdi)"),
+    (&["Nullpunkt", "Root"], Command::Roots, "Nullpunkt(f)"),
+    (&["Ekstremalpunkt", "Extremum"], Command::Extremum, "Ekstremalpunkt(f)"),
+    (&["Vendepunkt", "InflectionPoint"], Command::Inflection, "Vendepunkt(f)"),
+    (&["Tangent"], Command::Tangent, "Tangent(a, f)"),
+    (&["Grense", "Grenseverdi", "Limit"], Command::Limit, "Grense(f, variabel, a)"),
+    (&["Numerisk", "Numeric", "Tilnærm"], Command::Numeric, "Numerisk(uttrykk, siffer)"),
+    (&["Delbrøk", "PartialFractions"], Command::PartialFractions, "Delbrøk(brøk, variabel)"),
+    (&["Sum", "Summer", "Rekke", "Series"], Command::Sum, "Summer(ledd, k, a, b)"),
+    (&["Produkt", "Product"], Command::Product, "Produkt(ledd, k, a, b)"),
+    (&["Fakultet", "Factorial"], Command::Factorial, "Fakultet(n)"),
+    (&["Determinant"], Command::Matrix(Operation::Determinant), "Determinant(matrise)"),
+    (&["Invers", "Inverse"], Command::Matrix(Operation::Inverse), "Invers(matrise)"),
+    (&["Transponer", "Transpose"], Command::Matrix(Operation::Transpose), "Transponer(matrise)"),
+    (&["Rang", "Rank"], Command::Matrix(Operation::Rank), "Rang(matrise)"),
     (
-        &["trappeform", "reducedrowechelon", "reducedrowechelonform", "rref"],
+        &["Trappeform", "ReducedRowEchelon", "ReducedRowEchelonForm", "RREF"],
         Command::Matrix(Operation::Echelon),
         "Trappeform(matrise)",
     ),
-    (&["identitet", "identity"], Command::Identity, "Identitet(n)"),
-    (&["taylor", "taylorpolynom", "taylorpolynomial"], Command::Taylor, "Taylor(f, x, a, n)"),
-    (&["prosent", "percent"], Command::School(Helper::Percent), "Prosent(p, helhet)"),
-    (&["vekstfaktor", "growthfactor"], Command::School(Helper::GrowthFactor), "Vekstfaktor(p)"),
+    (&["Identitet", "Identity"], Command::Identity, "Identitet(n)"),
+    (&["Taylor", "Taylorpolynom", "TaylorPolynomial"], Command::Taylor, "Taylor(f, x, a, n)"),
+    (&["Prosent", "Percent"], Command::School(Helper::Percent), "Prosent(p, helhet)"),
+    (&["Vekstfaktor", "GrowthFactor"], Command::School(Helper::GrowthFactor), "Vekstfaktor(p)"),
     (
-        &["prosentfravekstfaktor", "percentfromfactor"],
+        &["ProsentFraVekstfaktor", "PercentFromFactor"],
         Command::School(Helper::PercentFromFactor),
         "ProsentFraVekstfaktor(vekstfaktor)",
     ),
     (
-        &["prosentendring", "percentchange"],
+        &["Prosentendring", "PercentChange"],
         Command::School(Helper::PercentChange),
         "Prosentendring(gammel, ny)",
     ),
     (
-        &["aritmetiskledd", "arithmeticterm"],
+        &["AritmetiskLedd", "ArithmeticTerm"],
         Command::School(Helper::ArithmeticTerm),
         "AritmetiskLedd(a1, d, n)",
     ),
     (
-        &["aritmetisksum", "arithmeticsum"],
+        &["AritmetiskSum", "ArithmeticSum"],
         Command::School(Helper::ArithmeticSum),
         "AritmetiskSum(a1, d, n)",
     ),
     (
-        &["geometriskledd", "geometricterm"],
+        &["GeometriskLedd", "GeometricTerm"],
         Command::School(Helper::GeometricTerm),
         "GeometriskLedd(a1, k, n)",
     ),
     (
-        &["geometrisksum", "geometricsum"],
+        &["GeometriskSum", "GeometricSum"],
         Command::School(Helper::GeometricSum),
         "GeometriskSum(a1, k, n)",
     ),
@@ -123,7 +124,10 @@ fn lookup(name: &str) -> Option<(Command, &'static str)> {
         return None;
     }
     let lower = name.to_lowercase();
-    COMMANDS.iter().find(|(names, ..)| names.contains(&lower.as_str())).map(|(_, c, u)| (*c, *u))
+    COMMANDS
+        .iter()
+        .find(|(names, ..)| names.iter().any(|n| n.to_lowercase() == lower))
+        .map(|(_, c, u)| (*c, *u))
 }
 
 /// Er navnet en CAS-kommando?
@@ -544,7 +548,7 @@ pub(crate) fn leaves<'a>(e: &'a Expr, op: BinaryOp, out: &mut Vec<&'a Expr>) {
 }
 
 // --- help ---
-/// Navnene kommandoene godtar (små bokstaver), for kommandohjelpen.
+/// De registrerte skrivemåtene av kommandonavnene. Alle godtas uansett store og små bokstaver.
 pub fn command_names() -> impl Iterator<Item = &'static str> {
     COMMANDS.iter().flat_map(|(names, ..)| names.iter().copied())
 }
