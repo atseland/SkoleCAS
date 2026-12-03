@@ -1,9 +1,12 @@
-//! Geometrikjerne: dynamiske konstruksjoner som en rettet asyklisk graf av objekter.
+//! Objektmodellen: dynamiske konstruksjoner som en rettet asyklisk graf av objekter – tall,
+//! funksjoner, likninger, lister, tekst og geometri.
 //!
 //! * [`Construction`] eier objektene, regner dem ut på nytt ved endringer og holder angreloggen.
 //! * [`Definition`] sier hvordan et objekt er laget, [`GeoValue`] er det utregnede resultatet.
 //! * [`ToolSession`] er tilstandsmaskinen bak klikkbaserte verktøy.
-//! * [`Construction::primitives`] gir tegnbare former i verdenskoordinater.
+//! * [`Construction::input`] tar imot tolket inntasting, lager glidere og tolker kommandoer.
+//! * [`Construction::primitives`] og [`Construction::curves`] gir det som skal tegnes.
+//! * [`Construction::export`] og [`Construction::import`] er lagringsformen.
 //!
 //! ```
 //! use skolecas_geo::{Construction, Definition, Point2};
@@ -16,28 +19,35 @@
 //! assert_eq!(c.value(m).unwrap().as_point(), Some(Point2::new(3.0, 1.0)));
 //! ```
 
+mod command;
 mod compute;
 mod construction;
 mod definition;
 mod error;
 mod expression;
 pub mod geom;
+mod graph;
 mod hit;
+mod input;
 mod naming;
 mod primitives;
+mod record;
 mod style;
 mod tools;
 mod value;
 
 use serde::{Deserialize, Serialize};
 
-pub use construction::{Construction, GeoObject};
+pub use construction::{Construction, GeoObject, TextRow};
 pub use definition::{Definition, ObjectKind};
 pub use error::GeoError;
 pub use expression::GeoEnv;
 pub use geom::{Point2, Vec2};
+pub use input::Suggestion;
 pub use primitives::{GeoPrimitive, Label, Shape};
-pub use style::{Color, SliderSpec, Style};
+pub use record::{LoadError, Record};
+pub use skolecas_num::Viewport;
+pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};
 pub use tools::{Click, Tool, ToolOutcome, ToolSession};
 pub use value::{AngleArc, AngleValue, GeoValue, Line};
 

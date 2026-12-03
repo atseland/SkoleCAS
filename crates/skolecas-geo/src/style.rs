@@ -4,24 +4,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::{ObjectKind, Point2};
 
-/// sRGB-farge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Color {
-    pub r: u8,
-    pub g: u8,
-    pub b: u8,
-}
-
-impl Color {
-    pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
-        Color { r, g, b }
-    }
-}
+/// Fargene objekter får etter tur. Navnene er CSS-variabler, så temaet bestemmer fargen.
+pub const PALETTE: [&str; 6] = ["--obj-1", "--obj-2", "--obj-3", "--obj-4", "--obj-5", "--obj-6"];
+/// Fargen på rette linjer, sirkler og andre konstruerte streker.
+pub const INK: &str = "--geo-ink";
+/// Fargen på avhengige punkter.
+pub const DEPENDENT: &str = "--geo-dependent";
 
 /// Hvordan et objekt vises. Mål er i skjermpiksler.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Style {
-    pub color: Color,
+    /// CSS-farge, eller navnet på en CSS-variabel (`--obj-1`).
+    pub color: String,
     pub line_thickness: f32,
     pub point_size: f32,
     /// Dekkevne for fyll i mangekanter og vinkler, 0–1.
@@ -30,21 +24,27 @@ pub struct Style {
     pub label_visible: bool,
     /// Høyere lag tegnes øverst.
     pub layer: u8,
+    /// Verdien vises eksakt i stedet for som desimaltall.
+    pub exact: bool,
 }
 
 impl Style {
     /// Standardutseendet for en objekttype. `free` skiller dragbare punkter fra avhengige.
     pub fn for_kind(kind: ObjectKind, free: bool) -> Style {
         let color = match kind {
-            ObjectKind::Point if free => Color::rgb(36, 99, 235),
-            ObjectKind::Point => Color::rgb(82, 88, 102),
-            ObjectKind::Polygon => Color::rgb(194, 98, 24),
-            ObjectKind::Angle => Color::rgb(22, 128, 92),
-            ObjectKind::Vector => Color::rgb(126, 62, 168),
-            _ => Color::rgb(40, 44, 52),
+            ObjectKind::Point if free => PALETTE[4],
+            ObjectKind::Point => DEPENDENT,
+            ObjectKind::Polygon => PALETTE[1],
+            ObjectKind::Angle => PALETTE[0],
+            ObjectKind::Vector => PALETTE[2],
+            ObjectKind::Function
+            | ObjectKind::Equation
+            | ObjectKind::Inequality
+            | ObjectKind::Curve => PALETTE[0],
+            _ => INK,
         };
         Style {
-            color,
+            color: color.to_owned(),
             line_thickness: 2.0,
             point_size: 5.0,
             fill_opacity: match kind {
@@ -54,6 +54,7 @@ impl Style {
             visible: true,
             label_visible: matches!(kind, ObjectKind::Point | ObjectKind::Angle),
             layer: 0,
+            exact: false,
         }
     }
 }
@@ -82,6 +83,14 @@ impl SliderSpec {
             && self.step.is_finite()
             && self.min <= self.max
             && self.step >= 0.0
+    }
+
+    /// Utvid intervallet så `value` ligger innenfor.
+    pub(crate) fn include(&mut self, value: f64) {
+        if value.is_finite() {
+            self.min = self.min.min(value);
+            self.max = self.max.max(value);
+        }
     }
 
     /// Nærmeste lovlige verdi.

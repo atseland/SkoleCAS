@@ -5,8 +5,7 @@ use std::f64::consts::{FRAC_PI_2, PI};
 use common::*;
 use skolecas_expr::{Expr, parse};
 use skolecas_geo::{
-    Color, Construction, Definition as D, GeoError, GeoValue, ObjectId, ObjectKind, Shape,
-    SliderSpec,
+    Construction, Definition as D, GeoError, GeoValue, ObjectId, ObjectKind, Shape, SliderSpec,
 };
 
 /// Trekant ABC med A = (0,0), B = (4,0), C = (1,3).
@@ -537,7 +536,7 @@ fn styles_hit_test_and_primitives() {
     assert!(c.hit_test(9.0, 9.0, 0.1).is_empty());
 
     let mut style = c.get(seg).unwrap().style.clone();
-    style.color = Color::rgb(1, 2, 3);
+    style.color = "#010203".to_owned();
     style.layer = 3;
     style.label_visible = true;
     c.set_style(seg, style).unwrap();
@@ -553,7 +552,7 @@ fn styles_hit_test_and_primitives() {
     let top = prims.last().unwrap();
     assert!(matches!(top.shape, Shape::Segment { .. }));
     assert_eq!(top.label.as_ref().unwrap().anchor, pt(2.0, 0.0));
-    assert_eq!(top.style.color, Color::rgb(1, 2, 3));
+    assert_eq!(top.style.color, "#010203");
     c.undo();
     c.undo();
     assert!(c.get(line).unwrap().style.visible);

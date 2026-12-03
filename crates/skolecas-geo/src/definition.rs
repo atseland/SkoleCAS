@@ -20,7 +20,17 @@ pub enum ObjectKind {
     Vector,
     Number,
     Angle,
+    /// Funksjon av én eller flere variabler.
     Function,
+    /// Implisitt kurve gitt ved en likning i `x` og `y`. Lineære likninger er [`Self::Line`].
+    Equation,
+    /// Området gitt ved en ulikhet i `x` og `y`.
+    Inequality,
+    /// Parameterkurve.
+    Curve,
+    /// Liste av tall og punkter.
+    List,
+    Text,
 }
 
 impl ObjectKind {
@@ -46,7 +56,24 @@ impl ObjectKind {
 
     /// Kan speiles, roteres, parallellforskyves og skaleres.
     pub fn is_transformable(self) -> bool {
-        !matches!(self, ObjectKind::Number | ObjectKind::Angle | ObjectKind::Function)
+        self.is_intersectable()
+            || matches!(self, ObjectKind::Point | ObjectKind::Polygon | ObjectKind::Vector)
+    }
+
+    /// Kan være en graf `y = f(x)`. For funksjoner og likninger avgjør definisjonen det endelig.
+    pub fn may_be_graph(self) -> bool {
+        matches!(self, ObjectKind::Function | ObjectKind::Equation)
+    }
+
+    /// Tegnes ved sampling, ikke som en geometrisk form.
+    pub fn is_sampled(self) -> bool {
+        matches!(
+            self,
+            ObjectKind::Function
+                | ObjectKind::Equation
+                | ObjectKind::Inequality
+                | ObjectKind::Curve
+        )
     }
 
     /// Kan brukes direkte som tall i uttrykk.
@@ -68,6 +95,11 @@ impl fmt::Display for ObjectKind {
             ObjectKind::Number => "et tall",
             ObjectKind::Angle => "en vinkel",
             ObjectKind::Function => "en funksjon",
+            ObjectKind::Equation => "en likning",
+            ObjectKind::Inequality => "en ulikhet",
+            ObjectKind::Curve => "en parameterkurve",
+            ObjectKind::List => "en liste",
+            ObjectKind::Text => "en tekst",
         })
     }
 }
@@ -214,8 +246,41 @@ pub enum Definition {
     Slope {
         line: ObjectId,
     },
-    /// Fritt eller avhengig tall, avhengig punkt (`(x(A), 2)`) eller funksjon
-    /// (`Expr::Assign` med parametre).
+    /// Halveringslinje nr. `index` (0 eller 1) for vinklene mellom to rette linjer.
+    LineBisector {
+        a: ObjectId,
+        b: ObjectId,
+        index: usize,
+    },
+    /// Nullpunkt nr. `index` (sortert etter `x`) for grafen `object` i `[from, to]`.
+    Root {
+        object: ObjectId,
+        index: usize,
+        from: f64,
+        to: f64,
+    },
+    /// Ekstremalpunkt nr. `index` for grafen `object` i `[from, to]`.
+    Extremum {
+        object: ObjectId,
+        index: usize,
+        from: f64,
+        to: f64,
+    },
+    /// Skjæringen mellom grafen `object` og y-aksen.
+    YIntercept {
+        object: ObjectId,
+    },
+    /// Skjæringspunkt nr. `index` (sortert etter `x`) mellom grafen `a` og `b`, som er en graf,
+    /// en rett kurve eller en sirkel, i `[from, to]`.
+    GraphIntersection {
+        a: ObjectId,
+        b: ObjectId,
+        index: usize,
+        from: f64,
+        to: f64,
+    },
+    /// Tall, avhengig punkt (`(x(A), 2)`), funksjon (`Expr::Assign` med parametre), likning,
+    /// ulikhet, parameterkurve (`Kurve(…)`), liste eller tekst.
     Expression(Expr),
 }
 
@@ -225,7 +290,12 @@ impl Definition {
         use Definition::*;
         match self {
             FreePoint { .. } | Expression(_) => Vec::new(),
-            PointOnObject { object, .. } | Center { object } | Area { object } => vec![*object],
+            PointOnObject { object, .. }
+            | Center { object }
+            | Area { object }
+            | Root { object, .. }
+            | Extremum { object, .. }
+            | YIntercept { object } => vec![*object],
             PointAtDistance { from, .. } => vec![*from],
             Intersection { a, b, .. }
             | Midpoint { a, b }
@@ -233,6 +303,8 @@ impl Definition {
             | Segment { a, b }
             | PerpendicularBisector { a, b }
             | RegularPolygon { a, b, .. }
+            | LineBisector { a, b, .. }
+            | GraphIntersection { a, b, .. }
             | Distance { a, b } => vec![*a, *b],
             Ray { start, through } => vec![*start, *through],
             Vector { from, to } => vec![*from, *to],

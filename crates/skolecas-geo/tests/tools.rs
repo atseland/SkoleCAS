@@ -117,15 +117,17 @@ fn polygon_closes_on_first_point() {
     }
     assert_eq!(c.len(), 1);
     let ids = created(s.click_world(&mut c, pt(0.02, 0.02), TOL));
-    assert_eq!(ids.len(), 3);
+    // To nye punkter, mangekanten og de tre sidene.
+    assert_eq!(ids.len(), 6);
     let poly = ids[2];
+    assert_eq!(kinds(&c, &ids[3..]), [ObjectKind::Segment; 3]);
     assert!(c.get(poly).unwrap().parents().contains(&existing));
     let area = run(&mut c, Tool::Area, &[(3.0, 1.0)])[0];
     assert_near(number(&c, area), 6.0);
 
     // Eksisterende førstepunkt.
     let ids = run(&mut c, Tool::Polygon, &[(4.0, 0.0), (8.0, 0.0), (8.0, 8.0), (4.0, 0.0)]);
-    assert_eq!(ids.len(), 3);
+    assert_eq!(ids.len(), 6);
 }
 
 #[test]

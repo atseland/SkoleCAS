@@ -7,6 +7,7 @@ use skolecas_expr::{Expr, eval_f64};
 use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::geom::{self, Affine, Linear, Point2};
+use crate::graph;
 use crate::{AngleArc, AngleValue, Definition, GeoError, GeoValue, Line, ObjectId, ObjectKind};
 
 /// Statisk informasjon utledet av en definisjon.
@@ -14,7 +15,6 @@ pub(crate) struct Analysis {
     pub kind: ObjectKind,
     /// Alle objekter verdien avhenger av, uten duplikater.
     pub parents: Vec<ObjectId>,
-    pub compiled: Option<Expr>,
 }
 
 /// Sjekk at definisjonen viser til objekter av riktig type.
@@ -33,6 +33,21 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
     };
     let point = |id| need(id, |k| k == K::Point);
     let points = |ids: &[ObjectId]| ids.iter().try_for_each(|id| point(*id).map(drop));
+    let curve_graph = |id: ObjectId| -> Result<(), GeoError> {
+        let o = state.get(id)?;
+        if graph::is_graph(o) {
+            Ok(())
+        } else {
+            Err(GeoError::WrongType { name: o.name.clone(), found: o.kind })
+        }
+    };
+    let interval = |from: f64, to: f64| {
+        if from.is_finite() && to.is_finite() && from < to {
+            Ok(())
+        } else {
+            Err(GeoError::InvalidDefinition("intervallet må ha fra < til"))
+        }
+    };
     let finite = |values: &[f64]| {
         if values.iter().all(|v| v.is_finite()) {
             Ok(())
@@ -174,22 +189,44 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
             need(*line, K::has_direction)?;
             K::Number
         }
+        D::LineBisector { a, b, index } => {
+            if *index > 1 {
+                return Err(GeoError::InvalidDefinition("ugyldig nummer på halveringslinjen"));
+            }
+            need(*a, K::has_direction)?;
+            need(*b, K::has_direction)?;
+            K::Line
+        }
+        D::Root { object, from, to, .. } | D::Extremum { object, from, to, .. } => {
+            curve_graph(*object)?;
+            interval(*from, *to)?;
+            K::Point
+        }
+        D::YIntercept { object } => {
+            curve_graph(*object)?;
+            K::Point
+        }
+        D::GraphIntersection { a, b, from, to, .. } => {
+            curve_graph(*a)?;
+            if !state.get(*b).is_ok_and(graph::is_graph) {
+                need(*b, K::is_intersectable)?;
+            }
+            interval(*from, *to)?;
+            K::Point
+        }
         D::Expression(expr) => {
             let c = expression::check(state, expr)?;
-            return Ok(Analysis { kind: c.kind, parents: c.parents, compiled: Some(c.compiled) });
+            return Ok(Analysis { kind: c.kind, parents: c.parents });
         }
     };
 
     let mut parents = def.object_parents();
-    let mut compiled = None;
     if let Some(expr) = def.expr() {
-        let c = expression::check_numeric(state, expr)?;
-        parents.extend(c.parents);
-        compiled = Some(c.compiled);
+        parents.extend(expression::check_numeric(state, expr)?.parents);
     }
     parents.sort_unstable();
     parents.dedup();
-    Ok(Analysis { kind, parents, compiled })
+    Ok(Analysis { kind, parents })
 }
 
 /// Hvor mange skjæringspunkter to kurvetyper høyst kan ha.
@@ -306,9 +343,9 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
     let value = |id: &ObjectId| state.objects.get(id).map(|o| &o.value);
     let point = |id: &ObjectId| value(id)?.as_point();
     let linear = |id: &ObjectId| -> Option<Linear> { value(id)?.as_linear() };
-    let env = GeoEnv { state };
+    let env = GeoEnv::new(state);
     let number = || -> Option<f64> {
-        eval_f64(object.compiled.as_ref()?, &env).ok().filter(|v| v.is_finite())
+        eval_f64(object.definition.expr()?, &env).ok().filter(|v| v.is_finite())
     };
 
     Some(match &object.definition {
@@ -406,17 +443,78 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
         }
         D::Area { object } => GeoValue::Number(measure::area(value(object)?)?),
         D::Slope { line } => GeoValue::Number(measure::slope(value(line)?)?),
-        D::Expression(_) => match object.compiled.as_ref()? {
-            Expr::Assign { .. } => GeoValue::Function,
-            Expr::Tuple(items) => {
-                let coordinate = |i: usize| eval_f64(items.get(i)?, &env).ok();
-                GeoValue::Point(Point2::new(coordinate(0)?, coordinate(1)?))
-            }
-            _ if object.kind == ObjectKind::Angle => {
-                GeoValue::Angle(AngleValue { radians: number()?, arc: None })
-            }
-            _ => GeoValue::Number(number()?),
-        },
+        D::LineBisector { a, b, index } => {
+            let (p, q) = (linear(a)?, linear(b)?);
+            let (u, v) = (p.dir.unit()?, q.dir.unit()?);
+            let meet = geom::linear_linear(unbounded(p), unbounded(q))?;
+            let direction = if *index == 0 { u + v } else { u - v };
+            line(Line::new(meet, direction))?
+        }
+        D::Root { object, index, from, to } => {
+            GeoValue::Point(*graph::root_points(state, *object, *from, *to).get(*index)?)
+        }
+        D::Extremum { object, index, from, to } => {
+            GeoValue::Point(*graph::extremum_points(state, *object, *from, *to).get(*index)?)
+        }
+        D::YIntercept { object } => GeoValue::Point(graph::y_intercept(state, *object)?),
+        D::GraphIntersection { a, b, index, from, to } => {
+            GeoValue::Point(*graph::intersections(state, *a, *b, *from, *to).get(*index)?)
+        }
+        D::Expression(expr) => expression_value(object.kind, expr, &env)?,
+    })
+}
+
+fn unbounded(l: Linear) -> Linear {
+    Linear { min: f64::NEG_INFINITY, max: f64::INFINITY, ..l }
+}
+
+/// Linjen `lhs = rhs`, eller `None` når den degenererer (`0x = 1`).
+fn equation_line(lhs: &Expr, rhs: &Expr, env: &GeoEnv<'_>) -> Option<Line> {
+    let l = expression::linear_coefficients(lhs, env)?;
+    let r = expression::linear_coefficients(rhs, env)?;
+    let mut k = [l[0] - r[0], l[1] - r[1], l[2] - r[2]];
+    // Retningen peker mot høyre, og oppover for loddrette linjer.
+    if k[1] < 0.0 || (k[1] == 0.0 && k[0] > 0.0) {
+        k = k.map(|v| -v);
+    }
+    let [a, b, c] = k;
+    if !k.iter().all(|v| v.is_finite()) || (a == 0.0 && b == 0.0) {
+        return None;
+    }
+    let origin = if b != 0.0 { Point2::new(0.0, -c / b) } else { Point2::new(-c / a, 0.0) };
+    Line::new(origin, Point2::new(b, -a))
+}
+
+fn expression_value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<GeoValue> {
+    let eval = |e: &Expr| eval_f64(e, env).ok();
+    let pair = |items: &[Expr]| Some(Point2::new(eval(items.first()?)?, eval(items.get(1)?)?));
+    Some(match (kind, expr) {
+        (ObjectKind::Function, _) => GeoValue::Function,
+        (ObjectKind::Point, Expr::Tuple(items)) => GeoValue::Point(pair(items)?),
+        (ObjectKind::List, Expr::List(items)) => GeoValue::List(
+            items
+                .iter()
+                .map(|item| {
+                    let value = match item {
+                        Expr::Tuple(v) => pair(v).map(GeoValue::Point),
+                        other => eval(other).map(GeoValue::Number),
+                    };
+                    value.unwrap_or(GeoValue::Undefined).finite()
+                })
+                .collect(),
+        ),
+        (ObjectKind::Text, Expr::Text(text)) => GeoValue::Text(text.clone()),
+        (ObjectKind::Line, Expr::Equation { lhs, rhs }) => {
+            GeoValue::Line(equation_line(lhs, rhs, env)?)
+        }
+        (ObjectKind::Equation | ObjectKind::Inequality, _) => GeoValue::Implicit,
+        (ObjectKind::Curve, _) => {
+            let c = expression::curve_parts(expr)?;
+            let (from, to) = (eval(c.from)?, eval(c.to)?);
+            (from < to).then_some(GeoValue::Curve { from, to })?
+        }
+        (ObjectKind::Angle, _) => GeoValue::Angle(AngleValue { radians: eval(expr)?, arc: None }),
+        _ => GeoValue::Number(eval(expr)?),
     })
 }
 

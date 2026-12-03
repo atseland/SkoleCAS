@@ -1,0 +1,263 @@
+//! Grafer `y = f(x)`, kurver og områder: numerikken kommer fra `skolecas-num`.
+
+use skolecas_expr::{BinaryOp, BindVar, Env, Expr, eval_f64};
+use skolecas_num::{Viewport, extrema, implicit_curve, roots, sample_function, sample_parametric};
+
+use crate::construction::{GeoObject, State};
+use crate::expression::{self, GeoEnv};
+use crate::geom::{self, Linear, Point2};
+use crate::{Definition, GeoValue, ObjectId, ObjectKind};
+
+/// Rutebredden i piksler når implisitte kurver spores.
+const IMPLICIT_CELL_PX: f64 = 4.0;
+/// Prøver når avstanden til en parameterkurve anslås.
+const CURVE_PROBES: u32 = 800;
+
+/// Noe som gir `y` for hver `x`.
+enum Graph<'a> {
+    Body { body: &'a Expr, var: &'a str },
+    Straight { slope: f64, intercept: f64 },
+}
+
+impl Graph<'_> {
+    fn at(&self, env: &GeoEnv<'_>, x: f64) -> f64 {
+        match self {
+            Graph::Body { body, var } => {
+                eval_f64(body, &BindVar { name: var, value: x, parent: env }).unwrap_or(f64::NAN)
+            }
+            Graph::Straight { slope, intercept } => slope * x + intercept,
+        }
+    }
+}
+
+/// Uttrykket og variabelen bak en graf, uavhengig av gjeldende verdier.
+fn body(object: &GeoObject) -> Option<(&Expr, &str)> {
+    let expr = object.definition.expr()?;
+    match (object.kind, expr) {
+        (ObjectKind::Function, Expr::Assign { params: Some(params), value, .. }) => {
+            match params.as_slice() {
+                [var] => Some((&**value, var.as_str())),
+                _ => None,
+            }
+        }
+        (ObjectKind::Equation, _) => expression::explicit_graph(expr).map(|g| (g, "x")),
+        _ => None,
+    }
+}
+
+/// Kan objektet leses som en graf? Rette linjer regnes med; loddrette gir udefinerte punkter.
+pub(crate) fn is_graph(object: &GeoObject) -> bool {
+    object.kind == ObjectKind::Line || body(object).is_some()
+}
+
+fn graph(state: &State, id: ObjectId) -> Option<Graph<'_>> {
+    let object = state.objects.get(&id)?;
+    if !object.value.is_defined() {
+        return None;
+    }
+    if let GeoValue::Line(l) = &object.value {
+        return (l.b != 0.0).then(|| Graph::Straight { slope: -l.a / l.b, intercept: -l.c / l.b });
+    }
+    body(object).map(|(body, var)| Graph::Body { body, var })
+}
+
+/// En vilkårlig Rust-funksjon sett som et uttrykk, så numerikken kan brukes på den.
+struct Closure<'a>(&'a dyn Fn(f64) -> f64);
+
+impl Env for Closure<'_> {
+    fn var(&self, _name: &str) -> Option<f64> {
+        None
+    }
+
+    fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
+        match args {
+            [x] if name == PROBE => Some((self.0)(*x)),
+            _ => None,
+        }
+    }
+}
+
+const PROBE: &str = "__f";
+
+fn probe() -> Expr {
+    Expr::call(PROBE, vec![Expr::symbol("x")])
+}
+
+fn zeros(f: &dyn Fn(f64) -> f64, from: f64, to: f64) -> Vec<f64> {
+    roots(&probe(), "x", &Closure(f), from, to)
+}
+
+/// Nullpunktene til grafen i `[from, to]`.
+pub(crate) fn root_points(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
+    let Some(g) = graph(state, id) else { return Vec::new() };
+    let env = GeoEnv::new(state);
+    zeros(&|x| g.at(&env, x), from, to).into_iter().map(|x| Point2::new(x, 0.0)).collect()
+}
+
+/// Ekstremalpunktene til grafen i `[from, to]`.
+pub(crate) fn extremum_points(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
+    let Some(g) = graph(state, id) else { return Vec::new() };
+    let env = GeoEnv::new(state);
+    let f = |x: f64| g.at(&env, x);
+    extrema(&probe(), "x", &Closure(&f), from, to)
+        .into_iter()
+        .map(|(x, y, _)| Point2::new(x, y))
+        .collect()
+}
+
+/// Skjæringen med y-aksen.
+pub(crate) fn y_intercept(state: &State, id: ObjectId) -> Option<Point2> {
+    let y = graph(state, id)?.at(&GeoEnv::new(state), 0.0);
+    y.is_finite().then(|| Point2::new(0.0, y))
+}
+
+/// Skjæringspunktene mellom grafen `a` og `b` (graf, rett kurve eller sirkel) i `[from, to]`,
+/// sortert etter `x`.
+pub(crate) fn intersections(
+    state: &State,
+    a: ObjectId,
+    b: ObjectId,
+    from: f64,
+    to: f64,
+) -> Vec<Point2> {
+    let (Some(g), Some(other)) = (graph(state, a), state.objects.get(&b)) else {
+        return Vec::new();
+    };
+    let env = GeoEnv::new(state);
+    let f = |x: f64| g.at(&env, x);
+    let on_graph = |xs: Vec<f64>| {
+        xs.into_iter().map(|x| Point2::new(x, f(x))).filter(|p| p.is_finite()).collect::<Vec<_>>()
+    };
+    if let Some(l) = other.value.as_linear() {
+        return straight_intersections(&f, l, from, to);
+    }
+    if let Some((c, r)) = other.value.as_circle() {
+        let difference = |x: f64| (x - c.x).powi(2) + (f(x) - c.y).powi(2) - r * r;
+        return on_graph(zeros(&difference, from.max(c.x - r), to.min(c.x + r)));
+    }
+    let Some(h) = graph(state, b) else { return Vec::new() };
+    let second = GeoEnv::new(state);
+    on_graph(zeros(&|x| f(x) - h.at(&second, x), from, to))
+}
+
+fn straight_intersections(f: &dyn Fn(f64) -> f64, l: Linear, from: f64, to: f64) -> Vec<Point2> {
+    let Some(unit) = l.dir.unit() else { return Vec::new() };
+    let on_line = |p: &Point2| p.is_finite() && l.contains_param(l.project_unbounded(*p));
+    if unit.x.abs() <= geom::EPS {
+        let x = l.origin.x;
+        let p = Point2::new(x, f(x));
+        return Some(p).filter(|p| x >= from && x <= to && on_line(p)).into_iter().collect();
+    }
+    let n = unit.perp();
+    let signed = |x: f64| n.x * (x - l.origin.x) + n.y * (f(x) - l.origin.y);
+    zeros(&signed, from, to).into_iter().map(|x| Point2::new(x, f(x))).filter(on_line).collect()
+}
+
+/// Sammenligningene i en ulikhet, skrevet som randlikningene.
+fn borders(expr: &Expr, out: &mut Vec<Expr>) {
+    if let Expr::Relation { lhs, rhs, .. } = expr {
+        out.push(Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()));
+    } else {
+        for child in expr.children() {
+            borders(child, out);
+        }
+    }
+}
+
+/// Polylinjene som tegner et samplet objekt i utsnittet.
+pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f64, f64)>> {
+    let Some(object) = state.objects.get(&id).filter(|o| o.value.is_defined()) else {
+        return Vec::new();
+    };
+    let env = GeoEnv::new(state);
+    if let Some((body, var)) = body(object) {
+        let range = (view.ymin, view.ymax);
+        return sample_function(body, var, &env, view.xmin, view.xmax, view.px_width, range);
+    }
+    let Some(expr) = object.definition.expr() else { return Vec::new() };
+    let resolution = (view.px_width / IMPLICIT_CELL_PX).clamp(100.0, 400.0) as usize;
+    match (object.kind, &object.value) {
+        (ObjectKind::Equation, _) => implicit_curve(expr, &env, view, resolution),
+        (ObjectKind::Inequality, _) => {
+            let mut sides = Vec::new();
+            borders(expr, &mut sides);
+            sides.iter().flat_map(|s| implicit_curve(s, &env, view, resolution)).collect()
+        }
+        (ObjectKind::Curve, GeoValue::Curve { from, to }) => expression::curve_parts(expr)
+            .map_or_else(Vec::new, |c| {
+                sample_parametric(c.x, c.y, c.param, &env, (*from, *to), view)
+            }),
+        _ => Vec::new(),
+    }
+}
+
+/// Omtrentlig avstand fra `p` til et samplet objekt, når den er innenfor `tolerance`.
+pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -> Option<f64> {
+    let object = state.objects.get(&id).filter(|o| o.value.is_defined())?;
+    let env = GeoEnv::new(state);
+    let nearest = |points: &mut dyn Iterator<Item = Point2>| {
+        let mut last: Option<Point2> = None;
+        let mut best = f64::INFINITY;
+        for q in points {
+            if !q.is_finite() {
+                last = None;
+                continue;
+            }
+            let d = match last {
+                Some(from) => geom::segment(from, q).distance(p),
+                None => q.distance(p),
+            };
+            best = best.min(d);
+            last = Some(q);
+        }
+        (best <= tolerance).then_some(best)
+    };
+    if let Some((body, var)) = body(object) {
+        let g = Graph::Body { body, var };
+        return nearest(&mut (0..=32).map(|i| {
+            let x = p.x + tolerance * (f64::from(i) / 16.0 - 1.0);
+            Point2::new(x, g.at(&env, x))
+        }));
+    }
+    let expr = object.definition.expr()?;
+    match (object.kind, &object.value) {
+        (ObjectKind::Equation, _) => {
+            let Expr::Equation { lhs, rhs } = expr else { return None };
+            let difference = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+            let f = |x: f64, y: f64| {
+                let with_x = BindVar { name: "x", value: x, parent: &env };
+                let both = BindVar { name: "y", value: y, parent: &with_x };
+                eval_f64(&difference, &both).unwrap_or(f64::NAN)
+            };
+            // Første ordens anslag: |F| / |∇F|.
+            let h = tolerance * 1e-3;
+            let gradient = ((f(p.x + h, p.y) - f(p.x - h, p.y)) / (2.0 * h))
+                .hypot((f(p.x, p.y + h) - f(p.x, p.y - h)) / (2.0 * h));
+            let d = f(p.x, p.y).abs() / gradient;
+            (d <= tolerance).then_some(d)
+        }
+        (ObjectKind::Curve, GeoValue::Curve { from, to }) => {
+            let c = expression::curve_parts(expr)?;
+            nearest(&mut (0..=CURVE_PROBES).map(|i| {
+                let t = from + (to - from) * f64::from(i) / f64::from(CURVE_PROBES);
+                let at = BindVar { name: c.param, value: t, parent: &env };
+                let value = |e: &Expr| eval_f64(e, &at).unwrap_or(f64::NAN);
+                Point2::new(value(c.x), value(c.y))
+            }))
+        }
+        _ => None,
+    }
+}
+
+/// Definisjoner som gir et punkt på en graf, og nummeret de har.
+pub(crate) fn graph_point(
+    def: &Definition,
+) -> Option<(std::mem::Discriminant<Definition>, ObjectId)> {
+    match def {
+        Definition::Root { object, .. }
+        | Definition::Extremum { object, .. }
+        | Definition::YIntercept { object } => Some((std::mem::discriminant(def), *object)),
+        Definition::GraphIntersection { a, .. } => Some((std::mem::discriminant(def), *a)),
+        _ => None,
+    }
+}
