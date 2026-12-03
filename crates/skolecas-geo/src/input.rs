@@ -386,18 +386,6 @@ impl Construction {
         if let Some((kind, ids)) = command::graph_command(&self.state, call, args) {
             return Ok(Intent::Graph(kind, ids));
         }
-        // `Nullpunkt(f, 2)`: den ene løsningen med nummeret.
-        if let [rest @ .., number] = args.as_slice()
-            && let Some(index) = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)
-            && let Some((kind, ids)) = command::graph_command(&self.state, call, rest)
-        {
-            let (from, to) = DEFAULT_RANGE;
-            let mut found = graph::definitions(&self.state, kind, &ids, from, to);
-            return match index as usize <= found.len() {
-                true => Ok(Intent::Commands(vec![found.swap_remove(index as usize - 1)])),
-                false => Err(no_points()),
-            };
-        }
         // --- inline --- `Skjæring(f, y = 2)`.
         let found = match command::inline_graph_command(&self.state, call, args) {
             Some(Ok(found)) if found.is_empty() => return Err(no_points()),
@@ -406,6 +394,9 @@ impl Construction {
         };
         match found {
             Ok(definitions) => Ok(Intent::Commands(definitions)),
+            Err(e) if let Some(solution) = self.numbered_graph_solution(call, args) => solution
+                .map(|found| Intent::Commands(vec![found]))
+                .map_err(|none| none.unwrap_or(e)),
             // `Avstand(A, B)` og lignende er også funksjoner i uttrykk.
             Err(e) if expression::is_hook(call) => match expression::check(&self.state, value) {
                 Ok(_) => Ok(Intent::Value),
@@ -414,6 +405,24 @@ impl Construction {
             Err(_) if symbolic::takes_over(&self.state, call, args) => Ok(Intent::Value),
             Err(e) => Err(e),
         }
+    }
+
+    /// `Nullpunkt(f, 2)` og `Skjæring(f, g, 1)`: den ene løsningen med nummeret. `None` for andre
+    /// kall; feilen er `None` når grafene ikke har noe å gi.
+    fn numbered_graph_solution(
+        &self,
+        call: &str,
+        args: &[Expr],
+    ) -> Option<Result<Definition, Option<GeoError>>> {
+        let [rest @ .., number] = args else { return None };
+        let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
+        let (kind, ids) = command::graph_command(&self.state, call, rest)?;
+        let (from, to) = DEFAULT_RANGE;
+        let mut found = graph::definitions(&self.state, kind, &ids, from, to);
+        Some(match index <= found.len() {
+            true => Ok(found.swap_remove(index - 1)),
+            false => Err((!found.is_empty()).then(no_points)),
+        })
     }
 
     /// Lag objektene en kommando gir. Et skrevet navn går til det første; finnes det fra før,

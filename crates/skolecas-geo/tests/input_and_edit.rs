@@ -122,3 +122,15 @@ fn a_graph_command_redefines_an_existing_name_with_one_solution() {
     assert_eq!(input(&mut c, "N = Nullpunkt(h)"), Err(GeoError::NameInUse("N".to_owned())));
     assert_eq!(point(&c, "N"), (1.0, -1.0));
 }
+
+#[test]
+fn a_numbered_solution_that_does_not_apply_keeps_the_ordinary_explanation() {
+    let mut c = graphs();
+    input(&mut c, "c = Sirkel(A, 2)").unwrap();
+    let error = input(&mut c, "Q = Skjæring(f, A, 1)").expect_err("graf og punkt");
+    assert!(error.to_string().contains("skjære hverandre"), "{error}");
+    let error = input(&mut c, "Q = Nullpunkt(h, 3)").expect_err("bare to nullpunkter");
+    assert!(error.to_string().contains("fant ingen punkter"), "{error}");
+    let made = input(&mut c, "Q = Skjæring(k, c, 2)").unwrap();
+    assert!(matches!(c.get(made[0]).unwrap().definition, Definition::Intersection { .. }));
+}
