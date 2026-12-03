@@ -555,7 +555,9 @@ function visualTests() {
             assert.ok(ratio >= (more ? 7 : 4.5), `${name} mot ${back}: ${ratio.toFixed(2)}`);
           }
         }
-        // Aksenavnene i 3D skrives i aksens farge.
+        // Aksenavnene i 3D skrives i aksens farge; stilarket lastes sammen med 3D-visningen.
+        await t.app("3D");
+        await t.page.locator(".space canvas").waitFor();
         for (const [name, value] of Object.entries(await tokens(["axis-x", "axis-y", "axis-z"]))) {
           const ratio = contrast(value, found.surface);
           assert.ok(ratio >= 4.5, `${name}: ${ratio.toFixed(2)}`);
