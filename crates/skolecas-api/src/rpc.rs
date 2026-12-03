@@ -31,7 +31,9 @@ pub trait FileChooser {
 }
 
 /// Kommandoene som kan vise en filvelger og derfor må kjøres med [`call_file`].
-pub const FILE_COMMANDS: [&str; 12] = [
+pub const FILE_COMMANDS: [&str; 13] = [
+    // --- animation export ---
+    "anim_save",
     // --- custom tools ---
     "customtool_export",
     "customtool_import",
@@ -269,6 +271,8 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         // --- settings/export/exam ---
         c if crate::settings_rpc::handles(c) => crate::settings_rpc::call(host, c, args),
         // --- /settings/export/exam ---
+        // --- animation export ---
+        c if crate::animate::handles(c) => crate::animate::rpc(host, c, args),
         // --- custom tools ---
         c if crate::custom_tools::handles(c) => crate::custom_tools::rpc(host, c, args),
         // --- dynamics ---
@@ -345,6 +349,10 @@ pub fn call_file(
         return Err(crate::host::NO_OPENING.to_owned());
     }
     // --- /settings/export/exam ---
+    // --- animation export ---
+    if command == "anim_save" {
+        return crate::animate::save(host, chooser);
+    }
     // --- custom tools ---
     if crate::custom_tools::handles_file(command) {
         return crate::custom_tools::call_file(host, command, args, chooser);

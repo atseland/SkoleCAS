@@ -31,6 +31,9 @@ pub struct Host {
     // --- custom tools ---
     /// Appens verktøybibliotek.
     pub(crate) library: crate::custom_tools::Shelf,
+    // --- animation export ---
+    /// Eksporten som pågår.
+    pub(crate) animation: Option<crate::animate::Animation>,
 }
 
 impl Host {
@@ -69,6 +72,7 @@ impl Host {
             exam,
             perspectives,
             library,
+            animation: None,
         };
         host.sync_library();
         host

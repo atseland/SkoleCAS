@@ -15,6 +15,11 @@ mod calculator;
 mod custom_tools;
 pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolShelves};
 // --- /custom tools ---
+// --- animation export ---
+mod animate;
+mod raster;
+pub use animate::{Animatable, AnimationFormat, AnimationRequest, Progress as AnimationProgress};
+// --- /animation export ---
 // --- dynamics ---
 mod dynamics;
 mod perspectives;

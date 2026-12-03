@@ -48,6 +48,9 @@ mod vectors;
 // --- custom tools ---
 mod macros;
 // --- /custom tools ---
+// --- animation export ---
+mod motion;
+// --- /animation export ---
 mod input;
 mod inputs;
 // --- locus ---
@@ -115,6 +118,9 @@ pub use tools::{Click, Tool, ToolOutcome, ToolSession};
 // --- custom tools ---
 pub use macros::{CustomTool, CustomToolSession, ToolInput, ToolStep, ToolStyle};
 // --- /custom tools ---
+// --- animation export ---
+pub use motion::Motion;
+// --- /animation export ---
 pub use value::{AngleArc, AngleValue, GeoValue, Line};
 
 /// Identifikator for et objekt i konstruksjonen.

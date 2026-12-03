@@ -14,6 +14,13 @@ skolecas-geo.workspace = true
 skolecas-space.workspace = true
 skolecas-doc.workspace = true
 serde.workspace = true
+# --- animation export --- Faste versjoner, så bildene blir like på alle plattformer. `simd` er av
+# av samme grunn.
+tiny-skia = { version = "=0.12.0", default-features = false, features = ["std", "png-format"] }
+ttf-parser = { version = "=0.25.1", default-features = false, features = ["std"] }
+gif = { version = "=0.14.2", default-features = false, features = ["std", "color_quant"] }
+# Skriftene i eksporterte bilder, se docs/lisenser-skrifter.md.
+epaint_default_fonts = "=0.35.0"
 # Tallene i lagrede filer må leses tilbake bit for bit.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 thiserror.workspace = true
