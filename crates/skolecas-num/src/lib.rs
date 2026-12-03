@@ -5,6 +5,7 @@
 mod dist;
 mod func;
 mod implicit;
+pub mod linear;
 // --- ode ---
 mod ode;
 // --- /ode ---

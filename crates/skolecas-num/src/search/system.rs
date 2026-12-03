@@ -1,5 +1,7 @@
 //! Newtons metode for et kvadratisk likningssystem, fra et rutenett av startpunkter.
 
+use crate::linear::solve_dense;
+
 /// Startverdier for hver ukjent.
 const SEEDS: [f64; 6] = [0.5, -0.7, 2.1, -3.3, 7.9, -11.0];
 /// Flest løsninger som samles opp.
@@ -47,24 +49,4 @@ pub fn newton_system<E>(
     }
     found.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     Ok(found)
-}
-
-fn solve_dense(mut a: Vec<Vec<f64>>) -> Option<Vec<f64>> {
-    let n = a.len();
-    for col in 0..n {
-        let p = (col..n).max_by(|i, j| a[*i][col].abs().total_cmp(&a[*j][col].abs()))?;
-        if a[p][col].abs() < 1e-14 || !a[p][col].is_finite() {
-            return None;
-        }
-        a.swap(col, p);
-        for i in 0..n {
-            if i != col {
-                let f = a[i][col] / a[col][col];
-                for k in col..=n {
-                    a[i][k] -= f * a[col][k];
-                }
-            }
-        }
-    }
-    Some((0..n).map(|i| a[i][n] / a[i][i]).collect())
 }

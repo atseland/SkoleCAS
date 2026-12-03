@@ -9,6 +9,7 @@ use skolecas_expr::{BinaryOp, Expr, Number};
 use crate::arith;
 use crate::convert;
 use crate::error::{CasError, Result, unsupported};
+use crate::linear;
 use crate::mpoly::{self, MPoly};
 use crate::node::{self, Node};
 use crate::upoly::UPoly;
@@ -35,35 +36,6 @@ fn polynomial_node(p: &UPoly, var: &str) -> Node {
             })
             .collect(),
     )
-}
-
-/// Gauss-eliminasjon av et kvadratisk system med brøktall.
-fn solve_linear(mut rows: Vec<Vec<BigRational>>) -> Result<Vec<BigRational>> {
-    let n = rows.len();
-    for col in 0..n {
-        let Some(p) = (col..n).find(|i| !rows[*i][col].is_zero()) else {
-            return Err(CasError::CannotSolve);
-        };
-        rows.swap(col, p);
-        let inverse = rows[col][col].recip();
-        for value in &mut rows[col] {
-            *value = &*value * &inverse;
-        }
-        let pivot = rows[col].clone();
-        for (i, row) in rows.iter_mut().enumerate() {
-            if i == col || row[col].is_zero() {
-                continue;
-            }
-            if crate::budget::charge(4 * pivot.len() as u64) {
-                return Err(CasError::TooLarge);
-            }
-            let factor = row[col].clone();
-            for (value, p) in row.iter_mut().zip(&pivot) {
-                *value = &*value - &factor * p;
-            }
-        }
-    }
-    Ok(rows.into_iter().map(|r| r[n].clone()).collect())
 }
 
 fn power(p: &UPoly, k: u32) -> UPoly {
@@ -93,6 +65,54 @@ fn fraction(
     }
     let top = convert::to_expr(&polynomial_node(&top, var))?;
     Ok((negative && !leading, Expr::binary(BinaryOp::Div, top, bottom)))
+}
+
+/// Tellerne i oppspaltingen `rest/nevner = Σ teller_{f,k}/f^k`, der `rest` har lavere grad enn
+/// `nevner = enhet·Π f^m`. Én teller (av lavere grad enn `f`) for hver faktor og potens, i
+/// rekkefølgen faktorene står i, med `k` stigende. Brukes både av `Delbrøk` og av integrasjonen.
+pub(crate) fn split(
+    rest: &UPoly,
+    denominator: &UPoly,
+    factors: &[(UPoly, u32)],
+) -> Result<Vec<UPoly>> {
+    // Ukjente: koeffisientene i hver teller. Kolonnen er `x^t · nevner / f^k`.
+    let size = denominator.degree();
+    let mut columns = Vec::new();
+    for (f, m) in factors {
+        for k in 1..=*m {
+            let Some(cofactor) = denominator.exact_div(&power(f, k)) else {
+                return Err(CasError::CannotSolve);
+            };
+            for t in 0..f.degree() {
+                let mut shift = vec![BigRational::zero(); t + 1];
+                shift[t] = BigRational::one();
+                columns.push(cofactor.mul(&UPoly::new(shift)));
+            }
+        }
+    }
+    if columns.len() != size {
+        return Err(CasError::CannotSolve);
+    }
+    let rows = (0..size)
+        .map(|i| columns.iter().map(|c| c.coeff(i)).chain([rest.coeff(i)]).collect())
+        .collect();
+    let unknowns = linear::solve_square(rows)?.ok_or(CasError::CannotSolve)?;
+    // Kontroll: leddene skal gi resten eksakt.
+    let check = columns
+        .iter()
+        .zip(&unknowns)
+        .fold(UPoly::new(Vec::new()), |sum, (c, x)| sum.add(&c.scale(x)));
+    if check != *rest {
+        return Err(CasError::CannotSolve);
+    }
+    let mut next = unknowns.into_iter();
+    let mut out = Vec::new();
+    for (f, m) in factors {
+        for _ in 0..*m {
+            out.push(UPoly::new(next.by_ref().take(f.degree()).collect()));
+        }
+    }
+    Ok(out)
 }
 
 fn decompose(expr: &Expr, var: Option<&str>) -> Result<Expr> {
@@ -156,48 +176,15 @@ fn decompose(expr: &Expr, var: Option<&str>) -> Result<Expr> {
             key(b).cmp(&key(a)).then_with(|| a.0.cmp(&b.0))
         })
     });
-    // Ukjente: koeffisientene i hver teller. Kolonnen er `x^t · d / f^k`.
-    let size = d.degree();
-    let mut columns = Vec::new();
-    for (f, m) in &factors {
-        for k in 1..=*m {
-            let Some(cofactor) = d.exact_div(&power(f, k)) else {
-                return Err(CasError::CannotSolve);
-            };
-            for t in 0..f.degree() {
-                let mut shift = vec![BigRational::zero(); t + 1];
-                shift[t] = BigRational::one();
-                columns.push(cofactor.mul(&UPoly::new(shift)));
-            }
-        }
-    }
-    if columns.len() != size {
-        return Err(CasError::CannotSolve);
-    }
-    let rows = (0..size)
-        .map(|i| columns.iter().map(|c| c.coeff(i)).chain([rest.coeff(i)]).collect())
-        .collect();
-    let unknowns = solve_linear(rows)?;
-    // Kontroll: leddene skal gi resten eksakt.
-    let check = columns
-        .iter()
-        .zip(&unknowns)
-        .fold(UPoly::new(Vec::new()), |sum, (c, x)| sum.add(&c.scale(x)));
-    if check != rest {
-        return Err(CasError::CannotSolve);
-    }
+    let mut numerators = split(&rest, &d, &factors)?.into_iter();
     let mut out: Option<Expr> = if whole.is_zero() {
         None
     } else {
         Some(convert::to_expr(&polynomial_node(&whole, &var))?)
     };
-    let mut next = unknowns.into_iter();
     for (f, m) in &factors {
         for k in 1..=*m {
-            let numerator = UPoly::new(next.by_ref().take(f.degree()).collect());
-            if numerator.is_zero() {
-                continue;
-            }
+            let Some(numerator) = numerators.next().filter(|n| !n.is_zero()) else { continue };
             let (negative, term) = fraction(&numerator, f, k, &var, out.is_none())?;
             out = Some(match out {
                 None => term,

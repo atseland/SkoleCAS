@@ -15,6 +15,7 @@ use crate::condition::{self, Assumptions, Sign};
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::factor;
+use crate::linear;
 use crate::mpoly::{self, Gens, MPoly};
 use crate::node::{self, Cn, Node};
 use crate::numeric::{self, Fun};
@@ -1926,49 +1927,19 @@ fn linear_row(f: &Node, vars: &[String]) -> Result<Option<Vec<Node>>> {
     Ok(Some(row))
 }
 
-fn gauss(mut rows: Vec<Vec<Node>>, vars: &[String]) -> Result<Option<Vec<(String, Node)>>> {
+/// Løs et lineært system gitt som rader `koeffisienter, konstant` (`Σ aᵢxᵢ + c = 0`). `None`
+/// når det ikke har løsning.
+pub(crate) fn linear_system(
+    mut rows: Vec<Vec<Node>>,
+    vars: &[String],
+) -> Result<Option<Vec<(String, Node)>>> {
     let columns = vars.len();
-    let mut pivots = Vec::new();
-    let mut r = 0;
-    for col in 0..columns {
-        let candidates: Vec<usize> = (r..rows.len()).filter(|i| !rows[*i][col].is_zero()).collect();
-        let Some(p) = candidates
-            .iter()
-            .copied()
-            .find(|i| rows[*i][col].as_num().is_some())
-            .or_else(|| candidates.first().copied())
-        else {
-            continue;
-        };
-        rows.swap(r, p);
-        let inverse = node::pow(rows[r][col].clone(), node::n(-1));
-        for value in &mut rows[r] {
-            *value = simplify(&node::mul(vec![value.clone(), inverse.clone()]))?;
-        }
-        for i in 0..rows.len() {
-            if i == r || rows[i][col].is_zero() {
-                continue;
-            }
-            let factor = rows[i][col].clone();
-            for k in 0..=columns {
-                let value = node::sub(
-                    rows[i][k].clone(),
-                    node::mul(vec![factor.clone(), rows[r][k].clone()]),
-                );
-                rows[i][k] = simplify(&value)?;
-            }
-        }
-        pivots.push((r, col));
-        r += 1;
-        if r == rows.len() {
-            break;
-        }
-    }
-    if rows.iter().skip(r).any(|row| !simplify::is_zero(&row[columns])) {
+    let pivots = linear::reduce_symbolic(&mut rows, columns)?;
+    if rows.iter().skip(pivots.len()).any(|row| !simplify::is_zero(&row[columns])) {
         return Ok(None);
     }
     let mut out = Vec::new();
-    for (row, col) in pivots {
+    for (row, col) in pivots.into_iter().enumerate() {
         let mut terms = vec![node::neg(rows[row][columns].clone())];
         for k in col + 1..columns {
             if !rows[row][k].is_zero() {
@@ -2191,7 +2162,7 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
         }
     }
     let solutions: Vec<(Assignment, bool)> = if rows.len() == numerators.len() {
-        gauss(rows, &vars)?.map(|a| (a, true)).into_iter().collect()
+        linear_system(rows, &vars)?.map(|a| (a, true)).into_iter().collect()
     } else {
         substitution(numerators, &vars, true, 0)?
     };
