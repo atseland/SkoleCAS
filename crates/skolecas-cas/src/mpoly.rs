@@ -175,6 +175,13 @@ impl MPoly {
         if self.0.len().saturating_mul(o.0.len()) > MAX_TERMS * 20 {
             return Err(CasError::TooLarge);
         }
+        let words = |p: &MPoly| {
+            p.0.values().next().map_or(0, |k| k.numer().bits().max(k.denom().bits())) / 64 + 1
+        };
+        let work = (self.0.len() * o.0.len()) as u64;
+        if crate::budget::charge(work.saturating_mul(words(self) * words(o))) {
+            return Err(CasError::TooLarge);
+        }
         let mut out = MPoly::zero();
         for (a, x) in &self.0 {
             for (b, y) in &o.0 {
@@ -270,11 +277,15 @@ impl MPoly {
         let mut q = MPoly::zero();
         let mut steps = 0;
         while let Some((m, c)) = rest.leading() {
+            let size = c.numer().bits() / 64 + 1;
             let t = MPoly::term(mono_div(m, dm)?, c / dc);
             rest = rest.sub(&t.mul(d).ok()?);
             q = q.add(&t);
             steps += 1;
-            if steps > MAX_TERMS || rest.0.len() > MAX_TERMS {
+            if crate::budget::charge((rest.0.len() + d.0.len()) as u64 * size)
+                || steps > MAX_TERMS
+                || rest.0.len() > MAX_TERMS
+            {
                 return None;
             }
         }
@@ -294,6 +305,7 @@ impl MPoly {
     /// Del i tallinnhold (med fortegn) og et primitivt heltallspolynom med positiv ledende
     /// koeffisient.
     pub(crate) fn primitive(&self) -> (BigRational, Self) {
+        crate::budget::charge(self.0.len() as u64);
         if self.is_zero() {
             return (BigRational::zero(), MPoly::zero());
         }
@@ -356,6 +368,9 @@ impl MPoly {
 pub(crate) fn content(p: &MPoly, v: usize) -> MPoly {
     let mut g = MPoly::zero();
     for c in p.coeffs(v) {
+        if crate::budget::exhausted() {
+            return MPoly::one();
+        }
         if c.is_zero() {
             continue;
         }
@@ -378,7 +393,10 @@ fn pseudo_rem(a: &MPoly, b: &MPoly, v: usize) -> Option<MPoly> {
         let shift = if dr > db { MPoly::var(v, dr - db) } else { MPoly::one() };
         r = r.mul(&lb).ok()?.sub(&lr.mul(&shift).ok()?.mul(b).ok()?);
         steps += 1;
-        if steps > 500 || r.0.values().any(|c| c.numer().bits() > 20_000) {
+        if crate::budget::exhausted()
+            || steps > 500
+            || r.0.values().any(|c| c.numer().bits() > 20_000)
+        {
             return None;
         }
     }
@@ -387,6 +405,9 @@ fn pseudo_rem(a: &MPoly, b: &MPoly, v: usize) -> Option<MPoly> {
 
 /// Største felles divisor, normalisert til et primitivt polynom.
 pub(crate) fn gcd(a: &MPoly, b: &MPoly) -> MPoly {
+    if crate::budget::charge((a.0.len() + b.0.len()) as u64) {
+        return MPoly::one();
+    }
     if a.is_zero() {
         return b.primitive().1;
     }

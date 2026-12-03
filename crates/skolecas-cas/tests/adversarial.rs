@@ -1,0 +1,612 @@
+//! Motstandstester: hvert svar kontrolleres mot en uavhengig numerisk fasit.
+//! En ærlig feilmelding er lov; et galt svar er ikke det.
+
+mod corpus;
+mod oracle;
+
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use oracle::{Check, p};
+use skolecas_expr::{Expr, to_text};
+
+/// Resultatet av én oppgave: `Ok(None)` riktig, `Ok(Some(melding))` ærlig feil, `Err` galt.
+type Outcome = Result<Option<String>, String>;
+
+fn guarded(label: String, job: impl FnOnce() -> Outcome + Send + 'static) -> Outcome {
+    let (send, receive) = mpsc::channel();
+    std::thread::Builder::new()
+        .stack_size(2 << 20)
+        .spawn(move || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job))
+                .unwrap_or_else(|_| Err("panikk".into()));
+            let _ = send.send(result);
+        })
+        .expect("tråd");
+    receive
+        .recv_timeout(Duration::from_secs(20))
+        .unwrap_or_else(|_| Err(format!("henger: {label}")))
+}
+
+struct Report {
+    name: &'static str,
+    total: usize,
+    wrong: Vec<String>,
+    refused: Vec<String>,
+}
+
+impl Report {
+    fn new(name: &'static str) -> Self {
+        Report { name, total: 0, wrong: Vec::new(), refused: Vec::new() }
+    }
+
+    fn run(&mut self, label: &str, job: impl FnOnce() -> Outcome + Send + 'static) {
+        self.total += 1;
+        let start = Instant::now();
+        match guarded(label.to_owned(), job) {
+            Ok(None) => {}
+            Ok(Some(m)) => self.refused.push(format!("{label}: {m}")),
+            Err(m) => self.wrong.push(format!("{label}: {m}")),
+        }
+        if start.elapsed() > Duration::from_secs(3) {
+            eprintln!("TREG {label}: {:?}", start.elapsed());
+        }
+    }
+
+    fn finish(self) {
+        eprintln!(
+            "== {}: {} oppgaver, {} gale, {} avvist",
+            self.name,
+            self.total,
+            self.wrong.len(),
+            self.refused.len()
+        );
+        for r in &self.refused {
+            eprintln!("  avvist  {r}");
+        }
+        for w in &self.wrong {
+            eprintln!("  GALT    {w}");
+        }
+        assert!(self.wrong.is_empty(), "{} gale svar i {}", self.wrong.len(), self.name);
+    }
+}
+
+fn judged<T>(result: skolecas_cas::Result<T>, check: impl FnOnce(T) -> Check) -> Outcome {
+    match result {
+        Ok(v) => check(v).map(|()| None),
+        Err(e) => Ok(Some(e.to_string())),
+    }
+}
+
+fn vars_of(input: &Expr, prefer: &str) -> String {
+    let s = input.free_symbols();
+    if s.contains(prefer) || s.is_empty() {
+        prefer.to_owned()
+    } else {
+        s.into_iter().next().unwrap_or_default()
+    }
+}
+
+#[test]
+fn equations() {
+    let mut report = Report::new("likninger");
+    for s in corpus::EQUATIONS {
+        report.run(s, move || {
+            let e = p(s);
+            let var = vars_of(&e, "x");
+            judged(skolecas_cas::solve(&e, std::slice::from_ref(&var)), |sols| {
+                oracle::equation(&e, &var, &sols)
+            })
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn required_solutions() {
+    let mut report = Report::new("påkrevde løsninger");
+    for (s, want) in corpus::MUST_SOLVE {
+        report.run(s, move || {
+            let sols =
+                skolecas_cas::solve(&p(s), &["x".into()]).map_err(|e| format!("avvist: {e}"))?;
+            let mut got = Vec::new();
+            for sol in &sols {
+                let skolecas_cas::Solution::Values { values, .. } = sol else {
+                    return Err(format!("uventet svar {sol:?}"));
+                };
+                got.push(oracle::ev(&values[0].1, &oracle::Vals::default()));
+            }
+            got.sort_by(f64::total_cmp);
+            let ok = got.len() == want.len()
+                && got.iter().zip(want.iter()).all(|(a, b)| (a - b).abs() < 1e-8);
+            if ok { Ok(None) } else { Err(format!("fikk {got:?}, ventet {want:?}")) }
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn inequalities() {
+    let mut report = Report::new("ulikheter");
+    for s in corpus::INEQUALITIES {
+        report.run(s, move || {
+            let e = p(s);
+            judged(skolecas_cas::solve(&e, &["x".into()]), |sols| {
+                oracle::inequality(&e, "x", &sols)
+            })
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn systems() {
+    let mut report = Report::new("systemer");
+    for s in corpus::SYSTEMS {
+        report.run(s, move || {
+            let e = p(s);
+            let Expr::List(items) = &e else { return Err("ikke en liste".into()) };
+            judged(skolecas_cas::solve(&e, &[]), |sols| oracle::system(items, &sols))
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn derivatives() {
+    let mut report = Report::new("deriverte");
+    for s in corpus::DERIVATIVES {
+        report.run(s, move || {
+            let e = p(s);
+            judged(skolecas_cas::derivative(&e, "x", 1), |d| {
+                oracle::derivative(&e, "x", &d)?;
+                match skolecas_cas::derivative(&e, "x", 2) {
+                    Ok(second) => oracle::derivative(&d, "x", &second),
+                    Err(_) => Ok(()),
+                }
+            })
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn integrals() {
+    let mut report = Report::new("antideriverte");
+    for s in corpus::INTEGRALS {
+        report.run(s, move || {
+            let e = p(s);
+            judged(skolecas_cas::integrate(&e, "x"), |g| oracle::is_derivative(&g, &e, "x"))
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn definite_integrals() {
+    let mut report = Report::new("bestemte integraler");
+    for (f, a, b) in corpus::DEFINITE {
+        report.run(&format!("∫ {f} [{a}, {b}]"), move || {
+            let (e, a, b) = (p(f), p(a), p(b));
+            judged(skolecas_cas::integrate_definite(&e, "x", &a, &b), |v| {
+                oracle::definite(&e, "x", &a, &b, &v)
+            })
+        });
+    }
+    for (f, a, b) in corpus::DIVERGENT {
+        report.run(&format!("divergent ∫ {f} [{a}, {b}]"), move || {
+            judged(skolecas_cas::integrate_definite(&p(f), "x", &p(a), &p(b)), |v| {
+                let t = to_text(&v);
+                if t.contains('∞') || t.contains("inf") {
+                    Ok(())
+                } else {
+                    Err(format!("endelig svar {t}"))
+                }
+            })
+        });
+    }
+    for (f, a, b, want) in corpus::IMPROPER {
+        report.run(&format!("uegentlig ∫ {f} [{a}, {b}]"), move || {
+            judged(skolecas_cas::integrate_definite(&p(f), "x", &p(a), &p(b)), |v| {
+                let got = oracle::ev(&v, &oracle::Vals::default());
+                if (got - want).abs() < 1e-8 {
+                    Ok(())
+                } else {
+                    Err(format!("{} ≠ {want}", to_text(&v)))
+                }
+            })
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn limits() {
+    let mut report = Report::new("grenser");
+    for (f, at, want) in corpus::LIMITS {
+        report.run(&format!("lim {f}, x→{at}"), move || {
+            judged(skolecas_cas::limit(&p(f), "x", &p(at)), |v| {
+                let got = oracle::ev(&v, &oracle::Vals::default());
+                match want {
+                    Some(w) if w.is_infinite() && got == *w => Ok(()),
+                    Some(w) if (got - w).abs() <= 2e-5 * w.abs().max(1.0) => Ok(()),
+                    _ => Err(format!("svarte {}, fasit {want:?}", to_text(&v))),
+                }
+            })
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn transforms() {
+    type Op = fn(&Expr) -> skolecas_cas::Result<Expr>;
+    let operations: [(&str, Op); 3] = [
+        ("forenkle", skolecas_cas::simplify),
+        ("utvid", skolecas_cas::expand),
+        ("faktoriser", skolecas_cas::factor),
+    ];
+    let mut report = Report::new("omforminger");
+    for s in corpus::TRANSFORMS {
+        for (name, op) in operations {
+            report.run(&format!("{name}({s})"), move || {
+                let e = p(s);
+                judged(op(&e), |out| oracle::same_function(&e, &out))
+            });
+        }
+    }
+    report.finish();
+}
+
+/// Kommandoer med fasit: hvert tilfelle ga tidligere et galt eller ufullstendig svar.
+const REGRESSIONS: &[(&str, &str)] = &[
+    // Systemer med rot og absoluttverdi ga falske løsninger.
+    ("Løs({y = sqrt(x), y = x - 2})", "{{x = 4, y = 2}}"),
+    ("Løs({y = abs(x), y = 2x + 3})", "{{x = -1, y = 1}}"),
+    // Faktorisering viste sammensatte tall som primtall.
+    ("Faktoriser(1000003*1000033)", "1000003*1000033"),
+    ("Faktoriser(10002200057)", "100003*100019"),
+    // Trigonometriske likninger ga en avkortet liste som om den var komplett.
+    ("Løs(sin(x) + cos(x) = 1)", "{x = 2*π*n, x = 2*π*n + π/2}"),
+    ("Løs(sin(2x) = cos(x))", "{x = 2*π*n + π/6, x = π*n + π/2, x = 2*π*n + 5*π/6}"),
+    // Nøstede substitusjoner blandet variablene.
+    ("Integral(cos(sin(10x))*10cos(10x), x)", "sin(sin(10*x))"),
+    // Grenser: ∞^0, utenfor definisjonsmengden.
+    ("Grense(x^(1/x), inf)", "1"),
+    // Utslokning i desimaltall.
+    ("Numerisk(10000000 - 3*sqrt(11111111111111))", "0.00000005"),
+    // Knekkpunkter manglet.
+    ("Ekstremalpunkt(abs(x - 2))", "{(2, 0)}"),
+    ("Vendepunkt(cbrt(x))", "{(0, 0)}"),
+    // Røtter på kanten av definisjonsmengden manglet i intervallsøk.
+    ("Nullpunkt(sqrt(x) - x, -3.5, 7.25)", "{x = 0, x = 1}"),
+    ("Nullpunkt(x sqrt(4 - x^2), -3.5, 7.25)", "{x = -2, x = 0, x = 2}"),
+    ("NLøs(sqrt(x) = x)", "{x = 0, x = 1}"),
+    // Betingelser som forenklingen fjerner, og en dobbeltrot med full presisjon.
+    ("Nullpunkt(1/x^2 + 0 ln(x) - 5)", "{x = sqrt(5)/5}"),
+    ("Ekstremalpunkt(abs(x^2 + 4x + 4) - 5, -5.5, 6.25)", "{(-2, -5)}"),
+    ("Løs(e^(x^2 - 3x + 2) = abs(x - 1))", "{x = 2}"),
+    // Delvis utslokning: bare de pålitelige sifrene vises.
+    ("Numerisk(1 - cos(0.0001))", "0.000000005"),
+    // Smal topp i et bredt intervall ga 0.
+    ("Integral(e^(-x^2), 0, 10^9)", "0.886226925453"),
+];
+
+/// Kall som skal feile med melding i stedet for å svare galt.
+const MUST_REFUSE: &[&str] = &[
+    "Løs(x = sqrt(-4))",
+    "Løs((sqrt(ln(1/2)))^2 = ln(x + 5))",
+    "Løs((-2)^x = -9)",
+    "Løs(sqrt(x) = a)",
+    "Løs(abs(x) = a)",
+    "Løs(sqrt(x + a) = x)",
+    "Løs(sin(x)/x = 0)",
+    "Løs(sin(5x)/sin(x) = 0)",
+    "Løs(floor(x) > 2)",
+    "KLøs(e^x = -1)",
+    "NLøs(sin(x) = 0)",
+    "Nullpunkt(sin(x), 0, 100000)",
+    "Grense(sin(2 pi x), inf)",
+    "Grense(x sin(x), inf)",
+    "Grense(sqrt(x - 1), 0)",
+    "Grense(ln(x), -1)",
+    // Bare den ene siden går mot uendelig.
+    "Grense(1/abs(x) - 1/x, 0)",
+    "Integral((sqrt(x) x)^4, -2, 0)",
+    "Integral(e^(ln(x)), -1, 0)",
+    "Tangent(-1, ln(x))",
+    "Numerisk(1 - cos(10^(-9)))",
+    "Numerisk(10^400)",
+    "Numerisk(1/10^400)",
+    // Ressursvakter.
+    "Utvid((x + y + z + w)^100)",
+];
+
+fn command(text: &str) -> skolecas_cas::Result<Expr> {
+    match p(text) {
+        Expr::Call { name, args } => {
+            skolecas_cas::eval_command(&name, &args, skolecas_cas::Mode::Exact)
+        }
+        other => panic!("{text}: {other:?}"),
+    }
+}
+
+#[test]
+fn regressions() {
+    let mut report = Report::new("regresjoner");
+    for (input, want) in REGRESSIONS {
+        report.run(input, move || match command(input) {
+            Ok(got) if to_text(&got) == *want => Ok(None),
+            Ok(got) => Err(format!("fikk {}, ventet {want}", to_text(&got))),
+            Err(e) => Err(e.to_string()),
+        });
+    }
+    for input in MUST_REFUSE {
+        report.run(input, move || match command(input) {
+            Ok(got) => Err(format!("skulle gitt feilmelding, fikk {}", to_text(&got))),
+            Err(_) => Ok(None),
+        });
+    }
+    report.finish();
+}
+
+/// Utmultipliserte, dårlig kondisjonerte polynomer: flyttall alene ga helt gale røtter.
+#[test]
+fn ill_conditioned_polynomials() {
+    let mut report = Report::new("dårlig kondisjonerte polynomer");
+    let root = |a: f64, k: u32| a.powf(1.0 / f64::from(k));
+    let cases: [(&str, Vec<f64>); 5] = [
+        ("(x + 1)^14 - 2", vec![-1.0 - root(2.0, 14), root(2.0, 14) - 1.0]),
+        ("(x + 1)^30 - 2", vec![-1.0 - root(2.0, 30), root(2.0, 30) - 1.0]),
+        ("(x + 1)^50 - 3", vec![-1.0 - root(3.0, 50), root(3.0, 50) - 1.0]),
+        ("(x - 10)^9 - 1/1000", vec![10.0 + root(0.001, 9)]),
+        ("(x - 5)^12 - 1/10^9", vec![5.0 - root(1e-9, 12), 5.0 + root(1e-9, 12)]),
+    ];
+    for (inner, want) in cases {
+        for numeric in [false, true] {
+            let want = want.clone();
+            report.run(&format!("utvidet {inner}, numerisk: {numeric}"), move || {
+                let expanded = skolecas_cas::expand(&p(inner)).map_err(|e| e.to_string())?;
+                let equation = Expr::equation(expanded, Expr::int(0));
+                let result = if numeric {
+                    skolecas_cas::nsolve(&equation, &["x".into()])
+                } else {
+                    skolecas_cas::solve(&equation, &["x".into()])
+                };
+                judged(result, |sols| {
+                    let got: Vec<f64> = sols
+                        .iter()
+                        .map(|s| match s {
+                            skolecas_cas::Solution::Values { values, .. } => {
+                                oracle::ev(&values[0].1, &oracle::Vals::default())
+                            }
+                            _ => f64::NAN,
+                        })
+                        .collect();
+                    let ok = got.len() == want.len()
+                        && got.iter().zip(&want).all(|(a, b)| (a - b).abs() <= 1e-10 * b.abs());
+                    if ok { Ok(()) } else { Err(format!("fikk {got:?}, ventet {want:?}")) }
+                })
+            });
+        }
+    }
+    report.finish();
+}
+
+/// Antiderivert, ulikheter og røtter som tidligere var gale.
+#[test]
+fn regression_oracle() {
+    let mut report = Report::new("regresjoner mot fasit");
+    for s in ["cos(sin(10x))", "ln(ln(-x))", "ln(x/(x*x))", "ln(sin(x/2))", "(ln((1/2)/x))^4"] {
+        report.run(s, move || {
+            let e = p(s);
+            judged(skolecas_cas::integrate(&e, "x"), |g| oracle::is_derivative(&g, &e, "x"))
+        });
+    }
+    for s in [
+        "e^(ln(7/x)) <= -2",
+        "(sqrt(x + 7))^2 < 3",
+        "1/x + 0 ln(x) >= 5x + 3",
+        "(4x - 4)^2 + 3 ln(x) >= 1",
+        "ln(5 - x^2) + 2x^2 > 0",
+        "e^((x^2)^(1/3)) >= 5x + 1",
+        "asin(x) > 0",
+        "(x - 30)(x - 31)(x - 32)(x - 33)(x - 34) > 1",
+    ] {
+        report.run(s, move || {
+            let e = p(s);
+            judged(skolecas_cas::solve(&e, &["x".into()]), |v| oracle::inequality(&e, "x", &v))
+        });
+    }
+    for s in [
+        "ln(x) = 6x - 5",
+        "ln(x + abs(x)) = 5x - 4",
+        "ln(x) - 4 sqrt(x) = -6",
+        "ln((1/2 + x) cos(x)) + 6 abs(x) = 0",
+        "1/(x - 4) + 6 e^x = 0",
+        "1/(x^2 - 2x - 6) - 5 e^x = 0",
+        "sin(x)^2 = cos(x)",
+        "2cos(x)^2 + 3sin(x) = 3",
+        "sin(x) + sqrt(3) cos(x) = 1",
+        "3 sin(2x) + 4 cos(2x) = 2",
+        "cos(2x) + sin(x) = 0",
+        "ln(x) + ln(x - 2) = ln(a)",
+    ] {
+        report.run(s, move || {
+            let e = p(s);
+            judged(skolecas_cas::solve(&e, &["x".into()]), |v| oracle::equation(&e, "x", &v))
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn exactness_and_equality() {
+    let same = |a: &str, b: &str| skolecas_cas::is_equal(&p(a), &p(b)).unwrap();
+    assert!(!same("10^20", "10^20 + 1"));
+    assert!(!same("1/10^15", "0"));
+    assert!(!same("x + 1/10^20", "x"));
+    assert!(!same("x + 1/10^70", "x"));
+    assert!(!same("10^80", "10^80 + 1"));
+    assert!(!same("10^200", "10^200 + 1"));
+    assert!(!same("x + sqrt(2)/10^70", "x"));
+    assert!(same("sqrt(8) x", "2 sqrt(2) x"));
+    assert!(same("0.1 + 0.2", "3/10"));
+    assert!(same("(x + 1)^2", "x^2 + 2x + 1"));
+    assert!(same("ln(x^2)", "2 ln(abs(x))"));
+    // For store uttrykk til å utvides avgjøres likhet med eksakte stikkprøver.
+    assert!(same("(x + y + z)^40 (x + y - z)^40", "((x + y)^2 - z^2)^40"));
+    assert!(!same("(x + y + z)^40 (x + y - z)^40", "((x + y)^2 - z^2)^40 + 1"));
+    assert_eq!(to_text(&skolecas_cas::simplify(&p("0.1 + 0.2")).unwrap()), "3/10");
+}
+
+/// Fiendtlige inndata skal gi svar eller feilmelding, på en liten stakk og uten å henge.
+#[test]
+fn hostile_sizes() {
+    let jobs: [&str; 14] = [
+        "Forenkle(2^(10^9))",
+        "Forenkle(10^10^10)",
+        "Forenkle(((2^10000)^10000)^10000)",
+        "Utvid((x + 1)^100000)",
+        "Faktoriser(x^100000 - 1)",
+        "Faktoriser(10^60 + 1)",
+        "Løs(x^100000 = 1)",
+        "Løs((x + 1)^100 = 2)",
+        // Svaret eller en feilmelding, avhengig av hvor rask maskinen er.
+        "Forenkle(((x + y + z)^12 - 1)/((x - y + z)^11 + 2))",
+        "Løs(x^123456789012 = 2)",
+        "Deriver(x^x^x^x, x, 8)",
+        "Integral(x^100000 e^x, x)",
+        "Grense(x^100000/e^x, x, inf)",
+        "NLøs(sin(x^3) = 0, x, 0, 1000000)",
+    ];
+    let mut report = Report::new("ressursbruk");
+    for input in jobs {
+        report.run(input, move || match command(input) {
+            Ok(_) => Ok(None),
+            Err(e) => Ok(Some(e.to_string())),
+        });
+    }
+    // Lange summer og dype nøstinger fra tolken.
+    let long = vec!["x"; 480].join(" + x^2 + ");
+    let nested = format!("{}x{}", "sin(".repeat(45), ")".repeat(45));
+    for input in [long, nested] {
+        report.run("dypt uttrykk", move || {
+            let Ok(e) = skolecas_expr::parse(&input) else { return Ok(None) };
+            let _ = skolecas_cas::simplify(&e);
+            let _ = skolecas_cas::derivative(&e, "x", 1);
+            let _ = skolecas_cas::solve(&e, &["x".into()]);
+            Ok(None)
+        });
+    }
+    report.finish();
+}
+
+/// Trær dypere enn tolken lager avvises før de når de rekursive delene av motoren.
+#[test]
+fn too_deep_is_refused() {
+    let mut deep = Expr::symbol("x");
+    for _ in 0..5000 {
+        deep = Expr::call("sin", vec![deep]);
+    }
+    assert_eq!(skolecas_cas::simplify(&deep), Err(skolecas_cas::CasError::TooLarge));
+    assert!(skolecas_cas::solve(&deep, &[]).is_err());
+    assert!(skolecas_cas::derivative(&deep, "x", 1).is_err());
+    // Selve `Expr` frigjøres rekursivt.
+    std::mem::forget(deep);
+}
+
+/// Funksjonsdrøfting og numerisk løsning mot egen fasit.
+#[test]
+fn analysis() {
+    let mut report = Report::new("drøfting");
+    for s in corpus::FUNCTIONS {
+        report.run(&format!("Ekstremalpunkt({s})"), move || {
+            let e = p(s);
+            judged(skolecas_cas::extrema(&e, "x", None), |v| oracle::extrema(&e, &v, -40.0, 40.0))
+        });
+        report.run(&format!("Vendepunkt({s})"), move || {
+            let e = p(s);
+            judged(skolecas_cas::inflection_points(&e, "x", None), |v| {
+                oracle::inflections(&e, &v, -40.0, 40.0)
+            })
+        });
+        report.run(&format!("Nullpunkt({s})"), move || {
+            let e = p(s);
+            judged(skolecas_cas::roots(&e, "x", None), |v| oracle::zeros(&e, &v, -50.0, 50.0))
+        });
+        report.run(&format!("Nullpunkt({s}, -3.5, 7.25)"), move || {
+            let e = p(s);
+            judged(skolecas_cas::roots(&e, "x", Some((-3.5, 7.25))), |v| {
+                oracle::zeros(&e, &v, -3.5, 7.25)
+            })
+        });
+        report.run(&format!("Ekstremalpunkt({s}, -3.5, 7.25)"), move || {
+            let e = p(s);
+            judged(skolecas_cas::extrema(&e, "x", Some((-3.5, 7.25))), |v| {
+                oracle::extrema(&e, &v, -3.4, 7.2)
+            })
+        });
+        for at in ["-2", "0", "1/2", "3"] {
+            report.run(&format!("Tangent({s}, {at})"), move || {
+                let (e, a) = (p(s), p(at));
+                judged(skolecas_cas::tangent(&e, "x", &a), |line| {
+                    oracle::tangent(&e, oracle::ev(&a, &oracle::Vals::default()), &line)
+                })
+            });
+        }
+        report.run(&format!("NLøs({s} = 1)"), move || {
+            let e = p(&format!("{s} = 1"));
+            judged(skolecas_cas::nsolve(&e, &["x".into()]), |v| oracle::equation(&e, "x", &v))
+        });
+    }
+    for (s, a, b) in [
+        ("sin(x)", 0.0, 100.0),
+        ("sin(50x)", 0.0, 10.0),
+        ("sin(x)", 0.0, 1e5),
+        ("cos(20x) - x/50", -40.0, 40.0),
+    ] {
+        report.run(&format!("Nullpunkt({s}, {a}, {b})"), move || {
+            let e = p(s);
+            judged(skolecas_cas::roots(&e, "x", Some((a, b))), |v| {
+                oracle::zeros(&e, &v, a, b.min(200.0))
+            })
+        });
+    }
+    for (s, a, b) in [("sin(x)", 0.0, 20.0), ("sin(50x)", 0.0, 4.0)] {
+        report.run(&format!("Ekstremalpunkt({s}, {a}, {b})"), move || {
+            let e = p(s);
+            judged(skolecas_cas::extrema(&e, "x", Some((a, b))), |v| {
+                oracle::extrema(&e, &v, a + 0.05, b - 0.05)
+            })
+        });
+    }
+    report.finish();
+}
+
+/// Trær tett oppunder dybdegrensen regnes på en egen stakk og må ikke sprenge kallerens.
+#[test]
+fn near_the_depth_limit() {
+    type Wrap = fn(Expr) -> Expr;
+    let shapes: [Wrap; 4] = [
+        |e| Expr::call("sin", vec![e]),
+        |e| Expr::unary(skolecas_expr::UnaryOp::Neg, e),
+        |e| Expr::binary(skolecas_expr::BinaryOp::Add, e, Expr::symbol("x")),
+        |e| Expr::binary(skolecas_expr::BinaryOp::Pow, e, Expr::int(2)),
+    ];
+    for wrap in shapes {
+        let deep = (0..595).fold(Expr::symbol("x"), |e, _| wrap(e));
+        std::thread::scope(|s| {
+            std::thread::Builder::new()
+                .stack_size(2 << 20)
+                .spawn_scoped(s, || {
+                    let _ = skolecas_cas::simplify(&deep);
+                    let _ = skolecas_cas::derivative(&deep, "x", 1);
+                })
+                .expect("tråd")
+                .join()
+                .expect("ingen panikk");
+        });
+        std::mem::forget(deep);
+    }
+}

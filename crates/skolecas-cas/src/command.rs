@@ -139,13 +139,16 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
     let Some((command, usage)) = lookup(name) else {
         return Err(CasError::UnknownCommand(name.to_owned()));
     };
-    let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
-    let wrong = || CasError::Arguments { command: name.to_owned(), usage };
-    let result = run(command, &args, mode, &wrong)?;
-    match mode {
-        Mode::Exact => Ok(result),
-        Mode::Numeric { digits } => crate::numeric::approximate(&result, digits),
-    }
+    let inputs: Vec<&Expr> = args.iter().collect();
+    crate::budget::run(&inputs, || {
+        let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
+        let wrong = || CasError::Arguments { command: name.to_owned(), usage };
+        let result = run(command, &args, mode, &wrong)?;
+        match mode {
+            Mode::Exact => Ok(result),
+            Mode::Numeric { digits } => crate::numeric::approximate(&result, digits),
+        }
+    })
 }
 
 fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError) -> Result<Expr> {

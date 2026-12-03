@@ -475,9 +475,9 @@ fn subtle_cases() {
         ("Forenkle((sqrt(2) + sqrt(3))^2 - 5 - 2sqrt(6))", "0"),
         ("Faktoriser(sqrt(2)*x + sqrt(2))", "sqrt(2)*(x + 1)"),
     ]);
-    // En periodisk familie med unntak (x = 0) gis numerisk, ikke som tom mengde.
-    let found = run("Løs(sin(x)/x = 0)").unwrap();
-    assert!(found.contains("x = -3.14159265359, x = 3.14159265359"), "{found}");
+    // En periodisk familie med unntak (x = 0) har uendelig mange løsninger: verken tom mengde
+    // eller en avkortet liste er et riktig svar.
+    assert!(run("Løs(sin(x)/x = 0)").is_err(), "{:?}", run("Løs(sin(x)/x = 0)"));
     for input in ["Løs(sin(x) + x/100 > 0)", "Grense(floor(x), 2)", "Grense(sign(x), 0)"] {
         assert!(run(input).is_err(), "{input}: {:?}", run(input));
     }
