@@ -461,10 +461,10 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
             GeoValue::Point(*graph::intersections(state, *a, *b, *from, *to).get(*index)?)
         }
         // --- 3d ---
-        D::Expression(expr) if object.kind.is_space() => {
-            GeoValue::Space(crate::space::evaluate(state, object.kind, expr)?)
+        D::Expression(_) if object.kind.is_space() => {
+            GeoValue::Space(crate::space::evaluate(state, object.kind, object.effective_expr()?)?)
         }
-        D::Expression(expr) => expression_value(object.kind, expr, &env)?,
+        D::Expression(_) => expression_value(object.kind, object.effective_expr()?, &env)?,
     })
 }
 
@@ -501,6 +501,8 @@ fn expression_value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
                 .map(|item| {
                     let value = match item {
                         Expr::Tuple(v) => pair(v).map(GeoValue::Point),
+                        // Løsninger `x = …` fra den symbolske motoren.
+                        Expr::Equation { rhs, .. } => eval(rhs).map(GeoValue::Number),
                         other => eval(other).map(GeoValue::Number),
                     };
                     value.unwrap_or(GeoValue::Undefined).finite()

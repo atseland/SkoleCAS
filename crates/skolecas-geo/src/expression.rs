@@ -13,6 +13,10 @@ use skolecas_expr::{
 
 use crate::compute::measure;
 use crate::construction::State;
+use crate::symbolic::{self, StateLookup};
+// --- probability ---
+use crate::distributions;
+// --- /probability ---
 use crate::{GeoError, GeoValue, ObjectId, ObjectKind};
 
 /// Koordinatnavnene; de er bundet i likninger og ulikheter og blir aldri glidere.
@@ -248,6 +252,9 @@ fn invalid(message: &str) -> GeoError {
 
 /// Valider et frittstående uttrykk (et objekts definisjon).
 pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
+    if symbolic::contains(expr, &StateLookup(state)) {
+        return symbolic::check(state, expr);
+    }
     // --- 3d ---
     if let Some(checked) = crate::space::check(state, expr) {
         return checked;
@@ -340,7 +347,8 @@ pub(crate) fn walk(
             walk(state, rhs, bound, parents)?;
         }
         Expr::Symbol(name) => {
-            if !bound.contains(name) {
+            // En celle i regnearket er ingen forelder; se [`crate::sheet`].
+            if !bound.contains(name) && !crate::sheet::refers_to_cell(state, name) {
                 let object = state.by_name(name)?;
                 if !object.kind.is_numeric() {
                     return Err(GeoError::WrongType { name: name.clone(), found: object.kind });
@@ -373,6 +381,22 @@ pub(crate) fn walk(
                 }
                 return Ok(());
             }
+            // --- probability ---
+            if state.by_name(name).is_err() && distributions::is_call(name, args.len()) {
+                for (position, arg) in args.iter().enumerate() {
+                    // `sann` på plassen til `kumulativ` er ikke et objektnavn.
+                    let flag = distributions::flag_argument(name, position, arg)
+                        .is_some_and(|word| state.by_name(word).is_err());
+                    if !flag {
+                        walk(state, arg, bound, parents)?;
+                    }
+                }
+                return Ok(());
+            }
+            if state.by_name(name).is_err() && skolecas_num::distribution_command(name).is_some() {
+                return Err(GeoError::Arity(name.clone()));
+            }
+            // --- /probability ---
             if !is_builtin_function(name) {
                 let object =
                     state.by_name(name).map_err(|_| GeoError::UnknownFunction(name.clone()))?;
@@ -417,6 +441,12 @@ pub(crate) fn free_names(expr: &Expr) -> BTreeSet<String> {
     for coordinate in COORDINATES {
         names.remove(coordinate);
     }
+    // --- probability ---
+    // `sann` og `usann` skal aldri bli glidere.
+    distributions::flag_names().for_each(|flag| {
+        names.remove(flag);
+    });
+    // --- /probability ---
     names
 }
 
@@ -425,6 +455,9 @@ pub(crate) fn called_names(expr: &Expr, out: &mut BTreeSet<String>) {
     if let Expr::Call { name, .. } = expr
         && !is_builtin_function(name)
         && !is_hook(name)
+        // --- probability ---
+        && skolecas_num::distribution_command(name).is_none()
+    // --- /probability ---
     {
         out.insert(name.clone());
     }
@@ -446,6 +479,10 @@ pub(crate) fn rename_references(
         return done;
     }
     match expr {
+        // `f'` følger funksjonen `f`.
+        Expr::Symbol(s) if s.trim_end_matches('\'') == old && s != old && !is_bound(old) => {
+            *s = format!("{new}{}", &s[old.len()..]);
+        }
         Expr::Symbol(s) if s == old && !is_bound(old) => {
             if is_bound(new) {
                 return Err(GeoError::NameCaptured(new.to_owned()));
@@ -466,8 +503,8 @@ pub(crate) fn rename_references(
             }
         }
         Expr::Call { name, args } => {
-            if name == old {
-                *name = new.to_owned();
+            if name.trim_end_matches('\'') == old {
+                *name = format!("{new}{}", &name[old.len()..]);
             }
             for a in args {
                 rename_references(a, old, new, bound)?;
@@ -510,8 +547,7 @@ impl<'a> GeoEnv<'a> {
     /// Verdien av et funksjonsobjekt. `None` hvis det ikke er en funksjon av så mange variabler.
     pub(crate) fn function(&self, id: ObjectId, args: &[f64]) -> Option<f64> {
         let object = self.state.objects.get(&id)?;
-        let Some(Expr::Assign { params: Some(params), value, .. }) = object.definition.expr()
-        else {
+        let Some(Expr::Assign { params: Some(params), value, .. }) = object.effective_expr() else {
             return None;
         };
         if params.len() != args.len() {
@@ -536,12 +572,19 @@ impl<'a> GeoEnv<'a> {
 
 impl Env for GeoEnv<'_> {
     fn var(&self, name: &str) -> Option<f64> {
-        let object = self.state.by_name(name).ok()?;
+        let Ok(object) = self.state.by_name(name) else {
+            // --- probability ---
+            let flag = distributions::flag_value(name);
+            // --- sheet ---
+            return flag.or_else(|| crate::sheet::cell_value(self.state, name));
+        };
         object.kind.is_numeric().then(|| object.value.as_number().unwrap_or(f64::NAN))
     }
 
     fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
-        let object = self.state.by_name(name).ok()?;
+        // --- probability ---
+        let Ok(object) = self.state.by_name(name) else { return distributions::call(name, args) };
+        // --- /probability ---
         self.function(object.id, args)
     }
 

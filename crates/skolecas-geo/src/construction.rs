@@ -10,6 +10,8 @@ use crate::compute::{self, analyze};
 use crate::expression::{self, CURVE, GeoEnv};
 use crate::graph;
 use crate::naming::{auto_name, is_valid_name};
+use crate::sheet::{self, SheetData};
+use crate::symbolic;
 use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, SliderSpec, Style};
 
 /// Hvor mange angresteg som tas vare på.
@@ -28,12 +30,28 @@ pub struct GeoObject {
     pub auxiliary: bool,
     pub slider: Option<SliderSpec>,
     pub(crate) parents: Vec<ObjectId>,
+    /// Svaret fra den symbolske motoren, for definisjoner med CAS-kommandoer.
+    pub(crate) derived: Option<Result<Expr, String>>,
 }
 
 impl GeoObject {
     /// Objektene verdien avhenger av direkte.
     pub fn parents(&self) -> &[ObjectId] {
         &self.parents
+    }
+
+    /// Uttrykket verdien regnes ut fra: svaret fra den symbolske motoren når definisjonen har
+    /// CAS-kommandoer, ellers uttrykket i definisjonen. `None` når kommandoen ikke ga noe svar.
+    pub fn effective_expr(&self) -> Option<&Expr> {
+        match &self.derived {
+            Some(result) => result.as_ref().ok(),
+            None => self.definition.expr(),
+        }
+    }
+
+    /// Svaret fra den symbolske motoren, eller meldingen om hvorfor det mangler.
+    pub fn symbolic_result(&self) -> Option<Result<&Expr, &str>> {
+        self.derived.as_ref().map(|r| r.as_ref().map_err(String::as_str))
     }
 
     /// Kan flyttes med [`Construction::drag_point`].
@@ -61,6 +79,11 @@ pub(crate) struct State {
     pub objects: BTreeMap<ObjectId, GeoObject>,
     pub(crate) names: BTreeMap<String, ObjectId>,
     pub(crate) rows: Vec<TextRow>,
+    /// Regnearket; se [`crate::sheet`].
+    pub(crate) sheet: SheetData,
+    // --- probability ---
+    pub(crate) panels: BTreeMap<String, String>,
+    // --- /probability ---
 }
 
 impl State {
@@ -90,7 +113,7 @@ impl State {
     }
 
     /// `roots` og alt som avhenger av dem.
-    fn closure(&self, roots: &[ObjectId]) -> BTreeSet<ObjectId> {
+    pub(crate) fn closure(&self, roots: &[ObjectId]) -> BTreeSet<ObjectId> {
         let children = self.children();
         let mut seen = BTreeSet::new();
         let mut stack = roots.to_vec();
@@ -125,11 +148,17 @@ impl State {
         order
     }
 
-    fn ordered(&self, set: &BTreeSet<ObjectId>) -> Vec<ObjectId> {
+    pub(crate) fn ordered(&self, set: &BTreeSet<ObjectId>) -> Vec<ObjectId> {
         self.topological_order().into_iter().filter(|id| set.contains(id)).collect()
     }
 
     pub(crate) fn refresh(&mut self, id: ObjectId) {
+        if let Some(object) = self.objects.get(&id) {
+            let derived = symbolic::derive(self, &object.definition);
+            if let Some(object) = self.objects.get_mut(&id) {
+                object.derived = derived;
+            }
+        }
         if let Some(object) = self.objects.get(&id) {
             let value = compute::evaluate(self, object);
             if let Some(object) = self.objects.get_mut(&id) {
@@ -146,7 +175,7 @@ impl State {
     }
 
     /// Valider definisjonen til `id` på nytt (etter at navn eller typer er endret).
-    fn reanalyze(&mut self, id: ObjectId) -> Result<(), GeoError> {
+    pub(crate) fn reanalyze(&mut self, id: ObjectId) -> Result<(), GeoError> {
         let analysis = analyze(self, &self.get(id)?.definition)?;
         let object = self.get_mut(id)?;
         object.kind = analysis.kind;
@@ -332,6 +361,7 @@ impl Construction {
         if let Some(name) = command_head(text) {
             ctx.define_variable(name);
         }
+        sheet::define_cells(&mut ctx, text);
         parse_with(text, &ctx)
     }
 
@@ -366,6 +396,11 @@ impl Construction {
         match f(&mut self.state) {
             Ok(v) => {
                 if before.state != self.state {
+                    // Celler og objekter som viser til hverandre holdes i takt.
+                    if let Err(e) = sheet::settle(&before.state, &mut self.state) {
+                        self.state = before.state;
+                        return Err(e);
+                    }
                     self.last_revision += 1;
                     self.revision = self.last_revision;
                     if self.groups.is_empty() {
@@ -534,6 +569,7 @@ impl Construction {
                 auxiliary: false,
                 slider: None,
                 parents: analysis.parents,
+                derived: None,
             };
             state.names.insert(name, id);
             state.objects.insert(id, object);
@@ -852,11 +888,8 @@ fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), Geo
 pub(crate) fn free_number(state: &State, id: ObjectId) -> Result<&GeoObject, GeoError> {
     let o = state.get(id)?;
     let number = matches!(o.kind, ObjectKind::Number | ObjectKind::Angle);
-    if number && o.parents.is_empty() && matches!(o.definition, Definition::Expression(_)) {
-        Ok(o)
-    } else {
-        Err(GeoError::NotFreeNumber)
-    }
+    let written = matches!(o.definition, Definition::Expression(_)) && o.derived.is_none();
+    if number && o.parents.is_empty() && written { Ok(o) } else { Err(GeoError::NotFreeNumber) }
 }
 
 fn assign_number(state: &mut State, id: ObjectId, value: f64) -> Result<(), GeoError> {
@@ -913,6 +946,10 @@ pub(crate) fn parse_context<'a>(
     objects: impl IntoIterator<Item = (&'a str, ObjectKind)>,
 ) -> ParseContext {
     let mut ctx = ParseContext::new();
+    // --- probability ---
+    crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
+    skolecas_num::distribution_command_names().for_each(|name| ctx.define_function(name));
+    // --- /probability ---
     // `x` og `y` utelates: `x(A)` blir et kall når `A` er et punkt, ellers multiplikasjon.
     let hooks = expression::hook_names().filter(|n| !expression::COORDINATES.contains(n));
     for name in hooks.chain(command_names()).chain(CURVE) {
@@ -936,6 +973,9 @@ fn command_head(text: &str) -> Option<&str> {
     let name = name.trim();
     let (call, _) = rest.trim_start().split_once('(')?;
     let call = call.trim_end();
-    let is_call = command_names().chain(CURVE).any(|c| c == call);
+    let is_call = command_names().chain(CURVE).any(|c| c == call) || skolecas_cas::is_command(call);
+    // --- probability ---
+    let is_call = is_call || skolecas_num::distribution_command(call).is_some();
+    // --- /probability ---
     (is_call && is_valid_name(name)).then_some(name)
 }

@@ -68,10 +68,9 @@ export const PRESETS: Record<AppId, Preset> = {
     panels: ["cas", "graphics"],
     tools: [MOVE, { title: "group.symbolic", tools: ["substitute"] }],
   },
-  probability: {
-    panels: ["algebra", "probability"],
-    tools: [{ title: "group.distributions", tools: ["normal", "binomial"] }],
-  },
+  // --- probability ---
+  probability: { panels: ["probability"], tools: [] },
+  // --- /probability ---
   calculator: { panels: ["calculator"], tools: [] },
 };
 
@@ -87,7 +86,8 @@ export const [weights, setWeights] = createSignal<Partial<Record<PanelId, number
 export const panels = () => layouts()[app()];
 
 export const weight = (panel: PanelId) =>
-  weights()[panel] ?? (SIDE_PANELS.includes(panel) ? 1 : 2.2);
+  // --- sheet --- (regnearket trenger mer plass enn de andre sidepanelene)
+  weights()[panel] ?? (panel === "sheet" ? 2 : SIDE_PANELS.includes(panel) ? 1 : 2.2);
 
 export function setApp(next: AppId) {
   setAppSignal(next);

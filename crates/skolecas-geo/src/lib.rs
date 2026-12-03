@@ -32,11 +32,18 @@ mod input;
 mod naming;
 mod primitives;
 mod record;
+// --- sheet ---
+mod sheet;
 // --- 3d ---
 mod space;
 mod style;
+pub mod symbolic;
 mod tools;
 mod value;
+// --- probability ---
+mod distributions;
+mod panel;
+// --- /probability ---
 
 use serde::{Deserialize, Serialize};
 
@@ -48,7 +55,10 @@ pub use geom::{Point2, Vec2};
 pub use input::Suggestion;
 pub use primitives::{GeoPrimitive, Label, Shape};
 pub use record::{LoadError, Record};
+// --- sheet ---
+pub use sheet::SheetCell;
 pub use skolecas_num::Viewport;
+pub use skolecas_sheet as spreadsheet;
 // --- 3d ---
 pub use space::{Solid, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue};
 pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};

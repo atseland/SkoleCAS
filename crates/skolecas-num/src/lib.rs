@@ -30,6 +30,17 @@ pub use stats::{
 };
 pub use viewport::Viewport;
 
+// --- probability ---
+mod commands;
+mod inference;
+
+pub use commands::{DistributionCommand, distribution_command, distribution_command_names};
+pub use inference::{
+    Alternative, ChiTest, Test, chi_squared_fit, chi_squared_independence, proportion_test, t_test,
+    welch_test, z_test,
+};
+// --- /probability ---
+
 /// `n` jevnt fordelte verdier fra og med `start` til og med `end`.
 pub fn linspace(start: f64, end: f64, n: usize) -> Vec<f64> {
     match n {

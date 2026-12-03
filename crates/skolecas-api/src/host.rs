@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use skolecas_doc::{Document, FILE_EXTENSION, RecentFiles};
 
-use crate::{RecentDto, Session};
+use crate::{Engines, RecentDto, Session};
 
 /// En økt med appens datamappe. Uten datamappe huskes ingenting mellom kjøringene.
 pub struct Host {
@@ -33,7 +33,7 @@ impl Host {
             }
         });
         Host {
-            session: Session::new(),
+            session: Session::with_engines(Engines::symbolic()),
             dir,
             recent,
             recovery,
