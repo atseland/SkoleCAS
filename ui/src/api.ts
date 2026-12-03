@@ -166,6 +166,8 @@ export interface ObjectDto {
   // --- grafsøk ---
   /** Punktet er funnet ved et numerisk søk i dette intervallet. */
   searched?: [number, number];
+  /** --- flyt --- Funksjonen har ingen verdier, og derfor ingen graf. */
+  noValues?: boolean;
 }
 
 export interface ObjectPatch {
@@ -205,6 +207,8 @@ export interface CasRow {
   error: EngineError | null;
   /** Raden vises som et objekt i grafikken. */
   shown: boolean;
+  /** --- flyt --- Navnet raden definerer. */
+  defines?: string;
 }
 
 export type CasResult = { status: "ok"; row: CasRow } | Failure;
@@ -275,6 +279,11 @@ export interface DocumentState {
   dirty: boolean;
   canUndo: boolean;
   canRedo: boolean;
+  // --- flyt ---
+  /** Dokumentets nummer; et annet etter «Ny», «Åpne» og gjenoppretting. */
+  generation: number;
+  /** Nummeret på innholdet slik det er nå. */
+  revision: number;
 }
 
 export type ViewId = "graphics" | "graphics2";

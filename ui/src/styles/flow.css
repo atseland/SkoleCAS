@@ -1,0 +1,43 @@
+/* Flyten i grensesnittet (fiksbølge R3c): «Angre» i beskjeder, merknader og feil ved feltet. */
+
+.toast .toast-action {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.cas-only {
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.cas-only p,
+.cas-only ul {
+  margin: 0;
+  padding: 0;
+}
+
+.cas-only li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  list-style: none;
+}
+
+/* Feilen står på egen linje rett under feltet den gjelder. */
+.probability-parameter > .error,
+.probability-bounds > .error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.probability-display.stale canvas {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.probability-stale {
+  margin: 0;
+  padding: 2px 12px;
+}

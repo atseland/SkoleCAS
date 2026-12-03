@@ -174,7 +174,8 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
       : [];
   // Fra en regresjon er det y-verdiene man vanligvis vil se på for seg.
   const [part, setPart] = createSignal(
-    props.request.mode === "two" ? (columns[columns.length - 1]?.range ?? range) : range,
+    props.request.part ??
+      (props.request.mode === "two" ? (columns[columns.length - 1]?.range ?? range) : range),
   );
 
   const [one] = createResource(
@@ -225,6 +226,10 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
               </For>
             </select>
           </label>
+        </Show>
+        {/* --- flyt --- */}
+        <Show when={mode() === "one" && columns.length > 0 && part() === range}>
+          <p class="hint">{t("flow.mixedColumns")}</p>
         </Show>
         <Show when={mode() === "two"}>
           <label class="stats-model">

@@ -1,5 +1,7 @@
 // Fordeling, parametre og intervall til venstre; graf eller tabell til høyre.
 import { createEffect, createMemo, createSignal, createUniqueId, For, Index, Show } from "solid-js";
+// --- flyt ---
+import { documentEpoch } from "../documentScope";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import {
@@ -44,7 +46,7 @@ export default function ProbabilityDistribution() {
   /** Feilen og merknaden fra sist grensene ble løst fra en sannsynlighet. */
   const [solveError, setSolveError] = createSignal<string>();
   const [inexact, setInexact] = createSignal(false);
-  const ids = { error: createUniqueId(), result: createUniqueId() };
+  const ids = { error: createUniqueId(), solve: createUniqueId(), result: createUniqueId() };
   let target: HTMLInputElement | undefined;
   let latest = 0;
 
@@ -57,6 +59,17 @@ export default function ProbabilityDistribution() {
 
   const result = () => computed()?.result ?? undefined;
   const error = () => computed()?.error ?? undefined;
+  // --- flyt --- Mens en verdi er ugyldig, står grafen og grensene fra sist alt var gyldig.
+  const lastValid = createMemo<Computed | undefined>((last) => {
+    const now = computed();
+    if (!now || now.result) return now;
+    return last?.distribution === now.distribution ? last : now;
+  });
+  const drawn = () => lastValid()?.result ?? undefined;
+  const stale = () => !result() && drawn() !== undefined;
+  /** Står feilen ved et av feltene her? */
+  const placed = (field: string) =>
+    params().some((p) => p.key === field) || (used(s().mode) as string[]).includes(field);
 
   /** Lagre en endring brukeren har gjort; merknader fra forrige løsning gjelder ikke lenger. */
   function change(next: Settings) {
@@ -70,18 +83,28 @@ export default function ProbabilityDistribution() {
   const choose = (distribution: Distribution) =>
     change({ ...s(), distribution, a: "", b: "", normalApproximation: false });
 
-  async function solve(text: string) {
+  /** Det en løsning bygger på, utenom grensene den skal finne. */
+  const basis = (x: Settings) => JSON.stringify([x.distribution, x.mode, x.params[x.distribution]]);
+
+  async function solve(text: string): Promise<void> {
     if (text.trim() === "") return;
-    const current = s();
+    const asked = s();
+    const born = documentEpoch();
     try {
-      const reply = await probabilityApi.compute(current, text);
+      const reply = await probabilityApi.compute(asked, text);
+      // --- flyt --- Innstillingene kan være endret mens det ble regnet.
+      if (born !== documentEpoch()) return;
+      const now = s();
+      // Er grensene skrevet om, gjelder det brukeren skrev sist.
+      if (now.a !== asked.a || now.b !== asked.b) return;
+      if (basis(now) !== basis(asked)) return solve(text);
       const solved = reply.result?.solved ? reply.result : undefined;
       if (!solved) {
         setSolveError(reply.error?.message);
         return;
       }
-      const bounds = Object.fromEntries(used(current.mode).map((k) => [k, solved[k].text]));
-      change({ ...current, ...bounds });
+      const bounds = Object.fromEntries(used(now.mode).map((k) => [k, solved[k].text]));
+      change({ ...now, ...bounds });
       setComputed(reply);
       setInexact(solved.inexact);
       // Feltet viser sannsynligheten grensene faktisk gir, også når den er uendret.
@@ -91,11 +114,11 @@ export default function ProbabilityDistribution() {
     }
   }
 
-  const boundText = (key: "a" | "b") => s()[key] || result()?.[key].text || "";
+  const boundText = (key: "a" | "b") => s()[key] || drawn()?.[key].text || "";
 
   /** Flytt en grense ett steg. */
   function nudge(key: "a" | "b", direction: number) {
-    const outcome = result();
+    const outcome = drawn();
     if (!outcome) return;
     const from = numeric(s()[key]) ?? outcome[key].value;
     if (from === null || from === undefined) return;
@@ -193,6 +216,13 @@ export default function ProbabilityDistribution() {
                     onBlur={settle}
                     onChange={(e) => change(setParameter(s(), p().key, e.currentTarget.value))}
                   />
+                  <Show when={invalid(p().key) && error()}>
+                    {(e) => (
+                      <p id={ids.error} class="error" role="alert">
+                        {e().message}
+                      </p>
+                    )}
+                  </Show>
                 </div>
               );
             }}
@@ -224,25 +254,34 @@ export default function ProbabilityDistribution() {
               {(key) => {
                 const text = createMemo(() => boundText(key));
                 return (
-                  <label class="probability-field">
-                    <span>{t(`probability.bound.${key}`)}</span>
-                    <input
-                      class="field"
-                      type="text"
-                      inputmode="decimal"
-                      autocomplete="off"
-                      value={text()}
-                      aria-invalid={invalid(key)}
-                      aria-describedby={describedBy(key)}
-                      onChange={(e) => change({ ...s(), [key]: e.currentTarget.value })}
-                      onKeyDown={(e) => {
-                        const direction = { ArrowUp: 1, ArrowDown: -1 }[e.key];
-                        if (!direction) return;
-                        e.preventDefault();
-                        nudge(key, direction);
-                      }}
-                    />
-                  </label>
+                  <>
+                    <label class="probability-field">
+                      <span>{t(`probability.bound.${key}`)}</span>
+                      <input
+                        class="field"
+                        type="text"
+                        inputmode="decimal"
+                        autocomplete="off"
+                        value={text()}
+                        aria-invalid={invalid(key)}
+                        aria-describedby={describedBy(key)}
+                        onChange={(e) => change({ ...s(), [key]: e.currentTarget.value })}
+                        onKeyDown={(e) => {
+                          const direction = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+                          if (!direction) return;
+                          e.preventDefault();
+                          nudge(key, direction);
+                        }}
+                      />
+                    </label>
+                    <Show when={invalid(key) && error()}>
+                      {(e) => (
+                        <p id={ids.error} class="error" role="alert">
+                          {e().message}
+                        </p>
+                      )}
+                    </Show>
+                  </>
                 );
               }}
             </For>
@@ -256,24 +295,26 @@ export default function ProbabilityDistribution() {
                 autocomplete="off"
                 value={probabilityText()}
                 aria-invalid={solveError() !== undefined}
+                aria-describedby={solveError() === undefined ? undefined : ids.solve}
                 onChange={(e) => void solve(e.currentTarget.value)}
               />
             </label>
+            <Show when={solveError()}>
+              {(message) => (
+                <p id={ids.solve} class="error" role="alert">
+                  {message()}
+                </p>
+              )}
+            </Show>
           </div>
           <p class="probability-help">{t(`probability.solveHint.${s().mode}`)}</p>
         </fieldset>
 
-        <Show when={error()}>
+        {/* --- flyt --- Feil som ikke hører til et felt her. */}
+        <Show when={error() && !placed(error()!.field) ? error() : undefined}>
           {(e) => (
             <p id={ids.error} class="error" role="alert">
               {e().message}
-            </p>
-          )}
-        </Show>
-        <Show when={solveError()}>
-          {(message) => (
-            <p class="error" role="alert">
-              {message()}
             </p>
           )}
         </Show>
@@ -341,7 +382,7 @@ export default function ProbabilityDistribution() {
         </Show>
       </div>
 
-      <div class="probability-display">
+      <div class="probability-display" classList={{ stale: stale() }}>
         <div class="probability-toolbar">
           <div
             class="probability-segmented"
@@ -382,12 +423,17 @@ export default function ProbabilityDistribution() {
             </label>
           </Show>
         </div>
+        <Show when={stale()}>
+          <p class="probability-help probability-stale" role="status">
+            {t("flow.stale")}
+          </p>
+        </Show>
         <Show
           when={shownView() === "chart"}
-          fallback={<ProbabilityTable chart={result()?.chart} />}
+          fallback={<ProbabilityTable chart={drawn()?.chart} />}
         >
           <ProbabilityChart
-            chart={result()?.chart}
+            chart={drawn()?.chart}
             discrete={discrete()}
             cumulative={s().cumulative}
             describedBy={ids.result}

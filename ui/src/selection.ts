@@ -1,5 +1,6 @@
 // Objektene som er merket for felles endring, og hvilke egenskapsdialogen viser.
 import { createSignal } from "solid-js";
+import { onNewDocument } from "./documentScope";
 
 export const [marked, setMarked] = createSignal<ReadonlySet<number>>(new Set<number>());
 
@@ -21,3 +22,10 @@ export function openProperties(id: number) {
 // --- layout-ux ---
 /** Objektet som skal få nytt navn. */
 export const [renaming, setRenaming] = createSignal<number>();
+
+// --- flyt ---
+onNewDocument(() => {
+  clearMarks();
+  setPropertiesFor(undefined);
+  setRenaming(undefined);
+});

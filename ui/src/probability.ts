@@ -1,6 +1,7 @@
 // Sannsynlighetspanelet: typene fra crates/skolecas-api/src/probability.rs og hypothesis.rs, og
 // panelets tilstand. Innstillingene eies av dokumentet i Rust; her ligger en kopi.
 import { createSignal } from "solid-js";
+import { onNewDocument, onPendingEdits } from "./documentScope";
 import { fail, refresh } from "./state";
 import { call } from "./transport";
 
@@ -216,3 +217,10 @@ export function setParameter(s: Settings, key: string, text: string): Settings {
   const own = { ...s.params[s.distribution], [key]: text };
   return { ...s, params: { ...s.params, [s.distribution]: own } };
 }
+
+// --- flyt ---
+onPendingEdits(() => queue);
+onNewDocument(() => {
+  previewing = false;
+  setSettings(undefined);
+});

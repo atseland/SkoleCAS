@@ -2,6 +2,7 @@
 // panelet skjules.
 import { createSignal } from "solid-js";
 import type { EngineError } from "./api";
+import { onNewDocument } from "./documentScope";
 import { call } from "./transport";
 
 export interface FunctionColumn {
@@ -42,3 +43,10 @@ export const [leftOut, setLeftOut] = createSignal<ReadonlySet<number>>(new Set<n
 export const [tableInterval, setTableInterval] = createSignal({ start: "-5", end: "5", step: "1" });
 /** Punktlisten den manuelle tabellen viser; `null` er en ny. */
 export const [manualId, setManualId] = createSignal<number | null>(null);
+
+// --- flyt --- Valgene viser til objekter i dokumentet.
+onNewDocument(() => {
+  setLeftOut(new Set<number>());
+  setManualId(null);
+  setTableInterval({ start: "-5", end: "5", step: "1" });
+});

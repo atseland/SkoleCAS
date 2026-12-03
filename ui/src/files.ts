@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 import { api } from "./api";
 import { showAppNotices } from "./appdata";
 import { dialogCommand } from "./commands";
+import { flushEdits } from "./documentScope";
 import { examActive } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
@@ -30,6 +31,8 @@ export async function save(saveAs = false): Promise<boolean> {
 /** Kjør `action` nå, eller etter spørsmålet hvis noe ville gått tapt. */
 export function replacing(action: () => Promise<unknown>) {
   const run = async () => {
+    // --- flyt --- Hvor markøren stod, før arbeidsflaten eventuelt bygges på nytt.
+    const working = document.activeElement?.closest(".content") != null;
     pauseAll();
     holdView();
     try {
@@ -40,11 +43,20 @@ export function replacing(action: () => Promise<unknown>) {
     }
     await loadView();
     await refresh();
+    // --- flyt ---
+    if (working && document.activeElement === document.body) {
+      document.querySelector<HTMLElement>(".content :is(input[data-complete], .sheet-editor, canvas)")?.focus();
+    }
     // --- filer ---
     await showAppNotices();
   };
-  if (documentState().dirty) setWaiting(() => run);
-  else void run();
+  // --- flyt --- Det halvskrevne sendes først, så spørsmålet om lagring gjelder det også.
+  void flushEdits()
+    .then(refresh)
+    .then(async () => {
+      if (documentState().dirty) setWaiting(() => run);
+      else await run();
+    });
 }
 
 export const newDocument = () => replacing(api.newDocument);

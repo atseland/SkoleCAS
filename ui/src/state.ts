@@ -1,9 +1,10 @@
 // Delt tilstand. Innholdet eies av Rust; her ligger en kopi og valgene for visningen.
-import { createSignal } from "solid-js";
+import { batch, createSignal } from "solid-js";
 import { reducedMotion } from "./a11y";
 import { api, type CasRow, type DocumentState, type ObjectDto, type Slider } from "./api";
+import { enterDocument, onNewDocument } from "./documentScope";
 import { t } from "./i18n";
-import { EngineCrashed, onEngineCrash } from "./transport";
+import { EngineCrashed, onEngineCrash, onHostFailure } from "./transport";
 
 export const [objects, setObjects] = createSignal<ObjectDto[]>([]);
 export const [casRows, setCasRows] = createSignal<CasRow[]>([]);
@@ -12,6 +13,9 @@ export const [documentState, setDocumentState] = createSignal<DocumentState>({
   dirty: false,
   canUndo: false,
   canRedo: false,
+  // --- flyt ---
+  generation: 0,
+  revision: 0,
 });
 /** Øker hver gang innholdet kan ha endret seg. */
 export const [revision, setRevision] = createSignal(0);
@@ -40,10 +44,14 @@ export function refresh(): Promise<void> {
           api.casRows(),
           api.documentState(),
         ]);
-        setObjects(nextObjects);
-        setCasRows(nextRows);
-        setDocumentState(nextDocument);
-        setRevision((r) => r + 1);
+        batch(() => {
+          // --- flyt --- Før innholdet vises, så ingenting fra forrige dokument treffer det.
+          enterDocument(nextDocument.generation);
+          setObjects(nextObjects);
+          setCasRows(nextRows);
+          setDocumentState(nextDocument);
+          setRevision((r) => r + 1);
+        });
       }
     } catch (reason) {
       fail(reason);
@@ -129,6 +137,8 @@ export function pause(id: number) {
 }
 
 export const pauseAll = () => [...running.keys()].forEach(pause);
+// --- flyt ---
+onNewDocument(pauseAll);
 
 export function play(id: number) {
   const slider = (): Slider | undefined => objects().find((o) => o.id === id)?.slider ?? undefined;
@@ -177,6 +187,9 @@ export function redo() {
   pauseAll();
   void change(api.redo());
 }
+
+// --- flyt ---
+onHostFailure(fail);
 
 // --- skall ---
 /** Korteste tid mellom to hentinger etter at motoren har stoppet en kommando. */

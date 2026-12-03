@@ -1,17 +1,19 @@
-import { createResource, createSignal, For, Show } from "solid-js";
+import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { paletteIndex, patterns, useSpeech } from "../a11y";
 import { api, type ObjectDto } from "../api";
 import { cssColor } from "../color";
 // --- conic ---
 import { conicApi } from "../conicApi";
 import { errorText, t, type Key } from "../i18n";
+// --- flyt ---
+import { onNewDocument } from "../documentScope";
 // --- dynamics ---
 import { prefsApi } from "../prefsApi";
 // --- lists ---
 import { booleanValue } from "../lists";
 import { clearMarks, marked, openProperties, setRenaming, toggleMark } from "../selection";
 import { spaceApi } from "../spaceApi";
-import { change, pause, revision } from "../state";
+import { change, fail, pause, revision } from "../state";
 import { inform } from "../toast";
 import ContextMenu from "./ContextMenu";
 import Formula from "./Formula";
@@ -42,7 +44,7 @@ export default function AlgebraRow(props: {
   const [suggestions] = createResource(
     // Hvilke forslag som passer, avhenger også av de andre objektene.
     () => (props.selected && !object().error ? ([object().id, revision()] as const) : false),
-    ([id]) => api.suggestions(id).catch(() => []),
+    ([id]) => api.suggestions(id).catch((reason) => (fail(reason), [])),
   );
 
   async function suggest(key: string) {
@@ -83,16 +85,26 @@ export default function AlgebraRow(props: {
   }
 
   function leave(focus = true) {
+    // --- flyt --- Er markøren flyttet ut av raden, hentes den ikke tilbake.
+    const here = row.contains(document.activeElement);
     setDraft(undefined);
     setError(undefined);
-    if (focus) row.focus();
+    if (focus && here) row.focus();
   }
+
+  // --- flyt --- Enter og deretter tap av fokus skal ikke sende den samme teksten to ganger.
+  let sending: string | undefined;
+  onCleanup(onNewDocument(() => setDraft(undefined)));
 
   async function commit(focus: boolean) {
     const text = draft();
-    if (text === undefined) return;
+    if (text === undefined || text === sending) return;
     if (text === object().text) return leave(focus);
+    sending = text;
     const result = await change(api.updateObject(object().id, { text }));
+    sending = undefined;
+    // Er det skrevet videre i mellomtiden, beholdes det nye.
+    if (draft() !== text) return;
     if (result?.status === "error") setError({ ...result, source: text });
     else if (result) leave(focus);
   }
@@ -244,6 +256,10 @@ export default function AlgebraRow(props: {
           {(range) => (
             <p class="search-note">{t("search.limited", { from: range()[0], to: range()[1] })}</p>
           )}
+        </Show>
+        {/* --- flyt --- */}
+        <Show when={object().noValues}>
+          <p class="hint">{t("flow.noGraph")}</p>
         </Show>
         <Show when={object().slider}>
           <SliderControl object={object()} />

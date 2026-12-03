@@ -3,6 +3,7 @@ import { toolHint } from "../customTools";
 import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { patterned, type A11yObject } from "../a11y";
 import { api, type DrawItem, type DrawList, type Vec2, type ViewId } from "../api";
+import { flowApi } from "../flow";
 import { t } from "../i18n";
 import { app, tool } from "../layout";
 import { docSettings, ratioOf } from "../prefs";
@@ -437,11 +438,10 @@ export default function GraphicsView(props: { view: ViewId }) {
     if (arrow && event.shiftKey) {
       const point = points().find((p) => p.object === selected() && p.draggable);
       if (point) {
+        // --- flyt --- Rust flytter fra der punktet er; tegningen her kan henge etter.
         const units = 1 / camera().scale;
-        const [x, y] = [point.pos[0] + arrow[0] * 10 * units, point.pos[1] - arrow[1] * 10 * units];
-        const gesture = newGesture();
-        void move(point.object!, x, y, units, gesture);
-        void release(move, gesture);
+        const step = 10 * units;
+        void change(flowApi.nudgePoint(point.object!, [arrow[0] * step, -arrow[1] * step, 0], units));
       }
     } else if (arrow) {
       pan(-arrow[0] * 40, -arrow[1] * 40);

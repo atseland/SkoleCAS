@@ -1,7 +1,10 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { api, type ObjectDto } from "../api";
-import { t } from "../i18n";
-import { change, objects } from "../state";
+import { documentEpoch } from "../documentScope";
+import { flowApi, informStep } from "../flow";
+import { errorText, t } from "../i18n";
+import { casRows, change, objects } from "../state";
+import { inform } from "../toast";
 import { announceObjects } from "../a11y";
 import AlgebraRow from "./AlgebraRow";
 import InputError, { type SourcedFailure } from "./InputError";
@@ -26,15 +29,24 @@ export default function AlgebraPanel() {
     const source = input();
     if (busy || source.trim() === "") return;
     busy = true;
+    const born = documentEpoch();
+    const before = new Map(objects().map((o) => [o.id, o.text]));
     const result = await change(api.evalInput(source));
     busy = false;
-    if (!result) return;
+    if (!result || born !== documentEpoch()) return;
+    // --- flyt --- Er det skrevet videre mens svaret ventet, beholdes det nye.
+    const unchanged = input() === source;
     if (result.status === "error") {
-      setError({ ...result, source });
+      if (unchanged) setError({ ...result, source });
     } else {
       setError(undefined);
-      setInput("");
+      if (unchanged) setInput("");
       setSelected(result.object.id);
+      // --- flyt --- En ny definisjon med samme navn erstatter den gamle; det sies fra om.
+      const old = before.get(result.object.id);
+      if (old !== undefined && old !== result.object.text) {
+        informStep(t("flow.redefined", { name: result.object.name ?? old }));
+      }
       // --- a11y ---
       void announceObjects(t("a11y.added"), [result.object.id]);
       list.querySelector(`[aria-current="true"]`)?.scrollIntoView({ block: "nearest" });
@@ -43,10 +55,34 @@ export default function AlgebraPanel() {
 
   async function remove(id: number) {
     const at = ids().indexOf(id);
-    await change(api.deleteObject(id));
+    const report = await change(flowApi.deleteReporting(id));
+    // --- flyt --- Forsvant det mer enn det som ble slettet, sies det hva.
+    const others = report?.dependents ?? [];
+    if (report && others.length > 0) {
+      const key = others.length === 1 ? "flow.deletedOne" : "flow.deletedMany";
+      const values = { name: report.name, count: others.length, others: others.join(", ") };
+      informStep(t(key, values), report.revision);
+    }
     const next = rows()[Math.min(at, rows().length - 1)];
     if (next) next.focus();
     else field.focus();
+  }
+
+  // --- flyt --- Definisjoner som bare finnes i CAS: navn og raden de står på.
+  const casOnly = createMemo(() => {
+    const here = new Set(objects().map((o) => o.name));
+    const found = new Map<string, number>();
+    for (const row of casRows()) {
+      if (!row.defines) continue;
+      if (row.shown) here.add(row.defines);
+      else found.set(row.defines, row.row);
+    }
+    return [...found].filter(([name]) => !here.has(name));
+  });
+
+  async function showRow(row: number) {
+    const result = await change(api.casShow(row, true));
+    if (result?.status === "error") inform(errorText(result), "error");
   }
 
   function navigate(event: KeyboardEvent) {
@@ -82,6 +118,23 @@ export default function AlgebraPanel() {
       </ol>
       <Show when={ids().length === 0}>
         <p class="hint">{t("algebra.empty")}</p>
+      </Show>
+      <Show when={casOnly().length > 0}>
+        <div class="cas-only">
+          <p class="hint">{t("flow.casOnly")}</p>
+          <ul>
+            <For each={casOnly()}>
+              {([name, row]) => (
+                <li>
+                  <code>{name}</code>
+                  <button type="button" class="chip" onClick={() => void showRow(row)}>
+                    {t("flow.casShow", { name })}
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
       </Show>
       <Show when={error()}>{(e) => <InputError error={e()} id="algebra-error" />}</Show>
       <form class="input-row" onSubmit={submit}>

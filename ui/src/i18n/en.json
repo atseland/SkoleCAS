@@ -857,5 +857,18 @@
   "filemenu.saved": "Saved “{name}”.",
   "row.rename": "Rename …",
   "rename.title": "Rename {name}",
-  "props.titleObject": "Properties"
+  "props.titleObject": "Properties",
+  "flow.undo": "Undo",
+  "flow.casDiscarded": "The edit in row {row} was discarded.",
+  "flow.historyCleared": "The history was cleared.",
+  "flow.deletedOne": "Deleted {name} and 1 object that depended on it: {others}",
+  "flow.deletedMany": "Deleted {name} and {count} objects that depended on it: {others}",
+  "flow.redefined": "{name} was changed.",
+  "flow.noGraph": "The function has no values, so there is no graph to draw.",
+  "flow.regressionNeedsTwo": "Select two columns to use regression analysis.",
+  "flow.mixedColumns": "“One variable” on the whole selection merges the columns into one data set.",
+  "flow.casOnlyRow": "{name} exists only in CAS. “Show in graphics” adds it to the algebra view too.",
+  "flow.casOnly": "Defined in CAS but not shown here:",
+  "flow.casShow": "Show {name} in graphics",
+  "flow.stale": "The graph shows the last valid values."
 }

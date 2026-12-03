@@ -3,6 +3,10 @@
 // Ett inntastingsfelt ligger over den aktive cellen. Det har fokus hele tiden, er usynlig til man
 // begynner å skrive, og tar imot taster og utklippstavle.
 import { createEffect, createMemo, createSignal, Index, on, onCleanup, onMount, Show } from "solid-js";
+// --- flyt ---
+import { documentEpoch, onNewDocument } from "../documentScope";
+import { flowApi } from "../flow";
+// --- /flyt ---
 import { allowPaste, copiedInside } from "../exam";
 import { t } from "../i18n";
 import {
@@ -11,6 +15,7 @@ import {
   COLS,
   columnName,
   edit,
+  inOrder,
   parseSelection,
   rangeName,
   ROWS,
@@ -27,6 +32,7 @@ import {
   type Pos,
   type Selection,
   type SheetView,
+  type StatsRequest,
 } from "../sheet";
 import { change, fail, redo, revision, undo } from "../state";
 import "../styles/sheet.css";
@@ -55,9 +61,6 @@ type Drag =
   | { type: "reference"; base: string; from: Pos }
   | { type: "fill" };
 
-/** Det siste som ble kopiert her, så innliming kan flytte referansene i formlene. */
-let copied: { range: string; text: string; cut: boolean } | undefined;
-
 const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
 const normalize = (text: string) => text.replace(/\r\n?/g, "\n").replace(/\n$/, "");
 
@@ -75,6 +78,8 @@ export default function SheetPanel() {
   const [menu, setMenu] = createSignal<{ x: number; y: number }>();
   const [address, setAddress] = createSignal<string>();
   let drag: Drag | undefined;
+  // --- flyt --- Det halvskrevne hører til dokumentet; byttes det ut, skal det ikke skrives dit.
+  onCleanup(onNewDocument(() => setEditing(undefined)));
 
   // ---- Mål -----------------------------------------------------------------------------------
 
@@ -253,45 +258,38 @@ export default function SheetPanel() {
     );
   });
 
-  async function selectionText(cut: boolean) {
-    const range = rangeName(selection());
-    if (prefetched?.range === range) return cut ? prefetched.inputs : prefetched.values;
-    return sheetApi.copy(range, cut);
-  }
-
+  // --- flyt --- Rust tar et øyeblikksbilde av cellene når de kopieres, og innlimingen går fra det.
   function copy(cut: boolean, data?: DataTransfer | null) {
     const range = rangeName(selection());
-    const remember = (text: string) => {
-      copied = { range, text, cut };
-      if (cut) clearSelection();
-    };
+    // Bildet tas i køen foran tømmingen, så en klipping får med innholdet.
+    const take = () => inOrder(() => flowApi.sheetClip(range, cut));
+    const clear = () => cut && void edit(() => sheetApi.clear(range));
     if (data && prefetched?.range === range) {
-      const text = cut ? prefetched.inputs : prefetched.values;
-      data.setData("text/plain", text);
-      remember(text);
+      data.setData("text/plain", cut ? prefetched.inputs : prefetched.values);
+      void take().catch(fail);
+      clear();
       return;
     }
-    void selectionText(cut)
-      .then(async (text) => {
+    void take().then(async (text) => {
+      try {
         await navigator.clipboard.writeText(text);
-        copiedInside(text);
-        remember(text);
-      })
-      .catch(() => setSheetProblem(t("sheet.clipboard")));
+      } catch {
+        setSheetProblem(t("sheet.clipboard"));
+        return;
+      }
+      copiedInside(text);
+      clear();
+    }, fail);
   }
 
   function paste(text: string) {
     if (!text) return;
     const s = selection();
     const b = bounds(s);
-    const corner = cellName({ col: b.left, row: b.top });
     const lines = normalize(text).split("\n");
     const width = Math.max(...lines.map((l) => l.split("\t").length));
-    const own = copied && !copied.cut && normalize(text) === normalize(copied.text) ? copied : undefined;
     const destination = rangeName(s);
-    void edit(() =>
-      own ? sheetApi.copyPaste(own.range, destination) : sheetApi.paste(corner, text),
-    );
+    void edit(() => flowApi.sheetPasteClip(destination, text));
     const from = { col: b.left, row: b.top };
     const to = moved(from, width - 1, lines.length - 1);
     setSelection({
@@ -301,11 +299,11 @@ export default function SheetPanel() {
   }
 
   const pasteFromClipboard = () =>
-    navigator.clipboard
-      .readText()
+    navigator.clipboard.readText().then(
       // Utklippstavlen leses direkte her, så eksamenssperren må spørres.
-      .then((text) => void (allowPaste(text) && paste(text)))
-      .catch(() => setSheetProblem(t("sheet.clipboard")));
+      (text) => void (allowPaste(text) && paste(text)),
+      () => setSheetProblem(t("sheet.clipboard")),
+    );
 
   // ---- Kommandoer ----------------------------------------------------------------------------
 
@@ -313,7 +311,6 @@ export default function SheetPanel() {
     const b = area();
     const at = rows ? b.top : b.left;
     const count = rows ? b.bottom - b.top + 1 : b.right - b.left + 1;
-    copied = undefined;
     void edit(() => sheetApi.structure(rows, remove, at, count));
   }
 
@@ -327,8 +324,29 @@ export default function SheetPanel() {
 
   async function statistics(mode: "one" | "two") {
     const range = rangeName(selection());
+    const b = area();
+    const born = documentEpoch();
     await settled();
-    setStatsRequest({ range, mode });
+    const request = await suggested(range, b.right - b.left + 1, mode);
+    if (born === documentEpoch()) setStatsRequest(request);
+  }
+
+  // --- flyt --- To tallkolonner er x og y, ikke ett datasett.
+  async function suggested(range: string, width: number, mode: "one" | "two"): Promise<StatsRequest> {
+    if (mode === "two" || width < 2) return { range, mode };
+    try {
+      const numeric = await flowApi.statsColumns(range);
+      if (width === 2 && numeric.length === 2) return { range, mode: "two" };
+      if (numeric.length === 1) {
+        const { top, bottom } = bounds(parseSelection(range)!);
+        const col = numeric[0];
+        const part = rangeName({ active: { col, row: top }, end: { col, row: bottom } });
+        return { range, mode, part };
+      }
+    } catch (reason) {
+      fail(reason);
+    }
+    return { range, mode };
   }
 
   async function fileCommand(command: "import" | "export") {
@@ -642,7 +660,12 @@ export default function SheetPanel() {
         <button type="button" onClick={() => void statistics("one")}>
           {t("sheet.statistics")}
         </button>
-        <button type="button" disabled={!twoColumns()} onClick={() => void statistics("two")}>
+        <button
+          type="button"
+          disabled={!twoColumns()}
+          title={twoColumns() ? undefined : t("flow.regressionNeedsTwo")}
+          onClick={() => void statistics("two")}
+        >
           {t("sheet.regression")}
         </button>
       </div>
