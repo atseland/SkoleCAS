@@ -10,9 +10,10 @@ import { coalescing } from "./queue";
 import { inMotion, setAnimating, setDragging } from "./calm";
 import type { Shelves } from "./customToolsApi";
 
-export const [objects, setObjects] = createSignal<ObjectDto[]>([]);
-export const [casRows, setCasRows] = createSignal<CasRow[]>([]);
-export const [documentState, setDocumentState] = createSignal<DocumentState>({
+// Bare denne modulen skriver innholdet; resten leser.
+const [objects, setObjects] = createSignal<ObjectDto[]>([]);
+const [casRows, setCasRows] = createSignal<CasRow[]>([]);
+const [documentState, setDocumentState] = createSignal<DocumentState>({
   name: null,
   dirty: false,
   canUndo: false,
@@ -22,7 +23,9 @@ export const [documentState, setDocumentState] = createSignal<DocumentState>({
   revision: 0,
 });
 /** Øker hver gang innholdet kan ha endret seg. */
-export const [revision, setRevision] = createSignal(0);
+const [revision, setRevision] = createSignal(0);
+export { objects, casRows, documentState, revision };
+
 /** Meld fra om noe som gikk galt, og loggfør det. */
 export function fail(reason: unknown) {
   logError(reason);
@@ -34,11 +37,12 @@ export function fail(reason: unknown) {
 }
 
 // --- custom tools --- Verktøyene brukeren har laget kommer med øyeblikksbildet.
-export const [shelves, setShelves] = createSignal<Shelves>({
+const [shelves, setShelves] = createSignal<Shelves>({
   document: [],
   library: [],
   libraryHidden: false,
 });
+export { shelves };
 /** Merkene på listene som allerede vises; motoren sender dem bare når de er andre. */
 const known = { casRows: "", tools: "" };
 
@@ -155,7 +159,8 @@ export const newGesture = () => ++lastGesture;
 // Animasjonen lever utenfor radene, så den fortsetter når panelet skjules.
 const running = new Map<number, number>();
 const releasing = new Map<number, () => void>();
-export const [playing, setPlaying] = createSignal<ReadonlySet<number>>(new Set<number>());
+const [playing, setPlaying] = createSignal<ReadonlySet<number>>(new Set<number>());
+export { playing };
 const publish = () =>
   batch(() => {
     setPlaying(new Set(running.keys()));

@@ -597,14 +597,6 @@ span.cas-number {
   font-size: 11px;
 }
 
-.cas-entry {
-  border-top: 1px solid var(--line);
-}
-
-.cas-entry .input-row {
-  border-top: 0;
-}
-
 .cas-row .hint {
   padding: 2px 4px;
   font-size: 12px;

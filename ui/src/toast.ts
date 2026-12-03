@@ -16,7 +16,8 @@ export interface Toast {
 /** Flest feil som står samtidig; da går den eldste ut. */
 const MOST_NOTICES = 4;
 
-export const [notices, setNotices] = createSignal<string[]>([]);
+const [notices, setNotices] = createSignal<string[]>([]);
+export { notices };
 
 /** Vis en feil til den lukkes. Flere står under hverandre; den samme vises bare én gang. */
 export const warnUser = (text: string) =>
