@@ -1,6 +1,5 @@
 // Objektlisten til en grafikkvisning: alt som kan gjøres med pekeren i visningen, kan gjøres her
 // med tastaturet. Beskrivelsene lages i Rust.
-// --- custom tools ---
 import { toolTitle } from "../customTools";
 import { createEffect, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
 import { a11yApi, announce, type A11yObject, type A11yView, type A11yViewId } from "../a11y";
@@ -80,7 +79,7 @@ export default function A11yNavigator(props: NavigatorProps) {
     language();
     props.viewport();
     const delay = open() ? 60 : SETTLE_MS;
-    // --- e2e --- Den utsatte hentingen regnes som underveis.
+    // Den utsatte hentingen regnes som underveis.
     const done = track();
     const timer = setTimeout(() => {
       void load().catch(fail);

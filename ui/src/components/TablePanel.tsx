@@ -31,7 +31,7 @@ const FIELDS: { key: "start" | "end" | "step"; label: Key }[] = [
 ];
 
 function Values() {
-  // --- layout-ux --- `undefined` til de er hentet, så den tomme tilstanden ikke blinker.
+  // `undefined` til de er hentet, så den tomme tilstanden ikke blinker.
   // Lik liste regnes som uendret, så verdiene ikke hentes to ganger per endring.
   const [loaded, setFunctions] = createSignal<FunctionColumn[] | undefined>(undefined, {
     equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),

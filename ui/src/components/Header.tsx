@@ -1,6 +1,5 @@
 import { For, Show } from "solid-js";
 import { arrowNav } from "../focus";
-// --- help ---
 import { openHelp } from "../help";
 import { language, LANGUAGES, setLanguage, t, type Language } from "../i18n";
 import {
@@ -18,7 +17,6 @@ import { documentState } from "../state";
 import { nextTheme, theme } from "../theme";
 import { SkipLink } from "./A11yAnnouncer";
 import FileMenu from "./FileMenu";
-// --- dynamics ---
 import PerspectiveMenu from "./PerspectiveMenu";
 import Icon, { Logo } from "./Icon";
 
@@ -26,7 +24,6 @@ export default function Header() {
   const themeLabel = () => t("header.theme", { theme: t(`theme.${theme()}`) });
   return (
     <header>
-      {/* --- a11y --- */}
       <SkipLink />
       <div class="topbar">
         <h1>
@@ -61,7 +58,6 @@ export default function Header() {
           <Icon name="layout" />
           {t("header.perspectives")}
         </button>
-        {/* --- help --- */}
         <button
           type="button"
           class="icon-button help-button"
@@ -71,7 +67,6 @@ export default function Header() {
         >
           <span aria-hidden="true">?</span>
         </button>
-        {/* --- /help --- */}
         <select
           aria-label={t("header.language")}
           value={language()}
@@ -113,7 +108,6 @@ export default function Header() {
           <button type="button" onClick={resetLayout}>
             {t("header.reset")}
           </button>
-          {/* --- dynamics --- */}
           <PerspectiveMenu />
         </fieldset>
       </Show>

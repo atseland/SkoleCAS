@@ -130,7 +130,6 @@ export function setParameter(s: Settings, key: string, text: string): Settings {
   return { ...s, params: { ...s.params, [s.distribution]: own } };
 }
 
-// --- flyt ---
 onPendingEdits(saves.settled);
 onNewDocument(() => {
   previewing = false;

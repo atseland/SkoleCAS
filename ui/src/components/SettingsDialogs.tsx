@@ -33,7 +33,6 @@ export default function SettingsDialogs() {
       <Show when={propertiesFor()} keyed>
         {(ids) => <SettingsProperties ids={ids} onClose={() => setPropertiesFor(undefined)} />}
       </Show>
-      {/* --- layout-ux --- */}
       <Show when={renaming()} keyed>
         {(id) => <RenameDialog id={id} onClose={() => setRenaming(undefined)} />}
       </Show>

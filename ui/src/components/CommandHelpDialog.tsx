@@ -1,4 +1,3 @@
-// --- help ---
 // «Kommandohjelp»: alle kommandoer, funksjoner og konstanter, med søk, skrivemåter og eksempler
 // som settes inn med ett klikk. Tekstene og søket kommer fra motoren.
 import { createEffect, createSignal, For, on, Show } from "solid-js";

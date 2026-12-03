@@ -1,4 +1,3 @@
-// --- custom tools ---
 import { toolHint } from "../customTools";
 import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { patterned, type A11yObject } from "../a11y";
@@ -35,7 +34,6 @@ import A11yNavigator from "./A11yNavigator";
 import GraphicsTexts from "./GraphicsTexts";
 import ToolGuide from "./ToolGuide";
 import Icon from "./Icon";
-// --- dynamics ---
 import TraceControls from "./TraceControls";
 import { coalescing } from "../queue";
 import { fitCanvas } from "../canvas";
@@ -86,7 +84,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
   const [selected, setSelected] = createSignal<number | null>(null);
-  // --- a11y --- Oppsummeringen av visningen, laget i Rust.
+  // Oppsummeringen av visningen, laget i Rust.
   const [summary, setSummary] = createSignal("");
   let enterList: (() => void) | undefined;
   const [preview, setPreview] = createSignal<DrawList>(NOTHING);
@@ -163,7 +161,6 @@ export default function GraphicsView(props: { view: ViewId }) {
     render(ctx, [patterned(current), sketch], cam, s, ratio, highlight);
   });
 
-  // --- a11y ---
   const visible = () => (size().width >= 1 ? viewport(camera(), size()) : undefined);
 
   /** Et klikk i punktet `(x, y)` skrevet inn med tastaturet. */
@@ -189,7 +186,6 @@ export default function GraphicsView(props: { view: ViewId }) {
         : api.dragObject(object.id, dx, dy, newGesture()),
     );
   }
-  // --- /a11y ---
 
   const position = (event: { clientX: number; clientY: number }): Vec2 => {
     const box = canvas.getBoundingClientRect();
@@ -388,7 +384,6 @@ export default function GraphicsView(props: { view: ViewId }) {
     drag = undefined;
   }
 
-  // --- ytelse ---
   /** Bevegelsen som pågår, er sluppet. */
   function letGo() {
     if (drag?.type === "point") void release(move, drag.gesture);
@@ -396,11 +391,10 @@ export default function GraphicsView(props: { view: ViewId }) {
     else if (drag?.type === "value") void release(slide, drag.gesture);
     else if (drag?.type === "widget") void release(moveWidget, drag.gesture);
   }
-  // --- /ytelse ---
 
   function keys(event: KeyboardEvent) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    // --- a11y --- Menytasten viser egenskapene til det valgte objektet, som høyreklikk.
+    // Menytasten viser egenskapene til det valgte objektet, som høyreklikk.
     if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
       const chosen = selected();
       if (chosen !== null) openProperties(chosen);
@@ -417,7 +411,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     if (arrow && event.shiftKey) {
       const point = points().find((p) => p.object === selected() && p.draggable);
       if (point) {
-        // --- flyt --- Rust flytter fra der punktet er; tegningen her kan henge etter.
+        // Rust flytter fra der punktet er; tegningen her kan henge etter.
         const units = 1 / camera().scale;
         const step = 10 * units;
         void change(flowApi.nudgePoint(point.object!, [arrow[0] * step, -arrow[1] * step, 0], units));
@@ -431,7 +425,7 @@ export default function GraphicsView(props: { view: ViewId }) {
       const ids = points().map((p) => p.object);
       if (ids.length) setSelected(ids[(ids.indexOf(selected()) + 1) % ids.length]);
     } else if (event.key === "Enter") {
-      // --- a11y --- Enter går til objektlisten, eller gir verktøyet det valgte objektet.
+      // Enter går til objektlisten, eller gir verktøyet det valgte objektet.
       const chosen = selected();
       const vp = visible();
       if (tool() !== "move" && chosen !== null && vp) pickObject(chosen, vp);
@@ -539,9 +533,7 @@ export default function GraphicsView(props: { view: ViewId }) {
           <Icon name="minus" />
         </button>
       </div>
-      {/* --- dynamics --- */}
       <TraceControls shown={list().items.some((i) => i.type === "dots" || i.type === "ghost")} />
-      {/* --- layout-ux --- */}
       <ToolGuide hint={tool() === "move" ? undefined : toolHint(tool())} />
       <Show when={coordinates()}>
         <p class="coordinates" aria-label={t("graphics.coordinates")}>

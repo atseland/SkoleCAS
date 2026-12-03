@@ -105,10 +105,10 @@ export function useSpeech(text: Accessor<string | undefined>): Accessor<string |
     if (!source) return setSaid(undefined);
     const found = spoken.get(`${lang} ${source}`);
     if (found !== undefined) return setSaid(found);
-    // --- ytelse --- Det som er i bevegelse, leses opp når det står stille.
+    // Det som er i bevegelse, leses opp når det står stille.
     if (inMotion()) return;
     let current = true;
-    // --- e2e --- Den utsatte hentingen regnes som underveis.
+    // Den utsatte hentingen regnes som underveis.
     const done = track();
     const settle = setTimeout(() => {
       const waiting = wanted.get(source) ?? [];

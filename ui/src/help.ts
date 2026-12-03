@@ -1,4 +1,3 @@
-// --- help ---
 // Delt tilstand for autoforslag og kommandohjelp: hvilke felt som har forslag, hva brukeren nylig
 // har valgt, og om hjelpen er framme.
 import { createSignal } from "solid-js";

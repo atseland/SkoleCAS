@@ -43,7 +43,7 @@ export function sheetClipboard(moved: (from: Pos, columns: number, rows: number)
     );
   });
 
-  // --- flyt --- Rust tar et øyeblikksbilde av cellene når de kopieres, og innlimingen går fra det.
+  // Rust tar et øyeblikksbilde av cellene når de kopieres, og innlimingen går fra det.
   function copy(cut: boolean, data?: DataTransfer | null) {
     const range = rangeName(selection());
     // Bildet tas i køen foran tømmingen, så en klipping får med innholdet.
@@ -76,7 +76,7 @@ export function sheetClipboard(moved: (from: Pos, columns: number, rows: number)
     const destination = rangeName(s);
     const from = { col: b.left, row: b.top };
     const to = moved(from, width - 1, lines.length - 1);
-    // --- flyt --- Rust limer fra øyeblikksbildet når teksten er den som ble kopiert her.
+    // Rust limer fra øyeblikksbildet når teksten er den som ble kopiert her.
     void edit(
       () => flowApi.sheetPasteClip(destination, text),
       rangeName({ active: from, end: to }),

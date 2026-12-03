@@ -6,7 +6,6 @@ import { onNewDocument } from "./documentScope";
 export interface Toast {
   text: string;
   kind: "info" | "error";
-  // --- flyt ---
   /** Knappen i beskjeden, f.eks. «Angre». */
   action?: { label: string; run: () => void };
   /** Beskjeden trekkes når dette ikke lenger er sant. */

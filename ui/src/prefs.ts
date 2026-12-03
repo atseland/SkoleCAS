@@ -6,7 +6,6 @@ import { onNewDocument } from "./documentScope";
 import { language, setLanguage } from "./i18n";
 import { layoutState, restoreLayout } from "./layout";
 import { prefsApi, type AppSettings, type DocSettings, type GraphicsSettings } from "./prefsApi";
-// --- camera ---
 import { orbit, restoreOrbit } from "./space/orbit";
 import { fail, refresh } from "./state";
 import { chooseTheme, theme } from "./theme";
@@ -54,7 +53,6 @@ export function setFontSize(size: number) {
 /** Dokumentets nummer; `undefined` til dets utsnitt er hentet. */
 let generation: number | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
-// --- e2e ---
 /** En utsatt sending regnes som underveis. */
 let queued: (() => void) | undefined;
 
@@ -62,7 +60,6 @@ function unschedule() {
   clearTimeout(timer);
   queued?.();
 }
-// --- /e2e ---
 
 /** Slutt å sende utsnitt, f.eks. mens dokumentet byttes ut. */
 export function holdView() {
@@ -84,7 +81,6 @@ export async function loadView() {
       else cameras[view][1](HOME);
     }
     setPending(next);
-    // --- camera ---
     restoreOrbit(state.camera);
     generation = state.generation;
     schedule();
@@ -111,7 +107,6 @@ export async function flushView() {
       layout: layoutState(),
       graphics: bounds("graphics"),
       graphics2: bounds("graphics2"),
-      // --- camera ---
       camera: orbit(),
     });
     // Motoren har byttet innhold uten at grensesnittet har hentet det ennå.
@@ -133,7 +128,6 @@ createRoot(() => {
     layoutState();
     bounds("graphics");
     bounds("graphics2");
-    // --- camera ---
     orbit();
     schedule();
   });

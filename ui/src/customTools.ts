@@ -1,4 +1,4 @@
-// --- custom tools --- Verktøyene brukeren har laget, slik grensesnittet viser dem.
+// Verktøyene brukeren har laget, slik grensesnittet viser dem.
 import { customToolsApi, type CustomTool, type Shelves } from "./customToolsApi";
 import { t, type Key } from "./i18n";
 import { setTool, tool } from "./layout";

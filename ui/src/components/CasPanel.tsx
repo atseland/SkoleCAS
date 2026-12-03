@@ -35,7 +35,7 @@ type RowFailure = SourcedFailure & { row: number };
 
 // Uferdige inntastinger overlever bytte av delapp.
 const [drafts, setDrafts] = createSignal<Record<number, string>>({});
-// --- flyt --- Utkastene viser til radene i dokumentet.
+// Utkastene viser til radene i dokumentet.
 onNewDocument(() => setDrafts({}));
 
 export default function CasPanel() {
@@ -108,7 +108,7 @@ export default function CasPanel() {
       setDraft(row, undefined);
     }
     if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
-    // --- a11y --- Svaret leses opp; feil har sin egen varsling.
+    // Svaret leses opp; feil har sin egen varsling.
     if (result.status === "ok") {
       const { output, error } = result.row;
       if (output) announce(`${t("a11y.row", { row })}: ${await speak(output.text)}`);
@@ -128,7 +128,7 @@ export default function CasPanel() {
     event.preventDefault();
   }
 
-  // --- flyt --- Escape tar tilbake den lagrede raden; det forkastede kan hentes igjen. Den nye
+  // Escape tar tilbake den lagrede raden; det forkastede kan hentes igjen. Den nye
   // raden nederst har ingenting å gå tilbake til, og beholder teksten.
   function discard(row: number) {
     const draft = drafts()[row]!;
@@ -240,7 +240,6 @@ export default function CasPanel() {
                     }}
                   >
                     <input
-                      // --- help ---
                       data-complete="cas"
                       role="combobox"
                       aria-autocomplete="list"
@@ -275,7 +274,7 @@ export default function CasPanel() {
                             <ResultLines lines={saved().result} />
                           </output>
                         </Show>
-                        {/* --- flyt --- Definisjoner står ikke i algebrafeltet av seg selv. */}
+                        {/* Definisjoner står ikke i algebrafeltet av seg selv. */}
                         <Show when={casOnly(saved())}>
                           {(name) => <p class="hint">{t("flow.casOnlyRow", { name: name() })}</p>}
                         </Show>

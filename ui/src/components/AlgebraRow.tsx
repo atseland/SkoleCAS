@@ -2,14 +2,10 @@ import { createResource, createSignal, For, onCleanup, Show, createMemo } from "
 import { paletteIndex, patterns, useSpeech } from "../a11y";
 import { api, type ObjectDto, type ResultLine } from "../api";
 import { cssColor } from "../color";
-// --- conic ---
 import { conicApi } from "../conicApi";
 import { errorText, t, type Key } from "../i18n";
-// --- flyt ---
 import { onNewDocument } from "../documentScope";
-// --- dynamics ---
 import { prefsApi } from "../prefsApi";
-// --- lists ---
 import { booleanValue } from "../lists";
 import { clearMarks, marked, openProperties, setRenaming, toggleMark } from "../selection";
 import { spaceApi } from "../spaceApi";
@@ -33,7 +29,6 @@ export default function AlgebraRow(props: {
   const [error, setError] = createSignal<SourcedFailure>();
   const [menu, setMenu] = createSignal<{ x: number; y: number }>();
   const object = () => props.object;
-  // --- a11y ---
   const said = useSpeech(() => object().text);
   // Pekerfokus velger raden først når klikket er ferdig: valget viser og skjuler forslag, og
   // flyttet innholdet seg mellom ned og opp, gikk klikket tapt.
@@ -64,7 +59,6 @@ export default function AlgebraRow(props: {
   }
 
   const toggle = () => void change(api.updateObject(object().id, { visible: !object().visible }));
-  // --- dynamics ---
   const traceable = () => !["number", "text", "matrix"].includes(object().kind);
   const toggleTrace = () => void change(prefsApi.setProps([object().id], { trace: !object().trace }));
   const duplicate = () => void change(api.duplicateObject(object().id));
@@ -83,21 +77,20 @@ export default function AlgebraRow(props: {
     });
   }
 
-  // --- vector form ---
   async function showAsVector(vector: boolean) {
     const result = await change(spaceApi.vectorForm(object().id, vector));
     if (result?.status === "error") inform(errorText(result), "error");
   }
 
   function leave(focus = true) {
-    // --- flyt --- Er markøren flyttet ut av raden, hentes den ikke tilbake.
+    // Er markøren flyttet ut av raden, hentes den ikke tilbake.
     const here = row.contains(document.activeElement);
     setDraft(undefined);
     setError(undefined);
     if (focus && here) row.focus();
   }
 
-  // --- flyt --- Enter og deretter tap av fokus skal ikke sende den samme teksten to ganger.
+  // Enter og deretter tap av fokus skal ikke sende den samme teksten to ganger.
   let sending: string | undefined;
   onCleanup(onNewDocument(() => setDraft(undefined)));
 
@@ -131,7 +124,7 @@ export default function AlgebraRow(props: {
     event.preventDefault();
   }
 
-  // --- lists --- ja/nei-svar skrives med ord; ellers har motoren satt opp linjene.
+  // Ja/nei-svar skrives med ord; ellers har motoren satt opp linjene.
   const result = (): ResultLine[] => {
     const answer = booleanValue(object());
     return answer ? [{ sign: "equals", value: answer }] : object().result;
@@ -151,7 +144,7 @@ export default function AlgebraRow(props: {
       data-row
       tabindex={props.selected ? 0 : -1}
       aria-label={t("row.label", { text: object().text })}
-      // --- a11y --- Raden leses også slik matematikken sies.
+      // Raden leses også slik matematikken sies.
       aria-description={said()}
       aria-current={props.selected}
       onPointerDown={press}
@@ -172,7 +165,7 @@ export default function AlgebraRow(props: {
       <button
         type="button"
         class="dot"
-        // --- a11y --- Med mønstre skilles fargene også av formen på prikken.
+        // Med mønstre skilles fargene også av formen på prikken.
         data-shape={patterns() ? paletteIndex(object().color) : undefined}
         style={{ "--dot": cssColor(object().color) }}
         aria-pressed={object().visible}
@@ -201,7 +194,6 @@ export default function AlgebraRow(props: {
             }}
           >
             <input
-              // --- help ---
               data-complete="algebra"
               role="combobox"
               aria-autocomplete="list"
@@ -218,7 +210,7 @@ export default function AlgebraRow(props: {
               spellcheck={false}
               onInput={(e) => {
                 setDraft(e.currentTarget.value);
-                // --- layout-ux --- Feilen gjaldt det som stod der før.
+                // Feilen gjaldt det som stod der før.
                 setError(undefined);
               }}
               onKeyDown={(event) => {
@@ -248,7 +240,6 @@ export default function AlgebraRow(props: {
             <p class="search-note">{t("search.limited", { from: range()[0], to: range()[1] })}</p>
           )}
         </Show>
-        {/* --- flyt --- */}
         <Show when={object().noValues}>
           <p class="hint">{t("flow.noGraph")}</p>
         </Show>
@@ -289,7 +280,7 @@ export default function AlgebraRow(props: {
           <Icon name="more" />
         </button>
       </div>
-      {/* --- layout-ux --- Forslagene får hele bredden, så de ikke blir en høy spalte. */}
+      {/* Forslagene får hele bredden, så de ikke blir en høy spalte. */}
       <Show when={props.selected && suggestions.latest?.length}>
         <div class="suggestions" role="group" aria-label={t("suggest.label")}>
           <For each={suggestions.latest}>
@@ -316,7 +307,6 @@ export default function AlgebraRow(props: {
             items={[
               { label: t("row.delete"), run: remove },
               { label: t("row.duplicate"), run: duplicate },
-              // --- conic ---
               ...(object().conic
                 ? [
                     {
@@ -326,7 +316,6 @@ export default function AlgebraRow(props: {
                     },
                   ]
                 : []),
-              // --- vector form ---
               ...(object().vectorForm !== undefined
                 ? [
                     {
@@ -335,11 +324,9 @@ export default function AlgebraRow(props: {
                     },
                   ]
                 : []),
-              // --- dynamics ---
               ...(traceable()
                 ? [{ label: t(object().trace ? "trace.off" : "trace.on"), run: toggleTrace }]
                 : []),
-              // --- layout-ux ---
               ...(object().name ? [{ label: t("row.rename"), run: () => setRenaming(object().id) }] : []),
               { label: t("row.settings"), run: () => openProperties(object().id) },
             ]}

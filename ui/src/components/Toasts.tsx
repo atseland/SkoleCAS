@@ -27,7 +27,7 @@ export default function Toasts() {
     setHeld(false);
     setToast(undefined);
   };
-  // --- flyt --- Et tilbud som ikke lenger gjelder, trekkes.
+  // Et tilbud som ikke lenger gjelder, trekkes.
   createEffect(() => {
     if (toast()?.valid?.() === false) close();
   });

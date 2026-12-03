@@ -26,7 +26,7 @@ export const [tableInterval, setTableInterval] = createSignal({ start: "-5", end
 /** Punktlisten den manuelle tabellen viser; `null` er en ny. */
 export const [manualId, setManualId] = createSignal<number | null>(null);
 
-// --- flyt --- Valgene viser til objekter i dokumentet.
+// Valgene viser til objekter i dokumentet.
 onNewDocument(() => {
   setLeftOut(new Set<number>());
   setManualId(null);

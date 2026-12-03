@@ -120,7 +120,7 @@ function draw(
       const radius = Math.min(4, width / 2, height);
       ctx.roundRect(f.x(bar.x) - width / 2, base - height, width, height, [radius, radius, 0, 0]);
       ctx.fill();
-      // --- a11y --- Utvalget har skravur og kontur, så det ikke bare skilles på farge.
+      // Utvalget har skravur og kontur, så det ikke bare skilles på farge.
       if (bar.selected) mark(ctx, color("--surface"), color("--ink"));
     }
   } else {
@@ -133,7 +133,6 @@ function draw(
       ctx.globalAlpha = 0.3;
       ctx.fill();
       ctx.globalAlpha = 1;
-      // --- a11y ---
       mark(ctx, color("--accent"));
       ctx.strokeStyle = color("--accent");
       for (const s of [chart.shade[0], chart.shade[chart.shade.length - 1]]) {
@@ -170,7 +169,6 @@ function draw(
   line(MARGIN.left, crisp(base), right, crisp(base));
 }
 
-// --- a11y ---
 /** Avstanden mellom strekene i skravuren. */
 const HATCH = 6;
 

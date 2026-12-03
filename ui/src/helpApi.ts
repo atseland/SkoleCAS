@@ -1,4 +1,3 @@
-// --- help ---
 // Speiler DTO-ene i crates/skolecas-api/src/commands_help.rs.
 import type { ObjectKind } from "./api";
 import type { Language } from "./i18n";

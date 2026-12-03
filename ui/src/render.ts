@@ -93,7 +93,6 @@ function halo(p: Painter, style: Style) {
   p.ctx.restore();
 }
 
-// --- settings/export/exam ---
 export { SLIDER_PX };
 
 export function sliderGeometry(
@@ -134,7 +133,6 @@ function marker(p: Painter, shape: string, style: Style, [x, y]: Vec2, r: number
     ctx.fill();
   }
 }
-// --- /settings/export/exam ---
 
 export function render(
   ctx: CanvasRenderingContext2D,
@@ -150,7 +148,6 @@ export function render(
   const marked = (id: number | null) => id !== null && highlight.has(id);
   const draw = (item: DrawItem) => {
     switch (item.type) {
-      // --- dynamics ---
       case "dots": {
         ctx.save();
         ctx.globalAlpha *= 0.45;
@@ -215,7 +212,6 @@ export function render(
       case "text":
         text(p, item.style.color, item.style.pointSize, item.text, screen(item.pos));
         break;
-      // --- settings/export/exam ---
       case "background":
         ctx.fillStyle = p.color(item.color);
         ctx.fillRect(0, 0, size.width, size.height);
@@ -265,7 +261,6 @@ export function render(
         text(p, item.style.color, POINT_LABEL_PX, item.text, [x, y - 12]);
         break;
       }
-      // --- /settings/export/exam ---
     }
   };
   for (const list of lists) list.items.forEach(draw);

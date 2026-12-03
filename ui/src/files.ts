@@ -21,7 +21,7 @@ export async function save(saveAs = false): Promise<boolean> {
     await flushView();
     const { done } = await api.save(saveAs);
     await refresh();
-    // --- layout-ux --- Kvittering: filnavnet øverst er lett å overse.
+    // Kvittering: filnavnet øverst er lett å overse.
     if (done) inform(t("filemenu.saved", { name: documentState().name ?? "" }));
     return done;
   } catch (reason) {
@@ -34,7 +34,7 @@ export async function save(saveAs = false): Promise<boolean> {
 /** Kjør `action` nå, eller etter spørsmålet hvis noe ville gått tapt. */
 export function replacing(action: () => Promise<unknown>) {
   const run = async () => {
-    // --- flyt --- Hvor markøren stod, før arbeidsflaten eventuelt bygges på nytt.
+    // Hvor markøren stod, før arbeidsflaten eventuelt bygges på nytt.
     const working = document.activeElement?.closest(".content") != null;
     pauseAll();
     holdView();
@@ -47,14 +47,12 @@ export function replacing(action: () => Promise<unknown>) {
     }
     await loadView();
     await refresh();
-    // --- flyt ---
     if (working && document.activeElement === document.body) {
       document.querySelector<HTMLElement>(".content :is(input[data-complete], .sheet-editor, canvas)")?.focus();
     }
-    // --- filer ---
     await showAppNotices();
   };
-  // --- flyt --- Det halvskrevne sendes først, så spørsmålet om lagring gjelder det også.
+  // Det halvskrevne sendes først, så spørsmålet om lagring gjelder det også.
   void flushEdits()
     .then(refresh)
     .then(async () => {

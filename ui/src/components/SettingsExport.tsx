@@ -10,7 +10,7 @@ import Dialog from "./Dialog";
 import { Check, Choice } from "./SettingsPreferences";
 
 export default function SettingsExport(props: { onClose: () => void }) {
-  // --- 3d export --- vises bare 3D, er det den som foreslås.
+  // Vises bare 3D, er det den som foreslås.
   type Source = ViewId | "graphics3d";
   const only3d = panels().includes("graphics3d") && !panels().includes("graphics");
   const [view, setView] = createSignal<Source>(only3d ? "graphics3d" : "graphics");

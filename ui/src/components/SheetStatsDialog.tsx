@@ -223,7 +223,6 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
             </select>
           </label>
         </Show>
-        {/* --- flyt --- */}
         <Show when={mode() === "one" && columns.length > 0 && part() === range}>
           <p class="hint">{t("flow.mixedColumns")}</p>
         </Show>

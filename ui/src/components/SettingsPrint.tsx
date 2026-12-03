@@ -4,7 +4,6 @@ import type { ObjectDto, ResultLine } from "../api";
 import { imageRequest } from "../exporting";
 import { t } from "../i18n";
 import { panels } from "../layout";
-// --- lists ---
 import { booleanValue } from "../lists";
 import { prefsApi } from "../prefsApi";
 import { snapshot3d } from "../space/snapshot";
@@ -22,7 +21,7 @@ const printed = (o: ObjectDto): ResultLine[] => {
 
 export default function SettingsPrint(props: { onClose: () => void }) {
   let view!: HTMLDivElement;
-  // --- 3d export --- uten 2D-grafikk på skjermen skrives bare 3D-visningen ut.
+  // Uten 2D-grafikk på skjermen skrives bare 3D-visningen ut.
   const space = panels().includes("graphics3d");
   const flat = !space || panels().includes("graphics");
   const [picture] = createResource(

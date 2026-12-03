@@ -76,7 +76,7 @@ export interface Done {
 }
 
 export const api = {
-  // --- tallformat --- verdiene i tallfelt, lest av motoren.
+  // Verdiene i tallfelt, lest av motoren.
   numberFields: (texts: string[]) =>
     call<{ values?: number[]; error: EngineError | null }>("number_fields", { texts }),
   evalInput: (text: string) => call<InputResult>("eval_input", { text }),
@@ -90,10 +90,8 @@ export const api = {
     call<boolean>("move_point", { id, x, y, unitsPerPx, gesture }),
   dragObject: (id: number, dx: number, dy: number, gesture: number) =>
     call<boolean>("drag_object", { id, dx, dy, gesture }),
-  // --- ytelse ---
   endGesture: (gesture: number) => call<boolean>("end_gesture", { gesture }),
   refreshPending: () => call<boolean>("refresh_pending"),
-  // --- /ytelse ---
   pick: (x: number, y: number, unitsPerPx: number) =>
     call<Pick | null>("pick", { x, y, unitsPerPx }),
   objects: () => call<ObjectDto[]>("objects"),
@@ -114,9 +112,7 @@ export const api = {
   casDelete: (row: number) => call<boolean>("cas_delete", { row }),
   casSubstitution: (row: number, text: string, variable: string, value: string) =>
     call<Substitution | null>("cas_substitution", { row, text, variable, value }),
-  // --- cas ---
   casShow: (row: number, shown: boolean) => call<CasResult>("cas_show", { row, shown }),
-  // --- calc ---
   calculate: (text: string, answers: string[]) => call<CalcResult>("calculate", { text, answers }),
   documentState: () => call<DocumentState>("document_state"),
   /** Alt som vises etter en endring; lister merket i `known` utelates når de er uendret. */
@@ -128,7 +124,6 @@ export const api = {
   recentFiles: () => call<RecentFile[]>("recent_files"),
   recoverable: () => call<string | null>("recoverable"),
   recover: (accept: boolean) => call<void>("recover", { accept }),
-  // --- filer ---
   appNotices: () => call<AppNotice[]>("app_notices"),
   closeWindow: (save: boolean) => call<boolean>("close_window", { save }),
 };

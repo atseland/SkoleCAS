@@ -124,7 +124,7 @@ export const scrollMemory = { left: 0, top: 0 };
 export interface StatsRequest {
   range: string;
   mode: "one" | "two";
-  /** --- flyt --- Delen av merkingen «Én variabel» åpner med. */
+  /** Delen av merkingen «Én variabel» åpner med. */
   part?: string;
 }
 export const [statsRequest, setStatsRequest] = createSignal<StatsRequest>();
@@ -147,7 +147,6 @@ export function edit(send: () => Promise<SheetReply>, written?: string): Promise
 /** Ferdig når endringene som er sendt, er utført. */
 export const settled = () => changes.settled();
 
-// --- flyt ---
 /** Kjør `send` etter det som alt står i køen, så utklipp og endringer skjer i samme rekkefølge. */
 export const inOrder = <T>(send: () => Promise<T>): Promise<T> => changes(send);
 

@@ -80,7 +80,7 @@ export default function SpaceView() {
   const [selected, setSelected] = createSignal<number | null>(null);
   const [hover, setHover] = createSignal<Hit>();
   const [spinning, setSpinning] = createSignal(false);
-  // --- a11y --- Oppsummeringen av visningen, laget i Rust.
+  // Oppsummeringen av visningen, laget i Rust.
   const [summary, setSummary] = createSignal("");
   let enterList: (() => void) | undefined;
   /** Øker når et verktøy har fått et klikk, så punktene det venter med vises. */
@@ -105,13 +105,12 @@ export default function SpaceView() {
   // Boksen endres bare ved zoom og panorering; rotasjon trenger ingen ny scene.
   const box = createMemo(() => JSON.stringify(viewBox(orbit())));
   let settle: ReturnType<typeof setTimeout> | undefined;
-  // --- e2e --- Den utsatte hentingen regnes som underveis.
+  // Den utsatte hentingen regnes som underveis.
   let settling: (() => void) | undefined;
   const unsettle = () => {
     clearTimeout(settle);
     settling?.();
   };
-  // --- /e2e ---
   createEffect(
     on([box, revision, clicks, tool], () => {
       unsettle();
@@ -209,7 +208,7 @@ export default function SpaceView() {
     if (!spinning()) return;
     let previous: number | undefined;
     let tick = requestAnimationFrame(function step(now) {
-      // --- a11y --- Med mindre bevegelse roteres visningen i rolige hopp, ett i sekundet.
+      // Med mindre bevegelse roteres visningen i rolige hopp, ett i sekundet.
       if (reducedMotion() && previous !== undefined && now - previous < 1000) {
         tick = requestAnimationFrame(step);
         return;
@@ -408,7 +407,7 @@ export default function SpaceView() {
   function nudge(delta: Vec3): boolean {
     const point = points().find((p) => p.object === selected() && p.draggable);
     if (!point || !view) return false;
-    // --- flyt --- Rust flytter fra der punktet er; scenen her kan henge etter.
+    // Rust flytter fra der punktet er; scenen her kan henge etter.
     const units = view.unitsPerPx(point.pos);
     const step = 10 * units;
     void change(flowApi.nudgePoint(point.object!, delta.map((d) => d * step) as Vec3, units));
@@ -449,7 +448,7 @@ export default function SpaceView() {
 
   // ---- Beskrivelse ----------------------------------------------------------------------------
 
-  // --- a11y --- Utsnittet motoren får: boksen sett ovenfra, med rutesteg på én enhet.
+  // Utsnittet motoren får: boksen sett ovenfra, med rutesteg på én enhet.
   const box2d = (): Viewport => {
     const { center, half } = orbit();
     return {
@@ -484,7 +483,6 @@ export default function SpaceView() {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       setSize({ width, height });
-      // --- export ---
       if (width >= 1 && height >= 1) setSpaceSize({ width, height });
     });
     observer.observe(container);
@@ -558,7 +556,6 @@ export default function SpaceView() {
         />
         <HistoryCorner />
         <div class="corner bottom-right">
-          {/* --- layout-ux --- */}
           <button
             type="button"
             class="icon-button"

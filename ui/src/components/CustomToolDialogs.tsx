@@ -1,4 +1,4 @@
-// --- custom tools --- Dialogene «Lag nytt verktøy» og «Administrer verktøy».
+// Dialogene «Lag nytt verktøy» og «Administrer verktøy».
 import { createSignal, For, Match, onMount, Show, Switch } from "solid-js";
 import { dialog, setDialog } from "../commands";
 import { changeTools, ICONS, kindKey, loadTools, PREFIX, shelves } from "../customTools";

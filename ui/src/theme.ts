@@ -19,7 +19,6 @@ export function nextTheme() {
   chooseTheme(THEMES[(THEMES.indexOf(theme()) + 1) % THEMES.length]);
 }
 
-// --- settings/export/exam ---
 export { THEMES };
 
 export function chooseTheme(next: Theme) {
@@ -28,4 +27,3 @@ export function chooseTheme(next: Theme) {
   applyTheme(next);
   rememberTheme(next);
 }
-// --- /settings/export/exam ---

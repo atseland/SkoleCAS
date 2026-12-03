@@ -1,6 +1,5 @@
 // Fordeling, parametre og intervall til venstre; graf eller tabell til høyre.
 import { createEffect, createMemo, createSignal, createUniqueId, For, Index, Show } from "solid-js";
-// --- flyt ---
 import { documentEpoch } from "../documentScope";
 import { newest, serial } from "../queue";
 import { arrowNav } from "../focus";
@@ -57,7 +56,7 @@ export default function ProbabilityDistribution() {
 
   const result = () => computed()?.result ?? undefined;
   const error = () => computed()?.error ?? undefined;
-  // --- flyt --- Mens en verdi er ugyldig, står grafen og grensene fra sist alt var gyldig.
+  // Mens en verdi er ugyldig, står grafen og grensene fra sist alt var gyldig.
   const lastValid = createMemo<Computed | undefined>((last) => {
     const now = computed();
     if (!now || now.result) return now;
@@ -90,7 +89,7 @@ export default function ProbabilityDistribution() {
     const born = documentEpoch();
     try {
       const reply = await probabilityApi.compute(asked, text);
-      // --- flyt --- Innstillingene kan være endret mens det ble regnet.
+      // Innstillingene kan være endret mens det ble regnet.
       if (born !== documentEpoch()) return;
       const now = s();
       // Er grensene skrevet om, gjelder det brukeren skrev sist.
@@ -290,7 +289,7 @@ export default function ProbabilityDistribution() {
           <p class="probability-help">{t(`probability.solveHint.${s().mode}`)}</p>
         </fieldset>
 
-        {/* --- flyt --- Feil som ikke hører til et felt her. */}
+        {/* Feil som ikke hører til et felt her. */}
         <Show when={error() && !placed(error()!.field) ? error() : undefined}>
           {(e) => (
             <p id={ids.error} class="error" role="alert">

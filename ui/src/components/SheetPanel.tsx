@@ -14,10 +14,8 @@ import {
   onMount,
   Show,
 } from "solid-js";
-// --- flyt ---
 import { documentEpoch, onNewDocument } from "../documentScope";
 import { flowApi } from "../flow";
-// --- /flyt ---
 import { t } from "../i18n";
 import {
   bounds,
@@ -89,7 +87,7 @@ export default function SheetPanel() {
   const [menu, setMenu] = createSignal<{ x: number; y: number }>();
   const [address, setAddress] = createSignal<string>();
   let drag: Drag | undefined;
-  // --- flyt --- Det halvskrevne hører til dokumentet; byttes det ut, skal det ikke skrives dit.
+  // Det halvskrevne hører til dokumentet; byttes det ut, skal det ikke skrives dit.
   onCleanup(onNewDocument(() => setEditing(undefined)));
 
   // ---- Mål -----------------------------------------------------------------------------------
@@ -299,7 +297,7 @@ export default function SheetPanel() {
     if (born === documentEpoch()) setStatsRequest(request);
   }
 
-  // --- flyt --- To tallkolonner er x og y, ikke ett datasett.
+  // To tallkolonner er x og y, ikke ett datasett.
   async function suggested(range: string, width: number, mode: "one" | "two"): Promise<StatsRequest> {
     if (mode === "two" || width < 2) return { range, mode };
     try {
@@ -662,7 +660,6 @@ export default function SheetPanel() {
         <input
           ref={bar}
           type="text"
-          // --- help ---
           data-complete="sheet"
           role="combobox"
           aria-autocomplete="list"
@@ -739,7 +736,7 @@ export default function SheetPanel() {
               {(row) => (
                 <div
                   class="sheet-head"
-                  // --- a11y --- Radnummeret leses fra radens egen overskrift.
+                  // Radnummeret leses fra radens egen overskrift.
                   aria-hidden="true"
                   classList={{ selected: row() >= area().top && row() <= area().bottom }}
                   style={{ top: `${row() * ROW_H}px` }}
@@ -832,7 +829,7 @@ export default function SheetPanel() {
               <span class="sheet-fill" aria-hidden="true" onPointerDown={startFill} />
             </div>
             <Show when={fillTo()}>{(target) => <div class="sheet-preview" style={box(target())} />}</Show>
-            {/* --- a11y --- Redigeringsfeltet er den aktive cellen i rutenettet. */}
+            {/* Redigeringsfeltet er den aktive cellen i rutenettet. */}
             <div role="row">
               <div role="gridcell">
             <input

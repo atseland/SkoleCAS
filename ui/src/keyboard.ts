@@ -5,7 +5,6 @@ import { keyboardChoice, setKeyboardChoice } from "./choices";
 export const [keyboardOpen, setKeyboardOpen] = createSignal(false);
 let target: HTMLInputElement | undefined;
 
-// --- layout-ux ---
 const mathInput = (node: EventTarget | null) =>
   node instanceof HTMLInputElement && node.hasAttribute("data-math") ? node : undefined;
 

@@ -7,10 +7,8 @@ export type AppDialog =
   | "print"
   | "examStart"
   | "examEnd"
-  // --- custom tools ---
   | "toolCreate"
   | "toolManage"
-  // --- animation export ---
   | "animation";
 
 export const [dialog, setDialog] = createSignal<AppDialog>();
@@ -21,10 +19,8 @@ const COMMANDS: AppDialog[] = [
   "print",
   "examStart",
   "examEnd",
-  // --- custom tools ---
   "toolCreate",
   "toolManage",
-  // --- animation export ---
   "animation",
 ];
 

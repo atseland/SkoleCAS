@@ -41,7 +41,6 @@ const PATHS = {
   regularPolygon: ["M12 3l8.5 6.2-3.3 10H6.8l-3.3-10z", "M12 12h.01"],
   circleRadius: ["M12 4a8 8 0 1 0 .01 0", "M12 12h8"],
   circle3: ["M12 4a8 8 0 1 0 .01 0", "M12 4h.01M5 16h.01M19 16h.01"],
-  // --- conic ---
   ellipse: ["M3 12c0-3.3 4-6 9-6s9 2.7 9 6-4 6-9 6-9-2.7-9-6z", "M8 12h.01M16 12h.01"],
   hyperbola: ["M4 4c6 5 6 11 0 16", "M20 4c-6 5-6 11 0 16", "M5 12h.01M19 12h.01"],
   parabola: ["M5 3c2 17 12 17 14 0", "M3 21h18", "M12 10h.01"],
@@ -54,7 +53,6 @@ const PATHS = {
   rotate: ["M19 12a7 7 0 1 1-3-5.7", "M16 3v4h4"],
   translate: ["M3 12h13M12 7l5 5-5 5", "M21 5v14"],
   dilate: ["M4 20h8v-8H4z", "M4 12V4h16v16h-8", "M13 11l4-4M13 7h4v4"],
-  // --- dynamics ---
   protocol: ["M10 6h10M10 12h10M10 18h10", "M4 5l1 -1v4M4 11h2l-2 3h2M4 17h2v3H4"],
   median: ["M3 19h18L9 4z", "M9 4l3 15", "M12 19h.01"],
   centroid: ["M3 19h18L9 4z", "M10 14.5h.01", "M8 14.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0"],
@@ -68,7 +66,6 @@ const PATHS = {
   semicircle: ["M3 17a9 9 0 0 1 18 0z", "M3 17h.01M21 17h.01"],
   compass: ["M12 5L6 20M12 5l6 15", "M12 3v2", "M8.5 14a8 8 0 0 0 7 0"],
   text: ["M5 6h14", "M12 6v13", "M9 19h6"],
-  // --- locus ---
   locus: ["M3 17c3-12 15-12 18 0", "M12 8h.01", "M5 20h.01M10 20h.01M15 20h.01M19 20h.01"],
   slider: ["M3 12h18", "M13 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0"],
   plane: ["M3 16l5-8h13l-5 8z"],
@@ -76,7 +73,6 @@ const PATHS = {
   substitute: ["M4 8h10l-3-3M20 16H10l3 3"],
   normal: ["M3 19c5 0 5-13 9-13s4 13 9 13", "M3 21h18"],
   binomial: ["M5 20v-4M9.5 20v-10M14 20V6M18.5 20v-7"],
-  // --- 3d ---
   prism: ["M4 8l6-4 10 3v10l-6 4-10-3z", "M4 8l10 3 6-4M14 11v10"],
   pyramid: ["M12 3L3 17l10 4 8-6z", "M12 3l1 18"],
   volume: ["M12 3l8 4.5v9L12 21l-8-4.5v-9z", "M4 7.5l8 4.5 8-4.5M12 12v9"],
@@ -84,7 +80,7 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-// --- custom tools --- ikonnavn fra filer kan være ukjente.
+// Ikonnavn fra filer kan være ukjente.
 export const iconOr = (name: string, fallback: IconName): IconName =>
   Object.hasOwn(PATHS, name) ? (name as IconName) : fallback;
 

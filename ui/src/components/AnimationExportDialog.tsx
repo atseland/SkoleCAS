@@ -1,4 +1,4 @@
-// --- animation export --- Dialogen for eksport av en animasjon som GIF eller PNG-filer.
+// Dialogen for eksport av en animasjon som GIF eller PNG-filer.
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import type { ViewId } from "../api";
 import { animationApi, type Animatable, type AnimationRequest } from "../animationApi";

@@ -2,7 +2,6 @@
 import { createSignal } from "solid-js";
 import { a11yApi, announce, announceObjects } from "./a11y";
 import { api, type ToolClick, type ToolResult, type Viewport } from "./api";
-// --- custom tools ---
 import { toolHint } from "./customTools";
 import { onNewDocument } from "./documentScope";
 import { errorText, t } from "./i18n";
@@ -13,13 +12,12 @@ import { serial } from "./queue";
 
 /** Objektene verktøyet har valgt så langt. */
 export const [picked, setPicked] = createSignal<number[]>([]);
-// --- layout-ux ---
 /** Antall valg så langt, til framdriften i veiledningen. */
 export const [pickCount, setPickCount] = createSignal(0);
 /** Verktøyet venter på et tall. */
 export const [needsValue, setNeedsValue] = createSignal(false);
 
-// --- flyt --- Valgene er objekter i dokumentet.
+// Valgene er objekter i dokumentet.
 onNewDocument(() => {
   setPicked([]);
   setPickCount(0);
@@ -32,7 +30,7 @@ export async function apply(result: ToolResult) {
   setNeedsValue(result.status === "needsValue");
   if (result.error) inform(errorText(result.error), "error");
   if (result.status === "created") await refresh();
-  // --- a11y --- Utfallet leses opp; feil har sin egen varsling.
+  // Utfallet leses opp; feil har sin egen varsling.
   void report(result);
 }
 

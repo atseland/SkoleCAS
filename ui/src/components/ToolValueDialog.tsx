@@ -49,7 +49,6 @@ function Value() {
             onInput={(e) => setText(e.currentTarget.value)}
           />
         </label>
-        {/* --- dynamics --- */}
         <Show when={tool() === "text"}>
           <p class="hint">{t("value.textHint")}</p>
         </Show>

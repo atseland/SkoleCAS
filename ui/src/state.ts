@@ -18,7 +18,6 @@ const [documentState, setDocumentState] = createSignal<DocumentState>({
   dirty: false,
   canUndo: false,
   canRedo: false,
-  // --- flyt ---
   generation: 0,
   revision: 0,
 });
@@ -36,7 +35,7 @@ export function fail(reason: unknown) {
   );
 }
 
-// --- custom tools --- Verktøyene brukeren har laget kommer med øyeblikksbildet.
+// Verktøyene brukeren har laget kommer med øyeblikksbildet.
 const [shelves, setShelves] = createSignal<Shelves>({
   document: [],
   library: [],
@@ -52,7 +51,6 @@ export function showShelves(next: Shelves) {
   setShelves(next);
 }
 
-// --- ytelse ---
 /** Er det bedt om en henting som skyldes mer enn at noe flytter på seg? */
 let more = false;
 /** Se [`calmRevision`]. */
@@ -64,7 +62,7 @@ const reload = coalescing(async () => {
   try {
     const next = await api.snapshot({ ...known });
     batch(() => {
-      // --- flyt --- Før innholdet vises, så ingenting fra forrige dokument treffer det.
+      // Før innholdet vises, så ingenting fra forrige dokument treffer det.
       enterDocument(next.document.generation);
       setObjects(next.objects);
       if (next.casRows) setCasRows(next.casRows);
@@ -102,7 +100,6 @@ export async function change<T>(action: Promise<T>, show = refresh): Promise<T |
 export const latest = <A extends unknown[]>(send: (...args: A) => Promise<unknown>) =>
   coalescing((...args: A) => change(send(...args)));
 
-// --- ytelse ---
 let moves = 0;
 let releases = 0;
 
@@ -143,7 +140,7 @@ export async function release(sender: { idle: () => Promise<void> }, gesture: nu
 // En glider melder ikke alltid fra når den slippes, f.eks. når den ender der den startet.
 for (const type of ["pointerup", "pointercancel", "blur"]) {
   window.addEventListener(type, () => {
-    // --- e2e --- Den utsatte oppryddingen regnes som underveis.
+    // Den utsatte oppryddingen regnes som underveis.
     const done = track();
     setTimeout(() => {
       if (releases === 0) setDragging(false);
@@ -151,7 +148,6 @@ for (const type of ["pointerup", "pointercancel", "blur"]) {
     });
   });
 }
-// --- /ytelse ---
 
 let lastGesture = Date.now();
 export const newGesture = () => ++lastGesture;
@@ -178,10 +174,8 @@ createRoot(() =>
 
 /** Sekunder fra den ene enden av glideren til den andre. */
 const SWEEP_SECONDS = 5;
-// --- ytelse ---
 /** Hvor ofte en animasjon henter tunge verdier som ellers ville ventet til den stoppes. */
 const REFRESH_MS = 1000;
-// --- /ytelse ---
 
 export function pause(id: number) {
   const frame = running.get(id);
@@ -194,7 +188,6 @@ export function pause(id: number) {
 }
 
 export const pauseAll = () => [...running.keys()].forEach(pause);
-// --- flyt ---
 onNewDocument(pauseAll);
 
 export function play(id: number) {
@@ -209,15 +202,13 @@ export function play(id: number) {
   let previous: number | undefined;
   let refreshed = performance.now();
   const tick = (now: number) => {
-    // --- ytelse ---
     if (now - refreshed >= REFRESH_MS) {
       refreshed = now;
       void api.refreshPending().catch(fail);
     }
-    // --- /ytelse ---
     const range = slider();
     if (!range) return pause(id);
-    // --- a11y --- Med mindre bevegelse går glideren i rolige hopp, ett i sekundet.
+    // Med mindre bevegelse går glideren i rolige hopp, ett i sekundet.
     if (reducedMotion() && previous !== undefined && now - previous < 1000) {
       running.set(id, requestAnimationFrame(tick));
       return;
@@ -245,10 +236,8 @@ export function redo() {
   void change(api.redo());
 }
 
-// --- flyt ---
 onHostFailure(fail);
 
-// --- skall ---
 /** Korteste tid mellom to hentinger etter at motoren har stoppet en kommando. */
 const RECOVER_MS = 2000;
 let recovered = 0;
@@ -262,4 +251,3 @@ onEngineCrash(() => {
   recovered = Date.now();
   void refresh();
 });
-// --- /skall ---

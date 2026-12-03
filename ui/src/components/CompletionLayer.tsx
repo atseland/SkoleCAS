@@ -1,4 +1,3 @@
-// --- help ---
 // Autoforslag og parameterhint for alle felt merket `data-complete`. Én lytter for hele appen, så
 // panelene bare trenger merket. Forslagene kommer fra motoren; her vises de og velges de.
 //
@@ -53,7 +52,7 @@ const pending = new WeakMap<HTMLInputElement, Set<string>>();
 let timer: number | undefined;
 /** Hver ny forespørsel, og alt som lukker lista, gjør svaret underveis foreldet. */
 const ask = newest();
-// --- e2e --- Den utsatte hentingen regnes som underveis.
+// Den utsatte hentingen regnes som underveis.
 let delayed: (() => void) | undefined;
 
 function forget() {
@@ -341,7 +340,7 @@ export default function CompletionLayer() {
     <>
       <div
         class="completion"
-        // --- a11y --- Et landemerke mens forslagene eller hjelpen er framme.
+        // Et landemerke mens forslagene eller hjelpen er framme.
         role="region"
         aria-label={t("a11y.completion")}
         style={css()}
