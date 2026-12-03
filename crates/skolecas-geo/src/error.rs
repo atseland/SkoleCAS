@@ -28,6 +28,9 @@ pub enum GeoError {
     // --- inline ---
     #[error("«{command}» forventer {expected}, fikk {found}")]
     Arguments { command: String, expected: &'static str, found: String },
+    // --- custom tools ---
+    #[error("punktet «{0}» er verken blant inndataene eller avhengig av dem")]
+    ToolInput(String),
     #[error("objektet kan ikke dras")]
     NotDraggable,
     #[error("objektet er ikke et fritt tall")]

@@ -170,6 +170,13 @@ const SHAPE_TAGS: [&str; 13] = [
 ];
 // --- /dynamics ---
 
+// --- custom tools ---
+/// Kommandonavnet en variant skrives med.
+pub(crate) fn written_name(tag: &str) -> Option<&'static str> {
+    SPECS.iter().find(|s| s.tag == tag).map(|s| s.names[0])
+}
+// --- /custom tools ---
+
 /// Skal verktøydefinisjonen `tag` ha et objekt på plass nr. `i`?
 pub(crate) fn object_slot(tag: &str, i: usize) -> bool {
     SPECS.iter().any(|s| s.tag == tag && s.takes_object(i))

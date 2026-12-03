@@ -45,6 +45,9 @@ mod fit;
 mod lists;
 mod vectors;
 // --- /lists ---
+// --- custom tools ---
+mod macros;
+// --- /custom tools ---
 mod input;
 mod inputs;
 // --- locus ---
@@ -109,6 +112,9 @@ pub use skolecas_sheet as spreadsheet;
 pub use space::{Solid, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue};
 pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};
 pub use tools::{Click, Tool, ToolOutcome, ToolSession};
+// --- custom tools ---
+pub use macros::{CustomTool, CustomToolSession, ToolInput, ToolStep, ToolStyle};
+// --- /custom tools ---
 pub use value::{AngleArc, AngleValue, GeoValue, Line};
 
 /// Identifikator for et objekt i konstruksjonen.
