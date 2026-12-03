@@ -1,19 +1,22 @@
 import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { api, type DrawItem, type DrawList, type Vec2, type ViewId } from "../api";
 import { t, type Key } from "../i18n";
-import { app, setTool, tool } from "../layout";
+import { app, tool } from "../layout";
 import { render, toScreen, toWorld, type Camera, type Size } from "../render";
 import {
-  change,
   documentState,
+  fail,
   latest,
   newGesture,
   objects,
+  pauseAll,
   redo,
   revision,
   undo,
 } from "../state";
 import { colors } from "../theme";
+import { click, picked } from "../tools";
+import { setVisibleRange } from "../view";
 import Icon from "./Icon";
 
 const HOME: Camera = { cx: 0, cy: 0, scale: 60 };
@@ -22,11 +25,19 @@ const MAX_SCALE = 1e9;
 const ZOOM_STEP = 1.4;
 /** Hvor nær pekeren må være et punkt, i piksler. */
 const HIT_RADIUS = 14;
+/** Beveger pekeren seg lenger enn dette med et verktøy valgt, er det panorering og ikke klikk. */
+const CLICK_SLOP = 5;
+const NOTHING: DrawList = { items: [] };
 
 type PointItem = Extract<DrawItem, { type: "point" }>;
 type Drag =
   | { type: "pan"; x: number; y: number }
-  | { type: "point"; id: number; gesture: number; offset: Vec2 };
+  | { type: "point"; id: number; gesture: number; offset: Vec2 }
+  | { type: "object"; id: number; gesture: number; start: Vec2 }
+  /** Verktøyklikk som avgjøres når pekeren slippes. */
+  | { type: "click"; x: number; y: number }
+  /** Venter på å få vite hva som ligger under pekeren. */
+  | { type: "pick"; x: number; y: number };
 
 // Utsnittet huskes per visning når panelene bygges om.
 const cameras: Record<ViewId, ReturnType<typeof createSignal<Camera>>> = {
@@ -44,6 +55,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   const [hover, setHover] = createSignal<PointItem>();
   const [selected, setSelected] = createSignal<number | null>(null);
   const [announcement, setAnnouncement] = createSignal("");
+  const [preview, setPreview] = createSignal<DrawList>(NOTHING);
   const pointers = new Map<number, Vec2>();
   let drag: Drag | undefined;
   let requested = 0;
@@ -52,6 +64,42 @@ export default function GraphicsView(props: { view: ViewId }) {
   const move = latest((id: number, x: number, y: number, units: number, gesture: number) =>
     api.movePoint(id, x, y, units, gesture),
   );
+  const moveObject = latest((id: number, dx: number, dy: number, gesture: number) =>
+    api.dragObject(id, dx, dy, gesture),
+  );
+
+  const viewport = (cam: Camera, s: Size) => {
+    const [xmin, ymax] = toWorld(cam, s, [0, 0]);
+    const [xmax, ymin] = toWorld(cam, s, [s.width, s.height]);
+    return { xmin, xmax, ymin, ymax, widthPx: s.width, heightPx: s.height };
+  };
+
+  // Gummistrikken: bare det nyeste pekerstedet spørres om.
+  let wanted: Vec2 | undefined;
+  let asking = false;
+  async function rubberBand(at: Vec2 | undefined) {
+    wanted = at;
+    if (asking) return;
+    asking = true;
+    while (wanted) {
+      const [x, y] = wanted;
+      const active = tool();
+      wanted = undefined;
+      try {
+        const next = await api.toolPreview(active, viewport(camera(), size()), x, y);
+        if (active === tool() && cursor()) setPreview(next);
+      } catch (reason) {
+        fail(reason);
+      }
+    }
+    asking = false;
+  }
+  // Skissen gjelder ikke lenger når verktøyet eller innholdet endres.
+  createEffect(() => {
+    tool();
+    revision();
+    setPreview(NOTHING);
+  });
 
   // Ny tegneliste når utsnittet eller innholdet endres. Eldre svar enn det viste forkastes.
   createEffect(() => {
@@ -59,11 +107,11 @@ export default function GraphicsView(props: { view: ViewId }) {
     const s = size();
     revision();
     if (s.width < 1 || s.height < 1) return;
-    const [xmin, ymax] = toWorld(cam, s, [0, 0]);
-    const [xmax, ymin] = toWorld(cam, s, [s.width, s.height]);
+    const next = viewport(cam, s);
+    setVisibleRange([next.xmin, next.xmax]);
     const sequence = ++requested;
     api
-      .drawList(props.view, { xmin, xmax, ymin, ymax, widthPx: s.width, heightPx: s.height })
+      .drawList(props.view, next)
       .then((next) => {
         if (sequence < shown) return;
         shown = sequence;
@@ -78,7 +126,9 @@ export default function GraphicsView(props: { view: ViewId }) {
     const s = size();
     const cam = camera();
     const current = list();
-    const highlight = hover()?.object ?? selected();
+    const sketch = preview();
+    const highlight = new Set(picked());
+    for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
     colors();
     const ratio = window.devicePixelRatio || 1;
     const width = Math.round(s.width * ratio);
@@ -88,12 +138,12 @@ export default function GraphicsView(props: { view: ViewId }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    render(ctx, current, cam, s, ratio, highlight);
+    render(ctx, [current, sketch], cam, s, ratio, highlight);
   });
 
   const description = createMemo(() => {
     const drawn = objects().filter(
-      (o) => o.visible && !o.error && ["function", "equation", "point", "list"].includes(o.kind),
+      (o) => o.visible && !o.error && !["number", "text"].includes(o.kind),
     );
     return drawn.length === 0
       ? t("graphics.nothing")
@@ -154,40 +204,45 @@ export default function GraphicsView(props: { view: ViewId }) {
       drag = undefined;
       return;
     }
-    const hit = pointAt(at);
     if (tool() !== "move") {
-      const [x, y] = toWorld(camera(), size(), at);
-      void change(
-        api.toolClick({
-          app: app(),
-          tool: tool(),
-          view: props.view,
-          x,
-          y,
-          unitsPerPx: 1 / camera().scale,
-          object: hit?.object ?? null,
-        }),
-      );
+      drag = { type: "click", x: at[0], y: at[1] };
       return;
     }
-    setSelected(hit?.object ?? null);
+    const world = toWorld(camera(), size(), at);
+    const hit = pointAt(at);
     if (hit?.draggable && hit.object !== null) {
-      const world = toWorld(camera(), size(), at);
+      pauseAll();
+      setSelected(hit.object);
       drag = {
         type: "point",
         id: hit.object,
         gesture: newGesture(),
         offset: [hit.pos[0] - world[0], hit.pos[1] - world[1]],
       };
-    } else {
-      drag = { type: "pan", x: at[0], y: at[1] };
+      return;
     }
+    // Linjer, sirkler og mangekanter finnes av motoren.
+    const pending: Drag = { type: "pick", x: at[0], y: at[1] };
+    drag = pending;
+    api
+      .pick(world[0], world[1], 1 / camera().scale)
+      .then((found) => {
+        setSelected(found?.id ?? null);
+        if (drag !== pending) return;
+        if (found?.draggable && !found.point) {
+          pauseAll();
+          drag = { type: "object", id: found.id, gesture: newGesture(), start: world };
+        } else drag = { type: "pan", x: at[0], y: at[1] };
+      })
+      .catch(fail);
   }
 
   function pointerMove(event: PointerEvent) {
     const at = position(event);
-    setCursor(toWorld(camera(), size(), at));
+    const world = toWorld(camera(), size(), at);
+    setCursor(world);
     const previous = pointers.get(event.pointerId);
+    if (tool() !== "move") void rubberBand(world);
     if (!previous) {
       setHover(pointAt(at));
       return;
@@ -198,14 +253,38 @@ export default function GraphicsView(props: { view: ViewId }) {
       const after = Math.hypot(at[0] - other[0], at[1] - other[1]);
       pan((at[0] - previous[0]) / 2, (at[1] - previous[1]) / 2);
       if (before > 0 && after > 0) zoom(after / before, [(at[0] + other[0]) / 2, (at[1] + other[1]) / 2]);
+    } else if (drag?.type === "click") {
+      if (Math.hypot(at[0] - drag.x, at[1] - drag.y) > CLICK_SLOP) {
+        pan(at[0] - drag.x, at[1] - drag.y);
+        drag = { type: "pan", x: at[0], y: at[1] };
+      }
     } else if (drag?.type === "pan") {
       pan(at[0] - drag.x, at[1] - drag.y);
       drag = { type: "pan", x: at[0], y: at[1] };
     } else if (drag?.type === "point") {
-      const [x, y] = toWorld(camera(), size(), at);
-      void move(drag.id, x + drag.offset[0], y + drag.offset[1], 1 / camera().scale, drag.gesture);
+      void move(drag.id, world[0] + drag.offset[0], world[1] + drag.offset[1], 1 / camera().scale, drag.gesture);
+    } else if (drag?.type === "object") {
+      void moveObject(drag.id, world[0] - drag.start[0], world[1] - drag.start[1], drag.gesture);
     }
     pointers.set(event.pointerId, at);
+  }
+
+  function pointerUp(event: PointerEvent) {
+    if (drag?.type === "click" && pointers.has(event.pointerId)) {
+      const [x, y] = toWorld(camera(), size(), [drag.x, drag.y]);
+      const { xmin, xmax } = viewport(camera(), size());
+      click({
+        app: app(),
+        tool: tool(),
+        view: props.view,
+        x,
+        y,
+        unitsPerPx: 1 / camera().scale,
+        object: pointAt([drag.x, drag.y])?.object ?? null,
+        xRange: [xmin, xmax],
+      });
+    }
+    pointerEnd(event);
   }
 
   function pointerEnd(event: PointerEvent) {
@@ -237,9 +316,8 @@ export default function GraphicsView(props: { view: ViewId }) {
     else if (event.key.toLowerCase() === "n") {
       const ids = points().map((p) => p.object);
       if (ids.length) setSelected(ids[(ids.indexOf(selected()) + 1) % ids.length]);
-    } else if (event.key === "Escape") {
+    } else if (event.key === "Escape" && tool() === "move") {
       setSelected(null);
-      setTool("move");
     } else return;
     event.preventDefault();
   }
@@ -292,12 +370,14 @@ export default function GraphicsView(props: { view: ViewId }) {
         }}
         onPointerDown={pointerDown}
         onPointerMove={pointerMove}
-        onPointerUp={pointerEnd}
+        onPointerUp={pointerUp}
         onPointerCancel={pointerEnd}
         onLostPointerCapture={pointerEnd}
         onPointerLeave={() => {
           setCursor(undefined);
           setHover(undefined);
+          wanted = undefined;
+          setPreview(NOTHING);
         }}
         onKeyDown={keys}
       />

@@ -7,11 +7,15 @@ use serde::{Deserialize, Serialize};
 use skolecas_expr::Expr;
 
 use crate::compute::{intersect, intersection_count, project};
+use crate::graph;
 use crate::primitives::{self, primitive};
 use crate::{
     Construction, Definition, GeoError, GeoPrimitive, ObjectId, ObjectKind, Point2, Shape,
     SliderSpec, Style,
 };
+
+/// Flest skjæringspunkter mellom to grafer ett verktøyvalg lager.
+const MAX_CROSSINGS: usize = 50;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tool {
@@ -30,7 +34,7 @@ pub enum Tool {
     Parallel,
     Perpendicular,
     PerpBisector,
-    /// Tre punkter; det midterste er toppunktet.
+    /// Tre punkter (det midterste er toppunktet), eller to rette linjer.
     AngleBisector,
     Tangents,
     /// Klikk hjørnene og avslutt på det første.
@@ -51,6 +55,8 @@ pub enum Tool {
     Rotate,
     /// Objekt, deretter vektor.
     Translate,
+    /// Objekt, sentrum og faktor.
+    Dilate,
     Slider,
 }
 
@@ -129,6 +135,10 @@ fn has_area(k: ObjectKind) -> bool {
     matches!(k, ObjectKind::Polygon | ObjectKind::Circle)
 }
 
+fn can_intersect(k: ObjectKind) -> bool {
+    k.is_intersectable() || k.may_be_graph()
+}
+
 impl Tool {
     fn needs_value(self) -> bool {
         matches!(
@@ -137,6 +147,7 @@ impl Tool {
                 | Tool::RegularPolygon
                 | Tool::CircleCenterRadius
                 | Tool::Rotate
+                | Tool::Dilate
         )
     }
 
@@ -152,7 +163,7 @@ impl Tool {
             (T::Move | T::Slider, _) => None,
             (T::Point, 0) => Some(Point),
             (T::PointOnObject, 0) => Some(Object(K::is_path)),
-            (T::Intersect, 0 | 1) => Some(Object(K::is_intersectable)),
+            (T::Intersect, 0 | 1) => Some(Object(can_intersect)),
             (T::Midpoint, 0) => Some(ObjectOrPoint(has_midpoint)),
             (T::Midpoint, 1) if first == Some(K::Point) => Some(Point),
             (T::Line | T::Segment | T::Ray | T::Vector, 0 | 1) => Some(Point),
@@ -165,7 +176,11 @@ impl Tool {
             (T::Parallel | T::Perpendicular, 1) => Some(Point),
             (T::PerpBisector, 0) => Some(ObjectOrPoint(has_endpoints)),
             (T::PerpBisector, 1) if first == Some(K::Point) => Some(Point),
-            (T::AngleBisector | T::Angle | T::Circle3Points, 0..=2) => Some(Point),
+            (T::AngleBisector, 0) => Some(ObjectOrPoint(K::is_straight)),
+            (T::AngleBisector, 1) if first == Some(K::Point) => Some(Point),
+            (T::AngleBisector, 1) => Some(Object(K::is_straight)),
+            (T::AngleBisector, 2) if first == Some(K::Point) => Some(Point),
+            (T::Angle | T::Circle3Points, 0..=2) => Some(Point),
             (T::Tangents, 0) => Some(ObjectOrPoint(is_circle)),
             (T::Tangents, 1) if first == Some(K::Point) => Some(Object(is_circle)),
             (T::Tangents, 1) => Some(Point),
@@ -175,9 +190,11 @@ impl Tool {
             (T::Distance, 1) => Some(Point),
             (T::Area, 0) => Some(Object(has_area)),
             (T::Slope, 0) => Some(Object(K::has_direction)),
-            (T::Reflect | T::Rotate | T::Translate, 0) => Some(Object(K::is_transformable)),
+            (T::Reflect | T::Rotate | T::Translate | T::Dilate, 0) => {
+                Some(Object(K::is_transformable))
+            }
             (T::Reflect, 1) => Some(ObjectOrPoint(K::is_straight)),
-            (T::Rotate, 1) => Some(Point),
+            (T::Rotate | T::Dilate, 1) => Some(Point),
             (T::Translate, 1) => Some(Object(is_vector)),
             _ => None,
         }
@@ -219,24 +236,58 @@ fn resolve_click(c: &Construction, slot: Slot, click: Click) -> Option<Pick> {
     }
 }
 
+/// Definisjonene av skjæringspunktene mellom to objekter, med punktet hver gir. Grafer søkes i
+/// `view`.
+fn intersections_between(
+    c: &Construction,
+    a: ObjectId,
+    b: ObjectId,
+    view: (f64, f64),
+) -> Vec<(Definition, Point2)> {
+    let (Some(first), Some(second)) = (c.get(a), c.get(b)) else { return Vec::new() };
+    if first.kind.is_intersectable() && second.kind.is_intersectable() {
+        return (0..intersection_count(first.kind, second.kind))
+            .filter_map(|index| {
+                let p = intersect(&first.value, &second.value, index)?;
+                Some((Definition::Intersection { a, b, index }, p))
+            })
+            .collect();
+    }
+    // Grafen må stå først.
+    let (a, b) = if first.kind.may_be_graph() { (a, b) } else { (b, a) };
+    if !c.get(a).is_some_and(graph::is_graph) {
+        return Vec::new();
+    }
+    let (from, to) = view;
+    graph::intersections(&c.state, a, b, from, to)
+        .into_iter()
+        .take(MAX_CROSSINGS)
+        .enumerate()
+        .map(|(index, p)| (Definition::GraphIntersection { a, b, index, from, to }, p))
+        .collect()
+}
+
 /// To kurver blant treffene som skjærer hverandre ved `at`, som definisjon av skjæringspunktet.
 fn intersection_near(
     c: &Construction,
     hits: &[ObjectId],
     at: Point2,
     tolerance: f64,
+    view: (f64, f64),
 ) -> Option<(Definition, Point2)> {
-    let curves: Vec<_> =
-        hits.iter().filter_map(|id| c.get(*id)).filter(|o| o.kind.is_intersectable()).collect();
+    let curves: Vec<_> = hits
+        .iter()
+        .filter_map(|id| c.get(*id))
+        .filter(|o| can_intersect(o.kind))
+        .map(|o| o.id)
+        .collect();
     let mut best: Option<(f64, Definition, Point2)> = None;
     for (i, a) in curves.iter().enumerate() {
         for b in &curves[i + 1..] {
-            for index in 0..intersection_count(a.kind, b.kind) {
-                let Some(p) = intersect(&a.value, &b.value, index) else { continue };
+            for (definition, p) in intersections_between(c, *a, *b, view) {
                 let d = p.distance(at);
                 if d <= tolerance && best.as_ref().is_none_or(|(bd, ..)| d < *bd) {
-                    let def = Definition::Intersection { a: a.id, b: b.id, index };
-                    best = Some((d, def, p));
+                    best = Some((d, definition, p));
                 }
             }
         }
@@ -245,7 +296,13 @@ fn intersection_near(
 }
 
 /// Tolk et klikk i verdenskoordinater ved hjelp av treffsøk.
-fn resolve_world(c: &Construction, slot: Slot, at: Point2, tolerance: f64) -> Option<Pick> {
+fn resolve_world(
+    c: &Construction,
+    slot: Slot,
+    at: Point2,
+    tolerance: f64,
+    view: (f64, f64),
+) -> Option<Pick> {
     let hits = c.hit_test(at.x, at.y, tolerance);
     let first_matching = |f: fn(ObjectKind) -> bool| {
         hits.iter().copied().find(|id| c.get(*id).is_some_and(|o| f(o.kind)))
@@ -265,9 +322,9 @@ fn resolve_world(c: &Construction, slot: Slot, at: Point2, tolerance: f64) -> Op
     let on_stroke: Vec<ObjectId> = hits
         .iter()
         .copied()
-        .filter(|id| c.value(*id).and_then(|v| v.distance_to(at)).is_some_and(|d| d <= tolerance))
+        .filter(|id| c.distance_to(*id, at, tolerance).is_some_and(|d| d <= tolerance))
         .collect();
-    if let Some((definition, position)) = intersection_near(c, &on_stroke, at, tolerance) {
+    if let Some((definition, position)) = intersection_near(c, &on_stroke, at, tolerance, view) {
         return Some(Pick { choice: Choice::New(definition), kind: ObjectKind::Point, position });
     }
     let carrier = on_stroke.into_iter().find(|id| c.get(*id).is_some_and(|o| o.kind.is_path()));
@@ -289,6 +346,8 @@ pub struct ToolSession {
     slider: SliderSpec,
     /// Toleransen for å treffe igjen et punkt som ikke er opprettet ennå.
     tolerance: f64,
+    /// `x`-intervallet grafer søkes i.
+    view: (f64, f64),
 }
 
 impl ToolSession {
@@ -299,6 +358,14 @@ impl ToolSession {
             value: None,
             slider: SliderSpec::default(),
             tolerance: 1e-9,
+            view: (-50.0, 50.0),
+        }
+    }
+
+    /// `x`-intervallet skjæringer med grafer søkes i, normalt det synlige utsnittet.
+    pub fn set_view(&mut self, from: f64, to: f64) {
+        if from.is_finite() && to.is_finite() && from < to {
+            self.view = (from, to);
         }
     }
 
@@ -376,12 +443,12 @@ impl ToolSession {
         // Ett klikk i et kryss er nok for skjæringsverktøyet.
         if self.tool == Tool::Intersect && self.picks.is_empty() {
             let hits = c.hit_test(position.x, position.y, tolerance);
-            if let Some((def, _)) = intersection_near(c, &hits, position, tolerance) {
+            if let Some((def, _)) = intersection_near(c, &hits, position, tolerance, self.view) {
                 return c.add(def).map(|id| ToolOutcome::Created(vec![id]));
             }
         }
         let Some(slot) = self.tool.slot(&self.picks) else { return Ok(ToolOutcome::Ignored) };
-        match resolve_world(c, slot, position, tolerance) {
+        match resolve_world(c, slot, position, tolerance, self.view) {
             Some(pick) => self.accept(c, pick, position, tolerance),
             None => Ok(ToolOutcome::Ignored),
         }
@@ -519,9 +586,20 @@ impl ToolSession {
                 let param = c.value(*carrier).and_then(|v| project(v, at)).unwrap_or(0.0);
                 vec![D::PointOnObject { object: *carrier, param }]
             }
-            (T::Intersect, [a, b]) => (0..intersection_count(kinds[0], kinds[1]))
+            (T::Intersect, [a, b]) if kinds.iter().all(|k| k.is_intersectable()) => (0
+                ..intersection_count(kinds[0], kinds[1]))
                 .map(|index| D::Intersection { a: *a, b: *b, index })
                 .collect(),
+            (T::Intersect, [a, b]) => {
+                let found: Vec<Definition> = intersections_between(c, *a, *b, self.view)
+                    .into_iter()
+                    .map(|(definition, _)| definition)
+                    .collect();
+                if found.is_empty() {
+                    return Err(GeoError::InvalidDefinition("fant ingen skjæringspunkter"));
+                }
+                found
+            }
             (T::Midpoint, [object]) => vec![D::Center { object: *object }],
             (T::Midpoint, [a, b]) => vec![D::Midpoint { a: *a, b: *b }],
             (T::Line, [a, b]) => vec![D::LineThrough { a: *a, b: *b }],
@@ -545,11 +623,27 @@ impl ToolSession {
             (T::PerpBisector, [segment]) => vec![D::SegmentBisector { segment: *segment }],
             (T::PerpBisector, [a, b]) => vec![D::PerpendicularBisector { a: *a, b: *b }],
             (T::AngleBisector, [a, v, b]) => vec![D::AngleBisector { a: *a, vertex: *v, c: *b }],
+            (T::AngleBisector, [a, b]) => {
+                (0..2).map(|index| D::LineBisector { a: *a, b: *b, index }).collect()
+            }
             (T::Tangents, [_, _]) => {
                 let (circle, point) = point_last(&ids);
                 (0..2).map(|index| D::Tangent { point, circle, index }).collect()
             }
-            (T::Polygon, _) => vec![D::Polygon { points: ids.clone() }],
+            (T::Polygon, _) => {
+                let mut definitions = vec![D::Polygon { points: ids.clone() }];
+                for (i, a) in ids.iter().enumerate() {
+                    let b = ids[(i + 1) % ids.len()];
+                    let drawn = c.objects().any(|o| {
+                        matches!(o.definition, D::Segment { a: p, b: q }
+                            if (p, q) == (*a, b) || (p, q) == (b, *a))
+                    });
+                    if !drawn {
+                        definitions.push(D::Segment { a: *a, b });
+                    }
+                }
+                definitions
+            }
             (T::RegularPolygon, [a, b]) => {
                 let n = c.eval(&value()?)?;
                 if n.fract() != 0.0 || !(3.0..=360.0).contains(&n) {
@@ -582,10 +676,13 @@ impl ToolSession {
             (T::Translate, [object, vector]) => {
                 vec![D::Translate { object: *object, vector: *vector }]
             }
+            (T::Dilate, [object, center]) => {
+                vec![D::Dilate { object: *object, center: *center, factor: value()? }]
+            }
             _ => return Err(GeoError::InvalidDefinition("verktøyet mangler valg")),
         };
         for definition in definitions {
-            created.push(c.add(definition)?);
+            created.extend(c.add_with_companions(None, definition)?);
         }
         Ok(created)
     }
@@ -597,7 +694,7 @@ impl ToolSession {
         session.forget_deleted(c);
         let mut closing = false;
         if let Some(slot) = session.tool.slot(&session.picks)
-            && let Some(pick) = resolve_world(c, slot, mouse, tolerance)
+            && let Some(pick) = resolve_world(c, slot, mouse, tolerance, session.view)
         {
             if session.closes_polygon(&pick, mouse, tolerance) {
                 closing = true;

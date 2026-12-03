@@ -3,7 +3,8 @@
 use skolecas_expr::{Expr, ParseContext, parse_with};
 
 use crate::ObjectKind;
-use crate::expression::is_hook;
+use crate::command::is_command;
+use crate::expression::{CURVE, is_hook};
 
 const UPPER: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 /// Små bokstaver uten dem som har fast betydning (`e`, `i`, `x`, `y`, `z`).
@@ -20,12 +21,12 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Circle => (LOWER, 'c'),
         ObjectKind::Vector => (VECTORS, 'u'),
         ObjectKind::Number | ObjectKind::Angle => (GREEK, 'α'),
-        ObjectKind::Polygon => {
-            return (1..)
-                .map(|n| format!("poly{n}"))
-                .find(|s| !taken(s))
-                .expect("uendelig mange navn");
-        }
+        ObjectKind::Polygon => return numbered("poly", taken),
+        ObjectKind::Equation => return numbered("eq", taken),
+        ObjectKind::Inequality => return numbered("ul", taken),
+        ObjectKind::Curve => return numbered("kurve", taken),
+        ObjectKind::List => return numbered("liste", taken),
+        ObjectKind::Text => return numbered("tekst", taken),
     };
     let pool: Vec<char> = letters.chars().skip_while(|c| *c != from).collect();
     (0usize..)
@@ -39,6 +40,15 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         .expect("uendelig mange navn")
 }
 
+/// Navnet et inntastet tall uten navn får: en latinsk bokstav.
+pub(crate) fn typed_number_name(taken: impl Fn(&str) -> bool) -> String {
+    auto_name(ObjectKind::Segment, taken)
+}
+
+fn numbered(prefix: &str, taken: impl Fn(&str) -> bool) -> String {
+    (1..).map(|n| format!("{prefix}{n}")).find(|s| !taken(s)).expect("uendelig mange navn")
+}
+
 /// Kan brukeren gi et objekt dette navnet?
 pub(crate) fn is_valid_name(name: &str) -> bool {
     const RESERVED: &[&str] = &[
@@ -49,6 +59,8 @@ pub(crate) fn is_valid_name(name: &str) -> bool {
     if !starts_with_letter
         || RESERVED.contains(&name)
         || is_hook(name)
+        || is_command(name)
+        || CURVE.contains(&name)
         || skolecas_expr::is_builtin_function(name)
     {
         return false;
@@ -85,7 +97,13 @@ mod tests {
             ObjectKind::Circle,
             ObjectKind::Vector,
             ObjectKind::Number,
+            ObjectKind::Angle,
             ObjectKind::Polygon,
+            ObjectKind::Equation,
+            ObjectKind::Inequality,
+            ObjectKind::Curve,
+            ObjectKind::List,
+            ObjectKind::Text,
         ] {
             let mut used: Vec<String> = Vec::new();
             for _ in 0..60 {

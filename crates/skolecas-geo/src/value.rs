@@ -76,6 +76,15 @@ pub enum GeoValue {
     Angle(AngleValue),
     /// En definert funksjon; regnes ut med [`crate::Construction::eval_function`].
     Function,
+    /// Implisitt kurve eller ulikhet; tegnes med [`crate::Construction::curves`].
+    Implicit,
+    /// Parameterkurve over `[from, to]`.
+    Curve {
+        from: f64,
+        to: f64,
+    },
+    List(Vec<GeoValue>),
+    Text(String),
     Undefined,
 }
 
@@ -177,7 +186,12 @@ impl GeoValue {
             GeoValue::Polygon(p) => p.iter().all(|q| q.is_finite()),
             GeoValue::Number(v) => v.is_finite(),
             GeoValue::Angle(a) => a.radians.is_finite(),
-            GeoValue::Function | GeoValue::Undefined => true,
+            GeoValue::Curve { from, to } => from.is_finite() && to.is_finite(),
+            GeoValue::Function
+            | GeoValue::Implicit
+            | GeoValue::List(_)
+            | GeoValue::Text(_)
+            | GeoValue::Undefined => true,
         };
         if ok { self } else { GeoValue::Undefined }
     }

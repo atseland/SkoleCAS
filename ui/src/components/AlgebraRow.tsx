@@ -1,7 +1,8 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import { api, type ObjectDto } from "../api";
 import { errorText, t, type Key } from "../i18n";
-import { change, pause } from "../state";
+import { change, pause, revision, setNotice } from "../state";
+import { visibleRange } from "../view";
 import ContextMenu from "./ContextMenu";
 import Formula from "./Formula";
 import Icon from "./Icon";
@@ -29,9 +30,16 @@ export default function AlgebraRow(props: {
     window.addEventListener("pointerup", () => setTimeout(() => (pressed = false)), { once: true });
   };
   const [suggestions] = createResource(
-    () => (props.selected && !object().error ? object().id : false),
-    (id) => api.suggestions(id).catch(() => []),
+    // Hvilke forslag som passer, avhenger også av de andre objektene.
+    () => (props.selected && !object().error ? ([object().id, revision()] as const) : false),
+    ([id]) => api.suggestions(id).catch(() => []),
   );
+
+  async function suggest(key: string) {
+    const [from, to] = visibleRange();
+    const created = await change(api.applySuggestion(object().id, key, from, to));
+    if (created === 0) setNotice(t("suggest.none"));
+  }
 
   const toggle = () => void change(api.updateObject(object().id, { visible: !object().visible }));
   const duplicate = () => void change(api.duplicateObject(object().id));
@@ -172,15 +180,16 @@ export default function AlgebraRow(props: {
             </p>
           )}
         </Show>
-        <Show when={props.selected && suggestions()?.length}>
+        <Show when={props.selected && suggestions.latest?.length}>
           <div class="suggestions" role="group" aria-label={t("suggest.label")}>
-            <For each={suggestions()}>
+            <For each={suggestions.latest}>
               {(suggestion) => (
                 <button
                   type="button"
                   class="chip"
                   aria-disabled={!suggestion.available}
                   title={suggestion.available ? undefined : t("suggest.later")}
+                  onClick={() => suggestion.available && void suggest(suggestion.key)}
                 >
                   {t(`suggest.${suggestion.key}` as Key)}
                 </button>

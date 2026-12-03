@@ -1,0 +1,170 @@
+//! Appen rundt dokumentet: filer, nylig brukte, automatisk sikkerhetskopi og gjenoppretting.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use skolecas_doc::{Document, FILE_EXTENSION, RecentFiles};
+
+use crate::{RecentDto, Session};
+
+/// En økt med appens datamappe. Uten datamappe huskes ingenting mellom kjøringene.
+pub struct Host {
+    pub session: Session,
+    dir: Option<PathBuf>,
+    recent: RecentFiles,
+    /// Sikkerhetskopien fra forrige kjøring, til brukeren har tatt stilling til den.
+    recovery: Option<Document>,
+    /// Innholdsnummeret i den siste sikkerhetskopien.
+    autosaved: Option<u64>,
+    /// Navnet på et dokument som aldri er lagret, på brukerens språk.
+    pub untitled: String,
+}
+
+impl Host {
+    pub fn new(dir: Option<PathBuf>) -> Self {
+        let recent = dir.as_deref().map(RecentFiles::load).unwrap_or_default();
+        let recovery = dir.as_deref().and_then(|dir| match skolecas_doc::recover_autosave(dir) {
+            Ok(found) => found,
+            Err(_) => {
+                // En skadet kopi flyttes til side, så den ikke overskrives og ikke meldes igjen.
+                let damaged = skolecas_doc::autosave_path(dir);
+                let _ = fs::rename(&damaged, damaged.with_extension("damaged"));
+                None
+            }
+        });
+        Host {
+            session: Session::new(),
+            dir,
+            recent,
+            recovery,
+            autosaved: None,
+            untitled: "Uten navn".to_owned(),
+        }
+    }
+
+    /// Vindustittelen, med merke for ulagrede endringer.
+    pub fn title(&self) -> String {
+        let state = self.session.document_state();
+        let name = state.name.unwrap_or_else(|| self.untitled.clone());
+        let mark = if state.dirty { " •" } else { "" };
+        format!("{name}{mark} – SkoleCAS")
+    }
+
+    /// Oppdater sikkerhetskopien: skriv ulagrede endringer, fjern den når alt er lagret.
+    pub fn autosave(&mut self) -> Result<(), String> {
+        let Some(dir) = &self.dir else { return Ok(()) };
+        // En kopi brukeren ikke har tatt stilling til, skal ikke overskrives.
+        if self.recovery.is_some() {
+            return Ok(());
+        }
+        if !self.session.dirty() {
+            if self.autosaved.take().is_some() {
+                skolecas_doc::discard_autosave(dir).map_err(|e| e.to_string())?;
+            }
+            return Ok(());
+        }
+        let revision = self.session.revision();
+        if self.autosaved == Some(revision) {
+            return Ok(());
+        }
+        let document = self.session.to_document()?;
+        skolecas_doc::write_autosave(&document, dir).map_err(|e| e.to_string())?;
+        self.autosaved = Some(revision);
+        Ok(())
+    }
+
+    /// Navnet på dokumentet som kan gjenopprettes.
+    pub fn recoverable(&self) -> Option<String> {
+        self.recovery.as_ref().map(|d| {
+            Some(d.metadata.title.clone())
+                .filter(|t| !t.is_empty())
+                .unwrap_or_else(|| self.untitled.clone())
+        })
+    }
+
+    /// Gjenopprett sikkerhetskopien (`accept`) eller forkast den.
+    pub fn recover(&mut self, accept: bool) -> Result<(), String> {
+        let Some(document) = self.recovery.take() else { return Ok(()) };
+        if accept {
+            if let Err(e) = self.session.load_document(&document) {
+                self.recovery = Some(document);
+                return Err(e);
+            }
+            // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
+            self.session.mark_unsaved();
+            self.autosaved = Some(self.session.revision());
+            Ok(())
+        } else {
+            self.discard_autosave()
+        }
+    }
+
+    /// Fjern sikkerhetskopien, f.eks. når brukeren lukker uten å lagre.
+    pub fn discard_autosave(&mut self) -> Result<(), String> {
+        self.autosaved = None;
+        match &self.dir {
+            Some(dir) => skolecas_doc::discard_autosave(dir).map_err(|e| e.to_string()),
+            None => Ok(()),
+        }
+    }
+
+    fn remember(&mut self, path: &Path) {
+        self.recent.add(path);
+        if let Some(dir) = &self.dir {
+            // Listen er en bekvemmelighet; at den ikke kan skrives, stopper ingenting.
+            let _ = self.recent.save(dir);
+        }
+    }
+
+    /// Navnet «Lagre som» foreslår.
+    pub fn suggested_file_name(&self) -> String {
+        let name = self.session.document_state().name.unwrap_or_else(|| self.untitled.clone());
+        format!("{name}.{FILE_EXTENSION}")
+    }
+
+    /// Lagre til en fil brukeren har valgt.
+    pub fn save_to(&mut self, path: PathBuf) -> Result<(), String> {
+        self.session.save_to(path.clone())?;
+        self.remember(&path);
+        self.recovery = None;
+        self.discard_autosave()
+    }
+
+    pub fn open(&mut self, path: PathBuf) -> Result<(), String> {
+        if let Err(e) = self.session.open(path.clone()) {
+            if !path.exists() {
+                self.recent.remove(&path);
+            }
+            return Err(e);
+        }
+        self.remember(&path);
+        if self.recovery.is_none() {
+            self.discard_autosave()?;
+        }
+        Ok(())
+    }
+
+    pub fn new_document(&mut self) -> Result<(), String> {
+        self.session.new_document();
+        if self.recovery.is_none() {
+            self.discard_autosave()?;
+        }
+        Ok(())
+    }
+
+    pub fn recent_files(&self) -> Vec<RecentDto> {
+        self.recent
+            .files()
+            .iter()
+            .map(|p| RecentDto {
+                path: p.to_string_lossy().into_owned(),
+                name: p.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned()),
+            })
+            .collect()
+    }
+
+    /// Stien i listen over nylig brukte som svarer til teksten.
+    pub fn recent_path(&self, path: &str) -> Option<PathBuf> {
+        self.recent.files().iter().find(|p| p.to_string_lossy() == path).cloned()
+    }
+}

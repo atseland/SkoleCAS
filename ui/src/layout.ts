@@ -37,16 +37,27 @@ const MOVE: ToolGroup = { title: "group.basic", tools: ["move"] };
 export const PRESETS: Record<AppId, Preset> = {
   graph: {
     panels: ["algebra", "graphics"],
-    tools: [MOVE, { title: "group.points", tools: ["point", "intersect"] }],
+    tools: [
+      MOVE,
+      { title: "group.points", tools: ["point", "pointOnObject", "intersect"] },
+      { title: "group.other", tools: ["slider"] },
+    ],
   },
   geometry: {
     panels: ["tools", "graphics"],
     tools: [
       MOVE,
-      { title: "group.points", tools: ["point", "midpoint", "intersect"] },
-      { title: "group.lines", tools: ["line", "segment", "ray"] },
-      { title: "group.constructions", tools: ["perpendicular", "parallel"] },
-      { title: "group.shapes", tools: ["circle", "polygon"] },
+      { title: "group.points", tools: ["point", "pointOnObject", "midpoint", "intersect"] },
+      { title: "group.lines", tools: ["line", "segment", "segmentFixed", "ray", "vector"] },
+      {
+        title: "group.constructions",
+        tools: ["perpendicular", "parallel", "perpBisector", "angleBisector", "tangents"],
+      },
+      { title: "group.shapes", tools: ["polygon", "regularPolygon"] },
+      { title: "group.circles", tools: ["circle", "circleRadius", "circle3"] },
+      { title: "group.measure", tools: ["angle", "distance", "area", "slope"] },
+      { title: "group.transform", tools: ["reflect", "rotate", "translate", "dilate"] },
+      { title: "group.other", tools: ["slider"] },
     ],
   },
   threeD: {
