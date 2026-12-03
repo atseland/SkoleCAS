@@ -40,6 +40,7 @@ import A11yNavigator from "./A11yNavigator";
 import Icon from "./Icon";
 import ToolGuide from "./ToolGuide";
 import { coalescing, serial } from "../queue";
+import { cssColors } from "../canvas";
 
 const ZOOM_STEP = 1.3;
 const TURN_STEP = Math.PI / 36;
@@ -127,11 +128,8 @@ export default function SpaceView() {
 
   // ---- Tegning --------------------------------------------------------------------------------
 
-  const color = (name: string) => {
-    if (!name.startsWith("--")) return name;
-    const css = getComputedStyle(container);
-    return css.getPropertyValue(name).trim() || css.color;
-  };
+  // Slås opp hver gang, så et bytte av tema slår gjennom.
+  const color = (name: string) => cssColors(container)(name);
 
   let frame = 0;
   function redraw() {

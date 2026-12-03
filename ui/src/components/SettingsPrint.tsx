@@ -1,5 +1,5 @@
 // Utskriftsvisningen: grafikken som vektorbilde, objektene og CAS-radene, uten knapper og paneler.
-import { createResource, For, onCleanup, onMount, Show } from "solid-js";
+import { createResource, For, Show } from "solid-js";
 import type { ObjectDto, ResultLine } from "../api";
 import { imageRequest } from "../exporting";
 import { t } from "../i18n";
@@ -12,6 +12,7 @@ import { casRows, documentState, fail, objects } from "../state";
 import { printPage } from "../transport";
 import Formula from "./Formula";
 import ResultLines from "./ResultLines";
+import { useCover } from "../cover";
 
 /** Linjene objektet står med på skjermen; ja/nei-svar skrives med ord. */
 const printed = (o: ObjectDto): ResultLine[] => {
@@ -21,7 +22,6 @@ const printed = (o: ObjectDto): ResultLine[] => {
 
 export default function SettingsPrint(props: { onClose: () => void }) {
   let view!: HTMLDivElement;
-  const before = document.activeElement;
   // --- 3d export --- uten 2D-grafikk på skjermen skrives bare 3D-visningen ut.
   const space = panels().includes("graphics3d");
   const flat = !space || panels().includes("graphics");
@@ -40,16 +40,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
       .then((svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`)
       .catch((reason) => (fail(reason), undefined)),
   );
-  onMount(() => view.querySelector("button")?.focus());
-  onCleanup(() => before instanceof HTMLElement && before.isConnected && before.focus());
-  // --- a11y --- Utskriftsvisningen dekker appen, så resten tas ut av tastaturrekkefølgen.
-  onMount(() => {
-    const others = [...(view.parentElement?.children ?? [])].filter(
-      (e): e is HTMLElement => e instanceof HTMLElement && e !== view && !e.inert,
-    );
-    others.forEach((e) => (e.inert = true));
-    onCleanup(() => others.forEach((e) => (e.inert = false)));
-  });
+  useCover(() => view);
 
   return (
     <div

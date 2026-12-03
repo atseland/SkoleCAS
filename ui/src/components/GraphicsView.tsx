@@ -41,6 +41,7 @@ import Icon from "./Icon";
 // --- dynamics ---
 import TraceControls from "./TraceControls";
 import { coalescing } from "../queue";
+import { fitCanvas } from "../canvas";
 
 const MIN_SCALE = 1e-9;
 const MAX_SCALE = 1e9;
@@ -158,14 +159,8 @@ export default function GraphicsView(props: { view: ViewId }) {
     const highlight = new Set(picked());
     for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
     colors();
-    const ratio = window.devicePixelRatio || 1;
-    const width = Math.round(s.width * ratio);
-    const height = Math.round(s.height * ratio);
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
-    const ctx = canvas.getContext("2d");
+    const { ctx, ratio } = fitCanvas(canvas, s.width, s.height, true);
     if (!ctx) return;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     render(ctx, [patterned(current), sketch], cam, s, ratio, highlight);
   });
 

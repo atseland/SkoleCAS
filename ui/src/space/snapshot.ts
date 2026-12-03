@@ -7,6 +7,7 @@ import { spaceApi } from "../spaceApi";
 import "../styles/space.css";
 import { viewBox } from "./camera";
 import { orbit, spaceSize } from "./orbit";
+import { copyPng, pngData } from "../canvas";
 
 /** Størrelsen når 3D-visningen ikke har vært vist. */
 const FALLBACK = { width: 900, height: 600 };
@@ -76,18 +77,10 @@ export async function snapshot3d(scale: number, transparent: boolean): Promise<H
   return canvas;
 }
 
-const toBlob = (canvas: HTMLCanvasElement) =>
-  new Promise<Blob>((done, failed) =>
-    canvas.toBlob((b) => (b ? done(b) : failed(new Error("toBlob"))), "image/png"),
-  );
-
 export async function save3dPng(scale: number, transparent: boolean) {
   const canvas = await snapshot3d(scale, transparent);
-  return prefsApi.savePng(canvas.toDataURL("image/png").split(",")[1]);
+  return prefsApi.savePng(pngData(canvas));
 }
 
-export async function copy3dImage(scale: number, transparent: boolean) {
-  const blob = snapshot3d(scale, transparent).then(toBlob);
-  // Løftet gis videre uten å vente, slik WebKit krever.
-  await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-}
+export const copy3dImage = (scale: number, transparent: boolean) =>
+  copyPng(snapshot3d(scale, transparent));

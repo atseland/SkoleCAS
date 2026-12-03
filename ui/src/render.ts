@@ -1,6 +1,7 @@
 // Tegning av tegnelister på Canvas 2D. All matematikk om innholdet ligger i Rust.
 import type { DrawItem, DrawList, Style, Vec2 } from "./api";
 import { KNOB_PX, POINT_LABEL_PX, SLIDER_PX } from "./generated/contract";
+import { cssColors } from "./canvas";
 
 export interface Camera {
   /** Verdenskoordinaten midt i visningen. */
@@ -36,18 +37,8 @@ interface Painter {
 }
 
 function painter(ctx: CanvasRenderingContext2D, ratio: number): Painter {
-  const css = getComputedStyle(ctx.canvas);
-  const cache = new Map<string, string>();
-  const color = (name: string) => {
-    if (!name.startsWith("--")) return name;
-    let value = cache.get(name);
-    if (value === undefined) {
-      value = css.getPropertyValue(name).trim() || css.color;
-      cache.set(name, value);
-    }
-    return value;
-  };
-  return { ctx, color, font: css.fontFamily, ratio };
+  const font = getComputedStyle(ctx.canvas).fontFamily;
+  return { ctx, color: cssColors(ctx.canvas), font, ratio };
 }
 
 function stroke({ ctx, color }: Painter, style: Style) {

@@ -6,10 +6,20 @@ import { fail } from "../state";
 import { apply, cancel, needsValue, setNeedsValue } from "../tools";
 import Dialog from "./Dialog";
 
+/** Spørsmålet og startverdien for verktøyene som ikke spør om en lengde. */
+const ASKS: Record<string, [Key, string]> = {
+  rotate: ["value.angle", "45°"],
+  regularPolygon: ["value.corners", "5"],
+  dilate: ["value.factor", "2"],
+  prism: ["space.height", "3"],
+  pyramid: ["space.height", "3"],
+  text: ["value.text", ""],
+};
+
 /** Tallet et verktøy trenger: lengde, radius, vinkel, faktor eller antall hjørner. */
 function Value() {
-  const initial: Record<string, string> = { rotate: "45°", regularPolygon: "5", dilate: "2", /* dynamics */ text: "" };
-  const [text, setText] = createSignal(initial[tool()] ?? "3");
+  const [label, initial] = ASKS[tool()] ?? ["value.length", "3"];
+  const [text, setText] = createSignal(initial);
   const [problem, setProblem] = createSignal<string>();
 
   async function submit(event: SubmitEvent) {
@@ -30,7 +40,7 @@ function Value() {
     <Dialog title={t(`tool.${tool()}` as Key)} onCancel={() => void cancel()}>
       <form onSubmit={submit}>
         <label>
-          {t(/* --- dynamics --- */ tool() === "text" ? "value.text" : /* --- 3d --- */ tool() === "prism" || tool() === "pyramid" ? "space.height" : tool() === "rotate" ? "value.angle" : tool() === "regularPolygon" ? "value.corners" : tool() === "dilate" ? "value.factor" : "value.length")}
+          {t(label)}
           <input
             type="text"
             class="field"

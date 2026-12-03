@@ -4,6 +4,7 @@ import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
 import type { Bar, Chart, Sample, Tick } from "../probability";
 import { colors } from "../theme";
+import { cssColors, fitCanvas } from "../canvas";
 
 interface Props {
   chart: Chart | undefined;
@@ -58,8 +59,7 @@ function draw(
   props: Props,
   hover: number | undefined,
 ) {
-  const css = getComputedStyle(ctx.canvas);
-  const color = (name: string) => css.getPropertyValue(name).trim() || css.color;
+  const color = cssColors(ctx.canvas);
   const value = (s: Sample) => (props.cumulative ? s[2] : s[1]);
   const base = f.y(0);
   const right = f.width - MARGIN.right;
@@ -80,7 +80,7 @@ function draw(
   /** Midt i en piksel, så tynne streker blir skarpe. */
   const crisp = (v: number) => Math.round(v) + 0.5;
 
-  ctx.font = `12px ${css.fontFamily}`;
+  ctx.font = `12px ${getComputedStyle(ctx.canvas).fontFamily}`;
   ctx.lineWidth = 1;
   ctx.setLineDash([]);
 
@@ -215,12 +215,8 @@ export default function ProbabilityChart(props: Props) {
     colors();
     const { width, height } = size();
     const chart = props.chart;
-    const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    const ctx = canvas.getContext("2d");
+    const { ctx } = fitCanvas(canvas, width, height);
     if (!ctx || !chart || width < 80 || height < 60) return;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     draw(ctx, chart, frame(chart, props.cumulative, width, height), props, hover());
   });
 

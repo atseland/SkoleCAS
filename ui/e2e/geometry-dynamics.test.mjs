@@ -123,6 +123,18 @@ describe("Dynamisk geometri", () => {
       panel.getByRole("button", { name: "Lagre Markdown …" }).click(),
     );
     assert.match(markdown, /\| 3 \| M \| M = Midtpunkt\(A, B\) \| ≈ \(0, 0\) \|/);
+    // Utskriften dekker appen: resten er ute av rekkefølgen, og fokus gis tilbake etterpå.
+    const covered = () => t.page.evaluate(() => document.querySelectorAll(".app > [inert]").length);
+    const printButton = panel.getByRole("button", { name: "Skriv ut forklaringen" });
+    await printButton.click();
+    const print = t.dialog("Skriv ut forklaringen");
+    await print.waitFor();
+    assert.ok((await covered()) >= 3);
+    assert.equal(await t.page.evaluate(() => document.activeElement.closest(".print-view") !== null), true);
+    await t.page.keyboard.press("Escape");
+    await t.closed(print);
+    assert.equal(await covered(), 0);
+    assert.equal(await printButton.evaluate((e) => e === document.activeElement), true);
     // Lukkes panelet, vises alt igjen.
     await t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name: "Forklaring" }).click();
     await t.until(async () => (await shown()).size === 4, "alt etter lukking");

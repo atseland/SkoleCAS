@@ -15,6 +15,7 @@ import {
   type Regression,
   type StatsRequest,
 } from "../sheet";
+import { cssColors, fitCanvas } from "../canvas";
 import { change, revision } from "../state";
 import { colors } from "../theme";
 import Dialog from "./Dialog";
@@ -23,17 +24,12 @@ import Formula from "./Formula";
 const WIDTH = 460;
 const MARGIN = 28;
 
-const css = (name: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+/** Temaets farger. */
+const themeColors = () => cssColors(document.documentElement);
 
 /** Lerret i riktig oppløsning, tømt og klart til tegning. */
 function prepare(canvas: HTMLCanvasElement, height: number) {
-  const ratio = window.devicePixelRatio || 1;
-  canvas.width = WIDTH * ratio;
-  canvas.height = height * ratio;
-  const ctx = canvas.getContext("2d")!;
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  ctx.clearRect(0, 0, WIDTH, height);
+  const ctx = fitCanvas(canvas, WIDTH, height).ctx!;
   ctx.font = "11px system-ui, sans-serif";
   ctx.textAlign = "center";
   return ctx;
@@ -52,6 +48,7 @@ function Distribution(props: { stats: OneVariable }) {
     colors();
     const { bins, five, labels } = props.stats;
     const ctx = prepare(canvas, HEIGHT);
+    const css = themeColors();
     const [min, q1, median, q3, max] = five;
     const low = bins[0]?.start ?? min;
     const high = bins[bins.length - 1]?.end ?? max;
@@ -117,6 +114,7 @@ function Scatter(props: { fit: Regression }) {
     colors();
     const { points, curve, ends } = props.fit;
     const ctx = prepare(canvas, HEIGHT);
+    const css = themeColors();
     const xs = points.map((p) => p[0]);
     const ys = points.map((p) => p[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
