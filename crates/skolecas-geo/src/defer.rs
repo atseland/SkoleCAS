@@ -1,6 +1,7 @@
 //! Symbolske svar under draing og animasjon. Svarene huskes (se [`crate::memo`]), og under en
 //! interaktiv bevegelse kan en utregning som ikke får plass i bildebudsjettet utsettes: objektet
-//! beholder forrige svar, merkes som ventende og regnes ut når bevegelsen slippes.
+//! beholder forrige svar, merkes som ventende og regnes ut når bevegelsen slippes, eller når
+//! eieren ber om det underveis (en animasjon slippes ikke av seg selv).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
@@ -16,15 +17,12 @@ use crate::{Definition, ObjectId, memo};
 pub struct DeferPolicy {
     /// Tiden symbolske utregninger får bruke i ett steg.
     pub budget: Duration,
-    /// Et ventende svar regnes likevel ut når det er blitt så gammelt, så en lang animasjon ikke
-    /// står stille. Høyst ett slikt i hvert steg.
-    pub refresh_after: Duration,
 }
 
 impl Default for DeferPolicy {
     fn default() -> Self {
         // Fire av bildets 16 ms; resten går til sampling, tegnelisten og grensesnittet.
-        DeferPolicy { budget: Duration::from_millis(4), refresh_after: Duration::from_secs(1) }
+        DeferPolicy { budget: Duration::from_millis(4) }
     }
 }
 
@@ -35,8 +33,8 @@ pub(crate) struct Deferral {
     pub active: Option<DeferPolicy>,
     /// Tiden symbolske utregninger har brukt i dette steget.
     pub spent: Duration,
-    /// Hva svaret til hvert objekt sist kostet, og når det ble regnet ut.
-    costs: BTreeMap<ObjectId, (Duration, Instant)>,
+    /// Hva svaret til hvert objekt sist kostet.
+    costs: BTreeMap<ObjectId, Duration>,
     /// Objektene som viser et gammelt svar.
     pub pending: BTreeSet<ObjectId>,
 }
@@ -58,9 +56,8 @@ pub(crate) fn derive(state: &mut State, object: &GeoObject) -> Option<Derived> {
     }
     if let Some(policy) = state.deferred.active
         && object.derived.is_some()
-        && let Some((cost, at)) = state.deferred.costs.get(&id)
+        && let Some(cost) = state.deferred.costs.get(&id)
         && state.deferred.spent + *cost > policy.budget
-        && (at.elapsed() < policy.refresh_after || state.deferred.spent > policy.budget)
     {
         state.deferred.pending.insert(id);
         return None;
@@ -73,7 +70,7 @@ pub(crate) fn derive(state: &mut State, object: &GeoObject) -> Option<Derived> {
     }
     let book = &mut state.deferred;
     book.spent += cost;
-    book.costs.insert(id, (cost, Instant::now()));
+    book.costs.insert(id, cost);
     book.pending.remove(&id);
     Some(derived)
 }
@@ -96,8 +93,7 @@ mod tests {
     }
 
     /// Ingen budsjett: alt symbolsk utsettes etter første utregning.
-    const NOTHING: DeferPolicy =
-        DeferPolicy { budget: Duration::ZERO, refresh_after: Duration::from_secs(3600) };
+    const NOTHING: DeferPolicy = DeferPolicy { budget: Duration::ZERO };
 
     #[test]
     fn deferred_answers_arrive_on_release() {
@@ -117,6 +113,27 @@ mod tests {
         assert_eq!(shown(&c, g), before);
         assert!(c.redo());
         assert_eq!(shown(&c, g), after);
+    }
+
+    #[test]
+    fn pending_answers_can_be_fetched_without_ending_the_gesture() {
+        let mut c = Construction::new();
+        let a = input(&mut c, "a = 1");
+        let g = input(&mut c, "g = Deriver(a*x^3 + 29*a*x, x)");
+        let before = shown(&c, g);
+        c.begin_gesture(Some(NOTHING));
+        c.set_number(a, 2.0).expect("glider");
+        assert!(c.refresh_pending());
+        assert!(!c.is_pending(g));
+        let middle = shown(&c, g);
+        assert_ne!(middle, before);
+        // Bevegelsen pågår fortsatt, og neste steg utsettes igjen.
+        c.set_number(a, 3.0).expect("glider");
+        assert!(c.is_pending(g));
+        c.end_group();
+        assert_ne!(shown(&c, g), middle);
+        assert!(c.undo());
+        assert_eq!(shown(&c, g), before);
     }
 
     #[test]

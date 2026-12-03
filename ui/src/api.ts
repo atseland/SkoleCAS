@@ -255,6 +255,7 @@ export const api = {
     call<boolean>("drag_object", { id, dx, dy, gesture }),
   // --- ytelse ---
   endGesture: (gesture: number) => call<boolean>("end_gesture", { gesture }),
+  refreshPending: () => call<boolean>("refresh_pending"),
   // --- /ytelse ---
   pick: (x: number, y: number, unitsPerPx: number) =>
     call<Pick | null>("pick", { x, y, unitsPerPx }),

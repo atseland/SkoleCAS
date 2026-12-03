@@ -106,6 +106,10 @@ const publish = () => setPlaying(new Set(running.keys()));
 
 /** Sekunder fra den ene enden av glideren til den andre. */
 const SWEEP_SECONDS = 5;
+// --- ytelse ---
+/** Hvor ofte en animasjon henter tunge verdier som ellers ville ventet til den stoppes. */
+const REFRESH_MS = 1000;
+// --- /ytelse ---
 
 export function pause(id: number) {
   const frame = running.get(id);
@@ -129,7 +133,14 @@ export function play(id: number) {
   let value = start.value;
   let direction = 1;
   let previous: number | undefined;
+  let refreshed = performance.now();
   const tick = (now: number) => {
+    // --- ytelse ---
+    if (now - refreshed >= REFRESH_MS) {
+      refreshed = now;
+      void api.refreshPending().catch(fail);
+    }
+    // --- /ytelse ---
     const range = slider();
     if (!range) return pause(id);
     const elapsed = previous === undefined ? 0 : Math.min(0.1, (now - previous) / 1000);

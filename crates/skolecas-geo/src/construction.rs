@@ -540,6 +540,18 @@ impl Construction {
         }
     }
 
+    /// Regn ut det som er utsatt uten å avslutte bevegelsen, f.eks. med jevne mellomrom i en
+    /// animasjon. `false` hvis ingenting ventet.
+    pub fn refresh_pending(&mut self) -> bool {
+        if self.state.deferred.pending.is_empty() {
+            return false;
+        }
+        let policy = self.state.deferred.active;
+        self.catch_up();
+        self.state.deferred.active = policy;
+        true
+    }
+
     /// Regn ut det som er utsatt.
     fn catch_up(&mut self) {
         self.state.deferred.active = None;

@@ -101,6 +101,15 @@ impl Session {
     }
 }
 
+impl Session {
+    /// Regn ut det som er utsatt mens bevegelsen fortsetter. Til animasjoner, som ikke slippes
+    /// før de stoppes. `true` hvis noe ventet.
+    pub fn refresh_pending(&mut self) -> bool {
+        // Uten `construction_mut`, som ville avsluttet bevegelsen.
+        self.construction.refresh_pending()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
@@ -161,10 +170,7 @@ mod tests {
     #[test]
     fn release_ends_only_the_named_gesture() {
         let mut s = Session::new();
-        s.set_defer_policy(Some(DeferPolicy {
-            budget: Duration::ZERO,
-            refresh_after: Duration::from_secs(3600),
-        }));
+        s.set_defer_policy(Some(DeferPolicy { budget: Duration::ZERO }));
         let a = input(&mut s, "a = 1");
         let g = input(&mut s, "g = Deriver(a*x^3 + 31*a*x, x)");
         let before = s.object(g).expect("objekt");

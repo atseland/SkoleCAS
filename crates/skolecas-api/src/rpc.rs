@@ -200,6 +200,7 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         }
         // --- ytelse ---
         "end_gesture" => reply(host.session.release_gesture(arguments::<Release>(args)?.gesture)),
+        "refresh_pending" => reply(host.session.refresh_pending()),
         // --- /ytelse ---
         "pick" => {
             let a: At = arguments(args)?;
