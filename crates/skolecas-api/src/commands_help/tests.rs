@@ -618,3 +618,45 @@ fn no_two_spellings_differ_only_in_case() {
     assert!(clashes.is_empty(), "{clashes:?}");
 }
 // --- /kommandonavn ---
+
+// --- kommandonavn ---
+/// `root(a, n)` er n-te rot, `Root(f)` nullpunktene. Skrevet med liten forbokstav og ett argument
+/// forklares forskjellen, i stedet for at kallet blir stående urørt.
+#[test]
+fn root_with_one_argument_explains_the_two_meanings() {
+    let mut s = session();
+    let explains = |message: &str| message.contains("Nullpunkt") && message.contains("root(8, 3)");
+    let InputResult::Error { message, .. } = s.eval_input("root(x^2 - 1)") else {
+        panic!("algebra")
+    };
+    assert!(explains(&message), "{message}");
+    let CalcResult::Error { message, .. } = s.calculate("root(8)", false, &[]) else {
+        panic!("kalkulator")
+    };
+    assert!(explains(&message), "{message}");
+    let CasResult::Error { message, .. } = s.cas_eval(1, "root(x^2 - 1)", CasMode::Exact) else {
+        panic!("CAS")
+    };
+    assert!(explains(&message), "{message}");
+    // Begge skrivemåtene virker som før.
+    assert!(matches!(s.eval_input("a = root(8, 3)"), InputResult::Ok { .. }));
+    let CasResult::Ok { row } = s.cas_eval(1, "Root(x^2 - 1)", CasMode::Exact) else {
+        panic!("Root")
+    };
+    assert_eq!(row.status, CasStatus::Ok, "{row:?}");
+}
+
+/// En løsning skrevet i algebrafeltet får et navn som sier hva den er, og kommandoen den
+/// registrerte skrivemåten.
+#[test]
+fn a_solution_typed_in_algebra_is_not_an_anonymous_list() {
+    let mut s = session();
+    let InputResult::Ok { object } = s.eval_input("løs(x^2 = 4)") else { panic!("løsningen") };
+    assert_eq!(object.name.as_deref(), Some("L"));
+    assert!(object.text.starts_with("L = Løs("), "{}", object.text);
+    let InputResult::Ok { object } = s.eval_input("NLøs(x^3 = 20)") else { panic!("numerisk") };
+    assert_eq!(object.name.as_deref(), Some("L_1"));
+    // Et valgt navn beholdes.
+    let InputResult::Ok { object } = s.eval_input("S = Solve(x^2 = 9)") else { panic!("S") };
+    assert_eq!(object.name.as_deref(), Some("S"));
+}

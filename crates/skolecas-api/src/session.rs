@@ -317,7 +317,17 @@ impl Session {
     }
 
     fn parse(&self, text: &str) -> Result<Expr, Box<InputResult>> {
-        self.construction.parse(text).map_err(|e| {
+        let parsed = self.construction.parse(text).and_then(|expr| {
+            // --- kommandonavn ---
+            match crate::errors::ambiguity(&expr) {
+                Some(message) => Err(skolecas_expr::ParseError {
+                    message: message.to_owned(),
+                    span: Span::new(0, text.len()),
+                }),
+                None => Ok(expr),
+            }
+        });
+        parsed.map_err(|e| {
             let Span { start, end } = e.span;
             Box::new(InputResult::Error {
                 code: "parse".to_owned(),
