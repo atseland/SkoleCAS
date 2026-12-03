@@ -555,6 +555,11 @@ function visualTests() {
             assert.ok(ratio >= (more ? 7 : 4.5), `${name} mot ${back}: ${ratio.toFixed(2)}`);
           }
         }
+        // Aksenavnene i 3D skrives i aksens farge.
+        for (const [name, value] of Object.entries(await tokens(["axis-x", "axis-y", "axis-z"]))) {
+          const ratio = contrast(value, found.surface);
+          assert.ok(ratio >= 4.5, `${name}: ${ratio.toFixed(2)}`);
+        }
         for (const back of ["surface", "panel", "accent-soft"]) {
           const ratio = contrast(found.focus, found[back]);
           assert.ok(ratio >= 3, `fokusringen mot ${back}: ${ratio.toFixed(2)}`);
