@@ -99,3 +99,13 @@ perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrundin
   `workspace.dependencies` uten orkestrator.
 - Én integrasjonsagent eier `skolecas-api`, `src-tauri` og `ui/`.
 - `Cargo.lock`-konflikter løses ved å ta én side og kjøre `cargo build`.
+
+## Låste kontrakter (bølge 1)
+
+- `skolecas_expr::{eval_f64, Env, BindVar, EmptyEnv, EvalError, gamma}` er den ENESTE
+  flyttallsevaluatoren. Andre crates utvider den via `Env`, aldri med egne evaluatorer.
+- Navneoppløsning (`xy` → `x*y` vs. definert `xy`) gjøres med `ParseContext` fra api/Session,
+  som kjenner definerte navn.
+- Numerisk fallback for løsning ligger i cas (bruker `eval_f64`); num bygger på cas, ikke omvendt.
+- `.skcas` lagrer hvert objekts kanoniske tekst (`to_text`) + stil/metadata, ikke serialisert AST
+  (unngår serde-rekursjonsgrense; formatet blir lesbart og stabilt).

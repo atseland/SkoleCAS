@@ -47,6 +47,7 @@
 mod ast;
 mod builtins;
 mod error;
+mod eval;
 mod latex;
 mod lexer;
 mod number;
@@ -56,6 +57,7 @@ mod text;
 pub use ast::{BinaryOp, Constant, Expr, RelOp, UnaryOp};
 pub use builtins::is_builtin_function;
 pub use error::{ParseError, Span};
+pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};
 pub use latex::to_latex;
 pub use lexer::ParseContext;
 pub use number::Number;
