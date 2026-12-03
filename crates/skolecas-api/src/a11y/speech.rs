@@ -1,0 +1,626 @@
+//! Matematikk lest opp: tekst laget av syntakstreet, til skjermlesere.
+//!
+//! Skjermlesere leser MathML ujevnt (VoiceOver i WKWebView særlig), så grensesnittet gir hver
+//! formel en etikett herfra. Sammensatte deluttrykk avsluttes tydelig («slutt brøk»), så det går
+//! an å høre hvor de slutter.
+
+use skolecas_expr::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
+
+/// Språket det leses på.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Lang {
+    #[default]
+    Nb,
+    Nn,
+    En,
+}
+
+impl Lang {
+    pub(crate) fn from_code(code: &str) -> Lang {
+        match code {
+            "nn" => Lang::Nn,
+            "en" => Lang::En,
+            _ => Lang::Nb,
+        }
+    }
+
+    /// Ordet på valgt språk: bokmål, nynorsk, engelsk.
+    pub(crate) fn pick(self, nb: &'static str, nn: &'static str, en: &'static str) -> &'static str {
+        match self {
+            Lang::Nb => nb,
+            Lang::Nn => nn,
+            Lang::En => en,
+        }
+    }
+
+    /// Et tall skrevet med punktum, slik det sies: desimalkomma på norsk, «minus» foran negative
+    /// tall og tierpotenser skrevet ut.
+    pub(crate) fn number(self, text: &str) -> String {
+        if let Some((mantissa, exponent)) = text.split_once("·10^") {
+            return format!(
+                "{} {} 10 {} {}",
+                self.number(mantissa),
+                self.times(),
+                self.raised(),
+                self.number(exponent)
+            );
+        }
+        if let Some(rest) = text.strip_prefix('-') {
+            return format!("minus {}", self.number(rest));
+        }
+        match text {
+            "∞" => self.pick("uendelig", "uendeleg", "infinity").to_owned(),
+            "?" => self.pick("udefinert", "udefinert", "undefined").to_owned(),
+            _ if self == Lang::En => text.to_owned(),
+            _ => text.replace('.', ","),
+        }
+    }
+
+    /// Skilletegnet mellom koordinater og elementer: semikolon når tallene har desimalkomma.
+    pub(crate) fn separator(self, parts: &[String]) -> &'static str {
+        if self != Lang::En && parts.iter().any(|p| p.contains(',')) { "; " } else { ", " }
+    }
+
+    /// `(2, 3)`.
+    pub(crate) fn tuple(self, parts: &[String]) -> String {
+        format!("({})", parts.join(self.separator(parts)))
+    }
+
+    /// `a`, `a og b`, `a, b og c`.
+    pub(crate) fn series(self, parts: &[String]) -> String {
+        match parts {
+            [] => String::new(),
+            [one] => one.clone(),
+            [head @ .., last] => {
+                let head = head.join(self.separator(parts));
+                format!("{head} {} {last}", self.pick("og", "og", "and"))
+            }
+        }
+    }
+
+    fn times(self) -> &'static str {
+        self.pick("ganger", "gonger", "times")
+    }
+
+    fn raised(self) -> &'static str {
+        self.pick("opphøyd i", "opphøgd i", "to the power of")
+    }
+
+    pub(crate) fn equals(self) -> &'static str {
+        self.pick("er lik", "er lik", "equals")
+    }
+
+    fn of(self) -> &'static str {
+        self.pick("av", "av", "of")
+    }
+}
+
+/// Uttrykket som setning.
+pub(crate) fn speak(expr: &Expr, lang: Lang) -> String {
+    Speaker { lang }.say(expr, true)
+}
+
+struct Speaker {
+    lang: Lang,
+}
+
+#[derive(Clone, Copy)]
+enum End {
+    Fraction,
+    Root,
+    List,
+    Matrix,
+    Exponent,
+    Pause,
+}
+
+/// Binding, brukt til å avgjøre hvor parentesene må sies.
+fn level(e: &Expr) -> u8 {
+    match e {
+        Expr::Binary { op: BinaryOp::Or, .. } => 1,
+        Expr::Binary { op: BinaryOp::And, .. } => 2,
+        Expr::Equation { .. } | Expr::Relation { .. } | Expr::Assign { .. } => 3,
+        Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. } => 4,
+        Expr::Binary { op: BinaryOp::Mul, .. } => 5,
+        Expr::Unary { op: UnaryOp::Neg, .. } => 6,
+        Expr::Number(n) if n.is_negative() => 6,
+        _ => 9,
+    }
+}
+
+/// Kort nok til å stå foran en potens eller etter en funksjon uten avgrensning.
+fn atom(e: &Expr) -> bool {
+    match e {
+        Expr::Number(Number::Rational { .. }) => false,
+        Expr::Number(n) => !n.is_negative(),
+        Expr::Symbol(_) | Expr::Constant(_) => true,
+        _ => false,
+    }
+}
+
+/// `x`, `x i andre`, `sin av x`: leses uten tvil som én enhet.
+fn simple(e: &Expr) -> bool {
+    match e {
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => atom(lhs) && atom(rhs),
+        Expr::Unary { op: UnaryOp::Neg, expr } => atom(expr),
+        e => atom(e),
+    }
+}
+
+fn greek(c: char, lang: Lang) -> Option<&'static str> {
+    Some(match c {
+        'α' => "alfa",
+        'β' => "beta",
+        'γ' => "gamma",
+        'δ' => "delta",
+        'ε' => "epsilon",
+        'θ' => "theta",
+        'λ' => "lambda",
+        'μ' => "my",
+        'π' => "pi",
+        'ρ' => "rho",
+        'σ' => "sigma",
+        'τ' => "tau",
+        'φ' => "fi",
+        'ψ' => "psi",
+        'ω' => "omega",
+        'Δ' => lang.pick("stor delta", "stor delta", "capital delta"),
+        'Σ' => lang.pick("stor sigma", "stor sigma", "capital sigma"),
+        'Ω' => lang.pick("stor omega", "stor omega", "capital omega"),
+        _ => return None,
+    })
+}
+
+fn ordinal(n: u32, lang: Lang) -> Option<&'static str> {
+    let words: [&str; 9] = match lang {
+        Lang::Nb => [
+            "andre", "tredje", "fjerde", "femte", "sjette", "sjuende", "åttende", "niende",
+            "tiende",
+        ],
+        Lang::Nn => [
+            "andre", "tredje", "fjerde", "femte", "sjette", "sjuande", "åttande", "niande",
+            "tiande",
+        ],
+        Lang::En => {
+            ["second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]
+        }
+    };
+    n.checked_sub(2).and_then(|i| words.get(i as usize)).copied()
+}
+
+impl Speaker {
+    fn t(&self, nb: &'static str, nn: &'static str, en: &'static str) -> &'static str {
+        self.lang.pick(nb, nn, en)
+    }
+
+    /// Et deluttrykk; `tail` er sant når ingenting følger etter det.
+    fn say(&self, e: &Expr, tail: bool) -> String {
+        match e {
+            Expr::Number(Number::Rational { num, den }) => {
+                self.fraction(self.lang.number(num), self.lang.number(den), tail)
+            }
+            Expr::Number(Number::Integer(s)) => self.lang.number(s),
+            Expr::Number(Number::Decimal { text, .. }) => {
+                let text = if text.starts_with('.') { format!("0{text}") } else { text.clone() };
+                self.lang.number(&text)
+            }
+            Expr::Symbol(s) => self.symbol(s),
+            Expr::Constant(c) => match c {
+                Constant::Pi => "pi".to_owned(),
+                Constant::E => "e".to_owned(),
+                Constant::I => "i".to_owned(),
+                Constant::Infinity => self.t("uendelig", "uendeleg", "infinity").to_owned(),
+            },
+            Expr::Unary { op, expr } => self.unary(*op, expr, tail),
+            Expr::Binary { op, lhs, rhs } => self.binary(*op, lhs, rhs, tail),
+            Expr::Call { name, args } => self.call(name, args, tail),
+            Expr::List(items) if items.is_empty() => {
+                self.t("tom liste", "tom liste", "empty list").to_owned()
+            }
+            Expr::List(items) => format!(
+                "{}: {}{}",
+                self.t("liste", "liste", "list"),
+                self.items(items),
+                self.end(tail, End::List)
+            ),
+            Expr::Tuple(items) => {
+                let parts: Vec<String> = items.iter().map(|i| self.say(i, true)).collect();
+                self.lang.tuple(&parts)
+            }
+            Expr::Equation { lhs, rhs } => {
+                format!("{} {} {}", self.say(lhs, false), self.lang.equals(), self.say(rhs, tail))
+            }
+            Expr::Relation { op, lhs, rhs } => {
+                let word = match op {
+                    RelOp::Lt => self.t("er mindre enn", "er mindre enn", "is less than"),
+                    RelOp::Le => self.t(
+                        "er mindre enn eller lik",
+                        "er mindre enn eller lik",
+                        "is less than or equal to",
+                    ),
+                    RelOp::Gt => self.t("er større enn", "er større enn", "is greater than"),
+                    RelOp::Ge => self.t(
+                        "er større enn eller lik",
+                        "er større enn eller lik",
+                        "is greater than or equal to",
+                    ),
+                    RelOp::Ne => self.t("er ulik", "er ulik", "is not equal to"),
+                };
+                format!("{} {word} {}", self.say(lhs, false), self.say(rhs, tail))
+            }
+            Expr::Assign { name, params, value } => {
+                let head = match params {
+                    Some(p) => {
+                        let p: Vec<String> = p.iter().map(|p| self.symbol(p)).collect();
+                        format!("{} {} {}", self.symbol(name), self.lang.of(), self.lang.series(&p))
+                    }
+                    None => self.symbol(name),
+                };
+                format!("{head} {} {}", self.lang.equals(), self.say(value, tail))
+            }
+            Expr::Matrix(rows) => {
+                let columns = rows.first().map_or(0, Vec::len);
+                let mut out = match self.lang {
+                    Lang::Nb => format!("matrise med {} rader og {columns} kolonner", rows.len()),
+                    Lang::Nn => format!("matrise med {} rader og {columns} kolonnar", rows.len()),
+                    Lang::En => format!("matrix with {} rows and {columns} columns", rows.len()),
+                };
+                for (i, row) in rows.iter().enumerate() {
+                    let row_word = self.t("rad", "rad", "row");
+                    out.push_str(&format!(". {row_word} {}: {}", i + 1, self.items(row)));
+                }
+                out.push_str(&self.end(tail, End::Matrix));
+                out
+            }
+            Expr::Interval { start, end, start_closed, end_closed } => {
+                let with = |closed: bool| {
+                    if closed {
+                        self.t("med", "med", "including")
+                    } else {
+                        self.t("uten", "utan", "excluding")
+                    }
+                };
+                format!(
+                    "{} {} {} {}, {} {}, {} {}",
+                    self.t("intervallet fra", "intervallet frå", "the interval from"),
+                    self.say(start, false),
+                    self.t("til", "til", "to"),
+                    self.say(end, true),
+                    with(*start_closed),
+                    self.t("startpunktet", "startpunktet", "the start"),
+                    with(*end_closed),
+                    self.t("endepunktet", "endepunktet", "the end"),
+                )
+            }
+            Expr::Text(s) => s.clone(),
+        }
+    }
+
+    fn items(&self, items: &[Expr]) -> String {
+        let parts: Vec<String> = items.iter().map(|i| self.say(i, false)).collect();
+        parts.join(self.lang.separator(&parts))
+    }
+
+    /// Det som sies etter et sammensatt deluttrykk når noe følger.
+    fn end(&self, tail: bool, end: End) -> String {
+        if tail {
+            return String::new();
+        }
+        let words = match end {
+            End::Pause => return ",".to_owned(),
+            End::Fraction => self.t("slutt brøk", "slutt brøk", "end fraction"),
+            End::Root => self.t("slutt rot", "slutt rot", "end root"),
+            End::List => self.t("slutt liste", "slutt liste", "end list"),
+            End::Matrix => self.t("slutt matrise", "slutt matrise", "end matrix"),
+            End::Exponent => self.t("slutt eksponent", "slutt eksponent", "end exponent"),
+        };
+        format!(", {words},")
+    }
+
+    fn fraction(&self, num: String, den: String, tail: bool) -> String {
+        let (word, top, bottom) = match self.lang {
+            Lang::Nb => ("brøk", "teller", "nevner"),
+            Lang::Nn => ("brøk", "teljar", "nemnar"),
+            Lang::En => ("fraction", "numerator", "denominator"),
+        };
+        let end = self.end(tail, End::Fraction);
+        format!("{word}: {top} {num}, {bottom} {den}{end}")
+    }
+
+    fn symbol(&self, name: &str) -> String {
+        let bare = name.trim_end_matches('\'');
+        let primes = name.len() - bare.len();
+        let (base, sub) = match bare.split_once('_') {
+            Some((b, s)) => (b, Some(s)),
+            None => {
+                let stem = bare.trim_end_matches(|c: char| c.is_ascii_digit());
+                if stem.chars().count() == 1 && stem.len() < bare.len() {
+                    (stem, Some(&bare[stem.len()..]))
+                } else {
+                    (bare, None)
+                }
+            }
+        };
+        let mut chars = base.chars();
+        let mut out = match (chars.next(), chars.next()) {
+            (Some(c), None) => greek(c, self.lang).map_or_else(|| base.to_owned(), str::to_owned),
+            _ => base.to_owned(),
+        };
+        if let Some(sub) = sub {
+            let sub = sub.trim_matches(['{', '}']);
+            out = format!("{out} {} {sub}", self.t("indeks", "indeks", "sub"));
+        }
+        match primes {
+            0 => out,
+            1 => format!("{out} {}", self.t("derivert", "derivert", "prime")),
+            2 => format!("{out} {}", self.t("dobbeltderivert", "dobbeltderivert", "double prime")),
+            n => format!("{out} {} {n}", self.t("derivert av orden", "derivert av orden", "prime")),
+        }
+    }
+
+    /// Deluttrykket, med parentesene sagt når det binder svakere enn `min`.
+    fn grouped(&self, e: &Expr, min: u8, tail: bool) -> String {
+        if level(e) < min {
+            let (open, close) = match self.lang {
+                Lang::En => ("open parenthesis", "close parenthesis"),
+                _ => ("parentes", "parentes slutt"),
+            };
+            format!("{open} {} {close}", self.say(e, false).trim_end_matches(','))
+        } else {
+            self.say(e, tail)
+        }
+    }
+
+    fn unary(&self, op: UnaryOp, expr: &Expr, tail: bool) -> String {
+        match op {
+            UnaryOp::Neg => format!("minus {}", self.grouped(expr, 5, tail)),
+            UnaryOp::Not => {
+                format!("{} {}", self.t("ikke", "ikkje", "not"), self.grouped(expr, 4, tail))
+            }
+            UnaryOp::Factorial => {
+                format!(
+                    "{} {}",
+                    self.grouped(expr, 7, false),
+                    self.t("fakultet", "fakultet", "factorial")
+                )
+            }
+            UnaryOp::Percent => {
+                format!(
+                    "{} {}",
+                    self.grouped(expr, 7, false),
+                    self.t("prosent", "prosent", "percent")
+                )
+            }
+            UnaryOp::Degree => {
+                format!(
+                    "{} {}",
+                    self.grouped(expr, 7, false),
+                    self.t("grader", "grader", "degrees")
+                )
+            }
+        }
+    }
+
+    fn binary(&self, op: BinaryOp, lhs: &Expr, rhs: &Expr, tail: bool) -> String {
+        let join = |word: &str, left: u8, right: u8| {
+            let right_negative = matches!(rhs, Expr::Unary { op: UnaryOp::Neg, .. })
+                || matches!(rhs, Expr::Number(n) if n.is_negative());
+            let right = if right_negative { 7 } else { right };
+            format!("{} {word} {}", self.grouped(lhs, left, false), self.grouped(rhs, right, tail))
+        };
+        match op {
+            BinaryOp::Add => join(self.t("pluss", "pluss", "plus"), 4, 4),
+            BinaryOp::Sub => join("minus", 4, 5),
+            BinaryOp::Mul => {
+                // `a x` og `3 x i andre` sies uten «ganger», slik man leser det.
+                let silent = matches!(lhs, Expr::Number(_) | Expr::Symbol(_) | Expr::Constant(_))
+                    && atom(lhs)
+                    && match rhs {
+                        Expr::Symbol(_) | Expr::Constant(_) => true,
+                        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
+                            matches!(**lhs, Expr::Symbol(_)) && atom(rhs)
+                        }
+                        _ => false,
+                    };
+                if silent {
+                    format!("{} {}", self.say(lhs, false), self.say(rhs, tail))
+                } else {
+                    join(self.lang.times(), 5, 5)
+                }
+            }
+            BinaryOp::Div => self.fraction(
+                self.say(lhs, false).trim_end_matches(',').to_owned(),
+                self.say(rhs, false).trim_end_matches(',').to_owned(),
+                tail,
+            ),
+            BinaryOp::Pow => {
+                let base = if atom(lhs) || matches!(lhs, Expr::Call { .. }) {
+                    self.say(lhs, false)
+                } else {
+                    self.grouped(lhs, 10, false)
+                };
+                let small = match rhs {
+                    Expr::Number(Number::Integer(s)) => s.parse::<u32>().ok(),
+                    _ => None,
+                };
+                if let Some(word) = small.and_then(|n| ordinal(n, self.lang)) {
+                    return match self.lang {
+                        Lang::En if small == Some(2) => format!("{base} squared"),
+                        Lang::En if small == Some(3) => format!("{base} cubed"),
+                        Lang::En => format!("{base} to the {word}"),
+                        _ => format!("{base} i {word}"),
+                    };
+                }
+                let exponent = self.say(rhs, false);
+                let exponent = exponent.trim_end_matches(',');
+                let end = if simple(rhs) { String::new() } else { self.end(tail, End::Exponent) };
+                format!("{base} {} {exponent}{end}", self.lang.raised())
+            }
+            BinaryOp::And => join(self.t("og", "og", "and"), 2, 2),
+            BinaryOp::Or => join(self.t("eller", "eller", "or"), 1, 1),
+        }
+    }
+
+    /// `kvadratroten av x`, med «slutt rot» når argumentet er sammensatt og noe følger.
+    fn wrapped(&self, word: &str, argument: &Expr, tail: bool, root: bool) -> String {
+        let inner = self.say(argument, false);
+        let inner = inner.trim_end_matches(',');
+        let end = match (simple(argument), root) {
+            (true, _) => String::new(),
+            (false, true) => self.end(tail, End::Root),
+            (false, false) => self.end(tail, End::Pause),
+        };
+        format!("{word} {inner}{end}")
+    }
+
+    fn call(&self, name: &str, args: &[Expr], tail: bool) -> String {
+        match (name, args) {
+            ("sqrt", [x]) => self.wrapped(
+                self.t("kvadratroten av", "kvadratrota av", "the square root of"),
+                x,
+                tail,
+                true,
+            ),
+            ("cbrt", [x]) => self.wrapped(
+                self.t("tredjeroten av", "tredjerota av", "the cube root of"),
+                x,
+                tail,
+                true,
+            ),
+            ("root", [x, n]) => {
+                let word = format!(
+                    "{} {} {} {}",
+                    self.t("rot av orden", "rot av orden", "root of order"),
+                    self.say(n, false),
+                    self.lang.of(),
+                    self.say(x, false).trim_end_matches(','),
+                );
+                format!("{word}{}", self.end(tail, End::Root))
+            }
+            ("abs", [x]) => self.wrapped(
+                self.t("absoluttverdien av", "absoluttverdien av", "the absolute value of"),
+                x,
+                tail,
+                false,
+            ),
+            ("exp", [x]) => self.wrapped(
+                self.t("e opphøyd i", "e opphøgd i", "e to the power of"),
+                x,
+                tail,
+                false,
+            ),
+            ("log", [base, x]) => format!(
+                "{} {} {} {}",
+                self.t("logaritmen med grunntall", "logaritmen med grunntal", "log base"),
+                self.say(base, false),
+                self.lang.of(),
+                self.say(x, tail)
+            ),
+            ("nCr" | "binom", [n, k]) => format!(
+                "{} {} {}",
+                self.say(n, false),
+                self.t("over", "over", "choose"),
+                self.say(k, tail)
+            ),
+            ("factorial", [x]) => self.unary(UnaryOp::Factorial, x, tail),
+            ("floor", [x]) => self.wrapped(
+                self.t("heltallsdelen av", "heiltalsdelen av", "the floor of"),
+                x,
+                tail,
+                false,
+            ),
+            ("ceil", [x]) => self.wrapped(
+                self.t("rundet opp av", "runda opp av", "the ceiling of"),
+                x,
+                tail,
+                false,
+            ),
+            ("sum" | "product", [term, var, from, to]) => format!(
+                "{} {} {} {} {} {} {} {}",
+                if name == "sum" {
+                    self.t("summen fra", "summen frå", "the sum from")
+                } else {
+                    self.t("produktet fra", "produktet frå", "the product from")
+                },
+                self.say(var, false),
+                self.lang.equals(),
+                self.say(from, false),
+                self.t("til", "til", "to"),
+                self.say(to, false),
+                self.lang.of(),
+                self.say(term, tail)
+            ),
+            _ => {
+                let word = match name {
+                    "sin" => "sinus".to_owned(),
+                    "cos" => "cosinus".to_owned(),
+                    "tan" => "tangens".to_owned(),
+                    "asin" => "arcsinus".to_owned(),
+                    "acos" => "arccosinus".to_owned(),
+                    "atan" => "arctangens".to_owned(),
+                    "ln" => self
+                        .t(
+                            "den naturlige logaritmen",
+                            "den naturlege logaritmen",
+                            "the natural log",
+                        )
+                        .to_owned(),
+                    "lg" | "log10" | "log" => {
+                        self.t("logaritmen", "logaritmen", "the logarithm").to_owned()
+                    }
+                    _ => self.symbol(name),
+                };
+                match args {
+                    [] => word,
+                    [x] => self.wrapped(&format!("{word} {}", self.lang.of()), x, tail, false),
+                    _ => {
+                        let parts: Vec<String> = args.iter().map(|a| self.say(a, false)).collect();
+                        let end = self.end(tail, End::Pause);
+                        format!("{word} {} {}{end}", self.lang.of(), self.lang.series(&parts))
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn said(text: &str, lang: Lang) -> String {
+        speak(&skolecas_expr::parse(text).unwrap(), lang)
+    }
+
+    #[test]
+    fn leser_uttrykk_pa_bokmal() {
+        for (text, spoken) in [
+            ("x^2", "x i andre"),
+            ("f(x) = a x^3 - 3x", "f av x er lik a x i tredje minus 3 x"),
+            ("1/2", "brøk: teller 1, nevner 2"),
+            ("(x+1)/2 + 3", "brøk: teller x pluss 1, nevner 2, slutt brøk, pluss 3"),
+            ("sqrt(8)", "kvadratroten av 8"),
+            ("sqrt(x+1) - 2", "kvadratroten av x pluss 1, slutt rot, minus 2"),
+            ("2.5 x", "2,5 x"),
+            ("-4", "minus 4"),
+            ("(x+1)^2", "parentes x pluss 1 parentes slutt i andre"),
+            ("x^(n+1)", "x opphøyd i n pluss 1"),
+            ("(1.5, 2)", "(1,5; 2)"),
+            ("(2, 3)", "(2, 3)"),
+            ("x <= 3", "x er mindre enn eller lik 3"),
+            ("sin(x)", "sinus av x"),
+            ("{}", "tom liste"),
+        ] {
+            assert_eq!(said(text, Lang::Nb), spoken, "{text}");
+        }
+    }
+
+    #[test]
+    fn folger_spraket() {
+        assert_eq!(said("1/2", Lang::Nn), "brøk: teljar 1, nemnar 2");
+        assert_eq!(said("sqrt(2)", Lang::Nn), "kvadratrota av 2");
+        assert_eq!(said("x^2 = 4", Lang::En), "x squared equals 4");
+        assert_eq!(said("2.5", Lang::En), "2.5");
+        assert_eq!(said("1/2", Lang::En), "fraction: numerator 1, denominator 2");
+    }
+}

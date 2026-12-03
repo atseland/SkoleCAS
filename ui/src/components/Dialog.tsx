@@ -1,4 +1,5 @@
-import { type JSX, onCleanup, onMount } from "solid-js";
+import { createUniqueId, type JSX, onCleanup, onMount } from "solid-js";
+import { mainInput } from "./A11yAnnouncer";
 
 /** Modal dialog; nettleserens `<dialog>` holder fokus inne og lukker med Escape. */
 export default function Dialog(props: {
@@ -10,16 +11,20 @@ export default function Dialog(props: {
   let dialog!: HTMLDialogElement;
   const before = document.activeElement;
   let leaving = false;
+  const titleId = createUniqueId();
   onMount(() => dialog.showModal());
   onCleanup(() => {
     leaving = true;
     dialog.close();
-    if (before instanceof HTMLElement && before.isConnected) before.focus();
+    // --- a11y --- Fokus tilbake dit det var; er elementet borte, til inntastingen.
+    if (before instanceof HTMLElement && before.isConnected && before !== document.body) {
+      before.focus();
+    } else mainInput()?.focus();
   });
   return (
     <dialog
       ref={dialog}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         props.onCancel?.();
@@ -27,7 +32,7 @@ export default function Dialog(props: {
       // Noen nettlesere lukker ved gjentatt Escape selv om «cancel» stoppes.
       onClose={() => !leaving && !props.onCancel && dialog.isConnected && dialog.showModal()}
     >
-      <h2 id="dialog-title">{props.title}</h2>
+      <h2 id={titleId}>{props.title}</h2>
       {props.children}
     </dialog>
   );

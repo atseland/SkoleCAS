@@ -99,7 +99,7 @@ fn defined_name(expr: &Expr) -> Option<&str> {
     }
 }
 
-fn tool_named(id: &str) -> Option<Tool> {
+pub(crate) fn tool_named(id: &str) -> Option<Tool> {
     Some(match id {
         "move" => Tool::Move,
         "point" => Tool::Point,
@@ -491,7 +491,7 @@ impl Session {
 
     // ---- Verktøy ------------------------------------------------------------------------------
 
-    fn tool_result(&self, outcome: Result<ToolOutcome, GeoError>) -> ToolResult {
+    pub(crate) fn tool_result(&self, outcome: Result<ToolOutcome, GeoError>) -> ToolResult {
         let mut result = ToolResult {
             status: ToolStatus::Ignored,
             selected: self

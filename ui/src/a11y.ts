@@ -1,0 +1,187 @@
+// Universell utforming i grensesnittet: kunngjøringer til skjermleser, opplest matematikk,
+// mønstre som skiller objekter uten farge, og brukerens ønske om mindre bevegelse.
+// Alle beskrivelser lages i Rust (crates/skolecas-api/src/a11y.rs).
+import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
+import type { DrawItem, DrawList, Slider, ViewId, Viewport } from "./api";
+import { language, t } from "./i18n";
+import { store, stored } from "./storage";
+import { call } from "./transport";
+
+export interface A11yObject {
+  id: number;
+  kind: string;
+  name: string;
+  description: string;
+  color: string;
+  movable: boolean;
+  position: number[] | null;
+  slider: Slider | null;
+}
+
+export interface A11yView {
+  summary: string;
+  step: [number, number];
+  objects: A11yObject[];
+}
+
+export type A11yViewId = ViewId | "graphics3d";
+
+export const a11yApi = {
+  view: (view: A11yViewId, viewport: Viewport) =>
+    call<A11yView>("a11y_view", { view, viewport, language: language() }),
+  describe: (ids: number[]) => call<string[]>("a11y_describe", { ids, language: language() }),
+  speech: (texts: string[]) => call<string[]>("a11y_speech", { texts, language: language() }),
+  toolPick: <T>(tool: string, id: number, viewport: Viewport) =>
+    call<T>("a11y_tool_pick", { tool, id, viewport }),
+};
+
+// ---------------------------------------------------------------- kunngjøringer
+
+/** Venter så lenge, så raske endringer leses som én melding. */
+const ANNOUNCE_MS = 400;
+
+const [announcement, setAnnouncement] = createSignal("");
+export { announcement };
+
+let queued: string[] = [];
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Les opp `message` høflig. Meldinger med samme `key` erstatter hverandre. */
+export function announce(message: string) {
+  if (!message || queued.at(-1) === message) return;
+  // Bare de siste meldingene er interessante.
+  queued = [...queued, message].slice(-3);
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    const text = queued.join(" ");
+    queued = [];
+    // Samme tekst to ganger leses ikke opp uten at innholdet tømmes først.
+    setAnnouncement("");
+    requestAnimationFrame(() => setAnnouncement(text));
+  }, ANNOUNCE_MS);
+}
+
+/** Beskriv objektene og les dem opp etter `lead`. */
+export async function announceObjects(lead: string, ids: number[]) {
+  if (ids.length === 0) return;
+  try {
+    const described = await a11yApi.describe(ids.slice(0, 3));
+    const more = ids.length > 3 ? ` ${t("a11y.more", { count: ids.length - 3 })}` : "";
+    announce(`${lead} ${described.join(". ")}.${more}`);
+  } catch {
+    // Handlingen er utført; bare opplesningen uteble.
+  }
+}
+
+// ---------------------------------------------------------------- opplest matematikk
+
+const spoken = new Map<string, string>();
+const MAX_SPOKEN = 500;
+/** Et uttrykk som endres mens noe dras eller animeres, leses først når det har roet seg. */
+const SPEECH_SETTLE_MS = 150;
+let wanted = new Map<string, ((said: string) => void)[]>();
+let scheduled = false;
+
+async function flush() {
+  scheduled = false;
+  const batch = wanted;
+  wanted = new Map();
+  const lang = language();
+  const texts = [...batch.keys()];
+  if (texts.length === 0) return;
+  try {
+    const said = await a11yApi.speech(texts);
+    texts.forEach((text, i) => {
+      if (spoken.size >= MAX_SPOKEN) spoken.clear();
+      spoken.set(`${lang} ${text}`, said[i]);
+      batch.get(text)!.forEach((done) => done(said[i]));
+    });
+  } catch {
+    // Formelen har fortsatt MathML.
+  }
+}
+
+/** Uttrykket i `text` lest opp; `undefined` til svaret har kommet. Forespørslene samles. */
+export function useSpeech(text: Accessor<string | undefined>): Accessor<string | undefined> {
+  const [said, setSaid] = createSignal<string>();
+  createEffect(() => {
+    const source = text();
+    const lang = language();
+    if (!source) return setSaid(undefined);
+    const found = spoken.get(`${lang} ${source}`);
+    if (found !== undefined) return setSaid(found);
+    let current = true;
+    const settle = setTimeout(() => {
+      const waiting = wanted.get(source) ?? [];
+      waiting.push((value) => current && setSaid(value));
+      wanted.set(source, waiting);
+      if (!scheduled) {
+        scheduled = true;
+        queueMicrotask(() => void flush());
+      }
+    }, SPEECH_SETTLE_MS);
+    onCleanup(() => {
+      current = false;
+      clearTimeout(settle);
+    });
+  });
+  return said;
+}
+
+export const speak = async (text: string) => {
+  try {
+    return (await a11yApi.speech([text]))[0];
+  } catch {
+    return text;
+  }
+};
+
+// ---------------------------------------------------------------- bevegelse
+
+const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const [reducedMotion, setReducedMotion] = createSignal(motion.matches);
+motion.addEventListener("change", (e) => setReducedMotion(e.matches));
+export { reducedMotion };
+
+// ---------------------------------------------------------------- mønstre
+
+const [patterns, setPatternsSignal] = createSignal(
+  stored("patterns", (v) => v === "on" || v === "off", "off") === "on",
+);
+export { patterns };
+
+export function setPatterns(on: boolean) {
+  setPatternsSignal(on);
+  store("patterns", on ? "on" : "off");
+}
+
+/** Strekmønster og punktmerke for hver av fargene i paletten, i fargenes rekkefølge. */
+const DASHES: (number[] | null)[] = [null, [9, 5], [2, 4], [12, 4, 2, 4], [16, 6], [5, 3, 5, 9]];
+const SHAPES = ["dot", "square", "diamond", "ring", "cross", "triangle"] as const;
+
+/** Nummeret til fargen i paletten, fra 0. */
+export function paletteIndex(color: string): number | undefined {
+  const found = /^--obj-([1-6])$/.exec(color);
+  return found ? Number(found[1]) - 1 : undefined;
+}
+
+/** Tegnelisten der objekter i ulike farger også har ulike mønstre, når brukeren har valgt det. */
+export function patterned(list: DrawList): DrawList {
+  if (!patterns()) return list;
+  return {
+    items: list.items.map((item): DrawItem => {
+      if (!("style" in item) || !("object" in item) || item.object === null) return item;
+      const index = paletteIndex(item.style.color);
+      if (index === undefined) return item;
+      if (item.type === "point") {
+        const shape = SHAPES[index] === "triangle" ? "ring" : SHAPES[index];
+        if (shape === "dot") return item;
+        return { ...item, type: "marker", shape } as DrawItem;
+      }
+      if (item.type === "polyline" || item.type === "circle" || item.type === "polygon") {
+        return { ...item, style: { ...item.style, dash: item.style.dash ?? DASHES[index] } };
+      }
+      return item;
+    }),
+  };
+}

@@ -131,6 +131,8 @@ function draw(
       const radius = Math.min(4, width / 2, height);
       ctx.roundRect(f.x(bar.x) - width / 2, base - height, width, height, [radius, radius, 0, 0]);
       ctx.fill();
+      // --- a11y --- Utvalget har skravur og kontur, så det ikke bare skilles på farge.
+      if (bar.selected) mark(ctx, color("--surface"), color("--ink"));
     }
   } else {
     if (chart.shade.length > 1) {
@@ -142,6 +144,8 @@ function draw(
       ctx.globalAlpha = 0.3;
       ctx.fill();
       ctx.globalAlpha = 1;
+      // --- a11y ---
+      mark(ctx, color("--accent"));
       ctx.strokeStyle = color("--accent");
       for (const s of [chart.shade[0], chart.shade[chart.shade.length - 1]]) {
         line(f.x(s[0]), base, f.x(s[0]), f.y(value(s)));
@@ -175,6 +179,32 @@ function draw(
   ctx.strokeStyle = color("--axis");
   ctx.lineWidth = 1;
   line(MARGIN.left, crisp(base), right, crisp(base));
+}
+
+// --- a11y ---
+/** Avstanden mellom strekene i skravuren. */
+const HATCH = 6;
+
+/** Skravér den gjeldende banen på skrå, og tegn eventuelt en kontur rundt den. */
+function mark(ctx: CanvasRenderingContext2D, hatch: string, outline?: string) {
+  const { width, height } = ctx.canvas;
+  // Konturen først: skravuren bygger en ny bane.
+  if (outline) {
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.clip();
+  ctx.beginPath();
+  for (let x = -height; x < width; x += HATCH) {
+    ctx.moveTo(x, height);
+    ctx.lineTo(x + height, 0);
+  }
+  ctx.strokeStyle = hatch;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
 }
 
 const short = (v: number) => String(Number(v.toPrecision(4)));
