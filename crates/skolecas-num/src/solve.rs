@@ -10,6 +10,8 @@ use crate::func::eval_at;
 
 /// Antall deler et søkeintervall skannes i.
 const SCAN: usize = 2000;
+/// Absolutt verdi som kan være ren avrundingsstøy i et uttrykk med ledd av moderat størrelse.
+const NOISE: f64 = 1e-13;
 
 /// Type ekstremalpunkt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -193,8 +195,8 @@ pub(crate) fn roots_of(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Vec<f64> {
     }
 
     // Endepunkter som er null innenfor avrundingsfeil, f.eks. sin(x) i π.
-    for (x, y) in [(xs[0], ys[0]), (xs[SCAN], ys[SCAN])] {
-        if y.abs() < 1e-12 {
+    for (x, y, next) in [(xs[0], ys[0], ys[1]), (xs[SCAN], ys[SCAN], ys[SCAN - 1])] {
+        if y.abs() < 1e-12 && y.abs() <= 1e-6 * next.abs() {
             found.push(x);
         }
     }
@@ -243,8 +245,10 @@ fn tangent_roots(f: &dyn Fn(f64) -> f64, x0: f64, x1: f64, y0: f64, y1: f64) -> 
             .flatten()
             .collect();
     }
-    let tolerance = 1e-10 * y0.abs().max(y1.abs()).min(1.0);
-    if value.is_nan() || value > tolerance {
+    let scale = y0.abs().max(y1.abs());
+    // Zoomet langt inn er naboverdiene så små at minsteverdien bare er avrundingsstøy.
+    let noise = value <= NOISE && value <= 0.1 * scale;
+    if value.is_nan() || (value > 1e-10 * scale.min(1.0) && !noise) {
         return Vec::new();
     }
     vec![stationary_point(f, x, x0, x1).filter(|&s| f(s).abs() <= value).unwrap_or(x)]
@@ -375,6 +379,36 @@ mod tests {
         assert!(r("x^2 + 0.000001", -3.0, 3.1).is_empty());
         assert!(r("5", -3.0, 3.0).is_empty());
         assert!(r("0", -3.0, 3.0).is_empty());
+    }
+
+    #[test]
+    fn expanded_tangent_roots_zoomed_in() {
+        for (a, b) in [(0.5, 1.6), (0.9, 1.13), (0.999, 1.0013), (-30.0, 41.7)] {
+            for s in ["x^2 - 2x + 1", "x^3 - 3x + 2"] {
+                let got: Vec<f64> = r(s, a, b).into_iter().filter(|&x| x > 0.0).collect();
+                close(&got, &[1.0], 1e-6);
+            }
+            let (f, g) = (parse("x^2").unwrap(), parse("2x - 1").unwrap());
+            let p = intersections(&f, &g, "x", &EmptyEnv, a, b);
+            assert!(p.len() == 1 && (p[0].0 - 1.0).abs() < 1e-6, "[{a}, {b}]: {p:?}");
+        }
+        for (a, b) in [(1.0, 2.1), (1.5, 1.6), (1.57, 1.5715)] {
+            close(&r("sin(x) - 1", a, b), &[FRAC_PI_2], 1e-6);
+        }
+        // Irrasjonal rot: minsteverdien er ren avrundingsstøy.
+        for half in [1e-1, 1.3e-2, 1.1e-3, 1.7e-4] {
+            for c in [2f64, 3.0, 5.0, 7.0, 11.0, 13.0] {
+                let root = c.sqrt();
+                let s = format!("x^2 - 2sqrt({c})x + {c}");
+                let got = r(&s, root - 0.83 * half, root + half);
+                close(&got, &[root], 1e-6);
+            }
+        }
+        // Små funksjonsverdier alene gir ikke nullpunkt.
+        assert!(r("0.00000000000000000001(x^2 + 1)", -3.0, 3.1).is_empty());
+        // Store ledd: avrundingsstøyen vokser med dem.
+        close(&r("x^2 - 200x + 10000", 99.0, 101.3), &[100.0], 1e-5);
+        assert!(r("x^2 - 2x + 1.000001", 0.9, 1.13).is_empty());
     }
 
     #[test]
