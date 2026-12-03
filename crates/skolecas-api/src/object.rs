@@ -73,17 +73,7 @@ fn latex(definition: &Definition, mut expr: Expr) -> String {
         && let Expr::Assign { value, .. } = &mut expr
         && let Expr::Call { args, .. } = &mut **value
     {
-        if matches!(
-            definition,
-            Definition::Root { .. }
-                | Definition::Extremum { .. }
-                | Definition::GraphIntersection { .. }
-        )
-            // --- inline ---
-            || matches!(definition, Definition::Inline(d) if d.searches_interval())
-        {
-            args.truncate(args.len().saturating_sub(2));
-        }
+        args.truncate(args.len().saturating_sub(definition.interval_arguments()));
         for a in args {
             shorten(a);
         }
