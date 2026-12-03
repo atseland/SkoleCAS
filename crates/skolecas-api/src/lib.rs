@@ -36,6 +36,10 @@ mod host;
 // --- conic ---
 mod conic;
 // --- /conic ---
+// --- camera ---
+mod camera;
+pub use camera::OrbitState;
+// --- /camera ---
 // --- vector form ---
 mod vector_form;
 // --- /vector form ---

@@ -9,14 +9,13 @@ import { app, PRESETS, setTool, tool } from "../layout";
 import {
   clampElevation,
   clampHalf,
-  HOME,
   outward,
   screenAxes,
   standard,
   viewBox,
-  type Orbit,
   type StandardView,
 } from "../space/camera";
+import { orbit, setOrbit } from "../space/orbit";
 import { SpaceRenderer, type Hit, type LabelItem, type PointItem } from "../space/renderer";
 import { spaceApi, type Quality, type Scene, type Vec3 } from "../spaceApi";
 import {
@@ -62,9 +61,6 @@ type Drag =
       offset: Vec3;
       last: Vec2;
     };
-
-// Kameraet huskes når panelene bygges om.
-const [orbit, setOrbit] = createSignal<Orbit>(HOME);
 
 export default function SpaceView() {
   let canvas!: HTMLCanvasElement;

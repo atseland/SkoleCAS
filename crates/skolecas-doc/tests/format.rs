@@ -129,6 +129,7 @@ fn full_document() -> Document {
                     distance: 42.0,
                     target: [1.0, 2.0, 3.0],
                 },
+                camera_saved: true,
             },
         },
         layout: Layout {
