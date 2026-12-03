@@ -277,6 +277,7 @@ fn hold_open(app: &AppHandle) -> bool {
 }
 
 /// Kan hele appen avsluttes nå (Dock, utlogging)? Uten et vindu er det ingenting å spørre om.
+#[cfg(target_os = "macos")]
 fn may_quit(app: &AppHandle) -> bool {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else { return true };
     if !hold_open(app) {
@@ -307,12 +308,8 @@ fn run_event(app: &AppHandle, event: RunEvent) {
                 eprintln!("Kunne ikke fange opp «Avslutt» fra Dock");
             }
         }
-        // `code` er satt når appen selv ber om å avslutte.
-        RunEvent::ExitRequested { code: None, api, .. } => {
-            if !may_quit(app) {
-                api.prevent_exit();
-            }
-        }
+        // `ExitRequested` stoppes ikke: uten kode kommer den først når siste vindu er borte (etter at
+        // `hold_open` har sluppet det), og å stoppe den da ville etterlatt en prosess uten vindu.
         RunEvent::Exit => last_backup(app),
         _ => {}
     }

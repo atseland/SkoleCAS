@@ -292,3 +292,19 @@ fn an_animation_job_does_not_outlive_its_document() {
     }
     let _ = fs::remove_dir_all(dir);
 }
+
+// ---- API-22 -----------------------------------------------------------------------------------
+
+#[test]
+fn discarded_changes_are_not_backed_up_again_on_the_way_out() {
+    let dir = folder("discard");
+    let data = dir.join("data");
+    let host = Mutex::new(Host::new(Some(data.clone())));
+    run(&host, "eval_input", json!({ "text": "a = 1" })).unwrap();
+    run(&host, "autosave", json!({})).unwrap();
+    rpc::prepare_close(&host, false, &Chooser::new(None, || {})).unwrap();
+    // Skallet tar en siste sikkerhetskopi når prosessen avsluttes.
+    run(&host, "autosave", json!({})).unwrap();
+    assert!(Host::new(Some(data)).recoverable().is_none());
+    let _ = fs::remove_dir_all(dir);
+}

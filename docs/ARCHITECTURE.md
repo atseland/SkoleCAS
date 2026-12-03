@@ -250,7 +250,8 @@ så lagring, angring og navnebytte følger med.
   står i køen er utført, og tar låsen i korte perioder. Byttes dokumentet mens velgeren står, avvises
   lagring og import (`Host::same_document`). Alternativet, å dele hver filkommando i jobber før og
   etter velgeren, er mulig senere, men krever at alle filkommandoene skrives om.
-- **Avslutning:** vinduets lukkeknapp, menyvalget og `ExitRequested` går gjennom samme beslutning
-  (`policy::closing`). «Avslutt» i Dock og utlogging på macOS gir ingen Tauri-hendelse;
-  `quit_macos.rs` gir app-delegaten `applicationShouldTerminate:`.
+- **Avslutning:** vinduets lukkeknapp og menyvalget går gjennom `policy::closing`. «Avslutt» i Dock
+  og utlogging på macOS gir ingen Tauri-hendelse (`ExitRequested` uten kode kommer først når siste
+  vindu er borte), så `quit_macos.rs` gir app-delegaten `applicationShouldTerminate:`, med samme
+  beslutning.
 
