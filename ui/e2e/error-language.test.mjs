@@ -62,6 +62,15 @@ describe("Feil på valgt språk", () => {
     });
   });
 
+  it("viser plassholderne i autoforslagene på grensesnittets språk", async () => {
+    await language("en");
+    await t.idle();
+    await t.page.getByRole("combobox", { name: NAMES.en }).pressSequentially("Solv");
+    const first = t.page.getByRole("listbox").getByRole("option").first();
+    await first.waitFor();
+    assert.match(await first.textContent(), /Solve\( <Equation>, <Variable> \)/);
+  });
+
   it("oversetter filfeil, og sender dem i samme form som andre feil", async () => {
     await language("nn");
     await t.rpc("test_set_dialog_path", { name: "finst-ikkje.skcas" });
