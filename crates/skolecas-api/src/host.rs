@@ -71,7 +71,7 @@ impl Host {
         // --- /filer ---
         // --- settings/export/exam ---
         let app = dir.as_deref().map(|d| AppSettings::load(d, &mut files)).unwrap_or_default();
-        let exam = Exam::resume(dir.as_deref());
+        let exam = Exam::resume(dir.as_deref(), &mut files);
         // --- dynamics ---
         let perspectives =
             dir.as_deref().map(|d| crate::perspectives::load(d, &mut files)).unwrap_or_default();

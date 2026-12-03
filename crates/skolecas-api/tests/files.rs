@@ -518,3 +518,36 @@ fn the_deepest_stored_expressions_can_be_opened_and_shown() {
         host.save_to(dir.join("igjen.skcas")).unwrap();
     });
 }
+
+// ---- Eksamen (TV-2) ---------------------------------------------------------------------------
+
+#[test]
+fn an_unreadable_exam_file_is_set_aside_and_the_exam_goes_on() {
+    let dir = TempDir::new();
+    let garbage = "{ ikke json";
+    fs::write(dir.join("exam.json"), garbage).unwrap();
+    let mut first = Host::new(Some(dir.0.clone()));
+    assert!(first.exam_active());
+    assert_eq!(fs::read_to_string(dir.join("exam.damaged")).unwrap(), garbage);
+    let found = notices(&mut first);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!((&found[0]["kind"], &found[0]["file"]), (&json!("damaged"), &json!("exam.json")));
+    let written: Value = serde_json::from_slice(&fs::read(dir.join("exam.json")).unwrap()).unwrap();
+    assert!(written["events"].is_array(), "{written}");
+    let mut second = Host::new(Some(dir.0.clone()));
+    assert!(second.exam_active());
+    assert!(notices(&mut second).is_empty());
+    second.end_exam().unwrap();
+    assert!(!Host::new(Some(dir.0.clone())).exam_active());
+}
+
+#[test]
+fn an_exam_file_that_cannot_be_read_at_all_keeps_the_exam_going() {
+    let dir = TempDir::new();
+    // En mappe der filen skal ligge, kan ikke leses som fil.
+    fs::create_dir(dir.join("exam.json")).unwrap();
+    fs::write(dir.join("exam.json").join("innhold"), "x").unwrap();
+    let mut host = Host::new(Some(dir.0.clone()));
+    assert!(host.exam_active());
+    assert_eq!(notices(&mut host).len(), 1);
+}
