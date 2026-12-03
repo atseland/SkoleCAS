@@ -80,7 +80,9 @@ impl Construction {
         degrees: bool,
     ) -> Result<Construction, LoadError> {
         // --- kommandonavn --- objekter med navnet til en kommando får nytt navn.
-        let repairs = NameRepairs::plan(records.iter().map(|r| (r.name.as_str(), r.kind)));
+        let repairs = NameRepairs::plan(
+            records.iter().map(|r| (r.name.as_str(), r.kind, r.definition.as_str())),
+        );
         let repaired;
         let (records, rows) = match repairs.is_empty() {
             true => (records, rows),
@@ -93,7 +95,9 @@ impl Construction {
         // Alle navnene må være kjent før noe tolkes, så de leses som hele ord.
         let mut ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
         // --- lists ---
-        define_r_squared(&mut ctx, records.iter().any(|r| r.name == "R2"));
+        // Lagret tekst har alltid `*` i produkter, så `R2(` er kommandoen selv om et objekt eller
+        // en celle heter R2.
+        define_r_squared(&mut ctx, false);
         let mut c = Construction::new();
         c.set_degrees(degrees);
         // Uten angrelogg: ellers kopieres hele konstruksjonen for hvert objekt.

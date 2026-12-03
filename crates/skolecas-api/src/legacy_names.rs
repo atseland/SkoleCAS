@@ -10,7 +10,7 @@ use skolecas_geo::{NameRepairs, ObjectKind};
 fn plan(document: &Document) -> NameRepairs {
     NameRepairs::plan(document.objects.iter().map(|o| {
         let kind = serde_json::from_value(Value::String(o.kind.clone()));
-        (o.name.as_str(), kind.unwrap_or(ObjectKind::Number))
+        (o.name.as_str(), kind.unwrap_or(ObjectKind::Number), o.definition.as_str())
     }))
 }
 

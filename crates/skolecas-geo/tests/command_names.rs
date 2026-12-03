@@ -137,6 +137,39 @@ fn old_files_keep_calls_to_a_command_named_function() {
     assert_eq!(number(&c, "m"), 15.0);
 }
 
+/// Et kommandokall med et annet antall argumenter enn funksjonen med samme navn er kommandoen.
+#[test]
+fn old_files_keep_commands_next_to_a_function_with_the_same_name() {
+    let c = open(&old_file(
+        &["p = 2 Binomisk(2, 0.5, 1)", "qf(x) := 2x", "q = qf(4) + p"],
+        &[("qf", "Binomisk")],
+    ));
+    assert_eq!(number(&c, "p"), 1.0);
+    assert_eq!(number(&c, "q"), 9.0);
+
+    let c = open(&old_file(
+        &["r = Rang([[1, 2], [3, 4]])", "qf(x) := 2x", "q = qf(4)"],
+        &[("qf", "Rang")],
+    ));
+    assert_eq!(number(&c, "r"), 2.0);
+    assert_eq!(number(&c, "q"), 8.0);
+}
+
+/// `R2` er også en celle og kan derfor navngi et objekt; `R2(f)` er fortsatt forklaringsgraden
+/// når dokumentet åpnes.
+#[test]
+fn an_object_named_r2_does_not_hide_the_stored_command() {
+    let mut c =
+        typed(&["l = {(0, 0), (1, 1), (2, 3)}", "f(x) = RegLin(l)", "q = 2 R2(f) + 1", "k = 3"]);
+    let expected = number(&c, "q");
+    let k = c.find("k").unwrap();
+    c.rename(k, "R2").expect("R2 er en celle");
+    input(&mut c, "n = 2 R2").unwrap();
+    let c = reloaded(&c);
+    assert_eq!(number(&c, "q"), expected);
+    assert_eq!(number(&c, "n"), 6.0);
+}
+
 #[test]
 fn a_free_name_is_chosen_for_repaired_objects() {
     let c = open(&old_file(&["qa := 3", "Snitt_1 := 4", "n = qa + Snitt_1"], &[("qa", "Snitt")]));
@@ -152,9 +185,18 @@ fn no_object_name_makes_a_document_unreadable() {
         .chain(skolecas_num::distribution_command_names());
     for name in names {
         for written in [name.to_owned(), name.to_lowercase()] {
-            let mut c = typed(&["l = {1, 5, 9}", "m = Median(l)", "s = Sorter(l)", "k = 3"]);
+            let mut c = typed(&[
+                "l = {1, 5, 9}",
+                "m = Median(l)",
+                "s = Sorter(l)",
+                "p = {(0, 0), (1, 1), (2, 3)}",
+                "f(x) = RegLin(p)",
+                "g = R2(f)",
+                "k = 3",
+            ]);
             let k = c.find("k").unwrap();
             if c.rename(k, &written).is_ok() {
+                assert!(!skolecas_geo::is_reserved_command_name(&written), "{written}");
                 let back = reloaded(&c);
                 assert_eq!(number(&back, "m"), 5.0, "{written}");
             }

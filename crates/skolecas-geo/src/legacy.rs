@@ -1,6 +1,7 @@
 //! Eldre filer kunne ha objekter med navnet til en kommando (`Snitt = 3`). Slike navn er nå
 //! reservert, så objektene får nytt navn når filen åpnes, og tekstene som viser til dem, skrives
-//! om. Et kall av kommandoen (`Snitt(l)`) blir stående.
+//! om. Et kall av kommandoen (`Snitt(l)`) blir stående; har filen en funksjon med samme navn,
+//! kjennes kommandoen på antall argumenter eller på at den får en liste.
 
 use std::collections::BTreeSet;
 
@@ -10,8 +11,8 @@ use crate::{ObjectKind, Record, TextRow, is_reserved_command_name};
 struct Repair {
     old: String,
     new: String,
-    /// En brukerfunksjon: `navn(…)` er et kall av den.
-    function: bool,
+    /// En brukerfunksjon med så mange variabler: `navn(…)` er et kall av den.
+    parameters: Option<usize>,
 }
 
 /// Navnebyttene en lagret konstruksjon trenger.
@@ -31,25 +32,27 @@ fn word_part(c: char) -> bool {
 }
 
 impl NameRepairs {
-    /// Hvilke av objektene som må få nytt navn.
-    pub fn plan<'a>(objects: impl IntoIterator<Item = (&'a str, ObjectKind)>) -> Self {
+    /// Hvilke av objektene (navn, type og lagret definisjon) som må få nytt navn.
+    pub fn plan<'a>(objects: impl IntoIterator<Item = (&'a str, ObjectKind, &'a str)>) -> Self {
         let objects: Vec<_> = objects.into_iter().collect();
-        let mut taken: BTreeSet<String> = objects.iter().map(|(n, _)| (*n).to_owned()).collect();
+        let mut taken: BTreeSet<String> = objects.iter().map(|(n, ..)| (*n).to_owned()).collect();
         let lists = objects
             .iter()
-            .filter(|(_, kind)| *kind == ObjectKind::List)
-            .map(|(n, _)| (*n).to_owned())
+            .filter(|(_, kind, _)| *kind == ObjectKind::List)
+            .map(|(n, ..)| (*n).to_owned())
             .collect();
         let repairs = objects
             .iter()
-            .filter(|(name, _)| is_reserved_command_name(name))
-            .map(|(name, kind)| {
+            .filter(|(name, ..)| is_reserved_command_name(name))
+            .map(|(name, kind, definition)| {
                 let new = (1..)
                     .map(|n| format!("{name}_{n}"))
                     .find(|n| !taken.contains(n))
                     .expect("uendelig mange navn");
                 taken.insert(new.clone());
-                Repair { old: (*name).to_owned(), new, function: *kind == ObjectKind::Function }
+                let parameters =
+                    (*kind == ObjectKind::Function).then(|| parameter_count(name, definition));
+                Repair { old: (*name).to_owned(), new, parameters }
             })
             .collect();
         NameRepairs { repairs, lists }
@@ -104,7 +107,10 @@ impl NameRepairs {
             return word.to_owned();
         };
         let called = after.trim_start().strip_prefix('(').map(str::trim_start);
-        let command = called.is_some_and(|argument| !r.function || self.takes_list(argument));
+        let command = called.is_some_and(|argument| match r.parameters {
+            None => true,
+            Some(n) => self.takes_list(argument) || argument_count(argument) != n,
+        });
         if command {
             return word.to_owned();
         }
@@ -113,7 +119,7 @@ impl NameRepairs {
 
     fn takes_list(&self, argument: &str) -> bool {
         let first = argument.split(|c| !word_part(c)).next().unwrap_or_default();
-        argument.starts_with('{') || self.lists.contains(first)
+        argument.starts_with(['{', '[']) || self.lists.contains(first)
     }
 
     pub(crate) fn records(&self, records: &[Record]) -> Vec<Record> {
@@ -131,6 +137,29 @@ impl NameRepairs {
     pub(crate) fn rows(&self, rows: Vec<TextRow>) -> Vec<TextRow> {
         rows.into_iter().map(|r| TextRow { input: self.text(&r.input), ..r }).collect()
     }
+}
+
+/// Antall variabler i `navn(x, y) = …`; en funksjon lagret uten variabelliste har én.
+fn parameter_count(name: &str, definition: &str) -> usize {
+    definition
+        .strip_prefix(name)
+        .and_then(|rest| rest.trim_start().strip_prefix('('))
+        .map_or(1, argument_count)
+}
+
+/// Antall argumenter i et kall, gitt teksten etter den åpnende parentesen.
+fn argument_count(inside: &str) -> usize {
+    let (mut depth, mut count) = (0usize, 1);
+    for c in inside.chars() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' if depth == 0 => break,
+            ')' | ']' | '}' => depth -= 1,
+            ',' if depth == 0 => count += 1,
+            _ => {}
+        }
+    }
+    count
 }
 
 /// Lengden av teksten i anførselstegn først i `text`, med begge tegnene.
