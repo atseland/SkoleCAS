@@ -114,7 +114,9 @@ export type CasMode =
   | "factor"
   | "expand"
   | "derivative"
-  | "integral";
+  | "integral"
+  | "nSolve"
+  | "keep";
 
 export interface CasRow {
   row: number;
@@ -124,9 +126,20 @@ export interface CasRow {
   output: Value | null;
   status: "ok" | "echo" | "error";
   error: EngineError | null;
+  /** Raden vises som et objekt i grafikken. */
+  shown: boolean;
 }
 
 export type CasResult = { status: "ok"; row: CasRow } | Failure;
+
+// --- calc ---
+export interface CalcAnswer {
+  inputLatex: string;
+  exact: Value;
+  decimal: Value;
+}
+
+export type CalcResult = { status: "ok"; answer: CalcAnswer } | Failure;
 
 export interface Suggestion {
   key: string;
@@ -207,7 +220,11 @@ export const api = {
   casEval: (row: number, text: string, mode: CasMode) =>
     call<CasResult>("cas_eval", { row, text, mode }),
   casDelete: (row: number) => call<boolean>("cas_delete", { row }),
-  calculate: (text: string) => call<CasResult>("calculate", { text }),
+  // --- cas ---
+  casShow: (row: number, shown: boolean) => call<CasResult>("cas_show", { row, shown }),
+  // --- calc ---
+  calculate: (text: string, degrees: boolean, answers: string[]) =>
+    call<CalcResult>("calculate", { text, degrees, answers }),
   documentState: () => call<DocumentState>("document_state"),
   setUntitledName: (name: string) => call<void>("set_untitled_name", { name }),
   newDocument: () => call<void>("new_document"),

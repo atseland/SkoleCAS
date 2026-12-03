@@ -38,3 +38,10 @@ num-integer = "0.1"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Mindre byggemapper: mange parallelle worktrees fylte disken 3. desember 2026.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

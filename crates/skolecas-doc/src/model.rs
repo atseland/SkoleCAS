@@ -67,6 +67,11 @@ pub struct Document {
     pub layout: Layout,
     pub settings: Settings,
     pub exam_mode: ExamMode,
+    // --- probability ---
+    /// Sannsynlighetspanelets innstillinger. Tolkes ikke her.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub probability: Option<Value>,
+    // --- /probability ---
 }
 
 impl Document {
@@ -231,6 +236,9 @@ pub struct CasRow {
     /// Mellomlagret svar, så dokumentet kan vises før raden regnes ut på nytt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output: Option<CasOutput>,
+    /// Navnet på objektet raden vises som i grafikken.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graphics: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -244,6 +252,8 @@ pub enum CasMode {
     Expand,
     Derivative,
     Integral,
+    NSolve,
+    Keep,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

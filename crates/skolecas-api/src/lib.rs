@@ -5,22 +5,38 @@
 //! [`Cas`].
 
 // Koblet opp for kommende arbeid, så avhengighetsretningen ligger fast.
-use skolecas_cas as _;
 use skolecas_num as _;
 
+mod calculator;
+mod cas_engine;
 mod cas_rows;
 mod document;
 mod draw;
 mod dto;
 mod errors;
+// --- settings/export/exam ---
+mod exam;
+mod export;
+mod labels;
+mod props;
+mod region;
+mod settings;
+mod settings_rpc;
+mod svg;
+// --- /settings/export/exam ---
 mod format;
 mod grid;
 mod host;
+// --- probability ---
+pub mod hypothesis;
+pub mod probability;
+// --- /probability ---
 mod object;
 pub mod rpc;
 mod seams;
 mod session;
 
+pub use cas_engine::SymbolicCas;
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
     InputResult, ObjectDto, ObjectKind, ObjectPatch, PickDto, RecentDto, SliderDto, Style,
@@ -29,3 +45,11 @@ pub use dto::{
 pub use host::Host;
 pub use seams::{Cas, Definition, Definitions, Engines, NoCas};
 pub use session::Session;
+// --- calc ---
+pub use dto::{CalcDto, CalcResult};
+// --- settings/export/exam ---
+pub use exam::{ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary};
+pub use export::ImageRequest;
+pub use props::{PropsDto, PropsPatch, PropsResult};
+pub use settings::{AppSettings, DocSettings, LayoutState, PanelSize, ViewState, ViewUpdate};
+// --- /settings/export/exam ---

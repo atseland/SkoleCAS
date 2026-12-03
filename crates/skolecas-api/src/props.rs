@@ -187,9 +187,8 @@ impl Session {
                     && spec.position.is_some() != shown
                 {
                     field = "slider";
-                    let at = patch.slider_at.map_or(Point2::new(0.0, 0.0), |[x, y]| {
-                        Point2::new(x, y)
-                    });
+                    let at =
+                        patch.slider_at.map_or(Point2::new(0.0, 0.0), |[x, y]| Point2::new(x, y));
                     c.set_slider_position(id, shown.then_some(at))?;
                 }
             }

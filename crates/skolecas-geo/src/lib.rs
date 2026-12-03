@@ -19,6 +19,7 @@
 //! assert_eq!(c.value(m).unwrap().as_point(), Some(Point2::new(3.0, 1.0)));
 //! ```
 
+pub mod angles;
 mod command;
 mod compute;
 mod construction;
@@ -35,8 +36,13 @@ mod naming;
 mod primitives;
 mod record;
 mod style;
+pub mod symbolic;
 mod tools;
 mod value;
+// --- probability ---
+mod distributions;
+mod panel;
+// --- /probability ---
 
 use serde::{Deserialize, Serialize};
 

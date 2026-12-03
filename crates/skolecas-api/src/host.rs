@@ -5,19 +5,26 @@ use std::path::{Path, PathBuf};
 
 use skolecas_doc::{Document, FILE_EXTENSION, RecentFiles};
 
-use crate::{RecentDto, Session};
+use crate::exam::Exam;
+use crate::{AppSettings, Engines, RecentDto, Session};
+
+pub(crate) const NO_OPENING: &str = "filer kan ikke åpnes i eksamensmodus";
 
 /// En økt med appens datamappe. Uten datamappe huskes ingenting mellom kjøringene.
 pub struct Host {
     pub session: Session,
-    dir: Option<PathBuf>,
+    pub(crate) dir: Option<PathBuf>,
     recent: RecentFiles,
     /// Sikkerhetskopien fra forrige kjøring, til brukeren har tatt stilling til den.
-    recovery: Option<Document>,
+    pub(crate) recovery: Option<Document>,
     /// Innholdsnummeret i den siste sikkerhetskopien.
     autosaved: Option<u64>,
     /// Navnet på et dokument som aldri er lagret, på brukerens språk.
     pub untitled: String,
+    // --- settings/export/exam ---
+    pub(crate) app: AppSettings,
+    pub(crate) exam: Exam,
+    // --- /settings/export/exam ---
 }
 
 impl Host {
@@ -32,13 +39,21 @@ impl Host {
                 None
             }
         });
+        // --- settings/export/exam ---
+        let app = dir.as_deref().map(AppSettings::load).unwrap_or_default();
+        let exam = Exam::resume(dir.as_deref());
+        let mut session = Session::with_engines(Engines::symbolic());
+        session.set_defaults(app.defaults.clone());
+        // --- /settings/export/exam ---
         Host {
-            session: Session::new(),
+            session,
             dir,
             recent,
             recovery,
             autosaved: None,
             untitled: "Uten navn".to_owned(),
+            app,
+            exam,
         }
     }
 
@@ -131,6 +146,9 @@ impl Host {
     }
 
     pub fn open(&mut self, path: PathBuf) -> Result<(), String> {
+        if self.exam_active() {
+            return Err(NO_OPENING.to_owned());
+        }
         if let Err(e) = self.session.open(path.clone()) {
             if !path.exists() {
                 self.recent.remove(&path);
@@ -153,6 +171,9 @@ impl Host {
     }
 
     pub fn recent_files(&self) -> Vec<RecentDto> {
+        if self.exam_active() {
+            return Vec::new();
+        }
         self.recent
             .files()
             .iter()

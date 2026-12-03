@@ -112,6 +112,7 @@ fn full_document() -> Document {
         ],
         cas_rows: vec![CasRow {
             input: "solve(x^2 = 2)".into(),
+            graphics: None,
             mode: CasMode::Numeric,
             output: Some(CasOutput { text: "x = 1.41".into(), latex: Some(r"x = 1.41".into()) }),
         }],
@@ -142,6 +143,9 @@ fn full_document() -> Document {
             chosen: true,
         },
         exam_mode: ExamMode { enabled: true, profile: Some("vgs".into()), started: Some(5) },
+        // --- probability ---
+        probability: Some(serde_json::json!({ "distribution": "normal" })),
+        // --- /probability ---
     }
 }
 
@@ -387,7 +391,12 @@ fn recent_files_are_limited_ordered_and_persisted() {
 #[test]
 fn markdown_export_escapes_table_syntax() {
     let rows = [
-        CasRow { input: "abs(x) | 2*x_1\ny".into(), mode: CasMode::Exact, output: None },
+        CasRow {
+            input: "abs(x) | 2*x_1\ny".into(),
+            mode: CasMode::Exact,
+            output: None,
+            graphics: None,
+        },
         full_document().cas_rows.remove(0),
     ];
     assert_eq!(

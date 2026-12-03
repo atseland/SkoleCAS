@@ -56,8 +56,7 @@ pub(crate) fn rings(expr: &Expr, env: &dyn Env, vp: &Viewport) -> Vec<Vec<Point>
         let upper = row(j + 1);
         let mut runs: Vec<(usize, usize)> = Vec::new();
         for i in 0..nx {
-            let corners =
-                [[x(i), y(j)], [x(i + 1), y(j)], [x(i + 1), y(j + 1)], [x(i), y(j + 1)]];
+            let corners = [[x(i), y(j)], [x(i + 1), y(j)], [x(i + 1), y(j + 1)], [x(i), y(j + 1)]];
             let within = [lower[i], lower[i + 1], upper[i + 1], upper[i]];
             match within.iter().filter(|v| **v).count() {
                 0 => {}
@@ -149,7 +148,7 @@ mod tests {
         let disc = std::f64::consts::PI * 4.0;
         for (text, expected, tolerance) in [
             ("y < 0", 50.0, 0.01),
-            ("y < 2x + 1", 52.5, 0.5),
+            ("y < 2x + 1", 55.0, 0.05),
             ("x^2 + y^2 <= 4", disc, 0.05),
             ("x^2 + y^2 > 4", 100.0 - disc, 0.05),
             ("x > 0 and y > 0", 25.0, 0.2),

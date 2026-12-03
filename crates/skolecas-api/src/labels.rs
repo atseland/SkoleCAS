@@ -18,7 +18,9 @@ fn value_text(c: &Construction, o: &GeoObject) -> Option<String> {
         _ if o.kind.is_sampled() || matches!(o.definition, Definition::Expression(_)) => {
             let text = to_text(&c.definition_expr(o.id).ok()?);
             match text.split_once(" = ") {
-                Some((head, body)) if head == o.name || head.starts_with(&format!("{}(", o.name)) => {
+                Some((head, body))
+                    if head == o.name || head.starts_with(&format!("{}(", o.name)) =>
+                {
                     body.to_owned()
                 }
                 _ => text,

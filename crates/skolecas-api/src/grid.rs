@@ -101,19 +101,19 @@ pub(crate) fn grid(vp: &Viewport) -> DrawList {
 
 /// Sirkler og stråler rundt origo.
 fn polar(vp: &Viewport, step: f64, style: &Style, items: &mut Vec<DrawItem>) {
-    let nearest = f64::hypot(
-        vp.xmin.max(0.0) + (-vp.xmax).max(0.0),
-        vp.ymin.max(0.0) + (-vp.ymax).max(0.0),
-    );
-    let farthest = f64::hypot(
-        vp.xmin.abs().max(vp.xmax.abs()),
-        vp.ymin.abs().max(vp.ymax.abs()),
-    );
+    let nearest =
+        f64::hypot(vp.xmin.max(0.0) + (-vp.xmax).max(0.0), vp.ymin.max(0.0) + (-vp.ymax).max(0.0));
+    let farthest = f64::hypot(vp.xmin.abs().max(vp.xmax.abs()), vp.ymin.abs().max(vp.ymax.abs()));
     let first = ((nearest / step).floor() as i64).max(1);
     let last = ((farthest / step).ceil() as i64).min(first.saturating_add(MAX_RINGS));
     for k in first..=last {
         let radius = k as f64 * step;
-        items.push(DrawItem::Circle { center: [0.0, 0.0], radius, style: style.clone(), object: None });
+        items.push(DrawItem::Circle {
+            center: [0.0, 0.0],
+            radius,
+            style: style.clone(),
+            object: None,
+        });
     }
     let reach = farthest + step;
     for k in 0..12 {

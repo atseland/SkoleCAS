@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 use skolecas_doc::{
@@ -46,9 +47,7 @@ impl Default for DocSettings {
 }
 
 fn is_color(text: &str) -> bool {
-    text.len() == 7
-        && text.starts_with('#')
-        && text.chars().skip(1).all(|c| c.is_ascii_hexdigit())
+    text.len() == 7 && text.starts_with('#') && text.chars().skip(1).all(|c| c.is_ascii_hexdigit())
 }
 
 fn clean_view(view: &mut GraphicsView) {
@@ -107,6 +106,12 @@ impl DocSettings {
             Labeling::Off => skolecas_geo::Labeling::Off,
         });
     }
+}
+
+/// Et nummer ingen tidligere innhold i denne kjøringen har hatt.
+pub(crate) fn next_generation() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 /// Et tomt dokument med appens standardvalg.

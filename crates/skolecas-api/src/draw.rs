@@ -143,9 +143,7 @@ impl<'a> Painter<'a> {
             Shape::Point { position } => {
                 let (pos, label) = (xy(*position), label.map(|l| l.text));
                 let item = match primitive.style.look.point_style {
-                    PointStyle::Dot => {
-                        DrawItem::Point { pos, style, label, object: id, draggable }
-                    }
+                    PointStyle::Dot => DrawItem::Point { pos, style, label, object: id, draggable },
                     shape => DrawItem::Marker { pos, shape, style, label, object: id, draggable },
                 };
                 return self.push(POINT, layer, item);
