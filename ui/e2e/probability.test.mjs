@@ -145,10 +145,7 @@ describe("Sannsynlighet", () => {
 
     await t.page.getByRole("button", { name: "Arkiv" }).click();
     await t.page.getByRole("menuitem", { name: "Ny", exact: true }).click();
-    await t.until(
-      async () => /^P\(X ≤ 7\) = 0\.94531/.test(await output().textContent()),
-      "tomt panel",
-    );
+    await shows("P(X ≤ 7) = 0.945313");
     await t.page.keyboard.press("Control+o");
     await shows("P(X ≤ 4) = 0.815263");
     assert.equal(await field("λ").inputValue(), "3");

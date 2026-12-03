@@ -363,6 +363,9 @@ fn walk(
                 }
                 return Ok(());
             }
+            if state.by_name(name).is_err() && skolecas_num::distribution_command(name).is_some() {
+                return Err(GeoError::Arity(name.clone()));
+            }
             // --- /probability ---
             if !is_builtin_function(name) {
                 let object =

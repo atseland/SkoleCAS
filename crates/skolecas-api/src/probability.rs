@@ -183,7 +183,9 @@ pub(crate) fn probability_text(p: f64) -> String {
     if p != 0.0 && p.abs() < 1e-4 {
         significant(p, 4)
     } else {
-        decimal_text((p * 1e6).round() / 1e6)
+        // Slingringsmonnet runder eksakte halvveisverdier (0,9453125) opp, slik man gjør for
+        // hånd, selv når regnefeilen har lagt dem en hårsbredd under.
+        decimal_text((p * 1e6 + 1e-6).round() / 1e6)
     }
 }
 

@@ -49,6 +49,29 @@ fn discrete_intervals() {
 }
 
 #[test]
+fn exact_ties_round_up() {
+    let session = Session::new();
+    for (b, expected) in [("7", "0.945313"), ("3", "0.171875")] {
+        let s = settings("binomial", &[], Mode::Left, "", b);
+        assert_eq!(session.probability(&s, None).result.unwrap().probability_text, expected);
+    }
+    assert_eq!(super::probability_text(120.0 / 1024.0), "0.117188");
+    assert_eq!(super::probability_text(1.0), "1");
+}
+
+#[test]
+fn wrong_arity_is_reported_as_such() {
+    let mut session = Session::new();
+    for input in ["Binomial(10, 0.5)", "InversNormal(0, 1)", "a = 1 + Poisson(3)"] {
+        let InputResult::Error { code, .. } = session.eval_input(input) else {
+            panic!("{input} skulle avvises");
+        };
+        assert_eq!(code, "arity", "{input}");
+    }
+    assert!(session.objects().is_empty());
+}
+
+#[test]
 fn normal_both_ways() {
     let session = Session::new();
     let s = settings("normal", &[], Mode::Between, "-1,96", "1.96");
