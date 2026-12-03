@@ -55,7 +55,7 @@ mod parser;
 mod text;
 
 pub use ast::{BinaryOp, Constant, Expr, RelOp, UnaryOp};
-pub use builtins::is_builtin_function;
+pub use builtins::{builtin_function_names, constant_names, is_builtin_function};
 pub use error::{ParseError, Span};
 pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};
 pub use latex::to_latex;

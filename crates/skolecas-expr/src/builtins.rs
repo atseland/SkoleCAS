@@ -86,14 +86,27 @@ pub(crate) fn inverse_trig(name: &str) -> Option<&'static str> {
     })
 }
 
+const CONSTANTS: &[(&str, Constant)] = &[
+    ("pi", Constant::Pi),
+    ("e", Constant::E),
+    ("i", Constant::I),
+    ("inf", Constant::Infinity),
+    ("infinity", Constant::Infinity),
+    ("uendelig", Constant::Infinity),
+];
+
 pub(crate) fn constant(name: &str) -> Option<Constant> {
-    Some(match name {
-        "pi" => Constant::Pi,
-        "e" => Constant::E,
-        "i" => Constant::I,
-        "inf" | "infinity" | "uendelig" => Constant::Infinity,
-        _ => return None,
-    })
+    CONSTANTS.iter().find(|(n, _)| *n == name).map(|(_, c)| *c)
+}
+
+/// Navnene på de innebygde funksjonene og aliasene deres, for kommandohjelpen.
+pub fn builtin_function_names() -> impl Iterator<Item = &'static str> {
+    ELEMENTARY.iter().chain(OTHER).copied().chain(ALIASES.iter().map(|(from, _)| *from))
+}
+
+/// Navnene på konstantene, for kommandohjelpen.
+pub fn constant_names() -> impl Iterator<Item = &'static str> {
+    CONSTANTS.iter().map(|(n, _)| *n)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

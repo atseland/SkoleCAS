@@ -306,3 +306,10 @@ pub(crate) fn leaves<'a>(e: &'a Expr, op: BinaryOp, out: &mut Vec<&'a Expr>) {
         other => out.push(other),
     }
 }
+
+// --- help ---
+/// Navnene kommandoene godtar (små bokstaver), for kommandohjelpen.
+pub fn command_names() -> impl Iterator<Item = &'static str> {
+    COMMANDS.iter().flat_map(|(names, ..)| names.iter().copied())
+}
+// --- /help ---

@@ -6,7 +6,7 @@ use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as 
 use crate::format::{self, Value, decimal_text, number_expr};
 use crate::{Cas, ErrorDto, ObjectDto, ObjectKind, SliderDto, ValueDto, cas_engine};
 
-fn kind(object: &GeoObject) -> ObjectKind {
+pub(crate) fn kind(object: &GeoObject) -> ObjectKind {
     match object.kind {
         Kind::Point => ObjectKind::Point,
         // Linjer gitt ved en likning vises som likninger.

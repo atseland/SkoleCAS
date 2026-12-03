@@ -92,13 +92,23 @@ enum Series {
     Sequence,
 }
 
+const SERIES: &[(&str, Series)] = &[
+    ("sum", Series::Sum),
+    ("Sum", Series::Sum),
+    ("product", Series::Product),
+    ("Product", Series::Product),
+    ("Produkt", Series::Product),
+    ("Følge", Series::Sequence),
+    ("Sequence", Series::Sequence),
+];
+
+/// Navnene på summer, produkter og følger.
+pub(crate) fn series_names() -> impl Iterator<Item = &'static str> {
+    SERIES.iter().map(|(n, _)| *n)
+}
+
 fn series(name: &str, args: &[Expr]) -> Option<Series> {
-    let found = match name {
-        "sum" | "Sum" => Series::Sum,
-        "product" | "Product" | "Produkt" => Series::Product,
-        "Følge" | "Sequence" => Series::Sequence,
-        _ => return None,
-    };
+    let found = SERIES.iter().find(|(n, _)| *n == name)?.1;
     let most = if found == Series::Sequence { 5 } else { 4 };
     (4..=most).contains(&args.len()).then_some(found)
 }

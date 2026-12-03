@@ -254,6 +254,9 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         c if c == "scene3" || c.starts_with("space_") => {
             crate::space::rpc(&mut host.session, c, args)
         }
+        // --- help ---
+        c if c.starts_with("help_") => crate::commands_help::rpc(&mut host.session, c, args),
+        // --- /help ---
         other => Err(format!("ukjent kommando «{other}»")),
     }
 }

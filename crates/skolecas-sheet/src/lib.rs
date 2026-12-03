@@ -57,5 +57,6 @@ pub use env::SheetEnv;
 pub use error::{CellError, SheetError};
 pub use format::{Align, CellFormat, format_number};
 pub use formula::parse_expression;
+pub use functions::function_names;
 pub use refs::{CellRange, CellRef, MAX_COLS, MAX_ROWS, column_index, column_name};
 pub use sheet::{Precedents, Sheet, Value, parse_number};

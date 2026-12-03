@@ -1,0 +1,1540 @@
+//! Registeret over kommandoer, innebygde funksjoner og konstanter, med egne hjelpetekster.
+//!
+//! Testene i `tests.rs` holder registeret i takt med motorene: hvert navn motorene tolker må stå
+//! her, hvert navn her må tolkes av en motor, og hvert eksempel må kunne kjøres.
+
+use super::{ALGEBRA, CALCULATOR, CAS, Category, Entry, Example, Form, SHEET};
+
+/// Algebrafeltet.
+const A: u8 = ALGEBRA;
+/// CAS-radene.
+const C: u8 = CAS;
+/// Kalkulatoren.
+const K: u8 = CALCULATOR;
+/// Regnearket.
+const S: u8 = SHEET;
+/// Overalt.
+const ALL: u8 = A | C | K | S;
+/// Der symbolske svar kan vises.
+const SYM: u8 = A | C | K;
+
+const fn f(contexts: u8, params: &'static [&'static str]) -> Form {
+    Form { contexts, params }
+}
+
+const fn ex(contexts: u8, line: &'static str) -> Example {
+    Example { contexts, setup: &[], line }
+}
+
+/// Et eksempel som trenger objekter laget på forhånd.
+const fn with(setup: &'static [&'static str], line: &'static str) -> Example {
+    Example { contexts: A, setup, line }
+}
+
+const fn command(
+    category: Category,
+    names: &'static [&'static str],
+    forms: &'static [Form],
+    text: [&'static str; 3],
+    examples: &'static [Example],
+) -> Entry {
+    Entry::command(category, names, forms, text, examples)
+}
+
+const fn function(
+    category: Category,
+    names: &'static [&'static str],
+    forms: &'static [Form],
+    text: [&'static str; 3],
+    examples: &'static [Example],
+) -> Entry {
+    Entry::function(category, names, forms, text, examples)
+}
+
+const fn constant(
+    names: &'static [&'static str],
+    text: [&'static str; 3],
+    examples: &'static [Example],
+) -> Entry {
+    Entry::constant(Category::Algebra, names, CONSTANT, text, examples)
+}
+
+const CONSTANT: &[Form] = &[f(ALL, &[])];
+
+/// En funksjon av ett tall.
+const ANGLE: &[Form] = &[f(ALL, &["Vinkel"])];
+const NUMBER: &[Form] = &[f(ALL, &["Tall"])];
+
+const AB: &[&str] = &["A = (0, 0)", "B = (4, 2)"];
+const ABC: &[&str] = &["A = (0, 0)", "B = (4, 0)", "C = (1, 3)"];
+const LINE_P: &[&str] = &["A = (0, 0)", "B = (4, 2)", "g = Linje(A, B)", "P = (1, 3)"];
+const CIRCLE: &[&str] = &["M = (0, 0)", "c = Sirkel(M, 2)"];
+const TRIANGLE: &[&str] = &["A = (0, 0)", "B = (4, 0)", "C = (1, 3)", "poly = Mangekant(A, B, C)"];
+const PARABOLA: &[&str] = &["f(x) = x^2 - 4"];
+const CUBIC: &[&str] = &["f(x) = x^3 - 3x"];
+const TWO_GRAPHS: &[&str] = &["f(x) = x^2 - 4", "g(x) = x + 2"];
+const SPACE3: &[&str] = &["A = (0, 0, 0)", "B = (3, 0, 0)", "C = (0, 3, 0)", "D = (0, 0, 3)"];
+const BASE3: &[&str] =
+    &["A = (0, 0, 0)", "B = (3, 0, 0)", "C = (0, 3, 0)", "grunnflate = Mangekant(A, B, C)"];
+const SOLID: &[&str] = &["M = (0, 0, 0)", "terning = Kube(M, 2)"];
+
+pub(super) static ENTRIES: &[Entry] = &[
+    // ---- Algebra ------------------------------------------------------------------------------
+    command(
+        Category::Algebra,
+        &["Løs", "Solve"],
+        &[f(SYM, &["Likning", "Variabel"]), f(SYM, &["Likning"])],
+        [
+            "Løser en likning, en ulikhet eller et likningssystem eksakt over de reelle tallene.",
+            "Løyser ei likning, ein ulikskap eller eit likningssystem eksakt over dei reelle tala.",
+            "Solves an equation, inequality or system exactly over the real numbers.",
+        ],
+        &[
+            ex(SYM, "Løs(x^2 - 5x + 6 = 0)"),
+            ex(SYM, "Løs({x + y = 5, x - y = 1}, {x, y})"),
+            ex(C, "Løs(x^2 > 4, x)"),
+        ],
+    )
+    .hidden(&["Los"]),
+    command(
+        Category::Algebra,
+        &["Forenkle", "Simplify"],
+        &[f(SYM, &["Uttrykk"])],
+        [
+            "Skriver et uttrykk på en enklere form.",
+            "Skriv eit uttrykk på ei enklare form.",
+            "Rewrites an expression in a simpler form.",
+        ],
+        &[ex(SYM, "Forenkle((x^2 - 1)/(x - 1))"), ex(SYM, "Forenkle(sqrt(50))")],
+    ),
+    command(
+        Category::Algebra,
+        &["Utvid", "Expand"],
+        &[f(SYM, &["Uttrykk"])],
+        [
+            "Ganger ut parenteser og samler like ledd.",
+            "Gongar ut parentesar og samlar like ledd.",
+            "Multiplies out brackets and collects like terms.",
+        ],
+        &[ex(SYM, "Utvid((x + 2)^3)"), ex(C | K, "Utvid((a - b)(a + b))")],
+    ),
+    command(
+        Category::Algebra,
+        &["Faktoriser", "Factor"],
+        &[f(SYM, &["Uttrykk"])],
+        [
+            "Skriver et uttrykk eller et helt tall som et produkt av faktorer.",
+            "Skriv eit uttrykk eller eit heilt tal som eit produkt av faktorar.",
+            "Writes an expression or an integer as a product of factors.",
+        ],
+        &[ex(SYM, "Faktoriser(x^2 - 9)"), ex(SYM, "Faktoriser(360)")],
+    ),
+    command(
+        Category::Algebra,
+        &["Substituer", "Substitute"],
+        &[f(SYM, &["Uttrykk", "Variabel", "Verdi"]), f(SYM, &["Uttrykk", "Variabel = verdi"])],
+        [
+            "Setter en verdi eller et annet uttrykk inn for en variabel.",
+            "Set ein verdi eller eit anna uttrykk inn for ein variabel.",
+            "Puts a value or another expression in place of a variable.",
+        ],
+        &[ex(SYM, "Substituer(x^2 + 1, x, 3)"), ex(SYM, "Substituer(a b + 1, {a = 2, b = 5})")],
+    ),
+    constant(
+        &["pi", "π"],
+        [
+            "Tallet pi, forholdet mellom omkretsen og diameteren i en sirkel.",
+            "Talet pi, forholdet mellom omkrinsen og diameteren i ein sirkel.",
+            "The number pi, the ratio of a circle's circumference to its diameter.",
+        ],
+        &[ex(ALL, "2*pi*3")],
+    ),
+    constant(
+        &["e"],
+        [
+            "Eulers tall, grunntallet i den naturlige logaritmen.",
+            "Eulers tal, grunntalet i den naturlege logaritmen.",
+            "Euler's number, the base of the natural logarithm.",
+        ],
+        &[ex(ALL, "e^2")],
+    ),
+    constant(
+        &["i"],
+        [
+            "Den imaginære enheten, der i² er lik −1.",
+            "Den imaginære eininga, der i² er lik −1.",
+            "The imaginary unit, where i² equals −1.",
+        ],
+        &[ex(C | K, "(1 + i)^2")],
+    ),
+    constant(
+        &["inf", "infinity", "uendelig", "∞"],
+        [
+            "Uendelig, brukt blant annet i grenser og integraler.",
+            "Uendeleg, brukt mellom anna i grenser og integral.",
+            "Infinity, used for instance in limits and integrals.",
+        ],
+        &[ex(SYM, "Grense(1/x, x, uendelig)")],
+    ),
+    // ---- CAS ----------------------------------------------------------------------------------
+    command(
+        Category::Cas,
+        &["NLøs", "NSolve"],
+        &[
+            f(SYM, &["Likning"]),
+            f(SYM, &["Likning", "Variabel = start"]),
+            f(SYM, &["Likning", "Variabel", "Fra", "Til"]),
+        ],
+        [
+            "Løser en likning numerisk, eventuelt nær en startverdi eller i et intervall.",
+            "Løyser ei likning numerisk, eventuelt nær ein startverdi eller i eit intervall.",
+            "Solves an equation numerically, optionally near a start value or within an interval.",
+        ],
+        &[ex(SYM, "NLøs(cos(x) = x)"), ex(SYM, "NLøs(x^3 = 20, x, 0, 5)")],
+    )
+    .hidden(&["NLos"]),
+    command(
+        Category::Cas,
+        &["KLøs", "CSolve"],
+        &[f(C | K, &["Likning"]), f(C | K, &["Likning", "Variabel"])],
+        [
+            "Løser en likning over de komplekse tallene.",
+            "Løyser ei likning over dei komplekse tala.",
+            "Solves an equation over the complex numbers.",
+        ],
+        &[ex(C | K, "KLøs(x^2 + 4 = 0)")],
+    )
+    .hidden(&["KLos"]),
+    command(
+        Category::Cas,
+        &["Numerisk", "Numeric", "Tilnærm"],
+        &[f(SYM, &["Uttrykk"]), f(SYM, &["Uttrykk", "Antall siffer"])],
+        [
+            "Regner ut et uttrykk som desimaltall med så mange gjeldende siffer du ønsker.",
+            "Reknar ut eit uttrykk som desimaltal med så mange gjeldande siffer du vil ha.",
+            "Evaluates an expression as a decimal number with the number of digits you choose.",
+        ],
+        &[ex(SYM, "Numerisk(pi, 12)"), ex(SYM, "Numerisk(sqrt(2))")],
+    ),
+    // ---- Funksjoner ---------------------------------------------------------------------------
+    command(
+        Category::Functions,
+        &["Deriver", "Derivative", "Derivert"],
+        &[
+            f(SYM, &["Funksjon"]),
+            f(SYM, &["Funksjon", "Variabel"]),
+            f(SYM, &["Funksjon", "Variabel", "Orden"]),
+        ],
+        [
+            "Finner den deriverte av en funksjon eller et uttrykk, også av høyere orden.",
+            "Finn den deriverte av ein funksjon eller eit uttrykk, òg av høgare orden.",
+            "Finds the derivative of a function or expression, also of higher order.",
+        ],
+        &[ex(SYM, "Deriver(x^3 - 2x)"), ex(SYM, "Deriver(sin(t)^2, t, 2)")],
+    ),
+    command(
+        Category::Functions,
+        &["Integral", "Integrate", "Integrer"],
+        &[
+            f(SYM, &["Funksjon"]),
+            f(SYM, &["Funksjon", "Variabel"]),
+            f(SYM, &["Funksjon", "Fra", "Til"]),
+            f(SYM, &["Funksjon", "Variabel", "Fra", "Til"]),
+        ],
+        [
+            "Finner en antiderivert, eller det bestemte integralet mellom to grenser.",
+            "Finn ein antiderivert, eller det bestemde integralet mellom to grenser.",
+            "Finds an antiderivative, or the definite integral between two limits.",
+        ],
+        &[ex(SYM, "Integral(3x^2)"), ex(SYM, "Integral(x^2, x, 0, 3)")],
+    ),
+    command(
+        Category::Functions,
+        &["Grense", "Limit", "Grenseverdi"],
+        &[f(SYM, &["Funksjon", "Verdi"]), f(SYM, &["Funksjon", "Variabel", "Verdi"])],
+        [
+            "Finner grenseverdien når variabelen nærmer seg en verdi.",
+            "Finn grenseverdien når variabelen nærmar seg ein verdi.",
+            "Finds the limit as the variable approaches a value.",
+        ],
+        &[ex(SYM, "Grense(sin(x)/x, x, 0)"), ex(SYM, "Grense((2x + 1)/(x - 3), x, uendelig)")],
+    ),
+    command(
+        Category::Functions,
+        &["Nullpunkt", "Root"],
+        &[
+            f(SYM, &["Funksjon"]),
+            f(C | K, &["Funksjon", "Variabel"]),
+            f(SYM, &["Funksjon", "Fra", "Til"]),
+        ],
+        [
+            "Finner nullpunktene til en funksjon. I algebrafeltet blir de punkter på grafen.",
+            "Finn nullpunkta til ein funksjon. I algebrafeltet blir dei punkt på grafen.",
+            "Finds the zeros of a function. In the algebra field they become points on the graph.",
+        ],
+        &[with(PARABOLA, "Nullpunkt(f)"), ex(SYM, "Nullpunkt(x^2 - 2)")],
+    ),
+    command(
+        Category::Functions,
+        &["Ekstremalpunkt", "Extremum"],
+        &[
+            f(SYM, &["Funksjon"]),
+            f(C | K, &["Funksjon", "Variabel"]),
+            f(SYM, &["Funksjon", "Fra", "Til"]),
+        ],
+        [
+            "Finner topp- og bunnpunktene til en funksjon.",
+            "Finn topp- og botnpunkta til ein funksjon.",
+            "Finds the maximum and minimum points of a function.",
+        ],
+        &[with(CUBIC, "Ekstremalpunkt(f)"), ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)")],
+    ),
+    command(
+        Category::Functions,
+        &["Vendepunkt", "InflectionPoint"],
+        &[
+            f(SYM, &["Funksjon"]),
+            f(SYM, &["Funksjon", "Variabel"]),
+            f(SYM, &["Funksjon", "Fra", "Til"]),
+        ],
+        [
+            "Finner punktene der grafen skifter krumning.",
+            "Finn punkta der grafen skiftar krumming.",
+            "Finds the points where the graph changes its curvature.",
+        ],
+        &[ex(SYM, "Vendepunkt(x^3 - 3x^2)")],
+    ),
+    command(
+        Category::Functions,
+        &["Tangent"],
+        &[
+            f(SYM, &["x-verdi", "Funksjon"]),
+            f(A, &["Punkt", "Sirkel"]),
+            f(A, &["Punkt", "Sirkel", "Nummer"]),
+        ],
+        [
+            "Tangenten til en graf ved en x-verdi, eller tangentene fra et punkt til en sirkel.",
+            "Tangenten til ein graf ved ein x-verdi, eller tangentane frå eit punkt til ein sirkel.",
+            "The tangent to a graph at an x value, or the tangents from a point to a circle.",
+        ],
+        &[
+            ex(SYM, "Tangent(2, x^2)"),
+            with(&["M = (0, 0)", "c = Sirkel(M, 2)", "P = (4, 0)"], "Tangent(P, c)"),
+        ],
+    ),
+    command(
+        Category::Functions,
+        &["SkjæringYAkse", "YIntercept"],
+        &[f(A, &["Funksjon"])],
+        [
+            "Punktet der grafen skjærer y-aksen.",
+            "Punktet der grafen skjer y-aksen.",
+            "The point where the graph crosses the y-axis.",
+        ],
+        &[with(PARABOLA, "SkjæringYAkse(f)")],
+    ),
+    command(
+        Category::Functions,
+        &["GrafSkjæring", "GraphIntersect"],
+        &[f(A, &["Funksjon", "Funksjon", "Nummer", "Fra", "Til"])],
+        [
+            "Skjæringspunkt nummer n mellom to grafer i et intervall.",
+            "Skjeringspunkt nummer n mellom to grafar i eit intervall.",
+            "Intersection number n of two graphs within an interval.",
+        ],
+        &[with(TWO_GRAPHS, "GrafSkjæring(f, g, 1, -10, 10)")],
+    ),
+    command(
+        Category::Functions,
+        &["Kurve", "Curve"],
+        &[
+            f(A, &["x(t)", "y(t)", "Parameter", "Fra", "Til"]),
+            f(A, &["x(t)", "y(t)", "z(t)", "Parameter", "Fra", "Til"]),
+        ],
+        [
+            "En parameterkurve i planet eller i rommet.",
+            "Ein parameterkurve i planet eller i rommet.",
+            "A parametric curve in the plane or in space.",
+        ],
+        &[
+            ex(A, "Kurve(3cos(t), 2sin(t), t, 0, 2pi)"),
+            ex(A, "Kurve(cos(t), sin(t), t/4, t, 0, 4pi)"),
+        ],
+    ),
+    function(
+        Category::Functions,
+        &["sin"],
+        ANGLE,
+        ["Sinus til en vinkel.", "Sinus til ein vinkel.", "The sine of an angle."],
+        &[ex(ALL, "sin(pi/6)")],
+    ),
+    function(
+        Category::Functions,
+        &["cos"],
+        ANGLE,
+        ["Cosinus til en vinkel.", "Cosinus til ein vinkel.", "The cosine of an angle."],
+        &[ex(ALL, "cos(pi/3)")],
+    ),
+    function(
+        Category::Functions,
+        &["tan"],
+        ANGLE,
+        ["Tangens til en vinkel.", "Tangens til ein vinkel.", "The tangent of an angle."],
+        &[ex(ALL, "tan(pi/4)")],
+    ),
+    function(
+        Category::Functions,
+        &["cot"],
+        ANGLE,
+        ["Cotangens til en vinkel.", "Cotangens til ein vinkel.", "The cotangent of an angle."],
+        &[ex(ALL, "cot(pi/4)")],
+    ),
+    function(
+        Category::Functions,
+        &["sec"],
+        ANGLE,
+        ["Sekans, 1 delt på cosinus.", "Sekans, 1 delt på cosinus.", "Secant, 1 over cosine."],
+        &[ex(ALL, "sec(pi/3)")],
+    ),
+    function(
+        Category::Functions,
+        &["csc"],
+        ANGLE,
+        ["Kosekans, 1 delt på sinus.", "Kosekans, 1 delt på sinus.", "Cosecant, 1 over sine."],
+        &[ex(ALL, "csc(pi/6)")],
+    ),
+    function(
+        Category::Functions,
+        &["asin", "arcsin"],
+        NUMBER,
+        [
+            "Vinkelen som har den gitte sinusverdien.",
+            "Vinkelen som har den gitte sinusverdien.",
+            "The angle with the given sine.",
+        ],
+        &[ex(ALL, "asin(0.5)")],
+    ),
+    function(
+        Category::Functions,
+        &["acos", "arccos"],
+        NUMBER,
+        [
+            "Vinkelen som har den gitte cosinusverdien.",
+            "Vinkelen som har den gitte cosinusverdien.",
+            "The angle with the given cosine.",
+        ],
+        &[ex(ALL, "acos(0.5)")],
+    ),
+    function(
+        Category::Functions,
+        &["atan", "arctan"],
+        NUMBER,
+        [
+            "Vinkelen som har den gitte tangensverdien.",
+            "Vinkelen som har den gitte tangensverdien.",
+            "The angle with the given tangent.",
+        ],
+        &[ex(ALL, "atan(1)")],
+    ),
+    function(
+        Category::Functions,
+        &["acot"],
+        NUMBER,
+        [
+            "Vinkelen som har den gitte cotangensverdien.",
+            "Vinkelen som har den gitte cotangensverdien.",
+            "The angle with the given cotangent.",
+        ],
+        &[ex(ALL, "acot(1)")],
+    ),
+    function(
+        Category::Functions,
+        &["atan2"],
+        &[f(ALL, &["y", "x"])],
+        [
+            "Retningsvinkelen til punktet (x, y), i riktig kvadrant.",
+            "Retningsvinkelen til punktet (x, y), i rett kvadrant.",
+            "The direction angle of the point (x, y), in the correct quadrant.",
+        ],
+        &[ex(ALL, "atan2(1, -1)")],
+    ),
+    function(
+        Category::Functions,
+        &["sinh"],
+        NUMBER,
+        ["Hyperbolsk sinus.", "Hyperbolsk sinus.", "Hyperbolic sine."],
+        &[ex(ALL, "sinh(1)")],
+    ),
+    function(
+        Category::Functions,
+        &["cosh"],
+        NUMBER,
+        ["Hyperbolsk cosinus.", "Hyperbolsk cosinus.", "Hyperbolic cosine."],
+        &[ex(ALL, "cosh(1)")],
+    ),
+    function(
+        Category::Functions,
+        &["tanh"],
+        NUMBER,
+        ["Hyperbolsk tangens.", "Hyperbolsk tangens.", "Hyperbolic tangent."],
+        &[ex(ALL, "tanh(1)")],
+    ),
+    function(
+        Category::Functions,
+        &["asinh"],
+        NUMBER,
+        ["Invers hyperbolsk sinus.", "Invers hyperbolsk sinus.", "Inverse hyperbolic sine."],
+        &[ex(ALL, "asinh(1)")],
+    ),
+    function(
+        Category::Functions,
+        &["acosh"],
+        NUMBER,
+        ["Invers hyperbolsk cosinus.", "Invers hyperbolsk cosinus.", "Inverse hyperbolic cosine."],
+        &[ex(ALL, "acosh(2)")],
+    ),
+    function(
+        Category::Functions,
+        &["atanh"],
+        NUMBER,
+        ["Invers hyperbolsk tangens.", "Invers hyperbolsk tangens.", "Inverse hyperbolic tangent."],
+        &[ex(ALL, "atanh(0.5)")],
+    ),
+    function(
+        Category::Functions,
+        &["sqrt"],
+        NUMBER,
+        ["Kvadratroten av et tall.", "Kvadratrota av eit tal.", "The square root of a number."],
+        &[ex(ALL, "sqrt(144)")],
+    ),
+    function(
+        Category::Functions,
+        &["cbrt"],
+        NUMBER,
+        ["Tredjeroten av et tall.", "Tredjerota av eit tal.", "The cube root of a number."],
+        &[ex(ALL, "cbrt(27)")],
+    ),
+    function(
+        Category::Functions,
+        &["root"],
+        &[f(ALL, &["Tall", "n"])],
+        ["Den n-te roten av et tall.", "Den n-te rota av eit tal.", "The n-th root of a number."],
+        &[ex(ALL, "root(32, 5)")],
+    ),
+    function(
+        Category::Functions,
+        &["exp"],
+        NUMBER,
+        ["e opphøyd i et tall.", "e opphøgd i eit tal.", "e raised to a number."],
+        &[ex(ALL, "exp(2)")],
+    ),
+    function(
+        Category::Functions,
+        &["ln"],
+        NUMBER,
+        [
+            "Den naturlige logaritmen, med grunntall e.",
+            "Den naturlege logaritmen, med grunntal e.",
+            "The natural logarithm, base e.",
+        ],
+        &[ex(ALL, "ln(e^3)")],
+    ),
+    function(
+        Category::Functions,
+        &["lg", "log10"],
+        NUMBER,
+        [
+            "Briggs logaritme, med grunntall 10.",
+            "Briggs logaritme, med grunntal 10.",
+            "The common logarithm, base 10.",
+        ],
+        &[ex(ALL, "lg(1000)")],
+    ),
+    function(
+        Category::Functions,
+        &["log"],
+        &[f(ALL, &["Grunntall", "Tall"]), f(ALL, &["Tall"])],
+        [
+            "Logaritmen med et valgt grunntall. Med ett argument brukes grunntall 10.",
+            "Logaritmen med eit valt grunntal. Med eitt argument blir grunntal 10 brukt.",
+            "The logarithm to a chosen base. With one argument the base is 10.",
+        ],
+        &[ex(ALL, "log(2, 8)")],
+    ),
+    function(
+        Category::Functions,
+        &["log2"],
+        NUMBER,
+        ["Logaritmen med grunntall 2.", "Logaritmen med grunntal 2.", "The logarithm base 2."],
+        &[ex(ALL, "log2(64)")],
+    ),
+    function(
+        Category::Functions,
+        &["abs"],
+        NUMBER,
+        [
+            "Absoluttverdien, avstanden fra tallet til null.",
+            "Absoluttverdien, avstanden frå talet til null.",
+            "The absolute value, the distance from the number to zero.",
+        ],
+        &[ex(ALL, "abs(-7)")],
+    ),
+    function(
+        Category::Functions,
+        &["floor"],
+        NUMBER,
+        [
+            "Runder ned til nærmeste hele tall.",
+            "Rundar ned til næraste heile tal.",
+            "Rounds down to the nearest integer.",
+        ],
+        &[ex(ALL, "floor(3.7)")],
+    ),
+    function(
+        Category::Functions,
+        &["ceil"],
+        NUMBER,
+        [
+            "Runder opp til nærmeste hele tall.",
+            "Rundar opp til næraste heile tal.",
+            "Rounds up to the nearest integer.",
+        ],
+        &[ex(ALL, "ceil(3.2)")],
+    ),
+    function(
+        Category::Functions,
+        &["round"],
+        NUMBER,
+        [
+            "Runder av til nærmeste hele tall.",
+            "Rundar av til næraste heile tal.",
+            "Rounds to the nearest integer.",
+        ],
+        &[ex(ALL, "round(2.5)")],
+    ),
+    function(
+        Category::Functions,
+        &["sign"],
+        NUMBER,
+        [
+            "Fortegnet til et tall: −1, 0 eller 1.",
+            "Forteiknet til eit tal: −1, 0 eller 1.",
+            "The sign of a number: −1, 0 or 1.",
+        ],
+        &[ex(ALL, "sign(-12)")],
+    ),
+    function(
+        Category::Functions,
+        &["mod"],
+        &[f(ALL, &["Tall", "Divisor"])],
+        [
+            "Resten når et tall deles på et annet.",
+            "Resten når eit tal blir delt på eit anna.",
+            "The remainder when one number is divided by another.",
+        ],
+        &[ex(ALL, "mod(17, 5)")],
+    ),
+    function(
+        Category::Functions,
+        &["gcd"],
+        &[f(C | K, &["Heltall", "Heltall"])],
+        [
+            "Største felles divisor av hele tall.",
+            "Største felles divisor av heile tal.",
+            "The greatest common divisor of integers.",
+        ],
+        &[ex(C | K, "gcd(84, 36)")],
+    ),
+    function(
+        Category::Functions,
+        &["lcm"],
+        &[f(C | K, &["Heltall", "Heltall"])],
+        [
+            "Minste felles multiplum av hele tall.",
+            "Minste felles multiplum av heile tal.",
+            "The least common multiple of integers.",
+        ],
+        &[ex(C | K, "lcm(4, 6)")],
+    ),
+    // ---- Lister -------------------------------------------------------------------------------
+    command(
+        Category::Lists,
+        &["Sum", "sum", "Summer"],
+        &[
+            f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"]),
+            f(S, &["Område"]),
+            f(S, &["Tall", "Tall", "…"]),
+        ],
+        [
+            "Summerer et uttrykk over hele tall, eller legger sammen celler i regnearket.",
+            "Summerer eit uttrykk over heile tal, eller legg saman celler i reknearket.",
+            "Adds up an expression over integers, or adds up cells in the spreadsheet.",
+        ],
+        &[ex(SYM, "Sum(k^2, k, 1, 10)"), ex(S, "Sum(2, 4, 9)")],
+    ),
+    command(
+        Category::Lists,
+        &["Produkt", "Product", "product"],
+        &[f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"])],
+        [
+            "Ganger sammen et uttrykk for hele tall fra og til.",
+            "Gongar saman eit uttrykk for heile tal frå og til.",
+            "Multiplies an expression over a range of integers.",
+        ],
+        &[ex(SYM, "Produkt(k, k, 1, 5)")],
+    ),
+    command(
+        Category::Lists,
+        &["Følge", "Sequence"],
+        &[
+            f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"]),
+            f(SYM, &["Uttrykk", "Variabel", "Fra", "Til", "Steg"]),
+        ],
+        [
+            "Lager en liste ved å sette inn verdier for en variabel.",
+            "Lagar ei liste ved å setje inn verdiar for ein variabel.",
+            "Builds a list by substituting values for a variable.",
+        ],
+        &[ex(SYM, "Følge(2n + 1, n, 0, 5)"), ex(SYM, "Følge(k^2, k, 0, 10, 2)")],
+    ),
+    function(
+        Category::Lists,
+        &["min", "minimum"],
+        &[f(ALL, &["Tall", "Tall", "…"])],
+        ["Det minste av tallene.", "Det minste av tala.", "The smallest of the numbers."],
+        &[ex(ALL, "min(4, 2, 9)")],
+    ),
+    function(
+        Category::Lists,
+        &["max"],
+        &[f(ALL, &["Tall", "Tall", "…"])],
+        ["Det største av tallene.", "Det største av tala.", "The largest of the numbers."],
+        &[ex(ALL, "max(4, 2, 9)")],
+    )
+    .hidden(&["maks", "maksimum"]),
+    // ---- Statistikk ---------------------------------------------------------------------------
+    command(
+        Category::Statistics,
+        &["Snitt", "Mean", "Gjennomsnitt", "Average"],
+        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        ["Gjennomsnittet av tallene.", "Gjennomsnittet av tala.", "The mean of the numbers."],
+        &[ex(S, "Snitt(3, 5, 10)")],
+    ),
+    command(
+        Category::Statistics,
+        &["Median"],
+        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        [
+            "Den midterste verdien når tallene sorteres.",
+            "Den midtarste verdien når tala blir sorterte.",
+            "The middle value when the numbers are sorted.",
+        ],
+        &[ex(S, "Median(7, 1, 4, 9)")],
+    ),
+    command(
+        Category::Statistics,
+        &["Standardavvik", "Stdev", "Stdav"],
+        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        [
+            "Standardavviket til et utvalg (deler på n − 1).",
+            "Standardavviket til eit utval (deler på n − 1).",
+            "The standard deviation of a sample (divides by n − 1).",
+        ],
+        &[ex(S, "Standardavvik(2, 4, 6, 8)")],
+    )
+    .hidden(&["stddev", "stdavs"]),
+    command(
+        Category::Statistics,
+        &["StandardavvikP", "Stdevp", "Stdavp"],
+        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        [
+            "Standardavviket til en hel populasjon (deler på n).",
+            "Standardavviket til ein heil populasjon (deler på n).",
+            "The standard deviation of a whole population (divides by n).",
+        ],
+        &[ex(S, "StandardavvikP(2, 4, 6, 8)")],
+    )
+    .hidden(&["stddevp"]),
+    command(
+        Category::Statistics,
+        &["Varians", "Variance"],
+        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        ["Variansen til et utvalg.", "Variansen til eit utval.", "The variance of a sample."],
+        &[ex(S, "Varians(2, 4, 6, 8)")],
+    )
+    .hidden(&["var"]),
+    command(
+        Category::Statistics,
+        &["VariansP", "Variancep"],
+        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        [
+            "Variansen til en hel populasjon.",
+            "Variansen til ein heil populasjon.",
+            "The variance of a whole population.",
+        ],
+        &[ex(S, "VariansP(2, 4, 6, 8)")],
+    )
+    .hidden(&["varp"]),
+    command(
+        Category::Statistics,
+        &["Kvartil1", "Quartile1", "Q1"],
+        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        ["Den nedre kvartilen.", "Den nedre kvartilen.", "The lower quartile."],
+        &[ex(S, "Kvartil1(1, 3, 5, 7, 9)")],
+    ),
+    command(
+        Category::Statistics,
+        &["Kvartil3", "Quartile3", "Q3"],
+        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        ["Den øvre kvartilen.", "Den øvre kvartilen.", "The upper quartile."],
+        &[ex(S, "Kvartil3(1, 3, 5, 7, 9)")],
+    ),
+    // ---- Regneark -----------------------------------------------------------------------------
+    command(
+        Category::Sheet,
+        &["Antall", "Count"],
+        &[f(S, &["Område"]), f(S, &["Verdi", "Verdi", "…"])],
+        ["Hvor mange tall det er.", "Kor mange tal det er.", "How many numbers there are."],
+        &[ex(S, "Antall(3, 8, 12)")],
+    ),
+    command(
+        Category::Sheet,
+        &["AntallHvis", "CountIf"],
+        &[f(S, &["Område", "Vilkår"])],
+        [
+            "Teller verdiene som oppfyller et vilkår, f.eks. \">=4\" eller x > 4.",
+            "Tel verdiane som oppfyller eit vilkår, t.d. \">=4\" eller x > 4.",
+            "Counts the values that meet a condition, such as \">=4\" or x > 4.",
+        ],
+        &[ex(S, "AntallHvis({2, 5, 8}, \">=4\")"), ex(S, "AntallHvis({2, 5, 8}, x > 4)")],
+    ),
+    command(
+        Category::Sheet,
+        &["Hvis", "If", "if"],
+        &[f(A | S, &["Vilkår", "Hvis sant"]), f(A | S, &["Vilkår", "Hvis sant", "Hvis usant"])],
+        [
+            "Velger mellom to verdier etter om et vilkår er sant.",
+            "Vel mellom to verdiar etter om eit vilkår er sant.",
+            "Chooses between two values depending on whether a condition is true.",
+        ],
+        &[ex(A | S, "Hvis(3 > 2, 10, 20)")],
+    ),
+    // ---- Sannsynlighet ------------------------------------------------------------------------
+    function(
+        Category::Probability,
+        &["nCr", "binom"],
+        &[f(ALL, &["n", "r"])],
+        [
+            "Antall måter å velge r av n elementer på når rekkefølgen ikke teller.",
+            "Talet på måtar å velje r av n element på når rekkjefølgja ikkje tel.",
+            "The number of ways to choose r of n items when order does not matter.",
+        ],
+        &[ex(ALL, "nCr(10, 3)")],
+    ),
+    function(
+        Category::Probability,
+        &["nPr"],
+        &[f(ALL, &["n", "r"])],
+        [
+            "Antall ordnede utvalg av r blant n elementer.",
+            "Talet på ordna utval av r blant n element.",
+            "The number of ordered selections of r from n items.",
+        ],
+        &[ex(ALL, "nPr(10, 3)")],
+    ),
+    command(
+        Category::Probability,
+        &["Binomisk", "Binomial"],
+        &[
+            f(ALL, &["Antall forsøk", "Sannsynlighet", "k"]),
+            f(ALL, &["Antall forsøk", "Sannsynlighet", "k", "Kumulativ"]),
+        ],
+        [
+            "Binomisk fordeling: P(X = k), eller P(X ≤ k) når kumulativ er sann.",
+            "Binomisk fordeling: P(X = k), eller P(X ≤ k) når kumulativ er sann.",
+            "Binomial distribution: P(X = k), or P(X ≤ k) when cumulative is true.",
+        ],
+        &[ex(A | C, "Binomisk(10, 0.5, 3)"), ex(A, "Binomisk(10, 0.5, 3, sann)")],
+    ),
+    command(
+        Category::Probability,
+        &["InversBinomisk", "InverseBinomial"],
+        &[f(ALL, &["Antall forsøk", "Sannsynlighet", "p"])],
+        [
+            "Minste k der P(X ≤ k) er minst p i en binomisk fordeling.",
+            "Minste k der P(X ≤ k) er minst p i ei binomisk fordeling.",
+            "The smallest k with P(X ≤ k) at least p in a binomial distribution.",
+        ],
+        &[ex(A, "InversBinomisk(10, 0.5, 0.9)")],
+    ),
+    command(
+        Category::Probability,
+        &["Hypergeometrisk", "Hypergeometric", "HyperGeometric"],
+        &[
+            f(ALL, &["Populasjon", "Antall merkede", "Utvalg", "k"]),
+            f(ALL, &["Populasjon", "Antall merkede", "Utvalg", "k", "Kumulativ"]),
+        ],
+        [
+            "Hypergeometrisk fordeling: trekk uten tilbakelegging.",
+            "Hypergeometrisk fordeling: trekk utan tilbakelegging.",
+            "Hypergeometric distribution: drawing without replacement.",
+        ],
+        &[ex(A, "Hypergeometrisk(20, 8, 5, 2)")],
+    ),
+    command(
+        Category::Probability,
+        &["InversHypergeometrisk", "InverseHypergeometric"],
+        &[f(ALL, &["Populasjon", "Antall merkede", "Utvalg", "p"])],
+        [
+            "Minste k der den kumulative sannsynligheten er minst p.",
+            "Minste k der det kumulative sannsynet er minst p.",
+            "The smallest k where the cumulative probability is at least p.",
+        ],
+        &[ex(A, "InversHypergeometrisk(20, 8, 5, 0.5)")],
+    ),
+    command(
+        Category::Probability,
+        &["Poisson"],
+        &[f(ALL, &["Forventning", "k"]), f(ALL, &["Forventning", "k", "Kumulativ"])],
+        [
+            "Poissonfordeling: antall hendelser når forventningen er kjent.",
+            "Poissonfordeling: talet på hendingar når forventinga er kjend.",
+            "Poisson distribution: the number of events when the expectation is known.",
+        ],
+        &[ex(A, "Poisson(3, 2)"), ex(A, "Poisson(3, 2, sann)")],
+    ),
+    command(
+        Category::Probability,
+        &["InversPoisson", "InversePoisson"],
+        &[f(ALL, &["Forventning", "p"])],
+        [
+            "Minste k der P(X ≤ k) er minst p i en poissonfordeling.",
+            "Minste k der P(X ≤ k) er minst p i ei poissonfordeling.",
+            "The smallest k with P(X ≤ k) at least p in a Poisson distribution.",
+        ],
+        &[ex(A, "InversPoisson(3, 0.95)")],
+    ),
+    command(
+        Category::Probability,
+        &["Normalfordeling", "Normal"],
+        &[
+            f(ALL, &["Forventning", "Standardavvik", "x"]),
+            f(ALL, &["Forventning", "Standardavvik", "x", "Kumulativ"]),
+        ],
+        [
+            "Normalfordeling: P(X ≤ x), eller tettheten når kumulativ er usann.",
+            "Normalfordeling: P(X ≤ x), eller tettleiken når kumulativ er usann.",
+            "Normal distribution: P(X ≤ x), or the density when cumulative is false.",
+        ],
+        &[ex(A, "Normalfordeling(0, 1, 1.96)"), ex(A, "Normalfordeling(100, 15, 120, usann)")],
+    ),
+    command(
+        Category::Probability,
+        &["InversNormal", "InverseNormal"],
+        &[f(ALL, &["Forventning", "Standardavvik", "p"])],
+        [
+            "Verdien x der P(X ≤ x) er lik p i en normalfordeling.",
+            "Verdien x der P(X ≤ x) er lik p i ei normalfordeling.",
+            "The value x with P(X ≤ x) equal to p in a normal distribution.",
+        ],
+        &[ex(A, "InversNormal(0, 1, 0.975)")],
+    ),
+    command(
+        Category::Probability,
+        &["Uniform"],
+        &[f(ALL, &["Fra", "Til", "x"]), f(ALL, &["Fra", "Til", "x", "Kumulativ"])],
+        [
+            "Uniform (jevn) fordeling på et intervall.",
+            "Uniform (jamn) fordeling på eit intervall.",
+            "Uniform distribution on an interval.",
+        ],
+        &[ex(A, "Uniform(0, 10, 3)")],
+    ),
+    command(
+        Category::Probability,
+        &["InversUniform", "InverseUniform"],
+        &[f(ALL, &["Fra", "Til", "p"])],
+        [
+            "Verdien x der P(X ≤ x) er lik p i en uniform fordeling.",
+            "Verdien x der P(X ≤ x) er lik p i ei uniform fordeling.",
+            "The value x with P(X ≤ x) equal to p in a uniform distribution.",
+        ],
+        &[ex(A, "InversUniform(0, 10, 0.25)")],
+    ),
+    command(
+        Category::Probability,
+        &["Eksponential", "Exponential"],
+        &[f(ALL, &["Rate", "x"]), f(ALL, &["Rate", "x", "Kumulativ"])],
+        [
+            "Eksponentialfordeling, ofte brukt om ventetider.",
+            "Eksponentialfordeling, ofte brukt om ventetider.",
+            "Exponential distribution, often used for waiting times.",
+        ],
+        &[ex(A, "Eksponential(0.5, 2)")],
+    ),
+    command(
+        Category::Probability,
+        &["InversEksponential", "InverseExponential"],
+        &[f(ALL, &["Rate", "p"])],
+        [
+            "Verdien x der P(X ≤ x) er lik p i en eksponentialfordeling.",
+            "Verdien x der P(X ≤ x) er lik p i ei eksponentialfordeling.",
+            "The value x with P(X ≤ x) equal to p in an exponential distribution.",
+        ],
+        &[ex(A, "InversEksponential(0.5, 0.5)")],
+    ),
+    command(
+        Category::Probability,
+        &["TFordeling", "StudentT"],
+        &[f(ALL, &["Frihetsgrader", "x"]), f(ALL, &["Frihetsgrader", "x", "Kumulativ"])],
+        ["Students t-fordeling.", "Students t-fordeling.", "Student's t distribution."],
+        &[ex(A, "TFordeling(10, 2)")],
+    ),
+    command(
+        Category::Probability,
+        &["InversT", "InverseT"],
+        &[f(ALL, &["Frihetsgrader", "p"])],
+        [
+            "Verdien t der P(T ≤ t) er lik p i en t-fordeling.",
+            "Verdien t der P(T ≤ t) er lik p i ei t-fordeling.",
+            "The value t with P(T ≤ t) equal to p in a t distribution.",
+        ],
+        &[ex(A, "InversT(10, 0.975)")],
+    ),
+    command(
+        Category::Probability,
+        &["Kjikvadrat", "ChiSquared"],
+        &[f(ALL, &["Frihetsgrader", "x"]), f(ALL, &["Frihetsgrader", "x", "Kumulativ"])],
+        ["Kjikvadratfordeling.", "Kjikvadratfordeling.", "Chi-squared distribution."],
+        &[ex(A, "Kjikvadrat(4, 9.49)")],
+    ),
+    command(
+        Category::Probability,
+        &["InversKjikvadrat", "InverseChiSquared"],
+        &[f(ALL, &["Frihetsgrader", "p"])],
+        [
+            "Verdien x der P(X ≤ x) er lik p i en kjikvadratfordeling.",
+            "Verdien x der P(X ≤ x) er lik p i ei kjikvadratfordeling.",
+            "The value x with P(X ≤ x) equal to p in a chi-squared distribution.",
+        ],
+        &[ex(A, "InversKjikvadrat(4, 0.95)")],
+    ),
+    // ---- Geometri -----------------------------------------------------------------------------
+    command(
+        Category::Geometry,
+        &["Midtpunkt", "Midpoint"],
+        &[f(A, &["Punkt", "Punkt"]), f(A, &["Objekt"])],
+        [
+            "Midtpunktet mellom to punkter eller på et linjestykke, eller sentrum i en sirkel.",
+            "Midtpunktet mellom to punkt eller på eit linjestykke, eller sentrum i ein sirkel.",
+            "The midpoint of two points or of a segment, or the centre of a circle.",
+        ],
+        &[with(AB, "Midtpunkt(A, B)"), with(CIRCLE, "Midtpunkt(c)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Sentrum", "Center"],
+        &[f(A, &["Sirkel"])],
+        ["Sentrum i en sirkel.", "Sentrum i ein sirkel.", "The centre of a circle."],
+        &[with(CIRCLE, "Sentrum(c)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Linje", "Line"],
+        &[f(A, &["Punkt", "Punkt"]), f(A, &["Punkt", "Retning"])],
+        [
+            "Linjen gjennom to punkter. I rommet kan retningen være en vektor eller en linje.",
+            "Linja gjennom to punkt. I rommet kan retninga vere ein vektor eller ei linje.",
+            "The line through two points. In space the direction may be a vector or a line.",
+        ],
+        &[with(AB, "Linje(A, B)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Linjestykke", "Segment"],
+        &[f(A, &["Punkt", "Punkt"])],
+        [
+            "Linjestykket mellom to punkter.",
+            "Linjestykket mellom to punkt.",
+            "The segment between two points.",
+        ],
+        &[with(AB, "Linjestykke(A, B)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Stråle", "Ray"],
+        &[f(A, &["Startpunkt", "Punkt"])],
+        [
+            "Strålen fra et startpunkt gjennom et annet punkt.",
+            "Strålen frå eit startpunkt gjennom eit anna punkt.",
+            "The ray from a start point through another point.",
+        ],
+        &[with(AB, "Stråle(A, B)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Vektor", "Vector"],
+        &[f(A, &["Startpunkt", "Endepunkt"]), f(A, &["Punkt"])],
+        [
+            "Vektoren fra ett punkt til et annet. I rommet gir ett punkt vektoren fra origo.",
+            "Vektoren frå eitt punkt til eit anna. I rommet gir eitt punkt vektoren frå origo.",
+            "The vector from one point to another. In space one point gives the vector from the origin.",
+        ],
+        &[with(AB, "Vektor(A, B)"), ex(A, "Vektor((1, 2, 3))")],
+    ),
+    command(
+        Category::Geometry,
+        &["Parallell", "Parallel"],
+        &[f(A, &["Linje", "Punkt"])],
+        [
+            "Linjen gjennom et punkt som er parallell med en gitt linje.",
+            "Linja gjennom eit punkt som er parallell med ei gitt linje.",
+            "The line through a point parallel to a given line.",
+        ],
+        &[with(LINE_P, "Parallell(g, P)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Normal", "Perpendicular"],
+        &[f(A, &["Linje", "Punkt"]), f(A, &["Punkt", "Plan"])],
+        [
+            "Linjen gjennom et punkt som står vinkelrett på en linje eller et plan.",
+            "Linja gjennom eit punkt som står vinkelrett på ei linje eller eit plan.",
+            "The line through a point perpendicular to a line or a plane.",
+        ],
+        &[with(LINE_P, "Normal(g, P)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Midtnormal", "PerpendicularBisector"],
+        &[f(A, &["Punkt", "Punkt"]), f(A, &["Linjestykke"])],
+        [
+            "Linjen som står midt på og vinkelrett på avstanden mellom to punkter.",
+            "Linja som står midt på og vinkelrett på avstanden mellom to punkt.",
+            "The line that cuts the distance between two points in half at a right angle.",
+        ],
+        &[with(AB, "Midtnormal(A, B)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Halveringslinje", "AngleBisector"],
+        &[f(A, &["Punkt", "Toppunkt", "Punkt"]), f(A, &["Linje", "Linje"])],
+        [
+            "Linjen som deler en vinkel i to like store deler.",
+            "Linja som deler ein vinkel i to like store delar.",
+            "The line that divides an angle into two equal parts.",
+        ],
+        &[with(ABC, "Halveringslinje(B, A, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Sirkel", "Circle"],
+        &[
+            f(A, &["Sentrum", "Radius"]),
+            f(A, &["Sentrum", "Punkt"]),
+            f(A, &["Punkt", "Punkt", "Punkt"]),
+        ],
+        [
+            "En sirkel gitt ved sentrum og radius, sentrum og et punkt, eller tre punkter.",
+            "Ein sirkel gitt ved sentrum og radius, sentrum og eit punkt, eller tre punkt.",
+            "A circle given by centre and radius, centre and a point, or three points.",
+        ],
+        &[with(&["M = (0, 0)"], "Sirkel(M, 2)"), with(ABC, "Sirkel(A, B, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Mangekant", "Polygon"],
+        &[f(A, &["Punkt", "Punkt", "Punkt", "…"])],
+        [
+            "Mangekanten med hjørner i de gitte punktene.",
+            "Mangekanten med hjørne i dei gitte punkta.",
+            "The polygon with vertices at the given points.",
+        ],
+        &[with(ABC, "Mangekant(A, B, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["RegulærMangekant", "RegularPolygon"],
+        &[f(A, &["Punkt", "Punkt", "Antall hjørner"])],
+        [
+            "En regulær mangekant med en gitt side.",
+            "Ein regulær mangekant med ei gitt side.",
+            "A regular polygon with a given side.",
+        ],
+        &[with(AB, "RegulærMangekant(A, B, 6)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Hjørne", "Vertex"],
+        &[f(A, &["Mangekant", "Nummer"])],
+        [
+            "Hjørne nummer n i en mangekant.",
+            "Hjørne nummer n i ein mangekant.",
+            "Vertex number n of a polygon.",
+        ],
+        &[with(TRIANGLE, "Hjørne(poly, 2)")],
+    ),
+    command(
+        Category::Geometry,
+        &["PunktPå", "PointOn"],
+        &[f(A, &["Objekt", "Parameter"])],
+        [
+            "Et punkt som ligger på en linje, sirkel eller graf og kan dras langs den.",
+            "Eit punkt som ligg på ei linje, sirkel eller graf og kan dragast langs henne.",
+            "A point on a line, circle or graph that can be dragged along it.",
+        ],
+        &[with(CIRCLE, "PunktPå(c, 0.5)")],
+    ),
+    command(
+        Category::Geometry,
+        &["PunktIAvstand", "PointAtDistance"],
+        &[f(A, &["Punkt", "Avstand", "Retning i radianer"])],
+        [
+            "Et punkt i en gitt avstand og retning fra et annet punkt.",
+            "Eit punkt i ein gitt avstand og retning frå eit anna punkt.",
+            "A point at a given distance and direction from another point.",
+        ],
+        &[with(AB, "PunktIAvstand(A, 3, 1.57)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Skjæring", "Intersect"],
+        &[f(A, &["Objekt", "Objekt"]), f(A, &["Objekt", "Objekt", "Nummer"])],
+        [
+            "Skjæringspunktene eller skjæringslinjen mellom to objekter, i planet eller rommet.",
+            "Skjeringspunkta eller skjeringslinja mellom to objekt, i planet eller rommet.",
+            "The intersection points or line of two objects, in the plane or in space.",
+        ],
+        &[
+            with(TWO_GRAPHS, "Skjæring(f, g)"),
+            with(
+                &["M = (0, 0)", "c = Sirkel(M, 2)", "A = (-3, 1)", "B = (3, 1)", "g = Linje(A, B)"],
+                "Skjæring(c, g)",
+            ),
+        ],
+    ),
+    command(
+        Category::Geometry,
+        &["Speil", "Reflect"],
+        &[f(A, &["Objekt", "Speil"])],
+        [
+            "Speiler et objekt om en linje eller et punkt.",
+            "Speglar eit objekt om ei linje eller eit punkt.",
+            "Reflects an object in a line or a point.",
+        ],
+        &[with(LINE_P, "Speil(P, g)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Roter", "Rotate"],
+        &[f(A, &["Objekt", "Sentrum", "Vinkel"])],
+        [
+            "Dreier et objekt en vinkel om et punkt.",
+            "Dreier eit objekt ein vinkel om eit punkt.",
+            "Rotates an object by an angle about a point.",
+        ],
+        &[with(AB, "Roter(B, A, 90°)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Forskyv", "Translate"],
+        &[f(A, &["Objekt", "Vektor"])],
+        [
+            "Parallellforskyver et objekt med en vektor.",
+            "Parallellforskyver eit objekt med ein vektor.",
+            "Translates an object by a vector.",
+        ],
+        &[with(&["A = (0, 0)", "B = (2, 1)", "u = Vektor(A, B)", "P = (1, 3)"], "Forskyv(P, u)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Skaler", "Dilate"],
+        &[f(A, &["Objekt", "Sentrum", "Faktor"])],
+        [
+            "Forstørrer eller forminsker et objekt ut fra et punkt.",
+            "Forstørrar eller forminskar eit objekt ut frå eit punkt.",
+            "Enlarges or shrinks an object from a point.",
+        ],
+        &[with(AB, "Skaler(B, A, 2)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Avstand", "Distance"],
+        &[f(ALL, &["Objekt", "Objekt"])],
+        [
+            "Avstanden mellom to punkter, eller fra et punkt til en linje eller et plan.",
+            "Avstanden mellom to punkt, eller frå eit punkt til ei linje eller eit plan.",
+            "The distance between two points, or from a point to a line or plane.",
+        ],
+        &[with(AB, "Avstand(A, B)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Vinkel", "Angle"],
+        &[f(ALL, &["Punkt", "Toppunkt", "Punkt"])],
+        [
+            "Vinkelen med toppunkt i det midterste punktet.",
+            "Vinkelen med toppunkt i det midtarste punktet.",
+            "The angle with its vertex at the middle point.",
+        ],
+        &[with(ABC, "Vinkel(B, A, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Areal", "Area"],
+        &[f(ALL, &["Figur"])],
+        [
+            "Arealet til en mangekant eller sirkel.",
+            "Arealet til ein mangekant eller sirkel.",
+            "The area of a polygon or circle.",
+        ],
+        &[with(TRIANGLE, "Areal(poly)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Omkrets", "Perimeter"],
+        &[f(ALL, &["Figur"])],
+        [
+            "Omkretsen til en mangekant eller sirkel.",
+            "Omkrinsen til ein mangekant eller sirkel.",
+            "The perimeter of a polygon or circle.",
+        ],
+        &[with(TRIANGLE, "Omkrets(poly)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Lengde", "Length"],
+        &[f(ALL, &["Linjestykke"])],
+        [
+            "Lengden av et linjestykke eller en vektor.",
+            "Lengda av eit linjestykke eller ein vektor.",
+            "The length of a segment or vector.",
+        ],
+        &[with(&["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)"], "Lengde(s)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Radius"],
+        &[f(ALL, &["Sirkel"])],
+        ["Radien i en sirkel.", "Radien i ein sirkel.", "The radius of a circle."],
+        &[with(CIRCLE, "Radius(c)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Stigning", "Slope"],
+        &[f(ALL, &["Linje"])],
+        ["Stigningstallet til en linje.", "Stigningstalet til ei linje.", "The slope of a line."],
+        &[with(LINE_P, "Stigning(g)")],
+    ),
+    function(
+        Category::Geometry,
+        &["x"],
+        &[f(ALL, &["Punkt"])],
+        [
+            "x-koordinaten til et punkt eller en vektor.",
+            "x-koordinaten til eit punkt eller ein vektor.",
+            "The x coordinate of a point or vector.",
+        ],
+        &[with(AB, "x(B)")],
+    ),
+    function(
+        Category::Geometry,
+        &["y"],
+        &[f(ALL, &["Punkt"])],
+        [
+            "y-koordinaten til et punkt eller en vektor.",
+            "y-koordinaten til eit punkt eller ein vektor.",
+            "The y coordinate of a point or vector.",
+        ],
+        &[with(AB, "y(B)")],
+    ),
+    // ---- 3D -----------------------------------------------------------------------------------
+    function(
+        Category::Space,
+        &["z"],
+        &[f(ALL, &["Punkt"])],
+        [
+            "z-koordinaten til et punkt eller en vektor i rommet.",
+            "z-koordinaten til eit punkt eller ein vektor i rommet.",
+            "The z coordinate of a point or vector in space.",
+        ],
+        &[with(&["P = (1, 2, 3)"], "z(P)")],
+    ),
+    command(
+        Category::Space,
+        &["Plan", "Plane"],
+        &[f(A, &["Punkt", "Punkt", "Punkt"]), f(A, &["Punkt", "Normal eller retning"])],
+        [
+            "Planet gjennom tre punkter, eller gjennom et punkt med en gitt normalvektor, linje eller parallelt plan.",
+            "Planet gjennom tre punkt, eller gjennom eit punkt med ein gitt normalvektor, linje eller parallelt plan.",
+            "The plane through three points, or through a point with a given normal vector, line or parallel plane.",
+        ],
+        &[with(SPACE3, "Plan(B, C, D)")],
+    ),
+    command(
+        Category::Space,
+        &["Kule", "Sphere"],
+        &[f(A, &["Sentrum", "Radius"]), f(A, &["Sentrum", "Punkt"])],
+        [
+            "Kuleflaten med gitt sentrum og radius eller punkt.",
+            "Kuleflata med gitt sentrum og radius eller punkt.",
+            "The sphere with a given centre and radius or point.",
+        ],
+        &[with(&["M = (0, 0, 1)"], "Kule(M, 2)")],
+    ),
+    command(
+        Category::Space,
+        &["Prisme", "Prism"],
+        &[f(A, &["Grunnflate", "Høyde"]), f(A, &["Grunnflate", "Toppunkt"])],
+        [
+            "Et prisme med en mangekant som grunnflate.",
+            "Eit prisme med ein mangekant som grunnflate.",
+            "A prism with a polygon as its base.",
+        ],
+        &[with(BASE3, "Prisme(grunnflate, 4)")],
+    ),
+    command(
+        Category::Space,
+        &["Pyramide", "Pyramid"],
+        &[f(A, &["Grunnflate", "Høyde"]), f(A, &["Grunnflate", "Toppunkt"])],
+        [
+            "En pyramide med en mangekant som grunnflate.",
+            "Ein pyramide med ein mangekant som grunnflate.",
+            "A pyramid with a polygon as its base.",
+        ],
+        &[with(BASE3, "Pyramide(grunnflate, 4)")],
+    ),
+    command(
+        Category::Space,
+        &["Kube", "Cube"],
+        &[f(A, &["Sentrum", "Sidekant"]), f(A, &["Punkt", "Punkt"])],
+        [
+            "En terning gitt ved sentrum og sidekant, eller ved en sidekant.",
+            "Ein terning gitt ved sentrum og sidekant, eller ved ein sidekant.",
+            "A cube given by its centre and edge length, or by one edge.",
+        ],
+        &[with(&["M = (0, 0, 0)"], "Kube(M, 2)")],
+    ),
+    command(
+        Category::Space,
+        &["Tetraeder", "Tetrahedron"],
+        &[f(A, &["Sentrum", "Sidekant"]), f(A, &["Punkt", "Punkt"])],
+        [
+            "Et regulært tetraeder med fire trekantede sideflater.",
+            "Eit regulært tetraeder med fire trekanta sideflater.",
+            "A regular tetrahedron with four triangular faces.",
+        ],
+        &[with(&["M = (0, 0, 0)"], "Tetraeder(M, 2)")],
+    ),
+    command(
+        Category::Space,
+        &["Oktaeder", "Octahedron"],
+        &[f(A, &["Sentrum", "Sidekant"]), f(A, &["Punkt", "Punkt"])],
+        [
+            "Et regulært oktaeder med åtte trekantede sideflater.",
+            "Eit regulært oktaeder med åtte trekanta sideflater.",
+            "A regular octahedron with eight triangular faces.",
+        ],
+        &[with(&["M = (0, 0, 0)"], "Oktaeder(M, 2)")],
+    ),
+    command(
+        Category::Space,
+        &["Dodekaeder", "Dodecahedron"],
+        &[f(A, &["Sentrum", "Sidekant"]), f(A, &["Punkt", "Punkt"])],
+        [
+            "Et regulært dodekaeder med tolv femkantede sideflater.",
+            "Eit regulært dodekaeder med tolv femkanta sideflater.",
+            "A regular dodecahedron with twelve pentagonal faces.",
+        ],
+        &[with(&["M = (0, 0, 0)"], "Dodekaeder(M, 2)")],
+    ),
+    command(
+        Category::Space,
+        &["Ikosaeder", "Icosahedron"],
+        &[f(A, &["Sentrum", "Sidekant"]), f(A, &["Punkt", "Punkt"])],
+        [
+            "Et regulært ikosaeder med tjue trekantede sideflater.",
+            "Eit regulært ikosaeder med tjue trekanta sideflater.",
+            "A regular icosahedron with twenty triangular faces.",
+        ],
+        &[with(&["M = (0, 0, 0)"], "Ikosaeder(M, 2)")],
+    ),
+    command(
+        Category::Space,
+        &["Sylinder", "Cylinder"],
+        &[f(A, &["Punkt", "Punkt", "Radius"]), f(A, &["Sirkel", "Høyde"])],
+        [
+            "En sylinder mellom to punkter, eller reist opp fra en sirkel.",
+            "Ein sylinder mellom to punkt, eller reist opp frå ein sirkel.",
+            "A cylinder between two points, or raised from a circle.",
+        ],
+        &[with(&["A = (0, 0, 0)", "B = (0, 0, 3)"], "Sylinder(A, B, 1)")],
+    ),
+    command(
+        Category::Space,
+        &["Kjegle", "Cone"],
+        &[f(A, &["Punkt", "Toppunkt", "Radius"]), f(A, &["Sirkel", "Høyde"])],
+        [
+            "En kjegle med grunnflate og toppunkt, eller reist opp fra en sirkel.",
+            "Ei kjegle med grunnflate og toppunkt, eller reist opp frå ein sirkel.",
+            "A cone with a base and an apex, or raised from a circle.",
+        ],
+        &[with(&["A = (0, 0, 0)", "B = (0, 0, 3)"], "Kjegle(A, B, 1)")],
+    ),
+    command(
+        Category::Space,
+        &["Flate", "Surface"],
+        &[f(A, &["x(u,v)", "y(u,v)", "z(u,v)", "u", "Fra", "Til", "v", "Fra", "Til"])],
+        [
+            "En parameterflate i rommet med to parametre.",
+            "Ei parameterflate i rommet med to parametrar.",
+            "A parametric surface in space with two parameters.",
+        ],
+        &[ex(A, "Flate(u cos(v), u sin(v), u, u, 0, 2, v, 0, 2pi)")],
+    ),
+    command(
+        Category::Space,
+        &["Volum", "Volume"],
+        &[f(ALL, &["Legeme"])],
+        [
+            "Volumet til et romlegeme eller en kule.",
+            "Volumet til ein romlekam eller ei kule.",
+            "The volume of a solid or sphere.",
+        ],
+        &[with(SOLID, "Volum(terning)")],
+    ),
+    command(
+        Category::Space,
+        &["Overflate", "SurfaceArea"],
+        &[f(ALL, &["Legeme"])],
+        [
+            "Arealet av overflaten til et romlegeme eller en kule.",
+            "Arealet av overflata til ein romlekam eller ei kule.",
+            "The surface area of a solid or sphere.",
+        ],
+        &[with(SOLID, "Overflate(terning)")],
+    ),
+    // ---- Tekst --------------------------------------------------------------------------------
+    command(
+        Category::Text,
+        &["Tekst", "Text"],
+        &[f(A, &["\"Tekst\"", "Punkt"])],
+        [
+            "En tekst i grafikkfeltet, plassert i et punkt.",
+            "Ein tekst i grafikkfeltet, plassert i eit punkt.",
+            "A text in the graphics view, placed at a point.",
+        ],
+        &[ex(A, "Tekst(\"Toppunkt\", (1, 2))")],
+    ),
+    command(
+        Category::Text,
+        &["LaTeX"],
+        &[f(A, &["\"Formel\"", "Punkt"])],
+        [
+            "En formel skrevet med LaTeX i grafikkfeltet.",
+            "Ein formel skriven med LaTeX i grafikkfeltet.",
+            "A formula written in LaTeX in the graphics view.",
+        ],
+        &[ex(A, "LaTeX(\"x^2 + y^2\", (1, 2))")],
+    ),
+];
