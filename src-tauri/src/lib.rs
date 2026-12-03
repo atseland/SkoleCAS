@@ -153,10 +153,15 @@ fn start_engine(app: AppHandle) -> Sender<Job> {
                     Ok(v) => EngineReply { ok: Some(v), error: None },
                     Err(e) => EngineReply { ok: None, error: Some(e) },
                 };
-                for waiting in job.replies {
-                    if let Err(e) = waiting.send(reply.clone()) {
-                        eprintln!("Kunne ikke sende svar på «{}»: {e}", job.command);
-                    }
+                // Svaret kan være stort; det kopieres bare når flere venter på det.
+                let mut replies = job.replies;
+                let last = replies.pop();
+                let failed = |e| eprintln!("Kunne ikke sende svar på «{}»: {e}", job.command);
+                for waiting in replies {
+                    waiting.send(reply.clone()).unwrap_or_else(failed);
+                }
+                if let Some(waiting) = last {
+                    waiting.send(reply).unwrap_or_else(failed);
                 }
             }
         })
