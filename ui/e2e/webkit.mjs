@@ -9,6 +9,8 @@ import { spec } from "node:test/reporters";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
+/** Lengste tid for én testfil. */
+const FILE_TIMEOUT = 1_800_000;
 // Testfilene kjøres i egne prosesser og arver miljøet.
 process.env.E2E_BROWSER = "webkit";
 
@@ -17,6 +19,6 @@ const files = readdirSync(here)
   .sort()
   .map((name) => join(here, name));
 
-const tests = run({ files, concurrency: false, timeout: 600_000 });
+const tests = run({ files, concurrency: false, timeout: FILE_TIMEOUT });
 tests.on("test:fail", () => (process.exitCode = 1));
 tests.compose(spec).pipe(process.stdout);

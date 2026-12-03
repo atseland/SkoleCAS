@@ -16,6 +16,8 @@ import { parseArgs } from "node:util";
 import { buildServer } from "./harness.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+/** Lengste tid for én testfil; universell utforming bruker flere minutter på en bremset side. */
+const FILE_TIMEOUT = 1_800_000;
 
 const { values } = parseArgs({
   // pnpm sender med et eventuelt «--» foran argumentene.
@@ -66,7 +68,7 @@ const files = readdirSync(here)
 async function once() {
   let passed = 0;
   const failed = [];
-  for await (const { type, data } of run({ files, concurrency: false, timeout: 600_000 })) {
+  for await (const { type, data } of run({ files, concurrency: false, timeout: FILE_TIMEOUT })) {
     if (type !== "test:pass" && type !== "test:fail") continue;
     const suite = data.details?.type === "suite";
     if (type === "test:pass") {
