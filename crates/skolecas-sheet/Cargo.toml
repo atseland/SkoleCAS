@@ -1,0 +1,12 @@
+[package]
+name = "skolecas-sheet"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+skolecas-expr.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
