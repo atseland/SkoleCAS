@@ -106,6 +106,11 @@ fn polynomial(expr: &Expr, var: &str, env: &dyn Env) -> Option<Polynomial> {
     })
 }
 
+/// Kan søk på `expr` gjøres uten den symbolske motoren?
+pub(crate) fn is_polynomial(expr: &Expr, var: &str, env: &dyn Env) -> bool {
+    polynomial(expr, var, env).is_some()
+}
+
 /// Nullpunktene til et polynom. Faktorene i et produkt eller en potens løses hver for seg, som er
 /// nøyaktigere enn å gange ut først.
 fn polynomial_roots(expr: &Expr, var: &str, env: &dyn Env) -> Option<Vec<f64>> {

@@ -21,6 +21,7 @@ use crate::construction::{GeoObject, State, literal};
 use crate::defer::Deferral;
 use crate::graph;
 use crate::inline;
+use crate::symbolic::{self, StateLookup};
 use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, SliderSpec};
 
 /// Punkter lenger unna enn dette regnes som utenfor.
@@ -40,6 +41,10 @@ struct Quality {
     chord: f64,
     /// Tiden samplingen får bruke.
     time: Duration,
+    /// Godtas en kurve som bare rakk å bli delvis forfinet innen tiden? Bare under en bevegelse:
+    /// ellers skal kurven bare avhenge av innholdet, så antall utregninger er grensen, og tiden en
+    /// nødbrems som forkaster hele kurven.
+    partial: bool,
 }
 
 const FINE: Quality = Quality {
@@ -48,8 +53,12 @@ const FINE: Quality = Quality {
     passes: 10,
     flatness: 0.001,
     chord: 0.02,
-    time: Duration::from_millis(500),
+    time: Duration::from_secs(5),
+    partial: false,
 };
+
+/// Som [`FINE`], for kjeder der hvert punkt krever den symbolske motoren.
+const HEAVY: Quality = Quality { start: 72, max: 240, ..FINE };
 
 const COARSE: Quality = Quality {
     start: 72,
@@ -58,6 +67,7 @@ const COARSE: Quality = Quality {
     flatness: 0.006,
     chord: 0.08,
     time: Duration::from_millis(6),
+    partial: true,
 };
 
 /// Verdiene driveren går gjennom.
@@ -293,6 +303,16 @@ impl Plan {
         Some(Plan { key, driver, needed: order })
     }
 
+    /// Hvor nøye den ferdige kurven samples: avgjort av hva kjeden består av, ikke av klokka.
+    fn fine(&self, state: &State) -> &'static Quality {
+        let lookup = StateLookup(state);
+        let heavy = self.key.chain.iter().any(|(_, def)| match def {
+            Definition::Expression(e) => symbolic::contains(e, &lookup),
+            other => graph::needs_engine(state, other),
+        });
+        if heavy { &HEAVY } else { &FINE }
+    }
+
     /// Kladden med bare det punktet bygger på.
     fn scratch(&self, state: &State) -> State {
         State {
@@ -353,7 +373,7 @@ impl Plan {
         let mut at = |u: f64| self.point_at(&mut scratch, self.key.domain.at(u));
         let mut samples = Vec::with_capacity(quality.start + 1);
         for i in 0..=quality.start {
-            if i % 8 == 0 && started.elapsed() > quality.time {
+            if i % 8 == 0 && i > 0 && started.elapsed() > quality.time {
                 return None;
             }
             let u = i as f64 / quality.start as f64;
@@ -393,6 +413,9 @@ impl Plan {
             }
             samples = next;
             open = next_open;
+        }
+        if !quality.partial && started.elapsed() > quality.time {
+            return None;
         }
         // Et langt sprang mellom naboer som er delt helt ned, er et brudd i kurven.
         let finest = 1.5 / (quality.start as f64 * f64::from(1u32 << quality.passes));
@@ -470,8 +493,10 @@ fn off_chord(a: Point2, b: Point2, m: Point2) -> f64 {
 
 /// Verdien utenfor den vanlige omregningen, f.eks. i en kladd for skrevne argumenter.
 pub(crate) fn evaluate(state: &State, point: ObjectId, driver: ObjectId) -> GeoValue {
-    let quality = if state.deferred.active.is_some() { &COARSE } else { &FINE };
-    value(Plan::new(state, point, driver).and_then(|p| p.sample(state, quality)))
+    value(Plan::new(state, point, driver).and_then(|p| {
+        let quality = if state.deferred.active.is_some() { &COARSE } else { p.fine(state) };
+        p.sample(state, quality)
+    }))
 }
 
 fn value(lines: Option<Vec<Vec<Point2>>>) -> GeoValue {
@@ -511,7 +536,7 @@ pub(crate) fn refresh(state: &mut State, id: ObjectId, point: ObjectId, driver: 
     }
     let drawn = state.objects.get(&id).is_some_and(|o| o.value.is_defined());
     let lines = match policy {
-        None => plan.sample(state, &FINE),
+        None => plan.sample(state, plan.fine(state)),
         // Er bildebudsjettet brukt opp, står forrige kurve til neste steg.
         Some(policy) if drawn && state.deferred.spent > policy.budget => {
             state.deferred.pending.insert(id);
@@ -533,6 +558,8 @@ pub(crate) fn refresh(state: &mut State, id: ObjectId, point: ObjectId, driver: 
     } else {
         state.deferred.pending.remove(&id);
     }
-    state.loci.insert(id, Arc::new(Memo { key: plan.key, fine: policy.is_none() }));
+    // En kurve nødbremsen stanset, er ikke ferdig og prøves igjen.
+    let fine = policy.is_none() && lines.is_some();
+    state.loci.insert(id, Arc::new(Memo { key: plan.key, fine }));
     store(state, id, value(lines));
 }

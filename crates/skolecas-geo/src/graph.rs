@@ -349,6 +349,26 @@ fn all_intersections(state: &State, a: ObjectId, b: ObjectId) -> Option<Vec<Poin
     crossings(state, written(&g)?, written(&h)?).map(on_graph)
 }
 
+/// Er definisjonen et søk over hele tallinja på en graf som ikke er et polynom? Da spørres den
+/// symbolske motoren hver gang verdiene endres.
+pub(crate) fn needs_engine(state: &State, def: &Definition) -> bool {
+    let env = GeoEnv::new(state);
+    let costly = |id: ObjectId| match graph(state, id) {
+        Some(Graph::Body { body, var }) => !search::is_polynomial(body, var, &env),
+        _ => false,
+    };
+    match *def {
+        Definition::Root { object, from, to, .. }
+        | Definition::Extremum { object, from, to, .. } => {
+            search::is_whole(from, to) && costly(object)
+        }
+        Definition::GraphIntersection { a, b, from, to, .. } => {
+            search::is_whole(from, to) && (costly(a) || costly(b))
+        }
+        _ => false,
+    }
+}
+
 /// Intervallet det er søkt i, når en definisjon uten valgt intervall bare kunne søkes numerisk.
 pub(crate) fn limited_search(state: &State, def: &Definition) -> Option<(f64, f64)> {
     let limited = match *def {

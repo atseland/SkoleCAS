@@ -198,7 +198,10 @@ så lagring, angring og navnebytte følger med.
 - **Geometrisk sted** (`Definition::Locus`, `skolecas_geo::locus`) regnes ut av geometrikjernen og
   lagres som polylinjer i verdien. Samplingen skjer i en kladd med bare det punktet bygger på, med
   grafsøkenes deling slått av. Kurven huskes til noe den bygger på endres (driverens egen verdi teller
-  ikke). Under en bevegelse samples den grovt og står i `pending`; slippet gir den fine kurven.
+  ikke). Under en bevegelse samples den grovt og står i `pending`; slippet gir den fine kurven. Den
+  fine kurven begrenses av antall utregninger (færre når kjeden går gjennom den symbolske motoren),
+  ikke av klokka, så den avhenger bare av innholdet. Tidsgrensen er en nødbrems som forkaster hele
+  kurven; den prøves igjen ved neste omregning.
 - **Spor** er en egenskap (`Look::trace`, angres og lagres), mens selve sporet ligger i
   `Session` (`skolecas-api/src/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
   ikke av tegningen, og lagres bare med «behold i fila».
