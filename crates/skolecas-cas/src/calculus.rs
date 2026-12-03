@@ -5,6 +5,7 @@ use skolecas_expr::msg;
 
 use crate::constraint::{self, Constraint};
 use crate::error::{CasError, Result, unsupported};
+use crate::funcs;
 use crate::growth;
 use crate::mpoly;
 use crate::node::{self, Cn, Node, func1};
@@ -282,7 +283,7 @@ fn at_infinity(f: &Node, x: &str, positive: bool) -> Option<Node> {
                 ("abs", Some(_)) => node::inf(),
                 (_, Some(_)) => return None,
                 ("ln" | "lg", None) if simplify::sign(&inner) != Some(1) => return None,
-                ("floor" | "ceil" | "round" | "sign", None) => return None,
+                (n, None) if funcs::has_jumps(n) => return None,
                 (_, None) => node::func(name, vec![inner]),
             }
         }

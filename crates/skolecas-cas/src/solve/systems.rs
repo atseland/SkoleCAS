@@ -291,10 +291,7 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
         .sort_by(|a, b| key(&a.0).partial_cmp(&key(&b.0)).unwrap_or(std::cmp::Ordering::Equal));
     let mut out = Vec::new();
     for (assignment, exact) in solutions {
-        let apply = |f: &Node| assignment.iter().fold(f.clone(), |acc, (v, x)| acc.subs(v, x));
-        let defined =
-            conditions.iter().all(|c| c.satisfied(&apply(c.argument()), exact) != Some(false));
-        if !defined {
+        if !conditions.iter().all(|c| c.allows(&assignment, exact)) {
             continue;
         }
         if assignment.iter().any(|(_, x)| is_unreal(x)) {

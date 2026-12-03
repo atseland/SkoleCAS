@@ -62,6 +62,8 @@ pub(crate) fn numeric_roots(
     let found = match range {
         Some((a, b)) if a.is_finite() && b.is_finite() && a < b => {
             let mut found = numeric::all_roots_in(&f, a, b)?;
+            let difference = convert::difference(expr)?;
+            add_factor_roots(&mut found, &difference, &f, &conditions, var, (a, b))?;
             add_edge_roots(&mut found, &f, &conditions, var, (a, b));
             if found.is_empty() && !proves_no_roots(expr, var, (a, b)) {
                 return Err(nothing_found(a, b));
@@ -70,9 +72,9 @@ pub(crate) fn numeric_roots(
         }
         Some(_) => return invalid(msg!("cas.invalidInterval")),
         None => {
-            let (mut found, truncated) = numeric::roots_global_counted(&f);
+            let (mut found, endless) = global_roots(&f, &conditions, var);
             add_edge_roots(&mut found, &f, &conditions, var, (f64::NEG_INFINITY, f64::INFINITY));
-            if truncated {
+            if endless {
                 return unsupported(msg!("cas.verySolutions"));
             }
             if found.is_empty() {

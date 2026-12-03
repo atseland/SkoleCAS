@@ -35,16 +35,46 @@ pub(super) fn vanishes(g: &Node) -> bool {
 
 /// Poler og kanter av definisjonsmengden: nullpunktene til betingelsene.
 pub(crate) fn boundaries(conditions: &[Constraint], var: &str) -> Vec<f64> {
+    boundary_sets(conditions, var).into_iter().flat_map(|set| set.points).collect()
+}
+
+/// Nullpunktene til én betingelse.
+struct Boundaries {
+    /// Stigende. Bare de nærmest origo når `endless`.
+    points: Vec<f64>,
+    /// Betingelsen er streng (`≠ 0` eller `> 0`), så funksjonen kan gå mot uendelig i punktene.
+    pole: bool,
+    /// Det finnes flere enn søket lister opp, som regel uendelig mange (`sin x ≠ 0`).
+    endless: bool,
+}
+
+fn boundary_sets(conditions: &[Constraint], var: &str) -> Vec<Boundaries> {
     let mut out = Vec::new();
     for c in conditions {
         if crate::budget::exhausted() {
             break;
         }
         if let Ok(fun) = Fun::new(c.argument(), var) {
-            out.extend(numeric::roots_global(&|x| fun.at(x)));
+            let (points, endless) = numeric::roots_global_counted(&|x| fun.at(x));
+            let pole = !matches!(c, Constraint::NonNegative(_));
+            out.push(Boundaries { points, pole, endless });
         }
     }
     out
+}
+
+/// Følger røttene en uendelig rekke poler (`x^2 = cot(x)`)? Slik er det når søket har funnet en
+/// rot helt ute ved de ytterste polene som ble listet opp, eller en rot klistret til en av dem
+/// (`x = ln(sin x)`). Lenger ute ligger røttene tettere inntil polene enn prøvepunktene kan se.
+fn follows_poles(found: &[f64], sets: &[Boundaries]) -> bool {
+    sets.iter().filter(|set| set.pole && set.endless).any(|set| {
+        // To mellomrom i hver ende: ved `> 0` er annethvert utenfor definisjonsmengden.
+        let p = &set.points;
+        let outermost = [p.get(..3), p.len().checked_sub(3).and_then(|i| p.get(i..))];
+        let glued = |x: &f64| p.iter().any(|q| (x - q).abs() <= 1e-6 * q.abs().max(1.0));
+        outermost.into_iter().flatten().any(|w| found.iter().any(|x| *x >= w[0] && *x <= w[2]))
+            || found.iter().any(glued)
+    })
 }
 
 /// Røtter akkurat på kanten av definisjonsmengden (`√x − x` i 0) gir ikke fortegnsskifte og
@@ -65,6 +95,78 @@ pub(crate) fn add_edge_roots(
     found.sort_by(f64::total_cmp);
 }
 
+/// Delene av `f` som gjør `f` til null når de selv er null: argumentet til `abs` og røtter,
+/// grunntallet i en potens med positiv eksponent og faktorene i et produkt.
+fn vanishing_parts(f: &Node, out: &mut Vec<Node>) {
+    match f {
+        Node::Mul(factors) => factors.iter().for_each(|g| vanishing_parts(g, out)),
+        Node::Pow(b, e) if e.as_num().is_some_and(Signed::is_positive) => vanishing_parts(b, out),
+        // En negativ potens blir aldri null.
+        Node::Pow(_, e) if e.as_num().is_some_and(Signed::is_negative) => {}
+        Node::Func(n, a) if matches!(n.as_str(), "abs" | "sqrt" | "cbrt") && a.len() == 1 => {
+            vanishing_parts(&a[0], out);
+        }
+        other => out.push(other.clone()),
+    }
+}
+
+/// Går `f` mot null i `x` fra sidene der den er definert? Ved et hull (`(x^2 - 2)/(x - √2)`)
+/// står verdiene stille.
+fn tends_to_zero(f: &dyn Fn(f64) -> f64, x: f64) -> bool {
+    let size = x.abs().max(1.0);
+    let sides: Vec<(f64, f64)> = [-size, size]
+        .iter()
+        .map(|side| (f(x + side * 1e-12).abs(), f(x + side * 1e-6).abs()))
+        .filter(|(near, far)| near.is_finite() && far.is_finite())
+        .collect();
+    f(x).is_finite() && !sides.is_empty() && sides.iter().all(|(near, far)| *near <= 0.5 * far)
+}
+
+/// En spiss rot (`abs(cbrt(x))`) gir verken fortegnsskifte eller en verdi nær null i flyttall.
+/// Den finnes som rot i en del av uttrykket, når betingelsene holder der og hele uttrykket går
+/// mot null.
+pub(crate) fn add_factor_roots(
+    found: &mut Vec<f64>,
+    f: &Node,
+    whole: &dyn Fn(f64) -> f64,
+    conditions: &[Constraint],
+    var: &str,
+    (a, b): (f64, f64),
+) -> Result<()> {
+    let mut parts = Vec::new();
+    vanishing_parts(f, &mut parts);
+    if parts.len() == 1 && parts[0] == *f {
+        return Ok(());
+    }
+    for g in parts.iter().filter(|g| g.depends_on(var)) {
+        let fun = Fun::new(g, var)?;
+        for x in numeric::all_roots_in(&|x| fun.at(x), a, b)? {
+            let near = |r: &f64| (r - x).abs() <= 1e-6 * x.abs().max(1.0);
+            let defined = Root::approximate(x)
+                .is_some_and(|root| conditions.iter().all(|c| c.holds(var, &root)));
+            if !found.iter().any(near) && defined && tends_to_zero(whole, x) {
+                found.push(x);
+            }
+        }
+    }
+    found.sort_by(f64::total_cmp);
+    Ok(())
+}
+
+/// Røttene til `f` på hele tallinja, med tette prøver ved poler og kanter. Det andre resultatet
+/// er sant når det finnes flere enn søket kan liste opp.
+pub(super) fn global_roots(
+    f: &dyn Fn(f64) -> f64,
+    conditions: &[Constraint],
+    var: &str,
+) -> (Vec<f64>, bool) {
+    let sets = boundary_sets(conditions, var);
+    let special: Vec<f64> = sets.iter().flat_map(|set| set.points.iter().copied()).collect();
+    let (found, truncated) = numeric::roots_global_around(f, &special);
+    let endless = truncated || follows_poles(&found, &sets);
+    (found, endless)
+}
+
 /// Søk etter løsninger numerisk når de symbolske metodene ikke strekker til.
 ///
 /// Søket gir bare svar det kan stå for: finner det ingenting, flere røtter enn grensen, eller
@@ -76,8 +178,8 @@ pub(super) fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<R
     }
     let fun = Fun::new(f, var).map_err(|_| CasError::CannotSolve)?;
     let at = |x: f64| fun.at(x);
-    let (found, truncated) = numeric::roots_global_around(&at, &boundaries(conditions, var));
-    if truncated {
+    let (found, endless) = global_roots(&at, conditions, var);
+    if endless {
         return unsupported(msg!("cas.veryManySolutions"));
     }
     let (Some(first), Some(last)) = (found.first(), found.last()) else {

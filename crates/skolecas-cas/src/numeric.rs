@@ -58,7 +58,7 @@ fn cancellation(node: &Node) -> f64 {
 const MAX_INEXACT_ANGLE: f64 = 1e6;
 
 /// Har uttrykket en periodisk funksjon av et så stort tall at flyttallsverdien er meningsløs?
-fn lost_period(node: &Node) -> bool {
+pub(crate) fn lost_period(node: &Node) -> bool {
     node.any(&|n| {
         let Node::Func(name, args) = n else { return false };
         let [a] = args.as_slice() else { return false };
