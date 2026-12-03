@@ -202,6 +202,7 @@ impl State {
 
     /// Regn ut `changed` og alt som avhenger av dem på nytt.
     pub(crate) fn recompute(&mut self, changed: &[ObjectId]) {
+        let _searches = graph::SharedSearches::begin();
         for id in self.affected(changed) {
             self.refresh(id);
         }
