@@ -19,11 +19,9 @@ export function openProperties(id: number) {
   setPropertiesFor(marked().has(id) ? [...marked()] : [id]);
 }
 
-// --- layout-ux ---
 /** Objektet som skal få nytt navn. */
 export const [renaming, setRenaming] = createSignal<number>();
 
-// --- flyt ---
 onNewDocument(() => {
   clearMarks();
   setPropertiesFor(undefined);

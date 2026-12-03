@@ -5,10 +5,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { BROWSER, CLICK_ERROR, start } from "./harness.mjs";
+import { BROWSER, CLICK_ERROR, start, VIEWPORT } from "./harness.mjs";
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
-const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
 
 let t;
 
@@ -51,12 +50,6 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const menu = async (item) => {
-    await t.page.getByRole("button", { name: "Arkiv" }).click();
-    await t.page.getByRole("menuitem", { name: item, exact: true }).click();
-  };
-  const dialog = (name) => t.page.getByRole("dialog", { name });
-  const closed = (box) => box.waitFor({ state: "detached" });
 
   async function accessible(what) {
     await t.idle();
@@ -95,8 +88,8 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await t.type("A = (0, 0)");
     await t.type("B = (2, 0)");
     await t.type("g = Midtnormal(A, B)");
-    await menu("Lag nytt verktøy …");
-    const box = dialog("Lag nytt verktøy");
+    await t.menu("Lag nytt verktøy …");
+    const box = t.dialog("Lag nytt verktøy");
     await box.getByRole("checkbox", { name: /^g/ }).check();
     // Forslaget er de frie punktene, i den rekkefølgen de ble laget.
     await box.getByRole("checkbox", { name: "Inndata: A (punkt)", checked: true }).waitFor();
@@ -109,7 +102,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await t.page.keyboard.press("Space");
     if (audit) await accessible("Lag nytt verktøy");
     await box.getByRole("button", { name: "Lag verktøy", exact: true }).click();
-    await closed(box);
+    await t.closed(box);
   }
 
   it("lager et verktøy, bruker det på nye punkter og som kommando", async () => {
@@ -160,8 +153,8 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await t.type("k = MinNormal(A, C)");
     assert.equal((await t.named("k")).error, null);
 
-    await menu("Administrer verktøy …");
-    const box = dialog("Administrer verktøy");
+    await t.menu("Administrer verktøy …");
+    const box = t.dialog("Administrer verktøy");
     await box.getByText("MinNormal(A, B)").waitFor();
     await accessible("Administrer verktøy");
     await t.rpc("test_set_dialog_path", { name: "min.skverktøy" });
@@ -183,7 +176,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await box.getByRole("button", { name: "Lagre endringene" }).click();
     await box.getByText("Speilakse(A, B)").waitFor();
     await box.getByRole("button", { name: "Lukk", exact: true }).click();
-    await closed(box);
+    await t.closed(box);
     // Biblioteket følger med til nye dokumenter og overlever omstart.
     await t.rpc("test_restart");
     assert.equal((await t.rpc("customtool_list")).library[0].name, "Speilakse");
@@ -216,8 +209,8 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
   async function animation(frames) {
     await t.type("a = 1");
     await t.type("f(x) = a x^2 - 2");
-    await menu("Eksporter animasjon …");
-    const box = dialog("Eksporter animasjon");
+    await t.menu("Eksporter animasjon …");
+    const box = t.dialog("Eksporter animasjon");
     await box.getByRole("combobox", { name: "Animer" }).waitFor();
     await box.getByRole("spinbutton", { name: "Antall bilder" }).fill(String(frames));
     return box;

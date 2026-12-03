@@ -114,11 +114,11 @@ dialog:has(.wide-form) {
 .print-view {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: var(--z-overlay);
   overflow: auto;
   padding: 16px;
   background: #fff;
-  color: #1b2430;
+  color: var(--paper-ink);
 }
 
 .print-view article {

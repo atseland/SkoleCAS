@@ -4,6 +4,7 @@ import type { ViewId } from "./api";
 import { ratioOf } from "./prefs";
 import { prefsApi, type ImageRequest } from "./prefsApi";
 import { cameras, sizes, viewportOf } from "./viewstate";
+import { copyPng, pngData } from "./canvas";
 
 const FALLBACK = { width: 900, height: 600 };
 
@@ -28,16 +29,7 @@ async function draw(request: ImageRequest): Promise<HTMLCanvasElement> {
 
 export async function savePng(request: ImageRequest) {
   const canvas = await draw(request);
-  return prefsApi.savePng(canvas.toDataURL("image/png").split(",")[1]);
+  return prefsApi.savePng(pngData(canvas));
 }
 
-export async function copyImage(request: ImageRequest) {
-  const blob = draw(request).then(
-    (canvas) =>
-      new Promise<Blob>((done, failed) =>
-        canvas.toBlob((b) => (b ? done(b) : failed(new Error("toBlob"))), "image/png"),
-      ),
-  );
-  // Løftet gis videre uten å vente, slik WebKit krever.
-  await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-}
+export const copyImage = (request: ImageRequest) => copyPng(draw(request));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { GL, start } from "./harness.mjs";
+import { coordinates, GL, start } from "./harness.mjs";
 
 let t;
 
@@ -107,11 +107,7 @@ describe("3D", () => {
     await t.idle();
   }
 
-  const coordinates = async (name) =>
-    (await t.named(name)).text
-      .replace(/^.*= \(|\)$/g, "")
-      .split(", ")
-      .map(Number);
+  const at = async (name) => coordinates(await t.named(name));
 
   it("tegner z = x^2 + y^2 som et trekantnett", async () => {
     await t.type("z = x^2 + y^2");
@@ -166,7 +162,7 @@ describe("3D", () => {
       (await t.objects()).map((o) => o.kind),
       ["point3", "point3", "point3", "plane"],
     );
-    const [x, y, z] = await coordinates("B");
+    const [x, y, z] = await at("B");
     assert.ok(Math.abs(x - 3) < 0.1 && Math.abs(y + 2) < 0.1 && z === 0, `(${x}, ${y}, ${z})`);
     await drawn(1);
   });
@@ -247,20 +243,20 @@ describe("3D", () => {
     await t.type("g = Linje(P, (0, 0, 1))");
     await view("Ovenfra");
     await drag(await marker("P"), await ground(-2, -1));
-    await t.until(async () => (await coordinates("P"))[0] < -1.5, "punktet flyttes");
-    let [x, y, z] = await coordinates("P");
+    await t.until(async () => (await at("P"))[0] < -1.5, "punktet flyttes");
+    let [x, y, z] = await at("P");
     assert.ok(Math.abs(x + 2) < 0.1 && Math.abs(y + 1) < 0.1 && z === 0, `(${x}, ${y}, ${z})`);
 
     await view("Forfra");
     const from = await marker("P");
     await drag(from, [from[0], from[1] - 80], "Shift");
-    await t.until(async () => (await coordinates("P"))[2] > 1, "punktet løftes");
-    const lifted = await coordinates("P");
+    await t.until(async () => (await at("P"))[2] > 1, "punktet løftes");
+    const lifted = await at("P");
     assert.deepEqual(lifted.slice(0, 2), [x, y]);
 
     // Hele draingen angres i ett steg.
     await t.rpc("undo");
-    assert.deepEqual(await coordinates("P"), [x, y, 0]);
+    assert.deepEqual(await at("P"), [x, y, 0]);
     await t.reload();
     await t.app("3D");
     await t.page.locator(".space-point[data-draggable]").waitFor();
@@ -268,9 +264,9 @@ describe("3D", () => {
     await canvas().focus();
     await t.page.keyboard.press("n");
     await t.page.keyboard.press("Shift+ArrowRight");
-    await t.until(async () => (await coordinates("P"))[0] > x, "tastaturflytting");
+    await t.until(async () => (await at("P"))[0] > x, "tastaturflytting");
     await t.page.keyboard.press("PageUp");
-    await t.until(async () => (await coordinates("P"))[2] > 0, "tastaturløft");
+    await t.until(async () => (await at("P"))[2] > 0, "tastaturløft");
   });
 
   it("bygger en pyramide med verktøyet og måler volumet", async () => {

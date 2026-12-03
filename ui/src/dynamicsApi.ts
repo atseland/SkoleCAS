@@ -1,14 +1,16 @@
-// Kommandoene for spor, konstruksjonsforklaringen og navngitte perspektiver. Speiler
-// crates/skolecas-api/src/{trace,protocol,perspectives}.rs.
-import type { ResultLine } from "./api";
+// Kommandoene for spor, konstruksjonsforklaringen og navngitte perspektiver
+// (crates/skolecas-api/src/{trace,protocol,perspectives}.rs).
 import type { LayoutState } from "./prefsApi";
 import { call } from "./transport";
-
-export interface TraceInfo {
-  keep: boolean;
-  /** Objektene som har et spor, og antall steg i det. */
-  objects: [number, number][];
-}
+import type {
+  TraceInfo,
+  ProtocolStep,
+  Protocol,
+  Perspective,
+  PerspectiveScope,
+  Perspectives,
+} from "./generated/dto";
+export type { TraceInfo, ProtocolStep, Protocol, Perspective, PerspectiveScope, Perspectives };
 
 export const traceApi = {
   info: () => call<TraceInfo>("trace_info"),
@@ -16,44 +18,12 @@ export const traceApi = {
   keep: (keep: boolean) => call<TraceInfo>("trace_keep", { keep }),
 };
 
-export interface ProtocolStep {
-  nr: number;
-  id: number;
-  name: string;
-  kind: string;
-  definition: string;
-  latex: string;
-  value: ResultLine | null;
-  /** Verktøyet som lager et slikt objekt. */
-  icon: string;
-  breakpoint: boolean;
-  visible: boolean;
-}
-
-export interface Protocol {
-  steps: ProtocolStep[];
-  /** Grafikkfeltet viser konstruksjonen til og med dette steget; `null` viser alt. */
-  current: number | null;
-}
-
 export const protocolApi = {
   read: () => call<Protocol>("protocol"),
   show: (step: number | null) => call<number | null>("protocol_step", { step }),
   save: (format: "markdown" | "html", language: string) =>
     call<{ done: boolean }>("export_protocol", { format, language }),
 };
-
-export interface Perspective {
-  name: string;
-  layout: LayoutState;
-}
-
-export type PerspectiveScope = "document" | "app";
-
-export interface Perspectives {
-  document: Perspective[];
-  app: Perspective[];
-}
 
 export const perspectiveApi = {
   list: () => call<Perspectives>("perspectives"),

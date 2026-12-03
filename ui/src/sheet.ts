@@ -1,67 +1,29 @@
 // Regnearket sett fra grensesnittet: kommandoene i crates/skolecas-api/src/sheet.rs og stats.rs,
 // celleadresser og valgene som overlever at panelet skjules.
 import { createSignal } from "solid-js";
-import type { Done, EngineError, InputResult, Value } from "./api";
+import type { Done, EngineError, InputResult } from "./api";
 import { onNewDocument, onPendingEdits } from "./documentScope";
 import { errorText, t, type Key } from "./i18n";
 import nb from "./i18n/nb.json";
+import { SHEET_COLS, SHEET_ROWS } from "./generated/contract";
 import { change } from "./state";
 import { call } from "./transport";
+import type {
+  CellDto,
+  SheetView,
+  SheetReply,
+  StatsReply,
+  OneVariable,
+  Model,
+  Regression,
+} from "./generated/dto";
+export type { CellDto, SheetView, SheetReply, StatsReply, OneVariable, Model, Regression };
+import { MODELS } from "./generated/dto";
+import { serial } from "./queue";
+export { MODELS };
 
-export const COLS = 702;
-export const ROWS = 9999;
-
-export interface CellDto {
-  col: number;
-  row: number;
-  input: string;
-  text: string;
-  kind: "number" | "text" | "error" | "empty";
-  bold: boolean;
-  align: "auto" | "left" | "center" | "right";
-}
-
-export interface SheetView {
-  cells: CellDto[];
-  usedRows: number;
-  usedCols: number;
-  widths: [number, number][];
-}
-
-export interface SheetReply {
-  error: EngineError | null;
-}
-
-export type StatsReply<T> = { status: "ok"; result: T } | { status: "error"; error: EngineError };
-
-export interface OneVariable {
-  rows: { key: string; value: string }[];
-  five: [number, number, number, number, number];
-  bins: { start: number; end: number; count: number }[];
-  /** Tallene under diagrammene, ferdig skrevet. */
-  labels: { low: string; high: string; median: string };
-}
-
-export const MODELS = [
-  "linear",
-  "polynomial2",
-  "polynomial3",
-  "polynomial4",
-  "exponential",
-  "power",
-  "logarithmic",
-  "logistic",
-] as const;
-export type Model = (typeof MODELS)[number];
-
-export interface Regression {
-  formula: Value;
-  r2: string;
-  points: [number, number][];
-  curve: [number, number][];
-  /** Aksenes ytterpunkter, ferdig skrevet. */
-  ends: { x0: string; x1: string; y0: string; y1: string };
-}
+export const COLS = SHEET_COLS;
+export const ROWS = SHEET_ROWS;
 
 export const sheetApi = {
   view: (row: number, rows: number, col: number, cols: number) =>
@@ -162,7 +124,7 @@ export const scrollMemory = { left: 0, top: 0 };
 export interface StatsRequest {
   range: string;
   mode: "one" | "two";
-  /** --- flyt --- Delen av merkingen «Én variabel» åpner med. */
+  /** Delen av merkingen «Én variabel» åpner med. */
   part?: string;
 }
 export const [statsRequest, setStatsRequest] = createSignal<StatsRequest>();
@@ -170,29 +132,23 @@ export const [sheetProblem, setSheetProblem] = createSignal<string>();
 /** Området der tall med desimalkomma nettopp ble satt inn som tekst. */
 export const [commaRange, setCommaRange] = createSignal<string>();
 
-let queue: Promise<unknown> = Promise.resolve();
+const changes = serial();
 
 /** Endringer sendes i rekkefølge, så rask skriving ikke bytter om på angrestegene. */
 export function edit(send: () => Promise<SheetReply>, written?: string): Promise<unknown> {
-  queue = queue.then(async () => {
+  return changes(async () => {
     const reply = await change(send());
     if (!reply) return;
     setCommaRange(reply.error?.code === "decimalCommaCells" ? written : undefined);
     setSheetProblem(reply.error ? sheetErrorText(reply.error) : undefined);
   });
-  return queue;
 }
 
 /** Ferdig når endringene som er sendt, er utført. */
-export const settled = () => queue;
+export const settled = () => changes.settled();
 
-// --- flyt ---
 /** Kjør `send` etter det som alt står i køen, så utklipp og endringer skjer i samme rekkefølge. */
-export function inOrder<T>(send: () => Promise<T>): Promise<T> {
-  const result = queue.then(send);
-  queue = result.catch(() => undefined);
-  return result;
-}
+export const inOrder = <T>(send: () => Promise<T>): Promise<T> => changes(send);
 
 onPendingEdits(settled);
 onNewDocument(() => {

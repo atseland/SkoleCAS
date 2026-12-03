@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::{Computed, Mode, Settings};
+use super::{BoundKey, Computed, Mode, Settings};
 use crate::hypothesis::TestSettings;
 use crate::{CasMode, CasResult, InputResult, Session};
 
@@ -131,15 +131,15 @@ fn every_distribution_gives_finite_json() {
     let session = Session::new();
     for family in super::FAMILIES {
         for mode in [Mode::Left, Mode::Between, Mode::Right] {
-            let mut s = settings(family.id, &[], mode, "", "");
+            let mut s = settings(family.kind.id(), &[], mode, "", "");
             s.normal_approximation = true;
             let r = session.probability(&s, None);
             let p = probability(&r);
-            assert!((0.0..=1.0).contains(&p), "{}", family.id);
+            assert!((0.0..=1.0).contains(&p), "{}", family.kind.id());
             let json = serde_json::to_string(&r).unwrap();
             // `null` i grafen betyr at et tall ikke var endelig.
             let chart = serde_json::to_string(&r.result.unwrap().chart).unwrap();
-            assert!(!chart.contains("null"), "{}: {json}", family.id);
+            assert!(!chart.contains("null"), "{}: {json}", family.kind.id());
         }
     }
     // Ytterpunkter: tetthet som går mot uendelig, momenter som ikke finnes, uendelige grenser
@@ -253,4 +253,62 @@ fn hypothesis_tests() {
         "successes"
     );
     assert_eq!(field("chiIndependence", json!({ "table": "1 2\n3" })), "table");
+}
+
+#[test]
+fn the_left_interval_comes_with_its_command() {
+    let session = Session::new();
+    let s = settings("binomial", &[("n", "10"), ("p", "1/2")], Mode::Left, "", "3");
+    let outcome = session.probability(&s, None).result.unwrap();
+    assert_eq!(outcome.command.as_deref(), Some("Binomisk(10, 1/2, 3, sann)"));
+    for mode in [Mode::Between, Mode::Right] {
+        let s = settings("normal", &[], mode, "", "");
+        assert_eq!(session.probability(&s, None).result.unwrap().command, None);
+    }
+}
+
+#[test]
+fn every_family_command_gives_the_panel_value() {
+    for family in skolecas_num::DistributionFamily::ALL {
+        let mut session = Session::new();
+        let s = settings(family.id(), &[], Mode::Left, "", "");
+        let computed = session.probability(&s, None);
+        assert_eq!(computed.distribution, family.id());
+        let outcome = computed.result.unwrap();
+        let command = outcome.command.unwrap();
+        let InputResult::Ok { object, .. } = session.eval_input(&command) else {
+            panic!("{command} ble avvist");
+        };
+        let value: f64 = object.decimal_value.expect("en verdi").text.parse().unwrap();
+        near(value, outcome.probability, 1e-6);
+    }
+}
+
+#[test]
+fn arrow_steps_move_one_bound_and_write_down_the_other() {
+    let session = Session::new();
+    let bounds = |s: &Settings| (s.a.clone(), s.b.clone());
+    let s = settings("binomial", &[], Mode::Between, "", "");
+    let next = session.probability_nudge(&s, BoundKey::B, true).unwrap();
+    assert_eq!(bounds(&next), ("3".to_owned(), "8".to_owned()));
+    // Grensene krysser ikke hverandre.
+    let s = settings("binomial", &[], Mode::Between, "4", "4");
+    assert_eq!(bounds(&session.probability_nudge(&s, BoundKey::A, true).unwrap()).0, "4");
+    assert_eq!(bounds(&session.probability_nudge(&s, BoundKey::B, false).unwrap()).1, "4");
+    // Bare grensen modusen bruker, skrives.
+    let s = settings("normal", &[], Mode::Left, "", "");
+    let next = session.probability_nudge(&s, BoundKey::B, true).unwrap();
+    assert_eq!(bounds(&next), (String::new(), "1.1".to_owned()));
+    // Små steg gir ingen avrundingsrester, og -0 skrives 0.
+    let s = settings("normal", &[], Mode::Right, "0.1", "");
+    assert_eq!(session.probability_nudge(&s, BoundKey::A, false).unwrap().a, "0");
+    let s = settings("normal", &[], Mode::Right, "0.2", "");
+    assert_eq!(session.probability_nudge(&s, BoundKey::A, true).unwrap().a, "0.3");
+    // Uttrykk regnes ut; uleselig tekst og ugyldige parametre gir ingenting.
+    let s = settings("binomial", &[], Mode::Left, "", "2 + 3");
+    assert_eq!(session.probability_nudge(&s, BoundKey::B, true).unwrap().b, "6");
+    let s = settings("binomial", &[], Mode::Left, "", "abc");
+    assert_eq!(session.probability_nudge(&s, BoundKey::B, true), None);
+    let s = settings("binomial", &[("p", "2")], Mode::Left, "", "3");
+    assert_eq!(session.probability_nudge(&s, BoundKey::B, true), None);
 }

@@ -50,4 +50,71 @@ describe("ytelse: bevegelser i nettleseren", () => {
     await t.rpc("undo");
     assert.match((await t.named("A")).text, /\(0, 0\)/);
   });
+
+  /** Kommandoene siden listen sist ble tømt. */
+  const record = () => {
+    const sent = [];
+    t.page.on("request", (r) => {
+      const command = r.postDataJSON?.()?.command;
+      if (command) sent.push(command);
+    });
+    return sent;
+  };
+
+  it("henter bare det nødvendige for hvert steg i en drabevegelse", async () => {
+    await t.type("A = (0, 0)");
+    await t.type("B = (3, 1)");
+    await t.type("s = Linjestykke(A, B)");
+    // En valgt rad har forslag, som ikke skal hentes for hvert steg.
+    await t.page.locator("[data-row]").first().click();
+    await t.idle();
+    const sent = record();
+    const from = await t.screen(0, 0);
+    const to = await t.screen(-2, -2);
+    await t.page.mouse.move(...from);
+    await t.page.mouse.down();
+    await t.idle();
+    const steps = 4;
+    sent.length = 0;
+    for (let i = 1; i <= steps; i++) {
+      await t.page.mouse.move(...from.map((v, a) => v + ((to[a] - v) * i) / steps));
+      await t.idle();
+    }
+    assert.deepEqual(
+      [...sent].sort(),
+      ["draw_list", "move_point", "ui_snapshot"].flatMap((c) => Array(steps).fill(c)),
+    );
+    sent.length = 0;
+    await t.page.mouse.up();
+    await t.idle();
+    for (const command of ["suggestions", "a11y_view", "a11y_speech"]) {
+      assert.ok(sent.includes(command), `${command} etter slippet: ${sent}`);
+    }
+  });
+
+  it("henter forslag igjen når noe annet endres mens en glider animeres", async () => {
+    await t.type("a = 1");
+    await t.type("A = (a, 0)");
+    await t.page.locator("[data-row]").nth(1).click();
+    await t.idle();
+    const sent = record();
+    // Grensesnittet blir ikke ledig så lenge animasjonen går, så det ventes på kallene.
+    const next = (command) =>
+      t.page.waitForRequest((r) => r.postDataJSON?.()?.command === command);
+    await t.page.getByRole("button", { name: "Start animasjon av a" }).click();
+    for (let frame = 0; frame < 3; frame++) await next("set_slider");
+    // Knappen velger raden sin, og det spørres om forslag til den én gang.
+    sent.length = 0;
+    for (let frame = 0; frame < 5; frame++) await next("set_slider");
+    assert.ok(!sent.includes("suggestions"), `bevegelsen henter ikke forslag: ${sent}`);
+    // En endring ved siden av animasjonen skal vises mens den går.
+    const asked = next("suggestions");
+    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    await field.fill("B = (2, 2)");
+    await field.press("Enter");
+    await asked;
+    await t.page.getByRole("button", { name: "Stopp animasjon av a" }).click();
+    await t.idle();
+    assert.ok(await t.named("B"));
+  });
 });

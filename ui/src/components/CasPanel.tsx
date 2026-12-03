@@ -7,7 +7,7 @@ import { arrowNav } from "../focus";
 import { errorText, t } from "../i18n";
 import { insert } from "../keyboard";
 import { setTool, tool } from "../layout";
-import { casRows, change, objects } from "../state";
+import { casRows, change, fail, objects } from "../state";
 import "../styles/cas.css";
 import { inform } from "../toast";
 import { announce, speak } from "../a11y";
@@ -15,6 +15,7 @@ import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines from "./ResultLines";
 import SubstituteDialog from "./CasSubstituteDialog";
+import { serial } from "../queue";
 
 const MODES: CasMode[] = [
   "exact",
@@ -34,7 +35,7 @@ type RowFailure = SourcedFailure & { row: number };
 
 // Uferdige inntastinger overlever bytte av delapp.
 const [drafts, setDrafts] = createSignal<Record<number, string>>({});
-// --- flyt --- Utkastene viser til radene i dokumentet.
+// Utkastene viser til radene i dokumentet.
 onNewDocument(() => setDrafts({}));
 
 export default function CasPanel() {
@@ -43,7 +44,7 @@ export default function CasPanel() {
   const [error, setError] = createSignal<RowFailure>();
   const [substituting, setSubstituting] = createSignal<number>();
   /** Utregningene kjøres i rekkefølge, så en Enter som kommer tett ikke går tapt. */
-  let queue: Promise<unknown> = Promise.resolve();
+  const evaluations = serial();
 
   const count = () => casRows().length;
   /** Radene og den tomme raden nederst. */
@@ -88,7 +89,9 @@ export default function CasPanel() {
     if (source.trim() === "") return focusRow(row);
     const born = documentEpoch();
     // En utregning som venter i køen, skal ikke havne i et nytt dokument.
-    queue = queue.then(() => (born === documentEpoch() ? evaluate(row, source, mode, advance) : undefined));
+    void evaluations(() =>
+      born === documentEpoch() ? evaluate(row, source, mode, advance) : undefined,
+    ).catch(fail);
   }
 
   async function evaluate(row: number, source: string, mode: CasMode, advance: boolean) {
@@ -105,7 +108,7 @@ export default function CasPanel() {
       setDraft(row, undefined);
     }
     if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
-    // --- a11y --- Svaret leses opp; feil har sin egen varsling.
+    // Svaret leses opp; feil har sin egen varsling.
     if (result.status === "ok") {
       const { output, error } = result.row;
       if (output) announce(`${t("a11y.row", { row })}: ${await speak(output.text)}`);
@@ -125,7 +128,7 @@ export default function CasPanel() {
     event.preventDefault();
   }
 
-  // --- flyt --- Escape tar tilbake den lagrede raden; det forkastede kan hentes igjen. Den nye
+  // Escape tar tilbake den lagrede raden; det forkastede kan hentes igjen. Den nye
   // raden nederst har ingenting å gå tilbake til, og beholder teksten.
   function discard(row: number) {
     const draft = drafts()[row]!;
@@ -162,15 +165,15 @@ export default function CasPanel() {
   }
 
   function substitute(variable: string, value: string) {
-    let row = substituting()!;
+    const row = substituting()!;
     setSubstituting(undefined);
-    let source = text(row).trim();
-    if (source === "" && row > 1) source = `$${row - 1}`;
-    // En definisjon beholdes; innsettingen skrives på en ny rad som viser til den.
-    else if (source.includes(":=")) [source, row] = [`$${row}`, count() + 1];
-    if (source === "") return focusRow(row);
-    setDraft(row, `Substituer(${source}, ${variable} = ${value})`);
-    run(row, "exact", false);
+    const born = documentEpoch();
+    api.casSubstitution(row, text(row), variable, value).then((found) => {
+      if (born !== documentEpoch()) return;
+      if (!found) return focusRow(row);
+      setDraft(found.row, found.source);
+      run(found.row, "exact", false);
+    }, fail);
   }
 
   // Verktøyet «Sett inn» i verktøylista åpner dialogen for den valgte raden.
@@ -237,7 +240,6 @@ export default function CasPanel() {
                     }}
                   >
                     <input
-                      // --- help ---
                       data-complete="cas"
                       role="combobox"
                       aria-autocomplete="list"
@@ -272,7 +274,7 @@ export default function CasPanel() {
                             <ResultLines lines={saved().result} />
                           </output>
                         </Show>
-                        {/* --- flyt --- Definisjoner står ikke i algebrafeltet av seg selv. */}
+                        {/* Definisjoner står ikke i algebrafeltet av seg selv. */}
                         <Show when={casOnly(saved())}>
                           {(name) => <p class="hint">{t("flow.casOnlyRow", { name: name() })}</p>}
                         </Show>

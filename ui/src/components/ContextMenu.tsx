@@ -4,7 +4,6 @@ import { arrowNav } from "../focus";
 export interface MenuItem {
   label: string;
   run: () => void;
-  // --- layout-ux ---
   /** Hurtigtasten slik den vises, og slik `aria-keyshortcuts` vil ha den. */
   shortcut?: { shown: string; keys: string };
   /** Mindre tekst under navnet, f.eks. mappen til en fil. */

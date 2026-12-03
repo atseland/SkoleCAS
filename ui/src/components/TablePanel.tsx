@@ -22,6 +22,7 @@ import {
   type Point,
   type Table,
 } from "../tableApi";
+import { newest, serial } from "../queue";
 
 const FIELDS: { key: "start" | "end" | "step"; label: Key }[] = [
   { key: "start", label: "table.start" },
@@ -30,8 +31,11 @@ const FIELDS: { key: "start" | "end" | "step"; label: Key }[] = [
 ];
 
 function Values() {
-  // --- layout-ux --- `undefined` til de er hentet, så den tomme tilstanden ikke blinker.
-  const [loaded, setFunctions] = createSignal<FunctionColumn[]>();
+  // `undefined` til de er hentet, så den tomme tilstanden ikke blinker.
+  // Lik liste regnes som uendret, så verdiene ikke hentes to ganger per endring.
+  const [loaded, setFunctions] = createSignal<FunctionColumn[] | undefined>(undefined, {
+    equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  });
   const functions = () => loaded() ?? [];
   const [table, setTable] = createSignal<Table>();
   const [problem, setProblem] = createSignal<string>();
@@ -41,18 +45,18 @@ function Values() {
     tableApi.functions().then(setFunctions).catch(fail);
   });
 
-  let requested = 0;
+  const ask = newest();
   createEffect(() => {
     revision();
     const ids = functions()
       .map((f) => f.id)
       .filter((id) => !leftOut().has(id));
     const { start, end, step } = tableInterval();
-    const sequence = ++requested;
+    const current = ask();
     tableApi
       .values(ids, start, end, step)
       .then((reply) => {
-        if (sequence !== requested) return;
+        if (!current()) return;
         if (reply.status === "ok") {
           setTable(reply.table);
           setProblem(undefined);
@@ -175,7 +179,7 @@ function Points() {
   const [problem, setProblem] = createSignal<string>();
   /** Radene slik de sist stod i dokumentet, så egne halvferdige rader ikke overskrives. */
   let synced = "";
-  let queue: Promise<unknown> = Promise.resolve();
+  const saves = serial();
 
   function show(list: ManualTable | undefined) {
     const next = JSON.stringify(list?.rows ?? []);
@@ -188,7 +192,8 @@ function Points() {
   createEffect(() => {
     revision();
     const id = manualId();
-    void queue
+    void saves
+      .settled()
       .then(() => tableApi.manual())
       .then((found) => {
         setLists(found);
@@ -213,7 +218,7 @@ function Points() {
   }
 
   function commit() {
-    queue = queue.then(async () => {
+    void saves(async () => {
       const ready = rows().filter(complete);
       if (manualId() === null && ready.length === 0) return;
       const reply = await tableApi.setManual(manualId(), ready);

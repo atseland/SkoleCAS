@@ -16,7 +16,6 @@ export const PANELS = [
   "graphics3d",
   "probability",
   "calculator",
-  // --- dynamics ---
   "protocol",
 ] as const;
 export type PanelId = (typeof PANELS)[number];
@@ -57,12 +56,9 @@ export const PRESETS: Record<AppId, Preset> = {
       },
       { title: "group.shapes", tools: ["polygon", "regularPolygon"] },
       { title: "group.circles", tools: ["circle", "circleRadius", "circle3", /* dynamics */ "compass"] },
-      // --- dynamics ---
       { title: "group.arcs", tools: ["semicircle", "arc", "arc3", "sector", "sector3"] },
       { title: "group.triangle", tools: ["median", "centroid", "circumcenter", "incenter", "incircle"] },
-      // --- locus ---
       { title: "group.locus", tools: ["locus"] },
-      // --- conic ---
       { title: "group.conics", tools: ["ellipse", "hyperbola", "parabola", "conic5"] },
       { title: "group.measure", tools: ["angle", "distance", "area", "slope"] },
       { title: "group.transform", tools: ["reflect", "rotate", "translate", "dilate"] },
@@ -70,9 +66,8 @@ export const PRESETS: Record<AppId, Preset> = {
     ],
   },
   threeD: {
-    // --- layout-ux --- Verktøyene har samme plass som i Geometri.
+    // Verktøyene har samme plass som i Geometri.
     panels: ["tools", "graphics3d"],
-    // --- 3d ---
     tools: [
       MOVE,
       { title: "group.points", tools: ["point", "intersect"] },
@@ -83,12 +78,10 @@ export const PRESETS: Record<AppId, Preset> = {
   },
   cas: {
     panels: ["cas", "graphics"],
-    // --- layout-ux --- «Substituer» står blant operasjonene i CAS-panelet.
+    // «Substituer» står blant operasjonene i CAS-panelet.
     tools: [MOVE],
   },
-  // --- probability ---
   probability: { panels: ["probability"], tools: [] },
-  // --- /probability ---
   calculator: { panels: ["calculator"], tools: [] },
 };
 
@@ -104,7 +97,7 @@ export const [weights, setWeights] = createSignal<Partial<Record<PanelId, number
 export const panels = () => layouts()[app()];
 
 export const weight = (panel: PanelId) =>
-  // --- sheet --- (regnearket trenger mer plass enn de andre sidepanelene)
+  // (regnearket trenger mer plass enn de andre sidepanelene)
   weights()[panel] ?? (panel === "sheet" || panel === "protocol" ? 2 : SIDE_PANELS.includes(panel) ? 1 : 2.2);
 
 export function setApp(next: AppId) {
@@ -132,7 +125,6 @@ export function resetLayout() {
   setWeights({});
 }
 
-// --- settings/export/exam ---
 /** Delappen og panelene slik de lagres med dokumentet. */
 export const layoutState = () => ({
   app: app(),
@@ -153,4 +145,3 @@ export function restoreLayout(state: {
   setPanels(known.map((p) => p.id as PanelId));
   setWeights((all) => ({ ...all, ...Object.fromEntries(known.map((p) => [p.id, p.size])) }));
 }
-// --- /settings/export/exam ---

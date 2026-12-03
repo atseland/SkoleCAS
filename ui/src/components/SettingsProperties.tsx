@@ -11,9 +11,9 @@ import DecimalInput from "./DecimalInput";
 import Dialog from "./Dialog";
 import Formula from "./Formula";
 import { Check, Choice } from "./SettingsPreferences";
+import { OBJECT_PALETTE } from "../generated/contract";
 import SettingsTabs from "./SettingsTabs";
 
-const PALETTE = [1, 2, 3, 4, 5, 6].map((n) => `--obj-${n}`);
 
 /** Hvor en glider som slås på, legges: øverst til venstre i det synlige utsnittet. */
 function sliderPlace(taken: number): [number, number] {
@@ -99,7 +99,6 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
       </Show>
       {text("caption", "props.caption")}
       <Check label={t("props.visible")} checked={values.visible} onChange={(v) => set("visible", v)} />
-      {/* --- dynamics --- */}
       <Check label={t("props.trace")} checked={values.trace} onChange={(v) => set("trace", v)} />
       <Check label={t("props.showLabel")} checked={values.labelVisible} onChange={(v) => set("labelVisible", v)} />
       <Choice
@@ -141,7 +140,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
     <>
       <fieldset class="swatches">
         <legend>{t("props.palette")}</legend>
-        <For each={PALETTE}>
+        <For each={[...OBJECT_PALETTE]}>
           {(value, index) => (
             <label style={{ "--swatch": `var(${value})` }}>
               <input
@@ -168,7 +167,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
     </>
   );
 
-  // --- dynamics --- farge regnet ut av andre objekter.
+  // Farge regnet ut av andre objekter.
   type ColorMode = "static" | "hue" | "rgb";
   const colorMode = (): ColorMode =>
     values.colorRule.length === 3 ? "rgb" : values.colorRule.length === 1 ? "hue" : "static";
@@ -294,7 +293,7 @@ export default function SettingsProperties(props: { ids: number[]; onClose: () =
         (reason) => (fail(reason), props.onClose(), []),
       ),
   );
-  // --- layout-ux --- Navnet i tittelen og formelen satt under, ikke den rå inntastingen.
+  // Navnet i tittelen og formelen satt under, ikke den rå inntastingen.
   const shown = () =>
     props.ids.length === 1 ? objects().find((o) => o.id === props.ids[0]) : undefined;
   const title = () => {

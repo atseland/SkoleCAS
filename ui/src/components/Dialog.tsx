@@ -18,7 +18,7 @@ export default function Dialog(props: {
   onCleanup(() => {
     leaving = true;
     dialog.close();
-    // --- a11y --- Fokus tilbake dit det var; er elementet borte, til inntastingen.
+    // Fokus tilbake dit det var; er elementet borte, til inntastingen.
     if (before instanceof HTMLElement && before.isConnected && before !== document.body) {
       before.focus();
     } else mainInput()?.focus();
@@ -35,7 +35,6 @@ export default function Dialog(props: {
       onClose={() => !leaving && !props.onCancel && dialog.isConnected && dialog.showModal()}
     >
       <h2 id={titleId}>{props.title}</h2>
-      {/* --- layout-ux --- */}
       {props.subtitle && <div class="dialog-subtitle">{props.subtitle}</div>}
       {props.children}
     </dialog>

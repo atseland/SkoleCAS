@@ -23,6 +23,13 @@ pub struct DeleteReport {
     pub revision: u64,
 }
 
+/// Raden en innsetting skal stå på, og teksten den får.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Substitution {
+    pub row: usize,
+    pub source: String,
+}
+
 /// Verdiene en funksjon prøves med før den regnes som uten graf: tett rundt origo, hele tall og
 /// langt ute til begge sider.
 fn samples() -> impl Iterator<Item = f64> {
@@ -86,6 +93,28 @@ impl Session {
         self.move_point(id, p.x + dx, p.y + dy, units_per_px, None)
     }
 
+    /// «Sett inn» på CAS-rad `row` (fra 1), der `text` er det som står i feltet. En tom rad virker
+    /// på svaret over, og en definisjon beholdes: innsettingen skrives da på en ny rad nederst som
+    /// viser til den. `None` når det ikke er noe å sette inn i. Endrer ingenting.
+    pub fn cas_substitution(
+        &self,
+        row: usize,
+        text: &str,
+        variable: &str,
+        value: &str,
+    ) -> Option<Substitution> {
+        let text = text.trim();
+        let (row, target) = if text.is_empty() {
+            (row, format!("${}", row.checked_sub(1).filter(|above| *above > 0)?))
+        } else if text.contains(":=") {
+            let below = crate::document::rows(self.construction()).len() + 1;
+            (below, format!("${row}"))
+        } else {
+            (row, text.to_owned())
+        };
+        Some(Substitution { row, source: format!("Substituer({target}, {variable} = {value})") })
+    }
+
     /// Kolonnene i området som har tall, så statistikken kan velge noe som gir mening.
     pub fn stats_columns(&self, range: &str) -> Result<Vec<u16>, ErrorDto> {
         let range: CellRange = parse_range(range)?;
@@ -124,8 +153,19 @@ struct Range {
     range: String,
 }
 
+#[derive(Deserialize)]
+struct Substitute {
+    row: usize,
+    text: String,
+    variable: String,
+    value: String,
+}
+
 pub(crate) fn handles(command: &str) -> bool {
-    matches!(command, "delete_reporting" | "undo_at" | "nudge_point" | "stats_columns")
+    matches!(
+        command,
+        "delete_reporting" | "undo_at" | "nudge_point" | "stats_columns" | "cas_substitution"
+    )
 }
 
 pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, String> {
@@ -135,6 +175,10 @@ pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, 
         "nudge_point" => {
             let a: Nudge = arguments(args)?;
             Ok(json!(s.nudge_point(a.id, a.delta, a.units_per_px)))
+        }
+        "cas_substitution" => {
+            let a: Substitute = arguments(args)?;
+            encode(s.cas_substitution(a.row, &a.text, &a.variable, &a.value))
         }
         _ => encode(s.stats_columns(&arguments::<Range>(args)?.range).map_err(|e| e.message)?),
     }

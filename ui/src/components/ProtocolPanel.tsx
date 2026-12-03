@@ -1,6 +1,6 @@
 // Konstruksjonsforklaringen: stegene i avhengighetsrekkefølge, avspilling i grafikkfeltet,
 // stoppunkter, eksport og utskrift. Stegene og tekstene lages i Rust.
-import { createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { a11yApi, announce } from "../a11y";
 import { protocolApi, type ProtocolStep } from "../dynamicsApi";
@@ -12,6 +12,7 @@ import { printPage } from "../transport";
 import Formula from "./Formula";
 import Icon from "./Icon";
 import { ResultFormula } from "./ResultLines";
+import { useCover } from "../cover";
 
 /** Hvor lenge hvert steg står under avspilling. */
 const STEP_MS = 900;
@@ -95,17 +96,7 @@ function Table(props: {
 
 function Print(props: { steps: ProtocolStep[]; onClose: () => void }) {
   let view!: HTMLDivElement;
-  const before = document.activeElement;
-  onMount(() => {
-    view.querySelector("button")?.focus();
-    // Utskriftsvisningen dekker appen, så resten tas ut av tastaturrekkefølgen.
-    const others = [...document.querySelectorAll<HTMLElement>(".app > :not(.print-view)")].filter(
-      (e) => !e.inert && !e.contains(view),
-    );
-    others.forEach((e) => (e.inert = true));
-    onCleanup(() => others.forEach((e) => (e.inert = false)));
-  });
-  onCleanup(() => before instanceof HTMLElement && before.isConnected && before.focus());
+  useCover(() => view);
   return (
     <Portal mount={document.querySelector(".app") ?? document.body} ref={(e) => (e.className = "print-view")}>
       <div

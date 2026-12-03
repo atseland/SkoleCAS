@@ -1,72 +1,94 @@
 // Delt tilstand. Innholdet eies av Rust; her ligger en kopi og valgene for visningen.
-import { batch, createSignal } from "solid-js";
+import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 import { reducedMotion } from "./a11y";
 import { api, type CasRow, type DocumentState, type ObjectDto, type Slider } from "./api";
 import { enterDocument, onNewDocument } from "./documentScope";
 import { t } from "./i18n";
-import { EngineCrashed, onEngineCrash, onHostFailure } from "./transport";
+import { EngineCrashed, logError, onEngineCrash, onHostFailure, track } from "./transport";
+import { warnUser } from "./toast";
+import { coalescing } from "./queue";
+import { inMotion, setAnimating, setDragging } from "./calm";
+import type { Shelves } from "./customToolsApi";
 
-export const [objects, setObjects] = createSignal<ObjectDto[]>([]);
-export const [casRows, setCasRows] = createSignal<CasRow[]>([]);
-export const [documentState, setDocumentState] = createSignal<DocumentState>({
+// Bare denne modulen skriver innholdet; resten leser.
+const [objects, setObjects] = createSignal<ObjectDto[]>([]);
+const [casRows, setCasRows] = createSignal<CasRow[]>([]);
+const [documentState, setDocumentState] = createSignal<DocumentState>({
   name: null,
   dirty: false,
   canUndo: false,
   canRedo: false,
-  // --- flyt ---
   generation: 0,
   revision: 0,
 });
 /** Øker hver gang innholdet kan ha endret seg. */
-export const [revision, setRevision] = createSignal(0);
-/** Melding om noe som gikk galt, vist øverst. */
-export const [notice, setNotice] = createSignal<string>();
+const [revision, setRevision] = createSignal(0);
+export { objects, casRows, documentState, revision };
 
-export const fail = (reason: unknown) =>
-  setNotice(
+/** Meld fra om noe som gikk galt, og loggfør det. */
+export function fail(reason: unknown) {
+  logError(reason);
+  warnUser(
     reason instanceof EngineCrashed
       ? String(reason)
       : t("engine.failed", { reason: String(reason) }),
   );
+}
 
-let refreshing: Promise<void> | undefined;
-let stale = false;
+// Verktøyene brukeren har laget kommer med øyeblikksbildet.
+const [shelves, setShelves] = createSignal<Shelves>({
+  document: [],
+  library: [],
+  libraryHidden: false,
+});
+export { shelves };
+/** Merkene på listene som allerede vises; motoren sender dem bare når de er andre. */
+const known = { casRows: "", tools: "" };
+
+/** Vis en samling hentet utenom øyeblikksbildet; neste bilde sender den da på nytt. */
+export function showShelves(next: Shelves) {
+  known.tools = "";
+  setShelves(next);
+}
+
+/** Er det bedt om en henting som skyldes mer enn at noe flytter på seg? */
+let more = false;
+/** Se [`calmRevision`]. */
+const [calm, setCalm] = createSignal(0);
+
+const reload = coalescing(async () => {
+  const onlyMoved = !more;
+  more = false;
+  try {
+    const next = await api.snapshot({ ...known });
+    batch(() => {
+      // Før innholdet vises, så ingenting fra forrige dokument treffer det.
+      enterDocument(next.document.generation);
+      setObjects(next.objects);
+      if (next.casRows) setCasRows(next.casRows);
+      if (next.tools) setShelves(next.tools);
+      known.casRows = next.casStamp;
+      known.tools = next.toolsStamp;
+      setDocumentState(next.document);
+      setRevision((r) => r + 1);
+      if (!onlyMoved || !inMotion()) setCalm(revision());
+    });
+  } catch (reason) {
+    fail(reason);
+  }
+});
 
 /** Hent innholdet på nytt. Kall som kommer mens en henting pågår, slås sammen til én ny. */
 export function refresh(): Promise<void> {
-  stale = true;
-  refreshing ??= (async () => {
-    try {
-      while (stale) {
-        stale = false;
-        const [nextObjects, nextRows, nextDocument] = await Promise.all([
-          api.objects(),
-          api.casRows(),
-          api.documentState(),
-        ]);
-        batch(() => {
-          // --- flyt --- Før innholdet vises, så ingenting fra forrige dokument treffer det.
-          enterDocument(nextDocument.generation);
-          setObjects(nextObjects);
-          setCasRows(nextRows);
-          setDocumentState(nextDocument);
-          setRevision((r) => r + 1);
-        });
-      }
-    } catch (reason) {
-      fail(reason);
-    } finally {
-      refreshing = undefined;
-    }
-  })();
-  return refreshing;
+  more = true;
+  return reload();
 }
 
 /** Utfør en endring i motoren og vis resultatet. */
-export async function change<T>(action: Promise<T>): Promise<T | undefined> {
+export async function change<T>(action: Promise<T>, show = refresh): Promise<T | undefined> {
   try {
     const result = await action;
-    await refresh();
+    await show();
     return result;
   } catch (reason) {
     fail(reason);
@@ -74,41 +96,58 @@ export async function change<T>(action: Promise<T>): Promise<T | undefined> {
   }
 }
 
-/** Sender bare den nyeste verdien når forrige kall er ferdig; til dra-bevegelser. */
-export function latest<A extends unknown[]>(send: (...args: A) => Promise<unknown>) {
-  let waiting: A | undefined;
-  let draining: Promise<void> | undefined;
-  async function drain() {
-    while (waiting) {
-      const next: A = waiting;
-      waiting = undefined;
-      await change(send(...next));
-    }
-    draining = undefined;
-  }
-  const sender = (...args: A) => {
-    waiting = args;
-    return (draining ??= drain());
+/** Sender bare den nyeste verdien når forrige kall er ferdig og vist; til dra-bevegelser. */
+export const latest = <A extends unknown[]>(send: (...args: A) => Promise<unknown>) =>
+  coalescing((...args: A) => change(send(...args)));
+
+let moves = 0;
+let releases = 0;
+
+/** Som [`latest`], men hentingen etterpå viser bare at noe har flyttet på seg. */
+const moving = <A extends unknown[]>(send: (...args: A) => Promise<unknown>) =>
+  coalescing((...args: A) => change(send(...args), () => reload()));
+
+/** Som [`latest`], for verdier som dras: til [`release`] regnes noe for å være i bevegelse. */
+export function dragSender<A extends unknown[]>(send: (...args: A) => Promise<unknown>) {
+  const sender = moving(send);
+  const dragged = (...args: A) => {
+    moves++;
+    setDragging(true);
+    return sender(...args);
   };
-  /** Når alt som er bedt om, er sendt og vist. */
-  sender.idle = () => draining ?? Promise.resolve();
-  return sender;
+  return Object.assign(dragged, { idle: sender.idle });
 }
 
-// --- ytelse ---
 /**
  * Bevegelsen `gesture` er sluppet: vent til siste verdi er sendt, og be motoren regne ut det den
  * har utsatt underveis.
  */
 export async function release(sender: { idle: () => Promise<void> }, gesture: number) {
-  await sender.idle();
+  releases++;
+  const before = moves;
   try {
+    await sender.idle();
     if (await api.endGesture(gesture)) await refresh();
   } catch (reason) {
     fail(reason);
+  } finally {
+    releases--;
+    // Er det dratt videre i mellomtiden, er det den nye bevegelsen som avslutter.
+    if (before === moves) setDragging(false);
   }
 }
-// --- /ytelse ---
+
+// En glider melder ikke alltid fra når den slippes, f.eks. når den ender der den startet.
+for (const type of ["pointerup", "pointercancel", "blur"]) {
+  window.addEventListener(type, () => {
+    // Den utsatte oppryddingen regnes som underveis.
+    const done = track();
+    setTimeout(() => {
+      if (releases === 0) setDragging(false);
+      done();
+    });
+  });
+}
 
 let lastGesture = Date.now();
 export const newGesture = () => ++lastGesture;
@@ -116,15 +155,27 @@ export const newGesture = () => ++lastGesture;
 // Animasjonen lever utenfor radene, så den fortsetter når panelet skjules.
 const running = new Map<number, number>();
 const releasing = new Map<number, () => void>();
-export const [playing, setPlaying] = createSignal<ReadonlySet<number>>(new Set<number>());
-const publish = () => setPlaying(new Set(running.keys()));
+const [playing, setPlaying] = createSignal<ReadonlySet<number>>(new Set<number>());
+export { playing };
+const publish = () =>
+  batch(() => {
+    setPlaying(new Set(running.keys()));
+    setAnimating(running.size > 0);
+  });
+
+/**
+ * Som [`revision`], men står stille mens hentingene bare skyldes at noe dras eller animeres. Alt
+ * annet som endres underveis, og slutten på bevegelsen, tar den igjen.
+ */
+export { calm as calmRevision };
+createRoot(() =>
+  createEffect(on(inMotion, (moves) => !moves && setCalm(revision()), { defer: true })),
+);
 
 /** Sekunder fra den ene enden av glideren til den andre. */
 const SWEEP_SECONDS = 5;
-// --- ytelse ---
 /** Hvor ofte en animasjon henter tunge verdier som ellers ville ventet til den stoppes. */
 const REFRESH_MS = 1000;
-// --- /ytelse ---
 
 export function pause(id: number) {
   const frame = running.get(id);
@@ -137,7 +188,6 @@ export function pause(id: number) {
 }
 
 export const pauseAll = () => [...running.keys()].forEach(pause);
-// --- flyt ---
 onNewDocument(pauseAll);
 
 export function play(id: number) {
@@ -145,22 +195,20 @@ export function play(id: number) {
   const start = slider();
   if (!start || running.has(id)) return;
   const gesture = newGesture();
-  const send = latest((value: number) => api.setSlider(id, value, gesture));
+  const send = moving((value: number) => api.setSlider(id, value, gesture));
   releasing.set(id, () => void release(send, gesture));
   let value = start.value;
   let direction = 1;
   let previous: number | undefined;
   let refreshed = performance.now();
   const tick = (now: number) => {
-    // --- ytelse ---
     if (now - refreshed >= REFRESH_MS) {
       refreshed = now;
       void api.refreshPending().catch(fail);
     }
-    // --- /ytelse ---
     const range = slider();
     if (!range) return pause(id);
-    // --- a11y --- Med mindre bevegelse går glideren i rolige hopp, ett i sekundet.
+    // Med mindre bevegelse går glideren i rolige hopp, ett i sekundet.
     if (reducedMotion() && previous !== undefined && now - previous < 1000) {
       running.set(id, requestAnimationFrame(tick));
       return;
@@ -188,10 +236,8 @@ export function redo() {
   void change(api.redo());
 }
 
-// --- flyt ---
 onHostFailure(fail);
 
-// --- skall ---
 /** Korteste tid mellom to hentinger etter at motoren har stoppet en kommando. */
 const RECOVER_MS = 2000;
 let recovered = 0;
@@ -200,9 +246,8 @@ let recovered = 0;
 // hentingen eller tegningen på samme måte, skal det ikke gå i ring.
 onEngineCrash(() => {
   pauseAll();
-  setNotice(t("engine.crashed"));
+  warnUser(t("engine.crashed"));
   if (Date.now() - recovered < RECOVER_MS) return;
   recovered = Date.now();
   void refresh();
 });
-// --- /skall ---

@@ -34,7 +34,7 @@ export default function AlgebraPanel() {
     const result = await change(api.evalInput(source));
     busy = false;
     if (!result || born !== documentEpoch()) return;
-    // --- flyt --- Er det skrevet videre mens svaret ventet, beholdes det nye.
+    // Er det skrevet videre mens svaret ventet, beholdes det nye.
     const unchanged = input() === source;
     if (result.status === "error") {
       if (unchanged) setError({ ...result, source });
@@ -42,12 +42,11 @@ export default function AlgebraPanel() {
       setError(undefined);
       if (unchanged) setInput("");
       setSelected(result.object.id);
-      // --- flyt --- En ny definisjon med samme navn erstatter den gamle; det sies fra om.
+      // En ny definisjon med samme navn erstatter den gamle; det sies fra om.
       const old = before.get(result.object.id);
       if (old !== undefined && old !== result.object.text) {
         informStep(t("flow.redefined", { name: result.object.name ?? old }));
       }
-      // --- a11y ---
       void announceObjects(t("a11y.added"), [result.object.id]);
       list.querySelector(`[aria-current="true"]`)?.scrollIntoView({ block: "nearest" });
     }
@@ -56,7 +55,7 @@ export default function AlgebraPanel() {
   async function remove(id: number) {
     const at = ids().indexOf(id);
     const report = await change(flowApi.deleteReporting(id));
-    // --- flyt --- Forsvant det mer enn det som ble slettet, sies det hva.
+    // Forsvant det mer enn det som ble slettet, sies det hva.
     const others = report?.dependents ?? [];
     if (report && others.length > 0) {
       const key = others.length === 1 ? "flow.deletedOne" : "flow.deletedMany";
@@ -68,7 +67,7 @@ export default function AlgebraPanel() {
     else field.focus();
   }
 
-  // --- flyt --- Definisjoner som bare finnes i CAS: navn og raden de står på.
+  // Definisjoner som bare finnes i CAS: navn og raden de står på.
   const casOnly = createMemo(() => {
     const here = new Set(objects().map((o) => o.name));
     const found = new Map<string, number>();
@@ -140,7 +139,6 @@ export default function AlgebraPanel() {
       <form class="input-row" onSubmit={submit}>
         <input
           ref={field}
-          // --- help ---
           data-complete="algebra"
           role="combobox"
           aria-autocomplete="list"
@@ -152,7 +150,7 @@ export default function AlgebraPanel() {
           value={input()}
           onInput={(e) => {
             setInput(e.currentTarget.value);
-            // --- layout-ux --- Feilen gjaldt det som stod der før.
+            // Feilen gjaldt det som stod der før.
             setError(undefined);
           }}
           onKeyDown={(event) => {

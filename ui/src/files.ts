@@ -8,7 +8,9 @@ import { examActive } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
-import { documentState, fail, pauseAll, refresh, setNotice } from "./state";
+import { documentState, fail, pauseAll, refresh } from "./state";
+import { warnUser } from "./toast";
+import { logError } from "./transport";
 import { inform } from "./toast";
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
@@ -19,11 +21,12 @@ export async function save(saveAs = false): Promise<boolean> {
     await flushView();
     const { done } = await api.save(saveAs);
     await refresh();
-    // --- layout-ux --- Kvittering: filnavnet øverst er lett å overse.
+    // Kvittering: filnavnet øverst er lett å overse.
     if (done) inform(t("filemenu.saved", { name: documentState().name ?? "" }));
     return done;
   } catch (reason) {
-    setNotice(t("save.failed", { reason: String(reason) }));
+    logError(reason);
+    warnUser(t("save.failed", { reason: String(reason) }));
     return false;
   }
 }
@@ -31,7 +34,7 @@ export async function save(saveAs = false): Promise<boolean> {
 /** Kjør `action` nå, eller etter spørsmålet hvis noe ville gått tapt. */
 export function replacing(action: () => Promise<unknown>) {
   const run = async () => {
-    // --- flyt --- Hvor markøren stod, før arbeidsflaten eventuelt bygges på nytt.
+    // Hvor markøren stod, før arbeidsflaten eventuelt bygges på nytt.
     const working = document.activeElement?.closest(".content") != null;
     pauseAll();
     holdView();
@@ -39,18 +42,17 @@ export function replacing(action: () => Promise<unknown>) {
       await action();
       setTool("move");
     } catch (reason) {
-      setNotice(t("open.failed", { reason: String(reason) }));
+      logError(reason);
+    warnUser(t("open.failed", { reason: String(reason) }));
     }
     await loadView();
     await refresh();
-    // --- flyt ---
     if (working && document.activeElement === document.body) {
       document.querySelector<HTMLElement>(".content :is(input[data-complete], .sheet-editor, canvas)")?.focus();
     }
-    // --- filer ---
     await showAppNotices();
   };
-  // --- flyt --- Det halvskrevne sendes først, så spørsmålet om lagring gjelder det også.
+  // Det halvskrevne sendes først, så spørsmålet om lagring gjelder det også.
   void flushEdits()
     .then(refresh)
     .then(async () => {

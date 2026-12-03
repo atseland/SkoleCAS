@@ -89,7 +89,7 @@ export default function PerspectiveMenu() {
           <input
             type="checkbox"
             checked={everywhere()}
-            // --- skall --- appens perspektiver er skjult under eksamen.
+            // Appens perspektiver er skjult under eksamen.
             disabled={examActive()}
             onChange={(e) => setEverywhere(e.currentTarget.checked)}
           />

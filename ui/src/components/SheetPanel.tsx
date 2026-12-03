@@ -3,12 +3,19 @@
 // Ett inntastingsfelt ligger over den aktive cellen. Det har fokus hele tiden, er usynlig til man
 // begynner å skrive, og tar imot taster og utklippstavle.
 import type { EngineError } from "../api";
-import { createEffect, createMemo, createSignal, Index, on, onCleanup, onMount, Show } from "solid-js";
-// --- flyt ---
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  Index,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+} from "solid-js";
 import { documentEpoch, onNewDocument } from "../documentScope";
 import { flowApi } from "../flow";
-// --- /flyt ---
-import { allowPaste, copiedInside } from "../exam";
 import { t } from "../i18n";
 import {
   bounds,
@@ -16,7 +23,6 @@ import {
   COLS,
   columnName,
   edit,
-  inOrder,
   parseSelection,
   rangeName,
   ROWS,
@@ -42,6 +48,8 @@ import { change, fail, redo, revision, undo } from "../state";
 import "../styles/sheet.css";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import SheetStatsDialog from "./SheetStatsDialog";
+import { newest } from "../queue";
+import { sheetClipboard } from "./sheetClipboard";
 
 const ROW_H = 24;
 const WIDTH = 88;
@@ -49,8 +57,6 @@ const MIN_WIDTH = 32;
 /** Utsnittet hentes i blokker, så små rullinger ikke gir nye forespørsler. */
 const ROW_BLOCK = 20;
 const COL_BLOCK = 4;
-/** Største merking som hentes på forhånd til utklippstavlen. */
-const PREFETCH = 20_000;
 /** Etter disse tegnene i en formel setter et klikk inn en cellereferanse. */
 const WANTS_REFERENCE = /[=+\-*/^(;,<>:]\s*$/;
 
@@ -66,7 +72,6 @@ type Drag =
   | { type: "fill" };
 
 const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
-const normalize = (text: string) => text.replace(/\r\n?/g, "\n").replace(/\n$/, "");
 
 export default function SheetPanel() {
   let body!: HTMLDivElement;
@@ -82,7 +87,7 @@ export default function SheetPanel() {
   const [menu, setMenu] = createSignal<{ x: number; y: number }>();
   const [address, setAddress] = createSignal<string>();
   let drag: Drag | undefined;
-  // --- flyt --- Det halvskrevne hører til dokumentet; byttes det ut, skal det ikke skrives dit.
+  // Det halvskrevne hører til dokumentet; byttes det ut, skal det ikke skrives dit.
   onCleanup(onNewDocument(() => setEditing(undefined)));
 
   // ---- Mål -----------------------------------------------------------------------------------
@@ -133,25 +138,45 @@ export default function SheetPanel() {
   const rowList = createMemo(() => range(window_()[0], window_()[1]));
   const colList = createMemo(() => range(window_()[2], window_()[3]));
 
-  let requested = 0;
+  /** Utsnittet [`view`] gjelder; det ligger etter [`window_`] rett etter rulling. */
+  const [loaded, setLoaded] = createSignal<number[]>();
+  const ask = newest();
   createEffect(() => {
-    const [row, rows, col, cols] = window_();
+    const asked = window_();
+    const [row, rows, col, cols] = asked;
     revision();
-    const sequence = ++requested;
+    const current = ask();
     sheetApi
       .view(row, rows, col, cols)
-      .then((next) => sequence === requested && setView(next))
+      .then((next) => {
+        if (!current()) return;
+        batch(() => {
+          setView(next);
+          setLoaded(asked);
+        });
+      })
       .catch(fail);
   });
 
   const cells = createMemo(() => new Map(view().cells.map((c) => [c.row * COLS + c.col, c])));
   const cellAt = (p: Pos): CellDto | undefined => cells().get(p.row * COLS + p.col);
 
-  // Den aktive cellen kan være rullet ut av utsnittet, så råteksten hentes for seg.
+  // Råteksten i den aktive cellen: fra utsnittet, eller hentet for seg når den er rullet ut av det.
   const [known, setKnown] = createSignal({ name: "", input: "" });
+  const within = (area: number[] | undefined, { col, row }: Pos) => {
+    if (!area) return false;
+    const [first, rows, left, cols] = area;
+    return row >= first && row < first + rows && col >= left && col < left + cols;
+  };
+  createEffect(() => {
+    const active = selection().active;
+    if (!within(loaded(), active)) return;
+    setKnown({ name: cellName(active), input: cellAt(active)?.input ?? "" });
+  });
   createEffect(() => {
     const { col, row } = selection().active;
     const name = cellName({ col, row });
+    if (within(window_(), { col, row })) return;
     revision();
     sheetApi
       .view(row, 1, col, 1)
@@ -244,74 +269,7 @@ export default function SheetPanel() {
     if (sink.value !== value) sink.value = value;
   });
 
-  // ---- Utklippstavlen ------------------------------------------------------------------------
-
-  let prefetched: { range: string; values: string; inputs: string } | undefined;
-  createEffect(() => {
-    const range = rangeName(selection());
-    const b = area();
-    revision();
-    prefetched = undefined;
-    if ((b.right - b.left + 1) * (b.bottom - b.top + 1) > PREFETCH) return;
-    void settled().then(() =>
-      Promise.all([sheetApi.copy(range, false), sheetApi.copy(range, true)])
-        .then(([values, inputs]) => {
-          if (range === rangeName(selection())) prefetched = { range, values, inputs };
-        })
-        .catch(fail),
-    );
-  });
-
-  // --- flyt --- Rust tar et øyeblikksbilde av cellene når de kopieres, og innlimingen går fra det.
-  function copy(cut: boolean, data?: DataTransfer | null) {
-    const range = rangeName(selection());
-    // Bildet tas i køen foran tømmingen, så en klipping får med innholdet.
-    const take = () => inOrder(() => flowApi.sheetClip(range, cut));
-    const clear = () => cut && void edit(() => sheetApi.clear(range));
-    if (data && prefetched?.range === range) {
-      data.setData("text/plain", cut ? prefetched.inputs : prefetched.values);
-      void take().catch(fail);
-      clear();
-      return;
-    }
-    void take().then(async (text) => {
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        setSheetProblem(t("sheet.clipboard"));
-        return;
-      }
-      copiedInside(text);
-      clear();
-    }, fail);
-  }
-
-  function paste(text: string) {
-    if (!text) return;
-    const s = selection();
-    const b = bounds(s);
-    const lines = normalize(text).split("\n");
-    const width = Math.max(...lines.map((l) => l.split("\t").length));
-    const destination = rangeName(s);
-    const from = { col: b.left, row: b.top };
-    const to = moved(from, width - 1, lines.length - 1);
-    // --- flyt --- Rust limer fra øyeblikksbildet når teksten er den som ble kopiert her.
-    void edit(
-      () => flowApi.sheetPasteClip(destination, text),
-      rangeName({ active: from, end: to }),
-    );
-    setSelection({
-      active: from,
-      end: { col: Math.max(to.col, b.right), row: Math.max(to.row, b.bottom) },
-    });
-  }
-
-  const pasteFromClipboard = () =>
-    navigator.clipboard.readText().then(
-      // Utklippstavlen leses direkte her, så eksamenssperren må spørres.
-      (text) => void (allowPaste(text) && paste(text)),
-      () => setSheetProblem(t("sheet.clipboard")),
-    );
+  const { copy, paste, pasteFromClipboard } = sheetClipboard(moved);
 
   // ---- Kommandoer ----------------------------------------------------------------------------
 
@@ -339,7 +297,7 @@ export default function SheetPanel() {
     if (born === documentEpoch()) setStatsRequest(request);
   }
 
-  // --- flyt --- To tallkolonner er x og y, ikke ett datasett.
+  // To tallkolonner er x og y, ikke ett datasett.
   async function suggested(range: string, width: number, mode: "one" | "two"): Promise<StatsRequest> {
     if (mode === "two" || width < 2) return { range, mode };
     try {
@@ -702,7 +660,6 @@ export default function SheetPanel() {
         <input
           ref={bar}
           type="text"
-          // --- help ---
           data-complete="sheet"
           role="combobox"
           aria-autocomplete="list"
@@ -779,7 +736,7 @@ export default function SheetPanel() {
               {(row) => (
                 <div
                   class="sheet-head"
-                  // --- a11y --- Radnummeret leses fra radens egen overskrift.
+                  // Radnummeret leses fra radens egen overskrift.
                   aria-hidden="true"
                   classList={{ selected: row() >= area().top && row() <= area().bottom }}
                   style={{ top: `${row() * ROW_H}px` }}
@@ -872,7 +829,7 @@ export default function SheetPanel() {
               <span class="sheet-fill" aria-hidden="true" onPointerDown={startFill} />
             </div>
             <Show when={fillTo()}>{(target) => <div class="sheet-preview" style={box(target())} />}</Show>
-            {/* --- a11y --- Redigeringsfeltet er den aktive cellen i rutenettet. */}
+            {/* Redigeringsfeltet er den aktive cellen i rutenettet. */}
             <div role="row">
               <div role="gridcell">
             <input

@@ -75,7 +75,6 @@ const GREEK: KeyDef[][] = [
 
 const TABS = ["123", "f(x)", "ABC", "αβγ"] as const;
 
-// --- a11y ---
 /** Tegnet på en tast, med et navn skjermleseren leser i stedet når tasten har et. */
 export function KeyFace(props: { label: string; name?: Key }) {
   return (

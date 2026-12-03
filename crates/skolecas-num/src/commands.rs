@@ -11,10 +11,6 @@ use crate::{
 
 use skolecas_expr::commands::{self, Distribution as Family, Op, Owner};
 
-fn is_discrete(family: Family) -> bool {
-    matches!(family, Family::Binomial | Family::Hypergeometric | Family::Poisson)
-}
-
 /// En fordelingskommando.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DistributionCommand {
@@ -116,7 +112,7 @@ impl DistributionCommand {
         let cumulative = match rest.get(1) {
             Some(flag) if flag.is_nan() => return None,
             Some(flag) => *flag != 0.0,
-            None => !is_discrete(self.family),
+            None => !self.family.discrete(),
         };
         let inverse = self.inverse;
         // `Hypergeometric::cdf` summerer ledd for ledd; store populasjoner tar for lang tid.

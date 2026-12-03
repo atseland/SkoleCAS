@@ -1,4 +1,3 @@
-// --- help ---
 // Autoforslag og parameterhint for alle felt merket `data-complete`. Én lytter for hele appen, så
 // panelene bare trenger merket. Forslagene kommer fra motoren; her vises de og velges de.
 //
@@ -10,6 +9,7 @@ import { language, t } from "../i18n";
 import { fail } from "../state";
 import "../styles/help.css";
 import { track } from "../transport";
+import { newest } from "../queue";
 
 /** Så lenge det skrives uten opphold hentes ingenting; Enter rett etter siste tegn sender inn. */
 const PAUSE_MS = 90;
@@ -50,14 +50,15 @@ const [scrolled, setScrolled] = createSignal(0);
 const pending = new WeakMap<HTMLInputElement, Set<string>>();
 
 let timer: number | undefined;
-let sequence = 0;
-// --- e2e --- Den utsatte hentingen regnes som underveis.
+/** Hver ny forespørsel, og alt som lukker lista, gjør svaret underveis foreldet. */
+const ask = newest();
+// Den utsatte hentingen regnes som underveis.
 let delayed: (() => void) | undefined;
 
 function forget() {
   window.clearTimeout(timer);
   delayed?.();
-  sequence++;
+  ask();
 }
 
 function close() {
@@ -77,7 +78,7 @@ function schedule(input: HTMLInputElement, reason: Reason) {
 }
 
 async function request(input: HTMLInputElement, reason: Reason) {
-  const mine = ++sequence;
+  const current = ask();
   const value = input.value;
   const caret = input.selectionStart ?? value.length;
   try {
@@ -88,7 +89,7 @@ async function request(input: HTMLInputElement, reason: Reason) {
       force: reason === "ask",
     });
     // Svaret gjelder bare teksten det ble spurt om.
-    if (mine !== sequence || document.activeElement !== input || input.value !== value) return;
+    if (!current() || document.activeElement !== input || input.value !== value) return;
     const listed = reason !== "hint" && completion.suggestions.length > 0;
     setActive(0);
     setPopup(listed ? { input, value, caret, completion } : undefined);
@@ -339,7 +340,7 @@ export default function CompletionLayer() {
     <>
       <div
         class="completion"
-        // --- a11y --- Et landemerke mens forslagene eller hjelpen er framme.
+        // Et landemerke mens forslagene eller hjelpen er framme.
         role="region"
         aria-label={t("a11y.completion")}
         style={css()}

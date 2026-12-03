@@ -64,12 +64,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.getByRole("menuitem", { name: item, exact: true }).click();
     await t.idle();
   };
-  const drawn = async () => {
-    const viewport = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
-    return (await t.rpc("draw_list", { view: "graphics", viewport })).items;
-  };
   const points = async (id) =>
-    (await drawn()).filter((i) => i.type === "point" && i.object === id).map((i) => i.pos);
+    (await t.drawList()).filter((i) => i.type === "point" && i.object === id).map((i) => i.pos);
 
   it("skriver, regner ut og fyller formler med relative referanser", async () => {
     await open();
@@ -210,7 +206,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     const objects = await t.objects();
     assert.deepEqual(objects.map((o) => o.kind), ["list", "function"]);
     assert.equal((await points(objects[0].id)).length, 4);
-    assert.ok((await drawn()).some((i) => i.type === "polyline" && i.object === objects[1].id));
+    assert.ok((await t.drawList()).some((i) => i.type === "polyline" && i.object === objects[1].id));
     await t.page.getByRole("button", { name: "Angre" }).click();
     await t.until(async () => (await t.objects()).length === 0, "ett angresteg");
   });

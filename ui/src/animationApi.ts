@@ -1,36 +1,8 @@
-// --- animation export --- Speiler crates/skolecas-api/src/animate.rs.
-import type { ObjectKind, ViewId, Viewport } from "./api";
+// Kommandoene for animasjonseksport (crates/skolecas-api/src/animate.rs).
+import type { Viewport } from "./api";
 import { call } from "./transport";
-
-export interface Animatable {
-  id: number;
-  name: string;
-  kind: ObjectKind;
-  from: number;
-  to: number;
-  /** Verdien er en vinkel i radianer. */
-  angle: boolean;
-  /** Navnet på objektet som flyttes. */
-  driver: string;
-}
-
-export interface AnimationRequest {
-  view: ViewId;
-  viewport: Viewport;
-  object: number;
-  from: number;
-  to: number;
-  frames: number;
-  fps: number;
-  width: number;
-  height: number;
-  format: "gif" | "frames";
-}
-
-export interface Progress {
-  done: number;
-  total: number;
-}
+import type { Animatable, AnimationRequest, Progress } from "./generated/dto";
+export type { Animatable, AnimationRequest, Progress };
 
 export const animationApi = {
   objects: (viewport: Viewport) => call<Animatable[]>("anim_objects", { viewport }),

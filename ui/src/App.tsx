@@ -1,33 +1,21 @@
 import { createEffect, on, onCleanup, onMount, Show } from "solid-js";
-// --- a11y ---
 import A11yAnnouncer from "./components/A11yAnnouncer";
 import "./styles/a11y.css";
-// --- /a11y ---
 import { api } from "./api";
-// --- filer ---
 import { showAppNotices } from "./appdata";
 import CloseDialog from "./components/CloseDialog";
-// --- settings/export/exam ---
 import ExamBanner from "./components/ExamBanner";
 import SettingsDialogs from "./components/SettingsDialogs";
 import { examActive, offerPendingLog, refreshExam, watchExam } from "./exam";
 import { startPreferences } from "./prefs";
 import "./styles/settings.css";
-// --- /settings/export/exam ---
-// --- help ---
 import CommandHelpDialog from "./components/CommandHelpDialog";
 import CompletionLayer from "./components/CompletionLayer";
-// --- /help ---
-// --- ytelse ---
 import "./styles/ytelse.css";
-// --- /ytelse ---
-// --- dynamics ---
 import "./styles/dynamics.css";
-// --- custom tools ---
 import AnimationExport from "./components/AnimationExportDialog";
 import CustomToolDialogs from "./components/CustomToolDialogs";
 import "./styles/custom-tools.css";
-// --- /custom tools ---
 import Header from "./components/Header";
 import MathKeyboard from "./components/MathKeyboard";
 import RecoveryDialog from "./components/RecoveryDialog";
@@ -35,9 +23,7 @@ import Sidebar from "./components/Sidebar";
 import Toasts from "./components/Toasts";
 import ToolValueDialog from "./components/ToolValueDialog";
 import Workspace from "./components/Workspace";
-// --- flyt ---
 import { documentEpoch } from "./documentScope";
-// --- /flyt ---
 import { fileCommand } from "./files";
 import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
@@ -46,7 +32,7 @@ import { documentState, fail, redo, refresh, undo } from "./state";
 import { applyTheme } from "./theme";
 import { cancel } from "./tools";
 import { inApp, onHost } from "./transport";
-// --- layout-ux --- Sist, så reglene går foran de tidligere.
+// Sist, så reglene går foran de tidligere.
 import "./styles/layout-ux.css";
 
 /** Inndata uten tekst å angre; alle andre felt har sin egen angring. */
@@ -121,12 +107,9 @@ export default function App() {
       window.removeEventListener("keydown", shortcuts);
     });
     void refresh();
-    // --- filer ---
     void showAppNotices();
-    // --- settings/export/exam ---
     onCleanup(watchExam());
     void refreshExam().then(() => (void offerPendingLog(), startPreferences()));
-    // --- /settings/export/exam ---
   });
 
   return (
@@ -135,10 +118,10 @@ export default function App() {
       <Header />
       <div class="body">
         <Sidebar />
-        {/* --- layout-ux --- Ligger over arbeidsflaten, så ingenting flytter seg. */}
+        {/* Ligger over arbeidsflaten, så ingenting flytter seg. */}
         <Toasts />
         <div class="content">
-          {/* --- flyt --- Et nytt dokument får en ny arbeidsflate. */}
+          {/* Et nytt dokument får en ny arbeidsflate. */}
           <Show when={documentEpoch()} keyed>
             {(_) => <Workspace />}
           </Show>
@@ -151,15 +134,10 @@ export default function App() {
       <CloseDialog />
       <RecoveryDialog />
       <SettingsDialogs />
-      {/* --- custom tools --- */}
       <CustomToolDialogs />
-      {/* --- animation export --- */}
       <AnimationExport />
-      {/* --- help --- */}
       <CompletionLayer />
       <CommandHelpDialog />
-      {/* --- /help --- */}
-      {/* --- a11y --- */}
       <A11yAnnouncer />
     </div>
   );

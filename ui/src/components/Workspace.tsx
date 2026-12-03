@@ -3,30 +3,23 @@ import { For, lazy, Match, Show, Switch } from "solid-js";
 import { t } from "../i18n";
 import { panels, setWeights, weight, type PanelId } from "../layout";
 import AlgebraPanel from "./AlgebraPanel";
-// --- vinkler ---
 import AngleBadge from "./AngleBadge";
-// --- /vinkler ---
 import CalculatorPanel from "./CalculatorPanel";
 import CasPanel from "./CasPanel";
 import GraphicsView from "./GraphicsView";
-// --- probability ---
 import ProbabilityPanel from "./ProbabilityPanel";
-// --- /probability ---
-// --- dynamics ---
 import ProtocolPanel from "./ProtocolPanel";
-// --- sheet ---
 import SheetPanel from "./SheetPanel";
 import TablePanel from "./TablePanel";
 import ToolsPanel from "./ToolsPanel";
 
-// --- 3d --- three.js lastes først når 3D-panelet vises.
+// three.js lastes først når 3D-panelet vises.
 const SpaceView = lazy(() => import("./SpaceView"));
 
 /** Smaleste panel, i piksler. */
 const MIN_WIDTH = 240;
 const KEY_STEP = 24;
 
-// --- vinkler ---
 /** Paneler der det regnes med vinkler. Kalkulatoren har egne knapper for enheten. */
 const ANGLED: PanelId[] = ["algebra", "cas", "sheet", "table"];
 
@@ -36,7 +29,6 @@ function badged(panel: PanelId) {
   if (panels().some((p) => ANGLED.includes(p))) return false;
   return panel === panels().find((p) => p.startsWith("graphics"));
 }
-// --- /vinkler ---
 
 function Content(props: { panel: PanelId }) {
   return (
@@ -47,11 +39,9 @@ function Content(props: { panel: PanelId }) {
       <Match when={props.panel === "tools"}>
         <ToolsPanel />
       </Match>
-      {/* --- probability --- */}
       <Match when={props.panel === "probability"}>
         <ProbabilityPanel />
       </Match>
-      {/* --- /probability --- */}
       <Match when={props.panel === "cas"}>
         <CasPanel />
       </Match>
@@ -64,18 +54,15 @@ function Content(props: { panel: PanelId }) {
       <Match when={props.panel === "graphics2"}>
         <GraphicsView view="graphics2" />
       </Match>
-      {/* --- dynamics --- */}
       <Match when={props.panel === "protocol"}>
         <ProtocolPanel />
       </Match>
-      {/* --- sheet --- */}
       <Match when={props.panel === "sheet"}>
         <SheetPanel />
       </Match>
       <Match when={props.panel === "table"}>
         <TablePanel />
       </Match>
-      {/* --- 3d --- */}
       <Match when={props.panel === "graphics3d"}>
         <SpaceView />
       </Match>
@@ -148,7 +135,6 @@ export default function Workspace() {
                 aria-label={t(`panel.${panel}`)}
               >
                 <h2>{t(`panel.${panel}`)}</h2>
-                {/* --- vinkler --- */}
                 <Show when={badged(panel)}>
                   <AngleBadge />
                 </Show>

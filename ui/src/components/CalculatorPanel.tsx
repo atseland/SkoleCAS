@@ -59,7 +59,7 @@ export default function CalculatorPanel() {
     try {
       const answers = history().map((e) => e.answer.exact.text);
       const result = await api.calculate(source, answers);
-      // --- flyt --- Er det skrevet videre mens svaret ventet, beholdes det nye.
+      // Er det skrevet videre mens svaret ventet, beholdes det nye.
       if (result.status === "error") {
         if (input() === source) setError({ ...result, source });
       } else {
@@ -68,7 +68,6 @@ export default function CalculatorPanel() {
         if (input() === source) setInput("");
         back = 0;
         log.scrollTop = log.scrollHeight;
-        // --- a11y ---
         const said = lines(result.answer).map(
           async (line) => `${t(SIGNS[line.sign].lead)} ${await speak(line.value.text)}`,
         );
@@ -114,7 +113,6 @@ export default function CalculatorPanel() {
     setError(undefined);
   }
 
-  // --- flyt ---
   function clearHistory() {
     const kept = history();
     setHistory([]);
@@ -213,7 +211,7 @@ export default function CalculatorPanel() {
           )}
         </For>
       </div>
-      {/* --- flyt --- Rett over feltet, som i algebrafeltet. */}
+      {/* Rett over feltet, som i algebrafeltet. */}
       <Show when={error()}>{(e) => <InputError error={e()} id="calc-error" />}</Show>
       <form
         class="input-row"
@@ -224,7 +222,6 @@ export default function CalculatorPanel() {
       >
         <input
           ref={field}
-          // --- help ---
           data-complete="calculator"
           role="combobox"
           aria-autocomplete="list"

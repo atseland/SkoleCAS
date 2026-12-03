@@ -2,33 +2,12 @@
 // (crates/skolecas-api/examples/e2e_server.rs).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { FILE_COMMANDS, type Command } from "./generated/contract";
 import { t } from "./i18n";
+import { serial } from "./queue";
 
 export const inApp = "__TAURI_INTERNALS__" in window;
 
-/** Kommandoer som kan vise en filvelger. */
-const FILE_COMMANDS = [
-  // --- animation export ---
-  "anim_save",
-  // --- custom tools ---
-  "customtool_export",
-  "customtool_import",
-  "save",
-  "open",
-  // --- settings/export/exam ---
-  "export_svg",
-  "export_png",
-  "export_markdown",
-  "export_csv",
-  "exam_save_log",
-  // --- dynamics ---
-  "export_protocol",
-  // --- sheet ---
-  "sheet_import_csv",
-  "sheet_export_csv",
-];
-
-// --- e2e ---
 // Grunnlaget for `window.__skolecasIdle()`, som nettlesertestene venter på: antall kall og
 // utsatte sendinger som er underveis, og hvor mange som noen gang er startet.
 let busy = 0;
@@ -62,10 +41,8 @@ if (!inApp) {
 
 /** Appen utfører kommandoene i den rekkefølgen de sendes. Testserveren tar hver forbindelse for
  * seg, så her sendes neste kommando først når den forrige er besvart. */
-let previous: Promise<unknown> = Promise.resolve();
-// --- /e2e ---
+const posts = serial();
 
-// --- skall ---
 /** Motorens svar på en kommando som fikk panic (crates/skolecas-api/src/guard.rs). */
 const ENGINE_PANIC = "enginePanic";
 
@@ -88,7 +65,6 @@ function engineError(error: unknown): unknown {
 
 const reported = <T>(reply: Promise<T>) =>
   reply.catch((error: unknown) => Promise.reject(engineError(error)));
-// --- /skall ---
 
 async function send<T>(body: string): Promise<T> {
   const response = await fetch("/rpc", {
@@ -102,16 +78,16 @@ async function send<T>(body: string): Promise<T> {
   return reply.ok as T;
 }
 
-function post<T>(command: string, args: object): Promise<T> {
+function post<T>(command: Command, args: object): Promise<T> {
   // Argumentene leses nå, ikke når køen kommer til dem.
   const body = JSON.stringify({ command, args });
   const done = track();
-  const reply = previous.then(() => send<T>(body));
-  previous = reply.catch(() => undefined).then(done);
+  const reply = posts(() => send<T>(body));
+  void reply.then(done, done);
   return reply;
 }
 
-export function call<T>(command: string, args: object = {}): Promise<T> {
+export function call<T>(command: Command, args: object = {}): Promise<T> {
   if (!inApp) return post<T>(command, args);
   if (command === "close_window")
     return reported(invoke<T>(command, args as Record<string, unknown>));
@@ -124,7 +100,6 @@ export function call<T>(command: string, args: object = {}): Promise<T> {
   });
 }
 
-// --- flyt ---
 let hostFailed = (reason: unknown) => console.error(reason);
 /** `handler` kalles hvis grensesnittet ikke får abonnert på en hendelse fra skallet. */
 export const onHostFailure = (handler: (reason: unknown) => void) => void (hostFailed = handler);
@@ -141,7 +116,13 @@ export function onHost<T>(event: "close-requested" | "menu", handler: (payload: 
   return () => void stop.then((unlisten) => unlisten?.());
 }
 
-// --- settings/export/exam ---
+/** Skriv en feil til skallets logg (stderr). I nettleseren finnes ingen. */
+export function logError(reason: unknown) {
+  if (!inApp) return;
+  const text = reason instanceof Error ? `${reason.message}\n${reason.stack ?? ""}` : String(reason);
+  void invoke("log_frontend_error", { text }).catch(() => undefined);
+}
+
 /** Skaler hele grensesnittet. */
 export function setZoom(factor: number) {
   if (inApp) void invoke("set_zoom", { factor }).catch(() => undefined);
@@ -151,4 +132,3 @@ export function setZoom(factor: number) {
 /** Vis systemets utskriftsdialog. */
 export const printPage = (): Promise<void> =>
   inApp ? invoke<void>("print_page") : Promise.resolve(window.print());
-// --- /settings/export/exam ---

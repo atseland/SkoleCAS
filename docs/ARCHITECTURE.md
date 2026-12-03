@@ -354,3 +354,24 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   `radians` viser også vinklene i radianer; `degrees` regner i grader. Den symbolske motoren
   regner alltid i radianer, og oversettingen ligger bare i `skolecas_geo::angles`
   (`radian_form` inn, `read_back` og `decimal` ut).
+
+## Grensesnittets tilstand og kontrakten mot Rust
+
+- **Modultilstand som hører til ett dokument** (utkast, merking, åpne dialoger, valg som ikke
+  lagres i Rust) **skal melde seg med `onNewDocument`** (`ui/src/documentScope.ts`), som nullstiller
+  den når et annet dokument tar over. Holder modulen endringer i kø, melder den seg også med
+  `onPendingEdits`, så de sendes før dokumentet byttes. Tilstand i en komponent trenger ingenting:
+  arbeidsflaten bygges opp på nytt.
+- **Kontrakten genereres.** `ui/src/generated/` skrives fra Rust og redigeres aldri for hånd. En ny
+  rpc-kommando føres i `skolecas_api::contract` (`READ_COMMANDS` eller `WRITE_COMMANDS`, eventuelt
+  `SUPERSEDABLE_COMMANDS`/`SHELL_COMMANDS`), og lesekommandoer får eksempelargumenter i
+  `tests/contract/commands.rs`. En ny DTO føres i `TYPES` i `tests/contract/main.rs`. Skriv filene
+  med `UPDATE_TS=1 cargo test -p skolecas-api --test contract`; testen feiler ved drift.
+- **Én henting per endring.** `ui_snapshot` gir objektene, dokumenttilstanden og listene som er
+  endret (CAS-rader, egne verktøy). Tilstand som alle paneler trenger, legges der framfor som en ny
+  henting per revisjon.
+- **Bevegelse.** Verdier som dras sendes med `dragSender` og avsluttes med `release` (`state.ts`).
+  Henting som ikke trenger å følge hvert bilde (forslag, opplesning, utklipp) abonnerer på
+  `calmRevision`, ikke `revision`. `e2e/ytelse.test.mjs` fester hvilke kall et dragsteg gir.
+- **Rekkefølge mot motoren:** bruk `serial`, `coalescing` eller `newest` fra `ui/src/queue.ts`.
+- **Valg som huskes i nettleseren** står i `ui/src/choices.ts`.

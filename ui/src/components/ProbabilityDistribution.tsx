@@ -1,7 +1,7 @@
 // Fordeling, parametre og intervall til venstre; graf eller tabell til høyre.
 import { createEffect, createMemo, createSignal, createUniqueId, For, Index, Show } from "solid-js";
-// --- flyt ---
 import { documentEpoch } from "../documentScope";
+import { newest, serial } from "../queue";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import {
@@ -16,6 +16,7 @@ import {
   setView,
   view,
   type Computed,
+  type BoundKey,
   type Distribution,
   type Mode,
   type Parameter,
@@ -33,13 +34,8 @@ const MODE_LABEL: Record<Mode, string> = {
 };
 
 /** Grensene modusen bruker. */
-const used = (mode: Mode): ("a" | "b")[] =>
+const used = (mode: Mode): BoundKey[] =>
   mode === "left" ? ["b"] : mode === "right" ? ["a"] : ["a", "b"];
-
-const numeric = (text: string) => {
-  const value = Number(text.trim());
-  return text.trim() !== "" && Number.isFinite(value) ? value : undefined;
-};
 
 export default function ProbabilityDistribution() {
   const s = () => settings() as Settings;
@@ -49,18 +45,18 @@ export default function ProbabilityDistribution() {
   const [inexact, setInexact] = createSignal(false);
   const ids = { error: createUniqueId(), solve: createUniqueId(), result: createUniqueId() };
   let target: HTMLInputElement | undefined;
-  let latest = 0;
+  const ask = newest();
 
   createEffect(() => {
     const current = s();
     revision();
-    const own = ++latest;
-    probabilityApi.compute(current).then((reply) => own === latest && setComputed(reply), fail);
+    const valid = ask();
+    probabilityApi.compute(current).then((reply) => valid() && setComputed(reply), fail);
   });
 
   const result = () => computed()?.result ?? undefined;
   const error = () => computed()?.error ?? undefined;
-  // --- flyt --- Mens en verdi er ugyldig, står grafen og grensene fra sist alt var gyldig.
+  // Mens en verdi er ugyldig, står grafen og grensene fra sist alt var gyldig.
   const lastValid = createMemo<Computed | undefined>((last) => {
     const now = computed();
     if (!now || now.result) return now;
@@ -93,7 +89,7 @@ export default function ProbabilityDistribution() {
     const born = documentEpoch();
     try {
       const reply = await probabilityApi.compute(asked, text);
-      // --- flyt --- Innstillingene kan være endret mens det ble regnet.
+      // Innstillingene kan være endret mens det ble regnet.
       if (born !== documentEpoch()) return;
       const now = s();
       // Er grensene skrevet om, gjelder det brukeren skrev sist.
@@ -117,25 +113,22 @@ export default function ProbabilityDistribution() {
 
   const boundText = (key: "a" | "b") => s()[key] || drawn()?.[key].text || "";
 
-  /** Flytt en grense ett steg. */
-  function nudge(key: "a" | "b", direction: number) {
-    const outcome = drawn();
-    if (!outcome) return;
-    const from = numeric(s()[key]) ?? outcome[key].value;
-    if (from === null || from === undefined) return;
-    const step = outcome[key].step;
-    const decimals = Math.max(0, Math.ceil(-Math.log10(step)) + 2);
-    let value = Number((from + direction * step).toFixed(Math.min(12, decimals)));
-    if (s().mode === "between") {
-      const other = key === "a" ? "b" : "a";
-      const limit = numeric(s()[other]) ?? outcome[other].value;
-      if (limit !== null && limit !== undefined) {
-        value = key === "a" ? Math.min(value, limit) : Math.max(value, limit);
-      }
-    }
-    // Den andre grensen skrives også ned, så den ikke følger standardverdien.
-    const both = Object.fromEntries(used(s().mode).map((k) => [k, boundText(k)]));
-    change({ ...s(), ...both, [key]: String(value) });
+  /** Stegene tas ett om gangen, så tette tastetrykk bygger på hverandre. */
+  const nudges = serial();
+
+  /** Flytt en grense ett steg; motoren regner steget, avrundingen og klemmingen. */
+  function nudge(key: BoundKey, up: boolean) {
+    const born = documentEpoch();
+    void nudges(async () => {
+      if (born !== documentEpoch()) return;
+      const asked = s();
+      const next = await probabilityApi.nudge(asked, key, up);
+      const now = s();
+      // Har brukeren endret noe mens det ble regnet, gjelder det brukeren gjorde.
+      if (!next || born !== documentEpoch() || basis(now) !== basis(asked)) return;
+      if (now.a !== asked.a || now.b !== asked.b) return;
+      change({ ...now, a: next.a, b: next.b });
+    }).catch(fail);
   }
 
   const parameterText = (p: Parameter) => s().params[s().distribution]?.[p.key] ?? p.text;
@@ -149,22 +142,8 @@ export default function ProbabilityDistribution() {
   const probabilityText = createMemo(() => result()?.probabilityText ?? "");
 
   /** Kommandoen som gir samme verdi i algebrafeltet, når intervallet har en. */
-  const command = () => {
-    const outcome = result();
-    const names: Record<Distribution, string> = {
-      binomial: "Binomisk",
-      hypergeometric: "Hypergeometrisk",
-      poisson: "Poisson",
-      normal: "Normal",
-      uniform: "Uniform",
-      exponential: "Eksponential",
-      studentT: "TFordeling",
-      chiSquared: "Kjikvadrat",
-    };
-    if (!outcome || s().mode !== "left" || computed()?.distribution !== s().distribution) return;
-    const args = [...params().map(parameterText), outcome.b.text];
-    return `${names[s().distribution]}(${args.join(", ")}, sann)`;
-  };
+  const command = () =>
+    computed()?.distribution === s().distribution ? (result()?.command ?? undefined) : undefined;
 
   return (
     <div class="probability-layout">
@@ -268,10 +247,9 @@ export default function ProbabilityDistribution() {
                         aria-describedby={describedBy(key)}
                         onChange={(e) => change({ ...s(), [key]: e.currentTarget.value })}
                         onKeyDown={(e) => {
-                          const direction = { ArrowUp: 1, ArrowDown: -1 }[e.key];
-                          if (!direction) return;
+                          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
                           e.preventDefault();
-                          nudge(key, direction);
+                          nudge(key, e.key === "ArrowUp");
                         }}
                       />
                     </label>
@@ -311,7 +289,7 @@ export default function ProbabilityDistribution() {
           <p class="probability-help">{t(`probability.solveHint.${s().mode}`)}</p>
         </fieldset>
 
-        {/* --- flyt --- Feil som ikke hører til et felt her. */}
+        {/* Feil som ikke hører til et felt her. */}
         <Show when={error() && !placed(error()!.field) ? error() : undefined}>
           {(e) => (
             <p id={ids.error} class="error" role="alert">
@@ -440,7 +418,7 @@ export default function ProbabilityDistribution() {
             describedBy={ids.result}
             onMove={(shift, direction) => {
               const keys = used(s().mode);
-              nudge(keys.length === 2 && shift ? "a" : keys[keys.length - 1], direction);
+              nudge(keys.length === 2 && shift ? "a" : keys[keys.length - 1], direction > 0);
             }}
           />
         </Show>

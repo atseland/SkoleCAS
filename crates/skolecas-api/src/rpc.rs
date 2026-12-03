@@ -296,6 +296,7 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         c if crate::conic::handles(c) => crate::conic::rpc(&mut host.session, c, args),
         // --- vector form ---
         c if crate::vector_form::handles(c) => crate::vector_form::rpc(&mut host.session, c, args),
+        "ui_snapshot" => crate::snapshot::rpc(host, args),
         // --- a11y ---
         c if crate::a11y::handles(c) => crate::a11y::rpc(&mut host.session, c, args),
         // --- help ---
@@ -448,6 +449,7 @@ mod routing_tests {
             "space_tool_click",
             "conic_form",
             "vector_form",
+            "ui_snapshot",
             "a11y_speech",
             "help_list",
         ] {
