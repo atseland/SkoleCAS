@@ -661,9 +661,9 @@ export default function SpaceView() {
             <Icon name="minus" />
           </button>
         </div>
-        <Show when={tool() !== "move" && tools().includes(tool())}>
-          <ToolGuide hint={t(`space.hint.${tool()}` as Key)} />
-        </Show>
+        <ToolGuide
+          hint={tool() !== "move" && tools().includes(tool()) ? t(`space.hint.${tool()}` as Key) : undefined}
+        />
         <Show when={failure()}>
           <p class="error overlay" role="alert">
             {failure()}

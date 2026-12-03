@@ -5,7 +5,10 @@ import { t } from "../i18n";
 import { setTool, tool } from "../layout";
 import { pickCount } from "../tools";
 
-export default function ToolGuide(props: { hint: string }) {
+/** Uten `hint` er det ikke noe verktøy å veilede om. */
+export default function ToolGuide(props: { hint: string | undefined }) {
+  const active = () => props.hint !== undefined;
+
   function stop(button: HTMLElement) {
     const canvas = button.closest(".graphics, .space")?.querySelector("canvas");
     setTool("move");
@@ -14,19 +17,24 @@ export default function ToolGuide(props: { hint: string }) {
   }
 
   return (
-    <div class="tool-guide">
+    <div class="tool-guide" classList={{ idle: !active() }}>
+      {/* Området finnes hele tiden, så skjermleseren leser opp verktøyet når det velges. */}
       <div role="status">
-        <p class="tool-guide-name">{t("graphics.activeTool", { tool: toolTitle(tool()) })}</p>
-        <p>{props.hint}</p>
-      </div>
-      <div class="tool-guide-foot">
-        <Show when={pickCount() > 0}>
-          <span class="tool-guide-picked">{t("toolguide.picked", { count: pickCount() })}</span>
+        <Show when={active()}>
+          <p class="tool-guide-name">{t("graphics.activeTool", { tool: toolTitle(tool()) })}</p>
+          <p>{props.hint}</p>
         </Show>
-        <button type="button" onClick={(e) => stop(e.currentTarget)}>
-          {t("toolguide.cancel")}
-        </button>
       </div>
+      <Show when={active()}>
+        <div class="tool-guide-foot">
+          <Show when={pickCount() > 0}>
+            <span class="tool-guide-picked">{t("toolguide.picked", { count: pickCount() })}</span>
+          </Show>
+          <button type="button" onClick={(e) => stop(e.currentTarget)}>
+            {t("toolguide.cancel")}
+          </button>
+        </div>
+      </Show>
     </div>
   );
 }

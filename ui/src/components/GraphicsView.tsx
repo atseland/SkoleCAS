@@ -597,9 +597,7 @@ export default function GraphicsView(props: { view: ViewId }) {
       {/* --- dynamics --- */}
       <TraceControls shown={list().items.some((i) => i.type === "dots" || i.type === "ghost")} />
       {/* --- layout-ux --- */}
-      <Show when={tool() !== "move"}>
-        <ToolGuide hint={toolHint(tool())} />
-      </Show>
+      <ToolGuide hint={tool() === "move" ? undefined : toolHint(tool())} />
       <Show when={coordinates()}>
         <p class="coordinates" aria-label={t("graphics.coordinates")}>
           {coordinates()}

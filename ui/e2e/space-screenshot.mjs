@@ -12,6 +12,8 @@ try {
   await t.reset();
   await t.page.emulateMedia({ colorScheme: process.argv[3] ?? "light" });
   await t.app("3D");
+  // 3D åpner med verktøyene.
+  await t.side("Algebra");
   for (const text of [
     "z = (x^2 - y^2) / 8 - 2",
     "M = (-2, 2, 2)",
@@ -27,8 +29,6 @@ try {
   ]) {
     await t.type(text);
   }
-  const close = t.page.getByRole("button", { name: "Lukk tastaturet" });
-  if (await close.isVisible()) await close.click();
   await t.page.locator('.space[data-quality="fine"][data-meshes="4"]').waitFor();
   await t.page.mouse.move(0, 0);
   await t.page.waitForTimeout(800);

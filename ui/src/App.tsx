@@ -125,6 +125,8 @@ export default function App() {
       <Header />
       <div class="body">
         <Sidebar />
+        {/* --- layout-ux --- Ligger over arbeidsflaten, så ingenting flytter seg. */}
+        <Toasts />
         <div class="content">
           <Workspace />
           <Show when={keyboardOpen()}>
@@ -132,8 +134,6 @@ export default function App() {
           </Show>
         </div>
       </div>
-      {/* --- layout-ux --- Ligger over innholdet, så ingenting flytter seg. */}
-      <Toasts />
       <ToolValueDialog />
       <CloseDialog />
       <RecoveryDialog />

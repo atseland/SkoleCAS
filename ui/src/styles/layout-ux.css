@@ -55,6 +55,13 @@
   pointer-events: none;
 }
 
+/* Uten verktøy står området tomt, klart til å lese opp det neste. */
+.tool-guide.idle {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .tool-guide p {
   margin: 0;
   overflow-wrap: anywhere;
@@ -108,10 +115,15 @@
   }
 }
 
-/* --- meldingene --- Over innholdet, midt under topplinjen. Bare selve meldingene tar klikk. */
+/* --- meldingene --- Over arbeidsflaten, så de verken flytter den eller dekker topplinjen,
+   eksamensbanneret eller perspektivvalgene. Bare selve meldingene tar klikk. */
+.body {
+  position: relative;
+}
+
 .toasts {
-  position: fixed;
-  top: 60px;
+  position: absolute;
+  top: 8px;
   left: 50%;
   z-index: 20;
   display: flex;
@@ -122,9 +134,12 @@
   pointer-events: none;
 }
 
-@media (max-width: 1139px) {
+/* Der hele siden ruller, står de nederst i vinduet. */
+@media (max-width: 760px), (max-height: 480px) {
   .toasts {
-    top: 100px;
+    position: fixed;
+    top: auto;
+    bottom: 8px;
   }
 }
 
@@ -243,6 +258,10 @@
 .row.selected :is(.definition, .result),
 .cas-row.selected output {
   --behind: var(--panel);
+}
+
+.row.marked :is(.definition, .result) {
+  --behind: var(--accent-soft);
 }
 
 /* --- forslagene --- */

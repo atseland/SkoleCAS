@@ -78,7 +78,11 @@ describe("Layout og navigasjon", () => {
     for (const [width, height] of [[800, 600], [1280, 800]]) {
       await size(width, height);
       await t.app("Geometri");
+      // Området for opplesing står klart før verktøyet velges.
+      const region = t.page.locator(".graphics .tool-guide [role=status]");
+      assert.equal(await region.innerText(), "");
       await t.tool("Mangekant");
+      assert.match(await region.innerText(), /Mangekant[^]*Klikk hjørnene/);
       const guide = t.page.locator(".graphics .tool-guide");
       await guide.getByText("Klikk hjørnene og avslutt på det første.").waitFor();
       const [box, field] = [await guide.boundingBox(), await t.page.locator(".graphics").boundingBox()];
@@ -94,7 +98,7 @@ describe("Layout og navigasjon", () => {
     await t.click(2, -1);
     await t.page.locator(".tool-guide").getByText("2 valgt").waitFor();
     await t.press(t.page.locator(".tool-guide").getByRole("button", { name: "Avbryt" }));
-    await t.page.locator(".tool-guide").waitFor({ state: "detached" });
+    await t.page.locator(".tool-guide-foot").waitFor({ state: "detached" });
     await t.page.getByRole("button", { name: "Flytt", exact: true, pressed: true }).waitFor();
   });
 
