@@ -321,7 +321,6 @@ const MUST_REFUSE: &[&str] = &[
     // Ressursvakter.
     "Utvid((x + y + z + w)^100)",
     "Forenkle(((x + y + z)^12 - 1)/((x - y + z)^11 + 2))",
-    "Løs((x + 1)^100 = 2)",
 ];
 
 fn command(text: &str) -> skolecas_cas::Result<Expr> {
@@ -348,6 +347,49 @@ fn regressions() {
             Ok(got) => Err(format!("skulle gitt feilmelding, fikk {}", to_text(&got))),
             Err(_) => Ok(None),
         });
+    }
+    report.finish();
+}
+
+/// Utmultipliserte, dårlig kondisjonerte polynomer: flyttall alene ga helt gale røtter.
+#[test]
+fn ill_conditioned_polynomials() {
+    let mut report = Report::new("dårlig kondisjonerte polynomer");
+    let root = |a: f64, k: u32| a.powf(1.0 / f64::from(k));
+    let cases: [(&str, Vec<f64>); 5] = [
+        ("(x + 1)^14 - 2", vec![-1.0 - root(2.0, 14), root(2.0, 14) - 1.0]),
+        ("(x + 1)^30 - 2", vec![-1.0 - root(2.0, 30), root(2.0, 30) - 1.0]),
+        ("(x + 1)^50 - 3", vec![-1.0 - root(3.0, 50), root(3.0, 50) - 1.0]),
+        ("(x - 10)^9 - 1/1000", vec![10.0 + root(0.001, 9)]),
+        ("(x - 5)^12 - 1/10^9", vec![5.0 - root(1e-9, 12), 5.0 + root(1e-9, 12)]),
+    ];
+    for (inner, want) in cases {
+        for numeric in [false, true] {
+            let want = want.clone();
+            report.run(&format!("utvidet {inner}, numerisk: {numeric}"), move || {
+                let expanded = skolecas_cas::expand(&p(inner)).map_err(|e| e.to_string())?;
+                let equation = Expr::equation(expanded, Expr::int(0));
+                let result = if numeric {
+                    skolecas_cas::nsolve(&equation, &["x".into()])
+                } else {
+                    skolecas_cas::solve(&equation, &["x".into()])
+                };
+                judged(result, |sols| {
+                    let got: Vec<f64> = sols
+                        .iter()
+                        .map(|s| match s {
+                            skolecas_cas::Solution::Values { values, .. } => {
+                                oracle::ev(&values[0].1, &oracle::Vals::default())
+                            }
+                            _ => f64::NAN,
+                        })
+                        .collect();
+                    let ok = got.len() == want.len()
+                        && got.iter().zip(&want).all(|(a, b)| (a - b).abs() <= 1e-10 * b.abs());
+                    if ok { Ok(()) } else { Err(format!("fikk {got:?}, ventet {want:?}")) }
+                })
+            });
+        }
     }
     report.finish();
 }
@@ -417,7 +459,7 @@ fn exactness_and_equality() {
 /// Fiendtlige inndata skal gi svar eller feilmelding, på en liten stakk og uten å henge.
 #[test]
 fn hostile_sizes() {
-    let jobs: [&str; 12] = [
+    let jobs: [&str; 13] = [
         "Forenkle(2^(10^9))",
         "Forenkle(10^10^10)",
         "Forenkle(((2^10000)^10000)^10000)",
@@ -425,6 +467,7 @@ fn hostile_sizes() {
         "Faktoriser(x^100000 - 1)",
         "Faktoriser(10^60 + 1)",
         "Løs(x^100000 = 1)",
+        "Løs((x + 1)^100 = 2)",
         "Løs(x^123456789012 = 2)",
         "Deriver(x^x^x^x, x, 8)",
         "Integral(x^100000 e^x, x)",

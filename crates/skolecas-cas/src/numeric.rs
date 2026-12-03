@@ -1,12 +1,13 @@
 //! Numeriske metoder. All flyttallsevaluering går gjennom [`skolecas_expr::eval_f64`].
 
-use skolecas_expr::{BindVar, EmptyEnv, Expr, Number, eval_f64};
+use skolecas_expr::{EmptyEnv, Env, Expr, Number, eval_f64};
 
-use num_traits::Zero;
+use num_rational::BigRational;
+use num_traits::{ToPrimitive, Zero};
 
 use crate::convert;
 use crate::error::{CasError, Result, unsupported};
-use crate::node::{Cn, Node};
+use crate::node::{self, Cn, Node};
 use crate::precise;
 
 /// Verdien til et konstant uttrykk, også når den er uendelig eller udefinert (NaN).
@@ -70,20 +71,116 @@ pub(crate) fn reliable(node: &Node) -> Value {
     if loss < 1e-11 { Value::Cancelled(v) } else { Value::Good(v) }
 }
 
+/// Et polynom med brøkkoeffisienter, regnet ut slik at utslokning ikke ødelegger verdien.
+struct Polynomial {
+    exact: Vec<BigRational>,
+    float: Vec<f64>,
+}
+
+impl Polynomial {
+    /// `node` som sum av ledd `c·var^k`, med minst grad 2.
+    fn new(node: &Node, var: &str) -> Option<Polynomial> {
+        let Node::Add(terms) = node else { return None };
+        let mut exact: Vec<BigRational> = Vec::new();
+        for t in terms {
+            let (c, rest) = node::split_coeff(t);
+            let k = match &rest {
+                r if r.is_one() => 0,
+                Node::Sym(s) if s == var => 1,
+                Node::Pow(b, e) if matches!(&**b, Node::Sym(s) if s == var) => e
+                    .as_num()
+                    .filter(|r| r.is_integer())?
+                    .numer()
+                    .to_usize()
+                    .filter(|k| *k <= 200)?,
+                _ => return None,
+            };
+            if exact.len() <= k {
+                exact.resize(k + 1, BigRational::zero());
+            }
+            exact[k] += c;
+        }
+        if exact.len() < 3 {
+            return None;
+        }
+        let float = exact.iter().map(|c| c.to_f64()).collect::<Option<Vec<_>>>()?;
+        Some(Polynomial { exact, float })
+    }
+
+    fn at(&self, x: f64) -> f64 {
+        let value = horner(&self.float, x);
+        if !value.is_finite() {
+            return value;
+        }
+        let size = self.float.iter().rev().fold(0.0, |acc, c| acc * x.abs() + c.abs());
+        let noise = size * f64::EPSILON * self.float.len() as f64 * 2.0;
+        // Minst ti riktige sifre i flyttall; ellers regnes det eksakt.
+        if value.abs() >= noise * 1e10 {
+            return value;
+        }
+        let Some(x) = BigRational::from_float(x) else { return value };
+        if crate::budget::charge(self.exact.len() as u64 * 2) {
+            return f64::NAN;
+        }
+        let exact = self.exact.iter().rev().fold(BigRational::zero(), |acc, c| acc * &x + c);
+        exact.to_f64().unwrap_or(value)
+    }
+}
+
+/// Bytt ut polynomdelene med hjelpenavn, så de kan regnes nøyaktig.
+fn extract_polynomials(node: &Node, var: &str, out: &mut Vec<Polynomial>) -> Node {
+    if let Some(p) = Polynomial::new(node, var) {
+        out.push(p);
+        return node::sym(&format!("\u{2}p{}", out.len() - 1));
+    }
+    match node {
+        Node::Func(name, args) => Node::Func(
+            name.clone(),
+            args.iter().map(|a| extract_polynomials(a, var, out)).collect(),
+        ),
+        Node::Pow(b, x) => Node::Pow(
+            Box::new(extract_polynomials(b, var, out)),
+            Box::new(extract_polynomials(x, var, out)),
+        ),
+        Node::Add(a) => Node::Add(a.iter().map(|c| extract_polynomials(c, var, out)).collect()),
+        Node::Mul(a) => Node::Mul(a.iter().map(|c| extract_polynomials(c, var, out)).collect()),
+        other => other.clone(),
+    }
+}
+
 /// En funksjon av én variabel.
 pub(crate) struct Fun {
     expr: Expr,
     var: String,
+    polynomials: Vec<Polynomial>,
     /// Arbeidsenheter per utregning.
     cost: u64,
+}
+
+struct Point<'a> {
+    fun: &'a Fun,
+    x: f64,
+}
+
+impl Env for Point<'_> {
+    fn var(&self, name: &str) -> Option<f64> {
+        if name == self.fun.var {
+            return Some(self.x);
+        }
+        let index: usize = name.strip_prefix("\u{2}p")?.parse().ok()?;
+        self.fun.polynomials.get(index).map(|p| p.at(self.x))
+    }
 }
 
 impl Fun {
     /// Feiler når uttrykket har andre ukjente enn `var`, eller ikke kan regnes ut.
     pub(crate) fn new(node: &Node, var: &str) -> Result<Fun> {
         let cost = 1 + node.size() as u64 / 4;
-        let f = Fun { expr: convert::to_expr(node)?, var: var.to_owned(), cost };
-        eval_f64(&f.expr, &BindVar { name: var, value: 0.5, parent: &EmptyEnv })?;
+        let mut polynomials = Vec::new();
+        let node = extract_polynomials(node, var, &mut polynomials);
+        let expr = convert::to_expr(&node)?;
+        let f = Fun { expr, var: var.to_owned(), polynomials, cost };
+        eval_f64(&f.expr, &Point { fun: &f, x: 0.5 })?;
         Ok(f)
     }
 
@@ -92,8 +189,7 @@ impl Fun {
         if crate::budget::charge(self.cost) {
             return f64::NAN;
         }
-        let env = BindVar { name: &self.var, value: x, parent: &EmptyEnv };
-        eval_f64(&self.expr, &env).unwrap_or(f64::NAN)
+        eval_f64(&self.expr, &Point { fun: self, x }).unwrap_or(f64::NAN)
     }
 }
 
@@ -285,7 +381,8 @@ fn dedupe(mut roots: Vec<f64>) -> Vec<f64> {
         .map(|r| {
             // Rydd bort avrundingsstøy.
             let near = (r * 1e9).round() / 1e9;
-            if (near - r).abs() < 1e-11 { near + 0.0 } else { r }
+            // Bare ren avrundingsstøy: små røtter skal ikke miste sifre.
+            if (near - r).abs() <= 1e-13 * r.abs() || r.abs() < 1e-13 { near + 0.0 } else { r }
         })
         .collect()
 }

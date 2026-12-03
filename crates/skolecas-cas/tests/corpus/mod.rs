@@ -1,6 +1,16 @@
 //! Oppgaver i pensumstil (1T, R1, R2, S1, S2). Rene inndata; fasiten er numerisk (se `oracle`).
 
 pub const EQUATIONS: &[&str] = &[
+    // Dårlig kondisjonerte polynomer: flyttallsrøtter på de utmultipliserte koeffisientene.
+    "(x + 1)^20 = 2",
+    "(x + 1)^30 = 2",
+    "(x - 3)^25 = 5",
+    "(x + 1)^100 = 2",
+    "x^30 - 30x^29 + 1 = 0",
+    "(x - 1)(x - 2)(x - 3)(x - 4)(x - 5)(x - 6)(x - 7)(x - 8)(x - 9)(x - 10)(x - 11)(x - 12)(x - 13)(x - 14) = 1",
+    "(x - 10)^7 + x = 10.5",
+    "x^3 - pi x + 1 = 0",
+    "x^5 - sqrt(2) x - 1 = 0",
     // Lineære og polynomlikninger
     "3x + 5 = 20",
     "2(x - 3) = 4x + 1",

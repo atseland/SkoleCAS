@@ -16,7 +16,9 @@ use crate::factor;
 use crate::mpoly::{self, Gens, MPoly};
 use crate::node::{self, Cn, Node};
 use crate::numeric::{self, Fun};
+use crate::precise;
 use crate::simplify::{self, sign, simplify};
+use crate::verify;
 
 const MAX_DEPTH: u32 = 12;
 /// Gjeldende siffer i numeriske løsninger.
@@ -951,49 +953,24 @@ fn polynomial(coeffs: &[Node], domain: Domain) -> Result<Vec<Root>> {
     numeric_polynomial(&c, domain)
 }
 
-/// Newtonsteg med eksakt utregning av polynomet: flyttallsfeilen i Horners metode kan ellers
-/// ødelegge flere av de siste sifrene.
-fn polish(c: &[BigRational], mut root: f64) -> f64 {
-    let zero = || BigRational::from_integer(0.into());
-    for _ in 0..3 {
-        let Some(x) = BigRational::from_float(root) else { break };
-        if c.len() > 60 || crate::budget::charge(c.len() as u64 * 20) {
-            break;
-        }
-        let (mut value, mut slope) = (zero(), zero());
-        for k in c.iter().rev() {
-            slope = slope * &x + &value;
-            value = value * &x + k;
-        }
-        if slope == zero() {
-            break;
-        }
-        let Some(step) = (value / slope).to_f64() else { break };
-        let next = root - step;
-        // Bare små korreksjoner: ved multiple røtter beholdes utgangspunktet.
-        let moved = (next - root).abs();
-        if moved.is_nan() || moved > 1e-6 * root.abs().max(1.0) || next == root {
-            break;
-        }
-        root = next;
-    }
-    root
-}
-
 fn numeric_polynomial(c: &[Node], domain: Domain) -> Result<Vec<Root>> {
-    let values: Option<Vec<f64>> =
-        c.iter().map(|k| if k.has_symbols() { None } else { numeric::value(k) }).collect();
-    let Some(values) = values else { return Err(CasError::CannotSolve) };
+    if c.iter().any(Node::has_symbols) {
+        return Err(CasError::CannotSolve);
+    }
+    // Eksakte koeffisienter, for irrasjonale tall med svært høy presisjon.
+    let exact: Option<Vec<BigRational>> = c.iter().map(precise::evaluate).collect();
+    let values: Option<Vec<f64>> = c.iter().map(numeric::value).collect();
+    let (Some(exact), Some(values)) = (exact, values) else { return Err(CasError::CannotSolve) };
     if domain == Domain::Real {
-        let exact: Option<Vec<BigRational>> = c.iter().map(|k| k.as_num().cloned()).collect();
-        return Ok(numeric::polynomial_roots(&values)
-            .into_iter()
-            .map(|r| exact.as_deref().map_or(r, |c| polish(c, r)))
-            .filter_map(Root::approximate)
-            .collect());
+        let roots = verify::real_roots(&exact, &values).ok_or(CasError::CannotSolve)?;
+        return Ok(roots.into_iter().filter_map(Root::approximate).collect());
+    }
+    let found = numeric::complex_roots(&values);
+    if !verify::complex_roots_hold(&exact, &found) {
+        return Err(CasError::CannotSolve);
     }
     let clean = |v: f64| if v.abs() < 1e-10 { 0.0 } else { numeric::round_significant(v, DIGITS) };
-    Ok(numeric::complex_roots(&values)
+    Ok(found
         .into_iter()
         .filter_map(|(re, im)| {
             let re = BigRational::from_float(clean(re))?;

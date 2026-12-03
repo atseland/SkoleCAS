@@ -30,6 +30,7 @@ mod precise;
 mod simplify;
 mod solve;
 mod upoly;
+mod verify;
 
 use num_bigint::BigInt;
 use num_rational::BigRational;
