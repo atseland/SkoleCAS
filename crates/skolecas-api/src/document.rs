@@ -29,6 +29,8 @@ fn doc_mode(mode: CasMode) -> skolecas_doc::CasMode {
         CasMode::Expand => D::Expand,
         CasMode::Derivative => D::Derivative,
         CasMode::Integral => D::Integral,
+        CasMode::NSolve => D::NSolve,
+        CasMode::Keep => D::Keep,
     }
 }
 
@@ -42,24 +44,41 @@ fn api_mode(mode: skolecas_doc::CasMode) -> CasMode {
         D::Expand => CasMode::Expand,
         D::Derivative => CasMode::Derivative,
         D::Integral => CasMode::Integral,
+        D::NSolve => CasMode::NSolve,
+        D::Keep => CasMode::Keep,
     }
 }
 
+/// Skiller operasjonen fra navnet på objektet raden vises som i merket på en rad.
+const SHOWN: char = '|';
+
 /// CAS-radene lagres i objektmodellen, så de følger samme angrelogg.
 pub(crate) fn text_row(row: &Row) -> TextRow {
-    let tag = serde_json::to_value(row.mode)
+    let mut tag = serde_json::to_value(row.mode)
         .ok()
         .and_then(|v| v.as_str().map(str::to_owned))
         .unwrap_or_default();
+    if let Some(name) = &row.graphics {
+        tag.push(SHOWN);
+        tag.push_str(name);
+    }
     TextRow { input: row.input.clone(), tag }
 }
 
 pub(crate) fn rows(c: &Construction) -> Vec<Row> {
     c.rows()
         .iter()
-        .map(|r| Row {
-            input: r.input.clone(),
-            mode: serde_json::from_value(Value::String(r.tag.clone())).unwrap_or(CasMode::Exact),
+        .map(|r| {
+            let (mode, graphics) = match r.tag.split_once(SHOWN) {
+                Some((mode, name)) => (mode, Some(name.to_owned())),
+                None => (r.tag.as_str(), None),
+            };
+            Row {
+                input: r.input.clone(),
+                mode: serde_json::from_value(Value::String(mode.to_owned()))
+                    .unwrap_or(CasMode::Exact),
+                graphics,
+            }
         })
         .collect()
 }
@@ -107,6 +126,7 @@ pub(crate) fn write(
         .map(|(row, result)| CasRow {
             input: row.input,
             mode: doc_mode(row.mode),
+            graphics: row.graphics,
             output: result
                 .output
                 .as_ref()
@@ -155,7 +175,13 @@ pub(crate) fn read(document: &Document) -> Result<Construction, String> {
     let rows = document
         .cas_rows
         .iter()
-        .map(|r| text_row(&Row { input: r.input.clone(), mode: api_mode(r.mode) }))
+        .map(|r| {
+            text_row(&Row {
+                input: r.input.clone(),
+                mode: api_mode(r.mode),
+                graphics: r.graphics.clone(),
+            })
+        })
         .collect();
     let mut construction = Construction::import(&records, rows).map_err(|e| e.to_string())?;
     // --- sheet ---

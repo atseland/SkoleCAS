@@ -31,4 +31,7 @@ pub enum GeoError {
     NotFreeNumber,
     #[error("verktøyet venter ikke på en verdi")]
     NoPendingValue,
+    /// Meldingen fra den symbolske motoren, ferdig til visning.
+    #[error("{0}")]
+    Symbolic(String),
 }

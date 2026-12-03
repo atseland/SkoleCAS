@@ -22,7 +22,8 @@ pub trait Cas: Send {
     fn simplify(&self, expr: &Expr) -> Option<Expr>;
 
     /// Utfør operasjonen til en CAS-rad. `None` betyr at operasjonen ikke støttes; `Err` er en
-    /// feilmelding til brukeren. `Numeric` regnes ut av `Session` selv og kommer aldri hit.
+    /// feilmelding til brukeren. Gir motoren `None` for `Numeric`, regner `Session` tallet ut selv;
+    /// `Keep` kommer aldri hit fra CAS-radene.
     fn eval_command(
         &self,
         mode: CasMode,
@@ -57,5 +58,12 @@ pub struct Engines {
 impl Default for Engines {
     fn default() -> Self {
         Engines { cas: Box::new(NoCas) }
+    }
+}
+
+impl Engines {
+    /// Motorene appen kjører med.
+    pub fn symbolic() -> Self {
+        Engines { cas: Box::new(crate::SymbolicCas::default()) }
     }
 }

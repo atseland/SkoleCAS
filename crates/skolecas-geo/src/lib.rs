@@ -35,6 +35,7 @@ mod record;
 // --- sheet ---
 mod sheet;
 mod style;
+pub mod symbolic;
 mod tools;
 mod value;
 

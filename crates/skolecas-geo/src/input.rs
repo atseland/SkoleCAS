@@ -12,6 +12,7 @@ use crate::expression;
 use crate::graph;
 use crate::naming::{auto_name, is_valid_name, typed_number_name};
 use crate::style::PALETTE;
+use crate::symbolic::{self, StateLookup};
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, SliderSpec};
 
 /// Flest punkter ett forslag lager.
@@ -80,6 +81,46 @@ impl Construction {
         Parsed { name: Some(name), expr }
     }
 
+    /// Som [`Self::shape_input`], men et uttrykk med CAS-kommandoer får form etter svaret.
+    fn shape(&self, expr: Expr, keep: Option<&str>) -> Result<Parsed, GeoError> {
+        if !symbolic::contains(&expr, &StateLookup(&self.state)) {
+            return Ok(self.shape_input(expr, keep));
+        }
+        let (name, value) = match expr {
+            Expr::Assign { name, params: Some(params), value } => {
+                let expr = Expr::Assign { name: name.clone(), params: Some(params), value };
+                return Ok(Parsed { name: Some(name), expr });
+            }
+            Expr::Assign { name, params: None, value } => (Some(name), *value),
+            other => (None, other),
+        };
+        let found = symbolic::scan(&self.state, &value);
+        if let Some(e) = found.unknown {
+            return Err(e);
+        }
+        let Some(param) = symbolic::result_parameter(&self.state, &value, &found.missing)? else {
+            return Ok(Parsed { name, expr: value });
+        };
+        let name = name.or_else(|| keep.map(str::to_owned)).unwrap_or_else(|| {
+            let mut taken = self.taken_names();
+            taken.extend(value.free_symbols());
+            symbolic::derivative_name(&value)
+                .filter(|n| is_valid_name(n) && !taken.contains(n))
+                .unwrap_or_else(|| auto_name(ObjectKind::Function, |n| taken.contains(n)))
+        });
+        let expr =
+            Expr::Assign { name: name.clone(), params: Some(vec![param]), value: Box::new(value) };
+        Ok(Parsed { name: Some(name), expr })
+    }
+
+    /// En kommando som ikke ga noe svar, avvises når den skrives inn.
+    fn require_result(&self, id: ObjectId) -> Result<(), GeoError> {
+        match self.get(id).and_then(|o| o.symbolic_result()) {
+            Some(Err(message)) => Err(GeoError::Symbolic(message.to_owned())),
+            _ => Ok(()),
+        }
+    }
+
     /// Lag en glider med verdien 1 for hvert navn i uttrykket som ikke er definert.
     fn add_missing_sliders(
         &mut self,
@@ -91,8 +132,12 @@ impl Construction {
             return Ok(Vec::new());
         }
         let mut called = BTreeSet::new();
-        expression::called_names(expr, &mut called);
-        let names = expression::free_names(expr);
+        let names = if symbolic::contains(expr, &StateLookup(&self.state)) {
+            symbolic::scan(&self.state, expr).missing
+        } else {
+            expression::called_names(expr, &mut called);
+            expression::free_names(expr)
+        };
         if own.is_some_and(|n| names.contains(n) || called.contains(n)) {
             return Err(GeoError::Cycle);
         }
@@ -186,7 +231,7 @@ impl Construction {
             if let Some(created) = c.input_command(&expr)? {
                 return Ok(created);
             }
-            let Parsed { name, expr } = c.shape_input(expr, None);
+            let Parsed { name, expr } = c.shape(expr, None)?;
             if let Some(id) = name.as_deref().and_then(|n| c.find(n)) {
                 // Konstruerte objekter har ofte skjult navn; en inntasting skal ikke ta over et
                 // av dem uten at brukeren redigerer det.
@@ -198,6 +243,7 @@ impl Construction {
                 }
                 let mut changed = vec![id];
                 changed.extend(c.replace(id, expr)?);
+                c.require_result(id)?;
                 return Ok(changed);
             }
             // Id-en settes av før gliderne, så hovedobjektet står først i lista.
@@ -215,6 +261,7 @@ impl Construction {
             };
             c.insert_at(id, name, definition)?;
             c.dress(id, true)?;
+            c.require_result(id)?;
             Ok([id].into_iter().chain(sliders).collect())
         })
     }
@@ -245,6 +292,7 @@ impl Construction {
             Ok(definitions) => definitions,
             // `Avstand(A, B)` og lignende er også funksjoner i uttrykk.
             Err(_) if expression::is_hook(call) => return Ok(None),
+            Err(_) if symbolic::takes_over(&self.state, call, args) => return Ok(None),
             Err(e) => return Err(e),
         };
         if let Some(id) = name.as_deref().and_then(|n| self.find(n)) {
@@ -316,11 +364,13 @@ impl Construction {
                         return c.redefine(id, definition.clone());
                     }
                     Err(_) if expression::is_hook(call) => {}
+                    Err(_) if symbolic::takes_over(&c.state, call, args) => {}
                     Err(e) => return Err(e),
                 }
             }
-            let parsed = c.shape_input(expr, Some(&name));
-            c.replace(id, parsed.expr).map(drop)
+            let parsed = c.shape(expr, Some(&name))?;
+            c.replace(id, parsed.expr)?;
+            c.require_result(id)
         })
     }
 

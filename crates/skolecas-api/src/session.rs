@@ -9,6 +9,7 @@ use skolecas_geo::{
     ToolSession,
 };
 
+use crate::Cas;
 use crate::cas_rows::{self, Row};
 use crate::errors::{error, geo_error};
 use crate::{
@@ -58,6 +59,26 @@ fn input_error(e: ErrorDto, text: &str) -> InputResult {
 
 fn utf16(text: &str, byte: usize) -> usize {
     text.get(..byte).map_or(0, |s| s.encode_utf16().count())
+}
+
+fn input_failure(e: ErrorDto, text: &str) -> CasResult {
+    CasResult::Error {
+        code: e.code,
+        name: e.name,
+        message: e.message,
+        start: 0,
+        end: text.encode_utf16().count(),
+    }
+}
+
+fn row_failure(text: &str, e: cas_rows::RowError) -> Box<CasResult> {
+    Box::new(CasResult::Error {
+        start: utf16(text, e.span.start),
+        end: utf16(text, e.span.end),
+        code: e.code,
+        name: e.name,
+        message: e.message,
+    })
 }
 
 fn defined_name(expr: &Expr) -> Option<&str> {
@@ -529,6 +550,11 @@ impl Session {
         DrawList { items: draw::preview(&primitives, vp) }
     }
 
+    /// Den symbolske motoren økten bruker.
+    pub(crate) fn cas(&self) -> &dyn Cas {
+        self.engines.cas.as_ref()
+    }
+
     // ---- CAS ----------------------------------------------------------------------------------
 
     pub fn cas_rows(&self) -> Vec<CasRowDto> {
@@ -536,20 +562,29 @@ impl Session {
         cas_rows::evaluate(&rows, &self.construction, self.engines.cas.as_ref())
     }
 
-    fn set_rows(&mut self, rows: &[Row]) {
-        self.construction.set_rows(rows.iter().map(document::text_row).collect());
+    /// Endre radene og objektene de viser, som ett angresteg.
+    fn change_rows(
+        &mut self,
+        mut rows: Vec<Row>,
+        f: impl FnOnce(&mut Construction, &mut Vec<Row>) -> Result<(), GeoError>,
+    ) -> Result<(), GeoError> {
+        self.construction.transaction(|c| {
+            // Radene lagres først, så objektene bygges mot den nye teksten.
+            f(c, &mut rows)?;
+            c.set_rows(rows.iter().map(document::text_row).collect());
+            Ok(())
+        })
     }
 
-    fn check_row(&self, text: &str, row: usize) -> Result<(), Box<CasResult>> {
-        cas_rows::parse_row(text, row, &self.construction).map(drop).map_err(|e| {
-            Box::new(CasResult::Error {
-                start: utf16(text, e.span.start),
-                end: utf16(text, e.span.end),
-                code: e.code,
-                name: e.name,
-                message: e.message,
-            })
-        })
+    fn check_row(&self, saved: &Row, row: usize, rows: &[Row]) -> Result<(), Box<CasResult>> {
+        let locals = cas_rows::locals_before(rows, row, &self.construction);
+        cas_rows::parse_row(saved, row, &self.construction, &locals)
+            .map(drop)
+            .map_err(|e| row_failure(&saved.input, e))
+    }
+
+    fn row_result(&self, row: usize) -> CasResult {
+        CasResult::Ok { row: Box::new(self.cas_rows().swap_remove(row - 1)) }
     }
 
     /// Skriv rad `row` (fra 1) og regn den ut. Et nummer etter siste rad legger til en ny.
@@ -557,16 +592,41 @@ impl Session {
         self.end_gesture();
         let mut rows = document::rows(&self.construction);
         let row = row.clamp(1, rows.len() + 1);
-        if let Err(result) = self.check_row(text, row) {
+        let text = match cas_rows::copy_outputs(text, row, &rows, &self.construction, self.cas()) {
+            Ok(text) => text,
+            Err(e) => return *row_failure(text, e),
+        };
+        let graphics = rows.get(row - 1).and_then(|r| r.graphics.clone());
+        let saved = Row { input: text.clone(), mode, graphics };
+        if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
         }
-        let saved = Row { input: text.to_owned(), mode };
         match rows.get_mut(row - 1) {
             Some(existing) => *existing = saved,
             None => rows.push(saved),
         }
-        self.set_rows(&rows);
-        CasResult::Ok { row: Box::new(self.cas_rows().swap_remove(row - 1)) }
+        let stored = self.change_rows(rows, |c, rows| {
+            cas_rows::sync(c, rows, row);
+            Ok(())
+        });
+        match stored {
+            Ok(()) => self.row_result(row),
+            Err(e) => input_failure(geo_error(&e, None), &text),
+        }
+    }
+
+    /// Vis en CAS-rad i grafikken, eller fjern den derfra.
+    pub fn cas_show(&mut self, row: usize, shown: bool) -> CasResult {
+        self.end_gesture();
+        let rows = document::rows(&self.construction);
+        if row == 0 || row > rows.len() {
+            return input_failure(error("unknownRow", None), "");
+        }
+        let text = rows[row - 1].input.clone();
+        match self.change_rows(rows, |c, rows| cas_rows::set_shown(c, rows, row, shown)) {
+            Ok(()) => self.row_result(row),
+            Err(e) => input_failure(geo_error(&e, None), &text),
+        }
     }
 
     /// Fjern en CAS-rad. Radene etter får nye numre.
@@ -576,19 +636,16 @@ impl Session {
         if row == 0 || row > rows.len() {
             return false;
         }
-        rows.remove(row - 1);
-        self.set_rows(&rows);
-        true
-    }
-
-    /// Regn ut uten å lagre noe (kalkulatoren).
-    pub fn calculate(&self, text: &str) -> CasResult {
-        if let Err(result) = self.check_row(text, 1) {
-            return *result;
-        }
-        let rows = [Row { input: text.to_owned(), mode: CasMode::Numeric }];
-        let mut result = cas_rows::evaluate(&rows, &self.construction, self.engines.cas.as_ref());
-        CasResult::Ok { row: Box::new(result.swap_remove(0)) }
+        let removed = rows.remove(row - 1);
+        cas_rows::renumber(&mut rows, row);
+        self.change_rows(rows, |c, rows| {
+            if let Some(name) = &removed.graphics {
+                cas_rows::withdraw(c, name)?;
+            }
+            cas_rows::sync(c, rows, row);
+            Ok(())
+        })
+        .is_ok()
     }
 
     // ---- Dokument -----------------------------------------------------------------------------

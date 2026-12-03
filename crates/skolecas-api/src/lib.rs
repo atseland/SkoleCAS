@@ -5,9 +5,10 @@
 //! [`Cas`].
 
 // Koblet opp for kommende arbeid, så avhengighetsretningen ligger fast.
-use skolecas_cas as _;
 use skolecas_num as _;
 
+mod calculator;
+mod cas_engine;
 mod cas_rows;
 mod document;
 mod draw;
@@ -25,6 +26,7 @@ mod sheet;
 mod stats;
 mod table;
 
+pub use cas_engine::SymbolicCas;
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
     InputResult, ObjectDto, ObjectKind, ObjectPatch, PickDto, RecentDto, SliderDto, Style,
@@ -33,6 +35,8 @@ pub use dto::{
 pub use host::Host;
 pub use seams::{Cas, Definition, Definitions, Engines, NoCas};
 pub use session::Session;
+// --- calc ---
+pub use dto::{CalcDto, CalcResult};
 // --- sheet ---
 pub use sheet::{CellDto, SheetReply, SheetView};
 pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
