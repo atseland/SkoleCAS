@@ -5,6 +5,7 @@
 //! Kommandoene regnes ut av den symbolske motoren: svaret på `f(x) = RegLin(l)` er funksjonen
 //! tilpasset punktene slik de står nå, så grafen følger punktene.
 
+use skolecas_expr::commands::{self, Arity, Op, Owner, RegressionOp};
 use skolecas_expr::{BindVar, EmptyEnv, Expr, Number, eval_f64};
 use skolecas_num::{
     Fit, RegressionError, exponential_regression, linear_regression, logarithmic_regression,
@@ -30,36 +31,32 @@ pub(crate) enum Command {
     RSquared,
 }
 
-const NAMES: &[(&str, Command)] = &[
-    ("RegLin", Command::Fit(Model::Linear)),
-    ("FitLine", Command::Fit(Model::Linear)),
-    ("RegPoly", Command::Fit(Model::Polynomial)),
-    ("FitPoly", Command::Fit(Model::Polynomial)),
-    ("RegEksp", Command::Fit(Model::Exponential)),
-    ("FitExp", Command::Fit(Model::Exponential)),
-    ("RegPot", Command::Fit(Model::Power)),
-    ("FitPow", Command::Fit(Model::Power)),
-    ("RegLog", Command::Fit(Model::Logarithmic)),
-    ("FitLog", Command::Fit(Model::Logarithmic)),
-    ("RegLogistisk", Command::Fit(Model::Logistic)),
-    ("FitLogistic", Command::Fit(Model::Logistic)),
-    ("Forklaringsgrad", Command::RSquared),
-    ("R2", Command::RSquared),
-    ("RSquared", Command::RSquared),
-];
+/// Operasjonen i kommandoregisteret ([`skolecas_expr::commands`]) som utføres her.
+fn command(op: RegressionOp) -> Command {
+    match op {
+        RegressionOp::Linear => Command::Fit(Model::Linear),
+        RegressionOp::Polynomial => Command::Fit(Model::Polynomial),
+        RegressionOp::Exponential => Command::Fit(Model::Exponential),
+        RegressionOp::Power => Command::Fit(Model::Power),
+        RegressionOp::Logarithmic => Command::Fit(Model::Logarithmic),
+        RegressionOp::Logistic => Command::Fit(Model::Logistic),
+        RegressionOp::RSquared => Command::RSquared,
+    }
+}
 
-pub(crate) fn names() -> impl Iterator<Item = &'static str> {
-    NAMES.iter().map(|(n, _)| *n)
+/// Regresjonskommandoen med dette navnet, og hvor mange argumenter den tar.
+fn lookup(name: &str) -> Option<(Command, Arity)> {
+    let row = commands::find(Owner::Regression, name)?;
+    match row.op {
+        Op::Regression(op) => Some((command(op), row.arity)),
+        _ => None,
+    }
 }
 
 /// Er dette et kall av en regresjonskommando? Et objekt med samme navn går foran.
 pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<Command> {
-    let command = NAMES.iter().find(|(n, _)| *n == name)?.1;
-    let count = match command {
-        Command::Fit(Model::Polynomial) => 2..=3,
-        _ => 1..=2,
-    };
-    (count.contains(&args.len()) && !lookup.defines(name)).then_some(command)
+    let (command, arity) = self::lookup(name)?;
+    (arity.accepts(args.len()) && !lookup.defines(name)).then_some(command)
 }
 
 /// Modellen en definisjon tilpasser, når hele uttrykket er en regresjonskommando.
@@ -69,7 +66,7 @@ pub(crate) fn model_of(expr: &Expr) -> Option<Model> {
         other => other,
     };
     let Expr::Call { name, args } = expr else { return None };
-    match NAMES.iter().find(|(n, _)| n == name)?.1 {
+    match lookup(name)?.0 {
         Command::Fit(model) if !args.is_empty() => Some(model),
         _ => None,
     }
@@ -169,7 +166,10 @@ impl crate::Construction {
     pub fn regression_r_squared(&self, id: crate::ObjectId) -> Option<f64> {
         let object = self.get(id)?;
         model_of(object.definition.expr()?)?;
-        let ask = Expr::call("Forklaringsgrad", vec![Expr::symbol(object.name.clone())]);
+        let ask = Expr::call(
+            commands::norwegian(Op::Regression(RegressionOp::RSquared)),
+            vec![Expr::symbol(object.name.clone())],
+        );
         let answer = symbolic::evaluate(&ask, &symbolic::lookup(self)).ok()?;
         eval_f64(&answer, &EmptyEnv).ok().filter(|v| v.is_finite())
     }

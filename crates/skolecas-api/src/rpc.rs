@@ -268,11 +268,12 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         #[cfg(debug_assertions)]
         "test_panic" => crate::guard::test_panic(host, args),
         // --- /skall ---
+        // Resten hører til en modul: `handles` sier hvilke kommandoer, `rpc` utfører dem.
         // --- probability ---
-        c if c.starts_with("probability_") => crate::probability::rpc(&mut host.session, c, args),
+        c if crate::probability::handles(c) => crate::probability::rpc(&mut host.session, c, args),
         // --- /probability ---
         // --- settings/export/exam ---
-        c if crate::settings_rpc::handles(c) => crate::settings_rpc::call(host, c, args),
+        c if crate::settings_rpc::handles(c) => crate::settings_rpc::rpc(host, c, args),
         // --- /settings/export/exam ---
         // --- animation export ---
         c if crate::animate::handles(c) => crate::animate::rpc(host, c, args),
@@ -286,23 +287,22 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         c if crate::clipboard::handles(c) => crate::clipboard::rpc(&mut host.session, c, args),
         c if crate::flow::handles(c) => crate::flow::rpc(&mut host.session, c, args),
         // --- sheet ---
-        c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
-        c if c.starts_with("stats_") => crate::stats::call(host, c, args),
-        c if c.starts_with("table_") => crate::table::call(host, c, args),
-        "number_fields" => crate::table::call(host, command, args),
+        c if crate::sheet::handles(c) => crate::sheet::rpc(host, c, args),
+        c if crate::stats::handles(c) => crate::stats::rpc(host, c, args),
+        c if crate::table::handles(c) => crate::table::rpc(host, c, args),
         // --- 3d ---
-        c if c == "scene3" || c.starts_with("space_") => {
-            crate::space::rpc(&mut host.session, c, args)
-        }
+        c if crate::space::handles(c) => crate::space::rpc(&mut host.session, c, args),
         // --- conic ---
-        c if c.starts_with("conic_") => crate::conic::rpc(&mut host.session, c, args),
+        c if crate::conic::handles(c) => crate::conic::rpc(&mut host.session, c, args),
         // --- vector form ---
-        "vector_form" => crate::vector_form::rpc(&mut host.session, command, args),
+        c if crate::vector_form::handles(c) => crate::vector_form::rpc(&mut host.session, c, args),
         "ui_snapshot" => crate::snapshot::rpc(host, args),
         // --- a11y ---
-        c if c.starts_with("a11y_") => crate::a11y::rpc(&mut host.session, c, args),
+        c if crate::a11y::handles(c) => crate::a11y::rpc(&mut host.session, c, args),
         // --- help ---
-        c if c.starts_with("help_") => crate::commands_help::rpc(&mut host.session, c, args),
+        c if crate::commands_help::handles(c) => {
+            crate::commands_help::rpc(&mut host.session, c, args)
+        }
         // --- /help ---
         other => Err(format!("ukjent kommando «{other}»")),
     }
@@ -415,7 +415,48 @@ fn dispatch_file(
             done(true)
         }
         // --- sheet ---
-        c if c.starts_with("sheet_") => crate::sheet::call_file(host, c, args, chooser),
+        c if crate::sheet::handles(c) => crate::sheet::call_file(host, c, args, chooser),
         other => Err(format!("ukjent filkommando «{other}»")),
+    }
+}
+
+#[cfg(test)]
+mod routing_tests {
+    use serde_json::json;
+
+    /// En kommando fra hver modul, og flere der et prefiks deles (utklipp og flyt står foran
+    /// `sheet_` og `stats_`), når fram til en modul som kjenner den.
+    #[test]
+    fn every_module_gets_its_commands() {
+        for command in [
+            "probability_settings",
+            "exam_log_seen",
+            "anim_objects",
+            "customtool_list",
+            "trace_info",
+            "protocol",
+            "protocol_step",
+            "perspectives",
+            "sheet_clip",
+            "sheet_paste_clip",
+            "sheet_view",
+            "delete_reporting",
+            "stats_columns",
+            "stats_one",
+            "table_values",
+            "number_fields",
+            "scene3",
+            "space_tool_click",
+            "conic_form",
+            "vector_form",
+            "ui_snapshot",
+            "a11y_speech",
+            "help_list",
+        ] {
+            let mut host = crate::Host::new(None);
+            if let Err(e) = super::call(&mut host, command, json!({})) {
+                assert!(!e.starts_with("ukjent kommando"), "{command}: {e}");
+            }
+        }
     }
 }

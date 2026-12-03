@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use skolecas_expr::commands::{self, Op, Owner, SpaceOp};
 use skolecas_expr::{Expr, eval_f64};
 use skolecas_space::{
     Circle3, Cone, Cylinder, Line3, LineLine, LinePlane, LineSphere, Plane, PlanePlane,
@@ -33,40 +34,42 @@ pub(crate) enum Cmd {
     Intersect,
 }
 
-/// Navnene (norsk først), kommandoen, og om navnet deles med plangeometrien. Delte navn hører til
-/// rommet bare når et av argumentene gjør det.
-const TABLE: &[([&str; 2], Cmd, bool)] = &[
-    (["Linje", "Line"], Cmd::Line, true),
-    (["Linjestykke", "Segment"], Cmd::Segment, true),
-    (["Vektor", "Vector"], Cmd::Vector, true),
-    (["Midtpunkt", "Midpoint"], Cmd::Midpoint, true),
-    (["Mangekant", "Polygon"], Cmd::Polygon, true),
-    (["Normal", "Perpendicular"], Cmd::Normal, true),
-    // --- lists --- det entydige navnet.
-    (["Vinkelrett", "Perpendicular"], Cmd::Normal, true),
-    (["Skjæring", "Intersect"], Cmd::Intersect, true),
-    (["Plan", "Plane"], Cmd::Plane, false),
-    (["Kule", "Sphere"], Cmd::Sphere, false),
-    (["Prisme", "Prism"], Cmd::Prism, false),
-    (["Pyramide", "Pyramid"], Cmd::Pyramid, false),
-    (["Kube", "Cube"], Cmd::Platonic(Regular::Cube), false),
-    (["Tetraeder", "Tetrahedron"], Cmd::Platonic(Regular::Tetrahedron), false),
-    (["Oktaeder", "Octahedron"], Cmd::Platonic(Regular::Octahedron), false),
-    (["Dodekaeder", "Dodecahedron"], Cmd::Platonic(Regular::Dodecahedron), false),
-    (["Ikosaeder", "Icosahedron"], Cmd::Platonic(Regular::Icosahedron), false),
-    (["Sylinder", "Cylinder"], Cmd::Cylinder, false),
-    (["Kjegle", "Cone"], Cmd::Cone, false),
-];
-
-/// Kommandonavnene parseren må kjenne.
-pub(crate) fn command_names() -> impl Iterator<Item = &'static str> {
-    TABLE.iter().flat_map(|(names, ..)| names.iter().copied()).chain(super::SURFACE)
+/// Operasjonen i kommandoregisteret ([`skolecas_expr::commands`]) som utføres her.
+fn command(op: SpaceOp) -> Cmd {
+    match op {
+        SpaceOp::Line => Cmd::Line,
+        SpaceOp::Segment => Cmd::Segment,
+        SpaceOp::Vector => Cmd::Vector,
+        SpaceOp::Midpoint => Cmd::Midpoint,
+        SpaceOp::Polygon => Cmd::Polygon,
+        SpaceOp::Normal => Cmd::Normal,
+        SpaceOp::Intersect => Cmd::Intersect,
+        SpaceOp::Plane => Cmd::Plane,
+        SpaceOp::Sphere => Cmd::Sphere,
+        SpaceOp::Prism => Cmd::Prism,
+        SpaceOp::Pyramid => Cmd::Pyramid,
+        SpaceOp::Cube => Cmd::Platonic(Regular::Cube),
+        SpaceOp::Tetrahedron => Cmd::Platonic(Regular::Tetrahedron),
+        SpaceOp::Octahedron => Cmd::Platonic(Regular::Octahedron),
+        SpaceOp::Dodecahedron => Cmd::Platonic(Regular::Dodecahedron),
+        SpaceOp::Icosahedron => Cmd::Platonic(Regular::Icosahedron),
+        SpaceOp::Cylinder => Cmd::Cylinder,
+        SpaceOp::Cone => Cmd::Cone,
+    }
 }
 
-/// Navn som bare finnes som 3D-kommando, og derfor ikke kan brukes på objekter.
-pub(crate) fn is_command_name(name: &str) -> bool {
-    super::SURFACE.contains(&name)
-        || TABLE.iter().any(|(names, _, shared)| !shared && names.contains(&name))
+/// 3D-kommandoen med dette navnet.
+fn lookup(name: &str) -> Option<Cmd> {
+    match commands::find(Owner::Space, name)?.op {
+        Op::Space(op) => Some(command(op)),
+        _ => None,
+    }
+}
+
+/// Deles navnet med plangeometrien? Da hører kallet til rommet bare når et av argumentene gjør
+/// det.
+fn shared(name: &str) -> bool {
+    commands::find(Owner::Construction, name).is_some()
 }
 
 /// Hører argumentet til rommet?
@@ -82,14 +85,14 @@ pub(super) fn is_space_argument(state: &State, arg: &Expr) -> bool {
 
 /// Kommandoen kallet står for, hvis det er en 3D-kommando.
 pub(super) fn find(state: &State, name: &str, args: &[Expr]) -> Option<Cmd> {
-    let (_, cmd, shared) = TABLE.iter().find(|(names, ..)| names.contains(&name))?;
-    (!shared
+    let cmd = lookup(name)?;
+    (!shared(name)
         || args.iter().any(|a| is_space_argument(state, a))
         // --- nested --- `Vektor(1, 2, 3)` er en vektor i rommet.
-        || (*cmd == Cmd::Vector
+        || (cmd == Cmd::Vector
             && args.len() == 3
             && args.iter().all(|a| type_of(state, a) == Ty::Number)))
-    .then_some(*cmd)
+    .then_some(cmd)
 }
 
 /// Slaget argument.
@@ -136,9 +139,9 @@ fn type_of(state: &State, arg: &Expr) -> Ty {
 /// delte navnene til rommet, så `Plan(A, Linje(B, C))` virker for punkter i planet også.
 fn inner<'a>(state: &State, arg: &'a Expr) -> Option<(Cmd, &'a [Expr], ObjectKind)> {
     let Expr::Call { name, args } = arg else { return None };
-    let (_, cmd, _) = TABLE.iter().find(|(names, ..)| names.contains(&name.as_str()))?;
-    let kind = signature(*cmd, &types(state, args))?;
-    Some((*cmd, args, kind))
+    let cmd = lookup(name)?;
+    let kind = signature(cmd, &types(state, args))?;
+    Some((cmd, args, kind))
 }
 
 fn ty_of_kind(kind: ObjectKind) -> Ty {

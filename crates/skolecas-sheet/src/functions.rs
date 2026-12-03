@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 
+use skolecas_expr::commands::{self, Op, Owner};
 use skolecas_expr::{BindVar, Env, EvalError, Expr, eval_f64};
 
 use crate::error::CellError;
@@ -13,61 +14,32 @@ use crate::sheet::{Sheet, Value, parse_number};
 /// Likhet, skrevet om fra `=`.
 pub(crate) const EQUALS: &str = "CellEquals";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Function {
-    Sum,
-    Mean,
-    Median,
-    Min,
-    Max,
-    Count,
-    Stdev,
-    Stdevp,
-    Variance,
-    Variancep,
-    Quartile1,
-    Quartile3,
-    CountIf,
-}
-
-/// Navnet i uttrykket (må leses som ett ord av parseren), funksjonen og aliasene.
-const TABLE: &[(&str, Function, &[&str])] = &[
-    ("Sum", Function::Sum, &["sum", "summer"]),
-    ("Mean", Function::Mean, &["mean", "snitt", "gjennomsnitt", "average"]),
-    ("Median", Function::Median, &["median"]),
-    ("Min", Function::Min, &["min", "minimum"]),
-    ("Max", Function::Max, &["max", "maks", "maksimum"]),
-    ("Count", Function::Count, &["count", "antall"]),
-    ("Stdev", Function::Stdev, &["stdev", "stdav", "stddev", "stdavs", "standardavvik"]),
-    ("Stdevp", Function::Stdevp, &["stdevp", "stdavp", "stddevp", "standardavvikp"]),
-    ("Variance", Function::Variance, &["variance", "varians", "var"]),
-    ("Variancep", Function::Variancep, &["variancep", "variansp", "varp"]),
-    ("Quartile1", Function::Quartile1, &["q1", "quartile1", "kvartil1"]),
-    ("Quartile3", Function::Quartile3, &["q3", "quartile3", "kvartil3"]),
-    ("CountIf", Function::CountIf, &["countif", "antallhvis"]),
-];
+use skolecas_expr::commands::SheetOp as Function;
 
 /// Navnet parseren skal få, for et navn brukeren skrev (uavhengig av store og små bokstaver).
+/// Navnene står i kommandoregisteret ([`skolecas_expr::commands`]).
 pub(crate) fn canonical(written: &str) -> Option<&'static str> {
-    let lower = written.to_lowercase();
-    if lower == "if" || lower == "hvis" {
-        // Evaluatorens egen `If`, som bare regner ut grenen som velges.
-        return Some("If");
+    match commands::find_any_case(Owner::Sheet, written)?.op {
+        Op::Sheet(function) => Some(function.expression_name()),
+        _ => None,
     }
-    TABLE.iter().find(|(_, _, a)| a.contains(&lower.as_str())).map(|(n, _, _)| *n)
 }
 
 /// Navnene en formel godtar (uavhengig av store og små bokstaver), for kommandohjelpen.
 pub fn function_names() -> impl Iterator<Item = &'static str> {
-    TABLE.iter().flat_map(|(_, _, aliases)| aliases.iter().copied()).chain(["if", "hvis"])
+    commands::names(Owner::Sheet)
 }
 
 pub(crate) fn is_function(name: &str) -> bool {
-    TABLE.iter().any(|(n, _, _)| *n == name)
+    function(name).is_some()
 }
 
+/// Regnearkfunksjonen med dette navnet i uttrykket. `If` regnes ut av den felles evaluatoren.
 fn function(name: &str) -> Option<Function> {
-    TABLE.iter().find(|(n, _, _)| *n == name).map(|(_, f, _)| *f)
+    commands::of(Owner::Sheet).find_map(|row| match row.op {
+        Op::Sheet(f) if f != Function::If && f.expression_name() == name => Some(f),
+        _ => None,
+    })
 }
 
 fn uses_cells(expr: &Expr) -> bool {
@@ -285,7 +257,7 @@ impl<'a> Scope<'a> {
             Function::Variancep => num::variance_population(&v).unwrap_or_else(too_few),
             Function::Quartile1 => num::quartiles(&v).map_or_else(none, |q| q.q1),
             Function::Quartile3 => num::quartiles(&v).map_or_else(none, |q| q.q3),
-            Function::CountIf => unreachable!("håndtert over"),
+            Function::CountIf | Function::If => unreachable!("håndtert over"),
         })
     }
 

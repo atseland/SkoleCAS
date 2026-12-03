@@ -2946,6 +2946,7 @@ dependencies = [
  "num-traits",
  "serde",
  "skolecas-expr",
+ "skolecas-num",
  "thiserror 2.0.21",
 ]
 

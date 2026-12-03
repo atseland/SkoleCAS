@@ -165,25 +165,6 @@ fn time_limit(quality: &Quality) -> Duration {
     quality.time
 }
 
-/// Objektene `id` bygger på, med seg selv sist; foreldre står foran barn.
-fn ancestors(state: &State, id: ObjectId, seen: &mut BTreeSet<ObjectId>, out: &mut Vec<ObjectId>) {
-    // Egen stakk, så lange kjeder ikke gir dyp rekursjon.
-    let mut stack = vec![(id, false)];
-    while let Some((id, expanded)) = stack.pop() {
-        if expanded {
-            out.push(id);
-            continue;
-        }
-        if !seen.insert(id) {
-            continue;
-        }
-        stack.push((id, true));
-        if let Some(object) = state.objects.get(&id) {
-            stack.extend(object.parents().iter().rev().map(|p| (*p, false)));
-        }
-    }
-}
-
 /// Kjeden fra driveren til punktet: det punktet bygger på som igjen bygger på driveren, i
 /// regnerekkefølge. Tom når punktet ikke avhenger av driveren.
 fn chain(state: &State, order: &[ObjectId], driver: ObjectId) -> Vec<ObjectId> {
@@ -227,7 +208,7 @@ pub(crate) fn analyze(state: &State, point: ObjectId, driver: ObjectId) -> Resul
         ));
     }
     let mut order = Vec::new();
-    ancestors(state, point, &mut BTreeSet::new(), &mut order);
+    state.lineage(point, &mut BTreeSet::new(), &mut order);
     if point == driver || !order.contains(&driver) {
         return Err(GeoError::InvalidDefinition("punktet må være avhengig av det som flyttes"));
     }
@@ -269,12 +250,12 @@ impl Plan {
     fn new(state: &State, point: ObjectId, driver: ObjectId) -> Option<Plan> {
         let mut seen = BTreeSet::new();
         let mut order = Vec::new();
-        ancestors(state, point, &mut seen, &mut order);
+        state.lineage(point, &mut seen, &mut order);
         let moving = chain(state, &order, driver);
         if !moving.contains(&point) {
             return None;
         }
-        ancestors(state, driver, &mut seen, &mut order);
+        state.lineage(driver, &mut seen, &mut order);
         let object = state.objects.get(&driver)?;
         let (drive, domain) = match &object.definition {
             Definition::PointOnObject { object: carrier, .. } => (

@@ -9,66 +9,7 @@ use crate::{
     StudentT, Uniform,
 };
 
-/// En fordelingsfamilie.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Family {
-    Binomial,
-    Hypergeometric,
-    Poisson,
-    Normal,
-    Uniform,
-    Exponential,
-    StudentT,
-    ChiSquared,
-}
-
-impl Family {
-    /// Alle familiene, i den rekkefølgen de vises.
-    pub const ALL: [Family; 8] = [
-        Family::Binomial,
-        Family::Hypergeometric,
-        Family::Poisson,
-        Family::Normal,
-        Family::Uniform,
-        Family::Exponential,
-        Family::StudentT,
-        Family::ChiSquared,
-    ];
-
-    /// Navnet familien har i lagrede dokumenter og mot grensesnittet.
-    pub fn id(self) -> &'static str {
-        match self {
-            Family::Binomial => "binomial",
-            Family::Hypergeometric => "hypergeometric",
-            Family::Poisson => "poisson",
-            Family::Normal => "normal",
-            Family::Uniform => "uniform",
-            Family::Exponential => "exponential",
-            Family::StudentT => "studentT",
-            Family::ChiSquared => "chiSquared",
-        }
-    }
-
-    /// Kommandoen som regner med fordelingen.
-    pub fn command(self) -> &'static str {
-        let found = FAMILIES.iter().find(|(family, ..)| *family == self);
-        found.and_then(|(_, forward, _)| forward.first().copied()).unwrap_or_default()
-    }
-
-    /// Antall parametre i fordelingen.
-    pub fn parameters(self) -> usize {
-        match self {
-            Family::Hypergeometric => 3,
-            Family::Binomial | Family::Normal | Family::Uniform => 2,
-            Family::Poisson | Family::Exponential | Family::StudentT | Family::ChiSquared => 1,
-        }
-    }
-
-    /// Har fordelingen bare heltallsverdier?
-    pub fn discrete(self) -> bool {
-        matches!(self, Family::Binomial | Family::Hypergeometric | Family::Poisson)
-    }
-}
+use skolecas_expr::commands::{self, Distribution as Family, Op, Owner};
 
 /// En fordelingskommando.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,42 +18,17 @@ pub struct DistributionCommand {
     inverse: bool,
 }
 
-const FAMILIES: &[(Family, &[&str], &[&str])] = &[
-    (Family::Binomial, &["Binomisk", "Binomial"], &["InversBinomisk", "InverseBinomial"]),
-    (
-        Family::Hypergeometric,
-        &["Hypergeometrisk", "Hypergeometric", "HyperGeometric"],
-        &["InversHypergeometrisk", "InverseHypergeometric"],
-    ),
-    (Family::Poisson, &["Poisson"], &["InversPoisson", "InversePoisson"]),
-    (Family::Normal, &["Normal", "Normalfordeling"], &["InversNormal", "InverseNormal"]),
-    (Family::Uniform, &["Uniform"], &["InversUniform", "InverseUniform"]),
-    (
-        Family::Exponential,
-        &["Eksponential", "Exponential"],
-        &["InversEksponential", "InverseExponential"],
-    ),
-    (Family::StudentT, &["TFordeling", "StudentT"], &["InversT", "InverseT"]),
-    (Family::ChiSquared, &["Kjikvadrat", "ChiSquared"], &["InversKjikvadrat", "InverseChiSquared"]),
-];
-
-/// Kommandoen med dette navnet.
+/// Kommandoen med dette navnet i kommandoregisteret ([`skolecas_expr::commands`]).
 pub fn distribution_command(name: &str) -> Option<DistributionCommand> {
-    FAMILIES.iter().find_map(|(family, forward, inverse)| {
-        let found = |inverse| Some(DistributionCommand { family: *family, inverse });
-        if forward.contains(&name) {
-            found(false)
-        } else if inverse.contains(&name) {
-            found(true)
-        } else {
-            None
-        }
-    })
+    match commands::find(Owner::Distribution, name)?.op {
+        Op::Distribution { family, inverse } => Some(DistributionCommand { family, inverse }),
+        _ => None,
+    }
 }
 
 /// Alle kommandonavnene.
 pub fn distribution_command_names() -> impl Iterator<Item = &'static str> {
-    FAMILIES.iter().flat_map(|(_, forward, inverse)| forward.iter().chain(*inverse).copied())
+    commands::names(Owner::Distribution)
 }
 
 /// Heltallet `x` er (med litt slingringsmonn), eller `None`.
@@ -173,13 +89,13 @@ fn continuous(d: &impl Continuous, value: f64, cumulative: bool, inverse: bool) 
 impl DistributionCommand {
     /// Passer antallet argumenter?
     pub fn accepts(self, arity: usize) -> bool {
-        let base = self.family.parameters() + 1;
+        let base = usize::from(self.family.parameters()) + 1;
         arity == base || (!self.inverse && arity == base + 1)
     }
 
     /// Plassen (fra 0) til argumentet `kumulativ`, når kommandoen har det.
     pub fn cumulative_position(self) -> Option<usize> {
-        (!self.inverse).then(|| self.family.parameters() + 1)
+        (!self.inverse).then(|| usize::from(self.family.parameters()) + 1)
     }
 
     /// Verdien av kommandoen. Ugyldige parametre gir NaN (udefinert).
@@ -191,7 +107,7 @@ impl DistributionCommand {
         if !self.accepts(args.len()) {
             return None;
         }
-        let (parameters, rest) = args.split_at(self.family.parameters());
+        let (parameters, rest) = args.split_at(usize::from(self.family.parameters()));
         let value = rest[0];
         let cumulative = match rest.get(1) {
             Some(flag) if flag.is_nan() => return None,
@@ -254,6 +170,17 @@ mod tests {
         assert_eq!(run("Poisson", &[3.0, 1e18, 1.0]), 1.0);
         assert_eq!(run("InversPoisson", &[3.0, 1.0]), f64::INFINITY);
         assert!((run("InversT", &[10.0, 0.975]) - 2.228_138_851_986_27).abs() < 1e-9);
+    }
+
+    /// Antallet argumenter i kommandoregisteret er det motoren godtar.
+    #[test]
+    fn the_command_table_tells_the_accepted_arity() {
+        for row in commands::of(Owner::Distribution) {
+            let command = distribution_command(row.name()).unwrap();
+            for count in 0..10 {
+                assert_eq!(command.accepts(count), row.arity.accepts(count), "{}", row.name());
+            }
+        }
     }
 
     #[test]

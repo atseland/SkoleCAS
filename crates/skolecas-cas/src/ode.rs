@@ -18,12 +18,9 @@ use crate::factor;
 use crate::integrate;
 use crate::node::{self, Cn, Node};
 use crate::numeric;
+use crate::placeholder::{P, Q, Y};
+use crate::sign;
 use crate::simplify::{self, simplify};
-
-/// Plassholdere for `y`, `y'` og `y''` i den omskrevne likningen.
-const Y: &str = "\u{2}y";
-const P: &str = "\u{2}p";
-const Q: &str = "\u{2}q";
 
 /// Navnene i en differensiallikning.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -519,7 +516,7 @@ fn forcing_term(t: &Node, x: &str) -> Option<Vec<Term>> {
                 let n = e.as_num().filter(|r| r.is_integer() && !r.is_negative())?;
                 degree += n.to_integer().to_usize()?;
             }
-            Node::Pow(b, e) if !b.depends_on(x) && node::is_positive(b) => {
+            Node::Pow(b, e) if !b.depends_on(x) && sign::is_positive(b) => {
                 let (slope, rest) = linear_in(e, x)?;
                 let rate = if **b == Node::Const(Cn::E) {
                     slope

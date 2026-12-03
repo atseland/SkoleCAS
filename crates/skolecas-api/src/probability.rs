@@ -975,6 +975,11 @@ struct Run {
     test: TestSettings,
 }
 
+/// Er kommandoen en av modulens?
+pub(crate) fn handles(command: &str) -> bool {
+    command.starts_with("probability_")
+}
+
 /// Panelets kommandoer, se [`crate::rpc`].
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
     fn arguments<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {

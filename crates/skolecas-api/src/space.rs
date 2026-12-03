@@ -228,6 +228,11 @@ fn arguments<T: serde::de::DeserializeOwned>(args: Json) -> Result<T, String> {
     serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
 }
 
+/// Er kommandoen en av modulens?
+pub(crate) fn handles(command: &str) -> bool {
+    command == "scene3" || command.starts_with("space_")
+}
+
 /// Kommandoene til 3D-visningen.
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Json, String> {
     #[derive(Deserialize)]

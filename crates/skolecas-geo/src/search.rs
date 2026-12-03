@@ -3,11 +3,13 @@
 //! dem alle løsningene (uendelig mange, uløst), søker kalleren numerisk i [`DEFAULT_RANGE`], og
 //! svaret regnes som avgrenset.
 
+use skolecas_expr::commands::{self, CasOp, Op};
 use skolecas_expr::{BinaryOp, EmptyEnv, Env, Expr, UnaryOp, eval_f64};
 
 use crate::Definition;
 use crate::conic::isolate_roots;
 use crate::construction::State;
+use crate::polynomial::univariate;
 use crate::symbolic::{self, StateLookup};
 use crate::{angles, memo};
 
@@ -21,100 +23,18 @@ pub(crate) fn is_whole(from: f64, to: f64) -> bool {
     (from, to) == WHOLE_LINE
 }
 
-/// Høyeste grad som behandles som polynom.
-const MAX_DEGREE: usize = 60;
-/// Så liten del av summen av leddene kan være ren avrunding.
-const NOISE: f64 = 1e-14;
 /// Hvor nær null (relativt) et vendepunkt i et polynom må være for å være en dobbel rot.
 const TOUCH: f64 = 1e-13;
 
-/// Et polynom: koeffisientene fra grad 0, hver med størrelsen på leddene den er summen av, så
-/// avrundingsrester (`0.1 + 0.2 - 0.3`) kan skilles fra små koeffisienter.
-struct Polynomial(Vec<(f64, f64)>);
-
-impl Polynomial {
-    fn constant(v: f64) -> Self {
-        Polynomial(vec![(v, v.abs())])
-    }
-
-    fn add(mut self, other: Polynomial, sign: f64) -> Self {
-        if other.0.len() > self.0.len() {
-            self.0.resize(other.0.len(), (0.0, 0.0));
-        }
-        for (into, (v, size)) in self.0.iter_mut().zip(other.0) {
-            *into = (into.0 + sign * v, into.1 + size);
-        }
-        self
-    }
-
-    fn multiply(&self, other: &Polynomial) -> Option<Self> {
-        let length = self.0.len() + other.0.len() - 1;
-        if length > MAX_DEGREE + 1 {
-            return None;
-        }
-        let mut out = vec![(0.0, 0.0); length];
-        for (i, a) in self.0.iter().enumerate() {
-            for (j, b) in other.0.iter().enumerate() {
-                out[i + j].0 += a.0 * b.0;
-                out[i + j].1 += a.1 * b.1;
-            }
-        }
-        Some(Polynomial(out))
-    }
-
-    /// Koeffisientene uten avrundingsrester øverst; tom for nullpolynomet.
-    fn coefficients(&self) -> Option<Vec<f64>> {
-        let mut out: Vec<f64> =
-            self.0.iter().map(|(v, size)| if v.abs() <= NOISE * size { 0.0 } else { *v }).collect();
-        while out.last() == Some(&0.0) {
-            out.pop();
-        }
-        out.iter().all(|v| v.is_finite()).then_some(out)
-    }
-}
-
-/// `expr` som polynom i `var`, med verdiene fra `env` for alt annet. `None` når det ikke er et
-/// polynom ut fra oppbygningen.
-fn polynomial(expr: &Expr, var: &str, env: &dyn Env) -> Option<Polynomial> {
-    if !expr.free_symbols().contains(var) {
-        return eval_f64(expr, env).ok().filter(|v| v.is_finite()).map(Polynomial::constant);
-    }
-    let go = |e: &Expr| polynomial(e, var, env);
-    Some(match expr {
-        Expr::Symbol(s) if s == var => Polynomial(vec![(0.0, 0.0), (1.0, 1.0)]),
-        Expr::Unary { op: UnaryOp::Neg, expr } => Polynomial::constant(0.0).add(go(expr)?, -1.0),
-        Expr::Binary { op: BinaryOp::Add, lhs, rhs } => go(lhs)?.add(go(rhs)?, 1.0),
-        Expr::Binary { op: BinaryOp::Sub, lhs, rhs } => go(lhs)?.add(go(rhs)?, -1.0),
-        Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => go(lhs)?.multiply(&go(rhs)?)?,
-        Expr::Binary { op: BinaryOp::Div, lhs, rhs } if !rhs.free_symbols().contains(var) => {
-            let divisor = eval_f64(rhs, env).ok().filter(|v| v.is_finite() && *v != 0.0)?;
-            go(lhs)?.multiply(&Polynomial::constant(1.0 / divisor))?
-        }
-        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } if !rhs.free_symbols().contains(var) => {
-            let n = eval_f64(rhs, env).ok()?;
-            if n.fract() != 0.0 || !(0.0..=MAX_DEGREE as f64).contains(&n) {
-                return None;
-            }
-            let base = go(lhs)?;
-            let mut out = Polynomial::constant(1.0);
-            for _ in 0..n as usize {
-                out = out.multiply(&base)?;
-            }
-            out
-        }
-        _ => return None,
-    })
-}
-
 /// Kan søk på `expr` gjøres uten den symbolske motoren?
 pub(crate) fn is_polynomial(expr: &Expr, var: &str, env: &dyn Env) -> bool {
-    polynomial(expr, var, env).is_some()
+    univariate(expr, var, env).is_some()
 }
 
 /// Nullpunktene til et polynom. Faktorene i et produkt eller en potens løses hver for seg, som er
 /// nøyaktigere enn å gange ut først.
 fn polynomial_roots(expr: &Expr, var: &str, env: &dyn Env) -> Option<Vec<f64>> {
-    let whole = polynomial(expr, var, env)?.coefficients()?;
+    let whole = univariate(expr, var, env)?.coefficients()?;
     // Nullpolynomet har ingen enkeltstående nullpunkter.
     if whole.is_empty() {
         return Some(Vec::new());
@@ -182,7 +102,10 @@ pub(crate) fn zeros(state: &State, body: &Expr, var: &str, env: &dyn Env) -> Opt
     if let Some(roots) = polynomial_roots(body, var, env) {
         return Some(roots);
     }
-    let Expr::List(items) = ask(state, "Nullpunkt", body, var)? else { return None };
+    let Expr::List(items) = ask(state, commands::norwegian(Op::Cas(CasOp::Roots)), body, var)?
+    else {
+        return None;
+    };
     let mut roots = items
         .iter()
         .map(|item| match item {
@@ -200,7 +123,7 @@ pub(crate) fn turning_points(
     var: &str,
     env: &dyn Env,
 ) -> Option<Vec<f64>> {
-    if let Some(c) = polynomial(body, var, env).and_then(|p| p.coefficients()) {
+    if let Some(c) = univariate(body, var, env).and_then(|p| p.coefficients()) {
         let derivative: Vec<f64> =
             c.iter().enumerate().skip(1).map(|(i, v)| v * i as f64).collect();
         let flat = isolate_roots(&derivative, TOUCH);
@@ -219,7 +142,10 @@ pub(crate) fn turning_points(
             .collect();
         return Some(tidy(&mut found));
     }
-    let Expr::List(items) = ask(state, "Ekstremalpunkt", body, var)? else { return None };
+    let Expr::List(items) = ask(state, commands::norwegian(Op::Cas(CasOp::Extremum)), body, var)?
+    else {
+        return None;
+    };
     let mut found = items
         .iter()
         .map(|item| match item {

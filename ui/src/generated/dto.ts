@@ -132,6 +132,8 @@ export interface ObjectDto {
   trace?: boolean;
   /** Punktet er funnet ved et numerisk søk i dette intervallet; det kan finnes flere utenfor. */
   searched?: [number, number];
+  /** Det numeriske søket bak punktet kunne ikke se alle løsningene, så det kan mangle noen. */
+  incomplete?: boolean;
   /** En funksjon det ikke ble funnet noen verdier for, så den har ingen graf. */
   noValues?: boolean;
 }
@@ -197,6 +199,8 @@ export interface SuggestionResult {
   found: number;
   /** Intervallet det er søkt numerisk i, når det kan finnes flere løsninger utenfor. */
   searched: [number, number] | null;
+  /** Det numeriske søket kunne ikke se alle løsningene i intervallet. */
+  incomplete?: boolean;
 }
 
 /** Et klikk i en visning med et verktøy valgt. */

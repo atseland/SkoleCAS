@@ -299,7 +299,12 @@ struct Fitting {
     model: Model,
 }
 
-pub(crate) fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+/// Er kommandoen en av modulens?
+pub(crate) fn handles(command: &str) -> bool {
+    command.starts_with("stats_")
+}
+
+pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
     let s = &mut host.session;
     match command {
         "stats_one" => encode(StatsReply::from(s.stats_one(&arguments::<Range>(args)?.range))),

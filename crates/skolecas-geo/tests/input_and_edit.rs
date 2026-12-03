@@ -134,3 +134,47 @@ fn a_numbered_solution_that_does_not_apply_keeps_the_ordinary_explanation() {
     let made = input(&mut c, "Q = Skjæring(k, c, 2)").unwrap();
     assert!(matches!(c.get(made[0]).unwrap().definition, Definition::Intersection { .. }));
 }
+
+/// Teksten et objekt vises og lagres med, kan skrives inn og redigeres inn igjen, også når
+/// grafene er skrevet rett inn i skjæringen.
+#[test]
+fn the_shown_text_of_an_intersection_can_be_typed_again() {
+    const SETUP: [&str; 3] = ["f(x) = x^2", "k = 2", "A = (0, 0)"];
+    let fresh = || {
+        let mut c = Construction::new();
+        for line in SETUP {
+            input(&mut c, line).unwrap_or_else(|e| panic!("{line}: {e}"));
+        }
+        c
+    };
+    let text = |c: &Construction, id: ObjectId| {
+        skolecas_expr::to_text(&c.definition_expr(id).expect("har en definisjon"))
+    };
+    for written in [
+        "Skjæring(x^2, x + 2)",
+        "GrafSkjæring(x^2, x + 2)",
+        "Skjæring(f, x + k)",
+        "Skjæring(x^2, y = x + 2)",
+        "Skjæring(x^2, x + 2, 2)",
+        "GraphIntersect(f, x + 2, 1)",
+        "GrafSkjæring(x^2, x + 2, 1, -5, 5)",
+        "l = Linje(A, Skjæring(x^2, x + 2, 2))",
+        "M = Midtpunkt(A, GrafSkjæring(f, x + 2, 2))",
+    ] {
+        let mut first = fresh();
+        let made = input(&mut first, written).unwrap_or_else(|e| panic!("{written}: {e}"));
+        for made in made {
+            let shown = text(&first, made);
+            let mut again = fresh();
+            let typed =
+                input(&mut again, &shown).unwrap_or_else(|e| panic!("{written} → {shown}: {e}"));
+            assert_eq!(typed.len(), 1, "{shown}");
+            assert_eq!(text(&again, typed[0]), shown, "{written}");
+            assert_eq!(again.value(typed[0]), first.value(made), "{shown}");
+            edit(&mut again, typed[0], &shown)
+                .unwrap_or_else(|e| panic!("redigering {shown}: {e}"));
+            assert_eq!(text(&again, typed[0]), shown, "{written}");
+            assert_eq!(again.value(typed[0]), first.value(made), "{shown}");
+        }
+    }
+}

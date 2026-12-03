@@ -5,12 +5,14 @@
 
 use serde::{Deserialize, Serialize};
 use skolecas_expr::Expr;
+use skolecas_expr::commands::{self, Op, TextOp};
 
 use crate::compute::{intersect, intersection_count, project};
 // --- dynamics ---
 use crate::ShapeDef;
 use crate::construction::literal;
 use crate::graph;
+use crate::picks::{Picked, Picks};
 use crate::primitives::{self, primitive};
 use crate::{
     Construction, Definition, GeoError, GeoPrimitive, ObjectId, ObjectKind, Point2, Shape,
@@ -144,6 +146,33 @@ pub(crate) struct Pick {
     pub(crate) choice: Choice,
     pub(crate) kind: ObjectKind,
     pub(crate) position: Point2,
+}
+
+impl Picked for Pick {
+    fn existing(&self) -> Option<ObjectId> {
+        match self.choice {
+            Choice::Existing(id) => Some(id),
+            Choice::New(_) => None,
+        }
+    }
+
+    fn alive(&self, c: &Construction) -> bool {
+        match &self.choice {
+            Choice::Existing(id) => c.get(*id).is_some(),
+            Choice::New(def) => def.object_parents().iter().all(|id| c.get(*id).is_some()),
+        }
+    }
+
+    fn create(&self, c: &mut Construction) -> Result<ObjectId, GeoError> {
+        match &self.choice {
+            Choice::Existing(id) => Ok(*id),
+            Choice::New(def) => c.add(def.clone()),
+        }
+    }
+
+    fn distance(&self, other: &Self) -> f64 {
+        self.position.distance(other.position)
+    }
 }
 
 fn is_circle(k: ObjectKind) -> bool {
@@ -401,7 +430,7 @@ pub(crate) fn resolve_world(
 #[derive(Debug, Clone)]
 pub struct ToolSession {
     tool: Tool,
-    picks: Vec<Pick>,
+    picks: Picks<Pick>,
     value: Option<Expr>,
     slider: SliderSpec,
     /// Toleransen for å treffe igjen et punkt som ikke er opprettet ennå.
@@ -414,7 +443,7 @@ impl ToolSession {
     pub fn new(tool: Tool) -> Self {
         ToolSession {
             tool,
-            picks: Vec::new(),
+            picks: Picks::default(),
             value: None,
             slider: SliderSpec::default(),
             tolerance: 1e-9,
@@ -440,13 +469,7 @@ impl ToolSession {
 
     /// Eksisterende objekter som er valgt så langt (til utheving).
     pub fn selected(&self) -> Vec<ObjectId> {
-        self.picks
-            .iter()
-            .filter_map(|p| match p.choice {
-                Choice::Existing(id) => Some(id),
-                Choice::New(_) => None,
-            })
-            .collect()
+        self.picks.selected()
     }
 
     /// Avbryt og start verktøyet på nytt.
@@ -478,7 +501,7 @@ impl ToolSession {
 
     /// Håndter et klikk der kalleren har bestemt målet.
     pub fn click(&mut self, c: &mut Construction, click: Click) -> Result<ToolOutcome, GeoError> {
-        self.forget_deleted(c);
+        self.picks.forget_deleted(c);
         if self.tool == Tool::Slider {
             return self.finish(c, click.position);
         }
@@ -496,7 +519,7 @@ impl ToolSession {
         position: Point2,
         tolerance: f64,
     ) -> Result<ToolOutcome, GeoError> {
-        self.forget_deleted(c);
+        self.picks.forget_deleted(c);
         if self.tool == Tool::Slider {
             return self.finish(c, position);
         }
@@ -520,24 +543,13 @@ impl ToolSession {
         c: &mut Construction,
         value: Expr,
     ) -> Result<ToolOutcome, GeoError> {
-        self.forget_deleted(c);
+        self.picks.forget_deleted(c);
         if !self.awaiting_value() {
             return Err(GeoError::NoPendingValue);
         }
         self.value = Some(value);
         let at = self.picks.last().map_or(Point2::new(0.0, 0.0), |p| p.position);
         self.finish(c, at)
-    }
-
-    /// Valg kan peke på objekter som er slettet eller angret siden forrige klikk.
-    fn forget_deleted(&mut self, c: &Construction) {
-        let alive = |p: &Pick| match &p.choice {
-            Choice::Existing(id) => c.get(*id).is_some(),
-            Choice::New(def) => def.object_parents().iter().all(|id| c.get(*id).is_some()),
-        };
-        if !self.picks.iter().all(alive) {
-            self.picks.clear();
-        }
     }
 
     fn closes_polygon(&self, pick: &Pick, at: Point2, tolerance: f64) -> bool {
@@ -547,14 +559,6 @@ impl ToolSession {
                 Choice::Existing(_) => first.choice == pick.choice,
                 Choice::New(_) => first.position.distance(at) <= tolerance,
             })
-    }
-
-    fn repeats(&self, pick: &Pick, tolerance: f64) -> bool {
-        self.picks.iter().any(|p| match (&p.choice, &pick.choice) {
-            (Choice::Existing(a), Choice::Existing(b)) => a == b,
-            (Choice::New(_), Choice::New(_)) => p.position.distance(pick.position) <= tolerance,
-            _ => false,
-        })
     }
 
     fn accept(
@@ -568,7 +572,7 @@ impl ToolSession {
             return self.finish(c, at);
         }
         let point_exists = self.tool == Tool::Point && matches!(pick.choice, Choice::Existing(_));
-        if point_exists || self.repeats(&pick, tolerance) {
+        if point_exists || self.picks.repeats(&pick, tolerance) {
             return Ok(ToolOutcome::Ignored);
         }
         self.picks.push(pick);
@@ -612,19 +616,8 @@ impl ToolSession {
         }
 
         let mut created = Vec::new();
-        let mut ids = Vec::new();
-        let mut kinds = Vec::new();
-        for pick in &self.picks {
-            ids.push(match &pick.choice {
-                Choice::Existing(id) => *id,
-                Choice::New(def) => {
-                    let id = c.add(def.clone())?;
-                    created.push(id);
-                    id
-                }
-            });
-            kinds.push(pick.kind);
-        }
+        let ids = self.picks.create(c, &mut created)?;
+        let kinds: Vec<ObjectKind> = self.picks.iter().map(|p| p.kind).collect();
         let value =
             || self.value.clone().ok_or(GeoError::InvalidDefinition("verktøyet mangler en verdi"));
         // Verktøy der rekkefølgen på punkt og annet objekt er valgfri.
@@ -835,21 +828,21 @@ impl ToolSession {
                 ])
             }
         };
-        c.input(Expr::call("Tekst", vec![text.clone(), at]))
+        c.input(Expr::call(commands::norwegian(Op::Text(TextOp::Plain)), vec![text.clone(), at]))
     }
 
     /// Gummistrikk: formene verktøyet ville laget hvis det ble klikket ved `mouse`, eller en
     /// skisse av valgene så langt. Konstruksjonen endres ikke.
     pub fn preview(&self, c: &Construction, mouse: Point2, tolerance: f64) -> Vec<GeoPrimitive> {
         let mut session = self.clone();
-        session.forget_deleted(c);
+        session.picks.forget_deleted(c);
         let mut closing = false;
         if let Some(slot) = session.tool.slot(&session.picks)
             && let Some(pick) = resolve_world(c, slot, mouse, tolerance, session.view)
         {
             if session.closes_polygon(&pick, mouse, tolerance) {
                 closing = true;
-            } else if !session.repeats(&pick, tolerance) {
+            } else if !session.picks.repeats(&pick, tolerance) {
                 session.picks.push(pick);
             }
         }

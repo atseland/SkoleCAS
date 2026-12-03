@@ -361,15 +361,14 @@ pub(crate) fn evaluate(state: &State, def: &ShapeDef) -> Option<GeoValue> {
 }
 
 /// `Median(A, B, C)` med tre punkter er medianen i trekanten; ellers er det den statistiske.
-pub(crate) fn declines(state: &State, name: &str, args: &[skolecas_expr::Expr]) -> bool {
-    name == "Median"
-        && !(args.len() == 3
-            && args.iter().all(|a| match a {
-                skolecas_expr::Expr::Symbol(s) => {
-                    state.by_name(s).is_ok_and(|o| o.kind == ObjectKind::Point)
-                }
-                _ => false,
-            }))
+pub(crate) fn is_triangle_median(state: &State, args: &[skolecas_expr::Expr]) -> bool {
+    args.len() == 3
+        && args.iter().all(|a| match a {
+            skolecas_expr::Expr::Symbol(s) => {
+                state.by_name(s).is_ok_and(|o| o.kind == ObjectKind::Point)
+            }
+            _ => false,
+        })
 }
 
 impl From<ShapeDef> for Definition {

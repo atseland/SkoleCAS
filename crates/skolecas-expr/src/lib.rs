@@ -65,6 +65,7 @@ pub use error::{ParseError, Span, decimal_comma_of};
 pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};
 
 pub mod combinatorics;
+pub mod commands;
 pub mod format;
 pub use latex::to_latex;
 pub use lexer::ParseContext;

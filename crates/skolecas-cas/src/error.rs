@@ -16,7 +16,7 @@ pub enum CasError {
     #[error("Ukjent kommando «{0}».")]
     UnknownCommand(String),
     #[error("Feil bruk av «{command}». Bruk: {usage}")]
-    Arguments { command: String, usage: &'static str },
+    Arguments { command: String, usage: String },
     #[error("Oppgi hvilken variabel det gjelder.")]
     AmbiguousVariable,
     #[error("Klarte ikke å løse likningen symbolsk. Prøv NLøs.")]

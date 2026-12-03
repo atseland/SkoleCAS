@@ -10,10 +10,10 @@ use skolecas_expr::{
 };
 use skolecas_num::Viewport;
 
-use crate::command::{self, command_names};
+use crate::command;
 use crate::compute::{self, analyze};
 use crate::defer::{self, DeferPolicy, Deferral};
-use crate::expression::{self, CURVE, GeoEnv};
+use crate::expression::{self, GeoEnv};
 use crate::graph;
 use crate::history::{Entry, Snapshot};
 use crate::naming::{auto_name, is_valid_name, name_error};
@@ -44,12 +44,22 @@ pub struct GeoObject {
     // --- named ---
     /// Brukeren har gitt likningen eller ulikheten navnet; da skrives den `k: …`.
     pub(crate) named: bool,
+    // --- ufullstendige søk ---
+    /// Et numerisk søk bak verdien kunne ikke se alle løsningene.
+    pub(crate) incomplete: bool,
 }
 
 impl GeoObject {
     /// Alle uttrykkene objektet har: i definisjonen, i vilkåret og i fargen.
     pub(crate) fn expressions(&self) -> impl Iterator<Item = &Expr> {
         self.definition.expr().into_iter().chain(self.style.look.expressions())
+    }
+
+    // --- ufullstendige søk ---
+    /// Verdien kommer fra et numerisk søk på en graf som svinger tettere enn søket kan se, så det
+    /// kan mangle løsninger (og numrene på løsningene kan være forskjøvet).
+    pub fn search_incomplete(&self) -> bool {
+        self.incomplete
     }
 
     /// Objektene verdien avhenger av direkte.
@@ -154,56 +164,6 @@ impl State {
             .ok_or_else(|| GeoError::UnknownName(name.to_owned()))
     }
 
-    fn children(&self) -> BTreeMap<ObjectId, Vec<ObjectId>> {
-        let mut out: BTreeMap<ObjectId, Vec<ObjectId>> = BTreeMap::new();
-        for o in self.objects.values() {
-            for p in &o.parents {
-                out.entry(*p).or_default().push(o.id);
-            }
-        }
-        out
-    }
-
-    /// `roots` og alt som avhenger av dem.
-    pub(crate) fn closure(&self, roots: &[ObjectId]) -> BTreeSet<ObjectId> {
-        let children = self.children();
-        let mut seen = BTreeSet::new();
-        let mut stack = roots.to_vec();
-        while let Some(id) = stack.pop() {
-            if seen.insert(id) {
-                stack.extend(children.get(&id).into_iter().flatten());
-            }
-        }
-        seen
-    }
-
-    /// Alle objekter med foreldre foran barn; ellers i opprettelsesrekkefølge.
-    pub fn topological_order(&self) -> Vec<ObjectId> {
-        let children = self.children();
-        let mut waiting: BTreeMap<ObjectId, usize> =
-            self.objects.values().map(|o| (o.id, o.parents.len())).collect();
-        let mut ready: BTreeSet<ObjectId> =
-            waiting.iter().filter(|(_, n)| **n == 0).map(|(id, _)| *id).collect();
-        let mut order = Vec::with_capacity(self.objects.len());
-        while let Some(id) = ready.pop_first() {
-            order.push(id);
-            for child in children.get(&id).into_iter().flatten() {
-                if let Some(n) = waiting.get_mut(child) {
-                    *n -= 1;
-                    if *n == 0 {
-                        ready.insert(*child);
-                    }
-                }
-            }
-        }
-        debug_assert_eq!(order.len(), self.objects.len(), "avhengighetsgrafen har en sykel");
-        order
-    }
-
-    pub(crate) fn ordered(&self, set: &BTreeSet<ObjectId>) -> Vec<ObjectId> {
-        self.topological_order().into_iter().filter(|id| set.contains(id)).collect()
-    }
-
     pub(crate) fn refresh(&mut self, id: ObjectId) {
         let Some(object) = self.objects.get(&id).cloned() else { return };
         // --- locus --- samples med egne regler for bildebudsjettet.
@@ -221,11 +181,16 @@ impl State {
         {
             object.derived = derived;
         }
-        let Some(value) = self.objects.get(&id).map(|o| compute::evaluate(self, o)) else { return };
-        if self.objects.get(&id).is_some_and(|o| o.value != value)
+        let Some((value, incomplete)) =
+            self.objects.get(&id).map(|o| graph::watching(|| compute::evaluate(self, o)))
+        else {
+            return;
+        };
+        if self.objects.get(&id).is_some_and(|o| o.value != value || o.incomplete != incomplete)
             && let Ok(object) = self.get_mut(id)
         {
             object.value = value;
+            object.incomplete = incomplete;
         }
     }
 
@@ -235,43 +200,6 @@ impl State {
         for id in self.affected(changed) {
             self.refresh(id);
         }
-    }
-
-    /// `roots` og alt som avhenger av dem, med foreldre foran barn. Ser bare på den delen av
-    /// grafen som berøres, så et drag ikke sorterer hele konstruksjonen.
-    fn affected(&self, roots: &[ObjectId]) -> Vec<ObjectId> {
-        let children = self.children();
-        let mut set = BTreeSet::new();
-        let mut stack = roots.to_vec();
-        while let Some(id) = stack.pop() {
-            if set.insert(id) {
-                stack.extend(children.get(&id).into_iter().flatten());
-            }
-        }
-        let mut waiting: BTreeMap<ObjectId, usize> = set
-            .iter()
-            .map(|id| {
-                let parents =
-                    self.objects.get(id).map(|o| o.parents.as_slice()).unwrap_or_default();
-                (*id, parents.iter().filter(|p| set.contains(p)).count())
-            })
-            .collect();
-        let mut ready: BTreeSet<ObjectId> =
-            waiting.iter().filter(|(_, n)| **n == 0).map(|(id, _)| *id).collect();
-        let mut order = Vec::with_capacity(set.len());
-        while let Some(id) = ready.pop_first() {
-            order.push(id);
-            for child in children.get(&id).into_iter().flatten() {
-                if let Some(n) = waiting.get_mut(child) {
-                    *n -= 1;
-                    if *n == 0 {
-                        ready.insert(*child);
-                    }
-                }
-            }
-        }
-        debug_assert_eq!(order.len(), set.len(), "avhengighetsgrafen har en sykel");
-        order
     }
 
     /// Valider definisjonen til `id` på nytt (etter at navn eller typer er endret).
@@ -785,6 +713,7 @@ impl Construction {
                 parents: analysis.parents,
                 derived: None,
                 named: false,
+                incomplete: false,
             };
             Arc::make_mut(&mut state.names).insert(name, id);
             state.objects.insert(id, Arc::new(object));
@@ -1238,18 +1167,12 @@ pub(crate) fn parse_context<'a>(
     // --- /ode ---
     // --- probability ---
     crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
-    skolecas_num::distribution_command_names().for_each(|name| ctx.define_function(name));
     // --- /probability ---
-    // `x` og `y` utelates: `x(A)` blir et kall når `A` er et punkt, ellers multiplikasjon.
-    let hooks = expression::hook_names().filter(|n| !expression::COORDINATES.contains(n));
-    // --- ode ---
-    crate::ode::names().for_each(|name| ctx.define_function(name));
-    // --- /ode ---
-    // --- dynamics ---
-    crate::actions::names().for_each(|name| ctx.define_function(name));
-    for name in hooks.chain(command_names()).chain(CURVE).chain(expression::TEXT) {
-        ctx.define_function(name);
-    }
+    // Kommandoene og målefunksjonene leses som kall. `x` og `y` utelates: `x(A)` blir et kall når
+    // `A` er et punkt, ellers multiplikasjon.
+    crate::names::function_names()
+        .filter(|n| !expression::COORDINATES.contains(n))
+        .for_each(|name| ctx.define_function(name));
     for (name, kind) in objects {
         match kind {
             ObjectKind::Function => ctx.define_function(name),

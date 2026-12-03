@@ -50,7 +50,9 @@ export default function AlgebraRow(props: {
   async function suggest(key: string) {
     const result = await change(api.applySuggestion(object().id, key));
     if (!result) return;
-    if (result.searched) {
+    if (result.incomplete) {
+      inform(t("suggest.incomplete"));
+    } else if (result.searched) {
       const [from, to] = result.searched;
       inform(t(result.found ? "suggest.limited" : "suggest.noneLimited", { from, to }));
     } else if (result.created === 0) {
@@ -239,6 +241,9 @@ export default function AlgebraRow(props: {
           {(range) => (
             <p class="search-note">{t("search.limited", { from: range()[0], to: range()[1] })}</p>
           )}
+        </Show>
+        <Show when={object().incomplete}>
+          <p class="search-note">{t("search.incomplete")}</p>
         </Show>
         <Show when={object().noValues}>
           <p class="hint">{t("flow.noGraph")}</p>

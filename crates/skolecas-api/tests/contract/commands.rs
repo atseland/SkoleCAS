@@ -1,7 +1,7 @@
 //! Kommandolistene mot motoren: hver kommando finnes, og de som regnes som lesing, endrer ingenting.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
@@ -52,6 +52,67 @@ fn the_engine_knows_every_command() {
         let reply = call_file(&host, command, json!({}), &Cancel);
         assert!(!unknown(&reply), "{command}: {reply:?}");
     }
+}
+
+/// Kommandoer motoren har bare for testene.
+const TEST_COMMANDS: &[&str] = &["autosave", "sheet_cell", "test_panic"];
+
+/// Navnene i `match`-grenene til rutingfunksjonene (`rpc`, `call` og `call_file`) i `source`.
+fn routed(source: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    // Slutten på rutingfunksjonen vi står i: en klamme med samme innrykk som `fn`.
+    let mut end: Option<String> = None;
+    for line in source.lines() {
+        let text = line.trim_start();
+        match &end {
+            Some(close) if line == close => end = None,
+            Some(_) => {
+                let pattern = text.strip_prefix("| ").unwrap_or(text);
+                if pattern.starts_with('"') && (text.contains("=>") || text.ends_with('"')) {
+                    let before = pattern.split("=>").next().unwrap_or_default();
+                    let before = before.split(" if ").next().unwrap_or_default();
+                    found.extend(before.split('"').skip(1).step_by(2).map(str::to_owned));
+                }
+            }
+            None if ["fn rpc(", "fn call(", "fn call_file("].iter().any(|f| text.contains(f))
+                && !text.starts_with("//") =>
+            {
+                end = Some(format!("{}}}", &line[..line.len() - text.len()]));
+            }
+            None => {}
+        }
+    }
+    found
+}
+
+fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).expect("kildemappen").flatten() {
+        let (path, name) = (entry.path(), entry.file_name());
+        if path.is_dir() {
+            if name != "tests" {
+                sources(&path, found);
+            }
+        // `speech.rs` har en `call` som leser matematiske funksjoner, ikke kommandoer.
+        } else if name != "tests.rs" && name != "speech.rs" {
+            found.push(path);
+        }
+    }
+}
+
+/// Den andre veien: en ny gren i motoren skal føres i en av listene.
+#[test]
+fn every_routed_command_is_listed() {
+    let mut files = Vec::new();
+    sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+    let routed: BTreeSet<String> =
+        files.iter().flat_map(|f| routed(&std::fs::read_to_string(f).expect("kildefil"))).collect();
+    assert!(routed.len() > 90, "fant bare {} grener; leses kilden riktig?", routed.len());
+    let listed = [READ_COMMANDS, WRITE_COMMANDS, SHELL_COMMANDS, &FILE_COMMANDS[..]].concat();
+    let missing: Vec<&String> = routed
+        .iter()
+        .filter(|c| !listed.contains(&c.as_str()) && !TEST_COMMANDS.contains(&c.as_str()))
+        .collect();
+    assert!(missing.is_empty(), "ikke ført i skolecas_api::contract: {missing:?}");
 }
 
 /// Argumenter som får lesekommandoen til å gjøre arbeidet sitt.

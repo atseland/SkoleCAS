@@ -6,6 +6,7 @@
 //! argumentene: tre eller fire tall er fordelingen, geometri er den vinkelrette linjen.
 
 use skolecas_expr::Expr;
+use skolecas_expr::commands::{self, Owner};
 use skolecas_num::distribution_command;
 
 use crate::ObjectKind;
@@ -46,7 +47,10 @@ pub(crate) const NORMAL_HINT: &str = "«Normal» med tall er normalfordelingen: 
 
 /// Skal kallet tolkes som en fordeling? `Normal` med geometri som argumenter er aldri det.
 pub(crate) fn claims(state: &State, name: &str, args: &[Expr]) -> bool {
-    is_call(name, args.len()) && (name != "Normal" || args.iter().all(|a| is_numeric(state, a)))
+    // `Normal` er også en konstruksjon; da er det fordelingen bare med tall.
+    is_call(name, args.len())
+        && (commands::find(Owner::Construction, name).is_none()
+            || args.iter().all(|a| is_numeric(state, a)))
 }
 
 /// Sannhetsordet argumentet på plass `position` er, når det er plassen til `kumulativ`.

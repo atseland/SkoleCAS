@@ -6,17 +6,19 @@
 
 use num_bigint::BigInt;
 use num_rational::BigRational;
-use num_traits::{One, Signed, ToPrimitive, Zero};
+use num_traits::{One, Signed, ToPrimitive};
 use skolecas_expr::{BindVar, Constant, EmptyEnv, Expr, RelOp, eval_f64};
 
 use crate::calculus;
 use crate::condition::{self, Assumptions};
+use crate::constraint;
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Cn, Node};
 use crate::numeric;
+use crate::sign;
 use crate::simplify::{self, simplify};
-use crate::solve::{self, Constraint};
+use crate::solve;
 use crate::upoly::UPoly;
 
 /// Flest ledd som regnes eksakt når svaret ikke blir et brøktall.
@@ -49,14 +51,7 @@ fn replace(e: &Expr, wanted: &dyn Fn(&Expr) -> bool, with: &Expr) -> Expr {
     if wanted(e) {
         return with.clone();
     }
-    let go = |x: &Expr| replace(x, wanted, with);
-    let boxed = |x: &Expr| Box::new(go(x));
-    match e {
-        Expr::Unary { op, expr } => Expr::Unary { op: *op, expr: boxed(expr) },
-        Expr::Binary { op, lhs, rhs } => Expr::Binary { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) },
-        Expr::Call { name, args } => Expr::call(name.clone(), args.iter().map(go).collect()),
-        other => other.clone(),
-    }
+    e.map_children(|x| replace(x, wanted, with))
 }
 
 /// Løpevariabelen og leddet. `e` og `i` leses som konstanter av parseren, men er her navn.
@@ -183,7 +178,7 @@ fn classify(term: &Node, var: &str) -> Option<Term> {
                     return None;
                 }
                 let integral = beta.as_num().is_some_and(BigRational::is_integer);
-                if !integral && !condition::positive(b, &Assumptions::default()) {
+                if !integral && !sign::positive(b, &Assumptions::default()) {
                     return None;
                 }
                 ratio.push(node::pow((**b).clone(), node::num(alpha)));
@@ -220,30 +215,14 @@ fn power_sums(degree: usize) -> Vec<UPoly> {
     out
 }
 
-fn at(p: &UPoly, x: &Node) -> Node {
-    node::add(
-        p.0.iter()
-            .enumerate()
-            .filter(|(_, c)| !c.is_zero())
-            .map(|(i, c)| {
-                node::mul(vec![node::num(c.clone()), node::pow(x.clone(), node::n(i as i64))])
-            })
-            .collect(),
-    )
-}
-
 /// Lukket form av `Σ_{k=a}^{b} body`, når leddet er et polynom pluss geometriske ledd.
 fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Result<Option<Expr>> {
     let Ok(node) = convert::from_expr(body) else { return Ok(None) };
     // Hull i definisjonsmengden (`(k² - 1)/(k - 1)`) ville forsvunnet i forenklingen.
     let mut constraints = Vec::new();
-    solve::constraints(body, var, &mut constraints);
+    constraint::as_written(body, var, &mut constraints);
     let none = Assumptions::default();
-    let defined = constraints.iter().all(|c| match c {
-        Constraint::NonZero(g) => condition::nonzero(g, &none),
-        Constraint::Positive(g) => condition::positive(g, &none),
-        Constraint::NonNegative(g) => condition::nonneg(g, &none),
-    });
+    let defined = constraints.iter().all(|c| c.proven(&none));
     if !defined {
         return Ok(None);
     }
@@ -288,7 +267,7 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
         let before = node::sub(a.clone(), node::n(1));
         for (c, d) in &powers {
             // 0^0 = 1, så konstante ledd telles som ellers.
-            let range = node::sub(at(&sums[*d], b), at(&sums[*d], &before));
+            let range = node::sub(sums[*d].to_node(b), sums[*d].to_node(&before));
             total.push(node::mul(vec![c.clone(), range]));
         }
     }
@@ -299,12 +278,12 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
                 !r.has_symbols() && numeric::value(r).is_some_and(|v| v.abs() < 1.0 - 1e-12);
             if r.has_symbols() {
                 let size = node::func1("abs", r.clone());
-                if condition::nonneg(&node::sub(size.clone(), node::n(1)), &none) {
+                if sign::nonneg(&node::sub(size.clone(), node::n(1)), &none) {
                     return unsupported("Den geometriske rekken konvergerer ikke: |k| ≥ 1.");
                 }
                 conditions.push(Expr::relation(RelOp::Lt, convert::to_expr(&size)?, Expr::int(1)));
                 // `r^k` med negativ k krever `r ≠ 0`.
-                if lower.is_none_or(|k| k < 0) && !condition::nonzero(r, &none) {
+                if lower.is_none_or(|k| k < 0) && !sign::nonzero(r, &none) {
                     conditions.push(Expr::relation(RelOp::Ne, convert::to_expr(r)?, Expr::int(0)));
                 }
             } else if !small {
@@ -321,7 +300,7 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
         }
         if r.has_symbols() {
             conditions.push(Expr::relation(RelOp::Ne, convert::to_expr(r)?, Expr::int(1)));
-            if lower.is_none_or(|k| k < 0) && !condition::nonzero(r, &none) {
+            if lower.is_none_or(|k| k < 0) && !sign::nonzero(r, &none) {
                 conditions.push(Expr::relation(RelOp::Ne, convert::to_expr(r)?, Expr::int(0)));
             }
         }
@@ -405,7 +384,7 @@ fn exact(
     symbolic: bool,
 ) -> Result<Option<Expr>> {
     let mut constraints = Vec::new();
-    solve::constraints(body, var, &mut constraints);
+    constraint::as_written(body, var, &mut constraints);
     let mut terms = Vec::new();
     for k in from..from + count {
         if crate::budget::charge(200) {

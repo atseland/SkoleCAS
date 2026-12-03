@@ -1,11 +1,12 @@
 //! Valget mellom et punkt `(1, 2, 3)` og vektoren `Vektor(1, 2, 3)` med de samme koordinatene.
 
 use skolecas_expr::Expr;
+use skolecas_expr::commands::{self, Op, SpaceOp};
 
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
 
-/// Navnet kommandoen skrives med.
-const VECTOR: [&str; 2] = ["Vektor", "Vector"];
+/// Vektorkommandoen i rommet.
+const VECTOR: Op = Op::Space(SpaceOp::Vector);
 
 /// Koordinatene i et punkt eller en vektor fra origo skrevet med tre uttrykk, og om det er
 /// vektoren.
@@ -16,7 +17,9 @@ fn coordinates(c: &Construction, id: ObjectId) -> Option<(Vec<Expr>, bool)> {
         (ObjectKind::Point3, Expr::Tuple(items)) if items.len() == 3 => {
             Some((items.clone(), false))
         }
-        (ObjectKind::Vector3, Expr::Call { name, args }) if VECTOR.contains(&name.as_str()) => {
+        (ObjectKind::Vector3, Expr::Call { name, args })
+            if commands::named(name).any(|c| c.op == VECTOR) =>
+        {
             match args.as_slice() {
                 [Expr::Tuple(items)] if items.len() == 3 => Some((items.clone(), true)),
                 [_, _, _] => Some((args.clone(), true)),
@@ -41,7 +44,8 @@ impl Construction {
         if now == vector {
             return Ok(());
         }
-        let expr = if vector { Expr::call(VECTOR[0], items) } else { Expr::Tuple(items) };
+        let expr =
+            if vector { Expr::call(commands::name(VECTOR), items) } else { Expr::Tuple(items) };
         self.redefine(id, Definition::Expression(expr))
     }
 }

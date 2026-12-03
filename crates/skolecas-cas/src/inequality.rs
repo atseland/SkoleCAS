@@ -4,11 +4,12 @@ use std::cmp::Ordering;
 
 use skolecas_expr::{BinaryOp, Constant, Expr, RelOp};
 
+use crate::constraint::{self, Constraint};
 use crate::convert;
 use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
-use crate::solve::{self, Constraint, Domain, Solution};
+use crate::solve::{self, Domain, Solution};
 
 /// Et endepunkt: `node` er `None` for uendelig.
 #[derive(Debug, Clone)]
@@ -295,7 +296,7 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
         return unsupported("Ulikheter med flere ukjente støttes ikke.");
     }
     let mut conditions = Vec::new();
-    solve::constraints(expr, var, &mut conditions);
+    constraint::as_written(expr, var, &mut conditions);
     if difference.any(&|x| *x == Node::Const(crate::node::Cn::I))
         || solve::has_unreal_constant(expr)
     {

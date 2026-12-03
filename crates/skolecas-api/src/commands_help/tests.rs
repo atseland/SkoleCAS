@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use skolecas_expr::commands::{self, Owner};
+
 use super::registry::ENTRIES;
 use super::*;
 use crate::{CalcResult, CasMode, CasResult, CasStatus, Engines, InputResult};
@@ -48,6 +50,44 @@ fn every_documented_name_is_dispatched_by_an_engine() {
         })
         .collect();
     assert!(unknown.is_empty(), "ingen motor tolker: {unknown:?}");
+}
+
+/// Parameternavnene CAS viser ved feil bruk, står som en signatur i hjelpen.
+#[test]
+fn every_cas_usage_is_a_documented_signature() {
+    for row in commands::of(Owner::Cas) {
+        let entry = ENTRIES
+            .iter()
+            .find(|e| e.all_names().any(|n| n == row.name()))
+            .unwrap_or_else(|| panic!("{} mangler", row.name()));
+        assert!(
+            entry.forms.iter().any(|f| f.params == row.signature),
+            "{}: ingen form med {:?}",
+            row.name(),
+            row.signature
+        );
+    }
+}
+
+/// Ingen signatur i hjelpen har et antall argumenter som ingen motor tar, etter
+/// kommandoregisteret.
+#[test]
+fn every_documented_signature_fits_an_arity_in_the_command_table() {
+    let mut wrong = Vec::new();
+    for entry in ENTRIES {
+        for name in entry.all_names() {
+            let rows: Vec<_> = commands::COMMANDS
+                .iter()
+                .filter(|c| c.spellings().any(|s| folded(s) == folded(name)))
+                .collect();
+            for form in entry.forms.iter().filter(|f| !f.variadic()) {
+                if !rows.is_empty() && !rows.iter().any(|r| r.arity.accepts(form.params.len())) {
+                    wrong.push((name, form.params));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
 }
 
 #[test]
