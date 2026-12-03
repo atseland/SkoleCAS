@@ -15,6 +15,7 @@ use skolecas_expr::{
 
 use crate::compute::measure;
 use crate::construction::State;
+use crate::polynomial;
 use crate::symbolic::{self, StateLookup};
 // --- probability ---
 use crate::distributions;
@@ -251,59 +252,10 @@ pub(crate) fn explicit_graph(expr: &Expr) -> Option<&Expr> {
     })
 }
 
-/// Polynomgraden i `x` og `y` så langt den kan ses av oppbygningen; `None` når den ikke kan det.
-fn degree(expr: &Expr) -> Option<u32> {
-    let constant = |e: &Expr| degree(e) == Some(0);
-    Some(match expr {
-        Expr::Number(_) | Expr::Constant(_) => 0,
-        Expr::Symbol(s) => u32::from(s == "x" || s == "y"),
-        Expr::Unary { op: UnaryOp::Neg, expr } => degree(expr)?,
-        Expr::Unary { expr, .. } if constant(expr) => 0,
-        Expr::Binary { op, lhs, rhs } => match op {
-            BinaryOp::Add | BinaryOp::Sub => degree(lhs)?.max(degree(rhs)?),
-            BinaryOp::Mul => degree(lhs)?.saturating_add(degree(rhs)?),
-            BinaryOp::Div if constant(rhs) => degree(lhs)?,
-            BinaryOp::Pow if constant(lhs) && constant(rhs) => 0,
-            BinaryOp::Pow if matches!(&**rhs, Expr::Number(n) if n.to_f64() == 1.0) => degree(lhs)?,
-            _ => return None,
-        },
-        Expr::Call { args, .. } if args.iter().all(constant) => 0,
-        _ => return None,
-    })
-}
-
 /// Er likningen en rett linje, uansett hvilke verdier parametrene får?
 pub(crate) fn is_linear_equation(expr: &Expr) -> bool {
     let Expr::Equation { lhs, rhs } = expr else { return false };
-    degree(lhs).is_some_and(|d| d <= 1) && degree(rhs).is_some_and(|d| d <= 1)
-}
-
-/// Koeffisientene `[a, b, c]` i `a·x + b·y + c` for et uttrykk av grad høyst én. De regnes ut
-/// ledd for ledd, så store konstantledd ikke spiser presisjonen i stigningen.
-pub(crate) fn linear_coefficients(expr: &Expr, env: &dyn Env) -> Option<[f64; 3]> {
-    if degree(expr)? == 0 {
-        return Some([0.0, 0.0, eval_f64(expr, env).ok()?]);
-    }
-    let go = |e: &Expr| linear_coefficients(e, env);
-    Some(match expr {
-        Expr::Symbol(s) if s == "x" => [1.0, 0.0, 0.0],
-        Expr::Symbol(_) => [0.0, 1.0, 0.0],
-        Expr::Unary { op: UnaryOp::Neg, expr } => go(expr)?.map(|v| -v),
-        Expr::Binary { op, lhs, rhs } => {
-            let (a, b) = (go(lhs)?, go(rhs)?);
-            match op {
-                BinaryOp::Add => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
-                BinaryOp::Sub => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
-                // Én av faktorene er konstant, siden graden er høyst én.
-                BinaryOp::Mul if degree(lhs)? == 0 => b.map(|v| v * a[2]),
-                BinaryOp::Mul => a.map(|v| v * b[2]),
-                BinaryOp::Div => a.map(|v| v / b[2]),
-                BinaryOp::Pow => a,
-                _ => return None,
-            }
-        }
-        _ => return None,
-    })
+    polynomial::is_linear(lhs, rhs, &polynomial::LINE)
 }
 
 /// Resultatet av å validere et uttrykk mot konstruksjonen.

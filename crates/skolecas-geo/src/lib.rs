@@ -35,6 +35,7 @@ mod error;
 mod expression;
 pub mod geom;
 mod graph;
+mod polynomial;
 mod search;
 pub use search::WHOLE_LINE;
 mod history;
