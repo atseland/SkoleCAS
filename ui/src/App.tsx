@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, on, onCleanup, onMount, Show } from "solid-js";
 import { api } from "./api";
 import CloseDialog from "./components/CloseDialog";
 import Header from "./components/Header";
@@ -7,7 +7,8 @@ import MathKeyboard from "./components/MathKeyboard";
 import Sidebar from "./components/Sidebar";
 import Workspace from "./components/Workspace";
 import { language, t } from "./i18n";
-import { keyboardOpen, watchFocus } from "./keyboard";
+import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
+import { app } from "./layout";
 import { fail, notice, redo, refresh, setNotice, undo } from "./state";
 import { applyTheme } from "./theme";
 
@@ -17,7 +18,17 @@ export default function App() {
     api.setUntitledName(t("document.untitled")).catch(fail);
   });
 
+  createEffect(on(app, hideKeyboard, { defer: true }));
+
   function shortcuts(event: KeyboardEvent) {
+    // Dialoger håndterer tastene sine selv.
+    if (event.target instanceof Element && event.target.closest("dialog")) return;
+    // Felt og menyer som selv bruker Escape, har allerede tatt den.
+    if (event.key === "Escape" && !event.defaultPrevented && keyboardOpen()) {
+      event.preventDefault();
+      closeKeyboard();
+      return;
+    }
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
     if (key === "s") {

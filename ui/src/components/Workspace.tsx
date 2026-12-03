@@ -9,7 +9,7 @@ import GraphicsView from "./GraphicsView";
 import ToolsPanel from "./ToolsPanel";
 
 /** Smaleste panel, i piksler. */
-const MIN_WIDTH = 180;
+const MIN_WIDTH = 240;
 const KEY_STEP = 24;
 
 function Content(props: { panel: PanelId }) {

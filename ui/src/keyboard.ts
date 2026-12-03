@@ -10,14 +10,13 @@ const mathInput = (node: EventTarget | null) =>
   node instanceof HTMLInputElement && node.hasAttribute("data-math") ? node : undefined;
 
 export function watchFocus() {
+  // Tastaturet lukkes ikke når fokus flytter seg: da ville innholdet hoppe under pekeren midt i
+  // et klikk, og klikket gå tapt.
   const focused = (event: FocusEvent) => {
     const input = mathInput(event.target);
-    if (input) {
-      target = input;
-      if (!dismissed) setKeyboardOpen(true);
-    } else if (!(event.target instanceof Element && event.target.closest("[data-keyboard]"))) {
-      setKeyboardOpen(false);
-    }
+    if (!input) return;
+    target = input;
+    if (!dismissed) setKeyboardOpen(true);
   };
   document.addEventListener("focusin", focused);
   return () => document.removeEventListener("focusin", focused);
@@ -28,6 +27,9 @@ export function closeKeyboard() {
   setKeyboardOpen(false);
   if (target?.isConnected) target.focus();
 }
+
+/** Skjul uten å huske det, f.eks. når feltene byttes ut. */
+export const hideKeyboard = () => setKeyboardOpen(false);
 
 export function toggleKeyboard() {
   if (keyboardOpen()) return closeKeyboard();

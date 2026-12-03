@@ -342,6 +342,21 @@ button.primary {
   min-height: 0;
 }
 
+.panel-algebra,
+.panel-cas,
+.panel-tools {
+  min-width: 240px;
+}
+
+/* Formler ruller sidelengs i smale paneler i stedet for å brytes midt i. */
+.math .katex {
+  white-space: nowrap;
+}
+
+.chip {
+  white-space: nowrap;
+}
+
 .scroll {
   overflow: auto;
 }
