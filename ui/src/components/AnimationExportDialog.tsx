@@ -32,11 +32,15 @@ function Field(props: {
       <span>{props.label}</span>
       <input
         type="number"
-        step="any"
+        step="1"
+        required
         min={props.min}
         max={props.max}
         value={props.value}
-        onInput={(e) => props.onChange(e.currentTarget.valueAsNumber)}
+        onInput={(e) => {
+          const value = e.currentTarget.valueAsNumber;
+          if (Number.isInteger(value)) props.onChange(value);
+        }}
       />
     </label>
   );
