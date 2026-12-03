@@ -98,6 +98,9 @@ pub(crate) struct State {
     /// Delt mellom tilstandene i angreloggen; et objekt kopieres først når det endres.
     pub objects: BTreeMap<ObjectId, Arc<GeoObject>>,
     pub(crate) names: Arc<BTreeMap<String, ObjectId>>,
+    /// Navnene på de midlertidige objektene i en kladd (se [`crate::inline`]), holdt utenfor
+    /// `names` så kladden deler navnetabellen. Tom ellers.
+    pub(crate) temporary_names: BTreeMap<String, ObjectId>,
     pub(crate) rows: Vec<TextRow>,
     /// Vinkelenheten verdiene er regnet ut med.
     pub(crate) degrees: bool,
@@ -138,10 +141,13 @@ impl State {
         self.objects.get_mut(&id).map(Arc::make_mut).ok_or(GeoError::UnknownObject(id))
     }
 
+    pub(crate) fn id_of(&self, name: &str) -> Option<ObjectId> {
+        self.names.get(name).or_else(|| self.temporary_names.get(name)).copied()
+    }
+
     pub fn by_name(&self, name: &str) -> Result<&GeoObject, GeoError> {
-        self.names
-            .get(name)
-            .and_then(|id| self.objects.get(id))
+        self.id_of(name)
+            .and_then(|id| self.objects.get(&id))
             .map(|o| &**o)
             .ok_or_else(|| GeoError::UnknownName(name.to_owned()))
     }

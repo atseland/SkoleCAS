@@ -322,6 +322,7 @@ impl Plan {
                 .filter_map(|id| state.objects.get(id).map(|o| (*id, Arc::clone(o))))
                 .collect(),
             names: Arc::clone(&state.names),
+            temporary_names: state.temporary_names.clone(),
             degrees: state.degrees,
             sheet: state.sheet.clone(),
             deferred: Deferral::default(),

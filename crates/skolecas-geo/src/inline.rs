@@ -123,7 +123,7 @@ pub(crate) fn add_temporary(
         derived: None,
         named: false,
     };
-    Arc::make_mut(&mut scratch.names).insert(name.clone(), id);
+    scratch.temporary_names.insert(name.clone(), id);
     scratch.objects.insert(id, Arc::new(object));
     scratch.refresh(id);
     Ok(name)
@@ -268,4 +268,24 @@ pub(crate) fn dragged(state: &State, def: &InlineDef, target: Point2) -> Option<
     let mut args = def.arguments().to_vec();
     *args.get_mut(1)? = literal(param).ok()?;
     Some(InlineDef::new(&def.tag, args))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Construction;
+
+    /// En kladd for skrevne argumenter kopierer ikke navnetabellen (den vokser med konstruksjonen,
+    /// og hvert skrevet argument lager en kladd ved hver omregning).
+    #[test]
+    fn a_scratch_shares_the_name_table() {
+        let mut c = Construction::new();
+        let a = c.parse("A = (0, 0)").unwrap();
+        c.input(a).unwrap();
+        let mut scratch = c.state.clone();
+        let written = c.parse("(A + (1, 2))").unwrap();
+        let (name, _) = materialize(&mut scratch, &written).unwrap();
+        assert!(Arc::ptr_eq(&scratch.names, &c.state.names));
+        assert!(scratch.by_name(&name).unwrap().value.as_point().is_some());
+    }
 }

@@ -158,7 +158,7 @@ vanlige reglene brukes der. Dermed:
 
 Målefunksjoner i tall (`2*Avstand((0, 0), A)`) tar de samme argumentene, men ikke inne i
 funksjoner, der kladden måtte bygges for hver `x`. Kladden koster en kopi av objekttabellen per
-utregning av et slikt objekt.
+utregning av et slikt objekt; navnetabellen deles, og de midlertidige navnene står ved siden av.
 
 
 ## Lister, vektorregning og regresjon
