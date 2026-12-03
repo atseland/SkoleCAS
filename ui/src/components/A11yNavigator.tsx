@@ -57,8 +57,18 @@ export default function A11yNavigator(props: NavigatorProps) {
     if (mine === sequence) {
       setContent(next);
       props.onSummary(next.summary);
+      enterNow();
     }
     return next;
+  }
+
+  /** Listen er bedt om fra lerretet og venter på innholdet. */
+  let entering = false;
+  function enterNow() {
+    if (!entering || !open()) return;
+    entering = false;
+    const chosen = root.querySelector<HTMLElement>('[data-a11y-object][aria-pressed="true"]');
+    (chosen ?? items()[0] ?? root.querySelector<HTMLElement>(".a11y-navigator-toggle"))?.focus();
   }
 
   createEffect(() => {
@@ -91,14 +101,10 @@ export default function A11yNavigator(props: NavigatorProps) {
   let current = 0;
 
   props.register(() => {
+    // Hentingen som svarer sist, viser innholdet og flytter fokus dit.
+    entering = true;
     setOpen(true);
-    queue = queue
-      .then(load)
-      .then(() => {
-        const chosen = root.querySelector<HTMLElement>('[data-a11y-object][aria-pressed="true"]');
-        (chosen ?? items()[0] ?? root.querySelector<HTMLElement>(".a11y-navigator-toggle"))?.focus();
-      })
-      .catch(fail);
+    void load().catch(fail);
   });
 
   function move(object: number, direction: [number, number, number], fine: boolean) {
