@@ -5,6 +5,8 @@ import { cssColor } from "../color";
 // --- conic ---
 import { conicApi } from "../conicApi";
 import { errorText, t, type Key } from "../i18n";
+// --- dynamics ---
+import { prefsApi } from "../prefsApi";
 // --- lists ---
 import { booleanValue } from "../lists";
 import { clearMarks, marked, openProperties, toggleMark } from "../selection";
@@ -50,6 +52,9 @@ export default function AlgebraRow(props: {
   }
 
   const toggle = () => void change(api.updateObject(object().id, { visible: !object().visible }));
+  // --- dynamics ---
+  const traceable = () => !["number", "text"].includes(object().kind);
+  const toggleTrace = () => void change(prefsApi.setProps([object().id], { trace: !object().trace }));
   const duplicate = () => void change(api.duplicateObject(object().id));
   function remove() {
     pause(object().id);
@@ -307,6 +312,10 @@ export default function AlgebraRow(props: {
                       run: () => void showAsVector(!object().vectorForm),
                     },
                   ]
+                : []),
+              // --- dynamics ---
+              ...(traceable()
+                ? [{ label: t(object().trace ? "trace.off" : "trace.on"), run: toggleTrace }]
                 : []),
               { label: t("row.settings"), run: () => openProperties(object().id) },
             ]}

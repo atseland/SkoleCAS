@@ -230,6 +230,26 @@ impl<'a> Painter<'a> {
                 self.push(FILL, layer, DrawItem::Polygon { points, style, object: id });
                 anchor = anchor.map(|_| at(start + sweep / 2.0, radius * 1.5));
             }
+            // --- dynamics ---
+            Shape::Arc { arc } => {
+                let radius = arc.radius / self.ux.min(self.uy);
+                // Omtrent en strek per fire piksler langs buen.
+                let steps = (arc.sweep * radius / 4.0).clamp(8.0, 720.0) as u32;
+                let along = (0..=steps).map(|i| xy(arc.at(f64::from(i) / f64::from(steps))));
+                if arc.sector {
+                    let points: Vec<_> = std::iter::once(xy(arc.center)).chain(along).collect();
+                    self.push(FILL, layer, DrawItem::Polygon { points, style, object: id });
+                } else {
+                    self.polyline(CURVE, layer, along.collect(), style, id);
+                }
+            }
+            // --- locus ---
+            Shape::Path { lines } => {
+                for line in lines {
+                    let points = line.iter().map(|p| xy(*p)).collect();
+                    self.polyline(CURVE, layer, points, style.clone(), id);
+                }
+            }
             // --- conic ---
             Shape::Conic { conic } => {
                 if let ConicShape::Point(p) = conic.shape {
@@ -261,10 +281,18 @@ impl<'a> Painter<'a> {
     }
 }
 
-/// Alle synlige objekter i utsnittet.
-pub(crate) fn objects(c: &Construction, vp: &Viewport, cache: &mut ViewCache<'_>) -> Vec<DrawItem> {
+/// Alle synlige objekter i utsnittet. `wanted` utelater steg som ikke spilles av ennå.
+pub(crate) fn objects(
+    c: &Construction,
+    vp: &Viewport,
+    cache: &mut ViewCache<'_>,
+    wanted: impl Fn(ObjectId) -> bool,
+) -> Vec<DrawItem> {
     let mut painter = Painter::new(vp, false);
     for mut primitive in c.primitives() {
+        if primitive.id.is_some_and(|id| !wanted(id)) {
+            continue;
+        }
         let object = primitive.id.and_then(|id| c.get(id));
         let draggable =
             object.is_some_and(|o| o.is_draggable_point() && !o.style.look.unselectable);
@@ -273,7 +301,7 @@ pub(crate) fn objects(c: &Construction, vp: &Viewport, cache: &mut ViewCache<'_>
         }
         painter.shape(&primitive, draggable);
     }
-    for object in c.objects().filter(|o| c.is_shown(o.id)) {
+    for object in c.objects().filter(|o| c.is_shown(o.id) && wanted(o.id)) {
         if object.kind.is_sampled() {
             painter.sampled(c, object, cache);
         } else if object.kind == ObjectKind::Text {
@@ -290,6 +318,8 @@ impl Painter<'_> {
         let vp = *self.vp;
         let layer = object.style.layer;
         let mut style = self.style(&object.style);
+        // --- dynamics ---
+        dynamic(c, object, &mut style);
         let ObjectId(id) = object.id;
         // Definisjonen selv er ulikheten; skrivemåten med navn foran brukes ikke her.
         if object.kind == ObjectKind::Inequality
@@ -326,8 +356,11 @@ impl Painter<'_> {
     }
 
     fn text_box(&mut self, c: &Construction, object: &GeoObject) {
-        let Some(placed) = c.text_placement(object.id) else { return };
-        let style = Style { point_size: TEXT_PX, ..self.style(&object.style) };
+        let Some(mut placed) = c.text_placement(object.id) else { return };
+        // --- dynamics --- verdiene i teksten.
+        placed.text = crate::templates::render(c, &placed.text);
+        let mut style = Style { point_size: TEXT_PX, ..self.style(&object.style) };
+        dynamic(c, object, &mut style);
         let plain = if placed.latex { svg::latex_plain(&placed.text) } else { placed.text.clone() };
         let item = DrawItem::TextBox {
             pos: xy(placed.position),
@@ -356,6 +389,8 @@ impl Painter<'_> {
             }
             _ => labels::with_value(c, object),
         };
+        let mut style = self.style(&object.style);
+        dynamic(c, object, &mut style);
         let item = DrawItem::Slider {
             pos: xy(position),
             value,
@@ -363,13 +398,41 @@ impl Painter<'_> {
             max: spec.max,
             step: spec.step,
             text,
-            style: self.style(&object.style),
+            style,
             object: object.id.0,
             fixed: object.style.look.fixed,
         };
         self.push(WIDGET, object.style.layer, item);
     }
 }
+
+// --- dynamics ---
+fn dynamic(c: &Construction, object: &GeoObject, style: &mut Style) {
+    if object.style.look.color_rule.is_some()
+        && let Some(color) = c.color_of(object.id)
+    {
+        style.color = color;
+    }
+}
+
+/// Én form i et spor.
+pub(crate) fn ghost(primitive: &GeoPrimitive, vp: &Viewport) -> Vec<DrawItem> {
+    let mut painter = Painter::new(vp, false);
+    painter.shape(primitive, false);
+    painter.finish()
+}
+
+/// En tynn strek uten fyll i fargen `color`, til spor.
+pub(crate) fn thin(style: &skolecas_geo::Style, color: &str) -> Style {
+    Style {
+        color: color.to_owned(),
+        width: 1.0,
+        dash: dash_pattern(style.look.dash),
+        fill_opacity: 0.0,
+        point_size: style.point_size * 2.0,
+    }
+}
+// --- /dynamics ---
 
 /// Gummistrikken til et verktøy.
 pub(crate) fn preview(primitives: &[GeoPrimitive], vp: &Viewport) -> Vec<DrawItem> {

@@ -11,7 +11,7 @@ use skolecas_api::{CasMode, Host, InputResult, Session, ToolClick, ToolStatus};
 use skolecas_geo::{Definition as D, GeoValue, Tool};
 
 /// Antall varianter av [`D`]; [`variant`] må utvides sammen med den.
-const VARIANTS: usize = 38;
+const VARIANTS: usize = 40;
 
 /// Uttømmende uten jokertegn, så en ny variant ikke kan glemmes her.
 fn variant(d: &D) -> &'static str {
@@ -56,6 +56,9 @@ fn variant(d: &D) -> &'static str {
         D::Conic(_) => "Conic",
         // --- inline --- se [`written`].
         D::Inline(_) => "Inline",
+        // --- dynamics --- se [`dynamics`].
+        D::Locus { .. } => "Locus",
+        D::Shape(_) => "Shape",
     }
 }
 
@@ -119,11 +122,25 @@ fn tool_id(tool: Tool) -> Option<&'static str> {
         Tool::Hyperbola => "hyperbola",
         Tool::Parabola => "parabola",
         Tool::ConicFivePoints => "conic5",
+        // --- dynamics ---
+        Tool::Locus => "locus",
+        Tool::Median => "median",
+        Tool::Centroid => "centroid",
+        Tool::Circumcenter => "circumcenter",
+        Tool::Incenter => "incenter",
+        Tool::Incircle => "incircle",
+        Tool::Arc => "arc",
+        Tool::ArcThrough => "arc3",
+        Tool::Sector => "sector",
+        Tool::SectorThrough => "sector3",
+        Tool::Semicircle => "semicircle",
+        Tool::Compass => "compass",
+        Tool::Text => "text",
     })
 }
 
 /// Alle verktøyene; listen følger [`tool_id`].
-const TOOLS: [Tool; 33] = [
+const TOOLS: [Tool; 46] = [
     Tool::Move,
     Tool::Point,
     Tool::PointOnObject,
@@ -158,6 +175,20 @@ const TOOLS: [Tool; 33] = [
     Tool::Hyperbola,
     Tool::Parabola,
     Tool::ConicFivePoints,
+    // --- dynamics ---
+    Tool::Locus,
+    Tool::Median,
+    Tool::Centroid,
+    Tool::Circumcenter,
+    Tool::Incenter,
+    Tool::Incircle,
+    Tool::Arc,
+    Tool::ArcThrough,
+    Tool::Sector,
+    Tool::SectorThrough,
+    Tool::Semicircle,
+    Tool::Compass,
+    Tool::Text,
 ];
 
 thread_local! {
@@ -266,7 +297,82 @@ fn everything() -> Session {
     written(&mut s);
     // --- lists ---
     lists(&mut s);
+    // --- dynamics ---
+    dynamics(&mut s);
     s
+}
+
+// --- dynamics ---
+/// Geometriske steder, langt unna de andre figurene.
+fn dynamics(s: &mut Session) {
+    for text in [
+        "O_{44} = (0, 900)",
+        "c_{44} = Sirkel(O_{44}, 2)",
+        "A_{44} = PunktPå(c_{44}, 1)",
+        "B_{44} = (4, 900)",
+        "M_{44} = Midtpunkt(A_{44}, B_{44})",
+        "s_{44} = GeometriskSted(M_{44}, A_{44})",
+        "P_{44} = (w_1, w_1^2 + 900)",
+        "t_{44} = GeometriskSted(P_{44}, w_1)",
+    ] {
+        input(s, text);
+    }
+    // Trekanter, buer, sektorer, passer og tekster med verdier.
+    let corners = [(0.0, 950.0), (4.0, 950.0), (1.0, 953.0)];
+    for name in [
+        "median",
+        "centroid",
+        "circumcenter",
+        "incenter",
+        "incircle",
+        "arc",
+        "arc3",
+        "sector",
+        "sector3",
+    ] {
+        let base = 20.0 * f64::from(USED.with(|u| u.borrow().len()) as u32);
+        let at: Vec<(f64, f64)> = corners.iter().map(|(x, y)| (x + base, *y)).collect();
+        tool(s, name, &at, None);
+    }
+    tool(s, "semicircle", &[(-40.0, 960.0), (-36.0, 960.0)], None);
+    tool(s, "compass", &[(-60.0, 960.0), (-58.0, 960.0), (-55.0, 962.0)], None);
+    tool(s, "segment", &[(-80.0, 960.0), (-78.0, 960.0)], None);
+    tool(s, "compass", &[(-79.0, 960.0), (-75.0, 962.0)], None);
+    tool(s, "text", &[(-90.0, 960.0)], Some("w = %w_1, 50 %"));
+    for text in [
+        "T_{44} = Mangekant(O_{44}, B_{44}, A_{44})",
+        "G_{44} = Tyngdepunkt(T_{44})",
+        "S_{44} = Sektor(O_{44}, B_{44}, A_{44})",
+        "H_{44} = Halvsirkel(O_{44}, B_{44})",
+        "R_{44} = PunktPå(S_{44}, 0.25)",
+        "n_{44} = Areal(S_{44}) + Lengde(H_{44}) + Radius(H_{44})",
+        "Tekst(\"Areal = %Areal(T_{44}), %G_{44} og %n_{44}\", (1, 905))",
+        "Skjæring(H_{44}, Linje(O_{44}, A_{44}), 1)",
+        "I_{44} = Roter(S_{44}, B_{44}, 1)",
+        "J_{44} = Speil(H_{44}, Linje(O_{44}, (1, 901)))",
+    ] {
+        input(s, text);
+    }
+    // Dynamiske farger og handlingskommandoer.
+    for text in [
+        "Farge(O_{44}, \"grønn\")",
+        "Farge(B_{44}, w_1/2, 0.2, 1 - w_1/2)",
+        "Farge(M_{44}, x(A_{44})/8)",
+        "Skjul(c_{44})",
+        "Vis(c_{44})",
+        "SettVerdi(w_1, 0.30000000000000004)",
+    ] {
+        input(s, text);
+    }
+    tool(
+        s,
+        "locus",
+        &[
+            (2.0 + 1.0f64.cos(), 900.0 + 1.0f64.sin()),
+            (2.0 * 1.0f64.cos(), 900.0 + 2.0 * 1.0f64.sin()),
+        ],
+        None,
+    );
 }
 
 // --- lists ---

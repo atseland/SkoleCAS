@@ -19,6 +19,9 @@
 //! assert_eq!(c.value(m).unwrap().as_point(), Some(Point2::new(3.0, 1.0)));
 //! ```
 
+// --- dynamics ---
+mod actions;
+// --- /dynamics ---
 pub mod angles;
 mod command;
 mod compute;
@@ -44,6 +47,9 @@ mod vectors;
 // --- /lists ---
 mod input;
 mod inputs;
+// --- locus ---
+mod locus;
+// --- /locus ---
 mod look;
 mod memo;
 mod modes;
@@ -51,6 +57,10 @@ mod names;
 mod naming;
 mod primitives;
 mod record;
+// --- dynamics ---
+mod shapes;
+mod text;
+// --- /dynamics ---
 // --- sheet ---
 mod sheet;
 // --- 3d ---
@@ -66,6 +76,10 @@ mod panel;
 
 use serde::{Deserialize, Serialize};
 
+// --- dynamics ---
+pub use actions::{ColorRule, parse_color};
+pub use shapes::{ArcValue, ShapeDef};
+pub use text::TextPiece;
 // --- conic ---
 pub use conic::{Conic, ConicDef, ConicShape, ConicType, polar, tangent};
 // --- /conic ---

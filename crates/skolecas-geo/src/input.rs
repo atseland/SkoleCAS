@@ -247,6 +247,10 @@ impl Construction {
     /// blir glidere. Alt blir ett angresteg.
     pub fn input(&mut self, expr: Expr) -> Result<Vec<ObjectId>, GeoError> {
         self.transaction(|c| {
+            // --- dynamics --- `Farge`, `Vis`, `Skjul` og `SettVerdi`.
+            if let Some(changed) = c.input_action(&expr) {
+                return changed;
+            }
             if let Some(created) = c.input_command(&expr)? {
                 return Ok(created);
             }
@@ -320,6 +324,8 @@ impl Construction {
         // --- probability ---
         // `Normal(μ, σ, x)` er en fordeling, ikke en normallinje.
         if distributions::claims(&self.state, call, args)
+            // --- dynamics --- `Median` av annet enn tre punkter er statistikk.
+            || crate::shapes::declines(&self.state, call, args)
             // --- lists --- `Vektor(P)` er en stedsvektor.
             || vectors::is_call(&self.state, call, args)
         {
@@ -419,6 +425,8 @@ impl Construction {
                 && !distributions::claims(&c.state, call, args)
                 // --- lists ---
                 && !vectors::is_call(&c.state, call, args)
+                // --- dynamics ---
+                && !crate::shapes::declines(&c.state, call, args)
                 // --- /probability ---
                 // --- 3d ---
                 && !crate::space::claims(&c.state, call, args)

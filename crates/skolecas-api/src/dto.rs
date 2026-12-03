@@ -90,6 +90,11 @@ pub enum DrawItem {
     },
     /// Valgt bakgrunnsfarge; fyller hele visningen.
     Background { color: String },
+    // --- dynamics ---
+    /// Sporet etter et punkt: prikker med samme farge.
+    Dots { points: Vec<[f64; 2]>, style: Style, object: u64 },
+    /// Sporet etter andre former; tegnes svakt.
+    Ghost { items: Vec<DrawItem>, object: u64 },
 }
 
 /// Tegneliste; elementene tegnes i rekkefølge.
@@ -131,6 +136,11 @@ pub enum ObjectKind {
     Curve3,
     // --- conic ---
     Conic,
+    // --- locus ---
+    Locus,
+    // --- dynamics ---
+    Arc,
+    Sector,
 }
 
 /// En utregnet verdi, klar til visning.
@@ -202,6 +212,10 @@ pub struct ObjectDto {
     /// For ja/nei-svar (`ErParallell`): svaret.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub boolean: Option<bool>,
+    // --- dynamics ---
+    /// Objektet etterlater et spor.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trace: bool,
 }
 
 /// Endringer av et objekt. Felter som mangler, beholdes.

@@ -3,7 +3,7 @@
 //! Testene i `tests.rs` holder registeret i takt med motorene: hvert navn motorene tolker må stå
 //! her, hvert navn her må tolkes av en motor, og hvert eksempel må kunne kjøres.
 
-use super::{ALGEBRA, CALCULATOR, CAS, Category, Entry, Example, Form, SHEET};
+use super::{ALGEBRA, CALCULATOR, CAS, Category, Entry, Example, Form, MORE, SHEET};
 
 /// Algebrafeltet.
 const A: u8 = ALGEBRA;
@@ -96,6 +96,10 @@ const ELLIPSE: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "k = Ellipse(F, G, 5)"];
 const HYPERBOLA: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "h = Hyperbel(F, G, 2)"];
 const POLE: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "k = Ellipse(F, G, 5)", "P = (8, 2)"];
 // --- /conic ---
+// --- locus ---
+const LOCUS_CIRCLE: &[&str] =
+    &["O = (0, 0)", "c = Sirkel(O, 2)", "A = PunktPå(c, 1)", "B = (4, 0)", "M = Midtpunkt(A, B)"];
+// --- /locus ---
 
 pub(super) static ENTRIES: &[Entry] = &[
     // ---- Algebra ------------------------------------------------------------------------------
@@ -2015,17 +2019,166 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[measure(SOLID, "Overflate(terning)")],
     ),
+    // --- locus ---
+    command(
+        Category::Geometry,
+        &["GeometriskSted", "Locus"],
+        &[f(A, &["Avhengig punkt", "Punkt på objekt eller glider"])],
+        [
+            "Banen til et avhengig punkt mens et punkt på et objekt går langs objektet, eller en glider går mellom grensene.",
+            "Bana til eit avhengig punkt medan eit punkt på eit objekt går langs objektet, eller ein glidar går mellom grensene.",
+            "The path of a dependent point while a point on an object moves along it, or a slider moves between its bounds.",
+        ],
+        &[
+            with(LOCUS_CIRCLE, "GeometriskSted(M, A)"),
+            with(&["a = 1", "P = (a, a^2)"], "GeometriskSted(P, a)"),
+        ],
+    ),
+    // --- /locus ---
+    // --- dynamics ---
+    command(
+        Category::Geometry,
+        &["Farge", "SetColor"],
+        &[
+            f(A, &["Objekt", "\"Farge\""]),
+            f(A, &["Objekt", "Fargetone"]),
+            f(A, &["Objekt", "Rødt", "Grønt", "Blått"]),
+        ],
+        [
+            "Farger et objekt med et fargenavn eller #rrggbb. Tall fra 0 til 1 gir en dynamisk farge som følger objektene de bygger på.",
+            "Fargar eit objekt med eit fargenamn eller #rrggbb. Tal frå 0 til 1 gjev ein dynamisk farge som følgjer objekta dei byggjer på.",
+            "Colours an object with a colour name or #rrggbb. Numbers from 0 to 1 give a dynamic colour that follows the objects they use.",
+        ],
+        &[with(AB, "Farge(A, \"rød\")"), with(&["a = 0.5", "A = (0, 0)"], "Farge(A, a, 0, 1 - a)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Vis", "Show"],
+        &[f(A, &["Objekt"]), f(A, &["Objekt", "Objekt", MORE])],
+        ["Viser skjulte objekter.", "Viser skjulte objekt.", "Shows hidden objects."],
+        &[with(AB, "Vis(A, B)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Skjul", "Hide"],
+        &[f(A, &["Objekt"]), f(A, &["Objekt", "Objekt", MORE])],
+        [
+            "Skjuler objekter uten å slette dem.",
+            "Skjuler objekt utan å slette dei.",
+            "Hides objects without deleting them.",
+        ],
+        &[with(AB, "Skjul(A)")],
+    ),
+    command(
+        Category::Geometry,
+        &["SettVerdi", "SetValue"],
+        &[f(A, &["Glider eller fritt punkt", "Verdi"])],
+        [
+            "Setter verdien til en glider, eller flytter et fritt punkt.",
+            "Set verdien til ein glidar, eller flyttar eit fritt punkt.",
+            "Sets the value of a slider, or moves a free point.",
+        ],
+        &[with(&["a = 1"], "SettVerdi(a, 3)"), with(AB, "SettVerdi(A, (1, 1))")],
+    ),
+    // --- dynamics --- trekanten, buer og passer.
+    command(
+        Category::Geometry,
+        &["Tyngdepunkt", "Centroid"],
+        &[f(A, &["Punkt", "Punkt", "Punkt"]), f(A, &["Mangekant"])],
+        ["Tyngdepunktet i en trekant eller mangekant.", "Tyngdepunktet i ein trekant eller mangekant.", "The centroid of a triangle or polygon."],
+        &[with(ABC, "Tyngdepunkt(A, B, C)"), with(TRIANGLE, "Tyngdepunkt(poly)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Medianlinje", "TriangleMedian", "Median"],
+        &[f(A, &["Hjørne", "Punkt", "Punkt"])],
+        ["Medianen i en trekant: linjestykket fra det første hjørnet til midten av motstående side. Median av tall er den statistiske medianen.", "Medianen i ein trekant: linjestykket frå det første hjørnet til midten av motståande side. Median av tal er den statistiske medianen.", "The median of a triangle: the segment from the first corner to the middle of the opposite side. Median of numbers is the statistical median."],
+        &[with(ABC, "Medianlinje(A, B, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Omsenter", "Circumcenter"],
+        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        ["Sentrum i den omskrevne sirkelen til trekanten.", "Sentrum i den omskrivne sirkelen til trekanten.", "The centre of the circumscribed circle of the triangle."],
+        &[with(ABC, "Omsenter(A, B, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Innsenter", "Incenter"],
+        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        ["Sentrum i den innskrevne sirkelen til trekanten.", "Sentrum i den innskrivne sirkelen til trekanten.", "The centre of the inscribed circle of the triangle."],
+        &[with(ABC, "Innsenter(A, B, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["InnskrevetSirkel", "Incircle"],
+        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        ["Den innskrevne sirkelen i trekanten.", "Den innskrivne sirkelen i trekanten.", "The inscribed circle of the triangle."],
+        &[with(ABC, "InnskrevetSirkel(A, B, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["OmskrevetSirkel", "Circumcircle"],
+        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        ["Den omskrevne sirkelen gjennom hjørnene i trekanten.", "Den omskrivne sirkelen gjennom hjørna i trekanten.", "The circle through the corners of the triangle."],
+        &[with(ABC, "OmskrevetSirkel(A, B, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Sirkelbue", "CircularArc"],
+        &[f(A, &["Sentrum", "Startpunkt", "Retning"])],
+        ["Buen med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.", "Bogen med sentrum i det første punktet, frå det andre mot klokka til retninga mot det tredje.", "The arc centred at the first point, from the second counterclockwise to the direction of the third."],
+        &[with(ABC, "Sirkelbue(A, B, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Sektor", "CircularSector"],
+        &[f(A, &["Sentrum", "Startpunkt", "Retning"])],
+        ["Sirkelsektoren med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.", "Sirkelsektoren med sentrum i det første punktet, frå det andre mot klokka til retninga mot det tredje.", "The circular sector centred at the first point, from the second counterclockwise to the direction of the third."],
+        &[with(ABC, "Sektor(A, B, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["BueGjennom", "CircumcircularArc"],
+        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        ["Sirkelbuen fra det første punktet gjennom det andre til det tredje.", "Sirkelbogen frå det første punktet gjennom det andre til det tredje.", "The circular arc from the first point through the second to the third."],
+        &[with(ABC, "BueGjennom(A, B, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["SektorGjennom", "CircumcircularSector"],
+        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        ["Sektoren med buen fra det første punktet gjennom det andre til det tredje.", "Sektoren med bogen frå det første punktet gjennom det andre til det tredje.", "The sector whose arc runs from the first point through the second to the third."],
+        &[with(ABC, "SektorGjennom(A, B, C)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Halvsirkel", "Semicircle"],
+        &[f(A, &["Punkt", "Punkt"])],
+        ["Halvsirkelen over linjestykket mellom to punkter.", "Halvsirkelen over linjestykket mellom to punkt.", "The semicircle on the segment between two points."],
+        &[with(AB, "Halvsirkel(A, B)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Passer", "Compass"],
+        &[f(A, &["Linjestykke", "Sentrum"]), f(A, &["Punkt", "Punkt", "Sentrum"])],
+        ["Sirkelen om et sentrum med lengden til et linjestykke, eller avstanden mellom to punkter, som radius.", "Sirkelen om eit sentrum med lengda til eit linjestykke, eller avstanden mellom to punkt, som radius.", "The circle about a centre whose radius is the length of a segment, or the distance between two points."],
+        &[with(ABC, "Passer(A, B, C)"), with(&["A = (0, 0)", "B = (3, 0)", "s = Linjestykke(A, B)", "M = (1, 2)"], "Passer(s, M)")],
+    ),
     // ---- Tekst --------------------------------------------------------------------------------
     command(
         Category::Text,
         &["Tekst", "Text"],
         &[f(A, &["\"Tekst\"", "Punkt"])],
         [
-            "En tekst i grafikkfeltet, plassert i et punkt.",
-            "Ein tekst i grafikkfeltet, plassert i eit punkt.",
-            "A text in the graphics view, placed at a point.",
+            "En tekst i grafikkfeltet, plassert i et punkt. %navn eller %Areal(t) i teksten viser verdien.",
+            "Ein tekst i grafikkfeltet, plassert i eit punkt. %namn eller %Areal(t) i teksten viser verdien.",
+            "A text in the graphics view, placed at a point. %name or %Area(t) in the text shows the value.",
         ],
-        &[ex(A, "Tekst(\"Toppunkt\", (1, 2))")],
+        &[
+            ex(A, "Tekst(\"Toppunkt\", (1, 2))"),
+            with(TRIANGLE, "Tekst(\"Areal = %Areal(poly)\", (1, 2))"),
+        ],
     ),
     command(
         Category::Text,

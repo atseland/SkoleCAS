@@ -41,6 +41,11 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Solid => return numbered("figur", taken),
         ObjectKind::Surface => return numbered("flate", taken),
         ObjectKind::Curve3 => return numbered("romkurve", taken),
+        // --- locus ---
+        ObjectKind::Locus => return numbered("sted", taken),
+        // --- dynamics ---
+        ObjectKind::Arc => (LOWER, 'c'),
+        ObjectKind::Sector => return numbered("sektor", taken),
     };
     let pool: Vec<char> = letters.chars().skip_while(|c| *c != from).collect();
     (0usize..)
@@ -74,6 +79,8 @@ pub(crate) fn is_valid_name(name: &str) -> bool {
         || RESERVED.contains(&name)
         || is_hook(name)
         || is_command(name)
+        // --- dynamics ---
+        || crate::actions::is_action(name)
         // --- 3d ---
         || crate::space::is_command_name(name)
         || CURVE.contains(&name)
@@ -134,6 +141,11 @@ mod tests {
             ObjectKind::Curve3,
             // --- conic ---
             ObjectKind::Conic,
+            // --- locus ---
+            ObjectKind::Locus,
+            // --- dynamics ---
+            ObjectKind::Arc,
+            ObjectKind::Sector,
         ] {
             let mut used: Vec<String> = Vec::new();
             for _ in 0..60 {

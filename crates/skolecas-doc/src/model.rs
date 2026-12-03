@@ -76,6 +76,11 @@ pub struct Document {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub probability: Option<Value>,
     // --- /probability ---
+    // --- dynamics ---
+    /// Navngitte perspektiver og spor brukeren vil beholde. Tolkes ikke her.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dynamics: Option<Value>,
+    // --- /dynamics ---
 }
 
 impl Document {

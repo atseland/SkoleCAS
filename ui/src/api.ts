@@ -68,7 +68,10 @@ export type DrawItem =
       object: number;
       fixed: boolean;
     }
-  | { type: "background"; color: string };
+  | { type: "background"; color: string }
+  // --- dynamics ---
+  | { type: "dots"; points: Vec2[]; style: Style; object: number }
+  | { type: "ghost"; items: DrawItem[]; object: number };
 // --- /settings/export/exam ---
 
 export interface DrawList {
@@ -104,7 +107,12 @@ export type ObjectKind =
   | "surface"
   | "curve3"
   // --- conic ---
-  | "conic";
+  | "conic"
+  // --- locus ---
+  | "locus"
+  // --- dynamics ---
+  | "arc"
+  | "sector";
 
 export interface Value {
   text: string;
@@ -150,6 +158,9 @@ export interface ObjectDto {
   // --- lists ---
   /** For ja/nei-svar (`ErParallell`): svaret. */
   boolean?: boolean;
+  // --- dynamics ---
+  /** Objektet etterlater et spor. */
+  trace?: boolean;
 }
 
 export interface ObjectPatch {

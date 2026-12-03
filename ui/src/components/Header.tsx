@@ -18,6 +18,8 @@ import { documentState } from "../state";
 import { nextTheme, theme } from "../theme";
 import { SkipLink } from "./A11yAnnouncer";
 import FileMenu from "./FileMenu";
+// --- dynamics ---
+import PerspectiveMenu from "./PerspectiveMenu";
 import Icon, { Logo } from "./Icon";
 
 export default function Header() {
@@ -111,6 +113,8 @@ export default function Header() {
           <button type="button" onClick={resetLayout}>
             {t("header.reset")}
           </button>
+          {/* --- dynamics --- */}
+          <PerspectiveMenu />
         </fieldset>
       </Show>
     </header>

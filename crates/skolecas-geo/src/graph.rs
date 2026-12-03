@@ -124,6 +124,23 @@ impl Drop for SharedSearches {
     }
 }
 
+// --- locus ---
+/// Mens denne lever, huskes ingen søk. Til kladder der samme objekt får nye verdier hele tiden.
+pub(crate) struct Unshared(Option<HashMap<Search, Vec<Point2>>>);
+
+impl Unshared {
+    pub fn begin() -> Self {
+        Unshared(FOUND.take())
+    }
+}
+
+impl Drop for Unshared {
+    fn drop(&mut self) {
+        FOUND.set(self.0.take());
+    }
+}
+// --- /locus ---
+
 fn shared(search: Search, find: impl FnOnce() -> Vec<Point2>) -> Vec<Point2> {
     if let Some(known) = FOUND.with_borrow(|f| f.as_ref().and_then(|f| f.get(&search).cloned())) {
         return known;

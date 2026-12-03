@@ -7,7 +7,7 @@ Mål: ett steg under draing eller med en glider (endring + omregning + tegnelist
 
 ```sh
 cargo run --release -p skolecas-api --example bench_interaktiv            # alle scenariene
-cargo run --release -p skolecas-api --example bench_interaktiv a c        # utvalgte (a–f)
+cargo run --release -p skolecas-api --example bench_interaktiv a c        # utvalgte (a–g)
 cargo run --release -p skolecas-api --example bench_dokument              # oppstart, stor fil, minne
 ```
 
@@ -28,6 +28,7 @@ en gang til over de samme verdiene. Det rapporteres median, p95 og maks:
 | d | 3D-flate med glider, grov kvalitet |
 | e | tillegg: tunge symbolske kommandoer (`NLøs`, `Integral(sin(x^2),0,a)`, femtegradslikning, fjerdederivert, `Ekstremalpunkt` …) |
 | f | tillegg: glider ved siden av 4 implisitte kurver og 12 grafer som ikke avhenger av den |
+| g | geometriske steder: draing, glider, 196-objekters konstruksjon og et sted gjennom et numerisk grafsøk |
 
 Merk: tidene er veggklokke. Sammenlign bare tall tatt på samme maskin, annenhver gang gammel og ny
 utgave.
@@ -77,6 +78,21 @@ maksverdier preget av lasten på maskinen.
 | skrive én celle | 8,1 / 19,8 | 1,5 / 3,7 | 33 | 25 |
 | draing av ett punkt | 10,1 / 20,5 | 5,3 / 17,0 | 38 | 31 |
 | glidertrekk der 9000 celler endres | 14,7 / 29,7 | 6,2 / 17,0 | 43 | 32 |
+
+### Geometriske steder (scenario g, ms)
+
+Målt 3. desember 2026 på samme maskin, lastsnitt 7–8.
+
+| Bevegelse | Motorsteg: median / p95 / maks | Slipp (fin kurve) |
+|---|---|---|
+| to steder, draing av et punkt de bygger på | 0,11 / 0,14 / 0,19 | 1,0 |
+| to steder, draing av driveren (kurven regnes ikke ut på nytt) | 0,23 / 0,24 / 0,27 | 0,1 |
+| to steder, glider som endrer sirkelen | 0,09 / 0,12 / 0,14 | 0,8 |
+| to steder i konstruksjonen med 196 objekter | 0,32 / 0,40 / 0,53 | 1,0 |
+| sted gjennom et numerisk ekstremalpunktsøk (verste slag) | 7,5 / 8,4 / 9,1 | 106 |
+
+Under en bevegelse samples stedet grovt med et tak på 6 ms; rekker ikke første runde det, står forrige
+kurve til slippet. Den fine samplingen har et tak på 500 ms.
 
 ## Hva som er gjort
 

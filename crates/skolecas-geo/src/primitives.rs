@@ -49,6 +49,16 @@ pub enum Shape {
     Conic {
         conic: crate::Conic,
     },
+    // --- locus ---
+    /// Polylinjer, f.eks. et geometrisk sted.
+    Path {
+        lines: Vec<Vec<Point2>>,
+    },
+    // --- dynamics ---
+    /// Sirkelbue eller sektor.
+    Arc {
+        arc: crate::ArcValue,
+    },
 }
 
 /// Etikett med ankerpunkt i verdenskoordinater; tegneren legger på avstand i piksler.
@@ -100,6 +110,14 @@ fn shape(value: &GeoValue) -> Option<(Shape, Point2)> {
             let arc = a.arc?;
             (Shape::Angle { vertex: arc.vertex, start: arc.start, sweep: a.radians }, arc.vertex)
         }
+        // --- dynamics ---
+        GeoValue::Arc(a) => (Shape::Arc { arc: *a }, a.at(0.5)),
+        // --- locus ---
+        GeoValue::Locus(lines) => {
+            let longest = lines.iter().max_by_key(|l| l.len())?;
+            let anchor = *longest.get(longest.len() / 8)?;
+            (Shape::Path { lines: lines.clone() }, anchor)
+        }
         GeoValue::Number(_)
         | GeoValue::Function
         | GeoValue::Implicit
@@ -120,6 +138,11 @@ fn depth(shape: &Shape) -> u8 {
         Shape::Line { .. } | Shape::Ray { .. } | Shape::Circle { .. } => 2,
         // --- conic ---
         Shape::Conic { .. } => 2,
+        // --- locus ---
+        Shape::Path { .. } => 2,
+        // --- dynamics ---
+        Shape::Arc { arc } if arc.sector => 0,
+        Shape::Arc { .. } => 2,
         Shape::Segment { .. } | Shape::Vector { .. } => 3,
         Shape::Point { .. } => 4,
     }
@@ -159,6 +182,25 @@ pub(crate) fn sort(primitives: &mut [GeoPrimitive]) {
 }
 
 impl Construction {
+    // --- dynamics ---
+    /// Formene til ett objekt, slik det står nå.
+    pub fn primitives_of(&self, id: ObjectId) -> Vec<GeoPrimitive> {
+        let mut found = self.get(id).map(primitives_of).unwrap_or_default();
+        self.paint(&mut found);
+        found
+    }
+
+    /// Gi formene de dynamiske fargene.
+    fn paint(&self, primitives: &mut [GeoPrimitive]) {
+        for p in primitives {
+            if p.style.look.color_rule.is_some()
+                && let Some(color) = p.id.and_then(|id| self.color_of(id))
+            {
+                p.style.color = color;
+            }
+        }
+    }
+
     /// Alle synlige, definerte objekter som tegnbare former, i tegnerekkefølge. Funksjoner og
     /// andre samplede objekter fås fra [`Construction::curves`].
     pub fn primitives(&self) -> Vec<GeoPrimitive> {
@@ -175,6 +217,8 @@ impl Construction {
             .filter(|p| !out.iter().any(|own| own.shape == p.shape))
             .collect();
         out.extend(copies);
+        // --- dynamics ---
+        self.paint(&mut out);
         sort(&mut out);
         out
     }

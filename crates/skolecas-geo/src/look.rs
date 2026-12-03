@@ -59,6 +59,13 @@ pub struct Look {
     // --- conic ---
     /// Likningen til et kjeglesnitt vises på generell form i stedet for standardform.
     pub general_form: bool,
+    // --- dynamics ---
+    /// Objektet etterlater et spor når det flytter seg.
+    pub trace: bool,
+    /// Stoppunkt i konstruksjonsforklaringen.
+    pub breakpoint: bool,
+    /// Farge regnet ut av andre objekter; går foran den faste.
+    pub color_rule: Option<crate::ColorRule>,
 }
 
 /// Hvilke nye objekter som får etikett.

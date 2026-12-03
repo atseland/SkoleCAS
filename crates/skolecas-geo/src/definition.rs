@@ -47,6 +47,14 @@ pub enum ObjectKind {
     // --- conic ---
     /// Kjeglesnitt; undertypen (ellipse, hyperbel …) følger verdien.
     Conic,
+    // --- locus ---
+    /// Geometrisk sted: banen til et punkt.
+    Locus,
+    // --- dynamics ---
+    /// Sirkelbue.
+    Arc,
+    /// Sirkelsektor.
+    Sector,
 }
 
 impl ObjectKind {
@@ -64,19 +72,23 @@ impl ObjectKind {
     pub fn is_intersectable(self) -> bool {
         self.is_straight()
             || self == ObjectKind::Circle
+            // --- dynamics ---
+            || self == ObjectKind::Arc
             // --- conic ---
             || self == ObjectKind::Conic
     }
 
     /// Kan bære et punkt.
     pub fn is_path(self) -> bool {
-        self.is_intersectable() || self == ObjectKind::Polygon
+        self.is_intersectable() || matches!(self, ObjectKind::Polygon | ObjectKind::Sector)
     }
 
     /// Kan speiles, roteres, parallellforskyves og skaleres.
     pub fn is_transformable(self) -> bool {
         self.is_intersectable()
             || matches!(self, ObjectKind::Point | ObjectKind::Polygon | ObjectKind::Vector)
+            // --- dynamics ---
+            || self == ObjectKind::Sector
     }
 
     /// Kan være en graf `y = f(x)`. For funksjoner og likninger avgjør definisjonen det endelig.
@@ -133,6 +145,11 @@ impl fmt::Display for ObjectKind {
             ObjectKind::Curve3 => "en romkurve",
             // --- conic ---
             ObjectKind::Conic => "et kjeglesnitt",
+            // --- locus ---
+            ObjectKind::Locus => "et geometrisk sted",
+            // --- dynamics ---
+            ObjectKind::Arc => "en sirkelbue",
+            ObjectKind::Sector => "en sektor",
         })
     }
 }
@@ -321,6 +338,16 @@ pub enum Definition {
     // --- inline ---
     /// En kommando med argumenter skrevet rett inn, `Linje((0, 2), (1, 2))`.
     Inline(crate::InlineDef),
+    // --- locus ---
+    /// Banen til `point` mens `driver` (et punkt på et objekt eller en glider) går gjennom alle
+    /// verdiene sine.
+    Locus {
+        point: ObjectId,
+        driver: ObjectId,
+    },
+    // --- dynamics ---
+    /// Trekantens merkepunkter, buer, sektorer og passer.
+    Shape(crate::ShapeDef),
 }
 
 impl Definition {
@@ -366,6 +393,10 @@ impl Definition {
             Conic(def) => def.object_parents(),
             // --- inline --- henvisningene står som navn i argumentene.
             Inline(_) => Vec::new(),
+            // --- locus ---
+            Locus { point, driver } => vec![*point, *driver],
+            // --- dynamics ---
+            Shape(def) => def.object_parents(),
         }
     }
 

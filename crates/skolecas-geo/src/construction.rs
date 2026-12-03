@@ -102,6 +102,9 @@ pub(crate) struct State {
     // --- /probability ---
     /// Utsatte symbolske utregninger; ikke en del av innholdet.
     pub(crate) deferred: Deferral,
+    // --- locus ---
+    /// Hva hvert geometrisk sted sist ble regnet ut av; ikke en del av innholdet.
+    pub(crate) loci: BTreeMap<ObjectId, Arc<crate::locus::Memo>>,
 }
 
 impl PartialEq for State {
@@ -189,6 +192,12 @@ impl State {
 
     pub(crate) fn refresh(&mut self, id: ObjectId) {
         let Some(object) = self.objects.get(&id).cloned() else { return };
+        // --- locus --- samples med egne regler for bildebudsjettet.
+        if let Definition::Locus { point, driver } = object.definition {
+            drop(object);
+            crate::locus::refresh(self, id, point, driver);
+            return;
+        }
         // Objektet skrives bare når noe er nytt, så uendrede objekter forblir delt.
         let derived = defer::derive(self, &object);
         drop(object);
@@ -882,11 +891,17 @@ impl Construction {
                 }
             }
             for object in state.objects.values_mut() {
-                if object.style.look.condition.is_none() {
+                let look = &object.style.look;
+                if look.condition.is_none() && look.color_rule.is_none() {
                     continue;
                 }
-                if let Some(condition) = &mut Arc::make_mut(object).style.look.condition {
+                let look = &mut Arc::make_mut(object).style.look;
+                if let Some(condition) = &mut look.condition {
                     expression::rename_references(condition, &old, new, &[])?;
+                }
+                // --- dynamics ---
+                for channel in look.color_rule.iter_mut().flat_map(|r| r.channels_mut()) {
+                    expression::rename_references(channel, &old, new, &[])?;
                 }
             }
             let names = Arc::make_mut(&mut state.names);
@@ -919,6 +934,7 @@ impl Construction {
                 if let Some(o) = state.objects.remove(id) {
                     Arc::make_mut(&mut state.names).remove(&o.name);
                     state.deferred.pending.remove(id);
+                    state.loci.remove(id);
                 }
             }
             Ok(doomed)
@@ -1179,6 +1195,8 @@ pub(crate) fn parse_context<'a>(
     // --- /probability ---
     // `x` og `y` utelates: `x(A)` blir et kall når `A` er et punkt, ellers multiplikasjon.
     let hooks = expression::hook_names().filter(|n| !expression::COORDINATES.contains(n));
+    // --- dynamics ---
+    crate::actions::names().for_each(|name| ctx.define_function(name));
     for name in hooks.chain(command_names()).chain(CURVE).chain(expression::TEXT) {
         ctx.define_function(name);
     }
