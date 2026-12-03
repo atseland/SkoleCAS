@@ -21,6 +21,13 @@ export default function AlgebraRow(props: {
   const [menu, setMenu] = createSignal<{ x: number; y: number }>();
   const [settings, setSettings] = createSignal(false);
   const object = () => props.object;
+  // Pekerfokus velger raden først når klikket er ferdig: valget viser og skjuler forslag, og
+  // flyttet innholdet seg mellom ned og opp, gikk klikket tapt.
+  let pressed = false;
+  const press = () => {
+    pressed = true;
+    window.addEventListener("pointerup", () => setTimeout(() => (pressed = false)), { once: true });
+  };
   const [suggestions] = createResource(
     () => (props.selected && !object().error ? object().id : false),
     (id) => api.suggestions(id).catch(() => []),
@@ -35,7 +42,12 @@ export default function AlgebraRow(props: {
 
   function edit() {
     setDraft(object().text);
-    queueMicrotask(() => row.querySelector<HTMLInputElement>("input[data-math]")?.select());
+    queueMicrotask(() => {
+      const input = row.querySelector<HTMLInputElement>("input[data-math]");
+      // `select` alene gir ikke fokus i alle nettlesermotorer.
+      input?.focus();
+      input?.select();
+    });
   }
 
   function leave(focus = true) {
@@ -84,7 +96,9 @@ export default function AlgebraRow(props: {
       tabindex={props.selected ? 0 : -1}
       aria-label={t("row.label", { text: object().text })}
       aria-current={props.selected}
-      onFocusIn={() => props.onSelect()}
+      onPointerDown={press}
+      onFocusIn={() => !pressed && props.onSelect()}
+      onClick={() => props.onSelect()}
       onKeyDown={keys}
       onContextMenu={(event) => {
         event.preventDefault();

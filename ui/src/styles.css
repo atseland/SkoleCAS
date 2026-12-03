@@ -275,7 +275,7 @@ button.primary {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: 68px;
+  width: 80px;
   padding: 8px 4px;
   border-right: 1px solid var(--line);
   background: var(--panel);
