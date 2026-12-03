@@ -36,6 +36,10 @@ mod style;
 pub mod symbolic;
 mod tools;
 mod value;
+// --- probability ---
+mod distributions;
+mod panel;
+// --- /probability ---
 
 use serde::{Deserialize, Serialize};
 

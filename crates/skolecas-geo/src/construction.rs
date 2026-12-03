@@ -78,6 +78,9 @@ pub(crate) struct State {
     pub objects: BTreeMap<ObjectId, GeoObject>,
     pub(crate) names: BTreeMap<String, ObjectId>,
     pub(crate) rows: Vec<TextRow>,
+    // --- probability ---
+    pub(crate) panels: BTreeMap<String, String>,
+    // --- /probability ---
 }
 
 impl State {
@@ -932,6 +935,10 @@ pub(crate) fn parse_context<'a>(
     objects: impl IntoIterator<Item = (&'a str, ObjectKind)>,
 ) -> ParseContext {
     let mut ctx = ParseContext::new();
+    // --- probability ---
+    crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
+    skolecas_num::distribution_command_names().for_each(|name| ctx.define_function(name));
+    // --- /probability ---
     // `x` og `y` utelates: `x(A)` blir et kall når `A` er et punkt, ellers multiplikasjon.
     let hooks = expression::hook_names().filter(|n| *n != "x" && *n != "y");
     for name in hooks.chain(command_names()).chain(CURVE) {
@@ -954,5 +961,8 @@ fn command_head(text: &str) -> Option<&str> {
     let (call, _) = rest.trim_start().split_once('(')?;
     let call = call.trim_end();
     let is_call = command_names().chain(CURVE).any(|c| c == call) || skolecas_cas::is_command(call);
+    // --- probability ---
+    let is_call = is_call || skolecas_num::distribution_command(call).is_some();
+    // --- /probability ---
     (is_call && is_valid_name(name)).then_some(name)
 }

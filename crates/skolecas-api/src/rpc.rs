@@ -221,6 +221,9 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         "recoverable" => reply(host.recoverable()),
         "recover" => reply(host.recover(arguments::<Accept>(args)?.accept)?),
         "autosave" => reply(host.autosave()?),
+        // --- probability ---
+        c if c.starts_with("probability_") => crate::probability::rpc(&mut host.session, c, args),
+        // --- /probability ---
         other => Err(format!("ukjent kommando «{other}»")),
     }
 }

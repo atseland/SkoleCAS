@@ -325,6 +325,11 @@ fn run(
         return ok(shown(&expr), expr);
     }
     let expr = measured(&expr, c, definitions);
+    // --- probability ---
+    if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
+        return ok(shown(&result), result);
+    }
+    // --- /probability ---
     let answer = cas
         .eval_command(mode, &expr, definitions)
         .or_else(|| (mode == CasMode::Exact).then(|| cas.simplify(&expr).map(Ok)).flatten());
