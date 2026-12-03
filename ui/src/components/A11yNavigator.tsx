@@ -5,6 +5,7 @@ import { a11yApi, announce, type A11yObject, type A11yView, type A11yViewId } fr
 import { api, type Viewport } from "../api";
 import { language, t, type Key } from "../i18n";
 import { tool } from "../layout";
+import { openProperties } from "../selection";
 import { change, fail, newGesture, pause, revision } from "../state";
 import { picked } from "../tools";
 
@@ -133,6 +134,11 @@ export default function A11yNavigator(props: NavigatorProps) {
 
   function keys(event: KeyboardEvent, object: number) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      event.preventDefault();
+      openProperties(object);
+      return;
+    }
     const at = items().indexOf(event.currentTarget as HTMLElement);
     const found = byId(object);
     const direction = ARROWS[event.key];

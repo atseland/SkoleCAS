@@ -21,6 +21,10 @@ use speech::{Lang, speak};
 const LISTED: usize = 10;
 /// Flest nullpunkter og ekstremalpunkter i en funksjonsbeskrivelse.
 const FEATURES: usize = 4;
+/// Flest objekter i en objektliste.
+const OBJECTS: usize = 200;
+/// Flest funksjoner som undersøkes numerisk i én visning.
+const ANALYSED: usize = 20;
 
 /// Et objekt slik objektlisten i en visning viser det.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -379,6 +383,7 @@ impl Session {
         let space = view == "graphics3d";
         let flat = grid::drawable(vp);
         let range = (flat && !space).then_some((vp.xmin, vp.xmax));
+        let mut analysed = 0;
         let objects: Vec<A11yObject> = c
             .objects()
             .filter(|o| o.style.visible || o.slider.is_some())
@@ -387,11 +392,15 @@ impl Session {
                 Kind::Point | Kind::Text | Kind::List => true,
                 kind => space == kind_in_space(kind),
             })
+            .take(OBJECTS)
             .map(|o| A11yObject {
                 id: o.id.0,
                 kind: object::kind(o),
                 name: o.name.clone(),
-                description: describe(c, o, range, lang),
+                description: {
+                    analysed += usize::from(o.kind == Kind::Function);
+                    describe(c, o, range.filter(|_| analysed <= ANALYSED), lang)
+                },
                 color: o.style.color.clone(),
                 movable: o.slider.is_none()
                     && (c.is_movable(o.id) || (!o.style.look.fixed && c.is_free_point3(o.id))),

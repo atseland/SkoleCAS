@@ -373,6 +373,12 @@ function keyboardTests() {
     await t.until(async () => (await position("A")) === "A = (3, 2.2)", "finsteget");
     await focusIs(/^Punkt A i \(3; 2,2\)$/, "ny beskrivelse");
     await announced(/Punkt A i \(3; 2,2\)/);
+    // Egenskapene nås uten høyreklikk, og fokus kommer tilbake til listen.
+    await press("Shift+F10");
+    await dialog(/^Egenskaper/).waitFor();
+    await press("Escape");
+    await dialog(/^Egenskaper/).waitFor({ state: "detached" });
+    await focusIs(/^Punkt A/, "fokus tilbake i listen");
     // Escape slipper punktet, neste lukker listen og går tilbake til knappen.
     await press("Escape");
     await press("Escape");

@@ -404,6 +404,13 @@ export default function GraphicsView(props: { view: ViewId }) {
 
   function keys(event: KeyboardEvent) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    // --- a11y --- Menytasten viser egenskapene til det valgte objektet, som høyreklikk.
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      const chosen = selected();
+      if (chosen !== null) openProperties(chosen);
+      event.preventDefault();
+      return;
+    }
     const arrows: Record<string, Vec2> = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],

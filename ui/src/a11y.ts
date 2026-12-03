@@ -77,6 +77,8 @@ export async function announceObjects(lead: string, ids: number[]) {
 
 const spoken = new Map<string, string>();
 const MAX_SPOKEN = 500;
+/** Et uttrykk som endres mens noe dras eller animeres, leses først når det har roet seg. */
+const SPEECH_SETTLE_MS = 150;
 let wanted = new Map<string, ((said: string) => void)[]>();
 let scheduled = false;
 
@@ -109,14 +111,19 @@ export function useSpeech(text: Accessor<string | undefined>): Accessor<string |
     const found = spoken.get(`${lang} ${source}`);
     if (found !== undefined) return setSaid(found);
     let current = true;
-    onCleanup(() => (current = false));
-    const waiting = wanted.get(source) ?? [];
-    waiting.push((value) => current && setSaid(value));
-    wanted.set(source, waiting);
-    if (!scheduled) {
-      scheduled = true;
-      queueMicrotask(() => void flush());
-    }
+    const settle = setTimeout(() => {
+      const waiting = wanted.get(source) ?? [];
+      waiting.push((value) => current && setSaid(value));
+      wanted.set(source, waiting);
+      if (!scheduled) {
+        scheduled = true;
+        queueMicrotask(() => void flush());
+      }
+    }, SPEECH_SETTLE_MS);
+    onCleanup(() => {
+      current = false;
+      clearTimeout(settle);
+    });
   });
   return said;
 }

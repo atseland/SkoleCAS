@@ -23,7 +23,7 @@ export default function AlgebraRow(props: {
   const [error, setError] = createSignal<SourcedFailure>();
   const [menu, setMenu] = createSignal<{ x: number; y: number }>();
   const object = () => props.object;
-  // --- a11y --- Raden leses slik matematikken sies.
+  // --- a11y ---
   const said = useSpeech(() => object().text);
   // Pekerfokus velger raden først når klikket er ferdig: valget viser og skjuler forslag, og
   // flyttet innholdet seg mellom ned og opp, gikk klikket tapt.
@@ -117,7 +117,9 @@ export default function AlgebraRow(props: {
       }}
       data-row
       tabindex={props.selected ? 0 : -1}
-      aria-label={t("row.label", { text: said() ?? object().text })}
+      aria-label={t("row.label", { text: object().text })}
+      // --- a11y --- Raden leses også slik matematikken sies.
+      aria-description={said()}
       aria-current={props.selected}
       onPointerDown={press}
       onFocusIn={() => !pressed && props.onSelect()}
