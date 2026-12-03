@@ -4,28 +4,19 @@ use skolecas_expr::Env;
 
 use crate::error::SheetError;
 use crate::refs::{CellRef, MAX_COLS, MAX_ROWS};
-use crate::sheet::{Content, Sheet, Value, parse_number};
+use crate::sheet::{Content, Sheet, Value, comma_number, parse_number};
 
-/// Valg for CSV-eksport.
+/// Valg for CSV-eksport. Desimaltegnet er alltid punktum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CsvOptions {
     pub delimiter: char,
-    pub decimal_comma: bool,
     /// Skriv formlene i stedet for verdiene.
     pub formulas: bool,
 }
 
-impl CsvOptions {
-    /// Semikolon og desimalkomma, slik norske regneark forventer.
-    pub const NORWEGIAN: Self = CsvOptions { delimiter: ';', decimal_comma: true, formulas: false };
-    /// Komma og desimalpunktum.
-    pub const INTERNATIONAL: Self =
-        CsvOptions { delimiter: ',', decimal_comma: false, formulas: false };
-}
-
 impl Default for CsvOptions {
     fn default() -> Self {
-        Self::NORWEGIAN
+        CsvOptions { delimiter: ',', formulas: false }
     }
 }
 
@@ -91,8 +82,8 @@ fn records(text: &str, delimiter: char) -> Result<Vec<Vec<String>>, SheetError> 
     Ok(rows)
 }
 
-/// Skriv tall med desimalkomma eller mellomrom mellom tusener om til vanlig form.
-fn normalize(field: &str) -> String {
+/// Feltet uten mellomrom mellom tusener, når det har slike.
+fn ungrouped(field: &str) -> String {
     const SPACES: [char; 3] = [' ', '\u{a0}', '\u{202f}'];
     let trimmed = field.trim();
     let whole = trimmed.split(['.', ',']).next().unwrap_or("");
@@ -100,15 +91,31 @@ fn normalize(field: &str) -> String {
     let first = groups.next().unwrap_or("");
     let grouped = (1..=3).contains(&first.len())
         && groups.all(|g| g.len() == 3 && g.bytes().all(|b| b.is_ascii_digit()));
-    let compact: String = if grouped {
+    if grouped {
         trimmed.chars().filter(|c| !SPACES.contains(c)).collect()
     } else {
         trimmed.to_owned()
-    };
-    match parse_number(&compact) {
-        Some(_) if compact.contains(',') || compact != trimmed => compact.replace(',', "."),
-        _ => field.to_owned(),
     }
+}
+
+/// Skriv tall med mellomrom mellom tusener om til vanlig form. Et tall med komma blir stående som
+/// tekst, merket med `'`, så det heller ikke senere leses som et tall.
+fn normalize(field: &str) -> String {
+    let compact = ungrouped(field);
+    if comma_number(&compact).is_some() {
+        format!("'{compact}")
+    } else if compact != field.trim() && parse_number(&compact).is_some() {
+        compact
+    } else {
+        field.to_owned()
+    }
+}
+
+/// Antall felt i CSV-teksten som er tall skrevet med desimalkomma.
+pub fn comma_numbers(text: &str) -> usize {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let rows = records(text, detect_delimiter(text)).unwrap_or_default();
+    rows.iter().flatten().filter(|field| comma_number(&ungrouped(field)).is_some()).count()
 }
 
 impl Sheet {
@@ -122,7 +129,7 @@ impl Sheet {
     }
 
     /// Les CSV inn med øverste venstre felt i `at`. Skilletegnet oppdages automatisk, og tall
-    /// kan ha desimalkomma. Tomme felt tømmer cellen. Felt som starter med `=` blir formler.
+    /// har desimalpunktum. Tomme felt tømmer cellen. Felt som starter med `=` blir formler.
     pub fn import_csv(
         &mut self,
         text: &str,
@@ -175,18 +182,14 @@ impl Sheet {
     }
 
     fn csv_field(&self, c: CellRef, options: CsvOptions) -> String {
-        let number = |v: f64| {
-            let s = v.to_string();
-            if options.decimal_comma { s.replace('.', ",") } else { s }
-        };
         if options.formulas {
             return match self.cells.get(&c).map(|x| &x.content) {
-                Some(Content::Number(v)) => number(*v),
+                Some(Content::Number(v)) => v.to_string(),
                 _ => self.input(c).to_owned(),
             };
         }
         match self.value(c) {
-            Value::Number(v) => number(*v),
+            Value::Number(v) => v.to_string(),
             Value::Text(_) => neutralized(self.display_text(c)),
             _ => self.display_text(c),
         }
@@ -196,7 +199,6 @@ impl Sheet {
 /// Et annet regneark leser et felt som begynner med disse tegnene, som en formel. Slik tekst får
 /// `'` foran, som også her betyr «tekst». Tekst som bare er et tall, er ufarlig.
 fn neutralized(text: String) -> String {
-    let risky = text.starts_with(['=', '+', '-', '@', '\t', '\r'])
-        && parse_number(&text.replace(',', ".")).is_none();
+    let risky = text.starts_with(['=', '+', '-', '@', '\t', '\r']) && parse_number(&text).is_none();
     if risky { format!("'{text}") } else { text }
 }

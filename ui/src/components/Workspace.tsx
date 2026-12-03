@@ -3,6 +3,9 @@ import { For, lazy, Match, Show, Switch } from "solid-js";
 import { t } from "../i18n";
 import { panels, setWeights, weight, type PanelId } from "../layout";
 import AlgebraPanel from "./AlgebraPanel";
+// --- vinkler ---
+import AngleBadge from "./AngleBadge";
+// --- /vinkler ---
 import CalculatorPanel from "./CalculatorPanel";
 import CasPanel from "./CasPanel";
 import GraphicsView from "./GraphicsView";
@@ -22,6 +25,18 @@ const SpaceView = lazy(() => import("./SpaceView"));
 /** Smaleste panel, i piksler. */
 const MIN_WIDTH = 240;
 const KEY_STEP = 24;
+
+// --- vinkler ---
+/** Paneler der det regnes med vinkler. Kalkulatoren har egne knapper for enheten. */
+const ANGLED: PanelId[] = ["algebra", "cas", "sheet", "table"];
+
+/** Merket står i hvert panel som regner; vises ingen av dem, i det første grafikkpanelet. */
+function badged(panel: PanelId) {
+  if (ANGLED.includes(panel)) return true;
+  if (panels().some((p) => ANGLED.includes(p))) return false;
+  return panel === panels().find((p) => p.startsWith("graphics"));
+}
+// --- /vinkler ---
 
 function Content(props: { panel: PanelId }) {
   return (
@@ -133,6 +148,10 @@ export default function Workspace() {
                 aria-label={t(`panel.${panel}`)}
               >
                 <h2>{t(`panel.${panel}`)}</h2>
+                {/* --- vinkler --- */}
+                <Show when={badged(panel)}>
+                  <AngleBadge />
+                </Show>
                 <Content panel={panel} />
               </section>
             </>

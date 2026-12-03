@@ -7,7 +7,7 @@ use skolecas_doc::{Document, FILE_EXTENSION, RecentFiles};
 use crate::appdata::AppData;
 use crate::exam::Exam;
 use crate::exam_policy::NO_OPENING;
-use crate::{AppSettings, Engines, RecentDto, Session, deep};
+use crate::{AppSettings, Engines, ErrorDto, RecentDto, Session, deep};
 
 // --- filer ---
 const RECENT_FILE: &str = "recent.json";
@@ -219,14 +219,22 @@ impl Host {
         if self.document() == document { Ok(()) } else { Err(DOCUMENT_REPLACED.to_owned()) }
     }
 
-    /// Les CSV-tekst inn i dokumentet `document`.
-    pub(crate) fn import_csv(&mut self, at: &str, text: &str, document: u64) -> Result<(), String> {
+    /// Les CSV-tekst inn i dokumentet `document`. Svaret har med det brukeren bør få vite om
+    /// innholdet som ble lest inn.
+    pub(crate) fn import_csv(
+        &mut self,
+        at: &str,
+        text: &str,
+        document: u64,
+    ) -> Result<Option<ErrorDto>, String> {
         if self.exam_active() {
             return Err(NO_OPENING.to_owned());
         }
         self.same_document(document)?;
-        deep::run(&mut self.session, |session| {
-            session.sheet_import_csv(at, text).map_err(|e| e.message)
+        deep::run(&mut self.session, |session| match session.sheet_import_csv(at, text) {
+            Ok(()) => Ok(None),
+            Err(notice) if notice.code == "decimalCommaCells" => Ok(Some(notice)),
+            Err(error) => Err(error.message),
         })?
     }
     // --- /skall ---

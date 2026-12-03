@@ -37,8 +37,8 @@ fn cas(s: &mut Session, text: &str, mode: CasMode) -> String {
     }
 }
 
-fn calculate(s: &Session, text: &str, in_degrees: bool) -> (String, String) {
-    match s.calculate(text, in_degrees, &[]) {
+fn calculate(s: &Session, text: &str) -> (String, String) {
+    match s.calculate(text, &[]) {
         CalcResult::Ok { answer } => (answer.exact.text, answer.decimal.text),
         error => panic!("{text}: {error:?}"),
     }
@@ -73,7 +73,7 @@ fn rounding_changes_what_is_shown_only() {
     // Senere rader regner videre med full presisjon.
     assert_eq!(cas(&mut s, "1/3", CasMode::Numeric), "0.33");
     assert_eq!(cas(&mut s, "$1*300", CasMode::Numeric), "100");
-    assert_eq!(calculate(&s, "2/3", false), ("2/3".to_owned(), "0.67".to_owned()));
+    assert_eq!(calculate(&s, "2/3"), ("2/3".to_owned(), "0.67".to_owned()));
 
     change(&mut s, |c| c.rounding = Rounding { mode: RoundingMode::SignificantFigures, digits: 3 });
     ok(&mut s, "b = 12345.6");
@@ -126,12 +126,11 @@ fn degree_mode_with_the_symbolic_engine() {
     assert_eq!(shown_value(&s, "b"), "1");
     assert_eq!(cas(&mut s, "sin(α)", CasMode::Exact), "1/2");
 
-    // Kalkulatorens eget valg gjelder det som skrives der.
-    assert_eq!(calculate(&s, "sin(30)", true).0, "1/2");
-    assert_eq!(calculate(&s, "sin(α)", true).0, "1/2");
-    assert_eq!(calculate(&s, "sin(α)", false).0, "1/2");
-    assert_eq!(calculate(&s, "asin(1/2)", true).0, "30");
-    assert!(calculate(&s, "sin(30)", false).1.starts_with("-0.988"));
+    // Kalkulatoren har samme vinkelenhet som resten av dokumentet.
+    assert_eq!(calculate(&s, "sin(30)").0, "1/2");
+    assert_eq!(calculate(&s, "sin(α)").0, "1/2");
+    assert_eq!(calculate(&s, "asin(1/2)").0, "30");
+    assert_eq!(calculate(&s, "f(30)").0, "1/2");
 
     let loaded = reload(&s);
     assert_eq!(shown_value(&loaded, "b"), "1");
@@ -139,8 +138,10 @@ fn degree_mode_with_the_symbolic_engine() {
 
     change(&mut s, |c| c.angle_unit = AngleUnit::Standard);
     assert_eq!(shown_value(&s, "a"), radians);
-    assert_eq!(calculate(&s, "sin(α)", true).0, "1/2");
-    assert_eq!(calculate(&s, "sin(α)", false).0, "1/2");
+    assert!(calculate(&s, "sin(30)").1.starts_with("-0.988"));
+    assert_eq!(calculate(&s, "sin(α)").0, "1/2");
+    assert_eq!(calculate(&s, "asin(1/2)").0, "π/6");
+    assert!(calculate(&s, "f(30)").1.starts_with("-0.988"));
 }
 
 #[test]

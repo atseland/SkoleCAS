@@ -2,7 +2,7 @@
 //! veier), graf og tabell, og panelets tilstand i dokumentet.
 //!
 //! Grensesnittet sender tekstene slik de står i feltene og får tilbake alt det skal vise.
-//! Feltene kan inneholde uttrykk (`1/3`, `95 %`, navnet på en glider) og desimalkomma.
+//! Feltene kan inneholde uttrykk (`1/3`, `95 %`, navnet på en glider); desimaltegnet er punktum.
 
 mod chart;
 #[cfg(test)]
@@ -12,12 +12,14 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use skolecas_expr::Expr;
+use skolecas_expr::{Expr, find_decimal_comma};
 use skolecas_geo::Construction;
 use skolecas_num::{
     Binomial, ChiSquared, Continuous, Discrete, Exponential, Hypergeometric, Normal, Poisson,
     StudentT, Uniform, distribution_command,
 };
+
+use skolecas_expr::format::significant_text;
 
 use crate::format::decimal_text;
 use crate::hypothesis::TestSettings;
@@ -78,10 +80,34 @@ impl Default for Settings {
 pub struct FieldError {
     pub field: String,
     pub message: String,
+    /// Koden grensesnittet oversetter, når meldingen har en.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 pub(crate) fn field_error(field: &str, message: impl Into<String>) -> FieldError {
-    FieldError { field: field.to_owned(), message: message.into() }
+    FieldError { field: field.to_owned(), message: message.into(), code: None, name: None }
+}
+
+/// Feilen for et felt som ikke lar seg lese som et tall: forklaringen om desimaltegn når det er
+/// et komma som er årsaken, ellers `otherwise`.
+pub(crate) fn unread(
+    c: &Construction,
+    field: &str,
+    text: &str,
+    otherwise: impl Into<String>,
+) -> FieldError {
+    let comma = c.parse(text.trim()).err().filter(|e| e.decimal_comma().is_some());
+    match comma {
+        Some(e) => FieldError {
+            code: Some("decimalComma"),
+            name: e.decimal_comma().map(str::to_owned),
+            ..field_error(field, e.message.clone())
+        },
+        None => field_error(field, otherwise),
+    }
 }
 
 /// En parameter slik den vises, med grensene til glideren.
@@ -153,29 +179,72 @@ pub struct Computed {
     pub result: Option<Outcome>,
 }
 
+// ---- Eldre dokumenter -------------------------------------------------------------------------
+
+/// Feltene i panelet slik et dokument har lagret dem, med desimalkomma skrevet om til punktum.
+/// Eldre dokumenter godtok komma som desimaltegn, og de skal gi de samme tallene.
+pub(crate) fn with_points(mut state: Value) -> Value {
+    let bracketed = |text: &str| text.contains(['(', '[', '{']);
+    let single = |value: &mut Value| {
+        if let Value::String(text) = value
+            && !bracketed(text)
+        {
+            *text = text.replace(',', ".");
+        }
+    };
+    // I en liste skiller komma også leddene; bare et ledd med ett komma mellom sifre var et tall.
+    let list = |value: &mut Value| {
+        let Value::String(text) = value else { return };
+        *text = text
+            .split_inclusive(|c: char| c.is_whitespace() || c == ';')
+            .map(|word| {
+                let end = word.trim_end_matches(|c: char| c.is_whitespace() || c == ';').len();
+                let (token, separator) = word.split_at(end);
+                let core = token.trim_end_matches(',');
+                let decimal = !bracketed(core)
+                    && core.matches(',').count() == 1
+                    && find_decimal_comma(core).is_some();
+                match decimal {
+                    true => {
+                        format!("{}{}{separator}", core.replace(',', "."), &token[core.len()..])
+                    }
+                    false => word.to_owned(),
+                }
+            })
+            .collect();
+    };
+    for key in ["a", "b"] {
+        state.get_mut(key).map(single);
+    }
+    if let Some(families) = state.get_mut("params").and_then(Value::as_object_mut) {
+        for values in families.values_mut().filter_map(Value::as_object_mut) {
+            values.values_mut().for_each(single);
+        }
+    }
+    if let Some(test) = state.get_mut("test") {
+        test.get_mut("alpha").map(single);
+        if let Some(fields) = test.get_mut("fields").and_then(Value::as_object_mut) {
+            for (key, value) in fields {
+                let listed = key.starts_with("data")
+                    || ["observed", "expected", "table"].contains(&key.as_str());
+                if listed { list(value) } else { single(value) }
+            }
+        }
+    }
+    state
+}
+
 // ---- Tall -------------------------------------------------------------------------------------
 
-/// Tallet i et felt. Desimalkomma godtas når teksten ikke har parenteser.
+/// Tallet i et felt, skrevet med punktum som desimaltegn.
 pub(crate) fn number(c: &Construction, text: &str) -> Option<f64> {
-    let text = text.trim();
-    let normalized =
-        if text.contains(['(', '[', '{']) { text.to_owned() } else { text.replace(',', ".") };
-    let expr = c.parse(&normalized).ok()?;
+    let expr = c.parse(text.trim()).ok()?;
     c.eval(&expr).ok().filter(|v| !v.is_nan())
 }
 
 /// Desimaltekst med høyst `digits` gjeldende siffer.
-pub(crate) fn significant(value: f64, digits: i32) -> String {
-    if !value.is_finite() || value == 0.0 {
-        return decimal_text(value);
-    }
-    let magnitude = value.abs().log10().floor() as i32;
-    let scale = 10f64.powi(digits - 1 - magnitude);
-    if scale.is_finite() && scale > 0.0 {
-        decimal_text((value * scale).round() / scale)
-    } else {
-        decimal_text(value)
-    }
+pub(crate) fn significant(value: f64, digits: u8) -> String {
+    significant_text(value, digits)
 }
 
 /// En sannsynlighet: seks desimaler, og tierpotens for de aller minste.
@@ -367,7 +436,8 @@ fn parameters(
                 .unwrap_or_else(|| decimal_text(slot.default));
             let value = number(c, &text).filter(|v| v.is_finite());
             if value.is_none() && error.is_none() {
-                error = Some(field_error(slot.key, format!("Skriv et tall for {}.", slot.symbol)));
+                let otherwise = format!("Skriv et tall for {}.", slot.symbol);
+                error = Some(unread(c, slot.key, &text, otherwise));
             }
             let (min, max) = slider_range(slot, value.unwrap_or(slot.default));
             Parameter { key: slot.key, symbol: slot.symbol, text, value, min, max, step: slot.step }
@@ -533,7 +603,7 @@ fn interval(
         if text.trim().is_empty() {
             return Ok(default);
         }
-        number(c, text).ok_or_else(|| field_error(field, "Skriv et tall."))
+        number(c, text).ok_or_else(|| unread(c, field, text, "Skriv et tall."))
     };
     let a = read("a", &settings.a, solved.and_then(|s| s.0), defaults.0)?;
     let b = read("b", &settings.b, solved.and_then(|s| s.1), defaults.1)?;
@@ -641,8 +711,10 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
                 }
             }
             None => {
-                computed.error = Some(field_error(
+                computed.error = Some(unread(
+                    c,
                     "probability",
+                    text,
                     "Sannsynligheten må være større enn 0 og mindre enn 1.",
                 ));
             }

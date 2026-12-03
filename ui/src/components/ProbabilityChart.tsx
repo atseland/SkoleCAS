@@ -2,7 +2,7 @@
 // ferdig regnet ut fra Rust; her tegnes de bare.
 import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
-import type { Bar, Chart, Sample } from "../probability";
+import type { Bar, Chart, Sample, Tick } from "../probability";
 import { colors } from "../theme";
 
 interface Props {
@@ -37,29 +37,18 @@ function frame(chart: Chart, cumulative: boolean, width: number, height: number)
   };
 }
 
-/** Pene delestreker: 1, 2 eller 5 ganger en tierpotens. */
-function ticks(from: number, to: number, count: number, whole: boolean) {
-  const raw = (to - from) / Math.max(1, count);
-  const unit = 10 ** Math.floor(Math.log10(raw));
-  let step = unit * ([1, 2, 5, 10].find((m) => m * unit >= raw) ?? 10);
-  if (whole) step = Math.max(1, Math.round(step));
-  const decimals = Math.min(12, Math.max(0, -Math.floor(Math.log10(step))));
-  const out: { value: number; label: string }[] = [];
-  for (let i = Math.ceil(from / step - 1e-9); i * step <= to + step * 1e-9; i++) {
-    const value = i * step;
-    const large = Math.abs(value) >= 1e7;
-    out.push({ value, label: large ? value.toExponential(2) : value.toFixed(decimals) });
-  }
-  return out;
+/** Delestrekene fra Rust, tynnet ut når lerretet er for smalt til alle merkene. */
+function spaced(ticks: Tick[], place: (v: number) => number, gap: number) {
+  if (ticks.length < 2) return ticks;
+  const every = Math.max(1, Math.ceil(gap / Math.abs(place(ticks[1].value) - place(ticks[0].value))));
+  return ticks.filter((_, i) => i % every === 0);
 }
 
-/** Verdien på kurven i `x`, mellom de nærmeste punktene. */
-function interpolate(samples: Sample[], x: number): Sample | undefined {
+/** Nærmeste punkt på kurven. */
+function nearestSample(samples: Sample[], x: number): number {
   const at = samples.findIndex((s) => s[0] >= x);
-  if (at <= 0) return at === 0 ? samples[0] : undefined;
-  const [left, right] = [samples[at - 1], samples[at]];
-  const w = (x - left[0]) / (right[0] - left[0] || 1);
-  return [x, left[1] + w * (right[1] - left[1]), left[2] + w * (right[2] - left[2])];
+  if (at <= 0) return at === 0 ? 0 : -1;
+  return x - samples[at - 1][0] < samples[at][0] - x ? at - 1 : at;
 }
 
 function draw(
@@ -98,7 +87,8 @@ function draw(
   // Rutenett og tall på aksene.
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  for (const tick of ticks(0, f.top, Math.floor((base - MARGIN.top) / 48), false)) {
+  const upward = props.cumulative ? chart.cumulativeTicks : chart.yTicks;
+  for (const tick of spaced(upward, f.y, 24)) {
     ctx.strokeStyle = color("--grid");
     line(MARGIN.left, crisp(f.y(tick.value)), right, crisp(f.y(tick.value)));
     ctx.fillStyle = color("--axis-label");
@@ -106,8 +96,7 @@ function draw(
   }
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
-  const across = Math.floor((right - MARGIN.left) / 64);
-  for (const tick of ticks(chart.xMin, chart.xMax, across, props.discrete)) {
+  for (const tick of spaced(chart.xTicks, f.x, 56)) {
     ctx.strokeStyle = color("--axis");
     line(crisp(f.x(tick.value)), base, crisp(f.x(tick.value)), base + 4);
     ctx.fillStyle = color("--axis-label");
@@ -207,8 +196,6 @@ function mark(ctx: CanvasRenderingContext2D, hatch: string, outline?: string) {
   ctx.restore();
 }
 
-const short = (v: number) => String(Number(v.toPrecision(4)));
-
 export default function ProbabilityChart(props: Props) {
   let host!: HTMLDivElement;
   let canvas!: HTMLCanvasElement;
@@ -261,8 +248,7 @@ export default function ProbabilityChart(props: Props) {
       const bar = chart.bars.find((b) => b.x === at);
       return bar && `x = ${bar.x}:  P(X = x) = ${bar.pText}   P(X ≤ x) = ${bar.cText}`;
     }
-    const s = interpolate(chart.curve, at);
-    return s && `x = ${short(s[0])}:  f(x) = ${short(s[1])}   P(X ≤ x) = ${short(s[2])}`;
+    return chart.readouts[nearestSample(chart.curve, at)];
   };
 
   return (

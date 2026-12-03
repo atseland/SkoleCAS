@@ -427,7 +427,7 @@ fn sheet_csv_export_neutralises_formulas_in_text() {
     let csv = host.session.sheet_csv();
     assert_eq!(
         csv.trim_end(),
-        "\"'=HYPERLINK(\"\"x\"\")\";'+cmd;'@SUM(1);'- punkt;-2,5;-3;-4,5;vanlig = tekst"
+        "\"'=HYPERLINK(\"\"x\"\")\",'+cmd,'@SUM(1),'- punkt,-2.5,-3,\"'-4,5\",vanlig = tekst"
     );
     // Lest inn igjen er tekstene de samme.
     let mut other = Host::new(None);

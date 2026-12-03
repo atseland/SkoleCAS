@@ -128,6 +128,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     const all = await t.objects();
     assert.equal(all.at(-2).exactValue.text, "{x = -2, x = 2}");
     const root = t.page.getByRole("listitem", { name: /sqrt\(8\)/ });
+    // Eksakt er standard; desimaltallet velges på raden.
+    assert.equal(all.at(-1).exact, true);
+    await root.getByRole("button", { name: "Vis desimaltall" }).click();
+    await t.until(async () => !(await t.objects()).at(-1).exact, "desimalvisning");
     await root.getByRole("button", { name: "Vis eksakt" }).click();
     await t.until(async () => (await t.objects()).at(-1).exact, "eksakt visning");
     assert.equal((await t.objects()).at(-1).exactValue.text, "2*sqrt(2)");
@@ -175,7 +179,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     await press("Enter");
     await t.page.getByRole("alert").waitFor();
     assert.equal(await answers().count(), 3);
-    assert.equal((await t.rpc("document_state")).dirty, false);
+    // Bare vinkelenheten hører til dokumentet; utregningene lagres ikke.
+    assert.equal((await t.rpc("view_state")).settings.angleUnit, "degrees");
     await t.page.getByRole("button", { name: "Radianer", exact: true }).click();
+    await t.page.getByRole("button", { name: "Radianer", exact: true, pressed: true }).waitFor();
+    assert.equal((await t.rpc("view_state")).settings.angleUnit, "standard");
   });
 });

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
-use skolecas_expr::Expr;
+use skolecas_expr::{Expr, Number};
 use skolecas_geo::angles;
 use skolecas_geo::symbolic::{self, Binding, Lookup};
 use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
@@ -11,7 +11,7 @@ use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, Obje
 use crate::{Cas, CasMode, Definition, Definitions, ValueDto, cas_rows, format};
 
 /// Gjeldende siffer i numeriske svar.
-const DIGITS: u8 = 10;
+pub(crate) const DIGITS: u8 = 10;
 /// Så mange svar huskes før hukommelsen tømmes.
 const CACHE: usize = 256;
 
@@ -69,21 +69,9 @@ pub(crate) fn with_functions(question: &Expr, definitions: &Definitions) -> Expr
 // --- /ode ---
 
 // --- cas-matrices-series-growth-trig ---
-/// Svaret slik det leses i dokumentets vinkelenhet. `question` er kommandoen på radianform eller
-/// slik den ble skrevet; vinkelsvar på likninger får gradtegn.
-pub(crate) fn in_angle_unit(degrees: bool, question: &Expr, result: &Expr) -> Expr {
-    if !degrees {
-        return result.clone();
-    }
-    skolecas_cas::degree_solutions(question, result).unwrap_or_else(|| angles::degree_form(result))
-}
 /// Desimalformen av et svar skrevet i dokumentets vinkelenhet.
 pub(crate) fn decimal_of(degrees: bool, read: &Expr) -> skolecas_cas::Result<Expr> {
-    if !degrees {
-        return skolecas_cas::numeric(read, DIGITS);
-    }
-    skolecas_cas::degree_decimal(read, DIGITS)
-        .unwrap_or_else(|| skolecas_cas::numeric(&angles::radian_form(read), DIGITS))
+    angles::decimal(degrees, read, DIGITS)
 }
 // --- /cas-matrices-series-growth-trig ---
 
@@ -211,7 +199,7 @@ fn literal(expr: &Expr) -> bool {
 pub(crate) fn answer(
     object: &GeoObject,
     degrees: bool,
-) -> Option<Result<(ValueDto, ValueDto), String>> {
+) -> Option<Result<(Expr, ValueDto), String>> {
     let result = match object.symbolic_result()? {
         Ok(result) => result,
         Err(message) => return Some(Err(message.to_owned())),
@@ -221,6 +209,10 @@ pub(crate) fn answer(
         Expr::Assign { value, .. } => value,
         other => other,
     };
+    // Koeffisientene i en regresjon er flyttall og avrundes i all visning; den full presisjonen
+    // beholdes i objektet.
+    let rounded = object.is_regression().then(|| format::short_expr(result));
+    let result = rounded.as_ref().unwrap_or(result);
     let exact = shown(result);
     let decimal = match object.kind {
         // Funksjoner og linjer vises i den eksakte formen også i desimalvisningen.
@@ -231,15 +223,18 @@ pub(crate) fn answer(
             decimal_of(degrees, result)
                 .map_or_else(|_| exact.clone(), |e| shown(&format::rounded_expr(&e)))
         }
-        // --- lists --- koeffisientene i en regresjon avrundes i visningen.
-        _ if object.is_regression() => shown(&format::short_expr(result)),
         _ => exact.clone(),
     };
-    Some(Ok((exact, decimal)))
+    Some(Ok((result.clone(), decimal)))
+}
+
+fn has_decimal(expr: &Expr) -> bool {
+    matches!(expr, Expr::Number(Number::Decimal { .. }))
+        || expr.children().into_iter().any(has_decimal)
 }
 
 /// Den eksakte, forenklede formen av et inntastet objekt, når den skiller seg fra definisjonen.
-pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Option<ValueDto> {
+pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Option<Expr> {
     // --- 3d --- objekter i rommet har bare tallverdien.
     if object.kind.is_space() {
         return None;
@@ -269,9 +264,14 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -
     } else {
         asked
     };
+    // Desimaltall i et uttrykk med ukjente (en regresjonsmodell, `y = 1.99x`) står slik de er;
+    // omskrevet til brøker sier de ingenting mer.
+    if has_decimal(&source) && !source.free_symbols().is_empty() {
+        return None;
+    }
     let simple = cas.simplify(&source)?;
     let simple = if c.degrees() { angles::degree_form(&simple) } else { simple };
-    (simple != *value).then(|| shown(&simple))
+    (simple != *value).then_some(simple)
 }
 
 #[cfg(test)]

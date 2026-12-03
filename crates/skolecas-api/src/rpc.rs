@@ -171,8 +171,6 @@ struct Show {
 struct Calculate {
     text: String,
     #[serde(default)]
-    degrees: bool,
-    #[serde(default)]
     answers: Vec<String>,
 }
 
@@ -252,7 +250,7 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         // --- calc ---
         "calculate" => {
             let a: Calculate = arguments(args)?;
-            reply(host.session.calculate(&a.text, a.degrees, &a.answers))
+            reply(host.session.calculate(&a.text, &a.answers))
         }
         "document_state" => reply(host.session.document_state()),
         "set_untitled_name" => {
@@ -422,32 +420,34 @@ fn dispatch_file(
 mod routing_tests {
     type Handles = fn(&str) -> bool;
 
-    /// Modulene med egne kommandoer, hver med en av dem.
-    const MODULES: &[(&str, Handles)] = &[
-        ("probability_settings", crate::probability::handles),
-        ("exam_log_seen", crate::settings_rpc::handles),
-        ("anim_objects", crate::animate::handles),
-        ("customtool_list", crate::custom_tools::handles),
-        ("trace_info", crate::trace::handles),
-        ("protocol_step", crate::protocol::handles),
-        ("perspectives", crate::perspectives::handles),
-        ("sheet_view", crate::sheet::handles),
-        ("stats_one", crate::stats::handles),
-        ("table_values", crate::table::handles),
-        ("scene3", crate::space::handles),
-        ("conic_form", crate::conic::handles),
-        ("vector_form", crate::vector_form::handles),
-        ("a11y_speech", crate::a11y::handles),
-        ("help_search", crate::commands_help::handles),
+    /// Modulene med egne kommandoer, hver med eksempler på dem.
+    const MODULES: &[(&[&str], Handles)] = &[
+        (&["probability_settings"], crate::probability::handles),
+        (&["exam_log_seen"], crate::settings_rpc::handles),
+        (&["anim_objects"], crate::animate::handles),
+        (&["customtool_list"], crate::custom_tools::handles),
+        (&["trace_info"], crate::trace::handles),
+        (&["protocol", "protocol_step"], crate::protocol::handles),
+        (&["perspectives"], crate::perspectives::handles),
+        (&["sheet_view"], crate::sheet::handles),
+        (&["stats_one"], crate::stats::handles),
+        (&["table_values", "number_fields"], crate::table::handles),
+        (&["scene3", "space_tool_click"], crate::space::handles),
+        (&["conic_form"], crate::conic::handles),
+        (&["vector_form"], crate::vector_form::handles),
+        (&["a11y_speech"], crate::a11y::handles),
+        (&["help_search"], crate::commands_help::handles),
     ];
 
     /// Rekkefølgen i [`super::call`] avgjør ingenting: hver kommando har én modul.
     #[test]
     fn each_command_belongs_to_one_module() {
-        for (command, _) in MODULES {
-            let owners: Vec<&str> =
-                MODULES.iter().filter(|(_, handles)| handles(command)).map(|(c, _)| *c).collect();
-            assert_eq!(owners, [*command]);
+        for (owner, (commands, _)) in MODULES.iter().enumerate() {
+            for command in *commands {
+                let found: Vec<usize> =
+                    (0..MODULES.len()).filter(|i| (MODULES[*i].1)(command)).collect();
+                assert_eq!(found, [owner], "{command}");
+            }
         }
     }
 }

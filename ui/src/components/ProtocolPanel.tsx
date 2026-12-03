@@ -11,6 +11,7 @@ import { inform } from "../toast";
 import { printPage } from "../transport";
 import Formula from "./Formula";
 import Icon from "./Icon";
+import { ResultFormula } from "./ResultLines";
 
 /** Hvor lenge hvert steg står under avspilling. */
 const STEP_MS = 900;
@@ -63,7 +64,16 @@ function Table(props: {
                 <Formula latex={step.latex} text={step.definition} />
               </td>
               <td>
-                <Show when={step.value}>{(v) => <Formula latex={v().latex} text={v().text} />}</Show>
+                <Show when={step.value}>
+                  {(line) => (
+                    <Show
+                      when={line().sign === "approx"}
+                      fallback={<Formula latex={line().value.latex} text={line().value.text} />}
+                    >
+                      <ResultFormula line={line()} />
+                    </Show>
+                  )}
+                </Show>
               </td>
               <Show when={props.onBreakpoint}>
                 <td>

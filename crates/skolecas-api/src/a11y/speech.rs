@@ -7,6 +7,9 @@
 use skolecas_expr::commands::{self, CasOp, OdeOp, Op, Owner};
 use skolecas_expr::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
 
+/// Skilletegnet mellom koordinater og elementer.
+const SEPARATOR: &str = ", ";
+
 /// Språket det leses på.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum Lang {
@@ -34,7 +37,7 @@ impl Lang {
         }
     }
 
-    /// Et tall skrevet med punktum, slik det sies: desimalkomma på norsk, «minus» foran negative
+    /// Et tall slik det sies: med punktum som desimaltegn på alle språk, «minus» foran negative
     /// tall og tierpotenser skrevet ut.
     pub(crate) fn number(self, text: &str) -> String {
         if let Some((mantissa, exponent)) = text.split_once("·10^") {
@@ -52,19 +55,13 @@ impl Lang {
         match text {
             "∞" => self.pick("uendelig", "uendeleg", "infinity").to_owned(),
             "?" => self.pick("udefinert", "udefinert", "undefined").to_owned(),
-            _ if self == Lang::En => text.to_owned(),
-            _ => text.replace('.', ","),
+            _ => text.to_owned(),
         }
-    }
-
-    /// Skilletegnet mellom koordinater og elementer: semikolon når tallene har desimalkomma.
-    pub(crate) fn separator(self, parts: &[String]) -> &'static str {
-        if self != Lang::En && parts.iter().any(|p| p.contains(',')) { "; " } else { ", " }
     }
 
     /// `(2, 3)`.
     pub(crate) fn tuple(self, parts: &[String]) -> String {
-        format!("({})", parts.join(self.separator(parts)))
+        format!("({})", parts.join(SEPARATOR))
     }
 
     /// `a`, `a og b`, `a, b og c`.
@@ -73,7 +70,7 @@ impl Lang {
             [] => String::new(),
             [one] => one.clone(),
             [head @ .., last] => {
-                let head = head.join(self.separator(parts));
+                let head = head.join(SEPARATOR);
                 format!("{head} {} {last}", self.pick("og", "og", "and"))
             }
         }
@@ -317,7 +314,7 @@ impl Speaker {
 
     fn items(&self, items: &[Expr]) -> String {
         let parts: Vec<String> = items.iter().map(|i| self.say(i, false)).collect();
-        parts.join(self.lang.separator(&parts))
+        parts.join(SEPARATOR)
     }
 
     /// Det som sies etter et sammensatt deluttrykk når noe følger.
@@ -913,11 +910,11 @@ mod tests {
             ("(x+1)/2 + 3", "brøk: teller x pluss 1, nevner 2, slutt brøk, pluss 3"),
             ("sqrt(8)", "kvadratroten av 8"),
             ("sqrt(x+1) - 2", "kvadratroten av x pluss 1, slutt rot, minus 2"),
-            ("2.5 x", "2,5 x"),
+            ("2.5 x", "2.5 x"),
             ("-4", "minus 4"),
             ("(x+1)^2", "parentes x pluss 1 parentes slutt i andre"),
             ("x^(n+1)", "x opphøyd i n pluss 1"),
-            ("(1.5, 2)", "(1,5; 2)"),
+            ("(1.5, 2)", "(1.5, 2)"),
             ("(2, 3)", "(2, 3)"),
             ("x <= 3", "x er mindre enn eller lik 3"),
             ("sin(x)", "sinus av x"),

@@ -1150,11 +1150,8 @@ pub(crate) fn derive(state: &State, definition: &Definition) -> Option<Result<Ex
         let result = if !state.degrees {
             evaluate(expr, &lookup)
         } else {
-            evaluate(&angles::radian_form(expr), &lookup).map(|r| {
-                // --- cas-matrices-series-growth-trig --- vinkelsvar vises med gradtegn.
-                cas::degree_solutions(&with_functions(expr, &lookup), &r)
-                    .unwrap_or_else(|| angles::degree_form(&r))
-            })
+            evaluate(&angles::radian_form(expr), &lookup)
+                .map(|r| angles::read_back(true, &with_functions(expr, &lookup), &r))
         };
         // --- ode --- objektet er en liste med løsninger når det ikke er en funksjon.
         if is_ode(expr, &lookup) {

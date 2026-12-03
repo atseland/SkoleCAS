@@ -268,7 +268,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await shows("B2", "10");
     // Tekst utenfra limes inn som den står.
     await cell("D1").click();
+    // Et tall med desimalkomma blir tekst, med en forklaring og en knapp som gjør det om.
     await clipboard("paste", "x\ty\r\n1,5\t2\r\n");
+    await expect("D1:E2", "x\ty\n1,5\t2");
+    await t.page.getByText("Celler med desimalkomma er satt inn som tekst: 1.").waitFor();
+    await t.press(t.page.getByRole("button", { name: "Gjør om til tall med punktum" }));
     await expect("D1:E2", "x\ty\n1.5\t2");
 
     await menu("A1", "Sett inn rad over");
@@ -300,8 +304,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await shows("A1", "1");
   });
 
-  it("leser og skriver CSV med semikolon og desimalkomma, og lagrer arket i dokumentet", async () => {
-    writeFileSync(join(t.work, "inn.csv"), "navn;verdi\r\npi;3,14\r\n");
+  it("leser CSV med semikolon, skriver med komma og punktum, og lagrer arket i dokumentet", async () => {
+    writeFileSync(join(t.work, "inn.csv"), "navn;verdi\r\npi;3.14\r\n");
     await open();
     const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
     await t.rpc("test_set_dialog_path", { name: "inn.csv" });
@@ -312,7 +316,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     // Filen leses først når kommandoen er ferdig, så den ikke leses halvskrevet.
     await t.until(() => existsSync(join(t.work, "ut.csv")), "filen");
     const written = readFileSync(join(t.work, "ut.csv"), "utf8");
-    assert.equal(written, "﻿navn;verdi\r\npi;3,14\r\n");
+    assert.equal(written, "﻿navn,verdi\r\npi,3.14\r\n");
 
     await t.rpc("test_set_dialog_path", { name: "ark.skcas" });
     assert.equal((await t.rpc("save", {})).done, true);
@@ -369,7 +373,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.getByRole("button", { name: "Punkter", exact: true }).click();
     const field = (axis, row) => t.page.getByRole("textbox", { name: `${axis} i rad ${row}` });
     await field("x", 1).fill("1");
-    await field("y", 1).fill("2,5");
+    await field("y", 1).fill("2.5");
     await field("y", 1).press("Enter");
     const list = await t.until(async () => (await t.named("liste1")) ?? false, "listen");
     assert.deepEqual(await points(list.id), [[1, 2.5]]);

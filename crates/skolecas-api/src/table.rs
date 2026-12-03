@@ -6,7 +6,7 @@ use skolecas_expr::{Expr, Number, UnaryOp, to_text};
 use skolecas_geo::spreadsheet::parse_number;
 use skolecas_geo::{Construction, Definition, GeoObject, ObjectId, ObjectKind};
 
-use crate::errors::geo_error;
+use crate::errors::{geo_error, written};
 use crate::format::decimal_text;
 use crate::sheet::{arguments, encode, sheet_error};
 use crate::{ErrorDto, Host, Session};
@@ -101,10 +101,30 @@ fn number(value: f64) -> Option<Expr> {
     Some(if value < 0.0 { Expr::negate(expr) } else { expr })
 }
 
-/// Tallet i et felt: `2,5`, `-3` eller et uttrykk som `sqrt(2)`.
-fn field(c: &Construction, text: &str) -> Option<Expr> {
-    let value = parse_number(text).or_else(|| c.eval(&c.parse(text).ok()?).ok())?;
-    value.is_finite().then(|| number(value)).flatten()
+/// Verdien i et felt: `2.5`, `-3` eller et uttrykk som `sqrt(2)`. Feilen forklarer et komma
+/// brukt som desimaltegn, og sier ellers `invalid`.
+fn read_field(c: &Construction, text: &str, invalid: &ErrorDto) -> Result<f64, ErrorDto> {
+    let value = match parse_number(text) {
+        Some(value) => value,
+        None => {
+            let expr = c.parse(text.trim()).map_err(|e| match e.decimal_comma() {
+                Some(_) => written(&invalid.code, e.message),
+                None => invalid.clone(),
+            })?;
+            c.eval(&expr).map_err(|_| invalid.clone())?
+        }
+    };
+    if value.is_finite() { Ok(value) } else { Err(invalid.clone()) }
+}
+
+fn field(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {
+    let invalid = sheet_error("tableNumber", "Begge feltene i en rad må være tall.");
+    let value = read_field(c, text, &invalid)?;
+    number(value).ok_or(invalid)
+}
+
+fn interval_error() -> ErrorDto {
+    sheet_error("tableInterval", "Sjekk start, slutt og steg.")
 }
 
 impl Session {
@@ -120,11 +140,12 @@ impl Session {
         end: f64,
         step: f64,
     ) -> Result<TableDto, ErrorDto> {
+        let _format = self.format_scope();
         let steps = (end - start) / step;
         if !(start.is_finite() && end.is_finite() && step.is_finite() && step != 0.0)
             || !(steps.is_finite() && steps >= 0.0)
         {
-            return Err(sheet_error("tableInterval", "Sjekk start, slutt og steg."));
+            return Err(interval_error());
         }
         let c = self.construction();
         let columns: Vec<FunctionDto> =
@@ -166,10 +187,7 @@ impl Session {
             if x.trim().is_empty() && y.trim().is_empty() {
                 continue;
             }
-            let (Some(x), Some(y)) = (field(c, x), field(c, y)) else {
-                return Err(sheet_error("tableNumber", "Begge feltene i en rad må være tall."));
-            };
-            points.push(Expr::Tuple(vec![x, y]));
+            points.push(Expr::Tuple(vec![field(c, x)?, field(c, y)?]));
         }
         let c = self.construction_mut();
         let result = match existing.map(ObjectId) {
@@ -180,14 +198,40 @@ impl Session {
         };
         result.map_err(|e| geo_error(&e, None))
     }
+
+    /// Verdiene i en rekke tallfelt, i samme rekkefølge.
+    pub fn number_fields(&self, texts: &[String]) -> Result<Vec<f64>, ErrorDto> {
+        let invalid = sheet_error("tableNumber", "Feltet må være et tall.");
+        texts.iter().map(|t| read_field(self.construction(), t, &invalid)).collect()
+    }
+}
+
+/// Et tallfelt slik det sendes: teksten brukeren skrev, eller tallet.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Typed {
+    Number(f64),
+    Text(String),
 }
 
 #[derive(Deserialize)]
 struct Values {
     ids: Vec<u64>,
-    start: f64,
-    end: f64,
-    step: f64,
+    start: Typed,
+    end: Typed,
+    step: Typed,
+}
+
+#[derive(Deserialize)]
+struct Texts {
+    texts: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct Numbers {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    values: Option<Vec<f64>>,
+    error: Option<ErrorDto>,
 }
 
 #[derive(Deserialize)]
@@ -205,16 +249,29 @@ enum TableReply {
 
 /// Er kommandoen en av modulens?
 pub(crate) fn handles(command: &str) -> bool {
-    command.starts_with("table_")
+    command.starts_with("table_") || command == "number_fields"
 }
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
     let s = &mut host.session;
     match command {
         "table_functions" => encode(s.table_functions()),
+        "number_fields" => {
+            let a: Texts = arguments(args)?;
+            encode(match s.number_fields(&a.texts) {
+                Ok(values) => Numbers { values: Some(values), error: None },
+                Err(error) => Numbers { values: None, error: Some(error) },
+            })
+        }
         "table_values" => {
             let a: Values = arguments(args)?;
-            encode(match s.table_values(&a.ids, a.start, a.end, a.step) {
+            let read = |typed: &Typed| match typed {
+                Typed::Number(value) => Ok(*value),
+                Typed::Text(text) => read_field(s.construction(), text, &interval_error()),
+            };
+            let table = read(&a.start)
+                .and_then(|start| s.table_values(&a.ids, start, read(&a.end)?, read(&a.step)?));
+            encode(match table {
                 Ok(table) => TableReply::Ok { table },
                 Err(error) => TableReply::Error { error },
             })

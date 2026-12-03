@@ -47,16 +47,17 @@ fn assert_number(formula: &str, data: &[(&str, &str)], expected: f64) {
 #[test]
 fn inputs_are_classified() {
     let s = sheet(&[
-        ("A1", "3,5"),
+        ("A1", "3.5"),
         ("A2", " -2e3 "),
         ("A3", "nan"),
         ("A4", "'12"),
         ("A5", "inf"),
         ("A6", "1,2,3"),
+        ("A7", "3,5"),
     ]);
     assert_eq!(num(&s, "A1"), 3.5);
     assert_eq!(num(&s, "A2"), -2000.0);
-    for (c, t) in [("A3", "nan"), ("A4", "12"), ("A5", "inf"), ("A6", "1,2,3")] {
+    for (c, t) in [("A3", "nan"), ("A4", "12"), ("A5", "inf"), ("A6", "1,2,3"), ("A7", "3,5")] {
         assert_eq!(s.value(at(c)), &Value::Text(t.into()));
     }
     assert_eq!(s.input(at("A4")), "'12");
@@ -122,7 +123,7 @@ fn range_functions() {
         ("=Q3(A1:A8)", 6.0),
         ("=kvartil3(A8:A1)", 6.0),
         ("=CountIf(A1:A9, \">4\")", 4.0),
-        ("=AntallHvis(A1:A9; \">=4,5\")", 4.0),
+        ("=AntallHvis(A1:A9; \">=4.5\")", 4.0),
         ("=AntallHvis(A1:A9, 4)", 3.0),
         ("=AntallHvis(A1:A9, A5)", 2.0),
         ("=AntallHvis(A1:A9, \"<>4\")", 6.0),
@@ -243,7 +244,7 @@ fn fill_relative_and_absolute() {
 
 #[test]
 fn fill_continues_number_series() {
-    let mut s = sheet(&[("A1", "0"), ("A2", "0,1"), ("B1", "=A1^2"), ("C1", "7"), ("D1", "x")]);
+    let mut s = sheet(&[("A1", "0"), ("A2", "0.1"), ("B1", "=A1^2"), ("C1", "7"), ("D1", "x")]);
     s.fill_down(range("A1:A2"), 4, &EmptyEnv).unwrap();
     assert_eq!(s.input(at("A4")), "0.3");
     assert_eq!(s.input(at("A6")), "0.5");
@@ -427,7 +428,7 @@ fn formats_and_display() {
 
 #[test]
 fn serde_round_trip() {
-    let mut s = sheet(&[("A1", "2,5"), ("B2", "=A1*2"), ("C3", "'=ikke formel")]);
+    let mut s = sheet(&[("A1", "2.5"), ("B2", "=A1*2"), ("C3", "'=ikke formel")]);
     s.update_format(range("A1"), |f| f.bold = true);
     s.update_format(range("D4"), |f| f.decimals = Some(3));
     let json = serde_json::to_string(&s).unwrap();
@@ -444,34 +445,39 @@ fn serde_round_trip() {
 }
 
 #[test]
-fn csv_with_decimal_comma() {
-    let text = "\u{feff}x;y;merknad\r\n1,5;2;\"a;b\"\r\n1 234,5;-3,25;\"sa \"\"hei\"\"\"\r\n;=A2+B2;\"to\nlinjer\"\r\n";
+fn csv_keeps_a_decimal_comma_as_text() {
+    let text = "\u{feff}x;y;merknad\r\n1.5;2;\"a;b\"\r\n1 234.5;-3.25;\"sa \"\"hei\"\"\"\r\n;=A2+B2;\"to\nlinjer\"\r\n2,5;1 234,5;\r\n";
     let s = Sheet::from_csv(text, &EmptyEnv).unwrap();
     assert_eq!(num(&s, "A2"), 1.5);
-    assert_eq!(s.input(at("A2")), "1.5");
     assert_eq!(num(&s, "A3"), 1234.5);
+    assert_eq!(s.input(at("A3")), "1234.5");
     assert_eq!(num(&s, "B3"), -3.25);
     assert_eq!(num(&s, "B4"), 3.5);
     assert_eq!(s.value(at("C2")), &Value::Text("a;b".into()));
     assert_eq!(s.value(at("C3")), &Value::Text("sa \"hei\"".into()));
     assert_eq!(s.value(at("C4")), &Value::Text("to\nlinjer".into()));
     assert_eq!(s.value(at("A4")), &Value::Empty);
+    // Et komma gjør ikke feltet til et tall, verken nå eller når dokumentet åpnes igjen.
+    assert_eq!(s.input(at("A5")), "'2,5");
+    assert_eq!(s.value(at("A5")), &Value::Text("2,5".into()));
+    assert_eq!(s.input(at("B5")), "'1234,5");
 
-    let out = s.export_csv(CsvOptions::NORWEGIAN);
-    assert!(out.starts_with("x;y;merknad\r\n1,5;2;\"a;b\"\r\n1234,5;-3,25;"), "{out}");
+    let semicolon = CsvOptions { delimiter: ';', ..CsvOptions::default() };
+    let out = s.export_csv(semicolon);
+    assert!(out.starts_with("x;y;merknad\r\n1.5;2;\"a;b\"\r\n1234.5;-3.25;"), "{out}");
     let again = Sheet::from_csv(&out, &EmptyEnv).unwrap();
-    assert_eq!(again.export_csv(CsvOptions::NORWEGIAN), out);
-    let formulas = s.export_csv(CsvOptions { formulas: true, ..CsvOptions::NORWEGIAN });
+    assert_eq!(again.export_csv(semicolon), out);
+    let formulas = s.export_csv(CsvOptions { formulas: true, ..semicolon });
     assert!(formulas.contains(";=A2+B2;"), "{formulas}");
 }
 
 #[test]
 fn csv_with_comma_delimiter() {
     let mut s = Sheet::new();
-    s.import_csv("a,b\n1.5,\"2,5\"\n3", at("B2"), &EmptyEnv).unwrap();
+    s.import_csv("a,b\n1.5,\"2.5\"\n3", at("B2"), &EmptyEnv).unwrap();
     assert_eq!((num(&s, "B3"), num(&s, "C3"), num(&s, "B4")), (1.5, 2.5, 3.0));
-    assert_eq!(s.export_csv(CsvOptions::INTERNATIONAL), ",,\r\n,a,b\r\n,1.5,2.5\r\n,3,\r\n");
-    assert_eq!(Sheet::from_csv("1\t2,5", &EmptyEnv).map(|s| num(&s, "B1")), Ok(2.5));
+    assert_eq!(s.export_csv(CsvOptions::default()), ",,\r\n,a,b\r\n,1.5,2.5\r\n,3,\r\n");
+    assert_eq!(Sheet::from_csv("1\t2.5", &EmptyEnv).map(|s| num(&s, "B1")), Ok(2.5));
     assert_eq!(s.import_csv("\"åpen", at("A1"), &EmptyEnv), Err(SheetError::UnterminatedQuote));
     assert_eq!(s.import_csv("1,2", at("ZZ1"), &EmptyEnv), Err(SheetError::OutOfBounds));
 }

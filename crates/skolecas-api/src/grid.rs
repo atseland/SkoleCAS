@@ -1,6 +1,7 @@
 //! Rutenett, akser og tallmerking.
 
 use skolecas_doc::{GraphicsView, GridType};
+use skolecas_expr::format::tick_text;
 
 use crate::{DrawItem, DrawList, Style, Viewport};
 
@@ -59,28 +60,6 @@ pub(crate) fn spacing(vp: &Viewport) -> [f64; 2] {
         .map(|(min, max, px)| Ticks::new(min, max, px).map_or(1.0, |t| t.step))
 }
 // --- /a11y ---
-
-/// Tallmerke med så mange desimaler som steget krever.
-fn label(value: f64, step: f64) -> String {
-    if value == 0.0 {
-        return "0".to_owned();
-    }
-    let step_exp = (step.log10() + 1e-9).floor() as i32;
-    if value.abs() >= 1e6 || step_exp < -6 {
-        let digits = (value.abs().log10().floor() as i32 - step_exp).max(0) as usize;
-        let text = format!("{value:.digits$e}");
-        let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-        let mantissa = if mantissa.contains('.') {
-            mantissa.trim_end_matches('0').trim_end_matches('.')
-        } else {
-            mantissa
-        };
-        format!("{mantissa}e{exponent}")
-    } else {
-        let decimals = (-step_exp).max(0) as usize;
-        format!("{value:.decimals$}")
-    }
-}
 
 fn style(color: &str, width: f32) -> Style {
     Style { color: color.to_owned(), width, dash: None, fill_opacity: 0.0, point_size: FONT_PX }
@@ -198,12 +177,12 @@ pub(crate) fn grid_with(vp: &Viewport, view: &GraphicsView) -> DrawList {
     if view.numbers_visible {
         for (i, x) in xs.values() {
             if i != 0 || !origin_visible {
-                text([x + 3.0 * ux, row], label(x, xs.step));
+                text([x + 3.0 * ux, row], tick_text(x, xs.step));
             }
         }
         for (i, y) in ys.values() {
             if i != 0 || !origin_visible {
-                let content = label(y, ys.step);
+                let content = tick_text(y, ys.step);
                 // Omtrentlig tekstbredde, så merket ikke havner utenfor høyre kant.
                 let width = 8.0 * content.len() as f64 * ux;
                 let column = keep_inside(5.0 * ux, xmin, xmax, 4.0 * ux, width);
@@ -265,13 +244,13 @@ mod tests {
 
     #[test]
     fn labels_have_no_rounding_noise() {
-        assert_eq!(label(3.0 * 0.1, 0.1), "0.3");
-        assert_eq!(label(-1.5, 0.5), "-1.5");
-        assert_eq!(label(20.0, 10.0), "20");
-        assert_eq!(label(3.0 * 1e-7, 1e-7), "3e-7");
-        assert_eq!(label(2_500_000.0, 500_000.0), "2.5e6");
-        assert_eq!(label(1_000_000.0, 1.0), "1e6");
-        assert_eq!(label(1_000_001.0, 1.0), "1.000001e6");
+        assert_eq!(tick_text(3.0 * 0.1, 0.1), "0.3");
+        assert_eq!(tick_text(-1.5, 0.5), "-1.5");
+        assert_eq!(tick_text(20.0, 10.0), "20");
+        assert_eq!(tick_text(3.0 * 1e-7, 1e-7), "3·10^-7");
+        assert_eq!(tick_text(2_500_000.0, 500_000.0), "2.5·10^6");
+        assert_eq!(tick_text(1_000_000.0, 1.0), "1·10^6");
+        assert_eq!(tick_text(1_000_001.0, 1.0), "1.000001·10^6");
     }
 
     #[test]

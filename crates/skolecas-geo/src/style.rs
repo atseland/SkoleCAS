@@ -71,7 +71,7 @@ impl Style {
                 ObjectKind::Point | ObjectKind::Angle | ObjectKind::Point3
             ),
             layer: 0,
-            exact: false,
+            exact: true,
             look: Look::default(),
         }
     }

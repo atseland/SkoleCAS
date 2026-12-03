@@ -5,7 +5,7 @@ import { toolTitle } from "../customTools";
 import { createEffect, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
 import { a11yApi, announce, type A11yObject, type A11yView, type A11yViewId } from "../a11y";
 import { api, type Viewport } from "../api";
-import { language, t } from "../i18n";
+import { errorText, language, t } from "../i18n";
 import { tool } from "../layout";
 import { openProperties } from "../selection";
 import { change, fail, newGesture, pause, revision } from "../state";
@@ -192,10 +192,16 @@ export default function A11yNavigator(props: NavigatorProps) {
     else announce(t("a11y.chosen", { name: object.name }));
   }
 
-  function submit(event: SubmitEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
-    const [px, py] = [x(), y()].map((v) => Number(v.trim().replace(",", ".")));
-    if (Number.isFinite(px) && Number.isFinite(py)) props.onPoint(px, py);
+    let read;
+    try {
+      read = await api.numberFields([x(), y()]);
+    } catch (reason) {
+      return fail(reason);
+    }
+    if (read.values) props.onPoint(read.values[0], read.values[1]);
+    else if (read.error?.code === "decimalComma") announce(errorText(read.error));
     else announce(t("a11y.badCoordinates"));
   }
 
