@@ -32,6 +32,8 @@ mod input;
 mod naming;
 mod primitives;
 mod record;
+// --- 3d ---
+mod space;
 mod style;
 mod tools;
 mod value;
@@ -47,6 +49,8 @@ pub use input::Suggestion;
 pub use primitives::{GeoPrimitive, Label, Shape};
 pub use record::{LoadError, Record};
 pub use skolecas_num::Viewport;
+// --- 3d ---
+pub use space::{Solid, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue};
 pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};
 pub use tools::{Click, Tool, ToolOutcome, ToolSession};
 pub use value::{AngleArc, AngleValue, GeoValue, Line};

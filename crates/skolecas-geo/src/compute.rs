@@ -460,6 +460,10 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
         D::GraphIntersection { a, b, index, from, to } => {
             GeoValue::Point(*graph::intersections(state, *a, *b, *from, *to).get(*index)?)
         }
+        // --- 3d ---
+        D::Expression(expr) if object.kind.is_space() => {
+            GeoValue::Space(crate::space::evaluate(state, object.kind, expr)?)
+        }
         D::Expression(expr) => expression_value(object.kind, expr, &env)?,
     })
 }

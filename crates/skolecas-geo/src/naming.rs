@@ -27,6 +27,18 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Curve => return numbered("kurve", taken),
         ObjectKind::List => return numbered("liste", taken),
         ObjectKind::Text => return numbered("tekst", taken),
+        // --- 3d ---
+        ObjectKind::Point3 => (UPPER, 'A'),
+        ObjectKind::Line3 => (LOWER, 'g'),
+        ObjectKind::Segment3 => (LOWER, 'a'),
+        ObjectKind::Circle3 => (LOWER, 'c'),
+        ObjectKind::Vector3 => (VECTORS, 'u'),
+        ObjectKind::Plane => return numbered("plan", taken),
+        ObjectKind::Sphere => return numbered("kule", taken),
+        ObjectKind::Polygon3 => return numbered("poly", taken),
+        ObjectKind::Solid => return numbered("figur", taken),
+        ObjectKind::Surface => return numbered("flate", taken),
+        ObjectKind::Curve3 => return numbered("romkurve", taken),
     };
     let pool: Vec<char> = letters.chars().skip_while(|c| *c != from).collect();
     (0usize..)
@@ -60,6 +72,8 @@ pub(crate) fn is_valid_name(name: &str) -> bool {
         || RESERVED.contains(&name)
         || is_hook(name)
         || is_command(name)
+        // --- 3d ---
+        || crate::space::is_command_name(name)
         || CURVE.contains(&name)
         || skolecas_expr::is_builtin_function(name)
     {
@@ -104,6 +118,18 @@ mod tests {
             ObjectKind::Curve,
             ObjectKind::List,
             ObjectKind::Text,
+            // --- 3d ---
+            ObjectKind::Point3,
+            ObjectKind::Vector3,
+            ObjectKind::Line3,
+            ObjectKind::Segment3,
+            ObjectKind::Plane,
+            ObjectKind::Sphere,
+            ObjectKind::Circle3,
+            ObjectKind::Polygon3,
+            ObjectKind::Solid,
+            ObjectKind::Surface,
+            ObjectKind::Curve3,
         ] {
             let mut used: Vec<String> = Vec::new();
             for _ in 0..60 {
