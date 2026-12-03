@@ -247,6 +247,10 @@ impl Construction {
     /// blir glidere. Alt blir ett angresteg.
     pub fn input(&mut self, expr: Expr) -> Result<Vec<ObjectId>, GeoError> {
         self.transaction(|c| {
+            // --- dynamics --- `Farge`, `Vis`, `Skjul` og `SettVerdi`.
+            if let Some(changed) = c.input_action(&expr) {
+                return changed;
+            }
             if let Some(created) = c.input_command(&expr)? {
                 return Ok(created);
             }

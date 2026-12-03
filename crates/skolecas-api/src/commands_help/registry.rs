@@ -3,7 +3,7 @@
 //! Testene i `tests.rs` holder registeret i takt med motorene: hvert navn motorene tolker må stå
 //! her, hvert navn her må tolkes av en motor, og hvert eksempel må kunne kjøres.
 
-use super::{ALGEBRA, CALCULATOR, CAS, Category, Entry, Example, Form, SHEET};
+use super::{ALGEBRA, CALCULATOR, CAS, Category, Entry, Example, Form, MORE, SHEET};
 
 /// Algebrafeltet.
 const A: u8 = ALGEBRA;
@@ -2035,6 +2035,51 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
     ),
     // --- /locus ---
+    // --- dynamics ---
+    command(
+        Category::Geometry,
+        &["Farge", "SetColor"],
+        &[
+            f(A, &["Objekt", "\"Farge\""]),
+            f(A, &["Objekt", "Fargetone"]),
+            f(A, &["Objekt", "Rødt", "Grønt", "Blått"]),
+        ],
+        [
+            "Farger et objekt med et fargenavn eller #rrggbb. Tall fra 0 til 1 gir en dynamisk farge som følger objektene de bygger på.",
+            "Fargar eit objekt med eit fargenamn eller #rrggbb. Tal frå 0 til 1 gjev ein dynamisk farge som følgjer objekta dei byggjer på.",
+            "Colours an object with a colour name or #rrggbb. Numbers from 0 to 1 give a dynamic colour that follows the objects they use.",
+        ],
+        &[with(AB, "Farge(A, \"rød\")"), with(&["a = 0.5", "A = (0, 0)"], "Farge(A, a, 0, 1 - a)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Vis", "Show"],
+        &[f(A, &["Objekt"]), f(A, &["Objekt", "Objekt", MORE])],
+        ["Viser skjulte objekter.", "Viser skjulte objekt.", "Shows hidden objects."],
+        &[with(AB, "Vis(A, B)")],
+    ),
+    command(
+        Category::Geometry,
+        &["Skjul", "Hide"],
+        &[f(A, &["Objekt"]), f(A, &["Objekt", "Objekt", MORE])],
+        [
+            "Skjuler objekter uten å slette dem.",
+            "Skjuler objekt utan å slette dei.",
+            "Hides objects without deleting them.",
+        ],
+        &[with(AB, "Skjul(A)")],
+    ),
+    command(
+        Category::Geometry,
+        &["SettVerdi", "SetValue"],
+        &[f(A, &["Glider eller fritt punkt", "Verdi"])],
+        [
+            "Setter verdien til en glider, eller flytter et fritt punkt.",
+            "Set verdien til ein glidar, eller flyttar eit fritt punkt.",
+            "Sets the value of a slider, or moves a free point.",
+        ],
+        &[with(&["a = 1"], "SettVerdi(a, 3)"), with(AB, "SettVerdi(A, (1, 1))")],
+    ),
     // ---- Tekst --------------------------------------------------------------------------------
     command(
         Category::Text,

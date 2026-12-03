@@ -101,7 +101,7 @@ impl Traces {
     /// Legg til det de sporede objektene er nå, der det er nytt.
     pub fn record(&mut self, c: &Construction) {
         for object in c.objects().filter(|o| traced(o) && c.is_shown(o.id)) {
-            let color = object.style.color.clone();
+            let color = c.color_of(object.id).unwrap_or_default();
             for mark in marks(c, object, self.viewport.get()) {
                 let log = self.logs.entry(object.id).or_default();
                 let step = Step { mark, color: color.clone() };

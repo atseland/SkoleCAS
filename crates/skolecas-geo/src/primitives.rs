@@ -175,7 +175,20 @@ impl Construction {
     // --- dynamics ---
     /// Formene til ett objekt, slik det står nå.
     pub fn primitives_of(&self, id: ObjectId) -> Vec<GeoPrimitive> {
-        self.get(id).map(primitives_of).unwrap_or_default()
+        let mut found = self.get(id).map(primitives_of).unwrap_or_default();
+        self.paint(&mut found);
+        found
+    }
+
+    /// Gi formene de dynamiske fargene.
+    fn paint(&self, primitives: &mut [GeoPrimitive]) {
+        for p in primitives {
+            if p.style.look.color_rule.is_some()
+                && let Some(color) = p.id.and_then(|id| self.color_of(id))
+            {
+                p.style.color = color;
+            }
+        }
     }
 
     /// Alle synlige, definerte objekter som tegnbare former, i tegnerekkefølge. Funksjoner og
@@ -194,6 +207,8 @@ impl Construction {
             .filter(|p| !out.iter().any(|own| own.shape == p.shape))
             .collect();
         out.extend(copies);
+        // --- dynamics ---
+        self.paint(&mut out);
         sort(&mut out);
         out
     }

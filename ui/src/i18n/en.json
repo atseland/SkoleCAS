@@ -710,5 +710,14 @@
   "protocol.html": "Save HTML …",
   "protocol.print": "Print the protocol",
   "protocol.saved": "The protocol is saved.",
-  "protocol.empty": "The construction is empty."
+  "protocol.empty": "The construction is empty.",
+  "props.dynamicColor": "Dynamic colour",
+  "props.colorMode": "Colour computed from",
+  "props.colorMode.static": "Nothing (fixed colour)",
+  "props.colorMode.hue": "Hue",
+  "props.colorMode.rgb": "Red, green and blue",
+  "props.hue": "Hue (0–1)",
+  "props.red": "Red (0–1)",
+  "props.green": "Green (0–1)",
+  "props.blue": "Blue (0–1)"
 }

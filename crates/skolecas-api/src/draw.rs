@@ -305,6 +305,8 @@ impl Painter<'_> {
         let vp = *self.vp;
         let layer = object.style.layer;
         let mut style = self.style(&object.style);
+        // --- dynamics ---
+        dynamic(c, object, &mut style);
         let ObjectId(id) = object.id;
         // Definisjonen selv er ulikheten; skrivemåten med navn foran brukes ikke her.
         if object.kind == ObjectKind::Inequality
@@ -342,7 +344,8 @@ impl Painter<'_> {
 
     fn text_box(&mut self, c: &Construction, object: &GeoObject) {
         let Some(placed) = c.text_placement(object.id) else { return };
-        let style = Style { point_size: TEXT_PX, ..self.style(&object.style) };
+        let mut style = Style { point_size: TEXT_PX, ..self.style(&object.style) };
+        dynamic(c, object, &mut style);
         let plain = if placed.latex { svg::latex_plain(&placed.text) } else { placed.text.clone() };
         let item = DrawItem::TextBox {
             pos: xy(placed.position),
@@ -371,6 +374,8 @@ impl Painter<'_> {
             }
             _ => labels::with_value(c, object),
         };
+        let mut style = self.style(&object.style);
+        dynamic(c, object, &mut style);
         let item = DrawItem::Slider {
             pos: xy(position),
             value,
@@ -378,7 +383,7 @@ impl Painter<'_> {
             max: spec.max,
             step: spec.step,
             text,
-            style: self.style(&object.style),
+            style,
             object: object.id.0,
             fixed: object.style.look.fixed,
         };
@@ -387,6 +392,14 @@ impl Painter<'_> {
 }
 
 // --- dynamics ---
+fn dynamic(c: &Construction, object: &GeoObject, style: &mut Style) {
+    if object.style.look.color_rule.is_some()
+        && let Some(color) = c.color_of(object.id)
+    {
+        style.color = color;
+    }
+}
+
 /// Én form i et spor.
 pub(crate) fn ghost(primitive: &GeoPrimitive, vp: &Viewport) -> Vec<DrawItem> {
     let mut painter = Painter::new(vp, false);

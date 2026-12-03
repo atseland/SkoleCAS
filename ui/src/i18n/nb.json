@@ -710,5 +710,14 @@
   "protocol.html": "Lagre HTML …",
   "protocol.print": "Skriv ut forklaringen",
   "protocol.saved": "Forklaringen er lagret.",
-  "protocol.empty": "Konstruksjonen er tom."
+  "protocol.empty": "Konstruksjonen er tom.",
+  "props.dynamicColor": "Dynamisk farge",
+  "props.colorMode": "Fargen regnes ut av",
+  "props.colorMode.static": "Ingenting (fast farge)",
+  "props.colorMode.hue": "Fargetone",
+  "props.colorMode.rgb": "Rødt, grønt og blått",
+  "props.hue": "Fargetone (0–1)",
+  "props.red": "Rødt (0–1)",
+  "props.green": "Grønt (0–1)",
+  "props.blue": "Blått (0–1)"
 }

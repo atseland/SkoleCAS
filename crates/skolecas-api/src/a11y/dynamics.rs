@@ -9,6 +9,9 @@ use super::speech::Lang;
 pub(super) fn suffix(o: &GeoObject, lang: Lang) -> String {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     let mut out = String::new();
+    if o.style.look.color_rule.is_some() {
+        out.push_str(t("; med dynamisk farge", "; med dynamisk farge", "; with dynamic colour"));
+    }
     if o.style.look.trace {
         out.push_str(t("; med spor", "; med spor", "; leaving a trace"));
     }

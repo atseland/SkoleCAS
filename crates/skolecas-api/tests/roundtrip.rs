@@ -292,6 +292,17 @@ fn dynamics(s: &mut Session) {
     ] {
         input(s, text);
     }
+    // Dynamiske farger og handlingskommandoer.
+    for text in [
+        "Farge(O_4, \"grønn\")",
+        "Farge(B_4, w_1/2, 0.2, 1 - w_1/2)",
+        "Farge(M_4, x(A_4)/8)",
+        "Skjul(c_4)",
+        "Vis(c_4)",
+        "SettVerdi(w_1, 0.30000000000000004)",
+    ] {
+        input(s, text);
+    }
     tool(
         s,
         "locus",

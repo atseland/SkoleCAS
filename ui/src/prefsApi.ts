@@ -99,6 +99,8 @@ export interface ObjectProps {
   // --- dynamics ---
   trace: boolean;
   breakpoint: boolean;
+  /** Uttrykkene bak en dynamisk farge: fargetonen, eller rødt, grønt og blått. */
+  colorRule: string[];
 }
 
 export type PropsPatch = Partial<Omit<ObjectProps, "id" | "kind" | "hasSlider">> & {

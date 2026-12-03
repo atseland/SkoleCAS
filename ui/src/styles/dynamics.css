@@ -111,3 +111,10 @@
   border: 1px solid #9aa5b5;
   color: #1b2430;
 }
+
+.dynamic-colour {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}

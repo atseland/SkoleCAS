@@ -283,7 +283,8 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
             },
         ),
         visible: object.style.visible,
-        color: object.style.color.clone(),
+        // --- dynamics ---
+        color: c.color_of(object.id).unwrap_or_else(|| object.style.color.clone()),
         line_width: object.style.line_thickness,
         exact: object.style.exact,
         exact_value,

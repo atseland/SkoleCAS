@@ -891,11 +891,17 @@ impl Construction {
                 }
             }
             for object in state.objects.values_mut() {
-                if object.style.look.condition.is_none() {
+                let look = &object.style.look;
+                if look.condition.is_none() && look.color_rule.is_none() {
                     continue;
                 }
-                if let Some(condition) = &mut Arc::make_mut(object).style.look.condition {
+                let look = &mut Arc::make_mut(object).style.look;
+                if let Some(condition) = &mut look.condition {
                     expression::rename_references(condition, &old, new, &[])?;
+                }
+                // --- dynamics ---
+                for channel in look.color_rule.iter_mut().flat_map(|r| r.channels_mut()) {
+                    expression::rename_references(channel, &old, new, &[])?;
                 }
             }
             let names = Arc::make_mut(&mut state.names);
@@ -1189,6 +1195,8 @@ pub(crate) fn parse_context<'a>(
     // --- /probability ---
     // `x` og `y` utelates: `x(A)` blir et kall når `A` er et punkt, ellers multiplikasjon.
     let hooks = expression::hook_names().filter(|n| !expression::COORDINATES.contains(n));
+    // --- dynamics ---
+    crate::actions::names().for_each(|name| ctx.define_function(name));
     for name in hooks.chain(command_names()).chain(CURVE).chain(expression::TEXT) {
         ctx.define_function(name);
     }

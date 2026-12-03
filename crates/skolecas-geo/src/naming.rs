@@ -76,6 +76,8 @@ pub(crate) fn is_valid_name(name: &str) -> bool {
         || RESERVED.contains(&name)
         || is_hook(name)
         || is_command(name)
+        // --- dynamics ---
+        || crate::actions::is_action(name)
         // --- 3d ---
         || crate::space::is_command_name(name)
         || CURVE.contains(&name)

@@ -64,6 +64,8 @@ pub struct Look {
     pub trace: bool,
     /// Stoppunkt i konstruksjonsforklaringen.
     pub breakpoint: bool,
+    /// Farge regnet ut av andre objekter; går foran den faste.
+    pub color_rule: Option<crate::ColorRule>,
 }
 
 /// Hvilke nye objekter som får etikett.
