@@ -126,6 +126,18 @@ fn cusp_roots_are_found() {
     assert_eq!(zeros("abs(root(x^2 - 2, 3))"), ["x = -1.41421356237", "x = 1.41421356237"]);
     let found = skolecas_cas::nsolve_interval(&p("abs((x + 2) root(x, 3)) = 0"), "x", -5.0, 5.0);
     assert_eq!(found.unwrap().len(), 2);
+    // Et hull i et irrasjonalt punkt er ingen rot, heller ikke når flyttallet nærmest hullet gir
+    // uttrykket en verdi.
+    for (text, a, b) in [
+        ("(x^2 - 2)/(x - sqrt(2)) = 0", 0.0, 3.0),
+        ("(x - sqrt(2))/(x^2 - 2) = 0", 0.0, 3.0),
+        ("abs(x^2 - 2)/(x - sqrt(2)) = 0", 0.0, 3.0),
+        ("sin(x) tan(x - pi/2) = 0", 3.0, 3.3),
+        ("sin(x)/(x - pi) = 0", 1.0, 5.0),
+    ] {
+        let found = skolecas_cas::nsolve_interval(&p(text), "x", a, b);
+        assert!(found.is_err(), "{text}: {found:?}");
+    }
     // Der resten av uttrykket ikke har en verdi, er det ingen rot.
     assert_eq!(zeros("abs(root(x, 3) (x - 1)/x)"), ["x = 1"]);
 }

@@ -110,12 +110,26 @@ fn vanishing_parts(f: &Node, out: &mut Vec<Node>) {
     }
 }
 
+/// Går `f` mot null i `x` fra sidene der den er definert? Ved et hull (`(x^2 - 2)/(x - √2)`)
+/// står verdiene stille.
+fn tends_to_zero(f: &dyn Fn(f64) -> f64, x: f64) -> bool {
+    let size = x.abs().max(1.0);
+    let sides: Vec<(f64, f64)> = [-size, size]
+        .iter()
+        .map(|side| (f(x + side * 1e-12).abs(), f(x + side * 1e-6).abs()))
+        .filter(|(near, far)| near.is_finite() && far.is_finite())
+        .collect();
+    f(x).is_finite() && !sides.is_empty() && sides.iter().all(|(near, far)| *near <= 0.5 * far)
+}
+
 /// En spiss rot (`abs(cbrt(x))`) gir verken fortegnsskifte eller en verdi nær null i flyttall.
-/// Den finnes som rot i en del av uttrykket, når hele uttrykket har en verdi der.
+/// Den finnes som rot i en del av uttrykket, når betingelsene holder der og hele uttrykket går
+/// mot null.
 pub(crate) fn add_factor_roots(
     found: &mut Vec<f64>,
     f: &Node,
     whole: &dyn Fn(f64) -> f64,
+    conditions: &[Constraint],
     var: &str,
     (a, b): (f64, f64),
 ) -> Result<()> {
@@ -128,7 +142,9 @@ pub(crate) fn add_factor_roots(
         let fun = Fun::new(g, var)?;
         for x in numeric::all_roots_in(&|x| fun.at(x), a, b)? {
             let near = |r: &f64| (r - x).abs() <= 1e-6 * x.abs().max(1.0);
-            if whole(x).is_finite() && !found.iter().any(near) {
+            let defined = Root::approximate(x)
+                .is_some_and(|root| conditions.iter().all(|c| c.holds(var, &root)));
+            if !found.iter().any(near) && defined && tends_to_zero(whole, x) {
                 found.push(x);
             }
         }

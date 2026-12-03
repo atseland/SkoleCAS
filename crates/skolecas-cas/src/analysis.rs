@@ -20,7 +20,8 @@ fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>>
             let mut conditions = Vec::new();
             constraint::as_written(&convert::to_expr(f)?, var, &mut conditions);
             let mut found = numeric::all_roots_in(&|x| fun.at(x), a, b)?;
-            solve::add_factor_roots(&mut found, f, &|x| fun.at(x), var, (a, b))?;
+            let at = |x| fun.at(x);
+            solve::add_factor_roots(&mut found, f, &at, &conditions, var, (a, b))?;
             solve::add_edge_roots(&mut found, &|x| fun.at(x), &conditions, var, (a, b));
             found.into_iter().filter_map(Root::approximate).collect()
         }

@@ -101,6 +101,8 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   viser en dump ned mot null (`|f| < 1`) mellom dem, og kan ellers overses. Det samme kan en
   dobbeltrot som ikke gir fortegnsskifte, og en spiss rot i et irrasjonalt punkt som ikke er
   rot i en egen del av uttrykket (`abs(cbrt(x^2 - 2) + x - sqrt(2))`).
+* **Hull i en funksjon med svært små verdier** (`Nullpunkt((x - sqrt(2))/(10^12 (x^2 - 2)),
+  0, 3)`): er verdiene under `10^-12` rundt hullet, kan det bli meldt som nullpunkt.
 * **Ekstremalpunkter i spisser utenfor origo** (`Ekstremalpunkt(abs(x - 1)^(1/6), -5, 5)`) kan
   avvises fordi den deriverte er ren avrundingsstøy tett ved punktet.
 * **Røtter svært nær en pol eller definisjonskant** (avstand rundt `10^-10`) har færre riktige
