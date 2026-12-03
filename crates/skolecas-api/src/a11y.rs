@@ -607,6 +607,11 @@ struct Pick {
     viewport: Viewport,
 }
 
+/// Er kommandoen en av modulens?
+pub(crate) fn handles(command: &str) -> bool {
+    command.starts_with("a11y_")
+}
+
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
     match command {
         "a11y_speech" => {

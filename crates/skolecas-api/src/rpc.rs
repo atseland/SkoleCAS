@@ -270,11 +270,12 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         #[cfg(debug_assertions)]
         "test_panic" => crate::guard::test_panic(host, args),
         // --- /skall ---
+        // Resten hører til en modul: `handles` sier hvilke kommandoer, `rpc` utfører dem.
         // --- probability ---
-        c if c.starts_with("probability_") => crate::probability::rpc(&mut host.session, c, args),
+        c if crate::probability::handles(c) => crate::probability::rpc(&mut host.session, c, args),
         // --- /probability ---
         // --- settings/export/exam ---
-        c if crate::settings_rpc::handles(c) => crate::settings_rpc::call(host, c, args),
+        c if crate::settings_rpc::handles(c) => crate::settings_rpc::rpc(host, c, args),
         // --- /settings/export/exam ---
         // --- animation export ---
         c if crate::animate::handles(c) => crate::animate::rpc(host, c, args),
@@ -285,21 +286,21 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
         c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),
         // --- sheet ---
-        c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
-        c if c.starts_with("stats_") => crate::stats::call(host, c, args),
-        c if c.starts_with("table_") => crate::table::call(host, c, args),
+        c if crate::sheet::handles(c) => crate::sheet::rpc(host, c, args),
+        c if crate::stats::handles(c) => crate::stats::rpc(host, c, args),
+        c if crate::table::handles(c) => crate::table::rpc(host, c, args),
         // --- 3d ---
-        c if c == "scene3" || c.starts_with("space_") => {
-            crate::space::rpc(&mut host.session, c, args)
-        }
+        c if crate::space::handles(c) => crate::space::rpc(&mut host.session, c, args),
         // --- conic ---
-        c if c.starts_with("conic_") => crate::conic::rpc(&mut host.session, c, args),
+        c if crate::conic::handles(c) => crate::conic::rpc(&mut host.session, c, args),
         // --- vector form ---
-        "vector_form" => crate::vector_form::rpc(&mut host.session, command, args),
+        c if crate::vector_form::handles(c) => crate::vector_form::rpc(&mut host.session, c, args),
         // --- a11y ---
-        c if c.starts_with("a11y_") => crate::a11y::rpc(&mut host.session, c, args),
+        c if crate::a11y::handles(c) => crate::a11y::rpc(&mut host.session, c, args),
         // --- help ---
-        c if c.starts_with("help_") => crate::commands_help::rpc(&mut host.session, c, args),
+        c if crate::commands_help::handles(c) => {
+            crate::commands_help::rpc(&mut host.session, c, args)
+        }
         // --- /help ---
         other => Err(format!("ukjent kommando «{other}»")),
     }
@@ -412,7 +413,41 @@ fn dispatch_file(
             done(true)
         }
         // --- sheet ---
-        c if c.starts_with("sheet_") => crate::sheet::call_file(host, c, args, chooser),
+        c if crate::sheet::handles(c) => crate::sheet::call_file(host, c, args, chooser),
         other => Err(format!("ukjent filkommando «{other}»")),
+    }
+}
+
+#[cfg(test)]
+mod routing_tests {
+    type Handles = fn(&str) -> bool;
+
+    /// Modulene med egne kommandoer, hver med en av dem.
+    const MODULES: &[(&str, Handles)] = &[
+        ("probability_settings", crate::probability::handles),
+        ("exam_log_seen", crate::settings_rpc::handles),
+        ("anim_objects", crate::animate::handles),
+        ("customtool_list", crate::custom_tools::handles),
+        ("trace_info", crate::trace::handles),
+        ("protocol_step", crate::protocol::handles),
+        ("perspectives", crate::perspectives::handles),
+        ("sheet_view", crate::sheet::handles),
+        ("stats_one", crate::stats::handles),
+        ("table_values", crate::table::handles),
+        ("scene3", crate::space::handles),
+        ("conic_form", crate::conic::handles),
+        ("vector_form", crate::vector_form::handles),
+        ("a11y_speech", crate::a11y::handles),
+        ("help_search", crate::commands_help::handles),
+    ];
+
+    /// Rekkefølgen i [`super::call`] avgjør ingenting: hver kommando har én modul.
+    #[test]
+    fn each_command_belongs_to_one_module() {
+        for (command, _) in MODULES {
+            let owners: Vec<&str> =
+                MODULES.iter().filter(|(_, handles)| handles(command)).map(|(c, _)| *c).collect();
+            assert_eq!(owners, [*command]);
+        }
     }
 }

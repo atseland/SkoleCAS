@@ -84,7 +84,7 @@ struct Event {
     kind: ExamEventKind,
 }
 
-pub(crate) fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
     match command {
         "app_settings" => reply(host.app_settings()),
         "set_app_settings" => {
