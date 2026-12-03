@@ -10,10 +10,10 @@ use skolecas_expr::{
 };
 use skolecas_num::Viewport;
 
-use crate::command::{self, command_names};
+use crate::command;
 use crate::compute::{self, analyze};
 use crate::defer::{self, DeferPolicy, Deferral};
-use crate::expression::{self, CURVE, GeoEnv};
+use crate::expression::{self, GeoEnv};
 use crate::graph;
 use crate::history::{Entry, Snapshot};
 use crate::naming::{auto_name, is_valid_name, name_error};
@@ -1254,18 +1254,12 @@ pub(crate) fn parse_context<'a>(
     // --- /ode ---
     // --- probability ---
     crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
-    skolecas_num::distribution_command_names().for_each(|name| ctx.define_function(name));
     // --- /probability ---
-    // `x` og `y` utelates: `x(A)` blir et kall når `A` er et punkt, ellers multiplikasjon.
-    let hooks = expression::hook_names().filter(|n| !expression::COORDINATES.contains(n));
-    // --- ode ---
-    crate::ode::names().for_each(|name| ctx.define_function(name));
-    // --- /ode ---
-    // --- dynamics ---
-    crate::actions::names().for_each(|name| ctx.define_function(name));
-    for name in hooks.chain(command_names()).chain(CURVE).chain(expression::TEXT) {
-        ctx.define_function(name);
-    }
+    // Kommandoene og målefunksjonene leses som kall. `x` og `y` utelates: `x(A)` blir et kall når
+    // `A` er et punkt, ellers multiplikasjon.
+    crate::names::function_names()
+        .filter(|n| !expression::COORDINATES.contains(n))
+        .for_each(|name| ctx.define_function(name));
     for (name, kind) in objects {
         match kind {
             ObjectKind::Function => ctx.define_function(name),

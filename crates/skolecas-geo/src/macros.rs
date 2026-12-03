@@ -14,7 +14,7 @@ use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
 
 use crate::command::{self, EXPRESSION};
 use crate::construction::{State, parse_context};
-use crate::expression::CURVE;
+use crate::expression::is_curve;
 use crate::tools::{Choice, Pick, Slot, resolve_click, resolve_world};
 use crate::{
     Click, Construction, Dash, Definition, GeoError, ObjectId, ObjectKind, Point2, PointStyle,
@@ -256,7 +256,7 @@ fn substitute(
         },
         Expr::Call { name, args } => {
             let new = renamed(name)?.unwrap_or_else(|| name.clone());
-            let args = if CURVE.contains(&name.as_str()) && args.len() == 5 {
+            let args = if is_curve(name) && args.len() == 5 {
                 let mut inner = bound.to_vec();
                 if let Expr::Symbol(param) = &args[2] {
                     inner.push(param.clone());

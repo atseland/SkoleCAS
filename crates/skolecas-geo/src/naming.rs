@@ -2,8 +2,6 @@
 
 use skolecas_expr::{Expr, ParseContext, parse_with};
 
-use crate::command::is_command;
-use crate::expression::{CURVE, is_hook};
 use crate::{GeoError, ObjectKind};
 
 const UPPER: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -91,17 +89,8 @@ pub(crate) fn is_valid_name(name: &str) -> bool {
     let starts_with_letter = name.chars().next().is_some_and(char::is_alphabetic);
     if !starts_with_letter
         || RESERVED.contains(&name)
-        || is_hook(name)
-        || is_command(name)
-        // --- dynamics ---
-        || crate::actions::is_action(name)
-        // --- 3d ---
-        || crate::space::is_command_name(name)
-        || CURVE.contains(&name)
-        // --- ode ---
-        || crate::ode::names().any(|n| n == name)
         || skolecas_expr::is_builtin_function(name)
-        // --- kommandonavn --- liste-, regresjons-, fordelings- og CAS-kommandoene.
+        // --- kommandonavn --- alle kommandonavnene i registeret.
         || crate::names::is_reserved_command_name(name)
     {
         return false;

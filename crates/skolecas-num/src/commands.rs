@@ -9,31 +9,10 @@ use crate::{
     StudentT, Uniform,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Family {
-    Binomial,
-    Hypergeometric,
-    Poisson,
-    Normal,
-    Uniform,
-    Exponential,
-    StudentT,
-    ChiSquared,
-}
+use skolecas_expr::commands::{self, Distribution as Family, Op, Owner};
 
-impl Family {
-    /// Antall parametre i fordelingen.
-    fn parameters(self) -> usize {
-        match self {
-            Family::Hypergeometric => 3,
-            Family::Binomial | Family::Normal | Family::Uniform => 2,
-            Family::Poisson | Family::Exponential | Family::StudentT | Family::ChiSquared => 1,
-        }
-    }
-
-    fn discrete(self) -> bool {
-        matches!(self, Family::Binomial | Family::Hypergeometric | Family::Poisson)
-    }
+fn is_discrete(family: Family) -> bool {
+    matches!(family, Family::Binomial | Family::Hypergeometric | Family::Poisson)
 }
 
 /// En fordelingskommando.
@@ -43,42 +22,17 @@ pub struct DistributionCommand {
     inverse: bool,
 }
 
-const FAMILIES: &[(Family, &[&str], &[&str])] = &[
-    (Family::Binomial, &["Binomisk", "Binomial"], &["InversBinomisk", "InverseBinomial"]),
-    (
-        Family::Hypergeometric,
-        &["Hypergeometrisk", "Hypergeometric", "HyperGeometric"],
-        &["InversHypergeometrisk", "InverseHypergeometric"],
-    ),
-    (Family::Poisson, &["Poisson"], &["InversPoisson", "InversePoisson"]),
-    (Family::Normal, &["Normal", "Normalfordeling"], &["InversNormal", "InverseNormal"]),
-    (Family::Uniform, &["Uniform"], &["InversUniform", "InverseUniform"]),
-    (
-        Family::Exponential,
-        &["Eksponential", "Exponential"],
-        &["InversEksponential", "InverseExponential"],
-    ),
-    (Family::StudentT, &["TFordeling", "StudentT"], &["InversT", "InverseT"]),
-    (Family::ChiSquared, &["Kjikvadrat", "ChiSquared"], &["InversKjikvadrat", "InverseChiSquared"]),
-];
-
-/// Kommandoen med dette navnet.
+/// Kommandoen med dette navnet i kommandoregisteret ([`skolecas_expr::commands`]).
 pub fn distribution_command(name: &str) -> Option<DistributionCommand> {
-    FAMILIES.iter().find_map(|(family, forward, inverse)| {
-        let found = |inverse| Some(DistributionCommand { family: *family, inverse });
-        if forward.contains(&name) {
-            found(false)
-        } else if inverse.contains(&name) {
-            found(true)
-        } else {
-            None
-        }
-    })
+    match commands::find(Owner::Distribution, name)?.op {
+        Op::Distribution { family, inverse } => Some(DistributionCommand { family, inverse }),
+        _ => None,
+    }
 }
 
 /// Alle kommandonavnene.
 pub fn distribution_command_names() -> impl Iterator<Item = &'static str> {
-    FAMILIES.iter().flat_map(|(_, forward, inverse)| forward.iter().chain(*inverse).copied())
+    commands::names(Owner::Distribution)
 }
 
 /// Heltallet `x` er (med litt slingringsmonn), eller `None`.
@@ -139,13 +93,13 @@ fn continuous(d: &impl Continuous, value: f64, cumulative: bool, inverse: bool) 
 impl DistributionCommand {
     /// Passer antallet argumenter?
     pub fn accepts(self, arity: usize) -> bool {
-        let base = self.family.parameters() + 1;
+        let base = usize::from(self.family.parameters()) + 1;
         arity == base || (!self.inverse && arity == base + 1)
     }
 
     /// Plassen (fra 0) til argumentet `kumulativ`, når kommandoen har det.
     pub fn cumulative_position(self) -> Option<usize> {
-        (!self.inverse).then(|| self.family.parameters() + 1)
+        (!self.inverse).then(|| usize::from(self.family.parameters()) + 1)
     }
 
     /// Verdien av kommandoen. Ugyldige parametre gir NaN (udefinert).
@@ -157,12 +111,12 @@ impl DistributionCommand {
         if !self.accepts(args.len()) {
             return None;
         }
-        let (parameters, rest) = args.split_at(self.family.parameters());
+        let (parameters, rest) = args.split_at(usize::from(self.family.parameters()));
         let value = rest[0];
         let cumulative = match rest.get(1) {
             Some(flag) if flag.is_nan() => return None,
             Some(flag) => *flag != 0.0,
-            None => !self.family.discrete(),
+            None => !is_discrete(self.family),
         };
         let inverse = self.inverse;
         // `Hypergeometric::cdf` summerer ledd for ledd; store populasjoner tar for lang tid.

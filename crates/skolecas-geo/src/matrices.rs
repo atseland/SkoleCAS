@@ -1,27 +1,10 @@
 //! Matriser i algebrafeltet: `A = [[1, 2], [3, 4]]` er et objekt som senere kommandoer kan bruke
 //! (`Determinant(A)`, `A^(-1)`). Den symbolske motoren regner dem ut eksakt.
 
+use skolecas_expr::commands::CasOp;
 use skolecas_expr::{BinaryOp, Expr, UnaryOp};
 
 use crate::symbolic::Lookup;
-
-/// Kommandoer der svaret er en matrise.
-const MATRIX_ANSWER: [&str; 10] = [
-    "invers",
-    "inverse",
-    "transponer",
-    "transpose",
-    "trappeform",
-    "reducedrowechelon",
-    "reducedrowechelonform",
-    "rref",
-    "identitet",
-    "identity",
-];
-
-/// Kommandoer som beholder det argumentet er.
-const REWRITES: [&str; 7] =
-    ["forenkle", "simplify", "utvid", "expand", "numerisk", "numeric", "tilnærm"];
 
 /// Står det en matrise eller navnet på en matrise i uttrykket?
 pub(crate) fn involves(expr: &Expr, lookup: &dyn Lookup) -> bool {
@@ -45,10 +28,15 @@ pub(crate) fn is_matrix_valued(expr: &Expr, lookup: &dyn Lookup) -> bool {
         Expr::Binary { op: BinaryOp::Div | BinaryOp::Pow, lhs, .. } => go(lhs),
         Expr::Assign { params: None, value, .. } => go(value),
         Expr::Call { name, args } if lookup.binding(name).is_none() => {
-            let lower = name.to_lowercase();
-            skolecas_cas::is_command(name)
-                && (MATRIX_ANSWER.contains(&lower.as_str())
-                    || REWRITES.contains(&lower.as_str()) && args.first().is_some_and(go))
+            match skolecas_cas::command_op(name) {
+                // Kommandoer der svaret er en matrise.
+                Some(CasOp::Inverse | CasOp::Transpose | CasOp::Echelon | CasOp::Identity) => true,
+                // Kommandoer som beholder det argumentet er.
+                Some(CasOp::Simplify | CasOp::Expand | CasOp::Numeric) => {
+                    args.first().is_some_and(go)
+                }
+                _ => false,
+            }
         }
         _ => false,
     }

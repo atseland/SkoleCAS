@@ -8,6 +8,7 @@
 use std::collections::BTreeSet;
 
 use skolecas_cas as cas;
+use skolecas_expr::commands::{self, CasOp, Op, Owner};
 use skolecas_expr::{
     BinaryOp, Constant, EmptyEnv, Env, Expr, UnaryOp, eval_f64, is_builtin_function,
 };
@@ -97,25 +98,40 @@ enum Family {
 }
 
 fn family(name: &str) -> Option<Family> {
-    if !cas::is_command(name) {
-        return None;
-    }
-    Some(match name.to_lowercase().as_str() {
-        "løs" | "los" | "solve" | "kløs" | "klos" | "csolve" => Family::Solve,
-        "nløs" | "nlos" | "nsolve" => Family::NumericSolve,
-        "deriver" | "derivert" | "derivative" => Family::Derivative,
-        "integral" | "integrer" | "integrate" => Family::Integral,
-        "substituer" | "substitute" => Family::Substitute,
-        "nullpunkt" | "root" | "ekstremalpunkt" | "extremum" | "vendepunkt" | "inflectionpoint" => {
-            Family::Analysis
-        }
-        "grense" | "grenseverdi" | "limit" => Family::Limit,
+    Some(match cas::command_op(name)? {
+        CasOp::Solve | CasOp::ComplexSolve => Family::Solve,
+        CasOp::NumericSolve => Family::NumericSolve,
+        CasOp::Derivative => Family::Derivative,
         // --- cas-matrices-series-growth-trig --- `Taylor(f, x, a, n)`: variabelen settes ikke inn.
-        "taylor" | "taylorpolynom" | "taylorpolynomial" => Family::Integral,
-        "tangent" => Family::Tangent,
+        CasOp::Integral | CasOp::Taylor => Family::Integral,
+        CasOp::Substitute => Family::Substitute,
+        CasOp::Roots | CasOp::Extremum | CasOp::Inflection => Family::Analysis,
+        CasOp::Limit => Family::Limit,
+        CasOp::Tangent => Family::Tangent,
         // --- ode ---
-        "løsode" | "losode" | "solveode" => Family::Ode,
-        _ => Family::Rewrite,
+        CasOp::Ode => Family::Ode,
+        CasOp::Simplify
+        | CasOp::Expand
+        | CasOp::Factor
+        | CasOp::Numeric
+        | CasOp::PartialFractions
+        | CasOp::Sum
+        | CasOp::Product
+        | CasOp::Factorial
+        | CasOp::Determinant
+        | CasOp::Inverse
+        | CasOp::Transpose
+        | CasOp::Rank
+        | CasOp::Echelon
+        | CasOp::Identity
+        | CasOp::Percent
+        | CasOp::GrowthFactor
+        | CasOp::PercentFromFactor
+        | CasOp::PercentChange
+        | CasOp::ArithmeticTerm
+        | CasOp::ArithmeticSum
+        | CasOp::GeometricTerm
+        | CasOp::GeometricSum => Family::Rewrite,
     })
 }
 
@@ -127,37 +143,14 @@ pub(crate) fn is_solution(expr: &Expr) -> bool {
 }
 // --- /kommandonavn ---
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Series {
-    Sum,
-    Product,
-    Sequence,
-}
-
-const SERIES: &[(&str, Series)] = &[
-    ("sum", Series::Sum),
-    ("Sum", Series::Sum),
-    ("Summer", Series::Sum),
-    ("product", Series::Product),
-    ("Product", Series::Product),
-    ("Produkt", Series::Product),
-    // --- cas-matrices-series-growth-trig ---
-    ("Rekke", Series::Sum),
-    ("Series", Series::Sum),
-    // --- /cas-matrices-series-growth-trig ---
-    ("Følge", Series::Sequence),
-    ("Sequence", Series::Sequence),
-];
-
-/// Navnene på summer, produkter og følger.
-pub(crate) fn series_names() -> impl Iterator<Item = &'static str> {
-    SERIES.iter().map(|(n, _)| *n)
-}
+use skolecas_expr::commands::SeriesOp as Series;
 
 fn series(name: &str, args: &[Expr]) -> Option<Series> {
-    let found = SERIES.iter().find(|(n, _)| *n == name)?.1;
-    let most = if found == Series::Sequence { 5 } else { 4 };
-    (4..=most).contains(&args.len()).then_some(found)
+    let row = commands::find(Owner::Series, name)?;
+    match row.op {
+        Op::Series(series) if row.arity.accepts(args.len()) => Some(series),
+        _ => None,
+    }
 }
 
 /// Løpevariabelen i en sum. `e` og `i` leses som konstanter av parseren, men er her vanlige navn.

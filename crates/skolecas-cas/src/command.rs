@@ -1,5 +1,6 @@
 //! Kommandoer med norske og engelske navn.
 
+use skolecas_expr::commands::{self, CasOp, Op, Owner};
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
 
 use crate::angle;
@@ -48,86 +49,60 @@ enum Command {
     Ode,
 }
 
-/// Navn (de registrerte skrivemåtene), kommando og bruksanvisning. Navnene sammenlignes uten
-/// hensyn til store og små bokstaver.
-const COMMANDS: &[(&[&str], Command, &str)] = &[
-    // --- ode ---
-    (&["LøsODE", "Losode", "SolveODE"], Command::Ode, "LøsODE(y' = …, y(0) = …)"),
-    // --- /ode ---
-    (&["Forenkle", "Simplify"], Command::Simplify, "Forenkle(uttrykk)"),
-    (&["Utvid", "Expand"], Command::Expand, "Utvid(uttrykk)"),
-    (&["Faktoriser", "Factor"], Command::Factor, "Faktoriser(uttrykk)"),
-    (&["Løs", "Los", "Solve"], Command::Solve, "Løs(likning, variabel, antakelse)"),
-    (&["KLøs", "KLos", "CSolve"], Command::ComplexSolve, "KLøs(likning, variabel)"),
-    (&["NLøs", "NLos", "NSolve"], Command::NumericSolve, "NLøs(likning, variabel, a, b)"),
-    (&["Deriver", "Derivert", "Derivative"], Command::Derivative, "Deriver(f, variabel, orden)"),
-    (&["Integral", "Integrer", "Integrate"], Command::Integral, "Integral(f, variabel, a, b)"),
-    (&["Substituer", "Substitute"], Command::Substitute, "Substituer(uttrykk, x = verdi)"),
-    (&["Nullpunkt", "Root"], Command::Roots, "Nullpunkt(f)"),
-    (&["Ekstremalpunkt", "Extremum"], Command::Extremum, "Ekstremalpunkt(f)"),
-    (&["Vendepunkt", "InflectionPoint"], Command::Inflection, "Vendepunkt(f)"),
-    (&["Tangent"], Command::Tangent, "Tangent(a, f)"),
-    (&["Grense", "Grenseverdi", "Limit"], Command::Limit, "Grense(f, variabel, a)"),
-    (&["Numerisk", "Numeric", "Tilnærm"], Command::Numeric, "Numerisk(uttrykk, siffer)"),
-    (&["Delbrøk", "PartialFractions"], Command::PartialFractions, "Delbrøk(brøk, variabel)"),
-    (&["Sum", "Summer", "Rekke", "Series"], Command::Sum, "Summer(ledd, k, a, b)"),
-    (&["Produkt", "Product"], Command::Product, "Produkt(ledd, k, a, b)"),
-    (&["Fakultet", "Factorial"], Command::Factorial, "Fakultet(n)"),
-    (&["Determinant"], Command::Matrix(Operation::Determinant), "Determinant(matrise)"),
-    (&["Invers", "Inverse"], Command::Matrix(Operation::Inverse), "Invers(matrise)"),
-    (&["Transponer", "Transpose"], Command::Matrix(Operation::Transpose), "Transponer(matrise)"),
-    (&["Rang", "Rank"], Command::Matrix(Operation::Rank), "Rang(matrise)"),
-    (
-        &["Trappeform", "ReducedRowEchelon", "ReducedRowEchelonForm", "RREF"],
-        Command::Matrix(Operation::Echelon),
-        "Trappeform(matrise)",
-    ),
-    (&["Identitet", "Identity"], Command::Identity, "Identitet(n)"),
-    (&["Taylor", "Taylorpolynom", "TaylorPolynomial"], Command::Taylor, "Taylor(f, x, a, n)"),
-    (&["Prosent", "Percent"], Command::School(Helper::Percent), "Prosent(p, helhet)"),
-    (&["Vekstfaktor", "GrowthFactor"], Command::School(Helper::GrowthFactor), "Vekstfaktor(p)"),
-    (
-        &["ProsentFraVekstfaktor", "PercentFromFactor"],
-        Command::School(Helper::PercentFromFactor),
-        "ProsentFraVekstfaktor(vekstfaktor)",
-    ),
-    (
-        &["Prosentendring", "PercentChange"],
-        Command::School(Helper::PercentChange),
-        "Prosentendring(gammel, ny)",
-    ),
-    (
-        &["AritmetiskLedd", "ArithmeticTerm"],
-        Command::School(Helper::ArithmeticTerm),
-        "AritmetiskLedd(a1, d, n)",
-    ),
-    (
-        &["AritmetiskSum", "ArithmeticSum"],
-        Command::School(Helper::ArithmeticSum),
-        "AritmetiskSum(a1, d, n)",
-    ),
-    (
-        &["GeometriskLedd", "GeometricTerm"],
-        Command::School(Helper::GeometricTerm),
-        "GeometriskLedd(a1, k, n)",
-    ),
-    (
-        &["GeometriskSum", "GeometricSum"],
-        Command::School(Helper::GeometricSum),
-        "GeometriskSum(a1, k, n)",
-    ),
-];
+/// Operasjonen i kommandoregisteret ([`skolecas_expr::commands`]) som den motoren her utfører.
+fn command(op: CasOp) -> Command {
+    match op {
+        // --- ode ---
+        CasOp::Ode => Command::Ode,
+        // --- /ode ---
+        CasOp::Simplify => Command::Simplify,
+        CasOp::Expand => Command::Expand,
+        CasOp::Factor => Command::Factor,
+        CasOp::Solve => Command::Solve,
+        CasOp::ComplexSolve => Command::ComplexSolve,
+        CasOp::NumericSolve => Command::NumericSolve,
+        CasOp::Derivative => Command::Derivative,
+        CasOp::Integral => Command::Integral,
+        CasOp::Substitute => Command::Substitute,
+        CasOp::Roots => Command::Roots,
+        CasOp::Extremum => Command::Extremum,
+        CasOp::Inflection => Command::Inflection,
+        CasOp::Tangent => Command::Tangent,
+        CasOp::Limit => Command::Limit,
+        CasOp::Numeric => Command::Numeric,
+        CasOp::PartialFractions => Command::PartialFractions,
+        CasOp::Sum => Command::Sum,
+        CasOp::Product => Command::Product,
+        CasOp::Factorial => Command::Factorial,
+        CasOp::Determinant => Command::Matrix(Operation::Determinant),
+        CasOp::Inverse => Command::Matrix(Operation::Inverse),
+        CasOp::Transpose => Command::Matrix(Operation::Transpose),
+        CasOp::Rank => Command::Matrix(Operation::Rank),
+        CasOp::Echelon => Command::Matrix(Operation::Echelon),
+        CasOp::Identity => Command::Identity,
+        CasOp::Taylor => Command::Taylor,
+        CasOp::Percent => Command::School(Helper::Percent),
+        CasOp::GrowthFactor => Command::School(Helper::GrowthFactor),
+        CasOp::PercentFromFactor => Command::School(Helper::PercentFromFactor),
+        CasOp::PercentChange => Command::School(Helper::PercentChange),
+        CasOp::ArithmeticTerm => Command::School(Helper::ArithmeticTerm),
+        CasOp::ArithmeticSum => Command::School(Helper::ArithmeticSum),
+        CasOp::GeometricTerm => Command::School(Helper::GeometricTerm),
+        CasOp::GeometricSum => Command::School(Helper::GeometricSum),
+    }
+}
 
-fn lookup(name: &str) -> Option<(Command, &'static str)> {
+/// Raden i kommandoregisteret for navnet, uten hensyn til store og små bokstaver.
+fn lookup(name: &str) -> Option<(CasOp, &'static commands::Command)> {
     // Innebygde funksjoner med små bokstaver (`root(8, 3)`, `sum(...)`) er ikke kommandoer.
     if !name.starts_with(char::is_uppercase) && is_builtin_function(name) {
         return None;
     }
-    let lower = name.to_lowercase();
-    COMMANDS
-        .iter()
-        .find(|(names, ..)| names.iter().any(|n| n.to_lowercase() == lower))
-        .map(|(_, c, u)| (*c, *u))
+    let row = commands::find_any_case(Owner::Cas, name)?;
+    match row.op {
+        Op::Cas(op) => Some((op, row)),
+        _ => None,
+    }
 }
 
 /// Er navnet en CAS-kommando?
@@ -135,9 +110,14 @@ pub fn is_command(name: &str) -> bool {
     lookup(name).is_some()
 }
 
+/// Operasjonen navnet står for, hvis det er en CAS-kommando.
+pub fn command_op(name: &str) -> Option<CasOp> {
+    lookup(name).map(|(op, _)| op)
+}
+
 /// Er navnet en kommando på matriser?
 pub(crate) fn is_matrix_command(name: &str) -> bool {
-    matches!(lookup(name), Some((Command::Matrix(_) | Command::Identity, _)))
+    matches!(command_op(name).map(command), Some(Command::Matrix(_) | Command::Identity))
 }
 
 /// Regn ut kommandoer som er nøstet inni et argument.
@@ -293,14 +273,14 @@ fn implicit_products(e: &Expr, var: &str) -> Expr {
 
 /// Utfør kommandoen `name` med argumentene `args`.
 pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
-    let Some((command, usage)) = lookup(name) else {
+    let Some((op, row)) = lookup(name) else {
         return Err(CasError::UnknownCommand(name.to_owned()));
     };
     let inputs: Vec<&Expr> = args.iter().collect();
     crate::budget::run(&inputs, || {
         let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
-        let wrong = || CasError::Arguments { command: name.to_owned(), usage };
-        let result = run(command, &args, mode, &wrong)?;
+        let wrong = || CasError::Arguments { command: name.to_owned(), usage: row.usage() };
+        let result = run(command(op), &args, mode, &wrong)?;
         match mode {
             Mode::Exact => Ok(result),
             Mode::Numeric { digits } => crate::numeric::approximate(&result, digits),
@@ -559,6 +539,6 @@ pub(crate) fn leaves<'a>(e: &'a Expr, op: BinaryOp, out: &mut Vec<&'a Expr>) {
 // --- help ---
 /// De registrerte skrivemåtene av kommandonavnene. Alle godtas uansett store og små bokstaver.
 pub fn command_names() -> impl Iterator<Item = &'static str> {
-    COMMANDS.iter().flat_map(|(names, ..)| names.iter().copied())
+    commands::names(Owner::Cas)
 }
 // --- /help ---

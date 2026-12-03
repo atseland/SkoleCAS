@@ -4,6 +4,7 @@
 
 use std::collections::BTreeSet;
 
+use skolecas_expr::commands::{self, OdeOp, Op, Owner};
 use skolecas_expr::{BinaryOp, BindVar, Env, Expr, eval_f64};
 use skolecas_num::{Polyline, Viewport, slope_field, solve_ivp};
 
@@ -11,22 +12,22 @@ use crate::construction::State;
 use crate::expression::{self, Checked, GeoEnv, invalid};
 use crate::{GeoError, ObjectKind, Point2};
 
-const SOLVE: [&str; 2] = ["NLøsODE", "NSolveODE"];
-const FIELD: [&str; 2] = ["Retningsfelt", "SlopeField"];
-
-/// Kommandonavnene.
-pub(crate) fn names() -> impl Iterator<Item = &'static str> {
-    SOLVE.into_iter().chain(FIELD)
+/// Kommandoen med dette navnet.
+fn command(name: &str) -> Option<OdeOp> {
+    match commands::find(Owner::NumericOde, name)?.op {
+        Op::NumericOde(op) => Some(op),
+        _ => None,
+    }
 }
 
 /// Er uttrykket en av kommandoene?
 pub(crate) fn is_call(expr: &Expr) -> bool {
-    matches!(expr, Expr::Call { name, .. } if names().any(|n| n == name))
+    matches!(expr, Expr::Call { name, .. } if command(name).is_some())
 }
 
 /// Er uttrykket et retningsfelt?
 pub(crate) fn is_field(expr: &Expr) -> bool {
-    matches!(expr, Expr::Call { name, .. } if FIELD.contains(&name.as_str()))
+    matches!(expr, Expr::Call { name, .. } if command(name) == Some(OdeOp::SlopeField))
 }
 
 /// Høyresiden `f` og navnene på de to variablene i den.

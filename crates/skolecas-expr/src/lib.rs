@@ -63,6 +63,7 @@ pub use error::{ParseError, Span};
 pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};
 
 pub mod combinatorics;
+pub mod commands;
 pub use latex::to_latex;
 pub use lexer::ParseContext;
 pub use number::Number;

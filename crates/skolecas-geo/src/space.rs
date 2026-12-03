@@ -18,6 +18,7 @@ mod value;
 
 use std::collections::BTreeSet;
 
+use skolecas_expr::commands::{self, Owner};
 use skolecas_expr::{Env, Expr, eval_f64};
 use skolecas_space::{Input3, Kind3, classify};
 
@@ -25,15 +26,11 @@ use crate::construction::{State, literal, literal_value};
 use crate::expression::{self, Checked, GeoEnv};
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
 
-pub(crate) use command::{command_names, is_command_name};
 // --- nested ---
 pub(crate) use measure::{accepts, apply, involves_space};
 pub(crate) use nested::{check as check_nested, value as nested_value};
 pub use tools::{SpaceClick, SpaceTool, SpaceToolSession};
 pub use value::{Solid, SpaceValue};
-
-/// Kommandonavnene for parameterflater.
-const SURFACE: [&str; 2] = ["Flate", "Surface"];
 
 /// Navnet og typen til alle 3D-typene.
 impl ObjectKind {
@@ -106,22 +103,20 @@ pub(crate) fn shaped(expr: &Expr) -> Option<Shaped<'_>> {
                 _ => None,
             }
         }
-        Expr::Call { name, args } if expression::CURVE.contains(&name.as_str()) => {
-            match args.as_slice() {
-                [value, t, a, b] => Some(Shaped::Curve {
-                    components: triple(value)?,
-                    param: symbol(t)?,
-                    range: Some([a, b]),
-                }),
-                [x, y, z, t, a, b] => Some(Shaped::Curve {
-                    components: [x, y, z],
-                    param: symbol(t)?,
-                    range: Some([a, b]),
-                }),
-                _ => None,
-            }
-        }
-        Expr::Call { name, args } if SURFACE.contains(&name.as_str()) => {
+        Expr::Call { name, args } if expression::is_curve(name) => match args.as_slice() {
+            [value, t, a, b] => Some(Shaped::Curve {
+                components: triple(value)?,
+                param: symbol(t)?,
+                range: Some([a, b]),
+            }),
+            [x, y, z, t, a, b] => Some(Shaped::Curve {
+                components: [x, y, z],
+                param: symbol(t)?,
+                range: Some([a, b]),
+            }),
+            _ => None,
+        },
+        Expr::Call { name, args } if commands::find(Owner::Surface, name).is_some() => {
             let (components, rest) = match args.as_slice() {
                 [value, rest @ ..] if rest.len() == 6 => (triple(value)?, rest),
                 [x, y, z, rest @ ..] if rest.len() == 6 => ([x, y, z], rest),

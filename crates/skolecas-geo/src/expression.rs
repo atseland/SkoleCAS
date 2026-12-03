@@ -8,6 +8,7 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::BTreeSet;
 
+use skolecas_expr::commands::{self, Op, Owner, TextOp};
 use skolecas_expr::{
     BinaryOp, BindVar, Env, EvalError, Expr, UnaryOp, eval_f64, is_builtin_function,
 };
@@ -26,68 +27,25 @@ use crate::{GeoError, GeoValue, ObjectId, ObjectKind, Vec2};
 /// Koordinatnavnene; de er bundet i likninger og ulikheter og blir aldri glidere.
 pub(crate) const COORDINATES: [&str; 3] = ["x", "y", "z"];
 
-/// Navnene på kommandoen for parameterkurver.
-pub(crate) const CURVE: [&str; 2] = ["Kurve", "Curve"];
+/// Er navnet kommandoen for parameterkurver?
+pub(crate) fn is_curve(name: &str) -> bool {
+    commands::find(Owner::Curve, name).is_some()
+}
 
-/// Navnene på kommandoene for tekst i grafikkfeltet; den siste gir LaTeX.
-pub(crate) const TEXT: [&str; 3] = ["Tekst", "Text", "LaTeX"];
+/// Kommandoen for tekst i grafikkfeltet med dette navnet.
+fn text_command(name: &str) -> Option<TextOp> {
+    match commands::find(Owner::Text, name)?.op {
+        Op::Text(op) => Some(op),
+        _ => None,
+    }
+}
 
 /// Dypeste kjede av brukerfunksjoner under evaluering.
 const MAX_DEPTH: u32 = 64;
 /// Flest funksjonskall i én utregning; en kjede av funksjoner kan ellers vokse eksponentielt.
 const MAX_CALLS: u32 = 20_000;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Hook {
-    X,
-    Y,
-    // --- 3d ---
-    Z,
-    Volume,
-    SurfaceArea,
-    Distance,
-    Angle,
-    Area,
-    Slope,
-    Length,
-    Radius,
-    Perimeter,
-    // --- lists --- vektorer.
-    Dot,
-    IsParallel,
-    IsPerpendicular,
-}
-
-const HOOKS: &[(&str, Hook)] = &[
-    ("x", Hook::X),
-    ("y", Hook::Y),
-    ("Distance", Hook::Distance),
-    ("Avstand", Hook::Distance),
-    ("Angle", Hook::Angle),
-    ("Vinkel", Hook::Angle),
-    ("Area", Hook::Area),
-    ("Areal", Hook::Area),
-    ("Slope", Hook::Slope),
-    ("Stigning", Hook::Slope),
-    ("Length", Hook::Length),
-    ("Lengde", Hook::Length),
-    ("Radius", Hook::Radius),
-    ("Perimeter", Hook::Perimeter),
-    ("Omkrets", Hook::Perimeter),
-    // --- 3d ---
-    ("z", Hook::Z),
-    ("Volume", Hook::Volume),
-    ("Volum", Hook::Volume),
-    ("SurfaceArea", Hook::SurfaceArea),
-    ("Overflate", Hook::SurfaceArea),
-    // --- lists ---
-    ("Skalarprodukt", Hook::Dot),
-    ("ScalarProduct", Hook::Dot),
-    ("ErParallell", Hook::IsParallel),
-    ("IsParallel", Hook::IsParallel),
-    ("ErVinkelrett", Hook::IsPerpendicular),
-    ("IsPerpendicular", Hook::IsPerpendicular),
-];
+pub(crate) use skolecas_expr::commands::MeasureOp as Hook;
 
 // --- lists ---
 /// Er uttrykket et ja/nei-spørsmål (`ErParallell(u, v)`)? Verdien er 1 eller 0.
@@ -132,18 +90,23 @@ fn between(hook: Hook, a: Vec2, b: Vec2) -> Option<f64> {
 // --- /lists ---
 
 fn hook(name: &str) -> Option<Hook> {
-    HOOKS.iter().find(|(n, _)| *n == name).map(|(_, h)| *h)
+    match commands::find(Owner::Measure, name)?.op {
+        Op::Measure(hook) => Some(hook),
+        _ => None,
+    }
 }
 
 pub(crate) fn is_hook(name: &str) -> bool {
     hook(name).is_some()
 }
 
-pub(crate) fn hook_names() -> impl Iterator<Item = &'static str> {
-    HOOKS.iter().map(|(n, _)| *n)
+/// Typesjekken og utregningen av en målefunksjon.
+trait Measurement {
+    fn accepts(self, kinds: &[ObjectKind]) -> bool;
+    fn apply(self, values: &[&GeoValue]) -> Option<f64>;
 }
 
-impl Hook {
+impl Measurement for Hook {
     fn accepts(self, kinds: &[ObjectKind]) -> bool {
         use ObjectKind as K;
         // --- 3d ---
@@ -223,7 +186,7 @@ pub(crate) struct CurveParts<'a> {
 
 pub(crate) fn curve_parts(expr: &Expr) -> Option<CurveParts<'_>> {
     let Expr::Call { name, args } = expr else { return None };
-    if !CURVE.contains(&name.as_str()) {
+    if !is_curve(name) {
         return None;
     }
     match args.as_slice() {
@@ -245,15 +208,13 @@ pub(crate) fn text_parts(expr: &Expr) -> Option<TextParts<'_>> {
         other => other,
     };
     let Expr::Call { name, args } = expr else { return None };
-    if !TEXT.contains(&name.as_str()) {
-        return None;
-    }
+    let command = text_command(name)?;
     let (text, at, flag) = match args.as_slice() {
         [Expr::Text(text), at] => (text, at, None),
         [Expr::Text(text), at, Expr::Number(flag)] => (text, at, Some(flag.to_f64())),
         _ => return None,
     };
-    let latex = flag.map_or(name == "LaTeX", |f| f != 0.0);
+    let latex = flag.map_or(command == TextOp::Latex, |f| f != 0.0);
     Some(TextParts { text, at, latex })
 }
 
@@ -408,7 +369,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             }
             ObjectKind::Text
         }
-        Expr::Call { name, .. } if TEXT.contains(&name.as_str()) => {
+        Expr::Call { name, .. } if text_command(name).is_some() => {
             return Err(invalid("skriv Tekst(\"…\", (x, y))"));
         }
         Expr::Equation { lhs, rhs } => {
@@ -442,7 +403,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             walk(state, curve.to, &[], p)?;
             ObjectKind::Curve
         }
-        Expr::Call { name, .. } if CURVE.contains(&name.as_str()) => {
+        Expr::Call { name, .. } if is_curve(name) => {
             return Err(invalid("skriv Kurve(x(t), y(t), t, fra, til)"));
         }
         other => {
@@ -681,7 +642,7 @@ pub(crate) fn rename_references(
             }
             *s = new.to_owned();
         }
-        Expr::Call { name, args } if CURVE.contains(&name.as_str()) && args.len() == 5 => {
+        Expr::Call { name, args } if is_curve(name) && args.len() == 5 => {
             let mut inner = bound.to_vec();
             if let Expr::Symbol(param) = &args[2] {
                 inner.push(param.clone());

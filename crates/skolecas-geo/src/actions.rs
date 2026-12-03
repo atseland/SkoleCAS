@@ -5,6 +5,7 @@
 //! ikke en avhengighet: slettes et objekt de viser til, får objektet den faste fargen sin igjen.
 
 use serde::{Deserialize, Serialize};
+use skolecas_expr::commands::{self, Op, Owner};
 use skolecas_expr::{Expr, eval_f64};
 
 use crate::construction::{GeoObject, State};
@@ -117,35 +118,17 @@ pub fn parse_color(text: &str) -> Option<String> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Action {
-    Color,
-    Show,
-    Hide,
-    SetValue,
-}
-
-const ACTIONS: &[(&str, Action)] = &[
-    ("Farge", Action::Color),
-    ("SetColor", Action::Color),
-    ("Vis", Action::Show),
-    ("Show", Action::Show),
-    ("Skjul", Action::Hide),
-    ("Hide", Action::Hide),
-    ("SettVerdi", Action::SetValue),
-    ("SetValue", Action::SetValue),
-];
+use skolecas_expr::commands::ActionOp as Action;
 
 fn action(name: &str) -> Option<Action> {
-    ACTIONS.iter().find(|(n, _)| *n == name).map(|(_, a)| *a)
+    match commands::find(Owner::Action, name)?.op {
+        Op::Action(action) => Some(action),
+        _ => None,
+    }
 }
 
 pub(crate) fn is_action(name: &str) -> bool {
     action(name).is_some()
-}
-
-pub(crate) fn names() -> impl Iterator<Item = &'static str> {
-    ACTIONS.iter().map(|(n, _)| *n)
 }
 
 fn wrong(command: &str, expected: &'static str, count: usize) -> GeoError {

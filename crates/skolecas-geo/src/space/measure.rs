@@ -2,6 +2,7 @@
 //! på 3D-objekter.
 
 use skolecas_expr::Expr;
+use skolecas_expr::commands::{self, Op};
 use skolecas_space::{
     Plane, Point3, Vec3, angle_between, angle_line_line, angle_line_plane, angle_plane_plane,
     distance_line_line, distance_line_plane, distance_plane_plane, distance_point_line,
@@ -51,7 +52,8 @@ pub(crate) fn accepts(hook: Hook, kinds: &[ObjectKind]) -> bool {
 
 /// Er kallet en vinkel mellom objekter i rommet? Slike tall vises som vinkler.
 pub(super) fn is_angle(state: &State, name: &str, args: &[Expr]) -> bool {
-    matches!(name, "Vinkel" | "Angle") && args.iter().any(|a| is_space_argument(state, a))
+    commands::named(name).any(|c| c.op == Op::Measure(Hook::Angle))
+        && args.iter().any(|a| is_space_argument(state, a))
 }
 
 /// Et av de tre objektene avstander og vinkler måles mellom.
