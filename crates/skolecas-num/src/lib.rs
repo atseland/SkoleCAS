@@ -1,10 +1,14 @@
 //! Numerikk: funksjonssampling, implisitte kurver, rotfinning, regresjon og sannsynlighet.
 
 mod func;
+mod integrate;
 mod sample;
+mod solve;
 mod viewport;
 
+pub use integrate::{Integral, area_between, integrate};
 pub use sample::{Polyline, sample_function, sample_parametric, sample_polar};
+pub use solve::{Kind, derivative, extrema, intersections, roots};
 pub use viewport::Viewport;
 
 /// `n` jevnt fordelte verdier fra og med `start` til og med `end`.
