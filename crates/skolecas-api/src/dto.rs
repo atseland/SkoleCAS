@@ -18,7 +18,7 @@ pub struct Viewport {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Style {
-    /// CSS-farge.
+    /// CSS-farge, eller navnet på en CSS-variabel (`--grid`) slik at temaet bestemmer fargen.
     pub color: String,
     /// Strektykkelse.
     pub width: f32,
@@ -36,29 +36,23 @@ pub enum DrawItem {
     Polyline {
         points: Vec<[f64; 2]>,
         style: Style,
+        /// Objektet linjen viser; `None` for rutenett og akser.
+        object: Option<u64>,
     },
     Point {
         pos: [f64; 2],
         style: Style,
         label: Option<String>,
+        object: Option<u64>,
+        /// Kan punktet dras med pekeren?
+        draggable: bool,
     },
     /// `pos` er venstre ende av grunnlinjen.
-    Text {
-        pos: [f64; 2],
-        text: String,
-        style: Style,
-    },
+    Text { pos: [f64; 2], text: String, style: Style },
     /// Lukket flate; fylles med `style.fill_opacity`.
-    Polygon {
-        points: Vec<[f64; 2]>,
-        style: Style,
-    },
+    Polygon { points: Vec<[f64; 2]>, style: Style },
     /// `radius` er i verdensenheter.
-    Circle {
-        center: [f64; 2],
-        radius: f64,
-        style: Style,
-    },
+    Circle { center: [f64; 2], radius: f64, style: Style },
 }
 
 /// Tegneliste; elementene tegnes i rekkefølge.
@@ -67,28 +61,192 @@ pub struct DrawList {
     pub items: Vec<DrawItem>,
 }
 
-/// Et objekt i algebrafeltet.
+/// Hva slags objekt en rad i algebrafeltet er.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ObjectKind {
+    Number,
+    Function,
+    Equation,
+    Point,
+    List,
+    Text,
+    Expression,
+}
+
+/// En utregnet verdi, klar til visning.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ObjectDto {
-    pub id: u64,
-    pub name: Option<String>,
-    /// Kanonisk tekstform.
+pub struct ValueDto {
     pub text: String,
     pub latex: String,
 }
 
-/// Svaret på en inntasting.
+/// Innstillingene til en glider.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SliderDto {
+    pub value: f64,
+    pub min: f64,
+    pub max: f64,
+    pub step: f64,
+}
+
+/// En feil som grensesnittet kan oversette ut fra `code`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorDto {
+    pub code: String,
+    /// Navnet feilen gjelder, hvis den gjelder et navn.
+    pub name: Option<String>,
+    /// Ferdig melding på bokmål, brukt når koden er ukjent.
+    pub message: String,
+}
+
+/// Et objekt i algebrafeltet.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObjectDto {
+    pub id: u64,
+    pub name: Option<String>,
+    pub kind: ObjectKind,
+    /// Kanonisk tekstform.
+    pub text: String,
+    pub latex: String,
+    pub visible: bool,
+    /// Navnet på CSS-variabelen med objektets farge.
+    pub color: String,
+    /// Strektykkelse i grafikkvisningen.
+    pub line_width: f32,
+    /// Vises eksakt (`true`) eller som desimaltall.
+    pub exact: bool,
+    /// Eksakt forenklet form fra CAS, når den finnes og skiller seg fra definisjonen.
+    pub exact_value: Option<ValueDto>,
+    /// Desimalverdien, for objekter som har en tallverdi som ikke står i definisjonen.
+    pub decimal_value: Option<ValueDto>,
+    pub slider: Option<SliderDto>,
+    pub error: Option<ErrorDto>,
+}
+
+/// Endringer av et objekt. Felter som mangler, beholdes.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ObjectPatch {
+    pub text: Option<String>,
+    pub visible: Option<bool>,
+    pub exact: Option<bool>,
+    pub color: Option<String>,
+    pub line_width: Option<f32>,
+    pub slider_min: Option<f64>,
+    pub slider_max: Option<f64>,
+    pub slider_step: Option<f64>,
+}
+
+/// Svaret på en inntasting eller redigering.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub enum InputResult {
     Ok {
-        object: ObjectDto,
+        object: Box<ObjectDto>,
     },
     /// `start` og `end` er posisjoner i UTF-16-enheter, slik JavaScript teller.
     Error {
+        /// `parse` for syntaksfeil, ellers en kode som i [`ErrorDto`].
+        code: String,
+        name: Option<String>,
         message: String,
         start: usize,
         end: usize,
     },
+}
+
+/// Knappen som ble brukt på en CAS-rad.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CasMode {
+    Exact,
+    Numeric,
+    Solve,
+    Factor,
+    Expand,
+    Derivative,
+    Integral,
+}
+
+/// Hvor godt utfallet av en CAS-rad er.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CasStatus {
+    /// Utdata er et svar.
+    Ok,
+    /// Ingen motor kunne utføre operasjonen; utdata er inndata tolket og skrevet ut igjen.
+    Echo,
+    Error,
+}
+
+/// En nummerert rad i CAS-visningen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CasRowDto {
+    /// Radnummeret, fra 1. Brukes i `$n`.
+    pub row: usize,
+    pub input: String,
+    pub mode: CasMode,
+    pub input_latex: String,
+    pub output: Option<ValueDto>,
+    pub status: CasStatus,
+    pub error: Option<ErrorDto>,
+}
+
+/// Svaret fra `cas_eval`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum CasResult {
+    Ok {
+        row: Box<CasRowDto>,
+    },
+    /// `start` og `end` er posisjoner i UTF-16-enheter.
+    Error {
+        code: String,
+        name: Option<String>,
+        message: String,
+        start: usize,
+        end: usize,
+    },
+}
+
+/// Et forslag til noe man kan gjøre med et objekt. Grensesnittet oversetter `key`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestionDto {
+    pub key: String,
+    /// `false` så lenge ingen motor kan utføre forslaget.
+    pub available: bool,
+}
+
+/// Et klikk i en visning med et verktøy valgt.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolClick {
+    pub app: String,
+    pub tool: String,
+    pub view: String,
+    /// Klikket i verdenskoordinater.
+    pub x: f64,
+    pub y: f64,
+    /// Verdensenheter per skjermpiksel, til treffsøking.
+    pub units_per_px: f64,
+    /// Objektet under pekeren, hvis noe.
+    pub object: Option<u64>,
+}
+
+/// Tilstanden til dokumentet, til vindustittel og knapper.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentState {
+    /// `None` for et dokument som aldri er lagret.
+    pub name: Option<String>,
+    pub dirty: bool,
+    pub can_undo: bool,
+    pub can_redo: bool,
 }

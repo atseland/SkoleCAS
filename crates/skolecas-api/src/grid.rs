@@ -72,7 +72,7 @@ fn style(color: &str, width: f32) -> Style {
 }
 
 fn line(from: [f64; 2], to: [f64; 2], style: Style) -> DrawItem {
-    DrawItem::Polyline { points: vec![from, to], style }
+    DrawItem::Polyline { points: vec![from, to], style, object: None }
 }
 
 /// Plassering som holder seg innenfor `[min + low, max - high]` når det er plass.
@@ -90,7 +90,7 @@ pub(crate) fn grid(vp: &Viewport) -> DrawList {
     };
     let mut items = Vec::new();
 
-    let faint = style("#e1e7e8", 1.0);
+    let faint = style("--grid", 1.0);
     for (_, x) in xs.values() {
         items.push(line([x, ymin], [x, ymax], faint.clone()));
     }
@@ -98,7 +98,7 @@ pub(crate) fn grid(vp: &Viewport) -> DrawList {
         items.push(line([xmin, y], [xmax, y], faint.clone()));
     }
 
-    let axis = style("#37474f", 1.5);
+    let axis = style("--axis", 1.5);
     let x_axis_visible = ymin <= 0.0 && 0.0 <= ymax;
     let y_axis_visible = xmin <= 0.0 && 0.0 <= xmax;
     if x_axis_visible {
@@ -111,7 +111,7 @@ pub(crate) fn grid(vp: &Viewport) -> DrawList {
     // Verdensenheter per piksel.
     let ux = (xmax - xmin) / width_px;
     let uy = (ymax - ymin) / height_px;
-    let ink = style("#546e7a", 1.0);
+    let ink = style("--axis-label", 1.0);
     let origin_visible = x_axis_visible && y_axis_visible;
     let mut text = |pos: [f64; 2], text: String| {
         items.push(DrawItem::Text { pos, text, style: ink.clone() });
