@@ -13,7 +13,7 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Antall forsøk", "Antal forsøk", "Number of trials"],
     ["Antall hjørner", "Antal hjørne", "Number of vertices"],
     ["Antall merkede", "Antal merkte", "Number marked"],
-    ["Antall siffer", "Antal siffer", "Number of digits"],
+    ["Antall siffer", "Talet på siffer", "Number of digits"],
     ["Avhengig punkt", "Avhengig punkt", "Dependent point"],
     ["Avstand", "Avstand", "Distance"],
     ["Betingelse", "Vilkår", "Condition"],
@@ -62,7 +62,7 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Parameter", "Parameter", "Parameter"],
     ["Plan", "Plan", "Plane"],
     ["Populasjon", "Populasjon", "Population"],
-    ["Prosent", "Prosent", "Percent"],
+    ["Prosent", "Prosent", "Percentage"],
     ["Punkt", "Punkt", "Point"],
     ["Punkt på objekt eller glider", "Punkt på objekt eller glidar", "Point on object or slider"],
     ["Punktliste", "Punktliste", "List of points"],
@@ -101,7 +101,7 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["\"Formel\"", "\"Formel\"", "\"Formula\""],
     ["\"Tekst\"", "\"Tekst\"", "\"Text\""],
     ["x-liste", "x-liste", "x-list"],
-    ["x-verdi", "x-verdi", "x-value"],
+    ["x-verdi", "x-verdi", "x value"],
     ["y-liste", "y-liste", "y-list"],
 ];
 

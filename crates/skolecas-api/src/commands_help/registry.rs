@@ -1612,7 +1612,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         [
             "Toppunktene til et kjeglesnitt. På engelsk heter kommandoen Vertex.",
             "Toppunkta til eit kjeglesnitt. På engelsk heiter kommandoen Vertex.",
-            "The vertices of a conic. The English name is Vertex.",
+            "The vertices of a conic.",
         ],
         &[with(ELLIPSE, "Toppunkt(k)")],
     ),

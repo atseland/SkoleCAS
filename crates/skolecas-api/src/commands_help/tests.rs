@@ -764,3 +764,68 @@ fn a_solution_typed_in_algebra_is_not_an_anonymous_list() {
     let InputResult::Ok { object } = s.eval_input("S = Solve(x^2 = 9)") else { panic!("S") };
     assert_eq!(object.name.as_deref(), Some("S"));
 }
+
+/// Ingen navn i den engelske listen, signaturene eller eksemplene er en norsk skrivemåte etter
+/// kommandoregisteret.
+#[test]
+fn help_in_english_calls_no_command_by_a_norwegian_name() {
+    let spelled = |wanted: fn(commands::Language) -> bool| -> BTreeSet<&str> {
+        let names = commands::COMMANDS.iter().flat_map(|c| c.names);
+        names.filter(|n| wanted(n.language)).map(|n| n.text).collect()
+    };
+    // `Normal` er norsk for den vinkelrette linjen, men også fordelingens engelske navn.
+    let english = spelled(|l| matches!(l, commands::Language::English | commands::Language::Both));
+    let norwegian: BTreeSet<&str> =
+        spelled(|l| l == commands::Language::Norwegian).difference(&english).copied().collect();
+    let called = |text: &str| -> Vec<String> {
+        // Tekster i anførselstegn er ikke kall.
+        let code: String = text.split('"').step_by(2).collect();
+        let mut parts: Vec<&str> = code.split('(').collect();
+        parts.pop();
+        parts
+            .iter()
+            .filter_map(|p| p.rsplit(|c: char| !(c.is_alphanumeric() || c == '_')).next())
+            .map(str::to_owned)
+            .collect()
+    };
+    let mut found = BTreeSet::new();
+    for item in command_list("", None, Language::En) {
+        let mut shown = vec![item.name.clone()];
+        for help in command_help(&item.id, Language::En) {
+            shown.extend(help.signatures.iter().flat_map(|s| called(&s.label)));
+            let lines = help.examples.iter().flat_map(|e| e.setup.iter().chain([&e.line]));
+            shown.extend(lines.flat_map(|l| called(l)));
+        }
+        found.extend(shown.into_iter().filter(|n| norwegian.contains(n.as_str())));
+    }
+    assert!(found.is_empty(), "norske navn i den engelske hjelpen: {found:?}");
+}
+
+/// Parameterordene i hjelpen er de samme som brukshjelpen i CAS-feilene viser.
+#[test]
+fn parameter_words_match_the_ones_in_error_messages() {
+    let mut differing = BTreeSet::new();
+    for language in Language::ALL {
+        let path = format!(
+            "{}/../../ui/src/i18n/errors/{}.json",
+            env!("CARGO_MANIFEST_DIR"),
+            language.code()
+        );
+        let catalog: std::collections::BTreeMap<String, String> =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for row in commands::COMMANDS {
+            for (word, message) in row.signature.iter().zip(row.parameters()) {
+                // Bokstaver sendes som de er.
+                let Some(shown) = catalog.get(&format!("error.{}", message.code)) else { continue };
+                if message.code == "raw" {
+                    continue;
+                }
+                let help = localize::param(word, language);
+                if help.to_lowercase() != shown.to_lowercase() {
+                    differing.insert((language.code(), help, shown.clone()));
+                }
+            }
+        }
+    }
+    assert!(differing.is_empty(), "{differing:#?}");
+}
