@@ -3,12 +3,11 @@
 
 use std::collections::BTreeSet;
 
-use skolecas_expr::{Expr, UnaryOp};
+use skolecas_expr::{Expr, UnaryOp, to_text};
 
 use crate::command::{self, DEFAULT_RANGE, Kind as GraphKind};
 use crate::compute;
 // --- probability ---
-use crate::distributions;
 // --- /probability ---
 use crate::construction::{image_source, literal_value};
 use crate::expression;
@@ -17,7 +16,7 @@ use crate::naming::{auto_name, is_valid_name, typed_number_name};
 use crate::style::PALETTE;
 use crate::symbolic::{self, StateLookup};
 // --- lists ---
-use crate::{lists, vectors};
+use crate::lists;
 // --- /lists ---
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, SliderSpec};
 
@@ -36,6 +35,52 @@ pub enum Suggestion {
     /// Skjæringspunktene med de andre grafene.
     Intersections,
 }
+
+// --- kommandonavn ---
+/// Hva en definisjon på øverste nivå er.
+enum Intent {
+    /// `Farge`, `Vis`, `Skjul` og `SettVerdi`.
+    Action,
+    /// En grafkommando uten løsningsnummer: ett punkt per løsning.
+    Graph(GraphKind, Vec<ObjectId>),
+    /// En konstruksjonskommando, med definisjonen til hver løsning.
+    Commands(Vec<Definition>),
+    /// En romkommando som deles i ett uttrykk per løsning.
+    Split(Vec<Expr>),
+    /// Et vanlig uttrykk.
+    Value,
+}
+
+/// Navnet en løsning uten navn får: `L`, `L_1`, …
+fn solution_name(taken: impl Fn(&str) -> bool) -> String {
+    std::iter::once("L".to_owned())
+        .chain((1..).map(|n| format!("L_{n}")))
+        .find(|name| !taken(name))
+        .expect("uendelig mange navn")
+}
+
+fn no_points() -> GeoError {
+    GeoError::InvalidDefinition("fant ingen punkter")
+}
+
+/// Feilen når en redigering må si hvilken løsning den mener, med et eksempel.
+fn several_solutions(expr: &Expr, count: usize) -> GeoError {
+    let value = match expr {
+        Expr::Assign { params: None, value, .. } => value,
+        other => other,
+    };
+    let first = match value {
+        Expr::Call { name, args } => {
+            let args = args.iter().cloned().chain([Expr::int(1)]).collect();
+            format!(", for eksempel {}", to_text(&Expr::call(name.clone(), args)))
+        }
+        _ => String::new(),
+    };
+    GeoError::InvalidExpression(format!(
+        "kommandoen gir {count} løsninger; oppgi hvilken løsning du mener{first}"
+    ))
+}
+// --- /kommandonavn ---
 
 /// En inntasting delt i navn og definisjon.
 struct Parsed {
@@ -260,14 +305,6 @@ impl Construction {
             if let Some(created) = c.input_command(&expr)? {
                 return Ok(created);
             }
-            // --- 3d ---
-            if let Some(parts) = crate::space::split(&c.state, &expr) {
-                let mut created = Vec::new();
-                for part in parts {
-                    created.extend(c.input(part)?);
-                }
-                return Ok(created);
-            }
             // --- named ---
             let chosen = matches!(&expr, Expr::Assign { params: None, .. });
             let Parsed { name, expr } = c.shape(expr, None)?;
@@ -292,9 +329,15 @@ impl Construction {
             let id = ObjectId(c.next_id + 1);
             c.next_id = id.0;
             let sliders = c.add_missing_sliders(&expr, name.as_deref())?;
+            // --- kommandonavn --- en løsning uten navn heter `L`.
+            let solution = symbolic::is_solution(&expr);
             let definition = Definition::Expression(expr);
             let name = match name {
                 Some(name) => Some(name),
+                None if solution => {
+                    let taken = c.taken_names();
+                    Some(solution_name(|n| taken.contains(n)))
+                }
                 None if compute::analyze(&c.state, &definition)?.kind == ObjectKind::Number => {
                     let taken = c.taken_names();
                     Some(typed_number_name(|n| taken.contains(n)))
@@ -320,65 +363,114 @@ impl Construction {
         Ok(sliders)
     }
 
-    /// Kommandoer på øverste nivå (`M = Midtpunkt(A, B)`). `None` for andre uttrykk.
-    fn input_command(&mut self, expr: &Expr) -> Result<Option<Vec<ObjectId>>, GeoError> {
-        let (name, value) = match expr {
-            Expr::Assign { name, params: None, value } => (Some(name.clone()), &**value),
-            other => (None, other),
+    // --- kommandonavn ---
+    /// Hva uttrykket er som definisjon. Inntasting og redigering leser det likt.
+    fn classify(&self, expr: &Expr) -> Result<Intent, GeoError> {
+        let value = match expr {
+            Expr::Assign { params: None, value, .. } => value,
+            other => other,
         };
-        let Expr::Call { name: call, args } = value else { return Ok(None) };
-        // --- probability ---
-        // `Normal(μ, σ, x)` er en fordeling, ikke en normallinje.
-        if distributions::claims(&self.state, call, args)
-            // --- dynamics --- `Median` av annet enn tre punkter er statistikk.
-            || crate::shapes::declines(&self.state, call, args)
-            // --- lists --- `Vektor(P)` er en stedsvektor.
-            || vectors::is_call(&self.state, call, args)
-        {
-            return Ok(None);
+        let Expr::Call { name: call, args } = value else { return Ok(Intent::Value) };
+        if crate::actions::is_action(call) {
+            return Ok(Intent::Action);
         }
-        // --- /probability ---
-        // --- 3d --- romkommandoer er vanlige uttrykk.
-        if !command::is_command(call) || crate::space::claims(&self.state, call, args) {
-            return Ok(None);
+        // `Normal(μ, σ, x)` er en fordeling, `Vektor(P)` en stedsvektor og `Median` av annet enn
+        // tre punkter statistikk; romkommandoer er vanlige uttrykk.
+        if !command::takes(&self.state, call, args) {
+            // --- 3d ---
+            return Ok(match crate::space::split(&self.state, expr) {
+                Some(parts) => Intent::Split(parts),
+                None => Intent::Value,
+            });
         }
         if let Some((kind, ids)) = command::graph_command(&self.state, call, args) {
-            return self.graph_command(kind, &ids).map(Some);
+            return Ok(Intent::Graph(kind, ids));
+        }
+        // `Nullpunkt(f, 2)`: den ene løsningen med nummeret.
+        if let [rest @ .., number] = args.as_slice()
+            && let Some(index) = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)
+            && let Some((kind, ids)) = command::graph_command(&self.state, call, rest)
+        {
+            let (from, to) = DEFAULT_RANGE;
+            let mut found = graph::definitions(&self.state, kind, &ids, from, to);
+            return match index as usize <= found.len() {
+                true => Ok(Intent::Commands(vec![found.swap_remove(index as usize - 1)])),
+                false => Err(no_points()),
+            };
         }
         // --- inline --- `Skjæring(f, y = 2)`.
         let found = match command::inline_graph_command(&self.state, call, args) {
-            Some(Ok(found)) if found.is_empty() => {
-                return Err(GeoError::InvalidDefinition("fant ingen punkter"));
-            }
+            Some(Ok(found)) if found.is_empty() => return Err(no_points()),
             Some(found) => found,
             None => command::interpret(&self.state, call, args),
         };
-        let definitions = match found {
-            Ok(definitions) => definitions,
+        match found {
+            Ok(definitions) => Ok(Intent::Commands(definitions)),
             // `Avstand(A, B)` og lignende er også funksjoner i uttrykk.
-            Err(e) if expression::is_hook(call) => {
-                return match expression::check(&self.state, value) {
-                    Ok(_) => Ok(None),
-                    Err(_) => Err(e),
-                };
-            }
-            Err(_) if symbolic::takes_over(&self.state, call, args) => return Ok(None),
-            Err(e) => return Err(e),
-        };
+            Err(e) if expression::is_hook(call) => match expression::check(&self.state, value) {
+                Ok(_) => Ok(Intent::Value),
+                Err(_) => Err(e),
+            },
+            Err(_) if symbolic::takes_over(&self.state, call, args) => Ok(Intent::Value),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Lag objektene en kommando gir. Et skrevet navn går til det første; finnes det fra før,
+    /// får det kommandoens ene løsning.
+    fn input_definitions(
+        &mut self,
+        name: Option<String>,
+        definitions: Vec<Definition>,
+    ) -> Result<Vec<ObjectId>, GeoError> {
         if let Some(id) = name.as_deref().and_then(|n| self.find(n)) {
             let [definition] = definitions.as_slice() else {
                 return Err(GeoError::NameInUse(name.unwrap_or_default()));
             };
             self.redefine(id, definition.clone())?;
-            return Ok(Some(vec![id]));
+            return Ok(vec![id]);
         }
         let mut created = Vec::new();
         for (i, definition) in definitions.into_iter().enumerate() {
             let name = name.clone().filter(|_| i == 0);
             created.extend(self.add_with_companions(name, definition)?);
         }
+        Ok(created)
+    }
+
+    /// Kommandoer på øverste nivå (`M = Midtpunkt(A, B)`). `None` for andre uttrykk.
+    fn input_command(&mut self, expr: &Expr) -> Result<Option<Vec<ObjectId>>, GeoError> {
+        let name = match expr {
+            Expr::Assign { name, params: None, .. } => Some(name.clone()),
+            _ => None,
+        };
+        let created = match self.classify(expr)? {
+            // Handlingene er utført før.
+            Intent::Value | Intent::Action => return Ok(None),
+            Intent::Graph(kind, ids) if name.is_none() => self.graph_command(kind, &ids)?,
+            // Et skrevet navn skal brukes, også når punktet finnes fra før.
+            Intent::Graph(kind, ids) => {
+                let (from, to) = DEFAULT_RANGE;
+                let mut found = graph::definitions(&self.state, kind, &ids, from, to);
+                found.truncate(MAX_SUGGESTED);
+                if found.is_empty() {
+                    return Err(no_points());
+                }
+                self.input_definitions(name, found)?
+            }
+            Intent::Commands(definitions) => self.input_definitions(name, definitions)?,
+            // --- 3d ---
+            Intent::Split(parts) => {
+                let mut created = Vec::new();
+                for part in parts {
+                    created.extend(self.input(part)?);
+                }
+                created
+            }
+        };
         Ok(Some(created))
     }
+    // --- /kommandonavn ---
 
     fn graph_command(
         &mut self,
@@ -399,7 +491,7 @@ impl Construction {
             _ => Vec::new(),
         };
         if created.is_empty() {
-            return Err(GeoError::InvalidDefinition("fant ingen punkter"));
+            return Err(no_points());
         }
         Ok(created)
     }
@@ -421,36 +513,29 @@ impl Construction {
                 c.mark_named(id)?;
             }
             let name = given.unwrap_or(old);
-            let value = match &expr {
-                Expr::Assign { params: None, value, .. } => value,
-                other => other,
-            };
-            if let Expr::Call { name: call, args } = value
-                && command::is_command(call)
-                // --- probability ---
-                && !distributions::claims(&c.state, call, args)
-                // --- lists ---
-                && !vectors::is_call(&c.state, call, args)
-                // --- dynamics ---
-                && !crate::shapes::declines(&c.state, call, args)
-                // --- /probability ---
-                // --- 3d ---
-                && !crate::space::claims(&c.state, call, args)
-            {
-                match command::interpret(&c.state, call, args) {
-                    Ok(definitions) => {
-                        let [definition] = definitions.as_slice() else {
-                            return Err(GeoError::InvalidDefinition(
-                                "oppgi hvilken løsning du mener",
-                            ));
-                        };
-                        return c.redefine(id, definition.clone());
-                    }
-                    Err(_) if expression::is_hook(call) => {}
-                    Err(_) if symbolic::takes_over(&c.state, call, args) => {}
-                    Err(e) => return Err(e),
+            // --- kommandonavn --- samme tolkning som ved inntasting.
+            let found = match c.classify(&expr)? {
+                Intent::Value => None,
+                Intent::Commands(definitions) => Some(definitions),
+                Intent::Graph(kind, ids) => {
+                    let (from, to) = DEFAULT_RANGE;
+                    Some(graph::definitions(&c.state, kind, &ids, from, to))
                 }
+                Intent::Split(parts) => return Err(several_solutions(&expr, parts.len())),
+                Intent::Action => {
+                    return Err(GeoError::InvalidDefinition(
+                        "kommandoen endrer objekter og kan ikke være definisjonen til et objekt",
+                    ));
+                }
+            };
+            if let Some(definitions) = found {
+                return match definitions.as_slice() {
+                    [definition] => c.redefine(id, definition.clone()),
+                    [] => Err(no_points()),
+                    several => Err(several_solutions(&expr, several.len())),
+                };
             }
+            // --- /kommandonavn ---
             let parsed = c.shape(expr, Some(&name))?;
             c.replace(id, parsed.expr)?;
             c.require_result(id)
