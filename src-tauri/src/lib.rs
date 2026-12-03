@@ -321,6 +321,8 @@ fn last_backup(app: &AppHandle) {
     }
 }
 
+// Utenfor macOS står bare én gren igjen.
+#[cfg_attr(not(target_os = "macos"), allow(clippy::single_match))]
 fn run_event(app: &AppHandle, event: RunEvent) {
     match event {
         #[cfg(target_os = "macos")]

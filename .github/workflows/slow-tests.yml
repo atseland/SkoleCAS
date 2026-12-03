@@ -1,0 +1,34 @@
+# Testene som er for trege eller tidsfølsomme til å kjøre ved hver endring: hver mandag, eller
+# når noen starter dem.
+name: Slow tests
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  ignored:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Full CAS fuzzing
+        run: cargo test --locked --release -p skolecas-cas --test fuzz -- --ignored
+      - name: Plot sampling timings
+        if: '!cancelled()'
+        run: cargo test --locked --release -p skolecas-num --lib timing -- --ignored --nocapture
+      # Ignoreres bare i debug-bygg, så her kjøres den uten flagg.
+      - name: Surface meshing speed
+        if: '!cancelled()'
+        run: cargo test --locked --release -p skolecas-space --test perf

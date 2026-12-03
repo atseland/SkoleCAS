@@ -80,6 +80,12 @@ kommandoskrivemåte hører til.)
 - Verktøylinje med verktøygrupper, inntastingsfelt med autoforslag, matematisk tastatur.
 - Språk: norsk bokmål (standard), nynorsk og engelsk via i18n-filer.
 
+## CI
+
+`.github/workflows/ci.yml` kjører sjekkene i CLAUDE.md og `pnpm -C ui e2e` (Chromium) på macOS og
+Linux. `slow-tests.yml` kjører de ignorerte og tidsfølsomme testene i release hver mandag og på
+bestilling.
+
 ## Kvalitetskrav
 
 `cargo fmt`, `cargo clippy -D warnings`, `cargo test --workspace` grønt. CAS har omfattende
