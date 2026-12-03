@@ -119,6 +119,12 @@ fn engine(app: AppHandle, command: String, args: Value, reply: Channel<EngineRep
     }
 }
 
+/// Feil i grensesnittet (se `ui/src/crash.ts`), skrevet til stderr.
+#[tauri::command]
+fn log_frontend_error(text: String) {
+    eprintln!("[grensesnitt] {text}");
+}
+
 /// Motortråden: kjører kommandoene én og én, i køens rekkefølge.
 fn start_engine(app: AppHandle) -> Sender<Job> {
     let (tx, rx) = mpsc::channel::<Job>();
@@ -127,6 +133,10 @@ fn start_engine(app: AppHandle) -> Sender<Job> {
         .stack_size(64 * 1024 * 1024)
         .spawn(move || {
             for job in rx {
+                #[cfg(debug_assertions)]
+                if std::env::var_os("SKOLECAS_TRACE").is_some() {
+                    eprintln!("[motor] {}", job.command);
+                }
                 let result =
                     rpc::call(&mut lock(&app.state::<AppState>().host), &job.command, job.args);
                 exam::after_command(&app, &job.command);
@@ -228,6 +238,13 @@ pub fn run() {
             app.manage(AppState { host: Mutex::new(host), jobs, title: Mutex::default() });
             sync_title(app.handle());
             exam::resume(app.handle());
+            // Feilsøking: `SKOLECAS_DEVTOOLS=1` åpner Web Inspector i debug-bygg.
+            #[cfg(debug_assertions)]
+            if std::env::var_os("SKOLECAS_DEVTOOLS").is_some()
+                && let Some(window) = app.get_webview_window(MAIN_WINDOW)
+            {
+                window.open_devtools();
+            }
             autosave_regularly(app.handle().clone());
             Ok(())
         })
@@ -256,6 +273,13 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![engine, file, close_window, print_page, set_zoom]);
+        .invoke_handler(tauri::generate_handler![
+            engine,
+            log_frontend_error,
+            file,
+            close_window,
+            print_page,
+            set_zoom
+        ]);
     menu::install(builder).run(tauri::generate_context!()).expect("kunne ikke starte SkoleCAS");
 }

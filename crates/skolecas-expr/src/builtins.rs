@@ -11,12 +11,78 @@ const ELEMENTARY: &[&str] = &[
 
 /// Funksjoner som krever parentes.
 const OTHER: &[&str] = &[
-    "atan2", "root", "floor", "ceil", "round", "sign", "min", "max", "gcd", "lcm", "nCr", "nPr",
-    "binom", "mod", "sum", "product", "If",
+    "atan2",
+    "root",
+    "floor",
+    "ceil",
+    "round",
+    "sign",
+    "min",
+    "max",
+    "gcd",
+    "lcm",
+    "nCr",
+    "nPr",
+    "binom",
+    "factorial",
+    "mod",
+    "sum",
+    "product",
+    "If",
 ];
 
-const ALIASES: &[(&str, &str)] =
-    &[("arcsin", "asin"), ("arccos", "acos"), ("arctan", "atan"), ("if", "If"), ("Hvis", "If")];
+const ALIASES: &[(&str, &str)] = &[
+    ("arcsin", "asin"),
+    ("arccos", "acos"),
+    ("arctan", "atan"),
+    ("fakultet", "factorial"),
+    ("if", "If"),
+    ("Hvis", "If"),
+];
+
+/// CAS-kommandoer skrevet med små bokstaver. Foran `(` leses de som kall, ikke som et produkt av
+/// bokstaver. (Med stor forbokstav er alle ord hele navn fra før.)
+pub(crate) const COMMAND_WORDS: &[&str] = &[
+    "forenkle",
+    "simplify",
+    "utvid",
+    "expand",
+    "faktoriser",
+    "factor",
+    "løs",
+    "los",
+    "solve",
+    "kløs",
+    "klos",
+    "csolve",
+    "nløs",
+    "nlos",
+    "nsolve",
+    "deriver",
+    "derivert",
+    "derivative",
+    "integral",
+    "integrer",
+    "integrate",
+    "substituer",
+    "substitute",
+    "nullpunkt",
+    "ekstremalpunkt",
+    "extremum",
+    "vendepunkt",
+    "inflectionpoint",
+    "tangent",
+    "grense",
+    "grenseverdi",
+    "limit",
+    "numerisk",
+    "numeric",
+    "tilnærm",
+    "delbrøk",
+    "partialfractions",
+    "summer",
+    "produkt",
+];
 
 /// Navn som gjenkjennes også inne i et ord (`xsin(x)`, `pix`).
 pub(crate) const EMBEDDED: &[&str] = &[

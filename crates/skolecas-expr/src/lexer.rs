@@ -328,10 +328,21 @@ impl Lexer<'_> {
         None
     }
 
+    /// `løs(`: et kommandonavn med små bokstaver foran en parentes.
+    fn is_command_call(&self, w: &Word) -> bool {
+        w.sub.is_none()
+            && w.primes == 0
+            && builtins::COMMAND_WORDS.contains(&w.base.as_str())
+            && self.src[w.end..].trim_start().starts_with('(')
+    }
+
     fn word(&mut self, start: usize) -> Result<usize, ParseError> {
         let w = scan_word(self.src, start)?;
         match self.whole_word(&w) {
             Some(tok) => self.push(tok, start, w.end),
+            None if self.is_command_call(&w) => {
+                self.name(w.full(), NameKind::Callable, start, w.end);
+            }
             None => self.split_word(&w, start),
         }
         Ok(w.end)

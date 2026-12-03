@@ -10,12 +10,16 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Løs(sin(x)/x = 0)`, `Løs(sin(5x)/sin(x) = 0)`, `Løs(sin(6x)/cos(x) = 0)` | Periodisk løsningsfamilie med unntak kan ikke skrives som ett uttrykk. |
 | `Løs(tan(x) = 2sin(x))` og andre trigonometriske likninger uten kjent metode | Uendelig mange løsninger; en liste med de 20 nærmeste ville sett komplett ut. |
 | `NLøs(sin(x) = 0)` uten intervall | Samme grunn. Bruk `NLøs(likning, x, a, b)`. |
-| `NLøs(x^2 = -1)`, `Nullpunkt(e^x - 2x)` og andre uten løsning som bare kan søkes numerisk | Et søk som ikke finner noe, beviser ikke at det ikke finnes løsninger. |
+| `NLøs(x^2 = -1)`, `Nullpunkt(e^x - 2x)`, `NLøs(e^x = 2x, x, 0, 5)`, `Nullpunkt(e^x - 2x, 0, 5)` | Et søk som ikke finner noe, beviser ikke at det ikke finnes løsninger. Meldingen oppgir intervallet. Tom løsningsmengde gis bare når de symbolske metodene viser det (`Nullpunkt(x^2 + 1, -3, 3)`). |
 | `Løs(sin(1/x) = 0)` | Løsningene hoper seg opp mot 0. |
 | Trigonometriske ulikheter (`sin(x) > 0`) | Ikke støttet ennå. |
 | Ulikheter med `floor`, `ceil`, `round`, `sign`, `mod`, `If` | Løsningsmengden har sprang som ikke finnes av fortegnsskjemaet. |
 | `Løs(floor(x) = 2)` | Hele intervaller er løsninger. |
-| `Løs(sqrt(x) = a)`, `Løs(abs(x) = a)`, `Løs(sqrt(x + a) = x)`, `Løs(v = sqrt(2gh), h)` | Svaret gjelder bare for noen verdier av parameteren, og betingelsen kan ikke uttrykkes i et svar. |
+| `Løs(sqrt(sin(x)) = a, x)`, `Løs(floor(x) = a, x)` og andre parameterlikninger der betingelsene ikke kan stilles opp eller ikke består kontrollen | Et svar uten riktige betingelser ville vært galt for noen parameterverdier. |
+| `Løs(x^2 = a, x, a > 1)` og andre antakelser enn fortegn (`> 0`, `>= 0`, `< 0`, `<= 0`, `!= 0`), antakelser på systemer og ulikheter, `Løs(sin(x) = 0, x, x > 0)` | Antakelsen kan ikke brukes. |
+| `Delbrøk(1/(x^3 - 2))`, `Delbrøk(1/(x - a))` | Delbrøkoppspalting støtter bare brøktall som koeffisienter og faktorer av grad 1 og 2. |
+| `Sum(1/k, k, 1, n)`, `Sum(k·2^k, k, 1, n)`, `Produkt(k, k, 1, n)` | Lukkede former finnes bare for polynomer og geometriske rekker, og ikke for produkter. |
+| Summer uten lukket form og produkter med over 100 000 ledd, produkter som går ut av flyttallenes område, og numeriske summer der leddene nuller nesten ut hverandre | Vakt mot heng og upålitelige desimaltall. |
 | `Løs((-2)^x = -9)` | Negativt grunntall gir ingen reell eksponentialfunksjon. Finner det numeriske søket røtter (`(-2)^x = 4`), gis de som tilnærming. |
 | `Løs(x = sqrt(-4))`, `Løs(sqrt(ln(1/2))^2 = x)` | Inndata inneholder tall som ikke er reelle. |
 | `KLøs(e^x = -1)` og andre ikke-rasjonale likninger | `KLøs` støtter bare polynom- og rasjonale likninger. |
@@ -63,21 +67,38 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   betingelsene fra det opprinnelige uttrykket.
 * `Løs` kan svare «alle reelle tall» for identiteter; det betyr alle tall der uttrykket er
   definert.
-* Parametersvar er generiske: `Løs(a x = 1, x)` gir `1/a` uten å nevne `a ≠ 0`, `ln(a)` forutsetter
-  `a > 0`, og `Løs(sin(x) = a)` forutsetter `-1 ≤ a ≤ 1`. Lineære systemer med parametre
-  forutsetter at determinanten ikke er null.
+* `Løs` av én likning med parametre gir betingede svar: `Løs(sqrt(x) = a, x)` gir
+  `x = a^2 når a ≥ 0`. Betingelsene utledes av omformingene og definisjonsmengdene og
+  kontrolleres med stikkprøver av begge fortegn. En betingelse fjernes bare når den er bevist ut
+  fra uttrykket eller antakelsene (`Løs(v = sqrt(2gh), h, v > 0)`).
+* Betingelsene sier når de listede løsningene gjelder, ikke hva som skjer ellers:
+  `Løs(a x = 1, x)` gir `1/a når a ≠ 0` uten å si at det ikke finnes løsninger når `a = 0`, og
+  `Løs(a x = 0, x)` nevner ikke at alle tall er løsninger da. Enkeltpunkter der to parametre er
+  like, kan ha flere løsninger enn betingelsene dekker.
+* Betingelsene er ikke alltid de enkleste mulige (`b^2/a^2 når b/a ≥ 0 og a ≠ 0`), noen kan
+  følge av de andre, og motstridende antakelser kan gi en løsning med betingelser som aldri holder
+  (`Løs(sqrt(a) sqrt(x) = b, x, {x < 0, b > 0})`) i stedet for `{}`.
+* En eksponent med bokstaver forutsetter positivt grunntall (`a^x = b` gir `a > 0`).
+* Der definisjonsmengden inneholder ukjente funksjoner (`x + g(a) = 0`), er svaret generisk uten
+  betingelser. `KLøs`, `Nullpunkt` og lineære systemer med parametre gir fortsatt generiske svar;
+  systemene forutsetter at determinanten ikke er null.
+* `K0 (1 + r/100)^n` leses av tolken som et funksjonskall. `Løs` tolker det som et produkt når
+  navnet er en bokstav med tall, argumentet er en sum, differanse eller brøk uten den ukjente.
+  Andre kommandoer gjør ikke det; skriv `K0*(1 + r/100)^n`.
+* Summer med bokstaver som grenser forutsetter hele tall der øvre grense er minst én under nedre.
+  `Delbrøk` forkorter felles faktorer og kan dermed utvide definisjonsmengden, som `Forenkle`.
 
 ## Mangler
 
 * Faktorisering finner ikke alle faktorer av grad 3 eller høyere uten rasjonale røtter
   (`(x^3+x+1)(x^3-x+1)` står uendret). Svaret er likt inndata, men ikke fullt faktorisert.
-* Det finnes ingen egen kommando for sum eller delbrøkoppspalting.
+* `Løs` isolerer ikke et grunntall med bokstav i eksponenten (`K = K0 (1 + r/100)^n` for `r`).
+* I appen setter geometrilaget inn dokumentets definisjoner før motoren får uttrykket: en
+  definert løpevariabel i `Produkt`/`PartialFractions` kan komme i veien.
 * Antiderivasjon mangler bl.a. `sqrt(x^2+1)`, `sin(ln x)` og `x·|x|`.
 * Dype uttrykk (inntil 600 nivåer) regnes på en egen tråd med stor stakk. Enkelte operasjoner
   på slike, f.eks. integrasjon av hundrevis av nøstede funksjoner, kan ta inntil ca. 10 s i
   debug-bygg før de gir opp.
-* Utenfor denne craten: `skolecas_expr::parse` leser `factorial(5)` som produktet
-  `f·a·c·t·o·r·i·a·l·5`; fakultet må skrives `5!`.
 * Verdier utregnet i flyttall utenfor motoren (`skolecas_expr::eval_f64`) kan miste presisjon ved
   utslokning, f.eks. i den eksakte roten `10^7 - 3·sqrt(11111111111111)`. `Numerisk` regner slike
   med høy presisjon.
