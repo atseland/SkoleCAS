@@ -9,6 +9,7 @@
 //!
 //! De dyre søkene tar en [`Charge`], så motoren kan holde dem innenfor budsjettet sitt.
 
+mod bracket;
 mod interval;
 mod line;
 mod polynomial;

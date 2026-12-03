@@ -1,22 +1,16 @@
 //! Røtter i polynomer gitt ved flyttallskoeffisienter.
 
 use super::Charge;
+use super::bracket::{Half, bisection};
 use super::line::dedupe;
 
 /// Halvering helt ned til maskinpresisjon.
-fn halve(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
+fn halve(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> f64 {
     let negative = f(a) < 0.0;
-    for _ in 0..2000 {
-        let m = 0.5 * (a + b);
-        if m <= a || m >= b {
-            break;
-        }
+    let (a, b) = bisection(a, b, 2000, |m| {
         let v = f(m);
-        if v == 0.0 {
-            return m;
-        }
-        if (v < 0.0) == negative { a = m } else { b = m }
-    }
+        if v == 0.0 { Half::Here } else { Half::first_if((v < 0.0) == negative) }
+    });
     0.5 * (a + b)
 }
 

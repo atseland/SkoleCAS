@@ -9,6 +9,7 @@
 use serde::{Deserialize, Serialize};
 use skolecas_expr::{BinaryOp, Env, Expr};
 
+use super::bracket::{Half, bisection, golden_min};
 use crate::func::eval_at;
 
 /// Antall deler et søkeintervall skannes i til å begynne med.
@@ -104,29 +105,6 @@ fn brent(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64, mut fa: f64, mut fb: f6
         }
     }
     b
-}
-
-/// Gylne snitt: punktet i `[a, b]` der `f` er minst.
-fn golden_min(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> (f64, f64) {
-    const R: f64 = 0.618_033_988_749_894_9;
-    let mut c = b - R * (b - a);
-    let mut d = a + R * (b - a);
-    let (mut fc, mut fd) = (f(c), f(d));
-    for _ in 0..90 {
-        if c >= d {
-            break;
-        }
-        if fc < fd || fd.is_nan() {
-            (b, d, fd) = (d, c, fc);
-            c = b - R * (b - a);
-            fc = f(c);
-        } else {
-            (a, c, fc) = (c, d, fd);
-            d = a + R * (b - a);
-            fd = f(d);
-        }
-    }
-    if fc < fd || fd.is_nan() { (c, fc) } else { (d, fd) }
 }
 
 /// Runder til et «pent» tall i nærheten når funksjonen ikke blir dårligere av det.
@@ -331,18 +309,7 @@ fn is_root(f: &dyn Fn(f64) -> f64, xs: &[f64], ys: &[f64], start: usize, end: us
             return true;
         }
         // Halver mot kanten av nullområdet og se hvor små verdiene er der.
-        let (mut some, mut none) = (xs[outside], xs[zero]);
-        for _ in 0..60 {
-            let middle = 0.5 * (some + none);
-            if middle == some || middle == none {
-                break;
-            }
-            if f(middle) == 0.0 {
-                none = middle;
-            } else {
-                some = middle;
-            }
-        }
+        let (some, _) = bisection(xs[outside], xs[zero], 60, |m| Half::first_if(f(m) != 0.0));
         // Et nullpunkt av høy orden gir også ørsmå verdier, men bare helt inntil ett punkt.
         let wide = start != end || (some - xs[zero]).abs() > 1e-3 * (xs[outside] - xs[zero]).abs();
         f(some).abs() >= UNDERFLOW || !wide
@@ -357,19 +324,9 @@ fn bracketed_root(f: &dyn Fn(f64) -> f64, x0: f64, x1: f64, y0: f64, y1: f64) ->
 }
 
 /// Nullpunkt på kanten av definisjonsmengden, mellom `good` (definert) og `bad` (udefinert).
-fn edge_root(f: &dyn Fn(f64) -> f64, mut good: f64, mut bad: f64) -> Option<f64> {
+fn edge_root(f: &dyn Fn(f64) -> f64, good: f64, bad: f64) -> Option<f64> {
     let start = f(good);
-    for _ in 0..80 {
-        let m = 0.5 * (good + bad);
-        if m == good || m == bad {
-            break;
-        }
-        if f(m).is_finite() {
-            good = m;
-        } else {
-            bad = m;
-        }
-    }
+    let (good, _) = bisection(good, bad, 80, |m| Half::first_if(f(m).is_finite()));
     let y = f(good).abs();
     (start != 0.0 && y < 1e-6 && y <= 1e-3 * start.abs()).then_some(good)
 }

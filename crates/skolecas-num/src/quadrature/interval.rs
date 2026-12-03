@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use skolecas_expr::{BinaryOp, Env, Expr};
 
+use super::rule::{RULE_21, Samples};
 use crate::func::eval_at;
 use crate::search::roots_of;
 
@@ -16,41 +17,6 @@ pub struct Integral {
     /// Om feilkravet (10⁻¹⁰ absolutt eller relativt) ble nådd. `false` for divergente integraler.
     pub converged: bool,
 }
-
-/// Kronrod-nodene (positive halvdel, midtpunktet sist). Oddetallsindeksene er Gauss-nodene.
-const NODES: [f64; 11] = [
-    0.995_657_163_025_808_1,
-    0.973_906_528_517_171_7,
-    0.930_157_491_355_708_2,
-    0.865_063_366_688_984_5,
-    0.780_817_726_586_416_9,
-    0.679_409_568_299_024_4,
-    0.562_757_134_668_604_7,
-    0.433_395_394_129_247_2,
-    0.294_392_862_701_460_2,
-    0.148_874_338_981_631_2,
-    0.0,
-];
-const KRONROD: [f64; 11] = [
-    0.011_694_638_867_371_874,
-    0.032_558_162_307_964_73,
-    0.054_755_896_574_351_995,
-    0.075_039_674_810_919_96,
-    0.093_125_454_583_697_6,
-    0.109_387_158_802_297_64,
-    0.123_491_976_262_065_85,
-    0.134_709_217_311_473_34,
-    0.142_775_938_577_060_09,
-    0.147_739_104_901_338_49,
-    0.149_445_554_002_916_9,
-];
-const GAUSS: [f64; 5] = [
-    0.066_671_344_308_688_14,
-    0.149_451_349_150_580_6,
-    0.219_086_362_515_982_04,
-    0.269_266_719_309_996_35,
-    0.295_524_224_714_752_87,
-];
 
 const MAX_INTERVALS: usize = 1000;
 const TOLERANCE: f64 = 1e-10;
@@ -68,25 +34,13 @@ struct Piece {
 }
 
 fn gk21(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Piece {
-    let center = 0.5 * (a + b);
-    let half = 0.5 * (b - a);
-    let fc = f(center);
-    let mut kronrod = KRONROD[10] * fc;
-    let mut gauss = 0.0;
-    let mut values = [(0.0, 0.0); 10];
-    for i in 0..10 {
-        let pair = (f(center - half * NODES[i]), f(center + half * NODES[i]));
-        values[i] = pair;
-        kronrod += KRONROD[i] * (pair.0 + pair.1);
-        if i % 2 == 1 {
-            gauss += GAUSS[i / 2] * (pair.0 + pair.1);
-        }
-    }
+    let Samples { half, center: fc, pairs: values, kronrod, gauss } = RULE_21.sample(f, a, b);
+    let weights = RULE_21.kronrod;
     let mean = 0.5 * kronrod;
     let spread = half
-        * (KRONROD[10] * (fc - mean).abs()
+        * (weights[10] * (fc - mean).abs()
             + (0..10)
-                .map(|i| KRONROD[i] * ((values[i].0 - mean).abs() + (values[i].1 - mean).abs()))
+                .map(|i| weights[i] * ((values[i].0 - mean).abs() + (values[i].1 - mean).abs()))
                 .sum::<f64>());
     let value = kronrod * half;
     let mut error = ((kronrod - gauss) * half).abs();
@@ -203,16 +157,11 @@ mod tests {
 
     #[test]
     fn rule_constants() {
-        let k: f64 = 2.0 * KRONROD[..10].iter().sum::<f64>() + KRONROD[10];
-        let g: f64 = 2.0 * GAUSS.iter().sum::<f64>();
-        assert!((k - 2.0).abs() < 1e-15 && (g - 2.0).abs() < 1e-15, "{k} {g}");
-        // Kronrod-regelen er eksakt til grad 31, Gauss til grad 19.
+        // 21-punktsregelen er eksakt til grad 31.
         for n in [2, 10, 18, 30] {
             let p = gk21(&|x| x.powi(n), -1.0, 1.0);
             assert!((p.value - 2.0 / f64::from(n + 1)).abs() < 1e-15, "grad {n}: {}", p.value);
         }
-        let gauss: f64 = (0..5).map(|i| 2.0 * GAUSS[i] * NODES[2 * i + 1].powi(18)).sum();
-        assert!((gauss - 2.0 / 19.0).abs() < 1e-15);
     }
 
     #[test]

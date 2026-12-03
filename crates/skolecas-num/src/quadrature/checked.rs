@@ -2,47 +2,12 @@
 //! svar bare når det kan stoles på. [`super::interval`] (grafen) deler etter størst feil og gir
 //! alltid et tall med `converged`-flagg; de to gir ulike sifre og ulike avslag.
 
+use super::rule::RULE_15;
+
 /// Gauss–Kronrod 7/15 på ett delintervall: (verdi, feilanslag).
 fn kronrod(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> (f64, f64) {
-    const X: [f64; 8] = [
-        0.991_455_371_120_812_6,
-        0.949_107_912_342_758_5,
-        0.864_864_423_359_769_1,
-        0.741_531_185_599_394_4,
-        0.586_087_235_467_691_1,
-        0.405_845_151_377_397_2,
-        0.207_784_955_007_898_47,
-        0.0,
-    ];
-    const WK: [f64; 8] = [
-        0.022_935_322_010_529_224,
-        0.063_092_092_629_978_55,
-        0.104_790_010_322_250_18,
-        0.140_653_259_715_525_92,
-        0.169_004_726_639_267_9,
-        0.190_350_578_064_785_4,
-        0.204_432_940_075_298_9,
-        0.209_482_141_084_727_83,
-    ];
-    const WG: [f64; 4] = [
-        0.129_484_966_168_869_7,
-        0.279_705_391_489_276_67,
-        0.381_830_050_505_118_9,
-        0.417_959_183_673_469_4,
-    ];
-    let center = 0.5 * (a + b);
-    let half = 0.5 * (b - a);
-    let middle = f(center);
-    let mut k = middle * WK[7];
-    let mut g = middle * WG[3];
-    for i in 0..7 {
-        let v = f(center - half * X[i]) + f(center + half * X[i]);
-        k += WK[i] * v;
-        if i % 2 == 1 {
-            g += WG[i / 2] * v;
-        }
-    }
-    (k * half, ((k - g) * half).abs())
+    let s = RULE_15.sample(f, a, b);
+    (s.kronrod * s.half, ((s.kronrod - s.gauss) * s.half).abs())
 }
 
 /// Hvorfor integralet ikke fikk noen verdi.

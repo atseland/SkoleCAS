@@ -7,6 +7,7 @@
 
 mod checked;
 mod interval;
+mod rule;
 
 pub use checked::{Refusal, checked};
 #[cfg(test)]

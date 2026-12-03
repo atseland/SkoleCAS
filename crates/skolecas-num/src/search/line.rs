@@ -3,66 +3,39 @@
 //! gir ulike svar i grensetilfellene, og derfor står begge.
 
 use super::Charge;
+use super::bracket::{Half, bisection, golden_min_abs};
 
 /// Flest røtter et søk på hele tallinja lister opp.
 pub const MAX_ROOTS: usize = 20;
 
 /// Halveringsmetoden i et intervall med fortegnsskifte. `None` hvis skiftet skyldes en pol.
-fn bisect(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64, charge: Charge) -> Option<f64> {
+fn bisect(f: &dyn Fn(f64) -> f64, a: f64, b: f64, charge: Charge) -> Option<f64> {
     if charge(200) {
         return None;
     }
-    let (mut fa, fb) = (f(a), f(b));
+    let (fa, fb) = (f(a), f(b));
     let reference = fa.abs().min(fb.abs());
-    for _ in 0..200 {
-        let m = 0.5 * (a + b);
-        if m <= a || m >= b {
-            break;
-        }
+    let negative = fa < 0.0;
+    let mut undefined = false;
+    let (a, b) = bisection(a, b, 200, |m| {
         let fm = f(m);
-        if fm == 0.0 {
-            return Some(m);
-        }
-        if !fm.is_finite() {
-            return None;
-        }
-        if (fm < 0.0) == (fa < 0.0) {
-            a = m;
-            fa = fm;
-        } else {
-            b = m;
-        }
+        undefined = !fm.is_finite();
+        if fm == 0.0 || undefined { Half::Here } else { Half::first_if((fm < 0.0) == negative) }
+    });
+    if undefined {
+        return None;
     }
     let m = 0.5 * (a + b);
     let fm = f(m).abs();
     (fm <= 1e-6 || fm < 1e-3 * reference).then_some(m)
 }
 
-/// Minste verdi av `|f|` i et intervall (gyllent snitt), for røtter uten fortegnsskifte.
-fn minimize_abs(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
-    const R: f64 = 0.618_033_988_749_894_9;
-    for _ in 0..100 {
-        let c = b - R * (b - a);
-        let d = a + R * (b - a);
-        if f(c).abs() < f(d).abs() {
-            b = d;
-        } else {
-            a = c;
-        }
-    }
-    0.5 * (a + b)
-}
-
 /// Punktet mellom `a` (der `holds(f)` gjelder) og `b` (der det ikke gjelder).
-fn edge(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64, holds: impl Fn(f64) -> bool) -> f64 {
-    for _ in 0..100 {
-        let m = 0.5 * (a + b);
-        if m == a || m == b {
-            break;
-        }
+fn edge(f: &dyn Fn(f64) -> f64, a: f64, b: f64, holds: impl Fn(f64) -> bool) -> f64 {
+    let (a, b) = bisection(a, b, 100, |m| {
         let v = f(m);
-        if v.is_finite() && holds(v) { a = m } else { b = m }
-    }
+        Half::first_if(v.is_finite() && holds(v))
+    });
     0.5 * (a + b)
 }
 
@@ -97,10 +70,7 @@ fn refine_tangent(f: &dyn Fn(f64) -> f64, m: f64) -> f64 {
     if (slope(b) > 0.0) == rising {
         return m;
     }
-    for _ in 0..40 {
-        let c = 0.5 * (a + b);
-        if (slope(c) > 0.0) == rising { a = c } else { b = c }
-    }
+    (a, b) = bisection(a, b, 40, |c| Half::first_if((slope(c) > 0.0) == rising));
     let c = 0.5 * (a + b);
     if f(c).abs() < 1e-10 { c } else { m }
 }
@@ -148,7 +118,7 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut
         if i > 0 && i + 1 < points.len() {
             let (p, q) = (values[i - 1], values[i + 1]);
             if y.abs() < p.abs() && y.abs() < q.abs() && (p < 0.0) == (q < 0.0) && y.abs() < 1.0 {
-                let m = minimize_abs(f, points[i - 1], points[i + 1]);
+                let m = golden_min_abs(f, points[i - 1], points[i + 1]);
                 if f(m).abs() < 1e-10 {
                     out.push(refine_tangent(f, m));
                 }
