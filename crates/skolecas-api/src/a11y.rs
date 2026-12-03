@@ -17,7 +17,7 @@ use skolecas_num::{Kind as Extremum, extrema, roots};
 use crate::format::decimal_text;
 use crate::sheet::{arguments, encode};
 use crate::{ObjectKind, Session, SliderDto, ToolResult, Viewport, grid, object};
-use speech::{Lang, speak};
+use speech::{Lang, speak, speak_answer};
 
 /// Flest elementer, nullpunkter eller objekter som ramses opp.
 const LISTED: usize = 10;
@@ -364,9 +364,12 @@ impl Session {
         texts
             .iter()
             .map(|text| {
-                self.construction
-                    .parse(text)
-                    .map_or_else(|_| text.clone(), |expr| speak(&expr, lang))
+                let parse = |t: &str| self.construction.parse(t).ok();
+                parse(text)
+                    .map(|expr| speak(&expr, lang))
+                    // --- cas-matrices-series-growth-trig --- svar med «∨», «når» og «k ∈ ℤ».
+                    .or_else(|| speak_answer(text, lang, &parse))
+                    .unwrap_or_else(|| text.clone())
             })
             .collect()
     }

@@ -86,7 +86,8 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * En eksponent med bokstaver forutsetter positivt grunntall (`a^x = b` gir `a > 0`). Det
   gjelder også når den ukjente står i grunntallet: `Løs(x^n = a, x)` gir bare `a^(1/n)` når
   `a > 0`, og `Løs(x^n = 16, x)` nevner ikke `-2` for `n = 4`. En antakelse om at den ukjente er
-  negativ avvises da.
+  negativ avvises da, og det samme gjør likninger uten positiv løsning (`Løs(x^n = -4, x)`,
+  `Løs(x^n = 0, x)`) i stedet for å svare `{}`.
 * Der definisjonsmengden inneholder ukjente funksjoner (`x + g(a) = 0`), er svaret generisk uten
   betingelser. `KLøs`, `Nullpunkt` og lineære systemer med parametre gir fortsatt generiske svar;
   systemene forutsetter at determinanten ikke er null.
@@ -102,8 +103,12 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 
 * Faktorisering finner ikke alle faktorer av grad 3 eller høyere uten rasjonale røtter
   (`(x^3+x+1)(x^3-x+1)` står uendret). Svaret er likt inndata, men ikke fullt faktorisert.
-* Matriser regnes i CAS-radene og kalkulatoren. Algebrafeltet har ingen matriseobjekter
-  (`A = [[1, 2], [3, 4]]` gir feilmelding der); kommandoer som gir et tall virker likevel.
+* Matriser regnes i CAS-radene og kalkulatoren. Algebrafeltet har ingen matriseobjekter:
+  `A = [[1, 2], [3, 4]]` gir feilmelding der, og en kommando med matrisesvar
+  (`Invers([[1, 2], [3, 4]])`) blir et tallobjekt med riktig eksakt verdi, men desimalverdien `?`.
+  Kommandoer som gir et tall virker som vanlig.
+* I algebrafeltet blir ukjente bokstaver i en uendelig rekke glidere med verdien 1, så
+  `Rekke(r^k, k, 0, ∞)` gir «konvergerer ikke» der. Definer `r` først, eller bruk CAS.
 * I gradmodus får løsninger gradtegn bare når spørsmålet er en `Løs`- eller `NLøs`-kommando og
   den ukjente selv er en vinkel. Skjuler trigonometrien seg i en definert funksjon
   (`Løs(f(x) = 0, x, 0, 360)`), vises endelige løsninger som vanlige tall (som er gradtall).

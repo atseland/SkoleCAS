@@ -617,6 +617,186 @@ fn equations_on_intervals() {
     }
 }
 
+/// Likninger uten eksakt metode: løsningene er tilnærminger fra det numeriske søket.
+#[test]
+fn approximate_roots_on_intervals() {
+    let mut answered = 0;
+    for (text, low, high) in [
+        ("sin(x) = x/10", "0", "6"),
+        ("sin(x) = x/10", "-13/2", "29/3"),
+        ("sin(x) = x/10", "-10", "10"),
+        ("sin(x) = x/200", "101", "199"),
+        ("sin(x) = x/200", "-250", "250"),
+        ("sin(x) = (x - 500)/10", "480", "520"),
+        ("cos(x) = x/1000", "150", "400"),
+        ("e^x = 3x + sin(x)", "-5", "5"),
+        ("x^5 - x - 1 = 0", "-3", "3"),
+        ("x^3 - 3x + 1 = 0", "-1/2", "2"),
+        ("ln(x) = sin(x)", "1/10", "30"),
+        ("x + sin(5x) = 130", "120", "140"),
+    ] {
+        let what = format!("Løs({text}, x, {low}, {high})");
+        let got = match command(&what) {
+            Ok(got) => got,
+            Err(e) => {
+                eprintln!("avvist {what}: {e}");
+                continue;
+            }
+        };
+        answered += 1;
+        let equation = p(text);
+        let (l, r) = sides(&equation);
+        let (a, b) = (number(&p(low)), number(&p(high)));
+        let found: Vec<f64> = families(&got).into_iter().map(|(v, _)| number(&v)).collect();
+        for x in &found {
+            let env = Vals::one("x", *x);
+            assert!(*x >= a - 1e-9 && *x <= b + 1e-9, "{what}: {x} utenfor");
+            assert!((ev(&l, &env) - ev(&r, &env)).abs() < 1e-6, "{what}: x = {x}");
+        }
+        complete(&equation, &found, (a, b), &what);
+    }
+    assert!(answered >= 3, "{answered}");
+}
+
+/// Eksakte verdier ved multipler av 30° og 45°.
+#[test]
+fn special_angles() {
+    for degrees in [0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330] {
+        for name in ["sin", "cos", "tan"] {
+            if name == "tan" && degrees % 180 == 90 {
+                continue;
+            }
+            let text = format!("{name}({degrees}°)");
+            let value = simplify(&p(&text)).unwrap();
+            let want = eval_f64(&p(&text), &Vals::default()).unwrap();
+            assert!(close(number(&value), want), "{text} = {}", to_text(&value));
+            assert!(!to_text(&value).contains(name), "{text} = {}", to_text(&value));
+        }
+    }
+    // Og tilbake: likningene gir vinklene eksakt i gradmodus.
+    for (value, want) in [
+        ("sin(x) = 1/2", vec![30.0, 150.0]),
+        ("sin(x) = sqrt(2)/2", vec![45.0, 135.0]),
+        ("sin(x) = -sqrt(3)/2", vec![240.0, 300.0]),
+        ("cos(x) = -1/2", vec![120.0, 240.0]),
+        ("cos(x) = sqrt(3)/2", vec![30.0, 330.0]),
+        ("tan(x) = 1", vec![45.0, 225.0]),
+        ("tan(x) = -sqrt(3)", vec![120.0, 300.0]),
+        ("tan(x) = sqrt(3)/3", vec![30.0, 210.0]),
+    ] {
+        let written = p(value);
+        let asked = Expr::call(
+            "Løs",
+            vec![in_degrees(&written), Expr::symbol("x"), Expr::int(0), Expr::int(360)],
+        );
+        let Expr::Call { name, args } = &asked else { unreachable!() };
+        let engine = eval_command(name, args, Mode::Exact).unwrap();
+        let read = degree_solutions(&asked, &engine).unwrap();
+        let found: Vec<f64> = families(&read)
+            .into_iter()
+            .map(|(v, _)| {
+                assert!(!to_text(&v).contains('a'), "{value}: {}", to_text(&v));
+                number(&v)
+            })
+            .collect();
+        assert!(
+            found.len() == want.len() && found.iter().zip(&want).all(|(a, b)| close(*a, *b)),
+            "{value}: {found:?}"
+        );
+    }
+}
+
+/// Matriser med brøker og bokstaver, og alle formene en matriselikning kan ha.
+#[test]
+fn fraction_and_symbolic_matrices_and_equation_forms() {
+    let mut rng = Rng(31);
+    for _ in 0..60 {
+        let n = 1 + rng.below(3) as usize;
+        let mut entry = || format!("{}/{}", rng.below(13) as i64 - 6, 1 + rng.below(5));
+        let text: Vec<String> = (0..n)
+            .map(|_| format!("[{}]", (0..n).map(|_| entry()).collect::<Vec<_>>().join(", ")))
+            .collect();
+        let text = format!("[{}]", text.join(", "));
+        let a = grid(&answer(&text));
+        let d = det(&a);
+        assert!(close(number(&answer(&format!("Determinant({text})"))), d), "{text}");
+        match command(&format!("Invers({text})")) {
+            Ok(inverse) => {
+                let unit = times(&a, &grid(&inverse));
+                for (i, row) in unit.iter().enumerate() {
+                    for (j, x) in row.iter().enumerate() {
+                        assert!((x - f64::from(u8::from(i == j))).abs() < 1e-8, "{text}");
+                    }
+                }
+            }
+            Err(e) => assert!(d.abs() < 1e-9, "{text}: {e}"),
+        }
+    }
+    for text in [
+        "[[a]]",
+        "[[a, b], [c, d]]",
+        "[[a, 1], [1, a]]",
+        "[[a, b, c], [d, a, b], [c, d, a]]",
+        "[[x - 1, 2], [3, x + 1]]",
+        "[[a, 0, 1, 2], [1, b, 0, 1], [0, 1, c, 0], [2, 0, 1, d]]",
+        "[[sqrt(2), 1], [1, sqrt(2)]]",
+    ] {
+        let determinant = answer(&format!("Determinant({text})"));
+        let matrix = p(text);
+        let Expr::Matrix(rows) = &matrix else { panic!("{text}") };
+        for round in 0..5 {
+            let mut env = Vals::default();
+            for (i, name) in ["a", "b", "c", "d", "x"].iter().enumerate() {
+                env = env.with(name, 0.7 * f64::from(round) - 1.3 + 0.61 * i as f64);
+            }
+            let numbers: Grid =
+                rows.iter().map(|r| r.iter().map(|e| ev(e, &env)).collect()).collect();
+            assert!(
+                close(ev(&determinant, &env), det(&numbers)),
+                "{text}: {}",
+                to_text(&determinant)
+            );
+            let squared = answer(&format!("{text}^2"));
+            let Expr::Matrix(s) = &squared else { panic!("{text}") };
+            let got: Grid = s.iter().map(|r| r.iter().map(|e| ev(e, &env)).collect()).collect();
+            assert!(alike(&got, &times(&numbers, &numbers)), "{text}^2");
+        }
+    }
+    let a: Grid = vec![vec![2.0, 1.0], vec![5.0, 3.0]];
+    let c: Grid = vec![vec![1.0, -2.0], vec![0.0, 4.0]];
+    let b: Grid = vec![vec![7.0, 3.0], vec![-1.0, 2.0]];
+    let (sa, sb, sc) = (written(&a), written(&b), written(&c));
+    let plus = |x: &Grid, y: &Grid, k: f64| -> Grid {
+        x.iter().zip(y).map(|(r, s)| r.iter().zip(s).map(|(p_, q)| p_ + k * q).collect()).collect()
+    };
+    type Side<'a> = Box<dyn Fn(&Grid) -> Grid + 'a>;
+    let forms: Vec<(String, Side)> = vec![
+        (format!("{sa} X = {sb}"), Box::new(|x| times(&a, x))),
+        (format!("X {sa} = {sb}"), Box::new(|x| times(x, &a))),
+        (format!("{sa} X + {sc} = {sb}"), Box::new(|x| plus(&times(&a, x), &c, 1.0))),
+        (format!("{sa} X - {sc} = {sb}"), Box::new(|x| plus(&times(&a, x), &c, -1.0))),
+        (format!("{sc} + X {sa} = {sb}"), Box::new(|x| plus(&times(x, &a), &c, 1.0))),
+        (format!("{sb} = {sa} X"), Box::new(|x| times(&a, x))),
+        (format!("2 X = {sb}"), Box::new(|x| plus(x, x, 1.0))),
+        (format!("X + {sc} = {sb}"), Box::new(|x| plus(x, &c, 1.0))),
+        (format!("X - {sc} = {sb}"), Box::new(|x| plus(x, &c, -1.0))),
+    ];
+    for (equation, side) in &forms {
+        let text = format!("Løs({equation}, X)");
+        let Expr::List(v) = answer(&text) else { panic!("{text}") };
+        assert_eq!(v.len(), 1, "{text}");
+        let x = grid(&values(&v[0])[0].1);
+        assert!(alike(&side(&x), &b), "{text}: {x:?}");
+    }
+    for refused in [
+        format!("Løs({sc} - X = {sb}, X)"),
+        format!("Løs(X X = {sb}, X)"),
+        format!("Løs({sa} X {sa} = {sb}, X)"),
+    ] {
+        assert!(command(&refused).is_err(), "{refused}");
+    }
+}
+
 const INEQUALITIES: &[&str] = &[
     "sin(x) > 1/2",
     "sin(x) >= 1/2",

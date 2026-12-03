@@ -496,7 +496,7 @@ impl Speaker {
         if name == WHEN && !args.is_empty() {
             let (mut said, integer) = self.conditional(&args[0], &args[1..], tail);
             if let Some(k) = integer {
-                said.push_str(&self.integer_note(&k));
+                said.push_str(&self.integer_note(&self.symbol(&k)));
             }
             return said;
         }
@@ -617,6 +617,73 @@ impl Speaker {
 }
 
 // --- cas-matrices-series-growth-trig ---
+
+/// Et svar slik det vises («x = 30° + k·360° ∨ … (k ∈ ℤ)», «x = a^2 når a ≥ 0»), lest opp.
+/// `parse` tolker delene; `None` når teksten ikke er et slikt svar.
+pub(crate) fn speak_answer(
+    text: &str,
+    lang: Lang,
+    parse: &dyn Fn(&str) -> Option<Expr>,
+) -> Option<String> {
+    let text = text.trim();
+    if let Some(inner) = text.strip_prefix('{').and_then(|t| t.strip_suffix('}')) {
+        if !inner.contains(" når ") {
+            return None;
+        }
+        let said: Option<Vec<String>> =
+            split_top(inner).into_iter().map(|i| speak_answer(i, lang, parse)).collect();
+        return Some(said?.join("; "));
+    }
+    let (body, integer) = match text.strip_suffix(" ∈ ℤ)").and_then(|t| t.rsplit_once(" (")) {
+        Some((body, k)) => (body, Some(k)),
+        None => (text, None),
+    };
+    let alternatives: Vec<&str> = body.split(" ∨ ").collect();
+    if integer.is_none() && alternatives.len() == 1 && !body.contains(" når ") {
+        return None;
+    }
+    let speaker = Speaker { lang };
+    let said = |part: &str| parse(part).map(|e| speaker.say(&e, true));
+    let mut out = Vec::with_capacity(alternatives.len());
+    for alternative in alternatives {
+        let (base, conditions) = match alternative.split_once(" når ") {
+            Some((base, conditions)) => (base, Some(conditions)),
+            None => (alternative, None),
+        };
+        let mut line = said(base)?;
+        if let Some(conditions) = conditions {
+            let conditions: Option<Vec<String>> = conditions.split(" og ").map(said).collect();
+            let and = format!(" {} ", speaker.t("og", "og", "and"));
+            line = format!("{line} {} {}", speaker.t("når", "når", "when"), conditions?.join(&and));
+        }
+        out.push(line);
+    }
+    let mut out = out.join(speaker.t(", eller ", ", eller ", ", or "));
+    if let Some(k) = integer {
+        out.push_str(&speaker.integer_note(&speaker.symbol(k)));
+    }
+    Some(out)
+}
+
+/// Delene mellom kommaene som ikke står inni parenteser.
+fn split_top(text: &str) -> Vec<&str> {
+    let mut depth = 0i32;
+    let mut start = 0;
+    let mut out = Vec::new();
+    for (i, c) in text.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ',' if depth == 0 => {
+                out.push(text[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(text[start..].trim());
+    out
+}
 
 /// Kallet som bærer en betinget eller periodisk løsning.
 const WHEN: &str = "Når";
@@ -755,7 +822,6 @@ impl Speaker {
     }
 
     fn integer_note(&self, k: &str) -> String {
-        let k = self.symbol(k);
         match self.lang {
             Lang::Nb => format!(", der {k} er et helt tall"),
             Lang::Nn => format!(", der {k} er eit heilt tal"),
@@ -778,7 +844,7 @@ impl Speaker {
             .collect();
         let mut out = said.join(self.t(", eller ", ", eller ", ", or "));
         if let Some(k) = integer {
-            out.push_str(&self.integer_note(&k));
+            out.push_str(&self.integer_note(&self.symbol(&k)));
         }
         out
     }

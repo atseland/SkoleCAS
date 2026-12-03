@@ -117,3 +117,45 @@ fn matrices_in_cas_rows_can_be_named() {
     let product = run(7, "A*A - 2A");
     assert_eq!(product.latex, r"\begin{bmatrix} 5 & 6 \\ 9 & 14 \end{bmatrix}");
 }
+
+/// Grensesnittet ber om opplesing av svarteksten slik den vises.
+#[test]
+fn answers_are_spoken_as_they_are_shown() {
+    let spoken = |degrees: bool, line: &str| {
+        let shown = match session(degrees).cas_eval(1, line, CasMode::Exact) {
+            CasResult::Ok { row } => {
+                row.output.unwrap_or_else(|| panic!("{line}: {:?}", row.error))
+            }
+            other => panic!("{line}: {other:?}"),
+        };
+        session(degrees).a11y_speech(&[shown.text], "nb").remove(0)
+    };
+    assert_eq!(
+        spoken(true, "Løs(sin(x) = 1/2, x)"),
+        "x er lik 30 grader pluss k ganger 360 grader, eller x er lik 150 grader pluss k ganger \
+         360 grader, der k er et helt tall"
+    );
+    assert_eq!(
+        spoken(true, "Løs(sin(x) = 1/2, x, 0, 360)"),
+        "x er lik 30 grader eller x er lik 150 grader"
+    );
+    assert_eq!(
+        spoken(true, "Løs(sin(x) > 1/2, x, 0, 360)"),
+        "30 grader er mindre enn x og x er mindre enn 150 grader"
+    );
+    for (degrees, line) in [
+        (true, "Løs(sin(x) = 1/3, x)"),
+        (false, "Løs(sin(x) = 1/2, x)"),
+        (false, "Løs(sin(x) = 1/2, x, 0, 2π)"),
+        (false, "Løs(sin(x) > 1/2, x, 0, 2π)"),
+        (false, "Rekke(r^k, k, 0, ∞)"),
+        (false, "Løs(sqrt(x) = a, x)"),
+        (false, "Løs(K = K0 (1 + r/100)^n, r)"),
+        (false, "Invers([[1, 2], [3, 4]])"),
+    ] {
+        let said = spoken(degrees, line);
+        for raw in ["∨", "∈", "ℤ", "^", "*", "[["] {
+            assert!(!said.contains(raw), "{line}: {said}");
+        }
+    }
+}

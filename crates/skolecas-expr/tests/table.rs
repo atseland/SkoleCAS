@@ -478,3 +478,30 @@ fn robustness() {
         }
     }
 }
+
+/// Kommandoord med små bokstaver foran en parentes er kall, ikke produkter av bokstaver.
+#[test]
+fn lowercase_school_commands_are_calls() {
+    for name in [
+        "rekke",
+        "determinant",
+        "invers",
+        "transponer",
+        "rang",
+        "trappeform",
+        "identitet",
+        "taylor",
+        "taylorpolynom",
+        "prosent",
+        "vekstfaktor",
+        "prosentendring",
+    ] {
+        let parsed = skolecas_expr::parse(&format!("{name}(x, 2)")).unwrap();
+        assert!(
+            matches!(&parsed, skolecas_expr::Expr::Call { name: n, args } if n == name && args.len() == 2),
+            "{name}: {parsed:?}"
+        );
+    }
+    // En enkel `[` etter et uttrykk er fortsatt ingen multiplikasjon.
+    assert!(skolecas_expr::parse("x [0, 1]").is_err());
+}

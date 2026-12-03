@@ -851,8 +851,10 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
         }
         // `w^n = c` med bokstaver i eksponenten forutsetter positivt grunntall: `w = c^(1/n)`.
         Node::Pow(w, x) if x.as_num().is_none() && !x.depends_on(var) => {
+            // For `c ≤ 0` finnes det ingen positiv løsning, men for noen eksponenter en negativ
+            // (eller null). Et tomt svar ville vært galt for dem.
             if s.is_some_and(|s| s <= 0) {
-                return Ok(Roots::default());
+                return unsupported(NO_POSITIVE_BASE);
             }
             if s.is_none() && !node::is_positive(c) {
                 required.push(Constraint::Positive(c.clone()));
@@ -1781,6 +1783,9 @@ pub(crate) fn single(
     if roots.all {
         return Ok(vec![Solution::All { vars: vec![var.to_owned()] }]);
     }
+    if roots.list.is_empty() && symbolic_power(expr, var) {
+        return unsupported(NO_POSITIVE_BASE);
+    }
     roots
         .list
         .iter()
@@ -1793,6 +1798,10 @@ pub(crate) fn single(
         })
         .collect()
 }
+
+const NO_POSITIVE_BASE: &str = "Med bokstaver i eksponenten forutsettes positivt grunntall, og da \
+                                finnes det ingen løsning å gi. For noen eksponenter kan det finnes \
+                                en negativ løsning eller 0. Sett inn et tall for eksponenten.";
 
 /// Står den ukjente i grunntallet til en potens med bokstaver i eksponenten?
 fn symbolic_power(e: &Expr, var: &str) -> bool {

@@ -617,6 +617,10 @@ const MUST_REFUSE: &[&str] = &[
     "Løs(sin(1/x) > 0, x, 0, 1)",
     "Løs(sin(x) = 0, x, 0, 10^9)",
     "Løs(x^n = 16, x, x < 0)",
+    "Løs(x^n = -4, x)",
+    "Løs(x^n = 0, x)",
+    "Løs(x^n = a, x, a < 0)",
+    "Løs((x + 1)^n = -1, x)",
     "KLøs(x^2 = 1, x, 0, 1)",
     // Ressursvakter.
     "Utvid((x + y + z + w)^100)",
