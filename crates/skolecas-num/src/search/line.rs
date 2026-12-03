@@ -3,7 +3,7 @@
 //! gir ulike svar i grensetilfellene, og derfor står begge.
 
 use super::Charge;
-use super::bracket::{Half, bisection, golden_min_abs};
+use super::bracket::{Half, bisection, golden_min, golden_min_abs};
 
 /// Flest røtter et søk på hele tallinja lister opp.
 pub const MAX_ROOTS: usize = 20;
@@ -75,6 +75,30 @@ fn refine_tangent(f: &dyn Fn(f64) -> f64, m: f64) -> f64 {
     if f(c).abs() < 1e-10 { c } else { m }
 }
 
+/// To røtter mellom `a` og `b`, der `f` har samme fortegn som `outer`: skifter `f` fortegn et
+/// sted imellom, halveres det på begge sider. `None` når det ikke finnes to røtter som kan
+/// skilles (en dobbeltrot med avrundingsstøy slås sammen av [`closest`]).
+fn close_pair(
+    f: &dyn Fn(f64) -> f64,
+    a: f64,
+    b: f64,
+    outer: f64,
+    charge: Charge,
+) -> Option<[f64; 2]> {
+    let sign = outer.signum();
+    let (m, v) = golden_min(&|x| sign * f(x), a, b);
+    if v.is_nan() || v >= 0.0 {
+        return None;
+    }
+    let (first, second) = (bisect(f, a, m, charge)?, bisect(f, m, b, charge)?);
+    (!same_root(first, second)).then_some([first, second])
+}
+
+/// Så tette røtter kan ikke skilles fra avrundingsstøy rundt en dobbeltrot.
+fn same_root(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-6 * b.abs().max(1.0)
+}
+
 fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut Vec<f64>) {
     let values: Vec<f64> = points.iter().map(|x| f(*x)).collect();
     for i in 0..points.len() {
@@ -118,6 +142,10 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut
         if i > 0 && i + 1 < points.len() {
             let (p, q) = (values[i - 1], values[i + 1]);
             if y.abs() < p.abs() && y.abs() < q.abs() && (p < 0.0) == (q < 0.0) && y.abs() < 1.0 {
+                if let Some(pair) = close_pair(f, points[i - 1], points[i + 1], p, charge) {
+                    out.extend(pair);
+                    continue;
+                }
                 let m = golden_min_abs(f, points[i - 1], points[i + 1]);
                 if f(m).abs() < 1e-10 {
                     out.push(refine_tangent(f, m));
@@ -132,7 +160,7 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut
 fn closest(f: &dyn Fn(f64) -> f64, mut roots: Vec<f64>) -> Vec<f64> {
     roots.retain(|r| r.is_finite());
     roots.sort_by(f64::total_cmp);
-    let near = |a: f64, b: f64| (a - b).abs() <= 1e-6 * b.abs().max(1.0);
+    let near = same_root;
     let mut out = Vec::new();
     let mut i = 0;
     while i < roots.len() {

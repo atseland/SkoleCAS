@@ -5,7 +5,6 @@
 //! kan fjerne dem), [`domain`] av kanonisk form. Begge bruker [`function_conditions`].
 
 use num_integer::Integer;
-use num_rational::BigRational;
 use num_traits::Signed;
 use skolecas_expr::{BinaryOp, Expr};
 
@@ -13,7 +12,7 @@ use crate::condition::Assumptions;
 use crate::convert;
 use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Cn, Node};
-use crate::numeric;
+use crate::numeric::{self, Fun};
 use crate::sign;
 use crate::simplify;
 use crate::solve::Root;
@@ -59,6 +58,12 @@ impl Constraint {
         }
     }
 
+    /// Brytes betingelsen ikke når tilordningen settes inn? Det som ikke kan regnes ut, godtas.
+    pub(crate) fn allows(&self, assignment: &[(String, Node)], exact: bool) -> bool {
+        let value = assignment.iter().fold(self.argument().clone(), |acc, (v, x)| acc.subs(v, x));
+        self.satisfied(&value, exact) != Some(false)
+    }
+
     /// Holder betingelsen i roten `root`?
     pub(crate) fn holds(&self, var: &str, root: &Root) -> bool {
         self.satisfied(&self.argument().subs(var, &root.sample()), root.exact) == Some(true)
@@ -93,6 +98,26 @@ impl Constraint {
     }
 }
 
+/// Er en av betingelsene brutt i en del av `(low, high)`? Prøves midt i hver del mellom
+/// betingelsenes nullpunkter og i et jevnt rutenett. Enkeltpunkter (`≠ 0`) teller ikke.
+pub(crate) fn broken_between(conditions: &[Constraint], var: &str, low: f64, high: f64) -> bool {
+    let (low, high) = (low.max(-1e6), high.min(1e6));
+    conditions.iter().any(|c| {
+        if matches!(c, Constraint::NonZero(_)) {
+            return false;
+        }
+        let Ok(fun) = Fun::new(c.argument(), var) else { return false };
+        let mut cuts = vec![low, high];
+        cuts.extend((1..200).map(|i| low + (high - low) * f64::from(i) / 200.0));
+        cuts.extend(numeric::roots_in(&|t| fun.at(t), low, high));
+        cuts.sort_by(f64::total_cmp);
+        cuts.windows(2).filter(|w| w[1] - w[0] > 1e-9 * w[1].abs().max(1.0)).any(|w| {
+            let v = fun.at(0.5 * (w[0] + w[1]));
+            v.is_nan() || v < -1e-9
+        })
+    })
+}
+
 // ---- Slik uttrykket er skrevet ---------------------------------------------------------------
 
 /// Finn definisjonsbetingelsene slik uttrykket er skrevet, for dem som avhenger av `var`.
@@ -107,25 +132,17 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
     match expr {
         Expr::Binary { op: BinaryOp::Div, rhs, .. } => add(out, rhs, Constraint::NonZero),
         Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
-            if let Ok(x) = convert::from_expr(rhs)
-                && let Some(r) = x.as_num()
-            {
-                let (nonnegative, nonzero) = rational_power(r);
-                if nonnegative {
-                    add(out, lhs, Constraint::NonNegative);
+            match convert::from_expr(rhs).ok().as_ref().and_then(exponent_needs) {
+                Some(needs) => {
+                    if let Some(make) = needs.constraint() {
+                        add(out, lhs, make);
+                    }
                 }
-                if nonzero {
-                    add(out, lhs, Constraint::NonZero);
-                }
-            } else if lhs.free_symbols().contains(var) {
-                if rhs.free_symbols().contains(var) {
-                    // u^v med variabel i begge er bare definert (sammenhengende) for u > 0.
-                    add(out, lhs, Constraint::Positive);
-                } else if rhs.free_symbols().is_empty() {
-                    // Irrasjonal eksponent: x^π krever x ≥ 0. (En ukjent parameter som
-                    // eksponent gir ingen betingelse her.)
-                    add(out, lhs, Constraint::NonNegative);
-                }
+                // u^v med variabel i begge er bare definert (sammenhengende) for u > 0. En
+                // ukjent parameter som eksponent kan være et helt tall og gir ingen betingelse
+                // her.
+                None if rhs.free_symbols().contains(var) => add(out, lhs, Constraint::Positive),
+                None => {}
             }
         }
         Expr::Call { name, args } if args.iter().any(|a| a.free_symbols().contains(var)) => {
@@ -143,28 +160,49 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
 
 // ---- Potenser og funksjoner ------------------------------------------------------------------
 
-/// Regelen for en potens med brøktall som eksponent: krever den `grunntall ≥ 0` (partallsrot) og
-/// `grunntall ≠ 0` (negativ eksponent)?
-fn rational_power(exponent: &BigRational) -> (bool, bool) {
-    (Integer::is_even(exponent.denom()), exponent.is_negative())
+/// Hva en potens krever av grunntallet.
+#[derive(Debug, Clone, Copy)]
+struct Needs {
+    /// `grunntall ≥ 0`: partallsrot eller irrasjonal eksponent.
+    nonnegative: bool,
+    /// `grunntall ≠ 0`: negativ eksponent.
+    nonzero: bool,
+}
+
+impl Needs {
+    fn constraint(self) -> Option<fn(Node) -> Constraint> {
+        match (self.nonnegative, self.nonzero) {
+            (true, true) => Some(Constraint::Positive),
+            (true, false) => Some(Constraint::NonNegative),
+            (false, true) => Some(Constraint::NonZero),
+            (false, false) => None,
+        }
+    }
+}
+
+/// Den ene regelen for eksponenter, brukt både på skrevne og forenklede uttrykk. `None` når
+/// eksponenten har bokstaver, så det ikke kan avgjøres.
+fn exponent_needs(x: &Node) -> Option<Needs> {
+    if let Some(r) = x.as_num() {
+        return Some(Needs { nonnegative: Integer::is_even(r.denom()), nonzero: r.is_negative() });
+    }
+    // Irrasjonal eksponent: `u^π` krever `u ≥ 0`, og `u^(-π)` krever `u > 0`.
+    (!x.has_symbols())
+        .then(|| Needs { nonnegative: true, nonzero: !sign::positive(x, &Assumptions::default()) })
 }
 
 /// Betingelsene for at `b^x` i kanonisk form er et reelt tall. Til forskjell fra
-/// [`as_written`] slås `≥ 0` og `≠ 0` sammen til `> 0`, og en eksponent som ikke er et tall,
-/// krever `b > 0` med mindre det er bevist.
+/// [`as_written`] forutsettes `b > 0` når eksponenten har bokstaver.
 fn power_conditions(b: &Node, x: &Node, out: &mut Vec<Constraint>) {
-    match x.as_num() {
-        Some(r) => match rational_power(r) {
-            (true, false) => out.push(Constraint::NonNegative(b.clone())),
-            (true, true) => out.push(Constraint::Positive(b.clone())),
-            (false, true) => out.push(Constraint::NonZero(b.clone())),
-            (false, false) => {}
-        },
-        None => {
-            if !sign::positive(b, &Assumptions::default()) {
-                out.push(Constraint::Positive(b.clone()));
-            }
-        }
+    let make = match exponent_needs(x) {
+        Some(needs) => needs.constraint(),
+        None => Some(Constraint::Positive as fn(Node) -> Constraint),
+    };
+    // Et tall som eksponent gir betingelsen slik den er; ellers droppes den når den er bevist.
+    if let Some(make) = make
+        && (x.as_num().is_some() || !sign::positive(b, &Assumptions::default()))
+    {
+        out.push(make(b.clone()));
     }
 }
 
@@ -224,4 +262,43 @@ pub(crate) fn domain(n: &Node, out: &mut Vec<Constraint>) -> Result<()> {
         domain(c, out)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn written(text: &str) -> Vec<Constraint> {
+        let mut out = Vec::new();
+        as_written(&skolecas_expr::parse(text).unwrap(), "x", &mut out);
+        out
+    }
+
+    fn canonical(text: &str) -> Vec<Constraint> {
+        let mut out = Vec::new();
+        domain(&convert::from_expr(&skolecas_expr::parse(text).unwrap()).unwrap(), &mut out)
+            .unwrap();
+        // Tall i eksponenten (`sqrt(2)`) har sine egne betingelser.
+        out.retain(|c| c.argument().depends_on("x"));
+        out
+    }
+
+    #[test]
+    fn written_and_canonical_powers_agree() {
+        let x = || node::sym("x");
+        for (text, want) in [
+            ("x^pi", Constraint::NonNegative(x())),
+            ("x^sqrt(2)", Constraint::NonNegative(x())),
+            ("x^(-pi)", Constraint::Positive(x())),
+            ("x^(1/2)", Constraint::NonNegative(x())),
+            ("x^(-1/2)", Constraint::Positive(x())),
+            ("x^x", Constraint::Positive(x())),
+        ] {
+            assert_eq!(canonical(text), std::slice::from_ref(&want), "{text}");
+            assert_eq!(written(text), [want], "{text}");
+        }
+        // Bare den forenklede formen forutsetter positivt grunntall for en parameter.
+        assert!(written("x^a").is_empty());
+        assert_eq!(canonical("x^a"), [Constraint::Positive(x())]);
+    }
 }

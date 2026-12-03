@@ -37,7 +37,8 @@ mod systems;
 
 use candidates::*;
 pub(crate) use candidates::{
-    add_edge_roots, boundaries, equation, has_unreal_constant, is_unreal, satisfies,
+    add_edge_roots, add_factor_roots, boundaries, equation, has_unreal_constant, is_unreal,
+    satisfies,
 };
 use forms::*;
 pub(crate) use forms::{prepare, zeros};
