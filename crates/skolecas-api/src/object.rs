@@ -161,9 +161,10 @@ fn circle_equation(c: Point2, r: f64) -> ValueDto {
 }
 
 // --- conic ---
-/// Den innskrevne likningen slik den skrives.
-fn object_text(object: &GeoObject) -> Option<String> {
-    object.definition.expr().map(to_text)
+/// Er `text` den innskrevne likningen, bare skrevet på nytt?
+fn repeats(object: &GeoObject, text: &str) -> bool {
+    let Some(typed) = object.definition.expr() else { return false };
+    skolecas_expr::parse(text).is_ok_and(|e| to_text(&e) == to_text(typed))
 }
 
 /// Det som vises under definisjonen: verdien når den ikke står der fra før.
@@ -200,8 +201,9 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
         GeoValue::Ray { .. } => None,
         GeoValue::Circle { center, radius } => Some(circle_equation(*center, *radius)),
         // --- conic --- likningen, med mindre den står i definisjonen fra før.
-        GeoValue::Conic(c) => crate::conic::decimal(object, c)
-            .filter(|v| !equation || object_text(object).is_none_or(|t| t != v.text)),
+        GeoValue::Conic(c) => {
+            crate::conic::decimal(object, c).filter(|v| !equation || !repeats(object, &v.text))
+        }
         GeoValue::Polygon(points) => {
             Some(Value::Number(skolecas_geo::geom::signed_area(points).abs()).dto())
         }
@@ -236,7 +238,9 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         }
         // --- conic --- standardformen er den eksakte visningen.
         None if object.kind == Kind::Conic => (
-            crate::conic::exact(object).filter(|v| v.text != to_text(&expr)),
+            crate::conic::exact(object).filter(|v| {
+                !matches!(object.definition, Definition::Expression(_)) || !repeats(object, &v.text)
+            }),
             decimal_value(object),
         ),
         None => (cas_engine::exact_value(c, object, cas), decimal_value(object)),

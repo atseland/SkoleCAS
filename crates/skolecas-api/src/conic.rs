@@ -1,12 +1,14 @@
 //! Kjeglesnitt i grensesnittet: likningen på standardform og generell form, undertypen
 //! algebrafeltet viser, og valget mellom de to formene.
 //!
-//! Den eksakte visningen brukes når alle tallene i formen er brøker med liten nevner. Dreide
-//! kjeglesnitt har irrasjonale retninger og vises bare med desimaltall.
+//! Den eksakte visningen brukes når alle tallene i formen er brøker med liten nevner, også for
+//! dreide kjeglesnitt der aksene har rasjonal stigning.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use skolecas_geo::{Conic, ConicShape, ConicType, Construction, GeoObject, GeoValue, ObjectId};
+use skolecas_geo::{
+    Conic, ConicShape, ConicType, Construction, GeoObject, GeoValue, ObjectId, Point2,
+};
 
 use crate::format::decimal_text;
 use crate::sheet::{arguments, encode};
@@ -207,31 +209,37 @@ impl Writer {
         Some(Piece { text, latex: format!(r"\frac{{{}}}{{{}}}", square.latex, d.latex) })
     }
 
-    /// Koordinatene langs `axis` og på tvers, regnet fra `origin`.
-    fn coordinates(
-        &self,
-        origin: skolecas_geo::Point2,
-        axis: skolecas_geo::Point2,
-    ) -> Option<(Piece, Piece)> {
+    /// Koordinatene langs `axis` og på tvers, regnet fra `origin`, hver med tallet kvadratet må
+    /// deles på for å bli kvadratet av avstanden.
+    ///
+    /// Dreide retninger skrives med koeffisienten én foran `x`: `u² = (x + m·y + c)² / (1 + m²)`.
+    /// Da blir formen eksakt når stigningen `m` er en brøk, som i `x·y = 1`.
+    fn coordinates(&self, origin: Point2, axis: Point2) -> Option<[(Piece, f64); 2]> {
         if zero(axis.y) {
-            return Some((self.shifted("x", origin.x)?, self.shifted("y", origin.y)?));
+            return Some([
+                (self.shifted("x", origin.x)?, 1.0),
+                (self.shifted("y", origin.y)?, 1.0),
+            ]);
         }
         if zero(axis.x) {
-            return Some((self.shifted("y", origin.y)?, self.shifted("x", origin.x)?));
+            return Some([
+                (self.shifted("y", origin.y)?, 1.0),
+                (self.shifted("x", origin.x)?, 1.0),
+            ]);
         }
-        // Dreid: skrevet som lineære uttrykk. Retningene er irrasjonale.
-        let along = |d: skolecas_geo::Point2| {
+        let along = |d: Point2| {
             let sum = self.sum(&[
-                (d.x, Some(Piece::same("x"))),
-                (d.y, Some(Piece::same("y"))),
-                (-d.dot(origin), None),
+                (1.0, Some(Piece::same("x"))),
+                (d.y / d.x, Some(Piece::same("y"))),
+                (-d.dot(origin) / d.x, None),
             ])?;
-            Some(Piece {
+            let piece = Piece {
                 text: format!("({})", sum.text),
                 latex: format!(r"\left({}\right)", sum.latex),
-            })
+            };
+            Some((piece, 1.0 / (d.x * d.x)))
         };
-        Some((along(axis)?, along(axis.perp())?))
+        Some([along(axis)?, along(axis.perp())?])
     }
 
     fn standard(&self, conic: &Conic) -> Option<Piece> {
@@ -244,8 +252,8 @@ impl Writer {
                 equals(Piece::join(&[x, Piece::same(" + "), y]), self.magnitude(a * a)?)
             }
             ConicShape::Ellipse { center, axis, a, b } => {
-                let (u, v) = self.coordinates(*center, *axis)?;
-                let mut terms = [(u, a * a), (v, b * b)];
+                let [(u, f), (v, g)] = self.coordinates(*center, *axis)?;
+                let mut terms = [(u, a * a * f), (v, b * b * g)];
                 // x-leddet først.
                 if zero(axis.x) {
                     terms.swap(0, 1);
@@ -257,8 +265,9 @@ impl Writer {
                 )
             }
             ConicShape::Hyperbola { center, axis, a, b } => {
-                let (u, v) = self.coordinates(*center, *axis)?;
-                let left = [self.over(&u, a * a)?, Piece::same(" - "), self.over(&v, b * b)?];
+                let [(u, f), (v, g)] = self.coordinates(*center, *axis)?;
+                let left =
+                    [self.over(&u, a * a * f)?, Piece::same(" - "), self.over(&v, b * b * g)?];
                 equals(Piece::join(&left), one())
             }
             ConicShape::Parabola { vertex, axis, p } => {
@@ -268,8 +277,10 @@ impl Writer {
                 } else if zero(axis.x) {
                     (("y", vertex.y), ("x", vertex.x), axis.y.signum())
                 } else {
-                    let (u, v) = self.coordinates(*vertex, *axis)?;
-                    return Some(equals(self.squared(&v), self.scaled(4.0 * p, &u)?));
+                    let [(u, _), (v, g)] = self.coordinates(*vertex, *axis)?;
+                    // v² = 4p·u, skrevet med de to formene som har én foran x.
+                    let k = 4.0 * p * axis.x * g;
+                    return Some(equals(self.squared(&v), self.sum(&[(k, Some(u))])?));
                 };
                 let left = self.squared(&self.shifted(across.0, across.1)?);
                 let right = self.scaled(4.0 * p, &self.shifted(along.0, along.1)?)?;
@@ -446,21 +457,36 @@ mod tests {
             let (exact, decimal) = shown(&mut s, input);
             match exact {
                 Some(found) => assert_eq!(found, expected, "{input}"),
-                None if input == expected => assert_eq!(decimal, expected, "{input}"),
+                // Står formen alt i definisjonen, gjentas den ikke.
+                None if input == expected => {
+                    let typed = skolecas_expr::parse(expected).unwrap();
+                    assert_eq!(decimal, skolecas_expr::to_text(&typed), "{input}");
+                }
                 // Linjene har irrasjonale normaler og vises med desimaltall.
                 None => assert!(input == "x^2 = y^2" && decimal.ends_with("= 0"), "{input}"),
             }
         }
-        let (exact, decimal) = shown(&mut s, "x y = 1");
+        // Dreid 45°: eksakt.
+        let (exact, _) = shown(&mut s, "x y = 1");
+        assert_eq!(exact.as_deref(), Some("(x + y)^2/4 - (x - y)^2/4 = 1"));
+        // Irrasjonale akser vises bare med desimaltall.
+        let (exact, decimal) = shown(&mut s, "x^2 + x y + 2y^2 = 1");
         assert_eq!(exact, None);
-        assert!(decimal.contains("^2/2 - ") && decimal.ends_with("= 1"), "{decimal}");
+        assert!(decimal.ends_with("= 1"), "{decimal}");
     }
 
     #[test]
     fn shown_equations_can_be_typed_again() {
         let mut s = Session::new();
-        for input in ["x^2/9 + y^2/4 = 1", "x y = 1", "2x^2 + x y + y^2 - 3x = 5", "y^2 = -3x + 1"]
-        {
+        for input in [
+            "x^2/9 + y^2/4 = 1",
+            "x y = 1",
+            "2x^2 + x y + y^2 - 3x = 5",
+            "y^2 = -3x + 1",
+            "x^2 - 2x y + y^2 - 3x - y = 2",
+            "x^2 + 4x y + 4y^2 + y = 0",
+            "x^2 - x y - y^2 + x = 3",
+        ] {
             let o = ok(&mut s, input);
             let id = o.id;
             for general in [false, true] {
