@@ -18,6 +18,7 @@ mod arith;
 mod budget;
 mod calculus;
 mod command;
+mod condition;
 mod convert;
 mod error;
 mod factor;
@@ -26,7 +27,9 @@ mod integrate;
 mod mpoly;
 mod node;
 mod numeric;
+mod partial;
 mod precise;
+mod series;
 mod simplify;
 mod solve;
 mod upoly;
@@ -35,10 +38,13 @@ mod verify;
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::Signed;
-use skolecas_expr::{BinaryOp, Env, Expr, eval_f64, is_builtin_function};
+use skolecas_expr::{BinaryOp, EmptyEnv, Env, Expr, eval_f64, is_builtin_function};
 
 pub use command::{Mode, eval_command, is_command};
+pub use condition::{Assumptions, Sign, display_latex, display_text};
 pub use error::{CasError, Result};
+pub use partial::partial_fractions;
+pub use series::{product, sum};
 pub use solve::{Domain, Solution};
 
 use node::Node;
@@ -66,6 +72,16 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
             Expr::Assign { name: name.clone(), params: params.clone(), value: Box::new(go(value)?) }
         }
         Expr::Text(_) => expr.clone(),
+        Expr::Call { name, args } if name == condition::WHEN => {
+            let mut args = all(args)?;
+            // Betingelser som er blitt tall som stemmer, faller bort.
+            let mut first = true;
+            args.retain(|c| {
+                std::mem::take(&mut first)
+                    || !(c.free_symbols().is_empty() && eval_f64(c, &EmptyEnv) == Ok(1.0))
+            });
+            if args.len() == 1 { args.remove(0) } else { Expr::call(name.clone(), args) }
+        }
         other => f(convert::from_expr(other)?)?,
     })
 }
@@ -166,10 +182,33 @@ pub fn solve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
 
 /// Som [`solve()`], men med valgfritt tallområde.
 pub fn solve_in(expr: &Expr, vars: &[String], domain: Domain) -> Result<Vec<Solution>> {
+    solve_assuming(expr, vars, domain, &Assumptions::default())
+}
+
+/// Som [`solve_in`], med antakelser om fortegnet til symbolene. Betingelser som følger av
+/// antakelsene vises ikke, og løsninger som strider mot dem faller bort.
+pub fn solve_assuming(
+    expr: &Expr,
+    vars: &[String],
+    domain: Domain,
+    assumptions: &Assumptions,
+) -> Result<Vec<Solution>> {
     budget::run(&[expr], || {
         let expr = as_equations(expr);
+        let one_equation = match &expr {
+            Expr::List(items) => items.len() == 1,
+            Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. } => false,
+            e => !is_inequality(e),
+        };
+        if !assumptions.is_empty() && !one_equation {
+            return error::unsupported(
+                "Antakelser kan bare brukes på én likning. Skriv ulikhetene inn i lista i stedet.",
+            );
+        }
         match &expr {
-            Expr::List(items) if items.len() == 1 => solve_in(&items[0], vars, domain),
+            Expr::List(items) if items.len() == 1 => {
+                solve_assuming(&items[0], vars, domain, assumptions)
+            }
             Expr::List(items) if items.iter().any(is_inequality) => {
                 inequality::solve_inequality(&expr, &unknown(&expr, vars)?)
             }
@@ -187,7 +226,7 @@ pub fn solve_in(expr: &Expr, vars: &[String], domain: Domain) -> Result<Vec<Solu
                 let var = unknown(&expr, vars)?;
                 let mut out: Vec<Solution> = Vec::new();
                 for p in parts {
-                    for s in solve::single(p, &var, domain)? {
+                    for s in solve::single(p, &var, domain, assumptions)? {
                         if !out.contains(&s) {
                             out.push(s);
                         }
@@ -196,7 +235,7 @@ pub fn solve_in(expr: &Expr, vars: &[String], domain: Domain) -> Result<Vec<Solu
                 Ok(out)
             }
             _ if vars.len() > 1 => solve::system(std::slice::from_ref(&expr), vars),
-            _ => solve::single(&expr, &unknown(&expr, vars)?, domain),
+            _ => solve::single(&expr, &unknown(&expr, vars)?, domain, assumptions),
         }
     })
 }
@@ -453,10 +492,22 @@ fn domain_of(expr: &Expr, var: &str) -> Result<Vec<solve::Constraint>> {
 /// Nullpunktene til en funksjon som likninger `x = …`, eventuelt bare i et intervall.
 pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
     budget::run(&[expr], || {
-        analysis::roots(&function_node(expr)?, var, range, &domain_of(expr, var)?)?
-            .iter()
-            .map(|r| Ok(Expr::equation(Expr::symbol(var), r.to_expr()?)))
-            .collect()
+        let body = body(expr)?;
+        let found = analysis::roots(&function_node(expr)?, var, range, &domain_of(expr, var)?);
+        // Et numerisk søk uten treff er ikke et bevis for at det ikke finnes nullpunkter.
+        let found = match (found, range) {
+            (Ok(list), Some((a, b)))
+                if list.is_empty() && !solve::proves_no_roots(body, var, (a, b)) =>
+            {
+                return Err(solve::nothing_found(a, b));
+            }
+            (Err(CasError::CannotSolve), None) if solve::search_is_empty(body, var) => {
+                let (a, b) = solve::SEARCHED;
+                return Err(solve::nothing_found(a, b));
+            }
+            (found, _) => found?,
+        };
+        found.iter().map(|r| Ok(Expr::equation(Expr::symbol(var), r.to_expr()?))).collect()
     })
 }
 

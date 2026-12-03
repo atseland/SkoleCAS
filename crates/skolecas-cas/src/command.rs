@@ -1,7 +1,8 @@
 //! Kommandoer med norske og engelske navn.
 
-use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64};
+use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
 
+use crate::condition::Assumptions;
 use crate::error::{CasError, Result, invalid};
 use crate::solve::{Domain, Solution};
 
@@ -31,6 +32,10 @@ enum Command {
     Tangent,
     Limit,
     Numeric,
+    PartialFractions,
+    Sum,
+    Product,
+    Factorial,
 }
 
 /// Navn (små bokstaver), kommando og bruksanvisning.
@@ -38,9 +43,9 @@ const COMMANDS: &[(&[&str], Command, &str)] = &[
     (&["forenkle", "simplify"], Command::Simplify, "Forenkle(uttrykk)"),
     (&["utvid", "expand"], Command::Expand, "Utvid(uttrykk)"),
     (&["faktoriser", "factor"], Command::Factor, "Faktoriser(uttrykk)"),
-    (&["løs", "los", "solve"], Command::Solve, "Løs(likning, variabel)"),
+    (&["løs", "los", "solve"], Command::Solve, "Løs(likning, variabel, antakelse)"),
     (&["kløs", "klos", "csolve"], Command::ComplexSolve, "KLøs(likning, variabel)"),
-    (&["nløs", "nlos", "nsolve"], Command::NumericSolve, "NLøs(likning, variabel = start)"),
+    (&["nløs", "nlos", "nsolve"], Command::NumericSolve, "NLøs(likning, variabel, a, b)"),
     (&["deriver", "derivert", "derivative"], Command::Derivative, "Deriver(f, variabel, orden)"),
     (&["integral", "integrer", "integrate"], Command::Integral, "Integral(f, variabel, a, b)"),
     (&["substituer", "substitute"], Command::Substitute, "Substituer(uttrykk, x = verdi)"),
@@ -50,11 +55,15 @@ const COMMANDS: &[(&[&str], Command, &str)] = &[
     (&["tangent"], Command::Tangent, "Tangent(a, f)"),
     (&["grense", "grenseverdi", "limit"], Command::Limit, "Grense(f, variabel, a)"),
     (&["numerisk", "numeric", "tilnærm"], Command::Numeric, "Numerisk(uttrykk, siffer)"),
+    (&["delbrøk", "partialfractions"], Command::PartialFractions, "Delbrøk(brøk, variabel)"),
+    (&["sum", "summer"], Command::Sum, "Summer(ledd, k, a, b)"),
+    (&["produkt", "product"], Command::Product, "Produkt(ledd, k, a, b)"),
+    (&["fakultet", "factorial"], Command::Factorial, "Fakultet(n)"),
 ];
 
 fn lookup(name: &str) -> Option<(Command, &'static str)> {
-    // Små bokstaver alene (`root(8, 3)`) er matematiske funksjoner, ikke kommandoer.
-    if !name.starts_with(char::is_uppercase) {
+    // Innebygde funksjoner med små bokstaver (`root(8, 3)`, `sum(...)`) er ikke kommandoer.
+    if !name.starts_with(char::is_uppercase) && is_builtin_function(name) {
         return None;
     }
     let lower = name.to_lowercase();
@@ -134,6 +143,52 @@ fn solutions(list: Vec<Solution>) -> Expr {
     Expr::List(list.iter().map(Solution::to_expr).collect())
 }
 
+/// En konstant med indeks foran en parentes, som i `K0 (1 + r/100)^n`, leses av tolken som et
+/// kall. Når argumentet er en sum, differanse eller brøk uten den ukjente, er det ment som et
+/// produkt.
+fn implicit_products(e: &Expr, var: &str) -> Expr {
+    let constant = |e: &Expr| match e {
+        Expr::Call { name, args } => {
+            let mut chars = name.chars();
+            let letter = chars.next().is_some_and(char::is_alphabetic);
+            let index = chars.as_str();
+            let index = index.strip_prefix('_').unwrap_or(index);
+            let numbered = !index.is_empty() && index.chars().all(|c| c.is_ascii_digit());
+            match args.as_slice() {
+                [a @ Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Div, .. }]
+                    if letter
+                        && numbered
+                        && !is_builtin_function(name)
+                        && !a.free_symbols().contains(var) =>
+                {
+                    Some((Expr::symbol(name.clone()), a.clone()))
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    let go = |e: &Expr| implicit_products(e, var);
+    match e {
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => match constant(lhs) {
+            Some((name, a)) => {
+                Expr::binary(BinaryOp::Mul, name, Expr::binary(BinaryOp::Pow, a, go(rhs)))
+            }
+            None => Expr::binary(BinaryOp::Pow, go(lhs), go(rhs)),
+        },
+        Expr::Binary { op, lhs, rhs } => Expr::binary(*op, go(lhs), go(rhs)),
+        Expr::Unary { op, expr } => Expr::unary(*op, go(expr)),
+        Expr::Equation { lhs, rhs } => Expr::equation(go(lhs), go(rhs)),
+        Expr::Assign { name, params: None, value } => {
+            Expr::equation(Expr::symbol(name.clone()), go(value))
+        }
+        other => match constant(other) {
+            Some((name, a)) => Expr::binary(BinaryOp::Mul, name, a),
+            None => other.clone(),
+        },
+    }
+}
+
 /// Utfør kommandoen `name` med argumentene `args`.
 pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
     let Some((command, usage)) = lookup(name) else {
@@ -166,13 +221,30 @@ fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError
             }
         }
         Command::Solve | Command::ComplexSolve => {
-            let vars = match rest {
-                [] => Vec::new(),
-                [v] => variables(v).ok_or_else(wrong)?,
-                _ => return Err(wrong()),
+            // Løs(likning), Løs(likning, variabel) og eventuelle antakelser etter det.
+            let (vars, extra) = match rest.split_first() {
+                Some((v, extra)) => match variables(v) {
+                    Some(vars) => (vars, extra),
+                    None => (Vec::new(), rest),
+                },
+                None => (Vec::new(), rest),
             };
+            let mut assumptions = Assumptions::new();
+            for e in extra {
+                if !matches!(
+                    e,
+                    Expr::Relation { .. } | Expr::List(_) | Expr::Binary { op: BinaryOp::And, .. }
+                ) {
+                    return Err(wrong());
+                }
+                assumptions.add_expr(e)?;
+            }
             let domain = if command == Command::Solve { Domain::Real } else { Domain::Complex };
-            solutions(crate::solve_in(first, &vars, domain)?)
+            let equation = match vars.as_slice() {
+                [v] => implicit_products(first, v),
+                _ => first.clone(),
+            };
+            solutions(crate::solve_assuming(&equation, &vars, domain, &assumptions)?)
         }
         Command::NumericSolve => {
             let list = match rest {
@@ -184,6 +256,11 @@ fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError
                     crate::nsolve_near(first, name, real(value)?)?
                 }
                 [v] => crate::nsolve(first, &variables(v).ok_or_else(wrong)?)?,
+                [a, b] => {
+                    let (f, hint) = function(first).unwrap_or_else(|_| (first.clone(), None));
+                    let var = variable_of(&f, hint)?;
+                    crate::nsolve_interval(first, &var, real(a)?, real(b)?)?
+                }
                 [v, a, b] => {
                     crate::nsolve_interval(first, symbol(v).ok_or_else(wrong)?, real(a)?, real(b)?)?
                 }
@@ -292,6 +369,29 @@ fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError
                 _ => return Err(wrong()),
             };
             crate::numeric(first, digits)?
+        }
+        Command::PartialFractions => {
+            let (f, hint) = function(first)?;
+            let var = match rest {
+                [] => hint,
+                [v] => Some(symbol(v).ok_or_else(wrong)?.to_owned()),
+                _ => return Err(wrong()),
+            };
+            crate::partial_fractions(&f, var.as_deref())?
+        }
+        Command::Sum | Command::Product => {
+            let [index, from, to] = rest else { return Err(wrong()) };
+            if command == Command::Sum {
+                crate::sum(first, index, from, to)?
+            } else {
+                crate::product(first, index, from, to)?
+            }
+        }
+        Command::Factorial => {
+            if !rest.is_empty() {
+                return Err(wrong());
+            }
+            crate::simplify(&Expr::unary(skolecas_expr::UnaryOp::Factorial, first.clone()))?
         }
     })
 }

@@ -218,7 +218,51 @@ fn between(
     }
 }
 
+/// `sign(u) > c` og lignende, skrevet om til ulikheter i `u`. `None` for andre ulikheter.
+fn sign_relation(op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Option<Result<Vec<Piece>>> {
+    let inner = |e: &Expr| match e {
+        Expr::Call { name, args } if name == "sign" && args.len() == 1 => Some(args[0].clone()),
+        _ => None,
+    };
+    let (u, other, sign_left) = match (inner(lhs), inner(rhs)) {
+        (Some(u), None) => (u, rhs, true),
+        (None, Some(u)) => (u, lhs, false),
+        _ => return None,
+    };
+    if !u.free_symbols().contains(var) {
+        return None;
+    }
+    let c = convert::from_expr(other).ok()?.as_num()?.clone();
+    let holds = |s: i64| {
+        let s = crate::arith::int(s);
+        let (a, b) = if sign_left { (&s, &c) } else { (&c, &s) };
+        match op {
+            RelOp::Lt => a < b,
+            RelOp::Le => a <= b,
+            RelOp::Gt => a > b,
+            RelOp::Ge => a >= b,
+            RelOp::Ne => a != b,
+        }
+    };
+    let with = |op: RelOp| Expr::relation(op, u.clone(), Expr::int(0));
+    let both = |op, a, b| Expr::binary(op, with(a), with(b));
+    let rewritten = match (holds(-1), holds(0), holds(1)) {
+        (false, false, false) => return Some(Ok(Vec::new())),
+        (false, false, true) => with(RelOp::Gt),
+        (true, false, false) => with(RelOp::Lt),
+        (false, true, false) => both(BinaryOp::And, RelOp::Ge, RelOp::Le),
+        (false, true, true) => with(RelOp::Ge),
+        (true, true, false) => with(RelOp::Le),
+        (true, false, true) => with(RelOp::Ne),
+        (true, true, true) => both(BinaryOp::Or, RelOp::Ge, RelOp::Le),
+    };
+    Some(set(&rewritten, var))
+}
+
 fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result<Vec<Piece>> {
+    if let Some(pieces) = sign_relation(op, lhs, rhs, var) {
+        return pieces;
+    }
     let left = convert::from_expr(lhs)?;
     let right = convert::from_expr(rhs)?;
     let difference = node::sub(left.clone(), right.clone());
@@ -382,6 +426,7 @@ pub(crate) fn solve_inequality(expr: &Expr, var: &str) -> Result<Vec<Solution>> 
                 return Ok(Solution::Values {
                     values: vec![(var.to_owned(), end_expr(&p.low)?)],
                     exact: p.low.exact,
+                    conditions: Vec::new(),
                 });
             }
             Ok(Solution::Interval {

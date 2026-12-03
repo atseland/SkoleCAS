@@ -258,6 +258,239 @@ fn transforms() {
     report.finish();
 }
 
+/// Formler fra fysikk og matematikk: skal løses, og betingelsene kontrolleres med parametre av
+/// begge fortegn.
+#[test]
+fn formulas() {
+    let mut report = Report::new("formler");
+    for (equation, var) in corpus::FORMULAS {
+        report.run(&format!("Løs({equation}, {var})"), move || {
+            let e = p(equation);
+            let sols = skolecas_cas::solve(&e, &[(*var).to_owned()])
+                .map_err(|m| format!("avvist: {m}"))?;
+            oracle::conditional(&e, var, &sols, &[]).map(|()| None)
+        });
+    }
+    for (equation, var, assumed) in corpus::ASSUMED {
+        report.run(&format!("Løs({equation}, {var}, {assumed:?})"), move || {
+            let e = p(equation);
+            let mut assumptions = skolecas_cas::Assumptions::new();
+            for (name, sign) in assumed.iter() {
+                let op = if *sign > 0.0 { ">" } else { "<" };
+                assumptions.add_expr(&p(&format!("{name} {op} 0"))).map_err(|m| m.to_string())?;
+            }
+            let sols = skolecas_cas::solve_assuming(
+                &e,
+                &[(*var).to_owned()],
+                skolecas_cas::Domain::Real,
+                &assumptions,
+            )
+            .map_err(|m| format!("avvist: {m}"))?;
+            oracle::conditional(&e, var, &sols, assumed).map(|()| None)
+        });
+    }
+    report.finish();
+}
+
+/// Svar med fasit for de betingede løsningene og de nye kommandoene.
+const EXPECTED: &[(&str, &str)] = &[
+    ("Løs(v = sqrt(2 g h), h)", "{h = v^2/(2*g) når v ≥ 0 og g ≠ 0}"),
+    ("Løs(v = sqrt(2 g h), h, v > 0)", "{h = v^2/(2*g) når g ≠ 0}"),
+    ("Løs(v = sqrt(2 g h), h, {v > 0, g > 0})", "{h = v^2/(2*g)}"),
+    (
+        "Løs(E = 1/2 m v^2, v)",
+        "{v = -sqrt(2)*sqrt(E/m) når E/m ≥ 0 og m ≠ 0, v = sqrt(2)*sqrt(E/m) når E/m ≥ 0 og m ≠ 0}",
+    ),
+    ("Løs(E = 1/2 m v^2, v, {m > 0, E > 0, v > 0})", "{v = sqrt(2)*sqrt(E/m)}"),
+    ("Løs(A = π r^2, r)", "{r = -sqrt(A)/sqrt(π) når A ≥ 0, r = sqrt(A)/sqrt(π) når A ≥ 0}"),
+    ("Løs(A = π r^2, r, r > 0)", "{r = sqrt(A)/sqrt(π) når A > 0}"),
+    ("Løs(s = v0 t + 1/2 a t^2, a)", "{a = (-2*t*v0 + 2*s)/t^2 når t ≠ 0}"),
+    ("Løs(1/f = 1/a + 1/b, b)", "{b = a*f/(a - f) når a ≠ 0 og f ≠ 0 og a ≠ f}"),
+    ("Løs(p V = n R T, T)", "{T = V*p/(R*n) når R ≠ 0 og n ≠ 0}"),
+    ("Løs(y = a x + b, x)", "{x = (-b + y)/a når a ≠ 0}"),
+    (
+        "Løs(K = K0 (1 + r/100)^n, n)",
+        "{n = ln(K/K0)/ln(r/100 + 1) når K/K0 > 0 og K0 ≠ 0 og r ≠ 0 og r > -100}",
+    ),
+    ("Løs(N = N0 (1/2)^(t/T), t)", "{t = T*ln(N0/N)/ln(2) når N0/N > 0 og T ≠ 0 og N ≠ 0}"),
+    ("Løs(sqrt(x) = a, x)", "{x = a^2 når a ≥ 0}"),
+    ("Løs(sqrt(x) = a, x, x > 0)", "{x = a^2 når a > 0}"),
+    ("Løs(sqrt(x) = a, x, a < 0)", "{}"),
+    ("Løs(abs(x) = a, x)", "{x = a når a ≥ 0, x = -a når a ≥ 0}"),
+    ("Løs(x^2 = a, x, a > 0)", "{x = -sqrt(a), x = sqrt(a)}"),
+    ("Løs(x^2 = 4, x, x > 0)", "{x = 2}"),
+    ("Løs(x^2 = 4, x < 0)", "{x = -2}"),
+    ("Løs(a x = a b, x)", "{x = b når a ≠ 0}"),
+    ("Løs(sign(x) > 0, x)", "{x > 0}"),
+    ("Løs(sign(x - 2) <= 0, x)", "{x <= 2}"),
+    ("Løs(sign(x) != 0, x)", "{x < 0, x > 0}"),
+    ("Løs(sign(x^2 - 4) = 1 or x > 5, x)", ""),
+    ("Substituer(Løs(sqrt(x) = a, x), a = 3)", "{x = 9}"),
+    ("NLøs(x^2 = 4, x, 0, 5)", "{x = 2}"),
+    ("NLøs(x^2 = 4, 0, 5)", "{x = 2}"),
+    ("NLøs(x^2 = -1, x, -3, 3)", "{}"),
+    ("Nullpunkt(x^2 + 1, -3, 3)", "{}"),
+    ("Delbrøk(1/(x^2 - 1))", "-1/(2*(x + 1)) + 1/(2*(x - 1))"),
+    ("Delbrøk(1/(x*(x - 1)^3))", "-1/x + 1/(x - 1) - 1/(x - 1)^2 + 1/(x - 1)^3"),
+    ("Delbrøk((x - 1)/(x^2 - 1))", "1/(x + 1)"),
+    ("PartialFractions(x^2)", "x^2"),
+    ("Summer(k, k, 1, n)", "n*(n + 1)/2"),
+    ("Sum(k^2, k, 1, n)", "n*(2*n + 1)*(n + 1)/6"),
+    ("Sum(2^k, k, 0, n)", "2^(n + 1) - 1"),
+    ("Sum(r^k, k, 0, 3)", "r^3 + r^2 + r + 1"),
+    ("Sum(a r^k, k, 0, n - 1)", "(a*r^n - a)/(r - 1) når r ≠ 1"),
+    ("Sum((1/2)^k, k, 1, inf)", "1"),
+    ("Sum(1/k, k, 1, 4)", "25/12"),
+    ("Sum(i^2, i, 1, 10)", "385"),
+    ("Sum(k, k, 1, 1000000)", "500000500000"),
+    ("Sum(k, k, 5, 4)", "0"),
+    ("Produkt(k, k, 1, 5)", "120"),
+    ("Produkt(1 - 1/k^2, k, 2, 100)", "101/200"),
+    ("Produkt(k, k, 3, 2)", "1"),
+    ("Fakultet(5)", "120"),
+    ("Factorial(0)", "1"),
+    ("Forenkle(factorial(5) + fakultet(3))", "126"),
+    ("løs(2x = 4)", "{x = 2}"),
+];
+
+#[test]
+fn expected_answers() {
+    let mut report = Report::new("påkrevde svar");
+    for (input, want) in EXPECTED.iter().filter(|(_, want)| !want.is_empty()) {
+        report.run(input, move || match command(input) {
+            Ok(got) if skolecas_cas::display_text(&got) == *want => Ok(None),
+            Ok(got) => Err(format!("fikk {}, ventet {want}", skolecas_cas::display_text(&got))),
+            Err(e) => Err(e.to_string()),
+        });
+    }
+    report.finish();
+    let latex = command("Løs(sqrt(x) = v, x)").unwrap();
+    assert_eq!(
+        skolecas_cas::display_latex(&latex),
+        r"\left\{x = v^{2} \text{ når } v \geq 0\right\}"
+    );
+    // Den lagrede formen kan leses tilbake av tolken.
+    assert_eq!(p(&to_text(&latex)), latex);
+    let message = command("NLøs(e^x = 2x, x, 0, 5)").unwrap_err().to_string();
+    assert_eq!(
+        message,
+        "Fant ingen løsning i intervallet [0, 5] (numerisk søk – beviser ikke at det ikke \
+         finnes løsninger)."
+    );
+}
+
+/// `sign(u) ⋚ c` mot sannhetsverdien i punktene.
+#[test]
+fn sign_inequalities() {
+    let mut report = Report::new("fortegnsulikheter");
+    for s in corpus::SIGN_INEQUALITIES {
+        report.run(s, move || {
+            let e = p(s);
+            let v = skolecas_cas::solve(&e, &["x".into()]).map_err(|m| format!("avvist: {m}"))?;
+            oracle::inequality(&e, "x", &v).map(|()| None)
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn partial_fractions() {
+    let mut report = Report::new("delbrøk");
+    for s in corpus::PARTIAL_FRACTIONS {
+        report.run(s, move || {
+            let e = p(s);
+            let out =
+                skolecas_cas::partial_fractions(&e, None).map_err(|m| format!("avvist: {m}"))?;
+            oracle::same_function(&e, &out)?;
+            oracle::partial_form(&out, "x").map(|()| None)
+        });
+    }
+    report.finish();
+}
+
+#[test]
+fn sums_and_products() {
+    let mut report = Report::new("summer og produkter");
+    let index = || Expr::symbol("k");
+    for (term, from) in corpus::SUMS {
+        report.run(&format!("Sum({term}, k, {from}, n)"), move || {
+            let t = p(term);
+            let got = skolecas_cas::sum(&t, &index(), &Expr::int(*from), &Expr::symbol("n"))
+                .map_err(|m| format!("avvist: {m}"))?;
+            // En eventuell betingelse (r ≠ 1) står utenpå svaret.
+            let value = match &got {
+                Expr::Call { name, args } if name == "Når" => args[0].clone(),
+                other => other.clone(),
+            };
+            for upper in [from - 1, *from, from + 1, from + 4, from + 9] {
+                for r in [-2.3, -0.5, 0.7, 3.0] {
+                    let env = oracle::Vals::one("n", upper as f64).with("r", r).with("x", r + 0.2);
+                    let want = oracle::brute(&t, "k", &env, *from, upper, false);
+                    let have = oracle::ev(&value, &env);
+                    if (want - have).abs() > 1e-8 * (1.0 + want.abs()) {
+                        return Err(format!(
+                            "{} ved n = {upper}, r = {r}: {have} mot {want}",
+                            to_text(&got)
+                        ));
+                    }
+                }
+            }
+            Ok(None)
+        });
+        // Tall som grenser, kort og langt.
+        for upper in [from + 6, from + 400] {
+            report.run(&format!("Sum({term}, k, {from}, {upper})"), move || {
+                let t = p(term);
+                if upper - from > 50 && t.free_symbols().len() > 1 {
+                    return Ok(None);
+                }
+                let (a, b) = (Expr::int(*from), Expr::int(upper));
+                judged(skolecas_cas::sum(&t, &index(), &a, &b), |got| {
+                    let value = match &got {
+                        Expr::Call { name, args } if name == "Når" => args[0].clone(),
+                        other => other.clone(),
+                    };
+                    let env = oracle::Vals::one("r", 0.9).with("x", 1.1);
+                    let want = oracle::brute(&t, "k", &env, *from, upper, false);
+                    let have = oracle::ev(&value, &env);
+                    let ok = !want.is_finite()
+                        || !have.is_finite()
+                        || (want - have).abs() <= 1e-8 * (1.0 + want.abs());
+                    if ok { Ok(()) } else { Err(format!("{have} mot {want}")) }
+                })
+            });
+        }
+    }
+    for (term, a, b) in corpus::PRODUCTS {
+        report.run(&format!("Produkt({term}, k, {a}, {b})"), move || {
+            let t = p(term);
+            judged(skolecas_cas::product(&t, &index(), &Expr::int(*a), &Expr::int(*b)), |got| {
+                let env = oracle::Vals::one("x", 7.3);
+                let want = oracle::brute(&t, "k", &env, *a, *b, true);
+                let have = oracle::ev(&got, &env);
+                if (want - have).abs() <= 1e-8 * want.abs() + 1e-300 {
+                    Ok(())
+                } else {
+                    Err(format!("{have} mot {want}"))
+                }
+            })
+        });
+    }
+    for n in 0..=12u32 {
+        report.run(&format!("Fakultet({n})"), move || {
+            let want: u64 = (1..=u64::from(n)).product();
+            for call in [format!("Fakultet({n})"), format!("Forenkle(factorial({n}))")] {
+                let got = command(&call).map_err(|m| m.to_string())?;
+                if to_text(&got) != want.to_string() {
+                    return Err(format!("{} ≠ {want}", to_text(&got)));
+                }
+            }
+            Ok(None)
+        });
+    }
+    report.finish();
+}
+
 /// Kommandoer med fasit: hvert tilfelle ga tidligere et galt eller ufullstendig svar.
 const REGRESSIONS: &[(&str, &str)] = &[
     // Systemer med rot og absoluttverdi ga falske løsninger.
@@ -297,9 +530,29 @@ const MUST_REFUSE: &[&str] = &[
     "Løs(x = sqrt(-4))",
     "Løs((sqrt(ln(1/2)))^2 = ln(x + 5))",
     "Løs((-2)^x = -9)",
-    "Løs(sqrt(x) = a)",
-    "Løs(abs(x) = a)",
-    "Løs(sqrt(x + a) = x)",
+    // Betingelser som ikke kan skrives eller ikke består kontrollen.
+    "Løs(abs(x) = x + a + abs(x - b))",
+    "Løs(floor(x) = a)",
+    "Løs(x^2 = a, x, a > 1)",
+    "Løs(x^2 = 4, x, y > 0)",
+    "Løs(x^2 = a, x, {a > 0, a < 0})",
+    "Løs(sin(x) = 0, x, x > 0)",
+    // Et numerisk søk uten treff er ingen tom løsningsmengde.
+    "NLøs(e^x = 2x, x, 0, 5)",
+    "NLøs(x^2 = -1)",
+    "Nullpunkt(e^x - 2x)",
+    "Nullpunkt(e^x - 2x, 0, 5)",
+    "Delbrøk(1/(x^3 - 2))",
+    "Delbrøk(1/(x - a))",
+    "Delbrøk(sin(x)/(x - 1))",
+    "Sum(1/k, k, 1, n)",
+    "Sum(1/k, k, 0, 4)",
+    "Sum((k^2 - 1)/(k - 1), k, 0, 3)",
+    "Sum(2^k, k, 0, inf)",
+    "Sum(k, k, 1, 5/2)",
+    "Produkt(k, k, 1, n)",
+    "Produkt(k, k, 1, 100000)",
+    "Fakultet(1/2, 3)",
     "Løs(sin(x)/x = 0)",
     "Løs(sin(5x)/sin(x) = 0)",
     "Løs(floor(x) > 2)",
