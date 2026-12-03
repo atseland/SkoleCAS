@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
+use skolecas_expr::commands::{self, Command, Op, Owner, Param as P};
 use skolecas_expr::{EmptyEnv, Expr, eval_f64};
 
 use crate::compute::{analyze, intersect, intersection_count};
@@ -24,19 +25,6 @@ use crate::vectors;
 // --- /lists ---
 use crate::{Definition, GeoError, ObjectId};
 
-/// Slaget argument en kommando tar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum P {
-    Object,
-    /// Nummer på en løsning, fra 1 i tekstform.
-    Index,
-    Count,
-    Number,
-    Expr,
-    /// Resten av argumentene er objekter (minst tre).
-    Objects,
-}
-
 /// Ett argument i en definisjon.
 pub(crate) enum Part {
     Object(ObjectId),
@@ -46,88 +34,35 @@ pub(crate) enum Part {
     Expr(Expr),
 }
 
+/// En konstruksjonsvariant slik kommandoregisteret ([`skolecas_expr::commands`]) beskriver den.
+#[derive(Clone, Copy)]
 struct Spec {
     /// Navnet på varianten; brukes i lagrede filer.
     tag: &'static str,
-    /// Kommandonavnene; det første vises.
-    names: &'static [&'static str],
     params: &'static [P],
+    row: &'static Command,
 }
 
-macro_rules! specs {
-    ($($tag:ident [$($name:literal),+] ($($p:ident),*);)+) => {
-        const SPECS: &[Spec] = &[
-            $(Spec { tag: stringify!($tag), names: &[$($name),+], params: &[$(P::$p),*] }),+
-        ];
-    };
+fn spec(row: &'static Command) -> Option<Spec> {
+    match row.op {
+        Op::Construction { tag, params } => Some(Spec { tag, params, row }),
+        _ => None,
+    }
 }
 
-// Rekkefølgen avgjør hvilken tolkning som prøves først når flere varianter deler navn.
-specs! {
-    PointOnObject ["PunktPå", "PointOn"] (Object, Number);
-    Intersection ["Skjæring", "Intersect"] (Object, Object, Index);
-    GraphIntersection ["GrafSkjæring", "GraphIntersect"] (Object, Object, Index, Number, Number);
-    Midpoint ["Midtpunkt", "Midpoint"] (Object, Object);
-    Center ["Sentrum", "Center", "Midtpunkt", "Midpoint"] (Object);
-    PointAtDistance ["PunktIAvstand", "PointAtDistance"] (Object, Expr, Number);
-    LineThrough ["Linje", "Line"] (Object, Object);
-    Segment ["Linjestykke", "Segment"] (Object, Object);
-    Ray ["Stråle", "Ray"] (Object, Object);
-    Vector ["Vektor", "Vector"] (Object, Object);
-    Parallel ["Parallell", "Parallel"] (Object, Object);
-    Perpendicular ["Vinkelrett", "Normal", "Perpendicular"] (Object, Object);
-    PerpendicularBisector ["Midtnormal", "PerpendicularBisector"] (Object, Object);
-    SegmentBisector ["Midtnormal", "PerpendicularBisector"] (Object);
-    AngleBisector ["Halveringslinje", "AngleBisector"] (Object, Object, Object);
-    LineBisector ["Halveringslinje", "AngleBisector"] (Object, Object, Index);
-    CircleCenterPoint ["Sirkel", "Circle"] (Object, Object);
-    CircleCenterRadius ["Sirkel", "Circle"] (Object, Expr);
-    CircleThreePoints ["Sirkel", "Circle", "OmskrevetSirkel", "Circumcircle"] (Object, Object, Object);
-    Polygon ["Mangekant", "Polygon"] (Objects);
-    RegularPolygon ["RegulærMangekant", "RegularPolygon"] (Object, Object, Count);
-    PolygonVertex ["Hjørne", "Vertex"] (Object, Index);
-    Tangent ["Tangent"] (Object, Object, Index);
-    Reflect ["Speil", "Reflect"] (Object, Object);
-    Rotate ["Roter", "Rotate"] (Object, Object, Expr);
-    Translate ["Forskyv", "Translate"] (Object, Object);
-    Dilate ["Skaler", "Dilate"] (Object, Object, Expr);
-    Distance ["Avstand", "Distance"] (Object, Object);
-    Angle ["Vinkel", "Angle"] (Object, Object, Object);
-    Area ["Areal", "Area"] (Object);
-    Slope ["Stigning", "Slope"] (Object);
-    Root ["Nullpunkt", "Root"] (Object, Index, Number, Number);
-    Extremum ["Ekstremalpunkt", "Extremum"] (Object, Index, Number, Number);
-    YIntercept ["SkjæringYAkse", "YIntercept"] (Object);
-    // --- conic ---
-    EllipsePoint ["Ellipse"] (Object, Object, Object);
-    EllipseRadius ["Ellipse"] (Object, Object, Expr);
-    HyperbolaPoint ["Hyperbel", "Hyperbola"] (Object, Object, Object);
-    HyperbolaRadius ["Hyperbel", "Hyperbola"] (Object, Object, Expr);
-    ParabolaFocus ["Parabel", "Parabola"] (Object, Object);
-    ConicFivePoints ["Kjeglesnitt", "Conic"] (Object, Object, Object, Object, Object);
-    ConicFocus ["Brennpunkt", "Focus"] (Object, Index);
-    ConicVertex ["Toppunkt", "Vertex"] (Object, Index);
-    ConicAsymptote ["Asymptote"] (Object, Index);
-    ConicDirectrix ["Styrelinje", "Directrix"] (Object, Index);
-    ConicAxis ["Akse", "Axes", "Axis"] (Object, Index);
-    ConicEccentricity ["Eksentrisitet", "Eccentricity"] (Object);
-    ConicPolar ["Polarlinje", "Polar"] (Object, Object);
-    // --- locus ---
-    Locus ["GeometriskSted", "Locus"] (Object, Object);
-    // --- dynamics ---
-    Centroid ["Tyngdepunkt", "Centroid"] (Object, Object, Object);
-    CentroidPolygon ["Tyngdepunkt", "Centroid"] (Object);
-    TriangleMedian ["Medianlinje", "TriangleMedian", "Median"] (Object, Object, Object);
-    Circumcenter ["Omsenter", "Circumcenter"] (Object, Object, Object);
-    Incenter ["Innsenter", "Incenter"] (Object, Object, Object);
-    Incircle ["InnskrevetSirkel", "Incircle"] (Object, Object, Object);
-    Arc ["Sirkelbue", "CircularArc"] (Object, Object, Object);
-    Sector ["Sektor", "CircularSector"] (Object, Object, Object);
-    ArcThrough ["BueGjennom", "CircumcircularArc"] (Object, Object, Object);
-    SectorThrough ["SektorGjennom", "CircumcircularSector"] (Object, Object, Object);
-    Semicircle ["Halvsirkel", "Semicircle"] (Object, Object);
-    CompassSegment ["Passer", "Compass"] (Object, Object);
-    Compass ["Passer", "Compass"] (Object, Object, Object);
+/// Variantene i registerets rekkefølge, som avgjør hvilken tolkning som prøves først når flere
+/// varianter deler navn.
+fn specs() -> impl Iterator<Item = Spec> {
+    commands::of(Owner::Construction).filter_map(spec)
+}
+
+/// Variantene med dette kommandonavnet.
+fn specs_named(name: &str) -> impl Iterator<Item = Spec> {
+    commands::named(name).filter_map(spec)
+}
+
+fn spec_tagged(tag: &str) -> Option<Spec> {
+    specs().find(|s| s.tag == tag)
 }
 
 impl Spec {
@@ -180,13 +115,13 @@ const SHAPE_TAGS: [&str; 13] = [
 // --- custom tools ---
 /// Kommandonavnet en variant skrives med.
 pub(crate) fn written_name(tag: &str) -> Option<&'static str> {
-    SPECS.iter().find(|s| s.tag == tag).map(|s| s.names[0])
+    spec_tagged(tag).map(|s| s.row.name())
 }
 // --- /custom tools ---
 
 /// Skal verktøydefinisjonen `tag` ha et objekt på plass nr. `i`?
 pub(crate) fn object_slot(tag: &str, i: usize) -> bool {
-    SPECS.iter().any(|s| s.tag == tag && s.takes_object(i))
+    specs().any(|s| s.tag == tag && s.takes_object(i))
 }
 
 /// Varianter uten kommandoform: frie punkter og uttrykk.
@@ -195,15 +130,7 @@ pub(crate) const EXPRESSION: &str = "Expression";
 
 /// Er navnet en kommando?
 pub(crate) fn is_command(name: &str) -> bool {
-    SPECS.iter().any(|s| s.names.contains(&name))
-}
-
-pub(crate) fn command_names() -> impl Iterator<Item = &'static str> {
-    SPECS
-        .iter()
-        .flat_map(|s| s.names.iter().copied())
-        // --- 3d ---
-        .chain(crate::space::command_names())
+    commands::find(Owner::Construction, name).is_some()
 }
 
 /// Del opp definisjonen i variantnavn og argumenter.
@@ -272,7 +199,7 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
         D::Shape(def) => (def.tag(), def.object_parents().into_iter().map(O).collect()),
         // --- inline --- argumentene står slik de ble skrevet.
         D::Inline(def) => (
-            SPECS.iter().find(|s| s.tag == def.tool()).map_or("", |s| s.tag),
+            spec_tagged(def.tool()).map_or("", |s| s.tag),
             def.arguments().iter().cloned().map(E).collect(),
         ),
     }
@@ -430,7 +357,7 @@ pub(crate) fn decode(state: &State, tag: &str, args: &[Expr]) -> Result<Definiti
             args.iter().map(|a| part(state, P::Number, a)).collect::<Result<Vec<_>, _>>()?
         }
         _ => {
-            let spec = SPECS.iter().find(|s| s.tag == tag).ok_or(UNKNOWN)?;
+            let spec = &spec_tagged(tag).ok_or(UNKNOWN)?;
             // --- inline --- et argument som ikke er et navn, der det skal stå et objekt.
             if args
                 .iter()
@@ -448,8 +375,8 @@ pub(crate) fn decode(state: &State, tag: &str, args: &[Expr]) -> Result<Definiti
 /// Kommandouttrykket for en definisjon, `None` for frie punkter og uttrykk.
 pub(crate) fn describe(state: &State, def: &Definition) -> Option<Expr> {
     let (tag, args) = encode(state, def).ok()?;
-    let spec = SPECS.iter().find(|s| s.tag == tag)?;
-    Some(Expr::call(spec.names[0], args))
+    let spec = spec_tagged(tag)?;
+    Some(Expr::call(spec.row.name(), args))
 }
 
 /// Tolk en skrevet kommando. Utelates løsningsnummeret, fås alle løsningene.
@@ -516,7 +443,7 @@ fn resolve(
     let mut made: Vec<Option<Result<String, GeoError>>> = vec![None; args.len()];
     let mut failed_argument = None;
     let mut problem = None;
-    for spec in SPECS.iter().filter(|s| s.names.contains(&name)) {
+    for spec in specs_named(name) {
         let optional = spec.index_omitted(args.len());
         if !optional && !spec.fits(args.len()) {
             continue;
@@ -555,7 +482,7 @@ fn resolve(
         };
         let mut found = Vec::new();
         for args in attempts {
-            let attempt = arguments(state, spec, &args)
+            let attempt = arguments(state, &spec, &args)
                 .and_then(|p| {
                     assemble(spec.tag, p)
                         .ok_or(GeoError::InvalidDefinition("kommandoen mangler argumenter"))
@@ -587,7 +514,9 @@ fn resolve(
         }
     }
     // --- lists --- `Normal` med bare tall er nok ment som fordelingen.
-    if name == "Normal" && args.iter().all(|a| distributions::is_numeric(scratch, a)) {
+    if commands::find(Owner::Distribution, name).is_some()
+        && args.iter().all(|a| distributions::is_numeric(scratch, a))
+    {
         return Err(GeoError::InvalidDefinition(distributions::NORMAL_HINT));
     }
     Err(match (failed_argument, problem) {
@@ -627,7 +556,7 @@ fn explain(
 
 /// Det kommandoen tar, slik det står i feilmeldingene.
 fn expected(name: &str) -> &'static str {
-    let first = SPECS.iter().find(|s| s.names.contains(&name)).map_or("", |s| s.tag);
+    let first = specs_named(name).next().map_or("", |s| s.tag);
     match first {
         "PointOnObject" => "en kurve og et tall",
         "Intersection" => "to objekter som kan skjære hverandre",
@@ -670,18 +599,39 @@ fn expected(name: &str) -> &'static str {
     }
 }
 
-/// Tolkes kallet av konstruksjonen her, og ikke av rommet eller fordelingene?
+/// Tolkes kallet av konstruksjonen her? Noen navn deles med andre ([`commands::PRECEDENCE`]),
+/// som da får kallet når de kjenner det igjen på argumentene.
 pub(crate) fn takes(state: &State, name: &str, args: &[Expr]) -> bool {
     is_command(name)
-        // --- dynamics ---
-        && !crate::shapes::declines(state, name, args)
-        // --- probability ---
-        && !distributions::claims(state, name, args)
-        // --- lists ---
-        && !vectors::is_call(state, name, args)
-        // --- /probability ---
+        && !commands::ahead_of(Owner::Construction, name)
+            .any(|owner| claims(owner, state, name, args))
+}
+
+/// Kjenner `owner` kallet som sitt?
+fn claims(owner: Owner, state: &State, name: &str, args: &[Expr]) -> bool {
+    match owner {
+        // Handlingene utføres før kallet tolkes.
+        Owner::Action => true,
         // --- 3d ---
-        && !crate::space::claims(state, name, args)
+        Owner::Space => crate::space::claims(state, name, args),
+        // --- probability ---
+        Owner::Distribution => distributions::claims(state, name, args),
+        // --- lists ---
+        Owner::Vector => vectors::is_call(state, name, args),
+        // `Median` av annet enn tre punkter er statistikk.
+        Owner::List => !crate::shapes::is_triangle_median(state, args),
+        // Står etter konstruksjonen og spørres derfor aldri.
+        Owner::Cas
+        | Owner::Construction
+        | Owner::Surface
+        | Owner::Curve
+        | Owner::NumericOde
+        | Owner::Text
+        | Owner::Measure
+        | Owner::Series
+        | Owner::Regression
+        | Owner::Sheet => false,
+    }
 }
 
 /// Kan kallet også leses som et vanlig uttrykk (en målefunksjon eller en CAS-kommando)?
@@ -719,8 +669,8 @@ pub(crate) fn nested(
             _ => a,
         })
         .collect();
-    let spec = SPECS.iter().find(|s| s.tag == tag).ok_or_else(several)?;
-    Ok((definition, Expr::call(spec.names[0], encoded)))
+    let spec = spec_tagged(tag).ok_or_else(several)?;
+    Ok((definition, Expr::call(spec.row.name(), encoded)))
 }
 
 fn nested_definitions(
@@ -746,7 +696,7 @@ fn graph_search(
     args: &[Expr],
     written: &mut BTreeMap<String, Expr>,
 ) -> Option<Result<Vec<Definition>, GeoError>> {
-    let intersection = matches!(name, "Skjæring" | "Intersect") && args.len() == 2;
+    let intersection = intersects(name) && args.len() == 2;
     let simple = args.iter().all(|a| matches!(a, Expr::Symbol(_)));
     // Nullpunkter og ekstremalpunkter av et skrevet uttrykk hører til CAS.
     if !simple && !intersection {
@@ -800,7 +750,7 @@ fn numbered_search(
     let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
     // Med skrevne uttrykk hører bare skjæringer til geometrien.
     let simple = rest.iter().all(|a| matches!(a, Expr::Symbol(_)));
-    if !simple && !(matches!(name, "Skjæring" | "Intersect") && rest.len() == 2) {
+    if !simple && !(intersects(name) && rest.len() == 2) {
         return None;
     }
     let (kind, ids) = graph_arguments(scratch, name, rest, written)?;
@@ -865,12 +815,10 @@ pub(crate) fn graph_command(
     name: &str,
     args: &[Expr],
 ) -> Option<(Kind, Vec<ObjectId>)> {
-    let kind = match name {
-        "Skjæring" | "Intersect" | "GrafSkjæring" | "GraphIntersect" if args.len() == 2 => {
-            Kind::Intersections
-        }
-        "Nullpunkt" | "Root" if args.len() == 1 => Kind::Roots,
-        "Ekstremalpunkt" | "Extremum" if args.len() == 1 => Kind::Extrema,
+    let kind = match tag_of(name)? {
+        "Intersection" | "GraphIntersection" if args.len() == 2 => Kind::Intersections,
+        "Root" if args.len() == 1 => Kind::Roots,
+        "Extremum" if args.len() == 1 => Kind::Extrema,
         _ => return None,
     };
     let ids = args
@@ -883,6 +831,17 @@ pub(crate) fn graph_command(
     let objects: Vec<_> = ids.iter().filter_map(|id| state.get(*id).ok()).collect();
     let sampled = objects.iter().any(|o| o.kind.may_be_graph());
     (sampled && objects.iter().any(|o| graph::is_graph(o))).then_some((kind, ids))
+}
+
+/// Er det en skjæringskommando? `GrafSkjæring` er formen skjæringer med grafer vises og lagres
+/// med, så den tar de samme skrevne argumentene som `Skjæring`.
+fn intersects(name: &str) -> bool {
+    matches!(tag_of(name), Some("Intersection" | "GraphIntersection"))
+}
+
+/// Varianten kommandonavnet først og fremst står for.
+fn tag_of(name: &str) -> Option<&'static str> {
+    specs_named(name).next().map(|s| s.tag)
 }
 
 /// Det en grafkommando uten intervall skal finne.

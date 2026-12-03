@@ -18,7 +18,7 @@ use skolecas_geo::{
     Click, Construction, Definition, GeoObject, GeoValue, ObjectId, ObjectKind as Kind, Point2,
     SpaceValue, ToolSession,
 };
-use skolecas_num::{Kind as Extremum, extrema, roots_checked};
+use skolecas_num::{Kind as Extremum, extrema_checked, roots_checked};
 
 use skolecas_expr::format::{Precision, number_text};
 
@@ -176,9 +176,18 @@ fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Lang) -> S
             lang.pick("nullpunkter i utsnittet", "nullpunkt i utsnittet", "zeros in view")
         ));
     }
-    let turning = extrema(expr, variable, &env, from, to);
-    if turning.len() <= FEATURES {
-        for (x, y, kind) in turning {
+    let turning = extrema_checked(expr, variable, &env, from, to);
+    if !turning.complete {
+        out.push_str(&format!(
+            "; {}",
+            lang.pick(
+                "mange topp- og bunnpunkter i utsnittet",
+                "mange topp- og botnpunkt i utsnittet",
+                "many turning points in view"
+            )
+        ));
+    } else if turning.points.len() <= FEATURES {
+        for (x, y, kind) in turning.points {
             let word = match kind {
                 Extremum::Max => lang.pick("toppunkt", "toppunkt", "maximum"),
                 _ => lang.pick("bunnpunkt", "botnpunkt", "minimum"),
@@ -596,6 +605,11 @@ struct Pick {
     tool: String,
     id: u64,
     viewport: Viewport,
+}
+
+/// Er kommandoen en av modulens?
+pub(crate) fn handles(command: &str) -> bool {
+    command.starts_with("a11y_")
 }
 
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {

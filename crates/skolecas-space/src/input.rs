@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use skolecas_expr::commands::{self, Owner};
 use skolecas_expr::{BinaryOp, Env, EvalError, Expr, UnaryOp, eval_f64, is_builtin_function};
 
 use crate::env::Bound;
@@ -262,7 +263,15 @@ fn classify_tuple(items: &[Expr], env: &dyn Env) -> Option<Kind3> {
 }
 
 fn is_command(name: &str) -> bool {
-    matches!(name, "Curve" | "Kurve" | "Surface" | "Flate")
+    is_curve(name) || is_surface(name)
+}
+
+fn is_curve(name: &str) -> bool {
+    commands::find(Owner::Curve, name).is_some()
+}
+
+fn is_surface(name: &str) -> bool {
+    commands::find(Owner::Surface, name).is_some()
 }
 
 fn classify_command(name: &str, args: &[Expr], env: &dyn Env) -> Option<Kind3> {
@@ -273,8 +282,8 @@ fn classify_command(name: &str, args: &[Expr], env: &dyn Env) -> Option<Kind3> {
     let checked = |components: &[Expr; 3], names: &[&str]| {
         components.iter().all(|c| unknown_symbols(c, env, names).is_empty())
     };
-    match (name, args) {
-        ("Curve" | "Kurve", [value, t, a, b]) => {
+    match args {
+        [value, t, a, b] if is_curve(name) => {
             let (components, param) = (triple(value)?, symbol(t)?);
             checked(&components, &[&param]).then(|| Kind3::ParametricCurve {
                 components,
@@ -282,7 +291,7 @@ fn classify_command(name: &str, args: &[Expr], env: &dyn Env) -> Option<Kind3> {
                 range: Some([a.clone(), b.clone()]),
             })
         }
-        ("Surface" | "Flate", [value, u, a, b, v, c, d]) => {
+        [value, u, a, b, v, c, d] if is_surface(name) => {
             let (components, u, v) = (triple(value)?, symbol(u)?, symbol(v)?);
             (u != v && checked(&components, &[&u, &v])).then(|| Kind3::ParametricSurface {
                 components,

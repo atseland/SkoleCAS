@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use crate::builtins::{self, Keyword};
+use crate::commands;
 use crate::{Constant, Number, ParseError, Span};
 
 /// Navn som allerede er definert, og som derfor leses som hele ord.
@@ -482,7 +483,7 @@ impl Lexer<'_> {
     fn is_command_call(&self, w: &Word) -> bool {
         w.sub.is_none()
             && w.primes == 0
-            && builtins::COMMAND_WORDS.contains(&w.base.as_str())
+            && commands::is_lowercase_command_word(&w.base)
             && self.src[w.end..].trim_start().starts_with('(')
     }
 

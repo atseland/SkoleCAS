@@ -3,28 +3,48 @@
 use std::sync::{Arc, LazyLock};
 
 use skolecas_expr::ParseContext;
+use skolecas_expr::commands::{self, Owner};
 
-/// Alle kommando- og målefunksjonsnavn geometrien tolker: konstruksjonskommandoene (i planet og
-/// rommet), kurver og tekster, målefunksjoner og summer/følger. CAS-kommandoene og fordelingene
+/// Delene av kommandoregisteret geometrien tolker: konstruksjonskommandoene (i planet og
+/// rommet), kurver og tekster, målefunksjoner og summer/følger, lister, vektorer, regresjon og
+/// handlinger.
+const GEOMETRY: [Owner; 12] = [
+    Owner::Construction,
+    Owner::Space,
+    Owner::Surface,
+    Owner::Curve,
+    Owner::NumericOde,
+    Owner::Text,
+    Owner::Measure,
+    Owner::Series,
+    Owner::List,
+    Owner::Vector,
+    Owner::Regression,
+    Owner::Action,
+];
+
+/// Alle kommando- og målefunksjonsnavn geometrien tolker. CAS-kommandoene og fordelingene
 /// listes av henholdsvis `skolecas_cas` og `skolecas_num`.
 pub fn engine_command_names() -> impl Iterator<Item = &'static str> {
-    crate::command::command_names()
-        .chain(crate::expression::CURVE)
-        // --- ode ---
-        .chain(crate::ode::names())
-        .chain(crate::expression::TEXT)
-        .chain(crate::expression::hook_names())
-        .chain(crate::symbolic::series_names())
-        // --- lists ---
-        .chain(list_names())
-        // --- dynamics ---
-        .chain(crate::actions::names())
+    GEOMETRY.into_iter().flat_map(commands::names)
 }
 
-// --- lists ---
-/// Liste-, vektor- og regresjonskommandoene.
-pub(crate) fn list_names() -> impl Iterator<Item = &'static str> {
-    crate::lists::names().chain(crate::vectors::names()).chain(crate::fit::names())
+/// Navnene en parserkontekst skal kjenne som funksjoner. Liste-, vektor- og regresjonskommandoene
+/// og summene kjennes som kommandoer.
+pub(crate) fn function_names() -> impl Iterator<Item = &'static str> {
+    [
+        Owner::Construction,
+        Owner::Space,
+        Owner::Surface,
+        Owner::Curve,
+        Owner::NumericOde,
+        Owner::Text,
+        Owner::Measure,
+        Owner::Action,
+        Owner::Distribution,
+    ]
+    .into_iter()
+    .flat_map(commands::names)
 }
 
 // --- kommandonavn ---

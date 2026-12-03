@@ -10,6 +10,7 @@
 use std::collections::BTreeSet;
 
 use skolecas_cas as cas;
+use skolecas_expr::commands::{self, Op as Command, Owner, SeriesOp};
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64};
 use skolecas_num as num;
 
@@ -23,82 +24,15 @@ const MAX_ITEMS: usize = 10_000;
 /// Dypeste kjede av lister som viser til hverandre.
 const MAX_DEPTH: u32 = 32;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Op {
-    Element,
-    Sort,
-    Reverse,
-    Unique,
-    Filter,
-    Take,
-    Join,
-    Points,
-    // Oppsummeringer: ett tall (eller ett ledd) av en hel liste.
-    Count,
-    Sum,
-    Product,
-    Min,
-    Max,
-    Mean,
-    Median,
-    Deviation,
-    DeviationP,
-    Variance,
-    VarianceP,
+pub(crate) use skolecas_expr::commands::ListOp as Op;
+
+trait Summary {
+    /// Gir operasjonen ett tall (eller ett ledd) av en hel liste?
+    fn summarizes(self) -> bool;
 }
 
-const NAMES: &[(&str, Op)] = &[
-    ("Element", Op::Element),
-    ("Sorter", Op::Sort),
-    ("Sort", Op::Sort),
-    ("Snu", Op::Reverse),
-    ("Reverse", Op::Reverse),
-    ("Unik", Op::Unique),
-    ("Unique", Op::Unique),
-    ("Filtrer", Op::Filter),
-    ("Filter", Op::Filter),
-    ("Del", Op::Take),
-    ("Take", Op::Take),
-    ("Kombiner", Op::Join),
-    ("Join", Op::Join),
-    ("Punkter", Op::Points),
-    ("Points", Op::Points),
-    ("Lengde", Op::Count),
-    ("Length", Op::Count),
-    ("Sum", Op::Sum),
-    ("sum", Op::Sum),
-    ("Summer", Op::Sum),
-    ("Produkt", Op::Product),
-    ("Product", Op::Product),
-    ("product", Op::Product),
-    ("Min", Op::Min),
-    ("min", Op::Min),
-    ("Maks", Op::Max),
-    ("Max", Op::Max),
-    ("max", Op::Max),
-    ("Snitt", Op::Mean),
-    ("Mean", Op::Mean),
-    ("Gjennomsnitt", Op::Mean),
-    ("Average", Op::Mean),
-    ("Median", Op::Median),
-    ("Standardavvik", Op::Deviation),
-    ("Stdev", Op::Deviation),
-    ("Stdav", Op::Deviation),
-    ("StandardavvikP", Op::DeviationP),
-    ("Stdevp", Op::DeviationP),
-    ("Stdavp", Op::DeviationP),
-    ("Varians", Op::Variance),
-    ("Variance", Op::Variance),
-    ("VariansP", Op::VarianceP),
-    ("Variancep", Op::VarianceP),
-];
-
-pub(crate) fn names() -> impl Iterator<Item = &'static str> {
-    NAMES.iter().map(|(n, _)| *n)
-}
-
-impl Op {
-    pub fn summarizes(self) -> bool {
+impl Summary for Op {
+    fn summarizes(self) -> bool {
         !matches!(
             self,
             Op::Element
@@ -111,24 +45,30 @@ impl Op {
                 | Op::Points
         )
     }
+}
 
-    fn accepts(self, count: usize) -> bool {
-        match self {
-            Op::Element | Op::Points => count == 2,
-            Op::Filter | Op::Take => (2..=3).contains(&count),
-            Op::Join => count >= 2,
-            _ => count == 1,
-        }
+/// Listekommandoen med dette navnet.
+fn named(name: &str) -> Option<Op> {
+    match commands::find(Owner::List, name)?.op {
+        Command::List(op) => Some(op),
+        _ => None,
     }
 }
 
-fn named(name: &str) -> Option<Op> {
-    NAMES.iter().find(|(n, _)| *n == name).map(|(_, op)| *op)
+/// Listekommandoen med dette navnet som tar så mange argumenter.
+fn taking(name: &str, count: usize) -> Option<Op> {
+    let row = commands::find(Owner::List, name)?;
+    match row.op {
+        Command::List(op) if row.arity.accepts(count) => Some(op),
+        _ => None,
+    }
 }
 
 /// Følgen `Følge(uttrykk, k, a, b[, steg])`.
 fn is_sequence(name: &str, args: &[Expr]) -> bool {
-    matches!(name, "Følge" | "Sequence") && (4..=5).contains(&args.len())
+    commands::find(Owner::Series, name).is_some_and(|row| {
+        row.op == Command::Series(SeriesOp::Sequence) && row.arity.accepts(args.len())
+    })
 }
 
 /// Er uttrykket en liste, ut fra oppbygningen og hva navnene står for?
@@ -151,9 +91,7 @@ pub(crate) fn looks_like_list(expr: &Expr) -> bool {
         Expr::List(_) => true,
         Expr::Call { name, args } => {
             is_sequence(name, args)
-                || named(name).is_some_and(|op| {
-                    op.accepts(args.len()) && !op.summarizes() && op != Op::Element
-                })
+                || taking(name, args.len()).is_some_and(|op| !op.summarizes() && op != Op::Element)
         }
         _ => false,
     }
@@ -162,7 +100,7 @@ pub(crate) fn looks_like_list(expr: &Expr) -> bool {
 /// Er dette et kall av en listekommando? Et objekt brukeren har gitt samme navn går foran, og
 /// navn som også betyr noe annet (`Lengde`, `Sum`, `max`) er listekommandoer bare på en liste.
 pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<Op> {
-    let op = named(name).filter(|op| op.accepts(args.len()))?;
+    let op = taking(name, args.len())?;
     if lookup.defines(name) || (op.summarizes() && !is_list(&args[0], lookup)) {
         return None;
     }
@@ -299,8 +237,8 @@ fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, S
         Expr::Symbol(name) => of(&source.list(name)?)?,
         Expr::Call { name, args } if is_sequence(name, args) => sequence(source, args)?,
         Expr::Call { name, args } => {
-            let op = named(name)
-                .filter(|op| op.accepts(args.len()) && !op.summarizes())
+            let op = taking(name, args.len())
+                .filter(|op| !op.summarizes())
                 .ok_or_else(|| format!("«{name}» gir ikke en liste."))?;
             match op {
                 Op::Element => of(&element(source, args, depth)?)?,
@@ -871,7 +809,7 @@ pub(crate) fn uses_x(expr: &Expr) -> bool {
 /// liste skal stå.
 pub(crate) fn never_sliders(expr: &Expr, out: &mut BTreeSet<String>) {
     if let Expr::Call { name, args } = expr
-        && let Some(op) = named(name).filter(|op| op.accepts(args.len()))
+        && let Some(op) = taking(name, args.len())
     {
         let lists = match op {
             Op::Join | Op::Points => args.len(),

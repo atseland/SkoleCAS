@@ -33,6 +33,11 @@ impl Session {
     }
 }
 
+/// Er kommandoen en av modulens?
+pub(crate) fn handles(command: &str) -> bool {
+    command == "vector_form"
+}
+
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
     match command {
         "vector_form" => {

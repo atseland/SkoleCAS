@@ -10,6 +10,7 @@ use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::geom::{self, Affine, Linear, Point2};
 use crate::graph;
+use crate::polynomial;
 // --- lists ---
 use crate::{lists, vectors};
 // --- /lists ---
@@ -566,8 +567,8 @@ fn unbounded(l: Linear) -> Linear {
 
 /// Linjen `lhs = rhs`, eller `None` når den degenererer (`0x = 1`).
 fn equation_line(lhs: &Expr, rhs: &Expr, env: &GeoEnv<'_>) -> Option<Line> {
-    let l = expression::linear_coefficients(lhs, env)?;
-    let r = expression::linear_coefficients(rhs, env)?;
+    let l = polynomial::linear(lhs, env)?;
+    let r = polynomial::linear(rhs, env)?;
     let mut k = [l[0] - r[0], l[1] - r[1], l[2] - r[2]];
     // Retningen peker mot høyre, og oppover for loddrette linjer.
     if k[1] < 0.0 || (k[1] == 0.0 && k[0] > 0.0) {

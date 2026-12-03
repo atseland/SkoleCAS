@@ -10,6 +10,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
+use skolecas_expr::commands::{self, MeasureOp, Op, Owner};
 use skolecas_expr::{BinaryOp, Expr, UnaryOp, eval_f64};
 
 use crate::construction::State;
@@ -17,29 +18,20 @@ use crate::expression::{self, Checked, GeoEnv};
 use crate::symbolic::StateLookup;
 use crate::{GeoError, GeoValue, ObjectKind, Point2, lists};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Function {
-    Projection,
-    Unit,
-    /// `Vektor(P)`: stedsvektoren til et punkt.
-    Position,
-}
-
-const FUNCTIONS: &[(&str, Function, usize)] = &[
-    ("Projeksjon", Function::Projection, 2),
-    ("Projection", Function::Projection, 2),
-    ("Enhetsvektor", Function::Unit, 1),
-    ("UnitVector", Function::Unit, 1),
-    ("Vektor", Function::Position, 1),
-    ("Vector", Function::Position, 1),
-];
-
-pub(crate) fn names() -> impl Iterator<Item = &'static str> {
-    FUNCTIONS.iter().map(|(n, ..)| *n)
-}
+use skolecas_expr::commands::VectorOp as Function;
 
 fn function(name: &str, count: usize) -> Option<Function> {
-    FUNCTIONS.iter().find(|(n, _, arity)| *n == name && *arity == count).map(|(_, f, _)| *f)
+    let row = commands::find(Owner::Vector, name)?;
+    match row.op {
+        Op::Vector(function) if row.arity.accepts(count) => Some(function),
+        _ => None,
+    }
+}
+
+/// Navnet på en vektorfunksjon som gir en vektor ut fra vektorer: `Projeksjon`, `Enhetsvektor`.
+pub(crate) fn gives_vector(name: &str) -> bool {
+    commands::find(Owner::Vector, name)
+        .is_some_and(|row| matches!(row.op, Op::Vector(Function::Projection | Function::Unit)))
 }
 
 /// Er dette et kall av en vektorfunksjon i planet? Et objekt med samme navn går foran, og
@@ -52,7 +44,7 @@ pub(crate) fn is_call(state: &State, name: &str, args: &[Expr]) -> bool {
 
 /// `Vektor(A, B)` skrevet inne i et regnestykke.
 fn is_between(state: &State, name: &str, args: &[Expr]) -> bool {
-    matches!(name, "Vektor" | "Vector")
+    commands::named(name).any(|c| c.op == Op::Vector(Function::Position))
         && args.len() == 2
         && !crate::space::claims(state, name, args)
         && args.iter().all(|a| pairish(state, a))
@@ -361,8 +353,9 @@ pub(crate) fn literal(name: &str, args: &[Expr]) -> Option<Expr> {
         Expr::Tuple(v) if v.len() == 2 => Some((v[0].clone(), v[1].clone())),
         _ => None,
     };
-    match (name, args) {
-        ("Skalarprodukt" | "ScalarProduct", [a, b]) => {
+    let dot_product = commands::named(name).any(|c| c.op == Op::Measure(MeasureOp::Dot));
+    match args {
+        [a, b] if dot_product => {
             let ((a, b), (c, d)) = (pair(a)?, pair(b)?);
             Some(dot(&a, &b, &c, &d))
         }

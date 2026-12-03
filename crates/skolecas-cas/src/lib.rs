@@ -47,7 +47,7 @@ mod verify;
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
 
 pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
-pub use command::{Mode, eval_command, is_command};
+pub use command::{Mode, command_op, eval_command, is_command};
 // --- help ---
 pub use command::command_names;
 // --- /help ---

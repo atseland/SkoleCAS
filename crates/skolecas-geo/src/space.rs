@@ -18,22 +18,20 @@ mod value;
 
 use std::collections::BTreeSet;
 
+use skolecas_expr::commands::{self, Owner};
 use skolecas_expr::{Env, Expr, eval_f64};
 use skolecas_space::{Input3, Kind3, classify};
 
 use crate::construction::{State, literal, literal_value};
 use crate::expression::{self, Checked, GeoEnv};
+use crate::polynomial;
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
 
-pub(crate) use command::{command_names, is_command_name};
 // --- nested ---
 pub(crate) use measure::{accepts, apply, involves_space};
 pub(crate) use nested::{check as check_nested, value as nested_value};
 pub use tools::{SpaceClick, SpaceTool, SpaceToolSession};
 pub use value::{Solid, SpaceValue};
-
-/// Kommandonavnene for parameterflater.
-const SURFACE: [&str; 2] = ["Flate", "Surface"];
 
 /// Navnet og typen til alle 3D-typene.
 impl ObjectKind {
@@ -106,22 +104,20 @@ pub(crate) fn shaped(expr: &Expr) -> Option<Shaped<'_>> {
                 _ => None,
             }
         }
-        Expr::Call { name, args } if expression::CURVE.contains(&name.as_str()) => {
-            match args.as_slice() {
-                [value, t, a, b] => Some(Shaped::Curve {
-                    components: triple(value)?,
-                    param: symbol(t)?,
-                    range: Some([a, b]),
-                }),
-                [x, y, z, t, a, b] => Some(Shaped::Curve {
-                    components: [x, y, z],
-                    param: symbol(t)?,
-                    range: Some([a, b]),
-                }),
-                _ => None,
-            }
-        }
-        Expr::Call { name, args } if SURFACE.contains(&name.as_str()) => {
+        Expr::Call { name, args } if expression::is_curve(name) => match args.as_slice() {
+            [value, t, a, b] => Some(Shaped::Curve {
+                components: triple(value)?,
+                param: symbol(t)?,
+                range: Some([a, b]),
+            }),
+            [x, y, z, t, a, b] => Some(Shaped::Curve {
+                components: [x, y, z],
+                param: symbol(t)?,
+                range: Some([a, b]),
+            }),
+            _ => None,
+        },
+        Expr::Call { name, args } if commands::find(Owner::Surface, name).is_some() => {
             let (components, rest) = match args.as_slice() {
                 [value, rest @ ..] if rest.len() == 6 => (triple(value)?, rest),
                 [x, y, z, rest @ ..] if rest.len() == 6 => ([x, y, z], rest),
@@ -209,7 +205,11 @@ fn check_shaped(state: &State, expr: &Expr, shape: Shaped<'_>) -> Result<Checked
             let bound: Vec<String> = expression::COORDINATES.map(str::to_owned).to_vec();
             expression::walk(state, lhs, &bound, p)?;
             expression::walk(state, rhs, &bound, p)?;
-            if is_linear(lhs) && is_linear(rhs) { ObjectKind::Plane } else { ObjectKind::Surface }
+            if polynomial::is_linear(lhs, rhs, &polynomial::PLANE) {
+                ObjectKind::Plane
+            } else {
+                ObjectKind::Surface
+            }
         }
         Shaped::Curve { components, param, range } => {
             let bound = [param.to_owned()];
@@ -233,30 +233,6 @@ fn check_shaped(state: &State, expr: &Expr, shape: Shaped<'_>) -> Result<Checked
         }
     };
     Ok(Checked { kind, parents: parents.into_iter().collect() })
-}
-
-/// Er uttrykket av grad høyst én i `x`, `y` og `z`, så langt det kan ses av oppbygningen?
-fn is_linear(expr: &Expr) -> bool {
-    fn degree(expr: &Expr) -> Option<u32> {
-        use skolecas_expr::{BinaryOp, UnaryOp};
-        let constant = |e: &Expr| degree(e) == Some(0);
-        Some(match expr {
-            Expr::Number(_) | Expr::Constant(_) => 0,
-            Expr::Symbol(s) => u32::from(expression::COORDINATES.contains(&s.as_str())),
-            Expr::Unary { op: UnaryOp::Neg, expr } => degree(expr)?,
-            Expr::Unary { expr, .. } if constant(expr) => 0,
-            Expr::Binary { op, lhs, rhs } => match op {
-                BinaryOp::Add | BinaryOp::Sub => degree(lhs)?.max(degree(rhs)?),
-                BinaryOp::Mul => degree(lhs)?.saturating_add(degree(rhs)?),
-                BinaryOp::Div if constant(rhs) => degree(lhs)?,
-                BinaryOp::Pow if constant(lhs) && constant(rhs) => 0,
-                _ => return None,
-            },
-            Expr::Call { args, .. } if args.iter().all(constant) => 0,
-            _ => return None,
-        })
-    }
-    degree(expr).is_some_and(|d| d <= 1)
 }
 
 /// Verdien til et 3D-objekt med et uttrykk.

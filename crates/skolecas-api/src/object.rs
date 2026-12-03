@@ -231,6 +231,11 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     }
 }
 
+/// Svaret på et ja/nei-spørsmål med verdien `v`; NaN er ikke noe svar.
+fn truth(v: f64) -> Option<bool> {
+    (!v.is_nan()).then_some(v != 0.0)
+}
+
 /// Topp- eller bunnpunkt, for et punkt funnet som ekstremalpunkt på en graf: grafen ligger
 /// henholdsvis under og over punktet på begge sider.
 fn extremum(c: &Construction, object: &GeoObject) -> Option<Extremum> {
@@ -322,7 +327,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
     };
     // --- lists ---
     let boolean = match object.value {
-        GeoValue::Number(v) if object.is_predicate() => Some(v != 0.0),
+        GeoValue::Number(v) if object.is_predicate() => truth(v),
         _ => None,
     };
     let exact_value = exact_value.filter(|_| !object.is_predicate());
@@ -368,7 +373,20 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         trace: object.style.look.trace,
         // --- grafsøk ---
         searched: c.search_limit(object.id),
+        incomplete: object.search_incomplete(),
         // --- flyt ---
         no_values: crate::flow::no_values(c, object),
+    }
+}
+
+#[cfg(test)]
+mod truth_tests {
+    use super::truth;
+
+    #[test]
+    fn not_a_number_is_not_true() {
+        assert_eq!(truth(f64::NAN), None);
+        assert_eq!(truth(0.0), Some(false));
+        assert_eq!(truth(1.0), Some(true));
     }
 }

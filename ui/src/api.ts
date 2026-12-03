@@ -178,6 +178,8 @@ export interface ObjectDto {
   // --- grafsøk ---
   /** Punktet er funnet ved et numerisk søk i dette intervallet. */
   searched?: [number, number];
+  /** Det numeriske søket kunne ikke se alle løsningene. */
+  incomplete?: boolean;
   /** --- flyt --- Funksjonen har ingen verdier, og derfor ingen graf. */
   noValues?: boolean;
 }
@@ -250,6 +252,7 @@ export interface SuggestionResult {
   found: number;
   /** Intervallet det er søkt numerisk i, når det kan finnes flere løsninger utenfor. */
   searched: [number, number] | null;
+  incomplete?: boolean;
 }
 // --- /grafsøk ---
 

@@ -409,6 +409,11 @@ impl Session {
     }
 }
 
+/// Er kommandoen en av modulens?
+pub(crate) fn handles(command: &str) -> bool {
+    command.starts_with("conic_")
+}
+
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
     match command {
         "conic_form" => {

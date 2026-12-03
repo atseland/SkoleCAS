@@ -172,6 +172,8 @@
   "suggest.limited": "Searched numerically from x = {from} to x = {to}; there may be more points outside.",
   "suggest.noneLimited": "Found no points from x = {from} to x = {to} (numerical search). There may be points outside.",
   "search.limited": "Found by a numerical search from x = {from} to x = {to}; there may be more outside.",
+  "search.incomplete": "The function oscillates faster than the numerical search can resolve; points may be missing.",
+  "suggest.incomplete": "The function oscillates faster than the numerical search can resolve. The points found are shown, but some may be missing.",
   "value.length": "Length or radius",
   "value.angle": "Angle",
   "value.corners": "Number of vertices",

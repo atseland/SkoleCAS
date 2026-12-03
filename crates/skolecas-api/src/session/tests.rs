@@ -335,6 +335,16 @@ fn a_suggestion_finds_what_the_command_finds_and_tells_when_the_search_is_limite
 }
 
 #[test]
+fn a_search_that_cannot_see_everything_says_so() {
+    let mut s = Session::new();
+    ok(&mut s, "f(x) = sin(1/x)");
+    assert!(ok(&mut s, "A = Nullpunkt(f, 1, -1, 1)").incomplete);
+    let g = ok(&mut s, "g(x) = x^2 - 1");
+    assert!(!ok(&mut s, "B = Nullpunkt(g, 1, -2, 2)").incomplete);
+    assert!(!s.apply_suggestion(g.id, "roots").unwrap().incomplete);
+}
+
+#[test]
 fn functions_of_points_follow_dragging() {
     let mut s = Session::new();
     let a = ok(&mut s, "A = (2, 0)");

@@ -735,3 +735,35 @@ fn unsaved_work_is_recovered_after_a_crash() {
     assert!(Host::new(Some(data)).recoverable().is_none());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Teksten grensesnittet viser for et skjæringspunkt mellom skrevne grafer, kan skrives inn i et
+/// nytt dokument og redigeres inn igjen.
+#[test]
+fn the_shown_text_of_a_written_intersection_can_be_entered_again() {
+    let run = |host: &mut Host, command: &str, args: serde_json::Value| {
+        call(host, command, args).unwrap_or_else(|e| panic!("{command}: {e}"))
+    };
+    let enter = |host: &mut Host, text: &str| {
+        let reply = run(host, "eval_input", serde_json::json!({ "text": text }));
+        assert_eq!(reply["status"], "ok", "{text}: {reply}");
+        reply["object"].clone()
+    };
+    let mut first = Host::new(None);
+    enter(&mut first, "Skjæring(x^2, x + 2)");
+    let objects = run(&mut first, "objects", serde_json::json!({}));
+    let points = objects.as_array().expect("en liste");
+    assert_eq!(points.len(), 2, "{objects}");
+    for (number, point) in points.iter().enumerate() {
+        let shown = point["text"].as_str().expect("tekst");
+        assert!(shown.ends_with(&format!("GrafSkjæring(x^2, x + 2, {})", number + 1)), "{shown}");
+        let mut again = Host::new(None);
+        let typed = enter(&mut again, shown);
+        assert_eq!(typed["text"], point["text"]);
+        assert_eq!(typed["decimalValue"], point["decimalValue"], "{shown}");
+        let edit = serde_json::json!({ "id": typed["id"], "patch": { "text": shown } });
+        let edited = run(&mut again, "update_object", edit);
+        assert_eq!(edited["status"], "ok", "{shown}: {edited}");
+        assert_eq!(edited["object"]["text"], point["text"]);
+        assert_eq!(edited["object"]["decimalValue"], point["decimalValue"], "{shown}");
+    }
+}

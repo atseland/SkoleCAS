@@ -258,6 +258,9 @@ pub struct ObjectDto {
     /// Punktet er funnet ved et numerisk søk i dette intervallet; det kan finnes flere utenfor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searched: Option<(f64, f64)>,
+    /// Det numeriske søket bak punktet kunne ikke se alle løsningene, så det kan mangle noen.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub incomplete: bool,
     // --- flyt ---
     /// En funksjon det ikke ble funnet noen verdier for, så den har ingen graf.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -384,6 +387,9 @@ pub struct SuggestionResult {
     pub found: usize,
     /// Intervallet det er søkt numerisk i, når det kan finnes flere løsninger utenfor.
     pub searched: Option<(f64, f64)>,
+    /// Det numeriske søket kunne ikke se alle løsningene i intervallet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub incomplete: bool,
 }
 // --- /grafsøk ---
 

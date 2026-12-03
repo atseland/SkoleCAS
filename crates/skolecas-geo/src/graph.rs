@@ -1,10 +1,12 @@
 //! Grafer `y = f(x)`, kurver og områder: numerikken kommer fra `skolecas-num`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use skolecas_expr::{BinaryOp, BindVar, Env, Expr, eval_f64};
-use skolecas_num::{Viewport, extrema, implicit_curve, roots, sample_function, sample_parametric};
+use skolecas_num::{
+    Viewport, extrema_checked, implicit_curve, roots_checked, sample_function, sample_parametric,
+};
 
 use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
@@ -88,15 +90,40 @@ fn probe() -> Expr {
 }
 
 fn zeros(f: &dyn Fn(f64) -> f64, from: f64, to: f64) -> Vec<f64> {
-    roots(&probe(), "x", &Closure(f), from, to)
+    let found = roots_checked(&probe(), "x", &Closure(f), from, to);
+    if !found.complete {
+        note_incomplete();
+    }
+    found.points
 }
+
+// --- ufullstendige søk ---
+thread_local! {
+    /// Antall numeriske søk så langt som ikke kunne se alle løsningene.
+    static INCOMPLETE: Cell<u64> = const { Cell::new(0) };
+}
+
+fn note_incomplete() {
+    INCOMPLETE.set(INCOMPLETE.get().wrapping_add(1));
+}
+
+/// Kjør `run`, og si om et numerisk søk underveis meldte at det kan mangle løsninger. Kan nøstes.
+pub(crate) fn watching<T>(run: impl FnOnce() -> T) -> (T, bool) {
+    let before = INCOMPLETE.get();
+    let result = run();
+    (result, INCOMPLETE.get() != before)
+}
+// --- /ufullstendige søk ---
 
 /// Et søk på en graf: slaget, grafene og intervallet.
 type Search = (u8, ObjectId, Option<ObjectId>, u64, u64);
 
+/// Punktene et søk fant, og om det meldte at det kan mangle noen.
+type Answer = (Vec<Point2>, bool);
+
 thread_local! {
     /// Svarene i den omregningen som pågår, ellers `None`.
-    static FOUND: RefCell<Option<HashMap<Search, Vec<Point2>>>> = const { RefCell::new(None) };
+    static FOUND: RefCell<Option<HashMap<Search, Answer>>> = const { RefCell::new(None) };
 }
 
 /// Mens denne lever, deler punktene på samme graf søket: `Ekstremalpunkt(f)` lager ett punkt per
@@ -127,7 +154,7 @@ impl Drop for SharedSearches {
 
 // --- locus ---
 /// Mens denne lever, huskes ingen søk. Til kladder der samme objekt får nye verdier hele tiden.
-pub(crate) struct Unshared(Option<HashMap<Search, Vec<Point2>>>);
+pub(crate) struct Unshared(Option<HashMap<Search, Answer>>);
 
 impl Unshared {
     pub fn begin() -> Self {
@@ -143,14 +170,19 @@ impl Drop for Unshared {
 // --- /locus ---
 
 fn shared(search: Search, find: impl FnOnce() -> Vec<Point2>) -> Vec<Point2> {
-    if let Some(known) = FOUND.with_borrow(|f| f.as_ref().and_then(|f| f.get(&search).cloned())) {
-        return known;
+    if let Some((points, incomplete)) =
+        FOUND.with_borrow(|f| f.as_ref().and_then(|f| f.get(&search).cloned()))
+    {
+        if incomplete {
+            note_incomplete();
+        }
+        return points;
     }
     // Lånet slippes mens det søkes.
-    let points = find();
+    let (points, incomplete) = watching(find);
     FOUND.with_borrow_mut(|f| {
         if let Some(f) = f {
-            f.insert(search, points.clone());
+            f.insert(search, (points.clone(), incomplete));
         }
     });
     points
@@ -235,10 +267,11 @@ fn find_extrema(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> 
     let Some(g) = graph(state, id) else { return Vec::new() };
     let env = GeoEnv::new(state);
     let f = |x: f64| g.at(&env, x);
-    extrema(&probe(), "x", &Closure(&f), from, to)
-        .into_iter()
-        .map(|(x, y, _)| Point2::new(x, y))
-        .collect()
+    let found = extrema_checked(&probe(), "x", &Closure(&f), from, to);
+    if !found.complete {
+        note_incomplete();
+    }
+    found.points.into_iter().map(|(x, y, _)| Point2::new(x, y)).collect()
 }
 
 /// Skjæringen med y-aksen.

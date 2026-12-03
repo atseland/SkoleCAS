@@ -26,7 +26,8 @@ Kommandospråket er vårt eget (norsk + engelske aliaser), men skal være kjent 
 
 ```
 crates/
-  skolecas-expr     Lexer, parser, AST, pretty-print (tekst + LaTeX). Ingen avhengigheter til andre crates.
+  skolecas-expr     Lexer, parser, AST, pretty-print (tekst + LaTeX), kommandoregisteret.
+                    Ingen avhengigheter til andre crates.
   skolecas-cas      Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
                     expand, faktoriser, løs (polynom, lineære systemer, numerisk fallback),
                     derivere, integrere (grunnleggende), grenser, summer.
@@ -117,7 +118,10 @@ perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrundin
   angrehistorikk, én «ulagret»-teller.
 - UI-agenter sender **aldri** syntetisk input til brukerens skrivebord; verifisering skjer i
   headless nettleser mot ekte `Session` (testserver i repoet).
-- Tauri og e2e-testserveren deler én kommandotolk: `skolecas_api::rpc`. Nye kommandoer legges inn der.
+- Tauri og e2e-testserveren deler én kommandotolk: `skolecas_api::rpc`. Nye kommandoer legges inn der;
+  en modul med egne kommandoer har `handles` (hvilke) og `rpc` (utfør), og dispatcheren bare spør.
+  Der to deler et prefiks (utklipp og `sheet_`, flyt og `stats_`), står den med de navngitte
+  kommandoene først.
 - Filer skrives kun til en sti brukeren har valgt, eller til appens datamappe (autolagring, nylige filer).
 - `.skcas`-objekter spilles av i avhengighetsrekkefølge; `toolDefinition` holder variantnavn + argumenter.
 - E2E: `pnpm -C ui e2e` (headless Chromium mot ekte `Session` via `crates/skolecas-api/examples/e2e_server.rs`).
@@ -130,6 +134,35 @@ perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrundin
   i18n-JSON, `styles.css`) endres kun additivt og minimalt, i en blokk merket `// --- <funksjon> ---`
   (i18n: nøkler med prefiks `<funksjon>.`). Ingen omformatering eller omstrukturering av delte filer.
 - Hver agent legger til egne e2e-tester i `ui/e2e/<funksjon>.test.*`.
+
+## Kommandoregisteret
+
+`skolecas_expr::commands::COMMANDS` er den **eneste** tabellen over kommandonavn: operasjonen
+(`Op`, som også sier hvilken motor som eier den), skrivemåtene med språk, antall argumenter,
+parametertypene til konstruksjonsvariantene og signaturene CAS viser ved feil bruk. Den ligger i
+expr fordi leksikalanalysen er den laveste som trenger den.
+
+- Leksikalanalysen, CAS, geometrien (plan, rom, lister, vektorer, regresjon, handlinger med mer),
+  fordelingene i num, regnearket og opplesningen slår opp der. En motor kobler `Op` til sin egen
+  utregning med en uttømmende `match`.
+- Deler flere eiere et navn (`Normal`, `Vektor`, `Median` …), sier `PRECEDENCE` hvilke som spørres
+  før konstruksjonen; hver svarer ut fra argumentene (`skolecas_geo::command::takes`). Rekkefølgen
+  i typesjekken og utregningen av vanlige uttrykk (`expression::check` med flere) står fortsatt i
+  koden der.
+- Foran `(` leses et kommandonavn uten forskjell på store og små bokstaver og får den
+  registrerte skrivemåten (`ParseContext::define_command`); finnes flere, vinner den første med stor
+  forbokstav, så rekkefølgen i tabellen teller. Geometrien og fordelingene slår deretter opp
+  nøyaktig, CAS og regnearket uten forskjell.
+- Hjelpetekstene (`skolecas-api/src/commands_help/registry.rs`) skriver navnene selv; testene der
+  holder navn, signaturer og antall argumenter i takt med tabellen.
+- `skolecas-expr/tests/single_source.rs` feiler hvis en kildefil skriver et norsk eller felles kommandonavn som
+  egen streng. Unntakene (ord brukt i en annen betydning) står i testen.
+
+Ny kommando: en rad i `COMMANDS` (og en variant i operasjonen), grenen i motoren, og en oppføring
+med hjelpetekst i registeret.
+
+Andre ting geometrien har ett sted: polynomgrad og koeffisienter (`polynomial.rs`), gjennomgangene
+av avhengighetsgrafen (`dependencies.rs`) og valgene til klikkverktøyene (`picks.rs`).
 
 ## Navngitte likninger og skrevne argumenter (inntastingsspråket i planet)
 
@@ -282,6 +315,9 @@ så lagring, angring og navnebytte følger med.
   tallinja** (`skolecas_geo::search`): polynomer løses direkte, ellers spørres den symbolske motoren.
   Kan ingen av dem stå for alle løsningene (uendelig mange, uløst), søkes det numerisk i
   `[-20, 20]`, og punktene merkes (`ObjectDto::searched`).
+- Kan det numeriske søket ikke se alt (funksjonen svinger tettere enn det kan følge), sier det fra:
+  `roots_checked`/`extrema_checked` i num, `GeoObject::search_incomplete` og `incomplete` i
+  DTO-ene.
 - Et slikt punkt lagres uten intervall (`Nullpunkt(f, 2)`). Eldre filer lagrer intervallet
   (`Nullpunkt(f, 1, -20, 20)`); det filtrerer fortsatt, så numrene deres betyr det samme.
 

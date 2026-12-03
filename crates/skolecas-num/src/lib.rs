@@ -29,7 +29,9 @@ pub use regression::{
     r_squared,
 };
 pub use sample::{Polyline, sample_function, sample_parametric, sample_polar};
-pub use solve::{Kind, Roots, derivative, extrema, intersections, roots, roots_checked};
+pub use solve::{
+    Extrema, Kind, Roots, derivative, extrema, extrema_checked, intersections, roots, roots_checked,
+};
 pub use special::{erf, erfc};
 pub use stats::{
     Bin, Frequency, Quartiles, frequency_table, histogram, histogram_equal_width, mean, median,
