@@ -74,6 +74,8 @@ Merk:
 * Bokstaver i likningen forutsettes å gi det generiske tilfellet (`y' = k y (1 - y/M)` forutsetter
   `k ≠ 0` og `M ≠ 0`).
 * Uten `x` eller `t` i likningen er variabelen `x`; skriv `dN/dt` eller `N'(t)` for en annen.
+* Tolken leser `dy/dx` (to forskjellige enkeltbokstaver) som `y'(x)` overalt, med mindre `d`,
+  `dy` eller `dx` er definerte navn. `dv/dt` er altså en derivert, ikke en brøk av produkter.
 * I algebrafeltet er en løsning uten frie konstanter en funksjon som tegnes; en generell løsning
   vises som en liste og tegnes ikke.
 

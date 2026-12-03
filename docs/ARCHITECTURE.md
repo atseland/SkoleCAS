@@ -187,5 +187,8 @@ så lagring, angring og navnebytte følger med.
   i `skolecas_num::ode`, og tegningen går gjennom den vanlige samplingen (polylinjer).
 - Matriser har typen `ObjectKind::Matrix`; verdien regnes eksakt av den symbolske motoren
   (`skolecas_geo::matrices` avgjør typen).
+- Tolken leser alltid `dy/dx` og `d^2y/dx^2` som `y'(x)` og `y''(x)` (med mindre `d`, `dy` eller `dx`
+  er definert), og i uttrykk med `y'` er `y(0)` etter et komma en betingelse, mens `y (1 - y)` er et
+  produkt.
 - `ParseContext::read_numbered_names_as_factors` (satt av konstruksjonen) gjør `K0 (…)` til et
   produkt når `K0` ikke er en funksjon.
