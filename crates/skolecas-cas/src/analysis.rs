@@ -1,5 +1,6 @@
 //! Funksjonsdrøfting: nullpunkter, ekstremalpunkter, vendepunkter og tangenter.
 
+use num_traits::Signed;
 use skolecas_expr::Expr;
 
 use crate::calculus;
@@ -19,6 +20,8 @@ fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>>
             let mut conditions = Vec::new();
             constraint::as_written(&convert::to_expr(f)?, var, &mut conditions);
             let mut found = numeric::all_roots_in(&|x| fun.at(x), a, b)?;
+            let at = |x| fun.at(x);
+            solve::add_factor_roots(&mut found, f, &at, &conditions, var, (a, b))?;
             solve::add_edge_roots(&mut found, &|x| fun.at(x), &conditions, var, (a, b));
             found.into_iter().filter_map(Root::approximate).collect()
         }
@@ -82,9 +85,7 @@ fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec
         // abs(u) og u^(2/3) er null akkurat der u er det.
         let g = match &g {
             Node::Func(n, a) if n == "abs" && a.len() == 1 => a[0].clone(),
-            Node::Pow(b, e) if e.as_num().is_some_and(num_traits::Signed::is_positive) => {
-                (**b).clone()
-            }
+            Node::Pow(b, e) if e.as_num().is_some_and(Signed::is_positive) => (**b).clone(),
             _ => g,
         };
         // Eksakte nullpunkter hvis de finnes; ellers numerisk i intervallet.
@@ -100,17 +101,25 @@ fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec
             if range.is_some_and(|(a, b)| at < a || at > b) {
                 continue;
             }
-            let h = 1e-9 * at.abs().max(1.0);
-            let y = fun.at(at);
-            let continuous = y.is_finite()
-                && (fun.at(at - h) - y).abs() < 1e-2
-                && (fun.at(at + h) - y).abs() < 1e-2;
-            if continuous {
+            if continuous(&fun, at) {
                 out.push(r);
             }
         }
     }
     Ok(out)
+}
+
+/// Går `f` mot `f(at)` fra begge sider? Ved en bratt spiss (`|x|^(1/6)`) er avstanden ennå stor
+/// tett ved, men den krymper; ved et sprang står den stille.
+fn continuous(f: &Fun, at: f64) -> bool {
+    let size = at.abs().max(1.0);
+    let y = f.at(at);
+    y.is_finite()
+        && [-1.0, 1.0].iter().all(|side| {
+            let gap = |h: f64| (f.at(at + side * h * size) - y).abs();
+            let near = gap(1e-9);
+            near < 1e-2 || gap(1e-13) < 0.5 * near
+        })
 }
 
 fn absolute_arguments(f: &Node, out: &mut Vec<Node>) {

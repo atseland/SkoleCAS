@@ -10,6 +10,7 @@ use crate::calculus;
 use crate::constraint::{self, Constraint};
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
+use crate::funcs;
 use crate::node::{self, Cn, Node};
 use crate::placeholder::SHIFTED;
 use crate::simplify::{self, simplify};
@@ -17,12 +18,6 @@ use crate::solve;
 
 /// Høyeste orden.
 const MAX_ORDER: u32 = 20;
-/// Funksjoner med sprang, eller som ikke er definert for reelle tall.
-const NOT_SMOOTH: [&str; 14] = [
-    "floor", "ceil", "round", "sign", "mod", "If", "min", "max", "gcd", "lcm", "nCr", "nPr",
-    "binom", "atan2",
-];
-
 fn at(n: &Node, var: &str, a: &Node) -> Result<Node> {
     let v = simplify(&n.subs(var, a))?;
     if v == Node::Undefined || solve::is_unreal(&v) {
@@ -40,7 +35,7 @@ fn smooth(e: &Expr, var: &str, a: &Node) -> Result<()> {
     if let Expr::Call { name, args } = e
         && e.free_symbols().contains(var)
     {
-        if NOT_SMOOTH.contains(&name.as_str()) || name == "factorial" {
+        if funcs::never_smooth(name) {
             return unsupported(format!("Taylorpolynom støttes ikke for «{name}»."));
         }
         if name == "abs"

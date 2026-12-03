@@ -8,7 +8,7 @@ use num_traits::{Signed, ToPrimitive, Zero};
 
 use crate::arith;
 use crate::calculus::{self, differentiate};
-use crate::constraint::Constraint;
+use crate::constraint::{self, Constraint};
 use crate::error::{CasError, Result, unsupported};
 use crate::mpoly;
 use crate::node::{self, Node, func1};
@@ -639,26 +639,6 @@ fn logarithmic_endpoint(primitive: &Node, x: &str, end: &Node) -> Option<Node> {
     Some(node::add(values))
 }
 
-/// Er integranden udefinert i en del av `(low, high)`? Da finnes ikke integralet, selv om en
-/// antiderivert kan regnes ut i endepunktene.
-fn outside_domain(conditions: &[Constraint], x: &str, low: f64, high: f64) -> bool {
-    let (low, high) = (low.max(-1e6), high.min(1e6));
-    conditions.iter().any(|c| {
-        if matches!(c, Constraint::NonZero(_)) {
-            return false;
-        }
-        let Ok(fun) = Fun::new(c.argument(), x) else { return false };
-        let mut cuts = vec![low, high];
-        cuts.extend((1..200).map(|i| low + (high - low) * f64::from(i) / 200.0));
-        cuts.extend(numeric::roots_in(&|t| fun.at(t), low, high));
-        cuts.sort_by(f64::total_cmp);
-        cuts.windows(2).filter(|w| w[1] - w[0] > 1e-9 * w[1].abs().max(1.0)).any(|w| {
-            let v = fun.at(0.5 * (w[0] + w[1]));
-            v.is_nan() || v < -1e-9
-        })
-    })
-}
-
 /// Har integranden knekkpunkter eller sprang, så den kan være null på hele delintervaller?
 fn piecewise(f: &Node) -> bool {
     numeric::has_steps(f)
@@ -709,8 +689,10 @@ pub(crate) fn definite(
         return Err(CasError::DivergentIntegral);
     }
     if let (Some(low), Some(high)) = (low, high)
-        && outside_domain(conditions, x, low.min(high), low.max(high))
+        && constraint::broken_between(conditions, x, low.min(high), low.max(high))
     {
+        // Integranden er udefinert i en del av intervallet. Da finnes ikke integralet, selv om
+        // en antiderivert kan regnes ut i endepunktene.
         return Err(CasError::Undefined);
     }
     let found = OnceCell::new();
@@ -720,6 +702,10 @@ pub(crate) fn definite(
                 "Kan ikke regne ut det uegentlige integralet: fant ingen eksakt grense, og \
                  numerisk integrasjon støtter ikke uendelige grenser. Det kan godt konvergere.",
             );
+        }
+        // En integrand med meningsløse flyttallsverdier gir et meningsløst tall.
+        if numeric::lost_period(&f) {
+            return unsupported(numeric::LOST_PERIOD);
         }
         let fun = Fun::new(&f, x)?;
         let features = found.get_or_init(|| features(&f, x));
@@ -745,7 +731,9 @@ pub(crate) fn definite(
             })
         };
         let value = simplify(&node::sub(at(b)?, at(a)?)).ok()?;
-        if value.has_symbols() {
+        // En konstant integrand har en antiderivert uten sprang, så det eksakte svaret står seg
+        // selv om det ikke kan etterprøves i flyttall.
+        if value.has_symbols() || (!f.depends_on(x) && numeric::lost_period(&value)) {
             return Some(value);
         }
         let v = numeric::value(&value)?;
