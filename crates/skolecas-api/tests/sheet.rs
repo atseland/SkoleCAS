@@ -117,3 +117,14 @@ fn dragging_a_slider_stays_fast_with_many_formulas() {
     assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
     assert_eq!(s.sheet_copy("A2000", false).unwrap(), "1800");
 }
+
+#[test]
+fn long_object_names_work_in_formulas_after_reopening() {
+    let mut s = Session::new();
+    assert!(matches!(s.eval_input("fart := 3"), InputResult::Ok { .. }));
+    s.sheet_set("A1", "=fart*2").unwrap();
+    assert_eq!(rows(&s, "A1"), "6");
+    let mut loaded = Session::new();
+    loaded.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(rows(&loaded, "A1"), "6");
+}

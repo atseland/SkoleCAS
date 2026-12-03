@@ -142,3 +142,29 @@ fn saved_content_is_restored() {
     assert_eq!(loaded.column_widths().get(&1), Some(&150));
     assert!(!loaded.can_undo());
 }
+
+#[test]
+fn the_first_formulas_in_an_empty_sheet_know_the_object_names() {
+    let mut c = Construction::new();
+    input(&mut c, "fart := 3").unwrap();
+    input(&mut c, "P = (4, 1)").unwrap();
+    set(&mut c, "A1", "=fart*2").unwrap();
+    set(&mut c, "A2", "=x(P)").unwrap();
+    assert_eq!(cell(&c, "A1"), Value::Number(6.0));
+    assert_eq!(cell(&c, "A2"), Value::Number(4.0));
+
+    let records = c.export().unwrap();
+    let mut loaded = Construction::import(&records, Vec::new()).unwrap();
+    loaded.import_sheet(c.export_sheet(), Default::default()).unwrap();
+    assert_eq!(cell(&loaded, "A1"), Value::Number(6.0));
+    assert_eq!(cell(&loaded, "A2"), Value::Number(4.0));
+}
+
+#[test]
+fn formulas_in_a_document_without_objects_know_the_commands() {
+    let mut c = Construction::new();
+    set(&mut c, "A1", "=Normal(0, 1, 0)").unwrap();
+    set(&mut c, "A2", "=A1*2").unwrap();
+    let value = cell(&c, "A1");
+    assert!(matches!(value, Value::Number(v) if (v - 0.5).abs() < 1e-9), "{value:?}");
+}

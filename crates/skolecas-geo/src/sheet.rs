@@ -28,8 +28,8 @@ pub(crate) struct SheetData {
     sheet: Arc<Sheet>,
     /// Kolonne → bredde i piksler, for kolonner brukeren har endret.
     widths: Arc<BTreeMap<u16, u16>>,
-    /// Navnene og typene formlene sist ble tolket med.
-    names: Arc<Vec<(String, ObjectKind)>>,
+    /// Navnene og typene formlene sist ble tolket med; `None` før arket har fått noen.
+    names: Option<Arc<Vec<(String, ObjectKind)>>>,
 }
 
 impl PartialEq for SheetData {
@@ -257,20 +257,18 @@ fn with_sheet<T>(state: &mut State, f: impl FnOnce(&mut Sheet, &dyn Env) -> T) -
     out
 }
 
-/// Tolk formlene på nytt hvis objektnavnene eller typene er endret.
+/// Tolk formlene på nytt hvis objektnavnene eller typene er endret. Også et tomt ark må få
+/// navnene, så den første formelen som skrives, tolkes med dem.
 fn sync_names(state: &mut State) {
     let names = names_and_kinds(state);
-    if *state.sheet.names == names {
+    if state.sheet.names.as_deref() == Some(&names) {
         return;
     }
-    if !state.sheet.sheet.external_names().is_empty() || state.sheet.sheet.cells().next().is_some()
-    {
-        let context = parse_context(names.iter().map(|(n, k)| (n.as_str(), *k)));
-        with_sheet(state, |sheet, env| {
-            sheet.set_parse_context(context, env);
-        });
-    }
-    state.sheet.names = Arc::new(names);
+    let context = parse_context(names.iter().map(|(n, k)| (n.as_str(), *k)));
+    with_sheet(state, |sheet, env| {
+        sheet.set_parse_context(context, env);
+    });
+    state.sheet.names = Some(Arc::new(names));
 }
 
 fn changed_cells(before: &Sheet, after: &Sheet) -> BTreeSet<CellRef> {

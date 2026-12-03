@@ -321,6 +321,25 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await expectRows(["-2 4", "0 0", "2 4"], "bare f");
   });
 
+  it("oppdaterer regnearket og tabellen mens glideren flyttes", async () => {
+    await t.type("fart := 2");
+    await t.type("g(x) = fart x");
+    // Med perspektiver står panelene side om side, så ingenting bygges opp på nytt.
+    await t.page.getByRole("button", { name: "Perspektiver" }).click();
+    await open();
+    await cell("A1").click();
+    await t.page.keyboard.type("=fart*10");
+    await key("Enter");
+    await shows("A1", "20");
+    await panel("Tabell");
+    const table = t.page.getByRole("table", { name: "Tabell" });
+    const last = () => table.locator("tbody tr").last().locator("td").textContent();
+    await t.until(async () => (await last()) === "10", "g(5) = 10");
+    await t.page.getByRole("slider", { name: "Glider fart" }).fill("3");
+    await shows("A1", "30");
+    await t.until(async () => (await last()) === "15", "g(5) = 15");
+  });
+
   it("tegner punktene i den manuelle tabellen", async () => {
     await panel("Tabell");
     await t.page.getByRole("button", { name: "Punkter", exact: true }).click();
