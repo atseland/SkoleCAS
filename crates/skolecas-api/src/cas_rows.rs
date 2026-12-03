@@ -342,7 +342,21 @@ fn run(
         .eval_command(mode, &expr, definitions)
         .or_else(|| (mode == CasMode::Exact).then(|| cas.simplify(&expr).map(Ok)).flatten());
     match answer {
-        Some(Ok(result)) => ok(shown(&display(&result)), result),
+        Some(Ok(result)) => {
+            // --- cas-matrices-series-growth-trig ---
+            let question = cas_engine::with_command(mode, &expr);
+            let mut read = cas_engine::in_angle_unit(c.degrees(), &question, &result);
+            // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare.
+            if c.degrees()
+                && mode == CasMode::Numeric
+                && let Some(Ok(exact)) = cas.eval_command(CasMode::Exact, &expr, definitions)
+                && let Some(angles) = skolecas_cas::degree_solutions(&question, &exact)
+                && let Ok(decimal) = cas_engine::decimal_of(true, &angles)
+            {
+                read = decimal;
+            }
+            ok(shown(&format::rounded_expr(&read)), result)
+        }
         Some(Err(message)) => Outcome::engine(message),
         None if mode == CasMode::Numeric => {
             let target = match &expr {

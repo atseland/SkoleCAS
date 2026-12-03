@@ -106,6 +106,10 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(SYM, &["Likning", "Variabel"]),
             f(SYM, &["Likning"]),
             f(SYM, &["Likning", "Variabel", "Antakelse"]),
+            // --- cas-matrices-series-growth-trig ---
+            f(SYM, &["Likning", "Variabel", "Fra", "Til"]),
+            f(C | K, &["Matrise"]),
+            // --- /cas-matrices-series-growth-trig ---
         ],
         [
             "Løser en likning, en ulikhet eller et system eksakt. En antakelse som v > 0 avgrenser svaret.",
@@ -1749,4 +1753,183 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(A, "LaTeX(\"x^2 + y^2\", (1, 2))")],
     ),
+    // --- cas-matrices-series-growth-trig ---
+    command(
+        Category::Algebra,
+        &["Determinant"],
+        &[f(C | K, &["Matrise"])],
+        [
+            "Determinanten til en kvadratisk matrise, skrevet [[1, 2], [3, 4]].",
+            "Determinanten til ei kvadratisk matrise, skriven [[1, 2], [3, 4]].",
+            "The determinant of a square matrix, written [[1, 2], [3, 4]].",
+        ],
+        &[ex(C | K, "Determinant([[1, 2], [3, 4]])")],
+    ),
+    command(
+        Category::Algebra,
+        &["Invers", "Inverse"],
+        &[f(C | K, &["Matrise"])],
+        [
+            "Den inverse matrisen. Singulære matriser har ingen invers.",
+            "Den inverse matrisa. Singulære matriser har ingen invers.",
+            "The inverse matrix. Singular matrices have none.",
+        ],
+        &[ex(C | K, "Invers([[1, 2], [3, 4]])")],
+    ),
+    command(
+        Category::Algebra,
+        &["Transponer", "Transpose"],
+        &[f(C | K, &["Matrise"])],
+        [
+            "Bytter rader og kolonner i en matrise.",
+            "Byter rader og kolonnar i ei matrise.",
+            "Swaps the rows and columns of a matrix.",
+        ],
+        &[ex(C | K, "Transponer([[1, 2, 3], [4, 5, 6]])")],
+    ),
+    command(
+        Category::Algebra,
+        &["Rang", "Rank"],
+        &[f(C | K, &["Matrise"])],
+        [
+            "Rangen til en matrise: antall lineært uavhengige rader.",
+            "Rangen til ei matrise: talet på lineært uavhengige rader.",
+            "The rank of a matrix: the number of linearly independent rows.",
+        ],
+        &[ex(C | K, "Rang([[1, 2], [2, 4]])")],
+    ),
+    command(
+        Category::Algebra,
+        &["Trappeform", "ReducedRowEchelon"],
+        &[f(C | K, &["Matrise"])],
+        [
+            "Redusert trappeform med Gauss–Jordan. Løs(matrise) løser systemet med denne totalmatrisen.",
+            "Redusert trappeform med Gauss–Jordan. Løs(matrise) løyser systemet med denne totalmatrisa.",
+            "Reduced row echelon form by Gauss–Jordan. Solve(matrix) solves the system with this augmented matrix.",
+        ],
+        &[ex(C | K, "Trappeform([[1, 1, 3], [1, -1, 1]])"), ex(C | K, "Løs([[1, 2], [3, 4]] x = [[5], [11]], x)")],
+    )
+    .hidden(&["RREF", "ReducedRowEchelonForm"]),
+    command(
+        Category::Algebra,
+        &["Identitet", "Identity"],
+        &[f(C | K, &["Tall"])],
+        [
+            "Identitetsmatrisen med n rader og kolonner.",
+            "Identitetsmatrisa med n rader og kolonnar.",
+            "The identity matrix with n rows and columns.",
+        ],
+        &[ex(C | K, "Identitet(3)")],
+    ),
+    command(
+        Category::Functions,
+        &["Taylor", "TaylorPolynomial", "Taylorpolynom"],
+        &[f(SYM, &["Funksjon", "Variabel", "Punkt", "Orden"]), f(SYM, &["Funksjon", "Punkt", "Orden"])],
+        [
+            "Taylorpolynomet til en funksjon om et punkt, eksakt, opp til oppgitt orden.",
+            "Taylorpolynomet til ein funksjon om eit punkt, eksakt, opp til oppgjeven orden.",
+            "The exact Taylor polynomial of a function about a point, up to the given order.",
+        ],
+        &[ex(SYM, "Taylor(sin(x), x, 0, 5)"), ex(SYM, "Taylor(ln(x), 1, 3)")],
+    ),
+    command(
+        Category::Lists,
+        &["Rekke", "Series"],
+        &[f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"])],
+        [
+            "Summen av en rekke, også uendelig. En geometrisk rekke med bokstav som kvotient får konvergensvilkåret med.",
+            "Summen av ei rekkje, òg uendeleg. Ei geometrisk rekkje med bokstav som kvotient får konvergensvilkåret med.",
+            "The sum of a series, also infinite. A geometric series with a symbolic ratio states when it converges.",
+        ],
+        &[ex(SYM, "Rekke(1/2^k, k, 1, ∞)"), ex(C | K, "Rekke(r^k, k, 0, ∞)")],
+    ),
+    command(
+        Category::Lists,
+        &["AritmetiskLedd", "ArithmeticTerm"],
+        &[f(SYM, &["a1", "d", "n"])],
+        [
+            "Ledd nummer n i en aritmetisk følge med første ledd a1 og differanse d.",
+            "Ledd nummer n i ei aritmetisk følgje med første ledd a1 og differanse d.",
+            "Term number n of an arithmetic sequence with first term a1 and difference d.",
+        ],
+        &[ex(SYM, "AritmetiskLedd(2, 3, 10)")],
+    ),
+    command(
+        Category::Lists,
+        &["AritmetiskSum", "ArithmeticSum"],
+        &[f(SYM, &["a1", "d", "n"])],
+        [
+            "Summen av de n første leddene i en aritmetisk rekke.",
+            "Summen av dei n første ledda i ei aritmetisk rekkje.",
+            "The sum of the first n terms of an arithmetic series.",
+        ],
+        &[ex(SYM, "AritmetiskSum(2, 3, 10)"), ex(C | K, "AritmetiskSum(1, 1, n)")],
+    ),
+    command(
+        Category::Lists,
+        &["GeometriskLedd", "GeometricTerm"],
+        &[f(SYM, &["a1", "k", "n"])],
+        [
+            "Ledd nummer n i en geometrisk følge med første ledd a1 og kvotient k.",
+            "Ledd nummer n i ei geometrisk følgje med første ledd a1 og kvotient k.",
+            "Term number n of a geometric sequence with first term a1 and ratio k.",
+        ],
+        &[ex(SYM, "GeometriskLedd(3, 2, 5)")],
+    ),
+    command(
+        Category::Lists,
+        &["GeometriskSum", "GeometricSum"],
+        &[f(SYM, &["a1", "k", "n"])],
+        [
+            "Summen av de n første leddene i en geometrisk rekke; med n = ∞ summen når |k| < 1.",
+            "Summen av dei n første ledda i ei geometrisk rekkje; med n = ∞ summen når |k| < 1.",
+            "The sum of the first n terms of a geometric series; with n = ∞ the sum when |k| < 1.",
+        ],
+        &[ex(SYM, "GeometriskSum(1, 2, 10)"), ex(SYM, "GeometriskSum(1, 1/2, ∞)"), ex(C | K, "GeometriskSum(a, k, n)")],
+    ),
+    command(
+        Category::Algebra,
+        &["Prosent", "Percent"],
+        &[f(SYM, &["Prosent", "Helhet"])],
+        [
+            "Så mange prosent av en helhet: Prosent(20, 500) er 100.",
+            "Så mange prosent av ein heilskap: Prosent(20, 500) er 100.",
+            "That percentage of a whole: Percent(20, 500) is 100.",
+        ],
+        &[ex(SYM, "Prosent(20, 500)")],
+    ),
+    command(
+        Category::Algebra,
+        &["Vekstfaktor", "GrowthFactor"],
+        &[f(SYM, &["Prosent"])],
+        [
+            "Vekstfaktoren for en endring i prosent; negativ prosent er en nedgang.",
+            "Vekstfaktoren for ei endring i prosent; negativ prosent er ein nedgang.",
+            "The growth factor of a percentage change; a negative percentage is a decrease.",
+        ],
+        &[ex(SYM, "Vekstfaktor(-15)")],
+    ),
+    command(
+        Category::Algebra,
+        &["ProsentFraVekstfaktor", "PercentFromFactor"],
+        &[f(SYM, &["Vekstfaktor"])],
+        [
+            "Endringen i prosent som svarer til en vekstfaktor.",
+            "Endringa i prosent som svarer til ein vekstfaktor.",
+            "The percentage change that matches a growth factor.",
+        ],
+        &[ex(SYM, "ProsentFraVekstfaktor(0.85)")],
+    ),
+    command(
+        Category::Algebra,
+        &["Prosentendring", "PercentChange"],
+        &[f(SYM, &["Gammel", "Ny"])],
+        [
+            "Endringen i prosent fra en gammel til en ny verdi.",
+            "Endringa i prosent frå ein gammal til ein ny verdi.",
+            "The change in percent from an old value to a new one.",
+        ],
+        &[ex(SYM, "Prosentendring(80, 100)")],
+    ),
+    // --- /cas-matrices-series-growth-trig ---
 ];

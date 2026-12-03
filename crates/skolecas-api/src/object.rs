@@ -226,7 +226,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
     // Alle objekter i konstruksjonen kan skrives; en tom definisjon vil vise at noe er galt.
     let expr = c.definition_expr(object.id).unwrap_or_else(|_| Expr::symbol(object.name.clone()));
     let mut problem = None;
-    let (exact_value, decimal) = match cas_engine::answer(object) {
+    let (exact_value, decimal) = match cas_engine::answer(object, c.degrees()) {
         // Svaret på en CAS-kommando; tall vises som vanlig i desimalvisningen.
         Some(Ok((exact, decimal))) => {
             let decimal = match object.kind {

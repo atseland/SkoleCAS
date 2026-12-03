@@ -7,6 +7,7 @@
 use num_traits::{One, Signed};
 use skolecas_expr::{BinaryOp, Expr, RelOp, to_latex, to_text};
 
+use crate::angle;
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Cn, Node};
@@ -445,6 +446,8 @@ pub(crate) fn tidy(list: Vec<Constraint>) -> Vec<Constraint> {
     for c in out {
         let implied = match &c {
             Constraint::Positive(Node::Sym(_)) => false,
+            // En potens av et positivt grunntall er positiv.
+            Constraint::Positive(Node::Pow(b, _)) if positive.contains(b) => true,
             Constraint::Positive(g) => self::positive(g, &facts),
             Constraint::NonNegative(g) => nonneg(g, &facts),
             Constraint::NonZero(g) => nonzero(g, &facts),
@@ -517,7 +520,7 @@ fn conditional(e: &Expr) -> bool {
     parts(e).is_some() || e.children().iter().any(|c| conditional(c))
 }
 
-fn symbol_for(op: RelOp) -> (&'static str, &'static str) {
+pub(crate) fn symbol_for(op: RelOp) -> (&'static str, &'static str) {
     match op {
         RelOp::Lt => ("<", "<"),
         RelOp::Le => ("≤", r"\leq"),
@@ -527,64 +530,127 @@ fn symbol_for(op: RelOp) -> (&'static str, &'static str) {
     }
 }
 
-/// Uttrykket som tekst, med betingede løsninger skrevet «x = a^2 når a ≥ 0».
-pub fn display_text(e: &Expr) -> String {
-    if !conditional(e) {
-        return to_text(e);
-    }
-    if let Some((base, conditions)) = parts(e) {
-        let list: Vec<String> = conditions
-            .iter()
-            .map(|c| match c {
-                Expr::Relation { op, lhs, rhs } => {
-                    format!("{} {} {}", to_text(lhs), symbol_for(*op).0, to_text(rhs))
-                }
-                other => to_text(other),
-            })
-            .collect();
-        let base = match base {
-            // Alene ville likningen blitt skrevet `h == …`.
-            Expr::Equation { lhs, rhs } => format!("{} = {}", to_text(lhs), to_text(rhs)),
-            other => display_text(other),
-        };
-        return format!("{base} når {}", list.join(" og "));
-    }
+fn side(e: &Expr, latex: bool) -> String {
     match e {
-        Expr::List(items) => {
-            let items: Vec<String> = items.iter().map(display_text).collect();
-            format!("{{{}}}", items.join(", "))
+        _ if latex => to_latex(e),
+        Expr::Call { name, args } if name == "abs" && args.len() == 1 => {
+            format!("|{}|", to_text(&args[0]))
         }
-        Expr::Assign { name, params: None, value } => format!("{name} = {}", display_text(value)),
         other => to_text(other),
     }
 }
 
-/// Som [`display_text`], i LaTeX: `x = a^{2} \text{ når } a \geq 0`.
-pub fn display_latex(e: &Expr) -> String {
+fn condition_text(c: &Expr, latex: bool) -> String {
+    match c {
+        Expr::Relation { op, lhs, rhs } => {
+            let (text, tex) = symbol_for(*op);
+            let symbol = if latex { tex } else { text };
+            format!("{} {symbol} {}", side(lhs, latex), side(rhs, latex))
+        }
+        other => side(other, latex),
+    }
+}
+
+/// En betinget eller merket løsning, med heltallsparameteren som skal nevnes etter svaret.
+fn solution<'a>(base: &'a Expr, conditions: &'a [Expr], latex: bool) -> (String, Option<&'a str>) {
+    let relations: Vec<String> = conditions
+        .iter()
+        .filter(|c| !angle::is_marker(c))
+        .map(|c| condition_text(c, latex))
+        .collect();
+    let (shown, integer) = if conditions.iter().any(angle::is_marker) {
+        angle::marked(base, conditions, latex)
+    } else {
+        let shown = match base {
+            // Alene ville likningen blitt skrevet `h == …`.
+            Expr::Equation { lhs, rhs } if !latex => {
+                format!("{} = {}", to_text(lhs), to_text(rhs))
+            }
+            other => display(other, latex),
+        };
+        (shown, None)
+    };
+    if relations.is_empty() {
+        return (shown, integer);
+    }
+    let (when, and) =
+        if latex { (r" \text{ når } ", r" \text{ og } ") } else { (" når ", " og ") };
+    (format!("{shown}{when}{}", relations.join(and)), integer)
+}
+
+fn is_marked(e: &Expr) -> bool {
+    parts(e).is_some_and(|(_, c)| c.iter().any(angle::is_marker))
+}
+
+/// En liste av merkede løsninger skrives «a ∨ b (k ∈ ℤ)».
+fn alternatives(items: &[Expr], latex: bool) -> Option<String> {
+    if !items.iter().any(is_marked) {
+        return None;
+    }
+    let mut integer = None;
+    let shown: Vec<String> = items
+        .iter()
+        .map(|i| match parts(i) {
+            Some((base, conditions)) => {
+                let (shown, k) = solution(base, conditions, latex);
+                integer = integer.or(k);
+                shown
+            }
+            None => display(i, latex),
+        })
+        .collect();
+    let mut out = shown.join(if latex { r" \lor " } else { " ∨ " });
+    if let Some(k) = integer {
+        out.push_str(&angle::integer_note(k, latex));
+    }
+    Some(out)
+}
+
+fn plain(e: &Expr, latex: bool) -> String {
+    if latex { to_latex(e) } else { to_text(e) }
+}
+
+fn display(e: &Expr, latex: bool) -> String {
     if !conditional(e) {
-        return to_latex(e);
+        return plain(e, latex);
     }
     if let Some((base, conditions)) = parts(e) {
-        let list: Vec<String> = conditions
-            .iter()
-            .map(|c| match c {
-                Expr::Relation { op, lhs, rhs } => {
-                    format!("{} {} {}", to_latex(lhs), symbol_for(*op).1, to_latex(rhs))
-                }
-                other => to_latex(other),
-            })
-            .collect();
-        return format!(r"{} \text{{ når }} {}", display_latex(base), list.join(r" \text{ og } "));
+        let (mut shown, k) = solution(base, conditions, latex);
+        if let Some(k) = k {
+            shown.push_str(&angle::integer_note(k, latex));
+        }
+        return shown;
     }
     match e {
-        Expr::List(items) => {
-            let items: Vec<String> = items.iter().map(display_latex).collect();
-            format!(r"\left\{{{}\right\}}", items.join(", "))
-        }
+        Expr::List(items) => alternatives(items, latex).unwrap_or_else(|| {
+            let items: Vec<String> = items.iter().map(|i| display(i, latex)).collect();
+            if latex {
+                format!(r"\left\{{{}\right\}}", items.join(", "))
+            } else {
+                format!("{{{}}}", items.join(", "))
+            }
+        }),
         Expr::Assign { name, params: None, value } => {
-            let head = to_latex(&Expr::symbol(name.clone()));
-            format!("{head} = {}", display_latex(value))
+            let head = plain(&Expr::symbol(name.clone()), latex);
+            let marked = matches!(&**value, Expr::List(v) if v.iter().any(is_marked));
+            let between = match (marked, latex) {
+                (false, _) => " = ",
+                (true, false) => ": ",
+                (true, true) => r"\colon\ ",
+            };
+            format!("{head}{between}{}", display(value, latex))
         }
-        other => to_latex(other),
+        other => plain(other, latex),
     }
+}
+
+/// Uttrykket som tekst, med betingede løsninger skrevet «x = a^2 når a ≥ 0» og periodiske
+/// «x = π/6 + k·2π (k ∈ ℤ)».
+pub fn display_text(e: &Expr) -> String {
+    display(e, false)
+}
+
+/// Som [`display_text`], i LaTeX: `x = a^{2} \text{ når } a \geq 0`.
+pub fn display_latex(e: &Expr) -> String {
+    display(e, true)
 }

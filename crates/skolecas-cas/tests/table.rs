@@ -230,11 +230,14 @@ fn solve_exponential_logarithmic_and_radical() {
 #[test]
 fn solve_trigonometric() {
     check(&[
-        ("Løs(sin(x) = 1/2)", "{x = 2*π*n + π/6, x = 2*π*n + 5*π/6}"),
-        ("Løs(cos(x) = 0)", "{x = π*n + π/2}"),
-        ("Løs(tan(x) = 1)", "{x = π*n + π/4}"),
+        (
+            "Løs(sin(x) = 1/2)",
+            "{Når(x = 2*π*k + π/6, Heltall(k)), Når(x = 2*π*k + 5*π/6, Heltall(k))}",
+        ),
+        ("Løs(cos(x) = 0)", "{Når(x = π*k + π/2, Heltall(k))}"),
+        ("Løs(tan(x) = 1)", "{Når(x = π*k + π/4, Heltall(k))}"),
         ("Løs(sin(x) = 2)", "{}"),
-        ("Løs(sin(x) - cos(x) = 0)", "{x = π*n + π/4}"),
+        ("Løs(sin(x) - cos(x) = 0)", "{Når(x = π*k + π/4, Heltall(k))}"),
     ]);
 }
 

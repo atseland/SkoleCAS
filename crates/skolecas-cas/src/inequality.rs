@@ -146,7 +146,10 @@ fn collect(
     };
     for r in roots {
         if r.param.is_some() {
-            return unsupported("Trigonometriske ulikheter støttes ikke ennå.");
+            return unsupported(
+                "Trigonometriske ulikheter løses på et intervall, f.eks. \
+                 Løs(sin(x) > 1/2, x, 0, 2π).",
+            );
         }
         let Some(value) = numeric::value(&r.value) else { continue };
         // Falske røtter (etter kvadrering o.l.) er bare vanlige delepunkter.

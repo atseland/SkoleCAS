@@ -2,8 +2,12 @@
 
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
 
+use crate::angle;
 use crate::condition::Assumptions;
 use crate::error::{CasError, Result, invalid};
+use crate::interval;
+use crate::matrix::{self, Operation};
+use crate::school::{self, Helper};
 use crate::solve::{Domain, Solution};
 
 /// Hvordan svaret skal presenteres.
@@ -36,6 +40,10 @@ enum Command {
     Sum,
     Product,
     Factorial,
+    Matrix(Operation),
+    Identity,
+    Taylor,
+    School(Helper),
 }
 
 /// Navn (små bokstaver), kommando og bruksanvisning.
@@ -56,9 +64,52 @@ const COMMANDS: &[(&[&str], Command, &str)] = &[
     (&["grense", "grenseverdi", "limit"], Command::Limit, "Grense(f, variabel, a)"),
     (&["numerisk", "numeric", "tilnærm"], Command::Numeric, "Numerisk(uttrykk, siffer)"),
     (&["delbrøk", "partialfractions"], Command::PartialFractions, "Delbrøk(brøk, variabel)"),
-    (&["sum", "summer"], Command::Sum, "Summer(ledd, k, a, b)"),
+    (&["sum", "summer", "rekke", "series"], Command::Sum, "Summer(ledd, k, a, b)"),
     (&["produkt", "product"], Command::Product, "Produkt(ledd, k, a, b)"),
     (&["fakultet", "factorial"], Command::Factorial, "Fakultet(n)"),
+    (&["determinant"], Command::Matrix(Operation::Determinant), "Determinant(matrise)"),
+    (&["invers", "inverse"], Command::Matrix(Operation::Inverse), "Invers(matrise)"),
+    (&["transponer", "transpose"], Command::Matrix(Operation::Transpose), "Transponer(matrise)"),
+    (&["rang", "rank"], Command::Matrix(Operation::Rank), "Rang(matrise)"),
+    (
+        &["trappeform", "reducedrowechelon", "reducedrowechelonform", "rref"],
+        Command::Matrix(Operation::Echelon),
+        "Trappeform(matrise)",
+    ),
+    (&["identitet", "identity"], Command::Identity, "Identitet(n)"),
+    (&["taylor", "taylorpolynom", "taylorpolynomial"], Command::Taylor, "Taylor(f, x, a, n)"),
+    (&["prosent", "percent"], Command::School(Helper::Percent), "Prosent(p, helhet)"),
+    (&["vekstfaktor", "growthfactor"], Command::School(Helper::GrowthFactor), "Vekstfaktor(p)"),
+    (
+        &["prosentfravekstfaktor", "percentfromfactor"],
+        Command::School(Helper::PercentFromFactor),
+        "ProsentFraVekstfaktor(vekstfaktor)",
+    ),
+    (
+        &["prosentendring", "percentchange"],
+        Command::School(Helper::PercentChange),
+        "Prosentendring(gammel, ny)",
+    ),
+    (
+        &["aritmetiskledd", "arithmeticterm"],
+        Command::School(Helper::ArithmeticTerm),
+        "AritmetiskLedd(a1, d, n)",
+    ),
+    (
+        &["aritmetisksum", "arithmeticsum"],
+        Command::School(Helper::ArithmeticSum),
+        "AritmetiskSum(a1, d, n)",
+    ),
+    (
+        &["geometriskledd", "geometricterm"],
+        Command::School(Helper::GeometricTerm),
+        "GeometriskLedd(a1, k, n)",
+    ),
+    (
+        &["geometrisksum", "geometricsum"],
+        Command::School(Helper::GeometricSum),
+        "GeometriskSum(a1, k, n)",
+    ),
 ];
 
 fn lookup(name: &str) -> Option<(Command, &'static str)> {
@@ -75,6 +126,11 @@ pub fn is_command(name: &str) -> bool {
     lookup(name).is_some()
 }
 
+/// Er navnet en kommando på matriser?
+pub(crate) fn is_matrix_command(name: &str) -> bool {
+    matches!(lookup(name), Some((Command::Matrix(_) | Command::Identity, _)))
+}
+
 /// Regn ut kommandoer som er nøstet inni et argument.
 fn resolve(e: &Expr) -> Result<Expr> {
     let go = |e: &Expr| resolve(e);
@@ -88,6 +144,7 @@ fn resolve(e: &Expr) -> Result<Expr> {
         Expr::Relation { op, lhs, rhs } => Expr::relation(*op, go(lhs)?, go(rhs)?),
         Expr::List(v) => Expr::List(all(v)?),
         Expr::Tuple(v) => Expr::Tuple(all(v)?),
+        Expr::Matrix(rows) => Expr::Matrix(rows.iter().map(|r| all(r)).collect::<Result<_>>()?),
         other => other.clone(),
     })
 }
@@ -143,11 +200,33 @@ fn solutions(list: Vec<Solution>) -> Expr {
     Expr::List(list.iter().map(Solution::to_expr).collect())
 }
 
+fn is_assumption(e: &Expr) -> bool {
+    matches!(e, Expr::Relation { .. } | Expr::List(_) | Expr::Binary { op: BinaryOp::And, .. })
+}
+
+type Range<'a> = (&'a Expr, &'a Expr, (bool, bool));
+
+/// Et intervall etter variabelen: `0, 360` eller `[0, 2π⟩`.
+fn range(extra: &[Expr]) -> Option<Range<'_>> {
+    match extra {
+        [Expr::Interval { start, end, start_closed, end_closed }] => {
+            Some((start, end, (*start_closed, *end_closed)))
+        }
+        [a, b]
+            if ![a, b].iter().any(|e| is_assumption(e) || matches!(e, Expr::Interval { .. })) =>
+        {
+            Some((a, b, (true, true)))
+        }
+        _ => None,
+    }
+}
+
 /// En konstant med indeks foran en parentes, som i `K0 (1 + r/100)^n`, leses av tolken som et
 /// kall. Når argumentet er en sum, differanse eller brøk uten den ukjente, er det ment som et
-/// produkt.
+/// produkt. Med den ukjente i argumentet gjelder det bare startverdier (indeks 0) foran en potens
+/// med bokstaver i eksponenten, altså vekstformelen løst for vekstfaktoren.
 fn implicit_products(e: &Expr, var: &str) -> Expr {
-    let constant = |e: &Expr| match e {
+    let constant = |e: &Expr, growth: bool| match e {
         Expr::Call { name, args } => {
             let mut chars = name.chars();
             let letter = chars.next().is_some_and(char::is_alphabetic);
@@ -159,7 +238,7 @@ fn implicit_products(e: &Expr, var: &str) -> Expr {
                     if letter
                         && numbered
                         && !is_builtin_function(name)
-                        && !a.free_symbols().contains(var) =>
+                        && (!a.free_symbols().contains(var) || (growth && index == "0")) =>
                 {
                     Some((Expr::symbol(name.clone()), a.clone()))
                 }
@@ -170,19 +249,22 @@ fn implicit_products(e: &Expr, var: &str) -> Expr {
     };
     let go = |e: &Expr| implicit_products(e, var);
     match e {
-        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => match constant(lhs) {
-            Some((name, a)) => {
-                Expr::binary(BinaryOp::Mul, name, Expr::binary(BinaryOp::Pow, a, go(rhs)))
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
+            let exponent = rhs.free_symbols();
+            match constant(lhs, !exponent.is_empty() && !exponent.contains(var)) {
+                Some((name, a)) => {
+                    Expr::binary(BinaryOp::Mul, name, Expr::binary(BinaryOp::Pow, a, go(rhs)))
+                }
+                None => Expr::binary(BinaryOp::Pow, go(lhs), go(rhs)),
             }
-            None => Expr::binary(BinaryOp::Pow, go(lhs), go(rhs)),
-        },
+        }
         Expr::Binary { op, lhs, rhs } => Expr::binary(*op, go(lhs), go(rhs)),
         Expr::Unary { op, expr } => Expr::unary(*op, go(expr)),
         Expr::Equation { lhs, rhs } => Expr::equation(go(lhs), go(rhs)),
         Expr::Assign { name, params: None, value } => {
             Expr::equation(Expr::symbol(name.clone()), go(value))
         }
-        other => match constant(other) {
+        other => match constant(other, false) {
             Some((name, a)) => Expr::binary(BinaryOp::Mul, name, a),
             None => other.clone(),
         },
@@ -221,7 +303,8 @@ fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError
             }
         }
         Command::Solve | Command::ComplexSolve => {
-            // Løs(likning), Løs(likning, variabel) og eventuelle antakelser etter det.
+            // Løs(likning), Løs(likning, variabel) og eventuelle antakelser eller et intervall
+            // etter det.
             let (vars, extra) = match rest.split_first() {
                 Some((v, extra)) => match variables(v) {
                     Some(vars) => (vars, extra),
@@ -229,12 +312,27 @@ fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError
                 },
                 None => (Vec::new(), rest),
             };
+            if matrix::involves(first) {
+                if command != Command::Solve || !extra.is_empty() {
+                    return Err(wrong());
+                }
+                return Ok(solutions(matrix::solve(first, &vars)?));
+            }
+            if let Some((low, high, closed)) = range(extra) {
+                if command != Command::Solve {
+                    return Err(wrong());
+                }
+                let var = match vars.as_slice() {
+                    [v] => v.clone(),
+                    [] => crate::solve::default_variable(&first.free_symbols())?,
+                    _ => return Err(wrong()),
+                };
+                let equation = implicit_products(first, &var);
+                return Ok(solutions(interval::solve(&equation, &var, low, high, closed)?));
+            }
             let mut assumptions = Assumptions::new();
             for e in extra {
-                if !matches!(
-                    e,
-                    Expr::Relation { .. } | Expr::List(_) | Expr::Binary { op: BinaryOp::And, .. }
-                ) {
+                if !is_assumption(e) {
                     return Err(wrong());
                 }
                 assumptions.add_expr(e)?;
@@ -244,7 +342,9 @@ fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError
                 [v] => implicit_products(first, v),
                 _ => first.clone(),
             };
-            solutions(crate::solve_assuming(&equation, &vars, domain, &assumptions)?)
+            let mut list = crate::solve_assuming(&equation, &vars, domain, &assumptions)?;
+            angle::mark_periodic(&mut list, &equation, &vars);
+            solutions(list)
         }
         Command::NumericSolve => {
             let list = match rest {
@@ -392,6 +492,34 @@ fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError
                 return Err(wrong());
             }
             crate::simplify(&Expr::unary(skolecas_expr::UnaryOp::Factorial, first.clone()))?
+        }
+        Command::Matrix(operation) => {
+            if !rest.is_empty() {
+                return Err(wrong());
+            }
+            matrix::operation(operation, first)?
+        }
+        Command::Identity => {
+            if !rest.is_empty() {
+                return Err(wrong());
+            }
+            matrix::identity_expr(first)?
+        }
+        Command::Taylor => {
+            let (f, hint) = function(first)?;
+            let (var, a, order) = match rest {
+                [a, order] => (variable_of(&f, hint)?, a, order),
+                [v, a, order] => (symbol(v).ok_or_else(wrong)?.to_owned(), a, order),
+                _ => return Err(wrong()),
+            };
+            let order = whole(order, 1e6).ok_or_else(wrong)?;
+            crate::taylor::polynomial(&f, &var, a, order)?
+        }
+        Command::School(helper) => {
+            if args.len() != helper.arity() {
+                return Err(wrong());
+            }
+            school::run(helper, args)?
         }
     })
 }
