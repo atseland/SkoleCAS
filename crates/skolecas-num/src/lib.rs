@@ -1,9 +1,11 @@
 //! Numerikk: funksjonssampling, implisitte kurver, rotfinning, regresjon og sannsynlighet.
-//!
-//! Foreløpig bare et skall.
 
-// Koblet opp for kommende arbeid, så avhengighetsretningen ligger fast.
-use skolecas_cas as _;
+mod func;
+mod sample;
+mod viewport;
+
+pub use sample::{Polyline, sample_function, sample_parametric, sample_polar};
+pub use viewport::Viewport;
 
 /// `n` jevnt fordelte verdier fra og med `start` til og med `end`.
 pub fn linspace(start: f64, end: f64, n: usize) -> Vec<f64> {

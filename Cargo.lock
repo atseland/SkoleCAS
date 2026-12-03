@@ -2875,7 +2875,6 @@ name = "skolecas-num"
 version = "0.1.0"
 dependencies = [
  "serde",
- "skolecas-cas",
  "skolecas-expr",
  "thiserror 2.0.21",
 ]

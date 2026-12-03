@@ -8,7 +8,6 @@ publish.workspace = true
 
 [dependencies]
 skolecas-expr.workspace = true
-skolecas-cas.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 
