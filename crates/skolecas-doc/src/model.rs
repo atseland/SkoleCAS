@@ -81,6 +81,11 @@ pub struct Document {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dynamics: Option<Value>,
     // --- /dynamics ---
+    // --- custom tools ---
+    /// Egendefinerte verktøy som hører til dokumentet. Tolkes ikke her.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_tools: Option<Value>,
+    // --- /custom tools ---
 }
 
 impl Document {

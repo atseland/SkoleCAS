@@ -152,6 +152,9 @@ fn full_document() -> Document {
         // --- dynamics ---
         dynamics: Some(serde_json::json!({ "perspectives": [] })),
         // --- /dynamics ---
+        // --- custom tools ---
+        custom_tools: Some(serde_json::json!([{ "name": "Passer" }])),
+        // --- /custom tools ---
     }
 }
 

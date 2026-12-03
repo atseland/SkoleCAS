@@ -513,6 +513,13 @@ impl Session {
             .construction
             .get(id)
             .map(|o| anchor(&self.construction, o, (vp.xmin, vp.xmax, vp.ymin, vp.ymax)));
+        // --- custom tools ---
+        if tool.starts_with(crate::custom_tools::PREFIX)
+            && let Some(at) = found
+        {
+            return self.custom_pick(tool, id, at, vp);
+        }
+        self.tools.session = None;
         let (Some(tool), Some(at)) = (crate::session::tool_named(tool), found) else {
             self.tool = None;
             return self.tool_result(Ok(skolecas_geo::ToolOutcome::Ignored));

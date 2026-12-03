@@ -278,6 +278,8 @@ impl Host {
         }
         self.new_document()?;
         self.exam = Exam { active: Some(record), ..Exam::default() };
+        // --- custom tools --- biblioteket skjules under eksamen.
+        self.sync_library();
         Ok(self.exam_status())
     }
 
@@ -332,6 +334,8 @@ impl Host {
             events: record.events.clone(),
         };
         self.exam.finished = Some(record);
+        // --- custom tools ---
+        self.sync_library();
         Ok(summary)
     }
 

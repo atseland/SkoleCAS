@@ -11,6 +11,10 @@ use skolecas_num as _;
 mod a11y;
 // --- /a11y ---
 mod calculator;
+// --- custom tools ---
+mod custom_tools;
+pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolShelves};
+// --- /custom tools ---
 // --- dynamics ---
 mod dynamics;
 mod perspectives;
