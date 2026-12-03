@@ -1,0 +1,401 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{Cursor, Read, Write};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use skolecas_doc::*;
+use zip::write::SimpleFileOptions;
+use zip::{ZipArchive, ZipWriter};
+
+/// En tom mappe som fjernes igjen.
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new() -> Self {
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("skolecas-doc-{}-{n}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        TempDir(path)
+    }
+
+    fn entries(&self) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(&self.0)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn zip_with(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, data) in entries {
+        zip.start_file(*name, SimpleFileOptions::default()).unwrap();
+        zip.write_all(data).unwrap();
+    }
+    zip.finish().unwrap().into_inner()
+}
+
+fn file_with(document: &Value) -> Vec<u8> {
+    zip_with(&[("document.json", document.to_string().as_bytes())])
+}
+
+fn graphics_view(offset: f64, grid_type: GridType) -> GraphicsView {
+    GraphicsView {
+        viewport: ViewportBounds {
+            xmin: -offset,
+            xmax: offset,
+            ymin: -offset / 2.0,
+            ymax: offset / 3.0,
+        },
+        axes_visible: false,
+        grid_visible: false,
+        grid_type,
+    }
+}
+
+/// Et dokument der hvert felt har en annen verdi enn standardverdien.
+fn full_document() -> Document {
+    Document {
+        format: FormatVersion::CURRENT,
+        metadata: Metadata {
+            title: "Oppgave 3 – æøå".into(),
+            created: 1_700_000_000_000,
+            modified: 1_700_000_100_000,
+            app_version: "9.8.7".into(),
+        },
+        objects: vec![
+            ObjectRecord {
+                name: "M".into(),
+                kind: "point".into(),
+                definition: "M = (1, 2)".into(),
+                tool_definition: Some(json!({"tool": "Midpoint", "args": ["A", "B"]})),
+                style: Style {
+                    color: "#ff0000".into(),
+                    thickness: 4.5,
+                    point_size: 11.0,
+                    line_dash: LineDash::DashDot,
+                    fill_opacity: 0.75,
+                    label_visible: false,
+                    label_mode: LabelMode::NameAndValue,
+                    layer: 3,
+                    hidden: true,
+                    auxiliary: true,
+                    fixed: true,
+                },
+                caption: Some("Midtpunktet".into()),
+            },
+            ObjectRecord { name: "f".into(), ..ObjectRecord::default() },
+        ],
+        cas_rows: vec![CasRow {
+            input: "solve(x^2 = 2)".into(),
+            mode: CasMode::Numeric,
+            output: Some(CasOutput { text: "x = 1.41".into(), latex: Some(r"x = 1.41".into()) }),
+        }],
+        spreadsheet: BTreeMap::from([("A1".into(), "2".into()), ("B7".into(), "=A1^2".into())]),
+        views: Views {
+            graphics: graphics_view(3.0, GridType::Polar),
+            graphics2: graphics_view(0.1, GridType::Isometric),
+            view3d: View3d {
+                camera: Camera {
+                    azimuth: 1.25,
+                    elevation: -0.5,
+                    distance: 42.0,
+                    target: [1.0, 2.0, 3.0],
+                },
+            },
+        },
+        layout: Layout {
+            sub_app: SubApp::TreD,
+            panels: vec![Panel { id: "algebra".into(), visible: true, size: 0.3 }],
+        },
+        settings: Settings {
+            rounding: Rounding { mode: RoundingMode::SignificantFigures, digits: 5 },
+            angle_unit: AngleUnit::Radians,
+            language: Language::Nn,
+            font_size: 22,
+        },
+        exam_mode: ExamMode { enabled: true, profile: Some("vgs".into()), started: Some(5) },
+    }
+}
+
+#[test]
+fn every_field_round_trips() {
+    let document = full_document();
+    assert_eq!(from_bytes(&to_bytes(&document).unwrap()).unwrap(), document);
+
+    let dir = TempDir::new();
+    let path = dir.0.join("oppgave.skcas");
+    save(&document, &path).unwrap();
+    assert_eq!(load(&path).unwrap(), document);
+}
+
+#[test]
+fn default_and_new_documents_round_trip() {
+    for document in [Document::default(), Document::new("Ny")] {
+        assert_eq!(from_bytes(&to_bytes(&document).unwrap()).unwrap(), document);
+    }
+    let mut document = Document::new("Ny");
+    assert!(document.metadata.created > 0);
+    document.metadata.modified = 0;
+    document.touch();
+    assert!(document.metadata.modified >= document.metadata.created);
+}
+
+#[test]
+fn json_uses_the_agreed_names() {
+    let value = serde_json::to_value(full_document()).unwrap();
+    assert_eq!(value["format"], json!({"major": 1, "minor": 0}));
+    assert_eq!(value["casRows"][0]["mode"], "numeric");
+    assert_eq!(value["layout"]["subApp"], "3d");
+    assert_eq!(value["settings"]["language"], "nn");
+    assert_eq!(value["objects"][0]["toolDefinition"]["tool"], "Midpoint");
+}
+
+#[test]
+fn archive_has_readme_deflated_document_and_optional_thumbnail() {
+    let bytes = to_bytes(&full_document()).unwrap();
+    let mut archive = ZipArchive::new(Cursor::new(&bytes)).unwrap();
+    assert_eq!(archive.len(), 2);
+    let mut readme = String::new();
+    archive.by_name("README.txt").unwrap().read_to_string(&mut readme).unwrap();
+    assert!(readme.contains("SkoleCAS"));
+    let method = archive.by_name("document.json").unwrap().compression();
+    assert_eq!(method, zip::CompressionMethod::Deflated);
+    assert_eq!(thumbnail_from_bytes(&bytes).unwrap(), None);
+
+    let dir = TempDir::new();
+    let path = dir.0.join("med-bilde.skcas");
+    save_with_thumbnail(&full_document(), Some(b"\x89PNG"), &path).unwrap();
+    assert_eq!(load_thumbnail(&path).unwrap().as_deref(), Some(&b"\x89PNG"[..]));
+    assert_eq!(load(&path).unwrap(), full_document());
+}
+
+#[test]
+fn big_document_round_trips_quickly() {
+    let template = full_document().objects.remove(0);
+    let mut document = Document::new("Stor");
+    document.objects = (0..10_000)
+        .map(|i| ObjectRecord {
+            name: format!("P_{i}"),
+            definition: format!("P_{i} = ({i}, {})", i * 7 % 1000),
+            ..template.clone()
+        })
+        .collect();
+    let dir = TempDir::new();
+    let path = dir.0.join("stor.skcas");
+
+    let start = Instant::now();
+    save(&document, &path).unwrap();
+    let loaded = load(&path).unwrap();
+    let elapsed = start.elapsed();
+
+    assert_eq!(loaded, document);
+    assert!(elapsed < Duration::from_secs(1), "{elapsed:?}");
+    println!("10 000 objekter: {elapsed:?}");
+}
+
+#[test]
+fn corrupted_files_give_errors() {
+    let good = to_bytes(&full_document()).unwrap();
+    let truncated = &good[..good.len() / 2];
+    for bytes in [&b""[..], b"dette er ikke en zip-fil", truncated] {
+        let error = from_bytes(bytes).unwrap_err();
+        assert!(matches!(error, DocError::Archive(_)), "{error:?}");
+        assert!(error.to_string().contains("skadet"));
+    }
+
+    // Skadet innhold i et ellers lesbart arkiv.
+    let json = br#"{"format":{"major":1}}"#;
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let stored = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    zip.start_file("document.json", stored).unwrap();
+    zip.write_all(json).unwrap();
+    let mut bytes = zip.finish().unwrap().into_inner();
+    let at = bytes.windows(json.len()).position(|w| w == json).unwrap();
+    bytes[at] = b'[';
+    assert!(matches!(from_bytes(&bytes), Err(DocError::Archive(_))));
+}
+
+#[test]
+fn bad_contents_give_errors() {
+    let missing = zip_with(&[("README.txt", b"hei")]);
+    assert!(matches!(from_bytes(&missing), Err(DocError::MissingDocument)));
+
+    let not_json = zip_with(&[("document.json", b"{")]);
+    assert!(matches!(from_bytes(&not_json), Err(DocError::Json(_))));
+
+    for value in [json!({}), json!([]), json!({"format": "en"})] {
+        assert!(matches!(from_bytes(&file_with(&value)), Err(DocError::Invalid(_))), "{value}");
+    }
+
+    let wrong_type = json!({"format": {"major": 1}, "objects": 5});
+    assert!(matches!(from_bytes(&file_with(&wrong_type)), Err(DocError::Json(_))));
+
+    assert!(matches!(load("/finnes/ikke.skcas"), Err(DocError::Io { .. })));
+}
+
+#[test]
+fn newer_major_version_is_refused_in_norwegian() {
+    // Innholdet kan ha en helt annen form; versjonen sjekkes først.
+    let future = json!({"format": {"major": 2, "minor": 4}, "objects": "noe helt annet"});
+    let error = from_bytes(&file_with(&future)).unwrap_err();
+    assert!(matches!(error, DocError::NewerVersion { .. }), "{error:?}");
+    let message = error.to_string();
+    assert!(message.contains("nyere versjon") && message.contains("2.4"), "{message}");
+}
+
+#[test]
+fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
+    let mut value = serde_json::to_value(full_document()).unwrap();
+    value["format"]["minor"] = json!(9);
+    value["nyttFelt"] = json!({"a": 1});
+    value["metadata"]["forfatter"] = json!("x");
+    value["objects"][0]["style"]["skygge"] = json!(true);
+    value["objects"][0]["style"]["lineDash"] = json!("wavy");
+    value["views"]["graphics"]["gridType"] = json!("hex");
+    value["layout"]["subApp"] = json!("statistikk");
+    value["settings"]["language"] = json!("se");
+    let document = from_bytes(&file_with(&value)).unwrap();
+    assert_eq!(document.format, FormatVersion { major: 1, minor: 9 });
+    assert_eq!(document.objects[0].style.line_dash, LineDash::Solid);
+    assert_eq!(document.views.graphics.grid_type, GridType::Major);
+    assert_eq!(document.layout.sub_app, SubApp::Graf);
+    assert_eq!(document.settings.language, Language::Nb);
+    assert_eq!(document.settings.font_size, 22);
+
+    // Ved lagring merkes filen med formatet den faktisk skrives i.
+    let saved = from_bytes(&to_bytes(&document).unwrap()).unwrap();
+    assert_eq!(saved.format, FormatVersion::CURRENT);
+}
+
+#[test]
+fn missing_fields_get_defaults() {
+    let value = json!({"format": {"major": 1}, "objects": [{"definition": "a = 1"}]});
+    let document = from_bytes(&file_with(&value)).unwrap();
+    assert_eq!(document.objects[0].style, Style::default());
+    assert_eq!(document.settings, Settings::default());
+}
+
+#[test]
+fn older_versions_are_migrated() {
+    let old = json!({"format": {"major": 0, "minor": 3}, "metadata": {"title": "Gammel"}});
+    assert_eq!(migrate(old.clone()).unwrap()["format"], json!({"major": 1, "minor": 0}));
+    let document = from_bytes(&file_with(&old)).unwrap();
+    assert_eq!(document.format, FormatVersion::CURRENT);
+    assert_eq!(document.metadata.title, "Gammel");
+}
+
+#[test]
+fn saving_replaces_the_file_and_leaves_no_temp_files() {
+    let dir = TempDir::new();
+    let path = dir.0.join("a.skcas");
+    save(&Document::new("første"), &path).unwrap();
+    save(&full_document(), &path).unwrap();
+    assert_eq!(load(&path).unwrap(), full_document());
+    assert_eq!(dir.entries(), ["a.skcas"]);
+
+    // En mislykket lagring rører verken filen eller mappen.
+    let mut bad = full_document();
+    bad.views.graphics.viewport.xmin = f64::NAN;
+    assert!(matches!(save(&bad, &path), Err(DocError::Invalid(_))));
+    let mut bad = full_document();
+    bad.objects[0].style.thickness = f32::INFINITY;
+    assert!(matches!(save(&bad, &path), Err(DocError::Invalid(_))));
+    assert_eq!(load(&path).unwrap(), full_document());
+
+    // Navnet er opptatt av en mappe, så det siste steget feiler.
+    fs::create_dir(dir.0.join("mappe.skcas")).unwrap();
+    assert!(matches!(
+        save(&Document::default(), dir.0.join("mappe.skcas")),
+        Err(DocError::Io { .. })
+    ));
+    assert_eq!(dir.entries(), ["a.skcas", "mappe.skcas"]);
+}
+
+#[test]
+fn autosave_can_be_written_recovered_and_discarded() {
+    let dir = TempDir::new();
+    let app = dir.0.join("data");
+    assert!(autosave_path(&app).starts_with(&app));
+    assert_eq!(recover_autosave(&app).unwrap(), None);
+    discard_autosave(&app).unwrap();
+
+    write_autosave(&full_document(), &app).unwrap();
+    assert_eq!(recover_autosave(&app).unwrap(), Some(full_document()));
+    discard_autosave(&app).unwrap();
+    assert_eq!(recover_autosave(&app).unwrap(), None);
+
+    fs::write(autosave_path(&app), "søppel").unwrap();
+    assert!(recover_autosave(&app).is_err());
+}
+
+#[test]
+fn recent_files_are_limited_ordered_and_persisted() {
+    let dir = TempDir::new();
+    let app = dir.0.join("data");
+    assert!(RecentFiles::load(&app).files().is_empty());
+
+    let mut recent = RecentFiles::default();
+    for i in 0..15 {
+        recent.add(format!("/tmp/{i}.skcas"));
+    }
+    recent.add("/tmp/10.skcas");
+    assert_eq!(recent.files().len(), MAX_RECENT_FILES);
+    assert_eq!(recent.files()[0], PathBuf::from("/tmp/10.skcas"));
+    assert_eq!(recent.files()[1], PathBuf::from("/tmp/14.skcas"));
+    assert_eq!(recent.files().iter().filter(|p| p.ends_with("10.skcas")).count(), 1);
+
+    recent.save(&app).unwrap();
+    assert_eq!(RecentFiles::load(&app), recent);
+
+    recent.remove(&PathBuf::from("/tmp/10.skcas"));
+    assert_eq!(recent.files().len(), MAX_RECENT_FILES - 1);
+    recent.clear();
+    assert!(recent.files().is_empty());
+
+    fs::write(app.join("recent.json"), "{ødelagt").unwrap();
+    assert!(RecentFiles::load(&app).files().is_empty());
+}
+
+#[test]
+fn markdown_export_escapes_table_syntax() {
+    let rows = [
+        CasRow { input: "abs(x) | 2*x_1\ny".into(), mode: CasMode::Exact, output: None },
+        full_document().cas_rows.remove(0),
+    ];
+    assert_eq!(
+        export_cas_rows_markdown(&rows),
+        "| # | Inndata | Modus | Resultat |\n|---|---|---|---|\n\
+         | 1 | abs(x) \\| 2\\*x\\_1<br>y | Eksakt |  |\n\
+         | 2 | solve(x^2 = 2) | Numerisk | x = 1.41 |\n"
+    );
+}
+
+#[test]
+fn csv_export_quotes_fields() {
+    let objects = [ObjectRecord {
+        name: "A".into(),
+        kind: "point".into(),
+        definition: "A = (1, 2)".into(),
+        caption: Some("kalt \"A\"\nher".into()),
+        ..ObjectRecord::default()
+    }];
+    assert_eq!(
+        export_objects_csv(&objects),
+        "name,kind,definition,caption,color,hidden\r\n\
+         A,point,\"A = (1, 2)\",\"kalt \"\"A\"\"\nher\",#1565c0,false\r\n"
+    );
+}
