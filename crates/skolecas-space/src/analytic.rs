@@ -8,6 +8,7 @@ use crate::geom::{coincide, parallel, tolerance};
 use crate::{Circle3, Line3, Plane, Point3, Segment3, SpaceError, Sphere, Vec3};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum LinePlane {
     /// Ett skjæringspunkt, `line.at(t)`.
     Point {
@@ -20,6 +21,7 @@ pub enum LinePlane {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum PlanePlane {
     Line(Line3),
     Parallel,
@@ -27,6 +29,7 @@ pub enum PlanePlane {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum LineLine {
     Intersect(Point3),
     Parallel {
@@ -42,6 +45,7 @@ pub enum LineLine {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum LineSphere {
     Miss,
     Tangent(Point3),
@@ -50,6 +54,7 @@ pub enum LineSphere {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum PlaneSphere {
     Miss,
     Tangent(Point3),

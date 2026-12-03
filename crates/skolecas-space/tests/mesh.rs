@@ -179,6 +179,9 @@ fn poles_and_jumps_make_no_walls() {
             }
         }
     }
+    // Raske svingninger er kontinuerlige og skal ikke få hull.
+    let waves = surface("4 sin(5x) sin(5y)", &view, 200);
+    assert_eq!(waves.triangle_count(), 80_000);
     // En bratt, men kontinuerlig flate beholdes.
     let steep = surface("40x", &view, 50);
     assert!(!steep.is_empty());
@@ -301,6 +304,8 @@ fn implicit_sphere() {
         close(mesh.area(), exact, 0.02 * exact);
         close(mesh.signed_volume(), exact, 0.02 * exact);
         assert_eq!(closed_euler(&mesh, false), 2, "cells = {cells}");
+        // Lukket trekantnett: halvannen kant per trekant.
+        assert_eq!(mesh.edges.len() / 2, 3 * mesh.triangle_count() / 2);
         for (p, n) in mesh.positions.iter().zip(&mesh.normals) {
             let p = Vec3::from_f32(*p);
             close(p.length(), 3.0, 0.03);

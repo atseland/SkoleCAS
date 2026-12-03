@@ -14,9 +14,11 @@ const MAX_DEPTH: u32 = 10;
 const BUDGET: usize = 100_000;
 
 /// Er det et sprang mellom `f(0) = a` og `f(1) = b`? Halverer mot den lengste delen: for en
-/// kontinuerlig funksjon krymper avstanden, ved sprang og poler blir den stående.
+/// kontinuerlig funksjon krymper avstanden (vanligvis etter ett–to steg), ved sprang og poler blir
+/// den stående.
 pub(crate) fn is_jump(mut f: impl FnMut(f64) -> Point3, a: Point3, b: Point3) -> bool {
-    let start = a.distance(b);
+    // Litt over halvparten, så en rett strekning godtas etter første halvering.
+    let small = 0.501 * a.distance(b);
     let (mut t0, mut p0, mut t1, mut p1) = (0.0, a, 1.0, b);
     for _ in 0..JUMP_STEPS {
         let t = 0.5 * (t0 + t1);
@@ -29,8 +31,11 @@ pub(crate) fn is_jump(mut f: impl FnMut(f64) -> Point3, a: Point3, b: Point3) ->
         } else {
             (t0, p0) = (t, p);
         }
+        if p0.distance(p1) <= small {
+            return false;
+        }
     }
-    p0.distance(p1) > 0.5 * start
+    true
 }
 
 /// Kurven `(x(t), y(t), z(t))` for `t` i `range`, klippet mot boksen. Samplingen forfines der

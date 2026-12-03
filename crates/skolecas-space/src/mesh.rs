@@ -70,6 +70,19 @@ impl Mesh3 {
     pub(crate) fn push_edge(&mut self, a: u32, b: u32) {
         self.edges.extend([a, b]);
     }
+
+    /// Alle trekantkantene, hver av dem én gang, som streker.
+    pub(crate) fn edges_from_triangles(&mut self) {
+        let (triangles, _) = self.indices.as_chunks::<3>();
+        let mut edges: Vec<(u32, u32)> = triangles
+            .iter()
+            .flat_map(|&[a, b, c]| [(a, b), (b, c), (c, a)])
+            .map(|(a, b)| (a.min(b), a.max(b)))
+            .collect();
+        edges.sort_unstable();
+        edges.dedup();
+        self.edges = edges.into_iter().flat_map(|(a, b)| [a, b]).collect();
+    }
 }
 
 /// Kule med jevne normaler. Nettet er lukket: ett hjørne i hver pol og sydd søm.

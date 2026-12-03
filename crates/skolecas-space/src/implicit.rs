@@ -101,6 +101,7 @@ fn march<F: FnMut(Point3) -> f64>(mut f: F, view: &ViewBox, n: usize) -> Mesh3 {
         }
     }
     m.fix_flat_normals();
+    m.mesh.edges_from_triangles();
     m.mesh
 }
 
