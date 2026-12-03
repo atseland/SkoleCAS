@@ -43,6 +43,58 @@ pub fn ev(e: &Expr, v: &Vals) -> f64 {
     eval_f64(e, v).unwrap_or(f64::NAN)
 }
 
+fn mentions_pi(e: &Expr) -> bool {
+    matches!(e, Expr::Constant(Constant::Pi)) || e.children().iter().any(|c| mentions_pi(c))
+}
+
+/// `sin(π)` er 1,2·10⁻¹⁶ i flyttall og eksakt 0, og under en rot blir forskjellen synlig. En
+/// konstant trigonometrisk verdi av π som bare er avrundingsstøy, settes derfor til 0.
+fn without_noise(e: &Expr) -> Expr {
+    if let Expr::Call { name, args } = e
+        && matches!(name.as_str(), "sin" | "cos" | "tan" | "cot")
+        && e.free_symbols().is_empty()
+        && args.iter().any(mentions_pi)
+        && ev(e, &Vals::default()).abs() < 1e-15
+    {
+        return Expr::int(0);
+    }
+    e.map_children(without_noise)
+}
+
+/// Trigonometri av et stort tall som ikke er skrevet som et tall (`cot(e^30)`): feilen i
+/// argumentet slår rett ut i verdien, så to utregninger i flyttall kan gi helt ulike tall.
+fn lost_angle(e: &Expr) -> bool {
+    let here = match e {
+        Expr::Call { name, args } if matches!(name.as_str(), "sin" | "cos" | "tan" | "cot") => {
+            args.iter().any(|a| {
+                a.free_symbols().is_empty()
+                    && !matches!(a, Expr::Number(_))
+                    && ev(a, &Vals::default()).abs() > 1e6
+            })
+        }
+        _ => false,
+    };
+    here || e.children().iter().any(|c| lost_angle(c))
+}
+
+/// Er et radikand i `e` null både i `x` og tett på begge sider? Da er kjerneregelens `0/0` der
+/// (`root(abs(x) - x, 3)` for `x > 0`), selv om funksjonen er konstant og har en derivert.
+fn flat_zero_radicand(e: &Expr, var: &str, x: f64) -> bool {
+    let radicand = match e {
+        Expr::Call { name, args } if matches!(name.as_str(), "sqrt" | "cbrt" | "root") => {
+            args.first()
+        }
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs }
+            if rhs.free_symbols().is_empty() && ev(rhs, &Vals::default()).fract() != 0.0 =>
+        {
+            Some(&**lhs)
+        }
+        _ => None,
+    };
+    let zero = |u: &Expr| [-1e-3, 0.0, 1e-3].iter().all(|d| ev(u, &Vals::one(var, x + d)) == 0.0);
+    radicand.is_some_and(zero) || e.children().iter().any(|c| flat_zero_radicand(c, var, x))
+}
+
 fn symbols(e: &Expr) -> Vec<String> {
     e.free_symbols().into_iter().collect()
 }
@@ -91,6 +143,7 @@ fn close(a: f64, b: f64, tol: f64) -> bool {
 
 /// Omforming (forenkle/utvid/faktoriser): lik verdi overalt hvor inndata er definert.
 pub fn same_function(input: &Expr, output: &Expr) -> Check {
+    let (input, output) = (&without_noise(input), &without_noise(output));
     let mut names = symbols(input);
     for n in symbols(output) {
         if !names.contains(&n) {
@@ -104,10 +157,6 @@ pub fn same_function(input: &Expr, output: &Expr) -> Check {
             continue;
         }
         let b = ev(output, &v);
-        // `sin(π)` er 1.2e-16 i flyttall; en rot av det blir synlig.
-        if (a - b).abs() < 2e-5 && to_text(input).contains("sin(π") {
-            continue;
-        }
         if !close(a, b, 1e-7) {
             // Utslokning: godta når inndata selv er ustabil i punktet.
             let jitter = Vals(v.0.iter().map(|(n, x)| (n.clone(), x * (1.0 + 1e-13))).collect());
@@ -718,6 +767,7 @@ fn central(f: &dyn Fn(f64) -> f64, x: f64) -> Option<f64> {
 
 /// `g` skal ha den deriverte `f`.
 pub fn is_derivative(primitive: &Expr, f: &Expr, var: &str) -> Check {
+    let (primitive, f) = (&without_noise(primitive), &without_noise(f));
     let mut params = symbols(f);
     for n in symbols(primitive) {
         if !params.contains(&n) {
@@ -766,6 +816,7 @@ pub fn is_derivative(primitive: &Expr, f: &Expr, var: &str) -> Check {
 
 /// `got` skal være den deriverte av `f`.
 pub fn derivative(f: &Expr, var: &str, got: &Expr) -> Check {
+    let (f, got) = (&without_noise(f), &without_noise(got));
     let mut params = symbols(f);
     params.retain(|n| n != var);
     let base =
@@ -777,6 +828,9 @@ pub fn derivative(f: &Expr, var: &str, got: &Expr) -> Check {
         }
         let Some(want) = central(&at, x) else { continue };
         let v = ev(got, &base.with(var, x));
+        if v.is_nan() && flat_zero_radicand(f, var, x) {
+            continue;
+        }
         if !close(v, want, 1e-5) {
             return Err(format!(
                 "({})' = {} er galt i {var} = {x}: {v} mot {want}",
@@ -903,6 +957,10 @@ pub fn divergent(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Option<f64> {
 }
 
 pub fn definite(f: &Expr, var: &str, a: &Expr, b: &Expr, got: &Expr) -> Check {
+    if lost_angle(f) {
+        return Ok(());
+    }
+    let (f, got) = (&without_noise(f), &without_noise(got));
     let (a, b) = (ev(a, &Vals::default()), ev(b, &Vals::default()));
     let v = ev(got, &Vals::default());
     if let Some(s) = divergent(&|x| ev(f, &Vals::one(var, x)), a, b) {
@@ -975,7 +1033,14 @@ pub fn limit(f: &Expr, var: &str, at: f64, got: &Expr) -> Check {
         }
         let low = values.iter().copied().fold(f64::INFINITY, f64::min);
         let high = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        let settled = high - low <= 1e-3 * low.abs().max(1.0);
+        let spread = high - low;
+        let settled = if v.is_infinite() {
+            // Mot uendelig vokser verdiene. Små verdier som står stille eller krymper målt mot
+            // seg selv, gjør ikke det, selv om utslaget er lite målt mot 1.
+            spread <= 1e-3 * low.abs().max(high.abs()) || values[8].abs() <= 0.5 * values[0].abs()
+        } else {
+            spread <= 1e-3 * low.abs().max(1.0)
+        };
         let off = (v - values[8]).abs();
         let far = if v.is_infinite() {
             v != values[8] && values[8].abs() < 1e3
@@ -1040,7 +1105,12 @@ pub fn extrema(f: &Expr, got: &[Expr], a: f64, b: f64) -> Check {
         let x = a + step * i as f64 + 0.000_317;
         let (p, y, q) = (at(x - step), at(x), at(x + step));
         let peak = (y > p + 1e-10 && y > q + 1e-10) || (y < p - 1e-10 && y < q - 1e-10);
-        if peak && tame(&at, x) && !found.iter().any(|v| (v - x).abs() <= 3.0 * step) {
+        // Et hull tett ved (`x^2 + (x/x)` i 0): bunnen av kurven er ikke med i den.
+        let hole = || {
+            let (low, high) = ((x - step) * 2520.0, (x + step) * 2520.0);
+            (low.ceil() as i64..=high.floor() as i64).any(|k| !at(k as f64 / 2520.0).is_finite())
+        };
+        if peak && tame(&at, x) && !hole() && !found.iter().any(|v| (v - x).abs() <= 3.0 * step) {
             return Err(format!("{}: mangler ekstremalpunkt nær {x} (fant {found:?})", to_text(f)));
         }
     }
@@ -1117,6 +1187,7 @@ pub fn zeros(f: &Expr, got: &[Expr], a: f64, b: f64) -> Check {
 
 /// Tangenten `y = m·x + b` i `x = at`.
 pub fn tangent(f: &Expr, at: f64, line: &Expr) -> Check {
+    let f = &without_noise(f);
     let value = |x: f64| ev(f, &Vals::one("x", x));
     if !value(at).is_finite() {
         return Err(format!(

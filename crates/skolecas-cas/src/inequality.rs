@@ -18,11 +18,13 @@ struct End {
     value: f64,
     closed: bool,
     exact: bool,
+    /// Bevist et annet punkt enn naboer toleransen ellers ville slått det sammen med.
+    apart: bool,
 }
 
 impl End {
     fn infinite(value: f64) -> Self {
-        End { node: None, value, closed: false, exact: true }
+        End { node: None, value, closed: false, exact: true, apart: false }
     }
 }
 
@@ -32,9 +34,15 @@ struct Piece {
     high: End,
 }
 
+/// Avstanden flyttallsavrunding alene kan forklare mellom to utregninger av samme tall.
+fn rounding(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 64.0 * f64::EPSILON * a.abs().max(1.0)
+}
+
 /// Er to endepunkter (eller delepunkter) samme tall?
 fn same(a: &End, b: &End) -> bool {
     match (&a.node, &b.node) {
+        (Some(p), Some(q)) if a.apart || b.apart => p == q || rounding(a.value, b.value),
         (Some(p), Some(q)) => solve::same_value((p, a.value, a.exact), (q, b.value, b.exact)),
         _ => a.value == b.value,
     }
@@ -107,6 +115,8 @@ struct Critical {
     exact: bool,
     /// Nullpunkt for differansen mellom sidene.
     zero: bool,
+    /// Se [`End::apart`].
+    apart: bool,
 }
 
 fn compare(op: RelOp, l: f64, r: f64) -> bool {
@@ -122,19 +132,37 @@ fn compare(op: RelOp, l: f64, r: f64) -> bool {
     }
 }
 
-/// Returnerer `true` når delepunktene måtte søkes numerisk.
+/// De to sidene av ulikheten.
+struct Sides {
+    left: Fun,
+    right: Fun,
+}
+
+impl Sides {
+    /// Er det eksakte punktet `exact` beviselig et annet enn den tilnærmede nullpunktet `near`
+    /// for differansen? Slik er det når sidene tydelig er ulike i det eksakte punktet: en rot
+    /// tett inntil en kant av definisjonsmengden (`e^(-11) = sqrt(x + 3)`).
+    fn apart(&self, exact: f64, near: f64) -> bool {
+        if rounding(exact, near) {
+            return false;
+        }
+        let (l, r) = (self.left.at(exact), self.right.at(exact));
+        let d = (l - r).abs();
+        d.is_finite() && d > 1e-12 && d > 1e-9 * l.abs().max(r.abs())
+    }
+}
+
 fn collect(
     points: &mut Vec<Critical>,
     f: &Node,
     var: &str,
     zero: bool,
     special: &[f64],
-) -> Result<bool> {
-    let mut searched = false;
+    sides: &Sides,
+) -> Result<()> {
     let roots = match solve::zeros(&solve::prepare(f, var), var, Domain::Real, 0) {
         Ok(r) => r.list,
         Err(CasError::CannotSolve | CasError::TooLarge) => {
-            searched = true;
             let fun = Fun::new(f, var)?;
             let at = |x: f64| fun.at(x);
             let (found, truncated) = numeric::roots_global_around(&at, special);
@@ -168,15 +196,25 @@ fn collect(
         let Some(value) = numeric::value(&r.value) else { continue };
         // Falske røtter (etter kvadrering o.l.) er bare vanlige delepunkter.
         let zero = zero && (!r.needs_check() || solve::satisfies(f, var, &r));
-        let found = points
-            .iter_mut()
-            .find(|p| solve::same_value((&p.node, p.value, p.exact), (&r.value, value, r.exact)));
+        let mut apart = false;
+        let mut found = None;
+        for p in points.iter_mut() {
+            if !solve::same_value((&p.node, p.value, p.exact), (&r.value, value, r.exact)) {
+                continue;
+            }
+            if p.zero && !p.exact && r.exact && sides.apart(value, p.value) {
+                (p.apart, apart) = (true, true);
+                continue;
+            }
+            found = Some(p);
+            break;
+        }
         match found {
             Some(p) => p.zero |= zero,
-            None => points.push(Critical { node: r.value, value, exact: r.exact, zero }),
+            None => points.push(Critical { node: r.value, value, exact: r.exact, zero, apart }),
         }
     }
-    Ok(searched)
+    Ok(())
 }
 
 /// Sannhetsverdien i det åpne intervallet `(a, b)` uten delepunkter, etterprøvd i flere punkter.
@@ -305,22 +343,22 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     if numeric::has_steps(&difference) {
         return unsupported("Ulikheter med avrunding, fortegn eller rest støttes ikke ennå.");
     }
+    let sides = Sides { left: Fun::new(&left, var)?, right: Fun::new(&right, var)? };
     let mut points = Vec::new();
     if difference.depends_on(var) {
         let special = solve::boundaries(&conditions, var);
-        collect(&mut points, &difference, var, true, &special)?;
+        collect(&mut points, &difference, var, true, &special, &sides)?;
         let denominator = crate::factor::denominator(&difference)?;
         if denominator.depends_on(var) {
-            collect(&mut points, &denominator, var, false, &[])?;
+            collect(&mut points, &denominator, var, false, &[], &sides)?;
         }
     }
     for c in &conditions {
-        collect(&mut points, c.argument(), var, false, &[])?;
+        collect(&mut points, c.argument(), var, false, &[], &sides)?;
     }
     points
         .sort_by(|a, b| solve::compare_values((Some(&a.node), a.value), (Some(&b.node), b.value)));
-    let l = Fun::new(&left, var)?;
-    let r = Fun::new(&right, var)?;
+    let Sides { left: l, right: r } = &sides;
     let domain = conditions
         .iter()
         .map(|c| Ok((Fun::new(c.argument(), var)?, c)))
@@ -329,7 +367,7 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     let mut truth = Vec::with_capacity(points.len() * 2 + 1);
     for i in 0..=points.len() {
         let low = i.checked_sub(1).map(|j| points[j].value);
-        truth.push(between(op, &l, &r, &domain, low, points.get(i).map(|p| p.value))?);
+        truth.push(between(op, l, r, &domain, low, points.get(i).map(|p| p.value))?);
         let Some(p) = points.get(i) else { break };
         let defined = conditions.iter().all(|c| holds(c, var, p));
         let value = if !defined {
@@ -344,7 +382,7 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     }
     let end = |i: usize, closed: bool| {
         let p = &points[i];
-        End { node: Some(p.node.clone()), value: p.value, closed, exact: p.exact }
+        End { node: Some(p.node.clone()), value: p.value, closed, exact: p.exact, apart: p.apart }
     };
     let mut out = Vec::new();
     let mut start: Option<End> = None;
@@ -409,7 +447,8 @@ fn set(expr: &Expr, var: &str) -> Result<Vec<Piece>> {
             let mut out = Vec::new();
             for r in roots.list {
                 let Some(value) = numeric::value(&r.value) else { continue };
-                let e = End { node: Some(r.value), value, closed: true, exact: r.exact };
+                let e =
+                    End { node: Some(r.value), value, closed: true, exact: r.exact, apart: false };
                 out.push(Piece { low: e.clone(), high: e });
             }
             Ok(out)

@@ -205,6 +205,37 @@ fn conditions_are_checked() {
     assert!(oracle::partial_form(&p("x/(x - 1)"), "x").is_err());
 }
 
+/// Unntakene for det flyttall ikke kan avgjøre, må ikke slippe gjennom gale svar av samme form.
+#[test]
+fn float_exceptions_stay_narrow() {
+    // `sin(π)` er eksakt 0, men bare den.
+    let noisy = p("root(sin(pi), 4) - x");
+    assert!(oracle::is_derivative(&p("-x^2/2"), &noisy, "x").is_ok());
+    assert!(oracle::is_derivative(&p("x/10 - x^2/2"), &noisy, "x").is_err());
+    assert!(oracle::tangent(&p("1 - sin(pi)^(1/3)"), -4.0, &p("y = 1")).is_ok());
+    assert!(oracle::tangent(&p("1 - sin(pi)^(1/3)"), -4.0, &p("y = 0.9")).is_err());
+    // Hull tett ved et prøvepunkt: ingen bunn der, men andre bunner kan ikke mangle.
+    assert!(oracle::extrema(&p("3x^2 + (x/x)"), &[], -5.4, 6.2).is_ok());
+    assert!(oracle::extrema(&p("3x^2 + 1"), &[], -5.4, 6.2).is_err());
+    assert!(oracle::extrema(&p("3(x - 1)^2 + (x/x)"), &[], -5.4, 6.2).is_err());
+    // Grense mot uendelig med små funksjonsverdier.
+    let slow = p("ln(sqrt(x + x))/10^5");
+    assert!(oracle::limit(&slow, "x", 0.0, &p("-inf")).is_ok());
+    assert!(oracle::limit(&p("x/10^5"), "x", 0.0, &p("-inf")).is_err());
+    assert!(oracle::limit(&p("1 + x"), "x", 0.0, &p("inf")).is_err());
+    assert!(oracle::limit(&p("x^2/10^5 + 1/10^5"), "x", 0.0, &p("inf")).is_err());
+    // Kjerneregelen er `0/0` der et radikand er null på et helt stykke, og bare der.
+    let flat = p("root(abs(x) - x, 3)");
+    let chain = p("(x/abs(x) - 1)/(3 (abs(x) - x)^(2/3))");
+    assert!(oracle::derivative(&flat, "x", &chain).is_ok());
+    assert!(oracle::derivative(&flat, "x", &p("0")).is_err());
+    assert!(oracle::derivative(&p("root(x, 3)"), "x", &p("0/0")).is_err());
+    // Trigonometri av store tall kan ikke prøves; av små kan den.
+    let (a, b) = (p("3"), p("7"));
+    assert!(oracle::definite(&p("cot(e^30)"), "x", &a, &b, &p("4 cot(e^30)")).is_ok());
+    assert!(oracle::definite(&p("cot(e^2)"), "x", &a, &b, &p("5 cot(e^2)")).is_err());
+}
+
 // --- ode ---
 #[test]
 fn wrong_ode_solutions_are_rejected() {

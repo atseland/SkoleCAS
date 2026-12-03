@@ -721,6 +721,10 @@ pub(crate) fn definite(
                  numerisk integrasjon støtter ikke uendelige grenser. Det kan godt konvergere.",
             );
         }
+        // En integrand med meningsløse flyttallsverdier gir et meningsløst tall.
+        if numeric::lost_period(&f) {
+            return unsupported(numeric::LOST_PERIOD);
+        }
         let fun = Fun::new(&f, x)?;
         let features = found.get_or_init(|| features(&f, x));
         numeric::quadrature(&|t| fun.at(t), low, high, features.as_deref(), piecewise(&f))
@@ -745,7 +749,9 @@ pub(crate) fn definite(
             })
         };
         let value = simplify(&node::sub(at(b)?, at(a)?)).ok()?;
-        if value.has_symbols() {
+        // En konstant integrand har en antiderivert uten sprang, så det eksakte svaret står seg
+        // selv om det ikke kan etterprøves i flyttall.
+        if value.has_symbols() || (!f.depends_on(x) && numeric::lost_period(&value)) {
             return Some(value);
         }
         let v = numeric::value(&value)?;

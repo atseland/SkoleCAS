@@ -35,16 +35,42 @@ pub(super) fn vanishes(g: &Node) -> bool {
 
 /// Poler og kanter av definisjonsmengden: nullpunktene til betingelsene.
 pub(crate) fn boundaries(conditions: &[Constraint], var: &str) -> Vec<f64> {
+    boundary_sets(conditions, var).into_iter().flat_map(|set| set.points).collect()
+}
+
+/// Nullpunktene til én betingelse.
+struct Boundaries {
+    /// Stigende. Bare de nærmest origo når `endless`.
+    points: Vec<f64>,
+    /// Betingelsen er `≠ 0`, så punktene kan være poler.
+    pole: bool,
+    /// Det finnes flere enn søket lister opp, som regel uendelig mange (`sin x ≠ 0`).
+    endless: bool,
+}
+
+fn boundary_sets(conditions: &[Constraint], var: &str) -> Vec<Boundaries> {
     let mut out = Vec::new();
     for c in conditions {
         if crate::budget::exhausted() {
             break;
         }
         if let Ok(fun) = Fun::new(c.argument(), var) {
-            out.extend(numeric::roots_global(&|x| fun.at(x)));
+            let (points, endless) = numeric::roots_global_counted(&|x| fun.at(x));
+            out.push(Boundaries { points, pole: matches!(c, Constraint::NonZero(_)), endless });
         }
     }
     out
+}
+
+/// Følger røttene en uendelig rekke poler (`x^2 = cot(x)`)? Slik er det når søket har funnet en
+/// rot helt ute mellom de ytterste polene som ble listet opp. Lenger ute ligger røttene tettere
+/// inntil polene enn prøvepunktene kan se.
+fn follows_poles(found: &[f64], sets: &[Boundaries]) -> bool {
+    sets.iter().filter(|set| set.pole && set.endless).any(|set| {
+        let p = &set.points;
+        let outermost = [p.get(..2), p.len().checked_sub(2).and_then(|i| p.get(i..))];
+        outermost.into_iter().flatten().any(|w| found.iter().any(|x| *x >= w[0] && *x <= w[1]))
+    })
 }
 
 /// Røtter akkurat på kanten av definisjonsmengden (`√x − x` i 0) gir ikke fortegnsskifte og
@@ -65,6 +91,48 @@ pub(crate) fn add_edge_roots(
     found.sort_by(f64::total_cmp);
 }
 
+/// Delene av `f` som gjør `f` til null når de selv er null: argumentet til `abs` og røtter,
+/// grunntallet i en potens med positiv eksponent og faktorene i et produkt.
+fn vanishing_parts(f: &Node, out: &mut Vec<Node>) {
+    match f {
+        Node::Mul(factors) => factors.iter().for_each(|g| vanishing_parts(g, out)),
+        Node::Pow(b, e) if e.as_num().is_some_and(Signed::is_positive) => vanishing_parts(b, out),
+        // En negativ potens blir aldri null.
+        Node::Pow(_, e) if e.as_num().is_some_and(Signed::is_negative) => {}
+        Node::Func(n, a) if matches!(n.as_str(), "abs" | "sqrt" | "cbrt") && a.len() == 1 => {
+            vanishing_parts(&a[0], out);
+        }
+        other => out.push(other.clone()),
+    }
+}
+
+/// En spiss rot (`abs(cbrt(x))`) gir verken fortegnsskifte eller en verdi nær null i flyttall.
+/// Den finnes som rot i en del av uttrykket, når hele uttrykket har en verdi der.
+pub(crate) fn add_factor_roots(
+    found: &mut Vec<f64>,
+    f: &Node,
+    whole: &dyn Fn(f64) -> f64,
+    var: &str,
+    (a, b): (f64, f64),
+) -> Result<()> {
+    let mut parts = Vec::new();
+    vanishing_parts(f, &mut parts);
+    if parts.len() == 1 && parts[0] == *f {
+        return Ok(());
+    }
+    for g in parts.iter().filter(|g| g.depends_on(var)) {
+        let fun = Fun::new(g, var)?;
+        for x in numeric::all_roots_in(&|x| fun.at(x), a, b)? {
+            let near = |r: &f64| (r - x).abs() <= 1e-6 * x.abs().max(1.0);
+            if whole(x).is_finite() && !found.iter().any(near) {
+                found.push(x);
+            }
+        }
+    }
+    found.sort_by(f64::total_cmp);
+    Ok(())
+}
+
 /// Søk etter løsninger numerisk når de symbolske metodene ikke strekker til.
 ///
 /// Søket gir bare svar det kan stå for: finner det ingenting, flere røtter enn grensen, eller
@@ -76,8 +144,10 @@ pub(super) fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<R
     }
     let fun = Fun::new(f, var).map_err(|_| CasError::CannotSolve)?;
     let at = |x: f64| fun.at(x);
-    let (found, truncated) = numeric::roots_global_around(&at, &boundaries(conditions, var));
-    if truncated {
+    let sets = boundary_sets(conditions, var);
+    let special: Vec<f64> = sets.iter().flat_map(|set| set.points.iter().copied()).collect();
+    let (found, truncated) = numeric::roots_global_around(&at, &special);
+    if truncated || follows_poles(&found, &sets) {
         return unsupported(
             "Likningen har svært mange (kanskje uendelig mange) løsninger. \
              Bruk NLøs med et intervall.",

@@ -65,6 +65,7 @@ pub(crate) fn numeric_roots(
     let found = match range {
         Some((a, b)) if a.is_finite() && b.is_finite() && a < b => {
             let mut found = numeric::all_roots_in(&f, a, b)?;
+            add_factor_roots(&mut found, &convert::difference(expr)?, &f, var, (a, b))?;
             add_edge_roots(&mut found, &f, &conditions, var, (a, b));
             if found.is_empty() && !proves_no_roots(expr, var, (a, b)) {
                 return Err(nothing_found(a, b));

@@ -56,8 +56,11 @@ fn cancellation(node: &Node) -> f64 {
 /// argumentet er omtrent `|x|·10^-16`, og den slår rett ut i funksjonsverdien.
 const MAX_INEXACT_ANGLE: f64 = 1e6;
 
+pub(crate) const LOST_PERIOD: &str = "Argumentet til en trigonometrisk funksjon er for stort \
+     til at desimalverdien kan regnes ut sikkert.";
+
 /// Har uttrykket en periodisk funksjon av et så stort tall at flyttallsverdien er meningsløs?
-fn lost_period(node: &Node) -> bool {
+pub(crate) fn lost_period(node: &Node) -> bool {
     node.any(&|n| {
         let Node::Func(name, args) = n else { return false };
         let [a] = args.as_slice() else { return false };
@@ -340,10 +343,7 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             return decimal_expr(v, digits);
         }
         if lost_period(&node) {
-            return unsupported(
-                "Argumentet til en trigonometrisk funksjon er for stort til at desimalverdien \
-                 kan regnes ut sikkert.",
-            );
+            return unsupported(LOST_PERIOD);
         }
         return match reliable(&node) {
             Value::Good(w) if w.is_finite() && w != 0.0 => {
