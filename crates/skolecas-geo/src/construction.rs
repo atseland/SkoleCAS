@@ -663,8 +663,8 @@ impl Construction {
     pub fn undo(&mut self) -> bool {
         self.close_groups();
         let Some(previous) = self.undo.pop() else { return false };
-        let current = std::mem::take(&mut self.state);
-        let (state, revision, back) = previous.swap(current, self.revision);
+        // --- skall --- en kopi, så tilstanden står igjen hvis byttet får panic.
+        let (state, revision, back) = previous.swap(self.state.clone(), self.revision);
         self.redo.push(back);
         (self.state, self.revision) = (state, revision);
         self.sync_mode();
@@ -674,8 +674,8 @@ impl Construction {
     pub fn redo(&mut self) -> bool {
         self.close_groups();
         let Some(next) = self.redo.pop() else { return false };
-        let current = std::mem::take(&mut self.state);
-        let (state, revision, back) = next.swap(current, self.revision);
+        // --- skall --- en kopi, så tilstanden står igjen hvis byttet får panic.
+        let (state, revision, back) = next.swap(self.state.clone(), self.revision);
         self.undo.push(back);
         (self.state, self.revision) = (state, revision);
         self.sync_mode();
