@@ -129,6 +129,8 @@ pub enum ObjectKind {
     Solid,
     Surface,
     Curve3,
+    // --- conic ---
+    Conic,
 }
 
 /// En utregnet verdi, klar til visning.
@@ -183,6 +185,10 @@ pub struct ObjectDto {
     pub decimal_value: Option<ValueDto>,
     pub slider: Option<SliderDto>,
     pub error: Option<ErrorDto>,
+    // --- conic ---
+    /// Undertype og likningsform for kjeglesnitt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conic: Option<crate::ConicDto>,
 }
 
 /// Endringer av et objekt. Felter som mangler, beholdes.

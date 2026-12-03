@@ -19,9 +19,8 @@ pub(crate) use define::{
     analyze, assemble, evaluate, index_limit, parts, solution_count, tangent_count,
 };
 pub(crate) use expr::{coefficients, is_conic_equation};
-pub use solve::{polar, tangent};
 pub(crate) use solve::{five_points, intersect_all, linear_conic, real_roots};
-
+pub use solve::{polar, tangent};
 
 /// Relativ toleranse når en koeffisient regnes som null.
 const ZERO: f64 = 1e-10;
@@ -43,11 +42,25 @@ pub enum ConicType {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ConicShape {
     /// `center + a·cos t·axis + b·sin t·axis⊥`; `a` er halvaksen langs `axis`.
-    Ellipse { center: Point2, axis: Vec2, a: f64, b: f64 },
+    Ellipse {
+        center: Point2,
+        axis: Vec2,
+        a: f64,
+        b: f64,
+    },
     /// `center + (a / cos t)·axis + b·tan t·axis⊥`; `axis` er hovedaksen.
-    Hyperbola { center: Point2, axis: Vec2, a: f64, b: f64 },
+    Hyperbola {
+        center: Point2,
+        axis: Vec2,
+        a: f64,
+        b: f64,
+    },
     /// `vertex + t·axis⊥ + t²/(4p)·axis`; `axis` peker inn i parabelen og `p > 0`.
-    Parabola { vertex: Point2, axis: Vec2, p: f64 },
+    Parabola {
+        vertex: Point2,
+        axis: Vec2,
+        p: f64,
+    },
     /// Én eller to rette linjer.
     Lines(Vec<Line>),
     Point(Point2),

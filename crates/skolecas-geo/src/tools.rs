@@ -604,10 +604,11 @@ impl ToolSession {
             (T::Intersect, [a, b])
                 if kinds.iter().all(|k| k.is_intersectable())
                     && !kinds.contains(&ObjectKind::Conic) =>
-            (0
-                ..intersection_count(kinds[0], kinds[1]))
-                .map(|index| D::Intersection { a: *a, b: *b, index })
-                .collect(),
+            {
+                (0..intersection_count(kinds[0], kinds[1]))
+                    .map(|index| D::Intersection { a: *a, b: *b, index })
+                    .collect()
+            }
             (T::Intersect, [a, b]) => {
                 let found: Vec<Definition> = intersections_between(c, *a, *b, self.view)
                     .into_iter()

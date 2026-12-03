@@ -25,6 +25,10 @@ struct ToolDefinition {
     order: u64,
     exact: bool,
     slider: Option<SliderSpec>,
+    // --- conic ---
+    /// Likningen til et kjeglesnitt vises på generell form.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    general_form: bool,
 }
 
 fn doc_mode(mode: CasMode) -> skolecas_doc::CasMode {
@@ -130,6 +134,8 @@ fn look(object: &ObjectRecord) -> Look {
         condition: None,
         fixed: s.fixed,
         unselectable: s.unselectable,
+        // --- conic --- ligger i geometrikjernens del av posten, se [`record`].
+        general_form: false,
     }
 }
 
@@ -158,6 +164,8 @@ fn object_record(record: Record) -> ObjectRecord {
         order: record.order,
         exact: record.style.exact,
         slider: record.slider,
+        // --- conic ---
+        general_form: record.style.look.general_form,
     };
     let s = record.style;
     let look = s.look;
@@ -254,7 +262,8 @@ fn record(object: &ObjectRecord) -> Result<Record, String> {
             label_visible: s.label_visible,
             layer: s.layer,
             exact: tool.exact,
-            look: look(object),
+            // --- conic ---
+            look: Look { general_form: tool.general_form, ..look(object) },
         },
         auxiliary: s.auxiliary,
         slider: tool.slider,

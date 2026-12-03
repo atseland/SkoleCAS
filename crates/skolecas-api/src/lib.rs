@@ -33,6 +33,9 @@ mod svg;
 mod format;
 mod grid;
 mod host;
+// --- conic ---
+mod conic;
+// --- /conic ---
 // --- probability ---
 pub mod hypothesis;
 pub mod probability;
@@ -60,6 +63,8 @@ pub use dto::{
 pub use host::Host;
 pub use seams::{Cas, Definition, Definitions, Engines, NoCas};
 pub use session::Session;
+// --- conic ---
+pub use conic::ConicDto;
 // --- calc ---
 pub use dto::{CalcDto, CalcResult};
 // --- settings/export/exam ---

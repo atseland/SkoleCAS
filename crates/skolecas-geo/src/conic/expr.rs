@@ -65,11 +65,7 @@ fn constant(v: f64) -> Poly {
 }
 
 fn order(p: &Poly) -> u32 {
-    if p[..3].iter().any(|v| *v != 0.0) {
-        2
-    } else {
-        u32::from(p[3] != 0.0 || p[4] != 0.0)
-    }
+    if p[..3].iter().any(|v| *v != 0.0) { 2 } else { u32::from(p[3] != 0.0 || p[4] != 0.0) }
 }
 
 fn multiply(a: &Poly, b: &Poly) -> Option<Poly> {

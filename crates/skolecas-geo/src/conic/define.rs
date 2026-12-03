@@ -120,9 +120,7 @@ pub(crate) fn parts(def: &ConicDef) -> (&'static str, Vec<Part>) {
         C::EllipsePoint { f1, f2, point } => ("EllipsePoint", vec![O(*f1), O(*f2), O(*point)]),
         C::EllipseRadius { f1, f2, a } => ("EllipseRadius", vec![O(*f1), O(*f2), E(a.clone())]),
         C::HyperbolaPoint { f1, f2, point } => ("HyperbolaPoint", vec![O(*f1), O(*f2), O(*point)]),
-        C::HyperbolaRadius { f1, f2, a } => {
-            ("HyperbolaRadius", vec![O(*f1), O(*f2), E(a.clone())])
-        }
+        C::HyperbolaRadius { f1, f2, a } => ("HyperbolaRadius", vec![O(*f1), O(*f2), E(a.clone())]),
         C::Parabola { focus, directrix } => ("ParabolaFocus", vec![O(*focus), O(*directrix)]),
         C::FivePoints { points } => ("ConicFivePoints", points.iter().map(|p| O(*p)).collect()),
         C::Focus { conic, index } => ("ConicFocus", vec![O(*conic), I(*index)]),
@@ -201,16 +199,16 @@ pub(crate) fn analyze(state: &State, def: &ConicDef) -> Result<ObjectKind, GeoEr
     use ObjectKind as K;
     let need = |id: ObjectId, ok: fn(K) -> bool| -> Result<(), GeoError> {
         let o = state.get(id)?;
-        if ok(o.kind) { Ok(()) } else { Err(GeoError::WrongType { name: o.name.clone(), found: o.kind }) }
+        if ok(o.kind) {
+            Ok(())
+        } else {
+            Err(GeoError::WrongType { name: o.name.clone(), found: o.kind })
+        }
     };
     let points = |ids: &[ObjectId]| ids.iter().try_for_each(|id| need(*id, |k| k == K::Point));
     let feature = |conic: ObjectId, index: usize, limit: usize, kind: K| {
         need_conic(state, conic)?;
-        if index < limit {
-            Ok(kind)
-        } else {
-            Err(GeoError::InvalidDefinition("ugyldig nummer"))
-        }
+        if index < limit { Ok(kind) } else { Err(GeoError::InvalidDefinition("ugyldig nummer")) }
     };
     match def {
         C::EllipsePoint { f1, f2, point } | C::HyperbolaPoint { f1, f2, point } => {

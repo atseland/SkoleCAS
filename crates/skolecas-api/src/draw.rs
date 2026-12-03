@@ -4,8 +4,8 @@
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 use skolecas_geo::{
-    Construction, Dash, GeoObject, GeoPrimitive, GeoValue, ObjectId, ObjectKind, Point2,
-    PointStyle, Shape,
+    Conic, ConicShape, Construction, Dash, GeoObject, GeoPrimitive, GeoValue, ObjectId, ObjectKind,
+    Point2, PointStyle, Shape,
 };
 
 use crate::{DrawItem, Style, Viewport, format, labels, region, svg};
@@ -119,6 +119,25 @@ impl<'a> Painter<'a> {
         (lo < hi).then(|| (origin + dir * lo, origin + dir * hi))
     }
 
+    // --- conic ---
+    /// Et punkt på kurven godt inne i utsnittet.
+    fn visible_point(&self, conic: &Conic) -> Option<Point2> {
+        let vp = *self.vp;
+        let inside = |p: &(f64, f64)| {
+            p.0 > vp.xmin
+                && p.0 < vp.xmin + 0.85 * (vp.xmax - vp.xmin)
+                && p.1 > vp.ymin
+                && p.1 < vp.ymin + 0.9 * (vp.ymax - vp.ymin)
+        };
+        let lines = conic.polylines(&numeric(&vp));
+        let found = lines
+            .iter()
+            .flatten()
+            .filter(|p| inside(p))
+            .max_by(|a, b| (a.0 + a.1).total_cmp(&(b.0 + b.1)));
+        found.map(|&(x, y)| Point2::new(x, y))
+    }
+
     /// Etikett med venstre ende av grunnlinjen `(dx, dy)` piksler fra `at`.
     fn label(&mut self, layer: u8, at: Point2, (dx, dy): (f64, f64), text: &str, color: &str) {
         let pos = [at.x + dx * self.ux, at.y + dy * self.uy];
@@ -210,8 +229,26 @@ impl<'a> Painter<'a> {
                 self.push(FILL, layer, DrawItem::Polygon { points, style, object: id });
                 anchor = anchor.map(|_| at(start + sweep / 2.0, radius * 1.5));
             }
+            // --- conic ---
+            Shape::Conic { conic } => {
+                if let ConicShape::Point(p) = conic.shape {
+                    let item =
+                        DrawItem::Point { pos: xy(p), style, label: None, object: id, draggable };
+                    self.push(POINT, layer, item);
+                } else {
+                    for line in conic.polylines(&numeric(self.vp)) {
+                        let points = line.into_iter().map(|(x, y)| [x, y]).collect();
+                        self.polyline(CURVE, layer, points, style.clone(), id);
+                    }
+                }
+            }
         }
         if let (Some(l), Some(at)) = (label, anchor) {
+            // --- conic --- etiketten står der kurven synes.
+            let at = match &primitive.shape {
+                Shape::Conic { conic } => self.visible_point(conic).unwrap_or(at),
+                _ => at,
+            };
             self.label(layer, at, (4.0, 4.0), &l.text, &color);
         }
     }

@@ -445,9 +445,7 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
             GeoValue::Point(*value(polygon)?.as_polygon()?.get(*index)?)
         }
         // --- conic ---
-        D::Tangent { point: p, circle, index }
-            if matches!(value(circle)?, GeoValue::Conic(_)) =>
-        {
+        D::Tangent { point: p, circle, index } if matches!(value(circle)?, GeoValue::Conic(_)) => {
             let GeoValue::Conic(c) = value(circle)? else { return None };
             line(crate::tangent(c, point(p)?, *index))?
         }

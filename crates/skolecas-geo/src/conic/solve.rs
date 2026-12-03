@@ -134,13 +134,8 @@ fn candidates(conic: &Conic, other: &[f64; 6]) -> Vec<Point2> {
             // x = a(s + 1/s)/2, y = b(s − 1/s)/2 går gjennom begge grenene; gang med 4s².
             let (aa, bb, cc) = (a * ha * ha, b * ha * hb, c * hb * hb);
             let (dd, ee) = (2.0 * d * ha, 2.0 * e * hb);
-            let poly = [
-                aa - bb + cc,
-                dd - ee,
-                2.0 * aa - 2.0 * cc + 4.0 * f,
-                dd + ee,
-                aa + bb + cc,
-            ];
+            let poly =
+                [aa - bb + cc, dd - ee, 2.0 * aa - 2.0 * cc + 4.0 * f, dd + ee, aa + bb + cc];
             real_roots(&poly)
                 .into_iter()
                 .filter(|s| s.abs() > 1e-12)

@@ -263,10 +263,12 @@ fn tools_make_conics() {
     for (x, y) in [(10.0, 0.0), (11.0, 2.0), (13.0, 2.5), (15.0, 0.5), (12.0, -2.0)] {
         click(&mut c, &mut s, x, y);
     }
-    let five = c.objects().find(|o| matches!(o.definition, D::Conic(C::FivePoints { .. }))).unwrap();
+    let five =
+        c.objects().find(|o| matches!(o.definition, D::Conic(C::FivePoints { .. }))).unwrap();
     assert!(five.value.is_defined());
     // Dra hele ellipsen ved brennpunktene og punktet.
-    let e = c.objects().find(|o| matches!(o.definition, D::Conic(C::EllipsePoint { .. }))).unwrap().id;
+    let e =
+        c.objects().find(|o| matches!(o.definition, D::Conic(C::EllipsePoint { .. }))).unwrap().id;
     c.drag_object(e, 1.0, 1.0).unwrap();
     assert!(conic(&c, e).center().unwrap().distance(Point2::new(1.0, 1.0)) < 1e-9);
     roundtrip(&c);

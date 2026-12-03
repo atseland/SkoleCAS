@@ -130,6 +130,11 @@ pub(crate) fn tool_named(id: &str) -> Option<Tool> {
         "translate" => Tool::Translate,
         "dilate" => Tool::Dilate,
         "slider" => Tool::Slider,
+        // --- conic ---
+        "ellipse" => Tool::Ellipse,
+        "hyperbola" => Tool::Hyperbola,
+        "parabola" => Tool::Parabola,
+        "conic5" => Tool::ConicFivePoints,
         _ => return None,
     })
 }

@@ -81,10 +81,7 @@ fn refine(
 ) {
     let mid = 0.5 * (s + t);
     let m = f(mid);
-    if depth < MAX_DEPTH
-        && out.len() < MAX_POINTS
-        && frame.near([a, m, b])
-        && !frame.flat(a, m, b)
+    if depth < MAX_DEPTH && out.len() < MAX_POINTS && frame.near([a, m, b]) && !frame.flat(a, m, b)
     {
         refine(frame, f, (s, a), (mid, m), depth + 1, out);
         refine(frame, f, (mid, m), (t, b), depth + 1, out);

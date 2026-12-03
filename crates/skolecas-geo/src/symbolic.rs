@@ -633,9 +633,7 @@ impl Lookup for StateLookup<'_> {
             (
                 ObjectKind::Line | ObjectKind::Equation | ObjectKind::Conic,
                 Some(e @ Expr::Equation { .. }),
-            ) => {
-                Binding::Value(e.clone())
-            }
+            ) => Binding::Value(e.clone()),
             _ => match value_expr(&object.value) {
                 // Målte vinkler står for det tallet brukeren ser.
                 Some(_) if self.0.degrees && object.kind == ObjectKind::Angle => object
