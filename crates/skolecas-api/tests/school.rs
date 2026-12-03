@@ -128,7 +128,7 @@ fn answers_are_spoken_as_they_are_shown() {
             }
             other => panic!("{line}: {other:?}"),
         };
-        session(degrees).a11y_speech(&[shown.text], "nb").remove(0)
+        session(degrees).a11y_speech(&[shown.text], skolecas_api::Language::Nb).remove(0)
     };
     assert_eq!(
         spoken(true, "Løs(sin(x) = 1/2, x)"),

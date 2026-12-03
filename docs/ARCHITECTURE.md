@@ -69,6 +69,10 @@ språk. `crates/skolecas-expr/tests/messages.rs` sjekker kodene i kildekoden mot
 språk har de samme parametrene, og at ingen tekster er ubrukte. Tekst fra biblioteker og
 operativsystemet sendes som den er (`raw`).
 
+Språkvalget er ett enum, `skolecas_doc::Language`, i dokumentet, appinnstillingene og alle
+kommandoer som tar et språk. (`skolecas_expr::commands::Language` sier hvilket språk en
+kommandoskrivemåte hører til.)
+
 ## Frontend-struktur
 
 - App-velger (Suite-stil) + "Perspektiver" (Classic-stil, flere paneler side om side, kan dras).

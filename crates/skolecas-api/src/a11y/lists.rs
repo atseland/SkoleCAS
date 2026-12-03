@@ -3,12 +3,13 @@
 use skolecas_expr::Expr;
 use skolecas_geo::{Construction, GeoObject, GeoValue};
 
-use super::speech::{Lang, speak};
+use super::speech::{Spoken, speak};
 use super::{LISTED, body, definition, features, noun, number, point};
 use crate::format;
+use skolecas_doc::Language;
 
 /// Verdien til et ledd, når det kan sies kort.
-fn item(value: &GeoValue, lang: Lang) -> Option<String> {
+fn item(value: &GeoValue, lang: Language) -> Option<String> {
     Some(match value {
         GeoValue::Number(v) => number(*v, lang),
         GeoValue::Point(p) => point(*p, lang),
@@ -23,7 +24,7 @@ pub(super) fn describe(
     c: &Construction,
     o: &GeoObject,
     range: Option<(f64, f64)>,
-    lang: Lang,
+    lang: Language,
 ) -> Option<String> {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     let head = format!("{} {}", noun(o.kind, false, lang), o.name);

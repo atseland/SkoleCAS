@@ -361,7 +361,7 @@ fn app_settings_and_exam_mode_through_the_commands() {
     assert!(!host.session.dirty());
 
     let mut host = Host::new(Some(dir.clone()));
-    assert_eq!(host.app_settings().language.as_deref(), Some("nn"));
+    assert_eq!(host.app_settings().language, Some(crate::Language::Nn));
     assert_eq!(host.session.settings().rounding.digits, 3);
 
     let status = rpc::call(&mut host, "exam_start", json!({ "blockPaste": true })).unwrap();
@@ -370,4 +370,15 @@ fn app_settings_and_exam_mode_through_the_commands() {
     let summary = rpc::call(&mut host, "exam_end", json!({})).unwrap();
     assert_eq!(summary["focusLosses"], 0);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Et språk appen ikke har, fra en eldre eller nyere fil, teller som ikke valgt.
+#[test]
+fn an_unknown_language_in_the_app_settings_keeps_the_rest() {
+    let read: crate::AppSettings =
+        serde_json::from_value(json!({ "language": "se", "theme": "dark" })).unwrap();
+    assert_eq!((read.language, read.theme.as_deref()), (None, Some("dark")));
+    let read: crate::AppSettings = serde_json::from_value(json!({ "language": "en" })).unwrap();
+    assert_eq!(read.language, Some(crate::Language::En));
+    assert_eq!(serde_json::to_value(read).unwrap()["language"], "en");
 }

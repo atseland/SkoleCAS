@@ -11,7 +11,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use skolecas_api::Message;
 use skolecas_api::rpc::{FileChooser, call, call_file};
-use skolecas_api::{Host, InputResult};
+use skolecas_api::{Host, InputResult, Language};
 use skolecas_doc::{Document, ObjectRecord};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
@@ -366,7 +366,7 @@ fn a_failed_write_leaves_the_settings_as_they_were() {
     fs::set_permissions(&data, fs::Permissions::from_mode(0o555)).unwrap();
     let before = host.app_settings();
     let mut settings = before.clone();
-    settings.language = Some("nn".to_owned());
+    settings.language = Some(Language::Nn);
     let result = host.set_app_settings(settings);
     let layout = json!({ "app": "cas", "perspective": true,
                          "panels": [{ "id": "cas", "size": 1.0 }] });

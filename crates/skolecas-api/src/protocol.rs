@@ -11,6 +11,7 @@ use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use skolecas_doc::Language;
 use skolecas_geo::{ConicDef, Definition, GeoObject, ObjectId, ObjectKind as Kind, ShapeDef};
 
 use crate::{ObjectDto, ObjectKind, ResultLine, ResultSign, Session, ValueDto};
@@ -163,12 +164,12 @@ fn in_brief(
 }
 
 /// Overskriftene på språket: tittel, nummer, navn, definisjon og verdi.
-fn headings(language: &str) -> [&'static str; 5] {
-    match language {
-        "en" => ["Construction protocol", "No.", "Name", "Definition", "Value"],
-        "nn" => ["Konstruksjonsforklaring", "Nr.", "Namn", "Definisjon", "Verdi"],
-        _ => ["Konstruksjonsforklaring", "Nr.", "Navn", "Definisjon", "Verdi"],
-    }
+fn headings(language: Language) -> [&'static str; 5] {
+    language.pick(
+        ["Konstruksjonsforklaring", "Nr.", "Navn", "Definisjon", "Verdi"],
+        ["Konstruksjonsforklaring", "Nr.", "Namn", "Definisjon", "Verdi"],
+        ["Construction protocol", "No.", "Name", "Definition", "Value"],
+    )
 }
 
 fn markdown_cell(text: &str) -> String {
@@ -233,7 +234,7 @@ impl Session {
     }
 
     /// Forklaringen som en Markdown-tabell eller en selvstendig HTML-side.
-    pub fn protocol_text(&self, format: Format, language: &str) -> String {
+    pub fn protocol_text(&self, format: Format, language: Language) -> String {
         let [title, nr, name, definition, value] = headings(language);
         let steps = self.protocol().steps;
         let shown = |s: &ProtocolStep| {
@@ -265,11 +266,7 @@ impl Session {
                 }
             }
             Format::Html => {
-                let lang = match language {
-                    "en" => "en",
-                    "nn" => "nn",
-                    _ => "nb",
-                };
+                let lang = language.code();
                 let _ = writeln!(
                     out,
                     "<!doctype html>\n<html lang=\"{lang}\">\n<meta charset=\"utf-8\">\n\
@@ -393,11 +390,11 @@ mod tests {
         input(&mut s, "\"<b>\"");
         let patch = PropsPatch { breakpoint: Some(true), ..Default::default() };
         s.set_props(&[a], &patch);
-        let markdown = s.protocol_text(Format::Markdown, "nb");
+        let markdown = s.protocol_text(Format::Markdown, Language::Nb);
         assert!(markdown.starts_with("# Konstruksjonsforklaring"), "{markdown}");
         assert!(markdown.contains("| 1 | a | a = 2 |"), "{markdown}");
         assert!(!markdown.contains("<b>"), "{markdown}");
-        let html = s.protocol_text(Format::Html, "en");
+        let html = s.protocol_text(Format::Html, Language::En);
         assert!(html.contains("<th scope=\"col\">Definition</th>"), "{html}");
         assert!(html.contains("&lt;b&gt;") && !html.contains("<b>"), "{html}");
         let mut other = Session::new();

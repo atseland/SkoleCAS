@@ -112,7 +112,7 @@ fn matrices_are_objects() {
     for bad in ["A + 1", "f(x) = x*A", "Invers([[1, 2], [2, 4]])"] {
         assert!(matches!(s.eval_input(bad), InputResult::Error { .. }), "{bad}");
     }
-    let said = s.a11y_describe(&[object(&s, "A").id], "nb");
+    let said = s.a11y_describe(&[object(&s, "A").id], skolecas_api::Language::Nb);
     assert!(said[0].starts_with("Matrisen A: matrise med 2 rader"), "{said:?}");
     reloaded(&s);
 }

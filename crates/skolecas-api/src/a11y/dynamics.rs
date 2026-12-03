@@ -3,10 +3,10 @@
 use skolecas_geo::{ArcValue, Construction, Definition, GeoObject, Point2};
 
 use super::short;
-use super::speech::Lang;
+use skolecas_doc::Language;
 
 /// «Sektoren sektor1 med sentrum (0, 0) og radius 2, fra 0 til 90 grader, areal 3,14».
-pub(super) fn arc(head: &str, arc: &ArcValue, lang: Lang) -> String {
+pub(super) fn arc(head: &str, arc: &ArcValue, lang: Language) -> String {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     let degrees = |radians: f64| short(radians.to_degrees(), lang);
     let (size, value) = if arc.sector {
@@ -31,7 +31,7 @@ pub(super) fn arc(head: &str, arc: &ArcValue, lang: Lang) -> String {
 }
 
 /// Det objektet gjør utover verdien.
-pub(super) fn suffix(o: &GeoObject, lang: Lang) -> String {
+pub(super) fn suffix(o: &GeoObject, lang: Language) -> String {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     let mut out = String::new();
     if o.style.look.color_rule.is_some() {
@@ -49,7 +49,7 @@ pub(super) fn locus(
     o: &GeoObject,
     head: &str,
     lines: &[Vec<Point2>],
-    lang: Lang,
+    lang: Language,
 ) -> String {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     let mut out = head.to_owned();

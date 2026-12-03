@@ -6,6 +6,7 @@
 use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use skolecas_doc::Language;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 
@@ -56,16 +57,6 @@ impl Field {
     fn in_mask(mask: u8) -> Vec<Field> {
         Self::EVERY.into_iter().filter(|f| mask & f.bit() != 0).collect()
     }
-}
-
-/// Språket hjelpetekstene vises på.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Language {
-    #[default]
-    Nb,
-    Nn,
-    En,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

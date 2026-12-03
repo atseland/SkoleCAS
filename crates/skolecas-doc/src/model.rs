@@ -487,6 +487,7 @@ pub enum AngleUnit {
     Standard,
 }
 
+/// Språket i grensesnittet og i tekstene motoren skriver: det ene språkvalget.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Language {
@@ -494,6 +495,32 @@ pub enum Language {
     Nb,
     Nn,
     En,
+}
+
+impl Language {
+    pub const ALL: [Language; 3] = [Language::Nb, Language::Nn, Language::En];
+
+    /// Språkkoden, slik den lagres og brukes i grensesnittet.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Language::Nb => "nb",
+            Language::Nn => "nn",
+            Language::En => "en",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Language> {
+        Self::ALL.into_iter().find(|l| l.code() == code)
+    }
+
+    /// Verdien for språket: bokmål, nynorsk, engelsk.
+    pub fn pick<T>(self, nb: T, nn: T, en: T) -> T {
+        match self {
+            Language::Nb => nb,
+            Language::Nn => nn,
+            Language::En => en,
+        }
+    }
 }
 
 /// Reservert for eksamensmodus.

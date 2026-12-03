@@ -4,42 +4,32 @@
 //! formel en etikett herfra. Sammensatte deluttrykk avsluttes tydelig («slutt brøk»), så det går
 //! an å høre hvor de slutter.
 
+use skolecas_doc::Language;
 use skolecas_expr::commands::{self, CasOp, OdeOp, Op, Owner};
 use skolecas_expr::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
 
 /// Skilletegnet mellom koordinater og elementer.
 const SEPARATOR: &str = ", ";
 
-/// Språket det leses på.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum Lang {
-    #[default]
-    Nb,
-    Nn,
-    En,
-}
-
-impl Lang {
-    pub(crate) fn from_code(code: &str) -> Lang {
-        match code {
-            "nn" => Lang::Nn,
-            "en" => Lang::En,
-            _ => Lang::Nb,
-        }
-    }
-
-    /// Ordet på valgt språk: bokmål, nynorsk, engelsk.
-    pub(crate) fn pick(self, nb: &'static str, nn: &'static str, en: &'static str) -> &'static str {
-        match self {
-            Lang::Nb => nb,
-            Lang::Nn => nn,
-            Lang::En => en,
-        }
-    }
-
+/// Ordene og skrivemåtene opplesningen bruker på språket.
+pub(crate) trait Spoken: Copy {
     /// Et tall slik det sies: med punktum som desimaltegn på alle språk, «minus» foran negative
     /// tall og tierpotenser skrevet ut.
-    pub(crate) fn number(self, text: &str) -> String {
+    fn number(self, text: &str) -> String;
+    /// `(2, 3)`.
+    fn tuple(self, parts: &[String]) -> String;
+    /// `a`, `a og b`, `a, b og c`.
+    fn series(self, parts: &[String]) -> String;
+    fn times(self) -> &'static str;
+    fn raised(self) -> &'static str;
+    fn equals(self) -> &'static str;
+    fn of(self) -> &'static str;
+}
+
+impl Spoken for Language {
+    /// Et tall slik det sies: med punktum som desimaltegn på alle språk, «minus» foran negative
+    /// tall og tierpotenser skrevet ut.
+    fn number(self, text: &str) -> String {
         if let Some((mantissa, exponent)) = text.split_once("·10^") {
             return format!(
                 "{} {} 10 {} {}",
@@ -60,12 +50,12 @@ impl Lang {
     }
 
     /// `(2, 3)`.
-    pub(crate) fn tuple(self, parts: &[String]) -> String {
+    fn tuple(self, parts: &[String]) -> String {
         format!("({})", parts.join(SEPARATOR))
     }
 
     /// `a`, `a og b`, `a, b og c`.
-    pub(crate) fn series(self, parts: &[String]) -> String {
+    fn series(self, parts: &[String]) -> String {
         match parts {
             [] => String::new(),
             [one] => one.clone(),
@@ -84,7 +74,7 @@ impl Lang {
         self.pick("opphøyd i", "opphøgd i", "to the power of")
     }
 
-    pub(crate) fn equals(self) -> &'static str {
+    fn equals(self) -> &'static str {
         self.pick("er lik", "er lik", "equals")
     }
 
@@ -94,12 +84,12 @@ impl Lang {
 }
 
 /// Uttrykket som setning.
-pub(crate) fn speak(expr: &Expr, lang: Lang) -> String {
+pub(crate) fn speak(expr: &Expr, lang: Language) -> String {
     Speaker { lang }.say(expr, true)
 }
 
 struct Speaker {
-    lang: Lang,
+    lang: Language,
 }
 
 #[derive(Clone, Copy)]
@@ -145,7 +135,7 @@ fn simple(e: &Expr) -> bool {
     }
 }
 
-fn greek(c: char, lang: Lang) -> Option<&'static str> {
+fn greek(c: char, lang: Language) -> Option<&'static str> {
     Some(match c {
         'α' => "alfa",
         'β' => "beta",
@@ -169,17 +159,17 @@ fn greek(c: char, lang: Lang) -> Option<&'static str> {
     })
 }
 
-fn ordinal(n: u32, lang: Lang) -> Option<&'static str> {
+fn ordinal(n: u32, lang: Language) -> Option<&'static str> {
     let words: [&str; 9] = match lang {
-        Lang::Nb => [
+        Language::Nb => [
             "andre", "tredje", "fjerde", "femte", "sjette", "sjuende", "åttende", "niende",
             "tiende",
         ],
-        Lang::Nn => [
+        Language::Nn => [
             "andre", "tredje", "fjerde", "femte", "sjette", "sjuande", "åttande", "niande",
             "tiande",
         ],
-        Lang::En => {
+        Language::En => {
             ["second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]
         }
     };
@@ -259,9 +249,15 @@ impl Speaker {
             Expr::Matrix(rows) => {
                 let columns = rows.first().map_or(0, Vec::len);
                 let mut out = match self.lang {
-                    Lang::Nb => format!("matrise med {} rader og {columns} kolonner", rows.len()),
-                    Lang::Nn => format!("matrise med {} rader og {columns} kolonnar", rows.len()),
-                    Lang::En => format!("matrix with {} rows and {columns} columns", rows.len()),
+                    Language::Nb => {
+                        format!("matrise med {} rader og {columns} kolonner", rows.len())
+                    }
+                    Language::Nn => {
+                        format!("matrise med {} rader og {columns} kolonnar", rows.len())
+                    }
+                    Language::En => {
+                        format!("matrix with {} rows and {columns} columns", rows.len())
+                    }
                 };
                 for (i, row) in rows.iter().enumerate() {
                     let row_word = self.t("rad", "rad", "row");
@@ -335,9 +331,9 @@ impl Speaker {
 
     fn fraction(&self, num: String, den: String, tail: bool) -> String {
         let (word, top, bottom) = match self.lang {
-            Lang::Nb => ("brøk", "teller", "nevner"),
-            Lang::Nn => ("brøk", "teljar", "nemnar"),
-            Lang::En => ("fraction", "numerator", "denominator"),
+            Language::Nb => ("brøk", "teller", "nevner"),
+            Language::Nn => ("brøk", "teljar", "nemnar"),
+            Language::En => ("fraction", "numerator", "denominator"),
         };
         let end = self.end(tail, End::Fraction);
         format!("{word}: {top} {num}, {bottom} {den}{end}")
@@ -378,7 +374,7 @@ impl Speaker {
     fn grouped(&self, e: &Expr, min: u8, tail: bool) -> String {
         if level(e) < min {
             let (open, close) = match self.lang {
-                Lang::En => ("open parenthesis", "close parenthesis"),
+                Language::En => ("open parenthesis", "close parenthesis"),
                 _ => ("parentes", "parentes slutt"),
             };
             format!("{open} {} {close}", self.say(e, false).trim_end_matches(','))
@@ -461,9 +457,9 @@ impl Speaker {
                 };
                 if let Some(word) = small.and_then(|n| ordinal(n, self.lang)) {
                     return match self.lang {
-                        Lang::En if small == Some(2) => format!("{base} squared"),
-                        Lang::En if small == Some(3) => format!("{base} cubed"),
-                        Lang::En => format!("{base} to the {word}"),
+                        Language::En if small == Some(2) => format!("{base} squared"),
+                        Language::En if small == Some(3) => format!("{base} cubed"),
+                        Language::En => format!("{base} to the {word}"),
                         _ => format!("{base} i {word}"),
                     };
                 }
@@ -661,7 +657,7 @@ impl Speaker {
 /// `parse` tolker delene; `None` når teksten ikke er et slikt svar.
 pub(crate) fn speak_answer(
     text: &str,
-    lang: Lang,
+    lang: Language,
     parse: &dyn Fn(&str) -> Option<Expr>,
 ) -> Option<String> {
     let text = text.trim();
@@ -865,9 +861,9 @@ impl Speaker {
 
     fn integer_note(&self, k: &str) -> String {
         match self.lang {
-            Lang::Nb => format!(", der {k} er et helt tall"),
-            Lang::Nn => format!(", der {k} er eit heilt tal"),
-            Lang::En => format!(", where {k} is an integer"),
+            Language::Nb => format!(", der {k} er et helt tall"),
+            Language::Nn => format!(", der {k} er eit heilt tal"),
+            Language::En => format!(", where {k} is an integer"),
         }
     }
 
@@ -897,7 +893,7 @@ impl Speaker {
 mod tests {
     use super::*;
 
-    fn said(text: &str, lang: Lang) -> String {
+    fn said(text: &str, lang: Language) -> String {
         speak(&skolecas_expr::parse(text).unwrap(), lang)
     }
 
@@ -920,7 +916,7 @@ mod tests {
             ("sin(x)", "sinus av x"),
             ("{}", "tom liste"),
         ] {
-            assert_eq!(said(text, Lang::Nb), spoken, "{text}");
+            assert_eq!(said(text, Language::Nb), spoken, "{text}");
         }
     }
 
@@ -937,7 +933,7 @@ mod tests {
                 "løsningen av differensiallikningen y derivert av x er lik 2 y, med y av 0 er lik 3",
             ),
         ] {
-            assert_eq!(said(text, Lang::Nb), spoken, "{text}");
+            assert_eq!(said(text, Language::Nb), spoken, "{text}");
         }
     }
 
@@ -957,16 +953,16 @@ mod tests {
             ("Når(x = 30, Grader())", "x er lik 30 grader"),
             ("Når(x = a^2, a >= 0)", "x er lik a i andre når a er større enn eller lik 0"),
         ] {
-            assert_eq!(said(text, Lang::Nb), spoken, "{text}");
+            assert_eq!(said(text, Language::Nb), spoken, "{text}");
         }
     }
 
     #[test]
     fn folger_spraket() {
-        assert_eq!(said("1/2", Lang::Nn), "brøk: teljar 1, nemnar 2");
-        assert_eq!(said("sqrt(2)", Lang::Nn), "kvadratrota av 2");
-        assert_eq!(said("x^2 = 4", Lang::En), "x squared equals 4");
-        assert_eq!(said("2.5", Lang::En), "2.5");
-        assert_eq!(said("1/2", Lang::En), "fraction: numerator 1, denominator 2");
+        assert_eq!(said("1/2", Language::Nn), "brøk: teljar 1, nemnar 2");
+        assert_eq!(said("sqrt(2)", Language::Nn), "kvadratrota av 2");
+        assert_eq!(said("x^2 = 4", Language::En), "x squared equals 4");
+        assert_eq!(said("2.5", Language::En), "2.5");
+        assert_eq!(said("1/2", Language::En), "fraction: numerator 1, denominator 2");
     }
 }

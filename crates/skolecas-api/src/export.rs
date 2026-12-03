@@ -38,7 +38,7 @@ fn one() -> f64 {
 struct Written {
     format: crate::ProtocolFormat,
     #[serde(default)]
-    language: String,
+    language: crate::Language,
 }
 
 #[derive(Deserialize)]
@@ -152,7 +152,7 @@ fn save(
             // --- dynamics ---
             "export_protocol" => {
                 let a: Written = arguments(args)?;
-                host.session.protocol_text(a.format, &a.language).into_bytes()
+                host.session.protocol_text(a.format, a.language).into_bytes()
             }
             _ => host.exam_log().ok_or_else(|| msg!("export.noExamLog"))?.into_bytes(),
         };
