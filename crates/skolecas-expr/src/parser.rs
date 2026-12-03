@@ -1,13 +1,34 @@
 //! Pratt-parser.
 
+use std::collections::BTreeSet;
+
 use crate::builtins::{self, COORDINATES};
 use crate::lexer::{self, NameKind, ParseContext, Tok, Token};
 use crate::{BinaryOp, Constant, Expr, Number, ParseError, RelOp, Span, UnaryOp};
 
-/// Maks antall tegnenheter; begrenser hvor dypt syntakstreet kan bli.
-const MAX_TOKENS: usize = 1000;
-/// Maks nøsting av parenteser, prefiksoperatorer og potenser.
-const MAX_DEPTH: usize = 100;
+/// Hvor store tekster som tolkes.
+struct Limits {
+    /// Sjekkes før noe annet, så ingen del av tolkingen får urimelig mye å gjøre.
+    bytes: usize,
+    tokens: usize,
+    /// Nøsting av parenteser, prefiksoperatorer og potenser: parserens egen rekursjon.
+    nesting: usize,
+    /// Høyden på syntakstreet. Alt som går gjennom treet, er rekursivt, og venstrekjeder som
+    /// `1+1+…` og `x!!!…` gjør treet dypt uten å nøste noe. Lange lister gjør det bare bredt.
+    height: usize,
+}
+
+/// Det brukeren skriver inn.
+const TYPED: Limits = Limits { bytes: 200_000, tokens: 60_000, nesting: 100, height: 1000 };
+
+/// Kanonisk tekst fra lagrede filer. Grensene ligger godt over [`TYPED`]: kanonisk tekst er
+/// lengre enn det som ble skrevet (`2x` blir `2*x`), og store objekter lages også av programmet.
+/// Venstrekjeder av potenser får en parentes per nivå (`((x^2)^2)^2`), så nøstingen må kunne
+/// være like stor som høyden.
+const STORED: Limits = Limits { bytes: 4_000_000, tokens: 1_200_000, nesting: 1600, height: 1500 };
+
+const TOO_LONG: &str = "Uttrykket er for langt.";
+const TOO_DEEP: &str = "Uttrykket har for mange nivåer.";
 
 const BP_OR: u8 = 1;
 const BP_AND: u8 = 2;
@@ -25,6 +46,23 @@ pub fn parse(src: &str) -> Result<Expr, ParseError> {
 
 /// Tolk en inntasting der navnene i `ctx` er definert fra før.
 pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
+    parse_within(src, ctx, &TYPED)
+}
+
+/// Tolk kanonisk tekst fra en lagret fil, med romslige grenser: det som kunne lagres, skal kunne
+/// åpnes igjen.
+pub fn parse_stored(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
+    parse_within(src, ctx, &STORED)
+}
+
+fn parse_within(
+    src: &str,
+    ctx: &ParseContext,
+    limits: &'static Limits,
+) -> Result<Expr, ParseError> {
+    if src.len() > limits.bytes {
+        return Err(ParseError::new(TOO_LONG, Span::new(0, src.len())));
+    }
     if src.trim().is_empty() {
         return Err(ParseError::new("Skriv inn et uttrykk.", Span::new(0, src.len())));
     }
@@ -45,10 +83,10 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
             ctx
         });
     let tokens = lexer::lex(src, extended.as_ref().unwrap_or(ctx))?;
-    if tokens.len() > MAX_TOKENS {
-        return Err(ParseError::new("Uttrykket er for langt.", Span::new(0, src.len())));
+    if tokens.len() > limits.tokens {
+        return Err(ParseError::new(TOO_LONG, Span::new(0, src.len())));
     }
-    if let Some(named) = named(&tokens) {
+    if let Some(named) = named(&tokens, limits) {
         return named;
     }
 
@@ -56,8 +94,8 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
         let walrus = tokens[at].span;
         let mut left = tokens[..at].to_vec();
         left.push(Token { tok: Tok::Eof, span: walrus });
-        let lhs = Parser::new(left).complete()?;
-        let rhs = Parser::new(tokens[at + 1..].to_vec()).complete()?;
+        let lhs = Parser::new(left, limits).complete()?;
+        let rhs = Parser::new(tokens[at + 1..].to_vec(), limits).complete()?;
         return match assign_head(&lhs) {
             Some((name, params)) => Ok(Expr::Assign { name, params, value: Box::new(rhs) }),
             None => Err(ParseError::new(
@@ -69,7 +107,7 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
 
     let double = top_level_position(&tokens, &Tok::EqEq).is_some();
     let named = meant_as_name(&tokens);
-    let expr = Parser::new(tokens).complete().map_err(|e| with_colon_hint(e, named))?;
+    let expr = Parser::new(tokens, limits).complete().map_err(|e| with_colon_hint(e, named))?;
     Ok(match expr {
         Expr::Equation { lhs, rhs } if !double && assigns_with_equals(&lhs) => {
             let (name, params) = assign_head(&lhs).expect("sjekket over");
@@ -85,7 +123,7 @@ const MISPLACED_COLON: &str = "«:» brukes bare etter et navn først i uttrykke
 
 /// `navn: verdi` gir en likning, ulikhet eller et annet uttrykk et navn. `None` når teksten ikke
 /// har et kolon på øverste nivå etter første enhet.
-fn named(tokens: &[Token]) -> Option<Result<Expr, ParseError>> {
+fn named(tokens: &[Token], limits: &'static Limits) -> Option<Result<Expr, ParseError>> {
     if tokens.get(1).map(|t| &t.tok) != Some(&Tok::Colon) {
         return None;
     }
@@ -96,7 +134,7 @@ fn named(tokens: &[Token]) -> Option<Result<Expr, ParseError>> {
         }
     };
     let rest = tokens[2..].to_vec();
-    Some(Parser::new(rest).complete().map(|value| Expr::Assign {
+    Some(Parser::new(rest, limits).complete().map(|value| Expr::Assign {
         name,
         params: None,
         value: Box::new(value),
@@ -152,9 +190,9 @@ pub(crate) fn assigns_with_equals(lhs: &Expr) -> bool {
     }
 }
 
-fn distinct_params(name: &str, params: &[String]) -> bool {
-    !params.is_empty()
-        && params.iter().enumerate().all(|(i, p)| p != name && !params[..i].contains(p))
+pub(crate) fn distinct_params(name: &str, params: &[String]) -> bool {
+    let mut seen = BTreeSet::new();
+    !params.is_empty() && params.iter().all(|p| p != name && seen.insert(p))
 }
 
 struct Head {
@@ -289,11 +327,23 @@ struct Parser {
     depth: usize,
     /// Antall åpne `|` innenfor nåværende parentes.
     abs_depth: usize,
+    /// Høyden på det høyeste deltreet som er bygd siden [`Parser::expr_inner`] sist nullstilte.
+    tallest: usize,
+    limits: &'static Limits,
 }
 
 impl Parser {
-    fn new(tokens: Vec<Token>) -> Self {
-        Parser { tokens, pos: 0, depth: 0, abs_depth: 0 }
+    fn new(tokens: Vec<Token>, limits: &'static Limits) -> Self {
+        Parser { tokens, pos: 0, depth: 0, abs_depth: 0, tallest: 0, limits }
+    }
+
+    /// Avvis et tre med høyden `height` før det bygges videre på; selv å kaste et for dypt tre
+    /// er rekursivt.
+    fn within_height(&self, height: usize) -> Result<usize, ParseError> {
+        if height > self.limits.height {
+            return Err(self.error(TOO_DEEP));
+        }
+        Ok(height)
     }
 
     fn peek(&self) -> &Tok {
@@ -357,8 +407,8 @@ impl Parser {
 
     fn expr(&mut self, min_bp: u8) -> Result<Expr, ParseError> {
         self.depth += 1;
-        if self.depth > MAX_DEPTH {
-            return Err(self.error("Uttrykket har for mange nivåer."));
+        if self.depth > self.limits.nesting {
+            return Err(self.error(TOO_DEEP));
         }
         let result = self.expr_inner(min_bp);
         self.depth -= 1;
@@ -366,8 +416,12 @@ impl Parser {
     }
 
     fn expr_inner(&mut self, min_bp: u8) -> Result<Expr, ParseError> {
+        let outer = std::mem::take(&mut self.tallest);
         let mut lhs = self.prefix()?;
+        // Høyden på `lhs`: ett nivå over det høyeste deltreet, og ett til for hver runde i løkken.
+        let mut height = self.within_height(self.tallest + 1)?;
         loop {
+            self.tallest = 0;
             let (op, bp) = match self.peek() {
                 Tok::Or => (BinaryOp::Or, BP_OR),
                 Tok::And => (BinaryOp::And, BP_AND),
@@ -380,7 +434,9 @@ impl Parser {
                     if BP_REL < min_bp {
                         break;
                     }
-                    lhs = self.comparison(lhs)?;
+                    let (compared, links) = self.comparison(lhs)?;
+                    lhs = compared;
+                    height = self.within_height(height.max(self.tallest) + 1 + links)?;
                     continue;
                 }
                 Tok::Bang | Tok::Percent | Tok::Degree | Tok::Super { .. } => {
@@ -388,6 +444,7 @@ impl Parser {
                         break;
                     }
                     lhs = self.postfix(lhs);
+                    height = self.within_height(height + 1)?;
                     continue;
                 }
                 _ if self.starts_factor() => {
@@ -395,6 +452,7 @@ impl Parser {
                         break;
                     }
                     let rhs = self.expr(BP_UNARY)?;
+                    height = self.within_height(height.max(self.tallest) + 1)?;
                     lhs = Expr::binary(BinaryOp::Mul, lhs, rhs);
                     continue;
                 }
@@ -406,8 +464,10 @@ impl Parser {
             self.bump();
             let next = if op == BinaryOp::Pow { BP_UNARY } else { bp + 1 };
             let rhs = self.expr(next)?;
+            height = self.within_height(height.max(self.tallest) + 1)?;
             lhs = Expr::binary(op, lhs, rhs);
         }
+        self.tallest = outer.max(height);
         Ok(lhs)
     }
 
@@ -427,8 +487,10 @@ impl Parser {
         }
     }
 
-    fn comparison(&mut self, lhs: Expr) -> Result<Expr, ParseError> {
+    /// Sammenlikningen, og hvor mange nivåer en kjede av dem la til.
+    fn comparison(&mut self, lhs: Expr) -> Result<(Expr, usize), ParseError> {
         let tok = self.bump();
+        let mut links = 0;
         let result = if matches!(tok, Tok::Eq | Tok::EqEq) {
             Expr::equation(lhs, self.expr(BP_ADD)?)
         } else {
@@ -439,6 +501,7 @@ impl Parser {
                 self.bump();
                 let next = self.expr(BP_ADD)?;
                 let link = Expr::relation(op, previous, next.clone());
+                links = self.within_height(links + 1)?;
                 chain = Expr::binary(BinaryOp::And, chain, link);
                 previous = next;
             }
@@ -447,7 +510,7 @@ impl Parser {
         if matches!(self.peek(), Tok::Eq | Tok::EqEq) || relation_op(self.peek()).is_some() {
             return Err(self.error(SEVERAL_RELATIONS));
         }
-        Ok(result)
+        Ok((result, links))
     }
 
     fn postfix(&mut self, lhs: Expr) -> Expr {
@@ -603,6 +666,7 @@ impl Parser {
     }
 
     fn after_paren(&mut self) -> Result<Expr, ParseError> {
+        let before = std::mem::take(&mut self.tallest);
         let mut items = vec![self.expr(0)?];
         while self.eat(&Tok::Comma) {
             items.push(self.expr(0)?);
@@ -611,10 +675,17 @@ impl Parser {
             let end_closed = self.bump() == Tok::RBrack;
             let end = items.pop().expect("to elementer");
             let start = items.pop().expect("to elementer");
+            self.tallest = self.tallest.max(before);
             return Ok(interval(start, end, false, end_closed));
         }
         self.expect(&Tok::RParen)?;
-        Ok(if items.len() == 1 { items.pop().expect("ett element") } else { Expr::Tuple(items) })
+        if items.len() > 1 {
+            self.tallest = self.tallest.max(before);
+            return Ok(Expr::Tuple(items));
+        }
+        // Gruppering lager ikke noe nivå i treet; `expr_inner` legger på ett.
+        self.tallest = before.max(self.tallest.saturating_sub(1));
+        Ok(items.pop().expect("ett element"))
     }
 
     fn interval(&mut self, start_closed: bool) -> Result<Expr, ParseError> {
@@ -669,6 +740,7 @@ impl Parser {
     /// Argument uten parentes: `sin 2x` er `sin(2x)`, `sin x cos x` er `sin(x)·cos(x)`.
     fn application_argument(&mut self) -> Result<Expr, ParseError> {
         let mut arg = self.expr(BP_UNARY)?;
+        let mut links = 0;
         loop {
             let more = match self.peek() {
                 Tok::Const(_) => true,
@@ -677,9 +749,12 @@ impl Parser {
                 _ => false,
             };
             if !more {
+                self.tallest += links;
                 return Ok(arg);
             }
             let rhs = self.expr(BP_UNARY)?;
+            links += 1;
+            self.within_height(self.tallest + links)?;
             arg = Expr::binary(BinaryOp::Mul, arg, rhs);
         }
     }
@@ -690,12 +765,14 @@ impl Parser {
             Tok::Minus => {
                 self.bump();
                 self.depth += 1;
-                if self.depth > MAX_DEPTH {
-                    return Err(self.error("Uttrykket har for mange nivåer."));
+                if self.depth > self.limits.nesting {
+                    return Err(self.error(TOO_DEEP));
                 }
                 let inner = self.function_exponent();
                 self.depth -= 1;
-                Ok(Expr::negate(inner?))
+                let inner = inner?;
+                self.tallest = self.within_height(self.tallest + 1)?;
+                Ok(Expr::negate(inner))
             }
             Tok::Name { name, .. } => {
                 self.bump();
@@ -750,6 +827,8 @@ impl Parser {
         match exponent {
             None => self.finish_builtin(name, base, args),
             Some(e) => {
+                // `sin^2(x)` legger en potens over kallet.
+                self.tallest += 1;
                 let minus_one = Expr::negate(Expr::Number(Number::from(1)));
                 match builtins::inverse_trig(&name) {
                     Some(inverse) if e == minus_one => {

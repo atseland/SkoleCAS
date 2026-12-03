@@ -264,6 +264,16 @@ export interface DocumentState {
 
 export type ViewId = "graphics" | "graphics2";
 
+// --- filer ---
+export interface AppNotice {
+  kind: "damaged" | "partial" | "locked" | "newerFormat";
+  file?: string;
+  /** Navnet på den skadede kopien. */
+  movedTo?: string;
+  version?: string;
+}
+// --- /filer ---
+
 export const api = {
   evalInput: (text: string) => call<InputResult>("eval_input", { text }),
   updateObject: (id: number, patch: ObjectPatch) =>
@@ -311,5 +321,7 @@ export const api = {
   recentFiles: () => call<RecentFile[]>("recent_files"),
   recoverable: () => call<string | null>("recoverable"),
   recover: (accept: boolean) => call<void>("recover", { accept }),
+  // --- filer ---
+  appNotices: () => call<AppNotice[]>("app_notices"),
   closeWindow: (save: boolean) => call<boolean>("close_window", { save }),
 };

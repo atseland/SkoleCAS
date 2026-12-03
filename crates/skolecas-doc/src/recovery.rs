@@ -38,6 +38,25 @@ pub fn recover_autosave(app_dir: &Path) -> Result<Option<Document>, DocError> {
     }
 }
 
+/// Flytt en uleselig fil til side som `navn.damaged`, så den hverken går tapt eller overskrives.
+/// En eldre skadet kopi blir stående; da heter den nye `navn-2.damaged` og så videre.
+pub fn set_aside(path: &Path) -> io::Result<PathBuf> {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    for n in 1..1000 {
+        let name = match n {
+            1 => format!("{stem}.damaged"),
+            _ => format!("{stem}-{n}.damaged"),
+        };
+        let to = path.with_file_name(name);
+        // `symlink_metadata` regner også en lenke uten mål som opptatt.
+        if fs::symlink_metadata(&to).is_err() {
+            fs::rename(path, &to)?;
+            return Ok(to);
+        }
+    }
+    Err(io::Error::new(io::ErrorKind::AlreadyExists, "for mange skadede kopier"))
+}
+
 /// Fjern sikkerhetskopien, f.eks. etter en vellykket lagring. Greit om den ikke finnes.
 pub fn discard_autosave(app_dir: &Path) -> Result<(), DocError> {
     let path = autosave_path(app_dir);

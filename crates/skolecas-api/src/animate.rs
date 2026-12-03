@@ -6,7 +6,6 @@
 //! framdrift og avbryte), og `anim_save` skriver den ferdige filen dit brukeren velger. Bildene
 //! tegnes i en kopi; dokumentet endres ikke.
 
-use std::fs;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -373,7 +372,7 @@ pub(crate) fn save(host: &Mutex<Host>, chooser: &dyn FileChooser) -> Result<Valu
     let Some(Animation { output: Output::Finished(bytes), .. }) = &host.animation else {
         return Err(UNFINISHED.to_owned());
     };
-    fs::write(path, bytes).map_err(|e| e.to_string())?;
+    crate::appdata::write(&path, bytes)?;
     host.animation = None;
     Ok(json!({ "done": true }))
 }

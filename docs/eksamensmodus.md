@@ -93,6 +93,9 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
   gjennom alle, og en ukjent kommando avvises under eksamen.
 - Tilstanden ligger i `exam.json` i appens datamappe så lenge eksamen pågår. Ferdige logger ligger
   som `exam-log-<sluttid>.json` (`.ny.json` til de er lagret eller lukket) og slettes ikke av appen.
+- Kan `exam.json` ikke leses, fortsetter eksamensmodus med en ny logg, den gamle fila tas vare på
+  som `exam.damaged`, og det meldes fra. Lar den seg ikke flytte, overskrives den ikke, og eksamen
+  kan da ikke avsluttes før den er ryddet bort.
 - Kjøres grensesnittet i en vanlig nettleser (bare for testing), meldes tapt fokus av nettsiden,
   og det finnes ingen fullskjerm- eller lukkesperre.
 - Beslutningene om vinduet er enhetstestet, men selve vindushåndteringen (fullskjerm, lukking,

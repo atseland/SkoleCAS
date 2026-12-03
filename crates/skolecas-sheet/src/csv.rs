@@ -187,7 +187,16 @@ impl Sheet {
         }
         match self.value(c) {
             Value::Number(v) => number(*v),
+            Value::Text(_) => neutralized(self.display_text(c)),
             _ => self.display_text(c),
         }
     }
+}
+
+/// Et annet regneark leser et felt som begynner med disse tegnene, som en formel. Slik tekst får
+/// `'` foran, som også her betyr «tekst». Tekst som bare er et tall, er ufarlig.
+fn neutralized(text: String) -> String {
+    let risky = text.starts_with(['=', '+', '-', '@', '\t', '\r'])
+        && parse_number(&text.replace(',', ".")).is_none();
+    if risky { format!("'{text}") } else { text }
 }

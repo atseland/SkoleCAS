@@ -17,6 +17,10 @@ pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolS
 // --- /custom tools ---
 // --- animation export ---
 mod animate;
+// --- filer ---
+mod appdata;
+mod deep;
+// --- /filer ---
 mod raster;
 pub use animate::{Animatable, AnimationFormat, AnimationRequest, Progress as AnimationProgress};
 // --- /animation export ---
@@ -89,6 +93,7 @@ mod table;
 // --- a11y ---
 pub use a11y::{A11yObject, A11yView};
 // --- /a11y ---
+pub use appdata::AppNotice;
 pub use cas_engine::SymbolicCas;
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,

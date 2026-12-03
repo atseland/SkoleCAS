@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
-use skolecas_expr::{Expr, ParseContext, parse_with, to_text};
+use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
 
 use crate::command::{self, EXPRESSION};
 use crate::construction::{State, parse_context};
@@ -346,7 +346,7 @@ fn parse_steps(tool: &CustomTool) -> Result<Vec<Parsed>, GeoError> {
             let parse = |text: &str| {
                 let mut own = ctx.clone();
                 crate::sheet::define_cells(&mut own, text);
-                parse_with(text, &own).map_err(|_| BROKEN)
+                parse_stored(text, &own).map_err(|_| BROKEN)
             };
             if step.tool.is_empty() || step.tool == EXPRESSION {
                 let expr = match parse(&step.definition)? {

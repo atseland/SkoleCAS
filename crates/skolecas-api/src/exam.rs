@@ -6,12 +6,14 @@
 
 use std::fmt::Write;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
 use crate::Host;
+use crate::appdata::AppData;
 use crate::exam_policy::{FILES_BUSY, without_free_text};
 
 const EXAM_FILE: &str = "exam.json";
@@ -274,13 +276,16 @@ struct Finished {
 
 impl Exam {
     /// Ta opp igjen en eksamen som pågikk da appen ble avsluttet, og den sist ferdige loggen.
-    pub(crate) fn resume(dir: Option<&Path>) -> Exam {
+    pub(crate) fn resume(dir: Option<&Path>, files: &mut AppData) -> Exam {
         let mut exam = Exam::default();
         let Some(dir) = dir else { return exam };
-        if let Ok(bytes) = fs::read(dir.join(EXAM_FILE)) {
-            // En uleselig fil gir likevel eksamensmodus; omstarten står i loggen.
-            let mut record = serde_json::from_slice::<Record>(&bytes)
-                .unwrap_or_else(|_| Record { started: now(), ..Record::default() });
+        let found = fs::symlink_metadata(dir.join(EXAM_FILE));
+        if !matches!(found, Err(e) if e.kind() == io::ErrorKind::NotFound) {
+            // En uleselig fil gir likevel eksamensmodus; omstarten står i loggen. Den flyttes til
+            // side, så innholdet ikke går tapt.
+            let mut record = files
+                .read::<Record>(dir, EXAM_FILE)
+                .unwrap_or_else(|| Record { started: now(), ..Record::default() });
             if record.ended.is_some() {
                 // Appen stoppet mellom avslutningen og arkiveringen.
                 exam.finished = Some(Finished::filed(dir, record));
@@ -288,7 +293,7 @@ impl Exam {
             }
             record.push(ExamEventKind::Restarted);
             // Kan ikke fila skrives nå, prøves det igjen ved neste hendelse.
-            let _ = store(dir, &record);
+            let _ = store(files, dir, &record);
             exam.active = Some(record);
         }
         exam.finished = Finished::latest(dir);
@@ -327,15 +332,15 @@ impl Finished {
     }
 }
 
-fn store(dir: &Path, record: &Record) -> Result<(), String> {
-    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+/// All skriving av `exam.json`: atomisk, og aldri over en uleselig fil som ikke lot seg flytte.
+fn store(files: &AppData, dir: &Path, record: &Record) -> Result<(), String> {
     let json = serde_json::to_vec_pretty(record).map_err(|e| e.to_string())?;
-    fs::write(dir.join(EXAM_FILE), json).map_err(|e| e.to_string())
+    files.store(dir, EXAM_FILE, &json)
 }
 
 /// Skriv den ferdige loggen, og flytt den bort fra navnet som betyr at eksamen pågår.
-fn archive(dir: &Path, record: &Record) -> Result<Finished, String> {
-    store(dir, record)?;
+fn archive(files: &AppData, dir: &Path, record: &Record) -> Result<Finished, String> {
+    store(files, dir, record)?;
     let path = dir.join(format!("{LOG_PREFIX}{}{UNSEEN}", record.ended.unwrap_or(0)));
     fs::rename(dir.join(EXAM_FILE), &path).map_err(|e| e.to_string())?;
     Ok(Finished { record: record.clone(), path: Some(path), unseen: true })
@@ -385,7 +390,7 @@ impl Host {
         };
         record.push(ExamEventKind::Started);
         if let Some(dir) = &self.dir {
-            store(dir, &record)?;
+            store(&self.files, dir, &record)?;
         }
         // Det nye dokumentet skal ikke få fritekst fra appens standardvalg.
         self.session.set_defaults(without_free_text(&self.app.defaults));
@@ -442,7 +447,7 @@ impl Host {
             record.push_at(kind, at);
             if let Some(dir) = &self.dir {
                 // Hendelsen står i minnet selv om fila ikke lar seg skrive.
-                let _ = store(dir, record);
+                let _ = store(&self.files, dir, record);
             }
         }
     }
@@ -472,7 +477,7 @@ impl Host {
         record.push(ExamEventKind::Ended);
         record.ended = Some(now());
         let finished = match &self.dir {
-            Some(dir) => match archive(dir, &record) {
+            Some(dir) => match archive(&self.files, dir, &record) {
                 Ok(finished) => finished,
                 Err(e) => {
                     record.ended = None;
@@ -597,7 +602,7 @@ mod tests {
     fn an_unarchived_log_is_picked_up_after_a_crash() {
         let dir = folder("unarchived");
         let record = Record { started: 1, ended: Some(2), ..Record::default() };
-        store(&dir, &record).unwrap();
+        store(&AppData::default(), &dir, &record).unwrap();
         let host = Host::new(Some(dir.clone()));
         assert!(!host.exam_active());
         assert!(host.exam_status().log_pending);

@@ -234,6 +234,24 @@ så lagring, angring og navnebytte følger med.
   øyeblikksbilde, `anim_step` tegner noen bilder om gangen (framdrift og avbryt), `anim_save` skriver
   GIF eller PNG-zip dit brukeren velger. Spor tegnes ikke i animasjonen.
 
+## Filer, grenser og appdata
+
+- **Alt som kan lagres, skal kunne åpnes.** Det brukeren skriver tolkes med `parse`/`parse_with`; tekst
+  fra filer med `parse_stored`, som har romsligere grenser (lengde, tegnenheter, nøsting og høyden på
+  syntakstreet; lange lister gjør treet bredt, ikke dypt). Før et dokument lagres til fil, tolkes
+  alle tekstene på nytt (`document::check_saveable`); går det ikke, blir den gamle fila stående.
+  Sikkerhetskopien skrives uten denne kontrollen (den ville kostet for mye hver gang). Kode som
+  tolker lagret kanonisk tekst, skal bruke `parse_stored`.
+- **Ressursgrenser** (`skolecas-doc/src/limits.rs`) gjelder både ved lesing og lagring.
+- **Skriving:** all appdata og alle eksporter går gjennom `skolecas_doc::write_atomic`. En uleselig
+  fil i datamappen flyttes til `*.damaged` og meldes til grensesnittet (`app_notices`); lar den seg
+  ikke flytte, overskrives den ikke. Kan bare noe av en fil leses, flyttes originalen til side og
+  det leselige skrives tilbake.
+- En sikkerhetskopi fra forrige kjøring fjernes bare når brukeren har svart (`Host::recover`).
+- Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
+  (`skolecas-api/src/deep.rs`).
+- Ukjente felt øverst i `document.json` fra en nyere underversjon beholdes, og brukeren får beskjed.
+
 ## Skallet: motorkø, panic og avslutning
 
 - **Hovedtråden venter aldri på motoren.** Den leser eksamensflagget fra `AppState`, prøver låsen

@@ -586,8 +586,7 @@ pub(crate) fn call_file(
                 host.same_document(document)?;
                 format!("\u{feff}{}", host.session.sheet_csv())
             };
-            std::fs::write(&path, text)
-                .map_err(|e| format!("kunne ikke skrive {}: {e}", path.display()))?;
+            crate::appdata::write(&path, text.as_bytes())?;
             done(true)
         }
         other => Err(format!("ukjent filkommando «{other}»")),

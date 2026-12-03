@@ -6,7 +6,7 @@
 
 use crate::builtins::{self, COORDINATES};
 use crate::lexer::{self, NameKind, ParseContext, Tok};
-use crate::parser::assigns_with_equals;
+use crate::parser::{assigns_with_equals, distinct_params};
 use crate::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
 
 pub(crate) const LEVEL_OR: u8 = 1;
@@ -55,10 +55,7 @@ pub fn to_text(e: &Expr) -> String {
             let plain = !COORDINATES.contains(&name.as_str())
                 && match params {
                     None => reads_as_symbol(name),
-                    Some(p) => {
-                        !p.is_empty()
-                            && p.iter().enumerate().all(|(i, x)| x != name && !p[..i].contains(x))
-                    }
+                    Some(p) => distinct_params(name, p),
                 };
             symbol(&mut out, name);
             if let Some(params) = params {

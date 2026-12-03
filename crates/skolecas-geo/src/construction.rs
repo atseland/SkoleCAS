@@ -5,7 +5,9 @@ use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::time::Duration;
 
-use skolecas_expr::{Env, Expr, Number, ParseContext, ParseError, UnaryOp, eval_f64, parse_with};
+use skolecas_expr::{
+    Env, Expr, Number, ParseContext, ParseError, UnaryOp, eval_f64, parse_stored, parse_with,
+};
 use skolecas_num::Viewport;
 
 use crate::command::{self, command_names};
@@ -480,6 +482,13 @@ impl Construction {
         }
         sheet::define_cells(&mut ctx, text);
         parse_with(text, &ctx)
+    }
+
+    /// Tolk kanonisk tekst fra en lagret fil, f.eks. et synlighetsvilkår.
+    pub fn parse_stored(&self, text: &str) -> Result<Expr, ParseError> {
+        let mut ctx = self.parse_context();
+        sheet::define_cells(&mut ctx, text);
+        parse_stored(text, &ctx)
     }
 
     /// Valider og regn ut et tall­uttrykk. `NaN` betyr udefinert.

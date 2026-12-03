@@ -1,7 +1,6 @@
 //! Eksport: grafikkvisningen som SVG og PNG, CAS-radene som Markdown og objektene som CSV.
 //! Filer skrives bare dit brukeren velger i filvelgeren.
 
-use std::fs;
 use std::sync::Mutex;
 
 use serde::Deserialize;
@@ -9,6 +8,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use skolecas_doc::{export_cas_rows_markdown, export_objects_csv};
 
+use crate::deep;
 use crate::rpc::{FileChooser, lock};
 use crate::{Host, Session, Viewport, svg};
 
@@ -132,8 +132,7 @@ fn save(
     chooser: &dyn FileChooser,
 ) -> Result<Value, String> {
     // Innholdet lages før filvelgeren vises, og låsen holdes ikke mens den er framme.
-    let (content, name) = {
-        let host = lock(host);
+    let (content, name) = deep::run(&mut *lock(host), |host| {
         let name = host.session.document_state().name.unwrap_or_else(|| host.untitled.clone());
         let content = match command {
             "export_svg" => {
@@ -157,12 +156,12 @@ fn save(
         };
         let name =
             if command == "exam_save_log" { format!("{name} – eksamenslogg") } else { name };
-        (content, name)
-    };
+        Ok::<_, String>((content, name))
+    })??;
     let Some(path) = chooser.save_path(&format!("{name}.{extension}")) else {
         return Ok(json!({ "done": false }));
     };
-    fs::write(&path, content).map_err(|e| e.to_string())?;
+    crate::appdata::write(&path, &content)?;
     if command == "exam_save_log" {
         lock(host).exam_log_seen();
     }

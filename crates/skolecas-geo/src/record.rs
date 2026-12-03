@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use skolecas_expr::{Expr, parse_with, to_text};
+use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
 
 use crate::command::{self, EXPRESSION};
 use crate::construction::{TextRow, define_r_squared, parse_context};
@@ -31,6 +31,41 @@ fn broken(name: &str, reason: impl std::fmt::Display) -> LoadError {
     LoadError { name: name.to_owned(), reason: reason.to_string() }
 }
 
+/// Alle navnene må være kjent før noe tolkes, så de leses som hele ord.
+fn reading_context(records: &[Record]) -> Result<ParseContext, LoadError> {
+    if let Some(at) = records.iter().position(|r| r.name.trim().is_empty()) {
+        return Err(broken(&format!("nr. {}", at + 1), "objektet mangler navn"));
+    }
+    let mut ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
+    // --- lists ---
+    // Lagret tekst har alltid `*` i produkter, så `R2(` er kommandoen selv om et objekt eller
+    // en celle heter R2.
+    define_r_squared(&mut ctx, false);
+    Ok(ctx)
+}
+
+/// En lagret tekst fra objektet `name`.
+fn read_text(ctx: &ParseContext, name: &str, text: &str) -> Result<Expr, LoadError> {
+    // Konteksten har alle navnene i filen; den kopieres bare når teksten kan inneholde en
+    // cellereferanse.
+    let own;
+    let ctx = match crate::sheet::may_use_cells(text) {
+        true => {
+            let mut copy = ctx.clone();
+            crate::sheet::define_cells(&mut copy, text);
+            own = copy;
+            &own
+        }
+        false => ctx,
+    };
+    parse_stored(text, ctx).map_err(|e| broken(name, e.message))
+}
+
+/// Er posten et uttrykk, og ikke et verktøy med argumenter?
+fn is_expression(record: &Record) -> bool {
+    record.tool.is_empty() || record.tool == EXPRESSION
+}
+
 /// Et lagret objekt som ikke lot seg gjenskape.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[error("objektet «{name}» kunne ikke leses: {reason}")]
@@ -40,6 +75,22 @@ pub struct LoadError {
 }
 
 impl Construction {
+    /// Kan tekstene i postene leses igjen? Sjekkes før et dokument skrives, så det aldri lagres
+    /// noe som ikke kan åpnes.
+    pub fn check_records(records: &[Record]) -> Result<(), LoadError> {
+        let ctx = reading_context(records)?;
+        for record in records {
+            if is_expression(record) {
+                read_text(&ctx, &record.name, &record.definition)?;
+            } else {
+                for arg in &record.args {
+                    read_text(&ctx, &record.name, arg)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Objektene i avhengighetsrekkefølge: hvert objekt står etter dem det bygger på.
     pub fn export(&self) -> Result<Vec<Record>, GeoError> {
         let ranks: Vec<ObjectId> = self.objects().map(|o| o.id).collect();
@@ -92,12 +143,7 @@ impl Construction {
             }
         };
         // --- /kommandonavn ---
-        // Alle navnene må være kjent før noe tolkes, så de leses som hele ord.
-        let mut ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
-        // --- lists ---
-        // Lagret tekst har alltid `*` i produkter, så `R2(` er kommandoen selv om et objekt eller
-        // en celle heter R2.
-        define_r_squared(&mut ctx, false);
+        let ctx = reading_context(records)?;
         let mut c = Construction::new();
         c.set_degrees(degrees);
         // Uten angrelogg: ellers kopieres hele konstruksjonen for hvert objekt.
@@ -111,24 +157,10 @@ impl Construction {
                 id = next;
                 used.insert(id);
             }
-            let parse = |text: &str| {
-                // Konteksten har alle navnene i filen; den kopieres bare når teksten kan inneholde
-                // en cellereferanse.
-                let own;
-                let ctx = match crate::sheet::may_use_cells(text) {
-                    true => {
-                        let mut copy = ctx.clone();
-                        crate::sheet::define_cells(&mut copy, text);
-                        own = copy;
-                        &own
-                    }
-                    false => &ctx,
-                };
-                parse_with(text, ctx).map_err(|e| broken(&record.name, e.message))
-            };
+            let parse = |text: &str| read_text(&ctx, &record.name, text);
             // --- named --- `k: …` i definisjonen forteller at brukeren har valgt navnet.
             let mut named = false;
-            let definition = if record.tool.is_empty() || record.tool == EXPRESSION {
+            let definition = if is_expression(record) {
                 let expr = match parse(&record.definition)? {
                     // `navn = verdi`: navnet står for seg i posten.
                     Expr::Assign { params: None, value, .. } => {

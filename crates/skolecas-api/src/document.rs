@@ -156,7 +156,7 @@ fn restore_conditions(c: &mut Construction, objects: &[ObjectRecord]) -> Result<
         let Some(text) = &object.style.condition else { continue };
         let broken = |e: String| format!("vilkåret til «{}» kunne ikke leses: {e}", object.name);
         let Some(id) = c.find(&object.name) else { continue };
-        let condition = c.parse(text).map_err(|e| broken(e.message))?;
+        let condition = c.parse_stored(text).map_err(|e| broken(e.message))?;
         let mut style = c
             .get(id)
             .map(|o| o.style.clone())
@@ -183,7 +183,7 @@ fn restore_colors(c: &mut Construction, objects: &[ObjectRecord]) -> Result<(), 
         let channels = tool
             .color_rule
             .iter()
-            .map(|t| c.parse(t).map_err(|e| broken(e.message)))
+            .map(|t| c.parse_stored(t).map_err(|e| broken(e.message)))
             .collect::<Result<Vec<_>, _>>()?;
         let Some(mut style) = c.get(id).map(|o| o.style.clone()) else { continue };
         // Uttrykk som viser til noe som ikke finnes mer, beholdes: fargen virker ikke da.
@@ -261,8 +261,8 @@ pub(crate) fn write(
     results: &[CasRowDto],
     document: &mut Document,
 ) -> Result<(), String> {
-    document.objects =
-        c.export().map_err(|e| e.to_string())?.into_iter().map(object_record).collect();
+    let records = c.export().map_err(|e| e.to_string())?;
+    document.objects = records.into_iter().map(object_record).collect();
     document.cas_rows = rows(c)
         .into_iter()
         .zip(results)
@@ -324,8 +324,49 @@ fn record(object: &ObjectRecord) -> Result<Record, String> {
     })
 }
 
+// --- filer ---
+fn unsaveable(reason: impl std::fmt::Display) -> String {
+    format!(
+        "dokumentet ble ikke lagret, for det kunne ikke blitt åpnet igjen ({reason}). \
+         Forenkle eller slett objektet, og lagre på nytt"
+    )
+}
+
+/// Kan tekstene i konstruksjonen leses igjen? Sjekkes ved lagring til fil, så en fil aldri
+/// erstattes av en som ikke kan åpnes.
+pub(crate) fn check_saveable(c: &Construction) -> Result<(), String> {
+    let records = c.export().map_err(|e| e.to_string())?;
+    Construction::check_records(&records).map_err(unsaveable)?;
+    check_looks(c, &records).map_err(unsaveable)
+}
+
+/// Vilkår og fargeuttrykk tolkes også på nytt ved åpning.
+fn check_looks(c: &Construction, records: &[Record]) -> Result<(), String> {
+    for record in records {
+        let look = &record.style.look;
+        let colors = look.color_rule.iter().flat_map(ColorRule::channels);
+        for expr in look.condition.iter().chain(colors) {
+            c.parse_stored(&to_text(expr)).map_err(|e| {
+                format!("vilkåret eller fargen til «{}»: {}", record.name, e.message)
+            })?;
+        }
+    }
+    Ok(())
+}
+
 /// Gjenskap konstruksjonen i et dokument.
 pub(crate) fn read(document: &Document) -> Result<Construction, String> {
+    read_content(document).map_err(|reason| match document.format {
+        newer if newer.minor_is_newer() => format!(
+            "filen er laget med en nyere versjon av SkoleCAS (filformat {newer}) og har innhold \
+             denne versjonen ikke kan lese. Oppdater SkoleCAS for å åpne den ({reason})"
+        ),
+        _ => reason,
+    })
+}
+// --- /filer ---
+
+fn read_content(document: &Document) -> Result<Construction, String> {
     let records = document.objects.iter().map(record).collect::<Result<Vec<_>, _>>()?;
     let rows = document
         .cas_rows
@@ -355,4 +396,36 @@ pub(crate) fn read(document: &Document) -> Result<Construction, String> {
     // --- dynamics ---
     restore_colors(&mut c, &document.objects)?;
     Ok(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use skolecas_expr::{BinaryOp, Expr, Number};
+    use skolecas_geo::Definition;
+
+    use crate::Session;
+
+    // Et tre som er dypere enn det som kan leses igjen, kan ikke tastes inn, men lages direkte.
+    #[test]
+    fn what_cannot_be_read_back_is_not_saved_to_a_file() {
+        std::thread::Builder::new().stack_size(64 << 20).spawn(refused).unwrap().join().unwrap();
+    }
+
+    fn refused() {
+        let path = std::env::temp_dir().join(format!("skolecas-dyp-{}.skcas", std::process::id()));
+        let mut session = Session::new();
+        session.save_to(path.clone()).unwrap();
+        let before = fs::read(&path).unwrap();
+        let one = || Expr::Number(Number::from(1));
+        let deep = (0..1600).fold(one(), |sum, _| Expr::binary(BinaryOp::Add, sum, one()));
+        session.construction.add_named("a", Definition::Expression(deep)).unwrap();
+        let error = session.save_to(path.clone()).unwrap_err();
+        assert!(error.contains("ikke lagret") && error.contains("«a»"), "{error}");
+        assert_eq!(fs::read(&path).unwrap(), before);
+        // Sikkerhetskopien skrives likevel, så innholdet finnes på disk.
+        assert_eq!(session.to_document().unwrap().objects.len(), 1);
+        let _ = fs::remove_file(path);
+    }
 }

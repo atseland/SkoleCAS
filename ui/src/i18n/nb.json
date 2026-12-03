@@ -840,5 +840,9 @@
   "animation.start": "Lag animasjon",
   "animation.save": "Lagre …",
   "animation.cancel": "Avbryt eksporten",
-  "animation.progress": "Tegnet {done} av {total} bilder"
+  "animation.progress": "Tegnet {done} av {total} bilder",
+  "appdata.damaged": "Filen «{file}» i appens datamappe kunne ikke leses. Den er tatt vare på som «{copy}», og programmet fortsetter uten innholdet.",
+  "appdata.partial": "Noe i «{file}» i appens datamappe kunne ikke leses. Hele den gamle filen er tatt vare på som «{copy}».",
+  "appdata.locked": "Filen «{file}» i appens datamappe kunne verken leses eller flyttes. Den blir ikke overskrevet, så endringer i den blir ikke lagret.",
+  "appdata.newerFormat": "Dokumentet er laget med en nyere versjon av SkoleCAS (filformat {version}). Noe av innholdet kan gå tapt hvis du lagrer over filen."
 }

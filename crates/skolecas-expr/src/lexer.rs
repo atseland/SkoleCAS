@@ -38,6 +38,10 @@ impl ParseContext {
     /// Registrer en funksjon: `navn(` blir et kall.
     pub fn define_function(&mut self, name: impl Into<String>) {
         let name = name.into();
+        // Et tomt navn ville passet overalt uten å bruke opp noe av teksten.
+        if name.is_empty() {
+            return;
+        }
         self.variables.remove(&name);
         self.functions.insert(name);
     }
@@ -45,6 +49,9 @@ impl ParseContext {
     /// Registrer et objekt eller en variabel: `navn(` blir multiplikasjon.
     pub fn define_variable(&mut self, name: impl Into<String>) {
         let name = name.into();
+        if name.is_empty() {
+            return;
+        }
         self.functions.remove(&name);
         self.variables.insert(name);
     }
@@ -362,6 +369,32 @@ struct Lexer<'a> {
     src: &'a str,
     ctx: &'a ParseContext,
     out: Vec<Token>,
+    /// Antall biter delt av ukjente ord, og oppslaget som lages når de blir mange.
+    splits: usize,
+    known: Option<Known<'a>>,
+}
+
+/// Så mange biter letes opp navn for navn; flere enn dette lønner det seg å ordne navnene for.
+const SCANNED_SPLITS: usize = 64;
+
+/// De kjente navnene, ordnet så det lengste i starten av et ord kan slås opp.
+struct Known<'a> {
+    names: BTreeSet<&'a str>,
+    lengths: BTreeSet<usize>,
+}
+
+impl<'a> Known<'a> {
+    fn new(ctx: &'a ParseContext) -> Self {
+        let own = ctx.names().map(String::as_str);
+        let names: BTreeSet<&str> = own.chain(builtins::EMBEDDED.iter().copied()).collect();
+        let lengths = names.iter().map(|n| n.len()).filter(|&len| len > 0).collect();
+        Known { names, lengths }
+    }
+
+    fn longest_prefix(&self, text: &str) -> Option<usize> {
+        let mut fitting = self.lengths.range(..=text.len()).rev();
+        fitting.find(|&&len| text.get(..len).is_some_and(|p| self.names.contains(p))).copied()
+    }
 }
 
 impl Lexer<'_> {
@@ -470,6 +503,17 @@ impl Lexer<'_> {
         Ok(w.end)
     }
 
+    /// Lengden på det lengste kjente navnet først i `rest`.
+    fn known_prefix(&mut self, rest: &str) -> Option<usize> {
+        let ctx = self.ctx;
+        self.splits += 1;
+        if self.splits > SCANNED_SPLITS {
+            return self.known.get_or_insert_with(|| Known::new(ctx)).longest_prefix(rest);
+        }
+        let names = ctx.names().map(String::as_str).chain(builtins::EMBEDDED.iter().copied());
+        names.filter(|n| !n.is_empty() && rest.starts_with(n)).map(str::len).max()
+    }
+
     /// Del et ukjent ord: lengste kjente navn først, ellers én bokstav (med siffer).
     fn split_word(&mut self, w: &Word, start: usize) {
         let base = w.base.as_str();
@@ -485,15 +529,8 @@ impl Lexer<'_> {
                 pos += len;
                 continue;
             }
-            let known = self
-                .ctx
-                .names()
-                .map(String::as_str)
-                .chain(builtins::EMBEDDED.iter().copied())
-                .filter(|n| rest.starts_with(n))
-                .max_by_key(|n| n.len());
-            let len = match known {
-                Some(n) => n.len(),
+            let len = match self.known_prefix(rest) {
+                Some(len) => len,
                 None => take_while(rest, c.len_utf8(), |c| c.is_ascii_digit()),
             };
             let last = pos + len == base.len();
@@ -641,7 +678,7 @@ impl Lexer<'_> {
     /// I en differensiallikning er `y` den ukjente funksjonen: `y(x)` og betingelsen `y(0) = 3`
     /// er kall, mens `y (1 - y)` fortsatt er et produkt.
     fn unknown_calls(&mut self) {
-        let unknowns: Vec<String> = self
+        let unknowns: BTreeSet<String> = self
             .out
             .iter()
             .filter_map(|t| match &t.tok {
@@ -654,6 +691,25 @@ impl Lexer<'_> {
         if unknowns.is_empty() {
             return;
         }
+        // Parentesparene og plassene til de ukjente finnes i ett gjennomløp; å lete fra hvert
+        // kall ville tatt kvadratisk tid.
+        let mut closing = vec![None; self.out.len()];
+        let mut open = Vec::new();
+        let mut places: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for (i, t) in self.out.iter().enumerate() {
+            match &t.tok {
+                Tok::LParen => open.push(i),
+                Tok::RParen => {
+                    if let Some(start) = open.pop() {
+                        closing[start] = Some(i);
+                    }
+                }
+                Tok::Name { name, .. } if unknowns.contains(name) => {
+                    places.entry(name.clone()).or_default().push(i);
+                }
+                _ => {}
+            }
+        }
         for i in 0..self.out.len() {
             let Tok::Name { name, kind } = &self.out[i].tok else { continue };
             if *kind == NameKind::Builtin
@@ -663,22 +719,13 @@ impl Lexer<'_> {
             {
                 continue;
             }
-            let mut depth = 0usize;
-            let Some(end) = (i + 1..self.out.len()).find(|&j| {
-                match self.out[j].tok {
-                    Tok::LParen => depth += 1,
-                    Tok::RParen => depth -= 1,
-                    _ => {}
-                }
-                depth == 0
-            }) else {
-                continue;
-            };
+            let Some(end) = closing[i + 1] else { continue };
             let inside = &self.out[i + 2..end];
             let variable = matches!(inside,
                 [Token { tok: Tok::Name { name, .. }, .. }] if name == "x" || name == "t");
-            let own =
-                inside.iter().any(|t| matches!(&t.tok, Tok::Name { name: n, .. } if n == name));
+            let own = places.get(name).is_some_and(|at| {
+                at.get(at.partition_point(|&j| j < i + 2)).is_some_and(|&j| j < end)
+            });
             let listed = i > 0 && matches!(self.out[i - 1].tok, Tok::Comma | Tok::LBrace);
             let condition = listed && self.out.get(end + 1).map(|t| &t.tok) == Some(&Tok::Eq);
             // `N(500 - N)`: en funksjon av seg selv gir ingen mening, så det er et produkt.
@@ -821,5 +868,5 @@ pub(crate) fn integer(digits: &str) -> Number {
 }
 
 pub(crate) fn lex(src: &str, ctx: &ParseContext) -> Result<Vec<Token>, ParseError> {
-    Lexer { src, ctx, out: Vec::new() }.run()
+    Lexer { src, ctx, out: Vec::new(), splits: 0, known: None }.run()
 }

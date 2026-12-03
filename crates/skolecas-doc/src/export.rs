@@ -51,12 +51,21 @@ pub fn export_cas_rows_markdown(rows: &[CasRow]) -> String {
     out
 }
 
-/// Et CSV-felt etter RFC 4180.
+/// Et regneark leser et felt som begynner slik, som en formel. Tall er unntatt.
+fn reads_as_formula(text: &str) -> bool {
+    text.starts_with(['=', '+', '-', '@', '\t', '\r']) && text.parse::<f64>().is_err()
+}
+
+/// Et CSV-felt etter RFC 4180. Tekst som ville blitt lest som en formel, får `\'` foran.
 fn csv_field(text: &str) -> Cow<'_, str> {
+    let text = match reads_as_formula(text) {
+        true => Cow::Owned(format!("'{text}")),
+        false => Cow::Borrowed(text),
+    };
     if text.contains([',', '"', '\n', '\r']) {
         Cow::Owned(format!("\"{}\"", text.replace('"', "\"\"")))
     } else {
-        Cow::Borrowed(text)
+        text
     }
 }
 

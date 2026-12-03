@@ -1,6 +1,7 @@
 // Dokumentkommandoene: nytt, åpne og lagre, med spørsmål om ulagrede endringer.
 import { createSignal } from "solid-js";
 import { api } from "./api";
+import { showAppNotices } from "./appdata";
 import { dialogCommand } from "./commands";
 import { examActive } from "./exam";
 import { t } from "./i18n";
@@ -36,6 +37,8 @@ export function replacing(action: () => Promise<unknown>) {
     }
     await loadView();
     await refresh();
+    // --- filer ---
+    await showAppNotices();
   };
   if (documentState().dirty) setWaiting(() => run);
   else void run();

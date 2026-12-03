@@ -19,6 +19,8 @@ pub enum DocError {
     Json(#[from] serde_json::Error),
     #[error("Ugyldig dokument: {0}")]
     Invalid(String),
+    #[error("Dokumentet er for stort: {0}")]
+    TooLarge(String),
     #[error(
         "Filen er laget med en nyere versjon av SkoleCAS (filformat {found}). \
          Denne versjonen støtter filformat {}.x. Oppdater SkoleCAS for å åpne filen.",
