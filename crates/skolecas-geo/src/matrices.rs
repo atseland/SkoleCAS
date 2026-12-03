@@ -20,7 +20,8 @@ const MATRIX_ANSWER: [&str; 10] = [
 ];
 
 /// Kommandoer som beholder det argumentet er.
-const REWRITES: [&str; 6] = ["forenkle", "simplify", "utvid", "expand", "numerisk", "numeric"];
+const REWRITES: [&str; 7] =
+    ["forenkle", "simplify", "utvid", "expand", "numerisk", "numeric", "tilnærm"];
 
 /// Står det en matrise eller navnet på en matrise i uttrykket?
 pub(crate) fn involves(expr: &Expr, lookup: &dyn Lookup) -> bool {

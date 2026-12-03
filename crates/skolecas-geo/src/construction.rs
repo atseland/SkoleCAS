@@ -618,8 +618,15 @@ impl Construction {
         }
     }
 
-    /// Forkast endringene i den innerste gruppen.
+    /// Forkast endringene i den innerste gruppen. Vinkelenheten hører ikke til endringene og
+    /// gjelder fortsatt.
     pub fn cancel_group(&mut self) {
+        self.restore_group();
+        self.sync_mode();
+    }
+
+    /// Gå tilbake til tilstanden den innerste gruppen begynte med, uten å regne noe ut.
+    fn restore_group(&mut self) {
         if let Some(before) = self.groups.pop() {
             self.state = before.state;
             self.revision = before.revision;
@@ -632,7 +639,7 @@ impl Construction {
     /// ut, så den kan ikke feile på det samme en gang til.
     pub fn abandon_groups(&mut self) {
         self.groups.truncate(1);
-        self.cancel_group();
+        self.restore_group();
     }
     // --- /skall ---
 
