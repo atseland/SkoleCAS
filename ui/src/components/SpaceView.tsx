@@ -1,8 +1,9 @@
 // 3D-visningen: kamera, pekere, tastatur og verktøy. Innholdet regnes ut av motoren og tegnes av
 // `space/renderer.ts`.
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
 import { reducedMotion, type A11yObject } from "../a11y";
 import type { Vec2, Viewport } from "../api";
+import { flowApi } from "../flow";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import { app, PRESETS, tool } from "../layout";
@@ -189,11 +190,10 @@ export default function SpaceView() {
     const current = content();
     colors();
     if (!ready() || !view || !current) return;
-    // Temaet slår gjennom i CSS før fargene leses.
-    queueMicrotask(() => {
-      if (!view) return;
-      view.setContent(current.scene, color);
-      buildOverlay(view.labels, view.points);
+    const space = view;
+    untrack(() => {
+      space.setContent(current.scene, color);
+      buildOverlay(space.labels, space.points);
       redraw();
     });
   });
@@ -429,12 +429,10 @@ export default function SpaceView() {
   function nudge(delta: Vec3): boolean {
     const point = points().find((p) => p.object === selected() && p.draggable);
     if (!point || !view) return false;
+    // --- flyt --- Rust flytter fra der punktet er; scenen her kan henge etter.
     const units = view.unitsPerPx(point.pos);
     const step = 10 * units;
-    const next = point.pos.map((p, i) => p + delta[i] * step) as Vec3;
-    const gesture = newGesture();
-    void move(point.object!, next, units, gesture);
-    void release(move, gesture);
+    void change(flowApi.nudgePoint(point.object!, delta.map((d) => d * step) as Vec3, units));
     return true;
   }
 

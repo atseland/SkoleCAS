@@ -95,7 +95,8 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
   som `exam-log-<sluttid>.json` (`.ny.json` til de er lagret eller lukket) og slettes ikke av appen.
 - Kan `exam.json` ikke leses, fortsetter eksamensmodus med en ny logg, den gamle fila tas vare på
   som `exam.damaged`, og det meldes fra. Lar den seg ikke flytte, overskrives den ikke, og eksamen
-  kan da ikke avsluttes før den er ryddet bort.
+  kan da ikke avsluttes før den er ryddet bort. Når fila er borte, kan eksamen avsluttes uten at
+  appen startes på nytt.
 - Kjøres grensesnittet i en vanlig nettleser (bare for testing), meldes tapt fokus av nettsiden,
   og det finnes ingen fullskjerm- eller lukkesperre.
 - Beslutningene om vinduet er enhetstestet, men selve vindushåndteringen (fullskjerm, lukking,

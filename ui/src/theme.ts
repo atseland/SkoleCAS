@@ -16,25 +16,23 @@ export { theme };
 /** Endres når fargene endres, så lerretet kan tegnes på nytt. */
 export const colors = () => (theme() === "system" ? (systemDark() ? "dark" : "light") : theme());
 
-export function applyTheme() {
-  const value = theme();
+export function applyTheme(value: Theme = theme()) {
   if (value === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = value;
 }
 
 export function nextTheme() {
-  const next = THEMES[(THEMES.indexOf(theme()) + 1) % THEMES.length];
-  setTheme(next);
-  store("theme", next);
-  applyTheme();
+  chooseTheme(THEMES[(THEMES.indexOf(theme()) + 1) % THEMES.length]);
 }
 
 // --- settings/export/exam ---
 export { THEMES };
 
 export function chooseTheme(next: Theme) {
+  // Fargene byttes i CSS før signalet settes: lerretene tegnes på nytt idet det endres, og skal
+  // da lese de nye.
+  applyTheme(next);
   setTheme(next);
   store("theme", next);
-  applyTheme();
 }
 // --- /settings/export/exam ---

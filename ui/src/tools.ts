@@ -4,6 +4,7 @@ import { a11yApi, announce, announceObjects } from "./a11y";
 import { api, type ToolClick, type ToolResult, type Viewport } from "./api";
 // --- custom tools ---
 import { toolHint } from "./customTools";
+import { onNewDocument } from "./documentScope";
 import { errorText, t } from "./i18n";
 import { tool } from "./layout";
 import { fail, refresh } from "./state";
@@ -16,6 +17,13 @@ export const [picked, setPicked] = createSignal<number[]>([]);
 export const [pickCount, setPickCount] = createSignal(0);
 /** Verktøyet venter på et tall. */
 export const [needsValue, setNeedsValue] = createSignal(false);
+
+// --- flyt --- Valgene er objekter i dokumentet.
+onNewDocument(() => {
+  setPicked([]);
+  setPickCount(0);
+  setNeedsValue(false);
+});
 
 export async function apply(result: ToolResult) {
   setPicked(result.selected);

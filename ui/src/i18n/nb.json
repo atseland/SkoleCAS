@@ -866,5 +866,18 @@
   "filemenu.saved": "Lagret «{name}».",
   "row.rename": "Gi nytt navn …",
   "rename.title": "Gi {name} nytt navn",
-  "props.titleObject": "Egenskaper"
+  "props.titleObject": "Egenskaper",
+  "flow.undo": "Angre",
+  "flow.casDiscarded": "Endringen i rad {row} ble forkastet.",
+  "flow.historyCleared": "Historikken ble tømt.",
+  "flow.deletedOne": "Slettet {name} og 1 objekt som bygde på det: {others}",
+  "flow.deletedMany": "Slettet {name} og {count} objekter som bygde på det: {others}",
+  "flow.redefined": "{name} ble endret.",
+  "flow.noGraph": "Fant ingen verdier for funksjonen, så det er ingen graf å vise.",
+  "flow.regressionNeedsTwo": "Merk to kolonner for å bruke regresjonsanalyse.",
+  "flow.mixedColumns": "«Én variabel» for hele merkingen slår sammen kolonnene til ett datasett.",
+  "flow.casOnlyRow": "{name} finnes bare i CAS. «Vis i grafikk» legger den også i algebrafeltet.",
+  "flow.casOnly": "Definert i CAS, men ikke vist her:",
+  "flow.casShow": "Vis {name} i grafikk",
+  "flow.stale": "Grafen viser de siste gyldige verdiene."
 }

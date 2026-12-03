@@ -202,11 +202,16 @@ const SCENARIOS = {
     await address.fill("A2:B4");
     await address.press("Enter");
     await t.page.getByRole("button", { name: "Statistikk", exact: true }).click();
-    await t.page.getByRole("dialog").locator("[data-stat]").first().waitFor();
-    await check(`${name}, statistikkdialog`);
-    const regression = t.page.getByRole("dialog").getByRole("button", { name: "Regresjon", exact: true });
-    await regression.click();
+    const stats = t.page.getByRole("dialog");
+    // To tallkolonner åpner med regresjon.
+    await stats.locator("[data-formula]").waitFor();
     await check(`${name}, regresjonsdialog`);
+    await stats.getByRole("button", { name: "Én variabel", exact: true }).click();
+    await stats.locator("[data-stat]").first().waitFor();
+    await check(`${name}, statistikkdialog`);
+    await stats.getByRole("combobox", { name: "Data" }).selectOption("A2:B4");
+    await stats.getByText("slår sammen kolonnene").waitFor();
+    await check(`${name}, hele merkingen`);
   },
   Verditabell: async (name) => {
     await seed(["f(x) = x^2 - 3", "g(x) = 2x"]);
@@ -304,6 +309,30 @@ const SCENARIOS = {
     await t.page.getByRole("button", { name: "Substituer", exact: true }).click();
     await dialog("Substituer").waitFor();
     await check(name);
+  },
+  // --- flyt --- Beskjed med «Angre», merknadene om CAS og tomme grafer, og feil ved feltet.
+  "Beskjeder og merknader": async (name) => {
+    await t.rpc("cas_eval", { row: 1, text: "p(x) := x^2", mode: "exact" });
+    await seed(["A = (0, 0)", "B = (2, 0)", "s = Linjestykke(A, B)", "h(x) = 1/0"]);
+    await t.page.getByRole("button", { name: /^Meny for A =/ }).click();
+    await t.page.getByRole("menuitem", { name: "Slett", exact: true }).click();
+    await t.page.locator(".toasts").getByRole("button", { name: "Angre" }).waitFor();
+    await t.page.locator(".cas-only").waitFor();
+    await check(`${name}: algebra`);
+    await t.app("CAS");
+    await t.page.getByText("finnes bare i CAS").waitFor();
+    await check(`${name}: CAS`);
+    await t.app("Sannsynlighet");
+    const region = t.page.getByRole("region", { name: "Sannsynlighet", exact: true });
+    await region.locator(".probability-value output").waitFor();
+    const parameter = region.getByRole("textbox", { name: "p", exact: true });
+    await t.idle();
+    await parameter.fill("2");
+    await submit(parameter);
+    await region.locator(".probability-display.stale").waitFor();
+    await check(`${name}: ugyldig parameter`);
+    await region.getByRole("button", { name: "Tabell", exact: true }).click();
+    await check(`${name}: ugyldig parameter, tabell`);
   },
   "Dialog verktøyverdi": async (name) => {
     await t.app("Geometri");

@@ -83,7 +83,7 @@ pub(crate) fn parse_range(text: &str) -> Result<CellRange, ErrorDto> {
     text.parse().map_err(|_| sheet_error("sheetRange", "Ugyldig celleområde."))
 }
 
-fn block(range: CellRange) -> Result<CellRange, ErrorDto> {
+pub(crate) fn block(range: CellRange) -> Result<CellRange, ErrorDto> {
     if usize::from(range.width()) * usize::from(range.height()) <= MAX_BLOCK {
         Ok(range)
     } else {
@@ -91,7 +91,8 @@ fn block(range: CellRange) -> Result<CellRange, ErrorDto> {
     }
 }
 
-const TOO_LARGE: GeoError = GeoError::InvalidDefinition("innholdet får ikke plass i regnearket");
+pub(crate) const TOO_LARGE: GeoError =
+    GeoError::InvalidDefinition("innholdet får ikke plass i regnearket");
 
 /// Delen av området som kan ha innhold.
 fn used_part(sheet: &Sheet, range: CellRange) -> Vec<CellRef> {
@@ -191,7 +192,7 @@ impl Session {
         Ok(cell_dto(self.construction().sheet(), range.start()))
     }
 
-    fn change_sheet(
+    pub(crate) fn change_sheet(
         &mut self,
         f: impl FnOnce(&mut Sheet, &dyn skolecas_expr::Env) -> Result<(), GeoError>,
     ) -> Result<(), ErrorDto> {
@@ -324,7 +325,10 @@ impl Session {
         at: u16,
         count: u16,
     ) -> Result<(), ErrorDto> {
-        self.construction_mut().shift_sheet(rows, delete, at, count).map_err(|e| failed(&e))
+        self.construction_mut().shift_sheet(rows, delete, at, count).map_err(|e| failed(&e))?;
+        // --- utklipp --- adressene i det som er kopiert gjelder ikke lenger.
+        self.clipboard = None;
+        Ok(())
     }
 
     pub fn sheet_column_width(&mut self, col: u16, width: Option<u16>) -> Result<(), ErrorDto> {

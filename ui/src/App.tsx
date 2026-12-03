@@ -35,6 +35,9 @@ import Sidebar from "./components/Sidebar";
 import Toasts from "./components/Toasts";
 import ToolValueDialog from "./components/ToolValueDialog";
 import Workspace from "./components/Workspace";
+// --- flyt ---
+import { documentEpoch } from "./documentScope";
+// --- /flyt ---
 import { fileCommand } from "./files";
 import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
@@ -45,6 +48,14 @@ import { cancel } from "./tools";
 import { inApp, onHost } from "./transport";
 // --- layout-ux --- Sist, så reglene går foran de tidligere.
 import "./styles/layout-ux.css";
+
+/** Inndata uten tekst å angre; alle andre felt har sin egen angring. */
+const WITHOUT_TEXT = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"];
+
+const writes = (target: EventTarget | null) =>
+  target instanceof HTMLTextAreaElement ||
+  (target instanceof HTMLInputElement && !WITHOUT_TEXT.includes(target.type)) ||
+  (target instanceof HTMLElement && target.isContentEditable);
 
 export default function App() {
   createEffect(() => {
@@ -92,8 +103,7 @@ export default function App() {
       return;
     }
     // Tekstfelt har sin egen angring.
-    const target = event.target;
-    if (target instanceof HTMLInputElement && ["text", "number"].includes(target.type)) return;
+    if (writes(event.target)) return;
     if (key === "z") (event.shiftKey ? redo : undo)();
     else if (key === "y") redo();
     else return;
@@ -128,7 +138,10 @@ export default function App() {
         {/* --- layout-ux --- Ligger over arbeidsflaten, så ingenting flytter seg. */}
         <Toasts />
         <div class="content">
-          <Workspace />
+          {/* --- flyt --- Et nytt dokument får en ny arbeidsflate. */}
+          <Show when={documentEpoch()} keyed>
+            {(_) => <Workspace />}
+          </Show>
           <Show when={keyboardOpen()}>
             <MathKeyboard />
           </Show>

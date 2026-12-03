@@ -124,6 +124,11 @@ export function call<T>(command: string, args: object = {}): Promise<T> {
   });
 }
 
+// --- flyt ---
+let hostFailed = (reason: unknown) => console.error(reason);
+/** `handler` kalles hvis grensesnittet ikke får abonnert på en hendelse fra skallet. */
+export const onHostFailure = (handler: (reason: unknown) => void) => void (hostFailed = handler);
+
 /** Hendelser fra skallet. I nettleseren kommer de som DOM-hendelsen `skolecas:<navn>`. */
 export function onHost<T>(event: "close-requested" | "menu", handler: (payload: T) => void) {
   if (!inApp) {
@@ -131,7 +136,8 @@ export function onHost<T>(event: "close-requested" | "menu", handler: (payload: 
     window.addEventListener(`skolecas:${event}`, forward);
     return () => window.removeEventListener(`skolecas:${event}`, forward);
   }
-  const stop = listen<T>(event, (e) => handler(e.payload)).catch(() => undefined);
+  // Uten abonnementet kommer f.eks. aldri spørsmålet ved lukking; det må brukeren få vite.
+  const stop = listen<T>(event, (e) => handler(e.payload)).catch((reason) => void hostFailed(reason));
   return () => void stop.then((unlisten) => unlisten?.());
 }
 

@@ -2,6 +2,7 @@
 // celleadresser og valgene som overlever at panelet skjules.
 import { createSignal } from "solid-js";
 import type { Done, EngineError, InputResult, Value } from "./api";
+import { onNewDocument, onPendingEdits } from "./documentScope";
 import { errorText, t, type Key } from "./i18n";
 import nb from "./i18n/nb.json";
 import { change } from "./state";
@@ -161,6 +162,8 @@ export const scrollMemory = { left: 0, top: 0 };
 export interface StatsRequest {
   range: string;
   mode: "one" | "two";
+  /** --- flyt --- Delen av merkingen «Én variabel» åpner med. */
+  part?: string;
 }
 export const [statsRequest, setStatsRequest] = createSignal<StatsRequest>();
 export const [sheetProblem, setSheetProblem] = createSignal<string>();
@@ -182,3 +185,21 @@ export function edit(send: () => Promise<SheetReply>, written?: string): Promise
 
 /** Ferdig når endringene som er sendt, er utført. */
 export const settled = () => queue;
+
+// --- flyt ---
+/** Kjør `send` etter det som alt står i køen, så utklipp og endringer skjer i samme rekkefølge. */
+export function inOrder<T>(send: () => Promise<T>): Promise<T> {
+  const result = queue.then(send);
+  queue = result.catch(() => undefined);
+  return result;
+}
+
+onPendingEdits(settled);
+onNewDocument(() => {
+  setSelection({ active: A1, end: A1 });
+  scrollMemory.left = 0;
+  scrollMemory.top = 0;
+  setStatsRequest(undefined);
+  setSheetProblem(undefined);
+  setCommaRange(undefined);
+});

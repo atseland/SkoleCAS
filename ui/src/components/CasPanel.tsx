@@ -2,12 +2,14 @@
 // n, `#n` kopierer det. Alt regnes ut i Rust.
 import { createEffect, createSignal, For, Index, Show } from "solid-js";
 import { api, type CasMode, type CasRow } from "../api";
+import { documentEpoch, onNewDocument } from "../documentScope";
 import { arrowNav } from "../focus";
 import { errorText, t } from "../i18n";
 import { insert } from "../keyboard";
 import { setTool, tool } from "../layout";
-import { casRows, change } from "../state";
+import { casRows, change, objects } from "../state";
 import "../styles/cas.css";
+import { inform } from "../toast";
 import { announce, speak } from "../a11y";
 import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
@@ -32,6 +34,8 @@ type RowFailure = SourcedFailure & { row: number };
 
 // Uferdige inntastinger overlever bytte av delapp.
 const [drafts, setDrafts] = createSignal<Record<number, string>>({});
+// --- flyt --- Utkastene viser til radene i dokumentet.
+onNewDocument(() => setDrafts({}));
 
 export default function CasPanel() {
   let list!: HTMLOListElement;
@@ -67,6 +71,11 @@ export default function CasPanel() {
     if (error()?.row === row) setError(undefined);
   }
 
+  const casOnly = (saved: CasRow) =>
+    saved.defines && !saved.shown && !objects().some((o) => o.name === saved.defines)
+      ? saved.defines
+      : undefined;
+
   const enterMode = (row: number): CasMode => {
     const own = casRows()[row - 1]?.mode;
     return own && COMMANDS.includes(own) ? own : "exact";
@@ -77,12 +86,15 @@ export default function CasPanel() {
     // En knapp på den tomme raden virker på svaret over.
     if (source.trim() === "" && !advance && row > 1 && row === count() + 1) source = `$${row - 1}`;
     if (source.trim() === "") return focusRow(row);
-    queue = queue.then(() => evaluate(row, source, mode, advance));
+    const born = documentEpoch();
+    // En utregning som venter i køen, skal ikke havne i et nytt dokument.
+    queue = queue.then(() => (born === documentEpoch() ? evaluate(row, source, mode, advance) : undefined));
   }
 
   async function evaluate(row: number, source: string, mode: CasMode, advance: boolean) {
+    const born = documentEpoch();
     const result = await change(api.casEval(row, source, mode));
-    if (!result) return;
+    if (!result || born !== documentEpoch()) return;
     // Har brukeren gått videre i mellomtiden, blir markøren stående.
     const stayed = current() === row;
     if (result.status === "error") {
@@ -108,9 +120,27 @@ export default function CasPanel() {
       run(row, mode ?? enterMode(row), true);
     } else if (event.key === "ArrowUp") focusRow(row - 1);
     else if (event.key === "ArrowDown") focusRow(row + 1);
-    else if (event.key === "Escape" && drafts()[row] !== undefined) setDraft(row, undefined);
+    else if (event.key === "Escape" && casRows()[row - 1] && changed(row)) discard(row);
     else return;
     event.preventDefault();
+  }
+
+  // --- flyt --- Escape tar tilbake den lagrede raden; det forkastede kan hentes igjen. Den nye
+  // raden nederst har ingenting å gå tilbake til, og beholder teksten.
+  function discard(row: number) {
+    const draft = drafts()[row]!;
+    const saved = casRows()[row - 1]?.input;
+    setDraft(row, undefined);
+    inform(t("flow.casDiscarded", { row }), "info", {
+      action: {
+        label: t("flow.undo"),
+        run: () => {
+          setDrafts((all) => ({ ...all, [row]: draft }));
+          if (list.isConnected) focusRow(row);
+        },
+      },
+      valid: () => drafts()[row] === undefined && casRows()[row - 1]?.input === saved,
+    });
   }
 
   function reference(row: number, copy: boolean) {
@@ -224,12 +254,13 @@ export default function CasPanel() {
                       placeholder={slot() ? undefined : t("cas.placeholder")}
                       aria-label={t("cas.input", { row })}
                       aria-invalid={failure() !== undefined}
+                      aria-describedby={failure() ? `cas-error-${row}` : undefined}
                       autocomplete="off"
                       autocapitalize="off"
                       spellcheck={false}
                     />
                   </form>
-                  <Show when={failure()}>{(e) => <InputError error={e()} />}</Show>
+                  <Show when={failure()}>{(e) => <InputError error={e()} id={`cas-error-${row}`} />}</Show>
                   <Show when={changed(row) && slot() && !failure()}>
                     <p class="hint">{t("cas.pending")}</p>
                   </Show>
@@ -240,6 +271,10 @@ export default function CasPanel() {
                           <output classList={{ echo: saved().status === "echo" }}>
                             <ResultLines lines={saved().result} />
                           </output>
+                        </Show>
+                        {/* --- flyt --- Definisjoner står ikke i algebrafeltet av seg selv. */}
+                        <Show when={casOnly(saved())}>
+                          {(name) => <p class="hint">{t("flow.casOnlyRow", { name: name() })}</p>}
                         </Show>
                         <Show when={saved().status === "echo" && saved().mode !== "exact"}>
                           <p class="hint">{t("cas.echo")}</p>

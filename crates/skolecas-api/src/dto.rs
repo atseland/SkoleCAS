@@ -258,6 +258,10 @@ pub struct ObjectDto {
     /// Punktet er funnet ved et numerisk søk i dette intervallet; det kan finnes flere utenfor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searched: Option<(f64, f64)>,
+    // --- flyt ---
+    /// En funksjon det ikke ble funnet noen verdier for, så den har ingen graf.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_values: bool,
 }
 
 /// Endringer av et objekt. Felter som mangler, beholdes.
@@ -337,6 +341,10 @@ pub struct CasRowDto {
     pub error: Option<ErrorDto>,
     /// Raden vises som et objekt i grafikken.
     pub shown: bool,
+    // --- flyt ---
+    /// Navnet raden definerer for senere rader.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub defines: Option<String>,
 }
 
 /// Svaret fra `cas_eval`.
@@ -453,6 +461,11 @@ pub struct DocumentState {
     pub dirty: bool,
     pub can_undo: bool,
     pub can_redo: bool,
+    // --- flyt ---
+    /// Skiller dokumentet fra det forrige; nytt etter «Ny», «Åpne» og gjenoppretting.
+    pub generation: u64,
+    /// Nummeret på innholdet slik det er nå.
+    pub revision: u64,
 }
 
 // --- calc ---

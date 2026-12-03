@@ -24,7 +24,25 @@ fn copied(cell: Option<&Cell>, dc: i32, dr: i32) -> (String, CellFormat) {
     (input, cell.format)
 }
 
+/// Et øyeblikksbilde av et utklipp: cellene med innhold og format slik de var da det ble tatt.
+#[derive(Debug, Clone)]
+pub struct Clip {
+    source: CellRange,
+    cells: BTreeMap<CellRef, Cell>,
+}
+
 impl Sheet {
+    /// Ta et øyeblikksbilde av `source`.
+    pub fn clip(&self, source: CellRange) -> Clip {
+        let cells = self
+            .cells
+            .iter()
+            .filter(|(c, _)| source.contains(**c))
+            .map(|(c, cell)| (*c, cell.clone()))
+            .collect();
+        Clip { source, cells }
+    }
+
     /// Lim inn `source` med øverste venstre hjørne i `destination`. Relative referanser flyttes
     /// med, `$`-låste står. Er målområdet et helt multiplum av kilden, gjentas kilden utover det.
     pub fn copy_paste(
@@ -33,6 +51,19 @@ impl Sheet {
         destination: impl Into<CellRange>,
         external: &dyn Env,
     ) -> Result<Vec<CellRef>, SheetError> {
+        let clip = self.clip(source);
+        self.paste_clip(&clip, destination, external)
+    }
+
+    /// Som [`Sheet::copy_paste`], men fra et øyeblikksbilde, så det som limes inn er det som ble
+    /// kopiert, også om kilden er endret siden.
+    pub fn paste_clip(
+        &mut self,
+        clip: &Clip,
+        destination: impl Into<CellRange>,
+        external: &dyn Env,
+    ) -> Result<Vec<CellRef>, SheetError> {
+        let source = clip.source;
         let destination = destination.into();
         let times = |d: u16, s: u16| if d.is_multiple_of(s) { d / s } else { 1 };
         let across = times(destination.width(), source.width());
@@ -54,9 +85,26 @@ impl Sheet {
                     + i32::from(tile_row * source.height());
                 for from in source.cells() {
                     let to = from.offset(dc, dr).ok_or(SheetError::OutOfBounds)?;
-                    writes.push((to, copied(self.cells.get(&from), dc, dr)));
+                    writes.push((to, copied(clip.cells.get(&from), dc, dr)));
                 }
             }
+        }
+        Ok(self.write(writes, external))
+    }
+
+    /// Flytt et utklipp til `corner`: formlene står uendret, og formatene følger med.
+    pub fn paste_moved(
+        &mut self,
+        clip: &Clip,
+        corner: CellRef,
+        external: &dyn Env,
+    ) -> Result<Vec<CellRef>, SheetError> {
+        let dc = i32::from(corner.col()) - i32::from(clip.source.start().col());
+        let dr = i32::from(corner.row()) - i32::from(clip.source.start().row());
+        let mut writes = Vec::new();
+        for from in clip.source.cells() {
+            let to = from.offset(dc, dr).ok_or(SheetError::OutOfBounds)?;
+            writes.push((to, copied(clip.cells.get(&from), 0, 0)));
         }
         Ok(self.write(writes, external))
     }

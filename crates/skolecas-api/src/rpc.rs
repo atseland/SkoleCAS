@@ -282,6 +282,9 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
         c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
         c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),
+        // --- utklipp og flyt --- før «sheet_» og «stats_», som ellers ville tatt dem.
+        c if crate::clipboard::handles(c) => crate::clipboard::rpc(&mut host.session, c, args),
+        c if crate::flow::handles(c) => crate::flow::rpc(&mut host.session, c, args),
         // --- sheet ---
         c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
         c if c.starts_with("stats_") => crate::stats::call(host, c, args),

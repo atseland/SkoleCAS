@@ -28,6 +28,10 @@ export default function Toasts() {
     setHeld(false);
     setToast(undefined);
   };
+  // --- flyt --- Et tilbud som ikke lenger gjelder, trekkes.
+  createEffect(() => {
+    if (toast()?.valid?.() === false) close();
+  });
 
   return (
     <div class="toasts">
@@ -50,6 +54,21 @@ export default function Toasts() {
               onFocusOut={() => setHeld(false)}
             >
               <span>{shown().text}</span>
+              <Show when={shown().action}>
+                {(offer) => (
+                  <button
+                    type="button"
+                    class="chip toast-action"
+                    onClick={() => {
+                      const { run } = offer();
+                      close();
+                      run();
+                    }}
+                  >
+                    {offer().label}
+                  </button>
+                )}
+              </Show>
               <Close onClose={close} />
             </div>
           )}

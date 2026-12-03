@@ -1,6 +1,7 @@
 //! Filene i appens datamappe: skrives atomisk, og en fil som ikke kan leses, flyttes til side
 //! og meldes fra om i stedet for å bli overskrevet.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, Read};
@@ -36,8 +37,8 @@ pub struct AppNotice {
 #[derive(Debug, Default)]
 pub(crate) struct AppData {
     notices: Vec<AppNotice>,
-    /// Uleselige filer som ikke lot seg flytte.
-    locked: BTreeSet<String>,
+    /// Uleselige filer som ikke lot seg flytte, så lenge de ligger der.
+    locked: RefCell<BTreeSet<String>>,
 }
 
 fn file_name(path: &Path) -> Option<String> {
@@ -84,7 +85,7 @@ impl AppData {
         let (kind, moved_to) = match skolecas_doc::set_aside(&dir.join(file)) {
             Ok(to) => ("damaged", file_name(&to)),
             Err(_) => {
-                self.locked.insert(file.to_owned());
+                self.locked.get_mut().insert(file.to_owned());
                 ("locked", None)
             }
         };
@@ -107,20 +108,28 @@ impl AppData {
                 ("partial", file_name(&to))
             }
             Err(_) => {
-                self.locked.insert(file.to_owned());
+                self.locked.get_mut().insert(file.to_owned());
                 ("locked", None)
             }
         };
         self.notices.push(AppNotice { kind, file: Some(file.to_owned()), moved_to, version: None });
     }
 
-    pub(crate) fn is_locked(&self, file: &str) -> bool {
-        self.locked.contains(file)
+    /// Ligger det en uleselig fil der, som ikke skal overskrives? Er den ryddet bort siden, kan
+    /// det skrives igjen.
+    pub(crate) fn is_locked(&self, dir: &Path, file: &str) -> bool {
+        let mut locked = self.locked.borrow_mut();
+        if locked.contains(file)
+            && matches!(fs::symlink_metadata(dir.join(file)), Err(e) if e.kind() == io::ErrorKind::NotFound)
+        {
+            locked.remove(file);
+        }
+        locked.contains(file)
     }
 
     /// Skriv en fil i datamappen, men aldri over en uleselig fil som ble stående.
     pub(crate) fn store(&self, dir: &Path, file: &str, data: &[u8]) -> Result<(), String> {
-        if self.is_locked(file) {
+        if self.is_locked(dir, file) {
             return Err(format!(
                 "«{file}» i datamappen kunne ikke leses eller flyttes, så den overskrives ikke"
             ));

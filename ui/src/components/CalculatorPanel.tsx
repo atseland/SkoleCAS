@@ -8,6 +8,7 @@ import { t, type Key } from "../i18n";
 import { insert } from "../keyboard";
 import { inDegrees, setDegrees } from "../prefs";
 import { fail } from "../state";
+import { inform } from "../toast";
 import "../styles/calculator.css";
 import Formula from "./Formula";
 import { KeyFace } from "./MathKeyboard";
@@ -58,11 +59,13 @@ export default function CalculatorPanel() {
     try {
       const answers = history().map((e) => e.answer.exact.text);
       const result = await api.calculate(source, answers);
-      if (result.status === "error") setError({ ...result, source });
-      else {
+      // --- flyt --- Er det skrevet videre mens svaret ventet, beholdes det nye.
+      if (result.status === "error") {
+        if (input() === source) setError({ ...result, source });
+      } else {
         setError(undefined);
         setHistory((all) => [...all, { source, answer: result.answer }].slice(-KEPT));
-        setInput("");
+        if (input() === source) setInput("");
         back = 0;
         log.scrollTop = log.scrollHeight;
         // --- a11y ---
@@ -81,7 +84,7 @@ export default function CalculatorPanel() {
   function recall(step: number) {
     const all = history();
     back = Math.max(0, Math.min(all.length, back + step));
-    setInput(back === 0 ? "" : all[all.length - back].source);
+    replace(back === 0 ? "" : all[all.length - back].source);
   }
 
   function keys(event: KeyboardEvent) {
@@ -103,6 +106,25 @@ export default function CalculatorPanel() {
     // En regneoperasjon først fortsetter fra forrige svar.
     setInput(history().length > 0 && /^[+*/^·×÷]$/.test(value) ? `ans${value}` : value);
     setError(undefined);
+  }
+
+  /** Legg `source` i feltet; en feil gjaldt det som stod der før. */
+  function replace(source: string) {
+    setInput(source);
+    setError(undefined);
+  }
+
+  // --- flyt ---
+  function clearHistory() {
+    const kept = history();
+    setHistory([]);
+    back = 0;
+    field.focus();
+    inform(t("flow.historyCleared"), "info", {
+      action: { label: t("flow.undo"), run: () => setHistory(kept) },
+      // Etter en ny utregning ville den gamle historikken skrevet over den.
+      valid: () => history().length === 0,
+    });
   }
 
   function put(text: string, caret = 0) {
@@ -131,11 +153,7 @@ export default function CalculatorPanel() {
           type="button"
           class="chip"
           disabled={history().length === 0}
-          onClick={() => {
-            setHistory([]);
-            back = 0;
-            field.focus();
-          }}
+          onClick={clearHistory}
         >
           {t("calc.clear")}
         </button>
@@ -149,7 +167,7 @@ export default function CalculatorPanel() {
                 class="definition"
                 title={t("calc.recall")}
                 onClick={() => {
-                  setInput(entry.source);
+                  replace(entry.source);
                   field.focus();
                 }}
               >
@@ -174,7 +192,6 @@ export default function CalculatorPanel() {
           )}
         </For>
       </ol>
-      <Show when={error()}>{(e) => <InputError error={e()} />}</Show>
       <div
         class="modes calc-keys"
         role="toolbar"
@@ -196,6 +213,8 @@ export default function CalculatorPanel() {
           )}
         </For>
       </div>
+      {/* --- flyt --- Rett over feltet, som i algebrafeltet. */}
+      <Show when={error()}>{(e) => <InputError error={e()} id="calc-error" />}</Show>
       <form
         class="input-row"
         onSubmit={(event) => {
@@ -219,6 +238,7 @@ export default function CalculatorPanel() {
           onKeyDown={keys}
           aria-label={t("calc.input")}
           aria-invalid={error() !== undefined}
+          aria-describedby={error() ? "calc-error" : undefined}
           autocomplete="off"
           autocapitalize="off"
           spellcheck={false}
