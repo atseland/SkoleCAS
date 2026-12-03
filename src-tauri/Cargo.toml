@@ -16,6 +16,7 @@ tauri-build = { version = "2.7", features = [] }
 [dependencies]
 tauri = { version = "2.13", features = [] }
 tauri-plugin-dialog = "2.9"
+serde.workspace = true
 serde_json.workspace = true
 skolecas-api.workspace = true
 
