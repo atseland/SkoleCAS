@@ -1,5 +1,5 @@
 // Fordeling, parametre og intervall til venstre; graf eller tabell til høyre.
-import { createEffect, createSignal, createUniqueId, For, Index, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, For, Index, Show } from "solid-js";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import {
@@ -10,6 +10,7 @@ import {
   probabilityApi,
   setParameter,
   settings,
+  settle,
   setView,
   view,
   type Computed,
@@ -59,6 +60,8 @@ export default function ProbabilityDistribution() {
 
   /** Lagre en endring brukeren har gjort; merknader fra forrige løsning gjelder ikke lenger. */
   function change(next: Settings) {
+    // Et avvist tall skal ikke bli stående i sannsynlighetsfeltet.
+    if (target && solveError() !== undefined) target.value = probabilityText();
     setSolveError(undefined);
     setInexact(false);
     commit(next);
@@ -117,6 +120,9 @@ export default function ProbabilityDistribution() {
   const params = () => (computed()?.distribution === s().distribution ? computed()!.params : []);
   const discrete = () => computed()?.discrete ?? false;
   const shownView = () => (discrete() ? view() : "chart");
+  // Feltene skrives bare når teksten faktisk endres; ellers ville et svar fra motoren kunne
+  // overskrive det brukeren holder på å skrive.
+  const probabilityText = createMemo(() => result()?.probabilityText ?? "");
 
   /** Kommandoen som gir samme verdi i algebrafeltet, når intervallet har en. */
   const command = () => {
@@ -139,9 +145,10 @@ export default function ProbabilityDistribution() {
   return (
     <div class="probability-layout">
       <div class="probability-controls">
-        <label class="probability-field">
-          <span>{t("probability.distribution")}</span>
+        <div class="probability-field">
+          <label for="probability-distribution">{t("probability.distribution")}</label>
           <select
+            id="probability-distribution"
             value={s().distribution}
             onChange={(e) => choose(e.currentTarget.value as Distribution)}
           >
@@ -153,43 +160,53 @@ export default function ProbabilityDistribution() {
               )}
             </For>
           </select>
-        </label>
+        </div>
 
         <fieldset>
           <legend>{t("probability.parameters")}</legend>
           <Index each={params()}>
-            {(p) => (
-              <div class="probability-parameter">
-                <label for={`probability-${p().key}`}>{p().symbol}</label>
-                <input
-                  id={`probability-${p().key}`}
-                  class="field"
-                  type="text"
-                  inputmode="decimal"
-                  autocomplete="off"
-                  value={parameterText(p())}
-                  aria-invalid={invalid(p().key)}
-                  aria-describedby={describedBy(p().key)}
-                  onChange={(e) => change(setParameter(s(), p().key, e.currentTarget.value))}
-                />
-                <input
-                  type="range"
-                  aria-label={t("probability.slider", { name: p().symbol })}
-                  min={p().min}
-                  max={p().max}
-                  step={p().step}
-                  value={p().value ?? p().min}
-                  onInput={(e) => preview(setParameter(s(), p().key, e.currentTarget.value))}
-                  onChange={(e) => change(setParameter(s(), p().key, e.currentTarget.value))}
-                />
-              </div>
-            )}
+            {(p) => {
+              const text = createMemo(() => parameterText(p()));
+              return (
+                <div class="probability-parameter">
+                  <label for={`probability-${p().key}`}>{p().symbol}</label>
+                  <input
+                    id={`probability-${p().key}`}
+                    class="field"
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    value={text()}
+                    aria-invalid={invalid(p().key)}
+                    aria-describedby={describedBy(p().key)}
+                    onChange={(e) => change(setParameter(s(), p().key, e.currentTarget.value))}
+                  />
+                  <input
+                    type="range"
+                    aria-label={t("probability.slider", { name: p().symbol })}
+                    min={p().min}
+                    max={p().max}
+                    step={p().step}
+                    value={p().value ?? p().min}
+                    onInput={(e) => preview(setParameter(s(), p().key, e.currentTarget.value))}
+                    onPointerUp={settle}
+                    onBlur={settle}
+                    onChange={(e) => change(setParameter(s(), p().key, e.currentTarget.value))}
+                  />
+                </div>
+              );
+            }}
           </Index>
         </fieldset>
 
         <fieldset>
           <legend>{t("probability.interval")}</legend>
-          <div class="probability-segmented" role="group" aria-label={t("probability.interval")} onKeyDown={arrowNav}>
+          <div
+            class="probability-segmented"
+            role="group"
+            aria-label={t("probability.interval")}
+            onKeyDown={arrowNav}
+          >
             <For each={MODES}>
               {(mode) => (
                 <button
@@ -204,27 +221,30 @@ export default function ProbabilityDistribution() {
           </div>
           <div class="probability-bounds">
             <For each={used(s().mode)}>
-              {(key) => (
-                <label class="probability-field">
-                  <span>{t(`probability.bound.${key}`)}</span>
-                  <input
-                    class="field"
-                    type="text"
-                    inputmode="decimal"
-                    autocomplete="off"
-                    value={boundText(key)}
-                    aria-invalid={invalid(key)}
-                    aria-describedby={describedBy(key)}
-                    onChange={(e) => change({ ...s(), [key]: e.currentTarget.value })}
-                    onKeyDown={(e) => {
-                      const direction = { ArrowUp: 1, ArrowDown: -1 }[e.key];
-                      if (!direction) return;
-                      e.preventDefault();
-                      nudge(key, direction);
-                    }}
-                  />
-                </label>
-              )}
+              {(key) => {
+                const text = createMemo(() => boundText(key));
+                return (
+                  <label class="probability-field">
+                    <span>{t(`probability.bound.${key}`)}</span>
+                    <input
+                      class="field"
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      value={text()}
+                      aria-invalid={invalid(key)}
+                      aria-describedby={describedBy(key)}
+                      onChange={(e) => change({ ...s(), [key]: e.currentTarget.value })}
+                      onKeyDown={(e) => {
+                        const direction = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+                        if (!direction) return;
+                        e.preventDefault();
+                        nudge(key, direction);
+                      }}
+                    />
+                  </label>
+                );
+              }}
             </For>
             <label class="probability-field">
               <span>{t("probability.probability")}</span>
@@ -234,7 +254,7 @@ export default function ProbabilityDistribution() {
                 type="text"
                 inputmode="decimal"
                 autocomplete="off"
-                value={result()?.probabilityText ?? ""}
+                value={probabilityText()}
                 aria-invalid={solveError() !== undefined}
                 onChange={(e) => void solve(e.currentTarget.value)}
               />
@@ -323,7 +343,12 @@ export default function ProbabilityDistribution() {
 
       <div class="probability-display">
         <div class="probability-toolbar">
-          <div class="probability-segmented" role="group" aria-label={t("probability.view")} onKeyDown={arrowNav}>
+          <div
+            class="probability-segmented"
+            role="group"
+            aria-label={t("probability.view")}
+            onKeyDown={arrowNav}
+          >
             <For each={["chart", "table"] as const}>
               {(id) => (
                 <button

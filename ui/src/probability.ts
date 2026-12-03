@@ -206,6 +206,12 @@ export function commit(next: Settings) {
     );
 }
 
+/** Lagre det som vises, hvis en glider ble sluppet uten å melde fra om en endring. */
+export function settle() {
+  const shown = settings();
+  if (previewing && shown) commit(shown);
+}
+
 export function setParameter(s: Settings, key: string, text: string): Settings {
   const own = { ...s.params[s.distribution], [key]: text };
   return { ...s, params: { ...s.params, [s.distribution]: own } };

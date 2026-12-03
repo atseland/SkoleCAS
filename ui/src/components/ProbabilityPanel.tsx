@@ -16,7 +16,12 @@ export default function ProbabilityPanel() {
 
   return (
     <div class="panel-body probability">
-      <div class="probability-tabs" role="tablist" aria-label={t("probability.sections")} onKeyDown={arrowNav}>
+      <div
+        class="probability-tabs"
+        role="tablist"
+        aria-label={t("probability.sections")}
+        onKeyDown={arrowNav}
+      >
         <For each={SECTIONS}>
           {(id) => (
             <button

@@ -6,6 +6,9 @@ import AlgebraPanel from "./AlgebraPanel";
 import CalculatorPanel from "./CalculatorPanel";
 import CasPanel from "./CasPanel";
 import GraphicsView from "./GraphicsView";
+// --- probability ---
+import ProbabilityPanel from "./ProbabilityPanel";
+// --- /probability ---
 import ToolsPanel from "./ToolsPanel";
 
 /** Smaleste panel, i piksler. */
@@ -21,6 +24,11 @@ function Content(props: { panel: PanelId }) {
       <Match when={props.panel === "tools"}>
         <ToolsPanel />
       </Match>
+      {/* --- probability --- */}
+      <Match when={props.panel === "probability"}>
+        <ProbabilityPanel />
+      </Match>
+      {/* --- /probability --- */}
       <Match when={props.panel === "cas"}>
         <CasPanel />
       </Match>

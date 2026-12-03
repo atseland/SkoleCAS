@@ -5,7 +5,12 @@ import type { Chart } from "../probability";
 
 export default function ProbabilityTable(props: { chart: Chart | undefined }) {
   return (
-    <div class="probability-table scroll" tabindex="0" role="region" aria-label={t("probability.view.table")}>
+    <div
+      class="probability-table scroll"
+      tabindex="0"
+      role="region"
+      aria-label={t("probability.view.table")}
+    >
       <table>
         <caption class="visually-hidden">{t("probability.tableCaption")}</caption>
         <thead>

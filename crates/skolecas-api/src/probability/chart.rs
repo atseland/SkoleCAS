@@ -4,7 +4,7 @@
 use serde::Serialize;
 use skolecas_num::{Continuous, Discrete, Normal, linspace};
 
-use super::{Mode, Model, discrete_cdf, probability_text};
+use super::{Model, discrete_cdf, probability_text};
 
 /// Flest stolper (og tabellrader). Bredere fordelinger viser hver k-te verdi.
 const MAX_BARS: i64 = 600;
@@ -46,7 +46,7 @@ pub struct Chart {
     pub approximation: Vec<Sample>,
 }
 
-fn bars(d: &dyn Discrete, mode: Mode, low: f64, high: f64, approximate: bool) -> Chart {
+fn bars(d: &dyn Discrete, low: f64, high: f64, approximate: bool) -> Chart {
     let (min, max) = d.support();
     let top = max.unwrap_or(i64::MAX);
     let (mean, sd) = (d.mean(), d.variance().sqrt());
@@ -76,7 +76,6 @@ fn bars(d: &dyn Discrete, mode: Mode, low: f64, high: f64, approximate: bool) ->
             continue;
         }
         let inside = x as f64 >= low && x as f64 <= high;
-        debug_assert!(mode != Mode::Left || low == f64::NEG_INFINITY);
         out.push(Bar {
             x,
             p,
@@ -192,9 +191,9 @@ fn curve(family: &str, d: &dyn Continuous, low: f64, high: f64) -> Chart {
     }
 }
 
-pub(super) fn chart(model: &Model, mode: Mode, low: f64, high: f64, approximate: bool) -> Chart {
+pub(super) fn chart(model: &Model, low: f64, high: f64, approximate: bool) -> Chart {
     match model {
-        Model::Discrete(d) => bars(d.as_ref(), mode, low, high, approximate),
+        Model::Discrete(d) => bars(d.as_ref(), low, high, approximate),
         Model::Continuous { family, d } => curve(family, d.as_ref(), low, high),
     }
 }

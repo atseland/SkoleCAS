@@ -65,6 +65,18 @@ fn normal_both_ways() {
 }
 
 #[test]
+fn bounds_keep_precision_for_narrow_distributions() {
+    let session = Session::new();
+    let s = settings("normal", &[("mu", "1000000"), ("sigma", "1")], Mode::Left, "", "");
+    let outcome = session.probability(&s, Some("0.975")).result.unwrap();
+    assert_eq!(outcome.b.text, "1000001.96");
+    near(outcome.probability, 0.975, 1e-4);
+    let s = settings("normal", &[("mu", "1000000"), ("sigma", "1")], Mode::Between, "", "");
+    let outcome = session.probability(&s, None).result.unwrap();
+    assert_eq!((outcome.a.text.as_str(), outcome.b.text.as_str()), ("999999", "1000001"));
+}
+
+#[test]
 fn discrete_inverse() {
     let session = Session::new();
     let solve = |mode, p| {

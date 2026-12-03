@@ -473,8 +473,24 @@ fn solve(model: &Model, mode: Mode, p: f64) -> Option<(Option<f64>, Option<f64>)
     })
 }
 
-fn bound_text(value: f64, discrete: bool) -> String {
-    if discrete { decimal_text(value) } else { significant(value, 7) }
+/// Bredden på fordelingen, til å velge antall desimaler på grensene.
+fn spread(model: &Model) -> f64 {
+    let variance = match model {
+        Model::Discrete(d) => d.variance(),
+        Model::Continuous { d, .. } => d.variance(),
+    };
+    let sd = variance.sqrt();
+    if sd.is_finite() && sd > 0.0 { sd } else { 1.0 }
+}
+
+/// Avrund til `digits` desimaler regnet i forhold til bredden: en normalfordeling med stor μ og
+/// liten σ trenger like mange desimaler som standardfordelingen.
+fn rounded(value: f64, spread: f64, digits: i32) -> f64 {
+    let decimals = digits - spread.log10().floor() as i32;
+    let unit = 10f64.powi(decimals.abs());
+    let result =
+        if decimals >= 0 { (value * unit).round() / unit } else { (value / unit).round() * unit };
+    if result.is_finite() { result } else { value }
 }
 
 /// Standardgrensene: omtrent ett standardavvik på hver side av midten.
@@ -496,8 +512,8 @@ fn default_bounds(model: &Model) -> (f64, f64) {
                 "studentT" => (-1.0, 1.0),
                 _ => (quantile(0.25), quantile(0.75)),
             };
-            let round = |x: f64| significant(x, 3).parse().unwrap_or(x);
-            (round(low), round(high))
+            let width = spread(model);
+            (rounded(low, width, 2), rounded(high, width, 2))
         }
     }
 }
@@ -518,11 +534,7 @@ fn interval(
     let discrete = matches!(model, Model::Discrete(_));
     let step = match model {
         Model::Discrete(_) => 1.0,
-        Model::Continuous { d, .. } => {
-            let sd = d.variance().sqrt();
-            let sd = if sd.is_finite() && sd > 0.0 { sd } else { 1.0 };
-            10f64.powf((sd / 10.0).log10().floor())
-        }
+        Model::Continuous { .. } => 10f64.powf((spread(model) / 10.0).log10().floor()),
     };
     let defaults = default_bounds(model);
     let read = |field: &str, text: &str, solved: Option<f64>, default: f64| {
@@ -542,8 +554,7 @@ fn interval(
     }
     // Diskrete fordelinger tar bare heltall: avrund inn mot intervallet.
     let (a, b) = if discrete { (ceil(a), floor(b)) } else { (a, b) };
-    let bound =
-        |v: f64| Bound { value: v.is_finite().then_some(v), text: bound_text(v, discrete), step };
+    let bound = |v: f64| Bound { value: v.is_finite().then_some(v), text: decimal_text(v), step };
     let (low, high) = match mode {
         Mode::Left => (f64::NEG_INFINITY, b),
         Mode::Between => (a, b),
@@ -650,8 +661,8 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
     }
     // En løst grense skrives avrundet; sannsynligheten regnes ut fra det som vises.
     let solved = solved.map(|(a, b)| {
-        let discrete = computed.discrete;
-        let shown = |v: f64| bound_text(v, discrete).parse().unwrap_or(v);
+        let (discrete, width) = (computed.discrete, spread(&model));
+        let shown = |v: f64| if discrete { v } else { rounded(v, width, 6) };
         (a.map(shown), b.map(shown))
     });
     match interval(c, &model, settings, solved) {
@@ -673,7 +684,7 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
                 solved: wanted.is_some(),
                 inexact: wanted.is_some_and(|w| (w - p).abs() > 1e-6),
                 approximation,
-                chart: chart::chart(&model, i.mode, i.low, i.high, settings.normal_approximation),
+                chart: chart::chart(&model, i.low, i.high, settings.normal_approximation),
             });
         }
         Err(e) => computed.error = Some(e),
