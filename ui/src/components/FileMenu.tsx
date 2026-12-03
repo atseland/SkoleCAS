@@ -1,6 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import type { RecentFile } from "../api";
 import { fileCommand, openDocument, recentFiles } from "../files";
+import { examActive } from "../exam";
 import { t } from "../i18n";
 import ContextMenu from "./ContextMenu";
 
@@ -13,10 +14,17 @@ export default function FileMenu() {
   }
 
   const items = (recent: RecentFile[]) => [
-    ...(["new", "open", "save", "saveAs"] as const).map((id) => ({
-      label: t(`file.${id}`),
-      run: () => fileCommand(id),
-    })),
+    ...(["new", "open", "save", "saveAs"] as const)
+      .filter((id) => id !== "open" || !examActive())
+      .map((id) => ({
+        label: t(`file.${id}`),
+        run: () => fileCommand(id),
+      })),
+    // --- settings/export/exam ---
+    ...(["settings", "export", "print", examActive() ? "examEnd" : "examStart"] as const).map(
+      (id) => ({ label: t(`prefs.menu.${id}`), run: () => fileCommand(id) }),
+    ),
+    // --- /settings/export/exam ---
     ...recent.map((f) => ({
       label: t("file.recent", { name: f.name }),
       run: () => openDocument(f.path),

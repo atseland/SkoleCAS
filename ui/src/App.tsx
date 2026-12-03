@@ -1,6 +1,13 @@
 import { createEffect, on, onCleanup, onMount, Show } from "solid-js";
 import { api } from "./api";
 import CloseDialog from "./components/CloseDialog";
+// --- settings/export/exam ---
+import ExamBanner from "./components/ExamBanner";
+import SettingsDialogs from "./components/SettingsDialogs";
+import { examActive, refreshExam, watchExam } from "./exam";
+import { startPreferences } from "./prefs";
+import "./styles/settings.css";
+// --- /settings/export/exam ---
 import Header from "./components/Header";
 import Icon from "./components/Icon";
 import MathKeyboard from "./components/MathKeyboard";
@@ -52,7 +59,11 @@ export default function App() {
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
     const file =
-      key === "s" ? (event.shiftKey ? "saveAs" : "save") : { o: "open", n: "new" }[key];
+      key === "s"
+        ? event.shiftKey
+          ? "saveAs"
+          : "save"
+        : { o: "open", n: "new", ",": "settings", p: "print" }[key];
     if (file) {
       event.preventDefault();
       if (!menuHandlesFiles) fileCommand(file);
@@ -78,10 +89,15 @@ export default function App() {
       window.removeEventListener("keydown", shortcuts);
     });
     void refresh();
+    // --- settings/export/exam ---
+    onCleanup(watchExam());
+    void refreshExam().then(startPreferences);
+    // --- /settings/export/exam ---
   });
 
   return (
-    <div class="app">
+    <div class="app" classList={{ examining: examActive() }}>
+      <ExamBanner />
       <Header />
       <Show when={notice()}>
         <div class="notice" role="alert">
@@ -108,6 +124,7 @@ export default function App() {
       <ToolValueDialog />
       <CloseDialog />
       <RecoveryDialog />
+      <SettingsDialogs />
     </div>
   );
 }

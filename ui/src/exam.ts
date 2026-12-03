@@ -1,0 +1,101 @@
+// Eksamensmodus i grensesnittet: status, meldinger om tapt fokus og sperren mot innliming
+// utenfra. Selve reglene håndheves i Rust.
+import { createSignal } from "solid-js";
+import { t } from "./i18n";
+import { prefsApi, type ExamEventKind, type ExamStatus, type ExamSummary } from "./prefsApi";
+import { fail, setNotice } from "./state";
+import { inApp } from "./transport";
+
+export const [exam, setExam] = createSignal<ExamStatus>({
+  active: false,
+  started: 0,
+  now: 0,
+  blockPaste: false,
+  focusLosses: 0,
+  closeAttempts: 0,
+  minimizeAttempts: 0,
+  pasteBlocked: 0,
+  restarts: 0,
+});
+export const examActive = () => exam().active;
+export const [summary, setSummary] = createSignal<ExamSummary>();
+
+export async function refreshExam() {
+  try {
+    setExam(await prefsApi.examStatus());
+  } catch (reason) {
+    fail(reason);
+  }
+}
+
+/** Start eksamen og last grensesnittet på nytt, så ingenting fra før blir liggende i minnet. */
+export async function startExam(blockPaste: boolean) {
+  await prefsApi.examStart(blockPaste);
+  window.location.reload();
+}
+
+export async function endExam() {
+  setSummary(await prefsApi.examEnd());
+  await refreshExam();
+}
+
+const report = (kind: ExamEventKind) => {
+  if (!examActive()) return;
+  prefsApi.examEvent(kind).then(setExam).catch(fail);
+};
+
+const selected = (): string => {
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+    return field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0);
+  }
+  return String(window.getSelection() ?? "");
+};
+const normal = (text: string) => text.replace(/\r\n/g, "\n").trim();
+
+/** Lytt etter fokus og innliming. Gir funksjonen som slutter å lytte. */
+export function watchExam(): () => void {
+  // Teksten som sist ble kopiert inne i appen; bare den kan limes inn når sperren er på.
+  let inside: string | undefined;
+  let dragging = false;
+  const guarded = () => examActive() && exam().blockPaste;
+  const stop = (event: Event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    setNotice(t("exam.pasteBlocked"));
+    report("pasteBlocked");
+  };
+  const copied = () => (inside = normal(selected()));
+  const paste = (event: ClipboardEvent) => {
+    const text = normal(event.clipboardData?.getData("text/plain") ?? "");
+    if (guarded() && (text === "" || text !== inside)) stop(event);
+  };
+  const drop = (event: DragEvent) => {
+    if (guarded() && !dragging) stop(event);
+  };
+  const dragStart = () => (dragging = true);
+  const dragEnd = () => (dragging = false);
+  // I appen melder vinduet selv fra til motoren; i nettleseren gjør siden det.
+  const lost = () => report("focusLost");
+  const gained = () => report("focusGained");
+  const visibility = () => (document.hidden ? lost() : gained());
+  const events: [EventTarget, string, EventListener][] = [
+    [document, "copy", copied],
+    [document, "cut", copied],
+    [document, "paste", paste as EventListener],
+    [document, "drop", drop as EventListener],
+    [document, "dragstart", dragStart],
+    [document, "dragend", dragEnd],
+    ...((inApp
+      ? []
+      : [
+          [window, "blur", lost],
+          [window, "focus", gained],
+          [document, "visibilitychange", visibility],
+        ]) as [EventTarget, string, EventListener][]),
+  ];
+  for (const [target, name, listener] of events) target.addEventListener(name, listener, true);
+  return () => {
+    for (const [target, name, listener] of events) target.removeEventListener(name, listener, true);
+  };
+}

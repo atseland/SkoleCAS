@@ -2,7 +2,18 @@ import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from
 import { api, type DrawItem, type DrawList, type Vec2, type ViewId } from "../api";
 import { t, type Key } from "../i18n";
 import { app, tool } from "../layout";
-import { render, toScreen, toWorld, type Camera, type Size } from "../render";
+import { docSettings, ratioOf } from "../prefs";
+import { prefsApi } from "../prefsApi";
+import {
+  render,
+  SLIDER_PX,
+  sliderGeometry,
+  toScreen,
+  toWorld,
+  type Camera,
+  type Size,
+} from "../render";
+import { openProperties } from "../selection";
 import {
   documentState,
   fail,
@@ -17,9 +28,10 @@ import {
 import { colors } from "../theme";
 import { click, picked } from "../tools";
 import { setVisibleRange } from "../view";
+import { cameraFor, cameras, HOME, pending, setPending, sizes, viewportOf } from "../viewstate";
+import GraphicsTexts from "./GraphicsTexts";
 import Icon from "./Icon";
 
-const HOME: Camera = { cx: 0, cy: 0, scale: 60 };
 const MIN_SCALE = 1e-9;
 const MAX_SCALE = 1e9;
 const ZOOM_STEP = 1.4;
@@ -29,7 +41,9 @@ const HIT_RADIUS = 14;
 const CLICK_SLOP = 5;
 const NOTHING: DrawList = { items: [] };
 
-type PointItem = Extract<DrawItem, { type: "point" }>;
+type PointItem = Extract<DrawItem, { type: "point" | "marker" }>;
+type SliderItem = Extract<DrawItem, { type: "slider" }>;
+type TextItem = Extract<DrawItem, { type: "textBox" }>;
 type Drag =
   | { type: "pan"; x: number; y: number }
   | { type: "point"; id: number; gesture: number; offset: Vec2 }
@@ -37,18 +51,26 @@ type Drag =
   /** Verktøyklikk som avgjøres når pekeren slippes. */
   | { type: "click"; x: number; y: number }
   /** Venter på å få vite hva som ligger under pekeren. */
-  | { type: "pick"; x: number; y: number };
-
-// Utsnittet huskes per visning når panelene bygges om.
-const cameras: Record<ViewId, ReturnType<typeof createSignal<Camera>>> = {
-  graphics: createSignal<Camera>(HOME),
-  graphics2: createSignal<Camera>(HOME),
-};
+  | { type: "pick"; x: number; y: number }
+  /** Knotten på en glider i grafikkfeltet. */
+  | { type: "value"; item: SliderItem; gesture: number }
+  /** Hele gliderfeltet flyttes; `offset` er fra pekeren til venstre ende av sporet. */
+  | { type: "widget"; id: number; gesture: number; offset: Vec2 };
 
 export default function GraphicsView(props: { view: ViewId }) {
   let canvas!: HTMLCanvasElement;
-  const [camera, setCamera] = cameras[props.view] as [() => Camera, (v: Camera) => void];
+  const [base, setCamera] = cameras[props.view];
+  // Målestokken loddrett følger dokumentets innstillinger.
+  const camera = createMemo<Camera>(() => ({ ...base(), ratio: ratioOf(props.view) }));
   const [size, setSize] = createSignal<Size>({ width: 0, height: 0 });
+  // Et lagret utsnitt settes når visningen har fått en størrelse.
+  createEffect(() => {
+    const saved = pending()[props.view];
+    const s = size();
+    if (!saved || s.width < 1) return;
+    setCamera(cameraFor(saved, s));
+    setPending(({ [props.view]: _, ...rest }) => rest);
+  });
   const [list, setList] = createSignal<DrawList>({ items: [] });
   const [failure, setFailure] = createSignal<string>();
   const [cursor, setCursor] = createSignal<Vec2>();
@@ -68,11 +90,13 @@ export default function GraphicsView(props: { view: ViewId }) {
     api.dragObject(id, dx, dy, gesture),
   );
 
-  const viewport = (cam: Camera, s: Size) => {
-    const [xmin, ymax] = toWorld(cam, s, [0, 0]);
-    const [xmax, ymin] = toWorld(cam, s, [s.width, s.height]);
-    return { xmin, xmax, ymin, ymax, widthPx: s.width, heightPx: s.height };
-  };
+  const viewport = viewportOf;
+  const moveWidget = latest((id: number, x: number, y: number, gesture: number) =>
+    prefsApi.moveSlider(id, x, y, gesture),
+  );
+  const slide = latest((id: number, value: number, gesture: number) =>
+    api.setSlider(id, value, gesture),
+  );
 
   // Gummistrikken: bare det nyeste pekerstedet spørres om.
   let wanted: Vec2 | undefined;
@@ -127,6 +151,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     const cam = camera();
     const current = list();
     const sketch = preview();
+    docSettings();
     const highlight = new Set(picked());
     for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
     colors();
@@ -161,7 +186,79 @@ export default function GraphicsView(props: { view: ViewId }) {
     return [event.clientX - box.left, event.clientY - box.top];
   };
 
-  const points = () => list().items.filter((i): i is PointItem => i.type === "point");
+  const points = () =>
+    list().items.filter((i): i is PointItem => i.type === "point" || i.type === "marker");
+
+  /** Verdien knotten får når pekeren er i `at`; motoren runder til steget. */
+  function slideTo(item: SliderItem, at: Vec2, gesture: number) {
+    const { x } = sliderGeometry(item, camera(), size());
+    const share = Math.min(1, Math.max(0, (at[0] - x) / SLIDER_PX));
+    void slide(item.object, item.min + share * (item.max - item.min), gesture);
+  }
+
+  /** Grip en glider eller tekst under pekeren. */
+  function grabWidget(at: Vec2, world: Vec2): boolean {
+    for (const item of list().items) {
+      if (item.type === "slider") {
+        const { x, y, knob } = sliderGeometry(item, camera(), size());
+        const within = at[0] >= x - HIT_RADIUS && at[0] <= x + SLIDER_PX + HIT_RADIUS;
+        const onTrack = within && Math.abs(at[1] - y) <= 9;
+        if (onTrack || Math.hypot(at[0] - knob, at[1] - y) <= HIT_RADIUS) {
+          pauseAll();
+          const gesture = newGesture();
+          drag = { type: "value", item, gesture };
+          slideTo(item, at, gesture);
+          return true;
+        }
+        // Teksten over sporet er håndtaket som flytter hele feltet.
+        if (within && !item.fixed && at[1] < y && at[1] > y - 30) {
+          drag = {
+            type: "widget",
+            id: item.object,
+            gesture: newGesture(),
+            offset: [item.pos[0] - world[0], item.pos[1] - world[1]],
+          };
+          return true;
+        }
+      } else if (item.type === "textBox" && item.draggable && overText(item, at)) {
+        drag = { type: "object", id: item.object, gesture: newGesture(), start: world };
+        setSelected(item.object);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function overText(item: TextItem, at: Vec2): boolean {
+    const [x, y] = toScreen(camera(), size(), item.pos);
+    const height = item.style.pointSize;
+    const width = Math.max(24, item.plain.length * height * 0.55);
+    return at[0] >= x && at[0] <= x + width && at[1] >= y - height && at[1] <= y + 5;
+  }
+
+  /** Høyreklikk på et objekt viser egenskapene. */
+  async function contextMenu(event: MouseEvent) {
+    event.preventDefault();
+    const at = position(event);
+    const text = list().items.find(
+      (i): i is TextItem => i.type === "textBox" && overText(i, at),
+    );
+    const slider = list().items.find((i): i is SliderItem => {
+      if (i.type !== "slider") return false;
+      const { x, y } = sliderGeometry(i, camera(), size());
+      return at[0] >= x - 8 && at[0] <= x + SLIDER_PX + 8 && Math.abs(at[1] - y) <= 24;
+    });
+    let id = pointAt(at)?.object ?? text?.object ?? slider?.object;
+    if (id == null) {
+      const [x, y] = toWorld(camera(), size(), at);
+      try {
+        id = (await api.pick(x, y, 1 / camera().scale))?.id;
+      } catch (reason) {
+        fail(reason);
+      }
+    }
+    if (id != null) openProperties(id);
+  }
 
   function pointAt([x, y]: Vec2): PointItem | undefined {
     const distance = (p: PointItem) => {
@@ -184,7 +281,7 @@ export default function GraphicsView(props: { view: ViewId }) {
 
   function pan(dx: number, dy: number) {
     const cam = camera();
-    setCamera({ ...cam, cx: cam.cx - dx / cam.scale, cy: cam.cy + dy / cam.scale });
+    setCamera({ ...cam, cx: cam.cx - dx / cam.scale, cy: cam.cy + dy / (cam.scale * (cam.ratio ?? 1)) });
   }
 
   function wheel(event: WheelEvent) {
@@ -209,6 +306,7 @@ export default function GraphicsView(props: { view: ViewId }) {
       return;
     }
     const world = toWorld(camera(), size(), at);
+    if (grabWidget(at, world)) return;
     const hit = pointAt(at);
     if (hit?.draggable && hit.object !== null) {
       pauseAll();
@@ -265,6 +363,10 @@ export default function GraphicsView(props: { view: ViewId }) {
       void move(drag.id, world[0] + drag.offset[0], world[1] + drag.offset[1], 1 / camera().scale, drag.gesture);
     } else if (drag?.type === "object") {
       void moveObject(drag.id, world[0] - drag.start[0], world[1] - drag.start[1], drag.gesture);
+    } else if (drag?.type === "value") {
+      slideTo(drag.item, at, drag.gesture);
+    } else if (drag?.type === "widget") {
+      void moveWidget(drag.id, world[0] + drag.offset[0], world[1] + drag.offset[1], drag.gesture);
     }
     pointers.set(event.pointerId, at);
   }
@@ -335,6 +437,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       setSize({ width, height });
+      if (width >= 1 && height >= 1) sizes[props.view][1]({ width, height });
     });
     observer.observe(canvas.parentElement!);
     // WebKit melder klyp på styreflaten som egne hendelser.
@@ -380,7 +483,9 @@ export default function GraphicsView(props: { view: ViewId }) {
           setPreview(NOTHING);
         }}
         onKeyDown={keys}
+        onContextMenu={(event) => void contextMenu(event)}
       />
+      <GraphicsTexts list={list()} camera={camera()} size={size()} />
       <p id={`${props.view}-description`} class="visually-hidden" aria-live="polite">
         {announcement()}
         <Show when={selectedText()}>{(text) => ` ${t("graphics.selected", { text: text() })}`}</Show>

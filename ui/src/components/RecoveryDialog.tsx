@@ -1,6 +1,7 @@
 import { createSignal, onMount, Show } from "solid-js";
 import { api } from "../api";
 import { t } from "../i18n";
+import { loadView } from "../prefs";
 import { fail, refresh } from "../state";
 import Dialog from "./Dialog";
 
@@ -22,6 +23,7 @@ export default function RecoveryDialog() {
     } catch (reason) {
       fail(reason);
     }
+    await loadView();
     await refresh();
   }
 

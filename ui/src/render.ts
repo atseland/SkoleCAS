@@ -7,7 +7,11 @@ export interface Camera {
   cy: number;
   /** Piksler per verdensenhet. */
   scale: number;
+  /** Piksler per enhet loddrett delt på vannrett; 1 når den mangler. */
+  ratio?: number;
 }
+
+const scaleY = (cam: Camera) => cam.scale * (cam.ratio ?? 1);
 
 export interface Size {
   width: number;
@@ -15,11 +19,11 @@ export interface Size {
 }
 
 export function toScreen(cam: Camera, size: Size, [x, y]: Vec2): Vec2 {
-  return [size.width / 2 + (x - cam.cx) * cam.scale, size.height / 2 - (y - cam.cy) * cam.scale];
+  return [size.width / 2 + (x - cam.cx) * cam.scale, size.height / 2 - (y - cam.cy) * scaleY(cam)];
 }
 
 export function toWorld(cam: Camera, size: Size, [sx, sy]: Vec2): Vec2 {
-  return [cam.cx + (sx - size.width / 2) / cam.scale, cam.cy - (sy - size.height / 2) / cam.scale];
+  return [cam.cx + (sx - size.width / 2) / cam.scale, cam.cy - (sy - size.height / 2) / scaleY(cam)];
 }
 
 interface Painter {
@@ -97,6 +101,51 @@ function halo(p: Painter, style: Style) {
   p.ctx.restore();
 }
 
+// --- settings/export/exam ---
+/** Lengden på glidersporet og radien til knotten. Må stemme med crates/skolecas-api/src/svg.rs. */
+export const SLIDER_PX = 140;
+export const KNOB_PX = 7;
+
+export function sliderGeometry(
+  item: { pos: Vec2; value: number; min: number; max: number },
+  cam: Camera,
+  size: Size,
+) {
+  const [x, y] = toScreen(cam, size, item.pos);
+  const share = item.max > item.min ? (item.value - item.min) / (item.max - item.min) : 0;
+  return { x, y, knob: x + Math.min(1, Math.max(0, share)) * SLIDER_PX };
+}
+
+function marker(p: Painter, shape: string, style: Style, [x, y]: Vec2, r: number) {
+  const { ctx, color } = p;
+  ctx.beginPath();
+  if (shape === "cross") {
+    ctx.moveTo(x - r, y - r);
+    ctx.lineTo(x + r, y + r);
+    ctx.moveTo(x - r, y + r);
+    ctx.lineTo(x + r, y - r);
+    stroke(p, { ...style, width: 2, dash: null });
+    return;
+  }
+  if (shape === "square") ctx.rect(x - r, y - r, 2 * r, 2 * r);
+  else if (shape === "diamond") {
+    ctx.moveTo(x, y - 1.3 * r);
+    ctx.lineTo(x + 1.3 * r, y);
+    ctx.lineTo(x, y + 1.3 * r);
+    ctx.lineTo(x - 1.3 * r, y);
+    ctx.closePath();
+  } else ctx.arc(x, y, r, 0, 2 * Math.PI);
+  if (shape === "ring") {
+    ctx.fillStyle = color("--surface");
+    ctx.fill();
+    stroke(p, { ...style, width: 2, dash: null });
+  } else {
+    ctx.fillStyle = color(style.color);
+    ctx.fill();
+  }
+}
+// --- /settings/export/exam ---
+
 export function render(
   ctx: CanvasRenderingContext2D,
   lists: DrawList[],
@@ -126,7 +175,8 @@ export function render(
       case "circle": {
         const [x, y] = screen(item.center);
         ctx.beginPath();
-        ctx.arc(x, y, Math.abs(item.radius) * cam.scale, 0, 2 * Math.PI);
+        const radius = Math.abs(item.radius);
+        ctx.ellipse(x, y, radius * cam.scale, radius * scaleY(cam), 0, 0, 2 * Math.PI);
         fill(p, item.style);
         if (marked(item.object)) halo(p, item.style);
         stroke(p, item.style);
@@ -153,6 +203,57 @@ export function render(
       case "text":
         text(p, item.style.color, item.style.pointSize, item.text, screen(item.pos));
         break;
+      // --- settings/export/exam ---
+      case "background":
+        ctx.fillStyle = p.color(item.color);
+        ctx.fillRect(0, 0, size.width, size.height);
+        break;
+      case "region":
+        ctx.beginPath();
+        for (const ring of item.rings) {
+          ring.map(screen).forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+          ctx.closePath();
+        }
+        fill(p, item.style);
+        if (marked(item.object)) fill(p, { ...item.style, fillOpacity: 0.12 });
+        break;
+      case "marker": {
+        const [x, y] = screen(item.pos);
+        const radius = item.style.pointSize / 2;
+        if (marked(item.object)) {
+          ctx.beginPath();
+          ctx.arc(x, y, radius * 2.2, 0, 2 * Math.PI);
+          fill(p, { ...item.style, fillOpacity: 0.22 });
+        }
+        marker(p, item.shape, item.style, [x, y], radius);
+        if (item.label !== null) {
+          text(p, item.style.color, 14, item.label, [x + radius + 3, y - radius - 3]);
+        }
+        break;
+      }
+      case "textBox":
+        // LaTeX settes av KaTeX i et lag over lerretet.
+        if (!item.latex) {
+          text(p, item.style.color, item.style.pointSize, item.text, screen(item.pos));
+        }
+        break;
+      case "slider": {
+        const { x, y, knob } = sliderGeometry(item, cam, size);
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + SLIDER_PX, y);
+        stroke(p, { ...item.style, width: 3, dash: null });
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(knob, y, marked(item.object) ? KNOB_PX + 2 : KNOB_PX, 0, 2 * Math.PI);
+        ctx.fillStyle = p.color(item.style.color);
+        ctx.fill();
+        text(p, item.style.color, 14, item.text, [x, y - 12]);
+        break;
+      }
+      // --- /settings/export/exam ---
     }
   }
 }

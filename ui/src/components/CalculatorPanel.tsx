@@ -31,6 +31,11 @@ function setDegrees(on: boolean) {
   store("calc.angle", on ? "deg" : "rad");
 }
 
+// --- settings/export/exam ---
+/** Kalkulatoren følger dokumentet når det velger en vinkelenhet; valget kan endres her etterpå. */
+export const setCalculatorAngle = setDegrees;
+// --- /settings/export/exam ---
+
 /** Hurtigtaster: etikett, teksten som settes inn og hvor langt markøren flyttes tilbake. */
 const KEYS: [string, string, number, Key?][] = [
   ["√", "sqrt()", 1, "key.sqrt"],
