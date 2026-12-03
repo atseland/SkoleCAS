@@ -100,6 +100,8 @@ impl Hook {
                     || (*b == K::Point && a.is_straight())
             }
             (Hook::Angle, [a, b, c]) => [a, b, c].iter().all(|k| **k == K::Point),
+            // --- conic ---
+            (Hook::Area | Hook::Radius, [K::Conic]) => true,
             (Hook::Area | Hook::Perimeter, [k]) => matches!(k, K::Polygon | K::Circle),
             (Hook::Slope, [k]) => k.has_direction(),
             (Hook::Length, [k]) => matches!(k, K::Segment | K::Vector),
@@ -129,6 +131,8 @@ impl Hook {
             (Hook::Perimeter, [a]) => measure::perimeter(a),
             (Hook::Slope, [a]) => measure::slope(a),
             (Hook::Length, [a]) => measure::length(a),
+            // --- conic ---
+            (Hook::Radius, [GeoValue::Conic(c)]) => c.radius(),
             (Hook::Radius, [a]) => a.as_circle().map(|c| c.1),
             _ => None,
         }
@@ -343,7 +347,14 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             let bound = coordinate_names();
             walk(state, lhs, &bound, p)?;
             walk(state, rhs, &bound, p)?;
-            if is_linear_equation(expr) { ObjectKind::Line } else { ObjectKind::Equation }
+            if is_linear_equation(expr) {
+                ObjectKind::Line
+            // --- conic ---
+            } else if crate::conic::is_conic_equation(expr) {
+                ObjectKind::Conic
+            } else {
+                ObjectKind::Equation
+            }
         }
         e if is_region(e) => {
             walk(state, e, &coordinate_names(), p)?;

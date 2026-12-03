@@ -178,6 +178,9 @@ impl Construction {
                 && (object.kind.is_sampled()
                     // --- 3d ---
                     || matches!(object.kind, ObjectKind::Surface | ObjectKind::Curve3)
+                    // --- conic --- innskrevne likninger får farge etter tur, konstruerte ikke.
+                    || (object.kind == ObjectKind::Conic
+                        && matches!(object.definition, Definition::Expression(_)))
                     || matches!(object.kind, ObjectKind::Number | ObjectKind::List))
             {
                 object.style.color = colored.to_owned();

@@ -629,7 +629,11 @@ impl Lookup for StateLookup<'_> {
             {
                 Binding::Value(e.clone())
             }
-            (ObjectKind::Line | ObjectKind::Equation, Some(e @ Expr::Equation { .. })) => {
+            // --- conic ---
+            (
+                ObjectKind::Line | ObjectKind::Equation | ObjectKind::Conic,
+                Some(e @ Expr::Equation { .. }),
+            ) => {
                 Binding::Value(e.clone())
             }
             _ => match value_expr(&object.value) {
@@ -784,6 +788,8 @@ fn kind_of(expr: &Expr) -> ObjectKind {
         Expr::List(_) => ObjectKind::List,
         Expr::Tuple(v) if v.len() == 2 => ObjectKind::Point,
         Expr::Equation { .. } if expression::is_linear_equation(expr) => ObjectKind::Line,
+        // --- conic ---
+        Expr::Equation { .. } if crate::conic::is_conic_equation(expr) => ObjectKind::Conic,
         Expr::Equation { .. } => ObjectKind::Equation,
         Expr::Relation { .. } => ObjectKind::Inequality,
         Expr::Call { name, args } => match (series(name, args), family(name)) {

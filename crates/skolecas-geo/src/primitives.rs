@@ -44,6 +44,11 @@ pub enum Shape {
         start: f64,
         sweep: f64,
     },
+    // --- conic ---
+    /// Kjeglesnitt; tegneren deler det opp med [`crate::Conic::polylines`].
+    Conic {
+        conic: crate::Conic,
+    },
 }
 
 /// Etikett med ankerpunkt i verdenskoordinater; tegneren legger på avstand i piksler.
@@ -86,6 +91,11 @@ fn shape(value: &GeoValue) -> Option<(Shape, Point2)> {
             let sum = points.iter().fold(Point2::new(0.0, 0.0), |acc, p| acc + *p);
             (Shape::Polygon { points: points.clone() }, sum * (1.0 / points.len() as f64))
         }
+        // --- conic ---
+        GeoValue::Conic(c) => {
+            let anchor = c.point_at(FRAC_PI_4)?;
+            (Shape::Conic { conic: c.clone() }, anchor)
+        }
         GeoValue::Angle(a) => {
             let arc = a.arc?;
             (Shape::Angle { vertex: arc.vertex, start: arc.start, sweep: a.radians }, arc.vertex)
@@ -108,6 +118,8 @@ fn depth(shape: &Shape) -> u8 {
         Shape::Polygon { .. } => 0,
         Shape::Angle { .. } => 1,
         Shape::Line { .. } | Shape::Ray { .. } | Shape::Circle { .. } => 2,
+        // --- conic ---
+        Shape::Conic { .. } => 2,
         Shape::Segment { .. } | Shape::Vector { .. } => 3,
         Shape::Point { .. } => 4,
     }

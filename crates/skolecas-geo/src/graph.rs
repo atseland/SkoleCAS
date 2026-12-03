@@ -135,6 +135,11 @@ pub(crate) fn intersections(
         let difference = |x: f64| (x - c.x).powi(2) + (f(x) - c.y).powi(2) - r * r;
         return on_graph(zeros(&difference, from.max(c.x - r), to.min(c.x + r)));
     }
+    // --- conic ---
+    if let GeoValue::Conic(c) = &other.value {
+        let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
+        return on_graph(zeros(&at, from, to));
+    }
     let Some(h) = graph(state, b) else { return Vec::new() };
     let second = GeoEnv::new(state);
     on_graph(zeros(&|x| f(x) - h.at(&second, x), from, to))
@@ -169,6 +174,10 @@ pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f
     let Some(object) = state.objects.get(&id).filter(|o| o.value.is_defined()) else {
         return Vec::new();
     };
+    // --- conic --- parametrisert, ikke sporet i et rutenett.
+    if let GeoValue::Conic(c) = &object.value {
+        return c.polylines(view);
+    }
     let env = GeoEnv::new(state);
     if let Some((body, var)) = body(object) {
         let range = (view.ymin, view.ymax);
