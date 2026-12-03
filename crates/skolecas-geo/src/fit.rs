@@ -5,11 +5,13 @@
 //! Kommandoene regnes ut av den symbolske motoren: svaret på `f(x) = RegLin(l)` er funksjonen
 //! tilpasset punktene slik de står nå, så grafen følger punktene.
 
+use skolecas_expr::Message;
 use skolecas_expr::commands::{self, Arity, Op, Owner, RegressionOp};
+use skolecas_expr::msg;
 use skolecas_expr::{BindVar, EmptyEnv, Expr, Number, eval_f64};
 use skolecas_num::{
-    Fit, RegressionError, exponential_regression, linear_regression, logarithmic_regression,
-    logistic_regression, polynomial_regression, power_regression,
+    Fit, exponential_regression, linear_regression, logarithmic_regression, logistic_regression,
+    polynomial_regression, power_regression,
 };
 
 use crate::lists::{self, Literal};
@@ -72,51 +74,39 @@ pub(crate) fn model_of(expr: &Expr) -> Option<Model> {
     }
 }
 
-fn coordinate(e: &Expr) -> Result<f64, String> {
-    eval_f64(e, &EmptyEnv)
-        .ok()
-        .filter(|v| v.is_finite())
-        .ok_or_else(|| "Regresjonen trenger tall.".to_owned())
+fn coordinate(e: &Expr) -> Result<f64, Message> {
+    eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_finite()).ok_or_else(|| msg!("fit.needsNumbers"))
 }
 
 /// Datapunktene: én liste med punkter, eller en liste med x-verdier og en med y-verdier.
-fn data(args: &[Expr]) -> Result<Vec<(f64, f64)>, String> {
+fn data(args: &[Expr]) -> Result<Vec<(f64, f64)>, Message> {
     match args {
         [points] => lists::items(&Literal, points)?
             .iter()
             .map(|p| match p {
                 Expr::Tuple(v) if v.len() == 2 => Ok((coordinate(&v[0])?, coordinate(&v[1])?)),
-                _ => Err("Regresjonen trenger en liste med punkter.".to_owned()),
+                _ => Err(msg!("list.needsPoints")),
             })
             .collect(),
         [xs, ys] => {
             let xs = lists::numbers(&Literal, &lists::items(&Literal, xs)?)?;
             let ys = lists::numbers(&Literal, &lists::items(&Literal, ys)?)?;
             if xs.len() != ys.len() {
-                return Err("De to listene må være like lange.".to_owned());
+                return Err(msg!("list.equalLength"));
             }
             Ok(xs.into_iter().zip(ys).collect())
         }
-        _ => Err("Skriv punktene som én liste, eller x- og y-verdiene som to.".to_owned()),
-    }
-}
-
-fn explain(e: RegressionError) -> String {
-    let text = e.to_string();
-    let mut chars = text.chars();
-    match chars.next() {
-        Some(first) => format!("{}{}.", first.to_uppercase(), chars.as_str()),
-        None => text,
+        _ => Err(msg!("list.pointsForm")),
     }
 }
 
 /// Tilpass modellen til argumentene, der alle navn er satt inn.
-pub(crate) fn fit(model: Model, args: &[Expr]) -> Result<Fit, String> {
+pub(crate) fn fit(model: Model, args: &[Expr]) -> Result<Fit, Message> {
     let (args, degree) = match (model, args.split_last()) {
         (Model::Polynomial, Some((last, rest))) => {
             let n = coordinate(last)?;
             if n.fract() != 0.0 || n < 1.0 {
-                return Err("Graden må være et helt tall fra 1.".to_owned());
+                return Err(msg!("list.degree"));
             }
             (rest, n as usize)
         }
@@ -131,11 +121,11 @@ pub(crate) fn fit(model: Model, args: &[Expr]) -> Result<Fit, String> {
         Model::Logarithmic => logarithmic_regression(&points),
         Model::Logistic => logistic_regression(&points),
     }
-    .map_err(explain)
+    .map_err(|e| e.message())
 }
 
 /// Fjern avrundingsstøyen fra minste kvadrater (`2.0000000000000004`).
-fn tidy(expr: &Expr) -> Result<Expr, String> {
+fn tidy(expr: &Expr) -> Result<Expr, Message> {
     Ok(match expr {
         Expr::Number(Number::Decimal { value, .. }) => symbolic::number(*value)?,
         other => other.try_map_children(tidy)?,
@@ -143,17 +133,17 @@ fn tidy(expr: &Expr) -> Result<Expr, String> {
 }
 
 /// Funksjonsuttrykket til den tilpassede modellen.
-pub(crate) fn expression(model: Model, args: &[Expr], var: &str) -> Result<Expr, String> {
+pub(crate) fn expression(model: Model, args: &[Expr], var: &str) -> Result<Expr, Message> {
     let fitted = fit(model, args)?;
-    let expr = fitted.curve.to_expr(var).ok_or("Klarte ikke å tilpasse modellen.")?;
+    let expr = fitted.curve.to_expr(var).ok_or_else(|| msg!("fit.failed"))?;
     tidy(&expr)
 }
 
 /// `R² = 1 − SSres/SStot` for funksjonen `body` av `var` mot datapunktene.
-pub(crate) fn r_squared(points: &[Expr], body: &Expr, var: &str) -> Result<f64, String> {
+pub(crate) fn r_squared(points: &[Expr], body: &Expr, var: &str) -> Result<f64, Message> {
     let points = data(points)?;
     if points.is_empty() {
-        return Err("Listen er tom.".to_owned());
+        return Err(msg!("list.empty"));
     }
     let predicted = |x: f64| {
         eval_f64(body, &BindVar { name: var, value: x, parent: &EmptyEnv }).unwrap_or(f64::NAN)

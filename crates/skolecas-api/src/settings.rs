@@ -1,6 +1,8 @@
 //! Innstillinger: dokumentets valg (avrunding, vinkelenhet, etiketter, grafikk), utsnitt og
 //! paneloppsett som lagres i `.skcas`, og appens egne valg i datamappen.
 
+use crate::errors::Reason;
+use skolecas_expr::Message;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -308,11 +310,11 @@ impl Host {
     }
 
     /// Husk appens valg og skriv dem til datamappen.
-    pub fn set_app_settings(&mut self, settings: AppSettings) -> Result<AppSettings, String> {
+    pub fn set_app_settings(&mut self, settings: AppSettings) -> Result<AppSettings, Message> {
         let next = self.keeping_hidden_text(settings.cleaned());
         // Skrives først: kan det ikke lagres, gjelder de gamle valgene.
         if let Some(dir) = &self.dir {
-            let json = serde_json::to_vec_pretty(&next).map_err(|e| e.to_string())?;
+            let json = serde_json::to_vec_pretty(&next).map_err(Reason::reason)?;
             self.files.store(dir, SETTINGS_FILE, &json)?;
         }
         self.app = next;

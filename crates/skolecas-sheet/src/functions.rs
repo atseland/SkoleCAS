@@ -1,5 +1,6 @@
 //! Regnearkfunksjonene og miljøet formler evalueres i.
 
+use skolecas_expr::msg;
 use std::cell::RefCell;
 
 use skolecas_expr::commands::{self, Op, Owner};
@@ -97,7 +98,9 @@ impl<'a> Scope<'a> {
         match self.sheet.value(c) {
             Value::Empty => 0.0,
             Value::Number(v) => *v,
-            Value::Text(_) => self.fail(CellError::Value(format!("{c} inneholder tekst"))),
+            Value::Text(_) => {
+                self.fail(CellError::Value(msg!("cell.containsText", cell = c.to_string())))
+            }
             Value::Error(e) => self.fail(e.clone()),
         }
     }
@@ -241,7 +244,7 @@ impl<'a> Scope<'a> {
         if self.failed().is_some() {
             return Ok(f64::NAN);
         }
-        let none = || self.fail(CellError::Value("det er ingen tall i området".into()));
+        let none = || self.fail(CellError::Value(msg!("cell.noNumbers")));
         let too_few = || self.fail(CellError::DivZero);
         use skolecas_num as num;
         Ok(match f {
@@ -300,7 +303,9 @@ impl<'a> Scope<'a> {
                 match parse_number(rest) {
                     Some(v) => (op, Operand::Number(v)),
                     None if matches!(op, "=" | "<>") => (op, Operand::Text(rest.to_owned())),
-                    None => return Ok(self.fail(CellError::Value(format!("ugyldig vilkår «{t}»")))),
+                    None => {
+                        return Ok(self.fail(CellError::Value(msg!("cell.criterion", text = &t))));
+                    }
                 }
             }
             number => ("=", number),
@@ -345,10 +350,8 @@ fn split_criterion(s: &str) -> (&'static str, &str) {
 
 pub(crate) fn eval_error(e: EvalError) -> CellError {
     match e {
-        EvalError::UnknownSymbol(_) | EvalError::UnknownFunction(_) => {
-            CellError::Name(e.to_string())
-        }
-        EvalError::Arity(_) | EvalError::NotNumeric => CellError::Value(e.to_string()),
+        EvalError::UnknownSymbol(_) | EvalError::UnknownFunction(_) => CellError::Name(e.message()),
+        EvalError::Arity(_) | EvalError::NotNumeric => CellError::Value(e.message()),
     }
 }
 
@@ -375,7 +378,7 @@ impl Env for Scope<'_> {
                 Ok(if r.start() == r.end() {
                     self.cell_number(r.start())
                 } else {
-                    self.fail(CellError::Value("et område kan bare brukes i en funksjon".into()))
+                    self.fail(CellError::Value(msg!("cell.rangeOutsideFunction")))
                 })
             });
         }

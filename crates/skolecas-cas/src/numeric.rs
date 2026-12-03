@@ -1,5 +1,6 @@
 //! Numeriske metoder. All flyttallsevaluering går gjennom [`skolecas_expr::eval_f64`].
 
+use skolecas_expr::msg;
 use skolecas_expr::{EmptyEnv, Env, Expr, Number, eval_f64};
 
 use num_rational::BigRational;
@@ -423,7 +424,7 @@ pub(crate) fn all_roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<Vec
         }
         found = finer;
     }
-    unsupported("Røttene ligger for tett til å finnes sikkert. Velg et mindre intervall.")
+    unsupported(msg!("cas.rootsTooClose"))
 }
 
 /// Røtter i `[a, b]`.
@@ -815,10 +816,7 @@ pub(crate) fn quadrature(
         let scale = result.total.abs().max(result.mass.min(1.0));
         let unseen = !piecewise && result.mass < 1e-12;
         if unseen || (result.total - other.total).abs() > 1e-8 * scale {
-            return unsupported(
-                "Integralet kan ikke regnes ut sikkert: en smal topp i integranden kan bli \
-                 oversett.",
-            );
+            return unsupported(msg!("cas.narrowPeak"));
         }
     }
     // Ledd som nuller hverandre ut, etterlater avrundingsstøy.
@@ -862,9 +860,7 @@ fn trusted_digits(node: &Node, wanted: u8) -> Result<u8> {
     }
     let left = (15.0 + loss.log10()).floor();
     if left < 3.0 {
-        return unsupported(
-            "Leddene nuller nesten ut hverandre, så desimalverdien blir upålitelig.",
-        );
+        return unsupported(msg!("cas.unreliableDecimal"));
     }
     Ok(wanted.min(left as u8))
 }
@@ -888,10 +884,7 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             return decimal_expr(v, digits);
         }
         if lost_period(&node) {
-            return unsupported(
-                "Argumentet til en trigonometrisk funksjon er for stort til at desimalverdien \
-                 kan regnes ut sikkert.",
-            );
+            return unsupported(msg!("cas.trigTooLarge"));
         }
         return match reliable(&node) {
             Value::Good(w) if w.is_finite() && w != 0.0 => {
@@ -901,12 +894,8 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             Value::Good(w) if w == 0.0 && precise::evaluate(&node).is_some() => {
                 decimal_expr(w, digits)
             }
-            Value::Cancelled(_) => unsupported(
-                "Leddene nuller nesten ut hverandre, så desimalverdien blir upålitelig.",
-            ),
-            _ => unsupported(
-                "Tallverdien er for stor eller for liten til å skrives som desimaltall.",
-            ),
+            Value::Cancelled(_) => unsupported(msg!("cas.unreliableDecimal")),
+            _ => unsupported(msg!("cas.decimalOutOfRange")),
         };
     }
     let go = |e: &Expr| approximate(e, digits);

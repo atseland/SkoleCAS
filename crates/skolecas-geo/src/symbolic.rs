@@ -5,6 +5,8 @@
 //! Konstruksjonen bruker det for avhengige objekter (kommandoen lagres, svaret regnes ut på nytt
 //! når noe endres), og CAS-visningen bruker det med sine egne definisjoner.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::collections::BTreeSet;
 
 use skolecas_cas as cas;
@@ -311,7 +313,7 @@ struct Evaluator<'a> {
 type Names = BTreeSet<String>;
 
 impl Evaluator<'_> {
-    fn binding(&mut self, name: &str, depth: u32) -> Result<Option<Binding>, String> {
+    fn binding(&mut self, name: &str, depth: u32) -> Result<Option<Binding>, Message> {
         let found = self.lookup.binding(name);
         if found.is_some() {
             self.expansions += 1;
@@ -328,7 +330,7 @@ impl Evaluator<'_> {
         name: &str,
         keep: &Names,
         depth: u32,
-    ) -> Result<Option<(String, Expr)>, String> {
+    ) -> Result<Option<(String, Expr)>, Message> {
         let Some((mut params, body, order)) = derived_function(name, self.lookup) else {
             return Ok(None);
         };
@@ -338,7 +340,7 @@ impl Evaluator<'_> {
         }
         let param = params.remove(0);
         let body = self.walk(&body, &Names::from([param.clone()]), keep, depth + 1)?;
-        let result = cas::derivative(&body, &param, order).map_err(|e| e.to_string())?;
+        let result = cas::derivative(&body, &param, order).map_err(|e| e.message())?;
         Ok(Some((param, result)))
     }
 
@@ -350,7 +352,7 @@ impl Evaluator<'_> {
         bound: &Names,
         keep: &Names,
         depth: u32,
-    ) -> Result<Expr, String> {
+    ) -> Result<Expr, Message> {
         let out = match expr {
             Expr::Symbol(name) if !bound.contains(name) && !keep.contains(name) => {
                 if let Some((_, body)) = self.derivative(name, keep, depth)? {
@@ -388,7 +390,7 @@ impl Evaluator<'_> {
         bound: &Names,
         keep: &Names,
         depth: u32,
-    ) -> Result<Expr, String> {
+    ) -> Result<Expr, Message> {
         if let Some(kind) = series(name, args)
             && self.lookup.binding(name).is_none()
         {
@@ -433,14 +435,14 @@ impl Evaluator<'_> {
             match self.binding(name, depth)? {
                 Some(Binding::Function { params, body }) => {
                     if params.len() != walked.len() {
-                        return Err(format!("Feil antall argumenter til «{name}»."));
+                        return Err(msg!("arity", name = name));
                     }
                     let inner = params.iter().cloned().collect();
                     let body = self.walk(&body, &inner, keep, depth + 1)?;
                     let values: Vec<(String, Expr)> = params.into_iter().zip(walked).collect();
                     return Ok(substitute(&body, &values));
                 }
-                Some(_) => return Err(format!("«{name}» er ikke en funksjon.")),
+                Some(_) => return Err(msg!("fn.notFunction", name = name)),
                 None => {}
             }
         }
@@ -455,7 +457,7 @@ impl Evaluator<'_> {
         bound: &Names,
         keep: &Names,
         depth: u32,
-    ) -> Result<Expr, String> {
+    ) -> Result<Expr, Message> {
         // --- ode ---
         if kind == Family::Ode {
             return self.ode(args, bound, keep, depth);
@@ -493,8 +495,7 @@ impl Evaluator<'_> {
                 None => self.walk(a, bound, &inner, depth)?,
             });
         }
-        let result =
-            cas::eval_command(name, &ready, cas::Mode::Exact).map_err(|e| e.to_string())?;
+        let result = cas::eval_command(name, &ready, cas::Mode::Exact).map_err(|e| e.message())?;
         Ok(match result {
             Expr::Assign { params: Some(_), value, .. } => *value,
             other => other,
@@ -509,12 +510,12 @@ impl Evaluator<'_> {
         bound: &Names,
         keep: &Names,
         depth: u32,
-    ) -> Result<Expr, String> {
+    ) -> Result<Expr, Message> {
         let mut inner = keep.clone();
         inner.extend(command_variables(Family::Ode, args, self.lookup));
         // En likning skrevet øverst i argumentet kan være lest som en tilordning.
         let ready = self.walk_all(args, bound, &inner, depth)?;
-        cas::solve_ode(&ready).map_err(|e| e.to_string())
+        cas::solve_ode(&ready).map_err(|e| e.message())
     }
     // --- /ode ---
 
@@ -525,7 +526,7 @@ impl Evaluator<'_> {
         bound: &Names,
         keep: &Names,
         depth: u32,
-    ) -> Result<Vec<Expr>, String> {
+    ) -> Result<Vec<Expr>, Message> {
         args.iter().map(|a| self.walk(a, bound, keep, depth)).collect()
     }
 
@@ -537,7 +538,7 @@ impl Evaluator<'_> {
         bound: &Names,
         keep: &Names,
         depth: u32,
-    ) -> Result<Expr, String> {
+    ) -> Result<Expr, Message> {
         let walked = if op == lists::Op::Filter {
             // Variabelen i vilkåret settes inn ledd for ledd, ikke fra definisjonene.
             let mut inner = keep.clone();
@@ -561,7 +562,7 @@ impl Evaluator<'_> {
         bound: &Names,
         keep: &Names,
         depth: u32,
-    ) -> Result<Expr, String> {
+    ) -> Result<Expr, Message> {
         let var = bound.iter().next().cloned().unwrap_or_else(|| "x".to_owned());
         let fit::Command::RSquared = command else {
             let fit::Command::Fit(model) = command else { unreachable!() };
@@ -580,10 +581,10 @@ impl Evaluator<'_> {
                     other => other,
                 });
                 let Some(Expr::Call { name, args }) = &call else {
-                    return Err(NOT_A_FIT.to_owned());
+                    return Err(msg!("fit.input"));
                 };
                 let Some(fit::Command::Fit(kind)) = fit::claims(name, args, self.lookup) else {
-                    return Err(NOT_A_FIT.to_owned());
+                    return Err(msg!("fit.input"));
                 };
                 let data = if kind == fit::Model::Polynomial {
                     &args[..args.len() - 1]
@@ -593,7 +594,7 @@ impl Evaluator<'_> {
                 (data.to_vec(), model.clone())
             }
             [data @ .., function] => (data.to_vec(), function.clone()),
-            [] => return Err(NOT_A_FIT.to_owned()),
+            [] => return Err(msg!("fit.input")),
         };
         let data = self.walk_all(&data, &Names::new(), keep, depth)?;
         let (var, body) = match &function {
@@ -603,7 +604,7 @@ impl Evaluator<'_> {
                     let inner = Names::from([var.clone()]);
                     (var, self.walk(&body, &inner, keep, depth + 1)?)
                 }
-                _ => return Err(format!("«{f}» er ikke en funksjon av én variabel.")),
+                _ => return Err(msg!("fn.notOneVariable", name = f)),
             },
             other => {
                 let x = Names::from(["x".to_owned()]);
@@ -623,9 +624,9 @@ impl Evaluator<'_> {
         bound: &Names,
         keep: &Names,
         depth: u32,
-    ) -> Result<Expr, String> {
+    ) -> Result<Expr, Message> {
         let Some((var, body)) = series_body(args) else {
-            return Err(format!("Det andre argumentet til «{name}» må være en variabel."));
+            return Err(msg!("fn.secondVariable", name = name));
         };
         let mut inner = keep.clone();
         inner.insert(var.clone());
@@ -653,7 +654,7 @@ impl Evaluator<'_> {
         if kind == Series::Sum && args.len() == 4 && infinite {
             let term = self.walk(&body, bound, &inner, depth)?;
             return cas::sum(&term, &Expr::symbol(var), &limits[0], &limits[1])
-                .map_err(|e| e.to_string());
+                .map_err(|e| e.message());
         }
         // --- /cas-matrices-series-growth-trig ---
         let Some(numbers) = numbers else {
@@ -666,10 +667,10 @@ impl Evaluator<'_> {
         let (from, to) = (numbers[0], numbers[1]);
         let step = numbers.get(2).copied().unwrap_or(1.0);
         if kind != Series::Sequence && (from.fract() != 0.0 || to.fract() != 0.0) {
-            return Err(format!("Grensene i «{name}» må være hele tall."));
+            return Err(msg!("fn.integerBounds", name = name));
         }
         if step == 0.0 {
-            return Err("Steget kan ikke være null.".to_owned());
+            return Err(msg!("list.zeroStep"));
         }
         let count = ((to - from) / step + 1e-9).floor() + 1.0;
         if count > MAX_TERMS {
@@ -693,15 +694,14 @@ impl Evaluator<'_> {
             Series::Sum => balanced(BinaryOp::Add, terms).unwrap_or_else(|| Expr::int(0)),
             Series::Product => balanced(BinaryOp::Mul, terms).unwrap_or_else(|| Expr::int(1)),
         };
-        cas::simplify(&combined).map_err(|e| e.to_string())
+        cas::simplify(&combined).map_err(|e| e.message())
     }
 }
 
 // --- lists ---
-const NOT_A_FIT: &str = "Oppgi en regresjon, eller datapunktene og en funksjon.";
 
-fn simplified(expr: &Expr) -> Result<Expr, String> {
-    let simple = |e: &Expr| cas::simplify(e).map_err(|e| e.to_string());
+fn simplified(expr: &Expr) -> Result<Expr, Message> {
+    let simple = |e: &Expr| cas::simplify(e).map_err(|e| e.message());
     match expr {
         Expr::Tuple(v) => Ok(Expr::Tuple(v.iter().map(simple).collect::<Result<_, _>>()?)),
         other => simple(other),
@@ -725,19 +725,19 @@ pub(crate) fn balanced(op: BinaryOp, mut terms: Vec<Expr>) -> Option<Expr> {
     terms.pop()
 }
 
-fn too_large() -> String {
-    "Uttrykket blir for stort.".to_owned()
+fn too_large() -> Message {
+    msg!("tooLarge")
 }
 
-fn unusable(name: &str) -> String {
-    format!("«{name}» kan ikke brukes her.")
+fn unusable(name: &str) -> Message {
+    msg!("fn.unusable", name = name)
 }
 
 /// Tallet som eksakt uttrykk, avrundet til [`DIGITS`] gjeldende siffer.
-pub fn number(value: f64) -> Result<Expr, String> {
+pub fn number(value: f64) -> Result<Expr, Message> {
     let rounded: f64 =
         format!("{value:.precision$e}", precision = DIGITS - 1).parse().unwrap_or(value);
-    literal(rounded).map_err(|_| "Verdien er ikke definert.".to_owned())
+    literal(rounded).map_err(|_| msg!("geo.noValueDefined"))
 }
 
 /// Er hele uttrykket én kommando? Da beholdes formen motoren gir (f.eks. faktorisert).
@@ -750,7 +750,7 @@ pub fn is_single_command(expr: &Expr, lookup: &dyn Lookup) -> bool {
 }
 
 /// Sett inn definisjonene, regn ut kommandoene og forenkle.
-pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, String> {
+pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     let mut evaluator = Evaluator { lookup, expansions: 0 };
     match expr {
         Expr::Assign { name, params, value } => {
@@ -760,7 +760,7 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, String> {
             if params.is_some() && is_ode(value, evaluator.lookup) {
                 result = match result {
                     Expr::Equation { rhs, .. } => *rhs,
-                    _ => return Err("Løsningen er ikke lenger én funksjon.".to_owned()),
+                    _ => return Err(msg!("geo.noLongerOneFunction")),
                 };
             }
             // --- /ode ---
@@ -776,7 +776,7 @@ fn is_ode(expr: &Expr, lookup: &dyn Lookup) -> bool {
         if family(name) == Some(Family::Ode) && lookup.binding(name).is_none())
 }
 
-fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<Expr, String> {
+fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<Expr, Message> {
     let walked = evaluator.walk(expr, bound, &Names::new(), 0)?;
     // --- lists --- `(1, 2) + (3, 4)`.
     if let Some(out) = vectors::literal_arithmetic(&walked) {
@@ -785,12 +785,12 @@ fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<E
     if is_single_command(expr, evaluator.lookup) || matches!(expr, Expr::Text(_)) {
         Ok(walked)
     } else {
-        cas::simplify(&walked).map_err(|e| e.to_string())
+        cas::simplify(&walked).map_err(|e| e.message())
     }
 }
 
 /// Sett inn definisjonene uten å forenkle (kommandoene regnes ut).
-pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, String> {
+pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     let mut evaluator = Evaluator { lookup, expansions: 0 };
     match expr {
         Expr::Assign { name, params, value } => {
@@ -1132,7 +1132,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, G
     if let Expr::Assign { params: Some(_), value, .. } = expr
         && crate::matrices::is_matrix_valued(value, &StateLookup(state))
     {
-        return Err(GeoError::InvalidDefinition("en funksjon kan ikke gi en matrise"));
+        return Err(GeoError::InvalidDefinition(msg!("geo.matrixFunction")));
     }
     let kind = if crate::matrices::is_matrix_valued(expr, &StateLookup(state)) {
         ObjectKind::Matrix
@@ -1143,7 +1143,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, G
 }
 
 /// Svaret på en symbolsk definisjon, regnet ut mot gjeldende verdier.
-pub(crate) fn derive(state: &State, definition: &Definition) -> Option<Result<Expr, String>> {
+pub(crate) fn derive(state: &State, definition: &Definition) -> Option<Result<Expr, Message>> {
     let Definition::Expression(expr) = definition else { return None };
     let lookup = StateLookup(state);
     contains(expr, &lookup).then(|| {
@@ -1189,7 +1189,7 @@ pub(crate) fn result_parameter(
     {
         debug_assert!(family(name) == Some(Family::Ode));
         let result = evaluate(expr, &StateLookup(state)).map_err(GeoError::Symbolic)?;
-        let names = cas::ode_names(args).map_err(|e| GeoError::Symbolic(e.to_string()))?;
+        let names = cas::ode_names(args).map_err(|e| GeoError::Symbolic(e.message()))?;
         let known =
             |s: &String| *s == names.independent || sliders.contains(s) || state.by_name(s).is_ok();
         let single = matches!(&result, Expr::Equation { rhs, .. }

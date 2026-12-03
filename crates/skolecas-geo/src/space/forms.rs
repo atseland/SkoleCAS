@@ -2,6 +2,7 @@
 
 use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, Op, SpaceOp};
+use skolecas_expr::msg;
 
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
 
@@ -40,7 +41,7 @@ impl Construction {
     /// bygger på objektet slik det er.
     pub fn set_vector_form(&mut self, id: ObjectId, vector: bool) -> Result<(), GeoError> {
         let (items, now) = coordinates(self, id)
-            .ok_or(GeoError::InvalidDefinition("objektet har ikke tre skrevne koordinater"))?;
+            .ok_or(GeoError::InvalidDefinition(msg!("space.threeCoordinates")))?;
         if now == vector {
             return Ok(());
         }

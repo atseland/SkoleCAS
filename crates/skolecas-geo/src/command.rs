@@ -1,6 +1,9 @@
 //! Kommandoformen av definisjonene: `M = Midtpunkt(A, B)`. Den vises i algebrafeltet, kan skrives
 //! inn (norske navn med engelske aliaser) og brukes i lagrede filer.
 
+use crate::error::argument_count;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -313,7 +316,7 @@ fn number(expr: &Expr) -> Result<f64, GeoError> {
     eval_f64(expr, &EmptyEnv)
         .ok()
         .filter(|v| v.is_finite())
-        .ok_or(GeoError::InvalidDefinition("argumentet må være et tall"))
+        .ok_or(GeoError::InvalidDefinition(msg!("geo.argumentNumber")))
 }
 
 fn whole(expr: &Expr, min: f64) -> Result<f64, GeoError> {
@@ -321,7 +324,7 @@ fn whole(expr: &Expr, min: f64) -> Result<f64, GeoError> {
     if v.fract() == 0.0 && v >= min && v <= 1e6 {
         Ok(v)
     } else {
-        Err(GeoError::InvalidDefinition("argumentet må være et positivt heltall"))
+        Err(GeoError::InvalidDefinition(msg!("geo.argumentPositiveInteger")))
     }
 }
 
@@ -329,7 +332,7 @@ fn part(state: &State, kind: P, expr: &Expr) -> Result<Part, GeoError> {
     Ok(match kind {
         P::Object | P::Objects => match expr {
             Expr::Symbol(name) => Part::Object(state.by_name(name)?.id),
-            _ => return Err(GeoError::InvalidDefinition("argumentet må være et objektnavn")),
+            _ => return Err(GeoError::InvalidDefinition(msg!("geo.argumentName"))),
         },
         P::Index => Part::Index(whole(expr, 1.0)? as usize - 1),
         P::Count => Part::Count(whole(expr, 1.0)? as u32),
@@ -341,7 +344,7 @@ fn part(state: &State, kind: P, expr: &Expr) -> Result<Part, GeoError> {
 fn arguments(state: &State, spec: &Spec, args: &[Expr]) -> Result<Vec<Part>, GeoError> {
     let variadic = spec.params == [P::Objects];
     if !spec.fits(args.len()) && !spec.without_range(args.len()) {
-        return Err(GeoError::InvalidDefinition("feil antall argumenter til kommandoen"));
+        return Err(GeoError::InvalidDefinition(msg!("geo.commandArity")));
     }
     args.iter()
         .enumerate()
@@ -351,7 +354,7 @@ fn arguments(state: &State, spec: &Spec, args: &[Expr]) -> Result<Vec<Part>, Geo
 
 /// Definisjonen med et gitt variantnavn og argumenter, slik den er lagret.
 pub(crate) fn decode(state: &State, tag: &str, args: &[Expr]) -> Result<Definition, GeoError> {
-    const UNKNOWN: GeoError = GeoError::InvalidDefinition("ukjent verktøydefinisjon");
+    const UNKNOWN: GeoError = GeoError::InvalidDefinition(msg!("geo.unknownTool"));
     let parts = match tag {
         FREE_POINT => {
             args.iter().map(|a| part(state, P::Number, a)).collect::<Result<Vec<_>, _>>()?
@@ -485,7 +488,7 @@ fn resolve(
             let attempt = arguments(state, &spec, &args)
                 .and_then(|p| {
                     assemble(spec.tag, p)
-                        .ok_or(GeoError::InvalidDefinition("kommandoen mangler argumenter"))
+                        .ok_or(GeoError::InvalidDefinition(msg!("geo.missingArguments")))
                 })
                 .and_then(|def| analyze(state, &def).map(|_| def));
             match attempt {
@@ -517,7 +520,7 @@ fn resolve(
     if commands::find(Owner::Distribution, name).is_some()
         && args.iter().all(|a| distributions::is_numeric(scratch, a))
     {
-        return Err(GeoError::InvalidDefinition(distributions::NORMAL_HINT));
+        return Err(GeoError::InvalidDefinition(msg!("geo.normalHint")));
     }
     Err(match (failed_argument, problem) {
         (Some(e), _) => e,
@@ -525,10 +528,7 @@ fn resolve(
         (None, None) => GeoError::Arguments {
             command: name.to_owned(),
             expected: expected(name),
-            found: match args.len() {
-                1 => "ett argument".to_owned(),
-                n => format!("{n} argumenter"),
-            },
+            found: argument_count(args.len()),
         },
     })
 }
@@ -543,9 +543,9 @@ fn explain(
     let found = match &error {
         GeoError::WrongType { name: object, found } => {
             if written.contains_key(object) || state.by_name(object).is_err() {
-                found.to_string()
+                found.description()
             } else {
-                format!("«{object}», som er {found}")
+                msg!("found.named", name = object, kind = found.description())
             }
         }
         GeoError::InvalidDefinition(_) | GeoError::InvalidExpression(_) => return error,
@@ -555,47 +555,47 @@ fn explain(
 }
 
 /// Det kommandoen tar, slik det står i feilmeldingene.
-fn expected(name: &str) -> &'static str {
+fn expected(name: &str) -> Message {
     let first = specs_named(name).next().map_or("", |s| s.tag);
     match first {
-        "PointOnObject" => "en kurve og et tall",
-        "Intersection" => "to objekter som kan skjære hverandre",
-        "GraphIntersection" => "to grafer, et nummer og et intervall",
-        "Midpoint" => "to punkter, et linjestykke eller en sirkel",
-        "Center" => "et linjestykke, en sirkel eller et kjeglesnitt",
-        "PointAtDistance" => "et punkt, en lengde og en vinkel",
-        "LineThrough" | "Segment" | "Ray" | "Vector" => "to punkter",
-        "Parallel" | "Perpendicular" => "en linje og et punkt",
-        "PerpendicularBisector" => "to punkter eller et linjestykke",
-        "AngleBisector" => "tre punkter eller to rette linjer",
-        "CircleCenterPoint" => "et sentrum og et punkt, et sentrum og en radius, eller tre punkter",
-        "Polygon" => "minst tre punkter",
-        "RegularPolygon" => "to punkter og antall hjørner",
-        "PolygonVertex" => "en mangekant og et hjørnenummer",
-        "Tangent" => "et punkt og en sirkel eller et kjeglesnitt",
-        "Reflect" => "et objekt og et punkt eller en linje å speile om",
-        "Rotate" => "et objekt, et sentrum og en vinkel",
-        "Translate" => "et objekt og en vektor",
-        "Dilate" => "et objekt, et sentrum og en faktor",
-        "Distance" => "to punkter, eller et punkt og en linje",
-        "Angle" => "tre punkter",
-        "Area" => "en mangekant, en sirkel eller et kjeglesnitt",
-        "Slope" => "en linje, et linjestykke eller en vektor",
-        "Root" | "Extremum" | "YIntercept" => "en graf",
-        "EllipsePoint" => "to brennpunkter og et punkt eller en halvakse",
-        "HyperbolaPoint" => "to brennpunkter og et punkt eller en halvakse",
-        "ParabolaFocus" => "et brennpunkt og en styrelinje",
-        "ConicFivePoints" => "fem punkter",
-        "ConicPolar" => "et punkt og et kjeglesnitt",
+        "PointOnObject" => msg!("expect.pointOnObject"),
+        "Intersection" => msg!("expect.intersection"),
+        "GraphIntersection" => msg!("expect.graphIntersection"),
+        "Midpoint" => msg!("expect.midpoint"),
+        "Center" => msg!("expect.center"),
+        "PointAtDistance" => msg!("expect.pointAtDistance"),
+        "LineThrough" | "Segment" | "Ray" | "Vector" => msg!("expect.twoPoints"),
+        "Parallel" | "Perpendicular" => msg!("expect.lineAndPoint"),
+        "PerpendicularBisector" => msg!("expect.twoPointsOrSegment"),
+        "AngleBisector" => msg!("expect.angleBisector"),
+        "CircleCenterPoint" => msg!("expect.circle"),
+        "Polygon" => msg!("expect.polygon"),
+        "RegularPolygon" => msg!("expect.regularPolygon"),
+        "PolygonVertex" => msg!("expect.polygonVertex"),
+        "Tangent" => msg!("expect.tangent"),
+        "Reflect" => msg!("expect.reflect"),
+        "Rotate" => msg!("expect.rotate"),
+        "Translate" => msg!("expect.translate"),
+        "Dilate" => msg!("expect.dilate"),
+        "Distance" => msg!("expect.distance"),
+        "Angle" => msg!("expect.threePoints"),
+        "Area" => msg!("expect.area"),
+        "Slope" => msg!("expect.slope"),
+        "Root" | "Extremum" | "YIntercept" => msg!("expect.graph"),
+        "EllipsePoint" => msg!("expect.focal"),
+        "HyperbolaPoint" => msg!("expect.focal"),
+        "ParabolaFocus" => msg!("expect.parabola"),
+        "ConicFivePoints" => msg!("expect.fivePoints"),
+        "ConicPolar" => msg!("expect.polar"),
         // --- locus ---
-        "Locus" => "et avhengig punkt og punktet eller glideren som flyttes",
+        "Locus" => msg!("expect.locus"),
         // --- dynamics ---
         "CircleThreePoints" | "Centroid" | "TriangleMedian" | "Circumcenter" | "Incenter"
-        | "Incircle" | "ArcThrough" | "SectorThrough" => "tre punkter",
-        "Arc" | "Sector" => "sentrum, startpunkt og et punkt i retningen buen ender",
-        "Semicircle" => "to punkter",
-        "CompassSegment" => "et linjestykke og et sentrum, eller to punkter og et sentrum",
-        _ => "et kjeglesnitt",
+        | "Incircle" | "ArcThrough" | "SectorThrough" => msg!("expect.threePoints"),
+        "Arc" | "Sector" => msg!("expect.arc"),
+        "Semicircle" => msg!("expect.twoPoints"),
+        "CompassSegment" => msg!("expect.compass"),
+        _ => msg!("expect.conic"),
     }
 }
 
@@ -651,12 +651,7 @@ pub(crate) fn nested(
     let found = nested_definitions(&mut working, name, args, &mut written);
     *scratch = working.into_owned();
     let mut found = found?;
-    let several = || {
-        GeoError::InvalidExpression(format!(
-            "«{name}» inne i en annen kommando kan ha flere løsninger; skriv hvilken du mener \
-             som siste argument, for eksempel {name}(…, 1)"
-        ))
-    };
+    let several = || GeoError::InvalidExpression(msg!("geo.nestedAmbiguous", name = name));
     if found.len() != 1 {
         return Err(several());
     }
@@ -785,9 +780,7 @@ fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoE
         Some(Definition::Conic(def)) => {
             if let Some(count) = conic::solution_count(state, def) {
                 if count == 0 {
-                    return Err(GeoError::InvalidDefinition(
-                        "kjeglesnittet har ingen slike akkurat nå",
-                    ));
+                    return Err(GeoError::InvalidDefinition(msg!("geo.noSolutionsNow")));
                 }
                 found.truncate(count);
             }

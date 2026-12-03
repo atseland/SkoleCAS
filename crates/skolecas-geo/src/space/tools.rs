@@ -4,6 +4,7 @@
 
 use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp};
+use skolecas_expr::msg;
 
 use crate::picks::{Picked, Picks};
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, ToolOutcome};
@@ -228,7 +229,7 @@ impl SpaceToolSession {
             if self.tool == T::Intersect
                 && ids.iter().all(|id| c.value(*id).is_none_or(|v| !v.is_defined()))
             {
-                return Err(GeoError::InvalidDefinition("fant ingen skjæring"));
+                return Err(GeoError::InvalidDefinition(msg!("space.noIntersection")));
             }
             created.extend(ids);
             Ok(ToolOutcome::Created(created))

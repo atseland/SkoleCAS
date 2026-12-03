@@ -1,16 +1,17 @@
 //! Kalkulatoren: eksakt regning med brøker og røtter, desimaltall ved siden av og tidligere svar
 //! som `ans`. Vinkelenheten er dokumentets. Ingenting lagres i dokumentet.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use skolecas_expr::{EmptyEnv, Expr, ParseError, Span, eval_f64, parse_with, to_latex};
 use skolecas_geo::angles;
 
 use crate::cas_engine::Definition;
 use crate::cas_engine::{self, shown};
 use crate::cas_rows;
-use crate::errors::error;
 use crate::format::{Value, rounded_expr};
 use crate::result;
-use crate::{CalcDto, CalcResult, CasMode, ErrorDto, Session, ValueDto};
+use crate::{CalcDto, CalcResult, CasMode, Session, ValueDto};
 
 /// Flest tidligere svar som kan refereres.
 const MAX_ANSWERS: usize = 100;
@@ -27,15 +28,9 @@ fn answered(input_latex: String, read: &Expr, exact: ValueDto, decimal: ValueDto
     CalcResult::Ok { answer: Box::new(answer) }
 }
 
-fn failure(e: ErrorDto, text: &str) -> CalcResult {
-    let e = crate::errors::explained(e, text);
-    CalcResult::Error {
-        code: e.code,
-        name: e.name,
-        message: e.message,
-        start: 0,
-        end: text.encode_utf16().count(),
-    }
+fn failure(e: Message, text: &str) -> CalcResult {
+    let error = crate::errors::explained(e, text).into();
+    CalcResult::Error { error, start: 0, end: text.encode_utf16().count() }
 }
 
 impl Session {
@@ -58,9 +53,7 @@ impl Session {
         let parsed = parse_with(text, &ctx).and_then(|expr| {
             // --- kommandonavn ---
             match crate::errors::ambiguity(&expr) {
-                Some(message) => {
-                    Err(ParseError { message: message.to_owned(), span: Span::new(0, text.len()) })
-                }
+                Some(message) => Err(ParseError { message, span: Span::new(0, text.len()) }),
                 None => Ok(expr),
             }
         });
@@ -68,11 +61,8 @@ impl Session {
             Ok(expr) => expr,
             Err(ParseError { message, span }) => {
                 let at = |byte: usize| text.get(..byte).map_or(0, |s| s.encode_utf16().count());
-                let ErrorDto { code, name, message } = crate::errors::written("parse", message);
                 return CalcResult::Error {
-                    code,
-                    name,
-                    message,
+                    error: message.into(),
                     start: at(span.start),
                     end: at(span.end),
                 };
@@ -90,7 +80,7 @@ impl Session {
             }
         }
         if used.contains(ANSWER) && !definitions.contains_key(ANSWER) {
-            return failure(error("noAnswer", None), text);
+            return failure(msg!("noAnswer"), text);
         }
         let input_latex = to_latex(&expr);
         // Målefunksjoner og fordelinger kjenner den symbolske motoren ikke.
@@ -101,7 +91,7 @@ impl Session {
             None => match cas.evaluate(CasMode::Exact, &asked, &definitions) {
                 Ok(result) => result,
                 Err(message) => {
-                    return failure(ErrorDto { code: "cas".to_owned(), name: None, message }, text);
+                    return failure(message, text);
                 }
             },
         };
@@ -118,7 +108,7 @@ impl Session {
             (None, None) => match cas.evaluate(CasMode::Numeric, &exact, &Default::default()) {
                 Ok(result) => shown(&rounded_expr(&angles::read_back(degrees, &question, &result))),
                 Err(message) => {
-                    return failure(ErrorDto { code: "cas".to_owned(), name: None, message }, text);
+                    return failure(message, text);
                 }
             },
         };

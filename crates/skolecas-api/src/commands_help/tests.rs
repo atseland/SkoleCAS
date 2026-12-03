@@ -119,7 +119,7 @@ fn session() -> Session {
 /// oppføringens navn.
 fn run(entry: &Entry, index: usize, field: Field, alias: Option<&str>) -> Result<(), String> {
     let mut s = session();
-    let prepared = s.prepare_example(entry.name(), index, field)?;
+    let prepared = s.prepare_example(entry.name(), index, field).map_err(|e| e.to_string())?;
     assert_eq!(prepared.field, field);
     let line = match alias {
         Some(alias) => spelled(entry, &prepared.line, alias),
@@ -665,18 +665,14 @@ fn no_two_spellings_differ_only_in_case() {
 fn root_with_one_argument_explains_the_two_meanings() {
     let mut s = session();
     let explains = |message: &str| message.contains("Nullpunkt") && message.contains("root(8, 3)");
-    let InputResult::Error { message, .. } = s.eval_input("root(x^2 - 1)") else {
-        panic!("algebra")
-    };
-    assert!(explains(&message), "{message}");
-    let CalcResult::Error { message, .. } = s.calculate("root(8)", &[]) else {
-        panic!("kalkulator")
-    };
-    assert!(explains(&message), "{message}");
-    let CasResult::Error { message, .. } = s.cas_eval(1, "root(x^2 - 1)", CasMode::Exact) else {
+    let InputResult::Error { error, .. } = s.eval_input("root(x^2 - 1)") else { panic!("algebra") };
+    assert!(explains(&error.message), "{error}");
+    let CalcResult::Error { error, .. } = s.calculate("root(8)", &[]) else { panic!("kalkulator") };
+    assert!(explains(&error.message), "{error}");
+    let CasResult::Error { error, .. } = s.cas_eval(1, "root(x^2 - 1)", CasMode::Exact) else {
         panic!("CAS")
     };
-    assert!(explains(&message), "{message}");
+    assert!(explains(&error.message), "{error}");
     // Begge skrivemåtene virker som før.
     assert!(matches!(s.eval_input("a = root(8, 3)"), InputResult::Ok { .. }));
     let CasResult::Ok { row } = s.cas_eval(1, "Root(x^2 - 1)", CasMode::Exact) else {

@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
+use skolecas_api::ErrorDto;
 use skolecas_api::Host;
 use skolecas_api::rpc::{self, FILE_COMMANDS, FileChooser, lock};
 
@@ -18,11 +19,11 @@ fn folder(name: &str) -> PathBuf {
     dir
 }
 
-fn run(host: &Mutex<Host>, command: &str, args: Value) -> Result<Value, String> {
+fn run(host: &Mutex<Host>, command: &str, args: Value) -> Result<Value, ErrorDto> {
     rpc::call(&mut lock(host), command, args)
 }
 
-fn start_exam(host: &Mutex<Host>) -> Result<Value, String> {
+fn start_exam(host: &Mutex<Host>) -> Result<Value, ErrorDto> {
     run(host, "exam_start", json!({ "blockPaste": true, "utcOffsetMinutes": 0 }))
 }
 
@@ -95,10 +96,10 @@ fn no_file_command_that_reads_runs_during_an_exam() {
         let result = rpc::call_file(&host, command, args, &chooser);
         if reading.contains(&command) {
             let error = result.expect_err(command);
-            assert!(error.contains("eksamensmodus"), "{command}: {error}");
+            assert!(error.message.contains("eksamensmodus"), "{command}: {error}");
             assert_eq!(*chooser.shown.borrow(), 0, "{command} viste filvelgeren");
         } else if let Err(error) = result {
-            assert!(!error.contains("kan ikke åpnes"), "{command}: {error}");
+            assert!(!error.message.contains("kan ikke åpnes"), "{command}: {error}");
         }
     }
     let _ = fs::remove_dir_all(dir);

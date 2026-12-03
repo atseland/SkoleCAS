@@ -1,5 +1,6 @@
 //! Det som kan animeres: en glider mellom grensene, eller et punkt langs det det ligger på.
 
+use skolecas_expr::msg;
 use std::f64::consts::TAU;
 
 use crate::construction::literal;
@@ -86,7 +87,7 @@ impl Construction {
     /// Sett det animerte objektet til verdien `t` fra [`Self::motion`].
     pub fn set_motion(&mut self, id: ObjectId, t: f64) -> Result<(), GeoError> {
         if !t.is_finite() {
-            return Err(GeoError::InvalidDefinition("tallene må være endelige"));
+            return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
         }
         let object = self.get(id).ok_or(GeoError::UnknownObject(id))?;
         let definition = match &object.definition {

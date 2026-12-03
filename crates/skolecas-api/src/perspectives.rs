@@ -1,6 +1,9 @@
 //! Navngitte perspektiver: delappen, panelene og delingen, lagret med dokumentet eller for alle
 //! dokumenter i appens datamappe.
 
+use crate::errors::Reason;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -37,25 +40,25 @@ pub struct Perspectives {
 }
 
 /// Rett opp et perspektiv; `Err` når det ikke kan lagres.
-fn cleaned(name: &str, mut layout: LayoutState) -> Result<Perspective, String> {
+fn cleaned(name: &str, mut layout: LayoutState) -> Result<Perspective, Message> {
     let name: String =
         name.trim().chars().filter(|c| !c.is_control()).take(MAX_NAME).collect::<String>();
     if name.is_empty() {
-        return Err("perspektivet må ha et navn".to_owned());
+        return Err(msg!("perspective.noName"));
     }
     layout.panels.retain(|p| p.size.is_finite() && p.size > 0.0 && p.id.len() <= MAX_NAME);
     if layout.panels.is_empty() || layout.panels.len() > MAX_PANELS || layout.app.len() > MAX_NAME {
-        return Err("oppsettet kan ikke lagres".to_owned());
+        return Err(msg!("perspective.notSaved"));
     }
     Ok(Perspective { name, layout })
 }
 
 /// Legg inn, eller erstatt det med samme navn.
-fn put(list: &mut Vec<Perspective>, perspective: Perspective) -> Result<(), String> {
+fn put(list: &mut Vec<Perspective>, perspective: Perspective) -> Result<(), Message> {
     match list.iter().position(|p| p.name == perspective.name) {
         Some(at) => list[at] = perspective,
         None if list.len() >= MAX_KEPT => {
-            return Err(format!("det kan lagres høyst {MAX_KEPT} perspektiver"));
+            return Err(msg!("perspective.tooMany", max = MAX_KEPT));
         }
         None => list.push(perspective),
     }
@@ -101,9 +104,9 @@ impl Host {
     }
 
     // --- skall ---
-    fn app_perspectives_allowed(&self, scope: Scope) -> Result<(), String> {
+    fn app_perspectives_allowed(&self, scope: Scope) -> Result<(), Message> {
         if scope == Scope::App && self.exam_hides_stored_text() {
-            return Err(crate::exam_policy::PERSPECTIVES_HIDDEN.to_owned());
+            return Err(crate::exam_policy::PERSPECTIVES_HIDDEN);
         }
         Ok(())
     }
@@ -113,7 +116,7 @@ impl Host {
         name: &str,
         scope: Scope,
         layout: LayoutState,
-    ) -> Result<Perspectives, String> {
+    ) -> Result<Perspectives, Message> {
         self.app_perspectives_allowed(scope)?;
         let perspective = cleaned(name, layout)?;
         match scope {
@@ -127,7 +130,11 @@ impl Host {
         Ok(self.perspectives())
     }
 
-    pub fn delete_perspective(&mut self, name: &str, scope: Scope) -> Result<Perspectives, String> {
+    pub fn delete_perspective(
+        &mut self,
+        name: &str,
+        scope: Scope,
+    ) -> Result<Perspectives, Message> {
         self.app_perspectives_allowed(scope)?;
         match scope {
             Scope::Document => self.session.delete_perspective(name),
@@ -142,9 +149,9 @@ impl Host {
     }
 
     /// Skriv perspektivene for alle dokumenter, og ta dem i bruk når det gikk.
-    fn write_perspectives(&mut self, next: Vec<Perspective>) -> Result<(), String> {
+    fn write_perspectives(&mut self, next: Vec<Perspective>) -> Result<(), Message> {
         if let Some(dir) = &self.dir {
-            let json = serde_json::to_vec_pretty(&next).map_err(|e| e.to_string())?;
+            let json = serde_json::to_vec_pretty(&next).map_err(Reason::reason)?;
             self.files.store(dir, FILE, &json)?;
         }
         self.perspectives = next;
@@ -153,7 +160,7 @@ impl Host {
 }
 
 impl Session {
-    fn save_perspective(&mut self, perspective: Perspective) -> Result<(), String> {
+    fn save_perspective(&mut self, perspective: Perspective) -> Result<(), Message> {
         let mut next = self.perspectives.clone();
         put(&mut next, perspective)?;
         if next != self.perspectives {
@@ -183,15 +190,15 @@ struct Delete {
     scope: Scope,
 }
 
-fn arguments<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+fn arguments<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, Message> {
+    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
 }
 
 pub(crate) fn handles(command: &str) -> bool {
     command.starts_with(PREFIX)
 }
 
-pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     let found = match command {
         "perspectives" => host.perspectives(),
         "perspective_save" => {
@@ -202,9 +209,9 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             let a: Delete = arguments(args)?;
             host.delete_perspective(&a.name, a.scope)?
         }
-        other => return Err(format!("ukjent kommando «{other}»")),
+        other => return Err(msg!("rpc.unknownCommand", name = other)),
     };
-    serde_json::to_value(found).map_err(|e| e.to_string())
+    serde_json::to_value(found).map_err(Reason::reason)
 }
 
 #[cfg(test)]

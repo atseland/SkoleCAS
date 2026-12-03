@@ -311,7 +311,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
             (Some(value), decimal)
         }
         Some(Err(message)) => {
-            problem = Some(ErrorDto { code: "cas".to_owned(), name: None, message });
+            problem = Some(ErrorDto::from(message.clone()));
             (None, None)
         }
         // --- conic --- standardformen er den eksakte visningen.

@@ -358,7 +358,7 @@ fn wrong_arguments_name_what_was_expected() {
         ("Midtpunkt(A, 3, 4)", ["«Midtpunkt» forventer", "fikk 3 argumenter"]),
         ("Parabel(y = 1, y = 2)", ["et brennpunkt og en styrelinje", "fikk en linje"]),
         ("Sirkel(g, 2)", ["«Sirkel» forventer", "«g», som er en linje"]),
-        ("Linje((0, 0), (b, 1))", ["ukjent navn", "b"]),
+        ("Linje((0, 0), (b, 1))", ["Ukjent navn", "b"]),
         ("Midtpunkt(Skjæring(g, Sirkel(A, 1)), A)", ["flere løsninger", "Skjæring"]),
         ("Avstand(3, A)", ["«Avstand» forventer", "fikk et tall"]),
     ] {

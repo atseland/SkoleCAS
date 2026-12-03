@@ -6,6 +6,8 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use skolecas_geo::{
     Conic, ConicShape, ConicType, Construction, GeoObject, GeoValue, ObjectId, Point2,
 };
@@ -414,13 +416,13 @@ pub(crate) fn handles(command: &str) -> bool {
     command.starts_with("conic_")
 }
 
-pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "conic_form" => {
             let a: Form = arguments(args)?;
             encode(session.conic_form(a.id, a.general))
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }
 

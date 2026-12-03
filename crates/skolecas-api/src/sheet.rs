@@ -1,5 +1,8 @@
 //! Regnearket: kommandoene panelet bruker, lagring i dokumentet og CSV-filer.
 
+use crate::errors::Reason;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -9,14 +12,14 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::Document;
-use skolecas_expr::{Expr, decimal_comma_of, find_decimal_comma};
+use skolecas_expr::{Expr, find_decimal_comma};
 use skolecas_geo::spreadsheet::{
     Align, CellError, CellFormat, CellRange, CellRef, CsvOptions, MAX_COLS, MAX_ROWS, Sheet,
     Value as CellValue, column_index, column_name, comma_number, comma_numbers,
 };
 use skolecas_geo::{Construction, GeoError, SheetCell};
 
-use crate::errors::{geo_error, written};
+use crate::errors::geo_error;
 use crate::rpc::{FileChooser, lock};
 use crate::{ErrorDto, Host, InputResult, Session};
 
@@ -61,17 +64,10 @@ pub struct SheetReply {
     pub error: Option<ErrorDto>,
 }
 
-pub(crate) fn sheet_error(code: &str, message: &str) -> ErrorDto {
-    ErrorDto { code: code.to_owned(), name: None, message: message.to_owned() }
-}
-
 fn failed(e: &GeoError) -> ErrorDto {
     match e {
-        GeoError::Cycle => sheet_error(
-            "sheetCircular",
-            "Endringen ville laget en sirkel mellom celler og objekter.",
-        ),
-        other => geo_error(other, None),
+        GeoError::Cycle => msg!("sheetCircular").into(),
+        other => geo_error(other, None).into(),
     }
 }
 
@@ -80,19 +76,18 @@ fn reply(result: Result<(), ErrorDto>) -> SheetReply {
 }
 
 pub(crate) fn parse_range(text: &str) -> Result<CellRange, ErrorDto> {
-    text.parse().map_err(|_| sheet_error("sheetRange", "Ugyldig celleområde."))
+    text.parse().map_err(|_| ErrorDto::from(msg!("sheetRange")))
 }
 
 pub(crate) fn block(range: CellRange) -> Result<CellRange, ErrorDto> {
     if usize::from(range.width()) * usize::from(range.height()) <= MAX_BLOCK {
         Ok(range)
     } else {
-        Err(sheet_error("sheetTooLarge", "Merkingen er for stor."))
+        Err(ErrorDto::from(msg!("sheetTooLarge")))
     }
 }
 
-pub(crate) const TOO_LARGE: GeoError =
-    GeoError::InvalidDefinition("innholdet får ikke plass i regnearket");
+pub(crate) const TOO_LARGE: GeoError = GeoError::InvalidDefinition(msg!("sheet.doesNotFit"));
 
 /// Delen av området som kan ha innhold.
 fn used_part(sheet: &Sheet, range: CellRange) -> Vec<CellRef> {
@@ -137,7 +132,7 @@ pub(crate) fn list_of_cells(
     let symbol = |c: CellRef| Expr::symbol(c.to_string());
     let items: Vec<Expr> = if points {
         if range.width() != 2 {
-            return Err(sheet_error("sheetTwoColumns", "Merk to kolonner for å lage punkter."));
+            return Err(ErrorDto::from(msg!("sheetPointColumns")));
         }
         numeric_rows(sheet, range)
             .iter()
@@ -151,8 +146,8 @@ pub(crate) fn list_of_cells(
             .collect()
     };
     match items.len() {
-        0 => Err(sheet_error("sheetNoNumbers", "Merkingen har ingen tall.")),
-        n if n > MAX_ELEMENTS => Err(sheet_error("sheetTooLarge", "Merkingen er for stor.")),
+        0 => Err(ErrorDto::from(msg!("sheetNoNumbers"))),
+        n if n > MAX_ELEMENTS => Err(ErrorDto::from(msg!("sheetTooLarge"))),
         _ => Ok(Expr::List(items)),
     }
 }
@@ -206,15 +201,15 @@ impl Session {
         if comma_number(text).is_some()
             && let Some(comma) = find_decimal_comma(text)
         {
-            return Err(written("sheetSyntax", comma.message()));
+            return Err(comma.message().into());
         }
         self.change_sheet(|sheet, env| {
             sheet.set(at, text, env);
             Ok(())
         })?;
         match self.construction().sheet().value(at) {
-            CellValue::Error(CellError::Syntax(message)) if decimal_comma_of(message).is_some() => {
-                Err(written("sheetSyntax", message.clone()))
+            CellValue::Error(CellError::Syntax(message)) if message.decimal_comma().is_some() => {
+                Err(message.clone().into())
             }
             _ => Ok(()),
         }
@@ -333,7 +328,7 @@ impl Session {
 
     pub fn sheet_column_width(&mut self, col: u16, width: Option<u16>) -> Result<(), ErrorDto> {
         if col >= MAX_COLS {
-            return Err(sheet_error("sheetRange", "Ugyldig celleområde."));
+            return Err(ErrorDto::from(msg!("sheetRange")));
         }
         self.construction_mut().set_column_width(col, width).map_err(|e| failed(&e))
     }
@@ -356,13 +351,7 @@ impl Session {
             Ok(Some(object)) => InputResult::Ok { object: Box::new(object) },
             other => {
                 let e = other.err().unwrap_or_else(|| failed(&TOO_LARGE));
-                InputResult::Error {
-                    code: e.code,
-                    name: e.name,
-                    message: e.message,
-                    start: 0,
-                    end: 0,
-                }
+                InputResult::Error { error: e, start: 0, end: 0 }
             }
         }
     }
@@ -378,7 +367,7 @@ impl Session {
             sheet
                 .import_csv(text, at_cell, env)
                 .map(drop)
-                .map_err(|_| GeoError::InvalidDefinition("CSV-filen kunne ikke leses inn"))
+                .map_err(|_| GeoError::InvalidDefinition(msg!("sheet.csvUnreadable")))
         })?;
         kept_as_text(comma_numbers(text))
     }
@@ -408,10 +397,7 @@ fn kept_as_text(count: usize) -> Result<(), ErrorDto> {
     if count == 0 {
         return Ok(());
     }
-    let message = format!(
-        "Celler med desimalkomma er satt inn som tekst: {count}. Bruk punktum som desimaltegn."
-    );
-    Err(ErrorDto { code: "decimalCommaCells".to_owned(), name: Some(count.to_string()), message })
+    Err(msg!("decimalCommaCells", count = count).into())
 }
 
 // ---- Dokumentet -------------------------------------------------------------------------------
@@ -424,7 +410,7 @@ struct Layout {
     widths: BTreeMap<String, u16>,
 }
 
-pub(crate) fn write(c: &Construction, document: &mut Document) -> Result<(), String> {
+pub(crate) fn write(c: &Construction, document: &mut Document) -> Result<(), Message> {
     document.spreadsheet.clear();
     let mut layout = Layout::default();
     for SheetCell { cell, input, format } in c.export_sheet() {
@@ -440,22 +426,22 @@ pub(crate) fn write(c: &Construction, document: &mut Document) -> Result<(), Str
     }
     document.spreadsheet_layout = match layout.formats.is_empty() && layout.widths.is_empty() {
         true => None,
-        false => Some(serde_json::to_value(layout).map_err(|e| e.to_string())?),
+        false => Some(serde_json::to_value(layout).map_err(Reason::reason)?),
     };
     Ok(())
 }
 
-pub(crate) fn read(document: &Document, c: &mut Construction) -> Result<(), String> {
+pub(crate) fn read(document: &Document, c: &mut Construction) -> Result<(), Message> {
     let layout: Layout = match &document.spreadsheet_layout {
         Some(v) => serde_json::from_value(v.clone())
-            .map_err(|e| format!("oppsettet til regnearket er ugyldig: {e}"))?,
+            .map_err(|e| msg!("file.sheetLayout", reason = e.to_string()))?,
         None => Layout::default(),
     };
     if document.spreadsheet.is_empty() && layout.formats.is_empty() && layout.widths.is_empty() {
         return Ok(());
     }
     let address = |text: &str| {
-        text.parse::<CellRef>().map_err(|e| format!("regnearket har en ugyldig adresse: {e}"))
+        text.parse::<CellRef>().map_err(|e| msg!("file.sheetAddress", reason = e.message()))
     };
     let mut cells: BTreeMap<CellRef, (String, CellFormat)> = BTreeMap::new();
     for (name, input) in &document.spreadsheet {
@@ -472,17 +458,17 @@ pub(crate) fn read(document: &Document, c: &mut Construction) -> Result<(), Stri
         .collect();
     let widths =
         layout.widths.iter().filter_map(|(name, w)| Some((column_index(name)?, *w))).collect();
-    c.import_sheet(cells, widths).map_err(|e| format!("regnearket kunne ikke leses: {e}"))
+    c.import_sheet(cells, widths).map_err(|e| msg!("file.sheetRead", reason = e.message()))
 }
 
 // ---- Kommandoer -------------------------------------------------------------------------------
 
-pub(crate) fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+pub(crate) fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
+    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
 }
 
-pub(crate) fn encode(value: impl Serialize) -> Result<Value, String> {
-    serde_json::to_value(value).map_err(|e| e.to_string())
+pub(crate) fn encode(value: impl Serialize) -> Result<Value, Message> {
+    serde_json::to_value(value).map_err(Reason::reason)
 }
 
 #[derive(Deserialize)]
@@ -559,16 +545,14 @@ pub(crate) fn handles(command: &str) -> bool {
     command.starts_with("sheet_")
 }
 
-pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     let s = &mut host.session;
     match command {
         "sheet_view" => {
             let a: Window = arguments(args)?;
             encode(s.sheet_view(a.row, a.rows, a.col, a.cols))
         }
-        "sheet_cell" => {
-            encode(s.sheet_cell(&arguments::<Cell>(args)?.cell).map_err(|e| e.message)?)
-        }
+        "sheet_cell" => encode(s.sheet_cell(&arguments::<Cell>(args)?.cell)?),
         "sheet_set" => {
             let a: Set = arguments(args)?;
             encode(reply(s.sheet_set(&a.cell, &a.text)))
@@ -577,7 +561,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         "sheet_use_points" => encode(reply(s.sheet_use_points(&arguments::<Range>(args)?.range))),
         "sheet_copy" => {
             let a: Copy = arguments(args)?;
-            encode(s.sheet_copy(&a.range, a.inputs).map_err(|e| e.message)?)
+            encode(s.sheet_copy(&a.range, a.inputs)?)
         }
         "sheet_paste" => {
             let a: Set = arguments(args)?;
@@ -607,18 +591,20 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             let a: List = arguments(args)?;
             encode(s.sheet_make_list(&a.range, a.points))
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }
 
 /// Tekst fra en CSV-fil. Filer som ikke er UTF-8 leses som Latin-1, som eldre regneark bruker.
-fn read_csv(path: &Path) -> Result<String, String> {
+fn read_csv(path: &Path) -> Result<String, Message> {
     let mut bytes = Vec::new();
     std::fs::File::open(path)
         .and_then(|f| f.take(MAX_CSV_BYTES + 1).read_to_end(&mut bytes))
-        .map_err(|e| format!("kunne ikke lese {}: {e}", path.display()))?;
+        .map_err(|e| {
+            msg!("file.csvRead", path = path.display().to_string(), reason = e.to_string())
+        })?;
     if bytes.len() as u64 > MAX_CSV_BYTES {
-        return Err("CSV-filen er for stor".to_owned());
+        return Err(msg!("sheet.csvTooLarge"));
     }
     Ok(String::from_utf8(bytes)
         .unwrap_or_else(|e| e.into_bytes().into_iter().map(char::from).collect()))
@@ -629,7 +615,7 @@ pub(crate) fn call_file(
     command: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, String> {
+) -> Result<Value, Message> {
     let done = |done: bool| Ok(json!({ "done": done }));
     match command {
         "sheet_import_csv" => {
@@ -659,6 +645,6 @@ pub(crate) fn call_file(
             crate::appdata::write(&path, text.as_bytes())?;
             done(true)
         }
-        other => Err(format!("ukjent filkommando «{other}»")),
+        other => Err(msg!("rpc.unknownFileCommand", name = other)),
     }
 }

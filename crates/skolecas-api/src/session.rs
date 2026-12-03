@@ -1,6 +1,9 @@
 //! Tilstanden til ett åpent dokument: en tynn fasade rundt [`Construction`].
 
 // --- ytelse ---
+use crate::errors::Reason;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
@@ -13,13 +16,13 @@ use skolecas_geo::{
 
 use crate::cas_engine::SymbolicCas;
 use crate::cas_rows::{self, Row};
-use crate::errors::{error, geo_error};
+use crate::errors::geo_error;
 use crate::perf::DrawCache;
 use crate::settings::{self, DocSettings};
 use crate::{
-    CasMode, CasResult, CasRowDto, DocumentState, DrawList, ErrorDto, InputResult, ObjectDto,
-    ObjectPatch, PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus,
-    Viewport, document, draw, grid, object,
+    CasMode, CasResult, CasRowDto, DocumentState, DrawList, InputResult, ObjectDto, ObjectPatch,
+    PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport,
+    document, draw, grid, object,
 };
 
 /// Hvor nær pekeren må være et objekt, i piksler.
@@ -70,37 +73,24 @@ pub struct Session {
     pub(crate) clipboard: Option<crate::clipboard::Clipboard>,
 }
 
-fn input_error(e: ErrorDto, text: &str) -> InputResult {
-    let e = crate::errors::explained(e, text);
-    InputResult::Error {
-        code: e.code,
-        name: e.name,
-        message: e.message,
-        start: 0,
-        end: text.encode_utf16().count(),
-    }
+fn input_error(e: Message, text: &str) -> InputResult {
+    let error = crate::errors::explained(e, text).into();
+    InputResult::Error { error, start: 0, end: text.encode_utf16().count() }
 }
 
 fn utf16(text: &str, byte: usize) -> usize {
     text.get(..byte).map_or(0, |s| s.encode_utf16().count())
 }
 
-fn input_failure(e: ErrorDto, text: &str) -> CasResult {
-    let e = crate::errors::explained(e, text);
-    CasResult::Error {
-        code: e.code,
-        name: e.name,
-        message: e.message,
-        start: 0,
-        end: text.encode_utf16().count(),
-    }
+fn input_failure(e: Message, text: &str) -> CasResult {
+    let error = crate::errors::explained(e, text).into();
+    CasResult::Error { error, start: 0, end: text.encode_utf16().count() }
 }
 
 fn row_failure(text: &str, e: cas_rows::RowError) -> Box<CasResult> {
     let (start, end) = (utf16(text, e.span.start), utf16(text, e.span.end));
-    let e = ErrorDto { code: e.code, name: e.name, message: e.message };
-    let ErrorDto { code, name, message } = crate::errors::explained(e, text);
-    Box::new(CasResult::Error { start, end, code, name, message })
+    let error = crate::errors::explained(e.error, text).into();
+    Box::new(CasResult::Error { error, start, end })
 }
 
 fn defined_name(expr: &Expr) -> Option<&str> {
@@ -329,7 +319,7 @@ impl Session {
     fn ok(&self, id: ObjectId) -> InputResult {
         match self.dto(id) {
             Some(object) => InputResult::Ok { object: Box::new(object) },
-            None => input_error(error("notFound", None), ""),
+            None => input_error(msg!("notFound"), ""),
         }
     }
 
@@ -337,20 +327,16 @@ impl Session {
         let parsed = self.construction.parse(text).and_then(|expr| {
             // --- kommandonavn ---
             match crate::errors::ambiguity(&expr) {
-                Some(message) => Err(skolecas_expr::ParseError {
-                    message: message.to_owned(),
-                    span: Span::new(0, text.len()),
-                }),
+                Some(message) => {
+                    Err(skolecas_expr::ParseError { message, span: Span::new(0, text.len()) })
+                }
                 None => Ok(expr),
             }
         });
         parsed.map_err(|e| {
             let Span { start, end } = e.span;
-            let ErrorDto { code, name, message } = crate::errors::written("parse", e.message);
             Box::new(InputResult::Error {
-                code,
-                name,
-                message,
+                error: e.message.into(),
                 start: utf16(text, start),
                 end: utf16(text, end),
             })
@@ -377,7 +363,7 @@ impl Session {
         match result {
             Ok(ids) => match ids.first() {
                 Some(id) => self.ok(*id),
-                None => input_error(error("notFound", None), text),
+                None => input_error(msg!("notFound"), text),
             },
             Err(e) => input_error(geo_error(&e, own.as_deref()), text),
         }
@@ -389,7 +375,7 @@ impl Session {
         let id = ObjectId(id);
         let source = patch.text.clone().unwrap_or_default();
         let Some(current) = self.construction.get(id) else {
-            return input_error(error("notFound", None), &source);
+            return input_error(msg!("notFound"), &source);
         };
         let own = current.name.clone();
         // --- custom tools ---
@@ -418,7 +404,7 @@ impl Session {
                 && merged.min < merged.max
                 && merged.step > 0.0;
             if !valid || current.slider.is_none() {
-                return input_error(error("invalidRange", None), &source);
+                return input_error(msg!("invalidRange"), &source);
             }
         }
         let result = self.construction.transaction(|c| {
@@ -587,18 +573,18 @@ impl Session {
     }
 
     /// Lag punktene et forslag gir; søket er det samme som den tilsvarende kommandoen gjør.
-    pub fn apply_suggestion(&mut self, id: u64, key: &str) -> Result<SuggestionResult, String> {
+    pub fn apply_suggestion(&mut self, id: u64, key: &str) -> Result<SuggestionResult, Message> {
         self.end_gesture();
         let (suggestion, _) = SUGGESTIONS
             .iter()
             .find(|(_, k)| *k == key)
-            .ok_or_else(|| format!("ukjent forslag «{key}»"))?;
+            .ok_or_else(|| msg!("rpc.unknownSuggestion", name = key))?;
         let id = ObjectId(id);
         let (from, to) = WHOLE_LINE;
         let created = self
             .construction
             .apply_suggestion(id, *suggestion, from, to)
-            .map_err(|e| e.to_string())?
+            .map_err(Reason::reason)?
             .len();
         let (found, incomplete) = self.construction.suggestion_count_checked(id, *suggestion);
         Ok(SuggestionResult {
@@ -633,7 +619,7 @@ impl Session {
             }
             Err(e) => {
                 result.status = ToolStatus::Error;
-                result.error = Some(geo_error(&e, None));
+                result.error = Some(geo_error(&e, None).into());
             }
         }
         result
@@ -793,7 +779,7 @@ impl Session {
         self.end_gesture();
         let rows = document::rows(&self.construction);
         if row == 0 || row > rows.len() {
-            return input_failure(error("unknownRow", None), "");
+            return input_failure(msg!("cas.unknownRowUnnamed"), "");
         }
         let text = rows[row - 1].input.clone();
         match self.change_rows(rows, |c, rows| cas_rows::set_shown(c, rows, row, shown)) {
@@ -824,7 +810,7 @@ impl Session {
     // ---- Dokument -----------------------------------------------------------------------------
 
     /// Innholdet i den formen det lagres.
-    pub fn to_document(&self) -> Result<Document, String> {
+    pub fn to_document(&self) -> Result<Document, Message> {
         let mut out = self.frame.clone();
         if let Some(name) = self.document_state().name {
             out.metadata.title = name;
@@ -840,7 +826,7 @@ impl Session {
 
     /// Erstatt innholdet med et dokument. Angrehistorikken tømmes, og dokumentet regnes som lagret
     /// uten fil. Ved feil endres ingenting.
-    pub fn load_document(&mut self, source: &Document) -> Result<(), String> {
+    pub fn load_document(&mut self, source: &Document) -> Result<(), Message> {
         // --- kommandonavn --- objekter med navnet til en kommando får nytt navn.
         let mut frame = crate::legacy_names::repaired(source).into_owned();
         // Filer uten egne valg får appens, så de ikke bytter avrunding eller vinkelenhet.
@@ -896,7 +882,7 @@ impl Session {
     }
 
     /// Lagre til en fil brukeren har valgt.
-    pub fn save_to(&mut self, path: PathBuf) -> Result<(), String> {
+    pub fn save_to(&mut self, path: PathBuf) -> Result<(), Message> {
         self.end_gesture();
         // --- filer ---
         document::check_saveable(&self.construction)?;
@@ -904,15 +890,15 @@ impl Session {
         if let Some(stem) = path.file_stem() {
             out.metadata.title = stem.to_string_lossy().into_owned();
         }
-        skolecas_doc::save(&out, &path).map_err(|e| e.to_string())?;
+        skolecas_doc::save(&out, &path).map_err(Reason::reason)?;
         self.frame.metadata = out.metadata;
         self.path = Some(path);
         self.saved_revision = Some(self.revision());
         Ok(())
     }
 
-    pub fn open(&mut self, path: PathBuf) -> Result<(), String> {
-        let source = skolecas_doc::load(&path).map_err(|e| e.to_string())?;
+    pub fn open(&mut self, path: PathBuf) -> Result<(), Message> {
+        let source = skolecas_doc::load(&path).map_err(Reason::reason)?;
         self.load_document(&source)?;
         self.path = Some(path);
         Ok(())

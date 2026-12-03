@@ -1,6 +1,7 @@
 //! 3D-kommandoene (`Plan(A, B, C)`, `Kule(M, 2)`, `Prisme(poly1, 3)`): typesjekk og utregning.
 //! Argumentene er objektnavn, punkter skrevet rett ut (`(1, 2, 3)`) eller tall.
 
+use skolecas_expr::msg;
 use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, Op, Owner, SpaceOp};
@@ -256,8 +257,8 @@ pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, G
             (other, _) => expression::walk(state, other, &[], &mut parents)?,
         }
     }
-    let kind = signature(cmd, &tys)
-        .ok_or(GeoError::InvalidDefinition("kommandoen passer ikke til argumentene"))?;
+    let kind =
+        signature(cmd, &tys).ok_or(GeoError::InvalidDefinition(msg!("space.commandMismatch")))?;
     Ok(Checked { kind, parents: parents.into_iter().collect() })
 }
 

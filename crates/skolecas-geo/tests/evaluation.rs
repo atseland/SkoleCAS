@@ -28,7 +28,7 @@ fn numbers_in_the_algebra_view() {
     c.input(expr).unwrap();
     assert_eq!(c.value(a).unwrap().as_number(), Some(6.0));
     assert_eq!(c.value(h).unwrap().as_number(), Some(12.0));
-    let message = c.parse("k = 5!=120").unwrap_err().message;
+    let message = c.parse("k = 5!=120").unwrap_err().message.to_string();
     assert!(message.contains('≠'), "{message}");
 }
 

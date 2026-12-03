@@ -1,6 +1,8 @@
 //! Konstruksjonen på lagringsform: hvert objekt som tekst og verktøydefinisjon, gjenskapt ved å
 //! spille av objektene i avhengighetsrekkefølge.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::collections::BTreeSet;
 
 use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
@@ -27,14 +29,14 @@ pub struct Record {
     pub slider: Option<SliderSpec>,
 }
 
-fn broken(name: &str, reason: impl std::fmt::Display) -> LoadError {
-    LoadError { name: name.to_owned(), reason: reason.to_string() }
+fn broken(name: &str, reason: Message) -> LoadError {
+    LoadError { name: name.to_owned(), reason }
 }
 
 /// Alle navnene må være kjent før noe tolkes, så de leses som hele ord.
 fn reading_context(records: &[Record]) -> Result<ParseContext, LoadError> {
     if let Some(at) = records.iter().position(|r| r.name.trim().is_empty()) {
-        return Err(broken(&format!("nr. {}", at + 1), "objektet mangler navn"));
+        return Err(broken(&format!("nr. {}", at + 1), msg!("geo.recordUnnamed")));
     }
     let mut ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
     // --- lists ---
@@ -67,12 +69,25 @@ fn is_expression(record: &Record) -> bool {
 }
 
 /// Et lagret objekt som ikke lot seg gjenskape.
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
-#[error("objektet «{name}» kunne ikke leses: {reason}")]
+#[derive(Debug, Clone, PartialEq)]
 pub struct LoadError {
     pub name: String,
-    pub reason: String,
+    pub reason: Message,
 }
+
+impl LoadError {
+    pub fn message(&self) -> Message {
+        msg!("geo.load", name = &self.name, reason = self.reason.clone())
+    }
+}
+
+impl std::fmt::Display for LoadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.message().fmt(f)
+    }
+}
+
+impl std::error::Error for LoadError {}
 
 impl Construction {
     /// Kan tekstene i postene leses igjen? Sjekkes før et dokument skrives, så det aldri lagres
@@ -174,10 +189,10 @@ impl Construction {
                 let args =
                     record.args.iter().map(|a| parse(a)).collect::<Result<Vec<_>, LoadError>>()?;
                 command::decode(&c.state, &record.tool, &args)
-                    .map_err(|e| broken(&record.name, e))?
+                    .map_err(|e| broken(&record.name, e.message()))?
             };
             c.insert_at(ObjectId(id), Some(record.name.clone()), definition)
-                .map_err(|e| broken(&record.name, e))?;
+                .map_err(|e| broken(&record.name, e.message()))?;
             c.edit(|state| {
                 let object = state.get_mut(ObjectId(id))?;
                 object.style = record.style.clone();
@@ -186,11 +201,11 @@ impl Construction {
                 object.slider = record.slider.filter(SliderSpec::is_valid);
                 Ok(())
             })
-            .map_err(|e| broken(&record.name, e))?;
+            .map_err(|e| broken(&record.name, e.message()))?;
         }
         c.set_rows(rows);
         c.loading = false;
-        crate::sheet::check_names(&c.state).map_err(|e| broken("", e))?;
+        crate::sheet::check_names(&c.state).map_err(|e| broken("", e.message()))?;
         c.clear_history();
         Ok(c)
     }

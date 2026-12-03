@@ -19,7 +19,7 @@ fn refused(c: &mut Construction, text: &str) -> String {
     let before = c.len();
     let error = match c.parse(text) {
         Ok(expr) => c.input(expr).expect_err(text).to_string(),
-        Err(e) => e.message,
+        Err(e) => e.message.to_string(),
     };
     assert_eq!(c.len(), before, "{text} skal ikke legge igjen noe");
     error

@@ -7,6 +7,8 @@
 //! Differansen av to punkter er en vektor, et punkt pluss en vektor er et punkt, og vektorer som
 //! regnes ut tegnes fra origo.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
@@ -124,8 +126,8 @@ enum Low {
     Pair(Expr, Expr, Sort),
 }
 
-fn invalid(message: &str) -> GeoError {
-    GeoError::InvalidExpression(message.to_owned())
+fn invalid(message: Message) -> GeoError {
+    GeoError::InvalidExpression(message)
 }
 
 fn bin(op: BinaryOp, a: Expr, b: Expr) -> Expr {
@@ -159,14 +161,14 @@ fn combine(op: BinaryOp, a: Sort, b: Sort) -> Sort {
 fn pair(state: &State, expr: &Expr) -> Result<(Expr, Expr), GeoError> {
     match lower(state, expr)? {
         Low::Pair(x, y, _) => Ok((x, y)),
-        Low::Scalar(_) => Err(invalid("her må det stå en vektor eller et punkt")),
+        Low::Scalar(_) => Err(invalid(msg!("geo.vectorRequired"))),
     }
 }
 
 fn number(state: &State, expr: &Expr) -> Result<Expr, GeoError> {
     match lower(state, expr)? {
         Low::Scalar(e) => Ok(e),
-        Low::Pair(..) => Err(invalid("uttrykket gir en vektor, ikke et tall")),
+        Low::Pair(..) => Err(invalid(msg!("geo.vectorNotNumber"))),
     }
 }
 
@@ -187,7 +189,7 @@ fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
             Low::Pair(x, y, sort) if *op == UnaryOp::Neg => {
                 Low::Pair(Expr::negate(x), Expr::negate(y), sort)
             }
-            Low::Pair(..) => return Err(invalid("dette kan ikke gjøres med en vektor")),
+            Low::Pair(..) => return Err(invalid(msg!("geo.notWithVector"))),
         },
         Expr::Binary { op, lhs, rhs } => match (*op, lower(state, lhs)?, lower(state, rhs)?) {
             (op, Low::Scalar(a), Low::Scalar(b)) => Low::Scalar(bin(op, a, b)),
@@ -195,7 +197,7 @@ fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
                 Low::Pair(bin(op, a, c), bin(op, b, d), combine(op, s, t))
             }
             (BinaryOp::Add | BinaryOp::Sub, ..) => {
-                return Err(invalid("et tall og en vektor kan ikke legges sammen"));
+                return Err(invalid(msg!("geo.scalarPlusVector")));
             }
             (BinaryOp::Mul, Low::Pair(a, b, _), Low::Pair(c, d, _)) => {
                 Low::Scalar(dot(&a, &b, &c, &d))
@@ -209,7 +211,7 @@ fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
             (BinaryOp::Pow, Low::Pair(x, y, _), Low::Scalar(k)) if k == Expr::int(2) => {
                 Low::Scalar(dot(&x, &y, &x, &y))
             }
-            _ => return Err(invalid("dette kan ikke gjøres med en vektor")),
+            _ => return Err(invalid(msg!("geo.notWithVector"))),
         },
         Expr::Call { name, args } if name == "abs" && args.len() == 1 => {
             Low::Scalar(match lower(state, &args[0])? {

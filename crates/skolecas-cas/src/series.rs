@@ -7,6 +7,7 @@
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
+use skolecas_expr::msg;
 use skolecas_expr::{BindVar, Constant, EmptyEnv, Expr, RelOp, eval_f64};
 
 use crate::calculus;
@@ -69,7 +70,7 @@ fn index_of(term: &Expr, index: &Expr) -> Result<(String, Expr)> {
             let body = replace(term, &|x| matches!(x, Expr::Constant(k) if k == c), &symbol);
             Ok((name.to_owned(), body))
         }
-        _ => invalid("Det andre argumentet må være løpevariabelen."),
+        _ => invalid(msg!("cas.seriesVariable")),
     }
 }
 
@@ -82,7 +83,7 @@ enum Bound {
 fn bound(e: &Expr, var: &str) -> Result<Bound> {
     let n = simplify(&convert::from_expr(e)?)?;
     if n.depends_on(var) {
-        return invalid("Grensene kan ikke inneholde løpevariabelen.");
+        return invalid(msg!("cas.seriesBoundsVariable"));
     }
     if n == node::inf() {
         return Ok(Bound::Infinite);
@@ -93,9 +94,9 @@ fn bound(e: &Expr, var: &str) -> Result<Bound> {
     match n.as_num().filter(|r| r.is_integer()).and_then(|r| r.numer().to_i64()) {
         Some(k) if k.unsigned_abs() <= 1_000_000_000_000 => Ok(Bound::Whole(k)),
         _ if n.as_num().is_some_and(BigRational::is_integer) => {
-            invalid("Grensene kan høyst være 10^12 i tallverdi.")
+            invalid(msg!("cas.seriesBoundsSize"))
         }
-        _ => invalid("Grensene må være hele tall."),
+        _ => invalid(msg!("cas.seriesBoundsInteger")),
     }
 }
 
@@ -106,7 +107,7 @@ fn run(kind: Kind, term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<
         Expr::Equation { .. } | Expr::Relation { .. } | Expr::List(_) | Expr::Assign { .. }
     ) || solve::has_unreal_constant(&body)
     {
-        return invalid("Leddet må være et uttrykk.");
+        return invalid(msg!("cas.seriesTerm"));
     }
     let (from, to) = (bound(from, &var)?, bound(to, &var)?);
     if let (Bound::Whole(a), Bound::Whole(b)) = (&from, &to) {
@@ -127,12 +128,12 @@ fn run(kind: Kind, term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<
         return term_by_term(kind, &body, &var, a, count);
     }
     if kind == Kind::Product {
-        return unsupported("Produkter kan bare regnes ut mellom hele tall.");
+        return unsupported(msg!("cas.productIntegers"));
     }
     let (lower, a) = match from {
         Bound::Whole(a) => (node::n(a), Some(a)),
         Bound::Symbolic(n) => (n, None),
-        Bound::Infinite => return unsupported("Nedre grense kan ikke være uendelig."),
+        Bound::Infinite => return unsupported(msg!("cas.lowerInfinite")),
     };
     let upper = match to {
         Bound::Whole(b) => node::n(b),
@@ -141,10 +142,7 @@ fn run(kind: Kind, term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<
     };
     match closed(&body, &var, &lower, &upper, a)? {
         Some(v) => Ok(v),
-        None => unsupported(
-            "Fant ingen lukket form. Bare polynomer og geometriske rekker støttes med bokstaver \
-             eller uendelig som grense.",
-        ),
+        None => unsupported(msg!("cas.noClosedForm")),
     }
 }
 
@@ -281,7 +279,7 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
             if powers.iter().all(|(c, _)| simplify::is_zero(c)) {
                 return Ok(Some(Expr::int(0)));
             }
-            return unsupported("Rekken konvergerer ikke, eller kan ikke summeres.");
+            return unsupported(msg!("cas.seriesDiverges"));
         }
         let degree = powers.iter().map(|(_, d)| *d).max().unwrap_or(0);
         let sums = power_sums(degree);
@@ -300,7 +298,7 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
             if r.has_symbols() {
                 let size = node::func1("abs", r.clone());
                 if condition::nonneg(&node::sub(size.clone(), node::n(1)), &none) {
-                    return unsupported("Den geometriske rekken konvergerer ikke: |k| ≥ 1.");
+                    return unsupported(msg!("cas.geometricDiverges"));
                 }
                 conditions.push(Expr::relation(RelOp::Lt, convert::to_expr(&size)?, Expr::int(1)));
                 // `r^k` med negativ k krever `r ≠ 0`.
@@ -308,10 +306,7 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
                     conditions.push(Expr::relation(RelOp::Ne, convert::to_expr(r)?, Expr::int(0)));
                 }
             } else if !small {
-                return unsupported(
-                    "En uendelig geometrisk rekke konvergerer bare når kvotienten er et tall \
-                     mellom -1 og 1.",
-                );
+                return unsupported(msg!("cas.geometricQuotient"));
             }
             total.push(node::div(
                 node::mul(vec![c.clone(), node::pow(r.clone(), a.clone())]),
@@ -354,7 +349,7 @@ fn term_by_term(kind: Kind, body: &Expr, var: &str, from: i64, count: i64) -> Re
         return Ok(v);
     }
     if symbolic {
-        return unsupported("For mange ledd til å regne symbolsk. Sett inn tall for bokstavene.");
+        return unsupported(msg!("cas.tooManyTerms"));
     }
     if count > NUMERIC_TERMS {
         return Err(CasError::TooLarge);
@@ -390,7 +385,7 @@ fn term_by_term(kind: Kind, body: &Expr, var: &str, from: i64, count: i64) -> Re
         }
     }
     if kind == Kind::Sum && size * 1e-15 > 1e-10 * total.abs() {
-        return unsupported("Leddene nuller nesten ut hverandre, så summen blir upålitelig.");
+        return unsupported(msg!("cas.unreliableSum"));
     }
     numeric::decimal_expr(total, DIGITS)
 }

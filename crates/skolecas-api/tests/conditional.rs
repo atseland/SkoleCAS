@@ -8,7 +8,7 @@ fn row(s: &mut Session, number: usize, input: &str) -> Result<(String, String), 
             (Some(o), _) => Ok((o.text, o.latex)),
             (None, error) => Err(error.map(|e| e.message).unwrap_or_default()),
         },
-        CasResult::Error { message, .. } => Err(message),
+        CasResult::Error { error, .. } => Err(error.message),
     }
 }
 

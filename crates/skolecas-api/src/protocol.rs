@@ -3,6 +3,9 @@
 //!
 //! Stoppunktene er egenskaper ved objektene. Hvilket steg som vises, hører til visningen.
 
+use crate::errors::Reason;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
@@ -305,16 +308,16 @@ pub(crate) fn handles(command: &str) -> bool {
     command == "protocol" || command == "protocol_step"
 }
 
-pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
-    let reply = |v: Result<Value, serde_json::Error>| v.map_err(|e| e.to_string());
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
+    let reply = |v: Result<Value, serde_json::Error>| v.map_err(Reason::reason);
     match command {
         "protocol" => reply(serde_json::to_value(session.protocol())),
         "protocol_step" => {
-            let a: Show =
-                serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))?;
+            let a: Show = serde_json::from_value(args)
+                .map_err(|e| msg!("rpc.arguments", reason = e.to_string()))?;
             reply(serde_json::to_value(session.set_protocol_step(a.step)))
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }
 

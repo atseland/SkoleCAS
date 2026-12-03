@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::ErrorDto;
 use crate::commands_help::CompletionContext;
 use crate::rpc;
 
@@ -19,7 +20,7 @@ fn named(s: &Session, name: &str) -> crate::ObjectDto {
     s.objects().into_iter().find(|o| o.name.as_deref() == Some(name)).expect("objektet")
 }
 
-fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, ErrorDto> {
     rpc::call(host, command, args)
 }
 

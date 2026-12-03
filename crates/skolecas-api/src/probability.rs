@@ -8,6 +8,10 @@ mod chart;
 #[cfg(test)]
 mod tests;
 
+use crate::ErrorDto;
+use crate::errors::Reason;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -79,35 +83,19 @@ impl Default for Settings {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FieldError {
     pub field: String,
-    pub message: String,
-    /// Koden grensesnittet oversetter, når meldingen har en.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub code: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
+    #[serde(flatten)]
+    pub error: ErrorDto,
 }
 
-pub(crate) fn field_error(field: &str, message: impl Into<String>) -> FieldError {
-    FieldError { field: field.to_owned(), message: message.into(), code: None, name: None }
+pub(crate) fn field_error(field: &str, message: Message) -> FieldError {
+    FieldError { field: field.to_owned(), error: message.into() }
 }
 
 /// Feilen for et felt som ikke lar seg lese som et tall: forklaringen om desimaltegn når det er
 /// et komma som er årsaken, ellers `otherwise`.
-pub(crate) fn unread(
-    c: &Construction,
-    field: &str,
-    text: &str,
-    otherwise: impl Into<String>,
-) -> FieldError {
+pub(crate) fn unread(c: &Construction, field: &str, text: &str, otherwise: Message) -> FieldError {
     let comma = c.parse(text.trim()).err().filter(|e| e.decimal_comma().is_some());
-    match comma {
-        Some(e) => FieldError {
-            code: Some("decimalComma"),
-            name: e.decimal_comma().map(str::to_owned),
-            ..field_error(field, e.message.clone())
-        },
-        None => field_error(field, otherwise),
-    }
+    field_error(field, comma.map_or(otherwise, |e| e.message))
 }
 
 /// En parameter slik den vises, med grensene til glideren.
@@ -333,72 +321,69 @@ fn model(family: &'static str, v: &[f64]) -> Result<Model, FieldError> {
         if x > 0.0 && x <= 1e9 {
             Ok(x)
         } else {
-            Err(field_error(key, format!("{symbol} må være større enn 0 og høyst 10^9.")))
+            Err(field_error(key, msg!("prob.positiveLimit", symbol = symbol)))
         }
     };
     let moderate = |key: &str, symbol: &str, x: f64| {
         if x.abs() <= 1e12 {
             Ok(x)
         } else {
-            Err(field_error(key, format!("{symbol} må være et endelig tall.")))
+            Err(field_error(key, msg!("prob.finite", symbol = symbol)))
         }
     };
     match (family, v) {
         ("binomial", &[n, p]) => {
-            let n = whole(n, 1e9)
-                .ok_or_else(|| field_error("n", "n må være et helt tall fra 0 til 10^9."))?;
-            let d = Binomial::new(n, p)
-                .ok_or_else(|| field_error("p", "p må være et tall fra 0 til 1."))?;
+            let n = whole(n, 1e9).ok_or_else(|| field_error("n", msg!("prob.n")))?;
+            let d = Binomial::new(n, p).ok_or_else(|| field_error("p", msg!("prob.p")))?;
             discrete(Box::new(d))
         }
         ("hypergeometric", &[population, successes, draws]) => {
-            let size = whole(population, 100_000.0).filter(|n| *n > 0).ok_or_else(|| {
-                field_error("population", "N må være et helt tall fra 1 til 100 000.")
-            })?;
+            let size = whole(population, 100_000.0)
+                .filter(|n| *n > 0)
+                .ok_or_else(|| field_error("population", msg!("prob.population")))?;
             let part = |key: &str, symbol: &str, x: f64| {
-                whole(x, population).ok_or_else(|| {
-                    field_error(key, format!("{symbol} må være et helt tall fra 0 til N."))
-                })
+                whole(x, population)
+                    .ok_or_else(|| field_error(key, msg!("prob.part", symbol = symbol)))
             };
             let successes = part("successes", "M", successes)?;
             let draws = part("draws", "n", draws)?;
             let d = Hypergeometric::new(size, successes, draws)
-                .ok_or_else(|| field_error("population", "Ugyldige parametre."))?;
+                .ok_or_else(|| field_error("population", msg!("prob.parameters")))?;
             discrete(Box::new(d))
         }
         ("poisson", &[lambda]) => {
             let d = Poisson::new(positive("lambda", "λ", lambda)?);
-            discrete(Box::new(d.ok_or_else(|| field_error("lambda", "Ugyldig λ."))?))
+            discrete(Box::new(d.ok_or_else(|| field_error("lambda", msg!("prob.lambda")))?))
         }
         ("normal", &[mu, sigma]) => {
             let mu = moderate("mu", "μ", mu)?;
             let sigma = if sigma > 0.0 && sigma <= 1e12 {
                 sigma
             } else {
-                return Err(field_error("sigma", "σ må være større enn 0."));
+                return Err(field_error("sigma", msg!("prob.sigmaPositive")));
             };
             let d = Normal::new(mu, sigma);
-            continuous(Box::new(d.ok_or_else(|| field_error("sigma", "Ugyldig σ."))?))
+            continuous(Box::new(d.ok_or_else(|| field_error("sigma", msg!("prob.sigma")))?))
         }
         ("uniform", &[low, high]) => {
             let (low, high) = (moderate("low", "a", low)?, moderate("high", "b", high)?);
-            let d = Uniform::new(low, high)
-                .ok_or_else(|| field_error("high", "a må være mindre enn b."))?;
+            let d =
+                Uniform::new(low, high).ok_or_else(|| field_error("high", msg!("prob.aBelowB")))?;
             continuous(Box::new(d))
         }
         ("exponential", &[lambda]) => {
             let d = Exponential::new(positive("lambda", "λ", lambda)?);
-            continuous(Box::new(d.ok_or_else(|| field_error("lambda", "Ugyldig λ."))?))
+            continuous(Box::new(d.ok_or_else(|| field_error("lambda", msg!("prob.lambda")))?))
         }
         ("studentT", &[df]) => {
             let d = StudentT::new(positive("df", "df", df)?);
-            continuous(Box::new(d.ok_or_else(|| field_error("df", "Ugyldig df."))?))
+            continuous(Box::new(d.ok_or_else(|| field_error("df", msg!("prob.df")))?))
         }
         ("chiSquared", &[df]) => {
             let d = ChiSquared::new(positive("df", "df", df)?);
-            continuous(Box::new(d.ok_or_else(|| field_error("df", "Ugyldig df."))?))
+            continuous(Box::new(d.ok_or_else(|| field_error("df", msg!("prob.df")))?))
         }
-        _ => Err(field_error("distribution", "Ukjent fordeling.")),
+        _ => Err(field_error("distribution", msg!("prob.unknownDistribution"))),
     }
 }
 
@@ -436,7 +421,7 @@ fn parameters(
                 .unwrap_or_else(|| decimal_text(slot.default));
             let value = number(c, &text).filter(|v| v.is_finite());
             if value.is_none() && error.is_none() {
-                let otherwise = format!("Skriv et tall for {}.", slot.symbol);
+                let otherwise = msg!("prob.numberFor", label = slot.symbol);
                 error = Some(unread(c, slot.key, &text, otherwise));
             }
             let (min, max) = slider_range(slot, value.unwrap_or(slot.default));
@@ -603,13 +588,13 @@ fn interval(
         if text.trim().is_empty() {
             return Ok(default);
         }
-        number(c, text).ok_or_else(|| unread(c, field, text, "Skriv et tall."))
+        number(c, text).ok_or_else(|| unread(c, field, text, msg!("prob.number")))
     };
     let a = read("a", &settings.a, solved.and_then(|s| s.0), defaults.0)?;
     let b = read("b", &settings.b, solved.and_then(|s| s.1), defaults.1)?;
     let mode = settings.mode;
     if mode == Mode::Between && a > b {
-        return Err(field_error("b", "Nedre grense må være mindre enn eller lik øvre grense."));
+        return Err(field_error("b", msg!("prob.bounds")));
     }
     // Diskrete fordelinger tar bare heltall: avrund inn mot intervallet.
     let (a, b) = if discrete { (ceil(a), floor(b)) } else { (a, b) };
@@ -706,17 +691,12 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
                 solved = solve(&model, settings.mode, p);
                 wanted = solved.is_some().then_some(p);
                 if solved.is_none() {
-                    computed.error =
-                        Some(field_error("probability", "Fant ingen grense for sannsynligheten."));
+                    computed.error = Some(field_error("probability", msg!("prob.noBound")));
                 }
             }
             None => {
-                computed.error = Some(unread(
-                    c,
-                    "probability",
-                    text,
-                    "Sannsynligheten må være større enn 0 og mindre enn 1.",
-                ));
+                computed.error =
+                    Some(unread(c, "probability", text, msg!("prob.probabilityRange")));
             }
         }
     }
@@ -795,10 +775,10 @@ impl Session {
     }
 
     /// Lagre innstillingene i dokumentet, som ett angresteg. `false` når ingenting endret seg.
-    pub fn set_probability_settings(&mut self, settings: &Settings) -> Result<bool, String> {
-        let text = serde_json::to_string(settings).map_err(|e| e.to_string())?;
+    pub fn set_probability_settings(&mut self, settings: &Settings) -> Result<bool, Message> {
+        let text = serde_json::to_string(settings).map_err(Reason::reason)?;
         if text.len() > MAX_STATE {
-            return Err("innstillingene er for store til å lagres".to_owned());
+            return Err(msg!("prob.tooLargeSettings"));
         }
         if *settings == self.probability_settings() {
             return Ok(false);
@@ -836,11 +816,11 @@ pub(crate) fn handles(command: &str) -> bool {
 }
 
 /// Panelets kommandoer, se [`crate::rpc`].
-pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
-    fn arguments<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {
-        serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
+    fn arguments<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, Message> {
+        serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
     }
-    let reply = |value: serde_json::Result<Value>| value.map_err(|e| e.to_string());
+    let reply = |value: serde_json::Result<Value>| value.map_err(Reason::reason);
     match command {
         "probability_settings" => reply(serde_json::to_value(session.probability_settings())),
         "probability_save" => {
@@ -855,6 +835,6 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
             let a: Run = arguments(args)?;
             reply(serde_json::to_value(session.hypothesis_test(&a.test)))
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

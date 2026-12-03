@@ -2,6 +2,7 @@
 //! kan slå opp, så nøkkelen er nettopp det: definisjonen og alle navnene den kan nå, med hva de
 //! står for nå. Da trengs ingen ugyldiggjøring ved angring, lasting eller omdøping.
 
+use skolecas_expr::Message;
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -19,7 +20,7 @@ const WORTH_KEEPING: Duration = Duration::from_micros(200);
 /// Feil etter lengre tid kan skyldes tidsgrensen i motoren og huskes ikke.
 const SLOW_FAILURE: Duration = Duration::from_secs(1);
 
-type Answer = Result<Expr, String>;
+type Answer = Result<Expr, Message>;
 
 thread_local! {
     static ANSWERS: RefCell<HashMap<String, Answer>> = RefCell::new(HashMap::new());

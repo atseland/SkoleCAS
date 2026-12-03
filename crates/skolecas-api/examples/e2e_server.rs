@@ -16,11 +16,16 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
-use skolecas_api::Host;
 use skolecas_api::rpc::{self, FileChooser, lock};
+use skolecas_api::{ErrorDto, Host, msg};
 
 // Eksporterte bilder sendes som base64.
 const MAX_BODY: usize = 1 << 25;
+
+/// En feil i selve testserveren.
+fn raw(e: impl std::fmt::Display) -> ErrorDto {
+    msg!("raw", text = e.to_string()).into()
+}
 
 struct Server {
     host: Mutex<Host>,
@@ -45,7 +50,7 @@ impl Server {
         Host::new(Some(self.work.join("data")))
     }
 
-    fn command(&self, command: &str, args: Value) -> Result<Value, String> {
+    fn command(&self, command: &str, args: Value) -> Result<Value, ErrorDto> {
         match command {
             "test_set_dialog_path" => {
                 let name = match &args["name"] {
@@ -53,7 +58,7 @@ impl Server {
                     Value::String(n) if Path::new(n).file_name() == Some(n.as_ref()) => {
                         Some(self.work.join(n))
                     }
-                    other => return Err(format!("ugyldig filnavn: {other}")),
+                    other => return Err(raw(format!("ugyldig filnavn: {other}"))),
                 };
                 *self.chosen.lock().unwrap_or_else(PoisonError::into_inner) = name;
                 Ok(Value::Null)
@@ -69,7 +74,7 @@ impl Server {
                 let mut host = lock(&self.host);
                 let data = self.work.join("data");
                 if data.exists() {
-                    std::fs::remove_dir_all(&data).map_err(|e| e.to_string())?;
+                    std::fs::remove_dir_all(&data).map_err(raw)?;
                 }
                 *host = self.new_host();
                 Ok(Value::Null)
@@ -159,10 +164,10 @@ impl Server {
                 }
                 let mut body = vec![0; length];
                 reader.read_exact(&mut body)?;
-                let result = serde_json::from_slice::<Value>(&body)
-                    .map_err(|e| e.to_string())
-                    .and_then(|request| {
-                        let command = request["command"].as_str().ok_or("mangler kommando")?;
+                let result =
+                    serde_json::from_slice::<Value>(&body).map_err(raw).and_then(|request| {
+                        let command =
+                            request["command"].as_str().ok_or_else(|| raw("mangler kommando"))?;
                         self.command(command, request["args"].clone())
                     });
                 let reply = match result {

@@ -192,7 +192,7 @@ fn errors() {
         match eval(f, &data) {
             Value::Error(e) => {
                 assert_eq!(e.code(), expected, "{f}: {e}");
-                assert!(!e.message().is_empty());
+                assert!(!e.message().to_string().is_empty());
             }
             other => panic!("{f}: {other:?}"),
         }

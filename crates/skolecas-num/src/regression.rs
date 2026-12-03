@@ -10,26 +10,41 @@
 //! små at funksjonen ikke lenger kunne regnes ut nøyaktig (eller i det hele tatt).
 
 use serde::Serialize;
-use skolecas_expr::{BinaryOp, Constant, Expr, Number};
+use skolecas_expr::{BinaryOp, Constant, Expr, Message, Number, msg};
 
 use crate::stats::sum;
 
 /// Høyeste polynomgrad.
 const MAX_DEGREE: usize = 12;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RegressionError {
-    #[error("for få ulike x-verdier til denne modellen")]
     TooFewPoints,
-    #[error("datapunktene må være endelige tall")]
     NotFinite,
-    #[error("modellen krever positive verdier")]
     NotPositive,
-    #[error("polynomgraden må være høyst 12")]
     Degree,
-    #[error("klarte ikke å tilpasse modellen")]
     NoFit,
 }
+
+impl RegressionError {
+    pub fn message(&self) -> Message {
+        match self {
+            RegressionError::TooFewPoints => msg!("stats.tooFewPoints"),
+            RegressionError::NotFinite => msg!("stats.notFinite"),
+            RegressionError::NotPositive => msg!("stats.notPositive"),
+            RegressionError::Degree => msg!("stats.degree"),
+            RegressionError::NoFit => msg!("stats.noFit"),
+        }
+    }
+}
+
+impl std::fmt::Display for RegressionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.message().fmt(f)
+    }
+}
+
+impl std::error::Error for RegressionError {}
 
 /// Polynom med koeffisientene i stigende grad (`coefficients[k]` hører til `x^k`).
 #[derive(Debug, Clone, PartialEq, Serialize)]

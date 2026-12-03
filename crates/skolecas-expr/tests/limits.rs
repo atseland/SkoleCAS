@@ -73,7 +73,8 @@ fn deep_left_chains_are_refused() {
         for (what, text) in deep_chains(5000) {
             let error = parse(&text).expect_err(what);
             assert!(
-                error.message.contains("nivåer") || error.message.contains("for langt"),
+                error.message.to_string().contains("nivåer")
+                    || error.message.to_string().contains("for langt"),
                 "{what}: {error}"
             );
         }
@@ -203,7 +204,7 @@ fn negated_function_exponents_count_as_levels() {
         .spawn(|| {
             let text = format!("sin^{}x(x){}", "-".repeat(1400), "!".repeat(1400));
             let error = stored(&text).expect_err("2800 nivåer");
-            assert!(error.message.contains("nivåer"), "{error}");
+            assert!(error.message.to_string().contains("nivåer"), "{error}");
             stored(&format!("sin^{}x(x)", "-".repeat(1400))).expect("1400 nivåer");
         })
         .unwrap()

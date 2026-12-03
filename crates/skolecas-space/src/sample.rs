@@ -1,5 +1,6 @@
 //! Parametriske kurver som polylinjer, og gjenkjenning av sprang.
 
+use skolecas_expr::msg;
 use skolecas_expr::{Env, Expr};
 
 use crate::env::{Bound, Errors};
@@ -49,9 +50,7 @@ pub fn parametric_curve(
 ) -> Result<Vec<Vec<Point3>>, SpaceError> {
     view.validate()?;
     if !(range.0.is_finite() && range.1.is_finite() && range.0 < range.1) {
-        return Err(SpaceError::Degenerate(
-            "parameterområdet må gå fra en mindre til en større verdi",
-        ));
+        return Err(SpaceError::Degenerate(msg!("space.parameterRange")));
     }
     let errors = Errors::default();
     let lines = {

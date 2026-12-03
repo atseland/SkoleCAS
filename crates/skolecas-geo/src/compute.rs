@@ -1,5 +1,6 @@
 //! Typesjekk av definisjoner og utregning av verdier.
 
+use skolecas_expr::msg;
 use std::f64::consts::{PI, TAU};
 
 use skolecas_expr::{Expr, eval_f64};
@@ -52,14 +53,14 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
         if crate::search::is_whole(from, to) || from.is_finite() && to.is_finite() && from < to {
             Ok(())
         } else {
-            Err(GeoError::InvalidDefinition("intervallet må ha fra < til"))
+            Err(GeoError::InvalidDefinition(msg!("geo.intervalOrder")))
         }
     };
     let finite = |values: &[f64]| {
         if values.iter().all(|v| v.is_finite()) {
             Ok(())
         } else {
-            Err(GeoError::InvalidDefinition("tallene må være endelige"))
+            Err(GeoError::InvalidDefinition(msg!("geo.finite")))
         }
     };
 
@@ -76,7 +77,7 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
         D::Intersection { a, b, index } => {
             let (ka, kb) = (need(*a, K::is_intersectable)?, need(*b, K::is_intersectable)?);
             if *index >= intersection_count(ka, kb) {
-                return Err(GeoError::InvalidDefinition("ugyldig skjæringsnummer"));
+                return Err(GeoError::InvalidDefinition(msg!("geo.intersectionNumber")));
             }
             K::Point
         }
@@ -136,14 +137,14 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
         }
         D::Polygon { points: ids } => {
             if ids.len() < 3 {
-                return Err(GeoError::InvalidDefinition("en mangekant trenger minst tre hjørner"));
+                return Err(GeoError::InvalidDefinition(msg!("geo.polygonCorners")));
             }
             points(ids)?;
             K::Polygon
         }
         D::RegularPolygon { a, b, n } => {
             if !(3..=360).contains(n) {
-                return Err(GeoError::InvalidDefinition("antall hjørner må være fra 3 til 360"));
+                return Err(GeoError::InvalidDefinition(msg!("geo.cornerCount")));
             }
             points(&[*a, *b])?;
             K::Polygon
@@ -155,7 +156,7 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
         }
         D::Tangent { point: p, circle, index } => {
             if *index > 1 {
-                return Err(GeoError::InvalidDefinition("ugyldig tangentnummer"));
+                return Err(GeoError::InvalidDefinition(msg!("geo.tangentNumber")));
             }
             point(*p)?;
             need(*circle, |k| matches!(k, K::Circle | K::Conic))?;
@@ -198,7 +199,7 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
         }
         D::LineBisector { a, b, index } => {
             if *index > 1 {
-                return Err(GeoError::InvalidDefinition("ugyldig nummer på halveringslinjen"));
+                return Err(GeoError::InvalidDefinition(msg!("geo.bisectorNumber")));
             }
             need(*a, K::has_direction)?;
             need(*b, K::has_direction)?;

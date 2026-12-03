@@ -4,6 +4,9 @@
 //!
 //! Dette er ikke en sikker eksamensnettleser; se `docs/eksamensmodus.md`.
 
+use crate::errors::Reason;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::fmt::Write;
 use std::fs;
 use std::io;
@@ -333,16 +336,16 @@ impl Finished {
 }
 
 /// All skriving av `exam.json`: atomisk, og aldri over en uleselig fil som ikke lot seg flytte.
-fn store(files: &AppData, dir: &Path, record: &Record) -> Result<(), String> {
-    let json = serde_json::to_vec_pretty(record).map_err(|e| e.to_string())?;
+fn store(files: &AppData, dir: &Path, record: &Record) -> Result<(), Message> {
+    let json = serde_json::to_vec_pretty(record).map_err(Reason::reason)?;
     files.store(dir, EXAM_FILE, &json)
 }
 
 /// Skriv den ferdige loggen, og flytt den bort fra navnet som betyr at eksamen pågår.
-fn archive(files: &AppData, dir: &Path, record: &Record) -> Result<Finished, String> {
+fn archive(files: &AppData, dir: &Path, record: &Record) -> Result<Finished, Message> {
     store(files, dir, record)?;
     let path = dir.join(format!("{LOG_PREFIX}{}{UNSEEN}", record.ended.unwrap_or(0)));
-    fs::rename(dir.join(EXAM_FILE), &path).map_err(|e| e.to_string())?;
+    fs::rename(dir.join(EXAM_FILE), &path).map_err(Reason::reason)?;
     Ok(Finished { record: record.clone(), path: Some(path), unseen: true })
 }
 
@@ -371,16 +374,16 @@ impl Host {
         &mut self,
         block_paste: bool,
         utc_offset_minutes: i32,
-    ) -> Result<ExamStatus, String> {
+    ) -> Result<ExamStatus, Message> {
         if self.exam_active() {
-            return Err("eksamensmodus er allerede aktiv".to_owned());
+            return Err(msg!("exam.alreadyActive"));
         }
         if self.recovery.is_some() {
-            return Err("svar på spørsmålet om gjenoppretting først".to_owned());
+            return Err(msg!("exam.recoveryFirst"));
         }
         // En fil som er i ferd med å bli lest, ville ellers havnet i eksamensdokumentet.
         if self.exam.files > 0 || self.exam.dialogs > 0 {
-            return Err(FILES_BUSY.to_owned());
+            return Err(FILES_BUSY);
         }
         let mut record = Record {
             started: now(),
@@ -474,8 +477,8 @@ impl Host {
 
     /// Avslutt eksamensmodus. Dokumentet blir stående, så det kan lagres. Loggen skrives til
     /// datamappen før eksamen regnes som avsluttet.
-    pub fn end_exam(&mut self) -> Result<ExamSummary, String> {
-        let mut record = self.exam.active.take().ok_or("eksamensmodus er ikke aktiv")?;
+    pub fn end_exam(&mut self) -> Result<ExamSummary, Message> {
+        let mut record = self.exam.active.take().ok_or(msg!("exam.notActive"))?;
         record.push(ExamEventKind::Ended);
         record.ended = Some(now());
         let finished = match &self.dir {

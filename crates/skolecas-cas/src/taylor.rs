@@ -4,6 +4,7 @@
 //! slik det er skrevet, før noen forenkling kan skjule et hull eller et knekkpunkt.
 
 use num_traits::Signed;
+use skolecas_expr::msg;
 use skolecas_expr::{BinaryOp, Expr, UnaryOp};
 
 use crate::calculus;
@@ -33,7 +34,7 @@ fn at(n: &Node, var: &str, a: &Node) -> Result<Node> {
 }
 
 fn rough<T>() -> Result<T> {
-    invalid("Funksjonen er ikke deriverbar i en omegn av utviklingspunktet.")
+    invalid(msg!("cas.notDifferentiableAt"))
 }
 
 /// Er uttrykket (som funksjon av `var`) pent i en omegn av `a`?
@@ -42,7 +43,7 @@ fn smooth(e: &Expr, var: &str, a: &Node) -> Result<()> {
         && e.free_symbols().contains(var)
     {
         if NOT_SMOOTH.contains(&name.as_str()) || name == "factorial" {
-            return unsupported(format!("Taylorpolynom støttes ikke for «{name}»."));
+            return unsupported(msg!("cas.taylorUnsupported", name = name));
         }
         if name == "abs"
             && let [u] = args.as_slice()
@@ -54,7 +55,7 @@ fn smooth(e: &Expr, var: &str, a: &Node) -> Result<()> {
         }
     }
     if matches!(e, Expr::Unary { op: UnaryOp::Factorial, .. }) && e.free_symbols().contains(var) {
-        return unsupported("Taylorpolynom støttes ikke for fakultet av variabelen.");
+        return unsupported(msg!("cas.taylorFactorial"));
     }
     for child in e.children() {
         smooth(child, var, a)?;
@@ -75,10 +76,7 @@ fn inside(e: &Expr, var: &str, a: &Node) -> Result<()> {
             }
         };
         if !holds {
-            return invalid(
-                "Funksjonen (eller en av de deriverte) er ikke definert i en omegn av \
-                 utviklingspunktet.",
-            );
+            return invalid(msg!("cas.taylorUndefined"));
         }
     }
     Ok(())
@@ -99,7 +97,7 @@ fn replace(e: &Expr, with: &Expr) -> Expr {
 pub(crate) fn polynomial(f: &Expr, var: &str, a: &Expr, order: u32) -> Result<Expr> {
     crate::budget::run(&[f, a], || {
         if order > MAX_ORDER {
-            return invalid(format!("Taylorpolynom kan ha orden høyst {MAX_ORDER}."));
+            return invalid(msg!("cas.taylorOrder", max = MAX_ORDER));
         }
         let body = crate::body(f)?;
         if solve::has_unreal_constant(body) {
@@ -110,7 +108,7 @@ pub(crate) fn polynomial(f: &Expr, var: &str, a: &Expr, order: u32) -> Result<Ex
             || a_node.has_symbols()
             || a_node.any(&|x| matches!(x, Node::Const(Cn::I | Cn::Inf)) || *x == Node::Undefined)
         {
-            return invalid("Utviklingspunktet må være et reelt tall.");
+            return invalid(msg!("cas.taylorPoint"));
         }
         smooth(body, var, &a_node)?;
         inside(body, var, &a_node)?;

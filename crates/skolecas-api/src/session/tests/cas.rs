@@ -46,7 +46,7 @@ fn exact_values_in_the_algebra_panel() {
     assert_eq!(solutions.exact_value.unwrap().text, "{x = -2, x = 2}");
     let rejected = s.eval_input("Integral(x^x)");
     assert!(
-        matches!(rejected, InputResult::Error { ref code, .. } if code == "cas"),
+        matches!(rejected, InputResult::Error { ref error, .. } if error.code.starts_with("cas.")),
         "{rejected:?}"
     );
 }
@@ -152,7 +152,10 @@ fn rows_shown_in_graphics_follow_edits_as_one_undo_step() {
     next(&mut s, "h(x) := x^2", CasMode::Exact);
     let line = s.cas_rows().len();
     let taken = s.cas_show(line, true);
-    assert!(matches!(taken, CasResult::Error { ref code, .. } if code == "nameTaken"), "{taken:?}");
+    assert!(
+        matches!(taken, CasResult::Error { ref error, .. } if error.code == "nameTaken"),
+        "{taken:?}"
+    );
     assert_eq!(named(&s, "h").text, "h(x) = x");
 }
 

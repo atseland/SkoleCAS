@@ -1,5 +1,6 @@
 //! Autolagring, gjenoppretting og listen over nylig brukte filer.
 
+use skolecas_expr::msg;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -54,7 +55,7 @@ pub fn set_aside(path: &Path) -> io::Result<PathBuf> {
             return Ok(to);
         }
     }
-    Err(io::Error::new(io::ErrorKind::AlreadyExists, "for mange skadede kopier"))
+    Err(io::Error::new(io::ErrorKind::AlreadyExists, msg!("file.tooManyDamaged")))
 }
 
 /// Fjern sikkerhetskopien, f.eks. etter en vellykket lagring. Greit om den ikke finnes.

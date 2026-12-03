@@ -1,6 +1,10 @@
 //! Typene som sendes mellom Rust og brukergrensesnittet.
 
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+use skolecas_expr::{Message, Param};
 
 /// Utsnitt av verdensplanet og størrelsen det tegnes i (CSS-piksler).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -193,15 +197,45 @@ pub struct SliderDto {
     pub step: f64,
 }
 
-/// En feil som grensesnittet kan oversette ut fra `code`.
+/// En feil fra motoren, i samme form overalt: koden og parametrene grensesnittet oversetter ut
+/// fra (`error.<code>` i feilkatalogen), og teksten på bokmål som reserve for ukjente koder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ErrorDto {
     pub code: String,
-    /// Navnet feilen gjelder, hvis den gjelder et navn.
-    pub name: Option<String>,
-    /// Ferdig melding på bokmål, brukt når koden er ukjent.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub params: BTreeMap<Cow<'static, str>, Param>,
     pub message: String,
+}
+
+impl From<Message> for ErrorDto {
+    fn from(m: Message) -> Self {
+        let message = m.to_string();
+        ErrorDto { code: m.code.into_owned(), params: m.params, message }
+    }
+}
+
+/// Meldingen på bokmål.
+impl std::fmt::Display for ErrorDto {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl From<ErrorDto> for Message {
+    fn from(e: ErrorDto) -> Self {
+        Message { code: e.code.into(), params: e.params }
+    }
+}
+
+impl ErrorDto {
+    /// Parameteren `name`, når den er ren tekst.
+    pub fn text_param(&self, name: &str) -> Option<&str> {
+        match self.params.get(name)? {
+            Param::Text(text) => Some(text),
+            _ => None,
+        }
+    }
 }
 
 /// Et objekt i algebrafeltet.
@@ -290,10 +324,8 @@ pub enum InputResult {
     },
     /// `start` og `end` er posisjoner i UTF-16-enheter, slik JavaScript teller.
     Error {
-        /// `parse` for syntaksfeil, ellers en kode som i [`ErrorDto`].
-        code: String,
-        name: Option<String>,
-        message: String,
+        #[serde(flatten)]
+        error: ErrorDto,
         start: usize,
         end: usize,
     },
@@ -357,9 +389,8 @@ pub enum CasResult {
     },
     /// `start` og `end` er posisjoner i UTF-16-enheter.
     Error {
-        code: String,
-        name: Option<String>,
-        message: String,
+        #[serde(flatten)]
+        error: ErrorDto,
         start: usize,
         end: usize,
     },
@@ -495,9 +526,8 @@ pub enum CalcResult {
     },
     /// `start` og `end` er posisjoner i UTF-16-enheter.
     Error {
-        code: String,
-        name: Option<String>,
-        message: String,
+        #[serde(flatten)]
+        error: ErrorDto,
         start: usize,
         end: usize,
     },

@@ -1,6 +1,9 @@
 //! Filene i appens datamappe: skrives atomisk, og en fil som ikke kan leses, flyttes til side
 //! og meldes fra om i stedet for å bli overskrevet.
 
+use crate::errors::Reason;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::fs::{self, File};
@@ -49,20 +52,20 @@ fn read_bytes(path: &Path) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     File::open(path)?.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_BYTES {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "fila er for stor"));
+        return Err(io::Error::new(io::ErrorKind::InvalidData, msg!("file.tooBig")));
     }
     Ok(bytes)
 }
 
 /// Skriv en fil i datamappen. Mappen opprettes ved behov.
-pub(crate) fn store(dir: &Path, file: &str, data: &[u8]) -> Result<(), String> {
-    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+pub(crate) fn store(dir: &Path, file: &str, data: &[u8]) -> Result<(), Message> {
+    fs::create_dir_all(dir).map_err(Reason::reason)?;
     write(&dir.join(file), data)
 }
 
 /// Skriv en fil slik at en eksisterende enten blir helt erstattet eller stående urørt.
-pub(crate) fn write(path: &Path, data: &[u8]) -> Result<(), String> {
-    skolecas_doc::write_atomic(path, data).map_err(|e| e.to_string())
+pub(crate) fn write(path: &Path, data: &[u8]) -> Result<(), Message> {
+    skolecas_doc::write_atomic(path, data).map_err(Reason::reason)
 }
 
 impl AppData {
@@ -100,7 +103,7 @@ impl AppData {
             Ok(to) => {
                 // Går skrivingen galt, ligger alt fortsatt i kopien.
                 if let Err(e) = serde_json::to_vec_pretty(kept)
-                    .map_err(|e| e.to_string())
+                    .map_err(Reason::reason)
                     .and_then(|json| write(&path, &json))
                 {
                     eprintln!("Kunne ikke skrive «{file}»: {e}");
@@ -128,11 +131,9 @@ impl AppData {
     }
 
     /// Skriv en fil i datamappen, men aldri over en uleselig fil som ble stående.
-    pub(crate) fn store(&self, dir: &Path, file: &str, data: &[u8]) -> Result<(), String> {
+    pub(crate) fn store(&self, dir: &Path, file: &str, data: &[u8]) -> Result<(), Message> {
         if self.is_locked(dir, file) {
-            return Err(format!(
-                "«{file}» i datamappen kunne ikke leses eller flyttes, så den overskrives ikke"
-            ));
+            return Err(msg!("file.appDataLocked", file = file));
         }
         store(dir, file, data)
     }

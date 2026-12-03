@@ -1,4 +1,5 @@
 // Speiler DTO-ene i crates/skolecas-api/src/dto.rs og kommandoene i crates/skolecas-api/src/rpc.rs.
+import type { EngineError } from "./i18n";
 import { call } from "./transport";
 
 export interface Viewport {
@@ -136,11 +137,7 @@ export interface Slider {
   step: number;
 }
 
-export interface EngineError {
-  code: string;
-  name: string | null;
-  message: string;
-}
+export type { EngineError };
 
 export interface ObjectDto {
   id: number;

@@ -1,5 +1,6 @@
 //! Likninger og likningssystemer.
 
+use skolecas_expr::msg;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
@@ -557,7 +558,7 @@ fn absolute(
             let replaced = p.replace(g, &w);
             let r = zeros(&replaced, var, domain, depth + 1)?;
             if r.all {
-                return unsupported("Likningen har uendelig mange løsninger.").map(Some);
+                return unsupported(msg!("cas.infinitelyManySolutions")).map(Some);
             }
             let mut r = marked(r);
             // |u| = w gjelder bare der w ≥ 0.
@@ -844,7 +845,7 @@ fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
             // For `c ≤ 0` finnes det ingen positiv løsning, men for noen eksponenter en negativ
             // (eller null). Et tomt svar ville vært galt for dem.
             if s.is_some_and(|s| s <= 0) {
-                return unsupported(NO_POSITIVE_BASE);
+                return unsupported(msg!("cas.positiveBase"));
             }
             if s.is_none() && !node::is_positive(c) {
                 required.push(Constraint::Positive(c.clone()));
@@ -1257,10 +1258,7 @@ fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<Roots> {
     let at = |x: f64| fun.at(x);
     let (found, truncated) = numeric::roots_global_around(&at, &boundaries(conditions, var));
     if truncated {
-        return unsupported(
-            "Likningen har svært mange (kanskje uendelig mange) løsninger. \
-             Bruk NLøs med et intervall.",
-        );
+        return unsupported(msg!("cas.veryManySolutions"));
     }
     let (Some(first), Some(last)) = (found.first(), found.last()) else {
         return Err(CasError::CannotSolve);
@@ -1430,7 +1428,7 @@ pub(crate) fn is_unreal(value: &Node) -> bool {
 }
 
 fn complex_input<T>() -> Result<T> {
-    unsupported("Uttrykket inneholder tall som ikke er reelle. Bruk KLøs.")
+    unsupported(msg!("cas.nonReal"))
 }
 
 /// En potens med bokstaver i eksponenten forutsetter positivt grunntall, også når den ukjente
@@ -1466,7 +1464,7 @@ impl Prepared {
             return complex_input();
         }
         if domain == Domain::Complex && !rational_in(&f, var) {
-            return unsupported("KLøs støtter bare polynomlikninger og rasjonale likninger.");
+            return unsupported(msg!("cas.complexPolynomials"));
         }
         let mut conditions = Vec::new();
         constraints(expr, var, &mut conditions);
@@ -1792,11 +1790,7 @@ fn with_parameters(expr: &Expr, var: &str, assumptions: &Assumptions) -> Result<
 }
 
 fn undecided() -> CasError {
-    CasError::Unsupported(
-        "Svaret avhenger av verdien til en parameter (for eksempel fortegnet). \
-         Sett inn tall for parameterne."
-            .into(),
-    )
+    CasError::Unsupported(msg!("cas.parameterDependent"))
 }
 
 /// Behold løsningene uten parametre som oppfyller antakelsene om den ukjente.
@@ -1806,10 +1800,7 @@ fn assumed(mut roots: Roots, var: &str, assumptions: &Assumptions) -> Result<Roo
             continue;
         }
         if roots.all || roots.list.iter().any(|r| r.param.is_some()) {
-            return unsupported(
-                "Antakelsen kan ikke brukes på en uendelig løsningsmengde. \
-                 Løs ulikheten sammen med likningen: Løs({likning, x > 0}).",
-            );
+            return unsupported(msg!("cas.assumptionInfinite"));
         }
         let wanted = assumption_constraint(sign, node::sym(var));
         roots.list.retain(|r| wanted.holds(var, r));
@@ -1825,7 +1816,7 @@ pub(crate) fn single(
 ) -> Result<Vec<Solution>> {
     if !assumptions.is_empty() {
         if domain == Domain::Complex {
-            return unsupported("KLøs støtter ikke antakelser.");
+            return unsupported(msg!("cas.complexAssumptions"));
         }
         let mut symbols = expr.free_symbols();
         symbols.insert(var.to_owned());
@@ -1837,10 +1828,7 @@ pub(crate) fn single(
             .any(|(n, s)| n == var && matches!(s, Sign::Negative | Sign::NonPositive))
             && symbolic_power(expr, var)
         {
-            return unsupported(
-                "Antakelsen kan ikke brukes når den ukjente står i en potens med bokstaver i \
-                 eksponenten.",
-            );
+            return unsupported(msg!("cas.assumptionExponent"));
         }
     }
     let parameters = expr.free_symbols().iter().any(|s| s != var);
@@ -1853,7 +1841,7 @@ pub(crate) fn single(
         return Ok(vec![Solution::All { vars: vec![var.to_owned()] }]);
     }
     if roots.list.is_empty() && symbolic_power(expr, var) {
-        return unsupported(NO_POSITIVE_BASE);
+        return unsupported(msg!("cas.positiveBase"));
     }
     roots
         .list
@@ -1867,10 +1855,6 @@ pub(crate) fn single(
         })
         .collect()
 }
-
-const NO_POSITIVE_BASE: &str = "Med bokstaver i eksponenten forutsettes positivt grunntall, og da \
-                                finnes det ingen løsning å gi. For noen eksponenter kan det finnes \
-                                en negativ løsning eller 0. Sett inn et tall for eksponenten.";
 
 /// Står den ukjente i grunntallet til en potens med bokstaver i eksponenten?
 fn symbolic_power(e: &Expr, var: &str) -> bool {
@@ -2164,10 +2148,10 @@ fn fits(differences: &[Node], assignment: &Assignment) -> Option<bool> {
 /// Løs et likningssystem.
 pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution>> {
     if equations.is_empty() {
-        return invalid("Likningssystemet er tomt.");
+        return invalid(msg!("cas.emptySystem"));
     }
     if equations.iter().any(|e| matches!(e, Expr::Relation { .. })) {
-        return unsupported("Systemer av ulikheter i flere variabler støttes ikke.");
+        return unsupported(msg!("cas.inequalitySystem"));
     }
     let vars = if vars.is_empty() { system_variables(equations) } else { vars.to_vec() };
     let differences = equations.iter().map(convert::difference).collect::<Result<Vec<_>>>()?;
@@ -2260,10 +2244,7 @@ pub(crate) const SEARCHED: (f64, f64) = (-1e6, 1e6);
 
 /// Et søk uten treff er ikke et bevis, og vises derfor ikke som en tom løsningsmengde.
 pub(crate) fn nothing_found(a: f64, b: f64) -> CasError {
-    CasError::Unsupported(format!(
-        "Fant ingen løsning i intervallet [{a}, {b}] \
-         (numerisk søk – beviser ikke at det ikke finnes løsninger)."
-    ))
+    CasError::Unsupported(msg!("cas.noSolutionInInterval", a = a, b = b))
 }
 
 /// Finner heller ikke det numeriske søket på hele tallinja noe nullpunkt?
@@ -2312,21 +2293,16 @@ pub(crate) fn numeric_roots(
             }
             found
         }
-        Some(_) => return invalid("Ugyldig intervall."),
+        Some(_) => return invalid(msg!("cas.invalidInterval")),
         None => {
             let (mut found, truncated) = numeric::roots_global_counted(&f);
             add_edge_roots(&mut found, &f, &conditions, var, (f64::NEG_INFINITY, f64::INFINITY));
             if truncated {
-                return unsupported(
-                    "Det finnes svært mange løsninger. Oppgi et intervall: NLøs(likning, x, a, b).",
-                );
+                return unsupported(msg!("cas.verySolutions"));
             }
             if found.is_empty() {
                 let (a, b) = SEARCHED;
-                return unsupported(format!(
-                    "{} Prøv et intervall: NLøs(likning, x, a, b).",
-                    nothing_found(a, b)
-                ));
+                return unsupported(msg!("cas.noSolutionTryInterval", a = a, b = b));
             }
             found
         }
@@ -2356,9 +2332,7 @@ pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<
     let vars = if vars.is_empty() { system_variables(equations) } else { vars.to_vec() };
     let n = vars.len();
     if n != equations.len() || n > 3 {
-        return unsupported(
-            "Numerisk løsning krever like mange likninger som ukjente (høyst tre).",
-        );
+        return unsupported(msg!("cas.numericSystem"));
     }
     let functions = equations
         .iter()
@@ -2410,9 +2384,7 @@ pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<
         }
     }
     if found.is_empty() {
-        return unsupported(
-            "Fant ingen løsning (numerisk søk – beviser ikke at det ikke finnes løsninger).",
-        );
+        return unsupported(msg!("cas.numericNoSolution"));
     }
     found.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     found

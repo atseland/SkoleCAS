@@ -74,9 +74,22 @@ impl fmt::Display for CellRef {
 }
 
 /// En ugyldig celle- eller områdeadresse.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("«{0}» er ikke en gyldig celleadresse")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParseRefError(pub String);
+
+impl ParseRefError {
+    pub fn message(&self) -> skolecas_expr::Message {
+        skolecas_expr::msg!("cell.address", text = &self.0)
+    }
+}
+
+impl std::fmt::Display for ParseRefError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.message().fmt(f)
+    }
+}
+
+impl std::error::Error for ParseRefError {}
 
 impl FromStr for CellRef {
     type Err = ParseRefError;

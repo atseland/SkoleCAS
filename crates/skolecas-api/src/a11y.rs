@@ -14,6 +14,8 @@ mod speech;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_expr::Expr;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use skolecas_geo::{
     Click, Construction, Definition, GeoObject, GeoValue, ObjectId, ObjectKind as Kind, Point2,
     SpaceValue, ToolSession,
@@ -612,7 +614,7 @@ pub(crate) fn handles(command: &str) -> bool {
     command.starts_with("a11y_")
 }
 
-pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "a11y_speech" => {
             let a: Speech = arguments(args)?;
@@ -630,7 +632,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
             let a: Pick = arguments(args)?;
             encode(session.a11y_tool_pick(&a.tool, a.id, &a.viewport))
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }
 

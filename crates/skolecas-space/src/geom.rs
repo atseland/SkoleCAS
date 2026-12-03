@@ -1,6 +1,7 @@
 //! Grunnleggende geometriske objekter: linje, plan, kule, sirkel, linjestykke og mangekant.
 
 use serde::{Deserialize, Serialize};
+use skolecas_expr::msg;
 
 use crate::{Point3, SpaceError, Vec3};
 
@@ -18,14 +19,14 @@ pub struct Line3 {
 impl Line3 {
     pub fn new(point: Point3, dir: Vec3) -> Result<Self, SpaceError> {
         if !point.is_finite() || dir.normalized().is_none() {
-            return Err(SpaceError::Degenerate("linjen trenger en retningsvektor ulik null"));
+            return Err(SpaceError::Degenerate(msg!("space.lineDirection")));
         }
         Ok(Line3 { point, dir })
     }
 
     pub fn through(a: Point3, b: Point3) -> Result<Self, SpaceError> {
         if coincide(a, b) {
-            return Err(SpaceError::Degenerate("punktene på linjen må være forskjellige"));
+            return Err(SpaceError::Degenerate(msg!("space.linePoints")));
         }
         Line3::new(a, b - a)
     }
@@ -51,7 +52,7 @@ pub struct Plane {
 impl Plane {
     pub fn new(normal: Vec3, d: f64) -> Result<Self, SpaceError> {
         if !d.is_finite() || normal.normalized().is_none() {
-            return Err(SpaceError::Degenerate("planet trenger en normalvektor ulik null"));
+            return Err(SpaceError::Degenerate(msg!("space.planeNormal")));
         }
         Ok(Plane { normal, d })
     }
@@ -68,14 +69,14 @@ impl Plane {
     /// Planet gjennom `point` utspent av to retningsvektorer.
     pub fn point_directions(point: Point3, u: Vec3, v: Vec3) -> Result<Self, SpaceError> {
         if parallel(u, v) {
-            return Err(SpaceError::Degenerate("retningsvektorene må ikke være parallelle"));
+            return Err(SpaceError::Degenerate(msg!("space.parallelDirections")));
         }
         Plane::point_normal(point, u.cross(v))
     }
 
     pub fn through_points(a: Point3, b: Point3, c: Point3) -> Result<Self, SpaceError> {
         if parallel(b - a, c - a) {
-            return Err(SpaceError::Degenerate("de tre punktene ligger på linje"));
+            return Err(SpaceError::Degenerate(msg!("space.collinear")));
         }
         Plane::point_directions(a, b - a, c - a)
     }
@@ -114,7 +115,7 @@ pub struct Sphere {
 impl Sphere {
     pub fn new(center: Point3, radius: f64) -> Result<Self, SpaceError> {
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 {
-            return Err(SpaceError::Degenerate("radien i en kule må være positiv"));
+            return Err(SpaceError::Degenerate(msg!("space.sphereRadius")));
         }
         Ok(Sphere { center, radius })
     }
@@ -138,11 +139,10 @@ pub struct Circle3 {
 
 impl Circle3 {
     pub fn new(center: Point3, normal: Vec3, radius: f64) -> Result<Self, SpaceError> {
-        let normal = normal
-            .normalized()
-            .ok_or(SpaceError::Degenerate("sirkelen trenger en normalvektor ulik null"))?;
+        let normal =
+            normal.normalized().ok_or(SpaceError::Degenerate(msg!("space.circleNormal")))?;
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 {
-            return Err(SpaceError::Degenerate("radien i en sirkel må være positiv"));
+            return Err(SpaceError::Degenerate(msg!("space.circleRadius")));
         }
         Ok(Circle3 { center, normal, radius })
     }
@@ -198,13 +198,13 @@ impl Polygon3 {
     /// Krever minst tre hjørner i samme plan og et areal større enn null.
     pub fn new(vertices: Vec<Point3>) -> Result<Self, SpaceError> {
         if vertices.len() < 3 || vertices.iter().any(|v| !v.is_finite()) {
-            return Err(SpaceError::Degenerate("en mangekant trenger minst tre hjørner"));
+            return Err(SpaceError::Degenerate(msg!("space.polygonCorners")));
         }
         let polygon = Polygon3 { vertices };
         let plane = polygon.plane()?;
         let tol = tolerance(&polygon.vertices).max(EPS.sqrt() * polygon.size());
         if polygon.vertices.iter().any(|&v| plane.signed_distance(v).abs() > tol) {
-            return Err(SpaceError::Degenerate("hjørnene i mangekanten ligger ikke i samme plan"));
+            return Err(SpaceError::Degenerate(msg!("space.polygonPlane")));
         }
         Ok(polygon)
     }
@@ -231,7 +231,7 @@ impl Polygon3 {
     pub fn plane(&self) -> Result<Plane, SpaceError> {
         let n = self.area_vector();
         if n.length() <= EPS * self.size().powi(2) {
-            return Err(SpaceError::Degenerate("mangekanten har ikke noe areal"));
+            return Err(SpaceError::Degenerate(msg!("space.polygonArea")));
         }
         Plane::point_normal(self.vertex_centroid(), n.normalized().unwrap_or(Vec3::Z))
     }

@@ -45,7 +45,7 @@ src-tauri/          Tauri-app: tynne #[tauri::command]-wrappere rundt skolecas-a
 ui/                 Frontend.
 ```
 
-Avhengighetsretning: expr ← cas ← num ← sheet ← geo ← api ← src-tauri (space ← geo; doc er frittstående og brukes av api). (num kan bruke cas for
+Avhengighetsretning: expr ← cas ← num ← sheet ← geo ← api ← src-tauri (space ← geo; doc bruker bare expr, til meldingene, og brukes av api). (num kan bruke cas for
 evaluering; geo bruker num for skjæringer.)
 
 ## Kjernekontrakter (stabile – endres kun via orkestrator)
@@ -56,6 +56,18 @@ evaluering; geo bruker num for skjæringer.)
   `view_draw_list(view_id, viewport) -> DrawList`, `tool_action(...)`, `undo/redo`, `save/load`.
 - `DrawList` – liste av primitive (polyline, punkt, tekst, fylt polygon, sirkel) i verdenskoordinater
   med stil; frontend transformerer til skjerm.
+
+## Feil og meldinger
+
+En feil er en kode med parametre (`skolecas_expr::Message`, laget med `msg!`). Tekstene står bare i
+`ui/src/i18n/errors/{nb,nn,en}.json` under `error.<kode>`; Rust bygger inn bokmålsfilen, som gir
+`Display` og reserveteksten. Gjennom rpc har alle feil formen `ErrorDto { code, params, message }`,
+også avviste kommandoer, filfeil og `enginePanic`; felt- og inntastingsfeil legger til `field`
+eller `start`/`end`. Grensesnittet oversetter med `errorText` og viser `message` for en kode det
+ikke kjenner. En parameter er data (et navn, et tall) eller en annen melding, aldri en tekst på et
+språk. `crates/skolecas-expr/tests/messages.rs` sjekker kodene i kildekoden mot katalogen, at alle
+språk har de samme parametrene, og at ingen tekster er ubrukte. Tekst fra biblioteker og
+operativsystemet sendes som den er (`raw`).
 
 ## Frontend-struktur
 

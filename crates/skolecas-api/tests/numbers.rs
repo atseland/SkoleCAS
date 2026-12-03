@@ -65,7 +65,7 @@ fn calculated(host: &mut Host, text: &str) -> Vec<String> {
 fn comma(reply: &Value, corrected: &str) {
     let error = if reply["error"].is_object() { &reply["error"] } else { reply };
     assert_eq!(error["code"], "decimalComma", "{reply}");
-    assert_eq!(error["name"], corrected, "{reply}");
+    assert_eq!(error["params"]["name"], corrected, "{reply}");
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn spreadsheet_cells_do_not_read_a_comma_as_decimal_separator() {
     // Innliming beholder feltene som tekst og sier fra.
     let pasted = call(&mut h, "sheet_paste", json!({ "cell": "A3", "text": "1,5\t2\n3,25\t4" }));
     assert_eq!(pasted["error"]["code"], "decimalCommaCells", "{pasted}");
-    assert_eq!(pasted["error"]["name"], "2", "{pasted}");
+    assert_eq!(pasted["error"]["params"]["count"], "2", "{pasted}");
     assert_eq!(call(&mut h, "sheet_cell", json!({ "cell": "A3" }))["kind"], "text");
     assert_eq!(call(&mut h, "sheet_cell", json!({ "cell": "B3" }))["kind"], "number");
     // Brukeren kan be om punktum i stedet.

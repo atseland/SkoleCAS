@@ -6,6 +6,9 @@
 //! framdrift og avbryte), og `anim_save` skriver den ferdige filen dit brukeren velger. Bildene
 //! tegnes i en kopi; dokumentet endres ikke.
 
+use crate::errors::Reason;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -133,7 +136,7 @@ impl Animation {
         Progress { done: self.done, total: self.request.frames }
     }
 
-    fn draw(&mut self, session: &Session, value: f64) -> Result<tiny_skia::Pixmap, String> {
+    fn draw(&mut self, session: &Session, value: f64) -> Result<tiny_skia::Pixmap, Message> {
         let _format = session.format_scope();
         let options = match self.request.view.as_str() {
             "graphics2" => &session.frame.views.graphics2,
@@ -153,13 +156,11 @@ impl Animation {
             list
         });
         self.construction.cancel_group();
-        let list = list.map_err(|e| e.to_string())?;
-        self.raster
-            .render(&list, &self.viewport, 1.0)
-            .ok_or_else(|| "bildet kan ikke tegnes".into())
+        let list = list.map_err(Reason::reason)?;
+        self.raster.render(&list, &self.viewport, 1.0).ok_or_else(|| msg!("anim.cannotDraw"))
     }
 
-    fn add(&mut self, image: tiny_skia::Pixmap) -> Result<(), String> {
+    fn add(&mut self, image: tiny_skia::Pixmap) -> Result<(), Message> {
         let number = self.done + 1;
         match &mut self.output {
             Output::Gif(encoder) => {
@@ -170,22 +171,20 @@ impl Animation {
                 let mut frame = gif::Frame::from_rgba_speed(w, h, &mut pixels, 10);
                 // Forsinkelsen er i hundredels sekunder; under to tolkes ofte som ti.
                 frame.delay = (100.0 / self.request.fps).round().max(2.0) as u16;
-                encoder.write_frame(&frame).map_err(|e| e.to_string())
+                encoder.write_frame(&frame).map_err(Reason::reason)
             }
             Output::Frames(archive) => {
-                let png = image.encode_png().map_err(|e| e.to_string())?;
-                archive
-                    .add(&format!("bilde_{number:04}.png"), &png, false)
-                    .map_err(|e| e.to_string())
+                let png = image.encode_png().map_err(|e| msg!("raw", text = e.to_string()))?;
+                archive.add(&format!("bilde_{number:04}.png"), &png, false).map_err(Reason::reason)
             }
-            Output::Finished(_) | Output::Broken => Err("eksporten er ikke i gang".to_owned()),
+            Output::Finished(_) | Output::Broken => Err(msg!("anim.notRunning")),
         }
     }
 
-    fn finish(&mut self) -> Result<(), String> {
+    fn finish(&mut self) -> Result<(), Message> {
         let bytes = match std::mem::replace(&mut self.output, Output::Broken) {
-            Output::Gif(encoder) => encoder.into_inner().map_err(|e| e.to_string())?,
-            Output::Frames(archive) => archive.finish().map_err(|e| e.to_string())?,
+            Output::Gif(encoder) => encoder.into_inner().map_err(Reason::reason)?,
+            Output::Frames(archive) => archive.finish().map_err(Reason::reason)?,
             other => {
                 self.output = other;
                 return Ok(());
@@ -196,7 +195,7 @@ impl Animation {
     }
 
     /// Tegn bilder til tiden for ett steg er brukt.
-    fn step(&mut self, session: &Session) -> Result<Progress, String> {
+    fn step(&mut self, session: &Session) -> Result<Progress, Message> {
         let started = Instant::now();
         while self.done < self.request.frames {
             let image = self.draw(session, self.value(self.done))?;
@@ -237,47 +236,43 @@ impl Session {
             .collect()
     }
 
-    fn start_animation(&mut self, request: AnimationRequest) -> Result<Animation, String> {
+    fn start_animation(&mut self, request: AnimationRequest) -> Result<Animation, Message> {
         self.end_gesture();
         let vp = &request.viewport;
         if !grid::drawable(vp) || !matches!(request.view.as_str(), "graphics" | "graphics2") {
-            return Err("utsnittet kan ikke tegnes".to_owned());
+            return Err(msg!("anim.badViewport"));
         }
         if !(SIDE.contains(&request.width) && SIDE.contains(&request.height)) {
-            return Err(format!("sidene må være fra {} til {} piksler", SIDE.start(), SIDE.end()));
+            return Err(msg!("anim.side", min = *SIDE.start(), max = *SIDE.end()));
         }
         if !FRAMES.contains(&request.frames) {
-            return Err(format!(
-                "antall bilder må være fra {} til {}",
-                FRAMES.start(),
-                FRAMES.end()
-            ));
+            return Err(msg!("anim.frames", min = *FRAMES.start(), max = *FRAMES.end()));
         }
         let total =
             u64::from(request.width) * u64::from(request.height) * u64::from(request.frames);
         if total > MAX_PIXELS {
-            return Err("animasjonen blir for stor; velg færre eller mindre bilder".to_owned());
+            return Err(msg!("anim.tooLarge"));
         }
         if !FPS.contains(&request.fps) {
-            return Err("bilder per sekund må være fra 1 til 50".to_owned());
+            return Err(msg!("anim.frameRate"));
         }
         if !(request.from.is_finite() && request.to.is_finite() && request.from != request.to) {
-            return Err("intervallet må ha to ulike tall".to_owned());
+            return Err(msg!("anim.interval"));
         }
         let viewport = fitted(vp, request.width, request.height);
         if !grid::drawable(&viewport) {
-            return Err("utsnittet kan ikke tegnes".to_owned());
+            return Err(msg!("anim.badViewport"));
         }
         let motion = self
             .construction()
             .motion(ObjectId(request.object), &corners(&viewport))
-            .ok_or("objektet kan ikke animeres")?;
+            .ok_or(msg!("anim.notAnimatable"))?;
         let output = match request.format {
             AnimationFormat::Gif => {
                 let (w, h) = (request.width as u16, request.height as u16);
                 let mut encoder =
-                    gif::Encoder::new(Vec::new(), w, h, &[]).map_err(|e| e.to_string())?;
-                encoder.set_repeat(gif::Repeat::Infinite).map_err(|e| e.to_string())?;
+                    gif::Encoder::new(Vec::new(), w, h, &[]).map_err(Reason::reason)?;
+                encoder.set_repeat(gif::Repeat::Infinite).map_err(Reason::reason)?;
                 Output::Gif(Box::new(encoder))
             }
             AnimationFormat::Frames => Output::Frames(Box::default()),
@@ -307,19 +302,19 @@ struct Start {
     request: AnimationRequest,
 }
 
-fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
+    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
 }
 
-fn reply(value: impl Serialize) -> Result<Value, String> {
-    serde_json::to_value(value).map_err(|e| e.to_string())
+fn reply(value: impl Serialize) -> Result<Value, Message> {
+    serde_json::to_value(value).map_err(Reason::reason)
 }
 
 pub(crate) fn handles(command: &str) -> bool {
     command.starts_with(COMMANDS)
 }
 
-pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "anim_objects" => {
             let a: Look = arguments(args)?;
@@ -335,7 +330,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         }
         "anim_step" => {
             let Host { session, animation, .. } = host;
-            let job = animation.as_mut().ok_or("det pågår ingen eksport")?;
+            let job = animation.as_mut().ok_or(msg!("anim.noExport"))?;
             match job.step(session) {
                 Ok(progress) => reply(progress),
                 Err(e) => {
@@ -345,18 +340,18 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             }
         }
         "anim_cancel" => reply(host.animation.take().is_some()),
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }
 
 /// Skriv den ferdige animasjonen. Jobben beholdes når brukeren avbryter filvelgeren.
-pub(crate) fn save(host: &Mutex<Host>, chooser: &dyn FileChooser) -> Result<Value, String> {
-    const UNFINISHED: &str = "animasjonen er ikke ferdig";
+pub(crate) fn save(host: &Mutex<Host>, chooser: &dyn FileChooser) -> Result<Value, Message> {
+    const UNFINISHED: Message = msg!("anim.unfinished");
     let (name, extension) = {
         let host = lock(host);
         let job = host.animation.as_ref().ok_or(UNFINISHED)?;
         if !matches!(job.output, Output::Finished(_)) {
-            return Err(UNFINISHED.to_owned());
+            return Err(UNFINISHED);
         }
         let name = host.session.document_state().name.unwrap_or_else(|| host.untitled.clone());
         let extension = match job.request.format {
@@ -370,7 +365,7 @@ pub(crate) fn save(host: &Mutex<Host>, chooser: &dyn FileChooser) -> Result<Valu
     };
     let mut host = lock(host);
     let Some(Animation { output: Output::Finished(bytes), .. }) = &host.animation else {
-        return Err(UNFINISHED.to_owned());
+        return Err(UNFINISHED);
     };
     crate::appdata::write(&path, bytes)?;
     host.animation = None;

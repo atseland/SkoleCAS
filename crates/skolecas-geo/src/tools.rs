@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, Op, TextOp};
+use skolecas_expr::msg;
 
 use crate::compute::{intersect, intersection_count, project};
 // --- dynamics ---
@@ -619,7 +620,7 @@ impl ToolSession {
         let ids = self.picks.create(c, &mut created)?;
         let kinds: Vec<ObjectKind> = self.picks.iter().map(|p| p.kind).collect();
         let value =
-            || self.value.clone().ok_or(GeoError::InvalidDefinition("verktøyet mangler en verdi"));
+            || self.value.clone().ok_or(GeoError::InvalidDefinition(msg!("tool.needsValue")));
         // Verktøy der rekkefølgen på punkt og annet objekt er valgfri.
         let point_last = |ids: &[ObjectId]| {
             if kinds.first() == Some(&ObjectKind::Point) {
@@ -659,7 +660,7 @@ impl ToolSession {
                     .map(|(definition, _)| definition)
                     .collect();
                 if found.is_empty() {
-                    return Err(GeoError::InvalidDefinition("fant ingen skjæringspunkter"));
+                    return Err(GeoError::InvalidDefinition(msg!("geo.noIntersectionPoints")));
                 }
                 found
             }
@@ -709,7 +710,7 @@ impl ToolSession {
             (T::ConicFivePoints, ids) => {
                 let points = ids
                     .try_into()
-                    .map_err(|_| GeoError::InvalidDefinition("verktøyet mangler valg"))?;
+                    .map_err(|_| GeoError::InvalidDefinition(msg!("tool.needsPicks")))?;
                 vec![D::Conic(crate::ConicDef::FivePoints { points })]
             }
             // --- locus ---
@@ -765,9 +766,7 @@ impl ToolSession {
             (T::RegularPolygon, [a, b]) => {
                 let n = c.eval(&value()?)?;
                 if n.fract() != 0.0 || !(3.0..=360.0).contains(&n) {
-                    return Err(GeoError::InvalidDefinition(
-                        "antall hjørner må være et heltall fra 3 til 360",
-                    ));
+                    return Err(GeoError::InvalidDefinition(msg!("tool.cornerCount")));
                 }
                 let n = n as u32;
                 let polygon = c.add(D::RegularPolygon { a: *a, b: *b, n })?;
@@ -797,7 +796,7 @@ impl ToolSession {
             (T::Dilate, [object, center]) => {
                 vec![D::Dilate { object: *object, center: *center, factor: value()? }]
             }
-            _ => return Err(GeoError::InvalidDefinition("verktøyet mangler valg")),
+            _ => return Err(GeoError::InvalidDefinition(msg!("tool.needsPicks"))),
         };
         for definition in definitions {
             created.extend(c.add_with_companions(None, definition)?);
@@ -808,13 +807,13 @@ impl ToolSession {
     // --- dynamics ---
     /// Teksten i punktet som er valgt, eller på stedet det ble klikket.
     fn build_text(&self, c: &mut Construction) -> Result<Vec<ObjectId>, GeoError> {
-        let missing = GeoError::InvalidDefinition("verktøyet mangler en verdi");
+        let missing = GeoError::InvalidDefinition(msg!("tool.needsValue"));
         let (Some(pick), Some(text @ Expr::Text(written))) = (self.picks.first(), &self.value)
         else {
             return Err(missing);
         };
         if written.trim().is_empty() {
-            return Err(GeoError::InvalidDefinition("teksten er tom"));
+            return Err(GeoError::InvalidDefinition(msg!("tool.emptyText")));
         }
         let at = match &pick.choice {
             Choice::Existing(id) => {

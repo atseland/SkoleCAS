@@ -9,7 +9,6 @@ import {
   parseSelection,
   rangeName,
   sheetApi,
-  sheetErrorText,
   type Model,
   type OneVariable,
   type Regression,
@@ -188,7 +187,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
     reply?.status === "ok" ? reply.result : undefined;
   const failure = () => {
     const reply = mode() === "one" ? one.latest : two.latest;
-    return reply?.status === "error" ? sheetErrorText(reply.error) : problem();
+    return reply?.status === "error" ? errorText(reply.error) : problem();
   };
 
   async function toGraphics() {

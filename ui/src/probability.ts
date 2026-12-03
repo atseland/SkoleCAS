@@ -1,6 +1,6 @@
 // Sannsynlighetspanelet: typene fra crates/skolecas-api/src/probability.rs og hypothesis.rs, og
 // panelets tilstand. Innstillingene eies av dokumentet i Rust; her ligger en kopi.
-import { errorText } from "./i18n";
+import { errorText, type EngineError } from "./i18n";
 import { createSignal } from "solid-js";
 import { onNewDocument, onPendingEdits } from "./documentScope";
 import { fail, refresh } from "./state";
@@ -49,18 +49,10 @@ export interface Settings {
   test: TestSettings;
 }
 
-export interface FieldError {
-  field: string;
-  message: string;
-  /** Koden grensesnittet oversetter, når feilen har en. */
-  code?: string;
-  name?: string;
-}
+/** En feil i ett felt. */
+export type FieldError = EngineError & { field: string };
 
-export const fieldErrorText = (error: FieldError) =>
-  error.code
-    ? errorText({ code: error.code, name: error.name ?? null, message: error.message })
-    : error.message;
+export const fieldErrorText = (error: FieldError) => errorText(error);
 
 export interface Parameter {
   key: string;

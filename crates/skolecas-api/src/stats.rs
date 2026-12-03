@@ -2,7 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use skolecas_expr::Message;
 use skolecas_expr::format::round_significant;
+use skolecas_expr::msg;
 use skolecas_expr::{BindVar, EmptyEnv, Expr, Number, eval_f64, to_latex, to_text};
 use skolecas_geo::spreadsheet::CellRange;
 use skolecas_num::{
@@ -12,7 +14,7 @@ use skolecas_num::{
 };
 
 use crate::format::decimal_text;
-use crate::sheet::{arguments, encode, list_of_cells, numeric_rows, parse_range, sheet_error};
+use crate::sheet::{arguments, encode, list_of_cells, numeric_rows, parse_range};
 use crate::{ErrorDto, Host, Session, ValueDto};
 
 /// Antall punkter modellkurven tegnes med.
@@ -114,12 +116,12 @@ impl<T> From<Result<T, ErrorDto>> for StatsReply<T> {
 }
 
 fn regression_error(e: RegressionError) -> ErrorDto {
-    let code = match e {
-        RegressionError::TooFewPoints => "statsTooFew",
-        RegressionError::NotPositive => "statsNotPositive",
-        _ => "statsNoFit",
-    };
-    sheet_error(code, &format!("Regresjonen mislyktes: {e}."))
+    match e {
+        RegressionError::TooFewPoints => msg!("statsTooFew"),
+        RegressionError::NotPositive => msg!("statsNotPositive"),
+        _ => msg!("statsNoFit"),
+    }
+    .into()
 }
 
 fn fit(points: &[(f64, f64)], model: Model) -> Result<Fit, ErrorDto> {
@@ -195,11 +197,7 @@ fn formula(fit: &Fit, points: &[(f64, f64)]) -> Result<Expr, ErrorDto> {
 
 fn two_columns(range: &str) -> Result<CellRange, ErrorDto> {
     let range = parse_range(range)?;
-    if range.width() == 2 {
-        Ok(range)
-    } else {
-        Err(sheet_error("sheetTwoColumns", "Merk to kolonner: x-verdier og y-verdier."))
-    }
+    if range.width() == 2 { Ok(range) } else { Err(ErrorDto::from(msg!("sheetTwoColumns"))) }
 }
 
 impl Session {
@@ -211,7 +209,7 @@ impl Session {
     pub fn stats_one(&self, range: &str) -> Result<OneVariable, ErrorDto> {
         let _format = self.format_scope();
         let data = self.construction().sheet().column_values(parse_range(range)?);
-        let none = || sheet_error("sheetNoNumbers", "Merkingen har ingen tall.");
+        let none = || ErrorDto::from(msg!("sheetNoNumbers"));
         let q = quartiles(&data).ok_or_else(none)?;
         let text = |v: Option<f64>| v.map_or_else(|| "?".to_owned(), decimal_text);
         let rows = [
@@ -284,7 +282,7 @@ impl Session {
                 ids.extend(c.input(curve)?);
                 Ok(ids.into_iter().map(|id| id.0).collect())
             })
-            .map_err(|e| crate::errors::geo_error(&e, None))
+            .map_err(|e| crate::errors::geo_error(&e, None).into())
     }
 }
 
@@ -304,7 +302,7 @@ pub(crate) fn handles(command: &str) -> bool {
     command.starts_with("stats_")
 }
 
-pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     let s = &mut host.session;
     match command {
         "stats_one" => encode(StatsReply::from(s.stats_one(&arguments::<Range>(args)?.range))),
@@ -316,6 +314,6 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             let a: Fitting = arguments(args)?;
             encode(StatsReply::from(s.stats_to_graphics(&a.range, a.model)))
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

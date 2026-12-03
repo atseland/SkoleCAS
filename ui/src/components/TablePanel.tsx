@@ -1,8 +1,7 @@
 // Verditabellen: funksjonsverdier side om side, og en tabell der punkter skrives inn for hånd.
 // Verdiene regnes ut i Rust og følger gliderne.
 import { createEffect, createSignal, For, Index, Show } from "solid-js";
-import { t, type Key } from "../i18n";
-import { sheetErrorText } from "../sheet";
+import { errorText, t, type Key } from "../i18n";
 import { panels, togglePanel } from "../layout";
 import { change, fail, revision } from "../state";
 import { mainInput } from "./A11yAnnouncer";
@@ -58,7 +57,7 @@ function Values() {
           setProblem(undefined);
         } else {
           setTable(undefined);
-          setProblem(sheetErrorText(reply.error));
+          setProblem(errorText(reply.error));
         }
       })
       .catch(fail);
@@ -217,7 +216,7 @@ function Points() {
       const ready = rows().filter(complete);
       if (manualId() === null && ready.length === 0) return;
       const reply = await tableApi.setManual(manualId(), ready);
-      setProblem(reply.error ? sheetErrorText(reply.error) : undefined);
+      setProblem(reply.error ? errorText(reply.error) : undefined);
       if (reply.error) return;
       synced = JSON.stringify(ready);
       setManualId(reply.id);

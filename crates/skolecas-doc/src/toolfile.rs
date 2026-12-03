@@ -1,6 +1,7 @@
 //! Verktøyfilen `.skverktøy`: en zip-fil med `tools.json` og `README.txt`, til å dele egne
 //! verktøy mellom dokumenter og maskiner. Selve verktøyene tolkes ikke her.
 
+use skolecas_expr::msg;
 use std::io::{Cursor, Read, Write};
 
 use serde::{Deserialize, Serialize};
@@ -70,7 +71,7 @@ pub fn tools_to_bytes(tools: &[Value]) -> Result<Vec<u8>, DocError> {
 /// Verktøyene i en verktøyfil.
 pub fn tools_from_bytes(bytes: &[u8]) -> Result<Vec<Value>, DocError> {
     if bytes.len() as u64 > MAX_TOOL_BYTES {
-        return Err(DocError::Invalid("verktøyfilen er for stor".to_owned()));
+        return Err(DocError::Invalid(msg!("file.toolsTooLarge")));
     }
     let mut zip = ZipArchive::new(Cursor::new(bytes)).map_err(archive_error)?;
     let entry = zip.by_name(ENTRY).map_err(archive_error)?;
@@ -78,13 +79,11 @@ pub fn tools_from_bytes(bytes: &[u8]) -> Result<Vec<Value>, DocError> {
     // Størrelsen i filen kan være usann, så lesingen stoppes ved grensen.
     entry.take(MAX_TOOL_BYTES + 1).read_to_end(&mut json).map_err(archive_error)?;
     if json.len() as u64 > MAX_TOOL_BYTES {
-        return Err(DocError::Invalid("verktøyfilen er for stor".to_owned()));
+        return Err(DocError::Invalid(msg!("file.toolsTooLarge")));
     }
     let found: Tools = serde_json::from_slice(&json)?;
     if found.format != FORMAT {
-        return Err(DocError::Invalid(
-            "verktøyfilen er laget med en annen versjon av SkoleCAS".to_owned(),
-        ));
+        return Err(DocError::Invalid(msg!("file.toolsVersion")));
     }
     Ok(found.tools)
 }

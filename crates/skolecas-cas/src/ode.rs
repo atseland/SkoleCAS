@@ -5,6 +5,7 @@
 //! likninger av andre orden med konstante koeffisienter. Hvert svar settes inn i likningen og
 //! kontrolleres i tallpunkter før det gis; består det ikke, avvises oppgaven.
 
+use skolecas_expr::msg;
 use std::collections::{BTreeMap, BTreeSet};
 
 use num_traits::{Signed, ToPrimitive};
@@ -85,7 +86,7 @@ fn as_equation(e: &Expr) -> Result<(Expr, Expr)> {
             };
             Ok((head, (**value).clone()))
         }
-        _ => invalid("Skriv en differensiallikning, for eksempel y' = 2y."),
+        _ => invalid(msg!("cas.ode.form")),
     }
 }
 
@@ -93,7 +94,7 @@ fn as_equation(e: &Expr) -> Result<(Expr, Expr)> {
 /// betingelser; et navn alene blant dem oppgir variabelen.
 pub fn ode_names(args: &[Expr]) -> Result<OdeNames> {
     let Some(first) = args.first() else {
-        return invalid("Skriv en differensiallikning, for eksempel y' = 2y.");
+        return invalid(msg!("cas.ode.form"));
     };
     let (lhs, rhs) = as_equation(first)?;
     let mut found = BTreeMap::new();
@@ -102,13 +103,13 @@ pub fn ode_names(args: &[Expr]) -> Result<OdeNames> {
     find_derivatives(&rhs, &mut found, &mut arguments);
     let mut found = found.into_iter();
     let Some((dependent, order)) = found.next() else {
-        return invalid("Likningen må inneholde en derivert, for eksempel y' eller dy/dx.");
+        return invalid(msg!("cas.ode.noDerivative"));
     };
     if found.next().is_some() {
-        return unsupported("Systemer av differensiallikninger støttes ikke.");
+        return unsupported(msg!("cas.ode.systems"));
     }
     if order > 2 {
-        return unsupported("Bare differensiallikninger av første og andre orden støttes.");
+        return unsupported(msg!("cas.ode.order"));
     }
     let written = args[1..].iter().find_map(|a| match a {
         Expr::Symbol(s) => Some(s.clone()),
@@ -125,7 +126,7 @@ pub fn ode_names(args: &[Expr]) -> Result<OdeNames> {
         }
     };
     if independent == dependent {
-        return invalid("Den ukjente funksjonen kan ikke være sin egen variabel.");
+        return invalid(msg!("cas.ode.ownVariable"));
     }
     Ok(OdeNames { dependent, independent, order })
 }
@@ -143,10 +144,10 @@ fn lower(e: &Expr, names: &OdeNames) -> Result<Expr> {
             Some(p) => match args.as_slice() {
                 [Expr::Symbol(v)] if *v == names.independent => p,
                 _ => {
-                    return invalid(format!(
-                        "I likningen skrives den ukjente «{0}» eller «{0}({1})». Mener du et \
-                         produkt, skriv «{0}*(…)».",
-                        names.dependent, names.independent
+                    return invalid(msg!(
+                        "cas.ode.unknownForm",
+                        y = &names.dependent,
+                        x = &names.independent
                     ));
                 }
             },
@@ -155,7 +156,7 @@ fn lower(e: &Expr, names: &OdeNames) -> Result<Expr> {
         Expr::Unary { op, expr } => Expr::unary(*op, go(expr)?),
         Expr::Binary { op, lhs, rhs } => Expr::binary(*op, go(lhs)?, go(rhs)?),
         Expr::Number(_) | Expr::Constant(_) => e.clone(),
-        _ => return invalid("Differensiallikningen kan bare inneholde vanlige uttrykk."),
+        _ => return invalid(msg!("cas.ode.plain")),
     })
 }
 
@@ -167,18 +168,16 @@ struct Condition {
     value: Node,
 }
 
-const CONDITION_FORM: &str = "Skriv betingelsene som y(0) = 1 eller y'(0) = 2.";
-
 fn condition(e: &Expr, names: &OdeNames) -> Result<Condition> {
     let build = |order: u32, at: &Expr, value: &Expr| -> Result<Condition> {
         let at = simplify(&convert::from_expr(at)?)?;
         let value = simplify(&convert::from_expr(value)?)?;
         if order >= names.order {
-            return invalid("Betingelsen har like høy derivert som likningen.");
+            return invalid(msg!("cas.ode.conditionOrder"));
         }
         for n in [&at, &value] {
             if n.depends_on(&names.independent) || n.depends_on(&names.dependent) {
-                return invalid(CONDITION_FORM);
+                return invalid(msg!("cas.ode.conditionForm"));
             }
         }
         Ok(Condition { order, at, value })
@@ -193,9 +192,9 @@ fn condition(e: &Expr, names: &OdeNames) -> Result<Condition> {
             Expr::Binary { op: BinaryOp::Mul, lhs: head, rhs: at } if matches!(&**head, Expr::Symbol(s) if *s == names.dependent) => {
                 build(0, at, rhs)
             }
-            _ => invalid(CONDITION_FORM),
+            _ => invalid(msg!("cas.ode.conditionForm")),
         },
-        _ => invalid(CONDITION_FORM),
+        _ => invalid(msg!("cas.ode.conditionForm")),
     }
 }
 
@@ -206,7 +205,7 @@ fn d(f: &Node, var: &str) -> Result<Node> {
 fn at(f: &Node, var: &str, value: &Node) -> Result<Node> {
     let out = simplify(&f.subs(var, value))?;
     if out == Node::Undefined {
-        return invalid("Betingelsen ligger utenfor definisjonsmengden til løsningen.");
+        return invalid(msg!("cas.ode.conditionOutside"));
     }
     Ok(out)
 }
@@ -340,16 +339,13 @@ impl Shape {
     fn through(&self, x: &str, x0: &Node, y0: &Node) -> Result<Branch> {
         let g0 = |g: &Node| at(g, x, x0);
         let offset = |r: &Node| simplify(&node::sub(y0.clone(), r.clone()));
-        let sign = |u: &Node| {
-            simplify::sign(u).ok_or(CasError::Unsupported(
-                "Fortegnet til startverdien må være kjent for å velge løsning.".to_owned(),
-            ))
-        };
+        let sign =
+            |u: &Node| simplify::sign(u).ok_or(CasError::Unsupported(msg!("cas.ode.initialSign")));
         Ok(match self {
             Shape::Linear { particular, homogeneous } => {
                 let h = at(homogeneous, x, x0)?;
                 if vanishes(&h) == Some(true) {
-                    return invalid("Betingelsen bestemmer ingen entydig løsning.");
+                    return invalid(msg!("cas.ode.conditionNotUnique"));
                 }
                 let c = node::div(node::sub(y0.clone(), at(particular, x, x0)?), h);
                 self.general(&simplify(&c)?).remove(0)
@@ -377,9 +373,7 @@ impl Shape {
                 let u = offset(r)?;
                 let side = sign(&u)?;
                 if side == 0 {
-                    return invalid(
-                        "Likningen er ikke definert i startpunktet, så løsningen er ikke entydig.",
-                    );
+                    return invalid(msg!("cas.ode.undefinedStart"));
                 }
                 let c = node::sub(square(u), node::mul(vec![node::n(2), g0(g)?]));
                 let mut both = self.general(&simplify(&c)?);
@@ -389,12 +383,10 @@ impl Shape {
                 let u = offset(r)?;
                 match sign(&u)? {
                     0 => {
-                        return invalid(
-                            "Startverdien ligger på en likevekt der løsningen ikke er entydig.",
-                        );
+                        return invalid(msg!("cas.ode.equilibrium"));
                     }
                     s if s < 0 => {
-                        return invalid("Startverdien ligger utenfor definisjonsmengden.");
+                        return invalid(msg!("cas.ode.initialOutside"));
                     }
                     _ => {}
                 }
@@ -758,9 +750,6 @@ fn linear(p: &Node, q: &Node, x: &str) -> Result<Shape> {
     Ok(Shape::Linear { particular: spread, homogeneous })
 }
 
-const NOT_SEPARABLE: &str =
-    "Likningen er verken lineær eller separabel på en form som støttes. Prøv NLøsODE.";
-
 /// Del `r` i `g(x)·h(y)`.
 fn split(r: &Node, x: &str) -> Option<(Node, Node)> {
     let factors = match r {
@@ -823,7 +812,7 @@ fn quadratic(g: &Node, b: &Node, c: &Node, x: &str) -> Result<Shape> {
             s: half(node::sqrt(node::neg(disc)))?,
             g: big,
         }),
-        _ => unsupported("Fortegnet til diskriminanten avhenger av bokstavene i likningen."),
+        _ => unsupported(msg!("cas.ode.discriminantSign")),
     }
 }
 
@@ -832,14 +821,16 @@ fn separable(g: &Node, h: &Node, x: &str) -> Result<Shape> {
     if let Node::Pow(base, exponent) = h {
         // Eksponentialfunksjon e^(k y + m).
         if **base == Node::Const(Cn::E) {
-            let Some((k, m)) = linear_in(exponent, Y) else { return unsupported(NOT_SEPARABLE) };
+            let Some((k, m)) = linear_in(exponent, Y) else {
+                return unsupported(msg!("cas.ode.notSeparable"));
+            };
             let g = simplify(&node::mul(vec![g.clone(), exp(m)]))?;
             return Ok(Shape::Exponential { k, g: integral(&g, x)? });
         }
         // Potens (a y + m)^n.
         if let (Some((a, m)), Some(n)) = (linear_in(base, Y), exponent.as_num()) {
             if !a.is_one() && simplify::sign(&a) != Some(1) {
-                return unsupported(NOT_SEPARABLE);
+                return unsupported(msg!("cas.ode.notSeparable"));
             }
             let r = simplify(&node::neg(node::div(m, a.clone())))?;
             let g = simplify(&node::mul(vec![g.clone(), node::pow(a, (**exponent).clone())]))?;
@@ -854,7 +845,7 @@ fn separable(g: &Node, h: &Node, x: &str) -> Result<Shape> {
             } else if half(1, 2) {
                 Shape::Root { r, g: big }
             } else {
-                return unsupported(NOT_SEPARABLE);
+                return unsupported(msg!("cas.ode.notSeparable"));
             });
         }
     }
@@ -869,7 +860,7 @@ fn separable(g: &Node, h: &Node, x: &str) -> Result<Shape> {
         let g = simplify(&node::mul(vec![g.clone(), a2.clone()]))?;
         return quadratic(&g, &over(a1)?, &over(a0)?, x);
     }
-    unsupported(NOT_SEPARABLE)
+    unsupported(msg!("cas.ode.notSeparable"))
 }
 
 fn first_order(r: &Node, x: &str) -> Result<Shape> {
@@ -908,7 +899,7 @@ fn first_order(r: &Node, x: &str) -> Result<Shape> {
     let factored = convert::from_expr(&factor::factor(r)?)?;
     match split(&factored, x) {
         Some((g, h)) => separable(&g, &h, x),
-        None => unsupported(NOT_SEPARABLE),
+        None => unsupported(msg!("cas.ode.notSeparable")),
     }
 }
 
@@ -950,9 +941,7 @@ fn second_order(a: &Node, b: &Node, f: &Node, x: &str) -> Result<Second> {
                 ]
             }
             _ => {
-                return unsupported(
-                    "Fortegnet til diskriminanten avhenger av bokstavene i likningen.",
-                );
+                return unsupported(msg!("cas.ode.discriminantSign"));
             }
         }
     };
@@ -963,10 +952,7 @@ fn second_order(a: &Node, b: &Node, f: &Node, x: &str) -> Result<Second> {
             Some(terms) => particular(&[b.clone(), a.clone(), node::n(1)], &terms, x)?,
             None if a.is_zero() && b.is_zero() => integral(&integral(f, x)?, x)?,
             None => {
-                return unsupported(
-                    "Høyresiden må være satt sammen av polynomer, eksponentialfunksjoner, sinus \
-                     og cosinus. Prøv NLøsODE.",
-                );
+                return unsupported(msg!("cas.ode.rightSide"));
             }
         }
     };
@@ -984,7 +970,7 @@ impl Second {
 
     fn through(&self, x: &str, conditions: &[Condition]) -> Result<Node> {
         let [one, two] = conditions else {
-            return invalid("En likning av andre orden trenger to betingelser, eller ingen.");
+            return invalid(msg!("cas.ode.secondConditions"));
         };
         let row = |c: &Condition| -> Result<[Node; 3]> {
             let value = |f: &Node| -> Result<Node> {
@@ -1003,7 +989,7 @@ impl Second {
         };
         let det = cross(&p[0], &q[1], &p[1], &q[0])?;
         if vanishes(&det) == Some(true) {
-            return invalid("Betingelsene bestemmer ingen entydig løsning.");
+            return invalid(msg!("cas.ode.conditionsNotUnique"));
         }
         let c1 = simplify(&node::div(cross(&p[2], &q[1], &p[1], &q[2])?, det.clone()))?;
         let c2 = simplify(&node::div(cross(&p[0], &q[2], &p[2], &q[0])?, det))?;
@@ -1101,12 +1087,10 @@ fn answer(branches: Vec<Branch>, names: &OdeNames) -> Result<Expr> {
     Ok(if out.len() == 1 { out.remove(0) } else { Expr::List(out) })
 }
 
-const UNVERIFIED: &str = "Fant ingen løsning som lot seg kontrollere. Prøv NLøsODE.";
-
 fn verified(equation: &Node, branches: &[Branch], names: &OdeNames) -> Result<()> {
     for b in branches {
         if b.value == Node::Undefined || !satisfies(equation, b, &names.independent, names.order)? {
-            return unsupported(UNVERIFIED);
+            return unsupported(msg!("cas.ode.unverified"));
         }
     }
     Ok(())
@@ -1142,11 +1126,11 @@ pub(crate) fn solve(args: &[Expr]) -> Result<Expr> {
     let top = if names.order == 1 { P } else { Q };
     let leading = d(&equation, top)?;
     if leading.depends_on(top) || leading.is_zero() {
-        return unsupported("Likningen må være av første grad i den høyeste deriverte.");
+        return unsupported(msg!("cas.ode.firstDegree"));
     }
     let rest = simplify(&equation.subs(top, &node::n(0)))?;
     if rest == Node::Undefined {
-        return unsupported(UNVERIFIED);
+        return unsupported(msg!("cas.ode.unverified"));
     }
     if names.order == 1 {
         let quotient = node::neg(node::div(rest.clone(), leading.clone()));
@@ -1172,7 +1156,7 @@ pub(crate) fn solve(args: &[Expr]) -> Result<Expr> {
             }
             [c] => {
                 if divided_away && vanishes(&c.value) == Some(true) {
-                    return invalid("Startverdien y = 0 gir ingen entydig løsning.");
+                    return invalid(msg!("cas.ode.zeroStart"));
                 }
                 let branch = shape.through(x, &c.at, &c.value)?;
                 let branch = Branch { value: tidy(&branch.value)?, ..branch };
@@ -1180,17 +1164,14 @@ pub(crate) fn solve(args: &[Expr]) -> Result<Expr> {
                 meets(&branch.value, x, &conditions)?;
                 answer(vec![branch], &names)
             }
-            _ => invalid("En likning av første orden trenger bare én betingelse."),
+            _ => invalid(msg!("cas.ode.firstCondition")),
         };
     }
     let slope = d(&equation, P)?;
     let level = d(&equation, Y)?;
     for k in [&leading, &slope, &level] {
         if [x, Y, P, Q].iter().any(|v| k.depends_on(v)) {
-            return unsupported(
-                "Likninger av andre orden støttes bare når de er lineære med konstante \
-                 koeffisienter. Prøv NLøsODE.",
-            );
+            return unsupported(msg!("cas.ode.secondLinear"));
         }
     }
     let over = |n: Node| simplify(&node::div(n, leading.clone()));
@@ -1203,7 +1184,7 @@ pub(crate) fn solve(args: &[Expr]) -> Result<Expr> {
         free.clone(),
     ]);
     if free == Node::Undefined || !simplify::is_zero(&node::sub(equation.clone(), rebuilt)) {
-        return unsupported("Likningen må være lineær.");
+        return unsupported(msg!("cas.ode.linear"));
     }
     let solution = second_order(&over(slope)?, &over(level)?, &over(node::neg(free))?, x)?;
     let value = if conditions.is_empty() {
@@ -1228,7 +1209,7 @@ fn meets(y: &Node, x: &str, conditions: &[Condition]) -> Result<()> {
         }
         let scale = numeric::value(&c.value).map_or(1.0, |v| 1.0 + v.abs());
         if !numeric::value(&gap).is_some_and(|g| g.abs() <= 1e-7 * scale) {
-            return unsupported(UNVERIFIED);
+            return unsupported(msg!("cas.ode.unverified"));
         }
     }
     Ok(())

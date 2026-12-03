@@ -369,7 +369,7 @@ fn colon_errors() {
         ("k = y = 2x + 1", "Skriv «k: …»"),
     ] {
         let error = parse(text).expect_err(text);
-        assert!(error.message.contains(part), "{text}: {}", error.message);
+        assert!(error.message.to_string().contains(part), "{text}: {}", error.message);
     }
 }
 
@@ -428,7 +428,7 @@ fn errors() {
     ];
     for &(input, message, (start, end)) in cases {
         let err = parse(input).expect_err(input);
-        assert!(err.message.contains(message), "{input}: {}", err.message);
+        assert!(err.message.to_string().contains(message), "{input}: {}", err.message);
         assert_eq!((err.span.start, err.span.end), (start, end), "{input}: {}", err.message);
     }
 }

@@ -1,6 +1,8 @@
 //! De nummererte CAS-radene: `$n`-referanser, definisjoner som senere rader ser, og raden vist i
 //! grafikken som et objekt i konstruksjonen.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::collections::BTreeMap;
 
 use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
@@ -9,7 +11,6 @@ use skolecas_geo::{Construction, GeoError, ObjectId, ObjectKind, angles, symboli
 
 use crate::cas_engine::{self, shown};
 use crate::cas_engine::{Definition, Definitions, SymbolicCas};
-use crate::errors::error;
 use crate::format;
 use crate::result;
 use crate::{CasMode, CasRowDto, CasStatus, ErrorDto, ResultLine, ValueDto};
@@ -33,15 +34,13 @@ pub(crate) type Locals = BTreeMap<String, bool>;
 
 /// Feil ved tolkning av en CAS-rad, med posisjon i byte.
 pub(crate) struct RowError {
-    pub code: String,
-    pub name: Option<String>,
-    pub message: String,
+    pub error: Message,
     pub span: Span,
 }
 
 impl RowError {
-    fn whole(text: &str, e: ErrorDto) -> Self {
-        RowError { code: e.code, name: e.name, message: e.message, span: Span::new(0, text.len()) }
+    fn whole(text: &str, error: Message) -> Self {
+        RowError { error, span: Span::new(0, text.len()) }
     }
 }
 
@@ -125,20 +124,18 @@ pub(crate) fn parse_row(
     for &n in &refs {
         if n == 0 || n >= row {
             let name = format!("${n}");
-            return Err(RowError::whole(text, error("unknownRow", Some(&name))));
+            return Err(RowError::whole(text, msg!("unknownRow", name = name)));
         }
         ctx.define_variable(format!("{PLACEHOLDER}_{n}"));
     }
     let expr = parse_with(&source, &ctx).map_err(|ParseError { message, span }| {
-        let ErrorDto { code, name, message } = crate::errors::written("parse", message);
         // Posisjonene gjelder den omskrevne teksten når raden har referanser.
         let span = if refs.is_empty() { span } else { Span::new(0, text.len()) };
-        RowError { code, name, message, span }
+        RowError { error: message, span }
     })?;
     // --- kommandonavn ---
     if let Some(message) = crate::errors::ambiguity(&expr) {
-        let error = ErrorDto { code: "parse".to_owned(), name: None, message: message.to_owned() };
-        return Err(RowError::whole(text, error));
+        return Err(RowError::whole(text, message));
     }
     Ok((as_equation(saved, expr, c, locals), refs))
 }
@@ -251,18 +248,18 @@ struct Outcome {
 }
 
 impl Outcome {
-    fn failed(error: ErrorDto) -> Self {
+    fn failed(error: Message) -> Self {
         Outcome {
             output: None,
             status: CasStatus::Error,
-            error: Some(error),
+            error: Some(error.into()),
             result: None,
             lines: Vec::new(),
         }
     }
 
-    fn engine(message: String) -> Self {
-        Outcome::failed(ErrorDto { code: "cas".to_owned(), name: None, message })
+    fn engine(message: Message) -> Self {
+        Outcome::failed(message)
     }
 }
 
@@ -293,7 +290,7 @@ fn run(
     definitions: &Definitions,
 ) -> Outcome {
     if size(&expr) > MAX_NODES {
-        return Outcome::failed(error("tooLarge", None));
+        return Outcome::failed(msg!("tooLarge"));
     }
     // `read` er svaret slik det leses, `output` teksten raden viser.
     let ok = |read: &Expr, output: ValueDto, result| Outcome {
@@ -347,7 +344,7 @@ fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcom
         free.remove(p);
     }
     if free.contains(name) {
-        return Outcome::failed(error("circular", Some(name)));
+        return Outcome::failed(msg!("circular", name = name));
     }
     let definition = Definition { params: params.clone(), value: (**value).clone() };
     definitions.insert(name.to_owned(), definition);
@@ -376,7 +373,7 @@ fn compute(
                 let asked = if c.degrees() { angles::radian_form(&expr) } else { expr.clone() };
                 let outcome = match substitute(&asked, &results) {
                     Some(full) => run(saved.mode, full, c, cas, &definitions),
-                    None => Outcome::failed(error("unknownRow", None)),
+                    None => Outcome::failed(msg!("cas.unknownRowUnnamed")),
                 };
                 let outcome = match defines(&saved.input, saved.mode, &expr) {
                     Some((name, function)) => {
@@ -389,10 +386,7 @@ fn compute(
                 };
                 (latex, outcome)
             }
-            Err(e) => (
-                String::new(),
-                Outcome::failed(ErrorDto { code: e.code, name: e.name, message: e.message }),
-            ),
+            Err(e) => (String::new(), Outcome::failed(e.error)),
         };
         results.push(outcome.result);
         out.push(CasRowDto {
@@ -431,7 +425,7 @@ pub(crate) fn copy_outputs(
         let found = n.checked_sub(1).and_then(|i| results.get(i)?.as_ref());
         let Some(result) = found else {
             let name = format!("#{n}");
-            return Err(RowError::whole(text, error("unknownRow", Some(&name))));
+            return Err(RowError::whole(text, msg!("unknownRow", name = name)));
         };
         let value = match result {
             Expr::Assign { value, .. } => value,
@@ -506,7 +500,7 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
         let parsed = parse_row(saved, index + 1, c, &locals);
         let (expr, _) = match parsed {
             Ok(found) => found,
-            Err(e) if current => return Err(GeoError::Symbolic(e.message)),
+            Err(e) if current => return Err(GeoError::Symbolic(e.error)),
             Err(_) => {
                 built.push(None);
                 continue;
@@ -530,8 +524,7 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
             other => cas_engine::with_command(saved.mode, &inline(&other, &sources)),
         });
         if current {
-            return full
-                .ok_or_else(|| GeoError::Symbolic("Raden viser til en rad uten svar.".to_owned()));
+            return full.ok_or_else(|| GeoError::Symbolic(msg!("row.noAnswer")));
         }
         if let Some((name, function)) = definition {
             locals.insert(name.clone(), function);
@@ -545,7 +538,7 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
         }
         built.push(full);
     }
-    Err(GeoError::Symbolic("Raden finnes ikke.".to_owned()))
+    Err(GeoError::Symbolic(msg!("row.missing")))
 }
 
 /// Fjern objektet en rad viste. Bygger andre objekter på det, blir det stående skjult.
@@ -562,7 +555,7 @@ pub(crate) fn set_shown(
     on: bool,
 ) -> Result<(), GeoError> {
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else {
-        return Err(GeoError::Symbolic("Raden finnes ikke.".to_owned()));
+        return Err(GeoError::Symbolic(msg!("row.missing")));
     };
     let current = saved.graphics.as_deref().filter(|n| c.find(n).is_some()).map(str::to_owned);
     match (on, current) {
@@ -583,10 +576,8 @@ pub(crate) fn set_shown(
             {
                 return Err(GeoError::NameInUse(name.clone()));
             }
-            let id: ObjectId = *c
-                .input(expr)?
-                .first()
-                .ok_or_else(|| GeoError::Symbolic("Raden ga ikke noe objekt.".to_owned()))?;
+            let id: ObjectId =
+                *c.input(expr)?.first().ok_or_else(|| GeoError::Symbolic(msg!("row.noObject")))?;
             rows[row - 1].graphics = c.get(id).map(|o| o.name.clone());
             Ok(())
         }

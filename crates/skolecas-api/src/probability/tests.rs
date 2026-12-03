@@ -63,10 +63,10 @@ fn exact_ties_round_up() {
 fn wrong_arity_is_reported_as_such() {
     let mut session = Session::new();
     for input in ["Binomial(10, 0.5)", "InversNormal(0, 1)", "a = 1 + Poisson(3)"] {
-        let InputResult::Error { code, .. } = session.eval_input(input) else {
+        let InputResult::Error { error, .. } = session.eval_input(input) else {
             panic!("{input} skulle avvises");
         };
-        assert_eq!(code, "arity", "{input}");
+        assert_eq!(error.code, "arity", "{input}");
     }
     assert!(session.objects().is_empty());
 }

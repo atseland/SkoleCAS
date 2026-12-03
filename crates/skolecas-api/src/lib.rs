@@ -15,6 +15,7 @@ mod calculator;
 mod clipboard;
 mod flow;
 pub use flow::DeleteReport;
+pub use skolecas_expr::{Message, Param, msg};
 // --- custom tools ---
 mod custom_tools;
 pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolShelves};

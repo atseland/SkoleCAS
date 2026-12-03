@@ -3,8 +3,11 @@
 //!
 //! Alle posisjoner i grensesnittet er i UTF-16-enheter, slik nettleseren teller dem.
 
+use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 
 use crate::Session;
 
@@ -379,23 +382,23 @@ impl Session {
         id: &str,
         index: usize,
         field: Field,
-    ) -> Result<PreparedExample, String> {
+    ) -> Result<PreparedExample, Message> {
         let example = registry::ENTRIES
             .iter()
             .find(|e| e.name() == id)
             .and_then(|e| e.examples.get(index))
-            .ok_or_else(|| format!("ukjent eksempel for «{id}»"))?;
+            .ok_or_else(|| msg!("help.unknownExample", name = id))?;
         // Eksempelet settes inn i feltet det ble hentet fra når det virker der.
         let field = if example.contexts & field.bit() != 0 {
             field
         } else {
-            *Field::in_mask(example.contexts).first().ok_or("eksempelet virker ikke her")?
+            *Field::in_mask(example.contexts).first().ok_or_else(|| msg!("help.exampleUnusable"))?
         };
         let (setup, line) = complete::rename_taken(self, example.setup, example.line);
         let mut added = Vec::new();
         for input in setup {
-            if let crate::InputResult::Error { message, .. } = self.eval_input(&input) {
-                return Err(message);
+            if let crate::InputResult::Error { error, .. } = self.eval_input(&input) {
+                return Err(error.into());
             }
             added.push(input);
         }
@@ -447,12 +450,12 @@ pub(crate) fn handles(command: &str) -> bool {
 }
 
 /// `help_*`-kommandoene fra grensesnittet.
-pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
-    fn read<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {
-        serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
+    fn read<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, Message> {
+        serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
     }
-    fn reply(value: impl Serialize) -> Result<Value, String> {
-        serde_json::to_value(value).map_err(|e| e.to_string())
+    fn reply(value: impl Serialize) -> Result<Value, Message> {
+        serde_json::to_value(value).map_err(Reason::reason)
     }
     match command {
         "help_complete" => {
@@ -475,6 +478,6 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
             let a: ExampleArgs = read(args)?;
             reply(session.prepare_example(&a.id, a.index, a.field)?)
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

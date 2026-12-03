@@ -42,9 +42,6 @@ pub(crate) fn is_numeric(state: &State, arg: &Expr) -> bool {
     }
 }
 
-pub(crate) const NORMAL_HINT: &str = "«Normal» med tall er normalfordelingen: skriv \
-    Normalfordeling(μ, σ, x). Den vinkelrette linjen er Vinkelrett(linje, punkt).";
-
 /// Skal kallet tolkes som en fordeling? `Normal` med geometri som argumenter er aldri det.
 pub(crate) fn claims(state: &State, name: &str, args: &[Expr]) -> bool {
     // `Normal` er også en konstruksjon; da er det fordelingen bare med tall.

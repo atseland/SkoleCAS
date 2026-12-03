@@ -1,5 +1,7 @@
 //! Koblingen til `skolecas-cas`: motoren bak CAS-radene og de eksakte verdiene i algebrafeltet.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, PoisonError};
 
@@ -25,7 +27,7 @@ pub(crate) const DIGITS: u8 = 10;
 /// Så mange svar huskes før hukommelsen tømmes.
 const CACHE: usize = 256;
 
-type Answer = Result<Expr, String>;
+type Answer = Result<Expr, Message>;
 
 /// Den symbolske motoren. Radene regnes ut på nytt ved hver endring i dokumentet, så svarene
 /// huskes til spørsmålet eller definisjonene endrer seg.
@@ -109,7 +111,7 @@ fn compute(mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
     if let Expr::Call { name, .. } = expr
         && ["NLøsODE", "NSolveODE", "Retningsfelt", "SlopeField"].contains(&name.as_str())
     {
-        return Err(format!("«{name}» tegnes i grafikken. Skriv den i algebrafeltet."));
+        return Err(msg!("tool.drawnInGraphics", name = name));
     }
     let scope = Scope(definitions);
     let result = symbolic::evaluate(&with_command(mode, expr), &scope)?;
@@ -121,7 +123,7 @@ fn compute(mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
         &[result],
         skolecas_cas::Mode::Numeric { digits: DIGITS },
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.message())
 }
 
 impl SymbolicCas {
@@ -206,7 +208,7 @@ fn literal(expr: &Expr) -> bool {
 pub(crate) fn answer(
     object: &GeoObject,
     degrees: bool,
-) -> Option<Result<(Expr, ValueDto), String>> {
+) -> Option<Result<(Expr, ValueDto), Message>> {
     let result = match object.symbolic_result()? {
         Ok(result) => result,
         Err(message) => return Some(Err(message.to_owned())),

@@ -3,8 +3,7 @@
 import { createSignal } from "solid-js";
 import type { Done, EngineError, InputResult, Value } from "./api";
 import { onNewDocument, onPendingEdits } from "./documentScope";
-import { errorText, t, type Key } from "./i18n";
-import nb from "./i18n/nb.json";
+import { errorText } from "./i18n";
 import { change } from "./state";
 import { call } from "./transport";
 
@@ -92,12 +91,6 @@ export const sheetApi = {
     call<StatsReply<number[]>>("stats_to_graphics", { range, model }),
 };
 
-/** Feil fra regnearket, statistikken og tabellen: oversettes ut fra koden når den er kjent. */
-export function sheetErrorText(error: EngineError): string {
-  const key = `sheet.error.${error.code}`;
-  return key in nb ? t(key as Key, { name: error.name ?? "" }) : errorText(error);
-}
-
 export interface Pos {
   col: number;
   row: number;
@@ -178,7 +171,7 @@ export function edit(send: () => Promise<SheetReply>, written?: string): Promise
     const reply = await change(send());
     if (!reply) return;
     setCommaRange(reply.error?.code === "decimalCommaCells" ? written : undefined);
-    setSheetProblem(reply.error ? sheetErrorText(reply.error) : undefined);
+    setSheetProblem(reply.error ? errorText(reply.error) : undefined);
   });
   return queue;
 }

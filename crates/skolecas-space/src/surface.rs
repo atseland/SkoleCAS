@@ -1,5 +1,6 @@
 //! Nett for funksjonsflater `z = f(x, y)` og parametriske flater.
 
+use skolecas_expr::msg;
 use std::collections::HashMap;
 
 use skolecas_expr::{Env, Expr};
@@ -68,9 +69,7 @@ pub fn parametric_surface(
 ) -> Result<Mesh3, SpaceError> {
     view.validate()?;
     if ranges.iter().any(|r| !(r.0.is_finite() && r.1.is_finite() && r.0 < r.1)) {
-        return Err(SpaceError::Degenerate(
-            "parameterområdet må gå fra en mindre til en større verdi",
-        ));
+        return Err(SpaceError::Degenerate(msg!("space.parameterRange")));
     }
     let errors = Errors::default();
     let mesh = {

@@ -1,11 +1,14 @@
 //! Oversettelsen mellom objektmodellen og dokumentet i `.skcas`-filen.
 
+use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::{
     AngleUnit, CasOutput, CasRow, Document, LabelMode, LineDash, ObjectRecord,
     PointStyle as DocPoint, Style as DocStyle,
 };
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use skolecas_expr::to_text;
 use skolecas_geo::{
     ColorRule, Construction, Dash, LabelContent, Look, ObjectKind, PointStyle, Record, SliderSpec,
@@ -151,10 +154,10 @@ fn look(object: &ObjectRecord) -> Look {
     }
 }
 
-fn restore_conditions(c: &mut Construction, objects: &[ObjectRecord]) -> Result<(), String> {
+fn restore_conditions(c: &mut Construction, objects: &[ObjectRecord]) -> Result<(), Message> {
     for object in objects {
         let Some(text) = &object.style.condition else { continue };
-        let broken = |e: String| format!("vilkåret til «{}» kunne ikke leses: {e}", object.name);
+        let broken = |e: Message| msg!("file.condition", name = &object.name, reason = e);
         let Some(id) = c.find(&object.name) else { continue };
         let condition = c.parse_stored(text).map_err(|e| broken(e.message))?;
         let mut style = c
@@ -162,7 +165,7 @@ fn restore_conditions(c: &mut Construction, objects: &[ObjectRecord]) -> Result<
             .map(|o| o.style.clone())
             .unwrap_or_else(|| Style::for_kind(skolecas_geo::ObjectKind::Number, false));
         style.look.condition = Some(condition);
-        c.set_style(id, style).map_err(|e| broken(e.to_string()))?;
+        c.set_style(id, style).map_err(|e| broken(e.message()))?;
     }
     c.clear_history();
     Ok(())
@@ -171,14 +174,14 @@ fn restore_conditions(c: &mut Construction, objects: &[ObjectRecord]) -> Result<
 
 // --- dynamics ---
 /// Dynamiske farger kan vise til alle objekter, så de tolkes etter at objektene er laget.
-fn restore_colors(c: &mut Construction, objects: &[ObjectRecord]) -> Result<(), String> {
+fn restore_colors(c: &mut Construction, objects: &[ObjectRecord]) -> Result<(), Message> {
     for object in objects {
         let Some(tool) = &object.tool_definition else { continue };
         let Ok(tool) = serde_json::from_value::<ToolDefinition>(tool.clone()) else { continue };
         if tool.color_rule.is_empty() {
             continue;
         }
-        let broken = |e: String| format!("fargen til «{}» kunne ikke leses: {e}", object.name);
+        let broken = |e: Message| msg!("file.color", name = &object.name, reason = e);
         let Some(id) = c.find(&object.name) else { continue };
         let channels = tool
             .color_rule
@@ -188,7 +191,7 @@ fn restore_colors(c: &mut Construction, objects: &[ObjectRecord]) -> Result<(), 
         let Some(mut style) = c.get(id).map(|o| o.style.clone()) else { continue };
         // Uttrykk som viser til noe som ikke finnes mer, beholdes: fargen virker ikke da.
         style.look.color_rule = ColorRule::from_channels(channels);
-        c.set_style(id, style).map_err(|e| broken(e.to_string()))?;
+        c.set_style(id, style).map_err(|e| broken(e.message()))?;
     }
     c.clear_history();
     Ok(())
@@ -260,8 +263,8 @@ pub(crate) fn write(
     c: &Construction,
     results: &[CasRowDto],
     document: &mut Document,
-) -> Result<(), String> {
-    let records = c.export().map_err(|e| e.to_string())?;
+) -> Result<(), Message> {
+    let records = c.export().map_err(Reason::reason)?;
     document.objects = records.into_iter().map(object_record).collect();
     document.cas_rows = rows(c)
         .into_iter()
@@ -285,14 +288,15 @@ pub(crate) fn write(
     Ok(())
 }
 
-fn record(object: &ObjectRecord) -> Result<Record, String> {
+fn record(object: &ObjectRecord) -> Result<Record, Message> {
     let tool: ToolDefinition = match &object.tool_definition {
-        Some(value) => serde_json::from_value(value.clone())
-            .map_err(|e| format!("verktøydefinisjonen til «{}» er ugyldig: {e}", object.name))?,
+        Some(value) => serde_json::from_value(value.clone()).map_err(|e| {
+            msg!("file.toolDefinition", name = &object.name, reason = e.to_string())
+        })?,
         None => ToolDefinition::default(),
     };
     let kind: ObjectKind = serde_json::from_value(Value::String(object.kind.clone()))
-        .map_err(|_| format!("«{}» har den ukjente typen «{}»", object.name, object.kind))?;
+        .map_err(|_| msg!("file.unknownKind", name = &object.name, kind = &object.kind))?;
     let s = &object.style;
     Ok(Record {
         order: tool.order,
@@ -325,48 +329,43 @@ fn record(object: &ObjectRecord) -> Result<Record, String> {
 }
 
 // --- filer ---
-fn unsaveable(reason: impl std::fmt::Display) -> String {
-    format!(
-        "dokumentet ble ikke lagret, for det kunne ikke blitt åpnet igjen ({reason}). \
-         Forenkle eller slett objektet, og lagre på nytt"
-    )
+fn unsaveable(reason: Message) -> Message {
+    msg!("file.unsaveable", reason = reason)
 }
 
 /// Kan tekstene i konstruksjonen leses igjen? Sjekkes ved lagring til fil, så en fil aldri
 /// erstattes av en som ikke kan åpnes.
-pub(crate) fn check_saveable(c: &Construction) -> Result<(), String> {
-    let records = c.export().map_err(|e| e.to_string())?;
-    Construction::check_records(&records).map_err(unsaveable)?;
+pub(crate) fn check_saveable(c: &Construction) -> Result<(), Message> {
+    let records = c.export().map_err(Reason::reason)?;
+    Construction::check_records(&records).map_err(|e| unsaveable(e.message()))?;
     check_looks(c, &records).map_err(unsaveable)
 }
 
 /// Vilkår og fargeuttrykk tolkes også på nytt ved åpning.
-fn check_looks(c: &Construction, records: &[Record]) -> Result<(), String> {
+fn check_looks(c: &Construction, records: &[Record]) -> Result<(), Message> {
     for record in records {
         let look = &record.style.look;
         let colors = look.color_rule.iter().flat_map(ColorRule::channels);
         for expr in look.condition.iter().chain(colors) {
-            c.parse_stored(&to_text(expr)).map_err(|e| {
-                format!("vilkåret eller fargen til «{}»: {}", record.name, e.message)
-            })?;
+            c.parse_stored(&to_text(expr))
+                .map_err(|e| msg!("file.look", name = &record.name, reason = e.message))?;
         }
     }
     Ok(())
 }
 
 /// Gjenskap konstruksjonen i et dokument.
-pub(crate) fn read(document: &Document) -> Result<Construction, String> {
+pub(crate) fn read(document: &Document) -> Result<Construction, Message> {
     read_content(document).map_err(|reason| match document.format {
-        newer if newer.minor_is_newer() => format!(
-            "filen er laget med en nyere versjon av SkoleCAS (filformat {newer}) og har innhold \
-             denne versjonen ikke kan lese. Oppdater SkoleCAS for å åpne den ({reason})"
-        ),
+        newer if newer.minor_is_newer() => {
+            msg!("file.newerContent", format = newer.to_string(), reason = reason)
+        }
         _ => reason,
     })
 }
 // --- /filer ---
 
-fn read_content(document: &Document) -> Result<Construction, String> {
+fn read_content(document: &Document) -> Result<Construction, Message> {
     let records = document.objects.iter().map(record).collect::<Result<Vec<_>, _>>()?;
     let rows = document
         .cas_rows
@@ -381,7 +380,7 @@ fn read_content(document: &Document) -> Result<Construction, String> {
         .collect();
     let settings = DocSettings::of(document);
     let degrees = document.settings.angle_unit == AngleUnit::Degrees;
-    let mut c = Construction::import_with(&records, rows, degrees).map_err(|e| e.to_string())?;
+    let mut c = Construction::import_with(&records, rows, degrees).map_err(Reason::reason)?;
     settings.configure(&mut c);
     // --- probability ---
     if let Some(state) = &document.probability {
@@ -422,7 +421,7 @@ mod tests {
         let one = || Expr::Number(Number::from(1));
         let deep = (0..1600).fold(one(), |sum, _| Expr::binary(BinaryOp::Add, sum, one()));
         session.construction.add_named("a", Definition::Expression(deep)).unwrap();
-        let error = session.save_to(path.clone()).unwrap_err();
+        let error = session.save_to(path.clone()).unwrap_err().to_string();
         assert!(error.contains("ikke lagret") && error.contains("«a»"), "{error}");
         assert_eq!(fs::read(&path).unwrap(), before);
         // Sikkerhetskopien skrives likevel, så innholdet finnes på disk.

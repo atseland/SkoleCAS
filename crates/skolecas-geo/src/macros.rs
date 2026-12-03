@@ -7,6 +7,8 @@
 //! skjulte hjelpeobjekter. Begge veiene gir vanlige objekter: de lagres, angres og tegnes som alle
 //! andre, og avhenger ikke av at verktøyet finnes senere.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -128,7 +130,7 @@ pub struct CustomTool {
     pub steps: Vec<ToolStep>,
 }
 
-const BROKEN: GeoError = GeoError::InvalidDefinition("verktøyet kan ikke leses");
+const BROKEN: GeoError = GeoError::InvalidDefinition(msg!("tool.unreadable"));
 
 impl CustomTool {
     pub fn outputs(&self) -> impl Iterator<Item = &ToolStep> {
@@ -222,7 +224,7 @@ fn nodes(expr: &Expr) -> usize {
     1 + expr.children().into_iter().map(nodes).sum::<usize>()
 }
 
-const UNWRITABLE: GeoError = GeoError::InvalidDefinition("mellomleddet kan ikke skrives inn");
+const UNWRITABLE: GeoError = GeoError::InvalidDefinition(msg!("tool.unwritableStep"));
 
 /// Sett inn `map` for plassholderne, alle samtidig: det som settes inn, byttes ikke igjen.
 fn substitute(
@@ -386,20 +388,20 @@ impl Construction {
         inputs: &[ObjectId],
         outputs: &[ObjectId],
     ) -> Result<CustomTool, GeoError> {
-        let fail = |m: &'static str| Err(GeoError::InvalidDefinition(m));
+        let fail = |m: Message| Err(GeoError::InvalidDefinition(m));
         let chosen: BTreeSet<ObjectId> = inputs.iter().copied().collect();
         let wanted: BTreeSet<ObjectId> = outputs.iter().copied().collect();
         if inputs.is_empty() || outputs.is_empty() {
-            return fail("verktøyet må ha både inndata og utdata");
+            return fail(msg!("tool.needsBoth"));
         }
         if chosen.len() != inputs.len() || inputs.len() > MAX_INPUTS || !chosen.is_disjoint(&wanted)
         {
-            return fail("et objekt kan bare velges én gang, som inndata eller utdata");
+            return fail(msg!("tool.chosenOnce"));
         }
         for id in chosen.iter().chain(&wanted) {
             let object = self.state.get(*id)?;
             if in_space(object.kind) {
-                return fail("egne verktøy virker bare på objekter i planet");
+                return fail(msg!("tool.planeOnly"));
             }
         }
         // Alt mellom utdataene og inndataene.
@@ -421,7 +423,7 @@ impl Construction {
                 needed.insert(id);
                 let object = self.state.get(id)?;
                 if crate::sheet::cell_name(&object.name).is_some() {
-                    return fail("regnearkceller må velges som inndata");
+                    return fail(msg!("tool.cellsAreInputs"));
                 }
                 if object.parents().is_empty() && object.kind == ObjectKind::Point {
                     return Err(GeoError::ToolInput(object.name.clone()));
@@ -429,14 +431,14 @@ impl Construction {
                 stack.extend(object.parents());
             }
             if !reaches {
-                return fail("alle utdata må bygge på minst én av inndataene");
+                return fail(msg!("tool.outputsUseInput"));
             }
         }
         if used.len() != chosen.len() {
-            return fail("alle inndata må brukes av utdataene");
+            return fail(msg!("tool.inputsUsed"));
         }
         if needed.len() > MAX_STEPS {
-            return fail("konstruksjonen er for stor for ett verktøy");
+            return fail(msg!("tool.tooLarge"));
         }
         let input = |id: &ObjectId| {
             let o = self.state.get(*id)?;
@@ -480,7 +482,7 @@ impl Construction {
                 || format!("{:?}", self.value(old)) == format!("{:?}", scratch.value(*new))
         });
         if !same {
-            return fail("verktøyet gir ikke det samme som konstruksjonen");
+            return fail(msg!("tool.different"));
         }
         Ok(tool)
     }
@@ -495,7 +497,7 @@ impl Construction {
     ) -> Result<Vec<ObjectId>, GeoError> {
         tool.validate()?;
         if args.len() != tool.inputs.len() {
-            return Err(GeoError::InvalidDefinition("feil antall argumenter til verktøyet"));
+            return Err(GeoError::InvalidDefinition(msg!("tool.arity")));
         }
         let mut map = BTreeMap::new();
         for (i, (input, id)) in tool.inputs.iter().zip(args).enumerate() {

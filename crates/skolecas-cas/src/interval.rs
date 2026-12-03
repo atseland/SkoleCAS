@@ -5,6 +5,7 @@
 //! uttrykket slutter å være definert. Kan et endepunkt eller et fortegn ikke avgjøres sikkert,
 //! gis det en feilmelding.
 
+use skolecas_expr::msg;
 use std::cmp::Ordering;
 
 use skolecas_expr::{BinaryOp, BindVar, EmptyEnv, Expr, RelOp, eval_f64};
@@ -35,7 +36,7 @@ fn bound(e: &Expr, var: &str) -> Result<Node> {
         || n.any(&|x| matches!(x, Node::Const(Cn::I | Cn::Inf)))
         || numeric::value(&n).is_none()
     {
-        return invalid("Grensene i intervallet må være endelige tall.");
+        return invalid(msg!("cas.finiteBounds"));
     }
     Ok(n)
 }
@@ -51,7 +52,7 @@ fn compare(v: &Node, b: &Node) -> Result<Ordering> {
         Some(x) if x.abs() > 1e-9 * size => {
             Ok(if x > 0.0 { Ordering::Greater } else { Ordering::Less })
         }
-        _ => unsupported("Kan ikke avgjøre om en løsning ligger på kanten av intervallet."),
+        _ => unsupported(msg!("cas.endpointUnknown")),
     }
 }
 
@@ -59,7 +60,7 @@ impl Range {
     fn new(low: &Expr, high: &Expr, closed: (bool, bool), var: &str) -> Result<Range> {
         let (low, high) = (bound(low, var)?, bound(high, var)?);
         if compare(&low, &high)? != Ordering::Less {
-            return invalid("Ugyldig intervall.");
+            return invalid(msg!("cas.invalidInterval"));
         }
         Ok(Range { low, high, low_closed: closed.0, high_closed: closed.1 })
     }
@@ -106,7 +107,7 @@ fn members(root: &Root, range: &Range) -> Result<Vec<Found>> {
     let line =
         node::add(vec![offset.clone(), node::mul(vec![period.clone(), node::sym(parameter)])]);
     if period.has_symbols() || !simplify::is_zero(&node::sub(root.value.clone(), line)) {
-        return unsupported("Løsningsfamilien kan ikke telles opp over intervallet.");
+        return unsupported(msg!("cas.familyNotCountable"));
     }
     let (Some(o), Some(p), Some(a), Some(b)) = (
         numeric::value(&offset),
@@ -123,7 +124,7 @@ fn members(root: &Root, range: &Range) -> Result<Vec<Found>> {
     let (first, last) = (x.min(y).floor() - 1.0, x.max(y).ceil() + 1.0);
     let span = last - first;
     if !span.is_finite() || span > MAX_POINTS as f64 || first.abs().max(last.abs()) > 1e12 {
-        return unsupported("Intervallet inneholder for mange løsninger.");
+        return unsupported(msg!("cas.manySolutionsInInterval"));
     }
     let mut out = Vec::new();
     for k in first as i64..=last as i64 {
@@ -146,7 +147,7 @@ fn same(a: &Found, b: &Found) -> Result<bool> {
     if a.node == b.node || simplify::is_zero(&node::sub(a.node.clone(), b.node.clone())) {
         return Ok(true);
     }
-    unsupported("To løsninger ligger så tett at de ikke kan skilles sikkert.")
+    unsupported(msg!("cas.solutionsTooClose"))
 }
 
 fn solution(var: &str, f: &Found) -> Result<Solution> {
@@ -169,7 +170,7 @@ fn zeros_in(equation: &Expr, var: &str, range: &Range) -> Result<Option<(Vec<Fou
     for r in &roots.list {
         list.extend(members(r, range)?);
         if list.len() as i64 > MAX_POINTS {
-            return unsupported("Intervallet inneholder for mange løsninger.");
+            return unsupported(msg!("cas.manySolutionsInInterval"));
         }
     }
     Ok(Some((list, approximate)))
@@ -177,7 +178,7 @@ fn zeros_in(equation: &Expr, var: &str, range: &Range) -> Result<Option<(Vec<Fou
 
 fn equation_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>> {
     let Some((mut list, approximate)) = zeros_in(expr, var, range)? else {
-        return unsupported("Likningen gjelder for alle x der uttrykkene er definert.");
+        return unsupported(msg!("cas.identity"));
     };
     list.sort_by(|a, b| a.value.total_cmp(&b.value));
     let mut kept: Vec<Found> = Vec::new();
@@ -236,7 +237,7 @@ fn tree(e: &Expr, out: &mut Vec<Relation>) -> Result<Tree> {
             }
             Ok(acc)
         }
-        _ => unsupported("Bare ulikheter kan kombineres på et intervall."),
+        _ => unsupported(msg!("cas.onlyInequalities")),
     }
 }
 
@@ -288,7 +289,7 @@ fn between(t: &Tree, relations: &[Relation], var: &str, a: f64, b: f64) -> Resul
         for (i, r) in relations.iter().enumerate() {
             let at = sides(r, var, x);
             if *defined[i].get_or_insert(at.is_some()) != at.is_some() {
-                return unsupported("Kan ikke bestemme hvor uttrykkene er definert i intervallet.");
+                return unsupported(msg!("cas.intervalDomainUnknown"));
             }
             leaves.push(match at {
                 None => false,
@@ -317,7 +318,7 @@ fn between(t: &Tree, relations: &[Relation], var: &str, a: f64, b: f64) -> Resul
 }
 
 fn unsure<T>() -> Result<T> {
-    unsupported("Kan ikke stille opp et sikkert fortegnsskjema for ulikheten.")
+    unsupported(msg!("cas.noSignChart"))
 }
 
 struct Point {
@@ -335,14 +336,14 @@ fn add_point(points: &mut Vec<Point>, f: Found, equal: Option<usize>) -> Result<
     }
     points.push(Point { at: f, equal: equal.into_iter().collect() });
     if points.len() as i64 > MAX_POINTS {
-        return unsupported("Ulikheten har for mange løsningsintervaller.");
+        return unsupported(msg!("cas.manyIntervals"));
     }
     Ok(())
 }
 
 fn inequality_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>> {
     if has_jumps(expr) {
-        return unsupported("Ulikheter med sprangfunksjoner støttes ikke på intervall.");
+        return unsupported(msg!("cas.stepInequality"));
     }
     if solve::has_unreal_constant(expr) {
         return Err(CasError::Undefined);
@@ -358,9 +359,7 @@ fn inequality_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>>
             None => r.identical = true,
             Some((list, approximate)) => {
                 if approximate {
-                    return unsupported(
-                        "Ulikheten krever eksakte nullpunkter, og de ble ikke funnet.",
-                    );
+                    return unsupported(msg!("cas.needExactRoots"));
                 }
                 for f in list {
                     add_point(&mut points, f, Some(i))?;
@@ -375,11 +374,11 @@ fn inequality_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>>
             }
             let roots = solve::zeros(&solve::prepare(g, var), var, Domain::Real, 0)?;
             if roots.all {
-                return unsupported("Definisjonsmengden til ulikheten kan ikke bestemmes.");
+                return unsupported(msg!("cas.inequalityDomainUnknown"));
             }
             for root in &roots.list {
                 if !root.exact {
-                    return unsupported("Definisjonsmengden til ulikheten kan ikke bestemmes.");
+                    return unsupported(msg!("cas.inequalityDomainUnknown"));
                 }
                 for f in members(root, range)? {
                     add_point(&mut points, f, None)?;
@@ -408,7 +407,7 @@ fn inequality_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>>
                         compare_values(r.op, a - b)
                     }
                     Some(_) => {
-                        return unsupported("Kan ikke avgjøre ulikheten i et delepunkt.");
+                        return unsupported(msg!("cas.dividingPoint"));
                     }
                 }
             });
@@ -466,13 +465,13 @@ pub(crate) fn solve(
             expr = items[0].clone();
         }
         if expr.free_symbols().iter().any(|s| s != var) {
-            return unsupported("Sett inn tall for parameterne før du løser på et intervall.");
+            return unsupported(msg!("cas.numbersForParameters"));
         }
         if crate::is_inequality(&expr) {
             return inequality_on(&expr, var, &range);
         }
         if matches!(expr, Expr::List(_) | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }) {
-            return unsupported("Bare én likning eller ulikheter kan løses på et intervall.");
+            return unsupported(msg!("cas.oneOnInterval"));
         }
         equation_on(&expr, var, &range)
     })
