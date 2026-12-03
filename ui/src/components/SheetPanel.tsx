@@ -630,7 +630,7 @@ export default function SheetPanel() {
     });
   });
 
-  // Ved dokumentbytte forsvinner det halvskrevne.
+  // Menyen gjaldt innholdet slik det var.
   createEffect(on(revision, () => setMenu(undefined), { defer: true }));
 
   const activeName = () => cellName(selection().active);

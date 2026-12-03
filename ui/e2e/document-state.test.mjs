@@ -15,6 +15,8 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.page.unrouteAll({ behavior: "wait" });
     await t.idle();
     assert.deepEqual(t.errors, [], "feil i konsollen");
+    const alerts = await t.page.locator(".toasts [role=alert]").allTextContents();
+    assert.deepEqual(alerts, [], "uventet feilmelding");
   });
 
   const input = () => t.page.getByRole("combobox", { name: "Inntasting" });
@@ -450,5 +452,6 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await failing("sheet_paste_clip", "innlimingen sviktet");
     await clipboard("paste", "1");
     await t.page.getByRole("alert").getByText("innlimingen sviktet").waitFor();
+    await t.press(t.page.locator(".toasts [role=alert]").getByRole("button", { name: "Lukk" }));
   });
 });

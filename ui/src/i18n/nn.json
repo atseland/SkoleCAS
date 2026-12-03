@@ -864,7 +864,7 @@
   "flow.deletedOne": "Sletta {name} og 1 objekt som bygde på det: {others}",
   "flow.deletedMany": "Sletta {name} og {count} objekt som bygde på det: {others}",
   "flow.redefined": "{name} vart endra.",
-  "flow.noGraph": "Funksjonen har ingen verdiar, så det er ingen graf å teikne.",
+  "flow.noGraph": "Fann ingen verdiar for funksjonen, så det er ingen graf å vise.",
   "flow.regressionNeedsTwo": "Merk to kolonnar for å bruke regresjonsanalyse.",
   "flow.mixedColumns": "«Éin variabel» for heile merkinga slår saman kolonnane til eitt datasett.",
   "flow.casOnlyRow": "{name} finst berre i CAS. «Vis i grafikk» legg han òg i algebrafeltet.",

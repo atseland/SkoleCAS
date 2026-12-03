@@ -142,6 +142,24 @@ fn starting_an_exam_empties_the_sheet_clipboard() {
     assert_eq!(inputs(&host, "A1"), "2", "bare teksten, ikke formelen fra før eksamen");
 }
 
+#[test]
+fn the_flow_commands_are_ordinary_work_during_an_exam() {
+    let dir = TempDir::new();
+    let mut host = Host::new(Some(dir.0.clone()));
+    host.start_exam(false, 0).unwrap();
+    set(&mut host, "A1", "1");
+    let text = copy(&mut host, "A1", false);
+    paste(&mut host, "B1", &text);
+    assert_eq!(run(&mut host, "stats_columns", json!({ "range": "A1:B1" })), json!([0, 1]));
+    let a = input(&mut host, "A = (1, 1)");
+    let step = json!({ "id": a, "delta": [1.0, 0.0, 0.0], "unitsPerPx": 0.01 });
+    assert_eq!(run(&mut host, "nudge_point", step), json!(true));
+    let report = run(&mut host, "delete_reporting", json!({ "id": a }));
+    let undo = json!({ "revision": report["revision"] });
+    assert_eq!(run(&mut host, "undo_at", undo), json!(true));
+    assert_eq!(host.session.object(a).unwrap().text, "A = (2, 1)");
+}
+
 // ---- Dokumentets nummer og innhold (FE-2) ------------------------------------------------------
 
 #[test]

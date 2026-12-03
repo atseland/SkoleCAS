@@ -864,7 +864,7 @@
   "flow.deletedOne": "Slettet {name} og 1 objekt som bygde på det: {others}",
   "flow.deletedMany": "Slettet {name} og {count} objekter som bygde på det: {others}",
   "flow.redefined": "{name} ble endret.",
-  "flow.noGraph": "Funksjonen har ingen verdier, så det er ingen graf å tegne.",
+  "flow.noGraph": "Fant ingen verdier for funksjonen, så det er ingen graf å vise.",
   "flow.regressionNeedsTwo": "Merk to kolonner for å bruke regresjonsanalyse.",
   "flow.mixedColumns": "«Én variabel» for hele merkingen slår sammen kolonnene til ett datasett.",
   "flow.casOnlyRow": "{name} finnes bare i CAS. «Vis i grafikk» legger den også i algebrafeltet.",

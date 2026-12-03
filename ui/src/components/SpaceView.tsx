@@ -1,6 +1,6 @@
 // 3D-visningen: kamera, pekere, tastatur og verktøy. Innholdet regnes ut av motoren og tegnes av
 // `space/renderer.ts`.
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
 import { reducedMotion, type A11yObject } from "../a11y";
 import type { Vec2, Viewport } from "../api";
 import { flowApi } from "../flow";
@@ -190,11 +190,10 @@ export default function SpaceView() {
     const current = content();
     colors();
     if (!ready() || !view || !current) return;
-    // Temaet slår gjennom i CSS før fargene leses.
-    queueMicrotask(() => {
-      if (!view) return;
-      view.setContent(current.scene, color);
-      buildOverlay(view.labels, view.points);
+    const space = view;
+    untrack(() => {
+      space.setContent(current.scene, color);
+      buildOverlay(space.labels, space.points);
       redraw();
     });
   });
