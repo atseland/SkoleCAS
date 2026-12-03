@@ -2910,7 +2910,9 @@ name = "skolecas-sheet"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "skolecas-expr",
+ "skolecas-num",
  "thiserror 2.0.21",
 ]
 
