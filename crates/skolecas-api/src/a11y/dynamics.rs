@@ -1,9 +1,34 @@
 //! Beskrivelser av geometriske steder.
 
-use skolecas_geo::{Construction, Definition, GeoObject, Point2};
+use skolecas_geo::{ArcValue, Construction, Definition, GeoObject, Point2};
 
 use super::short;
 use super::speech::Lang;
+
+/// «Sektoren sektor1 med sentrum (0, 0) og radius 2, fra 0 til 90 grader, areal 3,14».
+pub(super) fn arc(head: &str, arc: &ArcValue, lang: Lang) -> String {
+    let t = |nb, nn, en| lang.pick(nb, nn, en);
+    let degrees = |radians: f64| short(radians.to_degrees(), lang);
+    let (size, value) = if arc.sector {
+        (t("areal", "areal", "area"), arc.area())
+    } else {
+        (t("lengde", "lengd", "length"), arc.length())
+    };
+    format!(
+        "{head} {} ({}, {}) {} radius {}, {} {} {} {} {}, {size} {}",
+        t("med sentrum", "med sentrum", "with centre"),
+        short(arc.center.x, lang),
+        short(arc.center.y, lang),
+        t("og", "og", "and"),
+        short(arc.radius, lang),
+        t("fra", "frå", "from"),
+        degrees(arc.start.rem_euclid(std::f64::consts::TAU)),
+        t("grader og", "grader og", "degrees and"),
+        degrees(arc.sweep),
+        t("grader rundt", "grader rundt", "degrees round"),
+        short(value, lang)
+    )
+}
 
 /// Det objektet gjør utover verdien.
 pub(super) fn suffix(o: &GeoObject, lang: Lang) -> String {

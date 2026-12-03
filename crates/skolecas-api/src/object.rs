@@ -43,6 +43,9 @@ pub(crate) fn kind(object: &GeoObject) -> ObjectKind {
         Kind::Conic => ObjectKind::Conic,
         // --- locus ---
         Kind::Locus => ObjectKind::Locus,
+        // --- dynamics ---
+        Kind::Arc => ObjectKind::Arc,
+        Kind::Sector => ObjectKind::Sector,
     }
 }
 
@@ -97,6 +100,8 @@ fn value_of(value: &GeoValue) -> Option<Value> {
     Some(match value {
         GeoValue::Number(n) => Value::Number(*n),
         GeoValue::Point(p) => point(*p),
+        // --- dynamics --- buer vises med lengden, sektorer med arealet.
+        GeoValue::Arc(a) => Value::Number(if a.sector { a.area() } else { a.length() }),
         // --- lists --- en liste med andre objekter har ingen verdilinje.
         GeoValue::List(items) => Value::List(items.iter().map(value_of).collect::<Option<_>>()?),
         GeoValue::Segment { start, end } => Value::Number(start.distance(*end)),

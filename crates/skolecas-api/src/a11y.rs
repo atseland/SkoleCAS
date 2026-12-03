@@ -88,6 +88,9 @@ fn noun(kind: Kind, slider: bool, lang: Lang) -> &'static str {
         Kind::Conic => t("Kjeglesnittet", "Kjeglesnittet", "Conic"),
         // --- locus ---
         Kind::Locus => t("Det geometriske stedet", "Den geometriske staden", "Locus"),
+        // --- dynamics ---
+        Kind::Arc => t("Sirkelbuen", "Sirkelbogen", "Arc"),
+        Kind::Sector => t("Sektoren", "Sektoren", "Sector"),
     }
 }
 
@@ -313,7 +316,7 @@ fn describe_value(
             };
             format!("{head}: {spoken}")
         }
-        GeoValue::Text(text) => format!("{head}: {text}"),
+        GeoValue::Text(text) => format!("{head}: {}", crate::templates::render(c, text)),
         GeoValue::Implicit | GeoValue::Curve { .. } => {
             format!("{head}: {}", definition(c, o, lang))
         }
@@ -321,6 +324,8 @@ fn describe_value(
         GeoValue::Conic(shape) => conic::describe(c, o, shape, lang),
         // --- locus ---
         GeoValue::Locus(lines) => dynamics::locus(c, o, &head, lines, lang),
+        // --- dynamics ---
+        GeoValue::Arc(arc) => dynamics::arc(&head, arc, lang),
         GeoValue::Space(value) => match value {
             SpaceValue::Point(p) => format!("{head} {at} {}", point3(*p, lang)),
             SpaceValue::Sphere(s) => format!(
@@ -351,6 +356,8 @@ fn anchor(c: &Construction, o: &GeoObject, vp: (f64, f64, f64, f64)) -> Point2 {
         GeoValue::Circle { center, radius } => Point2::new(center.x + radius, center.y),
         // --- conic ---
         GeoValue::Conic(conic) => conic.point_at(0.0).unwrap_or(middle),
+        // --- dynamics ---
+        GeoValue::Arc(arc) => arc.at(0.5),
         // --- locus ---
         GeoValue::Locus(lines) => {
             lines.first().and_then(|l| l.get(l.len() / 2)).copied().unwrap_or(middle)

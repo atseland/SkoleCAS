@@ -14,6 +14,7 @@ mod calculator;
 // --- dynamics ---
 mod dynamics;
 mod protocol;
+mod templates;
 mod trace;
 pub use protocol::{Format as ProtocolFormat, Protocol, ProtocolStep};
 pub use trace::TraceInfo;

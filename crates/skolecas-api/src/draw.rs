@@ -230,6 +230,19 @@ impl<'a> Painter<'a> {
                 self.push(FILL, layer, DrawItem::Polygon { points, style, object: id });
                 anchor = anchor.map(|_| at(start + sweep / 2.0, radius * 1.5));
             }
+            // --- dynamics ---
+            Shape::Arc { arc } => {
+                let radius = arc.radius / self.ux.min(self.uy);
+                // Omtrent en strek per fire piksler langs buen.
+                let steps = (arc.sweep * radius / 4.0).clamp(8.0, 720.0) as u32;
+                let along = (0..=steps).map(|i| xy(arc.at(f64::from(i) / f64::from(steps))));
+                if arc.sector {
+                    let points: Vec<_> = std::iter::once(xy(arc.center)).chain(along).collect();
+                    self.push(FILL, layer, DrawItem::Polygon { points, style, object: id });
+                } else {
+                    self.polyline(CURVE, layer, along.collect(), style, id);
+                }
+            }
             // --- locus ---
             Shape::Path { lines } => {
                 for line in lines {
@@ -343,7 +356,9 @@ impl Painter<'_> {
     }
 
     fn text_box(&mut self, c: &Construction, object: &GeoObject) {
-        let Some(placed) = c.text_placement(object.id) else { return };
+        let Some(mut placed) = c.text_placement(object.id) else { return };
+        // --- dynamics --- verdiene i teksten.
+        placed.text = crate::templates::render(c, &placed.text);
         let mut style = Style { point_size: TEXT_PX, ..self.style(&object.style) };
         dynamic(c, object, &mut style);
         let plain = if placed.latex { svg::latex_plain(&placed.text) } else { placed.text.clone() };

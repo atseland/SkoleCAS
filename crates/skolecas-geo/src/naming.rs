@@ -43,6 +43,9 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Curve3 => return numbered("romkurve", taken),
         // --- locus ---
         ObjectKind::Locus => return numbered("sted", taken),
+        // --- dynamics ---
+        ObjectKind::Arc => (LOWER, 'c'),
+        ObjectKind::Sector => return numbered("sektor", taken),
     };
     let pool: Vec<char> = letters.chars().skip_while(|c| *c != from).collect();
     (0usize..)
@@ -140,6 +143,9 @@ mod tests {
             ObjectKind::Conic,
             // --- locus ---
             ObjectKind::Locus,
+            // --- dynamics ---
+            ObjectKind::Arc,
+            ObjectKind::Sector,
         ] {
             let mut used: Vec<String> = Vec::new();
             for _ in 0..60 {

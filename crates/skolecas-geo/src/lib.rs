@@ -57,6 +57,10 @@ mod names;
 mod naming;
 mod primitives;
 mod record;
+// --- dynamics ---
+mod shapes;
+mod text;
+// --- /dynamics ---
 // --- sheet ---
 mod sheet;
 // --- 3d ---
@@ -74,6 +78,8 @@ use serde::{Deserialize, Serialize};
 
 // --- dynamics ---
 pub use actions::{ColorRule, parse_color};
+pub use shapes::{ArcValue, ShapeDef};
+pub use text::TextPiece;
 // --- conic ---
 pub use conic::{Conic, ConicDef, ConicShape, ConicType, polar, tangent};
 // --- /conic ---

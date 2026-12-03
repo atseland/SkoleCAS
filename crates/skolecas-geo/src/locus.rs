@@ -211,7 +211,9 @@ fn carrier_domain(carrier: &GeoValue) -> Option<Domain> {
     Some(match carrier {
         GeoValue::Circle { .. } => turn,
         GeoValue::Polygon(_) => Domain::Range { from: 0.0, to: 1.0 },
-        GeoValue::Segment { .. } | GeoValue::Vector { .. } => Domain::Range { from: 0.0, to: 1.0 },
+        GeoValue::Segment { .. } | GeoValue::Vector { .. } | GeoValue::Arc(_) => {
+            Domain::Range { from: 0.0, to: 1.0 }
+        }
         GeoValue::Line(l) => Domain::Unbounded { reach: reach(l.dir.norm()) },
         GeoValue::Ray { dir, .. } => Domain::Positive { reach: reach(dir.norm()) },
         GeoValue::Conic(c) => match c.shape {

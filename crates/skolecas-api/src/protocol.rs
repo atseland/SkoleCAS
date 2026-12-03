@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use skolecas_geo::{ConicDef, Definition, GeoObject, ObjectId, ObjectKind as Kind};
+use skolecas_geo::{ConicDef, Definition, GeoObject, ObjectId, ObjectKind as Kind, ShapeDef};
 
 use crate::{ObjectDto, ObjectKind, Session, ValueDto};
 
@@ -92,11 +92,29 @@ fn icon(object: &GeoObject) -> &'static str {
         D::Area { .. } => "area",
         D::Slope { .. } => "slope",
         D::Locus { .. } => "locus",
+        D::Shape(shape) => shape_icon(shape),
         D::Conic(ConicDef::Parabola { .. }) => "parabola",
         D::Conic(ConicDef::FivePoints { .. }) => "conic5",
         D::Conic(ConicDef::HyperbolaPoint { .. } | ConicDef::HyperbolaRadius { .. }) => "hyperbola",
         D::Conic(_) => "ellipse",
         D::Expression(_) | D::Inline(_) => by_kind(object),
+    }
+}
+
+fn shape_icon(shape: &ShapeDef) -> &'static str {
+    use ShapeDef as S;
+    match shape {
+        S::Centroid { .. } | S::CentroidPolygon { .. } => "centroid",
+        S::Median { .. } => "median",
+        S::Circumcenter { .. } => "circumcenter",
+        S::Incenter { .. } => "incenter",
+        S::Incircle { .. } => "incircle",
+        S::Arc { .. } => "arc",
+        S::ArcThrough { .. } => "arc3",
+        S::Sector { .. } => "sector",
+        S::SectorThrough { .. } => "sector3",
+        S::Semicircle { .. } => "semicircle",
+        S::Compass { .. } | S::CompassSegment { .. } => "compass",
     }
 }
 
@@ -116,6 +134,9 @@ fn by_kind(object: &GeoObject) -> &'static str {
         Kind::Angle => "angle",
         Kind::Conic => "ellipse",
         Kind::Locus => "locus",
+        Kind::Arc => "arc",
+        Kind::Sector => "sector",
+        Kind::Text => "text",
         Kind::Plane => "plane",
         Kind::Sphere => "sphere",
         Kind::Solid => "prism",

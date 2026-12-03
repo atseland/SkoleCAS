@@ -54,6 +54,11 @@ pub enum Shape {
     Path {
         lines: Vec<Vec<Point2>>,
     },
+    // --- dynamics ---
+    /// Sirkelbue eller sektor.
+    Arc {
+        arc: crate::ArcValue,
+    },
 }
 
 /// Etikett med ankerpunkt i verdenskoordinater; tegneren legger på avstand i piksler.
@@ -105,6 +110,8 @@ fn shape(value: &GeoValue) -> Option<(Shape, Point2)> {
             let arc = a.arc?;
             (Shape::Angle { vertex: arc.vertex, start: arc.start, sweep: a.radians }, arc.vertex)
         }
+        // --- dynamics ---
+        GeoValue::Arc(a) => (Shape::Arc { arc: *a }, a.at(0.5)),
         // --- locus ---
         GeoValue::Locus(lines) => {
             let longest = lines.iter().max_by_key(|l| l.len())?;
@@ -133,6 +140,9 @@ fn depth(shape: &Shape) -> u8 {
         Shape::Conic { .. } => 2,
         // --- locus ---
         Shape::Path { .. } => 2,
+        // --- dynamics ---
+        Shape::Arc { arc } if arc.sector => 0,
+        Shape::Arc { .. } => 2,
         Shape::Segment { .. } | Shape::Vector { .. } => 3,
         Shape::Point { .. } => 4,
     }

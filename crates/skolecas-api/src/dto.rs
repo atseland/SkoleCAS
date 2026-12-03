@@ -138,6 +138,9 @@ pub enum ObjectKind {
     Conic,
     // --- locus ---
     Locus,
+    // --- dynamics ---
+    Arc,
+    Sector,
 }
 
 /// En utregnet verdi, klar til visning.

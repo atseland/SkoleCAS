@@ -81,7 +81,7 @@ specs! {
     LineBisector ["Halveringslinje", "AngleBisector"] (Object, Object, Index);
     CircleCenterPoint ["Sirkel", "Circle"] (Object, Object);
     CircleCenterRadius ["Sirkel", "Circle"] (Object, Expr);
-    CircleThreePoints ["Sirkel", "Circle"] (Object, Object, Object);
+    CircleThreePoints ["Sirkel", "Circle", "OmskrevetSirkel", "Circumcircle"] (Object, Object, Object);
     Polygon ["Mangekant", "Polygon"] (Objects);
     RegularPolygon ["RegulærMangekant", "RegularPolygon"] (Object, Object, Count);
     PolygonVertex ["Hjørne", "Vertex"] (Object, Index);
@@ -113,6 +113,20 @@ specs! {
     ConicPolar ["Polarlinje", "Polar"] (Object, Object);
     // --- locus ---
     Locus ["GeometriskSted", "Locus"] (Object, Object);
+    // --- dynamics ---
+    Centroid ["Tyngdepunkt", "Centroid"] (Object, Object, Object);
+    CentroidPolygon ["Tyngdepunkt", "Centroid"] (Object);
+    TriangleMedian ["Medianlinje", "TriangleMedian", "Median"] (Object, Object, Object);
+    Circumcenter ["Omsenter", "Circumcenter"] (Object, Object, Object);
+    Incenter ["Innsenter", "Incenter"] (Object, Object, Object);
+    Incircle ["InnskrevetSirkel", "Incircle"] (Object, Object, Object);
+    Arc ["Sirkelbue", "CircularArc"] (Object, Object, Object);
+    Sector ["Sektor", "CircularSector"] (Object, Object, Object);
+    ArcThrough ["BueGjennom", "CircumcircularArc"] (Object, Object, Object);
+    SectorThrough ["SektorGjennom", "CircumcircularSector"] (Object, Object, Object);
+    Semicircle ["Halvsirkel", "Semicircle"] (Object, Object);
+    CompassSegment ["Passer", "Compass"] (Object, Object);
+    Compass ["Passer", "Compass"] (Object, Object, Object);
 }
 
 impl Spec {
@@ -136,6 +150,25 @@ impl Spec {
         self.params.last() == Some(&P::Index) && count + 1 == self.params.len()
     }
 }
+
+// --- dynamics ---
+/// Variantnavnene i [`crate::ShapeDef`].
+const SHAPE_TAGS: [&str; 13] = [
+    "Centroid",
+    "CentroidPolygon",
+    "TriangleMedian",
+    "Circumcenter",
+    "Incenter",
+    "Incircle",
+    "Arc",
+    "Sector",
+    "ArcThrough",
+    "SectorThrough",
+    "Semicircle",
+    "Compass",
+    "CompassSegment",
+];
+// --- /dynamics ---
 
 /// Skal verktøydefinisjonen `tag` ha et objekt på plass nr. `i`?
 pub(crate) fn object_slot(tag: &str, i: usize) -> bool {
@@ -221,6 +254,8 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
         D::Conic(def) => conic::parts(def),
         // --- locus ---
         D::Locus { point, driver } => ("Locus", vec![O(*point), O(*driver)]),
+        // --- dynamics ---
+        D::Shape(def) => (def.tag(), def.object_parents().into_iter().map(O).collect()),
         // --- inline --- argumentene står slik de ble skrevet.
         D::Inline(def) => (
             SPECS.iter().find(|s| s.tag == def.tool()).map_or("", |s| s.tag),
@@ -292,6 +327,10 @@ fn assemble(tag: &str, parts: Vec<Part>) -> Option<Definition> {
         EXPRESSION => D::Expression(e()?),
         // --- locus ---
         "Locus" => D::Locus { point: o(0)?, driver: o(1)? },
+        // --- dynamics ---
+        shape if SHAPE_TAGS.contains(&shape) => {
+            D::Shape(crate::ShapeDef::assemble(shape, &objects)?)
+        }
         // --- conic ---
         other => D::Conic(conic::assemble(other, &objects, index(), e())?),
     })
@@ -596,6 +635,12 @@ fn expected(name: &str) -> &'static str {
         "ConicPolar" => "et punkt og et kjeglesnitt",
         // --- locus ---
         "Locus" => "et avhengig punkt og punktet eller glideren som flyttes",
+        // --- dynamics ---
+        "CircleThreePoints" | "Centroid" | "TriangleMedian" | "Circumcenter" | "Incenter"
+        | "Incircle" | "ArcThrough" | "SectorThrough" => "tre punkter",
+        "Arc" | "Sector" => "sentrum, startpunkt og et punkt i retningen buen ender",
+        "Semicircle" => "to punkter",
+        "CompassSegment" => "et linjestykke og et sentrum, eller to punkter og et sentrum",
         _ => "et kjeglesnitt",
     }
 }
@@ -603,6 +648,8 @@ fn expected(name: &str) -> &'static str {
 /// Tolkes kallet av konstruksjonen her, og ikke av rommet eller fordelingene?
 pub(crate) fn takes(state: &State, name: &str, args: &[Expr]) -> bool {
     is_command(name)
+        // --- dynamics ---
+        && !crate::shapes::declines(state, name, args)
         // --- probability ---
         && !distributions::claims(state, name, args)
         // --- lists ---

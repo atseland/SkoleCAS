@@ -109,7 +109,10 @@ export type ObjectKind =
   // --- conic ---
   | "conic"
   // --- locus ---
-  | "locus";
+  | "locus"
+  // --- dynamics ---
+  | "arc"
+  | "sector";
 
 export interface Value {
   text: string;

@@ -148,6 +148,19 @@ pub(crate) fn tool_named(id: &str) -> Option<Tool> {
         "conic5" => Tool::ConicFivePoints,
         // --- locus ---
         "locus" => Tool::Locus,
+        // --- dynamics ---
+        "median" => Tool::Median,
+        "centroid" => Tool::Centroid,
+        "circumcenter" => Tool::Circumcenter,
+        "incenter" => Tool::Incenter,
+        "incircle" => Tool::Incircle,
+        "arc" => Tool::Arc,
+        "arc3" => Tool::ArcThrough,
+        "sector" => Tool::Sector,
+        "sector3" => Tool::SectorThrough,
+        "semicircle" => Tool::Semicircle,
+        "compass" => Tool::Compass,
+        "text" => Tool::Text,
         _ => return None,
     })
 }
@@ -613,7 +626,12 @@ impl Session {
             return result;
         }
         self.end_gesture();
-        let outcome = match (&mut self.tool, self.construction.parse(text)) {
+        // --- dynamics --- tekstverktøyet tar teksten slik den er skrevet.
+        let parsed = match &self.tool {
+            Some(tool) if tool.tool() == Tool::Text => Ok(Expr::Text(text.to_owned())),
+            _ => self.construction.parse(text),
+        };
+        let outcome = match (&mut self.tool, parsed) {
             (Some(tool), Ok(expr)) => tool.provide_value(&mut self.construction, expr),
             (None, _) => Err(GeoError::NoPendingValue),
             (_, Err(e)) => Err(GeoError::InvalidExpression(e.message)),

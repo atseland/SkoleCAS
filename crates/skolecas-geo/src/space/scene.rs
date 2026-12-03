@@ -159,6 +159,12 @@ impl Painter<'_> {
                 self.polygon(&points, style, n);
             }
             Shape::Angle { .. } => {}
+            // --- dynamics ---
+            Shape::Arc { arc } => {
+                let points = (0..=48).map(|i| lift(arc.at(f64::from(i) / 48.0)));
+                let center = arc.sector.then(|| lift(arc.center));
+                self.polyline(center.into_iter().chain(points).chain(center), style, n);
+            }
             // --- locus ---
             Shape::Path { lines } => {
                 for line in lines {
