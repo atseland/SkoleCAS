@@ -18,6 +18,14 @@ cargo tauri dev        # starter Vite og appen
 cargo tauri build      # lager installasjonspakke
 ```
 
+I utviklingsbygg kan dokumentet fylles ved oppstart, med inntastinger skilt med `;`:
+
+```sh
+SKOLECAS_SEED='f(x)=a x^2+b;A=(2,0)' cargo tauri dev
+```
+
+![Grafvisningen](docs/screenshots/wave1.png)
+
 `pnpm -C ui dev` viser grensesnittet i en vanlig nettleser, men uten motoren (alle kommandoer
 feiler, siden de går gjennom Tauri).
 
@@ -51,6 +59,9 @@ cargo run -p skolecas-app --features custom-protocol
 | `crates/skolecas-api` | DTO-er, `Session` og tegnelister |
 | `src-tauri` | Tauri-appen |
 | `ui` | grensesnittet; `src/api.ts` speiler DTO-ene |
+
+Motorcratene kobles på gjennom trait-ene i `crates/skolecas-api/src/seams.rs` (`Cas`, `Sampler`,
+`Analyzer`, `Geometry`, `Storage`), samlet i `Engines` og gitt til `Session::with_engines`.
 
 Ikonet lages fra `src-tauri/app-icon.svg` med `cargo tauri icon src-tauri/app-icon.svg -o src-tauri/icons`
 (mobilikonene kan slettes).
