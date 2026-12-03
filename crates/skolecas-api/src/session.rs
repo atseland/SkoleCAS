@@ -613,6 +613,7 @@ impl Session {
                 .as_ref()
                 .map(|t| t.selected().iter().map(|id| id.0).collect())
                 .unwrap_or_default(),
+            picks: self.tool.as_ref().map_or(0, |t| t.pick_count()),
             created: Vec::new(),
             error: None,
         };

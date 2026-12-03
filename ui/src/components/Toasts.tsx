@@ -1,0 +1,60 @@
+// Meldingene: feil som blir stående til de lukkes, og beskjeder som forsvinner av seg selv.
+import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
+import { t } from "../i18n";
+import { notice, setNotice } from "../state";
+import { duration, setToast, toast } from "../toast";
+import Icon from "./Icon";
+
+function Close(props: { onClose: () => void }) {
+  return (
+    <button type="button" class="icon-button" aria-label={t("common.close")} onClick={props.onClose}>
+      <Icon name="close" />
+    </button>
+  );
+}
+
+export default function Toasts() {
+  // Beskjeden blir stående så lenge pekeren eller fokus er på den.
+  const [held, setHeld] = createSignal(false);
+  createEffect(
+    on([toast, held], ([shown, held]) => {
+      if (!shown || held) return;
+      // Tidtakeren meldes ikke til `track`: grensesnittet er ledig mens beskjeden står.
+      const timer = setTimeout(() => setToast(undefined), duration(shown));
+      onCleanup(() => clearTimeout(timer));
+    }),
+  );
+  const close = () => {
+    setHeld(false);
+    setToast(undefined);
+  };
+
+  return (
+    <div class="toasts">
+      <Show when={notice()}>
+        <div class="toast error-toast" role="alert">
+          <span>{notice()}</span>
+          <Close onClose={() => setNotice(undefined)} />
+        </div>
+      </Show>
+      {/* Området finnes hele tiden, så skjermleseren får med seg det nye innholdet. */}
+      <div role="status">
+        <Show when={toast()}>
+          {(shown) => (
+            <div
+              class="toast"
+              classList={{ "error-toast": shown().kind === "error" }}
+              onPointerEnter={() => setHeld(true)}
+              onPointerLeave={() => setHeld(false)}
+              onFocusIn={() => setHeld(true)}
+              onFocusOut={() => setHeld(false)}
+            >
+              <span>{shown().text}</span>
+              <Close onClose={close} />
+            </div>
+          )}
+        </Show>
+      </div>
+    </div>
+  );
+}

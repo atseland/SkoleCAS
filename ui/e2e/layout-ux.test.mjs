@@ -1,0 +1,272 @@
+// Layout, navigasjon og verktøy: topplinjen, veiledningen i grafikkfeltet, skjermtastaturet,
+// meldinger og menyer.
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { GL, start } from "./harness.mjs";
+
+let t;
+
+describe("Layout og navigasjon", () => {
+  before(async () => (t = await start({ args: GL })), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
+
+  const size = async (width, height) => {
+    await t.page.setViewportSize({ width, height });
+    await t.idle();
+  };
+  const menu = async (item) => {
+    await t.press(t.page.getByRole("button", { name: "Arkiv", exact: true }));
+    await t.press(t.page.getByRole("menuitem", { name: item, exact: true }));
+  };
+  const input = () => t.page.getByRole("combobox", { name: "Inntasting" });
+  const keyboard = () => t.page.getByRole("region", { name: "Matematisk tastatur" });
+
+  /** Det som ligger oppå hverandre, stikker utenfor eller ikke kan treffes i topplinjen. */
+  const topbarProblems = () =>
+    t.page.evaluate(() => {
+      const found = [];
+      const name = (e) => e.textContent.trim() || e.getAttribute("aria-label") || e.tagName;
+      const parts = [
+        ...document.querySelectorAll(".topbar > :not(nav):not(.menu), .topbar .apps button"),
+      ];
+      const boxes = parts.map((e) => [e, e.getBoundingClientRect()]);
+      boxes.forEach(([a, p], i) => {
+        if (p.left < -0.5 || p.right > document.documentElement.clientWidth + 0.5)
+          found.push(`${name(a)} stikker utenfor`);
+        for (const [b, q] of boxes.slice(i + 1)) {
+          const across = Math.min(p.right, q.right) - Math.max(p.left, q.left);
+          const down = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+          if (across > 0.5 && down > 0.5) found.push(`${name(a)} ligger over ${name(b)}`);
+        }
+        if (a.tagName === "BUTTON") {
+          const hit = document.elementFromPoint(p.left + p.width / 2, p.top + p.height / 2);
+          if (!a.contains(hit)) found.push(`${name(a)} kan ikke treffes`);
+          if (a.scrollWidth > a.clientWidth + 1) found.push(`${name(a)} er klippet`);
+        }
+      });
+      const apps = document.querySelector(".apps");
+      if (apps.scrollWidth > apps.clientWidth + 1) found.push("app-velgeren må rulles");
+      return found;
+    });
+
+  it("har en topplinje uten overlapp i smale og brede vinduer, på alle språk", async () => {
+    // Et langt filnavn er det trangeste tilfellet.
+    await t.rpc("eval_input", { text: "a = 1" });
+    await t.rpc("test_set_dialog_path", { name: "en ganske lang oppgave om andregradsfunksjoner.skcas" });
+    await t.page.keyboard.press("Control+s");
+    await t.until(async () => /andregrads/.test(await t.page.title()), "lagringen");
+    for (const language of ["nb", "nn", "en"]) {
+      await size(1440, 900);
+      await t.page.locator(".topbar select").selectOption(language);
+      for (const width of [720, 761, 800, 900, 1000, 1024, 1100, 1139, 1140, 1200, 1280, 1440]) {
+        await size(width, width < 1000 ? 600 : 800);
+        assert.deepEqual(await topbarProblems(), [], `${language}, ${width} px`);
+      }
+    }
+    await t.page.locator(".topbar select").selectOption("nb");
+    await size(800, 600);
+    await t.app("Kalkulator");
+    await t.page.getByRole("combobox", { name: "Regnestykke" }).waitFor();
+  });
+
+  it("viser veiledningen for valgt verktøy i grafikkfeltet", async () => {
+    for (const [width, height] of [[800, 600], [1280, 800]]) {
+      await size(width, height);
+      await t.app("Geometri");
+      await t.tool("Mangekant");
+      const guide = t.page.locator(".graphics .tool-guide");
+      await guide.getByText("Klikk hjørnene og avslutt på det første.").waitFor();
+      const [box, field] = [await guide.boundingBox(), await t.page.locator(".graphics").boundingBox()];
+      assert.ok(
+        box.x >= field.x && box.y >= field.y && box.x + box.width <= field.x + field.width + 0.5,
+        `veiledningen stikker ut av grafikkfeltet: ${JSON.stringify({ box, field })}`,
+      );
+      assert.ok(box.y + box.height <= height, "veiledningen er under vinduskanten");
+      // Teksten står ett sted.
+      assert.equal(await t.page.getByText("Klikk hjørnene og avslutt på det første.").count(), 1);
+    }
+    await t.click(-2, -1);
+    await t.click(2, -1);
+    await t.page.locator(".tool-guide").getByText("2 valgt").waitFor();
+    await t.press(t.page.locator(".tool-guide").getByRole("button", { name: "Avbryt" }));
+    await t.page.locator(".tool-guide").waitFor({ state: "detached" });
+    await t.page.getByRole("button", { name: "Flytt", exact: true, pressed: true }).waitFor();
+  });
+
+  it("åpner ikke skjermtastaturet av seg selv med mus og tastatur, og husker valget", async () => {
+    await input().click();
+    await t.idle();
+    assert.equal(await keyboard().count(), 0);
+    await t.page.keyboard.press("Shift+Tab");
+    await t.page.keyboard.press("Tab");
+    await t.idle();
+    assert.equal(await keyboard().count(), 0);
+
+    const toggle = () => t.page.getByRole("button", { name: "Vis eller skjul tastaturet" });
+    await t.press(toggle());
+    await keyboard().waitFor();
+    // Valget om å ha det framme gjelder også neste gang.
+    await t.reload();
+    assert.equal(await keyboard().count(), 0);
+    await input().click();
+    await keyboard().waitFor();
+    await t.press(t.page.getByRole("button", { name: "Lukk tastaturet" }));
+    await t.reload();
+    await input().click();
+    await t.idle();
+    assert.equal(await keyboard().count(), 0);
+  });
+
+  /** Berøring av feltet, uten en berøringsskjerm i testen. */
+  const touch = () =>
+    input().evaluate((field) => {
+      field.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+      field.focus();
+      field.click();
+    });
+
+  it("åpner skjermtastaturet ved berøring til brukeren har lukket det", async () => {
+    await touch();
+    await keyboard().waitFor();
+    await t.press(t.page.getByRole("button", { name: "Lukk tastaturet" }));
+    await input().evaluate((field) => field.blur());
+    await touch();
+    await t.idle();
+    assert.equal(await keyboard().count(), 0);
+  });
+
+  it("viser beskjeder over innholdet uten å flytte det, og lar dem forsvinne", async () => {
+    await t.type("f(x) = x^2 + 1");
+    const workspace = () => t.page.locator(".workspace").boundingBox();
+    const before = await workspace();
+    await t.press(t.page.getByRole("button", { name: "Nullpunkter", exact: true }));
+    const message = t.page.getByRole("status").getByText("Grafen har ingen slike punkter.");
+    await message.waitFor();
+    assert.deepEqual(await workspace(), before);
+    assert.equal(await t.page.getByRole("alert").count(), 0);
+    await message.waitFor({ state: "detached" });
+  });
+
+  it("kvitterer for lagring", async () => {
+    await t.type("a = 1");
+    await t.rpc("test_set_dialog_path", { name: "kvittering.skcas" });
+    await menu("Lagre");
+    await t.page.getByRole("status").getByText("Lagret «kvittering».").waitFor();
+  });
+
+  it("fjerner inntastingsfeilen når feltet endres", async () => {
+    await input().fill("h(x) = Q(x)");
+    await t.idle();
+    await input().press("Enter");
+    const error = t.page.getByRole("alert").getByText("Ukjent funksjon «Q».");
+    await error.waitFor();
+    await input().fill("");
+    await error.waitFor({ state: "detached" });
+    assert.equal(await input().getAttribute("aria-invalid"), "false");
+  });
+
+  it("har 3D-verktøyene ett sted, gruppert", async () => {
+    await t.app("3D");
+    await t.page.locator(".space[data-quality]").waitFor();
+    for (const name of ["Punkt", "Linje", "Plan gjennom 3 punkter", "Kule", "Volum"]) {
+      assert.equal(await t.page.getByRole("button", { name, exact: true }).count(), 1, name);
+    }
+    for (const [group, name] of [
+      ["Linjer og plan", "Linje"],
+      ["Linjer og plan", "Plan gjennom 3 punkter"],
+      ["Romfigurer", "Kule"],
+    ]) {
+      await t.page.getByRole("toolbar", { name: group }).getByRole("button", { name, exact: true }).waitFor();
+    }
+    await t.tool("Kule");
+    await t.page.locator(".space .tool-guide").getByText("Velg sentrum og et punkt på kula.").waitFor();
+    await t.page.getByRole("button", { name: "Hjem", exact: true }).waitFor();
+  });
+
+  it("gir nytt navn fra radmenyen og viser egenskapene med pen tittel", async () => {
+    await t.type("f(x) = 0.5*x^2");
+    await t.type("g(x) = x");
+    const open = async (item) => {
+      const { text } = await t.named("f");
+      await t.press(t.page.getByRole("button", { name: `Meny for ${text}` }));
+      await t.press(t.page.getByRole("menuitem", { name: item, exact: true }));
+    };
+    await open("Egenskaper …");
+    const properties = t.page.getByRole("dialog", { name: "Egenskaper for f", exact: true });
+    await properties.locator(".dialog-subtitle .katex").waitFor();
+    await t.press(properties.getByRole("button", { name: "Avbryt" }));
+
+    await open("Gi nytt navn …");
+    const rename = t.page.getByRole("dialog", { name: "Gi f nytt navn" });
+    const name = rename.getByRole("textbox", { name: "Navn" });
+    await name.fill("g");
+    await name.press("Enter");
+    await rename.getByRole("alert").getByText("allerede i bruk").waitFor();
+    await name.fill("p");
+    await name.press("Enter");
+    await rename.waitFor({ state: "detached" });
+    await t.until(async () => await t.named("p"), "det nye navnet");
+  });
+
+  it("bytter språk straks i innstillingene, og «Avbryt» setter det tilbake", async () => {
+    await menu("Innstillinger …");
+    const box = t.page.getByRole("dialog", { name: "Innstillinger" });
+    const language = box.getByRole("combobox", { name: "Språk i appen" });
+    await language.focus();
+    await language.selectOption("en");
+    const english = t.page.getByRole("dialog", { name: "Settings" });
+    await english.waitFor();
+    // Feltet er det samme, med fokus.
+    assert.equal(await t.page.evaluate(() => document.activeElement.tagName), "SELECT");
+    await t.press(english.getByRole("button", { name: "Cancel" }));
+    await t.page.getByRole("button", { name: "Arkiv", exact: true }).waitFor();
+    await t.until(async () => (await t.rpc("app_settings")).language === "nb", "bokmål igjen");
+  });
+
+  it("grupperer arkivmenyen, viser hurtigtaster og skiller nylige filer", async () => {
+    await t.type("a = 1");
+    await t.rpc("test_set_dialog_path", { name: "oppg1.skcas" });
+    await menu("Lagre");
+    await t.until(async () => (await t.page.title()) === "oppg1 – SkoleCAS", "lagringen");
+    await t.press(t.page.getByRole("button", { name: "Arkiv", exact: true }));
+    const items = t.page.getByRole("menu", { name: "Arkiv" });
+    assert.ok((await items.getByRole("separator").count()) >= 4);
+    await items.getByRole("group", { name: "Nylige filer" }).getByRole("menuitem", { name: "Åpne «oppg1»" }).waitFor();
+    const save = items.getByRole("menuitem", { name: "Lagre", exact: true });
+    assert.match(await save.getAttribute("aria-keyshortcuts"), /^(Meta|Control)\+S$/);
+    assert.match(await save.innerText(), /S$/);
+    // «Eksporter animasjon» står sammen med den andre eksporten.
+    const names = await items.getByRole("menuitem").allInnerTexts();
+    const at = (start) => names.findIndex((n) => n.startsWith(start));
+    assert.equal(at("Eksporter animasjon"), at("Eksporter …") + 1);
+    await t.page.keyboard.press("Escape");
+  });
+
+  it("holder arkivmenyen innenfor vinduet ved 200 %", async () => {
+    await menu("Innstillinger …");
+    const box = t.page.getByRole("dialog", { name: "Innstillinger" });
+    await box.getByRole("combobox", { name: "Skriftstørrelse" }).selectOption("28");
+    await t.press(box.getByRole("button", { name: "Bruk", exact: true }));
+    await box.waitFor({ state: "detached" });
+    await t.press(t.page.getByRole("button", { name: "Arkiv", exact: true }));
+    const found = await t.page.getByRole("menu", { name: "Arkiv" }).boundingBox();
+    assert.ok(found.y >= 0 && found.y + found.height <= 800, JSON.stringify(found));
+    // Det nederste valget kan rulles fram og treffes.
+    await t.press(t.page.getByRole("menuitem", { name: "Innstillinger …", exact: true }));
+    await box.waitFor();
+  });
+
+  it("har en ren tom tilstand i tabellen med vei til algebrafeltet", async () => {
+    await t.side("Tabell");
+    await t.page.getByText("Skriv inn en funksjon i algebrafeltet først.").waitFor();
+    assert.equal(await t.page.getByRole("table").count(), 0);
+    assert.equal(await t.page.getByRole("textbox", { name: "Start" }).count(), 0);
+    await t.press(t.page.getByRole("button", { name: "Gå til Algebra" }));
+    await t.until(() => input().evaluate((e) => e === document.activeElement), "fokus i algebrafeltet");
+  });
+});

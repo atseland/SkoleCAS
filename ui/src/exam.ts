@@ -3,7 +3,8 @@
 import { createSignal } from "solid-js";
 import { t } from "./i18n";
 import { prefsApi, type ExamEventKind, type ExamStatus, type ExamSummary } from "./prefsApi";
-import { fail, setNotice } from "./state";
+import { fail } from "./state";
+import { inform } from "./toast";
 import { inApp } from "./transport";
 
 export const [exam, setExam] = createSignal<ExamStatus>({
@@ -86,7 +87,7 @@ export const copiedInside = (text: string) => void (inside = normal(text));
 const guarded = () => examActive() && exam().blockPaste;
 
 function refused() {
-  setNotice(t("exam.pasteBlocked"));
+  inform(t("exam.pasteBlocked"));
   report("pasteBlocked");
 }
 

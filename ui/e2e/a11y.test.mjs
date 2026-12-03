@@ -245,7 +245,7 @@ const SCENARIOS = {
     await seed(["a = 2", "A = (1, 2)"]);
     const { text } = await t.named("a");
     await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
-    await t.page.getByRole("menuitem", { name: "Innstillinger" }).click();
+    await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
     await tabs(dialog(/^Egenskaper/), name);
   },
   "Dialog hjelp": async (name) => {

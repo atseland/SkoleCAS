@@ -4,6 +4,8 @@ import { mainInput } from "./A11yAnnouncer";
 /** Modal dialog; nettleserens `<dialog>` holder fokus inne og lukker med Escape. */
 export default function Dialog(props: {
   title: string;
+  /** Vises under tittelen, f.eks. formelen dialogen gjelder. */
+  subtitle?: JSX.Element;
   /** Uten `onCancel` må brukeren velge en av knappene. */
   onCancel?: () => void;
   children: JSX.Element;
@@ -33,6 +35,8 @@ export default function Dialog(props: {
       onClose={() => !leaving && !props.onCancel && dialog.isConnected && dialog.showModal()}
     >
       <h2 id={titleId}>{props.title}</h2>
+      {/* --- layout-ux --- */}
+      {props.subtitle && <div class="dialog-subtitle">{props.subtitle}</div>}
       {props.children}
     </dialog>
   );

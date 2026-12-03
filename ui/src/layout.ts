@@ -70,18 +70,21 @@ export const PRESETS: Record<AppId, Preset> = {
     ],
   },
   threeD: {
-    panels: ["algebra", "graphics3d"],
+    // --- layout-ux --- Verktøyene har samme plass som i Geometri.
+    panels: ["tools", "graphics3d"],
     // --- 3d ---
     tools: [
       MOVE,
-      { title: "group.points", tools: ["point", "line", "intersect"] },
-      { title: "group.solids", tools: ["plane", "sphere", "prism", "pyramid"] },
+      { title: "group.points", tools: ["point", "intersect"] },
+      { title: "layout.group.linesPlanes", tools: ["line", "plane"] },
+      { title: "group.solids", tools: ["sphere", "prism", "pyramid"] },
       { title: "group.measure", tools: ["distance", "volume"] },
     ],
   },
   cas: {
     panels: ["cas", "graphics"],
-    tools: [MOVE, { title: "group.symbolic", tools: ["substitute"] }],
+    // --- layout-ux --- «Substituer» står blant operasjonene i CAS-panelet.
+    tools: [MOVE],
   },
   // --- probability ---
   probability: { panels: ["probability"], tools: [] },

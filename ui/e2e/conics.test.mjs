@@ -159,6 +159,8 @@ describe("Kjeglesnitt og 3D", () => {
   const openSpace = async () => {
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
+    // 3D åpner med verktøyene; testene skriver i algebrafeltet.
+    await t.side("Algebra");
   };
   const camera = async () =>
     Promise.all(

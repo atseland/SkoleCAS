@@ -274,6 +274,14 @@ export async function start({ args = [] } = {}) {
   const app = (name) =>
     press(page.getByRole("navigation", { name: "Velg app" }).getByRole("button", { name }));
   const tool = (name) => press(page.getByRole("button", { name, exact: true }));
+  /** Vis panelet fra sidefeltet; står det alt framme, skjer ingenting. */
+  const side = async (name) => {
+    const button = page
+      .getByRole("navigation", { name: "Paneler" })
+      .getByRole("button", { name, exact: true });
+    await idle();
+    if ((await button.getAttribute("aria-pressed")) !== "true") await press(button);
+  };
 
   /** Etterlign brukerens medievalg (tema, kontrast, bevegelse). Gjelder til det endres. */
   async function emulateMedia(change) {
@@ -319,6 +327,8 @@ export async function start({ args = [] } = {}) {
     named,
     idle,
     until,
+    press,
+    side,
     canvas,
     screen,
     click,
