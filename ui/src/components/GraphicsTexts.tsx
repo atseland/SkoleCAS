@@ -2,6 +2,7 @@
 // lerretet; i eksporterte bilder skrives de som vanlig tekst.
 import { For } from "solid-js";
 import type { DrawItem, DrawList } from "../api";
+import { cssColor } from "../color";
 import { toScreen, type Camera, type Size } from "../render";
 import Formula from "./Formula";
 
@@ -21,7 +22,7 @@ export default function GraphicsTexts(props: { list: DrawList; camera: Camera; s
               style={{
                 left: `${at()[0]}px`,
                 top: `${at()[1]}px`,
-                color: item.style.color.startsWith("--") ? `var(${item.style.color})` : item.style.color,
+                color: cssColor(item.style.color),
                 "font-size": `${item.style.pointSize}px`,
               }}
             >

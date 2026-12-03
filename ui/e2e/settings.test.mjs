@@ -240,6 +240,11 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
     await closed(box);
     for (const name of ["A", "B"]) assert.equal((await drawn(name, "marker")).length, 1, name);
+    // Egne farger vises også på merket i algebrafeltet.
+    await t.rpc("set_props", { ids: [(await t.named("B")).id], patch: { color: "#123456" } });
+    await t.page.reload();
+    const dot = t.page.getByRole("button", { name: `Skjul ${(await t.named("B")).text}` });
+    assert.equal(await dot.evaluate((e) => getComputedStyle(e).backgroundColor), "rgb(18, 52, 86)");
     // Vilkåret på A er beholdt.
     const [a] = await t.rpc("object_props", { ids: [(await t.named("A")).id] });
     assert.equal(a.condition, "k > 2");

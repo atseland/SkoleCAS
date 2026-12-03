@@ -1,5 +1,6 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import { api, type ObjectDto } from "../api";
+import { cssColor } from "../color";
 import { errorText, t, type Key } from "../i18n";
 import { clearMarks, marked, openProperties, toggleMark } from "../selection";
 import { change, pause, revision, setNotice } from "../state";
@@ -133,7 +134,7 @@ export default function AlgebraRow(props: {
       <button
         type="button"
         class="dot"
-        style={{ "--dot": `var(${object().color})` }}
+        style={{ "--dot": cssColor(object().color) }}
         aria-pressed={object().visible}
         aria-label={t(object().visible ? "row.hide" : "row.show", { text: object().text })}
         title={t(object().visible ? "row.hide" : "row.show", { text: object().text })}
