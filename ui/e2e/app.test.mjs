@@ -33,7 +33,7 @@ describe("SkoleCAS i nettleseren", () => {
     for (const o of all) assert.ok((await drawn(o.id)).length > 0, o.text);
     assert.equal(await t.page.locator("[data-row]").count(), 4);
 
-    const field = t.page.getByRole("textbox", { name: "Inntasting" });
+    const field = t.page.getByRole("combobox", { name: "Inntasting" });
     await field.fill("g(x) = Q(x)");
     await field.press("Enter");
     await t.page.getByRole("alert").getByText("Ukjent funksjon «Q».").waitFor();

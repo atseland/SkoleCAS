@@ -1,7 +1,7 @@
 //! Forslag mens brukeren skriver, parameterhint og hvilken kommando markøren står i.
 
 use serde::{Deserialize, Serialize};
-use skolecas_expr::{Expr, parse_with};
+use skolecas_expr::Expr;
 use skolecas_geo::Definition;
 
 use super::{Entry, Field, Form, Kind, Language, MORE, find, registry, signature, utf16};
@@ -162,6 +162,10 @@ fn score(name: &str, query: &str, written: &str, fuzzy: bool) -> Option<u32> {
     if folded == query {
         return Some(100);
     }
+    // Stor forbokstav peker mot en kommando, liten mot en funksjon.
+    if name.starts_with(written) {
+        return Some(86);
+    }
     if name.to_lowercase().starts_with(&written.to_lowercase()) {
         return Some(80);
     }
@@ -250,19 +254,22 @@ fn own_names(session: &Session, field: Field) -> Vec<Own> {
     // Det sist lagede først.
     out.reverse();
     if field == Field::Cas {
-        let c = session.construction();
-        for row in document::rows(c).iter().rev() {
-            let mut ctx = c.parse_context();
+        for row in document::rows(session.construction()).iter().rev() {
+            // `a := 3` eller `f(x) := x^2`.
             let Some((head, _)) = row.input.split_once(":=") else { continue };
-            let name = head.split('(').next().unwrap_or_default().trim();
-            if name.is_empty() || out.iter().any(|o| o.name == name) {
+            let (name, rest) = head.split_once('(').unwrap_or((head, ""));
+            let name = name.trim();
+            if name.is_empty() || !name.chars().all(is_word) || out.iter().any(|o| o.name == name) {
                 continue;
             }
-            ctx.define_variable(name);
-            let params = match parse_with(&row.input, &ctx) {
-                Ok(Expr::Assign { params: Some(params), .. }) => params,
-                _ => Vec::new(),
-            };
+            let params = rest
+                .trim_end()
+                .trim_end_matches(')')
+                .split(',')
+                .map(str::trim)
+                .filter(|p| !p.is_empty())
+                .map(str::to_owned)
+                .collect();
             out.push(Own { name: name.to_owned(), kind: None, params });
         }
     }
@@ -629,7 +636,15 @@ pub(super) fn command_at(text: &str, caret: usize) -> Option<CommandAt> {
     let at = byte_at(text, caret);
     let end = text[at..].find(|c| !is_word(c)).map_or(text.len(), |i| at + i);
     let word = &text[word_start(text, end)..end];
-    let named = |name: &str| find(name).first().map(|e| CommandAt { name: e.name().to_owned() });
+    // Har navnet flere betydninger, vises alle; ellers nøkkelen til oppføringen.
+    let named = |name: &str| {
+        let name = match find(name).as_slice() {
+            [] => return None,
+            [only] => only.name(),
+            _ => name,
+        };
+        Some(CommandAt { name: name.to_owned() })
+    };
     // `x` alene er variabelen, ikke koordinatfunksjonen.
     let meant = word.chars().count() > 1 || text[end..].starts_with('(');
     if meant

@@ -203,9 +203,11 @@ impl Entry {
 /// Oppføringene som har dette navnet. Eksakt skrivemåte går foran; ellers ses det bort fra
 /// store og små bokstaver.
 fn find(name: &str) -> Vec<&'static Entry> {
-    let exact: Vec<_> =
+    let mut exact: Vec<_> =
         registry::ENTRIES.iter().filter(|e| e.all_names().any(|n| n == name)).collect();
     if !exact.is_empty() {
+        // Oppføringen som heter det, går foran dem der navnet er et alias.
+        exact.sort_by_key(|e| e.name() != name);
         return exact;
     }
     let lower = name.to_lowercase();

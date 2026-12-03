@@ -16,7 +16,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name }).click();
   const cell = (name) => t.page.locator(`[data-cell="${name}"]`);
   const editor = () => t.page.locator(".sheet-editor");
-  const formula = () => t.page.getByRole("textbox", { name: "Formellinje" });
+  const formula = () => t.page.getByRole("combobox", { name: "Formellinje" });
   const address = () => t.page.getByRole("textbox", { name: "Celle eller område" });
   const key = (name) => t.page.keyboard.press(name);
   const copy = (range, inputs = false) => t.rpc("sheet_copy", { range, inputs });

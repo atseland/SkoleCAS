@@ -153,6 +153,9 @@ fn a_prefix_suggests_the_command_with_placeholders_in_utf16() {
     assert_eq!(first.insert, "Løs(<Likning>, <Variabel>)");
     let places: Vec<_> = first.placeholders.iter().map(|p| part(&first.insert, *p)).collect();
     assert_eq!(places, ["<Likning>", "<Variabel>"]);
+    // Stor forbokstav gir kommandoene først, liten funksjonene.
+    assert_eq!(at_end(&s, "Si", &context(Field::Algebra)).suggestions[0].id, "Sirkel");
+    assert_eq!(at_end(&s, "si", &context(Field::Algebra)).suggestions[0].id, "sin");
     // Uten æ, ø og å går det også.
     assert_eq!(at_end(&s, "los", &context(Field::Algebra)).suggestions[0].id, "Løs");
     // Ordet midt i et uttrykk, etter et tall og etter æøå.
@@ -212,6 +215,20 @@ fn fuzzy_matches_need_to_be_asked_for_and_recent_choices_come_first() {
     let last = plain.suggestions.last().unwrap().id.clone();
     let recent = CompletionContext { recent: vec![last.clone()], ..algebra };
     assert_eq!(at_end(&s, "Mi", &recent).suggestions[0].id, last);
+}
+
+#[test]
+fn names_defined_in_cas_rows_are_suggested_there() {
+    let mut s = session();
+    for (row, input) in ["rente := 0.03", "saldo(n) := 100*(1 + rente)^n"].iter().enumerate() {
+        let result = s.cas_eval(row + 1, input, CasMode::Exact);
+        assert!(matches!(result, CasResult::Ok { .. }), "{result:?}");
+    }
+    let cas = context(Field::Cas);
+    assert_eq!(at_end(&s, "ren", &cas).suggestions[0].insert, "rente");
+    assert_eq!(at_end(&s, "sal", &cas).suggestions[0].insert, "saldo(<n>)");
+    assert_eq!(at_end(&s, "saldo(", &cas).signature.unwrap().label, "saldo( <n> )");
+    assert!(at_end(&s, "ren", &context(Field::Algebra)).suggestions.is_empty());
 }
 
 #[test]

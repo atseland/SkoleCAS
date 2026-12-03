@@ -8,6 +8,10 @@ import { examActive, refreshExam, watchExam } from "./exam";
 import { startPreferences } from "./prefs";
 import "./styles/settings.css";
 // --- /settings/export/exam ---
+// --- help ---
+import CommandHelpDialog from "./components/CommandHelpDialog";
+import CompletionLayer from "./components/CompletionLayer";
+// --- /help ---
 import Header from "./components/Header";
 import Icon from "./components/Icon";
 import MathKeyboard from "./components/MathKeyboard";
@@ -125,6 +129,10 @@ export default function App() {
       <CloseDialog />
       <RecoveryDialog />
       <SettingsDialogs />
+      {/* --- help --- */}
+      <CompletionLayer />
+      <CommandHelpDialog />
+      {/* --- /help --- */}
     </div>
   );
 }
