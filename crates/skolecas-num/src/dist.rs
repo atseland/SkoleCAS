@@ -721,7 +721,7 @@ mod tests {
             &ChiSquared::new(4.0).unwrap(),
         ];
         for d in list {
-            let r = crate::integrate::integrate_fn(&|x| d.pdf(x), 0.5, 4.0);
+            let r = crate::quadrature::integrate_fn(&|x| d.pdf(x), 0.5, 4.0);
             near(r.value, d.between(0.5, 4.0), 1e-9);
         }
     }

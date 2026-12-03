@@ -3,12 +3,13 @@
 use skolecas_expr::Expr;
 
 use crate::calculus;
+use crate::constraint::{self, Constraint};
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
 use crate::simplify::{self, simplify};
-use crate::solve::{self, Constraint, Domain, Root};
+use crate::solve::{self, Domain, Root};
 
 /// Nullpunktene til `f` som løsninger, i stigende rekkefølge.
 fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>> {
@@ -16,7 +17,7 @@ fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>>
         Some((a, b)) => {
             let fun = Fun::new(f, var)?;
             let mut conditions = Vec::new();
-            solve::constraints(&convert::to_expr(f)?, var, &mut conditions);
+            constraint::as_written(&convert::to_expr(f)?, var, &mut conditions);
             let mut found = numeric::all_roots_in(&|x| fun.at(x), a, b)?;
             solve::add_edge_roots(&mut found, &|x| fun.at(x), &conditions, var, (a, b));
             found.into_iter().filter_map(Root::approximate).collect()
@@ -72,7 +73,7 @@ fn point(f: &Node, var: &str, root: &Root) -> Result<Option<Expr>> {
 /// tangent). Der kan `d` skifte fortegn uten å ha et nullpunkt.
 fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>> {
     let mut conditions = Vec::new();
-    solve::constraints(&convert::to_expr(d)?, var, &mut conditions);
+    constraint::as_written(&convert::to_expr(d)?, var, &mut conditions);
     let mut suspects: Vec<Node> = conditions.iter().map(|c| c.argument().clone()).collect();
     absolute_arguments(f, &mut suspects);
     let fun = Fun::new(f, var)?;
@@ -172,14 +173,7 @@ fn interior(domain: &[Constraint], var: &str, root: &Root, at: f64) -> Result<bo
     let h = 1e-6 * at.abs().max(1.0);
     for c in domain {
         let fun = Fun::new(c.argument(), var)?;
-        let ok = [at - h, at + h].into_iter().all(|x| {
-            let v = fun.at(x);
-            match c {
-                Constraint::NonZero(_) => !v.is_nan(),
-                Constraint::Positive(_) => v > 0.0,
-                Constraint::NonNegative(_) => v >= 0.0,
-            }
-        });
+        let ok = [at - h, at + h].into_iter().all(|x| c.admits(fun.at(x)));
         if !ok {
             return Ok(false);
         }

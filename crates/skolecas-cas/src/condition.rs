@@ -8,11 +8,13 @@ use num_traits::{One, Signed};
 use skolecas_expr::{BinaryOp, Expr, RelOp, to_latex, to_text};
 
 use crate::angle;
+use crate::constraint::Constraint;
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
-use crate::node::{self, Cn, Node};
-use crate::simplify::{self, simplify};
-use crate::solve::Constraint;
+use crate::node::{self, Node};
+use crate::sign;
+use crate::sign::{integer_exponent, negative, nonneg, nonpos, nonzero, positive};
+use crate::simplify::simplify;
 
 /// Kallet som bærer en betinget løsning: `Når(x = a^2, a >= 0)`.
 pub(crate) const WHEN: &str = "Når";
@@ -53,7 +55,7 @@ impl Assumptions {
         self.0.iter().map(|(n, s)| (n.as_str(), *s))
     }
 
-    fn has(&self, name: &str, wanted: &[Sign]) -> bool {
+    pub(crate) fn has(&self, name: &str, wanted: &[Sign]) -> bool {
         self.0.iter().any(|(n, s)| n == name && wanted.contains(s))
     }
 
@@ -118,202 +120,6 @@ fn mirrored(op: RelOp) -> RelOp {
     }
 }
 
-// ---- Fortegn bevist ut fra formen ------------------------------------------------------------
-
-fn constant_sign(n: &Node) -> Option<i8> {
-    if n.has_symbols() || n.any(&|x| matches!(x, Node::Const(Cn::I | Cn::Inf))) {
-        return None;
-    }
-    simplify::sign(n)
-}
-
-fn integer_exponent(x: &Node) -> Option<bool> {
-    let r = x.as_num().filter(|r| r.is_integer())?;
-    Some(num_integer::Integer::is_even(r.numer()))
-}
-
-/// Fortegnet til et produkt der hver faktor har kjent fortegn: antall negative faktorer.
-fn negatives(
-    factors: &[Node],
-    a: &Assumptions,
-    up: fn(&Node, &Assumptions) -> bool,
-    down: fn(&Node, &Assumptions) -> bool,
-) -> Option<usize> {
-    let mut count = 0;
-    for f in factors {
-        if down(f, a) {
-            count += 1;
-        } else if !up(f, a) {
-            return None;
-        }
-    }
-    Some(count)
-}
-
-pub(crate) fn positive(n: &Node, a: &Assumptions) -> bool {
-    match n {
-        Node::Num(r) => r.is_positive(),
-        Node::Const(c) => matches!(c, Cn::Pi | Cn::E),
-        Node::Sym(s) => a.has(s, &[Sign::Positive]),
-        Node::Mul(f) => negatives(f, a, positive, negative).is_some_and(|k| k % 2 == 0),
-        Node::Add(t) => {
-            t.iter().all(|x| nonneg(x, a)) && t.iter().any(|x| positive(x, a))
-                || constant_sign(n) == Some(1)
-        }
-        Node::Pow(b, x) => {
-            let real = !x.any(&|v| *v == Node::Const(Cn::I));
-            (real && positive(b, a))
-                || (integer_exponent(x) == Some(true) && nonzero(b, a))
-                || constant_sign(n) == Some(1)
-        }
-        Node::Func(name, args) => {
-            (name == "abs" && args.len() == 1 && nonzero(&args[0], a))
-                || constant_sign(n) == Some(1)
-        }
-        Node::Undefined => false,
-    }
-}
-
-pub(crate) fn negative(n: &Node, a: &Assumptions) -> bool {
-    match n {
-        Node::Num(r) => r.is_negative(),
-        Node::Sym(s) => a.has(s, &[Sign::Negative]),
-        Node::Mul(f) => negatives(f, a, positive, negative).is_some_and(|k| k % 2 == 1),
-        Node::Add(t) => {
-            t.iter().all(|x| nonpos(x, a)) && t.iter().any(|x| negative(x, a))
-                || constant_sign(n) == Some(-1)
-        }
-        Node::Pow(b, x) => {
-            (integer_exponent(x) == Some(false) && negative(b, a)) || constant_sign(n) == Some(-1)
-        }
-        Node::Func(..) => constant_sign(n) == Some(-1),
-        Node::Const(_) | Node::Undefined => false,
-    }
-}
-
-pub(crate) fn nonneg(n: &Node, a: &Assumptions) -> bool {
-    if positive(n, a) || n.is_zero() {
-        return true;
-    }
-    match n {
-        Node::Sym(s) => a.has(s, &[Sign::NonNegative]),
-        Node::Mul(f) => negatives(f, a, nonneg, nonpos).is_some_and(|k| k % 2 == 0),
-        Node::Add(t) => t.iter().all(|x| nonneg(x, a)),
-        Node::Pow(b, x) => {
-            integer_exponent(x) == Some(true)
-                || x.as_num().is_some_and(|r| num_integer::Integer::is_even(r.denom()))
-                || (nonneg(b, a) && x.as_num().is_some_and(Signed::is_positive))
-        }
-        Node::Func(name, _) => name == "abs",
-        _ => false,
-    }
-}
-
-pub(crate) fn nonpos(n: &Node, a: &Assumptions) -> bool {
-    if negative(n, a) || n.is_zero() {
-        return true;
-    }
-    match n {
-        Node::Sym(s) => a.has(s, &[Sign::NonPositive]),
-        Node::Mul(f) => negatives(f, a, nonneg, nonpos).is_some_and(|k| k % 2 == 1),
-        Node::Add(t) => t.iter().all(|x| nonpos(x, a)),
-        _ => false,
-    }
-}
-
-pub(crate) fn nonzero(n: &Node, a: &Assumptions) -> bool {
-    if positive(n, a) || negative(n, a) {
-        return true;
-    }
-    match n {
-        Node::Sym(s) => a.has(s, &[Sign::NonZero]),
-        Node::Mul(f) => f.iter().all(|x| nonzero(x, a)),
-        Node::Pow(b, x) => x.as_num().is_some() && nonzero(b, a),
-        _ => false,
-    }
-}
-
-// ---- Definisjonsbetingelser ------------------------------------------------------------------
-
-/// Betingelsene for at `b^x` er et reelt tall.
-fn power_conditions(b: &Node, x: &Node, out: &mut Vec<Constraint>) {
-    match x.as_num() {
-        Some(r) => {
-            let even = num_integer::Integer::is_even(r.denom());
-            if even && r.is_positive() {
-                out.push(Constraint::NonNegative(b.clone()));
-            } else if even {
-                out.push(Constraint::Positive(b.clone()));
-            } else if r.is_negative() {
-                out.push(Constraint::NonZero(b.clone()));
-            }
-        }
-        None => {
-            if !positive(b, &Assumptions::default()) {
-                out.push(Constraint::Positive(b.clone()));
-            }
-        }
-    }
-}
-
-/// Betingelsene funksjonen `name` stiller til argumentene. Dette er den eneste tabellen: den
-/// brukes både på uttrykk slik de er skrevet ([`crate::solve::constraints`]) og på kanonisk form
-/// ([`domain`]). `None` når definisjonsmengden ikke kan skrives som ulikheter.
-pub(crate) fn function_conditions(name: &str, args: &[Node]) -> Option<Vec<Constraint>> {
-    let one_minus_square = |u: &Node| node::sub(node::n(1), node::pow(u.clone(), node::n(2)));
-    let mut out = Vec::new();
-    match (name, args) {
-        (
-            "sin" | "cos" | "sinh" | "cosh" | "tanh" | "asinh" | "atan" | "acot" | "abs" | "floor"
-            | "ceil" | "round" | "sign" | "min" | "max" | "exp" | "cbrt",
-            _,
-        ) => {}
-        ("ln" | "lg" | "log" | "log10" | "log2", [u]) => out.push(Constraint::Positive(u.clone())),
-        ("log", [b, u]) => {
-            out.push(Constraint::Positive(b.clone()));
-            out.push(Constraint::Positive(u.clone()));
-            out.push(Constraint::NonZero(node::sub(b.clone(), node::n(1))));
-        }
-        ("sqrt", [u]) => out.push(Constraint::NonNegative(u.clone())),
-        ("root", [u, k]) => {
-            // `root(u, k)` er `u^(1/k)`; den nullte roten finnes ikke.
-            if k.as_num().is_none() || k.is_zero() {
-                out.push(Constraint::NonZero(k.clone()));
-            }
-            if !k.is_zero() {
-                power_conditions(u, &node::pow(k.clone(), node::n(-1)), &mut out);
-            }
-        }
-        ("asin" | "acos", [u]) => out.push(Constraint::NonNegative(one_minus_square(u))),
-        ("atanh", [u]) => out.push(Constraint::Positive(one_minus_square(u))),
-        ("acosh", [u]) => out.push(Constraint::NonNegative(node::sub(u.clone(), node::n(1)))),
-        ("tan" | "sec", [u]) => out.push(Constraint::NonZero(node::func1("cos", u.clone()))),
-        ("cot" | "csc", [u]) => out.push(Constraint::NonZero(node::func1("sin", u.clone()))),
-        ("mod", [_, m]) => out.push(Constraint::NonZero(m.clone())),
-        _ => return None,
-    }
-    Some(out)
-}
-
-/// Betingelsene for at uttrykket i kanonisk form er et reelt tall. Feil når de ikke kan skrives
-/// som ulikheter.
-pub(crate) fn domain(n: &Node, out: &mut Vec<Constraint>) -> Result<()> {
-    match n {
-        Node::Undefined | Node::Const(Cn::I | Cn::Inf) => return Err(CasError::CannotSolve),
-        Node::Num(_) | Node::Sym(_) | Node::Const(_) => {}
-        Node::Add(_) | Node::Mul(_) => {}
-        Node::Pow(b, x) => power_conditions(b, x, out),
-        Node::Func(name, args) => match function_conditions(name, args) {
-            Some(found) => out.extend(found),
-            None => return unsupported("Definisjonsmengden til svaret kan ikke uttrykkes."),
-        },
-    }
-    for c in n.children() {
-        domain(c, out)?;
-    }
-    Ok(())
-}
-
 // ---- Forenkling av betingelser ---------------------------------------------------------------
 
 /// Skriv betingelsen som en samling enklere, ekvivalente betingelser. `Ok(false)` når den er
@@ -337,7 +143,7 @@ fn reduce_nonzero(g: &Node, a: &Assumptions, out: &mut Vec<Constraint>) -> bool 
     if nonzero(g, a) {
         return true;
     }
-    if g.is_zero() || (!g.has_symbols() && constant_sign(g) == Some(0)) {
+    if g.is_zero() || (!g.has_symbols() && sign::constant_sign(g) == Some(0)) {
         return false;
     }
     match g {

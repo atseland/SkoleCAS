@@ -2,14 +2,13 @@
 
 use num_traits::{One, Signed, Zero};
 
-use crate::condition;
+use crate::constraint::{self, Constraint};
 use crate::error::{CasError, Result, unsupported};
 use crate::growth;
 use crate::mpoly;
 use crate::node::{self, Cn, Node, func1};
 use crate::numeric::{self, Fun};
 use crate::simplify::{self, simplify};
-use crate::solve::Constraint;
 
 fn describe(node: &Node) -> String {
     crate::convert::to_expr(node).map(|e| skolecas_expr::to_text(&e)).unwrap_or_default()
@@ -576,7 +575,7 @@ fn growth_at(f: &Node, x: &str, a: &Node) -> Option<Node> {
         let step = node::mul(vec![node::n(direction), node::pow(node::sym(x), node::n(-1))]);
         let g = f.subs(x, &node::add(vec![a.clone(), step]));
         let mut conditions = Vec::new();
-        condition::domain(&g, &mut conditions).ok()?;
+        constraint::domain(&g, &mut conditions).ok()?;
         match defined_towards(&conditions, x, true) {
             Some(true) => growth::limit(&g, x, true).map(Some),
             // Funksjonen finnes ikke på denne siden.
@@ -601,7 +600,7 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
         let positive = node::split_coeff(a).0.is_positive();
         let mut conditions = Vec::new();
         // Funksjoner uten uttrykkbar definisjonsmengde får ingen betingelser her.
-        let _ = condition::domain(&f, &mut conditions);
+        let _ = constraint::domain(&f, &mut conditions);
         match defined_towards(&conditions, x, positive) {
             Some(false) => return nowhere(),
             Some(true) => {
