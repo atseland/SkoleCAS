@@ -399,3 +399,44 @@ fn cas19_limits_are_named_in_the_message() {
     assert!(derivative.contains("20") && !derivative.contains("Feil bruk"), "{derivative}");
     assert!(shown("Sum(k, k, 1, 5/2)").contains("hele tall"));
 }
+
+// ---- Etterkontroll av fiksene ---------------------------------------------------------------
+
+#[test]
+fn cas4_roots_beyond_float_resolution_are_not_decided_by_samples() {
+    // Et stort endepunkt der de fleste prøvepunktene faller sammen med det, skal fortsatt gå.
+    exact(&[("Løs(ln(x) > 100)", "{x > e^100}")]);
+    // Endepunktene er samme flyttall; stikkprøver mellom dem finnes ikke.
+    let got = shown("Løs((x - 10^20)*(x - 10^20 - 1) < 0)");
+    assert!(got != "{}", "{got}");
+    exact(&[(
+        "Løs((x - 10^20)*(x - 10^20 - 1) = 0)",
+        "{x = 100000000000000000000, x = 100000000000000000001}",
+    )]);
+}
+
+#[test]
+fn cas4_one_root_written_two_ways_is_listed_once() {
+    for input in [
+        "(x - sqrt(3 + 2 sqrt(2)))*(x - 1 - sqrt(2)) = 0",
+        "(x - ln(6)/ln(2))*(x - 1 - ln(3)/ln(2)) = 0",
+    ] {
+        let found = skolecas_cas::solve(&parse(input).unwrap(), &["x".into()]).unwrap();
+        assert_eq!(found.len(), 1, "{input}: {found:?}");
+    }
+}
+
+#[test]
+fn cas6_flat_integrands_are_zero_only_when_that_is_certain() {
+    exact(&[("Integral(floor(x), x, 0, 1/2)", "0"), ("Integral(max(x, 0), x, -2, -1)", "0")]);
+    let narrow = "Integral(e^(-(x - 50)^2*10^30), x, 0, 100)";
+    assert!(!matches!(run(narrow).as_deref(), Ok("0")), "{}", shown(narrow));
+}
+
+#[test]
+fn cas13_the_internal_parameter_name_never_leaks() {
+    for input in ["Løs(a*sin(x - a) = 0, x)", "Løs(sin(a x) = 0, x)", "Løs(sin(x) = a, x)"] {
+        let got = shown(input);
+        assert!(!got.chars().any(char::is_control), "{input}: {got:?}");
+    }
+}

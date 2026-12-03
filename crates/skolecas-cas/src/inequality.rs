@@ -8,7 +8,6 @@ use crate::convert;
 use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
-use crate::simplify;
 use crate::solve::{self, Constraint, Domain, Solution};
 
 /// Et endepunkt: `node` er `None` for uendelig.
@@ -42,19 +41,7 @@ fn same(a: &End, b: &End) -> bool {
 
 /// Rekkefølgen på tallinja. Flyttall skiller ikke alltid to eksakte tall som ligger tett.
 fn order(a: &End, b: &End) -> Ordering {
-    compare_values((a.node.as_ref(), a.value), (b.node.as_ref(), b.value))
-}
-
-fn compare_values(a: (Option<&Node>, f64), b: (Option<&Node>, f64)) -> Ordering {
-    let first = a.1.total_cmp(&b.1);
-    let (Some(p), Some(q)) = (a.0, b.0) else { return first };
-    if p == q || (a.1 - b.1).abs() > 1e-10 * a.1.abs().max(1.0) {
-        return first;
-    }
-    match simplify::sign(&node::sub(p.clone(), q.clone())) {
-        Some(s) => s.cmp(&0),
-        None => first,
-    }
+    solve::compare_values((a.node.as_ref(), a.value), (b.node.as_ref(), b.value))
 }
 
 fn before(a: &End, b: &End) -> bool {
@@ -214,6 +201,12 @@ fn between(
             .map(|t| a + (b - a) * t)
             .collect(),
     };
+    // Delepunkter som er (nesten) samme flyttall, har ingen prøvepunkter mellom seg.
+    let inside = |x: &f64| a.is_none_or(|a| *x > a) && b.is_none_or(|b| *x < b);
+    let samples: Vec<f64> = samples.into_iter().filter(inside).collect();
+    if samples.is_empty() {
+        return Err(CasError::CannotSolve);
+    }
     let mut verdict = None;
     let mut equal = false;
     let mut undefined = 0;
@@ -323,7 +316,8 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     for c in &conditions {
         collect(&mut points, c.argument(), var, false, &[])?;
     }
-    points.sort_by(|a, b| compare_values((Some(&a.node), a.value), (Some(&b.node), b.value)));
+    points
+        .sort_by(|a, b| solve::compare_values((Some(&a.node), a.value), (Some(&b.node), b.value)));
     let l = Fun::new(&left, var)?;
     let r = Fun::new(&right, var)?;
     let domain = conditions

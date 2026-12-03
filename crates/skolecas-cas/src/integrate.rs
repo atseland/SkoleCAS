@@ -731,12 +731,16 @@ fn outside_domain(conditions: &[Constraint], x: &str, low: f64, high: f64) -> bo
     })
 }
 
-/// Punktene der integranden kan ha en topp eller et knekkpunkt: nullpunktene til den deriverte.
-/// `None` når de ikke kan finnes alle sammen.
+/// Har integranden knekkpunkter eller sprang, så den kan være null på hele delintervaller?
+fn piecewise(f: &Node) -> bool {
+    numeric::has_steps(f)
+        || f.any(&|n| matches!(n, Node::Func(m, _) if matches!(m.as_str(), "abs" | "min" | "max")))
+}
+
+/// Punktene der integranden kan ha en topp: nullpunktene til den deriverte. `None` når de ikke
+/// kan finnes alle sammen.
 fn features(f: &Node, x: &str) -> Option<Vec<f64>> {
-    let kinks =
-        |n: &Node| matches!(n, Node::Func(m, _) if matches!(m.as_str(), "abs" | "min" | "max"));
-    if numeric::has_steps(f) || f.any(&kinks) {
+    if piecewise(f) {
         return None;
     }
     let slope = simplify(&differentiate(f, x).ok()?).ok()?;
@@ -791,7 +795,7 @@ pub(crate) fn definite(
         }
         let fun = Fun::new(&f, x)?;
         let features = found.get_or_init(|| features(&f, x));
-        numeric::quadrature(&|t| fun.at(t), low, high, features.as_deref())
+        numeric::quadrature(&|t| fun.at(t), low, high, features.as_deref(), piecewise(&f))
     };
     // En antiderivert uten endelig grense viser at integralet divergerer.
     let diverges = Cell::new(false);

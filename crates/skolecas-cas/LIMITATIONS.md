@@ -18,6 +18,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Løs(A x = b, x)` der `A` er singulær og systemet har uendelig mange løsninger | Matriselikningen har ingen entydig løsning. `Løs([[…]])` med totalmatrisen viser dem. Matriser kan høyst være 20×20. |
 | `Taylor(ln(x), x, 0, 3)`, `Taylor(sqrt(x), x, 0, 1)`, `Taylor(abs(x), x, 0, 1)`, `Taylor(sin(x)/x, x, 0, 2)`, funksjoner med sprang | Funksjonen må være definert og deriverbar i en omegn av utviklingspunktet, kontrollert på uttrykket slik det er skrevet (også hevbare hull avvises). Orden høyst 20. |
 | Ulikheter med `floor`, `ceil`, `round`, `sign`, `mod`, `If` | Løsningsmengden har sprang som ikke finnes av fortegnsskjemaet. |
+| `Løs((x - 10^20)(x - 10^20 - 1) < 0)` | Delepunktene er samme flyttall, så fortegnet mellom dem kan ikke etterprøves. Likningen løses eksakt. |
 | `Løs(floor(x) = 2)` | Hele intervaller er løsninger. |
 | `Løs(sqrt(sin(x)) = a, x)`, `Løs(floor(x) = a, x)` og andre parameterlikninger der betingelsene ikke kan stilles opp eller ikke består kontrollen | Et svar uten riktige betingelser ville vært galt for noen parameterverdier. |
 | `Løs(x^2 = a, x, a > 1)` og andre antakelser enn fortegn (`> 0`, `>= 0`, `< 0`, `<= 0`, `!= 0`), antakelser på systemer og ulikheter, `Løs(sin(x) = 0, x, x > 0)` | Antakelsen kan ikke brukes. |

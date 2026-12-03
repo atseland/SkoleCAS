@@ -1,5 +1,6 @@
 //! Likninger og likningssystemer.
 
+use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
 use num_bigint::BigInt;
@@ -961,7 +962,14 @@ fn name_parameter(roots: &mut Roots, taken: &BTreeSet<String>) {
     let Some(name) = free.chain(numbered).find(|n| !taken.contains(n)) else { return };
     for root in &mut roots.list {
         if root.param.as_deref() == Some(PARAMETER) {
-            root.value = root.value.subs(PARAMETER, &node::sym(&name));
+            let to = node::sym(&name);
+            root.value = root.value.subs(PARAMETER, &to);
+            for c in &mut root.conditions {
+                *c = c.subs(PARAMETER, &to);
+            }
+            for input in &mut root.inputs {
+                *input = input.subs(PARAMETER, &to);
+            }
             root.param = Some(name.clone());
         }
     }
@@ -1135,7 +1143,8 @@ fn quadratic(a: &Node, b: &Node, c: &Node, domain: Domain) -> Result<Vec<Root>> 
 
 fn sort_roots(list: &mut Vec<Root>) {
     let key = |r: &Root| numeric::value(&r.sample()).unwrap_or(f64::INFINITY);
-    list.sort_by(|a, b| key(a).total_cmp(&key(b)));
+    let plain = |r: &Root| r.param.is_none().then_some(&r.value).cloned();
+    list.sort_by(|a, b| compare_values((plain(a).as_ref(), key(a)), (plain(b).as_ref(), key(b))));
     let mut out: Vec<Root> = Vec::new();
     for r in list.drain(..) {
         let k = key(&r);
@@ -1159,8 +1168,22 @@ fn sort_roots(list: &mut Vec<Root>) {
     *list = out;
 }
 
-/// Er to endelige verdier samme tall? To eksakte verdier er like bare når det kan bevises;
-/// toleransen gjelder tilnærminger.
+/// Rekkefølgen på tallinja. Flyttall skiller ikke alltid to eksakte tall som ligger tett, så da
+/// avgjør fortegnet til differansen.
+pub(crate) fn compare_values(a: (Option<&Node>, f64), b: (Option<&Node>, f64)) -> Ordering {
+    let rough = a.1.total_cmp(&b.1);
+    let (Some(p), Some(q)) = (a.0, b.0) else { return rough };
+    if p == q || (a.1 - b.1).abs() > 1e-10 * a.1.abs().max(1.0) {
+        return rough;
+    }
+    match sign(&node::sub(p.clone(), q.clone())) {
+        Some(s) => s.cmp(&0),
+        None => rough,
+    }
+}
+
+/// Er to endelige verdier samme tall? To eksakte verdier slås bare sammen når forenklingen eller
+/// utregning med høy presisjon viser at de er like; toleransen gjelder tilnærminger.
 pub(crate) fn same_value(a: (&Node, f64, bool), b: (&Node, f64, bool)) -> bool {
     let ((p, x, p_exact), (q, y, q_exact)) = (a, b);
     if p == q {
@@ -1169,7 +1192,24 @@ pub(crate) fn same_value(a: (&Node, f64, bool), b: (&Node, f64, bool)) -> bool {
     if (x - y).abs() > 1e-10 * x.abs().max(1.0) {
         return false;
     }
-    !(p_exact && q_exact) || simplify::is_zero(&node::sub(p.clone(), q.clone()))
+    if !(p_exact && q_exact) {
+        return true;
+    }
+    let difference = node::sub(p.clone(), q.clone());
+    if simplify::is_zero(&difference) {
+        return true;
+    }
+    if simplify::simplify(&difference).is_ok_and(|d| d.as_num().is_some()) {
+        return false;
+    }
+    match (precise::evaluate(p), precise::evaluate(q)) {
+        (Some(a), Some(b)) => {
+            let scale = a.abs().max(BigRational::one());
+            (a - b).abs() <= scale / BigRational::from_integer(BigInt::one() << 300)
+        }
+        // Logaritmer og vinkler: bare verdier flyttall ikke kan skille, regnes som samme tall.
+        _ => (x - y).abs() <= 4.0 * f64::EPSILON * x.abs(),
+    }
 }
 
 /// Poler og kanter av definisjonsmengden: nullpunktene til betingelsene.

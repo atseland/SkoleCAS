@@ -787,12 +787,14 @@ fn adaptive(f: &dyn Fn(f64) -> f64, mut cuts: Vec<f64>, low: f64, high: f64) -> 
 ///
 /// `features` er alle punkter der integranden kan ha en topp eller et knekkpunkt, når de er
 /// kjent; da deles det tett rundt dem og endepunktene. Uten dem må to ulike oppdelinger være
-/// enige, og en integrand som ser ut til å være null overalt avvises.
+/// enige. `piecewise` sier at integranden kan være null på hele delintervaller (`floor`, `max`);
+/// ellers avvises en integrand som uten kjente punkter ser ut til å være null overalt.
 pub(crate) fn quadrature(
     f: &dyn Fn(f64) -> f64,
     a: f64,
     b: f64,
     features: Option<&[f64]>,
+    piecewise: bool,
 ) -> Result<f64> {
     let (low, high) = (a.min(b), a.max(b));
     let sign = if a <= b { 1.0 } else { -1.0 };
@@ -811,7 +813,8 @@ pub(crate) fn quadrature(
     if features.is_none() {
         let other = adaptive(f, base_cuts(low, high, 47), low, high)?;
         let scale = result.total.abs().max(result.mass.min(1.0));
-        if result.mass < 1e-12 || (result.total - other.total).abs() > 1e-8 * scale {
+        let unseen = !piecewise && result.mass < 1e-12;
+        if unseen || (result.total - other.total).abs() > 1e-8 * scale {
             return unsupported(
                 "Integralet kan ikke regnes ut sikkert: en smal topp i integranden kan bli \
                  oversett.",
