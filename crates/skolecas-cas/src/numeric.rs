@@ -2,19 +2,69 @@
 
 use skolecas_expr::{BindVar, EmptyEnv, Expr, Number, eval_f64};
 
+use num_traits::Zero;
+
 use crate::convert;
-use crate::error::{CasError, Result};
-use crate::node::Node;
+use crate::error::{CasError, Result, unsupported};
+use crate::node::{Cn, Node};
+use crate::precise;
 
 /// Verdien til et konstant uttrykk, også når den er uendelig eller udefinert (NaN).
 pub(crate) fn raw_value(node: &Node) -> Option<f64> {
     eval_f64(&convert::to_expr(node).ok()?, &EmptyEnv).ok()
 }
 
-/// Verdien til et konstant uttrykk, når den er endelig.
+/// Verdien til et konstant uttrykk, når den er endelig og til å stole på.
 pub(crate) fn value(node: &Node) -> Option<f64> {
-    let expr = convert::to_expr(node).ok()?;
-    eval_f64(&expr, &EmptyEnv).ok().filter(|v| v.is_finite())
+    match reliable(node) {
+        Value::Good(v) => Some(v).filter(|v| v.is_finite()),
+        // Fortegn og størrelse kan fortsatt brukes grovt når leddene nuller ut hverandre.
+        Value::Cancelled(v) => Some(v).filter(|v| v.is_finite()),
+        Value::Failed => None,
+    }
+}
+
+pub(crate) enum Value {
+    Good(f64),
+    /// Leddene nuller nesten ut hverandre, og høyere presisjon er ikke tilgjengelig.
+    Cancelled(f64),
+    Failed,
+}
+
+fn float(node: &Node) -> Option<f64> {
+    eval_f64(&convert::to_expr(node).ok()?, &EmptyEnv).ok()
+}
+
+/// Størst mulig tap av siffer i en sum inne i uttrykket: `min |sum| / max |ledd|`.
+fn cancellation(node: &Node) -> f64 {
+    let mut worst = node.children().iter().map(|c| cancellation(c)).fold(1.0, f64::min);
+    if let Node::Add(terms) = node
+        && !node.has_symbols()
+        && let Some(sum) = float(node)
+    {
+        let largest = terms.iter().filter_map(float).map(f64::abs).fold(0.0, f64::max);
+        if largest > 0.0 && largest.is_finite() {
+            worst = worst.min(sum.abs() / largest);
+        }
+    }
+    worst
+}
+
+pub(crate) fn reliable(node: &Node) -> Value {
+    let Some(v) = float(node) else { return Value::Failed };
+    let loss = cancellation(node);
+    let degenerate = v == 0.0 || !v.is_finite() || v.abs() < f64::MIN_POSITIVE;
+    if loss >= 1e-3 && !degenerate {
+        return Value::Good(v);
+    }
+    if let Some(exact) = precise::evaluate(node) {
+        return match num_traits::ToPrimitive::to_f64(&exact) {
+            // En verdi som ikke er null, men blir 0 eller ∞, kan ikke skrives som flyttall.
+            Some(w) if w.is_finite() && (w != 0.0 || exact.is_zero()) => Value::Good(w),
+            _ => Value::Failed,
+        };
+    }
+    if loss < 1e-11 { Value::Cancelled(v) } else { Value::Good(v) }
 }
 
 /// En funksjon av én variabel.
@@ -125,11 +175,27 @@ fn dedupe(mut roots: Vec<f64>) -> Vec<f64> {
         .collect()
 }
 
+/// Alle røtter i `[a, b]`: oppløsningen økes til antallet står stille.
+pub(crate) fn all_roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<Vec<f64>> {
+    let mut found = sampled_roots(f, a, b, 4000);
+    for steps in [11_003, 31_009, 90_001] {
+        let finer = sampled_roots(f, a, b, steps);
+        if finer.len() == found.len() {
+            return Ok(finer);
+        }
+        found = finer;
+    }
+    unsupported("Røttene ligger for tett til å finnes sikkert. Velg et mindre intervall.")
+}
+
 /// Røtter i `[a, b]`.
 pub(crate) fn roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Vec<f64> {
-    const STEPS: usize = 4000;
-    let h = (b - a) / STEPS as f64;
-    let points: Vec<f64> = (0..=STEPS).map(|i| a + h * i as f64).collect();
+    sampled_roots(f, a, b, 4000)
+}
+
+fn sampled_roots(f: &dyn Fn(f64) -> f64, a: f64, b: f64, steps: usize) -> Vec<f64> {
+    let h = (b - a) / steps as f64;
+    let points: Vec<f64> = (0..=steps).map(|i| a + h * i as f64).collect();
     let mut out = Vec::new();
     scan_points(f, &points, &mut out);
     dedupe(out)
@@ -193,7 +259,7 @@ pub(crate) fn newton(f: &dyn Fn(f64) -> f64, x0: f64) -> Option<f64> {
             return None;
         }
         if y == 0.0 {
-            return Some(x);
+            return is_root(f, x).then_some(x);
         }
         let h = 1e-6 * x.abs().max(1.0);
         let d = (f(x + h) - f(x - h)) / (2.0 * h);
@@ -217,7 +283,28 @@ pub(crate) fn newton(f: &dyn Fn(f64) -> f64, x0: f64) -> Option<f64> {
         }
         x = next;
     }
-    (f(x).abs() < 1e-7).then_some(x)
+    is_root(f, x).then_some(x)
+}
+
+/// Er `x` et nullpunkt, og ikke bare et sted der `f` er liten (som `1/x` langt ute)?
+fn is_root(f: &dyn Fn(f64) -> f64, x: f64) -> bool {
+    let y = f(x);
+    if y == 0.0 {
+        let h = 1e-3 * x.abs().max(1.0);
+        // Underflyt gir hele områder med nuller.
+        return f(x - h) != 0.0 || f(x + h) != 0.0;
+    }
+    if !(y.abs() < 1e-7) || x.abs() > 1e15 {
+        return false;
+    }
+    let h = 1e-7 * x.abs().max(1.0);
+    let (a, b) = (f(x - h), f(x + h));
+    if a * b < 0.0 {
+        return true;
+    }
+    // Dobbeltrot: verdien må vokse klart når vi går bort fra punktet.
+    let h = 1e-3 * x.abs().max(1.0);
+    y.abs() < 1e-10 && f(x - h).abs() > 100.0 * y.abs() && f(x + h).abs() > 100.0 * y.abs()
 }
 
 /// Halvering helt ned til maskinpresisjon.
@@ -439,7 +526,23 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
         )
         && let Ok(v) = eval_f64(expr, &EmptyEnv)
     {
-        return decimal_expr(v, digits);
+        let Ok(node) = convert::from_expr(expr) else { return decimal_expr(v, digits) };
+        if node.is_zero() || node.any(&|x| *x == Node::Const(Cn::Inf)) {
+            return decimal_expr(v, digits);
+        }
+        return match reliable(&node) {
+            Value::Good(w) if w.is_finite() && w != 0.0 => decimal_expr(w, digits),
+            Value::Good(w) if w.is_nan() => decimal_expr(w, digits),
+            Value::Good(w) if w == 0.0 && precise::evaluate(&node).is_some() => {
+                decimal_expr(w, digits)
+            }
+            Value::Cancelled(_) => unsupported(
+                "Leddene nuller nesten ut hverandre, så desimalverdien blir upålitelig.",
+            ),
+            _ => unsupported(
+                "Tallverdien er for stor eller for liten til å skrives som desimaltall.",
+            ),
+        };
     }
     let go = |e: &Expr| approximate(e, digits);
     let all = |v: &[Expr]| v.iter().map(go).collect::<Result<Vec<_>>>();

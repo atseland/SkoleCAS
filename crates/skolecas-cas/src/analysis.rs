@@ -59,6 +59,51 @@ fn point(f: &Node, var: &str, root: &Root) -> Result<Option<Expr>> {
     Ok(Some(Expr::Tuple(vec![x, y])))
 }
 
+/// Punkter der `f` er sammenhengende, men den deriverte `d` ikke finnes (knekk, loddrett
+/// tangent). Der kan `d` skifte fortegn uten å ha et nullpunkt.
+fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>> {
+    let mut conditions = Vec::new();
+    solve::constraints(&convert::to_expr(d)?, var, &mut conditions);
+    let mut suspects: Vec<Node> = conditions.iter().map(|c| c.argument().clone()).collect();
+    absolute_arguments(f, &mut suspects);
+    let fun = Fun::new(f, var)?;
+    let mut out: Vec<Root> = Vec::new();
+    for g in suspects.into_iter().filter(|g| g.depends_on(var)) {
+        // abs(u) og u^(2/3) er null akkurat der u er det.
+        let g = match &g {
+            Node::Func(n, a) if n == "abs" && a.len() == 1 => a[0].clone(),
+            Node::Pow(b, e) if e.as_num().is_some_and(num_traits::Signed::is_positive) => {
+                (**b).clone()
+            }
+            _ => g,
+        };
+        for r in zeros_of(&g, var, range)? {
+            let Some(at) = numeric::value(&r.value) else { continue };
+            let h = 1e-9 * at.abs().max(1.0);
+            let y = fun.at(at);
+            let continuous = y.is_finite()
+                && (fun.at(at - h) - y).abs() < 1e-2
+                && (fun.at(at + h) - y).abs() < 1e-2;
+            if continuous {
+                out.push(r);
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn absolute_arguments(f: &Node, out: &mut Vec<Node>) {
+    if let Node::Func(n, a) = f
+        && n == "abs"
+        && a.len() == 1
+    {
+        out.push(a[0].clone());
+    }
+    for c in f.children() {
+        absolute_arguments(c, out);
+    }
+}
+
 /// Punkter der den deriverte av orden `order - 1` har ekstremalverdi, altså der den deriverte av
 /// orden `order` skifter fortegn.
 fn turning(f: &Node, var: &str, order: u32, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
@@ -67,7 +112,11 @@ fn turning(f: &Node, var: &str, order: u32, range: Option<(f64, f64)>) -> Result
     if d.is_zero() {
         return Ok(Vec::new());
     }
-    let roots = zeros_of(&d, var, range)?;
+    let mut roots = zeros_of(&d, var, range)?;
+    roots.extend(kinks(&f, &d, var, range)?);
+    let value = |r: &Root| numeric::value(&r.value).unwrap_or(f64::INFINITY);
+    roots.sort_by(|a, b| value(a).total_cmp(&value(b)));
+    roots.dedup_by(|a, b| (value(a) - value(b)).abs() <= 1e-9 * value(b).abs().max(1.0));
     let values: Vec<f64> = roots.iter().filter_map(|r| numeric::value(&r.value)).collect();
     let mut out = Vec::new();
     for r in &roots {
@@ -97,6 +146,10 @@ pub(crate) fn tangent(f: &Node, var: &str, a: &Node) -> Result<Expr> {
     let value = f.subs(var, a);
     let slope = calculus::derivative(&f, var, 1)?.subs(var, a);
     if value == Node::Undefined || slope == Node::Undefined {
+        return Err(CasError::Undefined);
+    }
+    let unreal = |g: &Node| !g.has_symbols() && numeric::value(g).is_none();
+    if unreal(&value) || unreal(&slope) {
         return Err(CasError::Undefined);
     }
     let line = node::add(vec![

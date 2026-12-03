@@ -25,6 +25,7 @@ mod integrate;
 mod mpoly;
 mod node;
 mod numeric;
+mod precise;
 mod simplify;
 mod solve;
 mod upoly;
@@ -309,6 +310,18 @@ fn agree_numerically(a: &Expr, b: &Expr) -> bool {
     checked >= 3 || (names.is_empty() && checked > 0)
 }
 
+/// Bygget kun av tall, symboler, `+`, `·` og heltallspotenser (og tallrøtter)?
+fn is_algebraic(node: &Node) -> bool {
+    match node {
+        Node::Num(_) | Node::Sym(_) => true,
+        Node::Add(a) | Node::Mul(a) => a.iter().all(is_algebraic),
+        Node::Pow(b, e) => e
+            .as_num()
+            .is_some_and(|r| is_algebraic(b) && (r.is_integer() || matches!(**b, Node::Num(_)))),
+        Node::Const(_) | Node::Func(..) | Node::Undefined => false,
+    }
+}
+
 /// Er de to uttrykkene (eller likningene) matematisk like? Når symbolsk forenkling ikke avgjør
 /// det, brukes numeriske stikkprøver.
 pub fn is_equal(a: &Expr, b: &Expr) -> Result<bool> {
@@ -339,6 +352,11 @@ pub fn is_equal(a: &Expr, b: &Expr) -> Result<bool> {
             if simplify::is_zero(&node::sub(p.clone(), q.clone())) {
                 return Ok(true);
             }
+            // For tall og rasjonale uttrykk avgjør den eksakte regningen; stikkprøver ville
+            // godtatt `10^20 = 10^20 + 1`.
+            if is_algebraic(&p) && is_algebraic(&q) {
+                return Ok(false);
+            }
             Ok(agree_numerically(&convert::to_expr(&p)?, &convert::to_expr(&q)?))
         }
     }
@@ -364,5 +382,12 @@ pub fn inflection_points(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> R
 
 /// Tangenten i `var = at`, som likningen `y = …`.
 pub fn tangent(expr: &Expr, var: &str, at: &Expr) -> Result<Expr> {
-    analysis::tangent(&function_node(expr)?, var, &convert::from_expr(at)?)
+    let at = convert::from_expr(at)?;
+    let mut conditions = Vec::new();
+    solve::constraints(body(expr)?, var, &mut conditions);
+    let root = solve::Root::exact(at.clone());
+    if !conditions.iter().all(|c| c.holds(var, &root)) {
+        return Err(CasError::Undefined);
+    }
+    analysis::tangent(&function_node(expr)?, var, &at)
 }

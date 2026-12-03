@@ -93,6 +93,36 @@ fn interval_relation(var: &str, interval: &Expr) -> Expr {
     }
 }
 
+/// `a + b·i` med desimaltall.
+fn decimal_complex(value: &Node) -> Result<Expr> {
+    let terms = match value {
+        Node::Add(t) => t.clone(),
+        other => vec![other.clone()],
+    };
+    let (mut re, mut im) = (0.0, 0.0);
+    for t in terms {
+        let (c, rest) = node::split_coeff(&t);
+        let c = c.to_f64().ok_or(CasError::CannotSolve)?;
+        match rest {
+            Node::Const(Cn::I) => im += c,
+            r if r.is_one() => re += c,
+            _ => return convert::to_expr(value),
+        }
+    }
+    let imaginary = Expr::binary(
+        BinaryOp::Mul,
+        numeric::decimal_expr(im.abs(), DIGITS)?,
+        Expr::Constant(Constant::I),
+    );
+    let real = numeric::decimal_expr(re, DIGITS)?;
+    let op = if im < 0.0 { BinaryOp::Sub } else { BinaryOp::Add };
+    Ok(if re == 0.0 {
+        if im < 0.0 { Expr::negate(imaginary) } else { imaginary }
+    } else {
+        Expr::binary(op, real, imaginary)
+    })
+}
+
 /// En kandidat til løsning.
 #[derive(Debug, Clone)]
 pub(crate) struct Root {
@@ -105,7 +135,7 @@ pub(crate) struct Root {
 }
 
 impl Root {
-    fn exact(value: Node) -> Self {
+    pub(crate) fn exact(value: Node) -> Self {
         Root { value, exact: true, check: false, param: None }
     }
 
@@ -136,6 +166,9 @@ impl Root {
     }
 
     pub(crate) fn to_expr(&self) -> Result<Expr> {
+        if !self.exact && self.value.any(&|x| *x == Node::Const(Cn::I)) {
+            return decimal_complex(&self.value);
+        }
         let e = convert::to_expr(&self.value)?;
         if self.exact { Ok(e) } else { numeric::approximate(&e, DIGITS) }
     }
@@ -176,7 +209,7 @@ impl Constraint {
         }
     }
 
-    fn holds(&self, var: &str, root: &Root) -> bool {
+    pub(crate) fn holds(&self, var: &str, root: &Root) -> bool {
         let g = self.argument().subs(var, &root.sample());
         if g == Node::Undefined {
             return false;
@@ -1098,6 +1131,17 @@ fn admissible(list: Vec<Root>, test: &Test<'_>) -> Option<Vec<Root>> {
     Some(out)
 }
 
+/// Er `var` bare brukt i summer, produkter og heltallspotenser?
+fn rational_in(f: &Node, var: &str) -> bool {
+    match f {
+        _ if !f.depends_on(var) => true,
+        Node::Sym(_) => true,
+        Node::Add(a) | Node::Mul(a) => a.iter().all(|c| rational_in(c, var)),
+        Node::Pow(b, e) => e.as_num().is_some_and(BigRational::is_integer) && rational_in(b, var),
+        _ => false,
+    }
+}
+
 /// Har uttrykket en verdi som ikke er et reelt tall?
 fn is_unreal(value: &Node) -> bool {
     if value.any(&|x| *x == Node::Const(Cn::I)) {
@@ -1116,6 +1160,9 @@ pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> 
     if domain == Domain::Real && f.any(&|x| *x == Node::Const(Cn::I)) {
         return complex_input();
     }
+    if domain == Domain::Complex && !rational_in(&f, var) {
+        return unsupported("KLøs støtter bare polynomlikninger og rasjonale likninger.");
+    }
     let mut conditions = Vec::new();
     constraints(expr, var, &mut conditions);
     let mut guards = Vec::new();
@@ -1131,7 +1178,10 @@ pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> 
     let prepared = double_angles(&prepare(&f, var));
     let (mut roots, searched) = match zeros(&prepared, var, domain, 0) {
         Ok(r) => (r, false),
-        Err(CasError::CannotSolve | CasError::TooLarge) => (search(&f, var)?, true),
+        // Et numerisk søk finner bare reelle røtter.
+        Err(CasError::CannotSolve | CasError::TooLarge) if domain == Domain::Real => {
+            (search(&f, var)?, true)
+        }
         Err(other) => return Err(other),
     };
     roots.list = match admissible(roots.list, &test) {
@@ -1554,9 +1604,22 @@ pub(crate) fn numeric_roots(
     let fun = function_of(expr, var)?;
     let f = |x: f64| fun.at(x);
     let found = match range {
-        Some((a, b)) if a.is_finite() && b.is_finite() && a < b => numeric::roots_in(&f, a, b),
+        Some((a, b)) if a.is_finite() && b.is_finite() && a < b => numeric::all_roots_in(&f, a, b)?,
         Some(_) => return invalid("Ugyldig intervall."),
-        None => numeric::roots_global(&f),
+        None => {
+            let (found, truncated) = numeric::roots_global_counted(&f);
+            if truncated {
+                return unsupported(
+                    "Det finnes svært mange løsninger. Oppgi et intervall: NLøs(likning, x, a, b).",
+                );
+            }
+            if found.is_empty() {
+                return unsupported(
+                    "Fant ingen numeriske løsninger. Prøv et intervall eller en startverdi.",
+                );
+            }
+            found
+        }
     };
     found.into_iter().map(|v| numeric_solution(var, v)).collect()
 }
