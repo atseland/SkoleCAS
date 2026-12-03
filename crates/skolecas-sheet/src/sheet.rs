@@ -60,6 +60,9 @@ pub fn parse_number(s: &str) -> Option<f64> {
     s.replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
+/// Enkeltceller, områder og eksterne navn en formel viser til.
+pub type Precedents<'a> = (&'a BTreeSet<CellRef>, &'a BTreeSet<CellRange>, &'a BTreeSet<String>);
+
 /// Et regneark. Hver endring regner om cellene som berøres og returnerer dem.
 #[derive(Debug, Clone, Default)]
 pub struct Sheet {
@@ -198,6 +201,24 @@ impl Sheet {
     /// Navnene utenfor regnearket som formlene bruker.
     pub fn external_names(&self) -> BTreeSet<&str> {
         self.external_dependents.keys().map(String::as_str).collect()
+    }
+
+    /// Det formelen i cellen viser til direkte: enkeltceller, områder og navn utenfor arket.
+    pub fn precedents(&self, c: CellRef) -> Option<Precedents<'_>> {
+        match &self.cells.get(&c)?.content {
+            Content::Formula(f) => Some((&f.cells, &f.ranges, &f.external)),
+            _ => None,
+        }
+    }
+
+    /// Har arkene samme råtekst og formatering? Verdiene sammenlignes ikke.
+    pub fn same_content(&self, other: &Sheet) -> bool {
+        self.cells.len() == other.cells.len()
+            && self
+                .cells
+                .iter()
+                .zip(&other.cells)
+                .all(|((a, x), (b, y))| a == b && x.input == y.input && x.format == y.format)
     }
 
     /// Tallene i et område, radvis. Annet innhold hoppes over.

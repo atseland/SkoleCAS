@@ -1,0 +1,57 @@
+/* Eksamensmodus skal være synlig på avstand. */
+.exam-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  border: 6px solid #e8590c;
+  pointer-events: none;
+}
+
+.app.examining {
+  padding: 0 6px 6px;
+}
+
+.exam-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  align-items: center;
+  margin: 0 -6px;
+  padding: 10px 16px;
+  background: #e8590c;
+  color: #1b1004;
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-banner strong {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.exam-banner button {
+  margin-left: auto;
+  border-color: #1b1004;
+  background: #fff;
+  color: #1b2430;
+}
+
+.exam-warning {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 16px;
+  background: var(--danger-soft);
+  font-weight: 600;
+}
+
+.exam-summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.exam-summary dd {
+  margin: 0;
+}

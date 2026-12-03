@@ -1,0 +1,33 @@
+/* Kalkulatoren. */
+.calc-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.calc-options [role="group"] {
+  display: flex;
+  gap: 4px;
+}
+
+.calc-options .chip[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.calc-answer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.calc-answer output {
+  color: var(--ink);
+}
+
+.calc-keys {
+  padding: 8px 10px 0;
+}

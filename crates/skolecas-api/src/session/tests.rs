@@ -1,4 +1,5 @@
 use super::*;
+use crate::CalcResult;
 use crate::{Cas, CasStatus, Definitions, DrawItem, ObjectKind};
 
 fn ok(session: &mut Session, input: &str) -> ObjectDto {
@@ -454,7 +455,8 @@ fn cas_rows_reference_each_other() {
 #[test]
 fn calculator_changes_nothing() {
     let s = Session::new();
-    assert_eq!(row(s.calculate("sqrt(16) + 1")).output.unwrap().text, "5");
+    let CalcResult::Ok { answer } = s.calculate("sqrt(16) + 1", false, &[]) else { panic!() };
+    assert_eq!(answer.decimal.text, "5");
     assert!(!s.document_state().dirty);
 }
 
@@ -480,3 +482,7 @@ fn the_symbolic_engine_can_be_replaced() {
     let mut s = Session::with_engines(Engines { cas: Box::new(Doubler) });
     assert_eq!(row(s.cas_eval(1, "1", CasMode::Expand)).output.unwrap().text, "(1, 1)");
 }
+
+// --- cas ---
+mod cas;
+mod settings;

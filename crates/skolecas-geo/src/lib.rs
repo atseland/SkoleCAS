@@ -19,6 +19,7 @@
 //! assert_eq!(c.value(m).unwrap().as_point(), Some(Point2::new(3.0, 1.0)));
 //! ```
 
+pub mod angles;
 mod command;
 mod compute;
 mod construction;
@@ -29,12 +30,21 @@ pub mod geom;
 mod graph;
 mod hit;
 mod input;
+mod look;
+mod modes;
 mod naming;
 mod primitives;
 mod record;
+// --- sheet ---
+mod sheet;
 mod style;
+pub mod symbolic;
 mod tools;
 mod value;
+// --- probability ---
+mod distributions;
+mod panel;
+// --- /probability ---
 
 use serde::{Deserialize, Serialize};
 
@@ -44,9 +54,14 @@ pub use error::GeoError;
 pub use expression::GeoEnv;
 pub use geom::{Point2, Vec2};
 pub use input::Suggestion;
+pub use look::{Dash, LabelContent, Labeling, Look, PointStyle};
+pub use modes::TextPlacement;
 pub use primitives::{GeoPrimitive, Label, Shape};
 pub use record::{LoadError, Record};
+// --- sheet ---
+pub use sheet::SheetCell;
 pub use skolecas_num::Viewport;
+pub use skolecas_sheet as spreadsheet;
 pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};
 pub use tools::{Click, Tool, ToolOutcome, ToolSession};
 pub use value::{AngleArc, AngleValue, GeoValue, Line};

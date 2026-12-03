@@ -1,0 +1,237 @@
+//! Koblingen til `skolecas-cas`: adapteren bak [`Cas`], og de eksakte verdiene i algebrafeltet.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
+
+use skolecas_expr::{Expr, to_latex, to_text};
+use skolecas_geo::angles;
+use skolecas_geo::symbolic::{self, Binding, Lookup};
+use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
+
+use crate::{Cas, CasMode, Definition, Definitions, ValueDto, cas_rows, format};
+
+/// Gjeldende siffer i numeriske svar.
+const DIGITS: u8 = 10;
+/// Så mange svar huskes før hukommelsen tømmes.
+const CACHE: usize = 256;
+
+type Answer = Result<Expr, String>;
+
+/// Den symbolske motoren. Radene regnes ut på nytt ved hver endring i dokumentet, så svarene
+/// huskes til spørsmålet eller definisjonene endrer seg.
+#[derive(Default)]
+pub struct SymbolicCas {
+    answers: Mutex<HashMap<String, Answer>>,
+}
+
+/// Definisjonene i en CAS-rad sett fra motoren.
+struct Scope<'a>(&'a Definitions);
+
+impl Lookup for Scope<'_> {
+    fn binding(&self, name: &str) -> Option<Binding> {
+        self.0.get(name).map(|d| match &d.params {
+            Some(params) => Binding::Function { params: params.clone(), body: d.value.clone() },
+            None => Binding::Value(d.value.clone()),
+        })
+    }
+}
+
+/// Kommandoen en knapp utfører; `None` for knappene som bare regner ut.
+pub(crate) fn command_of(mode: CasMode) -> Option<&'static str> {
+    Some(match mode {
+        CasMode::Solve => "Løs",
+        CasMode::NSolve => "NLøs",
+        CasMode::Factor => "Faktoriser",
+        CasMode::Expand => "Utvid",
+        CasMode::Derivative => "Deriver",
+        CasMode::Integral => "Integrer",
+        CasMode::Exact | CasMode::Numeric | CasMode::Keep => return None,
+    })
+}
+
+/// `a = verdi` skrevet på en rad er en likning når raden skal løses.
+fn equation(expr: &Expr) -> Expr {
+    match expr {
+        Expr::Assign { name, params: None, value } => {
+            Expr::equation(Expr::symbol(name.clone()), (**value).clone())
+        }
+        Expr::List(items) => Expr::List(items.iter().map(equation).collect()),
+        other => other.clone(),
+    }
+}
+
+/// Raden slik knappen gjør den om til en kommando. En definisjon beholder navnet utenpå.
+pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
+    let Some(command) = command_of(mode) else { return expr.clone() };
+    // En rad som allerede er kommandoen, pakkes ikke inn to ganger.
+    if let Expr::Call { name, .. } = expr
+        && name == command
+    {
+        return expr.clone();
+    }
+    match expr {
+        Expr::Assign { params: Some(_), .. } => Expr::call(command, vec![expr.clone()]),
+        other if matches!(mode, CasMode::Solve | CasMode::NSolve) => {
+            Expr::call(command, vec![equation(other)])
+        }
+        Expr::Assign { value, .. } => Expr::call(command, vec![(**value).clone()]),
+        other => Expr::call(command, vec![other.clone()]),
+    }
+}
+
+fn compute(mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
+    let scope = Scope(definitions);
+    let result = symbolic::evaluate(&with_command(mode, expr), &scope)?;
+    if mode != CasMode::Numeric {
+        return Ok(result);
+    }
+    skolecas_cas::eval_command(
+        "Numerisk",
+        &[result],
+        skolecas_cas::Mode::Numeric { digits: DIGITS },
+    )
+    .map_err(|e| e.to_string())
+}
+
+impl Cas for SymbolicCas {
+    fn simplify(&self, expr: &Expr) -> Option<Expr> {
+        skolecas_cas::simplify(expr).ok()
+    }
+
+    fn eval_command(
+        &self,
+        mode: CasMode,
+        expr: &Expr,
+        definitions: &Definitions,
+    ) -> Option<Answer> {
+        if mode == CasMode::Keep {
+            return Some(Ok(expr.clone()));
+        }
+        let key = format!("{mode:?}|{expr:?}|{definitions:?}");
+        let mut answers = self.answers.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(known) = answers.get(&key) {
+            return Some(known.clone());
+        }
+        let answer = compute(mode, expr, definitions);
+        if answers.len() >= CACHE {
+            answers.clear();
+        }
+        answers.insert(key, answer.clone());
+        Some(answer)
+    }
+}
+
+/// Definisjonene i dokumentet, slik CAS-radene og kalkulatoren ser dem.
+pub(crate) fn definitions(c: &Construction) -> Definitions {
+    let lookup = symbolic::lookup(c);
+    // Målefunksjoner inne i definisjonene regnes ut her; motoren kjenner ikke objektene.
+    let measured = |e: &Expr| cas_rows::measured(e, c, &Definitions::new());
+    c.objects()
+        .filter_map(|o| {
+            let definition = match lookup.binding(&o.name)? {
+                Binding::Function { params, body } => {
+                    Definition { params: Some(params), value: measured(&body) }
+                }
+                Binding::Value(value) => Definition { params: None, value: measured(&value) },
+                Binding::Unusable => return None,
+            };
+            Some((o.name.clone(), definition))
+        })
+        .collect()
+}
+
+pub(crate) fn shown(expr: &Expr) -> ValueDto {
+    ValueDto { text: to_text(expr), latex: to_latex(expr) }
+}
+
+/// Verdien og alt den bygger på er skrevet inn, så den kan regnes eksakt.
+fn written_all_the_way(c: &Construction, object: &GeoObject) -> bool {
+    let mut stack: Vec<ObjectId> = object.parents().to_vec();
+    let mut seen = std::collections::BTreeSet::new();
+    while let Some(id) = stack.pop() {
+        if !seen.insert(id) {
+            continue;
+        }
+        let Some(parent) = c.get(id) else { return false };
+        if !matches!(parent.definition, Source::Expression(_)) {
+            return false;
+        }
+        stack.extend(parent.parents());
+    }
+    true
+}
+
+fn literal(expr: &Expr) -> bool {
+    match expr {
+        Expr::Number(_) => true,
+        Expr::Unary { op: skolecas_expr::UnaryOp::Neg | skolecas_expr::UnaryOp::Degree, expr } => {
+            literal(expr)
+        }
+        Expr::Tuple(v) | Expr::List(v) => v.iter().all(literal),
+        _ => false,
+    }
+}
+
+/// Det symbolske svaret på et objekt definert med kommandoer: eksakt og som desimaltall.
+pub(crate) fn answer(object: &GeoObject) -> Option<Result<(ValueDto, ValueDto), String>> {
+    let result = match object.symbolic_result()? {
+        Ok(result) => result,
+        Err(message) => return Some(Err(message.to_owned())),
+    };
+    // Funksjoner vises uten hodet; det står i definisjonen.
+    let result = match result {
+        Expr::Assign { value, .. } => value,
+        other => other,
+    };
+    let exact = shown(result);
+    let decimal = match object.kind {
+        // Funksjoner og linjer vises i den eksakte formen også i desimalvisningen.
+        ObjectKind::List => skolecas_cas::numeric(result, DIGITS)
+            .map_or_else(|_| exact.clone(), |e| shown(&format::rounded_expr(&e))),
+        _ => exact.clone(),
+    };
+    Some(Ok((exact, decimal)))
+}
+
+/// Den eksakte, forenklede formen av et inntastet objekt, når den skiller seg fra definisjonen.
+pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Option<ValueDto> {
+    let Source::Expression(e) = &object.definition else { return None };
+    let value = match e {
+        Expr::Assign { value, .. } => value,
+        other => other,
+    };
+    if literal(value) || matches!(object.kind, ObjectKind::Angle | ObjectKind::Text) {
+        return None;
+    }
+    let asked = if c.degrees() { angles::radian_form(value) } else { value.clone() };
+    let source = if object.kind == ObjectKind::Number {
+        if !object.value.is_defined() || !written_all_the_way(c, object) {
+            return None;
+        }
+        symbolic::expand(&asked, &symbolic::lookup(c)).ok()?
+    } else {
+        asked
+    };
+    let simple = cas.simplify(&source)?;
+    let simple = if c.degrees() { angles::degree_form(&simple) } else { simple };
+    (simple != *value).then(|| shown(&simple))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skolecas_expr::parse;
+
+    #[test]
+    fn answers_depend_on_definitions() {
+        let cas = SymbolicCas::default();
+        let expr = parse("a + 1").unwrap();
+        let mut definitions = Definitions::new();
+        let run = |d: &Definitions| {
+            to_text(&cas.eval_command(CasMode::Exact, &expr, d).unwrap().unwrap())
+        };
+        assert_eq!(run(&definitions), "a + 1");
+        definitions.insert("a".into(), Definition { params: None, value: parse("2").unwrap() });
+        assert_eq!(run(&definitions), "3");
+    }
+}

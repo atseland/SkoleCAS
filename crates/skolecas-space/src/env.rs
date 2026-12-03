@@ -28,6 +28,9 @@ impl<const N: usize> Env for Bound<'_, N> {
         }
         self.parent.call_expr(name, args)
     }
+    fn degrees(&self) -> bool {
+        self.parent.degrees()
+    }
 }
 
 fn mentions(expr: &Expr, names: &[&str]) -> bool {

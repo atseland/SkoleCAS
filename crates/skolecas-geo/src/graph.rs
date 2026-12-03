@@ -32,7 +32,7 @@ impl Graph<'_> {
 
 /// Uttrykket og variabelen bak en graf, uavhengig av gjeldende verdier.
 fn body(object: &GeoObject) -> Option<(&Expr, &str)> {
-    let expr = object.definition.expr()?;
+    let expr = object.effective_expr()?;
     match (object.kind, expr) {
         (ObjectKind::Function, Expr::Assign { params: Some(params), value, .. }) => {
             match params.as_slice() {
@@ -174,7 +174,7 @@ pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f
         let range = (view.ymin, view.ymax);
         return sample_function(body, var, &env, view.xmin, view.xmax, view.px_width, range);
     }
-    let Some(expr) = object.definition.expr() else { return Vec::new() };
+    let Some(expr) = object.effective_expr() else { return Vec::new() };
     let resolution = (view.px_width / IMPLICIT_CELL_PX).clamp(100.0, 400.0) as usize;
     match (object.kind, &object.value) {
         (ObjectKind::Equation, _) => implicit_curve(expr, &env, view, resolution),
@@ -219,7 +219,7 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
             Point2::new(x, g.at(&env, x))
         }));
     }
-    let expr = object.definition.expr()?;
+    let expr = object.effective_expr()?;
     match (object.kind, &object.value) {
         (ObjectKind::Equation, _) => {
             let Expr::Equation { lhs, rhs } = expr else { return None };

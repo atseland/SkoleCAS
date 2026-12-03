@@ -1,0 +1,114 @@
+//! Fordelingskommandoene i uttrykk: `Binomisk(10, 0.5, 3, sann)`, `Normal(μ, σ, x)` …
+//!
+//! Selve utregningen ligger i [`skolecas_num::distribution_command`]; her er koblingen til
+//! konstruksjonen. Et objekt brukeren har gitt samme navn, går foran kommandoen. `Normal` er også
+//! kommandoen for en normallinje; de skilles på antall argumenter (to mot tre eller fire).
+
+use skolecas_expr::Expr;
+use skolecas_num::distribution_command;
+
+/// Verdiene argumentet `kumulativ` kan skrives med, utover tall.
+const FLAGS: [(&str, f64); 4] = [("sann", 1.0), ("usann", 0.0), ("true", 1.0), ("false", 0.0)];
+
+/// Verdien av `sann`, `usann`, `true` og `false`.
+pub(crate) fn flag_value(name: &str) -> Option<f64> {
+    FLAGS.iter().find(|(n, _)| *n == name).map(|(_, v)| *v)
+}
+
+pub(crate) fn flag_names() -> impl Iterator<Item = &'static str> {
+    FLAGS.iter().map(|(n, _)| *n)
+}
+
+/// Er dette et kall av en fordelingskommando med så mange argumenter?
+pub(crate) fn is_call(name: &str, arity: usize) -> bool {
+    distribution_command(name).is_some_and(|c| c.accepts(arity))
+}
+
+/// Sannhetsordet argumentet på plass `position` er, når det er plassen til `kumulativ`.
+pub(crate) fn flag_argument<'a>(name: &str, position: usize, arg: &'a Expr) -> Option<&'a str> {
+    let Expr::Symbol(word) = arg else { return None };
+    let place = distribution_command(name).and_then(|c| c.cumulative_position());
+    (place == Some(position) && flag_value(word).is_some()).then_some(word)
+}
+
+/// Kallet med tallargumenter; `None` når navnet ikke er en fordelingskommando.
+pub(crate) fn call(name: &str, args: &[f64]) -> Option<f64> {
+    let command = distribution_command(name)?;
+    command.accepts(args.len()).then(|| command.evaluate(args))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Construction, ObjectKind};
+
+    fn input(c: &mut Construction, text: &str) -> f64 {
+        let expr = c.parse(text).expect(text);
+        let ids = c.input(expr).expect(text);
+        assert_eq!(ids.len(), 1, "{text} skal ikke lage glidere");
+        c.value(ids[0]).and_then(|v| v.as_number()).expect(text)
+    }
+
+    #[test]
+    fn distribution_commands_are_numbers() {
+        let mut c = Construction::new();
+        assert!((input(&mut c, "Binomial(10, 0.5, 3, true)") - 0.171875).abs() < 1e-14);
+        assert!((input(&mut c, "p = Binomisk(10, 0.5, 3, sann)") - 0.171875).abs() < 1e-14);
+        // `usann` og `false` gir punktsannsynligheten, aldri den kumulative.
+        let point = 120.0 / 1024.0;
+        for text in [
+            "Binomial(10, 0.5, 3, false)",
+            "Binomisk(10, 0.5, 3, usann)",
+            "Binomisk(10, 0.5, 3)",
+            "Binomisk(10, 0.5, 3, 0)",
+        ] {
+            assert!((input(&mut c, text) - point).abs() < 1e-14, "{text}");
+        }
+        assert!(
+            (input(&mut c, "Normal(0, 1, 1.96, sann)") - 0.975_002_104_851_779_5).abs() < 1e-14
+        );
+        assert!((input(&mut c, "InversNormal(0, 1, 0.975)") - 1.959_963_984_540_054).abs() < 1e-11);
+        assert!((input(&mut c, "Poisson(3, 2)") - 4.5 * (-3.0f64).exp()).abs() < 1e-14);
+        // Ugyldige parametre gir en udefinert verdi, ikke en feil.
+        let expr = c.parse("Normal(0, -1, 2)").unwrap();
+        let id = c.input(expr).unwrap()[0];
+        assert!(c.value(id).is_some_and(|v| !v.is_defined()));
+    }
+
+    #[test]
+    fn parameters_become_sliders_and_functions_work() {
+        let mut c = Construction::new();
+        let expr = c.parse("f(x) = Normal(0, s, x, usann)").unwrap();
+        let ids = c.input(expr).unwrap();
+        assert_eq!(ids.len(), 2, "funksjonen og glideren s");
+        let value = c.eval_function(ids[0], &[0.0]).unwrap();
+        assert!((value - 0.398_942_280_401_432_7).abs() < 1e-14);
+        let expr = c.parse("g(x) = Normal(0, 1, x, true)").unwrap();
+        let ids = c.input(expr).unwrap();
+        assert_eq!(ids.len(), 1);
+        assert!((c.eval_function(ids[0], &[0.0]).unwrap() - 0.5).abs() < 1e-14);
+    }
+
+    #[test]
+    fn perpendicular_command_keeps_its_name() {
+        let mut c = Construction::new();
+        for text in ["A = (0, 0)", "B = (2, 0)", "C = (1, 1)", "g = Linje(A, B)"] {
+            let expr = c.parse(text).unwrap();
+            c.input(expr).unwrap();
+        }
+        let expr = c.parse("h = Normal(g, C)").unwrap();
+        let id = c.input(expr).unwrap()[0];
+        assert_eq!(c.get(id).unwrap().kind, ObjectKind::Line);
+    }
+
+    #[test]
+    fn saved_and_loaded() {
+        let mut c = Construction::new();
+        input(&mut c, "sannsynlighet = Binomisk(10, 0.5, 3, sann)");
+        input(&mut c, "q = Normal(0, 1, 1, false)");
+        let copy = Construction::import(&c.export().unwrap(), Vec::new()).unwrap();
+        let values = |c: &Construction| {
+            c.objects().map(|o| (o.name.clone(), o.value.as_number())).collect::<Vec<_>>()
+        };
+        assert_eq!(values(&copy), values(&c));
+    }
+}

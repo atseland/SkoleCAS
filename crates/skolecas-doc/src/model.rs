@@ -63,10 +63,19 @@ pub struct Document {
     pub cas_rows: Vec<CasRow>,
     /// Rå inntasting per celle, med A1-adresser som nøkler.
     pub spreadsheet: BTreeMap<String, String>,
+    // --- sheet ---
+    /// Formatering og kolonnebredder i regnearket, på regnearkets eget format.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spreadsheet_layout: Option<Value>,
     pub views: Views,
     pub layout: Layout,
     pub settings: Settings,
     pub exam_mode: ExamMode,
+    // --- probability ---
+    /// Sannsynlighetspanelets innstillinger. Tolkes ikke her.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub probability: Option<Value>,
+    // --- /probability ---
 }
 
 impl Document {
@@ -148,6 +157,14 @@ pub struct Style {
     pub hidden: bool,
     pub auxiliary: bool,
     pub fixed: bool,
+    /// Strekmønsteret følger objektet; [`Style::line_dash`] brukes bare når dette er `false`.
+    pub dash_auto: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub point_style: PointStyle,
+    /// Synlighetsvilkåret som tekst.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub condition: Option<String>,
+    pub unselectable: bool,
 }
 
 impl Default for Style {
@@ -164,6 +181,10 @@ impl Default for Style {
             hidden: false,
             auxiliary: false,
             fixed: false,
+            dash_auto: true,
+            point_style: PointStyle::default(),
+            condition: None,
+            unselectable: false,
         }
     }
 }
@@ -176,6 +197,27 @@ pub enum LineDash {
     Dashed,
     Dotted,
     DashDot,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PointStyle {
+    #[default]
+    Dot,
+    Ring,
+    Cross,
+    Square,
+    Diamond,
+}
+
+/// Hvilke nye objekter som får etikett.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Labeling {
+    #[default]
+    Automatic,
+    PointsOnly,
+    Off,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -198,6 +240,9 @@ pub struct CasRow {
     /// Mellomlagret svar, så dokumentet kan vises før raden regnes ut på nytt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output: Option<CasOutput>,
+    /// Navnet på objektet raden vises som i grafikken.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graphics: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -211,6 +256,8 @@ pub enum CasMode {
     Expand,
     Derivative,
     Integral,
+    NSolve,
+    Keep,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -237,6 +284,19 @@ pub struct GraphicsView {
     pub grid_visible: bool,
     #[serde(deserialize_with = "lenient")]
     pub grid_type: GridType,
+    /// Tallmerker på aksene.
+    pub numbers_visible: bool,
+    /// Navn på aksene; tomt betyr ingen.
+    pub x_label: String,
+    pub y_label: String,
+    /// Aksene har samme målestokk.
+    pub lock_ratio: bool,
+    /// Piksler per enhet loddrett delt på vannrett, når målestokken ikke er låst.
+    pub ratio: f64,
+    /// CSS-farge; tomt følger fargetemaet.
+    pub background: String,
+    /// Utsnittet er tatt vare på og skal gjenopprettes.
+    pub viewport_saved: bool,
 }
 
 impl Default for GraphicsView {
@@ -246,6 +306,13 @@ impl Default for GraphicsView {
             axes_visible: true,
             grid_visible: true,
             grid_type: GridType::default(),
+            numbers_visible: true,
+            x_label: String::new(),
+            y_label: String::new(),
+            lock_ratio: true,
+            ratio: 1.0,
+            background: String::new(),
+            viewport_saved: false,
         }
     }
 }
@@ -306,6 +373,8 @@ pub struct Layout {
     pub sub_app: SubApp,
     /// Panelene i rekkefølge. En tom liste betyr delappens standardoppsett.
     pub panels: Vec<Panel>,
+    /// Flere paneler side om side kan velges fritt.
+    pub perspective: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -340,6 +409,11 @@ pub struct Settings {
     #[serde(deserialize_with = "lenient")]
     pub language: Language,
     pub font_size: u16,
+    #[serde(deserialize_with = "lenient")]
+    pub labeling: Labeling,
+    /// Valgene er skrevet av en app som lar brukeren velge dem. Uten dette gjelder appens
+    /// standardvalg, så eldre filer ikke bytter avrunding eller vinkelenhet.
+    pub chosen: bool,
 }
 
 impl Default for Settings {
@@ -349,6 +423,8 @@ impl Default for Settings {
             angle_unit: AngleUnit::default(),
             language: Language::default(),
             font_size: 16,
+            labeling: Labeling::default(),
+            chosen: false,
         }
     }
 }
@@ -382,6 +458,8 @@ pub enum AngleUnit {
     #[default]
     Degrees,
     Radians,
+    /// Radianer i uttrykk, vinkelobjekter vist i grader.
+    Standard,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

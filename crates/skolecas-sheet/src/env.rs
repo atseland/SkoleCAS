@@ -44,4 +44,8 @@ impl Env for SheetEnv<'_> {
         // Cellefeil gir NaN her, siden funksjonene da returnerer NaN.
         Scope::new(self.sheet, self.external).call_expr(name, args)
     }
+
+    fn degrees(&self) -> bool {
+        self.external.degrees()
+    }
 }

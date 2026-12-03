@@ -3,9 +3,12 @@
 
 use std::f64::consts::{FRAC_PI_2, TAU};
 
-use skolecas_geo::{Construction, GeoPrimitive, ObjectId, ObjectKind, Point2, Shape};
+use skolecas_geo::{
+    Construction, Dash, GeoObject, GeoPrimitive, GeoValue, ObjectId, ObjectKind, Point2,
+    PointStyle, Shape,
+};
 
-use crate::{DrawItem, Style, Viewport};
+use crate::{DrawItem, Style, Viewport, format, labels, region, svg};
 
 /// Skriftstørrelsen på etiketter, i piksler.
 const LABEL_PX: f32 = 13.0;
@@ -22,6 +25,18 @@ const CURVE: u8 = 1;
 const STRAIGHT: u8 = 2;
 const LABEL: u8 = 3;
 const POINT: u8 = 4;
+const WIDGET: u8 = 5;
+/// Skriftstørrelsen til tekstobjekter, i piksler.
+const TEXT_PX: f32 = 16.0;
+
+fn dash_pattern(dash: Dash) -> Option<Vec<f32>> {
+    match dash {
+        Dash::Auto | Dash::Solid => None,
+        Dash::Dashed => Some(vec![8.0, 5.0]),
+        Dash::Dotted => Some(vec![2.0, 4.0]),
+        Dash::DashDot => Some(vec![10.0, 4.0, 2.0, 4.0]),
+    }
+}
 
 pub(crate) fn numeric(vp: &Viewport) -> skolecas_geo::Viewport {
     skolecas_geo::Viewport {
@@ -62,7 +77,7 @@ impl<'a> Painter<'a> {
         Style {
             color: style.color.clone(),
             width: style.line_thickness,
-            dash: self.preview.then(|| DASH.to_vec()),
+            dash: if self.preview { Some(DASH.to_vec()) } else { dash_pattern(style.look.dash) },
             fill_opacity: if self.preview { style.fill_opacity / 2.0 } else { style.fill_opacity },
             point_size: style.point_size * 2.0,
         }
@@ -126,12 +141,10 @@ impl<'a> Painter<'a> {
         let mut anchor = label.as_ref().map(|l| l.anchor);
         match &primitive.shape {
             Shape::Point { position } => {
-                let item = DrawItem::Point {
-                    pos: xy(*position),
-                    style,
-                    label: label.map(|l| l.text),
-                    object: id,
-                    draggable,
+                let (pos, label) = (xy(*position), label.map(|l| l.text));
+                let item = match primitive.style.look.point_style {
+                    PointStyle::Dot => DrawItem::Point { pos, style, label, object: id, draggable },
+                    shape => DrawItem::Marker { pos, shape, style, label, object: id, draggable },
                 };
                 return self.push(POINT, layer, item);
             }
@@ -213,20 +226,51 @@ impl<'a> Painter<'a> {
 /// Alle synlige objekter i utsnittet.
 pub(crate) fn objects(c: &Construction, vp: &Viewport) -> Vec<DrawItem> {
     let mut painter = Painter::new(vp, false);
-    for primitive in c.primitives() {
+    for mut primitive in c.primitives() {
+        let object = primitive.id.and_then(|id| c.get(id));
         let draggable =
-            primitive.id.and_then(|id| c.get(id)).is_some_and(|o| o.is_draggable_point());
+            object.is_some_and(|o| o.is_draggable_point() && !o.style.look.unselectable);
+        if let (Some(label), Some(object)) = (&mut primitive.label, object) {
+            label.text = labels::text(c, object);
+        }
         painter.shape(&primitive, draggable);
     }
     let view = numeric(vp);
-    for object in c.objects().filter(|o| o.style.visible && o.kind.is_sampled()) {
-        let mut style = painter.style(&object.style);
-        if object.kind == ObjectKind::Inequality {
-            style.dash = Some(DASH.to_vec());
+    for object in c.objects().filter(|o| c.is_shown(o.id)) {
+        if object.kind.is_sampled() {
+            painter.sampled(c, object, &view);
+        } else if object.kind == ObjectKind::Text {
+            painter.text_box(c, object);
         }
+        painter.slider(c, object);
+    }
+    painter.finish()
+}
+
+impl Painter<'_> {
+    /// Grafer, kurver og områder.
+    fn sampled(&mut self, c: &Construction, object: &GeoObject, view: &skolecas_geo::Viewport) {
+        let vp = *self.vp;
+        let layer = object.style.layer;
+        let mut style = self.style(&object.style);
         let ObjectId(id) = object.id;
+        if object.kind == ObjectKind::Inequality
+            && let Ok(expr) = c.definition_expr(object.id)
+        {
+            if object.style.fill_opacity > 0.0 && object.value.is_defined() {
+                let rings = region::rings(&expr, &c.env(), &vp);
+                if !rings.is_empty() {
+                    let fill = Style { width: 0.0, dash: None, ..style.clone() };
+                    let item = DrawItem::Region { rings, style: fill, object: Some(id) };
+                    self.push(FILL, layer, item);
+                }
+            }
+            if object.style.look.dash == Dash::Auto && region::is_strict(&expr) {
+                style.dash = Some(DASH.to_vec());
+            }
+        }
         let mut anchor = None;
-        for line in c.curves(object.id, &view) {
+        for line in c.curves(object.id, view) {
             let inside = |p: &&(f64, f64)| {
                 p.0 > vp.xmin
                     && p.0 < vp.xmin + 0.85 * (vp.xmax - vp.xmin)
@@ -235,19 +279,58 @@ pub(crate) fn objects(c: &Construction, vp: &Viewport) -> Vec<DrawItem> {
             };
             anchor = line.iter().rfind(inside).copied().or(anchor);
             let points = line.into_iter().map(|(x, y)| [x, y]).collect();
-            painter.polyline(CURVE, object.style.layer, points, style.clone(), Some(id));
+            self.polyline(CURVE, layer, points, style.clone(), Some(id));
         }
         if let Some((x, y)) = anchor.filter(|_| object.style.label_visible) {
-            painter.label(
-                object.style.layer,
-                Point2::new(x, y),
-                (6.0, 6.0),
-                &object.name,
-                &style.color,
-            );
+            let text = labels::text(c, object);
+            self.label(layer, Point2::new(x, y), (6.0, 6.0), &text, &style.color);
         }
     }
-    painter.finish()
+
+    fn text_box(&mut self, c: &Construction, object: &GeoObject) {
+        let Some(placed) = c.text_placement(object.id) else { return };
+        let style = Style { point_size: TEXT_PX, ..self.style(&object.style) };
+        let plain = if placed.latex { svg::latex_plain(&placed.text) } else { placed.text.clone() };
+        let item = DrawItem::TextBox {
+            pos: xy(placed.position),
+            text: placed.text,
+            latex: placed.latex,
+            plain,
+            style,
+            object: object.id.0,
+            draggable: c.is_movable(object.id) && !object.style.look.unselectable,
+        };
+        self.push(LABEL, object.style.layer, item);
+    }
+
+    /// Glideren i grafikkfeltet, for tall som er lagt der.
+    fn slider(&mut self, c: &Construction, object: &GeoObject) {
+        let Some(spec) = object.slider else { return };
+        let (Some(position), Some(value)) = (spec.position, object.value.as_number()) else {
+            return;
+        };
+        let text = match &object.value {
+            GeoValue::Angle(a) if !format::radians() => {
+                format!("{} = {}°", object.name, format::decimal_text(a.radians.to_degrees()))
+            }
+            GeoValue::Angle(a) => {
+                format!("{} = {} rad", object.name, format::decimal_text(a.radians))
+            }
+            _ => labels::with_value(c, object),
+        };
+        let item = DrawItem::Slider {
+            pos: xy(position),
+            value,
+            min: spec.min,
+            max: spec.max,
+            step: spec.step,
+            text,
+            style: self.style(&object.style),
+            object: object.id.0,
+            fixed: object.style.look.fixed,
+        };
+        self.push(WIDGET, object.style.layer, item);
+    }
 }
 
 /// Gummistrikken til et verktøy.

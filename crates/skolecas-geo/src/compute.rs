@@ -428,7 +428,8 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
             value(object)?.transformed(&map)
         }
         D::Rotate { object, center, .. } => {
-            value(object)?.transformed(&Affine::rotation(point(center)?, number()?))
+            let turn = radians(state, number()?);
+            value(object)?.transformed(&Affine::rotation(point(center)?, turn))
         }
         D::Dilate { object, center, .. } => {
             value(object)?.transformed(&Affine::dilation(point(center)?, number()?))
@@ -460,8 +461,13 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
         D::GraphIntersection { a, b, index, from, to } => {
             GeoValue::Point(*graph::intersections(state, *a, *b, *from, *to).get(*index)?)
         }
-        D::Expression(expr) => expression_value(object.kind, expr, &env)?,
+        D::Expression(_) => expression_value(object.kind, object.effective_expr()?, &env)?,
     })
+}
+
+/// En vinkel slik evaluatoren gir den, i radianer.
+fn radians(state: &State, angle: f64) -> f64 {
+    if state.degrees { angle.to_radians() } else { angle }
 }
 
 fn unbounded(l: Linear) -> Linear {
@@ -497,6 +503,8 @@ fn expression_value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
                 .map(|item| {
                     let value = match item {
                         Expr::Tuple(v) => pair(v).map(GeoValue::Point),
+                        // Løsninger `x = …` fra den symbolske motoren.
+                        Expr::Equation { rhs, .. } => eval(rhs).map(GeoValue::Number),
                         other => eval(other).map(GeoValue::Number),
                     };
                     value.unwrap_or(GeoValue::Undefined).finite()
@@ -504,6 +512,7 @@ fn expression_value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
                 .collect(),
         ),
         (ObjectKind::Text, Expr::Text(text)) => GeoValue::Text(text.clone()),
+        (ObjectKind::Text, _) => GeoValue::Text(expression::text_parts(expr)?.text.to_owned()),
         (ObjectKind::Line, Expr::Equation { lhs, rhs }) => {
             GeoValue::Line(equation_line(lhs, rhs, env)?)
         }
@@ -513,7 +522,9 @@ fn expression_value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
             let (from, to) = (eval(c.from)?, eval(c.to)?);
             (from < to).then_some(GeoValue::Curve { from, to })?
         }
-        (ObjectKind::Angle, _) => GeoValue::Angle(AngleValue { radians: eval(expr)?, arc: None }),
+        (ObjectKind::Angle, _) => {
+            GeoValue::Angle(AngleValue { radians: radians(env.state(), eval(expr)?), arc: None })
+        }
         _ => GeoValue::Number(eval(expr)?),
     })
 }

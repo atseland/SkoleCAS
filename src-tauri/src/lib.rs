@@ -11,6 +11,9 @@ use skolecas_api::rpc::{self, FileChooser, lock};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
+// --- settings/export/exam ---
+mod exam;
+// --- /settings/export/exam ---
 mod menu;
 
 const MAIN_WINDOW: &str = "main";
@@ -42,6 +45,20 @@ fn sync_title(app: &AppHandle) {
 struct Dialogs<'a>(&'a AppHandle);
 
 const FILTER: (&str, &[&str]) = ("SkoleCAS", &["skcas"]);
+// --- sheet ---
+const CSV_FILTER: (&str, &[&str]) = ("CSV", &["csv", "tsv", "txt"]);
+
+/// Filtypen i lagredialogen, etter endelsen på det foreslåtte navnet.
+fn filter(suggested: &str) -> (&'static str, &'static [&'static str]) {
+    match std::path::Path::new(suggested).extension().and_then(|e| e.to_str()) {
+        Some("svg") => ("SVG", &["svg"]),
+        Some("png") => ("PNG", &["png"]),
+        Some("md") => ("Markdown", &["md"]),
+        Some("csv") => ("CSV", &["csv"]),
+        Some("txt") => ("Tekst", &["txt"]),
+        _ => FILTER,
+    }
+}
 
 impl FileChooser for Dialogs<'_> {
     fn open_path(&self) -> Option<PathBuf> {
@@ -49,14 +66,26 @@ impl FileChooser for Dialogs<'_> {
     }
 
     fn save_path(&self, suggested: &str) -> Option<PathBuf> {
+        let (name, extensions) = filter(suggested);
         self.0
             .dialog()
             .file()
-            .add_filter(FILTER.0, FILTER.1)
+            .add_filter(name, extensions)
             .set_file_name(suggested)
             .blocking_save_file()?
             .into_path()
             .ok()
+    }
+
+    // --- sheet ---
+    fn open_csv_path(&self) -> Option<PathBuf> {
+        let dialog = self.0.dialog().file().add_filter(CSV_FILTER.0, CSV_FILTER.1);
+        dialog.blocking_pick_file()?.into_path().ok()
+    }
+
+    fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
+        let dialog = self.0.dialog().file().add_filter(CSV_FILTER.0, CSV_FILTER.1);
+        dialog.set_file_name(suggested).blocking_save_file()?.into_path().ok()
     }
 }
 
@@ -64,6 +93,7 @@ impl FileChooser for Dialogs<'_> {
 #[tauri::command]
 fn engine(app: AppHandle, command: String, args: Value) -> Result<Value, String> {
     let result = rpc::call(&mut lock(&app.state::<AppState>().host), &command, args);
+    exam::after_command(&app, &command);
     sync_title(&app);
     result
 }
@@ -72,10 +102,29 @@ fn engine(app: AppHandle, command: String, args: Value) -> Result<Value, String>
 #[tauri::command]
 async fn file(app: AppHandle, command: String, args: Value) -> Result<Value, String> {
     let state: State<'_, AppState> = app.state();
+    exam::dialog(&app, true);
     let result = rpc::call_file(&state.host, &command, args, &Dialogs(&app));
+    exam::dialog(&app, false);
     sync_title(&app);
     result
 }
+
+// --- settings/export/exam ---
+/// Systemets utskriftsdialog for innholdet i vinduet.
+#[tauri::command]
+fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.print().map_err(|e| e.to_string())
+}
+
+/// Skaler hele grensesnittet.
+#[tauri::command]
+fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), String> {
+    if !(0.5..=2.5).contains(&factor) {
+        return Err("ugyldig skalering".to_owned());
+    }
+    window.set_zoom(factor).map_err(|e| e.to_string())
+}
+// --- /settings/export/exam ---
 
 /// Lukk vinduet etter at brukeren har tatt stilling til ulagrede endringer. Vinduet blir stående
 /// (`false`) hvis lagringen avbrytes.
@@ -127,10 +176,15 @@ pub fn run() {
             seed(&mut host);
             app.manage(AppState { host: Mutex::new(host), title: Mutex::default() });
             sync_title(app.handle());
+            exam::resume(app.handle());
             autosave_regularly(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
+            // Under eksamen kan vinduet ikke lukkes, og forsøket loggføres.
+            if exam::window_event(window, event) {
+                return;
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let state = window.state::<AppState>();
                 let mut host = lock(&state.host);
@@ -145,6 +199,6 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![engine, file, close_window]);
+        .invoke_handler(tauri::generate_handler![engine, file, close_window, print_page, set_zoom]);
     menu::install(builder).run(tauri::generate_context!()).expect("kunne ikke starte SkoleCAS");
 }

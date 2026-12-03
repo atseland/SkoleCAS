@@ -1,13 +1,14 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import { api, type ObjectDto } from "../api";
+import { cssColor } from "../color";
 import { errorText, t, type Key } from "../i18n";
+import { clearMarks, marked, openProperties, toggleMark } from "../selection";
 import { change, pause, revision, setNotice } from "../state";
 import { visibleRange } from "../view";
 import ContextMenu from "./ContextMenu";
 import Formula from "./Formula";
 import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
-import ObjectSettings from "./ObjectSettings";
 import SliderControl from "./SliderControl";
 
 export default function AlgebraRow(props: {
@@ -20,7 +21,6 @@ export default function AlgebraRow(props: {
   const [draft, setDraft] = createSignal<string>();
   const [error, setError] = createSignal<SourcedFailure>();
   const [menu, setMenu] = createSignal<{ x: number; y: number }>();
-  const [settings, setSettings] = createSignal(false);
   const object = () => props.object;
   // Pekerfokus velger raden først når klikket er ferdig: valget viser og skjuler forslag, og
   // flyttet innholdet seg mellom ned og opp, gikk klikket tapt.
@@ -82,6 +82,7 @@ export default function AlgebraRow(props: {
   function keys(event: KeyboardEvent) {
     if (event.target !== row) return;
     if (event.key === "Enter" || event.key === "F2") edit();
+    else if (event.key === " " && (event.ctrlKey || event.metaKey)) toggleMark(object().id);
     else if (event.key === " ") toggle();
     else if (event.key === "Delete" || event.key === "Backspace") remove();
     else if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) openMenu();
@@ -91,22 +92,39 @@ export default function AlgebraRow(props: {
 
   const result = () => {
     const o = object();
-    if (o.exact) return o.exactValue && { sign: "=", value: o.exactValue };
-    return o.decimalValue && { sign: "\\approx", value: o.decimalValue };
+    const value = o.exact ? o.exactValue : o.decimalValue;
+    if (!value) return value;
+    // Likninger og løsninger står etter en pil, så det ikke blir to likhetstegn.
+    // Er desimalformen den samme som den eksakte, er ingenting tilnærmet.
+    const exact = o.exact || o.exactValue?.text === value.text;
+    // Løsninger og likninger fra CAS står etter en pil, så det ikke blir to likhetstegn.
+    const arrow = o.exactValue !== null && value.text.includes("=");
+    const sign = arrow ? "\\rightarrow" : exact ? "=" : "\\approx";
+    return { sign, value };
   };
 
   return (
     <li
       ref={row}
       class="row"
-      classList={{ selected: props.selected, hidden: !object().visible }}
+      classList={{
+        selected: props.selected,
+        hidden: !object().visible,
+        marked: marked().has(object().id),
+      }}
       data-row
       tabindex={props.selected ? 0 : -1}
       aria-label={t("row.label", { text: object().text })}
       aria-current={props.selected}
       onPointerDown={press}
       onFocusIn={() => !pressed && props.onSelect()}
-      onClick={() => props.onSelect()}
+      onClick={(event) => {
+        // Ctrl- eller Cmd-klikk merker flere objekter for felles egenskaper.
+        if (event.ctrlKey || event.metaKey) toggleMark(object().id);
+        // Menyen på raden skal kunne brukes på alle de merkede.
+        else if (!(event.target as Element).closest(".row-actions, .menu")) clearMarks();
+        props.onSelect();
+      }}
       onKeyDown={keys}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -116,7 +134,7 @@ export default function AlgebraRow(props: {
       <button
         type="button"
         class="dot"
-        style={{ "--dot": `var(${object().color})` }}
+        style={{ "--dot": cssColor(object().color) }}
         aria-pressed={object().visible}
         aria-label={t(object().visible ? "row.hide" : "row.show", { text: object().text })}
         title={t(object().visible ? "row.hide" : "row.show", { text: object().text })}
@@ -126,7 +144,12 @@ export default function AlgebraRow(props: {
         <Show
           when={draft() !== undefined}
           fallback={
-            <button type="button" class="definition" title={t("row.edit")} onClick={edit}>
+            <button
+              type="button"
+              class="definition"
+              title={t("row.edit")}
+              onClick={(e) => !(e.ctrlKey || e.metaKey) && edit()}
+            >
               <Formula latex={object().latex} />
             </button>
           }
@@ -232,13 +255,10 @@ export default function AlgebraRow(props: {
             items={[
               { label: t("row.delete"), run: remove },
               { label: t("row.duplicate"), run: duplicate },
-              { label: t("row.settings"), run: () => setSettings(true) },
+              { label: t("row.settings"), run: () => openProperties(object().id) },
             ]}
           />
         )}
-      </Show>
-      <Show when={settings()}>
-        <ObjectSettings object={object()} onClose={() => setSettings(false)} />
       </Show>
     </li>
   );

@@ -1,0 +1,47 @@
+/* CAS-radene. */
+.cas-modes {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cas-row .cas-number {
+  margin-top: 6px;
+}
+
+.cas-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+}
+
+.cas-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cas-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cas-keys {
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.cas-substitute {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cas-substitute label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

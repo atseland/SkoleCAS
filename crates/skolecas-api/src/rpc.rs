@@ -14,10 +14,29 @@ use crate::{CasMode, Host, ObjectPatch, ToolClick, Viewport};
 pub trait FileChooser {
     fn open_path(&self) -> Option<PathBuf>;
     fn save_path(&self, suggested: &str) -> Option<PathBuf>;
+    // --- sheet ---
+    fn open_csv_path(&self) -> Option<PathBuf> {
+        self.open_path()
+    }
+    fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
+        self.save_path(suggested)
+    }
 }
 
 /// Kommandoene som kan vise en filvelger og derfor må kjøres med [`call_file`].
-pub const FILE_COMMANDS: [&str; 2] = ["save", "open"];
+pub const FILE_COMMANDS: [&str; 9] = [
+    "save",
+    "open",
+    // --- settings/export/exam ---
+    "export_svg",
+    "export_png",
+    "export_markdown",
+    "export_csv",
+    "exam_save_log",
+    // --- sheet ---
+    "sheet_import_csv",
+    "sheet_export_csv",
+];
 
 pub fn lock(host: &Mutex<Host>) -> MutexGuard<'_, Host> {
     host.lock().unwrap_or_else(PoisonError::into_inner)
@@ -120,6 +139,23 @@ struct Row {
     row: usize,
 }
 
+// --- cas ---
+#[derive(Deserialize)]
+struct Show {
+    row: usize,
+    shown: bool,
+}
+
+// --- calc ---
+#[derive(Deserialize)]
+struct Calculate {
+    text: String,
+    #[serde(default)]
+    degrees: bool,
+    #[serde(default)]
+    answers: Vec<String>,
+}
+
 #[derive(Deserialize)]
 struct Name {
     name: String,
@@ -184,7 +220,16 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
             reply(host.session.cas_eval(a.row, &a.text, a.mode))
         }
         "cas_delete" => reply(host.session.cas_delete(arguments::<Row>(args)?.row)),
-        "calculate" => reply(host.session.calculate(&arguments::<Text>(args)?.text)),
+        // --- cas ---
+        "cas_show" => {
+            let a: Show = arguments(args)?;
+            reply(host.session.cas_show(a.row, a.shown))
+        }
+        // --- calc ---
+        "calculate" => {
+            let a: Calculate = arguments(args)?;
+            reply(host.session.calculate(&a.text, a.degrees, &a.answers))
+        }
         "document_state" => reply(host.session.document_state()),
         "set_untitled_name" => {
             host.untitled = arguments::<Name>(args)?.name;
@@ -195,6 +240,16 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         "recoverable" => reply(host.recoverable()),
         "recover" => reply(host.recover(arguments::<Accept>(args)?.accept)?),
         "autosave" => reply(host.autosave()?),
+        // --- probability ---
+        c if c.starts_with("probability_") => crate::probability::rpc(&mut host.session, c, args),
+        // --- /probability ---
+        // --- settings/export/exam ---
+        c if crate::settings_rpc::handles(c) => crate::settings_rpc::call(host, c, args),
+        // --- /settings/export/exam ---
+        // --- sheet ---
+        c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
+        c if c.starts_with("stats_") => crate::stats::call(host, c, args),
+        c if c.starts_with("table_") => crate::table::call(host, c, args),
         other => Err(format!("ukjent kommando «{other}»")),
     }
 }
@@ -237,6 +292,17 @@ pub fn call_file(
     args: Value,
     chooser: &dyn FileChooser,
 ) -> Result<Value, String> {
+    // --- settings/export/exam ---
+    // At vinduet mister fokus til en filvelger, skal ikke telles under eksamen.
+    let _dialog = crate::exam::FileDialog::open(host);
+    if let Some(result) = crate::export::call_file(host, command, args.clone(), chooser) {
+        return result;
+    }
+    // Også en CSV-fil er en eksisterende fil.
+    if matches!(command, "open" | "sheet_import_csv") && lock(host).exam_active() {
+        return Err(crate::host::NO_OPENING.to_owned());
+    }
+    // --- /settings/export/exam ---
     let done = |done: bool| Ok(json!({ "done": done }));
     match command {
         "save" => {
@@ -269,6 +335,8 @@ pub fn call_file(
             lock(host).open(path)?;
             done(true)
         }
+        // --- sheet ---
+        c if c.starts_with("sheet_") => crate::sheet::call_file(host, c, args, chooser),
         other => Err(format!("ukjent filkommando «{other}»")),
     }
 }

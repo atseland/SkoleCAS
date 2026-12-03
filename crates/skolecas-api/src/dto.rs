@@ -53,6 +53,43 @@ pub enum DrawItem {
     Polygon { points: Vec<[f64; 2]>, style: Style, object: Option<u64> },
     /// `radius` er i verdensenheter.
     Circle { center: [f64; 2], radius: f64, style: Style, object: Option<u64> },
+    // --- settings/export/exam ---
+    /// Punkt med et annet merke enn en fylt sirkel.
+    Marker {
+        pos: [f64; 2],
+        shape: skolecas_geo::PointStyle,
+        style: Style,
+        label: Option<String>,
+        object: Option<u64>,
+        draggable: bool,
+    },
+    /// Tekstobjekt; `pos` er venstre ende av grunnlinjen. `plain` brukes der LaTeX ikke kan
+    /// settes.
+    TextBox {
+        pos: [f64; 2],
+        text: String,
+        latex: bool,
+        plain: String,
+        style: Style,
+        object: u64,
+        draggable: bool,
+    },
+    /// Flate satt sammen av ringer som ikke overlapper.
+    Region { rings: Vec<Vec<[f64; 2]>>, style: Style, object: Option<u64> },
+    /// Glider i grafikkfeltet; `pos` er venstre ende av sporet.
+    Slider {
+        pos: [f64; 2],
+        value: f64,
+        min: f64,
+        max: f64,
+        step: f64,
+        text: String,
+        style: Style,
+        object: u64,
+        fixed: bool,
+    },
+    /// Valgt bakgrunnsfarge; fyller hele visningen.
+    Background { color: String },
 }
 
 /// Tegneliste; elementene tegnes i rekkefølge.
@@ -179,6 +216,10 @@ pub enum CasMode {
     Expand,
     Derivative,
     Integral,
+    /// Løs numerisk.
+    NSolve,
+    /// Behold inntastingen uregnet.
+    Keep,
 }
 
 /// Hvor godt utfallet av en CAS-rad er.
@@ -204,6 +245,8 @@ pub struct CasRowDto {
     pub output: Option<ValueDto>,
     pub status: CasStatus,
     pub error: Option<ErrorDto>,
+    /// Raden vises som et objekt i grafikken.
+    pub shown: bool,
 }
 
 /// Svaret fra `cas_eval`.
@@ -303,4 +346,32 @@ pub struct DocumentState {
     pub dirty: bool,
     pub can_undo: bool,
     pub can_redo: bool,
+}
+
+// --- calc ---
+
+/// Svaret fra kalkulatoren: eksakt form og desimaltall.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalcDto {
+    pub input_latex: String,
+    pub exact: ValueDto,
+    pub decimal: ValueDto,
+}
+
+/// Svaret fra `calculate`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum CalcResult {
+    Ok {
+        answer: Box<CalcDto>,
+    },
+    /// `start` og `end` er posisjoner i UTF-16-enheter.
+    Error {
+        code: String,
+        name: Option<String>,
+        message: String,
+        start: usize,
+        end: usize,
+    },
 }

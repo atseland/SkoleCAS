@@ -1,63 +1,228 @@
+// Kalkulatoren: eksakte svar med brøker og røtter, desimaltall på ett tastetrykk, tidligere svar
+// som `ans`. Regningen skjer i Rust; ingenting lagres i dokumentet.
 import { createSignal, For, Show } from "solid-js";
-import { api, type CasRow } from "../api";
-import { errorText, t } from "../i18n";
+import { api, type CalcAnswer } from "../api";
+import { arrowNav } from "../focus";
+import { t, type Key } from "../i18n";
+import { insert } from "../keyboard";
 import { fail } from "../state";
+import { store, stored } from "../storage";
+import "../styles/calculator.css";
 import Formula from "./Formula";
 import InputError, { type SourcedFailure } from "./InputError";
 
-// Historikken overlever bytte av delapp.
-const [history, setHistory] = createSignal<CasRow[]>([]);
+interface Entry {
+  source: string;
+  answer: CalcAnswer;
+}
+
+/** Flest svar som huskes; motoren tar imot like mange. */
+const KEPT = 100;
+
+// Historikken og valgene overlever bytte av delapp.
+const [history, setHistory] = createSignal<Entry[]>([]);
+const [degrees, setDegreesSignal] = createSignal(
+  stored("calc.angle", (v) => v === "deg" || v === "rad", "rad") === "deg",
+);
+const [decimal, setDecimal] = createSignal(false);
+
+function setDegrees(on: boolean) {
+  setDegreesSignal(on);
+  store("calc.angle", on ? "deg" : "rad");
+}
+
+// --- settings/export/exam ---
+/** Kalkulatoren følger dokumentet når det velger en vinkelenhet; valget kan endres her etterpå. */
+export const setCalculatorAngle = setDegrees;
+// --- /settings/export/exam ---
+
+/** Hurtigtaster: etikett, teksten som settes inn og hvor langt markøren flyttes tilbake. */
+const KEYS: [string, string, number, Key?][] = [
+  ["√", "sqrt()", 1, "key.sqrt"],
+  ["xʸ", "^", 0, "key.power"],
+  ["π", "π", 0],
+  ["(", "(", 0],
+  [")", ")", 0],
+  ["n!", "!", 0, "calc.factorial"],
+  ["nCr", "nCr(, )", 3],
+  ["nPr", "nPr(, )", 3],
+  ["ans", "ans", 0, "calc.answer"],
+];
 
 export default function CalculatorPanel() {
+  let field!: HTMLInputElement;
+  let log!: HTMLOListElement;
   const [input, setInput] = createSignal("");
   const [error, setError] = createSignal<SourcedFailure>();
+  /** Hvor langt tilbake i historikken piltastene har bladd. */
+  let back = 0;
+  let busy = false;
 
-  async function run(event: SubmitEvent) {
-    event.preventDefault();
+  async function run() {
     const source = input();
-    if (source.trim() === "") return;
+    if (busy || source.trim() === "") return;
+    busy = true;
     try {
-      const result = await api.calculate(source);
-      if (result.status === "error") return setError({ ...result, source });
-      setError(undefined);
-      setHistory((all) => [...all, result.row].slice(-100));
-      setInput("");
+      const answers = history().map((e) => e.answer.exact.text);
+      const result = await api.calculate(source, degrees(), answers);
+      if (result.status === "error") setError({ ...result, source });
+      else {
+        setError(undefined);
+        setHistory((all) => [...all, { source, answer: result.answer }].slice(-KEPT));
+        setInput("");
+        back = 0;
+        log.scrollTop = log.scrollHeight;
+      }
     } catch (reason) {
       fail(reason);
+    } finally {
+      busy = false;
     }
   }
 
+  function recall(step: number) {
+    const all = history();
+    back = Math.max(0, Math.min(all.length, back + step));
+    setInput(back === 0 ? "" : all[all.length - back].source);
+  }
+
+  function keys(event: KeyboardEvent) {
+    if (event.isComposing) return;
+    if (event.key === "ArrowUp") recall(1);
+    else if (event.key === "ArrowDown") recall(-1);
+    else if (event.key === "Escape" && input() !== "") {
+      setInput("");
+      setError(undefined);
+      back = 0;
+    } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      setDecimal(!decimal());
+      void run();
+    } else return;
+    event.preventDefault();
+  }
+
+  function typed(value: string) {
+    // En regneoperasjon først fortsetter fra forrige svar.
+    setInput(history().length > 0 && /^[+*/^·×÷]$/.test(value) ? `ans${value}` : value);
+    setError(undefined);
+  }
+
+  function put(text: string, caret = 0) {
+    field.focus();
+    insert(text, caret);
+  }
+
+  const choice = (label: Key, pressed: boolean, choose: () => void) => (
+    <button type="button" class="chip" aria-pressed={pressed} onClick={choose}>
+      {t(label)}
+    </button>
+  );
+
   return (
     <div class="panel-body calculator">
-      <ol class="cas-rows" aria-label={t("calc.history")} aria-live="polite">
+      <div class="calc-options">
+        <div role="group" aria-label={t("calc.angle")}>
+          {choice("calc.radians", !degrees(), () => setDegrees(false))}
+          {choice("calc.degrees", degrees(), () => setDegrees(true))}
+        </div>
+        <div role="group" aria-label={t("calc.display")}>
+          {choice("calc.exact", !decimal(), () => setDecimal(false))}
+          {choice("calc.decimal", decimal(), () => setDecimal(true))}
+        </div>
+        <button
+          type="button"
+          class="chip"
+          disabled={history().length === 0}
+          onClick={() => {
+            setHistory([]);
+            back = 0;
+            field.focus();
+          }}
+        >
+          {t("calc.clear")}
+        </button>
+      </div>
+      <ol ref={log} class="cas-rows" aria-label={t("calc.history")} aria-live="polite">
         <For each={history()}>
-          {(row) => (
+          {(entry, index) => (
             <li class="calc-row">
-              <Formula latex={row.inputLatex} />
-              <Show
-                when={row.output}
-                fallback={<span class="error">{row.error && errorText(row.error)}</span>}
+              <button
+                type="button"
+                class="definition"
+                title={t("calc.recall")}
+                aria-label={`${t("calc.recall")}: ${entry.source}`}
+                onClick={() => {
+                  setInput(entry.source);
+                  field.focus();
+                }}
               >
-                {(output) => (
-                  <output>
-                    <Formula latex={`= ${output().latex}`} />
-                  </output>
-                )}
-              </Show>
+                <Formula latex={entry.answer.inputLatex} />
+              </button>
+              <div class="calc-answer">
+                <button
+                  type="button"
+                  class="cas-number"
+                  title={t("calc.insert", { name: `ans${index() + 1}` })}
+                  aria-label={t("calc.insert", { name: `ans${index() + 1}` })}
+                  onClick={() => put(`ans${index() + 1}`)}
+                >
+                  ans{index() + 1}
+                </button>
+                <output data-exact={entry.answer.exact.text} data-decimal={entry.answer.decimal.text}>
+                  <Formula
+                    latex={
+                      decimal()
+                        ? `\\approx ${entry.answer.decimal.latex}`
+                        : `= ${entry.answer.exact.latex}`
+                    }
+                  />
+                </output>
+              </div>
             </li>
           )}
         </For>
       </ol>
       <Show when={error()}>{(e) => <InputError error={e()} />}</Show>
-      <form class="input-row" onSubmit={run}>
+      <div
+        class="modes calc-keys"
+        role="toolbar"
+        aria-label={t("calc.keys")}
+        onKeyDown={arrowNav}
+        onPointerDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        <For each={KEYS}>
+          {([label, text, caret, name]) => (
+            <button
+              type="button"
+              class="chip"
+              aria-label={name && t(name)}
+              onClick={() => put(text, caret)}
+            >
+              {label}
+            </button>
+          )}
+        </For>
+      </div>
+      <form
+        class="input-row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run();
+        }}
+      >
         <input
+          ref={field}
           data-math
           type="text"
           class="field"
           value={input()}
-          onInput={(e) => setInput(e.currentTarget.value)}
+          onInput={(e) => typed(e.currentTarget.value)}
+          onKeyDown={keys}
           aria-label={t("calc.input")}
+          aria-invalid={error() !== undefined}
           autocomplete="off"
+          autocapitalize="off"
           spellcheck={false}
         />
         <button type="submit" class="primary">

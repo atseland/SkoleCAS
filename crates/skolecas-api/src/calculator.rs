@@ -1,0 +1,158 @@
+//! Kalkulatoren: eksakt regning med brøker og røtter, desimaltall ved siden av, gradmodus og
+//! tidligere svar som `ans`. Ingenting lagres i dokumentet.
+
+use skolecas_expr::{
+    BinaryOp, Constant, EmptyEnv, Expr, ParseError, UnaryOp, eval_f64, parse_with, to_latex,
+};
+use skolecas_geo::{Construction, ObjectKind};
+
+use crate::cas_engine::{self, shown};
+use crate::errors::{error, geo_error};
+use crate::format::{Value, rounded_expr};
+use crate::{CalcDto, CalcResult, CasMode, Definition, Definitions, ErrorDto, Session, ValueDto};
+
+/// Flest tidligere svar som kan refereres.
+const MAX_ANSWERS: usize = 100;
+
+/// Navnet på det siste svaret; `ans1`, `ans2` … er svarene i rekkefølge.
+const ANSWER: &str = "ans";
+
+fn has_degree(e: &Expr) -> bool {
+    matches!(e, Expr::Unary { op: UnaryOp::Degree, .. }) || e.children().into_iter().any(has_degree)
+}
+
+/// Regn vinklene i trigonometriske funksjoner i grader.
+fn in_degrees(expr: &Expr) -> Expr {
+    let go = |e: &Expr| in_degrees(e);
+    let all = |v: &[Expr]| v.iter().map(go).collect::<Vec<_>>();
+    match expr {
+        Expr::Call { name, args } => {
+            let mut args = all(args);
+            match name.as_str() {
+                "sin" | "cos" | "tan" | "cot" | "sec" | "csc" if args.len() == 1 => {
+                    if !has_degree(&args[0]) {
+                        args[0] = Expr::unary(UnaryOp::Degree, args[0].clone());
+                    }
+                    Expr::call(name.clone(), args)
+                }
+                "asin" | "acos" | "atan" | "acot" | "atan2" => Expr::binary(
+                    BinaryOp::Mul,
+                    Expr::call(name.clone(), args),
+                    Expr::binary(BinaryOp::Div, Expr::int(180), Expr::Constant(Constant::Pi)),
+                ),
+                _ => Expr::call(name.clone(), args),
+            }
+        }
+        Expr::Unary { op, expr } => Expr::unary(*op, go(expr)),
+        Expr::Binary { op, lhs, rhs } => Expr::binary(*op, go(lhs), go(rhs)),
+        Expr::Equation { lhs, rhs } => Expr::equation(go(lhs), go(rhs)),
+        Expr::Relation { op, lhs, rhs } => Expr::relation(*op, go(lhs), go(rhs)),
+        Expr::List(v) => Expr::List(all(v)),
+        Expr::Tuple(v) => Expr::Tuple(all(v)),
+        Expr::Assign { name, params, value } => {
+            Expr::Assign { name: name.clone(), params: params.clone(), value: Box::new(go(value)) }
+        }
+        other => other.clone(),
+    }
+}
+
+/// Vinkelobjektene i kalkulatorens egen enhet: tallet i grader når kalkulatoren regner i grader,
+/// ellers vinkelen i radianer. Dokumentets enhet bestemmer hvordan definisjonen leses.
+fn angle_values(definitions: &mut Definitions, c: &Construction, degrees: bool) {
+    if degrees == c.degrees() {
+        return;
+    }
+    for o in c.objects().filter(|o| o.kind == ObjectKind::Angle) {
+        if let Some(d) = definitions.get_mut(&o.name) {
+            d.value = if degrees {
+                Expr::binary(
+                    BinaryOp::Mul,
+                    d.value.clone(),
+                    Expr::binary(BinaryOp::Div, Expr::int(180), Expr::Constant(Constant::Pi)),
+                )
+            } else {
+                Expr::unary(UnaryOp::Degree, d.value.clone())
+            };
+        }
+    }
+}
+
+fn failure(e: ErrorDto, text: &str) -> CalcResult {
+    CalcResult::Error {
+        code: e.code,
+        name: e.name,
+        message: e.message,
+        start: 0,
+        end: text.encode_utf16().count(),
+    }
+}
+
+impl Session {
+    /// Regn ut uten å lagre noe. `answers` er de tidligere svarene, eldste først.
+    pub fn calculate(&self, text: &str, degrees: bool, answers: &[String]) -> CalcResult {
+        let _format = self.format_scope();
+        let c = self.construction();
+        let answers = &answers[answers.len().saturating_sub(MAX_ANSWERS)..];
+        let mut ctx = c.parse_context();
+        let names: Vec<String> = (1..=answers.len())
+            .map(|n| format!("{ANSWER}{n}"))
+            .chain([ANSWER.to_owned()])
+            .collect();
+        for name in &names {
+            ctx.define_variable(name.clone());
+        }
+        let expr = match parse_with(text, &ctx) {
+            Ok(expr) => expr,
+            Err(ParseError { message, span }) => {
+                let at = |byte: usize| text.get(..byte).map_or(0, |s| s.encode_utf16().count());
+                return CalcResult::Error {
+                    code: "parse".to_owned(),
+                    name: None,
+                    message,
+                    start: at(span.start),
+                    end: at(span.end),
+                };
+            }
+        };
+        let mut definitions = cas_engine::definitions(c);
+        let used = expr.free_symbols();
+        let given = answers.iter().enumerate().map(|(i, a)| (format!("{ANSWER}{}", i + 1), a));
+        for (name, answer) in given.chain(answers.last().map(|a| (ANSWER.to_owned(), a))) {
+            if used.contains(&name)
+                && let Ok(value) = parse_with(answer, &c.parse_context())
+            {
+                definitions.insert(name, Definition { params: None, value });
+            }
+        }
+        if used.contains(ANSWER) && !definitions.contains_key(ANSWER) {
+            return failure(error("noAnswer", None), text);
+        }
+        angle_values(&mut definitions, c, degrees);
+        let input_latex = to_latex(&expr);
+        let asked = if degrees { in_degrees(&expr) } else { expr };
+        let cas = self.cas();
+        let exact = match cas.eval_command(CasMode::Exact, &asked, &definitions) {
+            Some(Ok(result)) => result,
+            Some(Err(message)) => {
+                return failure(ErrorDto { code: "cas".to_owned(), name: None, message }, text);
+            }
+            None => asked,
+        };
+        let number = eval_f64(&exact, &EmptyEnv).ok().filter(|v| v.is_finite());
+        let decimal: ValueDto = match number {
+            Some(v) => Value::Number(v).dto(),
+            None => match cas.eval_command(CasMode::Numeric, &exact, &Default::default()) {
+                Some(Ok(result)) => shown(&rounded_expr(&result)),
+                Some(Err(message)) => {
+                    return failure(ErrorDto { code: "cas".to_owned(), name: None, message }, text);
+                }
+                // Uten symbolsk motor regnes det mot dokumentet.
+                None => match c.eval(&exact) {
+                    Ok(v) => Value::Number(v).dto(),
+                    Err(e) => return failure(geo_error(&e, None), text),
+                },
+            },
+        };
+        CalcResult::Ok { answer: Box::new(CalcDto { input_latex, exact: shown(&exact), decimal }) }
+    }
+}

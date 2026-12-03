@@ -1,0 +1,337 @@
+// Verditabellen: funksjonsverdier side om side, og en tabell der punkter skrives inn for hånd.
+// Verdiene regnes ut i Rust og følger gliderne.
+import { createEffect, createSignal, For, Index, Show } from "solid-js";
+import { t, type Key } from "../i18n";
+import { sheetErrorText } from "../sheet";
+import { change, fail, revision } from "../state";
+import "../styles/table.css";
+import {
+  leftOut,
+  manualId,
+  setLeftOut,
+  setManualId,
+  setTableInterval,
+  setTableMode,
+  tableApi,
+  tableInterval,
+  tableMode,
+  type FunctionColumn,
+  type ManualTable,
+  type Point,
+  type Table,
+} from "../tableApi";
+
+const FIELDS: { key: "start" | "end" | "step"; label: Key }[] = [
+  { key: "start", label: "table.start" },
+  { key: "end", label: "table.end" },
+  { key: "step", label: "table.step" },
+];
+
+const number = (text: string) => {
+  const trimmed = text.trim().replace("−", "-").replace(",", ".");
+  return trimmed === "" ? NaN : Number(trimmed);
+};
+
+function Values() {
+  const [functions, setFunctions] = createSignal<FunctionColumn[]>([]);
+  const [table, setTable] = createSignal<Table>();
+  const [problem, setProblem] = createSignal<string>();
+
+  createEffect(() => {
+    revision();
+    tableApi.functions().then(setFunctions).catch(fail);
+  });
+
+  let requested = 0;
+  createEffect(() => {
+    revision();
+    const ids = functions()
+      .map((f) => f.id)
+      .filter((id) => !leftOut().has(id));
+    const { start, end, step } = tableInterval();
+    const [a, b, d] = [number(start), number(end), number(step)];
+    const sequence = ++requested;
+    if (![a, b, d].every(Number.isFinite)) {
+      setProblem(t("sheet.error.tableInterval"));
+      return setTable(undefined);
+    }
+    tableApi
+      .values(ids, a, b, d)
+      .then((reply) => {
+        if (sequence !== requested) return;
+        if (reply.status === "ok") {
+          setTable(reply.table);
+          setProblem(undefined);
+        } else {
+          setTable(undefined);
+          setProblem(sheetErrorText(reply.error));
+        }
+      })
+      .catch(fail);
+  });
+
+  const toggle = (id: number, on: boolean) => {
+    const next = new Set(leftOut());
+    if (on) next.delete(id);
+    else next.add(id);
+    setLeftOut(next);
+  };
+
+  return (
+    <>
+      <Show when={functions().length > 0} fallback={<p class="hint">{t("table.noFunctions")}</p>}>
+        <fieldset class="table-functions">
+          <legend>{t("table.functions")}</legend>
+          <For each={functions()}>
+            {(f) => (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!leftOut().has(f.id)}
+                  onChange={(e) => toggle(f.id, e.currentTarget.checked)}
+                />
+                <span style={{ color: `var(${f.color})` }}>{`${f.name}(${f.variable})`}</span>
+              </label>
+            )}
+          </For>
+        </fieldset>
+      </Show>
+      <div class="table-interval">
+        <For each={FIELDS}>
+          {(field) => (
+            <label>
+              {t(field.label)}
+              <input
+                type="text"
+                inputmode="decimal"
+                class="field"
+                value={tableInterval()[field.key]}
+                onInput={(e) =>
+                  setTableInterval({ ...tableInterval(), [field.key]: e.currentTarget.value })
+                }
+              />
+            </label>
+          )}
+        </For>
+      </div>
+      <Show when={problem()}>
+        <p class="error" role="alert">
+          {problem()}
+        </p>
+      </Show>
+      <Show when={table()}>
+        {(data) => (
+          <div class="table-scroll" tabindex="0">
+            <table class="value-table" aria-label={t("panel.table")}>
+              <thead>
+                <tr>
+                  <th scope="col">x</th>
+                  <Index each={data().columns}>
+                    {(f) => <th scope="col">{`${f().name}(${f().variable})`}</th>}
+                  </Index>
+                </tr>
+              </thead>
+              <tbody>
+                <Index each={data().rows}>
+                  {(row) => (
+                    <tr>
+                      <th scope="row">{row().x}</th>
+                      <Index each={row().values}>{(value) => <td>{value()}</td>}</Index>
+                    </tr>
+                  )}
+                </Index>
+              </tbody>
+            </table>
+            <Show when={data().truncated}>
+              <p class="hint">{t("table.truncated", { count: data().rows.length })}</p>
+            </Show>
+          </div>
+        )}
+      </Show>
+    </>
+  );
+}
+
+const complete = (p: Point) => p[0].trim() !== "" && p[1].trim() !== "";
+const blank = (p: Point) => p[0].trim() === "" && p[1].trim() === "";
+/** Alltid en tom rad nederst å skrive i. */
+const padded = (rows: Point[]): Point[] =>
+  rows.length && blank(rows[rows.length - 1]) ? rows : [...rows, ["", ""]];
+
+function Points() {
+  let body!: HTMLTableSectionElement;
+  const [lists, setLists] = createSignal<ManualTable[]>([]);
+  const [rows, setRows] = createSignal<Point[]>([["", ""]]);
+  const [problem, setProblem] = createSignal<string>();
+  /** Radene slik de sist stod i dokumentet, så egne halvferdige rader ikke overskrives. */
+  let synced = "";
+  let queue: Promise<unknown> = Promise.resolve();
+
+  function show(list: ManualTable | undefined) {
+    const next = JSON.stringify(list?.rows ?? []);
+    if (next === synced) return;
+    synced = next;
+    const unfinished = list ? rows().filter((p) => !complete(p) && !blank(p)) : [];
+    setRows(padded([...(list?.rows ?? []), ...unfinished]));
+  }
+
+  createEffect(() => {
+    revision();
+    const id = manualId();
+    void queue
+      .then(() => tableApi.manual())
+      .then((found) => {
+        setLists(found);
+        if (id !== manualId()) return;
+        const list = found.find((l) => l.id === id);
+        // Listen er slettet eller angret bort.
+        if (id !== null && !list) {
+          setManualId(null);
+          synced = "";
+          return setRows([["", ""]]);
+        }
+        if (list) show(list);
+      })
+      .catch(fail);
+  });
+
+  function choose(id: number | null) {
+    synced = "";
+    setRows([["", ""]]);
+    setProblem(undefined);
+    setManualId(id);
+  }
+
+  function commit() {
+    queue = queue.then(async () => {
+      const ready = rows().filter(complete);
+      if (manualId() === null && ready.length === 0) return;
+      const reply = await tableApi.setManual(manualId(), ready);
+      setProblem(reply.error ? sheetErrorText(reply.error) : undefined);
+      if (reply.error) return;
+      synced = JSON.stringify(ready);
+      setManualId(reply.id);
+      await change(Promise.resolve());
+    }).catch(fail);
+  }
+
+  function setField(row: number, column: 0 | 1, value: string) {
+    const next = rows().map((p): Point => [p[0], p[1]]);
+    next[row][column] = value;
+    setRows(padded(next));
+  }
+
+  function remove(row: number) {
+    setRows(padded(rows().filter((_, i) => i !== row)));
+    commit();
+  }
+
+  function keys(event: KeyboardEvent, row: number, column: 0 | 1) {
+    const step = { Enter: 1, ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    if (event.key === "Enter") commit();
+    const target = body.rows[row + step]?.querySelectorAll("input")[column];
+    target?.focus();
+  }
+
+  return (
+    <>
+      <label class="table-list">
+        {t("table.list")}
+        <select
+          value={manualId() ?? ""}
+          onChange={(e) => choose(e.currentTarget.value ? Number(e.currentTarget.value) : null)}
+        >
+          <option value="" selected={manualId() === null}>
+            {t("table.newList")}
+          </option>
+          <For each={lists()}>
+            {(l) => (
+              <option value={l.id} selected={manualId() === l.id}>
+                {l.name}
+              </option>
+            )}
+          </For>
+        </select>
+      </label>
+      <Show when={problem()}>
+        <p class="error" role="alert">
+          {problem()}
+        </p>
+      </Show>
+      <div class="table-scroll">
+        <table class="value-table points" aria-label={t("table.points")}>
+          <thead>
+            <tr>
+              <th scope="col">x</th>
+              <th scope="col">y</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody ref={body}>
+            <Index each={rows()}>
+              {(point, row) => (
+                <tr>
+                  <Index each={point()}>
+                    {(value, column) => (
+                      <td>
+                        <input
+                          type="text"
+                          inputmode="decimal"
+                          aria-label={t(column === 0 ? "table.x" : "table.y", { row: row + 1 })}
+                          value={value()}
+                          onInput={(e) => setField(row, column as 0 | 1, e.currentTarget.value)}
+                          onChange={commit}
+                          onKeyDown={(e) => keys(e, row, column as 0 | 1)}
+                        />
+                      </td>
+                    )}
+                  </Index>
+                  <td>
+                    <Show when={!blank(point())}>
+                      <button
+                        type="button"
+                        class="icon-button"
+                        aria-label={t("table.removeRow", { row: row + 1 })}
+                        onClick={() => remove(row)}
+                      >
+                        ×
+                      </button>
+                    </Show>
+                  </td>
+                </tr>
+              )}
+            </Index>
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+export default function TablePanel() {
+  return (
+    <div class="panel-body table-panel">
+      <div class="table-modes" role="group" aria-label={t("table.kind")}>
+        <button
+          type="button"
+          aria-pressed={tableMode() === "functions"}
+          onClick={() => setTableMode("functions")}
+        >
+          {t("table.values")}
+        </button>
+        <button
+          type="button"
+          aria-pressed={tableMode() === "points"}
+          onClick={() => setTableMode("points")}
+        >
+          {t("table.points")}
+        </button>
+      </div>
+      <Show when={tableMode() === "functions"} fallback={<Points />}>
+        <Values />
+      </Show>
+    </div>
+  );
+}

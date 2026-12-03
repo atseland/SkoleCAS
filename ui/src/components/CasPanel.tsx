@@ -1,174 +1,302 @@
-import { createSignal, For, Show } from "solid-js";
-import { api, type CasMode } from "../api";
+// CAS-visningen: nummererte rader med hver sin inntasting og sitt svar. `$n` følger svaret på rad
+// n, `#n` kopierer det. Alt regnes ut i Rust.
+import { createEffect, createSignal, For, Index, Show } from "solid-js";
+import { api, type CasMode, type CasRow } from "../api";
 import { arrowNav } from "../focus";
 import { errorText, t } from "../i18n";
 import { insert } from "../keyboard";
+import { setTool, tool } from "../layout";
 import { casRows, change } from "../state";
+import "../styles/cas.css";
 import Formula from "./Formula";
 import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
+import SubstituteDialog from "./CasSubstituteDialog";
 
 const MODES: CasMode[] = [
   "exact",
   "numeric",
+  "keep",
   "solve",
+  "nSolve",
   "factor",
   "expand",
   "derivative",
   "integral",
 ];
+/** Knappene som utfører en kommando; Enter på en slik rad beholder den. */
+const COMMANDS: CasMode[] = ["solve", "nSolve", "factor", "expand", "derivative", "integral"];
+
+const SIGNS: Partial<Record<CasMode, string>> = {
+  exact: "=",
+  numeric: "\\approx",
+  keep: "\\checkmark",
+};
+
+/** Tegnet foran svaret. Likninger og definisjoner står etter en pil, så det ikke blir to
+ * likhetstegn; kommandoene bruker alltid pil. */
+function sign(mode: CasMode, output: string): string {
+  if (mode !== "keep" && output.includes("=")) return "\\rightarrow";
+  return SIGNS[mode] ?? "\\rightarrow";
+}
+
+type RowFailure = SourcedFailure & { row: number };
+
+// Uferdige inntastinger overlever bytte av delapp.
+const [drafts, setDrafts] = createSignal<Record<number, string>>({});
 
 export default function CasPanel() {
-  let field!: HTMLInputElement;
-  const [input, setInput] = createSignal("");
-  const [editing, setEditing] = createSignal<number>();
-  const [error, setError] = createSignal<SourcedFailure>();
-  let busy = false;
-  const target = () => editing() ?? casRows().length + 1;
+  let list!: HTMLOListElement;
+  const [active, setActive] = createSignal<number>();
+  const [error, setError] = createSignal<RowFailure>();
+  const [substituting, setSubstituting] = createSignal<number>();
+  /** Utregningene kjøres i rekkefølge, så en Enter som kommer tett ikke går tapt. */
+  let queue: Promise<unknown> = Promise.resolve();
 
-  async function run(mode: CasMode) {
-    const source = input();
-    if (busy || source.trim() === "") return field.focus();
-    busy = true;
-    const result = await change(api.casEval(target(), source, mode));
-    busy = false;
+  const count = () => casRows().length;
+  /** Radene og den tomme raden nederst. */
+  const slots = (): (CasRow | undefined)[] => [...casRows(), undefined];
+  const current = () => Math.min(active() ?? count() + 1, count() + 1);
+  const text = (row: number) => drafts()[row] ?? casRows()[row - 1]?.input ?? "";
+  const changed = (row: number) => {
+    const draft = drafts()[row];
+    return draft !== undefined && draft !== (casRows()[row - 1]?.input ?? "");
+  };
+
+  function focusRow(row: number) {
+    const at = Math.max(1, Math.min(row, count() + 1));
+    setActive(at);
+    list.querySelector<HTMLInputElement>(`[data-cas-row="${at}"]`)?.focus();
+  }
+
+  function setDraft(row: number, value: string | undefined) {
+    setDrafts((all) => {
+      const next = { ...all };
+      if (value === undefined) delete next[row];
+      else next[row] = value;
+      return next;
+    });
+    if (error()?.row === row) setError(undefined);
+  }
+
+  const enterMode = (row: number): CasMode => {
+    const own = casRows()[row - 1]?.mode;
+    return own && COMMANDS.includes(own) ? own : "exact";
+  };
+
+  function run(row: number, mode: CasMode, advance: boolean) {
+    let source = text(row);
+    // En knapp på den tomme raden virker på svaret over.
+    if (source.trim() === "" && !advance && row > 1 && row === count() + 1) source = `$${row - 1}`;
+    if (source.trim() === "") return focusRow(row);
+    queue = queue.then(() => evaluate(row, source, mode, advance));
+  }
+
+  async function evaluate(row: number, source: string, mode: CasMode, advance: boolean) {
+    const result = await change(api.casEval(row, source, mode));
     if (!result) return;
-    if (result.status === "error") setError({ ...result, source });
-    else reset();
-    field.focus();
+    // Har brukeren gått videre i mellomtiden, blir markøren stående.
+    const stayed = current() === row;
+    if (result.status === "error") {
+      setDraft(row, source);
+      setError({ ...result, source, row });
+    } else if (text(row) === source || text(row) === result.row.input) {
+      // Er raden skrevet videre på, beholdes det nye utkastet.
+      setDraft(row, undefined);
+    }
+    if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
   }
 
-  function reset() {
-    setInput("");
-    setEditing(undefined);
+  function keys(event: KeyboardEvent, row: number) {
+    if (event.isComposing) return;
+    if (event.key === "Enter") {
+      const mode = event.ctrlKey || event.metaKey ? "numeric" : event.altKey ? "keep" : undefined;
+      run(row, mode ?? enterMode(row), true);
+    } else if (event.key === "ArrowUp") focusRow(row - 1);
+    else if (event.key === "ArrowDown") focusRow(row + 1);
+    else if (event.key === "Escape" && drafts()[row] !== undefined) setDraft(row, undefined);
+    else return;
+    event.preventDefault();
+  }
+
+  function reference(row: number, copy: boolean) {
+    focusRow(current() > row ? current() : count() + 1);
+    insert(`${copy ? "#" : "$"}${row}`);
+  }
+
+  async function remove(row: number) {
+    setDrafts({});
     setError(undefined);
+    await change(api.casDelete(row));
+    focusRow(row);
   }
 
-  function edit(row: number, text: string) {
-    setEditing(row);
-    setInput(text);
-    setError(undefined);
-    field.focus();
+  async function show(row: number, shown: boolean) {
+    const result = await change(api.casShow(row, shown));
+    if (result?.status === "error") setError({ ...result, source: text(row), row });
+    else setError(undefined);
   }
 
-  function reference(row: number) {
-    field.focus();
-    insert(`$${row}`);
+  function substitute(variable: string, value: string) {
+    let row = substituting()!;
+    setSubstituting(undefined);
+    let source = text(row).trim();
+    if (source === "" && row > 1) source = `$${row - 1}`;
+    // En definisjon beholdes; innsettingen skrives på en ny rad som viser til den.
+    else if (source.includes(":=")) [source, row] = [`$${row}`, count() + 1];
+    if (source === "") return focusRow(row);
+    setDraft(row, `Substituer(${source}, ${variable} = ${value})`);
+    run(row, "exact", false);
   }
+
+  // Verktøyet «Sett inn» i verktøylista åpner dialogen for den valgte raden.
+  createEffect(() => {
+    if (tool() !== "substitute") return;
+    setTool("move");
+    setSubstituting(current());
+  });
 
   return (
-    <div class="panel-body">
-      <ol class="cas-rows" aria-label={t("cas.rows")}>
-        <For each={casRows()}>
-          {(row) => (
-            <li class="cas-row" classList={{ selected: editing() === row.row }}>
-              <button
-                type="button"
-                class="cas-number"
-                aria-label={t("cas.reference", { row: row.row })}
-                title={t("cas.reference", { row: row.row })}
-                onClick={() => reference(row.row)}
-              >
-                {row.row}
-              </button>
-              <div class="row-body">
-                <button
-                  type="button"
-                  class="definition"
-                  title={t("cas.edit", { row: row.row })}
-                  onClick={() => edit(row.row, row.input)}
-                >
-                  <Show when={row.inputLatex} fallback={<code>{row.input}</code>}>
-                    <Formula latex={row.inputLatex} />
-                  </Show>
-                </button>
-                <span class="badge">{t(`cas.mode.${row.mode}`)}</span>
-                <Show when={row.output}>
-                  {(output) => (
-                    <output classList={{ echo: row.status === "echo" }}>
-                      <Formula
-                        latex={`${row.mode === "numeric" ? "\\approx" : "\\rightarrow"} ${output().latex}`}
-                      />
-                    </output>
-                  )}
-                </Show>
-                <Show when={row.status === "echo" && row.mode !== "exact"}>
-                  <p class="hint">{t("cas.echo")}</p>
-                </Show>
-                <Show when={row.error}>
-                  {(e) => (
-                    <p class="error" role="status">
-                      {errorText(e())}
-                    </p>
-                  )}
-                </Show>
-              </div>
-              <button
-                type="button"
-                class="icon-button"
-                aria-label={t("cas.delete", { row: row.row })}
-                onClick={() => {
-                  reset();
-                  void change(api.casDelete(row.row));
-                }}
-              >
-                <Icon name="close" />
-              </button>
-            </li>
+    <div class="panel-body cas-panel">
+      <div
+        class="modes cas-modes"
+        role="toolbar"
+        aria-label={t("cas.modes")}
+        onKeyDown={arrowNav}
+        // Markøren blir stående i raden når en knapp klikkes.
+        onPointerDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        <For each={MODES}>
+          {(mode) => (
+            <button type="button" class="chip" onClick={() => run(current(), mode, false)}>
+              {t(`cas.mode.${mode}`)}
+            </button>
           )}
         </For>
+        <button type="button" class="chip" onClick={() => setSubstituting(current())}>
+          {t("cas.mode.substitute")}
+        </button>
+      </div>
+      <ol ref={list} class="cas-rows" aria-label={t("cas.rows")}>
+        <Index each={slots()}>
+          {(slot, index) => {
+            const row = index + 1;
+            const failure = () => (error()?.row === row ? error() : undefined);
+            return (
+              <li class="cas-row" classList={{ selected: current() === row }}>
+                <Show
+                  when={slot()}
+                  fallback={
+                    <span class="cas-number" aria-hidden="true">
+                      {row}
+                    </span>
+                  }
+                >
+                  <button
+                    type="button"
+                    class="cas-number"
+                    aria-label={t("cas.reference", { row })}
+                    title={t("cas.referenceHelp", { row })}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => reference(row, e.shiftKey)}
+                  >
+                    {row}
+                  </button>
+                </Show>
+                <div class="row-body">
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      run(row, enterMode(row), true);
+                    }}
+                  >
+                    <input
+                      data-math
+                      data-cas-row={row}
+                      type="text"
+                      class="field cas-input"
+                      value={text(row)}
+                      onInput={(e) => setDraft(row, e.currentTarget.value)}
+                      onFocus={() => setActive(row)}
+                      onKeyDown={(event) => keys(event, row)}
+                      placeholder={slot() ? undefined : t("cas.placeholder")}
+                      aria-label={t("cas.input", { row })}
+                      aria-invalid={failure() !== undefined}
+                      autocomplete="off"
+                      autocapitalize="off"
+                      spellcheck={false}
+                    />
+                  </form>
+                  <Show when={failure()}>{(e) => <InputError error={e()} />}</Show>
+                  <Show when={changed(row) && slot() && !failure()}>
+                    <p class="hint">{t("cas.pending")}</p>
+                  </Show>
+                  <Show when={!changed(row) && slot()}>
+                    {(saved) => (
+                      <>
+                        <Show when={saved().output}>
+                          {(output) => (
+                            <output classList={{ echo: saved().status === "echo" }}>
+                              <Formula latex={`${sign(saved().mode, output().text)} ${output().latex}`} />
+                            </output>
+                          )}
+                        </Show>
+                        <Show when={saved().status === "echo" && saved().mode !== "exact"}>
+                          <p class="hint">{t("cas.echo")}</p>
+                        </Show>
+                        <Show when={saved().error}>
+                          {(e) => (
+                            <p class="error" role="status">
+                              {errorText(e())}
+                            </p>
+                          )}
+                        </Show>
+                        <div class="cas-meta">
+                          <span class="badge">{t(`cas.mode.${saved().mode}`)}</span>
+                          <Show when={saved().status === "ok" || saved().shown}>
+                            <label class="cas-show">
+                              <input
+                                type="checkbox"
+                                checked={saved().shown}
+                                onChange={(e) => {
+                                  const box = e.currentTarget;
+                                  const wanted = box.checked;
+                                  // Boksen følger motoren, også når den sier nei.
+                                  box.checked = saved().shown;
+                                  void show(row, wanted);
+                                }}
+                              />
+                              {t("cas.show")}
+                              <span class="visually-hidden"> {t("cas.row", { row })}</span>
+                            </label>
+                          </Show>
+                        </div>
+                      </>
+                    )}
+                  </Show>
+                </div>
+                <Show when={slot()}>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    aria-label={t("cas.delete", { row })}
+                    title={t("cas.delete", { row })}
+                    onClick={() => void remove(row)}
+                  >
+                    <Icon name="close" />
+                  </button>
+                </Show>
+              </li>
+            );
+          }}
+        </Index>
       </ol>
-      <Show when={error()}>{(e) => <InputError error={e()} />}</Show>
-      <form
-        class="cas-entry"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(casRows().find((r) => r.row === editing())?.mode ?? "exact");
-        }}
-      >
-        <Show when={editing()}>
-          <p class="hint">
-            {t("cas.editing", { row: editing()! })}{" "}
-            <button type="button" onClick={reset}>
-              {t("common.cancel")}
-            </button>
-          </p>
-        </Show>
-        <div class="input-row">
-          <span class="cas-number" aria-hidden="true">
-            {target()}
-          </span>
-          <input
-            ref={field}
-            data-math
-            type="text"
-            class="field"
-            value={input()}
-            onInput={(e) => setInput(e.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && editing()) {
-                event.preventDefault();
-                reset();
-              }
-            }}
-            placeholder={t("cas.placeholder")}
-            aria-label={t("cas.input", { row: target() })}
-            aria-invalid={error() !== undefined}
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck={false}
-          />
-        </div>
-        <div class="modes" role="toolbar" aria-label={t("cas.modes")} onKeyDown={arrowNav}>
-          <For each={MODES}>
-            {(mode) => (
-              <button type="button" class="chip" onClick={() => void run(mode)}>
-                {t(`cas.mode.${mode}`)}
-              </button>
-            )}
-          </For>
-        </div>
-      </form>
+      <p class="hint cas-keys">{t("cas.keys")}</p>
+      <Show when={substituting()}>
+        <SubstituteDialog onApply={substitute} onCancel={() => setSubstituting(undefined)} />
+      </Show>
     </div>
   );
 }

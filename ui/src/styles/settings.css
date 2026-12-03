@@ -1,0 +1,165 @@
+/* Innstillinger, egenskaper, eksport, utskrift og tillegg i grafikkvisningen. */
+:root {
+  --grid-minor: #f1f3f7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --grid-minor: #1e262f;
+  }
+}
+
+:root[data-theme="dark"] {
+  --grid-minor: #1e262f;
+}
+
+dialog:has(.wide-form) {
+  width: min(480px, calc(100% - 32px));
+}
+
+.wide-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wide-form p {
+  margin: 0;
+}
+
+.dialog-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+
+.dialog-tabs [role="tab"] {
+  border-color: transparent;
+  background: transparent;
+}
+
+.dialog-tabs [role="tab"][aria-selected="true"] {
+  background: var(--accent-soft);
+}
+
+.dialog-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 220px;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 8px;
+  align-items: center;
+}
+
+.field-row input:not([type="color"], [type="range"]),
+.field-row select {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.check-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.actions .leading {
+  margin-right: auto;
+}
+
+.export-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.export-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.row.marked {
+  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--accent-soft);
+}
+
+.graphics-texts {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.graphics-texts > span {
+  position: absolute;
+  white-space: nowrap;
+  /* Posisjonen er venstre ende av grunnlinjen. */
+  transform: translateY(-75%);
+}
+
+.print-view {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow: auto;
+  padding: 16px;
+  background: #fff;
+  color: #1b2430;
+}
+
+.print-view article {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.print-view img {
+  max-width: 100%;
+  border: 1px solid #dde2ea;
+}
+
+.print-view li {
+  margin: 4px 0;
+}
+
+.print-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media print {
+  html,
+  body,
+  #root,
+  .app {
+    height: auto;
+    overflow: visible;
+  }
+
+  .app > :not(.print-view) {
+    display: none !important;
+  }
+
+  .print-view {
+    position: static;
+    padding: 0;
+  }
+
+  .print-actions {
+    display: none;
+  }
+}

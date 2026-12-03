@@ -16,6 +16,7 @@ pub(crate) fn error(code: &str, name: Option<&str>) -> ErrorDto {
         "unknownRow" => format!("Det finnes ingen tidligere rad{quoted}."),
         "tooLarge" => "Uttrykket blir for stort.".to_owned(),
         "notFound" => "Objektet finnes ikke.".to_owned(),
+        "noAnswer" => "Det finnes ingen tidligere svar.".to_owned(),
         "invalidRange" => "Glideren må ha minst < størst og et positivt steg.".to_owned(),
         _ => "Kan ikke regne ut dette som et tall.".to_owned(),
     };
@@ -32,6 +33,10 @@ pub(crate) fn geo_error(e: &GeoError, own: Option<&str>) -> ErrorDto {
         GeoError::NameInUse(n) => error("nameTaken", Some(n)),
         GeoError::InvalidName(n) => error("invalidName", Some(n)),
         GeoError::UnknownObject(_) => error("notFound", None),
+        // Meldingen fra den symbolske motoren er ferdig skrevet.
+        GeoError::Symbolic(message) => {
+            ErrorDto { code: "cas".to_owned(), name: None, message: message.clone() }
+        }
         other => {
             let mut message = other.to_string();
             if let Some(first) = message.chars().next() {

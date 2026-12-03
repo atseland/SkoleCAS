@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { start } from "./harness.mjs";
+
+let t;
+
+describe("CAS og kalkulator i nettleseren", () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+
+  const rows = () => t.rpc("cas_rows");
+  const outputs = async () => (await rows()).map((r) => r.output?.text);
+  const field = (row) => t.page.getByRole("textbox", { name: `CAS-inntasting for rad ${row}` });
+  const line = (row) => t.page.locator(".cas-row").nth(row - 1);
+  const mode = (name) =>
+    t.page.getByRole("toolbar", { name: "Operasjon" }).getByRole("button", { name, exact: true });
+  const expect = (wanted, what) =>
+    t.until(async () => JSON.stringify(await outputs()) === JSON.stringify(wanted), what);
+  const focused = () => t.page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+
+  /** Skriv i en CAS-rad og trykk en tast. */
+  async function enter(row, text, key = "Enter") {
+    await field(row).fill(text);
+    await field(row).press(key);
+  }
+
+  it("regner ut CAS-rader, og $1 følger raden over", async () => {
+    await t.app("CAS");
+    await enter(1, "1/3 + 1/4");
+    await expect(["7/12"], "rad 1");
+    await t.until(async () => (await focused()) === "CAS-inntasting for rad 2", "neste rad");
+    await enter(2, "12$1");
+    await expect(["7/12", "7"], "referansen");
+    await line(2).locator("output .katex").first().waitFor();
+
+    // Rad 1 redigeres, og rad 2 regnes ut på nytt.
+    await enter(1, "√8");
+    await expect(["2*sqrt(2)", "24*sqrt(2)"], "at rad 2 følger");
+
+    // Tastaturet: piltaster bytter rad, Ctrl+Enter gir desimaltall, Alt+Enter beholder.
+    await field(3).focus();
+    await field(3).press("ArrowUp");
+    assert.equal(await focused(), "CAS-inntasting for rad 2");
+    await field(2).press("ArrowDown");
+    assert.equal(await focused(), "CAS-inntasting for rad 3");
+    await enter(3, "1/4", "Control+Enter");
+    await expect(["2*sqrt(2)", "24*sqrt(2)", "0.25"], "desimaltallet");
+    await enter(4, "2 + 2", "Alt+Enter");
+    await expect(["2*sqrt(2)", "24*sqrt(2)", "0.25", "2 + 2"], "uregnet inntasting");
+
+    // Radnummeret setter inn en referanse i den tomme raden.
+    await t.page.getByRole("button", { name: "Sett inn $3" }).click();
+    assert.equal(await field(5).inputValue(), "$3");
+
+    await t.page.getByRole("button", { name: "Angre" }).click();
+    await expect(["2*sqrt(2)", "24*sqrt(2)", "0.25"], "angringen");
+  });
+
+  it("husker definisjoner, løser andregradslikningen og substituerer", async () => {
+    await t.app("CAS");
+    await enter(1, "a := 5");
+    await expect(["a = 5"], "definisjonen");
+    await field(2).fill("x^2 - a x + 6 = 0");
+    await mode("Løs").click();
+    await expect(["a = 5", "{x = 2, x = 3}"], "løsningene");
+    await line(2).locator("output .katex").first().waitFor();
+    await enter(1, "a := 7");
+    await expect(["a = 7", "{x = 1, x = 6}"], "at løsningene følger a");
+
+    await enter(3, "x^2 + 1");
+    await expect(["a = 7", "{x = 1, x = 6}", "x^2 + 1"], "uttrykket");
+    // Markøren går videre når grensesnittet har fått svaret; først da flyttes den tilbake.
+    await t.until(async () => (await focused()) === "CAS-inntasting for rad 4", "rad 4");
+    await field(3).focus();
+    await mode("Substituer").click();
+    const dialog = t.page.getByRole("dialog", { name: "Substituer" });
+    await dialog.getByRole("textbox", { name: "Verdi" }).fill("3");
+    await dialog.getByRole("textbox", { name: "Verdi" }).press("Enter");
+    await expect(["a = 7", "{x = 1, x = 6}", "10"], "innsettingen");
+
+    await enter(4, "x^x");
+    await mode("Integrer").waitFor();
+    await t.until(async () => (await rows()).length === 4, "rad 4");
+    await field(4).focus();
+    await mode("Integrer").click();
+    await line(4).getByText(/antiderivert/).waitFor();
+  });
+
+  it("viser en rad i grafikken, og den følger raden", async () => {
+    await t.app("CAS");
+    await enter(1, "p(x) := x^2 - 1");
+    await expect(["p(x) = x^2 - 1"], "definisjonen");
+    await line(1).getByRole("checkbox", { name: /Vis i grafikk/ }).click();
+    await t.until(async () => (await t.named("p"))?.text === "p(x) = x^2 - 1", "objektet");
+    await enter(1, "p(x) := x^2 - 4");
+    await t.until(async () => (await t.named("p")).text === "p(x) = x^2 - 4", "at objektet følger");
+    await line(1).getByRole("checkbox", { name: /Vis i grafikk/ }).click();
+    await t.until(async () => (await t.objects()).length === 0, "at objektet fjernes");
+  });
+
+  it("lar en derivert funksjon følge glideren", async () => {
+    await t.type("f(x) = a x^2");
+    await t.type("g(x) = Derivative(f)");
+    const g = () => t.named("g");
+    assert.equal((await g()).exactValue.text, "2*x");
+    await t.page.getByRole("slider", { name: "Glider a" }).fill("3");
+    await t.until(async () => (await g()).exactValue.text === "6*x", "at g følger glideren");
+    const viewport = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
+    const list = await t.rpc("draw_list", { view: "graphics", viewport });
+    const id = (await g()).id;
+    const [x, y] = list.items.find((i) => i.object === id).points[0];
+    assert.ok(Math.abs(y - 6 * x) < 1e-9);
+
+    // En ny definisjon av f gir en ny derivert.
+    await t.type("f(x) = a x^3");
+    await t.until(async () => (await g()).exactValue.text === "9*x^2", "at g følger f");
+
+    await t.type("Løs(x^2 = 4)");
+    await t.type("√8");
+    const all = await t.objects();
+    assert.equal(all.at(-2).exactValue.text, "{x = -2, x = 2}");
+    const root = t.page.getByRole("listitem", { name: /sqrt\(8\)/ });
+    await root.getByRole("button", { name: "Vis eksakt" }).click();
+    await t.until(async () => (await t.objects()).at(-1).exact, "eksakt visning");
+    assert.equal((await t.objects()).at(-1).exactValue.text, "2*sqrt(2)");
+  });
+
+  it("regner eksakt i kalkulatoren", async () => {
+    await t.app("Kalkulator");
+    const input = t.page.getByRole("textbox", { name: "Regnestykke" });
+    const answers = () => t.page.locator(".calc-row output");
+    const answer = async (n, kind = "exact") => {
+      await answers().nth(n).waitFor();
+      return answers().nth(n).getAttribute(`data-${kind}`);
+    };
+    await input.fill("1/3+1/4");
+    await input.press("Enter");
+    assert.equal(await answer(0), "7/12");
+    assert.equal(await answer(0, "decimal"), "0.5833333333");
+
+    // En regneoperasjon først fortsetter fra forrige svar.
+    await input.pressSequentially("*");
+    assert.equal(await input.inputValue(), "ans*");
+    await input.pressSequentially("12");
+    await input.press("Enter");
+    assert.equal(await answer(1), "7");
+
+    await t.page.getByRole("button", { name: "Grader", exact: true }).click();
+    await input.fill("sin(30) + nCr(5, 2) + 3!");
+    await input.press("Enter");
+    assert.equal(await answer(2), "33/2");
+
+    // Piltastene henter tidligere inntastinger; Ctrl+Enter veksler til desimaltall.
+    await input.press("ArrowUp");
+    await input.press("ArrowUp");
+    assert.equal(await input.inputValue(), "ans*12");
+    await input.press("Escape");
+    await input.press("Control+Enter");
+    await t.page.getByRole("button", { name: "Desimal", exact: true, pressed: true }).waitFor();
+
+    await input.fill("1/0");
+    await input.press("Enter");
+    await t.page.getByRole("alert").waitFor();
+    assert.equal(await answers().count(), 3);
+    assert.equal((await t.rpc("document_state")).dirty, false);
+    await t.page.getByRole("button", { name: "Radianer", exact: true }).click();
+  });
+});

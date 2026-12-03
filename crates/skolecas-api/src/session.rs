@@ -9,8 +9,10 @@ use skolecas_geo::{
     ToolSession,
 };
 
+use crate::Cas;
 use crate::cas_rows::{self, Row};
 use crate::errors::{error, geo_error};
+use crate::settings::{self, DocSettings};
 use crate::{
     CasMode, CasResult, CasRowDto, DocumentState, DrawList, Engines, ErrorDto, InputResult,
     ObjectDto, ObjectPatch, PickDto, SuggestionDto, ToolClick, ToolResult, ToolStatus, Viewport,
@@ -29,15 +31,23 @@ struct Gesture {
 }
 
 pub struct Session {
-    construction: Construction,
+    pub(crate) construction: Construction,
     tool: Option<ToolSession>,
     gesture: Option<Gesture>,
     /// Nummeret på innholdet slik det sist ble lagret eller åpnet.
     saved_revision: Option<u64>,
-    path: Option<PathBuf>,
+    pub(crate) path: Option<PathBuf>,
     /// Tittel, tidsstempler og visningsvalg fra det åpne dokumentet.
-    frame: Document,
+    pub(crate) frame: Document,
     engines: Engines,
+    // --- settings/export/exam ---
+    /// Valgene nye dokumenter får.
+    pub(crate) defaults: DocSettings,
+    /// Øker når valg i dokumentet endres utenom konstruksjonen.
+    pub(crate) frame_revision: u64,
+    /// Skiller innholdet fra det forrige, se [`crate::ViewState::generation`].
+    pub(crate) generation: u64,
+    // --- /settings/export/exam ---
 }
 
 impl Default for Session {
@@ -58,6 +68,26 @@ fn input_error(e: ErrorDto, text: &str) -> InputResult {
 
 fn utf16(text: &str, byte: usize) -> usize {
     text.get(..byte).map_or(0, |s| s.encode_utf16().count())
+}
+
+fn input_failure(e: ErrorDto, text: &str) -> CasResult {
+    CasResult::Error {
+        code: e.code,
+        name: e.name,
+        message: e.message,
+        start: 0,
+        end: text.encode_utf16().count(),
+    }
+}
+
+fn row_failure(text: &str, e: cas_rows::RowError) -> Box<CasResult> {
+    Box::new(CasResult::Error {
+        start: utf16(text, e.span.start),
+        end: utf16(text, e.span.end),
+        code: e.code,
+        name: e.name,
+        message: e.message,
+    })
 }
 
 fn defined_name(expr: &Expr) -> Option<&str> {
@@ -116,14 +146,18 @@ impl Session {
 
     pub fn with_engines(engines: Engines) -> Self {
         let construction = Construction::new();
+        let defaults = DocSettings::default();
         Session {
             saved_revision: Some(construction.revision()),
             construction,
             tool: None,
             gesture: None,
             path: None,
-            frame: Document::new(""),
+            frame: settings::fresh_document(&defaults),
             engines,
+            defaults,
+            frame_revision: 0,
+            generation: settings::next_generation(),
         }
     }
 
@@ -132,14 +166,21 @@ impl Session {
         &self.construction
     }
 
+    // --- sheet ---
+    /// Objektene, for endringer fra funksjoner i egne filer. En pågående drabevegelse avsluttes.
+    pub(crate) fn construction_mut(&mut self) -> &mut Construction {
+        self.end_gesture();
+        &mut self.construction
+    }
+
     /// Avslutt en pågående drabevegelse før noe annet skjer.
-    fn end_gesture(&mut self) {
+    pub(crate) fn end_gesture(&mut self) {
         if self.gesture.take().is_some() {
             self.construction.end_group();
         }
     }
 
-    fn continue_gesture(&mut self, key: Option<(u64, u64)>) {
+    pub(crate) fn continue_gesture(&mut self, key: Option<(u64, u64)>) {
         if self.gesture.as_ref().map(|g| g.key) == key {
             return;
         }
@@ -149,6 +190,14 @@ impl Session {
             self.gesture = Some(Gesture { key, applied: (0.0, 0.0) });
         }
     }
+
+    // --- probability ---
+    /// Konstruksjonen, klar for en endring i panelets tilstand.
+    pub(crate) fn panel_construction(&mut self) -> &mut Construction {
+        self.end_gesture();
+        &mut self.construction
+    }
+    // --- /probability ---
 
     pub fn undo(&mut self) -> bool {
         self.end_gesture();
@@ -161,12 +210,13 @@ impl Session {
     }
 
     pub fn dirty(&self) -> bool {
-        self.saved_revision != Some(self.construction.revision())
+        self.saved_revision != Some(self.revision())
     }
 
     /// Nummeret på gjeldende innhold.
     pub fn revision(&self) -> u64 {
-        self.construction.revision()
+        // Endrede innstillinger teller i de øverste bitene.
+        self.construction.revision() + (self.frame_revision << 40)
     }
 
     pub fn path(&self) -> Option<&Path> {
@@ -189,6 +239,7 @@ impl Session {
     }
 
     fn dto(&self, id: ObjectId) -> Option<ObjectDto> {
+        let _format = self.format_scope();
         let o = self.construction.get(id)?;
         Some(object::dto(&self.construction, o, self.engines.cas.as_ref()))
     }
@@ -198,6 +249,7 @@ impl Session {
     }
 
     pub fn objects(&self) -> Vec<ObjectDto> {
+        let _format = self.format_scope();
         let cas = self.engines.cas.as_ref();
         self.construction.objects().map(|o| object::dto(&self.construction, o, cas)).collect()
     }
@@ -390,16 +442,18 @@ impl Session {
 
     /// Tegnelisten for en visning.
     pub fn draw_list(&self, view: &str, vp: &Viewport) -> DrawList {
-        match view {
-            "graphics" | "graphics2" => {
-                let mut list = grid::grid(vp);
-                if !list.items.is_empty() {
-                    list.items.extend(draw::objects(&self.construction, vp));
-                }
-                list
-            }
-            _ => DrawList::default(),
+        let options = match view {
+            "graphics" => &self.frame.views.graphics,
+            "graphics2" => &self.frame.views.graphics2,
+            _ => return DrawList::default(),
+        };
+        if !grid::drawable(vp) {
+            return DrawList::default();
         }
+        let _format = self.format_scope();
+        let mut list = grid::grid_with(vp, options);
+        list.items.extend(draw::objects(&self.construction, vp));
+        list
     }
 
     // ---- Forslag ------------------------------------------------------------------------------
@@ -522,27 +576,42 @@ impl Session {
         DrawList { items: draw::preview(&primitives, vp) }
     }
 
+    /// Den symbolske motoren økten bruker.
+    pub(crate) fn cas(&self) -> &dyn Cas {
+        self.engines.cas.as_ref()
+    }
+
     // ---- CAS ----------------------------------------------------------------------------------
 
     pub fn cas_rows(&self) -> Vec<CasRowDto> {
+        let _format = self.format_scope();
         let rows = document::rows(&self.construction);
         cas_rows::evaluate(&rows, &self.construction, self.engines.cas.as_ref())
     }
 
-    fn set_rows(&mut self, rows: &[Row]) {
-        self.construction.set_rows(rows.iter().map(document::text_row).collect());
+    /// Endre radene og objektene de viser, som ett angresteg.
+    fn change_rows(
+        &mut self,
+        mut rows: Vec<Row>,
+        f: impl FnOnce(&mut Construction, &mut Vec<Row>) -> Result<(), GeoError>,
+    ) -> Result<(), GeoError> {
+        self.construction.transaction(|c| {
+            // Radene lagres først, så objektene bygges mot den nye teksten.
+            f(c, &mut rows)?;
+            c.set_rows(rows.iter().map(document::text_row).collect());
+            Ok(())
+        })
     }
 
-    fn check_row(&self, text: &str, row: usize) -> Result<(), Box<CasResult>> {
-        cas_rows::parse_row(text, row, &self.construction).map(drop).map_err(|e| {
-            Box::new(CasResult::Error {
-                start: utf16(text, e.span.start),
-                end: utf16(text, e.span.end),
-                code: e.code,
-                name: e.name,
-                message: e.message,
-            })
-        })
+    fn check_row(&self, saved: &Row, row: usize, rows: &[Row]) -> Result<(), Box<CasResult>> {
+        let locals = cas_rows::locals_before(rows, row, &self.construction);
+        cas_rows::parse_row(saved, row, &self.construction, &locals)
+            .map(drop)
+            .map_err(|e| row_failure(&saved.input, e))
+    }
+
+    fn row_result(&self, row: usize) -> CasResult {
+        CasResult::Ok { row: Box::new(self.cas_rows().swap_remove(row - 1)) }
     }
 
     /// Skriv rad `row` (fra 1) og regn den ut. Et nummer etter siste rad legger til en ny.
@@ -550,16 +619,41 @@ impl Session {
         self.end_gesture();
         let mut rows = document::rows(&self.construction);
         let row = row.clamp(1, rows.len() + 1);
-        if let Err(result) = self.check_row(text, row) {
+        let text = match cas_rows::copy_outputs(text, row, &rows, &self.construction, self.cas()) {
+            Ok(text) => text,
+            Err(e) => return *row_failure(text, e),
+        };
+        let graphics = rows.get(row - 1).and_then(|r| r.graphics.clone());
+        let saved = Row { input: text.clone(), mode, graphics };
+        if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
         }
-        let saved = Row { input: text.to_owned(), mode };
         match rows.get_mut(row - 1) {
             Some(existing) => *existing = saved,
             None => rows.push(saved),
         }
-        self.set_rows(&rows);
-        CasResult::Ok { row: Box::new(self.cas_rows().swap_remove(row - 1)) }
+        let stored = self.change_rows(rows, |c, rows| {
+            cas_rows::sync(c, rows, row);
+            Ok(())
+        });
+        match stored {
+            Ok(()) => self.row_result(row),
+            Err(e) => input_failure(geo_error(&e, None), &text),
+        }
+    }
+
+    /// Vis en CAS-rad i grafikken, eller fjern den derfra.
+    pub fn cas_show(&mut self, row: usize, shown: bool) -> CasResult {
+        self.end_gesture();
+        let rows = document::rows(&self.construction);
+        if row == 0 || row > rows.len() {
+            return input_failure(error("unknownRow", None), "");
+        }
+        let text = rows[row - 1].input.clone();
+        match self.change_rows(rows, |c, rows| cas_rows::set_shown(c, rows, row, shown)) {
+            Ok(()) => self.row_result(row),
+            Err(e) => input_failure(geo_error(&e, None), &text),
+        }
     }
 
     /// Fjern en CAS-rad. Radene etter får nye numre.
@@ -569,19 +663,16 @@ impl Session {
         if row == 0 || row > rows.len() {
             return false;
         }
-        rows.remove(row - 1);
-        self.set_rows(&rows);
-        true
-    }
-
-    /// Regn ut uten å lagre noe (kalkulatoren).
-    pub fn calculate(&self, text: &str) -> CasResult {
-        if let Err(result) = self.check_row(text, 1) {
-            return *result;
-        }
-        let rows = [Row { input: text.to_owned(), mode: CasMode::Numeric }];
-        let mut result = cas_rows::evaluate(&rows, &self.construction, self.engines.cas.as_ref());
-        CasResult::Ok { row: Box::new(result.swap_remove(0)) }
+        let removed = rows.remove(row - 1);
+        cas_rows::renumber(&mut rows, row);
+        self.change_rows(rows, |c, rows| {
+            if let Some(name) = &removed.graphics {
+                cas_rows::withdraw(c, name)?;
+            }
+            cas_rows::sync(c, rows, row);
+            Ok(())
+        })
+        .is_ok()
     }
 
     // ---- Dokument -----------------------------------------------------------------------------
@@ -600,10 +691,18 @@ impl Session {
     /// Erstatt innholdet med et dokument. Angrehistorikken tømmes, og dokumentet regnes som lagret
     /// uten fil. Ved feil endres ingenting.
     pub fn load_document(&mut self, source: &Document) -> Result<(), String> {
-        let construction = document::read(source)?;
-        self.saved_revision = Some(construction.revision());
+        let mut frame = source.clone();
+        // Filer uten egne valg får appens, så de ikke bytter avrunding eller vinkelenhet.
+        if !frame.settings.chosen {
+            self.defaults.write(&mut frame);
+        }
+        let construction = document::read(&frame)?;
+        frame.objects.clear();
+        frame.cas_rows.clear();
         self.construction = construction;
-        self.frame = Document { objects: Vec::new(), cas_rows: Vec::new(), ..source.clone() };
+        self.frame = frame;
+        self.saved_revision = Some(self.revision());
+        self.generation = settings::next_generation();
         self.tool = None;
         self.gesture = None;
         self.path = None;
@@ -617,10 +716,12 @@ impl Session {
 
     /// Tomt dokument.
     pub fn new_document(&mut self) {
-        let construction = Construction::new();
-        self.saved_revision = Some(construction.revision());
+        let mut construction = Construction::new();
+        self.defaults.configure(&mut construction);
         self.construction = construction;
-        self.frame = Document::new("");
+        self.frame = settings::fresh_document(&self.defaults);
+        self.saved_revision = Some(self.revision());
+        self.generation = settings::next_generation();
         self.tool = None;
         self.gesture = None;
         self.path = None;
@@ -636,7 +737,7 @@ impl Session {
         skolecas_doc::save(&out, &path).map_err(|e| e.to_string())?;
         self.frame.metadata = out.metadata;
         self.path = Some(path);
-        self.saved_revision = Some(self.construction.revision());
+        self.saved_revision = Some(self.revision());
         Ok(())
     }
 

@@ -61,7 +61,7 @@ impl CellRef {
     }
 
     /// Navnet slik det står i en formel etter omskriving: bare store bokstaver, ingen `$`.
-    pub(crate) fn from_symbol(name: &str) -> Option<Self> {
+    pub fn from_symbol(name: &str) -> Option<Self> {
         let (spec, len) = RefSpec::prefix(name)?;
         (len == name.len() && !spec.abs_col && !spec.abs_row).then_some(spec.cell)
     }

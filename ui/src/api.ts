@@ -34,7 +34,42 @@ export type DrawItem =
     }
   | { type: "text"; pos: Vec2; text: string; style: Style }
   | { type: "polygon"; points: Vec2[]; style: Style; object: number | null }
-  | { type: "circle"; center: Vec2; radius: number; style: Style; object: number | null };
+  | { type: "circle"; center: Vec2; radius: number; style: Style; object: number | null }
+  // --- settings/export/exam ---
+  | {
+      type: "marker";
+      pos: Vec2;
+      shape: "dot" | "ring" | "cross" | "square" | "diamond";
+      style: Style;
+      label: string | null;
+      object: number | null;
+      draggable: boolean;
+    }
+  | {
+      type: "textBox";
+      pos: Vec2;
+      text: string;
+      latex: boolean;
+      plain: string;
+      style: Style;
+      object: number;
+      draggable: boolean;
+    }
+  | { type: "region"; rings: Vec2[][]; style: Style; object: number | null }
+  | {
+      type: "slider";
+      pos: Vec2;
+      value: number;
+      min: number;
+      max: number;
+      step: number;
+      text: string;
+      style: Style;
+      object: number;
+      fixed: boolean;
+    }
+  | { type: "background"; color: string };
+// --- /settings/export/exam ---
 
 export interface DrawList {
   items: DrawItem[];
@@ -114,7 +149,9 @@ export type CasMode =
   | "factor"
   | "expand"
   | "derivative"
-  | "integral";
+  | "integral"
+  | "nSolve"
+  | "keep";
 
 export interface CasRow {
   row: number;
@@ -124,9 +161,20 @@ export interface CasRow {
   output: Value | null;
   status: "ok" | "echo" | "error";
   error: EngineError | null;
+  /** Raden vises som et objekt i grafikken. */
+  shown: boolean;
 }
 
 export type CasResult = { status: "ok"; row: CasRow } | Failure;
+
+// --- calc ---
+export interface CalcAnswer {
+  inputLatex: string;
+  exact: Value;
+  decimal: Value;
+}
+
+export type CalcResult = { status: "ok"; answer: CalcAnswer } | Failure;
 
 export interface Suggestion {
   key: string;
@@ -207,7 +255,11 @@ export const api = {
   casEval: (row: number, text: string, mode: CasMode) =>
     call<CasResult>("cas_eval", { row, text, mode }),
   casDelete: (row: number) => call<boolean>("cas_delete", { row }),
-  calculate: (text: string) => call<CasResult>("calculate", { text }),
+  // --- cas ---
+  casShow: (row: number, shown: boolean) => call<CasResult>("cas_show", { row, shown }),
+  // --- calc ---
+  calculate: (text: string, degrees: boolean, answers: string[]) =>
+    call<CalcResult>("calculate", { text, degrees, answers }),
   documentState: () => call<DocumentState>("document_state"),
   setUntitledName: (name: string) => call<void>("set_untitled_name", { name }),
   newDocument: () => call<void>("new_document"),

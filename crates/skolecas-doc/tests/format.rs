@@ -63,6 +63,13 @@ fn graphics_view(offset: f64, grid_type: GridType) -> GraphicsView {
         axes_visible: false,
         grid_visible: false,
         grid_type,
+        numbers_visible: false,
+        x_label: "t".into(),
+        y_label: "s".into(),
+        lock_ratio: false,
+        ratio: offset,
+        background: "#102030".into(),
+        viewport_saved: true,
     }
 }
 
@@ -94,6 +101,10 @@ fn full_document() -> Document {
                     hidden: true,
                     auxiliary: true,
                     fixed: true,
+                    dash_auto: false,
+                    point_style: PointStyle::Cross,
+                    condition: Some("a > 2".into()),
+                    unselectable: true,
                 },
                 caption: Some("Midtpunktet".into()),
             },
@@ -101,10 +112,13 @@ fn full_document() -> Document {
         ],
         cas_rows: vec![CasRow {
             input: "solve(x^2 = 2)".into(),
+            graphics: None,
             mode: CasMode::Numeric,
             output: Some(CasOutput { text: "x = 1.41".into(), latex: Some(r"x = 1.41".into()) }),
         }],
         spreadsheet: BTreeMap::from([("A1".into(), "2".into()), ("B7".into(), "=A1^2".into())]),
+        // --- sheet ---
+        spreadsheet_layout: Some(json!({"widths": {"A": 120}})),
         views: Views {
             graphics: graphics_view(3.0, GridType::Polar),
             graphics2: graphics_view(0.1, GridType::Isometric),
@@ -120,14 +134,20 @@ fn full_document() -> Document {
         layout: Layout {
             sub_app: SubApp::TreD,
             panels: vec![Panel { id: "algebra".into(), visible: true, size: 0.3 }],
+            perspective: true,
         },
         settings: Settings {
             rounding: Rounding { mode: RoundingMode::SignificantFigures, digits: 5 },
             angle_unit: AngleUnit::Radians,
             language: Language::Nn,
             font_size: 22,
+            labeling: Labeling::PointsOnly,
+            chosen: true,
         },
         exam_mode: ExamMode { enabled: true, profile: Some("vgs".into()), started: Some(5) },
+        // --- probability ---
+        probability: Some(serde_json::json!({ "distribution": "normal" })),
+        // --- /probability ---
     }
 }
 
@@ -373,7 +393,12 @@ fn recent_files_are_limited_ordered_and_persisted() {
 #[test]
 fn markdown_export_escapes_table_syntax() {
     let rows = [
-        CasRow { input: "abs(x) | 2*x_1\ny".into(), mode: CasMode::Exact, output: None },
+        CasRow {
+            input: "abs(x) | 2*x_1\ny".into(),
+            mode: CasMode::Exact,
+            output: None,
+            graphics: None,
+        },
         full_document().cas_rows.remove(0),
     ];
     assert_eq!(

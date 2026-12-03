@@ -8,7 +8,9 @@ publish.workspace = true
 
 [dependencies]
 skolecas-expr.workspace = true
+skolecas-cas.workspace = true
 skolecas-num.workspace = true
+skolecas-sheet.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 
