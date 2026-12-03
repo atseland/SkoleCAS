@@ -8,7 +8,10 @@ describe("ytelse: bevegelser i nettleseren", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   /** Bevegelsen er avsluttet av grensesnittet når det ikke er noe igjen å avslutte. */
   const released = async () => !(await t.rpc("end_gesture", {}));

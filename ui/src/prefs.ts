@@ -10,7 +10,7 @@ import { prefsApi, type AppSettings, type DocSettings, type GraphicsSettings } f
 import { orbit, restoreOrbit } from "./space/orbit";
 import { fail, refresh } from "./state";
 import { chooseTheme, theme } from "./theme";
-import { setZoom } from "./transport";
+import { setZoom, track } from "./transport";
 import { cameras, HOME, pending, setPending, sizes, viewportOf } from "./viewstate";
 
 const GRAPHICS: GraphicsSettings = {
@@ -54,6 +54,15 @@ export function setFontSize(size: number) {
 /** Dokumentets nummer; `undefined` til dets utsnitt er hentet. */
 let generation: number | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
+// --- e2e ---
+/** En utsatt sending regnes som underveis. */
+let queued: (() => void) | undefined;
+
+function unschedule() {
+  clearTimeout(timer);
+  queued?.();
+}
+// --- /e2e ---
 
 function followAngle(settings: DocSettings) {
   if (settings.angleUnit !== "standard") setCalculatorAngle(settings.angleUnit === "degrees");
@@ -61,7 +70,7 @@ function followAngle(settings: DocSettings) {
 
 /** Slutt å sende utsnitt, f.eks. mens dokumentet byttes ut. */
 export function holdView() {
-  clearTimeout(timer);
+  unschedule();
   generation = undefined;
 }
 
@@ -98,7 +107,7 @@ const bounds = (view: ViewId) => {
 
 /** Send utsnitt og paneler straks, f.eks. før lagring. */
 export async function flushView() {
-  clearTimeout(timer);
+  unschedule();
   const sent = generation;
   if (sent === undefined) return;
   try {
@@ -118,7 +127,8 @@ export async function flushView() {
 }
 
 function schedule() {
-  clearTimeout(timer);
+  unschedule();
+  queued = track();
   timer = setTimeout(() => void flushView(), 200);
 }
 

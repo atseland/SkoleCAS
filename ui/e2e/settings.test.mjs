@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
@@ -10,7 +10,10 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
   const drawList = async () =>
@@ -22,11 +25,16 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
   const value = async (name) => (await t.named(name)).decimalValue?.text;
 
   const menu = async (item) => {
+    await t.idle();
     await t.page.getByRole("button", { name: "Arkiv" }).click();
     await t.page.getByRole("menuitem", { name: item, exact: true }).click();
+    await t.idle();
   };
   const dialog = (name) => t.page.getByRole("dialog", { name });
-  const closed = (box) => box.waitFor({ state: "detached" });
+  const closed = async (box) => {
+    await box.waitFor({ state: "detached" });
+    await t.idle();
+  };
 
   /** Endre innstillinger gjennom dialogen. */
   async function settings(tab, change) {
@@ -42,11 +50,13 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
 
   /** Egenskapsdialogen til objektet i algebrafeltet. */
   async function properties(name) {
+    await t.idle();
     const { text } = await t.named(name);
     await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
     await t.page.getByRole("menuitem", { name: "Innstillinger" }).click();
     const box = t.page.getByRole("dialog", { name: /^Egenskaper/ });
     await box.waitFor();
+    await t.idle();
     return box;
   }
 
@@ -54,13 +64,9 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.rpc("test_set_dialog_path", { name });
     await action();
     const path = join(t.work, name);
-    return t.until(() => {
-      try {
-        return readFileSync(path);
-      } catch {
-        return undefined;
-      }
-    }, `filen ${name}`);
+    // Filen leses først når kommandoen er ferdig, så den ikke leses halvskrevet.
+    await t.until(() => existsSync(path), `filen ${name}`);
+    return readFileSync(path);
   };
 
   it("avrunder verdiene som vises", async () => {
@@ -104,7 +110,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       return saved.language === "nn" && saved.fontSize === 18;
     }, "appens valg");
     await t.page.evaluate(() => localStorage.clear());
-    await t.page.reload();
+    await t.reload();
     await t.page.getByRole("button", { name: "Arkiv" }).waitFor();
     await t.until(
       () => t.page.evaluate(() => document.documentElement.lang === "nn"),
@@ -201,6 +207,8 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       .getByRole("button", { name: "Geometri", exact: true })
       .and(t.page.locator('[aria-current="true"]'))
       .waitFor();
+    // Koordinatene regnes ut når pekeren flyttes, så utsnittet må være på plass først.
+    await t.idle();
     const box = await t.canvas().boundingBox();
     await t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     const readout = t.page.locator(".coordinates");
@@ -245,7 +253,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     for (const name of ["A", "B"]) assert.equal((await drawn(name, "marker")).length, 1, name);
     // Egne farger vises også på merket i algebrafeltet.
     await t.rpc("set_props", { ids: [(await t.named("B")).id], patch: { color: "#123456" } });
-    await t.page.reload();
+    await t.reload();
     const dot = t.page.getByRole("button", { name: `Skjul ${(await t.named("B")).text}` });
     assert.equal(await dot.evaluate((e) => getComputedStyle(e).backgroundColor), "rgb(18, 52, 86)");
     // Vilkåret på A er beholdt.
@@ -268,7 +276,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       assert.equal(border.style.dash !== null, dashed, all[index].text);
     }
     // Skraveringen er malt på lerretet: et punkt inni skiven er ikke hvitt.
-    await t.page.waitForTimeout(150);
+    await t.idle();
     const pixel = await t.canvas().evaluate((canvas) => {
       const ratio = canvas.width / canvas.clientWidth;
       const at = [canvas.clientWidth / 2 + 0.5 * 60, canvas.clientHeight / 2 + 0.5 * 60];
@@ -293,7 +301,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.equal(widget.text, "k = 1");
 
     // Dra knotten helt til høyre: glideren går fra −5 til 5 over 140 piksler.
-    await t.page.waitForTimeout(150);
+    await t.idle();
     const canvas = await t.canvas().boundingBox();
     const view = (await t.rpc("view_state")).graphics;
     const scale = canvas.width / (view.xmax - view.xmin);
@@ -323,6 +331,8 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     const banner = t.page.getByRole("region", { name: "Eksamensmodus" });
     await banner.waitFor();
     await t.page.locator(".exam-frame").waitFor({ state: "attached" });
+    // Eksamen laster siden på nytt.
+    await t.idle();
     assert.equal((await t.objects()).length, 0);
 
     // Eksisterende filer kan verken velges i menyen eller åpnes gjennom motoren.
@@ -367,8 +377,10 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.equal(await paste("sin(x)"), false);
     await t.until(async () => (await t.rpc("exam_status")).pasteBlocked === 1, "sperren");
 
-    // En omlasting avslutter ikke eksamen.
-    await t.page.reload();
+    // En omlasting avslutter ikke eksamen. I nettleseren melder siden seg skjult idet den forlates,
+    // og om det rekker å bli loggført som tapt fokus, er tilfeldig; appens vindu gjør ikke det.
+    await t.page.evaluate(() => Object.defineProperty(document, "hidden", { get: () => false }));
+    await t.reload();
     await banner.waitFor();
 
     await banner.getByRole("button", { name: "Avslutt eksamensmodus" }).click();

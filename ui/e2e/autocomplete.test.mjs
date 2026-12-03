@@ -9,7 +9,10 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   const combo = (name) => t.page.getByRole("combobox", { name, exact: true });
   const input = () => combo("Inntasting");
@@ -29,9 +32,19 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
       `parameteren ${wanted}`,
     );
 
-  /** Skriv tegn for tegn og vent på listen. */
-  async function suggest(field, text) {
+  /**
+   * Skriv tegn for tegn og vent til forslagene for hele teksten er hentet. På en travel maskin kan
+   * det komme en liste for en del av teksten underveis, og den tar ingen taster.
+   */
+  async function write(field, text) {
+    await t.idle();
     await field.pressSequentially(text);
+    await t.idle();
+  }
+
+  /** Skriv og vent på listen. */
+  async function suggest(field, text) {
+    await write(field, text);
     await options().first().waitFor();
   }
 
@@ -52,11 +65,11 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     assert.equal((await t.objects()).length, 0, "Enter valgte forslaget uten å sende inn");
     await param("<Likning>");
 
-    await input().pressSequentially("x^2 = 4");
+    await write(input(), "x^2 = 4");
     await input().press("Tab");
     await selected(input(), "<Variabel>");
     await param("<Variabel>");
-    await input().pressSequentially("x");
+    await write(input(), "x");
     await input().press("Enter");
     await value(input(), "");
     const [solved] = await t.objects();
@@ -82,13 +95,13 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await suggest(input(), "sqr");
     await input().press("Tab");
     await value(input(), "sqrt(<Tall>)");
-    await input().pressSequentially("16");
+    await write(input(), "16");
     await input().press("Tab");
     assert.equal(await input().evaluate((f) => f === document.activeElement), false);
   });
 
   it("viser parameterhint og hele listen når den blir bedt om", async () => {
-    await input().pressSequentially("Løs(x^2 = 4, ");
+    await write(input(), "Løs(x^2 = 4, ");
     await param("<Variabel>");
     assert.equal(await input().getAttribute("aria-describedby"), "completion-hint");
     await input().press("Escape");
@@ -107,8 +120,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   });
 
   it("lar ferdig skrevne linjer sendes inn med Enter", async () => {
-    await input().pressSequentially("k = 2 pi");
-    await t.page.waitForTimeout(300);
+    await write(input(), "k = 2 pi");
     await list().waitFor({ state: "hidden" });
     await input().press("Enter");
     await value(input(), "");
@@ -121,7 +133,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await suggest(row, "Fakt");
     await row.press("Enter");
     await selected(row, "<Uttrykk>");
-    await row.pressSequentially("x^2 - 9");
+    await write(row, "x^2 - 9");
     await row.press("Enter");
     await t.until(
       async () => (await t.rpc("cas_rows"))[0]?.output?.text === "(x - 3)*(x + 3)",
@@ -132,22 +144,22 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     const calc = combo("Regnestykke");
     await suggest(calc, "sqr");
     await calc.press("Enter");
-    await calc.pressSequentially("16");
+    await write(calc, "16");
     await calc.press("Enter");
     await t.page.locator('.calc-row output[data-exact="4"]').waitFor();
 
     await t.app("Graf");
     await t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name: "Regneark" }).click();
+    await t.idle();
     const formula = combo("Formellinje");
     await formula.click();
-    await formula.pressSequentially("Snit");
-    await t.page.waitForTimeout(300);
+    await write(formula, "Snit");
     await list().waitFor({ state: "hidden" });
     await formula.fill("");
     await suggest(formula, "=Snit");
     await formula.press("Enter");
     await selected(formula, "<Område>");
-    await formula.pressSequentially("2, 4");
+    await write(formula, "2, 4");
     await formula.press("Enter");
     await t.until(
       async () => (await t.page.locator('[data-cell="A1"]').textContent()) === "3",
@@ -171,6 +183,8 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await t.type("f(x) = x + 100");
     await t.page.getByRole("button", { name: "Kommandohjelp" }).click();
     await help().getByRole("searchbox", { name: "Søk i kommandoer" }).fill("Nullpunkt");
+    // Treffene velger selv det beste når de kommer; da skal de være kommet før det velges for hånd.
+    await t.idle();
     const commands = help().getByRole("list", { name: "Kommandoer" });
     await commands.getByRole("button", { name: "Nullpunkt", exact: true }).click();
     await help().getByRole("heading", { name: "Nullpunkt", level: 3 }).waitFor();

@@ -27,16 +27,62 @@ const FILE_COMMANDS = [
   "sheet_export_csv",
 ];
 
-async function post<T>(command: string, args: object): Promise<T> {
+// --- e2e ---
+// Grunnlaget for `window.__skolecasIdle()`, som nettlesertestene venter på: antall kall og
+// utsatte sendinger som er underveis, og hvor mange som noen gang er startet.
+let busy = 0;
+let started = 0;
+
+/** Merk at noe er underveis, til den returnerte funksjonen kalles. */
+export function track(): () => void {
+  busy++;
+  started++;
+  let done = false;
+  return () => {
+    if (!done) busy--;
+    done = true;
+  };
+}
+
+if (!inApp) {
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  /** Ferdig når ingenting er underveis, og ingenting nytt starter mens skjermen tegnes. */
+  const idle = async () => {
+    for (;;) {
+      const before = started;
+      await new Promise((done) => setTimeout(done));
+      await frame();
+      await frame();
+      if (busy === 0 && started === before) return;
+    }
+  };
+  Object.assign(window, { __skolecasIdle: idle });
+}
+
+/** Appen utfører kommandoene i den rekkefølgen de sendes. Testserveren tar hver forbindelse for
+ * seg, så her sendes neste kommando først når den forrige er besvart. */
+let previous: Promise<unknown> = Promise.resolve();
+// --- /e2e ---
+
+async function send<T>(body: string): Promise<T> {
   const response = await fetch("/rpc", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ command, args }),
+    body,
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const reply = (await response.json()) as { ok?: T; error?: string };
   if (reply.error !== undefined) throw reply.error;
   return reply.ok as T;
+}
+
+function post<T>(command: string, args: object): Promise<T> {
+  // Argumentene leses nå, ikke når køen kommer til dem.
+  const body = JSON.stringify({ command, args });
+  const done = track();
+  const reply = previous.then(() => send<T>(body));
+  previous = reply.catch(() => undefined).then(done);
+  return reply;
 }
 
 export function call<T>(command: string, args: object = {}): Promise<T> {

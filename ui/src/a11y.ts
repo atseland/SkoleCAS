@@ -5,7 +5,7 @@ import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
 import type { DrawItem, DrawList, Slider, ViewId, Viewport } from "./api";
 import { language, t } from "./i18n";
 import { store, stored } from "./storage";
-import { call } from "./transport";
+import { call, track } from "./transport";
 
 export interface A11yObject {
   id: number;
@@ -111,6 +111,8 @@ export function useSpeech(text: Accessor<string | undefined>): Accessor<string |
     const found = spoken.get(`${lang} ${source}`);
     if (found !== undefined) return setSaid(found);
     let current = true;
+    // --- e2e --- Den utsatte hentingen regnes som underveis.
+    const done = track();
     const settle = setTimeout(() => {
       const waiting = wanted.get(source) ?? [];
       waiting.push((value) => current && setSaid(value));
@@ -119,10 +121,12 @@ export function useSpeech(text: Accessor<string | undefined>): Accessor<string |
         scheduled = true;
         queueMicrotask(() => void flush());
       }
+      done();
     }, SPEECH_SETTLE_MS);
     onCleanup(() => {
       current = false;
       clearTimeout(settle);
+      done();
     });
   });
   return said;

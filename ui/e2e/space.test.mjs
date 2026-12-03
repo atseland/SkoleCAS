@@ -12,7 +12,10 @@ describe("3D", () => {
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
   });
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   const space = () => t.page.locator(".space");
   const canvas = () => t.page.locator(".space canvas");
@@ -44,14 +47,27 @@ describe("3D", () => {
       `${meshes} nett i visningen`,
     );
 
-  const view = (name) =>
-    t.page
+  const view = async (name) => {
+    await t.idle();
+    await t.page
       .getByRole("toolbar", { name: "Visninger" })
       .getByRole("button", { name, exact: true })
       .click();
+    await t.idle();
+  };
+
+  /**
+   * Klikk i visningen. Treffsøket går mot den tegnede scenen, så forrige klikk må være tegnet.
+   */
+  async function tap(at) {
+    await t.idle();
+    await t.page.mouse.click(...at);
+    await t.idle();
+  }
 
   /** Skjermpunktet til `(x, y, 0)` sett ovenfra med utgangsboksen. */
   async function ground(x, y) {
+    await t.idle();
     const area = await canvas().boundingBox();
     const aspect = area.width / area.height;
     const far = (5 * 6.6) / Math.min(1, aspect);
@@ -61,6 +77,7 @@ describe("3D", () => {
 
   /** Skjermpunktet der visningen tegner et punkt. */
   async function marker(name) {
+    await t.idle();
     const { id } = await t.named(name);
     const mark = t.page.locator(`.space-point[data-object="${id}"]`);
     await mark.waitFor();
@@ -72,12 +89,14 @@ describe("3D", () => {
   }
 
   async function drag(from, to, modifier) {
+    await t.idle();
     await t.page.mouse.move(...from);
     await t.page.mouse.down();
     if (modifier) await t.page.keyboard.down(modifier);
     await t.page.mouse.move(...to, { steps: 8 });
     await t.page.mouse.up();
     if (modifier) await t.page.keyboard.up(modifier);
+    await t.idle();
   }
 
   const coordinates = async (name) =>
@@ -126,13 +145,13 @@ describe("3D", () => {
     await drawn(1);
 
     await t.rpc("new_document");
-    await t.page.reload();
+    await t.reload();
     await t.app("3D");
     await view("Ovenfra");
     await t.tool("Plan gjennom 3 punkter");
     await t.page.getByRole("status").getByText("Velg tre punkter.").waitFor();
     for (const at of [[-3, -2], [3, -2], [0, 3]]) {
-      await t.page.mouse.click(...(await ground(...at)));
+      await tap(await ground(...at));
     }
     await t.until(async () => (await t.objects()).length === 4, "planet");
     assert.deepEqual(
@@ -199,10 +218,19 @@ describe("3D", () => {
     assert.ok((await attribute("azimuth")) < azimuth - 0.5);
     await t.page.mouse.wheel(0, -300);
     await t.until(async () => (await attribute("half")) < half, "zoom med hjulet");
-    await view("Roter");
+    // Så lenge visningen roterer, blir grensesnittet aldri ledig: oppsummeringen utsettes for hvert
+    // bilde. Rotasjonen startes, følges og stoppes derfor uten å vente på det.
+    const spin = t.page
+      .getByRole("toolbar", { name: "Visninger" })
+      .getByRole("button", { name: "Roter", exact: true });
+    await t.idle();
     const spinning = await attribute("azimuth");
-    await t.until(async () => (await attribute("azimuth")) > spinning + 0.1, "rotasjonen");
-    await view("Roter");
+    await spin.click();
+    await t.page.waitForFunction(
+      (from) => Number(document.querySelector(".space").dataset.azimuth) > from + 0.1,
+      spinning,
+    );
+    await spin.click();
     await view("Standard visning");
   });
 
@@ -210,14 +238,12 @@ describe("3D", () => {
     await t.type("P = (1, 1, 0)");
     await t.type("g = Linje(P, (0, 0, 1))");
     await view("Ovenfra");
-    await t.page.waitForTimeout(100);
     await drag(await marker("P"), await ground(-2, -1));
     await t.until(async () => (await coordinates("P"))[0] < -1.5, "punktet flyttes");
     let [x, y, z] = await coordinates("P");
     assert.ok(Math.abs(x + 2) < 0.1 && Math.abs(y + 1) < 0.1 && z === 0, `(${x}, ${y}, ${z})`);
 
     await view("Forfra");
-    await t.page.waitForTimeout(300);
     const from = await marker("P");
     await drag(from, [from[0], from[1] - 80], "Shift");
     await t.until(async () => (await coordinates("P"))[2] > 1, "punktet løftes");
@@ -227,9 +253,10 @@ describe("3D", () => {
     // Hele draingen angres i ett steg.
     await t.rpc("undo");
     assert.deepEqual(await coordinates("P"), [x, y, 0]);
-    await t.page.reload();
+    await t.reload();
     await t.app("3D");
     await t.page.locator(".space-point[data-draggable]").waitFor();
+    await t.idle();
     await canvas().focus();
     await t.page.keyboard.press("n");
     await t.page.keyboard.press("Shift+ArrowRight");
@@ -242,7 +269,7 @@ describe("3D", () => {
     await view("Ovenfra");
     await t.tool("Pyramide");
     for (const at of [[-2, -2], [2, -2], [2, 2], [-2, 2], [-2, -2]]) {
-      await t.page.mouse.click(...(await ground(...at)));
+      await tap(await ground(...at));
     }
     const dialog = t.page.getByRole("dialog");
     await dialog.getByRole("textbox", { name: "Høyde" }).fill("3");
@@ -250,7 +277,7 @@ describe("3D", () => {
     await t.until(async () => (await t.objects()).some((o) => o.kind === "solid"), "pyramiden");
     await drawn(1);
     await t.tool("Volum");
-    await t.page.mouse.click(...(await ground(0.5, 0.5)));
+    await tap(await ground(0.5, 0.5));
     const number = await t.until(
       async () => (await t.objects()).find((o) => o.kind === "number"),
       "volumet",
@@ -318,7 +345,6 @@ describe("3D", () => {
     const curve = items.find((i) => i.type === "polyline" && i.object === (point.object ?? 0) + 1);
     for (let i = 2, xs = floats(curve.points); i < xs.length; i += 3) assert.equal(xs[i], 0);
     await drawn(1);
-    await t.page.waitForTimeout(100);
     // Bare lerretet: tekstene over det skal ikke telle med.
     await t.page.addStyleTag({ content: ".space-overlay, .space .corner { display: none }" });
     const area = await canvas().boundingBox();

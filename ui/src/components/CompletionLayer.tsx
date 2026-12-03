@@ -9,6 +9,7 @@ import { helpApi, type Completion, type SignatureHint, type Suggestion } from ".
 import { language, t } from "../i18n";
 import { fail } from "../state";
 import "../styles/help.css";
+import { track } from "../transport";
 
 /** Så lenge det skrives uten opphold hentes ingenting; Enter rett etter siste tegn sender inn. */
 const PAUSE_MS = 90;
@@ -50,9 +51,12 @@ const pending = new WeakMap<HTMLInputElement, Set<string>>();
 
 let timer: number | undefined;
 let sequence = 0;
+// --- e2e --- Den utsatte hentingen regnes som underveis.
+let delayed: (() => void) | undefined;
 
 function forget() {
   window.clearTimeout(timer);
+  delayed?.();
   sequence++;
 }
 
@@ -65,7 +69,11 @@ function close() {
 
 function schedule(input: HTMLInputElement, reason: Reason) {
   forget();
-  timer = window.setTimeout(() => void request(input, reason), reason === "ask" ? 0 : PAUSE_MS);
+  const done = (delayed = track());
+  timer = window.setTimeout(() => {
+    void request(input, reason);
+    done();
+  }, reason === "ask" ? 0 : PAUSE_MS);
 }
 
 async function request(input: HTMLInputElement, reason: Reason) {

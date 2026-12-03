@@ -20,7 +20,7 @@ try {
       normalApproximation: true,
     },
   });
-  await t.page.reload();
+  await t.reload();
   await t.app("Sannsynlighet");
   await t.page.locator(".probability-value output").waitFor();
   await t.page.mouse.move(0, 0);

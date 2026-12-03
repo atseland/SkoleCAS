@@ -1,7 +1,7 @@
 // Kjeglesnitt og 3D-forbedringene: likninger og kommandoer, tegningen, skjæringer, verktøy,
 // likningsformene, lagret kamera, nøstede romkommandoer og bilde av 3D-visningen.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { GL, start } from "./harness.mjs";
@@ -12,7 +12,10 @@ describe("Kjeglesnitt og 3D", () => {
   before(async () => (t = await start({ args: GL })), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
 
@@ -49,21 +52,18 @@ describe("Kjeglesnitt og 3D", () => {
     return found[0];
   };
   const menu = async (item) => {
+    await t.idle();
     await t.page.getByRole("button", { name: "Arkiv" }).click();
     await t.page.getByRole("menuitem", { name: item, exact: true }).click();
+    await t.idle();
   };
   const written = async (name, action) => {
     await t.rpc("test_set_dialog_path", { name });
     await action();
     const path = join(t.work, name);
-    return t.until(() => {
-      try {
-        const found = readFileSync(path);
-        return found.length > 0 && found;
-      } catch {
-        return undefined;
-      }
-    }, `filen ${name}`);
+    // Filen leses først når kommandoen er ferdig, så den ikke leses halvskrevet.
+    await t.until(() => existsSync(path), `filen ${name}`);
+    return readFileSync(path);
   };
 
   it("tegner en ellipse fra likningen som en lukket kurve", async () => {
@@ -205,6 +205,7 @@ describe("Kjeglesnitt og 3D", () => {
     // Et skrevet punkt kan gjøres om til vektor og tilbake fra menyen.
     await t.type("Q = (1, 1, 1)");
     const toggle = async (item) => {
+      await t.idle();
       const { text } = await t.named("Q");
       await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
       await t.page.getByRole("menuitem", { name: item }).click();

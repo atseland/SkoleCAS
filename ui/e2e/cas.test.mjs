@@ -8,7 +8,10 @@ describe("CAS og kalkulator i nettleseren", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   const rows = () => t.rpc("cas_rows");
   const outputs = async () => (await rows()).map((r) => r.output?.text);
@@ -22,7 +25,9 @@ describe("CAS og kalkulator i nettleseren", () => {
 
   /** Skriv i en CAS-rad og trykk en tast. */
   async function enter(row, text, key = "Enter") {
+    await t.idle();
     await field(row).fill(text);
+    await t.idle();
     await field(row).press(key);
   }
 
@@ -82,7 +87,8 @@ describe("CAS og kalkulator i nettleseren", () => {
 
     await enter(4, "x^x");
     await mode("Integrer").waitFor();
-    await t.until(async () => (await rows()).length === 4, "rad 4");
+    // Svaret flytter markøren til rad 5; først da flyttes den tilbake.
+    await t.until(async () => (await focused()) === "CAS-inntasting for rad 5", "rad 5");
     await field(4).focus();
     await mode("Integrer").click();
     await line(4).getByText(/antiderivert/).waitFor();
@@ -131,12 +137,17 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.app("Kalkulator");
     const input = t.page.getByRole("combobox", { name: "Regnestykke" });
     const answers = () => t.page.locator(".calc-row output");
+    /** En tast sendes først når det er avgjort om forslagslisten er framme og tar den. */
+    const press = async (key) => {
+      await t.idle();
+      await input.press(key);
+    };
     const answer = async (n, kind = "exact") => {
       await answers().nth(n).waitFor();
       return answers().nth(n).getAttribute(`data-${kind}`);
     };
     await input.fill("1/3+1/4");
-    await input.press("Enter");
+    await press("Enter");
     assert.equal(await answer(0), "7/12");
     assert.equal(await answer(0, "decimal"), "0.5833333333");
 
@@ -144,24 +155,24 @@ describe("CAS og kalkulator i nettleseren", () => {
     await input.pressSequentially("*");
     assert.equal(await input.inputValue(), "ans*");
     await input.pressSequentially("12");
-    await input.press("Enter");
+    await press("Enter");
     assert.equal(await answer(1), "7");
 
     await t.page.getByRole("button", { name: "Grader", exact: true }).click();
     await input.fill("sin(30) + nCr(5, 2) + 3!");
-    await input.press("Enter");
+    await press("Enter");
     assert.equal(await answer(2), "33/2");
 
     // Piltastene henter tidligere inntastinger; Ctrl+Enter veksler til desimaltall.
-    await input.press("ArrowUp");
-    await input.press("ArrowUp");
+    await press("ArrowUp");
+    await press("ArrowUp");
     assert.equal(await input.inputValue(), "ans*12");
-    await input.press("Escape");
-    await input.press("Control+Enter");
+    await press("Escape");
+    await press("Control+Enter");
     await t.page.getByRole("button", { name: "Desimal", exact: true, pressed: true }).waitFor();
 
     await input.fill("1/0");
-    await input.press("Enter");
+    await press("Enter");
     await t.page.getByRole("alert").waitFor();
     assert.equal(await answers().count(), 3);
     assert.equal((await t.rpc("document_state")).dirty, false);

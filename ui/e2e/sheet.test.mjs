@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
@@ -10,37 +10,59 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
-  const panel = (name) =>
-    t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name }).click();
+  const panelButton = (name) =>
+    t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name });
+  const panel = async (name) => {
+    await t.idle();
+    await panelButton(name).click();
+    await t.idle();
+  };
   const cell = (name) => t.page.locator(`[data-cell="${name}"]`);
   const editor = () => t.page.locator(".sheet-editor");
   const formula = () => t.page.getByRole("combobox", { name: "Formellinje" });
   const address = () => t.page.getByRole("textbox", { name: "Celle eller område" });
-  const key = (name) => t.page.keyboard.press(name);
+  /** En tast sendes først når det er avgjort om forslagslisten er framme og tar den. */
+  const key = async (name) => {
+    await t.idle();
+    await t.page.keyboard.press(name);
+  };
   const copy = (range, inputs = false) => t.rpc("sheet_copy", { range, inputs });
   const expect = (range, wanted) =>
     t.until(async () => (await copy(range)) === wanted, `${range} = ${JSON.stringify(wanted)}`);
   const shows = (name, text) =>
     t.until(async () => (await cell(name).textContent()) === text, `at ${name} viser «${text}»`);
   const open = async () => {
-    await panel("Regneark");
+    await t.idle();
+    // Knappen veksler, og dokumentet kan alt ha regnearket framme etter en omlasting.
+    if ((await panelButton("Regneark").getAttribute("aria-pressed")) !== "true") {
+      await panel("Regneark");
+    }
     await cell("A1").waitFor();
+    await t.idle();
   };
   const goTo = async (range) => {
+    await t.idle();
     await address().fill(range);
     await address().press("Enter");
+    await t.idle();
   };
   const paste = async (at, text) => {
     await t.rpc("sheet_paste", { cell: at, text });
     // Grensesnittet henter innholdet på nytt etter sine egne endringer; en lasting gjør det samme.
-    await t.page.reload();
+    await t.reload();
     await open();
   };
   const menu = async (name, item) => {
+    // En oppdatering som kommer etterpå, lukker menyen.
+    await t.idle();
     await cell(name).click({ button: "right" });
     await t.page.getByRole("menuitem", { name: item, exact: true }).click();
+    await t.idle();
   };
   const drawn = async () => {
     const viewport = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
@@ -184,6 +206,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await dialog.getByRole("combobox", { name: "Modell" }).selectOption("linear");
     await dialog.getByRole("button", { name: "Kopier til grafikk" }).click();
     await dialog.waitFor({ state: "detached" });
+    await t.idle();
     const objects = await t.objects();
     assert.deepEqual(objects.map((o) => o.kind), ["list", "function"]);
     assert.equal((await points(objects[0].id)).length, 4);
@@ -216,8 +239,10 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await open();
     await paste("A1", "1\t=A1*2\n5");
     // Utklippstavlen etterlignes i siden, så skrivebordets utklippstavle ikke røres.
-    const clipboard = (type, text) =>
-      t.page.evaluate(
+    const clipboard = async (type, text) => {
+      // Det merkede hentes på forhånd; kopiering før det er hentet går en annen vei.
+      await t.idle();
+      const result = await t.page.evaluate(
         ([type, text]) => {
           const data = new DataTransfer();
           if (text !== null) data.setData("text/plain", text);
@@ -229,6 +254,9 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
         },
         [type, text ?? null],
       );
+      await t.idle();
+      return result;
+    };
     await cell("B1").click();
     const wanted = "2";
     const taken = await t.until(async () => (await clipboard("copy")) || false, "kopien");
@@ -281,13 +309,9 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await shows("B2", "3.14");
     await t.rpc("test_set_dialog_path", { name: "ut.csv" });
     await tools.getByRole("button", { name: "Eksporter CSV" }).click();
-    const written = await t.until(async () => {
-      try {
-        return readFileSync(join(t.work, "ut.csv"), "utf8");
-      } catch {
-        return false;
-      }
-    }, "filen");
+    // Filen leses først når kommandoen er ferdig, så den ikke leses halvskrevet.
+    await t.until(() => existsSync(join(t.work, "ut.csv")), "filen");
+    const written = readFileSync(join(t.work, "ut.csv"), "utf8");
     assert.equal(written, "﻿navn;verdi\r\npi;3,14\r\n");
 
     await t.rpc("test_set_dialog_path", { name: "ark.skcas" });

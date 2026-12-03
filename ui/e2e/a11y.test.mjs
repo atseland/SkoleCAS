@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { GL, start } from "./harness.mjs";
+import { BROWSER, GL, start } from "./harness.mjs";
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -32,9 +32,17 @@ let t;
 const recorded = {};
 
 async function audit() {
+  await t.idle();
   const page = t.page;
-  // Overganger skal være ferdige før fargene måles.
-  await page.waitForTimeout(250);
+  // Overganger skal være ferdige før fargene måles. Animasjoner uten ende ventes ikke ut.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ path: AXE });
   return page.evaluate(
     async ([values, rules]) => {
@@ -93,17 +101,27 @@ async function seed(lines = SEED) {
 }
 
 async function reload() {
-  await t.page.reload();
+  await t.reload();
   await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
 }
 
 const menu = async (item) => {
+  await t.idle();
   await t.page.getByRole("button", { name: "Arkiv" }).click();
   await t.page.getByRole("menuitem", { name: item, exact: true }).click();
+  await t.idle();
+};
+/** En tast sendes først når grensesnittet er ledig; ellers kan den treffe det forrige bildet. */
+const submit = async (field, key = "Enter") => {
+  await t.idle();
+  await field.press(key);
 };
 const dialog = (name) => t.page.getByRole("dialog", { name });
-const panel = (name) =>
-  t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name }).click();
+const panel = async (name) => {
+  await t.idle();
+  await t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name }).click();
+  await t.idle();
+};
 
 /** Gå gjennom fanene i en åpen dialog og undersøk hver av dem. */
 async function tabs(box, name) {
@@ -121,11 +139,10 @@ const SCENARIOS = {
   Graf: async (name) => {
     await seed();
     await t.page.locator("[data-row]").nth(2).focus();
-    await t.page.waitForTimeout(200);
     await check(name);
     const field = t.page.getByRole("combobox", { name: "Inntasting" });
     await field.fill("h(x) = Q(x)");
-    await field.press("Enter");
+    await submit(field);
     await t.page.getByRole("alert").first().waitFor();
     await check(`${name}, feilmelding`);
   },
@@ -165,7 +182,7 @@ const SCENARIOS = {
     await t.app("Kalkulator");
     const field = t.page.getByRole("combobox", { name: "Regnestykke" });
     await field.fill("sqrt(8) + 1/3");
-    await field.press("Enter");
+    await submit(field);
     await t.page.locator("output[data-exact]").first().waitFor();
     await check(name);
     await t.page.getByRole("button", { name: "Vis eller skjul tastaturet" }).click();
@@ -189,7 +206,6 @@ const SCENARIOS = {
     await check(`${name}, statistikkdialog`);
     const regression = t.page.getByRole("dialog").getByRole("button", { name: "Regresjon", exact: true });
     await regression.click();
-    await t.page.waitForTimeout(300);
     await check(`${name}, regresjonsdialog`);
   },
   Verditabell: async (name) => {
@@ -218,7 +234,7 @@ const SCENARIOS = {
     await check(`${name}: fullføring`);
     await field.fill("");
     await field.pressSequentially("Sirkel(");
-    await t.page.waitForTimeout(300);
+    await t.page.locator("[data-active-param]").waitFor();
     await check(`${name}: parameterhjelp`);
   },
   "Dialog innstillinger": async (name) => {
@@ -236,7 +252,6 @@ const SCENARIOS = {
     await t.page.getByRole("button", { name: "Kommandohjelp" }).click();
     const box = dialog("Kommandohjelp");
     await box.waitFor();
-    await t.page.waitForTimeout(300);
     await check(name);
   },
   "Dialog eksport": async (name) => {
@@ -256,6 +271,8 @@ const SCENARIOS = {
     await ask.getByRole("button", { name: "Start eksamensmodus" }).click();
     const banner = t.page.getByRole("region", { name: "Eksamensmodus" });
     await banner.waitFor();
+    // Eksamen laster siden på nytt.
+    await t.idle();
     await t.page.evaluate(() => window.dispatchEvent(new Event("blur")));
     await t.page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await t.page.locator(".exam-warning").waitFor();
@@ -278,7 +295,7 @@ const SCENARIOS = {
     await t.type("a = 1");
     await t.rpc("autosave");
     await t.rpc("test_restart");
-    await t.page.reload();
+    await t.reload();
     await dialog("Gjenopprette arbeid?").waitFor();
     await check(name);
   },
@@ -303,15 +320,16 @@ describe("Universell utforming", () => {
     if (RECORD) writeFileSync(RECORD, JSON.stringify(recorded, null, 1));
     await t?.stop();
   });
-  beforeEach(async () => {
-    await t.page.setViewportSize({ width: 1280, height: 800 });
-    await t.reset();
+  // Hver test får en ny side med utgangsstørrelsen; medievalgene under følger med.
+  beforeEach(() => t.reset());
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
   });
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
 
   for (const theme of ["light", "dark"]) {
     describe(`axe, ${theme}`, () => {
-      before(() => t.page.emulateMedia({ colorScheme: theme, reducedMotion: null, contrast: null }));
+      before(() => t.emulateMedia({ colorScheme: theme, reducedMotion: null, contrast: null }));
       for (const [name, scenario] of Object.entries(SCENARIOS)) {
         it(name, () => scenario(`${theme}: ${name}`));
       }
@@ -319,7 +337,7 @@ describe("Universell utforming", () => {
   }
 
   describe("tastatur, skjermleser og visning", () => {
-    before(() => t.page.emulateMedia({ colorScheme: "light", reducedMotion: null, contrast: null }));
+    before(() => t.emulateMedia({ colorScheme: "light", reducedMotion: null, contrast: null }));
     keyboardTests();
     visualTests();
   });
@@ -327,7 +345,14 @@ describe("Universell utforming", () => {
 
 // ---------------------------------------------------------------- tastatur og skjermleser
 
-const press = (key) => t.page.keyboard.press(key);
+const press = async (key) => {
+  await t.idle();
+  await t.page.keyboard.press(key);
+};
+/** WebKit på macOS tar bare tekstfelt med Tab; Alt (Option) går innom lenker og knapper også. */
+const TAB = BROWSER === "webkit" ? "Alt+Tab" : "Tab";
+/** Tab flytter bare fokus; i lange rekker ventes det ikke mellom hvert trykk. */
+const tab = () => t.page.keyboard.press(TAB);
 /** Det fokuserte elementets navn slik testene trenger det. */
 const focused = () =>
   t.page.evaluate(() => {
@@ -354,7 +379,7 @@ async function openList() {
 
 function keyboardTests() {
   it("har en hopplenke til inntastingen som første stopp", async () => {
-    await press("Tab");
+    await press(TAB);
     await focusIs(/^Hopp til inntastingen$/, "hopplenken");
     assert.ok((await t.page.locator(".skip-link").boundingBox()).y >= 0, "synlig med fokus");
     await press("Enter");
@@ -453,8 +478,9 @@ function keyboardTests() {
     await item.focus();
     await press("Enter");
     await dialog("Innstillinger").waitFor();
+    await t.idle();
     for (let i = 0; i < 25; i++) {
-      await press("Tab");
+      await tab();
       assert.ok(
         await t.page.evaluate(() => {
           const e = document.activeElement;
@@ -472,14 +498,14 @@ function keyboardTests() {
     it(`har synlig fokus og ingen tastaturfeller i ${app}`, async () => {
       await seed(["f(x) = x^2", "A = (1, 1)", "a = 2"]);
       await t.app(app);
-      await t.page.waitForTimeout(400);
       await t.page.evaluate(() => document.activeElement?.blur());
       await t.page.mouse.click(1279, 799);
       await t.page.evaluate(() => document.activeElement?.blur());
       const seen = new Set();
       let wrapped = false;
+      await t.idle();
       for (let i = 0; i < 250 && !wrapped; i++) {
-        await press("Tab");
+        await tab();
         const found = await t.page.evaluate(() => {
           const e = document.activeElement;
           if (!e || e === document.body) return null;
@@ -514,7 +540,7 @@ function keyboardTests() {
     await t.app("CAS");
     const field = t.page.getByRole("combobox", { name: "CAS-inntasting for rad 1" });
     await field.fill("sqrt(8)");
-    await field.press("Enter");
+    await submit(field);
     await announced(/Rad 1: 2 ganger kvadratroten av 2|Rad 1: 2 kvadratroten av 2/);
   });
 }
@@ -544,7 +570,7 @@ function visualTests() {
   for (const theme of ["light", "dark"]) {
     for (const more of [false, true]) {
       it(`har nok kontrast på objektfarger og fokusring (${theme}${more ? ", høy kontrast" : ""})`, async () => {
-        await t.page.emulateMedia({ colorScheme: theme, contrast: more ? "more" : "no-preference" });
+        await t.emulateMedia({ colorScheme: theme, contrast: more ? "more" : "no-preference" });
         const objects = [1, 2, 3, 4, 5, 6].map((n) => `obj-${n}`);
         const other = ["ink", "muted", "axis", "axis-label", "geo-ink", "geo-dependent", "focus"];
         const found = await tokens([...objects, ...other, "surface", "panel", "accent-soft", "bar"]);
@@ -567,18 +593,18 @@ function visualTests() {
           assert.ok(ratio >= 3, `fokusringen mot ${back}: ${ratio.toFixed(2)}`);
         }
         assert.ok(contrast("#f6b23d", found.bar) >= 3, "fokusringen i topplinjen");
-        await t.page.emulateMedia({ colorScheme: "light", contrast: "no-preference" });
+        await t.emulateMedia({ colorScheme: "light", contrast: "no-preference" });
       });
     }
   }
 
   it("består axe også med høy kontrast", async () => {
     for (const theme of ["light", "dark"]) {
-      await t.page.emulateMedia({ colorScheme: theme, contrast: "more" });
+      await t.emulateMedia({ colorScheme: theme, contrast: "more" });
       await SCENARIOS.Graf(`${theme} høy kontrast: Graf`);
       await t.reset();
     }
-    await t.page.emulateMedia({ colorScheme: "light", contrast: "no-preference" });
+    await t.emulateMedia({ colorScheme: "light", contrast: "no-preference" });
   });
 
   it("har trykkflater på minst 24 × 24 piksler", async () => {
@@ -618,7 +644,6 @@ function visualTests() {
       await seed(["f(x) = x^2 - 3", "A = (1, 2)"]);
       for (const name of ["Graf", "Geometri", "CAS", "Sannsynlighet", "Kalkulator", "3D"]) {
         await t.app(name);
-        await t.page.waitForTimeout(250);
         const over = await t.page.evaluate(
           () => document.scrollingElement.scrollWidth - window.innerWidth,
         );
@@ -663,17 +688,21 @@ function visualTests() {
   });
 
   it("animerer i rolige hopp når mindre bevegelse er ønsket", async () => {
-    await t.page.emulateMedia({ reducedMotion: "reduce" });
+    await t.emulateMedia({ reducedMotion: "reduce" });
     await seed(["a = 1"]);
     const values = [];
+    await t.idle();
     await t.page.getByRole("button", { name: "Start animasjon av a" }).click();
-    const until = Date.now() + 1600;
-    while (Date.now() < until) {
+    // Her måles det over tid. På en travel maskin varer målingen lenger, så grensen følger den:
+    // ett hopp i sekundet, utgangsverdien og ett for hvor målingen begynte.
+    const started = Date.now();
+    while (Date.now() - started < 1600) {
       values.push((await t.named("a")).slider.value);
-      await t.page.waitForTimeout(50);
+      await new Promise((done) => setTimeout(done, 50));
     }
+    const allowed = Math.floor((Date.now() - started) / 1000) + 2;
     await t.page.getByRole("button", { name: "Stopp animasjon av a" }).click();
-    assert.ok(new Set(values).size <= 3, `${new Set(values).size} verdier på 1,6 s`);
-    await t.page.emulateMedia({ reducedMotion: "no-preference" });
+    assert.ok(new Set(values).size <= allowed, `${new Set(values).size} verdier, ventet ≤ ${allowed}`);
+    await t.emulateMedia({ reducedMotion: "no-preference" });
   });
 }

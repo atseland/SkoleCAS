@@ -34,6 +34,7 @@ import {
 import "../styles/space.css";
 import { colors } from "../theme";
 import { apply, needsValue, picked } from "../tools";
+import { track } from "../transport";
 import A11yNavigator from "./A11yNavigator";
 import Icon from "./Icon";
 
@@ -110,14 +111,25 @@ export default function SpaceView() {
   // Boksen endres bare ved zoom og panorering; rotasjon trenger ingen ny scene.
   const box = createMemo(() => JSON.stringify(viewBox(orbit())));
   let settle: ReturnType<typeof setTimeout> | undefined;
+  // --- e2e --- Den utsatte hentingen regnes som underveis.
+  let settling: (() => void) | undefined;
+  const unsettle = () => {
+    clearTimeout(settle);
+    settling?.();
+  };
+  // --- /e2e ---
   createEffect(
     on([box, revision, clicks, tool], () => {
-      clearTimeout(settle);
+      unsettle();
       void load("coarse");
-      settle = setTimeout(() => void load("fine"), SETTLE_MS);
+      settling = track();
+      settle = setTimeout(() => {
+        void load("fine");
+        settling?.();
+      }, SETTLE_MS);
     }),
   );
-  onCleanup(() => clearTimeout(settle));
+  onCleanup(unsettle);
 
   // ---- Tegning --------------------------------------------------------------------------------
 

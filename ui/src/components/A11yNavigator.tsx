@@ -10,6 +10,7 @@ import { tool } from "../layout";
 import { openProperties } from "../selection";
 import { change, fail, newGesture, pause, revision } from "../state";
 import { picked } from "../tools";
+import { track } from "../transport";
 
 /** Oppsummeringen hentes først når det har vært stille så lenge, så dra og animasjon ikke belastes. */
 const SETTLE_MS = 600;
@@ -78,8 +79,16 @@ export default function A11yNavigator(props: NavigatorProps) {
     language();
     props.viewport();
     const delay = open() ? 60 : SETTLE_MS;
-    const timer = setTimeout(() => void load().catch(fail), delay);
-    onCleanup(() => clearTimeout(timer));
+    // --- e2e --- Den utsatte hentingen regnes som underveis.
+    const done = track();
+    const timer = setTimeout(() => {
+      void load().catch(fail);
+      done();
+    }, delay);
+    onCleanup(() => {
+      clearTimeout(timer);
+      done();
+    });
   });
 
   // Radene følger id-en, så en knapp beholder fokus når beskrivelsen hentes på nytt.

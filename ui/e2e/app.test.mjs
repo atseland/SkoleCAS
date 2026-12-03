@@ -2,15 +2,22 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { BROWSER, start } from "./harness.mjs";
 
 let t;
+
+/** WebKit oppgir pekeren i hele piksler, så der treffer et klikk opptil halvannen piksel unna. */
+const WHOLE_PIXELS = BROWSER === "webkit";
+const SLACK = WHOLE_PIXELS ? 1.5 / 60 : 0.005;
 
 describe("SkoleCAS i nettleseren", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
-  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
 
   const drawn = async (id) => {
     const viewport = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
@@ -57,13 +64,15 @@ describe("SkoleCAS i nettleseren", () => {
     await t.app("Geometri");
     await t.tool("Mangekant");
     for (const [x, y] of [[0, 0], [3, 0], [0, 2]]) await t.click(x, y);
-    await t.until(async () => (await t.objects()).length === 0, "at klikkene venter");
+    assert.equal((await t.objects()).length, 0, "klikkene venter");
     // Gummistrikken følger pekeren: nær førstepunktet vises mangekanten som vil bli laget.
+    const near = await t.screen(0.02, 0.02);
+    // Bare svaret for det siste pekerstedet teller, ikke et underveis.
     const preview = t.page.waitForResponse((r) => {
-      const body = r.request().postData() ?? "";
-      return body.includes('"tool_preview"');
+      const { command, args } = JSON.parse(r.request().postData() ?? "{}");
+      return command === "tool_preview" && Math.hypot(args.x - 0.02, args.y - 0.02) < SLACK;
     });
-    await t.page.mouse.move(...(await t.screen(0.02, 0.02)), { steps: 3 });
+    await t.page.mouse.move(...near, { steps: 3 });
     const { ok } = await (await preview).json();
     assert.ok(ok.items.some((i) => i.type === "polygon" || i.type === "polyline"));
     await t.click(0, 0);
@@ -76,9 +85,8 @@ describe("SkoleCAS i nettleseren", () => {
     await t.tool("Linjestykke");
     await t.click(4, 1);
     await t.page.keyboard.press("Escape");
-    await t.page.waitForTimeout(150);
+    await t.idle();
     await t.click(4, 2);
-    await t.page.waitForTimeout(150);
     assert.equal((await t.objects()).length, 7);
     await t.page.keyboard.press("Escape");
     await t.page.keyboard.press("Escape");
@@ -93,7 +101,11 @@ describe("SkoleCAS i nettleseren", () => {
     await dialog.getByRole("textbox").fill("2");
     await dialog.getByRole("button", { name: "Bruk" }).click();
     await t.until(async () => (await t.objects()).some((o) => o.kind === "circle"), "sirkelen");
-    assert.equal((await t.named("c")).decimalValue.text, "(x - 1)^2 + (y - 1)^2 = 4");
+    const equation = (await t.named("c")).decimalValue.text;
+    if (!WHOLE_PIXELS) return assert.equal(equation, "(x - 1)^2 + (y - 1)^2 = 4");
+    const found = /^\(x - ([\d.]+)\)\^2 \+ \(y - ([\d.]+)\)\^2 = 4$/.exec(equation);
+    assert.ok(found, equation);
+    for (const centre of found.slice(1)) assert.ok(Math.abs(centre - 1) < SLACK, equation);
   });
 
   it("drar punkter og figurer, og funksjoner av punktet følger med", async () => {
@@ -129,6 +141,8 @@ describe("SkoleCAS i nettleseren", () => {
     assert.equal((await t.named("B")).decimalValue.text, "(2, 0)");
     await row.click({ position: { x: 5, y: 5 } });
     await row.getByRole("button", { name: "Ekstremalpunkter" }).click();
+    // Forslagene tegnes på nytt når innholdet er endret.
+    await t.idle();
     await row.getByRole("button", { name: "Skjæring med y-aksen" }).click();
     await t.type("g(x) = x + 2");
     await row.click({ position: { x: 5, y: 5 } });
@@ -151,7 +165,7 @@ describe("SkoleCAS i nettleseren", () => {
 
     // Avbrutt filvelger skriver ingenting.
     await t.page.keyboard.press("Control+s");
-    await t.page.waitForTimeout(200);
+    await t.idle();
     assert.equal((await t.rpc("document_state")).dirty, true);
 
     await t.rpc("test_set_dialog_path", { name: "rundtur.skcas" });
@@ -183,7 +197,7 @@ describe("SkoleCAS i nettleseren", () => {
     await t.page.evaluate(() => window.dispatchEvent(new CustomEvent("skolecas:close-requested")));
     // Avbrytes filvelgeren, blir spørsmålet stående.
     await ask.getByRole("button", { name: "Lagre", exact: true }).click();
-    await t.page.waitForTimeout(200);
+    await t.idle();
     assert.ok(await ask.isVisible());
     await t.rpc("test_set_dialog_path", { name: "lukket.skcas" });
     await ask.getByRole("button", { name: "Lagre", exact: true }).click();
@@ -197,12 +211,13 @@ describe("SkoleCAS i nettleseren", () => {
     await t.rpc("autosave");
     await t.rpc("test_restart");
     assert.equal((await t.objects()).length, 0);
-    await t.page.reload();
+    await t.reload();
     const ask = t.page.getByRole("dialog", { name: "Gjenopprette arbeid?" });
+    await ask.waitFor();
     // Spørsmålet kan ikke lukkes uten svar.
     await t.page.keyboard.press("Escape");
     await t.page.keyboard.press("Escape");
-    await t.page.waitForTimeout(150);
+    await t.idle();
     assert.ok(await ask.isVisible());
     await ask.getByRole("button", { name: "Gjenopprett" }).click();
     await t.until(async () => (await t.objects()).length === 2, "gjenopprettingen");
