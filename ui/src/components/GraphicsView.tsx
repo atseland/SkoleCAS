@@ -19,17 +19,14 @@ import {
 } from "../render";
 import { openProperties } from "../selection";
 import {
-  documentState,
   change,
   fail,
   dragSender,
   newGesture,
   objects,
   pauseAll,
-  redo,
   release,
   revision,
-  undo,
 } from "../state";
 import { colors } from "../theme";
 import { click, picked, pickObject } from "../tools";
@@ -42,6 +39,8 @@ import Icon from "./Icon";
 import TraceControls from "./TraceControls";
 import { coalescing } from "../queue";
 import { fitCanvas } from "../canvas";
+import { listenZoom } from "../canvasGestures";
+import HistoryCorner from "./HistoryCorner";
 
 const MIN_SCALE = 1e-9;
 const MAX_SCALE = 1e9;
@@ -295,14 +294,6 @@ export default function GraphicsView(props: { view: ViewId }) {
     setCamera({ ...cam, cx: cam.cx - dx / cam.scale, cy: cam.cy + dy / (cam.scale * (cam.ratio ?? 1)) });
   }
 
-  function wheel(event: WheelEvent) {
-    event.preventDefault();
-    const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
-    // Klyp på styreflaten kommer som hjul med ctrl i noen nettlesere, med små utslag.
-    const speed = event.ctrlKey ? 0.01 : 0.0015;
-    zoom(Math.exp(-event.deltaY * lines * speed), position(event));
-  }
-
   function pointerDown(event: PointerEvent) {
     if (event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
@@ -467,23 +458,10 @@ export default function GraphicsView(props: { view: ViewId }) {
       if (width >= 1 && height >= 1) sizes[props.view][1]({ width, height });
     });
     observer.observe(canvas.parentElement!);
-    // WebKit melder klyp på styreflaten som egne hendelser.
-    let pinch = 1;
-    const gesture = (event: Event) => {
-      event.preventDefault();
-      const e = event as Event & { scale: number; clientX: number; clientY: number };
-      if (event.type === "gesturechange") zoom(e.scale / pinch, position(e));
-      pinch = event.type === "gesturestart" ? 1 : e.scale;
-    };
-    // Må være aktiv (ikke passiv) for at preventDefault skal virke.
-    canvas.addEventListener("wheel", wheel, { passive: false });
-    canvas.addEventListener("gesturestart", gesture);
-    canvas.addEventListener("gesturechange", gesture);
+    const unzoom = listenZoom(canvas, (factor, at) => zoom(factor, position(at)));
     onCleanup(() => {
       observer.disconnect();
-      canvas.removeEventListener("wheel", wheel);
-      canvas.removeEventListener("gesturestart", gesture);
-      canvas.removeEventListener("gesturechange", gesture);
+      unzoom();
     });
   });
 
@@ -531,28 +509,7 @@ export default function GraphicsView(props: { view: ViewId }) {
         onSummary={setSummary}
         register={(enter) => (enterList = enter)}
       />
-      <div class="corner top-left">
-        <button
-          type="button"
-          class="icon-button"
-          aria-label={t("graphics.undo")}
-          title={t("graphics.undo")}
-          disabled={!documentState().canUndo}
-          onClick={undo}
-        >
-          <Icon name="undo" />
-        </button>
-        <button
-          type="button"
-          class="icon-button"
-          aria-label={t("graphics.redo")}
-          title={t("graphics.redo")}
-          disabled={!documentState().canRedo}
-          onClick={redo}
-        >
-          <Icon name="redo" />
-        </button>
-      </div>
+      <HistoryCorner />
       <div class="corner bottom-right">
         <button
           type="button"

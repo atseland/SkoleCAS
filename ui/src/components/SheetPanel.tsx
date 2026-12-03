@@ -13,13 +13,11 @@ import {
   onCleanup,
   onMount,
   Show,
-  untrack,
 } from "solid-js";
 // --- flyt ---
 import { documentEpoch, onNewDocument } from "../documentScope";
 import { flowApi } from "../flow";
 // --- /flyt ---
-import { allowPaste, copiedInside } from "../exam";
 import { t } from "../i18n";
 import {
   bounds,
@@ -27,7 +25,6 @@ import {
   COLS,
   columnName,
   edit,
-  inOrder,
   parseSelection,
   rangeName,
   ROWS,
@@ -49,12 +46,12 @@ import {
   type SheetView,
   type StatsRequest,
 } from "../sheet";
-import { change, fail, redo, calmRevision,
-  revision, undo } from "../state";
+import { change, fail, redo, revision, undo } from "../state";
 import "../styles/sheet.css";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import SheetStatsDialog from "./SheetStatsDialog";
 import { newest } from "../queue";
+import { sheetClipboard } from "./sheetClipboard";
 
 const ROW_H = 24;
 const WIDTH = 88;
@@ -62,8 +59,6 @@ const MIN_WIDTH = 32;
 /** Utsnittet hentes i blokker, så små rullinger ikke gir nye forespørsler. */
 const ROW_BLOCK = 20;
 const COL_BLOCK = 4;
-/** Største merking som hentes på forhånd til utklippstavlen. */
-const PREFETCH = 20_000;
 /** Etter disse tegnene i en formel setter et klikk inn en cellereferanse. */
 const WANTS_REFERENCE = /[=+\-*/^(;,<>:]\s*$/;
 
@@ -79,7 +74,6 @@ type Drag =
   | { type: "fill" };
 
 const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
-const normalize = (text: string) => text.replace(/\r\n?/g, "\n").replace(/\n$/, "");
 
 export default function SheetPanel() {
   let body!: HTMLDivElement;
@@ -277,76 +271,7 @@ export default function SheetPanel() {
     if (sink.value !== value) sink.value = value;
   });
 
-  // ---- Utklippstavlen ------------------------------------------------------------------------
-
-  let prefetched: { range: string; at: number; values: string; inputs: string } | undefined;
-  createEffect(() => {
-    const range = rangeName(selection());
-    const b = area();
-    // Hentes ikke på nytt for hvert bilde; et bilde fra før en endring brukes ikke.
-    calmRevision();
-    const at = untrack(revision);
-    prefetched = undefined;
-    if ((b.right - b.left + 1) * (b.bottom - b.top + 1) > PREFETCH) return;
-    void settled().then(() =>
-      Promise.all([sheetApi.copy(range, false), sheetApi.copy(range, true)])
-        .then(([values, inputs]) => {
-          if (range === rangeName(selection())) prefetched = { range, at, values, inputs };
-        })
-        .catch(fail),
-    );
-  });
-
-  // --- flyt --- Rust tar et øyeblikksbilde av cellene når de kopieres, og innlimingen går fra det.
-  function copy(cut: boolean, data?: DataTransfer | null) {
-    const range = rangeName(selection());
-    // Bildet tas i køen foran tømmingen, så en klipping får med innholdet.
-    const take = () => inOrder(() => flowApi.sheetClip(range, cut));
-    const clear = () => cut && void edit(() => sheetApi.clear(range));
-    if (data && prefetched?.range === range && prefetched.at === revision()) {
-      data.setData("text/plain", cut ? prefetched.inputs : prefetched.values);
-      void take().catch(fail);
-      clear();
-      return;
-    }
-    void take().then(async (text) => {
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        setSheetProblem(t("sheet.clipboard"));
-        return;
-      }
-      copiedInside(text);
-      clear();
-    }, fail);
-  }
-
-  function paste(text: string) {
-    if (!text) return;
-    const s = selection();
-    const b = bounds(s);
-    const lines = normalize(text).split("\n");
-    const width = Math.max(...lines.map((l) => l.split("\t").length));
-    const destination = rangeName(s);
-    const from = { col: b.left, row: b.top };
-    const to = moved(from, width - 1, lines.length - 1);
-    // --- flyt --- Rust limer fra øyeblikksbildet når teksten er den som ble kopiert her.
-    void edit(
-      () => flowApi.sheetPasteClip(destination, text),
-      rangeName({ active: from, end: to }),
-    );
-    setSelection({
-      active: from,
-      end: { col: Math.max(to.col, b.right), row: Math.max(to.row, b.bottom) },
-    });
-  }
-
-  const pasteFromClipboard = () =>
-    navigator.clipboard.readText().then(
-      // Utklippstavlen leses direkte her, så eksamenssperren må spørres.
-      (text) => void (allowPaste(text) && paste(text)),
-      () => setSheetProblem(t("sheet.clipboard")),
-    );
+  const { copy, paste, pasteFromClipboard } = sheetClipboard(moved);
 
   // ---- Kommandoer ----------------------------------------------------------------------------
 

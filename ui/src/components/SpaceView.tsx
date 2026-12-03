@@ -21,16 +21,13 @@ import { SpaceRenderer, type Hit, type LabelItem, type PointItem } from "../spac
 import { spaceApi, type Quality, type Scene, type Vec3 } from "../spaceApi";
 import {
   change,
-  documentState,
   fail,
   dragSender,
   newGesture,
   release,
   objects,
   pauseAll,
-  redo,
   revision,
-  undo,
 } from "../state";
 import "../styles/space.css";
 import { colors } from "../theme";
@@ -41,6 +38,8 @@ import Icon from "./Icon";
 import ToolGuide from "./ToolGuide";
 import { coalescing, serial } from "../queue";
 import { cssColors } from "../canvas";
+import { listenZoom } from "../canvasGestures";
+import HistoryCorner from "./HistoryCorner";
 
 const ZOOM_STEP = 1.3;
 const TURN_STEP = Math.PI / 36;
@@ -398,13 +397,6 @@ export default function SpaceView() {
     drag = undefined;
   }
 
-  function wheel(event: WheelEvent) {
-    event.preventDefault();
-    const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
-    const speed = event.ctrlKey ? 0.01 : 0.0015;
-    zoom(Math.exp(-event.deltaY * lines * speed));
-  }
-
   // ---- Tastatur -------------------------------------------------------------------------------
 
   const points = () =>
@@ -496,22 +488,10 @@ export default function SpaceView() {
       if (width >= 1 && height >= 1) setSpaceSize({ width, height });
     });
     observer.observe(container);
-    // WebKit melder klyp på styreflaten som egne hendelser.
-    let pinch = 1;
-    const gesture = (event: Event) => {
-      event.preventDefault();
-      const scale = (event as Event & { scale: number }).scale;
-      if (event.type === "gesturechange") zoom(scale / pinch);
-      pinch = event.type === "gesturestart" ? 1 : scale;
-    };
-    canvas.addEventListener("wheel", wheel, { passive: false });
-    canvas.addEventListener("gesturestart", gesture);
-    canvas.addEventListener("gesturechange", gesture);
+    const unzoom = listenZoom(canvas, zoom);
     onCleanup(() => {
       observer.disconnect();
-      canvas.removeEventListener("wheel", wheel);
-      canvas.removeEventListener("gesturestart", gesture);
-      canvas.removeEventListener("gesturechange", gesture);
+      unzoom();
       cancelAnimationFrame(frame);
       view?.dispose();
       view = undefined;
@@ -576,28 +556,7 @@ export default function SpaceView() {
           onSummary={setSummary}
           register={(enter) => (enterList = enter)}
         />
-        <div class="corner top-left">
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={t("graphics.undo")}
-            title={t("graphics.undo")}
-            disabled={!documentState().canUndo}
-            onClick={undo}
-          >
-            <Icon name="undo" />
-          </button>
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={t("graphics.redo")}
-            title={t("graphics.redo")}
-            disabled={!documentState().canRedo}
-            onClick={redo}
-          >
-            <Icon name="redo" />
-          </button>
-        </div>
+        <HistoryCorner />
         <div class="corner bottom-right">
           {/* --- layout-ux --- */}
           <button
