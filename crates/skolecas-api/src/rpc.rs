@@ -24,9 +24,15 @@ pub trait FileChooser {
 }
 
 /// Kommandoene som kan vise en filvelger og derfor må kjøres med [`call_file`].
-pub const FILE_COMMANDS: [&str; 4] = [
+pub const FILE_COMMANDS: [&str; 9] = [
     "save",
     "open",
+    // --- settings/export/exam ---
+    "export_svg",
+    "export_png",
+    "export_markdown",
+    "export_csv",
+    "exam_save_log",
     // --- sheet ---
     "sheet_import_csv",
     "sheet_export_csv",
@@ -237,6 +243,9 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         // --- probability ---
         c if c.starts_with("probability_") => crate::probability::rpc(&mut host.session, c, args),
         // --- /probability ---
+        // --- settings/export/exam ---
+        c if crate::settings_rpc::handles(c) => crate::settings_rpc::call(host, c, args),
+        // --- /settings/export/exam ---
         // --- sheet ---
         c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
         c if c.starts_with("stats_") => crate::stats::call(host, c, args),
@@ -287,6 +296,17 @@ pub fn call_file(
     args: Value,
     chooser: &dyn FileChooser,
 ) -> Result<Value, String> {
+    // --- settings/export/exam ---
+    // At vinduet mister fokus til en filvelger, skal ikke telles under eksamen.
+    let _dialog = crate::exam::FileDialog::open(host);
+    if let Some(result) = crate::export::call_file(host, command, args.clone(), chooser) {
+        return result;
+    }
+    // Også en CSV-fil er en eksisterende fil.
+    if matches!(command, "open" | "sheet_import_csv") && lock(host).exam_active() {
+        return Err(crate::host::NO_OPENING.to_owned());
+    }
+    // --- /settings/export/exam ---
     let done = |done: bool| Ok(json!({ "done": done }));
     match command {
         "save" => {

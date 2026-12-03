@@ -53,6 +53,43 @@ pub enum DrawItem {
     Polygon { points: Vec<[f64; 2]>, style: Style, object: Option<u64> },
     /// `radius` er i verdensenheter.
     Circle { center: [f64; 2], radius: f64, style: Style, object: Option<u64> },
+    // --- settings/export/exam ---
+    /// Punkt med et annet merke enn en fylt sirkel.
+    Marker {
+        pos: [f64; 2],
+        shape: skolecas_geo::PointStyle,
+        style: Style,
+        label: Option<String>,
+        object: Option<u64>,
+        draggable: bool,
+    },
+    /// Tekstobjekt; `pos` er venstre ende av grunnlinjen. `plain` brukes der LaTeX ikke kan
+    /// settes.
+    TextBox {
+        pos: [f64; 2],
+        text: String,
+        latex: bool,
+        plain: String,
+        style: Style,
+        object: u64,
+        draggable: bool,
+    },
+    /// Flate satt sammen av ringer som ikke overlapper.
+    Region { rings: Vec<Vec<[f64; 2]>>, style: Style, object: Option<u64> },
+    /// Glider i grafikkfeltet; `pos` er venstre ende av sporet.
+    Slider {
+        pos: [f64; 2],
+        value: f64,
+        min: f64,
+        max: f64,
+        step: f64,
+        text: String,
+        style: Style,
+        object: u64,
+        fixed: bool,
+    },
+    /// Valgt bakgrunnsfarge; fyller hele visningen.
+    Background { color: String },
 }
 
 /// Tegneliste; elementene tegnes i rekkefølge.

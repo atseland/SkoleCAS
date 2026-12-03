@@ -68,6 +68,7 @@ impl Construction {
         let structural = crate::space::is_space_value(&self.state, &value)
             || expression::is_region(&value)
             || expression::curve_parts(&value).is_some()
+            || expression::text_parts(&value).is_some()
             || matches!(value, Expr::List(_) | Expr::Text(_) | Expr::Tuple(_));
         if structural || !value.free_symbols().contains("x") {
             return Parsed { name, expr: value };
@@ -430,7 +431,7 @@ impl Construction {
             return Vec::new();
         }
         let mut out = vec![Suggestion::Roots, Suggestion::Extrema, Suggestion::YIntercept];
-        if self.objects().any(|o| o.id != id && o.style.visible && own(o)) {
+        if self.objects().any(|o| o.id != id && self.is_shown(o.id) && own(o)) {
             out.push(Suggestion::Intersections);
         }
         out
@@ -456,7 +457,7 @@ impl Construction {
                 .objects()
                 .filter(|o| {
                     o.id != id
-                        && o.style.visible
+                        && c.is_shown(o.id)
                         && matches!(o.definition, Definition::Expression(_))
                         && graph::is_graph(o)
                 })

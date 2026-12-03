@@ -20,6 +20,11 @@ pub trait Env {
     fn call_expr(&self, _name: &str, _args: &[Expr]) -> Option<Result<f64, EvalError>> {
         None
     }
+    /// Gradmodus: trigonometriske funksjoner tar og gir vinkler i grader, og `30°` er tallet 30.
+    /// Miljøer som pakker inn et annet, må sende valget videre.
+    fn degrees(&self) -> bool {
+        false
+    }
 }
 
 /// Tomt miljø: kun konstanter og innebygde funksjoner.
@@ -49,6 +54,9 @@ impl Env for BindVar<'_> {
             return None;
         }
         self.parent.call_expr(name, args)
+    }
+    fn degrees(&self) -> bool {
+        self.parent.degrees()
     }
 }
 
@@ -84,6 +92,7 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
                 UnaryOp::Not => bool_f(v == 0.0),
                 UnaryOp::Factorial => gamma(v + 1.0),
                 UnaryOp::Percent => v / 100.0,
+                UnaryOp::Degree if env.degrees() => v,
                 UnaryOp::Degree => v.to_radians(),
             }
         }
@@ -160,6 +169,11 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
         [x, y] => Ok(f(*x, *y)),
         _ => Err(EvalError::Arity(name.into())),
     };
+    if env.degrees()
+        && let Some(result) = in_degrees(name, &v)
+    {
+        return Ok(result);
+    }
     match name {
         "sin" => one(f64::sin),
         "cos" => one(f64::cos),
@@ -203,6 +217,39 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
         "min" if !v.is_empty() => Ok(v.iter().copied().fold(f64::INFINITY, f64::min)),
         "max" if !v.is_empty() => Ok(v.iter().copied().fold(f64::NEG_INFINITY, f64::max)),
         _ => env.call(name, &v).ok_or_else(|| EvalError::UnknownFunction(name.into())),
+    }
+}
+
+/// Trigonometri i gradmodus. `None` for andre funksjoner og feil antall argumenter, som da
+/// behandles som vanlig.
+fn in_degrees(name: &str, v: &[f64]) -> Option<f64> {
+    Some(match (name, v) {
+        ("sin", [x]) => sin_degrees(*x),
+        ("cos", [x]) => sin_degrees(*x + 90.0),
+        ("tan", [x]) => sin_degrees(*x) / sin_degrees(*x + 90.0),
+        ("cot", [x]) => sin_degrees(*x + 90.0) / sin_degrees(*x),
+        ("sec", [x]) => 1.0 / sin_degrees(*x + 90.0),
+        ("csc", [x]) => 1.0 / sin_degrees(*x),
+        ("asin", [x]) => x.asin().to_degrees(),
+        ("acos", [x]) => x.acos().to_degrees(),
+        ("atan", [x]) => x.atan().to_degrees(),
+        ("acot", [x]) => (1.0 / x).atan().to_degrees(),
+        ("atan2", [y, x]) => y.atan2(*x).to_degrees(),
+        _ => return None,
+    })
+}
+
+/// Sinus av en vinkel i grader, eksakt for hele rette vinkler (`sin(180°)` er 0).
+fn sin_degrees(x: f64) -> f64 {
+    let turn = x.rem_euclid(360.0);
+    if turn == 0.0 || turn == 180.0 {
+        0.0
+    } else if turn == 90.0 {
+        1.0
+    } else if turn == 270.0 {
+        -1.0
+    } else {
+        turn.to_radians().sin()
     }
 }
 
@@ -252,6 +299,44 @@ mod tests {
         assert!(e("sqrt(-1)").is_nan());
         assert_eq!(e("If(2 > 1, 7, 8)"), 7.0);
         assert!((gamma(0.5) - std::f64::consts::PI.sqrt()).abs() < 1e-12);
+    }
+
+    #[test]
+    fn degree_mode() {
+        struct Degrees;
+        impl Env for Degrees {
+            fn var(&self, _: &str) -> Option<f64> {
+                None
+            }
+            fn degrees(&self) -> bool {
+                true
+            }
+        }
+        let d = |s: &str| {
+            let bound = BindVar { name: "x", value: 90.0, parent: &Degrees };
+            eval_f64(&parse(s).unwrap(), &bound).unwrap()
+        };
+        let cases = [
+            ("sin(30)", 0.5),
+            ("sin(30°)", 0.5),
+            ("cos(60)", 0.5),
+            ("tan(45)", 1.0),
+            ("asin(0.5)", 30.0),
+            ("acos(0)", 90.0),
+            ("atan(1)", 45.0),
+            ("atan2(1, 1)", 45.0),
+            ("sin(180)", 0.0),
+            ("cos(90)", 0.0),
+            // Gjennom en bundet variabel, slik grafer regnes ut.
+            ("sin(x)", 1.0),
+            // Hyperbolske funksjoner har ingen vinkel.
+            ("sinh(0)", 0.0),
+        ];
+        for (text, expected) in cases {
+            assert!((d(text) - expected).abs() < 1e-12, "{text}: {}", d(text));
+        }
+        assert!(!d("tan(90)").is_finite());
+        assert!((e("sin(30)") - 30f64.sin()).abs() < 1e-15);
     }
 
     #[test]

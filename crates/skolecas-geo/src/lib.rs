@@ -19,6 +19,7 @@
 //! assert_eq!(c.value(m).unwrap().as_point(), Some(Point2::new(3.0, 1.0)));
 //! ```
 
+pub mod angles;
 mod command;
 mod compute;
 mod construction;
@@ -29,6 +30,8 @@ pub mod geom;
 mod graph;
 mod hit;
 mod input;
+mod look;
+mod modes;
 mod naming;
 mod primitives;
 mod record;
@@ -53,6 +56,8 @@ pub use error::GeoError;
 pub use expression::GeoEnv;
 pub use geom::{Point2, Vec2};
 pub use input::Suggestion;
+pub use look::{Dash, LabelContent, Labeling, Look, PointStyle};
+pub use modes::TextPlacement;
 pub use primitives::{GeoPrimitive, Label, Shape};
 pub use record::{LoadError, Record};
 // --- sheet ---

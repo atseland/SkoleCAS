@@ -12,6 +12,7 @@ use skolecas_geo::{
 use crate::Cas;
 use crate::cas_rows::{self, Row};
 use crate::errors::{error, geo_error};
+use crate::settings::{self, DocSettings};
 use crate::{
     CasMode, CasResult, CasRowDto, DocumentState, DrawList, Engines, ErrorDto, InputResult,
     ObjectDto, ObjectPatch, PickDto, SuggestionDto, ToolClick, ToolResult, ToolStatus, Viewport,
@@ -37,10 +38,18 @@ pub struct Session {
     gesture: Option<Gesture>,
     /// Nummeret på innholdet slik det sist ble lagret eller åpnet.
     saved_revision: Option<u64>,
-    path: Option<PathBuf>,
+    pub(crate) path: Option<PathBuf>,
     /// Tittel, tidsstempler og visningsvalg fra det åpne dokumentet.
-    frame: Document,
+    pub(crate) frame: Document,
     engines: Engines,
+    // --- settings/export/exam ---
+    /// Valgene nye dokumenter får.
+    pub(crate) defaults: DocSettings,
+    /// Øker når valg i dokumentet endres utenom konstruksjonen.
+    pub(crate) frame_revision: u64,
+    /// Skiller innholdet fra det forrige, se [`crate::ViewState::generation`].
+    pub(crate) generation: u64,
+    // --- /settings/export/exam ---
 }
 
 impl Default for Session {
@@ -139,6 +148,7 @@ impl Session {
 
     pub fn with_engines(engines: Engines) -> Self {
         let construction = Construction::new();
+        let defaults = DocSettings::default();
         Session {
             saved_revision: Some(construction.revision()),
             construction,
@@ -146,8 +156,11 @@ impl Session {
             space_tool: None,
             gesture: None,
             path: None,
-            frame: Document::new(""),
+            frame: settings::fresh_document(&defaults),
             engines,
+            defaults,
+            frame_revision: 0,
+            generation: settings::next_generation(),
         }
     }
 
@@ -200,12 +213,13 @@ impl Session {
     }
 
     pub fn dirty(&self) -> bool {
-        self.saved_revision != Some(self.construction.revision())
+        self.saved_revision != Some(self.revision())
     }
 
     /// Nummeret på gjeldende innhold.
     pub fn revision(&self) -> u64 {
-        self.construction.revision()
+        // Endrede innstillinger teller i de øverste bitene.
+        self.construction.revision() + (self.frame_revision << 40)
     }
 
     pub fn path(&self) -> Option<&Path> {
@@ -228,6 +242,7 @@ impl Session {
     }
 
     fn dto(&self, id: ObjectId) -> Option<ObjectDto> {
+        let _format = self.format_scope();
         let o = self.construction.get(id)?;
         Some(object::dto(&self.construction, o, self.engines.cas.as_ref()))
     }
@@ -237,6 +252,7 @@ impl Session {
     }
 
     pub fn objects(&self) -> Vec<ObjectDto> {
+        let _format = self.format_scope();
         let cas = self.engines.cas.as_ref();
         self.construction.objects().map(|o| object::dto(&self.construction, o, cas)).collect()
     }
@@ -429,16 +445,18 @@ impl Session {
 
     /// Tegnelisten for en visning.
     pub fn draw_list(&self, view: &str, vp: &Viewport) -> DrawList {
-        match view {
-            "graphics" | "graphics2" => {
-                let mut list = grid::grid(vp);
-                if !list.items.is_empty() {
-                    list.items.extend(draw::objects(&self.construction, vp));
-                }
-                list
-            }
-            _ => DrawList::default(),
+        let options = match view {
+            "graphics" => &self.frame.views.graphics,
+            "graphics2" => &self.frame.views.graphics2,
+            _ => return DrawList::default(),
+        };
+        if !grid::drawable(vp) {
+            return DrawList::default();
         }
+        let _format = self.format_scope();
+        let mut list = grid::grid_with(vp, options);
+        list.items.extend(draw::objects(&self.construction, vp));
+        list
     }
 
     // ---- Forslag ------------------------------------------------------------------------------
@@ -577,6 +595,7 @@ impl Session {
     // ---- CAS ----------------------------------------------------------------------------------
 
     pub fn cas_rows(&self) -> Vec<CasRowDto> {
+        let _format = self.format_scope();
         let rows = document::rows(&self.construction);
         cas_rows::evaluate(&rows, &self.construction, self.engines.cas.as_ref())
     }
@@ -683,10 +702,18 @@ impl Session {
     /// Erstatt innholdet med et dokument. Angrehistorikken tømmes, og dokumentet regnes som lagret
     /// uten fil. Ved feil endres ingenting.
     pub fn load_document(&mut self, source: &Document) -> Result<(), String> {
-        let construction = document::read(source)?;
-        self.saved_revision = Some(construction.revision());
+        let mut frame = source.clone();
+        // Filer uten egne valg får appens, så de ikke bytter avrunding eller vinkelenhet.
+        if !frame.settings.chosen {
+            self.defaults.write(&mut frame);
+        }
+        let construction = document::read(&frame)?;
+        frame.objects.clear();
+        frame.cas_rows.clear();
         self.construction = construction;
-        self.frame = Document { objects: Vec::new(), cas_rows: Vec::new(), ..source.clone() };
+        self.frame = frame;
+        self.saved_revision = Some(self.revision());
+        self.generation = settings::next_generation();
         self.tool = None;
         self.space_tool = None;
         self.gesture = None;
@@ -701,10 +728,12 @@ impl Session {
 
     /// Tomt dokument.
     pub fn new_document(&mut self) {
-        let construction = Construction::new();
-        self.saved_revision = Some(construction.revision());
+        let mut construction = Construction::new();
+        self.defaults.configure(&mut construction);
         self.construction = construction;
-        self.frame = Document::new("");
+        self.frame = settings::fresh_document(&self.defaults);
+        self.saved_revision = Some(self.revision());
+        self.generation = settings::next_generation();
         self.tool = None;
         self.space_tool = None;
         self.gesture = None;
@@ -721,7 +750,7 @@ impl Session {
         skolecas_doc::save(&out, &path).map_err(|e| e.to_string())?;
         self.frame.metadata = out.metadata;
         self.path = Some(path);
-        self.saved_revision = Some(self.construction.revision());
+        self.saved_revision = Some(self.revision());
         Ok(())
     }
 

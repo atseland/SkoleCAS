@@ -47,6 +47,13 @@ pub struct SheetCell {
     pub format: skolecas_sheet::CellFormat,
 }
 
+impl State {
+    /// Har regnearket innhold?
+    pub(crate) fn has_cells(&self) -> bool {
+        self.sheet.sheet.cells().next().is_some()
+    }
+}
+
 /// Cellen et navn viser til når ingen objekter heter det.
 pub(crate) fn cell_name(name: &str) -> Option<CellRef> {
     CellRef::from_symbol(name)
@@ -356,6 +363,22 @@ pub(crate) fn settle(before: &State, after: &mut State) -> Result<(), GeoError> 
         }
     }
     Ok(())
+}
+
+/// Etter at vinkelenheten er byttet: regn om celler og objekter til de stemmer overens.
+pub(crate) fn recalculate(state: &mut State) {
+    for _ in 0..MAX_ROUNDS {
+        let before = Arc::clone(&state.sheet.sheet);
+        with_sheet(state, |sheet, env| {
+            sheet.recalculate(env);
+        });
+        for id in state.topological_order() {
+            state.refresh(id);
+        }
+        if changed_cells(&before, &state.sheet.sheet).is_empty() {
+            break;
+        }
+    }
 }
 
 /// Hvor en celle havner når rader eller kolonner settes inn eller slettes.

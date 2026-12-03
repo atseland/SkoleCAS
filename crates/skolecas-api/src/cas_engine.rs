@@ -4,10 +4,11 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
 use skolecas_expr::{Expr, to_latex, to_text};
+use skolecas_geo::angles;
 use skolecas_geo::symbolic::{self, Binding, Lookup};
 use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
 
-use crate::{Cas, CasMode, Definition, Definitions, ValueDto, cas_rows};
+use crate::{Cas, CasMode, Definition, Definitions, ValueDto, cas_rows, format};
 
 /// Gjeldende siffer i numeriske svar.
 const DIGITS: u8 = 10;
@@ -186,9 +187,8 @@ pub(crate) fn answer(object: &GeoObject) -> Option<Result<(ValueDto, ValueDto), 
     let exact = shown(result);
     let decimal = match object.kind {
         // Funksjoner og linjer vises i den eksakte formen også i desimalvisningen.
-        ObjectKind::List => {
-            skolecas_cas::numeric(result, DIGITS).map_or_else(|_| exact.clone(), |e| shown(&e))
-        }
+        ObjectKind::List => skolecas_cas::numeric(result, DIGITS)
+            .map_or_else(|_| exact.clone(), |e| shown(&format::rounded_expr(&e))),
         _ => exact.clone(),
     };
     Some(Ok((exact, decimal)))
@@ -208,15 +208,18 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -
     if literal(value) || matches!(object.kind, ObjectKind::Angle | ObjectKind::Text) {
         return None;
     }
+    let asked = if c.degrees() { angles::radian_form(value) } else { value.clone() };
     let source = if object.kind == ObjectKind::Number {
         if !object.value.is_defined() || !written_all_the_way(c, object) {
             return None;
         }
-        symbolic::expand(value, &symbolic::lookup(c)).ok()?
+        symbolic::expand(&asked, &symbolic::lookup(c)).ok()?
     } else {
-        value.clone()
+        asked
     };
-    cas.simplify(&source).filter(|simple| simple != value).map(|e| shown(&e))
+    let simple = cas.simplify(&source)?;
+    let simple = if c.degrees() { angles::degree_form(&simple) } else { simple };
+    (simple != *value).then(|| shown(&simple))
 }
 
 #[cfg(test)]

@@ -34,7 +34,42 @@ export type DrawItem =
     }
   | { type: "text"; pos: Vec2; text: string; style: Style }
   | { type: "polygon"; points: Vec2[]; style: Style; object: number | null }
-  | { type: "circle"; center: Vec2; radius: number; style: Style; object: number | null };
+  | { type: "circle"; center: Vec2; radius: number; style: Style; object: number | null }
+  // --- settings/export/exam ---
+  | {
+      type: "marker";
+      pos: Vec2;
+      shape: "dot" | "ring" | "cross" | "square" | "diamond";
+      style: Style;
+      label: string | null;
+      object: number | null;
+      draggable: boolean;
+    }
+  | {
+      type: "textBox";
+      pos: Vec2;
+      text: string;
+      latex: boolean;
+      plain: string;
+      style: Style;
+      object: number;
+      draggable: boolean;
+    }
+  | { type: "region"; rings: Vec2[][]; style: Style; object: number | null }
+  | {
+      type: "slider";
+      pos: Vec2;
+      value: number;
+      min: number;
+      max: number;
+      step: number;
+      text: string;
+      style: Style;
+      object: number;
+      fixed: boolean;
+    }
+  | { type: "background"; color: string };
+// --- /settings/export/exam ---
 
 export interface DrawList {
   items: DrawItem[];

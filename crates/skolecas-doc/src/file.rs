@@ -89,7 +89,7 @@ fn check_finite(document: &Document) -> Result<(), DocError> {
     numbers.extend(camera.target);
     for view in [&views.graphics, &views.graphics2] {
         let v = view.viewport;
-        numbers.extend([v.xmin, v.xmax, v.ymin, v.ymax]);
+        numbers.extend([v.xmin, v.xmax, v.ymin, v.ymax, view.ratio]);
     }
     numbers.extend(document.layout.panels.iter().map(|p| p.size));
     if numbers.iter().all(|v| v.is_finite()) {

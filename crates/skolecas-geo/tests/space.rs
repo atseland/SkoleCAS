@@ -250,3 +250,33 @@ fn tools_build_a_pyramid_and_a_plane() {
     };
     assert_eq!(c.get(made[1]).unwrap().kind, K::Plane);
 }
+
+#[test]
+fn degree_mode_visibility_and_locking_apply_in_space() {
+    let mut c = Construction::new();
+    for text in ["O = (0, 0, 0)", "g = Linje(O, (1, 0, 1))", "p = Plan(O, (1, 0, 0), (0, 1, 0))"] {
+        input(&mut c, text);
+    }
+    input(&mut c, "a = Vinkel(g, p)");
+    input(&mut c, "r(t) = (cos(t), sin(t), 0)");
+    let radians = number(&c, "a");
+    assert!(near(radians, std::f64::consts::FRAC_PI_4));
+    c.set_degrees(true);
+    // Vinkelobjektet er fortsatt lagret i radianer.
+    assert!(near(number(&c, "a"), radians), "{}", number(&c, "a"));
+
+    let o = c.find("O").unwrap();
+    let drawn = |c: &Construction| {
+        scene(c).iter().any(|i| matches!(i, Item3::Point { object: Some(id), .. } if *id == o.0))
+    };
+    assert!(drawn(&c));
+    input(&mut c, "k = 0");
+    let condition = c.parse("k > 1").unwrap();
+    c.set_condition(o, Some(condition)).unwrap();
+    assert!(!drawn(&c));
+    c.set_condition(o, None).unwrap();
+    let mut style = c.get(o).unwrap().style.clone();
+    style.look.fixed = true;
+    c.set_style(o, style).unwrap();
+    assert!(!c.is_free_point3(o) && c.drag_point3(o, [1.0; 3]).is_err());
+}

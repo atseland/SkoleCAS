@@ -75,6 +75,8 @@ export class SpaceRenderer {
   private readonly dot = new SphereGeometry(1, 16, 12);
   private readonly raycaster = new Raycaster();
   private size = { width: 1, height: 1 };
+  /** Sidekanten i boksen, i verdensenheter. */
+  private span = 10;
   private disposables: (BufferGeometry | Material)[] = [];
   private dots: Dot[] = [];
   private strokes: Stroke[] = [];
@@ -121,7 +123,8 @@ export class SpaceRenderer {
   setContent(content: Content, color: (name: string) => string) {
     this.clear();
     const { min, max } = content.view;
-    const slack = (max[0] - min[0]) * 1e-4;
+    this.span = max[0] - min[0];
+    const slack = this.span * 1e-4;
     this.clip = [0, 1, 2].flatMap((axis) => {
       const normal = new Vector3().setComponent(axis, 1);
       return [
@@ -216,6 +219,12 @@ export class SpaceRenderer {
     );
     material.resolution.set(this.size.width, this.size.height);
     const line = new Line2(geometry, material);
+    if (item.style.dashed) {
+      material.dashed = true;
+      material.dashSize = this.span / 70;
+      material.gapSize = this.span / 110;
+      line.computeLineDistances();
+    }
     this.scene.add(line);
     this.strokes.push({ object: item.object ?? -1, points, line, material, width });
   }

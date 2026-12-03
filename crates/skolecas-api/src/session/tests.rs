@@ -485,3 +485,4 @@ fn the_symbolic_engine_can_be_replaced() {
 
 // --- cas ---
 mod cas;
+mod settings;

@@ -12,7 +12,7 @@ use skolecas_space::{AxisOptions, Grid, Item3, Quality, Scene3, Style3, Vec3, Vi
 
 use crate::errors::geo_error;
 use crate::format::{Value, decimal_text};
-use crate::{Session, ToolResult, ToolStatus, ValueDto};
+use crate::{Session, ToolResult, ToolStatus, ValueDto, labels};
 
 /// Hvor nær et nytt punkt må være det første for å lukke en grunnflate, i piksler.
 const CLOSE_PX: f64 = 10.0;
@@ -89,7 +89,9 @@ impl Session {
         }
         let (quality, curve_px) = quality.quality();
         scene.items = axes(&view, AxisOptions { axes: true, grid: true, frame: true });
-        scene.items.extend(self.construction.space_items(&view, &quality, curve_px));
+        let mut items = self.construction.space_items(&view, &quality, curve_px);
+        self.dress_space_items(&mut items);
+        scene.items.extend(items);
         // Punktene et påbegynt verktøy kommer til å lage.
         let pending = self.space_tool.iter().flat_map(SpaceToolSession::pending);
         for [x, y] in pending {
@@ -102,6 +104,26 @@ impl Session {
             ));
         }
         scene
+    }
+
+    /// Etikettene etter valget i egenskapene, og ingen kobling til objekter som ikke kan velges.
+    fn dress_space_items(&self, items: &mut [Item3]) {
+        for item in items {
+            let (object, text) = match item {
+                Item3::Point { object, label, .. } => (object, label.as_mut()),
+                Item3::Label { object, text, .. } => (object, Some(text)),
+                Item3::Mesh { object, .. } | Item3::Polyline { object, .. } => (object, None),
+            };
+            let Some(found) = object.and_then(|id| self.construction.get(ObjectId(id))) else {
+                continue;
+            };
+            if let Some(text) = text {
+                *text = labels::text(&self.construction, found);
+            }
+            if found.style.look.unselectable {
+                *object = None;
+            }
+        }
     }
 
     /// Dra et punkt i 3D-visningen. Punkter i planet blir liggende i xy-planet. Kall med samme
@@ -226,9 +248,11 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Js
         click: SpaceToolClick,
     }
     match command {
-        "scene3" => {
-            arguments::<SceneArgs>(args).map(|a| encode(&session.scene3(a.view, a.quality)))
-        }
+        "scene3" => arguments::<SceneArgs>(args).map(|a| {
+            // Etikettene følger dokumentets avrunding.
+            let _format = session.format_scope();
+            encode(&session.scene3(a.view, a.quality))
+        }),
         "space_move_point" => arguments::<MoveArgs>(args)
             .map(|a| json!(session.move_point3(a.id, a.pos, a.units_per_px, a.gesture))),
         "space_tool_click" => arguments::<ClickArgs>(args).and_then(|a| {

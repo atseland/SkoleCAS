@@ -14,6 +14,16 @@ mod document;
 mod draw;
 mod dto;
 mod errors;
+// --- settings/export/exam ---
+mod exam;
+mod export;
+mod labels;
+mod props;
+mod region;
+mod settings;
+mod settings_rpc;
+mod svg;
+// --- /settings/export/exam ---
 mod format;
 mod grid;
 mod host;
@@ -43,6 +53,12 @@ pub use seams::{Cas, Definition, Definitions, Engines, NoCas};
 pub use session::Session;
 // --- calc ---
 pub use dto::{CalcDto, CalcResult};
+// --- settings/export/exam ---
+pub use exam::{ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary};
+pub use export::ImageRequest;
+pub use props::{PropsDto, PropsPatch, PropsResult};
+pub use settings::{AppSettings, DocSettings, LayoutState, PanelSize, ViewState, ViewUpdate};
+// --- /settings/export/exam ---
 // --- sheet ---
 pub use sheet::{CellDto, SheetReply, SheetView};
 pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};

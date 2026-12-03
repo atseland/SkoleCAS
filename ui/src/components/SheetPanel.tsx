@@ -3,6 +3,7 @@
 // Ett inntastingsfelt ligger over den aktive cellen. Det har fokus hele tiden, er usynlig til man
 // begynner å skrive, og tar imot taster og utklippstavle.
 import { createEffect, createMemo, createSignal, Index, on, onCleanup, onMount, Show } from "solid-js";
+import { allowPaste, copiedInside } from "../exam";
 import { t } from "../i18n";
 import {
   bounds,
@@ -273,6 +274,7 @@ export default function SheetPanel() {
     void selectionText(cut)
       .then(async (text) => {
         await navigator.clipboard.writeText(text);
+        copiedInside(text);
         remember(text);
       })
       .catch(() => setSheetProblem(t("sheet.clipboard")));
@@ -301,7 +303,8 @@ export default function SheetPanel() {
   const pasteFromClipboard = () =>
     navigator.clipboard
       .readText()
-      .then(paste)
+      // Utklippstavlen leses direkte her, så eksamenssperren må spørres.
+      .then((text) => void (allowPaste(text) && paste(text)))
       .catch(() => setSheetProblem(t("sheet.clipboard")));
 
   // ---- Kommandoer ----------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ObjectKind, Point2};
+use crate::{Look, ObjectKind, Point2};
 
 /// Fargene objekter får etter tur. Navnene er CSS-variabler, så temaet bestemmer fargen.
 pub const PALETTE: [&str; 6] = ["--obj-1", "--obj-2", "--obj-3", "--obj-4", "--obj-5", "--obj-6"];
@@ -26,6 +26,8 @@ pub struct Style {
     pub layer: u8,
     /// Verdien vises eksakt i stedet for som desimaltall.
     pub exact: bool,
+    /// Valgene fra egenskapsdialogen.
+    pub look: Look,
 }
 
 impl Style {
@@ -55,7 +57,7 @@ impl Style {
             line_thickness: 2.0,
             point_size: 5.0,
             fill_opacity: match kind {
-                ObjectKind::Polygon | ObjectKind::Angle => 0.15,
+                ObjectKind::Polygon | ObjectKind::Angle | ObjectKind::Inequality => 0.15,
                 _ => 0.0,
             },
             visible: true,
@@ -65,6 +67,7 @@ impl Style {
             ),
             layer: 0,
             exact: false,
+            look: Look::default(),
         }
     }
 }

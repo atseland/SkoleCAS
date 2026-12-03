@@ -44,7 +44,7 @@ impl Construction {
         let p = Point2::new(x, y);
         let mut hits: Vec<(u8, f64, u8, ObjectId)> = self
             .objects()
-            .filter(|o| o.style.visible)
+            .filter(|o| !o.style.look.unselectable && self.is_shown(o.id))
             .filter_map(|o| {
                 self.score(o, p, tolerance).map(|(rank, d)| (rank, d, o.style.layer, o.id))
             })

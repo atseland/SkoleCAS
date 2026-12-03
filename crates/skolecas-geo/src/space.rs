@@ -376,7 +376,7 @@ pub(crate) fn point_expr([x, y, z]: [f64; 3]) -> Result<Expr, GeoError> {
 impl Construction {
     /// Kan objektet dras i rommet?
     pub fn is_free_point3(&self, id: ObjectId) -> bool {
-        self.get(id).is_some_and(|o| is_free_point(&o.definition))
+        self.get(id).is_some_and(|o| !o.style.look.fixed && is_free_point(&o.definition))
     }
 
     /// Legg til et fritt punkt i rommet.

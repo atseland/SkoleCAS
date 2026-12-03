@@ -3,7 +3,7 @@
 use skolecas_expr::{Expr, Number, to_latex, to_text};
 use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as Kind, Point2};
 
-use crate::format::{Value, decimal_text, number_expr};
+use crate::format::{self, Value, decimal_text, number_expr};
 use crate::{Cas, ErrorDto, ObjectDto, ObjectKind, SliderDto, ValueDto, cas_engine};
 
 fn kind(object: &GeoObject) -> ObjectKind {
@@ -159,10 +159,13 @@ fn circle_equation(c: Point2, r: f64) -> ValueDto {
 }
 
 /// Det som vises under definisjonen: verdien når den ikke står der fra før.
-fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
+pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     let written_out = match &object.definition {
         Definition::FreePoint { .. } => true,
-        Definition::Expression(e) => written(e),
+        // `30°` vises også i radianer når det er valgt.
+        Definition::Expression(e) => {
+            written(e) && !(format::radians() && object.kind == Kind::Angle)
+        }
         _ => false,
     };
     if written_out {
@@ -173,6 +176,13 @@ fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     }
     let equation = matches!(object.definition, Definition::Expression(_));
     match &object.value {
+        GeoValue::Angle(a) if format::radians() => {
+            let value = Value::Number(a.radians).dto();
+            Some(ValueDto {
+                text: format!("{} rad", value.text),
+                latex: format!(r"{}\,\text{{rad}}", value.latex),
+            })
+        }
         GeoValue::Angle(a) => {
             let degrees = decimal_text(a.radians.to_degrees());
             Some(ValueDto { text: format!("{degrees}°"), latex: format!(r"{degrees}^{{\circ}}") })
@@ -224,7 +234,15 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
         name: Some(object.name.clone()),
         kind: kind(object),
         text: to_text(&expr),
-        latex: latex(&object.definition, expr),
+        // Punkter og glidertall er verdier og avrundes i visningen; teksten er uendret.
+        latex: latex(
+            &object.definition,
+            if matches!(object.definition, Definition::FreePoint { .. }) || slider.is_some() {
+                format::rounded_expr(&expr)
+            } else {
+                expr.clone()
+            },
+        ),
         visible: object.style.visible,
         color: object.style.color.clone(),
         line_width: object.style.line_thickness,

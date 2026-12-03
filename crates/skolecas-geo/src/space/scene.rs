@@ -9,7 +9,7 @@ use skolecas_space::{
 
 use super::value::{Solid, SpaceValue, lift};
 use crate::expression::GeoEnv;
-use crate::{Construction, GeoObject, GeoPrimitive, GeoValue, ObjectKind, Shape, Style};
+use crate::{Construction, Dash, GeoObject, GeoPrimitive, GeoValue, ObjectKind, Shape, Style};
 
 const PLANE_OPACITY: f32 = 0.45;
 const SOLID_OPACITY: f32 = 0.6;
@@ -24,7 +24,7 @@ fn style3(style: &Style, opacity: f32) -> Style3 {
         opacity,
         wireframe: false,
         width: style.line_thickness,
-        dashed: false,
+        dashed: !matches!(style.look.dash, Dash::Auto | Dash::Solid),
         point_size: style.point_size * 2.0,
     }
 }
@@ -100,7 +100,7 @@ impl Painter<'_> {
                 style: style3(style, 1.0),
                 label,
                 object: Some(id),
-                draggable,
+                draggable: draggable && !style.look.unselectable,
             });
         }
     }
@@ -182,7 +182,7 @@ impl Painter<'_> {
         match value {
             SpaceValue::Point(p) => {
                 let label = style.label_visible.then(|| object.name.clone());
-                self.point(*p, style, label, id, super::is_free_point(&object.definition));
+                self.point(*p, style, label, id, c.is_free_point3(object.id));
             }
             SpaceValue::Vector { start, end } => {
                 self.arrow(*start, *end, style, id);
@@ -251,7 +251,7 @@ impl Construction {
             px_width: curve_px,
             px_height: curve_px,
         };
-        for object in self.objects().filter(|o| o.style.visible && o.value.is_defined()) {
+        for object in self.objects().filter(|o| self.is_shown(o.id) && o.value.is_defined()) {
             match (&object.value, object.kind) {
                 (GeoValue::Space(value), _) => painter.space(self, object, value),
                 (_, ObjectKind::Function) if is_surface_function(object) => {

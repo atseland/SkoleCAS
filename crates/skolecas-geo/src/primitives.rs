@@ -150,7 +150,8 @@ impl Construction {
     /// Alle synlige, definerte objekter som tegnbare former, i tegnerekkefølge. Funksjoner og
     /// andre samplede objekter fås fra [`Construction::curves`].
     pub fn primitives(&self) -> Vec<GeoPrimitive> {
-        let mut out: Vec<GeoPrimitive> = self.objects().flat_map(primitives_of).collect();
+        let mut out: Vec<GeoPrimitive> =
+            self.objects().filter(|o| self.is_shown(o.id)).flat_map(primitives_of).collect();
         sort(&mut out);
         out
     }

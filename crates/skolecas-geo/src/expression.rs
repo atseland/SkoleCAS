@@ -25,6 +25,9 @@ pub(crate) const COORDINATES: [&str; 3] = ["x", "y", "z"];
 /// Navnene på kommandoen for parameterkurver.
 pub(crate) const CURVE: [&str; 2] = ["Kurve", "Curve"];
 
+/// Navnene på kommandoene for tekst i grafikkfeltet; den siste gir LaTeX.
+pub(crate) const TEXT: [&str; 3] = ["Tekst", "Text", "LaTeX"];
+
 /// Dypeste kjede av brukerfunksjoner under evaluering.
 const MAX_DEPTH: u32 = 64;
 /// Flest funksjonskall i én utregning; en kjede av funksjoner kan ellers vokse eksponentielt.
@@ -150,6 +153,31 @@ pub(crate) fn curve_parts(expr: &Expr) -> Option<CurveParts<'_>> {
         [x, y, Expr::Symbol(param), from, to] => Some(CurveParts { x, y, param, from, to }),
         _ => None,
     }
+}
+
+/// Delene av `Tekst("…", posisjon)` eller `Tekst("…", posisjon, 1)` for LaTeX.
+pub(crate) struct TextParts<'a> {
+    pub text: &'a str,
+    pub at: &'a Expr,
+    pub latex: bool,
+}
+
+pub(crate) fn text_parts(expr: &Expr) -> Option<TextParts<'_>> {
+    let expr = match expr {
+        Expr::Assign { params: None, value, .. } => value,
+        other => other,
+    };
+    let Expr::Call { name, args } = expr else { return None };
+    if !TEXT.contains(&name.as_str()) {
+        return None;
+    }
+    let (text, at, flag) = match args.as_slice() {
+        [Expr::Text(text), at] => (text, at, None),
+        [Expr::Text(text), at, Expr::Number(flag)] => (text, at, Some(flag.to_f64())),
+        _ => return None,
+    };
+    let latex = flag.map_or(name == "LaTeX", |f| f != 0.0);
+    Some(TextParts { text, at, latex })
 }
 
 /// Sammenligning eller en logisk sammensetning av sammenligninger.
@@ -290,6 +318,24 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             ObjectKind::List
         }
         Expr::Text(_) => ObjectKind::Text,
+        e if text_parts(e).is_some() => {
+            let parts = text_parts(e).ok_or(invalid("ugyldig tekst"))?;
+            match parts.at {
+                Expr::Tuple(items) if items.len() == 2 => {
+                    for item in items {
+                        walk(state, item, &[], p)?;
+                    }
+                }
+                Expr::Symbol(name) if state.by_name(name)?.kind == ObjectKind::Point => {
+                    p.insert(state.by_name(name)?.id);
+                }
+                _ => return Err(invalid("teksten må plasseres i et punkt")),
+            }
+            ObjectKind::Text
+        }
+        Expr::Call { name, .. } if TEXT.contains(&name.as_str()) => {
+            return Err(invalid("skriv Tekst(\"…\", (x, y))"));
+        }
         Expr::Equation { lhs, rhs } => {
             if !uses_coordinates(expr) {
                 return Err(invalid("en likning må inneholde x eller y"));
@@ -544,6 +590,10 @@ impl<'a> GeoEnv<'a> {
         GeoEnv { state, depth: Cell::new(0), calls: Cell::new(0) }
     }
 
+    pub(crate) fn state(&self) -> &'a State {
+        self.state
+    }
+
     /// Verdien av et funksjonsobjekt. `None` hvis det ikke er en funksjon av så mange variabler.
     pub(crate) fn function(&self, id: ObjectId, args: &[f64]) -> Option<f64> {
         let object = self.state.objects.get(&id)?;
@@ -578,7 +628,12 @@ impl Env for GeoEnv<'_> {
             // --- sheet ---
             return flag.or_else(|| crate::sheet::cell_value(self.state, name));
         };
-        object.kind.is_numeric().then(|| object.value.as_number().unwrap_or(f64::NAN))
+        let value = object.kind.is_numeric().then(|| object.value.as_number().unwrap_or(f64::NAN));
+        // Vinkelobjekter lagres i radianer; i gradmodus er tallverdien i grader.
+        match object.kind {
+            ObjectKind::Angle if self.state.degrees => value.map(f64::to_degrees),
+            _ => value,
+        }
     }
 
     fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
@@ -602,7 +657,14 @@ impl Env for GeoEnv<'_> {
             return None;
         }
         let values: Vec<&GeoValue> = objects.iter().map(|o| &o.value).collect();
-        Some(Ok(hook.apply(&values).unwrap_or(f64::NAN)))
+        let value = hook.apply(&values).unwrap_or(f64::NAN);
+        let value =
+            if hook == Hook::Angle && self.state.degrees { value.to_degrees() } else { value };
+        Some(Ok(value))
+    }
+
+    fn degrees(&self) -> bool {
+        self.state.degrees
     }
 }
 

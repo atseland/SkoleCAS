@@ -19,7 +19,8 @@ use serde_json::{Value, json};
 use skolecas_api::Host;
 use skolecas_api::rpc::{self, FileChooser, lock};
 
-const MAX_BODY: usize = 1 << 20;
+// Eksporterte bilder sendes som base64.
+const MAX_BODY: usize = 1 << 25;
 
 struct Server {
     host: Mutex<Host>,
