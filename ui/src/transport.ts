@@ -7,6 +7,11 @@ export const inApp = "__TAURI_INTERNALS__" in window;
 
 /** Kommandoer som kan vise en filvelger. */
 const FILE_COMMANDS = [
+  // --- animation export ---
+  "anim_save",
+  // --- custom tools ---
+  "customtool_export",
+  "customtool_import",
   "save",
   "open",
   // --- settings/export/exam ---

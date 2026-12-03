@@ -1,7 +1,9 @@
+// --- custom tools ---
+import { toolTitle } from "../customTools";
 import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { patterned, type A11yObject } from "../a11y";
 import { api, type DrawItem, type DrawList, type Vec2, type ViewId } from "../api";
-import { t, type Key } from "../i18n";
+import { t } from "../i18n";
 import { app, tool } from "../layout";
 import { docSettings, ratioOf } from "../prefs";
 import { prefsApi } from "../prefsApi";
@@ -597,7 +599,7 @@ export default function GraphicsView(props: { view: ViewId }) {
       <TraceControls shown={list().items.some((i) => i.type === "dots" || i.type === "ghost")} />
       <Show when={tool() !== "move"}>
         <p class="active-tool" role="status">
-          {t("graphics.activeTool", { tool: t(`tool.${tool()}` as Key) })}
+          {t("graphics.activeTool", { tool: toolTitle(tool()) })}
         </p>
       </Show>
       <Show when={coordinates()}>

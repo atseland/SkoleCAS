@@ -1,9 +1,11 @@
 // Objektlisten til en grafikkvisning: alt som kan gjøres med pekeren i visningen, kan gjøres her
 // med tastaturet. Beskrivelsene lages i Rust.
+// --- custom tools ---
+import { toolTitle } from "../customTools";
 import { createEffect, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
 import { a11yApi, announce, type A11yObject, type A11yView, type A11yViewId } from "../a11y";
 import { api, type Viewport } from "../api";
-import { language, t, type Key } from "../i18n";
+import { language, t } from "../i18n";
 import { tool } from "../layout";
 import { openProperties } from "../selection";
 import { change, fail, newGesture, pause, revision } from "../state";
@@ -220,7 +222,7 @@ export default function A11yNavigator(props: NavigatorProps) {
         <div class="a11y-navigator-panel" id={id}>
           <p class="a11y-summary">{content().summary}</p>
           <Show when={tool() !== "move"}>
-            <p class="hint">{t("a11y.toolHelp", { tool: t(`tool.${tool()}` as Key) })}</p>
+            <p class="hint">{t("a11y.toolHelp", { tool: toolTitle(tool()) })}</p>
             <form class="a11y-coordinates" onSubmit={submit}>
               <label>
                 x

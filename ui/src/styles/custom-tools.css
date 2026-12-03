@@ -1,0 +1,115 @@
+/* --- custom tools --- */
+.custom-tools-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tool-objects {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 160px;
+  overflow: auto;
+}
+
+.tool-objects .check-row span {
+  overflow-wrap: anywhere;
+}
+
+.tool-order,
+.tool-shelf ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+.tool-order {
+  list-style-position: inside;
+}
+
+.tool-order li span {
+  margin-right: 8px;
+}
+
+.tool-order li button {
+  margin-right: 4px;
+}
+
+.tool-shelf ul {
+  list-style: none;
+}
+
+.tool-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tool-shelf h3 {
+  margin: 0;
+}
+
+.tool-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.tool-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.tool-row .export-buttons {
+  flex-wrap: wrap;
+}
+
+.icon-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.icon-choice label {
+  position: relative;
+}
+
+.icon-choice label span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.icon-choice input:checked + span {
+  border-color: currentcolor;
+  box-shadow: inset 0 0 0 2px currentcolor;
+}
+
+.icon-choice input:focus-visible + span {
+  outline: 2px solid var(--focus, currentcolor);
+  outline-offset: 2px;
+}
+
+/* --- animation export --- */
+.animation-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.animation-progress progress {
+  width: 100%;
+}

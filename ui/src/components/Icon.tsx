@@ -84,6 +84,10 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+// --- custom tools --- ikonnavn fra filer kan være ukjente.
+export const iconOr = (name: string, fallback: IconName): IconName =>
+  Object.hasOwn(PATHS, name) ? (name as IconName) : fallback;
+
 export default function Icon(props: { name: string }) {
   return (
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">

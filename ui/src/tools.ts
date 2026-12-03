@@ -2,7 +2,9 @@
 import { createSignal } from "solid-js";
 import { a11yApi, announce, announceObjects } from "./a11y";
 import { api, type ToolClick, type ToolResult, type Viewport } from "./api";
-import { errorText, t, type Key } from "./i18n";
+// --- custom tools ---
+import { toolHint } from "./customTools";
+import { errorText, t } from "./i18n";
 import { tool } from "./layout";
 import { fail, refresh, setNotice } from "./state";
 
@@ -24,7 +26,7 @@ async function report(result: ToolResult) {
   if (result.status === "created") await announceObjects(t("a11y.created"), result.created);
   else if (result.status === "ignored") announce(t("a11y.ignored"));
   else if (result.status === "pending") {
-    const hint = t(`hint.${tool()}` as Key);
+    const hint = toolHint(tool());
     if (result.selected.length === 0) announce(`${t("a11y.pending")} ${hint}`);
     else await announceObjects(`${t("a11y.pending")} ${hint} ${t("a11y.selected")}`, result.selected);
   }

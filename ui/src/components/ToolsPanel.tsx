@@ -2,6 +2,9 @@ import { For, Show } from "solid-js";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import { app, PRESETS, setTool, tool } from "../layout";
+// --- custom tools ---
+import { toolHint } from "../customTools";
+import CustomToolsSection from "./CustomToolsSection";
 import Icon from "./Icon";
 
 export default function ToolsPanel() {
@@ -31,9 +34,11 @@ export default function ToolsPanel() {
             </section>
           )}
         </For>
+        {/* --- custom tools --- */}
+        <CustomToolsSection />
         <p class="hint">{t("tools.note")}</p>
         <p class="hint" role="status">
-          {t(`hint.${tool()}` as Key)}
+          {toolHint(tool())}
         </p>
       </Show>
     </div>

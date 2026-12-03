@@ -21,6 +21,11 @@ import "./styles/ytelse.css";
 // --- /ytelse ---
 // --- dynamics ---
 import "./styles/dynamics.css";
+// --- custom tools ---
+import AnimationExport from "./components/AnimationExportDialog";
+import CustomToolDialogs from "./components/CustomToolDialogs";
+import "./styles/custom-tools.css";
+// --- /custom tools ---
 import Header from "./components/Header";
 import Icon from "./components/Icon";
 import MathKeyboard from "./components/MathKeyboard";
@@ -138,6 +143,10 @@ export default function App() {
       <CloseDialog />
       <RecoveryDialog />
       <SettingsDialogs />
+      {/* --- custom tools --- */}
+      <CustomToolDialogs />
+      {/* --- animation export --- */}
+      <AnimationExport />
       {/* --- help --- */}
       <CompletionLayer />
       <CommandHelpDialog />
