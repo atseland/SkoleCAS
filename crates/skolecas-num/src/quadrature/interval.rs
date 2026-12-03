@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use skolecas_expr::{BinaryOp, Env, Expr};
 
 use crate::func::eval_at;
-use crate::solve::roots_of;
+use crate::search::roots_of;
 
 /// Resultatet av en numerisk integrasjon.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
