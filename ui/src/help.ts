@@ -5,7 +5,7 @@ import { createSignal } from "solid-js";
 import { helpApi, type Field } from "./helpApi";
 import { panels, togglePanel } from "./layout";
 import { fail } from "./state";
-import { store, stored } from "./storage";
+import { recentHelp, setRecentHelp } from "./choices";
 
 /** Feltene med autoforslag er merket `data-complete="<felt>"`. */
 export const fieldInput = (node: unknown): HTMLInputElement | undefined =>
@@ -17,17 +17,10 @@ export const fieldOf = (input: HTMLInputElement) => input.dataset.complete as Fi
 
 const MOST_RECENT = 10;
 
-export function recent(): string[] {
-  try {
-    const list: unknown = JSON.parse(stored("help.recent", () => true, "[]"));
-    return Array.isArray(list) ? list.filter((v): v is string => typeof v === "string") : [];
-  } catch {
-    return [];
-  }
-}
+export const recent = recentHelp;
 
 export function remember(id: string) {
-  store("help.recent", JSON.stringify([id, ...recent().filter((r) => r !== id)].slice(0, MOST_RECENT)));
+  setRecentHelp([id, ...recent().filter((r) => r !== id)].slice(0, MOST_RECENT));
 }
 
 export interface HelpRequest {

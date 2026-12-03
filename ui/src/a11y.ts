@@ -6,7 +6,7 @@ import type { DrawItem, DrawList, ViewId, Viewport } from "./api";
 import { inMotion } from "./calm";
 import { OBJECT_PALETTE } from "./generated/contract";
 import { language, t } from "./i18n";
-import { store, stored } from "./storage";
+import { patterns, setPatterns } from "./choices";
 import { call, track } from "./transport";
 import type { A11yObject, A11yView } from "./generated/dto";
 export type { A11yObject, A11yView };
@@ -141,15 +141,7 @@ export { reducedMotion };
 
 // ---------------------------------------------------------------- mønstre
 
-const [patterns, setPatternsSignal] = createSignal(
-  stored("patterns", (v) => v === "on" || v === "off", "off") === "on",
-);
-export { patterns };
-
-export function setPatterns(on: boolean) {
-  setPatternsSignal(on);
-  store("patterns", on ? "on" : "off");
-}
+export { patterns, setPatterns };
 
 /** Strekmønster og punktmerke for hver av fargene i paletten, i fargenes rekkefølge. */
 const DASHES: (number[] | null)[] = [null, [9, 5], [2, 4], [12, 4, 2, 4], [16, 6], [5, 3, 5, 9]];

@@ -2,6 +2,7 @@
 // paneler sendes tilbake så de lagres med dokumentet.
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import type { ViewId } from "./api";
+import { onNewDocument } from "./documentScope";
 import { language, setLanguage } from "./i18n";
 import { layoutState, restoreLayout } from "./layout";
 import { prefsApi, type AppSettings, type DocSettings, type GraphicsSettings } from "./prefsApi";
@@ -75,7 +76,6 @@ export async function loadView() {
   try {
     const state = await prefsApi.viewState();
     setDocSettings(state.settings);
-    radianChoice = "standard";
     if (state.layout) restoreLayout(state.layout);
     const next: ReturnType<typeof pending> = {};
     for (const view of ["graphics", "graphics2"] as const) {
@@ -146,6 +146,8 @@ export async function applySettings(next: DocSettings) {
 
 /** Valget som gjaldt før grader, så et bytte tilbake ikke endrer hvordan vinkler vises. */
 let radianChoice: Exclude<DocSettings["angleUnit"], "degrees"> = "standard";
+// Det hører til dokumentet.
+onNewDocument(() => (radianChoice = "standard"));
 
 /** Regner dokumentet i grader? Samme svar i alle delappene. */
 export const inDegrees = () => docSettings().angleUnit === "degrees";

@@ -1,21 +1,11 @@
 // Hvilket felt skjermtastaturet skriver i, og om det vises.
 import { createSignal } from "solid-js";
-import { store, stored } from "./storage";
+import { keyboardChoice, setKeyboardChoice } from "./choices";
 
 export const [keyboardOpen, setKeyboardOpen] = createSignal(false);
 let target: HTMLInputElement | undefined;
 
 // --- layout-ux ---
-/** Brukerens valg: `auto` til tastaturet selv er åpnet eller lukket. Huskes mellom økter. */
-type Choice = "auto" | "open" | "closed";
-const CHOICES: Choice[] = ["auto", "open", "closed"];
-let choice = stored("keyboard", (v) => (CHOICES as string[]).includes(v), "auto") as Choice;
-
-function choose(next: Choice) {
-  choice = next;
-  store("keyboard", next);
-}
-
 const mathInput = (node: EventTarget | null) =>
   node instanceof HTMLInputElement && node.hasAttribute("data-math") ? node : undefined;
 
@@ -31,11 +21,11 @@ export function watchFocus() {
     const input = mathInput(event.target);
     if (!input) return;
     target = input;
-    if (choice === "open" || (choice === "auto" && touched)) setKeyboardOpen(true);
+    if (keyboardChoice() === "open" || (keyboardChoice() === "auto" && touched)) setKeyboardOpen(true);
   };
   // Et felt som alt har fokus, får ikke et nytt `focusin` når det berøres.
   const tapped = (event: MouseEvent) => {
-    if (touched && choice !== "closed" && mathInput(event.target)) setKeyboardOpen(true);
+    if (touched && keyboardChoice() !== "closed" && mathInput(event.target)) setKeyboardOpen(true);
   };
   document.addEventListener("pointerdown", pressed, true);
   document.addEventListener("keydown", typed, true);
@@ -50,7 +40,7 @@ export function watchFocus() {
 }
 
 export function closeKeyboard() {
-  choose("closed");
+  setKeyboardChoice("closed");
   setKeyboardOpen(false);
   if (target?.isConnected) target.focus();
 }
@@ -60,7 +50,7 @@ export const hideKeyboard = () => setKeyboardOpen(false);
 
 export function toggleKeyboard() {
   if (keyboardOpen()) return closeKeyboard();
-  choose("open");
+  setKeyboardChoice("open");
   setKeyboardOpen(true);
   if (target?.isConnected) target.focus();
 }
