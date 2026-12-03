@@ -1,14 +1,26 @@
 //! Numerikk: funksjonssampling, implisitte kurver, rotfinning, regresjon og sannsynlighet.
 
+mod dist;
 mod func;
 mod integrate;
 mod sample;
 mod solve;
+mod special;
+mod stats;
 mod viewport;
 
+pub use dist::{
+    Binomial, ChiSquared, Continuous, Discrete, Exponential, Hypergeometric, Normal, Poisson,
+    StudentT, Uniform,
+};
 pub use integrate::{Integral, area_between, integrate};
 pub use sample::{Polyline, sample_function, sample_parametric, sample_polar};
 pub use solve::{Kind, derivative, extrema, intersections, roots};
+pub use special::{erf, erfc};
+pub use stats::{
+    Bin, Frequency, Quartiles, frequency_table, histogram, histogram_equal_width, mean, median,
+    mode, quartiles, stddev_population, stddev_sample, sum, variance_population, variance_sample,
+};
 pub use viewport::Viewport;
 
 /// `n` jevnt fordelte verdier fra og med `start` til og med `end`.
