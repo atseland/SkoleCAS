@@ -131,6 +131,8 @@ pub enum ObjectKind {
     Curve3,
     // --- conic ---
     Conic,
+    // --- locus ---
+    Locus,
 }
 
 /// En utregnet verdi, klar til visning.

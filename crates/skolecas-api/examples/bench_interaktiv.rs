@@ -1,5 +1,5 @@
 //! Bildebudsjettet under draing og glidere: `cargo run --release -p skolecas-api --example
-//! bench_interaktiv [a|b|c|d|e|f]`. Se docs/ytelse.md.
+//! bench_interaktiv [a|b|c|d|e|f|g]`. Se docs/ytelse.md.
 
 mod bench_felles;
 
@@ -198,6 +198,70 @@ fn scenario_f() {
     slide(&mut h, a, draw, "(f) glider ved siden av 4 implisitte kurver og 12 grafer");
 }
 
+// --- locus ---
+/// Drar `id` i 120 steg fra `from`, `step` per steg.
+fn drag(h: &mut Host, gesture: u64, id: u64, from: (f64, f64), step_by: (f64, f64), title: &str) {
+    let draw = ("draw_list", json!({ "view": "graphics", "viewport": viewport() }));
+    let mut out = Step::default();
+    for i in 0..STEPS {
+        let t = i as f64;
+        let args = json!({ "id": id, "x": from.0 + t * step_by.0, "y": from.1 + t * step_by.1,
+                           "unitsPerPx": 0.02, "gesture": gesture });
+        step(h, &mut out, ("move_point", args), (draw.0, draw.1.clone()));
+    }
+    release(h, &mut out, (draw.0, draw.1.clone()));
+    out.print(title);
+}
+
+/// Geometriske steder: et enkelt, et med en lengre kjede, og noen i en stor konstruksjon.
+fn scenario_g() {
+    let mut h = host();
+    let a = slider(&mut h, "a");
+    for text in [
+        "O = (0, 0)",
+        "c = Sirkel(O, 2 + a/4)",
+        "A = PunktPå(c, 1)",
+        "B = (5, 0)",
+        "M = Midtpunkt(A, B)",
+        "s = GeometriskSted(M, A)",
+        // En lengre kjede: normalen til AB gjennom midtpunktet møter radien gjennom A.
+        "r = Linje(O, A)",
+        "m = Midtnormal(A, B)",
+        "S = Skjæring(r, m)",
+        "k = GeometriskSted(S, A)",
+    ] {
+        input(&mut h, text);
+    }
+    let draw = ("draw_list", json!({ "view": "graphics", "viewport": viewport() }));
+    let b = id_of(&h, "B");
+    drag(
+        &mut h,
+        11,
+        b,
+        (5.0, 0.0),
+        (0.01, 0.005),
+        "(g) to steder, draing av et punkt de bygger på",
+    );
+    let driver = id_of(&h, "A");
+    drag(&mut h, 12, driver, (2.0, 0.5), (-0.02, 0.01), "(g) to steder, draing av driveren");
+    slide(&mut h, a, draw, "(g) to steder, glider som endrer sirkelen");
+
+    let mut h = host();
+    let (hub, _) = geometry(&mut h);
+    for text in [
+        "A = PunktPå(c_{0}, 1)",
+        "N = Midtpunkt(A, H)",
+        "s = GeometriskSted(N, A)",
+        "L = Linje(A, H)",
+        "T = Skjæring(L, m_{0})",
+        "t = GeometriskSted(T, A)",
+    ] {
+        input(&mut h, text);
+    }
+    drag(&mut h, 13, hub, (0.3, 0.2), (0.01, 0.005), "(g) to steder i 196-objekters konstruksjon");
+}
+// --- /locus ---
+
 fn main() {
     let wanted: Vec<String> = std::env::args().skip(1).collect();
     let run = |name: &str| wanted.is_empty() || wanted.iter().any(|w| w == name);
@@ -219,5 +283,9 @@ fn main() {
     }
     if run("f") {
         scenario_f();
+    }
+    // --- locus ---
+    if run("g") {
+        scenario_g();
     }
 }

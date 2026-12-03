@@ -41,6 +41,8 @@ pub(crate) fn kind(object: &GeoObject) -> ObjectKind {
         Kind::Curve3 => ObjectKind::Curve3,
         // --- conic ---
         Kind::Conic => ObjectKind::Conic,
+        // --- locus ---
+        Kind::Locus => ObjectKind::Locus,
     }
 }
 

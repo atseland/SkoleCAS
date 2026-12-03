@@ -49,6 +49,11 @@ pub enum Shape {
     Conic {
         conic: crate::Conic,
     },
+    // --- locus ---
+    /// Polylinjer, f.eks. et geometrisk sted.
+    Path {
+        lines: Vec<Vec<Point2>>,
+    },
 }
 
 /// Etikett med ankerpunkt i verdenskoordinater; tegneren legger på avstand i piksler.
@@ -100,6 +105,12 @@ fn shape(value: &GeoValue) -> Option<(Shape, Point2)> {
             let arc = a.arc?;
             (Shape::Angle { vertex: arc.vertex, start: arc.start, sweep: a.radians }, arc.vertex)
         }
+        // --- locus ---
+        GeoValue::Locus(lines) => {
+            let longest = lines.iter().max_by_key(|l| l.len())?;
+            let anchor = *longest.get(longest.len() / 8)?;
+            (Shape::Path { lines: lines.clone() }, anchor)
+        }
         GeoValue::Number(_)
         | GeoValue::Function
         | GeoValue::Implicit
@@ -120,6 +131,8 @@ fn depth(shape: &Shape) -> u8 {
         Shape::Line { .. } | Shape::Ray { .. } | Shape::Circle { .. } => 2,
         // --- conic ---
         Shape::Conic { .. } => 2,
+        // --- locus ---
+        Shape::Path { .. } => 2,
         Shape::Segment { .. } | Shape::Vector { .. } => 3,
         Shape::Point { .. } => 4,
     }

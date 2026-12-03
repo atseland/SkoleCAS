@@ -44,6 +44,9 @@ mod vectors;
 // --- /lists ---
 mod input;
 mod inputs;
+// --- locus ---
+mod locus;
+// --- /locus ---
 mod look;
 mod memo;
 mod modes;

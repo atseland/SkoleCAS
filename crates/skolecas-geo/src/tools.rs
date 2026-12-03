@@ -65,6 +65,9 @@ pub enum Tool {
     /// Brennpunkt og styrelinje, i valgfri rekkefølge.
     Parabola,
     ConicFivePoints,
+    // --- locus ---
+    /// Punktet som skal tegne stedet, deretter punktet på et objekt som flyttes.
+    Locus,
 }
 
 /// Et klikk der kalleren selv har bestemt hva som ble truffet.
@@ -207,6 +210,8 @@ impl Tool {
             // --- conic ---
             (T::Ellipse | T::Hyperbola, 0..=2) => Some(Point),
             (T::ConicFivePoints, 0..=4) => Some(Point),
+            // --- locus ---
+            (T::Locus, 0 | 1) => Some(Object(|k| k == K::Point)),
             (T::Parabola, 0) => Some(ObjectOrPoint(K::is_straight)),
             (T::Parabola, 1) if first == Some(K::Point) => Some(Object(K::is_straight)),
             (T::Parabola, 1) => Some(Point),
@@ -668,6 +673,8 @@ impl ToolSession {
                     .map_err(|_| GeoError::InvalidDefinition("verktøyet mangler valg"))?;
                 vec![D::Conic(crate::ConicDef::FivePoints { points })]
             }
+            // --- locus ---
+            (T::Locus, [point, driver]) => vec![D::Locus { point: *point, driver: *driver }],
             (T::Polygon, _) => {
                 let mut definitions = vec![D::Polygon { points: ids.clone() }];
                 for (i, a) in ids.iter().enumerate() {

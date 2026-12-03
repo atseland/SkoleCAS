@@ -89,6 +89,9 @@ pub enum GeoValue {
     Space(crate::SpaceValue),
     // --- conic ---
     Conic(crate::Conic),
+    // --- locus ---
+    /// Geometrisk sted som polylinjer.
+    Locus(Vec<Vec<Point2>>),
     Undefined,
 }
 
@@ -149,6 +152,12 @@ impl GeoValue {
             GeoValue::Circle { center, radius } => Some((p.distance(*center) - radius).abs()),
             // --- conic ---
             GeoValue::Conic(c) => c.distance(p),
+            // --- locus ---
+            GeoValue::Locus(lines) => lines
+                .iter()
+                .flat_map(|line| line.windows(2))
+                .map(|w| geom::segment(w[0], w[1]).distance(p))
+                .min_by(f64::total_cmp),
             GeoValue::Polygon(points) => geom::edges(points)
                 .map(|(a, b)| geom::segment(a, b).distance(p))
                 .min_by(f64::total_cmp),
@@ -200,6 +209,7 @@ impl GeoValue {
             // --- conic ---
             GeoValue::Conic(c) => c.is_finite(),
             GeoValue::Function
+            | GeoValue::Locus(_)
             | GeoValue::Implicit
             | GeoValue::List(_)
             | GeoValue::Text(_)

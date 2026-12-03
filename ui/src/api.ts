@@ -104,7 +104,9 @@ export type ObjectKind =
   | "surface"
   | "curve3"
   // --- conic ---
-  | "conic";
+  | "conic"
+  // --- locus ---
+  | "locus";
 
 export interface Value {
   text: string;

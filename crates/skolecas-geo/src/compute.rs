@@ -230,6 +230,11 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
             let c = expression::check(state, expr)?;
             return Ok(Analysis { kind: c.kind, parents: c.parents });
         }
+        // --- locus ---
+        D::Locus { point, driver } => {
+            crate::locus::analyze(state, *point, *driver)?;
+            K::Locus
+        }
     };
 
     let mut parents = def.object_parents();
@@ -368,6 +373,10 @@ fn regular_polygon(a: Point2, b: Point2, n: u32) -> Option<Vec<Point2>> {
 
 /// Verdien til et objekt ut fra gjeldende verdier hos foreldrene.
 pub(crate) fn evaluate(state: &State, object: &GeoObject) -> GeoValue {
+    // --- locus --- stedet finnes også når punktet er udefinert akkurat nå.
+    if let Definition::Locus { point, driver } = object.definition {
+        return crate::locus::evaluate(state, point, driver);
+    }
     let all_defined =
         object.parents.iter().all(|p| state.objects.get(p).is_some_and(|o| o.value.is_defined()));
     if !all_defined {
@@ -517,6 +526,8 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
         D::Conic(def) => conic::evaluate(state, def)?,
         // --- inline ---
         D::Inline(def) => crate::inline::evaluate(state, def)?,
+        // --- locus --- regnes ut i [`evaluate`].
+        D::Locus { .. } => return None,
     })
 }
 

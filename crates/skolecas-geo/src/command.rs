@@ -111,6 +111,8 @@ specs! {
     ConicAxis ["Akse", "Axes", "Axis"] (Object, Index);
     ConicEccentricity ["Eksentrisitet", "Eccentricity"] (Object);
     ConicPolar ["Polarlinje", "Polar"] (Object, Object);
+    // --- locus ---
+    Locus ["GeometriskSted", "Locus"] (Object, Object);
 }
 
 impl Spec {
@@ -217,6 +219,8 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
         D::Expression(expr) => (EXPRESSION, vec![E(expr.clone())]),
         // --- conic ---
         D::Conic(def) => conic::parts(def),
+        // --- locus ---
+        D::Locus { point, driver } => ("Locus", vec![O(*point), O(*driver)]),
         // --- inline --- argumentene står slik de ble skrevet.
         D::Inline(def) => (
             SPECS.iter().find(|s| s.tag == def.tool()).map_or("", |s| s.tag),
@@ -286,6 +290,8 @@ fn assemble(tag: &str, parts: Vec<Part>) -> Option<Definition> {
         "Extremum" => D::Extremum { object: o(0)?, index: index()?, from: n(0)?, to: n(1)? },
         "YIntercept" => D::YIntercept { object: o(0)? },
         EXPRESSION => D::Expression(e()?),
+        // --- locus ---
+        "Locus" => D::Locus { point: o(0)?, driver: o(1)? },
         // --- conic ---
         other => D::Conic(conic::assemble(other, &objects, index(), e())?),
     })
@@ -588,6 +594,8 @@ fn expected(name: &str) -> &'static str {
         "ParabolaFocus" => "et brennpunkt og en styrelinje",
         "ConicFivePoints" => "fem punkter",
         "ConicPolar" => "et punkt og et kjeglesnitt",
+        // --- locus ---
+        "Locus" => "et avhengig punkt og punktet eller glideren som flyttes",
         _ => "et kjeglesnitt",
     }
 }

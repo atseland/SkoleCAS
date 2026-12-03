@@ -159,6 +159,12 @@ impl Painter<'_> {
                 self.polygon(&points, style, n);
             }
             Shape::Angle { .. } => {}
+            // --- locus ---
+            Shape::Path { lines } => {
+                for line in lines {
+                    self.polyline(line.iter().map(|p| lift(*p)), style, n);
+                }
+            }
             // --- conic --- kurven i xy-planet, så langt boksen rekker.
             Shape::Conic { conic } => {
                 let (min, max) = (self.view.min, self.view.max);

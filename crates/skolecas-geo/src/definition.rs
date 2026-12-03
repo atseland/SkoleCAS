@@ -47,6 +47,9 @@ pub enum ObjectKind {
     // --- conic ---
     /// Kjeglesnitt; undertypen (ellipse, hyperbel …) følger verdien.
     Conic,
+    // --- locus ---
+    /// Geometrisk sted: banen til et punkt.
+    Locus,
 }
 
 impl ObjectKind {
@@ -133,6 +136,8 @@ impl fmt::Display for ObjectKind {
             ObjectKind::Curve3 => "en romkurve",
             // --- conic ---
             ObjectKind::Conic => "et kjeglesnitt",
+            // --- locus ---
+            ObjectKind::Locus => "et geometrisk sted",
         })
     }
 }
@@ -321,6 +326,13 @@ pub enum Definition {
     // --- inline ---
     /// En kommando med argumenter skrevet rett inn, `Linje((0, 2), (1, 2))`.
     Inline(crate::InlineDef),
+    // --- locus ---
+    /// Banen til `point` mens `driver` (et punkt på et objekt eller en glider) går gjennom alle
+    /// verdiene sine.
+    Locus {
+        point: ObjectId,
+        driver: ObjectId,
+    },
 }
 
 impl Definition {
@@ -366,6 +378,8 @@ impl Definition {
             Conic(def) => def.object_parents(),
             // --- inline --- henvisningene står som navn i argumentene.
             Inline(_) => Vec::new(),
+            // --- locus ---
+            Locus { point, driver } => vec![*point, *driver],
         }
     }
 

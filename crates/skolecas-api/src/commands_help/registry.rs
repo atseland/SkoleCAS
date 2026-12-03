@@ -96,6 +96,10 @@ const ELLIPSE: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "k = Ellipse(F, G, 5)"];
 const HYPERBOLA: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "h = Hyperbel(F, G, 2)"];
 const POLE: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "k = Ellipse(F, G, 5)", "P = (8, 2)"];
 // --- /conic ---
+// --- locus ---
+const LOCUS_CIRCLE: &[&str] =
+    &["O = (0, 0)", "c = Sirkel(O, 2)", "A = PunktPå(c, 1)", "B = (4, 0)", "M = Midtpunkt(A, B)"];
+// --- /locus ---
 
 pub(super) static ENTRIES: &[Entry] = &[
     // ---- Algebra ------------------------------------------------------------------------------
@@ -2015,6 +2019,22 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[measure(SOLID, "Overflate(terning)")],
     ),
+    // --- locus ---
+    command(
+        Category::Geometry,
+        &["GeometriskSted", "Locus"],
+        &[f(A, &["Avhengig punkt", "Punkt på objekt eller glider"])],
+        [
+            "Banen til et avhengig punkt mens et punkt på et objekt går langs objektet, eller en glider går mellom grensene.",
+            "Bana til eit avhengig punkt medan eit punkt på eit objekt går langs objektet, eller ein glidar går mellom grensene.",
+            "The path of a dependent point while a point on an object moves along it, or a slider moves between its bounds.",
+        ],
+        &[
+            with(LOCUS_CIRCLE, "GeometriskSted(M, A)"),
+            with(&["a = 1", "P = (a, a^2)"], "GeometriskSted(P, a)"),
+        ],
+    ),
+    // --- /locus ---
     // ---- Tekst --------------------------------------------------------------------------------
     command(
         Category::Text,

@@ -142,6 +142,8 @@ pub(crate) fn tool_named(id: &str) -> Option<Tool> {
         "hyperbola" => Tool::Hyperbola,
         "parabola" => Tool::Parabola,
         "conic5" => Tool::ConicFivePoints,
+        // --- locus ---
+        "locus" => Tool::Locus,
         _ => return None,
     })
 }

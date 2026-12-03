@@ -3,6 +3,9 @@
 
 // --- conic ---
 mod conic;
+// --- dynamics ---
+mod dynamics;
+// --- /dynamics ---
 // --- lists ---
 mod lists;
 // --- /lists ---
@@ -83,6 +86,8 @@ fn noun(kind: Kind, slider: bool, lang: Lang) -> &'static str {
         Kind::Surface => t("Flaten", "Flata", "Surface"),
         // --- conic ---
         Kind::Conic => t("Kjeglesnittet", "Kjeglesnittet", "Conic"),
+        // --- locus ---
+        Kind::Locus => t("Det geometriske stedet", "Den geometriske staden", "Locus"),
     }
 }
 
@@ -304,6 +309,8 @@ fn describe(c: &Construction, o: &GeoObject, range: Option<(f64, f64)>, lang: La
         }
         // --- conic ---
         GeoValue::Conic(shape) => conic::describe(c, o, shape, lang),
+        // --- locus ---
+        GeoValue::Locus(lines) => dynamics::locus(c, o, &head, lines, lang),
         GeoValue::Space(value) => match value {
             SpaceValue::Point(p) => format!("{head} {at} {}", point3(*p, lang)),
             SpaceValue::Sphere(s) => format!(
@@ -334,6 +341,10 @@ fn anchor(c: &Construction, o: &GeoObject, vp: (f64, f64, f64, f64)) -> Point2 {
         GeoValue::Circle { center, radius } => Point2::new(center.x + radius, center.y),
         // --- conic ---
         GeoValue::Conic(conic) => conic.point_at(0.0).unwrap_or(middle),
+        // --- locus ---
+        GeoValue::Locus(lines) => {
+            lines.first().and_then(|l| l.get(l.len() / 2)).copied().unwrap_or(middle)
+        }
         GeoValue::Polygon(p) if p.len() > 1 => between(p[0], p[1]),
         GeoValue::Angle(a) => a.arc.map_or(middle, |arc| arc.vertex),
         GeoValue::Function => (0..=8)

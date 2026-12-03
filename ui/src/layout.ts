@@ -55,6 +55,8 @@ export const PRESETS: Record<AppId, Preset> = {
       },
       { title: "group.shapes", tools: ["polygon", "regularPolygon"] },
       { title: "group.circles", tools: ["circle", "circleRadius", "circle3"] },
+      // --- locus ---
+      { title: "group.locus", tools: ["locus"] },
       // --- conic ---
       { title: "group.conics", tools: ["ellipse", "hyperbola", "parabola", "conic5"] },
       { title: "group.measure", tools: ["angle", "distance", "area", "slope"] },

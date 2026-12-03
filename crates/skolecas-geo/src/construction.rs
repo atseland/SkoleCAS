@@ -102,6 +102,9 @@ pub(crate) struct State {
     // --- /probability ---
     /// Utsatte symbolske utregninger; ikke en del av innholdet.
     pub(crate) deferred: Deferral,
+    // --- locus ---
+    /// Hva hvert geometrisk sted sist ble regnet ut av; ikke en del av innholdet.
+    pub(crate) loci: BTreeMap<ObjectId, Arc<crate::locus::Memo>>,
 }
 
 impl PartialEq for State {
@@ -189,6 +192,12 @@ impl State {
 
     pub(crate) fn refresh(&mut self, id: ObjectId) {
         let Some(object) = self.objects.get(&id).cloned() else { return };
+        // --- locus --- samples med egne regler for bildebudsjettet.
+        if let Definition::Locus { point, driver } = object.definition {
+            drop(object);
+            crate::locus::refresh(self, id, point, driver);
+            return;
+        }
         // Objektet skrives bare når noe er nytt, så uendrede objekter forblir delt.
         let derived = defer::derive(self, &object);
         drop(object);
@@ -919,6 +928,7 @@ impl Construction {
                 if let Some(o) = state.objects.remove(id) {
                     Arc::make_mut(&mut state.names).remove(&o.name);
                     state.deferred.pending.remove(id);
+                    state.loci.remove(id);
                 }
             }
             Ok(doomed)

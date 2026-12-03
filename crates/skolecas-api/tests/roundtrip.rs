@@ -11,7 +11,7 @@ use skolecas_api::{CasMode, Host, InputResult, Session, ToolClick, ToolStatus};
 use skolecas_geo::{Definition as D, GeoValue, Tool};
 
 /// Antall varianter av [`D`]; [`variant`] må utvides sammen med den.
-const VARIANTS: usize = 38;
+const VARIANTS: usize = 39;
 
 /// Uttømmende uten jokertegn, så en ny variant ikke kan glemmes her.
 fn variant(d: &D) -> &'static str {
@@ -56,6 +56,8 @@ fn variant(d: &D) -> &'static str {
         D::Conic(_) => "Conic",
         // --- inline --- se [`written`].
         D::Inline(_) => "Inline",
+        // --- dynamics --- se [`dynamics`].
+        D::Locus { .. } => "Locus",
     }
 }
 
@@ -119,11 +121,13 @@ fn tool_id(tool: Tool) -> Option<&'static str> {
         Tool::Hyperbola => "hyperbola",
         Tool::Parabola => "parabola",
         Tool::ConicFivePoints => "conic5",
+        // --- dynamics ---
+        Tool::Locus => "locus",
     })
 }
 
 /// Alle verktøyene; listen følger [`tool_id`].
-const TOOLS: [Tool; 33] = [
+const TOOLS: [Tool; 34] = [
     Tool::Move,
     Tool::Point,
     Tool::PointOnObject,
@@ -158,6 +162,8 @@ const TOOLS: [Tool; 33] = [
     Tool::Hyperbola,
     Tool::Parabola,
     Tool::ConicFivePoints,
+    // --- dynamics ---
+    Tool::Locus,
 ];
 
 thread_local! {
@@ -266,7 +272,35 @@ fn everything() -> Session {
     written(&mut s);
     // --- lists ---
     lists(&mut s);
+    // --- dynamics ---
+    dynamics(&mut s);
     s
+}
+
+// --- dynamics ---
+/// Geometriske steder, langt unna de andre figurene.
+fn dynamics(s: &mut Session) {
+    for text in [
+        "O_4 = (0, 900)",
+        "c_4 = Sirkel(O_4, 2)",
+        "A_4 = PunktPå(c_4, 1)",
+        "B_4 = (4, 900)",
+        "M_4 = Midtpunkt(A_4, B_4)",
+        "s_4 = GeometriskSted(M_4, A_4)",
+        "P_4 = (w_1, w_1^2 + 900)",
+        "t_4 = GeometriskSted(P_4, w_1)",
+    ] {
+        input(s, text);
+    }
+    tool(
+        s,
+        "locus",
+        &[
+            (2.0 + 1.0f64.cos(), 900.0 + 1.0f64.sin()),
+            (2.0 * 1.0f64.cos(), 900.0 + 2.0 * 1.0f64.sin()),
+        ],
+        None,
+    );
 }
 
 // --- lists ---

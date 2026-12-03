@@ -230,6 +230,13 @@ impl<'a> Painter<'a> {
                 self.push(FILL, layer, DrawItem::Polygon { points, style, object: id });
                 anchor = anchor.map(|_| at(start + sweep / 2.0, radius * 1.5));
             }
+            // --- locus ---
+            Shape::Path { lines } => {
+                for line in lines {
+                    let points = line.iter().map(|p| xy(*p)).collect();
+                    self.polyline(CURVE, layer, points, style.clone(), id);
+                }
+            }
             // --- conic ---
             Shape::Conic { conic } => {
                 if let ConicShape::Point(p) = conic.shape {

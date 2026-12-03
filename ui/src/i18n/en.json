@@ -674,5 +674,8 @@
   "space.asVector": "Turn into a vector",
   "space.asPoint": "Turn into a point",
   "lists.true": "true",
-  "lists.false": "false"
+  "lists.false": "false",
+  "group.locus": "Locus",
+  "tool.locus": "Locus",
+  "hint.locus": "Click the point that traces the locus, then the point on an object that moves."
 }

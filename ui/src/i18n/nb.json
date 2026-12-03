@@ -674,5 +674,8 @@
   "space.asVector": "Gjør om til vektor",
   "space.asPoint": "Gjør om til punkt",
   "lists.true": "sann",
-  "lists.false": "usann"
+  "lists.false": "usann",
+  "group.locus": "Sted",
+  "tool.locus": "Geometrisk sted",
+  "hint.locus": "Klikk punktet som skal tegne stedet, deretter punktet på et objekt som flyttes."
 }
