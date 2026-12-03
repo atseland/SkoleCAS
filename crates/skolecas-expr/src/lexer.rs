@@ -1,0 +1,537 @@
+//! Leksikalsk analyse, inkludert oppdeling av ord til implisitt multiplikasjon.
+
+use std::collections::BTreeSet;
+
+use crate::builtins::{self, Keyword};
+use crate::{Constant, Number, ParseError, Span};
+
+/// Navn som allerede er definert, og som derfor leses som hele ord.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ParseContext {
+    functions: BTreeSet<String>,
+    variables: BTreeSet<String>,
+}
+
+impl ParseContext {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Registrer en funksjon: `navn(` blir et kall.
+    pub fn define_function(&mut self, name: impl Into<String>) {
+        let name = name.into();
+        self.variables.remove(&name);
+        self.functions.insert(name);
+    }
+
+    /// Registrer et objekt eller en variabel: `navn(` blir multiplikasjon.
+    pub fn define_variable(&mut self, name: impl Into<String>) {
+        let name = name.into();
+        self.functions.remove(&name);
+        self.variables.insert(name);
+    }
+
+    pub fn is_function(&self, name: &str) -> bool {
+        self.functions.contains(name)
+    }
+
+    pub fn is_variable(&self, name: &str) -> bool {
+        self.variables.contains(name)
+    }
+
+    fn names(&self) -> impl Iterator<Item = &String> {
+        self.functions.iter().chain(&self.variables)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NameKind {
+    /// Innebygd funksjon.
+    Builtin,
+    /// `navn(` er et funksjonskall.
+    Callable,
+    /// `navn(` er multiplikasjon.
+    Value,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Tok {
+    Num(Number),
+    Name {
+        name: String,
+        kind: NameKind,
+    },
+    /// `log_b`.
+    LogBase(String),
+    Const(Constant),
+    Str(String),
+    Plus,
+    Minus,
+    Star,
+    Slash,
+    Caret,
+    Bang,
+    Percent,
+    Degree,
+    /// Hevet skrift, f.eks. `²` eller `⁻¹`.
+    Super {
+        digits: String,
+        negative: bool,
+    },
+    Sqrt,
+    Cbrt,
+    Pipe,
+    LParen,
+    RParen,
+    LBrack,
+    RBrack,
+    LBrace,
+    RBrace,
+    LAngle,
+    RAngle,
+    Comma,
+    Eq,
+    EqEq,
+    Walrus,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    Ne,
+    And,
+    Or,
+    Not,
+    Eof,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Token {
+    pub tok: Tok,
+    pub span: Span,
+}
+
+/// Et ord med eventuell indeks og apostrofer.
+pub(crate) struct Word {
+    pub base: String,
+    pub sub: Option<String>,
+    pub primes: usize,
+    pub end: usize,
+}
+
+impl Word {
+    /// Kanonisk skrivemåte: `base_indeks''`.
+    pub fn full(&self) -> String {
+        join_name(&self.base, self.sub.as_deref(), self.primes)
+    }
+}
+
+fn join_name(base: &str, sub: Option<&str>, primes: usize) -> String {
+    let mut s = base.to_owned();
+    if let Some(sub) = sub {
+        s.push('_');
+        s.push_str(sub);
+    }
+    s.extend(std::iter::repeat_n('\'', primes));
+    s
+}
+
+fn is_prime(c: char) -> bool {
+    matches!(c, '\'' | '’' | '′')
+}
+
+fn is_word_letter(c: char) -> bool {
+    c.is_alphabetic() && c != 'π' && !builtins::is_greek(c) && superscript(c).is_none()
+}
+
+fn superscript(c: char) -> Option<char> {
+    Some(match c {
+        '⁰' => '0',
+        '¹' => '1',
+        '²' => '2',
+        '³' => '3',
+        '⁴' => '4',
+        '⁵' => '5',
+        '⁶' => '6',
+        '⁷' => '7',
+        '⁸' => '8',
+        '⁹' => '9',
+        '⁻' => '-',
+        'ⁿ' => 'n',
+        _ => return None,
+    })
+}
+
+fn char_at(src: &str, pos: usize) -> Option<char> {
+    src.get(pos..).and_then(|s| s.chars().next())
+}
+
+fn take_while(src: &str, mut pos: usize, f: impl Fn(char) -> bool) -> usize {
+    while let Some(c) = char_at(src, pos) {
+        if !f(c) {
+            break;
+        }
+        pos += c.len_utf8();
+    }
+    pos
+}
+
+/// Les et ord som starter på `start` (som må være en bokstav).
+pub(crate) fn scan_word(src: &str, start: usize) -> Result<Word, ParseError> {
+    let first = char_at(src, start).expect("ordet starter inne i teksten");
+    let mut pos = start + first.len_utf8();
+    if builtins::is_greek(first) {
+        pos = take_while(src, pos, |c| c.is_ascii_digit());
+    } else {
+        pos = take_while(src, pos, |c| is_word_letter(c) || c.is_ascii_digit());
+    }
+    let base = src[start..pos].to_owned();
+    let mut sub = None;
+    let mut primes = 0;
+    loop {
+        match char_at(src, pos) {
+            Some(c) if is_prime(c) => {
+                primes += 1;
+                pos += c.len_utf8();
+            }
+            Some('_') if sub.is_none() => {
+                let (text, end) = scan_subscript(src, pos)?;
+                sub = Some(text);
+                pos = end;
+            }
+            _ => break,
+        }
+    }
+    Ok(Word { base, sub, primes, end: pos })
+}
+
+fn scan_subscript(src: &str, underscore: usize) -> Result<(String, usize), ParseError> {
+    let start = underscore + 1;
+    let error = || {
+        ParseError::new(
+            "Indeksen etter «_» mangler eller er ugyldig.",
+            Span::new(underscore, start),
+        )
+    };
+    match char_at(src, start) {
+        Some('{') => {
+            let inner = start + 1;
+            let end = take_while(src, inner, char::is_alphanumeric);
+            if end == inner || char_at(src, end) != Some('}') {
+                return Err(error());
+            }
+            Ok((src[inner..end].to_owned(), end + 1))
+        }
+        Some(c) if c.is_ascii_digit() => {
+            let end = take_while(src, start, |c| c.is_ascii_digit());
+            Ok((src[start..end].to_owned(), end))
+        }
+        Some(c) if c.is_alphabetic() => {
+            let end = take_while(src, start, char::is_alphanumeric);
+            Ok((src[start..end].to_owned(), end))
+        }
+        _ => Err(error()),
+    }
+}
+
+/// Klassifiser en enkelt bokstav, ev. med siffer og indeks.
+fn letter_kind(full: &str, primes: usize) -> NameKind {
+    let first = full.chars().next().unwrap_or('x');
+    if primes > 0 || !(builtins::is_greek(first) || builtins::FACTOR_LETTERS.contains(first)) {
+        NameKind::Callable
+    } else {
+        NameKind::Value
+    }
+}
+
+fn is_single_letter(base: &str) -> bool {
+    let mut chars = base.chars();
+    chars.next().is_some() && chars.all(|c| c.is_ascii_digit())
+}
+
+fn is_command_name(base: &str) -> bool {
+    base.chars().count() >= 3
+        && base.starts_with(char::is_uppercase)
+        && base.chars().any(char::is_lowercase)
+}
+
+struct Lexer<'a> {
+    src: &'a str,
+    ctx: &'a ParseContext,
+    out: Vec<Token>,
+}
+
+impl Lexer<'_> {
+    fn push(&mut self, tok: Tok, start: usize, end: usize) {
+        self.out.push(Token { tok, span: Span::new(start, end) });
+    }
+
+    fn name(&mut self, name: String, kind: NameKind, start: usize, end: usize) {
+        self.push(Tok::Name { name, kind }, start, end);
+    }
+
+    /// Prøv å lese ordet som ett navn med fast eller kjent betydning.
+    fn whole_word(&self, w: &Word) -> Option<Tok> {
+        let full = w.full();
+        let named = |kind| Some(Tok::Name { name: full.clone(), kind });
+        if self.ctx.is_function(&full) {
+            return named(NameKind::Callable);
+        }
+        if self.ctx.is_variable(&full) {
+            return named(NameKind::Value);
+        }
+        if w.sub.is_none() && w.primes == 0 {
+            if let Some(f) = builtins::canonical(&w.base) {
+                return Some(Tok::Name { name: f.to_owned(), kind: NameKind::Builtin });
+            }
+            if let Some(c) = builtins::constant(&w.base) {
+                return Some(Tok::Const(c));
+            }
+            if let Some(k) = builtins::keyword(&w.base) {
+                return Some(match k {
+                    Keyword::And => Tok::And,
+                    Keyword::Or => Tok::Or,
+                    Keyword::Not => Tok::Not,
+                });
+            }
+        }
+        if w.base == "log"
+            && w.primes == 0
+            && let Some(sub) = &w.sub
+        {
+            return Some(Tok::LogBase(sub.clone()));
+        }
+        if let Some(g) = builtins::greek_by_name(&w.base) {
+            let name = join_name(&g.to_string(), w.sub.as_deref(), w.primes);
+            let kind = letter_kind(&name, w.primes);
+            return Some(Tok::Name { name, kind });
+        }
+        if is_command_name(&w.base) {
+            return named(NameKind::Callable);
+        }
+        if is_single_letter(&w.base) {
+            return named(letter_kind(&full, w.primes));
+        }
+        None
+    }
+
+    fn word(&mut self, start: usize) -> Result<usize, ParseError> {
+        let w = scan_word(self.src, start)?;
+        match self.whole_word(&w) {
+            Some(tok) => self.push(tok, start, w.end),
+            None => self.split_word(&w, start),
+        }
+        Ok(w.end)
+    }
+
+    /// Del et ukjent ord: lengste kjente navn først, ellers én bokstav (med siffer).
+    fn split_word(&mut self, w: &Word, start: usize) {
+        let base = w.base.as_str();
+        let mut pos = 0;
+        while pos < base.len() {
+            let rest = &base[pos..];
+            let c = rest.chars().next().expect("ikke tom rest");
+            if c.is_ascii_digit() {
+                // Siffer etter et funksjonsnavn: `sin2`.
+                let len = take_while(rest, 0, |c| c.is_ascii_digit());
+                let tok = Tok::Num(integer(&rest[..len]));
+                self.push(tok, start + pos, start + pos + len);
+                pos += len;
+                continue;
+            }
+            let known = self
+                .ctx
+                .names()
+                .map(String::as_str)
+                .chain(builtins::EMBEDDED.iter().copied())
+                .filter(|n| rest.starts_with(n))
+                .max_by_key(|n| n.len());
+            let len = match known {
+                Some(n) => n.len(),
+                None => take_while(rest, c.len_utf8(), |c| c.is_ascii_digit()),
+            };
+            let last = pos + len == base.len();
+            let piece = Word {
+                base: rest[..len].to_owned(),
+                sub: if last { w.sub.clone() } else { None },
+                primes: if last { w.primes } else { 0 },
+                end: 0,
+            };
+            let end = if last { w.end } else { start + pos + len };
+            match self.whole_word(&piece) {
+                Some(tok) => self.push(tok, start + pos, end),
+                // Et kjent navn uten fast betydning her, f.eks. `pi_1`.
+                None => self.name(piece.full(), NameKind::Value, start + pos, end),
+            }
+            pos += len;
+        }
+    }
+
+    fn number(&mut self, start: usize) -> Result<usize, ParseError> {
+        let digit = |c: char| c.is_ascii_digit();
+        let int_end = take_while(self.src, start, digit);
+        if char_at(self.src, int_end) != Some('.') {
+            let tok = Tok::Num(integer(&self.src[start..int_end]));
+            self.push(tok, start, int_end);
+            return Ok(int_end);
+        }
+        let end = take_while(self.src, int_end + 1, digit);
+        if end == int_end + 1 {
+            return Err(ParseError::new(
+                "Det må stå siffer etter desimalpunktet.",
+                Span::new(start, end),
+            ));
+        }
+        if char_at(self.src, end) == Some('.') {
+            return Err(ParseError::new(
+                "Tallet har mer enn ett desimalpunkt.",
+                Span::new(start, end + 1),
+            ));
+        }
+        let text = &self.src[start..end];
+        let value: f64 = text.parse().unwrap_or(f64::INFINITY);
+        if !value.is_finite() {
+            return Err(ParseError::new("Desimaltallet er for stort.", Span::new(start, end)));
+        }
+        self.push(Tok::Num(Number::Decimal { value, text: text.to_owned() }), start, end);
+        Ok(end)
+    }
+
+    fn string(&mut self, start: usize) -> Result<usize, ParseError> {
+        let mut text = String::new();
+        let mut chars = self.src[start + 1..].char_indices();
+        while let Some((i, c)) = chars.next() {
+            match c {
+                '"' => {
+                    let end = start + 1 + i + 1;
+                    self.push(Tok::Str(text), start, end);
+                    return Ok(end);
+                }
+                '\\' => match chars.next() {
+                    Some((_, e)) => text.push(e),
+                    None => break,
+                },
+                c => text.push(c),
+            }
+        }
+        Err(ParseError::new(
+            "Teksten mangler et avsluttende «\"».",
+            Span::new(start, self.src.len()),
+        ))
+    }
+
+    fn superscripts(&mut self, start: usize) -> Result<usize, ParseError> {
+        let end = take_while(self.src, start, |c| superscript(c).is_some());
+        let plain: String = self.src[start..end].chars().filter_map(superscript).collect();
+        let (negative, digits) = match plain.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, plain.as_str()),
+        };
+        let valid =
+            digits == "n" || (!digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()));
+        if !valid {
+            return Err(ParseError::new(
+                "Ugyldig eksponent i hevet skrift.",
+                Span::new(start, end),
+            ));
+        }
+        self.push(Tok::Super { digits: digits.to_owned(), negative }, start, end);
+        Ok(end)
+    }
+
+    fn run(mut self) -> Result<Vec<Token>, ParseError> {
+        let mut pos = 0;
+        while let Some(c) = char_at(self.src, pos) {
+            let next = char_at(self.src, pos + c.len_utf8());
+            if c.is_whitespace() {
+                pos += c.len_utf8();
+                continue;
+            }
+            if c.is_ascii_digit() || (c == '.' && next.is_some_and(|n| n.is_ascii_digit())) {
+                pos = self.number(pos)?;
+                continue;
+            }
+            if c == '"' {
+                pos = self.string(pos)?;
+                continue;
+            }
+            if superscript(c).is_some() {
+                pos = self.superscripts(pos)?;
+                continue;
+            }
+            if c.is_alphabetic() && c != 'π' {
+                pos = self.word(pos)?;
+                continue;
+            }
+            // To tegn.
+            let two = match (c, next) {
+                (':', Some('=')) => Some(Tok::Walrus),
+                ('=', Some('=')) => Some(Tok::EqEq),
+                ('<', Some('=')) => Some(Tok::Le),
+                ('>', Some('=')) => Some(Tok::Ge),
+                ('!', Some('=')) => Some(Tok::Ne),
+                ('*', Some('*')) => Some(Tok::Caret),
+                ('&', Some('&')) => Some(Tok::And),
+                _ => None,
+            };
+            if let Some(tok) = two {
+                self.push(tok, pos, pos + 2);
+                pos += 2;
+                continue;
+            }
+            let end = pos + c.len_utf8();
+            let tok = match c {
+                'π' => Tok::Const(Constant::Pi),
+                '∞' => Tok::Const(Constant::Infinity),
+                '+' => Tok::Plus,
+                '-' | '−' | '–' => Tok::Minus,
+                '*' | '·' | '×' | '⋅' | '∙' => Tok::Star,
+                '/' | '÷' | '∕' => Tok::Slash,
+                '^' => Tok::Caret,
+                '!' => Tok::Bang,
+                '%' => Tok::Percent,
+                '°' => Tok::Degree,
+                '√' => Tok::Sqrt,
+                '∛' => Tok::Cbrt,
+                '|' => Tok::Pipe,
+                '(' => Tok::LParen,
+                ')' => Tok::RParen,
+                '[' => Tok::LBrack,
+                ']' => Tok::RBrack,
+                '{' => Tok::LBrace,
+                '}' => Tok::RBrace,
+                '⟨' => Tok::LAngle,
+                '⟩' => Tok::RAngle,
+                ',' => Tok::Comma,
+                '=' => Tok::Eq,
+                '<' => Tok::Lt,
+                '>' => Tok::Gt,
+                '≤' => Tok::Le,
+                '≥' => Tok::Ge,
+                '≠' => Tok::Ne,
+                '∧' => Tok::And,
+                '∨' => Tok::Or,
+                '¬' => Tok::Not,
+                other => {
+                    return Err(ParseError::new(
+                        format!("Ukjent tegn: «{other}»."),
+                        Span::new(pos, end),
+                    ));
+                }
+            };
+            self.push(tok, pos, end);
+            pos = end;
+        }
+        let len = self.src.len();
+        self.push(Tok::Eof, len, len);
+        Ok(self.out)
+    }
+}
+
+pub(crate) fn integer(digits: &str) -> Number {
+    let trimmed = digits.trim_start_matches('0');
+    Number::Integer(if trimmed.is_empty() { "0".to_owned() } else { trimmed.to_owned() })
+}
+
+pub(crate) fn lex(src: &str, ctx: &ParseContext) -> Result<Vec<Token>, ParseError> {
+    Lexer { src, ctx, out: Vec::new() }.run()
+}

@@ -1,0 +1,17 @@
+[package]
+name = "skolecas-geo"
+description = "Geometrikjerne"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+skolecas-expr.workspace = true
+skolecas-cas.workspace = true
+skolecas-num.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
