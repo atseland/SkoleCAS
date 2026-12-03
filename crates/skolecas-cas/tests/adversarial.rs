@@ -299,6 +299,8 @@ const MUST_REFUSE: &[&str] = &[
     "Grense(x sin(x), inf)",
     "Grense(sqrt(x - 1), 0)",
     "Grense(ln(x), -1)",
+    // Bare den ene siden går mot uendelig.
+    "Grense(1/abs(x) - 1/x, 0)",
     "Integral((sqrt(x) x)^4, -2, 0)",
     "Integral(e^(ln(x)), -1, 0)",
     "Tangent(-1, ln(x))",

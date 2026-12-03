@@ -408,7 +408,9 @@ fn numeric_limit(f: &Node, x: &str, at: f64) -> Result<Node> {
     } else {
         match (approach(&fun, at, -1.0), approach(&fun, at, 1.0)) {
             (Approach::Value(a), Approach::Value(b)) => {
-                if a == b || (a - b).abs() <= 1e-4 * a.abs().max(1.0) {
+                let close =
+                    a.is_finite() && b.is_finite() && (a - b).abs() <= 1e-4 * a.abs().max(1.0);
+                if a == b || close {
                     0.5 * a + 0.5 * b
                 } else {
                     return Err(CasError::NoLimit);
