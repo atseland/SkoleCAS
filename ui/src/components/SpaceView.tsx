@@ -323,6 +323,7 @@ export default function SpaceView() {
     pointers.set(event.pointerId, at);
     setSpinning(false);
     if (pointers.size > 1) {
+      if (drag?.type === "point") void release(move, drag.gesture);
       drag = undefined;
       return;
     }
