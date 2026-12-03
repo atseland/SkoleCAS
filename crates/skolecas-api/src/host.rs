@@ -154,22 +154,30 @@ impl Host {
 
     /// Gjenopprett sikkerhetskopien (`accept`) eller forkast den.
     pub fn recover(&mut self, accept: bool) -> Result<(), String> {
-        let Some(document) = self.recovery.take() else { return Ok(()) };
         if accept {
-            let loaded = deep::run(&mut self.session, |session| session.load_document(&document));
-            if let Err(e) = loaded.and_then(|r| r) {
-                self.recovery = Some(document);
-                return Err(e);
-            }
-            self.document_replaced();
-            // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
-            self.session.mark_unsaved();
-            self.autosaved = Some(self.session.revision());
-            self.warn_if_newer();
-            Ok(())
-        } else {
+            self.restore(Session::load_document)
+        } else if self.recovery.take().is_some() {
             self.discard_autosave()
+        } else {
+            Ok(())
         }
+    }
+
+    /// Last sikkerhetskopien inn i økten med `load`. Den regnes ikke som besvart før det har gått
+    /// bra, heller ikke hvis lastingen får panic; ellers ville neste autolagring skrive over den.
+    fn restore(
+        &mut self,
+        load: impl FnOnce(&mut Session, &Document) -> Result<(), String> + Send,
+    ) -> Result<(), String> {
+        let Some(document) = &self.recovery else { return Ok(()) };
+        deep::run(&mut self.session, |session| load(session, document))??;
+        self.recovery = None;
+        self.document_replaced();
+        // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
+        self.session.mark_unsaved();
+        self.autosaved = Some(self.session.revision());
+        self.warn_if_newer();
+        Ok(())
     }
 
     /// Fjern sikkerhetskopien, f.eks. når brukeren lukker uten å lagre. En kopi fra forrige
@@ -286,5 +294,33 @@ impl Host {
     /// Stien i listen over nylig brukte som svarer til teksten.
     pub fn recent_path(&self, path: &str) -> Option<PathBuf> {
         self.recent.files().iter().find(|p| p.to_string_lossy() == path).cloned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::sync::Mutex;
+
+    use super::*;
+    use crate::rpc::{self, ENGINE_PANIC};
+
+    // Lastingen går på en egen tråd; en panic der skal nå vernet, og kopien skal bli liggende.
+    #[test]
+    fn a_panic_while_restoring_keeps_the_backup() {
+        let dir = std::env::temp_dir().join(format!("skolecas-restore-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let mut first = Host::new(Some(dir.clone()));
+        first.session.eval_input("a = 1");
+        first.autosave().unwrap();
+        let host = Mutex::new(Host::new(Some(dir.clone())));
+        let result = rpc::guarded(&host, |h| h.restore(|_, _| panic!("testpanikk")));
+        assert_eq!(result.unwrap_err(), ENGINE_PANIC);
+        assert!(!host.is_poisoned());
+        let mut host = rpc::lock(&host);
+        assert!(host.recoverable().is_some(), "sikkerhetskopien regnes ikke som besvart");
+        host.recover(true).unwrap();
+        assert_eq!(host.session.objects().len(), 1);
+        let _ = fs::remove_dir_all(dir);
     }
 }
