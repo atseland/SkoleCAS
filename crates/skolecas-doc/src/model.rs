@@ -63,6 +63,10 @@ pub struct Document {
     pub cas_rows: Vec<CasRow>,
     /// Rå inntasting per celle, med A1-adresser som nøkler.
     pub spreadsheet: BTreeMap<String, String>,
+    // --- sheet ---
+    /// Formatering og kolonnebredder i regnearket, på regnearkets eget format.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spreadsheet_layout: Option<Value>,
     pub views: Views,
     pub layout: Layout,
     pub settings: Settings,

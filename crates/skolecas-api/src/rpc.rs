@@ -14,10 +14,23 @@ use crate::{CasMode, Host, ObjectPatch, ToolClick, Viewport};
 pub trait FileChooser {
     fn open_path(&self) -> Option<PathBuf>;
     fn save_path(&self, suggested: &str) -> Option<PathBuf>;
+    // --- sheet ---
+    fn open_csv_path(&self) -> Option<PathBuf> {
+        self.open_path()
+    }
+    fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
+        self.save_path(suggested)
+    }
 }
 
 /// Kommandoene som kan vise en filvelger og derfor må kjøres med [`call_file`].
-pub const FILE_COMMANDS: [&str; 2] = ["save", "open"];
+pub const FILE_COMMANDS: [&str; 4] = [
+    "save",
+    "open",
+    // --- sheet ---
+    "sheet_import_csv",
+    "sheet_export_csv",
+];
 
 pub fn lock(host: &Mutex<Host>) -> MutexGuard<'_, Host> {
     host.lock().unwrap_or_else(PoisonError::into_inner)
@@ -224,6 +237,10 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         // --- probability ---
         c if c.starts_with("probability_") => crate::probability::rpc(&mut host.session, c, args),
         // --- /probability ---
+        // --- sheet ---
+        c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
+        c if c.starts_with("stats_") => crate::stats::call(host, c, args),
+        c if c.starts_with("table_") => crate::table::call(host, c, args),
         other => Err(format!("ukjent kommando «{other}»")),
     }
 }
@@ -298,6 +315,8 @@ pub fn call_file(
             lock(host).open(path)?;
             done(true)
         }
+        // --- sheet ---
+        c if c.starts_with("sheet_") => crate::sheet::call_file(host, c, args, chooser),
         other => Err(format!("ukjent filkommando «{other}»")),
     }
 }

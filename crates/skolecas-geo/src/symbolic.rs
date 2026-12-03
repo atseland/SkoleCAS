@@ -581,7 +581,14 @@ pub(crate) struct StateLookup<'a>(pub &'a State);
 
 impl Lookup for StateLookup<'_> {
     fn binding(&self, name: &str) -> Option<Binding> {
-        let object = self.0.by_name(name).ok()?;
+        let Ok(object) = self.0.by_name(name) else {
+            // En celle i regnearket står for tallet i den.
+            if !crate::sheet::refers_to_cell(self.0, name) {
+                return None;
+            }
+            let value = crate::sheet::cell_value(self.0, name).and_then(|v| number(v).ok());
+            return Some(value.map_or(Binding::Unusable, Binding::Value));
+        };
         let derived = object.derived.is_some();
         Some(match (object.kind, object.effective_expr()) {
             (ObjectKind::Function, Some(Expr::Assign { params: Some(p), value, .. }))
@@ -663,6 +670,7 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
                 out.parents.insert(o.id);
             }
             None if expression::COORDINATES.contains(&name.as_str()) => {}
+            None if crate::sheet::cell_name(name).is_some() => {}
             None if primed(name).is_some() => {
                 out.unknown.get_or_insert(GeoError::UnknownName(name.clone()));
             }

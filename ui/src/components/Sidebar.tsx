@@ -13,9 +13,6 @@ export default function Sidebar() {
           <button
             type="button"
             aria-pressed={panels().includes(panel)}
-            // Regnearket kommer senere.
-            disabled={panel === "sheet"}
-            title={panel === "sheet" ? t("panel.later") : undefined}
             onClick={() => togglePanel(panel)}
           >
             <Icon name={panel} />

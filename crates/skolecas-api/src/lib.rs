@@ -25,6 +25,10 @@ mod object;
 pub mod rpc;
 mod seams;
 mod session;
+// --- sheet ---
+mod sheet;
+mod stats;
+mod table;
 
 pub use cas_engine::SymbolicCas;
 pub use dto::{
@@ -37,3 +41,7 @@ pub use seams::{Cas, Definition, Definitions, Engines, NoCas};
 pub use session::Session;
 // --- calc ---
 pub use dto::{CalcDto, CalcResult};
+// --- sheet ---
+pub use sheet::{CellDto, SheetReply, SheetView};
+pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
+pub use table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};

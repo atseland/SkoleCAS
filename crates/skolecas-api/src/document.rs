@@ -133,6 +133,8 @@ pub(crate) fn write(
                 .map(|o| CasOutput { text: o.text.clone(), latex: Some(o.latex.clone()) }),
         })
         .collect();
+    // --- sheet ---
+    crate::sheet::write(c, document)?;
     // --- probability ---
     document.probability =
         c.panel_state(crate::probability::PANEL).and_then(|s| serde_json::from_str(s).ok());
@@ -192,5 +194,7 @@ pub(crate) fn read(document: &Document) -> Result<Construction, String> {
         c.clear_history();
     }
     // --- /probability ---
+    // --- sheet ---
+    crate::sheet::read(document, &mut c)?;
     Ok(c)
 }

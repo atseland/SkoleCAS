@@ -144,8 +144,12 @@ impl Construction {
         if own.is_some_and(|n| names.contains(n) || called.contains(n)) {
             return Err(GeoError::Cycle);
         }
-        let missing: Vec<String> =
-            names.into_iter().filter(|n| self.find(n).is_none() && is_valid_name(n)).collect();
+        let missing: Vec<String> = names
+            .into_iter()
+            .filter(|n| self.find(n).is_none() && is_valid_name(n))
+            // Cellereferanser leser fra regnearket og blir aldri glidere.
+            .filter(|n| crate::sheet::cell_name(n).is_none())
+            .collect();
         missing
             .into_iter()
             .map(|name| {
