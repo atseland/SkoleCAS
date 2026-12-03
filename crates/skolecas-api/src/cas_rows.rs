@@ -118,7 +118,8 @@ pub(crate) fn parse_row(
 fn defines<'a>(text: &str, mode: CasMode, expr: &'a Expr) -> Option<(&'a str, bool)> {
     let Expr::Assign { name, params, .. } = expr else { return None };
     let explicit = params.is_some() || text.contains(":=");
-    (explicit && cas_engine::command_of(mode).is_none()).then_some((name.as_str(), params.is_some()))
+    (explicit && cas_engine::command_of(mode).is_none())
+        .then_some((name.as_str(), params.is_some()))
 }
 
 /// Navnene radene før rad `row` (fra 1) definerer.
@@ -149,9 +150,7 @@ fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
     match expr {
         Expr::Number(_) | Expr::Symbol(_) | Expr::Constant(_) | Expr::Text(_) => expr.clone(),
         Expr::Unary { op, expr } => Expr::Unary { op: *op, expr: boxed(expr) },
-        Expr::Binary { op, lhs, rhs } => {
-            Expr::Binary { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) }
-        }
+        Expr::Binary { op, lhs, rhs } => Expr::Binary { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) },
         Expr::Equation { lhs, rhs } => Expr::Equation { lhs: boxed(lhs), rhs: boxed(rhs) },
         Expr::Relation { op, lhs, rhs } => {
             Expr::Relation { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) }
@@ -326,6 +325,22 @@ fn run(
     }
 }
 
+/// La senere rader se det raden definerer. En rad uten svar skygger for navnet.
+fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcome {
+    definitions.remove(name);
+    let Some(Expr::Assign { params, value, .. }) = &outcome.result else { return outcome };
+    let mut free = value.free_symbols();
+    for p in params.iter().flatten() {
+        free.remove(p);
+    }
+    if free.contains(name) {
+        return Outcome::failed(error("circular", Some(name)));
+    }
+    let definition = Definition { params: params.clone(), value: (**value).clone() };
+    definitions.insert(name.to_owned(), definition);
+    outcome
+}
+
 /// Alle radene regnet ut i rekkefølge mot dokumentet slik det er nå, med resultatet hver rad gir
 /// videre.
 fn compute(rows: &[Row], c: &Construction, cas: &dyn Cas) -> (Vec<CasRowDto>, Vec<Option<Expr>>) {
@@ -335,17 +350,20 @@ fn compute(rows: &[Row], c: &Construction, cas: &dyn Cas) -> (Vec<CasRowDto>, Ve
     let mut locals = Locals::new();
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
-        let (latex, mut outcome) = match parse_row(&saved.input, row, c, &locals) {
+        let (latex, outcome) = match parse_row(&saved.input, row, c, &locals) {
             Ok((expr, refs)) => {
                 let latex = input_latex(&saved.input, &expr, &refs);
                 let outcome = match substitute(&expr, &results) {
                     Some(full) => run(saved.mode, full, c, cas, &definitions),
                     None => Outcome::failed(error("unknownRow", None)),
                 };
-                if let Some((name, function)) = defines(&saved.input, saved.mode, &expr) {
-                    locals.insert(name.to_owned(), function);
-                    definitions.remove(name);
-                }
+                let outcome = match defines(&saved.input, saved.mode, &expr) {
+                    Some((name, function)) => {
+                        locals.insert(name.to_owned(), function);
+                        define(name, outcome, &mut definitions)
+                    }
+                    None => outcome,
+                };
                 (latex, outcome)
             }
             Err(e) => (
@@ -353,23 +371,6 @@ fn compute(rows: &[Row], c: &Construction, cas: &dyn Cas) -> (Vec<CasRowDto>, Ve
                 Outcome::failed(ErrorDto { code: e.code, name: e.name, message: e.message }),
             ),
         };
-        if let Some(Expr::Assign { name, params, value }) = &outcome.result
-            && locals.contains_key(name)
-            && saved.input.contains(name.as_str())
-            && cas_engine::command_of(saved.mode).is_none()
-            && (params.is_some() || saved.input.contains(":="))
-        {
-            let mut free = value.free_symbols();
-            for p in params.iter().flatten() {
-                free.remove(p);
-            }
-            if free.contains(name) {
-                outcome = Outcome::failed(error("circular", Some(name)));
-            } else {
-                let definition = Definition { params: params.clone(), value: (**value).clone() };
-                definitions.insert(name.clone(), definition);
-            }
-        }
         results.push(outcome.result);
         out.push(CasRowDto {
             row,
@@ -443,6 +444,7 @@ pub(crate) fn renumber(rows: &mut [Row], removed: usize) {
 // ---- Visning i grafikken ---------------------------------------------------------------------
 
 /// En definisjon fra en tidligere rad, satt inn i raden som vises.
+#[derive(Clone)]
 struct Source {
     name: String,
     params: Option<Vec<String>>,
@@ -487,17 +489,11 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
         let definition = defines(&saved.input, saved.mode, &expr).map(|(n, f)| (n.to_owned(), f));
         let full = substitute(&expr, &built).map(|full| match full {
             Expr::Assign { name, params, value } => {
-                let own: Vec<&Source> = sources
+                // Parametrene skygger for definisjoner med samme navn.
+                let own: Vec<Source> = sources
                     .iter()
                     .filter(|s| params.iter().flatten().all(|p| *p != s.name))
-                    .collect();
-                let own: Vec<Source> = own
-                    .into_iter()
-                    .map(|s| Source {
-                        name: s.name.clone(),
-                        params: s.params.clone(),
-                        value: s.value.clone(),
-                    })
+                    .cloned()
                     .collect();
                 let value = inline(&value, &own);
                 match cas_engine::command_of(saved.mode) {
@@ -508,9 +504,8 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
             other => cas_engine::with_command(saved.mode, &inline(&other, &sources)),
         });
         if current {
-            return full.ok_or_else(|| {
-                GeoError::Symbolic("Raden viser til en rad uten svar.".to_owned())
-            });
+            return full
+                .ok_or_else(|| GeoError::Symbolic("Raden viser til en rad uten svar.".to_owned()));
         }
         if let Some((name, function)) = definition {
             locals.insert(name.clone(), function);
@@ -530,11 +525,7 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
 /// Fjern objektet en rad viste. Bygger andre objekter på det, blir det stående skjult.
 pub(crate) fn withdraw(c: &mut Construction, name: &str) -> Result<(), GeoError> {
     let Some(id) = c.find(name) else { return Ok(()) };
-    if c.deletion_set(&[id]).len() == 1 {
-        c.delete(id).map(drop)
-    } else {
-        c.set_visible(id, false)
-    }
+    if c.deletion_set(&[id]).len() == 1 { c.delete(id).map(drop) } else { c.set_visible(id, false) }
 }
 
 /// Vis rad `row` (fra 1) i grafikken som et nytt objekt, eller fjern det igjen.

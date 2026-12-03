@@ -22,12 +22,12 @@ pub mod rpc;
 mod seams;
 mod session;
 
+pub use cas_engine::SymbolicCas;
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
     InputResult, ObjectDto, ObjectKind, ObjectPatch, PickDto, RecentDto, SliderDto, Style,
     SuggestionDto, ToolClick, ToolResult, ToolStatus, ValueDto, Viewport,
 };
-pub use cas_engine::SymbolicCas;
 pub use host::Host;
 pub use seams::{Cas, Definition, Definitions, Engines, NoCas};
 pub use session::Session;

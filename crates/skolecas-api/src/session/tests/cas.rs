@@ -1,0 +1,191 @@
+//! Økten med den symbolske motoren koblet til.
+
+use super::*;
+use crate::{CalcDto, Engines};
+
+fn session() -> Session {
+    Session::with_engines(Engines::symbolic())
+}
+
+fn eval(s: &mut Session, line: usize, text: &str, mode: CasMode) -> CasRowDto {
+    row(s.cas_eval(line, text, mode))
+}
+
+fn output(row: &CasRowDto) -> &str {
+    match &row.output {
+        Some(o) => &o.text,
+        None => panic!("{}: {:?}", row.input, row.error),
+    }
+}
+
+fn outputs(s: &Session) -> Vec<String> {
+    s.cas_rows().iter().map(|r| output(r).to_owned()).collect()
+}
+
+fn next(s: &mut Session, text: &str, mode: CasMode) -> String {
+    let line = s.cas_rows().len() + 1;
+    output(&eval(s, line, text, mode)).to_owned()
+}
+
+#[test]
+fn exact_values_in_the_algebra_panel() {
+    let mut s = session();
+    let root = ok(&mut s, "√8");
+    assert_eq!(root.exact_value.unwrap().text, "2*sqrt(2)");
+    assert_eq!(root.decimal_value.unwrap().text, "2.828427125");
+    assert_eq!(ok(&mut s, "1/3 + 1/4").exact_value.unwrap().text, "7/12");
+    assert!(ok(&mut s, "k = 0.5").exact_value.is_none());
+    ok(&mut s, "f(x) = x^3");
+    let d = ok(&mut s, "Derivative(f)");
+    assert_eq!((d.kind, d.text.as_str()), (ObjectKind::Function, "f'(x) = Derivative(f)"));
+    assert_eq!(d.exact_value.unwrap().text, "3*x^2");
+    let area = ok(&mut s, "Integral(f, 0, 2)");
+    assert_eq!((area.kind, area.decimal_value.unwrap().text.as_str()), (ObjectKind::Number, "4"));
+    let solutions = ok(&mut s, "Løs(x^2 = 4)");
+    assert_eq!(solutions.kind, ObjectKind::List);
+    assert_eq!(solutions.exact_value.unwrap().text, "{x = -2, x = 2}");
+    let rejected = s.eval_input("Integral(x^x)");
+    assert!(
+        matches!(rejected, InputResult::Error { ref code, .. } if code == "cas"),
+        "{rejected:?}"
+    );
+}
+
+#[test]
+fn rows_have_a_local_scope() {
+    let mut s = session();
+    assert_eq!(next(&mut s, "a := 3", CasMode::Exact), "a = 3");
+    assert_eq!(next(&mut s, "f(x) := a x^2", CasMode::Exact), "f(x) = 3*x^2");
+    assert_eq!(next(&mut s, "f(2)", CasMode::Exact), "12");
+    assert_eq!(next(&mut s, "$3 + 1/3", CasMode::Exact), "37/3");
+    assert_eq!(next(&mut s, "f", CasMode::Derivative), "6*x");
+    assert_eq!(next(&mut s, "x^2 = $3", CasMode::Solve), "{x = -2*sqrt(3), x = 2*sqrt(3)}");
+    assert_eq!(next(&mut s, "x^2 = 2", CasMode::NSolve), "{x = -1.41421356237, x = 1.41421356237}");
+    assert_eq!(next(&mut s, "x^2 - a^2", CasMode::Factor), "(x - 3)*(x + 3)");
+    assert_eq!(next(&mut s, "(x + 1)^2", CasMode::Expand), "x^2 + 2*x + 1");
+    assert_eq!(next(&mut s, "x^2", CasMode::Integral), "x^3/3");
+    assert_eq!(next(&mut s, "$4", CasMode::Numeric), "12.33333333");
+    assert_eq!(next(&mut s, "1 + 1", CasMode::Keep), "1 + 1");
+    assert_eq!(next(&mut s, "Substituer(x^2 + a, x = 2)", CasMode::Exact), "7");
+    assert_eq!(next(&mut s, "sum(i^2, i, 1, 3)", CasMode::Exact), "14");
+    assert_eq!(next(&mut s, "Produkt(e, e, 1, 4)", CasMode::Exact), "24");
+    // Det statiske nummeret kopierer svaret; `$` følger det.
+    let line = s.cas_rows().len() + 1;
+    let copy = eval(&mut s, line, "#4 + $4", CasMode::Exact);
+    assert_eq!((copy.input.as_str(), output(&copy)), ("(37/3) + $4", "74/3"));
+
+    eval(&mut s, 1, "a := 6", CasMode::Exact);
+    let now = outputs(&s);
+    assert_eq!(now[2], "24");
+    assert_eq!(now[3], "73/3");
+    assert_eq!(now[line - 1], "110/3");
+    // Ingenting av dette lager objekter.
+    assert!(s.objects().is_empty());
+    assert!(s.undo());
+    assert_eq!(outputs(&s)[2], "12");
+}
+
+#[test]
+fn rows_report_errors_in_norwegian() {
+    let mut s = session();
+    let bad = eval(&mut s, 1, "x^x", CasMode::Integral);
+    assert_eq!(bad.status, CasStatus::Error);
+    assert!(bad.error.unwrap().message.contains("antiderivert"));
+    let circular = eval(&mut s, 2, "q := q + 1", CasMode::Exact);
+    assert_eq!(circular.error.unwrap().code, "circular");
+}
+
+#[test]
+fn rows_see_the_construction() {
+    let mut s = session();
+    ok(&mut s, "A = (3, 4)");
+    let k = ok(&mut s, "k = 2");
+    ok(&mut s, "g(x) = k x");
+    assert_eq!(next(&mut s, "g(3) + x(A)", CasMode::Exact), "9");
+    assert_eq!(next(&mut s, "g", CasMode::Derivative), "2");
+    s.set_slider(k.id, 4.0, None);
+    assert_eq!(outputs(&s), ["15", "4"]);
+}
+
+#[test]
+fn rows_shown_in_graphics_follow_edits_as_one_undo_step() {
+    let mut s = session();
+    next(&mut s, "a := 3", CasMode::Exact);
+    next(&mut s, "p(x) := a x^2", CasMode::Exact);
+    next(&mut s, "p", CasMode::Derivative);
+    assert!(row(s.cas_show(2, true)).shown);
+    assert!(row(s.cas_show(3, true)).shown);
+    let p = named(&s, "p");
+    assert_eq!((p.kind, p.text.as_str()), (ObjectKind::Function, "p(x) = 3*x^2"));
+    assert_eq!(s.objects().len(), 2);
+    let derivative = s.objects().pop().unwrap();
+    assert_eq!(derivative.exact_value.unwrap().text, "6*x");
+
+    eval(&mut s, 1, "a := 5", CasMode::Exact);
+    assert_eq!(named(&s, "p").text, "p(x) = 5*x^2");
+    assert_eq!(s.objects()[1].exact_value.as_ref().unwrap().text, "10*x");
+    assert!(s.undo());
+    assert_eq!(named(&s, "p").text, "p(x) = 3*x^2");
+    assert_eq!(outputs(&s)[0], "a = 3");
+
+    assert!(!row(s.cas_show(3, false)).shown);
+    assert_eq!(s.objects().len(), 1);
+    assert!(s.cas_delete(2));
+    assert!(s.objects().is_empty());
+    assert!(s.undo());
+    assert_eq!(s.objects().len(), 1);
+
+    // Et navn brukeren allerede har, tas ikke over.
+    ok(&mut s, "h(x) = x");
+    next(&mut s, "h(x) := x^2", CasMode::Exact);
+    let line = s.cas_rows().len();
+    let taken = s.cas_show(line, true);
+    assert!(matches!(taken, CasResult::Error { ref code, .. } if code == "nameTaken"), "{taken:?}");
+    assert_eq!(named(&s, "h").text, "h(x) = x");
+}
+
+#[test]
+fn rows_and_symbolic_objects_survive_saving() {
+    let mut s = session();
+    ok(&mut s, "f(x) = x^3");
+    ok(&mut s, "Derivative(f)");
+    next(&mut s, "x^2 = 2", CasMode::NSolve);
+    next(&mut s, "1 + 1", CasMode::Keep);
+    next(&mut s, "q(x) := x + 1", CasMode::Exact);
+    row(s.cas_show(3, true));
+    let document = s.to_document().unwrap();
+    let mut loaded = session();
+    loaded.load_document(&document).unwrap();
+    assert_eq!(loaded.cas_rows(), s.cas_rows());
+    let texts =
+        |s: &Session| s.objects().into_iter().map(|o| (o.text, o.exact_value)).collect::<Vec<_>>();
+    assert_eq!(texts(&loaded), texts(&s));
+    eval(&mut loaded, 3, "q(x) := x + 2", CasMode::Exact);
+    assert_eq!(named(&loaded, "q").text, "q(x) = x + 2");
+}
+
+fn calc(s: &Session, text: &str, degrees: bool, answers: &[&str]) -> CalcDto {
+    let answers: Vec<String> = answers.iter().map(|a| (*a).to_owned()).collect();
+    match s.calculate(text, degrees, &answers) {
+        CalcResult::Ok { answer } => *answer,
+        error => panic!("{text}: {error:?}"),
+    }
+}
+
+#[test]
+fn calculator_is_exact_with_decimals_beside() {
+    let s = session();
+    let sum = calc(&s, "1/3 + 1/4", false, &[]);
+    assert_eq!((sum.exact.text.as_str(), sum.decimal.text.as_str()), ("7/12", "0.5833333333"));
+    assert_eq!(calc(&s, "√8", false, &[]).exact.text, "2*sqrt(2)");
+    assert_eq!(calc(&s, "nCr(5, 2) + nPr(5, 2) + 4!", false, &[]).exact.text, "54");
+    assert_eq!(calc(&s, "sin(30)", true, &[]).exact.text, "1/2");
+    assert_eq!(calc(&s, "sin(30°)", true, &[]).exact.text, "1/2");
+    assert_eq!(calc(&s, "asin(1/2)", true, &[]).exact.text, "30");
+    assert_eq!(calc(&s, "asin(1/2)", false, &[]).exact.text, "π/6");
+    assert_eq!(calc(&s, "2ans + ans1", false, &["7/12", "-1/2"]).exact.text, "-5/12");
+    for text in ["1/0", "ans", "(1 +"] {
+        assert!(matches!(s.calculate(text, false, &[]), CalcResult::Error { .. }), "{text}");
+    }
+    assert!(!s.document_state().dirty);
+}

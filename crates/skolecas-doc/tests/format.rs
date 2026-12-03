@@ -374,7 +374,12 @@ fn recent_files_are_limited_ordered_and_persisted() {
 #[test]
 fn markdown_export_escapes_table_syntax() {
     let rows = [
-        CasRow { input: "abs(x) | 2*x_1\ny".into(), mode: CasMode::Exact, output: None, graphics: None },
+        CasRow {
+            input: "abs(x) | 2*x_1\ny".into(),
+            mode: CasMode::Exact,
+            output: None,
+            graphics: None,
+        },
         full_document().cas_rows.remove(0),
     ];
     assert_eq!(

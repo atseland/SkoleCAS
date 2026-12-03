@@ -71,8 +71,10 @@ impl Session {
         let c = self.construction();
         let answers = &answers[answers.len().saturating_sub(MAX_ANSWERS)..];
         let mut ctx = c.parse_context();
-        let names: Vec<String> =
-            (1..=answers.len()).map(|n| format!("{ANSWER}{n}")).chain([ANSWER.to_owned()]).collect();
+        let names: Vec<String> = (1..=answers.len())
+            .map(|n| format!("{ANSWER}{n}"))
+            .chain([ANSWER.to_owned()])
+            .collect();
         for name in &names {
             ctx.define_variable(name.clone());
         }

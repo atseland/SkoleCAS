@@ -84,8 +84,12 @@ fn compute(mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
     if mode != CasMode::Numeric {
         return Ok(result);
     }
-    skolecas_cas::eval_command("Numerisk", &[result], skolecas_cas::Mode::Numeric { digits: DIGITS })
-        .map_err(|e| e.to_string())
+    skolecas_cas::eval_command(
+        "Numerisk",
+        &[result],
+        skolecas_cas::Mode::Numeric { digits: DIGITS },
+    )
+    .map_err(|e| e.to_string())
 }
 
 impl Cas for SymbolicCas {
@@ -179,8 +183,9 @@ pub(crate) fn answer(object: &GeoObject) -> Option<Result<(ValueDto, ValueDto), 
     let exact = shown(result);
     let decimal = match object.kind {
         // Funksjoner og linjer vises i den eksakte formen også i desimalvisningen.
-        ObjectKind::List => skolecas_cas::numeric(result, DIGITS)
-            .map_or_else(|_| exact.clone(), |e| shown(&e)),
+        ObjectKind::List => {
+            skolecas_cas::numeric(result, DIGITS).map_or_else(|_| exact.clone(), |e| shown(&e))
+        }
         _ => exact.clone(),
     };
     Some(Ok((exact, decimal)))

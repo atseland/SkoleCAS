@@ -9,8 +9,8 @@ use skolecas_geo::{
     ToolSession,
 };
 
-use crate::cas_rows::{self, Row};
 use crate::Cas;
+use crate::cas_rows::{self, Row};
 use crate::errors::{error, geo_error};
 use crate::{
     CasMode, CasResult, CasRowDto, DocumentState, DrawList, Engines, ErrorDto, InputResult,
