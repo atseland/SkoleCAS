@@ -315,7 +315,8 @@ fn walk(
             walk(state, rhs, bound, parents)?;
         }
         Expr::Symbol(name) => {
-            if !bound.contains(name) {
+            // En celle i regnearket er ingen forelder; se [`crate::sheet`].
+            if !bound.contains(name) && !crate::sheet::refers_to_cell(state, name) {
                 let object = state.by_name(name)?;
                 if !object.kind.is_numeric() {
                     return Err(GeoError::WrongType { name: name.clone(), found: object.kind });
@@ -503,7 +504,9 @@ impl<'a> GeoEnv<'a> {
 
 impl Env for GeoEnv<'_> {
     fn var(&self, name: &str) -> Option<f64> {
-        let object = self.state.by_name(name).ok()?;
+        let Ok(object) = self.state.by_name(name) else {
+            return crate::sheet::cell_value(self.state, name);
+        };
         object.kind.is_numeric().then(|| object.value.as_number().unwrap_or(f64::NAN))
     }
 

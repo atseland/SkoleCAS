@@ -20,6 +20,10 @@ mod object;
 pub mod rpc;
 mod seams;
 mod session;
+// --- sheet ---
+mod sheet;
+mod stats;
+mod table;
 
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
@@ -29,3 +33,7 @@ pub use dto::{
 pub use host::Host;
 pub use seams::{Cas, Definition, Definitions, Engines, NoCas};
 pub use session::Session;
+// --- sheet ---
+pub use sheet::{CellDto, SheetReply, SheetView};
+pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
+pub use table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};

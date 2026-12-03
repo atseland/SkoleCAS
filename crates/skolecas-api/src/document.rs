@@ -113,6 +113,8 @@ pub(crate) fn write(
                 .map(|o| CasOutput { text: o.text.clone(), latex: Some(o.latex.clone()) }),
         })
         .collect();
+    // --- sheet ---
+    crate::sheet::write(c, document)?;
     Ok(())
 }
 
@@ -155,5 +157,8 @@ pub(crate) fn read(document: &Document) -> Result<Construction, String> {
         .iter()
         .map(|r| text_row(&Row { input: r.input.clone(), mode: api_mode(r.mode) }))
         .collect();
-    Construction::import(&records, rows).map_err(|e| e.to_string())
+    let mut construction = Construction::import(&records, rows).map_err(|e| e.to_string())?;
+    // --- sheet ---
+    crate::sheet::read(document, &mut construction)?;
+    Ok(construction)
 }

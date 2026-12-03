@@ -42,6 +42,8 @@ fn sync_title(app: &AppHandle) {
 struct Dialogs<'a>(&'a AppHandle);
 
 const FILTER: (&str, &[&str]) = ("SkoleCAS", &["skcas"]);
+// --- sheet ---
+const CSV_FILTER: (&str, &[&str]) = ("CSV", &["csv", "tsv", "txt"]);
 
 impl FileChooser for Dialogs<'_> {
     fn open_path(&self) -> Option<PathBuf> {
@@ -57,6 +59,17 @@ impl FileChooser for Dialogs<'_> {
             .blocking_save_file()?
             .into_path()
             .ok()
+    }
+
+    // --- sheet ---
+    fn open_csv_path(&self) -> Option<PathBuf> {
+        let dialog = self.0.dialog().file().add_filter(CSV_FILTER.0, CSV_FILTER.1);
+        dialog.blocking_pick_file()?.into_path().ok()
+    }
+
+    fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
+        let dialog = self.0.dialog().file().add_filter(CSV_FILTER.0, CSV_FILTER.1);
+        dialog.set_file_name(suggested).blocking_save_file()?.into_path().ok()
     }
 }
 

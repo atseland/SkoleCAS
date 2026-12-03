@@ -32,6 +32,8 @@ mod input;
 mod naming;
 mod primitives;
 mod record;
+// --- sheet ---
+mod sheet;
 mod style;
 mod tools;
 mod value;
@@ -46,7 +48,10 @@ pub use geom::{Point2, Vec2};
 pub use input::Suggestion;
 pub use primitives::{GeoPrimitive, Label, Shape};
 pub use record::{LoadError, Record};
+// --- sheet ---
+pub use sheet::SheetCell;
 pub use skolecas_num::Viewport;
+pub use skolecas_sheet as spreadsheet;
 pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};
 pub use tools::{Click, Tool, ToolOutcome, ToolSession};
 pub use value::{AngleArc, AngleValue, GeoValue, Line};

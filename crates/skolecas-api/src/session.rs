@@ -132,6 +132,13 @@ impl Session {
         &self.construction
     }
 
+    // --- sheet ---
+    /// Objektene, for endringer fra funksjoner i egne filer. En pågående drabevegelse avsluttes.
+    pub(crate) fn construction_mut(&mut self) -> &mut Construction {
+        self.end_gesture();
+        &mut self.construction
+    }
+
     /// Avslutt en pågående drabevegelse før noe annet skjer.
     fn end_gesture(&mut self) {
         if self.gesture.take().is_some() {
