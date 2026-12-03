@@ -15,6 +15,9 @@ const FILE_COMMANDS = [
   "export_markdown",
   "export_csv",
   "exam_save_log",
+  // --- sheet ---
+  "sheet_import_csv",
+  "sheet_export_csv",
 ];
 
 async function post<T>(command: string, args: object): Promise<T> {

@@ -144,6 +144,20 @@ fn degree_mode_with_the_symbolic_engine() {
 }
 
 #[test]
+fn degree_mode_reaches_the_spreadsheet() {
+    let mut host = Host::new(None);
+    let run = |host: &mut Host, command: &str, args: serde_json::Value| {
+        rpc::call(host, command, args).unwrap()
+    };
+    run(&mut host, "sheet_set", json!({"cell": "A1", "text": "=sin(30)"}));
+    ok(&mut host.session, "d = 2 A1");
+    degrees(&mut host.session);
+    assert_eq!(value(&host.session, "d"), "1");
+    let loaded = reload(&host.session);
+    assert_eq!(value(&loaded, "d"), "1");
+}
+
+#[test]
 fn angles_are_shown_in_the_chosen_unit() {
     let mut s = session();
     ok(&mut s, "A = (0, 0)");

@@ -53,25 +53,45 @@ const selected = (): string => {
 };
 const normal = (text: string) => text.replace(/\r\n/g, "\n").trim();
 
+/** Teksten som sist ble kopiert inne i appen; bare den kan limes inn når sperren er på. */
+let inside: string | undefined;
+/** Husk tekst appen selv har lagt på utklippstavlen. */
+export const copiedInside = (text: string) => void (inside = normal(text));
+
+const guarded = () => examActive() && exam().blockPaste;
+
+function refused() {
+  setNotice(t("exam.pasteBlocked"));
+  report("pasteBlocked");
+}
+
+/** Kan teksten limes inn? Når ikke, meldes og loggføres forsøket. */
+export function allowPaste(text: string): boolean {
+  const own = normal(text) !== "" && normal(text) === inside;
+  if (!guarded() || own) return true;
+  refused();
+  return false;
+}
+
 /** Lytt etter fokus og innliming. Gir funksjonen som slutter å lytte. */
 export function watchExam(): () => void {
-  // Teksten som sist ble kopiert inne i appen; bare den kan limes inn når sperren er på.
-  let inside: string | undefined;
   let dragging = false;
-  const guarded = () => examActive() && exam().blockPaste;
   const stop = (event: Event) => {
     event.preventDefault();
     event.stopImmediatePropagation();
-    setNotice(t("exam.pasteBlocked"));
-    report("pasteBlocked");
   };
-  const copied = () => (inside = normal(selected()));
+  // Leses etter at feltet selv har fylt utklippstavlen, slik regnearket gjør.
+  const copied = (event: Event) => {
+    const written = (event as ClipboardEvent).clipboardData?.getData("text/plain");
+    copiedInside(written || selected());
+  };
   const paste = (event: ClipboardEvent) => {
-    const text = normal(event.clipboardData?.getData("text/plain") ?? "");
-    if (guarded() && (text === "" || text !== inside)) stop(event);
+    if (!allowPaste(event.clipboardData?.getData("text/plain") ?? "")) stop(event);
   };
   const drop = (event: DragEvent) => {
-    if (guarded() && !dragging) stop(event);
+    if (!guarded() || dragging) return;
+    stop(event);
+    refused();
   };
   const dragStart = () => (dragging = true);
   const dragEnd = () => (dragging = false);
@@ -85,8 +105,6 @@ export function watchExam(): () => void {
   };
   const visibility = () => report(document.hidden ? "focusLost" : "focusGained");
   const events: [EventTarget, string, EventListener][] = [
-    [document, "copy", copied],
-    [document, "cut", copied],
     [document, "paste", paste as EventListener],
     [document, "drop", drop as EventListener],
     [document, "dragstart", dragStart],
@@ -100,7 +118,10 @@ export function watchExam(): () => void {
         ]) as [EventTarget, string, EventListener][]),
   ];
   for (const [target, name, listener] of events) target.addEventListener(name, listener, true);
+  const copies = ["copy", "cut"];
+  for (const name of copies) window.addEventListener(name, copied);
   return () => {
     for (const [target, name, listener] of events) target.removeEventListener(name, listener, true);
+    for (const name of copies) window.removeEventListener(name, copied);
   };
 }

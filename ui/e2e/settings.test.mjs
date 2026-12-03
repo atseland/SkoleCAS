@@ -328,6 +328,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.page.keyboard.press("Escape");
     await assert.rejects(t.rpc("open", { path: null }), /eksamensmodus/);
     assert.deepEqual(await t.rpc("recent_files"), []);
+    await assert.rejects(t.rpc("sheet_import_csv", { cell: "A1" }), /eksamensmodus/);
 
     // Fokus som flytter seg inne på siden, telles ikke; vinduet som mister fokus, gjør det.
     await t.type("c = 12");

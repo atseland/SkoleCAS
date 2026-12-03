@@ -35,6 +35,10 @@ mod object;
 pub mod rpc;
 mod seams;
 mod session;
+// --- sheet ---
+mod sheet;
+mod stats;
+mod table;
 
 pub use cas_engine::SymbolicCas;
 pub use dto::{
@@ -53,3 +57,7 @@ pub use export::ImageRequest;
 pub use props::{PropsDto, PropsPatch, PropsResult};
 pub use settings::{AppSettings, DocSettings, LayoutState, PanelSize, ViewState, ViewUpdate};
 // --- /settings/export/exam ---
+// --- sheet ---
+pub use sheet::{CellDto, SheetReply, SheetView};
+pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
+pub use table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};

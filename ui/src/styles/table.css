@@ -1,0 +1,105 @@
+/* Verditabellen. */
+.panel-table {
+  min-width: 240px;
+}
+
+.table-modes {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.table-modes button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.table-functions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 10px 0;
+  padding: 0;
+  border: 0;
+}
+
+.table-functions legend {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.table-functions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.table-interval {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.table-interval label,
+.table-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.table-list {
+  padding: 8px 10px;
+}
+
+.table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 10px 10px;
+}
+
+.value-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.value-table th,
+.value-table td {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  text-align: right;
+}
+
+.value-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+}
+
+.value-table tbody th {
+  background: var(--panel);
+  font-weight: 600;
+}
+
+.value-table.points td {
+  padding: 0;
+}
+
+.value-table.points input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  background: var(--surface);
+  text-align: right;
+}
+
+.value-table.points td:last-child,
+.value-table.points th:last-child {
+  width: 36px;
+}

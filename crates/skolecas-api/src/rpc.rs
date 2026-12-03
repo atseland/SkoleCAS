@@ -14,10 +14,17 @@ use crate::{CasMode, Host, ObjectPatch, ToolClick, Viewport};
 pub trait FileChooser {
     fn open_path(&self) -> Option<PathBuf>;
     fn save_path(&self, suggested: &str) -> Option<PathBuf>;
+    // --- sheet ---
+    fn open_csv_path(&self) -> Option<PathBuf> {
+        self.open_path()
+    }
+    fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
+        self.save_path(suggested)
+    }
 }
 
 /// Kommandoene som kan vise en filvelger og derfor må kjøres med [`call_file`].
-pub const FILE_COMMANDS: [&str; 7] = [
+pub const FILE_COMMANDS: [&str; 9] = [
     "save",
     "open",
     // --- settings/export/exam ---
@@ -26,6 +33,9 @@ pub const FILE_COMMANDS: [&str; 7] = [
     "export_markdown",
     "export_csv",
     "exam_save_log",
+    // --- sheet ---
+    "sheet_import_csv",
+    "sheet_export_csv",
 ];
 
 pub fn lock(host: &Mutex<Host>) -> MutexGuard<'_, Host> {
@@ -236,6 +246,10 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         // --- settings/export/exam ---
         c if crate::settings_rpc::handles(c) => crate::settings_rpc::call(host, c, args),
         // --- /settings/export/exam ---
+        // --- sheet ---
+        c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
+        c if c.starts_with("stats_") => crate::stats::call(host, c, args),
+        c if c.starts_with("table_") => crate::table::call(host, c, args),
         other => Err(format!("ukjent kommando «{other}»")),
     }
 }
@@ -284,7 +298,8 @@ pub fn call_file(
     if let Some(result) = crate::export::call_file(host, command, args.clone(), chooser) {
         return result;
     }
-    if command == "open" && lock(host).exam_active() {
+    // Også en CSV-fil er en eksisterende fil.
+    if matches!(command, "open" | "sheet_import_csv") && lock(host).exam_active() {
         return Err(crate::host::NO_OPENING.to_owned());
     }
     // --- /settings/export/exam ---
@@ -320,6 +335,8 @@ pub fn call_file(
             lock(host).open(path)?;
             done(true)
         }
+        // --- sheet ---
+        c if c.starts_with("sheet_") => crate::sheet::call_file(host, c, args, chooser),
         other => Err(format!("ukjent filkommando «{other}»")),
     }
 }

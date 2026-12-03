@@ -2937,6 +2937,7 @@ dependencies = [
  "skolecas-cas",
  "skolecas-expr",
  "skolecas-num",
+ "skolecas-sheet",
  "thiserror 2.0.21",
 ]
 

@@ -44,7 +44,7 @@ src-tauri/          Tauri-app: tynne #[tauri::command]-wrappere rundt skolecas-a
 ui/                 Frontend.
 ```
 
-Avhengighetsretning: expr ← cas ← num ← geo ← doc ← api ← src-tauri. (num kan bruke cas for
+Avhengighetsretning: expr ← cas ← num ← sheet ← geo ← api ← src-tauri (doc og space er frittstående; api bruker dem). (num kan bruke cas for
 evaluering; geo bruker num for skjæringer.)
 
 ## Kjernekontrakter (stabile – endres kun via orkestrator)

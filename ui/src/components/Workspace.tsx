@@ -9,6 +9,9 @@ import GraphicsView from "./GraphicsView";
 // --- probability ---
 import ProbabilityPanel from "./ProbabilityPanel";
 // --- /probability ---
+// --- sheet ---
+import SheetPanel from "./SheetPanel";
+import TablePanel from "./TablePanel";
 import ToolsPanel from "./ToolsPanel";
 
 /** Smaleste panel, i piksler. */
@@ -40,6 +43,13 @@ function Content(props: { panel: PanelId }) {
       </Match>
       <Match when={props.panel === "graphics2"}>
         <GraphicsView view="graphics2" />
+      </Match>
+      {/* --- sheet --- */}
+      <Match when={props.panel === "sheet"}>
+        <SheetPanel />
+      </Match>
+      <Match when={props.panel === "table"}>
+        <TablePanel />
       </Match>
     </Switch>
   );

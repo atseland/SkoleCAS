@@ -35,6 +35,8 @@ mod modes;
 mod naming;
 mod primitives;
 mod record;
+// --- sheet ---
+mod sheet;
 mod style;
 pub mod symbolic;
 mod tools;
@@ -56,7 +58,10 @@ pub use look::{Dash, LabelContent, Labeling, Look, PointStyle};
 pub use modes::TextPlacement;
 pub use primitives::{GeoPrimitive, Label, Shape};
 pub use record::{LoadError, Record};
+// --- sheet ---
+pub use sheet::SheetCell;
 pub use skolecas_num::Viewport;
+pub use skolecas_sheet as spreadsheet;
 pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};
 pub use tools::{Click, Tool, ToolOutcome, ToolSession};
 pub use value::{AngleArc, AngleValue, GeoValue, Line};

@@ -117,6 +117,8 @@ fn full_document() -> Document {
             output: Some(CasOutput { text: "x = 1.41".into(), latex: Some(r"x = 1.41".into()) }),
         }],
         spreadsheet: BTreeMap::from([("A1".into(), "2".into()), ("B7".into(), "=A1^2".into())]),
+        // --- sheet ---
+        spreadsheet_layout: Some(json!({"widths": {"A": 120}})),
         views: Views {
             graphics: graphics_view(3.0, GridType::Polar),
             graphics2: graphics_view(0.1, GridType::Isometric),

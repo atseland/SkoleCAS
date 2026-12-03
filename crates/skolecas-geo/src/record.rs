@@ -92,8 +92,11 @@ impl Construction {
                 id = next;
                 used.insert(id);
             }
-            let parse =
-                |text: &str| parse_with(text, &ctx).map_err(|e| broken(&record.name, e.message));
+            let parse = |text: &str| {
+                let mut ctx = ctx.clone();
+                crate::sheet::define_cells(&mut ctx, text);
+                parse_with(text, &ctx).map_err(|e| broken(&record.name, e.message))
+            };
             let definition = if record.tool.is_empty() || record.tool == EXPRESSION {
                 let expr = match parse(&record.definition)? {
                     // `navn = verdi`: navnet står for seg i posten.

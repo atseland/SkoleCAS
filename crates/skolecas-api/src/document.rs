@@ -220,6 +220,8 @@ pub(crate) fn write(
                 .map(|o| CasOutput { text: o.text.clone(), latex: Some(o.latex.clone()) }),
         })
         .collect();
+    // --- sheet ---
+    crate::sheet::write(c, document)?;
     // --- probability ---
     document.probability =
         c.panel_state(crate::probability::PANEL).and_then(|s| serde_json::from_str(s).ok());
@@ -277,12 +279,15 @@ pub(crate) fn read(document: &Document) -> Result<Construction, String> {
     let degrees = document.settings.angle_unit == AngleUnit::Degrees;
     let mut c = Construction::import_with(&records, rows, degrees).map_err(|e| e.to_string())?;
     settings.configure(&mut c);
-    restore_conditions(&mut c, &document.objects)?;
     // --- probability ---
     if let Some(state) = &document.probability {
         c.set_panel_state(crate::probability::PANEL, state.to_string());
         c.clear_history();
     }
     // --- /probability ---
+    // --- sheet ---
+    crate::sheet::read(document, &mut c)?;
+    // Vilkår kan vise til celler, så de kommer sist.
+    restore_conditions(&mut c, &document.objects)?;
     Ok(c)
 }
