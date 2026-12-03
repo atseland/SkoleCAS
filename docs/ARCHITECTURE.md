@@ -109,3 +109,11 @@ perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrundin
 - Numerisk fallback for løsning ligger i cas (bruker `eval_f64`); num bygger på cas, ikke omvendt.
 - `.skcas` lagrer hvert objekts kanoniske tekst (`to_text`) + stil/metadata, ikke serialisert AST
   (unngår serde-rekursjonsgrense; formatet blir lesbart og stabilt).
+- Objektfunksjoner (`x(A)`, `Distance(A,B)`, `Area(poly1)`) evalueres via `Env::call_expr`, som får
+  uevaluerte argumenter før innebygde funksjoner. `ParseContext::define_point` gjør at `x(A)` blir
+  et kall, mens `x(x+1)` og `x(a)` forblir multiplikasjon.
+- **Én objektmodell**: `skolecas_geo::Construction` er eneste lager for alle objekter (tall, glidere,
+  funksjoner, likninger, lister, tekst, geometri). `skolecas_api::Session` pakker den inn: én
+  angrehistorikk, én «ulagret»-teller.
+- UI-agenter sender **aldri** syntetisk input til brukerens skrivebord; verifisering skjer i
+  headless nettleser mot ekte `Session` (testserver i repoet).

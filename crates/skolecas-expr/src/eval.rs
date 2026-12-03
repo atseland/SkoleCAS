@@ -14,6 +14,12 @@ pub trait Env {
     fn call(&self, _name: &str, _args: &[f64]) -> Option<f64> {
         None
     }
+    /// Kall med UEVALUERTE argumenter, spurt FØR argumentene regnes ut og før innebygde
+    /// funksjoner. Brukes for objektfunksjoner som `x(A)`, `Distance(A, B)`, `Area(poly1)`.
+    /// Returner `None` for å la evaluatoren fortsette som vanlig.
+    fn call_expr(&self, _name: &str, _args: &[Expr]) -> Option<Result<f64, EvalError>> {
+        None
+    }
 }
 
 /// Tomt miljø: kun konstanter og innebygde funksjoner.
@@ -36,6 +42,13 @@ impl Env for BindVar<'_> {
     }
     fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
         self.parent.call(name, args)
+    }
+    fn call_expr(&self, name: &str, args: &[Expr]) -> Option<Result<f64, EvalError>> {
+        // Argumenter som nevner den bundne variabelen må regnes ut her (med bindingen).
+        if args.iter().any(|a| a.free_symbols().contains(self.name)) {
+            return None;
+        }
+        self.parent.call_expr(name, args)
     }
 }
 
@@ -122,6 +135,9 @@ fn pow(a: f64, b: f64) -> f64 {
 }
 
 fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
+    if let Some(r) = env.call_expr(name, args) {
+        return r;
+    }
     if name == "If" {
         return match args {
             [c, t] => Ok(if eval_f64(c, env)? != 0.0 { eval_f64(t, env)? } else { f64::NAN }),
@@ -250,5 +266,35 @@ mod tests {
         let env = BindVar { name: "x", value: 3.0, parent: &A };
         assert_eq!(eval_f64(&x, &env).unwrap(), 10.0);
         assert!(matches!(eval_f64(&x, &A), Err(EvalError::UnknownSymbol(_))));
+    }
+
+    #[test]
+    fn object_calls_and_coordinate_parsing() {
+        use crate::{ParseContext, parse_with, to_text};
+        struct P;
+        impl Env for P {
+            fn var(&self, _: &str) -> Option<f64> {
+                None
+            }
+            fn call_expr(&self, name: &str, args: &[Expr]) -> Option<Result<f64, EvalError>> {
+                match (name, args) {
+                    ("x", [Expr::Symbol(p)]) if p == "A" => Some(Ok(2.0)),
+                    ("y", [Expr::Symbol(p)]) if p == "A" => Some(Ok(5.0)),
+                    _ => None,
+                }
+            }
+        }
+        let mut ctx = ParseContext::new();
+        ctx.define_point("A");
+        ctx.define_variable("a");
+        let p = |s: &str| parse_with(s, &ctx).unwrap();
+        assert_eq!(eval_f64(&p("x(A) + y(A)"), &P).unwrap(), 7.0);
+        let f = p("f(x) = x(A)*x");
+        let Expr::Assign { value, .. } = &f else { panic!("{f:?}") };
+        assert_eq!(eval_f64(value, &BindVar { name: "x", value: 3.0, parent: &P }).unwrap(), 6.0);
+        assert_eq!(to_text(&p("f(x) = x(x + 1)")), "f(x) = x*(x + 1)");
+        assert_eq!(to_text(&p("x(x + 1)")), "x*(x + 1)");
+        assert_eq!(to_text(&p("x(a)")), "x*a");
+        assert_eq!(to_text(&p("y(A) - 1")), "y(A) - 1");
     }
 }

@@ -10,6 +10,8 @@ use crate::{Constant, Number, ParseError, Span};
 pub struct ParseContext {
     functions: BTreeSet<String>,
     variables: BTreeSet<String>,
+    /// Variabler som er punkter/vektorer: `x(A)`, `y(A)`, `z(A)` blir koordinatkall.
+    points: BTreeSet<String>,
 }
 
 impl ParseContext {
@@ -29,6 +31,18 @@ impl ParseContext {
         let name = name.into();
         self.functions.remove(&name);
         self.variables.insert(name);
+    }
+
+    /// Registrer et punkt eller en vektor (også en variabel): `x(A)` blir kallet `x(A)`,
+    /// mens `x(x + 1)` og `x(a)` for et tall `a` fortsatt er multiplikasjon.
+    pub fn define_point(&mut self, name: impl Into<String>) {
+        let name = name.into();
+        self.define_variable(name.clone());
+        self.points.insert(name);
+    }
+
+    pub fn is_point(&self, name: &str) -> bool {
+        self.points.contains(name)
     }
 
     pub fn is_function(&self, name: &str) -> bool {
@@ -438,6 +452,23 @@ impl Lexer<'_> {
         Ok(end)
     }
 
+    /// `x ( A )` der `A` er et definert punkt: gjør `x` om til et kall.
+    fn coordinate_calls(&mut self) {
+        for i in 0..self.out.len().saturating_sub(3) {
+            let is_coord = matches!(&self.out[i].tok,
+                Tok::Name { name, kind: NameKind::Value } if matches!(name.as_str(), "x" | "y" | "z"));
+            let is_point_arg = self.out[i + 1].tok == Tok::LParen
+                && matches!(&self.out[i + 2].tok, Tok::Name { name, .. } if self.ctx.is_point(name))
+                && self.out[i + 3].tok == Tok::RParen;
+            if is_coord
+                && is_point_arg
+                && let Tok::Name { kind, .. } = &mut self.out[i].tok
+            {
+                *kind = NameKind::Callable;
+            }
+        }
+    }
+
     fn run(mut self) -> Result<Vec<Token>, ParseError> {
         let mut pos = 0;
         while let Some(c) = char_at(self.src, pos) {
@@ -523,6 +554,7 @@ impl Lexer<'_> {
         }
         let len = self.src.len();
         self.push(Tok::Eof, len, len);
+        self.coordinate_calls();
         Ok(self.out)
     }
 }
