@@ -108,15 +108,28 @@ fn compare(op: RelOp, l: f64, r: f64) -> bool {
     }
 }
 
-fn collect(points: &mut Vec<Critical>, f: &Node, var: &str, zero: bool) -> Result<()> {
+/// Returnerer `true` når delepunktene måtte søkes numerisk.
+fn collect(points: &mut Vec<Critical>, f: &Node, var: &str, zero: bool) -> Result<bool> {
+    let mut searched = false;
     let roots = match solve::zeros(&solve::prepare(f, var), var, Domain::Real, 0) {
         Ok(r) => r.list,
         Err(CasError::CannotSolve | CasError::TooLarge) => {
+            searched = true;
             let fun = Fun::new(f, var)?;
-            let found = numeric::roots_global(&|x| fun.at(x));
+            let at = |x: f64| fun.at(x);
+            let (found, truncated) = numeric::roots_global_counted(&at);
             // Med uendelig mange fortegnsskifter blir svaret ufullstendig.
-            if found.len() >= numeric::MAX_ROOTS {
+            if truncated || found.len() >= numeric::MAX_ROOTS {
                 return unsupported("Ulikheten har for mange løsningsintervaller.");
+            }
+            // Finner søket ingenting, vet vi ikke om det finnes fortegnsskifter.
+            let (Some(first), Some(last)) = (found.first(), found.last()) else {
+                return Err(CasError::CannotSolve);
+            };
+            if numeric::changes_far_out(&at, *first, -1.0)
+                || numeric::changes_far_out(&at, *last, 1.0)
+            {
+                return Err(CasError::CannotSolve);
             }
             found.into_iter().filter_map(solve::Root::approximate).collect()
         }
@@ -134,7 +147,49 @@ fn collect(points: &mut Vec<Critical>, f: &Node, var: &str, zero: bool) -> Resul
             None => points.push(Critical { node: r.value, value, exact: r.exact, zero }),
         }
     }
-    Ok(())
+    Ok(searched)
+}
+
+/// Sannhetsverdien i det åpne intervallet `(a, b)` uten delepunkter, etterprøvd i flere punkter.
+/// Uenighet betyr at et delepunkt mangler eller at avrunding avgjør, og da gir vi opp.
+fn between(op: RelOp, l: &Fun, r: &Fun, a: Option<f64>, b: Option<f64>) -> Result<bool> {
+    let samples: Vec<f64> = match (a, b) {
+        (None, None) => vec![0.3217, -0.8, -7.3, 4.9, -63.0, 71.0],
+        (None, Some(b)) => {
+            [1.0 + b.abs() * 1e-3, 1e-3, 0.37, 7.7, 53.0].iter().map(|d| b - d).collect()
+        }
+        (Some(a), None) => {
+            [1.0 + a.abs() * 1e-3, 1e-3, 0.37, 7.7, 53.0].iter().map(|d| a + d).collect()
+        }
+        (Some(a), Some(b)) => {
+            [0.4871, 0.02, 0.23, 0.77, 0.98].iter().map(|t| a + (b - a) * t).collect()
+        }
+    };
+    let mut verdict = None;
+    let mut equal = false;
+    let mut undefined = 0;
+    for x in &samples {
+        let (p, q) = (l.at(*x), r.at(*x));
+        if p.is_nan() || q.is_nan() {
+            undefined += 1;
+            continue;
+        }
+        if p == q {
+            equal = true;
+            continue;
+        }
+        let t = compare(op, p, q);
+        if verdict.is_some_and(|v| v != t) {
+            return Err(CasError::CannotSolve);
+        }
+        verdict = Some(t);
+    }
+    match verdict {
+        Some(true) if undefined > 0 => Err(CasError::CannotSolve),
+        Some(v) => Ok(v),
+        // Sidene er like i hele intervallet, eller udefinerte i hele intervallet.
+        None => Ok(equal && matches!(op, RelOp::Le | RelOp::Ge)),
+    }
 }
 
 fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result<Vec<Piece>> {
@@ -146,6 +201,12 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     }
     let mut conditions = Vec::new();
     solve::constraints(expr, var, &mut conditions);
+    if difference.any(&|x| *x == Node::Const(crate::node::Cn::I)) {
+        return unsupported("Ulikheter med komplekse tall gir ikke mening.");
+    }
+    if numeric::has_steps(&difference) {
+        return unsupported("Ulikheter med avrunding, fortegn eller rest støttes ikke ennå.");
+    }
     let mut points = Vec::new();
     if difference.depends_on(var) {
         collect(&mut points, &difference, var, true)?;
@@ -163,13 +224,8 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     // Annenhver gang et åpent intervall og et punkt.
     let mut truth = Vec::with_capacity(points.len() * 2 + 1);
     for i in 0..=points.len() {
-        let sample = match (i.checked_sub(1).map(|j| points[j].value), points.get(i)) {
-            (None, None) => 0.3217,
-            (None, Some(b)) => b.value - 1.0 - b.value.abs() * 1e-3,
-            (Some(a), None) => a + 1.0 + a.abs() * 1e-3,
-            (Some(a), Some(b)) => a + (b.value - a) * 0.4871,
-        };
-        truth.push(compare(op, l.at(sample), r.at(sample)));
+        let low = i.checked_sub(1).map(|j| points[j].value);
+        truth.push(between(op, &l, &r, low, points.get(i).map(|p| p.value))?);
         let Some(p) = points.get(i) else { break };
         let defined = conditions.iter().all(|c| holds(c, var, p));
         let value = if !defined {

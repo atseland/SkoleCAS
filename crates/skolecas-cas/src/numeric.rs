@@ -6,6 +6,11 @@ use crate::convert;
 use crate::error::{CasError, Result};
 use crate::node::Node;
 
+/// Verdien til et konstant uttrykk, også når den er uendelig eller udefinert (NaN).
+pub(crate) fn raw_value(node: &Node) -> Option<f64> {
+    eval_f64(&convert::to_expr(node).ok()?, &EmptyEnv).ok()
+}
+
 /// Verdien til et konstant uttrykk, når den er endelig.
 pub(crate) fn value(node: &Node) -> Option<f64> {
     let expr = convert::to_expr(node).ok()?;
@@ -132,8 +137,34 @@ pub(crate) fn roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Vec<f64> {
 
 pub(crate) const MAX_ROOTS: usize = 20;
 
+/// Har uttrykket funksjoner med sprang?
+pub(crate) fn has_steps(f: &Node) -> bool {
+    f.any(&|x| {
+        matches!(x, Node::Func(n, _)
+            if matches!(n.as_str(), "floor" | "ceil" | "round" | "sign" | "mod" | "If"))
+    })
+}
+
+/// Skifter `f` fortegn et sted langt forbi den ytterste kjente roten i retning `side`?
+pub(crate) fn changes_far_out(f: &dyn Fn(f64) -> f64, root: f64, side: f64) -> bool {
+    let near = f(root + side * (1.0 + root.abs() * 1e-2));
+    if !near.is_finite() || near == 0.0 {
+        return false;
+    }
+    [1e7, 1e9, 1e12, 1e20, 1e40, 1e90]
+        .into_iter()
+        .filter(|x| *x > root.abs() * 2.0)
+        .map(|x| f(side * x))
+        .any(|v| !v.is_nan() && v != 0.0 && (v < 0.0) != (near < 0.0))
+}
+
 /// Røtter på hele tallinja: tett rundt origo og logaritmisk utover.
 pub(crate) fn roots_global(f: &dyn Fn(f64) -> f64) -> Vec<f64> {
+    roots_global_counted(f).0
+}
+
+/// Som [`roots_global`], og om det fantes flere røtter enn [`MAX_ROOTS`].
+pub(crate) fn roots_global_counted(f: &dyn Fn(f64) -> f64) -> (Vec<f64>, bool) {
     let mut points: Vec<f64> = Vec::new();
     let far: Vec<f64> = (1..=600).map(|i| 100.0 * 10f64.powf(4.0 * i as f64 / 600.0)).collect();
     points.extend(far.iter().rev().map(|x| -x));
@@ -144,12 +175,13 @@ pub(crate) fn roots_global(f: &dyn Fn(f64) -> f64) -> Vec<f64> {
     scan_points(f, &points, &mut out);
     let mut out = dedupe(out);
     // Ved uendelig mange røtter beholdes de nærmest origo.
-    if out.len() > MAX_ROOTS {
+    let truncated = out.len() > MAX_ROOTS;
+    if truncated {
         out.sort_by(|a, b| a.abs().total_cmp(&b.abs()));
         out.truncate(MAX_ROOTS);
         out.sort_by(f64::total_cmp);
     }
-    out
+    (out, truncated)
 }
 
 /// Newtons metode med numerisk derivert, startet i `x0`.
@@ -188,6 +220,23 @@ pub(crate) fn newton(f: &dyn Fn(f64) -> f64, x0: f64) -> Option<f64> {
     (f(x).abs() < 1e-7).then_some(x)
 }
 
+/// Halvering helt ned til maskinpresisjon.
+fn halve(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
+    let negative = f(a) < 0.0;
+    for _ in 0..2000 {
+        let m = 0.5 * (a + b);
+        if m <= a || m >= b {
+            break;
+        }
+        let v = f(m);
+        if v == 0.0 {
+            return m;
+        }
+        if (v < 0.0) == negative { a = m } else { b = m }
+    }
+    0.5 * (a + b)
+}
+
 fn horner(c: &[f64], x: f64) -> f64 {
     c.iter().rev().fold(0.0, |acc, k| acc * x + k)
 }
@@ -210,17 +259,20 @@ pub(crate) fn polynomial_roots(c: &[f64]) -> Vec<f64> {
     marks.extend(polynomial_roots(&derivative).into_iter().filter(|x| x.abs() < bound));
     marks.push(bound);
     let f = |x: f64| horner(&c, x);
-    let scale = c.iter().map(|k| k.abs()).fold(0.0, f64::max);
+    // Avrundingsfeilen i Horners metode vokser med summen av leddenes tallverdier.
+    let magnitudes: Vec<f64> = c.iter().map(|k| k.abs()).collect();
+    let noise = |x: f64| 8.0 * f64::EPSILON * horner(&magnitudes, x.abs()) * c.len() as f64;
     let mut out = Vec::new();
     for w in marks.windows(2) {
         let (a, b) = (w[0], w[1]);
         let (fa, fb) = (f(a), f(b));
         if (fa < 0.0) != (fb < 0.0) && fa != 0.0 && fb != 0.0 {
-            out.extend(bisect(&f, a, b));
+            // Et polynom har ingen poler, så fortegnsskiftet er alltid en rot.
+            out.push(halve(&f, a, b));
         }
     }
     for m in &marks {
-        if f(*m).abs() <= 1e-11 * scale * m.abs().max(1.0).powi(c.len() as i32 - 1) {
+        if f(*m).abs() <= noise(*m) {
             out.push(*m);
         }
     }
