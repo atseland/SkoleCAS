@@ -83,7 +83,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.equal((await t.rpc("document_state")).dirty, true);
   });
 
-  it("regner sin(30) = 0,5 i gradmodus, også i CAS og kalkulatoren", async () => {
+  it("regner sin(30) = 0.5 i gradmodus, også i CAS og kalkulatoren", async () => {
     await t.type("b = sin(30)");
     assert.notEqual(await value("b"), "0.5");
     await settings("Regning", (box) => choose(box, "Vinkelenhet", "Grader overalt"));

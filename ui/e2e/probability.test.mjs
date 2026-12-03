@@ -44,12 +44,12 @@ describe("Sannsynlighet", () => {
   const computed = async () =>
     (await t.rpc("probability_compute", { settings: await stored() })).result.probability;
 
-  it("binomisk: P(X ≤ 3) med n = 10 og p = 0,5", async () => {
+  it("binomisk: P(X ≤ 3) med n = 10 og p = 0.5", async () => {
     await open();
     // Å bare se på panelet endrer ikke dokumentet.
     assert.equal((await t.rpc("document_state")).dirty, false);
     await enter("n", "10");
-    await enter("p", "0,5");
+    await enter("p", "0.5");
     await enter("Øvre grense b", "3");
     await shows("P(X ≤ 3) = 0.171875");
     assert.ok(Math.abs((await computed()) - 0.171875) < 1e-12);
@@ -73,19 +73,19 @@ describe("Sannsynlighet", () => {
     ]);
   });
 
-  it("normal: P(-1,96 ≤ Z ≤ 1,96) og den inverse", async () => {
+  it("normal: P(-1.96 ≤ Z ≤ 1.96) og den inverse", async () => {
     await open();
     await choose("normal");
     await mode("P(a ≤ X ≤ b)");
-    await enter("Nedre grense a", "-1,96");
-    await enter("Øvre grense b", "1,96");
+    await enter("Nedre grense a", "-1.96");
+    await enter("Øvre grense b", "1.96");
     await shows("P(-1.96 ≤ X ≤ 1.96) = 0.950004");
     assert.ok(Math.abs((await computed()) - 0.95) < 1e-4);
     assert.ok(await panel().getByRole("button", { name: "Tabell", exact: true }).isDisabled());
 
     // Sannsynlighet til grense.
     await mode("P(X ≤ b)");
-    await enter("Sannsynlighet", "0,975");
+    await enter("Sannsynlighet", "0.975");
     await shows("P(X ≤ 1.959964) = 0.975");
     assert.equal(await field("Øvre grense b").inputValue(), "1.959964");
     await mode("P(a ≤ X ≤ b)");

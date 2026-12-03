@@ -128,6 +128,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     const all = await t.objects();
     assert.equal(all.at(-2).exactValue.text, "{x = -2, x = 2}");
     const root = t.page.getByRole("listitem", { name: /sqrt\(8\)/ });
+    // Eksakt er standard; desimaltallet velges på raden.
+    assert.equal(all.at(-1).exact, true);
+    await root.getByRole("button", { name: "Vis desimaltall" }).click();
+    await t.until(async () => !(await t.objects()).at(-1).exact, "desimalvisning");
     await root.getByRole("button", { name: "Vis eksakt" }).click();
     await t.until(async () => (await t.objects()).at(-1).exact, "eksakt visning");
     assert.equal((await t.objects()).at(-1).exactValue.text, "2*sqrt(2)");

@@ -140,7 +140,7 @@ describe("Dynamisk geometri", () => {
     const markdown = await written("forklaring.md", () =>
       panel.getByRole("button", { name: "Lagre Markdown …" }).click(),
     );
-    assert.match(markdown, /\| 3 \| M \| M = Midtpunkt\(A, B\) \| \(0, 0\) \|/);
+    assert.match(markdown, /\| 3 \| M \| M = Midtpunkt\(A, B\) \| ≈ \(0, 0\) \|/);
     // Lukkes panelet, vises alt igjen.
     await t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name: "Forklaring" }).click();
     await t.until(async () => (await shown()).size === 4, "alt etter lukking");
