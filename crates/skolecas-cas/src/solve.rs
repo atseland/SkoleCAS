@@ -1,0 +1,1274 @@
+//! Likninger og likningssystemer.
+
+use std::collections::BTreeSet;
+
+use num_bigint::BigInt;
+use num_integer::Integer;
+use num_rational::BigRational;
+use num_traits::{One, Signed, ToPrimitive};
+use skolecas_expr::{BinaryOp, Constant, Expr, RelOp, UnaryOp};
+
+use crate::arith;
+use crate::calculus;
+use crate::convert;
+use crate::error::{CasError, Result, invalid, unsupported};
+use crate::factor;
+use crate::mpoly::{self, Gens, MPoly};
+use crate::node::{self, Cn, Node};
+use crate::numeric::{self, Fun};
+use crate::simplify::{self, sign, simplify};
+
+const MAX_DEPTH: u32 = 12;
+/// Gjeldende siffer i numeriske løsninger.
+const DIGITS: u8 = 12;
+
+/// Tallområdet løsningene søkes i.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Domain {
+    #[default]
+    Real,
+    Complex,
+}
+
+/// Én del av en løsningsmengde. En tom liste betyr at det ikke finnes løsninger.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Solution {
+    /// Verdier for en eller flere variabler. `exact` er usann for numeriske tilnærminger.
+    /// Variabler som mangler i listen kan velges fritt.
+    Values { values: Vec<(String, Expr)>, exact: bool },
+    /// Et sammenhengende intervall ([`Expr::Interval`]) fra en ulikhet.
+    Interval { var: String, interval: Expr },
+    /// Alle reelle tall (der uttrykkene er definert).
+    All { vars: Vec<String> },
+}
+
+impl Solution {
+    /// Løsningen skrevet som likning, ulikhet eller liste av likninger.
+    pub fn to_expr(&self) -> Expr {
+        match self {
+            Solution::Values { values, .. } => {
+                let mut list: Vec<Expr> = values
+                    .iter()
+                    .map(|(v, e)| Expr::equation(Expr::symbol(v.clone()), e.clone()))
+                    .collect();
+                if list.len() == 1 { list.remove(0) } else { Expr::List(list) }
+            }
+            Solution::Interval { var, interval } => interval_relation(var, interval),
+            Solution::All { vars } => {
+                let x = Expr::symbol(vars.first().cloned().unwrap_or_else(|| "x".into()));
+                Expr::equation(x.clone(), x)
+            }
+        }
+    }
+}
+
+fn is_infinite(e: &Expr) -> bool {
+    match e {
+        Expr::Constant(Constant::Infinity) => true,
+        Expr::Unary { op: UnaryOp::Neg, expr } => is_infinite(expr),
+        _ => false,
+    }
+}
+
+fn interval_relation(var: &str, interval: &Expr) -> Expr {
+    let Expr::Interval { start, end, start_closed, end_closed } = interval else {
+        return interval.clone();
+    };
+    let x = Expr::symbol(var);
+    let op = |closed: bool, less: bool| match (closed, less) {
+        (true, true) => RelOp::Le,
+        (false, true) => RelOp::Lt,
+        (true, false) => RelOp::Ge,
+        (false, false) => RelOp::Gt,
+    };
+    match (is_infinite(start), is_infinite(end)) {
+        (true, true) => Expr::equation(x.clone(), x),
+        (true, false) => Expr::relation(op(*end_closed, true), x, (**end).clone()),
+        (false, true) => Expr::relation(op(*start_closed, false), x, (**start).clone()),
+        (false, false) => Expr::binary(
+            BinaryOp::And,
+            Expr::relation(op(*start_closed, true), (**start).clone(), x.clone()),
+            Expr::relation(op(*end_closed, true), x, (**end).clone()),
+        ),
+    }
+}
+
+/// En kandidat til løsning.
+#[derive(Debug, Clone)]
+pub(crate) struct Root {
+    pub value: Node,
+    pub exact: bool,
+    /// Må kontrolleres i den opprinnelige likningen (kvadrering o.l.).
+    check: bool,
+    /// Navnet på heltallsparameteren i periodiske løsninger.
+    pub param: Option<String>,
+}
+
+impl Root {
+    fn exact(value: Node) -> Self {
+        Root { value, exact: true, check: false, param: None }
+    }
+
+    pub(crate) fn approximate(v: f64) -> Option<Self> {
+        let value = node::num(BigRational::from_float(v)?);
+        Some(Root { value, exact: false, check: false, param: None })
+    }
+
+    /// Verdien med eventuell parameter satt til null.
+    fn sample(&self) -> Node {
+        match &self.param {
+            Some(p) => self.value.subs(p, &node::n(0)),
+            None => self.value.clone(),
+        }
+    }
+
+    pub(crate) fn to_expr(&self) -> Result<Expr> {
+        let e = convert::to_expr(&self.value)?;
+        if self.exact { Ok(e) } else { numeric::approximate(&e, DIGITS) }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Roots {
+    pub list: Vec<Root>,
+    pub all: bool,
+}
+
+impl Roots {
+    fn of(list: Vec<Root>) -> Self {
+        Roots { list, all: false }
+    }
+}
+
+/// Betingelser for at et uttrykk skal være definert.
+#[derive(Debug, Clone)]
+pub(crate) enum Constraint {
+    NonZero(Node),
+    Positive(Node),
+    NonNegative(Node),
+}
+
+impl Constraint {
+    pub(crate) fn argument(&self) -> &Node {
+        match self {
+            Constraint::NonZero(n) | Constraint::Positive(n) | Constraint::NonNegative(n) => n,
+        }
+    }
+
+    fn holds(&self, var: &str, root: &Root) -> bool {
+        let g = self.argument().subs(var, &root.sample());
+        if g == Node::Undefined {
+            return false;
+        }
+        if g.has_symbols() {
+            return !(matches!(self, Constraint::NonZero(_) | Constraint::Positive(_))
+                && simplify::is_zero(&g));
+        }
+        if g.any(&|x| *x == Node::Const(Cn::I)) {
+            return !(matches!(self, Constraint::NonZero(_)) && simplify::is_zero(&g));
+        }
+        let Some(v) = numeric::value(&g) else { return false };
+        let zero = v.abs() < 1e-9 && (!root.exact || simplify::is_zero(&g));
+        match self {
+            Constraint::NonZero(_) => !zero,
+            Constraint::Positive(_) => v > 0.0 && !zero,
+            Constraint::NonNegative(_) => v >= 0.0 || zero,
+        }
+    }
+}
+
+/// Finn definisjonsbetingelsene slik uttrykket er skrevet.
+pub(crate) fn constraints(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
+    let mut add = |e: &Expr, make: fn(Node) -> Constraint| {
+        if e.free_symbols().contains(var)
+            && let Ok(n) = convert::from_expr(e)
+        {
+            out.push(make(n));
+        }
+    };
+    match expr {
+        Expr::Binary { op: BinaryOp::Div, rhs, .. } => add(rhs, Constraint::NonZero),
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
+            if let Ok(x) = convert::from_expr(rhs)
+                && let Some(r) = x.as_num()
+            {
+                if r.denom().is_even() {
+                    add(lhs, Constraint::NonNegative);
+                }
+                if r.is_negative() {
+                    add(lhs, Constraint::NonZero);
+                }
+            }
+        }
+        Expr::Call { name, args } => match (name.as_str(), args.as_slice()) {
+            ("ln" | "lg" | "log10" | "log2" | "log", [a]) => add(a, Constraint::Positive),
+            ("log", [b, a]) => {
+                add(b, Constraint::Positive);
+                add(a, Constraint::Positive);
+            }
+            ("sqrt", [a]) => add(a, Constraint::NonNegative),
+            ("tan", [a]) => {
+                let c = Expr::call("cos", vec![a.clone()]);
+                add(&c, Constraint::NonZero);
+            }
+            _ => {}
+        },
+        _ => {}
+    }
+    for c in expr.children() {
+        constraints(c, var, out);
+    }
+}
+
+/// Stemmer kandidaten i likningen `f = 0`?
+fn satisfies(f: &Node, var: &str, root: &Root) -> bool {
+    let g = f.subs(var, &root.sample());
+    if g == Node::Undefined {
+        return false;
+    }
+    if g.has_symbols() || g.any(&|x| *x == Node::Const(Cn::I)) {
+        return true;
+    }
+    let terms: Vec<&Node> = match &g {
+        Node::Add(t) => t.iter().collect(),
+        other => vec![other],
+    };
+    let mut total = 0.0;
+    let mut scale: f64 = 1.0;
+    for t in terms {
+        let Some(v) = numeric::value(t) else { return false };
+        total += v;
+        scale = scale.max(v.abs());
+    }
+    total.abs() <= 1e-6 * scale
+}
+
+/// Skriv om eksponentialuttrykk slik at like grunntall slås sammen: `4^(x+1) = 4·2^(2x)`.
+fn prepare(f: &Node, var: &str) -> Node {
+    let f = f.map(&mut |c| prepare(c, var));
+    let Node::Pow(b, x) = &f else { return f };
+    let Some(base) = b.as_num() else {
+        return f;
+    };
+    if !x.depends_on(var) || !base.is_positive() {
+        return f;
+    }
+    let (root, k) = match arith::perfect_power(base) {
+        Some(p) => p,
+        None if base.numer().is_one() && !base.denom().is_one() => (base.recip(), -1),
+        None => (base.clone(), 1),
+    };
+    let (root, k) = if root.numer().is_one() && !root.denom().is_one() {
+        (root.recip(), -k)
+    } else {
+        (root, k)
+    };
+    let exponent = simplify::expand(&node::mul(vec![node::n(k), (**x).clone()]))
+        .unwrap_or_else(|_| (**x).clone());
+    let terms = match &exponent {
+        Node::Add(t) => t.clone(),
+        other => vec![other.clone()],
+    };
+    let (whole, rest): (Vec<Node>, Vec<Node>) =
+        terms.into_iter().partition(|t| t.as_num().is_some_and(BigRational::is_integer));
+    let base = node::num(root);
+    node::mul(vec![node::pow(base.clone(), node::add(whole)), node::pow(base, node::add(rest))])
+}
+
+/// Alle løsninger av `f = 0`, uten kontroll av definisjonsmengden.
+pub(crate) fn zeros(f: &Node, var: &str, domain: Domain, depth: u32) -> Result<Roots> {
+    if depth > MAX_DEPTH {
+        return Err(CasError::CannotSolve);
+    }
+    if !f.depends_on(var) {
+        return Ok(Roots { list: Vec::new(), all: simplify::is_zero(f) });
+    }
+    let (factors, all) = factor::numerator_factors(f)?;
+    if all {
+        return Ok(Roots { list: Vec::new(), all: true });
+    }
+    let mut list = Vec::new();
+    for p in factors {
+        if p.depends_on(var) {
+            let r = solve_factor(&p, var, domain, depth)?;
+            if r.all {
+                return Ok(r);
+            }
+            list.extend(r.list);
+        }
+    }
+    Ok(Roots::of(list))
+}
+
+fn solve_factor(p: &Node, var: &str, domain: Domain, depth: u32) -> Result<Roots> {
+    let (rat, gens) = mpoly::rational_form(p, true)?;
+    let poly = rat.n;
+    let active: Vec<usize> =
+        poly.vars().into_iter().filter(|i| gens.list[*i].depends_on(var)).collect();
+    if active.is_empty() {
+        return Ok(Roots::default());
+    }
+    if let [v] = active.as_slice() {
+        let coeffs: Vec<Node> = poly.coeffs(*v).iter().map(|c| c.to_node(&gens)).collect();
+        let g = gens.list[*v].clone();
+        if g == node::sym(var) {
+            return Ok(Roots::of(polynomial(&coeffs, domain)?));
+        }
+        let mut list = Vec::new();
+        for u in polynomial(&coeffs, Domain::Real)? {
+            let mut r = invert(&g, &u.value, var, domain, depth + 1)?;
+            for root in &mut r.list {
+                if !u.exact && root.exact {
+                    *root = match numeric::value(&root.sample()).and_then(Root::approximate) {
+                        Some(a) => a,
+                        None => continue,
+                    };
+                }
+            }
+            if r.all {
+                return Ok(r);
+            }
+            list.extend(r.list);
+        }
+        return Ok(Roots::of(list));
+    }
+    if let Some(r) = radical(&poly, &gens, &active, var, domain, depth)? {
+        return Ok(r);
+    }
+    if let Some(r) = absolute(p, &gens, &active, var, domain, depth)? {
+        return Ok(r);
+    }
+    if let Some(r) = logarithms(&poly, &gens, &active, var, domain, depth)? {
+        return Ok(r);
+    }
+    if let Some(r) = sine_cosine(&poly, &gens, &active, var, domain, depth)? {
+        return Ok(r);
+    }
+    if let Some(r) = exponentials(&poly, &gens, &active, var, domain, depth)? {
+        return Ok(r);
+    }
+    Err(CasError::CannotSolve)
+}
+
+fn marked(mut r: Roots) -> Roots {
+    for root in &mut r.list {
+        root.check = true;
+    }
+    r
+}
+
+/// Isoler en rot og opphøy begge sider.
+fn radical(
+    poly: &MPoly,
+    gens: &Gens,
+    active: &[usize],
+    var: &str,
+    domain: Domain,
+    depth: u32,
+) -> Result<Option<Roots>> {
+    for &v in active {
+        let Node::Pow(w, x) = &gens.list[v] else { continue };
+        let Some(q) = x.as_num().filter(|r| r.numer().is_one()).and_then(|r| r.denom().to_u32())
+        else {
+            continue;
+        };
+        if q < 2 {
+            continue;
+        }
+        let c = poly.coeffs(v);
+        let equation = if q == 2 {
+            // p = A·√w + B  ⇒  A²·w = B²
+            let mut a = Vec::new();
+            let mut b = Vec::new();
+            for (k, coefficient) in c.iter().enumerate() {
+                let term = node::mul(vec![
+                    coefficient.to_node(gens),
+                    node::pow((**w).clone(), node::n((k / 2) as i64)),
+                ]);
+                if k % 2 == 0 { b.push(term) } else { a.push(term) }
+            }
+            node::sub(
+                node::mul(vec![node::pow(node::add(a), node::n(2)), (**w).clone()]),
+                node::pow(node::add(b), node::n(2)),
+            )
+        } else if c.len() == 2 {
+            let k = node::n(i64::from(q));
+            node::sub(
+                node::mul(vec![node::pow(c[1].to_node(gens), k.clone()), (**w).clone()]),
+                node::pow(node::neg(c[0].to_node(gens)), k),
+            )
+        } else {
+            continue;
+        };
+        let equation = simplify::expand(&equation)?;
+        return Ok(Some(marked(zeros(&equation, var, domain, depth + 1)?)));
+    }
+    Ok(None)
+}
+
+fn absolute(
+    p: &Node,
+    gens: &Gens,
+    active: &[usize],
+    var: &str,
+    domain: Domain,
+    depth: u32,
+) -> Result<Option<Roots>> {
+    for &v in active {
+        let g = &gens.list[v];
+        let Node::Func(name, args) = g else { continue };
+        if name != "abs" || args.len() != 1 {
+            continue;
+        }
+        let mut list = Vec::new();
+        for w in [args[0].clone(), node::neg(args[0].clone())] {
+            let replaced = p.replace(g, &w);
+            let r = zeros(&replaced, var, domain, depth + 1)?;
+            if r.all {
+                return unsupported("Likningen har uendelig mange løsninger.").map(Some);
+            }
+            list.extend(marked(r).list);
+        }
+        return Ok(Some(Roots::of(list)));
+    }
+    Ok(None)
+}
+
+/// `Σ kᵢ·ln(uᵢ) + c = 0` blir `Π uᵢ^kᵢ = e^(-c)`.
+fn logarithms(
+    poly: &MPoly,
+    gens: &Gens,
+    active: &[usize],
+    var: &str,
+    domain: Domain,
+    depth: u32,
+) -> Result<Option<Roots>> {
+    let mut base: Option<Node> = None;
+    for &v in active {
+        let found = match &gens.list[v] {
+            Node::Func(n, a) if n == "ln" && a.len() == 1 => node::e(),
+            Node::Func(n, a) if n == "lg" && a.len() == 1 => node::n(10),
+            _ => return Ok(None),
+        };
+        if base.as_ref().is_some_and(|b| *b != found) {
+            return Ok(None);
+        }
+        base = Some(found);
+    }
+    let Some(base) = base else { return Ok(None) };
+    let mut coefficients = Vec::new();
+    let mut constant = poly.clone();
+    for &v in active {
+        let c = poly.coeffs(v);
+        let Some(k) = (c.len() == 2).then(|| c[1].as_constant()).flatten() else {
+            return Ok(None);
+        };
+        constant = constant.sub(&c[1].mul(&MPoly::var(v, 1))?);
+        coefficients.push((v, k));
+    }
+    let scale = coefficients.iter().fold(BigInt::one(), |l, (_, k)| l.lcm(k.denom()));
+    let scale = BigRational::from_integer(scale);
+    let mut left = Vec::new();
+    for (v, k) in &coefficients {
+        let Node::Func(_, args) = &gens.list[*v] else { return Ok(None) };
+        left.push(node::pow(args[0].clone(), node::num(k * &scale)));
+    }
+    let right = node::pow(base, node::mul(vec![node::num(-scale), constant.to_node(gens)]));
+    let equation = node::sub(node::mul(left), right);
+    Ok(Some(marked(zeros(&equation, var, domain, depth + 1)?)))
+}
+
+/// `a·sin u + b·cos u = 0` blir `tan u = -b/a`.
+fn sine_cosine(
+    poly: &MPoly,
+    gens: &Gens,
+    active: &[usize],
+    var: &str,
+    domain: Domain,
+    depth: u32,
+) -> Result<Option<Roots>> {
+    let [i, j] = active else { return Ok(None) };
+    let find = |name: &str| {
+        [*i, *j].into_iter().find_map(|v| match &gens.list[v] {
+            Node::Func(n, a) if n == name && a.len() == 1 => Some((v, a[0].clone())),
+            _ => None,
+        })
+    };
+    let (Some((s, u)), Some((c, w))) = (find("sin"), find("cos")) else { return Ok(None) };
+    if u != w || poly.0.len() != 2 || poly.degree(s) != 1 || poly.degree(c) != 1 {
+        return Ok(None);
+    }
+    let a = poly.coeffs(s)[1].clone();
+    let b = poly.coeffs(c)[1].clone();
+    let (Some(a), Some(b)) = (a.as_constant(), b.as_constant()) else { return Ok(None) };
+    let tan = Node::Func("tan".into(), vec![u]);
+    Ok(Some(invert(&tan, &node::num(-b / a), var, domain, depth + 1)?))
+}
+
+/// To ledd med eksponentialfunksjoner: ta logaritmen av begge sider.
+fn exponentials(
+    poly: &MPoly,
+    gens: &Gens,
+    active: &[usize],
+    var: &str,
+    domain: Domain,
+    depth: u32,
+) -> Result<Option<Roots>> {
+    let exponential = |v: usize| matches!(&gens.list[v], Node::Pow(b, _) if !b.depends_on(var));
+    if poly.0.len() != 2 || !active.iter().all(|v| exponential(*v)) {
+        return Ok(None);
+    }
+    let mut sides = Vec::new();
+    for (m, c) in &poly.0 {
+        let mut coefficient = vec![node::num(c.clone())];
+        let mut log = Vec::new();
+        for (i, k) in m.iter().enumerate().filter(|(_, k)| **k > 0) {
+            let k = node::n(i64::from(*k));
+            match &gens.list[i] {
+                Node::Pow(b, x) if active.contains(&i) => {
+                    log.push(node::mul(vec![k, (**x).clone(), node::ln((**b).clone())]));
+                }
+                g => coefficient.push(node::pow(g.clone(), k)),
+            }
+        }
+        sides.push((node::mul(coefficient), node::add(log)));
+    }
+    let ratio = node::neg(node::div(sides[1].0.clone(), sides[0].0.clone()));
+    let ratio = simplify(&ratio)?;
+    match sign(&ratio) {
+        Some(1) => {}
+        Some(_) => return Ok(Some(Roots::default())),
+        None => return Ok(None),
+    }
+    let equation = node::add(vec![
+        sides[0].1.clone(),
+        node::neg(sides[1].1.clone()),
+        node::neg(node::ln(ratio)),
+    ]);
+    Ok(Some(zeros(&simplify::expand(&equation)?, var, domain, depth + 1)?))
+}
+
+/// Løs `g(x) = c`.
+fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) -> Result<Roots> {
+    if c.any(&|x| *x == Node::Const(Cn::I)) {
+        return Err(CasError::CannotSolve);
+    }
+    let s = sign(c);
+    let solve = |u: &Node, target: Node| -> Result<Roots> {
+        let equation = node::sub(u.clone(), target);
+        if equation == Node::Undefined {
+            return Ok(Roots::default());
+        }
+        zeros(&equation, var, domain, depth + 1)
+    };
+    match g {
+        Node::Pow(b, x) if !b.depends_on(var) => {
+            if s.is_some_and(|s| s <= 0) && node::is_positive(b) {
+                return Ok(Roots::default());
+            }
+            let target = if **b == node::e() {
+                node::ln(c.clone())
+            } else {
+                match (b.as_num(), c.as_num()) {
+                    (Some(b), Some(c)) if arith::exact_log(b, c).is_some() => {
+                        node::num(arith::exact_log(b, c).unwrap_or_default())
+                    }
+                    _ => node::div(node::ln(c.clone()), node::ln((**b).clone())),
+                }
+            };
+            solve(x, target)
+        }
+        Node::Pow(w, x) => {
+            let Some(r) = x.as_num().filter(|r| r.numer().is_one()) else {
+                return Err(CasError::CannotSolve);
+            };
+            if r.denom().is_even() && s == Some(-1) {
+                return Ok(Roots::default());
+            }
+            let power = node::pow(c.clone(), node::num(r.recip()));
+            solve(w, simplify::expand(&power)?)
+        }
+        Node::Func(name, args) => match (name.as_str(), args.as_slice()) {
+            ("ln", [w]) => solve(w, node::pow(node::e(), c.clone())),
+            ("lg", [w]) => solve(w, node::pow(node::n(10), c.clone())),
+            ("log", [b, w]) if !b.depends_on(var) => solve(w, node::pow(b.clone(), c.clone())),
+            ("log", [b, w]) if !w.depends_on(var) && s != Some(0) => {
+                solve(b, node::pow(w.clone(), node::pow(c.clone(), node::n(-1))))
+            }
+            ("abs", [w]) => {
+                if s == Some(-1) {
+                    return Ok(Roots::default());
+                }
+                let mut r = solve(w, c.clone())?;
+                if s != Some(0) {
+                    r.list.extend(solve(w, node::neg(c.clone()))?.list);
+                }
+                Ok(r)
+            }
+            ("sin" | "cos" | "tan", [w]) => {
+                if name != "tan"
+                    && !c.has_symbols()
+                    && numeric::value(c).is_some_and(|v| v.abs() > 1.0 + 1e-12)
+                {
+                    return Ok(Roots::default());
+                }
+                periodic(name, w, c, var, domain, depth)
+            }
+            ("asin" | "acos" | "atan", [w]) => {
+                let inverse = match name.as_str() {
+                    "asin" => "sin",
+                    "acos" => "cos",
+                    _ => "tan",
+                };
+                Ok(marked(solve(w, node::func1(inverse, c.clone()))?))
+            }
+            _ => Err(CasError::CannotSolve),
+        },
+        _ => Err(CasError::CannotSolve),
+    }
+}
+
+/// Generell løsning av en trigonometrisk grunnlikning, med heltallsparameter `n`.
+fn periodic(
+    name: &str,
+    w: &Node,
+    c: &Node,
+    var: &str,
+    domain: Domain,
+    depth: u32,
+) -> Result<Roots> {
+    let param = if var == "n" || w.depends_on("n") || c.depends_on("n") { "k" } else { "n" };
+    let n = node::sym(param);
+    let turn = node::mul(vec![node::n(2), node::pi(), n.clone()]);
+    let half = node::mul(vec![node::pi(), n]);
+    let special = c.as_num().filter(|r| r.is_integer()).and_then(|r| r.numer().to_i64());
+    let angles: Vec<Node> = match (name, special) {
+        ("tan", _) => vec![node::add(vec![node::func1("atan", c.clone()), half])],
+        ("sin", Some(0)) => vec![half],
+        ("cos", Some(0)) => {
+            vec![node::add(vec![node::mul(vec![node::ratio(1, 2), node::pi()]), half])]
+        }
+        ("sin", Some(1 | -1)) => vec![node::add(vec![node::func1("asin", c.clone()), turn])],
+        ("cos", Some(1 | -1)) => vec![node::add(vec![node::func1("acos", c.clone()), turn])],
+        ("sin", _) => {
+            let a = node::func1("asin", c.clone());
+            vec![
+                node::add(vec![a.clone(), turn.clone()]),
+                node::add(vec![node::pi(), node::neg(a), turn]),
+            ]
+        }
+        _ => {
+            let a = node::func1("acos", c.clone());
+            vec![node::add(vec![a.clone(), turn.clone()]), node::add(vec![node::neg(a), turn])]
+        }
+    };
+    let mut list = Vec::new();
+    for angle in angles {
+        let r = zeros(&node::sub(w.clone(), angle), var, domain, depth + 1)?;
+        for mut root in r.list {
+            if root.param.is_some() {
+                return Err(CasError::CannotSolve);
+            }
+            if root.value.depends_on(param) {
+                root.param = Some(param.to_owned());
+            }
+            list.push(root);
+        }
+    }
+    Ok(Roots::of(list))
+}
+
+fn tidy(value: Node) -> Result<Node> {
+    simplify(&value)
+}
+
+/// Røttene til et polynom med koeffisienter (fra grad 0) som ikke inneholder den ukjente.
+fn polynomial(coeffs: &[Node], domain: Domain) -> Result<Vec<Root>> {
+    let mut c = coeffs.to_vec();
+    while c.last().is_some_and(simplify::is_zero) {
+        c.pop();
+    }
+    if c.len() < 2 {
+        return Ok(Vec::new());
+    }
+    if c[0].is_zero() {
+        let mut out = vec![Root::exact(node::n(0))];
+        out.extend(polynomial(&c[1..], domain)?);
+        return Ok(out);
+    }
+    let degree = c.len() - 1;
+    if degree == 1 {
+        return Ok(vec![Root::exact(tidy(node::neg(node::div(c[0].clone(), c[1].clone())))?)]);
+    }
+    if degree == 2 {
+        return quadratic(&c[2], &c[1], &c[0], domain);
+    }
+    let step = c.iter().enumerate().filter(|(_, k)| !k.is_zero()).fold(0, |g, (i, _)| g.gcd(&i));
+    if step == degree && domain == Domain::Real {
+        let value = tidy(node::neg(node::div(c[0].clone(), c[degree].clone())))?;
+        let root = node::pow(value.clone(), node::ratio(1, degree as i64));
+        if degree % 2 == 1 {
+            return Ok(vec![Root::exact(root)]);
+        }
+        match sign(&value) {
+            Some(-1) => return Ok(Vec::new()),
+            _ => return Ok(vec![Root::exact(node::neg(root.clone())), Root::exact(root)]),
+        }
+    }
+    if step > 1 && step < degree && domain == Domain::Real {
+        let reduced: Vec<Node> = c.iter().step_by(step).cloned().collect();
+        let mut out = Vec::new();
+        for u in polynomial(&reduced, domain)? {
+            if !u.exact {
+                return numeric_polynomial(&c, domain);
+            }
+            let root = node::pow(u.value.clone(), node::ratio(1, step as i64));
+            if step % 2 == 1 {
+                out.push(Root::exact(root));
+            } else if sign(&u.value) != Some(-1) {
+                out.push(Root::exact(node::neg(root.clone())));
+                out.push(Root::exact(root));
+            }
+        }
+        return Ok(out);
+    }
+    numeric_polynomial(&c, domain)
+}
+
+fn numeric_polynomial(c: &[Node], domain: Domain) -> Result<Vec<Root>> {
+    let values: Option<Vec<f64>> =
+        c.iter().map(|k| if k.has_symbols() { None } else { numeric::value(k) }).collect();
+    let Some(values) = values else { return Err(CasError::CannotSolve) };
+    if domain == Domain::Real {
+        return Ok(numeric::polynomial_roots(&values)
+            .into_iter()
+            .filter_map(Root::approximate)
+            .collect());
+    }
+    let clean = |v: f64| if v.abs() < 1e-10 { 0.0 } else { numeric::round_significant(v, DIGITS) };
+    Ok(numeric::complex_roots(&values)
+        .into_iter()
+        .filter_map(|(re, im)| {
+            let re = BigRational::from_float(clean(re))?;
+            let im = BigRational::from_float(clean(im))?;
+            let value =
+                node::add(vec![node::num(re), node::mul(vec![node::num(im), Node::Const(Cn::I)])]);
+            Some(Root { value, exact: false, check: false, param: None })
+        })
+        .collect())
+}
+
+fn quadratic(a: &Node, b: &Node, c: &Node, domain: Domain) -> Result<Vec<Root>> {
+    let disc = node::sub(
+        node::pow(b.clone(), node::n(2)),
+        node::mul(vec![node::n(4), a.clone(), c.clone()]),
+    );
+    let disc = simplify(&simplify::expand(&disc)?)?;
+    let denominator = node::mul(vec![node::n(2), a.clone()]);
+    let s = sign(&disc);
+    if s == Some(0) {
+        return Ok(vec![Root::exact(tidy(node::div(node::neg(b.clone()), denominator))?)]);
+    }
+    if s == Some(-1) && domain == Domain::Real {
+        return Ok(Vec::new());
+    }
+    let root = if s == Some(-1) && disc.as_num().is_none() {
+        node::mul(vec![Node::Const(Cn::I), node::sqrt(node::neg(disc))])
+    } else {
+        node::sqrt(disc)
+    };
+    [node::neg(root.clone()), root]
+        .into_iter()
+        .map(|r| {
+            let value = node::div(node::add(vec![node::neg(b.clone()), r]), denominator.clone());
+            Ok(Root::exact(tidy(value)?))
+        })
+        .collect()
+}
+
+fn sort_roots(list: &mut Vec<Root>) {
+    let key = |r: &Root| numeric::value(&r.sample()).unwrap_or(f64::INFINITY);
+    list.sort_by(|a, b| key(a).total_cmp(&key(b)));
+    let mut out: Vec<Root> = Vec::new();
+    for r in list.drain(..) {
+        let k = key(&r);
+        let duplicate = out.iter().any(|o| {
+            o.value == r.value
+                || (o.param.is_none()
+                    && r.param.is_none()
+                    && k.is_finite()
+                    && (key(o) - k).abs() <= 1e-10 * k.abs().max(1.0))
+        });
+        if !duplicate {
+            out.push(r);
+        }
+    }
+    *list = out;
+}
+
+/// Løs likningen `expr` (eller `expr = 0`) med hensyn på `var`.
+pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> {
+    let f = convert::difference(expr)?;
+    let mut conditions = Vec::new();
+    constraints(expr, var, &mut conditions);
+    let mut roots = match zeros(&prepare(&f, var), var, domain, 0) {
+        Ok(r) => r,
+        Err(CasError::CannotSolve | CasError::TooLarge) => {
+            if f.symbols().iter().any(|s| s != var) {
+                return Err(CasError::CannotSolve);
+            }
+            let fun = Fun::new(&f, var).map_err(|_| CasError::CannotSolve)?;
+            let found = numeric::roots_global(&|x| fun.at(x));
+            Roots::of(found.into_iter().filter_map(Root::approximate).collect())
+        }
+        Err(other) => return Err(other),
+    };
+    roots.list.retain(|r| {
+        conditions.iter().all(|c| c.holds(var, r))
+            && (!r.check || satisfies(&f, var, r))
+            && r.value != Node::Undefined
+    });
+    sort_roots(&mut roots.list);
+    Ok(roots)
+}
+
+pub(crate) fn single(expr: &Expr, var: &str, domain: Domain) -> Result<Vec<Solution>> {
+    let roots = equation(expr, var, domain)?;
+    if roots.all {
+        return Ok(vec![Solution::All { vars: vec![var.to_owned()] }]);
+    }
+    roots
+        .list
+        .iter()
+        .map(|r| {
+            Ok(Solution::Values { values: vec![(var.to_owned(), r.to_expr()?)], exact: r.exact })
+        })
+        .collect()
+}
+
+/// Velg ukjent når den ikke er oppgitt.
+pub(crate) fn default_variable(symbols: &BTreeSet<String>) -> Result<String> {
+    if symbols.len() == 1 {
+        return Ok(symbols.iter().next().cloned().unwrap_or_default());
+    }
+    if symbols.is_empty() || symbols.contains("x") {
+        return Ok("x".into());
+    }
+    Err(CasError::AmbiguousVariable)
+}
+
+fn system_variables(equations: &[Expr]) -> Vec<String> {
+    let all: BTreeSet<String> = equations.iter().flat_map(Expr::free_symbols).collect();
+    if all.len() > equations.len() {
+        let usual: Vec<String> =
+            ["x", "y", "z"].iter().filter(|v| all.contains(**v)).map(|v| (*v).to_owned()).collect();
+        if !usual.is_empty() && usual.len() <= equations.len() {
+            return usual;
+        }
+    }
+    all.into_iter().collect()
+}
+
+/// Koeffisientene når telleren er lineær i alle variablene: `Σ aᵢ·vᵢ + b`.
+fn linear_row(f: &Node, vars: &[String]) -> Result<Option<Vec<Node>>> {
+    let mut row = Vec::with_capacity(vars.len() + 1);
+    let mut constant = f.clone();
+    for v in vars {
+        let Ok(d) = calculus::differentiate(f, v) else { return Ok(None) };
+        let d = simplify(&d)?;
+        if vars.iter().any(|w| d.depends_on(w)) {
+            return Ok(None);
+        }
+        row.push(d);
+    }
+    for v in vars {
+        constant = constant.subs(v, &node::n(0));
+    }
+    if constant == Node::Undefined {
+        return Ok(None);
+    }
+    row.push(simplify(&constant)?);
+    Ok(Some(row))
+}
+
+fn gauss(mut rows: Vec<Vec<Node>>, vars: &[String]) -> Result<Option<Vec<(String, Node)>>> {
+    let columns = vars.len();
+    let mut pivots = Vec::new();
+    let mut r = 0;
+    for col in 0..columns {
+        let candidates: Vec<usize> = (r..rows.len()).filter(|i| !rows[*i][col].is_zero()).collect();
+        let Some(p) = candidates
+            .iter()
+            .copied()
+            .find(|i| rows[*i][col].as_num().is_some())
+            .or_else(|| candidates.first().copied())
+        else {
+            continue;
+        };
+        rows.swap(r, p);
+        let inverse = node::pow(rows[r][col].clone(), node::n(-1));
+        for k in 0..=columns {
+            rows[r][k] = simplify(&node::mul(vec![rows[r][k].clone(), inverse.clone()]))?;
+        }
+        for i in 0..rows.len() {
+            if i == r || rows[i][col].is_zero() {
+                continue;
+            }
+            let factor = rows[i][col].clone();
+            for k in 0..=columns {
+                let value = node::sub(
+                    rows[i][k].clone(),
+                    node::mul(vec![factor.clone(), rows[r][k].clone()]),
+                );
+                rows[i][k] = simplify(&value)?;
+            }
+        }
+        pivots.push((r, col));
+        r += 1;
+        if r == rows.len() {
+            break;
+        }
+    }
+    if rows.iter().skip(r).any(|row| !simplify::is_zero(&row[columns])) {
+        return Ok(None);
+    }
+    let mut out = Vec::new();
+    for (row, col) in pivots {
+        let mut terms = vec![node::neg(rows[row][columns].clone())];
+        for k in col + 1..columns {
+            if !rows[row][k].is_zero() {
+                terms.push(node::neg(node::mul(vec![rows[row][k].clone(), node::sym(&vars[k])])));
+            }
+        }
+        out.push((vars[col].clone(), simplify(&node::add(terms))?));
+    }
+    Ok(Some(out))
+}
+
+fn numerator(f: &Node) -> Result<Node> {
+    let (rat, gens) = mpoly::rational_form(f, true)?;
+    Ok(rat.n.to_node(&gens))
+}
+
+type Assignment = Vec<(String, Node)>;
+
+fn near_zero(f: &Node, exact: bool) -> bool {
+    if exact {
+        return simplify::is_zero(f);
+    }
+    !f.has_symbols() && numeric::value(f).is_some_and(|v| v.abs() < 1e-6)
+}
+
+/// Innsettingsmetoden. Hver løsning er en tilordning og om den er eksakt.
+fn substitution(
+    equations: Vec<Node>,
+    vars: &[String],
+    exact: bool,
+    depth: u32,
+) -> Result<Vec<(Assignment, bool)>> {
+    if depth > MAX_DEPTH {
+        return Err(CasError::CannotSolve);
+    }
+    let mut remaining = Vec::new();
+    for f in equations {
+        if f == Node::Undefined {
+            return Ok(Vec::new());
+        }
+        if vars.iter().any(|v| f.depends_on(v)) {
+            remaining.push(f);
+        } else if !near_zero(&f, exact) {
+            return Ok(Vec::new());
+        }
+    }
+    if remaining.is_empty() {
+        return Ok(vec![(Vec::new(), exact)]);
+    }
+    let count = |f: &Node| vars.iter().filter(|v| f.depends_on(v)).count();
+    remaining.sort_by_key(|f| (count(f), f.size()));
+    let others = |skip: usize, name: &str, value: &Node| -> Result<Vec<Node>> {
+        remaining
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != skip)
+            .map(|(_, f)| {
+                let g = f.subs(name, value);
+                if g == Node::Undefined { Ok(g) } else { numerator(&g) }
+            })
+            .collect()
+    };
+    let without =
+        |name: &str| -> Vec<String> { vars.iter().filter(|v| *v != name).cloned().collect() };
+    // Først likninger med lineær variabel med tallkoeffisient, deretter én-variabel-likninger.
+    let mut linear: Option<(usize, String, Node)> = None;
+    'search: for numeric_only in [true, false] {
+        if !numeric_only && let Some(i) = remaining.iter().position(|f| count(f) == 1) {
+            let f = &remaining[i];
+            let name = vars.iter().find(|v| f.depends_on(v)).cloned().unwrap_or_default();
+            let roots = zeros(&prepare(f, &name), &name, Domain::Real, 0)?;
+            if roots.all {
+                return substitution(others(i, &name, &node::n(0))?, vars, exact, depth + 1);
+            }
+            let mut out = Vec::new();
+            for root in roots.list {
+                if root.param.is_some() {
+                    return Err(CasError::CannotSolve);
+                }
+                let rest = without(&name);
+                let next = others(i, &name, &root.value)?;
+                for (mut a, e) in substitution(next, &rest, exact && root.exact, depth + 1)? {
+                    a.push((name.clone(), root.value.clone()));
+                    out.push((a, e));
+                }
+            }
+            return Ok(out);
+        }
+        for (i, f) in remaining.iter().enumerate() {
+            for v in vars.iter().filter(|v| f.depends_on(v)) {
+                let Ok(d) = calculus::differentiate(f, v) else { continue };
+                let d = simplify(&d)?;
+                if d.depends_on(v) || d.is_zero() || (numeric_only && d.has_symbols()) {
+                    continue;
+                }
+                let rest = f.subs(v, &node::n(0));
+                if rest == Node::Undefined {
+                    continue;
+                }
+                let value = simplify(&node::neg(node::div(rest, d)))?;
+                linear = Some((i, v.clone(), value));
+                break 'search;
+            }
+        }
+    }
+    let Some((i, name, value)) = linear else { return Err(CasError::CannotSolve) };
+    let rest = without(&name);
+    let mut out = Vec::new();
+    for (mut a, e) in substitution(others(i, &name, &value)?, &rest, exact, depth + 1)? {
+        let mut v = value.clone();
+        for (w, x) in &a {
+            v = v.subs(w, x);
+        }
+        if v == Node::Undefined {
+            continue;
+        }
+        a.push((name.clone(), simplify(&v)?));
+        out.push((a, e));
+    }
+    Ok(out)
+}
+
+/// Løs et likningssystem.
+pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution>> {
+    if equations.is_empty() {
+        return invalid("Likningssystemet er tomt.");
+    }
+    if equations.iter().any(|e| matches!(e, Expr::Relation { .. })) {
+        return unsupported("Systemer av ulikheter i flere variabler støttes ikke.");
+    }
+    let vars = if vars.is_empty() { system_variables(equations) } else { vars.to_vec() };
+    let differences = equations.iter().map(convert::difference).collect::<Result<Vec<_>>>()?;
+    let numerators = differences.iter().map(numerator).collect::<Result<Vec<_>>>()?;
+    let mut conditions = Vec::new();
+    for e in equations {
+        for v in &vars {
+            constraints(e, v, &mut conditions);
+        }
+    }
+    let mut rows = Vec::new();
+    for f in &numerators {
+        match linear_row(f, &vars)? {
+            Some(row) => rows.push(row),
+            None => break,
+        }
+    }
+    let solutions: Vec<(Assignment, bool)> = if rows.len() == numerators.len() {
+        gauss(rows, &vars)?.map(|a| (a, true)).into_iter().collect()
+    } else {
+        substitution(numerators, &vars, true, 0)?
+    };
+    let mut solutions = solutions;
+    // Sorter løsningene etter verdiene i variabelrekkefølge.
+    let key = |a: &Assignment| -> Vec<f64> {
+        vars.iter()
+            .map(|v| {
+                a.iter()
+                    .find(|(w, _)| w == v)
+                    .and_then(|(_, x)| numeric::value(x))
+                    .unwrap_or(f64::INFINITY)
+            })
+            .collect()
+    };
+    solutions
+        .sort_by(|a, b| key(&a.0).partial_cmp(&key(&b.0)).unwrap_or(std::cmp::Ordering::Equal));
+    let mut out = Vec::new();
+    for (assignment, exact) in solutions {
+        let apply = |f: &Node| assignment.iter().fold(f.clone(), |acc, (v, x)| acc.subs(v, x));
+        let defined = conditions.iter().all(|c| {
+            let g = apply(c.argument());
+            if g == Node::Undefined {
+                return false;
+            }
+            let Some(v) = (!g.has_symbols()).then(|| numeric::value(&g)).flatten() else {
+                return true;
+            };
+            match c {
+                Constraint::NonZero(_) => v.abs() > 1e-9,
+                Constraint::Positive(_) => v > 0.0,
+                Constraint::NonNegative(_) => v > -1e-9,
+            }
+        });
+        if !defined {
+            continue;
+        }
+        if assignment.is_empty() {
+            out.push(Solution::All { vars: vars.clone() });
+            continue;
+        }
+        let mut values = Vec::new();
+        for v in &vars {
+            if let Some((_, x)) = assignment.iter().find(|(w, _)| w == v) {
+                let root = Root { value: x.clone(), exact, check: false, param: None };
+                values.push((v.clone(), root.to_expr()?));
+            }
+        }
+        let solution = Solution::Values { values, exact };
+        if !out.contains(&solution) {
+            out.push(solution);
+        }
+    }
+    Ok(out)
+}
+
+fn numeric_solution(var: &str, v: f64) -> Result<Solution> {
+    Ok(Solution::Values {
+        values: vec![(var.to_owned(), numeric::decimal_expr(v, DIGITS)?)],
+        exact: false,
+    })
+}
+
+fn function_of(expr: &Expr, var: &str) -> Result<Fun> {
+    Fun::new(&convert::difference(expr)?, var)
+}
+
+/// Numeriske løsninger av én likning i `[a, b]`, eller på hele tallinja.
+pub(crate) fn numeric_roots(
+    expr: &Expr,
+    var: &str,
+    range: Option<(f64, f64)>,
+) -> Result<Vec<Solution>> {
+    let fun = function_of(expr, var)?;
+    let f = |x: f64| fun.at(x);
+    let found = match range {
+        Some((a, b)) if a.is_finite() && b.is_finite() && a < b => numeric::roots_in(&f, a, b),
+        Some(_) => return invalid("Ugyldig intervall."),
+        None => numeric::roots_global(&f),
+    };
+    found.into_iter().map(|v| numeric_solution(var, v)).collect()
+}
+
+/// Newtons metode fra en startverdi.
+pub(crate) fn numeric_near(expr: &Expr, var: &str, start: f64) -> Result<Vec<Solution>> {
+    let fun = function_of(expr, var)?;
+    let f = |x: f64| fun.at(x);
+    let found = numeric::newton(&f, start).or_else(|| {
+        numeric::roots_global(&f)
+            .into_iter()
+            .min_by(|a, b| (a - start).abs().total_cmp(&(b - start).abs()))
+    });
+    found.into_iter().map(|v| numeric_solution(var, v)).collect()
+}
+
+/// Newtons metode for et kvadratisk system fra flere startpunkter.
+pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution>> {
+    use skolecas_expr::{Env, eval_f64};
+    let vars = if vars.is_empty() { system_variables(equations) } else { vars.to_vec() };
+    let n = vars.len();
+    if n != equations.len() || n > 3 {
+        return unsupported(
+            "Numerisk løsning krever like mange likninger som ukjente (høyst tre).",
+        );
+    }
+    let functions = equations
+        .iter()
+        .map(|e| convert::to_expr(&convert::difference(e)?))
+        .collect::<Result<Vec<_>>>()?;
+    struct Point<'a>(&'a [String], &'a [f64]);
+    impl Env for Point<'_> {
+        fn var(&self, name: &str) -> Option<f64> {
+            self.0.iter().position(|v| v == name).map(|i| self.1[i])
+        }
+    }
+    let eval = |p: &[f64]| -> Result<Vec<f64>> {
+        functions.iter().map(|f| Ok(eval_f64(f, &Point(&vars, p))?)).collect()
+    };
+    let seeds = [0.5, -0.7, 2.1, -3.3, 7.9, -11.0];
+    let mut found: Vec<Vec<f64>> = Vec::new();
+    for index in 0..seeds.len().pow(n as u32) {
+        let mut p: Vec<f64> =
+            (0..n).map(|i| seeds[index / seeds.len().pow(i as u32) % seeds.len()]).collect();
+        for _ in 0..60 {
+            let value = eval(&p)?;
+            let mut jacobian = vec![vec![0.0; n + 1]; n];
+            for k in 0..n {
+                let h = 1e-7 * p[k].abs().max(1.0);
+                let mut q = p.clone();
+                q[k] += h;
+                let moved = eval(&q)?;
+                for i in 0..n {
+                    jacobian[i][k] = (moved[i] - value[i]) / h;
+                }
+            }
+            for i in 0..n {
+                jacobian[i][n] = value[i];
+            }
+            let Some(step) = solve_dense(jacobian) else { break };
+            for k in 0..n {
+                p[k] -= step[k];
+            }
+            if !p.iter().all(|v| v.is_finite()) || step.iter().all(|s| s.abs() < 1e-13) {
+                break;
+            }
+        }
+        let converged = p.iter().all(|v| v.is_finite()) && eval(&p)?.iter().all(|v| v.abs() < 1e-8);
+        let new = !found
+            .iter()
+            .any(|q| q.iter().zip(&p).all(|(a, b)| (a - b).abs() < 1e-6 * a.abs().max(1.0)));
+        if converged && new && found.len() < 20 {
+            found.push(p);
+        }
+    }
+    found.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    found
+        .into_iter()
+        .map(|p| {
+            let values = vars
+                .iter()
+                .zip(p)
+                .map(|(v, x)| {
+                    let x = if x.abs() < 1e-11 { 0.0 } else { x };
+                    Ok((v.clone(), numeric::decimal_expr(x, DIGITS)?))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            Ok(Solution::Values { values, exact: false })
+        })
+        .collect()
+}
+
+fn solve_dense(mut a: Vec<Vec<f64>>) -> Option<Vec<f64>> {
+    let n = a.len();
+    for col in 0..n {
+        let p = (col..n).max_by(|i, j| a[*i][col].abs().total_cmp(&a[*j][col].abs()))?;
+        if a[p][col].abs() < 1e-14 || !a[p][col].is_finite() {
+            return None;
+        }
+        a.swap(col, p);
+        for i in 0..n {
+            if i != col {
+                let f = a[i][col] / a[col][col];
+                for k in col..=n {
+                    a[i][k] -= f * a[col][k];
+                }
+            }
+        }
+    }
+    Some((0..n).map(|i| a[i][n] / a[i][i]).collect())
+}
