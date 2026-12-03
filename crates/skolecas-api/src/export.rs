@@ -163,6 +163,9 @@ fn save(
         return Ok(json!({ "done": false }));
     };
     fs::write(&path, content).map_err(|e| e.to_string())?;
+    if command == "exam_save_log" {
+        lock(host).exam_log_seen();
+    }
     Ok(json!({ "done": true }))
 }
 

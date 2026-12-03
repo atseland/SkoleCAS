@@ -2,6 +2,7 @@
 // (crates/skolecas-api/examples/e2e_server.rs).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { t } from "./i18n";
 
 export const inApp = "__TAURI_INTERNALS__" in window;
 
@@ -64,6 +65,31 @@ if (!inApp) {
 let previous: Promise<unknown> = Promise.resolve();
 // --- /e2e ---
 
+// --- skall ---
+/** Motorens svar på en kommando som fikk panic (crates/skolecas-api/src/guard.rs). */
+const ENGINE_PANIC = "enginePanic";
+
+/** Kallet ble stoppet av en feil i motoren. Den har ryddet opp og tar imot nye kommandoer. */
+export class EngineCrashed {
+  toString() {
+    return t("engine.crashed");
+  }
+}
+
+let crashed = () => {};
+/** `handler` kalles hver gang motoren har måttet stoppe en kommando. */
+export const onEngineCrash = (handler: () => void) => void (crashed = handler);
+
+function engineError(error: unknown): unknown {
+  if (error !== ENGINE_PANIC) return error;
+  crashed();
+  return new EngineCrashed();
+}
+
+const reported = <T>(reply: Promise<T>) =>
+  reply.catch((error: unknown) => Promise.reject(engineError(error)));
+// --- /skall ---
+
 async function send<T>(body: string): Promise<T> {
   const response = await fetch("/rpc", {
     method: "POST",
@@ -72,7 +98,7 @@ async function send<T>(body: string): Promise<T> {
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const reply = (await response.json()) as { ok?: T; error?: string };
-  if (reply.error !== undefined) throw reply.error;
+  if (reply.error !== undefined) throw engineError(reply.error);
   return reply.ok as T;
 }
 
@@ -87,12 +113,13 @@ function post<T>(command: string, args: object): Promise<T> {
 
 export function call<T>(command: string, args: object = {}): Promise<T> {
   if (!inApp) return post<T>(command, args);
-  if (command === "close_window") return invoke<T>(command, args as Record<string, unknown>);
-  if (FILE_COMMANDS.includes(command)) return invoke<T>("file", { command, args });
+  if (command === "close_window")
+    return reported(invoke<T>(command, args as Record<string, unknown>));
+  if (FILE_COMMANDS.includes(command)) return reported(invoke<T>("file", { command, args }));
   // Motorkommandoer køes i skallet og kjøres på en egen tråd; svaret kommer på kanalen.
   return new Promise<T>((resolve, reject) => {
     const reply = new Channel<{ ok?: T; error?: string }>();
-    reply.onmessage = (m) => (m.error != null ? reject(m.error) : resolve(m.ok as T));
+    reply.onmessage = (m) => (m.error != null ? reject(engineError(m.error)) : resolve(m.ok as T));
     invoke("engine", { command, args, reply }).catch(reject);
   });
 }

@@ -1,21 +1,16 @@
 //! Vinduet under eksamensmodus: fullskjerm, øverst, uten minimering, og loggføring av tapt fokus
-//! og forsøk på å lukke eller minimere. Selve reglene ligger i [`skolecas_api::Host`].
+//! og forsøk på å lukke eller minimere. Hva som skjer ved hver hendelse, står i [`crate::policy`];
+//! reglene for innholdet ligger i [`skolecas_api::Host`].
 //!
-//! Låsen på verten holdes aldri mens vinduet endres: endringene kan selv gi vindushendelser.
+//! Ingenting her venter på verten: eksamensflagget leses fra [`AppState`], og hendelsene legges i
+//! motorens kø.
 
-use skolecas_api::ExamEventKind;
-use skolecas_api::rpc::lock;
+use std::sync::atomic::Ordering;
+
 use tauri::{AppHandle, Manager, Window, WindowEvent};
 
+use crate::policy::{self, Action, Signal};
 use crate::{AppState, MAIN_WINDOW};
-
-fn active(app: &AppHandle) -> bool {
-    lock(&app.state::<AppState>().host).exam_active()
-}
-
-fn report(app: &AppHandle, kind: ExamEventKind) {
-    lock(&app.state::<AppState>().host).exam_event(kind);
-}
 
 /// Lås eller frigjør vinduet. Går en av endringene galt, loggføres hendelsene likevel.
 pub(crate) fn apply(app: &AppHandle, active: bool) {
@@ -26,53 +21,62 @@ pub(crate) fn apply(app: &AppHandle, active: bool) {
     }
 }
 
-/// Etter en kommando: tilpass vinduet når eksamensmodus starter eller slutter.
-pub(crate) fn after_command(app: &AppHandle, command: &str) {
-    if matches!(command, "exam_start" | "exam_end") {
-        apply(app, active(app));
+/// Motoren melder hvordan det står: tilpass vinduet når eksamensmodus starter eller slutter.
+pub(crate) fn mirror(app: &AppHandle, active: bool) {
+    if app.state::<AppState>().exam.swap(active, Ordering::SeqCst) != active {
+        apply(app, active);
     }
 }
 
-/// Ta opp igjen låsen når appen startes mens en eksamen pågår.
-pub(crate) fn resume(app: &AppHandle) {
-    if active(app) {
-        apply(app, true);
-    }
-}
-
-/// En filvelger skal ikke havne bak vinduet. `open` er `true` mens den er framme.
+/// En filvelger skal ikke havne bak vinduet. `open` er `true` når en kommer fram.
 pub(crate) fn dialog(app: &AppHandle, open: bool) {
-    if active(app)
-        && let Some(window) = app.get_webview_window(MAIN_WINDOW)
-    {
-        let _ = window.set_always_on_top(!open);
+    let state = app.state::<AppState>();
+    let dialogs = if open {
+        state.dialogs.fetch_add(1, Ordering::SeqCst) + 1
+    } else {
+        state.dialogs.fetch_sub(1, Ordering::SeqCst) - 1
+    };
+    let exam = state.exam.load(Ordering::SeqCst);
+    if exam && let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        let _ = window.set_always_on_top(policy::on_top(exam, dialogs));
+    }
+}
+
+fn signal(window: &Window, event: &WindowEvent) -> Signal {
+    match event {
+        WindowEvent::CloseRequested { .. } => Signal::CloseRequested,
+        WindowEvent::Focused(focused) => Signal::Focused(*focused),
+        WindowEvent::Resized(_) => {
+            Signal::Resized { minimized: window.is_minimized().is_ok_and(|m| m) }
+        }
+        _ => Signal::Other,
     }
 }
 
 /// Hendelser i vinduet. `true` når hendelsen er ferdig behandlet her.
 pub(crate) fn window_event(window: &Window, event: &WindowEvent) -> bool {
-    let app = window.app_handle();
-    if !active(app) {
+    let state = window.app_handle().state::<AppState>();
+    if !state.exam.load(Ordering::SeqCst) {
         return false;
     }
-    match event {
-        WindowEvent::CloseRequested { api, .. } => {
-            api.prevent_close();
-            report(app, ExamEventKind::CloseAttempt);
-        }
-        WindowEvent::Focused(false) => report(app, ExamEventKind::FocusLost),
-        WindowEvent::Focused(true) => {
-            report(app, ExamEventKind::FocusGained);
-            if window.is_fullscreen().is_ok_and(|full| !full) {
-                let _ = window.set_fullscreen(true);
+    for action in policy::during_exam(signal(window, event)) {
+        match *action {
+            Action::PreventClose => {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                }
+            }
+            Action::Report(kind) => state.report(kind),
+            Action::RestoreFullscreen => {
+                if window.is_fullscreen().is_ok_and(|full| !full) {
+                    let _ = window.set_fullscreen(true);
+                }
+            }
+            Action::Unminimize => {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
             }
         }
-        WindowEvent::Resized(_) if window.is_minimized().is_ok_and(|m| m) => {
-            report(app, ExamEventKind::MinimizeAttempt);
-            let _ = window.unminimize();
-            let _ = window.set_focus();
-        }
-        _ => {}
     }
     true
 }

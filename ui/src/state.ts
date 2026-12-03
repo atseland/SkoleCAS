@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 import { reducedMotion } from "./a11y";
 import { api, type CasRow, type DocumentState, type ObjectDto, type Slider } from "./api";
 import { t } from "./i18n";
+import { EngineCrashed, onEngineCrash } from "./transport";
 
 export const [objects, setObjects] = createSignal<ObjectDto[]>([]);
 export const [casRows, setCasRows] = createSignal<CasRow[]>([]);
@@ -17,7 +18,12 @@ export const [revision, setRevision] = createSignal(0);
 /** Melding om noe som gikk galt, vist øverst. */
 export const [notice, setNotice] = createSignal<string>();
 
-export const fail = (reason: unknown) => setNotice(t("engine.failed", { reason: String(reason) }));
+export const fail = (reason: unknown) =>
+  setNotice(
+    reason instanceof EngineCrashed
+      ? String(reason)
+      : t("engine.failed", { reason: String(reason) }),
+  );
 
 let refreshing: Promise<void> | undefined;
 let stale = false;
@@ -171,3 +177,19 @@ export function redo() {
   pauseAll();
   void change(api.redo());
 }
+
+// --- skall ---
+/** Korteste tid mellom to hentinger etter at motoren har stoppet en kommando. */
+const RECOVER_MS = 2000;
+let recovered = 0;
+
+// Motoren har rullet tilbake det den holdt på med, så det som vises hentes på nytt. Feiler selve
+// hentingen eller tegningen på samme måte, skal det ikke gå i ring.
+onEngineCrash(() => {
+  pauseAll();
+  setNotice(t("engine.crashed"));
+  if (Date.now() - recovered < RECOVER_MS) return;
+  recovered = Date.now();
+  void refresh();
+});
+// --- /skall ---

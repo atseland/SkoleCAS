@@ -1,7 +1,8 @@
 //! Menylinjen på macOS.
 //!
 //! Standardmenyens «Avslutt» avslutter prosessen uten å spørre vinduet. Her lukker valget heller
-//! hovedvinduet, slik at ulagrede endringer fanges opp. Filvalgene sendes til grensesnittet, som
+//! hovedvinduet, slik at ulagrede endringer fanges opp (for «Avslutt» fra Dock, se
+//! `quit_macos.rs`). Filvalgene sendes til grensesnittet, som
 //! spør om ulagrede endringer før noe byttes ut.
 
 use tauri::{Builder, Wry};

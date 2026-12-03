@@ -16,6 +16,11 @@ export const [exam, setExam] = createSignal<ExamStatus>({
   minimizeAttempts: 0,
   pasteBlocked: 0,
   restarts: 0,
+  fileDialogs: 0,
+  dialogSeconds: 0,
+  dialogFocusLosses: 0,
+  log: false,
+  logPending: false,
 });
 export const examActive = () => exam().active;
 export const [summary, setSummary] = createSignal<ExamSummary>();
@@ -37,6 +42,26 @@ export async function startExam(blockPaste: boolean) {
 export async function endExam() {
   setSummary(await prefsApi.examEnd());
   await refreshExam();
+}
+
+/** Vis oppsummeringen av den sist avsluttede eksamenen. */
+export async function showLastLog() {
+  try {
+    setSummary((await prefsApi.examSummary()) ?? undefined);
+  } catch (reason) {
+    fail(reason);
+  }
+}
+
+/** Ble appen lukket før loggen var lagret, vises den ved neste oppstart. */
+export async function offerPendingLog() {
+  if (exam().logPending) await showLastLog();
+}
+
+/** Lukk oppsummeringen. Loggen beholdes og kan hentes fram fra menyen. */
+export function dismissSummary() {
+  setSummary(undefined);
+  prefsApi.examLogSeen().then(setExam).catch(fail);
 }
 
 const report = (kind: ExamEventKind) => {

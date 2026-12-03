@@ -308,18 +308,18 @@ impl Session {
 
 impl Host {
     pub fn app_settings(&self) -> AppSettings {
-        self.app.clone()
+        self.visible_settings()
     }
 
     /// Husk appens valg og skriv dem til datamappen.
     pub fn set_app_settings(&mut self, settings: AppSettings) -> Result<AppSettings, String> {
-        self.app = settings.cleaned();
-        self.session.set_defaults(self.app.defaults.clone());
+        self.app = self.keeping_hidden_text(settings.cleaned());
+        self.apply_defaults();
         if let Some(dir) = &self.dir {
             fs::create_dir_all(dir).map_err(|e| e.to_string())?;
             let json = serde_json::to_vec_pretty(&self.app).map_err(|e| e.to_string())?;
             fs::write(dir.join(SETTINGS_FILE), json).map_err(|e| e.to_string())?;
         }
-        Ok(self.app.clone())
+        Ok(self.app_settings())
     }
 }

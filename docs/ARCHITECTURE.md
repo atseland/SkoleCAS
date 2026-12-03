@@ -233,3 +233,24 @@ så lagring, angring og navnebytte følger med.
   ledd for ledd. Motoren kjører én kommando om gangen, så eksporten er en jobb: `anim_start` tar et
   øyeblikksbilde, `anim_step` tegner noen bilder om gangen (framdrift og avbryt), `anim_save` skriver
   GIF eller PNG-zip dit brukeren velger. Spor tegnes ikke i animasjonen.
+
+## Skallet: motorkø, panic og avslutning
+
+- **Hovedtråden venter aldri på motoren.** Den leser eksamensflagget fra `AppState`, prøver låsen
+  uten å vente (`rpc::try_lock`), og legger resten i motorens kø (`src-tauri/src/engine.rs`):
+  kommandoer, eksamenshendelser (med tidspunktet de skjedde) og automatisk sikkerhetskopi.
+- **Panic stopper ikke motoren.** Alt går gjennom `rpc::call_guarded`/`rpc::guarded` (også i
+  testserveren) og `rpc::call_file`. Svaret er `enginePanic`, som grensesnittet oversetter.
+  `Construction::edit` ruller selv tilbake en endring; i tillegg forkastes åpne grupper
+  (transaksjoner og bevegelser går tilbake til der de begynte), påbegynte verktøy og eksporter.
+  Kan dokumentet ikke skrives ut etterpå, røres ikke sikkerhetskopien. Tas en panic utenfor vernet,
+  rydder neste `rpc::lock`. `test_panic` finnes bare i debug-bygg.
+- **Filkommandoer går ikke i køen som jobber** (API-9). Da ville motoren stått stille mens
+  filvelgeren er framme. I stedet kjøres de på en egen tråd med motorens stakk, etter at alt som alt
+  står i køen er utført, og tar låsen i korte perioder. Byttes dokumentet mens velgeren står, avvises
+  lagring og import (`Host::same_document`). Alternativet, å dele hver filkommando i jobber før og
+  etter velgeren, er mulig senere, men krever at alle filkommandoene skrives om.
+- **Avslutning:** vinduets lukkeknapp, menyvalget og `ExitRequested` går gjennom samme beslutning
+  (`policy::closing`). «Avslutt» i Dock og utlogging på macOS gir ingen Tauri-hendelse;
+  `quit_macos.rs` gir app-delegaten `applicationShouldTerminate:`.
+
