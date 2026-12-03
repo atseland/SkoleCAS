@@ -1,8 +1,8 @@
 //! Vokter at kommandoregisteret ([`skolecas_expr::commands`]) er den eneste kilden til
 //! kommandonavn: ingen kildefil utenfor det skriver et norsk kommandonavn som en egen streng.
 //!
-//! Bare de norske skrivemåtene sjekkes. De engelske er ofte like variantnavnene i lagrede filer
-//! (`"Root"`, `"Centroid"`), som ikke er kommandonavn.
+//! De norske og felles skrivemåtene sjekkes. De engelske er ofte like variantnavnene i lagrede
+//! filer (`"Root"`, `"Centroid"`), som ikke er kommandonavn.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -11,12 +11,16 @@ use skolecas_expr::commands::{COMMANDS, Language};
 
 /// Filene som skriver de samme ordene i en annen betydning (eller ennå har sine egne), og hvilke.
 const ALLOWED: &[(&str, &[&str])] = &[
+    // Variantnavnet i lagrede filer.
+    ("skolecas-geo/src/command.rs", &["Tangent"]),
+    // Skrivemåten som også er et cellenavn.
+    ("skolecas-geo/src/construction.rs", &["R2"]),
     // Substantiv i skjermlesertekstene: «Linje», «Sirkel».
     (
         "skolecas-api/src/a11y.rs",
         &["Linje", "Linjestykke", "Mangekant", "Sirkel", "Stråle", "Vektor", "Vinkel"],
     ),
-    ("skolecas-api/src/a11y/conic.rs", &["Sirkel"]),
+    ("skolecas-api/src/a11y/conic.rs", &["Ellipse", "Sirkel"]),
     // Knappene i CAS-feltet og avvisningen av tegnekommandoene der.
     (
         "skolecas-api/src/cas_engine.rs",
@@ -33,7 +37,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
         ],
     ),
     // Operasjonen slik den navngis i feilmeldingene om matriser.
-    ("skolecas-cas/src/matrix.rs", &["Invers", "Rang", "Trappeform"]),
+    ("skolecas-cas/src/matrix.rs", &["Determinant", "Invers", "Rang", "Trappeform"]),
     // Modusnavn i eksporten; dokumentlaget avhenger ikke av uttrykkslaget.
     (
         "skolecas-doc/src/export.rs",
@@ -88,10 +92,10 @@ fn literals(source: &str) -> BTreeSet<String> {
 
 #[test]
 fn command_names_are_only_written_in_the_table() {
-    let norwegian: BTreeSet<&str> = COMMANDS
+    let checked: BTreeSet<&str> = COMMANDS
         .iter()
         .flat_map(|c| c.names)
-        .filter(|n| n.language == Language::Norwegian)
+        .filter(|n| matches!(n.language, Language::Norwegian | Language::Both))
         .map(|n| n.text)
         .filter(|n| n.chars().next().is_some_and(char::is_uppercase))
         .collect();
@@ -114,7 +118,7 @@ fn command_names_are_only_written_in_the_table() {
         let source = std::fs::read_to_string(&path).expect("kildefil");
         let stray: Vec<String> = literals(&source)
             .into_iter()
-            .filter(|l| norwegian.contains(l.as_str()))
+            .filter(|l| checked.contains(l.as_str()))
             .filter(|l| !allowed.is_some_and(|a| a.contains(&l.as_str())))
             .collect();
         if !stray.is_empty() {

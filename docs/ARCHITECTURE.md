@@ -153,7 +153,7 @@ expr fordi leksikalanalysen er den laveste som trenger den.
   nøyaktig, CAS og regnearket uten forskjell.
 - Hjelpetekstene (`skolecas-api/src/commands_help/registry.rs`) skriver navnene selv; testene der
   holder navn, signaturer og antall argumenter i takt med tabellen.
-- `skolecas-expr/tests/single_source.rs` feiler hvis en kildefil skriver et norsk kommandonavn som
+- `skolecas-expr/tests/single_source.rs` feiler hvis en kildefil skriver et norsk eller felles kommandonavn som
   egen streng. Unntakene (ord brukt i en annen betydning) står i testen.
 
 Ny kommando: en rad i `COMMANDS` (og en variant i operasjonen), grenen i motoren, og en oppføring
