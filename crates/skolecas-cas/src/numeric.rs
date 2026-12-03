@@ -1,0 +1,426 @@
+//! Numeriske metoder. All flyttallsevaluering går gjennom [`skolecas_expr::eval_f64`].
+
+use skolecas_expr::{BindVar, EmptyEnv, Expr, Number, eval_f64};
+
+use crate::convert;
+use crate::error::{CasError, Result};
+use crate::node::Node;
+
+/// Verdien til et konstant uttrykk, når den er endelig.
+pub(crate) fn value(node: &Node) -> Option<f64> {
+    let expr = convert::to_expr(node).ok()?;
+    eval_f64(&expr, &EmptyEnv).ok().filter(|v| v.is_finite())
+}
+
+/// En funksjon av én variabel.
+pub(crate) struct Fun {
+    expr: Expr,
+    var: String,
+}
+
+impl Fun {
+    /// Feiler når uttrykket har andre ukjente enn `var`, eller ikke kan regnes ut.
+    pub(crate) fn new(node: &Node, var: &str) -> Result<Fun> {
+        let f = Fun { expr: convert::to_expr(node)?, var: var.to_owned() };
+        eval_f64(&f.expr, &BindVar { name: var, value: 0.5, parent: &EmptyEnv })?;
+        Ok(f)
+    }
+
+    pub(crate) fn at(&self, x: f64) -> f64 {
+        let env = BindVar { name: &self.var, value: x, parent: &EmptyEnv };
+        eval_f64(&self.expr, &env).unwrap_or(f64::NAN)
+    }
+}
+
+/// Halveringsmetoden i et intervall med fortegnsskifte. `None` hvis skiftet skyldes en pol.
+fn bisect(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> Option<f64> {
+    let (mut fa, fb) = (f(a), f(b));
+    let reference = fa.abs().min(fb.abs());
+    for _ in 0..200 {
+        let m = 0.5 * (a + b);
+        if m <= a || m >= b {
+            break;
+        }
+        let fm = f(m);
+        if fm == 0.0 {
+            return Some(m);
+        }
+        if !fm.is_finite() {
+            return None;
+        }
+        if (fm < 0.0) == (fa < 0.0) {
+            a = m;
+            fa = fm;
+        } else {
+            b = m;
+        }
+    }
+    let m = 0.5 * (a + b);
+    let fm = f(m).abs();
+    (fm <= 1e-6 || fm < 1e-3 * reference).then_some(m)
+}
+
+/// Minste verdi av `|f|` i et intervall (gyllent snitt), for røtter uten fortegnsskifte.
+fn minimize_abs(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
+    const R: f64 = 0.618_033_988_749_894_9;
+    for _ in 0..100 {
+        let c = b - R * (b - a);
+        let d = a + R * (b - a);
+        if f(c).abs() < f(d).abs() {
+            b = d;
+        } else {
+            a = c;
+        }
+    }
+    0.5 * (a + b)
+}
+
+fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], out: &mut Vec<f64>) {
+    let values: Vec<f64> = points.iter().map(|x| f(*x)).collect();
+    for i in 0..points.len() {
+        let (x, y) = (points[i], values[i]);
+        if y == 0.0 {
+            // Områder der funksjonen er konstant null gir ingen enkeltrøtter.
+            let flat =
+                i > 0 && values[i - 1] == 0.0 || i + 1 < points.len() && values[i + 1] == 0.0;
+            if !flat {
+                out.push(x);
+            }
+            continue;
+        }
+        if i + 1 < points.len() {
+            let z = values[i + 1];
+            if y.is_finite() && z.is_finite() && z != 0.0 && (y < 0.0) != (z < 0.0) {
+                out.extend(bisect(f, x, points[i + 1]));
+            }
+        }
+        if i > 0 && i + 1 < points.len() {
+            let (p, q) = (values[i - 1], values[i + 1]);
+            if y.abs() < p.abs() && y.abs() < q.abs() && (p < 0.0) == (q < 0.0) && y.abs() < 1.0 {
+                let m = minimize_abs(f, points[i - 1], points[i + 1]);
+                if f(m).abs() < 1e-10 {
+                    out.push(m);
+                }
+            }
+        }
+    }
+}
+
+fn dedupe(mut roots: Vec<f64>) -> Vec<f64> {
+    roots.retain(|r| r.is_finite());
+    roots.sort_by(f64::total_cmp);
+    roots.dedup_by(|a, b| (*a - *b).abs() <= 1e-6 * b.abs().max(1.0));
+    roots
+        .into_iter()
+        .map(|r| {
+            // Rydd bort avrundingsstøy.
+            let near = (r * 1e9).round() / 1e9;
+            if (near - r).abs() < 1e-11 { near + 0.0 } else { r }
+        })
+        .collect()
+}
+
+/// Røtter i `[a, b]`.
+pub(crate) fn roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Vec<f64> {
+    const STEPS: usize = 4000;
+    let h = (b - a) / STEPS as f64;
+    let points: Vec<f64> = (0..=STEPS).map(|i| a + h * i as f64).collect();
+    let mut out = Vec::new();
+    scan_points(f, &points, &mut out);
+    dedupe(out)
+}
+
+pub(crate) const MAX_ROOTS: usize = 20;
+
+/// Røtter på hele tallinja: tett rundt origo og logaritmisk utover.
+pub(crate) fn roots_global(f: &dyn Fn(f64) -> f64) -> Vec<f64> {
+    let mut points: Vec<f64> = Vec::new();
+    let far: Vec<f64> = (1..=600).map(|i| 100.0 * 10f64.powf(4.0 * i as f64 / 600.0)).collect();
+    points.extend(far.iter().rev().map(|x| -x));
+    // Forskyvningen hindrer at prøvepunktene treffer poler i heltall.
+    points.extend((-10_000..=10_000).map(|i| i as f64 * 0.01));
+    points.extend(far.iter());
+    let mut out = Vec::new();
+    scan_points(f, &points, &mut out);
+    let mut out = dedupe(out);
+    // Ved uendelig mange røtter beholdes de nærmest origo.
+    if out.len() > MAX_ROOTS {
+        out.sort_by(|a, b| a.abs().total_cmp(&b.abs()));
+        out.truncate(MAX_ROOTS);
+        out.sort_by(f64::total_cmp);
+    }
+    out
+}
+
+/// Newtons metode med numerisk derivert, startet i `x0`.
+pub(crate) fn newton(f: &dyn Fn(f64) -> f64, x0: f64) -> Option<f64> {
+    let mut x = x0;
+    for _ in 0..100 {
+        let y = f(x);
+        if !y.is_finite() {
+            return None;
+        }
+        if y == 0.0 {
+            return Some(x);
+        }
+        let h = 1e-6 * x.abs().max(1.0);
+        let d = (f(x + h) - f(x - h)) / (2.0 * h);
+        if !d.is_finite() || d == 0.0 {
+            x += h * 10.0;
+            continue;
+        }
+        let mut step = y / d;
+        // Demping: godta bare steg som gjør |f| mindre.
+        let mut next = x - step;
+        for _ in 0..30 {
+            if f(next).abs() < y.abs() {
+                break;
+            }
+            step *= 0.5;
+            next = x - step;
+        }
+        if (next - x).abs() <= 1e-14 * x.abs().max(1.0) {
+            x = next;
+            break;
+        }
+        x = next;
+    }
+    (f(x).abs() < 1e-7).then_some(x)
+}
+
+fn horner(c: &[f64], x: f64) -> f64 {
+    c.iter().rev().fold(0.0, |acc, k| acc * x + k)
+}
+
+/// Alle reelle røtter i et polynom (koeffisienter fra grad 0), isolert via de deriverte.
+pub(crate) fn polynomial_roots(c: &[f64]) -> Vec<f64> {
+    let mut c = c.to_vec();
+    while c.last() == Some(&0.0) {
+        c.pop();
+    }
+    match c.len() {
+        0 | 1 => return Vec::new(),
+        2 => return vec![-c[0] / c[1]],
+        _ => {}
+    }
+    let derivative: Vec<f64> = c.iter().enumerate().skip(1).map(|(i, k)| k * i as f64).collect();
+    let lead = c[c.len() - 1];
+    let bound = 1.0 + c.iter().map(|k| (k / lead).abs()).fold(0.0, f64::max);
+    let mut marks = vec![-bound];
+    marks.extend(polynomial_roots(&derivative).into_iter().filter(|x| x.abs() < bound));
+    marks.push(bound);
+    let f = |x: f64| horner(&c, x);
+    let scale = c.iter().map(|k| k.abs()).fold(0.0, f64::max);
+    let mut out = Vec::new();
+    for w in marks.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let (fa, fb) = (f(a), f(b));
+        if (fa < 0.0) != (fb < 0.0) && fa != 0.0 && fb != 0.0 {
+            out.extend(bisect(&f, a, b));
+        }
+    }
+    for m in &marks {
+        if f(*m).abs() <= 1e-11 * scale * m.abs().max(1.0).powi(c.len() as i32 - 1) {
+            out.push(*m);
+        }
+    }
+    dedupe(out)
+}
+
+/// Alle komplekse røtter (Durand–Kerner), som `(reell, imaginær)`.
+pub(crate) fn complex_roots(c: &[f64]) -> Vec<(f64, f64)> {
+    let degree = c.len().saturating_sub(1);
+    if degree == 0 {
+        return Vec::new();
+    }
+    let lead = c[degree];
+    let c: Vec<f64> = c.iter().map(|k| k / lead).collect();
+    let mul = |a: (f64, f64), b: (f64, f64)| (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
+    let mut seed = (1.0, 0.0);
+    let mut z: Vec<(f64, f64)> = (0..degree)
+        .map(|_| {
+            seed = mul(seed, (0.4, 0.9));
+            seed
+        })
+        .collect();
+    for _ in 0..1000 {
+        let mut moved = 0.0f64;
+        for i in 0..degree {
+            let p = c.iter().rev().fold((0.0, 0.0), |acc, k| {
+                let t = mul(acc, z[i]);
+                (t.0 + k, t.1)
+            });
+            let mut q = (1.0, 0.0);
+            for j in 0..degree {
+                if i != j {
+                    q = mul(q, (z[i].0 - z[j].0, z[i].1 - z[j].1));
+                }
+            }
+            let n = q.0 * q.0 + q.1 * q.1;
+            if n == 0.0 {
+                continue;
+            }
+            let t = mul(p, (q.0 / n, -q.1 / n));
+            z[i] = (z[i].0 - t.0, z[i].1 - t.1);
+            moved = moved.max(t.0.abs() + t.1.abs());
+        }
+        if moved < 1e-14 {
+            break;
+        }
+    }
+    z.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    z
+}
+
+/// Gauss–Kronrod 7/15 på ett delintervall: (verdi, feilanslag).
+fn kronrod(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> (f64, f64) {
+    const X: [f64; 8] = [
+        0.991_455_371_120_812_6,
+        0.949_107_912_342_758_5,
+        0.864_864_423_359_769_1,
+        0.741_531_185_599_394_4,
+        0.586_087_235_467_691_1,
+        0.405_845_151_377_397_2,
+        0.207_784_955_007_898_47,
+        0.0,
+    ];
+    const WK: [f64; 8] = [
+        0.022_935_322_010_529_224,
+        0.063_092_092_629_978_55,
+        0.104_790_010_322_250_18,
+        0.140_653_259_715_525_92,
+        0.169_004_726_639_267_9,
+        0.190_350_578_064_785_4,
+        0.204_432_940_075_298_9,
+        0.209_482_141_084_727_83,
+    ];
+    const WG: [f64; 4] = [
+        0.129_484_966_168_869_7,
+        0.279_705_391_489_276_67,
+        0.381_830_050_505_118_9,
+        0.417_959_183_673_469_4,
+    ];
+    let center = 0.5 * (a + b);
+    let half = 0.5 * (b - a);
+    let middle = f(center);
+    let mut k = middle * WK[7];
+    let mut g = middle * WG[3];
+    for i in 0..7 {
+        let v = f(center - half * X[i]) + f(center + half * X[i]);
+        k += WK[i] * v;
+        if i % 2 == 1 {
+            g += WG[i / 2] * v;
+        }
+    }
+    (k * half, ((k - g) * half).abs())
+}
+
+/// Adaptiv numerisk integrasjon.
+pub(crate) fn quadrature(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<f64> {
+    let mut stack = vec![(a, b, 0u32)];
+    let mut total = 0.0;
+    let mut error = 0.0;
+    let mut work = 0;
+    while let Some((a, b, depth)) = stack.pop() {
+        let (value, err) = kronrod(f, a, b);
+        work += 1;
+        if value.is_nan() {
+            return Err(CasError::Undefined);
+        }
+        if !value.is_finite() {
+            return Err(CasError::DivergentIntegral);
+        }
+        if err <= 1e-11 * value.abs().max(1.0) || depth >= 40 || work > 4000 {
+            total += value;
+            error += err;
+        } else {
+            let m = 0.5 * (a + b);
+            stack.push((a, m, depth + 1));
+            stack.push((m, b, depth + 1));
+        }
+    }
+    if error > 1e-5 * total.abs().max(1.0) || total.abs() > 1e15 {
+        return Err(CasError::DivergentIntegral);
+    }
+    Ok(total)
+}
+
+/// Avrund til `digits` gjeldende siffer.
+pub(crate) fn round_significant(v: f64, digits: u8) -> f64 {
+    if v == 0.0 || !v.is_finite() {
+        return v;
+    }
+    let digits = usize::from(digits.clamp(1, 17));
+    format!("{:.*e}", digits - 1, v).parse().unwrap_or(v)
+}
+
+/// Desimaltall som uttrykk. Heltallige verdier skrives uten desimaler.
+pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
+    let v = round_significant(v, digits) + 0.0;
+    if v.is_nan() {
+        return Err(CasError::Undefined);
+    }
+    if v.is_infinite() {
+        let inf = Expr::Constant(skolecas_expr::Constant::Infinity);
+        return Ok(if v > 0.0 { inf } else { Expr::negate(inf) });
+    }
+    let magnitude = v.abs();
+    let number = if v.fract() == 0.0 && magnitude < 1e15 {
+        Expr::int(magnitude as i64)
+    } else {
+        Expr::Number(Number::decimal(magnitude).ok_or(CasError::Undefined)?)
+    };
+    Ok(if v < 0.0 { Expr::negate(number) } else { number })
+}
+
+/// Erstatt alle konstante deluttrykk med desimaltilnærminger.
+pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
+    let constant = expr.free_symbols().is_empty();
+    if constant
+        && matches!(
+            expr,
+            Expr::Number(_)
+                | Expr::Constant(_)
+                | Expr::Unary { .. }
+                | Expr::Binary { .. }
+                | Expr::Call { .. }
+        )
+        && let Ok(v) = eval_f64(expr, &EmptyEnv)
+    {
+        return decimal_expr(v, digits);
+    }
+    let go = |e: &Expr| approximate(e, digits);
+    let all = |v: &[Expr]| v.iter().map(go).collect::<Result<Vec<_>>>();
+    Ok(match expr {
+        Expr::Unary { op, expr } => Expr::unary(*op, go(expr)?),
+        Expr::Binary { op, lhs, rhs } => {
+            // Heltallseksponenter beholdes eksakte: x^2, ikke x^2.0.
+            let right = match &**rhs {
+                Expr::Number(Number::Integer(_)) if *op == skolecas_expr::BinaryOp::Pow => {
+                    (**rhs).clone()
+                }
+                other => go(other)?,
+            };
+            Expr::binary(*op, go(lhs)?, right)
+        }
+        Expr::Call { name, args } => Expr::call(name.clone(), all(args)?),
+        Expr::List(v) => Expr::List(all(v)?),
+        Expr::Tuple(v) => Expr::Tuple(all(v)?),
+        Expr::Equation { lhs, rhs } => {
+            let left = if matches!(**lhs, Expr::Symbol(_)) { (**lhs).clone() } else { go(lhs)? };
+            Expr::equation(left, go(rhs)?)
+        }
+        Expr::Relation { op, lhs, rhs } => Expr::relation(*op, go(lhs)?, go(rhs)?),
+        Expr::Assign { name, params, value } => {
+            Expr::Assign { name: name.clone(), params: params.clone(), value: Box::new(go(value)?) }
+        }
+        Expr::Matrix(rows) => Expr::Matrix(rows.iter().map(|r| all(r)).collect::<Result<_>>()?),
+        Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
+            start: Box::new(go(start)?),
+            end: Box::new(go(end)?),
+            start_closed: *start_closed,
+            end_closed: *end_closed,
+        },
+        other => other.clone(),
+    })
+}

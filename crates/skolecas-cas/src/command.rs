@@ -1,0 +1,305 @@
+//! Kommandoer med norske og engelske navn.
+
+use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64};
+
+use crate::error::{CasError, Result, invalid};
+use crate::solve::{Domain, Solution};
+
+/// Hvordan svaret skal presenteres.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mode {
+    #[default]
+    Exact,
+    /// Desimaltall med så mange gjeldende siffer.
+    Numeric { digits: u8 },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Command {
+    Simplify,
+    Expand,
+    Factor,
+    Solve,
+    ComplexSolve,
+    NumericSolve,
+    Derivative,
+    Integral,
+    Substitute,
+    Roots,
+    Extremum,
+    Inflection,
+    Tangent,
+    Limit,
+    Numeric,
+}
+
+/// Navn (små bokstaver), kommando og bruksanvisning.
+const COMMANDS: &[(&[&str], Command, &str)] = &[
+    (&["forenkle", "simplify"], Command::Simplify, "Forenkle(uttrykk)"),
+    (&["utvid", "expand"], Command::Expand, "Utvid(uttrykk)"),
+    (&["faktoriser", "factor"], Command::Factor, "Faktoriser(uttrykk)"),
+    (&["løs", "los", "solve"], Command::Solve, "Løs(likning, variabel)"),
+    (&["kløs", "klos", "csolve"], Command::ComplexSolve, "KLøs(likning, variabel)"),
+    (&["nløs", "nlos", "nsolve"], Command::NumericSolve, "NLøs(likning, variabel = start)"),
+    (&["deriver", "derivert", "derivative"], Command::Derivative, "Deriver(f, variabel, orden)"),
+    (&["integral", "integrer", "integrate"], Command::Integral, "Integral(f, variabel, a, b)"),
+    (&["substituer", "substitute"], Command::Substitute, "Substituer(uttrykk, x = verdi)"),
+    (&["nullpunkt", "root"], Command::Roots, "Nullpunkt(f)"),
+    (&["ekstremalpunkt", "extremum"], Command::Extremum, "Ekstremalpunkt(f)"),
+    (&["vendepunkt", "inflectionpoint"], Command::Inflection, "Vendepunkt(f)"),
+    (&["tangent"], Command::Tangent, "Tangent(a, f)"),
+    (&["grense", "grenseverdi", "limit"], Command::Limit, "Grense(f, variabel, a)"),
+    (&["numerisk", "numeric", "tilnærm"], Command::Numeric, "Numerisk(uttrykk, siffer)"),
+];
+
+fn lookup(name: &str) -> Option<(Command, &'static str)> {
+    // Små bokstaver alene (`root(8, 3)`) er matematiske funksjoner, ikke kommandoer.
+    if !name.starts_with(char::is_uppercase) {
+        return None;
+    }
+    let lower = name.to_lowercase();
+    COMMANDS.iter().find(|(names, ..)| names.contains(&lower.as_str())).map(|(_, c, u)| (*c, *u))
+}
+
+/// Er navnet en CAS-kommando?
+pub fn is_command(name: &str) -> bool {
+    lookup(name).is_some()
+}
+
+/// Regn ut kommandoer som er nøstet inni et argument.
+fn resolve(e: &Expr) -> Result<Expr> {
+    let go = |e: &Expr| resolve(e);
+    let all = |v: &[Expr]| v.iter().map(go).collect::<Result<Vec<_>>>();
+    Ok(match e {
+        Expr::Call { name, args } if is_command(name) => eval_command(name, args, Mode::Exact)?,
+        Expr::Call { name, args } => Expr::call(name.clone(), all(args)?),
+        Expr::Unary { op, expr } => Expr::unary(*op, go(expr)?),
+        Expr::Binary { op, lhs, rhs } => Expr::binary(*op, go(lhs)?, go(rhs)?),
+        Expr::Equation { lhs, rhs } => Expr::equation(go(lhs)?, go(rhs)?),
+        Expr::Relation { op, lhs, rhs } => Expr::relation(*op, go(lhs)?, go(rhs)?),
+        Expr::List(v) => Expr::List(all(v)?),
+        Expr::Tuple(v) => Expr::Tuple(all(v)?),
+        other => other.clone(),
+    })
+}
+
+fn symbol(e: &Expr) -> Option<&str> {
+    match e {
+        Expr::Symbol(s) => Some(s),
+        _ => None,
+    }
+}
+
+fn variables(e: &Expr) -> Option<Vec<String>> {
+    match e {
+        Expr::Symbol(s) => Some(vec![s.clone()]),
+        Expr::List(v) | Expr::Tuple(v) => v.iter().map(|x| symbol(x).map(str::to_owned)).collect(),
+        _ => None,
+    }
+}
+
+/// Uttrykket som er funksjonen, og variabelen den har som parameter.
+fn function(e: &Expr) -> Result<(Expr, Option<String>)> {
+    match e {
+        Expr::Assign { params: Some(p), value, .. } if p.len() == 1 => {
+            Ok(((**value).clone(), Some(p[0].clone())))
+        }
+        Expr::Equation { lhs, .. } => {
+            Ok((crate::body(e)?.clone(), crate::function_head(lhs).map(str::to_owned)))
+        }
+        other => Ok((crate::body(other)?.clone(), None)),
+    }
+}
+
+fn variable_of(f: &Expr, hint: Option<String>) -> Result<String> {
+    match hint {
+        Some(v) => Ok(v),
+        None => crate::solve::default_variable(&f.free_symbols()),
+    }
+}
+
+fn real(e: &Expr) -> Result<f64> {
+    match eval_f64(e, &EmptyEnv) {
+        Ok(v) if !v.is_nan() => Ok(v),
+        _ => invalid("Forventet et tall."),
+    }
+}
+
+fn whole(e: &Expr, max: f64) -> Option<u32> {
+    let v = eval_f64(e, &EmptyEnv).ok()?;
+    (v.fract() == 0.0 && v >= 0.0 && v <= max).then_some(v as u32)
+}
+
+fn solutions(list: Vec<Solution>) -> Expr {
+    Expr::List(list.iter().map(Solution::to_expr).collect())
+}
+
+/// Utfør kommandoen `name` med argumentene `args`.
+pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
+    let Some((command, usage)) = lookup(name) else {
+        return Err(CasError::UnknownCommand(name.to_owned()));
+    };
+    let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
+    let wrong = || CasError::Arguments { command: name.to_owned(), usage };
+    let result = run(command, &args, mode, &wrong)?;
+    match mode {
+        Mode::Exact => Ok(result),
+        Mode::Numeric { digits } => crate::numeric::approximate(&result, digits),
+    }
+}
+
+fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError) -> Result<Expr> {
+    let first = args.first().ok_or_else(wrong)?;
+    let rest = &args[1..];
+    Ok(match command {
+        Command::Simplify | Command::Expand | Command::Factor => {
+            if !rest.is_empty() {
+                return Err(wrong());
+            }
+            match command {
+                Command::Simplify => crate::simplify(first)?,
+                Command::Expand => crate::expand(first)?,
+                _ => crate::factor(first)?,
+            }
+        }
+        Command::Solve | Command::ComplexSolve => {
+            let vars = match rest {
+                [] => Vec::new(),
+                [v] => variables(v).ok_or_else(wrong)?,
+                _ => return Err(wrong()),
+            };
+            let domain = if command == Command::Solve { Domain::Real } else { Domain::Complex };
+            solutions(crate::solve_in(first, &vars, domain)?)
+        }
+        Command::NumericSolve => {
+            let list = match rest {
+                [] => crate::nsolve(first, &[])?,
+                [Expr::Equation { lhs, rhs }] => {
+                    crate::nsolve_near(first, symbol(lhs).ok_or_else(wrong)?, real(rhs)?)?
+                }
+                [Expr::Assign { name, params: None, value }] => {
+                    crate::nsolve_near(first, name, real(value)?)?
+                }
+                [v] => crate::nsolve(first, &variables(v).ok_or_else(wrong)?)?,
+                [v, a, b] => {
+                    crate::nsolve_interval(first, symbol(v).ok_or_else(wrong)?, real(a)?, real(b)?)?
+                }
+                _ => return Err(wrong()),
+            };
+            solutions(list)
+        }
+        Command::Derivative => {
+            let (f, hint) = function(first)?;
+            let (var, order) = match rest {
+                [] => (variable_of(&f, hint)?, 1),
+                [a] => match symbol(a) {
+                    Some(v) => (v.to_owned(), 1),
+                    None => (variable_of(&f, hint)?, whole(a, 20.0).ok_or_else(wrong)?),
+                },
+                [v, k] => {
+                    (symbol(v).ok_or_else(wrong)?.to_owned(), whole(k, 20.0).ok_or_else(wrong)?)
+                }
+                _ => return Err(wrong()),
+            };
+            crate::derivative(&f, &var, order)?
+        }
+        Command::Integral => {
+            let (f, hint) = function(first)?;
+            match rest {
+                [] => crate::integrate(&f, &variable_of(&f, hint)?)?,
+                [v] => crate::integrate(&f, symbol(v).ok_or_else(wrong)?)?,
+                [a, b] => crate::integrate_definite(&f, &variable_of(&f, hint)?, a, b)?,
+                [v, a, b] => crate::integrate_definite(&f, symbol(v).ok_or_else(wrong)?, a, b)?,
+                _ => return Err(wrong()),
+            }
+        }
+        Command::Substitute => {
+            let pairs: Vec<(String, Expr)> = match rest {
+                [v, value] => vec![(symbol(v).ok_or_else(wrong)?.to_owned(), value.clone())],
+                [assignments] => {
+                    let items = match assignments {
+                        Expr::List(v) => v.clone(),
+                        other => vec![other.clone()],
+                    };
+                    items
+                        .iter()
+                        .map(|e| match e {
+                            Expr::Equation { lhs, rhs } => {
+                                Some((symbol(lhs)?.to_owned(), (**rhs).clone()))
+                            }
+                            Expr::Assign { name, params: None, value } => {
+                                Some((name.clone(), (**value).clone()))
+                            }
+                            _ => None,
+                        })
+                        .collect::<Option<_>>()
+                        .ok_or_else(wrong)?
+                }
+                _ => return Err(wrong()),
+            };
+            crate::substitute_all(first, &pairs)?
+        }
+        Command::Roots | Command::Extremum | Command::Inflection => {
+            let (f, hint) = function(first)?;
+            let (var, range) = match rest {
+                [] => (variable_of(&f, hint)?, None),
+                [v] => (symbol(v).ok_or_else(wrong)?.to_owned(), None),
+                [a, b] => (variable_of(&f, hint)?, Some((real(a)?, real(b)?))),
+                _ => return Err(wrong()),
+            };
+            if range.is_some_and(|(a, b)| !(a < b && a.is_finite() && b.is_finite())) {
+                return invalid("Ugyldig intervall.");
+            }
+            Expr::List(match command {
+                Command::Roots => crate::roots(&f, &var, range)?,
+                Command::Extremum => crate::extrema(&f, &var, range)?,
+                _ => crate::inflection_points(&f, &var, range)?,
+            })
+        }
+        Command::Tangent => {
+            let [second] = rest else { return Err(wrong()) };
+            // Både Tangent(a, f), Tangent(punkt, f) og Tangent(f, a) godtas.
+            let is_position = |e: &Expr| matches!(e, Expr::Tuple(_)) || e.free_symbols().is_empty();
+            let (at, f) = if is_position(first) && !is_position(second) {
+                (first, second)
+            } else {
+                (second, first)
+            };
+            let at = match at {
+                Expr::Tuple(p) => p.first().ok_or_else(wrong)?,
+                Expr::Equation { rhs, .. } => rhs,
+                other => other,
+            };
+            let (f, hint) = function(f)?;
+            crate::tangent(&f, &variable_of(&f, hint)?, at)?
+        }
+        Command::Limit => {
+            let (f, hint) = function(first)?;
+            match rest {
+                [a] => crate::limit(&f, &variable_of(&f, hint)?, a)?,
+                [v, a] => crate::limit(&f, symbol(v).ok_or_else(wrong)?, a)?,
+                _ => return Err(wrong()),
+            }
+        }
+        Command::Numeric => {
+            let digits = match (rest, mode) {
+                ([], Mode::Numeric { digits }) => digits,
+                ([], Mode::Exact) => 10,
+                ([d], _) => whole(d, 15.0).filter(|d| *d > 0).ok_or_else(wrong)? as u8,
+                _ => return Err(wrong()),
+            };
+            crate::numeric(first, digits)?
+        }
+    })
+}
+
+/// Alle bladene i en kjede av `og`/`eller`.
+pub(crate) fn leaves<'a>(e: &'a Expr, op: BinaryOp, out: &mut Vec<&'a Expr>) {
+    match e {
+        Expr::Binary { op: o, lhs, rhs } if *o == op => {
+            leaves(lhs, op, out);
+            leaves(rhs, op, out);
+        }
+        other => out.push(other),
+    }
+}
