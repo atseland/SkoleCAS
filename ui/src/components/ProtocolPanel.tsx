@@ -6,7 +6,8 @@ import { a11yApi, announce } from "../a11y";
 import { protocolApi, type ProtocolStep } from "../dynamicsApi";
 import { language, t } from "../i18n";
 import { prefsApi } from "../prefsApi";
-import { change, fail, revision, setNotice } from "../state";
+import { change, fail, revision } from "../state";
+import { inform } from "../toast";
 import { printPage } from "../transport";
 import Formula from "./Formula";
 import Icon from "./Icon";
@@ -208,7 +209,7 @@ export default function ProtocolPanel() {
   async function save(format: "markdown" | "html") {
     try {
       const { done } = await protocolApi.save(format, language());
-      if (done) setNotice(t("protocol.saved"));
+      if (done) inform(t("protocol.saved"));
     } catch (reason) {
       fail(reason);
     }

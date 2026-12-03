@@ -1,7 +1,8 @@
 // Dialogene for innstillinger, egenskaper, eksport, utskrift og eksamensmodus.
 import { Match, Show, Switch } from "solid-js";
 import { dialog, setDialog } from "../commands";
-import { propertiesFor, setPropertiesFor } from "../selection";
+import { propertiesFor, renaming, setPropertiesFor, setRenaming } from "../selection";
+import RenameDialog from "./RenameDialog";
 import { ExamEndDialog, ExamStartDialog, ExamSummaryDialog } from "./ExamDialogs";
 import SettingsExport from "./SettingsExport";
 import SettingsPreferences from "./SettingsPreferences";
@@ -31,6 +32,10 @@ export default function SettingsDialogs() {
       </Switch>
       <Show when={propertiesFor()} keyed>
         {(ids) => <SettingsProperties ids={ids} onClose={() => setPropertiesFor(undefined)} />}
+      </Show>
+      {/* --- layout-ux --- */}
+      <Show when={renaming()} keyed>
+        {(id) => <RenameDialog id={id} onClose={() => setRenaming(undefined)} />}
       </Show>
       <ExamSummaryDialog />
     </>

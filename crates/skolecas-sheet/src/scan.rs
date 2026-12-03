@@ -186,7 +186,10 @@ pub(crate) fn parse_text(pieces: &[Piece]) -> String {
     let mut s = String::new();
     for p in pieces {
         match p {
-            Piece::Text(t) => s.push_str(&t.replace(';', ",").replace("<>", "!=")),
+            // `!=` med mellomrom foran, så parseren ikke leser fakultet i `A1<>0`.
+            Piece::Text(t) => {
+                s.push_str(&t.replace(';', ",").replace("<>", "!=").replace("!=", " !="));
+            }
             Piece::Quoted(t) => s.push_str(t),
             Piece::Function { canonical, .. } => _ = write!(s, " {canonical}"),
             Piece::Ref(r) => _ = write!(s, " {}", r.cell),

@@ -53,7 +53,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.idle();
     const { text } = await t.named(name);
     await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
-    await t.page.getByRole("menuitem", { name: "Innstillinger" }).click();
+    await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
     const box = t.page.getByRole("dialog", { name: /^Egenskaper/ });
     await box.waitFor();
     await t.idle();
@@ -101,10 +101,14 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
   });
 
   it("husker språk og skriftstørrelse i appen", async () => {
-    await settings("Generelt", async (box) => {
-      await choose(box, "Skriftstørrelse", "18 px");
-      await choose(box, "Språk i appen", "Nynorsk");
-    });
+    await menu("Innstillinger …");
+    const box = dialog("Innstillinger");
+    await choose(box, "Skriftstørrelse", "18 px");
+    await choose(box, "Språk i appen", "Nynorsk");
+    // Språket virker straks, så dialogen heter nå det den heter på nynorsk.
+    const renamed = dialog("Innstillingar");
+    await renamed.getByRole("button", { name: "Bruk", exact: true }).click();
+    await closed(renamed);
     await t.until(async () => {
       const saved = await t.rpc("app_settings");
       return saved.language === "nn" && saved.fontSize === 18;

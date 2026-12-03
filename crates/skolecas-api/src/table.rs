@@ -150,7 +150,8 @@ impl Session {
         let c = self.construction();
         let columns: Vec<FunctionDto> =
             ids.iter().filter_map(|id| c.get(ObjectId(*id)).and_then(function)).collect();
-        let wanted = (steps + 1e-9).floor() as usize + 1;
+        // Begrenses før omgjøringen: et bitte lite steg gir flere rader enn en `usize` rommer.
+        let wanted = (steps + 1e-9).floor().min(MAX_ROWS as f64) as usize + 1;
         let rows = (0..wanted.min(MAX_ROWS))
             .map(|i| {
                 let x = start + step * i as f64;

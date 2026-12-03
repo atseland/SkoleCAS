@@ -1,29 +1,56 @@
 // Hvilket felt skjermtastaturet skriver i, og om det vises.
 import { createSignal } from "solid-js";
+import { store, stored } from "./storage";
 
 export const [keyboardOpen, setKeyboardOpen] = createSignal(false);
 let target: HTMLInputElement | undefined;
-/** Satt når brukeren lukker tastaturet; da åpnes det ikke av seg selv igjen. */
-let dismissed = false;
+
+// --- layout-ux ---
+/** Brukerens valg: `auto` til tastaturet selv er åpnet eller lukket. Huskes mellom økter. */
+type Choice = "auto" | "open" | "closed";
+const CHOICES: Choice[] = ["auto", "open", "closed"];
+let choice = stored("keyboard", (v) => (CHOICES as string[]).includes(v), "auto") as Choice;
+
+function choose(next: Choice) {
+  choice = next;
+  store("keyboard", next);
+}
 
 const mathInput = (node: EventTarget | null) =>
   node instanceof HTMLInputElement && node.hasAttribute("data-math") ? node : undefined;
 
 export function watchFocus() {
+  // Nettleseren kan ikke si om det finnes et fysisk tastatur. Uten et eget valg åpnes
+  // skjermtastaturet derfor bare når feltet berøres med finger eller penn.
+  let touched = false;
+  const pressed = (event: PointerEvent) => (touched = event.pointerType !== "mouse");
+  const typed = () => (touched = false);
   // Tastaturet lukkes ikke når fokus flytter seg: da ville innholdet hoppe under pekeren midt i
   // et klikk, og klikket gå tapt.
   const focused = (event: FocusEvent) => {
     const input = mathInput(event.target);
     if (!input) return;
     target = input;
-    if (!dismissed) setKeyboardOpen(true);
+    if (choice === "open" || (choice === "auto" && touched)) setKeyboardOpen(true);
   };
+  // Et felt som alt har fokus, får ikke et nytt `focusin` når det berøres.
+  const tapped = (event: MouseEvent) => {
+    if (touched && choice !== "closed" && mathInput(event.target)) setKeyboardOpen(true);
+  };
+  document.addEventListener("pointerdown", pressed, true);
+  document.addEventListener("keydown", typed, true);
   document.addEventListener("focusin", focused);
-  return () => document.removeEventListener("focusin", focused);
+  document.addEventListener("click", tapped);
+  return () => {
+    document.removeEventListener("pointerdown", pressed, true);
+    document.removeEventListener("keydown", typed, true);
+    document.removeEventListener("focusin", focused);
+    document.removeEventListener("click", tapped);
+  };
 }
 
 export function closeKeyboard() {
-  dismissed = true;
+  choose("closed");
   setKeyboardOpen(false);
   if (target?.isConnected) target.focus();
 }
@@ -33,7 +60,7 @@ export const hideKeyboard = () => setKeyboardOpen(false);
 
 export function toggleKeyboard() {
   if (keyboardOpen()) return closeKeyboard();
-  dismissed = false;
+  choose("open");
   setKeyboardOpen(true);
   if (target?.isConnected) target.focus();
 }

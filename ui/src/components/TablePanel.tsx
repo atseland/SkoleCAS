@@ -3,7 +3,9 @@
 import { createEffect, createSignal, For, Index, Show } from "solid-js";
 import { t, type Key } from "../i18n";
 import { sheetErrorText } from "../sheet";
+import { panels, togglePanel } from "../layout";
 import { change, fail, revision } from "../state";
+import { mainInput } from "./A11yAnnouncer";
 import "../styles/table.css";
 import {
   leftOut,
@@ -28,7 +30,9 @@ const FIELDS: { key: "start" | "end" | "step"; label: Key }[] = [
 ];
 
 function Values() {
-  const [functions, setFunctions] = createSignal<FunctionColumn[]>([]);
+  // --- layout-ux --- `undefined` til de er hentet, så den tomme tilstanden ikke blinker.
+  const [loaded, setFunctions] = createSignal<FunctionColumn[]>();
+  const functions = () => loaded() ?? [];
   const [table, setTable] = createSignal<Table>();
   const [problem, setProblem] = createSignal<string>();
 
@@ -67,9 +71,26 @@ function Values() {
     setLeftOut(next);
   };
 
+  /** Vis algebrafeltet, som tabellen har byttet ut, og sett markøren i det. */
+  function toAlgebra() {
+    if (!panels().includes("algebra")) togglePanel("algebra");
+    queueMicrotask(() => mainInput()?.focus());
+  }
+
   return (
-    <>
-      <Show when={functions().length > 0} fallback={<p class="hint">{t("table.noFunctions")}</p>}>
+    <Show
+      when={functions().length > 0}
+      fallback={
+        <Show when={loaded()}>
+          <div class="empty-state">
+            <p class="hint">{t("table.noFunctions")}</p>
+            <button type="button" class="primary" onClick={toAlgebra}>
+              {t("layout.table.goAlgebra")}
+            </button>
+          </div>
+        </Show>
+      }
+    >
         <fieldset class="table-functions">
           <legend>{t("table.functions")}</legend>
           <For each={functions()}>
@@ -85,60 +106,59 @@ function Values() {
             )}
           </For>
         </fieldset>
-      </Show>
-      <div class="table-interval">
-        <For each={FIELDS}>
-          {(field) => (
-            <label>
-              {t(field.label)}
-              <input
-                type="text"
-                inputmode="decimal"
-                class="field"
-                value={tableInterval()[field.key]}
-                onInput={(e) =>
-                  setTableInterval({ ...tableInterval(), [field.key]: e.currentTarget.value })
-                }
-              />
-            </label>
-          )}
-        </For>
-      </div>
-      <Show when={problem()}>
-        <p class="error" role="alert">
-          {problem()}
-        </p>
-      </Show>
-      <Show when={table()}>
-        {(data) => (
-          <div class="table-scroll" tabindex="0">
-            <table class="value-table" aria-label={t("panel.table")}>
-              <thead>
-                <tr>
-                  <th scope="col">x</th>
-                  <Index each={data().columns}>
-                    {(f) => <th scope="col">{`${f().name}(${f().variable})`}</th>}
+        <div class="table-interval">
+          <For each={FIELDS}>
+            {(field) => (
+              <label>
+                {t(field.label)}
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  class="field"
+                  value={tableInterval()[field.key]}
+                  onInput={(e) =>
+                    setTableInterval({ ...tableInterval(), [field.key]: e.currentTarget.value })
+                  }
+                />
+              </label>
+            )}
+          </For>
+        </div>
+        <Show when={problem()}>
+          <p class="error" role="alert">
+            {problem()}
+          </p>
+        </Show>
+        <Show when={table()}>
+          {(data) => (
+            <div class="table-scroll" tabindex="0">
+              <table class="value-table" aria-label={t("panel.table")}>
+                <thead>
+                  <tr>
+                    <th scope="col">x</th>
+                    <Index each={data().columns}>
+                      {(f) => <th scope="col">{`${f().name}(${f().variable})`}</th>}
+                    </Index>
+                  </tr>
+                </thead>
+                <tbody>
+                  <Index each={data().rows}>
+                    {(row) => (
+                      <tr>
+                        <th scope="row">{row().x}</th>
+                        <Index each={row().values}>{(value) => <td>{value()}</td>}</Index>
+                      </tr>
+                    )}
                   </Index>
-                </tr>
-              </thead>
-              <tbody>
-                <Index each={data().rows}>
-                  {(row) => (
-                    <tr>
-                      <th scope="row">{row().x}</th>
-                      <Index each={row().values}>{(value) => <td>{value()}</td>}</Index>
-                    </tr>
-                  )}
-                </Index>
-              </tbody>
-            </table>
-            <Show when={data().truncated}>
-              <p class="hint">{t("table.truncated", { count: data().rows.length })}</p>
-            </Show>
-          </div>
-        )}
-      </Show>
-    </>
+                </tbody>
+              </table>
+              <Show when={data().truncated}>
+                <p class="hint">{t("table.truncated", { count: data().rows.length })}</p>
+              </Show>
+            </div>
+          )}
+        </Show>
+    </Show>
   );
 }
 

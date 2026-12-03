@@ -380,8 +380,13 @@ fn click(s: &mut Session, tool: &str, x: f64, y: f64) -> ToolResult {
 #[test]
 fn tools_build_a_triangle() {
     let mut s = Session::new();
-    for (x, y) in [(0.0, 0.0), (4.0, 0.0), (0.0, 3.0)] {
-        assert_eq!(click(&mut s, "polygon", x, y).status, ToolStatus::Pending);
+    for (n, (x, y)) in [(0.0, 0.0), (4.0, 0.0), (0.0, 3.0)].into_iter().enumerate() {
+        let reply = click(&mut s, "polygon", x, y);
+        // Punktene lages først når mangekanten lukkes, men valgene telles.
+        assert_eq!(
+            (reply.status, reply.picks, reply.selected.len()),
+            (ToolStatus::Pending, n + 1, 0)
+        );
     }
     let preview = s.tool_preview("polygon", &viewport(), 0.0, 0.0);
     assert!(preview.items.iter().any(|i| matches!(i, DrawItem::Polygon { .. })));

@@ -163,7 +163,7 @@ describe("Dynamisk geometri", () => {
     // Fargen kan redigeres i egenskapsdialogen.
     await t.reload();
     await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
-    await rowMenu("P", "Innstillinger");
+    await rowMenu("P", "Egenskaper …");
     const box = t.page.getByRole("dialog", { name: /^Egenskaper/ });
     await box.getByRole("tab", { name: "Farge" }).click();
     assert.equal(await box.getByRole("textbox", { name: "Rødt (0–1)" }).inputValue(), "a/5");

@@ -264,6 +264,9 @@ export interface ToolClick {
 export interface ToolResult {
   status: "ignored" | "pending" | "needsValue" | "created" | "error";
   selected: number[];
+  // --- layout-ux ---
+  /** Antall valg så langt, også punkter som ikke er laget ennå. */
+  picks: number;
   created: number[];
   error: EngineError | null;
 }

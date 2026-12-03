@@ -26,7 +26,6 @@
   min-height: 0;
 }
 
-.space-tools,
 .space-views {
   display: flex;
   flex-wrap: wrap;
@@ -34,7 +33,6 @@
   padding: 0 10px 6px;
 }
 
-.space-tools button[aria-pressed="true"],
 .space-views button[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent-soft);
@@ -107,17 +105,4 @@
   margin: -20px 0 0 7px;
   font-size: 14px;
   font-weight: 600;
-}
-
-.space-hint {
-  position: absolute;
-  bottom: 10px;
-  left: 10px;
-  max-width: calc(100% - 80px);
-  margin: 0;
-  padding: 4px 9px;
-  border-radius: 6px;
-  background: var(--panel);
-  font-size: 12px;
-  pointer-events: none;
 }

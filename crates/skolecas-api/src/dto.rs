@@ -419,6 +419,9 @@ pub struct ToolResult {
     pub status: ToolStatus,
     /// Eksisterende objekter som er valgt så langt.
     pub selected: Vec<u64>,
+    // --- layout-ux ---
+    /// Antall valg så langt, også punkter som først lages når verktøyet fullføres.
+    pub picks: usize,
     pub created: Vec<u64>,
     pub error: Option<ErrorDto>,
 }

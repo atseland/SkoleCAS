@@ -97,7 +97,11 @@ export default function AlgebraPanel() {
           type="text"
           class="field"
           value={input()}
-          onInput={(e) => setInput(e.currentTarget.value)}
+          onInput={(e) => {
+            setInput(e.currentTarget.value);
+            // --- layout-ux --- Feilen gjaldt det som stod der før.
+            setError(undefined);
+          }}
           onKeyDown={(event) => {
             if (event.key === "ArrowUp") {
               event.preventDefault();

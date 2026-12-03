@@ -155,6 +155,7 @@ impl Session {
                 .flat_map(SpaceToolSession::selected)
                 .map(|id| id.0)
                 .collect(),
+            picks: self.space_tool.as_ref().map_or(0, SpaceToolSession::pick_count),
             created: Vec::new(),
             error: None,
         };

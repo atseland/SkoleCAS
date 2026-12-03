@@ -49,6 +49,23 @@ fn planes() {
     let p = plane_of("a x + z/a = a", &Vars);
     assert_eq!((p.normal, p.d), (v(2.0, 0.0, 0.5), 2.0));
     assert_eq!(kind_in("x - x = 1", &EmptyEnv), None);
+    let p = plane_of("sqrt(4) x + y/sqrt(1) + abs(-1) z = 2^0.5 * 2^0.5", &EmptyEnv);
+    assert_eq!(p.normal, v(2.0, 1.0, 1.0));
+}
+
+// KJ-24: knekker og smale utslag som stikkprøvene går utenom.
+#[test]
+fn bent_surfaces_are_not_planes() {
+    for src in [
+        "z = max(x, -5000)",
+        "x + y + z = 1 + exp(-100000(x - 0.5)^2)",
+        "z = x + floor(y/5000)",
+        "z = x + 1/(1 + 100000000000000000000 (y - 0.5)^2)",
+        "z = x + 2^(1000(y - 5000))",
+    ] {
+        let got = kind(src);
+        assert!(!matches!(got, Kind3::Plane(_)), "{src}: {got:?}");
+    }
 }
 
 #[test]

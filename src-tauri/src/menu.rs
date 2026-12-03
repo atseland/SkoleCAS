@@ -57,7 +57,11 @@ pub(crate) fn install(builder: Builder<Wry>) -> Builder<Wry> {
                 app,
                 "Arkiv",
                 true,
-                &[&new?, &open?, &save?, &save_as?, &export?, &print?, &settings?],
+                // --- layout-ux --- Samme grupper som Arkiv-menyen i vinduet.
+                &[
+                    &new?, &open?, &save?, &save_as?, &separator, &export?, &print?, &separator,
+                    &settings?,
+                ],
             )?;
             // Angre og gjør om står ikke her: grensesnittet tar dem selv, for hele dokumentet.
             let edit = Submenu::with_items(

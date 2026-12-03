@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
-import { app, PRESETS, setTool, tool } from "../layout";
+import { app, panels, PRESETS, setTool, tool } from "../layout";
 // --- custom tools ---
 import { toolHint } from "../customTools";
 import CustomToolsSection from "./CustomToolsSection";
@@ -39,9 +39,12 @@ export default function ToolsPanel() {
           <CustomToolsSection />
         </Show>
         <p class="hint">{t("tools.note")}</p>
-        <p class="hint" role="status">
-          {toolHint(tool())}
-        </p>
+        {/* --- layout-ux --- Veiledningen står i grafikkfeltet; her bare når det ikke vises. */}
+        <Show when={!panels().some((p) => p.startsWith("graphics"))}>
+          <p class="hint" role="status">
+            {toolHint(tool())}
+          </p>
+        </Show>
       </Show>
     </div>
   );

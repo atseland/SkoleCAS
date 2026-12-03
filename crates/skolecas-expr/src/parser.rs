@@ -16,16 +16,20 @@ struct Limits {
     /// Høyden på syntakstreet. Alt som går gjennom treet, er rekursivt, og venstrekjeder som
     /// `1+1+…` og `x!!!…` gjør treet dypt uten å nøste noe. Lange lister gjør det bare bredt.
     height: usize,
+    /// Skrevet av brukeren nå: tvetydige skrivemåter avvises i stedet for å tolkes.
+    typed: bool,
 }
 
 /// Det brukeren skriver inn.
-const TYPED: Limits = Limits { bytes: 200_000, tokens: 60_000, nesting: 100, height: 1000 };
+const TYPED: Limits =
+    Limits { bytes: 200_000, tokens: 60_000, nesting: 100, height: 1000, typed: true };
 
 /// Kanonisk tekst fra lagrede filer. Grensene ligger godt over [`TYPED`]: kanonisk tekst er
 /// lengre enn det som ble skrevet (`2x` blir `2*x`), og store objekter lages også av programmet.
 /// Venstrekjeder av potenser får en parentes per nivå (`((x^2)^2)^2`), så nøstingen må kunne
 /// være like stor som høyden.
-const STORED: Limits = Limits { bytes: 4_000_000, tokens: 1_200_000, nesting: 1600, height: 1500 };
+const STORED: Limits =
+    Limits { bytes: 4_000_000, tokens: 1_200_000, nesting: 1600, height: 1500, typed: false };
 
 const TOO_LONG: &str = "Uttrykket er for langt.";
 const TOO_DEEP: &str = "Uttrykket har for mange nivåer.";
@@ -86,6 +90,11 @@ fn parse_within(
     if tokens.len() > limits.tokens {
         return Err(ParseError::new(TOO_LONG, Span::new(0, src.len())));
     }
+    if limits.typed
+        && let Some(span) = glued_not_equal(src, &tokens)
+    {
+        return Err(ParseError::new(AMBIGUOUS_NOT_EQUAL, span));
+    }
     if let Some(named) = named(&tokens, limits) {
         return named;
     }
@@ -115,6 +124,36 @@ fn parse_within(
         }
         other => other,
     })
+}
+
+const AMBIGUOUS_NOT_EQUAL: &str = "«!=» rett etter et tall eller navn kan leses på to måter. Skriv «n! = …» for fakultet, eller «n ≠ …» for ulik.";
+
+/// `5!=120`: `!=` skrevet inntil det som står foran, kan like gjerne være fakultet og likhet.
+fn glued_not_equal(src: &str, tokens: &[Token]) -> Option<Span> {
+    let ends_value = |tok: &Tok| {
+        matches!(
+            tok,
+            Tok::Num(_)
+                | Tok::Name { .. }
+                | Tok::Const(_)
+                | Tok::RParen
+                | Tok::RBrack
+                | Tok::RBrace
+                | Tok::RAngle
+                | Tok::Pipe
+                | Tok::Bang
+                | Tok::Percent
+                | Tok::Degree
+                | Tok::Super { .. }
+        )
+    };
+    let found = tokens.windows(2).find(|w| {
+        w[1].tok == Tok::Ne
+            && w[0].span.end == w[1].span.start
+            && ends_value(&w[0].tok)
+            && src.get(w[1].span.start..).is_some_and(|rest| rest.starts_with("!="))
+    })?;
+    Some(found[1].span)
 }
 
 const SEVERAL_RELATIONS: &str = "Kan ikke sette flere likhetstegn eller blande det med ulikheter.";

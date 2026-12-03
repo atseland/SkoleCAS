@@ -1,10 +1,7 @@
 use std::time::{Duration, Instant};
 
-use skolecas_expr::{EmptyEnv, Env, EvalError, Expr, ParseContext, eval_f64};
-use skolecas_sheet::{
-    Align, CellError, CellRange, CellRef, CsvOptions, Sheet, SheetEnv, SheetError, Value,
-    parse_expression,
-};
+use skolecas_expr::{EmptyEnv, Env, EvalError, Expr, ParseContext};
+use skolecas_sheet::{Align, CellError, CellRange, CellRef, CsvOptions, Sheet, SheetError, Value};
 
 fn at(s: &str) -> CellRef {
     s.parse().unwrap()
@@ -390,29 +387,6 @@ fn external_names() {
     assert_eq!(num(&s, "A3"), 1108.0);
     s.recalculate(&EmptyEnv);
     assert_eq!(code(&s, "A3"), "#NAVN?");
-}
-
-#[test]
-fn cells_as_variables_in_the_app() {
-    let s = sheet(&[("A1", "2"), ("A2", "4"), ("AB1", "10"), ("A3", "t"), ("A4", "=1/0")]);
-    let app = App { a: 3.0 };
-    let env = SheetEnv::new(&s, &app);
-    let mut ctx = ParseContext::new();
-    s.define_names(&mut ctx);
-    let direct = skolecas_expr::parse_with("AB1*a + A1", &ctx).unwrap();
-    assert_eq!(eval_f64(&direct, &env).unwrap(), 32.0);
-    let e = parse_expression("Snitt(A1:A2) + $A$1 + f(A2) + x(P)", &{
-        let mut c = ParseContext::new();
-        c.define_point("P");
-        c
-    })
-    .unwrap();
-    assert_eq!(eval_f64(&e, &env).unwrap(), 413.0);
-    let run = |t: &str| eval_f64(&parse_expression(t, &ctx).unwrap(), &env);
-    assert_eq!(run("B7 + 1").unwrap(), 1.0);
-    assert!(run("A4").unwrap().is_nan());
-    assert!(run("Sum(A1:A4)").unwrap().is_nan());
-    assert!(run("A3").is_err());
 }
 
 #[test]

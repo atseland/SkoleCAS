@@ -11,12 +11,20 @@ describe("3D", () => {
     await t.reset();
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
+    // 3D åpner med verktøyene, som Geometri; testene skriver i algebrafeltet.
+    await t.side("Algebra");
   });
   afterEach(async () => {
     await t.idle();
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
+  /** Velg et verktøy i verktøypanelet, og gå tilbake til algebrafeltet. */
+  const pick = async (name) => {
+    await t.side("Verktøy");
+    await t.tool(name);
+    await t.side("Algebra");
+  };
   const space = () => t.page.locator(".space");
   const canvas = () => t.page.locator(".space canvas");
   const attribute = async (name) => Number(await space().getAttribute(`data-${name}`));
@@ -148,7 +156,7 @@ describe("3D", () => {
     await t.reload();
     await t.app("3D");
     await view("Ovenfra");
-    await t.tool("Plan gjennom 3 punkter");
+    await pick("Plan gjennom 3 punkter");
     await t.page.getByRole("status").getByText("Velg tre punkter.").waitFor();
     for (const at of [[-3, -2], [3, -2], [0, 3]]) {
       await tap(await ground(...at));
@@ -206,7 +214,7 @@ describe("3D", () => {
     assert.ok((await attribute("half")) < half);
     await view("Forfra");
     assert.equal(await attribute("elevation"), 0);
-    await view("Standard visning");
+    await t.press(t.page.getByRole("button", { name: "Hjem", exact: true }));
     assert.deepEqual(
       [await attribute("azimuth"), await attribute("elevation"), await attribute("half")],
       [azimuth, elevation, half],
@@ -231,7 +239,7 @@ describe("3D", () => {
       spinning,
     );
     await spin.click();
-    await view("Standard visning");
+    await t.press(t.page.getByRole("button", { name: "Hjem", exact: true }));
   });
 
   it("drar punkter i xy-planet, i høyden med Skift, og med tastaturet", async () => {
@@ -267,7 +275,7 @@ describe("3D", () => {
 
   it("bygger en pyramide med verktøyet og måler volumet", async () => {
     await view("Ovenfra");
-    await t.tool("Pyramide");
+    await pick("Pyramide");
     for (const at of [[-2, -2], [2, -2], [2, 2], [-2, 2], [-2, -2]]) {
       await tap(await ground(...at));
     }
@@ -276,7 +284,7 @@ describe("3D", () => {
     await dialog.getByRole("button", { name: "Bruk" }).click();
     await t.until(async () => (await t.objects()).some((o) => o.kind === "solid"), "pyramiden");
     await drawn(1);
-    await t.tool("Volum");
+    await pick("Volum");
     await tap(await ground(0.5, 0.5));
     const number = await t.until(
       async () => (await t.objects()).find((o) => o.kind === "number"),
@@ -318,7 +326,7 @@ describe("3D", () => {
     await t.type("k = Kule(M, 2)");
     const { text, id } = await t.named("k");
     await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
-    await t.page.getByRole("menuitem", { name: "Innstillinger" }).click();
+    await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
     const box = t.page.getByRole("dialog", { name: /^Egenskaper/ });
     await box.waitFor();
     await t.page.keyboard.press("Escape");

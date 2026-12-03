@@ -488,7 +488,7 @@ pub(crate) fn discrete_cdf(d: &dyn Discrete, x: f64) -> f64 {
     }
 }
 
-/// P(X ≥ x). Små haler summeres ledd for ledd, så de ikke drukner i `1 − F`.
+/// P(X ≥ x) for en diskret fordeling og en vilkårlig reell grense.
 fn discrete_upper(d: &dyn Discrete, x: f64) -> f64 {
     let (min, max) = d.support();
     if x <= min as f64 + 1e-9 {
@@ -497,20 +497,7 @@ fn discrete_upper(d: &dyn Discrete, x: f64) -> f64 {
     if max.is_some_and(|m| x > m as f64 + 1e-9) || x == f64::INFINITY {
         return 0.0;
     }
-    let first = ceil(x);
-    let rest = (1.0 - discrete_cdf(d, first - 1.0)).max(0.0);
-    if rest > 1e-6 {
-        return rest;
-    }
-    let mut total = 0.0;
-    for k in (first as i64..).take(100_000) {
-        let term = d.pmf(k);
-        total += term;
-        if term <= total * 1e-17 {
-            break;
-        }
-    }
-    total
+    d.sf(ceil(x) as i64 - 1)
 }
 
 /// Største `a` med P(X ≥ a) ≥ p.

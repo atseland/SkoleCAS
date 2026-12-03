@@ -485,6 +485,30 @@ pub(crate) fn walk(
         return Ok(());
     }
     // --- /lists ---
+    // --- vilkår --- en likhet kan stå som vilkår i `If` og i logiske uttrykk.
+    let conditions: Vec<(&Expr, bool)> = match expr {
+        Expr::Call { name, args } if name == "If" => {
+            args.iter().enumerate().map(|(i, a)| (a, i % 2 == 0 && i + 1 < args.len())).collect()
+        }
+        Expr::Binary { op: BinaryOp::And | BinaryOp::Or, lhs, rhs } => {
+            vec![(&**lhs, true), (&**rhs, true)]
+        }
+        Expr::Unary { op: UnaryOp::Not, expr } => vec![(&**expr, true)],
+        _ => Vec::new(),
+    };
+    if !conditions.is_empty() {
+        for (part, is_test) in conditions {
+            match part {
+                Expr::Equation { lhs, rhs } if is_test => {
+                    walk(state, lhs, bound, parents)?;
+                    walk(state, rhs, bound, parents)?;
+                }
+                other => walk(state, other, bound, parents)?,
+            }
+        }
+        return Ok(());
+    }
+    // --- /vilkår ---
     match expr {
         Expr::Number(_) | Expr::Constant(_) => {}
         Expr::Unary { expr, .. } => walk(state, expr, bound, parents)?,

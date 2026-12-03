@@ -30,7 +30,6 @@ try {
     await t.page.waitForTimeout(200);
   }
   await row.click({ position: { x: 5, y: 5 } });
-  await t.page.getByRole("button", { name: "Lukk tastaturet" }).click();
   await row.scrollIntoViewIfNeeded();
   await t.page.mouse.move(0, 0);
   await t.page.waitForTimeout(500);

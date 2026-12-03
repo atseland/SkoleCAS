@@ -10,7 +10,7 @@ import { fail } from "../state";
 import { chooseTheme, theme, THEMES, type Theme } from "../theme";
 import DecimalInput from "./DecimalInput";
 import Dialog from "./Dialog";
-import SettingsTabs from "./SettingsTabs";
+import SettingsTabs, { type Tab } from "./SettingsTabs";
 
 const FONT_SIZES = [12, 13, 14, 16, 18, 20, 22, 24, 28];
 
@@ -56,10 +56,15 @@ export function Check(props: { label: string; checked: boolean; onChange: (on: b
 
 export default function SettingsPreferences(props: { onClose: () => void }) {
   const [draft, setDraft] = createStore<DocSettings>(structuredClone(unwrap(docSettings())));
-  const [chosenLanguage, setChosenLanguage] = createSignal(language());
+  // --- layout-ux --- Språk og tema virker straks, som i topplinjen. «Avbryt» setter dem tilbake.
+  const opened = { language: language(), theme: theme() };
+  function cancel() {
+    if (language() !== opened.language) setLanguage(opened.language);
+    if (theme() !== opened.theme) chooseTheme(opened.theme);
+    props.onClose();
+  }
   // --- a11y ---
   const [chosenPatterns, setChosenPatterns] = createSignal(patterns());
-  const [chosenTheme, setChosenTheme] = createSignal(theme());
   const [chosenFont, setChosenFont] = createSignal(fontSize());
   const [view, setView] = createSignal<ViewId>("graphics");
   const [saved, setSaved] = createSignal(false);
@@ -81,8 +86,6 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
   async function apply(event: SubmitEvent) {
     event.preventDefault();
     try {
-      setLanguage(chosenLanguage());
-      chooseTheme(chosenTheme());
       const size = chosenFont();
       if (size !== fontSize()) {
         setFontSize(size);
@@ -109,15 +112,15 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     <>
       <Choice<Language>
         label={t("prefs.language")}
-        value={chosenLanguage()}
+        value={language()}
         options={LANGUAGES.map((l) => [l.id, l.name])}
-        onChange={setChosenLanguage}
+        onChange={setLanguage}
       />
       <Choice<Theme>
         label={t("prefs.theme")}
-        value={chosenTheme()}
+        value={theme()}
         options={THEMES.map((v) => [v, t(`prefs.theme.${v}`)])}
-        onChange={setChosenTheme}
+        onChange={chooseTheme}
       />
       <Choice
         label={t("prefs.fontSize")}
@@ -243,17 +246,24 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     </>
   );
 
+  // Fanene lages én gang, så feltet beholder fokus når språket byttes.
+  const tab = (id: string, label: Key, content: Tab["content"]): Tab => ({
+    id,
+    get label() {
+      return t(label);
+    },
+    content,
+  });
+  const tabs = [
+    tab("general", "prefs.tab.general", general),
+    tab("calculation", "prefs.tab.calculation", calculation),
+    tab("graphics", "prefs.tab.graphics", drawing),
+  ];
+
   return (
-    <Dialog title={t("prefs.title")} onCancel={props.onClose}>
+    <Dialog title={t("prefs.title")} onCancel={cancel}>
       <form class="wide-form" onSubmit={apply}>
-        <SettingsTabs
-          label={t("prefs.title")}
-          tabs={[
-            { id: "general", label: t("prefs.tab.general"), content: general },
-            { id: "calculation", label: t("prefs.tab.calculation"), content: calculation },
-            { id: "graphics", label: t("prefs.tab.graphics"), content: drawing },
-          ]}
-        />
+        <SettingsTabs label={t("prefs.title")} tabs={tabs} />
         <Show when={saved()}>
           <p class="hint" role="status">
             {t("prefs.defaultSaved")}
@@ -263,7 +273,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
           <button type="button" class="leading" onClick={() => void keepAsDefault()}>
             {t("prefs.saveDefault")}
           </button>
-          <button type="button" onClick={props.onClose}>
+          <button type="button" onClick={cancel}>
             {t("common.cancel")}
           </button>
           <button type="submit" class="primary">

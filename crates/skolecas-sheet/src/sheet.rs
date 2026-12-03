@@ -10,7 +10,7 @@ use crate::error::CellError;
 use crate::format::{CellFormat, exchange_number, format_number};
 use crate::formula::{Formula, compile};
 use crate::functions::Scope;
-use crate::refs::{CellRange, CellRef};
+use crate::refs::{CellRange, CellRef, MAX_ROWS};
 
 /// Den utregnede verdien i en celle.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -81,14 +81,48 @@ pub struct Sheet {
     pub(crate) context: Arc<ParseContext>,
     /// Celle → formler som viser til den enkeltvis.
     dependents: Arc<HashMap<CellRef, BTreeSet<CellRef>>>,
-    /// Kolonne → områder `(første rad, siste rad, formel)` som dekker den.
+    /// Radsegment i en kolonne → formler med et område som dekker segmentet.
     range_dependents: Arc<RangeDependents>,
     /// Eksternt navn → formler som bruker det.
     external_dependents: Arc<HashMap<String, BTreeSet<CellRef>>>,
 }
 
-/// Kolonne → områder `(første rad, siste rad, formel)` som dekker den.
-type RangeDependents = HashMap<u16, BTreeSet<(u16, u16, CellRef)>>;
+/// Kolonne → radsegment → formler med et område som dekker segmentet.
+///
+/// Segmentene er nodene i et binærtre over radene (rota er 1, barna til `n` er `2n` og `2n+1`,
+/// raden `r` er bladet `LEAVES + r`). Et område deles i høyst et titalls segmenter, og i grafen
+/// er segmentene egne noder: en celle peker på nærmeste segment over seg, segmentet på det neste
+/// og på formlene sine. Med en kant for hver celle i hvert område ville en kolonne med løpende
+/// summer gitt kvadratisk mange kanter.
+type RangeDependents = HashMap<u16, HashMap<u32, BTreeSet<CellRef>>>;
+
+const LEAVES: u32 = (MAX_ROWS as u32).next_power_of_two();
+
+/// Segmentene som sammen dekker radene `first..=last`.
+fn segments(first: u16, last: u16) -> impl Iterator<Item = u32> {
+    let (mut low, mut high) = (LEAVES + u32::from(first), LEAVES + u32::from(last) + 1);
+    let mut out = Vec::new();
+    while low < high {
+        if low & 1 == 1 {
+            out.push(low);
+            low += 1;
+        }
+        if high & 1 == 1 {
+            high -= 1;
+            out.push(high);
+        }
+        low >>= 1;
+        high >>= 1;
+    }
+    out.into_iter()
+}
+
+/// En node i avhengighetsgrafen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Node {
+    Cell(CellRef),
+    Segment(u16, u32),
+}
 
 static EMPTY: Value = Value::Empty;
 
@@ -108,6 +142,16 @@ impl Sheet {
 
     pub fn format(&self, c: CellRef) -> CellFormat {
         self.cells.get(&c).map_or_else(CellFormat::default, |cell| cell.format)
+    }
+
+    /// Cellen som et tall for resten av appen: tomme celler og feil er udefinerte (NaN), og
+    /// tekst er ikke et tall (`None`). Inne i en formel regnes en tom celle derimot som 0.
+    pub fn reference_value(&self, c: CellRef) -> Option<f64> {
+        match self.value(c) {
+            Value::Number(v) => Some(*v),
+            Value::Empty | Value::Error(_) => Some(f64::NAN),
+            Value::Text(_) => None,
+        }
     }
 
     /// Teksten cellen viser med standard nøyaktighet.
@@ -271,14 +315,30 @@ impl Sheet {
             return;
         };
         let (start, end) = (range.start(), range.end());
-        for row in start.row()..=end.row().min(last.row()) {
-            let (Some(a), Some(b)) = (CellRef::new(start.col(), row), CellRef::new(end.col(), row))
-            else {
-                continue;
-            };
-            for cell in self.cells.range(a..=b) {
-                f(&cell.1.value);
+        let bottom = end.row().min(last.row());
+        let Some(last) = CellRef::new(end.col(), bottom) else {
+            return;
+        };
+        // Cellene ligger radvis. Ett gjennomløp er mye billigere enn ett oppslag per rad, men
+        // lange strekk utenfor kolonnene hoppes over med et nytt oppslag.
+        let mut from = start;
+        'seek: while start.row() <= bottom && from <= last {
+            let mut outside = 0;
+            for (at, cell) in self.cells.range(from..=last) {
+                if (start.col()..=end.col()).contains(&at.col()) {
+                    outside = 0;
+                    f(&cell.value);
+                    continue;
+                }
+                outside += 1;
+                if outside > 8 {
+                    let row = at.row() + u16::from(at.col() > end.col());
+                    let Some(next) = CellRef::new(start.col(), row) else { break };
+                    from = next;
+                    continue 'seek;
+                }
             }
+            break;
         }
     }
 
@@ -331,7 +391,10 @@ impl Sheet {
             let ranges = Arc::make_mut(&mut self.range_dependents);
             for r in &f.ranges {
                 for col in r.start().col()..=r.end().col() {
-                    ranges.entry(col).or_default().insert((r.start().row(), r.end().row(), c));
+                    let column = ranges.entry(col).or_default();
+                    for segment in segments(r.start().row(), r.end().row()) {
+                        column.entry(segment).or_default().insert(c);
+                    }
                 }
             }
         }
@@ -362,8 +425,17 @@ impl Sheet {
             let ranges = Arc::make_mut(&mut self.range_dependents);
             for r in &f.ranges {
                 for col in r.start().col()..=r.end().col() {
-                    if let Some(set) = ranges.get_mut(&col) {
-                        set.remove(&(r.start().row(), r.end().row(), c));
+                    let Some(column) = ranges.get_mut(&col) else { continue };
+                    for segment in segments(r.start().row(), r.end().row()) {
+                        if let Some(set) = column.get_mut(&segment) {
+                            set.remove(&c);
+                            if set.is_empty() {
+                                column.remove(&segment);
+                            }
+                        }
+                    }
+                    if column.is_empty() {
+                        ranges.remove(&col);
                     }
                 }
             }
@@ -381,15 +453,29 @@ impl Sheet {
         }
     }
 
-    fn dependents_of(&self, c: CellRef, mut f: impl FnMut(CellRef)) {
-        if let Some(set) = self.dependents.get(&c) {
-            set.iter().copied().for_each(&mut f);
-        }
-        if let Some(set) = self.range_dependents.get(&c.col()) {
-            for &(_, last, dependent) in set.iter().take_while(|(first, ..)| *first <= c.row()) {
-                if last >= c.row() {
-                    f(dependent);
+    fn dependents_of(&self, node: Node, mut f: impl FnMut(Node)) {
+        // Nærmeste segment med formler, fra `segment` og oppover.
+        let covering = |col: u16, mut segment: u32| {
+            let column = self.range_dependents.get(&col)?;
+            while segment > 0 {
+                if column.contains_key(&segment) {
+                    return Some(Node::Segment(col, segment));
                 }
+                segment >>= 1;
+            }
+            None
+        };
+        match node {
+            Node::Cell(c) => {
+                if let Some(set) = self.dependents.get(&c) {
+                    set.iter().for_each(|&d| f(Node::Cell(d)));
+                }
+                covering(c.col(), LEAVES + u32::from(c.row())).into_iter().for_each(f);
+            }
+            Node::Segment(col, segment) => {
+                let set = self.range_dependents.get(&col).and_then(|c| c.get(&segment));
+                set.into_iter().flatten().for_each(|&d| f(Node::Cell(d)));
+                covering(col, segment >> 1).into_iter().for_each(f);
             }
         }
     }
@@ -422,9 +508,36 @@ impl Sheet {
         seeds: Vec<CellRef>,
         external: &dyn Env,
     ) -> Vec<CellRef> {
+        let (nodes, edges) = self.affected(seeds);
+
+        // Komponentene kommer med de avhengige først, så vi går baklengs.
+        for component in strongly_connected(&edges).iter().rev() {
+            let cyclic = component.len() > 1 || edges[component[0]].contains(&component[0]);
+            for &n in component {
+                let Node::Cell(c) = nodes[n] else { continue };
+                let value =
+                    if cyclic { Value::Error(CellError::Cycle) } else { self.compute(c, external) };
+                if let Some(cell) = self.cells.get_mut(&c) {
+                    cell.value = value;
+                }
+            }
+        }
+        let mut cells: Vec<CellRef> = nodes
+            .into_iter()
+            .filter_map(|n| match n {
+                Node::Cell(c) => Some(c),
+                Node::Segment(..) => None,
+            })
+            .collect();
+        cells.sort_unstable();
+        cells
+    }
+
+    /// Grafen over `seeds` og alt som avhenger av dem: nodene, og kantene fra hver av dem.
+    fn affected(&self, seeds: Vec<CellRef>) -> (Vec<Node>, Vec<Vec<usize>>) {
         let mut nodes = Vec::new();
         let mut index = HashMap::new();
-        for c in seeds {
+        for c in seeds.into_iter().map(Node::Cell) {
             index.entry(c).or_insert_with(|| {
                 nodes.push(c);
                 nodes.len() - 1
@@ -441,21 +554,7 @@ impl Sheet {
             });
             edges.push(out);
         }
-
-        // Komponentene kommer med de avhengige først, så vi går baklengs.
-        for component in strongly_connected(&edges).iter().rev() {
-            let cyclic = component.len() > 1 || edges[component[0]].contains(&component[0]);
-            for &n in component {
-                let c = nodes[n];
-                let value =
-                    if cyclic { Value::Error(CellError::Cycle) } else { self.compute(c, external) };
-                if let Some(cell) = self.cells.get_mut(&c) {
-                    cell.value = value;
-                }
-            }
-        }
-        nodes.sort_unstable();
-        nodes
+        (nodes, edges)
     }
 
     fn compute(&self, c: CellRef, external: &dyn Env) -> Value {
@@ -522,4 +621,37 @@ fn strongly_connected(edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
         }
     }
     components
+}
+
+#[cfg(test)]
+mod tests {
+    use skolecas_expr::EmptyEnv;
+
+    use super::*;
+
+    /// KJ-13: løpende summer skal ikke gi én kant for hvert par av celle og område.
+    #[test]
+    fn range_dependencies_grow_linearly() {
+        const ROWS: u16 = 3000;
+        let cell = |col, row| CellRef::new(col, row).unwrap();
+        let mut sheet = Sheet::new();
+        // Kolonne A: A(n) = Sum(A1:A(n−1)). Kolonne B: B(n) = Sum(A1:A(n)).
+        let mut inputs = vec![(cell(0, 0), "1".to_owned())];
+        for row in 1..ROWS {
+            inputs.push((cell(0, row), format!("=Sum(A$1:A{row})")));
+        }
+        for row in 0..ROWS {
+            inputs.push((cell(1, row), format!("=Sum(A$1:A{})", row + 1)));
+        }
+        sheet.set_many(inputs.iter().map(|(c, s)| (*c, s.as_str())), &EmptyEnv);
+        assert_eq!(sheet.value(cell(0, 11)), &Value::Number(1024.0));
+        assert_eq!(sheet.value(cell(1, 11)), &Value::Number(2048.0));
+        let (nodes, edges) = sheet.affected(vec![cell(0, 0)]);
+        let total: usize = edges.iter().map(Vec::len).sum();
+        assert!(nodes.len() >= 2 * usize::from(ROWS));
+        assert!(total < 40 * usize::from(ROWS), "{total} kanter for {} noder", nodes.len());
+        // Endringen når helt fram.
+        sheet.set(cell(0, 0), "2", &EmptyEnv);
+        assert_eq!(sheet.value(cell(1, 11)), &Value::Number(4096.0));
+    }
 }

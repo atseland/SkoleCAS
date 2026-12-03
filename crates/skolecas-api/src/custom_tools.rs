@@ -397,10 +397,12 @@ impl Session {
         outcome: Result<ToolOutcome, skolecas_geo::GeoError>,
     ) -> ToolResult {
         let selected = session.selected().iter().map(|id| id.0).collect();
+        let picks = session.pick_count();
         self.tools.session = Some(session);
         self.tool = None;
         let mut result = self.tool_result(outcome);
         result.selected = selected;
+        result.picks = picks;
         result
     }
 

@@ -2,8 +2,8 @@ import { createSignal, Show } from "solid-js";
 import type { RecentFile } from "../api";
 import { fileCommand, openDocument, recentFiles } from "../files";
 import { exam, examActive, showLastLog } from "../exam";
-import { t } from "../i18n";
-import ContextMenu from "./ContextMenu";
+import { t, type Key } from "../i18n";
+import ContextMenu, { type MenuItem, type MenuSection } from "./ContextMenu";
 
 export default function FileMenu() {
   const [menu, setMenu] = createSignal<{ x: number; y: number; recent: RecentFile[] }>();
@@ -13,31 +13,63 @@ export default function FileMenu() {
     setMenu({ x: box.left, y: box.bottom + 4, recent: await recentFiles() });
   }
 
-  const items = (recent: RecentFile[]) => [
-    ...(["new", "open", "save", "saveAs"] as const)
-      .filter((id) => id !== "open" || !examActive())
-      .map((id) => ({
-        label: t(`file.${id}`),
-        run: () => fileCommand(id),
+  // --- layout-ux --- Gruppene i menyen, med hurtigtastene `App.tsx` tar.
+  const mac = navigator.platform.startsWith("Mac");
+  const shortcut = (key: string, shift = false) => ({
+    shown: mac ? `${shift ? "⇧" : ""}⌘${key}` : `Ctrl+${shift ? `${t("filemenu.shift")}+` : ""}${key}`,
+    keys: `${mac ? "Meta" : "Control"}+${shift ? "Shift+" : ""}${key}`,
+  });
+  const command = (id: string, label: Key, keys?: MenuItem["shortcut"]): MenuItem => ({
+    label: t(label),
+    run: () => fileCommand(id),
+    shortcut: keys,
+  });
+  /** Mappen filen ligger i, så filer med samme navn kan skilles. */
+  const folder = (path: string) => path.replace(/[/\\][^/\\]*$/, "");
+
+  const sections = (recent: RecentFile[]): MenuSection[] => [
+    {
+      items: [
+        command("new", "file.new", shortcut("N")),
+        ...(examActive() ? [] : [command("open", "file.open", shortcut("O"))]),
+        command("save", "file.save", shortcut("S")),
+        command("saveAs", "file.saveAs", shortcut("S", true)),
+      ],
+    },
+    {
+      heading: t("filemenu.recent"),
+      items: recent.map((f) => ({
+        label: t("file.recent", { name: f.name }),
+        short: f.name,
+        detail: folder(f.path),
+        run: () => openDocument(f.path),
       })),
-    // --- settings/export/exam ---
-    ...(["settings", "export", "print", examActive() ? "examEnd" : "examStart"] as const).map(
-      (id) => ({ label: t(`prefs.menu.${id}`), run: () => fileCommand(id) }),
-    ),
-    // --- /settings/export/exam ---
-    // --- skall ---
-    ...(exam().log && !examActive()
-      ? [{ label: t("exam.lastLog"), run: () => void showLastLog() }]
-      : []),
-    // --- custom tools ---
-    { label: t("tools.menu.create"), run: () => fileCommand("toolCreate") },
-    { label: t("tools.menu.manage"), run: () => fileCommand("toolManage") },
-    // --- animation export ---
-    { label: t("animation.menu"), run: () => fileCommand("animation") },
-    ...recent.map((f) => ({
-      label: t("file.recent", { name: f.name }),
-      run: () => openDocument(f.path),
-    })),
+    },
+    {
+      items: [
+        command("export", "prefs.menu.export", shortcut("E")),
+        command("animation", "animation.menu"),
+        command("print", "prefs.menu.print", shortcut("P")),
+      ],
+    },
+    {
+      items: [
+        command("toolCreate", "tools.menu.create"),
+        command("toolManage", "tools.menu.manage"),
+      ],
+    },
+    {
+      items: [
+        examActive()
+          ? command("examEnd", "prefs.menu.examEnd")
+          : command("examStart", "prefs.menu.examStart"),
+        // --- skall ---
+        ...(exam().log && !examActive()
+          ? [{ label: t("exam.lastLog"), run: () => void showLastLog() }]
+          : []),
+      ],
+    },
+    { items: [command("settings", "prefs.menu.settings", shortcut(","))] },
   ];
 
   return (
@@ -51,7 +83,7 @@ export default function FileMenu() {
             x={m().x}
             y={m().y}
             label={t("file.menu")}
-            items={items(m().recent)}
+            sections={sections(m().recent)}
             onClose={() => setMenu(undefined)}
           />
         )}
