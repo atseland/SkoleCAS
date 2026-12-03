@@ -70,9 +70,19 @@ impl Construction {
     /// Gjenskap en konstruksjon. Objektene må stå i avhengighetsrekkefølge; id-ene tildeles på
     /// nytt etter `order`, og angreloggen er tom.
     pub fn import(records: &[Record], rows: Vec<TextRow>) -> Result<Construction, LoadError> {
+        Construction::import_with(records, rows, false)
+    }
+
+    /// Som [`Construction::import`], men med vinkelenheten satt før noe regnes ut.
+    pub fn import_with(
+        records: &[Record],
+        rows: Vec<TextRow>,
+        degrees: bool,
+    ) -> Result<Construction, LoadError> {
         // Alle navnene må være kjent før noe tolkes, så de leses som hele ord.
         let ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
         let mut c = Construction::new();
+        c.set_degrees(degrees);
         let mut used = BTreeSet::new();
         let mut next = records.len() as u64;
         for record in records {

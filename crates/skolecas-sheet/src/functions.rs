@@ -397,4 +397,8 @@ impl Env for Scope<'_> {
         }
         function(name).map(|f| self.apply(f, name, args))
     }
+
+    fn degrees(&self) -> bool {
+        self.external.degrees()
+    }
 }
