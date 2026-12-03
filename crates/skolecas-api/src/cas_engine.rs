@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
-use skolecas_expr::{Expr, to_latex, to_text};
+use skolecas_expr::Expr;
 use skolecas_geo::angles;
 use skolecas_geo::symbolic::{self, Binding, Lookup};
 use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
@@ -141,7 +141,8 @@ pub(crate) fn definitions(c: &Construction) -> Definitions {
 }
 
 pub(crate) fn shown(expr: &Expr) -> ValueDto {
-    ValueDto { text: to_text(expr), latex: to_latex(expr) }
+    // Betingede løsninger skrives «x = a^2 når a ≥ 0».
+    ValueDto { text: skolecas_cas::display_text(expr), latex: skolecas_cas::display_latex(expr) }
 }
 
 /// Verdien og alt den bygger på er skrevet inn, så den kan regnes eksakt.
@@ -220,7 +221,7 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use skolecas_expr::parse;
+    use skolecas_expr::{parse, to_text};
 
     #[test]
     fn answers_depend_on_definitions() {

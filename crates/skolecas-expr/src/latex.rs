@@ -309,6 +309,7 @@ fn call(name: &str, args: &[Expr]) -> String {
         ("floor", [x]) => format!(r"\left\lfloor {} \right\rfloor", to_latex(x)),
         ("ceil", [x]) => format!(r"\left\lceil {} \right\rceil", to_latex(x)),
         ("exp", [x]) => format!("e^{{{}}}", to_latex(x)),
+        ("factorial", [x]) => unary(UnaryOp::Factorial, x),
         ("log", [b, x]) => format!(r"\log_{{{}}}{}", to_latex(b), parens(&to_latex(x))),
         ("nCr" | "binom", [n, k]) => format!(r"\binom{{{}}}{{{}}}", to_latex(n), to_latex(k)),
         ("sum" | "product", [term, var, from, to]) => {
