@@ -1,0 +1,3 @@
+# esbuild (brukt av Vite) henter riktig binærfil i et installasjonsskript.
+allowBuilds:
+  esbuild: true
