@@ -1149,20 +1149,31 @@ pub(crate) fn solve(args: &[Expr]) -> Result<Expr> {
         return unsupported(UNVERIFIED);
     }
     if names.order == 1 {
-        let quotient = node::neg(node::div(rest, leading));
+        let quotient = node::neg(node::div(rest.clone(), leading.clone()));
         let r = simplify(&quotient)?;
         if r == Node::Undefined {
             return Err(CasError::Undefined);
         }
         let shape = first_order(&r, x)?;
+        // `y y' = y`: divisjonen med koeffisienten til `y'` kan ha tatt bort `y = 0`.
+        let zero = node::n(0);
+        let divided_away = leading.depends_on(Y)
+            && !simplify::is_zero(&r.subs(Y, &zero))
+            && [&leading, &rest].iter().all(|f| simplify::is_zero(&f.subs(Y, &zero)));
         return match conditions.as_slice() {
             [] => {
                 let mut branches = shape.general(&constants[0]);
                 branches.extend(shape.lost().into_iter().map(Branch::plain));
+                if divided_away {
+                    branches.push(Branch::plain(node::n(0)));
+                }
                 verified(&equation, &branches, &names)?;
                 answer(branches, &names)
             }
             [c] => {
+                if divided_away && vanishes(&c.value) == Some(true) {
+                    return invalid("Startverdien y = 0 gir ingen entydig løsning.");
+                }
                 let branch = shape.through(x, &c.at, &c.value)?;
                 let branch = Branch { value: tidy(&branch.value)?, ..branch };
                 verified(&equation, std::slice::from_ref(&branch), &names)?;

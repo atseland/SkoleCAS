@@ -528,6 +528,24 @@ impl Speaker {
             }
             return said;
         }
+        if matches!(name, "NLøsODE" | "NSolveODE" | "Retningsfelt" | "SlopeField")
+            && let Some((equation, rest)) = args.split_first()
+        {
+            let word = if matches!(name, "Retningsfelt" | "SlopeField") {
+                self.t("retningsfeltet til", "retningsfeltet til", "the slope field of")
+            } else {
+                self.t(
+                    "den numeriske løsningen av",
+                    "den numeriske løysinga av",
+                    "the numerical solution of",
+                )
+            };
+            let said = format!("{word} {}", self.say(equation, rest.is_empty() && tail));
+            if rest.is_empty() {
+                return said;
+            }
+            return format!("{}, {}", said.trim_end_matches(','), self.items(rest));
+        }
         // --- /ode ---
         match (name, args) {
             ("sqrt", [x]) => self.wrapped(
@@ -911,6 +929,8 @@ mod tests {
         for (text, spoken) in [
             ("y'' + y = 0", "y dobbeltderivert pluss y er lik 0"),
             ("y'(0) = 1", "y derivert av 0 er lik 1"),
+            ("Retningsfelt(y' = x - y)", "retningsfeltet til y derivert er lik x minus y"),
+            ("NLøsODE(y' = y, 0, 1)", "den numeriske løsningen av y derivert er lik y, 0, 1"),
             (
                 "LøsODE(dy/dx = 2y, y(0) = 3)",
                 "løsningen av differensiallikningen y derivert av x er lik 2 y, med y av 0 er lik 3",

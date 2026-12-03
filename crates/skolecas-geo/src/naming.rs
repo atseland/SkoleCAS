@@ -79,6 +79,8 @@ pub(crate) fn is_valid_name(name: &str) -> bool {
         // --- 3d ---
         || crate::space::is_command_name(name)
         || CURVE.contains(&name)
+        // --- ode ---
+        || crate::ode::names().any(|n| n == name)
         || skolecas_expr::is_builtin_function(name)
     {
         return false;

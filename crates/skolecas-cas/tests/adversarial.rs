@@ -975,6 +975,8 @@ fn differential_equations() {
         "y' = (y - 1)(y - 3) x",
         "y' = x (1 + y^2)",
         "y' = y^2 + 2y + 5",
+        "y y' = y",
+        "y y' = x y^2",
         "y' = x (y - 2)^2",
         "y' = sqrt(y)",
         "y' = x e^(-y)",
@@ -1044,6 +1046,12 @@ fn differential_equations() {
     for (e, given) in with {
         ode_task(&mut report, (*e).to_owned(), "x", "y", given.to_vec(), true);
     }
+    // Løsningen divisjonen med y tar bort, skal være med.
+    report.run("LøsODE(y y' = y) har y = 0", || {
+        let Expr::Call { args, .. } = p("LøsODE(y y' = y)") else { return Err("kall".into()) };
+        let answer = to_text(&skolecas_cas::solve_ode(&args).map_err(|e| e.to_string())?);
+        if answer.contains("y = 0") { Ok(None) } else { Err(answer) }
+    });
     // Andre navn og skrivemåter.
     ode_task(&mut report, "N' = 0.2 N (1 - N/500)".into(), "x", "N", vec![(0, 0.0, 50.0)], true);
     ode_task(&mut report, "v' = 9.81 - 0.5 v".into(), "x", "v", vec![(0, 0.0, 0.0)], true);

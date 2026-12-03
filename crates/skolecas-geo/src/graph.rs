@@ -286,6 +286,10 @@ pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f
             borders(expr, &mut sides);
             sides.iter().flat_map(|s| implicit_curve(s, &env, view, resolution)).collect()
         }
+        // --- ode ---
+        (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {
+            crate::ode::curves(state, expr, view)
+        }
         (ObjectKind::Curve, GeoValue::Curve { from, to }) => expression::curve_parts(expr)
             .map_or_else(Vec::new, |c| {
                 sample_parametric(c.x, c.y, c.param, &env, (*from, *to), view)
@@ -338,6 +342,10 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
                 .hypot((f(p.x, p.y + h) - f(p.x, p.y - h)) / (2.0 * h));
             let d = f(p.x, p.y).abs() / gradient;
             (d <= tolerance).then_some(d)
+        }
+        // --- ode ---
+        (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {
+            crate::ode::distance(state, expr, p, tolerance)
         }
         (ObjectKind::Curve, GeoValue::Curve { from, to }) => {
             let c = expression::curve_parts(expr)?;

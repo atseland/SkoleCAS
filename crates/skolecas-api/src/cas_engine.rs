@@ -107,6 +107,12 @@ pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
 }
 
 fn compute(mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
+    // --- ode --- kurver og retningsfelt er tegninger, ikke svar.
+    if let Expr::Call { name, .. } = expr
+        && ["NLøsODE", "NSolveODE", "Retningsfelt", "SlopeField"].contains(&name.as_str())
+    {
+        return Err(format!("«{name}» tegnes i grafikken. Skriv den i algebrafeltet."));
+    }
     let scope = Scope(definitions);
     let result = symbolic::evaluate(&with_command(mode, expr), &scope)?;
     if mode != CasMode::Numeric {

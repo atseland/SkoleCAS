@@ -178,3 +178,14 @@ så lagring, angring og navnebytte følger med.
 - **`Normal`** står i registeret to ganger og tolkes etter argumentene: med tall er det
   `Normalfordeling`, med geometri `Vinkelrett`. Slike dobbeltnavn må stå i `DISPATCHED` i
   `commands_help/tests.rs`.
+
+## Differensiallikninger og matriser
+
+- `LøsODE` ligger i `skolecas-cas` (`ode.rs`). Geometrilaget holder `y`, `y'`, `y''`, variabelen og
+  kall som `y(0)` utenfor innsettingen av definisjoner.
+- `NLøsODE` og `Retningsfelt` er vanlige uttrykk med typen kurve (`skolecas_geo::ode`); numerikken er
+  i `skolecas_num::ode`, og tegningen går gjennom den vanlige samplingen (polylinjer).
+- Matriser har typen `ObjectKind::Matrix`; verdien regnes eksakt av den symbolske motoren
+  (`skolecas_geo::matrices` avgjør typen).
+- `ParseContext::read_numbered_names_as_factors` (satt av konstruksjonen) gjør `K0 (…)` til et
+  produkt når `K0` ikke er en funksjon.

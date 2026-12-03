@@ -1182,6 +1182,9 @@ pub(crate) fn parse_context<'a>(
     // --- /probability ---
     // `x` og `y` utelates: `x(A)` blir et kall når `A` er et punkt, ellers multiplikasjon.
     let hooks = expression::hook_names().filter(|n| !expression::COORDINATES.contains(n));
+    // --- ode ---
+    crate::ode::names().for_each(|name| ctx.define_function(name));
+    // --- /ode ---
     for name in hooks.chain(command_names()).chain(CURVE).chain(expression::TEXT) {
         ctx.define_function(name);
     }
@@ -1216,6 +1219,8 @@ fn command_head(text: &str) -> Option<&str> {
     let is_call = command_names().chain(CURVE).any(|c| c == call) || skolecas_cas::is_command(call);
     // --- lists ---
     let is_call = is_call || crate::names::list_names().any(|c| c == call);
+    // --- ode ---
+    let is_call = is_call || crate::ode::names().any(|c| c == call);
     // --- probability ---
     let is_call = is_call || skolecas_num::distribution_command(call).is_some();
     // --- /probability ---

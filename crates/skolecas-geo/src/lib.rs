@@ -52,6 +52,9 @@ mod memo;
 mod modes;
 mod names;
 mod naming;
+// --- ode ---
+mod ode;
+// --- /ode ---
 mod primitives;
 mod record;
 // --- sheet ---

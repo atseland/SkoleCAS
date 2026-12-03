@@ -1,6 +1,8 @@
 //! Differensiallikninger, matriser i algebrafeltet og vekstformler, gjennom [`Session`].
 
-use skolecas_api::{CasMode, CasResult, Engines, InputResult, ObjectDto, ObjectKind, Session};
+use skolecas_api::{
+    CasMode, CasResult, DrawItem, Engines, InputResult, ObjectDto, ObjectKind, Session, Viewport,
+};
 
 fn session() -> Session {
     Session::with_engines(Engines::symbolic())
@@ -140,4 +142,102 @@ fn degree_signs_follow_through_defined_functions() {
     assert_eq!(cas(&mut s, 3, "Løs(g(x) = 0, x, 0, 360)"), "x = 60° ∨ x = 300°");
     assert_eq!(cas(&mut s, 4, "h(x) := x - 30"), "h(x) = x - 30");
     assert_eq!(cas(&mut s, 5, "Løs(h(x) = 0, x)"), "{x = 30}");
+}
+
+#[test]
+fn degree_mode_solutions_mean_the_same() {
+    let mut s = session();
+    let mut settings = serde_json::to_value(s.settings()).unwrap();
+    settings["angleUnit"] = "degrees".into();
+    s.set_settings(serde_json::from_value(settings).unwrap());
+    // y' = cos x med x i grader: y(90) = 180/π.
+    input(&mut s, "f(x) = LøsODE(y' = cos(x), y(0) = 0)");
+    let value: f64 = decimal(&input(&mut s, "a = f(90)")).parse().expect("tall");
+    assert!((value - 180.0 / std::f64::consts::PI).abs() < 0.01, "{value}");
+    input(&mut s, "g(x) = LøsODE(y'' + y = 0, y(0) = 0, y'(0) = 1)");
+    let value: f64 = decimal(&input(&mut s, "b = g(1)")).parse().expect("tall");
+    assert!((value - 1.0f64.sin()).abs() < 0.01, "{value}");
+}
+
+fn view() -> Viewport {
+    Viewport { xmin: -5.0, xmax: 5.0, ymin: -4.0, ymax: 4.0, width_px: 600.0, height_px: 480.0 }
+}
+
+/// Polylinjene som tegner objektet.
+fn lines(s: &Session, name: &str) -> Vec<Vec<[f64; 2]>> {
+    let id = object(s, name).id;
+    s.draw_list("graphics", &view())
+        .items
+        .into_iter()
+        .filter_map(|item| match item {
+            DrawItem::Polyline { points, object: Some(o), .. } if o == id => Some(points),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Kurven følger fasiten i alle punktene.
+#[track_caller]
+fn follows(line: &[[f64; 2]], exact: impl Fn(f64) -> f64) {
+    assert!(line.len() > 20, "{} punkter", line.len());
+    for &[x, y] in line {
+        assert!((y - exact(x)).abs() < 1e-6 * (1.0 + exact(x).abs()), "x = {x}: {y}");
+    }
+}
+
+#[test]
+fn numeric_solutions_are_curves_that_follow_sliders() {
+    let mut s = session();
+    let curve = input(&mut s, "p = NLøsODE(y' = a y, 0, 1, 2)");
+    assert_eq!(curve.kind, ObjectKind::Curve);
+    let a = object(&s, "a").id;
+    let drawn = lines(&s, "p");
+    assert_eq!(drawn.len(), 1);
+    follows(&drawn[0], f64::exp);
+    assert!(s.set_slider(a, -0.5, None));
+    follows(&lines(&s, "p")[0], |x| (-0.5 * x).exp());
+    assert!((lines(&s, "p")[0].last().unwrap()[0] - 2.0).abs() < 1e-9);
+    // Gjennom et punkt, begge veier over hele utsnittet.
+    input(&mut s, "A = (1, 2)");
+    input(&mut s, "q = NLøsODE(y' = x - y, A)");
+    let line = lines(&s, "q").remove(0);
+    follows(&line, |x| x - 1.0 + 2.0 * (1.0 - x).exp());
+    assert!(line[0][0] < 0.0 && line.last().unwrap()[0] > 4.9);
+    // Med startbetingelse og en annen skrivemåte.
+    input(&mut s, "r = NLøsODE(dN/dt = 0.2 N, N(0) = 1, 4)");
+    follows(&lines(&s, "r")[0], |t| (0.2 * t).exp());
+    let loaded = reloaded(&s);
+    assert_eq!(lines(&loaded, "q"), lines(&s, "q"));
+}
+
+#[test]
+fn the_slope_field_is_drawn_and_updates() {
+    let mut s = session();
+    let field = input(&mut s, "F = Retningsfelt(y' = k x - y)");
+    assert_eq!(field.kind, ObjectKind::Curve);
+    let k = object(&s, "k").id;
+    for value in [1.0, -2.0] {
+        s.set_slider(k, value, None);
+        let drawn = lines(&s, "F");
+        assert!(drawn.len() > 200, "{}", drawn.len());
+        for line in &drawn {
+            let [a, b] = line.as_slice() else { panic!("{line:?}") };
+            let (x, y) = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0);
+            let slope = (b[1] - a[1]) / (b[0] - a[0]);
+            let want = value * x - y;
+            assert!((slope - want).abs() < 1e-6 * (1.0 + want.abs()), "({x}, {y}): {slope}");
+        }
+    }
+    // Feltet får ingen etikett og kan ikke pekes på.
+    let texts = s
+        .draw_list("graphics", &view())
+        .items
+        .iter()
+        .filter(|i| matches!(i, DrawItem::Text { text, .. } if text == "F"))
+        .count();
+    assert_eq!(texts, 0);
+    reloaded(&s);
+    for bad in ["Retningsfelt()", "NLøsODE(y' = y, 0)", "NLøsODE(y' = y, 0, q(1))"] {
+        assert!(matches!(s.eval_input(bad), InputResult::Error { .. }), "{bad}");
+    }
 }

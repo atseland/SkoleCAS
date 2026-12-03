@@ -267,6 +267,10 @@ fn is_command_call(name: &str, args: &[Expr], lookup: &dyn Lookup) -> bool {
 
 /// Må uttrykket regnes ut av den symbolske motoren?
 pub fn contains(expr: &Expr, lookup: &dyn Lookup) -> bool {
+    // --- ode --- numeriske kurver regnes ut av grafikken, ikke av motoren.
+    if crate::ode::is_call(expr) {
+        return false;
+    }
     let own = match expr {
         Expr::Call { name, args } => {
             is_command_call(name, args, lookup) || derived_function(name, lookup).is_some()
