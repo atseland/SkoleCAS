@@ -409,6 +409,8 @@ fn compute(rows: &[Row], c: &Construction, cas: &dyn Cas) -> (Vec<CasRowDto>, Ve
     let mut locals = Locals::new();
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
+        // --- flyt ---
+        let mut defined = None;
         let (latex, outcome) = match parse_row(saved, row, c, &locals) {
             Ok((expr, refs)) => {
                 let latex = input_latex(&saved.input, &expr, &refs);
@@ -421,7 +423,9 @@ fn compute(rows: &[Row], c: &Construction, cas: &dyn Cas) -> (Vec<CasRowDto>, Ve
                 let outcome = match defines(&saved.input, saved.mode, &expr) {
                     Some((name, function)) => {
                         locals.insert(name.to_owned(), function);
-                        define(name, outcome, &mut definitions)
+                        let outcome = define(name, outcome, &mut definitions);
+                        defined = outcome.error.is_none().then(|| name.to_owned());
+                        outcome
                     }
                     None => outcome,
                 };
@@ -442,6 +446,7 @@ fn compute(rows: &[Row], c: &Construction, cas: &dyn Cas) -> (Vec<CasRowDto>, Ve
             status: outcome.status,
             error: outcome.error,
             shown: saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some()),
+            defines: defined,
         });
     }
     (out, results)

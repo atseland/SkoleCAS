@@ -54,6 +54,7 @@ mod sheet;
 mod storage;
 
 pub use csv::CsvOptions;
+pub use edit::Clip;
 pub use env::SheetEnv;
 pub use error::{CellError, SheetError};
 pub use format::{Align, CellFormat, format_number};

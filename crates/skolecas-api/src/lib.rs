@@ -11,6 +11,10 @@ use skolecas_num as _;
 mod a11y;
 // --- /a11y ---
 mod calculator;
+// --- utklipp og flyt ---
+mod clipboard;
+mod flow;
+pub use flow::DeleteReport;
 // --- custom tools ---
 mod custom_tools;
 pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolShelves};
