@@ -1,0 +1,213 @@
+//! Objektene slik algebrafeltet viser dem.
+
+use skolecas_expr::{Expr, Number, to_latex, to_text};
+use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as Kind, Point2};
+
+use crate::format::{Value, decimal_text, number_expr};
+use crate::{Cas, ObjectDto, ObjectKind, SliderDto, ValueDto};
+
+fn kind(object: &GeoObject) -> ObjectKind {
+    match object.kind {
+        Kind::Point => ObjectKind::Point,
+        // Linjer gitt ved en likning vises som likninger.
+        Kind::Line if matches!(object.definition, Definition::Expression(_)) => {
+            ObjectKind::Equation
+        }
+        Kind::Line => ObjectKind::Line,
+        Kind::Segment => ObjectKind::Segment,
+        Kind::Ray => ObjectKind::Ray,
+        Kind::Circle => ObjectKind::Circle,
+        Kind::Polygon => ObjectKind::Polygon,
+        Kind::Vector => ObjectKind::Vector,
+        Kind::Number => ObjectKind::Number,
+        Kind::Angle => ObjectKind::Angle,
+        Kind::Function => ObjectKind::Function,
+        Kind::Equation => ObjectKind::Equation,
+        Kind::Inequality => ObjectKind::Inequality,
+        Kind::Curve => ObjectKind::Curve,
+        Kind::List => ObjectKind::List,
+        Kind::Text => ObjectKind::Text,
+    }
+}
+
+/// Verdien av et uttrykk som er et tall skrevet rett ut (`3`, `-0.5`, `30°`).
+fn written(expr: &Expr) -> bool {
+    match expr {
+        Expr::Number(_) => true,
+        Expr::Unary { op: skolecas_expr::UnaryOp::Neg | skolecas_expr::UnaryOp::Degree, expr } => {
+            written(expr)
+        }
+        Expr::Tuple(v) | Expr::List(v) => v.iter().all(written),
+        _ => false,
+    }
+}
+
+/// Definisjonen som LaTeX. Lange desimaltall i kommandoer kortes ned, og intervallet grafpunkter
+/// søkes i, utelates.
+fn latex(definition: &Definition, mut expr: Expr) -> String {
+    if !matches!(definition, Definition::Expression(_) | Definition::FreePoint { .. })
+        && let Expr::Assign { value, .. } = &mut expr
+        && let Expr::Call { args, .. } = &mut **value
+    {
+        if matches!(
+            definition,
+            Definition::Root { .. }
+                | Definition::Extremum { .. }
+                | Definition::GraphIntersection { .. }
+        ) {
+            args.truncate(args.len().saturating_sub(2));
+        }
+        for a in args {
+            shorten(a);
+        }
+    }
+    to_latex(&expr)
+}
+
+fn shorten(expr: &mut Expr) {
+    match expr {
+        Expr::Number(Number::Decimal { value, text }) if text.len() > 8 => {
+            *expr = number_expr(*value, 4);
+        }
+        Expr::Unary { expr, .. } => shorten(expr),
+        _ => {}
+    }
+}
+
+fn value_of(value: &GeoValue) -> Option<Value> {
+    Some(match value {
+        GeoValue::Number(n) => Value::Number(*n),
+        GeoValue::Point(p) => point(*p),
+        GeoValue::List(items) => Value::List(
+            items.iter().map(|v| value_of(v).unwrap_or(Value::Number(f64::NAN))).collect(),
+        ),
+        GeoValue::Segment { start, end } => Value::Number(start.distance(*end)),
+        GeoValue::Vector { start, end } => point(*end - *start),
+        GeoValue::Undefined => Value::Number(f64::NAN),
+        _ => return None,
+    })
+}
+
+fn point(p: Point2) -> Value {
+    Value::Tuple(vec![Value::Number(p.x), Value::Number(p.y)])
+}
+
+fn plain(text: String) -> ValueDto {
+    ValueDto { latex: text.clone(), text }
+}
+
+/// `+ 3` eller `- 3`.
+fn term(v: f64) -> String {
+    let sign = if v < 0.0 { '-' } else { '+' };
+    format!("{sign} {}", decimal_text(v.abs()))
+}
+
+fn near_zero(v: f64) -> bool {
+    v.abs() < 1e-12
+}
+
+fn line_equation(origin: Point2, dir: Point2) -> Option<String> {
+    let d = dir.unit()?;
+    if near_zero(d.x) {
+        return Some(format!("x = {}", decimal_text(origin.x)));
+    }
+    let slope = d.y / d.x;
+    let intercept = origin.y - slope * origin.x;
+    Some(if near_zero(slope) {
+        format!("y = {}", decimal_text(intercept))
+    } else {
+        let head = match decimal_text(slope).as_str() {
+            "1" => "x".to_owned(),
+            "-1" => "-x".to_owned(),
+            other => format!("{other}x"),
+        };
+        if near_zero(intercept) {
+            format!("y = {head}")
+        } else {
+            format!("y = {head} {}", term(intercept))
+        }
+    })
+}
+
+fn circle_equation(c: Point2, r: f64) -> ValueDto {
+    let part = |name: char, v: f64| {
+        if near_zero(v) {
+            (format!("{name}^2"), format!("{name}^{{2}}"))
+        } else {
+            let inner = format!("{name} {}", term(-v));
+            (format!("({inner})^2"), format!(r"\left({inner}\right)^{{2}}"))
+        }
+    };
+    let (x, y) = (part('x', c.x), part('y', c.y));
+    let square = decimal_text(r * r);
+    ValueDto {
+        text: format!("{} + {} = {square}", x.0, y.0),
+        latex: format!("{} + {} = {square}", x.1, y.1),
+    }
+}
+
+/// Det som vises under definisjonen: verdien når den ikke står der fra før.
+fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
+    let written_out = match &object.definition {
+        Definition::FreePoint { .. } => true,
+        Definition::Expression(e) => written(e),
+        _ => false,
+    };
+    if written_out {
+        return None;
+    }
+    if object.kind.is_sampled() || object.kind == Kind::Text {
+        return (!object.value.is_defined()).then(|| Value::Number(f64::NAN).dto());
+    }
+    let equation = matches!(object.definition, Definition::Expression(_));
+    match &object.value {
+        GeoValue::Angle(a) => {
+            let degrees = decimal_text(a.radians.to_degrees());
+            Some(ValueDto { text: format!("{degrees}°"), latex: format!(r"{degrees}^{{\circ}}") })
+        }
+        GeoValue::Line(_) if equation => None,
+        GeoValue::Line(l) => line_equation(l.origin, l.dir).map(plain),
+        GeoValue::Ray { .. } => None,
+        GeoValue::Circle { center, radius } => Some(circle_equation(*center, *radius)),
+        GeoValue::Polygon(points) => {
+            Some(Value::Number(skolecas_geo::geom::signed_area(points).abs()).dto())
+        }
+        other => value_of(other).map(|v| v.dto()),
+    }
+}
+
+pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> ObjectDto {
+    // Alle objekter i konstruksjonen kan skrives; en tom definisjon vil vise at noe er galt.
+    let expr = c.definition_expr(object.id).unwrap_or_else(|_| Expr::symbol(object.name.clone()));
+    let exact_value = match &object.definition {
+        Definition::Expression(e) => {
+            let value = match e {
+                Expr::Assign { value, .. } => value,
+                other => other,
+            };
+            cas.simplify(value)
+                .filter(|simple| simple != value)
+                .map(|e| ValueDto { text: to_text(&e), latex: to_latex(&e) })
+        }
+        _ => None,
+    };
+    let slider = object.slider.and_then(|s| {
+        let value = object.value.as_number()?;
+        Some(SliderDto { value, min: s.min, max: s.max, step: s.step })
+    });
+    ObjectDto {
+        id: object.id.0,
+        name: Some(object.name.clone()),
+        kind: kind(object),
+        text: to_text(&expr),
+        latex: latex(&object.definition, expr),
+        visible: object.style.visible,
+        color: object.style.color.clone(),
+        line_width: object.style.line_thickness,
+        exact: object.style.exact,
+        exact_value,
+        decimal_value: decimal_value(object),
+        slider,
+        error: None,
+    }
+}

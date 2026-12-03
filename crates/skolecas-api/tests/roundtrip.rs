@@ -1,0 +1,362 @@
+//! Lagring og lasting: hver definisjonsvariant og hvert verktøy, med verdiene sammenlignet før og
+//! etter.
+
+use std::collections::BTreeSet;
+use std::mem::discriminant;
+use std::sync::Mutex;
+
+use skolecas_api::rpc::{FileChooser, call, call_file};
+use skolecas_api::{CasMode, Host, InputResult, Session, ToolClick, ToolStatus};
+use skolecas_geo::{Definition as D, GeoValue, Tool};
+
+/// Antall varianter av [`D`]; [`variant`] må utvides sammen med den.
+const VARIANTS: usize = 36;
+
+/// Uttømmende uten jokertegn, så en ny variant ikke kan glemmes her.
+fn variant(d: &D) -> &'static str {
+    match d {
+        D::FreePoint { .. } => "FreePoint",
+        D::PointOnObject { .. } => "PointOnObject",
+        D::Intersection { .. } => "Intersection",
+        D::Midpoint { .. } => "Midpoint",
+        D::Center { .. } => "Center",
+        D::PointAtDistance { .. } => "PointAtDistance",
+        D::LineThrough { .. } => "LineThrough",
+        D::Segment { .. } => "Segment",
+        D::Ray { .. } => "Ray",
+        D::Vector { .. } => "Vector",
+        D::Parallel { .. } => "Parallel",
+        D::Perpendicular { .. } => "Perpendicular",
+        D::PerpendicularBisector { .. } => "PerpendicularBisector",
+        D::SegmentBisector { .. } => "SegmentBisector",
+        D::AngleBisector { .. } => "AngleBisector",
+        D::LineBisector { .. } => "LineBisector",
+        D::CircleCenterPoint { .. } => "CircleCenterPoint",
+        D::CircleCenterRadius { .. } => "CircleCenterRadius",
+        D::CircleThreePoints { .. } => "CircleThreePoints",
+        D::Polygon { .. } => "Polygon",
+        D::RegularPolygon { .. } => "RegularPolygon",
+        D::PolygonVertex { .. } => "PolygonVertex",
+        D::Tangent { .. } => "Tangent",
+        D::Reflect { .. } => "Reflect",
+        D::Rotate { .. } => "Rotate",
+        D::Translate { .. } => "Translate",
+        D::Dilate { .. } => "Dilate",
+        D::Distance { .. } => "Distance",
+        D::Angle { .. } => "Angle",
+        D::Area { .. } => "Area",
+        D::Slope { .. } => "Slope",
+        D::Root { .. } => "Root",
+        D::Extremum { .. } => "Extremum",
+        D::YIntercept { .. } => "YIntercept",
+        D::GraphIntersection { .. } => "GraphIntersection",
+        D::Expression(_) => "Expression",
+    }
+}
+
+#[track_caller]
+fn input(s: &mut Session, text: &str) {
+    if let InputResult::Error { message, .. } = s.eval_input(text) {
+        panic!("{text}: {message}");
+    }
+}
+
+fn click(s: &mut Session, tool: &str, x: f64, y: f64) -> ToolStatus {
+    let result = s.tool_click(&ToolClick {
+        app: "geometry".to_owned(),
+        tool: tool.to_owned(),
+        view: "graphics".to_owned(),
+        x,
+        y,
+        units_per_px: 0.01,
+        object: None,
+        x_range: Some([-40.0, 40.0]),
+    });
+    assert!(result.error.is_none(), "{tool} ({x}, {y}): {:?}", result.error);
+    result.status
+}
+
+#[track_caller]
+fn tool(s: &mut Session, name: &str, clicks: &[(f64, f64)], value: Option<&str>) {
+    let mut status = ToolStatus::Ignored;
+    for (x, y) in clicks {
+        status = click(s, name, *x, *y);
+        assert_ne!(status, ToolStatus::Ignored, "{name} ({x}, {y})");
+    }
+    if let Some(value) = value {
+        assert_eq!(status, ToolStatus::NeedsValue, "{name}");
+        status = s.tool_value(value).status;
+    }
+    assert_eq!(status, ToolStatus::Created, "{name}");
+}
+
+/// Et dokument der hvert verktøy er brukt og hver inntastingstype finnes. Figurene ligger langt
+/// fra hverandre, så klikkene treffer det de skal.
+fn everything() -> Session {
+    let mut s = Session::new();
+    let s_ = &mut s;
+    tool(s_, "point", &[(100.0, 100.0)], None);
+    tool(s_, "segment", &[(0.0, 10.0), (4.0, 10.0)], None);
+    tool(s_, "pointOnObject", &[(1.0, 10.0)], None);
+    tool(s_, "line", &[(0.0, 20.0), (4.0, 21.3)], None);
+    tool(s_, "line", &[(1.0, 18.0), (2.0, 23.0)], None);
+    tool(s_, "intersect", &[(1.4973, 20.4866)], None);
+    tool(s_, "midpoint", &[(0.0, 30.0), (3.0, 31.0)], None);
+    tool(s_, "midpoint", &[(2.0, 10.0)], None);
+    tool(s_, "segmentFixed", &[(0.0, 40.0)], Some("sqrt(2) + 1"));
+    tool(s_, "ray", &[(0.0, 50.0), (1.0, 50.5)], None);
+    tool(s_, "vector", &[(10.0, 50.0), (11.0, 52.0)], None);
+    tool(s_, "parallel", &[(0.0, 60.0), (2.0, 20.65)], None);
+    tool(s_, "perpendicular", &[(0.0, 70.0), (2.0, 20.65)], None);
+    tool(s_, "perpBisector", &[(0.0, 80.0), (3.0, 81.0)], None);
+    tool(s_, "perpBisector", &[(3.0, 10.0)], None);
+    tool(s_, "angleBisector", &[(1.0, 90.0), (0.0, 90.0), (0.0, 91.7)], None);
+    tool(s_, "angleBisector", &[(3.0, 20.975), (1.8, 22.0)], None);
+    tool(s_, "circle", &[(20.0, 0.0), (22.0, 0.0)], None);
+    tool(s_, "circleRadius", &[(30.0, 0.0)], Some("1.7"));
+    tool(s_, "circle3", &[(40.0, 0.0), (41.0, 1.0), (42.0, -0.3)], None);
+    tool(s_, "tangents", &[(25.0, 0.7), (20.0, 2.0)], None);
+    tool(s_, "polygon", &[(50.0, 0.0), (53.0, 0.0), (51.0, 2.0), (50.0, 0.0)], None);
+    tool(s_, "regularPolygon", &[(60.0, 0.0), (61.0, 0.2)], Some("5"));
+    tool(s_, "angle", &[(51.0, 10.0), (50.0, 10.0), (50.5, 11.0)], None);
+    tool(s_, "distance", &[(50.0, 0.0), (51.0, 2.0)], None);
+    tool(s_, "area", &[(51.0, 0.5)], None);
+    tool(s_, "slope", &[(2.0, 20.65)], None);
+    tool(s_, "reflect", &[(51.3, 0.5), (2.0, 20.65)], None);
+    tool(s_, "rotate", &[(100.0, 100.0), (101.0, 101.0)], Some("37°"));
+    tool(s_, "translate", &[(51.3, 0.5), (10.5, 51.0)], None);
+    tool(s_, "dilate", &[(22.0, 0.0), (0.0, 10.0)], Some("1/3"));
+    tool(s_, "slider", &[(5.0, 5.0)], None);
+
+    input(s_, "fn1(x) = w_1 x^2 - 3");
+    input(s_, "fn2(x) = x/7 + 0.1");
+    input(s_, "w_1 = 0.30000000000000004");
+    input(s_, "y = 2x - 200");
+    input(s_, "x = -30");
+    input(s_, "(x - 3)^2 + y^2 = 4");
+    input(s_, "y = sin(x) - 300");
+    input(s_, "x^2 + y^2 < 1");
+    input(s_, "Kurve(cos(t), sin(t) - 400, t, 0, 2π)");
+    input(s_, "L_9 = {(1, 1), (w_1, 2)}");
+    input(s_, "M_9 = {w_1, 2 w_1}");
+    input(s_, "\"en tekst\"");
+    input(s_, "Q_9 = (x(A) + w_1, 2)");
+    input(s_, "fn3(x) = x(Q_9)*x + Distance(A, Q_9)");
+    input(s_, "fn4(s, t) = s t + fn3(s)");
+    input(s_, "θ = 30°");
+    input(s_, "total := fn3(2) + Area(poly1)");
+    let f = s_.objects().into_iter().find(|o| o.name.as_deref() == Some("fn1")).unwrap().id;
+    for key in ["roots", "extrema", "yIntercept", "intersections"] {
+        assert!(s_.apply_suggestion(f, key, -20.0 / 3.0, 7.1).unwrap() > 0, "{key}");
+    }
+    // Skjæring mellom en graf og en sirkel med verktøyet.
+    input(s_, "O_9 = (0, -3)");
+    input(s_, "c_9 = Sirkel(O_9, 1)");
+    input(s_, "Skjæring(fn1, c_9)");
+    // Egne valg på et objekt.
+    let patch = skolecas_api::ObjectPatch {
+        visible: Some(false),
+        exact: Some(true),
+        color: Some("--obj-4".to_owned()),
+        line_width: Some(4.5),
+        slider_min: Some(-0.7),
+        slider_max: Some(0.9),
+        slider_step: Some(0.05),
+        ..Default::default()
+    };
+    let a = s_.objects().into_iter().find(|o| o.name.as_deref() == Some("w_1")).unwrap().id;
+    assert!(matches!(s_.update_object(a, patch), InputResult::Ok { .. }));
+    s.cas_eval(1, "w_1 + 1", CasMode::Numeric);
+    s.cas_eval(2, "x^2 = $1", CasMode::Solve);
+    s
+}
+
+fn near(a: &GeoValue, b: &GeoValue) -> bool {
+    let (a, b) = (serde_json::to_value(a).unwrap(), serde_json::to_value(b).unwrap());
+    fn same(a: &serde_json::Value, b: &serde_json::Value) -> bool {
+        use serde_json::Value as V;
+        match (a, b) {
+            (V::Number(a), V::Number(b)) => {
+                let (a, b) = (a.as_f64().unwrap(), b.as_f64().unwrap());
+                (a - b).abs() <= 1e-9 * (1.0 + a.abs())
+            }
+            (V::Array(a), V::Array(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
+            }
+            (V::Object(a), V::Object(b)) => {
+                a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same(v, w)))
+            }
+            (a, b) => a == b,
+        }
+    }
+    same(&a, &b)
+}
+
+#[track_caller]
+fn assert_same(before: &Session, after: &Session) {
+    let (a, b) = (before.construction(), after.construction());
+    assert_eq!(a.len(), b.len());
+    for (x, y) in a.objects().zip(b.objects()) {
+        assert_eq!(x.name, y.name);
+        assert_eq!(x.kind, y.kind, "{}", x.name);
+        assert_eq!(discriminant(&x.definition), discriminant(&y.definition), "{}", x.name);
+        assert!(near(&x.value, &y.value), "{}: {:?} != {:?}", x.name, x.value, y.value);
+        assert_eq!(x.style, y.style, "{}", x.name);
+        assert_eq!(x.slider, y.slider, "{}", x.name);
+        assert_eq!(x.auxiliary, y.auxiliary);
+    }
+    let strip = |s: &Session| {
+        s.objects().into_iter().map(|o| (o.name, o.text, o.decimal_value)).collect::<Vec<_>>()
+    };
+    assert_eq!(strip(before), strip(after));
+    assert_eq!(before.cas_rows(), after.cas_rows());
+}
+
+struct Chosen(Mutex<Option<std::path::PathBuf>>);
+
+impl FileChooser for Chosen {
+    fn open_path(&self) -> Option<std::path::PathBuf> {
+        self.0.lock().unwrap().clone()
+    }
+
+    fn save_path(&self, _suggested: &str) -> Option<std::path::PathBuf> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+fn scratch(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("skolecas-test-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn every_variant_and_tool_survives_saving() {
+    let mut s = everything();
+    let covered: BTreeSet<&str> =
+        s.construction().objects().map(|o| variant(&o.definition)).collect();
+    assert_eq!(covered.len(), VARIANTS, "{covered:?}");
+    // Alle verktøyene i geometrikjernen har et navn i økten og er brukt over.
+    let tools = [
+        Tool::Point,
+        Tool::PointOnObject,
+        Tool::Intersect,
+        Tool::Midpoint,
+        Tool::Line,
+        Tool::Segment,
+        Tool::SegmentFixedLength,
+        Tool::Ray,
+        Tool::Vector,
+        Tool::Parallel,
+        Tool::Perpendicular,
+        Tool::PerpBisector,
+        Tool::AngleBisector,
+        Tool::Tangents,
+        Tool::Polygon,
+        Tool::RegularPolygon,
+        Tool::CircleCenterPoint,
+        Tool::CircleCenterRadius,
+        Tool::Circle3Points,
+        Tool::Angle,
+        Tool::Distance,
+        Tool::Area,
+        Tool::Slope,
+        Tool::Reflect,
+        Tool::Rotate,
+        Tool::Translate,
+        Tool::Dilate,
+        Tool::Slider,
+    ];
+    assert_eq!(tools.len(), 28);
+
+    let dir = scratch("roundtrip");
+    let path = dir.join("alt.skcas");
+    s.save_to(path.clone()).unwrap();
+    assert!(!s.dirty());
+    assert_eq!(s.document_state().name.as_deref(), Some("alt"));
+    let mut loaded = Session::new();
+    loaded.open(path.clone()).unwrap();
+    assert!(!loaded.dirty() && !loaded.document_state().can_undo);
+    assert_same(&s, &loaded);
+
+    // Det lastede dokumentet henger fortsatt sammen: endringer forplanter seg likt.
+    for session in [&mut s, &mut loaded] {
+        let a =
+            session.objects().into_iter().find(|o| o.name.as_deref() == Some("w_1")).unwrap().id;
+        assert!(session.set_slider(a, 0.75, None));
+        let p = session.objects().into_iter().find(|o| o.name.as_deref() == Some("A")).unwrap().id;
+        assert!(session.move_point(p, 100.5, 99.0, 0.01, None));
+    }
+    assert_same(&s, &loaded);
+    // En gang til: lagring av det lastede gir samme dokument.
+    let second = dir.join("igjen.skcas");
+    loaded.save_to(second.clone()).unwrap();
+    let mut again = Session::new();
+    again.open(second).unwrap();
+    assert_same(&loaded, &again);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn files_are_only_written_where_the_user_chooses() {
+    let dir = scratch("host");
+    let host = Mutex::new(Host::new(Some(dir.join("data"))));
+    let chooser = Chosen(Mutex::new(None));
+    let run = |command: &str, args: serde_json::Value| {
+        call(&mut host.lock().unwrap(), command, args).unwrap()
+    };
+    run("eval_input", serde_json::json!({ "text": "a = 2" }));
+    // Avbrutt filvelger: ingenting skrives, og dokumentet er fortsatt ulagret.
+    let cancelled = call_file(&host, "save", serde_json::json!({}), &chooser).unwrap();
+    assert_eq!(cancelled["done"], false);
+    assert!(host.lock().unwrap().session.dirty());
+
+    let path = dir.join("prøve.skcas");
+    *chooser.0.lock().unwrap() = Some(path.clone());
+    assert_eq!(call_file(&host, "save", serde_json::json!({}), &chooser).unwrap()["done"], true);
+    assert!(path.exists() && !host.lock().unwrap().session.dirty());
+    assert_eq!(run("recent_files", serde_json::json!({}))[0]["name"], "prøve");
+    // Kjent fil: lagring spør ikke på nytt.
+    *chooser.0.lock().unwrap() = None;
+    run("eval_input", serde_json::json!({ "text": "b = 3" }));
+    assert_eq!(call_file(&host, "save", serde_json::json!({}), &chooser).unwrap()["done"], true);
+    // Bare filer fra listen kan åpnes uten filvelger.
+    let foreign = serde_json::json!({ "path": "/etc/hosts" });
+    assert!(call_file(&host, "open", foreign, &chooser).is_err());
+    run("new_document", serde_json::json!({}));
+    let known = serde_json::json!({ "path": path.to_string_lossy() });
+    assert_eq!(call_file(&host, "open", known, &chooser).unwrap()["done"], true);
+    assert_eq!(host.lock().unwrap().session.objects().len(), 2);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn unsaved_work_is_recovered_after_a_crash() {
+    let dir = scratch("recovery");
+    let data = dir.join("data");
+    let mut host = Host::new(Some(data.clone()));
+    assert!(host.recoverable().is_none());
+    input(&mut host.session, "f(x) = k x");
+    host.autosave().unwrap();
+    drop(host);
+
+    let mut next = Host::new(Some(data.clone()));
+    assert!(next.recoverable().is_some());
+    // Før brukeren har valgt, overskrives ikke kopien.
+    input(&mut next.session, "z_1 = 1");
+    next.autosave().unwrap();
+    next.recover(true).unwrap();
+    assert_eq!(next.session.objects().len(), 2);
+    assert!(next.session.dirty() && next.session.path().is_none());
+    next.session.new_document();
+    next.autosave().unwrap();
+    assert!(Host::new(Some(data.clone())).recoverable().is_none());
+
+    input(&mut next.session, "b = 1");
+    next.autosave().unwrap();
+    let mut third = Host::new(Some(data.clone()));
+    third.recover(false).unwrap();
+    assert!(Host::new(Some(data)).recoverable().is_none());
+    std::fs::remove_dir_all(dir).unwrap();
+}

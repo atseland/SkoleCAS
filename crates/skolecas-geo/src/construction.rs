@@ -736,6 +736,16 @@ impl Construction {
 
     // ---- Draing -------------------------------------------------------------------------------
 
+    /// Kan objektet flyttes, enten som punkt eller ved å flytte punktene det hviler på?
+    pub fn is_movable(&self, id: ObjectId) -> bool {
+        let Some(object) = self.get(id) else { return false };
+        if object.kind == ObjectKind::Point {
+            return object.is_draggable_point();
+        }
+        let mut movers = BTreeSet::new();
+        collect_movers(&self.state, id, &mut movers) && !movers.is_empty()
+    }
+
     /// Dra et fritt punkt, et punkt på et objekt (projiseres på bæreren) eller endepunktet til et
     /// linjestykke med fast lengde (dreies). Legg hele bevegelsen i en gruppe for ett angresteg.
     pub fn drag_point(&mut self, id: ObjectId, x: f64, y: f64) -> Result<(), GeoError> {

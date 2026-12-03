@@ -1,7 +1,5 @@
-use std::sync::{Arc, Mutex};
-
 use super::*;
-use crate::{Cas, CasStatus, Definitions, DrawItem, Storage};
+use crate::{Cas, CasStatus, Definitions, DrawItem, ObjectKind};
 
 fn ok(session: &mut Session, input: &str) -> ObjectDto {
     match session.eval_input(input) {
@@ -63,12 +61,12 @@ fn eval_gives_canonical_text_and_latex() {
 fn redefinition_replaces_and_defines_names() {
     let mut s = Session::new();
     let first = ok(&mut s, "areal := 5");
-    assert_eq!(ok(&mut s, "2areal").text, "2*areal");
+    assert_eq!(ok(&mut s, "2areal").text, "a = 2*areal");
     let second = ok(&mut s, "areal = 7");
     assert_eq!(second.id, first.id);
     assert_eq!(s.objects().len(), 2);
     ok(&mut s, "a(x) = x");
-    assert_eq!(ok(&mut s, "a(2)").text, "a(2)");
+    assert_eq!(ok(&mut s, "a(2)").text, "b = a(2)");
 }
 
 #[test]
@@ -130,9 +128,11 @@ fn coordinates_and_defined_names_get_no_sliders() {
 fn defined_names_are_read_as_whole_words() {
     let mut s = Session::new();
     ok(&mut s, "xy := 3");
-    assert_eq!(ok(&mut s, "2xy").text, "2*xy");
+    assert_eq!(ok(&mut s, "2xy").text, "a = 2*xy");
     let mut fresh = Session::new();
-    assert_eq!(ok(&mut fresh, "b = 2xy").text, "b(x) = 2*x*y");
+    // Udefinert leses `xy` som `x*y`, og `y` er en koordinat uten verdi her.
+    let split = fresh.eval_input("b = 2xy");
+    assert!(matches!(split, InputResult::Error { ref name, .. } if name.as_deref() == Some("y")));
 }
 
 #[test]
@@ -179,9 +179,9 @@ fn undo_tracks_unsaved_changes() {
     assert!(!s.document_state().dirty && s.document_state().can_redo);
     ok(&mut s, "b = 1");
     assert!(!s.document_state().can_redo);
-    // Uten lagring blir dokumentet fortsatt ulagret.
-    assert!(s.save(None).is_err());
-    assert!(s.document_state().dirty);
+    // En feilet lagring lar dokumentet stå ulagret.
+    assert!(s.save_to("/finnes/ikke/x.skcas".into()).is_err());
+    assert!(s.document_state().dirty && s.path().is_none());
 }
 
 #[test]
@@ -198,25 +198,26 @@ fn circular_definitions_are_rejected() {
 #[test]
 fn deep_chains_do_not_hang() {
     let mut s = Session::new();
-    ok(&mut s, "a_0 = 1");
+    ok(&mut s, "a_0(x) = x");
     for i in 1..40 {
-        ok(&mut s, &format!("a_{i} = a_{} + a_{}", i - 1, i - 1));
+        ok(&mut s, &format!("a_{i}(x) = a_{}(x) + a_{}(x)", i - 1, i - 1));
     }
-    assert!(named(&s, "a_39").error.is_some());
+    assert_eq!(ok(&mut s, "a_39(1)").decimal_value.unwrap().text, "?");
 }
 
 #[test]
-fn missing_dependencies_are_reported_inline() {
+fn references_must_exist_and_deletion_cascades() {
     let mut s = Session::new();
-    let g = ok(&mut s, "g(x) = h(x) + 1");
-    assert_eq!(g.error.unwrap().code, "unknownFunction");
+    let result = s.eval_input("g(x) = h(x) + 1");
+    assert!(matches!(result, InputResult::Error { ref code, .. } if code == "unknownFunction"));
+    assert!(s.objects().is_empty());
     ok(&mut s, "h(x) = k x");
-    assert!(named(&s, "g").error.is_none());
+    ok(&mut s, "g(x) = h(x) + 1");
     let k = named(&s, "k");
     assert!(s.delete_object(k.id));
-    let error = named(&s, "g").error.unwrap();
-    assert_eq!((error.code.as_str(), error.name.as_deref()), ("unknownName", Some("k")));
-    assert!(drawn(&s, g.id).is_empty());
+    assert!(s.objects().is_empty());
+    assert!(s.undo());
+    assert_eq!(s.objects().len(), 3);
 }
 
 #[test]
@@ -226,7 +227,7 @@ fn unnamed_input_gets_names() {
     assert_eq!(ok(&mut s, "x + 1").text, "g(x) = x + 1");
     assert_eq!(ok(&mut s, "(1, 2)").text, "A = (1, 2)");
     let sum = ok(&mut s, "2 + 3");
-    assert_eq!((sum.name, sum.decimal_value.unwrap().text.as_str()), (None, "5"));
+    assert_eq!((sum.name.as_deref(), sum.decimal_value.unwrap().text.as_str()), (Some("a"), "5"));
 }
 
 #[test]
@@ -273,7 +274,7 @@ fn free_points_can_be_dragged() {
     assert_eq!(named(&s, "A").text, "A = (-1.5, 3.46)");
     let b = named(&s, "B");
     assert!(!s.move_point(b.id, 0.0, 0.0, 0.02, None));
-    assert!(matches!(drawn(&s, b.id)[..], [DrawItem::Point { draggable: false, .. }]));
+    assert!(matches!(drawn(&s, b.id)[0], DrawItem::Point { draggable: false, .. }));
     s.undo();
     assert_eq!(named(&s, "A").text, "A = (1, 2)");
 }
@@ -284,20 +285,99 @@ fn lists_vertical_lines_and_text() {
     let l = ok(&mut s, "L = {(1, 1), (2, 4)}");
     assert_eq!(drawn(&s, l.id).len(), 2);
     let v = ok(&mut s, "x = 2");
-    assert_eq!(drawn(&s, v.id).len(), 1);
+    assert_eq!(v.kind, ObjectKind::Equation);
+    assert!(drawn(&s, v.id).iter().any(|i| matches!(i, DrawItem::Polyline { .. })));
     assert_eq!(ok(&mut s, "\"hei\"").kind, ObjectKind::Text);
     let numbers = ok(&mut s, "M = {1, 1/4}");
     assert_eq!(numbers.decimal_value.unwrap().text, "{1, 0.25}");
 }
 
 #[test]
-fn suggestions_are_keys() {
+fn suggestions_create_points_that_follow_sliders() {
     let mut s = Session::new();
-    let f = ok(&mut s, "x^2");
+    let f = ok(&mut s, "f(x) = x^2 - c_1");
+    let a = ok(&mut s, "c_1 = 4");
     let keys: Vec<_> = s.suggestions(f.id).into_iter().map(|s| s.key).collect();
     assert_eq!(keys, ["roots", "extrema", "yIntercept"]);
-    let a = ok(&mut s, "a = 1");
     assert!(s.suggestions(a.id).is_empty());
+    assert_eq!(s.apply_suggestion(f.id, "roots", -10.0, 10.0), Ok(2));
+    assert_eq!(value(&s, "A"), "(-2, 0)");
+    assert_eq!(value(&s, "B"), "(2, 0)");
+    s.set_slider(a.id, 1.0, None);
+    assert_eq!(value(&s, "B"), "(1, 0)");
+    ok(&mut s, "y = x");
+    assert!(s.suggestions(f.id).iter().any(|k| k.key == "intersections"));
+    assert_eq!(s.apply_suggestion(f.id, "intersections", -10.0, 10.0), Ok(2));
+    assert!(s.undo());
+    assert_eq!(s.objects().len(), 5);
+    assert!(s.apply_suggestion(f.id, "noe", 0.0, 1.0).is_err());
+}
+
+#[test]
+fn functions_of_points_follow_dragging() {
+    let mut s = Session::new();
+    let a = ok(&mut s, "A = (2, 0)");
+    let f = ok(&mut s, "f(x) = x(A)*x");
+    assert_eq!(f.text, "f(x) = x(A)*x");
+    assert_eq!(height_at_end(&s, f.id), 10.0);
+    assert!(s.move_point(a.id, -1.0, 0.0, 0.01, Some(1)));
+    assert_eq!(height_at_end(&s, f.id), -5.0);
+    assert_eq!(ok(&mut s, "f(4)").decimal_value.unwrap().text, "-4");
+}
+
+#[test]
+fn objects_are_dragged_as_a_whole() {
+    let mut s = Session::new();
+    ok(&mut s, "A = (0, 0)");
+    ok(&mut s, "B = (4, 0)");
+    let segment = ok(&mut s, "s_1 = Linjestykke(A, B)");
+    let hit = s.pick(2.0, 0.01, 0.01).unwrap();
+    assert_eq!((hit.id, hit.point, hit.draggable), (segment.id, false, true));
+    // Forskyvningen regnes fra starten av bevegelsen.
+    for (dx, dy) in [(1.0, 1.0), (2.0, 3.0)] {
+        assert!(s.drag_object(segment.id, dx, dy, 5));
+    }
+    assert_eq!(named(&s, "B").text, "B = (6, 3)");
+    assert!(s.undo());
+    assert_eq!(named(&s, "B").text, "B = (4, 0)");
+    assert!(s.pick(100.0, 100.0, 0.01).is_none());
+}
+
+fn click(s: &mut Session, tool: &str, x: f64, y: f64) -> ToolResult {
+    s.tool_click(&ToolClick {
+        app: "geometry".to_owned(),
+        tool: tool.to_owned(),
+        view: "graphics".to_owned(),
+        x,
+        y,
+        units_per_px: 0.01,
+        object: None,
+        x_range: Some([-10.0, 10.0]),
+    })
+}
+
+#[test]
+fn tools_build_a_triangle() {
+    let mut s = Session::new();
+    for (x, y) in [(0.0, 0.0), (4.0, 0.0), (0.0, 3.0)] {
+        assert_eq!(click(&mut s, "polygon", x, y).status, ToolStatus::Pending);
+    }
+    let preview = s.tool_preview("polygon", &viewport(), 0.0, 0.0);
+    assert!(preview.items.iter().any(|i| matches!(i, DrawItem::Polygon { .. })));
+    let done = click(&mut s, "polygon", 0.0, 0.0);
+    assert_eq!((done.status, done.created.len()), (ToolStatus::Created, 7));
+    assert_eq!(named(&s, "poly1").decimal_value.unwrap().text, "6");
+    assert!(s.undo());
+    assert!(s.objects().is_empty());
+
+    assert_eq!(click(&mut s, "circleRadius", 1.0, 1.0).status, ToolStatus::NeedsValue);
+    let bad = s.tool_value("(");
+    assert_eq!(bad.status, ToolStatus::Error);
+    assert_eq!(s.tool_value("2").status, ToolStatus::Created);
+    assert_eq!(click(&mut s, "segment", 5.0, 5.0).status, ToolStatus::Pending);
+    assert!(s.tool_cancel());
+    assert!(!s.tool_cancel());
+    assert_eq!(click(&mut s, "nonsense", 0.0, 0.0).status, ToolStatus::Ignored);
 }
 
 fn row(result: CasResult) -> CasRowDto {
@@ -327,6 +407,9 @@ fn cas_rows_reference_each_other() {
     assert!(matches!(s.cas_eval(9, "(", CasMode::Exact), CasResult::Error { .. }));
     assert!(s.cas_delete(1));
     assert_eq!(s.cas_rows()[0].status, CasStatus::Error);
+    // Radene følger den felles angreloggen.
+    assert!(s.undo());
+    assert_eq!(s.cas_rows().len(), 3);
 }
 
 #[test]
@@ -353,34 +436,8 @@ impl Cas for Doubler {
     }
 }
 
-#[derive(Clone, Default)]
-struct Memory(Arc<Mutex<SavedDocument>>);
-
-impl Storage for Memory {
-    fn save(&self, _path: &Path, document: &SavedDocument) -> Result<(), String> {
-        *self.0.lock().unwrap() = document.clone();
-        Ok(())
-    }
-
-    fn load(&self, _path: &Path) -> Result<SavedDocument, String> {
-        Ok(self.0.lock().unwrap().clone())
-    }
-}
-
 #[test]
-fn engines_can_be_replaced() {
-    let memory = Memory::default();
-    let engines =
-        Engines { cas: Box::new(Doubler), storage: Box::new(memory.clone()), ..Engines::default() };
-    let mut s = Session::with_engines(engines);
+fn the_symbolic_engine_can_be_replaced() {
+    let mut s = Session::with_engines(Engines { cas: Box::new(Doubler) });
     assert_eq!(row(s.cas_eval(1, "1", CasMode::Expand)).output.unwrap().text, "(1, 1)");
-    ok(&mut s, "g(x) = areal x");
-    ok(&mut s, "h(x) = x");
-    ok(&mut s, "areal := 2");
-    let before = texts(&s);
-    s.save(Some("prove.skcas".into())).unwrap();
-    assert_eq!(s.document_state().name.as_deref(), Some("prove"));
-    assert!(!s.document_state().dirty);
-    s.open("prove.skcas".into()).unwrap();
-    assert_eq!(texts(&s), before);
 }

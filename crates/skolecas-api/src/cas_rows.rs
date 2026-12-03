@@ -1,9 +1,18 @@
 //! De nummererte CAS-radene og `$n`-referansene mellom dem.
 
 use skolecas_expr::{Expr, ParseError, Span, parse_with, to_latex, to_text};
+use skolecas_geo::{Construction, GeoValue};
 
-use crate::store::{Object, StoreEnv, context, definitions, error, eval_error};
-use crate::{Cas, CasMode, CasRowDto, CasStatus, ErrorDto, SavedCasRow, ValueDto};
+use crate::errors::{error, geo_error};
+use crate::format::Value;
+use crate::{Cas, CasMode, CasRowDto, CasStatus, Definition, Definitions, ErrorDto, ValueDto};
+
+/// En CAS-rad slik den skrives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Row {
+    pub input: String,
+    pub mode: CasMode,
+}
 
 /// Navnet en `$n`-referanse leses som før den byttes ut.
 const PLACEHOLDER: &str = "Zref";
@@ -53,10 +62,10 @@ fn placeholders(text: &str) -> (String, Vec<usize>) {
 pub(crate) fn parse_row(
     text: &str,
     row: usize,
-    objects: &[Object],
+    c: &Construction,
 ) -> Result<(Expr, Vec<usize>), RowError> {
     let (source, refs) = placeholders(text);
-    let mut ctx = context(objects);
+    let mut ctx = c.parse_context();
     for &n in &refs {
         if n == 0 || n >= row {
             let name = format!("${n}");
@@ -150,7 +159,46 @@ impl Outcome {
     }
 }
 
-fn run(mode: CasMode, expr: Expr, objects: &[Object], cas: &dyn Cas) -> Outcome {
+/// Definisjonene slik den symbolske motoren ser dem.
+fn definitions(c: &Construction) -> Definitions {
+    c.objects()
+        .filter_map(|o| match c.definition_expr(o.id).ok()? {
+            Expr::Assign { name, params, value } => {
+                Some((name, Definition { params, value: *value }))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn from_geo(value: &GeoValue) -> Value {
+    match value {
+        GeoValue::Number(n) => Value::Number(*n),
+        GeoValue::Point(p) => Value::Tuple(vec![Value::Number(p.x), Value::Number(p.y)]),
+        GeoValue::Vector { start, end } => {
+            let d = *end - *start;
+            Value::Tuple(vec![Value::Number(d.x), Value::Number(d.y)])
+        }
+        GeoValue::List(items) => Value::List(items.iter().map(from_geo).collect()),
+        other => Value::Number(other.as_number().unwrap_or(f64::NAN)),
+    }
+}
+
+/// Verdien av et tall, punkt eller en liste.
+fn numeric(c: &Construction, expr: &Expr) -> Result<Value, ErrorDto> {
+    let all = |items: &[Expr]| items.iter().map(|i| numeric(c, i)).collect::<Result<_, _>>();
+    match expr {
+        Expr::Tuple(items) => Ok(Value::Tuple(all(items)?)),
+        Expr::List(items) => Ok(Value::List(all(items)?)),
+        Expr::Symbol(name) if c.find(name).is_some() => {
+            let value = c.find(name).and_then(|id| c.value(id));
+            Ok(value.map_or(Value::Number(f64::NAN), from_geo))
+        }
+        other => c.eval(other).map(Value::Number).map_err(|e| geo_error(&e, None)),
+    }
+}
+
+fn run(mode: CasMode, expr: Expr, c: &Construction, cas: &dyn Cas) -> Outcome {
     if size(&expr) > MAX_NODES {
         return Outcome::failed(error("tooLarge", None));
     }
@@ -171,17 +219,17 @@ fn run(mode: CasMode, expr: Expr, objects: &[Object], cas: &dyn Cas) -> Outcome 
             Expr::Assign { params: None, value, .. } => value,
             other => other,
         };
-        return match StoreEnv::new(objects).value(target) {
+        return match numeric(c, target) {
             Ok(value) => {
                 let dto = value.dto();
                 let result = skolecas_expr::parse(&dto.text).unwrap_or_else(|_| target.clone());
                 ok(dto, result)
             }
-            Err(e) => Outcome::failed(eval_error(&e)),
+            Err(e) => Outcome::failed(e),
         };
     }
     let answer = cas
-        .eval_command(mode, &expr, &definitions(objects))
+        .eval_command(mode, &expr, &definitions(c))
         .or_else(|| (mode == CasMode::Exact).then(|| cas.simplify(&expr).map(Ok)).flatten());
     match answer {
         Some(Ok(result)) => ok(shown(&result), result),
@@ -193,16 +241,16 @@ fn run(mode: CasMode, expr: Expr, objects: &[Object], cas: &dyn Cas) -> Outcome 
 }
 
 /// Regn ut alle radene i rekkefølge mot dokumentet slik det er nå.
-pub(crate) fn evaluate(rows: &[SavedCasRow], objects: &[Object], cas: &dyn Cas) -> Vec<CasRowDto> {
+pub(crate) fn evaluate(rows: &[Row], c: &Construction, cas: &dyn Cas) -> Vec<CasRowDto> {
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
-        let (latex, outcome) = match parse_row(&saved.input, row, objects) {
+        let (latex, outcome) = match parse_row(&saved.input, row, c) {
             Ok((expr, refs)) => {
                 let latex = input_latex(&expr, &refs);
                 let outcome = match substitute(&expr, &results) {
-                    Some(full) => run(saved.mode, full, objects, cas),
+                    Some(full) => run(saved.mode, full, c, cas),
                     None => Outcome::failed(error("unknownRow", None)),
                 };
                 (latex, outcome)

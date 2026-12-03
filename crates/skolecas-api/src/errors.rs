@@ -1,0 +1,43 @@
+//! Feilkodene grensesnittet oversetter.
+
+use skolecas_geo::GeoError;
+
+use crate::ErrorDto;
+
+pub(crate) fn error(code: &str, name: Option<&str>) -> ErrorDto {
+    let quoted = name.map(|n| format!(" «{n}»")).unwrap_or_default();
+    let message = match code {
+        "unknownName" => format!("Ukjent navn{quoted}."),
+        "unknownFunction" => format!("Ukjent funksjon{quoted}."),
+        "arity" => format!("Feil antall argumenter til{quoted}."),
+        "circular" => format!("Definisjonen av{quoted} viser til seg selv."),
+        "nameTaken" => format!("Navnet{quoted} er allerede i bruk."),
+        "invalidName" => format!("Navnet{quoted} kan ikke brukes."),
+        "unknownRow" => format!("Det finnes ingen tidligere rad{quoted}."),
+        "tooLarge" => "Uttrykket blir for stort.".to_owned(),
+        "notFound" => "Objektet finnes ikke.".to_owned(),
+        "invalidRange" => "Glideren må ha minst < størst og et positivt steg.".to_owned(),
+        _ => "Kan ikke regne ut dette som et tall.".to_owned(),
+    };
+    ErrorDto { code: code.to_owned(), name: name.map(str::to_owned), message }
+}
+
+/// Feilen fra objektmodellen; `own` er navnet på objektet som ble endret, når det er kjent.
+pub(crate) fn geo_error(e: &GeoError, own: Option<&str>) -> ErrorDto {
+    match e {
+        GeoError::UnknownName(n) => error("unknownName", Some(n)),
+        GeoError::UnknownFunction(n) => error("unknownFunction", Some(n)),
+        GeoError::Arity(n) => error("arity", Some(n)),
+        GeoError::Cycle => error("circular", own),
+        GeoError::NameInUse(n) => error("nameTaken", Some(n)),
+        GeoError::InvalidName(n) => error("invalidName", Some(n)),
+        GeoError::UnknownObject(_) => error("notFound", None),
+        other => {
+            let mut message = other.to_string();
+            if let Some(first) = message.chars().next() {
+                message.replace_range(..first.len_utf8(), &first.to_uppercase().to_string());
+            }
+            ErrorDto { code: "invalid".to_owned(), name: None, message: format!("{message}.") }
+        }
+    }
+}

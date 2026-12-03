@@ -1,54 +1,42 @@
-//! Tilstanden til ett åpent dokument.
+//! Tilstanden til ett åpent dokument: en tynn fasade rundt [`Construction`].
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use skolecas_expr::{Expr, Span, parse_with, to_latex, to_text};
-
-use crate::format::number_expr;
-use crate::store::{
-    COORDINATES, Object, PALETTE, Range, StoreEnv, check, context, error, find, is_circular,
-    literal,
+use skolecas_doc::Document;
+use skolecas_expr::{Expr, Span};
+use skolecas_geo::{
+    Construction, GeoError, ObjectId, Point2, SliderSpec, Suggestion, Tool, ToolOutcome,
+    ToolSession,
 };
+
+use crate::cas_rows::{self, Row};
+use crate::errors::{error, geo_error};
 use crate::{
     CasMode, CasResult, CasRowDto, DocumentState, DrawList, Engines, ErrorDto, InputResult,
-    ObjectDto, ObjectKind, ObjectPatch, SavedCasRow, SavedDocument, SavedObject, SuggestionDto,
-    ToolClick, Viewport, cas_rows, draw, grid,
+    ObjectDto, ObjectPatch, PickDto, SuggestionDto, ToolClick, ToolResult, ToolStatus, Viewport,
+    document, draw, grid, object,
 };
 
-/// Flest angresteg som huskes.
-const MAX_UNDO: usize = 200;
-/// Navn på funksjoner, i den rekkefølgen de deles ut.
-const FUNCTION_NAMES: &str = "fghpqrsuvw";
-const POINT_NAMES: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-/// `e` og `i` er konstanter, `x`, `y`, `z` koordinater.
-const NUMBER_NAMES: &str = "abcdkmnt";
-const DEFAULT_LINE_WIDTH: f32 = 2.25;
+/// Hvor nær pekeren må være et objekt, i piksler.
+const HIT_PX: f64 = 10.0;
 
-/// Alt som angres og lagres.
-#[derive(Debug, Clone, Default, PartialEq)]
-struct State {
-    objects: Vec<Object>,
-    cas: Vec<SavedCasRow>,
-}
-
-#[derive(Debug, Clone)]
-struct Snapshot {
-    state: State,
-    /// Skiller innholdet fra andre versjoner, så vi vet om det er lagret.
-    version: u64,
+/// En pågående drabevegelse. Alle stegene i den angres samlet.
+struct Gesture {
+    /// Objektet og bevegelsens nummer.
+    key: (u64, u64),
+    /// Forskyvningen som er utført så langt, for objekter som dras.
+    applied: (f64, f64),
 }
 
 pub struct Session {
-    current: Snapshot,
-    undo: Vec<Snapshot>,
-    redo: Vec<Snapshot>,
-    saved_version: u64,
-    last_version: u64,
-    last_id: u64,
-    /// Pågående dra-bevegelse: (objekt, bevegelse). Alle stegene i den angres samlet.
-    gesture: Option<(u64, u64)>,
+    construction: Construction,
+    tool: Option<ToolSession>,
+    gesture: Option<Gesture>,
+    /// Nummeret på innholdet slik det sist ble lagret eller åpnet.
+    saved_revision: Option<u64>,
     path: Option<PathBuf>,
+    /// Tittel, tidsstempler og visningsvalg fra det åpne dokumentet.
+    frame: Document,
     engines: Engines,
 }
 
@@ -72,67 +60,54 @@ fn utf16(text: &str, byte: usize) -> usize {
     text.get(..byte).map_or(0, |s| s.encode_utf16().count())
 }
 
-/// Første ledige navn: en av bokstavene, ellers med indeks (`f_1`).
-fn free_name(letters: &str, taken: &BTreeSet<String>) -> String {
-    (0..)
-        .flat_map(|round| {
-            letters.chars().map(move |c| match round {
-                0 => c.to_string(),
-                _ => format!("{c}_{round}"),
-            })
-        })
-        .find(|name| !taken.contains(name))
-        .expect("uendelig mange navn")
-}
-
-fn names(objects: &[Object]) -> BTreeSet<String> {
-    objects.iter().filter_map(Object::name).map(str::to_owned).collect()
-}
-
-/// Gi uttrykk uten navn den formen de lagres i: `x^2` blir `f(x) = x^2`, og `(1, 2)` blir
-/// `A = (1, 2)`. `keep` er navnet objektet hadde fra før.
-fn normalize(expr: Expr, objects: &[Object], keep: Option<&str>) -> Expr {
-    let uses_x = |e: &Expr| e.free_symbols().contains("x") && find(objects, "x").is_none();
-    let define = |name: String, params: Option<Vec<String>>, value: Expr| Expr::Assign {
-        name,
-        params,
-        value: Box::new(value),
-    };
-    let x = || Some(vec!["x".to_owned()]);
+fn defined_name(expr: &Expr) -> Option<&str> {
     match expr {
-        Expr::Assign { name, params: None, value }
-            if uses_x(&value)
-                && name != "x"
-                && !matches!(
-                    *value,
-                    Expr::Equation { .. } | Expr::Relation { .. } | Expr::Tuple(_) | Expr::List(_)
-                ) =>
-        {
-            define(name, x(), *value)
-        }
-        e @ (Expr::Assign { .. }
-        | Expr::Equation { .. }
-        | Expr::Relation { .. }
-        | Expr::Text(_)) => e,
-        Expr::Tuple(items) if items.len() == 2 => {
-            let name = keep.map_or_else(|| free_name(POINT_NAMES, &names(objects)), str::to_owned);
-            define(name, None, Expr::Tuple(items))
-        }
-        e @ (Expr::List(_) | Expr::Tuple(_) | Expr::Matrix(_) | Expr::Interval { .. }) => e,
-        e if uses_x(&e) => {
-            let name = keep.map_or_else(
-                || {
-                    let mut taken = names(objects);
-                    taken.extend(e.free_symbols());
-                    free_name(FUNCTION_NAMES, &taken)
-                },
-                str::to_owned,
-            );
-            define(name, x(), e)
-        }
-        e => e,
+        Expr::Assign { name, .. } => Some(name),
+        _ => None,
     }
 }
+
+fn tool_named(id: &str) -> Option<Tool> {
+    Some(match id {
+        "move" => Tool::Move,
+        "point" => Tool::Point,
+        "pointOnObject" => Tool::PointOnObject,
+        "intersect" => Tool::Intersect,
+        "midpoint" => Tool::Midpoint,
+        "line" => Tool::Line,
+        "segment" => Tool::Segment,
+        "segmentFixed" => Tool::SegmentFixedLength,
+        "ray" => Tool::Ray,
+        "vector" => Tool::Vector,
+        "parallel" => Tool::Parallel,
+        "perpendicular" => Tool::Perpendicular,
+        "perpBisector" => Tool::PerpBisector,
+        "angleBisector" => Tool::AngleBisector,
+        "tangents" => Tool::Tangents,
+        "polygon" => Tool::Polygon,
+        "regularPolygon" => Tool::RegularPolygon,
+        "circle" => Tool::CircleCenterPoint,
+        "circleRadius" => Tool::CircleCenterRadius,
+        "circle3" => Tool::Circle3Points,
+        "angle" => Tool::Angle,
+        "distance" => Tool::Distance,
+        "area" => Tool::Area,
+        "slope" => Tool::Slope,
+        "reflect" => Tool::Reflect,
+        "rotate" => Tool::Rotate,
+        "translate" => Tool::Translate,
+        "dilate" => Tool::Dilate,
+        "slider" => Tool::Slider,
+        _ => return None,
+    })
+}
+
+const SUGGESTIONS: [(Suggestion, &str); 4] = [
+    (Suggestion::Roots, "roots"),
+    (Suggestion::Extrema, "extrema"),
+    (Suggestion::YIntercept, "yIntercept"),
+    (Suggestion::Intersections, "intersections"),
+];
 
 impl Session {
     pub fn new() -> Self {
@@ -140,113 +115,102 @@ impl Session {
     }
 
     pub fn with_engines(engines: Engines) -> Self {
+        let construction = Construction::new();
         Session {
-            current: Snapshot { state: State::default(), version: 0 },
-            undo: Vec::new(),
-            redo: Vec::new(),
-            saved_version: 0,
-            last_version: 0,
-            last_id: 0,
+            saved_revision: Some(construction.revision()),
+            construction,
+            tool: None,
             gesture: None,
             path: None,
+            frame: Document::new(""),
             engines,
         }
     }
 
-    fn objects_ref(&self) -> &[Object] {
-        &self.current.state.objects
+    /// Objektene i dokumentet.
+    pub fn construction(&self) -> &Construction {
+        &self.construction
     }
 
-    /// Ta i bruk en ny tilstand, med ett angresteg per kall eller per dra-bevegelse.
-    fn commit(&mut self, state: State, gesture: Option<(u64, u64)>) {
-        if state == self.current.state {
+    /// Avslutt en pågående drabevegelse før noe annet skjer.
+    fn end_gesture(&mut self) {
+        if self.gesture.take().is_some() {
+            self.construction.end_group();
+        }
+    }
+
+    fn continue_gesture(&mut self, key: Option<(u64, u64)>) {
+        if self.gesture.as_ref().map(|g| g.key) == key {
             return;
         }
-        self.last_version += 1;
-        let previous =
-            std::mem::replace(&mut self.current, Snapshot { state, version: self.last_version });
-        if gesture.is_none() || gesture != self.gesture {
-            self.undo.push(previous);
-            if self.undo.len() > MAX_UNDO {
-                self.undo.remove(0);
-            }
+        self.end_gesture();
+        if let Some(key) = key {
+            self.construction.begin_group();
+            self.gesture = Some(Gesture { key, applied: (0.0, 0.0) });
         }
-        self.gesture = gesture;
-        self.redo.clear();
     }
 
     pub fn undo(&mut self) -> bool {
-        let Some(previous) = self.undo.pop() else {
-            return false;
-        };
-        self.redo.push(std::mem::replace(&mut self.current, previous));
-        self.gesture = None;
-        true
+        self.end_gesture();
+        self.construction.undo()
     }
 
     pub fn redo(&mut self) -> bool {
-        let Some(next) = self.redo.pop() else {
-            return false;
-        };
-        self.undo.push(std::mem::replace(&mut self.current, next));
-        self.gesture = None;
-        true
+        self.end_gesture();
+        self.construction.redo()
+    }
+
+    pub fn dirty(&self) -> bool {
+        self.saved_revision != Some(self.construction.revision())
+    }
+
+    /// Nummeret på gjeldende innhold.
+    pub fn revision(&self) -> u64 {
+        self.construction.revision()
+    }
+
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
     }
 
     pub fn document_state(&self) -> DocumentState {
+        let from_path = self
+            .path
+            .as_deref()
+            .and_then(Path::file_stem)
+            .map(|s| s.to_string_lossy().into_owned());
+        let from_title = Some(self.frame.metadata.title.clone()).filter(|t| !t.is_empty());
         DocumentState {
-            name: self
-                .path
-                .as_deref()
-                .and_then(Path::file_stem)
-                .map(|s| s.to_string_lossy().into_owned()),
-            dirty: self.current.version != self.saved_version,
-            can_undo: !self.undo.is_empty(),
-            can_redo: !self.redo.is_empty(),
+            name: from_path.or(from_title),
+            dirty: self.dirty(),
+            can_undo: self.construction.can_undo(),
+            can_redo: self.construction.can_redo(),
         }
     }
 
-    fn new_object(&mut self, expr: Expr, objects: &[Object]) -> Object {
-        self.last_id += 1;
-        let mut object = Object {
-            id: self.last_id,
-            expr,
-            visible: true,
-            exact: false,
-            color: PALETTE[objects.len() % PALETTE.len()].to_owned(),
-            line_width: DEFAULT_LINE_WIDTH,
-            range: Range::default(),
-        };
-        if let Some(value) = object.free_number() {
-            object.range.include(value);
-        }
-        object
+    fn dto(&self, id: ObjectId) -> Option<ObjectDto> {
+        let o = self.construction.get(id)?;
+        Some(object::dto(&self.construction, o, self.engines.cas.as_ref()))
     }
 
-    /// Lag en glider med verdien 1 for hvert navn i `expr` som ikke er definert.
-    fn add_sliders(&mut self, objects: &mut Vec<Object>, index: usize) {
-        let params = objects[index].params().unwrap_or_default().to_vec();
-        let own = objects[index].name().map(str::to_owned);
-        let missing: Vec<String> = objects[index]
-            .expr
-            .free_symbols()
-            .into_iter()
-            .filter(|s| {
-                !COORDINATES.contains(&s.as_str())
-                    && !params.contains(s)
-                    && own.as_ref() != Some(s)
-                    && find(objects, s).is_none()
-            })
-            .collect();
-        for (offset, name) in missing.into_iter().enumerate() {
-            let expr = Expr::Assign { name, params: None, value: Box::new(Expr::int(1)) };
-            let slider = self.new_object(expr, objects);
-            objects.insert(index + 1 + offset, slider);
+    pub fn object(&self, id: u64) -> Option<ObjectDto> {
+        self.dto(ObjectId(id))
+    }
+
+    pub fn objects(&self) -> Vec<ObjectDto> {
+        let cas = self.engines.cas.as_ref();
+        self.construction.objects().map(|o| object::dto(&self.construction, o, cas)).collect()
+    }
+
+    fn ok(&self, id: ObjectId) -> InputResult {
+        match self.dto(id) {
+            Some(object) => InputResult::Ok { object: Box::new(object) },
+            None => input_error(error("notFound", None), ""),
         }
     }
 
-    fn parse_input(&self, text: &str) -> Result<Expr, Box<InputResult>> {
-        parse_with(text, &context(self.objects_ref())).map_err(|e| {
+    fn parse(&self, text: &str) -> Result<Expr, Box<InputResult>> {
+        self.construction.parse(text).map_err(|e| {
             let Span { start, end } = e.span;
             Box::new(InputResult::Error {
                 code: "parse".to_owned(),
@@ -260,169 +224,118 @@ impl Session {
 
     /// Tolk en inntasting og legg den til. En ny definisjon av et navn erstatter den gamle.
     pub fn eval_input(&mut self, text: &str) -> InputResult {
-        let expr = match self.parse_input(text) {
+        self.end_gesture();
+        let expr = match self.parse(text) {
             Ok(expr) => expr,
             Err(result) => return *result,
         };
-        let mut state = self.current.state.clone();
-        let expr = normalize(expr, &state.objects, None);
-        let existing = match &expr {
-            Expr::Assign { name, .. } => {
-                state.objects.iter().position(|o| o.name() == Some(name.as_str()))
-            }
-            _ => None,
-        };
-        let index = match existing {
-            Some(index) => {
-                let object = &mut state.objects[index];
-                object.expr = expr;
-                if let Some(value) = object.free_number() {
-                    object.range.include(value);
-                }
-                index
-            }
-            None => {
-                let object = self.new_object(expr, &state.objects);
-                state.objects.push(object);
-                state.objects.len() - 1
-            }
-        };
-        if is_circular(&state.objects, &state.objects[index]) {
-            return input_error(error("circular", state.objects[index].name()), text);
+        let own = defined_name(&expr).map(str::to_owned);
+        match self.construction.input(expr) {
+            Ok(ids) => match ids.first() {
+                Some(id) => self.ok(*id),
+                None => input_error(error("notFound", None), text),
+            },
+            Err(e) => input_error(geo_error(&e, own.as_deref()), text),
         }
-        self.add_sliders(&mut state.objects, index);
-        let id = state.objects[index].id;
-        self.commit(state, None);
-        self.ok(id)
-    }
-
-    fn ok(&self, id: u64) -> InputResult {
-        match self.object(id) {
-            Some(object) => InputResult::Ok { object: Box::new(object) },
-            None => input_error(error("notFound", None), ""),
-        }
-    }
-
-    fn index(&self, id: u64) -> Option<usize> {
-        self.objects_ref().iter().position(|o| o.id == id)
     }
 
     /// Endre definisjon eller innstillinger. Ved feil endres ingenting.
     pub fn update_object(&mut self, id: u64, patch: ObjectPatch) -> InputResult {
-        let source = patch.text.as_deref().unwrap_or_default();
-        let Some(index) = self.index(id) else {
-            return input_error(error("notFound", None), source);
+        self.end_gesture();
+        let id = ObjectId(id);
+        let source = patch.text.clone().unwrap_or_default();
+        let Some(current) = self.construction.get(id) else {
+            return input_error(error("notFound", None), &source);
         };
-        let mut state = self.current.state.clone();
-        if let Some(text) = &patch.text {
-            let expr = match self.parse_input(text) {
-                Ok(expr) => expr,
+        let own = current.name.clone();
+        let expr = match &patch.text {
+            Some(text) => match self.parse(text) {
+                Ok(expr) => Some(expr),
                 Err(result) => return *result,
-            };
-            let others: Vec<Object> =
-                state.objects.iter().filter(|o| o.id != id).cloned().collect();
-            let keep = state.objects[index].name().filter(|n| find(&others, n).is_none());
-            let expr = normalize(expr, &others, keep);
-            if let Expr::Assign { name, .. } = &expr
-                && find(&others, name).is_some()
-            {
-                return input_error(error("nameTaken", Some(name)), text);
-            }
-            state.objects[index].expr = expr;
-            if is_circular(&state.objects, &state.objects[index]) {
-                return input_error(error("circular", state.objects[index].name()), text);
-            }
-        }
-        let object = &mut state.objects[index];
-        object.visible = patch.visible.unwrap_or(object.visible);
-        object.exact = patch.exact.unwrap_or(object.exact);
-        if let Some(color) = patch.color.filter(|c| PALETTE.contains(&c.as_str())) {
-            object.color = color;
-        }
-        if let Some(width) = patch.line_width.filter(|w| w.is_finite()) {
-            object.line_width = width.clamp(0.5, 12.0);
-        }
-        let range = Range {
-            min: patch.slider_min.unwrap_or(object.range.min),
-            max: patch.slider_max.unwrap_or(object.range.max),
-            step: patch.slider_step.unwrap_or(object.range.step),
+            },
+            None => None,
         };
-        if range != object.range {
-            if !range.is_valid() {
-                return input_error(error("invalidRange", None), source);
+        let range = [patch.slider_min, patch.slider_max, patch.slider_step];
+        if range.iter().any(Option::is_some) {
+            let spec = current.slider.unwrap_or_default();
+            let merged = SliderSpec {
+                min: patch.slider_min.unwrap_or(spec.min),
+                max: patch.slider_max.unwrap_or(spec.max),
+                step: patch.slider_step.unwrap_or(spec.step),
+                ..spec
+            };
+            let valid = merged.min.is_finite()
+                && merged.max.is_finite()
+                && merged.step.is_finite()
+                && merged.min < merged.max
+                && merged.step > 0.0;
+            if !valid || current.slider.is_none() {
+                return input_error(error("invalidRange", None), &source);
             }
-            object.range = range;
-            if let Some(value) = object.free_number()
-                && !(range.min..=range.max).contains(&value)
+        }
+        let result = self.construction.transaction(|c| {
+            if let Some(expr) = expr {
+                c.edit_input(id, expr)?;
+            }
+            let object = c.get(id).ok_or(GeoError::UnknownObject(id))?;
+            let mut style = object.style.clone();
+            let slider = object.slider;
+            style.visible = patch.visible.unwrap_or(style.visible);
+            style.exact = patch.exact.unwrap_or(style.exact);
+            if let Some(color) = patch.color.filter(|c| skolecas_geo::PALETTE.contains(&c.as_str()))
             {
-                set_number(object, value.clamp(range.min, range.max), 12);
+                style.color = color;
             }
+            if let Some(width) = patch.line_width.filter(|w| w.is_finite()) {
+                style.line_thickness = width.clamp(0.5, 12.0);
+            }
+            c.set_style(id, style)?;
+            if range.iter().any(Option::is_some)
+                && let Some(spec) = slider
+            {
+                c.set_slider_range(
+                    id,
+                    SliderSpec {
+                        min: patch.slider_min.unwrap_or(spec.min),
+                        max: patch.slider_max.unwrap_or(spec.max),
+                        step: patch.slider_step.unwrap_or(spec.step),
+                        ..spec
+                    },
+                )?;
+            }
+            Ok(())
+        });
+        match result {
+            Ok(()) => self.ok(id),
+            Err(e) => input_error(geo_error(&e, Some(&own)), &source),
         }
-        if let Some(value) = object.free_number() {
-            object.range.include(value);
-        }
-        if patch.text.is_some() {
-            self.add_sliders(&mut state.objects, index);
-        }
-        self.commit(state, None);
-        self.ok(id)
     }
 
+    /// Slett objektet og alt som avhenger av det.
     pub fn delete_object(&mut self, id: u64) -> bool {
-        let Some(index) = self.index(id) else {
-            return false;
-        };
-        let mut state = self.current.state.clone();
-        state.objects.remove(index);
-        self.commit(state, None);
-        true
+        self.end_gesture();
+        self.construction.delete(ObjectId(id)).is_ok()
     }
 
     /// Kopi av et objekt, med nytt navn.
     pub fn duplicate_object(&mut self, id: u64) -> InputResult {
-        let Some(index) = self.index(id) else {
-            return input_error(error("notFound", None), "");
-        };
-        let mut state = self.current.state.clone();
-        let mut copy = state.objects[index].clone();
-        let letters = match copy.kind() {
-            ObjectKind::Function => FUNCTION_NAMES,
-            ObjectKind::Point => POINT_NAMES,
-            _ => NUMBER_NAMES,
-        };
-        if let Expr::Assign { name, params, .. } = &mut copy.expr {
-            let mut taken = names(&state.objects);
-            taken.extend(params.iter().flatten().cloned());
-            taken.extend(state.objects[index].expr.free_symbols());
-            *name = free_name(letters, &taken);
+        self.end_gesture();
+        match self.construction.duplicate(ObjectId(id)) {
+            Ok(copy) => self.ok(copy),
+            Err(e) => input_error(geo_error(&e, None), ""),
         }
-        self.last_id += 1;
-        copy.id = self.last_id;
-        copy.color = PALETTE[state.objects.len() % PALETTE.len()].to_owned();
-        state.objects.insert(index + 1, copy);
-        let id = self.last_id;
-        self.commit(state, None);
-        self.ok(id)
     }
 
     /// Flytt en glider. Kall med samme `gesture` angres samlet.
     pub fn set_slider(&mut self, id: u64, value: f64, gesture: Option<u64>) -> bool {
-        let Some(index) = self.index(id) else {
-            return false;
-        };
-        if !value.is_finite() || self.objects_ref()[index].free_number().is_none() {
+        if self.construction.get(ObjectId(id)).is_none_or(|o| o.slider.is_none()) {
             return false;
         }
-        let mut state = self.current.state.clone();
-        let object = &mut state.objects[index];
-        let snapped = object.range.snap(value);
-        let decimals = object.range.decimals();
-        set_number(object, snapped, decimals);
-        self.commit(state, gesture.map(|g| (id, g)));
-        true
+        self.continue_gesture(gesture.map(|g| (id, g)));
+        self.construction.set_number(ObjectId(id), value).is_ok()
     }
 
-    /// Dra et fritt punkt. `units_per_px` bestemmer hvor mange desimaler koordinatene får.
+    /// Dra et punkt. `units_per_px` bestemmer hvor mange desimaler frie koordinater får.
     pub fn move_point(
         &mut self,
         id: u64,
@@ -431,78 +344,48 @@ impl Session {
         units_per_px: f64,
         gesture: Option<u64>,
     ) -> bool {
-        let Some(index) = self.index(id) else {
+        let Some(object) = self.construction.get(ObjectId(id)) else {
             return false;
         };
-        if !(x.is_finite() && y.is_finite()) || !self.objects_ref()[index].draggable() {
+        if !(x.is_finite() && y.is_finite()) || !object.is_draggable_point() {
             return false;
         }
         let decimals = if units_per_px.is_finite() && units_per_px > 0.0 {
-            (-units_per_px.log10()).ceil().clamp(0.0, 12.0) as usize
+            (-units_per_px.log10()).ceil().clamp(0.0, 12.0) as i32
         } else {
             2
         };
-        let mut state = self.current.state.clone();
-        if let Expr::Assign { value, .. } = &mut state.objects[index].expr {
-            **value = Expr::Tuple(vec![number_expr(x, decimals), number_expr(y, decimals)]);
-        }
-        self.commit(state, gesture.map(|g| (id, g)));
-        true
+        let scale = 10f64.powi(decimals);
+        let round = |v: f64| (v * scale).round() / scale;
+        self.continue_gesture(gesture.map(|g| (id, g)));
+        self.construction.drag_point(ObjectId(id), round(x), round(y)).is_ok()
     }
 
-    fn dto(&self, object: &Object) -> ObjectDto {
-        let all = self.objects_ref();
-        let kind = object.kind();
-        let mut problem = check(all, object);
-        let mut decimal_value = None;
-        let numeric = matches!(
-            kind,
-            ObjectKind::Number | ObjectKind::Point | ObjectKind::List | ObjectKind::Expression
-        );
-        // Tall som står rett ut i definisjonen trenger ingen verdi ved siden av.
-        let written_out = match object.value() {
-            Expr::Tuple(v) | Expr::List(v) => v.iter().all(|c| literal(c).is_some()),
-            other => literal(other).is_some(),
-        };
-        if problem.is_none()
-            && numeric
-            && !written_out
-            && !matches!(object.value(), Expr::Relation { .. } | Expr::Matrix(_))
-        {
-            match StoreEnv::new(all).value(object.value()) {
-                Ok(value) => decimal_value = Some(value.dto()),
-                Err(e) => problem = Some(crate::store::eval_error(&e)),
-            }
+    /// Forskyv et objekt til `(dx, dy)` fra der drabevegelsen begynte.
+    pub fn drag_object(&mut self, id: u64, dx: f64, dy: f64, gesture: u64) -> bool {
+        if !(dx.is_finite() && dy.is_finite()) || !self.construction.is_movable(ObjectId(id)) {
+            return false;
         }
-        let exact_value = self
-            .engines
-            .cas
-            .simplify(object.value())
-            .filter(|simple| simple != object.value())
-            .map(|e| crate::ValueDto { text: to_text(&e), latex: to_latex(&e) });
-        ObjectDto {
-            id: object.id,
-            name: object.name().map(str::to_owned),
-            kind,
-            text: to_text(&object.expr),
-            latex: to_latex(&object.expr),
-            visible: object.visible,
-            color: object.color.clone(),
-            line_width: object.line_width,
-            exact: object.exact,
-            exact_value,
-            decimal_value,
-            slider: object.slider(),
-            error: problem,
+        self.continue_gesture(Some((id, gesture)));
+        let applied = self.gesture.as_ref().map_or((0.0, 0.0), |g| g.applied);
+        let moved =
+            self.construction.drag_object(ObjectId(id), dx - applied.0, dy - applied.1).is_ok();
+        if moved && let Some(g) = &mut self.gesture {
+            g.applied = (dx, dy);
         }
+        moved
     }
 
-    pub fn object(&self, id: u64) -> Option<ObjectDto> {
-        self.objects_ref().iter().find(|o| o.id == id).map(|o| self.dto(o))
-    }
-
-    pub fn objects(&self) -> Vec<ObjectDto> {
-        self.objects_ref().iter().map(|o| self.dto(o)).collect()
+    /// Objektet nærmest punktet, innenfor pekerens rekkevidde.
+    pub fn pick(&self, x: f64, y: f64, units_per_px: f64) -> Option<PickDto> {
+        let c = &self.construction;
+        let id = *c.hit_test(x, y, HIT_PX * units_per_px).first()?;
+        let object = c.get(id)?;
+        Some(PickDto {
+            id: id.0,
+            point: object.kind == skolecas_geo::ObjectKind::Point,
+            draggable: c.is_movable(id),
+        })
     }
 
     /// Tegnelisten for en visning.
@@ -511,9 +394,7 @@ impl Session {
             "graphics" | "graphics2" => {
                 let mut list = grid::grid(vp);
                 if !list.items.is_empty() {
-                    let sampler = self.engines.sampler.as_ref();
-                    list.items.extend(draw::objects(self.objects_ref(), sampler, vp));
-                    list.items.extend(self.engines.geometry.draw(vp));
+                    list.items.extend(draw::objects(&self.construction, vp));
                 }
                 list
             }
@@ -521,148 +402,249 @@ impl Session {
         }
     }
 
+    // ---- Forslag ------------------------------------------------------------------------------
+
     pub fn suggestions(&self, id: u64) -> Vec<SuggestionDto> {
-        self.objects_ref()
-            .iter()
-            .find(|o| o.id == id)
-            .map(|o| self.engines.analyzer.suggestions(o.kind()))
-            .unwrap_or_default()
+        self.construction
+            .suggestions(ObjectId(id))
+            .into_iter()
+            .filter_map(|s| SUGGESTIONS.iter().find(|(k, _)| *k == s))
+            .map(|(_, key)| SuggestionDto { key: (*key).to_owned(), available: true })
+            .collect()
     }
 
-    pub fn tool_click(&mut self, click: &ToolClick) {
-        self.engines.geometry.tool_click(click);
+    /// Lag punktene et forslag gir i `[from, to]`. Gir antall nye punkter.
+    pub fn apply_suggestion(
+        &mut self,
+        id: u64,
+        key: &str,
+        from: f64,
+        to: f64,
+    ) -> Result<usize, String> {
+        self.end_gesture();
+        let (suggestion, _) = SUGGESTIONS
+            .iter()
+            .find(|(_, k)| *k == key)
+            .ok_or_else(|| format!("ukjent forslag «{key}»"))?;
+        self.construction
+            .apply_suggestion(ObjectId(id), *suggestion, from, to)
+            .map(|created| created.len())
+            .map_err(|e| e.to_string())
     }
+
+    // ---- Verktøy ------------------------------------------------------------------------------
+
+    fn tool_result(&self, outcome: Result<ToolOutcome, GeoError>) -> ToolResult {
+        let mut result = ToolResult {
+            status: ToolStatus::Ignored,
+            selected: self
+                .tool
+                .as_ref()
+                .map(|t| t.selected().iter().map(|id| id.0).collect())
+                .unwrap_or_default(),
+            created: Vec::new(),
+            error: None,
+        };
+        match outcome {
+            Ok(ToolOutcome::Ignored) => {}
+            Ok(ToolOutcome::Pending) => result.status = ToolStatus::Pending,
+            Ok(ToolOutcome::NeedsValue) => result.status = ToolStatus::NeedsValue,
+            Ok(ToolOutcome::Created(ids)) => {
+                result.status = ToolStatus::Created;
+                result.created = ids.iter().map(|id| id.0).collect();
+            }
+            Err(e) => {
+                result.status = ToolStatus::Error;
+                result.error = Some(geo_error(&e, None));
+            }
+        }
+        result
+    }
+
+    /// Et klikk med et verktøy valgt.
+    pub fn tool_click(&mut self, click: &ToolClick) -> ToolResult {
+        self.end_gesture();
+        let valid = click.x.is_finite() && click.y.is_finite() && click.units_per_px > 0.0;
+        let Some(tool) = tool_named(&click.tool).filter(|_| valid) else {
+            self.tool = None;
+            return self.tool_result(Ok(ToolOutcome::Ignored));
+        };
+        let mut session = match self.tool.take() {
+            Some(session) if session.tool() == tool => session,
+            _ => ToolSession::new(tool),
+        };
+        if let Some([from, to]) = click.x_range {
+            session.set_view(from, to);
+        }
+        let outcome = session.click_world(
+            &mut self.construction,
+            Point2::new(click.x, click.y),
+            HIT_PX * click.units_per_px,
+        );
+        self.tool = Some(session);
+        self.tool_result(outcome)
+    }
+
+    /// Oppgi tallet et verktøy venter på.
+    pub fn tool_value(&mut self, text: &str) -> ToolResult {
+        self.end_gesture();
+        let outcome = match (&mut self.tool, self.construction.parse(text)) {
+            (Some(tool), Ok(expr)) => tool.provide_value(&mut self.construction, expr),
+            (None, _) => Err(GeoError::NoPendingValue),
+            (_, Err(e)) => Err(GeoError::InvalidExpression(e.message)),
+        };
+        self.tool_result(outcome)
+    }
+
+    /// Avbryt verktøyet. `true` hvis det var noe å avbryte.
+    pub fn tool_cancel(&mut self) -> bool {
+        self.tool.take().is_some_and(|t| t.pick_count() > 0)
+    }
+
+    /// Gummistrikken: det verktøyet ville laget hvis det ble klikket i `(x, y)`.
+    pub fn tool_preview(&self, tool: &str, vp: &Viewport, x: f64, y: f64) -> DrawList {
+        let Some(tool) = tool_named(tool).filter(|t| *t != Tool::Move) else {
+            return DrawList::default();
+        };
+        if !(x.is_finite() && y.is_finite() && vp.width_px >= 1.0 && vp.height_px >= 1.0) {
+            return DrawList::default();
+        }
+        let fresh;
+        let session = match &self.tool {
+            Some(session) if session.tool() == tool => session,
+            _ => {
+                fresh = ToolSession::new(tool);
+                &fresh
+            }
+        };
+        let tolerance = HIT_PX * (vp.xmax - vp.xmin) / vp.width_px;
+        let primitives = session.preview(&self.construction, Point2::new(x, y), tolerance);
+        DrawList { items: draw::preview(&primitives, vp) }
+    }
+
+    // ---- CAS ----------------------------------------------------------------------------------
 
     pub fn cas_rows(&self) -> Vec<CasRowDto> {
-        cas_rows::evaluate(&self.current.state.cas, self.objects_ref(), self.engines.cas.as_ref())
+        let rows = document::rows(&self.construction);
+        cas_rows::evaluate(&rows, &self.construction, self.engines.cas.as_ref())
     }
 
-    /// Skriv rad `row` (fra 1) og regn den ut. Et nummer etter siste rad legger til en ny.
-    pub fn cas_eval(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
-        let mut state = self.current.state.clone();
-        let row = row.clamp(1, state.cas.len() + 1);
-        if let Err(e) = cas_rows::parse_row(text, row, &state.objects) {
-            return CasResult::Error {
+    fn set_rows(&mut self, rows: &[Row]) {
+        self.construction.set_rows(rows.iter().map(document::text_row).collect());
+    }
+
+    fn check_row(&self, text: &str, row: usize) -> Result<(), Box<CasResult>> {
+        cas_rows::parse_row(text, row, &self.construction).map(drop).map_err(|e| {
+            Box::new(CasResult::Error {
                 start: utf16(text, e.span.start),
                 end: utf16(text, e.span.end),
                 code: e.code,
                 name: e.name,
                 message: e.message,
-            };
+            })
+        })
+    }
+
+    /// Skriv rad `row` (fra 1) og regn den ut. Et nummer etter siste rad legger til en ny.
+    pub fn cas_eval(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
+        self.end_gesture();
+        let mut rows = document::rows(&self.construction);
+        let row = row.clamp(1, rows.len() + 1);
+        if let Err(result) = self.check_row(text, row) {
+            return *result;
         }
-        let saved = SavedCasRow { input: text.to_owned(), mode };
-        match state.cas.get_mut(row - 1) {
+        let saved = Row { input: text.to_owned(), mode };
+        match rows.get_mut(row - 1) {
             Some(existing) => *existing = saved,
-            None => state.cas.push(saved),
+            None => rows.push(saved),
         }
-        self.commit(state, None);
+        self.set_rows(&rows);
         CasResult::Ok { row: Box::new(self.cas_rows().swap_remove(row - 1)) }
     }
 
     /// Fjern en CAS-rad. Radene etter får nye numre.
     pub fn cas_delete(&mut self, row: usize) -> bool {
-        if row == 0 || row > self.current.state.cas.len() {
+        self.end_gesture();
+        let mut rows = document::rows(&self.construction);
+        if row == 0 || row > rows.len() {
             return false;
         }
-        let mut state = self.current.state.clone();
-        state.cas.remove(row - 1);
-        self.commit(state, None);
+        rows.remove(row - 1);
+        self.set_rows(&rows);
         true
     }
 
     /// Regn ut uten å lagre noe (kalkulatoren).
     pub fn calculate(&self, text: &str) -> CasResult {
-        let rows = [SavedCasRow { input: text.to_owned(), mode: CasMode::Numeric }];
-        if let Err(e) = cas_rows::parse_row(text, 1, self.objects_ref()) {
-            return CasResult::Error {
-                start: utf16(text, e.span.start),
-                end: utf16(text, e.span.end),
-                code: e.code,
-                name: e.name,
-                message: e.message,
-            };
+        if let Err(result) = self.check_row(text, 1) {
+            return *result;
         }
-        let mut result = cas_rows::evaluate(&rows, self.objects_ref(), self.engines.cas.as_ref());
+        let rows = [Row { input: text.to_owned(), mode: CasMode::Numeric }];
+        let mut result = cas_rows::evaluate(&rows, &self.construction, self.engines.cas.as_ref());
         CasResult::Ok { row: Box::new(result.swap_remove(0)) }
     }
 
+    // ---- Dokument -----------------------------------------------------------------------------
+
     /// Innholdet i den formen det lagres.
-    pub fn export(&self) -> SavedDocument {
-        SavedDocument {
-            objects: self
-                .objects_ref()
-                .iter()
-                .map(|o| SavedObject {
-                    text: to_text(&o.expr),
-                    visible: o.visible,
-                    exact: o.exact,
-                    color: o.color.clone(),
-                    line_width: o.line_width,
-                    slider: o.slider().map(|s| (s.min, s.max, s.step)),
-                })
-                .collect(),
-            cas: self.current.state.cas.clone(),
+    pub fn to_document(&self) -> Result<Document, String> {
+        let mut out = self.frame.clone();
+        if let Some(name) = self.document_state().name {
+            out.metadata.title = name;
         }
+        document::write(&self.construction, &self.cas_rows(), &mut out)?;
+        out.touch();
+        Ok(out)
     }
 
-    /// Erstatt innholdet med et lagret dokument. Angrehistorikken tømmes.
-    pub fn import(&mut self, document: &SavedDocument) -> Result<(), String> {
-        let mut state = State { objects: Vec::new(), cas: document.cas.clone() };
-        // Første runde finner navnene, slik at andre runde kan lese dem som hele ord.
-        let mut ctx = skolecas_expr::ParseContext::new();
-        for saved in &document.objects {
-            if let Ok(Expr::Assign { name, params, .. }) = parse_with(&saved.text, &ctx) {
-                match params {
-                    Some(_) => ctx.define_function(name),
-                    None => ctx.define_variable(name),
-                }
-            }
-        }
-        for saved in &document.objects {
-            let expr = parse_with(&saved.text, &ctx).map_err(|e| e.message)?;
-            let mut object = self.new_object(expr, &state.objects);
-            object.visible = saved.visible;
-            object.exact = saved.exact;
-            object.color.clone_from(&saved.color);
-            object.line_width = saved.line_width;
-            if let Some((min, max, step)) = saved.slider {
-                let range = Range { min, max, step };
-                if range.is_valid() {
-                    object.range = range;
-                }
-            }
-            state.objects.push(object);
-        }
-        self.last_version += 1;
-        self.current = Snapshot { state, version: self.last_version };
-        self.saved_version = self.last_version;
-        self.undo.clear();
-        self.redo.clear();
+    /// Erstatt innholdet med et dokument. Angrehistorikken tømmes, og dokumentet regnes som lagret
+    /// uten fil. Ved feil endres ingenting.
+    pub fn load_document(&mut self, source: &Document) -> Result<(), String> {
+        let construction = document::read(source)?;
+        self.saved_revision = Some(construction.revision());
+        self.construction = construction;
+        self.frame = Document { objects: Vec::new(), cas_rows: Vec::new(), ..source.clone() };
+        self.tool = None;
         self.gesture = None;
+        self.path = None;
         Ok(())
     }
 
-    /// Lagre til `path`, eller dit dokumentet sist ble lagret.
-    pub fn save(&mut self, path: Option<PathBuf>) -> Result<(), String> {
-        let path = path.or_else(|| self.path.clone()).unwrap_or_else(|| "dokument.skcas".into());
-        self.engines.storage.save(&path, &self.export())?;
-        self.path = Some(path);
-        self.saved_version = self.current.version;
+    /// Merk innholdet som ulagret, f.eks. etter gjenoppretting.
+    pub fn mark_unsaved(&mut self) {
+        self.saved_revision = None;
+    }
+
+    /// Tomt dokument.
+    pub fn new_document(&mut self) {
+        let construction = Construction::new();
+        self.saved_revision = Some(construction.revision());
+        self.construction = construction;
+        self.frame = Document::new("");
+        self.tool = None;
         self.gesture = None;
+        self.path = None;
+    }
+
+    /// Lagre til en fil brukeren har valgt.
+    pub fn save_to(&mut self, path: PathBuf) -> Result<(), String> {
+        self.end_gesture();
+        let mut out = self.to_document()?;
+        if let Some(stem) = path.file_stem() {
+            out.metadata.title = stem.to_string_lossy().into_owned();
+        }
+        skolecas_doc::save(&out, &path).map_err(|e| e.to_string())?;
+        self.frame.metadata = out.metadata;
+        self.path = Some(path);
+        self.saved_revision = Some(self.construction.revision());
         Ok(())
     }
 
     pub fn open(&mut self, path: PathBuf) -> Result<(), String> {
-        let document = self.engines.storage.load(&path)?;
-        self.import(&document)?;
+        let source = skolecas_doc::load(&path).map_err(|e| e.to_string())?;
+        self.load_document(&source)?;
         self.path = Some(path);
         Ok(())
-    }
-}
-
-fn set_number(object: &mut Object, value: f64, decimals: usize) {
-    if let Expr::Assign { value: slot, .. } = &mut object.expr {
-        **slot = number_expr(value, decimals);
     }
 }
 
