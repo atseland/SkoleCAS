@@ -7,6 +7,7 @@ import { imageRequest } from "../exporting";
 import { t, type Key } from "../i18n";
 import { panels } from "../layout";
 import { fail, pauseAll } from "../state";
+import DecimalInput from "./DecimalInput";
 import Dialog from "./Dialog";
 import { Choice } from "./SettingsPreferences";
 
@@ -31,12 +32,25 @@ function Field(props: {
       <span>{props.label}</span>
       <input
         type="number"
-        step="any"
+        step="1"
+        required
         min={props.min}
         max={props.max}
         value={props.value}
-        onInput={(e) => props.onChange(e.currentTarget.valueAsNumber)}
+        onInput={(e) => {
+          const value = e.currentTarget.valueAsNumber;
+          if (Number.isInteger(value)) props.onChange(value);
+        }}
       />
+    </label>
+  );
+}
+
+function DecimalField(props: { label: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <label class="field-row">
+      <span>{props.label}</span>
+      <DecimalInput value={props.value} onValue={props.onChange} />
     </label>
   );
 }
@@ -181,8 +195,8 @@ function ExportDialog(props: { onClose: () => void }) {
               onChange={setView}
             />
           </Show>
-          <Field label={t(object()?.angle ? "animation.fromDegrees" : "animation.from")} value={from()} onChange={setFrom} />
-          <Field label={t(object()?.angle ? "animation.toDegrees" : "animation.to")} value={to()} onChange={setTo} />
+          <DecimalField label={t(object()?.angle ? "animation.fromDegrees" : "animation.from")} value={from()} onChange={setFrom} />
+          <DecimalField label={t(object()?.angle ? "animation.toDegrees" : "animation.to")} value={to()} onChange={setTo} />
           <Field label={t("animation.frames")} value={frames()} min={2} max={600} onChange={setFrames} />
           <Field label={t("animation.fps")} value={fps()} min={1} max={50} onChange={setFps} />
           <Choice label={t("animation.size")} value={size()} options={SIZES} onChange={setSize} />

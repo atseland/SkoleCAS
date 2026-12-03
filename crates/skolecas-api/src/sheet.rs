@@ -9,14 +9,14 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::Document;
-use skolecas_expr::Expr;
+use skolecas_expr::{Expr, decimal_comma_of, find_decimal_comma};
 use skolecas_geo::spreadsheet::{
-    Align, CellFormat, CellRange, CellRef, CsvOptions, MAX_COLS, MAX_ROWS, Sheet,
-    Value as CellValue, column_index, column_name,
+    Align, CellError, CellFormat, CellRange, CellRef, CsvOptions, MAX_COLS, MAX_ROWS, Sheet,
+    Value as CellValue, column_index, column_name, comma_number, comma_numbers,
 };
 use skolecas_geo::{Construction, GeoError, SheetCell};
 
-use crate::errors::geo_error;
+use crate::errors::{geo_error, written};
 use crate::rpc::{FileChooser, lock};
 use crate::{ErrorDto, Host, InputResult, Session};
 
@@ -104,7 +104,7 @@ fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
         col: c.col(),
         row: c.row(),
         input: sheet.input(c).to_owned(),
-        text: sheet.display_text(c),
+        text: sheet.display_with(c, crate::format::precision()),
         kind: match sheet.value(c) {
             CellValue::Empty => "empty",
             CellValue::Number(_) => "number",
@@ -158,6 +158,7 @@ pub(crate) fn list_of_cells(
 
 impl Session {
     pub fn sheet_view(&self, row: u16, rows: u16, col: u16, cols: u16) -> SheetView {
+        let _format = self.format_scope();
         let c = self.construction();
         let sheet = c.sheet();
         let corner =
@@ -185,6 +186,7 @@ impl Session {
     }
 
     pub fn sheet_cell(&self, cell: &str) -> Result<CellDto, ErrorDto> {
+        let _format = self.format_scope();
         let range = parse_range(cell)?;
         Ok(cell_dto(self.construction().sheet(), range.start()))
     }
@@ -196,13 +198,25 @@ impl Session {
         self.construction_mut().edit_sheet(f).map_err(|e| failed(&e))
     }
 
-    /// Skriv råteksten i en celle.
+    /// Skriv råteksten i en celle. Et tall med komma som desimaltegn avvises; en formel med et
+    /// slikt tall settes inn, og svaret forklarer hva som er galt.
     pub fn sheet_set(&mut self, cell: &str, text: &str) -> Result<(), ErrorDto> {
         let at = parse_range(cell)?.start();
+        if comma_number(text).is_some()
+            && let Some(comma) = find_decimal_comma(text)
+        {
+            return Err(written("sheetSyntax", comma.message()));
+        }
         self.change_sheet(|sheet, env| {
             sheet.set(at, text, env);
             Ok(())
-        })
+        })?;
+        match self.construction().sheet().value(at) {
+            CellValue::Error(CellError::Syntax(message)) if decimal_comma_of(message).is_some() => {
+                Err(written("sheetSyntax", message.clone()))
+            }
+            _ => Ok(()),
+        }
     }
 
     pub fn sheet_clear(&mut self, range: &str) -> Result<(), ErrorDto> {
@@ -221,19 +235,21 @@ impl Session {
         let fields: Vec<String> = range
             .cells()
             .map(|c| {
-                let text = if inputs { sheet.input(c).to_owned() } else { sheet.display_text(c) };
+                let text = if inputs { sheet.input(c).to_owned() } else { sheet.exchange_text(c) };
                 text.replace(['\t', '\n', '\r'], " ")
             })
             .collect();
         Ok(fields.chunks(width).map(|r| r.join("\t")).collect::<Vec<_>>().join("\n"))
     }
 
-    /// Lim inn tabulatorskilt tekst med øverste venstre felt i `at`.
+    /// Lim inn tabulatorskilt tekst med øverste venstre felt i `at`. Tall med desimalkomma settes
+    /// inn som tekst; da er innholdet limt inn, og feilen `decimalCommaCells` sier hvor mange.
     pub fn sheet_paste(&mut self, at: &str, text: &str) -> Result<(), ErrorDto> {
         let at = parse_range(at)?.start();
         let text = text.replace("\r\n", "\n").replace('\r', "\n");
         let text = text.strip_suffix('\n').unwrap_or(&text);
         let mut writes = Vec::new();
+        let mut commas = 0;
         for (r, line) in text.split('\n').enumerate() {
             for (c, field) in line.split('\t').enumerate() {
                 let offset = i32::try_from(c).ok().zip(i32::try_from(r).ok());
@@ -241,8 +257,33 @@ impl Session {
                     .and_then(|(c, r)| at.offset(c, r))
                     .filter(|_| writes.len() < MAX_BLOCK)
                     .ok_or_else(|| failed(&TOO_LARGE))?;
-                writes.push((cell, field));
+                let text = match comma_number(field) {
+                    Some(_) => {
+                        commas += 1;
+                        format!("'{}", field.trim())
+                    }
+                    None => field.to_owned(),
+                };
+                writes.push((cell, text));
             }
+        }
+        self.change_sheet(|sheet, env| {
+            sheet.set_many(writes, env);
+            Ok(())
+        })?;
+        kept_as_text(commas)
+    }
+
+    /// Gjør tallene med desimalkomma i området, skrevet som tekst, om til tall med punktum.
+    pub fn sheet_use_points(&mut self, range: &str) -> Result<(), ErrorDto> {
+        let range = parse_range(range)?;
+        let sheet = self.construction().sheet();
+        let writes: Vec<(CellRef, String)> = used_part(sheet, range)
+            .into_iter()
+            .filter_map(|c| comma_text(sheet.input(c)).map(|corrected| (c, corrected)))
+            .collect();
+        if writes.is_empty() {
+            return Ok(());
         }
         self.change_sheet(|sheet, env| {
             sheet.set_many(writes, env);
@@ -334,12 +375,13 @@ impl Session {
                 .import_csv(text, at_cell, env)
                 .map(drop)
                 .map_err(|_| GeoError::InvalidDefinition("CSV-filen kunne ikke leses inn"))
-        })
+        })?;
+        kept_as_text(comma_numbers(text))
     }
 
-    /// Regnearket som CSV med semikolon og desimalkomma.
+    /// Regnearket som CSV med komma som skilletegn og punktum som desimaltegn.
     pub fn sheet_csv(&self) -> String {
-        self.construction().sheet().export_csv(CsvOptions::NORWEGIAN)
+        self.construction().sheet().export_csv(CsvOptions::default())
     }
 }
 
@@ -349,7 +391,23 @@ fn single_column(text: &str) -> bool {
     !text.contains([';', '\t', '"'])
         && lines().any(|l| !l.contains(','))
         && lines().all(|l| l.matches(',').count() <= 1)
-        && lines().any(|l| skolecas_geo::spreadsheet::parse_number(l).is_some() && l.contains(','))
+        && lines().any(|l| comma_number(l).is_some())
+}
+
+/// Tallet med punktum, når celleteksten er et tall med desimalkomma skrevet som tekst.
+fn comma_text(input: &str) -> Option<String> {
+    comma_number(input.strip_prefix('\'').unwrap_or(input))
+}
+
+/// Si fra når `count` innlagte celler med desimalkomma står som tekst.
+fn kept_as_text(count: usize) -> Result<(), ErrorDto> {
+    if count == 0 {
+        return Ok(());
+    }
+    let message = format!(
+        "Celler med desimalkomma er satt inn som tekst: {count}. Bruk punktum som desimaltegn."
+    );
+    Err(ErrorDto { code: "decimalCommaCells".to_owned(), name: Some(count.to_string()), message })
 }
 
 // ---- Dokumentet -------------------------------------------------------------------------------
@@ -397,7 +455,9 @@ pub(crate) fn read(document: &Document, c: &mut Construction) -> Result<(), Stri
     };
     let mut cells: BTreeMap<CellRef, (String, CellFormat)> = BTreeMap::new();
     for (name, input) in &document.spreadsheet {
-        cells.entry(address(name)?).or_default().0 = input.clone();
+        // Eldre dokumenter lagret tall skrevet med komma; de var tall og skal fortsatt være det.
+        let input = comma_number(input).unwrap_or_else(|| input.clone());
+        cells.entry(address(name)?).or_default().0 = input;
     }
     for (name, format) in &layout.formats {
         cells.entry(address(name)?).or_default().1 = *format;
@@ -505,6 +565,7 @@ pub(crate) fn call(host: &mut Host, command: &str, args: Value) -> Result<Value,
             encode(reply(s.sheet_set(&a.cell, &a.text)))
         }
         "sheet_clear" => encode(reply(s.sheet_clear(&arguments::<Range>(args)?.range))),
+        "sheet_use_points" => encode(reply(s.sheet_use_points(&arguments::<Range>(args)?.range))),
         "sheet_copy" => {
             let a: Copy = arguments(args)?;
             encode(s.sheet_copy(&a.range, a.inputs).map_err(|e| e.message)?)
@@ -567,8 +628,8 @@ pub(crate) fn call_file(
             let document = lock(host).document();
             let Some(path) = chooser.open_csv_path() else { return done(false) };
             let text = read_csv(&path)?;
-            lock(host).import_csv(&a.cell, &text, document)?;
-            done(true)
+            let notice = lock(host).import_csv(&a.cell, &text, document)?;
+            Ok(json!({ "done": true, "notice": notice }))
         }
         "sheet_export_csv" => {
             let (suggested, document) = {

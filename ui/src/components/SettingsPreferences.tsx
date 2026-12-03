@@ -8,6 +8,7 @@ import { applySettings, docSettings, fontSize, saveAppSettings, setFontSize } fr
 import type { DocSettings, GraphicsSettings } from "../prefsApi";
 import { fail } from "../state";
 import { chooseTheme, theme, THEMES, type Theme } from "../theme";
+import DecimalInput from "./DecimalInput";
 import Dialog from "./Dialog";
 import SettingsTabs, { type Tab } from "./SettingsTabs";
 
@@ -228,18 +229,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       <Show when={!graphics().lockRatio}>
         <label class="field-row">
           <span>{t("prefs.ratio")}</span>
-          <input
-            type="number"
-            min="0.01"
-            max="100"
-            step="any"
-            required
-            value={graphics().ratio}
-            onInput={(e) => {
-              const value = e.currentTarget.valueAsNumber;
-              if (Number.isFinite(value)) set("ratio", value);
-            }}
-          />
+          <DecimalInput value={graphics().ratio} onValue={(value) => set("ratio", value)} />
         </label>
       </Show>
       <Check

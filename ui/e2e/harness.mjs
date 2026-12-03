@@ -334,6 +334,7 @@ export async function start({ args = [] } = {}) {
     click,
     drag,
     type,
+    press,
     app,
     tool,
     emulateMedia,

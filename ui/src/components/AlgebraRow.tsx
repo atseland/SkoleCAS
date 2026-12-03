@@ -1,6 +1,6 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import { paletteIndex, patterns, useSpeech } from "../a11y";
-import { api, type ObjectDto } from "../api";
+import { api, type ObjectDto, type ResultLine } from "../api";
 import { cssColor } from "../color";
 // --- conic ---
 import { conicApi } from "../conicApi";
@@ -17,6 +17,7 @@ import ContextMenu from "./ContextMenu";
 import Formula from "./Formula";
 import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
+import ResultLines from "./ResultLines";
 import SliderControl from "./SliderControl";
 
 export default function AlgebraRow(props: {
@@ -114,21 +115,10 @@ export default function AlgebraRow(props: {
     event.preventDefault();
   }
 
-  const result = () => {
-    const o = object();
-    // --- lists --- ja/nei-svar skrives med ord.
-    const answer = booleanValue(o);
-    if (answer) return { sign: "=", value: answer };
-    // --- conic --- dreide kjeglesnitt har ingen eksakt form; da står desimalformen.
-    const value = o.exact ? (o.exactValue ?? (o.conic ? o.decimalValue : null)) : o.decimalValue;
-    if (!value) return value;
-    // Likninger og løsninger står etter en pil, så det ikke blir to likhetstegn.
-    // Er desimalformen den samme som den eksakte, er ingenting tilnærmet.
-    const exact = o.exact || o.exactValue?.text === value.text;
-    // Løsninger og likninger fra CAS står etter en pil, så det ikke blir to likhetstegn.
-    const arrow = (o.exactValue !== null || o.conic !== undefined) && value.text.includes("=");
-    const sign = arrow ? "\\rightarrow" : exact ? "=" : "\\approx";
-    return { sign, value };
+  // --- lists --- ja/nei-svar skrives med ord; ellers har motoren satt opp linjene.
+  const result = (): ResultLine[] => {
+    const answer = booleanValue(object());
+    return answer ? [{ sign: "equals", value: answer }] : object().result;
   };
 
   return (
@@ -229,16 +219,13 @@ export default function AlgebraRow(props: {
             />
           </form>
         </Show>
-        <Show when={result()}>
-          {(r) => (
-            <div class="result">
-              <Formula
-                latex={`${r().sign} ${r().value.latex}`}
-                text={r().value.text}
-                lead={r().sign === "=" ? "a11y.equals" : r().sign === "\\approx" ? "a11y.approx" : "a11y.gives"}
-              />
-            </div>
-          )}
+        <Show when={object().extremum}>
+          {(kind) => <p class="search-note">{t(`row.extremum.${kind()}`)}</p>}
+        </Show>
+        <Show when={result().length > 0}>
+          <div class="result">
+            <ResultLines lines={result()} />
+          </div>
         </Show>
         <Show when={object().searched}>
           {(range) => (

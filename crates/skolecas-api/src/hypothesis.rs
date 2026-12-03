@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use skolecas_expr::find_decimal_comma;
 use skolecas_geo::Construction;
 use skolecas_num::{
     Alternative, ChiTest, Test, chi_squared_fit, chi_squared_independence, mean, proportion_test,
@@ -12,7 +13,7 @@ use skolecas_num::{
 
 use crate::Session;
 use crate::probability::{
-    FieldError, field_error, number, percent_text, probability_text, significant,
+    FieldError, field_error, number, percent_text, probability_text, significant, unread,
 };
 
 /// Flest tall i en dataliste.
@@ -97,6 +98,20 @@ pub struct TestReply {
     pub result: Option<TestOutcome>,
 }
 
+/// Leddene i `word`, delt ved kommaene utenfor parenteser.
+fn items(word: &str) -> impl Iterator<Item = &str> {
+    let mut depth = 0i32;
+    word.split(move |c: char| {
+        depth += match c {
+            '(' | '[' | '{' => 1,
+            ')' | ']' | '}' => -1,
+            _ => 0,
+        };
+        c == ',' && depth == 0
+    })
+    .filter(|t| !t.is_empty())
+}
+
 /// Leser feltene i skjemaet.
 struct Form<'a> {
     c: &'a Construction,
@@ -111,9 +126,9 @@ impl Form<'_> {
     }
 
     fn number(&self, key: &str, label: &str) -> Read<f64> {
-        number(self.c, self.text(key))
-            .filter(|v| v.is_finite())
-            .ok_or_else(|| field_error(key, format!("Skriv et tall for {label}.")))
+        number(self.c, self.text(key)).filter(|v| v.is_finite()).ok_or_else(|| {
+            unread(self.c, key, self.text(key), format!("Skriv et tall for {label}."))
+        })
     }
 
     fn positive(&self, key: &str, label: &str) -> Read<f64> {
@@ -134,20 +149,24 @@ impl Form<'_> {
         }
     }
 
-    /// Tall skilt med mellomrom, linjeskift eller semikolon. Komma er desimaltegn.
+    /// Tall skilt med mellomrom, linjeskift, semikolon eller komma. Desimaltegnet er punktum.
     fn list(&self, key: &str, text: &str) -> Read<Vec<f64>> {
         let mut out = Vec::new();
-        for token in text.split(|c: char| c.is_whitespace() || c == ';') {
-            let token = token.trim_end_matches(',');
-            if token.is_empty() {
-                continue;
+        for word in text.split(|c: char| c.is_whitespace() || c == ';') {
+            // Ett komma mellom to sifre, som i «2,5», er ment som et desimaltegn.
+            if word.matches(',').count() == 1 && find_decimal_comma(word).is_some() {
+                return Err(unread(self.c, key, word, "Skriv punktum som desimaltegn."));
             }
-            let value = number(self.c, token).filter(|v| v.is_finite()).ok_or_else(|| {
-                field_error(key, format!("«{token}» er ikke et tall. Skill tallene med mellomrom."))
-            })?;
-            out.push(value);
-            if out.len() > MAX_DATA {
-                return Err(field_error(key, "Listen er for lang."));
+            for token in items(word) {
+                let value = number(self.c, token).filter(|v| v.is_finite()).ok_or_else(|| {
+                    let message =
+                        format!("«{token}» er ikke et tall. Skill tallene med mellomrom.");
+                    field_error(key, message)
+                })?;
+                out.push(value);
+                if out.len() > MAX_DATA {
+                    return Err(field_error(key, "Listen er for lang."));
+                }
             }
         }
         Ok(out)
@@ -254,9 +273,9 @@ impl Level {
 
 fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
     let form = Form { c, settings };
-    let alpha = number(c, &settings.alpha)
-        .filter(|a| *a > 0.0 && *a < 1.0)
-        .ok_or_else(|| field_error("alpha", "Signifikansnivået må være mellom 0 og 1."))?;
+    let alpha = number(c, &settings.alpha).filter(|a| *a > 0.0 && *a < 1.0).ok_or_else(|| {
+        unread(c, "alpha", &settings.alpha, "Signifikansnivået må være mellom 0 og 1.")
+    })?;
     let level = Level { alpha };
     let alternative = match settings.alternative.as_str() {
         "less" => Alternative::Less,

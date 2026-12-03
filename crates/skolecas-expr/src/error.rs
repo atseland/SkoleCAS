@@ -27,4 +27,17 @@ impl ParseError {
     pub(crate) fn new(message: impl Into<String>, span: Span) -> Self {
         ParseError { message: message.into(), span }
     }
+
+    /// Tallet skrevet med punktum, når feilen kommer av et desimalkomma.
+    pub fn decimal_comma(&self) -> Option<&str> {
+        decimal_comma_of(&self.message)
+    }
+}
+
+/// Som [`ParseError::decimal_comma`] for en melding som er sendt videre som tekst.
+pub fn decimal_comma_of(message: &str) -> Option<&str> {
+    message.strip_prefix(crate::decimal_comma::HINT).map(|rest| {
+        let end = rest.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(rest.len());
+        rest[..end].trim_end_matches('.')
+    })
 }

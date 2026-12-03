@@ -1,5 +1,6 @@
 // Sannsynlighetspanelet: typene fra crates/skolecas-api/src/probability.rs og hypothesis.rs, og
 // panelets tilstand. Innstillingene eies av dokumentet i Rust; her ligger en kopi.
+import { errorText } from "./i18n";
 import { createSignal } from "solid-js";
 import { fail, refresh } from "./state";
 import { call } from "./transport";
@@ -50,7 +51,15 @@ export interface Settings {
 export interface FieldError {
   field: string;
   message: string;
+  /** Koden grensesnittet oversetter, når feilen har en. */
+  code?: string;
+  name?: string;
 }
+
+export const fieldErrorText = (error: FieldError) =>
+  error.code
+    ? errorText({ code: error.code, name: error.name ?? null, message: error.message })
+    : error.message;
 
 export interface Parameter {
   key: string;
@@ -89,6 +98,17 @@ export interface Chart {
   curve: Sample[];
   shade: Sample[];
   approximation: Sample[];
+  xTicks: Tick[];
+  yTicks: Tick[];
+  cumulativeTicks: Tick[];
+  /** Teksten under pekeren for hvert punkt i `curve`. */
+  readouts: string[];
+}
+
+/** En delestrek med merket slik det skal skrives. */
+export interface Tick {
+  value: number;
+  label: string;
 }
 
 export interface Outcome {

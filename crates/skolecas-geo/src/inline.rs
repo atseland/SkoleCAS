@@ -52,6 +52,16 @@ impl InlineDef {
         matches!(self.tag.as_str(), "Root" | "Extremum" | "GraphIntersection")
     }
 
+    /// Se [`Definition::interval_arguments`].
+    pub(crate) fn interval_arguments(&self) -> usize {
+        let ranged = match self.tag.as_str() {
+            "Root" | "Extremum" => 4,
+            "GraphIntersection" => 5,
+            _ => return 0,
+        };
+        if self.arguments().len() == ranged { 2 } else { 0 }
+    }
+
     pub(crate) fn arguments(&self) -> &[Expr] {
         match &self.args {
             Expr::List(items) => items,

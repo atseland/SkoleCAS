@@ -284,3 +284,26 @@ så lagring, angring og navnebytte følger med.
   `[-20, 20]`, og punktene merkes (`ObjectDto::searched`).
 - Et slikt punkt lagres uten intervall (`Nullpunkt(f, 2)`). Eldre filer lagrer intervallet
   (`Nullpunkt(f, 1, -20, 20)`); det filtrerer fortsatt, så numrene deres betyr det samme.
+
+## Tall, vinkler og resultatform
+
+Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige strenger.
+
+- **Desimaltegnet er punktum** i all inndata og visning. Komma skiller argumenter og listeledd.
+  Ser et komma ut som et desimaltegn i tekst som ikke kan leses, svarer parseren «Bruk punktum
+  som desimaltegn: 2.5» (`skolecas_expr::decimal_comma`, feilkode `decimalComma`). Tallfelt i
+  grensesnittet er tekstfelt som leses av motoren (`number_fields`, `DecimalInput.tsx`).
+  Regnearket lagrer tall med komma som tekst og melder fra (`sheet_use_points` gjør dem om).
+- **Én formateringsmodul**, `skolecas_expr::format`: avrunding, tierpotens (utenfor
+  `10^-7 ≤ |v| < 10^15`), `?` og `∞`. Algebra, regneark, tabeller, statistikk, sannsynlighet,
+  eksport og opplesning går gjennom den. Ikke formater tall i TypeScript.
+- **Resultatlinjer**: `ObjectDto`, `CasRowDto` og `CalcDto` har `result: Vec<ResultLine>` med
+  tegnet (`=`, `≈`, `→`, `✓`) og verdien. Eksakt er standard. Regelen for når `≈` står i tillegg
+  ligger i `skolecas_api::result` (modulkommentaren) og testes i `tests/numbers.rs`.
+- **Regresjon**: dialogen, objektet i grafikken og forklaringen bruker samme avrundede formel
+  (minst fem gjeldende siffer, flere når modellen ellers slutter å passe).
+- **Én vinkelenhet per dokument** (`DocSettings::angle_unit`) for Graf, Geometri, 3D, CAS,
+  Kalkulator, tabeller og regneark. `standard` regner i radianer og viser målte vinkler i grader;
+  `radians` viser også vinklene i radianer; `degrees` regner i grader. Den symbolske motoren
+  regner alltid i radianer, og oversettingen ligger bare i `skolecas_geo::angles`
+  (`radian_form` inn, `read_back` og `decimal` ut).

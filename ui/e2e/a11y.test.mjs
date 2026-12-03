@@ -396,8 +396,8 @@ function keyboardTests() {
     await t.until(async () => (await position("A")) === "A = (3, 2)", "ett rutesteg");
     await press("Shift+ArrowUp");
     await t.until(async () => (await position("A")) === "A = (3, 2.2)", "finsteget");
-    await focusIs(/^Punkt A i \(3; 2,2\)$/, "ny beskrivelse");
-    await announced(/Punkt A i \(3; 2,2\)/);
+    await focusIs(/^Punkt A i \(3, 2\.2\)$/, "ny beskrivelse");
+    await announced(/Punkt A i \(3, 2\.2\)/);
     // Egenskapene nås uten høyreklikk, og fokus kommer tilbake til listen.
     await press("Shift+F10");
     await dialog(/^Egenskaper/).waitFor();
@@ -447,7 +447,7 @@ function keyboardTests() {
     await openList();
     const list = t.page.locator(".a11y-navigator");
     await list.getByRole("textbox", { name: "x" }).fill("-3");
-    await list.getByRole("textbox", { name: "y" }).fill("1,5");
+    await list.getByRole("textbox", { name: "y" }).fill("1.5");
     await press("Enter");
     await t.until(
       async () => (await t.objects()).some((o) => o.text.endsWith("= (-3, 1.5)")),

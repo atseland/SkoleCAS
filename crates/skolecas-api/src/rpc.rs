@@ -171,8 +171,6 @@ struct Show {
 struct Calculate {
     text: String,
     #[serde(default)]
-    degrees: bool,
-    #[serde(default)]
     answers: Vec<String>,
 }
 
@@ -252,7 +250,7 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         // --- calc ---
         "calculate" => {
             let a: Calculate = arguments(args)?;
-            reply(host.session.calculate(&a.text, a.degrees, &a.answers))
+            reply(host.session.calculate(&a.text, &a.answers))
         }
         "document_state" => reply(host.session.document_state()),
         "set_untitled_name" => {
@@ -288,6 +286,7 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
         c if c.starts_with("sheet_") => crate::sheet::call(host, c, args),
         c if c.starts_with("stats_") => crate::stats::call(host, c, args),
         c if c.starts_with("table_") => crate::table::call(host, c, args),
+        "number_fields" => crate::table::call(host, command, args),
         // --- 3d ---
         c if c == "scene3" || c.starts_with("space_") => {
             crate::space::rpc(&mut host.session, c, args)
