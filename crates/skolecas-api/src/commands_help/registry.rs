@@ -106,8 +106,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             ex(SYM, "Løs(x^2 - 5x + 6 = 0)"),
             ex(SYM, "Løs({x + y = 5, x - y = 1}, {x, y})"),
-            // I algebrafeltet ville v og g blitt glidere.
-            ex(C | K, "Løs(v = sqrt(2 g h), h, v > 0)"),
+            ex(SYM, "Løs(v = sqrt(2 g h), h, v > 0)"),
         ],
     )
     .hidden(&["Los"]),
