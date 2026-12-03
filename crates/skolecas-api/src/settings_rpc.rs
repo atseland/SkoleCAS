@@ -7,7 +7,7 @@ use serde_json::Value;
 use crate::export::ImageRequest;
 use crate::{AppSettings, DocSettings, ExamEventKind, Host, PropsPatch, ViewUpdate};
 
-const COMMANDS: [&str; 13] = [
+const COMMANDS: [&str; 15] = [
     "app_settings",
     "set_app_settings",
     "set_settings",
@@ -21,6 +21,8 @@ const COMMANDS: [&str; 13] = [
     "exam_status",
     "exam_event",
     "exam_end",
+    "exam_summary",
+    "exam_log_seen",
 ];
 
 pub(crate) fn handles(command: &str) -> bool {
@@ -111,6 +113,11 @@ pub(crate) fn call(host: &mut Host, command: &str, args: Value) -> Result<Value,
         "exam_status" => reply(host.exam_status()),
         "exam_event" => reply(host.exam_event(arguments::<Event>(args)?.kind)),
         "exam_end" => reply(host.end_exam()?),
+        "exam_summary" => reply(host.exam_summary()),
+        "exam_log_seen" => {
+            host.exam_log_seen();
+            reply(host.exam_status())
+        }
         other => Err(format!("ukjent kommando «{other}»")),
     }
 }

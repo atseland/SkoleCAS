@@ -6,9 +6,11 @@ use std::path::{Path, PathBuf};
 use skolecas_doc::{Document, FILE_EXTENSION, RecentFiles};
 
 use crate::exam::Exam;
+use crate::exam_policy::NO_OPENING;
 use crate::{AppSettings, Engines, RecentDto, Session};
 
-pub(crate) const NO_OPENING: &str = "filer kan ikke åpnes i eksamensmodus";
+pub(crate) const DOCUMENT_REPLACED: &str =
+    "dokumentet ble byttet mens filvelgeren var framme, så ingenting er gjort";
 
 /// En økt med appens datamappe. Uten datamappe huskes ingenting mellom kjøringene.
 pub struct Host {
@@ -34,6 +36,9 @@ pub struct Host {
     // --- animation export ---
     /// Eksporten som pågår.
     pub(crate) animation: Option<crate::animate::Animation>,
+    // --- skall ---
+    /// Innholdsnummeret til et dokument som ikke lot seg skrive ut etter en panic.
+    pub(crate) suspect: Option<u64>,
 }
 
 impl Host {
@@ -54,7 +59,6 @@ impl Host {
         // --- dynamics ---
         let perspectives = dir.as_deref().map(crate::perspectives::load).unwrap_or_default();
         let mut session = Session::with_engines(Engines::symbolic());
-        session.set_defaults(app.defaults.clone());
         // --- ytelse ---
         session.set_defer_policy(Some(skolecas_geo::DeferPolicy::default()));
         // --- /ytelse ---
@@ -73,7 +77,10 @@ impl Host {
             perspectives,
             library,
             animation: None,
+            suspect: None,
         };
+        // --- skall --- etter at eksamen er tatt opp igjen, så fritekst holdes utenfor.
+        host.apply_defaults();
         host.sync_library();
         host
     }
@@ -100,7 +107,7 @@ impl Host {
             return Ok(());
         }
         let revision = self.session.revision();
-        if self.autosaved == Some(revision) {
+        if self.autosaved == Some(revision) || self.suspect == Some(revision) {
             return Ok(());
         }
         let document = self.session.to_document()?;
@@ -126,6 +133,7 @@ impl Host {
                 self.recovery = Some(document);
                 return Err(e);
             }
+            self.document_replaced();
             // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
             self.session.mark_unsaved();
             self.autosaved = Some(self.session.revision());
@@ -143,6 +151,41 @@ impl Host {
             None => Ok(()),
         }
     }
+
+    // --- skall ---
+    /// Brukeren lukker uten å lagre: fjern sikkerhetskopien, og ikke skriv den på nytt for det
+    /// samme innholdet.
+    pub(crate) fn abandon_changes(&mut self) -> Result<(), String> {
+        self.discard_autosave()?;
+        self.autosaved = Some(self.session.revision());
+        Ok(())
+    }
+
+    /// Jobber som hører til det forrige dokumentet, forkastes.
+    fn document_replaced(&mut self) {
+        self.animation = None;
+        self.suspect = None;
+    }
+
+    /// Nummeret på dokumentet som er åpent; et annet etter «Ny» og «Åpne».
+    pub(crate) fn document(&self) -> u64 {
+        self.session.view_state().generation
+    }
+
+    /// Avvis arbeid som ble bestilt for et dokument som siden er byttet ut.
+    pub(crate) fn same_document(&self, document: u64) -> Result<(), String> {
+        if self.document() == document { Ok(()) } else { Err(DOCUMENT_REPLACED.to_owned()) }
+    }
+
+    /// Les CSV-tekst inn i dokumentet `document`.
+    pub(crate) fn import_csv(&mut self, at: &str, text: &str, document: u64) -> Result<(), String> {
+        if self.exam_active() {
+            return Err(NO_OPENING.to_owned());
+        }
+        self.same_document(document)?;
+        self.session.sheet_import_csv(at, text).map_err(|e| e.message)
+    }
+    // --- /skall ---
 
     fn remember(&mut self, path: &Path) {
         self.recent.add(path);
@@ -176,6 +219,7 @@ impl Host {
             }
             return Err(e);
         }
+        self.document_replaced();
         self.remember(&path);
         if self.recovery.is_none() {
             self.discard_autosave()?;
@@ -185,6 +229,7 @@ impl Host {
 
     pub fn new_document(&mut self) -> Result<(), String> {
         self.session.new_document();
+        self.document_replaced();
         if self.recovery.is_none() {
             self.discard_autosave()?;
         }

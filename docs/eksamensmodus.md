@@ -16,19 +16,23 @@ er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
    og en oransje ramme rundt hele vinduet.
 5. Velg **Avslutt eksamensmodus** i banneret og bekreft. Dokumentet blir stående, så det kan
    lagres. Oppsummeringen (start, slutt, varighet og hendelser) kan lagres som en tekstfil med
-   **Lagre logg …**.
+   **Lagre logg …**. Loggen skrives samtidig til appens datamappe. Lukkes eller krasjer appen før
+   den er lagret, vises oppsummeringen igjen ved neste oppstart, og **Arkiv → Siste eksamenslogg …**
+   henter den fram senere.
 
 ## Det eksamensmodus gjør
 
 | Tiltak | Hvordan |
 | --- | --- |
 | Nytt, tomt dokument | Motoren tømmer dokumentet og sikkerhetskopien fra før eksamen. |
-| Eksisterende filer kan ikke åpnes | Motoren avviser «Åpne» og gir en tom liste over nylig brukte filer. Verktøyfiler (`.skverktøy`) kan ikke importeres. |
+| Eksisterende filer kan ikke åpnes | Motoren avviser alle filkommandoer som leser en fil («Åpne», import av CSV og verktøyfiler) og gir en tom liste over nylig brukte filer. Eksamensmodus kan heller ikke startes mens en filkommando pågår. |
 | Verktøybiblioteket er skjult | Egne verktøy lagret før eksamen kan ikke brukes eller kopieres. Nye kan lages i dokumentet. |
+| Annen fritekst fra før holdes utenfor | Perspektiver lagret for alle dokumenter er skjult, og nye dokumenter får ikke aksetitlene fra appens standardvalg. Alt er tilbake etter eksamen. |
 | Fullskjerm, øverst, uten minimering | Settes av appvinduet. Går vinduet ut av fullskjerm, settes det tilbake når det får fokus igjen. |
-| Lukking stoppes | Lukkeknappen og «Avslutt» i menyen gjør ingenting; forsøket loggføres. |
+| Lukking stoppes | Lukkeknappen, «Avslutt» i menyen og i Dock (macOS, også ved utlogging) gjør ingenting; forsøket loggføres. Motoren avviser også å lukke vinduet. |
 | Minimering | Blir vinduet likevel minimert, hentes det fram igjen, og forsøket loggføres. |
-| Tapt fokus | Hver gang vinduet mister fokus, loggføres det og telles i banneret. Appens egne filvelgere telles ikke. |
+| Tapt fokus | Hver gang vinduet mister fokus, loggføres det og telles i banneret. |
+| Filvelgere | Loggen viser når en av appens filvelgere kom fram, og hvor lenge den sto. Fokustap i den tiden føres for seg og telles ikke i banneret: velgeren tar selv fokus, så det kan ikke skilles fra et programbytte. |
 | Innliming utenfra (valgfritt) | Bare tekst som er kopiert eller klippet ut inne i appen under eksamen, kan limes inn. Dra og slipp utenfra stoppes. Forsøk loggføres. |
 | Omstart | Eksamensmodus lagres i appens datamappe. Avsluttes appen og startes igjen, er eksamensmodus fortsatt aktiv, og omstarten står i loggen. |
 | Ingen nettverkstrafikk fra appen | SkoleCAS bruker ikke nettet, verken i eller utenfor eksamensmodus. Se «Nettverk» under. |
@@ -58,6 +62,8 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
   annen skjerm man bare ser på).
 - **Den slår ikke av nettet på maskinen.** At SkoleCAS selv ikke bruker nettet, sier ingenting om
   andre programmer.
+- **Den ser ikke hva som skjer mens en filvelger står framme.** Bytter eleven program da, står det
+  bare som tid med filvelger i loggen. Lang tid der bør tilsynet spørre om.
 - **Den kan omgås av en som vil.** Appen kan tvangsavsluttes, datamappen kan endres eller slettes
   (da forsvinner både eksamensmodusen og loggen), en annen kopi av appen kan startes, og maskinen
   kan kjøre i en virtuell maskin.
@@ -74,16 +80,21 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
 - Se at det oransje banneret og rammen er synlig under hele eksamen, og at «Brukt tid» stemmer
   med når eksamen startet. Et banner med kort brukt tid betyr at modusen er startet på nytt.
 - La eleven avslutte eksamensmodus mens du ser på, og kontroller tallene for tapt fokus og
-  omstarter. Lagre loggen sammen med besvarelsen.
+  omstarter, og hvor lenge filvelgere har vært framme. Lagre loggen sammen med besvarelsen.
 - Trengs reelle sperrer, må de komme fra operativsystemet, enhetsadministrasjonen eller en egen
   sikker eksamensløsning.
 
 ## Teknisk
 
-- Reglene håndheves i Rust (`crates/skolecas-api/src/exam.rs`). Vinduet styres fra
-  `src-tauri/src/exam.rs`.
-- Tilstanden ligger i `exam.json` i appens datamappe så lenge eksamen pågår.
+- Reglene håndheves i Rust: hva eksamen tillater står i `crates/skolecas-api/src/exam_policy.rs`,
+  tilstanden og loggen i `exam.rs`. Vinduet styres fra `src-tauri/src/exam.rs`, med beslutningene i
+  `src-tauri/src/policy.rs`.
+- En ny filkommando må føres inn som lesende eller skrivende i `exam_policy::access`; en test går
+  gjennom alle, og en ukjent kommando avvises under eksamen.
+- Tilstanden ligger i `exam.json` i appens datamappe så lenge eksamen pågår. Ferdige logger ligger
+  som `exam-log-<sluttid>.json` (`.ny.json` til de er lagret eller lukket) og slettes ikke av appen.
 - Kjøres grensesnittet i en vanlig nettleser (bare for testing), meldes tapt fokus av nettsiden,
   og det finnes ingen fullskjerm- eller lukkesperre.
-- Vindushåndteringen (fullskjerm, lukking, minimering) er bare kontrollert ved kompilering; de
-  automatiske testene kjører i en hodeløs nettleser. Prøv den på hver plattform før den tas i bruk.
+- Beslutningene om vinduet er enhetstestet, men selve vindushåndteringen (fullskjerm, lukking,
+  minimering, «Avslutt» fra Dock, fokus rundt filvelgere) er ikke prøvd automatisk. Prøv den på hver
+  plattform før den tas i bruk.

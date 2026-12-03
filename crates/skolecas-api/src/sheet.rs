@@ -564,22 +564,28 @@ pub(crate) fn call_file(
     match command {
         "sheet_import_csv" => {
             let a: Cell = arguments(args)?;
+            let document = lock(host).document();
             let Some(path) = chooser.open_csv_path() else { return done(false) };
             let text = read_csv(&path)?;
-            lock(host).session.sheet_import_csv(&a.cell, &text).map_err(|e| e.message)?;
+            lock(host).import_csv(&a.cell, &text, document)?;
             done(true)
         }
         "sheet_export_csv" => {
-            let suggested = {
+            let (suggested, document) = {
                 let host = lock(host);
                 let name = host.session.document_state().name;
-                format!("{}.csv", name.unwrap_or_else(|| host.untitled.clone()))
+                let name = name.unwrap_or_else(|| host.untitled.clone());
+                (format!("{name}.csv"), host.document())
             };
             let Some(path): Option<PathBuf> = chooser.save_csv_path(&suggested) else {
                 return done(false);
             };
             // Merket først i filen gjør at regneark leser den som UTF-8.
-            let text = format!("\u{feff}{}", lock(host).session.sheet_csv());
+            let text = {
+                let host = lock(host);
+                host.same_document(document)?;
+                format!("\u{feff}{}", host.session.sheet_csv())
+            };
             std::fs::write(&path, text)
                 .map_err(|e| format!("kunne ikke skrive {}: {e}", path.display()))?;
             done(true)

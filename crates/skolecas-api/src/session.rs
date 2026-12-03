@@ -254,6 +254,20 @@ impl Session {
     }
     // --- /probability ---
 
+    // --- skall ---
+    /// Rydd etter en panic: alt som varer lenger enn én endring, forkastes. En bevegelse som
+    /// pågikk, går tilbake til der den begynte.
+    pub(crate) fn recover_after_panic(&mut self) {
+        self.gesture = None;
+        self.construction.abandon_groups();
+        self.tool = None;
+        self.space_tool = None;
+        self.tools.session = None;
+        self.protocol_step = None;
+        *self.draw_cache.get_mut() = DrawCache::default();
+    }
+    // --- /skall ---
+
     pub fn undo(&mut self) -> bool {
         self.end_gesture();
         self.construction.undo()

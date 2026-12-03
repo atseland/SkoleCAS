@@ -1,6 +1,6 @@
 // Bekreftelsene før eksamensmodus starter og avsluttes, og oppsummeringen etterpå.
 import { createSignal, Show } from "solid-js";
-import { endExam, setSummary, startExam, summary } from "../exam";
+import { dismissSummary, endExam, startExam, summary } from "../exam";
 import { replacing } from "../files";
 import { language, t } from "../i18n";
 import { prefsApi, type ExamSummary } from "../prefsApi";
@@ -89,9 +89,12 @@ function Summary(props: { found: ExamSummary }) {
     [t("exam.minimizeAttempts"), props.found.minimizeAttempts],
     [t("exam.pasteStopped"), props.found.pasteBlocked],
     [t("exam.restarts"), props.found.restarts],
+    [t("exam.fileDialogs"), props.found.fileDialogs],
+    [t("exam.dialogTime"), duration(props.found.dialogSeconds * 1000)],
+    [t("exam.dialogFocusLosses"), props.found.dialogFocusLosses],
   ];
   return (
-    <Dialog title={t("exam.summaryTitle")} onCancel={() => setSummary(undefined)}>
+    <Dialog title={t("exam.summaryTitle")} onCancel={dismissSummary}>
       <div class="wide-form">
         <dl class="exam-summary">
           {rows().map(([term, value]) => (
@@ -110,7 +113,7 @@ function Summary(props: { found: ExamSummary }) {
           <button type="button" onClick={() => void save()}>
             {t("exam.saveLog")}
           </button>
-          <button type="button" class="primary" onClick={() => setSummary(undefined)}>
+          <button type="button" class="primary" onClick={dismissSummary}>
             {t("common.close")}
           </button>
         </div>
