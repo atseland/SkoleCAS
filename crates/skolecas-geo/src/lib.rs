@@ -1,44 +1,46 @@
-//! Geometrikjerne: objektgraf med avhengigheter, skjæringer og konstruksjoner.
+//! Geometrikjerne: dynamiske konstruksjoner som en rettet asyklisk graf av objekter.
 //!
-//! Foreløpig bare et skall med grunntyper.
+//! * [`Construction`] eier objektene, regner dem ut på nytt ved endringer og holder angreloggen.
+//! * [`Definition`] sier hvordan et objekt er laget, [`GeoValue`] er det utregnede resultatet.
+//! * [`ToolSession`] er tilstandsmaskinen bak klikkbaserte verktøy.
+//! * [`Construction::primitives`] gir tegnbare former i verdenskoordinater.
+//!
+//! ```
+//! use skolecas_geo::{Construction, Definition, Point2};
+//!
+//! let mut c = Construction::new();
+//! let a = c.add_point(0.0, 0.0).unwrap();
+//! let b = c.add_point(4.0, 0.0).unwrap();
+//! let m = c.add(Definition::Midpoint { a, b }).unwrap();
+//! c.drag_point(b, 6.0, 2.0).unwrap();
+//! assert_eq!(c.value(m).unwrap().as_point(), Some(Point2::new(3.0, 1.0)));
+//! ```
 
-// Koblet opp for kommende arbeid, så avhengighetsretningen ligger fast.
-use skolecas_num as _;
+mod compute;
+mod construction;
+mod definition;
+mod error;
+mod expression;
+pub mod geom;
+mod hit;
+mod naming;
+mod primitives;
+mod style;
+mod tools;
+mod value;
 
 use serde::{Deserialize, Serialize};
+
+pub use construction::{Construction, GeoObject};
+pub use definition::{Definition, ObjectKind};
+pub use error::GeoError;
+pub use expression::GeoEnv;
+pub use geom::{Point2, Vec2};
+pub use primitives::{GeoPrimitive, Label, Shape};
+pub use style::{Color, SliderSpec, Style};
+pub use tools::{Click, Tool, ToolOutcome, ToolSession};
+pub use value::{AngleArc, AngleValue, GeoValue, Line};
 
 /// Identifikator for et objekt i konstruksjonen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ObjectId(pub u64);
-
-/// Et punkt i planet.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Point2 {
-    pub x: f64,
-    pub y: f64,
-}
-
-impl Point2 {
-    pub fn new(x: f64, y: f64) -> Self {
-        Point2 { x, y }
-    }
-
-    pub fn distance(self, other: Point2) -> f64 {
-        (self.x - other.x).hypot(self.y - other.y)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn distance() {
-        assert_eq!(Point2::new(0.0, 0.0).distance(Point2::new(3.0, 4.0)), 5.0);
-    }
-
-    #[test]
-    fn ids_are_ordered() {
-        assert!(ObjectId(1) < ObjectId(2));
-    }
-}

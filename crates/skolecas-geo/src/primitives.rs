@@ -1,0 +1,132 @@
+//! Tegnbare former i verdenskoordinater. Tegneren transformerer til skjerm og klipper uendelige
+//! linjer.
+
+use std::f64::consts::FRAC_PI_4;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Construction, GeoObject, GeoValue, ObjectId, Point2, Style, Vec2};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Shape {
+    Point {
+        position: Point2,
+    },
+    /// Uendelig linje; `direction` er en enhetsvektor.
+    Line {
+        point: Point2,
+        direction: Vec2,
+    },
+    Ray {
+        origin: Point2,
+        direction: Vec2,
+    },
+    Segment {
+        from: Point2,
+        to: Point2,
+    },
+    /// Linjestykke med pil i `to`.
+    Vector {
+        from: Point2,
+        to: Point2,
+    },
+    Circle {
+        center: Point2,
+        radius: f64,
+    },
+    /// Lukket, fylt mangekant.
+    Polygon {
+        points: Vec<Point2>,
+    },
+    /// Vinkelmarkør; `start` og `sweep` (mot klokka) i radianer. Radien velges av tegneren.
+    Angle {
+        vertex: Point2,
+        start: f64,
+        sweep: f64,
+    },
+}
+
+/// Etikett med ankerpunkt i verdenskoordinater; tegneren legger på avstand i piksler.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Label {
+    pub text: String,
+    pub anchor: Point2,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GeoPrimitive {
+    /// `None` for forhåndsvisning.
+    pub id: Option<ObjectId>,
+    pub shape: Shape,
+    pub label: Option<Label>,
+    pub style: Style,
+}
+
+/// Formen og etikettankeret til en verdi. Tall, funksjoner og udefinerte verdier tegnes ikke her.
+fn shape(value: &GeoValue) -> Option<(Shape, Point2)> {
+    Some(match value {
+        GeoValue::Point(p) => (Shape::Point { position: *p }, *p),
+        GeoValue::Line(l) => {
+            (Shape::Line { point: l.origin, direction: l.dir.unit()? }, l.origin + l.dir * 0.5)
+        }
+        GeoValue::Ray { origin, dir } => {
+            (Shape::Ray { origin: *origin, direction: dir.unit()? }, *origin + *dir * 0.5)
+        }
+        GeoValue::Segment { start, end } => {
+            (Shape::Segment { from: *start, to: *end }, start.midpoint(*end))
+        }
+        GeoValue::Vector { start, end } => {
+            (Shape::Vector { from: *start, to: *end }, start.midpoint(*end))
+        }
+        GeoValue::Circle { center, radius } => (
+            Shape::Circle { center: *center, radius: *radius },
+            *center + Point2::polar(FRAC_PI_4) * *radius,
+        ),
+        GeoValue::Polygon(points) => {
+            let sum = points.iter().fold(Point2::new(0.0, 0.0), |acc, p| acc + *p);
+            (Shape::Polygon { points: points.clone() }, sum * (1.0 / points.len() as f64))
+        }
+        GeoValue::Angle(a) => {
+            let arc = a.arc?;
+            (Shape::Angle { vertex: arc.vertex, start: arc.start, sweep: a.radians }, arc.vertex)
+        }
+        GeoValue::Number(_) | GeoValue::Function | GeoValue::Undefined => return None,
+    })
+}
+
+/// Tegnerekkefølgen innen et lag: flater nederst, punkter øverst.
+fn depth(shape: &Shape) -> u8 {
+    match shape {
+        Shape::Polygon { .. } => 0,
+        Shape::Angle { .. } => 1,
+        Shape::Line { .. } | Shape::Ray { .. } | Shape::Circle { .. } => 2,
+        Shape::Segment { .. } | Shape::Vector { .. } => 3,
+        Shape::Point { .. } => 4,
+    }
+}
+
+pub(crate) fn primitive(object: &GeoObject) -> Option<GeoPrimitive> {
+    if !object.style.visible {
+        return None;
+    }
+    let (shape, anchor) = shape(&object.value)?;
+    Some(GeoPrimitive {
+        id: Some(object.id),
+        shape,
+        label: object.style.label_visible.then(|| Label { text: object.name.clone(), anchor }),
+        style: object.style.clone(),
+    })
+}
+
+pub(crate) fn sort(primitives: &mut [GeoPrimitive]) {
+    primitives.sort_by_key(|p| (p.style.layer, depth(&p.shape), p.id));
+}
+
+impl Construction {
+    /// Alle synlige, definerte objekter som tegnbare former, i tegnerekkefølge.
+    pub fn primitives(&self) -> Vec<GeoPrimitive> {
+        let mut out: Vec<GeoPrimitive> = self.objects().filter_map(primitive).collect();
+        sort(&mut out);
+        out
+    }
+}
