@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { BROWSER, CLICK_ERROR, start } from "./harness.mjs";
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
@@ -78,11 +78,15 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     const line = items.find((i) => i.object === id && i.type === "polyline");
     assert.ok(line, `${name} tegnes`);
     const xs = line.points.map((p) => p[0]);
-    assert.ok(Math.max(...xs) - Math.min(...xs) < 1e-9, `${name} er loddrett: ${xs}`);
+    // Et dratt punkt rundes til utsnittets oppløsning, et klikket ikke: med hele piksler står
+    // linjen derfor ørlite skjevt.
+    const tilt = BROWSER === "webkit" ? CLICK_ERROR : 1e-9;
+    assert.ok(Math.max(...xs) - Math.min(...xs) < tilt, `${name} er loddrett: ${xs}`);
     return xs[0];
   }
+  /** Linjen står i `x`, så nøyaktig som klikkene den bygger på. */
   const standsAt = (name, x) =>
-    t.until(async () => Math.abs((await verticalAt(name)) - x) < 1e-6, `${name} ved x = ${x}`);
+    t.until(async () => Math.abs((await verticalAt(name)) - x) < CLICK_ERROR, `${name} ved x = ${x}`);
 
   const lines = async () => (await t.objects()).filter((o) => o.kind === "line");
 

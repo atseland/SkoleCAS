@@ -50,6 +50,12 @@ export function buildServer() {
 /** Nettleseren testene går i. */
 export const BROWSER = process.env.E2E_BROWSER || "chromium";
 
+/**
+ * Hvor langt et klikk i grafikkfeltet kan havne fra målet, i enheter: WebKit oppgir pekeren i hele
+ * piksler, så der er det opptil halvannen piksel.
+ */
+export const CLICK_ERROR = BROWSER === "webkit" ? 1.5 / SCALE : 1e-6;
+
 function launch(args) {
   if (BROWSER === "webkit") return webkit.launch({ headless: true });
   if (BROWSER !== "chromium") throw new Error(`ukjent nettleser «${BROWSER}»`);
@@ -227,7 +233,11 @@ export async function start({ args = [] } = {}) {
     await idle();
   }
 
-  async function drag(from, to) {
+  /**
+   * Dra fra `from` til `to`. Motoren får bare det nyeste pekerstedet når den henger etter; med
+   * `every` ventes det på den etter hvert steg, så alle stedene når fram.
+   */
+  async function drag(from, to, { every = false } = {}) {
     const start = await screen(...from);
     const end = await screen(...to);
     await page.mouse.move(...start);
@@ -235,7 +245,12 @@ export async function start({ args = [] } = {}) {
     await page.mouse.down();
     // Motoren spørres om hva som ligger under pekeren; bevegelser før svaret går tapt.
     await idle();
-    await page.mouse.move(...end, { steps: 8 });
+    if (every) {
+      for (let i = 1; i <= 8; i++) {
+        await page.mouse.move(...start.map((v, axis) => v + ((end[axis] - v) * i) / 8));
+        await idle();
+      }
+    } else await page.mouse.move(...end, { steps: 8 });
     await page.mouse.up();
     await idle();
   }

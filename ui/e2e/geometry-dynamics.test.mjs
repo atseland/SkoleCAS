@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { CLICK_ERROR, start } from "./harness.mjs";
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 let t;
@@ -95,9 +95,10 @@ describe("Dynamisk geometri", () => {
     await typeAll("A = (0, 0)");
     await rowMenu("A", "Slå på spor");
     await t.until(async () => (await t.named("A")).trace, "sporet slått på");
-    await t.drag([0, 0], [3, 1]);
+    // Sporet får ett merke for hvert sted motoren får.
+    await t.drag([0, 0], [3, 1], { every: true });
     const found = await t.until(async () => (await dots()) > 3 && dots(), "prikkene");
-    await t.drag([3, 1], [1, 2]);
+    await t.drag([3, 1], [1, 2], { every: true });
     await t.until(async () => (await dots()) > found, "flere prikker");
     // Sporet lagres ikke uten at det er valgt.
     await written("uten.skcas", () => t.rpc("save", { saveAs: true }));
@@ -182,7 +183,9 @@ describe("Dynamisk geometri", () => {
     const sector = await t.until(async () => (await t.objects()).find((o) => o.kind === "sector"), "sektoren");
     assert.equal(sector.decimalValue.text, "3.141592654");
     const [fill] = (await drawn(sector.name)).filter((i) => i.type === "polygon");
-    for (const [x, y] of fill.points.slice(1)) assert.ok(Math.abs(Math.hypot(x, y) - 2) < 1e-9);
+    const [[cx, cy], ...arc] = fill.points;
+    assert.ok(Math.hypot(cx, cy) < CLICK_ERROR, `sentrum (${cx}, ${cy})`);
+    for (const [x, y] of arc) assert.ok(Math.abs(Math.hypot(x - cx, y - cy) - 2) < 1e-9);
 
     await t.tool("Tyngdepunkt");
     await t.click(0, 0);
