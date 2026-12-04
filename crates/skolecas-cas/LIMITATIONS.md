@@ -21,6 +21,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | Ulikheter med `floor`, `ceil`, `round`, `sign`, `mod`, `If` | Løsningsmengden har sprang som ikke finnes av fortegnsskjemaet. |
 | `Løs((x - 10^20)(x - 10^20 - 1) < 0)` | Delepunktene er samme flyttall, så fortegnet mellom dem kan ikke etterprøves. Likningen løses eksakt. |
 | `Løs(floor(x) = 2)` | Hele intervaller er løsninger. |
+| `Nullpunkt(root(abs(x) - x, 3), -5.5, 6.25)`, `NLøs(abs(x) = x, x, -5, 5)` | Funksjonen er null på et helt intervall, så nullpunktene kan ikke listes opp. Meldingen oppgir et slikt stykke. |
 | `Løs(sqrt(sin(x)) = a, x)`, `Løs(floor(x) = a, x)` og andre parameterlikninger der betingelsene ikke kan stilles opp eller ikke består kontrollen | Et svar uten riktige betingelser ville vært galt for noen parameterverdier. |
 | `Løs(x^2 = a, x, a > 1)` og andre antakelser enn fortegn (`> 0`, `>= 0`, `< 0`, `<= 0`, `!= 0`), antakelser på systemer og ulikheter, `Løs(sin(x) = 0, x, x > 0)` | Antakelsen kan ikke brukes. |
 | `Delbrøk(1/(x^3 - 2))`, `Delbrøk(1/(x - a))` | Delbrøkoppspalting støtter bare brøktall som koeffisienter og faktorer av grad 1 og 2. |
@@ -51,7 +52,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | Sterkt svingende numeriske integraler som ikke konvergerer | Kvadraturen krever relativ feil under `1e-8`. |
 | `Integral(e^(-x^2), x, -inf, inf)` | Integraler over uendelige intervaller finnes bare gjennom en antiderivert med eksakte grenser; numerisk integrasjon støtter dem ikke. Bare når antideriverten går mot `±∞`, meldes integralet som divergent. |
 | `Integral(e^(-e^(10 (x - 7.123456)^2 + sin(x))*10^6), x, -900, 1000)` | De stasjonære punktene kan ikke finnes, og oppdelingene ser bare null: en smal topp kunne blitt oversett. |
-| `Integral(e^(-10^12 (atan(x) - 1)^2 - 1), x, -900, 1000)` | Kvadraturen når ikke feilkravet. Meldingen («uegentlig eller divergerer») er upresis her: integralet finnes. |
+| `Integral(e^(-10^12 (atan(x) - 1)^2 - 1), x, -900, 1000)`, `Integral(1/sqrt(abs(x - sqrt(2))), x, 0, 3)` | Kvadraturen når ikke feilkravet (avrundingsstøy, eller en integrerbar singularitet inne i intervallet). Meldingen sier at integralet ikke kunne regnes ut nøyaktig nok. «Divergerer» meldes bare når integranden vokser minst som `1/\|x − c\|` mot et punkt, eller en antiderivert går mot `±∞`; en divergens med verdier utenfor flyttallene (`e^(1/x)`) får derfor også den første meldingen. |
 
 ## Differensiallikninger (`LøsODE`)
 
@@ -112,15 +113,24 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   (relativt). Et annet ekstremal- eller vendepunkt nærmere enn omtrent `2·10^-6` vises ikke, og
   knekken kan da feilaktig stå i lista (`Ekstremalpunkt((x - 1 - 10^(-7))^2 + abs(x - 1)/10^8,
   0, 3)` gir `(1, 10^-14)`). En spiss flatere enn omtrent `abs(x - a)^(1/180)` kan ikke skilles
-  fra et sprang og tas ikke med, og noen slike eksponenter (`abs(x - 1)^(1/100)`) avvises som
-  for store uttrykk.
+  fra et sprang og tas ikke med. Et flatt knekkpunkt som bare finnes numerisk, kan mangle når
+  den deriverte er avrundingsstøy rundt det (`Ekstremalpunkt(abs(e^x - x - 2)^3, 0, 3)` gir
+  bare `(0, 1)`, ikke bunnpunktet `(1.14619322062, 0)`).
 * **Røtter svært nær en pol eller definisjonskant** (avstand rundt `10^-10`) har færre riktige
   sifre enn de 12 som vises; innsetting kan da gi stort avvik.
 * **`NLøs` med intervall** øker oppløsningen til antall røtter står stille. Svært tette røtter kan
   likevel gå tapt.
 * **Polynomer over grad 40** løses med det numeriske søket uten kontroll av antall røtter.
 * **Funksjonsdrøfting**: nullpunkter, ekstremal- og vendepunkter bygger på de samme søkene.
-  Ekstremalpunkter i endepunktet av definisjonsmengden tas ikke med.
+  Med intervall tas de punktene funksjonen selv har i det lukkede intervallet med, også i
+  endepunktene (`Ekstremalpunkt(abs(sin(x)), 0, π)` har bunnpunkt i begge). At funksjonen er
+  størst eller minst i et endepunkt bare fordi intervallet slutter der, teller ikke, og
+  ekstremalpunkter i endepunktet av definisjonsmengden (`sqrt(x)` i 0) tas ikke med. Dette
+  gjelder den symbolske motoren; søket grafen bruker, ser bare på det indre.
+* **Nullintervaller** gjenkjennes når et stykke på minst en tusendel av intervallet er null og
+  uttrykket forenkles til null der etter at `abs`, `min`, `max` og funksjonene med sprang er
+  skrevet ut. Kortere stykker, og stykker der forenklingen ikke strekker til, behandles som før
+  (vanligvis «fant ingen løsning»).
 * **`Numerisk` med delvis utslokning** viser færre sifre enn bedt om (`Numerisk(1 - cos(0.0001))`
   gir `0.000000005`).
 * **Numeriske grenser** (6 sifre) er anslag fra stikkprøver, ikke bevis, også når svaret er `∞`
@@ -129,10 +139,10 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   anslaget.
 * **Numerisk integrasjon** deler tett rundt endepunktene og nullpunktene til den deriverte. Når
   de ikke kan finnes (også med `abs`, `min`, `max` og funksjoner med sprang), deles det i stedet
-  tett der polynomdelene er null eller snur og der andre sammensatte argumenter er null, og to
-  ulike oppdelinger må være enige. En smal topp et annet sted, i en integrand som også har annet
-  innhold, kan da bli oversett begge ganger (`Integral(e^(-10^8 ln(x/7.123456)^2) +
-  abs(x)/10^6, x, 1, 1000)` gir `0.4999995`, sann verdi omtrent `0.5012621`).
+  tett der polynomdelene og andre indre uttrykk (eksponenter, argumenter og grunntall) er null
+  eller snur, og to ulike oppdelinger må være enige. Det søkes i høyst 8 indre uttrykk og tas
+  med høyst 60 slike punkter. En smal topp som ikke ligger i noe av dem, i en integrand som
+  også har annet innhold, kan bli oversett begge ganger uten varsel.
 
 ## Definisjonsmengder
 

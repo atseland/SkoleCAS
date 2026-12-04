@@ -1,10 +1,14 @@
 //! Numeriske metoder. All flyttallsevaluering går gjennom [`skolecas_expr::eval_f64`].
 
+use std::cell::Cell;
+
 use skolecas_expr::msg;
 use skolecas_expr::{EmptyEnv, Env, Expr, Number, eval_f64};
 
+use num_bigint::{BigInt, BigUint};
+use num_integer::Integer;
 use num_rational::BigRational;
-use num_traits::{ToPrimitive, Zero};
+use num_traits::{One, Signed, ToPrimitive, Zero};
 use skolecas_num::quadrature::{self, Refusal};
 use skolecas_num::search::{self, horner};
 pub(crate) use skolecas_num::search::{MAX_ROOTS, changes_far_out, complex_roots, newton};
@@ -112,8 +116,12 @@ fn is_power_term(t: &Node, var: &str) -> bool {
 
 /// Et polynom med brøkkoeffisienter, regnet ut slik at utslokning ikke ødelegger verdien.
 struct Polynomial {
-    exact: Vec<BigRational>,
+    /// Koeffisientene ganget med fellesnevneren `denominator`.
+    integer: Vec<BigInt>,
+    denominator: BigInt,
     float: Vec<f64>,
+    /// Siste eksakte utregning, `(x, verdi)`: samme polynom står ofte flere steder i uttrykket.
+    last: Cell<Option<(u64, f64)>>,
 }
 
 impl Polynomial {
@@ -131,8 +139,15 @@ impl Polynomial {
         if exact.len() < 3 {
             return None;
         }
+        Polynomial::from_coefficients(&exact)
+    }
+
+    /// Fra koeffisientene, fra grad 0.
+    fn from_coefficients(exact: &[BigRational]) -> Option<Polynomial> {
         let float = exact.iter().map(|c| c.to_f64()).collect::<Option<Vec<_>>>()?;
-        Some(Polynomial { exact, float })
+        let denominator = exact.iter().fold(BigInt::one(), |acc, c| acc.lcm(c.denom()));
+        let integer = exact.iter().map(|c| c.numer() * (&denominator / c.denom())).collect();
+        Some(Polynomial { integer, denominator, float, last: Cell::new(None) })
     }
 
     fn at(&self, x: f64) -> f64 {
@@ -143,16 +158,75 @@ impl Polynomial {
         let size = self.float.iter().rev().fold(0.0, |acc, c| acc * x.abs() + c.abs());
         let noise = size * f64::EPSILON * self.float.len() as f64 * 2.0;
         // Minst ti riktige sifre i flyttall; ellers regnes det eksakt.
-        if value.abs() >= noise * 1e10 {
+        if value.abs() >= noise * 1e10 || !x.is_finite() {
             return value;
         }
-        let Some(x) = BigRational::from_float(x) else { return value };
-        if crate::budget::charge(self.exact.len() as u64 * 2) {
+        if let Some((at, exact)) = self.last.get()
+            && at == x.to_bits()
+        {
+            return exact;
+        }
+        if crate::budget::charge(self.integer.len() as u64 * 2) {
             return f64::NAN;
         }
-        let exact = self.exact.iter().rev().fold(BigRational::zero(), |acc, c| acc * &x + c);
-        exact.to_f64().unwrap_or(value)
+        let exact = self.exact_at(x);
+        self.last.set(Some((x.to_bits(), exact)));
+        exact
     }
+
+    /// Verdien i det endelige flyttallet `x`, korrekt avrundet. `x` er `p/2^s`, så alt regnes i
+    /// heltall; brøkregning ville forkortet i hvert steg.
+    fn exact_at(&self, x: f64) -> f64 {
+        let (mantissa, exponent, sign) = num_traits::Float::integer_decode(x);
+        let mut p = BigInt::from(mantissa) * i32::from(sign);
+        let mut e = i64::from(exponent);
+        let zeros = i64::from(mantissa.trailing_zeros().min(63));
+        if mantissa != 0 {
+            p >>= zeros;
+            e += zeros;
+        } else {
+            e = 0;
+        }
+        if e > 0 {
+            p <<= e;
+        }
+        let s = (-e).max(0);
+        // Σ c_k p^k 2^(s(n−k)), som deles på `denominator · 2^(sn)`.
+        let mut sum = BigInt::zero();
+        let mut shift = 0;
+        for c in self.integer.iter().rev() {
+            sum = sum * &p + (c << shift);
+            shift += s;
+        }
+        quotient(&sum, &self.denominator, -(shift - s))
+    }
+}
+
+/// `n / d · 2^exponent` som nærmeste flyttall. `d` er positiv.
+fn quotient(n: &BigInt, d: &BigInt, exponent: i64) -> f64 {
+    if n.is_zero() {
+        return 0.0;
+    }
+    // Kvotienten får minst 65 biter; en rest merkes i den laveste, så avrundingen blir riktig.
+    let shift = 65 + d.bits() as i64 - n.bits() as i64;
+    let magnitude = n.magnitude();
+    let (mut q, rest) = if shift >= 0 {
+        (magnitude << shift).div_rem(d.magnitude())
+    } else {
+        magnitude.div_rem(&(d.magnitude() << -shift))
+    };
+    if !rest.is_zero() {
+        q |= BigUint::one();
+    }
+    let mut value = q.to_f64().unwrap_or(f64::INFINITY);
+    // I flere steg, så mellomresultatet ikke går ut av flyttallenes område.
+    let mut left = (exponent - shift).clamp(-4000, 4000) as i32;
+    while left != 0 {
+        let step = left.clamp(-1000, 1000);
+        value *= 2f64.powi(step);
+        left -= step;
+    }
+    if n.is_negative() { -value } else { value }
 }
 
 /// Bytt ut polynomdelene med hjelpenavn, så de kan regnes nøyaktig.
@@ -281,6 +355,7 @@ pub(crate) fn quadrature(
     quadrature::checked(f, a, b, known, piecewise).map_err(|refusal| match refusal {
         Refusal::Undefined => CasError::Undefined,
         Refusal::Divergent => CasError::DivergentIntegral,
+        Refusal::Imprecise => CasError::Unsupported(msg!("cas.integralImprecise")),
         Refusal::Unseen => CasError::Unsupported(msg!("cas.narrowPeak")),
     })
 }
@@ -383,4 +458,36 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
         }
         other => other.try_map_children(go)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Heltallsregningen skal gi samme verdi som brøkregning, bit for bit.
+    #[test]
+    fn exact_polynomials_agree_with_rational_arithmetic() {
+        let r = |n: i64, d: i64| BigRational::new(BigInt::from(n), BigInt::from(d));
+        let polynomials = [
+            vec![r(1, 1), r(-2, 1), r(1, 1)],
+            vec![r(-32, 1), r(0, 1), r(80, 1), r(0, 1), r(-80, 1), r(0, 1), r(40, 1)],
+            vec![r(1, 3), r(-7, 11), r(0, 1), r(5, 1_000_000_007)],
+            vec![r(0, 1), r(0, 1), r(-1, 7)],
+        ];
+        let points =
+            [0.0, 1.0, -1.0, 3.0, 1.0 + 1e-9, 0.999_999, -2.5e-7, std::f64::consts::SQRT_2];
+        let far = [1e-300, -1e-310, 5e-324, 1e20, -1e120, 2f64.powi(60)];
+        for c in &polynomials {
+            let p = Polynomial::from_coefficients(c).unwrap();
+            for x in points.into_iter().chain(far) {
+                let at = BigRational::from_float(x).unwrap();
+                let want = c.iter().rev().fold(BigRational::zero(), |acc, c| acc * &at + c);
+                let want = want.to_f64().unwrap();
+                let got = p.exact_at(x);
+                // Subnormale tall avrundes to ganger.
+                let near = want.abs() < f64::MIN_POSITIVE && (got - want).abs() <= 1e-323;
+                assert!(got == want || near, "{c:?} i {x:e}: {got:e} != {want:e}");
+            }
+        }
+    }
 }

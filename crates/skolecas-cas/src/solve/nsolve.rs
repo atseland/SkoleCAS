@@ -61,8 +61,11 @@ pub(crate) fn numeric_roots(
     constraint::as_written(expr, var, &mut conditions);
     let found = match range {
         Some((a, b)) if a.is_finite() && b.is_finite() && a < b => {
-            let mut found = numeric::all_roots_in(&f, a, b)?;
             let difference = convert::difference(expr)?;
+            if let Some((from, to)) = zero_stretch(&difference, var, &conditions, (a, b)) {
+                return unsupported(msg!("cas.holdsOnInterval", from = from, to = to));
+            }
+            let mut found = numeric::all_roots_in(&f, a, b)?;
             add_factor_roots(&mut found, &difference, &f, &conditions, var, (a, b))?;
             add_edge_roots(&mut found, &f, &conditions, var, (a, b));
             found.retain(|x| !in_hole(&conditions, var, *x));

@@ -402,7 +402,13 @@ fn domain_of(expr: &Expr, var: &str) -> Result<Vec<constraint::Constraint>> {
 pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
     budget::run(&[expr], || {
         let body = body(expr)?;
-        let found = analysis::roots(&function_node(expr)?, var, range, &domain_of(expr, var)?);
+        let (f, domain) = (function_node(expr)?, domain_of(expr, var)?);
+        if let Some(range) = range
+            && let Some((from, to)) = solve::zero_stretch(&f, var, &domain, range)
+        {
+            return Err(CasError::Unsupported(msg!("cas.zeroOnInterval", from = from, to = to)));
+        }
+        let found = analysis::roots(&f, var, range, &domain);
         // Et numerisk søk uten treff er ikke et bevis for at det ikke finnes nullpunkter.
         let found = match (found, range) {
             (Ok(list), Some((a, b)))

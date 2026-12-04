@@ -4,6 +4,7 @@
 
 use super::Charge;
 use super::bracket::{Half, bisection, golden_min, golden_min_abs};
+use super::interval::zero_within_rounding;
 
 /// Flest røtter et søk på hele tallinja lister opp.
 pub const MAX_ROOTS: usize = 20;
@@ -231,6 +232,14 @@ fn sampled_roots(f: &dyn Fn(f64) -> f64, a: f64, b: f64, steps: usize, charge: C
     let points: Vec<f64> = (0..=steps).map(|i| a + h * i as f64).collect();
     let mut out = Vec::new();
     scan_points(f, &points, charge, &mut out);
+    // Intervallet er lukket: en rot i et endepunkt som flyttallene bare nesten treffer (`sin(x)`
+    // i `π`), gir verken null eller fortegnsskifte.
+    for (end, inner) in [(a, a + h), (b, b - h)] {
+        let y = f(end);
+        if y.abs() > 1e-30 && zero_within_rounding(f, end, y, inner) {
+            out.push(end);
+        }
+    }
     dedupe(closest(f, out))
 }
 

@@ -78,6 +78,12 @@ fn present(rat: &mpoly::Rat, gens: &Gens) -> Result<Node> {
     if rat.d == MPoly::one() {
         return Ok(numerator);
     }
+    // Ett ledd er ferdig faktorisert, uansett grad: `abs(x − 1)^(−199/100)` er generatoren
+    // `abs(x − 1)^(1/100)` i 199. potens.
+    if rat.d.0.len() == 1 {
+        let denominator = rat.d.to_node(gens);
+        return Ok(node::mul(vec![numerator, node::pow(denominator, node::n(-1))]));
+    }
     let (unit, factors) = factor::factor_mpoly(&rat.d)?;
     let repeated = factors.iter().any(|(_, m)| *m > 1);
     let denominator = if repeated {

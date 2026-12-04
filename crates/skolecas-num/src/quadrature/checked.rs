@@ -14,11 +14,65 @@ fn kronrod(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> (f64, f64) {
 pub enum Refusal {
     /// Integranden har ingen verdi et sted i intervallet.
     Undefined,
-    /// Delingen gir ingen endelig verdi som feilkravet godtar.
+    /// Integranden vokser minst som `1/|x − c|` mot et punkt delingen ikke fikk bukt med.
     Divergent,
+    /// Delingen gir ingen verdi som feilkravet godtar, uten at noe viser at integralet
+    /// divergerer: avrundingsstøy, en integrerbar singularitet eller verdier utenfor
+    /// flyttallene.
+    Imprecise,
     /// Uten kjente topper er to oppdelinger uenige, eller integranden ser ut til å være null
     /// overalt: en smal topp kan være oversett.
     Unseen,
+}
+
+/// Punktet i `[a, b]` der `|f|` er størst, funnet ved å snevre inn rundt den største prøven. En
+/// verdi som ikke er endelig, er størst.
+fn largest(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
+    let size = |x: f64| {
+        let v = f(x).abs();
+        if v.is_nan() { f64::INFINITY } else { v }
+    };
+    let mut best = (0.5 * (a + b), size(0.5 * (a + b)));
+    for _ in 0..60 {
+        let step = (b - a) / 8.0;
+        for i in 0..=8 {
+            let x = a + step * f64::from(i);
+            let v = size(x);
+            if v > best.1 {
+                best = (x, v);
+            }
+        }
+        (a, b) = ((best.0 - step).max(a), (best.0 + step).min(b));
+        if a >= b {
+            break;
+        }
+    }
+    best.0
+}
+
+/// Vokser `|f|` minst som `1/d` når avstanden `d` til det verste punktet i `panel` går mot null?
+/// Da er singulariteten ikke integrerbar. Må holde over to skritt: en smal, men endelig topp
+/// faller av så snart `d` er mindre enn bredden.
+fn grows_without_bound(f: &dyn Fn(f64) -> f64, panel: (f64, f64), (low, high): (f64, f64)) -> bool {
+    let c = largest(f, panel.0, panel.1);
+    let scale = c.abs().max(1.0);
+    [-1.0, 1.0].iter().any(|side| {
+        let weighted = |d: f64| {
+            let x = c + side * d * scale;
+            if (low..=high).contains(&x) { (f(x) * d * scale).abs() } else { f64::NAN }
+        };
+        let [far, middle, near] = [1e-6, 1e-9, 1e-12].map(weighted);
+        far.is_finite()
+            && near.is_finite()
+            && near > 1e-12
+            && middle > 0.5 * far
+            && near > 0.5 * middle
+    })
+}
+
+/// Avslaget for et delintervall delingen ga opp.
+fn refusal(f: &dyn Fn(f64) -> f64, panel: (f64, f64), range: (f64, f64)) -> Refusal {
+    if grows_without_bound(f, panel, range) { Refusal::Divergent } else { Refusal::Imprecise }
 }
 
 /// Flest punkter integranden kan ha strukturen sin samlet rundt.
@@ -61,18 +115,23 @@ fn adaptive(
     let limit = 40_000 + first.len();
     let mut stack: Vec<_> = first.into_iter().rev().collect();
     let (mut total, mut mass, mut error, mut work) = (0.0, 0.0, 0.0, 0);
+    // Delintervallet med størst feil blant dem som ble godtatt.
+    let mut worst = (0.0, (low, high));
     while let Some((a, b, depth, (value, err))) = stack.pop() {
         work += 1;
         if value.is_nan() {
             return Err(Refusal::Undefined);
         }
         if !value.is_finite() {
-            return Err(Refusal::Divergent);
+            return Err(refusal(f, (a, b), (low, high)));
         }
         if err <= 1e-11 * value.abs().max(floor) || err < 1e-300 || depth >= 40 || work > limit {
             total += value;
             mass += value.abs();
             error += err;
+            if err > worst.0 {
+                worst = (err, (a, b));
+            }
         } else {
             let m = 0.5 * (a + b);
             stack.push((m, b, depth + 1, kronrod(f, m, b)));
@@ -80,7 +139,7 @@ fn adaptive(
         }
     }
     if error > 1e-8 * total.abs().max(mass.min(1.0)) || total.abs() > 1e15 {
-        return Err(Refusal::Divergent);
+        return Err(refusal(f, worst.1, (low, high)));
     }
     Ok(Estimate { total, mass })
 }
