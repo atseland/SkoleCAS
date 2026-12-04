@@ -172,6 +172,20 @@ pub(super) fn combinatorics(name: &str, args: &[Node]) -> Option<Node> {
     skolecas_expr::combinatorics::integer(name, &v).map(|r| num(BigRational::from_integer(r)))
 }
 
+/// `atan2(y, x)`, retningsvinkelen til `(x, y)` i `⟨−π, π]`, når fortegnene til begge er kjent.
+/// I origo og med uendelige argumenter står kallet.
+fn direction(y: &Node, x: &Node) -> Option<Node> {
+    let (sy, sx) = (constant_sign(y)?, constant_sign(x)?);
+    let slope = || func1("atan", div(y.clone(), x.clone()));
+    Some(match (sx, sy) {
+        (1, _) => slope(),
+        (-1, -1) => sub(slope(), pi()),
+        (-1, _) => add(vec![slope(), pi()]),
+        (0, 0) => return None,
+        _ => mul(vec![ratio(i64::from(sy), 2), pi()]),
+    })
+}
+
 /// Funksjonskall i kanonisk form.
 pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
     if args.contains(&Node::Undefined) {
@@ -195,6 +209,12 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
         _ => {}
     }
     if let Some(v) = combinatorics(name, &args) {
+        return v;
+    }
+    if name == "atan2"
+        && let [y, x] = args.as_slice()
+        && let Some(v) = direction(y, x)
+    {
         return v;
     }
     if args.len() == 1 {
