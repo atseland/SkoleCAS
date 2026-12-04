@@ -658,6 +658,18 @@ export interface CellDto {
   align: Align;
 }
 
+/** En celle, 0-basert. */
+export interface Pos {
+  col: number;
+  row: number;
+}
+
+/** En merking: cellen det skrives i, og den andre enden. */
+export interface Selection {
+  active: Pos;
+  end: Pos;
+}
+
 export interface SheetView {
   /** Cellene med innhold i utsnittet. */
   cells: CellDto[];

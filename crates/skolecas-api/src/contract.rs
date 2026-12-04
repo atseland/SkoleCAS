@@ -55,6 +55,7 @@ pub const READ_COMMANDS: &[&str] = &[
     "recoverable",
     "render_svg",
     "scene3",
+    "sheet_address",
     "sheet_copy",
     "sheet_view",
     "stats_columns",

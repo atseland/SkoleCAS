@@ -173,6 +173,9 @@ Dette finnes ett sted og skal ikke kopieres:
 - **Klikkverktøyene** (navnet grensesnittet sender, verktøyet i motoren og hva det spør om når
   klikkene er gjort): `skolecas-api/src/toolbox.rs`. Spørsmålet følger med `ToolResult.asks`, og
   navnene skrives til `ui/src/generated/` (`ToolId`).
+- **Celleadresser brukeren skriver** tolkes i motoren (`sheet_address`). Grensesnittet lager bare
+  navn til celler og områder det alt har som tall (`cellName`/`rangeName`), og sender områder
+  videre som grenser, ikke som tekst det må tolke igjen.
 - **Base64:** `skolecas-api/src/base64.rs`.
 
 Det som varer lenger enn én kommando utenom dokumentet, har hver sin type med private felt:

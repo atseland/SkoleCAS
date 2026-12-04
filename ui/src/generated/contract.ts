@@ -89,6 +89,7 @@ export type Command =
   | "set_settings"
   | "set_slider"
   | "set_view_state"
+  | "sheet_address"
   | "sheet_bold"
   | "sheet_clear"
   | "sheet_clip"

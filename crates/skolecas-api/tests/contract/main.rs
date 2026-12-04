@@ -118,6 +118,8 @@ const TYPES: &[Entry] = &[
     out("skolecas-sheet/src/format.rs", "Align", "Align"),
     out(SHEET, "CellKind", "CellKind"),
     out(SHEET, "CellDto", "CellDto"),
+    out(SHEET, "CellPos", "Pos"),
+    out(SHEET, "SheetSelection", "Selection"),
     out(SHEET, "SheetView", "SheetView"),
     out(SHEET, "SheetReply", "SheetReply"),
     listed(STATS, "Model", "Model", "MODELS"),

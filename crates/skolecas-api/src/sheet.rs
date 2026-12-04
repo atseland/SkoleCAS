@@ -61,6 +61,28 @@ pub struct SheetView {
     pub widths: Vec<(u16, u16)>,
 }
 
+/// En celle, 0-basert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct CellPos {
+    pub col: u16,
+    pub row: u16,
+}
+
+/// En merking: cellen det skrives i, og den andre enden.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct SheetSelection {
+    pub active: CellPos,
+    pub end: CellPos,
+}
+
+/// Tolk en adresse brukeren har skrevet, som `B3` eller `c4:$A$1`, med endene slik de står.
+/// `None` når den ikke er gyldig.
+pub(crate) fn typed_selection(text: &str) -> Option<SheetSelection> {
+    let (active, end) = text.split_once(':').unwrap_or((text, text));
+    let cell = |t: &str| t.parse::<CellRef>().ok().map(|c| CellPos { col: c.col(), row: c.row() });
+    Some(SheetSelection { active: cell(active)?, end: cell(end)? })
+}
+
 /// Svaret på en endring som kan avvises.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct SheetReply {
@@ -131,6 +153,11 @@ struct Cell {
 }
 
 #[derive(Deserialize)]
+struct Typed {
+    text: String,
+}
+
+#[derive(Deserialize)]
 struct Set {
     cell: String,
     text: String,
@@ -198,6 +225,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             let a: Window = arguments(args)?;
             reply(s.sheet_view(a.row, a.rows, a.col, a.cols))
         }
+        "sheet_address" => reply(typed_selection(&arguments::<Typed>(args)?.text)),
         "sheet_cell" => reply(s.sheet_cell(&arguments::<Cell>(args)?.cell)?),
         "sheet_set" => {
             let a: Set = arguments(args)?;
@@ -238,5 +266,28 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             reply(s.sheet_make_list(&a.range, a.points))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_typed_address_keeps_its_ends() {
+        let read = |text: &str| {
+            typed_selection(text).map(|s| (s.active.col, s.active.row, s.end.col, s.end.row))
+        };
+        for (text, expected) in [
+            ("B3", (1, 2, 1, 2)),
+            (" aa10 ", (26, 9, 26, 9)),
+            ("c4:$A$1", (2, 3, 0, 0)),
+            ("A1 : zz9999", (0, 0, 701, 9998)),
+        ] {
+            assert_eq!(read(text), Some(expected), "{text}");
+        }
+        for text in ["", "A", "1", "A0", "A01", "A10000", "AAA1", "A1:B2:C3", "A1:", ":A1", "A 1"] {
+            assert_eq!(read(text), None, "{text}");
+        }
     }
 }

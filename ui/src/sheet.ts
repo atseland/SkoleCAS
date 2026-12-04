@@ -10,6 +10,8 @@ import { change } from "./state";
 import { call } from "./transport";
 import type {
   CellDto,
+  Pos,
+  Selection,
   SheetView,
   SheetReply,
   StatsReply,
@@ -17,7 +19,7 @@ import type {
   Model,
   Regression,
 } from "./generated/dto";
-export type { CellDto, SheetView, SheetReply, StatsReply, OneVariable, Model, Regression };
+export type { CellDto, Pos, Selection, SheetView, SheetReply, StatsReply, OneVariable, Model, Regression };
 import { MODELS } from "./generated/dto";
 import { serial } from "./queue";
 import { createWording } from "./wording";
@@ -27,6 +29,8 @@ export const COLS = SHEET_COLS;
 export const ROWS = SHEET_ROWS;
 
 export const sheetApi = {
+  /** Tolk en adresse brukeren har skrevet; `null` når den ikke er gyldig. */
+  address: (text: string) => call<Selection | null>("sheet_address", { text }),
   view: (row: number, rows: number, col: number, cols: number) =>
     call<SheetView>("sheet_view", { row, rows, col, cols }),
   set: (cell: string, text: string) => call<SheetReply>("sheet_set", { cell, text }),
@@ -45,8 +49,7 @@ export const sheetApi = {
   makeList: (range: string, points: boolean) =>
     call<InputResult>("sheet_make_list", { range, points }),
   usePoints: (range: string) => call<SheetReply>("sheet_use_points", { range }),
-  importCsv: (cell: string) =>
-    call<CsvImport>("sheet_import_csv", { cell }),
+  importCsv: (cell: string) => call<CsvImport>("sheet_import_csv", { cell }),
   exportCsv: () => call<Done>("sheet_export_csv"),
   statsOne: (range: string) => call<StatsReply<OneVariable>>("stats_one", { range }),
   regression: (range: string, model: Model) =>
@@ -54,17 +57,6 @@ export const sheetApi = {
   toGraphics: (range: string, model: Model) =>
     call<StatsReply<number[]>>("stats_to_graphics", { range, model }),
 };
-
-export interface Pos {
-  col: number;
-  row: number;
-}
-
-/** `active` er cellen det skrives i; `end` er den andre enden av merkingen. */
-export interface Selection {
-  active: Pos;
-  end: Pos;
-}
 
 export function columnName(col: number): string {
   let n = col + 1;
@@ -95,22 +87,6 @@ export function rangeName(s: Selection): string {
   return first === last ? first : `${first}:${last}`;
 }
 
-export function parseCell(text: string): Pos | undefined {
-  const match = /^\$?([A-Z]{1,2})\$?([1-9]\d{0,3})$/.exec(text.trim().toUpperCase());
-  if (!match) return undefined;
-  const col = [...match[1]].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
-  const row = Number(match[2]) - 1;
-  return col < COLS && row < ROWS ? { col, row } : undefined;
-}
-
-export function parseSelection(text: string): Selection | undefined {
-  const parts = text.split(":");
-  if (parts.length > 2) return undefined;
-  const active = parseCell(parts[0]);
-  const end = parts.length > 1 ? parseCell(parts[1]) : active;
-  return active && end ? { active, end } : undefined;
-}
-
 const A1: Pos = { col: 0, row: 0 };
 export const [selection, setSelection] = createSignal<Selection>({ active: A1, end: A1 });
 export const scrollMemory = { left: 0, top: 0 };
@@ -118,6 +94,8 @@ export const scrollMemory = { left: 0, top: 0 };
 /** Statistikkdialogen som er åpen. */
 export interface StatsRequest {
   range: string;
+  /** Det samme området som grenser. */
+  area: ReturnType<typeof bounds>;
   mode: "one" | "two";
   /** Delen av merkingen «Én variabel» åpner med. */
   part?: string;
