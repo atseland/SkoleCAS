@@ -525,7 +525,7 @@ impl Host {
         if tools.is_empty() {
             return Err(msg!("tool.selectOne"));
         }
-        skolecas_doc::tools_to_bytes(&encoded(&tools)?).map_err(Reason::reason)
+        skolecas_doc::tools_to_bytes(&encoded(&tools)?, self.language()).map_err(Reason::reason)
     }
 
     /// Legg inn verktøyene i en fil. Navn som er opptatt, får et nummer.
@@ -683,10 +683,14 @@ pub(crate) fn export_file(
 ) -> Result<Value, Message> {
     let a: Export = arguments(args)?;
     // Innholdet lages før filvelgeren vises, og låsen holdes ikke mens den er framme.
-    let bytes = lock(host).tool_file(a.scope, &a.names)?;
+    let (bytes, several) = {
+        let host = lock(host);
+        let several = msg!("word.toolsFileName").in_language(host.language().code());
+        (host.tool_file(a.scope, &a.names)?, several)
+    };
     let stem = match a.names.as_slice() {
         [one] => one.as_str(),
-        _ => "verktøy",
+        _ => several.as_str(),
     };
     let Some(path) = chooser.save_tools_path(&format!("{stem}.{TOOL_EXTENSION}")) else {
         return done(false);

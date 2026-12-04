@@ -36,7 +36,7 @@ fn broken(name: &str, reason: Message) -> LoadError {
 /// Alle navnene må være kjent før noe tolkes, så de leses som hele ord.
 fn reading_context(records: &[Record]) -> Result<ParseContext, LoadError> {
     if let Some(at) = records.iter().position(|r| r.name.trim().is_empty()) {
-        return Err(broken(&format!("nr. {}", at + 1), msg!("geo.recordUnnamed")));
+        return Err(broken(&format!("#{}", at + 1), msg!("geo.recordUnnamed")));
     }
     let mut ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
     // Lagret tekst har alltid `*` i produkter, så `R2(` er kommandoen selv om et objekt eller

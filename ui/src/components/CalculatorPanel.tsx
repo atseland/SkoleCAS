@@ -4,7 +4,7 @@ import { createSignal, For, Show } from "solid-js";
 import { api, type CalcAnswer } from "../api";
 import { announce, speak } from "../a11y";
 import { arrowNav } from "../focus";
-import { t, type Key } from "../i18n";
+import { language, t, type Key } from "../i18n";
 import { insert } from "../keyboard";
 import { inDegrees, setDegrees } from "../prefs";
 import { fail } from "../state";
@@ -40,8 +40,12 @@ const KEYS: [string, string, number, Key?][] = [
   ["ans", "ans", 0, "calc.answer"],
 ];
 
+/** Svaret med ordlyden på valgt språk. */
+const worded = (answer: CalcAnswer) =>
+  answer.translations.find((other) => other.language === language()) ?? answer;
+
 /** Linjene i formen kalkulatoren viser svar i. */
-const lines = (answer: CalcAnswer) => (decimal() ? answer.decimalResult : answer.result);
+const lines = (answer: CalcAnswer) => (decimal() ? worded(answer).decimalResult : worded(answer).result);
 
 export default function CalculatorPanel() {
   let field!: HTMLInputElement;
@@ -118,8 +122,8 @@ export default function CalculatorPanel() {
     setHistory([]);
     back = 0;
     field.focus();
-    inform(t("flow.historyCleared"), "info", {
-      action: { label: t("flow.undo"), run: () => setHistory(kept) },
+    inform(() => t("flow.historyCleared"), "info", {
+      action: { label: () => t("flow.undo"), run: () => setHistory(kept) },
       // Etter en ny utregning ville den gamle historikken skrevet over den.
       valid: () => history().length === 0,
     });
@@ -169,7 +173,7 @@ export default function CalculatorPanel() {
                   field.focus();
                 }}
               >
-                <Formula latex={entry.answer.inputLatex} text={entry.source} />
+                <Formula latex={worded(entry.answer).inputLatex} text={entry.source} />
                 <span class="visually-hidden">. {t("calc.recall")}</span>
               </button>
               <div class="calc-answer">
@@ -182,7 +186,7 @@ export default function CalculatorPanel() {
                 >
                   ans{index() + 1}
                 </button>
-                <output data-exact={entry.answer.exact.text} data-decimal={entry.answer.decimal.text}>
+                <output data-exact={worded(entry.answer).exact.text} data-decimal={worded(entry.answer).decimal.text}>
                   <ResultLines lines={lines(entry.answer)} />
                 </output>
               </div>

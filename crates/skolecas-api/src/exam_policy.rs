@@ -144,6 +144,7 @@ impl Host {
     pub(crate) fn apply_defaults(&mut self) {
         let defaults = self.visible_settings().defaults;
         self.session.set_defaults(defaults);
+        self.session.set_language(self.language());
     }
 
     /// Dokumentet kan ikke lukkes under eksamen; forsøket loggføres.

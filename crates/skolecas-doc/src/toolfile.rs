@@ -9,7 +9,7 @@ use serde_json::Value;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::DocError;
+use crate::{DocError, Language};
 
 /// Filendelsen, uten punktum.
 pub const TOOL_EXTENSION: &str = "skverktøy";
@@ -18,13 +18,6 @@ pub const MAX_TOOL_BYTES: u64 = 4 * 1024 * 1024;
 
 const ENTRY: &str = "tools.json";
 const FORMAT: u32 = 1;
-
-const README: &str = "\
-Dette er egendefinerte verktøy fra SkoleCAS, et matematikkprogram for skolen.
-
-Filen er et vanlig zip-arkiv med verktøyene i tools.json.
-Velg «Importer» under «Administrer verktøy» i SkoleCAS for å bruke dem.
-";
 
 #[derive(Serialize, Deserialize)]
 struct Tools {
@@ -59,10 +52,11 @@ impl Archive {
     }
 }
 
-/// Pakk verktøyene som innholdet i en verktøyfil.
-pub fn tools_to_bytes(tools: &[Value]) -> Result<Vec<u8>, DocError> {
+/// Pakk verktøyene som innholdet i en verktøyfil, med forklaringen i filen på språket `language`.
+pub fn tools_to_bytes(tools: &[Value], language: Language) -> Result<Vec<u8>, DocError> {
     let mut archive = Archive::default();
-    archive.add("README.txt", README.as_bytes(), true)?;
+    let readme = msg!("file.toolsReadme").in_language(language.code());
+    archive.add("README.txt", readme.as_bytes(), true)?;
     let json = serde_json::to_vec(&Tools { format: FORMAT, tools: tools.to_vec() })?;
     archive.add(ENTRY, &json, true)?;
     archive.finish()
@@ -96,7 +90,7 @@ mod tests {
     #[test]
     fn tools_round_trip_and_bad_files_are_refused() {
         let tools = vec![json!({ "name": "Passer", "steps": [] })];
-        let bytes = tools_to_bytes(&tools).unwrap();
+        let bytes = tools_to_bytes(&tools, Language::Nb).unwrap();
         assert!(bytes.starts_with(b"PK"));
         assert_eq!(tools_from_bytes(&bytes).unwrap(), tools);
         assert!(tools_from_bytes(b"ikke en zip").is_err());

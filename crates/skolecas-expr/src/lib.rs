@@ -70,7 +70,7 @@ pub mod commands;
 pub mod format;
 pub use latex::to_latex;
 pub use lexer::ParseContext;
-pub use message::{Message, Param, template};
+pub use message::{CATALOG_LANGUAGES, LanguageScope, Message, Param, language_scope, template};
 pub use number::Number;
 pub use parser::{parse, parse_stored, parse_with};
 pub use text::to_text;

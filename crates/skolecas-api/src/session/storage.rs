@@ -37,6 +37,7 @@ impl Session {
         if let Some(name) = self.document_state().name {
             out.metadata.title = name;
         }
+        out.settings.language = self.language;
         document::write(&self.construction, &self.cas_rows(), &mut out)?;
         self.write_dynamics(&mut out)?;
         self.write_custom_tools(&mut out)?;

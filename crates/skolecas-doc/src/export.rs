@@ -3,7 +3,9 @@
 use std::borrow::Cow;
 use std::fmt::Write;
 
-use crate::{CasMode, CasRow, ObjectRecord};
+use skolecas_expr::{Message, msg};
+
+use crate::{CasMode, CasRow, Language, ObjectRecord};
 
 /// Tekst i en tabellcelle i Markdown, vist ordrett.
 fn markdown_cell(text: &str) -> String {
@@ -23,21 +25,29 @@ fn markdown_cell(text: &str) -> String {
     out
 }
 
-/// CAS-radene som en Markdown-tabell. Radnumrene svarer til `$n`-referansene.
-pub fn export_cas_rows_markdown(rows: &[CasRow]) -> String {
-    let mut out = String::from("| # | Inndata | Modus | Resultat |\n|---|---|---|---|\n");
+/// CAS-radene som en Markdown-tabell på språket `language`. Radnumrene svarer til
+/// `$n`-referansene.
+pub fn export_cas_rows_markdown(rows: &[CasRow], language: Language) -> String {
+    let text = |message: Message| markdown_cell(&message.in_language(language.code()));
+    let headings = [
+        msg!("export.cas.row"),
+        msg!("export.cas.input"),
+        msg!("export.cas.mode"),
+        msg!("export.cas.result"),
+    ];
+    let mut out = format!("| {} |\n|---|---|---|---|\n", headings.map(text).join(" | "));
     for (index, row) in rows.iter().enumerate() {
-        let mode = match row.mode {
-            CasMode::Exact => "Eksakt",
-            CasMode::Numeric => "Numerisk",
-            CasMode::Solve => "Løs",
-            CasMode::Factor => "Faktoriser",
-            CasMode::Expand => "Utvid",
-            CasMode::Derivative => "Deriver",
-            CasMode::Integral => "Integrer",
-            CasMode::NSolve => "NLøs",
-            CasMode::Keep => "Behold",
-        };
+        let mode = text(match row.mode {
+            CasMode::Exact => msg!("export.cas.exact"),
+            CasMode::Numeric => msg!("export.cas.numeric"),
+            CasMode::Solve => msg!("export.cas.solve"),
+            CasMode::Factor => msg!("export.cas.factor"),
+            CasMode::Expand => msg!("export.cas.expand"),
+            CasMode::Derivative => msg!("export.cas.derivative"),
+            CasMode::Integral => msg!("export.cas.integral"),
+            CasMode::NSolve => msg!("export.cas.nSolve"),
+            CasMode::Keep => msg!("export.cas.keep"),
+        });
         let result = row.output.as_ref().map_or("", |o| o.text.as_str());
         // Skriving til en `String` kan ikke feile.
         let _ = writeln!(

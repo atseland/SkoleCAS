@@ -88,7 +88,6 @@ export type Command =
   | "set_props"
   | "set_settings"
   | "set_slider"
-  | "set_untitled_name"
   | "set_view_state"
   | "sheet_bold"
   | "sheet_clear"

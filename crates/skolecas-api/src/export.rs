@@ -66,7 +66,7 @@ impl Session {
 
     /// CAS-radene som en Markdown-tabell.
     pub fn export_markdown(&self) -> Result<String, Message> {
-        Ok(export_cas_rows_markdown(&self.to_document()?.cas_rows))
+        Ok(export_cas_rows_markdown(&self.to_document()?.cas_rows, self.language))
     }
 
     /// Objektene som CSV.
@@ -107,7 +107,7 @@ fn save(
 ) -> Result<Value, Message> {
     // Innholdet lages før filvelgeren vises, og låsen holdes ikke mens den er framme.
     let (content, name) = deep::run(&mut *lock(host), |host| {
-        let name = host.session.document_state().name.unwrap_or_else(|| host.untitled.clone());
+        let name = host.session.document_state().name.unwrap_or_else(|| host.untitled());
         let content = match command {
             "export_svg" => {
                 host.session.export_svg(&arguments::<ImageRequest>(args)?)?.into_bytes()
@@ -127,8 +127,12 @@ fn save(
             }
             _ => host.exam_log().ok_or_else(|| msg!("export.noExamLog"))?.into_bytes(),
         };
-        let name =
-            if command == "exam_save_log" { format!("{name} – eksamenslogg") } else { name };
+        let name = match command {
+            "exam_save_log" => {
+                msg!("exam.log.fileName", name = name).in_language(host.language().code())
+            }
+            _ => name,
+        };
         Ok::<_, Message>((content, name))
     })??;
     let Some(path) = chooser.save_path(&format!("{name}.{extension}")) else {

@@ -5,6 +5,7 @@ import type { SheetReply } from "./sheet";
 import { change, documentState, pauseAll } from "./state";
 import "./styles/flow.css";
 import { inform } from "./toast";
+import type { Wording } from "./wording";
 import { call } from "./transport";
 import type { DeleteReport } from "./generated/dto";
 export type { DeleteReport };
@@ -27,10 +28,10 @@ export const flowApi = {
  * Si fra om et steg i dokumentet, med «Angre». `revision` er innholdsnummeret etter steget; har
  * noe annet skjedd siden, ville knappen tatt feil steg, så beskjeden trekkes.
  */
-export function informStep(text: string, revision = documentState().revision) {
+export function informStep(text: Wording, revision = documentState().revision) {
   inform(text, "info", {
     action: {
-      label: t("flow.undo"),
+      label: () => t("flow.undo"),
       run: () => {
         pauseAll();
         void change(flowApi.undoAt(revision));
