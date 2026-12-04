@@ -15,7 +15,10 @@ export type Command =
   | "app_notices"
   | "app_settings"
   | "apply_suggestion"
-  | "calculate"
+  | "calc_clear"
+  | "calc_history"
+  | "calc_restore"
+  | "calc_run"
   | "cas_delete"
   | "cas_eval"
   | "cas_rows"
@@ -36,6 +39,7 @@ export type Command =
   | "delete_reporting"
   | "document_state"
   | "drag_object"
+  | "drag_slider"
   | "draw_list"
   | "duplicate_object"
   | "end_gesture"
@@ -88,6 +92,7 @@ export type Command =
   | "set_settings"
   | "set_slider"
   | "set_view_state"
+  | "sheet_address"
   | "sheet_bold"
   | "sheet_clear"
   | "sheet_clip"
@@ -111,6 +116,7 @@ export type Command =
   | "stats_regression"
   | "stats_to_graphics"
   | "suggestions"
+  | "sweep_slider"
   | "table_functions"
   | "table_manual"
   | "table_manual_set"
@@ -157,6 +163,101 @@ export const DISTRIBUTIONS = [
   "chiSquared",
 ] as const;
 export type Distribution = (typeof DISTRIBUTIONS)[number];
+export const LANGUAGES = [
+  "nb",
+  "nn",
+  "en",
+] as const;
+export type Language = (typeof LANGUAGES)[number];
+export const THEMES = [
+  "system",
+  "light",
+  "dark",
+] as const;
+export type Theme = (typeof THEMES)[number];
+export const APPS = [
+  "graph",
+  "geometry",
+  "threeD",
+  "cas",
+  "probability",
+  "calculator",
+] as const;
+export type AppId = (typeof APPS)[number];
+export const VIEWS = [
+  "graphics",
+  "graphics2",
+] as const;
+export type ViewId = (typeof VIEWS)[number];
+export const MENU_ACTIONS = [
+  "new",
+  "open",
+  "save",
+  "saveAs",
+  "settings",
+  "export",
+  "print",
+] as const;
+export type MenuAction = (typeof MENU_ACTIONS)[number];
+export const TOOL_IDS = [
+  "move",
+  "point",
+  "pointOnObject",
+  "intersect",
+  "midpoint",
+  "line",
+  "segment",
+  "segmentFixed",
+  "ray",
+  "vector",
+  "parallel",
+  "perpendicular",
+  "perpBisector",
+  "angleBisector",
+  "tangents",
+  "polygon",
+  "regularPolygon",
+  "circle",
+  "circleRadius",
+  "circle3",
+  "angle",
+  "distance",
+  "area",
+  "slope",
+  "reflect",
+  "rotate",
+  "translate",
+  "dilate",
+  "slider",
+  "ellipse",
+  "hyperbola",
+  "parabola",
+  "conic5",
+  "locus",
+  "median",
+  "centroid",
+  "circumcenter",
+  "incenter",
+  "incircle",
+  "arc",
+  "arc3",
+  "sector",
+  "sector3",
+  "semicircle",
+  "compass",
+  "text",
+  "plane",
+  "sphere",
+  "prism",
+  "pyramid",
+  "volume",
+] as const;
+export type ToolId = (typeof TOOL_IDS)[number];
+
+/** Feilkoden når motoren har krasjet og blitt startet på nytt. */
+export const ENGINE_PANIC = "enginePanic";
+/** Foran navnet på et verktøy brukeren har laget. */
+export const CUSTOM_TOOL_PREFIX = "custom:";
 
 /** Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler. */
 export const POINT_LABEL_PX = 14;

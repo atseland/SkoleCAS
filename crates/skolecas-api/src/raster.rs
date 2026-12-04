@@ -1,10 +1,8 @@
 //! Tegnelisten som piksler. Rasteriseringen skjer i Rust med medfølgende skrifter, så bildene blir
 //! like på alle plattformer. Mål og former deles med [`crate::svg`] i [`crate::shapes`].
 
-use crate::contract::{KNOB_PX, POINT_LABEL_PX};
-use crate::shapes::{self, Marker};
+use crate::shapes::{self, Marker, Outline, Surface};
 use epaint_default_fonts::{HACK_REGULAR, NOTO_EMOJI_REGULAR, UBUNTU_LIGHT};
-use skolecas_geo::PointStyle;
 use tiny_skia::{
     Color, FillRule, LineJoin, Paint, Path, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke,
     StrokeDash, Transform,
@@ -49,20 +47,20 @@ impl Fonts {
 }
 
 /// Omrisset av en bokstav, flyttet til grunnlinjen i `(x, y)`. Skriftens y-akse peker opp.
-struct Outline<'a> {
+struct Glyph<'a> {
     path: &'a mut PathBuilder,
     x: f32,
     y: f32,
     scale: f32,
 }
 
-impl Outline<'_> {
+impl Glyph<'_> {
     fn at(&self, x: f32, y: f32) -> (f32, f32) {
         (self.x + x * self.scale, self.y - y * self.scale)
     }
 }
 
-impl OutlineBuilder for Outline<'_> {
+impl OutlineBuilder for Glyph<'_> {
     fn move_to(&mut self, x: f32, y: f32) {
         let (x, y) = self.at(x, y);
         self.path.move_to(x, y);
@@ -93,6 +91,28 @@ fn finite(v: f64) -> f32 {
     if v.is_finite() { v.clamp(-1e6, 1e6) as f32 } else { 0.0 }
 }
 
+/// En linje gjennom punkter gitt i piksler.
+fn add_path(builder: &mut PathBuilder, points: impl IntoIterator<Item = (f64, f64)>, closed: bool) {
+    let mut empty = true;
+    for (x, y) in points {
+        if empty {
+            builder.move_to(finite(x), finite(y));
+        } else {
+            builder.line_to(finite(x), finite(y));
+        }
+        empty = false;
+    }
+    if closed && !empty {
+        builder.close();
+    }
+}
+
+fn path(points: impl IntoIterator<Item = (f64, f64)>, closed: bool) -> Option<Path> {
+    let mut builder = PathBuilder::new();
+    add_path(&mut builder, points, closed);
+    builder.finish()
+}
+
 struct Canvas<'a> {
     vp: &'a Viewport,
     pixmap: Pixmap,
@@ -101,30 +121,6 @@ struct Canvas<'a> {
 }
 
 impl Canvas<'_> {
-    fn at(&self, p: [f64; 2]) -> (f64, f64) {
-        shapes::pixel(self.vp, p)
-    }
-
-    fn add_path(&self, builder: &mut PathBuilder, points: &[[f64; 2]], closed: bool) {
-        for (i, p) in points.iter().enumerate() {
-            let (x, y) = self.at(*p);
-            if i == 0 {
-                builder.move_to(finite(x), finite(y));
-            } else {
-                builder.line_to(finite(x), finite(y));
-            }
-        }
-        if closed && !points.is_empty() {
-            builder.close();
-        }
-    }
-
-    fn path(&self, points: &[[f64; 2]], closed: bool) -> Option<Path> {
-        let mut builder = PathBuilder::new();
-        self.add_path(&mut builder, points, closed);
-        builder.finish()
-    }
-
     fn fill(&mut self, path: &Path, color: (u8, u8, u8), opacity: f64) {
         self.pixmap.fill_path(path, &paint(color, opacity), FillRule::Winding, self.scale, None);
     }
@@ -134,10 +130,10 @@ impl Canvas<'_> {
     }
 
     /// Fyll og strek etter objektets stil.
-    fn shape(&mut self, path: &Path, style: &Style, filled: bool, opacity_scale: f64) {
+    fn shape(&mut self, path: &Path, style: &Style, filled: bool) {
         let color = rgb(&style.color);
         if filled && style.fill_opacity > 0.0 {
-            self.fill(path, color, f64::from(style.fill_opacity) * opacity_scale);
+            self.fill(path, color, f64::from(style.fill_opacity));
         }
         if style.width > 0.0 {
             let dash = style.dash.as_ref().and_then(|d| {
@@ -161,30 +157,58 @@ impl Canvas<'_> {
     fn circle(&self, x: f64, y: f64, r: f64) -> Option<Path> {
         PathBuilder::from_circle(finite(x), finite(y), finite(r))
     }
+}
 
-    fn text(&mut self, (x, y): (f64, f64), content: &str, size: f64, color: &str) {
-        let mut builder = PathBuilder::new();
-        let mut pen = finite(x);
-        for c in content.chars().map(|c| if matches!(c, '\t' | '\n') { ' ' } else { c }) {
-            let Some((face, glyph)) = self.fonts.glyph(c) else { continue };
-            let scale = finite(size) / f32::from(face.units_per_em());
-            let mut outline = Outline { path: &mut builder, x: pen, y: finite(y), scale };
-            face.outline_glyph(glyph, &mut outline);
-            pen += f32::from(face.glyph_hor_advance(glyph).unwrap_or(0)) * scale;
-        }
-        let Some(path) = builder.finish() else { return };
-        let width = f32::from(shapes::HALO_PX);
-        let halo = Stroke { width, line_join: LineJoin::Round, ..Stroke::default() };
-        self.line(&path, rgb(shapes::PAPER), &halo);
-        self.fill(&path, rgb(color), 1.0);
+impl Surface for Canvas<'_> {
+    fn viewport(&self) -> &Viewport {
+        self.vp
     }
 
-    fn point(&mut self, shape: PointStyle, pos: [f64; 2], style: &Style) {
-        let (x, y) = self.at(pos);
-        let r = f64::from(style.point_size) / 2.0;
-        let color = rgb(&style.color);
+    fn background(&mut self, color: &str) {
+        let (w, h) = (finite(self.vp.width_px), finite(self.vp.height_px));
+        if let Some(rect) = Rect::from_xywh(0.0, 0.0, w, h) {
+            let path = PathBuilder::from_rect(rect);
+            self.fill(&path, rgb(color), 1.0);
+        }
+    }
+
+    fn outline(&mut self, outline: Outline<'_>, style: &Style, _object: Option<u64>) {
+        let vp = self.vp;
+        let pixels =
+            |points: &[[f64; 2]]| points.iter().map(|p| shapes::pixel(vp, *p)).collect::<Vec<_>>();
+        let filled = !matches!(outline, Outline::Line(_));
+        let built = match outline {
+            Outline::Line(points) => path(pixels(points), false),
+            Outline::Area(points) => path(pixels(points), true),
+            Outline::Region(rings) => {
+                let mut builder = PathBuilder::new();
+                for ring in rings {
+                    add_path(&mut builder, pixels(ring), true);
+                }
+                builder.finish()
+            }
+            Outline::Oval { center: (x, y), radii: (rx, ry) } => {
+                let (rx, ry) = (finite(rx), finite(ry));
+                Rect::from_xywh(finite(x) - rx, finite(y) - ry, 2.0 * rx, 2.0 * ry)
+                    .and_then(PathBuilder::from_oval)
+            }
+        };
+        if let Some(p) = built {
+            self.shape(&p, style, filled);
+        }
+    }
+
+    fn mark(
+        &mut self,
+        marker: Marker,
+        (x, y): (f64, f64),
+        r: f64,
+        color: &str,
+        _object: Option<u64>,
+    ) {
+        let color = rgb(color);
         let thin = Stroke { width: f32::from(shapes::MARKER_STROKE_PX), ..Stroke::default() };
-        match shapes::marker(shape, (x, y), r) {
+        match marker {
             Marker::Disc => {
                 if let Some(p) = self.circle(x, y, r) {
                     self.fill(&p, color, 1.0);
@@ -198,138 +222,57 @@ impl Canvas<'_> {
             }
             Marker::Cross(strokes) => {
                 let mut builder = PathBuilder::new();
-                for [(x1, y1), (x2, y2)] in strokes {
-                    builder.move_to(finite(x1), finite(y1));
-                    builder.line_to(finite(x2), finite(y2));
+                for ends in strokes {
+                    add_path(&mut builder, ends, false);
                 }
                 if let Some(p) = builder.finish() {
                     self.line(&p, color, &thin);
                 }
             }
             Marker::Corners(corners) => {
-                let mut builder = PathBuilder::new();
-                for (i, (px, py)) in corners.into_iter().enumerate() {
-                    if i == 0 {
-                        builder.move_to(finite(px), finite(py));
-                    } else {
-                        builder.line_to(finite(px), finite(py));
-                    }
-                }
-                builder.close();
-                if let Some(p) = builder.finish() {
+                if let Some(p) = path(corners, true) {
                     self.fill(&p, color, 1.0);
                 }
             }
         }
     }
 
-    fn point_label(&mut self, pos: [f64; 2], style: &Style, label: Option<&str>) {
-        if let Some(label) = label {
-            let at = shapes::label_at(self.at(pos), f64::from(style.point_size) / 2.0);
-            self.text(at, label, POINT_LABEL_PX, &style.color);
+    fn dot(&mut self, (x, y): (f64, f64), r: f64, color: &str, _object: u64) {
+        if let Some(p) = self.circle(x, y, r) {
+            self.fill(&p, rgb(color), shapes::DOT_OPACITY);
         }
     }
 
-    fn everything(&mut self, color: &str) {
-        let (w, h) = (finite(self.vp.width_px), finite(self.vp.height_px));
-        if let Some(rect) = Rect::from_xywh(0.0, 0.0, w, h) {
-            let path = PathBuilder::from_rect(rect);
-            self.fill(&path, rgb(color), 1.0);
+    fn track(&mut self, ends: [(f64, f64); 2], color: &str, _object: u64) {
+        if let Some(track) = path(ends, false) {
+            let stroke = Stroke {
+                width: f32::from(shapes::TRACK_PX),
+                line_cap: tiny_skia::LineCap::Round,
+                ..Stroke::default()
+            };
+            self.line(&track, rgb(color), &stroke);
         }
     }
 
-    fn item(&mut self, item: &DrawItem) {
-        match item {
-            DrawItem::Background { color } => self.everything(color),
-            DrawItem::Polyline { points, style, .. } => {
-                if let Some(p) = self.path(points, false) {
-                    self.shape(&p, style, false, 1.0);
-                }
-            }
-            DrawItem::Polygon { points, style, .. } => {
-                if let Some(p) = self.path(points, true) {
-                    self.shape(&p, style, true, 1.0);
-                }
-            }
-            DrawItem::Region { rings, style, .. } => {
-                let mut builder = PathBuilder::new();
-                for ring in rings {
-                    self.add_path(&mut builder, ring, true);
-                }
-                if let Some(p) = builder.finish() {
-                    self.shape(&p, style, true, 1.0);
-                }
-            }
-            DrawItem::Circle { center, radius, style, .. } => {
-                let (x, y) = self.at(*center);
-                let (rx, ry) = shapes::radii(self.vp, *radius);
-                let (rx, ry) = (finite(rx), finite(ry));
-                let oval = Rect::from_xywh(finite(x) - rx, finite(y) - ry, 2.0 * rx, 2.0 * ry);
-                if let Some(p) = oval.and_then(PathBuilder::from_oval) {
-                    self.shape(&p, style, true, 1.0);
-                }
-            }
-            DrawItem::Dots { points, style, .. } => {
-                for p in points {
-                    let (x, y) = self.at(*p);
-                    let r = f64::from(style.point_size) * shapes::DOT_RADIUS;
-                    if let Some(p) = self.circle(x, y, r) {
-                        self.fill(&p, rgb(&style.color), shapes::DOT_OPACITY);
-                    }
-                }
-            }
-            DrawItem::Ghost { items, .. } => self.ghost(items),
-            DrawItem::Point { pos, style, label, .. } => {
-                self.point(PointStyle::Dot, *pos, style);
-                self.point_label(*pos, style, label.as_deref());
-            }
-            DrawItem::Marker { pos, shape, style, label, .. } => {
-                self.point(*shape, *pos, style);
-                self.point_label(*pos, style, label.as_deref());
-            }
-            DrawItem::Text { pos, text, style } => {
-                let at = self.at(*pos);
-                self.text(at, text, f64::from(style.point_size), &style.color);
-            }
-            DrawItem::TextBox { pos, plain, style, .. } => {
-                let at = self.at(*pos);
-                self.text(at, plain, f64::from(style.point_size), &style.color);
-            }
-            DrawItem::Slider { pos, value, min, max, text, style, .. } => {
-                let parts = shapes::slider(self.at(*pos), *value, *min, *max);
-                let color = rgb(&style.color);
-                if let Some(track) = self.path_px(&parts.track) {
-                    let stroke = Stroke {
-                        width: f32::from(shapes::TRACK_PX),
-                        line_cap: tiny_skia::LineCap::Round,
-                        ..Stroke::default()
-                    };
-                    self.line(&track, color, &stroke);
-                }
-                let (x, y) = parts.knob;
-                if let Some(knob) = self.circle(x, y, KNOB_PX) {
-                    self.fill(&knob, color, 1.0);
-                }
-                self.text(parts.text, text, POINT_LABEL_PX, &style.color);
-            }
-        }
-    }
-
-    /// En linje mellom punkter gitt i piksler.
-    fn path_px(&self, points: &[(f64, f64)]) -> Option<Path> {
+    fn text(&mut self, (x, y): (f64, f64), content: &str, size: f64, color: &str) {
         let mut builder = PathBuilder::new();
-        for (i, (x, y)) in points.iter().enumerate() {
-            if i == 0 {
-                builder.move_to(finite(*x), finite(*y));
-            } else {
-                builder.line_to(finite(*x), finite(*y));
-            }
+        let mut pen = finite(x);
+        for c in content.chars().map(|c| if matches!(c, '\t' | '\n') { ' ' } else { c }) {
+            let Some((face, glyph)) = self.fonts.glyph(c) else { continue };
+            let scale = finite(size) / f32::from(face.units_per_em());
+            let mut outline = Glyph { path: &mut builder, x: pen, y: finite(y), scale };
+            face.outline_glyph(glyph, &mut outline);
+            pen += f32::from(face.glyph_hor_advance(glyph).unwrap_or(0)) * scale;
         }
-        builder.finish()
+        let Some(path) = builder.finish() else { return };
+        let width = f32::from(shapes::HALO_PX);
+        let halo = Stroke { width, line_join: LineJoin::Round, ..Stroke::default() };
+        self.line(&path, rgb(shapes::PAPER), &halo);
+        self.fill(&path, rgb(color), 1.0);
     }
 
     /// Spor tegnes for seg og legges over med lav dekkevne, så overlapp ikke blir mørkere.
-    fn ghost(&mut self, items: &[DrawItem]) {
+    fn ghost(&mut self, items: &[DrawItem], _object: u64) {
         let Some(layer) = Pixmap::new(self.pixmap.width(), self.pixmap.height()) else { return };
         let below = std::mem::replace(&mut self.pixmap, layer);
         for item in items {

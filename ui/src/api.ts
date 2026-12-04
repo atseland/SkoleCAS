@@ -19,7 +19,6 @@ import type {
   CasResult,
   Substitution,
   CalcAnswer,
-  CalcResult,
   Suggestion,
   SuggestionResult,
   ToolClick,
@@ -31,6 +30,12 @@ import type {
   Snapshot,
   ViewId,
   AppNotice,
+  Done,
+  NumberFields,
+  SweepPhase,
+  GraphicsFrame,
+  CalcEntry,
+  CalcRun,
 } from "./generated/dto";
 export type {
   Viewport,
@@ -51,7 +56,6 @@ export type {
   CasResult,
   Substitution,
   CalcAnswer,
-  CalcResult,
   Suggestion,
   SuggestionResult,
   ToolClick,
@@ -63,6 +67,12 @@ export type {
   Snapshot,
   ViewId,
   AppNotice,
+  Done,
+  NumberFields,
+  SweepPhase,
+  GraphicsFrame,
+  CalcEntry,
+  CalcRun,
 };
 
 export type Vec2 = [number, number];
@@ -70,15 +80,10 @@ export type Vec2 = [number, number];
 /** `start` og `end` er posisjoner i strengen (UTF-16). */
 export type Failure = Extract<InputResult, { status: "error" }>;
 
-export interface Done {
-  /** `false` når brukeren avbrøt filvelgeren. */
-  done: boolean;
-}
-
 export const api = {
   // Verdiene i tallfelt, lest av motoren.
   numberFields: (texts: string[]) =>
-    call<{ values?: number[]; error: EngineError | null }>("number_fields", { texts }),
+    call<NumberFields>("number_fields", { texts }),
   evalInput: (text: string) => call<InputResult>("eval_input", { text }),
   /** Endre definisjon, utseende eller innstillinger, som ett angresteg. */
   updateObjects: (ids: number[], patch: ObjectPatch) =>
@@ -89,6 +94,12 @@ export const api = {
   duplicateObject: (id: number) => call<InputResult>("duplicate_object", { id }),
   setSlider: (id: number, value: number, gesture: number | null) =>
     call<boolean>("set_slider", { id, value, gesture }),
+  /** Dra knotten til `offsetPx` fra venstre ende av sporet. */
+  dragSlider: (id: number, offsetPx: number, gesture: number) =>
+    call<boolean>("drag_slider", { id, offsetPx, gesture }),
+  /** `frames` er sekundene hvert bilde siden forrige kall varte, `from` svaret på det kallet. */
+  sweepSlider: (id: number, from: SweepPhase | null, frames: number[], gesture: number) =>
+    call<SweepPhase | null>("sweep_slider", { id, from, frames, gesture }),
   movePoint: (id: number, x: number, y: number, unitsPerPx: number, gesture: number | null) =>
     call<boolean>("move_point", { id, x, y, unitsPerPx, gesture }),
   dragObject: (id: number, dx: number, dy: number, gesture: number) =>
@@ -98,7 +109,8 @@ export const api = {
   pick: (x: number, y: number, unitsPerPx: number) =>
     call<Pick | null>("pick", { x, y, unitsPerPx }),
   objects: () => call<ObjectDto[]>("objects"),
-  drawList: (view: ViewId, viewport: Viewport) => call<DrawList>("draw_list", { view, viewport }),
+  drawList: (view: ViewId, viewport: Viewport) =>
+    call<GraphicsFrame>("draw_list", { view, viewport }),
   suggestions: (id: number) => call<Suggestion[]>("suggestions", { id }),
   applySuggestion: (id: number, key: string) =>
     call<SuggestionResult>("apply_suggestion", { id, key }),
@@ -116,7 +128,11 @@ export const api = {
   casSubstitution: (row: number, text: string, variable: string, value: string) =>
     call<Substitution | null>("cas_substitution", { row, text, variable, value }),
   casShow: (row: number, shown: boolean) => call<CasResult>("cas_show", { row, shown }),
-  calculate: (text: string, answers: string[]) => call<CalcResult>("calculate", { text, answers }),
+  /** Regn ut med de tidligere svarene som `ans`; motoren husker utregningen. */
+  calcRun: (text: string) => call<CalcRun>("calc_run", { text }),
+  calcHistory: () => call<CalcEntry[]>("calc_history"),
+  calcClear: () => call<boolean>("calc_clear"),
+  calcRestore: () => call<CalcEntry[]>("calc_restore"),
   documentState: () => call<DocumentState>("document_state"),
   /** Alt som vises etter en endring; lister merket i `known` utelates når de er uendret. */
   snapshot: (known: Known) => call<Snapshot>("ui_snapshot", { known }),

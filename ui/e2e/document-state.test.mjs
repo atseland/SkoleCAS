@@ -252,10 +252,27 @@ describe("Dokumenttilstand, angring og flyt", () => {
   });
 
   it("kan angre at kalkulatorhistorikken tømmes", async () => {
+    const sent = [];
+    const record = (request) => {
+      const command = request.url().endsWith("/rpc") && request.postDataJSON().command;
+      if (command && command.startsWith("calc")) sent.push(command);
+    };
+    t.page.on("request", record);
     await t.app("Kalkulator");
     await enter(calcField(), "1 + 1");
     const entries = t.page.locator(".calc-row");
     await t.until(async () => (await entries.count()) === 1, "svaret");
+    // Historikken hentes én gang, og hver utregning er ett kall.
+    await t.app("Graf");
+    await t.app("Kalkulator");
+    await t.idle();
+    assert.deepEqual(sent, ["calc_history", "calc_run"]);
+    t.page.off("request", record);
+    // Motoren husker den, så den står der også når vinduet lastes på nytt.
+    await t.page.reload();
+    await t.idle();
+    await t.app("Kalkulator");
+    await t.until(async () => (await entries.count()) === 1, "historikken etter omlasting");
     await t.press(t.page.getByRole("button", { name: "Tøm historikken" }));
     assert.equal(await entries.count(), 0);
     await t.press(toastUndo());
@@ -382,7 +399,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   for (const [app, command, field] of [
     ["Graf", "eval_input", input],
-    ["Kalkulator", "calculate", calcField],
+    ["Kalkulator", "calc_run", calcField],
   ]) {
     it(`beholder det som skrives mens svaret ventes (${app})`, async () => {
       await t.app(app);

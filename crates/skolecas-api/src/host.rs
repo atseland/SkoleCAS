@@ -9,7 +9,7 @@ use skolecas_doc::{Document, FILE_EXTENSION, Language, RecentFiles};
 use crate::appdata::AppData;
 use crate::backup::Backup;
 use crate::exam::Exam;
-use crate::{AppSettings, ErrorDto, RecentDto, Session, deep};
+use crate::{AppSettings, RecentDto, Session, deep};
 
 const RECENT_FILE: &str = "recent.json";
 
@@ -28,7 +28,9 @@ pub struct Host {
     /// Appens verktøybibliotek.
     pub(crate) library: crate::custom_tools::Shelf,
     /// Eksporten som pågår.
-    pub(crate) animation: Option<crate::animate::Animation>,
+    pub(crate) animation: crate::animate::Exporter,
+    /// De tidligere utregningene i kalkulatoren.
+    pub(crate) history: crate::calculator::History,
     /// Datamappens uleselige filer og meldingene til brukeren.
     pub(crate) files: AppData,
     /// Innholdsnummeret til et dokument som ikke lot seg skrive ut etter en panic.
@@ -65,7 +67,8 @@ impl Host {
             exam,
             perspectives,
             library,
-            animation: None,
+            animation: Default::default(),
+            history: Default::default(),
             files,
             suspect: None,
         };
@@ -152,7 +155,7 @@ impl Host {
 
     /// Jobber som hører til det forrige dokumentet, forkastes.
     fn document_replaced(&mut self) {
-        self.animation = None;
+        self.animation.clear();
         self.suspect = None;
     }
 
@@ -164,23 +167,6 @@ impl Host {
     /// Avvis arbeid som ble bestilt for et dokument som siden er byttet ut.
     pub(crate) fn same_document(&self, document: u64) -> Result<(), Message> {
         if self.document() == document { Ok(()) } else { Err(DOCUMENT_REPLACED) }
-    }
-
-    /// Les CSV-tekst inn i dokumentet `document`. Svaret har med det brukeren bør få vite om
-    /// innholdet som ble lest inn.
-    pub(crate) fn import_csv(
-        &mut self,
-        at: &str,
-        text: &str,
-        document: u64,
-    ) -> Result<Option<ErrorDto>, Message> {
-        self.require_reading()?;
-        self.same_document(document)?;
-        deep::run(&mut self.session, |session| match session.sheet_import_csv(at, text) {
-            Ok(()) => Ok(None),
-            Err(notice) if notice.code == "decimalCommaCells" => Ok(Some(notice)),
-            Err(error) => Err(error.into()),
-        })?
     }
 
     fn remember(&mut self, path: &Path) {

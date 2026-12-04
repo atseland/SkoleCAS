@@ -12,10 +12,8 @@ import { documentEpoch } from "../documentScope";
 import { flowApi } from "../flow";
 import { errorText, t } from "../i18n";
 import {
-  bounds,
   cellName,
   edit,
-  parseSelection,
   rangeName,
   selection,
   setSelection,
@@ -72,27 +70,28 @@ export default function SheetPanel() {
     const b = view.area();
     const born = documentEpoch();
     await settled();
-    const request = await suggested(range, b.right - b.left + 1);
+    const request = await suggested(range, b);
     if (born === documentEpoch()) setStatsRequest(request);
   }
 
   // To tallkolonner er x og y, ikke ett datasett.
-  async function suggested(range: string, width: number): Promise<StatsRequest> {
+  async function suggested(range: string, area: StatsRequest["area"]): Promise<StatsRequest> {
     const mode = "one" as const;
-    if (width < 2) return { range, mode };
+    const width = area.right - area.left + 1;
+    if (width < 2) return { range, area, mode };
     try {
       const numeric = await flowApi.statsColumns(range);
-      if (width === 2 && numeric.length === 2) return { range, mode: "two" };
+      if (width === 2 && numeric.length === 2) return { range, area, mode: "two" };
       if (numeric.length === 1) {
-        const { top, bottom } = bounds(parseSelection(range)!);
+        const { top, bottom } = area;
         const col = numeric[0];
         const part = rangeName({ active: { col, row: top }, end: { col, row: bottom } });
-        return { range, mode, part };
+        return { range, area, mode, part };
       }
     } catch (reason) {
       fail(reason);
     }
-    return { range, mode };
+    return { range, area, mode };
   }
 
   async function fileCommand(command: "import" | "export") {
@@ -155,16 +154,18 @@ export default function SheetPanel() {
 
   // Navneboksen.
 
-  function goTo(event: KeyboardEvent) {
+  async function goTo(event: KeyboardEvent) {
     if (event.key === "Escape") {
       setAddress(undefined);
       return cell.focus();
     }
     if (event.key !== "Enter") return;
     event.preventDefault();
-    const next = parseSelection(address() ?? "");
+    const typed = address() ?? "";
     setAddress(undefined);
-    if (!next) return;
+    const born = documentEpoch();
+    const next = await sheetApi.address(typed).catch((reason) => (fail(reason), null));
+    if (!next || born !== documentEpoch()) return;
     setSelection(next);
     view.reveal(next.active);
     cell.focus();

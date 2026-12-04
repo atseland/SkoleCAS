@@ -25,8 +25,7 @@ use crate::object::type_of;
 use crate::rpc::{FileChooser, lock};
 use crate::{Host, InputResult, ObjectKind, Session};
 
-/// Verktøynavn i klikk: `custom:Navn`.
-pub(crate) const PREFIX: &str = "custom:";
+pub(crate) use crate::contract::CUSTOM_TOOL_PREFIX as PREFIX;
 const COMMANDS: &str = "customtool_";
 const LIBRARY_FILE: &str = "tools.json";
 const MAX_TOOLS: usize = 100;
@@ -533,6 +532,16 @@ impl Host {
     }
 }
 
+/// Svaret på en import av verktøy; `added` og `skipped` mangler når brukeren avbrøt.
+#[derive(Debug, Clone, Serialize)]
+pub struct ToolImport {
+    pub done: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub added: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skipped: Option<usize>,
+}
+
 #[derive(Debug, Default)]
 struct Imported {
     added: Vec<String>,
@@ -680,7 +689,7 @@ pub(crate) fn import_file(
         host.same_document(document)?;
         host.import_tools(a.scope, &bytes)?
     };
-    Ok(json!({ "done": true, "added": imported.added, "skipped": imported.skipped }))
+    reply(ToolImport { done: true, added: Some(imported.added), skipped: Some(imported.skipped) })
 }
 
 #[cfg(test)]

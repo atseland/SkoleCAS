@@ -6,7 +6,7 @@
 
 mod a11y;
 mod calculator;
-mod clipboard;
+pub use calculator::{CalcEntry, CalcRun};
 mod flow;
 pub use flow::DeleteReport;
 pub use skolecas_doc::Language;
@@ -69,28 +69,33 @@ mod solve_note;
 mod space;
 mod stats;
 mod table;
+mod toolbox;
 mod vector_form;
 mod wire;
 
 pub use a11y::{A11yObject, A11yView};
-pub use appdata::AppNotice;
-pub use conic::ConicDto;
+pub use appdata::{AppNotice, NoticeKind};
+pub use conic::{ConicDto, ConicSubtype};
 pub use dto::{CalcDto, CalcResult, CalcTranslation};
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
-    Extremum, InputResult, ObjectDto, ObjectKind, PickDto, RecentDto, ResultLine, ResultSign,
-    SliderDto, Style, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, ValueDto,
-    Viewport,
+    Extremum, GraphicsFrame, InputResult, ObjectDto, ObjectKind, PickDto, RecentDto, ResultLine,
+    ResultSign, SliderDto, Style, SuggestionDto, SuggestionResult, ToolClick, ToolResult,
+    ToolStatus, ValueDto, Viewport,
 };
 pub use exam::{ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary, exam_clock};
 pub use exam_policy::ExamRules;
 pub use export::ImageRequest;
 pub use host::Host;
 pub use props::{ObjectPatch, PropsDto};
-pub use session::Session;
+pub use session::{Session, SweepPhase};
 pub use settings::{AppSettings, DocSettings, LayoutState, PanelSize, ViewState, ViewUpdate};
-pub use sheet::{CellDto, SheetReply, SheetView};
+pub use sheet::{CellDto, CellKind, SheetReply, SheetView};
 pub use snapshot::{Known, Snapshot};
 pub use space::{SceneQuality, SpaceToolClick};
 pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
 pub use table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
+pub use toolbox::{ValueKind, ValueQuestion};
+
+#[cfg(test)]
+mod drawing_tests;

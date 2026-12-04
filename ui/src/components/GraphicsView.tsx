@@ -1,32 +1,19 @@
 import { toolHint } from "../customTools";
 import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { patterned, type A11yObject } from "../a11y";
-import { api, type DrawItem, type DrawList, type Vec2, type ViewId } from "../api";
-import { flowApi } from "../flow";
+import { api, type Vec2, type ViewId } from "../api";
+import { fitCanvas } from "../canvas";
+import { listenZoom, localPoint } from "../canvasGestures";
+import { cameraMotion } from "../graphics/camera";
+import { drawListOf, rubberBand } from "../graphics/content";
+import { pointsOf, type PointItem } from "../graphics/hit";
+import { graphicsKeys, ZOOM_STEP } from "../graphics/keys";
+import { graphicsPointers } from "../graphics/pointer";
 import { t } from "../i18n";
 import { app, tool } from "../layout";
 import { docSettings, ratioOf } from "../prefs";
-import { prefsApi } from "../prefsApi";
-import {
-  render,
-  SLIDER_PX,
-  sliderGeometry,
-  toScreen,
-  toWorld,
-  type Camera,
-  type Size,
-} from "../render";
-import { openProperties } from "../selection";
-import {
-  change,
-  fail,
-  dragSender,
-  newGesture,
-  objects,
-  pauseAll,
-  release,
-  revision,
-} from "../state";
+import { render, type Camera, type Size } from "../render";
+import { change, newGesture, objects } from "../state";
 import { colors } from "../theme";
 import { click, picked, pickObject } from "../tools";
 import {
@@ -42,39 +29,10 @@ import {
 } from "../viewstate";
 import A11yNavigator from "./A11yNavigator";
 import GraphicsTexts from "./GraphicsTexts";
+import HistoryCorner from "./HistoryCorner";
 import ToolGuide from "./ToolGuide";
 import TraceControls from "./TraceControls";
-import { coalescing } from "../queue";
-import { fitCanvas } from "../canvas";
-import { listenZoom } from "../canvasGestures";
-import HistoryCorner from "./HistoryCorner";
 import ViewCorner from "./ViewCorner";
-import { createWording } from "../wording";
-
-const MIN_SCALE = 1e-9;
-const MAX_SCALE = 1e9;
-const ZOOM_STEP = 1.4;
-/** Hvor nær pekeren må være et punkt, i piksler. */
-const HIT_RADIUS = 14;
-/** Beveger pekeren seg lenger enn dette med et verktøy valgt, er det panorering og ikke klikk. */
-const CLICK_SLOP = 5;
-const NOTHING: DrawList = { items: [] };
-
-type PointItem = Extract<DrawItem, { type: "point" | "marker" }>;
-type SliderItem = Extract<DrawItem, { type: "slider" }>;
-type TextItem = Extract<DrawItem, { type: "textBox" }>;
-type Drag =
-  | { type: "pan"; x: number; y: number }
-  | { type: "point"; id: number; gesture: number; offset: Vec2 }
-  | { type: "object"; id: number; gesture: number; start: Vec2 }
-  /** Verktøyklikk som avgjøres når pekeren slippes. */
-  | { type: "click"; x: number; y: number }
-  /** Venter på å få vite hva som ligger under pekeren. */
-  | { type: "pick"; x: number; y: number }
-  /** Knotten på en glider i grafikkfeltet. */
-  | { type: "value"; item: SliderItem; gesture: number }
-  /** Hele gliderfeltet flyttes; `offset` er fra pekeren til venstre ende av sporet. */
-  | { type: "widget"; id: number; gesture: number; offset: Vec2 };
 
 export default function GraphicsView(props: { view: ViewId }) {
   let canvas!: HTMLCanvasElement;
@@ -98,93 +56,35 @@ export default function GraphicsView(props: { view: ViewId }) {
     setFitRequests(({ [props.view]: _, ...rest }) => rest);
     waiting(s);
   });
-  const [list, setList] = createSignal<DrawList>({ items: [] });
-  const [failure, setFailure] = createWording();
+  const { list, failure } = drawListOf(props.view, camera, size);
+  const sketch = rubberBand(camera, size);
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
   const [selected, setSelected] = createSignal<number | null>(null);
   // Oppsummeringen av visningen, laget i Rust.
   const [summary, setSummary] = createSignal("");
   let enterList: (() => void) | undefined;
-  const [preview, setPreview] = createSignal<DrawList>(NOTHING);
-  const pointers = new Map<number, Vec2>();
-  let drag: Drag | undefined;
-  let requested = 0;
-  let shown = 0;
-
-  const move = dragSender((id: number, x: number, y: number, units: number, gesture: number) =>
-    api.movePoint(id, x, y, units, gesture),
-  );
-  const moveObject = dragSender((id: number, dx: number, dy: number, gesture: number) =>
-    api.dragObject(id, dx, dy, gesture),
-  );
-
-  const viewport = viewportOf;
-  const moveWidget = dragSender((id: number, x: number, y: number, gesture: number) =>
-    prefsApi.moveSlider(id, x, y, gesture),
-  );
-  const slide = dragSender((id: number, value: number, gesture: number) =>
-    api.setSlider(id, value, gesture),
-  );
-
-  // Gummistrikken: bare det nyeste pekerstedet spørres om.
-  const sketchAt = coalescing(async ([x, y]: Vec2) => {
-    const active = tool();
-    try {
-      const next = await api.toolPreview(active, viewport(camera(), size()), x, y);
-      if (active === tool() && cursor()) setPreview(next);
-    } catch (reason) {
-      fail(reason);
-    }
-  });
-  /** Uten et sted spørres det ikke mer. */
-  const rubberBand = (at: Vec2 | undefined) => (at ? void sketchAt(at) : sketchAt.drop());
-  // Skissen gjelder ikke lenger når verktøyet eller innholdet endres.
-  createEffect(() => {
-    tool();
-    revision();
-    setPreview(NOTHING);
-  });
-
-  // Ny tegneliste når utsnittet eller innholdet endres. Eldre svar enn det viste forkastes.
-  createEffect(() => {
-    const cam = camera();
-    const s = size();
-    revision();
-    if (s.width < 1 || s.height < 1) return;
-    const next = viewport(cam, s);
-    const sequence = ++requested;
-    api
-      .drawList(props.view, next)
-      .then((next) => {
-        if (sequence < shown) return;
-        shown = sequence;
-        setList(next);
-        setFailure();
-      })
-      .catch((reason) => setFailure(() => t("engine.failed", { reason: String(reason) })));
-  });
 
   // Tegner straks med gjeldende kamera, også mens neste tegneliste er underveis.
   createEffect(() => {
     const s = size();
     const cam = camera();
     const current = list();
-    const sketch = preview();
+    const preview = sketch.preview();
     docSettings();
     const highlight = new Set(picked());
     for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
     colors();
     const { ctx, ratio } = fitCanvas(canvas, s.width, s.height, true);
     if (!ctx) return;
-    render(ctx, [patterned(current), sketch], cam, s, ratio, highlight);
+    render(ctx, [patterned(current), preview], cam, s, ratio, highlight);
   });
 
-  const visible = () => (size().width >= 1 ? viewport(camera(), size()) : undefined);
+  const visible = () => (size().width >= 1 ? viewportOf(camera(), size()) : undefined);
 
-  /** Et klikk i punktet `(x, y)` skrevet inn med tastaturet. */
+  /** Et klikk i punktet `(x, y)`, med pekeren eller skrevet inn med tastaturet. */
   function toolAt(x: number, y: number, object: number | null = null) {
-    const { xmin, xmax } = viewport(camera(), size());
+    const { xmin, xmax } = viewportOf(camera(), size());
     click({
       app: app(),
       tool: tool(),
@@ -197,6 +97,13 @@ export default function GraphicsView(props: { view: ViewId }) {
     });
   }
 
+  /** Gi verktøyet et objekt valgt utenom pekeren; `false` før visningen har en størrelse. */
+  function toolOn(object: number) {
+    const vp = visible();
+    if (!vp) return false;
+    pickObject(object, vp);
+  }
+
   async function moveBy(object: A11yObject, [dx, dy]: [number, number, number], unit: number) {
     const at = object.position;
     await change(
@@ -206,259 +113,41 @@ export default function GraphicsView(props: { view: ViewId }) {
     );
   }
 
-  const position = (event: { clientX: number; clientY: number }): Vec2 => {
-    const box = canvas.getBoundingClientRect();
-    return [event.clientX - box.left, event.clientY - box.top];
-  };
+  const { zoom, pan } = cameraMotion(camera, setCamera, size);
+  const home = () => setCamera(HOME);
 
-  const points = () =>
-    list().items.filter((i): i is PointItem => i.type === "point" || i.type === "marker");
+  const pointers = graphicsPointers({
+    canvas: () => canvas,
+    camera,
+    size,
+    list,
+    pan,
+    zoom,
+    select: setSelected,
+    hover: setHover,
+    point: (world) => {
+      setCursor(world);
+      if (tool() !== "move") sketch.follow(world);
+    },
+    useTool: toolAt,
+  });
 
-  /** Verdien knotten får når pekeren er i `at`; motoren runder til steget. */
-  function slideTo(item: SliderItem, at: Vec2, gesture: number) {
-    const { x } = sliderGeometry(item, camera(), size());
-    const share = Math.min(1, Math.max(0, (at[0] - x) / SLIDER_PX));
-    void slide(item.object, item.min + share * (item.max - item.min), gesture);
-  }
-
-  /** Grip en glider eller tekst under pekeren. */
-  function grabWidget(at: Vec2, world: Vec2): boolean {
-    for (const item of list().items) {
-      if (item.type === "slider") {
-        const { x, y, knob } = sliderGeometry(item, camera(), size());
-        const within = at[0] >= x - HIT_RADIUS && at[0] <= x + SLIDER_PX + HIT_RADIUS;
-        const onTrack = within && Math.abs(at[1] - y) <= 9;
-        if (onTrack || Math.hypot(at[0] - knob, at[1] - y) <= HIT_RADIUS) {
-          pauseAll();
-          const gesture = newGesture();
-          drag = { type: "value", item, gesture };
-          slideTo(item, at, gesture);
-          return true;
-        }
-        // Teksten over sporet er håndtaket som flytter hele feltet.
-        if (within && !item.fixed && at[1] < y && at[1] > y - 30) {
-          drag = {
-            type: "widget",
-            id: item.object,
-            gesture: newGesture(),
-            offset: [item.pos[0] - world[0], item.pos[1] - world[1]],
-          };
-          return true;
-        }
-      } else if (item.type === "textBox" && item.draggable && overText(item, at)) {
-        drag = { type: "object", id: item.object, gesture: newGesture(), start: world };
-        setSelected(item.object);
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function overText(item: TextItem, at: Vec2): boolean {
-    const [x, y] = toScreen(camera(), size(), item.pos);
-    const height = item.style.pointSize;
-    const width = Math.max(24, item.plain.length * height * 0.55);
-    return at[0] >= x && at[0] <= x + width && at[1] >= y - height && at[1] <= y + 5;
-  }
-
-  /** Høyreklikk på et objekt viser egenskapene. */
-  async function contextMenu(event: MouseEvent) {
-    event.preventDefault();
-    const at = position(event);
-    const text = list().items.find(
-      (i): i is TextItem => i.type === "textBox" && overText(i, at),
-    );
-    const slider = list().items.find((i): i is SliderItem => {
-      if (i.type !== "slider") return false;
-      const { x, y } = sliderGeometry(i, camera(), size());
-      return at[0] >= x - 8 && at[0] <= x + SLIDER_PX + 8 && Math.abs(at[1] - y) <= 24;
-    });
-    let id = pointAt(at)?.object ?? text?.object ?? slider?.object;
-    if (id == null) {
-      const [x, y] = toWorld(camera(), size(), at);
-      try {
-        id = (await api.pick(x, y, 1 / camera().scale))?.id;
-      } catch (reason) {
-        fail(reason);
-      }
-    }
-    if (id != null) openProperties(id);
-  }
-
-  function pointAt([x, y]: Vec2): PointItem | undefined {
-    const distance = (p: PointItem) => {
-      const [px, py] = toScreen(camera(), size(), p.pos);
-      return Math.hypot(px - x, py - y);
-    };
-    return points()
-      .filter((p) => distance(p) <= HIT_RADIUS)
-      .sort((a, b) => distance(a) - distance(b))[0];
-  }
-
-  /** Zoom slik at punktet `at` (skjermkoordinater) blir liggende. */
-  function zoom(factor: number, at: Vec2 = [size().width / 2, size().height / 2]) {
-    const cam = camera();
-    const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, cam.scale * factor));
-    const [wx, wy] = toWorld(cam, size(), at);
-    const keep = cam.scale / scale;
-    setCamera({ scale, cx: wx + (cam.cx - wx) * keep, cy: wy + (cam.cy - wy) * keep });
-  }
-
-  function pan(dx: number, dy: number) {
-    const cam = camera();
-    setCamera({ ...cam, cx: cam.cx - dx / cam.scale, cy: cam.cy + dy / (cam.scale * (cam.ratio ?? 1)) });
-  }
-
-  function pointerDown(event: PointerEvent) {
-    if (event.button !== 0) return;
-    canvas.setPointerCapture(event.pointerId);
-    const at = position(event);
-    pointers.set(event.pointerId, at);
-    if (pointers.size > 1) {
-      letGo();
-      drag = undefined;
-      return;
-    }
-    if (tool() !== "move") {
-      drag = { type: "click", x: at[0], y: at[1] };
-      return;
-    }
-    const world = toWorld(camera(), size(), at);
-    if (grabWidget(at, world)) return;
-    const hit = pointAt(at);
-    if (hit?.draggable && hit.object !== null) {
-      pauseAll();
-      setSelected(hit.object);
-      drag = {
-        type: "point",
-        id: hit.object,
-        gesture: newGesture(),
-        offset: [hit.pos[0] - world[0], hit.pos[1] - world[1]],
-      };
-      return;
-    }
-    // Linjer, sirkler og mangekanter finnes av motoren.
-    const pending: Drag = { type: "pick", x: at[0], y: at[1] };
-    drag = pending;
-    api
-      .pick(world[0], world[1], 1 / camera().scale)
-      .then((found) => {
-        setSelected(found?.id ?? null);
-        if (drag !== pending) return;
-        if (found?.draggable && !found.point) {
-          pauseAll();
-          drag = { type: "object", id: found.id, gesture: newGesture(), start: world };
-        } else drag = { type: "pan", x: at[0], y: at[1] };
-      })
-      .catch(fail);
-  }
-
-  function pointerMove(event: PointerEvent) {
-    const at = position(event);
-    const world = toWorld(camera(), size(), at);
-    setCursor(world);
-    const previous = pointers.get(event.pointerId);
-    if (tool() !== "move") rubberBand(world);
-    if (!previous) {
-      setHover(pointAt(at));
-      return;
-    }
-    if (pointers.size === 2) {
-      const other = [...pointers].find(([id]) => id !== event.pointerId)![1];
-      const before = Math.hypot(previous[0] - other[0], previous[1] - other[1]);
-      const after = Math.hypot(at[0] - other[0], at[1] - other[1]);
-      pan((at[0] - previous[0]) / 2, (at[1] - previous[1]) / 2);
-      if (before > 0 && after > 0) zoom(after / before, [(at[0] + other[0]) / 2, (at[1] + other[1]) / 2]);
-    } else if (drag?.type === "click") {
-      if (Math.hypot(at[0] - drag.x, at[1] - drag.y) > CLICK_SLOP) {
-        pan(at[0] - drag.x, at[1] - drag.y);
-        drag = { type: "pan", x: at[0], y: at[1] };
-      }
-    } else if (drag?.type === "pan") {
-      pan(at[0] - drag.x, at[1] - drag.y);
-      drag = { type: "pan", x: at[0], y: at[1] };
-    } else if (drag?.type === "point") {
-      void move(drag.id, world[0] + drag.offset[0], world[1] + drag.offset[1], 1 / camera().scale, drag.gesture);
-    } else if (drag?.type === "object") {
-      void moveObject(drag.id, world[0] - drag.start[0], world[1] - drag.start[1], drag.gesture);
-    } else if (drag?.type === "value") {
-      slideTo(drag.item, at, drag.gesture);
-    } else if (drag?.type === "widget") {
-      void moveWidget(drag.id, world[0] + drag.offset[0], world[1] + drag.offset[1], drag.gesture);
-    }
-    pointers.set(event.pointerId, at);
-  }
-
-  function pointerUp(event: PointerEvent) {
-    if (drag?.type === "click" && pointers.has(event.pointerId)) {
-      const [x, y] = toWorld(camera(), size(), [drag.x, drag.y]);
-      toolAt(x, y, pointAt([drag.x, drag.y])?.object ?? null);
-    }
-    pointerEnd(event);
-  }
-
-  function pointerEnd(event: PointerEvent) {
-    pointers.delete(event.pointerId);
-    letGo();
-    drag = undefined;
-  }
-
-  /** Bevegelsen som pågår, er sluppet. */
-  function letGo() {
-    if (drag?.type === "point") void release(move, drag.gesture);
-    else if (drag?.type === "object") void release(moveObject, drag.gesture);
-    else if (drag?.type === "value") void release(slide, drag.gesture);
-    else if (drag?.type === "widget") void release(moveWidget, drag.gesture);
-  }
-
-  function keys(event: KeyboardEvent) {
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    // Menytasten viser egenskapene til det valgte objektet, som høyreklikk.
-    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
-      const chosen = selected();
-      if (chosen !== null) openProperties(chosen);
-      event.preventDefault();
-      return;
-    }
-    const arrows: Record<string, Vec2> = {
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, -1],
-      ArrowDown: [0, 1],
-    };
-    const arrow = arrows[event.key];
-    if (arrow && event.shiftKey) {
-      const point = points().find((p) => p.object === selected() && p.draggable);
-      if (point) {
-        // Rust flytter fra der punktet er; tegningen her kan henge etter.
-        const units = 1 / camera().scale;
-        const step = 10 * units;
-        void change(flowApi.nudgePoint(point.object!, [arrow[0] * step, -arrow[1] * step, 0], units));
-      }
-    } else if (arrow) {
-      pan(-arrow[0] * 40, -arrow[1] * 40);
-    } else if (event.key === "+" || event.key === "=") zoom(ZOOM_STEP);
-    else if (event.key === "-") zoom(1 / ZOOM_STEP);
-    else if (event.key === "Home" || event.key === "0") setCamera(HOME);
-    else if (event.key.toLowerCase() === "n") {
-      const ids = points().map((p) => p.object);
-      if (ids.length) setSelected(ids[(ids.indexOf(selected()) + 1) % ids.length]);
-    } else if (event.key === "Enter") {
-      // Enter går til objektlisten, eller gir verktøyet det valgte objektet.
-      const chosen = selected();
-      const vp = visible();
-      if (tool() !== "move" && chosen !== null && vp) pickObject(chosen, vp);
-      else enterList?.();
-    } else if (event.key === "Escape" && tool() === "move") {
-      setSelected(null);
-    } else return;
-    event.preventDefault();
-  }
+  const keys = graphicsKeys({
+    camera,
+    points: () => pointsOf(list()),
+    pan,
+    zoom,
+    home,
+    selected,
+    select: setSelected,
+    useTool: toolOn,
+    enterList: () => enterList?.(),
+  });
 
   const coordinates = () => {
     const at = cursor();
     if (!at) return undefined;
-    const decimals = Math.min(12, Math.max(0, Math.ceil(Math.log10(camera().scale))));
+    const decimals = list().pointerDecimals;
     return `(${at[0].toFixed(decimals)}, ${at[1].toFixed(decimals)})`;
   };
 
@@ -471,7 +160,7 @@ export default function GraphicsView(props: { view: ViewId }) {
       if (width >= 1 && height >= 1) sizes[props.view][1]({ width, height });
     });
     observer.observe(canvas.parentElement!);
-    const unzoom = listenZoom(canvas, (factor, at) => zoom(factor, position(at)));
+    const unzoom = listenZoom(canvas, (factor, at) => zoom(factor, localPoint(canvas, at)));
     onCleanup(() => {
       observer.disconnect();
       unzoom();
@@ -491,19 +180,18 @@ export default function GraphicsView(props: { view: ViewId }) {
           style={{
             cursor: hover()?.draggable ? "move" : tool() === "move" ? "grab" : "crosshair",
           }}
-          onPointerDown={pointerDown}
-          onPointerMove={pointerMove}
-          onPointerUp={pointerUp}
-          onPointerCancel={pointerEnd}
-          onLostPointerCapture={pointerEnd}
+          onPointerDown={pointers.down}
+          onPointerMove={pointers.move}
+          onPointerUp={pointers.up}
+          onPointerCancel={pointers.end}
+          onLostPointerCapture={pointers.end}
           onPointerLeave={() => {
             setCursor(undefined);
             setHover(undefined);
-            rubberBand(undefined);
-            setPreview(NOTHING);
+            sketch.leave();
           }}
           onKeyDown={keys}
-          onContextMenu={(event) => void contextMenu(event)}
+          onContextMenu={(event) => void pointers.contextMenu(event)}
         />
         <GraphicsTexts list={list()} camera={camera()} size={size()} />
         <p id={`${props.view}-description`} class="visually-hidden">
@@ -515,10 +203,7 @@ export default function GraphicsView(props: { view: ViewId }) {
           viewport={visible}
           selected={selected}
           onSelect={setSelected}
-          onPick={(id) => {
-            const vp = visible();
-            if (vp) pickObject(id, vp);
-          }}
+          onPick={toolOn}
           onPoint={(x, y) => toolAt(x, y)}
           onMove={moveBy}
           onSummary={setSummary}
@@ -526,7 +211,7 @@ export default function GraphicsView(props: { view: ViewId }) {
         />
         <HistoryCorner />
         <ViewCorner
-          onHome={() => setCamera(HOME)}
+          onHome={home}
           onZoomIn={() => zoom(ZOOM_STEP)}
           onZoomOut={() => zoom(1 / ZOOM_STEP)}
         />

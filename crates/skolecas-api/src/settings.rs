@@ -137,6 +137,9 @@ fn known_language<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Langu
 
 /// Appens egne valg, felles for alle dokumenter. Felt som ikke er valgt, bestemmes av
 /// grensesnittet.
+/// Temaene grensesnittet har.
+pub const THEMES: [&str; 3] = ["system", "light", "dark"];
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AppSettings {
@@ -151,7 +154,7 @@ pub struct AppSettings {
 
 impl AppSettings {
     fn cleaned(mut self) -> Self {
-        self.theme = self.theme.filter(|t| ["system", "light", "dark"].contains(&t.as_str()));
+        self.theme = self.theme.filter(|t| THEMES.contains(&t.as_str()));
         self.font_size = self.font_size.map(|s| s.clamp(10, 28));
         self.defaults = self.defaults.cleaned();
         self
@@ -184,6 +187,11 @@ const APPS: [(&str, SubApp); 6] = [
     ("probability", SubApp::Sannsynlighet),
     ("calculator", SubApp::Kalkulator),
 ];
+
+/// Delappene, med navnet grensesnittet bruker.
+pub fn app_ids() -> [&'static str; 6] {
+    APPS.map(|(name, _)| name)
+}
 
 /// Det grensesnittet trenger for å vise et dokument slik det ble lagret.
 #[derive(Debug, Clone, PartialEq, Serialize)]

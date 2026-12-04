@@ -1,5 +1,6 @@
 // Kommandoene for egne verktøy (crates/skolecas-api/src/custom_tools.rs).
 import { call } from "./transport";
+import type { Done, ToolImport } from "./generated/dto";
 import type { ToolPart, CustomTool, Shelves, Candidate, NewTool } from "./generated/dto";
 export type { ToolPart, CustomTool, Shelves, Candidate, NewTool };
 import type { ToolScope as Scope } from "./generated/dto";
@@ -16,7 +17,7 @@ export const customToolsApi = {
   copy: (scope: Scope, name: string) => call<Shelves>("customtool_copy", { scope, name }),
   remove: (scope: Scope, name: string) => call<Shelves>("customtool_delete", { scope, name }),
   exportTools: (scope: Scope, names: string[]) =>
-    call<{ done: boolean }>("customtool_export", { scope, names }),
+    call<Done>("customtool_export", { scope, names }),
   importTools: (scope: Scope) =>
-    call<{ done: boolean; added?: string[]; skipped?: number }>("customtool_import", { scope }),
+    call<ToolImport>("customtool_import", { scope }),
 };

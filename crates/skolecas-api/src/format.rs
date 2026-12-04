@@ -108,6 +108,16 @@ fn round_numbers(expr: &mut Expr) {
     }
 }
 
+/// Desimalene en koordinat fra pekeren har når én skjermpiksel er `units_per_px` enheter, så den
+/// følger oppløsningen. To uten et kjent mål.
+pub(crate) fn pixel_decimals(units_per_px: f64) -> u8 {
+    if units_per_px.is_finite() && units_per_px > 0.0 {
+        (-units_per_px.log10()).ceil().clamp(0.0, 12.0) as u8
+    } else {
+        2
+    }
+}
+
 /// Desimaltekst med dokumentets nøyaktighet, se [`skolecas_expr::format`].
 pub(crate) fn decimal_text(value: f64) -> String {
     number_text(value, precision())

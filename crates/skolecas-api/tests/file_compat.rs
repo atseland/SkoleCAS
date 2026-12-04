@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{Value, json};
 use skolecas_api::rpc::call;
-use skolecas_api::{CasMode, Host, InputResult, LayoutState, PanelSize, ViewUpdate};
+use skolecas_api::{CasMode, Host, InputResult, LayoutState, NoticeKind, PanelSize, ViewUpdate};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
@@ -148,7 +148,9 @@ fn unknown_fields_survive_open_and_save() {
     // Eieren får vite at filen kommer fra en nyere versjon.
     let notices = host.take_notices();
     assert!(
-        notices.iter().any(|n| n.kind == "newerFormat" && n.version.as_deref() == Some("1.9")),
+        notices
+            .iter()
+            .any(|n| n.kind == NoticeKind::NewerFormat && n.version.as_deref() == Some("1.9")),
         "{notices:?}"
     );
     host.save_to(path.clone()).unwrap();
@@ -158,7 +160,7 @@ fn unknown_fields_survive_open_and_save() {
     assert_eq!(saved["format"], json!({"major": 1, "minor": 0}));
     let mut again = Host::new(None);
     again.open(path.clone()).unwrap();
-    assert!(again.take_notices().iter().all(|n| n.kind != "newerFormat"));
+    assert!(again.take_notices().iter().all(|n| n.kind != NoticeKind::NewerFormat));
     again.save_to(path.clone()).unwrap();
     assert_kept(&read(&path), PLACES);
 }

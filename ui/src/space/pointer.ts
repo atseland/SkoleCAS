@@ -1,5 +1,6 @@
 // Pekerne på 3D-lerretet: roter, panorer og klyp, klikk til verktøyene, og draing av punkter.
 import type { Vec2 } from "../api";
+import { beyondClick, localPoint, pinch } from "../canvasGestures";
 import { pauseAll } from "../state";
 import { tool } from "../layout";
 import { pan, turn, zoom } from "./motion";
@@ -8,8 +9,6 @@ import type { Hit, SpaceRenderer } from "./renderer";
 
 /** Radianer per piksel når bakgrunnen dras. */
 const TURN_PER_PX = 0.008;
-/** Beveger pekeren seg lenger enn dette, er det ikke lenger et klikk. */
-const CLICK_SLOP = 5;
 
 type Drag =
   /** Bakgrunnen dras: roter eller panorer. `clicked` er sant til pekeren har flyttet seg. */
@@ -29,10 +28,7 @@ export function spacePointers(options: {
   let drag: Drag | undefined;
   const point = pointDragging(options.renderer);
 
-  const position = (event: { clientX: number; clientY: number }): Vec2 => {
-    const area = options.canvas().getBoundingClientRect();
-    return [event.clientX - area.left, event.clientY - area.top];
-  };
+  const position = (event: PointerEvent) => localPoint(options.canvas(), event);
 
   function down(event: PointerEvent) {
     if (event.button > 2) return;
@@ -66,17 +62,15 @@ export function spacePointers(options: {
     }
     const [dx, dy] = [at[0] - previous[0], at[1] - previous[1]];
     if (pointers.size === 2) {
-      const other = [...pointers].find(([id]) => id !== event.pointerId)![1];
-      const before = Math.hypot(previous[0] - other[0], previous[1] - other[1]);
-      const after = Math.hypot(at[0] - other[0], at[1] - other[1]);
-      pan(options.renderer(), dx / 2, dy / 2);
-      if (before > 0 && after > 0) zoom(after / before);
+      // I 3D zoomes det om sentrum av boksen, ikke om fingrene.
+      pinch(pointers, event.pointerId, at, {
+        pan: (x, y) => pan(options.renderer(), x, y),
+        zoom: (factor) => zoom(factor),
+      });
     } else if (drag?.type === "point") {
       point.follow(drag, at, event.shiftKey);
     } else if (drag) {
-      if (drag.clicked && Math.hypot(at[0] - drag.start[0], at[1] - drag.start[1]) <= CLICK_SLOP) {
-        return;
-      }
+      if (drag.clicked && !beyondClick(drag.start, at)) return;
       drag.clicked = false;
       if (drag.type === "pan") pan(options.renderer(), dx, dy);
       else turn(-dx * TURN_PER_PX, dy * TURN_PER_PX);

@@ -1,0 +1,250 @@
+//! Selve jobben: øyeblikksbildet, tegningen av bildene og filen de pakkes i.
+
+use std::time::{Duration, Instant};
+
+use skolecas_doc::Archive;
+use skolecas_expr::{Message, msg};
+use skolecas_geo::{Construction, Motion, ObjectId, Point2};
+
+use super::{Animatable, AnimationFormat, AnimationRequest, Progress};
+use crate::contract::VIEW_IDS;
+use crate::errors::Reason;
+use crate::perf::DrawCache;
+use crate::raster::Rasterizer;
+use crate::{DrawList, Session, Viewport, draw, grid};
+
+const SIDE: std::ops::RangeInclusive<u32> = 16..=2000;
+const FRAMES: std::ops::RangeInclusive<u32> = 2..=600;
+const FPS: std::ops::RangeInclusive<f64> = 1.0..=50.0;
+/// Flest piksler i alle bildene til sammen.
+const MAX_PIXELS: u64 = 400_000_000;
+/// Tiden ett steg får bruke før framdriften meldes; minst ett bilde lages.
+const STEP: Duration = Duration::from_millis(150);
+
+enum Output {
+    Gif(Box<gif::Encoder<Vec<u8>>>),
+    Frames(Box<Archive>),
+    Finished(Vec<u8>),
+    /// Skrivingen feilet; jobben kan bare avbrytes.
+    Broken,
+}
+
+/// En eksport underveis.
+pub(super) struct Animation {
+    request: AnimationRequest,
+    construction: Construction,
+    motion: Motion,
+    /// Utsnittet bildene viser, med bildets piksler.
+    viewport: Viewport,
+    done: u32,
+    cache: DrawCache,
+    output: Output,
+    raster: Rasterizer,
+}
+
+fn corners(vp: &Viewport) -> [Point2; 4] {
+    [(vp.xmin, vp.ymin), (vp.xmax, vp.ymin), (vp.xmax, vp.ymax), (vp.xmin, vp.ymax)]
+        .map(|(x, y)| Point2::new(x, y))
+}
+
+/// Utsnittet utvidet så det fyller bildet uten å endre forholdet mellom aksene.
+fn fitted(vp: &Viewport, width: u32, height: u32) -> Viewport {
+    let (w, h) = (f64::from(width), f64::from(height));
+    let (ux, uy) = ((vp.xmax - vp.xmin) / vp.width_px, (vp.ymax - vp.ymin) / vp.height_px);
+    // Piksler i bildet per piksel i visningen, så hele visningen får plass.
+    let zoom = (w / vp.width_px).min(h / vp.height_px);
+    let (cx, cy) = ((vp.xmin + vp.xmax) / 2.0, (vp.ymin + vp.ymax) / 2.0);
+    let (half_x, half_y) = (ux / zoom * w / 2.0, uy / zoom * h / 2.0);
+    Viewport {
+        xmin: cx - half_x,
+        xmax: cx + half_x,
+        ymin: cy - half_y,
+        ymax: cy + half_y,
+        width_px: w,
+        height_px: h,
+    }
+}
+
+impl Animation {
+    pub(super) fn format(&self) -> AnimationFormat {
+        self.request.format
+    }
+
+    /// Den ferdige filen, når alle bildene er tegnet.
+    pub(super) fn file(&self) -> Option<&[u8]> {
+        match &self.output {
+            Output::Finished(bytes) => Some(bytes),
+            _ => None,
+        }
+    }
+
+    pub(super) fn value(&self, frame: u32) -> f64 {
+        let AnimationRequest { from, to, frames, .. } = self.request;
+        // Går bevegelsen en hel runde, er siste bilde det før det første.
+        let whole = self.motion.period.is_some_and(|p| ((to - from).abs() - p).abs() < 1e-9);
+        let steps = if whole { frames } else { frames - 1 };
+        if frame == steps { to } else { from + (to - from) * f64::from(frame) / f64::from(steps) }
+    }
+
+    pub(super) fn progress(&self) -> Progress {
+        Progress { done: self.done, total: self.request.frames }
+    }
+
+    fn draw(&mut self, session: &Session, value: f64) -> Result<tiny_skia::Pixmap, Message> {
+        let _format = session.format_scope();
+        let options = match self.request.view.as_str() {
+            "graphics2" => &session.frame.views.graphics2,
+            _ => &session.frame.views.graphics,
+        };
+        self.construction.begin_group();
+        let moved = self.construction.set_motion(self.motion.driver, value);
+        let list = moved.map(|()| {
+            let mut list: DrawList = grid::grid_with(&self.viewport, options);
+            let mut cache = self.cache.view(&self.construction, &self.request.view);
+            list.items.extend(draw::objects(
+                &self.construction,
+                &self.viewport,
+                &mut cache,
+                |_| true,
+            ));
+            list
+        });
+        self.construction.cancel_group();
+        let list = list.map_err(Reason::reason)?;
+        self.raster.render(&list, &self.viewport, 1.0).ok_or_else(|| msg!("anim.cannotDraw"))
+    }
+
+    fn add(&mut self, image: tiny_skia::Pixmap) -> Result<(), Message> {
+        let number = self.done + 1;
+        match &mut self.output {
+            Output::Gif(encoder) => {
+                // Bakgrunnen er ugjennomsiktig, så pikslene er de samme med og uten forhåndsganget
+                // gjennomsiktighet.
+                let mut pixels = image.take();
+                let (w, h) = (self.request.width as u16, self.request.height as u16);
+                let mut frame = gif::Frame::from_rgba_speed(w, h, &mut pixels, 10);
+                // Forsinkelsen er i hundredels sekunder; under to tolkes ofte som ti.
+                frame.delay = (100.0 / self.request.fps).round().max(2.0) as u16;
+                encoder.write_frame(&frame).map_err(Reason::reason)
+            }
+            Output::Frames(archive) => {
+                let png = image.encode_png().map_err(|e| msg!("raw", text = e.to_string()))?;
+                archive.add(&format!("bilde_{number:04}.png"), &png, false).map_err(Reason::reason)
+            }
+            Output::Finished(_) | Output::Broken => Err(msg!("anim.notRunning")),
+        }
+    }
+
+    fn finish(&mut self) -> Result<(), Message> {
+        let bytes = match std::mem::replace(&mut self.output, Output::Broken) {
+            Output::Gif(encoder) => encoder.into_inner().map_err(Reason::reason)?,
+            Output::Frames(archive) => archive.finish().map_err(Reason::reason)?,
+            other => {
+                self.output = other;
+                return Ok(());
+            }
+        };
+        self.output = Output::Finished(bytes);
+        Ok(())
+    }
+
+    /// Tegn bilder til tiden for ett steg er brukt.
+    pub(super) fn step(&mut self, session: &Session) -> Result<Progress, Message> {
+        let started = Instant::now();
+        while self.done < self.request.frames {
+            let image = self.draw(session, self.value(self.done))?;
+            if let Err(e) = self.add(image) {
+                self.output = Output::Broken;
+                return Err(e);
+            }
+            self.done += 1;
+            if self.done == self.request.frames {
+                self.finish()?;
+            }
+            if started.elapsed() >= STEP {
+                break;
+            }
+        }
+        Ok(self.progress())
+    }
+}
+
+impl Session {
+    /// Objektene som kan animeres i utsnittet.
+    pub fn animatable(&self, vp: &Viewport) -> Vec<Animatable> {
+        let c = self.construction();
+        let corners = corners(vp);
+        c.objects()
+            .filter_map(|o| {
+                let motion = c.motion(o.id, &corners)?;
+                Some(Animatable {
+                    id: o.id.0,
+                    name: o.name.clone(),
+                    kind: crate::object::kind(o),
+                    from: motion.from,
+                    to: motion.to,
+                    angle: motion.angle,
+                    driver: c.get(motion.driver)?.name.clone(),
+                })
+            })
+            .collect()
+    }
+
+    pub(super) fn start_animation(
+        &mut self,
+        request: AnimationRequest,
+    ) -> Result<Animation, Message> {
+        self.end_gesture();
+        let vp = &request.viewport;
+        if !grid::drawable(vp) || !VIEW_IDS.contains(&request.view.as_str()) {
+            return Err(msg!("anim.badViewport"));
+        }
+        if !(SIDE.contains(&request.width) && SIDE.contains(&request.height)) {
+            return Err(msg!("anim.side", min = *SIDE.start(), max = *SIDE.end()));
+        }
+        if !FRAMES.contains(&request.frames) {
+            return Err(msg!("anim.frames", min = *FRAMES.start(), max = *FRAMES.end()));
+        }
+        let total =
+            u64::from(request.width) * u64::from(request.height) * u64::from(request.frames);
+        if total > MAX_PIXELS {
+            return Err(msg!("anim.tooLarge"));
+        }
+        if !FPS.contains(&request.fps) {
+            return Err(msg!("anim.frameRate"));
+        }
+        if !(request.from.is_finite() && request.to.is_finite() && request.from != request.to) {
+            return Err(msg!("anim.interval"));
+        }
+        let viewport = fitted(vp, request.width, request.height);
+        if !grid::drawable(&viewport) {
+            return Err(msg!("anim.badViewport"));
+        }
+        let motion = self
+            .construction()
+            .motion(ObjectId(request.object), &corners(&viewport))
+            .ok_or(msg!("anim.notAnimatable"))?;
+        let output = match request.format {
+            AnimationFormat::Gif => {
+                let (w, h) = (request.width as u16, request.height as u16);
+                let mut encoder =
+                    gif::Encoder::new(Vec::new(), w, h, &[]).map_err(Reason::reason)?;
+                encoder.set_repeat(gif::Repeat::Infinite).map_err(Reason::reason)?;
+                Output::Gif(Box::new(encoder))
+            }
+            AnimationFormat::Frames => Output::Frames(Box::default()),
+        };
+        let mut construction = self.construction().clone();
+        construction.clear_history();
+        Ok(Animation {
+            request,
+            construction,
+            motion,
+            viewport,
+            done: 0,
+            cache: DrawCache::default(),
+            output,
+            raster: Rasterizer::new(),
+        })
+    }
+}

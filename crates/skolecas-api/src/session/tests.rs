@@ -159,6 +159,79 @@ fn dependents_follow_sliders() {
 }
 
 #[test]
+fn the_pointer_is_read_to_the_resolution_of_the_view() {
+    let frame = |width: f64, units: f64| {
+        let vp = Viewport {
+            xmin: -units / 2.0,
+            xmax: units / 2.0,
+            ymin: -1.0,
+            ymax: 1.0,
+            width_px: width,
+            height_px: 100.0,
+        };
+        crate::GraphicsFrame::new(crate::DrawList::default(), &vp).pointer_decimals
+    };
+    // Piksler per enhet: 60, 100, 101, 1000, 0.5 og 1e15.
+    for (width, units, expected) in
+        [(600.0, 10.0, 2), (700.0, 7.0, 2), (707.0, 7.0, 3), (3000.0, 3.0, 3), (50.0, 100.0, 0)]
+    {
+        assert_eq!(frame(width, units), expected, "{width} piksler for {units}");
+    }
+    assert_eq!(frame(1000.0, 1e-12), 12);
+}
+
+#[test]
+fn a_dragged_knob_follows_the_track() {
+    let mut s = Session::new();
+    let a = ok(&mut s, "a = 1");
+    let track = crate::contract::SLIDER_PX;
+    for (offset, expected) in
+        [(0.0, "a = -5"), (track / 2.0, "a = 0"), (track * 0.73, "a = 2.3"), (-40.0, "a = -5")]
+    {
+        assert!(s.drag_slider(a.id, offset, 3), "{offset}");
+        assert_eq!(named(&s, "a").text, expected, "{offset}");
+    }
+    assert!(s.drag_slider(a.id, 10.0 * track, 3));
+    assert_eq!(named(&s, "a").text, "a = 5");
+    assert!(!s.drag_slider(a.id, f64::NAN, 3));
+    let p = ok(&mut s, "P = (1, 2)");
+    assert!(!s.drag_slider(p.id, 0.0, 4));
+    // Hele drabevegelsen er ett angresteg.
+    assert!(s.undo());
+    assert!(s.undo());
+    assert_eq!(named(&s, "a").text, "a = 1");
+}
+
+#[test]
+fn an_animated_slider_sweeps_and_turns_at_the_ends() {
+    use crate::SweepPhase;
+    let mut s = Session::new();
+    let a = ok(&mut s, "a = 2");
+    // Hele veien tar fem sekunder: to enheter i sekundet fra -5 til 5.
+    let phase = s.sweep_slider(a.id, None, &[0.0], 9).expect("glider");
+    assert_eq!(phase, SweepPhase { value: 2.0, falling: false });
+    let phase = s.sweep_slider(a.id, Some(phase), &[1.0], 9).expect("glider");
+    assert_eq!((phase.value, phase.falling, named(&s, "a").text.as_str()), (4.0, false, "a = 4"));
+    // Enden nås underveis: glideren stopper der og snur, og neste bilde går nedover.
+    let phase = s.sweep_slider(a.id, Some(phase), &[1.0], 9).expect("glider");
+    assert_eq!(phase, SweepPhase { value: 5.0, falling: true });
+    // Flere bilder i ett kall gir det samme som ett kall for hvert.
+    let phase = s.sweep_slider(a.id, Some(phase), &[1.0; 6], 9).expect("glider");
+    assert_eq!(phase, SweepPhase { value: -3.0, falling: false });
+    // Steget runder verdien som vises, men ikke fasen, så korte bilder kommer videre.
+    let phase = s.sweep_slider(a.id, Some(phase), &[0.02], 9).expect("glider");
+    assert!((phase.value + 2.96).abs() < 1e-12, "{phase:?}");
+    assert_eq!(named(&s, "a").text, "a = -3");
+    let phase = s.sweep_slider(a.id, Some(phase), &[0.02], 9).expect("glider");
+    assert!((phase.value + 2.92).abs() < 1e-12, "{phase:?}");
+    assert_eq!(named(&s, "a").text, "a = -2.9");
+    assert!(s.undo());
+    assert_eq!(named(&s, "a").text, "a = 2");
+    let p = ok(&mut s, "P = (1, 2)");
+    assert_eq!(s.sweep_slider(p.id, None, &[1.0], 10), None);
+}
+
+#[test]
 fn a_gesture_is_one_undo_step() {
     let mut s = Session::new();
     let a = ok(&mut s, "a = 1");
@@ -502,3 +575,52 @@ fn calculator_changes_nothing() {
 
 mod cas;
 mod settings;
+
+#[test]
+fn a_waiting_tool_says_what_it_asks_for() {
+    use crate::ValueKind::{Angle, Corners, Factor, Height, Length, Text};
+    let asked = |reply: &ToolResult| reply.asks.as_ref().map(|q| (q.kind, q.initial.clone()));
+    type Case<'a> = (&'a str, &'a [(f64, f64)], crate::ValueKind, &'a str);
+    let planes: [Case; 6] = [
+        ("segmentFixed", &[(0.0, 0.0)], Length, "3"),
+        ("circleRadius", &[(0.0, 0.0)], Length, "3"),
+        ("regularPolygon", &[(0.0, 0.0), (2.0, 0.0)], Corners, "5"),
+        ("rotate", &[(1.0, 1.0), (0.0, 0.0)], Angle, "45°"),
+        ("dilate", &[(1.0, 1.0), (0.0, 0.0)], Factor, "2"),
+        ("text", &[(1.0, 1.0)], Text, ""),
+    ];
+    for (tool, clicks, kind, initial) in planes {
+        let mut s = Session::new();
+        ok(&mut s, "P = (1, 1)");
+        let mut reply = None;
+        for (x, y) in clicks {
+            let next = click(&mut s, tool, *x, *y);
+            assert_eq!(asked(&next).is_some(), next.status == ToolStatus::NeedsValue, "{tool}");
+            reply = Some(next);
+        }
+        let reply = reply.expect("klikk");
+        assert_eq!(asked(&reply), Some((kind, initial.to_owned())), "{tool}: {reply:?}");
+        if kind != Text {
+            // Avvises svaret, står spørsmålet i dialogen; motoren sender det ikke på nytt.
+            let bad = s.tool_value("(");
+            assert_eq!((bad.status, asked(&bad)), (ToolStatus::Error, None), "{tool}");
+            assert_eq!(s.tool_value(initial).status, ToolStatus::Created, "{tool}");
+        }
+    }
+
+    for tool in ["prism", "pyramid"] {
+        let mut s = Session::new();
+        let mut reply = None;
+        for ground in [[0.0, 0.0], [2.0, 0.0], [0.0, 2.0], [0.0, 0.0]] {
+            reply = Some(s.space_tool_click(&crate::SpaceToolClick {
+                tool: tool.to_owned(),
+                object: None,
+                ground: Some(ground),
+                units_per_px: 0.01,
+            }));
+        }
+        let reply = reply.expect("klikk");
+        assert_eq!(asked(&reply), Some((Height, "3".to_owned())), "{tool}: {reply:?}");
+        assert_eq!(s.tool_value("3").status, ToolStatus::Created, "{tool}");
+    }
+}

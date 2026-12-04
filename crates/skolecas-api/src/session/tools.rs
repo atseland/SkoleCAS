@@ -1,6 +1,7 @@
 //! Klikkverktøyene: valg, verdier, avbryt og forhåndsvisning.
 
 use super::*;
+use crate::toolbox;
 use skolecas_geo::Click;
 
 /// Det et verktøyvalg i planet pekte på.
@@ -20,11 +21,15 @@ impl Session {
             picks: self.active.pick_count(),
             created: Vec::new(),
             error: None,
+            asks: None,
         };
         match outcome {
             Ok(ToolOutcome::Ignored) => {}
             Ok(ToolOutcome::Pending) => result.status = ToolStatus::Pending,
-            Ok(ToolOutcome::NeedsValue) => result.status = ToolStatus::NeedsValue,
+            Ok(ToolOutcome::NeedsValue) => {
+                result.status = ToolStatus::NeedsValue;
+                result.asks = self.active.question();
+            }
             Ok(ToolOutcome::Created(ids)) => {
                 result.status = ToolStatus::Created;
                 result.created = ids.iter().map(|id| id.0).collect();
@@ -73,7 +78,7 @@ impl Session {
                     }
                 }
             }),
-            (None, Some(pointed)) => tool_named(tool).map(|tool| {
+            (None, Some(pointed)) => toolbox::plane_tool(tool).map(|tool| {
                 let session = self.active.resume_plane(tool);
                 if let Some([from, to]) = view {
                     session.set_view(from, to);
@@ -122,7 +127,7 @@ impl Session {
 
     /// Gummistrikken: det verktøyet ville laget hvis det ble klikket i `(x, y)`.
     pub fn tool_preview(&self, tool: &str, vp: &Viewport, x: f64, y: f64) -> DrawList {
-        let Some(tool) = tool_named(tool).filter(|t| *t != Tool::Move) else {
+        let Some(tool) = toolbox::plane_tool(tool).filter(|t| *t != Tool::Move) else {
             return DrawList::default();
         };
         if !(x.is_finite() && y.is_finite() && vp.width_px >= 1.0 && vp.height_px >= 1.0) {

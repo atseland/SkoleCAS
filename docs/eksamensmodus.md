@@ -87,7 +87,7 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
 ## Teknisk
 
 - Reglene står samlet i `crates/skolecas-api/src/exam_policy.rs` (`ExamRules`, og vinduet i
-  `exam_policy/window.rs`), tilstanden og loggen i `exam.rs`. Grensesnittet får reglene med
+  `exam_policy/window.rs`), tilstanden og loggen i `exam.rs` (`exam/state.rs` og `exam/record.rs`). Grensesnittet får reglene med
   eksamensstatusen, og `src-tauri/src/exam.rs` gjør dem mot vinduet. En ny begrensning føres inn i
   `ExamRules`, ikke der den brukes.
 - En ny filkommando føres inn i tabellen i `crates/skolecas-api/src/files.rs` som lesende eller
