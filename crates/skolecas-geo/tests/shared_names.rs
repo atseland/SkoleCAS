@@ -130,3 +130,39 @@ fn every_shared_name_has_a_case() {
         .collect();
     assert!(missing.is_empty(), "delte navn uten tilfelle: {missing:?}");
 }
+
+/// Uttrykk som blander eiere med delte navn: summer og følger mot lister, og vektorregning mot
+/// listekommandoer. Typen og verdien avhenger ikke av hvem som spørres først.
+#[test]
+fn mixed_expressions_keep_their_kind_and_value() {
+    const MIXED: &[(&str, K, f64)] = &[
+        ("Sum(l)", K::Number, 9.0),
+        ("2 Sum(l) + Sum(n, n, 1, 3)", K::Number, 24.0),
+        ("Produkt(l) - Produkt(n, n, 1, 3)", K::Number, 6.0),
+        ("Sum(Følge(n, n, 1, 4))", K::Number, 10.0),
+        ("Sum(n, n, 1, Lengde(l))", K::Number, 6.0),
+        ("Element(l, 3) + u*u", K::Number, 22.0),
+        ("Sum({u*u, 1})", K::Number, 17.0),
+        ("abs(u) + max(l)", K::Number, 10.0),
+    ];
+    for (command, kind, value) in MIXED {
+        let mut c = prepared();
+        let made = input(&mut c, &format!("t = {command}")).unwrap();
+        let object = c.get(made[0]).unwrap();
+        assert_eq!(object.kind, *kind, "{command}");
+        let found = object.value.as_number().expect(command);
+        assert!((found - value).abs() < 1e-9, "{command}: {found}");
+    }
+    for (command, kind) in [
+        ("Følge(n, n, 1, 3)", K::List),
+        ("{u*u, Lengde(l)}", K::List),
+        ("u + Element({u, 2 u}, 2)", K::Point),
+        ("Element({A, B}, 2) + u", K::Point),
+    ] {
+        let mut c = prepared();
+        let made = input(&mut c, &format!("t = {command}")).expect(command);
+        let object = c.get(made[0]).unwrap();
+        assert_eq!(object.kind, kind, "{command}");
+        assert_ne!(object.value, skolecas_geo::GeoValue::Undefined, "{command}");
+    }
+}

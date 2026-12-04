@@ -190,15 +190,35 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Option<Result<Checked, GeoErr
     command::find(state, name, args).map(|cmd| command::check(state, cmd, args))
 }
 
+/// Typen en form i rommet får. Den følger av oppbygningen, også når uttrykket regnes av den
+/// symbolske motoren.
+pub(crate) fn shaped_kind(expr: &Expr) -> Option<ObjectKind> {
+    shaped(expr).map(|shape| kind_of_shape(expr, &shape))
+}
+
+fn kind_of_shape(expr: &Expr, shape: &Shaped<'_>) -> ObjectKind {
+    match shape {
+        Shaped::Point(_) => ObjectKind::Point3,
+        Shaped::Equation => match expr {
+            Expr::Equation { lhs, rhs } if polynomial::is_linear(lhs, rhs, &polynomial::PLANE) => {
+                ObjectKind::Plane
+            }
+            _ => ObjectKind::Surface,
+        },
+        Shaped::Curve { .. } => ObjectKind::Curve3,
+        Shaped::Surface { .. } => ObjectKind::Surface,
+    }
+}
+
 fn check_shaped(state: &State, expr: &Expr, shape: Shaped<'_>) -> Result<Checked, GeoError> {
     let mut parents = BTreeSet::new();
     let p = &mut parents;
-    let kind = match shape {
+    let kind = kind_of_shape(expr, &shape);
+    match shape {
         Shaped::Point(items) => {
             for item in items {
                 expression::walk(state, item, &[], p)?;
             }
-            ObjectKind::Point3
         }
         Shaped::Equation => {
             let Expr::Equation { lhs, rhs } = expr else {
@@ -207,11 +227,6 @@ fn check_shaped(state: &State, expr: &Expr, shape: Shaped<'_>) -> Result<Checked
             let bound: Vec<String> = expression::COORDINATES.map(str::to_owned).to_vec();
             expression::walk(state, lhs, &bound, p)?;
             expression::walk(state, rhs, &bound, p)?;
-            if polynomial::is_linear(lhs, rhs, &polynomial::PLANE) {
-                ObjectKind::Plane
-            } else {
-                ObjectKind::Surface
-            }
         }
         Shaped::Curve { components, param, range } => {
             let bound = [param.to_owned()];
@@ -221,7 +236,6 @@ fn check_shaped(state: &State, expr: &Expr, shape: Shaped<'_>) -> Result<Checked
             for r in range.into_iter().flatten() {
                 expression::walk(state, r, &[], p)?;
             }
-            ObjectKind::Curve3
         }
         Shaped::Surface { components, params, ranges } => {
             let bound = params.map(str::to_owned);
@@ -231,9 +245,8 @@ fn check_shaped(state: &State, expr: &Expr, shape: Shaped<'_>) -> Result<Checked
             for r in ranges.into_iter().flatten().flatten() {
                 expression::walk(state, r, &[], p)?;
             }
-            ObjectKind::Surface
         }
-    };
+    }
     Ok(Checked { kind, parents: parents.into_iter().collect() })
 }
 

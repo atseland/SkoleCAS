@@ -1,8 +1,8 @@
 //! Det geometrien leser ut av oppbygningen til et uttrykk uten den symbolske motoren: polynomgrad
 //! og koeffisienter. Linjer, plan, kjeglesnitt og grafsøk spør her.
 
+use skolecas_expr::polynomial::{Expansion, Polynomial, mentions};
 use skolecas_expr::{BinaryOp, Env, Expr, UnaryOp};
-use skolecas_space::polynomial::{Expansion, Polynomial, mentions};
 
 /// Hva en gradsjekk regner som polynom.
 pub(crate) struct Rules {
@@ -57,7 +57,7 @@ pub(crate) fn is_linear(lhs: &Expr, rhs: &Expr, rules: &Rules) -> bool {
     [lhs, rhs].into_iter().all(|side| degree(side, rules).is_some_and(|d| d <= 1))
 }
 
-// Koeffisientene. Selve utmultipliseringen er [`skolecas_space::polynomial`].
+// Koeffisientene. Selve utmultipliseringen er [`skolecas_expr::polynomial`].
 
 /// Koeffisientene `[x², xy, y², x, y, 1]`.
 type Quadratic = [f64; 6];

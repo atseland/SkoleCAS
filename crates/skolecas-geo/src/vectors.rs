@@ -12,8 +12,9 @@ use skolecas_expr::msg;
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
+use skolecas_cas as cas;
 use skolecas_expr::commands::{self, MeasureOp, Op, Owner};
-use skolecas_expr::{BinaryOp, Expr, UnaryOp, eval_f64};
+use skolecas_expr::{BinaryOp, Constant, EmptyEnv, Expr, UnaryOp, eval_f64};
 
 use crate::command;
 use crate::construction::State;
@@ -348,6 +349,55 @@ impl crate::Construction {
     pub fn scalar_form<'a>(&self, expr: &'a Expr) -> Cow<'a, Expr> {
         scalar(&self.state, expr)
     }
+}
+
+/// Er dette `Vinkel` av tallpar skrevet rett ut? Den regner den symbolske motoren eksakt, i
+/// radianer, så i gradmodus regnes den om som de andre funksjonene som gir en vinkel.
+pub(crate) fn is_literal_angle(name: &str, args: &[Expr]) -> bool {
+    commands::named(name).any(|c| c.op == Op::Measure(MeasureOp::Angle))
+        && matches!(args.len(), 2 | 3)
+        && args.iter().all(|a| matches!(a, Expr::Tuple(v) if v.len() == 2))
+}
+
+/// Vinkelen mellom to vektorer (i `[0, π]`), eller for tre punkter vinkelen ved det midterste,
+/// mot urviseren fra det første til det siste (i `[0, 2π⟩`), slik geometrien måler dem. `None` når
+/// omløpsretningen til tre punkter ikke kan avgjøres.
+pub(crate) fn literal_angle(args: &[Expr]) -> Option<Expr> {
+    let pairs: Vec<(&Expr, &Expr)> = args
+        .iter()
+        .map(|a| match a {
+            Expr::Tuple(v) if v.len() == 2 => Some((&v[0], &v[1])),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    let from = |vertex: (&Expr, &Expr), p: (&Expr, &Expr)| {
+        let difference = |a: &Expr, b: &Expr| bin(BinaryOp::Sub, a.clone(), b.clone());
+        (difference(p.0, vertex.0), difference(p.1, vertex.1))
+    };
+    let ((a, b), (c, d)) = match pairs.as_slice() {
+        [u, v] => ((u.0.clone(), u.1.clone()), (v.0.clone(), v.1.clone())),
+        [first, vertex, last] => (from(*vertex, *first), from(*vertex, *last)),
+        _ => return None,
+    };
+    let vanishes =
+        |x: &Expr, y: &Expr| cas::simplify(&dot(x, y, x, y)).is_ok_and(|n| n == Expr::int(0));
+    if vanishes(&a, &b) || vanishes(&c, &d) {
+        // Nullvektoren har ingen retning.
+        return Some(bin(BinaryOp::Div, Expr::int(0), Expr::int(0)));
+    }
+    let along = dot(&a, &b, &c, &d);
+    let across = bin(BinaryOp::Sub, bin(BinaryOp::Mul, a, d), bin(BinaryOp::Mul, b, c));
+    let atan2 = |y: Expr| Expr::call("atan2", vec![y, along.clone()]);
+    if pairs.len() == 2 {
+        return Some(atan2(Expr::call("abs", vec![across])));
+    }
+    let turn = cas::simplify(&atan2(across)).ok()?;
+    Some(if eval_f64(&turn, &EmptyEnv).ok()? < 0.0 {
+        let full = bin(BinaryOp::Mul, Expr::int(2), Expr::Constant(Constant::Pi));
+        bin(BinaryOp::Add, turn, full)
+    } else {
+        turn
+    })
 }
 
 /// Vektorkommandoene på tallpar skrevet rett ut, for den symbolske motoren.

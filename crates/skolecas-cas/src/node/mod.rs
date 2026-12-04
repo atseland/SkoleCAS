@@ -11,7 +11,7 @@ use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 
 use crate::arith::{self, frac, int};
-use crate::sign::{is_even_integer, is_nonneg, is_positive};
+use crate::sign::{constant_sign, is_even_integer, is_nonneg, is_positive};
 
 mod functions;
 mod powers;

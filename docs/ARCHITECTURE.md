@@ -27,7 +27,8 @@ Kommandospråket er vårt eget (norsk + engelske aliaser), men skal være kjent 
 ```
 crates/
   skolecas-expr     Lexer, parser, AST, pretty-print (tekst + LaTeX), den felles evaluatoren,
-                    tallformateringen, meldingskodene og kommandoregisteret.
+                    tallformateringen, meldingskodene, kommandoregisteret og utmultipliseringen av
+                    polynomer med flyttallskoeffisienter.
   skolecas-num      Numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver,
                     rotfinning, ekstremalpunkter, numerisk integrasjon, differensiallikninger,
                     regresjon, statistikk og sannsynlighetsfordelinger.
@@ -252,13 +253,15 @@ reglene for differensiallikninger) og `parser/` (presedenskjernen, operandene, f
 `definition.rs`, der alt som avgjør om noe er en tilordning, står). Regnearket, som må dele
 formelteksten selv, bruker tegnklassene i `skolecas_expr::lexical`.
 
-Polynomer med flyttallskoeffisienter ganges ut ett sted, `skolecas_space::polynomial`: plan i 3D,
+Polynomer med flyttallskoeffisienter ganges ut ett sted, `skolecas_expr::polynomial`: plan i 3D,
 linjer, kjeglesnitt og polynomsøk bruker den. Et 3D-uttrykk er et plan bare når det, med
 brukerfunksjonene satt inn, ganges ut til første grad i x, y, z; det prøves ikke i enkeltpunkter.
 Hvilke likninger som får *typen* plan eller linje, avgjøres av gradreglene i geometriens
 `polynomial.rs` (et plan skrives uten potenser og funksjonskall av koordinatene).
 
-Andre ting geometrien har ett sted: polynomgrad og koeffisienter (`polynomial.rs`), gjennomgangene
+Andre ting geometrien har ett sted: hvem som tar et helt uttrykk (`engines.rs`: rom, vektor og liste,
+i rekkefølgen i `commands::PRECEDENCE`; den symbolske motoren spørres først, og leser delte navn i
+samme rekkefølge), polynomgrad og koeffisienter (`polynomial.rs`), gjennomgangene
 av avhengighetsgrafen (`dependencies.rs`) og tilstandsmaskinen klikkverktøyene deler (`picks.rs`:
 `Clicks` tar imot valgene, hvert verktøy svarer gjennom `Rules`, og et verktøy i bruk er en
 `Session`). Verktøylinja og egne verktøy deler dessuten klikkgangen i planet (`PlaneRules`).

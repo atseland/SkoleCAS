@@ -4,11 +4,12 @@ use skolecas_expr::{Expr, eval_f64};
 
 use super::radians;
 use crate::conic;
+use crate::engines::engines;
 use crate::expression::{self, GeoEnv};
 use crate::geom::Point2;
 use crate::polynomial;
+use crate::vectors;
 use crate::{AngleValue, GeoValue, Line, ObjectKind};
-use crate::{lists, vectors};
 
 /// Linjen `lhs = rhs`, eller `None` når den degenererer (`0x = 1`).
 fn equation_line(lhs: &Expr, rhs: &Expr, env: &GeoEnv<'_>) -> Option<Line> {
@@ -27,28 +28,10 @@ fn equation_line(lhs: &Expr, rhs: &Expr, env: &GeoEnv<'_>) -> Option<Line> {
     Line::new(origin, Point2::new(b, -a))
 }
 
-/// Kan et objekt av typen `kind` ha verdien? Tall og punkter er de leddene typen ikke kan sees av
-/// uten verdien.
-fn fits(kind: ObjectKind, value: &GeoValue) -> bool {
-    match value {
-        GeoValue::Number(_) => kind.is_numeric(),
-        GeoValue::Point(_) => kind == ObjectKind::Point,
-        GeoValue::Undefined => true,
-        _ => !kind.is_numeric() && kind != ObjectKind::Point,
-    }
-}
-
 pub(super) fn value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<GeoValue> {
     // Lister og vektorregning.
-    if let Some(value) = lists::value(env.state(), expr) {
-        // `Element(l, n)` i en blandet liste kan peke på et ledd av en annen type enn den
-        // objektet fikk da det ble laget; da er det udefinert.
-        return fits(kind, &value).then_some(value);
-    }
-    if matches!(kind, ObjectKind::Point | ObjectKind::Vector)
-        && let Some(value) = vectors::value(env.state(), expr)
-    {
-        return Some(value);
+    if let Some(value) = engines().find_map(|engine| engine.value(kind, env.state(), expr)) {
+        return value;
     }
     let eval = |e: &Expr| eval_f64(&vectors::scalar(env.state(), e), env).ok();
     let pair = |items: &[Expr]| Some(Point2::new(eval(items.first()?)?, eval(items.get(1)?)?));

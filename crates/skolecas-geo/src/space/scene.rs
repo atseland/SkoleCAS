@@ -193,7 +193,8 @@ impl Painter<'_> {
 
     /// En flate eller kurve gitt ved et uttrykk.
     fn sampled(&mut self, c: &Construction, object: &GeoObject) {
-        let Some(expr) = object.definition.expr() else { return };
+        // Svaret fra den symbolske motoren: `f'` finnes ikke i tallregningen.
+        let Some(expr) = object.effective_expr() else { return };
         let env = GeoEnv::new(&c.state);
         let Some(kind) = super::kind3(&c.state, expr, &env) else { return };
         let style = style3(&object.style, SURFACE_OPACITY);

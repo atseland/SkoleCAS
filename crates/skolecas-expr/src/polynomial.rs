@@ -1,10 +1,10 @@
 //! Polynomer i inntil tre variabler, ganget ut ledd for ledd fra oppbygningen til et uttrykk, med
-//! flyttallskoeffisienter. Dette er den ene utregningen bak gjenkjenningen av plan her og bak
+//! flyttallskoeffisienter. Dette er den ene utregningen bak gjenkjenningen av plan i 3D og bak
 //! linjer, kjeglesnitt og polynomsøk i geometrien.
 
 use std::collections::BTreeMap;
 
-use skolecas_expr::{BinaryOp, Env, Expr, UnaryOp, eval_f64};
+use crate::{BinaryOp, Env, Expr, UnaryOp, eval_f64};
 
 /// Så liten del av summen av leddene kan være ren avrunding.
 const NOISE: f64 = 1e-14;
@@ -159,7 +159,7 @@ impl Expansion<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use skolecas_expr::{EmptyEnv, parse};
+    use crate::{EmptyEnv, parse};
 
     fn expand(text: &str, max_degree: u32) -> Option<Polynomial> {
         let variables = ["x", "y", "z"];

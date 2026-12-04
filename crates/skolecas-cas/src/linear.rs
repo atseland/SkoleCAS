@@ -5,11 +5,36 @@ use num_rational::BigRational;
 use num_traits::{One, Zero};
 use skolecas_num::linear::{Elimination, gauss_jordan};
 
+use crate::calculus;
 use crate::error::{CasError, Result};
 use crate::node::{self, Node};
 use crate::simplify::simplify;
 
 type Rationals = Vec<Vec<BigRational>>;
+
+/// Koeffisientene `a₁, …, aₙ, b` når alle de deriverte av `f` er konstante i variablene, så
+/// `f = Σ aᵢ·vᵢ + b`. Funksjoner med sprang har også konstante deriverte; den som må utelukke dem,
+/// kontrollerer at raden gir `f` tilbake.
+pub(crate) fn linear_row(f: &Node, vars: &[String]) -> Result<Option<Vec<Node>>> {
+    let mut row = Vec::with_capacity(vars.len() + 1);
+    let mut constant = f.clone();
+    for v in vars {
+        let Ok(d) = calculus::differentiate(f, v) else { return Ok(None) };
+        let d = simplify(&d)?;
+        if vars.iter().any(|w| d.depends_on(w)) {
+            return Ok(None);
+        }
+        row.push(d);
+    }
+    for v in vars {
+        constant = constant.subs(v, &node::n(0));
+    }
+    if constant == Node::Undefined {
+        return Ok(None);
+    }
+    row.push(simplify(&constant)?);
+    Ok(Some(row))
+}
 
 /// Flest biter et tall i en eksakt eliminasjon får ha.
 const MAX_BITS: u64 = 20_000;
