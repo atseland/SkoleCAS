@@ -96,10 +96,10 @@ fn no_file_command_that_reads_runs_during_an_exam() {
         let result = rpc::call_file(&host, command, args, &chooser);
         if reading.contains(&command) {
             let error = result.expect_err(command);
-            assert!(error.message.contains("eksamensmodus"), "{command}: {error}");
+            assert_eq!(error.code, "exam.noOpening", "{command}: {error}");
             assert_eq!(*chooser.shown.borrow(), 0, "{command} viste filvelgeren");
         } else if let Err(error) = result {
-            assert!(!error.message.contains("kan ikke åpnes"), "{command}: {error}");
+            assert_ne!(error.code, "exam.noOpening", "{command}: {error}");
         }
     }
     let _ = fs::remove_dir_all(dir);
@@ -136,7 +136,9 @@ fn two_file_commands_at_once_do_not_close_each_others_dialog() {
         run(&host, "exam_event", json!({ "kind": "focusLost" })).unwrap();
     });
     rpc::call_file(&host, "save", json!({}), &outer).unwrap();
-    assert_eq!(lock(&host).exam_status().counts.focus_losses, 0);
+    let counts = lock(&host).exam_status().counts;
+    // Ikke tapt, men ført som fokustap bak en velger, og de to regnes som én periode.
+    assert_eq!((counts.focus_losses, counts.dialog_focus_losses, counts.file_dialogs), (0, 1, 1));
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -234,6 +236,35 @@ fn the_window_cannot_be_closed_during_an_exam() {
     assert_eq!(lock(&host).exam_status().counts.close_attempts, 2);
     // Sikkerhetskopien er ikke forkastet.
     assert!(Host::new(Some(data)).recoverable().is_some());
+    let _ = fs::remove_dir_all(dir);
+}
+
+/// Reglene grensesnittet får, er de motoren håndhever.
+#[test]
+fn the_rules_in_the_status_are_the_ones_that_are_enforced() {
+    let dir = folder("rules");
+    let host = Mutex::new(Host::new(Some(dir.join("data"))));
+    let status = || run(&host, "exam_status", json!({})).unwrap();
+    let free = json!({ "readFiles": true, "storedText": true, "close": true, "guardPaste": false });
+    assert_eq!(status()["rules"], free);
+    for block_paste in [false, true] {
+        let args = json!({ "blockPaste": block_paste });
+        let started = run(&host, "exam_start", args).unwrap();
+        let rules = json!({
+            "readFiles": false, "storedText": false, "close": false, "guardPaste": block_paste,
+        });
+        assert_eq!(started["rules"], rules);
+        let chooser = Chooser::new(None, || {});
+        assert!(rpc::call_file(&host, "open", json!({}), &chooser).is_err());
+        assert!(rpc::prepare_close(&host, false, &chooser).is_err());
+        assert_eq!(run(&host, "recent_files", json!({})).unwrap(), json!([]));
+        assert_eq!(run(&host, "customtool_list", json!({})).unwrap()["libraryHidden"], true);
+        // Den forrige loggen tilbys ikke mens en ny eksamen pågår.
+        assert_eq!(status()["log"], false);
+        run(&host, "exam_end", json!({})).unwrap();
+        assert_eq!(status()["rules"], free);
+        assert_eq!(status()["log"], true);
+    }
     let _ = fs::remove_dir_all(dir);
 }
 

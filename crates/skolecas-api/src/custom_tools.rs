@@ -387,13 +387,14 @@ pub(crate) fn load_library(dir: &Path, files: &mut AppData) -> Shelf {
 impl Host {
     /// Gi økten bibliotekets verktøy; under eksamen får den ingen.
     pub(crate) fn sync_library(&mut self) {
-        let tools = if self.exam_active() { Vec::new() } else { self.library.tools.clone() };
+        let tools =
+            if self.exam_hides_stored_text() { Vec::new() } else { self.library.tools.clone() };
         self.session.tools.library = Arc::new(tools);
         self.session.active.drop_custom();
     }
 
     pub fn custom_tools(&self) -> ToolShelves {
-        let hidden = self.exam_active();
+        let hidden = self.exam_hides_stored_text();
         ToolShelves {
             document: self.session.tools.document.tools.iter().map(info).collect(),
             library: self.session.tools.library.iter().map(info).collect(),
@@ -404,7 +405,7 @@ impl Host {
     fn shelf(&self, scope: Scope) -> Result<&Shelf, Message> {
         match scope {
             Scope::Document => Ok(&self.session.tools.document),
-            Scope::Library if self.exam_active() => Err(HIDDEN),
+            Scope::Library if self.exam_hides_stored_text() => Err(HIDDEN),
             Scope::Library => Ok(&self.library),
         }
     }
@@ -417,7 +418,7 @@ impl Host {
         match scope {
             Scope::Document => self.session.change_document_tools(f),
             Scope::Library => {
-                if self.exam_active() {
+                if self.exam_hides_stored_text() {
                     return Err(HIDDEN);
                 }
                 let mut next = self.library.clone();
@@ -530,9 +531,7 @@ impl Host {
 
     /// Legg inn verktøyene i en fil. Navn som er opptatt, får et nummer.
     fn import_tools(&mut self, scope: Scope, bytes: &[u8]) -> Result<Imported, Message> {
-        if self.exam_active() {
-            return Err(crate::exam_policy::NO_OPENING);
-        }
+        self.require_reading()?;
         let found = skolecas_doc::tools_from_bytes(bytes).map_err(Reason::reason)?;
         let mut next = self.shelf(scope)?.clone();
         let mut out = Imported::default();

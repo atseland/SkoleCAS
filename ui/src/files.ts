@@ -4,7 +4,7 @@ import { api } from "./api";
 import { showAppNotices } from "./appdata";
 import { dialogCommand } from "./commands";
 import { flushEdits } from "./documentScope";
-import { examActive } from "./exam";
+import { examRules } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
@@ -65,7 +65,7 @@ export function replacing(action: () => Promise<unknown>) {
 
 export const newDocument = () => replacing(api.newDocument);
 export const openDocument = (path: string | null = null) => {
-  if (examActive()) inform(() => t("exam.noOpen"));
+  if (!examRules().readFiles) inform(() => t("exam.noOpen"));
   else replacing(() => api.open(path));
 };
 

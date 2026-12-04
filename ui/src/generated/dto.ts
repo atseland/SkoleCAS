@@ -586,12 +586,29 @@ export interface ExamCounts {
   dialogFocusLosses: number;
 }
 
+/** Hva som er tillatt akkurat nå. Grensesnittet får reglene med statusen og viser det de sier. */
+export interface ExamRules {
+  /** Filer kan åpnes og leses inn, og listen over nylig brukte vises. */
+  readFiles: boolean;
+  /**
+   * Tekst lagret utenfor dokumentet er framme: appens perspektiver, aksetitlene i
+   * standardvalgene og verktøybiblioteket.
+   */
+  storedText: boolean;
+  /** Dokumentet og vinduet kan lukkes. */
+  close: boolean;
+  /** Bare tekst kopiert inne i appen kan limes inn. */
+  guardPaste: boolean;
+}
+
 export interface ExamStatus extends ExamCounts {
   active: boolean;
   started: number;
   now: number;
   blockPaste: boolean;
-  /** Det finnes en logg fra en avsluttet eksamen. */
+  /** Hva som er tillatt nå. */
+  rules: ExamRules;
+  /** Loggen fra en avsluttet eksamen kan hentes fram. Aldri mens en ny pågår. */
   log: boolean;
   /** Den loggen er verken lagret eller lukket. */
   logPending: boolean;

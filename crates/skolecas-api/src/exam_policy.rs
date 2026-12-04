@@ -1,6 +1,7 @@
-//! Det eksamensmodus tillater, samlet ett sted: hvilke filkommandoer som kan kjøres, når en eksamen
-//! kan starte, hva som skjer med vinduet og hvilken fritekst fra før eksamen som holdes utenfor.
-//! Loggen og tilstanden ligger i [`crate::exam`].
+//! Det eksamensmodus tillater, samlet ett sted: hva som er stengt ([`ExamRules`]), hvilke
+//! filkommandoer som kan kjøres, hva som skjer med vinduet ([`window`]) og hvilken fritekst fra før
+//! eksamen som holdes utenfor. Loggen og tilstanden ligger i [`crate::exam`]. Motoren, skallet og
+//! grensesnittet spør her og avgjør ingenting selv.
 //!
 //! Regelen for filer er at **ingen kommando som leser en fil, kjører mens en eksamen pågår**. Den
 //! håndheves to steder: en slik kommando avvises før filvelgeren vises, og en eksamen kan ikke
@@ -12,6 +13,8 @@ use skolecas_expr::msg;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+use serde::Serialize;
+
 use crate::files;
 use crate::rpc::{FileChooser, lock};
 use crate::{AppSettings, DocSettings, Host};
@@ -20,6 +23,39 @@ pub(crate) const NO_OPENING: Message = msg!("exam.noOpening");
 pub(crate) const NO_CLOSING: Message = msg!("exam.noClosing");
 pub(crate) const FILES_BUSY: Message = msg!("exam.filesBusy");
 pub(crate) const PERSPECTIVES_HIDDEN: Message = msg!("exam.perspectivesHidden");
+
+pub mod window;
+
+/// Hva som er tillatt akkurat nå. Grensesnittet får reglene med statusen og viser det de sier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExamRules {
+    /// Filer kan åpnes og leses inn, og listen over nylig brukte vises.
+    pub read_files: bool,
+    /// Tekst lagret utenfor dokumentet er framme: appens perspektiver, aksetitlene i
+    /// standardvalgene og verktøybiblioteket.
+    pub stored_text: bool,
+    /// Dokumentet og vinduet kan lukkes.
+    pub close: bool,
+    /// Bare tekst kopiert inne i appen kan limes inn.
+    pub guard_paste: bool,
+}
+
+impl ExamRules {
+    pub(crate) const FREE: ExamRules =
+        ExamRules { read_files: true, stored_text: true, close: true, guard_paste: false };
+
+    /// Reglene under en eksamen; `block_paste` er valgt ved starten.
+    pub(crate) fn examining(block_paste: bool) -> ExamRules {
+        ExamRules { read_files: false, stored_text: false, close: false, guard_paste: block_paste }
+    }
+}
+
+impl Default for ExamRules {
+    fn default() -> Self {
+        ExamRules::FREE
+    }
+}
 
 /// Hva en filkommando gjør med filen brukeren velger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,8 +73,8 @@ impl<'a> FileCommand<'a> {
     /// Avviser en kommando eksamen ikke tillater, under samme lås som den teller den.
     pub(crate) fn begin(host: &'a Mutex<Host>, command: &str) -> Result<Self, Message> {
         let mut found = lock(host);
-        if found.exam_active() && files::access(command) != Some(Access::Writes) {
-            return Err(NO_OPENING);
+        if files::access(command) != Some(Access::Writes) {
+            found.require_reading()?;
         }
         found.exam.files += 1;
         Ok(FileCommand(host))
@@ -111,9 +147,14 @@ pub(crate) fn without_free_text(defaults: &DocSettings) -> DocSettings {
 }
 
 impl Host {
+    /// Kan en fil leses inn nå?
+    pub(crate) fn require_reading(&self) -> Result<(), Message> {
+        if self.exam_rules().read_files { Ok(()) } else { Err(NO_OPENING) }
+    }
+
     /// Skjules tekst lagret utenfor dokumentet (perspektiver, aksetitler, verktøy)?
     pub(crate) fn exam_hides_stored_text(&self) -> bool {
-        self.exam_active()
+        !self.exam_rules().stored_text
     }
 
     /// Appens valg slik de kan vises nå.
@@ -149,7 +190,7 @@ impl Host {
 
     /// Dokumentet kan ikke lukkes under eksamen; forsøket loggføres.
     pub(crate) fn refuse_closing(&mut self) -> Result<(), Message> {
-        if !self.exam_active() {
+        if self.exam_rules().close {
             return Ok(());
         }
         self.exam_event(crate::ExamEventKind::CloseAttempt);

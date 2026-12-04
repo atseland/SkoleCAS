@@ -189,8 +189,10 @@ Dette finnes ett sted og skal ikke kopieres:
 
 Reglene håndheves i Rust; `docs/eksamensmodus.md` sier hva modusen gjør og ikke gjør.
 
-- **Hva eksamen tillater** står samlet i `skolecas-api/src/exam_policy.rs`; tilstanden og loggen i
-  `exam.rs`. Vinduet styres av `src-tauri/src/exam.rs`, med beslutningene i `src-tauri/src/policy.rs`.
+- **Hva eksamen tillater** står samlet i `skolecas-api/src/exam_policy.rs`: `ExamRules` (som også
+  grensesnittet får, i `ExamStatus`) og vindusreglene i `exam_policy/window.rs`. Tilstanden og
+  loggen ligger i `exam.rs`. Motoren, `src-tauri/src/exam.rs` og grensesnittet spør reglene og
+  avgjør ingenting selv; en ny begrensning føres inn der.
 - **Ingen kommando som leser en fil, kjører under en eksamen**, og en eksamen kan ikke starte mens en
   filkommando pågår. En ny filkommando føres i tabellen i `files.rs` som lesende eller skrivende;
   en ukjent regnes som lesende.
@@ -373,7 +375,7 @@ så lagring, angring og navnebytte følger med.
   står i køen er utført, og tar låsen i korte perioder. Byttes dokumentet mens velgeren står, avvises
   lagring og import (`Host::same_document`). Alternativet, å dele hver filkommando i jobber før og
   etter velgeren, er mulig senere, men krever at alle filkommandoene skrives om.
-- **Avslutning:** vinduets lukkeknapp og menyvalget går gjennom `policy::closing`. «Avslutt» i Dock
+- **Avslutning:** vinduets lukkeknapp og menyvalget går gjennom `exam_policy::window::closing`. «Avslutt» i Dock
   og utlogging på macOS gir ingen Tauri-hendelse (`ExitRequested` uten kode kommer først når siste
   vindu er borte), så `quit_macos.rs` gir app-delegaten `applicationShouldTerminate:`, med samme
   beslutning.

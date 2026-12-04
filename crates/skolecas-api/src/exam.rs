@@ -18,7 +18,7 @@ use skolecas_doc::Language;
 
 use crate::Host;
 use crate::appdata::AppData;
-use crate::exam_policy::{FILES_BUSY, without_free_text};
+use crate::exam_policy::{ExamRules, FILES_BUSY, without_free_text};
 
 const EXAM_FILE: &str = "exam.json";
 /// Ferdige logger heter `exam-log-<sluttid>.json`, med `.ny` før endelsen til loggen er lagret
@@ -105,9 +105,11 @@ pub struct ExamStatus {
     pub started: u64,
     pub now: u64,
     pub block_paste: bool,
+    /// Hva som er tillatt nå.
+    pub rules: ExamRules,
     #[serde(flatten)]
     pub counts: ExamCounts,
-    /// Det finnes en logg fra en avsluttet eksamen.
+    /// Loggen fra en avsluttet eksamen kan hentes fram. Aldri mens en ny pågår.
     pub log: bool,
     /// Den loggen er verken lagret eller lukket.
     pub log_pending: bool,
@@ -359,6 +361,11 @@ impl Host {
         self.exam.active.is_some()
     }
 
+    /// Hva eksamensmodus tillater nå.
+    pub fn exam_rules(&self) -> ExamRules {
+        self.exam.active.as_ref().map_or(ExamRules::FREE, |r| ExamRules::examining(r.block_paste))
+    }
+
     pub fn exam_status(&self) -> ExamStatus {
         let record = self.exam.active.as_ref();
         let finished = self.exam.finished.as_ref();
@@ -367,8 +374,9 @@ impl Host {
             started: record.map_or(0, |r| r.started),
             now: now(),
             block_paste: record.is_some_and(|r| r.block_paste),
+            rules: self.exam_rules(),
             counts: record.map(Record::counts).unwrap_or_default(),
-            log: finished.is_some(),
+            log: record.is_none() && finished.is_some(),
             log_pending: record.is_none() && finished.is_some_and(|f| f.unseen),
         }
     }
@@ -484,6 +492,11 @@ impl Host {
     /// datamappen før eksamen regnes som avsluttet.
     pub fn end_exam(&mut self) -> Result<ExamSummary, Message> {
         let mut record = self.exam.active.take().ok_or(msg!("exam.notActive"))?;
+        let before = record.events.len();
+        // En velger som fortsatt står framme, regnes fram til slutten.
+        if self.exam.dialogs > 0 {
+            record.push(ExamEventKind::FileDialogClosed);
+        }
         record.push(ExamEventKind::Ended);
         record.ended = Some(now());
         let finished = match &self.dir {
@@ -491,7 +504,7 @@ impl Host {
                 Ok(finished) => finished,
                 Err(e) => {
                     record.ended = None;
-                    record.events.pop_if(|e| e.kind == ExamEventKind::Ended);
+                    record.events.truncate(before);
                     self.exam.active = Some(record);
                     return Err(e);
                 }
@@ -567,7 +580,7 @@ mod tests {
         host.exam_event(ExamEventKind::FocusLost);
         host.exam_event(ExamEventKind::FocusLost);
         host.exam_event(ExamEventKind::FocusGained);
-        // En filvelger tar fokus uten at det telles.
+        // Fokus tapt bak en filvelger føres for seg, ikke blant de andre fokustapene.
         host.exam_dialog(true);
         host.exam_event(ExamEventKind::FocusLost);
         host.exam_dialog(false);
@@ -578,6 +591,7 @@ mod tests {
         let status = host.exam_status();
         assert!(status.active && status.block_paste);
         assert_eq!((status.counts.focus_losses, status.counts.restarts), (1, 1));
+        assert_eq!(status.counts.dialog_focus_losses, 1);
         let summary = host.end_exam().unwrap();
         assert_eq!(summary.counts.focus_losses, 1);
         assert!(host.exam_log().unwrap().contains("Fokus tapt: 1"));
@@ -606,6 +620,22 @@ mod tests {
         assert_eq!(status.counts.file_dialogs, 1);
         let status = host.exam_event_at(ExamEventKind::FocusLost, before.saturating_sub(10));
         assert_eq!(status.counts.focus_losses, 2);
+    }
+
+    #[test]
+    fn a_dialog_still_open_when_the_exam_ends_is_timed_up_to_the_end() {
+        let mut host = Host::new(None);
+        host.start_exam(false, 0).unwrap();
+        host.exam_dialog(true);
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let summary = host.end_exam().unwrap();
+        let kinds: Vec<_> = summary.events.iter().map(|e| e.kind).collect();
+        use ExamEventKind as K;
+        assert_eq!(kinds, [K::Started, K::FileDialogOpened, K::FileDialogClosed, K::Ended]);
+        assert!(summary.counts.dialog_seconds >= 1);
+        // Velgeren lukkes etterpå; loggen røres ikke.
+        host.exam_dialog(false);
+        assert_eq!(host.exam_summary().unwrap().events.len(), 4);
     }
 
     #[test]

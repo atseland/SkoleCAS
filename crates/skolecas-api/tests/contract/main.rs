@@ -101,6 +101,7 @@ const TYPES: &[Entry] = &[
     out(EXAM, "ExamEventKind", "ExamEventKind"),
     out(EXAM, "ExamEvent", "ExamEvent"),
     out(EXAM, "ExamCounts", "ExamCounts"),
+    out("skolecas-api/src/exam_policy.rs", "ExamRules", "ExamRules"),
     out(EXAM, "ExamStatus", "ExamStatus"),
     out(EXAM, "ExamSummary", "ExamSummary"),
     out("skolecas-api/src/export.rs", "ImageRequest", "ImageRequest"),

@@ -39,7 +39,7 @@ mod draw;
 mod dto;
 mod errors;
 mod exam;
-mod exam_policy;
+pub mod exam_policy;
 mod export;
 mod files;
 mod format;
@@ -82,6 +82,7 @@ pub use dto::{
     ToolStatus, ValueDto, Viewport,
 };
 pub use exam::{ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary, exam_clock};
+pub use exam_policy::ExamRules;
 pub use export::ImageRequest;
 pub use host::Host;
 pub use props::{PropsDto, PropsPatch, PropsResult};

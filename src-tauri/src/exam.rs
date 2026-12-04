@@ -1,15 +1,15 @@
 //! Vinduet under eksamensmodus: fullskjerm, øverst, uten minimering, og loggføring av tapt fokus
-//! og forsøk på å lukke eller minimere. Hva som skjer ved hver hendelse, står i [`crate::policy`];
-//! reglene for innholdet ligger i [`skolecas_api::Host`].
+//! og forsøk på å lukke eller minimere. Reglene står i [`skolecas_api::exam_policy`]; her gjøres de
+//! bare mot vinduet.
 //!
 //! Ingenting her venter på verten: eksamensflagget leses fra [`AppState`], og hendelsene legges i
 //! motorens kø.
 
 use std::sync::atomic::Ordering;
 
+use skolecas_api::exam_policy::window::{self as rules, Action, ShownDialog, Signal};
 use tauri::{AppHandle, Manager, Window, WindowEvent};
 
-use crate::policy::{self, Action, Signal};
 use crate::{AppState, MAIN_WINDOW};
 
 /// Lås eller frigjør vinduet. Går en av endringene galt, loggføres hendelsene likevel.
@@ -28,18 +28,15 @@ pub(crate) fn mirror(app: &AppHandle, active: bool) {
     }
 }
 
-/// En filvelger skal ikke havne bak vinduet. `open` er `true` når en kommer fram.
-pub(crate) fn dialog(app: &AppHandle, open: bool) {
-    let state = app.state::<AppState>();
-    let dialogs = if open {
-        state.dialogs.fetch_add(1, Ordering::SeqCst) + 1
-    } else {
-        state.dialogs.fetch_sub(1, Ordering::SeqCst) - 1
-    };
-    let exam = state.exam.load(Ordering::SeqCst);
-    if exam && let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-        let _ = window.set_always_on_top(policy::on_top(exam, dialogs));
-    }
+/// En filvelger skal ikke havne bak vinduet. Gjelder så lenge det som returneres, lever.
+pub(crate) fn dialog(app: &AppHandle) -> ShownDialog<'_, impl Fn(u32)> {
+    let state = app.state::<AppState>().inner();
+    state.dialogs.show(move |dialogs| {
+        let exam = app.state::<AppState>().exam.load(Ordering::SeqCst);
+        if exam && let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+            let _ = window.set_always_on_top(rules::on_top(exam, dialogs));
+        }
+    })
 }
 
 fn signal(window: &Window, event: &WindowEvent) -> Signal {
@@ -59,7 +56,7 @@ pub(crate) fn window_event(window: &Window, event: &WindowEvent) -> bool {
     if !state.exam.load(Ordering::SeqCst) {
         return false;
     }
-    for action in policy::during_exam(signal(window, event)) {
+    for action in rules::during_exam(signal(window, event)) {
         match *action {
             Action::PreventClose => {
                 if let WindowEvent::CloseRequested { api, .. } = event {
