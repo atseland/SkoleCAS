@@ -1,0 +1,383 @@
+//! Utregningen: definisjonene settes inn, og kommandoene regnes ut.
+
+use super::*;
+
+pub(super) struct Evaluator<'a> {
+    pub(super) lookup: &'a dyn Lookup,
+    /// Definisjoner satt inn så langt; stopper eksponentiell vekst.
+    pub(super) expansions: usize,
+}
+
+impl Evaluator<'_> {
+    fn binding(&mut self, name: &str, depth: u32) -> Result<Option<Binding>, Message> {
+        let found = self.lookup.binding(name);
+        if found.is_some() {
+            self.expansions += 1;
+            if depth >= MAX_DEPTH || self.expansions > MAX_NODES {
+                return Err(too_large());
+            }
+        }
+        Ok(found)
+    }
+
+    /// Den deriverte funksjonen bak `f'`, med definisjonene satt inn.
+    fn derivative(
+        &mut self,
+        name: &str,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Option<(String, Expr)>, Message> {
+        let Some((mut params, body, order)) = derived_function(name, self.lookup) else {
+            return Ok(None);
+        };
+        self.expansions += 1;
+        if depth >= MAX_DEPTH || self.expansions > MAX_NODES {
+            return Err(too_large());
+        }
+        let param = params.remove(0);
+        let body = self.walk(&body, &Names::from([param.clone()]), keep, depth + 1)?;
+        let result = cas::derivative(&body, &param, order).map_err(|e| e.message())?;
+        Ok(Some((param, result)))
+    }
+
+    /// Sett inn definisjonene og regn ut kommandoene. `bound` er variablene til en funksjon,
+    /// `keep` variablene til en omsluttende kommando.
+    pub(super) fn walk(
+        &mut self,
+        expr: &Expr,
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let out = match expr {
+            Expr::Symbol(name) if !bound.contains(name) && !keep.contains(name) => {
+                if let Some((_, body)) = self.derivative(name, keep, depth)? {
+                    body
+                } else {
+                    match self.binding(name, depth)? {
+                        None => expr.clone(),
+                        Some(Binding::Value(v)) => self.walk(&v, &Names::new(), keep, depth + 1)?,
+                        Some(Binding::Function { params, body }) => {
+                            let inner = params.into_iter().collect();
+                            self.walk(&body, &inner, keep, depth + 1)?
+                        }
+                        Some(Binding::Unusable) => return Err(unusable(name)),
+                    }
+                }
+            }
+            Expr::Call { name, args } => self.call(name, args, bound, keep, depth)?,
+            Expr::Assign { params: Some(params), .. } => {
+                let mut inner = bound.clone();
+                inner.extend(params.iter().cloned());
+                expr.try_map_children(|e| self.walk(e, &inner, keep, depth))?
+            }
+            other => other.try_map_children(|e| self.walk(e, bound, keep, depth))?,
+        };
+        if size(&out) > MAX_NODES {
+            return Err(too_large());
+        }
+        Ok(out)
+    }
+
+    fn call(
+        &mut self,
+        name: &str,
+        args: &[Expr],
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        if let Some(kind) = series(name, args)
+            && self.lookup.binding(name).is_none()
+        {
+            return self.series(kind, name, args, bound, keep, depth);
+        }
+        if let Some(command) = fit::claims(name, args, self.lookup) {
+            return self.regression(command, args, bound, keep, depth);
+        }
+        if let Some(op) = lists::claims(name, args, self.lookup) {
+            return self.list(op, name, args, bound, keep, depth);
+        }
+        if let Some(kind) = family(name)
+            && self.lookup.binding(name).is_none()
+        {
+            return self.command(kind, name, args, bound, keep, depth);
+        }
+        if let Some(value) = self.lookup.hook(name, args) {
+            return Ok(value);
+        }
+        let walked =
+            args.iter().map(|a| self.walk(a, bound, keep, depth)).collect::<Result<Vec<_>, _>>()?;
+        // Vektorkommandoer på tallpar.
+        if self.lookup.binding(name).is_none()
+            && let Some(out) = vectors::literal(name, &walked)
+        {
+            return simplified(&out);
+        }
+        // `y(0)` i en betingelse er den ukjente, ikke noe dokumentet har definert.
+        if keep.contains(name) {
+            return Ok(Expr::call(name, walked));
+        }
+        if !is_builtin_function(name) {
+            if let [argument] = walked.as_slice()
+                && let Some((param, body)) = self.derivative(name, keep, depth)?
+            {
+                return Ok(substitute(&body, &[(param, argument.clone())]));
+            }
+            match self.binding(name, depth)? {
+                Some(Binding::Function { params, body }) => {
+                    if params.len() != walked.len() {
+                        return Err(msg!("arity", name = name));
+                    }
+                    let inner = params.iter().cloned().collect();
+                    let body = self.walk(&body, &inner, keep, depth + 1)?;
+                    let values: Vec<(String, Expr)> = params.into_iter().zip(walked).collect();
+                    return Ok(substitute(&body, &values));
+                }
+                Some(_) => return Err(msg!("fn.notFunction", name = name)),
+                None => {}
+            }
+        }
+        Ok(Expr::call(name, walked))
+    }
+
+    fn command(
+        &mut self,
+        kind: Family,
+        name: &str,
+        args: &[Expr],
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        if kind == Family::Ode {
+            return self.ode(args, bound, keep, depth);
+        }
+        let mut inner = keep.clone();
+        inner.extend(command_variables(kind, args, self.lookup));
+        let mut ready = Vec::with_capacity(args.len());
+        for a in args {
+            // En funksjon gitt ved navn sendes med parameteren sin, så motoren kjenner variabelen.
+            let function = match a {
+                // `Tangent` skiller punktet fra funksjonen på de frie variablene, så den får bare
+                // uttrykket.
+                Expr::Symbol(s)
+                    if kind != Family::Tangent && !bound.contains(s) && !inner.contains(s) =>
+                {
+                    match self.derivative(s, &inner, depth)? {
+                        Some((param, body)) => Some((s.clone(), vec![param], body)),
+                        None => match self.binding(s, depth)? {
+                            Some(Binding::Function { params, body }) => {
+                                let own = params.iter().cloned().collect();
+                                let body = self.walk(&body, &own, &inner, depth + 1)?;
+                                Some((s.clone(), params, body))
+                            }
+                            _ => None,
+                        },
+                    }
+                }
+                _ => None,
+            };
+            ready.push(match function {
+                Some((name, params, body)) => {
+                    Expr::Assign { name, params: Some(params), value: Box::new(body) }
+                }
+                None => self.walk(a, bound, &inner, depth)?,
+            });
+        }
+        let result = cas::eval_command(name, &ready, cas::Mode::Exact).map_err(|e| e.message())?;
+        Ok(match result {
+            Expr::Assign { params: Some(_), value, .. } => *value,
+            other => other,
+        })
+    }
+
+    /// Differensiallikningen med dokumentets verdier satt inn for parametrene.
+    fn ode(
+        &mut self,
+        args: &[Expr],
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let mut inner = keep.clone();
+        inner.extend(command_variables(Family::Ode, args, self.lookup));
+        // En likning skrevet øverst i argumentet kan være lest som en tilordning.
+        let ready = self.walk_all(args, bound, &inner, depth)?;
+        cas::solve_ode(&ready).map_err(|e| e.message())
+    }
+
+    fn walk_all(
+        &mut self,
+        args: &[Expr],
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Vec<Expr>, Message> {
+        args.iter().map(|a| self.walk(a, bound, keep, depth)).collect()
+    }
+
+    fn list(
+        &mut self,
+        op: lists::Op,
+        name: &str,
+        args: &[Expr],
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let walked = if op == lists::Op::Filter {
+            // Variabelen i vilkåret settes inn ledd for ledd, ikke fra definisjonene.
+            let mut inner = keep.clone();
+            inner.extend(lists::bound_in_filter(args, self.lookup));
+            let mut out = vec![
+                self.walk(&args[0], bound, keep, depth)?,
+                self.walk(&args[1], bound, &inner, depth)?,
+            ];
+            out.extend(args.get(2).cloned());
+            out
+        } else {
+            self.walk_all(args, bound, keep, depth)?
+        };
+        lists::apply(op, name, &walked)
+    }
+
+    fn regression(
+        &mut self,
+        command: fit::Command,
+        args: &[Expr],
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let var = bound.iter().next().cloned().unwrap_or_else(|| "x".to_owned());
+        let fit::Command::RSquared = command else {
+            let fit::Command::Fit(model) = command else { unreachable!() };
+            let walked = self.walk_all(args, &Names::new(), keep, depth)?;
+            return fit::expression(model, &walked, &var);
+        };
+        // `Forklaringsgrad(f)` eller `Forklaringsgrad(RegLin(l))`: dataene står i regresjonen.
+        let (data, function) = match args {
+            [model] => {
+                let written = match model {
+                    Expr::Symbol(f) => self.lookup.definition(f),
+                    other => Some(other.clone()),
+                };
+                let call = written.map(|e| match e {
+                    Expr::Assign { value, .. } => *value,
+                    other => other,
+                });
+                let Some(Expr::Call { name, args }) = &call else {
+                    return Err(msg!("fit.input"));
+                };
+                let Some(fit::Command::Fit(kind)) = fit::claims(name, args, self.lookup) else {
+                    return Err(msg!("fit.input"));
+                };
+                let data = if kind == fit::Model::Polynomial {
+                    &args[..args.len() - 1]
+                } else {
+                    &args[..]
+                };
+                (data.to_vec(), model.clone())
+            }
+            [data @ .., function] => (data.to_vec(), function.clone()),
+            [] => return Err(msg!("fit.input")),
+        };
+        let data = self.walk_all(&data, &Names::new(), keep, depth)?;
+        let (var, body) = match &function {
+            Expr::Symbol(f) => match self.binding(f, depth)? {
+                Some(Binding::Function { mut params, body }) if params.len() == 1 => {
+                    let var = params.remove(0);
+                    let inner = Names::from([var.clone()]);
+                    (var, self.walk(&body, &inner, keep, depth + 1)?)
+                }
+                _ => return Err(msg!("fn.notOneVariable", name = f)),
+            },
+            other => {
+                let x = Names::from(["x".to_owned()]);
+                ("x".to_owned(), self.walk(other, &x, keep, depth)?)
+            }
+        };
+        let value = fit::r_squared(&data, &body, &var)?;
+        number(value)
+    }
+
+    fn series(
+        &mut self,
+        kind: Series,
+        name: &str,
+        args: &[Expr],
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let Some((var, body)) = series_body(args) else {
+            return Err(msg!("fn.secondVariable", name = name));
+        };
+        let mut inner = keep.clone();
+        inner.insert(var.clone());
+        let limits = args[2..]
+            .iter()
+            .map(|a| self.walk(a, bound, keep, depth))
+            .collect::<Result<Vec<_>, _>>()?;
+        let numbers: Option<Vec<f64>> =
+            limits.iter().map(|e| eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_finite())).collect();
+        // Lukkede former når leddene ikke kan telles opp.
+        let countable = numbers
+            .as_ref()
+            .is_some_and(|n| (n[1] - n[0]) / n.get(2).copied().unwrap_or(1.0) < MAX_TERMS);
+        if kind == Series::Sum && args.len() == 4 && !countable {
+            let term = self.walk(&body, bound, &inner, depth)?;
+            if let Ok(closed) = cas::sum(&term, &Expr::symbol(var.clone()), &limits[0], &limits[1])
+            {
+                return Ok(closed);
+            }
+        }
+        // En divergent rekke skal gi feilmelding, ikke bli
+        // stående uregnet.
+        let infinite = limits.iter().any(|l| matches!(l, Expr::Constant(Constant::Infinity)));
+        if kind == Series::Sum && args.len() == 4 && infinite {
+            let term = self.walk(&body, bound, &inner, depth)?;
+            return cas::sum(&term, &Expr::symbol(var), &limits[0], &limits[1])
+                .map_err(|e| e.message());
+        }
+        let Some(numbers) = numbers else {
+            // Ukjente grenser: la uttrykket stå.
+            let body = self.walk(&body, bound, &inner, depth)?;
+            let mut out = vec![body, Expr::symbol(var)];
+            out.extend(limits);
+            return Ok(Expr::call(name, out));
+        };
+        let (from, to) = (numbers[0], numbers[1]);
+        let step = numbers.get(2).copied().unwrap_or(1.0);
+        if kind != Series::Sequence && (from.fract() != 0.0 || to.fract() != 0.0) {
+            return Err(msg!("fn.integerBounds", name = name));
+        }
+        if step == 0.0 {
+            return Err(msg!("list.zeroStep"));
+        }
+        let count = ((to - from) / step + 1e-9).floor() + 1.0;
+        if count > MAX_TERMS {
+            return Err(too_large());
+        }
+        let count = count.max(0.0) as usize;
+        let mut terms = Vec::with_capacity(count);
+        let mut total = 0;
+        for k in 0..count {
+            let at = number(from + step * k as f64)?;
+            let term = substitute(&body, &[(var.clone(), at)]);
+            let term = self.walk(&term, bound, keep, depth)?;
+            total += size(&term);
+            if total > 4 * MAX_NODES {
+                return Err(too_large());
+            }
+            terms.push(term);
+        }
+        let combined = match kind {
+            Series::Sequence => Expr::List(terms),
+            Series::Sum => balanced(BinaryOp::Add, terms).unwrap_or_else(|| Expr::int(0)),
+            Series::Product => balanced(BinaryOp::Mul, terms).unwrap_or_else(|| Expr::int(1)),
+        };
+        cas::simplify(&combined).map_err(|e| e.message())
+    }
+}

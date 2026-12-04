@@ -1,0 +1,257 @@
+//! Symbolske uttrykk: CAS-kommandoer (`Deriver(f)`, `Løs(x^2 = 4)`), summer og følger, og
+//! deriverte skrevet `f'(x)`.
+//!
+//! [`evaluate`] setter inn definisjonene fra et [`Lookup`] og lar `skolecas-cas` regne ut svaret.
+//! Konstruksjonen bruker det for avhengige objekter (kommandoen lagres, svaret regnes ut på nytt
+//! når noe endres), og CAS-visningen bruker det med sine egne definisjoner.
+
+use skolecas_expr::Message;
+use skolecas_expr::msg;
+use std::collections::BTreeSet;
+
+use skolecas_cas as cas;
+use skolecas_expr::commands::{self, CasOp, Op, Owner};
+use skolecas_expr::{
+    BinaryOp, Constant, EmptyEnv, Env, Expr, UnaryOp, eval_f64, is_builtin_function,
+};
+
+use crate::angles;
+use crate::command::is_command as is_geo_command;
+use crate::construction::{State, literal};
+use crate::expression::{self, GeoEnv};
+use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
+use crate::{fit, lists, vectors};
+
+/// Dypeste kjede av definisjoner som settes inn i hverandre.
+const MAX_DEPTH: u32 = 32;
+/// Flere noder enn dette gir ikke et svar.
+const MAX_NODES: usize = 5_000;
+/// Flest ledd i en sum, et produkt eller en følge.
+const MAX_TERMS: f64 = 1_000.0;
+/// Gjeldende siffer i tall som hentes fra konstruerte objekter.
+const DIGITS: usize = 12;
+
+mod evaluator;
+mod families;
+mod kinds;
+mod scan;
+mod state;
+
+pub use families::contains;
+pub(crate) use families::is_solution;
+pub(crate) use kinds::{check, derivative_name, derive, result_parameter, takes_over};
+pub(crate) use scan::scan;
+pub(crate) use state::StateLookup;
+pub use state::lookup;
+
+use evaluator::Evaluator;
+use families::{
+    Family, command_variables, derived_function, family, is_command_call, primed, series,
+    series_body,
+};
+use skolecas_expr::commands::SeriesOp as Series;
+
+type Names = BTreeSet<String>;
+
+/// Det et navn står for.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Binding {
+    Function {
+        params: Vec<String>,
+        body: Expr,
+    },
+    /// Et uttrykk som kan vise til andre navn.
+    Value(Expr),
+    /// Navnet er et objekt som ikke kan regnes med symbolsk, eller som er udefinert.
+    Unusable,
+}
+
+/// Definisjonene et uttrykk regnes ut mot.
+pub trait Lookup {
+    fn binding(&self, name: &str) -> Option<Binding>;
+
+    /// Verdien av en målefunksjon (`x(A)`, `Distance(A, B)`).
+    fn hook(&self, _name: &str, _args: &[Expr]) -> Option<Expr> {
+        None
+    }
+
+    /// Har brukeren gitt noe dette navnet? En cellereferanse som `R2` teller ikke.
+    fn defines(&self, name: &str) -> bool {
+        self.binding(name).is_some()
+    }
+
+    /// Står navnet for en liste?
+    fn is_list(&self, name: &str) -> bool {
+        matches!(self.binding(name), Some(Binding::Value(e)) if lists::looks_like_list(&e))
+    }
+
+    /// Står navnet for en matrise?
+    fn is_matrix(&self, name: &str) -> bool {
+        matches!(self.binding(name), Some(Binding::Value(Expr::Matrix(_))))
+    }
+
+    /// Definisjonen bak navnet, slik den er skrevet.
+    fn definition(&self, _name: &str) -> Option<Expr> {
+        None
+    }
+}
+
+/// Kopi av uttrykket der `f` får bytte ut noder; ellers beholdes de.
+pub(crate) fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
+    f(expr).unwrap_or_else(|| expr.map_children(|e| rewrite(e, f)))
+}
+
+fn substitute(expr: &Expr, values: &[(String, Expr)]) -> Expr {
+    rewrite(expr, &|e| match e {
+        Expr::Symbol(s) => values.iter().find(|(n, _)| n == s).map(|(_, v)| v.clone()),
+        _ => None,
+    })
+}
+
+fn size(expr: &Expr) -> usize {
+    1 + expr.children().into_iter().map(size).sum::<usize>()
+}
+
+fn simplified(expr: &Expr) -> Result<Expr, Message> {
+    let simple = |e: &Expr| cas::simplify(e).map_err(|e| e.message());
+    match expr {
+        Expr::Tuple(v) => Ok(Expr::Tuple(v.iter().map(simple).collect::<Result<_, _>>()?)),
+        other => simple(other),
+    }
+}
+
+/// Et balansert tre, så lange summer ikke gir dype uttrykk.
+pub(crate) fn balanced(op: BinaryOp, mut terms: Vec<Expr>) -> Option<Expr> {
+    while terms.len() > 1 {
+        let mut next = Vec::with_capacity(terms.len().div_ceil(2));
+        let mut rest = terms.into_iter();
+        while let Some(a) = rest.next() {
+            next.push(match rest.next() {
+                Some(b) => Expr::binary(op, a, b),
+                None => a,
+            });
+        }
+        terms = next;
+    }
+    terms.pop()
+}
+
+fn too_large() -> Message {
+    msg!("tooLarge")
+}
+
+fn unusable(name: &str) -> Message {
+    msg!("fn.unusable", name = name)
+}
+
+/// Tallet som eksakt uttrykk, avrundet til [`DIGITS`] gjeldende siffer.
+pub fn number(value: f64) -> Result<Expr, Message> {
+    let rounded: f64 =
+        format!("{value:.precision$e}", precision = DIGITS - 1).parse().unwrap_or(value);
+    literal(rounded).map_err(|_| msg!("geo.noValueDefined"))
+}
+
+/// Er hele uttrykket én kommando? Da beholdes formen motoren gir (f.eks. faktorisert).
+pub fn is_single_command(expr: &Expr, lookup: &dyn Lookup) -> bool {
+    match expr {
+        Expr::Call { name, args } => is_command_call(name, args, lookup),
+        Expr::Assign { value, .. } => is_single_command(value, lookup),
+        _ => false,
+    }
+}
+
+/// Sett inn definisjonene, regn ut kommandoene og forenkle.
+pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
+    let mut evaluator = Evaluator { lookup, expansions: 0 };
+    match expr {
+        Expr::Assign { name, params, value } => {
+            let bound: Names = params.iter().flatten().cloned().collect();
+            let mut result = finish(&mut evaluator, value, &bound)?;
+            // `f(x) = LøsODE(…)` er høyresiden i løsningen.
+            if params.is_some() && is_ode(value, evaluator.lookup) {
+                result = match result {
+                    Expr::Equation { rhs, .. } => *rhs,
+                    _ => return Err(msg!("geo.noLongerOneFunction")),
+                };
+            }
+            Ok(Expr::Assign { name: name.clone(), params: params.clone(), value: Box::new(result) })
+        }
+        other => finish(&mut evaluator, other, &Names::new()),
+    }
+}
+
+fn is_ode(expr: &Expr, lookup: &dyn Lookup) -> bool {
+    matches!(expr, Expr::Call { name, .. }
+        if family(name) == Some(Family::Ode) && lookup.binding(name).is_none())
+}
+
+fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<Expr, Message> {
+    let walked = evaluator.walk(expr, bound, &Names::new(), 0)?;
+    // `(1, 2) + (3, 4)`.
+    if let Some(out) = vectors::literal_arithmetic(&walked) {
+        return simplified(&out);
+    }
+    if is_single_command(expr, evaluator.lookup) || matches!(expr, Expr::Text(_)) {
+        Ok(walked)
+    } else {
+        cas::simplify(&walked).map_err(|e| e.message())
+    }
+}
+
+/// Sett inn definisjonene uten å forenkle (kommandoene regnes ut).
+pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
+    let mut evaluator = Evaluator { lookup, expansions: 0 };
+    match expr {
+        Expr::Assign { name, params, value } => {
+            let bound: Names = params.iter().flatten().cloned().collect();
+            let result = evaluator.walk(value, &bound, &Names::new(), 0)?;
+            Ok(Expr::Assign { name: name.clone(), params: params.clone(), value: Box::new(result) })
+        }
+        other => evaluator.walk(other, &Names::new(), &Names::new(), 0),
+    }
+}
+
+/// Spørsmålet med de definerte funksjonene av én variabel satt inn, uten å regne ut noe. Brukes
+/// til å avgjøre om svaret på en likning er vinkler.
+pub fn with_functions(expr: &Expr, lookup: &dyn Lookup) -> Expr {
+    unfold(expr, lookup, 1, 0)
+}
+
+/// Uttrykket med kallene av alle definerte funksjoner satt inn, så oppbygningen viser hva som
+/// faktisk regnes ut. Blir det for stort eller går det for dypt, står kallet igjen.
+pub(crate) fn written_out(expr: &Expr, lookup: &dyn Lookup) -> Expr {
+    unfold(expr, lookup, usize::MAX, 0)
+}
+
+/// Sett inn funksjonene med høyst `variables` variabler.
+fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, depth: u32) -> Expr {
+    let function = |name: &str| match lookup.binding(name) {
+        Some(Binding::Function { params, body }) if params.len() <= variables && depth < 6 => {
+            Some((params, body))
+        }
+        _ => None,
+    };
+    match expr {
+        Expr::Call { name, args } if !is_builtin_function(name) => {
+            if let Some((params, body)) = function(name)
+                && params.len() == args.len()
+            {
+                let values: Vec<(String, Expr)> = params
+                    .into_iter()
+                    .zip(args.iter().map(|a| unfold(a, lookup, variables, depth)))
+                    .collect();
+                return substitute(&unfold(&body, lookup, variables, depth + 1), &values);
+            }
+        }
+        Expr::Symbol(name) => {
+            if let Some((params, body)) = function(name)
+                && params.len() == 1
+            {
+                return unfold(&body, lookup, variables, depth + 1);
+            }
+        }
+        _ => {}
+    }
+    let out = expr.map_children(|e| unfold(e, lookup, variables, depth));
+    if size(&out) <= MAX_NODES { out } else { expr.clone() }
+}
