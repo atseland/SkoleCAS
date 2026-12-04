@@ -12,7 +12,7 @@ use skolecas_expr::msg;
 use skolecas_geo::{GeoValue, ObjectId, SpaceClick, SpaceToolSession, SpaceValue, ToolOutcome};
 use skolecas_space::{AxisOptions, Grid, Item3, Quality, Scene3, Style3, Vec3, ViewBox, axes};
 
-use crate::format::{Value, decimal_text};
+use crate::format::{Value, decimal_text, pixel_decimals};
 use crate::toolbox;
 use crate::{Session, ToolResult, ValueDto, labels};
 
@@ -58,12 +58,7 @@ pub struct SpaceToolClick {
 
 /// Avrunding av dratte og klikkede koordinater til piksloppløsningen.
 fn rounding(units_per_px: f64) -> impl Fn(f64) -> f64 {
-    let decimals = if units_per_px.is_finite() && units_per_px > 0.0 {
-        (-units_per_px.log10()).ceil().clamp(0.0, 12.0) as i32
-    } else {
-        2
-    };
-    let scale = 10f64.powi(decimals);
+    let scale = 10f64.powi(pixel_decimals(units_per_px).into());
     move |v| (v * scale).round() / scale + 0.0
 }
 

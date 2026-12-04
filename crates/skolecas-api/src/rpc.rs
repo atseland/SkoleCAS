@@ -2,7 +2,7 @@
 //! samme tolkning, så begge kjører nøyaktig samme kode.
 
 use crate::ErrorDto;
-use crate::SweepPhase;
+use crate::{GraphicsFrame, SweepPhase};
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::path::PathBuf;
@@ -210,7 +210,8 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "objects" => reply(host.session.objects()),
         "draw_list" => {
             let a: View = arguments(args)?;
-            reply(host.session.draw_list(&a.view, &a.viewport))
+            let list = host.session.draw_list(&a.view, &a.viewport);
+            reply(GraphicsFrame::new(list, &a.viewport))
         }
         "suggestions" => reply(host.session.suggestions(arguments::<Id>(args)?.id)),
         "apply_suggestion" => {

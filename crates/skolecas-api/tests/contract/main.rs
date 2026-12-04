@@ -47,6 +47,7 @@ const TYPES: &[Entry] = &[
     out(DTO, "Style", "Style"),
     out(DTO, "DrawItem", "DrawItem"),
     out(DTO, "DrawList", "DrawList"),
+    out(DTO, "GraphicsFrame", "GraphicsFrame"),
     out(DTO, "ObjectKind", "ObjectKind"),
     out(DTO, "ValueDto", "Value"),
     out(DTO, "ResultSign", "ResultSign"),

@@ -47,6 +47,12 @@ export interface DrawList {
   items: DrawItem[];
 }
 
+/** Svaret på `draw_list`: tegnelisten og det visningen trenger til utsnittet den gjelder. */
+export interface GraphicsFrame extends DrawList {
+  /** Desimalene koordinaten under pekeren vises med. */
+  pointerDecimals: number;
+}
+
 /** Hva slags objekt en rad i algebrafeltet er. */
 export type ObjectKind = "number" | "function" | "equation" | "point" | "list" | "text" | "angle" | "line" | "segment" | "ray" | "circle" | "polygon" | "vector" | "curve" | "inequality" | "point3" | "vector3" | "line3" | "segment3" | "plane" | "sphere" | "circle3" | "polygon3" | "solid" | "surface" | "curve3" | "conic" | "matrix" | "locus" | "arc" | "sector";
 

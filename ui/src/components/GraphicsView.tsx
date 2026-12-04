@@ -1,7 +1,7 @@
 import { toolHint } from "../customTools";
 import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { patterned, type A11yObject } from "../a11y";
-import { api, type DrawItem, type DrawList, type Vec2, type ViewId } from "../api";
+import { api, type DrawItem, type DrawList, type Vec2, type ViewId, type GraphicsFrame } from "../api";
 import { flowApi } from "../flow";
 import { t } from "../i18n";
 import { app, tool } from "../layout";
@@ -98,7 +98,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     setFitRequests(({ [props.view]: _, ...rest }) => rest);
     waiting(s);
   });
-  const [list, setList] = createSignal<DrawList>({ items: [] });
+  const [list, setList] = createSignal<GraphicsFrame>({ items: [], pointerDecimals: 2 });
   const [failure, setFailure] = createWording();
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
@@ -457,7 +457,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   const coordinates = () => {
     const at = cursor();
     if (!at) return undefined;
-    const decimals = Math.min(12, Math.max(0, Math.ceil(Math.log10(camera().scale))));
+    const decimals = list().pointerDecimals;
     return `(${at[0].toFixed(decimals)}, ${at[1].toFixed(decimals)})`;
   };
 

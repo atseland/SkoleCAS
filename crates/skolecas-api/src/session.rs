@@ -16,6 +16,7 @@ use skolecas_geo::{
 use crate::cas_engine::SymbolicCas;
 use crate::cas_rows::{self, Row};
 use crate::errors::geo_error;
+use crate::format::pixel_decimals;
 use crate::perf::DrawCache;
 use crate::preserved::Preserved;
 use crate::settings::{self, DocSettings};
@@ -346,12 +347,7 @@ impl Session {
         if !(x.is_finite() && y.is_finite()) || !object.is_draggable_point() {
             return false;
         }
-        let decimals = if units_per_px.is_finite() && units_per_px > 0.0 {
-            (-units_per_px.log10()).ceil().clamp(0.0, 12.0) as i32
-        } else {
-            2
-        };
-        let scale = 10f64.powi(decimals);
+        let scale = 10f64.powi(pixel_decimals(units_per_px).into());
         let round = |v: f64| (v * scale).round() / scale;
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();

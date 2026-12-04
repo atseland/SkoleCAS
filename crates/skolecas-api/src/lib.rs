@@ -78,9 +78,9 @@ pub use conic::{ConicDto, ConicSubtype};
 pub use dto::{CalcDto, CalcResult, CalcTranslation};
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
-    Extremum, InputResult, ObjectDto, ObjectKind, PickDto, RecentDto, ResultLine, ResultSign,
-    SliderDto, Style, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, ValueDto,
-    Viewport,
+    Extremum, GraphicsFrame, InputResult, ObjectDto, ObjectKind, PickDto, RecentDto, ResultLine,
+    ResultSign, SliderDto, Style, SuggestionDto, SuggestionResult, ToolClick, ToolResult,
+    ToolStatus, ValueDto, Viewport,
 };
 pub use exam::{ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary, exam_clock};
 pub use exam_policy::ExamRules;

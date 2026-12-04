@@ -159,6 +159,28 @@ fn dependents_follow_sliders() {
 }
 
 #[test]
+fn the_pointer_is_read_to_the_resolution_of_the_view() {
+    let frame = |width: f64, units: f64| {
+        let vp = Viewport {
+            xmin: -units / 2.0,
+            xmax: units / 2.0,
+            ymin: -1.0,
+            ymax: 1.0,
+            width_px: width,
+            height_px: 100.0,
+        };
+        crate::GraphicsFrame::new(crate::DrawList::default(), &vp).pointer_decimals
+    };
+    // Piksler per enhet: 60, 100, 101, 1000, 0.5 og 1e15.
+    for (width, units, expected) in
+        [(600.0, 10.0, 2), (700.0, 7.0, 2), (707.0, 7.0, 3), (3000.0, 3.0, 3), (50.0, 100.0, 0)]
+    {
+        assert_eq!(frame(width, units), expected, "{width} piksler for {units}");
+    }
+    assert_eq!(frame(1000.0, 1e-12), 12);
+}
+
+#[test]
 fn a_dragged_knob_follows_the_track() {
     let mut s = Session::new();
     let a = ok(&mut s, "a = 1");

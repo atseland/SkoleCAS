@@ -34,6 +34,7 @@ import type {
   Done,
   NumberFields,
   SweepPhase,
+  GraphicsFrame,
 } from "./generated/dto";
 export type {
   Viewport,
@@ -69,6 +70,7 @@ export type {
   Done,
   NumberFields,
   SweepPhase,
+  GraphicsFrame,
 };
 
 export type Vec2 = [number, number];
@@ -105,7 +107,8 @@ export const api = {
   pick: (x: number, y: number, unitsPerPx: number) =>
     call<Pick | null>("pick", { x, y, unitsPerPx }),
   objects: () => call<ObjectDto[]>("objects"),
-  drawList: (view: ViewId, viewport: Viewport) => call<DrawList>("draw_list", { view, viewport }),
+  drawList: (view: ViewId, viewport: Viewport) =>
+    call<GraphicsFrame>("draw_list", { view, viewport }),
   suggestions: (id: number) => call<Suggestion[]>("suggestions", { id }),
   applySuggestion: (id: number, key: string) =>
     call<SuggestionResult>("apply_suggestion", { id, key }),
