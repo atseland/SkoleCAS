@@ -286,6 +286,11 @@ mod tests {
         for bad in ["Farge(P, \"tull\")", "Farge(P)", "Vis(2)", "x1 = Vis(P)", "SettVerdi(P, 3)"] {
             assert!(run(&mut c, bad).is_err(), "{bad}");
         }
-        assert!(c.parse("Vis = 3").map_or(true, |e| c.scratch().input(e).is_err()));
+        // `Vis = 3` leses som en tilordning, og navnet avvises når den legges inn.
+        let assignment = c.parse("Vis = 3").expect("en tilordning");
+        assert!(matches!(assignment, Expr::Assign { ref name, params: None, .. } if name == "Vis"));
+        assert!(
+            matches!(c.scratch().input(assignment), Err(GeoError::ReservedName(n)) if n == "Vis")
+        );
     }
 }

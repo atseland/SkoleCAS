@@ -17,6 +17,7 @@ use crate::expression::{self, GeoEnv};
 use crate::graph;
 use crate::history::{Entry, Snapshot};
 use crate::naming::{auto_name, is_valid_name, name_error};
+use crate::object_table::Objects;
 use crate::sheet::{self, SheetData};
 use crate::{Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, SliderSpec, Style};
 
@@ -99,7 +100,7 @@ pub struct TextRow {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct State {
     /// Delt mellom tilstandene i angreloggen; et objekt kopieres først når det endres.
-    pub objects: BTreeMap<ObjectId, Arc<GeoObject>>,
+    pub objects: Objects,
     pub(crate) names: Arc<BTreeMap<String, ObjectId>>,
     /// Navnene på de midlertidige objektene i en kladd (se [`crate::inline`]), holdt utenfor
     /// `names` så kladden deler navnetabellen. Tom ellers.
@@ -123,7 +124,7 @@ impl PartialEq for State {
             && self
                 .objects
                 .iter()
-                .zip(&other.objects)
+                .zip(other.objects.iter())
                 .all(|((a, x), (b, y))| a == b && (Arc::ptr_eq(x, y) || x == y))
             && (Arc::ptr_eq(&self.names, &other.names) || self.names == other.names)
             && self.rows == other.rows
@@ -133,6 +134,21 @@ impl PartialEq for State {
 }
 
 impl State {
+    /// En kladd til å regne i: objektene, navnene og arket deles, og det en utregning ikke leser
+    /// (tekstrader, paneler og det som huskes om de andre objektene), tas ikke med. Å lage den
+    /// koster ikke mer jo flere objekter det er.
+    pub(crate) fn draft(&self) -> State {
+        State {
+            objects: self.objects.clone(),
+            names: Arc::clone(&self.names),
+            temporary_names: self.temporary_names.clone(),
+            degrees: self.degrees,
+            sheet: self.sheet.clone(),
+            deferred: self.deferred.draft(),
+            ..State::default()
+        }
+    }
+
     pub fn get(&self, id: ObjectId) -> Result<&GeoObject, GeoError> {
         self.objects.get(&id).map(|o| &**o).ok_or(GeoError::UnknownObject(id))
     }

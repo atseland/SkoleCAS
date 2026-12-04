@@ -17,11 +17,11 @@ use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
 use crate::command::{self, EXPRESSION};
 use crate::construction::{State, parse_context};
 use crate::expression::is_curve;
-use crate::picks::{Clicks, Rules};
-use crate::tools::{Pick, Slot, resolve_click, resolve_world};
+use crate::picks::{Clicks, Rules, Session};
+use crate::tools::{DEFAULT_VIEW, Pick, PlaneRules, Slot};
 use crate::{
-    Click, Construction, Dash, Definition, GeoError, ObjectId, ObjectKind, Point2, PointStyle,
-    Style, ToolOutcome,
+    Construction, Dash, Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, PointStyle,
+    Style, TextPiece,
 };
 
 /// Flest inndata, utdata og ledd i et verktøy.
@@ -216,6 +216,30 @@ fn acceptor(kind: ObjectKind) -> fn(ObjectKind) -> bool {
         // 3D-objekter kan ikke være inndata, se `validate`.
         _ => |_| false,
     }
+}
+
+/// Dypeste kjede av tekster som viser til tekster ved sammenligningen.
+const TEXT_DEPTH: u32 = 8;
+
+/// Viser objektet `x` i `a` det samme som `y` i `b`? Tekster sammenlignes slik de leses, siden
+/// henvisningene kan stå med navnet på et hjelpeobjekt.
+fn gives_the_same(a: &Construction, x: ObjectId, b: &Construction, y: ObjectId) -> bool {
+    fn same(a: &Construction, x: ObjectId, b: &Construction, y: ObjectId, depth: u32) -> bool {
+        match (a.value(x), b.value(y)) {
+            (Some(GeoValue::Text(first)), Some(GeoValue::Text(second))) => {
+                let (first, second) = (a.text_pieces(first), b.text_pieces(second));
+                first.len() == second.len()
+                    && first.iter().zip(&second).all(|pieces| match pieces {
+                        (TextPiece::Object(x), TextPiece::Object(y)) => {
+                            depth < TEXT_DEPTH && same(a, *x, b, *y, depth + 1)
+                        }
+                        (first, second) => format!("{first:?}") == format!("{second:?}"),
+                    })
+            }
+            (first, second) => format!("{first:?}") == format!("{second:?}"),
+        }
+    }
+    same(a, x, b, y, 0)
 }
 
 // Innsetting.
@@ -475,12 +499,7 @@ impl Construction {
         let mut scratch = self.scratch();
         let made = scratch.apply_tool(&tool, inputs, None)?;
         let originals = tool.outputs().filter_map(|s| self.find(&s.name));
-        let same = originals.zip(&made).all(|(old, new)| {
-            // Punktene i et geometrisk sted avhenger av hvor lang tid samplingen får, og en tekst
-            // viser til hjelpeobjektene med de nye navnene.
-            self.get(old).is_some_and(|o| matches!(o.kind, ObjectKind::Locus | ObjectKind::Text))
-                || format!("{:?}", self.value(old)) == format!("{:?}", scratch.value(*new))
-        });
+        let same = originals.zip(&made).all(|(old, new)| gives_the_same(self, old, &scratch, *new));
         if !same {
             return fail(msg!("tool.different"));
         }
@@ -629,96 +648,74 @@ impl Construction {
 
 // Klikk.
 
-/// Et verktøy brukeren har laget, i bruk: inndataene velges i rekkefølge, og nye punkter lages
-/// først når alle er valgt.
+/// Et verktøy brukeren har laget, med utsnittet grafer søkes i.
 #[derive(Debug, Clone)]
-pub struct CustomToolSession {
+pub struct Custom {
     tool: CustomTool,
-    clicks: Clicks<Pick>,
     view: (f64, f64),
 }
 
-impl Rules for CustomTool {
+impl Rules for Custom {
     type Pick = Pick;
-    type At = ();
+    type At = Point2;
 
     fn wants_more(&self, picks: &[Pick]) -> bool {
-        picks.len() < self.inputs.len()
+        picks.len() < self.tool.inputs.len()
+    }
+
+    fn at_value(&self, _picks: &[Pick]) -> Point2 {
+        Point2::new(0.0, 0.0)
     }
 
     fn build(
         &self,
         c: &mut Construction,
         clicks: &Clicks<Pick>,
-        (): (),
+        _at: Point2,
     ) -> Result<Vec<ObjectId>, GeoError> {
         let mut created = Vec::new();
         let args = clicks.picks.create(c, &mut created)?;
-        created.extend(c.apply_tool(self, &args, None)?);
+        created.extend(c.apply_tool(&self.tool, &args, None)?);
         Ok(created)
     }
 }
 
-impl CustomToolSession {
-    pub fn new(tool: CustomTool) -> Self {
-        CustomToolSession { tool, clicks: Clicks::default(), view: (-50.0, 50.0) }
+impl PlaneRules for Custom {
+    fn view(&self) -> (f64, f64) {
+        self.view
     }
 
-    pub fn tool(&self) -> &CustomTool {
-        &self.tool
+    fn set_view(&mut self, view: (f64, f64)) {
+        self.view = view;
     }
 
-    pub fn pick_count(&self) -> usize {
-        self.clicks.picks.len()
-    }
-
-    pub fn set_view(&mut self, from: f64, to: f64) {
-        if from.is_finite() && to.is_finite() && from < to {
-            self.view = (from, to);
-        }
-    }
-
-    /// Eksisterende objekter som er valgt så langt.
-    pub fn selected(&self) -> Vec<ObjectId> {
-        self.clicks.picks.selected()
-    }
-
-    fn slot(&mut self, c: &Construction) -> Option<Slot> {
-        self.clicks.forget_deleted(c);
-        let input = self.tool.inputs.get(self.clicks.picks.len())?;
+    fn slot(&self, picks: &[Pick]) -> Option<Slot> {
+        let input = self.tool.inputs.get(picks.len())?;
         Some(match input.kind {
             ObjectKind::Point => Slot::Point,
             kind => Slot::Object(acceptor(kind)),
         })
     }
+}
 
-    /// Et klikk der kalleren har bestemt målet.
-    pub fn click(&mut self, c: &mut Construction, click: Click) -> Result<ToolOutcome, GeoError> {
-        let Some(slot) = self.slot(c) else { return Ok(ToolOutcome::Ignored) };
-        match resolve_click(c, slot, click) {
-            Some(pick) => self.clicks.accept(c, &self.tool, pick, 1e-9, ()),
-            None => Ok(ToolOutcome::Ignored),
-        }
+/// Et verktøy brukeren har laget, i bruk: inndataene velges i rekkefølge, og nye punkter lages
+/// først når alle er valgt.
+pub type CustomToolSession = Session<Custom>;
+
+impl Session<Custom> {
+    pub fn new(tool: CustomTool) -> Self {
+        Session::start(Custom { tool, view: DEFAULT_VIEW })
     }
 
-    /// Et klikk i verdenskoordinater; `tolerance` er treffradien.
-    pub fn click_world(
-        &mut self,
-        c: &mut Construction,
-        position: Point2,
-        tolerance: f64,
-    ) -> Result<ToolOutcome, GeoError> {
-        let Some(slot) = self.slot(c) else { return Ok(ToolOutcome::Ignored) };
-        match resolve_world(c, slot, position, tolerance, self.view) {
-            Some(pick) => self.clicks.accept(c, &self.tool, pick, tolerance, ()),
-            None => Ok(ToolOutcome::Ignored),
-        }
+    pub fn tool(&self) -> &CustomTool {
+        &self.rules.tool
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Click, ToolOutcome};
 
     fn construction(lines: &[&str]) -> Construction {
         let mut c = Construction::new();
@@ -914,6 +911,36 @@ mod tests {
         assert_eq!(kinds, [ObjectKind::Locus, ObjectKind::Polygon, ObjectKind::Text]);
         let again = reload(&other);
         assert_eq!(again.len(), other.len());
+    }
+
+    /// Steder og tekster sjekkes som alt annet når en mal lages: de er like bare når de viser det
+    /// samme, uansett hva hjelpeobjektene heter.
+    #[test]
+    fn loci_and_texts_are_compared_by_what_they_show() {
+        let lines = |radius: &str, name: &str, value: &str| {
+            let mut c = construction(&["O = (0, 0)", &format!("A = ({radius}, 0)")]);
+            for line in [
+                "k = Sirkel(O, A)",
+                "P = PunktPå(k, 1)",
+                "M = Midtpunkt(P, A)",
+                "s = GeometriskSted(M, P)",
+                &format!("{name} = {value}"),
+                &format!("t = \"Verdi: %{name}\""),
+            ] {
+                let expr = c.parse(line).unwrap_or_else(|e| panic!("{line}: {e:?}"));
+                c.input(expr).unwrap_or_else(|e| panic!("{line}: {e}"));
+            }
+            c
+        };
+        let first = lines("2", "n", "7");
+        let compare = |other: &Construction, name: &str| {
+            gives_the_same(&first, id(&first, name), other, id(other, name))
+        };
+        let same = lines("2", "m", "7");
+        assert!(compare(&same, "s") && compare(&same, "t"));
+        let other = lines("3", "n", "8");
+        assert!(!compare(&other, "s"), "to ulike steder");
+        assert!(!compare(&other, "t"), "tekstene viser ulike tall");
     }
 
     #[test]

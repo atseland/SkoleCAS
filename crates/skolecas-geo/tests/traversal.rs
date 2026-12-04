@@ -128,3 +128,33 @@ fn inserted_and_deleted_rows_move_references_in_texts() {
     assert!(definition(&c, t).contains("? og %A2 og 100%%"), "{}", definition(&c, t));
     assert_eq!(values(&c), [8.0]);
 }
+
+#[test]
+fn matrices_survive_saving_before_and_after_renaming() {
+    let mut c = Construction::new();
+    set(&mut c, "A1", "7");
+    add(&mut c, "a = 2");
+    add(&mut c, "M = [[a, A1], [0, 1]]");
+    add(&mut c, "N = M * M");
+    let check = |c: &Construction| {
+        let records = c.export().unwrap();
+        let mut copy = Construction::import(&records, Vec::new()).unwrap_or_else(|e| panic!("{e}"));
+        copy.import_sheet(c.export_sheet(), c.column_widths().clone()).unwrap();
+        for name in ["M", "N"] {
+            let (mine, theirs) = (named(c, name), named(&copy, name));
+            assert_eq!(definition(&copy, theirs), definition(c, mine), "{name}");
+            assert_eq!(matrix(&copy, theirs), matrix(c, mine), "{name}");
+        }
+        assert_eq!(copy.export().unwrap(), records);
+    };
+    check(&c);
+    c.rename(named(&c, "a"), "q").unwrap();
+    c.rename(named(&c, "M"), "K").unwrap();
+    assert_eq!(definition(&c, named(&c, "K")), "K = [[q, A1], [0, 1]]");
+    assert!(definition(&c, named(&c, "N")).contains('K'));
+    c.rename(named(&c, "K"), "M").unwrap();
+    check(&c);
+    assert!(c.undo() && c.undo() && c.undo());
+    assert_eq!(definition(&c, named(&c, "M")), "M = [[a, A1], [0, 1]]");
+    check(&c);
+}

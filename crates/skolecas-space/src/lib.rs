@@ -24,6 +24,7 @@ mod geom;
 mod implicit;
 mod input;
 mod mesh;
+pub mod polynomial;
 mod sample;
 mod scene;
 mod solid;

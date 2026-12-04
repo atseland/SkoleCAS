@@ -209,10 +209,12 @@ expr fordi leksikalanalysen er den laveste som trenger den.
 - Leksikalanalysen, CAS, geometrien (plan, rom, lister, vektorer, regresjon, handlinger med mer),
   fordelingene i num, regnearket og opplesningen slår opp der. En motor kobler `Op` til sin egen
   utregning med en uttømmende `match`.
-- Deler flere eiere et navn (`Normal`, `Vektor`, `Median` …), sier `PRECEDENCE` hvilke som spørres
-  før konstruksjonen; hver svarer ut fra argumentene (`skolecas_geo::command::takes`). Rekkefølgen
-  i typesjekken og utregningen av vanlige uttrykk (`expression::check` med flere) står fortsatt i
-  koden der.
+- Deler flere eiere et navn (`Normal`, `Vektor`, `Median` …), sier `PRECEDENCE` hvem som spørres
+  først; hver svarer ut fra argumentene, og i geometrien går valget gjennom
+  `skolecas_geo::command::reaches`. `skolecas-geo/tests/shared_names.rs` har et tilfelle for hvert
+  delt navn. Rekkefølgen motorene får et helt uttrykk i (symbolsk, rom, lister, vektorer, i
+  `expression::check` og utregningen) står fortsatt i koden der, siden den også gjelder uttrykk uten
+  kommandonavn.
 - Foran `(` leses et kommandonavn uten forskjell på store og små bokstaver og får den
   registrerte skrivemåten (`ParseContext::define_command`); finnes flere, vinner den første med stor
   forbokstav, så rekkefølgen i tabellen teller. Geometrien og fordelingene slår deretter opp
@@ -225,10 +227,18 @@ expr fordi leksikalanalysen er den laveste som trenger den.
 Ny kommando: en rad i `COMMANDS` (og en variant i operasjonen), grenen i motoren, og en oppføring
 med hjelpetekst i registeret.
 
+Polynomer med flyttallskoeffisienter ganges ut ett sted, `skolecas_space::polynomial`: plan i 3D,
+linjer, kjeglesnitt og polynomsøk bruker den. Et 3D-uttrykk er et plan bare når det, med
+brukerfunksjonene satt inn, ganges ut til første grad i x, y, z; det prøves ikke i enkeltpunkter.
+Hvilke likninger som får *typen* plan eller linje, avgjøres av gradreglene i geometriens
+`polynomial.rs` (et plan skrives uten potenser og funksjonskall av koordinatene).
+
 Andre ting geometrien har ett sted: polynomgrad og koeffisienter (`polynomial.rs`), gjennomgangene
 av avhengighetsgrafen (`dependencies.rs`) og tilstandsmaskinen klikkverktøyene deler (`picks.rs`:
-`Clicks` tar imot valgene, og hvert verktøy svarer gjennom `Rules`). Verktøylinja i planet ligger i
-`tools/` (hva hvert verktøy tar imot, hva et klikk traff, og hva valgene blir til). Typesjekk og
+`Clicks` tar imot valgene, hvert verktøy svarer gjennom `Rules`, og et verktøy i bruk er en
+`Session`). Verktøylinja og egne verktøy deler dessuten klikkgangen i planet (`PlaneRules`).
+Verktøylinja i planet ligger i `tools/` (hva hvert verktøy tar imot, hva et klikk traff, og hva
+valgene blir til). Typesjekk og
 utregning av definisjonene går gjennom to uttømmende `match`-er i `compute.rs`, med en modul per
 familie under `compute/`.
 
@@ -258,8 +268,10 @@ vanlige reglene brukes der. Dermed:
   løsningsnummeret, så tolkningen ikke endrer seg når verdiene gjør det.
 
 Målefunksjoner i tall (`2*Avstand((0, 0), A)`) tar de samme argumentene, men ikke inne i
-funksjoner, der kladden måtte bygges for hver `x`. Kladden koster en kopi av objekttabellen per
-utregning av et slikt objekt; navnetabellen deles, og de midlertidige navnene står ved siden av.
+funksjoner, der kladden måtte bygges for hver `x`. Kladden (`State::draft`) deler objekt- og
+navnetabellen med tilstanden; de midlertidige objektene og navnene står ved siden av
+(`object_table.rs`), så prisen ikke vokser med antall objekter. Tallene måles av
+`skolecas-geo/tests/perf.rs`.
 
 
 ## Lister, vektorregning og regresjon

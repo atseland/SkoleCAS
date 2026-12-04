@@ -3,7 +3,8 @@
 //! Klikk samles opp som «valg» i økten. Nye punkter opprettes først når verktøyet har alt det
 //! trenger, så et avbrutt verktøy etterlater ingenting, og hele resultatet blir ett angresteg.
 //! `slots` sier hva hvert verktøy tar imot, `resolve` hva et klikk traff, og `build` hva valgene
-//! blir til; selve tilstandsmaskinen deles med de andre klikkverktøyene (`picks`).
+//! blir til; selve tilstandsmaskinen deles med de andre klikkverktøyene (`picks`), og klikkgangen
+//! i planet med de egne verktøyene ([`PlaneRules`]).
 
 use serde::{Deserialize, Serialize};
 
@@ -14,9 +15,10 @@ mod resolve;
 mod session;
 mod slots;
 
-pub(crate) use resolve::{Pick, resolve_click, resolve_world};
-pub use session::ToolSession;
-pub(crate) use slots::Slot;
+pub use resolve::Pick;
+pub(crate) use session::DEFAULT_VIEW;
+pub use session::{PlaneRules, ToolSession};
+pub use slots::Slot;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tool {

@@ -398,3 +398,42 @@ fn english_command_names_work_in_space() {
         assert_eq!(kind(&c, name), K::Solid, "{name}");
     }
 }
+
+// Planet leses av leddene, så et stort konstantledd spiser ikke koeffisientene.
+#[test]
+fn planes_far_from_the_origin_have_values() {
+    let mut c = Construction::new();
+    input(&mut c, "E: x + y + z = 10^20");
+    input(&mut c, "F: x + y + z = 100000000000000");
+    input(&mut c, "G: 0.1 x + z = 1");
+    for (name, normal, d) in [
+        ("E", Vec3::new(1.0, 1.0, 1.0), 1e20),
+        ("F", Vec3::new(1.0, 1.0, 1.0), 1e14),
+        ("G", Vec3::new(0.1, 0.0, 1.0), 1.0),
+    ] {
+        assert_eq!(kind(&c, name), K::Plane, "{name}");
+        match value(&c, name) {
+            GeoValue::Space(SpaceValue::Plane(p)) => assert_eq!((p.normal, p.d), (normal, d)),
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+}
+
+/// Typen avgjøres av skrivemåten: bare likninger uten potenser og funksjonskall av koordinatene er
+/// plan. Resten er flater, også når de tegnes flate.
+#[test]
+fn what_is_typed_as_a_plane() {
+    let mut c = Construction::new();
+    input(&mut c, "f(x) = 2x");
+    for (name, text, expected) in [
+        ("a", "a: x + y/2 - 3 = z", K::Plane),
+        ("b", "b: x^1 + z = 1", K::Surface),
+        ("d", "d: z = f(x) + y", K::Surface),
+        ("g", "g: x y - x y + z = 1", K::Surface),
+        ("h", "h: z = x + 10^(-12) x^2", K::Surface),
+    ] {
+        input(&mut c, text);
+        assert_eq!(kind(&c, name), expected, "{text}");
+        assert!(value(&c, name).is_defined() && meshes(&c, name) > 0, "{text}");
+    }
+}
