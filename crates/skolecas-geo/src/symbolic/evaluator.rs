@@ -87,21 +87,18 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
-        if let Some(kind) = series(name, args)
-            && self.lookup.binding(name).is_none()
-        {
-            return self.series(kind, name, args, bound, keep, depth);
-        }
-        if let Some(command) = fit::claims(name, args, self.lookup) {
-            return self.regression(command, args, bound, keep, depth);
-        }
-        if let Some(op) = lists::claims(name, args, self.lookup) {
-            return self.list(op, name, args, bound, keep, depth);
-        }
-        if let Some(kind) = family(name)
-            && self.lookup.binding(name).is_none()
-        {
-            return self.command(kind, name, args, bound, keep, depth);
+        match reading(name, args, self.lookup) {
+            Some(Reading::List(op)) => return self.list(op, name, args, bound, keep, depth),
+            Some(Reading::Regression(command)) => {
+                return self.regression(command, args, bound, keep, depth);
+            }
+            Some(Reading::Series(kind)) if self.lookup.binding(name).is_none() => {
+                return self.series(kind, name, args, bound, keep, depth);
+            }
+            Some(Reading::Command(kind)) if self.lookup.binding(name).is_none() => {
+                return self.command(kind, name, args, bound, keep, depth);
+            }
+            _ => {}
         }
         if let Some(value) = self.lookup.hook(name, args) {
             return Ok(value);

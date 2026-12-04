@@ -116,15 +116,34 @@ pub(super) fn derived_function(
     }
 }
 
+/// Hva den symbolske motoren leser et kall som.
+pub(super) enum Reading {
+    /// En listekommando; `Sum(l)` av en liste er ikke CAS-summen.
+    List(lists::Op),
+    Regression(fit::Command),
+    Series(Series),
+    Command(Family),
+}
+
+/// Eierne spørres i rekkefølgen i [`commands::PRECEDENCE`]; den første som kjenner kallet igjen,
+/// får det. Om et objekt brukeren har definert med samme navn går foran en følge eller en
+/// CAS-kommando, avgjør den som spør.
+pub(super) fn reading(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<Reading> {
+    commands::PRECEDENCE.into_iter().find_map(|owner| match owner {
+        Owner::List => lists::claims(name, args, lookup).map(Reading::List),
+        Owner::Regression => fit::claims(name, args, lookup).map(Reading::Regression),
+        Owner::Series => series(name, args).map(Reading::Series),
+        Owner::Cas => family(name).map(Reading::Command),
+        _ => None,
+    })
+}
+
 pub(super) fn is_command_call(name: &str, args: &[Expr], lookup: &dyn Lookup) -> bool {
-    // `Sum(l)` av en liste er ikke CAS-summen.
-    if fit::claims(name, args, lookup).is_some() {
-        return true;
+    match reading(name, args, lookup) {
+        Some(Reading::Regression(_) | Reading::Series(_)) => true,
+        Some(Reading::Command(_)) => lookup.binding(name).is_none(),
+        Some(Reading::List(_)) | None => false,
     }
-    if series(name, args).is_none() && lists::claims(name, args, lookup).is_some() {
-        return false;
-    }
-    series(name, args).is_some() || family(name).is_some() && lookup.binding(name).is_none()
 }
 
 /// Må uttrykket regnes ut av den symbolske motoren?

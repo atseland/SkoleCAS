@@ -236,7 +236,9 @@ brukerfunksjonene satt inn, ganges ut til første grad i x, y, z; det prøves ik
 Hvilke likninger som får *typen* plan eller linje, avgjøres av gradreglene i geometriens
 `polynomial.rs` (et plan skrives uten potenser og funksjonskall av koordinatene).
 
-Andre ting geometrien har ett sted: polynomgrad og koeffisienter (`polynomial.rs`), gjennomgangene
+Andre ting geometrien har ett sted: hvem som tar et helt uttrykk (`engines.rs`: rom, vektor og liste,
+i rekkefølgen i `commands::PRECEDENCE`; den symbolske motoren spørres først, og leser delte navn i
+samme rekkefølge), polynomgrad og koeffisienter (`polynomial.rs`), gjennomgangene
 av avhengighetsgrafen (`dependencies.rs`) og tilstandsmaskinen klikkverktøyene deler (`picks.rs`:
 `Clicks` tar imot valgene, hvert verktøy svarer gjennom `Rules`, og et verktøy i bruk er en
 `Session`). Verktøylinja og egne verktøy deler dessuten klikkgangen i planet (`PlaneRules`).

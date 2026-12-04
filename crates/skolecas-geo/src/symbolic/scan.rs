@@ -46,37 +46,41 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
             None => {}
         },
         Expr::Call { name, args } => {
-            if series(name, args).is_some()
-                && let Some((var, body)) = series_body(args)
-            {
-                let mut inner = bound.clone();
-                inner.insert(var);
-                scan_into(state, &body, &inner, sliders, out);
-                for a in &args[2..] {
-                    scan_into(state, a, bound, sliders, out);
-                }
-                return;
-            }
-            if fit::claims(name, args, &lookup).is_some() {
-                for a in args {
-                    scan_known(state, a, bound, out);
-                }
-                return;
-            }
-            if let Some(op) = lists::claims(name, args, &lookup) {
-                for (i, a) in args.iter().enumerate() {
-                    match i {
-                        1 if op == lists::Op::Filter => {
-                            let mut inner = bound.clone();
-                            inner.extend(lists::bound_in_filter(args, &lookup));
-                            scan_into(state, a, &inner, false, out);
+            match reading(name, args, &lookup) {
+                Some(Reading::Series(_)) => {
+                    if let Some((var, body)) = series_body(args) {
+                        let mut inner = bound.clone();
+                        inner.insert(var);
+                        scan_into(state, &body, &inner, sliders, out);
+                        for a in &args[2..] {
+                            scan_into(state, a, bound, sliders, out);
                         }
-                        2 if op == lists::Op::Filter => {}
-                        _ => scan_known(state, a, bound, out),
+                        return;
                     }
                 }
-                return;
+                Some(Reading::Regression(_)) => {
+                    for a in args {
+                        scan_known(state, a, bound, out);
+                    }
+                    return;
+                }
+                Some(Reading::List(op)) => {
+                    for (i, a) in args.iter().enumerate() {
+                        match i {
+                            1 if op == lists::Op::Filter => {
+                                let mut inner = bound.clone();
+                                inner.extend(lists::bound_in_filter(args, &lookup));
+                                scan_into(state, a, &inner, false, out);
+                            }
+                            2 if op == lists::Op::Filter => {}
+                            _ => scan_known(state, a, bound, out),
+                        }
+                    }
+                    return;
+                }
+                Some(Reading::Command(_)) | None => {}
             }
+            // Også en sum uten brukbar løpevariabel leses som CAS-kommandoen.
             if let Some(kind) = family(name) {
                 let variables = command_variables(kind, args, &lookup);
                 let mut inner = bound.clone();

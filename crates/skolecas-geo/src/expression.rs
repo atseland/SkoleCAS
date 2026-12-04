@@ -18,10 +18,10 @@ use skolecas_expr::{
 use crate::compute::measure;
 use crate::construction::State;
 use crate::distributions;
+use crate::engines::engines;
 use crate::polynomial;
 use crate::symbolic::{self, StateLookup};
 use crate::{GeoError, GeoValue, ObjectId, ObjectKind, Vec2};
-use crate::{lists, vectors};
 
 /// Koordinatnavnene; de er bundet i likninger og ulikheter og blir aldri glidere.
 pub(crate) const COORDINATES: [&str; 3] = ["x", "y", "z"];
@@ -261,10 +261,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
     if symbolic::contains(expr, &StateLookup(state)) {
         return symbolic::check(state, expr);
     }
-    if let Some(checked) = crate::space::check(state, expr) {
-        return checked;
-    }
-    if let Some(checked) = lists::check(state, expr).or_else(|| vectors::check(state, expr)) {
+    if let Some(checked) = engines().find_map(|engine| engine.check(state, expr)) {
         return checked;
     }
     let mut parents = BTreeSet::new();
@@ -369,15 +366,10 @@ pub(crate) fn walk(
     parents: &mut BTreeSet<ObjectId>,
 ) -> Result<(), GeoError> {
     // Vektorregning og listekommandoer.
-    if bound.is_empty()
-        && let Some(lowered) = vectors::as_number(state, expr)
-    {
-        return walk(state, &lowered?, bound, parents);
-    }
-    if let Expr::Call { name, args } = expr
-        && lists::check_number_call(state, name, args, parents)?
-    {
-        return Ok(());
+    for engine in engines() {
+        if engine.walk(state, expr, bound, parents)? {
+            return Ok(());
+        }
     }
     // En likhet kan stå som vilkår i `If` og i logiske uttrykk.
     let conditions: Vec<(&Expr, bool)> = match expr {
@@ -669,14 +661,8 @@ impl Env for GeoEnv<'_> {
     }
 
     fn call_expr(&self, name: &str, args: &[Expr]) -> Option<Result<f64, EvalError>> {
-        if let Some(value) = lists::number_call(self.state, name, args) {
-            return Some(Ok(value));
-        }
-        if name == "abs" || vectors::gives_vector(name) {
-            let call = Expr::call(name, args.to_vec());
-            if vectors::is_operation(self.state, &call) {
-                return Some(eval_f64(&vectors::scalar(self.state, &call), self));
-            }
+        if let Some(value) = engines().find_map(|engine| engine.call_value(self, name, args)) {
+            return Some(value);
         }
         let hook = hook(name)?;
         let objects = args

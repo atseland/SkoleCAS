@@ -38,6 +38,7 @@ mod polynomial;
 mod search;
 pub use search::WHOLE_LINE;
 mod distributions;
+mod engines;
 mod fit;
 mod history;
 mod hit;
