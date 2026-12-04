@@ -480,7 +480,7 @@ pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f
     let Some(object) = state.objects.get(&id).filter(|o| o.value.is_defined()) else {
         return Vec::new();
     };
-    // --- conic --- parametrisert, ikke sporet i et rutenett.
+    // Parametrisert, ikke sporet i et rutenett.
     if let GeoValue::Conic(c) = &object.value {
         return c.polylines(view);
     }

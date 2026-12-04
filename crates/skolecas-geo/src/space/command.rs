@@ -78,7 +78,7 @@ pub(super) fn is_space_argument(state: &State, arg: &Expr) -> bool {
     match arg {
         Expr::Symbol(name) => state.by_name(name).is_ok_and(|o| o.kind.is_space()),
         Expr::Tuple(items) => items.len() == 3,
-        // --- nested --- en romkommando inne i en annen.
+        // En romkommando inne i en annen.
         Expr::Call { name, args } => find(state, name, args).is_some(),
         _ => false,
     }
@@ -89,7 +89,7 @@ pub(super) fn find(state: &State, name: &str, args: &[Expr]) -> Option<Cmd> {
     let cmd = lookup(name)?;
     (!shared(name)
         || args.iter().any(|a| is_space_argument(state, a))
-        // --- nested --- `Vektor(1, 2, 3)` er en vektor i rommet.
+        // `Vektor(1, 2, 3)` er en vektor i rommet.
         || (cmd == Cmd::Vector
             && args.len() == 3
             && args.iter().all(|a| type_of(state, a) == Ty::Number)))
@@ -227,7 +227,7 @@ pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, G
     let tys = types(state, args);
     let mut parents = BTreeSet::new();
     for (arg, ty) in args.iter().zip(&tys) {
-        // --- nested --- det indre kallet sjekkes for seg, og foreldrene hans blir våre.
+        // Det indre kallet sjekkes for seg, og foreldrene hans blir våre.
         if let Some(nested) = match arg {
             Expr::Call { name, args } => inner(state, arg)
                 .map(|(cmd, args, _)| check(state, cmd, args))

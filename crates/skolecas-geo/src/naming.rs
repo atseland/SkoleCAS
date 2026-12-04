@@ -83,7 +83,7 @@ pub(crate) fn is_valid_name(name: &str) -> bool {
     if !starts_with_letter
         || RESERVED.contains(&name)
         || skolecas_expr::is_builtin_function(name)
-        // --- kommandonavn --- alle kommandonavnene i registeret.
+        // Alle kommandonavnene i registeret.
         || crate::names::is_reserved_command_name(name)
     {
         return false;

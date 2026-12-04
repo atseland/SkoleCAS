@@ -18,7 +18,7 @@ fn value_text(c: &Construction, o: &GeoObject) -> Option<String> {
         }
         _ if o.kind.is_sampled() || matches!(o.definition, Definition::Expression(_)) => {
             let text = to_text(&c.definition_expr(o.id).ok()?);
-            // --- named --- verdien av `k: x^2 + y^2 = 4` er likningen uten navnet.
+            // Verdien av `k: x^2 + y^2 = 4` er likningen uten navnet.
             if let Some(body) = text.strip_prefix(&format!("{}: ", o.name)) {
                 return Some(body.to_owned());
             }

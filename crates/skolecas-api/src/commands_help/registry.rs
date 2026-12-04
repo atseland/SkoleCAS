@@ -2056,7 +2056,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[with(&["a = 1"], "SettVerdi(a, 3)"), with(AB, "SettVerdi(A, (1, 1))")],
     ),
-    // --- dynamics --- trekanten, buer og passer.
+    // Trekanten, buer og passer.
     command(
         Category::Geometry,
         &["Tyngdepunkt", "Centroid"],

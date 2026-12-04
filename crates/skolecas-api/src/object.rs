@@ -91,9 +91,9 @@ fn value_of(value: &GeoValue) -> Option<Value> {
     Some(match value {
         GeoValue::Number(n) => Value::Number(*n),
         GeoValue::Point(p) => point(*p),
-        // --- dynamics --- buer vises med lengden, sektorer med arealet.
+        // Buer vises med lengden, sektorer med arealet.
         GeoValue::Arc(a) => Value::Number(if a.sector { a.area() } else { a.length() }),
-        // --- lists --- en liste med andre objekter har ingen verdilinje.
+        // En liste med andre objekter har ingen verdilinje.
         GeoValue::List(items) => Value::List(items.iter().map(value_of).collect::<Option<_>>()?),
         GeoValue::Segment { start, end } => Value::Number(start.distance(*end)),
         GeoValue::Vector { start, end } => point(*end - *start),
@@ -179,7 +179,7 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     if written_out {
         return None;
     }
-    // --- lists --- ja/nei-svar.
+    // Ja/nei-svar.
     if object.is_predicate()
         && let GeoValue::Number(v) = object.value
     {
@@ -206,7 +206,7 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
         GeoValue::Line(l) => line_equation(l.origin, l.dir).map(plain),
         GeoValue::Ray { .. } => None,
         GeoValue::Circle { center, radius } => Some(circle_equation(*center, *radius)),
-        // --- conic --- likningen, med mindre den står i definisjonen fra før.
+        // Likningen, med mindre den står i definisjonen fra før.
         GeoValue::Conic(c) => {
             crate::conic::decimal(object, c).filter(|v| !equation || !repeats(object, &v.text))
         }
@@ -304,7 +304,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
             problem = Some(ErrorDto::from(message.clone()));
             (None, None)
         }
-        // --- conic --- standardformen er den eksakte visningen.
+        // Standardformen er den eksakte visningen.
         None if object.kind == Kind::Conic => (
             crate::conic::exact(object).filter(|v| {
                 !matches!(object.definition, Definition::Expression(_)) || !repeats(object, &v.text)

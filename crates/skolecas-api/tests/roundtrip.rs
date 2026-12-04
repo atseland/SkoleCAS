@@ -52,11 +52,11 @@ fn variant(d: &D) -> &'static str {
         D::YIntercept { .. } => "YIntercept",
         D::GraphIntersection { .. } => "GraphIntersection",
         D::Expression(_) => "Expression",
-        // --- conic --- alle konstruksjonene prøves i [`conics`].
+        // Alle konstruksjonene prøves i [`conics`].
         D::Conic(_) => "Conic",
-        // --- inline --- se [`written`].
+        // Se [`written`].
         D::Inline(_) => "Inline",
-        // --- dynamics --- se [`dynamics`].
+        // Se [`dynamics`].
         D::Locus { .. } => "Locus",
         D::Shape(_) => "Shape",
     }

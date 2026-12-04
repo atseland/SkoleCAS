@@ -231,7 +231,7 @@ impl Speaker {
                     }
                     None => self.symbol(name),
                 };
-                // --- named --- `k: x^2 + y^2 = 4` leses ikke «k er lik … er lik 4».
+                // `k: x^2 + y^2 = 4` leses ikke «k er lik … er lik 4».
                 let condition = matches!(
                     &**value,
                     Expr::Equation { .. }

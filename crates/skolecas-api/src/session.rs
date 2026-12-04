@@ -327,7 +327,7 @@ impl Session {
             Err(result) => return *result,
         };
         let own = defined_name(&expr).map(str::to_owned);
-        // --- dynamics --- spor følger også verdier som settes ved inntasting.
+        // Spor følger også verdier som settes ved inntasting.
         self.protocol_step = None;
         self.record_traces();
         let result = self.construction.input(expr);
@@ -492,7 +492,7 @@ impl Session {
     /// Objektet nærmest punktet, innenfor pekerens rekkevidde.
     pub fn pick(&self, x: f64, y: f64, units_per_px: f64) -> Option<PickDto> {
         let c = &self.construction;
-        // --- dynamics --- steg som ikke spilles av ennå, kan ikke treffes.
+        // Steg som ikke spilles av ennå, kan ikke treffes.
         let hidden = self.step_hidden();
         let id = *c.hit_test(x, y, HIT_PX * units_per_px).iter().find(|id| !hidden.contains(id))?;
         let object = c.get(id)?;
@@ -515,7 +515,7 @@ impl Session {
         }
         let _format = self.format_scope();
         let mut list = grid::grid_with(vp, options);
-        // --- dynamics --- sporene ligger under objektene.
+        // Sporene ligger under objektene.
         if view == "graphics" {
             self.traces.note_viewport(vp);
         }
@@ -595,7 +595,7 @@ impl Session {
     /// Et klikk med et verktøy valgt.
     pub fn tool_click(&mut self, click: &ToolClick) -> ToolResult {
         self.end_gesture();
-        // --- dynamics --- verktøy virker på hele konstruksjonen.
+        // Verktøy virker på hele konstruksjonen.
         self.protocol_step = None;
         self.space_tool = None;
         if click.tool.starts_with(crate::custom_tools::PREFIX) {
@@ -629,7 +629,7 @@ impl Session {
             return result;
         }
         self.end_gesture();
-        // --- dynamics --- tekstverktøyet tar teksten slik den er skrevet.
+        // Tekstverktøyet tar teksten slik den er skrevet.
         let parsed = match &self.tool {
             Some(tool) if tool.tool() == Tool::Text => Ok(Expr::Text(text.to_owned())),
             _ => self.construction.parse(text),
@@ -787,7 +787,7 @@ impl Session {
     /// Erstatt innholdet med et dokument. Angrehistorikken tømmes, og dokumentet regnes som lagret
     /// uten fil. Ved feil endres ingenting.
     pub fn load_document(&mut self, source: &Document) -> Result<(), Message> {
-        // --- kommandonavn --- objekter med navnet til en kommando får nytt navn.
+        // Objekter med navnet til en kommando får nytt navn.
         let mut frame = crate::legacy_names::repaired(source).into_owned();
         // Filer uten egne valg får appens, så de ikke bytter avrunding eller vinkelenhet.
         if !frame.settings.chosen {

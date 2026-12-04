@@ -142,9 +142,9 @@ fn look(object: &ObjectRecord) -> Look {
         condition: None,
         fixed: s.fixed,
         unselectable: s.unselectable,
-        // --- conic --- ligger i geometrikjernens del av posten, se [`record`].
+        // Ligger i geometrikjernens del av posten, se [`record`].
         general_form: false,
-        // --- dynamics --- likeså. Fargeuttrykkene tolkes med vilkårene.
+        // Også der. Fargeuttrykkene tolkes med vilkårene.
         trace: false,
         breakpoint: false,
         color_rule: None,

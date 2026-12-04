@@ -187,7 +187,7 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
         D::Conic(def) => conic::parts(def),
         D::Locus { point, driver } => ("Locus", vec![O(*point), O(*driver)]),
         D::Shape(def) => (def.tag(), def.object_parents().into_iter().map(O).collect()),
-        // --- inline --- argumentene står slik de ble skrevet.
+        // Argumentene står slik de ble skrevet.
         D::Inline(def) => (
             spec_tagged(def.tool()).map_or("", |s| s.tag),
             def.arguments().iter().cloned().map(E).collect(),
@@ -345,7 +345,7 @@ pub(crate) fn decode(state: &State, tag: &str, args: &[Expr]) -> Result<Definiti
         }
         _ => {
             let spec = &spec_tagged(tag).ok_or(UNKNOWN)?;
-            // --- inline --- et argument som ikke er et navn, der det skal stå et objekt.
+            // Et argument som ikke er et navn, der det skal stå et objekt.
             if args
                 .iter()
                 .enumerate()
@@ -373,7 +373,7 @@ pub(crate) fn interpret(
     args: &[Expr],
 ) -> Result<Vec<Definition>, GeoError> {
     let mut scratch = Cow::Borrowed(state);
-    // --- inline --- skrivemåten til de midlertidige objektene, etter navn i kladden.
+    // Skrivemåten til de midlertidige objektene, etter navn i kladden.
     let mut written = BTreeMap::new();
     let found = resolve(&mut scratch, name, args, &mut written)?;
     found
@@ -459,7 +459,7 @@ fn resolve(
         }
         let state: &State = scratch;
         let attempts: Vec<Vec<Expr>> = if optional {
-            // --- conic --- noen egenskaper og skjæringer har inntil fire løsninger.
+            // Noen egenskaper og skjæringer har inntil fire løsninger.
             (1..=conic::index_limit(spec.tag) as i64)
                 .map(|i| bound.iter().cloned().chain([Expr::int(i)]).collect())
                 .collect()
@@ -498,7 +498,7 @@ fn resolve(
             return Ok(found);
         }
     }
-    // --- lists --- `Normal` med bare tall er nok ment som fordelingen.
+    // `Normal` med bare tall er nok ment som fordelingen.
     if commands::find(Owner::Distribution, name).is_some()
         && args.iter().all(|a| distributions::is_numeric(scratch, a))
     {

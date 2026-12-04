@@ -173,7 +173,7 @@ impl Picked for Pick {
 }
 
 fn is_circle(k: ObjectKind) -> bool {
-    // --- conic --- tangentverktøyet virker på begge.
+    // Tangentverktøyet virker på begge.
     matches!(k, ObjectKind::Circle | ObjectKind::Conic)
 }
 
@@ -604,7 +604,7 @@ impl ToolSession {
         use Definition as D;
         use Tool as T;
 
-        // --- dynamics --- en tekst på et nytt sted lager ikke noe punkt.
+        // En tekst på et nytt sted lager ikke noe punkt.
         if self.tool == T::Text {
             return self.build_text(c);
         }
@@ -638,7 +638,7 @@ impl ToolSession {
                 let param = c.value(*carrier).and_then(|v| project(v, at)).unwrap_or(0.0);
                 vec![D::PointOnObject { object: *carrier, param }]
             }
-            // --- conic --- med kjeglesnitt lages bare punktene som finnes (grenen under).
+            // Med kjeglesnitt lages bare punktene som finnes (grenen under).
             (T::Intersect, [a, b])
                 if kinds.iter().all(|k| k.is_intersectable())
                     && !kinds.contains(&ObjectKind::Conic) =>
@@ -685,7 +685,7 @@ impl ToolSession {
             }
             (T::Tangents, [_, _]) => {
                 let (circle, point) = point_last(&ids);
-                // --- conic --- fra et punkt på et kjeglesnitt går det bare én tangent.
+                // Fra et punkt på et kjeglesnitt går det bare én tangent.
                 let count = crate::conic::tangent_count(&c.state, point, circle);
                 (0..count).map(|index| D::Tangent { point, circle, index }).collect()
             }

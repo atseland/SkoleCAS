@@ -321,7 +321,7 @@ impl Session {
         count: u16,
     ) -> Result<(), ErrorDto> {
         self.construction_mut().shift_sheet(rows, delete, at, count).map_err(|e| failed(&e))?;
-        // --- utklipp --- adressene i det som er kopiert gjelder ikke lenger.
+        // Adressene i det som er kopiert gjelder ikke lenger.
         self.clipboard = None;
         Ok(())
     }

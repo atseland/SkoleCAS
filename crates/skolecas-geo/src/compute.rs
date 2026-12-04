@@ -226,7 +226,7 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
             K::Point
         }
         D::Conic(def) => conic::analyze(state, def)?,
-        // --- inline --- kladden gir både typen og foreldrene.
+        // Kladden gir både typen og foreldrene.
         D::Inline(def) => {
             let c = crate::inline::check(state, def)?;
             return Ok(Analysis { kind: c.kind, parents: c.parents });
@@ -253,7 +253,7 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
 
 /// Hvor mange skjæringspunkter to kurvetyper høyst kan ha.
 pub(crate) fn intersection_count(a: ObjectKind, b: ObjectKind) -> usize {
-    // --- conic --- en rett kurve møter et kjeglesnitt i to punkter, to krumme i fire.
+    // En rett kurve møter et kjeglesnitt i to punkter, to krumme i fire.
     if a == ObjectKind::Conic || b == ObjectKind::Conic {
         return if a.is_straight() || b.is_straight() { 2 } else { 4 };
     }
@@ -278,7 +278,7 @@ fn intersect_conic(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
 
 /// Skjæringspunkt nr. `index` mellom to kurver.
 pub(crate) fn intersect(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
-    // --- dynamics --- en bue skjærer som sirkelen sin, der punktet ligger på buen.
+    // En bue skjærer som sirkelen sin, der punktet ligger på buen.
     if let GeoValue::Arc(arc) = a {
         let circle = GeoValue::Circle { center: arc.center, radius: arc.radius };
         return intersect(&circle, b, index).filter(|p| arc.spans(*p));
@@ -387,13 +387,13 @@ fn regular_polygon(a: Point2, b: Point2, n: u32) -> Option<Vec<Point2>> {
 
 /// Verdien til et objekt ut fra gjeldende verdier hos foreldrene.
 pub(crate) fn evaluate(state: &State, object: &GeoObject) -> GeoValue {
-    // --- locus --- stedet finnes også når punktet er udefinert akkurat nå.
+    // Stedet finnes også når punktet er udefinert akkurat nå.
     if let Definition::Locus { point, driver } = object.definition {
         return crate::locus::evaluate(state, point, driver);
     }
     let all_defined =
         object.parents.iter().all(|p| state.objects.get(p).is_some_and(|o| o.value.is_defined()));
-    // --- dynamics --- en tekst vises selv om en verdi i den er udefinert.
+    // En tekst vises selv om en verdi i den er udefinert.
     if !all_defined && object.kind != ObjectKind::Text {
         return GeoValue::Undefined;
     }
@@ -537,7 +537,7 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
         D::Expression(_) => expression_value(object.kind, object.effective_expr()?, &env)?,
         D::Conic(def) => conic::evaluate(state, def)?,
         D::Inline(def) => crate::inline::evaluate(state, def)?,
-        // --- locus --- regnes ut i [`evaluate`].
+        // Regnes ut i [`evaluate`].
         D::Locus { .. } => return None,
         D::Shape(def) => crate::shapes::evaluate(state, def)?,
     })
@@ -581,7 +581,7 @@ fn fits(kind: ObjectKind, value: &GeoValue) -> bool {
 }
 
 fn expression_value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<GeoValue> {
-    // --- lists --- lister og vektorregning.
+    // Lister og vektorregning.
     if let Some(value) = lists::value(env.state(), expr) {
         // `Element(l, n)` i en blandet liste kan peke på et ledd av en annen type enn den
         // objektet fikk da det ble laget; da er det udefinert.

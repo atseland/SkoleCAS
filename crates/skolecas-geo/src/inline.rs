@@ -142,7 +142,7 @@ fn expression_definition(state: &State, arg: &Expr) -> Definition {
         || expression::is_region(arg)
         || expression::curve_parts(arg).is_some()
         || matches!(arg, Expr::List(_) | Expr::Text(_) | Expr::Tuple(_));
-    // --- lists --- en regresjon er en funksjon av x.
+    // En regresjon er en funksjon av x.
     if structural || !lists::uses_x(arg) && fit::model_of(arg).is_none() {
         return Definition::Expression(arg.clone());
     }

@@ -131,7 +131,7 @@ impl Construction {
             || crate::ode::is_call(&value)
             || expression::text_parts(&value).is_some()
             || matches!(value, Expr::List(_) | Expr::Text(_) | Expr::Tuple(_));
-        // --- lists --- `x` i vilkåret til `Filtrer` gjør ikke uttrykket til en funksjon.
+        // `x` i vilkåret til `Filtrer` gjør ikke uttrykket til en funksjon.
         if structural || !lists::uses_x(&value) {
             return Parsed { name, expr: value };
         }
@@ -196,7 +196,7 @@ impl Construction {
     ) -> Result<Vec<ObjectId>, GeoError> {
         // Kommandoargumenter og målefunksjoner viser til objekter som må finnes.
         if matches!(expr, Expr::Call { name, args } if expression::is_hook(name)
-            // --- 3d --- kommandoene viser til objekter som må finnes.
+            // Kommandoene viser til objekter som må finnes.
             || crate::space::claims(&self.state, name, args))
         {
             return Ok(Vec::new());
@@ -242,14 +242,14 @@ impl Construction {
             if new
                 && (object.kind.is_sampled()
                     || matches!(object.kind, ObjectKind::Surface | ObjectKind::Curve3)
-                    // --- conic --- innskrevne likninger får farge etter tur, konstruerte ikke.
+                    // Innskrevne likninger får farge etter tur, konstruerte ikke.
                     || (object.kind == ObjectKind::Conic
                         && matches!(object.definition, Definition::Expression(_)))
                     || matches!(object.kind, ObjectKind::Number | ObjectKind::List))
             {
                 object.style.color = colored.to_owned();
             }
-            // --- ode --- navnet ville stått midt i retningsfeltet.
+            // Navnet ville stått midt i retningsfeltet.
             if new && object.definition.expr().is_some_and(crate::ode::is_field) {
                 object.style.label_visible = false;
             }
@@ -309,7 +309,7 @@ impl Construction {
     /// blir glidere. Alt blir ett angresteg.
     pub fn input(&mut self, expr: Expr) -> Result<Vec<ObjectId>, GeoError> {
         self.transaction(|c| {
-            // --- dynamics --- `Farge`, `Vis`, `Skjul` og `SettVerdi`.
+            // `Farge`, `Vis`, `Skjul` og `SettVerdi`.
             if let Some(changed) = c.input_action(&expr) {
                 return changed;
             }
@@ -339,7 +339,7 @@ impl Construction {
             let id = ObjectId(c.next_id + 1);
             c.next_id = id.0;
             let sliders = c.add_missing_sliders(&expr, name.as_deref())?;
-            // --- kommandonavn --- en løsning uten navn heter `L`.
+            // En løsning uten navn heter `L`.
             let solution = symbolic::is_solution(&expr);
             let definition = Definition::Expression(expr);
             let name = match name {
@@ -394,7 +394,7 @@ impl Construction {
         if let Some((kind, ids)) = command::graph_command(&self.state, call, args) {
             return Ok(Intent::Graph(kind, ids));
         }
-        // --- inline --- `Skjæring(f, y = 2)`.
+        // `Skjæring(f, y = 2)`.
         let found = match command::inline_graph_command(&self.state, call, args) {
             Some(Ok(found)) if found.is_empty() => return Err(no_points()),
             Some(found) => found,
@@ -424,7 +424,7 @@ impl Construction {
     ) -> Option<Result<Definition, GeoError>> {
         let [rest @ .., number] = args else { return None };
         let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
-        // --- inline --- `GrafSkjæring(x^2, x + 2, 1)`.
+        // `GrafSkjæring(x^2, x + 2, 1)`.
         if let Some(found) = command::inline_graph_command(&self.state, call, rest) {
             return Some(match found {
                 Ok(mut found) if index <= found.len() => Ok(found.swap_remove(index - 1)),
@@ -614,7 +614,7 @@ impl Construction {
                 c.mark_named(id)?;
             }
             let name = given.unwrap_or(old);
-            // --- kommandonavn --- samme tolkning som ved inntasting.
+            // Samme tolkning som ved inntasting.
             let found = match c.classify(&expr)? {
                 Intent::Value => None,
                 Intent::Commands(definitions) => Some(definitions),

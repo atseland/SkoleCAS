@@ -118,7 +118,7 @@ fn shape(value: &GeoValue) -> Option<(Shape, Point2)> {
         | GeoValue::Curve { .. }
         | GeoValue::List(_)
         | GeoValue::Text(_)
-        // --- 3d --- tegnes av `Construction::space_items`.
+        // Tegnes av `Construction::space_items`.
         | GeoValue::Space(_)
         | GeoValue::Matrix(_)
         | GeoValue::Undefined => return None,
@@ -200,7 +200,7 @@ impl Construction {
             .filter(|o| self.is_shown(o.id))
             .partition(|o| matches!(o.value, GeoValue::List(_)));
         let mut out: Vec<GeoPrimitive> = others.into_iter().flat_map(primitives_of).collect();
-        // --- lists --- et ledd som allerede tegnes av et eget objekt, tegnes ikke en gang til:
+        // Et ledd som allerede tegnes av et eget objekt, tegnes ikke en gang til:
         // kopien ville ligget oppå punktet og tatt pekeren fra det.
         let copies: Vec<GeoPrimitive> = lists
             .into_iter()

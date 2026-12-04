@@ -89,7 +89,7 @@ impl GeoObject {
                     | Definition::PointOnObject { .. }
                     | Definition::PointAtDistance { .. }
             )
-            // --- inline --- et punkt på en skrevet kurve dras langs den.
+            // Et punkt på en skrevet kurve dras langs den.
             || !self.style.look.fixed
                 && matches!(&self.definition, Definition::Inline(d) if d.is_point_on_object())
     }
@@ -162,7 +162,7 @@ impl State {
 
     pub(crate) fn refresh(&mut self, id: ObjectId) {
         let Some(object) = self.objects.get(&id).cloned() else { return };
-        // --- locus --- samples med egne regler for bildebudsjettet.
+        // Samples med egne regler for bildebudsjettet.
         if let Definition::Locus { point, driver } = object.definition {
             drop(object);
             crate::locus::refresh(self, id, point, driver);
@@ -219,7 +219,7 @@ impl State {
             Definition::FreePoint { x, y } => named(Expr::Tuple(vec![literal(*x)?, literal(*y)?])),
             Definition::Expression(expr) => match expr {
                 Expr::Assign { .. } => expr.clone(),
-                // --- named --- likninger og ulikheter uten eget navn står for seg selv.
+                // Likninger og ulikheter uten eget navn står for seg selv.
                 other if !object.named && expression::is_region(other) => other.clone(),
                 other => named(other.clone()),
             },
@@ -456,7 +456,7 @@ impl Construction {
         }
         self.state.deferred.spent = Duration::ZERO;
         let before = self.snapshot();
-        // --- skall --- også en panic ruller endringen tilbake, før den går videre.
+        // Også en panic ruller endringen tilbake, før den går videre.
         let applied = panic::catch_unwind(AssertUnwindSafe(|| {
             let value = f(&mut self.state)?;
             let changed = before.state != self.state;
@@ -607,7 +607,7 @@ impl Construction {
     pub fn undo(&mut self) -> bool {
         self.close_groups();
         let Some(previous) = self.undo.pop() else { return false };
-        // --- skall --- en kopi, så tilstanden står igjen hvis byttet får panic.
+        // En kopi, så tilstanden står igjen hvis byttet får panic.
         let (state, revision, back) = previous.swap(self.state.clone(), self.revision);
         self.redo.push(back);
         (self.state, self.revision) = (state, revision);
@@ -618,7 +618,7 @@ impl Construction {
     pub fn redo(&mut self) -> bool {
         self.close_groups();
         let Some(next) = self.redo.pop() else { return false };
-        // --- skall --- en kopi, så tilstanden står igjen hvis byttet får panic.
+        // En kopi, så tilstanden står igjen hvis byttet får panic.
         let (state, revision, back) = next.swap(self.state.clone(), self.revision);
         self.undo.push(back);
         (self.state, self.revision) = (state, revision);
@@ -870,7 +870,7 @@ impl Construction {
             names.insert(new.to_owned(), id);
             let object = state.get_mut(id)?;
             object.name = new.to_owned();
-            // --- named --- et valgt navn vises også for likninger.
+            // Et valgt navn vises også for likninger.
             object.named = true;
             set_function_name(object.definition.expr_mut(), new);
             for d in dependents {
@@ -1145,9 +1145,9 @@ pub(crate) fn transformed_source(def: &Definition) -> Option<ObjectId> {
 pub(crate) fn parse_context<'a>(
     objects: impl IntoIterator<Item = (&'a str, ObjectKind)>,
 ) -> ParseContext {
-    // --- kommandonavn --- kommandoene kjennes uansett store og små bokstaver.
+    // Kommandoene kjennes uansett store og små bokstaver.
     let mut ctx = crate::names::command_context();
-    // --- ode --- `K0 (1 + r)` er et produkt så lenge `K0` ikke er en funksjon.
+    // `K0 (1 + r)` er et produkt så lenge `K0` ikke er en funksjon.
     ctx.read_numbered_names_as_factors();
     crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
     // Kommandoene og målefunksjonene leses som kall. `x` og `y` utelates: `x(A)` blir et kall når

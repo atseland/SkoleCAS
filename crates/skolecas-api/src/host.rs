@@ -85,7 +85,7 @@ impl Host {
             files,
             suspect: None,
         };
-        // --- skall --- etter at eksamen er tatt opp igjen, så fritekst holdes utenfor.
+        // Etter at eksamen er tatt opp igjen, så fritekst holdes utenfor.
         host.apply_defaults();
         host.sync_library();
         host

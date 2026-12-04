@@ -144,7 +144,7 @@ impl Construction {
         rows: Vec<TextRow>,
         degrees: bool,
     ) -> Result<Construction, LoadError> {
-        // --- kommandonavn --- objekter med navnet til en kommando får nytt navn.
+        // Objekter med navnet til en kommando får nytt navn.
         let repairs = NameRepairs::plan(
             records.iter().map(|r| (r.name.as_str(), r.kind, r.definition.as_str())),
         );
@@ -171,7 +171,7 @@ impl Construction {
                 used.insert(id);
             }
             let parse = |text: &str| read_text(&ctx, &record.name, text);
-            // --- named --- `k: …` i definisjonen forteller at brukeren har valgt navnet.
+            // `k: …` i definisjonen forteller at brukeren har valgt navnet.
             let mut named = false;
             let definition = if is_expression(record) {
                 let expr = match parse(&record.definition)? {

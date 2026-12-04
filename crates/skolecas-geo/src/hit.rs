@@ -45,7 +45,7 @@ impl Construction {
     /// Tall og vinkler er ikke med.
     pub fn hit_test(&self, x: f64, y: f64, tolerance: f64) -> Vec<ObjectId> {
         let p = Point2::new(x, y);
-        // --- lists --- ved likt treff går objektet selv foran en liste som inneholder det.
+        // Ved likt treff går objektet selv foran en liste som inneholder det.
         let mut hits: Vec<(u8, f64, bool, u8, ObjectId)> = self
             .objects()
             .filter(|o| !o.style.look.unselectable && self.is_shown(o.id))

@@ -97,7 +97,7 @@ pub(crate) fn sanitize(found: Vec<Perspective>) -> Vec<Perspective> {
 
 impl Host {
     pub fn perspectives(&self) -> Perspectives {
-        // --- skall --- appens perspektiver kan bære notater, så de skjules under eksamen.
+        // Appens perspektiver kan bære notater, så de skjules under eksamen.
         let app =
             if self.exam_hides_stored_text() { Vec::new() } else { self.perspectives.clone() };
         Perspectives { document: self.session.perspectives.clone(), app }

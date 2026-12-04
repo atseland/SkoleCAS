@@ -457,7 +457,7 @@ fn suggestions(
         }
     }
 
-    // --- custom tools --- brukerens egne verktøy hører til algebrafeltet.
+    // Brukerens egne verktøy hører til algebrafeltet.
     for (order, tool) in session.tools.visible().enumerate() {
         if field != Field::Algebra {
             break;

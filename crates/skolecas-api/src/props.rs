@@ -178,7 +178,7 @@ impl Session {
                         return Err(invalid(msg!("prop.colorForm")));
                     }
                     style.color = color.clone();
-                    // --- dynamics --- en valgt farge erstatter den dynamiske.
+                    // En valgt farge erstatter den dynamiske.
                     style.look.color_rule = None;
                 }
                 style.line_thickness = clamped(patch.line_width, style.line_thickness, 0.5, 12.0);
@@ -230,7 +230,7 @@ impl Session {
             }
             Ok(())
         });
-        // --- dynamics --- et spor som slås av, fjernes; slås det på, begynner det her.
+        // Et spor som slås av, fjernes; slås det på, begynner det her.
         if result.is_ok() && patch.trace == Some(false) {
             ids.iter().for_each(|id| {
                 self.trace_clear(Some(*id));

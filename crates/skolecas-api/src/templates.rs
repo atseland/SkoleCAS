@@ -14,7 +14,7 @@ fn of_object(c: &Construction, o: &GeoObject) -> String {
         GeoValue::Point(p) => format!("({}, {})", decimal_text(p.x), decimal_text(p.y)),
         GeoValue::Undefined => "?".to_owned(),
         GeoValue::Text(text) => text.clone(),
-        // --- matrix --- verdiene, ikke definisjonen (`A^-1`).
+        // Verdiene, ikke definisjonen (`A^-1`).
         GeoValue::Matrix(rows) => {
             let row = |r: &Vec<f64>| {
                 let values: Vec<String> = r.iter().map(|v| decimal_text(*v)).collect();

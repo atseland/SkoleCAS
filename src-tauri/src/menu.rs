@@ -20,7 +20,7 @@ struct Labels {
     window: &'static str,
     /// Filvalgene grensesnittet utfører, i rekkefølgen i [`FILE`].
     files: [&'static str; 4],
-    // --- settings/export/exam --- i rekkefølgen i [`EXTRA`].
+    // I rekkefølgen i [`EXTRA`].
     extra: [&'static str; 3],
     /// Klipp ut, kopier, lim inn og merk alt.
     clipboard: [&'static str; 4],
@@ -113,7 +113,7 @@ fn build(app: &AppHandle, language: Language) -> tauri::Result<tauri::menu::Menu
         app,
         text.file,
         true,
-        // --- layout-ux --- Samme grupper som Arkiv-menyen i vinduet.
+        // Samme grupper som Arkiv-menyen i vinduet.
         &[&new?, &open?, &save?, &save_as?, &separator, &export?, &print?, &separator, &settings?],
     )?;
     // Angre og gjør om står ikke her: grensesnittet tar dem selv, for hele dokumentet.

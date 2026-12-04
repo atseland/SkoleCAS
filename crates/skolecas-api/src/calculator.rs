@@ -97,7 +97,7 @@ impl Session {
         let read = angles::read_back(degrees, &question, &exact);
         // Desimaltallene regnes av svaret på radianform.
         let number = eval_f64(&exact, &EmptyEnv).ok().filter(|v| v.is_finite());
-        // --- cas-matrices-series-growth-trig --- vinkelsvar på likninger har gradtegn.
+        // Vinkelsvar på likninger har gradtegn.
         let solutions =
             skolecas_cas::degree_decimal(&read, cas_engine::DIGITS).and_then(Result::ok);
         let decimal: ValueDto = match (number, solutions) {

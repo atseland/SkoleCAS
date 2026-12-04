@@ -285,7 +285,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             ObjectKind::Point
         }
         Expr::Text(text) => {
-            // --- dynamics --- verdiene teksten viser, er foreldre.
+            // Verdiene teksten viser, er foreldre.
             crate::text::parents(state, text, p);
             ObjectKind::Text
         }
@@ -344,7 +344,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             walk(state, other, &[], p)?;
             match other {
                 Expr::Unary { op: UnaryOp::Degree, .. } => ObjectKind::Angle,
-                // --- lists --- vinkelen mellom to vektorer.
+                // Vinkelen mellom to vektorer.
                 Expr::Call { name, args } if hook(name) == Some(Hook::Angle) && args.len() == 2 => {
                     ObjectKind::Angle
                 }
@@ -368,7 +368,7 @@ pub(crate) fn walk(
     bound: &[String],
     parents: &mut BTreeSet<ObjectId>,
 ) -> Result<(), GeoError> {
-    // --- lists --- vektorregning og listekommandoer.
+    // Vektorregning og listekommandoer.
     if bound.is_empty()
         && let Some(lowered) = vectors::as_number(state, expr)
     {
@@ -379,7 +379,7 @@ pub(crate) fn walk(
     {
         return Ok(());
     }
-    // --- vilkår --- en likhet kan stå som vilkår i `If` og i logiske uttrykk.
+    // En likhet kan stå som vilkår i `If` og i logiske uttrykk.
     let conditions: Vec<(&Expr, bool)> = match expr {
         Expr::Call { name, args } if name == "If" => {
             args.iter().enumerate().map(|(i, a)| (a, i % 2 == 0 && i + 1 < args.len())).collect()
@@ -423,14 +423,14 @@ pub(crate) fn walk(
             if let Some(h) = hook(name) {
                 let mut kinds = Vec::new();
                 for arg in args {
-                    // --- nested --- `Volum(Kube(A, B))`.
+                    // `Volum(Kube(A, B))`.
                     if let Some(nested) = crate::space::check_nested(state, arg) {
                         let nested = nested?;
                         parents.extend(nested.parents);
                         kinds.push(nested.kind);
                         continue;
                     }
-                    // --- inline --- `Avstand((0, 0), A)`; ikke inne i funksjoner, der
+                    // `Avstand((0, 0), A)`; ikke inne i funksjoner, der
                     // argumentet ville blitt laget på nytt for hver `x`.
                     if bound.is_empty() && !matches!(arg, Expr::Symbol(_)) {
                         let written = crate::inline::check_argument(state, arg)?;
@@ -503,7 +503,7 @@ pub(crate) fn walk(
 /// Navnene uttrykket må finne blant objektene: symboler som ikke er bundet av en funksjon, en
 /// kurve eller en likning.
 pub(crate) fn free_names(expr: &Expr) -> BTreeSet<String> {
-    // --- ode --- variablene i `f(x, y)` blir aldri glidere.
+    // Variablene i `f(x, y)` blir aldri glidere.
     if let Some(mut names) = crate::ode::free_names(expr) {
         distributions::flag_names().for_each(|flag| {
             names.remove(flag);
@@ -591,7 +591,7 @@ pub(crate) fn rename_references(
                 rename_references(a, old, new, bound)?;
             }
         }
-        // --- dynamics --- verdiene en tekst viser.
+        // Verdiene en tekst viser.
         Expr::Text(text) => *text = crate::text::rename(text, old, new),
         Expr::Assign { params, value, .. } => {
             let params = params.clone().unwrap_or_default();
@@ -685,7 +685,7 @@ impl Env for GeoEnv<'_> {
                 Expr::Symbol(s) => {
                     self.state.by_name(s).ok().map(|o| (o.kind, Cow::Borrowed(&o.value)))
                 }
-                // --- nested --- // --- inline --- samme fordeling som i typesjekken.
+                // Samme fordeling som i typesjekken.
                 other => match other {
                     Expr::Call { name, args } if crate::space::claims(self.state, name, args) => {
                         crate::space::nested_value(self.state, other)

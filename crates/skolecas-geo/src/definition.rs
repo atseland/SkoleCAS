@@ -33,7 +33,7 @@ pub enum ObjectKind {
     /// Liste av tall og punkter.
     List,
     Text,
-    // --- 3d --- (uttrykk og kommandoer tolket i `space`)
+    // (uttrykk og kommandoer tolket i `space`)
     Point3,
     Vector3,
     Line3,
@@ -401,7 +401,7 @@ impl Definition {
             Translate { object, vector } => vec![*object, *vector],
             Slope { line } => vec![*line],
             Conic(def) => def.object_parents(),
-            // --- inline --- henvisningene står som navn i argumentene.
+            // Henvisningene står som navn i argumentene.
             Inline(_) => Vec::new(),
             Locus { point, driver } => vec![*point, *driver],
             Shape(def) => def.object_parents(),

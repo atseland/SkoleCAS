@@ -195,7 +195,7 @@ fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Language) 
 
 /// Objektet i vanlig språk. Med `range` beskrives også grafens nullpunkter og topp- og bunnpunkter.
 fn describe(c: &Construction, o: &GeoObject, range: Option<(f64, f64)>, lang: Language) -> String {
-    // --- dynamics --- spor og dynamisk farge sies etter beskrivelsen.
+    // Spor og dynamisk farge sies etter beskrivelsen.
     describe_value(c, o, range, lang) + &dynamics::suffix(o, lang)
 }
 
@@ -416,7 +416,7 @@ impl Session {
                 let parse = |t: &str| self.construction.parse(t).ok();
                 parse(text)
                     .map(|expr| speak(&expr, lang))
-                    // --- cas-matrices-series-growth-trig --- svar med «∨», «når» og «k ∈ ℤ».
+                    // Svar med «∨», «når» og «k ∈ ℤ».
                     .or_else(|| speak_answer(text, lang, &parse))
                     .unwrap_or_else(|| text.clone())
             })
@@ -442,7 +442,7 @@ impl Session {
         let flat = grid::drawable(vp);
         let range = (flat && !space).then_some((vp.xmin, vp.xmax));
         let mut analysed = 0;
-        // --- dynamics --- bare det som spilles av i konstruksjonsforklaringen.
+        // Bare det som spilles av i konstruksjonsforklaringen.
         let hidden = self.step_hidden();
         let objects: Vec<A11yObject> = c
             .objects()

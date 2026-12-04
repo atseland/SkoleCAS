@@ -261,7 +261,7 @@ impl<'a> Painter<'a> {
             }
         }
         if let (Some(l), Some(at)) = (label, anchor) {
-            // --- conic --- etiketten står der kurven synes.
+            // Etiketten står der kurven synes.
             let at = match &primitive.shape {
                 Shape::Conic { conic } => self.visible_point(conic).unwrap_or(at),
                 _ => at,
@@ -352,7 +352,7 @@ impl Painter<'_> {
 
     fn text_box(&mut self, c: &Construction, object: &GeoObject) {
         let Some(mut placed) = c.text_placement(object.id) else { return };
-        // --- dynamics --- verdiene i teksten.
+        // Verdiene i teksten.
         placed.text = crate::templates::render(c, &placed.text);
         let mut style = Style { point_size: TEXT_PX, ..self.style(&object.style) };
         dynamic(c, object, &mut style);
