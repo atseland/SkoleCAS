@@ -331,7 +331,7 @@ fn earlier_answers_keep_their_value_in_degrees() {
         ("30", "sin(ans)", "0.5"),
     ] {
         let reply = calculate(&mut h, first);
-        let answer = reply["answer"]["exact"]["text"].clone();
+        let answer = reply["answer"]["reuse"].clone();
         let next = call(&mut h, "calculate", json!({ "text": then, "answers": [answer] }));
         assert_eq!(next["answer"]["decimal"]["text"], value, "{first} → {then}: {next}");
     }

@@ -61,7 +61,7 @@ export default function CalculatorPanel() {
     if (busy || source.trim() === "") return;
     busy = true;
     try {
-      const answers = history().map((e) => e.answer.exact.text);
+      const answers = history().map((e) => e.answer.reuse);
       const result = await api.calculate(source, answers);
       // Er det skrevet videre mens svaret ventet, beholdes det nye.
       if (result.status === "error") {
