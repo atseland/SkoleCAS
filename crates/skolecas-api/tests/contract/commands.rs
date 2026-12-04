@@ -134,7 +134,6 @@ fn arguments(command: &str, ids: &[u64]) -> Value {
         "a11y_speech" => json!({ "texts": ["x^2"], "language": "nb" }),
         "a11y_view" => json!({ "view": "graphics", "viewport": viewport, "language": "nb" }),
         "anim_objects" => json!({ "viewport": viewport }),
-        "calculate" => json!({ "text": "1 + 1", "answers": [] }),
         "cas_substitution" => {
             json!({ "row": 1, "text": "x^2", "variable": "x", "value": "3" })
         }

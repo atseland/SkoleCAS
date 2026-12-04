@@ -27,7 +27,7 @@ fn cas(host: &mut Host, row: usize, text: &str) -> Value {
 }
 
 fn calculate(host: &mut Host, text: &str) -> Value {
-    call(host, "calculate", json!({ "text": text }))
+    call(host, "calc_run", json!({ "text": text }))
 }
 
 fn degrees(host: &mut Host, unit: &str) {
@@ -366,9 +366,8 @@ fn earlier_answers_keep_their_value_in_degrees() {
         ("asin(1/3)", "sin(ans)", "0.3333333333"),
         ("30", "sin(ans)", "0.5"),
     ] {
-        let reply = calculate(&mut h, first);
-        let answer = reply["answer"]["reuse"].clone();
-        let next = call(&mut h, "calculate", json!({ "text": then, "answers": [answer] }));
+        calculate(&mut h, first);
+        let next = calculate(&mut h, then);
         assert_eq!(next["answer"]["decimal"]["text"], value, "{first} → {then}: {next}");
     }
 }

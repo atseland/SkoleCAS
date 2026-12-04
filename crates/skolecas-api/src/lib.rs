@@ -6,6 +6,7 @@
 
 mod a11y;
 mod calculator;
+pub use calculator::{CalcEntry, CalcRun};
 mod flow;
 pub use flow::DeleteReport;
 pub use skolecas_doc::Language;

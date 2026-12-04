@@ -308,9 +308,15 @@ export interface CalcTranslation {
   decimalResult: ResultLine[];
 }
 
-/** Svaret fra `calculate`. */
-export type CalcResult =
-  | { status: "ok"; answer: CalcAnswer }
+/** En utregning: det brukeren skrev og svaret. */
+export interface CalcEntry {
+  source: string;
+  answer: CalcAnswer;
+}
+
+/** Svaret på `calc_run`. */
+export type CalcRun =
+  | { status: "ok"; answer: CalcAnswer; kept: number }
   | ({ status: "error"; start: number; end: number } & EngineError);
 
 export type ConicSubtype = "circle" | "ellipse" | "hyperbola" | "parabola" | "degenerate";

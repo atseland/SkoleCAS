@@ -8,7 +8,7 @@ fn call(host: &mut Host, command: &str, args: Value) -> Value {
 }
 
 fn calculate(host: &mut Host, text: &str) -> Value {
-    call(host, "calculate", json!({ "text": text }))
+    call(host, "calc_run", json!({ "text": text }))
 }
 
 fn row(host: &mut Host, text: &str) -> Value {

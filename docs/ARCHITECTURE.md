@@ -113,8 +113,8 @@ filnavn, eksamensloggen, CAS-eksporten, README i filene) er meldingskoder, skrev
 appvalgene. `Host` gir det til økten (`Session::set_language`), og `Session::format_scope` setter
 det for tråden (`skolecas_expr::language_scope`), så koden skriver med `Message::localized`; uten
 omfang gjelder bokmål. Svar regnes ut av dokumentet ved hvert bilde og følger derfor et språkbytte.
-Kalkulatorens historikk holdes i grensesnittet, så svaret har med de andre ordlydene
-(`CalcDto::translations`). Filens språk bytter aldri brukerens.
+Kalkulatorens historikk (`calculator/history.rs`, hos `Host`) regnes ikke ut på nytt, så hvert
+svar har med de andre ordlydene (`CalcDto::translations`). Filens språk bytter aldri brukerens.
 
 **I grensesnittet** går all tekst gjennom `t()`; `e2e/i18n-text.test.mjs` finner tekst som står
 utenfor. Tekst som kan stå framme når språket byttes (varsler, forklaringer ved felt), lagres som en
@@ -179,7 +179,8 @@ Dette finnes ett sted og skal ikke kopieres:
 - **Base64:** `skolecas-api/src/base64.rs`.
 
 Det som varer lenger enn én kommando utenom dokumentet, har hver sin type med private felt:
-eksamenstilstanden (`exam::Exam`), animasjonseksporten (`animate::Exporter`), regnearkutklippet
+eksamenstilstanden (`exam::Exam`), animasjonseksporten (`animate::Exporter`), kalkulatorens
+historikk (`calculator::History`, som eksamensstart tømmer), regnearkutklippet
 (`sheet::clipboard::Clipboard`), verktøyet i bruk (`session` → `ActiveTool`) og filen dokumentet
 hører til (`FileStatus`). `Host` og `Session` kaller metodene deres og rører ikke innholdet.
 

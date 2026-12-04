@@ -19,7 +19,6 @@ import type {
   CasResult,
   Substitution,
   CalcAnswer,
-  CalcResult,
   Suggestion,
   SuggestionResult,
   ToolClick,
@@ -35,6 +34,8 @@ import type {
   NumberFields,
   SweepPhase,
   GraphicsFrame,
+  CalcEntry,
+  CalcRun,
 } from "./generated/dto";
 export type {
   Viewport,
@@ -55,7 +56,6 @@ export type {
   CasResult,
   Substitution,
   CalcAnswer,
-  CalcResult,
   Suggestion,
   SuggestionResult,
   ToolClick,
@@ -71,6 +71,8 @@ export type {
   NumberFields,
   SweepPhase,
   GraphicsFrame,
+  CalcEntry,
+  CalcRun,
 };
 
 export type Vec2 = [number, number];
@@ -126,7 +128,11 @@ export const api = {
   casSubstitution: (row: number, text: string, variable: string, value: string) =>
     call<Substitution | null>("cas_substitution", { row, text, variable, value }),
   casShow: (row: number, shown: boolean) => call<CasResult>("cas_show", { row, shown }),
-  calculate: (text: string, answers: string[]) => call<CalcResult>("calculate", { text, answers }),
+  /** Regn ut med de tidligere svarene som `ans`; motoren husker utregningen. */
+  calcRun: (text: string) => call<CalcRun>("calc_run", { text }),
+  calcHistory: () => call<CalcEntry[]>("calc_history"),
+  calcClear: () => call<boolean>("calc_clear"),
+  calcRestore: () => call<CalcEntry[]>("calc_restore"),
   documentState: () => call<DocumentState>("document_state"),
   /** Alt som vises etter en endring; lister merket i `known` utelates når de er uendret. */
   snapshot: (known: Known) => call<Snapshot>("ui_snapshot", { known }),

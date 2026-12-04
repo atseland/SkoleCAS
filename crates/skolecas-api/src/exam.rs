@@ -54,8 +54,9 @@ impl Host {
         // Det nye dokumentet skal ikke få fritekst fra appens standardvalg.
         self.session.set_defaults(without_free_text(&self.app.defaults));
         self.new_document()?;
-        // Formler kopiert før eksamen skal ikke kunne limes inn under den.
+        // Formler kopiert og utregninger gjort før eksamen skal ikke kunne hentes fram under den.
         self.session.clipboard.clear();
+        self.history.forget();
         self.exam.begin(record);
         // Biblioteket skjules under eksamen.
         self.sync_library();

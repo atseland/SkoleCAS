@@ -153,13 +153,6 @@ struct Show {
 }
 
 #[derive(Deserialize)]
-struct Calculate {
-    text: String,
-    #[serde(default)]
-    answers: Vec<String>,
-}
-
-#[derive(Deserialize)]
 struct Accept {
     accept: bool,
 }
@@ -237,10 +230,10 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             let a: Show = arguments(args)?;
             reply(host.session.cas_show(a.row, a.shown))
         }
-        "calculate" => {
-            let a: Calculate = arguments(args)?;
-            reply(host.session.calculate(&a.text, &a.answers))
-        }
+        "calc_run" => reply(host.calc_run(&arguments::<Text>(args)?.text)),
+        "calc_history" => reply(host.calc_history()),
+        "calc_clear" => reply(host.calc_clear()),
+        "calc_restore" => reply(host.calc_restore()),
         "document_state" => reply(host.session.document_state()),
         "new_document" => reply(host.new_document()?),
         "recent_files" => reply(host.recent_files()),

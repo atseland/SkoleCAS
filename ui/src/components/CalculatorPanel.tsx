@@ -1,7 +1,7 @@
 // Kalkulatoren: eksakte svar med brøker og røtter, desimaltall på ett tastetrykk, tidligere svar
-// som `ans`. Regningen skjer i Rust; ingenting lagres i dokumentet.
-import { createSignal, For, Show } from "solid-js";
-import { api, type CalcAnswer } from "../api";
+// som `ans`. Regningen og historikken ligger i Rust; ingenting lagres i dokumentet.
+import { createSignal, For, onMount, Show } from "solid-js";
+import { api, type CalcAnswer, type CalcEntry } from "../api";
 import { announce, speak } from "../a11y";
 import { arrowNav } from "../focus";
 import { errorText, language, t, type Key } from "../i18n";
@@ -16,17 +16,20 @@ import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines, { SIGNS } from "./ResultLines";
 import Note from "./Note";
 
-interface Entry {
-  source: string;
-  answer: CalcAnswer;
-}
-
-/** Flest svar som huskes; motoren tar imot like mange. */
-const KEPT = 100;
-
-// Historikken og valgene overlever bytte av delapp.
-const [history, setHistory] = createSignal<Entry[]>([]);
+// Motorens historikk slik den vises. Kopien og valget overlever bytte av delapp.
+const [history, setHistory] = createSignal<CalcEntry[]>([]);
 const [decimal, setDecimal] = createSignal(false);
+let fetched = false;
+
+/** Hent det motoren husker fra før panelet først vises. */
+function fetchHistory() {
+  if (fetched) return;
+  fetched = true;
+  api.calcHistory().then(setHistory, (reason) => {
+    fetched = false;
+    fail(reason);
+  });
+}
 
 /** Hurtigtaster: etikett, teksten som settes inn og hvor langt markøren flyttes tilbake. */
 const KEYS: [string, string, number, Key?][] = [
@@ -56,20 +59,20 @@ export default function CalculatorPanel() {
   /** Hvor langt tilbake i historikken piltastene har bladd. */
   let back = 0;
   let busy = false;
+  onMount(fetchHistory);
 
   async function run() {
     const source = input();
     if (busy || source.trim() === "") return;
     busy = true;
     try {
-      const answers = history().map((e) => e.answer.reuse);
-      const result = await api.calculate(source, answers);
+      const result = await api.calcRun(source);
       // Er det skrevet videre mens svaret ventet, beholdes det nye.
       if (result.status === "error") {
         if (input() === source) setError({ ...result, source });
       } else {
         setError(undefined);
-        setHistory((all) => [...all, { source, answer: result.answer }].slice(-KEPT));
+        setHistory((all) => [...all, { source, answer: result.answer }].slice(-result.kept));
         if (input() === source) setInput("");
         back = 0;
         log.scrollTop = log.scrollHeight;
@@ -119,14 +122,21 @@ export default function CalculatorPanel() {
     setError(undefined);
   }
 
-  function clearHistory() {
-    const kept = history();
+  async function clearHistory() {
+    field.focus();
+    try {
+      await api.calcClear();
+    } catch (reason) {
+      return fail(reason);
+    }
     setHistory([]);
     back = 0;
-    field.focus();
     inform(() => t("flow.historyCleared"), "info", {
-      action: { label: () => t("flow.undo"), run: () => setHistory(kept) },
-      // Etter en ny utregning ville den gamle historikken skrevet over den.
+      action: {
+        label: () => t("flow.undo"),
+        run: () => void api.calcRestore().then(setHistory, fail),
+      },
+      // Etter en ny utregning er det ikke noe å angre.
       valid: () => history().length === 0,
     });
   }
@@ -157,7 +167,7 @@ export default function CalculatorPanel() {
           type="button"
           class="chip"
           disabled={history().length === 0}
-          onClick={clearHistory}
+          onClick={() => void clearHistory()}
         >
           {t("calc.clear")}
         </button>

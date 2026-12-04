@@ -29,6 +29,8 @@ pub struct Host {
     pub(crate) library: crate::custom_tools::Shelf,
     /// Eksporten som pågår.
     pub(crate) animation: crate::animate::Exporter,
+    /// De tidligere utregningene i kalkulatoren.
+    pub(crate) history: crate::calculator::History,
     /// Datamappens uleselige filer og meldingene til brukeren.
     pub(crate) files: AppData,
     /// Innholdsnummeret til et dokument som ikke lot seg skrive ut etter en panic.
@@ -66,6 +68,7 @@ impl Host {
             perspectives,
             library,
             animation: Default::default(),
+            history: Default::default(),
             files,
             suspect: None,
         };
