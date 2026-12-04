@@ -271,13 +271,14 @@ impl Session {
                     out,
                     "<!doctype html>\n<html lang=\"{lang}\">\n<meta charset=\"utf-8\">\n\
                      <title>{heading}</title>\n<style>\n\
-                     body{{font-family:system-ui,sans-serif;margin:2rem;color:#1b2430}}\n\
+                     body{{font-family:system-ui,sans-serif;margin:2rem;color:{ink}}}\n\
                      table{{border-collapse:collapse}}\n\
                      th,td{{border:1px solid #9aa5b5;padding:4px 10px;text-align:left}}\n\
                      </style>\n<h1>{heading}</h1>\n<table>\n<thead><tr><th scope=\"col\">{nr}</th>\
                      <th scope=\"col\">{name}</th><th scope=\"col\">{definition}</th>\
                      <th scope=\"col\">{value}</th></tr></thead>\n<tbody>",
-                    heading = html_text(&heading)
+                    heading = html_text(&heading),
+                    ink = crate::svg::INK
                 );
                 for s in &steps {
                     let _ = writeln!(
@@ -406,6 +407,8 @@ mod tests {
         assert!(!markdown.contains("<b>"), "{markdown}");
         let html = s.protocol_text(Format::Html, Language::En);
         assert!(html.contains("<th scope=\"col\">Definition</th>"), "{html}");
+        // Skriften har temaets blekkfarge, som igjen holdes mot stilarket (se `svg`).
+        assert!(html.contains(&format!("color:{}}}", crate::svg::INK)), "{html}");
         assert!(html.contains("&lt;b&gt;") && !html.contains("<b>"), "{html}");
         let mut other = Session::new();
         other.load_document(&s.to_document().unwrap()).unwrap();

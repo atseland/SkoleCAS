@@ -9,10 +9,13 @@ use skolecas_geo::PointStyle;
 
 use crate::{DrawItem, DrawList, Style, Viewport};
 
+/// Blekkfargen i det lyse temaet: skriften i eksporterte filer, og fargen når navnet ikke kjennes.
+pub(crate) const INK: &str = "#1b2430";
+
 /// Fargene i det lyse temaet; navnene er CSS-variablene i grensesnittet.
 const PALETTE: [(&str, &str); 14] = [
     ("--surface", "#ffffff"),
-    ("--ink", "#1b2430"),
+    ("--ink", INK),
     ("--grid", "#e6eaf0"),
     ("--grid-minor", "#f1f3f7"),
     ("--axis", "#3a4657"),
@@ -27,8 +30,6 @@ const PALETTE: [(&str, &str); 14] = [
     ("--geo-dependent", "#586577"),
 ];
 
-/// Fargen når navnet ikke kjennes.
-pub(crate) const INK: &str = "#1b2430";
 const FONT: &str = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 /// En farge som trygt kan skrives inn i filen.
