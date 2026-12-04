@@ -1,11 +1,12 @@
 // Verktøyene brukeren har laget, slik grensesnittet viser dem.
 import { customToolsApi, type CustomTool, type Shelves } from "./customToolsApi";
+import { CUSTOM_TOOL_PREFIX, type ToolId } from "./generated/contract";
 import { t, type Key } from "./i18n";
 import { setTool, tool } from "./layout";
 import { fail, refresh, shelves, showShelves } from "./state";
 
 /** Verktøynavn i klikk og verktøyvalg: `custom:Navn`. */
-export const PREFIX = "custom:";
+export const PREFIX = CUSTOM_TOOL_PREFIX;
 
 /** Ikonene brukeren kan velge blant; navnet på ikonet er navnet på et innebygd verktøy. */
 export const ICONS = [
@@ -31,7 +32,7 @@ export const ICONS = [
   "compass",
   "ellipse",
   "parabola",
-] as const;
+] as const satisfies readonly ToolId[];
 
 // Samlingen følger innholdet gjennom øyeblikksbildet i state.ts.
 export { shelves };

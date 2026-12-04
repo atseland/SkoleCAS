@@ -9,6 +9,8 @@ import type {
   Perspective,
   PerspectiveScope,
   Perspectives,
+  ProtocolFormat,
+  Done,
 } from "./generated/dto";
 export type { TraceInfo, ProtocolStep, Protocol, Perspective, PerspectiveScope, Perspectives };
 
@@ -21,8 +23,8 @@ export const traceApi = {
 export const protocolApi = {
   read: () => call<Protocol>("protocol"),
   show: (step: number | null) => call<number | null>("protocol_step", { step }),
-  save: (format: "markdown" | "html", language: string) =>
-    call<{ done: boolean }>("export_protocol", { format, language }),
+  save: (format: ProtocolFormat, language: string) =>
+    call<Done>("export_protocol", { format, language }),
 };
 
 export const perspectiveApi = {

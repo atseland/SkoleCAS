@@ -104,6 +104,24 @@ pub(crate) fn is_elementary(name: &str) -> bool {
     ELEMENTARY.contains(&name)
 }
 
+/// Funksjonene som tar en vinkel.
+const OF_ANGLE: &[&str] = &["sin", "cos", "tan", "cot", "sec", "csc"];
+
+/// Funksjonene som gir en vinkel.
+const TO_ANGLE: &[&str] = &["asin", "acos", "atan", "acot", "atan2"];
+
+/// Tar den innebygde funksjonen (med kanonisk navn) en vinkel som argument? Da avgjør
+/// vinkelenheten hva argumentet betyr.
+pub fn takes_angle(name: &str) -> bool {
+    OF_ANGLE.contains(&name)
+}
+
+/// Gir den innebygde funksjonen (med kanonisk navn) en vinkel? Da avgjør vinkelenheten hvordan
+/// svaret måles.
+pub fn gives_angle(name: &str) -> bool {
+    TO_ANGLE.contains(&name)
+}
+
 pub(crate) fn inverse_trig(name: &str) -> Option<&'static str> {
     Some(match name {
         "sin" => "asin",
@@ -164,14 +182,29 @@ pub(crate) fn greek_latex(c: char) -> Option<&'static str> {
     GREEK_NAMES.iter().find(|(_, g)| *g == c).map(|(n, _)| *n)
 }
 
-pub(crate) fn is_greek(c: char) -> bool {
-    ('\u{0370}'..='\u{03FF}').contains(&c) && c.is_alphabetic()
-}
-
 /// Navn som har en fast betydning og derfor ikke kan defineres av brukeren.
 pub(crate) fn is_reserved(name: &str) -> bool {
     canonical(name).is_some()
         || constant(name).is_some()
         || keyword(name).is_some()
         || greek_by_name(name).is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn angle_functions_are_builtins_with_one_role() {
+        for name in OF_ANGLE.iter().chain(TO_ANGLE) {
+            assert_eq!(canonical(name), Some(*name));
+            assert!(takes_angle(name) != gives_angle(name), "{name}");
+        }
+        // Hyperbolske funksjoner har ingen vinkel.
+        assert!(!takes_angle("sinh") && !gives_angle("asinh"));
+        // De omvendte funksjonene parseren lager (`sin^-1`) har den motsatte rollen.
+        for name in OF_ANGLE {
+            assert!(inverse_trig(name).is_none_or(gives_angle), "{name}");
+        }
+    }
 }

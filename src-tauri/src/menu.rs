@@ -6,6 +6,8 @@
 //! spør om ulagrede endringer før noe byttes ut.
 
 use skolecas_api::Language;
+#[cfg(any(target_os = "macos", test))]
+use skolecas_api::contract::MENU_ACTIONS;
 use tauri::{AppHandle, Builder, Wry};
 
 /// Tekstene i menylinjen.
@@ -31,14 +33,17 @@ struct Labels {
 /// Id-en til hvert filvalg, som grensesnittet får, og snarveien.
 #[cfg(any(target_os = "macos", test))]
 const FILE: [(&str, &str); 4] = [
-    ("new", "CmdOrCtrl+N"),
-    ("open", "CmdOrCtrl+O"),
-    ("save", "CmdOrCtrl+S"),
-    ("saveAs", "CmdOrCtrl+Shift+S"),
+    (MENU_ACTIONS[0], "CmdOrCtrl+N"),
+    (MENU_ACTIONS[1], "CmdOrCtrl+O"),
+    (MENU_ACTIONS[2], "CmdOrCtrl+S"),
+    (MENU_ACTIONS[3], "CmdOrCtrl+Shift+S"),
 ];
 #[cfg(any(target_os = "macos", test))]
-const EXTRA: [(&str, &str); 3] =
-    [("settings", "CmdOrCtrl+,"), ("export", "CmdOrCtrl+E"), ("print", "CmdOrCtrl+P")];
+const EXTRA: [(&str, &str); 3] = [
+    (MENU_ACTIONS[4], "CmdOrCtrl+,"),
+    (MENU_ACTIONS[5], "CmdOrCtrl+E"),
+    (MENU_ACTIONS[6], "CmdOrCtrl+P"),
+];
 
 #[cfg(any(target_os = "macos", test))]
 fn labels(language: Language) -> Labels {

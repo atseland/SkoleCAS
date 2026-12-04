@@ -1,42 +1,8 @@
 // 3D-visningen: kommandoene og typene i crates/skolecas-api/src/space.rs.
 import type { InputResult, ToolResult } from "./api";
 import { call } from "./transport";
-import type { Style3, Quality, SpaceClick } from "./generated/dto";
-export type { Style3, Quality, SpaceClick };
-
-export type Vec3 = [number, number, number];
-
-export interface ViewBox {
-  min: Vec3;
-  max: Vec3;
-}
-
-/** Tabellene er base64 av `f32` og `u32`, minste byte først. */
-export type Item3 =
-  | {
-      type: "mesh";
-      positions: string;
-      normals: string;
-      indices: string;
-      edges: string;
-      style: Style3;
-      object: number | null;
-    }
-  | { type: "polyline"; points: string; style: Style3; object: number | null }
-  | {
-      type: "point";
-      pos: Vec3;
-      style: Style3;
-      label: string | null;
-      object: number | null;
-      draggable: boolean;
-    }
-  | { type: "label"; pos: Vec3; text: string; style: Style3; object: number | null };
-
-export interface Scene {
-  view: ViewBox;
-  items: Item3[];
-}
+import type { Item3, Quality, Scene, SpaceClick, Style3, Vec3, ViewBox } from "./generated/dto";
+export type { Item3, Quality, Scene, SpaceClick, Style3, Vec3, ViewBox };
 
 export const spaceApi = {
   scene: (view: ViewBox, quality: Quality) => call<Scene>("scene3", { view, quality }),

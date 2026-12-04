@@ -92,6 +92,36 @@ describe("ytelse: bevegelser i nettleseren", () => {
     }
   });
 
+  it("sender ett kall for hvert steg når knotten i grafikkfeltet dras", async () => {
+    await t.type("k = 1");
+    const { id } = await t.named("k");
+    const patch = { sliderShown: true, sliderAt: [-2, 1] };
+    await t.rpc("update_object", { ids: [id], patch });
+    // Inntastingen henter innholdet på nytt, så glideren vises i feltet.
+    await t.type("B = (3, -1)");
+    const [left, y] = await t.screen(-2, 1);
+    // Sporet er 140 piksler fra -5 til 5.
+    const at = (value) => left + ((value + 5) / 10) * 140;
+    await t.page.mouse.move(at(1), y);
+    await t.idle();
+    await t.page.mouse.down();
+    await t.idle();
+    const sent = record();
+    // Det siste stedet er forbi enden: WebKit oppgir pekeren i hele piksler.
+    const values = [2, 3, 4, 6];
+    for (const value of values) {
+      await t.page.mouse.move(at(value), y);
+      await t.idle();
+    }
+    assert.deepEqual(
+      [...sent].sort(),
+      ["drag_slider", "draw_list", "ui_snapshot"].flatMap((c) => Array(values.length).fill(c)),
+    );
+    await t.page.mouse.up();
+    await t.idle();
+    assert.equal((await t.named("k")).slider.value, 5);
+  });
+
   it("henter forslag igjen når noe annet endres mens en glider animeres", async () => {
     await t.type("a = 1");
     await t.type("A = (a, 0)");
@@ -102,10 +132,10 @@ describe("ytelse: bevegelser i nettleseren", () => {
     const next = (command) =>
       t.page.waitForRequest((r) => r.postDataJSON?.()?.command === command);
     await t.page.getByRole("button", { name: "Start animasjon av a" }).click();
-    for (let frame = 0; frame < 3; frame++) await next("set_slider");
+    for (let frame = 0; frame < 3; frame++) await next("sweep_slider");
     // Knappen velger raden sin, og det spørres om forslag til den én gang.
     sent.length = 0;
-    for (let frame = 0; frame < 5; frame++) await next("set_slider");
+    for (let frame = 0; frame < 5; frame++) await next("sweep_slider");
     assert.ok(!sent.includes("suggestions"), `bevegelsen henter ikke forslag: ${sent}`);
     // En endring ved siden av animasjonen skal vises mens den går.
     const asked = next("suggestions");

@@ -4,11 +4,11 @@ use skolecas_expr::msg;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use skolecas_expr::{Expr, ParseContext, RelOp, UnaryOp, is_builtin_function, parse_with};
+use skolecas_expr::{Expr, Message, ParseContext, RelOp, UnaryOp, is_builtin_function, parse_with};
 
 use crate::error::CellError;
 use crate::functions::{self, EQUALS};
-use crate::refs::{CellRange, CellRef};
+use crate::refs::{CellRange, CellRef, RefSpec};
 use crate::scan::{self, Piece, RANGE};
 
 /// En tolket formel.
@@ -38,6 +38,16 @@ pub(crate) fn compile(body: &str, ctx: &Arc<ParseContext>) -> Formula {
         return formula;
     }
     formula.expr = expression(&formula.pieces, ctx);
+    let exponent = formula.pieces.iter().find_map(|p| match p {
+        Piece::Exponent(written) => Some(written),
+        _ => None,
+    });
+    // Et desimalkomma forklares først: `2,5E3` er først og fremst skrevet med komma.
+    if let Some(written) = exponent
+        && !matches!(&formula.expr, Err(CellError::Syntax(m)) if m.decimal_comma().is_some())
+    {
+        formula.expr = Err(CellError::Syntax(ambiguous_exponent(written)));
+    }
     if let Ok(expr) = &formula.expr {
         dependencies(expr, &mut formula.cells, &mut formula.ranges, &mut formula.external);
         // `A1B1` deles av parseren; slike skjulte referanser ville ikke fulgt med ved kopiering.
@@ -52,6 +62,43 @@ pub(crate) fn compile(body: &str, ctx: &Arc<ParseContext>) -> Formula {
         }
     }
     formula
+}
+
+/// Forklaringen til et tall med E i en formel: tallet en vanlig celle ville lest, og produktet en
+/// kan ha ment når det er en formel arket forstår.
+fn ambiguous_exponent(written: &str) -> Message {
+    let at = written.find(['e', 'E']).expect("skanneren fant en E");
+    let (mantissa, rest) = written.split_at(at);
+    let (e, rest) = rest.split_at(1);
+    let (sign, digits) = match rest.strip_prefix(['-', '−']) {
+        Some(digits) => ("-", digits),
+        None => rest.strip_prefix('+').map_or(("", rest), |digits| ("+", digits)),
+    };
+    // Uten fortegn er `E3` cellen, hvis den finnes. Med fortegn er det bare `e` som er et tall;
+    // `E` alene er ikke noe navn.
+    let product = if sign.is_empty() {
+        let cell = format!("E{digits}");
+        RefSpec::prefix(&cell)
+            .is_some_and(|(_, n)| n == cell.len())
+            .then(|| format!("{mantissa}*{cell}"))
+    } else {
+        (e == "e").then(|| format!("{mantissa}*e {sign} {digits}"))
+    };
+    let minus = if sign == "-" { "-" } else { "" };
+    // Flyttall skrives aldri med E; svært store og små tall skrives som en tierpotens.
+    let number = format!("{mantissa}e{minus}{digits}")
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite() && *v != 0.0)
+        .map(|v| v.to_string())
+        .filter(|v| v.len() <= 15)
+        .unwrap_or_else(|| format!("{mantissa}*10^{minus}{digits}"));
+    match product {
+        Some(product) => {
+            msg!("cell.exponent", written = written, product = product, number = number)
+        }
+        None => msg!("cell.exponentNumber", written = written, number = number),
+    }
 }
 
 fn expression(pieces: &[Piece], ctx: &Arc<ParseContext>) -> Result<Expr, CellError> {

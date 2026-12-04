@@ -3,7 +3,9 @@
 //! Dette er den ENESTE flyttallsevaluatoren i workspacet. cas, num, geo og api bruker den via
 //! [`Env`] for å slå opp variabler og brukerdefinerte funksjoner. Utvid her, ikke dupliser.
 
-use crate::{BinaryOp, Constant, Expr, Message, Number, RelOp, UnaryOp, combinatorics, msg};
+use crate::{
+    BinaryOp, Constant, Expr, Message, Number, RelOp, UnaryOp, builtins, combinatorics, msg,
+};
 
 /// Oppslag av navn under evaluering.
 pub trait Env {
@@ -308,6 +310,24 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
         many = args.iter().map(|a| eval_f64(a, env)).collect::<Result<_, _>>()?;
         &many
     };
+    if !env.degrees() {
+        return in_radians(name, v, env);
+    }
+    // Vinkelenheten gjelder bare funksjonene som tar eller gir en vinkel.
+    if builtins::gives_angle(name) {
+        return in_radians(name, v, env).map(f64::to_degrees);
+    }
+    match v {
+        [x] if builtins::takes_angle(name) => match of_degrees(name, *x) {
+            Some(result) => Ok(result),
+            None => in_radians(name, v, env),
+        },
+        _ => in_radians(name, v, env),
+    }
+}
+
+/// En funksjon brukt på utregnede argumenter, med vinkler i radianer.
+fn in_radians(name: &str, v: &[f64], env: &dyn Env) -> Result<f64, EvalError> {
     let one = |f: fn(f64) -> f64| match v {
         [x] => Ok(f(*x)),
         _ => Err(EvalError::Arity(name.into())),
@@ -316,11 +336,6 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
         [x, y] => Ok(f(*x, *y)),
         _ => Err(EvalError::Arity(name.into())),
     };
-    if env.degrees()
-        && let Some(result) = in_degrees(name, v)
-    {
-        return Ok(result);
-    }
     match name {
         "sin" => one(f64::sin),
         "cos" => one(f64::cos),
@@ -371,21 +386,16 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
     }
 }
 
-/// Trigonometri i gradmodus. `None` for andre funksjoner og feil antall argumenter, som da
-/// behandles som vanlig.
-fn in_degrees(name: &str, v: &[f64]) -> Option<f64> {
-    Some(match (name, v) {
-        ("sin", [x]) => sin_degrees(*x),
-        ("cos", [x]) => sin_degrees(*x + 90.0),
-        ("tan", [x]) => sin_degrees(*x) / sin_degrees(*x + 90.0),
-        ("cot", [x]) => sin_degrees(*x + 90.0) / sin_degrees(*x),
-        ("sec", [x]) => 1.0 / sin_degrees(*x + 90.0),
-        ("csc", [x]) => 1.0 / sin_degrees(*x),
-        ("asin", [x]) => x.asin().to_degrees(),
-        ("acos", [x]) => x.acos().to_degrees(),
-        ("atan", [x]) => x.atan().to_degrees(),
-        ("acot", [x]) => (1.0 / x).atan().to_degrees(),
-        ("atan2", [y, x]) => y.atan2(*x).to_degrees(),
+/// En funksjon som tar en vinkel, brukt på en vinkel i grader. `None` for funksjoner uten en egen
+/// utregning her.
+fn of_degrees(name: &str, x: f64) -> Option<f64> {
+    Some(match name {
+        "sin" => sin_degrees(x),
+        "cos" => sin_degrees(x + 90.0),
+        "tan" => sin_degrees(x) / sin_degrees(x + 90.0),
+        "cot" => sin_degrees(x + 90.0) / sin_degrees(x),
+        "sec" => 1.0 / sin_degrees(x + 90.0),
+        "csc" => 1.0 / sin_degrees(x),
         _ => return None,
     })
 }
@@ -498,6 +508,46 @@ mod tests {
         }
         assert!(!d("tan(90)").is_finite());
         assert!((e("sin(30)") - 30f64.sin()).abs() < 1e-15);
+    }
+
+    /// Hver funksjon med en vinkel regnes annerledes i gradmodus, og ingen andre.
+    #[test]
+    fn the_angle_unit_reaches_every_angle_function() {
+        struct Degrees;
+        impl Env for Degrees {
+            fn var(&self, _: &str) -> Option<f64> {
+                None
+            }
+            fn degrees(&self) -> bool {
+                true
+            }
+        }
+        for name in crate::builtin_function_names() {
+            let arguments = if name == "atan2" { "(0.5, 0.25)" } else { "(0.5)" };
+            let Ok(call) = parse(&format!("{name}{arguments}")) else { continue };
+            let Ok(radians) = eval_f64(&call, &EmptyEnv) else { continue };
+            let degrees = eval_f64(&call, &Degrees).unwrap();
+            let Expr::Call { name, .. } = &call else { continue };
+            let expected = if crate::gives_angle(name) {
+                radians.to_degrees()
+            } else if crate::takes_angle(name) {
+                let converted = parse(&format!("{name}({})", 0.5_f64.to_radians())).unwrap();
+                eval_f64(&converted, &EmptyEnv).unwrap()
+            } else {
+                radians
+            };
+            assert!(
+                degrees == expected
+                    || degrees.is_nan() && expected.is_nan()
+                    || (degrees - expected).abs() < 1e-12 * expected.abs(),
+                "{name}: {degrees} mot {expected}"
+            );
+        }
+        // Feil antall argumenter meldes likt i begge enhetene.
+        for text in ["sin(1, 2)", "asin(1, 2)", "atan2(1)"] {
+            let call = parse(text).unwrap_or_else(|_| Expr::call("atan2", vec![Expr::int(1)]));
+            assert_eq!(eval_f64(&call, &Degrees), eval_f64(&call, &EmptyEnv), "{text}");
+        }
     }
 
     #[test]

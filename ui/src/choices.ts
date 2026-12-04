@@ -2,8 +2,10 @@
 // nøklene, formatet og lagringen. Språk og tema eier motoren (`AppSettings`, se prefs.ts); her er de
 // en buffer som gjelder før den har svart. Valg som hører til et dokument, ligger i Rust.
 //
-// Modulen importerer bare solid-js, så alle andre kan bruke den.
+// Modulen importerer bare solid-js og konstantene fra Rust, så alle andre kan bruke den.
 import { createSignal, type Accessor } from "solid-js";
+import { LANGUAGES, THEMES, type Language, type Theme } from "./generated/contract";
+export { THEMES, type Language, type Theme };
 
 interface Format<T> {
   /** `undefined` når teksten ikke er et gyldig valg. */
@@ -55,12 +57,8 @@ const texts: Format<string[]> = {
   write: JSON.stringify,
 };
 
-const LANGUAGE_IDS = ["nb", "nn", "en"] as const;
-export type Language = (typeof LANGUAGE_IDS)[number];
-export const [language, rememberLanguage] = remembered<Language>("language", "nb", oneOf(LANGUAGE_IDS));
+export const [language, rememberLanguage] = remembered<Language>("language", "nb", oneOf(LANGUAGES));
 
-export const THEMES = ["system", "light", "dark"] as const;
-export type Theme = (typeof THEMES)[number];
 export const [theme, rememberTheme] = remembered<Theme>("theme", "system", oneOf(THEMES));
 
 /** Strekmønster og punktmerke i tillegg til farge. */

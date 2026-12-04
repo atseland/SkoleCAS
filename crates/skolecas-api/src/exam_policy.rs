@@ -76,7 +76,7 @@ impl<'a> FileCommand<'a> {
         if files::access(command) != Some(Access::Writes) {
             found.require_reading()?;
         }
-        found.exam.files += 1;
+        found.exam.file_started();
         Ok(FileCommand(host))
     }
 }
@@ -84,7 +84,7 @@ impl<'a> FileCommand<'a> {
 impl Drop for FileCommand<'_> {
     fn drop(&mut self) {
         let mut found = lock(self.0);
-        found.exam.files = found.exam.files.saturating_sub(1);
+        found.exam.file_finished();
     }
 }
 

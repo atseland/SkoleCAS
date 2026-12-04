@@ -16,6 +16,7 @@ use skolecas_geo::{
 use crate::cas_engine::SymbolicCas;
 use crate::cas_rows::{self, Row};
 use crate::errors::geo_error;
+use crate::format::pixel_decimals;
 use crate::perf::DrawCache;
 use crate::preserved::Preserved;
 use crate::settings::{self, DocSettings};
@@ -25,6 +26,7 @@ use crate::{
     grid, object,
 };
 use active::ActiveTool;
+pub use slider::SweepPhase;
 use storage::FileStatus;
 pub(crate) use tools::Pointed;
 
@@ -66,8 +68,8 @@ pub struct Session {
     /// Navngitte perspektiver som hører til dokumentet.
     pub(crate) perspectives: Vec<crate::Perspective>,
     pub(crate) tools: crate::custom_tools::Tools,
-    /// Det som sist ble kopiert i regnearket. Hører ikke til dokumentet, så det overlever «Nytt».
-    pub(crate) clipboard: Option<crate::clipboard::Clipboard>,
+    /// Utklippet i regnearket.
+    pub(crate) clipboard: crate::sheet::clipboard::Clipboard,
     /// Grensesnittets språk, til tekstene motoren skriver. Hører ikke til dokumentet.
     pub(crate) language: skolecas_doc::Language,
 }
@@ -97,58 +99,6 @@ fn defined_name(expr: &Expr) -> Option<&str> {
         Expr::Assign { name, .. } => Some(name),
         _ => None,
     }
-}
-
-pub(crate) fn tool_named(id: &str) -> Option<Tool> {
-    Some(match id {
-        "move" => Tool::Move,
-        "point" => Tool::Point,
-        "pointOnObject" => Tool::PointOnObject,
-        "intersect" => Tool::Intersect,
-        "midpoint" => Tool::Midpoint,
-        "line" => Tool::Line,
-        "segment" => Tool::Segment,
-        "segmentFixed" => Tool::SegmentFixedLength,
-        "ray" => Tool::Ray,
-        "vector" => Tool::Vector,
-        "parallel" => Tool::Parallel,
-        "perpendicular" => Tool::Perpendicular,
-        "perpBisector" => Tool::PerpBisector,
-        "angleBisector" => Tool::AngleBisector,
-        "tangents" => Tool::Tangents,
-        "polygon" => Tool::Polygon,
-        "regularPolygon" => Tool::RegularPolygon,
-        "circle" => Tool::CircleCenterPoint,
-        "circleRadius" => Tool::CircleCenterRadius,
-        "circle3" => Tool::Circle3Points,
-        "angle" => Tool::Angle,
-        "distance" => Tool::Distance,
-        "area" => Tool::Area,
-        "slope" => Tool::Slope,
-        "reflect" => Tool::Reflect,
-        "rotate" => Tool::Rotate,
-        "translate" => Tool::Translate,
-        "dilate" => Tool::Dilate,
-        "slider" => Tool::Slider,
-        "ellipse" => Tool::Ellipse,
-        "hyperbola" => Tool::Hyperbola,
-        "parabola" => Tool::Parabola,
-        "conic5" => Tool::ConicFivePoints,
-        "locus" => Tool::Locus,
-        "median" => Tool::Median,
-        "centroid" => Tool::Centroid,
-        "circumcenter" => Tool::Circumcenter,
-        "incenter" => Tool::Incenter,
-        "incircle" => Tool::Incircle,
-        "arc" => Tool::Arc,
-        "arc3" => Tool::ArcThrough,
-        "sector" => Tool::Sector,
-        "sector3" => Tool::SectorThrough,
-        "semicircle" => Tool::Semicircle,
-        "compass" => Tool::Compass,
-        "text" => Tool::Text,
-        _ => return None,
-    })
 }
 
 const SUGGESTIONS: [(Suggestion, &str); 4] = [
@@ -186,7 +136,7 @@ impl Session {
             protocol_step: None,
             perspectives: Vec::new(),
             tools: Default::default(),
-            clipboard: None,
+            clipboard: Default::default(),
             language: Default::default(),
         }
     }
@@ -397,12 +347,7 @@ impl Session {
         if !(x.is_finite() && y.is_finite()) || !object.is_draggable_point() {
             return false;
         }
-        let decimals = if units_per_px.is_finite() && units_per_px > 0.0 {
-            (-units_per_px.log10()).ceil().clamp(0.0, 12.0) as i32
-        } else {
-            2
-        };
-        let scale = 10f64.powi(decimals);
+        let scale = 10f64.powi(pixel_decimals(units_per_px).into());
         let round = |v: f64| (v * scale).round() / scale;
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
@@ -509,6 +454,7 @@ impl Session {
 
 mod active;
 mod rows;
+mod slider;
 mod storage;
 #[cfg(test)]
 mod tests;

@@ -71,7 +71,7 @@ impl Host {
     /// Rydd etter en panic. Kan trygt kalles flere ganger.
     pub(crate) fn recover_after_panic(&mut self) {
         self.session.recover_after_panic();
-        self.animation = None;
+        self.animation.clear();
         // Prøv at dokumentet kan skrives ut. Går ikke det, beholdes den forrige sikkerhetskopien.
         let revision = self.session.revision();
         let writable = panic::catch_unwind(AssertUnwindSafe(|| self.session.to_document().is_ok()));

@@ -2,6 +2,8 @@ use std::fs;
 use std::io::Cursor;
 use std::path::PathBuf;
 
+use serde_json::json;
+
 use super::*;
 use crate::{InputResult, rpc};
 

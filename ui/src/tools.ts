@@ -6,6 +6,7 @@ import { toolHint } from "./customTools";
 import { onNewDocument } from "./documentScope";
 import { errorText, t } from "./i18n";
 import { tool } from "./layout";
+import type { ValueQuestion } from "./generated/dto";
 import { fail, refresh } from "./state";
 import { inform } from "./toast";
 import { serial } from "./queue";
@@ -14,20 +15,21 @@ import { serial } from "./queue";
 export const [picked, setPicked] = createSignal<number[]>([]);
 /** Antall valg så langt, til framdriften i veiledningen. */
 export const [pickCount, setPickCount] = createSignal(0);
-/** Verktøyet venter på et tall. */
-export const [needsValue, setNeedsValue] = createSignal(false);
+/** Det verktøyet spør om, når det venter på et tall eller en tekst. */
+export const [asked, setAsked] = createSignal<ValueQuestion>();
+export const needsValue = () => asked() !== undefined;
 
 // Valgene er objekter i dokumentet.
 onNewDocument(() => {
   setPicked([]);
   setPickCount(0);
-  setNeedsValue(false);
+  setAsked(undefined);
 });
 
 export async function apply(result: ToolResult) {
   setPicked(result.selected);
   setPickCount(result.status === "created" ? 0 : result.picks);
-  setNeedsValue(result.status === "needsValue");
+  setAsked(result.asks ?? undefined);
   const { error } = result;
   if (error) inform(() => errorText(error), "error");
   if (result.status === "created") await refresh();
@@ -62,7 +64,7 @@ export function cancel(): Promise<boolean> {
   return enqueue(() => {
     setPicked([]);
     setPickCount(0);
-    setNeedsValue(false);
+    setAsked(undefined);
     return api.toolCancel();
   }).catch((reason) => {
     fail(reason);

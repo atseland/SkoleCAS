@@ -1,6 +1,6 @@
 //! Regneark, statistikk og verditabell gjennom `Session`.
 
-use skolecas_api::{InputResult, Model, Session};
+use skolecas_api::{CellKind, InputResult, Model, Session};
 
 fn rows(s: &Session, range: &str) -> String {
     s.sheet_copy(range, false).expect("gyldig område")
@@ -89,7 +89,7 @@ fn csv_uses_a_period_and_says_when_a_comma_is_kept_as_text() {
     );
     assert_eq!(rows(&s, "D2:E3"), "1,5\t\n2,25\t");
     s.sheet_use_points("D1:D3").unwrap();
-    assert_eq!(s.sheet_cell("D2").unwrap().kind, "number");
+    assert_eq!(s.sheet_cell("D2").unwrap().kind, CellKind::Number);
     assert_eq!(rows(&s, "D2:E3"), "1.5\t\n2.25\t");
 }
 

@@ -22,6 +22,7 @@ import type {
   ExamStatus,
   ExamSummary,
   ExamEventKind,
+  Done,
 } from "./generated/dto";
 export type {
   RoundingMode,
@@ -45,8 +46,6 @@ export type {
   ExamSummary,
   ExamEventKind,
 };
-
-type Done = { done: boolean };
 
 export const prefsApi = {
   appSettings: () => call<AppSettings>("app_settings"),

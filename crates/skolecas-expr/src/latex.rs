@@ -1,6 +1,7 @@
 //! LaTeX-utskrift (for KaTeX).
 
 use crate::builtins;
+use crate::lexical;
 use crate::msg;
 use crate::text::{LEVEL_ADD, LEVEL_ATOM, LEVEL_MUL, LEVEL_NEG, LEVEL_REL, level};
 use crate::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
@@ -118,7 +119,7 @@ fn letters(word: &str) -> String {
     match (chars.next(), chars.next()) {
         (Some(c), None) => match builtins::greek_latex(c) {
             Some(name) => format!(r"\{name}"),
-            None if c.is_ascii() || builtins::is_greek(c) => c.to_string(),
+            None if c.is_ascii() || lexical::is_greek(c) => c.to_string(),
             None => format!(r"\text{{{c}}}"),
         },
         _ if word.is_ascii() => format!(r"\mathrm{{{word}}}"),
@@ -235,7 +236,7 @@ fn product(lhs: &Expr, rhs: &Expr) -> String {
     let looks_like_call = wrap_right
         && matches!(lhs, Expr::Symbol(s)
             if s.starts_with(|c: char| c.is_alphabetic()
-                && !builtins::is_greek(c)
+                && !lexical::is_greek(c)
                 && !builtins::FACTOR_LETTERS.contains(c)));
     let dot = (!wrap_right && starts_with_digit(rhs))
         || starts_negative(rhs)

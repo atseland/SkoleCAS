@@ -1,4 +1,5 @@
 // Gester som 2D og 3D har felles på lerretet.
+import type { Vec2 } from "./api";
 
 /** Hvor mye ett piksel med hjul zoomer. Klyp på styreflaten kommer som hjul med ctrl i noen
  * nettlesere, med små utslag. */
@@ -7,6 +8,36 @@ const PINCH_SPEED = 0.01;
 const LINE_PX = 16;
 
 type At = Pick<MouseEvent, "clientX" | "clientY">;
+
+/** Hendelsens sted i `element`, i piksler. */
+export function localPoint(element: Element, event: At): Vec2 {
+  const box = element.getBoundingClientRect();
+  return [event.clientX - box.left, event.clientY - box.top];
+}
+
+/** Lenger enn dette fra der pekeren ble satt ned, er det ikke lenger et klikk. */
+const CLICK_SLOP = 5;
+
+export const beyondClick = (start: Vec2, at: Vec2) =>
+  Math.hypot(at[0] - start[0], at[1] - start[1]) > CLICK_SLOP;
+
+/**
+ * Pekeren `id` flytter seg til `at` mens to pekere er nede (`pointers` har stedene fra før):
+ * visningen følger midtpunktet og skaleres med avstanden mellom dem.
+ */
+export function pinch(
+  pointers: ReadonlyMap<number, Vec2>,
+  id: number,
+  at: Vec2,
+  view: { pan: (dx: number, dy: number) => void; zoom: (factor: number, middle: Vec2) => void },
+) {
+  const previous = pointers.get(id)!;
+  const other = [...pointers].find(([one]) => one !== id)![1];
+  const before = Math.hypot(previous[0] - other[0], previous[1] - other[1]);
+  const after = Math.hypot(at[0] - other[0], at[1] - other[1]);
+  view.pan((at[0] - previous[0]) / 2, (at[1] - previous[1]) / 2);
+  if (before > 0 && after > 0) view.zoom(after / before, [(at[0] + other[0]) / 2, (at[1] + other[1]) / 2]);
+}
 
 /**
  * Zoom med hjul og klyp på `canvas`: `zoom` får faktoren og stedet. Returverdien tar lytterne bort.

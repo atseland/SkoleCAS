@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="320" viewBox="0 0 200 160" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<rect width="100%" height="100%" fill="#fafafa"/>
+<path d="M20 140L180 20" fill="none" stroke="#c94028" stroke-width="2" stroke-linejoin="round" stroke-dasharray="4 2 1" data-object="1"/>
+<path d="M20 20L180 140" fill="none"/>
+<path d="M20 60L40 60L40 40L20 40Z" fill="#c94028" fill-opacity="0.25" stroke="#c94028" stroke-width="2" stroke-linejoin="round" stroke-dasharray="4 2 1" data-object="2"/>
+<path class="region" d="M60 60L80 60L80 40L60 40ZM100 60L120 60L120 40L100 40Z" fill="#c94028" fill-opacity="0.25" data-object="3"/>
+<ellipse cx="150" cy="50" rx="16" ry="16" fill="#c94028" fill-opacity="0.25" stroke="#c94028" stroke-width="2" stroke-linejoin="round" stroke-dasharray="4 2 1" data-object="4"/>
+<circle cx="40" cy="80" r="4.5" fill="#c94028" data-object="5"/>
+<text x="47.5" y="72.5" font-size="14" fill="#c94028" stroke="#ffffff" stroke-width="3" paint-order="stroke">A</text>
+<text x="10" y="100" font-size="9" fill="#c94028" stroke="#ffffff" stroke-width="3" paint-order="stroke">a&lt;b &amp; π</text>
+<text x="100" y="100" font-size="9" fill="#c94028" stroke="#ffffff" stroke-width="3" paint-order="stroke">1/2</text>
+<path d="M20 120L160 120" stroke="#c94028" stroke-width="3" stroke-linecap="round" data-object="7"/>
+<circle cx="55" cy="120" r="7" fill="#c94028" data-object="7"/>
+<text x="20" y="108" font-size="14" fill="#c94028" stroke="#ffffff" stroke-width="3" paint-order="stroke">a = 2</text>
+<circle cx="120" cy="120" r="2.7" fill="#c94028" fill-opacity="0.45" data-object="8"/>
+<circle cx="130" cy="130" r="2.7" fill="#c94028" fill-opacity="0.45" data-object="8"/>
+<g opacity="0.4" data-trace="9">
+<path d="M140 140L160 140L160 120L140 120Z" fill="#c94028" fill-opacity="0.25" stroke="#c94028" stroke-width="2" stroke-linejoin="round" stroke-dasharray="4 2 1"/>
+<path d="M150 140L170 140L170 120L150 120Z" fill="#c94028" fill-opacity="0.25" stroke="#c94028" stroke-width="2" stroke-linejoin="round" stroke-dasharray="4 2 1"/>
+</g>
+<circle cx="60" cy="150" r="4.5" fill="#c94028" data-object="10"/>
+<text x="67.5" y="142.5" font-size="14" fill="#c94028" stroke="#ffffff" stroke-width="3" paint-order="stroke">M</text>
+<circle cx="80" cy="150" r="4.5" fill="#ffffff" stroke="#c94028" stroke-width="2" data-object="10"/>
+<path d="M95.5 145.5L104.5 154.5M95.5 154.5L104.5 145.5" fill="none" stroke="#c94028" stroke-width="2" data-object="10"/>
+<path d="M115.5 145.5L124.5 145.5L124.5 154.5L115.5 154.5Z" fill="#c94028" data-object="10"/>
+<path d="M140 144.15L145.85 150L140 155.85L134.15 150Z" fill="#c94028" data-object="10"/>
+</svg>

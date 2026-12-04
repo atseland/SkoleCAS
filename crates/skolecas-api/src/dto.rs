@@ -1,5 +1,7 @@
 //! Typene som sendes mellom Rust og brukergrensesnittet.
 
+use crate::format::pixel_decimals;
+use crate::toolbox::ValueQuestion;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -97,6 +99,24 @@ pub enum DrawItem {
     Dots { points: Vec<[f64; 2]>, style: Style, object: u64 },
     /// Sporet etter andre former; tegnes svakt.
     Ghost { items: Vec<DrawItem>, object: u64 },
+}
+
+/// Svaret på `draw_list`: tegnelisten og det visningen trenger til utsnittet den gjelder.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphicsFrame {
+    #[serde(flatten)]
+    pub list: DrawList,
+    /// Desimalene koordinaten under pekeren vises med.
+    pub pointer_decimals: u8,
+}
+
+impl GraphicsFrame {
+    pub(crate) fn new(list: DrawList, vp: &Viewport) -> Self {
+        // Det lille tillegget gjør at avrundingsfeil i utsnittet ikke gir en desimal ekstra.
+        let units_per_px = (vp.xmax - vp.xmin) / vp.width_px * (1.0 + 1e-9);
+        GraphicsFrame { list, pointer_decimals: pixel_decimals(units_per_px) }
+    }
 }
 
 /// Tegneliste; elementene tegnes i rekkefølge.
@@ -440,6 +460,8 @@ pub struct ToolResult {
     pub picks: usize,
     pub created: Vec<u64>,
     pub error: Option<ErrorDto>,
+    /// Spørsmålet når `status` er [`ToolStatus::NeedsValue`].
+    pub asks: Option<ValueQuestion>,
 }
 
 /// Objektet under pekeren.

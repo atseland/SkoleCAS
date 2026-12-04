@@ -1,6 +1,11 @@
 //! Kalkulatoren: eksakt regning med brøker og røtter, desimaltall ved siden av og tidligere svar
 //! som `ans`. Vinkelenheten er dokumentets. Ingenting lagres i dokumentet.
 
+mod history;
+
+pub(crate) use history::History;
+pub use history::{CalcEntry, CalcRun};
+
 use skolecas_doc::Language;
 use skolecas_expr::Message;
 use skolecas_expr::msg;

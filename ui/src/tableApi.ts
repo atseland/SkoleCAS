@@ -1,10 +1,9 @@
 // Verditabellen: kommandoene i crates/skolecas-api/src/table.rs og valgene som overlever at
 // panelet skjules.
 import { createSignal } from "solid-js";
-import type { EngineError } from "./api";
 import { onNewDocument } from "./documentScope";
 import { call } from "./transport";
-import type { FunctionColumn, Table, TableReply, ManualTable } from "./generated/dto";
+import type { FunctionColumn, Table, TableReply, ManualReply, ManualTable } from "./generated/dto";
 export type { FunctionColumn, Table, TableReply, ManualTable };
 
 export type Point = [string, string];
@@ -16,7 +15,7 @@ export const tableApi = {
     call<TableReply>("table_values", { ids, start, end, step }),
   manual: () => call<ManualTable[]>("table_manual"),
   setManual: (id: number | null, rows: Point[]) =>
-    call<{ id: number | null; error: EngineError | null }>("table_manual_set", { id, rows }),
+    call<ManualReply>("table_manual_set", { id, rows }),
 };
 
 export const [tableMode, setTableMode] = createSignal<"functions" | "points">("functions");

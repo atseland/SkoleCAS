@@ -15,7 +15,7 @@ fn first_line(lines: &Value) -> String {
 }
 
 fn calculated(host: &mut Host, text: &str) -> String {
-    let reply = call(host, "calculate", json!({ "text": text }));
+    let reply = call(host, "calc_run", json!({ "text": text }));
     assert_eq!(reply["status"], "ok", "{text}: {reply}");
     first_line(&reply["answer"]["result"])
 }

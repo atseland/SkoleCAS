@@ -54,13 +54,16 @@ mod error;
 mod eval;
 mod latex;
 mod lexer;
+pub mod lexical;
 mod message;
 mod number;
 mod parser;
 mod text;
 
 pub use ast::{BinaryOp, Constant, Expr, RelOp, UnaryOp};
-pub use builtins::{builtin_function_names, constant_names, is_builtin_function};
+pub use builtins::{
+    builtin_function_names, constant_names, gives_angle, is_builtin_function, takes_angle,
+};
 pub use decimal_comma::{DecimalComma, find_decimal_comma};
 pub use error::{ParseError, Span};
 pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};

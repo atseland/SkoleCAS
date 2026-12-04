@@ -114,8 +114,8 @@ filnavn, eksamensloggen, CAS-eksporten, README i filene) er meldingskoder, skrev
 appvalgene. `Host` gir det til økten (`Session::set_language`), og `Session::format_scope` setter
 det for tråden (`skolecas_expr::language_scope`), så koden skriver med `Message::localized`; uten
 omfang gjelder bokmål. Svar regnes ut av dokumentet ved hvert bilde og følger derfor et språkbytte.
-Kalkulatorens historikk holdes i grensesnittet, så svaret har med de andre ordlydene
-(`CalcDto::translations`). Filens språk bytter aldri brukerens.
+Kalkulatorens historikk (`calculator/history.rs`, hos `Host`) regnes ikke ut på nytt, så hvert
+svar har med de andre ordlydene (`CalcDto::translations`). Filens språk bytter aldri brukerens.
 
 **I grensesnittet** går all tekst gjennom `t()`; `e2e/i18n-text.test.mjs` finner tekst som står
 utenfor. Tekst som kan stå framme når språket byttes (varsler, forklaringer ved felt), lagres som en
@@ -168,9 +168,22 @@ Dette finnes ett sted og skal ikke kopieres:
   lagres langt).
 - **Eksportpaletten** (`PALETTE` og `INK` i `skolecas-api/src/svg.rs`, brukt av både SVG og PNG)
   følger det lyse temaet i CSS-variablene; en test i `svg.rs` sammenligner dem.
-- **Mål grensesnittet og tegningen deler** (`POINT_LABEL_PX`, `SLIDER_PX`, `KNOB_PX`):
+- **Mål og faste verdier grensesnittet og motoren deler** (`POINT_LABEL_PX`, `SLIDER_PX`,
+  `KNOB_PX`, visningene, delappene, temaene, språkene, menyvalgene, forstavelsen til egne verktøy):
   `skolecas_api::contract`, som skriver dem til `ui/src/generated/`.
+- **Klikkverktøyene** (navnet grensesnittet sender, verktøyet i motoren og hva det spør om når
+  klikkene er gjort): `skolecas-api/src/toolbox.rs`. Spørsmålet følger med `ToolResult.asks`, og
+  navnene skrives til `ui/src/generated/` (`ToolId`).
+- **Celleadresser brukeren skriver** tolkes i motoren (`sheet_address`). Grensesnittet lager bare
+  navn til celler og områder det alt har som tall (`cellName`/`rangeName`), og sender områder
+  videre som grenser, ikke som tekst det må tolke igjen.
 - **Base64:** `skolecas-api/src/base64.rs`.
+
+Det som varer lenger enn én kommando utenom dokumentet, har hver sin type med private felt:
+eksamenstilstanden (`exam::Exam`), animasjonseksporten (`animate::Exporter`), kalkulatorens
+historikk (`calculator::History`, som eksamensstart tømmer), regnearkutklippet
+(`sheet::clipboard::Clipboard`), verktøyet i bruk (`session` → `ActiveTool`) og filen dokumentet
+hører til (`FileStatus`). `Host` og `Session` kaller metodene deres og rører ikke innholdet.
 
 ## Arbeidsflyt og parallelt arbeid
 
@@ -192,7 +205,8 @@ Reglene håndheves i Rust; `docs/eksamensmodus.md` sier hva modusen gjør og ikk
 
 - **Hva eksamen tillater** står samlet i `skolecas-api/src/exam_policy.rs`: `ExamRules` (som også
   grensesnittet får, i `ExamStatus`) og vindusreglene i `exam_policy/window.rs`. Tilstanden og
-  loggen ligger i `exam.rs`. Motoren, `src-tauri/src/exam.rs` og grensesnittet spør reglene og
+  loggen ligger i `exam.rs`: tilstanden og overgangene i `exam/state.rs`, hendelsene og teksten i
+  `exam/record.rs`. Motoren, `src-tauri/src/exam.rs` og grensesnittet spør reglene og
   avgjør ingenting selv; en ny begrensning føres inn der.
 - **Ingen kommando som leser en fil, kjører under en eksamen**, og en eksamen kan ikke starte mens en
   filkommando pågår. En ny filkommando føres i tabellen i `files.rs` som lesende eller skrivende;
@@ -229,6 +243,15 @@ expr fordi leksikalanalysen er den laveste som trenger den.
 
 Ny kommando: en rad i `COMMANDS` (og en variant i operasjonen), grenen i motoren, og en oppføring
 med hjelpetekst i registeret.
+
+De **innebygde funksjonene** (`sin`, `ln`, `nCr` …) er ikke kommandoer; de står i
+`skolecas-expr/src/builtins.rs`. Hvilke som tar eller gir en vinkel (`takes_angle`, `gives_angle`),
+leses derfra av evaluatoren og av `skolecas_geo::angles`.
+
+Parseren i expr er delt etter ansvar: `lexer/` (navnekontekst, ord, tall og tekst, tegn, og
+reglene for differensiallikninger) og `parser/` (presedenskjernen, operandene, funksjonskallene og
+`definition.rs`, der alt som avgjør om noe er en tilordning, står). Regnearket, som må dele
+formelteksten selv, bruker tegnklassene i `skolecas_expr::lexical`.
 
 Polynomer med flyttallskoeffisienter ganges ut ett sted, `skolecas_expr::polynomial`: plan i 3D,
 linjer, kjeglesnitt og polynomsøk bruker den. Et 3D-uttrykk er et plan bare når det, med
@@ -350,8 +373,9 @@ så lagring, angring og navnebytte følger med.
   datamappen, deling som `.skverktøy` (zip med `tools.json`). Dokumentets går foran bibliotekets.
   Verktøyendringer er ikke i angreloggen. Under eksamen er biblioteket skjult og import sperret.
 - **Animasjonseksport** (`animate`, `raster`): tegnelisten rasteriseres i Rust med `tiny-skia` (uten
-  SIMD) og medfølgende skrifter ([lisenser](lisenser-skrifter.md)); `raster.rs` og `svg.rs` deler
-  mål og punktformer i `shapes.rs`. Motoren kjører én kommando om gangen, så eksporten er en jobb:
+  SIMD) og medfølgende skrifter ([lisenser](lisenser-skrifter.md)); `raster.rs` og `svg.rs` er hver
+  sin `Surface` i `shapes.rs`, der mål, punktformer og hvilke deler hvert tegneelement består av
+  står ett sted. Motoren kjører én kommando om gangen, så eksporten er en jobb:
   `anim_start` tar et øyeblikksbilde, `anim_step` tegner noen bilder om gangen (framdrift og avbryt),
   `anim_save` skriver GIF eller PNG-zip dit brukeren velger. Spor tegnes ikke i animasjonen.
 
@@ -440,7 +464,8 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 - **Kontrakten genereres.** `ui/src/generated/` skrives fra Rust og redigeres aldri for hånd. En ny
   rpc-kommando føres i `skolecas_api::contract` (`READ_COMMANDS` eller `WRITE_COMMANDS`, eventuelt
   `SUPERSEDABLE_COMMANDS`/`SHELL_COMMANDS`), og lesekommandoer får eksempelargumenter i
-  `tests/contract/commands.rs`. En ny DTO føres i `TYPES` i `tests/contract/main.rs`. Skriv filene
+  `tests/contract/commands.rs`. En ny DTO føres i `TYPES` i `tests/contract/main.rs`; et svar skrives som en type
+  med `Serialize`, ikke med `json!`, og et felt med faste verdier som en enum. Skriv filene
   med `UPDATE_TS=1 cargo test -p skolecas-api --test contract`; testen feiler ved drift.
 - **Én henting per endring.** `ui_snapshot` gir objektene, dokumenttilstanden og listene som er
   endret (CAS-rader, egne verktøy). Tilstand som alle paneler trenger, legges der framfor som en ny
@@ -448,5 +473,12 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 - **Bevegelse.** Verdier som dras sendes med `dragSender` og avsluttes med `release` (`state.ts`).
   Henting som ikke trenger å følge hvert bilde (forslag, opplesning, utklipp) abonnerer på
   `calmRevision`, ikke `revision`. `e2e/ytelse.test.mjs` fester hvilke kall et dragsteg gir.
+  Verdiene regnes i motoren: knotten dras med pekerens plass på sporet (`drag_slider`), og en
+  animert glider får tiden bildene har tatt (`sweep_slider`; farten og vendingen står i
+  `session/slider.rs`). Grensesnittet eier bare bildetakten, også de rolige hoppene.
+- **Grafikkvisningene.** `GraphicsView.tsx` og `SpaceView.tsx` setter sammen hver sine moduler i
+  `ui/src/graphics/` og `ui/src/space/` (pekere, taster, innhold). Det 2D og 3D gjør likt, står
+  ett sted: hjul, klyp og klikkterskel i `canvasGestures.ts`, de felles tastene og hakket et punkt
+  flyttes med i `canvasKeys.ts`, hjørneknappene i `ViewCorner.tsx` og `HistoryCorner.tsx`.
 - **Rekkefølge mot motoren:** bruk `serial`, `coalescing` eller `newest` fra `ui/src/queue.ts`.
 - **Valg som huskes i nettleseren** står i `ui/src/choices.ts`.

@@ -6,19 +6,15 @@
 //! Algebrafeltet, CAS og Kalkulatoren går alle gjennom denne grensen, så vinkelenheten betyr det
 //! samme overalt.
 
-use skolecas_expr::{BinaryOp, Constant, Expr, UnaryOp};
+use skolecas_expr::{BinaryOp, Constant, Expr, UnaryOp, gives_angle, takes_angle};
 
 use crate::vectors;
 
-/// Funksjoner som tar en vinkel.
-const OF_ANGLE: [&str; 6] = ["sin", "cos", "tan", "cot", "sec", "csc"];
-/// Funksjoner som gir en vinkel.
-const TO_ANGLE: [&str; 5] = ["asin", "acos", "atan", "acot", "atan2"];
-
-/// Gir kallet en vinkel? Vinkelen mellom tallpar skrevet rett ut regnes som funksjonene over.
-fn gives_angle(expr: &Expr) -> bool {
+/// Gir kallet en vinkel? Vinkelen mellom tallpar skrevet rett ut regnes som de innebygde
+/// funksjonene som gir en vinkel.
+fn angle_valued(expr: &Expr) -> bool {
     matches!(expr, Expr::Call { name, args }
-        if TO_ANGLE.contains(&name.as_str()) || vectors::is_literal_angle(name, args))
+        if gives_angle(name) || vectors::is_literal_angle(name, args))
 }
 
 fn half_turn() -> Expr {
@@ -34,10 +30,10 @@ fn pi() -> Expr {
 pub fn radian_form(expr: &Expr) -> Expr {
     match expr {
         Expr::Unary { op: UnaryOp::Degree, expr } => radian_form(expr),
-        Expr::Call { name, args } if OF_ANGLE.contains(&name.as_str()) && args.len() == 1 => {
+        Expr::Call { name, args } if takes_angle(name) && args.len() == 1 => {
             Expr::call(name.clone(), vec![Expr::unary(UnaryOp::Degree, radian_form(&args[0]))])
         }
-        Expr::Call { .. } if gives_angle(expr) => Expr::binary(
+        Expr::Call { .. } if angle_valued(expr) => Expr::binary(
             BinaryOp::Mul,
             expr.map_children(radian_form),
             Expr::binary(BinaryOp::Div, half_turn(), pi()),
@@ -50,12 +46,12 @@ pub fn radian_form(expr: &Expr) -> Expr {
 fn written_inverse(expr: &Expr) -> Option<&Expr> {
     let Expr::Binary { op: BinaryOp::Mul, lhs, rhs } = expr else { return None };
     let factor = Expr::binary(BinaryOp::Div, half_turn(), pi());
-    (gives_angle(lhs) && **rhs == factor).then_some(&**lhs)
+    (angle_valued(lhs) && **rhs == factor).then_some(&**lhs)
 }
 
 /// Står det en funksjon som gir en vinkel i uttrykket?
 pub fn has_inverse(expr: &Expr) -> bool {
-    gives_angle(expr) || expr.children().into_iter().any(has_inverse)
+    angle_valued(expr) || expr.children().into_iter().any(has_inverse)
 }
 
 fn arithmetic(expr: &Expr) -> bool {
@@ -80,7 +76,7 @@ fn skeleton(expr: &Expr, held: &mut Vec<Expr>) -> Expr {
     let radian = Expr::binary(BinaryOp::Div, pi(), half_turn());
     match expr {
         // En vinkelfunksjon gir grader; radianmotoren ser den som `v·π/180`.
-        Expr::Call { name, args } if gives_angle(expr) => {
+        Expr::Call { name, args } if angle_valued(expr) => {
             let read = Expr::call(name.clone(), args.iter().map(degree_form).collect());
             Expr::binary(BinaryOp::Mul, hold(read), radian)
         }
@@ -145,10 +141,10 @@ pub fn degree_form(expr: &Expr) -> Expr {
             degree_form(expr),
             Expr::binary(BinaryOp::Div, pi(), half_turn()),
         ),
-        Expr::Call { name, args } if OF_ANGLE.contains(&name.as_str()) && args.len() == 1 => {
+        Expr::Call { name, args } if takes_angle(name) && args.len() == 1 => {
             Expr::call(name.clone(), vec![in_degrees(&args[0])])
         }
-        Expr::Call { .. } if gives_angle(expr) => Expr::binary(
+        Expr::Call { .. } if angle_valued(expr) => Expr::binary(
             BinaryOp::Mul,
             expr.map_children(degree_form),
             Expr::binary(BinaryOp::Div, pi(), half_turn()),

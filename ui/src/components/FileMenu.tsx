@@ -1,4 +1,6 @@
 import { createSignal, Show } from "solid-js";
+import type { AppDialog } from "../commands";
+import type { MenuAction } from "../generated/contract";
 import type { RecentFile } from "../api";
 import { fileCommand, openDocument, recentFiles } from "../files";
 import { exam, examActive, examRules, showLastLog } from "../exam";
@@ -21,7 +23,7 @@ export default function FileMenu() {
     shown: mac ? `${shift ? "⇧" : ""}⌘${key}` : `Ctrl+${shift ? `${t("filemenu.shift")}+` : ""}${key}`,
     keys: `${mac ? "Meta" : "Control"}+${shift ? "Shift+" : ""}${key}`,
   });
-  const command = (id: string, label: Key, keys?: MenuItem["shortcut"]): MenuItem => ({
+  const command = (id: MenuAction | AppDialog, label: Key, keys?: MenuItem["shortcut"]): MenuItem => ({
     label: t(label),
     run: () => fileCommand(id),
     shortcut: keys,

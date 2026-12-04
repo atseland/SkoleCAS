@@ -2,6 +2,24 @@
 //! `ui/src/generated/` skrives herfra (se `tests/contract`), og skallets motorkø leser listene
 //! direkte.
 
+pub use crate::guard::ENGINE_PANIC;
+pub use crate::settings::{THEMES, app_ids};
+
+/// Visningene i planet.
+pub const VIEW_IDS: [&str; 2] = ["graphics", "graphics2"];
+
+/// Foran navnet på et verktøy brukeren har laget, i klikk og verktøyvalg: `custom:Navn`.
+pub const CUSTOM_TOOL_PREFIX: &str = "custom:";
+
+/// Valgene i menylinjen som grensesnittet utfører: filvalgene først, så resten.
+pub const MENU_ACTIONS: [&str; 7] =
+    ["new", "open", "save", "saveAs", "settings", "export", "print"];
+
+/// Navnene på de innebygde verktøyene.
+pub fn tool_ids() -> Vec<&'static str> {
+    crate::toolbox::ids()
+}
+
 /// Kommandoer som bare leser. Skallets motorkø kan hoppe over en eldre bevegelse selv om slike
 /// står imellom.
 pub const READ_COMMANDS: &[&str] = &[
@@ -10,7 +28,7 @@ pub const READ_COMMANDS: &[&str] = &[
     "a11y_view",
     "anim_objects",
     "app_settings",
-    "calculate",
+    "calc_history",
     "cas_rows",
     "cas_substitution",
     "customtool_candidates",
@@ -37,6 +55,7 @@ pub const READ_COMMANDS: &[&str] = &[
     "recoverable",
     "render_svg",
     "scene3",
+    "sheet_address",
     "sheet_copy",
     "sheet_view",
     "stats_columns",
@@ -60,6 +79,9 @@ pub const WRITE_COMMANDS: &[&str] = &[
     "anim_step",
     "app_notices",
     "apply_suggestion",
+    "calc_clear",
+    "calc_restore",
+    "calc_run",
     "cas_delete",
     "cas_eval",
     "cas_show",
@@ -72,6 +94,7 @@ pub const WRITE_COMMANDS: &[&str] = &[
     "delete_object",
     "delete_reporting",
     "drag_object",
+    "drag_slider",
     "duplicate_object",
     "end_gesture",
     "eval_input",
@@ -110,6 +133,7 @@ pub const WRITE_COMMANDS: &[&str] = &[
     "space_move_point",
     "space_tool_click",
     "stats_to_graphics",
+    "sweep_slider",
     "table_manual_set",
     "tool_cancel",
     "tool_click",
@@ -125,7 +149,7 @@ pub const WRITE_COMMANDS: &[&str] = &[
 /// Kommandoer som setter en absolutt verdi, så en nyere helt erstatter en eldre i samme
 /// bevegelse.
 pub const SUPERSEDABLE_COMMANDS: &[&str] =
-    &["set_slider", "move_point", "drag_object", "space_move_point", "move_slider"];
+    &["set_slider", "drag_slider", "move_point", "drag_object", "space_move_point", "move_slider"];
 
 /// Kommandoer skallet utfører selv; de går ikke til motoren.
 pub const SHELL_COMMANDS: &[&str] = &["close_window"];

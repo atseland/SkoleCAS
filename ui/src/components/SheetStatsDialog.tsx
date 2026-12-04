@@ -4,10 +4,8 @@ import { createEffect, createResource, createSignal, For, Show } from "solid-js"
 import { showCopied } from "../dataView";
 import { errorText, t, type Key } from "../i18n";
 import {
-  bounds,
   columnName,
   MODELS,
-  parseSelection,
   rangeName,
   sheetApi,
   type Model,
@@ -156,7 +154,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
   const [model, setModel] = createSignal<Model>("linear");
   const [problem, setProblem] = createSignal<string>();
   const range = props.request.range;
-  const whole = bounds(parseSelection(range)!);
+  const whole = props.request.area;
   /** Kolonnene hver for seg, når merkingen har flere (men ikke uoverkommelig mange). */
   const columns =
     whole.right > whole.left && whole.right - whole.left < 26

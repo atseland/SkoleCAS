@@ -5,14 +5,14 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use skolecas_expr::{Message, msg};
 
 use crate::Host;
 use crate::exam_policy::Access::{self, Reads, Writes};
 use crate::rpc::{FileChooser, lock};
-use crate::wire::arguments;
+use crate::wire::{arguments, reply};
 use crate::{animate, custom_tools, export, sheet};
 
 type Run = fn(&Mutex<Host>, &str, Value, &dyn FileChooser) -> Result<Value, Message>;
@@ -39,8 +39,8 @@ const FILES: [FileSpec; 13] = [
     file("export_csv", Writes, export::call_file),
     file("exam_save_log", Writes, export::call_file),
     file("export_protocol", Writes, export::call_file),
-    file("sheet_import_csv", Reads, sheet::import_file),
-    file("sheet_export_csv", Writes, sheet::export_file),
+    file("sheet_import_csv", Reads, sheet::files::import_file),
+    file("sheet_export_csv", Writes, sheet::files::export_file),
 ];
 
 /// Kommandoene som kan vise en filvelger og derfor må kjøres med [`crate::rpc::call_file`].
@@ -74,9 +74,15 @@ pub(crate) fn run(
     (spec.run)(host, command, args, chooser)
 }
 
-/// Svaret på en filkommando; `false` betyr at brukeren avbrøt.
+/// Svaret på en filkommando.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct Done {
+    /// `false` når brukeren avbrøt filvelgeren.
+    pub done: bool,
+}
+
 pub(crate) fn done(done: bool) -> Result<Value, Message> {
-    Ok(json!({ "done": done }))
+    reply(Done { done })
 }
 
 #[derive(Deserialize, Default)]

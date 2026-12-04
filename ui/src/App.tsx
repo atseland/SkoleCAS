@@ -24,6 +24,7 @@ import ToolValueDialog from "./components/ToolValueDialog";
 import Workspace from "./components/Workspace";
 import { documentEpoch } from "./documentScope";
 import { fileCommand } from "./files";
+import type { MenuAction } from "./generated/contract";
 import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
 import { app, setTool, tool } from "./layout";
@@ -75,12 +76,15 @@ export default function App() {
     }
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
-    const file =
-      key === "s"
-        ? event.shiftKey
-          ? "saveAs"
-          : "save"
-        : { o: "open", n: "new", ",": "settings", p: "print", e: "export" }[key];
+    const others: Record<string, MenuAction> = {
+      o: "open",
+      n: "new",
+      ",": "settings",
+      p: "print",
+      e: "export",
+    };
+    const file: MenuAction | undefined =
+      key === "s" ? (event.shiftKey ? "saveAs" : "save") : others[key];
     if (file) {
       event.preventDefault();
       if (!menuHandlesFiles) fileCommand(file);
@@ -98,7 +102,7 @@ export default function App() {
     applyTheme();
     const unwatch = watchFocus();
     window.addEventListener("keydown", shortcuts);
-    const unmenu = onHost<string>("menu", fileCommand);
+    const unmenu = onHost<MenuAction>("menu", fileCommand);
     onCleanup(() => {
       unmenu();
       unwatch();

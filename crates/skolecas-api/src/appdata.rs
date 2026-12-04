@@ -19,13 +19,26 @@ use crate::{Host, Session};
 /// Større enn dette blir ingen av filene appen selv skriver.
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
 
+/// Hva som er galt med en fil.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NoticeKind {
+    /// Filen var uleselig og er flyttet til side.
+    #[default]
+    Damaged,
+    /// Noe kunne ikke leses; hele filen er kopiert.
+    Partial,
+    /// Filen kunne ikke flyttes og blir ikke overskrevet.
+    Locked,
+    /// Dokumentet kommer fra en nyere versjon.
+    NewerFormat,
+}
+
 /// Noe brukeren bør få vite om filene. Grensesnittet setter sammen teksten.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppNotice {
-    /// `damaged` (flyttet til side), `partial` (noe kunne ikke leses; hele fila er kopiert),
-    /// `locked` (kunne ikke flyttes og blir ikke overskrevet) eller `newerFormat`.
-    pub kind: &'static str,
+    pub kind: NoticeKind,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
     /// Navnet på den skadede kopien.
@@ -86,10 +99,10 @@ impl AppData {
     /// Flytt en uleselig fil til side.
     pub(crate) fn set_aside(&mut self, dir: &Path, file: &str) {
         let (kind, moved_to) = match skolecas_doc::set_aside(&dir.join(file)) {
-            Ok(to) => ("damaged", file_name(&to)),
+            Ok(to) => (NoticeKind::Damaged, file_name(&to)),
             Err(_) => {
                 self.locked.get_mut().insert(file.to_owned());
-                ("locked", None)
+                (NoticeKind::Locked, None)
             }
         };
         self.notices.push(AppNotice { kind, file: Some(file.to_owned()), moved_to, version: None });
@@ -108,11 +121,11 @@ impl AppData {
                 {
                     eprintln!("Kunne ikke skrive «{file}»: {e}");
                 }
-                ("partial", file_name(&to))
+                (NoticeKind::Partial, file_name(&to))
             }
             Err(_) => {
                 self.locked.get_mut().insert(file.to_owned());
-                ("locked", None)
+                (NoticeKind::Locked, None)
             }
         };
         self.notices.push(AppNotice { kind, file: Some(file.to_owned()), moved_to, version: None });
@@ -140,7 +153,7 @@ impl AppData {
 
     pub(crate) fn newer_format(&mut self, format: FormatVersion) {
         self.notices.push(AppNotice {
-            kind: "newerFormat",
+            kind: NoticeKind::NewerFormat,
             version: Some(format.to_string()),
             ..AppNotice::default()
         });

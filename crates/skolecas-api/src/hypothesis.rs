@@ -5,6 +5,7 @@ use skolecas_expr::Param;
 use skolecas_expr::msg;
 use std::collections::BTreeMap;
 
+use serde::de::value::StrDeserializer;
 use serde::{Deserialize, Serialize};
 use skolecas_expr::find_decimal_comma;
 use skolecas_geo::Construction;
@@ -24,14 +25,49 @@ const MAX_DATA: usize = 10_000;
 /// Flest rader og kolonner i en krysstabell.
 const MAX_SIDE: usize = 30;
 
+/// Testene skjemaet har.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TestKind {
+    ZMean,
+    TMean,
+    Proportion,
+    Welch,
+    ChiFit,
+    ChiIndependence,
+}
+
+/// Siden den alternative hypotesen går til.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TestSide {
+    Two,
+    Less,
+    Greater,
+}
+
+/// Et forbehold om resultatet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TestWarning {
+    SmallExpected,
+    SmallProportion,
+    ScaledExpected,
+}
+
+/// Verdien i et tekstfelt i skjemaet; skjemaet lagres i dokumentet, så ukjente tekster tåles.
+fn chosen<'a, T: Deserialize<'a>>(text: &'a str) -> Option<T> {
+    T::deserialize(StrDeserializer::<serde::de::value::Error>::new(text)).ok()
+}
+
 /// Valgene og feltene i testskjemaet. Lagres i dokumentet.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TestSettings {
-    /// `zMean`, `tMean`, `proportion`, `welch`, `chiFit` eller `chiIndependence`.
+    /// En [`TestKind`].
     pub kind: String,
     pub fields: BTreeMap<String, String>,
-    /// `two`, `less` eller `greater`.
+    /// En [`TestSide`].
     pub alternative: String,
     /// Signifikansnivået.
     pub alpha: String,
@@ -91,8 +127,7 @@ pub struct TestOutcome {
     pub interval: Option<ConfidenceInterval>,
     /// Forventede frekvenser i kjikvadrattestene.
     pub expected: Option<Vec<Vec<String>>>,
-    /// Koder for forbehold: `smallExpected`, `smallProportion`, `scaledExpected`.
-    pub warnings: Vec<&'static str>,
+    pub warnings: Vec<TestWarning>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -267,7 +302,7 @@ impl Level {
                     .map(|row| row.iter().map(|e| significant(*e, 5)).collect())
                     .collect(),
             ),
-            warnings: if small { vec!["smallExpected"] } else { Vec::new() },
+            warnings: if small { vec![TestWarning::SmallExpected] } else { Vec::new() },
             ..self.outcome("χ²", test.statistic, test.p_value)
         }
     }
@@ -279,14 +314,16 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
         .filter(|a| *a > 0.0 && *a < 1.0)
         .ok_or_else(|| unread(c, "alpha", &settings.alpha, msg!("prob.alpha")))?;
     let level = Level { alpha };
-    let alternative = match settings.alternative.as_str() {
-        "less" => Alternative::Less,
-        "greater" => Alternative::Greater,
-        _ => Alternative::TwoSided,
+    let alternative = match chosen(&settings.alternative) {
+        Some(TestSide::Less) => Alternative::Less,
+        Some(TestSide::Greater) => Alternative::Greater,
+        Some(TestSide::Two) | None => Alternative::TwoSided,
     };
     let impossible = || field_error("data", msg!("prob.testImpossible"));
-    match settings.kind.as_str() {
-        "zMean" => {
+    let kind: TestKind =
+        chosen(&settings.kind).ok_or_else(|| field_error("kind", msg!("prob.unknownTest")))?;
+    match kind {
+        TestKind::ZMean => {
             let mu0 = form.number("mu0", "μ₀")?;
             let sigma = form.positive("sigma", "σ")?;
             let data = form.text("data");
@@ -309,7 +346,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                 ..level.parameter("z", "μ", test)
             })
         }
-        "tMean" => {
+        TestKind::TMean => {
             let mu0 = form.number("mu0", "μ₀")?;
             let sample = form.sample("")?;
             let test = t_test(sample.0, sample.1, sample.2, mu0, alternative, level.confidence())
@@ -320,7 +357,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                 ..level.parameter("t", "μ", test)
             })
         }
-        "proportion" => {
+        TestKind::Proportion => {
             let n = form.count("n", "n", 1)?;
             let successes = form.count("successes", msg!("prob.label.successes"), 0)?;
             if successes > n {
@@ -339,11 +376,15 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                     symbol: "p̂".to_owned(),
                     text: significant(test.estimate, 6),
                 }],
-                warnings: if expected < 5.0 { vec!["smallProportion"] } else { Vec::new() },
+                warnings: if expected < 5.0 {
+                    vec![TestWarning::SmallProportion]
+                } else {
+                    Vec::new()
+                },
                 ..level.parameter("z", "p", test)
             })
         }
-        "welch" => {
+        TestKind::Welch => {
             let (first, second) = (form.sample("1")?, form.sample("2")?);
             let test = welch_test(first, second, alternative, level.confidence())
                 .ok_or_else(impossible)?;
@@ -355,7 +396,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                 ..level.parameter("t", "μ₁ − μ₂", test)
             })
         }
-        "chiFit" => {
+        TestKind::ChiFit => {
             let observed = form.list("observed", form.text("observed"))?;
             if observed.len() < 2 || observed.iter().any(|v| *v < 0.0) {
                 return Err(field_error("observed", msg!("prob.frequencies")));
@@ -374,11 +415,11 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
             // Andeler (sum 1) og antall (samme sum) er ventet; alt annet leses som forholdstall.
             let given = !form.text("expected").is_empty();
             if given && (weight - 1.0).abs() > 1e-6 && (weight - total).abs() > 1e-6 * total {
-                outcome.warnings.push("scaledExpected");
+                outcome.warnings.push(TestWarning::ScaledExpected);
             }
             Ok(outcome)
         }
-        "chiIndependence" => {
+        TestKind::ChiIndependence => {
             let mut table = Vec::new();
             for line in form.text("table").lines().filter(|l| !l.trim().is_empty()) {
                 table.push(form.list("table", line)?);
@@ -397,7 +438,6 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                 .ok_or_else(|| field_error("table", msg!("prob.tableZero")))?;
             Ok(level.chi(test))
         }
-        _ => Err(field_error("kind", msg!("prob.unknownTest"))),
     }
 }
 
