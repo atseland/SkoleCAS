@@ -15,6 +15,7 @@ use std::collections::BTreeSet;
 use skolecas_expr::commands::{self, MeasureOp, Op, Owner};
 use skolecas_expr::{BinaryOp, Expr, UnaryOp, eval_f64};
 
+use crate::command;
 use crate::construction::State;
 use crate::expression::{self, Checked, GeoEnv};
 use crate::symbolic::StateLookup;
@@ -41,14 +42,14 @@ pub(crate) fn gives_vector(name: &str) -> bool {
 pub(crate) fn is_call(state: &State, name: &str, args: &[Expr]) -> bool {
     function(name, args.len()).is_some()
         && state.by_name(name).is_err()
-        && !crate::space::claims(state, name, args)
+        && command::reaches(Owner::Vector, state, name, args)
 }
 
 /// `Vektor(A, B)` skrevet inne i et regnestykke.
 fn is_between(state: &State, name: &str, args: &[Expr]) -> bool {
     commands::named(name).any(|c| c.op == Op::Vector(Function::Position))
         && args.len() == 2
-        && !crate::space::claims(state, name, args)
+        && command::reaches(Owner::Vector, state, name, args)
         && args.iter().all(|a| pairish(state, a))
 }
 

@@ -47,17 +47,12 @@ impl InlineDef {
 
     /// Slutter argumentene med intervallet et grafpunkt søkes i?
     pub fn searches_interval(&self) -> bool {
-        matches!(self.tag.as_str(), "Root" | "Extremum" | "GraphIntersection")
+        command::is_graph_search(&self.tag)
     }
 
     /// Se [`Definition::interval_arguments`].
     pub(crate) fn interval_arguments(&self) -> usize {
-        let ranged = match self.tag.as_str() {
-            "Root" | "Extremum" => 4,
-            "GraphIntersection" => 5,
-            _ => return 0,
-        };
-        if self.arguments().len() == ranged { 2 } else { 0 }
+        if command::ranged_length(&self.tag) == Some(self.arguments().len()) { 2 } else { 0 }
     }
 
     pub(crate) fn arguments(&self) -> &[Expr] {
@@ -226,7 +221,7 @@ pub(crate) fn check(state: &State, def: &InlineDef) -> Result<Checked, GeoError>
 /// [`crate::graph::limited_search`] for en kommando med skrevne argumenter.
 pub(crate) fn limited_search(state: &State, def: &InlineDef) -> Option<(f64, f64)> {
     // Bare søk på grafer har et intervall å si noe om.
-    if !matches!(def.tag.as_str(), "Root" | "Extremum" | "GraphIntersection") {
+    if !def.searches_interval() {
         return None;
     }
     let (scratch, plain) = build(state, def).ok()?;

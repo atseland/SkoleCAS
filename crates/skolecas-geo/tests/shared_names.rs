@@ -1,0 +1,132 @@
+//! Navn som flere eiere har i kommandoregisteret: argumentene avgjør hvem som får kallet. Hvert
+//! delte navn skal ha et tilfelle her, så et nytt delt navn tvinger fram et valg.
+
+use std::collections::BTreeSet;
+
+use skolecas_expr::commands::{self, Owner};
+use skolecas_geo::{Construction, ObjectId, ObjectKind as K};
+
+const OBJECTS: &[&str] = &[
+    "A = (0, 0)",
+    "B = (4, 0)",
+    "C = (1, 3)",
+    "g = Linje(A, B)",
+    "k = Sirkel(A, B)",
+    "T = Mangekant(A, B, C)",
+    "l = {1, 2, 6}",
+    "u = Vektor(A, B)",
+    "P = (1, 2, 3)",
+    "Q = (2, 2, 2)",
+    "R = (0, 1, 0)",
+    "f(x) = x^2 - 1",
+    "E: x + y + z = 1",
+];
+
+/// Kommandoen skrevet inn, og typen objektet får.
+const CASES: &[(&str, K)] = &[
+    // Konstruksjon eller målefunksjon i et uttrykk.
+    ("Vinkel(A, B, C)", K::Angle),
+    ("2 Vinkel(A, B, C)", K::Number),
+    ("Areal(T)", K::Number),
+    ("2 Areal(T)", K::Number),
+    ("Avstand(A, B)", K::Number),
+    ("Avstand(P, Q)", K::Number),
+    ("Stigning(g)", K::Number),
+    ("2 Stigning(g)", K::Number),
+    // Liste eller målefunksjon.
+    ("Lengde(l)", K::Number),
+    ("Lengde(u)", K::Number),
+    // Konstruksjon eller den symbolske motoren.
+    ("Nullpunkt(f)", K::Point),
+    ("Nullpunkt(x^2 - 1)", K::List),
+    ("Ekstremalpunkt(f)", K::Point),
+    ("Tangent(C, k)", K::Line),
+    ("Tangent(1, f)", K::Line),
+    ("Skjæring(g, k)", K::Point),
+    ("Skjæring(Linje(P, Q), E)", K::Point3),
+    // Rommet eller planet.
+    ("Linje(A, B)", K::Line),
+    ("Linje(P, Q)", K::Line3),
+    ("Linjestykke(A, B)", K::Segment),
+    ("Linjestykke(P, Q)", K::Segment3),
+    ("Mangekant(A, B, C)", K::Polygon),
+    ("Mangekant(P, Q, R)", K::Polygon3),
+    ("Midtpunkt(A, B)", K::Point),
+    ("Midtpunkt(P, Q)", K::Point3),
+    ("Vinkelrett(g, C)", K::Line),
+    ("Vinkelrett(P, E)", K::Line3),
+    // Rommet, vektorregningen eller konstruksjonen.
+    ("Vektor(A, B)", K::Vector),
+    ("Vektor(A)", K::Vector),
+    ("Vektor(P)", K::Vector3),
+    ("Vektor(P, Q)", K::Vector3),
+    // Fordeling eller konstruksjon.
+    ("Normal(0, 1, 2)", K::Number),
+    ("Normal(g, C)", K::Line),
+    // Liste eller konstruksjon.
+    ("Median(l)", K::Number),
+    ("Median(A, B, C)", K::Segment),
+    // Liste, sum/følge eller den symbolske motoren.
+    ("Sum(l)", K::Number),
+    ("Sum(n^2, n, 1, 3)", K::Number),
+    ("Produkt(l)", K::Number),
+    ("Produkt(n, n, 1, 4)", K::Number),
+    ("Rekke(1/2^n, n, 1, 4)", K::Number),
+];
+
+fn input(c: &mut Construction, text: &str) -> Result<Vec<ObjectId>, String> {
+    let expr = c.parse(text).map_err(|e| format!("{text}: {}", e.message))?;
+    c.input(expr).map_err(|e| format!("{text}: {e}"))
+}
+
+fn prepared() -> Construction {
+    let mut c = Construction::new();
+    for line in OBJECTS {
+        input(&mut c, line).unwrap();
+    }
+    c
+}
+
+#[test]
+fn the_arguments_decide_who_gets_a_shared_name() {
+    for (command, expected) in CASES {
+        let mut c = prepared();
+        let made = input(&mut c, &format!("t = {command}")).unwrap();
+        let object = c.get(made[0]).unwrap();
+        assert_eq!(object.kind, *expected, "{command}");
+        // Lagret og lest igjen er det samme valget.
+        let copy = Construction::import(&c.export().unwrap(), Vec::new()).unwrap();
+        let again = copy.get(copy.find("t").unwrap()).unwrap();
+        assert_eq!((again.kind, &again.value), (object.kind, &object.value), "{command}");
+    }
+}
+
+/// Eierne av et navn, uten regnearket, som tolker sine egne formler.
+fn owners(name: &str) -> Vec<Owner> {
+    commands::PRECEDENCE
+        .into_iter()
+        .filter(|o| *o != Owner::Sheet && commands::find(*o, name).is_some())
+        .collect()
+}
+
+#[test]
+fn every_shared_name_has_a_case() {
+    let operations = |name: &str| {
+        commands::named(name)
+            .filter(|c| c.owner() != Owner::Sheet)
+            .map(|c| format!("{:?}", c.op))
+            .collect::<BTreeSet<_>>()
+    };
+    let covered: Vec<BTreeSet<String>> = CASES
+        .iter()
+        .flat_map(|(command, _)| command.split('(').filter_map(|head| head.rsplit(' ').next()))
+        .map(operations)
+        .collect();
+    let missing: BTreeSet<&str> = commands::PRECEDENCE
+        .into_iter()
+        .flat_map(commands::names)
+        .filter(|name| owners(name).len() > 1)
+        .filter(|name| !covered.iter().any(|c| operations(name).is_subset(c)))
+        .collect();
+    assert!(missing.is_empty(), "delte navn uten tilfelle: {missing:?}");
+}

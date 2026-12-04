@@ -73,8 +73,7 @@ impl Spec {
 
     /// Et søk på en graf lagret uten intervall.
     fn without_range(&self, count: usize) -> bool {
-        matches!(self.tag, "Root" | "Extremum" | "GraphIntersection")
-            && count + 2 == self.params.len()
+        is_graph_search(self.tag) && count + 2 == self.params.len()
     }
 
     fn fits(&self, count: usize) -> bool {
@@ -88,6 +87,16 @@ impl Spec {
     fn index_omitted(&self, count: usize) -> bool {
         self.params.last() == Some(&P::Index) && count + 1 == self.params.len()
     }
+}
+
+/// Er varianten et søk på en graf, der de to siste argumentene er intervallet det søkes i?
+pub(crate) fn is_graph_search(tag: &str) -> bool {
+    matches!(tag, "Root" | "Extremum" | "GraphIntersection")
+}
+
+/// Antall argumenter et grafsøk har når intervallet er med. `None` for andre varianter.
+pub(crate) fn ranged_length(tag: &str) -> Option<usize> {
+    is_graph_search(tag).then(|| spec_tagged(tag).map(|s| s.params.len())).flatten()
 }
 
 /// Variantnavnene i [`crate::ShapeDef`].
@@ -611,12 +620,16 @@ fn expected(name: &str) -> Message {
     }
 }
 
-/// Tolkes kallet av konstruksjonen her? Noen navn deles med andre ([`commands::PRECEDENCE`]),
-/// som da får kallet når de kjenner det igjen på argumentene.
+/// Tolkes kallet av konstruksjonen her?
 pub(crate) fn takes(state: &State, name: &str, args: &[Expr]) -> bool {
-    is_command(name)
-        && !commands::ahead_of(Owner::Construction, name)
-            .any(|owner| claims(owner, state, name, args))
+    is_command(name) && reaches(Owner::Construction, state, name, args)
+}
+
+/// Når kallet fram til `owner`? Noen navn deles av flere eiere; de som står foran i
+/// [`commands::PRECEDENCE`], får kallet når de kjenner det igjen på argumentene. Alle valg mellom
+/// delte navn går gjennom her.
+pub(crate) fn reaches(owner: Owner, state: &State, name: &str, args: &[Expr]) -> bool {
+    !commands::ahead_of(owner, name).any(|ahead| claims(ahead, state, name, args))
 }
 
 /// Kjenner `owner` kallet som sitt?

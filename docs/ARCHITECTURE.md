@@ -209,10 +209,12 @@ expr fordi leksikalanalysen er den laveste som trenger den.
 - Leksikalanalysen, CAS, geometrien (plan, rom, lister, vektorer, regresjon, handlinger med mer),
   fordelingene i num, regnearket og opplesningen slår opp der. En motor kobler `Op` til sin egen
   utregning med en uttømmende `match`.
-- Deler flere eiere et navn (`Normal`, `Vektor`, `Median` …), sier `PRECEDENCE` hvilke som spørres
-  før konstruksjonen; hver svarer ut fra argumentene (`skolecas_geo::command::takes`). Rekkefølgen
-  i typesjekken og utregningen av vanlige uttrykk (`expression::check` med flere) står fortsatt i
-  koden der.
+- Deler flere eiere et navn (`Normal`, `Vektor`, `Median` …), sier `PRECEDENCE` hvem som spørres
+  først; hver svarer ut fra argumentene, og i geometrien går valget gjennom
+  `skolecas_geo::command::reaches`. `skolecas-geo/tests/shared_names.rs` har et tilfelle for hvert
+  delt navn. Rekkefølgen motorene får et helt uttrykk i (symbolsk, rom, lister, vektorer, i
+  `expression::check` og utregningen) står fortsatt i koden der, siden den også gjelder uttrykk uten
+  kommandonavn.
 - Foran `(` leses et kommandonavn uten forskjell på store og små bokstaver og får den
   registrerte skrivemåten (`ParseContext::define_command`); finnes flere, vinner den første med stor
   forbokstav, så rekkefølgen i tabellen teller. Geometrien og fordelingene slår deretter opp
