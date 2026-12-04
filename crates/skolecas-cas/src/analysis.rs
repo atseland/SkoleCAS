@@ -276,6 +276,10 @@ pub(crate) fn roots(
     Ok(list)
 }
 
+/// Ekstremalpunktene til `f` selv, som det står i det lukkede intervallet `range`: punktet må
+/// ligge inne i definisjonsmengden med fortegnsskifte i `f'` på begge sider, men kan ligge i et
+/// endepunkt av intervallet, på samme måte som et nullpunkt der. Intervallet velger altså ut
+/// punkter og lager ingen nye: at `f` er størst eller minst i et endepunkt, teller ikke.
 pub(crate) fn extrema(
     f: &Node,
     var: &str,

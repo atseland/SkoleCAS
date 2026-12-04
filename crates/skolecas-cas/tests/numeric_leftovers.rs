@@ -56,7 +56,8 @@ fn cusps_away_from_the_origin_are_minima() {
 fn a_numeric_cusp_has_the_exact_value_in_the_cusp() {
     exact(&[
         ("Ekstremalpunkt(abs(cos(x))^(1/6), 1, 2)", "{(1.57079632679, 0)}"),
-        ("Ekstremalpunkt(abs(e^x - x - 2)^(1/6), 0, 3)", "{(1.14619322062, 0)}"),
+        // `x = 0` i enden er et toppunkt: der snur argumentet, som er negativt.
+        ("Ekstremalpunkt(abs(e^x - x - 2)^(1/6), 0, 3)", "{(0, 1), (1.14619322062, 0)}"),
     ]);
 }
 
@@ -104,6 +105,15 @@ fn real_roots_near_poles_and_edges_survive_the_hole_check() {
         ("Nullpunkt((x - 0.3)^2*e^(-40), -1, 1)", "{x = 0.3}"),
         ("Nullpunkt(sqrt(x) - x, -1, 2)", "{x = 0, x = 1}"),
     ]);
+}
+
+fn refused_with(inputs: &[&str], code: &str) {
+    for input in inputs {
+        match run(input) {
+            Err(e) => assert_eq!(e.message().code, code, "{input}"),
+            Ok(got) => panic!("{input} => {got}"),
+        }
+    }
 }
 
 // CAS-3.
@@ -160,6 +170,106 @@ fn cas6_narrow_peaks_beside_other_content() {
     }
 }
 
+// Funksjoner som er null på et helt intervall.
+
+/// Meldingskoden og grensene i avslaget.
+fn stretch(input: &str, code: &str, from: &str, to: &str) {
+    let Err(e) = run(input) else { panic!("{input}: {}", shown(input)) };
+    let message = e.message();
+    assert_eq!(message.code, code, "{input}");
+    let expected = skolecas_expr::msg!("cas.zeroOnInterval", from = from, to = to);
+    assert_eq!(message.params, expected.params, "{input}");
+}
+
+#[test]
+fn a_function_that_is_zero_on_a_stretch_says_so() {
+    for (input, from, to) in [
+        ("Nullpunkt(root(abs(x) - x, 3), -5.5, 6.25)", "0", "6.25"),
+        ("Nullpunkt(abs(x - 1) + abs(x - 2) - 1, -5, 5)", "1", "2"),
+        ("Nullpunkt(floor(x) - 1, -3, 3)", "1", "2"),
+        // Før: bare `x = -2`, selv om hele `[-5, 1]` er nullpunkter.
+        ("Nullpunkt(max(x - 1, 0) (x + 2), -5, 5)", "-5", "1"),
+        ("Nullpunkt(max(x, 0) max(-x, 0), -3, 3)", "-3", "0"),
+        ("Nullpunkt(x - x, 0, 1)", "0", "1"),
+    ] {
+        stretch(input, "cas.zeroOnInterval", from, to);
+    }
+    stretch("NLøs(abs(x) = x, x, -5, 5)", "cas.holdsOnInterval", "0", "5");
+    stretch("NLøs(sign(x) = 1, x, -3, 3)", "cas.holdsOnInterval", "0", "3");
+}
+
+/// Underflyt gir prøver med verdien null uten at funksjonen er det.
+#[test]
+fn underflow_is_not_a_zero_stretch() {
+    for input in [
+        "Nullpunkt(e^(-x^2), 30, 40)",
+        "Nullpunkt(abs(e^(-x^2)), 30, 40)",
+        "Nullpunkt(sign(e^(-x^2)), 30, 40)",
+        "Nullpunkt(max(0, e^(-x^2)), 30, 40)",
+        "Nullpunkt(max(e^(-x^2), 0), 30, 40)",
+        "Nullpunkt(floor(-e^(-x^2)), 30, 40)",
+        "Nullpunkt(abs(x) - x, -5, -1)",
+    ] {
+        if let Err(e) = run(input) {
+            assert_eq!(e.message().code, "cas.noSolutionInInterval", "{input}");
+        } else {
+            assert_eq!(shown(input), "{}", "{input}");
+        }
+    }
+}
+
+// Endepunkter.
+
+/// Et intervall velger ut punktene til funksjonen selv, endepunktene medregnet, også der
+/// flyttallene bare nesten treffer dem. `(0, 0)` er et bunnpunkt for `|sin x|`; før manglet
+/// `(π, 0)` i andre enden.
+#[test]
+fn points_in_the_ends_of_an_interval_are_included_at_both_ends() {
+    exact(&[
+        ("Ekstremalpunkt(abs(sin(x)), 0, pi)", "{(0, 0), (1.57079632679, 1), (3.14159265359, 0)}"),
+        (
+            "Ekstremalpunkt(abs(sin(x)), -pi, 0)",
+            "{(-3.14159265359, 0), (-1.57079632679, 1), (0, 0)}",
+        ),
+        ("Ekstremalpunkt(sin(x), 0, pi/2)", "{(1.57079632679, 1)}"),
+        ("Ekstremalpunkt(sin(x), pi/2, 3)", "{(1.57079632679, 1)}"),
+        ("Ekstremalpunkt(e^x - 2x, 0, ln(2))", "{(0.69314718056, 0.61370563888)}"),
+        ("Nullpunkt(sin(x), 0, pi)", "{x = 0, x = 3.14159265359}"),
+        ("Nullpunkt(cos(x), 0, pi/2)", "{x = 1.57079632679}"),
+        // Størst eller minst bare fordi intervallet slutter der, teller ikke.
+        ("Ekstremalpunkt(x^2, 1, 3)", "{}"),
+        ("Ekstremalpunkt(x, 0, 1)", "{}"),
+        ("Ekstremalpunkt(sqrt(x), 0, 3)", "{}"),
+    ]);
+    no_answer(&["Nullpunkt(x - 1, 0, 1 - 10^(-8))", "Nullpunkt(sin(x)/(x - pi), 1, pi)"]);
+}
+
+// Høye potenser av røtter og flate polynomknekker.
+
+/// Nevneren i den deriverte er én generator i potens over 100, og trenger ingen faktorisering.
+#[test]
+fn small_root_exponents_are_not_too_large() {
+    exact(&[
+        ("Ekstremalpunkt(abs(x - 1)^(1/100), -5, 5)", "{(1, 0)}"),
+        ("Ekstremalpunkt(abs(x - 1)^(1/100))", "{(1, 0)}"),
+        ("Ekstremalpunkt(abs(x - 1)^(1/51), -5, 5)", "{(1, 0)}"),
+        ("Deriver(abs(x - 1)^(1/100))", "(x/100 - 1/100)/abs(x - 1)^(199/100)"),
+    ]);
+}
+
+/// Flate knekkpunkter i polynomer regnes eksakt i tusenvis av punkter. Med brøkregning tok de
+/// 3,5–4 s mot et budsjett på 4 s, og de to siste ble avvist som for store.
+#[test]
+fn flat_polynomial_kinks_are_well_within_the_budget() {
+    exact(&[
+        ("Ekstremalpunkt(sqrt(abs(x^2 - 2x + 1)), 0, 3)", "{(1, 0)}"),
+        ("Ekstremalpunkt(abs(x^4 - 4x^3 + 6x^2 - 4x + 1)^(1/3), 0, 3)", "{(1, 0)}"),
+        ("Ekstremalpunkt(abs(x^2 - 2)^5, 0, 3)", "{(0, 32), (sqrt(2), 0)}"),
+        ("Ekstremalpunkt(abs((x - 1)^5), 0, 3)", "{(1, 0)}"),
+        ("Ekstremalpunkt(abs(x^2 - 2)^7, 0, 3)", "{(0, 128), (sqrt(2), 0)}"),
+    ]);
+}
+
 // Begrensninger som står i LIMITATIONS.md.
 
 /// Verdier under `10^-12` i en lukket kant, og dumper som går ned til flyttallsstøyen, kan ikke
@@ -202,6 +312,12 @@ fn an_extremum_inside_the_kink_margin_is_reported_in_the_kink() {
 }
 
 #[test]
+fn a_flat_kink_found_only_numerically_can_be_missing() {
+    // Bunnpunktet i `(1.14619322062, 0)` mangler: den deriverte er avrundingsstøy rundt det.
+    exact(&[("Ekstremalpunkt(abs(e^x - x - 2)^3, 0, 3)", "{(0, 1)}")]);
+}
+
+#[test]
 fn a_very_flat_cusp_is_taken_for_a_jump() {
     exact(&[("Ekstremalpunkt(abs(x - 1)^(1/200), -5, 5)", "{}")]);
 }
@@ -212,16 +328,66 @@ fn a_real_root_beside_a_pole_is_taken_for_the_hole() {
     no_answer(&["NLøs(ln(x - 1) + 28 = 0, x, 0, 3)"]);
 }
 
+/// En smal topp der et indre uttrykk (`ln(x/c)`, `sqrt(x) - 3`, `ln(x) - 2`) er null eller snur,
+/// ved siden av innhold uten kjente topper. Ga før svar uten toppen.
 #[test]
-fn a_narrow_peak_away_from_every_hint_can_still_be_missed() {
-    // Sann verdi er omtrent 0.5012621.
-    exact(&[("Integral(e^(-10^8 ln(x/7.123456)^2) + abs(x)/10^6, x, 1, 1000)", "0.4999995")]);
+fn cas6_narrow_peaks_in_composed_expressions() {
+    let width = (std::f64::consts::PI / 1e8).sqrt();
+    // Arealet under `e^(-10^8 ln(x/c)^2)` er `c·sqrt(π/10^8)·e^(1/(4·10^8))`.
+    let log_peak = |c: f64| c * width * (0.25e-8f64).exp();
+    for (input, expected) in [
+        (
+            "Integral(e^(-10^8 ln(x/7.123456)^2) + abs(x)/10^6, x, 1, 1000)",
+            log_peak(7.123456) + (1e6 - 1.0) / 2e6,
+        ),
+        (
+            "Integral((x/7.123456)^(10^4 ln(7.123456/x)) + abs(x)/10^6, x, 1, 1000)",
+            7.123456 * (std::f64::consts::PI / 1e4).sqrt() * (0.25e-4f64).exp() + (1e6 - 1.0) / 2e6,
+        ),
+        // Toppen ligger der `ln(x) - 2` er null, med uttrykket i en nevner.
+        (
+            "Integral(1/(1 + 10^10 (ln(x) - 2)^2) + abs(x)/10^6, x, 1, 1000)",
+            // Halene gjør at det ikke finnes en kort formel; regnet uavhengig med substitusjon.
+            0.500_231_641_396,
+        ),
+    ] {
+        assert!(run(input).is_ok(), "{input}: {}", shown(input));
+        close(input, expected);
+    }
+}
+
+/// Integralet finnes, men avrundingen i `atan(x) - 1` er for stor for feilkravet. Meldingen
+/// skal ikke påstå at det divergerer.
+#[test]
+fn a_narrow_peak_with_cancellation_is_refused_as_imprecise() {
+    refused_with(
+        &["Integral(e^(-10^12 (atan(x) - 1)^2 - 1), x, -900, 1000)"],
+        "cas.integralImprecise",
+    );
+}
+
+/// Integrerbare singulariteter inne i intervallet som kvadraturen ikke klarer, divergerer ikke.
+#[test]
+fn integrable_singularities_are_not_called_divergent() {
+    refused_with(
+        &[
+            "Integral(1/sqrt(abs(x - sqrt(2))), x, 0, 3)",
+            "Integral(1/sqrt(abs(e^x - x - 2)), x, 0, 3)",
+        ],
+        "cas.integralImprecise",
+    );
 }
 
 #[test]
-fn a_narrow_peak_with_cancellation_is_refused_as_divergent() {
-    assert_eq!(
-        run("Integral(e^(-10^12 (atan(x) - 1)^2 - 1), x, -900, 1000)"),
-        Err(CasError::DivergentIntegral)
-    );
+fn real_divergence_is_still_called_divergent() {
+    for input in [
+        "Integral(1/abs(x - sqrt(2)), x, 0, 3)",
+        "Integral(1/(x - sqrt(2))^2, x, 0, 3)",
+        "Integral(1/abs(sin(x) - x/2), x, 1, 3)",
+        "Integral(1/abs(cos(x) - x)^(3/2), x, 0, 3)",
+        "Integral(1/abs(e^x - x - 2), x, 0, 3)",
+        "Integral(1/x, x, 0, 1)",
+    ] {
+        assert_eq!(run(input), Err(CasError::DivergentIntegral), "{input}");
+    }
 }

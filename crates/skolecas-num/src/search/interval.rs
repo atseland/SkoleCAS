@@ -279,7 +279,7 @@ pub(crate) fn roots_of(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Roots {
 }
 
 /// Er verdien `y` i endepunktet `x` null innenfor avrundingsfeilen? `inner` er neste prøvepunkt.
-fn zero_within_rounding(f: &dyn Fn(f64) -> f64, x: f64, y: f64, inner: f64) -> bool {
+pub(super) fn zero_within_rounding(f: &dyn Fn(f64) -> f64, x: f64, y: f64, inner: f64) -> bool {
     // Et steg med Newtons metode flytter ikke x mer enn avrundingen av x selv.
     let step = 1e-7 * (inner - x);
     let slope = (f(x + step) - y) / step;

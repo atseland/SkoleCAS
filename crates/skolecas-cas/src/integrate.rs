@@ -655,65 +655,125 @@ fn features(f: &Node, x: &str) -> Option<Vec<f64>> {
 
 /// Flest hint kvadraturen får, og flest deluttrykk som søkes numerisk for å finne dem.
 const MAX_HINTS: usize = 60;
-const MAX_SEARCHED: usize = 4;
+const MAX_SEARCHED: usize = 8;
 
-/// Steder en smal topp kan gjemme seg når integranden som helhet ikke har kjente topper: der en
-/// polynomdel er null eller snur (`e^(−10^6 (x − c)^2) + 1/x`), og der et annet sammensatt
-/// argument eller grunntall er null (`e^(−10^8 (e^x − 2)^2)`).
-fn peak_hints(f: &Node, x: &str, (low, high): (f64, f64)) -> Vec<f64> {
-    fn walk(
-        n: &Node,
-        x: &str,
-        argument: bool,
-        polynomials: &mut Vec<UPoly>,
-        other: &mut Vec<Node>,
-    ) {
+/// Deluttrykkene en smal topp kan komme av. En topp er smal fordi noe forstørrer et indre uttrykk
+/// som selv varierer rolig, så toppen finnes der det indre uttrykket er null eller snur.
+#[derive(Default)]
+struct Inner {
+    polynomials: Vec<UPoly>,
+    /// Eksponenter (`e^g` er størst der `g` er det).
+    exponents: Vec<Node>,
+    /// Summer som er argumenter eller grunntall.
+    sums: Vec<Node>,
+    /// Andre sammensatte argumenter og grunntall (`ln(x/c)` i `ln(x/c)^2`).
+    others: Vec<Node>,
+}
+
+impl Inner {
+    fn walk(&mut self, n: &Node, x: &str, argument: bool) {
         if !n.depends_on(x) || crate::budget::exhausted() {
             return;
         }
-        let polynomial =
-            |n: &Node| UPoly::of(n, &node::sym(x)).filter(|p| (1..=12).contains(&p.degree()));
-        let mut found = (n.size() <= 60).then(|| polynomial(n)).flatten();
+        let mut found = (n.size() <= 60).then(|| polynomial(n, x)).flatten();
         if found.is_none()
             && let Node::Add(terms) = n
         {
-            if argument && !other.contains(n) {
-                other.push(n.clone());
+            if argument && !self.sums.contains(n) {
+                self.sums.push(n.clone());
             }
             // Polynomleddene samlet: eksponenten kan stå ganget ut ved siden av andre ledd.
             let part: Vec<Node> =
-                terms.iter().filter(|t| polynomial(t).is_some()).cloned().collect();
-            found = polynomial(&node::add(part));
+                terms.iter().filter(|t| polynomial(t, x).is_some()).cloned().collect();
+            found = polynomial(&node::add(part), x);
         }
         if let Some(p) = found
-            && !polynomials.contains(&p)
+            && !self.polynomials.contains(&p)
         {
-            polynomials.push(p);
+            self.polynomials.push(p);
+        }
+        match n {
+            Node::Pow(b, e) => {
+                candidate(&mut self.exponents, e, x);
+                candidate(&mut self.others, b, x);
+            }
+            Node::Func(_, args) => args.iter().for_each(|a| candidate(&mut self.others, a, x)),
+            _ => {}
         }
         let inside = matches!(n, Node::Func(..) | Node::Pow(..));
         for c in n.children() {
-            walk(c, x, inside, polynomials, other);
+            self.walk(c, x, inside);
         }
     }
-    let (mut polynomials, mut other) = (Vec::new(), Vec::new());
-    walk(f, x, false, &mut polynomials, &mut other);
-    let mut out = Vec::new();
-    for p in polynomials.iter().take(MAX_HINTS) {
+
+    /// Deluttrykkene som søkes numerisk, de mest sannsynlige først.
+    fn searched(&self) -> Vec<&Node> {
+        let mut out: Vec<&Node> = Vec::new();
+        for g in self.exponents.iter().chain(&self.sums).chain(&self.others) {
+            if !out.contains(&g) {
+                out.push(g);
+            }
+        }
+        out.truncate(MAX_SEARCHED);
+        out
+    }
+}
+
+fn polynomial(n: &Node, x: &str) -> Option<UPoly> {
+    UPoly::of(n, &node::sym(x)).filter(|p| (1..=12).contains(&p.degree()))
+}
+
+/// Ta med `g` når det er sammensatt og ikke et polynom; polynomene løses for seg.
+fn candidate(list: &mut Vec<Node>, g: &Node, x: &str) {
+    if g.depends_on(x)
+        && !matches!(g, Node::Sym(_))
+        && g.size() <= 60
+        && polynomial(g, x).is_none()
+        && !list.contains(g)
+    {
+        list.push(g.clone());
+    }
+}
+
+/// Nullpunktene til `g` i `range`.
+fn zeros_between(g: &Node, x: &str, (low, high): (f64, f64)) -> Vec<f64> {
+    Fun::new(g, x).map_or_else(|_| Vec::new(), |fun| numeric::roots_in(&|t| fun.at(t), low, high))
+}
+
+/// Steder en smal topp kan gjemme seg når integranden som helhet ikke har kjente topper: der en
+/// polynomdel er null eller snur (`e^(−10^6 (x − c)^2) + 1/x`), og der et annet indre uttrykk
+/// er null eller snur (`e^(−10^8 (e^x − 2)^2)`, `e^(−10^8 ln(x/c)^2)`).
+fn peak_hints(f: &Node, x: &str, range: (f64, f64)) -> Vec<f64> {
+    let mut inner = Inner::default();
+    inner.walk(f, x, false);
+    let inside = |h: &f64| (range.0..=range.1).contains(h);
+    let mut polynomial_hints = Vec::new();
+    for p in inner.polynomials.iter().take(MAX_HINTS) {
         for q in [p.clone(), p.derivative()] {
             if let Some(c) = q.0.iter().map(ToPrimitive::to_f64).collect::<Option<Vec<_>>>() {
-                out.extend(numeric::polynomial_roots(&c));
+                polynomial_hints.extend(numeric::polynomial_roots(&c));
             }
         }
     }
-    for g in other.iter().take(MAX_SEARCHED) {
-        if let Ok(fun) = Fun::new(g, x) {
-            out.extend(numeric::roots_in(&|t| fun.at(t), low, high));
+    let mut found: Vec<Vec<f64>> = Vec::new();
+    for g in inner.searched() {
+        found.push(zeros_between(g, x, range));
+        if let Ok(slope) = differentiate(g, x).and_then(|d| simplify(&d))
+            && slope.depends_on(x)
+        {
+            found.push(zeros_between(&slope, x, range));
         }
     }
-    out.retain(|h| (low..=high).contains(h));
+    // Et svingende uttrykk har hundrevis av nullpunkter, og de skal ikke fortrenge de få fra et
+    // rolig.
+    found.sort_by_key(Vec::len);
+    let mut out: Vec<f64> = Vec::new();
+    for h in polynomial_hints.into_iter().chain(found.into_iter().flatten()).filter(inside) {
+        if out.len() < MAX_HINTS && !out.contains(&h) {
+            out.push(h);
+        }
+    }
     out.sort_by(f64::total_cmp);
-    out.dedup();
-    out.truncate(MAX_HINTS);
     out
 }
 

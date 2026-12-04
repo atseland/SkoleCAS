@@ -34,6 +34,7 @@ mod inversion;
 mod nsolve;
 mod parametric;
 mod polynomials;
+mod stretch;
 mod systems;
 
 use candidates::*;
@@ -53,6 +54,7 @@ pub(crate) use parametric::single;
 use parametric::*;
 use polynomials::*;
 pub(crate) use polynomials::{compare_values, same_value};
+pub(crate) use stretch::zero_stretch;
 pub(crate) use systems::system;
 use systems::*;
 
