@@ -205,4 +205,30 @@ describe("Elev- og lærerflyt", () => {
     await t.closed(view);
     assert.equal(await focused(file), true);
   });
+
+  it("verktøynavn, CAS-feltet og fokusrammen får plass", async () => {
+    await size(1440, 900);
+    await t.app("Geometri");
+    for (const name of ["Skjæringspunkt", "Halveringslinje"]) {
+      const label = t.page.getByRole("button", { name, exact: true }).locator("span").last();
+      const lines = await label.evaluate((span) => {
+        const range = document.createRange();
+        range.selectNodeContents(span);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      });
+      assert.equal(lines, 1, `${name} står på én linje`);
+    }
+
+    await size(800, 600);
+    await t.app("CAS");
+    const cas = await t.page.locator(".workspace > .panel-cas").boundingBox();
+    assert.ok(cas.width >= 300, `CAS er hovedfeltet i CAS (${cas.width} px)`);
+
+    await t.app("Graf");
+    await t.type("f(x) = x^2");
+    const row = t.page.locator(".row").first();
+    await row.focus();
+    await t.page.keyboard.press("Shift");
+    assert.equal(await row.evaluate((e) => getComputedStyle(e).outlineOffset), "-3px");
+  });
 });

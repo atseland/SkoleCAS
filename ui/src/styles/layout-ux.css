@@ -248,8 +248,8 @@
   --behind: var(--surface);
   --edge: color-mix(in srgb, var(--ink) 28%, transparent);
   background:
-    linear-gradient(to right, var(--behind) 50%, transparent) left / 32px 100% no-repeat local,
-    linear-gradient(to left, var(--behind) 50%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to right, var(--behind) 50%, transparent) left / 32px calc(100% + 2px) no-repeat local,
+    linear-gradient(to left, var(--behind) 50%, transparent) right / 32px calc(100% + 2px) no-repeat local,
     linear-gradient(to right, var(--edge), transparent) left / 12px 100% no-repeat scroll,
     linear-gradient(to left, var(--edge), transparent) right / 12px 100% no-repeat scroll;
 }

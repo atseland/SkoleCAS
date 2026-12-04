@@ -96,9 +96,11 @@ export const [weights, setWeights] = createSignal<Partial<Record<PanelId, number
 
 export const panels = () => layouts()[app()];
 
+/** Regneark og forklaring trenger mer plass enn andre sidepaneler, og CAS er hovedsaken i CAS. */
+const wide = (panel: PanelId) => panel === "sheet" || panel === "protocol" || (panel === "cas" && app() === "cas");
+
 export const weight = (panel: PanelId) =>
-  // (regnearket trenger mer plass enn de andre sidepanelene)
-  weights()[panel] ?? (panel === "sheet" || panel === "protocol" ? 2 : SIDE_PANELS.includes(panel) ? 1 : 2.2);
+  weights()[panel] ?? (wide(panel) ? 2 : SIDE_PANELS.includes(panel) ? 1 : 2.2);
 
 export function setApp(next: AppId) {
   setAppSignal(next);
