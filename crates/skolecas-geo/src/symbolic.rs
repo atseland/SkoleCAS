@@ -19,10 +19,8 @@ use crate::angles;
 use crate::command::is_command as is_geo_command;
 use crate::construction::{State, literal};
 use crate::expression::{self, GeoEnv};
-// --- lists ---
-use crate::{fit, lists, vectors};
-// --- /lists ---
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
+use crate::{fit, lists, vectors};
 
 /// Dypeste kjede av definisjoner som settes inn i hverandre.
 const MAX_DEPTH: u32 = 32;
@@ -55,7 +53,6 @@ pub trait Lookup {
         None
     }
 
-    // --- lists ---
     /// Har brukeren gitt noe dette navnet? En cellereferanse som `R2` teller ikke.
     fn defines(&self, name: &str) -> bool {
         self.binding(name).is_some()
@@ -66,18 +63,15 @@ pub trait Lookup {
         matches!(self.binding(name), Some(Binding::Value(e)) if lists::looks_like_list(&e))
     }
 
-    // --- matrix ---
     /// Står navnet for en matrise?
     fn is_matrix(&self, name: &str) -> bool {
         matches!(self.binding(name), Some(Binding::Value(Expr::Matrix(_))))
     }
-    // --- /matrix ---
 
     /// Definisjonen bak navnet, slik den er skrevet.
     fn definition(&self, _name: &str) -> Option<Expr> {
         None
     }
-    // --- /lists ---
 }
 
 /// Hva en kommando gjør, så langt det har betydning for variabler og typer.
@@ -94,7 +88,6 @@ enum Family {
     Tangent,
     /// Forenkle, utvide, faktorisere og tilnærme.
     Rewrite,
-    // --- ode ---
     /// `LøsODE`: den ukjente funksjonen og variabelen settes ikke inn.
     Ode,
 }
@@ -110,7 +103,6 @@ fn family(name: &str) -> Option<Family> {
         CasOp::Roots | CasOp::Extremum | CasOp::Inflection => Family::Analysis,
         CasOp::Limit => Family::Limit,
         CasOp::Tangent => Family::Tangent,
-        // --- ode ---
         CasOp::Ode => Family::Ode,
         CasOp::Simplify
         | CasOp::Expand
@@ -137,13 +129,11 @@ fn family(name: &str) -> Option<Family> {
     })
 }
 
-// --- kommandonavn ---
 /// Er uttrykket en løsning av en likning, `Løs(…)`, `NLøs(…)` eller `KLøs(…)`?
 pub(crate) fn is_solution(expr: &Expr) -> bool {
     matches!(expr, Expr::Call { name, .. }
         if matches!(family(name), Some(Family::Solve | Family::NumericSolve)))
 }
-// --- /kommandonavn ---
 
 use skolecas_expr::commands::SeriesOp as Series;
 
@@ -221,7 +211,6 @@ fn is_command_call(name: &str, args: &[Expr], lookup: &dyn Lookup) -> bool {
     if series(name, args).is_none() && lists::claims(name, args, lookup).is_some() {
         return false;
     }
-    // --- /lists ---
     series(name, args).is_some() || family(name).is_some() && lookup.binding(name).is_none()
 }
 
@@ -236,11 +225,8 @@ pub fn contains(expr: &Expr, lookup: &dyn Lookup) -> bool {
             is_command_call(name, args, lookup) || derived_function(name, lookup).is_some()
         }
         Expr::Symbol(name) => {
-            derived_function(name, lookup).is_some()
-                // --- matrix ---
-                || crate::matrices::involves(expr, lookup)
+            derived_function(name, lookup).is_some() || crate::matrices::involves(expr, lookup)
         }
-        // --- matrix ---
         _ => crate::matrices::involves(expr, lookup),
     };
     own || expr.children().into_iter().any(|c| contains(c, lookup))
@@ -258,14 +244,12 @@ fn symbols_in(e: &Expr) -> Vec<String> {
 
 /// Variablene kommandoen regner med; de settes ikke inn selv om navnet er definert.
 fn command_variables(kind: Family, args: &[Expr], lookup: &dyn Lookup) -> BTreeSet<String> {
-    // --- ode ---
     if kind == Family::Ode {
         return cas::ode_names(args).map_or_else(
             |_| BTreeSet::new(),
             |n| n.unknowns().into_iter().chain([n.independent.clone()]).collect(),
         );
     }
-    // --- /ode ---
     let at = |i: usize| args.get(i).map(symbols_in).unwrap_or_default();
     let explicit = match (kind, args.len()) {
         (Family::Solve | Family::Derivative | Family::Analysis, 2) => at(1),
@@ -396,14 +380,12 @@ impl Evaluator<'_> {
         {
             return self.series(kind, name, args, bound, keep, depth);
         }
-        // --- lists ---
         if let Some(command) = fit::claims(name, args, self.lookup) {
             return self.regression(command, args, bound, keep, depth);
         }
         if let Some(op) = lists::claims(name, args, self.lookup) {
             return self.list(op, name, args, bound, keep, depth);
         }
-        // --- /lists ---
         if let Some(kind) = family(name)
             && self.lookup.binding(name).is_none()
         {
@@ -420,12 +402,10 @@ impl Evaluator<'_> {
         {
             return simplified(&out);
         }
-        // --- /lists ---
         // --- ode --- `y(0)` i en betingelse er den ukjente, ikke noe dokumentet har definert.
         if keep.contains(name) {
             return Ok(Expr::call(name, walked));
         }
-        // --- /ode ---
         if !is_builtin_function(name) {
             if let [argument] = walked.as_slice()
                 && let Some((param, body)) = self.derivative(name, keep, depth)?
@@ -458,11 +438,9 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
-        // --- ode ---
         if kind == Family::Ode {
             return self.ode(args, bound, keep, depth);
         }
-        // --- /ode ---
         let mut inner = keep.clone();
         inner.extend(command_variables(kind, args, self.lookup));
         let mut ready = Vec::with_capacity(args.len());
@@ -502,7 +480,6 @@ impl Evaluator<'_> {
         })
     }
 
-    // --- ode ---
     /// Differensiallikningen med dokumentets verdier satt inn for parametrene.
     fn ode(
         &mut self,
@@ -517,9 +494,7 @@ impl Evaluator<'_> {
         let ready = self.walk_all(args, bound, &inner, depth)?;
         cas::solve_ode(&ready).map_err(|e| e.message())
     }
-    // --- /ode ---
 
-    // --- lists ---
     fn walk_all(
         &mut self,
         args: &[Expr],
@@ -614,7 +589,6 @@ impl Evaluator<'_> {
         let value = fit::r_squared(&data, &body, &var)?;
         number(value)
     }
-    // --- /lists ---
 
     fn series(
         &mut self,
@@ -647,7 +621,6 @@ impl Evaluator<'_> {
                 return Ok(closed);
             }
         }
-        // --- /conditional-cas ---
         // --- cas-matrices-series-growth-trig --- en divergent rekke skal gi feilmelding, ikke bli
         // stående uregnet.
         let infinite = limits.iter().any(|l| matches!(l, Expr::Constant(Constant::Infinity)));
@@ -656,7 +629,6 @@ impl Evaluator<'_> {
             return cas::sum(&term, &Expr::symbol(var), &limits[0], &limits[1])
                 .map_err(|e| e.message());
         }
-        // --- /cas-matrices-series-growth-trig ---
         let Some(numbers) = numbers else {
             // Ukjente grenser: la uttrykket stå.
             let body = self.walk(&body, bound, &inner, depth)?;
@@ -698,8 +670,6 @@ impl Evaluator<'_> {
     }
 }
 
-// --- lists ---
-
 fn simplified(expr: &Expr) -> Result<Expr, Message> {
     let simple = |e: &Expr| cas::simplify(e).map_err(|e| e.message());
     match expr {
@@ -707,7 +677,6 @@ fn simplified(expr: &Expr) -> Result<Expr, Message> {
         other => simple(other),
     }
 }
-// --- /lists ---
 
 /// Et balansert tre, så lange summer ikke gir dype uttrykk.
 pub(crate) fn balanced(op: BinaryOp, mut terms: Vec<Expr>) -> Option<Expr> {
@@ -763,14 +732,12 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                     _ => return Err(msg!("geo.noLongerOneFunction")),
                 };
             }
-            // --- /ode ---
             Ok(Expr::Assign { name: name.clone(), params: params.clone(), value: Box::new(result) })
         }
         other => finish(&mut evaluator, other, &Names::new()),
     }
 }
 
-// --- ode ---
 fn is_ode(expr: &Expr, lookup: &dyn Lookup) -> bool {
     matches!(expr, Expr::Call { name, .. }
         if family(name) == Some(Family::Ode) && lookup.binding(name).is_none())
@@ -833,7 +800,6 @@ pub fn with_functions(expr: &Expr, lookup: &dyn Lookup) -> Expr {
     }
     go(expr, lookup, 0)
 }
-// --- /ode ---
 
 // ---- Koblingen til konstruksjonen ------------------------------------------------------------
 
@@ -858,7 +824,6 @@ impl Lookup for StateLookup<'_> {
                 Binding::Function { params: p.clone(), body: (**value).clone() }
             }
             (ObjectKind::Function, _) => Binding::Unusable,
-            // --- matrix ---
             (ObjectKind::Matrix, Some(e @ Expr::Matrix(_))) => Binding::Value(e.clone()),
             (ObjectKind::Matrix, _) => Binding::Unusable,
             // Uttrykk settes inn slik de er skrevet, så `1/3` og `√2` forblir eksakte.
@@ -868,7 +833,6 @@ impl Lookup for StateLookup<'_> {
                 // --- lists --- vektorregningen skrevet ut, så motoren ikke møter vektorene.
                 Binding::Value(vectors::scalar(self.0, e).into_owned())
             }
-            // --- conic ---
             (
                 ObjectKind::Line | ObjectKind::Equation | ObjectKind::Conic,
                 Some(e @ Expr::Equation { .. }),
@@ -903,7 +867,6 @@ impl Lookup for StateLookup<'_> {
         number(value.ok()?).ok()
     }
 
-    // --- lists ---
     fn defines(&self, name: &str) -> bool {
         self.0.by_name(name).is_ok()
     }
@@ -912,7 +875,6 @@ impl Lookup for StateLookup<'_> {
         self.0.by_name(name).is_ok_and(|o| o.kind == ObjectKind::List)
     }
 
-    // --- matrix ---
     fn is_matrix(&self, name: &str) -> bool {
         self.0.by_name(name).is_ok_and(|o| o.kind == ObjectKind::Matrix)
     }
@@ -920,7 +882,6 @@ impl Lookup for StateLookup<'_> {
     fn definition(&self, name: &str) -> Option<Expr> {
         self.0.by_name(name).ok()?.definition.expr().cloned()
     }
-    // --- /lists ---
 }
 
 /// Definisjonene i konstruksjonen, slik den symbolske motoren ser dem.
@@ -995,7 +956,6 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
                 }
                 return;
             }
-            // --- lists ---
             if fit::claims(name, args, &lookup).is_some() {
                 for a in args {
                     scan_known(state, a, bound, out);
@@ -1016,7 +976,6 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
                 }
                 return;
             }
-            // --- /lists ---
             if let Some(kind) = family(name) {
                 let variables = command_variables(kind, args, &lookup);
                 let mut inner = bound.clone();
@@ -1047,7 +1006,6 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
                 }
                 return;
             }
-            // --- /ode ---
             if !is_builtin_function(name) && !expression::is_hook(name) {
                 match object(name) {
                     Some(o) => {
@@ -1075,7 +1033,6 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
     }
 }
 
-// --- lists ---
 /// Et argument der alle navn må finnes fra før.
 fn scan_known(state: &State, expr: &Expr, bound: &Names, out: &mut Scan) {
     match expr {
@@ -1087,7 +1044,6 @@ fn scan_known(state: &State, expr: &Expr, bound: &Names, out: &mut Scan) {
         other => scan_into(state, other, bound, false, out),
     }
 }
-// --- /lists ---
 
 /// Typen et symbolsk uttrykk får. Den følger av oppbygningen, så den ikke skifter med verdiene.
 fn kind_of(expr: &Expr) -> ObjectKind {
@@ -1096,11 +1052,9 @@ fn kind_of(expr: &Expr) -> ObjectKind {
         Expr::List(_) => ObjectKind::List,
         Expr::Tuple(v) if v.len() == 2 => ObjectKind::Point,
         Expr::Equation { .. } if expression::is_linear_equation(expr) => ObjectKind::Line,
-        // --- conic ---
         Expr::Equation { .. } if crate::conic::is_conic_equation(expr) => ObjectKind::Conic,
         Expr::Equation { .. } => ObjectKind::Equation,
         Expr::Relation { .. } => ObjectKind::Inequality,
-        // --- lists ---
         e if fit::model_of(e).is_some() => ObjectKind::Function,
         Expr::Call { name, args } => match (series(name, args), family(name)) {
             (Some(Series::Sequence), _) => ObjectKind::List,
@@ -1126,9 +1080,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, G
     if let Some(name) = found.missing.into_iter().next() {
         return Err(GeoError::UnknownName(name));
     }
-    // --- lists ---
     let kind = lists::static_kind(state, expr).unwrap_or_else(|| kind_of(expr));
-    // --- matrix ---
     if let Expr::Assign { params: Some(_), value, .. } = expr
         && crate::matrices::is_matrix_valued(value, &StateLookup(state))
     {
@@ -1178,11 +1130,9 @@ pub(crate) fn result_parameter(
     if lists::static_kind(state, expr).is_some_and(|k| k != ObjectKind::Number) {
         return Ok(None);
     }
-    // --- matrix ---
     if crate::matrices::is_matrix_valued(expr, &StateLookup(state)) {
         return Ok(None);
     }
-    // --- /lists ---
     // --- ode --- en løsning uten frie konstanter er en funksjon og kan tegnes.
     if let Expr::Call { name, args } = expr
         && is_ode(expr, &StateLookup(state))
@@ -1196,7 +1146,6 @@ pub(crate) fn result_parameter(
             if rhs.free_symbols().iter().all(known));
         return Ok(single.then_some(names.independent));
     }
-    // --- /ode ---
     if kind_of(expr) != ObjectKind::Number {
         return Ok(None);
     }

@@ -190,7 +190,6 @@ pub struct ViewState {
     pub layout: Option<LayoutState>,
     pub graphics: Option<ViewportBounds>,
     pub graphics2: Option<ViewportBounds>,
-    // --- camera ---
     pub camera: Option<crate::OrbitState>,
 }
 
@@ -201,7 +200,6 @@ pub struct ViewUpdate {
     pub layout: Option<LayoutState>,
     pub graphics: Option<ViewportBounds>,
     pub graphics2: Option<ViewportBounds>,
-    // --- camera ---
     pub camera: Option<crate::OrbitState>,
 }
 
@@ -269,7 +267,6 @@ impl Session {
             }),
             graphics: saved(&self.frame.views.graphics),
             graphics2: saved(&self.frame.views.graphics2),
-            // --- camera ---
             camera: crate::camera::saved(&self.frame),
         }
     }
@@ -289,7 +286,6 @@ impl Session {
                 target.viewport_saved = true;
             }
         }
-        // --- camera ---
         if let Some(camera) = update.camera {
             crate::camera::store(&mut self.frame, camera);
         }

@@ -85,7 +85,6 @@ impl Construction {
             for id in self.state.topological_order() {
                 self.state.refresh(id);
             }
-            // --- sheet ---
             if self.state.has_cells() {
                 crate::sheet::recalculate(&mut self.state);
             }

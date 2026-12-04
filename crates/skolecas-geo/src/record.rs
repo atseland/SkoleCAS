@@ -39,7 +39,6 @@ fn reading_context(records: &[Record]) -> Result<ParseContext, LoadError> {
         return Err(broken(&format!("nr. {}", at + 1), msg!("geo.recordUnnamed")));
     }
     let mut ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
-    // --- lists ---
     // Lagret tekst har alltid `*` i produkter, så `R2(` er kommandoen selv om et objekt eller
     // en celle heter R2.
     define_r_squared(&mut ctx, false);
@@ -157,7 +156,6 @@ impl Construction {
                 (repaired.as_slice(), repairs.rows(rows))
             }
         };
-        // --- /kommandonavn ---
         let ctx = reading_context(records)?;
         let mut c = Construction::new();
         c.set_degrees(degrees);

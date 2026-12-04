@@ -1,14 +1,9 @@
 //! Universell utforming: beskrivelser av objekter og visninger i vanlig språk, opplest matematikk
 //! og verktøyvalg fra en liste i stedet for med pekeren.
 
-// --- conic ---
 mod conic;
-// --- dynamics ---
 mod dynamics;
-// --- /dynamics ---
-// --- lists ---
 mod lists;
-// --- /lists ---
 mod speech;
 
 use serde::{Deserialize, Serialize};
@@ -89,13 +84,9 @@ fn noun(kind: Kind, slider: bool, lang: Language) -> &'static str {
         Kind::Sphere => t("Kulen", "Kula", "Sphere"),
         Kind::Solid => t("Romfiguren", "Romfiguren", "Solid"),
         Kind::Surface => t("Flaten", "Flata", "Surface"),
-        // --- conic ---
         Kind::Conic => t("Kjeglesnittet", "Kjeglesnittet", "Conic"),
-        // --- matrix ---
         Kind::Matrix => t("Matrisen", "Matrisa", "Matrix"),
-        // --- locus ---
         Kind::Locus => t("Det geometriske stedet", "Den geometriske staden", "Locus"),
-        // --- dynamics ---
         Kind::Arc => t("Sirkelbuen", "Sirkelbogen", "Arc"),
         Kind::Sector => t("Sektoren", "Sektoren", "Sector"),
     }
@@ -224,11 +215,9 @@ fn describe_value(
         let ids = o.definition.object_parents();
         (wanted && ids.len() == 2).then(|| names(c, &ids, lang)).flatten()
     };
-    // --- lists ---
     if let Some(said) = lists::describe(c, o, range, lang) {
         return said;
     }
-    // --- /lists ---
     match &o.value {
         GeoValue::Undefined => {
             format!("{head}, {}", t("ikke definert", "ikkje definert", "undefined"))
@@ -299,7 +288,6 @@ fn describe_value(
             t("og", "og", "and"),
             short(*radius, lang)
         ),
-        // --- matrix ---
         GeoValue::Matrix(_) => {
             let said = match o.effective_expr() {
                 Some(e) => speak(body(e), lang),
@@ -352,11 +340,8 @@ fn describe_value(
         GeoValue::Implicit | GeoValue::Curve { .. } => {
             format!("{head}: {}", definition(c, o, lang))
         }
-        // --- conic ---
         GeoValue::Conic(shape) => conic::describe(c, o, shape, lang),
-        // --- locus ---
         GeoValue::Locus(lines) => dynamics::locus(c, o, &head, lines, lang),
-        // --- dynamics ---
         GeoValue::Arc(arc) => dynamics::arc(&head, arc, lang),
         GeoValue::Space(value) => match value {
             SpaceValue::Point(p) => format!("{head} {at} {}", point3(*p, lang)),
@@ -386,11 +371,8 @@ fn anchor(c: &Construction, o: &GeoObject, vp: (f64, f64, f64, f64)) -> Point2 {
         GeoValue::Line(l) => l.origin,
         GeoValue::Ray { origin, dir } => *origin + *dir,
         GeoValue::Circle { center, radius } => Point2::new(center.x + radius, center.y),
-        // --- conic ---
         GeoValue::Conic(conic) => conic.point_at(0.0).unwrap_or(middle),
-        // --- dynamics ---
         GeoValue::Arc(arc) => arc.at(0.5),
-        // --- locus ---
         GeoValue::Locus(lines) => {
             lines.first().and_then(|l| l.get(l.len() / 2)).copied().unwrap_or(middle)
         }
@@ -542,7 +524,6 @@ impl Session {
             .construction
             .get(id)
             .map(|o| anchor(&self.construction, o, (vp.xmin, vp.xmax, vp.ymin, vp.ymax)));
-        // --- custom tools ---
         if tool.starts_with(crate::custom_tools::PREFIX)
             && let Some(at) = found
         {
@@ -647,7 +628,6 @@ mod tests {
         height_px: 480.0,
     };
 
-    // --- named ---
     #[test]
     fn named_equations_are_read_with_their_name_once() {
         let s = session(&[]);

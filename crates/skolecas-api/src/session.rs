@@ -1,6 +1,5 @@
 //! Tilstanden til ett åpent dokument: en tynn fasade rundt [`Construction`].
 
-// --- ytelse ---
 use crate::errors::Reason;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
@@ -39,7 +38,6 @@ struct Gesture {
 pub struct Session {
     pub(crate) construction: Construction,
     pub(crate) tool: Option<ToolSession>,
-    // --- 3d ---
     pub(crate) space_tool: Option<skolecas_geo::SpaceToolSession>,
     gesture: Option<Gesture>,
     /// Nummeret på innholdet slik det sist ble lagret eller åpnet.
@@ -48,27 +46,20 @@ pub struct Session {
     /// Tittel, tidsstempler og visningsvalg fra det åpne dokumentet.
     pub(crate) frame: Document,
     cas: SymbolicCas,
-    // --- settings/export/exam ---
     /// Valgene nye dokumenter får.
     pub(crate) defaults: DocSettings,
     /// Øker når valg i dokumentet endres utenom konstruksjonen.
     pub(crate) frame_revision: u64,
     /// Skiller innholdet fra det forrige, se [`crate::ViewState::generation`].
     pub(crate) generation: u64,
-    // --- /settings/export/exam ---
-    // --- ytelse ---
     pub(crate) defer: Option<DeferPolicy>,
     draw_cache: RefCell<DrawCache>,
-    // --- /ytelse ---
-    // --- dynamics ---
     pub(crate) traces: crate::trace::Traces,
     /// Steget i konstruksjonsforklaringen grafikkfeltet viser fram til.
     pub(crate) protocol_step: Option<usize>,
     /// Navngitte perspektiver som hører til dokumentet.
     pub(crate) perspectives: Vec<crate::Perspective>,
-    // --- custom tools ---
     pub(crate) tools: crate::custom_tools::Tools,
-    // --- utklipp ---
     /// Det som sist ble kopiert i regnearket. Hører ikke til dokumentet, så det overlever «Nytt».
     pub(crate) clipboard: Option<crate::clipboard::Clipboard>,
 }
@@ -131,14 +122,11 @@ pub(crate) fn tool_named(id: &str) -> Option<Tool> {
         "translate" => Tool::Translate,
         "dilate" => Tool::Dilate,
         "slider" => Tool::Slider,
-        // --- conic ---
         "ellipse" => Tool::Ellipse,
         "hyperbola" => Tool::Hyperbola,
         "parabola" => Tool::Parabola,
         "conic5" => Tool::ConicFivePoints,
-        // --- locus ---
         "locus" => Tool::Locus,
-        // --- dynamics ---
         "median" => Tool::Median,
         "centroid" => Tool::Centroid,
         "circumcenter" => Tool::Circumcenter,
@@ -184,17 +172,12 @@ impl Session {
             defaults,
             frame_revision: 0,
             generation: settings::next_generation(),
-            // --- ytelse ---
             defer: None,
             draw_cache: RefCell::default(),
-            // --- /ytelse ---
-            // --- dynamics ---
             traces: Default::default(),
             protocol_step: None,
             perspectives: Vec::new(),
-            // --- custom tools ---
             tools: Default::default(),
-            // --- utklipp ---
             clipboard: None,
         }
     }
@@ -204,19 +187,16 @@ impl Session {
         &self.construction
     }
 
-    // --- sheet ---
     /// Objektene, for endringer fra funksjoner i egne filer. En pågående drabevegelse avsluttes.
     pub(crate) fn construction_mut(&mut self) -> &mut Construction {
         self.end_gesture();
         &mut self.construction
     }
 
-    // --- ytelse ---
     /// Nummeret på bevegelsen som pågår.
     pub(crate) fn gesture_number(&self) -> Option<u64> {
         self.gesture.as_ref().map(|g| g.key.1)
     }
-    // --- /ytelse ---
 
     /// Avslutt en pågående drabevegelse før noe annet skjer.
     pub(crate) fn end_gesture(&mut self) {
@@ -236,15 +216,12 @@ impl Session {
         }
     }
 
-    // --- probability ---
     /// Konstruksjonen, klar for en endring i panelets tilstand.
     pub(crate) fn panel_construction(&mut self) -> &mut Construction {
         self.end_gesture();
         &mut self.construction
     }
-    // --- /probability ---
 
-    // --- skall ---
     /// Rydd etter en panic: alt som varer lenger enn én endring, forkastes. En bevegelse som
     /// pågikk, går tilbake til der den begynte.
     pub(crate) fn recover_after_panic(&mut self) {
@@ -256,7 +233,6 @@ impl Session {
         self.protocol_step = None;
         *self.draw_cache.get_mut() = DrawCache::default();
     }
-    // --- /skall ---
 
     pub fn undo(&mut self) -> bool {
         self.end_gesture();
@@ -294,7 +270,6 @@ impl Session {
             dirty: self.dirty(),
             can_undo: self.construction.can_undo(),
             can_redo: self.construction.can_redo(),
-            // --- flyt ---
             generation: self.generation,
             revision: self.step(),
         }
@@ -324,15 +299,13 @@ impl Session {
     }
 
     fn parse(&self, text: &str) -> Result<Expr, Box<InputResult>> {
-        let parsed = self.construction.parse(text).and_then(|expr| {
-            // --- kommandonavn ---
-            match crate::errors::ambiguity(&expr) {
+        let parsed =
+            self.construction.parse(text).and_then(|expr| match crate::errors::ambiguity(&expr) {
                 Some(message) => {
                     Err(skolecas_expr::ParseError { message, span: Span::new(0, text.len()) })
                 }
                 None => Ok(expr),
-            }
-        });
+            });
         parsed.map_err(|e| {
             let Span { start, end } = e.span;
             Box::new(InputResult::Error {
@@ -346,7 +319,6 @@ impl Session {
     /// Tolk en inntasting og legg den til. En ny definisjon av et navn erstatter den gamle.
     pub fn eval_input(&mut self, text: &str) -> InputResult {
         self.end_gesture();
-        // --- custom tools ---
         if let Some(result) = self.eval_custom(text) {
             return result;
         }
@@ -378,7 +350,6 @@ impl Session {
             return input_error(msg!("notFound"), &source);
         };
         let own = current.name.clone();
-        // --- custom tools ---
         if let Some(result) = patch.text.as_deref().and_then(|t| self.reject_custom(t)) {
             return result;
         }
@@ -466,7 +437,6 @@ impl Session {
             return false;
         }
         self.continue_gesture(gesture.map(|g| (id, g)));
-        // --- dynamics ---
         self.record_traces();
         let moved = self.construction.set_number(ObjectId(id), value).is_ok();
         self.record_traces();
@@ -496,7 +466,6 @@ impl Session {
         let scale = 10f64.powi(decimals);
         let round = |v: f64| (v * scale).round() / scale;
         self.continue_gesture(gesture.map(|g| (id, g)));
-        // --- dynamics ---
         self.record_traces();
         let moved = self.construction.drag_point(ObjectId(id), round(x), round(y)).is_ok();
         self.record_traces();
@@ -510,7 +479,6 @@ impl Session {
         }
         self.continue_gesture(Some((id, gesture)));
         let applied = self.gesture.as_ref().map_or((0.0, 0.0), |g| g.applied);
-        // --- dynamics ---
         self.record_traces();
         let moved =
             self.construction.drag_object(ObjectId(id), dx - applied.0, dy - applied.1).is_ok();
@@ -554,7 +522,6 @@ impl Session {
         let hidden = self.step_hidden();
         let visible = |id| !hidden.contains(&id);
         list.items.extend(self.traces.items(&self.construction, vp, visible));
-        // --- ytelse ---
         let mut cache = self.draw_cache.borrow_mut();
         let mut cache = cache.view(&self.construction, view);
         list.items.extend(draw::objects(&self.construction, vp, &mut cache, visible));
@@ -630,9 +597,7 @@ impl Session {
         self.end_gesture();
         // --- dynamics --- verktøy virker på hele konstruksjonen.
         self.protocol_step = None;
-        // --- 3d ---
         self.space_tool = None;
-        // --- custom tools ---
         if click.tool.starts_with(crate::custom_tools::PREFIX) {
             return self.custom_click(click);
         }
@@ -660,7 +625,6 @@ impl Session {
 
     /// Oppgi tallet et verktøy venter på.
     pub fn tool_value(&mut self, text: &str) -> ToolResult {
-        // --- 3d ---
         if let Some(result) = self.space_tool_value(text) {
             return result;
         }
@@ -680,9 +644,7 @@ impl Session {
 
     /// Avbryt verktøyet. `true` hvis det var noe å avbryte.
     pub fn tool_cancel(&mut self) -> bool {
-        // --- 3d ---
         let space = self.space_tool_cancel();
-        // --- custom tools ---
         let custom = self.custom_cancel();
         self.tool.take().is_some_and(|t| t.pick_count() > 0) || space || custom
     }
@@ -816,9 +778,7 @@ impl Session {
             out.metadata.title = name;
         }
         document::write(&self.construction, &self.cas_rows(), &mut out)?;
-        // --- dynamics ---
         self.write_dynamics(&mut out)?;
-        // --- custom tools ---
         self.write_custom_tools(&mut out)?;
         out.touch();
         Ok(out)
@@ -837,11 +797,8 @@ impl Session {
         frame.objects.clear();
         frame.cas_rows.clear();
         self.construction = construction;
-        // --- ytelse ---
         self.draw_cache.get_mut().clear();
-        // --- dynamics ---
         self.read_dynamics(&frame);
-        // --- custom tools ---
         self.read_custom_tools(&frame);
         frame.custom_tools = None;
         self.protocol_step = None;
@@ -865,12 +822,9 @@ impl Session {
         let mut construction = Construction::new();
         self.defaults.configure(&mut construction);
         self.construction = construction;
-        // --- ytelse ---
         self.draw_cache.get_mut().clear();
         self.frame = settings::fresh_document(&self.defaults);
-        // --- dynamics ---
         self.read_dynamics(&Document::default());
-        // --- custom tools ---
         self.read_custom_tools(&Document::default());
         self.protocol_step = None;
         self.saved_revision = Some(self.revision());
@@ -884,7 +838,6 @@ impl Session {
     /// Lagre til en fil brukeren har valgt.
     pub fn save_to(&mut self, path: PathBuf) -> Result<(), Message> {
         self.end_gesture();
-        // --- filer ---
         document::check_saveable(&self.construction)?;
         let mut out = self.to_document()?;
         if let Some(stem) = path.file_stem() {

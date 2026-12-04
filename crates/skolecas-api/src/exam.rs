@@ -496,7 +496,6 @@ impl Host {
         let summary = finished.record.summary();
         self.exam.finished = Some(finished);
         self.apply_defaults();
-        // --- custom tools ---
         self.sync_library();
         Ok(summary)
     }

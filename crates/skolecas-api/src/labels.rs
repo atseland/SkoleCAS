@@ -11,7 +11,6 @@ fn value_text(c: &Construction, o: &GeoObject) -> Option<String> {
     Some(match &o.value {
         GeoValue::Point(p) => format!("({}, {})", decimal_text(p.x), decimal_text(p.y)),
         GeoValue::Number(v) => decimal_text(*v),
-        // --- 3d ---
         GeoValue::Space(_) if object::decimal_value(o).is_some() => object::decimal_value(o)?.text,
         GeoValue::Segment { start, end } => decimal_text(start.distance(*end)),
         GeoValue::Vector { start, end } => {
@@ -54,7 +53,6 @@ pub(crate) fn with_value(c: &Construction, o: &GeoObject) -> String {
         return c.definition_expr(o.id).map_or_else(|_| o.name.clone(), |e| to_text(&e));
     }
     match value_text(c, o) {
-        // --- named ---
         Some(value)
             if c.definition_expr(o.id)
                 .is_ok_and(|e| to_text(&e) == format!("{}: {value}", o.name)) =>

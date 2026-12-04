@@ -738,7 +738,6 @@ pub static COMMANDS: &[Command] = &[
     build("Root", &[O, Index, Number, Number], 1, &[nb("Nullpunkt"), en("Root")]),
     build("Extremum", &[O, Index, Number, Number], 1, &[nb("Ekstremalpunkt"), en("Extremum")]),
     build("YIntercept", &[O], 1, &[nb("SkjæringYAkse"), en("YIntercept")]),
-    // --- conic ---
     build("EllipsePoint", &[O, O, O], 3, &[both("Ellipse")]),
     build("EllipseRadius", &[O, O, Expr], 3, &[both("Ellipse")]),
     build("HyperbolaPoint", &[O, O, O], 3, &[nb("Hyperbel"), en("Hyperbola")]),
@@ -752,9 +751,7 @@ pub static COMMANDS: &[Command] = &[
     build("ConicAxis", &[O, Index], 1, &[nb("Akse"), en("Axes"), en("Axis")]),
     build("ConicEccentricity", &[O], 1, &[nb("Eksentrisitet"), en("Eccentricity")]),
     build("ConicPolar", &[O, O], 2, &[nb("Polarlinje"), en("Polar")]),
-    // --- locus ---
     build("Locus", &[O, O], 2, &[nb("GeometriskSted"), en("Locus")]),
-    // --- dynamics ---
     build("Centroid", &[O, O, O], 3, &[nb("Tyngdepunkt"), en("Centroid")]),
     build("CentroidPolygon", &[O], 1, &[nb("Tyngdepunkt"), en("Centroid")]),
     build(

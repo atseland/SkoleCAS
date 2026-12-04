@@ -85,16 +85,11 @@ pub enum GeoValue {
     },
     List(Vec<GeoValue>),
     Text(String),
-    // --- 3d ---
     Space(crate::SpaceValue),
-    // --- conic ---
     Conic(crate::Conic),
-    // --- matrix ---
     Matrix(Vec<Vec<f64>>),
-    // --- locus ---
     /// Geometrisk sted som polylinjer.
     Locus(Vec<Vec<Point2>>),
-    // --- dynamics ---
     Arc(crate::ArcValue),
     Undefined,
 }
@@ -154,11 +149,8 @@ impl GeoValue {
         match self {
             GeoValue::Point(q) => Some(p.distance(*q)),
             GeoValue::Circle { center, radius } => Some((p.distance(*center) - radius).abs()),
-            // --- dynamics ---
             GeoValue::Arc(a) => Some(a.distance(p)),
-            // --- conic ---
             GeoValue::Conic(c) => c.distance(p),
-            // --- locus ---
             GeoValue::Locus(lines) => lines
                 .iter()
                 .flat_map(|line| line.windows(2))
@@ -190,9 +182,7 @@ impl GeoValue {
                 GeoValue::Circle { center: map.point(*center), radius: radius * map.scale() }
             }
             GeoValue::Polygon(p) => GeoValue::Polygon(p.iter().map(|q| map.point(*q)).collect()),
-            // --- conic ---
             GeoValue::Conic(c) => c.transformed(map).map_or(GeoValue::Undefined, GeoValue::Conic),
-            // --- dynamics ---
             GeoValue::Arc(a) => a.transformed(map).map_or(GeoValue::Undefined, GeoValue::Arc),
             _ => GeoValue::Undefined,
         }
@@ -210,15 +200,11 @@ impl GeoValue {
             GeoValue::Circle { center, radius } => center.is_finite() && radius.is_finite(),
             GeoValue::Polygon(p) => p.iter().all(|q| q.is_finite()),
             GeoValue::Number(v) => v.is_finite(),
-            // --- matrix ---
             GeoValue::Matrix(rows) => rows.iter().flatten().all(|v| v.is_finite()),
             GeoValue::Angle(a) => a.radians.is_finite(),
             GeoValue::Curve { from, to } => from.is_finite() && to.is_finite(),
-            // --- 3d ---
             GeoValue::Space(v) => v.is_finite(),
-            // --- conic ---
             GeoValue::Conic(c) => c.is_finite(),
-            // --- dynamics ---
             GeoValue::Arc(a) => a.is_finite(),
             GeoValue::Function
             | GeoValue::Locus(_)

@@ -103,7 +103,6 @@ impl Host {
         Perspectives { document: self.session.perspectives.clone(), app }
     }
 
-    // --- skall ---
     fn app_perspectives_allowed(&self, scope: Scope) -> Result<(), Message> {
         if scope == Scope::App && self.exam_hides_stored_text() {
             return Err(crate::exam_policy::PERSPECTIVES_HIDDEN);

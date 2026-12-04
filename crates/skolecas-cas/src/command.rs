@@ -46,16 +46,13 @@ enum Command {
     Identity,
     Taylor,
     School(Helper),
-    // --- ode ---
     Ode,
 }
 
 /// Operasjonen i kommandoregisteret ([`skolecas_expr::commands`]) som den motoren her utfører.
 fn command(op: CasOp) -> Command {
     match op {
-        // --- ode ---
         CasOp::Ode => Command::Ode,
-        // --- /ode ---
         CasOp::Simplify => Command::Simplify,
         CasOp::Expand => Command::Expand,
         CasOp::Factor => Command::Factor,
@@ -518,9 +515,7 @@ fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError
             let order = whole(order, 1e6).ok_or_else(wrong)?;
             crate::taylor::polynomial(&f, &var, a, order)?
         }
-        // --- ode ---
         Command::Ode => crate::solve_ode(args)?,
-        // --- /ode ---
         Command::School(helper) => {
             if args.len() != helper.arity() {
                 return Err(wrong());
@@ -541,9 +536,7 @@ pub(crate) fn leaves<'a>(e: &'a Expr, op: BinaryOp, out: &mut Vec<&'a Expr>) {
     }
 }
 
-// --- help ---
 /// De registrerte skrivemåtene av kommandonavnene. Alle godtas uansett store og små bokstaver.
 pub fn command_names() -> impl Iterator<Item = &'static str> {
     commands::names(Owner::Cas)
 }
-// --- /help ---

@@ -34,7 +34,6 @@ impl Construction {
                 .as_polygon()
                 .filter(|points| geom::polygon_contains(points, p))
                 .map(|_| (3, 0.0))
-                // --- dynamics ---
                 .or_else(|| {
                     matches!(&object.value, GeoValue::Arc(a) if a.contains(p)).then_some((3, 0.0))
                 }),

@@ -53,13 +53,11 @@ impl Ticks {
     }
 }
 
-// --- a11y ---
 /// Avstanden mellom hovedrutelinjene, vannrett og loddrett.
 pub(crate) fn spacing(vp: &Viewport) -> [f64; 2] {
     [(vp.xmin, vp.xmax, vp.width_px), (vp.ymin, vp.ymax, vp.height_px)]
         .map(|(min, max, px)| Ticks::new(min, max, px).map_or(1.0, |t| t.step))
 }
-// --- /a11y ---
 
 fn style(color: &str, width: f32) -> Style {
     Style { color: color.to_owned(), width, dash: None, fill_opacity: 0.0, point_size: FONT_PX }

@@ -39,7 +39,6 @@ pub struct PropsDto {
     pub has_slider: bool,
     /// Vises glideren i grafikkfeltet?
     pub slider_shown: bool,
-    // --- dynamics ---
     pub trace: bool,
     pub breakpoint: bool,
     /// Uttrykkene bak en dynamisk farge: fargetonen, eller rødt, grønt og blått. Tom uten.
@@ -70,7 +69,6 @@ pub struct PropsPatch {
     pub slider_shown: Option<bool>,
     /// Hvor en glider som slås på, legges.
     pub slider_at: Option<[f64; 2]>,
-    // --- dynamics ---
     pub trace: Option<bool>,
     pub breakpoint: Option<bool>,
     /// Tom liste fjerner den dynamiske fargen.
@@ -134,7 +132,6 @@ impl Session {
                     selectable: !style.look.unselectable,
                     has_slider: object.slider.is_some(),
                     slider_shown: object.slider.is_some_and(|s| s.position.is_some()),
-                    // --- dynamics ---
                     trace: style.look.trace,
                     breakpoint: style.look.breakpoint,
                     color_rule: style
@@ -195,13 +192,11 @@ impl Session {
                 if let Some(caption) = &patch.caption {
                     look.caption = caption.chars().take(MAX_CAPTION).collect();
                 }
-                // --- dynamics ---
                 look.trace = patch.trace.unwrap_or(look.trace);
                 look.breakpoint = patch.breakpoint.unwrap_or(look.breakpoint);
                 look.fixed = patch.fixed.unwrap_or(look.fixed);
                 look.unselectable = patch.selectable.map_or(look.unselectable, |s| !s);
                 c.set_style(id, style)?;
-                // --- dynamics ---
                 if let Some(channels) = &patch.color_rule {
                     field = "colorRule";
                     let channels = channels

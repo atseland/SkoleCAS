@@ -8,9 +8,8 @@ use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, Op, TextOp};
 use skolecas_expr::msg;
 
-use crate::compute::{intersect, intersection_count, project};
-// --- dynamics ---
 use crate::ShapeDef;
+use crate::compute::{intersect, intersection_count, project};
 use crate::construction::literal;
 use crate::graph;
 use crate::picks::{Picked, Picks};
@@ -64,17 +63,14 @@ pub enum Tool {
     /// Objekt, sentrum og faktor.
     Dilate,
     Slider,
-    // --- conic ---
     /// To brennpunkter og et punkt på kurven.
     Ellipse,
     Hyperbola,
     /// Brennpunkt og styrelinje, i valgfri rekkefølge.
     Parabola,
     ConicFivePoints,
-    // --- locus ---
     /// Punktet som skal tegne stedet, deretter punktet på et objekt som flyttes.
     Locus,
-    // --- dynamics ---
     /// Hjørnet medianen går fra, deretter de to andre.
     Median,
     /// En mangekant, eller tre hjørner.
@@ -259,12 +255,9 @@ impl Tool {
             (T::Reflect, 1) => Some(ObjectOrPoint(K::is_straight)),
             (T::Rotate | T::Dilate, 1) => Some(Point),
             (T::Translate, 1) => Some(Object(is_vector)),
-            // --- conic ---
             (T::Ellipse | T::Hyperbola, 0..=2) => Some(Point),
             (T::ConicFivePoints, 0..=4) => Some(Point),
-            // --- locus ---
             (T::Locus, 0 | 1) => Some(Object(|k| k == K::Point)),
-            // --- dynamics ---
             (
                 T::Median
                 | T::Circumcenter
@@ -696,7 +689,6 @@ impl ToolSession {
                 let count = crate::conic::tangent_count(&c.state, point, circle);
                 (0..count).map(|index| D::Tangent { point, circle, index }).collect()
             }
-            // --- conic ---
             (T::Ellipse, [f1, f2, p]) => {
                 vec![D::Conic(crate::ConicDef::EllipsePoint { f1: *f1, f2: *f2, point: *p })]
             }
@@ -713,9 +705,7 @@ impl ToolSession {
                     .map_err(|_| GeoError::InvalidDefinition(msg!("tool.needsPicks")))?;
                 vec![D::Conic(crate::ConicDef::FivePoints { points })]
             }
-            // --- locus ---
             (T::Locus, [point, driver]) => vec![D::Locus { point: *point, driver: *driver }],
-            // --- dynamics ---
             (T::Centroid, [polygon]) => {
                 vec![D::Shape(ShapeDef::CentroidPolygon { polygon: *polygon })]
             }
@@ -804,7 +794,6 @@ impl ToolSession {
         Ok(created)
     }
 
-    // --- dynamics ---
     /// Teksten i punktet som er valgt, eller på stedet det ble klikket.
     fn build_text(&self, c: &mut Construction) -> Result<Vec<ObjectId>, GeoError> {
         let missing = GeoError::InvalidDefinition(msg!("tool.needsValue"));

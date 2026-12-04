@@ -33,7 +33,6 @@ fn one() -> f64 {
     1.0
 }
 
-// --- dynamics ---
 #[derive(Deserialize)]
 struct Written {
     format: crate::ProtocolFormat,
@@ -116,7 +115,6 @@ pub(crate) fn call_file(
         "export_markdown" => "md",
         "export_csv" => "csv",
         "exam_save_log" => "txt",
-        // --- dynamics ---
         "export_protocol" => match arguments::<Written>(args.clone()) {
             Ok(a) => a.format.extension(),
             Err(e) => return Some(Err(e)),
@@ -149,7 +147,6 @@ fn save(
             }
             "export_markdown" => host.session.export_markdown()?.into_bytes(),
             "export_csv" => host.session.export_csv()?.into_bytes(),
-            // --- dynamics ---
             "export_protocol" => {
                 let a: Written = arguments(args)?;
                 host.session.protocol_text(a.format, a.language).into_bytes()

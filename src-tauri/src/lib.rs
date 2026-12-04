@@ -14,19 +14,13 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
-// --- settings/export/exam ---
-mod exam;
-// --- /settings/export/exam ---
-// --- ytelse ---
 mod coalesce;
-// --- /ytelse ---
-// --- skall ---
 mod engine;
+mod exam;
+mod menu;
 mod policy;
 #[cfg(target_os = "macos")]
 mod quit_macos;
-// --- /skall ---
-mod menu;
 
 use engine::{Answer, EngineReply, Message, Observed};
 use policy::{CSV_FILTER, Closing, Document, FILTER, filter, tool_filter};
@@ -137,12 +131,10 @@ impl FileChooser for Dialogs<'_> {
         self.pick_save(filter(suggested, self.language()), suggested)
     }
 
-    // --- custom tools ---
     fn open_tools_path(&self) -> Option<PathBuf> {
         self.pick(tool_filter(self.language()))
     }
 
-    // --- sheet ---
     fn open_csv_path(&self) -> Option<PathBuf> {
         self.pick(CSV_FILTER)
     }
@@ -234,7 +226,6 @@ async fn file(app: AppHandle, command: String, args: Value) -> Result<Value, Err
     after_queued(app, move |app, host| rpc::call_file(host, &command, args, &Dialogs(app))).await
 }
 
-// --- settings/export/exam ---
 /// Systemets utskriftsdialog for innholdet i vinduet.
 #[tauri::command]
 fn print_page(window: tauri::WebviewWindow) -> Result<(), ErrorDto> {
@@ -249,7 +240,6 @@ fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), ErrorDto> {
     }
     window.set_zoom(factor).map_err(foreign)
 }
-// --- /settings/export/exam ---
 
 /// Lukk vinduet etter at brukeren har tatt stilling til ulagrede endringer. Vinduet blir stående
 /// (`false`) hvis lagringen avbrytes. Under eksamen avvises det.
@@ -267,7 +257,6 @@ async fn close_window(app: AppHandle, save: bool) -> Result<bool, ErrorDto> {
     Ok(true)
 }
 
-// --- skall ---
 /// Svar på at vinduet vil lukkes eller appen bes avslutte, uten å vente på motoren.
 fn closing(state: &AppState) -> Closing {
     let Some(mut host) = rpc::try_lock(&state.host) else {
@@ -338,7 +327,6 @@ fn run_event(app: &AppHandle, event: RunEvent) {
         _ => {}
     }
 }
-// --- /skall ---
 
 /// Fyll dokumentet fra `SKOLECAS_SEED` (inntastinger skilt med `;`), til utprøving.
 #[cfg(debug_assertions)]

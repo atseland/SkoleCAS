@@ -17,10 +17,8 @@ use crate::command;
 use crate::compute::{self, analyze};
 use crate::construction::{GeoObject, State, literal};
 use crate::expression::{self, Checked};
-// --- lists ---
-use crate::{fit, lists};
-// --- /lists ---
 use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, Style};
+use crate::{fit, lists};
 
 /// Id-er herfra og opp er midlertidige og finnes bare i kladder.
 const TEMPORARY: u64 = 1 << 62;
@@ -74,7 +72,6 @@ impl InlineDef {
         self.tag == POINT_ON_OBJECT
     }
 
-    // --- locus ---
     /// Et punkt på en skrevet kurve uten parameteren, så to plasser på samme kurve er like.
     pub(crate) fn without_parameter(&self) -> InlineDef {
         self.with_parameter(Expr::int(0))
@@ -88,7 +85,6 @@ impl InlineDef {
         }
         InlineDef::new(&self.tag, args)
     }
-    // --- /locus ---
 }
 
 /// Er objektet en midlertidig del av et skrevet argument?
@@ -259,14 +255,12 @@ pub(crate) fn argument_value(state: &State, arg: &Expr) -> Option<(ObjectKind, G
     Some((object.kind, object.value.clone()))
 }
 
-// --- locus ---
 /// Verdien av den skrevne kurven et punkt ligger på.
 pub(crate) fn carrier(state: &State, def: &InlineDef) -> Option<GeoValue> {
     let (scratch, plain) = build(state, def).ok()?;
     let Definition::PointOnObject { object, .. } = plain else { return None };
     scratch.get(object).ok().map(|o| o.value.clone())
 }
-// --- /locus ---
 
 /// Nytt argumentsett etter at et punkt på en skrevet kurve er dratt mot `target`.
 pub(crate) fn dragged(state: &State, def: &InlineDef, target: Point2) -> Option<InlineDef> {

@@ -61,14 +61,12 @@ pub(crate) fn rounded_expr(expr: &Expr) -> Expr {
     out
 }
 
-// --- lists ---
 /// Uttrykket med alle desimaltall avrundet, også uten et valg i dokumentet.
 pub(crate) fn short_expr(expr: &Expr) -> Expr {
     let mut out = expr.clone();
     round_numbers(&mut out);
     out
 }
-// --- /lists ---
 
 fn round_numbers(expr: &mut Expr) {
     match expr {

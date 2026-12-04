@@ -43,10 +43,8 @@ pub struct GeoObject {
     pub(crate) parents: Vec<ObjectId>,
     /// Svaret fra den symbolske motoren, for definisjoner med CAS-kommandoer.
     pub(crate) derived: Option<Result<Expr, Message>>,
-    // --- named ---
     /// Brukeren har gitt likningen eller ulikheten navnet; da skrives den `k: …`.
     pub(crate) named: bool,
-    // --- ufullstendige søk ---
     /// Et numerisk søk bak verdien kunne ikke se alle løsningene.
     pub(crate) incomplete: bool,
 }
@@ -57,7 +55,6 @@ impl GeoObject {
         self.definition.expr().into_iter().chain(self.style.look.expressions())
     }
 
-    // --- ufullstendige søk ---
     /// Verdien kommer fra et numerisk søk på en graf som svinger tettere enn søket kan se, så det
     /// kan mangle løsninger (og numrene på løsningene kan være forskjøvet).
     pub fn search_incomplete(&self) -> bool {
@@ -120,12 +117,9 @@ pub(crate) struct State {
     pub(crate) degrees: bool,
     /// Regnearket; se [`crate::sheet`].
     pub(crate) sheet: SheetData,
-    // --- probability ---
     pub(crate) panels: BTreeMap<String, String>,
-    // --- /probability ---
     /// Utsatte symbolske utregninger; ikke en del av innholdet.
     pub(crate) deferred: Deferral,
-    // --- locus ---
     /// Hva hvert geometrisk sted sist ble regnet ut av; ikke en del av innholdet.
     pub(crate) loci: BTreeMap<ObjectId, Arc<crate::locus::Memo>>,
 }
@@ -239,9 +233,7 @@ impl State {
 
 fn is_free(def: &Definition) -> bool {
     matches!(def, Definition::FreePoint { .. } | Definition::PointOnObject { .. })
-        // --- inline ---
         || matches!(def, Definition::Inline(d) if d.is_point_on_object())
-        // --- 3d ---
         || crate::space::is_free_point(def)
 }
 
@@ -408,7 +400,6 @@ impl Construction {
     /// kall når `A` er et punkt eller en vektor.
     pub fn parse_context(&self) -> ParseContext {
         let mut ctx = parse_context(self.objects().map(|o| (o.name.as_str(), o.kind)));
-        // --- lists ---
         define_r_squared(&mut ctx, self.find("R2").is_some());
         ctx
     }
@@ -576,7 +567,6 @@ impl Construction {
         }
     }
 
-    // --- skall ---
     /// Forkast alle åpne grupper: tilstanden går tilbake til slik den var da den ytterste
     /// begynte. Til opprydding etter en panic, der gruppene aldri blir avsluttet. Regner ingenting
     /// ut, så den kan ikke feile på det samme en gang til.
@@ -584,7 +574,6 @@ impl Construction {
         self.groups.truncate(1);
         self.restore_group();
     }
-    // --- /skall ---
 
     /// Utfør flere endringer som ett angresteg; ved feil er ingenting endret.
     pub fn transaction<T>(
@@ -920,7 +909,6 @@ impl Construction {
         })
     }
 
-    // --- named ---
     /// Navnet er valgt av brukeren, så en likning skrives `k: …`.
     pub(crate) fn mark_named(&mut self, id: ObjectId) -> Result<(), GeoError> {
         let object = self.state.get(id)?;
@@ -1051,7 +1039,6 @@ fn collect_point(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) -
 }
 
 fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), GeoError> {
-    // --- inline ---
     if let Definition::Inline(def) = &state.get(id)?.definition {
         let moved = crate::inline::dragged(state, def, target).ok_or(GeoError::NotDraggable)?;
         state.get_mut(id)?.definition = Definition::Inline(moved);
@@ -1131,7 +1118,6 @@ fn image_name(state: &State, def: &Definition) -> Option<String> {
     (is_valid_name(&name) && !state.names.contains_key(&name)).then_some(name)
 }
 
-// --- inline ---
 /// Som [`transformed_source`], også når avbildningen har skrevne argumenter, `Speil(A, y = x)`.
 pub(crate) fn image_source(state: &State, def: &Definition) -> Option<ObjectId> {
     let Definition::Inline(inline) = def else { return transformed_source(def) };
@@ -1143,7 +1129,6 @@ pub(crate) fn image_source(state: &State, def: &Definition) -> Option<ObjectId> 
         _ => None,
     }
 }
-// --- /inline ---
 
 /// Objektet en avbildning lager et bilde av.
 pub(crate) fn transformed_source(def: &Definition) -> Option<ObjectId> {
@@ -1164,10 +1149,7 @@ pub(crate) fn parse_context<'a>(
     let mut ctx = crate::names::command_context();
     // --- ode --- `K0 (1 + r)` er et produkt så lenge `K0` ikke er en funksjon.
     ctx.read_numbered_names_as_factors();
-    // --- /ode ---
-    // --- probability ---
     crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
-    // --- /probability ---
     // Kommandoene og målefunksjonene leses som kall. `x` og `y` utelates: `x(A)` blir et kall når
     // `A` er et punkt, ellers multiplikasjon.
     crate::names::function_names()
@@ -1177,7 +1159,6 @@ pub(crate) fn parse_context<'a>(
         match kind {
             ObjectKind::Function => ctx.define_function(name),
             ObjectKind::Point | ObjectKind::Vector => ctx.define_point(name),
-            // --- 3d ---
             ObjectKind::Point3 | ObjectKind::Vector3 => ctx.define_point(name),
             _ => ctx.define_variable(name),
         }
@@ -1185,7 +1166,6 @@ pub(crate) fn parse_context<'a>(
     ctx
 }
 
-// --- lists ---
 /// `R2(f)` er forklaringsgraden, ikke cellen R2 ganget med `f`. Regnearket får ikke denne
 /// definisjonen, og et objekt med navnet går foran.
 pub(crate) fn define_r_squared(ctx: &mut ParseContext, taken: bool) {
@@ -1193,7 +1173,6 @@ pub(crate) fn define_r_squared(ctx: &mut ParseContext, taken: bool) {
         ctx.define_function("R2");
     }
 }
-// --- /lists ---
 
 /// Navnet i `navn = Kommando(…)`, så nye navn på flere bokstaver (`poly1`) leses som ett ord.
 fn command_head(text: &str) -> Option<&str> {
@@ -1205,7 +1184,5 @@ fn command_head(text: &str) -> Option<&str> {
     (is_call && is_valid_name(name)).then_some(name)
 }
 
-// --- skall ---
 #[cfg(test)]
 mod panic_tests;
-// --- /skall ---

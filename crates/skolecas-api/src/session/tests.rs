@@ -499,6 +499,5 @@ fn calculator_changes_nothing() {
     assert!(!s.document_state().dirty);
 }
 
-// --- cas ---
 mod cas;
 mod settings;

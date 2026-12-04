@@ -184,7 +184,6 @@ impl Canvas<'_> {
                 let attributes = format!(r#"d="{d}"{}{}"#, fill(style), stroke(style));
                 self.element("path", &attributes, *object);
             }
-            // --- dynamics ---
             DrawItem::Dots { points, style, object } => {
                 for p in points {
                     let (x, y) = self.at(*p);

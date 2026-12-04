@@ -36,11 +36,9 @@ const FILE: [(&str, &str); 4] = [
     ("save", "CmdOrCtrl+S"),
     ("saveAs", "CmdOrCtrl+Shift+S"),
 ];
-// --- settings/export/exam ---
 #[cfg(any(target_os = "macos", test))]
 const EXTRA: [(&str, &str); 3] =
     [("settings", "CmdOrCtrl+,"), ("export", "CmdOrCtrl+E"), ("print", "CmdOrCtrl+P")];
-// --- /settings/export/exam ---
 
 #[cfg(any(target_os = "macos", test))]
 fn labels(language: Language) -> Labels {

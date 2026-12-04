@@ -46,15 +46,11 @@ pub enum ObjectKind {
     /// Flate `z = f(x, y)`, implisitt flate eller parameterflate.
     Surface,
     Curve3,
-    // --- conic ---
     /// Kjeglesnitt; undertypen (ellipse, hyperbel …) følger verdien.
     Conic,
-    // --- matrix ---
     Matrix,
-    // --- locus ---
     /// Geometrisk sted: banen til et punkt.
     Locus,
-    // --- dynamics ---
     /// Sirkelbue.
     Arc,
     /// Sirkelsektor.
@@ -76,9 +72,7 @@ impl ObjectKind {
     pub fn is_intersectable(self) -> bool {
         self.is_straight()
             || self == ObjectKind::Circle
-            // --- dynamics ---
             || self == ObjectKind::Arc
-            // --- conic ---
             || self == ObjectKind::Conic
     }
 
@@ -91,7 +85,6 @@ impl ObjectKind {
     pub fn is_transformable(self) -> bool {
         self.is_intersectable()
             || matches!(self, ObjectKind::Point | ObjectKind::Polygon | ObjectKind::Vector)
-            // --- dynamics ---
             || self == ObjectKind::Sector
     }
 
@@ -136,7 +129,6 @@ impl ObjectKind {
             ObjectKind::Curve => msg!("kind.curve"),
             ObjectKind::List => msg!("kind.list"),
             ObjectKind::Text => msg!("kind.text"),
-            // --- 3d ---
             ObjectKind::Point3 => msg!("kind.point3"),
             ObjectKind::Vector3 => msg!("kind.vector3"),
             ObjectKind::Line3 => msg!("kind.line3"),
@@ -148,13 +140,9 @@ impl ObjectKind {
             ObjectKind::Solid => msg!("kind.solid"),
             ObjectKind::Surface => msg!("kind.surface"),
             ObjectKind::Curve3 => msg!("kind.curve3"),
-            // --- conic ---
             ObjectKind::Conic => msg!("kind.conic"),
-            // --- matrix ---
             ObjectKind::Matrix => msg!("kind.matrix"),
-            // --- locus ---
             ObjectKind::Locus => msg!("kind.locus"),
-            // --- dynamics ---
             ObjectKind::Arc => msg!("kind.arc"),
             ObjectKind::Sector => msg!("kind.sector"),
         }
@@ -345,20 +333,16 @@ pub enum Definition {
     /// Tall, avhengig punkt (`(x(A), 2)`), funksjon (`Expr::Assign` med parametre), likning,
     /// ulikhet, parameterkurve (`Kurve(…)`), liste eller tekst.
     Expression(Expr),
-    // --- conic ---
     /// Konstruksjonene med kjeglesnitt.
     Conic(crate::ConicDef),
-    // --- inline ---
     /// En kommando med argumenter skrevet rett inn, `Linje((0, 2), (1, 2))`.
     Inline(crate::InlineDef),
-    // --- locus ---
     /// Banen til `point` mens `driver` (et punkt på et objekt eller en glider) går gjennom alle
     /// verdiene sine.
     Locus {
         point: ObjectId,
         driver: ObjectId,
     },
-    // --- dynamics ---
     /// Trekantens merkepunkter, buer, sektorer og passer.
     Shape(crate::ShapeDef),
 }
@@ -373,7 +357,6 @@ impl Definition {
             | Definition::GraphIntersection { from, to, .. } => {
                 if crate::search::is_whole(*from, *to) { 0 } else { 2 }
             }
-            // --- inline ---
             Definition::Inline(d) => d.interval_arguments(),
             _ => 0,
         }
@@ -417,13 +400,10 @@ impl Definition {
             }
             Translate { object, vector } => vec![*object, *vector],
             Slope { line } => vec![*line],
-            // --- conic ---
             Conic(def) => def.object_parents(),
             // --- inline --- henvisningene står som navn i argumentene.
             Inline(_) => Vec::new(),
-            // --- locus ---
             Locus { point, driver } => vec![*point, *driver],
-            // --- dynamics ---
             Shape(def) => def.object_parents(),
         }
     }
@@ -437,9 +417,7 @@ impl Definition {
             | Rotate { angle: e, .. }
             | Dilate { factor: e, .. }
             | Expression(e) => Some(e),
-            // --- conic ---
             Conic(def) => def.expr(),
-            // --- inline ---
             Inline(def) => Some(&def.args),
             _ => None,
         }
@@ -453,9 +431,7 @@ impl Definition {
             | Rotate { angle: e, .. }
             | Dilate { factor: e, .. }
             | Expression(e) => Some(e),
-            // --- conic ---
             Conic(def) => def.expr_mut(),
-            // --- inline ---
             Inline(def) => Some(&mut def.args),
             _ => None,
         }

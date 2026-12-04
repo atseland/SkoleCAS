@@ -72,20 +72,16 @@ fn equation(expr: &Expr) -> Expr {
     }
 }
 
-// --- ode ---
 /// Spørsmålet med definerte funksjoner satt inn, så vinkelsvar kjennes igjen også da.
 pub(crate) fn with_functions(question: &Expr, definitions: &Definitions) -> Expr {
     // Svar fra tidligere rader er forenklet til `sin(π·x/180)`; skrevet i grader er det `sin(x)`.
     angles::degree_form(&symbolic::with_functions(question, &Scope(definitions)))
 }
-// --- /ode ---
 
-// --- cas-matrices-series-growth-trig ---
 /// Desimalformen av et svar skrevet i dokumentets vinkelenhet.
 pub(crate) fn decimal_of(degrees: bool, read: &Expr) -> skolecas_cas::Result<Expr> {
     angles::decimal(degrees, read, DIGITS)
 }
-// --- /cas-matrices-series-growth-trig ---
 
 /// Raden slik knappen gjør den om til en kommando. En definisjon beholder navnet utenpå.
 pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
@@ -263,7 +259,6 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &SymbolicCa
         return None;
     }
     let value = &*c.scalar_form(value);
-    // --- /lists ---
     let asked = if c.degrees() { angles::radian_form(value) } else { value.clone() };
     let source = if object.kind == ObjectKind::Number {
         if !object.value.is_defined() || !written_all_the_way(c, object) {

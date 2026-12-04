@@ -6,9 +6,7 @@ mod dist;
 mod func;
 mod implicit;
 pub mod linear;
-// --- ode ---
 mod ode;
-// --- /ode ---
 pub mod quadrature;
 mod regression;
 mod sample;
@@ -22,9 +20,7 @@ pub use dist::{
     StudentT, Uniform,
 };
 pub use implicit::implicit_curve;
-// --- ode ---
 pub use ode::{slope_field, solve_ivp};
-// --- /ode ---
 pub use quadrature::{Integral, area_between, integrate};
 pub use regression::{
     Curve, Fit, Polynomial, RegressionError, exponential_regression, linear_regression,
@@ -42,7 +38,6 @@ pub use stats::{
 };
 pub use viewport::Viewport;
 
-// --- probability ---
 mod commands;
 mod inference;
 
@@ -52,7 +47,6 @@ pub use inference::{
     welch_test, z_test,
 };
 pub use skolecas_expr::commands::Distribution as DistributionFamily;
-// --- /probability ---
 
 /// `n` jevnt fordelte verdier fra og med `start` til og med `end`.
 pub fn linspace(start: f64, end: f64, n: usize) -> Vec<f64> {

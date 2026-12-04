@@ -16,10 +16,8 @@ pub struct ParseContext {
     variables: BTreeSet<String>,
     /// Variabler som er punkter/vektorer: `x(A)`, `y(A)`, `z(A)` blir koordinatkall.
     points: BTreeSet<String>,
-    // --- ode ---
     /// Navn av typen `K0` og `N_0` foran en parentes er produkter når de ikke er funksjoner.
     numbered_products: bool,
-    // --- kommandonavn ---
     /// Kommandoenes registrerte skrivemåter.
     commands: BTreeSet<String>,
     /// Skrivemåten et navn i annen skrivemåte får, etter navnet med små bokstaver.
@@ -65,7 +63,6 @@ impl ParseContext {
         self.points.insert(name);
     }
 
-    // --- kommandonavn ---
     /// Registrer en kommando. Foran `(` leses navnet uten hensyn til store og små bokstaver, og
     /// kallet får den registrerte skrivemåten. Brukerens egne navn går foran.
     pub fn define_command(&mut self, name: impl Into<String>) {
@@ -102,9 +99,7 @@ impl ParseContext {
             .map(String::as_str)
             .or_else(|| self.base.as_ref()?.folded_command(lower))
     }
-    // --- /kommandonavn ---
 
-    // --- ode ---
     /// Les en bokstav med tall foran en parentes, som `K0 (1 + r)`, som et produkt når navnet
     /// ikke er en definert funksjon.
     pub fn read_numbered_names_as_factors(&mut self) {
@@ -114,7 +109,6 @@ impl ParseContext {
     fn numbered_products(&self) -> bool {
         self.numbered_products || self.base.as_ref().is_some_and(|b| b.numbered_products())
     }
-    // --- /ode ---
 
     pub fn is_point(&self, name: &str) -> bool {
         self.points.contains(name) || self.base.as_ref().is_some_and(|b| b.is_point(name))
@@ -342,7 +336,6 @@ fn is_single_letter(base: &str) -> bool {
     chars.next().is_some() && chars.all(|c| c.is_ascii_digit())
 }
 
-// --- ode ---
 /// En bokstav med tall bak (`K0`) eller som indeks (`N_0`).
 fn is_numbered(w: &Word) -> bool {
     let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
@@ -353,7 +346,6 @@ fn is_numbered(w: &Word) -> bool {
         None => digits(rest.as_str()),
     }
 }
-// --- /ode ---
 
 fn is_command_name(base: &str) -> bool {
     base.chars().count() >= 3
@@ -442,17 +434,14 @@ impl Lexer<'_> {
             return named(NameKind::Callable);
         }
         if is_single_letter(&w.base) {
-            // --- ode ---
             if self.ctx.numbered_products() && w.primes == 0 && is_numbered(w) {
                 return named(NameKind::Value);
             }
-            // --- /ode ---
             return named(letter_kind(&full, w.primes));
         }
         None
     }
 
-    // --- kommandonavn ---
     /// `median(`: et kommando- eller funksjonsnavn foran en parentes, skrevet med andre store og
     /// små bokstaver enn det registrerte. `None` for brukerens egne navn og ord med fast
     /// betydning slik de står.
@@ -472,7 +461,6 @@ impl Lexer<'_> {
         }
         builtins::canonical_in_any_case(&w.base).map(|f| (f.to_owned(), NameKind::Builtin))
     }
-    // --- /kommandonavn ---
 
     /// `løs(`: et kommandonavn med små bokstaver foran en parentes.
     fn is_command_call(&self, w: &Word) -> bool {
@@ -484,7 +472,6 @@ impl Lexer<'_> {
 
     fn word(&mut self, start: usize) -> Result<usize, ParseError> {
         let w = scan_word(self.src, start)?;
-        // --- kommandonavn ---
         if let Some((name, kind)) = self.other_spelling(&w) {
             self.name(name, kind, start, w.end);
             return Ok(w.end);
@@ -606,7 +593,6 @@ impl Lexer<'_> {
         Ok(end)
     }
 
-    // --- ode ---
     /// `dy/dx` og `d^2y/dx^2` (også `d²y/dx²`) leses som `y'(x)` og `y''(x)`. Gir posisjonen
     /// etter uttrykket, eller `None` når teksten er noe annet eller et av navnene er definert.
     fn leibniz(&mut self, start: usize) -> Option<usize> {
@@ -727,7 +713,6 @@ impl Lexer<'_> {
             }
         }
     }
-    // --- /ode ---
 
     /// `x ( A )` der `A` er et definert punkt: gjør `x` om til et kall.
     fn coordinate_calls(&mut self) {
@@ -766,14 +751,12 @@ impl Lexer<'_> {
                 pos = self.superscripts(pos)?;
                 continue;
             }
-            // --- ode ---
             if c == 'd'
                 && let Some(end) = self.leibniz(pos)
             {
                 pos = end;
                 continue;
             }
-            // --- /ode ---
             if c.is_alphabetic() && c != 'π' {
                 pos = self.word(pos)?;
                 continue;
@@ -841,9 +824,7 @@ impl Lexer<'_> {
         let len = self.src.len();
         self.push(Tok::Eof, len, len);
         self.coordinate_calls();
-        // --- ode ---
         self.unknown_calls();
-        // --- /ode ---
         Ok(self.out)
     }
 }

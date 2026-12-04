@@ -17,7 +17,6 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Line | ObjectKind::Ray | ObjectKind::Function => (LOWER, 'f'),
         ObjectKind::Segment => (LOWER, 'a'),
         ObjectKind::Circle => (LOWER, 'c'),
-        // --- conic ---
         ObjectKind::Conic => (LOWER, 'c'),
         ObjectKind::Vector => (VECTORS, 'u'),
         ObjectKind::Number | ObjectKind::Angle => (GREEK, 'α'),
@@ -26,10 +25,8 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Inequality => return numbered("ul", taken),
         ObjectKind::Curve => return numbered("kurve", taken),
         ObjectKind::List => return numbered("liste", taken),
-        // --- matrix ---
         ObjectKind::Matrix => return numbered("matrise", taken),
         ObjectKind::Text => return numbered("tekst", taken),
-        // --- 3d ---
         ObjectKind::Point3 => (UPPER, 'A'),
         ObjectKind::Line3 => (LOWER, 'g'),
         ObjectKind::Segment3 => (LOWER, 'a'),
@@ -41,9 +38,7 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Solid => return numbered("figur", taken),
         ObjectKind::Surface => return numbered("flate", taken),
         ObjectKind::Curve3 => return numbered("romkurve", taken),
-        // --- locus ---
         ObjectKind::Locus => return numbered("sted", taken),
-        // --- dynamics ---
         ObjectKind::Arc => (LOWER, 'c'),
         ObjectKind::Sector => return numbered("sektor", taken),
     };
@@ -68,7 +63,6 @@ fn numbered(prefix: &str, taken: impl Fn(&str) -> bool) -> String {
     (1..).map(|n| format!("{prefix}{n}")).find(|s| !taken(s)).expect("uendelig mange navn")
 }
 
-// --- kommandonavn ---
 /// Hvorfor [`is_valid_name`] avviste navnet.
 pub(crate) fn name_error(name: &str) -> GeoError {
     let owned = name.to_owned();
@@ -78,7 +72,6 @@ pub(crate) fn name_error(name: &str) -> GeoError {
         GeoError::InvalidName(owned)
     }
 }
-// --- /kommandonavn ---
 
 /// Kan brukeren gi et objekt dette navnet?
 pub(crate) fn is_valid_name(name: &str) -> bool {
@@ -134,7 +127,6 @@ mod tests {
             ObjectKind::Curve,
             ObjectKind::List,
             ObjectKind::Text,
-            // --- 3d ---
             ObjectKind::Point3,
             ObjectKind::Vector3,
             ObjectKind::Line3,
@@ -146,13 +138,9 @@ mod tests {
             ObjectKind::Solid,
             ObjectKind::Surface,
             ObjectKind::Curve3,
-            // --- conic ---
             ObjectKind::Conic,
-            // --- matrix ---
             ObjectKind::Matrix,
-            // --- locus ---
             ObjectKind::Locus,
-            // --- dynamics ---
             ObjectKind::Arc,
             ObjectKind::Sector,
         ] {

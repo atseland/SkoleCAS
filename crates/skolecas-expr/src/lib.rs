@@ -108,7 +108,6 @@ mod tests {
         assert_eq!(to_latex(&parse("fakultet(n)").unwrap()), "n!");
     }
 
-    // --- kommandonavn ---
     #[test]
     fn registered_commands_are_read_in_any_case() {
         let mut ctx = ParseContext::new();

@@ -8,18 +8,14 @@ use skolecas_expr::{Expr, UnaryOp, to_text};
 
 use crate::command::{self, Kind as GraphKind};
 use crate::compute;
-// --- probability ---
-// --- /probability ---
 use crate::construction::{image_source, literal_value};
 use crate::expression;
 use crate::graph;
+use crate::lists;
 use crate::naming::{auto_name, is_valid_name, typed_number_name};
 use crate::search::{DEFAULT_RANGE, WHOLE_LINE};
 use crate::style::PALETTE;
 use crate::symbolic::{self, StateLookup};
-// --- lists ---
-use crate::lists;
-// --- /lists ---
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, SliderSpec};
 
 /// Flest punkter ett forslag lager.
@@ -38,7 +34,6 @@ pub enum Suggestion {
     Intersections,
 }
 
-// --- kommandonavn ---
 /// Hva en definisjon på øverste nivå er.
 enum Intent {
     /// `Farge`, `Vis`, `Skjul` og `SettVerdi`.
@@ -100,7 +95,6 @@ fn several_solutions(expr: &Expr, count: usize) -> GeoError {
         _ => msg!("geo.severalSolutions", count = count),
     })
 }
-// --- /kommandonavn ---
 
 /// En inntasting delt i navn og definisjon.
 struct Parsed {
@@ -134,7 +128,6 @@ impl Construction {
         let structural = crate::space::is_space_value(&self.state, &value)
             || expression::is_region(&value)
             || expression::curve_parts(&value).is_some()
-            // --- ode ---
             || crate::ode::is_call(&value)
             || expression::text_parts(&value).is_some()
             || matches!(value, Expr::List(_) | Expr::Text(_) | Expr::Tuple(_));
@@ -215,7 +208,6 @@ impl Construction {
             expression::called_names(expr, &mut called);
             expression::free_names(expr)
         };
-        // --- lists ---
         let mut reserved = BTreeSet::new();
         lists::never_sliders(expr, &mut reserved);
         if own.is_some_and(|n| names.contains(n) || called.contains(n)) {
@@ -249,7 +241,6 @@ impl Construction {
             let object = state.get_mut(id)?;
             if new
                 && (object.kind.is_sampled()
-                    // --- 3d ---
                     || matches!(object.kind, ObjectKind::Surface | ObjectKind::Curve3)
                     // --- conic --- innskrevne likninger får farge etter tur, konstruerte ikke.
                     || (object.kind == ObjectKind::Conic
@@ -325,7 +316,6 @@ impl Construction {
             if let Some(created) = c.input_command(&expr)? {
                 return Ok(created);
             }
-            // --- named ---
             let chosen = matches!(&expr, Expr::Assign { params: None, .. });
             let Parsed { name, expr } = c.shape(expr, None)?;
             if let Some(id) = name.as_deref().and_then(|n| c.find(n)) {
@@ -383,7 +373,6 @@ impl Construction {
         Ok(sliders)
     }
 
-    // --- kommandonavn ---
     /// Hva uttrykket er som definisjon. Inntasting og redigering leser det likt.
     fn classify(&self, expr: &Expr) -> Result<Intent, GeoError> {
         let value = match expr {
@@ -397,7 +386,6 @@ impl Construction {
         // `Normal(μ, σ, x)` er en fordeling, `Vektor(P)` en stedsvektor og `Median` av annet enn
         // tre punkter statistikk; romkommandoer er vanlige uttrykk.
         if !command::takes(&self.state, call, args) {
-            // --- 3d ---
             return Ok(match crate::space::split(&self.state, expr) {
                 Some(parts) => Intent::Split(parts),
                 None => Intent::Value,
@@ -499,7 +487,6 @@ impl Construction {
                 self.input_definitions(name, found)?
             }
             Intent::Commands(definitions) => self.input_definitions(name, definitions)?,
-            // --- 3d ---
             Intent::Split(parts) => {
                 let mut created = Vec::new();
                 for part in parts {
@@ -510,7 +497,6 @@ impl Construction {
         };
         Ok(Some(created))
     }
-    // --- /kommandonavn ---
 
     fn graph_command(
         &mut self,
@@ -540,7 +526,6 @@ impl Construction {
     fn nothing_in_range(&self, kind: GraphKind, ids: &[ObjectId]) -> Option<GeoError> {
         let definition = graph::definition(&self.state, kind, ids, 0, WHOLE_LINE)?;
         graph::limited_search(&self.state, &definition)?;
-        // --- ufullstendige søk ---
         let (from, to) = WHOLE_LINE;
         let (_, incomplete) =
             graph::watching(|| graph::definitions(&self.state, kind, ids, from, to));
@@ -625,7 +610,6 @@ impl Construction {
             if let Some(new) = given.as_deref().filter(|n| *n != old) {
                 c.rename(id, new)?;
             }
-            // --- named ---
             if matches!(&expr, Expr::Assign { params: None, .. }) {
                 c.mark_named(id)?;
             }
@@ -654,7 +638,6 @@ impl Construction {
                     several => Err(several_solutions(&expr, several.len())),
                 };
             }
-            // --- /kommandonavn ---
             let parsed = c.shape(expr, Some(&name))?;
             c.replace(id, parsed.expr)?;
             c.require_result(id)

@@ -57,7 +57,6 @@ pub enum DrawItem {
     Polygon { points: Vec<[f64; 2]>, style: Style, object: Option<u64> },
     /// `radius` er i verdensenheter.
     Circle { center: [f64; 2], radius: f64, style: Style, object: Option<u64> },
-    // --- settings/export/exam ---
     /// Punkt med et annet merke enn en fylt sirkel.
     Marker {
         pos: [f64; 2],
@@ -94,7 +93,6 @@ pub enum DrawItem {
     },
     /// Valgt bakgrunnsfarge; fyller hele visningen.
     Background { color: String },
-    // --- dynamics ---
     /// Sporet etter et punkt: prikker med samme farge.
     Dots { points: Vec<[f64; 2]>, style: Style, object: u64 },
     /// Sporet etter andre former; tegnes svakt.
@@ -126,7 +124,6 @@ pub enum ObjectKind {
     Vector,
     Curve,
     Inequality,
-    // --- 3d ---
     Point3,
     Vector3,
     Line3,
@@ -138,13 +135,9 @@ pub enum ObjectKind {
     Solid,
     Surface,
     Curve3,
-    // --- conic ---
     Conic,
-    // --- matrix ---
     Matrix,
-    // --- locus ---
     Locus,
-    // --- dynamics ---
     Arc,
     Sector,
 }
@@ -267,35 +260,27 @@ pub struct ObjectDto {
     pub extremum: Option<Extremum>,
     pub slider: Option<SliderDto>,
     pub error: Option<ErrorDto>,
-    // --- ytelse ---
     /// Verdien venter på at en dra- eller gliderbevegelse skal slippes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pending: bool,
-    // --- /ytelse ---
-    // --- conic ---
     /// Undertype og likningsform for kjeglesnitt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conic: Option<crate::ConicDto>,
-    // --- vector form ---
     /// For objekter som kan være punkt eller vektor: `true` når det er vektoren.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vector_form: Option<bool>,
-    // --- lists ---
     /// For ja/nei-svar (`ErParallell`): svaret.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub boolean: Option<bool>,
-    // --- dynamics ---
     /// Objektet etterlater et spor.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trace: bool,
-    // --- grafsøk ---
     /// Punktet er funnet ved et numerisk søk i dette intervallet; det kan finnes flere utenfor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searched: Option<(f64, f64)>,
     /// Det numeriske søket bak punktet kunne ikke se alle løsningene, så det kan mangle noen.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub incomplete: bool,
-    // --- flyt ---
     /// En funksjon det ikke ble funnet noen verdier for, så den har ingen graf.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_values: bool,
@@ -374,7 +359,6 @@ pub struct CasRowDto {
     pub error: Option<ErrorDto>,
     /// Raden vises som et objekt i grafikken.
     pub shown: bool,
-    // --- flyt ---
     /// Navnet raden definerer for senere rader.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defines: Option<String>,
@@ -405,7 +389,6 @@ pub struct SuggestionDto {
     pub available: bool,
 }
 
-// --- grafsøk ---
 /// Utfallet av et forslag på en graf.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -420,7 +403,6 @@ pub struct SuggestionResult {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub incomplete: bool,
 }
-// --- /grafsøk ---
 
 /// Et klikk i en visning med et verktøy valgt.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -462,7 +444,6 @@ pub struct ToolResult {
     pub status: ToolStatus,
     /// Eksisterende objekter som er valgt så langt.
     pub selected: Vec<u64>,
-    // --- layout-ux ---
     /// Antall valg så langt, også punkter som først lages når verktøyet fullføres.
     pub picks: usize,
     pub created: Vec<u64>,
@@ -496,14 +477,11 @@ pub struct DocumentState {
     pub dirty: bool,
     pub can_undo: bool,
     pub can_redo: bool,
-    // --- flyt ---
     /// Skiller dokumentet fra det forrige; nytt etter «Ny», «Åpne» og gjenoppretting.
     pub generation: u64,
     /// Nummeret på innholdet slik det er nå.
     pub revision: u64,
 }
-
-// --- calc ---
 
 /// Svaret fra kalkulatoren: eksakt form og desimaltall.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

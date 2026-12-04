@@ -200,12 +200,10 @@ impl Entry {
     }
 }
 
-// --- custom tools ---
 /// Er navnet (skrevet med små bokstaver) en innebygd kommando, funksjon eller konstant?
 pub(crate) fn is_registered(folded: &str) -> bool {
     registry::ENTRIES.iter().any(|e| e.all_names().any(|n| n.to_lowercase() == folded))
 }
-// --- /custom tools ---
 
 /// Oppføringene som har dette navnet. Eksakt skrivemåte går foran; ellers ses det bort fra
 /// store og små bokstaver.

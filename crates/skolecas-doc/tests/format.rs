@@ -117,7 +117,6 @@ fn full_document() -> Document {
             output: Some(CasOutput { text: "x = 1.41".into(), latex: Some(r"x = 1.41".into()) }),
         }],
         spreadsheet: BTreeMap::from([("A1".into(), "2".into()), ("B7".into(), "=A1^2".into())]),
-        // --- sheet ---
         spreadsheet_layout: Some(json!({"widths": {"A": 120}})),
         views: Views {
             graphics: graphics_view(3.0, GridType::Polar),
@@ -146,15 +145,9 @@ fn full_document() -> Document {
             chosen: true,
         },
         exam_mode: ExamMode { enabled: true, profile: Some("vgs".into()), started: Some(5) },
-        // --- probability ---
         probability: Some(serde_json::json!({ "distribution": "normal" })),
-        // --- /probability ---
-        // --- dynamics ---
         dynamics: Some(serde_json::json!({ "perspectives": [] })),
-        // --- /dynamics ---
-        // --- custom tools ---
         custom_tools: Some(serde_json::json!([{ "name": "Passer" }])),
-        // --- /custom tools ---
         unknown: BTreeMap::from([("senere".into(), json!([1, 2]))]),
     }
 }

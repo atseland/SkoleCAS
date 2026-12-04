@@ -6,12 +6,10 @@
 //! annet. Her avgjøres hvilke uttrykk som hører til rommet, hvilken type de har og hva de blir.
 //! Regningen gjøres av `skolecas-space`.
 
-// --- nested ---
-mod forms;
-mod nested;
-// --- /nested ---
 mod command;
+mod forms;
 mod measure;
+mod nested;
 mod scene;
 mod tools;
 mod value;
@@ -29,7 +27,6 @@ use crate::expression::{self, Checked, GeoEnv};
 use crate::polynomial;
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
 
-// --- nested ---
 pub(crate) use measure::{accepts, apply, involves_space};
 pub(crate) use nested::{check as check_nested, value as nested_value};
 pub use tools::{SpaceClick, SpaceTool, SpaceToolSession};
