@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { GL, start } from "./harness.mjs";
+import { coordinates, GL, start, VIEWPORT } from "./harness.mjs";
 
 let t;
 
@@ -17,7 +17,6 @@ describe("Kjeglesnitt og 3D", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
 
   /** Polylinjene motoren tegner for objektet. */
   const lines = async (name) => {
@@ -39,31 +38,10 @@ describe("Kjeglesnitt og 3D", () => {
     }
     return best;
   };
-  const coordinates = (object) =>
-    object.decimalValue
-      ? object.decimalValue.text.replace(/^\(|\)$/g, "").split(", ").map(Number)
-      : object.text.replace(/^.*= \(|\)$/g, "").split(", ").map(Number);
-  const typeAll = async (...texts) => {
-    for (const text of texts) await t.type(text);
-  };
   const only = async (kind) => {
     const found = (await t.objects()).filter((o) => o.kind === kind);
     assert.equal(found.length, 1, kind);
     return found[0];
-  };
-  const menu = async (item) => {
-    await t.idle();
-    await t.page.getByRole("button", { name: "Arkiv" }).click();
-    await t.page.getByRole("menuitem", { name: item, exact: true }).click();
-    await t.idle();
-  };
-  const written = async (name, action) => {
-    await t.rpc("test_set_dialog_path", { name });
-    await action();
-    const path = join(t.work, name);
-    // Filen leses først når kommandoen er ferdig, så den ikke leses halvskrevet.
-    await t.until(() => existsSync(path), `filen ${name}`);
-    return readFileSync(path);
   };
 
   it("tegner en ellipse fra likningen som en lukket kurve", async () => {
@@ -105,7 +83,7 @@ describe("Kjeglesnitt og 3D", () => {
   });
 
   it("holder ellipsen gjennom punktet mens et brennpunkt dras", async () => {
-    await typeAll("F = (-2, 0)", "G = (2, 0)", "P = (0, 2)", "k = Ellipse(F, G, P)");
+    await t.typeAll("F = (-2, 0)", "G = (2, 0)", "P = (0, 2)", "k = Ellipse(F, G, P)");
     assert.equal((await t.named("k")).conic.subtype, "ellipse");
     assert.ok(distance(await lines("k"), [0, 2]) < 0.01);
     const before = (await t.named("k")).decimalValue.text;
@@ -120,7 +98,7 @@ describe("Kjeglesnitt og 3D", () => {
   });
 
   it("finner to skjæringspunkter mellom en linje og en ellipse", async () => {
-    await typeAll("x^2/9 + y^2/4 = 1", "A = (-4, 1)", "B = (4, 1)", "g = Linje(A, B)");
+    await t.typeAll("x^2/9 + y^2/4 = 1", "A = (-4, 1)", "B = (4, 1)", "g = Linje(A, B)");
     const ellipse = await only("conic");
     await t.type(`Skjæring(g, ${ellipse.name})`);
     const points = (await t.objects()).filter((o) => o.kind === "point").slice(2);
@@ -133,7 +111,7 @@ describe("Kjeglesnitt og 3D", () => {
 
   it("lager kjeglesnittet gjennom fem punkter, også med verktøyet", async () => {
     const through = [[3, 0], [-3, 0], [0, 2], [0, -2], [2, 1.5]];
-    await typeAll(...through.map(([x, y], i) => `${"ABCDP"[i]} = (${x}, ${y})`));
+    await t.typeAll(...through.map(([x, y], i) => `${"ABCDP"[i]} = (${x}, ${y})`));
     await t.type("k = Kjeglesnitt(A, B, C, D, P)");
     const drawn = await lines("k");
     for (const p of through) assert.ok(distance(drawn, p) < 0.01, `gjennom (${p})`);
@@ -186,7 +164,7 @@ describe("Kjeglesnitt og 3D", () => {
     const saved = (await t.rpc("view_state")).camera;
     assert.ok(Math.abs(saved.azimuth - turned[0]) < 1e-3 && Math.abs(saved.half - turned[2]) < 1e-3);
 
-    await menu("Ny");
+    await t.menu("Ny");
     await openSpace();
     await t.until(async () => String(await camera()) === String(home), "utgangskameraet");
 
@@ -197,7 +175,7 @@ describe("Kjeglesnitt og 3D", () => {
 
   it("regner ut nøstede kommandoer og vektorer i rommet", async () => {
     await openSpace();
-    await typeAll("A = (0, 0, 1)", "B = (1, 0, 1)", "C = (0, 1, 1)", "D = (2, 3, 0)", "E = (2, 3, 4)");
+    await t.typeAll("A = (0, 0, 1)", "B = (1, 0, 1)", "C = (0, 1, 1)", "D = (2, 3, 0)", "E = (2, 3, 4)");
     await t.type("S = Skjæring(Plan(A, B, C), Linje(D, E))");
     assert.equal((await t.named("S")).kind, "point3");
     assert.equal((await t.named("S")).decimalValue.text, "(2, 3, 1)");
@@ -246,23 +224,23 @@ describe("Kjeglesnitt og 3D", () => {
   it("eksporterer og skriver ut 3D-visningen", async () => {
     await openSpace();
     await t.type("k = Kule((0, 0, 0), 3)");
-    await menu("Eksporter …");
+    await t.menu("Eksporter …");
     const box = t.page.getByRole("dialog", { name: "Eksporter" });
     const choice = box.getByRole("combobox", { name: "Visning", exact: true });
     // Bare 3D er fremme, så det er foreslått.
     assert.equal(await choice.locator("option:checked").innerText(), "3D-grafikk");
     assert.equal(await box.getByRole("button", { name: "Lagre SVG …" }).count(), 0);
     const save = () => box.getByRole("button", { name: "Lagre PNG …" }).click();
-    const solid = await inspect(await written("rom.png", save));
+    const solid = await inspect(await t.written("rom.png", save));
     assert.equal(solid.corner, 255);
     assert.ok(solid.inked > 0.05, `${solid.inked}`);
     await box.getByRole("checkbox", { name: "Gjennomsiktig bakgrunn" }).check();
-    const clear = await inspect(await written("klar.png", save));
+    const clear = await inspect(await t.written("klar.png", save));
     assert.equal(clear.corner, 0);
     assert.ok(clear.inked > 0.05, `${clear.inked}`);
     await box.getByRole("button", { name: "Lukk" }).click();
 
-    await menu("Skriv ut …");
+    await t.menu("Skriv ut …");
     const print = t.page.getByRole("dialog", { name: "Utskrift" });
     await print.getByRole("img", { name: "3D-grafikk" }).waitFor();
     assert.equal(await print.getByRole("img", { name: "Grafikk", exact: true }).count(), 0);

@@ -96,7 +96,7 @@
   position: absolute;
   top: 0;
   right: -4px;
-  z-index: 1;
+  z-index: var(--z-local);
   width: 8px;
   height: 100%;
   cursor: col-resize;
@@ -203,7 +203,7 @@
 }
 
 .sheet-editor.editing {
-  z-index: 2;
+  z-index: var(--z-local-top);
   border: 2px solid var(--focus);
   outline: none;
   background: var(--surface);

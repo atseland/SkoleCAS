@@ -1,6 +1,6 @@
 /* Layout og navigasjon (fiksbølge R3a). Importeres sist i App.tsx. */
 
-/* --- topplinjen --- App-knappene krympes aldri; navnet på dokumentet viker først. */
+/* App-knappene krympes aldri; navnet på dokumentet viker først. */
 .apps {
   flex: 1 1 auto;
 }
@@ -40,12 +40,12 @@
   }
 }
 
-/* --- veiledningen for valgt verktøy --- Klikk går gjennom til figuren, unntatt på «Avbryt». */
+/* Klikk går gjennom til figuren, unntatt på «Avbryt». */
 .tool-guide {
   position: absolute;
   top: 10px;
   right: 10px;
-  z-index: 2;
+  z-index: var(--z-local-top);
   max-width: min(340px, calc(100% - 100px));
   padding: 6px 10px;
   border: 1px solid var(--accent);
@@ -92,7 +92,7 @@
   pointer-events: auto;
 }
 
-/* --- skjermtastaturet --- Lavere i små vinduer, så arbeidsflaten ikke forsvinner. */
+/* Lavere i små vinduer, så arbeidsflaten ikke forsvinner. */
 @media (max-height: 760px) {
   .keyboard {
     padding-block: 2px 4px;
@@ -115,7 +115,7 @@
   }
 }
 
-/* --- meldingene --- Over arbeidsflaten, så de verken flytter den eller dekker topplinjen,
+/* Over arbeidsflaten, så de verken flytter den eller dekker topplinjen,
    eksamensbanneret eller perspektivvalgene. Bare selve meldingene tar klikk. */
 .body {
   position: relative;
@@ -125,7 +125,7 @@
   position: absolute;
   top: 8px;
   left: 50%;
-  z-index: 20;
+  z-index: var(--z-overlay);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -162,7 +162,7 @@
   background: var(--danger-soft);
 }
 
-/* --- menyer --- Grupper, hurtigtaster og en ekstra linje under filnavn. */
+/* Grupper, hurtigtaster og en ekstra linje under filnavn. */
 .menu {
   max-width: min(420px, calc(100vw - 8px));
   max-height: calc(100vh - 8px);
@@ -221,7 +221,6 @@
   white-space: nowrap;
 }
 
-/* --- dialoger --- */
 .dialog-subtitle {
   margin: -6px 0 12px;
   max-width: 100%;
@@ -238,7 +237,7 @@
   color: var(--ink);
 }
 
-/* --- lange rader --- En skygge i kanten viser at det er mer å rulle til. */
+/* En skygge i kanten viser at det er mer å rulle til. */
 .definition {
   border-radius: 0;
 }
@@ -264,7 +263,6 @@
   --behind: var(--accent-soft);
 }
 
-/* --- forslagene --- */
 .row {
   flex-wrap: wrap;
 }
@@ -279,7 +277,6 @@
   padding: 2px 8px;
 }
 
-/* --- tom tilstand --- */
 .empty-state {
   display: flex;
   flex-direction: column;

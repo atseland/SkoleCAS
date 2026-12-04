@@ -1,4 +1,3 @@
-// --- custom tools ---
 import { toolHint } from "../customTools";
 import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { patterned, type A11yObject } from "../a11y";
@@ -19,17 +18,14 @@ import {
 } from "../render";
 import { openProperties } from "../selection";
 import {
-  documentState,
   change,
   fail,
-  latest,
+  dragSender,
   newGesture,
   objects,
   pauseAll,
-  redo,
   release,
   revision,
-  undo,
 } from "../state";
 import { colors } from "../theme";
 import { click, picked, pickObject } from "../tools";
@@ -38,8 +34,11 @@ import A11yNavigator from "./A11yNavigator";
 import GraphicsTexts from "./GraphicsTexts";
 import ToolGuide from "./ToolGuide";
 import Icon from "./Icon";
-// --- dynamics ---
 import TraceControls from "./TraceControls";
+import { coalescing } from "../queue";
+import { fitCanvas } from "../canvas";
+import { listenZoom } from "../canvasGestures";
+import HistoryCorner from "./HistoryCorner";
 
 const MIN_SCALE = 1e-9;
 const MAX_SCALE = 1e9;
@@ -85,7 +84,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
   const [selected, setSelected] = createSignal<number | null>(null);
-  // --- a11y --- Oppsummeringen av visningen, laget i Rust.
+  // Oppsummeringen av visningen, laget i Rust.
   const [summary, setSummary] = createSignal("");
   let enterList: (() => void) | undefined;
   const [preview, setPreview] = createSignal<DrawList>(NOTHING);
@@ -94,41 +93,33 @@ export default function GraphicsView(props: { view: ViewId }) {
   let requested = 0;
   let shown = 0;
 
-  const move = latest((id: number, x: number, y: number, units: number, gesture: number) =>
+  const move = dragSender((id: number, x: number, y: number, units: number, gesture: number) =>
     api.movePoint(id, x, y, units, gesture),
   );
-  const moveObject = latest((id: number, dx: number, dy: number, gesture: number) =>
+  const moveObject = dragSender((id: number, dx: number, dy: number, gesture: number) =>
     api.dragObject(id, dx, dy, gesture),
   );
 
   const viewport = viewportOf;
-  const moveWidget = latest((id: number, x: number, y: number, gesture: number) =>
+  const moveWidget = dragSender((id: number, x: number, y: number, gesture: number) =>
     prefsApi.moveSlider(id, x, y, gesture),
   );
-  const slide = latest((id: number, value: number, gesture: number) =>
+  const slide = dragSender((id: number, value: number, gesture: number) =>
     api.setSlider(id, value, gesture),
   );
 
   // Gummistrikken: bare det nyeste pekerstedet spørres om.
-  let wanted: Vec2 | undefined;
-  let asking = false;
-  async function rubberBand(at: Vec2 | undefined) {
-    wanted = at;
-    if (asking) return;
-    asking = true;
-    while (wanted) {
-      const [x, y] = wanted;
-      const active = tool();
-      wanted = undefined;
-      try {
-        const next = await api.toolPreview(active, viewport(camera(), size()), x, y);
-        if (active === tool() && cursor()) setPreview(next);
-      } catch (reason) {
-        fail(reason);
-      }
+  const sketchAt = coalescing(async ([x, y]: Vec2) => {
+    const active = tool();
+    try {
+      const next = await api.toolPreview(active, viewport(camera(), size()), x, y);
+      if (active === tool() && cursor()) setPreview(next);
+    } catch (reason) {
+      fail(reason);
     }
-    asking = false;
-  }
+  });
+  /** Uten et sted spørres det ikke mer. */
+  const rubberBand = (at: Vec2 | undefined) => (at ? void sketchAt(at) : sketchAt.drop());
   // Skissen gjelder ikke lenger når verktøyet eller innholdet endres.
   createEffect(() => {
     tool();
@@ -165,18 +156,11 @@ export default function GraphicsView(props: { view: ViewId }) {
     const highlight = new Set(picked());
     for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
     colors();
-    const ratio = window.devicePixelRatio || 1;
-    const width = Math.round(s.width * ratio);
-    const height = Math.round(s.height * ratio);
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
-    const ctx = canvas.getContext("2d");
+    const { ctx, ratio } = fitCanvas(canvas, s.width, s.height, true);
     if (!ctx) return;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     render(ctx, [patterned(current), sketch], cam, s, ratio, highlight);
   });
 
-  // --- a11y ---
   const visible = () => (size().width >= 1 ? viewport(camera(), size()) : undefined);
 
   /** Et klikk i punktet `(x, y)` skrevet inn med tastaturet. */
@@ -202,7 +186,6 @@ export default function GraphicsView(props: { view: ViewId }) {
         : api.dragObject(object.id, dx, dy, newGesture()),
     );
   }
-  // --- /a11y ---
 
   const position = (event: { clientX: number; clientY: number }): Vec2 => {
     const box = canvas.getBoundingClientRect();
@@ -307,14 +290,6 @@ export default function GraphicsView(props: { view: ViewId }) {
     setCamera({ ...cam, cx: cam.cx - dx / cam.scale, cy: cam.cy + dy / (cam.scale * (cam.ratio ?? 1)) });
   }
 
-  function wheel(event: WheelEvent) {
-    event.preventDefault();
-    const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
-    // Klyp på styreflaten kommer som hjul med ctrl i noen nettlesere, med små utslag.
-    const speed = event.ctrlKey ? 0.01 : 0.0015;
-    zoom(Math.exp(-event.deltaY * lines * speed), position(event));
-  }
-
   function pointerDown(event: PointerEvent) {
     if (event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
@@ -364,7 +339,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     const world = toWorld(camera(), size(), at);
     setCursor(world);
     const previous = pointers.get(event.pointerId);
-    if (tool() !== "move") void rubberBand(world);
+    if (tool() !== "move") rubberBand(world);
     if (!previous) {
       setHover(pointAt(at));
       return;
@@ -409,7 +384,6 @@ export default function GraphicsView(props: { view: ViewId }) {
     drag = undefined;
   }
 
-  // --- ytelse ---
   /** Bevegelsen som pågår, er sluppet. */
   function letGo() {
     if (drag?.type === "point") void release(move, drag.gesture);
@@ -417,11 +391,10 @@ export default function GraphicsView(props: { view: ViewId }) {
     else if (drag?.type === "value") void release(slide, drag.gesture);
     else if (drag?.type === "widget") void release(moveWidget, drag.gesture);
   }
-  // --- /ytelse ---
 
   function keys(event: KeyboardEvent) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    // --- a11y --- Menytasten viser egenskapene til det valgte objektet, som høyreklikk.
+    // Menytasten viser egenskapene til det valgte objektet, som høyreklikk.
     if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
       const chosen = selected();
       if (chosen !== null) openProperties(chosen);
@@ -438,7 +411,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     if (arrow && event.shiftKey) {
       const point = points().find((p) => p.object === selected() && p.draggable);
       if (point) {
-        // --- flyt --- Rust flytter fra der punktet er; tegningen her kan henge etter.
+        // Rust flytter fra der punktet er; tegningen her kan henge etter.
         const units = 1 / camera().scale;
         const step = 10 * units;
         void change(flowApi.nudgePoint(point.object!, [arrow[0] * step, -arrow[1] * step, 0], units));
@@ -452,7 +425,7 @@ export default function GraphicsView(props: { view: ViewId }) {
       const ids = points().map((p) => p.object);
       if (ids.length) setSelected(ids[(ids.indexOf(selected()) + 1) % ids.length]);
     } else if (event.key === "Enter") {
-      // --- a11y --- Enter går til objektlisten, eller gir verktøyet det valgte objektet.
+      // Enter går til objektlisten, eller gir verktøyet det valgte objektet.
       const chosen = selected();
       const vp = visible();
       if (tool() !== "move" && chosen !== null && vp) pickObject(chosen, vp);
@@ -479,23 +452,10 @@ export default function GraphicsView(props: { view: ViewId }) {
       if (width >= 1 && height >= 1) sizes[props.view][1]({ width, height });
     });
     observer.observe(canvas.parentElement!);
-    // WebKit melder klyp på styreflaten som egne hendelser.
-    let pinch = 1;
-    const gesture = (event: Event) => {
-      event.preventDefault();
-      const e = event as Event & { scale: number; clientX: number; clientY: number };
-      if (event.type === "gesturechange") zoom(e.scale / pinch, position(e));
-      pinch = event.type === "gesturestart" ? 1 : e.scale;
-    };
-    // Må være aktiv (ikke passiv) for at preventDefault skal virke.
-    canvas.addEventListener("wheel", wheel, { passive: false });
-    canvas.addEventListener("gesturestart", gesture);
-    canvas.addEventListener("gesturechange", gesture);
+    const unzoom = listenZoom(canvas, (factor, at) => zoom(factor, position(at)));
     onCleanup(() => {
       observer.disconnect();
-      canvas.removeEventListener("wheel", wheel);
-      canvas.removeEventListener("gesturestart", gesture);
-      canvas.removeEventListener("gesturechange", gesture);
+      unzoom();
     });
   });
 
@@ -518,7 +478,7 @@ export default function GraphicsView(props: { view: ViewId }) {
         onPointerLeave={() => {
           setCursor(undefined);
           setHover(undefined);
-          wanted = undefined;
+          rubberBand(undefined);
           setPreview(NOTHING);
         }}
         onKeyDown={keys}
@@ -543,28 +503,7 @@ export default function GraphicsView(props: { view: ViewId }) {
         onSummary={setSummary}
         register={(enter) => (enterList = enter)}
       />
-      <div class="corner top-left">
-        <button
-          type="button"
-          class="icon-button"
-          aria-label={t("graphics.undo")}
-          title={t("graphics.undo")}
-          disabled={!documentState().canUndo}
-          onClick={undo}
-        >
-          <Icon name="undo" />
-        </button>
-        <button
-          type="button"
-          class="icon-button"
-          aria-label={t("graphics.redo")}
-          title={t("graphics.redo")}
-          disabled={!documentState().canRedo}
-          onClick={redo}
-        >
-          <Icon name="redo" />
-        </button>
-      </div>
+      <HistoryCorner />
       <div class="corner bottom-right">
         <button
           type="button"
@@ -594,9 +533,7 @@ export default function GraphicsView(props: { view: ViewId }) {
           <Icon name="minus" />
         </button>
       </div>
-      {/* --- dynamics --- */}
       <TraceControls shown={list().items.some((i) => i.type === "dots" || i.type === "ghost")} />
-      {/* --- layout-ux --- */}
       <ToolGuide hint={tool() === "move" ? undefined : toolHint(tool())} />
       <Show when={coordinates()}>
         <p class="coordinates" aria-label={t("graphics.coordinates")}>

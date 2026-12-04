@@ -6,13 +6,8 @@ import { change, documentState, pauseAll } from "./state";
 import "./styles/flow.css";
 import { inform } from "./toast";
 import { call } from "./transport";
-
-export interface DeleteReport {
-  name: string;
-  /** Objektene som forsvant fordi de bygde på det slettede. */
-  dependents: string[];
-  revision: number;
-}
+import type { DeleteReport } from "./generated/dto";
+export type { DeleteReport };
 
 export const flowApi = {
   /** Ta et øyeblikksbilde av området; gir teksten til utklippstavlen. */

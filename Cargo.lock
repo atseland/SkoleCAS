@@ -2916,6 +2916,7 @@ dependencies = [
  "skolecas-geo",
  "skolecas-num",
  "skolecas-space",
+ "syn 2.0.119",
  "tiny-skia",
  "ttf-parser",
  "zip",

@@ -1,6 +1,6 @@
 //! DTO-er og fasaden [`Session`] som frontend-kommandoene kaller.
 //!
-//! JSON-formen speiles i `ui/src/api.ts`; endres den ene, må den andre endres.
+//! TypeScript-typene for JSON-formen skrives til `ui/src/generated/` (se [`contract`]).
 //! Alle objekter ligger i [`skolecas_geo::Construction`]; CAS-radene regnes av den symbolske
 //! motoren (`skolecas-cas`).
 
@@ -68,6 +68,7 @@ mod grid;
 // --- skall ---
 mod guard;
 // --- /skall ---
+pub mod contract;
 mod host;
 // --- conic ---
 mod conic;
@@ -90,6 +91,7 @@ mod perf;
 pub mod rpc;
 mod session;
 // --- 3d ---
+mod snapshot;
 mod space;
 // --- sheet ---
 mod sheet;
@@ -108,6 +110,7 @@ pub use dto::{
 };
 pub use host::Host;
 pub use session::Session;
+pub use snapshot::{Known, Snapshot};
 // --- conic ---
 pub use conic::ConicDto;
 // --- calc ---

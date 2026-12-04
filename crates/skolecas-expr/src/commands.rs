@@ -241,6 +241,46 @@ pub enum Distribution {
 }
 
 impl Distribution {
+    /// Alle fordelingene, i den rekkefølgen de vises.
+    pub const ALL: [Distribution; 8] = [
+        Distribution::Binomial,
+        Distribution::Hypergeometric,
+        Distribution::Poisson,
+        Distribution::Normal,
+        Distribution::Uniform,
+        Distribution::Exponential,
+        Distribution::StudentT,
+        Distribution::ChiSquared,
+    ];
+
+    /// Navnet fordelingen har i lagrede dokumenter og mot grensesnittet.
+    pub const fn id(self) -> &'static str {
+        match self {
+            Distribution::Binomial => "binomial",
+            Distribution::Hypergeometric => "hypergeometric",
+            Distribution::Poisson => "poisson",
+            Distribution::Normal => "normal",
+            Distribution::Uniform => "uniform",
+            Distribution::Exponential => "exponential",
+            Distribution::StudentT => "studentT",
+            Distribution::ChiSquared => "chiSquared",
+        }
+    }
+
+    /// Kommandoen som regner med fordelingen, slik den skrives først i registeret.
+    pub fn command(self) -> &'static str {
+        let forward = Op::Distribution { family: self, inverse: false };
+        COMMANDS.iter().find(|c| c.op == forward).map_or("", Command::name)
+    }
+
+    /// Har fordelingen bare heltallsverdier?
+    pub const fn discrete(self) -> bool {
+        matches!(
+            self,
+            Distribution::Binomial | Distribution::Hypergeometric | Distribution::Poisson
+        )
+    }
+
     /// Antall parametre i fordelingen.
     pub const fn parameters(self) -> u8 {
         match self {

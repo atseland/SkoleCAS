@@ -15,35 +15,17 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const VIEWPORT = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
-  const drawList = async () =>
-    (await t.rpc("draw_list", { view: "graphics", viewport: VIEWPORT })).items;
-  const drawn = async (name, type) => {
-    const { id } = await t.named(name);
-    return (await drawList()).filter((i) => i.object === id && (!type || i.type === type));
-  };
   const value = async (name) => (await t.named(name)).decimalValue?.text;
 
-  const menu = async (item) => {
-    await t.idle();
-    await t.page.getByRole("button", { name: "Arkiv" }).click();
-    await t.page.getByRole("menuitem", { name: item, exact: true }).click();
-    await t.idle();
-  };
-  const dialog = (name) => t.page.getByRole("dialog", { name });
-  const closed = async (box) => {
-    await box.waitFor({ state: "detached" });
-    await t.idle();
-  };
 
   /** Endre innstillinger gjennom dialogen. */
   async function settings(tab, change) {
-    await menu("Innstillinger …");
-    const box = dialog("Innstillinger");
+    await t.menu("Innstillinger …");
+    const box = t.dialog("Innstillinger");
     await box.getByRole("tab", { name: tab }).click();
     await change(box);
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
-    await closed(box);
+    await t.closed(box);
   }
   const choose = (box, label, option) =>
     box.getByRole("combobox", { name: label, exact: true }).selectOption({ label: option });
@@ -60,14 +42,6 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     return box;
   }
 
-  const written = async (name, action) => {
-    await t.rpc("test_set_dialog_path", { name });
-    await action();
-    const path = join(t.work, name);
-    // Filen leses først når kommandoen er ferdig, så den ikke leses halvskrevet.
-    await t.until(() => existsSync(path), `filen ${name}`);
-    return readFileSync(path);
-  };
 
   it("avrunder verdiene som vises", async () => {
     await t.type("a = 2/3");
@@ -101,14 +75,14 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
   });
 
   it("husker språk og skriftstørrelse i appen", async () => {
-    await menu("Innstillinger …");
-    const box = dialog("Innstillinger");
+    await t.menu("Innstillinger …");
+    const box = t.dialog("Innstillinger");
     await choose(box, "Skriftstørrelse", "18 px");
     await choose(box, "Språk i appen", "Nynorsk");
     // Språket virker straks, så dialogen heter nå det den heter på nynorsk.
-    const renamed = dialog("Innstillingar");
+    const renamed = t.dialog("Innstillingar");
     await renamed.getByRole("button", { name: "Bruk", exact: true }).click();
-    await closed(renamed);
+    await t.closed(renamed);
     await t.until(async () => {
       const saved = await t.rpc("app_settings");
       return saved.language === "nn" && saved.fontSize === 18;
@@ -129,14 +103,14 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     const { id } = await t.named("f");
     await t.rpc("cas_eval", { row: 1, text: "1 + 1", mode: "exact" });
 
-    await menu("Eksporter …");
-    const box = dialog("Eksporter");
+    await t.menu("Eksporter …");
+    const box = t.dialog("Eksporter");
     const press = (name) => () => box.getByRole("button", { name }).click();
-    const svg = String(await written("bilde.svg", press("Lagre SVG …")));
+    const svg = String(await t.written("bilde.svg", press("Lagre SVG …")));
     assert.ok(svg.startsWith("<svg "));
     assert.match(svg, new RegExp(`<path d="M[^"]+L[^"]+" fill="none"[^>]* data-object="${id}"/>`));
 
-    const png = await written("bilde.png", press("Lagre PNG …"));
+    const png = await t.written("bilde.png", press("Lagre PNG …"));
     assert.equal(png.subarray(1, 4).toString(), "PNG");
     const shown = await t.canvas().boundingBox();
     // Standardoppløsningen er 2×; bredden står i IHDR.
@@ -144,12 +118,12 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
 
     await choose(box, "Oppløsning", "4×");
     await box.getByRole("checkbox", { name: "Gjennomsiktig bakgrunn" }).check();
-    const large = await written("stor.png", press("Lagre PNG …"));
+    const large = await t.written("stor.png", press("Lagre PNG …"));
     assert.ok(Math.abs(large.readUInt32BE(16) - 4 * shown.width) <= 4);
 
-    const markdown = String(await written("rader.md", press("CAS-rader som Markdown …")));
+    const markdown = String(await t.written("rader.md", press("CAS-rader som Markdown …")));
     assert.match(markdown, /\| 1 \| 1 \+ 1 \|/);
-    const csv = String(await written("objekter.csv", press("Objekter som CSV …")));
+    const csv = String(await t.written("objekter.csv", press("Objekter som CSV …")));
     assert.match(csv, /^name,kind,definition/);
 
     // Utklippstavlen byttes ut, så testen aldri rører brukerens.
@@ -166,12 +140,12 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
 
   it("viser utskriftsvisningen med grafikk og objekter", async () => {
     await t.type("f(x) = x + 1");
-    await menu("Skriv ut …");
-    const view = dialog("Utskrift");
+    await t.menu("Skriv ut …");
+    const view = t.dialog("Utskrift");
     await view.getByRole("img", { name: "Grafikk" }).waitFor();
     assert.equal(await view.locator("li").count(), 1);
     await t.page.keyboard.press("Escape");
-    await closed(view);
+    await t.closed(view);
   });
 
   it("lagrer utsnitt og paneler med dokumentet", async () => {
@@ -195,7 +169,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.page.keyboard.press("Control+s");
     await t.until(async () => (await t.page.title()) === "utsnitt – SkoleCAS", "lagringen");
 
-    await menu("Ny");
+    await t.menu("Ny");
     await t.until(async () => (await t.objects()).length === 0, "et tomt dokument");
     await t.until(async () => {
       const at = await centre();
@@ -230,10 +204,10 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await box.getByRole("tab", { name: "Avansert" }).click();
     await box.getByRole("textbox", { name: "Vis bare når" }).fill("k > 2");
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
-    await closed(box);
-    assert.equal((await drawn("A")).length, 0);
+    await t.closed(box);
+    assert.equal((await t.drawn("A")).length, 0);
     await t.rpc("set_slider", { id: (await t.named("k")).id, value: 3, gesture: null });
-    assert.equal((await drawn("A", "point")).length, 1);
+    assert.equal((await t.drawn("A", "point")).length, 1);
 
     // Et ugyldig vilkår meldes, og dialogen blir stående.
     box = await properties("B");
@@ -242,19 +216,19 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
     await box.getByRole("alert").waitFor();
     await box.getByRole("button", { name: "Avbryt" }).click();
-    await closed(box);
+    await t.closed(box);
 
     // Cmd på macOS og Ctrl ellers merker objekter, også med klikk på definisjonen.
     const rows = t.page.locator("[data-row] .definition");
     await rows.nth(0).click({ modifiers: ["ControlOrMeta"] });
     await rows.nth(1).click({ modifiers: ["ControlOrMeta"] });
     box = await properties("B");
-    await dialog("Egenskaper for 2 objekter").waitFor();
+    await t.dialog("Egenskaper for 2 objekter").waitFor();
     await box.getByRole("tab", { name: "Stil" }).click();
     await choose(box, "Punktmerke", "Kryss");
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
-    await closed(box);
-    for (const name of ["A", "B"]) assert.equal((await drawn(name, "marker")).length, 1, name);
+    await t.closed(box);
+    for (const name of ["A", "B"]) assert.equal((await t.drawn(name, "marker")).length, 1, name);
     // Egne farger vises også på merket i algebrafeltet.
     await t.rpc("set_props", { ids: [(await t.named("B")).id], patch: { color: "#123456" } });
     await t.reload();
@@ -273,7 +247,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       [0, true],
       [1, false],
     ]) {
-      const items = await drawn(all[index].name);
+      const items = await t.drawn(all[index].name);
       const region = items.find((i) => i.type === "region");
       assert.ok(region.rings.length > 0 && region.style.fillOpacity > 0, all[index].text);
       const border = items.find((i) => i.type === "polyline");
@@ -293,15 +267,15 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.type('Tekst("Hei", (1, 2))');
     await t.type('LaTeX("\\\\frac{1}{2}", (-2, -1))');
     await t.type("k = 1");
-    const kinds = (await drawList()).filter((i) => i.type === "textBox").map((i) => i.latex);
+    const kinds = (await t.drawList()).filter((i) => i.type === "textBox").map((i) => i.latex);
     assert.deepEqual(kinds, [false, true]);
     await t.page.locator(".graphics-texts .katex").waitFor();
 
     const box = await properties("k");
     await box.getByRole("checkbox", { name: "Vis glideren i grafikkfeltet" }).check();
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
-    await closed(box);
-    const [widget] = await drawn("k", "slider");
+    await t.closed(box);
+    const [widget] = await t.drawn("k", "slider");
     assert.equal(widget.text, "k = 1");
 
     // Dra knotten helt til høyre: glideren går fra −5 til 5 over 140 piksler.
@@ -328,8 +302,8 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     const record = (request) => requests.push(request.url());
     t.page.on("request", record);
 
-    await menu("Start eksamensmodus …");
-    await dialog("Starte eksamensmodus?")
+    await t.menu("Start eksamensmodus …");
+    await t.dialog("Starte eksamensmodus?")
       .getByRole("button", { name: "Start eksamensmodus" })
       .click();
     const banner = t.page.getByRole("region", { name: "Eksamensmodus" });
@@ -388,19 +362,19 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await banner.waitFor();
 
     await banner.getByRole("button", { name: "Avslutt eksamensmodus" }).click();
-    await dialog("Avslutte eksamensmodus?")
+    await t.dialog("Avslutte eksamensmodus?")
       .getByRole("button", { name: "Avslutt eksamensmodus" })
       .click();
-    const done = dialog("Eksamensmodus er avsluttet");
+    const done = t.dialog("Eksamensmodus er avsluttet");
     await done.waitFor();
-    await closed(banner);
+    await t.closed(banner);
     const log = String(
-      await written("logg.txt", () => done.getByRole("button", { name: "Lagre logg …" }).click()),
+      await t.written("logg.txt", () => done.getByRole("button", { name: "Lagre logg …" }).click()),
     );
     assert.match(log, /Fokus tapt: 1/);
     assert.match(log, /Stoppede innlimninger: 1/);
     await done.getByRole("button", { name: "Lukk" }).click();
-    await closed(done);
+    await t.closed(done);
 
     // Alt som ble hentet under eksamen, kom fra appen selv.
     t.page.off("request", record);

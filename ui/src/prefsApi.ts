@@ -1,154 +1,54 @@
-// Kommandoene for innstillinger, egenskaper, eksport og eksamensmodus. Speiler
-// crates/skolecas-api/src/{settings,props,export,exam}.rs.
-import type { EngineError, ViewId, Viewport } from "./api";
-import type { Language } from "./i18n";
-import type { Theme } from "./theme";
+// Kommandoene for innstillinger, egenskaper, eksport og eksamensmodus
+// (crates/skolecas-api/src/{settings,props,export,exam}.rs).
 import { call } from "./transport";
-
-export type RoundingMode = "decimals" | "significantFigures";
-export type AngleUnit = "standard" | "degrees" | "radians";
-export type Labeling = "automatic" | "pointsOnly" | "off";
-export type GridType = "major" | "majorAndMinor" | "isometric" | "polar";
-
-export interface Bounds {
-  xmin: number;
-  xmax: number;
-  ymin: number;
-  ymax: number;
-}
-
-export interface GraphicsSettings {
-  viewport: Bounds;
-  axesVisible: boolean;
-  gridVisible: boolean;
-  gridType: GridType;
-  numbersVisible: boolean;
-  xLabel: string;
-  yLabel: string;
-  lockRatio: boolean;
-  ratio: number;
-  background: string;
-  viewportSaved: boolean;
-}
-
-export interface DocSettings {
-  rounding: { mode: RoundingMode; digits: number };
-  angleUnit: AngleUnit;
-  labeling: Labeling;
-  graphics: GraphicsSettings;
-  graphics2: GraphicsSettings;
-}
-
-export interface AppSettings {
-  language: Language | null;
-  theme: Theme | null;
-  fontSize: number | null;
-  defaults: DocSettings;
-}
-
-export interface LayoutState {
-  app: string;
-  perspective: boolean;
-  panels: { id: string; size: number }[];
-}
-
-export interface ViewState {
-  generation: number;
-  settings: DocSettings;
-  layout: LayoutState | null;
-  graphics: Bounds | null;
-  graphics2: Bounds | null;
-  // --- camera ---
-  camera: import("./space/camera").Orbit | null;
-}
-
-export interface ViewUpdate {
-  generation: number;
-  layout: LayoutState;
-  graphics: Bounds | null;
-  graphics2: Bounds | null;
-  // --- camera ---
-  camera: import("./space/camera").Orbit;
-}
-
-export type Dash = "auto" | "solid" | "dashed" | "dotted" | "dashDot";
-export type PointStyle = "dot" | "ring" | "cross" | "square" | "diamond";
-export type LabelContent = "name" | "nameAndValue" | "value" | "caption";
-
-export interface ObjectProps {
-  id: number;
-  name: string;
-  kind: string;
-  definition: string;
-  caption: string;
-  visible: boolean;
-  labelVisible: boolean;
-  labelContent: LabelContent;
-  color: string;
-  lineWidth: number;
-  dash: Dash;
-  pointStyle: PointStyle;
-  pointSize: number;
-  fillOpacity: number;
-  condition: string;
-  layer: number;
-  fixed: boolean;
-  selectable: boolean;
-  hasSlider: boolean;
-  sliderShown: boolean;
-  // --- dynamics ---
-  trace: boolean;
-  breakpoint: boolean;
-  /** Uttrykkene bak en dynamisk farge: fargetonen, eller rødt, grønt og blått. */
-  colorRule: string[];
-}
-
-export type PropsPatch = Partial<Omit<ObjectProps, "id" | "kind" | "hasSlider">> & {
-  sliderAt?: [number, number];
+import type {
+  RoundingMode,
+  AngleUnit,
+  Labeling,
+  GridType,
+  Bounds,
+  GraphicsSettings,
+  DocSettings,
+  AppSettings,
+  LayoutState,
+  ViewState,
+  ViewUpdate,
+  Dash,
+  PointStyle,
+  LabelContent,
+  ObjectProps,
+  PropsPatch,
+  PropsResult,
+  ImageRequest,
+  ExamCounts,
+  ExamStatus,
+  ExamSummary,
+  ExamEventKind,
+} from "./generated/dto";
+export type {
+  RoundingMode,
+  AngleUnit,
+  Labeling,
+  GridType,
+  Bounds,
+  GraphicsSettings,
+  DocSettings,
+  AppSettings,
+  LayoutState,
+  ViewState,
+  ViewUpdate,
+  Dash,
+  PointStyle,
+  LabelContent,
+  ObjectProps,
+  PropsPatch,
+  PropsResult,
+  ImageRequest,
+  ExamCounts,
+  ExamStatus,
+  ExamSummary,
+  ExamEventKind,
 };
-
-export type PropsResult = { status: "ok" } | { status: "error"; field: string; error: EngineError };
-
-export interface ImageRequest {
-  view: ViewId;
-  viewport: Viewport;
-  scale: number;
-  transparent: boolean;
-}
-
-export interface ExamCounts {
-  focusLosses: number;
-  closeAttempts: number;
-  minimizeAttempts: number;
-  pasteBlocked: number;
-  restarts: number;
-  fileDialogs: number;
-  dialogSeconds: number;
-  dialogFocusLosses: number;
-}
-
-export interface ExamStatus extends ExamCounts {
-  active: boolean;
-  started: number;
-  now: number;
-  blockPaste: boolean;
-  /** Det finnes en logg fra en avsluttet eksamen. */
-  log: boolean;
-  /** Den loggen er verken lagret eller lukket. */
-  logPending: boolean;
-}
-
-export interface ExamSummary extends ExamCounts {
-  started: number;
-  ended: number;
-}
-
-export type ExamEventKind =
-  | "focusLost"
-  | "focusGained"
-  | "closeAttempt"
-  | "minimizeAttempt"
-  | "pasteBlocked";
 
 type Done = { done: boolean };
 

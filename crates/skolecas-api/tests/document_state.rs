@@ -302,3 +302,50 @@ fn an_exam_can_end_once_the_locked_exam_file_is_removed() {
     assert!(!host.exam_active());
     assert!(!Host::new(Some(dir.0.clone())).exam_active());
 }
+
+#[test]
+fn a_substitution_goes_where_it_keeps_the_definitions() {
+    let mut host = Host::new(None);
+    let ask = |host: &mut Host, row: usize, text: &str| {
+        run(
+            host,
+            "cas_substitution",
+            json!({ "row": row, "text": text, "variable": "x", "value": "3" }),
+        )
+    };
+    let at = |row: usize, source: &str| json!({ "row": row, "source": source });
+    assert_eq!(ask(&mut host, 1, "  x^2 "), at(1, "Substituer(x^2, x = 3)"));
+    // Den tomme raden virker på svaret over; øverst er det ikke noe å sette inn i.
+    assert_eq!(ask(&mut host, 3, ""), at(3, "Substituer($2, x = 3)"));
+    assert_eq!(ask(&mut host, 1, " "), Value::Null);
+    // En definisjon beholdes, og innsettingen skrives nederst.
+    for (row, text) in [(1, "p := x^2"), (2, "x + 1")] {
+        host.session.cas_eval(row, text, CasMode::Exact);
+    }
+    assert_eq!(ask(&mut host, 1, "p := x^2"), at(3, "Substituer($1, x = 3)"));
+}
+
+#[test]
+fn the_snapshot_leaves_out_lists_the_caller_already_has() {
+    let mut host = Host::new(None);
+    input(&mut host, "a = 2");
+    let first = run(&mut host, "ui_snapshot", json!({}));
+    assert_eq!(first["objects"], run(&mut host, "objects", json!({})));
+    assert_eq!(first["document"], run(&mut host, "document_state", json!({})));
+    assert_eq!(first["casRows"], run(&mut host, "cas_rows", json!({})));
+    assert_eq!(first["tools"], run(&mut host, "customtool_list", json!({})));
+    let known = json!({ "casRows": first["casStamp"], "tools": first["toolsStamp"] });
+    let again = run(&mut host, "ui_snapshot", json!({ "known": known }));
+    assert_eq!((&again["casRows"], &again["tools"]), (&Value::Null, &Value::Null));
+    assert_eq!(again["casStamp"], first["casStamp"]);
+    // En CAS-rad som følger glideren, sendes igjen når svaret endrer seg.
+    host.session.cas_eval(1, "a + 1", CasMode::Exact);
+    let rows = run(&mut host, "ui_snapshot", json!({ "known": known }));
+    assert_eq!(rows["casRows"][0]["output"]["text"], "3");
+    assert_eq!(rows["tools"], Value::Null);
+    let known = json!({ "casRows": rows["casStamp"], "tools": rows["toolsStamp"] });
+    let a = run(&mut host, "objects", json!({}))[0]["id"].as_u64().unwrap();
+    run(&mut host, "set_slider", json!({ "id": a, "value": 5.0, "gesture": 1 }));
+    let moved = run(&mut host, "ui_snapshot", json!({ "known": known }));
+    assert_eq!(moved["casRows"][0]["output"]["text"], "6");
+}

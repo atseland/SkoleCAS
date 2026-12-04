@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { start, VIEWPORT } from "./harness.mjs";
 
 let t;
 
@@ -113,7 +113,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal((await g()).exactValue.text, "2*x");
     await t.page.getByRole("slider", { name: "Glider a" }).fill("3");
     await t.until(async () => (await g()).exactValue.text === "6*x", "at g følger glideren");
-    const viewport = { xmin: -8, xmax: 8, ymin: -6, ymax: 6, widthPx: 960, heightPx: 720 };
+    const viewport = VIEWPORT;
     const list = await t.rpc("draw_list", { view: "graphics", viewport });
     const id = (await g()).id;
     const [x, y] = list.items.find((i) => i.object === id).points[0];

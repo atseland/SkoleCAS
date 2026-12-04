@@ -119,4 +119,36 @@ describe("Tall og vinkler i alle delapper", () => {
       "grader i regnearket",
     );
   });
+
+  it("går tilbake til standard vinkelenhet i et nytt dokument, ikke til forrige dokuments", async () => {
+    const badge = (unit) =>
+      t.page.getByRole("button", { name: new RegExp(`vinkelenhet: ${unit}\\.`) });
+    const settings = async () => (await t.rpc("view_state")).settings;
+    const app = await t.rpc("app_settings");
+    const newDocumentsIn = (angleUnit) =>
+      t.rpc("set_app_settings", { settings: { ...app, defaults: { ...app.defaults, angleUnit } } });
+    await newDocumentsIn("degrees");
+    try {
+      // Dokumentet viser vinkler i radianer; byttet til grader husker det.
+      await t.rpc("set_settings", { settings: { ...(await settings()), angleUnit: "radians" } });
+      await t.reload();
+      await t.press(badge("radianer"));
+      await badge("grader").waitFor();
+      const before = (await t.rpc("document_state")).generation;
+      await t.page.keyboard.press("Control+n");
+      await t.idle();
+      const discard = t.page.getByRole("button", { name: "Ikke lagre" });
+      if (await discard.count()) await discard.click();
+      await t.until(
+        async () => (await t.rpc("document_state")).generation !== before,
+        "det nye dokumentet",
+      );
+      assert.equal((await settings()).angleUnit, "degrees");
+      await t.press(badge("grader"));
+      await badge("radianer").waitFor();
+      assert.equal((await settings()).angleUnit, "standard");
+    } finally {
+      await newDocumentsIn(app.defaults.angleUnit);
+    }
+  });
 });

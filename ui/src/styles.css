@@ -1,5 +1,16 @@
 :root {
   --ink: #1b2430;
+  /* Skrift på flater som er hvite uansett tema, f.eks. utskrift. */
+  --paper-ink: #1b2430;
+  /* Lagene, nederst til øverst. */
+  --z-local: 1;
+  --z-local-top: 2;
+  --z-navigator: 4;
+  --z-menu: 10;
+  --z-exam: 15;
+  --z-overlay: 20;
+  --z-skip: 30;
+  --z-completion: 40;
   --muted: #586577;
   --line: #dde2ea;
   --surface: #ffffff;
@@ -378,7 +389,6 @@ button.primary {
   font-size: 13px;
 }
 
-/* --- grafsøk --- */
 .search-note {
   margin: 2px 0 0;
   color: var(--muted);
@@ -593,14 +603,6 @@ span.cas-number {
   font-size: 11px;
 }
 
-.cas-entry {
-  border-top: 1px solid var(--line);
-}
-
-.cas-entry .input-row {
-  border-top: 0;
-}
-
 .cas-row .hint {
   padding: 2px 4px;
   font-size: 12px;
@@ -769,7 +771,7 @@ span.cas-number {
 
 .menu {
   position: fixed;
-  z-index: 10;
+  z-index: var(--z-menu);
   display: flex;
   flex-direction: column;
   min-width: 160px;

@@ -111,6 +111,10 @@ describe("Dokumenttilstand, angring og flyt", () => {
     });
     return { release, seen, arrived };
   }
+  const closeAlerts = async () => {
+    const close = t.page.locator(".toasts [role=alert]").getByRole("button", { name: "Lukk" });
+    while (await close.count()) await t.press(close.first());
+  };
   /** Svar med en motorfeil på `command`. */
   const failing = (command, message) =>
     t.page.route("**/rpc", async (route) => {
@@ -452,6 +456,25 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await failing("sheet_paste_clip", "innlimingen sviktet");
     await clipboard("paste", "1");
     await t.page.getByRole("alert").getByText("innlimingen sviktet").waitFor();
-    await t.press(t.page.locator(".toasts [role=alert]").getByRole("button", { name: "Lukk" }));
+    // Den første feilen står fortsatt.
+    await t.page.getByRole("alert").getByText("forslagene sviktet").waitFor();
+    await closeAlerts();
+  });
+
+  it("lar flere feil stå under hverandre til de lukkes", async () => {
+    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const alerts = t.page.locator(".toasts [role=alert]");
+    for (const reason of ["den første", "den andre"]) {
+      await failing("eval_input", reason);
+      await field.fill("a = 1");
+      await field.press("Enter");
+      await alerts.filter({ hasText: reason }).waitFor();
+      await t.page.unrouteAll({ behavior: "wait" });
+    }
+    assert.equal(await alerts.count(), 2);
+    await t.press(alerts.filter({ hasText: "den første" }).getByRole("button", { name: "Lukk" }));
+    await alerts.filter({ hasText: "den første" }).waitFor({ state: "detached" });
+    assert.equal(await alerts.count(), 1);
+    await closeAlerts();
   });
 });

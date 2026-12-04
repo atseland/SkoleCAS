@@ -109,7 +109,7 @@
 .print-view .protocol-table th,
 .print-view .protocol-table td {
   border: 1px solid #9aa5b5;
-  color: #1b2430;
+  color: var(--paper-ink);
 }
 
 .dynamic-colour {

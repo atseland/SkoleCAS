@@ -21,16 +21,13 @@ import { SpaceRenderer, type Hit, type LabelItem, type PointItem } from "../spac
 import { spaceApi, type Quality, type Scene, type Vec3 } from "../spaceApi";
 import {
   change,
-  documentState,
   fail,
-  latest,
+  dragSender,
   newGesture,
   release,
   objects,
   pauseAll,
-  redo,
   revision,
-  undo,
 } from "../state";
 import "../styles/space.css";
 import { colors } from "../theme";
@@ -39,6 +36,10 @@ import { track } from "../transport";
 import A11yNavigator from "./A11yNavigator";
 import Icon from "./Icon";
 import ToolGuide from "./ToolGuide";
+import { coalescing, serial } from "../queue";
+import { cssColors } from "../canvas";
+import { listenZoom } from "../canvasGestures";
+import HistoryCorner from "./HistoryCorner";
 
 const ZOOM_STEP = 1.3;
 const TURN_STEP = Math.PI / 36;
@@ -79,7 +80,7 @@ export default function SpaceView() {
   const [selected, setSelected] = createSignal<number | null>(null);
   const [hover, setHover] = createSignal<Hit>();
   const [spinning, setSpinning] = createSignal(false);
-  // --- a11y --- Oppsummeringen av visningen, laget i Rust.
+  // Oppsummeringen av visningen, laget i Rust.
   const [summary, setSummary] = createSignal("");
   let enterList: (() => void) | undefined;
   /** Øker når et verktøy har fått et klikk, så punktene det venter med vises. */
@@ -90,37 +91,26 @@ export default function SpaceView() {
   // ---- Henting av scenen ------------------------------------------------------------------------
 
   // Én forespørsel om gangen; bare det nyeste ønsket sendes.
-  let wanted: Quality | undefined;
-  let loading = false;
-  async function load(quality: Quality) {
-    wanted = quality;
-    if (loading) return;
-    loading = true;
-    while (wanted) {
-      const next: Quality = wanted;
-      wanted = undefined;
-      const at = revision();
-      try {
-        const scene = await spaceApi.scene(viewBox(orbit()), next);
-        setContent({ scene, quality: next, revision: at });
-        setFailure(undefined);
-      } catch (reason) {
-        setFailure(t("engine.failed", { reason: String(reason) }));
-      }
+  const load = coalescing(async (quality: Quality) => {
+    const at = revision();
+    try {
+      const scene = await spaceApi.scene(viewBox(orbit()), quality);
+      setContent({ scene, quality, revision: at });
+      setFailure(undefined);
+    } catch (reason) {
+      setFailure(t("engine.failed", { reason: String(reason) }));
     }
-    loading = false;
-  }
+  });
 
   // Boksen endres bare ved zoom og panorering; rotasjon trenger ingen ny scene.
   const box = createMemo(() => JSON.stringify(viewBox(orbit())));
   let settle: ReturnType<typeof setTimeout> | undefined;
-  // --- e2e --- Den utsatte hentingen regnes som underveis.
+  // Den utsatte hentingen regnes som underveis.
   let settling: (() => void) | undefined;
   const unsettle = () => {
     clearTimeout(settle);
     settling?.();
   };
-  // --- /e2e ---
   createEffect(
     on([box, revision, clicks, tool], () => {
       unsettle();
@@ -136,11 +126,8 @@ export default function SpaceView() {
 
   // ---- Tegning --------------------------------------------------------------------------------
 
-  const color = (name: string) => {
-    if (!name.startsWith("--")) return name;
-    const css = getComputedStyle(container);
-    return css.getPropertyValue(name).trim() || css.color;
-  };
+  // Slås opp hver gang, så et bytte av tema slår gjennom.
+  const color = (name: string) => cssColors(container)(name);
 
   let frame = 0;
   function redraw() {
@@ -221,7 +208,7 @@ export default function SpaceView() {
     if (!spinning()) return;
     let previous: number | undefined;
     let tick = requestAnimationFrame(function step(now) {
-      // --- a11y --- Med mindre bevegelse roteres visningen i rolige hopp, ett i sekundet.
+      // Med mindre bevegelse roteres visningen i rolige hopp, ett i sekundet.
       if (reducedMotion() && previous !== undefined && now - previous < 1000) {
         tick = requestAnimationFrame(step);
         return;
@@ -261,7 +248,7 @@ export default function SpaceView() {
     setOrbit((o) => standard(next, o));
   }
 
-  const move = latest((id: number, pos: Vec3, units: number, gesture: number) =>
+  const move = dragSender((id: number, pos: Vec3, units: number, gesture: number) =>
     spaceApi.movePoint(id, pos, units, gesture),
   );
 
@@ -307,7 +294,7 @@ export default function SpaceView() {
 
   // ---- Verktøy ----------------------------------------------------------------------------------
 
-  let sending: Promise<unknown> = Promise.resolve();
+  const clicking = serial();
   function useTool(object: number | null, at?: Vec2, typed?: Vec2) {
     if (needsValue()) return;
     const active = tool();
@@ -324,12 +311,10 @@ export default function SpaceView() {
       ground: inside ? ([ground[0], ground[1]] as Vec2) : null,
       unitsPerPx: view?.unitsPerPx(inside ? ground : o.center) ?? 0.01,
     };
-    sending = sending
-      .then(async () => {
-        await apply(await spaceApi.toolClick(click));
-        setClicks((n) => n + 1);
-      })
-      .catch(fail);
+    void clicking(async () => {
+      await apply(await spaceApi.toolClick(click));
+      setClicks((n) => n + 1);
+    }).catch(fail);
   }
 
   // ---- Pekere ---------------------------------------------------------------------------------
@@ -411,13 +396,6 @@ export default function SpaceView() {
     drag = undefined;
   }
 
-  function wheel(event: WheelEvent) {
-    event.preventDefault();
-    const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
-    const speed = event.ctrlKey ? 0.01 : 0.0015;
-    zoom(Math.exp(-event.deltaY * lines * speed));
-  }
-
   // ---- Tastatur -------------------------------------------------------------------------------
 
   const points = () =>
@@ -429,7 +407,7 @@ export default function SpaceView() {
   function nudge(delta: Vec3): boolean {
     const point = points().find((p) => p.object === selected() && p.draggable);
     if (!point || !view) return false;
-    // --- flyt --- Rust flytter fra der punktet er; scenen her kan henge etter.
+    // Rust flytter fra der punktet er; scenen her kan henge etter.
     const units = view.unitsPerPx(point.pos);
     const step = 10 * units;
     void change(flowApi.nudgePoint(point.object!, delta.map((d) => d * step) as Vec3, units));
@@ -470,7 +448,7 @@ export default function SpaceView() {
 
   // ---- Beskrivelse ----------------------------------------------------------------------------
 
-  // --- a11y --- Utsnittet motoren får: boksen sett ovenfra, med rutesteg på én enhet.
+  // Utsnittet motoren får: boksen sett ovenfra, med rutesteg på én enhet.
   const box2d = (): Viewport => {
     const { center, half } = orbit();
     return {
@@ -505,26 +483,13 @@ export default function SpaceView() {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       setSize({ width, height });
-      // --- export ---
       if (width >= 1 && height >= 1) setSpaceSize({ width, height });
     });
     observer.observe(container);
-    // WebKit melder klyp på styreflaten som egne hendelser.
-    let pinch = 1;
-    const gesture = (event: Event) => {
-      event.preventDefault();
-      const scale = (event as Event & { scale: number }).scale;
-      if (event.type === "gesturechange") zoom(scale / pinch);
-      pinch = event.type === "gesturestart" ? 1 : scale;
-    };
-    canvas.addEventListener("wheel", wheel, { passive: false });
-    canvas.addEventListener("gesturestart", gesture);
-    canvas.addEventListener("gesturechange", gesture);
+    const unzoom = listenZoom(canvas, zoom);
     onCleanup(() => {
       observer.disconnect();
-      canvas.removeEventListener("wheel", wheel);
-      canvas.removeEventListener("gesturestart", gesture);
-      canvas.removeEventListener("gesturechange", gesture);
+      unzoom();
       cancelAnimationFrame(frame);
       view?.dispose();
       view = undefined;
@@ -589,30 +554,8 @@ export default function SpaceView() {
           onSummary={setSummary}
           register={(enter) => (enterList = enter)}
         />
-        <div class="corner top-left">
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={t("graphics.undo")}
-            title={t("graphics.undo")}
-            disabled={!documentState().canUndo}
-            onClick={undo}
-          >
-            <Icon name="undo" />
-          </button>
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={t("graphics.redo")}
-            title={t("graphics.redo")}
-            disabled={!documentState().canRedo}
-            onClick={redo}
-          >
-            <Icon name="redo" />
-          </button>
-        </div>
+        <HistoryCorner />
         <div class="corner bottom-right">
-          {/* --- layout-ux --- */}
           <button
             type="button"
             class="icon-button"

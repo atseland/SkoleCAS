@@ -19,8 +19,8 @@ use serde_json::Value;
 use skolecas_expr::{Expr, find_decimal_comma};
 use skolecas_geo::Construction;
 use skolecas_num::{
-    Binomial, ChiSquared, Continuous, Discrete, Exponential, Hypergeometric, Normal, Poisson,
-    StudentT, Uniform, distribution_command,
+    Binomial, ChiSquared, Continuous, Discrete, DistributionFamily, Exponential, Hypergeometric,
+    Normal, Poisson, StudentT, Uniform, distribution_command,
 };
 
 use skolecas_expr::format::significant_text;
@@ -45,6 +45,34 @@ pub enum Mode {
     Between,
     /// P(X ≥ a)
     Right,
+}
+
+/// En av grensene i intervallet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BoundKey {
+    A,
+    B,
+}
+
+impl BoundKey {
+    fn other(self) -> BoundKey {
+        match self {
+            BoundKey::A => BoundKey::B,
+            BoundKey::B => BoundKey::A,
+        }
+    }
+}
+
+impl Mode {
+    /// Grensene modusen bruker.
+    fn bounds(self) -> &'static [BoundKey] {
+        match self {
+            Mode::Left => &[BoundKey::B],
+            Mode::Between => &[BoundKey::A, BoundKey::B],
+            Mode::Right => &[BoundKey::A],
+        }
+    }
 }
 
 /// Det brukeren har valgt og skrevet i panelet. Lagres i dokumentet.
@@ -75,6 +103,22 @@ impl Default for Settings {
             cumulative: false,
             normal_approximation: false,
             test: TestSettings::default(),
+        }
+    }
+}
+
+impl Settings {
+    fn bound(&self, key: BoundKey) -> &str {
+        match key {
+            BoundKey::A => &self.a,
+            BoundKey::B => &self.b,
+        }
+    }
+
+    fn bound_mut(&mut self, key: BoundKey) -> &mut String {
+        match key {
+            BoundKey::A => &mut self.a,
+            BoundKey::B => &mut self.b,
         }
     }
 }
@@ -153,6 +197,8 @@ pub struct Outcome {
     /// Sannsynligheten kunne ikke treffes eksakt (diskrete fordelinger).
     pub inexact: bool,
     pub approximation: Option<Approximation>,
+    /// Kommandoen som gir samme verdi i algebrafeltet; bare `P(X ≤ b)` har en.
+    pub command: Option<String>,
     pub chart: chart::Chart,
 }
 
@@ -273,35 +319,48 @@ const fn slot(
 }
 
 struct Family {
-    id: &'static str,
+    kind: DistributionFamily,
     slots: &'static [Slot],
 }
 
+/// Glidere og standardverdier per familie; navn og kommandoer eies av `skolecas-num`.
 const FAMILIES: &[Family] = &[
     Family {
-        id: "binomial",
+        kind: DistributionFamily::Binomial,
         slots: &[slot("n", "n", 10.0, 1.0, 100.0, 1.0), slot("p", "p", 0.5, 0.0, 1.0, 0.01)],
     },
     Family {
-        id: "hypergeometric",
+        kind: DistributionFamily::Hypergeometric,
         slots: &[
             slot("population", "N", 50.0, 1.0, 200.0, 1.0),
             slot("successes", "M", 20.0, 0.0, 50.0, 1.0),
             slot("draws", "n", 10.0, 0.0, 50.0, 1.0),
         ],
     },
-    Family { id: "poisson", slots: &[slot("lambda", "λ", 4.0, 0.1, 30.0, 0.1)] },
     Family {
-        id: "normal",
+        kind: DistributionFamily::Poisson,
+        slots: &[slot("lambda", "λ", 4.0, 0.1, 30.0, 0.1)],
+    },
+    Family {
+        kind: DistributionFamily::Normal,
         slots: &[slot("mu", "μ", 0.0, -10.0, 10.0, 0.1), slot("sigma", "σ", 1.0, 0.1, 10.0, 0.1)],
     },
     Family {
-        id: "uniform",
+        kind: DistributionFamily::Uniform,
         slots: &[slot("low", "a", 0.0, -10.0, 10.0, 0.1), slot("high", "b", 1.0, -10.0, 10.0, 0.1)],
     },
-    Family { id: "exponential", slots: &[slot("lambda", "λ", 1.0, 0.1, 10.0, 0.1)] },
-    Family { id: "studentT", slots: &[slot("df", "df", 10.0, 1.0, 100.0, 1.0)] },
-    Family { id: "chiSquared", slots: &[slot("df", "df", 4.0, 1.0, 60.0, 1.0)] },
+    Family {
+        kind: DistributionFamily::Exponential,
+        slots: &[slot("lambda", "λ", 1.0, 0.1, 10.0, 0.1)],
+    },
+    Family {
+        kind: DistributionFamily::StudentT,
+        slots: &[slot("df", "df", 10.0, 1.0, 100.0, 1.0)],
+    },
+    Family {
+        kind: DistributionFamily::ChiSquared,
+        slots: &[slot("df", "df", 4.0, 1.0, 60.0, 1.0)],
+    },
 ];
 
 pub(crate) enum Model {
@@ -408,7 +467,7 @@ fn parameters(
     family: &Family,
     settings: &Settings,
 ) -> (Vec<Parameter>, Option<FieldError>) {
-    let written = settings.params.get(family.id);
+    let written = settings.params.get(family.kind.id());
     let mut error = None;
     let mut out: Vec<Parameter> = family
         .slots
@@ -429,7 +488,7 @@ fn parameters(
         })
         .collect();
     // M og n kan ikke være større enn populasjonen.
-    if family.id == "hypergeometric"
+    if family.kind == DistributionFamily::Hypergeometric
         && let Some(population) = out[0].value.filter(|n| *n >= 1.0)
     {
         for p in &mut out[1..] {
@@ -562,6 +621,14 @@ fn default_bounds(model: &Model) -> (f64, f64) {
     }
 }
 
+/// Ett steg med piltastene.
+fn bound_step(model: &Model) -> f64 {
+    match model {
+        Model::Discrete(_) => 1.0,
+        Model::Continuous { .. } => 10f64.powf((spread(model) / 10.0).log10().floor()),
+    }
+}
+
 struct Interval {
     mode: Mode,
     /// Nedre grense slik den regnes med (`-∞` når den ikke brukes).
@@ -576,10 +643,7 @@ fn interval(
     solved: Option<(Option<f64>, Option<f64>)>,
 ) -> Result<(Bound, Bound, Interval), FieldError> {
     let discrete = matches!(model, Model::Discrete(_));
-    let step = match model {
-        Model::Discrete(_) => 1.0,
-        Model::Continuous { .. } => 10f64.powf((spread(model) / 10.0).log10().floor()),
-    };
+    let step = bound_step(model);
     let defaults = default_bounds(model);
     let read = |field: &str, text: &str, solved: Option<f64>, default: f64| {
         if let Some(value) = solved {
@@ -658,13 +722,76 @@ fn approximation(d: &dyn Discrete, i: &Interval) -> Option<Approximation> {
     })
 }
 
+fn family(id: &str) -> &'static Family {
+    FAMILIES.iter().find(|f| f.kind.id() == id).unwrap_or(&FAMILIES[0])
+}
+
+fn values(params: &[Parameter]) -> Vec<f64> {
+    params.iter().filter_map(|p| p.value).collect()
+}
+
+/// F.eks. `Binomisk(10, 0.5, 3, sann)`, med parametrene slik de står i feltene.
+fn command(family: &Family, params: &[Parameter], b: &Bound) -> String {
+    let args: Vec<&str> = params.iter().map(|p| p.text.as_str()).collect();
+    format!("{}({}, {}, sann)", family.kind.command(), args.join(", "), b.text)
+}
+
+/// Flytt en grense ett piltaststeg, klemt mot den andre grensen. Begge grensene modusen bruker
+/// skrives ned, så den andre ikke følger standardverdien videre. `None` når det ikke finnes noe
+/// tall å gå ut fra.
+fn nudge(c: &Construction, settings: &Settings, key: BoundKey, up: bool) -> Option<Settings> {
+    let family = family(&settings.distribution);
+    let (params, error) = parameters(c, family, settings);
+    if error.is_some() {
+        return None;
+    }
+    let model = model(family.kind.id(), &values(&params)).ok()?;
+    let defaults = default_bounds(&model);
+    // Standardgrensen slik den vises: diskrete fordelinger runder inn mot intervallet.
+    let default = |key: BoundKey| {
+        let (value, inward): (f64, fn(f64) -> f64) = match key {
+            BoundKey::A => (defaults.0, ceil),
+            BoundKey::B => (defaults.1, floor),
+        };
+        if family.kind.discrete() { inward(value) } else { value }
+    };
+    let read = |key: BoundKey| {
+        let text = settings.bound(key);
+        let value = match text.trim() {
+            "" => Some(default(key)),
+            _ => number(c, text),
+        };
+        value.filter(|v| v.is_finite())
+    };
+    let step = bound_step(&model);
+    let decimals = ((-step.log10()).ceil() + 2.0).clamp(0.0, 12.0) as usize;
+    let moved = read(key)? + if up { step } else { -step };
+    let mut value: f64 = format!("{moved:.decimals$}").parse().ok()?;
+    if settings.mode == Mode::Between {
+        value = match (key, read(key.other())) {
+            (BoundKey::A, Some(limit)) => value.min(limit),
+            (BoundKey::B, Some(limit)) => value.max(limit),
+            (_, None) => value,
+        };
+    }
+    let mut next = settings.clone();
+    for &used in settings.mode.bounds() {
+        if settings.bound(used).is_empty() {
+            *next.bound_mut(used) = decimal_text(default(used));
+        }
+    }
+    // `+ 0.0` gjør -0 til 0.
+    *next.bound_mut(key) = crate::format::unrounded(|| decimal_text(value + 0.0));
+    Some(next)
+}
+
 /// Regn ut alt panelet viser. `target` er en sannsynlighet grensene skal løses ut fra.
 fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Computed {
-    let family = FAMILIES.iter().find(|f| f.id == settings.distribution).unwrap_or(&FAMILIES[0]);
+    let family = family(&settings.distribution);
     let (params, error) = parameters(c, family, settings);
     let mut computed = Computed {
-        distribution: family.id,
-        discrete: matches!(family.id, "binomial" | "hypergeometric" | "poisson"),
+        distribution: family.kind.id(),
+        discrete: family.kind.discrete(),
         params,
         moments: None,
         error,
@@ -673,8 +800,7 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
     if computed.error.is_some() {
         return computed;
     }
-    let values: Vec<f64> = computed.params.iter().filter_map(|p| p.value).collect();
-    let model = match model(family.id, &values) {
+    let model = match model(family.kind.id(), &values(&computed.params)) {
         Ok(model) => model,
         Err(e) => {
             computed.error = Some(e);
@@ -715,6 +841,7 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
                 }
                 _ => None,
             };
+            let command = (i.mode == Mode::Left).then(|| command(family, &computed.params, &b));
             computed.result = Some(Outcome {
                 expression: expression(i.mode, &a, &b),
                 a,
@@ -725,6 +852,7 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
                 solved: wanted.is_some(),
                 inexact: wanted.is_some_and(|w| (w - p).abs() > 1e-6),
                 approximation,
+                command,
                 chart: chart::chart(&model, i.low, i.high, settings.normal_approximation),
             });
         }
@@ -791,6 +919,16 @@ impl Session {
     pub fn probability(&self, settings: &Settings, target: Option<&str>) -> Computed {
         compute(self.construction(), settings, target)
     }
+
+    /// Innstillingene med en grense flyttet ett steg opp eller ned. Endrer ingenting.
+    pub fn probability_nudge(
+        &self,
+        settings: &Settings,
+        key: BoundKey,
+        up: bool,
+    ) -> Option<Settings> {
+        nudge(self.construction(), settings, key, up)
+    }
 }
 
 #[derive(Deserialize)]
@@ -798,6 +936,13 @@ struct Compute {
     settings: Settings,
     #[serde(default)]
     target: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Nudge {
+    settings: Settings,
+    bound: BoundKey,
+    up: bool,
 }
 
 #[derive(Deserialize)]
@@ -830,6 +975,10 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
         "probability_compute" => {
             let a: Compute = arguments(args)?;
             reply(serde_json::to_value(session.probability(&a.settings, a.target.as_deref())))
+        }
+        "probability_nudge" => {
+            let a: Nudge = arguments(args)?;
+            reply(serde_json::to_value(session.probability_nudge(&a.settings, a.bound, a.up)))
         }
         "probability_test" => {
             let a: Run = arguments(args)?;

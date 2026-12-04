@@ -105,18 +105,11 @@ async function reload() {
   await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
 }
 
-const menu = async (item) => {
-  await t.idle();
-  await t.page.getByRole("button", { name: "Arkiv" }).click();
-  await t.page.getByRole("menuitem", { name: item, exact: true }).click();
-  await t.idle();
-};
 /** En tast sendes først når grensesnittet er ledig; ellers kan den treffe det forrige bildet. */
 const submit = async (field, key = "Enter") => {
   await t.idle();
   await field.press(key);
 };
-const dialog = (name) => t.page.getByRole("dialog", { name });
 const panel = async (name) => {
   await t.idle();
   await t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name }).click();
@@ -243,34 +236,34 @@ const SCENARIOS = {
     await check(`${name}: parameterhjelp`);
   },
   "Dialog innstillinger": async (name) => {
-    await menu("Innstillinger …");
-    await tabs(dialog("Innstillinger"), name);
+    await t.menu("Innstillinger …");
+    await tabs(t.dialog("Innstillinger"), name);
   },
   "Dialog egenskaper": async (name) => {
     await seed(["a = 2", "A = (1, 2)"]);
     const { text } = await t.named("a");
     await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
     await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
-    await tabs(dialog(/^Egenskaper/), name);
+    await tabs(t.dialog(/^Egenskaper/), name);
   },
   "Dialog hjelp": async (name) => {
     await t.page.getByRole("button", { name: "Kommandohjelp" }).click();
-    const box = dialog("Kommandohjelp");
+    const box = t.dialog("Kommandohjelp");
     await box.waitFor();
     await check(name);
   },
   "Dialog eksport": async (name) => {
     await seed(["f(x) = x^2"]);
-    await menu("Eksporter …");
+    await t.menu("Eksporter …");
     await tabs(t.page.getByRole("dialog"), name);
     await t.page.keyboard.press("Escape");
-    await menu("Skriv ut …");
+    await t.menu("Skriv ut …");
     await t.page.getByRole("dialog").waitFor();
     await check(`${name}: utskrift`);
   },
   "Dialog eksamen": async (name) => {
-    await menu("Start eksamensmodus …");
-    const ask = dialog("Starte eksamensmodus?");
+    await t.menu("Start eksamensmodus …");
+    const ask = t.dialog("Starte eksamensmodus?");
     await ask.waitFor();
     await check(`${name}: start`);
     await ask.getByRole("button", { name: "Start eksamensmodus" }).click();
@@ -283,11 +276,11 @@ const SCENARIOS = {
     await t.page.locator(".exam-warning").waitFor();
     await check(`${name}: banner og varsel`);
     await banner.getByRole("button", { name: "Avslutt eksamensmodus" }).click();
-    const end = dialog("Avslutte eksamensmodus?");
+    const end = t.dialog("Avslutte eksamensmodus?");
     await end.waitFor();
     await check(`${name}: slutt`);
     await end.getByRole("button", { name: "Avslutt eksamensmodus" }).click();
-    await dialog("Eksamensmodus er avsluttet").waitFor();
+    await t.dialog("Eksamensmodus er avsluttet").waitFor();
     await check(`${name}: oppsummering`);
   },
   "Dialog lukking": async (name) => {
@@ -301,13 +294,13 @@ const SCENARIOS = {
     await t.rpc("autosave");
     await t.rpc("test_restart");
     await t.reload();
-    await dialog("Gjenopprette arbeid?").waitFor();
+    await t.dialog("Gjenopprette arbeid?").waitFor();
     await check(name);
   },
   "Dialog substituer": async (name) => {
     await t.app("CAS");
     await t.page.getByRole("button", { name: "Substituer", exact: true }).click();
-    await dialog("Substituer").waitFor();
+    await t.dialog("Substituer").waitFor();
     await check(name);
   },
   // --- flyt --- Beskjed med «Angre», merknadene om CAS og tomme grafer, og feil ved feltet.
@@ -429,9 +422,9 @@ function keyboardTests() {
     await announced(/Punkt A i \(3, 2\.2\)/);
     // Egenskapene nås uten høyreklikk, og fokus kommer tilbake til listen.
     await press("Shift+F10");
-    await dialog(/^Egenskaper/).waitFor();
+    await t.dialog(/^Egenskaper/).waitFor();
     await press("Escape");
-    await dialog(/^Egenskaper/).waitFor({ state: "detached" });
+    await t.dialog(/^Egenskaper/).waitFor({ state: "detached" });
     await focusIs(/^Punkt A/, "fokus tilbake i listen");
     // Escape slipper punktet, neste lukker listen og går tilbake til knappen.
     await press("Escape");
@@ -506,7 +499,7 @@ function keyboardTests() {
     await item.waitFor();
     await item.focus();
     await press("Enter");
-    await dialog("Innstillinger").waitFor();
+    await t.dialog("Innstillinger").waitFor();
     await t.idle();
     for (let i = 0; i < 25; i++) {
       await tab();
@@ -519,7 +512,7 @@ function keyboardTests() {
       );
     }
     await press("Escape");
-    await dialog("Innstillinger").waitFor({ state: "detached" });
+    await t.dialog("Innstillinger").waitFor({ state: "detached" });
     await focusIs(/^Arkiv$/, "fokus tilbake");
   });
 
@@ -684,31 +677,31 @@ function visualTests() {
           assert.ok(box.height >= 300 && box.x >= -1 && box.x + box.width <= width + 1, `${name}: panel ${i}`);
         }
       }
-      await menu("Innstillinger …");
-      const box = await dialog("Innstillinger").boundingBox();
+      await t.menu("Innstillinger …");
+      const box = await t.dialog("Innstillinger").boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= width && box.height <= height, "dialogen får plass");
     });
   }
 
   it("skalerer til 200 % med skriftstørrelsen", async () => {
-    await menu("Innstillinger …");
-    const box = dialog("Innstillinger");
+    await t.menu("Innstillinger …");
+    const box = t.dialog("Innstillinger");
     await box.getByRole("combobox", { name: "Skriftstørrelse" }).selectOption("28");
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
     await t.until(
       () => t.page.evaluate(() => Math.abs(Number(document.documentElement.style.zoom) - 2) < 1e-6),
       "200 %",
     );
-    await menu("Innstillinger …");
-    await dialog("Innstillinger").getByRole("combobox", { name: "Skriftstørrelse" }).selectOption("14");
-    await dialog("Innstillinger").getByRole("button", { name: "Bruk", exact: true }).click();
+    await t.menu("Innstillinger …");
+    await t.dialog("Innstillinger").getByRole("combobox", { name: "Skriftstørrelse" }).selectOption("14");
+    await t.dialog("Innstillinger").getByRole("button", { name: "Bruk", exact: true }).click();
   });
 
   it("skiller objekter med form og mønster når det er valgt", async () => {
     await seed(["f(x) = x", "g(x) = -x"]);
     assert.equal(await t.page.locator(".dot[data-shape]").count(), 0);
-    await menu("Innstillinger …");
-    const box = dialog("Innstillinger");
+    await t.menu("Innstillinger …");
+    const box = t.dialog("Innstillinger");
     await box.getByRole("checkbox", { name: "Skill objekter med mønster og form" }).check();
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
     await t.until(async () => (await t.page.locator(".dot[data-shape]").count()) === 2, "formene");

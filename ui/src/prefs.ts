@@ -2,10 +2,10 @@
 // paneler sendes tilbake så de lagres med dokumentet.
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import type { ViewId } from "./api";
+import { onNewDocument } from "./documentScope";
 import { language, setLanguage } from "./i18n";
 import { layoutState, restoreLayout } from "./layout";
 import { prefsApi, type AppSettings, type DocSettings, type GraphicsSettings } from "./prefsApi";
-// --- camera ---
 import { orbit, restoreOrbit } from "./space/orbit";
 import { fail, refresh } from "./state";
 import { chooseTheme, theme } from "./theme";
@@ -53,7 +53,6 @@ export function setFontSize(size: number) {
 /** Dokumentets nummer; `undefined` til dets utsnitt er hentet. */
 let generation: number | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
-// --- e2e ---
 /** En utsatt sending regnes som underveis. */
 let queued: (() => void) | undefined;
 
@@ -61,7 +60,6 @@ function unschedule() {
   clearTimeout(timer);
   queued?.();
 }
-// --- /e2e ---
 
 /** Slutt å sende utsnitt, f.eks. mens dokumentet byttes ut. */
 export function holdView() {
@@ -75,7 +73,6 @@ export async function loadView() {
   try {
     const state = await prefsApi.viewState();
     setDocSettings(state.settings);
-    radianChoice = "standard";
     if (state.layout) restoreLayout(state.layout);
     const next: ReturnType<typeof pending> = {};
     for (const view of ["graphics", "graphics2"] as const) {
@@ -84,7 +81,6 @@ export async function loadView() {
       else cameras[view][1](HOME);
     }
     setPending(next);
-    // --- camera ---
     restoreOrbit(state.camera);
     generation = state.generation;
     schedule();
@@ -111,7 +107,6 @@ export async function flushView() {
       layout: layoutState(),
       graphics: bounds("graphics"),
       graphics2: bounds("graphics2"),
-      // --- camera ---
       camera: orbit(),
     });
     // Motoren har byttet innhold uten at grensesnittet har hentet det ennå.
@@ -133,7 +128,6 @@ createRoot(() => {
     layoutState();
     bounds("graphics");
     bounds("graphics2");
-    // --- camera ---
     orbit();
     schedule();
   });
@@ -146,6 +140,8 @@ export async function applySettings(next: DocSettings) {
 
 /** Valget som gjaldt før grader, så et bytte tilbake ikke endrer hvordan vinkler vises. */
 let radianChoice: Exclude<DocSettings["angleUnit"], "degrees"> = "standard";
+// Det hører til dokumentet.
+onNewDocument(() => (radianChoice = "standard"));
 
 /** Regner dokumentet i grader? Samme svar i alle delappene. */
 export const inDegrees = () => docSettings().angleUnit === "degrees";

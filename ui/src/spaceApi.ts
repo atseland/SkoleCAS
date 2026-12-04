@@ -1,22 +1,14 @@
 // 3D-visningen: kommandoene og typene i crates/skolecas-api/src/space.rs.
 import type { InputResult, ToolResult } from "./api";
 import { call } from "./transport";
+import type { Style3, Quality, SpaceClick } from "./generated/dto";
+export type { Style3, Quality, SpaceClick };
 
 export type Vec3 = [number, number, number];
 
 export interface ViewBox {
   min: Vec3;
   max: Vec3;
-}
-
-export interface Style3 {
-  /** CSS-farge, eller navnet på en CSS-variabel (`--grid`). */
-  color: string;
-  opacity: number;
-  wireframe: boolean;
-  width: number;
-  dashed: boolean;
-  pointSize: number;
 }
 
 /** Tabellene er base64 av `f32` og `u32`, minste byte først. */
@@ -44,16 +36,6 @@ export type Item3 =
 export interface Scene {
   view: ViewBox;
   items: Item3[];
-}
-
-export type Quality = "coarse" | "fine";
-
-export interface SpaceClick {
-  tool: string;
-  object: number | null;
-  /** Der pekerstrålen møter xy-planet. */
-  ground: [number, number] | null;
-  unitsPerPx: number;
 }
 
 export const spaceApi = {

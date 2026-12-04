@@ -13,7 +13,7 @@ export default function FileMenu() {
     setMenu({ x: box.left, y: box.bottom + 4, recent: await recentFiles() });
   }
 
-  // --- layout-ux --- Gruppene i menyen, med hurtigtastene `App.tsx` tar.
+  // Gruppene i menyen, med hurtigtastene `App.tsx` tar.
   const mac = navigator.platform.startsWith("Mac");
   const shortcut = (key: string, shift = false) => ({
     shown: mac ? `${shift ? "⇧" : ""}⌘${key}` : `Ctrl+${shift ? `${t("filemenu.shift")}+` : ""}${key}`,
@@ -63,7 +63,6 @@ export default function FileMenu() {
         examActive()
           ? command("examEnd", "prefs.menu.examEnd")
           : command("examStart", "prefs.menu.examStart"),
-        // --- skall ---
         ...(exam().log && !examActive()
           ? [{ label: t("exam.lastLog"), run: () => void showLastLog() }]
           : []),

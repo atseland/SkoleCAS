@@ -1,7 +1,8 @@
 // Meldingene fra motoren om filer som ikke kunne leses, eller kommer fra en nyere versjon.
 import { api, type AppNotice } from "./api";
 import { t } from "./i18n";
-import { fail, setNotice } from "./state";
+import { fail } from "./state";
+import { warnUser } from "./toast";
 
 function text(notice: AppNotice): string {
   const params = {
@@ -16,7 +17,7 @@ function text(notice: AppNotice): string {
 export async function showAppNotices(): Promise<void> {
   try {
     const found = await api.appNotices();
-    if (found.length) setNotice(found.map(text).join(" "));
+    if (found.length) warnUser(found.map(text).join(" "));
   } catch (reason) {
     fail(reason);
   }

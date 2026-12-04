@@ -1,5 +1,7 @@
 // Tegning av tegnelister på Canvas 2D. All matematikk om innholdet ligger i Rust.
 import type { DrawItem, DrawList, Style, Vec2 } from "./api";
+import { KNOB_PX, POINT_LABEL_PX, SLIDER_PX } from "./generated/contract";
+import { cssColors } from "./canvas";
 
 export interface Camera {
   /** Verdenskoordinaten midt i visningen. */
@@ -35,18 +37,8 @@ interface Painter {
 }
 
 function painter(ctx: CanvasRenderingContext2D, ratio: number): Painter {
-  const css = getComputedStyle(ctx.canvas);
-  const cache = new Map<string, string>();
-  const color = (name: string) => {
-    if (!name.startsWith("--")) return name;
-    let value = cache.get(name);
-    if (value === undefined) {
-      value = css.getPropertyValue(name).trim() || css.color;
-      cache.set(name, value);
-    }
-    return value;
-  };
-  return { ctx, color, font: css.fontFamily, ratio };
+  const font = getComputedStyle(ctx.canvas).fontFamily;
+  return { ctx, color: cssColors(ctx.canvas), font, ratio };
 }
 
 function stroke({ ctx, color }: Painter, style: Style) {
@@ -101,10 +93,7 @@ function halo(p: Painter, style: Style) {
   p.ctx.restore();
 }
 
-// --- settings/export/exam ---
-/** Lengden på glidersporet og radien til knotten. Må stemme med crates/skolecas-api/src/svg.rs. */
-export const SLIDER_PX = 140;
-export const KNOB_PX = 7;
+export { SLIDER_PX };
 
 export function sliderGeometry(
   item: { pos: Vec2; value: number; min: number; max: number },
@@ -144,7 +133,6 @@ function marker(p: Painter, shape: string, style: Style, [x, y]: Vec2, r: number
     ctx.fill();
   }
 }
-// --- /settings/export/exam ---
 
 export function render(
   ctx: CanvasRenderingContext2D,
@@ -160,7 +148,6 @@ export function render(
   const marked = (id: number | null) => id !== null && highlight.has(id);
   const draw = (item: DrawItem) => {
     switch (item.type) {
-      // --- dynamics ---
       case "dots": {
         ctx.save();
         ctx.globalAlpha *= 0.45;
@@ -218,14 +205,13 @@ export function render(
         ctx.fill();
         if (item.label !== null) {
           // Punktstørrelsen er diameteren, så etiketten får fast skriftstørrelse.
-          text(p, item.style.color, 14, item.label, [x + radius + 3, y - radius - 3]);
+          text(p, item.style.color, POINT_LABEL_PX, item.label, [x + radius + 3, y - radius - 3]);
         }
         break;
       }
       case "text":
         text(p, item.style.color, item.style.pointSize, item.text, screen(item.pos));
         break;
-      // --- settings/export/exam ---
       case "background":
         ctx.fillStyle = p.color(item.color);
         ctx.fillRect(0, 0, size.width, size.height);
@@ -249,7 +235,7 @@ export function render(
         }
         marker(p, item.shape, item.style, [x, y], radius);
         if (item.label !== null) {
-          text(p, item.style.color, 14, item.label, [x + radius + 3, y - radius - 3]);
+          text(p, item.style.color, POINT_LABEL_PX, item.label, [x + radius + 3, y - radius - 3]);
         }
         break;
       }
@@ -272,10 +258,9 @@ export function render(
         ctx.arc(knob, y, marked(item.object) ? KNOB_PX + 2 : KNOB_PX, 0, 2 * Math.PI);
         ctx.fillStyle = p.color(item.style.color);
         ctx.fill();
-        text(p, item.style.color, 14, item.text, [x, y - 12]);
+        text(p, item.style.color, POINT_LABEL_PX, item.text, [x, y - 12]);
         break;
       }
-      // --- /settings/export/exam ---
     }
   };
   for (const list of lists) list.items.forEach(draw);

@@ -1,7 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { api, type ObjectDto, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
-import { change, fail, latest, newGesture, pause, play, playing, release } from "../state";
+import { change, dragSender, fail, newGesture, pause, play, playing, release } from "../state";
 import Icon from "./Icon";
 
 const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Key }[] = [
@@ -13,7 +13,7 @@ const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Ke
 export default function SliderControl(props: { object: ObjectDto }) {
   const [editing, setEditing] = createSignal(false);
   const [problem, setProblem] = createSignal<string>();
-  const send = latest((value: number, gesture: number) =>
+  const send = dragSender((value: number, gesture: number) =>
     api.setSlider(props.object.id, value, gesture),
   );
   let gesture: number | undefined;

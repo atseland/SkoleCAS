@@ -28,4 +28,6 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 workspace = true
 
 [dev-dependencies]
+# Leser DTO-ene i kildene og skriver TypeScript-typene, se tests/contract.
+syn = { version = "2", features = ["full"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

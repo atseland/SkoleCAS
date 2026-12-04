@@ -4,12 +4,13 @@ import { createEffect, createSignal, createUniqueId, Show } from "solid-js";
 import { api } from "../api";
 import { errorText } from "../i18n";
 import { fail } from "../state";
+import { newest } from "../queue";
 
 export default function DecimalInput(props: { value: number; onValue: (value: number) => void }) {
   let input!: HTMLInputElement;
   /** Tallet teksten i feltet står for; feltet skrives bare når verdien utenfra er en annen. */
   let read: number | undefined;
-  let latest = 0;
+  const ask = newest();
   const id = createUniqueId();
   const [problem, setProblem] = createSignal<string>();
 
@@ -28,10 +29,10 @@ export default function DecimalInput(props: { value: number; onValue: (value: nu
   });
 
   async function check() {
-    const own = ++latest;
+    const current = ask();
     try {
       const reply = await api.numberFields([input.value]);
-      if (own !== latest) return;
+      if (!current()) return;
       if (!reply.values) return show(reply.error ? errorText(reply.error) : undefined);
       show(undefined);
       read = reply.values[0];

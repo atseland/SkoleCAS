@@ -1,6 +1,7 @@
 //! Tegnelisten som SVG. All utregning skjer her, så filen blir lik på alle plattformer; PNG
 //! lages ved å tegne denne filen i ønsket oppløsning.
 
+use crate::contract::{KNOB_PX, POINT_LABEL_PX, SLIDER_PX};
 use std::fmt::Write;
 
 use skolecas_geo::PointStyle;
@@ -27,11 +28,6 @@ const PALETTE: [(&str, &str); 14] = [
 
 const INK: &str = "#1b2430";
 const FONT: &str = "system-ui, -apple-system, 'Segoe UI', sans-serif";
-/// Skriftstørrelsen på punktetiketter, i piksler.
-const POINT_LABEL_PX: f64 = 14.0;
-/// Lengden på glidersporet og radien til knotten, i piksler. Må stemme med `ui/src/render.ts`.
-const SLIDER_PX: f64 = 140.0;
-const KNOB_PX: f64 = 7.0;
 
 /// En farge som trygt kan skrives inn i filen.
 pub(crate) fn color(name: &str) -> &str {

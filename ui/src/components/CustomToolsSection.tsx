@@ -1,4 +1,4 @@
-// --- custom tools --- Brukerens verktøy i verktøypanelet.
+// Brukerens verktøy i verktøypanelet.
 import { For, onMount, Show } from "solid-js";
 import { setDialog } from "../commands";
 import { loadTools, PREFIX, usableTools } from "../customTools";

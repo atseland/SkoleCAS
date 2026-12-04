@@ -1,11 +1,13 @@
 // Bilde av 3D-visningen: scenen hentes fra motoren og tegnes på nytt i et eget lerret, så det
 // virker også når 3D-panelet ikke er fremme. WebGL-bildet leses i samme omgang som det tegnes, og
 // tekstene, som i visningen er vanlige elementer over lerretet, skrives oppå.
+import { OBJECT_PALETTE } from "../generated/contract";
 import { prefsApi } from "../prefsApi";
 import { spaceApi } from "../spaceApi";
 import "../styles/space.css";
 import { viewBox } from "./camera";
 import { orbit, spaceSize } from "./orbit";
+import { copyPng, pngData } from "../canvas";
 
 /** Størrelsen når 3D-visningen ikke har vært vist. */
 const FALLBACK = { width: 900, height: 600 };
@@ -24,13 +26,12 @@ function lightColors(): (name: string) => string {
   const css = getComputedStyle(probe);
   const known = new Map<string, string>();
   // Alle fargene leses mens temaet er byttet; ingenting rekker å bli tegnet imens.
-  const names = ["--grid", "--focus", "--ink", "--axis-x", "--axis-y", "--axis-z", "--geo-ink", "--geo-dependent"];
-  for (let i = 1; i <= 6; i++) names.push(`--obj-${i}`);
+  const names = ["--grid", "--focus", "--ink", "--axis-x", "--axis-y", "--axis-z", "--geo-ink", "--geo-dependent", ...OBJECT_PALETTE];
   for (const name of names) known.set(name, css.getPropertyValue(name).trim());
   probe.remove();
   if (chosen === undefined) delete root.dataset.theme;
   else root.dataset.theme = chosen;
-  return (name) => (name.startsWith("--") ? known.get(name) || "#1b2430" : name);
+  return (name) => (name.startsWith("--") ? (known.get(name) || known.get("--ink")!) : name);
 }
 
 export async function snapshot3d(scale: number, transparent: boolean): Promise<HTMLCanvasElement> {
@@ -76,18 +77,10 @@ export async function snapshot3d(scale: number, transparent: boolean): Promise<H
   return canvas;
 }
 
-const toBlob = (canvas: HTMLCanvasElement) =>
-  new Promise<Blob>((done, failed) =>
-    canvas.toBlob((b) => (b ? done(b) : failed(new Error("toBlob"))), "image/png"),
-  );
-
 export async function save3dPng(scale: number, transparent: boolean) {
   const canvas = await snapshot3d(scale, transparent);
-  return prefsApi.savePng(canvas.toDataURL("image/png").split(",")[1]);
+  return prefsApi.savePng(pngData(canvas));
 }
 
-export async function copy3dImage(scale: number, transparent: boolean) {
-  const blob = snapshot3d(scale, transparent).then(toBlob);
-  // Løftet gis videre uten å vente, slik WebKit krever.
-  await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-}
+export const copy3dImage = (scale: number, transparent: boolean) =>
+  copyPng(snapshot3d(scale, transparent));

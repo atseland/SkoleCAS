@@ -1,6 +1,6 @@
 // Alle tekster i grensesnittet går gjennom `t()`.
-import { createSignal } from "solid-js";
-import { stored, store } from "../storage";
+import { language, rememberLanguage, type Language } from "../choices";
+import type { EngineError, ErrorMessage, ErrorParam } from "../generated/dto";
 import en from "./en.json";
 import enErrors from "./errors/en.json";
 import nb from "./nb.json";
@@ -10,7 +10,6 @@ import nnErrors from "./errors/nn.json";
 
 // Feiltekstene står for seg i `errors/`; motoren bygger inn bokmålsfilen derfra.
 export type Key = keyof typeof nb | keyof typeof nbErrors;
-export type Language = "nb" | "nn" | "en";
 
 // Typen krever at alle språk har alle nøklene.
 const DICTIONARIES: Record<Language, Record<Key, string>> = {
@@ -25,32 +24,14 @@ export const LANGUAGES: { id: Language; name: string }[] = [
   { id: "en", name: "English" },
 ];
 
-const [language, setSignal] = createSignal<Language>(
-  stored("language", (v) => v in DICTIONARIES, "nb") as Language,
-);
-
-export { language };
-
-export function setLanguage(next: Language) {
-  setSignal(next);
-  store("language", next);
-}
+export { language, type Language };
+export const setLanguage = rememberLanguage;
 
 export function t(key: Key, params: Record<string, string | number> = {}): string {
-  return DICTIONARIES[language()][key].replace(/\{(\w+)\}/g, (all, name) =>
+  // En ukjent nøkkel, f.eks. satt sammen av en kode fra motoren, vises som den er.
+  return (DICTIONARIES[language()][key] ?? key).replace(/\{(\w+)\}/g, (all, name) =>
     name in params ? String(params[name]) : all,
   );
-}
-
-/** En verdi i en feilmelding: data som er lik på alle språk, en del som oversettes, eller flere. */
-export type ErrorParam = string | ErrorMessage | ErrorParam[];
-export interface ErrorMessage {
-  code: string;
-  params?: Record<string, ErrorParam>;
-}
-/** En feil fra motoren, se `ErrorDto` i Rust. `message` er teksten på bokmål. */
-export interface EngineError extends ErrorMessage {
-  message: string;
 }
 
 /** Teksten på valgt språk, eller `undefined` når en av kodene er ukjent. */

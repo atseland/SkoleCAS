@@ -1,16 +1,8 @@
 // Kameraet i 3D-visningen: går i bane rundt midten av boksen, med z opp. Zoom og panorering flytter
 // boksen motoren tegner i; rotasjon flytter bare kameraet.
 import type { Vec3, ViewBox } from "../spaceApi";
-
-export interface Orbit {
-  /** Retningen til kameraet i xy-planet, i radianer fra x-aksen. */
-  azimuth: number;
-  /** Høyden over xy-planet, i radianer. */
-  elevation: number;
-  center: Vec3;
-  /** Halve sidekanten i boksen. */
-  half: number;
-}
+import type { Orbit } from "../generated/dto";
+export type { Orbit };
 
 export const HOME: Orbit = {
   azimuth: -0.7,

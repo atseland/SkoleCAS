@@ -2,27 +2,14 @@
 // mønstre som skiller objekter uten farge, og brukerens ønske om mindre bevegelse.
 // Alle beskrivelser lages i Rust (crates/skolecas-api/src/a11y.rs).
 import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
-import type { DrawItem, DrawList, Slider, ViewId, Viewport } from "./api";
+import type { DrawItem, DrawList, ViewId, Viewport } from "./api";
+import { inMotion } from "./calm";
+import { OBJECT_PALETTE } from "./generated/contract";
 import { language, t } from "./i18n";
-import { store, stored } from "./storage";
-import { call, track } from "./transport";
-
-export interface A11yObject {
-  id: number;
-  kind: string;
-  name: string;
-  description: string;
-  color: string;
-  movable: boolean;
-  position: number[] | null;
-  slider: Slider | null;
-}
-
-export interface A11yView {
-  summary: string;
-  step: [number, number];
-  objects: A11yObject[];
-}
+import { patterns, setPatterns } from "./choices";
+import { call, logError, track } from "./transport";
+import type { A11yObject, A11yView } from "./generated/dto";
+export type { A11yObject, A11yView };
 
 export type A11yViewId = ViewId | "graphics3d";
 
@@ -70,8 +57,14 @@ export async function announceObjects(lead: string, ids: number[]) {
     announce(`${lead} ${described.join(". ")}.${more}`);
   } catch (reason) {
     // Handlingen er utført; bare opplesningen uteble, så det logges uten å avbryte brukeren.
-    console.warn("Kunne ikke beskrive objektene:", reason);
+    warned("Kunne ikke beskrive objektene:", reason);
   }
+}
+
+/** Noe som ikke er verdt å avbryte brukeren for: loggfør det. */
+function warned(what: string, reason: unknown) {
+  console.warn(what, reason);
+  logError(`${what} ${String(reason)}`);
 }
 
 // ---------------------------------------------------------------- opplest matematikk
@@ -99,7 +92,7 @@ async function flush() {
     });
   } catch (reason) {
     // Formelen har fortsatt MathML.
-    console.warn("Kunne ikke lage opplest matematikk:", reason);
+    warned("Kunne ikke lage opplest matematikk:", reason);
   }
 }
 
@@ -112,8 +105,10 @@ export function useSpeech(text: Accessor<string | undefined>): Accessor<string |
     if (!source) return setSaid(undefined);
     const found = spoken.get(`${lang} ${source}`);
     if (found !== undefined) return setSaid(found);
+    // Det som er i bevegelse, leses opp når det står stille.
+    if (inMotion()) return;
     let current = true;
-    // --- e2e --- Den utsatte hentingen regnes som underveis.
+    // Den utsatte hentingen regnes som underveis.
     const done = track();
     const settle = setTimeout(() => {
       const waiting = wanted.get(source) ?? [];
@@ -138,7 +133,7 @@ export const speak = async (text: string) => {
   try {
     return (await a11yApi.speech([text]))[0];
   } catch (reason) {
-    console.warn("Kunne ikke lage opplest matematikk:", reason);
+    warned("Kunne ikke lage opplest matematikk:", reason);
     return text;
   }
 };
@@ -152,15 +147,7 @@ export { reducedMotion };
 
 // ---------------------------------------------------------------- mønstre
 
-const [patterns, setPatternsSignal] = createSignal(
-  stored("patterns", (v) => v === "on" || v === "off", "off") === "on",
-);
-export { patterns };
-
-export function setPatterns(on: boolean) {
-  setPatternsSignal(on);
-  store("patterns", on ? "on" : "off");
-}
+export { patterns, setPatterns };
 
 /** Strekmønster og punktmerke for hver av fargene i paletten, i fargenes rekkefølge. */
 const DASHES: (number[] | null)[] = [null, [9, 5], [2, 4], [12, 4, 2, 4], [16, 6], [5, 3, 5, 9]];
@@ -168,8 +155,8 @@ const SHAPES = ["dot", "square", "diamond", "ring", "cross", "triangle"] as cons
 
 /** Nummeret til fargen i paletten, fra 0. */
 export function paletteIndex(color: string): number | undefined {
-  const found = /^--obj-([1-6])$/.exec(color);
-  return found ? Number(found[1]) - 1 : undefined;
+  const found = (OBJECT_PALETTE as readonly string[]).indexOf(color);
+  return found < 0 ? undefined : found;
 }
 
 /** Tegnelisten der objekter i ulike farger også har ulike mønstre, når brukeren har valgt det. */

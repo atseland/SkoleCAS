@@ -56,14 +56,13 @@ export function Check(props: { label: string; checked: boolean; onChange: (on: b
 
 export default function SettingsPreferences(props: { onClose: () => void }) {
   const [draft, setDraft] = createStore<DocSettings>(structuredClone(unwrap(docSettings())));
-  // --- layout-ux --- Språk og tema virker straks, som i topplinjen. «Avbryt» setter dem tilbake.
+  // Språk og tema virker straks, som i topplinjen. «Avbryt» setter dem tilbake.
   const opened = { language: language(), theme: theme() };
   function cancel() {
     if (language() !== opened.language) setLanguage(opened.language);
     if (theme() !== opened.theme) chooseTheme(opened.theme);
     props.onClose();
   }
-  // --- a11y ---
   const [chosenPatterns, setChosenPatterns] = createSignal(patterns());
   const [chosenFont, setChosenFont] = createSignal(fontSize());
   const [view, setView] = createSignal<ViewId>("graphics");
@@ -128,7 +127,6 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         options={FONT_SIZES.map((v) => [v, `${v} px`])}
         onChange={setChosenFont}
       />
-      {/* --- a11y --- */}
       <Check label={t("a11y.patterns")} checked={chosenPatterns()} onChange={setChosenPatterns} />
       <p class="hint">{t("a11y.patternsHelp")}</p>
     </>
