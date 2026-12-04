@@ -205,9 +205,7 @@ impl Speaker {
             Expr::List(items) if items.is_empty() => {
                 self.t("tom liste", "tom liste", "empty list").to_owned()
             }
-            // --- cas-matrices-series-growth-trig ---
             Expr::List(items) if items.iter().any(is_marked) => self.alternatives(items, tail),
-            // --- /cas-matrices-series-growth-trig ---
             Expr::List(items) => format!(
                 "{}: {}{}",
                 self.t("liste", "liste", "list"),
@@ -233,7 +231,7 @@ impl Speaker {
                     }
                     None => self.symbol(name),
                 };
-                // --- named --- `k: x^2 + y^2 = 4` leses ikke «k er lik … er lik 4».
+                // `k: x^2 + y^2 = 4` leses ikke «k er lik … er lik 4».
                 let condition = matches!(
                     &**value,
                     Expr::Equation { .. }
@@ -486,7 +484,6 @@ impl Speaker {
     }
 
     fn call(&self, name: &str, args: &[Expr], tail: bool) -> String {
-        // --- cas-matrices-series-growth-trig ---
         if name == WHEN && !args.is_empty() {
             let (mut said, integer) = self.conditional(&args[0], &args[1..], tail);
             if let Some(k) = integer {
@@ -499,8 +496,6 @@ impl Speaker {
         {
             return self.wrapped(word, x, tail, false);
         }
-        // --- /cas-matrices-series-growth-trig ---
-        // --- ode ---
         if commands::proper(Owner::Cas, name) == Some(Op::Cas(CasOp::Ode))
             && let Some((equation, conditions)) = args.split_first()
         {
@@ -540,7 +535,6 @@ impl Speaker {
             }
             return format!("{}, {}", said.trim_end_matches(','), self.items(rest));
         }
-        // --- /ode ---
         match (name, args) {
             ("sqrt", [x]) => self.wrapped(
                 self.t("kvadratroten av", "kvadratrota av", "the square root of"),
@@ -650,8 +644,6 @@ impl Speaker {
         }
     }
 }
-
-// --- cas-matrices-series-growth-trig ---
 
 /// Et svar slik det vises («x = 30° + k·360° ∨ … (k ∈ ℤ)», «x = a^2 når a ≥ 0»), lest opp.
 /// `parse` tolker delene; `None` når teksten ikke er et slikt svar.
@@ -887,7 +879,6 @@ impl Speaker {
         out
     }
 }
-// --- /cas-matrices-series-growth-trig ---
 
 #[cfg(test)]
 mod tests {
@@ -920,7 +911,6 @@ mod tests {
         }
     }
 
-    // --- ode ---
     #[test]
     fn leser_differensiallikninger() {
         for (text, spoken) in [

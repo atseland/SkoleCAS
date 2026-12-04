@@ -97,13 +97,12 @@ pub(crate) fn sanitize(found: Vec<Perspective>) -> Vec<Perspective> {
 
 impl Host {
     pub fn perspectives(&self) -> Perspectives {
-        // --- skall --- appens perspektiver kan bære notater, så de skjules under eksamen.
+        // Appens perspektiver kan bære notater, så de skjules under eksamen.
         let app =
             if self.exam_hides_stored_text() { Vec::new() } else { self.perspectives.clone() };
         Perspectives { document: self.session.perspectives.clone(), app }
     }
 
-    // --- skall ---
     fn app_perspectives_allowed(&self, scope: Scope) -> Result<(), Message> {
         if scope == Scope::App && self.exam_hides_stored_text() {
             return Err(crate::exam_policy::PERSPECTIVES_HIDDEN);

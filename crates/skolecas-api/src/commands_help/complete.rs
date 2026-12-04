@@ -457,7 +457,7 @@ fn suggestions(
         }
     }
 
-    // --- custom tools --- brukerens egne verktøy hører til algebrafeltet.
+    // Brukerens egne verktøy hører til algebrafeltet.
     for (order, tool) in session.tools.visible().enumerate() {
         if field != Field::Algebra {
             break;
@@ -597,7 +597,6 @@ fn hint(
         if let Some(function) = own.iter().find(|o| o.name == name && !o.params.is_empty()) {
             return Some(own_hint(function, open.commas));
         }
-        // --- custom tools ---
         if context.field == Field::Algebra
             && let Some(tool) = session.tools.find(name)
         {

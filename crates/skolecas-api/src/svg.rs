@@ -26,7 +26,8 @@ const PALETTE: [(&str, &str); 14] = [
     ("--geo-dependent", "#586577"),
 ];
 
-const INK: &str = "#1b2430";
+/// Fargen når navnet ikke kjennes.
+pub(crate) const INK: &str = "#1b2430";
 const FONT: &str = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 /// En farge som trygt kan skrives inn i filen.
@@ -34,10 +35,7 @@ pub(crate) fn color(name: &str) -> &str {
     if let Some((_, value)) = PALETTE.iter().find(|(n, _)| *n == name) {
         return value;
     }
-    let hex = name
-        .strip_prefix('#')
-        .is_some_and(|d| matches!(d.len(), 3 | 6) && d.chars().all(|c| c.is_ascii_hexdigit()));
-    if hex { name } else { INK }
+    if skolecas_geo::hex_digits(name).is_some() { name } else { INK }
 }
 
 fn escape(text: &str) -> String {
@@ -184,7 +182,6 @@ impl Canvas<'_> {
                 let attributes = format!(r#"d="{d}"{}{}"#, fill(style), stroke(style));
                 self.element("path", &attributes, *object);
             }
-            // --- dynamics ---
             DrawItem::Dots { points, style, object } => {
                 for p in points {
                     let (x, y) = self.at(*p);
@@ -464,10 +461,36 @@ mod tests {
         }
     }
 
+    /// Verdien variabelen har i den første `:root`-blokken (lyst tema) i stilarket.
+    fn light_value<'a>(css: &'a str, name: &str) -> Option<&'a str> {
+        let root = css.split_once(":root {")?.1.split_once('}')?.0;
+        root.lines()
+            .find_map(|line| line.trim().strip_prefix(name)?.strip_prefix(':'))
+            .map(|value| value.trim().trim_end_matches(';'))
+    }
+
+    #[test]
+    fn the_palette_matches_the_light_theme_of_the_interface() {
+        let sheets = [
+            include_str!("../../../ui/src/styles.css"),
+            include_str!("../../../ui/src/styles/settings.css"),
+        ];
+        for (name, value) in PALETTE {
+            let found = sheets.iter().find_map(|css| light_value(css, name));
+            assert_eq!(found, Some(value), "{name}");
+        }
+        // Alle navn objekter kan få, har en verdi i bildene.
+        let object_colors = skolecas_geo::PALETTE.iter().copied();
+        for name in object_colors.chain([skolecas_geo::INK, skolecas_geo::DEPENDENT]) {
+            assert!(PALETTE.iter().any(|(n, _)| *n == name), "{name}");
+        }
+    }
+
     #[test]
     fn colours_and_text_are_safe() {
         assert_eq!(color("--obj-1"), "#0f7c85");
         assert_eq!(color("#abcdef"), "#abcdef");
+        assert_eq!(color("#abc"), "#abc");
         assert_eq!(color(r#"red" onload="x"#), INK);
         assert_eq!(escape("<a & \"b\">"), "&lt;a &amp; &quot;b&quot;&gt;");
     }

@@ -31,7 +31,6 @@ pub(crate) fn kind(object: &GeoObject) -> ObjectKind {
         Kind::Curve => ObjectKind::Curve,
         Kind::List => ObjectKind::List,
         Kind::Text => ObjectKind::Text,
-        // --- 3d ---
         Kind::Point3 => ObjectKind::Point3,
         Kind::Vector3 => ObjectKind::Vector3,
         Kind::Line3 => ObjectKind::Line3,
@@ -43,13 +42,9 @@ pub(crate) fn kind(object: &GeoObject) -> ObjectKind {
         Kind::Solid => ObjectKind::Solid,
         Kind::Surface => ObjectKind::Surface,
         Kind::Curve3 => ObjectKind::Curve3,
-        // --- conic ---
         Kind::Conic => ObjectKind::Conic,
-        // --- matrix ---
         Kind::Matrix => ObjectKind::Matrix,
-        // --- locus ---
         Kind::Locus => ObjectKind::Locus,
-        // --- dynamics ---
         Kind::Arc => ObjectKind::Arc,
         Kind::Sector => ObjectKind::Sector,
     }
@@ -96,9 +91,9 @@ fn value_of(value: &GeoValue) -> Option<Value> {
     Some(match value {
         GeoValue::Number(n) => Value::Number(*n),
         GeoValue::Point(p) => point(*p),
-        // --- dynamics --- buer vises med lengden, sektorer med arealet.
+        // Buer vises med lengden, sektorer med arealet.
         GeoValue::Arc(a) => Value::Number(if a.sector { a.area() } else { a.length() }),
-        // --- lists --- en liste med andre objekter har ingen verdilinje.
+        // En liste med andre objekter har ingen verdilinje.
         GeoValue::List(items) => Value::List(items.iter().map(value_of).collect::<Option<_>>()?),
         GeoValue::Segment { start, end } => Value::Number(start.distance(*end)),
         GeoValue::Vector { start, end } => point(*end - *start),
@@ -165,7 +160,6 @@ fn circle_equation(c: Point2, r: f64) -> ValueDto {
     }
 }
 
-// --- conic ---
 /// Er `text` den innskrevne likningen, bare skrevet på nytt?
 fn repeats(object: &GeoObject, text: &str) -> bool {
     let Some(typed) = object.definition.expr() else { return false };
@@ -185,14 +179,13 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     if written_out {
         return None;
     }
-    // --- lists --- ja/nei-svar.
+    // Ja/nei-svar.
     if object.is_predicate()
         && let GeoValue::Number(v) = object.value
     {
         let word = if v == 0.0 { "usann" } else { "sann" };
         return Some(ValueDto { text: word.to_owned(), latex: format!(r"\text{{{word}}}") });
     }
-    // --- /lists ---
     if object.kind.is_sampled() || object.kind == Kind::Text {
         return (!object.value.is_defined()).then(|| Value::Number(f64::NAN).dto());
     }
@@ -213,14 +206,13 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
         GeoValue::Line(l) => line_equation(l.origin, l.dir).map(plain),
         GeoValue::Ray { .. } => None,
         GeoValue::Circle { center, radius } => Some(circle_equation(*center, *radius)),
-        // --- conic --- likningen, med mindre den står i definisjonen fra før.
+        // Likningen, med mindre den står i definisjonen fra før.
         GeoValue::Conic(c) => {
             crate::conic::decimal(object, c).filter(|v| !equation || !repeats(object, &v.text))
         }
         GeoValue::Polygon(points) => {
             Some(Value::Number(skolecas_geo::geom::signed_area(points).abs()).dto())
         }
-        // --- 3d ---
         value @ GeoValue::Space(_) => {
             let typed = matches!(
                 &object.definition,
@@ -254,7 +246,6 @@ fn extremum(c: &Construction, object: &GeoObject) -> Option<Extremum> {
     })
 }
 
-// --- resultatlinjer ---
 /// Linjene under definisjonen, i formen objektet er satt til. Ja/nei-svar skrives av
 /// grensesnittet, på språket som er valgt.
 fn result_lines(
@@ -291,7 +282,6 @@ fn result_lines(
         (None, _) => decimal.map(alone).unwrap_or_default(),
     }
 }
-// --- /resultatlinjer ---
 
 pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> ObjectDto {
     // Alle objekter i konstruksjonen kan skrives; en tom definisjon vil vise at noe er galt.
@@ -314,7 +304,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
             problem = Some(ErrorDto::from(message.clone()));
             (None, None)
         }
-        // --- conic --- standardformen er den eksakte visningen.
+        // Standardformen er den eksakte visningen.
         None if object.kind == Kind::Conic => (
             crate::conic::exact(object).filter(|v| {
                 !matches!(object.definition, Definition::Expression(_)) || !repeats(object, &v.text)
@@ -326,14 +316,12 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
             (exact_expr.as_ref().map(cas_engine::shown), decimal_value(object))
         }
     };
-    // --- lists ---
     let boolean = match object.value {
         GeoValue::Number(v) if object.is_predicate() => truth(v),
         _ => None,
     };
     let exact_value = exact_value.filter(|_| !object.is_predicate());
     let result = result_lines(object, exact_value.as_ref(), exact_expr.as_ref(), decimal.as_ref());
-    // --- /lists ---
     let slider = object.slider.and_then(|s| {
         let value = object.value.as_number()?;
         Some(SliderDto { value, min: s.min, max: s.max, step: s.step })
@@ -353,7 +341,6 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
             },
         ),
         visible: object.style.visible,
-        // --- dynamics ---
         color: c.color_of(object.id).unwrap_or_else(|| object.style.color.clone()),
         line_width: object.style.line_thickness,
         exact: object.style.exact,
@@ -364,18 +351,12 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
         slider,
         error: problem,
         pending: c.is_pending(object.id),
-        // --- conic ---
         conic: crate::conic::info(object),
-        // --- vector form ---
         vector_form: c.vector_form(object.id),
-        // --- lists ---
         boolean,
-        // --- dynamics ---
         trace: object.style.look.trace,
-        // --- grafsøk ---
         searched: c.search_limit(object.id),
         incomplete: object.search_incomplete(),
-        // --- flyt ---
         no_values: crate::flow::no_values(c, object),
     }
 }

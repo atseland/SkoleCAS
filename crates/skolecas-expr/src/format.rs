@@ -110,6 +110,15 @@ pub fn fixed_text(value: f64, decimals: u8) -> String {
 /// Tall på en akse får tierpotens fra denne størrelsen, så merkene ikke går i hverandre.
 const TICK_LIMIT: f64 = 1e6;
 
+/// Et «pent» mellomrom mellom delestreker: minste tall på formen 1, 2 eller 5 ganger en
+/// tierpotens som er minst `raw`. `tolerance` er hvor stor andel `raw` kan ligge over tallet uten
+/// at det neste velges. `raw` må være positiv og endelig.
+pub fn nice_step(raw: f64, tolerance: f64) -> f64 {
+    let power = 10f64.powf(raw.log10().floor());
+    let factor = [1.0, 2.0, 5.0].into_iter().find(|f| f * power >= raw * (1.0 - tolerance));
+    factor.unwrap_or(10.0) * power
+}
+
 /// Tallmerket på en akse: så mange desimaler som steget mellom merkene krever.
 pub fn tick_text(value: f64, step: f64) -> String {
     if !value.is_finite() || value.abs() < step.abs() * 1e-6 {

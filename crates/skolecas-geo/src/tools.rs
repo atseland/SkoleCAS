@@ -8,9 +8,8 @@ use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, Op, TextOp};
 use skolecas_expr::msg;
 
-use crate::compute::{intersect, intersection_count, project};
-// --- dynamics ---
 use crate::ShapeDef;
+use crate::compute::{intersect, intersection_count, project};
 use crate::construction::literal;
 use crate::graph;
 use crate::picks::{Picked, Picks};
@@ -64,17 +63,14 @@ pub enum Tool {
     /// Objekt, sentrum og faktor.
     Dilate,
     Slider,
-    // --- conic ---
     /// To brennpunkter og et punkt på kurven.
     Ellipse,
     Hyperbola,
     /// Brennpunkt og styrelinje, i valgfri rekkefølge.
     Parabola,
     ConicFivePoints,
-    // --- locus ---
     /// Punktet som skal tegne stedet, deretter punktet på et objekt som flyttes.
     Locus,
-    // --- dynamics ---
     /// Hjørnet medianen går fra, deretter de to andre.
     Median,
     /// En mangekant, eller tre hjørner.
@@ -177,7 +173,7 @@ impl Picked for Pick {
 }
 
 fn is_circle(k: ObjectKind) -> bool {
-    // --- conic --- tangentverktøyet virker på begge.
+    // Tangentverktøyet virker på begge.
     matches!(k, ObjectKind::Circle | ObjectKind::Conic)
 }
 
@@ -259,12 +255,9 @@ impl Tool {
             (T::Reflect, 1) => Some(ObjectOrPoint(K::is_straight)),
             (T::Rotate | T::Dilate, 1) => Some(Point),
             (T::Translate, 1) => Some(Object(is_vector)),
-            // --- conic ---
             (T::Ellipse | T::Hyperbola, 0..=2) => Some(Point),
             (T::ConicFivePoints, 0..=4) => Some(Point),
-            // --- locus ---
             (T::Locus, 0 | 1) => Some(Object(|k| k == K::Point)),
-            // --- dynamics ---
             (
                 T::Median
                 | T::Circumcenter
@@ -484,17 +477,6 @@ impl ToolSession {
         self.value = Some(value);
     }
 
-    /// Grensene nye glidere får.
-    pub fn set_slider(&mut self, spec: SliderSpec) {
-        self.slider = spec;
-    }
-
-    /// Toleransen [`Self::click`] bruker for å lukke en mangekant mot et nytt førstepunkt.
-    /// [`Self::click_world`] oppgir sin egen.
-    pub fn set_tolerance(&mut self, tolerance: f64) {
-        self.tolerance = tolerance;
-    }
-
     /// Venter verktøyet på [`Self::provide_value`]?
     pub fn awaiting_value(&self) -> bool {
         self.tool.needs_value() && !self.picks.is_empty() && self.tool.slot(&self.picks).is_none()
@@ -611,7 +593,7 @@ impl ToolSession {
         use Definition as D;
         use Tool as T;
 
-        // --- dynamics --- en tekst på et nytt sted lager ikke noe punkt.
+        // En tekst på et nytt sted lager ikke noe punkt.
         if self.tool == T::Text {
             return self.build_text(c);
         }
@@ -645,7 +627,7 @@ impl ToolSession {
                 let param = c.value(*carrier).and_then(|v| project(v, at)).unwrap_or(0.0);
                 vec![D::PointOnObject { object: *carrier, param }]
             }
-            // --- conic --- med kjeglesnitt lages bare punktene som finnes (grenen under).
+            // Med kjeglesnitt lages bare punktene som finnes (grenen under).
             (T::Intersect, [a, b])
                 if kinds.iter().all(|k| k.is_intersectable())
                     && !kinds.contains(&ObjectKind::Conic) =>
@@ -692,11 +674,10 @@ impl ToolSession {
             }
             (T::Tangents, [_, _]) => {
                 let (circle, point) = point_last(&ids);
-                // --- conic --- fra et punkt på et kjeglesnitt går det bare én tangent.
+                // Fra et punkt på et kjeglesnitt går det bare én tangent.
                 let count = crate::conic::tangent_count(&c.state, point, circle);
                 (0..count).map(|index| D::Tangent { point, circle, index }).collect()
             }
-            // --- conic ---
             (T::Ellipse, [f1, f2, p]) => {
                 vec![D::Conic(crate::ConicDef::EllipsePoint { f1: *f1, f2: *f2, point: *p })]
             }
@@ -713,9 +694,7 @@ impl ToolSession {
                     .map_err(|_| GeoError::InvalidDefinition(msg!("tool.needsPicks")))?;
                 vec![D::Conic(crate::ConicDef::FivePoints { points })]
             }
-            // --- locus ---
             (T::Locus, [point, driver]) => vec![D::Locus { point: *point, driver: *driver }],
-            // --- dynamics ---
             (T::Centroid, [polygon]) => {
                 vec![D::Shape(ShapeDef::CentroidPolygon { polygon: *polygon })]
             }
@@ -804,7 +783,6 @@ impl ToolSession {
         Ok(created)
     }
 
-    // --- dynamics ---
     /// Teksten i punktet som er valgt, eller på stedet det ble klikket.
     fn build_text(&self, c: &mut Construction) -> Result<Vec<ObjectId>, GeoError> {
         let missing = GeoError::InvalidDefinition(msg!("tool.needsValue"));

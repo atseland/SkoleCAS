@@ -218,7 +218,7 @@ fn acceptor(kind: ObjectKind) -> fn(ObjectKind) -> bool {
     }
 }
 
-// ---- Innsetting -------------------------------------------------------------------------------
+// Innsetting.
 
 fn nodes(expr: &Expr) -> usize {
     1 + expr.children().into_iter().map(nodes).sum::<usize>()
@@ -627,7 +627,7 @@ impl Construction {
     }
 }
 
-// ---- Klikk ------------------------------------------------------------------------------------
+// Klikk.
 
 /// Et verktøy brukeren har laget, i bruk: inndataene velges i rekkefølge, og nye punkter lages
 /// først når alle er valgt.

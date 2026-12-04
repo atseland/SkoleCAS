@@ -6,7 +6,7 @@ use skolecas_expr::{Expr, eval_f64};
 
 use crate::construction::{GeoObject, State, free_number, literal, literal_value};
 use crate::expression::{self, GeoEnv};
-use crate::{Construction, Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, Point2};
+use crate::{Construction, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, Point2};
 
 /// En tekst med plass i koordinatsystemet.
 #[derive(Debug, Clone, PartialEq)]
@@ -85,15 +85,10 @@ impl Construction {
             for id in self.state.topological_order() {
                 self.state.refresh(id);
             }
-            // --- sheet ---
             if self.state.has_cells() {
                 crate::sheet::recalculate(&mut self.state);
             }
         }
-    }
-
-    pub fn labeling(&self) -> Labeling {
-        self.labeling
     }
 
     /// Hvilke objekter som får etikett når de lages. Eksisterende objekter endres ikke.
@@ -159,13 +154,5 @@ impl Construction {
     /// Kan objektet vises som en glider i grafikkfeltet?
     pub fn slider_position(&self, id: ObjectId) -> Option<Point2> {
         self.state.objects.get(&id)?.slider?.position
-    }
-
-    /// Er definisjonen et fritt punkt?
-    pub fn is_free_point(&self, id: ObjectId) -> bool {
-        self.state
-            .objects
-            .get(&id)
-            .is_some_and(|o| matches!(o.definition, Definition::FreePoint { .. }))
     }
 }

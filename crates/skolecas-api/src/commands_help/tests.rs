@@ -512,10 +512,9 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
     assert_eq!(command_help("Summer", Language::En)[0].name, "Sum");
 }
 
-// --- lists ---
 /// Navn som står i flere oppføringer, og hvordan motoren avgjør hvilken som menes.
 const DISPATCHED: &[(&str, &[&str])] = &[
-    // --- dynamics --- med tre punkter er `Median` medianen i trekanten.
+    // Med tre punkter er `Median` medianen i trekanten.
     ("Median", &["Median", "Medianlinje"]),
     // Med tall er `Normal` fordelingen, med geometri den vinkelrette linjen.
     ("Normal", &["Normalfordeling", "Vinkelrett"]),
@@ -567,7 +566,6 @@ fn cas_rows_see_lists_made_by_commands() {
     assert_eq!(row.output.map(|v| v.text), Some("7".to_owned()), "{:?}", row.error);
 }
 
-// --- kommandonavn ---
 /// Navn leksikalanalysen med hensikt ikke leser som et kall når de står alene foran en parentes:
 /// koordinatene (`x(x + 1)` er et produkt når `x` ikke gjelder et punkt), `r2`, som også er en
 /// celle, og skrivemåter bare regnearkformler har.
@@ -725,9 +723,7 @@ fn no_two_spellings_differ_only_in_case() {
     let clashes: Vec<_> = spellings.into_values().filter(|s| s.len() > 1).collect();
     assert!(clashes.is_empty(), "{clashes:?}");
 }
-// --- /kommandonavn ---
 
-// --- kommandonavn ---
 /// `root(a, n)` er n-te rot, `Root(f)` nullpunktene. Skrevet med liten forbokstav og ett argument
 /// forklares forskjellen, i stedet for at kallet blir stående urørt.
 #[test]

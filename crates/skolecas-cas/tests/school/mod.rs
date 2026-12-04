@@ -25,7 +25,7 @@ fn close(a: f64, b: f64) -> bool {
     (a - b).abs() <= 1e-8 * (1.0 + a.abs().max(b.abs()))
 }
 
-// ---- Matriser ---------------------------------------------------------------------------------
+// Matriser.
 
 type Grid = Vec<Vec<f64>>;
 
@@ -242,7 +242,7 @@ fn linear_systems_and_matrix_equations() {
     }
 }
 
-// ---- Taylor -----------------------------------------------------------------------------------
+// Taylor.
 
 const TAYLOR: &[(&str, &str)] = &[
     ("e^x", "0"),
@@ -291,7 +291,7 @@ fn taylor_polynomials() {
     }
 }
 
-// ---- Rekker, følger og prosent ------------------------------------------------------------------
+// Rekker, følger og prosent.
 
 #[test]
 fn series_and_sequences() {
@@ -427,7 +427,7 @@ fn percent_and_growth() {
     }
 }
 
-// ---- Trigonometri -----------------------------------------------------------------------------
+// Trigonometri.
 
 const PERIODIC: &[&str] = &[
     "sin(x) = 1/2",

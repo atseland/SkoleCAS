@@ -102,7 +102,6 @@ fn zeros(f: &dyn Fn(f64) -> f64, from: f64, to: f64) -> Vec<f64> {
     found.points
 }
 
-// --- ufullstendige søk ---
 thread_local! {
     /// Antall numeriske søk så langt som ikke kunne se alle løsningene.
     static INCOMPLETE: Cell<u64> = const { Cell::new(0) };
@@ -118,7 +117,6 @@ pub(crate) fn watching<T>(run: impl FnOnce() -> T) -> (T, bool) {
     let result = run();
     (result, INCOMPLETE.get() != before)
 }
-// --- /ufullstendige søk ---
 
 /// Et søk på en graf: slaget, grafene og intervallet.
 type Search = (u8, ObjectId, Option<ObjectId>, u64, u64);
@@ -157,7 +155,6 @@ impl Drop for SharedSearches {
     }
 }
 
-// --- locus ---
 /// Mens denne lever, huskes ingen søk. Til kladder der samme objekt får nye verdier hele tiden.
 pub(crate) struct Unshared(Option<HashMap<Search, Answer>>);
 
@@ -172,7 +169,6 @@ impl Drop for Unshared {
         FOUND.set(self.0.take());
     }
 }
-// --- /locus ---
 
 fn shared(search: Search, find: impl FnOnce() -> Vec<Point2>) -> Vec<Point2> {
     if let Some((points, incomplete)) =
@@ -193,7 +189,6 @@ fn shared(search: Search, find: impl FnOnce() -> Vec<Point2>) -> Vec<Point2> {
     points
 }
 
-// --- inline ---
 /// Definisjonene av punktene en grafkommando uten intervall finner akkurat nå.
 pub(crate) fn definitions(
     state: &State,
@@ -238,7 +233,6 @@ pub(crate) fn definition(
         _ => return None,
     })
 }
-// --- /inline ---
 
 /// Nullpunktene til grafen i `[from, to]`.
 pub(crate) fn root_points(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
@@ -448,7 +442,6 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
         let difference = |x: f64| (x - c.x).powi(2) + (f(x) - c.y).powi(2) - r * r;
         return on_graph(zeros(&difference, from.max(c.x - r), to.min(c.x + r)));
     }
-    // --- conic ---
     if let GeoValue::Conic(c) = &other.value {
         let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
         return on_graph(zeros(&at, from, to));
@@ -487,7 +480,7 @@ pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f
     let Some(object) = state.objects.get(&id).filter(|o| o.value.is_defined()) else {
         return Vec::new();
     };
-    // --- conic --- parametrisert, ikke sporet i et rutenett.
+    // Parametrisert, ikke sporet i et rutenett.
     if let GeoValue::Conic(c) = &object.value {
         return c.polylines(view);
     }
@@ -505,7 +498,6 @@ pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f
             borders(expr, &mut sides);
             sides.iter().flat_map(|s| implicit_curve(s, &env, view, resolution)).collect()
         }
-        // --- ode ---
         (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {
             crate::ode::curves(state, expr, view)
         }
@@ -562,7 +554,6 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
             let d = f(p.x, p.y).abs() / gradient;
             (d <= tolerance).then_some(d)
         }
-        // --- ode ---
         (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {
             crate::ode::distance(state, expr, p, tolerance)
         }

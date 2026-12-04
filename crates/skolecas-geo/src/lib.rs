@@ -19,15 +19,12 @@
 //! assert_eq!(c.value(m).unwrap().as_point(), Some(Point2::new(3.0, 1.0)));
 //! ```
 
-// --- dynamics ---
 mod actions;
-// --- /dynamics ---
 pub mod angles;
+mod color;
 mod command;
 mod compute;
-// --- conic ---
 mod conic;
-// --- /conic ---
 mod construction;
 mod defer;
 mod definition;
@@ -40,102 +37,68 @@ mod picks;
 mod polynomial;
 mod search;
 pub use search::WHOLE_LINE;
+mod distributions;
+mod fit;
 mod history;
 mod hit;
-// --- inline ---
 mod inline;
-// --- /inline ---
-// --- lists ---
-mod fit;
-mod lists;
-mod vectors;
-// --- /lists ---
-// --- custom tools ---
-mod macros;
-// --- /custom tools ---
-// --- animation export ---
-mod motion;
-// --- /animation export ---
 mod input;
 mod inputs;
-// --- locus ---
+mod lists;
 mod locus;
-// --- /locus ---
 mod look;
-// --- matrix ---
+mod macros;
 mod matrices;
-// --- /matrix ---
 mod memo;
 mod modes;
+mod motion;
 mod names;
 mod naming;
-// --- ode ---
 mod ode;
-// --- /ode ---
+mod panel;
 mod primitives;
 mod record;
-// --- dynamics ---
 mod shapes;
-mod text;
-// --- /dynamics ---
-// --- sheet ---
 mod sheet;
-// --- 3d ---
 mod space;
 mod style;
 pub mod symbolic;
+mod text;
 mod tools;
 mod value;
-// --- probability ---
-mod distributions;
-mod panel;
-// --- /probability ---
+mod vectors;
 
 use serde::{Deserialize, Serialize};
 
-// --- dynamics ---
 pub use actions::{ColorRule, parse_color};
-pub use shapes::{ArcValue, ShapeDef};
-pub use text::TextPiece;
-// --- conic ---
+pub use color::{hex_digits, long_hex};
 pub use conic::{Conic, ConicDef, ConicShape, ConicType, polar, tangent};
-// --- /conic ---
 pub use construction::{Construction, GeoObject, TextRow};
 pub use defer::DeferPolicy;
 pub use definition::{Definition, ObjectKind};
 pub use error::GeoError;
 pub use expression::GeoEnv;
 pub use geom::{Point2, Vec2};
-// --- inline ---
 pub use inline::InlineDef;
-// --- /inline ---
 pub use input::Suggestion;
 pub use inputs::SampleKey;
 pub use look::{Dash, LabelContent, Labeling, Look, PointStyle};
 pub use modes::TextPlacement;
-// --- help ---
 pub use names::{engine_command_names, is_reserved_command_name};
-// --- kommandonavn ---
+pub use shapes::{ArcValue, ShapeDef};
+pub use text::TextPiece;
 mod legacy;
 pub use legacy::NameRepairs;
-// --- /kommandonavn ---
-// --- /help ---
+pub use macros::{CustomTool, CustomToolSession, ToolInput, ToolStep, ToolStyle};
+pub use motion::Motion;
 pub use primitives::{GeoPrimitive, Label, Shape};
 pub use record::{LoadError, Record};
-// --- sheet ---
 pub use sheet::SheetCell;
 pub use skolecas_num::Viewport;
 pub use skolecas_sheet as spreadsheet;
-// --- 3d ---
 pub use space::{Solid, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue};
 pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};
 pub use tools::{Click, Tool, ToolOutcome, ToolSession};
-// --- custom tools ---
-pub use macros::{CustomTool, CustomToolSession, ToolInput, ToolStep, ToolStyle};
-// --- /custom tools ---
-// --- animation export ---
-pub use motion::Motion;
-// --- /animation export ---
 pub use value::{AngleArc, AngleValue, GeoValue, Line};
 
 /// Identifikator for et objekt i konstruksjonen.

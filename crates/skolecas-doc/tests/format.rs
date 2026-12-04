@@ -117,7 +117,6 @@ fn full_document() -> Document {
             output: Some(CasOutput { text: "x = 1.41".into(), latex: Some(r"x = 1.41".into()) }),
         }],
         spreadsheet: BTreeMap::from([("A1".into(), "2".into()), ("B7".into(), "=A1^2".into())]),
-        // --- sheet ---
         spreadsheet_layout: Some(json!({"widths": {"A": 120}})),
         views: Views {
             graphics: graphics_view(3.0, GridType::Polar),
@@ -145,17 +144,14 @@ fn full_document() -> Document {
             labeling: Labeling::PointsOnly,
             chosen: true,
         },
-        exam_mode: ExamMode { enabled: true, profile: Some("vgs".into()), started: Some(5) },
-        // --- probability ---
         probability: Some(serde_json::json!({ "distribution": "normal" })),
-        // --- /probability ---
-        // --- dynamics ---
         dynamics: Some(serde_json::json!({ "perspectives": [] })),
-        // --- /dynamics ---
-        // --- custom tools ---
         custom_tools: Some(serde_json::json!([{ "name": "Passer" }])),
-        // --- /custom tools ---
-        unknown: BTreeMap::from([("senere".into(), json!([1, 2]))]),
+        unknown: BTreeMap::from([
+            // Eldre versjoner skrev dette feltet; det brukes ikke, men blir stående.
+            ("examMode".into(), json!({ "enabled": false })),
+            ("senere".into(), json!([1, 2])),
+        ]),
     }
 }
 
@@ -193,7 +189,7 @@ fn json_uses_the_agreed_names() {
 }
 
 #[test]
-fn archive_has_readme_deflated_document_and_optional_thumbnail() {
+fn archive_has_readme_and_deflated_document() {
     let bytes = to_bytes(&full_document()).unwrap();
     let mut archive = ZipArchive::new(Cursor::new(&bytes)).unwrap();
     assert_eq!(archive.len(), 2);
@@ -202,13 +198,6 @@ fn archive_has_readme_deflated_document_and_optional_thumbnail() {
     assert!(readme.contains("SkoleCAS"));
     let method = archive.by_name("document.json").unwrap().compression();
     assert_eq!(method, zip::CompressionMethod::Deflated);
-    assert_eq!(thumbnail_from_bytes(&bytes).unwrap(), None);
-
-    let dir = TempDir::new();
-    let path = dir.0.join("med-bilde.skcas");
-    save_with_thumbnail(&full_document(), Some(b"\x89PNG"), &path).unwrap();
-    assert_eq!(load_thumbnail(&path).unwrap().as_deref(), Some(&b"\x89PNG"[..]));
-    assert_eq!(load(&path).unwrap(), full_document());
 }
 
 #[test]
@@ -391,8 +380,6 @@ fn recent_files_are_limited_ordered_and_persisted() {
 
     recent.remove(&PathBuf::from("/tmp/10.skcas"));
     assert_eq!(recent.files().len(), MAX_RECENT_FILES - 1);
-    recent.clear();
-    assert!(recent.files().is_empty());
 
     fs::write(app.join("recent.json"), "{ødelagt").unwrap();
     assert!(RecentFiles::load(&app).files().is_empty());

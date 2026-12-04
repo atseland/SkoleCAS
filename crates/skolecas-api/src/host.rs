@@ -12,10 +12,8 @@ use crate::exam::Exam;
 use crate::exam_policy::NO_OPENING;
 use crate::{AppSettings, ErrorDto, RecentDto, Session, deep};
 
-// --- filer ---
 const RECENT_FILE: &str = "recent.json";
 const AUTOSAVE_FILE: &str = "autosave.skcas";
-// --- /filer ---
 
 pub(crate) const DOCUMENT_REPLACED: Message = msg!("file.documentReplaced");
 
@@ -30,30 +28,22 @@ pub struct Host {
     autosaved: Option<u64>,
     /// Navnet på et dokument som aldri er lagret, på brukerens språk.
     pub untitled: String,
-    // --- settings/export/exam ---
     pub(crate) app: AppSettings,
     pub(crate) exam: Exam,
-    // --- /settings/export/exam ---
-    // --- dynamics ---
     /// Perspektivene som er lagret for alle dokumenter.
     pub(crate) perspectives: Vec<crate::Perspective>,
-    // --- custom tools ---
     /// Appens verktøybibliotek.
     pub(crate) library: crate::custom_tools::Shelf,
-    // --- animation export ---
     /// Eksporten som pågår.
     pub(crate) animation: Option<crate::animate::Animation>,
-    // --- filer ---
     /// Datamappens uleselige filer og meldingene til brukeren.
     pub(crate) files: AppData,
-    // --- skall ---
     /// Innholdsnummeret til et dokument som ikke lot seg skrive ut etter en panic.
     pub(crate) suspect: Option<u64>,
 }
 
 impl Host {
     pub fn new(dir: Option<PathBuf>) -> Self {
-        // --- filer ---
         let mut files = AppData::default();
         let recent = dir.as_deref().map(|dir| {
             skolecas_doc::remove_stale_temp_files(dir);
@@ -70,19 +60,12 @@ impl Host {
                 None
             }
         });
-        // --- /filer ---
-        // --- settings/export/exam ---
         let app = dir.as_deref().map(|d| AppSettings::load(d, &mut files)).unwrap_or_default();
         let exam = Exam::resume(dir.as_deref(), &mut files);
-        // --- dynamics ---
         let perspectives =
             dir.as_deref().map(|d| crate::perspectives::load(d, &mut files)).unwrap_or_default();
         let mut session = Session::new();
-        // --- ytelse ---
         session.set_defer_policy(Some(skolecas_geo::DeferPolicy::default()));
-        // --- /ytelse ---
-        // --- /settings/export/exam ---
-        // --- custom tools ---
         let library = dir
             .as_deref()
             .map(|d| crate::custom_tools::load_library(d, &mut files))
@@ -102,7 +85,7 @@ impl Host {
             files,
             suspect: None,
         };
-        // --- skall --- etter at eksamen er tatt opp igjen, så fritekst holdes utenfor.
+        // Etter at eksamen er tatt opp igjen, så fritekst holdes utenfor.
         host.apply_defaults();
         host.sync_library();
         host
@@ -123,7 +106,6 @@ impl Host {
         if self.recovery.is_some() {
             return Ok(());
         }
-        // --- filer ---
         if self.files.is_locked(dir, AUTOSAVE_FILE) {
             return Err(msg!("file.oldBackup"));
         }
@@ -194,7 +176,6 @@ impl Host {
         skolecas_doc::discard_autosave(dir).map_err(Reason::reason)
     }
 
-    // --- skall ---
     /// Brukeren lukker uten å lagre: fjern sikkerhetskopien, og ikke skriv den på nytt for det
     /// samme innholdet.
     pub(crate) fn abandon_changes(&mut self) -> Result<(), Message> {
@@ -237,7 +218,6 @@ impl Host {
             Err(error) => Err(error.into()),
         })?
     }
-    // --- /skall ---
 
     fn remember(&mut self, path: &Path) {
         self.recent.add(path);

@@ -6,6 +6,7 @@ use skolecas_expr::msg;
 use skolecas_expr::to_text;
 use skolecas_geo::{
     ColorRule, DEPENDENT, Dash, GeoError, INK, LabelContent, ObjectId, PALETTE, Point2, PointStyle,
+    long_hex,
 };
 
 use crate::errors::geo_error;
@@ -39,7 +40,6 @@ pub struct PropsDto {
     pub has_slider: bool,
     /// Vises glideren i grafikkfeltet?
     pub slider_shown: bool,
-    // --- dynamics ---
     pub trace: bool,
     pub breakpoint: bool,
     /// Uttrykkene bak en dynamisk farge: fargetonen, eller rødt, grønt og blått. Tom uten.
@@ -70,7 +70,6 @@ pub struct PropsPatch {
     pub slider_shown: Option<bool>,
     /// Hvor en glider som slås på, legges.
     pub slider_at: Option<[f64; 2]>,
-    // --- dynamics ---
     pub trace: Option<bool>,
     pub breakpoint: Option<bool>,
     /// Tom liste fjerner den dynamiske fargen.
@@ -88,13 +87,10 @@ pub enum PropsResult {
     },
 }
 
-fn known_color(color: &str) -> bool {
-    PALETTE.contains(&color)
-        || color == INK
-        || color == DEPENDENT
-        || (color.len() == 7
-            && color.starts_with('#')
-            && color.chars().skip(1).all(|c| c.is_ascii_hexdigit()))
+/// Fargen slik den lagres: et navn fra paletten, eller en egen farge som `#rrggbb`.
+fn stored_color(color: &str) -> Option<String> {
+    let named = PALETTE.contains(&color) || color == INK || color == DEPENDENT;
+    if named { Some(color.to_owned()) } else { long_hex(color) }
 }
 
 fn invalid(message: Message) -> GeoError {
@@ -134,7 +130,6 @@ impl Session {
                     selectable: !style.look.unselectable,
                     has_slider: object.slider.is_some(),
                     slider_shown: object.slider.is_some_and(|s| s.position.is_some()),
-                    // --- dynamics ---
                     trace: style.look.trace,
                     breakpoint: style.look.breakpoint,
                     color_rule: style
@@ -176,12 +171,12 @@ impl Session {
                 style.visible = patch.visible.unwrap_or(style.visible);
                 style.label_visible = patch.label_visible.unwrap_or(style.label_visible);
                 if let Some(color) = &patch.color {
-                    if !known_color(color) {
+                    let Some(color) = stored_color(color) else {
                         field = "color";
                         return Err(invalid(msg!("prop.colorForm")));
-                    }
-                    style.color = color.clone();
-                    // --- dynamics --- en valgt farge erstatter den dynamiske.
+                    };
+                    style.color = color;
+                    // En valgt farge erstatter den dynamiske.
                     style.look.color_rule = None;
                 }
                 style.line_thickness = clamped(patch.line_width, style.line_thickness, 0.5, 12.0);
@@ -195,13 +190,11 @@ impl Session {
                 if let Some(caption) = &patch.caption {
                     look.caption = caption.chars().take(MAX_CAPTION).collect();
                 }
-                // --- dynamics ---
                 look.trace = patch.trace.unwrap_or(look.trace);
                 look.breakpoint = patch.breakpoint.unwrap_or(look.breakpoint);
                 look.fixed = patch.fixed.unwrap_or(look.fixed);
                 look.unselectable = patch.selectable.map_or(look.unselectable, |s| !s);
                 c.set_style(id, style)?;
-                // --- dynamics ---
                 if let Some(channels) = &patch.color_rule {
                     field = "colorRule";
                     let channels = channels
@@ -235,7 +228,7 @@ impl Session {
             }
             Ok(())
         });
-        // --- dynamics --- et spor som slås av, fjernes; slås det på, begynner det her.
+        // Et spor som slås av, fjernes; slås det på, begynner det her.
         if result.is_ok() && patch.trace == Some(false) {
             ids.iter().for_each(|id| {
                 self.trace_clear(Some(*id));

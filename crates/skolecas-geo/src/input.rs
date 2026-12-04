@@ -8,18 +8,14 @@ use skolecas_expr::{Expr, UnaryOp, to_text};
 
 use crate::command::{self, Kind as GraphKind};
 use crate::compute;
-// --- probability ---
-// --- /probability ---
 use crate::construction::{image_source, literal_value};
 use crate::expression;
 use crate::graph;
+use crate::lists;
 use crate::naming::{auto_name, is_valid_name, typed_number_name};
 use crate::search::{DEFAULT_RANGE, WHOLE_LINE};
 use crate::style::PALETTE;
 use crate::symbolic::{self, StateLookup};
-// --- lists ---
-use crate::lists;
-// --- /lists ---
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, SliderSpec};
 
 /// Flest punkter ett forslag lager.
@@ -38,7 +34,6 @@ pub enum Suggestion {
     Intersections,
 }
 
-// --- kommandonavn ---
 /// Hva en definisjon på øverste nivå er.
 enum Intent {
     /// `Farge`, `Vis`, `Skjul` og `SettVerdi`.
@@ -100,7 +95,6 @@ fn several_solutions(expr: &Expr, count: usize) -> GeoError {
         _ => msg!("geo.severalSolutions", count = count),
     })
 }
-// --- /kommandonavn ---
 
 /// En inntasting delt i navn og definisjon.
 struct Parsed {
@@ -134,11 +128,10 @@ impl Construction {
         let structural = crate::space::is_space_value(&self.state, &value)
             || expression::is_region(&value)
             || expression::curve_parts(&value).is_some()
-            // --- ode ---
             || crate::ode::is_call(&value)
             || expression::text_parts(&value).is_some()
             || matches!(value, Expr::List(_) | Expr::Text(_) | Expr::Tuple(_));
-        // --- lists --- `x` i vilkåret til `Filtrer` gjør ikke uttrykket til en funksjon.
+        // `x` i vilkåret til `Filtrer` gjør ikke uttrykket til en funksjon.
         if structural || !lists::uses_x(&value) {
             return Parsed { name, expr: value };
         }
@@ -203,7 +196,7 @@ impl Construction {
     ) -> Result<Vec<ObjectId>, GeoError> {
         // Kommandoargumenter og målefunksjoner viser til objekter som må finnes.
         if matches!(expr, Expr::Call { name, args } if expression::is_hook(name)
-            // --- 3d --- kommandoene viser til objekter som må finnes.
+            // Kommandoene viser til objekter som må finnes.
             || crate::space::claims(&self.state, name, args))
         {
             return Ok(Vec::new());
@@ -215,7 +208,6 @@ impl Construction {
             expression::called_names(expr, &mut called);
             expression::free_names(expr)
         };
-        // --- lists ---
         let mut reserved = BTreeSet::new();
         lists::never_sliders(expr, &mut reserved);
         if own.is_some_and(|n| names.contains(n) || called.contains(n)) {
@@ -249,16 +241,15 @@ impl Construction {
             let object = state.get_mut(id)?;
             if new
                 && (object.kind.is_sampled()
-                    // --- 3d ---
                     || matches!(object.kind, ObjectKind::Surface | ObjectKind::Curve3)
-                    // --- conic --- innskrevne likninger får farge etter tur, konstruerte ikke.
+                    // Innskrevne likninger får farge etter tur, konstruerte ikke.
                     || (object.kind == ObjectKind::Conic
                         && matches!(object.definition, Definition::Expression(_)))
                     || matches!(object.kind, ObjectKind::Number | ObjectKind::List))
             {
                 object.style.color = colored.to_owned();
             }
-            // --- ode --- navnet ville stått midt i retningsfeltet.
+            // Navnet ville stått midt i retningsfeltet.
             if new && object.definition.expr().is_some_and(crate::ode::is_field) {
                 object.style.label_visible = false;
             }
@@ -318,14 +309,13 @@ impl Construction {
     /// blir glidere. Alt blir ett angresteg.
     pub fn input(&mut self, expr: Expr) -> Result<Vec<ObjectId>, GeoError> {
         self.transaction(|c| {
-            // --- dynamics --- `Farge`, `Vis`, `Skjul` og `SettVerdi`.
+            // `Farge`, `Vis`, `Skjul` og `SettVerdi`.
             if let Some(changed) = c.input_action(&expr) {
                 return changed;
             }
             if let Some(created) = c.input_command(&expr)? {
                 return Ok(created);
             }
-            // --- named ---
             let chosen = matches!(&expr, Expr::Assign { params: None, .. });
             let Parsed { name, expr } = c.shape(expr, None)?;
             if let Some(id) = name.as_deref().and_then(|n| c.find(n)) {
@@ -349,7 +339,7 @@ impl Construction {
             let id = ObjectId(c.next_id + 1);
             c.next_id = id.0;
             let sliders = c.add_missing_sliders(&expr, name.as_deref())?;
-            // --- kommandonavn --- en løsning uten navn heter `L`.
+            // En løsning uten navn heter `L`.
             let solution = symbolic::is_solution(&expr);
             let definition = Definition::Expression(expr);
             let name = match name {
@@ -383,7 +373,6 @@ impl Construction {
         Ok(sliders)
     }
 
-    // --- kommandonavn ---
     /// Hva uttrykket er som definisjon. Inntasting og redigering leser det likt.
     fn classify(&self, expr: &Expr) -> Result<Intent, GeoError> {
         let value = match expr {
@@ -397,7 +386,6 @@ impl Construction {
         // `Normal(μ, σ, x)` er en fordeling, `Vektor(P)` en stedsvektor og `Median` av annet enn
         // tre punkter statistikk; romkommandoer er vanlige uttrykk.
         if !command::takes(&self.state, call, args) {
-            // --- 3d ---
             return Ok(match crate::space::split(&self.state, expr) {
                 Some(parts) => Intent::Split(parts),
                 None => Intent::Value,
@@ -406,7 +394,7 @@ impl Construction {
         if let Some((kind, ids)) = command::graph_command(&self.state, call, args) {
             return Ok(Intent::Graph(kind, ids));
         }
-        // --- inline --- `Skjæring(f, y = 2)`.
+        // `Skjæring(f, y = 2)`.
         let found = match command::inline_graph_command(&self.state, call, args) {
             Some(Ok(found)) if found.is_empty() => return Err(no_points()),
             Some(found) => found,
@@ -436,7 +424,7 @@ impl Construction {
     ) -> Option<Result<Definition, GeoError>> {
         let [rest @ .., number] = args else { return None };
         let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
-        // --- inline --- `GrafSkjæring(x^2, x + 2, 1)`.
+        // `GrafSkjæring(x^2, x + 2, 1)`.
         if let Some(found) = command::inline_graph_command(&self.state, call, rest) {
             return Some(match found {
                 Ok(mut found) if index <= found.len() => Ok(found.swap_remove(index - 1)),
@@ -499,7 +487,6 @@ impl Construction {
                 self.input_definitions(name, found)?
             }
             Intent::Commands(definitions) => self.input_definitions(name, definitions)?,
-            // --- 3d ---
             Intent::Split(parts) => {
                 let mut created = Vec::new();
                 for part in parts {
@@ -510,7 +497,6 @@ impl Construction {
         };
         Ok(Some(created))
     }
-    // --- /kommandonavn ---
 
     fn graph_command(
         &mut self,
@@ -540,7 +526,6 @@ impl Construction {
     fn nothing_in_range(&self, kind: GraphKind, ids: &[ObjectId]) -> Option<GeoError> {
         let definition = graph::definition(&self.state, kind, ids, 0, WHOLE_LINE)?;
         graph::limited_search(&self.state, &definition)?;
-        // --- ufullstendige søk ---
         let (from, to) = WHOLE_LINE;
         let (_, incomplete) =
             graph::watching(|| graph::definitions(&self.state, kind, ids, from, to));
@@ -576,12 +561,7 @@ impl Construction {
         }
     }
 
-    /// Hvor mange løsninger forslaget har akkurat nå, også dem som finnes som punkter fra før.
-    pub fn suggestion_count(&self, id: ObjectId, suggestion: Suggestion) -> usize {
-        self.suggestion_count_checked(id, suggestion).0
-    }
-
-    /// Som [`Self::suggestion_count`], og om det numeriske søket meldte at det kan mangle noen.
+    /// Hvor mange punkter forslaget finner, og om det numeriske søket meldte at det kan mangle noen.
     pub fn suggestion_count_checked(&self, id: ObjectId, suggestion: Suggestion) -> (usize, bool) {
         graph::watching(|| self.count_solutions(id, suggestion))
     }
@@ -625,12 +605,11 @@ impl Construction {
             if let Some(new) = given.as_deref().filter(|n| *n != old) {
                 c.rename(id, new)?;
             }
-            // --- named ---
             if matches!(&expr, Expr::Assign { params: None, .. }) {
                 c.mark_named(id)?;
             }
             let name = given.unwrap_or(old);
-            // --- kommandonavn --- samme tolkning som ved inntasting.
+            // Samme tolkning som ved inntasting.
             let found = match c.classify(&expr)? {
                 Intent::Value => None,
                 Intent::Commands(definitions) => Some(definitions),
@@ -654,7 +633,6 @@ impl Construction {
                     several => Err(several_solutions(&expr, several.len())),
                 };
             }
-            // --- /kommandonavn ---
             let parsed = c.shape(expr, Some(&name))?;
             c.replace(id, parsed.expr)?;
             c.require_result(id)

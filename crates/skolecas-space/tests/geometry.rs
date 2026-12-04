@@ -52,10 +52,6 @@ fn line_plane_cases() {
     close(t, 0.5, 1e-12);
     assert_eq!(line_plane(&line(Vec3::ZERO, Vec3::X), &p), LinePlane::Parallel);
     assert_eq!(line_plane(&line(v(0.0, 0.0, 2.0), Vec3::X), &p), LinePlane::Contained);
-    let s = Segment3 { a: Vec3::ZERO, b: Vec3::Z };
-    assert_eq!(segment_plane(&s, &p), None);
-    let s = Segment3 { a: Vec3::ZERO, b: Vec3::Z * 4.0 };
-    vclose(segment_plane(&s, &p).unwrap(), v(0.0, 0.0, 2.0), 1e-12);
 }
 
 #[test]
@@ -110,14 +106,6 @@ fn sphere_intersections() {
     }
     assert!(matches!(plane_sphere(&plane(0.0, 0.0, 1.0, 8.0), &s), PlaneSphere::Tangent(_)));
     assert_eq!(plane_sphere(&plane(0.0, 0.0, 1.0, 9.0), &s), PlaneSphere::Miss);
-
-    let a = Sphere::new(Vec3::ZERO, 5.0).unwrap();
-    let b = Sphere::new(v(6.0, 0.0, 0.0), 5.0).unwrap();
-    let Some(PlaneSphere::Circle(c)) = sphere_sphere(&a, &b) else { panic!() };
-    vclose(c.center, v(3.0, 0.0, 0.0), 1e-12);
-    close(c.radius, 4.0, 1e-12);
-    assert_eq!(sphere_sphere(&a, &Sphere::new(v(11.0, 0.0, 0.0), 5.0).unwrap()), None);
-    assert_eq!(sphere_sphere(&a, &a), None);
 }
 
 #[test]
@@ -152,24 +140,8 @@ fn projections_and_reflections() {
     vclose(reflect_point(v(3.0, 4.0, 5.0), &p), v(3.0, 4.0, -3.0), 1e-12);
     vclose(reflect_vector(v(1.0, 0.0, 1.0), &p), v(1.0, 0.0, -1.0), 1e-12);
     let l = line(v(0.0, 0.0, 3.0), v(1.0, 2.0, 2.0));
-    let projected = project_line_on_plane(&l, &p).unwrap();
-    assert!(p.contains(projected.at(0.0)) && p.contains(projected.at(5.0)));
-    vclose(projected.dir, v(1.0, 2.0, 0.0), 1e-12);
-    assert!(project_line_on_plane(&line(Vec3::ZERO, Vec3::Z), &p).is_err());
     let m = reflect_line(&l, &p);
     vclose(m.at(1.0), v(1.0, 2.0, -3.0), 1e-12);
-    let other = plane(1.0, 0.0, 1.0, 4.0);
-    let mirrored = reflect_plane(&other, &p);
-    for q in [v(4.0, 0.0, 0.0), v(0.0, 7.0, 4.0), v(2.0, 1.0, 2.0)] {
-        assert!(mirrored.contains(reflect_point(q, &p)));
-    }
-    vclose(
-        reflect_point_in_line(v(1.0, 1.0, 7.0), &line(Vec3::ZERO, Vec3::Z)),
-        v(-1.0, -1.0, 7.0),
-        1e-12,
-    );
-    let s = reflect_sphere(&Sphere::new(v(0.0, 0.0, 4.0), 2.0).unwrap(), &p);
-    vclose(s.center, v(0.0, 0.0, -2.0), 1e-12);
 }
 
 fn square(side: f64) -> Vec<Vec3> {

@@ -120,7 +120,6 @@ impl<'a> Painter<'a> {
         (lo < hi).then(|| (origin + dir * lo, origin + dir * hi))
     }
 
-    // --- conic ---
     /// Et punkt på kurven godt inne i utsnittet.
     fn visible_point(&self, conic: &Conic) -> Option<Point2> {
         let vp = *self.vp;
@@ -230,7 +229,6 @@ impl<'a> Painter<'a> {
                 self.push(FILL, layer, DrawItem::Polygon { points, style, object: id });
                 anchor = anchor.map(|_| at(start + sweep / 2.0, radius * 1.5));
             }
-            // --- dynamics ---
             Shape::Arc { arc } => {
                 let radius = arc.radius / self.ux.min(self.uy);
                 // Omtrent en strek per fire piksler langs buen.
@@ -243,14 +241,12 @@ impl<'a> Painter<'a> {
                     self.polyline(CURVE, layer, along.collect(), style, id);
                 }
             }
-            // --- locus ---
             Shape::Path { lines } => {
                 for line in lines {
                     let points = line.iter().map(|p| xy(*p)).collect();
                     self.polyline(CURVE, layer, points, style.clone(), id);
                 }
             }
-            // --- conic ---
             Shape::Conic { conic } => {
                 if let ConicShape::Point(p) = conic.shape {
                     let item =
@@ -265,7 +261,7 @@ impl<'a> Painter<'a> {
             }
         }
         if let (Some(l), Some(at)) = (label, anchor) {
-            // --- conic --- etiketten står der kurven synes.
+            // Etiketten står der kurven synes.
             let at = match &primitive.shape {
                 Shape::Conic { conic } => self.visible_point(conic).unwrap_or(at),
                 _ => at,
@@ -318,7 +314,6 @@ impl Painter<'_> {
         let vp = *self.vp;
         let layer = object.style.layer;
         let mut style = self.style(&object.style);
-        // --- dynamics ---
         dynamic(c, object, &mut style);
         let ObjectId(id) = object.id;
         // Definisjonen selv er ulikheten; skrivemåten med navn foran brukes ikke her.
@@ -357,7 +352,7 @@ impl Painter<'_> {
 
     fn text_box(&mut self, c: &Construction, object: &GeoObject) {
         let Some(mut placed) = c.text_placement(object.id) else { return };
-        // --- dynamics --- verdiene i teksten.
+        // Verdiene i teksten.
         placed.text = crate::templates::render(c, &placed.text);
         let mut style = Style { point_size: TEXT_PX, ..self.style(&object.style) };
         dynamic(c, object, &mut style);
@@ -406,7 +401,6 @@ impl Painter<'_> {
     }
 }
 
-// --- dynamics ---
 fn dynamic(c: &Construction, object: &GeoObject, style: &mut Style) {
     if object.style.look.color_rule.is_some()
         && let Some(color) = c.color_of(object.id)
@@ -432,7 +426,6 @@ pub(crate) fn thin(style: &skolecas_geo::Style, color: &str) -> Style {
         point_size: style.point_size * 2.0,
     }
 }
-// --- /dynamics ---
 
 /// Gummistrikken til et verktøy.
 pub(crate) fn preview(primitives: &[GeoPrimitive], vp: &Viewport) -> Vec<DrawItem> {

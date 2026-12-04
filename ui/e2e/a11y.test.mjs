@@ -80,7 +80,7 @@ async function check(name) {
   );
 }
 
-// ---------------------------------------------------------------- tilstander
+// Tilstander.
 
 const SEED = [
   "f(x) = x^2 - 3",
@@ -303,7 +303,7 @@ const SCENARIOS = {
     await t.dialog("Substituer").waitFor();
     await check(name);
   },
-  // --- flyt --- Beskjed med «Angre», merknadene om CAS og tomme grafer, og feil ved feltet.
+  // Beskjed med «Angre», merknadene om CAS og tomme grafer, og feil ved feltet.
   "Beskjeder og merknader": async (name) => {
     await t.rpc("cas_eval", { row: 1, text: "p(x) := x^2", mode: "exact" });
     await seed(["A = (0, 0)", "B = (2, 0)", "s = Linjestykke(A, B)", "h(x) = 1/0"]);
@@ -365,7 +365,7 @@ describe("Universell utforming", () => {
   });
 });
 
-// ---------------------------------------------------------------- tastatur og skjermleser
+// Tastatur og skjermleser.
 
 const press = async (key) => {
   await t.idle();
@@ -567,7 +567,7 @@ function keyboardTests() {
   });
 }
 
-// ---------------------------------------------------------------- visning
+// Visning.
 
 /** Kontrasten mellom to farger skrevet som `#rrggbb`. */
 function contrast(a, b) {

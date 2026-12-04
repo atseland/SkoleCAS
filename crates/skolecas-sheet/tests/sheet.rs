@@ -402,9 +402,6 @@ fn data_helpers() {
         ("B4", "=A4*2"),
     ]);
     assert_eq!(s.column_values(range("A1:A100")), vec![1.0, 2.0, 3.0]);
-    assert_eq!(s.points_from_ranges(range("A1:A4"), range("B1:B4")), vec![(1.0, 2.0), (3.0, 6.0)]);
-    let points = s.points_from_ranges(range("A1:A4"), range("B1:B4"));
-    assert!(skolecas_num::linear_regression(&points).is_ok());
 }
 
 #[test]

@@ -89,7 +89,6 @@ const SPACE3: &[&str] = &["A = (0, 0, 0)", "B = (3, 0, 0)", "C = (0, 3, 0)", "D 
 const BASE3: &[&str] =
     &["A = (0, 0, 0)", "B = (3, 0, 0)", "C = (0, 3, 0)", "grunnflate = Mangekant(A, B, C)"];
 const SOLID: &[&str] = &["M = (0, 0, 0)", "terning = Kube(M, 2)"];
-// --- conic ---
 const FOCI: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "P = (0, 4)"];
 const FOCI_RIGHT: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "P = (4, 3)"];
 const FOCUS_LINE: &[&str] = &["F = (0, 1)", "A = (0, -1)", "B = (2, -1)", "d = Linje(A, B)"];
@@ -97,14 +96,11 @@ const FIVE: &[&str] = &["A = (3, 0)", "B = (-3, 0)", "C = (0, 2)", "D = (0, -2)"
 const ELLIPSE: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "k = Ellipse(F, G, 5)"];
 const HYPERBOLA: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "h = Hyperbel(F, G, 2)"];
 const POLE: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "k = Ellipse(F, G, 5)", "P = (8, 2)"];
-// --- /conic ---
-// --- locus ---
 const LOCUS_CIRCLE: &[&str] =
     &["O = (0, 0)", "c = Sirkel(O, 2)", "A = PunktPå(c, 1)", "B = (4, 0)", "M = Midtpunkt(A, B)"];
-// --- /locus ---
 
 pub(super) static ENTRIES: &[Entry] = &[
-    // ---- Algebra ------------------------------------------------------------------------------
+    // Algebra.
     command(
         Category::Algebra,
         &["Løs", "Solve"],
@@ -112,10 +108,8 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(SYM, &["Likning", "Variabel"]),
             f(SYM, &["Likning"]),
             f(SYM, signature::SOLVE),
-            // --- cas-matrices-series-growth-trig ---
             f(SYM, &["Likning", "Variabel", "Fra", "Til"]),
             f(C | K, &["Matrise"]),
-            // --- /cas-matrices-series-growth-trig ---
         ],
         [
             "Løser en likning, en ulikhet eller et system eksakt. En antakelse som v > 0 avgrenser svaret.",
@@ -224,7 +218,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(SYM, "Grense(1/x, x, uendelig)")],
     ),
-    // ---- CAS ----------------------------------------------------------------------------------
+    // CAS.
     command(
         Category::Cas,
         &["NLøs", "NSolve"],
@@ -269,7 +263,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(SYM, "Numerisk(pi, 12)"), ex(SYM, "Numerisk(sqrt(2))")],
     ),
-    // ---- Funksjoner ---------------------------------------------------------------------------
+    // Funksjoner.
     command(
         Category::Functions,
         &["Deriver", "Derivative", "Derivert"],
@@ -711,7 +705,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(C | K, "lcm(4, 6)")],
     ),
-    // ---- Lister -------------------------------------------------------------------------------
+    // Lister.
     command(
         Category::Lists,
         &["Sum", "sum", "Summer"],
@@ -719,7 +713,6 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(SYM, signature::SERIES),
             f(S, &["Område"]),
             f(S, &["Tall", "Tall", "…"]),
-            // --- lists ---
             f(A | C, &["Liste"]),
         ],
         [
@@ -738,7 +731,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Produkt", "Product", "product"],
         &[
             f(SYM, signature::SERIES),
-            // --- lists ---
             f(A | C, &["Liste"]),
         ],
         [
@@ -762,7 +754,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(SYM, "Følge(2n + 1, n, 0, 5)"), ex(SYM, "Følge(k^2, k, 0, 10, 2)")],
     ),
-    // --- lists ---
     command(
         Category::Lists,
         &["Element"],
@@ -1000,7 +991,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[with(&["u = Vektor((1, 2))", "v = Vektor((-2, 1))"], "ErVinkelrett(u, v)")],
     ),
-    // --- /lists ---
     function(
         Category::Lists,
         &["min"],
@@ -1017,14 +1007,13 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[ex(ALL, "max(4, 2, 9)")],
     )
     .hidden(&["maks", "maksimum"]),
-    // ---- Statistikk ---------------------------------------------------------------------------
+    // Statistikk.
     command(
         Category::Statistics,
         &["Snitt", "Mean", "Gjennomsnitt", "Average"],
         &[
             f(S, &["Område"]),
             f(S, &["Tall", "Tall", "…"]),
-            // --- lists ---
             f(A | C, &["Liste"]),
         ],
         ["Gjennomsnittet av tallene.", "Gjennomsnittet av tala.", "The mean of the numbers."],
@@ -1036,7 +1025,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(S, &["Område"]),
             f(S, &["Tall", "Tall", "…"]),
-            // --- lists ---
             f(A | C, &["Liste"]),
         ],
         [
@@ -1052,7 +1040,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(S, &["Område"]),
             f(S, &["Tall", "Tall", "…"]),
-            // --- lists ---
             f(A | C, &["Liste"]),
         ],
         [
@@ -1069,7 +1056,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(S, &["Område"]),
             f(S, &["Tall", "Tall", "…"]),
-            // --- lists ---
             f(A | C, &["Liste"]),
         ],
         [
@@ -1086,7 +1072,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(S, &["Område"]),
             f(S, &["Tall", "Tall", "…"]),
-            // --- lists ---
             f(A | C, &["Liste"]),
         ],
         ["Variansen til et utvalg.", "Variansen til eit utval.", "The variance of a sample."],
@@ -1099,7 +1084,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(S, &["Område"]),
             f(S, &["Tall", "Tall", "…"]),
-            // --- lists ---
             f(A | C, &["Liste"]),
         ],
         [
@@ -1124,7 +1108,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ["Den øvre kvartilen.", "Den øvre kvartilen.", "The upper quartile."],
         &[ex(S, "Kvartil3(1, 3, 5, 7, 9)")],
     ),
-    // ---- Regneark -----------------------------------------------------------------------------
+    // Regneark.
     command(
         Category::Sheet,
         &["Antall", "Count"],
@@ -1154,7 +1138,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(A | S, "Hvis(3 > 2, 10, 20)")],
     ),
-    // ---- Sannsynlighet ------------------------------------------------------------------------
+    // Sannsynlighet.
     command(
         Category::Probability,
         &["Fakultet", "Factorial"],
@@ -1376,7 +1360,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(M, "InversKjikvadrat(4, 0.95)")],
     ),
-    // ---- Geometri -----------------------------------------------------------------------------
+    // Geometri.
     command(
         Category::Geometry,
         &["Midtpunkt", "Midpoint"],
@@ -1543,7 +1527,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[with(TRIANGLE, "Hjørne(poly, 2)")],
     ),
-    // --- conic ---
     command(
         Category::Geometry,
         &["Ellipse"],
@@ -1671,7 +1654,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[with(POLE, "Polarlinje(P, k)")],
     ),
-    // --- /conic ---
     command(
         Category::Geometry,
         &["PunktPå", "PointOn"],
@@ -1705,7 +1687,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[
             with(TWO_GRAPHS, "Skjæring(f, g)"),
-            // --- inline ---
             with(&["k: x^2/16 + y^2/4 = 1"], "Skjæring(k, Linje((0, 1), (2, 2)))"),
             with(SPACE3, "Skjæring(Plan(B, C, D), Linje(A, (1, 1, 1)))"),
         ],
@@ -1770,7 +1751,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Vinkel", "Angle"],
         &[
             f(M, &["Punkt", "Toppunkt", "Punkt"]),
-            // --- lists ---
             f(A, &["Vektor", "Vektor"]),
         ],
         [
@@ -1807,7 +1787,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Lengde", "Length"],
         &[
             f(M, &["Linjestykke"]),
-            // --- lists ---
             f(A | C, &["Liste"]),
         ],
         [
@@ -1853,7 +1832,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[measure(AB, "y(B)")],
     ),
-    // ---- 3D -----------------------------------------------------------------------------------
+    // 3D.
     function(
         Category::Space,
         &["z"],
@@ -2019,7 +1998,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[measure(SOLID, "Overflate(terning)")],
     ),
-    // --- locus ---
     command(
         Category::Geometry,
         &["GeometriskSted", "Locus"],
@@ -2034,8 +2012,6 @@ pub(super) static ENTRIES: &[Entry] = &[
             with(&["a = 1", "P = (a, a^2)"], "GeometriskSted(P, a)"),
         ],
     ),
-    // --- /locus ---
-    // --- dynamics ---
     command(
         Category::Geometry,
         &["Farge", "SetColor"],
@@ -2080,7 +2056,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[with(&["a = 1"], "SettVerdi(a, 3)"), with(AB, "SettVerdi(A, (1, 1))")],
     ),
-    // --- dynamics --- trekanten, buer og passer.
+    // Trekanten, buer og passer.
     command(
         Category::Geometry,
         &["Tyngdepunkt", "Centroid"],
@@ -2165,7 +2141,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ["Sirkelen om et sentrum med lengden til et linjestykke, eller avstanden mellom to punkter, som radius.", "Sirkelen om eit sentrum med lengda til eit linjestykke, eller avstanden mellom to punkt, som radius.", "The circle about a centre whose radius is the length of a segment, or the distance between two points."],
         &[with(ABC, "Passer(A, B, C)"), with(&["A = (0, 0)", "B = (3, 0)", "s = Linjestykke(A, B)", "M = (1, 2)"], "Passer(s, M)")],
     ),
-    // ---- Tekst --------------------------------------------------------------------------------
+    // Tekst.
     command(
         Category::Text,
         &["Tekst", "Text"],
@@ -2191,7 +2167,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(A, "LaTeX(\"x^2 + y^2\", (1, 2))")],
     ),
-    // --- cas-matrices-series-growth-trig ---
     command(
         Category::Algebra,
         &["Determinant"],
@@ -2259,7 +2234,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(C | K, "Identitet(3)")],
     ),
-    // --- ode ---
     command(
         Category::Functions,
         &["LøsODE", "SolveODE"],
@@ -2310,7 +2284,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(A, "Retningsfelt(y' = x - y)"), ex(A, "Retningsfelt(x/y, 15)")],
     ),
-    // --- /ode ---
     command(
         Category::Functions,
         &["Taylor", "TaylorPolynomial", "Taylorpolynom"],
@@ -2421,5 +2394,4 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(SYM, "Prosentendring(80, 100)")],
     ),
-    // --- /cas-matrices-series-growth-trig ---
 ];

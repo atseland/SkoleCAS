@@ -10,11 +10,9 @@ use skolecas_api::{ExamEventKind, Language};
 pub(crate) type Filter = (&'static str, &'static [&'static str]);
 
 pub(crate) const FILTER: Filter = ("SkoleCAS", &["skcas"]);
-// --- custom tools ---
 pub(crate) fn tool_filter(language: Language) -> Filter {
     (language.pick("SkoleCAS-verktøy", "SkoleCAS-verktøy", "SkoleCAS tools"), &["skverktøy"])
 }
-// --- sheet ---
 pub(crate) const CSV_FILTER: Filter = ("CSV", &["csv", "tsv", "txt"]);
 
 /// Filtypen i lagredialogen, etter endelsen på det foreslåtte navnet.
@@ -25,10 +23,8 @@ pub(crate) fn filter(suggested: &str, language: Language) -> Filter {
         Some("md") => ("Markdown", &["md"]),
         Some("csv") => ("CSV", &["csv"]),
         Some("txt") => (language.pick("Tekst", "Tekst", "Text"), &["txt"]),
-        // --- animation export ---
         Some("gif") => ("GIF", &["gif"]),
         Some("zip") => ("Zip", &["zip"]),
-        // --- custom tools ---
         Some("skverktøy") => tool_filter(language),
         _ => FILTER,
     }

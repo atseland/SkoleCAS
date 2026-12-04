@@ -56,7 +56,7 @@ pub(crate) fn is_linear(lhs: &Expr, rhs: &Expr, rules: &Rules) -> bool {
     [lhs, rhs].into_iter().all(|side| degree(side, rules).is_some_and(|d| d <= 1))
 }
 
-// --- x og y ---
+// Polynomer av grad høyst to i x og y.
 
 /// Koeffisientene `[x², xy, y², x, y, 1]`.
 type Quadratic = [f64; 6];
@@ -134,7 +134,7 @@ pub(crate) fn linear(expr: &Expr, env: &dyn Env) -> Option<[f64; 3]> {
     Some([x, y, one])
 }
 
-// --- én variabel ---
+// Polynomer i én variabel.
 
 /// Høyeste grad som behandles som polynom.
 const MAX_DEGREE: usize = 60;

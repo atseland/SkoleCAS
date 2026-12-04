@@ -52,11 +52,11 @@ fn variant(d: &D) -> &'static str {
         D::YIntercept { .. } => "YIntercept",
         D::GraphIntersection { .. } => "GraphIntersection",
         D::Expression(_) => "Expression",
-        // --- conic --- alle konstruksjonene prøves i [`conics`].
+        // Alle konstruksjonene prøves i [`conics`].
         D::Conic(_) => "Conic",
-        // --- inline --- se [`written`].
+        // Se [`written`].
         D::Inline(_) => "Inline",
-        // --- dynamics --- se [`dynamics`].
+        // Se [`dynamics`].
         D::Locus { .. } => "Locus",
         D::Shape(_) => "Shape",
     }
@@ -117,12 +117,10 @@ fn tool_id(tool: Tool) -> Option<&'static str> {
         Tool::Translate => "translate",
         Tool::Dilate => "dilate",
         Tool::Slider => "slider",
-        // --- conic ---
         Tool::Ellipse => "ellipse",
         Tool::Hyperbola => "hyperbola",
         Tool::Parabola => "parabola",
         Tool::ConicFivePoints => "conic5",
-        // --- dynamics ---
         Tool::Locus => "locus",
         Tool::Median => "median",
         Tool::Centroid => "centroid",
@@ -170,12 +168,10 @@ const TOOLS: [Tool; 46] = [
     Tool::Translate,
     Tool::Dilate,
     Tool::Slider,
-    // --- conic ---
     Tool::Ellipse,
     Tool::Hyperbola,
     Tool::Parabola,
     Tool::ConicFivePoints,
-    // --- dynamics ---
     Tool::Locus,
     Tool::Median,
     Tool::Centroid,
@@ -289,20 +285,14 @@ fn everything() -> Session {
     assert!(matches!(s_.update_object(a, patch), InputResult::Ok { .. }));
     s.cas_eval(1, "w_1 + 1", CasMode::Numeric);
     s.cas_eval(2, "x^2 = $1", CasMode::Solve);
-    // --- conic ---
     conics(&mut s);
-    // --- 3d ---
     space_everything(&mut s);
-    // --- inline ---
     written(&mut s);
-    // --- lists ---
     lists(&mut s);
-    // --- dynamics ---
     dynamics(&mut s);
     s
 }
 
-// --- dynamics ---
 /// Geometriske steder, langt unna de andre figurene.
 fn dynamics(s: &mut Session) {
     for text in [
@@ -375,7 +365,6 @@ fn dynamics(s: &mut Session) {
     );
 }
 
-// --- lists ---
 /// Listekommandoer, regresjoner, vektorregning og ja/nei-svar. De lagres som uttrykk.
 fn lists(s: &mut Session) {
     for text in [
@@ -417,7 +406,6 @@ fn lists(s: &mut Session) {
     }
 }
 
-// --- inline ---
 /// Navngitte likninger og argumenter skrevet rett inn i kommandoer.
 fn written(s: &mut Session) {
     for text in [
@@ -436,7 +424,6 @@ fn written(s: &mut Session) {
     }
 }
 
-// --- conic ---
 /// Verktøyene og kommandoene for kjeglesnitt, langt unna de andre figurene.
 fn conics(s: &mut Session) {
     tool(s, "ellipse", &[(-103.0, 200.0), (-97.0, 200.0), (-100.0, 204.0)], None);
@@ -473,7 +460,6 @@ fn conics(s: &mut Session) {
     assert!(s.conic_form(k, true));
 }
 
-// --- 3d ---
 /// Ett klikk i 3D-visningen.
 #[track_caller]
 fn space_click(
@@ -657,7 +643,6 @@ fn every_variant_and_tool_survives_saving() {
         assert!(session.set_slider(a, 0.75, None));
         let p = session.objects().into_iter().find(|o| o.name.as_deref() == Some("A")).unwrap().id;
         assert!(session.move_point(p, 100.5, 99.0, 0.01, None));
-        // --- 3d ---
         let q = id(session, "B_7");
         assert!(session.move_point3(q, [2.5, 0.25, 0.0], 0.01, None));
         let k = id(session, "k_7");

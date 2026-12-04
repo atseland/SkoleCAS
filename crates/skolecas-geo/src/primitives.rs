@@ -44,17 +44,14 @@ pub enum Shape {
         start: f64,
         sweep: f64,
     },
-    // --- conic ---
     /// Kjeglesnitt; tegneren deler det opp med [`crate::Conic::polylines`].
     Conic {
         conic: crate::Conic,
     },
-    // --- locus ---
     /// Polylinjer, f.eks. et geometrisk sted.
     Path {
         lines: Vec<Vec<Point2>>,
     },
-    // --- dynamics ---
     /// Sirkelbue eller sektor.
     Arc {
         arc: crate::ArcValue,
@@ -101,7 +98,6 @@ fn shape(value: &GeoValue) -> Option<(Shape, Point2)> {
             let sum = points.iter().fold(Point2::new(0.0, 0.0), |acc, p| acc + *p);
             (Shape::Polygon { points: points.clone() }, sum * (1.0 / points.len() as f64))
         }
-        // --- conic ---
         GeoValue::Conic(c) => {
             let anchor = c.point_at(FRAC_PI_4)?;
             (Shape::Conic { conic: c.clone() }, anchor)
@@ -110,9 +106,7 @@ fn shape(value: &GeoValue) -> Option<(Shape, Point2)> {
             let arc = a.arc?;
             (Shape::Angle { vertex: arc.vertex, start: arc.start, sweep: a.radians }, arc.vertex)
         }
-        // --- dynamics ---
         GeoValue::Arc(a) => (Shape::Arc { arc: *a }, a.at(0.5)),
-        // --- locus ---
         GeoValue::Locus(lines) => {
             let longest = lines.iter().max_by_key(|l| l.len())?;
             let anchor = *longest.get(longest.len() / 8)?;
@@ -124,9 +118,8 @@ fn shape(value: &GeoValue) -> Option<(Shape, Point2)> {
         | GeoValue::Curve { .. }
         | GeoValue::List(_)
         | GeoValue::Text(_)
-        // --- 3d --- tegnes av `Construction::space_items`.
+        // Tegnes av `Construction::space_items`.
         | GeoValue::Space(_)
-        // --- matrix ---
         | GeoValue::Matrix(_)
         | GeoValue::Undefined => return None,
     })
@@ -138,11 +131,8 @@ fn depth(shape: &Shape) -> u8 {
         Shape::Polygon { .. } => 0,
         Shape::Angle { .. } => 1,
         Shape::Line { .. } | Shape::Ray { .. } | Shape::Circle { .. } => 2,
-        // --- conic ---
         Shape::Conic { .. } => 2,
-        // --- locus ---
         Shape::Path { .. } => 2,
-        // --- dynamics ---
         Shape::Arc { arc } if arc.sector => 0,
         Shape::Arc { .. } => 2,
         Shape::Segment { .. } | Shape::Vector { .. } => 3,
@@ -184,7 +174,6 @@ pub(crate) fn sort(primitives: &mut [GeoPrimitive]) {
 }
 
 impl Construction {
-    // --- dynamics ---
     /// Formene til ett objekt, slik det står nå.
     pub fn primitives_of(&self, id: ObjectId) -> Vec<GeoPrimitive> {
         let mut found = self.get(id).map(primitives_of).unwrap_or_default();
@@ -211,7 +200,7 @@ impl Construction {
             .filter(|o| self.is_shown(o.id))
             .partition(|o| matches!(o.value, GeoValue::List(_)));
         let mut out: Vec<GeoPrimitive> = others.into_iter().flat_map(primitives_of).collect();
-        // --- lists --- et ledd som allerede tegnes av et eget objekt, tegnes ikke en gang til:
+        // Et ledd som allerede tegnes av et eget objekt, tegnes ikke en gang til:
         // kopien ville ligget oppå punktet og tatt pekeren fra det.
         let copies: Vec<GeoPrimitive> = lists
             .into_iter()
@@ -219,7 +208,6 @@ impl Construction {
             .filter(|p| !out.iter().any(|own| own.shape == p.shape))
             .collect();
         out.extend(copies);
-        // --- dynamics ---
         self.paint(&mut out);
         sort(&mut out);
         out

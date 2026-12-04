@@ -22,7 +22,7 @@ export const a11yApi = {
     call<T>("a11y_tool_pick", { tool, id, viewport }),
 };
 
-// ---------------------------------------------------------------- kunngjøringer
+// Kunngjøringer.
 
 /** Venter så lenge, så raske endringer leses som én melding. */
 const ANNOUNCE_MS = 400;
@@ -67,7 +67,7 @@ function warned(what: string, reason: unknown) {
   logError(`${what} ${String(reason)}`);
 }
 
-// ---------------------------------------------------------------- opplest matematikk
+// Opplest matematikk.
 
 const spoken = new Map<string, string>();
 const MAX_SPOKEN = 500;
@@ -138,14 +138,14 @@ export const speak = async (text: string) => {
   }
 };
 
-// ---------------------------------------------------------------- bevegelse
+// Bevegelse.
 
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const [reducedMotion, setReducedMotion] = createSignal(motion.matches);
 motion.addEventListener("change", (e) => setReducedMotion(e.matches));
 export { reducedMotion };
 
-// ---------------------------------------------------------------- mønstre
+// Mønstre.
 
 export { patterns, setPatterns };
 

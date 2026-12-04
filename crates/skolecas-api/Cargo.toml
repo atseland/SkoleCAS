@@ -14,7 +14,7 @@ skolecas-geo.workspace = true
 skolecas-space.workspace = true
 skolecas-doc.workspace = true
 serde.workspace = true
-# --- animation export --- Faste versjoner, så bildene blir like på alle plattformer. `simd` er av
+# Faste versjoner, så bildene blir like på alle plattformer. `simd` er av
 # av samme grunn.
 tiny-skia = { version = "=0.12.0", default-features = false, features = ["std", "png-format"] }
 ttf-parser = { version = "=0.25.1", default-features = false, features = ["std"] }

@@ -1,6 +1,5 @@
-//! Numerisk integrasjon for den symbolske motoren: dybde-først deling rundt kjente topper, og
-//! svar bare når det kan stoles på. [`super::interval`] (grafen) deler etter størst feil og gir
-//! alltid et tall med `converged`-flagg; de to gir ulike sifre og ulike avslag.
+//! Adaptiv integrasjon med dybde-først deling rundt kjente topper, og svar bare når det kan
+//! stoles på.
 
 use super::rule::RULE_15;
 

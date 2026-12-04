@@ -236,7 +236,6 @@ fn float_exceptions_stay_narrow() {
     assert!(oracle::definite(&p("cot(e^2)"), "x", &a, &b, &p("5 cot(e^2)")).is_err());
 }
 
-// --- ode ---
 #[test]
 fn wrong_ode_solutions_are_rejected() {
     let check = |equation: &str, order: u32, given: &[oracle::ode::Given], answer: &str| {
@@ -252,4 +251,3 @@ fn wrong_ode_solutions_are_rejected() {
     assert!(check("y'' - y = e^x", 2, &[], "y = C_1 e^x + C_2 e^(-x) + e^x/2").is_err());
     assert!(check("y' = y^2", 1, &[], "{y = -1/(x + C_1), y = 1}").is_err(), "gal tapt løsning");
 }
-// --- /ode ---

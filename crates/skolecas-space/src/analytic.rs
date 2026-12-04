@@ -3,10 +3,9 @@
 //! Vinkler er i radianer. Vinkelen mellom linjer og plan er alltid i `[0, π/2]`.
 
 use serde::{Deserialize, Serialize};
-use skolecas_expr::msg;
 
-use crate::geom::{coincide, parallel, tolerance};
-use crate::{Circle3, Line3, Plane, Point3, Segment3, SpaceError, Sphere, Vec3};
+use crate::geom::{parallel, tolerance};
+use crate::{Circle3, Line3, Plane, Point3, Segment3, Sphere, Vec3};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -72,17 +71,6 @@ pub fn line_plane(line: &Line3, plane: &Plane) -> LinePlane {
     LinePlane::Point { point: line.at(t), t }
 }
 
-/// Skjæringen mellom et linjestykke og et plan; `None` hvis de ikke møtes i nøyaktig ett punkt.
-pub fn segment_plane(segment: &Segment3, plane: &Plane) -> Option<Point3> {
-    let line = segment.line().ok()?;
-    match line_plane(&line, plane) {
-        LinePlane::Point { point, t } if (-crate::EPS..=1.0 + crate::EPS).contains(&t) => {
-            Some(point)
-        }
-        _ => None,
-    }
-}
-
 pub fn plane_plane(a: &Plane, b: &Plane) -> PlanePlane {
     let (a, b) = (a.normalized(), b.normalized());
     if parallel(a.normal, b.normal) {
@@ -145,23 +133,6 @@ pub fn plane_sphere(plane: &Plane, sphere: &Sphere) -> PlaneSphere {
     }
     let radius = ((sphere.radius - s.abs()) * (sphere.radius + s.abs())).sqrt();
     PlaneSphere::Circle(Circle3 { center, normal: plane.unit_normal(), radius })
-}
-
-/// Skjæringen mellom to kuler som er forskjellige. `None` hvis de ikke møtes (eller er
-/// konsentriske); tangering gir `Tangent`.
-pub fn sphere_sphere(a: &Sphere, b: &Sphere) -> Option<PlaneSphere> {
-    if coincide(a.center, b.center) {
-        return None;
-    }
-    let normal = b.center - a.center;
-    // Radikalplanet: |x − c₁|² − r₁² = |x − c₂|² − r₂².
-    let d = (b.center.length_squared() - a.center.length_squared() - b.radius * b.radius
-        + a.radius * a.radius)
-        / 2.0;
-    match plane_sphere(&Plane { normal, d }, a) {
-        PlaneSphere::Miss => None,
-        hit => Some(hit),
-    }
 }
 
 pub fn distance_point_plane(p: Point3, plane: &Plane) -> f64 {
@@ -230,15 +201,6 @@ pub fn project_on_line(p: Point3, line: &Line3) -> Point3 {
     line.at(line.parameter_of(p))
 }
 
-/// Projeksjonen av en linje ned i et plan. Feiler når linjen står vinkelrett på planet.
-pub fn project_line_on_plane(line: &Line3, plane: &Plane) -> Result<Line3, SpaceError> {
-    if parallel(line.dir, plane.normal) {
-        return Err(SpaceError::Degenerate(msg!("space.perpendicularLine")));
-    }
-    let dir = reflect_vector(line.dir, plane).midpoint(line.dir);
-    Line3::new(project_on_plane(line.point, plane), dir)
-}
-
 pub fn reflect_point(p: Point3, plane: &Plane) -> Point3 {
     project_on_plane(p, plane) * 2.0 - p
 }
@@ -250,17 +212,4 @@ pub fn reflect_vector(v: Vec3, plane: &Plane) -> Vec3 {
 
 pub fn reflect_line(line: &Line3, plane: &Plane) -> Line3 {
     Line3 { point: reflect_point(line.point, plane), dir: reflect_vector(line.dir, plane) }
-}
-
-pub fn reflect_plane(mirrored: &Plane, mirror: &Plane) -> Plane {
-    let normal = reflect_vector(mirrored.normal, mirror);
-    Plane { normal, d: normal.dot(reflect_point(mirrored.anchor(), mirror)) }
-}
-
-pub fn reflect_sphere(sphere: &Sphere, mirror: &Plane) -> Sphere {
-    Sphere { center: reflect_point(sphere.center, mirror), radius: sphere.radius }
-}
-
-pub fn reflect_point_in_line(p: Point3, line: &Line3) -> Point3 {
-    project_on_line(p, line) * 2.0 - p
 }

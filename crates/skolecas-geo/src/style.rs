@@ -37,7 +37,6 @@ impl Style {
             ObjectKind::Point if free => PALETTE[4],
             ObjectKind::Point => DEPENDENT,
             ObjectKind::Polygon => PALETTE[1],
-            // --- dynamics ---
             ObjectKind::Sector => PALETTE[1],
             ObjectKind::Angle => PALETTE[0],
             ObjectKind::Vector => PALETTE[2],
@@ -45,7 +44,6 @@ impl Style {
             | ObjectKind::Equation
             | ObjectKind::Inequality
             | ObjectKind::Curve => PALETTE[0],
-            // --- 3d ---
             ObjectKind::Point3 if free => PALETTE[4],
             ObjectKind::Point3 => DEPENDENT,
             ObjectKind::Surface | ObjectKind::Curve3 => PALETTE[0],

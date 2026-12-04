@@ -81,7 +81,7 @@ function launch(args) {
   });
 }
 
-// --- 3d --- WebGL i programvare, så 3D-testene ikke avhenger av en grafikkprosessor.
+// WebGL i programvare, så 3D-testene ikke avhenger av en grafikkprosessor.
 export const GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 
 /** `args` er flagg til Chromium; andre nettlesere får dem ikke. */

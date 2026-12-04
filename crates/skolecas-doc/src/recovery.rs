@@ -105,10 +105,6 @@ impl RecentFiles {
         self.files.retain(|p| p != path);
     }
 
-    pub fn clear(&mut self) {
-        self.files.clear();
-    }
-
     pub fn files(&self) -> &[PathBuf] {
         &self.files
     }

@@ -1,6 +1,7 @@
 //! Eksport: grafikkvisningen som SVG og PNG, CAS-radene som Markdown og objektene som CSV.
 //! Filer skrives bare dit brukeren velger i filvelgeren.
 
+use crate::base64;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::sync::Mutex;
@@ -33,7 +34,6 @@ fn one() -> f64 {
     1.0
 }
 
-// --- dynamics ---
 #[derive(Deserialize)]
 struct Written {
     format: crate::ProtocolFormat,
@@ -74,29 +74,8 @@ impl Session {
     }
 }
 
-fn base64(text: &str) -> Result<Vec<u8>, Message> {
-    let invalid = || msg!("export.badBase64");
-    let mut out = Vec::with_capacity(text.len() / 4 * 3);
-    let (mut buffer, mut bits) = (0u32, 0u8);
-    for c in text.bytes() {
-        let value = match c {
-            b'A'..=b'Z' => c - b'A',
-            b'a'..=b'z' => c - b'a' + 26,
-            b'0'..=b'9' => c - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            b'=' => break,
-            c if c.is_ascii_whitespace() => continue,
-            _ => return Err(invalid()),
-        };
-        buffer = (buffer << 6) | u32::from(value);
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((buffer >> bits) as u8);
-        }
-    }
-    Ok(out)
+fn image_bytes(data: &str) -> Result<Vec<u8>, Message> {
+    base64::decode(data).ok_or_else(|| msg!("export.badBase64"))
 }
 
 fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
@@ -116,7 +95,6 @@ pub(crate) fn call_file(
         "export_markdown" => "md",
         "export_csv" => "csv",
         "exam_save_log" => "txt",
-        // --- dynamics ---
         "export_protocol" => match arguments::<Written>(args.clone()) {
             Ok(a) => a.format.extension(),
             Err(e) => return Some(Err(e)),
@@ -141,7 +119,7 @@ fn save(
                 host.session.export_svg(&arguments::<ImageRequest>(args)?)?.into_bytes()
             }
             "export_png" => {
-                let bytes = base64(&arguments::<Png>(args)?.data)?;
+                let bytes = image_bytes(&arguments::<Png>(args)?.data)?;
                 if !bytes.starts_with(PNG_MAGIC) {
                     return Err(msg!("export.notPng"));
                 }
@@ -149,7 +127,6 @@ fn save(
             }
             "export_markdown" => host.session.export_markdown()?.into_bytes(),
             "export_csv" => host.session.export_csv()?.into_bytes(),
-            // --- dynamics ---
             "export_protocol" => {
                 let a: Written = arguments(args)?;
                 host.session.protocol_text(a.format, a.language).into_bytes()
@@ -176,9 +153,7 @@ mod tests {
 
     #[test]
     fn decoding() {
-        assert_eq!(base64("aGVp").unwrap(), b"hei");
-        assert_eq!(base64("aGU=").unwrap(), b"he");
-        assert_eq!(base64("iVBORw0KGgo=").unwrap(), PNG_MAGIC);
-        assert!(base64("a!").is_err());
+        assert_eq!(image_bytes("iVBORw0KGgo=").unwrap(), PNG_MAGIC);
+        assert!(image_bytes("a!").is_err());
     }
 }

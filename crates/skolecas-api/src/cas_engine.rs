@@ -72,20 +72,16 @@ fn equation(expr: &Expr) -> Expr {
     }
 }
 
-// --- ode ---
 /// Spørsmålet med definerte funksjoner satt inn, så vinkelsvar kjennes igjen også da.
 pub(crate) fn with_functions(question: &Expr, definitions: &Definitions) -> Expr {
     // Svar fra tidligere rader er forenklet til `sin(π·x/180)`; skrevet i grader er det `sin(x)`.
     angles::degree_form(&symbolic::with_functions(question, &Scope(definitions)))
 }
-// --- /ode ---
 
-// --- cas-matrices-series-growth-trig ---
 /// Desimalformen av et svar skrevet i dokumentets vinkelenhet.
 pub(crate) fn decimal_of(degrees: bool, read: &Expr) -> skolecas_cas::Result<Expr> {
     angles::decimal(degrees, read, DIGITS)
 }
-// --- /cas-matrices-series-growth-trig ---
 
 /// Raden slik knappen gjør den om til en kommando. En definisjon beholder navnet utenpå.
 pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
@@ -107,7 +103,7 @@ pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
 }
 
 fn compute(mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
-    // --- ode --- kurver og retningsfelt er tegninger, ikke svar.
+    // Kurver og retningsfelt er tegninger, ikke svar.
     if let Expr::Call { name, .. } = expr
         && ["NLøsODE", "NSolveODE", "Retningsfelt", "SlopeField"].contains(&name.as_str())
     {
@@ -184,7 +180,7 @@ fn written_all_the_way(c: &Construction, object: &GeoObject) -> bool {
             continue;
         }
         let Some(parent) = c.get(id) else { return false };
-        // --- 3d --- målinger i rommet regnes numerisk.
+        // Målinger i rommet regnes numerisk.
         if !matches!(parent.definition, Source::Expression(_)) || parent.kind.is_space() {
             return false;
         }
@@ -225,9 +221,9 @@ pub(crate) fn answer(
     let exact = shown(result);
     let decimal = match object.kind {
         // Funksjoner og linjer vises i den eksakte formen også i desimalvisningen.
-        // --- matrix --- matriser får elementene som desimaltall.
+        // Matriser får elementene som desimaltall.
         ObjectKind::List | ObjectKind::Matrix => {
-            // --- cas-matrices-series-growth-trig --- svaret står slik det leses i gradmodus;
+            // Svaret står slik det leses i gradmodus;
             // motoren regner i radianer.
             decimal_of(degrees, result)
                 .map_or_else(|_| exact.clone(), |e| shown(&format::rounded_expr(&e)))
@@ -244,7 +240,7 @@ fn has_decimal(expr: &Expr) -> bool {
 
 /// Den eksakte, forenklede formen av et inntastet objekt, når den skiller seg fra definisjonen.
 pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Option<Expr> {
-    // --- 3d --- objekter i rommet har bare tallverdien.
+    // Objekter i rommet har bare tallverdien.
     if object.kind.is_space() {
         return None;
     }
@@ -256,14 +252,13 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &SymbolicCa
     if literal(value) || matches!(object.kind, ObjectKind::Angle | ObjectKind::Text) {
         return None;
     }
-    // --- lists --- vektorer og regnede punkter har tallparet som verdi.
+    // Vektorer og regnede punkter har tallparet som verdi.
     if object.kind == ObjectKind::Vector
         || object.kind == ObjectKind::Point && !matches!(value, Expr::Tuple(_))
     {
         return None;
     }
     let value = &*c.scalar_form(value);
-    // --- /lists ---
     let asked = if c.degrees() { angles::radian_form(value) } else { value.clone() };
     let source = if object.kind == ObjectKind::Number {
         if !object.value.is_defined() || !written_all_the_way(c, object) {

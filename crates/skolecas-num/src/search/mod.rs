@@ -1,7 +1,7 @@
 //! Rotsøk, ekstremalpunkter og Newtons metode. Dette er det eneste stedet det søkes numerisk.
 //!
 //! - [`interval`](self): søket grafen og tekstbeskrivelsen bruker ([`roots_checked`],
-//!   [`extrema`], [`intersections`]). Gir alltid et svar og sier om det er fullstendig.
+//!   [`extrema`]). Gir alltid et svar og sier om det er fullstendig.
 //! - `line`: søket den symbolske motoren bruker. Øker oppløsningen til antallet står stille, og
 //!   dekker også hele tallinja.
 //! - `polynomial`: alle røtter i et polynom.
@@ -15,10 +15,7 @@ mod line;
 mod polynomial;
 mod system;
 
-pub(crate) use interval::roots_of;
-pub use interval::{
-    Extrema, Kind, Roots, derivative, extrema, extrema_checked, intersections, roots, roots_checked,
-};
+pub use interval::{Extrema, Kind, Roots, extrema, extrema_checked, roots, roots_checked};
 pub use line::{
     MAX_ROOTS, all_roots_in, changes_far_out, newton, roots_global, roots_global_around,
     roots_global_counted, roots_in,

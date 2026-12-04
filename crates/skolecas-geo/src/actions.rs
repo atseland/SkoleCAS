@@ -110,15 +110,7 @@ pub fn parse_color(text: &str) -> Option<String> {
     if let Some((_, value)) = NAMED.iter().find(|(names, _)| names.contains(&text.as_str())) {
         return Some((*value).to_owned());
     }
-    let digits = text.strip_prefix('#').filter(|d| d.chars().all(|c| c.is_ascii_hexdigit()))?;
-    match digits.len() {
-        6 => Some(text),
-        3 => Some(digits.chars().fold("#".to_owned(), |mut out, c| {
-            out.extend([c, c]);
-            out
-        })),
-        _ => None,
-    }
+    crate::color::long_hex(&text)
 }
 
 use skolecas_expr::commands::ActionOp as Action;

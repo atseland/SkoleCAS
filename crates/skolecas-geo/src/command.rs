@@ -11,21 +11,15 @@ use skolecas_expr::commands::{self, Command, Op, Owner, Param as P};
 use skolecas_expr::{EmptyEnv, Expr, eval_f64};
 
 use crate::compute::{analyze, intersect, intersection_count};
-// --- conic ---
 use crate::conic;
 use crate::construction::{State, literal, literal_value};
-// --- probability ---
 use crate::distributions;
-// --- /probability ---
 use crate::expression;
 use crate::graph;
-// --- inline ---
 use crate::inline::{self, InlineDef};
 use crate::search;
 use crate::symbolic;
-// --- lists ---
 use crate::vectors;
-// --- /lists ---
 use crate::{Definition, GeoError, ObjectId};
 
 /// Ett argument i en definisjon.
@@ -96,7 +90,6 @@ impl Spec {
     }
 }
 
-// --- dynamics ---
 /// Variantnavnene i [`crate::ShapeDef`].
 const SHAPE_TAGS: [&str; 13] = [
     "Centroid",
@@ -113,14 +106,11 @@ const SHAPE_TAGS: [&str; 13] = [
     "Compass",
     "CompassSegment",
 ];
-// --- /dynamics ---
 
-// --- custom tools ---
 /// Kommandonavnet en variant skrives med.
 pub(crate) fn written_name(tag: &str) -> Option<&'static str> {
     spec_tagged(tag).map(|s| s.row.name())
 }
-// --- /custom tools ---
 
 /// Skal verktøydefinisjonen `tag` ha et objekt på plass nr. `i`?
 pub(crate) fn object_slot(tag: &str, i: usize) -> bool {
@@ -194,13 +184,10 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
         }
         D::YIntercept { object } => ("YIntercept", vec![O(*object)]),
         D::Expression(expr) => (EXPRESSION, vec![E(expr.clone())]),
-        // --- conic ---
         D::Conic(def) => conic::parts(def),
-        // --- locus ---
         D::Locus { point, driver } => ("Locus", vec![O(*point), O(*driver)]),
-        // --- dynamics ---
         D::Shape(def) => (def.tag(), def.object_parents().into_iter().map(O).collect()),
-        // --- inline --- argumentene står slik de ble skrevet.
+        // Argumentene står slik de ble skrevet.
         D::Inline(def) => (
             spec_tagged(def.tool()).map_or("", |s| s.tag),
             def.arguments().iter().cloned().map(E).collect(),
@@ -280,13 +267,10 @@ fn assemble(tag: &str, parts: Vec<Part>) -> Option<Definition> {
         "Extremum" => D::Extremum { object: o(0)?, index: index()?, from: from(), to: to() },
         "YIntercept" => D::YIntercept { object: o(0)? },
         EXPRESSION => D::Expression(e()?),
-        // --- locus ---
         "Locus" => D::Locus { point: o(0)?, driver: o(1)? },
-        // --- dynamics ---
         shape if SHAPE_TAGS.contains(&shape) => {
             D::Shape(crate::ShapeDef::assemble(shape, &objects)?)
         }
-        // --- conic ---
         other => D::Conic(conic::assemble(other, &objects, index(), e())?),
     })
 }
@@ -361,7 +345,7 @@ pub(crate) fn decode(state: &State, tag: &str, args: &[Expr]) -> Result<Definiti
         }
         _ => {
             let spec = &spec_tagged(tag).ok_or(UNKNOWN)?;
-            // --- inline --- et argument som ikke er et navn, der det skal stå et objekt.
+            // Et argument som ikke er et navn, der det skal stå et objekt.
             if args
                 .iter()
                 .enumerate()
@@ -389,7 +373,7 @@ pub(crate) fn interpret(
     args: &[Expr],
 ) -> Result<Vec<Definition>, GeoError> {
     let mut scratch = Cow::Borrowed(state);
-    // --- inline --- skrivemåten til de midlertidige objektene, etter navn i kladden.
+    // Skrivemåten til de midlertidige objektene, etter navn i kladden.
     let mut written = BTreeMap::new();
     let found = resolve(&mut scratch, name, args, &mut written)?;
     found
@@ -405,7 +389,6 @@ pub(crate) fn interpret(
         .collect()
 }
 
-// --- inline ---
 /// Definisjonen med de skrevne argumentene satt inn igjen for de midlertidige objektene.
 fn rewritten(
     scratch: &State,
@@ -476,7 +459,7 @@ fn resolve(
         }
         let state: &State = scratch;
         let attempts: Vec<Vec<Expr>> = if optional {
-            // --- conic --- noen egenskaper og skjæringer har inntil fire løsninger.
+            // Noen egenskaper og skjæringer har inntil fire løsninger.
             (1..=conic::index_limit(spec.tag) as i64)
                 .map(|i| bound.iter().cloned().chain([Expr::int(i)]).collect())
                 .collect()
@@ -509,14 +492,13 @@ fn resolve(
             {
                 found.truncate(intersection_count(state.get(a)?.kind, state.get(b)?.kind));
             }
-            // --- conic ---
             if optional {
                 trim_solutions(state, &mut found)?;
             }
             return Ok(found);
         }
     }
-    // --- lists --- `Normal` med bare tall er nok ment som fordelingen.
+    // `Normal` med bare tall er nok ment som fordelingen.
     if commands::find(Owner::Distribution, name).is_some()
         && args.iter().all(|a| distributions::is_numeric(scratch, a))
     {
@@ -619,9 +601,7 @@ fn expected(name: &str) -> Message {
         "ParabolaFocus" => msg!("expect.parabola"),
         "ConicFivePoints" => msg!("expect.fivePoints"),
         "ConicPolar" => msg!("expect.polar"),
-        // --- locus ---
         "Locus" => msg!("expect.locus"),
-        // --- dynamics ---
         "CircleThreePoints" | "Centroid" | "TriangleMedian" | "Circumcenter" | "Incenter"
         | "Incircle" | "ArcThrough" | "SectorThrough" => msg!("expect.threePoints"),
         "Arc" | "Sector" => msg!("expect.arc"),
@@ -644,11 +624,8 @@ fn claims(owner: Owner, state: &State, name: &str, args: &[Expr]) -> bool {
     match owner {
         // Handlingene utføres før kallet tolkes.
         Owner::Action => true,
-        // --- 3d ---
         Owner::Space => crate::space::claims(state, name, args),
-        // --- probability ---
         Owner::Distribution => distributions::claims(state, name, args),
-        // --- lists ---
         Owner::Vector => vectors::is_call(state, name, args),
         // `Median` av annet enn tre punkter er statistikk.
         Owner::List => !crate::shapes::is_triangle_median(state, args),
@@ -802,9 +779,7 @@ pub(crate) fn inline_graph_command(
         }),
     )
 }
-// --- /inline ---
 
-// --- conic ---
 /// Behold så mange løsninger som finnes akkurat nå: brennpunkter og toppunkter etter undertypen,
 /// skjæringer mellom to krumme kurver, og én tangent når punktet ligger på kjeglesnittet.
 fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoError> {
@@ -832,7 +807,6 @@ fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoE
     }
     Ok(())
 }
-// --- /conic ---
 
 /// Er dette et kall som skjærer grafer: `Skjæring(f, g)` uten nummer og intervall?
 pub(crate) fn graph_command(

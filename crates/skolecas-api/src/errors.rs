@@ -59,7 +59,6 @@ macro_rules! foreign_reasons {
 
 foreign_reasons!(serde_json::Error, std::io::Error, gif::EncodingError);
 
-// --- kommandonavn ---
 /// `root(a, n)` er n-te rot, `Root(f)` nullpunktene: den ene skrivemåten med liten forbokstav og
 /// ett argument er ment som den andre. `Some` med forklaringen når uttrykket har et slikt kall.
 pub(crate) fn ambiguity(expr: &Expr) -> Option<Message> {
@@ -70,4 +69,3 @@ pub(crate) fn ambiguity(expr: &Expr) -> Option<Message> {
         other => other.children().into_iter().find_map(ambiguity),
     }
 }
-// --- /kommandonavn ---

@@ -19,14 +19,12 @@ use crate::{CasMode, Host, ObjectPatch, ToolClick, Viewport};
 pub trait FileChooser {
     fn open_path(&self) -> Option<PathBuf>;
     fn save_path(&self, suggested: &str) -> Option<PathBuf>;
-    // --- custom tools ---
     fn open_tools_path(&self) -> Option<PathBuf> {
         self.open_path()
     }
     fn save_tools_path(&self, suggested: &str) -> Option<PathBuf> {
         self.save_path(suggested)
     }
-    // --- sheet ---
     fn open_csv_path(&self) -> Option<PathBuf> {
         self.open_path()
     }
@@ -37,29 +35,23 @@ pub trait FileChooser {
 
 /// Kommandoene som kan vise en filvelger og derfor må kjøres med [`call_file`].
 pub const FILE_COMMANDS: [&str; 13] = [
-    // --- animation export ---
     "anim_save",
-    // --- custom tools ---
     "customtool_export",
     "customtool_import",
     "save",
     "open",
-    // --- settings/export/exam ---
     "export_svg",
     "export_png",
     "export_markdown",
     "export_csv",
     "exam_save_log",
-    // --- dynamics ---
     "export_protocol",
-    // --- sheet ---
     "sheet_import_csv",
     "sheet_export_csv",
 ];
 
-// --- skall --- vern mot panic, se `guard.rs`.
+// Vern mot panic, se `guard.rs`.
 pub use crate::guard::{ENGINE_PANIC, call_guarded, engine_panic, guarded, lock, try_lock};
-// --- /skall ---
 
 fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
     serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
@@ -93,12 +85,10 @@ struct Slide {
     gesture: Option<u64>,
 }
 
-// --- ytelse ---
 #[derive(Deserialize)]
 struct Release {
     gesture: Option<u64>,
 }
-// --- /ytelse ---
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -163,14 +153,12 @@ struct Row {
     row: usize,
 }
 
-// --- cas ---
 #[derive(Deserialize)]
 struct Show {
     row: usize,
     shown: bool,
 }
 
-// --- calc ---
 #[derive(Deserialize)]
 struct Calculate {
     text: String,
@@ -217,10 +205,8 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             let a: Drag = arguments(args)?;
             reply(host.session.drag_object(a.id, a.dx, a.dy, a.gesture))
         }
-        // --- ytelse ---
         "end_gesture" => reply(host.session.release_gesture(arguments::<Release>(args)?.gesture)),
         "refresh_pending" => reply(host.session.refresh_pending()),
-        // --- /ytelse ---
         "pick" => {
             let a: At = arguments(args)?;
             reply(host.session.pick(a.x, a.y, a.units_per_px))
@@ -250,12 +236,10 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             reply(host.session.cas_eval(a.row, &a.text, a.mode))
         }
         "cas_delete" => reply(host.session.cas_delete(arguments::<Row>(args)?.row)),
-        // --- cas ---
         "cas_show" => {
             let a: Show = arguments(args)?;
             reply(host.session.cas_show(a.row, a.shown))
         }
-        // --- calc ---
         "calculate" => {
             let a: Calculate = arguments(args)?;
             reply(host.session.calculate(&a.text, &a.answers))
@@ -270,48 +254,31 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "recoverable" => reply(host.recoverable()),
         "recover" => reply(host.recover(arguments::<Accept>(args)?.accept)?),
         "autosave" => reply(host.autosave()?),
-        // --- filer ---
         "app_notices" => reply(host.take_notices()),
-        // --- skall ---
         #[cfg(debug_assertions)]
         "test_panic" => crate::guard::test_panic(host, args),
-        // --- /skall ---
         // Resten hører til en modul: `handles` sier hvilke kommandoer, `rpc` utfører dem.
-        // --- probability ---
         c if crate::probability::handles(c) => crate::probability::rpc(&mut host.session, c, args),
-        // --- /probability ---
-        // --- settings/export/exam ---
         c if crate::settings_rpc::handles(c) => crate::settings_rpc::rpc(host, c, args),
-        // --- /settings/export/exam ---
-        // --- animation export ---
         c if crate::animate::handles(c) => crate::animate::rpc(host, c, args),
-        // --- custom tools ---
         c if crate::custom_tools::handles(c) => crate::custom_tools::rpc(host, c, args),
-        // --- dynamics ---
         c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
         c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
         c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),
-        // --- utklipp og flyt --- før «sheet_» og «stats_», som ellers ville tatt dem.
+        // Før «sheet_» og «stats_», som ellers ville tatt dem.
         c if crate::clipboard::handles(c) => crate::clipboard::rpc(&mut host.session, c, args),
         c if crate::flow::handles(c) => crate::flow::rpc(&mut host.session, c, args),
-        // --- sheet ---
         c if crate::sheet::handles(c) => crate::sheet::rpc(host, c, args),
         c if crate::stats::handles(c) => crate::stats::rpc(host, c, args),
         c if crate::table::handles(c) => crate::table::rpc(host, c, args),
-        // --- 3d ---
         c if crate::space::handles(c) => crate::space::rpc(&mut host.session, c, args),
-        // --- conic ---
         c if crate::conic::handles(c) => crate::conic::rpc(&mut host.session, c, args),
-        // --- vector form ---
         c if crate::vector_form::handles(c) => crate::vector_form::rpc(&mut host.session, c, args),
         "ui_snapshot" => crate::snapshot::rpc(host, args),
-        // --- a11y ---
         c if crate::a11y::handles(c) => crate::a11y::rpc(&mut host.session, c, args),
-        // --- help ---
         c if crate::commands_help::handles(c) => {
             crate::commands_help::rpc(&mut host.session, c, args)
         }
-        // --- /help ---
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }
@@ -359,14 +326,12 @@ pub fn call_file(
     args: Value,
     chooser: &dyn FileChooser,
 ) -> Result<Value, ErrorDto> {
-    // --- skall ---
     let result = crate::guard::catching(host, || {
         // Eksamensreglene for filkommandoer håndheves her, for alle sammen.
         let _running = FileCommand::begin(host, command)?;
         dispatch_file(host, command, args, &Watched { host, chooser })
     });
     Ok(result?)
-    // --- /skall ---
 }
 
 fn dispatch_file(
@@ -375,16 +340,12 @@ fn dispatch_file(
     args: Value,
     chooser: &dyn FileChooser,
 ) -> Result<Value, Message> {
-    // --- settings/export/exam ---
     if let Some(result) = crate::export::call_file(host, command, args.clone(), chooser) {
         return result;
     }
-    // --- /settings/export/exam ---
-    // --- animation export ---
     if command == "anim_save" {
         return crate::animate::save(host, chooser);
     }
-    // --- custom tools ---
     if crate::custom_tools::handles_file(command) {
         return crate::custom_tools::call_file(host, command, args, chooser);
     }
@@ -423,7 +384,6 @@ fn dispatch_file(
             lock(host).open(path)?;
             done(true)
         }
-        // --- sheet ---
         c if crate::sheet::handles(c) => crate::sheet::call_file(host, c, args, chooser),
         other => Err(msg!("rpc.unknownFileCommand", name = other)),
     }

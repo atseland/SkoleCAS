@@ -398,10 +398,10 @@ impl Host {
         // Det nye dokumentet skal ikke få fritekst fra appens standardvalg.
         self.session.set_defaults(without_free_text(&self.app.defaults));
         self.new_document()?;
-        // --- utklipp --- formler kopiert før eksamen skal ikke kunne limes inn under den.
+        // Formler kopiert før eksamen skal ikke kunne limes inn under den.
         self.session.clipboard = None;
         self.exam = Exam { active: Some(record), ..Exam::default() };
-        // --- custom tools --- biblioteket skjules under eksamen.
+        // Biblioteket skjules under eksamen.
         self.sync_library();
         Ok(self.exam_status())
     }
@@ -496,7 +496,6 @@ impl Host {
         let summary = finished.record.summary();
         self.exam.finished = Some(finished);
         self.apply_defaults();
-        // --- custom tools ---
         self.sync_library();
         Ok(summary)
     }

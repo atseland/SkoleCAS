@@ -17,15 +17,11 @@ use skolecas_expr::{
 
 use crate::compute::measure;
 use crate::construction::State;
+use crate::distributions;
 use crate::polynomial;
 use crate::symbolic::{self, StateLookup};
-// --- probability ---
-use crate::distributions;
-// --- /probability ---
-// --- lists ---
-use crate::{lists, vectors};
-// --- /lists ---
 use crate::{GeoError, GeoValue, ObjectId, ObjectKind, Vec2};
+use crate::{lists, vectors};
 
 /// Koordinatnavnene; de er bundet i likninger og ulikheter og blir aldri glidere.
 pub(crate) const COORDINATES: [&str; 3] = ["x", "y", "z"];
@@ -50,7 +46,6 @@ const MAX_CALLS: u32 = 20_000;
 
 pub(crate) use skolecas_expr::commands::MeasureOp as Hook;
 
-// --- lists ---
 /// Er uttrykket et ja/nei-spørsmål (`ErParallell(u, v)`)? Verdien er 1 eller 0.
 fn is_predicate(expr: &Expr) -> bool {
     let Expr::Call { name, .. } = expr else { return false };
@@ -90,7 +85,6 @@ fn between(hook: Hook, a: Vec2, b: Vec2) -> Option<f64> {
         _ => cross.abs().atan2(dot),
     })
 }
-// --- /lists ---
 
 fn hook(name: &str) -> Option<Hook> {
     match commands::find(Owner::Measure, name)?.op {
@@ -112,7 +106,6 @@ trait Measurement {
 impl Measurement for Hook {
     fn accepts(self, kinds: &[ObjectKind]) -> bool {
         use ObjectKind as K;
-        // --- 3d ---
         if crate::space::involves_space(self, kinds) {
             return crate::space::accepts(self, kinds);
         }
@@ -123,16 +116,13 @@ impl Measurement for Hook {
                     || (*b == K::Point && a.is_straight())
             }
             (Hook::Angle, [a, b, c]) => [a, b, c].iter().all(|k| **k == K::Point),
-            // --- lists ---
             (Hook::Angle | Hook::Dot, [a, b]) => {
                 [a, b].iter().all(|k| matches!(k, K::Point | K::Vector))
             }
             (Hook::IsParallel | Hook::IsPerpendicular, [a, b]) => {
                 [a, b].iter().all(|k| k.has_direction() || **k == K::Point)
             }
-            // --- conic ---
             (Hook::Area | Hook::Radius, [K::Conic]) => true,
-            // --- dynamics ---
             (Hook::Area | Hook::Perimeter | Hook::Radius, [K::Sector]) => true,
             (Hook::Length | Hook::Perimeter | Hook::Radius, [K::Arc]) => true,
             (Hook::Area | Hook::Perimeter, [k]) => matches!(k, K::Polygon | K::Circle),
@@ -144,7 +134,6 @@ impl Measurement for Hook {
     }
 
     fn apply(self, v: &[&GeoValue]) -> Option<f64> {
-        // --- 3d ---
         let space = matches!(self, Hook::Volume | Hook::SurfaceArea)
             || v.iter().any(|v| matches!(v, GeoValue::Space(_)));
         if space {
@@ -157,7 +146,6 @@ impl Measurement for Hook {
             (Hook::X, [GeoValue::Vector { start, end }]) => Some(end.x - start.x),
             (Hook::Y, [GeoValue::Vector { start, end }]) => Some(end.y - start.y),
             (Hook::Distance, [a, b]) => measure::distance(a, b),
-            // --- lists ---
             (Hook::Angle | Hook::Dot | Hook::IsParallel | Hook::IsPerpendicular, [a, b]) => {
                 between(self, direction(a)?, direction(b)?)
             }
@@ -168,9 +156,7 @@ impl Measurement for Hook {
             (Hook::Perimeter, [a]) => measure::perimeter(a),
             (Hook::Slope, [a]) => measure::slope(a),
             (Hook::Length, [a]) => measure::length(a),
-            // --- conic ---
             (Hook::Radius, [GeoValue::Conic(c)]) => c.radius(),
-            // --- dynamics ---
             (Hook::Radius, [GeoValue::Arc(a)]) => Some(a.radius),
             (Hook::Radius, [a]) => a.as_circle().map(|c| c.1),
             _ => None,
@@ -275,15 +261,12 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
     if symbolic::contains(expr, &StateLookup(state)) {
         return symbolic::check(state, expr);
     }
-    // --- 3d ---
     if let Some(checked) = crate::space::check(state, expr) {
         return checked;
     }
-    // --- lists ---
     if let Some(checked) = lists::check(state, expr).or_else(|| vectors::check(state, expr)) {
         return checked;
     }
-    // --- /lists ---
     let mut parents = BTreeSet::new();
     let p = &mut parents;
     let kind = match expr {
@@ -302,13 +285,12 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             ObjectKind::Point
         }
         Expr::Text(text) => {
-            // --- dynamics --- verdiene teksten viser, er foreldre.
+            // Verdiene teksten viser, er foreldre.
             crate::text::parents(state, text, p);
             ObjectKind::Text
         }
         e if text_parts(e).is_some() => {
             let parts = text_parts(e).ok_or_else(|| invalid(msg!("geo.invalidText")))?;
-            // --- dynamics ---
             crate::text::parents(state, parts.text, p);
             match parts.at {
                 Expr::Tuple(items) if items.len() == 2 => {
@@ -335,7 +317,6 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             walk(state, rhs, &bound, p)?;
             if is_linear_equation(expr) {
                 ObjectKind::Line
-            // --- conic ---
             } else if crate::conic::is_conic_equation(expr) {
                 ObjectKind::Conic
             } else {
@@ -346,7 +327,6 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             walk(state, e, &coordinate_names(), p)?;
             ObjectKind::Inequality
         }
-        // --- ode ---
         e if crate::ode::is_call(e) => return crate::ode::check(state, e),
         e if curve_parts(e).is_some() => {
             let curve = curve_parts(e).ok_or_else(|| invalid(msg!("geo.invalidCurve")))?;
@@ -364,7 +344,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             walk(state, other, &[], p)?;
             match other {
                 Expr::Unary { op: UnaryOp::Degree, .. } => ObjectKind::Angle,
-                // --- lists --- vinkelen mellom to vektorer.
+                // Vinkelen mellom to vektorer.
                 Expr::Call { name, args } if hook(name) == Some(Hook::Angle) && args.len() == 2 => {
                     ObjectKind::Angle
                 }
@@ -388,7 +368,7 @@ pub(crate) fn walk(
     bound: &[String],
     parents: &mut BTreeSet<ObjectId>,
 ) -> Result<(), GeoError> {
-    // --- lists --- vektorregning og listekommandoer.
+    // Vektorregning og listekommandoer.
     if bound.is_empty()
         && let Some(lowered) = vectors::as_number(state, expr)
     {
@@ -399,8 +379,7 @@ pub(crate) fn walk(
     {
         return Ok(());
     }
-    // --- /lists ---
-    // --- vilkår --- en likhet kan stå som vilkår i `If` og i logiske uttrykk.
+    // En likhet kan stå som vilkår i `If` og i logiske uttrykk.
     let conditions: Vec<(&Expr, bool)> = match expr {
         Expr::Call { name, args } if name == "If" => {
             args.iter().enumerate().map(|(i, a)| (a, i % 2 == 0 && i + 1 < args.len())).collect()
@@ -423,7 +402,6 @@ pub(crate) fn walk(
         }
         return Ok(());
     }
-    // --- /vilkår ---
     match expr {
         Expr::Number(_) | Expr::Constant(_) => {}
         Expr::Unary { expr, .. } => walk(state, expr, bound, parents)?,
@@ -445,14 +423,14 @@ pub(crate) fn walk(
             if let Some(h) = hook(name) {
                 let mut kinds = Vec::new();
                 for arg in args {
-                    // --- nested --- `Volum(Kube(A, B))`.
+                    // `Volum(Kube(A, B))`.
                     if let Some(nested) = crate::space::check_nested(state, arg) {
                         let nested = nested?;
                         parents.extend(nested.parents);
                         kinds.push(nested.kind);
                         continue;
                     }
-                    // --- inline --- `Avstand((0, 0), A)`; ikke inne i funksjoner, der
+                    // `Avstand((0, 0), A)`; ikke inne i funksjoner, der
                     // argumentet ville blitt laget på nytt for hver `x`.
                     if bound.is_empty() && !matches!(arg, Expr::Symbol(_)) {
                         let written = crate::inline::check_argument(state, arg)?;
@@ -485,7 +463,6 @@ pub(crate) fn walk(
                 }
                 return Ok(());
             }
-            // --- probability ---
             if state.by_name(name).is_err() && distributions::is_call(name, args.len()) {
                 for (position, arg) in args.iter().enumerate() {
                     // `sann` på plassen til `kumulativ` er ikke et objektnavn.
@@ -500,7 +477,6 @@ pub(crate) fn walk(
             if state.by_name(name).is_err() && skolecas_num::distribution_command(name).is_some() {
                 return Err(GeoError::Arity(name.clone()));
             }
-            // --- /probability ---
             if !is_builtin_function(name) {
                 let object =
                     state.by_name(name).map_err(|_| GeoError::UnknownFunction(name.clone()))?;
@@ -527,14 +503,13 @@ pub(crate) fn walk(
 /// Navnene uttrykket må finne blant objektene: symboler som ikke er bundet av en funksjon, en
 /// kurve eller en likning.
 pub(crate) fn free_names(expr: &Expr) -> BTreeSet<String> {
-    // --- ode --- variablene i `f(x, y)` blir aldri glidere.
+    // Variablene i `f(x, y)` blir aldri glidere.
     if let Some(mut names) = crate::ode::free_names(expr) {
         distributions::flag_names().for_each(|flag| {
             names.remove(flag);
         });
         return names;
     }
-    // --- 3d ---
     if let Some(names) = crate::space::free_names(expr) {
         return names;
     }
@@ -552,12 +527,10 @@ pub(crate) fn free_names(expr: &Expr) -> BTreeSet<String> {
     for coordinate in COORDINATES {
         names.remove(coordinate);
     }
-    // --- probability ---
     // `sann` og `usann` skal aldri bli glidere.
     distributions::flag_names().for_each(|flag| {
         names.remove(flag);
     });
-    // --- /probability ---
     names
 }
 
@@ -566,9 +539,7 @@ pub(crate) fn called_names(expr: &Expr, out: &mut BTreeSet<String>) {
     if let Expr::Call { name, .. } = expr
         && !is_builtin_function(name)
         && !is_hook(name)
-        // --- probability ---
         && skolecas_num::distribution_command(name).is_none()
-    // --- /probability ---
     {
         out.insert(name.clone());
     }
@@ -585,7 +556,6 @@ pub(crate) fn rename_references(
     bound: &[String],
 ) -> Result<(), GeoError> {
     let is_bound = |s: &str| bound.iter().any(|b| b == s);
-    // --- 3d ---
     if let Some(done) = crate::space::rename(expr, old, new, bound) {
         return done;
     }
@@ -621,7 +591,7 @@ pub(crate) fn rename_references(
                 rename_references(a, old, new, bound)?;
             }
         }
-        // --- dynamics --- verdiene en tekst viser.
+        // Verdiene en tekst viser.
         Expr::Text(text) => *text = crate::text::rename(text, old, new),
         Expr::Assign { params, value, .. } => {
             let params = params.clone().unwrap_or_default();
@@ -682,9 +652,7 @@ impl<'a> GeoEnv<'a> {
 impl Env for GeoEnv<'_> {
     fn var(&self, name: &str) -> Option<f64> {
         let Ok(object) = self.state.by_name(name) else {
-            // --- probability ---
             let flag = distributions::flag_value(name);
-            // --- sheet ---
             return flag.or_else(|| crate::sheet::cell_value(self.state, name));
         };
         let value = object.kind.is_numeric().then(|| object.value.as_number().unwrap_or(f64::NAN));
@@ -696,14 +664,11 @@ impl Env for GeoEnv<'_> {
     }
 
     fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
-        // --- probability ---
         let Ok(object) = self.state.by_name(name) else { return distributions::call(name, args) };
-        // --- /probability ---
         self.function(object.id, args)
     }
 
     fn call_expr(&self, name: &str, args: &[Expr]) -> Option<Result<f64, EvalError>> {
-        // --- lists ---
         if let Some(value) = lists::number_call(self.state, name, args) {
             return Some(Ok(value));
         }
@@ -713,7 +678,6 @@ impl Env for GeoEnv<'_> {
                 return Some(eval_f64(&vectors::scalar(self.state, &call), self));
             }
         }
-        // --- /lists ---
         let hook = hook(name)?;
         let objects = args
             .iter()
@@ -721,7 +685,7 @@ impl Env for GeoEnv<'_> {
                 Expr::Symbol(s) => {
                     self.state.by_name(s).ok().map(|o| (o.kind, Cow::Borrowed(&o.value)))
                 }
-                // --- nested --- // --- inline --- samme fordeling som i typesjekken.
+                // Samme fordeling som i typesjekken.
                 other => match other {
                     Expr::Call { name, args } if crate::space::claims(self.state, name, args) => {
                         crate::space::nested_value(self.state, other)

@@ -318,7 +318,7 @@ fn the_view_is_stored_with_the_document() {
         }),
         graphics: Some(skolecas_doc::ViewportBounds { xmin: 1.0, xmax: 5.0, ymin: 2.0, ymax: 4.0 }),
         graphics2: None,
-        // --- camera --- se `crate::camera`.
+        // Se `crate::camera`.
         camera: None,
     };
     assert!(s.set_view_state(update.clone()));
@@ -381,4 +381,18 @@ fn an_unknown_language_in_the_app_settings_keeps_the_rest() {
     let read: crate::AppSettings = serde_json::from_value(json!({ "language": "en" })).unwrap();
     assert_eq!(read.language, Some(crate::Language::En));
     assert_eq!(serde_json::to_value(read).unwrap()["language"], "en");
+}
+
+/// Egne farger godtas likt overalt, og lagres på formen fargevelgeren forstår.
+#[test]
+fn short_colours_are_accepted_and_stored_long() {
+    let mut s = session();
+    let a = ok(&mut s, "A = (1, 1)").id;
+    let patch: PropsPatch = serde_json::from_value(json!({ "color": "#a1c" })).unwrap();
+    assert_eq!(s.set_props(&[a], &patch), PropsResult::Ok);
+    assert_eq!(s.object_props(&[a])[0].color, "#aa11cc");
+    change(&mut s, |c| c.graphics.background = "#123".into());
+    assert_eq!(s.settings().graphics.background, "#112233");
+    change(&mut s, |c| c.graphics.background = "rød".into());
+    assert_eq!(s.settings().graphics.background, "");
 }

@@ -28,11 +28,9 @@ struct ToolDefinition {
     order: u64,
     exact: bool,
     slider: Option<SliderSpec>,
-    // --- conic ---
     /// Likningen til et kjeglesnitt vises på generell form.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     general_form: bool,
-    // --- dynamics ---
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     trace: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -106,7 +104,6 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
         .collect()
 }
 
-// --- settings/export/exam ---
 fn doc_dash(dash: Dash) -> (LineDash, bool) {
     match dash {
         Dash::Auto => (LineDash::Solid, true),
@@ -145,9 +142,9 @@ fn look(object: &ObjectRecord) -> Look {
         condition: None,
         fixed: s.fixed,
         unselectable: s.unselectable,
-        // --- conic --- ligger i geometrikjernens del av posten, se [`record`].
+        // Ligger i geometrikjernens del av posten, se [`record`].
         general_form: false,
-        // --- dynamics --- likeså. Fargeuttrykkene tolkes med vilkårene.
+        // Også der. Fargeuttrykkene tolkes med vilkårene.
         trace: false,
         breakpoint: false,
         color_rule: None,
@@ -170,9 +167,7 @@ fn restore_conditions(c: &mut Construction, objects: &[ObjectRecord]) -> Result<
     c.clear_history();
     Ok(())
 }
-// --- /settings/export/exam ---
 
-// --- dynamics ---
 /// Dynamiske farger kan vise til alle objekter, så de tolkes etter at objektene er laget.
 fn restore_colors(c: &mut Construction, objects: &[ObjectRecord]) -> Result<(), Message> {
     for object in objects {
@@ -204,9 +199,7 @@ fn object_record(record: Record) -> ObjectRecord {
         order: record.order,
         exact: record.style.exact,
         slider: record.slider,
-        // --- conic ---
         general_form: record.style.look.general_form,
-        // --- dynamics ---
         trace: record.style.look.trace,
         breakpoint: record.style.look.breakpoint,
         color_rule: record
@@ -279,12 +272,9 @@ pub(crate) fn write(
                 .map(|o| CasOutput { text: o.text.clone(), latex: Some(o.latex.clone()) }),
         })
         .collect();
-    // --- sheet ---
     crate::sheet::write(c, document)?;
-    // --- probability ---
     document.probability =
         c.panel_state(crate::probability::PANEL).and_then(|s| serde_json::from_str(s).ok());
-    // --- /probability ---
     Ok(())
 }
 
@@ -314,10 +304,8 @@ fn record(object: &ObjectRecord) -> Result<Record, Message> {
             label_visible: s.label_visible,
             layer: s.layer,
             exact: tool.exact,
-            // --- conic ---
             look: Look {
                 general_form: tool.general_form,
-                // --- dynamics ---
                 trace: tool.trace,
                 breakpoint: tool.breakpoint,
                 ..look(object)
@@ -328,7 +316,6 @@ fn record(object: &ObjectRecord) -> Result<Record, Message> {
     })
 }
 
-// --- filer ---
 fn unsaveable(reason: Message) -> Message {
     msg!("file.unsaveable", reason = reason)
 }
@@ -363,7 +350,6 @@ pub(crate) fn read(document: &Document) -> Result<Construction, Message> {
         _ => reason,
     })
 }
-// --- /filer ---
 
 fn read_content(document: &Document) -> Result<Construction, Message> {
     let records = document.objects.iter().map(record).collect::<Result<Vec<_>, _>>()?;
@@ -382,18 +368,14 @@ fn read_content(document: &Document) -> Result<Construction, Message> {
     let degrees = document.settings.angle_unit == AngleUnit::Degrees;
     let mut c = Construction::import_with(&records, rows, degrees).map_err(Reason::reason)?;
     settings.configure(&mut c);
-    // --- probability ---
     if let Some(state) = &document.probability {
         let state = crate::probability::with_points(state.clone());
         c.set_panel_state(crate::probability::PANEL, state.to_string());
         c.clear_history();
     }
-    // --- /probability ---
-    // --- sheet ---
     crate::sheet::read(document, &mut c)?;
     // Vilkår kan vise til celler, så de kommer sist.
     restore_conditions(&mut c, &document.objects)?;
-    // --- dynamics ---
     restore_colors(&mut c, &document.objects)?;
     Ok(c)
 }

@@ -72,7 +72,7 @@ fn reopen(host: &mut Host, dir: &TempDir) {
     assert_eq!(definitions(&other), definitions(host));
 }
 
-// ---- KJ-1 -------------------------------------------------------------------------------------
+// Store lister og følger overlever lagring og åpning.
 
 fn fill_sheet(host: &mut Host, rows: usize) {
     let csv: String = (1..=rows).map(|k| format!("{k};{}\r\n", k * 2)).collect();
@@ -114,7 +114,7 @@ fn many_terms_with_implicit_multiplication_survive_save_and_open() {
     reopen(&mut host, &dir);
 }
 
-// ---- KJ-22 ------------------------------------------------------------------------------------
+// Dype uttrykk fra tråder med vanlig stakk.
 
 fn on_stack<R: Send>(bytes: usize, f: impl FnOnce() -> R + Send) -> R {
     std::thread::scope(|scope| {
@@ -145,7 +145,7 @@ fn deep_expressions_are_saved_and_opened_from_ordinary_threads() {
     });
 }
 
-// ---- KJ-4 -------------------------------------------------------------------------------------
+// Ugyldige filer avvises i stedet for å henge.
 
 fn document_file(dir: &TempDir, document: &Value) -> PathBuf {
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
@@ -180,7 +180,7 @@ fn an_object_without_a_name_is_refused_instead_of_hanging() {
     assert!(error.to_string().contains("navn"), "{error}");
 }
 
-// ---- KJ-11 ------------------------------------------------------------------------------------
+// Eldre og nyere filformat.
 
 fn notices(host: &mut Host) -> Vec<Value> {
     call(host, "app_notices", Value::Null).unwrap().as_array().unwrap().clone()
@@ -251,7 +251,7 @@ fn newer_files_say_so() {
     assert_eq!(saved["futureThing"]["answer"], 42);
 }
 
-// ---- TV-2 / API-8 -----------------------------------------------------------------------------
+// Appdata: skadede filer og atomisk skriving.
 
 #[test]
 fn unreadable_appdata_is_set_aside_and_reported() {
@@ -381,7 +381,7 @@ fn a_failed_write_leaves_the_settings_as_they_were() {
     assert_eq!(call(&mut host, "perspectives", Value::Null).unwrap()["app"], json!([]));
 }
 
-// ---- API-20 -----------------------------------------------------------------------------------
+// En ubesvart sikkerhetskopi.
 
 #[test]
 fn an_unanswered_backup_survives_saving_and_closing() {
@@ -409,7 +409,7 @@ fn an_unanswered_backup_survives_saving_and_closing() {
     assert!(Host::new(Some(data)).recoverable().is_none());
 }
 
-// ---- KJ-27 ------------------------------------------------------------------------------------
+// CSV-eksport av tekst som ser ut som formler.
 
 #[test]
 fn sheet_csv_export_neutralises_formulas_in_text() {
@@ -440,7 +440,7 @@ fn sheet_csv_export_neutralises_formulas_in_text() {
     }
 }
 
-// ---- Etter gjennomgang ------------------------------------------------------------------------
+// Delvis uleselige filer, de dypeste uttrykkene og navnereparasjon.
 
 #[test]
 fn a_partly_unreadable_file_is_reported_only_once() {
@@ -521,7 +521,7 @@ fn the_deepest_stored_expressions_can_be_opened_and_shown() {
     });
 }
 
-// ---- Eksamen (TV-2) ---------------------------------------------------------------------------
+// Uleselig eksamensfil.
 
 #[test]
 fn an_unreadable_exam_file_is_set_aside_and_the_exam_goes_on() {

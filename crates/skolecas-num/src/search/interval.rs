@@ -7,7 +7,7 @@
 //! bli oversett.
 
 use serde::{Deserialize, Serialize};
-use skolecas_expr::{BinaryOp, Env, Expr};
+use skolecas_expr::{Env, Expr};
 
 use super::bracket::{Half, bisection, golden_min};
 use crate::func::eval_at;
@@ -42,12 +42,6 @@ fn five_point(f: &dyn Fn(f64) -> f64, x: f64, h: f64) -> f64 {
 fn default_step(x: f64) -> f64 {
     // eps^(1/5) balanserer avkortings- og avrundingsfeil.
     7.4e-4 * x.abs().max(1.0)
-}
-
-/// Numerisk derivert av `expr` i `x` (femputtformel). NaN hvis funksjonen ikke er definert i
-/// hele nabolaget `x ± 2h`, der `h ≈ 7·10⁻⁴·max(1, |x|)`.
-pub fn derivative(expr: &Expr, var: &str, env: &dyn Env, x: f64) -> f64 {
-    five_point(&|v| eval_at(expr, var, env, v), x, default_step(x))
 }
 
 /// Brents metode. `fa` og `fb` må ha motsatt fortegn.
@@ -437,24 +431,6 @@ pub fn extrema_checked(expr: &Expr, var: &str, env: &dyn Env, a: f64, b: f64) ->
     Extrema { points: out, complete }
 }
 
-/// Skjæringspunktene `(x, y)` mellom grafene til `f` og `g` i `[a, b]`, også tangeringspunkter.
-/// Sammenfallende grafer gir en tom liste.
-pub fn intersections(
-    f: &Expr,
-    g: &Expr,
-    var: &str,
-    env: &dyn Env,
-    a: f64,
-    b: f64,
-) -> Vec<(f64, f64)> {
-    let difference = Expr::binary(BinaryOp::Sub, f.clone(), g.clone());
-    roots(&difference, var, env, a, b)
-        .into_iter()
-        .map(|x| (x, eval_at(f, var, env, x)))
-        .filter(|p| p.1.is_finite())
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use std::f64::consts::{FRAC_PI_2, PI};
@@ -517,9 +493,6 @@ mod tests {
                 let got: Vec<f64> = r(s, a, b).into_iter().filter(|&x| x > 0.0).collect();
                 close(&got, &[1.0], 1e-6);
             }
-            let (f, g) = (parse("x^2").unwrap(), parse("2x - 1").unwrap());
-            let p = intersections(&f, &g, "x", &EmptyEnv, a, b);
-            assert!(p.len() == 1 && (p[0].0 - 1.0).abs() < 1e-6, "[{a}, {b}]: {p:?}");
         }
         for (a, b) in [(1.0, 2.1), (1.5, 1.6), (1.57, 1.5715)] {
             close(&r("sin(x) - 1", a, b), &[FRAC_PI_2], 1e-6);
@@ -589,26 +562,5 @@ mod tests {
         let e = ex("sin(x)", 0.0, 2.0 * PI);
         assert_eq!(e.len(), 2);
         assert!((e[0].0 - FRAC_PI_2).abs() < 1e-9 && e[0].2 == Kind::Max);
-    }
-
-    #[test]
-    fn graph_intersections() {
-        let (f, g) = (parse("x^2").unwrap(), parse("x + 2").unwrap());
-        let p = intersections(&f, &g, "x", &EmptyEnv, -5.0, 5.0);
-        assert_eq!(p, vec![(-1.0, 1.0), (2.0, 4.0)]);
-        // Tangering.
-        let g = parse("2x - 1").unwrap();
-        let p = intersections(&f, &g, "x", &EmptyEnv, -5.0, 5.3);
-        assert_eq!(p.len(), 1);
-        assert!((p[0].0 - 1.0).abs() < 1e-7);
-        assert!(intersections(&f, &f, "x", &EmptyEnv, -5.0, 5.0).is_empty());
-    }
-
-    #[test]
-    fn numeric_derivative() {
-        let f = parse("sin(x)").unwrap();
-        assert!((derivative(&f, "x", &EmptyEnv, 1.0) - 1f64.cos()).abs() < 1e-11);
-        let f = parse("x^3").unwrap();
-        assert!((derivative(&f, "x", &EmptyEnv, 100.0) - 30000.0).abs() < 1e-6);
     }
 }

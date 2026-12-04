@@ -58,7 +58,7 @@ fn a1(host: &Mutex<Host>) -> String {
         .to_string()
 }
 
-// ---- API-3 / TV-13 ----------------------------------------------------------------------------
+// Filkommandoer og eksamen mens filvelgeren er framme.
 
 #[test]
 fn an_exam_cannot_start_while_a_file_is_being_chosen() {
@@ -105,7 +105,7 @@ fn no_file_command_that_reads_runs_during_an_exam() {
     let _ = fs::remove_dir_all(dir);
 }
 
-// ---- API-4 ------------------------------------------------------------------------------------
+// Fokus og to filkommandoer bak en filvelger.
 
 #[test]
 fn lost_focus_behind_a_file_dialog_is_in_the_log() {
@@ -140,7 +140,7 @@ fn two_file_commands_at_once_do_not_close_each_others_dialog() {
     let _ = fs::remove_dir_all(dir);
 }
 
-// ---- API-6 ------------------------------------------------------------------------------------
+// Fritekst fra før eksamen holdes utenfor.
 
 #[test]
 fn free_text_from_before_the_exam_stays_outside() {
@@ -189,7 +189,7 @@ fn free_text_from_before_the_exam_stays_outside() {
     let _ = fs::remove_dir_all(dir);
 }
 
-// ---- API-7 ------------------------------------------------------------------------------------
+// Eksamensloggen og lukking av vinduet.
 
 #[test]
 fn the_log_survives_closing_the_app_before_it_is_saved() {
@@ -237,7 +237,7 @@ fn the_window_cannot_be_closed_during_an_exam() {
     let _ = fs::remove_dir_all(dir);
 }
 
-// ---- API-9 ------------------------------------------------------------------------------------
+// Dokumentet byttes mens filvelgeren står.
 
 #[test]
 fn a_document_replaced_behind_the_dialog_is_not_written() {
@@ -265,7 +265,7 @@ fn a_document_replaced_behind_the_dialog_is_not_written() {
     let _ = fs::remove_dir_all(dir);
 }
 
-// ---- API-21 -----------------------------------------------------------------------------------
+// Animasjonsjobber og bytte av dokument.
 
 #[test]
 fn an_animation_job_does_not_outlive_its_document() {
@@ -294,7 +294,7 @@ fn an_animation_job_does_not_outlive_its_document() {
     let _ = fs::remove_dir_all(dir);
 }
 
-// ---- API-22 -----------------------------------------------------------------------------------
+// Sikkerhetskopien når appen avsluttes.
 
 #[test]
 fn discarded_changes_are_not_backed_up_again_on_the_way_out() {

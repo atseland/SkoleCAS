@@ -506,7 +506,6 @@ fn lowercase_school_commands_are_calls() {
     assert!(skolecas_expr::parse("x [0, 1]").is_err());
 }
 
-// --- ode ---
 #[test]
 fn differential_notation() {
     // (inntasting, kanonisk tekst)
@@ -577,4 +576,3 @@ fn numbered_names_before_a_bracket() {
     // Uten valget er det et kall, som før.
     assert!(matches!(parse("K0(1 + r)").unwrap(), Expr::Call { .. }));
 }
-// --- /ode ---

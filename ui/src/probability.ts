@@ -61,7 +61,7 @@ export const probabilityApi = {
   test: (test: TestSettings) => call<TestReply>("probability_test", { test }),
 };
 
-// ---- Tilstand ---------------------------------------------------------------------------------
+// Tilstand.
 
 export const [settings, setSettings] = createSignal<Settings>();
 /** Hvilken fane og visning som er åpen; lagres ikke i dokumentet. */

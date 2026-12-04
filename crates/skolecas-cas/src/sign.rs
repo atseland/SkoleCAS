@@ -12,7 +12,7 @@ use crate::condition::{Assumptions, Sign};
 use crate::node::{Cn, Node};
 use crate::simplify;
 
-// ---- Ut fra formen alene ---------------------------------------------------------------------
+// Ut fra formen alene.
 
 pub(crate) fn is_positive(node: &Node) -> bool {
     match node {
@@ -50,7 +50,7 @@ pub(crate) fn is_even_integer(x: &Node) -> bool {
     x.as_num().is_some_and(|r| r.is_integer() && r.numer().is_even())
 }
 
-// ---- Med antakelser og konstante verdier ------------------------------------------------------
+// Med antakelser og konstante verdier.
 
 pub(crate) fn constant_sign(n: &Node) -> Option<i8> {
     if n.has_symbols() || n.any(&|x| matches!(x, Node::Const(Cn::I | Cn::Inf))) {

@@ -78,7 +78,7 @@ pub(super) fn is_space_argument(state: &State, arg: &Expr) -> bool {
     match arg {
         Expr::Symbol(name) => state.by_name(name).is_ok_and(|o| o.kind.is_space()),
         Expr::Tuple(items) => items.len() == 3,
-        // --- nested --- en romkommando inne i en annen.
+        // En romkommando inne i en annen.
         Expr::Call { name, args } => find(state, name, args).is_some(),
         _ => false,
     }
@@ -89,7 +89,7 @@ pub(super) fn find(state: &State, name: &str, args: &[Expr]) -> Option<Cmd> {
     let cmd = lookup(name)?;
     (!shared(name)
         || args.iter().any(|a| is_space_argument(state, a))
-        // --- nested --- `Vektor(1, 2, 3)` er en vektor i rommet.
+        // `Vektor(1, 2, 3)` er en vektor i rommet.
         || (cmd == Cmd::Vector
             && args.len() == 3
             && args.iter().all(|a| type_of(state, a) == Ty::Number)))
@@ -129,13 +129,11 @@ fn type_of(state: &State, arg: &Expr) -> Ty {
             Err(_) => Ty::Number,
         },
         Expr::Tuple(items) if (2..=3).contains(&items.len()) => Ty::Point,
-        // --- nested ---
         Expr::Call { .. } => inner(state, arg).map_or(Ty::Number, |(.., kind)| ty_of_kind(kind)),
         _ => Ty::Number,
     }
 }
 
-// --- nested ---
 /// Kommandoen et kall inne i en annen romkommando står for, og typen den gir. Der hører også de
 /// delte navnene til rommet, så `Plan(A, Linje(B, C))` virker for punkter i planet også.
 fn inner<'a>(state: &State, arg: &'a Expr) -> Option<(Cmd, &'a [Expr], ObjectKind)> {
@@ -173,7 +171,6 @@ pub(super) fn evaluate_nested(state: &State, arg: &Expr) -> Option<(ObjectKind, 
     let value = evaluate(state, cmd, args).map_or(GeoValue::Undefined, GeoValue::Space);
     Some((kind, value))
 }
-// --- /nested ---
 
 fn types(state: &State, args: &[Expr]) -> Vec<Ty> {
     args.iter().map(|a| type_of(state, a)).collect()
@@ -188,7 +185,6 @@ fn signature(cmd: Cmd, tys: &[Ty]) -> Option<ObjectKind> {
         (Cmd::Line, [T::Point, T::Point | T::Vector | T::Straight]) => K::Line3,
         (Cmd::Segment, [T::Point, T::Point]) => K::Segment3,
         (Cmd::Vector, [T::Point] | [T::Point, T::Point]) => K::Vector3,
-        // --- nested ---
         (Cmd::Vector, [T::Number, T::Number, T::Number]) => K::Vector3,
         (Cmd::Midpoint, [T::Point, T::Point] | [T::Straight]) => K::Point3,
         (Cmd::Polygon, t) if t.len() >= 3 && points(t) => K::Polygon3,
@@ -231,7 +227,7 @@ pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, G
     let tys = types(state, args);
     let mut parents = BTreeSet::new();
     for (arg, ty) in args.iter().zip(&tys) {
-        // --- nested --- det indre kallet sjekkes for seg, og foreldrene hans blir våre.
+        // Det indre kallet sjekkes for seg, og foreldrene hans blir våre.
         if let Some(nested) = match arg {
             Expr::Call { name, args } => inner(state, arg)
                 .map(|(cmd, args, _)| check(state, cmd, args))
@@ -266,7 +262,6 @@ pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, G
 struct Args<'a> {
     state: &'a State,
     args: &'a [Expr],
-    // --- nested ---
     /// Verdiene av argumentene som selv er kommandoer.
     nested: Vec<Option<GeoValue>>,
 }
@@ -275,7 +270,6 @@ impl Args<'_> {
     fn object(&self, i: usize) -> Option<&GeoValue> {
         match self.args.get(i)? {
             Expr::Symbol(name) => self.state.by_name(name).ok().map(|o| &o.value),
-            // --- nested ---
             Expr::Call { .. } => self.nested.get(i)?.as_ref(),
             _ => None,
         }
@@ -414,7 +408,6 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
     use Ty as T;
     let tys = types(state, args);
     signature(cmd, &tys)?;
-    // --- nested ---
     let nested = args
         .iter()
         .map(|a| {
@@ -438,7 +431,6 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
             SpaceValue::Segment { a: p, b: q }
         }
         Cmd::Vector if tys.len() == 1 => SpaceValue::Vector { start: Vec3::ZERO, end: a.point(0)? },
-        // --- nested ---
         Cmd::Vector if tys.len() == 3 => SpaceValue::Vector {
             start: Vec3::ZERO,
             end: Vec3::from([a.number(0)?, a.number(1)?, a.number(2)?]),

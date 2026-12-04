@@ -12,7 +12,6 @@ pub enum GeoError {
     Arity(String),
     NameInUse(String),
     InvalidName(String),
-    // --- kommandonavn ---
     ReservedName(String),
     NameCaptured(String),
     WrongType {
@@ -24,13 +23,11 @@ pub enum GeoError {
     InvalidExpression(Message),
     /// Hvorfor definisjonen er ugyldig, som over.
     InvalidDefinition(Message),
-    // --- inline ---
     Arguments {
         command: String,
         expected: Message,
         found: Message,
     },
-    // --- custom tools ---
     ToolInput(String),
     NotDraggable,
     NotFreeNumber,

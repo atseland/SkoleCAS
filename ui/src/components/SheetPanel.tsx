@@ -89,7 +89,7 @@ export default function SheetPanel() {
   // Det halvskrevne hører til dokumentet; byttes det ut, skal det ikke skrives dit.
   onCleanup(onNewDocument(() => setEditing(undefined)));
 
-  // ---- Mål -----------------------------------------------------------------------------------
+  // Mål.
 
   const widths = createMemo(() => {
     const map = new Map(view().widths);
@@ -189,7 +189,7 @@ export default function SheetPanel() {
     return hit.name === cellName(p) ? hit.input : (cellAt(p)?.input ?? "");
   };
 
-  // ---- Merking og rulling --------------------------------------------------------------------
+  // Merking og rulling.
 
   const area = createMemo(() => bounds(selection()));
   const box = (s: Selection) => {
@@ -231,7 +231,7 @@ export default function SheetPanel() {
 
   const focus = () => sink.focus({ preventScroll: true });
 
-  // ---- Redigering ----------------------------------------------------------------------------
+  // Redigering.
 
   function begin(mode: Mode, text?: string) {
     const at = selection().active;
@@ -270,7 +270,7 @@ export default function SheetPanel() {
 
   const { copy, paste, pasteFromClipboard } = sheetClipboard(moved);
 
-  // ---- Kommandoer ----------------------------------------------------------------------------
+  // Kommandoer.
 
   function structure(rows: boolean, remove: boolean) {
     const b = area();
@@ -370,7 +370,7 @@ export default function SheetPanel() {
     setMenu({ x: rect.left + offsets()[p.col] + 16, y: rect.top + (p.row + 1) * ROW_H });
   }
 
-  // ---- Tastatur ------------------------------------------------------------------------------
+  // Tastatur.
 
   const ARROWS: Record<string, [number, number]> = {
     ArrowLeft: [-1, 0],
@@ -458,7 +458,7 @@ export default function SheetPanel() {
     event.stopPropagation();
   }
 
-  // ---- Peker ---------------------------------------------------------------------------------
+  // Peker.
 
   function positionOf(event: MouseEvent): Pos {
     const rect = content.getBoundingClientRect();
@@ -574,7 +574,7 @@ export default function SheetPanel() {
     handle.addEventListener("lostpointercapture", done);
   }
 
-  // ---- Navneboksen ---------------------------------------------------------------------------
+  // Navneboksen.
 
   function goTo(event: KeyboardEvent) {
     if (event.key === "Escape") {

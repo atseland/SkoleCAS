@@ -50,13 +50,11 @@ impl Session {
         for name in &names {
             ctx.define_variable(name.clone());
         }
-        let parsed = parse_with(text, &ctx).and_then(|expr| {
-            // --- kommandonavn ---
-            match crate::errors::ambiguity(&expr) {
+        let parsed =
+            parse_with(text, &ctx).and_then(|expr| match crate::errors::ambiguity(&expr) {
                 Some(message) => Err(ParseError { message, span: Span::new(0, text.len()) }),
                 None => Ok(expr),
-            }
-        });
+            });
         let expr = match parsed {
             Ok(expr) => expr,
             Err(ParseError { message, span }) => {
@@ -99,7 +97,7 @@ impl Session {
         let read = angles::read_back(degrees, &question, &exact);
         // Desimaltallene regnes av svaret på radianform.
         let number = eval_f64(&exact, &EmptyEnv).ok().filter(|v| v.is_finite());
-        // --- cas-matrices-series-growth-trig --- vinkelsvar på likninger har gradtegn.
+        // Vinkelsvar på likninger har gradtegn.
         let solutions =
             skolecas_cas::degree_decimal(&read, cas_engine::DIGITS).and_then(Result::ok);
         let decimal: ValueDto = match (number, solutions) {

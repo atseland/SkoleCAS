@@ -81,7 +81,7 @@ fn has_call(e: &Expr, names: &[&str]) -> bool {
         || e.children().into_iter().any(|c| has_call(c, names))
 }
 
-// ---- Gradmodus ------------------------------------------------------------------------------
+// Gradmodus.
 
 fn without_degrees(e: &Expr) -> Expr {
     match e {
@@ -248,7 +248,7 @@ pub fn degree_decimal(read: &Expr, digits: u8) -> Option<Result<Expr>> {
         .then(|| inverses_in_degrees(read).and_then(|e| crate::numeric(&e, digits)))
 }
 
-// ---- Visning --------------------------------------------------------------------------------
+// Visning.
 
 /// Leddene i en sum med fortegn.
 pub fn signed_terms(e: &Expr) -> Vec<(bool, Expr)> {

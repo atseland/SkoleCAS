@@ -39,7 +39,6 @@ fn reading_context(records: &[Record]) -> Result<ParseContext, LoadError> {
         return Err(broken(&format!("nr. {}", at + 1), msg!("geo.recordUnnamed")));
     }
     let mut ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
-    // --- lists ---
     // Lagret tekst har alltid `*` i produkter, så `R2(` er kommandoen selv om et objekt eller
     // en celle heter R2.
     define_r_squared(&mut ctx, false);
@@ -145,7 +144,7 @@ impl Construction {
         rows: Vec<TextRow>,
         degrees: bool,
     ) -> Result<Construction, LoadError> {
-        // --- kommandonavn --- objekter med navnet til en kommando får nytt navn.
+        // Objekter med navnet til en kommando får nytt navn.
         let repairs = NameRepairs::plan(
             records.iter().map(|r| (r.name.as_str(), r.kind, r.definition.as_str())),
         );
@@ -157,7 +156,6 @@ impl Construction {
                 (repaired.as_slice(), repairs.rows(rows))
             }
         };
-        // --- /kommandonavn ---
         let ctx = reading_context(records)?;
         let mut c = Construction::new();
         c.set_degrees(degrees);
@@ -173,7 +171,7 @@ impl Construction {
                 used.insert(id);
             }
             let parse = |text: &str| read_text(&ctx, &record.name, text);
-            // --- named --- `k: …` i definisjonen forteller at brukeren har valgt navnet.
+            // `k: …` i definisjonen forteller at brukeren har valgt navnet.
             let mut named = false;
             let definition = if is_expression(record) {
                 let expr = match parse(&record.definition)? {

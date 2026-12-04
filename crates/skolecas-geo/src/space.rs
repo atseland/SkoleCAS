@@ -6,12 +6,10 @@
 //! annet. Her avgjøres hvilke uttrykk som hører til rommet, hvilken type de har og hva de blir.
 //! Regningen gjøres av `skolecas-space`.
 
-// --- nested ---
-mod forms;
-mod nested;
-// --- /nested ---
 mod command;
+mod forms;
 mod measure;
+mod nested;
 mod scene;
 mod tools;
 mod value;
@@ -29,7 +27,6 @@ use crate::expression::{self, Checked, GeoEnv};
 use crate::polynomial;
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
 
-// --- nested ---
 pub(crate) use measure::{accepts, apply, involves_space};
 pub(crate) use nested::{check as check_nested, value as nested_value};
 pub use tools::{SpaceClick, SpaceTool, SpaceToolSession};
@@ -363,11 +360,6 @@ impl Construction {
     /// Kan objektet dras i rommet?
     pub fn is_free_point3(&self, id: ObjectId) -> bool {
         self.get(id).is_some_and(|o| !o.style.look.fixed && is_free_point(&o.definition))
-    }
-
-    /// Legg til et fritt punkt i rommet.
-    pub fn add_point3(&mut self, x: f64, y: f64, z: f64) -> Result<ObjectId, GeoError> {
-        self.add(Definition::Expression(point_expr([x, y, z])?))
     }
 
     /// Flytt et fritt punkt i rommet. Legg hele bevegelsen i en gruppe for ett angresteg.

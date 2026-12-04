@@ -4,33 +4,21 @@
 //! Alle objekter ligger i [`skolecas_geo::Construction`]; CAS-radene regnes av den symbolske
 //! motoren (`skolecas-cas`).
 
-// Koblet opp for kommende arbeid, så avhengighetsretningen ligger fast.
-use skolecas_num as _;
-
-// --- a11y ---
 mod a11y;
-// --- /a11y ---
 mod calculator;
-// --- utklipp og flyt ---
 mod clipboard;
 mod flow;
 pub use flow::DeleteReport;
 pub use skolecas_doc::Language;
 pub use skolecas_expr::{Message, Param, msg};
-// --- custom tools ---
 mod custom_tools;
 pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolShelves};
-// --- /custom tools ---
-// --- animation export ---
 mod animate;
-// --- filer ---
 mod appdata;
+mod base64;
 mod deep;
-// --- /filer ---
 mod raster;
 pub use animate::{Animatable, AnimationFormat, AnimationRequest, Progress as AnimationProgress};
-// --- /animation export ---
-// --- dynamics ---
 mod dynamics;
 mod perspectives;
 mod protocol;
@@ -39,22 +27,24 @@ mod trace;
 pub use perspectives::{Perspective, Perspectives, Scope as PerspectiveScope};
 pub use protocol::{Format as ProtocolFormat, Protocol, ProtocolStep};
 pub use trace::TraceInfo;
-// --- /dynamics ---
+mod camera;
 mod cas_engine;
 mod cas_rows;
-// --- help ---
 pub mod commands_help;
-// --- /help ---
+mod conic;
+pub mod contract;
 mod document;
 mod draw;
 mod dto;
 mod errors;
-// --- settings/export/exam ---
 mod exam;
 mod exam_policy;
 mod export;
+mod format;
+mod grid;
+mod guard;
+mod host;
 mod labels;
-// --- kommandonavn ---
 mod legacy_names;
 mod props;
 mod region;
@@ -62,68 +52,38 @@ mod result;
 mod settings;
 mod settings_rpc;
 mod svg;
-// --- /settings/export/exam ---
-mod format;
-mod grid;
-// --- skall ---
-mod guard;
-// --- /skall ---
-pub mod contract;
-mod host;
-// --- conic ---
-mod conic;
-// --- /conic ---
-// --- camera ---
-mod camera;
 pub use camera::OrbitState;
-// --- /camera ---
-// --- vector form ---
-mod vector_form;
-// --- /vector form ---
-// --- probability ---
 pub mod hypothesis;
-pub mod probability;
-// --- /probability ---
 mod object;
-// --- ytelse ---
 mod perf;
-// --- /ytelse ---
+pub mod probability;
 pub mod rpc;
 mod session;
-// --- 3d ---
+mod sheet;
 mod snapshot;
 mod space;
-// --- sheet ---
-mod sheet;
 mod stats;
 mod table;
+mod vector_form;
 
-// --- a11y ---
 pub use a11y::{A11yObject, A11yView};
-// --- /a11y ---
 pub use appdata::AppNotice;
+pub use conic::ConicDto;
+pub use dto::{CalcDto, CalcResult};
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
     Extremum, InputResult, ObjectDto, ObjectKind, ObjectPatch, PickDto, RecentDto, ResultLine,
     ResultSign, SliderDto, Style, SuggestionDto, SuggestionResult, ToolClick, ToolResult,
     ToolStatus, ValueDto, Viewport,
 };
-pub use host::Host;
-pub use session::Session;
-pub use snapshot::{Known, Snapshot};
-// --- conic ---
-pub use conic::ConicDto;
-// --- calc ---
-pub use dto::{CalcDto, CalcResult};
-// --- settings/export/exam ---
 pub use exam::{ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary, exam_clock};
 pub use export::ImageRequest;
+pub use host::Host;
 pub use props::{PropsDto, PropsPatch, PropsResult};
+pub use session::Session;
 pub use settings::{AppSettings, DocSettings, LayoutState, PanelSize, ViewState, ViewUpdate};
-// --- /settings/export/exam ---
-// --- sheet ---
 pub use sheet::{CellDto, SheetReply, SheetView};
+pub use snapshot::{Known, Snapshot};
+pub use space::{SceneQuality, SpaceToolClick};
 pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
 pub use table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
-// --- 3d ---
-pub use space::{SceneQuality, SpaceToolClick};

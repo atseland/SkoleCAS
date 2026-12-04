@@ -86,7 +86,6 @@ pub(crate) fn canonical(name: &str) -> Option<&'static str> {
     ELEMENTARY.iter().chain(OTHER).find(|n| **n == name).copied()
 }
 
-// --- kommandonavn ---
 /// Kanonisk navn på den innebygde funksjonen med disse bokstavene, uansett store og små.
 pub(crate) fn canonical_in_any_case(name: &str) -> Option<&'static str> {
     let lower = name.to_lowercase();
@@ -95,7 +94,6 @@ pub(crate) fn canonical_in_any_case(name: &str) -> Option<&'static str> {
     }
     ELEMENTARY.iter().chain(OTHER).find(|n| n.to_lowercase() == lower).copied()
 }
-// --- /kommandonavn ---
 
 /// Er navnet en innebygd funksjon (eller et alias for en)?
 pub fn is_builtin_function(name: &str) -> bool {

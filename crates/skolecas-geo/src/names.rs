@@ -47,7 +47,6 @@ pub(crate) fn function_names() -> impl Iterator<Item = &'static str> {
     .flat_map(commands::names)
 }
 
-// --- kommandonavn ---
 /// Kommandonavnene i planet, rommet, den symbolske motoren og fordelingene, hver skrivemåte slik
 /// motoren har registrert den. Dette er den ene kilden både leksikalanalysen og navnereglene
 /// leser. Koordinatene (`x`) og `R2`, som også er en celle, er ikke med.
@@ -79,4 +78,3 @@ pub(crate) fn is_command_in_any_case(written: &str) -> bool {
 pub fn is_reserved_command_name(name: &str) -> bool {
     COMMANDS.command_spelling(name) == Some(name)
 }
-// --- /kommandonavn ---

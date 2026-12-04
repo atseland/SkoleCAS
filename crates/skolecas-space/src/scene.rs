@@ -1,6 +1,7 @@
 //! Tegnelisten 3D-visningen får, og akser, rutenett og tesselering av gjenkjente objekter.
 
 use serde::{Deserialize, Serialize};
+use skolecas_expr::format::nice_step;
 use skolecas_expr::format::tick_text;
 use skolecas_expr::{Env, Expr, eval_f64};
 
@@ -42,11 +43,6 @@ impl Default for Style3 {
 impl Style3 {
     pub fn color(color: impl Into<String>) -> Self {
         Style3 { color: color.into(), ..Style3::default() }
-    }
-
-    pub fn with_opacity(mut self, opacity: f32) -> Self {
-        self.opacity = opacity;
-        self
     }
 
     pub fn with_width(mut self, width: f32) -> Self {
@@ -159,10 +155,8 @@ pub fn tick_step(span: f64, parts: f64) -> f64 {
     if !(raw.is_finite() && raw > 0.0) {
         return 1.0;
     }
-    let power = 10f64.powf(raw.log10().floor());
-    let factor =
-        [1.0, 2.0, 5.0, 10.0].into_iter().find(|f| f * power >= raw * 0.999).unwrap_or(10.0);
-    factor * power
+    // Bokser som er en promille over et pent mål, får samme steg.
+    nice_step(raw, 0.001)
 }
 
 fn ticks(lo: f64, hi: f64, step: f64) -> Vec<f64> {

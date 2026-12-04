@@ -900,7 +900,6 @@ fn near_the_depth_limit() {
     }
 }
 
-// --- ode ---
 /// `LøsODE` med likningen og betingelsene; svaret settes inn i likningen numerisk.
 fn ode_task(
     report: &mut Report,
@@ -1120,4 +1119,3 @@ fn differential_equations() {
     }
     report.finish();
 }
-// --- /ode ---

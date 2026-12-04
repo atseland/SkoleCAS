@@ -48,17 +48,12 @@ impl Default for DocSettings {
     }
 }
 
-fn is_color(text: &str) -> bool {
-    text.len() == 7 && text.starts_with('#') && text.chars().skip(1).all(|c| c.is_ascii_hexdigit())
-}
-
 fn clean_view(view: &mut GraphicsView) {
     if !(view.ratio.is_finite() && (0.01..=100.0).contains(&view.ratio)) {
         view.ratio = 1.0;
     }
-    if !view.background.is_empty() && !is_color(&view.background) {
-        view.background.clear();
-    }
+    // Tom tekst er ingen egen bakgrunn, og det blir også alt annet enn en farge.
+    view.background = skolecas_geo::long_hex(&view.background).unwrap_or_default();
     for label in [&mut view.x_label, &mut view.y_label] {
         *label = label.chars().filter(|c| !c.is_control()).take(40).collect();
     }
@@ -190,7 +185,6 @@ pub struct ViewState {
     pub layout: Option<LayoutState>,
     pub graphics: Option<ViewportBounds>,
     pub graphics2: Option<ViewportBounds>,
-    // --- camera ---
     pub camera: Option<crate::OrbitState>,
 }
 
@@ -201,7 +195,6 @@ pub struct ViewUpdate {
     pub layout: Option<LayoutState>,
     pub graphics: Option<ViewportBounds>,
     pub graphics2: Option<ViewportBounds>,
-    // --- camera ---
     pub camera: Option<crate::OrbitState>,
 }
 
@@ -269,7 +262,6 @@ impl Session {
             }),
             graphics: saved(&self.frame.views.graphics),
             graphics2: saved(&self.frame.views.graphics2),
-            // --- camera ---
             camera: crate::camera::saved(&self.frame),
         }
     }
@@ -289,7 +281,6 @@ impl Session {
                 target.viewport_saved = true;
             }
         }
-        // --- camera ---
         if let Some(camera) = update.camera {
             crate::camera::store(&mut self.frame, camera);
         }

@@ -15,7 +15,6 @@ use crate::{DrawItem, DrawList, Style, Viewport, svg};
 /// Bredden på den hvite randen rundt tekst.
 const HALO_PX: f32 = 3.0;
 
-const INK: (u8, u8, u8) = (0x1b, 0x24, 0x30);
 const WHITE: (u8, u8, u8) = (255, 255, 255);
 
 /// `#rgb` eller `#rrggbb`.
@@ -28,7 +27,8 @@ fn rgb(name: &str) -> (u8, u8, u8) {
             let wide = |n: u32| ((n & 0xf) * 17) as u8;
             (wide(v >> 8), wide(v >> 4), wide(v))
         }
-        _ => INK,
+        // Kan ikke skje: [`svg::color`] gir alltid en farge med tre eller seks sifre.
+        _ => rgb(svg::INK),
     }
 }
 
@@ -405,7 +405,8 @@ mod tests {
     fn colours_are_read_like_the_svg() {
         assert_eq!(rgb("--obj-1"), (0x0f, 0x7c, 0x85));
         assert_eq!(rgb("#abc"), (0xaa, 0xbb, 0xcc));
-        assert_eq!(rgb("tull"), INK);
+        assert_eq!(rgb("tull"), rgb(svg::INK));
+        assert_eq!(rgb(svg::INK), (0x1b, 0x24, 0x30));
     }
 
     #[test]

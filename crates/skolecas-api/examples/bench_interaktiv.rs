@@ -198,7 +198,6 @@ fn scenario_f() {
     slide(&mut h, a, draw, "(f) glider ved siden av 4 implisitte kurver og 12 grafer");
 }
 
-// --- locus ---
 /// Drar `id` i 120 steg fra `from`, `step` per steg.
 fn drag(h: &mut Host, gesture: u64, id: u64, from: (f64, f64), step_by: (f64, f64), title: &str) {
     let draw = ("draw_list", json!({ "view": "graphics", "viewport": viewport() }));
@@ -274,7 +273,6 @@ fn scenario_g() {
     let draw = ("draw_list", json!({ "view": "graphics", "viewport": viewport() }));
     slide(&mut h, a, draw, "(g) sted gjennom et numerisk ekstremalpunktsøk");
 }
-// --- /locus ---
 
 fn main() {
     let wanted: Vec<String> = std::env::args().skip(1).collect();
@@ -298,7 +296,6 @@ fn main() {
     if run("f") {
         scenario_f();
     }
-    // --- locus ---
     if run("g") {
         scenario_g();
     }

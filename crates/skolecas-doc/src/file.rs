@@ -1,5 +1,4 @@
-//! Filformatet `.skcas`: en zip-fil med `document.json`, `README.txt` og eventuelt
-//! `thumbnail.png`.
+//! Filformatet `.skcas`: en zip-fil med `document.json` og `README.txt`.
 
 use skolecas_expr::msg;
 use std::borrow::Cow;
@@ -23,11 +22,8 @@ use crate::{DocError, Document, FormatVersion};
 pub const FILE_EXTENSION: &str = "skcas";
 
 const DOCUMENT_ENTRY: &str = "document.json";
-const THUMBNAIL_ENTRY: &str = "thumbnail.png";
 const README_ENTRY: &str = "README.txt";
 
-/// Største forhåndsvisningsbilde.
-const MAX_THUMBNAIL_BYTES: u64 = 4 * 1024 * 1024;
 /// Midlertidige filer eldre enn dette er etterlatt av en skriving som ble avbrutt.
 const STALE_TEMP: Duration = Duration::from_secs(60 * 60);
 /// Navnet på de midlertidige filene begynner og slutter slik.
@@ -41,7 +37,6 @@ Dette er et dokument fra SkoleCAS, et matematikkprogram for skolen.
 
 Filen er et vanlig zip-arkiv:
   document.json  innholdet i dokumentet (objekter, CAS-rader, regneark og innstillinger)
-  thumbnail.png  forhåndsvisning (finnes ikke alltid)
 
 Åpne filen i SkoleCAS for å arbeide videre med den.
 ";
@@ -52,14 +47,6 @@ fn archive_error(error: impl std::fmt::Display) -> DocError {
 
 /// Pakk dokumentet som innholdet i en `.skcas`-fil.
 pub fn to_bytes(document: &Document) -> Result<Vec<u8>, DocError> {
-    to_bytes_with_thumbnail(document, None)
-}
-
-/// Som [`to_bytes`], med et forhåndsvisningsbilde i PNG-format.
-pub fn to_bytes_with_thumbnail(
-    document: &Document,
-    thumbnail: Option<&[u8]>,
-) -> Result<Vec<u8>, DocError> {
     check_finite(document)?;
     limits::check_counts(document)?;
     // Filen merkes med formatet den faktisk skrives i, også om den kom fra en nyere underversjon.
@@ -69,9 +56,6 @@ pub fn to_bytes_with_thumbnail(
     }
     let json = serde_json::to_vec(document.as_ref())?;
     limits::check_json(&json)?;
-    if thumbnail.is_some_and(|png| png.len() as u64 > MAX_THUMBNAIL_BYTES) {
-        return Err(DocError::TooLarge(msg!("file.previewTooLarge")));
-    }
 
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
@@ -81,11 +65,6 @@ pub fn to_bytes_with_thumbnail(
     };
     add(README_ENTRY, options, README.as_bytes())?;
     add(DOCUMENT_ENTRY, options, &json)?;
-    if let Some(png) = thumbnail {
-        // PNG er allerede komprimert.
-        let stored = options.compression_method(CompressionMethod::Stored);
-        add(THUMBNAIL_ENTRY, stored, png)?;
-    }
     let bytes = zip.finish().map_err(archive_error)?.into_inner();
     check_file_size(bytes.len() as u64)?;
     Ok(bytes)
@@ -178,11 +157,6 @@ fn format_version(format: Option<&Value>) -> Result<FormatVersion, DocError> {
     Ok(found)
 }
 
-/// Forhåndsvisningsbildet i en `.skcas`-fil, hvis det finnes.
-pub fn thumbnail_from_bytes(bytes: &[u8]) -> Result<Option<Vec<u8>>, DocError> {
-    read_entry(bytes, THUMBNAIL_ENTRY, MAX_THUMBNAIL_BYTES)
-}
-
 /// Løft innholdet i `document.json` til gjeldende format.
 ///
 /// Nyere hovedversjoner avvises. Nye hovedversjoner legger til et steg her som
@@ -198,26 +172,12 @@ pub fn migrate(mut value: Value) -> Result<Value, DocError> {
 
 /// Lagre dokumentet. En eksisterende fil blir enten helt erstattet eller stående urørt.
 pub fn save(document: &Document, path: impl AsRef<Path>) -> Result<(), DocError> {
-    save_with_thumbnail(document, None, path)
-}
-
-/// Som [`save`], med et forhåndsvisningsbilde i PNG-format.
-pub fn save_with_thumbnail(
-    document: &Document,
-    thumbnail: Option<&[u8]>,
-    path: impl AsRef<Path>,
-) -> Result<(), DocError> {
-    write_atomic(path.as_ref(), &to_bytes_with_thumbnail(document, thumbnail)?)
+    write_atomic(path.as_ref(), &to_bytes(document)?)
 }
 
 /// Åpne en `.skcas`-fil.
 pub fn load(path: impl AsRef<Path>) -> Result<Document, DocError> {
     from_bytes(&read_file(path.as_ref())?)
-}
-
-/// Les bare forhåndsvisningsbildet fra en `.skcas`-fil.
-pub fn load_thumbnail(path: impl AsRef<Path>) -> Result<Option<Vec<u8>>, DocError> {
-    thumbnail_from_bytes(&read_file(path.as_ref())?)
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, DocError> {

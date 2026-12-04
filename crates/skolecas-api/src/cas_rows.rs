@@ -133,7 +133,6 @@ pub(crate) fn parse_row(
         let span = if refs.is_empty() { span } else { Span::new(0, text.len()) };
         RowError { error: message, span }
     })?;
-    // --- kommandonavn ---
     if let Some(message) = crate::errors::ambiguity(&expr) {
         return Err(RowError::whole(text, message));
     }
@@ -308,16 +307,12 @@ fn run(
         return ok(&read, shown(&read), expr);
     }
     let expr = measured(&expr, c, definitions);
-    // --- probability ---
     if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
         return ok(&readable(&result), shown(&display(&result)), result);
     }
-    // --- /probability ---
     match cas.evaluate(mode, &expr, definitions) {
         Ok(result) => {
-            // --- cas-matrices-series-growth-trig ---
             let question = cas_engine::with_command(mode, &expr);
-            // --- ode ---
             let question = cas_engine::with_functions(&question, definitions);
             let mut read = angles::read_back(c.degrees(), &question, &result);
             // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare.
@@ -364,7 +359,6 @@ fn compute(
     let mut locals = Locals::new();
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
-        // --- flyt ---
         let mut defined = None;
         let (latex, outcome) = match parse_row(saved, row, c, &locals) {
             Ok((expr, refs)) => {
@@ -461,7 +455,7 @@ pub(crate) fn renumber(rows: &mut [Row], removed: usize) {
     }
 }
 
-// ---- Visning i grafikken ---------------------------------------------------------------------
+// Visning i grafikken.
 
 /// En definisjon fra en tidligere rad, satt inn i raden som vises.
 #[derive(Clone)]

@@ -39,11 +39,6 @@ impl Assumptions {
         Self::default()
     }
 
-    /// Alle navnene antas å være positive.
-    pub fn positive<S: Into<String>>(names: impl IntoIterator<Item = S>) -> Self {
-        Assumptions(names.into_iter().map(|n| (n.into(), Sign::Positive)).collect())
-    }
-
     pub fn assume(&mut self, name: impl Into<String>, sign: Sign) {
         self.0.push((name.into(), sign));
     }
@@ -121,7 +116,7 @@ fn mirrored(op: RelOp) -> RelOp {
     }
 }
 
-// ---- Forenkling av betingelser ---------------------------------------------------------------
+// Forenkling av betingelser.
 
 /// Skriv betingelsen som en samling enklere, ekvivalente betingelser. `Ok(false)` når den er
 /// bevist usann; en bevist sann betingelse legger ikke noe til.
@@ -284,7 +279,7 @@ pub(crate) fn tidy(list: Vec<Constraint>) -> Vec<Constraint> {
     unique
 }
 
-// ---- Presentasjon ----------------------------------------------------------------------------
+// Presentasjon.
 
 /// Betingelsen som en lesbar ulikhet: `a ≠ f`, `r > -100`, `a ≤ 0`.
 pub(crate) fn relation(c: &Constraint) -> Result<Expr> {

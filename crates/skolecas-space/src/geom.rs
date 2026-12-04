@@ -175,14 +175,6 @@ pub struct Segment3 {
 }
 
 impl Segment3 {
-    pub fn length(&self) -> f64 {
-        self.a.distance(self.b)
-    }
-
-    pub fn midpoint(&self) -> Point3 {
-        self.a.midpoint(self.b)
-    }
-
     pub fn line(&self) -> Result<Line3, SpaceError> {
         Line3::through(self.a, self.b)
     }

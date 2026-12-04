@@ -73,29 +73,21 @@ pub struct Document {
     /// Rå inntasting per celle, med A1-adresser som nøkler.
     #[serde(deserialize_with = "limits::cells")]
     pub spreadsheet: BTreeMap<String, String>,
-    // --- sheet ---
     /// Formatering og kolonnebredder i regnearket, på regnearkets eget format.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spreadsheet_layout: Option<Value>,
     pub views: Views,
     pub layout: Layout,
     pub settings: Settings,
-    pub exam_mode: ExamMode,
-    // --- probability ---
     /// Sannsynlighetspanelets innstillinger. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub probability: Option<Value>,
-    // --- /probability ---
-    // --- dynamics ---
     /// Navngitte perspektiver og spor brukeren vil beholde. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dynamics: Option<Value>,
-    // --- /dynamics ---
-    // --- custom tools ---
     /// Egendefinerte verktøy som hører til dokumentet. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_tools: Option<Value>,
-    // --- /custom tools ---
     /// Felt fra nyere underversjoner. De skrives tilbake, så en lagring her ikke fjerner dem.
     #[serde(flatten)]
     pub unknown: BTreeMap<String, Value>,
@@ -521,16 +513,4 @@ impl Language {
             Language::En => en,
         }
     }
-}
-
-/// Reservert for eksamensmodus.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct ExamMode {
-    pub enabled: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub profile: Option<String>,
-    /// Millisekunder siden 1. januar 1970 (UTC).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub started: Option<u64>,
 }
