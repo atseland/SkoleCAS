@@ -9,6 +9,7 @@ use skolecas_expr::commands::{self, CasOp, OdeOp, Op, Owner};
 use skolecas_expr::{
     BinaryOp, CATALOG_LANGUAGES, Constant, Expr, Message, Number, RelOp, UnaryOp, msg,
 };
+use skolecas_geo::angles;
 
 /// Skilletegnet mellom koordinater og elementer.
 const SEPARATOR: &str = ", ";
@@ -740,12 +741,6 @@ fn is_marked(e: &Expr) -> bool {
     })
 }
 
-fn has_inverse(e: &Expr) -> bool {
-    matches!(e, Expr::Call { name, .. }
-        if matches!(name.as_str(), "asin" | "acos" | "atan" | "acot" | "atan2"))
-        || e.children().into_iter().any(has_inverse)
-}
-
 impl Speaker {
     fn matrix_word(&self, name: &str) -> Option<&'static str> {
         let Some(Op::Cas(op)) = commands::proper(Owner::Cas, name) else { return None };
@@ -778,7 +773,7 @@ impl Speaker {
                 (_, false) => out.push_str(self.t(" pluss ", " pluss ", " plus ")),
             }
             out.push_str(self.say(term, false).trim_end_matches(','));
-            if degrees && !has_inverse(term) {
+            if degrees && !angles::has_inverse(term) {
                 out.push(' ');
                 out.push_str(self.t("grader", "grader", "degrees"));
             }

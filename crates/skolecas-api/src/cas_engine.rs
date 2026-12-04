@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, PoisonError};
 
+use skolecas_expr::commands::{self, CasOp, Op, Owner};
 use skolecas_expr::{Expr, Number};
 use skolecas_geo::angles;
 use skolecas_geo::symbolic::{self, Binding, Lookup};
@@ -126,16 +127,22 @@ impl Lookup for Scope<'_> {
 }
 
 /// Kommandoen en knapp utfører; `None` for knappene som bare regner ut.
-pub(crate) fn command_of(mode: CasMode) -> Option<&'static str> {
+pub(crate) fn command_of(mode: CasMode) -> Option<CasOp> {
     Some(match mode {
-        CasMode::Solve => "Løs",
-        CasMode::NSolve => "NLøs",
-        CasMode::Factor => "Faktoriser",
-        CasMode::Expand => "Utvid",
-        CasMode::Derivative => "Deriver",
-        CasMode::Integral => "Integrer",
+        CasMode::Solve => CasOp::Solve,
+        CasMode::NSolve => CasOp::NumericSolve,
+        CasMode::Factor => CasOp::Factor,
+        CasMode::Expand => CasOp::Expand,
+        CasMode::Derivative => CasOp::Derivative,
+        CasMode::Integral => CasOp::Integral,
         CasMode::Exact | CasMode::Numeric | CasMode::Keep => return None,
     })
+}
+
+/// Er uttrykket alt et kall av kommandoen `op`, uansett hvilken av skrivemåtene det er?
+fn calls(expr: &Expr, op: CasOp) -> bool {
+    matches!(expr, Expr::Call { name, .. }
+        if commands::find_any_case(Owner::Cas, name).is_some_and(|c| c.op == Op::Cas(op)))
 }
 
 /// `a = verdi` skrevet på en rad er en likning når raden skal løses.
@@ -162,16 +169,19 @@ pub(crate) fn decimal_of(degrees: bool, read: &Expr) -> skolecas_cas::Result<Exp
 
 /// Raden slik knappen gjør den om til en kommando. En definisjon beholder navnet utenpå.
 pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
-    let Some(command) = command_of(mode) else { return expr.clone() };
+    let Some(op) = command_of(mode) else { return expr.clone() };
     // En rad som allerede er kommandoen, pakkes ikke inn to ganger.
-    if let Expr::Call { name, .. } = expr
-        && name == command
-    {
-        return expr.clone();
+    let asked = match expr {
+        Expr::Assign { params: None, value, .. } => value,
+        other => other,
+    };
+    if calls(asked, op) {
+        return asked.clone();
     }
+    let command = commands::norwegian(Op::Cas(op));
     match expr {
         Expr::Assign { params: Some(_), .. } => Expr::call(command, vec![expr.clone()]),
-        other if matches!(mode, CasMode::Solve | CasMode::NSolve) => {
+        other if matches!(op, CasOp::Solve | CasOp::NumericSolve) => {
             Expr::call(command, vec![equation(other)])
         }
         Expr::Assign { value, .. } => Expr::call(command, vec![(**value).clone()]),
@@ -179,10 +189,15 @@ pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
     }
 }
 
+/// Tegnekommandoene for differensiallikninger gir en kurve eller et felt, ikke et svar.
+fn drawn_only(name: &str) -> bool {
+    commands::find_any_case(Owner::NumericOde, name).is_some()
+}
+
 fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
     // Kurver og retningsfelt er tegninger, ikke svar.
     if let Expr::Call { name, .. } = expr
-        && ["NLøsODE", "NSolveODE", "Retningsfelt", "SlopeField"].contains(&name.as_str())
+        && drawn_only(name)
     {
         return Err(msg!("tool.drawnInGraphics", name = name));
     }
@@ -191,7 +206,7 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
         return Ok(result);
     }
     skolecas_cas::eval_command(
-        "Numerisk",
+        commands::norwegian(Op::Cas(CasOp::Numeric)),
         &[result],
         skolecas_cas::Mode::Numeric { digits: DIGITS },
     )
