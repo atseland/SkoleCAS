@@ -353,8 +353,9 @@ så lagring, angring og navnebytte følger med.
   datamappen, deling som `.skverktøy` (zip med `tools.json`). Dokumentets går foran bibliotekets.
   Verktøyendringer er ikke i angreloggen. Under eksamen er biblioteket skjult og import sperret.
 - **Animasjonseksport** (`animate`, `raster`): tegnelisten rasteriseres i Rust med `tiny-skia` (uten
-  SIMD) og medfølgende skrifter ([lisenser](lisenser-skrifter.md)); `raster.rs` og `svg.rs` deler
-  mål og punktformer i `shapes.rs`. Motoren kjører én kommando om gangen, så eksporten er en jobb:
+  SIMD) og medfølgende skrifter ([lisenser](lisenser-skrifter.md)); `raster.rs` og `svg.rs` er hver
+  sin `Surface` i `shapes.rs`, der mål, punktformer og hvilke deler hvert tegneelement består av
+  står ett sted. Motoren kjører én kommando om gangen, så eksporten er en jobb:
   `anim_start` tar et øyeblikksbilde, `anim_step` tegner noen bilder om gangen (framdrift og avbryt),
   `anim_save` skriver GIF eller PNG-zip dit brukeren velger. Spor tegnes ikke i animasjonen.
 

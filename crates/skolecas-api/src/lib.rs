@@ -93,3 +93,6 @@ pub use snapshot::{Known, Snapshot};
 pub use space::{SceneQuality, SpaceToolClick};
 pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
 pub use table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
+
+#[cfg(test)]
+mod drawing_tests;
