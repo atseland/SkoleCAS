@@ -26,23 +26,24 @@ Kommandospråket er vårt eget (norsk + engelske aliaser), men skal være kjent 
 
 ```
 crates/
-  skolecas-expr     Lexer, parser, AST, pretty-print (tekst + LaTeX), kommandoregisteret.
-                    Ingen avhengigheter til andre crates.
+  skolecas-expr     Lexer, parser, AST, pretty-print (tekst + LaTeX), den felles evaluatoren,
+                    tallformateringen, meldingskodene og kommandoregisteret.
+  skolecas-num      Numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver,
+                    rotfinning, ekstremalpunkter, numerisk integrasjon, differensiallikninger,
+                    regresjon, statistikk og sannsynlighetsfordelinger.
   skolecas-cas      Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
-                    expand, faktoriser, løs (polynom, lineære systemer), derivere, integrere
-                    (grunnleggende), grenser, summer. Numerisk fallback går gjennom skolecas-num.
-  skolecas-num      All numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver
-                    (marching squares), rotfinning, ekstremalpunkt, Newtons metode, numerisk
-                    integrasjon, regresjon, statistikk, sannsynlighetsfordelinger. Bygger bare
-                    på skolecas-expr.
-  skolecas-geo      Geometrikjerne: objektgraf (DAG) med avhengigheter, punkter/linjer/segmenter/
-                    sirkler/polygoner/kjeglesnitt/vektorer, skjæring, konstruksjonsverktøy,
-                    oppdatering ved drag, angre/gjør om.
-  skolecas-doc      Dokumentmodell: objekter, visninger, regneark-celler, CAS-rader, innstillinger;
-                    lagring i eget format (.skcas = zip med JSON); eksport PNG/SVG.
-  skolecas-api      Serde-DTO-er og fasade (`Session`) som frontend-kommandoene kaller.
-                    Kobler expr+cas+num+geo+doc. Tegneliste-generering for visningene.
-src-tauri/          Tauri-app: tynne #[tauri::command]-wrappere rundt skolecas-api::Session.
+                    expand, faktoriser, løs, derivere, integrere, grenser, summer, ODE og matriser.
+                    Numerisk fallback går gjennom skolecas-num.
+  skolecas-sheet    Regneark: celler, referanser, formler og omregning.
+  skolecas-space    3D: flater, kurver og 3D-geometri med tegnelister for 3D-visningen.
+  skolecas-geo      Geometrikjernen og objektmodellen: objektgraf (DAG) med avhengigheter,
+                    konstruksjonsverktøy, drag, angre/gjør om. Eier også regnearket og 3D-objektene
+                    i et dokument.
+  skolecas-doc      Dokumentmodell og lagring i eget format (.skcas = zip med JSON), grenser for
+                    filinnhold, sikker skriving og listen over nylige filer.
+  skolecas-api      Serde-DTO-er, fasaden `Session`, appverten `Host` og kommandotolken `rpc`.
+                    Lager tegnelistene og eksportene (SVG, PNG, GIF, Markdown, CSV).
+src-tauri/          Tauri-appen: motortråd, vindu, filvelgere og meny rundt `skolecas_api::rpc`.
 ui/                 Frontend.
 ```
 
@@ -54,16 +55,34 @@ sier):
 - `expr ← num ← cas`: num kjenner ikke den symbolske motoren, og cas bruker num til alt numerisk.
 - `expr, num ← sheet`; `expr ← space`.
 - `expr, num, cas, sheet, space ← geo`.
-- `expr, cas, num, geo, space, doc ← api ← src-tauri`.
+- `expr, cas, num, geo, space, doc ← api ← src-tauri`. Regnearket når api gjennom geo.
 
-## Kjernekontrakter (stabile – endres kun via orkestrator)
+## Kjernekontrakter
 
 - `skolecas_expr::Expr` – AST (tall, symbol, binær/unær op, funksjonskall, liste, likning, ulikhet, punkt/vektor-tuppel).
 - `skolecas_expr::parse(&str) -> Result<Expr, ParseError>` og `to_latex(&Expr) -> String`.
-- `skolecas_api::Session` – `eval_input(text) -> InputResult`, `cas_eval(row, text, mode)`,
-  `view_draw_list(view_id, viewport) -> DrawList`, `tool_action(...)`, `undo/redo`, `save/load`.
-- `DrawList` – liste av primitive (polyline, punkt, tekst, fylt polygon, sirkel) i verdenskoordinater
-  med stil; frontend transformerer til skjerm.
+- `skolecas_expr::{eval_f64, Env, BindVar, EmptyEnv, EvalError, gamma}` er den **eneste**
+  flyttallsevaluatoren. Andre crates utvider den via `Env`, aldri med egne evaluatorer.
+- `skolecas_geo::Construction` er det **eneste** lageret for objekter (tall, glidere, funksjoner,
+  likninger, lister, tekst, geometri). `skolecas_api::Session` pakker den inn: én angrehistorikk, én
+  «ulagret»-teller. Angreloggen og gruppene står i `construction/history.rs`, dragingen i
+  `construction/drag.rs`.
+- `Session` har metodene bak kommandoene, blant annet `eval_input`, `draw_list`, `undo`/`redo`,
+  `cas_eval` (`session/rows.rs`), `tool_click` (`session/tools.rs`) og `save_to`/`open`
+  (`session/storage.rs`).
+- `DrawList` – liste av primitiver (`DrawItem`: polylinje, punkt, tekst, polygon, sirkel, markør,
+  tekstboks) i verdenskoordinater med stil; frontend transformerer til skjerm.
+
+## Kommandotolken (rpc)
+
+- Tauri-appen og e2e-testserveren (`crates/skolecas-api/examples/e2e_server.rs`) deler én
+  kommandotolk, `skolecas_api::rpc`: JSON inn og ut. Kommandonavnene er blant annet `eval_input`,
+  `draw_list`, `ui_snapshot`, `tool_click`, `tool_value`, `tool_preview`, `cas_eval`, `undo`, `save`
+  og `open`; hele listen står i `skolecas_api::contract`.
+- En modul med egne kommandoer har `handles` (hvilke) og `rpc` (utfør), og dispatcheren bare spør.
+  Der to deler et prefiks (utklipp og `sheet_`, flyt og `stats_`), står den med de navngitte
+  kommandoene først.
+- Kommandoer som kan vise en filvelger, står i `rpc::FILE_COMMANDS` og kjøres med `rpc::call_file`.
 
 ## Feil og meldinger
 
@@ -99,43 +118,9 @@ bestilling.
 `cargo fmt`, `cargo clippy -D warnings`, `cargo test --workspace` grønt. CAS har omfattende
 enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
 
-## Arbeidsflyt
+## Faste regler
 
-Orkestrator (main) fletter worktree-grener. Implementasjon skjer i worktrees av Sonnet-agenter
-(rolle `implementer`), store leseoperasjoner av Haiku (rolle `reader`). Råd fra advisor (Fable 5.2).
-
-## Omfang og bølger (fra docs/study/)
-
-**Bølge 1 (MVP, vertikalt snitt)**
-- expr: parser/AST/tekst/LaTeX + felles evaluator (`Expr → f64` med `Env`-trait).
-- cas: eksakte rasjonale tall, forenkle/expand/faktoriser, løs lineære og andregrads likninger og
-  lineære systemer, derivasjon, numerisk fallback (søkene ligger i num).
-- num: adaptiv sampling med diskontinuiteter, nullpunkter/ekstremalpunkter/skjæring av grafer.
-- geo: punkt, linje, segment, stråle, sirkel, skjæring, midtpunkt, normal/parallell, polygon;
-  avhengighets-DAG, dra frie punkter, angre/gjør om.
-- doc: lagring/lasting `.skcas`.
-- api/src-tauri/ui (én integrasjonsagent): app-velger (Suite), sidebar med få ikoner, algebrapanel
-  med eksakt/desimal-veksling og automatiske glidere, grafikkvisning, verktøyliste per delapp,
-  CAS-rader med `$n`-referanser, matematisk tastatur, ulagrede-data-varsel.
-- Tilgjengelighet fra start: ARIA-roller/etiketter, full tastaturnavigasjon.
-
-**Bølge 2**: regneark, verditabell, sannsynlighet, regresjon/statistikk, egenskapsdialog, lag,
-perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrunding, vinkelenhet, språk).
-
-**Bølge 3**: 3D, eksamensmodus, implisitte kurver, integraler/grenser i CAS, kjeglesnitt.
-
-## Regler for parallelt arbeid
-
-- Hver crate-agent rører kun `crates/<sin crate>/` (inkl. egen Cargo.toml). Ingen endring i rot-
-  `workspace.dependencies` uten orkestrator.
-- Én integrasjonsagent eier `skolecas-api`, `src-tauri` og `ui/`.
-- `Cargo.lock`-konflikter løses ved å ta én side og kjøre `cargo build`.
-
-## Låste kontrakter (bølge 1)
-
-- `skolecas_expr::{eval_f64, Env, BindVar, EmptyEnv, EvalError, gamma}` er den ENESTE
-  flyttallsevaluatoren. Andre crates utvider den via `Env`, aldri med egne evaluatorer.
-- Navneoppløsning (`xy` → `x*y` vs. definert `xy`) gjøres med `ParseContext` fra api/Session,
+- Navneoppløsning (`xy` → `x*y` vs. definert `xy`) gjøres med `ParseContext` fra api/`Session`,
   som kjenner definerte navn.
 - All numerikk (rotsøk, ekstremalpunkter, Newtons metode, numerisk integrasjon) ligger i num og
   regner på `f64`-funksjoner; cas bygger på num, ikke omvendt. Det cas eier selv, er veien fra
@@ -143,31 +128,53 @@ perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrundin
   som en `Charge`) og feilmeldingene. num har to søk med ulike garantier og én
   integrasjon, se modulkommentarene i `num/src/search` og `num/src/quadrature`.
 - `.skcas` lagrer hvert objekts kanoniske tekst (`to_text`) + stil/metadata, ikke serialisert AST
-  (unngår serde-rekursjonsgrense; formatet blir lesbart og stabilt).
+  (unngår serde-rekursjonsgrense; formatet blir lesbart og stabilt). Objektene spilles av i
+  avhengighetsrekkefølge; `toolDefinition` holder variantnavn og argumenter.
 - Objektfunksjoner (`x(A)`, `Distance(A,B)`, `Area(poly1)`) evalueres via `Env::call_expr`, som får
   uevaluerte argumenter før innebygde funksjoner. `ParseContext::define_point` gjør at `x(A)` blir
   et kall, mens `x(x+1)` og `x(a)` forblir multiplikasjon.
-- **Én objektmodell**: `skolecas_geo::Construction` er eneste lager for alle objekter (tall, glidere,
-  funksjoner, likninger, lister, tekst, geometri). `skolecas_api::Session` pakker den inn: én
-  angrehistorikk, én «ulagret»-teller.
-- UI-agenter sender **aldri** syntetisk input til brukerens skrivebord; verifisering skjer i
-  headless nettleser mot ekte `Session` (testserver i repoet).
-- Tauri og e2e-testserveren deler én kommandotolk: `skolecas_api::rpc`. Nye kommandoer legges inn der;
-  en modul med egne kommandoer har `handles` (hvilke) og `rpc` (utfør), og dispatcheren bare spør.
-  Der to deler et prefiks (utklipp og `sheet_`, flyt og `stats_`), står den med de navngitte
-  kommandoene først.
 - Filer skrives kun til en sti brukeren har valgt, eller til appens datamappe (autolagring, nylige filer).
-- `.skcas`-objekter spilles av i avhengighetsrekkefølge; `toolDefinition` holder variantnavn + argumenter.
-- E2E: `pnpm -C ui e2e` (headless Chromium mot ekte `Session` via `crates/skolecas-api/examples/e2e_server.rs`).
+- Ingen sender syntetisk input til brukerens skrivebord. Grensesnittet verifiseres i headless
+  nettleser mot ekte `Session`: `pnpm -C ui e2e` (Chromium) og `pnpm -C ui e2e:webkit`.
 
-## Regler for bølge 3 (flere agenter i api/ui samtidig)
+Dette finnes ett sted og skal ikke kopieres:
 
-- Ny logikk i NYE filer: `crates/skolecas-api/src/<funksjon>.rs` (egen `impl Session`-blokk),
-  `ui/src/components/<Funksjon>*.tsx`, egne CSS-filer `ui/src/styles/<funksjon>.css`.
-- Delte filer (`rpc.rs`, `dto.rs`, `lib.rs`, `session.rs`, `api.ts`, `Workspace.tsx`, `layout.ts`,
-  i18n-JSON, `styles.css`) endres kun additivt og minimalt, i en blokk merket `// --- <funksjon> ---`
-  (i18n: nøkler med prefiks `<funksjon>.`). Ingen omformatering eller omstrukturering av delte filer.
-- Hver agent legger til egne e2e-tester i `ui/e2e/<funksjon>.test.*`.
+- **Tall som tekst** og «pene» delesteg til rutenett: `skolecas_expr::format` (`nice_step`).
+- **Farger skrevet som hex:** `skolecas_geo::{hex_digits, long_hex}` (`#rgb` eller `#rrggbb`,
+  lagres langt).
+- **Eksportpaletten** (`PALETTE` og `INK` i `skolecas-api/src/svg.rs`, brukt av både SVG og PNG)
+  følger det lyse temaet i CSS-variablene; en test i `svg.rs` sammenligner dem.
+- **Mål grensesnittet og tegningen deler** (`POINT_LABEL_PX`, `SLIDER_PX`, `KNOB_PX`):
+  `skolecas_api::contract`, som skriver dem til `ui/src/generated/`.
+- **Base64:** `skolecas-api/src/base64.rs`.
+
+## Arbeidsflyt og parallelt arbeid
+
+- Orkestratoren fletter worktree-grener til main. Roller og diskbruk står i CLAUDE.md.
+- Hver agent arbeider i sin egen worktree på sin egen gren. Oppgaver som går samtidig, deles så de
+  i minst mulig grad rører de samme filene.
+- Ny funksjonalitet får egne moduler (`skolecas-api/src/<funksjon>.rs` med egen `impl Session` og
+  `handles`/`rpc`, `ui/src/components/`, `ui/src/styles/<funksjon>.css`) og egne tester
+  (`ui/e2e/<funksjon>.test.mjs`). I delte filer endres bare det oppgaven trenger.
+- Kommentarer og overskrifter beskriver innholdet. Ikke merk kode med grennavn, bølger eller
+  funn-numre; det står i git-loggen.
+- Nye avhengigheter i rotens `[workspace.dependencies]` avklares med orkestratoren.
+- Konflikter i `Cargo.lock` løses ved å ta én side og kjøre `cargo build`; konflikter i
+  `ui/src/generated/` ved å skrive filene på nytt (se kontrakten under).
+
+## Eksamensmodus
+
+Reglene håndheves i Rust; `docs/eksamensmodus.md` sier hva modusen gjør og ikke gjør.
+
+- **Hva eksamen tillater** står samlet i `skolecas-api/src/exam_policy.rs`; tilstanden og loggen i
+  `exam.rs`. Vinduet styres av `src-tauri/src/exam.rs`, med beslutningene i `src-tauri/src/policy.rs`.
+- **Ingen kommando som leser en fil, kjører under en eksamen**, og en eksamen kan ikke starte mens en
+  filkommando pågår. En ny filkommando føres i `rpc::FILE_COMMANDS` og som lesende eller skrivende
+  i `exam_policy::access`; en ukjent regnes som lesende.
+- **Fritekst fra før eksamen holdes utenfor** (lagrede perspektiver, aksetitler i appvalgene,
+  verktøybiblioteket). Ny tekst som lagres utenfor dokumentet, må vurderes på samme måte
+  (`Host::exam_hides_stored_text`).
+- Dokumentet kan ikke lukkes under en eksamen; forsøket loggføres.
 
 ## Kommandoregisteret
 
