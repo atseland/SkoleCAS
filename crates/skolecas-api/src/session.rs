@@ -48,6 +48,7 @@ pub struct Session {
     /// Tittel, tidsstempler og visningsvalg fra det åpne dokumentet.
     pub(crate) frame: Document,
     cas: SymbolicCas,
+    row_memo: RefCell<cas_rows::Memo>,
     /// Valgene nye dokumenter får.
     pub(crate) defaults: DocSettings,
     /// Øker når valg i dokumentet endres utenom konstruksjonen.
@@ -171,6 +172,7 @@ impl Session {
             gesture: None,
             frame: settings::fresh_document(&defaults),
             cas: SymbolicCas::default(),
+            row_memo: RefCell::default(),
             defaults,
             frame_revision: 0,
             generation: settings::next_generation(),
@@ -242,6 +244,7 @@ impl Session {
         self.active.clear();
         self.protocol_step = None;
         *self.draw_cache.get_mut() = DrawCache::default();
+        *self.row_memo.get_mut() = cas_rows::Memo::default();
     }
 
     pub fn undo(&mut self) -> bool {

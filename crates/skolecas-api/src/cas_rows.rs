@@ -5,6 +5,7 @@ use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::collections::BTreeMap;
 
+use skolecas_doc::{AngleUnit, Language, Rounding};
 use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
 use skolecas_expr::{to_latex, to_text};
 use skolecas_geo::{Construction, GeoError, ObjectId, ObjectKind, angles, symbolic};
@@ -360,6 +361,7 @@ fn compute(
     c: &Construction,
     cas: &SymbolicCas,
 ) -> (Vec<CasRowDto>, Vec<Option<Expr>>) {
+    cas.make_room(rows.len());
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
     let mut definitions = cas_engine::definitions(c);
@@ -415,6 +417,52 @@ fn compute(
 
 pub(crate) fn evaluate(rows: &[Row], c: &Construction, cas: &SymbolicCas) -> Vec<CasRowDto> {
     compute(rows, c, cas).0
+}
+
+/// Alt radsvarene regnes ut av.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Stamp {
+    /// Hvilket dokument; nummeret på innholdet begynner på nytt i et nytt.
+    pub generation: u64,
+    pub revision: u64,
+    /// Vinkelenheten i konstruksjonen. Den kan byttes uten at innholdet får nytt nummer.
+    pub degrees: bool,
+    /// Valgene svarene skrives etter.
+    pub rounding: Rounding,
+    pub angle_unit: AngleUnit,
+    pub language: Language,
+}
+
+/// Radene slik de sist ble regnet ut. Svaret på en endring, øyeblikksbildet etter den og
+/// sikkerhetskopien spør alle om de samme radene.
+#[derive(Default)]
+pub(crate) struct Memo {
+    rows: Option<(Stamp, Vec<CasRowDto>)>,
+    /// Ganger radene er regnet ut.
+    #[cfg(test)]
+    pub computed: usize,
+}
+
+impl Memo {
+    /// Radene for innholdet `stamp`, regnet ut med `compute` når de ikke huskes.
+    pub(crate) fn get(
+        &mut self,
+        stamp: Stamp,
+        compute: impl FnOnce() -> Vec<CasRowDto>,
+    ) -> Vec<CasRowDto> {
+        if let Some((known, rows)) = &self.rows
+            && *known == stamp
+        {
+            return rows.clone();
+        }
+        let rows = compute();
+        #[cfg(test)]
+        {
+            self.computed += 1;
+        }
+        self.rows = Some((stamp, rows.clone()));
+        rows
+    }
 }
 
 /// Bytt `#n` med svaret på rad `n` slik det er nå. I motsetning til `$n` følger det ikke med.

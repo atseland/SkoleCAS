@@ -59,6 +59,7 @@ impl Session {
         frame.cas_rows.clear();
         self.construction = construction;
         self.draw_cache.get_mut().clear();
+        *self.row_memo.get_mut() = cas_rows::Memo::default();
         self.read_dynamics(&frame);
         self.read_custom_tools(&frame);
         frame.custom_tools = None;
@@ -82,6 +83,7 @@ impl Session {
         self.defaults.configure(&mut construction);
         self.construction = construction;
         self.draw_cache.get_mut().clear();
+        *self.row_memo.get_mut() = cas_rows::Memo::default();
         self.frame = settings::fresh_document(&self.defaults);
         self.read_dynamics(&Document::default());
         self.read_custom_tools(&Document::default());

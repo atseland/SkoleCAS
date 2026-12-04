@@ -1,7 +1,7 @@
 //! Økten med den symbolske motoren koblet til.
 
 use super::*;
-use crate::{CalcDto, ErrorDto};
+use crate::{CalcDto, ErrorDto, Host};
 
 fn session() -> Session {
     Session::new()
@@ -268,4 +268,105 @@ fn an_equation_that_is_only_computed_says_how_to_solve_it() {
     }
     assert_eq!(code(&eval(&mut s, 8, "f(x) = 0", CasMode::Exact).note), Some("solve.hint"));
     assert_eq!(code(&eval(&mut s, 9, "x^2 = 4", CasMode::Solve).note), None);
+}
+
+/// Utregninger av alle radene, og utregninger i den symbolske motoren, så langt.
+fn work(s: &Session) -> (usize, usize) {
+    (s.row_memo.borrow().computed, s.cas.computed())
+}
+
+/// Svaret, øyeblikksbildet etter det og sikkerhetskopien deler én utregning av radene, og en
+/// endring som ikke angår en rad, spør ikke motoren om den igjen.
+#[test]
+fn cas_rows_are_computed_once_per_change() {
+    let dir = std::env::temp_dir().join(format!("skolecas-rader-{}", std::process::id()));
+    let mut host = Host::new(Some(dir.clone()));
+    ok(&mut host.session, "a = 2");
+    eval(&mut host.session, 1, "a + 1", CasMode::Exact);
+    eval(&mut host.session, 2, "x^2 - 4", CasMode::Factor);
+    let (passes, engine) = work(&host.session);
+    eval(&mut host.session, 3, "x^3", CasMode::Derivative);
+    host.snapshot(&Default::default()).unwrap();
+    host.autosave().unwrap();
+    assert!(skolecas_doc::autosave_path(&dir).exists());
+    host.session.to_document().unwrap();
+    assert_eq!(work(&host.session), (passes + 1, engine + 1));
+    // Et nytt objekt radene ikke bruker.
+    ok(&mut host.session, "b = 5");
+    assert_eq!(outputs(&host.session)[0], "3");
+    assert_eq!(work(&host.session), (passes + 2, engine + 1));
+    // Bare raden som bruker `a`, regnes ut på nytt.
+    ok(&mut host.session, "a = 4");
+    assert_eq!(outputs(&host.session)[0], "5");
+    assert_eq!(work(&host.session), (passes + 3, engine + 2));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// De huskede radene er de samme som dem en ny utregning gir, etter alt som kan endre dem.
+#[test]
+fn remembered_rows_follow_every_change() {
+    #[track_caller]
+    fn check(s: &Session) -> Vec<CasRowDto> {
+        let remembered = s.cas_rows();
+        let _format = s.format_scope();
+        let fresh = cas_rows::evaluate(
+            &document::rows(&s.construction),
+            &s.construction,
+            &crate::cas_engine::SymbolicCas::default(),
+        );
+        assert_eq!(remembered, fresh);
+        remembered
+    }
+    fn fill(s: &mut Session) {
+        for (line, text) in ["a + 1/3", "sin(30)", "Løs(x^2 = -a)", "1/0 + a"].iter().enumerate() {
+            s.cas_eval(line + 1, text, CasMode::Exact);
+        }
+        s.cas_eval(5, "Løs(x^2 = 2)", CasMode::Numeric);
+    }
+    fn change(s: &mut Session, f: impl FnOnce(&mut crate::DocSettings)) {
+        let mut settings = s.settings();
+        f(&mut settings);
+        s.set_settings(settings);
+    }
+    let mut s = session();
+    ok(&mut s, "a = 2");
+    fill(&mut s);
+    let start = check(&s);
+    let a = named(&s, "a");
+    s.set_slider(a.id, 4.0, None);
+    assert_ne!(check(&s), start);
+    assert!(s.undo());
+    assert_eq!(check(&s), start);
+    assert!(s.redo());
+    check(&s);
+    change(&mut s, |c| {
+        c.rounding =
+            skolecas_doc::Rounding { mode: skolecas_doc::RoundingMode::Decimals, digits: 1 }
+    });
+    let rounded = check(&s);
+    change(&mut s, |c| c.angle_unit = skolecas_doc::AngleUnit::Degrees);
+    assert_ne!(check(&s), rounded);
+    change(&mut s, |c| c.angle_unit = skolecas_doc::AngleUnit::Radians);
+    check(&s);
+    s.set_language(skolecas_doc::Language::En);
+    check(&s);
+    s.cas_delete(1);
+    check(&s);
+    // Et nytt og et åpnet dokument kan få de samme innholdsnumrene.
+    let saved = s.to_document().unwrap();
+    s.new_document();
+    assert!(check(&s).is_empty());
+    fill(&mut s);
+    check(&s);
+    s.load_document(&saved).unwrap();
+    assert_eq!(check(&s).len(), 4);
+    // Vinkelenheten byttes i et urørt dokument uten at innholdet får nytt nummer.
+    let mut s = session();
+    let before = s.revision();
+    check(&s);
+    let mut defaults = s.settings();
+    defaults.angle_unit = skolecas_doc::AngleUnit::Degrees;
+    s.set_defaults(defaults);
+    assert_eq!(s.revision(), before);
+    check(&s);
 }

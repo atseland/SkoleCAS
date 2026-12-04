@@ -2,6 +2,7 @@
 
 use skolecas_expr::Message;
 use skolecas_expr::msg;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, PoisonError};
 
@@ -24,24 +25,100 @@ pub(crate) type Definitions = BTreeMap<String, Definition>;
 
 /// Gjeldende siffer i numeriske svar.
 pub(crate) const DIGITS: u8 = 10;
-/// Så mange svar huskes før hukommelsen tømmes.
-const CACHE: usize = 256;
+/// Svar hukommelsen alltid har plass til.
+const CACHE: usize = 1024;
+/// Svar hver CAS-rad får plass til: en rad kan stille flere spørsmål til motoren.
+const PER_ROW: usize = 4;
+/// Svar på samme spørsmål med ulike definisjoner; rader kan se hver sin definisjon av et navn.
+const VARIANTS: usize = 4;
 
 type Answer = Result<Expr, Message>;
 
 /// Den symbolske motoren. Radene regnes ut på nytt ved hver endring i dokumentet, så svarene
-/// huskes til spørsmålet eller definisjonene endrer seg.
+/// huskes til spørsmålet eller en definisjon svaret bygger på, endrer seg.
 #[derive(Default)]
 pub(crate) struct SymbolicCas {
-    answers: Mutex<HashMap<String, Answer>>,
+    memory: Mutex<Memory>,
 }
 
-/// Definisjonene i en CAS-rad sett fra motoren.
-struct Scope<'a>(&'a Definitions);
+/// Et husket svar.
+struct Remembered {
+    /// Navnene motoren slo opp mens den regnet, og det den fikk (`None`: ikke definert).
+    looked_up: BTreeMap<String, Option<Definition>>,
+    answer: Answer,
+    /// Når svaret sist ble brukt.
+    used: u64,
+}
 
+impl Remembered {
+    /// Ville motoren fått det samme av `definitions`? Da blir svaret det samme.
+    fn holds(&self, definitions: &Definitions) -> bool {
+        self.looked_up.iter().all(|(name, found)| definitions.get(name) == found.as_ref())
+    }
+}
+
+#[derive(Default)]
+struct Memory {
+    /// Etter operasjon og uttrykk.
+    questions: HashMap<String, Vec<Remembered>>,
+    answers: usize,
+    /// Svar det skal være plass til utover [`CACHE`].
+    wanted: usize,
+    clock: u64,
+    /// Utregninger motoren har gjort.
+    #[cfg(test)]
+    computed: usize,
+}
+
+impl Memory {
+    fn remember(&mut self, question: String, new: Remembered) {
+        let variants = self.questions.entry(question).or_default();
+        if variants.len() >= VARIANTS
+            && let Some(oldest) = (0..variants.len()).min_by_key(|&i| variants[i].used)
+        {
+            variants.swap_remove(oldest);
+            self.answers -= 1;
+        }
+        variants.push(new);
+        self.answers += 1;
+        let capacity = CACHE.max(self.wanted);
+        if self.answers > capacity {
+            self.forget_oldest(self.answers - capacity / 4 * 3);
+        }
+    }
+
+    /// Glem de `count` svarene det er lengst siden ble brukt.
+    fn forget_oldest(&mut self, count: usize) {
+        let mut used: Vec<u64> = self.questions.values().flatten().map(|r| r.used).collect();
+        used.sort_unstable();
+        let Some(&last) = used.get(count.saturating_sub(1)) else { return };
+        self.questions.retain(|_, variants| {
+            variants.retain(|r| r.used > last);
+            !variants.is_empty()
+        });
+        self.answers = self.questions.values().map(Vec::len).sum();
+    }
+}
+
+/// Definisjonene i en CAS-rad sett fra motoren, med det den har slått opp.
+struct Scope<'a> {
+    definitions: &'a Definitions,
+    looked_up: RefCell<BTreeMap<String, Option<Definition>>>,
+}
+
+impl<'a> Scope<'a> {
+    fn new(definitions: &'a Definitions) -> Self {
+        Scope { definitions, looked_up: RefCell::default() }
+    }
+}
+
+/// Alt motoren får vite om dokumentet går gjennom `binding`; de andre metodene i [`Lookup`] har
+/// standardutgaven, som bygger på den. Det er derfor oppslagene her er hele grunnlaget for svaret.
 impl Lookup for Scope<'_> {
     fn binding(&self, name: &str) -> Option<Binding> {
-        self.0.get(name).map(|d| match &d.params {
+        let found = self.definitions.get(name);
+        self.looked_up.borrow_mut().entry(name.to_owned()).or_insert_with(|| found.cloned());
+        found.map(|d| match &d.params {
             Some(params) => Binding::Function { params: params.clone(), body: d.value.clone() },
             None => Binding::Value(d.value.clone()),
         })
@@ -75,7 +152,7 @@ fn equation(expr: &Expr) -> Expr {
 /// Spørsmålet med definerte funksjoner satt inn, så vinkelsvar kjennes igjen også da.
 pub(crate) fn with_functions(question: &Expr, definitions: &Definitions) -> Expr {
     // Svar fra tidligere rader er forenklet til `sin(π·x/180)`; skrevet i grader er det `sin(x)`.
-    angles::degree_form(&symbolic::with_functions(question, &Scope(definitions)))
+    angles::degree_form(&symbolic::with_functions(question, &Scope::new(definitions)))
 }
 
 /// Desimalformen av et svar skrevet i dokumentets vinkelenhet.
@@ -102,15 +179,14 @@ pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
     }
 }
 
-fn compute(mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
+fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
     // Kurver og retningsfelt er tegninger, ikke svar.
     if let Expr::Call { name, .. } = expr
         && ["NLøsODE", "NSolveODE", "Retningsfelt", "SlopeField"].contains(&name.as_str())
     {
         return Err(msg!("tool.drawnInGraphics", name = name));
     }
-    let scope = Scope(definitions);
-    let result = symbolic::evaluate(&with_command(mode, expr), &scope)?;
+    let result = symbolic::evaluate(&with_command(mode, expr), scope)?;
     if mode != CasMode::Numeric {
         return Ok(result);
     }
@@ -128,21 +204,47 @@ impl SymbolicCas {
         skolecas_cas::simplify(expr).ok()
     }
 
+    /// Det skal være plass til svarene til `rows` CAS-rader, så en gjennomregning av alle radene
+    /// ikke glemmer dem den nettopp ga.
+    pub(crate) fn make_room(&self, rows: usize) {
+        self.memory().wanted = rows * PER_ROW;
+    }
+
+    fn memory(&self) -> std::sync::MutexGuard<'_, Memory> {
+        self.memory.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Utregninger motoren har gjort så langt.
+    #[cfg(test)]
+    pub(crate) fn computed(&self) -> usize {
+        self.memory().computed
+    }
+
     /// Utfør operasjonen til en CAS-rad; `Err` er en feilmelding til brukeren.
     pub(crate) fn evaluate(&self, mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
         if mode == CasMode::Keep {
             return Ok(expr.clone());
         }
-        let key = format!("{mode:?}|{expr:?}|{definitions:?}");
-        let mut answers = self.answers.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(known) = answers.get(&key) {
-            return known.clone();
+        let question = format!("{mode:?}|{expr:?}");
+        let mut memory = self.memory();
+        memory.clock += 1;
+        let now = memory.clock;
+        let known = memory
+            .questions
+            .get_mut(&question)
+            .and_then(|variants| variants.iter_mut().find(|r| r.holds(definitions)));
+        if let Some(known) = known {
+            known.used = now;
+            return known.answer.clone();
         }
-        let answer = compute(mode, expr, definitions);
-        if answers.len() >= CACHE {
-            answers.clear();
+        let scope = Scope::new(definitions);
+        let answer = compute(mode, expr, &scope);
+        #[cfg(test)]
+        {
+            memory.computed += 1;
         }
-        answers.insert(key, answer.clone());
+        let looked_up = scope.looked_up.into_inner();
+        memory.remember(question, Remembered { looked_up, answer: answer.clone(), used: now });
         answer
     }
 }
@@ -282,6 +384,52 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &SymbolicCa
 mod tests {
     use super::*;
     use skolecas_expr::{parse, to_text};
+
+    fn definition(value: &str) -> Definition {
+        Definition { params: None, value: parse(value).unwrap() }
+    }
+
+    /// Bare definisjonene svaret bygger på, avgjør om det huskes; også gjennom andre.
+    #[test]
+    fn only_definitions_the_answer_reads_are_part_of_the_question() {
+        let cas = SymbolicCas::default();
+        let expr = parse("a + 1").unwrap();
+        let mut d = Definitions::new();
+        d.insert("a".into(), definition("2 b"));
+        d.insert("b".into(), definition("3"));
+        let run = |d: &Definitions| to_text(&cas.evaluate(CasMode::Exact, &expr, d).unwrap());
+        assert_eq!((run(&d), cas.computed()), ("7".into(), 1));
+        d.insert("c".into(), definition("100"));
+        assert_eq!((run(&d), cas.computed()), ("7".into(), 1));
+        d.insert("b".into(), definition("4"));
+        assert_eq!((run(&d), cas.computed()), ("9".into(), 2));
+        // Begge utgavene huskes.
+        d.insert("b".into(), definition("3"));
+        assert_eq!((run(&d), cas.computed()), ("7".into(), 2));
+        d.remove("b");
+        assert_eq!((run(&d), cas.computed()), ("2*b + 1".into(), 3));
+    }
+
+    /// Hukommelsen glemmer de eldste svarene, ikke alt, og har plass til alle radene.
+    #[test]
+    fn the_memory_forgets_the_oldest_answers() {
+        let cas = SymbolicCas::default();
+        let d = Definitions::new();
+        let ask = |n: usize| cas.evaluate(CasMode::Exact, &parse(&format!("{n} + 1")).unwrap(), &d);
+        (0..=CACHE).for_each(|n| _ = ask(n));
+        let before = cas.computed();
+        ask(CACHE).unwrap();
+        ask(CACHE - 100).unwrap();
+        assert_eq!(cas.computed(), before);
+        ask(0).unwrap();
+        assert_eq!(cas.computed(), before + 1);
+        let rows = CACHE;
+        cas.make_room(rows);
+        (0..2 * CACHE).for_each(|n| _ = ask(n));
+        let before = cas.computed();
+        (0..2 * CACHE).for_each(|n| _ = ask(n));
+        assert_eq!(cas.computed(), before);
+    }
 
     #[test]
     fn answers_depend_on_definitions() {
