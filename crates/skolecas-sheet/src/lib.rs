@@ -25,6 +25,10 @@
 //! `A$1`) og områder som `A1:B5`. Semikolon kan brukes som argumentskille og `<>` for ulik. Desimalskilletegnet i
 //! formler er punktum. Cellenavn skygger for objekter i appen med samme navn.
 //!
+//! Formler har ingen tallform med E. Et tall satt rett inntil `e` eller `E` og siffer (`=1E3`,
+//! `=2e-1`) er en feil som foreslår produktet (`1*E3`) eller tallet (`1000`); `=2A1` er fortsatt
+//! `2` ganger `A1`.
+//!
 //! Funksjoner (norske og engelske navn, uavhengig av store og små bokstaver): `Sum`/`Summer`,
 //! `Mean`/`Snitt`/`Gjennomsnitt`/`Average`, `Median`, `Min`, `Max`/`Maks`, `Count`/`Antall`,
 //! `Stdav`/`Stdev` (utvalg), `Stdavp`/`Stdevp` (populasjon), `Variance`/`Varians` (utvalg),
