@@ -47,3 +47,34 @@ fn angles_of_written_pairs_and_atan2_are_exact_in_both_units() {
         }
     }
 }
+
+/// Utenfor første kvadrant legges `±π` til, og det skal strykes når svaret leses i grader.
+#[test]
+fn angles_outside_the_first_quadrant_are_read_back_in_degrees() {
+    let mut host = Host::new(None);
+    let mut settings = call(&mut host, "view_state", json!({}))["settings"].clone();
+    settings["angleUnit"] = json!("degrees");
+    call(&mut host, "set_settings", json!({ "settings": settings }));
+    for (at, (text, value)) in [
+        ("atan2(1, -2)", f64::atan2(1.0, -2.0)),
+        ("atan2(-1, -2)", f64::atan2(-1.0, -2.0)),
+        // Kryssproduktet er 7 og skalarproduktet −1.
+        ("Vinkel((1, 2), (-3, 1))", f64::atan2(7.0, -1.0)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let calculator = call(&mut host, "calc_run", json!({ "text": text }));
+        let cas =
+            call(&mut host, "cas_eval", json!({ "row": at + 1, "text": text, "mode": "exact" }));
+        for lines in [&calculator["answer"]["result"], &cas["row"]["result"]] {
+            let exact = first_line(lines);
+            // Halvvinkelen står som tallet 180; omregningsfaktorene `180/π` skal være borte.
+            assert!(!exact.contains('π') && !exact.contains("180/"), "{text}: {lines}");
+            let decimal = lines.as_array().unwrap().last().unwrap();
+            assert_eq!(decimal["sign"], "approx", "{text}: {lines}");
+            let shown: f64 = decimal["value"]["text"].as_str().unwrap().parse().unwrap();
+            assert!((shown - value.to_degrees()).abs() < 1e-7, "{text}: {lines}");
+        }
+    }
+}
