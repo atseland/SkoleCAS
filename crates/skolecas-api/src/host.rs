@@ -1,6 +1,5 @@
 //! Appen rundt dokumentet: filer, nylig brukte, automatisk sikkerhetskopi og gjenoppretting.
 
-use crate::errors::Reason;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::path::{Path, PathBuf};
@@ -8,12 +7,12 @@ use std::path::{Path, PathBuf};
 use skolecas_doc::{Document, FILE_EXTENSION, RecentFiles};
 
 use crate::appdata::AppData;
+use crate::backup::Backup;
 use crate::exam::Exam;
 use crate::exam_policy::NO_OPENING;
 use crate::{AppSettings, ErrorDto, RecentDto, Session, deep};
 
 const RECENT_FILE: &str = "recent.json";
-const AUTOSAVE_FILE: &str = "autosave.skcas";
 
 pub(crate) const DOCUMENT_REPLACED: Message = msg!("file.documentReplaced");
 
@@ -22,10 +21,7 @@ pub struct Host {
     pub session: Session,
     pub(crate) dir: Option<PathBuf>,
     recent: RecentFiles,
-    /// Sikkerhetskopien fra forrige kjøring, til brukeren har tatt stilling til den.
-    pub(crate) recovery: Option<Document>,
-    /// Innholdsnummeret i den siste sikkerhetskopien.
-    autosaved: Option<u64>,
+    pub(crate) backup: Backup,
     /// Navnet på et dokument som aldri er lagret, på brukerens språk.
     pub untitled: String,
     pub(crate) app: AppSettings,
@@ -52,14 +48,7 @@ impl Host {
             RecentFiles::load(dir)
         });
         let recent = recent.unwrap_or_default();
-        let recovery = dir.as_deref().and_then(|dir| match skolecas_doc::recover_autosave(dir) {
-            Ok(found) => found,
-            Err(_) => {
-                // En skadet kopi flyttes til side, så den ikke overskrives og ikke meldes igjen.
-                files.set_aside(dir, AUTOSAVE_FILE);
-                None
-            }
-        });
+        let backup = dir.as_deref().map(|dir| Backup::find(dir, &mut files)).unwrap_or_default();
         let app = dir.as_deref().map(|d| AppSettings::load(d, &mut files)).unwrap_or_default();
         let exam = Exam::resume(dir.as_deref(), &mut files);
         let perspectives =
@@ -74,8 +63,7 @@ impl Host {
             session,
             dir,
             recent,
-            recovery,
-            autosaved: None,
+            backup,
             untitled: "Uten navn".to_owned(),
             app,
             exam,
@@ -102,34 +90,12 @@ impl Host {
     /// Oppdater sikkerhetskopien: skriv ulagrede endringer, fjern den når alt er lagret.
     pub fn autosave(&mut self) -> Result<(), Message> {
         let Some(dir) = &self.dir else { return Ok(()) };
-        // En kopi brukeren ikke har tatt stilling til, skal ikke overskrives.
-        if self.recovery.is_some() {
-            return Ok(());
-        }
-        if self.files.is_locked(dir, AUTOSAVE_FILE) {
-            return Err(msg!("file.oldBackup"));
-        }
-        if !self.session.dirty() {
-            if self.autosaved.take().is_some() {
-                skolecas_doc::discard_autosave(dir).map_err(Reason::reason)?;
-            }
-            return Ok(());
-        }
-        let revision = self.session.revision();
-        if self.autosaved == Some(revision) || self.suspect == Some(revision) {
-            return Ok(());
-        }
-        deep::run(&mut self.session, |session| {
-            let document = session.to_document()?;
-            skolecas_doc::write_autosave(&document, dir).map_err(Reason::reason)
-        })??;
-        self.autosaved = Some(revision);
-        Ok(())
+        self.backup.update(dir, &self.files, &mut self.session, self.suspect)
     }
 
     /// Navnet på dokumentet som kan gjenopprettes.
     pub fn recoverable(&self) -> Option<String> {
-        self.recovery.as_ref().map(|d| {
+        self.backup.found().map(|d| {
             Some(d.metadata.title.clone())
                 .filter(|t| !t.is_empty())
                 .unwrap_or_else(|| self.untitled.clone())
@@ -140,7 +106,7 @@ impl Host {
     pub fn recover(&mut self, accept: bool) -> Result<(), Message> {
         if accept {
             self.restore(Session::load_document)
-        } else if self.recovery.take().is_some() {
+        } else if self.backup.decline() {
             self.discard_autosave()
         } else {
             Ok(())
@@ -153,13 +119,12 @@ impl Host {
         &mut self,
         load: impl FnOnce(&mut Session, &Document) -> Result<(), Message> + Send,
     ) -> Result<(), Message> {
-        let Some(document) = &self.recovery else { return Ok(()) };
+        let Some(document) = self.backup.found() else { return Ok(()) };
         deep::run(&mut self.session, |session| load(session, document))??;
-        self.recovery = None;
         self.document_replaced();
         // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
         self.session.mark_unsaved();
-        self.autosaved = Some(self.session.revision());
+        self.backup.restored(self.session.revision());
         self.warn_if_newer();
         Ok(())
     }
@@ -168,19 +133,14 @@ impl Host {
     /// kjøring som brukeren ikke har tatt stilling til, blir liggende; bare [`Host::recover`]
     /// avgjør den.
     pub fn discard_autosave(&mut self) -> Result<(), Message> {
-        self.autosaved = None;
-        let Some(dir) = &self.dir else { return Ok(()) };
-        if self.recovery.is_some() || self.files.is_locked(dir, AUTOSAVE_FILE) {
-            return Ok(());
-        }
-        skolecas_doc::discard_autosave(dir).map_err(Reason::reason)
+        self.backup.remove(self.dir.as_deref(), &self.files)
     }
 
     /// Brukeren lukker uten å lagre: fjern sikkerhetskopien, og ikke skriv den på nytt for det
     /// samme innholdet.
     pub(crate) fn abandon_changes(&mut self) -> Result<(), Message> {
         self.discard_autosave()?;
-        self.autosaved = Some(self.session.revision());
+        self.backup.skip(self.session.revision());
         Ok(())
     }
 

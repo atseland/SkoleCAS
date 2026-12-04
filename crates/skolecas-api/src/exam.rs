@@ -378,7 +378,7 @@ impl Host {
         if self.exam_active() {
             return Err(msg!("exam.alreadyActive"));
         }
-        if self.recovery.is_some() {
+        if self.backup.found().is_some() {
             return Err(msg!("exam.recoveryFirst"));
         }
         // En fil som er i ferd med å bli lest, ville ellers havnet i eksamensdokumentet.

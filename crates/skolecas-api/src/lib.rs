@@ -15,6 +15,7 @@ mod custom_tools;
 pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolShelves};
 mod animate;
 mod appdata;
+mod backup;
 mod base64;
 mod deep;
 mod raster;

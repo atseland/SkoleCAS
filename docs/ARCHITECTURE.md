@@ -73,6 +73,11 @@ sier):
 - `DrawList` – liste av primitiver (`DrawItem`: polylinje, punkt, tekst, polygon, sirkel, markør,
   tekstboks) i verdenskoordinater med stil; frontend transformerer til skjerm.
 
+Delansvar i `Session` og `Host` som har egne invarianter, ligger bak egne typer med private felt:
+klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i planet går gjennom
+`Session::plane_pick`), filen dokumentet hører til og hva som er lagret (`FileStatus` i
+`session/storage.rs`) og sikkerhetskopien (`backup.rs`).
+
 ## Kommandotolken (rpc)
 
 - Tauri-appen og e2e-testserveren (`crates/skolecas-api/examples/e2e_server.rs`) deler én

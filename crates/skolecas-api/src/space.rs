@@ -14,9 +14,8 @@ use skolecas_geo::{
 };
 use skolecas_space::{AxisOptions, Grid, Item3, Quality, Scene3, Style3, Vec3, ViewBox, axes};
 
-use crate::errors::geo_error;
 use crate::format::{Value, decimal_text};
-use crate::{Session, ToolResult, ToolStatus, ValueDto, labels};
+use crate::{Session, ToolResult, ValueDto, labels};
 
 /// Hvor nær et nytt punkt må være det første for å lukke en grunnflate, i piksler.
 const CLOSE_PX: f64 = 10.0;
@@ -97,7 +96,7 @@ impl Session {
         self.dress_space_items(&mut items);
         scene.items.extend(items);
         // Punktene et påbegynt verktøy kommer til å lage.
-        let pending = self.space_tool.iter().flat_map(SpaceToolSession::pending);
+        let pending = self.active.space().into_iter().flat_map(SpaceToolSession::pending);
         for [x, y] in pending {
             let style = Style3 { dashed: true, opacity: 0.6, ..Style3::color("--geo-ink") };
             scene.items.extend(skolecas_space::Item3::point(
@@ -150,52 +149,18 @@ impl Session {
         self.construction.drag_point3(ObjectId(id), [round(x), round(y), round(z)]).is_ok()
     }
 
-    fn space_result(&self, outcome: Result<ToolOutcome, skolecas_geo::GeoError>) -> ToolResult {
-        let mut result = ToolResult {
-            status: ToolStatus::Ignored,
-            selected: self
-                .space_tool
-                .iter()
-                .flat_map(SpaceToolSession::selected)
-                .map(|id| id.0)
-                .collect(),
-            picks: self.space_tool.as_ref().map_or(0, SpaceToolSession::pick_count),
-            created: Vec::new(),
-            error: None,
-        };
-        match outcome {
-            Ok(ToolOutcome::Ignored) => {}
-            Ok(ToolOutcome::Pending) => result.status = ToolStatus::Pending,
-            Ok(ToolOutcome::NeedsValue) => result.status = ToolStatus::NeedsValue,
-            Ok(ToolOutcome::Created(ids)) => {
-                result.status = ToolStatus::Created;
-                result.created = ids.iter().map(|id| id.0).collect();
-            }
-            Err(e) => {
-                result.status = ToolStatus::Error;
-                result.error = Some(geo_error(&e, None).into());
-            }
-        }
-        result
-    }
-
     /// Et klikk i 3D-visningen med et verktøy valgt.
     pub fn space_tool_click(&mut self, click: &SpaceToolClick) -> ToolResult {
         self.end_gesture();
-        self.tool = None;
         let valid = click.units_per_px.is_finite()
             && click.units_per_px > 0.0
             && click.ground.is_none_or(|g| g.iter().all(|v| v.is_finite()));
         let Some(tool) = tool_named(&click.tool).filter(|_| valid) else {
-            self.space_tool = None;
-            return self.space_result(Ok(ToolOutcome::Ignored));
-        };
-        let mut session = match self.space_tool.take() {
-            Some(session) if session.tool() == tool => session,
-            _ => SpaceToolSession::new(tool),
+            self.active.clear();
+            return self.tool_result(Ok(ToolOutcome::Ignored));
         };
         let round = rounding(click.units_per_px);
-        let outcome = session.click(
+        let outcome = self.active.resume_space(tool).click(
             &mut self.construction,
             SpaceClick {
                 target: click.object.map(ObjectId),
@@ -203,26 +168,20 @@ impl Session {
                 tolerance: CLOSE_PX * click.units_per_px,
             },
         );
-        self.space_tool = Some(session);
-        self.space_result(outcome)
+        self.tool_result(outcome)
     }
 
     /// Tallet et 3D-verktøy venter på. `None` når ingen av dem venter.
     pub(crate) fn space_tool_value(&mut self, text: &str) -> Option<ToolResult> {
-        self.space_tool.as_ref().filter(|t| t.awaiting_value())?;
+        self.active.space().filter(|t| t.awaiting_value())?;
         self.end_gesture();
-        let mut session = self.space_tool.take()?;
-        let outcome = match self.construction.parse(text) {
+        let parsed = self.construction.parse(text);
+        let session = self.active.space_mut()?;
+        let outcome = match parsed {
             Ok(expr) => session.provide_value(&mut self.construction, expr),
             Err(e) => Err(skolecas_geo::GeoError::InvalidExpression(e.message)),
         };
-        self.space_tool = Some(session);
-        Some(self.space_result(outcome))
-    }
-
-    /// Avbryt 3D-verktøyet. `true` hvis det var noe å avbryte.
-    pub(crate) fn space_tool_cancel(&mut self) -> bool {
-        self.space_tool.take().is_some_and(|t| t.pick_count() > 0)
+        Some(self.tool_result(outcome))
     }
 }
 

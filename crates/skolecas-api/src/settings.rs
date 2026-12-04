@@ -226,7 +226,7 @@ impl Session {
         let untouched = self.construction.is_empty()
             && self.construction.rows().is_empty()
             && !self.dirty()
-            && self.path.is_none();
+            && self.path().is_none();
         self.defaults = defaults;
         if untouched {
             // Valgene byttes på stedet: dokumentet er det samme, så utsnitt og paneler beholdes

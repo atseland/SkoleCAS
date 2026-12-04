@@ -17,12 +17,12 @@ use std::sync::{Arc, Mutex};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::{Document, MAX_TOOL_BYTES, TOOL_EXTENSION};
-use skolecas_geo::{Click, CustomTool, CustomToolSession, ObjectId, Point2, ToolOutcome};
+use skolecas_geo::{CustomTool, ObjectId};
 
 use crate::appdata::AppData;
 use crate::errors::geo_error;
 use crate::rpc::{FileChooser, lock};
-use crate::{Host, InputResult, ObjectKind, Session, ToolClick, ToolResult, Viewport};
+use crate::{Host, InputResult, ObjectKind, Session};
 
 /// Verktøynavn i klikk: `custom:Navn`.
 pub(crate) const PREFIX: &str = "custom:";
@@ -30,7 +30,6 @@ const COMMANDS: &str = "customtool_";
 const LIBRARY_FILE: &str = "tools.json";
 const MAX_TOOLS: usize = 100;
 const MAX_NAME: usize = 40;
-const HIT_PX: f64 = 10.0;
 const HIDDEN: Message = msg!("tool.libraryHidden");
 
 /// Hvor et verktøy er lagret.
@@ -101,8 +100,6 @@ pub(crate) struct Tools {
     pub(crate) document: Shelf,
     /// Appens bibliotek; tomt under eksamen.
     pub(crate) library: Arc<Vec<CustomTool>>,
-    /// Verktøyet som er i bruk med pekeren.
-    pub(crate) session: Option<CustomToolSession>,
 }
 
 impl Tools {
@@ -355,73 +352,9 @@ impl Session {
         Some(failed(msg!("tool.inputOnly", name = &tool.name), text))
     }
 
-    fn custom_session(&mut self, tool: &str) -> Option<CustomToolSession> {
-        let found = tool.strip_prefix(PREFIX).and_then(|name| self.tools.find(name))?.clone();
-        let session = match self.tools.session.take() {
-            Some(session) if *session.tool() == found => session,
-            _ => CustomToolSession::new(found),
-        };
-        Some(session)
-    }
-
-    fn custom_outcome(
-        &mut self,
-        session: CustomToolSession,
-        outcome: Result<ToolOutcome, skolecas_geo::GeoError>,
-    ) -> ToolResult {
-        let selected = session.selected().iter().map(|id| id.0).collect();
-        let picks = session.pick_count();
-        self.tools.session = Some(session);
-        self.tool = None;
-        let mut result = self.tool_result(outcome);
-        result.selected = selected;
-        result.picks = picks;
-        result
-    }
-
-    /// Et klikk med et eget verktøy valgt.
-    pub(crate) fn custom_click(&mut self, click: &ToolClick) -> ToolResult {
-        let valid = click.x.is_finite() && click.y.is_finite() && click.units_per_px > 0.0;
-        let Some(mut session) = self.custom_session(&click.tool).filter(|_| valid) else {
-            self.tool = None;
-            return self.tool_result(Ok(ToolOutcome::Ignored));
-        };
-        if let Some([from, to]) = click.x_range {
-            session.set_view(from, to);
-        }
-        let outcome = session.click_world(
-            &mut self.construction,
-            Point2::new(click.x, click.y),
-            HIT_PX * click.units_per_px,
-        );
-        self.custom_outcome(session, outcome)
-    }
-
-    /// Et objekt valgt fra objektlisten, gitt til et eget verktøy.
-    pub(crate) fn custom_pick(
-        &mut self,
-        tool: &str,
-        id: ObjectId,
-        at: Point2,
-        vp: &Viewport,
-    ) -> ToolResult {
-        let Some(mut session) = self.custom_session(tool) else {
-            self.tool = None;
-            return self.tool_result(Ok(ToolOutcome::Ignored));
-        };
-        session.set_view(vp.xmin, vp.xmax);
-        let outcome = session.click(&mut self.construction, Click::on(id, at.x, at.y));
-        self.custom_outcome(session, outcome)
-    }
-
-    /// Avbryt det egne verktøyet. `true` hvis noe var valgt.
-    pub(crate) fn custom_cancel(&mut self) -> bool {
-        self.tools.session.take().is_some_and(|s| s.pick_count() > 0)
-    }
-
     pub(crate) fn read_custom_tools(&mut self, document: &Document) {
         self.tools.document = Shelf::read(document.custom_tools.as_ref());
-        self.tools.session = None;
+        self.active.drop_custom();
     }
 
     pub(crate) fn write_custom_tools(&self, document: &mut Document) -> Result<(), Message> {
@@ -437,7 +370,7 @@ impl Session {
         f(&mut next)?;
         if next != self.tools.document {
             self.tools.document = next;
-            self.tools.session = None;
+            self.active.drop_custom();
             self.frame_revision += 1;
         }
         Ok(())
@@ -456,7 +389,7 @@ impl Host {
     pub(crate) fn sync_library(&mut self) {
         let tools = if self.exam_active() { Vec::new() } else { self.library.tools.clone() };
         self.session.tools.library = Arc::new(tools);
-        self.session.tools.session = None;
+        self.session.active.drop_custom();
     }
 
     pub fn custom_tools(&self) -> ToolShelves {

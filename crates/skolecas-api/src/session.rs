@@ -23,6 +23,9 @@ use crate::{
     PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport,
     document, draw, grid, object,
 };
+use active::ActiveTool;
+use storage::FileStatus;
+pub(crate) use tools::Pointed;
 
 /// Hvor nær pekeren må være et objekt, i piksler.
 const HIT_PX: f64 = 10.0;
@@ -37,12 +40,11 @@ struct Gesture {
 
 pub struct Session {
     pub(crate) construction: Construction,
-    pub(crate) tool: Option<ToolSession>,
-    pub(crate) space_tool: Option<skolecas_geo::SpaceToolSession>,
+    /// Klikkverktøyet som er i bruk.
+    pub(crate) active: ActiveTool,
     gesture: Option<Gesture>,
-    /// Nummeret på innholdet slik det sist ble lagret eller åpnet.
-    saved_revision: Option<u64>,
-    pub(crate) path: Option<PathBuf>,
+    /// Filen dokumentet hører til, og hva som er lagret.
+    file: FileStatus,
     /// Tittel, tidsstempler og visningsvalg fra det åpne dokumentet.
     pub(crate) frame: Document,
     cas: SymbolicCas,
@@ -161,12 +163,10 @@ impl Session {
         let construction = Construction::new();
         let defaults = DocSettings::default();
         Session {
-            saved_revision: Some(construction.revision()),
+            file: FileStatus::untouched(construction.revision()),
             construction,
-            tool: None,
-            space_tool: None,
+            active: ActiveTool::default(),
             gesture: None,
-            path: None,
             frame: settings::fresh_document(&defaults),
             cas: SymbolicCas::default(),
             defaults,
@@ -227,9 +227,7 @@ impl Session {
     pub(crate) fn recover_after_panic(&mut self) {
         self.gesture = None;
         self.construction.abandon_groups();
-        self.tool = None;
-        self.space_tool = None;
-        self.tools.session = None;
+        self.active.clear();
         self.protocol_step = None;
         *self.draw_cache.get_mut() = DrawCache::default();
     }
@@ -245,7 +243,7 @@ impl Session {
     }
 
     pub fn dirty(&self) -> bool {
-        self.saved_revision != Some(self.revision())
+        !self.file.holds(self.revision())
     }
 
     /// Nummeret på gjeldende innhold.
@@ -255,15 +253,12 @@ impl Session {
     }
 
     pub fn path(&self) -> Option<&Path> {
-        self.path.as_deref()
+        self.file.path()
     }
 
     pub fn document_state(&self) -> DocumentState {
-        let from_path = self
-            .path
-            .as_deref()
-            .and_then(Path::file_stem)
-            .map(|s| s.to_string_lossy().into_owned());
+        let from_path =
+            self.path().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
         let from_title = Some(self.frame.metadata.title.clone()).filter(|t| !t.is_empty());
         DocumentState {
             name: from_path.or(from_title),
@@ -568,6 +563,7 @@ impl Session {
     }
 }
 
+mod active;
 mod rows;
 mod storage;
 #[cfg(test)]

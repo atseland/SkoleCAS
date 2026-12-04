@@ -8,6 +8,7 @@ use super::*;
 use crate::ErrorDto;
 use crate::commands_help::CompletionContext;
 use crate::rpc;
+use crate::{ToolClick, Viewport};
 
 fn run(s: &mut Session, line: &str) {
     match s.eval_input(line) {

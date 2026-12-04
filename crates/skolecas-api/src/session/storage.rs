@@ -2,6 +2,34 @@
 
 use super::*;
 
+/// Filen dokumentet hører til, og hvilket innhold som regnes som lagret.
+pub(super) struct FileStatus {
+    path: Option<PathBuf>,
+    /// Nummeret på innholdet slik det sist ble lagret eller åpnet.
+    saved: Option<u64>,
+}
+
+impl FileStatus {
+    /// Et dokument uten fil som ingen har endret siden innholdet `revision`.
+    pub(super) fn untouched(revision: u64) -> FileStatus {
+        FileStatus { path: None, saved: Some(revision) }
+    }
+
+    /// Innholdet `revision` er skrevet til eller lest fra `path`.
+    fn kept_in(path: PathBuf, revision: u64) -> FileStatus {
+        FileStatus { path: Some(path), saved: Some(revision) }
+    }
+
+    pub(super) fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    /// Er innholdet `revision` det som sist ble lagret eller åpnet?
+    pub(super) fn holds(&self, revision: u64) -> bool {
+        self.saved == Some(revision)
+    }
+}
+
 impl Session {
     /// Innholdet i den formen det lagres.
     pub fn to_document(&self) -> Result<Document, Message> {
@@ -35,18 +63,16 @@ impl Session {
         frame.custom_tools = None;
         self.protocol_step = None;
         self.frame = frame;
-        self.saved_revision = Some(self.revision());
+        self.file = FileStatus::untouched(self.revision());
         self.generation = settings::next_generation();
-        self.tool = None;
-        self.space_tool = None;
+        self.active.clear();
         self.gesture = None;
-        self.path = None;
         Ok(())
     }
 
     /// Merk innholdet som ulagret, f.eks. etter gjenoppretting.
     pub fn mark_unsaved(&mut self) {
-        self.saved_revision = None;
+        self.file.saved = None;
     }
 
     /// Tomt dokument.
@@ -59,12 +85,10 @@ impl Session {
         self.read_dynamics(&Document::default());
         self.read_custom_tools(&Document::default());
         self.protocol_step = None;
-        self.saved_revision = Some(self.revision());
+        self.file = FileStatus::untouched(self.revision());
         self.generation = settings::next_generation();
-        self.tool = None;
-        self.space_tool = None;
+        self.active.clear();
         self.gesture = None;
-        self.path = None;
     }
 
     /// Lagre til en fil brukeren har valgt.
@@ -77,15 +101,14 @@ impl Session {
         }
         skolecas_doc::save(&out, &path).map_err(Reason::reason)?;
         self.frame.metadata = out.metadata;
-        self.path = Some(path);
-        self.saved_revision = Some(self.revision());
+        self.file = FileStatus::kept_in(path, self.revision());
         Ok(())
     }
 
     pub fn open(&mut self, path: PathBuf) -> Result<(), Message> {
         let source = skolecas_doc::load(&path).map_err(Reason::reason)?;
         self.load_document(&source)?;
-        self.path = Some(path);
+        self.file = FileStatus::kept_in(path, self.revision());
         Ok(())
     }
 }
