@@ -44,13 +44,56 @@ fn a_number_glued_to_an_e_cell_is_ambiguous() {
         ("=Sum(D3; 1E3)", "1E3", "1*E3", "1000"),
         ("=Sum((2E3))", "2E3", "2*E3", "2000"),
         ("=1E300", "1E300", "1*E300", "1*10^300"),
-        ("=1E+3", "1E+3", "1*E + 3", "1000"),
-        ("=1E-3", "1E-3", "1*E - 3", "0.001"),
         ("=2e-1", "2e-1", "2*e - 1", "0.2"),
         ("=2e−1", "2e−1", "2*e - 1", "0.2"),
-        ("=1E-400", "1E-400", "1*E - 400", "1*10^-400"),
+        ("=2e+1", "2e+1", "2*e + 1", "20"),
     ] {
         assert_eq!(refused(&sheet(formula), "B1"), [written, product, plain], "{formula}");
+    }
+}
+
+/// Det meldingen ber en skrive, må selv være en formel arket regner ut.
+#[test]
+fn every_suggestion_is_a_formula_that_works() {
+    for formula in [
+        "=1E3", "=1e3", "=2.5E3", "=.5E3", "=1E300", "=1E+3", "=1E-3", "=2e+1", "=2e-1", "=2e−1",
+        "=1E-400", "=1E03", "=1E0", "=1E9999", "=1E10000", "=0E5",
+    ] {
+        let s = sheet(formula);
+        let Value::Error(CellError::Syntax(message)) = s.value(at("B1")) else {
+            panic!("{formula}: {:?}", s.value(at("B1")))
+        };
+        let suggestions: Vec<&str> =
+            ["product", "number"].iter().filter_map(|p| message.text_param(p)).collect();
+        assert!(!suggestions.is_empty(), "{formula}: {message}");
+        for suggestion in suggestions {
+            let value = sheet(&format!("={suggestion}")).value(at("B1")).clone();
+            // Et tall som er for stort for arket, sier fra om det; formelen er likevel forstått.
+            assert!(
+                matches!(value, Value::Number(_) | Value::Error(CellError::Num)),
+                "{formula} → {suggestion}: {value:?}"
+            );
+        }
+    }
+}
+
+/// Uten en celle eller `e` å mene, er det bare tallet å foreslå.
+#[test]
+fn only_the_number_is_offered_when_there_is_no_product_to_mean() {
+    for (formula, plain) in [
+        ("=1E+3", "1000"),
+        ("=1E-3", "0.001"),
+        ("=1E-400", "1*10^-400"),
+        ("=1E0", "1"),
+        ("=1E10000", "1*10^10000"),
+    ] {
+        let s = sheet(formula);
+        let Value::Error(CellError::Syntax(message)) = s.value(at("B1")) else {
+            panic!("{formula}")
+        };
+        assert!(message.is("cell.exponentNumber"), "{formula}: {message}");
+        assert_eq!(message.text_param("number"), Some(plain), "{formula}");
+        assert_eq!(message.text_param("product"), None, "{formula}");
     }
 }
 

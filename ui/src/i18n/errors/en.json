@@ -304,6 +304,7 @@
   "error.cell.num": "The result is not defined as a real number.",
   "error.cell.multiply": "Write “*” before the cell reference {cell}.",
   "error.cell.exponent": "“{written}” is ambiguous in a formula. Write {product} or {number}.",
+  "error.cell.exponentNumber": "“{written}” is not a number in a formula. Write {number}.",
   "error.cell.walrus": "“:=” cannot be used in a formula.",
   "error.cell.containsText": "{cell} contains text.",
   "error.cell.noNumbers": "There are no numbers in the range.",

@@ -8,7 +8,7 @@ use skolecas_expr::{Expr, Message, ParseContext, RelOp, UnaryOp, is_builtin_func
 
 use crate::error::CellError;
 use crate::functions::{self, EQUALS};
-use crate::refs::{CellRange, CellRef};
+use crate::refs::{CellRange, CellRef, RefSpec};
 use crate::scan::{self, Piece, RANGE};
 
 /// En tolket formel.
@@ -64,8 +64,8 @@ pub(crate) fn compile(body: &str, ctx: &Arc<ParseContext>) -> Formula {
     formula
 }
 
-/// Forklaringen til et tall med E i en formel: produktet en kan ha ment, og tallet en vanlig celle
-/// ville lest.
+/// Forklaringen til et tall med E i en formel: tallet en vanlig celle ville lest, og produktet en
+/// kan ha ment når det er en formel arket forstår.
 fn ambiguous_exponent(written: &str) -> Message {
     let at = written.find(['e', 'E']).expect("skanneren fant en E");
     let (mantissa, rest) = written.split_at(at);
@@ -74,9 +74,15 @@ fn ambiguous_exponent(written: &str) -> Message {
         Some(digits) => ("-", digits),
         None => rest.strip_prefix('+').map_or(("", rest), |digits| ("+", digits)),
     };
-    let product = match sign {
-        "" => format!("{mantissa}*E{digits}"),
-        _ => format!("{mantissa}*{e} {sign} {digits}"),
+    // Uten fortegn er `E3` cellen, hvis den finnes. Med fortegn er det bare `e` som er et tall;
+    // `E` alene er ikke noe navn.
+    let product = if sign.is_empty() {
+        let cell = format!("E{digits}");
+        RefSpec::prefix(&cell)
+            .is_some_and(|(_, n)| n == cell.len())
+            .then(|| format!("{mantissa}*{cell}"))
+    } else {
+        (e == "e").then(|| format!("{mantissa}*e {sign} {digits}"))
     };
     let minus = if sign == "-" { "-" } else { "" };
     // Flyttall skrives aldri med E; svært store og små tall skrives som en tierpotens.
@@ -87,7 +93,12 @@ fn ambiguous_exponent(written: &str) -> Message {
         .map(|v| v.to_string())
         .filter(|v| v.len() <= 15)
         .unwrap_or_else(|| format!("{mantissa}*10^{minus}{digits}"));
-    msg!("cell.exponent", written = written, product = product, number = number)
+    match product {
+        Some(product) => {
+            msg!("cell.exponent", written = written, product = product, number = number)
+        }
+        None => msg!("cell.exponentNumber", written = written, number = number),
+    }
 }
 
 fn expression(pieces: &[Piece], ctx: &Arc<ParseContext>) -> Result<Expr, CellError> {

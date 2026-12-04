@@ -304,6 +304,7 @@
   "error.cell.num": "Resultatet er ikke definert som et reelt tall.",
   "error.cell.multiply": "Skriv «*» foran cellereferansen {cell}.",
   "error.cell.exponent": "«{written}» er tvetydig i en formel. Skriv {product} eller {number}.",
+  "error.cell.exponentNumber": "«{written}» er ikke et tall i en formel. Skriv {number}.",
   "error.cell.walrus": "«:=» kan ikke brukes i en formel.",
   "error.cell.containsText": "{cell} inneholder tekst.",
   "error.cell.noNumbers": "Det er ingen tall i området.",
