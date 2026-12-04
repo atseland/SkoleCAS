@@ -117,7 +117,6 @@ export const api = {
   documentState: () => call<DocumentState>("document_state"),
   /** Alt som vises etter en endring; lister merket i `known` utelates når de er uendret. */
   snapshot: (known: Known) => call<Snapshot>("ui_snapshot", { known }),
-  setUntitledName: (name: string) => call<void>("set_untitled_name", { name }),
   newDocument: () => call<void>("new_document"),
   save: (saveAs: boolean) => call<Done>("save", { saveAs }),
   open: (path: string | null) => call<Done>("open", { path }),

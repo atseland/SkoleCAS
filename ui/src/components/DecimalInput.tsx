@@ -1,10 +1,11 @@
 // Et felt for et desimaltall. Teksten leses av motoren, så punktum er desimaltegn her som ellers,
 // og et komma forklares i stedet for å bli godtatt i stillhet.
-import { createEffect, createSignal, createUniqueId, Show } from "solid-js";
+import { createEffect, createUniqueId, Show } from "solid-js";
 import { api } from "../api";
 import { errorText } from "../i18n";
 import { fail } from "../state";
 import { newest } from "../queue";
+import { createWording, type Wording } from "../wording";
 
 export default function DecimalInput(props: { value: number; onValue: (value: number) => void }) {
   let input!: HTMLInputElement;
@@ -12,20 +13,22 @@ export default function DecimalInput(props: { value: number; onValue: (value: nu
   let read: number | undefined;
   const ask = newest();
   const id = createUniqueId();
-  const [problem, setProblem] = createSignal<string>();
+  const [problem, setProblem] = createWording();
 
   /** En ugyldig tekst stopper innsendingen av skjemaet feltet står i. */
-  function show(message: string | undefined) {
-    input.setCustomValidity(message ?? "");
+  function show(message?: Wording) {
+    input.setCustomValidity(message?.() ?? "");
     setProblem(message);
   }
+  // Etter et språkbytte.
+  createEffect(() => input.setCustomValidity(problem() ?? ""));
 
   createEffect(() => {
     const value = props.value;
     if (Object.is(value, read)) return;
     read = value;
     input.value = String(value);
-    show(undefined);
+    show();
   });
 
   async function check() {
@@ -33,8 +36,9 @@ export default function DecimalInput(props: { value: number; onValue: (value: nu
     try {
       const reply = await api.numberFields([input.value]);
       if (!current()) return;
-      if (!reply.values) return show(reply.error ? errorText(reply.error) : undefined);
-      show(undefined);
+      const { error } = reply;
+      if (!reply.values) return show(error ? () => errorText(error) : undefined);
+      show();
       read = reply.values[0];
       props.onValue(read);
     } catch (reason) {

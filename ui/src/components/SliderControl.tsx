@@ -3,6 +3,7 @@ import { api, type ObjectDto, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
 import { change, dragSender, fail, newGesture, pause, play, playing, release } from "../state";
 import Icon from "./Icon";
+import { createWording } from "../wording";
 
 const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Key }[] = [
   { key: "min", patch: "sliderMin", label: "slider.min" },
@@ -12,7 +13,7 @@ const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Ke
 
 export default function SliderControl(props: { object: ObjectDto }) {
   const [editing, setEditing] = createSignal(false);
-  const [problem, setProblem] = createSignal<string>();
+  const [problem, setProblem] = createWording();
   const send = dragSender((value: number, gesture: number) =>
     api.setSlider(props.object.id, value, gesture),
   );
@@ -38,9 +39,9 @@ export default function SliderControl(props: { object: ObjectDto }) {
       read.values && (await change(api.updateObject(props.object.id, { [patch]: read.values[0] })));
     const error = read.error ?? (result?.status === "error" ? result : undefined);
     if (error) {
-      setProblem(errorText(error));
+      setProblem(() => errorText(error));
       input.value = String(slider()[FIELDS.find((f) => f.patch === patch)!.key]);
-    } else setProblem(undefined);
+    } else setProblem();
   }
 
   return (

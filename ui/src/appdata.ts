@@ -17,7 +17,7 @@ function text(notice: AppNotice): string {
 export async function showAppNotices(): Promise<void> {
   try {
     const found = await api.appNotices();
-    if (found.length) warnUser(found.map(text).join(" "));
+    if (found.length) warnUser(() => found.map(text).join(" "));
   } catch (reason) {
     fail(reason);
   }

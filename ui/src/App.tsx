@@ -1,7 +1,6 @@
 import { createEffect, on, onCleanup, onMount, Show } from "solid-js";
 import A11yAnnouncer from "./components/A11yAnnouncer";
 import "./styles/a11y.css";
-import { api } from "./api";
 import { showAppNotices } from "./appdata";
 import CloseDialog from "./components/CloseDialog";
 import ExamBanner from "./components/ExamBanner";
@@ -28,7 +27,7 @@ import { fileCommand } from "./files";
 import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
 import { app, setTool, tool } from "./layout";
-import { documentState, fail, redo, refresh, undo } from "./state";
+import { documentState, redo, refresh, undo } from "./state";
 import { applyTheme } from "./theme";
 import { cancel } from "./tools";
 import { inApp, onHost } from "./transport";
@@ -46,7 +45,6 @@ const writes = (target: EventTarget | null) =>
 export default function App() {
   createEffect(() => {
     document.documentElement.lang = language();
-    api.setUntitledName(t("document.untitled")).catch(fail);
   });
 
   createEffect(on(app, hideKeyboard, { defer: true }));

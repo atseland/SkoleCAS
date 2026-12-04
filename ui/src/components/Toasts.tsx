@@ -37,7 +37,7 @@ export default function Toasts() {
       <For each={notices()}>
         {(text) => (
           <div class="toast error-toast" role="alert">
-            <span>{text}</span>
+            <span>{text()}</span>
             <Close onClose={() => dismissNotice(text)} />
           </div>
         )}
@@ -54,7 +54,7 @@ export default function Toasts() {
               onFocusIn={() => setHeld(true)}
               onFocusOut={() => setHeld(false)}
             >
-              <span>{shown().text}</span>
+              <span>{shown().text()}</span>
               <Show when={shown().action}>
                 {(offer) => (
                   <button
@@ -66,7 +66,7 @@ export default function Toasts() {
                       run();
                     }}
                   >
-                    {offer().label}
+                    {offer().label()}
                   </button>
                 )}
               </Show>

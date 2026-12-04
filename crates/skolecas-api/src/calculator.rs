@@ -1,9 +1,12 @@
 //! Kalkulatoren: eksakt regning med brøker og røtter, desimaltall ved siden av og tidligere svar
 //! som `ans`. Vinkelenheten er dokumentets. Ingenting lagres i dokumentet.
 
+use skolecas_doc::Language;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
-use skolecas_expr::{EmptyEnv, Expr, ParseError, Span, eval_f64, parse_with, to_latex};
+use skolecas_expr::{
+    EmptyEnv, Expr, ParseError, Span, eval_f64, language_scope, parse_with, to_latex,
+};
 use skolecas_geo::angles;
 
 use crate::cas_engine::Definition;
@@ -11,7 +14,7 @@ use crate::cas_engine::{self, shown};
 use crate::cas_rows;
 use crate::format::{Value, rounded_expr};
 use crate::result;
-use crate::{CalcDto, CalcResult, CasMode, Session, ValueDto};
+use crate::{CalcDto, CalcResult, CalcTranslation, CasMode, Session, ValueDto};
 
 /// Flest tidligere svar som kan refereres.
 const MAX_ANSWERS: usize = 100;
@@ -19,12 +22,48 @@ const MAX_ANSWERS: usize = 100;
 /// Navnet på det siste svaret; `ans1`, `ans2` … er svarene i rekkefølge.
 const ANSWER: &str = "ans";
 
-/// Svaret med linjene det vises med; `read` er det eksakte svaret slik det leses.
-fn answered(input_latex: String, read: &Expr, exact: ValueDto, decimal: ValueDto) -> CalcResult {
+/// Desimalverdien av et svar: ett tall, eller et uttrykk som skrives som det eksakte svaret.
+enum Decimal {
+    Number(f64),
+    Written(Expr),
+}
+
+/// Svaret med linjene det vises med, på språket som gjelder; `read` er det eksakte svaret slik
+/// det leses.
+fn written(input: &Expr, read: &Expr, decimal: &Decimal) -> CalcDto {
+    let input_latex = to_latex(input);
+    let exact = shown(read);
+    let decimal: ValueDto = match decimal {
+        Decimal::Number(v) => Value::Number(*v).dto(),
+        Decimal::Written(e) => shown(e),
+    };
     let lines = result::exact(result::sign_of(read), exact.clone(), read, || Some(decimal.clone()));
     let statement = result::is_statement(read);
     let decimal_result = vec![result::decimal(Some(&exact), decimal.clone(), statement)];
-    let answer = CalcDto { input_latex, exact, decimal, result: lines, decimal_result };
+    let translations = Vec::new();
+    CalcDto { input_latex, exact, decimal, result: lines, decimal_result, translations }
+}
+
+/// Svaret på språket `chosen`, med oversettelsene der ordlyden er en annen.
+fn answered(chosen: Language, input: &Expr, read: &Expr, decimal: &Decimal) -> CalcResult {
+    let mut answer = written(input, read, decimal);
+    for language in Language::ALL.into_iter().filter(|l| *l != chosen) {
+        let _words = language_scope(language.code());
+        let other = written(input, read, decimal);
+        let differs = other.input_latex != answer.input_latex
+            || other.result != answer.result
+            || other.decimal_result != answer.decimal_result;
+        if differs {
+            answer.translations.push(CalcTranslation {
+                language,
+                input_latex: other.input_latex,
+                exact: other.exact,
+                decimal: other.decimal,
+                result: other.result,
+                decimal_result: other.decimal_result,
+            });
+        }
+    }
     CalcResult::Ok { answer: Box::new(answer) }
 }
 
@@ -80,7 +119,7 @@ impl Session {
         if used.contains(ANSWER) && !definitions.contains_key(ANSWER) {
             return failure(msg!("noAnswer"), text);
         }
-        let input_latex = to_latex(&expr);
+        let input = expr.clone();
         // Målefunksjoner og fordelinger kjenner den symbolske motoren ikke.
         let asked = cas_rows::measured(&radians(expr), c, &definitions);
         let cas = self.cas();
@@ -100,16 +139,18 @@ impl Session {
         // Vinkelsvar på likninger har gradtegn.
         let solutions =
             skolecas_cas::degree_decimal(&read, cas_engine::DIGITS).and_then(Result::ok);
-        let decimal: ValueDto = match (number, solutions) {
-            (Some(v), _) => Value::Number(v).dto(),
-            (None, Some(solutions)) => shown(&rounded_expr(&solutions)),
+        let decimal = match (number, solutions) {
+            (Some(v), _) => Decimal::Number(v),
+            (None, Some(solutions)) => Decimal::Written(rounded_expr(&solutions)),
             (None, None) => match cas.evaluate(CasMode::Numeric, &exact, &Default::default()) {
-                Ok(result) => shown(&rounded_expr(&angles::read_back(degrees, &question, &result))),
+                Ok(result) => {
+                    Decimal::Written(rounded_expr(&angles::read_back(degrees, &question, &result)))
+                }
                 Err(message) => {
                     return failure(message, text);
                 }
             },
         };
-        answered(input_latex, &read, shown(&read), decimal)
+        answered(self.language, &input, &read, &decimal)
     }
 }

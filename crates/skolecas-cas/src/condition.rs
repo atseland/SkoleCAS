@@ -1,12 +1,13 @@
-//! Betingelser i løsninger («x = a² når a ≥ 0») og antakelser om fortegn.
+//! Betingelser i løsninger («x = a² når a ≥ 0») og antakelser om fortegn. Bindeordene skrives på
+//! språket `skolecas_expr::language_scope` har satt.
 //!
 //! En betingelse fjernes bare når den er bevist sann ut fra formen på uttrykket og antakelsene,
 //! aldri ut fra stikkprøver. Alle omskrivinger her er ekvivalenser; definisjonsbetingelsene til
 //! delene samles inn for seg ([`domain`]).
 
 use num_traits::{One, Signed};
-use skolecas_expr::msg;
 use skolecas_expr::{BinaryOp, Expr, RelOp, to_latex, to_text};
+use skolecas_expr::{Message, msg};
 
 use crate::angle;
 use crate::constraint::Constraint;
@@ -393,9 +394,12 @@ fn solution<'a>(base: &'a Expr, conditions: &'a [Expr], latex: bool) -> (String,
     if relations.is_empty() {
         return (shown, integer);
     }
-    let (when, and) =
-        if latex { (r" \text{ når } ", r" \text{ og } ") } else { (" når ", " og ") };
-    (format!("{shown}{when}{}", relations.join(and)), integer)
+    let word = |word: Message| {
+        let word = word.localized();
+        if latex { format!(r" \text{{ {word} }} ") } else { format!(" {word} ") }
+    };
+    let (when, and) = (word(msg!("word.when")), word(msg!("word.and")));
+    (format!("{shown}{when}{}", relations.join(&and)), integer)
 }
 
 fn is_marked(e: &Expr) -> bool {

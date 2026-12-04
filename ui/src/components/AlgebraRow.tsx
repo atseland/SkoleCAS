@@ -51,12 +51,12 @@ export default function AlgebraRow(props: {
     const result = await change(api.applySuggestion(object().id, key));
     if (!result) return;
     if (result.incomplete) {
-      inform(t("suggest.incomplete"));
+      inform(() => t("suggest.incomplete"));
     } else if (result.searched) {
       const [from, to] = result.searched;
-      inform(t(result.found ? "suggest.limited" : "suggest.noneLimited", { from, to }));
+      inform(() => t(result.found ? "suggest.limited" : "suggest.noneLimited", { from, to }));
     } else if (result.created === 0) {
-      inform(t(result.found ? "suggest.exists" : "suggest.none"));
+      inform(() => t(result.found ? "suggest.exists" : "suggest.none"));
     }
   }
 
@@ -81,7 +81,7 @@ export default function AlgebraRow(props: {
 
   async function showAsVector(vector: boolean) {
     const result = await change(spaceApi.vectorForm(object().id, vector));
-    if (result?.status === "error") inform(errorText(result), "error");
+    if (result?.status === "error") inform(() => errorText(result), "error");
   }
 
   function leave(focus = true) {

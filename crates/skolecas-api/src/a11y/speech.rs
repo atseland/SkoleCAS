@@ -6,7 +6,9 @@
 
 use skolecas_doc::Language;
 use skolecas_expr::commands::{self, CasOp, OdeOp, Op, Owner};
-use skolecas_expr::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
+use skolecas_expr::{
+    BinaryOp, CATALOG_LANGUAGES, Constant, Expr, Message, Number, RelOp, UnaryOp, msg,
+};
 
 /// Skilletegnet mellom koordinater og elementer.
 const SEPARATOR: &str = ", ";
@@ -654,9 +656,7 @@ pub(crate) fn speak_answer(
 ) -> Option<String> {
     let text = text.trim();
     if let Some(inner) = text.strip_prefix('{').and_then(|t| t.strip_suffix('}')) {
-        if !inner.contains(" når ") {
-            return None;
-        }
+        split_conditions(inner)?;
         let said: Option<Vec<String>> =
             split_top(inner).into_iter().map(|i| speak_answer(i, lang, parse)).collect();
         return Some(said?.join("; "));
@@ -666,20 +666,20 @@ pub(crate) fn speak_answer(
         None => (text, None),
     };
     let alternatives: Vec<&str> = body.split(" ∨ ").collect();
-    if integer.is_none() && alternatives.len() == 1 && !body.contains(" når ") {
+    if integer.is_none() && alternatives.len() == 1 && split_conditions(body).is_none() {
         return None;
     }
     let speaker = Speaker { lang };
     let said = |part: &str| parse(part).map(|e| speaker.say(&e, true));
     let mut out = Vec::with_capacity(alternatives.len());
     for alternative in alternatives {
-        let (base, conditions) = match alternative.split_once(" når ") {
+        let (base, conditions) = match split_conditions(alternative) {
             Some((base, conditions)) => (base, Some(conditions)),
             None => (alternative, None),
         };
         let mut line = said(base)?;
         if let Some(conditions) = conditions {
-            let conditions: Option<Vec<String>> = conditions.split(" og ").map(said).collect();
+            let conditions: Option<Vec<String>> = conditions.into_iter().map(said).collect();
             let and = format!(" {} ", speaker.t("og", "og", "and"));
             line = format!("{line} {} {}", speaker.t("når", "når", "when"), conditions?.join(&and));
         }
@@ -690,6 +690,16 @@ pub(crate) fn speak_answer(
         out.push_str(&speaker.integer_note(&speaker.symbol(k)));
     }
     Some(out)
+}
+
+/// Deler «x = a^2 når a ≥ 0 og a ≠ 1» i svaret og betingelsene, med bindeordene motoren skriver
+/// på et av språkene. `None` uten betingelser.
+fn split_conditions(text: &str) -> Option<(&str, Vec<&str>)> {
+    CATALOG_LANGUAGES.into_iter().find_map(|language| {
+        let word = |m: Message| format!(" {} ", m.in_language(language));
+        let (base, conditions) = text.split_once(&word(msg!("word.when")))?;
+        Some((base, conditions.split(&word(msg!("word.and"))).collect()))
+    })
 }
 
 /// Delene mellom kommaene som ikke står inni parenteser.

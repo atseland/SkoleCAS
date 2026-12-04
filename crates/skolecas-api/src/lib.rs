@@ -69,7 +69,7 @@ mod vector_form;
 pub use a11y::{A11yObject, A11yView};
 pub use appdata::AppNotice;
 pub use conic::ConicDto;
-pub use dto::{CalcDto, CalcResult};
+pub use dto::{CalcDto, CalcResult, CalcTranslation};
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
     Extremum, InputResult, ObjectDto, ObjectKind, ObjectPatch, PickDto, RecentDto, ResultLine,

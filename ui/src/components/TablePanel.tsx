@@ -22,6 +22,7 @@ import {
   type Table,
 } from "../tableApi";
 import { newest, serial } from "../queue";
+import { createWording } from "../wording";
 
 const FIELDS: { key: "start" | "end" | "step"; label: Key }[] = [
   { key: "start", label: "table.start" },
@@ -37,7 +38,7 @@ function Values() {
   });
   const functions = () => loaded() ?? [];
   const [table, setTable] = createSignal<Table>();
-  const [problem, setProblem] = createSignal<string>();
+  const [problem, setProblem] = createWording();
 
   createEffect(() => {
     revision();
@@ -58,10 +59,10 @@ function Values() {
         if (!current()) return;
         if (reply.status === "ok") {
           setTable(reply.table);
-          setProblem(undefined);
+          setProblem();
         } else {
           setTable(undefined);
-          setProblem(errorText(reply.error));
+          setProblem(() => errorText(reply.error));
         }
       })
       .catch(fail);
@@ -175,7 +176,7 @@ function Points() {
   let body!: HTMLTableSectionElement;
   const [lists, setLists] = createSignal<ManualTable[]>([]);
   const [rows, setRows] = createSignal<Point[]>([["", ""]]);
-  const [problem, setProblem] = createSignal<string>();
+  const [problem, setProblem] = createWording();
   /** Radene slik de sist stod i dokumentet, så egne halvferdige rader ikke overskrives. */
   let synced = "";
   const saves = serial();
@@ -212,7 +213,7 @@ function Points() {
   function choose(id: number | null) {
     synced = "";
     setRows([["", ""]]);
-    setProblem(undefined);
+    setProblem();
     setManualId(id);
   }
 
@@ -221,8 +222,9 @@ function Points() {
       const ready = rows().filter(complete);
       if (manualId() === null && ready.length === 0) return;
       const reply = await tableApi.setManual(manualId(), ready);
-      setProblem(reply.error ? errorText(reply.error) : undefined);
-      if (reply.error) return;
+      const { error } = reply;
+      setProblem(error ? () => errorText(error) : undefined);
+      if (error) return;
       synced = JSON.stringify(ready);
       setManualId(reply.id);
       await change(Promise.resolve());

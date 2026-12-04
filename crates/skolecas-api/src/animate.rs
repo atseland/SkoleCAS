@@ -353,7 +353,7 @@ pub(crate) fn save(host: &Mutex<Host>, chooser: &dyn FileChooser) -> Result<Valu
         if !matches!(job.output, Output::Finished(_)) {
             return Err(UNFINISHED);
         }
-        let name = host.session.document_state().name.unwrap_or_else(|| host.untitled.clone());
+        let name = host.session.document_state().name.unwrap_or_else(|| host.untitled());
         let extension = match job.request.format {
             AnimationFormat::Gif => "gif",
             AnimationFormat::Frames => "zip",
