@@ -171,3 +171,57 @@ fn offsets_below_rounding_noise_are_still_reported_as_roots() {
         ("Nullpunkt((x - 0.3)^2 + 10^(-18), -1, 1)", "{x = 0.3}"),
     ]);
 }
+
+// Andre ekstremalpunkter tett ved en knekk.
+
+#[test]
+fn a_minimum_close_beside_a_kink_is_not_replaced_by_the_kink() {
+    exact(&[
+        (
+            "Ekstremalpunkt((x - 1 - 10^(-4))^2 + abs(x - 1)/10^5, 0, 3)",
+            "{(1.000095, 0.000000000975)}",
+        ),
+        (
+            "Ekstremalpunkt((x - 1 - 10^(-5))^2 + abs(x - 1)/10^6, 0, 3)",
+            "{(1.0000095, 0.00000000000975)}",
+        ),
+        // Flate knekkpunkter har støy tett ved, og den skal fortsatt forkastes.
+        ("Ekstremalpunkt(abs(e^x - 2)^3, -5, 5)", "{(ln(2), 0)}"),
+        ("Ekstremalpunkt(abs(ln(x) - 1)^3, 1, 5)", "{(e, 0)}"),
+    ]);
+}
+
+// Dokumenterte begrensninger (LIMITATIONS.md). Testene låser oppførselen, også der den er gal.
+
+#[test]
+fn an_extremum_inside_the_kink_margin_is_reported_in_the_kink() {
+    exact(&[(
+        "Ekstremalpunkt((x - 1 - 10^(-7))^2 + abs(x - 1)/10^8, 0, 3)",
+        "{(1, 1/100000000000000)}",
+    )]);
+}
+
+#[test]
+fn a_very_flat_cusp_is_taken_for_a_jump() {
+    exact(&[("Ekstremalpunkt(abs(x - 1)^(1/200), -5, 5)", "{}")]);
+}
+
+#[test]
+fn a_real_root_beside_a_pole_is_taken_for_the_hole() {
+    // Roten er `1 + e^(-28)`, omtrent `7·10^-13` fra kanten.
+    no_answer(&["NLøs(ln(x - 1) + 28 = 0, x, 0, 3)"]);
+}
+
+#[test]
+fn a_narrow_peak_away_from_every_hint_can_still_be_missed() {
+    // Sann verdi er omtrent 0.5012621.
+    exact(&[("Integral(e^(-10^8 ln(x/7.123456)^2) + abs(x)/10^6, x, 1, 1000)", "0.4999995")]);
+}
+
+#[test]
+fn a_narrow_peak_with_cancellation_is_refused_as_divergent() {
+    assert_eq!(
+        run("Integral(e^(-10^12 (atan(x) - 1)^2 - 1), x, -900, 1000)"),
+        Err(CasError::DivergentIntegral)
+    );
+}

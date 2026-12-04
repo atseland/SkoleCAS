@@ -177,6 +177,36 @@ fn absolute_arguments(f: &Node, out: &mut Vec<Node>) {
     }
 }
 
+/// Avrunding gir en sverm av falske nullpunkter rundt en knekk; det eksakte punktet gjelder. Et
+/// tilnærmet nullpunkt tett ved beholdes bare når `d` skifter fortegn tydelig rundt det, utenfor
+/// omegnen søket ser bort fra.
+fn drop_noise(roots: &mut Vec<Root>, corners: &[Kink], d: &Node, var: &str) -> Result<()> {
+    let exact: Vec<f64> = corners
+        .iter()
+        .filter(|k| k.root.exact)
+        .filter_map(|k| numeric::value(&k.root.value))
+        .collect();
+    let mut kept = Vec::with_capacity(roots.len());
+    for r in roots.drain(..) {
+        let near = |a: f64| exact.iter().find(|b| (a - **b).abs() <= 1e-4 * b.abs().max(1.0));
+        let noise = match numeric::value(&r.value) {
+            Some(a) if !r.exact => match near(a) {
+                Some(b) => {
+                    (a - b).abs() <= 2.0 * KINK_MARGIN * b.abs().max(1.0)
+                        || !changes_sign(d, var, a, &[*b])?
+                }
+                None => false,
+            },
+            _ => false,
+        };
+        if !noise {
+            kept.push(r);
+        }
+    }
+    *roots = kept;
+    Ok(())
+}
+
 /// Punkter der den deriverte av orden `order - 1` har ekstremalverdi, altså der den deriverte av
 /// orden `order` skifter fortegn.
 fn turning(
@@ -196,16 +226,7 @@ fn turning(
     // det uansett ingen andre punkter å finne.
     let sharp: Vec<f64> = corners.iter().filter_map(|k| numeric::value(&k.root.value)).collect();
     let mut roots = zeros_of(&d, var, range, &sharp)?;
-    // Avrunding gir en sverm av falske nullpunkter rundt en knekk; det eksakte punktet gjelder.
-    roots.retain(|r| {
-        r.exact
-            || !corners.iter().any(|k| {
-                match (numeric::value(&r.value), numeric::value(&k.root.value)) {
-                    (Some(a), Some(b)) => k.root.exact && (a - b).abs() <= 1e-4 * b.abs().max(1.0),
-                    _ => false,
-                }
-            })
-    });
+    drop_noise(&mut roots, &corners, &d, var)?;
     roots.extend(corners.iter().map(|k| k.root.clone()));
     let value = |r: &Root| numeric::value(&r.value).unwrap_or(f64::INFINITY);
     roots.sort_by(|a, b| value(a).total_cmp(&value(b)));

@@ -50,7 +50,8 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | Bestemte integraler der integranden er udefinert i en del av intervallet | Integralet finnes ikke selv om en antiderivert kan settes inn i endepunktene. |
 | Sterkt svingende numeriske integraler som ikke konvergerer | Kvadraturen krever relativ feil under `1e-8`. |
 | `Integral(e^(-x^2), x, -inf, inf)` | Integraler over uendelige intervaller finnes bare gjennom en antiderivert med eksakte grenser; numerisk integrasjon støtter dem ikke. Bare når antideriverten går mot `±∞`, meldes integralet som divergent. |
-| `Integral(e^(-10^6 (x - 7.123456)^2 + sin(x)/10^9), x, -900, 1000)` | De stasjonære punktene kan ikke finnes, og oppdelingene ser bare null: en smal topp kunne blitt oversett. |
+| `Integral(e^(-e^(10 (x - 7.123456)^2 + sin(x))*10^6), x, -900, 1000)` | De stasjonære punktene kan ikke finnes, og oppdelingene ser bare null: en smal topp kunne blitt oversett. |
+| `Integral(e^(-10^12 (atan(x) - 1)^2 - 1), x, -900, 1000)` | Kvadraturen når ikke feilkravet. Meldingen («uegentlig eller divergerer») er upresis her: integralet finnes. |
 
 ## Differensiallikninger (`LøsODE`)
 
@@ -105,10 +106,14 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   av definisjonsmengden (`NLøs(sqrt(x - 1) + 10^(-13) = 0, x, 0, 3)`), eller har en dump under
   `10^-10` som går minst hundre ganger dypere enn nabopunktene (`Nullpunkt((x - 0.3)^2 +
   10^(-18), -1, 1)`), meldes som nullpunkt. Hull (brudd på `≠ 0` eller `> 0`) meldes ikke; en
-  ekte rot nærmere en pol enn omtrent `10^-12` regnes som del av hullet.
-* **Spisser og knekk**: mellom dem søkes den deriverte for seg, så et annet ekstremal- eller
-  vendepunkt nærmere en knekk enn `10^-6` (relativt) vises ikke. En spiss flatere enn omtrent
-  `abs(x - a)^(1/180)` kan ikke skilles fra et sprang og tas ikke med.
+  ekte rot nærmere en pol eller en åpen kant enn omtrent `10^-12` regnes som del av hullet
+  (`NLøs(ln(x - 1) + 28 = 0, x, 0, 3)`).
+* **Spisser og knekk**: den deriverte søkes ikke tettere inntil en knekk enn `10^-6`
+  (relativt). Et annet ekstremal- eller vendepunkt nærmere enn omtrent `2·10^-6` vises ikke, og
+  knekken kan da feilaktig stå i lista (`Ekstremalpunkt((x - 1 - 10^(-7))^2 + abs(x - 1)/10^8,
+  0, 3)` gir `(1, 10^-14)`). En spiss flatere enn omtrent `abs(x - a)^(1/180)` kan ikke skilles
+  fra et sprang og tas ikke med, og noen slike eksponenter (`abs(x - 1)^(1/100)`) avvises som
+  for store uttrykk.
 * **Røtter svært nær en pol eller definisjonskant** (avstand rundt `10^-10`) har færre riktige
   sifre enn de 12 som vises; innsetting kan da gi stort avvik.
 * **`NLøs` med intervall** øker oppløsningen til antall røtter står stille. Svært tette røtter kan
@@ -126,7 +131,8 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   de ikke kan finnes (også med `abs`, `min`, `max` og funksjoner med sprang), deles det i stedet
   tett der polynomdelene er null eller snur og der andre sammensatte argumenter er null, og to
   ulike oppdelinger må være enige. En smal topp et annet sted, i en integrand som også har annet
-  innhold, kan da bli oversett begge ganger.
+  innhold, kan da bli oversett begge ganger (`Integral(e^(-10^8 ln(x/7.123456)^2) +
+  abs(x)/10^6, x, 1, 1000)` gir `0.4999995`, sann verdi omtrent `0.5012621`).
 
 ## Definisjonsmengder
 

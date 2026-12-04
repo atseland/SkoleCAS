@@ -256,10 +256,8 @@ fn cas6_narrow_peaks_are_found() {
     assert!(close_or_refused(a, 0.005_604_991_216_397_929), "{}", shown(a));
     assert!(close_or_refused(b, 0.017_724_538_509_055_16), "{}", shown(b));
     // Smal topp der stasjonære punkter ikke kan finnes symbolsk: aldri et selvsikkert galt svar.
-    right_or_refused(&[(
-        "Integral(e^(-10^6*(x - 7.123456)^2 + sin(x)/10^9), x, -900, 1000)",
-        &["0.00177245385223"],
-    )]);
+    let c = "Integral(e^(-10^6*(x - 7.123456)^2 + sin(x)/10^9), x, -900, 1000)";
+    assert!(close_or_refused(c, 0.001_772_453_852_225_681_3), "{}", shown(c));
 }
 
 #[test]
