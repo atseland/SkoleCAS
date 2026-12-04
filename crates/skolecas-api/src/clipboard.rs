@@ -2,12 +2,13 @@
 //! den samme teksten bruker bildet. Det som limes inn, er dermed det som ble kopiert, uansett hva
 //! som har skjedd med kilden eller dokumentet siden.
 
+use crate::wire::{arguments, reply};
 use serde::Deserialize;
 use serde_json::Value;
 use skolecas_expr::Message;
 use skolecas_geo::spreadsheet::{CellRange, Clip};
 
-use crate::sheet::{TOO_LARGE, arguments, block, encode, parse_range};
+use crate::sheet::{TOO_LARGE, block, parse_range};
 use crate::{ErrorDto, Session, SheetReply};
 
 /// Det som sist ble kopiert eller klippet ut i regnearket.
@@ -77,11 +78,11 @@ pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, 
     match command {
         "sheet_clip" => {
             let a: Copy = arguments(args)?;
-            encode(s.sheet_clip(&a.range, a.cut)?)
+            reply(s.sheet_clip(&a.range, a.cut)?)
         }
         _ => {
             let a: Paste = arguments(args)?;
-            encode(SheetReply { error: s.sheet_paste_clip(&a.destination, &a.text).err() })
+            reply(SheetReply { error: s.sheet_paste_clip(&a.destination, &a.text).err() })
         }
     }
 }

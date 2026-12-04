@@ -37,14 +37,24 @@ pub enum Kind3 {
 /// Hva slags 3D-objekt uttrykket beskriver, eller `None` hvis det ikke er noe 3D-objekt eller har
 /// ukjente navn. Navn `env` har en verdi for (glidere) regnes som tall, ikke som parametre.
 pub fn classify(expr: &Expr, env: &dyn Env) -> Option<Input3> {
+    classify_with(expr, env, &Expr::clone)
+}
+
+/// Som [`classify`], når `env` har brukerdefinerte funksjoner: `written_out` setter dem inn i et
+/// uttrykk, så en likning som ikke kan være et plan, avsløres av oppbygningen.
+pub fn classify_with(
+    expr: &Expr,
+    env: &dyn Env,
+    written_out: &dyn Fn(&Expr) -> Expr,
+) -> Option<Input3> {
     let (name, kind) = match expr {
         Expr::Assign { name, params: Some(params), value } => {
             (Some(name.clone()), classify_function(params, value, env)?)
         }
         Expr::Assign { name, params: None, value } => {
-            (Some(name.clone()), classify(value, env)?.kind)
+            (Some(name.clone()), classify_with(value, env, written_out)?.kind)
         }
-        Expr::Equation { lhs, rhs } => (None, classify_equation(lhs, rhs, env)?),
+        Expr::Equation { lhs, rhs } => (None, classify_equation(lhs, rhs, env, written_out)?),
         Expr::Tuple(items) => (None, classify_tuple(items, env)?),
         Expr::Call { name, args } if is_command(name) => (None, classify_command(name, args, env)?),
         other => {
@@ -136,7 +146,12 @@ fn is_scalar(expr: &Expr) -> bool {
     )
 }
 
-fn classify_equation(lhs: &Expr, rhs: &Expr, env: &dyn Env) -> Option<Kind3> {
+fn classify_equation(
+    lhs: &Expr,
+    rhs: &Expr,
+    env: &dyn Env,
+    written_out: &dyn Fn(&Expr) -> Expr,
+) -> Option<Kind3> {
     let difference = Expr::binary(BinaryOp::Sub, lhs.clone(), rhs.clone());
     if !unknown_symbols(&difference, env, &SPACE).is_empty() {
         return None;
@@ -145,7 +160,7 @@ fn classify_equation(lhs: &Expr, rhs: &Expr, env: &dyn Env) -> Option<Kind3> {
     if !SPACE.iter().any(|s| used.contains(*s)) {
         return None;
     }
-    match affine(&difference, env) {
+    match affine(&difference, &written_out(&difference), env) {
         Affine::Plane(plane) => return Some(Kind3::Plane(plane)),
         Affine::Constant => return None,
         Affine::No => {}
@@ -172,7 +187,9 @@ enum Affine {
 /// `(nevner x, y eller z, har en byggestein som ikke kan være lineær i dem)`.
 ///
 /// Stikkprøver alene går utenom knekker og smale utslag (`max(x, -5000)`,
-/// `exp(-100000(x - 0.5)^2)`). Polynomledd og brukerdefinerte funksjoner avgjøres av prøvene.
+/// `exp(-100000(x - 0.5)^2)`), så uttrykket her bør ha brukerdefinerte funksjoner satt inn.
+/// Polynomledd (som kan oppheve hverandre) og kall som ikke lot seg sette inn (den deriverte `f'`,
+/// svært store eller dype definisjoner) avgjøres av prøvene alene; det kan de ta feil om.
 fn shape(e: &Expr, env: &dyn Env) -> (bool, bool) {
     if let Expr::Symbol(s) = e {
         return (SPACE.contains(&s.as_str()), false);
@@ -193,11 +210,11 @@ fn shape(e: &Expr, env: &dyn Env) -> (bool, bool) {
     (spatial, bent)
 }
 
-/// Avgjør om `f` er `ax + by + cz − d`. Uttrykk med [ikke-lineære byggesteiner](shape) er det
-/// ikke; ellers leses koeffisientene av i origo og enhetspunktene, og kontrolleres i spredte
-/// punkter i flere størrelsesordener.
-fn affine(f: &Expr, env: &dyn Env) -> Affine {
-    if shape(f, env).1 {
+/// Avgjør om `f` er `ax + by + cz − d`. Har `written_out` (samme uttrykk med funksjonene satt inn)
+/// [ikke-lineære byggesteiner](shape), er det ikke det; ellers leses koeffisientene av i origo og
+/// enhetspunktene, og kontrolleres i spredte punkter i flere størrelsesordener.
+fn affine(f: &Expr, written_out: &Expr, env: &dyn Env) -> Affine {
+    if shape(written_out, env).1 {
         return Affine::No;
     }
     let mut bound = Bound { names: SPACE, values: [0.0; 3], parent: env };

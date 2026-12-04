@@ -1,5 +1,6 @@
 //! Verditabellen: funksjonsverdier og punkter skrevet inn for hånd.
 
+use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_expr::Message;
@@ -10,7 +11,7 @@ use skolecas_geo::{Construction, Definition, GeoObject, ObjectId, ObjectKind};
 
 use crate::errors::geo_error;
 use crate::format::decimal_text;
-use crate::sheet::{arguments, encode};
+
 use crate::{ErrorDto, Host, Session};
 
 /// Flest rader i en verditabell.
@@ -257,10 +258,10 @@ pub(crate) fn handles(command: &str) -> bool {
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     let s = &mut host.session;
     match command {
-        "table_functions" => encode(s.table_functions()),
+        "table_functions" => reply(s.table_functions()),
         "number_fields" => {
             let a: Texts = arguments(args)?;
-            encode(match s.number_fields(&a.texts) {
+            reply(match s.number_fields(&a.texts) {
                 Ok(values) => Numbers { values: Some(values), error: None },
                 Err(error) => Numbers { values: None, error: Some(error) },
             })
@@ -273,15 +274,15 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             };
             let table = read(&a.start)
                 .and_then(|start| s.table_values(&a.ids, start, read(&a.end)?, read(&a.step)?));
-            encode(match table {
+            reply(match table {
                 Ok(table) => TableReply::Ok { table },
                 Err(error) => TableReply::Error { error },
             })
         }
-        "table_manual" => encode(s.table_manual()),
+        "table_manual" => reply(s.table_manual()),
         "table_manual_set" => {
             let a: Manual = arguments(args)?;
-            encode(match s.table_manual_set(a.id, &a.rows) {
+            reply(match s.table_manual_set(a.id, &a.rows) {
                 Ok(id) => ManualReply { id, error: None },
                 Err(error) => ManualReply { id: a.id, error: Some(error) },
             })

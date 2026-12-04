@@ -1,11 +1,13 @@
 //! Regnearkmodellen, avhengighetsgrafen og omregningen.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use skolecas_expr::format::Precision;
 use skolecas_expr::{Env, ParseContext};
 
+use crate::aggregate::Aggregates;
 use crate::error::CellError;
 use crate::format::{CellFormat, exchange_number, format_number};
 use crate::formula::{Formula, compile};
@@ -71,9 +73,6 @@ pub fn comma_number(s: &str) -> Option<String> {
     parse_number(&corrected).map(|_| corrected)
 }
 
-/// Enkeltceller, områder og eksterne navn en formel viser til.
-pub type Precedents<'a> = (&'a BTreeSet<CellRef>, &'a BTreeSet<CellRange>, &'a BTreeSet<String>);
-
 /// Et regneark. Hver endring regner om cellene som berøres og returnerer dem.
 #[derive(Debug, Clone, Default)]
 pub struct Sheet {
@@ -117,11 +116,19 @@ fn segments(first: u16, last: u16) -> impl Iterator<Item = u32> {
     out.into_iter()
 }
 
-/// En node i avhengighetsgrafen.
+/// En node i avhengighetsgrafen, se [`Sheet::for_each_dependent`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Node {
+pub enum GraphNode {
     Cell(CellRef),
-    Segment(u16, u32),
+    /// En samling formler med områder over de samme radene. Den har ingen verdi selv.
+    Segment(Segment),
+}
+
+/// Et radsegment i en kolonne.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Segment {
+    column: u16,
+    index: u32,
 }
 
 static EMPTY: Value = Value::Empty;
@@ -164,7 +171,8 @@ impl Sheet {
         self.text_of(c, |v, decimals| format_number(v, decimals, precision))
     }
 
-    /// Verdien som tekst til utklippstavlen, se [`exchange_number`].
+    /// Verdien som tekst til utklippstavlen: kan limes inn og leses igjen, uavhengig av avrundingen i
+    /// dokumentet.
     pub fn exchange_text(&self, c: CellRef) -> String {
         self.text_of(c, exchange_number)
     }
@@ -252,26 +260,18 @@ impl Sheet {
         names: impl IntoIterator<Item = &'n str>,
         external: &dyn Env,
     ) -> Vec<CellRef> {
-        let seeds: Vec<CellRef> = names
-            .into_iter()
-            .filter_map(|n| self.external_dependents.get(n))
-            .flatten()
-            .copied()
-            .collect();
+        let seeds: Vec<CellRef> = names.into_iter().flat_map(|n| self.users_of(n)).collect();
         self.recalculate_from(seeds, external)
+    }
+
+    /// Formlene som bruker navnet utenfor regnearket.
+    pub fn users_of(&self, name: &str) -> impl Iterator<Item = CellRef> {
+        self.external_dependents.get(name).into_iter().flatten().copied()
     }
 
     /// Navnene utenfor regnearket som formlene bruker.
     pub fn external_names(&self) -> BTreeSet<&str> {
         self.external_dependents.keys().map(String::as_str).collect()
-    }
-
-    /// Det formelen i cellen viser til direkte: enkeltceller, områder og navn utenfor arket.
-    pub fn precedents(&self, c: CellRef) -> Option<Precedents<'_>> {
-        match &self.cells.get(&c)?.content {
-            Content::Formula(f) => Some((&f.cells, &f.ranges, &f.external)),
-            _ => None,
-        }
     }
 
     /// Har arkene samme råtekst og formatering? Verdiene sammenlignes ikke.
@@ -293,6 +293,16 @@ impl Sheet {
 
     /// Verdiene i de utfylte cellene i et område, radvis.
     pub(crate) fn for_each_value(&self, range: CellRange, mut f: impl FnMut(&Value)) {
+        self.for_each_cell(range, |_, v| f(v));
+    }
+
+    /// Den siste raden med en lagret celle.
+    pub(crate) fn last_row(&self) -> Option<u16> {
+        self.cells.last_key_value().map(|(at, _)| at.row())
+    }
+
+    /// De utfylte cellene i et område med verdiene sine, radvis.
+    pub(crate) fn for_each_cell(&self, range: CellRange, mut f: impl FnMut(CellRef, &Value)) {
         let Some((last, _)) = self.cells.last_key_value() else {
             return;
         };
@@ -309,7 +319,7 @@ impl Sheet {
             for (at, cell) in self.cells.range(from..=last) {
                 if (start.col()..=end.col()).contains(&at.col()) {
                     outside = 0;
-                    f(&cell.value);
+                    f(*at, &cell.value);
                     continue;
                 }
                 outside += 1;
@@ -435,29 +445,31 @@ impl Sheet {
         }
     }
 
-    fn dependents_of(&self, node: Node, mut f: impl FnMut(Node)) {
+    /// Det som bygger direkte på noden, innad i arket. Veien fra en celle til formlene som bruker
+    /// den i et område, går gjennom segmentnoder, så grafen vokser lineært med formlene.
+    pub fn for_each_dependent(&self, node: GraphNode, mut f: impl FnMut(GraphNode)) {
         // Nærmeste segment med formler, fra `segment` og oppover.
         let covering = |col: u16, mut segment: u32| {
             let column = self.range_dependents.get(&col)?;
             while segment > 0 {
                 if column.contains_key(&segment) {
-                    return Some(Node::Segment(col, segment));
+                    return Some(GraphNode::Segment(Segment { column: col, index: segment }));
                 }
                 segment >>= 1;
             }
             None
         };
         match node {
-            Node::Cell(c) => {
+            GraphNode::Cell(c) => {
                 if let Some(set) = self.dependents.get(&c) {
-                    set.iter().for_each(|&d| f(Node::Cell(d)));
+                    set.iter().for_each(|&d| f(GraphNode::Cell(d)));
                 }
                 covering(c.col(), LEAVES + u32::from(c.row())).into_iter().for_each(f);
             }
-            Node::Segment(col, segment) => {
-                let set = self.range_dependents.get(&col).and_then(|c| c.get(&segment));
-                set.into_iter().flatten().for_each(|&d| f(Node::Cell(d)));
-                covering(col, segment >> 1).into_iter().for_each(f);
+            GraphNode::Segment(Segment { column, index }) => {
+                let set = self.range_dependents.get(&column).and_then(|c| c.get(&index));
+                set.into_iter().flatten().for_each(|&d| f(GraphNode::Cell(d)));
+                covering(column, index >> 1).into_iter().for_each(f);
             }
         }
     }
@@ -492,13 +504,18 @@ impl Sheet {
     ) -> Vec<CellRef> {
         let (nodes, edges) = self.affected(seeds);
 
+        // Det formlene har lest av områder, deles resten av omregningen.
+        let shared = RefCell::default();
         // Komponentene kommer med de avhengige først, så vi går baklengs.
         for component in strongly_connected(&edges).iter().rev() {
             let cyclic = component.len() > 1 || edges[component[0]].contains(&component[0]);
             for &n in component {
-                let Node::Cell(c) = nodes[n] else { continue };
-                let value =
-                    if cyclic { Value::Error(CellError::Cycle) } else { self.compute(c, external) };
+                let GraphNode::Cell(c) = nodes[n] else { continue };
+                let value = if cyclic {
+                    Value::Error(CellError::Cycle)
+                } else {
+                    self.compute(c, external, &shared)
+                };
                 if let Some(cell) = self.cells.get_mut(&c) {
                     cell.value = value;
                 }
@@ -507,8 +524,8 @@ impl Sheet {
         let mut cells: Vec<CellRef> = nodes
             .into_iter()
             .filter_map(|n| match n {
-                Node::Cell(c) => Some(c),
-                Node::Segment(..) => None,
+                GraphNode::Cell(c) => Some(c),
+                GraphNode::Segment(_) => None,
             })
             .collect();
         cells.sort_unstable();
@@ -516,10 +533,10 @@ impl Sheet {
     }
 
     /// Grafen over `seeds` og alt som avhenger av dem: nodene, og kantene fra hver av dem.
-    fn affected(&self, seeds: Vec<CellRef>) -> (Vec<Node>, Vec<Vec<usize>>) {
+    fn affected(&self, seeds: Vec<CellRef>) -> (Vec<GraphNode>, Vec<Vec<usize>>) {
         let mut nodes = Vec::new();
         let mut index = HashMap::new();
-        for c in seeds.into_iter().map(Node::Cell) {
+        for c in seeds.into_iter().map(GraphNode::Cell) {
             index.entry(c).or_insert_with(|| {
                 nodes.push(c);
                 nodes.len() - 1
@@ -528,7 +545,7 @@ impl Sheet {
         let mut edges: Vec<Vec<usize>> = Vec::new();
         while edges.len() < nodes.len() {
             let mut out = Vec::new();
-            self.dependents_of(nodes[edges.len()], |d| {
+            self.for_each_dependent(nodes[edges.len()], |d| {
                 out.push(*index.entry(d).or_insert_with(|| {
                     nodes.push(d);
                     nodes.len() - 1
@@ -539,21 +556,23 @@ impl Sheet {
         (nodes, edges)
     }
 
-    fn compute(&self, c: CellRef, external: &dyn Env) -> Value {
+    fn compute(&self, c: CellRef, external: &dyn Env, shared: &RefCell<Aggregates>) -> Value {
         match self.cells.get(&c).map(|x| &x.content) {
             None | Some(Content::Blank) => Value::Empty,
             Some(Content::Number(v)) => Value::Number(*v),
             Some(Content::Text(t)) => Value::Text(t.to_string()),
             Some(Content::Formula(f)) => match &f.expr {
-                Ok(expr) => Scope::new(self, external).value(expr),
+                Ok(expr) => Scope::new(self, external).sharing(shared).value(expr),
                 Err(e) => Value::Error(e.clone()),
             },
         }
     }
 }
 
-/// Tarjans algoritme uten rekursjon (formelkjeder kan være tusenvis av celler lange).
-fn strongly_connected(edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
+/// De sterkt sammenhengende komponentene i en graf gitt ved kantene fra hver node, med dem det
+/// går kanter til, før dem det går kanter fra. Tarjans algoritme uten rekursjon (formelkjeder kan
+/// være tusenvis av celler lange).
+pub fn strongly_connected(edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
     const UNSEEN: usize = usize::MAX;
     let n = edges.len();
     let mut order = vec![UNSEEN; n];

@@ -2,6 +2,7 @@
 //! akkurat det steget, flytting med piltastene, hva statistikken bør åpne med, og funksjoner uten
 //! graf.
 
+use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_expr::Expr;
@@ -9,7 +10,7 @@ use skolecas_expr::Message;
 use skolecas_geo::spreadsheet::{CellRange, Value as CellValue};
 use skolecas_geo::{Construction, GeoObject, GeoValue, ObjectId, ObjectKind, SpaceValue};
 
-use crate::sheet::{arguments, encode, parse_range};
+use crate::sheet::parse_range;
 use crate::{ErrorDto, Session};
 
 /// Det en sletting fjernet.
@@ -171,7 +172,7 @@ pub(crate) fn handles(command: &str) -> bool {
 
 pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "delete_reporting" => encode(s.delete_reporting(arguments::<Id>(args)?.id)),
+        "delete_reporting" => reply(s.delete_reporting(arguments::<Id>(args)?.id)),
         "undo_at" => Ok(json!(s.undo_at(arguments::<At>(args)?.revision))),
         "nudge_point" => {
             let a: Nudge = arguments(args)?;
@@ -179,8 +180,8 @@ pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, 
         }
         "cas_substitution" => {
             let a: Substitute = arguments(args)?;
-            encode(s.cas_substitution(a.row, &a.text, &a.variable, &a.value))
+            reply(s.cas_substitution(a.row, &a.text, &a.variable, &a.value))
         }
-        _ => encode(s.stats_columns(&arguments::<Range>(args)?.range)?),
+        _ => reply(s.stats_columns(&arguments::<Range>(args)?.range)?),
     }
 }

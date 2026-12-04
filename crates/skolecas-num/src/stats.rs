@@ -16,15 +16,36 @@ fn sorted(data: &[f64]) -> Option<Vec<f64>> {
     })
 }
 
+/// En sum som bygges ledd for ledd (Neumaier-kompensert). Den gir det samme svaret som [`sum`]
+/// av de samme leddene i samme rekkefølge, så en sum kan utvides uten å begynne forfra.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct RunningSum {
+    total: f64,
+    lost: f64,
+}
+
+impl RunningSum {
+    pub fn add(&mut self, x: f64) {
+        let next = self.total + x;
+        self.lost += if self.total.abs() >= x.abs() {
+            (self.total - next) + x
+        } else {
+            (x - next) + self.total
+        };
+        self.total = next;
+    }
+
+    /// Summen av leddene så langt.
+    pub fn value(self) -> f64 {
+        if self.total.is_finite() { self.total + self.lost } else { self.total }
+    }
+}
+
 /// Summen (Neumaier-kompensert). Tomt datasett gir 0.
 pub fn sum(data: &[f64]) -> f64 {
-    let (mut total, mut lost) = (0.0_f64, 0.0_f64);
-    for &x in data {
-        let next = total + x;
-        lost += if total.abs() >= x.abs() { (total - next) + x } else { (x - next) + total };
-        total = next;
-    }
-    if total.is_finite() { total + lost } else { total }
+    let mut running = RunningSum::default();
+    data.iter().for_each(|&x| running.add(x));
+    running.value()
 }
 
 /// Aritmetisk gjennomsnitt.

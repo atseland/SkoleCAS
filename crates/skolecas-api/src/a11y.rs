@@ -6,21 +6,22 @@ mod dynamics;
 mod lists;
 mod speech;
 
+use crate::session::Pointed;
+use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_expr::Expr;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use skolecas_geo::{
-    Click, Construction, Definition, GeoObject, GeoValue, ObjectId, ObjectKind as Kind, Point2,
-    SpaceValue, ToolSession,
+    Construction, Definition, GeoObject, GeoValue, ObjectId, ObjectKind as Kind, Point2, SpaceValue,
 };
 use skolecas_num::{Kind as Extremum, extrema_checked, roots_checked};
 
 use skolecas_expr::format::{Precision, number_text};
 
 use crate::format::decimal_text;
-use crate::sheet::{arguments, encode};
+
 use crate::{ObjectKind, Session, SliderDto, ToolResult, Viewport, grid, object};
 use skolecas_doc::Language;
 use speech::{Spoken, speak, speak_answer};
@@ -517,31 +518,12 @@ impl Session {
 
     /// Gi et verktøy objektet `id`, som om det ble klikket på.
     pub fn a11y_tool_pick(&mut self, tool: &str, id: u64, vp: &Viewport) -> ToolResult {
-        self.end_gesture();
-        self.space_tool = None;
         let id = ObjectId(id);
-        let found = self
-            .construction
-            .get(id)
-            .map(|o| anchor(&self.construction, o, (vp.xmin, vp.xmax, vp.ymin, vp.ymax)));
-        if tool.starts_with(crate::custom_tools::PREFIX)
-            && let Some(at) = found
-        {
-            return self.custom_pick(tool, id, at, vp);
-        }
-        self.tools.session = None;
-        let (Some(tool), Some(at)) = (crate::session::tool_named(tool), found) else {
-            self.tool = None;
-            return self.tool_result(Ok(skolecas_geo::ToolOutcome::Ignored));
-        };
-        let mut session = match self.tool.take() {
-            Some(session) if session.tool() == tool => session,
-            _ => ToolSession::new(tool),
-        };
-        session.set_view(vp.xmin, vp.xmax);
-        let outcome = session.click(&mut self.construction, Click::on(id, at.x, at.y));
-        self.tool = Some(session);
-        self.tool_result(outcome)
+        let pointed = self.construction.get(id).map(|o| Pointed::Object {
+            id,
+            at: anchor(&self.construction, o, (vp.xmin, vp.xmax, vp.ymin, vp.ymax)),
+        });
+        self.plane_pick(tool, pointed, Some([vp.xmin, vp.xmax]))
     }
 }
 
@@ -597,19 +579,19 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
     match command {
         "a11y_speech" => {
             let a: Speech = arguments(args)?;
-            encode(session.a11y_speech(&a.texts, a.language))
+            reply(session.a11y_speech(&a.texts, a.language))
         }
         "a11y_describe" => {
             let a: Describe = arguments(args)?;
-            encode(session.a11y_describe(&a.ids, a.language))
+            reply(session.a11y_describe(&a.ids, a.language))
         }
         "a11y_view" => {
             let a: Look = arguments(args)?;
-            encode(session.a11y_view(&a.view, &a.viewport, a.language))
+            reply(session.a11y_view(&a.view, &a.viewport, a.language))
         }
         "a11y_tool_pick" => {
             let a: Pick = arguments(args)?;
-            encode(session.a11y_tool_pick(&a.tool, a.id, &a.viewport))
+            reply(session.a11y_tool_pick(&a.tool, a.id, &a.viewport))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

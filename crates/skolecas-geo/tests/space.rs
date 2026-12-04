@@ -252,6 +252,79 @@ fn tools_build_a_pyramid_and_a_plane() {
 }
 
 #[test]
+fn a_prism_on_a_polygon_waits_for_a_usable_height() {
+    let mut c = Construction::new();
+    input(&mut c, "poly1 = Mangekant((0, 0, 0), (1, 0, 0), (0, 1, 0))");
+    let base = c.find("poly1").unwrap();
+    let before = c.len();
+    let mut tool = SpaceToolSession::new(SpaceTool::Prism);
+    let on_base = SpaceClick { target: Some(base), ground: Some([5.0, 5.0]), tolerance: 0.1 };
+    assert_eq!(tool.click(&mut c, on_base).unwrap(), ToolOutcome::NeedsValue);
+    assert!(tool.awaiting_value() && tool.pending().is_empty());
+    assert_eq!(tool.selected(), [base]);
+    // Mens høyden mangler, tas det ikke imot flere klikk.
+    assert_eq!(tool.click(&mut c, on_base).unwrap(), ToolOutcome::Ignored);
+    // En høyde som ikke kan regnes ut, beholder valget.
+    let unknown = c.parse("hoyde").unwrap();
+    assert!(tool.provide_value(&mut c, unknown).is_err());
+    assert!(tool.awaiting_value() && c.len() == before);
+    let height = c.parse("2").unwrap();
+    let ToolOutcome::Created(_) = tool.provide_value(&mut c, height.clone()).unwrap() else {
+        panic!("ikke noe prisme")
+    };
+    assert!(!tool.awaiting_value() && tool.pick_count() == 0 && c.len() > before);
+    assert!(tool.provide_value(&mut c, height).is_err());
+    // Slettes grunnflaten mens høyden mangler, starter verktøyet på nytt.
+    assert_eq!(tool.click(&mut c, on_base).unwrap(), ToolOutcome::NeedsValue);
+    c.delete(base).unwrap();
+    let ground = SpaceClick { target: None, ground: Some([5.0, 5.0]), tolerance: 0.1 };
+    assert_eq!(tool.click(&mut c, ground).unwrap(), ToolOutcome::Pending);
+    assert!(!tool.awaiting_value() && tool.pick_count() == 1);
+}
+
+#[test]
+fn defined_functions_do_not_pass_for_planes() {
+    // Knekken ligger mellom alle stikkprøvene, så bare oppbygningen av h avslører den.
+    let mut c = Construction::new();
+    for text in [
+        "h(t) = Hvis(abs(t - 2) < 1, t, 0)",
+        "k(s, t) = h(s) + 0 t",
+        "g(t) = 2 t",
+        "a: x + y + z = h(x)",
+        "b: x + y + z = k(x, y)",
+        "p: x + y + z = g(x)",
+    ] {
+        input(&mut c, text);
+    }
+    // Hvor langt flaten kommer fra planet x + y + z = 0.
+    let off = |c: &Construction, name: &str| {
+        let id = c.find(name).unwrap().0;
+        scene(c)
+            .iter()
+            .filter_map(|i| match i {
+                Item3::Mesh { mesh, object: Some(o), .. } if *o == id => Some(&mesh.positions),
+                _ => None,
+            })
+            .flatten()
+            .map(|p| (p[0] + p[1] + p[2]).abs())
+            .fold(0.0_f32, f32::max)
+    };
+    assert!(off(&c, "a") > 0.5, "a: {}", off(&c, "a"));
+    assert!(off(&c, "b") > 0.5, "b: {}", off(&c, "b"));
+    // En lineær funksjon gir fortsatt et plan, her -x + y + z = 0.
+    let id = c.find("p").unwrap().0;
+    for item in scene(&c) {
+        if let Item3::Mesh { mesh, object: Some(o), .. } = item
+            && o == id
+        {
+            assert!(mesh.positions.iter().all(|p| (-p[0] + p[1] + p[2]).abs() < 1e-3));
+            assert!(mesh.indices.len() < 100, "planet er en mangekant");
+        }
+    }
+    assert!(meshes(&c, "p") > 0);
+}
+
+#[test]
 fn degree_mode_visibility_and_locking_apply_in_space() {
     let mut c = Construction::new();
     for text in ["O = (0, 0, 0)", "g = Linje(O, (1, 0, 1))", "p = Plan(O, (1, 0, 0), (0, 1, 0))"] {
