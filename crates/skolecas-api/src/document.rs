@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::{
     AngleUnit, CasOutput, CasRow, Document, LabelMode, LineDash, ObjectRecord,
-    PointStyle as DocPoint, Style as DocStyle,
+    PointStyle as DocPoint, Style as DocStyle, UnknownFields,
 };
 use skolecas_expr::Message;
 use skolecas_expr::msg;
@@ -38,6 +38,15 @@ struct ToolDefinition {
     /// Uttrykkene bak en dynamisk farge.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     color_rule: Vec<String>,
+    /// Felt fra nyere underversjoner, se [`crate::preserved`].
+    #[serde(flatten)]
+    unknown: UnknownFields,
+}
+
+/// Verktøyet, argumentene og de ukjente feltene i en lagret verktøydefinisjon.
+pub(crate) fn tool_parts(definition: &Value) -> (String, Vec<String>, UnknownFields) {
+    let tool = ToolDefinition::deserialize(definition).unwrap_or_default();
+    (tool.tool, tool.args, tool.unknown)
 }
 
 fn doc_mode(mode: CasMode) -> skolecas_doc::CasMode {
@@ -210,6 +219,7 @@ fn object_record(record: Record) -> ObjectRecord {
             .flat_map(ColorRule::channels)
             .map(to_text)
             .collect(),
+        unknown: UnknownFields::new(),
     };
     let s = record.style;
     let look = s.look;
@@ -246,8 +256,10 @@ fn object_record(record: Record) -> ObjectRecord {
             condition: look.condition.as_ref().map(to_text),
             fixed: look.fixed,
             unselectable: look.unselectable,
+            unknown: UnknownFields::new(),
         },
         caption: Some(look.caption).filter(|c| !c.is_empty()),
+        unknown: UnknownFields::new(),
     }
 }
 
@@ -266,10 +278,12 @@ pub(crate) fn write(
             input: row.input,
             mode: doc_mode(row.mode),
             graphics: row.graphics,
-            output: result
-                .output
-                .as_ref()
-                .map(|o| CasOutput { text: o.text.clone(), latex: Some(o.latex.clone()) }),
+            output: result.output.as_ref().map(|o| CasOutput {
+                text: o.text.clone(),
+                latex: Some(o.latex.clone()),
+                unknown: UnknownFields::new(),
+            }),
+            unknown: UnknownFields::new(),
         })
         .collect();
     crate::sheet::write(c, document)?;

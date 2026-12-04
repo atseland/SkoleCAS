@@ -61,6 +61,12 @@ fn clean_view(view: &mut GraphicsView) {
     for label in [&mut view.x_label, &mut view.y_label] {
         *label = label.chars().filter(|c| !c.is_control()).take(40).collect();
     }
+    view.unknown.clear();
+}
+
+/// Visningen uten feltene appen ikke kjenner. De hører til filen og følger ikke valgene.
+fn known(view: &GraphicsView) -> GraphicsView {
+    GraphicsView { unknown: Default::default(), ..view.clone() }
 }
 
 impl DocSettings {
@@ -78,8 +84,8 @@ impl DocSettings {
             rounding: document.settings.rounding,
             angle_unit: document.settings.angle_unit,
             labeling: document.settings.labeling,
-            graphics: document.views.graphics.clone(),
-            graphics2: document.views.graphics2.clone(),
+            graphics: known(&document.views.graphics),
+            graphics2: known(&document.views.graphics2),
         }
     }
 
@@ -94,7 +100,8 @@ impl DocSettings {
             (&mut document.views.graphics2, &self.graphics2),
         ] {
             let (viewport, viewport_saved) = (target.viewport, target.viewport_saved);
-            *target = GraphicsView { viewport, viewport_saved, ..source.clone() };
+            let unknown = std::mem::take(&mut target.unknown);
+            *target = GraphicsView { viewport, viewport_saved, unknown, ..source.clone() };
         }
     }
 
@@ -295,11 +302,16 @@ impl Session {
         {
             self.frame.layout.sub_app = *app;
             self.frame.layout.perspective = layout.perspective;
+            let before = std::mem::take(&mut self.frame.layout.panels);
             self.frame.layout.panels = layout
                 .panels
                 .into_iter()
                 .filter(|p| p.size.is_finite() && p.size > 0.0)
-                .map(|p| Panel { id: p.id, visible: true, size: p.size })
+                .map(|p| {
+                    let kept = before.iter().find(|old| old.id == p.id);
+                    let unknown = kept.map(|old| old.unknown.clone()).unwrap_or_default();
+                    Panel { id: p.id, visible: true, size: p.size, unknown }
+                })
                 .collect();
         }
         true

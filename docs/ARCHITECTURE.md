@@ -150,6 +150,9 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
 - `.skcas` lagrer hvert objekts kanoniske tekst (`to_text`) + stil/metadata, ikke serialisert AST
   (unngår serde-rekursjonsgrense; formatet blir lesbart og stabilt). Objektene spilles av i
   avhengighetsrekkefølge; `toolDefinition` holder variantnavn og argumenter.
+- Felt appen ikke kjenner, skrives tilbake: nye strukturer i `skolecas-doc` har
+  `unknown: UnknownFields`, og det api skriver på nytt av konstruksjonen, går gjennom
+  `skolecas-api/src/preserved.rs` (der reglene står).
 - Objektfunksjoner (`x(A)`, `Distance(A,B)`, `Area(poly1)`) evalueres via `Env::call_expr`, som får
   uevaluerte argumenter før innebygde funksjoner. `ParseContext::define_point` gjør at `x(A)` blir
   et kall, mens `x(x+1)` og `x(a)` forblir multiplikasjon.

@@ -41,6 +41,7 @@ impl Session {
         document::write(&self.construction, &self.cas_rows(), &mut out)?;
         self.write_dynamics(&mut out)?;
         self.write_custom_tools(&mut out)?;
+        self.preserved.restore(&self.frame, &self.construction, &mut out);
         out.touch();
         Ok(out)
     }
@@ -55,6 +56,7 @@ impl Session {
             self.defaults.write(&mut frame);
         }
         let construction = document::read(&frame)?;
+        self.preserved = Preserved::of(&frame, &construction);
         frame.objects.clear();
         frame.cas_rows.clear();
         self.construction = construction;
@@ -85,6 +87,7 @@ impl Session {
         self.draw_cache.get_mut().clear();
         *self.row_memo.get_mut() = cas_rows::Memo::default();
         self.frame = settings::fresh_document(&self.defaults);
+        self.preserved = Preserved::default();
         self.read_dynamics(&Document::default());
         self.read_custom_tools(&Document::default());
         self.protocol_step = None;

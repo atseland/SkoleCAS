@@ -120,6 +120,30 @@ kurve til slippet. Den fine samplingen har et tak på 500 ms.
   får samme svar. Andre endringer krysses aldri (`src-tauri/src/coalesce.rs`). Grensesnittet sender
   allerede høyst ett slikt kall av gangen per kontroll, så dette er en sikring.
 
+## Områder i regnearket og CAS-radene
+
+Formler med områder deler det de leser gjennom en omregning (`skolecas-sheet/src/aggregate.rs`):
+radene deles i strekk, summer og kvadratsummer holdes nøyaktige til de rundes av, og median,
+kvartiler og `AntallHvis` slås opp i sorterte strekk. Målt 4. desember 2026 med 9999 rader
+(`CARGO_PROFILE_DEV_OPT_LEVEL=2`, samme maskin før og etter):
+
+| Formel i hver rad | Før | Etter |
+|---|---|---|
+| `Median(A$1:An)` | 1,06 s | 26 ms |
+| `Q1(A$1:An)` | 1,09 s | 38 ms |
+| `Stdav(A$1:An)` / `Varians(A$1:An)` | 0,41 / 0,43 s | 21 / 19 ms |
+| `AntallHvis(A$1:An; ">0")` / `x > 0` | 0,35 / 0,93 s | 14 / 14 ms |
+| `AntallHvis(A$1:An; x > An)` | 1,88 s | 15 ms |
+| `Sum` over de neste 5000 radene | 231 ms | 20 ms |
+| `Sum(A$1:An)` | 9 ms | 15 ms |
+
+`AntallHvis` med et sammensatt vilkår (`x > 2 && x < 5`, `sqrt(x) > 1`) prøver fortsatt hvert tall
+i hver formel, siden vilkåret kan være hva som helst.
+
+Svarene på CAS-radene huskes per endring (svar, øyeblikksbilde og sikkerhetskopi deler dem), og
+den symbolske motoren husker svar til en definisjon den slo opp, endrer seg. Med 100 objekter og
+300 rader gikk sikkerhetskopien fra 34 til 0,2 ms.
+
 ## Det som gjenstår
 
 - Scenario e er godt innenfor budsjettet i median, men p95 (20–26 ms under høy last) er over. Det
@@ -129,7 +153,7 @@ kurve til slippet. Den fine samplingen har et tak på 500 ms.
 - I en fil med 5000 objekter er motorsteget godt innenfor, men hele UI-runden er over 16 ms:
   `objects` svarer med 1,5 MB for hver endring. Det krever at grensesnittet bare henter endrede
   objekter.
-- CAS-radene regnes ut ved hver henting og utsettes ikke.
+- CAS-radene regnes ut en gang per endring (ikke ved hver henting), men utsettes ikke.
 - Tegnelisten sendes fortsatt som JSON. Den kostet lite nok i målingene til at et eget format ikke
   er innført.
 - Angreloggen deler uendrede objekter, men endres tusenvis av objekter i hvert steg, tar hvert

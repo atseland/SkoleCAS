@@ -1,7 +1,10 @@
 //! Typene i `document.json`.
 //!
-//! Ukjente felt ignoreres, manglende felt får standardverdien, og ukjente valg i en
-//! opplisting blir til standardvalget. Slik kan filer fra nyere underversjoner åpnes.
+//! Ukjente felt tas vare på ([`UnknownFields`]), manglende felt får standardverdien, og ukjente
+//! valg i en opplisting blir til standardvalget. Slik kan filer fra nyere underversjoner åpnes.
+//!
+//! [`ViewportBounds`], [`Camera`], [`Rounding`] og [`FormatVersion`] er lukkede verdier: ukjente
+//! felt i dem ignoreres. Et nytt felt der hører derfor hjemme i objektet utenfor.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -12,6 +15,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::limits;
+
+/// Felt fra nyere underversjoner. De skrives tilbake, så en lagring her ikke fjerner dem.
+pub type UnknownFields = BTreeMap<String, Value>;
 
 /// Godta ukjente verdier ved å falle tilbake til standardverdien.
 fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
@@ -88,9 +94,8 @@ pub struct Document {
     /// Egendefinerte verktøy som hører til dokumentet. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_tools: Option<Value>,
-    /// Felt fra nyere underversjoner. De skrives tilbake, så en lagring her ikke fjerner dem.
     #[serde(flatten)]
-    pub unknown: BTreeMap<String, Value>,
+    pub unknown: UnknownFields,
 }
 
 impl Document {
@@ -124,6 +129,8 @@ pub struct Metadata {
     /// Millisekunder siden 1. januar 1970 (UTC).
     pub modified: u64,
     pub app_version: String,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 impl Default for Metadata {
@@ -133,6 +140,7 @@ impl Default for Metadata {
             created: 0,
             modified: 0,
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
+            unknown: UnknownFields::new(),
         }
     }
 }
@@ -153,6 +161,8 @@ pub struct ObjectRecord {
     pub style: Style,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption: Option<String>,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -180,6 +190,8 @@ pub struct Style {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<String>,
     pub unselectable: bool,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 impl Default for Style {
@@ -200,6 +212,7 @@ impl Default for Style {
             point_style: PointStyle::default(),
             condition: None,
             unselectable: false,
+            unknown: UnknownFields::new(),
         }
     }
 }
@@ -258,6 +271,8 @@ pub struct CasRow {
     /// Navnet på objektet raden vises som i grafikken.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub graphics: Option<String>,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -281,6 +296,8 @@ pub struct CasOutput {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub latex: Option<String>,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -289,6 +306,8 @@ pub struct Views {
     pub graphics: GraphicsView,
     pub graphics2: GraphicsView,
     pub view3d: View3d,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -312,6 +331,8 @@ pub struct GraphicsView {
     pub background: String,
     /// Utsnittet er tatt vare på og skal gjenopprettes.
     pub viewport_saved: bool,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 impl Default for GraphicsView {
@@ -328,6 +349,7 @@ impl Default for GraphicsView {
             ratio: 1.0,
             background: String::new(),
             viewport_saved: false,
+            unknown: UnknownFields::new(),
         }
     }
 }
@@ -365,6 +387,8 @@ pub struct View3d {
     pub camera: Camera,
     /// Kameraet er lagret av en visning. Uten dette har filen bare standardverdiene.
     pub camera_saved: bool,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 /// Kamera som går i bane rundt et målpunkt. Vinkler i radianer.
@@ -392,6 +416,8 @@ pub struct Layout {
     pub panels: Vec<Panel>,
     /// Flere paneler side om side kan velges fritt.
     pub perspective: bool,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -415,6 +441,8 @@ pub struct Panel {
     pub visible: bool,
     /// Andel av plassen i delingen, fra 0 til 1.
     pub size: f64,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -431,6 +459,8 @@ pub struct Settings {
     /// Valgene er skrevet av en app som lar brukeren velge dem. Uten dette gjelder appens
     /// standardvalg, så eldre filer ikke bytter avrunding eller vinkelenhet.
     pub chosen: bool,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 impl Default for Settings {
@@ -442,6 +472,7 @@ impl Default for Settings {
             font_size: 16,
             labeling: Labeling::default(),
             chosen: false,
+            unknown: UnknownFields::new(),
         }
     }
 }

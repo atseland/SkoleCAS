@@ -133,6 +133,10 @@ struct Source<'a> {
     files: BTreeMap<&'static str, Vec<Item>>,
 }
 
+fn is_unknown_fields(ty: &Type) -> bool {
+    matches!(ty, Type::Path(p) if p.path.segments.last().is_some_and(|s| s.ident == "UnknownFields"))
+}
+
 /// Alle elementene i filen, også dem i moduler og funksjoner på øverste nivå.
 fn flatten(items: Vec<Item>, into: &mut Vec<Item>) {
     for item in items {
@@ -253,6 +257,10 @@ impl Source<'_> {
                 continue;
             }
             if serde.flatten {
+                // Felt fra nyere filformater er ikke en del av kontrakten med grensesnittet.
+                if is_unknown_fields(&field.ty) {
+                    continue;
+                }
                 flat.push(self.ts(&field.ty, entry.file, generics, &at));
                 continue;
             }
