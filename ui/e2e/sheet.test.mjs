@@ -186,7 +186,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await open();
     await paste("A1", "0\t1\n1\t3\n2\t5\n3\t7");
     await goTo("A1:B4");
-    await menu("A1", "Regresjonsanalyse");
+    await menu("A1", "Statistikk og regresjon");
     const dialog = t.page.getByRole("dialog");
     await dialog.getByText("R² = 1", { exact: true }).waitFor();
     assert.equal(await dialog.locator("[data-formula]").getAttribute("data-formula"), "y = 2*x + 1");
@@ -207,7 +207,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.deepEqual(objects.map((o) => o.kind), ["list", "function"]);
     assert.equal((await points(objects[0].id)).length, 4);
     assert.ok((await t.drawList()).some((i) => i.type === "polyline" && i.object === objects[1].id));
-    await t.page.getByRole("button", { name: "Angre" }).click();
+    // Angreknappen ved grafikken; kvitteringen har sin egen.
+    await t.page.locator('.icon-button[aria-label="Angre"]').click();
     await t.until(async () => (await t.objects()).length === 0, "ett angresteg");
   });
 
@@ -325,8 +326,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   it("lager verditabell for f(x) = x^2 og følger glidere", async () => {
     await t.type("f(x) = x^2");
     await t.type("g(x) = a x");
-    await panel("Tabell");
-    const table = t.page.getByRole("table", { name: "Tabell" });
+    await panel("Verditabell");
+    const table = t.page.getByRole("table", { name: "Verditabell" });
     const rows = () =>
       table.locator("tbody tr").evaluateAll((all) =>
         all.map((row) => [...row.children].map((c) => c.textContent).join(" ")),
@@ -355,8 +356,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.keyboard.type("=fart*10");
     await key("Enter");
     await shows("A1", "20");
-    await panel("Tabell");
-    const table = t.page.getByRole("table", { name: "Tabell" });
+    await panel("Verditabell");
+    const table = t.page.getByRole("table", { name: "Verditabell" });
     const last = () => table.locator("tbody tr").last().locator("td").textContent();
     await t.until(async () => (await last()) === "10", "g(5) = 10");
     await t.page.getByRole("slider", { name: "Glider fart" }).fill("3");
@@ -365,7 +366,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   });
 
   it("tegner punktene i den manuelle tabellen", async () => {
-    await panel("Tabell");
+    await panel("Verditabell");
     await t.page.getByRole("button", { name: "Punkter", exact: true }).click();
     const field = (axis, row) => t.page.getByRole("textbox", { name: `${axis} i rad ${row}` });
     await field("x", 1).fill("1");

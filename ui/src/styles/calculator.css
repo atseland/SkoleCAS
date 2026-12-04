@@ -31,3 +31,9 @@
 .calc-keys {
   padding: 8px 10px 0;
 }
+
+.calc-note {
+  padding: 2px 0 0;
+  text-align: right;
+  font-size: 12px;
+}

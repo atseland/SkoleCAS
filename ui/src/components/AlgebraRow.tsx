@@ -1,9 +1,9 @@
-import { createResource, createSignal, For, onCleanup, Show, createMemo } from "solid-js";
+import { createResource, createSignal, onCleanup, Show, createMemo } from "solid-js";
 import { paletteIndex, patterns, useSpeech } from "../a11y";
 import { api, type ObjectDto, type ResultLine } from "../api";
 import { cssColor } from "../color";
 import { conicApi } from "../conicApi";
-import { errorText, t, type Key } from "../i18n";
+import { errorText, t } from "../i18n";
 import { onNewDocument } from "../documentScope";
 import { prefsApi } from "../prefsApi";
 import { booleanValue } from "../lists";
@@ -11,12 +11,14 @@ import { clearMarks, marked, openProperties, setRenaming, toggleMark } from "../
 import { spaceApi } from "../spaceApi";
 import { calmRevision, change, fail, pause } from "../state";
 import { inform } from "../toast";
+import Clip from "./Clip";
 import ContextMenu from "./ContextMenu";
 import Formula from "./Formula";
 import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines from "./ResultLines";
 import SliderControl from "./SliderControl";
+import SuggestionChips from "./SuggestionChips";
 
 export default function AlgebraRow(props: {
   object: ObjectDto;
@@ -179,14 +181,16 @@ export default function AlgebraRow(props: {
         <Show
           when={draft() !== undefined}
           fallback={
-            <button
-              type="button"
-              class="definition"
-              title={t("row.edit")}
-              onClick={(e) => !(e.ctrlKey || e.metaKey) && edit()}
-            >
-              <Formula latex={object().latex} text={object().text} />
-            </button>
+            <Clip>
+              <button
+                type="button"
+                class="definition"
+                title={t("row.edit")}
+                onClick={(e) => !(e.ctrlKey || e.metaKey) && edit()}
+              >
+                <Formula latex={object().latex} text={object().text} />
+              </button>
+            </Clip>
           }
         >
           <form
@@ -233,9 +237,11 @@ export default function AlgebraRow(props: {
           {(kind) => <p class="search-note">{t(`row.extremum.${kind()}`)}</p>}
         </Show>
         <Show when={result().length > 0}>
-          <div class="result">
-            <ResultLines lines={result()} />
-          </div>
+          <Clip>
+            <div class="result">
+              <ResultLines lines={result()} />
+            </div>
+          </Clip>
         </Show>
         <Show when={object().searched}>
           {(range) => (
@@ -244,6 +250,9 @@ export default function AlgebraRow(props: {
         </Show>
         <Show when={object().incomplete}>
           <p class="search-note">{t("search.incomplete")}</p>
+        </Show>
+        <Show when={object().note}>
+          {(note) => <p class="search-note">{errorText(note())}</p>}
         </Show>
         <Show when={object().noValues}>
           <p class="hint">{t("flow.noGraph")}</p>
@@ -287,21 +296,7 @@ export default function AlgebraRow(props: {
       </div>
       {/* Forslagene får hele bredden, så de ikke blir en høy spalte. */}
       <Show when={props.selected && suggestions.latest?.length}>
-        <div class="suggestions" role="group" aria-label={t("suggest.label")}>
-          <For each={suggestions.latest}>
-            {(suggestion) => (
-              <button
-                type="button"
-                class="chip"
-                aria-disabled={!suggestion.available}
-                title={suggestion.available ? undefined : t("suggest.later")}
-                onClick={() => suggestion.available && void suggest(suggestion.key)}
-              >
-                {t(`suggest.${suggestion.key}` as Key)}
-              </button>
-            )}
-          </For>
-        </div>
+        <SuggestionChips suggestions={suggestions.latest!} onPick={(key) => void suggest(key)} />
       </Show>
       <Show when={menu()}>
         {(at) => (

@@ -31,6 +31,11 @@ fn point_list_and_regression_from_two_columns() {
     let before = s.objects().len();
     assert_eq!(s.stats_to_graphics("A1:B4", Model::Linear).unwrap().len(), 2);
     assert_eq!(s.objects().len(), before + 2);
+    // Punktene får et navn som sier hva de er, og en ny kopi får neste nummer.
+    s.stats_to_graphics("A1:B4", Model::Linear).unwrap();
+    let names: Vec<String> = s.objects().into_iter().filter_map(|o| o.name).collect();
+    assert!(names.iter().any(|n| n == "data1") && names.iter().any(|n| n == "data2"), "{names:?}");
+    assert!(s.undo());
     assert!(s.undo());
     assert_eq!(s.objects().len(), before, "ett angresteg");
 }

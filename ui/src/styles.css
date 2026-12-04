@@ -422,6 +422,11 @@ button.primary {
   background: var(--panel);
 }
 
+/* Raden fyller hele rullefeltet; rammen tegnes innenfor så den ikke klippes. */
+.row:focus-visible {
+  outline-offset: -3px;
+}
+
 .row.hidden .definition {
   opacity: 0.55;
 }
@@ -633,7 +638,7 @@ span.cas-number {
 
 .tool-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 6px;
   padding: 4px 10px;
 }
@@ -643,8 +648,14 @@ span.cas-number {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 8px 4px;
+  padding: 8px 2px;
   font-size: 12px;
+  /* Lange sammensatte navn deles med bindestrek, ikke tilfeldig midt i ordet. */
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  hyphenate-limit-chars: 10 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
   overflow-wrap: anywhere;
 }
 

@@ -244,6 +244,7 @@ struct Outcome {
     /// Det senere rader får når de viser til denne.
     result: Option<Expr>,
     lines: Vec<ResultLine>,
+    note: Option<Message>,
 }
 
 impl Outcome {
@@ -254,6 +255,7 @@ impl Outcome {
             error: Some(error.into()),
             result: None,
             lines: Vec::new(),
+            note: None,
         }
     }
 
@@ -298,6 +300,7 @@ fn run(
         status: CasStatus::Ok,
         error: None,
         result: Some(result),
+        note: None,
     };
     // Radene regnes i radianer; i gradmodus skrives svaret tilbake i grader.
     let readable = |e: &Expr| if c.degrees() { angles::degree_form(e) } else { e.clone() };
@@ -324,7 +327,11 @@ fn run(
             {
                 read = decimal;
             }
-            ok(&read, shown(&format::rounded_expr(&read)), result)
+            let asked = cas_engine::with_command(mode, &expr);
+            let note = crate::solve_note::empty_solution(&asked, &result, |complex| {
+                cas.evaluate(CasMode::Exact, &complex, definitions).ok()
+            });
+            Outcome { note, ..ok(&read, shown(&format::rounded_expr(&read)), result) }
         }
         Err(message) => Outcome::engine(message),
     }
@@ -378,6 +385,12 @@ fn compute(
                     }
                     None => outcome,
                 };
+                let outcome = match crate::solve_note::unsolved(saved.mode, &expr) {
+                    Some(hint) if outcome.error.is_none() => {
+                        Outcome { note: Some(hint), ..outcome }
+                    }
+                    _ => outcome,
+                };
                 (latex, outcome)
             }
             Err(e) => (String::new(), Outcome::failed(e.error)),
@@ -394,6 +407,7 @@ fn compute(
             error: outcome.error,
             shown: saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some()),
             defines: defined,
+            note: outcome.note.map(Into::into),
         });
     }
     (out, results)

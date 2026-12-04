@@ -9,6 +9,8 @@ export default function FileMenu() {
   const [menu, setMenu] = createSignal<{ x: number; y: number; recent: RecentFile[] }>();
 
   async function show(button: HTMLElement) {
+    // WebKit gir ikke knapper fokus ved klikk; det menyen åpner, skal gi fokus tilbake hit.
+    button.focus();
     const box = button.getBoundingClientRect();
     setMenu({ x: box.left, y: box.bottom + 4, recent: await recentFiles() });
   }
@@ -53,6 +55,8 @@ export default function FileMenu() {
       ],
     },
     {
+      // Samme overskrift og valg som nederst i verktøypanelet.
+      heading: t("tools.custom"),
       items: [
         command("toolCreate", "tools.menu.create"),
         command("toolManage", "tools.menu.manage"),

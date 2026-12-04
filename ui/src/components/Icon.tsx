@@ -13,6 +13,8 @@ const PATHS = {
   plus: ["M12 5v14M5 12h14"],
   minus: ["M5 12h14"],
   home: ["M4 12l8-7 8 7", "M7 10v9h10v-9"],
+  rotateLeft: ["M5 12a7 7 0 1 0 3-5.7", "M8 3v4H4"],
+  rotateRight: ["M19 12a7 7 0 1 1-3-5.7", "M16 3v4h4"],
   play: ["M8 5l11 7-11 7z"],
   pause: ["M9 5v14M15 5v14"],
   more: ["M6 12h.01M12 12h.01M18 12h.01"],

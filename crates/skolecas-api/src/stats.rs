@@ -18,6 +18,8 @@ use crate::format::decimal_text;
 use crate::sheet::{list_of_cells, numeric_rows, parse_range};
 use crate::{ErrorDto, Host, Session, ValueDto};
 
+/// Begynnelsen på navnet punktene fra en regresjon får; ordet er det samme på alle språkene.
+const DATA_NAME: &str = "data";
 /// Antall punkter modellkurven tegnes med.
 const SAMPLES: usize = 200;
 /// Færrest gjeldende siffer i koeffisientene i en regresjonsformel.
@@ -270,13 +272,18 @@ impl Session {
         })
     }
 
-    /// Legg modellen og punktene inn i konstruksjonen som ett angresteg. Gir id-ene til listen og
-    /// funksjonen.
+    /// Legg modellen og punktene inn i konstruksjonen som ett angresteg. Listen heter `data1`,
+    /// `data2` og så videre. Gir id-ene til listen og funksjonen.
     pub fn stats_to_graphics(&mut self, range: &str, model: Model) -> Result<Vec<u64>, ErrorDto> {
         let range = two_columns(range)?;
         let points = self.points_in(range);
         let curve = formula(&fit(&points, model)?, &points)?;
         let list = list_of_cells(self.construction().sheet(), range, true)?;
+        let name = (1..)
+            .map(|n| format!("{DATA_NAME}{n}"))
+            .find(|n| self.construction().find(n).is_none())
+            .expect("uendelig mange navn");
+        let list = Expr::Assign { name, params: None, value: Box::new(list) };
         self.construction_mut()
             .transaction(|c| {
                 let mut ids = c.input(list)?;

@@ -4,7 +4,7 @@ import { createSignal, For, Show } from "solid-js";
 import { api, type CalcAnswer } from "../api";
 import { announce, speak } from "../a11y";
 import { arrowNav } from "../focus";
-import { language, t, type Key } from "../i18n";
+import { errorText, language, t, type Key } from "../i18n";
 import { insert } from "../keyboard";
 import { inDegrees, setDegrees } from "../prefs";
 import { fail } from "../state";
@@ -75,7 +75,8 @@ export default function CalculatorPanel() {
         const said = lines(result.answer).map(
           async (line) => `${t(SIGNS[line.sign].lead)} ${await speak(line.value.text)}`,
         );
-        announce((await Promise.all(said)).join(", "));
+        const { note } = result.answer;
+        announce([(await Promise.all(said)).join(", "), ...(note ? [errorText(note)] : [])].join(". "));
       }
     } catch (reason) {
       fail(reason);
@@ -190,6 +191,9 @@ export default function CalculatorPanel() {
                   <ResultLines lines={lines(entry.answer)} />
                 </output>
               </div>
+              <Show when={entry.answer.note}>
+                {(note) => <p class="hint calc-note">{errorText(note())}</p>}
+              </Show>
             </li>
           )}
         </For>

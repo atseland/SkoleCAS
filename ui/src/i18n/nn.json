@@ -19,7 +19,7 @@
   "sidebar.label": "Panel",
   "panel.algebra": "Algebra",
   "panel.tools": "Verktøy",
-  "panel.table": "Tabell",
+  "panel.table": "Verditabell",
   "panel.sheet": "Rekneark",
   "panel.cas": "CAS",
   "panel.graphics": "Grafikk",
@@ -177,7 +177,7 @@
   "tool.slope": "Stigning",
   "tool.reflect": "Spegling",
   "tool.rotate": "Rotasjon",
-  "tool.translate": "Parallellforskyving",
+  "tool.translate": "Parallell\u00adforskyving",
   "tool.dilate": "Skalering",
   "tool.slider": "Glidar",
   "hint.move": "Dra punkt og figurar. Dra bakgrunnen for å flytte utsnittet.",
@@ -844,5 +844,14 @@
   "flow.casOnlyRow": "{name} finst berre i CAS. «Vis i grafikk» legg han òg i algebrafeltet.",
   "flow.casOnly": "Definert i CAS, men ikkje vist her:",
   "flow.casShow": "Vis {name} i grafikk",
-  "flow.stale": "Grafen viser dei siste gyldige verdiane."
+  "flow.stale": "Grafen viser dei siste gyldige verdiane.",
+  "cas.keys.solve": "«Løys» løyser ei likning",
+  "dataview.copied": "Punkta ({data}) og modellen {model} er kopierte til grafikken.",
+  "dataview.unequal": "Aksane har fått ulik målestokk, så alle punkta synest.",
+  "suggest.more": "Meir …",
+  "sheet.analysis": "Statistikk og regresjon",
+  "layout.casShared": "Dei same CAS-radene som i del-appen CAS.",
+  "layout.openCasApp": "Opne CAS-appen",
+  "layout.perspectivesTitle": "Vel sjølv kva for panel som visest side om side",
+  "layout.perspectivesHelp": "Del-appane øvst gir ferdige oppsett. Her vel du sjølv kva for panel som visest side om side, og kan lagre oppsettet med eit namn."
 }

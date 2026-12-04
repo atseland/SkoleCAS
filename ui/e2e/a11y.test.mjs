@@ -194,7 +194,7 @@ const SCENARIOS = {
     const address = t.page.getByRole("textbox", { name: "Celle eller område" });
     await address.fill("A2:B4");
     await address.press("Enter");
-    await t.page.getByRole("button", { name: "Statistikk", exact: true }).click();
+    await t.page.getByRole("button", { name: "Statistikk og regresjon", exact: true }).click();
     const stats = t.page.getByRole("dialog");
     // To tallkolonner åpner med regresjon.
     await stats.locator("[data-formula]").waitFor();
@@ -208,7 +208,7 @@ const SCENARIOS = {
   },
   Verditabell: async (name) => {
     await seed(["f(x) = x^2 - 3", "g(x) = 2x"]);
-    await panel("Tabell");
+    await panel("Verditabell");
     await t.page.locator("table.value-table").first().waitFor();
     await check(name);
   },

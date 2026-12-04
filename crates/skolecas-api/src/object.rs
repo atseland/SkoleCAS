@@ -1,7 +1,7 @@
 //! Objektene slik algebrafeltet viser dem.
 
 use skolecas_expr::msg;
-use skolecas_expr::{Expr, Number, to_latex, to_text};
+use skolecas_expr::{Expr, Message, Number, to_latex, to_text};
 use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as Kind, Point2};
 
 use crate::cas_engine::SymbolicCas;
@@ -284,6 +284,15 @@ fn result_lines(
     }
 }
 
+/// Forklaringen under en likning uten løsninger, skrevet i algebrafeltet.
+fn solve_note(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Option<Message> {
+    let answer = object.symbolic_result()?.ok()?;
+    let Definition::Expression(question) = &object.definition else { return None };
+    crate::solve_note::empty_solution(question, answer, |complex| {
+        cas.evaluate(crate::CasMode::Exact, &complex, &cas_engine::definitions(c)).ok()
+    })
+}
+
 pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> ObjectDto {
     // Alle objekter i konstruksjonen kan skrives; en tom definisjon vil vise at noe er galt.
     let expr = c.definition_expr(object.id).unwrap_or_else(|_| Expr::symbol(object.name.clone()));
@@ -359,6 +368,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
         searched: c.search_limit(object.id),
         incomplete: object.search_incomplete(),
         no_values: crate::flow::no_values(c, object),
+        note: solve_note(c, object, cas).map(Into::into),
     }
 }
 

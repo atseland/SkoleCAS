@@ -35,3 +35,11 @@ export function cameraFor(bounds: Bounds, size: Size): Camera {
     scale: size.width / (bounds.xmax - bounds.xmin),
   };
 }
+
+type Waiting = (size: Size) => void;
+/** Visningene noen venter på størrelsen til, for å legge utsnittet etter den. */
+export const [fitRequests, setFitRequests] = createSignal<Partial<Record<ViewId, Waiting>>>({});
+
+/** Størrelsen `view` har når den er tegnet, også om panelet nettopp er hentet fram. */
+export const requestFit = (view: ViewId) =>
+  new Promise<Size>((done) => setFitRequests((all) => ({ ...all, [view]: done })));

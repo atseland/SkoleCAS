@@ -1,6 +1,7 @@
 // Statistikk og regresjon for tallene i et område. Alle tall regnes ut i Rust; her tegnes
 // histogrammet, boksplottet og spredningsplottet.
 import { createEffect, createResource, createSignal, For, Show } from "solid-js";
+import { showCopied } from "../dataView";
 import { errorText, t, type Key } from "../i18n";
 import {
   bounds,
@@ -167,6 +168,8 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
           };
         })
       : [];
+  /** Regresjon trenger x i én kolonne og y i den neste. */
+  const paired = whole.right - whole.left === 1;
   // Fra en regresjon er det y-verdiene man vanligvis vil se på for seg.
   const [part, setPart] = createSignal(
     props.request.part ??
@@ -189,9 +192,13 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
   };
 
   async function toGraphics() {
+    const points = result(two.latest)?.points;
+    if (!points) return;
     const reply = await change(sheetApi.toGraphics(range, model()));
-    if (reply?.status === "ok") props.onClose();
-    else if (reply) setProblem(errorText(reply.error));
+    if (reply?.status === "ok") {
+      props.onClose();
+      void showCopied(reply.result, points);
+    } else if (reply) setProblem(errorText(reply.error));
   }
 
   return (
@@ -201,10 +208,21 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
           <button type="button" aria-pressed={mode() === "one"} onClick={() => setMode("one")}>
             {t("sheet.stats.one")}
           </button>
-          <button type="button" aria-pressed={mode() === "two"} onClick={() => setMode("two")}>
+          <button
+            type="button"
+            aria-pressed={mode() === "two"}
+            disabled={!paired}
+            aria-describedby={paired ? undefined : "stats-needs-two"}
+            onClick={() => setMode("two")}
+          >
             {t("sheet.stats.two")}
           </button>
         </div>
+        <Show when={!paired}>
+          <p class="hint" id="stats-needs-two">
+            {t("flow.regressionNeedsTwo")}
+          </p>
+        </Show>
         <Show when={mode() === "one" && columns.length > 0}>
           <label class="stats-model">
             {t("sheet.stats.data")}

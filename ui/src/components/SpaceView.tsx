@@ -321,7 +321,7 @@ export default function SpaceView() {
             title={t("space.rotateLeft")}
             onClick={() => turn(-3 * TURN_STEP, 0)}
           >
-            ⟲
+            <Icon name="rotateLeft" />
           </button>
           <button
             type="button"
@@ -330,7 +330,7 @@ export default function SpaceView() {
             title={t("space.rotateRight")}
             onClick={() => turn(3 * TURN_STEP, 0)}
           >
-            ⟳
+            <Icon name="rotateRight" />
           </button>
           <button
             type="button"

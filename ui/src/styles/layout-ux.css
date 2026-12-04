@@ -248,8 +248,8 @@
   --behind: var(--surface);
   --edge: color-mix(in srgb, var(--ink) 28%, transparent);
   background:
-    linear-gradient(to right, var(--behind) 50%, transparent) left / 32px 100% no-repeat local,
-    linear-gradient(to left, var(--behind) 50%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to right, var(--behind) 50%, transparent) left / 32px calc(100% + 2px) no-repeat local,
+    linear-gradient(to left, var(--behind) 50%, transparent) right / 32px calc(100% + 2px) no-repeat local,
     linear-gradient(to right, var(--edge), transparent) left / 12px 100% no-repeat scroll,
     linear-gradient(to left, var(--edge), transparent) right / 12px 100% no-repeat scroll;
 }
@@ -263,17 +263,56 @@
   --behind: var(--accent-soft);
 }
 
+/* «…» over kanten når raden fortsetter utenfor (se Clip). */
+.clip {
+  --behind: var(--surface);
+  position: relative;
+}
+
+.clip .math {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.row.selected .clip,
+.cas-row.selected .clip {
+  --behind: var(--panel);
+}
+
+.row.marked .clip {
+  --behind: var(--accent-soft);
+}
+
+.clip-mark {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: none;
+  align-items: center;
+  padding: 0 3px 0 22px;
+  background: linear-gradient(to right, transparent, var(--behind) 60%);
+  color: var(--ink);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.clip[data-more="true"] > .clip-mark {
+  display: flex;
+}
+
 .row {
   flex-wrap: wrap;
 }
 
 .row > .suggestions {
   flex: 1 0 100%;
+  flex-wrap: nowrap;
+  min-width: 0;
   gap: 4px;
   padding: 0;
 }
 
 .row > .suggestions .chip {
+  flex: 0 0 auto;
   padding: 2px 8px;
 }
 
@@ -287,4 +326,11 @@
 
 .empty-state .hint {
   padding-inline: 0;
+}
+
+.perspectives-help {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
 }

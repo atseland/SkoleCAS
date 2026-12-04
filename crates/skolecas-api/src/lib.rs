@@ -63,6 +63,7 @@ pub mod rpc;
 mod session;
 mod sheet;
 mod snapshot;
+mod solve_note;
 mod space;
 mod stats;
 mod table;

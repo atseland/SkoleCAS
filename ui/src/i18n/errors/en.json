@@ -672,5 +672,11 @@
   "error.help.unknownExample": "unknown example for “{name}”",
   "error.help.exampleUnusable": "the example does not work here",
   "error.app.badZoom": "invalid zoom factor",
-  "error.app.engineStopped": "the engine has stopped"
+  "error.app.engineStopped": "the engine has stopped",
+  "error.solve.noReal": "No real solutions.",
+  "error.solve.noRealComplex": "No real solutions. Complex solutions (CSolve): {solutions}",
+  "error.solve.noRealUseComplex": "No real solutions. The equation has complex solutions; use CSolve to see them.",
+  "error.solve.none": "No solutions.",
+  "error.solve.noneFound": "The search found no solutions.",
+  "error.solve.hint": "The equation is not solved. Press “Solve” to find the solutions."
 }

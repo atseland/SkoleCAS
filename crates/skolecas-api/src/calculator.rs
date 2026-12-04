@@ -40,13 +40,21 @@ fn written(input: &Expr, read: &Expr, decimal: &Decimal) -> CalcDto {
     let lines = result::exact(result::sign_of(read), exact.clone(), read, || Some(decimal.clone()));
     let statement = result::is_statement(read);
     let decimal_result = vec![result::decimal(Some(&exact), decimal.clone(), statement)];
-    let translations = Vec::new();
-    CalcDto { input_latex, exact, decimal, result: lines, decimal_result, translations }
+    let (note, translations) = (None, Vec::new());
+    CalcDto { input_latex, exact, decimal, result: lines, decimal_result, note, translations }
 }
 
-/// Svaret på språket `chosen`, med oversettelsene der ordlyden er en annen.
-fn answered(chosen: Language, input: &Expr, read: &Expr, decimal: &Decimal) -> CalcResult {
+/// Svaret på språket `chosen`, med oversettelsene der ordlyden er en annen. `note` er en kode
+/// med verdier, og oversettes av grensesnittet.
+fn answered(
+    chosen: Language,
+    input: &Expr,
+    read: &Expr,
+    decimal: &Decimal,
+    note: Option<Message>,
+) -> CalcResult {
     let mut answer = written(input, read, decimal);
+    answer.note = note.map(Into::into);
     for language in Language::ALL.into_iter().filter(|l| *l != chosen) {
         let _words = language_scope(language.code());
         let other = written(input, read, decimal);
@@ -151,6 +159,9 @@ impl Session {
                 }
             },
         };
-        answered(self.language, &input, &read, &decimal)
+        let note = crate::solve_note::empty_solution(&asked, &exact, |complex| {
+            cas.evaluate(CasMode::Exact, &complex, &definitions).ok()
+        });
+        answered(self.language, &input, &read, &decimal, note)
     }
 }

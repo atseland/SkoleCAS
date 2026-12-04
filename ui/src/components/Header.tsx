@@ -53,6 +53,7 @@ export default function Header() {
           type="button"
           class="with-icon"
           aria-pressed={perspective()}
+          title={t("layout.perspectivesTitle")}
           onClick={() => setPerspective(!perspective())}
         >
           <Icon name="layout" />
@@ -93,6 +94,7 @@ export default function Header() {
       <Show when={perspective()}>
         <fieldset class="perspectives">
           <legend class="visually-hidden">{t("header.panels")}</legend>
+          <p class="perspectives-help">{t("layout.perspectivesHelp")}</p>
           <For each={PANELS}>
             {(panel) => (
               <label>
