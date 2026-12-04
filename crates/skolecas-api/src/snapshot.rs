@@ -1,6 +1,7 @@
 //! Alt grensesnittet viser av innholdet etter en endring, i ett svar. Lister som sjelden endres,
 //! sendes bare når de er andre enn dem spørreren oppgir at den har.
 
+use crate::wire::{arguments, reply};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use serde::{Deserialize, Serialize};
@@ -8,7 +9,7 @@ use serde_json::Value;
 use skolecas_expr::Message;
 
 use crate::errors::Reason;
-use crate::sheet::{arguments, encode};
+
 use crate::{CasRowDto, DocumentState, ErrorDto, Host, ObjectDto, ToolShelves};
 
 /// Merkene på listene spørreren har fra før; tom tekst betyr ingen.
@@ -64,5 +65,5 @@ struct Arguments {
 
 pub(crate) fn rpc(host: &mut Host, args: Value) -> Result<Value, Message> {
     let a: Arguments = arguments(args)?;
-    encode(host.snapshot(&a.known)?)
+    reply(host.snapshot(&a.known)?)
 }

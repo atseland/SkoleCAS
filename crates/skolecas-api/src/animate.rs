@@ -7,12 +7,12 @@
 //! tegnes i en kopi; dokumentet endres ikke.
 
 use crate::errors::Reason;
+use crate::wire::{arguments, reply};
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::Archive;
@@ -300,14 +300,6 @@ struct Look {
 #[derive(Deserialize)]
 struct Start {
     request: AnimationRequest,
-}
-
-fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
-    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
-}
-
-fn reply(value: impl Serialize) -> Result<Value, Message> {
-    serde_json::to_value(value).map_err(Reason::reason)
 }
 
 pub(crate) fn handles(command: &str) -> bool {

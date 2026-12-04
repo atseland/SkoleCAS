@@ -82,7 +82,10 @@ sier):
 - En modul med egne kommandoer har `handles` (hvilke) og `rpc` (utfør), og dispatcheren bare spør.
   Der to deler et prefiks (utklipp og `sheet_`, flyt og `stats_`), står den med de navngitte
   kommandoene først.
-- Kommandoer som kan vise en filvelger, står i `rpc::FILE_COMMANDS` og kjøres med `rpc::call_file`.
+- Argumentene leses og svaret pakkes med `wire::{arguments, reply}`; ingen modul har egne.
+- Kommandoer som kan vise en filvelger, står én gang i tabellen i `files.rs`, med hva de gjør med
+  filen og hvem som utfører dem. `rpc::FILE_COMMANDS` leses derfra, og de kjøres med
+  `rpc::call_file`.
 
 ## Feil og meldinger
 
@@ -169,8 +172,8 @@ Reglene håndheves i Rust; `docs/eksamensmodus.md` sier hva modusen gjør og ikk
 - **Hva eksamen tillater** står samlet i `skolecas-api/src/exam_policy.rs`; tilstanden og loggen i
   `exam.rs`. Vinduet styres av `src-tauri/src/exam.rs`, med beslutningene i `src-tauri/src/policy.rs`.
 - **Ingen kommando som leser en fil, kjører under en eksamen**, og en eksamen kan ikke starte mens en
-  filkommando pågår. En ny filkommando føres i `rpc::FILE_COMMANDS` og som lesende eller skrivende
-  i `exam_policy::access`; en ukjent regnes som lesende.
+  filkommando pågår. En ny filkommando føres i tabellen i `files.rs` som lesende eller skrivende;
+  en ukjent regnes som lesende.
 - **Fritekst fra før eksamen holdes utenfor** (lagrede perspektiver, aksetitler i appvalgene,
   verktøybiblioteket). Ny tekst som lagres utenfor dokumentet, må vurderes på samme måte
   (`Host::exam_hides_stored_text`).

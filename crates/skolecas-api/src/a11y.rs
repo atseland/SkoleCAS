@@ -6,6 +6,7 @@ mod dynamics;
 mod lists;
 mod speech;
 
+use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_expr::Expr;
@@ -20,7 +21,7 @@ use skolecas_num::{Kind as Extremum, extrema_checked, roots_checked};
 use skolecas_expr::format::{Precision, number_text};
 
 use crate::format::decimal_text;
-use crate::sheet::{arguments, encode};
+
 use crate::{ObjectKind, Session, SliderDto, ToolResult, Viewport, grid, object};
 use skolecas_doc::Language;
 use speech::{Spoken, speak, speak_answer};
@@ -597,19 +598,19 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
     match command {
         "a11y_speech" => {
             let a: Speech = arguments(args)?;
-            encode(session.a11y_speech(&a.texts, a.language))
+            reply(session.a11y_speech(&a.texts, a.language))
         }
         "a11y_describe" => {
             let a: Describe = arguments(args)?;
-            encode(session.a11y_describe(&a.ids, a.language))
+            reply(session.a11y_describe(&a.ids, a.language))
         }
         "a11y_view" => {
             let a: Look = arguments(args)?;
-            encode(session.a11y_view(&a.view, &a.viewport, a.language))
+            reply(session.a11y_view(&a.view, &a.viewport, a.language))
         }
         "a11y_tool_pick" => {
             let a: Pick = arguments(args)?;
-            encode(session.a11y_tool_pick(&a.tool, a.id, &a.viewport))
+            reply(session.a11y_tool_pick(&a.tool, a.id, &a.viewport))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

@@ -2,17 +2,16 @@
 //! samme tolkning, så begge kjører nøyaktig samme kode.
 
 use crate::ErrorDto;
-use crate::errors::Reason;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::exam_policy::{FileCommand, Watched};
+use crate::wire::{arguments, reply};
 use crate::{CasMode, Host, ObjectPatch, ToolClick, Viewport};
 
 /// Filvelgeren brukeren får se. Uten et valg skrives det aldri noe.
@@ -33,33 +32,10 @@ pub trait FileChooser {
     }
 }
 
-/// Kommandoene som kan vise en filvelger og derfor må kjøres med [`call_file`].
-pub const FILE_COMMANDS: [&str; 13] = [
-    "anim_save",
-    "customtool_export",
-    "customtool_import",
-    "save",
-    "open",
-    "export_svg",
-    "export_png",
-    "export_markdown",
-    "export_csv",
-    "exam_save_log",
-    "export_protocol",
-    "sheet_import_csv",
-    "sheet_export_csv",
-];
+pub use crate::files::FILE_COMMANDS;
 
 // Vern mot panic, se `guard.rs`.
 pub use crate::guard::{ENGINE_PANIC, call_guarded, engine_panic, guarded, lock, try_lock};
-
-fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
-    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
-}
-
-fn reply(value: impl Serialize) -> Result<Value, Message> {
-    serde_json::to_value(value).map_err(Reason::reason)
-}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -283,20 +259,6 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
     }
 }
 
-#[derive(Deserialize, Default)]
-#[serde(default, rename_all = "camelCase")]
-struct Save {
-    /// «Lagre som»: spør om filen selv om dokumentet har en.
-    save_as: bool,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Open {
-    /// En fil fra listen over nylig brukte; uten den vises filvelgeren.
-    path: Option<String>,
-}
-
 /// Forbered lukking etter at brukeren har tatt stilling til ulagrede endringer: med `save` lagres
 /// dokumentet først, ellers forkastes sikkerhetskopien. `false` betyr at lagringen ble avbrutt og
 /// at vinduet skal bli stående. Under eksamen avvises lukkingen.
@@ -329,64 +291,9 @@ pub fn call_file(
     let result = crate::guard::catching(host, || {
         // Eksamensreglene for filkommandoer håndheves her, for alle sammen.
         let _running = FileCommand::begin(host, command)?;
-        dispatch_file(host, command, args, &Watched { host, chooser })
+        crate::files::run(host, command, args, &Watched { host, chooser })
     });
     Ok(result?)
-}
-
-fn dispatch_file(
-    host: &Mutex<Host>,
-    command: &str,
-    args: Value,
-    chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
-    if let Some(result) = crate::export::call_file(host, command, args.clone(), chooser) {
-        return result;
-    }
-    if command == "anim_save" {
-        return crate::animate::save(host, chooser);
-    }
-    if crate::custom_tools::handles_file(command) {
-        return crate::custom_tools::call_file(host, command, args, chooser);
-    }
-    let done = |done: bool| Ok(json!({ "done": done }));
-    match command {
-        "save" => {
-            let a: Save = arguments(args)?;
-            let (known, suggested, document) = {
-                let host = lock(host);
-                let known = host.session.path().map(PathBuf::from);
-                (known, host.suggested_file_name(), host.document())
-            };
-            let path = match known.filter(|_| !a.save_as) {
-                Some(path) => path,
-                None => match chooser.save_path(&suggested) {
-                    Some(path) => path,
-                    None => return done(false),
-                },
-            };
-            let mut host = lock(host);
-            host.same_document(document)?;
-            host.save_to(path)?;
-            done(true)
-        }
-        "open" => {
-            let a: Open = arguments(args)?;
-            let path = match a.path {
-                Some(path) => {
-                    lock(host).recent_path(&path).ok_or_else(|| msg!("file.notRecent"))?
-                }
-                None => match chooser.open_path() {
-                    Some(path) => path,
-                    None => return done(false),
-                },
-            };
-            lock(host).open(path)?;
-            done(true)
-        }
-        c if crate::sheet::handles(c) => crate::sheet::call_file(host, c, args, chooser),
-        other => Err(msg!("rpc.unknownFileCommand", name = other)),
-    }
 }
 
 #[cfg(test)]

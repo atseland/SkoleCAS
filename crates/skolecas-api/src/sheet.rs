@@ -1,6 +1,8 @@
 //! Regnearket: kommandoene panelet bruker, lagring i dokumentet og CSV-filer.
 
 use crate::errors::Reason;
+use crate::files::done;
+use crate::wire::{arguments, reply};
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::collections::BTreeMap;
@@ -8,7 +10,6 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::Document;
@@ -71,7 +72,7 @@ fn failed(e: &GeoError) -> ErrorDto {
     }
 }
 
-fn reply(result: Result<(), ErrorDto>) -> SheetReply {
+fn outcome(result: Result<(), ErrorDto>) -> SheetReply {
     SheetReply { error: result.err() }
 }
 
@@ -463,14 +464,6 @@ pub(crate) fn read(document: &Document, c: &mut Construction) -> Result<(), Mess
 
 // Kommandoer.
 
-pub(crate) fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
-    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
-}
-
-pub(crate) fn encode(value: impl Serialize) -> Result<Value, Message> {
-    serde_json::to_value(value).map_err(Reason::reason)
-}
-
 #[derive(Deserialize)]
 struct Window {
     row: u16,
@@ -550,46 +543,46 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
     match command {
         "sheet_view" => {
             let a: Window = arguments(args)?;
-            encode(s.sheet_view(a.row, a.rows, a.col, a.cols))
+            reply(s.sheet_view(a.row, a.rows, a.col, a.cols))
         }
-        "sheet_cell" => encode(s.sheet_cell(&arguments::<Cell>(args)?.cell)?),
+        "sheet_cell" => reply(s.sheet_cell(&arguments::<Cell>(args)?.cell)?),
         "sheet_set" => {
             let a: Set = arguments(args)?;
-            encode(reply(s.sheet_set(&a.cell, &a.text)))
+            reply(outcome(s.sheet_set(&a.cell, &a.text)))
         }
-        "sheet_clear" => encode(reply(s.sheet_clear(&arguments::<Range>(args)?.range))),
-        "sheet_use_points" => encode(reply(s.sheet_use_points(&arguments::<Range>(args)?.range))),
+        "sheet_clear" => reply(outcome(s.sheet_clear(&arguments::<Range>(args)?.range))),
+        "sheet_use_points" => reply(outcome(s.sheet_use_points(&arguments::<Range>(args)?.range))),
         "sheet_copy" => {
             let a: Copy = arguments(args)?;
-            encode(s.sheet_copy(&a.range, a.inputs)?)
+            reply(s.sheet_copy(&a.range, a.inputs)?)
         }
         "sheet_paste" => {
             let a: Set = arguments(args)?;
-            encode(reply(s.sheet_paste(&a.cell, &a.text)))
+            reply(outcome(s.sheet_paste(&a.cell, &a.text)))
         }
         "sheet_copy_paste" => {
             let a: CopyPaste = arguments(args)?;
-            encode(reply(s.sheet_copy_paste(&a.source, &a.destination)))
+            reply(outcome(s.sheet_copy_paste(&a.source, &a.destination)))
         }
         "sheet_fill" => {
             let a: Fill = arguments(args)?;
-            encode(reply(s.sheet_fill(&a.source, a.down, a.count)))
+            reply(outcome(s.sheet_fill(&a.source, a.down, a.count)))
         }
         "sheet_structure" => {
             let a: Structure = arguments(args)?;
-            encode(reply(s.sheet_structure(a.rows, a.delete, a.at, a.count)))
+            reply(outcome(s.sheet_structure(a.rows, a.delete, a.at, a.count)))
         }
         "sheet_column_width" => {
             let a: Width = arguments(args)?;
-            encode(reply(s.sheet_column_width(a.col, a.width)))
+            reply(outcome(s.sheet_column_width(a.col, a.width)))
         }
         "sheet_bold" => {
             let a: Bold = arguments(args)?;
-            encode(reply(s.sheet_bold(&a.range, a.bold)))
+            reply(outcome(s.sheet_bold(&a.range, a.bold)))
         }
         "sheet_make_list" => {
             let a: List = arguments(args)?;
-            encode(s.sheet_make_list(&a.range, a.points))
+            reply(s.sheet_make_list(&a.range, a.points))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
@@ -610,41 +603,41 @@ fn read_csv(path: &Path) -> Result<String, Message> {
         .unwrap_or_else(|e| e.into_bytes().into_iter().map(char::from).collect()))
 }
 
-pub(crate) fn call_file(
+pub(crate) fn import_file(
     host: &Mutex<Host>,
-    command: &str,
+    _: &str,
     args: Value,
     chooser: &dyn FileChooser,
 ) -> Result<Value, Message> {
-    let done = |done: bool| Ok(json!({ "done": done }));
-    match command {
-        "sheet_import_csv" => {
-            let a: Cell = arguments(args)?;
-            let document = lock(host).document();
-            let Some(path) = chooser.open_csv_path() else { return done(false) };
-            let text = read_csv(&path)?;
-            let notice = lock(host).import_csv(&a.cell, &text, document)?;
-            Ok(json!({ "done": true, "notice": notice }))
-        }
-        "sheet_export_csv" => {
-            let (suggested, document) = {
-                let host = lock(host);
-                let name = host.session.document_state().name;
-                let name = name.unwrap_or_else(|| host.untitled.clone());
-                (format!("{name}.csv"), host.document())
-            };
-            let Some(path): Option<PathBuf> = chooser.save_csv_path(&suggested) else {
-                return done(false);
-            };
-            // Merket først i filen gjør at regneark leser den som UTF-8.
-            let text = {
-                let host = lock(host);
-                host.same_document(document)?;
-                format!("\u{feff}{}", host.session.sheet_csv())
-            };
-            crate::appdata::write(&path, text.as_bytes())?;
-            done(true)
-        }
-        other => Err(msg!("rpc.unknownFileCommand", name = other)),
-    }
+    let a: Cell = arguments(args)?;
+    let document = lock(host).document();
+    let Some(path) = chooser.open_csv_path() else { return done(false) };
+    let text = read_csv(&path)?;
+    let notice = lock(host).import_csv(&a.cell, &text, document)?;
+    Ok(json!({ "done": true, "notice": notice }))
+}
+
+pub(crate) fn export_file(
+    host: &Mutex<Host>,
+    _: &str,
+    _: Value,
+    chooser: &dyn FileChooser,
+) -> Result<Value, Message> {
+    let (suggested, document) = {
+        let host = lock(host);
+        let name = host.session.document_state().name;
+        let name = name.unwrap_or_else(|| host.untitled.clone());
+        (format!("{name}.csv"), host.document())
+    };
+    let Some(path): Option<PathBuf> = chooser.save_csv_path(&suggested) else {
+        return done(false);
+    };
+    // Merket først i filen gjør at regneark leser den som UTF-8.
+    let text = {
+        let host = lock(host);
+        host.same_document(document)?;
+        format!("\u{feff}{}", host.session.sheet_csv())
+    };
+    crate::appdata::write(&path, text.as_bytes())?;
+    done(true)
 }

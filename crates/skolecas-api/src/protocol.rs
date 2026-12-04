@@ -3,7 +3,7 @@
 //!
 //! Stoppunktene er egenskaper ved objektene. Hvilket steg som vises, hører til visningen.
 
-use crate::errors::Reason;
+use crate::wire::{arguments, reply};
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::collections::BTreeSet;
@@ -306,13 +306,11 @@ pub(crate) fn handles(command: &str) -> bool {
 }
 
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
-    let reply = |v: Result<Value, serde_json::Error>| v.map_err(Reason::reason);
     match command {
-        "protocol" => reply(serde_json::to_value(session.protocol())),
+        "protocol" => reply(session.protocol()),
         "protocol_step" => {
-            let a: Show = serde_json::from_value(args)
-                .map_err(|e| msg!("rpc.arguments", reason = e.to_string()))?;
-            reply(serde_json::to_value(session.set_protocol_step(a.step)))
+            let a: Show = arguments(args)?;
+            reply(session.set_protocol_step(a.step))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

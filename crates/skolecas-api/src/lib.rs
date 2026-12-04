@@ -40,6 +40,7 @@ mod errors;
 mod exam;
 mod exam_policy;
 mod export;
+mod files;
 mod format;
 mod grid;
 mod guard;
@@ -65,6 +66,7 @@ mod space;
 mod stats;
 mod table;
 mod vector_form;
+mod wire;
 
 pub use a11y::{A11yObject, A11yView};
 pub use appdata::AppNotice;

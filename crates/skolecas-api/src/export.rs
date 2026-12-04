@@ -7,12 +7,13 @@ use skolecas_expr::msg;
 use std::sync::Mutex;
 
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
+use serde_json::Value;
 use skolecas_doc::{export_cas_rows_markdown, export_objects_csv};
 
 use crate::deep;
+use crate::files::done;
 use crate::rpc::{FileChooser, lock};
+use crate::wire::arguments;
 use crate::{Host, Session, Viewport, svg};
 
 /// Største bilde som lages, i piksler per side.
@@ -78,30 +79,23 @@ fn image_bytes(data: &str) -> Result<Vec<u8>, Message> {
     base64::decode(data).ok_or_else(|| msg!("export.badBase64"))
 }
 
-fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
-    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
-}
-
-/// Filkommandoene for eksport. `None` for andre kommandoer.
+/// Eksporten til `command`. Innholdet lages før filvelgeren vises.
 pub(crate) fn call_file(
     host: &Mutex<Host>,
     command: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Option<Result<Value, Message>> {
+) -> Result<Value, Message> {
     let extension = match command {
         "export_svg" => "svg",
         "export_png" => "png",
         "export_markdown" => "md",
         "export_csv" => "csv",
         "exam_save_log" => "txt",
-        "export_protocol" => match arguments::<Written>(args.clone()) {
-            Ok(a) => a.format.extension(),
-            Err(e) => return Some(Err(e)),
-        },
-        _ => return None,
+        "export_protocol" => arguments::<Written>(args.clone())?.format.extension(),
+        other => return Err(msg!("rpc.unknownFileCommand", name = other)),
     };
-    Some(save(host, command, args, extension, chooser))
+    save(host, command, args, extension, chooser)
 }
 
 fn save(
@@ -138,13 +132,13 @@ fn save(
         Ok::<_, Message>((content, name))
     })??;
     let Some(path) = chooser.save_path(&format!("{name}.{extension}")) else {
-        return Ok(json!({ "done": false }));
+        return done(false);
     };
     crate::appdata::write(&path, &content)?;
     if command == "exam_save_log" {
         lock(host).exam_log_seen();
     }
-    Ok(json!({ "done": true }))
+    done(true)
 }
 
 #[cfg(test)]

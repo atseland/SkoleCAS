@@ -4,7 +4,7 @@
 //! først), så svarene holder seg små også for tette flater.
 
 use crate::base64;
-use crate::errors::Reason;
+use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 use skolecas_expr::Message;
@@ -228,10 +228,6 @@ impl Session {
 
 // Kommandoer.
 
-fn arguments<T: serde::de::DeserializeOwned>(args: Json) -> Result<T, Message> {
-    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
-}
-
 /// Er kommandoen en av modulens?
 pub(crate) fn handles(command: &str) -> bool {
     command == "scene3" || command.starts_with("space_")
@@ -265,9 +261,9 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Js
         }),
         "space_move_point" => arguments::<MoveArgs>(args)
             .map(|a| json!(session.move_point3(a.id, a.pos, a.units_per_px, a.gesture))),
-        "space_tool_click" => arguments::<ClickArgs>(args).and_then(|a| {
-            serde_json::to_value(session.space_tool_click(&a.click)).map_err(Reason::reason)
-        }),
+        "space_tool_click" => {
+            arguments::<ClickArgs>(args).and_then(|a| reply(session.space_tool_click(&a.click)))
+        }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

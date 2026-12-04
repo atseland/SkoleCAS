@@ -4,6 +4,7 @@
 //! Den eksakte visningen brukes når alle tallene i formen er brøker med liten nevner, også for
 //! dreide kjeglesnitt der aksene har rasjonal stigning.
 
+use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_expr::Message;
@@ -13,7 +14,7 @@ use skolecas_geo::{
 };
 
 use crate::format::decimal_text;
-use crate::sheet::{arguments, encode};
+
 use crate::{Session, ValueDto};
 
 /// Største nevner i den eksakte visningen.
@@ -420,7 +421,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
     match command {
         "conic_form" => {
             let a: Form = arguments(args)?;
-            encode(session.conic_form(a.id, a.general))
+            reply(session.conic_form(a.id, a.general))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

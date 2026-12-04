@@ -89,8 +89,8 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
 - Reglene håndheves i Rust: hva eksamen tillater står i `crates/skolecas-api/src/exam_policy.rs`,
   tilstanden og loggen i `exam.rs`. Vinduet styres fra `src-tauri/src/exam.rs`, med beslutningene i
   `src-tauri/src/policy.rs`.
-- En ny filkommando må føres inn som lesende eller skrivende i `exam_policy::access`; en test går
-  gjennom alle, og en ukjent kommando avvises under eksamen.
+- En ny filkommando føres inn i tabellen i `crates/skolecas-api/src/files.rs` som lesende eller
+  skrivende; en test går gjennom alle, og en ukjent kommando avvises under eksamen.
 - Tilstanden ligger i `exam.json` i appens datamappe så lenge eksamen pågår. Ferdige logger ligger
   som `exam-log-<sluttid>.json` (`.ny.json` til de er lagret eller lukket) og slettes ikke av appen.
 - Kan `exam.json` ikke leses, fortsetter eksamensmodus med en ny logg, den gamle fila tas vare på

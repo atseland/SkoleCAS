@@ -10,6 +10,7 @@ mod tests;
 
 use crate::ErrorDto;
 use crate::errors::Reason;
+use crate::wire::{arguments, reply};
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::collections::BTreeMap;
@@ -962,27 +963,23 @@ pub(crate) fn handles(command: &str) -> bool {
 
 /// Panelets kommandoer, se [`crate::rpc`].
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
-    fn arguments<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, Message> {
-        serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
-    }
-    let reply = |value: serde_json::Result<Value>| value.map_err(Reason::reason);
     match command {
-        "probability_settings" => reply(serde_json::to_value(session.probability_settings())),
+        "probability_settings" => reply(session.probability_settings()),
         "probability_save" => {
             let a: Save = arguments(args)?;
-            reply(serde_json::to_value(session.set_probability_settings(&a.settings)?))
+            reply(session.set_probability_settings(&a.settings)?)
         }
         "probability_compute" => {
             let a: Compute = arguments(args)?;
-            reply(serde_json::to_value(session.probability(&a.settings, a.target.as_deref())))
+            reply(session.probability(&a.settings, a.target.as_deref()))
         }
         "probability_nudge" => {
             let a: Nudge = arguments(args)?;
-            reply(serde_json::to_value(session.probability_nudge(&a.settings, a.bound, a.up)))
+            reply(session.probability_nudge(&a.settings, a.bound, a.up))
         }
         "probability_test" => {
             let a: Run = arguments(args)?;
-            reply(serde_json::to_value(session.hypothesis_test(&a.test)))
+            reply(session.hypothesis_test(&a.test))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

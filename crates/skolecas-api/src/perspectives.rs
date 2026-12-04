@@ -2,6 +2,7 @@
 //! dokumenter i appens datamappe.
 
 use crate::errors::Reason;
+use crate::wire::{arguments, reply};
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::path::Path;
@@ -189,10 +190,6 @@ struct Delete {
     scope: Scope,
 }
 
-fn arguments<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, Message> {
-    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
-}
-
 pub(crate) fn handles(command: &str) -> bool {
     command.starts_with(PREFIX)
 }
@@ -210,7 +207,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         }
         other => return Err(msg!("rpc.unknownCommand", name = other)),
     };
-    serde_json::to_value(found).map_err(Reason::reason)
+    reply(found)
 }
 
 #[cfg(test)]

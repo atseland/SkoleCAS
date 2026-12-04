@@ -4,14 +4,15 @@
 //!
 //! Regelen for filer er at **ingen kommando som leser en fil, kjører mens en eksamen pågår**. Den
 //! håndheves to steder: en slik kommando avvises før filvelgeren vises, og en eksamen kan ikke
-//! starte mens en filkommando pågår. En ny filkommando må føres inn i [`access`]; uten det
-//! regnes den som en som leser.
+//! starte mens en filkommando pågår. Tabellen over filkommandoer (`files.rs`) sier for hver om den
+//! leser eller skriver; en kommando som ikke står der, regnes som en som leser.
 
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+use crate::files;
 use crate::rpc::{FileChooser, lock};
 use crate::{AppSettings, DocSettings, Host};
 
@@ -29,17 +30,6 @@ pub(crate) enum Access {
     Writes,
 }
 
-/// Slaget til en filkommando, `None` for en som ikke er ført opp.
-pub(crate) fn access(command: &str) -> Option<Access> {
-    match command {
-        "open" | "sheet_import_csv" | "customtool_import" => Some(Access::Reads),
-        "save" | "anim_save" | "customtool_export" | "export_svg" | "export_png"
-        | "export_markdown" | "export_csv" | "exam_save_log" | "export_protocol"
-        | "sheet_export_csv" => Some(Access::Writes),
-        _ => None,
-    }
-}
-
 /// Så lenge denne lever, pågår en filkommando, og ingen eksamen kan starte.
 pub(crate) struct FileCommand<'a>(&'a Mutex<Host>);
 
@@ -47,7 +37,7 @@ impl<'a> FileCommand<'a> {
     /// Avviser en kommando eksamen ikke tillater, under samme lås som den teller den.
     pub(crate) fn begin(host: &'a Mutex<Host>, command: &str) -> Result<Self, Message> {
         let mut found = lock(host);
-        if found.exam_active() && access(command) != Some(Access::Writes) {
+        if found.exam_active() && files::access(command) != Some(Access::Writes) {
             return Err(NO_OPENING);
         }
         found.exam.files += 1;
@@ -172,13 +162,6 @@ mod tests {
     use crate::rpc::FILE_COMMANDS;
 
     #[test]
-    fn every_file_command_has_been_classified() {
-        for command in FILE_COMMANDS {
-            assert!(access(command).is_some(), "{command} mangler i exam_policy::access");
-        }
-    }
-
-    #[test]
     fn an_unknown_file_command_is_refused_during_an_exam() {
         let host = Mutex::new(Host::new(None));
         assert!(FileCommand::begin(&host, "ny_import").is_ok());
@@ -186,7 +169,7 @@ mod tests {
         assert!(FileCommand::begin(&host, "ny_import").is_err());
         for command in FILE_COMMANDS {
             let allowed = FileCommand::begin(&host, command).is_ok();
-            assert_eq!(allowed, access(command) == Some(Access::Writes), "{command}");
+            assert_eq!(allowed, files::access(command) == Some(Access::Writes), "{command}");
         }
     }
 }

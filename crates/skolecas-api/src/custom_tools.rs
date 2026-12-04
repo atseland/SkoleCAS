@@ -5,6 +5,8 @@
 //! verktøyfiler kan åpnes, siden begge kan bære med seg notater og ferdige konstruksjoner.
 
 use crate::errors::Reason;
+use crate::files::done;
+use crate::wire::{arguments, reply};
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::fs;
@@ -12,7 +14,6 @@ use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::{Document, MAX_TOOL_BYTES, TOOL_EXTENSION};
@@ -696,14 +697,6 @@ struct Import {
     scope: Scope,
 }
 
-fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
-    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
-}
-
-fn reply(value: impl Serialize) -> Result<Value, Message> {
-    serde_json::to_value(value).map_err(Reason::reason)
-}
-
 pub(crate) fn handles(command: &str) -> bool {
     command.starts_with(COMMANDS)
 }
@@ -749,33 +742,35 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
     reply(host.custom_tools())
 }
 
-pub(crate) fn handles_file(command: &str) -> bool {
-    matches!(command, "customtool_export" | "customtool_import")
-}
-
-pub(crate) fn call_file(
+pub(crate) fn export_file(
     host: &Mutex<Host>,
-    command: &str,
+    _: &str,
     args: Value,
     chooser: &dyn FileChooser,
 ) -> Result<Value, Message> {
-    if command == "customtool_export" {
-        let a: Export = arguments(args)?;
-        // Innholdet lages før filvelgeren vises, og låsen holdes ikke mens den er framme.
-        let bytes = lock(host).tool_file(a.scope, &a.names)?;
-        let stem = match a.names.as_slice() {
-            [one] => one.as_str(),
-            _ => "verktøy",
-        };
-        let Some(path) = chooser.save_tools_path(&format!("{stem}.{TOOL_EXTENSION}")) else {
-            return Ok(json!({ "done": false }));
-        };
-        crate::appdata::write(&path, &bytes)?;
-        return Ok(json!({ "done": true }));
-    }
+    let a: Export = arguments(args)?;
+    // Innholdet lages før filvelgeren vises, og låsen holdes ikke mens den er framme.
+    let bytes = lock(host).tool_file(a.scope, &a.names)?;
+    let stem = match a.names.as_slice() {
+        [one] => one.as_str(),
+        _ => "verktøy",
+    };
+    let Some(path) = chooser.save_tools_path(&format!("{stem}.{TOOL_EXTENSION}")) else {
+        return done(false);
+    };
+    crate::appdata::write(&path, &bytes)?;
+    done(true)
+}
+
+pub(crate) fn import_file(
+    host: &Mutex<Host>,
+    _: &str,
+    args: Value,
+    chooser: &dyn FileChooser,
+) -> Result<Value, Message> {
     let a: Import = arguments(args)?;
     let document = lock(host).document();
-    let Some(path) = chooser.open_tools_path() else { return Ok(json!({ "done": false })) };
+    let Some(path) = chooser.open_tools_path() else { return done(false) };
     let mut bytes = Vec::new();
     fs::File::open(path)
         .and_then(|f| f.take(MAX_TOOL_BYTES + 1).read_to_end(&mut bytes))
