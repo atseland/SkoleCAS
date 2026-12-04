@@ -179,6 +179,17 @@ describe("CAS og kalkulator i nettleseren", () => {
     await press("Enter");
     await t.page.getByRole("alert").waitFor();
     assert.equal(await answers().count(), 3);
+    // Et svar med vilkår hentes frem av `ans` slik det står, og en utregning med det avslås.
+    await input.fill("Løs(sqrt(x) = a)");
+    await press("Enter");
+    assert.equal(await answer(3), "{x = a^2 når a ≥ 0}");
+    await input.fill("ans");
+    await press("Enter");
+    assert.equal(await answer(4), "{x = a^2 når a ≥ 0}");
+    await input.fill("sqrt(ans)");
+    await press("Enter");
+    await t.page.getByRole("alert").getByText(/«ans» gjelder bare med et vilkår/).waitFor();
+
     // Bare vinkelenheten hører til dokumentet; utregningene lagres ikke.
     assert.equal((await t.rpc("view_state")).settings.angleUnit, "degrees");
     await t.page.getByRole("button", { name: "Radianer", exact: true }).click();
