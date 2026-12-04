@@ -1,34 +1,21 @@
-// 3D-visningen: kamera, pekere, tastatur og verktøy. Innholdet regnes ut av motoren og tegnes av
-// `space/renderer.ts`.
+// 3D-visningen: scenen, tegningen og verktøyene. Innholdet regnes ut av motoren og tegnes av
+// `space/renderer.ts`; pekerne, tastene, kamerabevegelsene og merkene over lerretet har hver sin
+// modul i `space/`.
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
-import { reducedMotion, type A11yObject } from "../a11y";
+import type { A11yObject } from "../a11y";
 import type { Vec2, Viewport } from "../api";
-import { flowApi } from "../flow";
 import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import { app, PRESETS, tool } from "../layout";
-import {
-  clampElevation,
-  clampHalf,
-  outward,
-  screenAxes,
-  standard,
-  viewBox,
-  type StandardView,
-} from "../space/camera";
+import { standard, viewBox, type StandardView } from "../space/camera";
+import { spaceKeys, TURN_STEP, ZOOM_STEP } from "../space/keys";
+import { autoSpin, turn, zoom } from "../space/motion";
 import { orbit, setOrbit, setSpaceSize } from "../space/orbit";
-import { SpaceRenderer, type Hit, type LabelItem, type PointItem } from "../space/renderer";
+import { spaceOverlay } from "../space/overlay";
+import { spacePointers } from "../space/pointer";
+import { SpaceRenderer, type Hit, type PointItem } from "../space/renderer";
 import { spaceApi, type Quality, type Scene, type Vec3 } from "../spaceApi";
-import {
-  change,
-  fail,
-  dragSender,
-  newGesture,
-  release,
-  objects,
-  pauseAll,
-  revision,
-} from "../state";
+import { change, fail, newGesture, objects, revision } from "../state";
 import "../styles/space.css";
 import { colors } from "../theme";
 import { apply, needsValue, picked } from "../tools";
@@ -41,32 +28,10 @@ import { cssColors } from "../canvas";
 import { listenZoom } from "../canvasGestures";
 import HistoryCorner from "./HistoryCorner";
 
-const ZOOM_STEP = 1.3;
-const TURN_STEP = Math.PI / 36;
-/** Radianer per piksel når bakgrunnen dras. */
-const TURN_PER_PX = 0.008;
-/** Beveger pekeren seg lenger enn dette, er det ikke lenger et klikk. */
-const CLICK_SLOP = 5;
 /** Hvor lenge det må være stille før scenen lages i full oppløsning. */
 const SETTLE_MS = 220;
-/** Radianer i sekundet når visningen roterer av seg selv. */
-const SPIN_SPEED = 0.5;
 /** Standardvisningen har egen Hjem-knapp i hjørnet, som i 2D. */
 const VIEWS: StandardView[] = ["top", "front", "side"];
-
-type Drag =
-  /** Bakgrunnen dras: roter eller panorer. `clicked` er sant til pekeren har flyttet seg. */
-  | { type: "orbit" | "pan"; start: Vec2; clicked: boolean; hit?: Hit }
-  | {
-      type: "point";
-      id: number;
-      gesture: number;
-      pos: Vec3;
-      /** Dras punktet loddrett akkurat nå? */
-      vertical: boolean;
-      offset: Vec3;
-      last: Vec2;
-    };
 
 export default function SpaceView() {
   let canvas!: HTMLCanvasElement;
@@ -85,8 +50,6 @@ export default function SpaceView() {
   let enterList: (() => void) | undefined;
   /** Øker når et verktøy har fått et klikk, så punktene det venter med vises. */
   const [clicks, setClicks] = createSignal(0);
-  const pointers = new Map<number, Vec2>();
-  let drag: Drag | undefined;
 
   // Henting av scenen.
 
@@ -128,6 +91,7 @@ export default function SpaceView() {
 
   // Slås opp hver gang, så et bytte av tema slår gjennom.
   const color = (name: string) => cssColors(container)(name);
+  const marks = spaceOverlay(() => overlay, color);
 
   let frame = 0;
   function redraw() {
@@ -135,42 +99,8 @@ export default function SpaceView() {
       frame = 0;
       if (!view) return;
       view.render(orbit());
-      placeOverlay();
+      marks.place(view);
     });
-  }
-
-  interface Mark {
-    element: HTMLElement;
-    pos: Vec3;
-  }
-  let marks: Mark[] = [];
-
-  /** Tekstene og punktmerkene ligger som vanlige elementer over lerretet. */
-  function buildOverlay(labels: LabelItem[], points: PointItem[]) {
-    const element = (className: string, pos: Vec3, text: string, tint: string) => {
-      const node = document.createElement("span");
-      node.className = className;
-      node.textContent = text;
-      node.style.color = color(tint);
-      return { element: node, pos };
-    };
-    marks = labels.map((l) => element("space-label", l.pos, l.text, l.style.color));
-    for (const p of points) {
-      const mark = element("space-point", p.pos, p.label ?? "", p.style.color);
-      if (p.object !== null) mark.element.dataset.object = String(p.object);
-      if (p.draggable) mark.element.dataset.draggable = "";
-      marks.push(mark);
-    }
-    overlay.replaceChildren(...marks.map((m) => m.element));
-  }
-
-  function placeOverlay() {
-    if (!view) return;
-    for (const { element, pos } of marks) {
-      const at = view.project(pos);
-      element.hidden = !at.visible;
-      element.style.transform = `translate(${at.x}px, ${at.y}px)`;
-    }
   }
 
   createEffect(() => {
@@ -180,7 +110,7 @@ export default function SpaceView() {
     const space = view;
     untrack(() => {
       space.setContent(current.scene, color);
-      buildOverlay(space.labels, space.points);
+      marks.build(space.labels, space.points);
       redraw();
     });
   });
@@ -204,92 +134,11 @@ export default function SpaceView() {
     redraw();
   });
 
-  createEffect(() => {
-    if (!spinning()) return;
-    let previous: number | undefined;
-    let tick = requestAnimationFrame(function step(now) {
-      // Med mindre bevegelse roteres visningen i rolige hopp, ett i sekundet.
-      if (reducedMotion() && previous !== undefined && now - previous < 1000) {
-        tick = requestAnimationFrame(step);
-        return;
-      }
-      const longest = reducedMotion() ? 1 : 0.1;
-      const elapsed = previous === undefined ? 0 : Math.min(longest, (now - previous) / 1000);
-      previous = now;
-      setOrbit((o) => ({ ...o, azimuth: o.azimuth + elapsed * SPIN_SPEED }));
-      tick = requestAnimationFrame(step);
-    });
-    onCleanup(() => cancelAnimationFrame(tick));
-  });
-
-  // Bevegelser.
-
-  const turn = (azimuth: number, elevation: number) =>
-    setOrbit((o) => ({
-      ...o,
-      azimuth: o.azimuth + azimuth,
-      elevation: clampElevation(o.elevation + elevation),
-    }));
-
-  const zoom = (factor: number) => setOrbit((o) => ({ ...o, half: clampHalf(o.half / factor) }));
-
-  /** Flytt boksen så innholdet følger `(dx, dy)` piksler på skjermen. */
-  function pan(dx: number, dy: number) {
-    if (!view) return;
-    const o = orbit();
-    const units = view.unitsPerPx(o.center);
-    const { right, up } = screenAxes(o);
-    const center = o.center.map((c, i) => c - right[i] * dx * units + up[i] * dy * units) as Vec3;
-    setOrbit({ ...o, center });
-  }
+  autoSpin(spinning);
 
   function show(next: StandardView) {
     setSpinning(false);
     setOrbit((o) => standard(next, o));
-  }
-
-  const move = dragSender((id: number, pos: Vec3, units: number, gesture: number) =>
-    spaceApi.movePoint(id, pos, units, gesture),
-  );
-
-  /** Planet punktet dras i: vannrett, eller loddrett mot kameraet når `vertical`. */
-  function dragPlane(vertical: boolean): Vec3 {
-    const [x, y] = outward(orbit());
-    if (!vertical) return [0, 0, 1];
-    return Math.hypot(x, y) > 0.2 ? [x, y, 0] : [0, 1, 0];
-  }
-
-  function startOffset(pos: Vec3, at: Vec2, vertical: boolean): Vec3 {
-    const hit = view?.meet(at[0], at[1], pos, dragPlane(vertical));
-    return hit ? (pos.map((p, i) => p - hit[i]) as Vec3) : [0, 0, 0];
-  }
-
-  function dragPoint(current: Extract<Drag, { type: "point" }>, at: Vec2, vertical: boolean) {
-    if (!view) return;
-    if (vertical !== current.vertical) {
-      current.vertical = vertical;
-      current.offset = startOffset(current.pos, current.last, vertical);
-    }
-    const units = view.unitsPerPx(current.pos);
-    const hit = view.meet(at[0], at[1], current.pos, dragPlane(vertical));
-    const next: Vec3 = [...current.pos];
-    if (hit) {
-      const target = hit.map((h, i) => h + current.offset[i]);
-      if (vertical) next[2] = target[2];
-      else [next[0], next[1]] = [target[0], target[1]];
-    } else {
-      // Sett langs planet: følg pekeren i skjermretningene i stedet.
-      const { right, up } = screenAxes(orbit());
-      const [dx, dy] = [at[0] - current.last[0], at[1] - current.last[1]];
-      if (vertical) next[2] -= dy * units;
-      else {
-        next[0] += (right[0] * dx - up[0] * dy) * units;
-        next[1] += (right[1] * dx - up[1] * dy) * units;
-      }
-    }
-    current.pos = next;
-    current.last = at;
-    void move(current.id, next, units, current.gesture);
   }
 
   // Verktøy.
@@ -317,134 +166,33 @@ export default function SpaceView() {
     }).catch(fail);
   }
 
-  // Pekere.
+  // Pekere og tastatur.
 
-  const position = (event: { clientX: number; clientY: number }): Vec2 => {
-    const area = canvas.getBoundingClientRect();
-    return [event.clientX - area.left, event.clientY - area.top];
-  };
+  const renderer = () => view;
 
-  function pointerDown(event: PointerEvent) {
-    if (event.button > 2) return;
-    canvas.setPointerCapture(event.pointerId);
-    canvas.focus({ preventScroll: true });
-    const at = position(event);
-    pointers.set(event.pointerId, at);
-    setSpinning(false);
-    if (pointers.size > 1) {
-      if (drag?.type === "point") void release(move, drag.gesture);
-      drag = undefined;
-      return;
-    }
-    const hit = view?.pick(...at);
-    if (event.button === 0 && tool() === "move" && hit?.point?.draggable) {
-      pauseAll();
-      setSelected(hit.object);
-      drag = {
-        type: "point",
-        id: hit.object,
-        gesture: newGesture(),
-        pos: [...hit.point.pos],
-        vertical: event.shiftKey,
-        offset: startOffset(hit.point.pos, at, event.shiftKey),
-        last: at,
-      };
-      return;
-    }
-    const panning = event.button !== 0 || event.shiftKey;
-    drag = { type: panning ? "pan" : "orbit", start: at, clicked: event.button === 0, hit };
-  }
-
-  function pointerMove(event: PointerEvent) {
-    const at = position(event);
-    const previous = pointers.get(event.pointerId);
-    if (!previous) {
-      setHover(view?.pick(...at));
-      return;
-    }
-    const [dx, dy] = [at[0] - previous[0], at[1] - previous[1]];
-    if (pointers.size === 2) {
-      const other = [...pointers].find(([id]) => id !== event.pointerId)![1];
-      const before = Math.hypot(previous[0] - other[0], previous[1] - other[1]);
-      const after = Math.hypot(at[0] - other[0], at[1] - other[1]);
-      pan(dx / 2, dy / 2);
-      if (before > 0 && after > 0) zoom(after / before);
-    } else if (drag?.type === "point") {
-      dragPoint(drag, at, event.shiftKey);
-    } else if (drag) {
-      if (drag.clicked && Math.hypot(at[0] - drag.start[0], at[1] - drag.start[1]) <= CLICK_SLOP) {
-        return;
-      }
-      drag.clicked = false;
-      if (drag.type === "pan") pan(dx, dy);
-      else turn(-dx * TURN_PER_PX, dy * TURN_PER_PX);
-    }
-    pointers.set(event.pointerId, at);
-  }
-
-  function pointerUp(event: PointerEvent) {
-    if (drag && drag.type !== "point" && drag.clicked && pointers.has(event.pointerId)) {
-      if (tool() === "move") setSelected(drag.hit?.object ?? null);
-      else useTool(drag.hit?.object ?? null, drag.start);
-    }
-    pointerEnd(event);
-  }
-
-  function pointerEnd(event: PointerEvent) {
-    pointers.delete(event.pointerId);
-    if (drag?.type === "point") void release(move, drag.gesture);
-    drag = undefined;
-  }
-
-  // Tastatur.
+  const pointers = spacePointers({
+    canvas: () => canvas,
+    renderer,
+    pressed: () => setSpinning(false),
+    hover: setHover,
+    select: setSelected,
+    useTool,
+  });
 
   const points = () =>
     (content()?.scene.items ?? []).filter(
       (i): i is PointItem => i.type === "point" && i.object !== null,
     );
 
-  /** Flytt det valgte punktet ett hakk; `false` hvis det ikke kan flyttes. */
-  function nudge(delta: Vec3): boolean {
-    const point = points().find((p) => p.object === selected() && p.draggable);
-    if (!point || !view) return false;
-    // Rust flytter fra der punktet er; scenen her kan henge etter.
-    const units = view.unitsPerPx(point.pos);
-    const step = 10 * units;
-    void change(flowApi.nudgePoint(point.object!, delta.map((d) => d * step) as Vec3, units));
-    return true;
-  }
-
-  function keys(event: KeyboardEvent) {
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    const arrows: Record<string, Vec2> = {
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, 1],
-      ArrowDown: [0, -1],
-    };
-    const arrow = arrows[event.key];
-    if (arrow && event.shiftKey) {
-      if (!nudge([arrow[0], arrow[1], 0])) pan(arrow[0] * 40, -arrow[1] * 40);
-    } else if (arrow) {
-      turn(arrow[0] * TURN_STEP, arrow[1] * TURN_STEP);
-    } else if (event.key === "PageUp" || event.key === "PageDown") {
-      const up = event.key === "PageUp" ? 1 : -1;
-      if (!nudge([0, 0, up])) pan(0, up * 40);
-    } else if (event.key === "+" || event.key === "=") zoom(ZOOM_STEP);
-    else if (event.key === "-") zoom(1 / ZOOM_STEP);
-    else if (event.key === "Home" || event.key === "0") show("standard");
-    else if (event.key.toLowerCase() === "n") {
-      const ids = points().map((p) => p.object!);
-      if (ids.length) setSelected(ids[(ids.indexOf(selected()!) + 1) % ids.length]);
-    } else if (event.key === "Enter" && tool() !== "move" && selected() !== null) {
-      useTool(selected());
-    } else if (event.key === "Enter") {
-      enterList?.();
-    } else if (event.key === "Escape" && tool() === "move" && selected() !== null) {
-      setSelected(null);
-    } else return;
-    event.preventDefault();
-  }
+  const keys = spaceKeys({
+    renderer,
+    points,
+    selected,
+    select: setSelected,
+    useTool,
+    home: () => show("standard"),
+    enterList: () => enterList?.(),
+  });
 
   // Beskrivelse.
 
@@ -529,11 +277,11 @@ export default function SpaceView() {
           style={{
             cursor: hover()?.point?.draggable && tool() === "move" ? "move" : tool() === "move" ? "grab" : "crosshair",
           }}
-          onPointerDown={pointerDown}
-          onPointerMove={pointerMove}
-          onPointerUp={pointerUp}
-          onPointerCancel={pointerEnd}
-          onLostPointerCapture={pointerEnd}
+          onPointerDown={pointers.down}
+          onPointerMove={pointers.move}
+          onPointerUp={pointers.up}
+          onPointerCancel={pointers.end}
+          onLostPointerCapture={pointers.end}
           onPointerLeave={() => setHover(undefined)}
           onContextMenu={(e) => e.preventDefault()}
           onKeyDown={keys}
