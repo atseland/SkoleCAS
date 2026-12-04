@@ -54,6 +54,7 @@ mod modes;
 mod motion;
 mod names;
 mod naming;
+mod object_table;
 mod ode;
 mod panel;
 mod primitives;

@@ -40,6 +40,14 @@ pub(crate) struct Deferral {
     pub pending: BTreeSet<ObjectId>,
 }
 
+impl Deferral {
+    /// Bokføringen til en kladd: samme bevegelse og samme brukte tid, uten det som huskes om
+    /// objektene.
+    pub(crate) fn draft(&self) -> Deferral {
+        Deferral { active: self.active, spent: self.spent, ..Deferral::default() }
+    }
+}
+
 type Derived = Option<Result<Expr, Message>>;
 
 /// Det nye svaret til objektet, eller `None` når det gamle skal stå til senere.

@@ -182,7 +182,7 @@ pub(crate) fn materialize(scratch: &mut State, arg: &Expr) -> Result<(String, Ex
 
 /// Kladden med de skrevne argumentene som objekter, og kommandoen uttrykt med id-er der.
 fn build(state: &State, def: &InlineDef) -> Result<(State, Definition), GeoError> {
-    let mut scratch = state.clone();
+    let mut scratch = state.draft();
     let args = def
         .arguments()
         .iter()
@@ -202,7 +202,7 @@ fn build(state: &State, def: &InlineDef) -> Result<(State, Definition), GeoError
 fn real_parents(state: &State, scratch: &State, direct: &[ObjectId]) -> Vec<ObjectId> {
     let temporaries: Vec<&GeoObject> = scratch
         .objects
-        .range(ObjectId(TEMPORARY)..)
+        .temporaries()
         .filter(|(id, _)| !state.objects.contains_key(id))
         .map(|(_, o)| &**o)
         .collect();
@@ -225,7 +225,7 @@ pub(crate) fn check(state: &State, def: &InlineDef) -> Result<Checked, GeoError>
 
 /// [`crate::graph::limited_search`] for en kommando med skrevne argumenter.
 pub(crate) fn limited_search(state: &State, def: &InlineDef) -> Option<(f64, f64)> {
-    // Bare søk på grafer; kladden koster en kopi av tilstanden.
+    // Bare søk på grafer har et intervall å si noe om.
     if !matches!(def.tag.as_str(), "Root" | "Extremum" | "GraphIntersection") {
         return None;
     }
@@ -241,7 +241,7 @@ pub(crate) fn evaluate(state: &State, def: &InlineDef) -> Option<GeoValue> {
 
 /// Et skrevet argument til en målefunksjon, `Avstand((0, 0), A)`: typen og foreldrene.
 pub(crate) fn check_argument(state: &State, arg: &Expr) -> Result<Checked, GeoError> {
-    let mut scratch = state.clone();
+    let mut scratch = state.draft();
     let (name, _) = materialize(&mut scratch, arg)?;
     let kind = scratch.by_name(&name)?.kind;
     Ok(Checked { kind, parents: real_parents(state, &scratch, &[]) })
@@ -249,7 +249,7 @@ pub(crate) fn check_argument(state: &State, arg: &Expr) -> Result<Checked, GeoEr
 
 /// Verdien av et skrevet argument til en målefunksjon.
 pub(crate) fn argument_value(state: &State, arg: &Expr) -> Option<(ObjectKind, GeoValue)> {
-    let mut scratch = state.clone();
+    let mut scratch = state.draft();
     let (name, _) = materialize(&mut scratch, arg).ok()?;
     let object = scratch.by_name(&name).ok()?;
     Some((object.kind, object.value.clone()))
@@ -280,17 +280,19 @@ mod tests {
     use super::*;
     use crate::Construction;
 
-    /// En kladd for skrevne argumenter kopierer ikke navnetabellen (den vokser med konstruksjonen,
-    /// og hvert skrevet argument lager en kladd ved hver omregning).
+    /// En kladd for skrevne argumenter kopierer verken objekt- eller navnetabellen (de vokser med
+    /// konstruksjonen, og hvert skrevet argument lager en kladd ved hver omregning).
     #[test]
-    fn a_scratch_shares_the_name_table() {
+    fn a_scratch_shares_the_tables() {
         let mut c = Construction::new();
         let a = c.parse("A = (0, 0)").unwrap();
         c.input(a).unwrap();
-        let mut scratch = c.state.clone();
+        let mut scratch = c.state.draft();
         let written = c.parse("(A + (1, 2))").unwrap();
         let (name, _) = materialize(&mut scratch, &written).unwrap();
         assert!(Arc::ptr_eq(&scratch.names, &c.state.names));
+        assert!(scratch.objects.shares_stored(&c.state.objects));
         assert!(scratch.by_name(&name).unwrap().value.as_point().is_some());
+        assert_eq!(scratch.objects.len(), c.state.objects.len() + 1);
     }
 }

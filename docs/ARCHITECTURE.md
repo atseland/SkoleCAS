@@ -264,8 +264,10 @@ vanlige reglene brukes der. Dermed:
   løsningsnummeret, så tolkningen ikke endrer seg når verdiene gjør det.
 
 Målefunksjoner i tall (`2*Avstand((0, 0), A)`) tar de samme argumentene, men ikke inne i
-funksjoner, der kladden måtte bygges for hver `x`. Kladden koster en kopi av objekttabellen per
-utregning av et slikt objekt; navnetabellen deles, og de midlertidige navnene står ved siden av.
+funksjoner, der kladden måtte bygges for hver `x`. Kladden (`State::draft`) deler objekt- og
+navnetabellen med tilstanden; de midlertidige objektene og navnene står ved siden av
+(`object_table.rs`), så prisen ikke vokser med antall objekter. Tallene måles av
+`skolecas-geo/tests/perf.rs`.
 
 
 ## Lister, vektorregning og regresjon
