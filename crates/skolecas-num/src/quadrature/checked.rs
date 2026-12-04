@@ -85,35 +85,49 @@ fn adaptive(
     Ok(Estimate { total, mass })
 }
 
+/// Det den som kaller vet om hvor integranden har strukturen sin.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Known<'a> {
+    /// Alle punkter der integranden kan ha en topp eller et knekkpunkt, når de er kjent.
+    pub features: Option<&'a [f64]>,
+    /// Punkter der den kan ha det, uten at listen er fullstendig.
+    pub hints: &'a [f64],
+}
+
 /// Adaptiv numerisk integrasjon.
 ///
-/// `features` er alle punkter der integranden kan ha en topp eller et knekkpunkt, når de er
-/// kjent; da deles det tett rundt dem og endepunktene. Uten dem må to ulike oppdelinger være
-/// enige. `piecewise` sier at integranden kan være null på hele delintervaller (`floor`, `max`);
+/// Det deles tett rundt endepunktene og punktene i `known`. Uten fullstendige `features` må to
+/// ulike oppdelinger være enige. `piecewise` sier at integranden kan være null på hele delintervaller (`floor`, `max`);
 /// ellers avvises en integrand som uten kjente punkter ser ut til å være null overalt.
 pub fn checked(
     f: &dyn Fn(f64) -> f64,
     a: f64,
     b: f64,
-    features: Option<&[f64]>,
+    known: Known,
     piecewise: bool,
 ) -> Result<f64, Refusal> {
     let (low, high) = (a.min(b), a.max(b));
     let sign = if a <= b { 1.0 } else { -1.0 };
-    let features = features.filter(|p| p.len() <= MAX_FEATURES);
-    let mut cuts = base_cuts(low, high, 32);
-    for c in features.unwrap_or_default().iter().chain([&low, &high]) {
-        cuts.push(*c);
-        for k in -12..=5 {
-            for m in [1.0, 3.0] {
-                let d = m * 10f64.powi(k);
-                cuts.extend([c - d, c + d]);
+    let features = known.features.filter(|p| p.len() <= MAX_FEATURES);
+    let dense = |parts: u32, points: &mut dyn Iterator<Item = &f64>| {
+        let mut cuts = base_cuts(low, high, parts);
+        for c in points {
+            cuts.push(*c);
+            for k in -12..=5 {
+                for m in [1.0, 3.0] {
+                    let d = m * 10f64.powi(k);
+                    cuts.extend([c - d, c + d]);
+                }
             }
         }
-    }
-    let result = adaptive(f, cuts, low, high)?;
+        cuts
+    };
+    let ends = [low, high];
+    let mut first = features.unwrap_or_default().iter().chain(&ends).chain(known.hints);
+    let result = adaptive(f, dense(32, &mut first), low, high)?;
     if features.is_none() {
-        let other = adaptive(f, base_cuts(low, high, 47), low, high)?;
+        // Den andre oppdelingen deler på andre steder, men kjenner de samme hintene.
+        let other = adaptive(f, dense(47, &mut known.hints.iter()), low, high)?;
         let scale = result.total.abs().max(result.mass.min(1.0));
         let unseen = !piecewise && result.mass < 1e-12;
         if unseen || (result.total - other.total).abs() > 1e-8 * scale {

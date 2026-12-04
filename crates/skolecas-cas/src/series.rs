@@ -47,13 +47,6 @@ pub fn product(term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<Expr
     crate::budget::run(&[term, from, to], || run(Kind::Product, term, index, from, to))
 }
 
-fn replace(e: &Expr, wanted: &dyn Fn(&Expr) -> bool, with: &Expr) -> Expr {
-    if wanted(e) {
-        return with.clone();
-    }
-    e.map_children(|x| replace(x, wanted, with))
-}
-
 /// Løpevariabelen og leddet. `e` og `i` leses som konstanter av parseren, men er her navn.
 fn index_of(term: &Expr, index: &Expr) -> Result<(String, Expr)> {
     match index {
@@ -61,7 +54,8 @@ fn index_of(term: &Expr, index: &Expr) -> Result<(String, Expr)> {
         Expr::Constant(c @ (Constant::E | Constant::I)) => {
             let name = if *c == Constant::E { "e" } else { "i" };
             let symbol = Expr::symbol(name);
-            let body = replace(term, &|x| matches!(x, Expr::Constant(k) if k == c), &symbol);
+            let body =
+                convert::replace(term, &|x| matches!(x, Expr::Constant(k) if k == c), &symbol);
             Ok((name.to_owned(), body))
         }
         _ => invalid(msg!("cas.seriesVariable")),
@@ -385,7 +379,7 @@ fn exact(
             return Err(CasError::TooLarge);
         }
         let number = convert::rational_expr(&BigRational::from_integer(k.into()));
-        let term = replace(body, &|x| matches!(x, Expr::Symbol(s) if s == var), &number);
+        let term = convert::rename(body, var, &number);
         if solve::has_unreal_constant(&term) {
             return Err(CasError::Undefined);
         }

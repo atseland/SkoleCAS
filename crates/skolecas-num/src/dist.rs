@@ -721,7 +721,8 @@ mod tests {
             &ChiSquared::new(4.0).unwrap(),
         ];
         for d in list {
-            let r = crate::quadrature::checked(&|x| d.pdf(x), 0.5, 4.0, None, false).unwrap();
+            let r = crate::quadrature::checked(&|x| d.pdf(x), 0.5, 4.0, Default::default(), false)
+                .unwrap();
             near(r, d.between(0.5, 4.0), 1e-9);
         }
     }

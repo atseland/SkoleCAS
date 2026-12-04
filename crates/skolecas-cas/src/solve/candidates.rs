@@ -77,8 +77,20 @@ fn follows_poles(found: &[f64], sets: &[Boundaries]) -> bool {
     })
 }
 
+/// Går `f` mot null i kanten `x` av definisjonsmengden, målt mot verdiene like innenfor? En
+/// liten verdi alene sier ingenting: `√(x − 1)/10^13 + 10^−14` er aldri null.
+fn zero_at_edge(f: &dyn Fn(f64) -> f64, x: f64) -> bool {
+    let y = f(x).abs();
+    if y == 0.0 {
+        return true;
+    }
+    let h = 1e-6 * x.abs().max(1.0);
+    y <= 1e-12 && [x - h, x + h].into_iter().map(f).any(|v| v.is_finite() && y <= 1e-2 * v.abs())
+}
+
 /// Røtter akkurat på kanten av definisjonsmengden (`√x − x` i 0) gir ikke fortegnsskifte og
-/// treffes bare tilfeldig av prøvepunktene.
+/// treffes bare tilfeldig av prøvepunktene. Bare ikke-strenge betingelser har slike kanter; i
+/// nullpunktet til `≠ 0` eller `> 0` finnes ikke funksjonen.
 pub(crate) fn add_edge_roots(
     found: &mut Vec<f64>,
     f: &dyn Fn(f64) -> f64,
@@ -86,13 +98,35 @@ pub(crate) fn add_edge_roots(
     var: &str,
     (low, high): (f64, f64),
 ) {
-    for x in boundaries(conditions, var) {
+    let closed: Vec<Constraint> =
+        conditions.iter().filter(|c| matches!(c, Constraint::NonNegative(_))).cloned().collect();
+    for x in boundaries(&closed, var) {
         let near = |r: &f64| (r - x).abs() <= 1e-6 * x.abs().max(1.0);
-        if x >= low && x <= high && f(x).abs() <= 1e-12 && !found.iter().any(near) {
+        let excluded = in_hole(conditions, var, x);
+        if x >= low && x <= high && !excluded && zero_at_edge(f, x) && !found.iter().any(near) {
             found.push(x);
         }
     }
     found.sort_by(f64::total_cmp);
+}
+
+/// Er den numeriske roten `x` bare et hull: et punkt der en streng betingelse (`≠ 0`, `> 0`)
+/// er brutt innenfor flyttallsnøyaktigheten? Et søk kan komme så nær et hull at uttrykket har en
+/// verdi der, og den kan være så liten eller skifte fortegn som om det var en rot.
+pub(crate) fn in_hole(conditions: &[Constraint], var: &str, x: f64) -> bool {
+    // Så nøyaktig er en numerisk rot; ekte røtter nærmere en pol enn dette skilles ikke fra den.
+    let d = 1e-12 * x.abs() + 1e-13;
+    conditions.iter().filter(|c| !matches!(c, Constraint::NonNegative(_))).any(|c| {
+        let Ok(g) = Fun::new(c.argument(), var) else { return false };
+        let (left, at, right) = (g.at(x - d), g.at(x), g.at(x + d));
+        if !c.admits(at) || at == 0.0 || (left < 0.0) != (right < 0.0) {
+            return true;
+        }
+        // Et nullpunkt av partall orden (`(x² − 2)²`) skifter ikke fortegn.
+        let h = 1e-6 * x.abs().max(1.0);
+        let (left, right) = (g.at(x - h), g.at(x + h));
+        (left < 0.0) == (right < 0.0) && at.abs() <= 1e-9 * left.abs().min(right.abs())
+    })
 }
 
 /// Delene av `f` som gjør `f` til null når de selv er null: argumentet til `abs` og røtter,

@@ -147,7 +147,10 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut
                     continue;
                 }
                 let m = golden_min_abs(f, points[i - 1], points[i + 1]);
-                if f(m).abs() < 1e-10 {
+                // Dumpen må gå klart mot null: en liten funksjon som holder seg unna null
+                // (`(x² + 1)·e^−40`) har ingen rot.
+                let bottom = f(m).abs();
+                if bottom < 1e-10 && bottom <= 1e-2 * p.abs().min(q.abs()) {
                     out.push(refine_tangent(f, m));
                 }
             }

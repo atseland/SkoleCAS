@@ -4,4 +4,4 @@
 mod checked;
 mod rule;
 
-pub use checked::{Refusal, checked};
+pub use checked::{Known, Refusal, checked};

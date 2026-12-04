@@ -250,14 +250,7 @@ fn between(
     for x in &samples {
         let (p, q) = (l.at(*x), r.at(*x));
         // Forenklingen kan ha utvidet definisjonsmengden (`e^(ln u)` blir `u`).
-        let outside = domain.iter().any(|(g, c)| {
-            let v = g.at(*x);
-            match c {
-                Constraint::NonZero(_) => v == 0.0,
-                Constraint::Positive(_) => v.is_nan() || v <= 0.0,
-                Constraint::NonNegative(_) => v.is_nan() || v < 0.0,
-            }
-        });
+        let outside = domain.iter().any(|(g, c)| !c.admits(g.at(*x)));
         if outside || p.is_nan() || q.is_nan() {
             undefined += 1;
             continue;
