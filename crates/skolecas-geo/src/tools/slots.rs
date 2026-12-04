@@ -6,7 +6,7 @@ use crate::ObjectKind;
 
 /// Hva neste klikk kan være.
 #[derive(Debug, Clone, Copy)]
-pub(crate) enum Slot {
+pub enum Slot {
     /// Et punkt; opprettes om nødvendig.
     Point,
     /// Et eksisterende objekt av riktig type.

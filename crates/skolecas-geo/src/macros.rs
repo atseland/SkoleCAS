@@ -17,11 +17,11 @@ use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
 use crate::command::{self, EXPRESSION};
 use crate::construction::{State, parse_context};
 use crate::expression::is_curve;
-use crate::picks::{Clicks, Rules};
-use crate::tools::{Pick, Slot, resolve_click, resolve_world};
+use crate::picks::{Clicks, Rules, Session};
+use crate::tools::{DEFAULT_VIEW, Pick, PlaneRules, Slot};
 use crate::{
-    Click, Construction, Dash, Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2,
-    PointStyle, Style, TextPiece, ToolOutcome,
+    Construction, Dash, Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, PointStyle,
+    Style, TextPiece,
 };
 
 /// Flest inndata, utdata og ledd i et verktøy.
@@ -648,96 +648,74 @@ impl Construction {
 
 // Klikk.
 
-/// Et verktøy brukeren har laget, i bruk: inndataene velges i rekkefølge, og nye punkter lages
-/// først når alle er valgt.
+/// Et verktøy brukeren har laget, med utsnittet grafer søkes i.
 #[derive(Debug, Clone)]
-pub struct CustomToolSession {
+pub struct Custom {
     tool: CustomTool,
-    clicks: Clicks<Pick>,
     view: (f64, f64),
 }
 
-impl Rules for CustomTool {
+impl Rules for Custom {
     type Pick = Pick;
-    type At = ();
+    type At = Point2;
 
     fn wants_more(&self, picks: &[Pick]) -> bool {
-        picks.len() < self.inputs.len()
+        picks.len() < self.tool.inputs.len()
+    }
+
+    fn at_value(&self, _picks: &[Pick]) -> Point2 {
+        Point2::new(0.0, 0.0)
     }
 
     fn build(
         &self,
         c: &mut Construction,
         clicks: &Clicks<Pick>,
-        (): (),
+        _at: Point2,
     ) -> Result<Vec<ObjectId>, GeoError> {
         let mut created = Vec::new();
         let args = clicks.picks.create(c, &mut created)?;
-        created.extend(c.apply_tool(self, &args, None)?);
+        created.extend(c.apply_tool(&self.tool, &args, None)?);
         Ok(created)
     }
 }
 
-impl CustomToolSession {
-    pub fn new(tool: CustomTool) -> Self {
-        CustomToolSession { tool, clicks: Clicks::default(), view: (-50.0, 50.0) }
+impl PlaneRules for Custom {
+    fn view(&self) -> (f64, f64) {
+        self.view
     }
 
-    pub fn tool(&self) -> &CustomTool {
-        &self.tool
+    fn set_view(&mut self, view: (f64, f64)) {
+        self.view = view;
     }
 
-    pub fn pick_count(&self) -> usize {
-        self.clicks.picks.len()
-    }
-
-    pub fn set_view(&mut self, from: f64, to: f64) {
-        if from.is_finite() && to.is_finite() && from < to {
-            self.view = (from, to);
-        }
-    }
-
-    /// Eksisterende objekter som er valgt så langt.
-    pub fn selected(&self) -> Vec<ObjectId> {
-        self.clicks.picks.selected()
-    }
-
-    fn slot(&mut self, c: &Construction) -> Option<Slot> {
-        self.clicks.forget_deleted(c);
-        let input = self.tool.inputs.get(self.clicks.picks.len())?;
+    fn slot(&self, picks: &[Pick]) -> Option<Slot> {
+        let input = self.tool.inputs.get(picks.len())?;
         Some(match input.kind {
             ObjectKind::Point => Slot::Point,
             kind => Slot::Object(acceptor(kind)),
         })
     }
+}
 
-    /// Et klikk der kalleren har bestemt målet.
-    pub fn click(&mut self, c: &mut Construction, click: Click) -> Result<ToolOutcome, GeoError> {
-        let Some(slot) = self.slot(c) else { return Ok(ToolOutcome::Ignored) };
-        match resolve_click(c, slot, click) {
-            Some(pick) => self.clicks.accept(c, &self.tool, pick, 1e-9, ()),
-            None => Ok(ToolOutcome::Ignored),
-        }
+/// Et verktøy brukeren har laget, i bruk: inndataene velges i rekkefølge, og nye punkter lages
+/// først når alle er valgt.
+pub type CustomToolSession = Session<Custom>;
+
+impl Session<Custom> {
+    pub fn new(tool: CustomTool) -> Self {
+        Session::start(Custom { tool, view: DEFAULT_VIEW })
     }
 
-    /// Et klikk i verdenskoordinater; `tolerance` er treffradien.
-    pub fn click_world(
-        &mut self,
-        c: &mut Construction,
-        position: Point2,
-        tolerance: f64,
-    ) -> Result<ToolOutcome, GeoError> {
-        let Some(slot) = self.slot(c) else { return Ok(ToolOutcome::Ignored) };
-        match resolve_world(c, slot, position, tolerance, self.view) {
-            Some(pick) => self.clicks.accept(c, &self.tool, pick, tolerance, ()),
-            None => Ok(ToolOutcome::Ignored),
-        }
+    pub fn tool(&self) -> &CustomTool {
+        &self.rules.tool
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Click, ToolOutcome};
 
     fn construction(lines: &[&str]) -> Construction {
         let mut c = Construction::new();

@@ -11,14 +11,14 @@ use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, Point2};
 const MAX_CROSSINGS: usize = 50;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Choice {
+pub enum Choice {
     Existing(ObjectId),
     /// Et punkt som opprettes når verktøyet fullføres.
     New(Definition),
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Pick {
+pub struct Pick {
     pub(crate) choice: Choice,
     pub(crate) kind: ObjectKind,
     pub(crate) position: Point2,

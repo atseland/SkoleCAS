@@ -1,6 +1,7 @@
 //! Tilstandsmaskinen klikkverktøyene deler (verktøylinja, egne verktøy og 3D): valgene samles
 //! opp, samme valg tas ikke to ganger, nye punkter opprettes først når verktøyet bygger, og alt
-//! det lager blir ett angresteg.
+//! det lager blir ett angresteg. En [`Session`] er et verktøy i bruk; hvert verktøy svarer gjennom
+//! [`Rules`], og verktøyene i planet deler dessuten klikkgangen ([`crate::tools::PlaneRules`]).
 
 use std::ops::{Deref, DerefMut};
 
@@ -9,7 +10,7 @@ use skolecas_expr::Expr;
 use crate::{Construction, GeoError, ObjectId, ToolOutcome};
 
 /// Ett valg i en verktøyøkt: et objekt som finnes, eller et punkt som ikke er opprettet ennå.
-pub(crate) trait Picked {
+pub trait Picked {
     /// Objektet valget peker på, når det finnes fra før.
     fn existing(&self) -> Option<ObjectId>;
 
@@ -34,7 +35,7 @@ pub(crate) trait Picked {
 
 /// Valgene så langt, i klikkrekkefølge.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Picks<P>(Vec<P>);
+pub struct Picks<P>(Vec<P>);
 
 impl<P> Default for Picks<P> {
     fn default() -> Self {
@@ -96,7 +97,7 @@ impl<P: Picked> Picks<P> {
 }
 
 /// Det et klikkverktøy selv bestemmer.
-pub(crate) trait Rules {
+pub trait Rules {
     type Pick: Picked;
     /// Det byggingen trenger fra det siste klikket.
     type At: Copy;
@@ -109,6 +110,14 @@ pub(crate) trait Rules {
         false
     }
 
+    /// Kan verdien brukes? Spørres før en oppgitt verdi tas imot.
+    fn check_value(&self, _c: &Construction, _value: &Expr) -> Result<(), GeoError> {
+        Ok(())
+    }
+
+    /// Det byggingen trenger når det siste som kom, var verdien.
+    fn at_value(&self, picks: &[Self::Pick]) -> Self::At;
+
     /// Opprett det verktøyet lager. Kalles som ett angresteg.
     fn build(
         &self,
@@ -120,7 +129,7 @@ pub(crate) trait Rules {
 
 /// En pågående verktøybruk: valgene og verdien så langt.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Clicks<P> {
+pub struct Clicks<P> {
     pub(crate) picks: Picks<P>,
     pub(crate) value: Option<Expr>,
     /// Er rekken av valg avsluttet selv om verktøyet kunne tatt flere?
@@ -197,21 +206,6 @@ impl<P: Picked> Clicks<P> {
         self.finish(c, rules, at)
     }
 
-    /// Fullfør et verktøy som har svart [`ToolOutcome::NeedsValue`]. Ved feil beholdes klikkene.
-    pub(crate) fn provide_value<R: Rules<Pick = P>>(
-        &mut self,
-        c: &mut Construction,
-        rules: &R,
-        value: Expr,
-        at: R::At,
-    ) -> Result<ToolOutcome, GeoError> {
-        if !self.awaiting_value(rules) {
-            return Err(GeoError::NoPendingValue);
-        }
-        self.value = Some(value);
-        self.finish(c, rules, at)
-    }
-
     /// Bygg resultatet. Går det galt, kan et verktøy med verdi få en ny; ellers startes det på
     /// nytt.
     pub(crate) fn finish<R: Rules<Pick = P>>(
@@ -227,5 +221,54 @@ impl<P: Picked> Clicks<P> {
             self.reset();
         }
         result.map(ToolOutcome::Created)
+    }
+}
+
+/// Et klikkverktøy i bruk: reglene og klikkene så langt.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Session<R: Rules> {
+    pub(crate) rules: R,
+    pub(crate) clicks: Clicks<R::Pick>,
+}
+
+impl<R: Rules> Session<R> {
+    pub(crate) fn start(rules: R) -> Self {
+        Session { rules, clicks: Clicks::default() }
+    }
+
+    /// Antall registrerte valg.
+    pub fn pick_count(&self) -> usize {
+        self.clicks.picks.len()
+    }
+
+    /// Eksisterende objekter som er valgt så langt (til utheving).
+    pub fn selected(&self) -> Vec<ObjectId> {
+        self.clicks.picks.selected()
+    }
+
+    /// Avbryt og start verktøyet på nytt.
+    pub fn reset(&mut self) {
+        self.clicks.reset();
+    }
+
+    /// Venter verktøyet på [`Self::provide_value`]?
+    pub fn awaiting_value(&self) -> bool {
+        self.clicks.awaiting_value(&self.rules)
+    }
+
+    /// Fullfør et verktøy som har svart [`ToolOutcome::NeedsValue`]. Ved feil beholdes klikkene.
+    pub fn provide_value(
+        &mut self,
+        c: &mut Construction,
+        value: Expr,
+    ) -> Result<ToolOutcome, GeoError> {
+        self.clicks.forget_deleted(c);
+        if !self.awaiting_value() {
+            return Err(GeoError::NoPendingValue);
+        }
+        self.rules.check_value(c, &value)?;
+        let at = self.rules.at_value(&self.clicks.picks);
+        self.clicks.value = Some(value);
+        self.clicks.finish(c, &self.rules, at)
     }
 }

@@ -6,7 +6,7 @@ use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp};
 use skolecas_expr::msg;
 
-use crate::picks::{Clicks, Picked, Rules};
+use crate::picks::{Clicks, Picked, Rules, Session};
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, ToolOutcome};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,18 +37,15 @@ pub struct SpaceClick {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Pick {
+pub enum Pick {
     Existing(ObjectId),
     /// En mangekant som er hele grunnflaten.
     Base(ObjectId),
     New([f64; 2]),
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct SpaceToolSession {
-    tool: SpaceTool,
-    clicks: Clicks<Pick>,
-}
+/// En pågående bruk av et verktøy i 3D.
+pub type SpaceToolSession = Session<SpaceTool>;
 
 impl Picked for Pick {
     fn existing(&self) -> Option<ObjectId> {
@@ -114,6 +111,13 @@ impl Rules for SpaceTool {
         self.takes_base()
     }
 
+    /// Høyden må kunne regnes ut.
+    fn check_value(&self, c: &Construction, height: &Expr) -> Result<(), GeoError> {
+        c.eval(height).map(drop)
+    }
+
+    fn at_value(&self, _picks: &[Pick]) {}
+
     fn build(
         &self,
         c: &mut Construction,
@@ -151,22 +155,13 @@ impl Rules for SpaceTool {
     }
 }
 
-impl SpaceToolSession {
+impl Session<SpaceTool> {
     pub fn new(tool: SpaceTool) -> Self {
-        SpaceToolSession { tool, clicks: Clicks::default() }
+        Session::start(tool)
     }
 
     pub fn tool(&self) -> SpaceTool {
-        self.tool
-    }
-
-    pub fn pick_count(&self) -> usize {
-        self.clicks.picks.len()
-    }
-
-    /// Eksisterende objekter som er valgt (til utheving).
-    pub fn selected(&self) -> Vec<ObjectId> {
-        self.clicks.picks.selected()
+        self.rules
     }
 
     /// Punkter i xy-planet som blir opprettet når verktøyet fullføres.
@@ -179,10 +174,6 @@ impl SpaceToolSession {
                 Pick::Existing(_) | Pick::Base(_) => None,
             })
             .collect()
-    }
-
-    pub fn awaiting_value(&self) -> bool {
-        self.clicks.awaiting_value(&self.tool)
     }
 
     pub fn click(
@@ -201,7 +192,7 @@ impl SpaceToolSession {
         };
         let point = || existing(is_point).or(click.ground.map(Pick::New));
         let picks = &self.clicks.picks;
-        let pick = match self.tool {
+        let pick = match self.rules {
             T::Point if existing(is_point).is_some() => None,
             T::Point => click.ground.map(Pick::New),
             T::Line | T::Plane | T::Sphere => point(),
@@ -216,26 +207,12 @@ impl SpaceToolSession {
         };
         let Some(pick) = pick else { return Ok(ToolOutcome::Ignored) };
         // Klikk på første hjørne lukker grunnflaten.
-        if self.tool.takes_base()
+        if self.rules.takes_base()
             && picks.len() >= 3
             && picks.first().is_some_and(|first| first.same(&pick, click.tolerance))
         {
-            return self.clicks.close(c, &self.tool, ());
+            return self.clicks.close(c, &self.rules, ());
         }
-        self.clicks.accept(c, &self.tool, pick, click.tolerance, ())
-    }
-
-    /// Oppgi høyden et prisme eller en pyramide venter på. Ved feil beholdes klikkene.
-    pub fn provide_value(
-        &mut self,
-        c: &mut Construction,
-        height: Expr,
-    ) -> Result<ToolOutcome, GeoError> {
-        self.clicks.forget_deleted(c);
-        if !self.awaiting_value() {
-            return Err(GeoError::NoPendingValue);
-        }
-        c.eval(&height)?;
-        self.clicks.provide_value(c, &self.tool, height, ())
+        self.clicks.accept(c, &self.rules, pick, click.tolerance, ())
     }
 }
