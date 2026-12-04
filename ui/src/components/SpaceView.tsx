@@ -24,9 +24,10 @@ import A11yNavigator from "./A11yNavigator";
 import Icon from "./Icon";
 import ToolGuide from "./ToolGuide";
 import { coalescing, serial } from "../queue";
-import { cssColors } from "../canvas";
+import { cssColors, pixelRatio } from "../canvas";
 import { listenZoom } from "../canvasGestures";
 import HistoryCorner from "./HistoryCorner";
+import ViewCorner from "./ViewCorner";
 import { createWording } from "../wording";
 
 /** Hvor lenge det må være stille før scenen lages i full oppløsning. */
@@ -131,7 +132,7 @@ export default function SpaceView() {
     orbit();
     const { width, height } = size();
     if (!ready() || !view || width < 1) return;
-    view.resize(width, height, window.devicePixelRatio || 1);
+    view.resize(width, height, pixelRatio());
     redraw();
   });
 
@@ -304,16 +305,11 @@ export default function SpaceView() {
           register={(enter) => (enterList = enter)}
         />
         <HistoryCorner />
-        <div class="corner bottom-right">
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={t("graphics.home")}
-            title={t("graphics.home")}
-            onClick={() => show("standard")}
-          >
-            <Icon name="home" />
-          </button>
+        <ViewCorner
+          onHome={() => show("standard")}
+          onZoomIn={() => zoom(ZOOM_STEP)}
+          onZoomOut={() => zoom(1 / ZOOM_STEP)}
+        >
           <button
             type="button"
             class="icon-button"
@@ -332,25 +328,7 @@ export default function SpaceView() {
           >
             <Icon name="rotateRight" />
           </button>
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={t("graphics.zoomIn")}
-            title={t("graphics.zoomIn")}
-            onClick={() => zoom(ZOOM_STEP)}
-          >
-            <Icon name="plus" />
-          </button>
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={t("graphics.zoomOut")}
-            title={t("graphics.zoomOut")}
-            onClick={() => zoom(1 / ZOOM_STEP)}
-          >
-            <Icon name="minus" />
-          </button>
-        </div>
+        </ViewCorner>
         <ToolGuide
           hint={tool() !== "move" && tools().includes(tool()) ? t(`space.hint.${tool()}` as Key) : undefined}
         />

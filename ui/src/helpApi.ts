@@ -35,7 +35,7 @@ export type Range = [number, number];
 
 export interface Suggestion {
   id: string;
-  kind: "command" | "function" | "constant" | "object" | /* custom tools */ "tool";
+  kind: "command" | "function" | "constant" | "object" | "tool";
   label: string;
   description: string;
   insert: string;
@@ -89,6 +89,8 @@ export interface HelpItem {
   name: string;
   category: Category;
   description: string;
+  /** En del av listen utenom kategoriene: «Mye brukt» øverst, konstantene til slutt. */
+  group?: "common" | "constants";
 }
 
 export interface PreparedExample {

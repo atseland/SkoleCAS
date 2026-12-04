@@ -16,12 +16,21 @@ export function cssColors(element: Element): (name: string) => string {
   };
 }
 
+/** Skjermens fysiske piksler per CSS-piksel. */
+export const pixelRatio = () => window.devicePixelRatio || 1;
+
+/** Skriften på `element`, slik lerretet skal skrive den. */
+export const fontOf = (element: Element) => getComputedStyle(element).fontFamily;
+
+/** Størrelsen et bilde får av en visning som ikke har vært vist. */
+export const UNSHOWN = { width: 900, height: 600 };
+
 /**
  * Gi lerretet `width` × `height` CSS-piksler i skjermens oppløsning, og en kontekst som tegner i
  * CSS-piksler. Lerretet tømmes, unntatt når `keep` ber om å beholde det og størrelsen er uendret.
  */
 export function fitCanvas(canvas: HTMLCanvasElement, width: number, height: number, keep = false) {
-  const ratio = window.devicePixelRatio || 1;
+  const ratio = pixelRatio();
   const wide = Math.round(width * ratio);
   const high = Math.round(height * ratio);
   if (!keep || canvas.width !== wide) canvas.width = wide;
@@ -31,8 +40,14 @@ export function fitCanvas(canvas: HTMLCanvasElement, width: number, height: numb
   return { ctx, ratio };
 }
 
+/** SVG-teksten som adresse et bilde kan lastes fra. */
+export const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+/** Lerretet som adressen til en PNG-fil. */
+export const pngUrl = (canvas: HTMLCanvasElement) => canvas.toDataURL("image/png");
+
 /** PNG-filen som base64, slik motoren tar imot den. */
-export const pngData = (canvas: HTMLCanvasElement) => canvas.toDataURL("image/png").split(",")[1];
+export const pngData = (canvas: HTMLCanvasElement) => pngUrl(canvas).split(",")[1];
 
 const pngBlob = (canvas: HTMLCanvasElement) =>
   new Promise<Blob>((done, failed) =>

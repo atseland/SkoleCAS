@@ -19,6 +19,7 @@ import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines from "./ResultLines";
 import SliderControl from "./SliderControl";
 import SuggestionChips from "./SuggestionChips";
+import Note from "./Note";
 
 export default function AlgebraRow(props: {
   object: ObjectDto;
@@ -252,7 +253,7 @@ export default function AlgebraRow(props: {
           <p class="search-note">{t("search.incomplete")}</p>
         </Show>
         <Show when={object().note}>
-          {(note) => <p class="search-note">{errorText(note())}</p>}
+          {(note) => <Note class="search-note" note={note()} />}
         </Show>
         <Show when={object().noValues}>
           <p class="hint">{t("flow.noGraph")}</p>

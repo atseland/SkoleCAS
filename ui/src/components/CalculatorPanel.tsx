@@ -14,6 +14,7 @@ import Formula from "./Formula";
 import { KeyFace } from "./MathKeyboard";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines, { SIGNS } from "./ResultLines";
+import Note from "./Note";
 
 interface Entry {
   source: string;
@@ -192,7 +193,7 @@ export default function CalculatorPanel() {
                 </output>
               </div>
               <Show when={entry.answer.note}>
-                {(note) => <p class="hint calc-note">{errorText(note())}</p>}
+                {(note) => <Note class="hint calc-note" note={note()} />}
               </Show>
             </li>
           )}

@@ -280,6 +280,16 @@ pub struct HelpDto {
     pub examples: Vec<ExampleDto>,
 }
 
+/// En del av listen i hjelpen som står for seg, utenom kategoriene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HelpGroup {
+    /// «Mye brukt», øverst i den fulle listen.
+    Common,
+    /// Konstantene, til slutt.
+    Constants,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HelpItem {
@@ -287,6 +297,8 @@ pub struct HelpItem {
     pub name: String,
     pub category: Category,
     pub description: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<HelpGroup>,
 }
 
 /// Et eksempel gjort klart til å settes inn.
@@ -339,26 +351,54 @@ pub fn command_help(name: &str, language: Language) -> Vec<HelpDto> {
     find(name).into_iter().map(|e| help_of(e, language)).collect()
 }
 
-/// Søk i hjelpen. Uten søketekst listes alt, sortert etter kategori og navn.
+/// Gruppen en oppføring står i, og plassen i «Mye brukt».
+type Place = (Option<HelpGroup>, usize);
+
+/// Hvor oppføringen står uten søketekst; «Mye brukt» finnes bare i den fulle listen.
+fn grouped(entry: &Entry, everything: bool) -> Place {
+    let common = registry::COMMON.iter().position(|name| *name == entry.name());
+    match common {
+        Some(place) if everything => (Some(HelpGroup::Common), place),
+        _ if entry.kind == Kind::Constant => (Some(HelpGroup::Constants), 0),
+        _ => (None, 0),
+    }
+}
+
+/// Søk i hjelpen, med de beste treffene først. Uten søketekst listes alt: i den fulle listen
+/// «Mye brukt», så resten etter kategori og navn, og konstantene til slutt.
 pub fn command_list(query: &str, category: Option<Category>, language: Language) -> Vec<HelpItem> {
     let query = complete::fold(query.trim());
-    let mut found: Vec<(u32, &'static Entry)> = registry::ENTRIES
+    let mut found: Vec<(u32, Place, &'static Entry)> = registry::ENTRIES
         .iter()
         .filter(|e| category.is_none_or(|c| e.category == c))
-        .filter_map(|e| complete::search_score(e, &query, language).map(|s| (s, e)))
+        .filter_map(|e| {
+            let score = complete::search_score(e, &query, language)?;
+            let place = match query.is_empty() {
+                true => grouped(e, category.is_none()),
+                false => (None, 0),
+            };
+            Some((score, place, e))
+        })
         .collect();
-    found.sort_by(|(a, x), (b, y)| {
+    let order = |group: Option<HelpGroup>| match group {
+        Some(HelpGroup::Common) => 0,
+        None => 1,
+        Some(HelpGroup::Constants) => 2,
+    };
+    found.sort_by(|(a, (g, i), x), (b, (h, j), y)| {
         b.cmp(a)
+            .then_with(|| (order(*g), i).cmp(&(order(*h), j)))
             .then_with(|| x.category.cmp(&y.category))
             .then_with(|| complete::fold(x.name()).cmp(&complete::fold(y.name())))
     });
     found
         .into_iter()
-        .map(|(_, e)| HelpItem {
+        .map(|(_, (group, _), e)| HelpItem {
             id: e.name().to_owned(),
             name: e.preferred(language).to_owned(),
             category: e.category,
             description: e.description(language).to_owned(),
+            group,
         })
         .collect()
 }

@@ -17,6 +17,7 @@ import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines from "./ResultLines";
 import SubstituteDialog from "./CasSubstituteDialog";
 import { serial } from "../queue";
+import Note from "./Note";
 
 const MODES: CasMode[] = [
   "exact",
@@ -288,7 +289,7 @@ export default function CasPanel() {
                           </Clip>
                         </Show>
                         <Show when={saved().note}>
-                          {(note) => <p class="hint">{errorText(note())}</p>}
+                          {(note) => <Note class="hint" note={note()} />}
                         </Show>
                         {/* Definisjoner står ikke i algebrafeltet av seg selv. */}
                         <Show when={casOnly(saved())}>

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::{CalcDto, ErrorDto, Host};
+use skolecas_expr::Param;
 
 fn session() -> Session {
     Session::new()
@@ -229,13 +230,41 @@ fn code(note: &Option<ErrorDto>) -> Option<&str> {
     note.as_ref().map(|n| n.code.as_str())
 }
 
+/// De komplekse løsningene i beskjeden, som tekst og LaTeX.
+fn math(note: &Option<ErrorDto>) -> (String, String) {
+    let found = note.as_ref().and_then(|n| match n.params.get("solutions") {
+        Some(Param::Message(value)) if value.is("math.value") => {
+            Some((value.text_param("text")?.to_owned(), value.text_param("latex")?.to_owned()))
+        }
+        _ => None,
+    });
+    found.unwrap_or_else(|| panic!("{note:?}"))
+}
+
+#[test]
+fn complex_solutions_in_the_hint_are_set_like_the_answer_they_stand_for() {
+    let mut s = session();
+    let solved = calc(&s, "KLøs(x^2 = -4)", &[]).exact;
+    assert!(solved.latex.contains("2 i") && !solved.latex.contains('*'), "{}", solved.latex);
+    let notes = [
+        eval(&mut s, 1, "x^2 = -4", CasMode::Solve).note,
+        calc(&s, "Løs(x^2 = -4)", &[]).note,
+        ok(&mut s, "Løs(x^2 = -4)").note,
+    ];
+    for note in &notes {
+        assert_eq!(math(note), (solved.text.clone(), solved.latex.clone()));
+        // Reserveteksten er den samme setningen med løsningene skrevet ut.
+        assert!(note.as_ref().unwrap().message.ends_with(&solved.text), "{note:?}");
+    }
+}
+
 #[test]
 fn an_empty_solution_set_is_explained() {
     let mut s = session();
     let complex = eval(&mut s, 1, "x^2 + 1 = 0", CasMode::Solve);
     assert_eq!(output(&complex), "{}");
     assert_eq!(code(&complex.note), Some("solve.noRealComplex"));
-    assert_eq!(complex.note.unwrap().text_param("solutions"), Some("{x = -i, x = i}"));
+    assert_eq!(math(&complex.note).0, "{x = -i, x = i}");
     let cases = [
         ("Løs(x = x + 1)", CasMode::Exact, "solve.noReal"),
         ("exp(x) = -1", CasMode::Solve, "solve.noReal"),

@@ -66,13 +66,18 @@ function Contents(props: { request: HelpRequest }) {
     requestAnimationFrame(() => void insertLine(prepared.line, prepared.field, origin));
   }
 
-  /** Overskriften foran første kommando i hver kategori når alt listes. */
+  const section = (item: HelpItem) => item.group ?? item.category;
+
+  /** Overskriften foran første kommando i hver del av listen; et søk har ingen deler. */
   const heading = (index: number) => {
     const all = items();
-    if (query().trim() !== "" || category()) return undefined;
-    return index === 0 || all[index - 1].category !== all[index].category
-      ? all[index].category
-      : undefined;
+    if (query().trim() !== "") return undefined;
+    const here = section(all[index]);
+    // Den valgte kategorien står alt over listen.
+    if (here === category() || (index > 0 && section(all[index - 1]) === here)) return undefined;
+    return all[index].group
+      ? t(`help.group.${all[index].group!}`)
+      : t(`help.category.${all[index].category}`);
   };
 
   return (
@@ -110,9 +115,7 @@ function Contents(props: { request: HelpRequest }) {
           <For each={items()}>
             {(item, index) => (
               <li>
-                <Show when={heading(index())}>
-                  {(c) => <h3>{t(`help.category.${c()}`)}</h3>}
-                </Show>
+                <Show when={heading(index())}>{(title) => <h3>{title()}</h3>}</Show>
                 <button
                   type="button"
                   aria-current={selected() === item.id}

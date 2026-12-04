@@ -1,21 +1,22 @@
 // Bilde av 3D-visningen: scenen hentes fra motoren og tegnes på nytt i et eget lerret, så det
 // virker også når 3D-panelet ikke er fremme. WebGL-bildet leses i samme omgang som det tegnes, og
 // tekstene, som i visningen er vanlige elementer over lerretet, skrives oppå.
-import { OBJECT_PALETTE } from "../generated/contract";
 import { prefsApi } from "../prefsApi";
 import { spaceApi } from "../spaceApi";
 import "../styles/space.css";
 import { viewBox } from "./camera";
 import { orbit, spaceSize } from "./orbit";
-import { copyPng, pngData } from "../canvas";
+import { copyPng, cssColors, fontOf, pngData, UNSHOWN } from "../canvas";
+import { MARKS, type Mark } from "./marks";
 
-/** Størrelsen når 3D-visningen ikke har vært vist. */
-const FALLBACK = { width: 900, height: 600 };
 /** Største side på bildet, i piksler. */
 const LARGEST = 8192;
 
-/** Hvit bakgrunn og det lyse temaets farger, uansett hvilket tema appen bruker. */
-function lightColors(): (name: string) => string {
+/**
+ * Utfør `draw` med det lyse temaets farger, uansett hvilket tema appen bruker. `draw` må gjøre alt
+ * i ett strekk: da rekker ingenting å bli vist i feil tema.
+ */
+function inLightTheme(draw: (color: (name: string) => string) => void) {
   const root = document.documentElement;
   const chosen = root.dataset.theme;
   const probe = document.createElement("div");
@@ -23,54 +24,53 @@ function lightColors(): (name: string) => string {
   probe.hidden = true;
   root.dataset.theme = "light";
   document.body.append(probe);
-  const css = getComputedStyle(probe);
-  const known = new Map<string, string>();
-  // Alle fargene leses mens temaet er byttet; ingenting rekker å bli tegnet imens.
-  const names = ["--grid", "--focus", "--ink", "--axis-x", "--axis-y", "--axis-z", "--geo-ink", "--geo-dependent", ...OBJECT_PALETTE];
-  for (const name of names) known.set(name, css.getPropertyValue(name).trim());
-  probe.remove();
-  if (chosen === undefined) delete root.dataset.theme;
-  else root.dataset.theme = chosen;
-  return (name) => (name.startsWith("--") ? (known.get(name) || known.get("--ink")!) : name);
+  try {
+    draw(cssColors(probe));
+  } finally {
+    probe.remove();
+    if (chosen === undefined) delete root.dataset.theme;
+    else root.dataset.theme = chosen;
+  }
 }
 
 export async function snapshot3d(scale: number, transparent: boolean): Promise<HTMLCanvasElement> {
   const shown = spaceSize();
-  const size = shown && shown.width >= 1 && shown.height >= 1 ? shown : FALLBACK;
+  const size = shown && shown.width >= 1 && shown.height >= 1 ? shown : UNSHOWN;
   const ratio = Math.min(scale, LARGEST / size.width, LARGEST / size.height);
   const camera = orbit();
   const [{ SpaceRenderer }, scene] = await Promise.all([
     import("./renderer"),
     spaceApi.scene(viewBox(camera), "fine"),
   ]);
-  const color = lightColors();
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(size.width * ratio);
   canvas.height = Math.round(size.height * ratio);
   const paint = canvas.getContext("2d")!;
-  if (!transparent) {
-    paint.fillStyle = "#ffffff";
-    paint.fillRect(0, 0, canvas.width, canvas.height);
-  }
   const renderer = new SpaceRenderer(document.createElement("canvas"));
   try {
-    renderer.resize(size.width, size.height, ratio);
-    renderer.setContent(scene, color);
-    renderer.render(camera);
-    paint.drawImage(renderer.canvas, 0, 0, canvas.width, canvas.height);
-    paint.scale(ratio, ratio);
-    paint.textBaseline = "top";
-    const family = getComputedStyle(document.body).fontFamily;
-    const write = (text: string, pos: [number, number, number], tint: string, point: boolean) => {
-      const at = renderer.project(pos);
-      if (!at.visible || !text) return;
-      paint.font = `${point ? "600 14px" : "12px"} ${family}`;
-      paint.fillStyle = color(tint);
-      // Samme forskyvning som i visningen, se styles/space.css.
-      paint.fillText(text, at.x + (point ? 7 : 3), at.y - (point ? 19 : 7));
-    };
-    for (const label of renderer.labels) write(label.text, label.pos, label.style.color, false);
-    for (const p of renderer.points) write(p.label ?? "", p.pos, p.style.color, true);
+    inLightTheme((color) => {
+      if (!transparent) {
+        paint.fillStyle = color("--surface");
+        paint.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      renderer.resize(size.width, size.height, ratio);
+      renderer.setContent(scene, color);
+      renderer.render(camera);
+      paint.drawImage(renderer.canvas, 0, 0, canvas.width, canvas.height);
+      paint.scale(ratio, ratio);
+      paint.textBaseline = "top";
+      const family = fontOf(document.body);
+      const write = (text: string, pos: [number, number, number], tint: string, mark: Mark) => {
+        const at = renderer.project(pos);
+        if (!at.visible || !text) return;
+        paint.font = `${mark.weight} ${mark.size}px ${family}`;
+        paint.fillStyle = color(tint);
+        // Linjen på skjermen har en piksel luft over bokstavene.
+        paint.fillText(text, at.x + mark.dx, at.y + mark.dy + 1);
+      };
+      for (const label of renderer.labels) write(label.text, label.pos, label.style.color, MARKS.label);
+      for (const p of renderer.points) write(p.label ?? "", p.pos, p.style.color, MARKS.point);
+    });
   } finally {
     renderer.dispose();
   }

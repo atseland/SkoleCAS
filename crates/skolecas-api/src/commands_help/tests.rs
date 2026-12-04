@@ -438,6 +438,36 @@ fn command_under_the_caret() {
 }
 
 #[test]
+fn the_full_list_starts_with_what_pupils_use_and_keeps_constants_apart() {
+    let all = command_list("", None, Language::Nb);
+    let common: Vec<&str> = all
+        .iter()
+        .take_while(|i| i.group == Some(HelpGroup::Common))
+        .map(|i| i.id.as_str())
+        .collect();
+    assert_eq!(common, registry::COMMON);
+    assert_eq!(common[..4], ["Løs", "Forenkle", "Utvid", "Faktoriser"]);
+    let constants = |list: &[HelpItem]| -> Vec<String> {
+        list.iter()
+            .skip_while(|i| i.group != Some(HelpGroup::Constants))
+            .map(|i| i.id.clone())
+            .collect()
+    };
+    assert_eq!(constants(&all), ["e", "i", "inf", "pi"]);
+    // Resten står etter kategori og navn, hver kommando én gang.
+    assert_eq!(all.len(), ENTRIES.len());
+    let rest: Vec<_> = all.iter().filter(|i| i.group.is_none()).collect();
+    assert!(rest.windows(2).all(|w| w[0].category <= w[1].category));
+    // I én kategori er listen alfabetisk, med konstantene til slutt.
+    let algebra = command_list("", Some(Category::Algebra), Language::Nb);
+    assert!(algebra.iter().all(|i| i.group != Some(HelpGroup::Common)));
+    assert_eq!(algebra[0].id, "Delbrøk");
+    assert_eq!(constants(&algebra), ["e", "i", "inf", "pi"]);
+    // Et søk rangerer etter treffet.
+    assert!(command_list("pi", None, Language::Nb).iter().all(|i| i.group.is_none()));
+}
+
+#[test]
 fn help_search_and_lookup() {
     let found = command_list("nullp", None, Language::Nb);
     assert_eq!(found[0].id, "Nullpunkt");

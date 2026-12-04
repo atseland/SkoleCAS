@@ -202,6 +202,45 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     );
   });
 
+  it("viser det som brukes mest øverst i hjelpen og konstantene for seg", async () => {
+    await t.page.getByRole("button", { name: "Kommandohjelp" }).click();
+    const commands = help().getByRole("list", { name: "Kommandoer" });
+    await commands.getByRole("button").first().waitFor();
+    await t.idle();
+    /** Overskriftene i listen, hver med navnene under. */
+    const sections = () =>
+      commands.locator("li").evaluateAll((items) => {
+        const found = [];
+        for (const item of items) {
+          const heading = item.querySelector("h3")?.textContent;
+          if (heading || found.length === 0) found.push([heading ?? "", []]);
+          found.at(-1)[1].push(item.querySelector("button").textContent);
+        }
+        return found;
+      });
+    const all = await sections();
+    const [heading, common] = all[0];
+    assert.equal(heading, "Mye brukt");
+    assert.deepEqual(common.slice(0, 4), ["Løs", "Forenkle", "Utvid", "Faktoriser"]);
+    assert.deepEqual(all.at(-1), ["Konstanter", ["e", "i", "inf", "pi"]]);
+    // Hver kommando står ett sted.
+    const names = all.flatMap(([, found]) => found);
+    assert.equal(names.filter((n) => n === "Løs").length, 1);
+    // Valget av en kategori viser den alfabetisk, med konstantene til slutt.
+    await help().getByRole("combobox", { name: "Kategori" }).selectOption("algebra");
+    await t.until(async () => (await sections())[0][1][0] === "Delbrøk", "algebra");
+    const algebra = await sections();
+    assert.deepEqual(algebra.map(([h]) => h), ["", "Konstanter"]);
+    await t.page.keyboard.press("Escape");
+    await help().waitFor({ state: "detached" });
+    await t.page.locator(".topbar select").selectOption("en");
+    await t.idle();
+    await t.page.getByRole("button", { name: "Command help" }).click();
+    const english = t.page.getByRole("dialog", { name: "Command help" });
+    await english.getByRole("heading", { name: "Frequently used" }).waitFor();
+    await english.getByRole("heading", { name: "Constants" }).waitFor();
+  });
+
   it("setter eksempler inn i feltet hjelpen ble åpnet fra", async () => {
     await t.app("CAS");
     const row = combo("CAS-inntasting for rad 1");

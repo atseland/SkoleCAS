@@ -21,7 +21,7 @@ export const PANELS = [
 export type PanelId = (typeof PANELS)[number];
 
 /** Panelene i venstre sidefelt. Utenfor perspektivmodus vises ett av dem om gangen. */
-export const SIDE_PANELS: PanelId[] = ["algebra", "tools", "table", "sheet", "cas", /* dynamics */ "protocol"];
+export const SIDE_PANELS: PanelId[] = ["algebra", "tools", "table", "sheet", "cas", "protocol"];
 
 export interface ToolGroup {
   title: Key;
@@ -41,7 +41,7 @@ export const PRESETS: Record<AppId, Preset> = {
     tools: [
       MOVE,
       { title: "group.points", tools: ["point", "pointOnObject", "intersect"] },
-      { title: "group.other", tools: ["slider", /* dynamics */ "text"] },
+      { title: "group.other", tools: ["slider", "text"] },
     ],
   },
   geometry: {
@@ -55,14 +55,14 @@ export const PRESETS: Record<AppId, Preset> = {
         tools: ["perpendicular", "parallel", "perpBisector", "angleBisector", "tangents"],
       },
       { title: "group.shapes", tools: ["polygon", "regularPolygon"] },
-      { title: "group.circles", tools: ["circle", "circleRadius", "circle3", /* dynamics */ "compass"] },
+      { title: "group.circles", tools: ["circle", "circleRadius", "circle3", "compass"] },
       { title: "group.arcs", tools: ["semicircle", "arc", "arc3", "sector", "sector3"] },
       { title: "group.triangle", tools: ["median", "centroid", "circumcenter", "incenter", "incircle"] },
       { title: "group.locus", tools: ["locus"] },
       { title: "group.conics", tools: ["ellipse", "hyperbola", "parabola", "conic5"] },
       { title: "group.measure", tools: ["angle", "distance", "area", "slope"] },
       { title: "group.transform", tools: ["reflect", "rotate", "translate", "dilate"] },
-      { title: "group.other", tools: ["slider", /* dynamics */ "text"] },
+      { title: "group.other", tools: ["slider", "text"] },
     ],
   },
   threeD: {

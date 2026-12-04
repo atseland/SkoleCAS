@@ -339,6 +339,27 @@ describe("3D", () => {
     assert.ok(!(await scene()).items.some((i) => i.object === id));
   });
 
+  it("tegner utskriftsbildet av 3D i det lyse temaet uansett tema", async () => {
+    await t.type("A = (1, 2, 3)");
+    await t.type("z = sin(x) + cos(y)");
+    await drawn(1);
+    const printed = async (colorScheme) => {
+      await t.emulateMedia({ colorScheme });
+      await t.menu("Skriv ut …");
+      const picture = t.page.locator(".print-view img").first();
+      await picture.waitFor();
+      const found = await picture.getAttribute("src");
+      await t.press(t.page.locator(".print-actions").getByRole("button", { name: "Lukk" }));
+      await t.page.locator(".print-view").waitFor({ state: "detached" });
+      return found;
+    };
+    const light = await printed("light");
+    assert.match(light, /^data:image\/png/);
+    assert.equal(await printed("dark"), light);
+    // Temaet står som før.
+    assert.equal(await t.page.evaluate(() => document.documentElement.dataset.theme), undefined);
+  });
+
   it("viser plane objekter i xy-planet og tegner noe synlig", async () => {
     await t.type("A = (1, 2)");
     await t.type("f(x) = x^2 / 4");

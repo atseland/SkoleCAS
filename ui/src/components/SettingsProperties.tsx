@@ -12,6 +12,8 @@ import Dialog from "./Dialog";
 import Formula from "./Formula";
 import { Check, Choice } from "./SettingsPreferences";
 import { OBJECT_PALETTE } from "../generated/contract";
+import { cssColors } from "../canvas";
+import { colors } from "../theme";
 import SettingsTabs from "./SettingsTabs";
 
 
@@ -136,6 +138,12 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
     </>
   );
 
+  /** Fargen objektet har, som `#rrggbb`: palettfargene slås opp i temaet. */
+  const shownColor = () => {
+    colors();
+    return cssColors(document.documentElement)(values.color || OBJECT_PALETTE[0]);
+  };
+
   const colour = () => (
     <>
       <fieldset class="swatches">
@@ -159,7 +167,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         <span>{t("props.customColor")}</span>
         <input
           type="color"
-          value={values.color.startsWith("#") ? values.color : "#0f7c85"}
+          value={shownColor()}
           onInput={(e) => set("color", e.currentTarget.value)}
         />
       </label>

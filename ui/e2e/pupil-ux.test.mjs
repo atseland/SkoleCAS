@@ -116,7 +116,7 @@ describe("Elev- og lærerflyt", () => {
     const rows = t.page.locator(".cas-row");
     await rows.nth(0).getByText("Likningen er ikke løst. Trykk «Løs» for å finne løsningene.").waitFor();
     await enter(2, "Løs(x^2 + 1 = 0)");
-    await rows.nth(1).getByText("Ingen reelle løsninger. Komplekse løsninger (KLøs): {x = -i, x = i}").waitFor();
+    await rows.nth(1).getByText("Ingen reelle løsninger. Komplekse løsninger (KLøs):", { exact: false }).waitFor();
     await t.page.locator(".cas-keys").getByText("«Løs» løser en likning").waitFor();
     assert.deepEqual(await violations(), []);
 
@@ -130,6 +130,52 @@ describe("Elev- og lærerflyt", () => {
     await t.idle();
     await calc.press("Enter");
     await t.page.locator(".calc-note").getByText("Ingen reelle løsninger.").waitFor();
+    assert.deepEqual(await violations(), []);
+  });
+
+  it("setter de komplekse løsningene i hintet som matematikk, slik svar settes", async () => {
+    const lead = "Ingen reelle løsninger. Komplekse løsninger (KLøs):";
+    /** Formelen i hintet slik den står på skjermen, og teksten rundt den. */
+    const shown = async (note) => {
+      await note.locator(".katex").waitFor();
+      return note.evaluate((p) => {
+        const rest = p.cloneNode(true);
+        rest.querySelectorAll(".math").forEach((m) => m.remove());
+        return {
+          text: rest.textContent.trim(),
+          formula: p.querySelector(".katex-html").textContent.replace(/[\s\u200b]/g, ""),
+          said: p.querySelector("[role=math]")?.getAttribute("aria-label"),
+        };
+      });
+    };
+    const check = async (note) => {
+      const { text, formula, said } = await shown(note);
+      assert.equal(text, lead);
+      assert.equal(formula, "{x=\u22122i,x=2i}");
+      assert.ok(said && !said.includes("*"), said);
+    };
+
+    await t.type("Løs(x^2 = -4)");
+    await check(t.page.locator("[data-row] .search-note"));
+
+    await t.app("CAS");
+    const field = t.page.getByRole("combobox", { name: "Rad 1", exact: false });
+    await field.fill("Løs(x^2 = -4)");
+    await t.idle();
+    await field.press("Enter");
+    await t.idle();
+    await check(t.page.locator(".cas-row").first().locator("p.hint").filter({ hasText: lead }));
+
+    await t.app("Kalkulator");
+    const calc = t.page.getByRole("combobox", { name: "Regnestykke" });
+    await calc.fill("Løs(x^2 = -4)");
+    await t.idle();
+    await calc.press("Enter");
+    await check(t.page.locator(".calc-note"));
+    // Setningen rundt formelen følger språket.
+    await t.page.locator(".topbar select").selectOption("en");
+    await t.page.locator(".calc-note").getByText("Complex solutions (CSolve):", { exact: false }).waitFor();
+    await t.page.locator(".calc-note .katex").waitFor();
     assert.deepEqual(await violations(), []);
   });
 

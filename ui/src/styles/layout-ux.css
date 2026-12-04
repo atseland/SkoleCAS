@@ -1,10 +1,6 @@
-/* Layout og navigasjon (fiksbølge R3a). Importeres sist i App.tsx. */
+/* Layout og navigasjon. Importeres sist i App.tsx. */
 
 /* App-knappene krympes aldri; navnet på dokumentet viker først. */
-.apps {
-  flex: 1 1 auto;
-}
-
 .apps button {
   flex: 0 0 auto;
 }
@@ -90,6 +86,38 @@
   padding: 2px 10px;
   font-size: 12px;
   pointer-events: auto;
+}
+
+/* I et smalt grafikkfelt ville hjørnet dekket figuren: veiledningen står da som en stripe over
+   tegneflaten. Høyden rommer framdriften, så figuren ikke flytter seg mens det velges. */
+@container (max-width: 760px) {
+  .graphics > .tool-guide:not(.idle) {
+    position: static;
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    order: -1;
+    max-width: none;
+    min-height: 60px;
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+
+  .graphics > .tool-guide .tool-guide-foot {
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 2px;
+    width: 7.5em;
+    margin: 0;
+  }
+
+  .graphics > .tool-guide .tool-guide-picked {
+    order: 1;
+    margin: 0;
+  }
 }
 
 /* Lavere i små vinduer, så arbeidsflaten ikke forsvinner. */
