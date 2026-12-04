@@ -679,6 +679,7 @@
   "error.app.badZoom": "ugyldig skalering",
   "error.app.engineStopped": "motoren har stoppa",
   "error.solve.noReal": "Ingen reelle løysingar.",
+  "error.math.value": "{text}",
   "error.solve.noRealComplex": "Ingen reelle løysingar. Komplekse løysingar (KLøs): {solutions}",
   "error.solve.noRealUseComplex": "Ingen reelle løysingar. Likninga har komplekse løysingar; sjå dei med KLøs.",
   "error.solve.none": "Ingen løysingar.",

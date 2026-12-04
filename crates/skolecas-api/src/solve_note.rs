@@ -4,7 +4,7 @@
 use skolecas_expr::commands::{self, CasOp, Op};
 use skolecas_expr::{Expr, Message, msg};
 
-use crate::CasMode;
+use crate::{CasMode, ValueDto};
 
 /// Lengste tekst for de komplekse løsningene i selve beskjeden.
 const LENGTH: usize = 60;
@@ -35,11 +35,11 @@ pub(crate) fn empty_solution(
             let found = complex(Expr::call(asked, args.clone()));
             Some(match found {
                 Some(found @ Expr::List(_)) if !matches!(&found, Expr::List(v) if v.is_empty()) => {
-                    let solutions = skolecas_cas::display_text(&found);
-                    if solutions.chars().count() > LENGTH {
+                    let solutions = crate::cas_engine::shown(&found);
+                    if solutions.text.chars().count() > LENGTH {
                         msg!("solve.noRealUseComplex")
                     } else {
-                        msg!("solve.noRealComplex", solutions = solutions)
+                        msg!("solve.noRealComplex", solutions = math(solutions))
                     }
                 }
                 _ => msg!("solve.noReal"),
@@ -50,6 +50,12 @@ pub(crate) fn empty_solution(
         CasOp::NumericSolve => Some(msg!("solve.noneFound")),
         _ => None,
     }
+}
+
+/// Et uttrykk inne i en beskjed. Teksten er reserven; grensesnittet setter `latex` som formel,
+/// slik svar settes.
+fn math(value: ValueDto) -> Message {
+    msg!("math.value", text = value.text).with("latex", value.latex)
 }
 
 /// Hintet under en likning som er regnet ut uten å bli løst.

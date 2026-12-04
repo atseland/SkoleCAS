@@ -83,7 +83,7 @@ export class SpaceRenderer {
   private surfaces: Surface[] = [];
   private clip: Plane[] = [];
   private highlighted = new Set<number>();
-  private focus = new Color("#d97706");
+  private focus = new Color();
   labels: LabelItem[] = [];
   points: PointItem[] = [];
 

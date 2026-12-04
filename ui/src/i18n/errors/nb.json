@@ -679,6 +679,7 @@
   "error.app.badZoom": "ugyldig skalering",
   "error.app.engineStopped": "motoren er stoppet",
   "error.solve.noReal": "Ingen reelle løsninger.",
+  "error.math.value": "{text}",
   "error.solve.noRealComplex": "Ingen reelle løsninger. Komplekse løsninger (KLøs): {solutions}",
   "error.solve.noRealUseComplex": "Ingen reelle løsninger. Likningen har komplekse løsninger; se dem med KLøs.",
   "error.solve.none": "Ingen løsninger.",

@@ -44,6 +44,25 @@ describe("Sannsynlighet", () => {
   const computed = async () =>
     (await t.rpc("probability_compute", { settings: await stored() })).result.probability;
 
+  it("gir fordelingene navn på samme form på alle språk", async () => {
+    await open();
+    const select = t.page.locator("#probability-distribution");
+    const names = {
+      nb: ["Binomisk fordeling", "Hypergeometrisk fordeling", "Poissonfordeling", "Normalfordeling",
+        "Uniform fordeling", "Eksponentialfordeling", "Students t-fordeling", "Kjikvadratfordeling (χ²)"],
+      nn: ["Binomisk fordeling", "Hypergeometrisk fordeling", "Poissonfordeling", "Normalfordeling",
+        "Uniform fordeling", "Eksponentialfordeling", "Students t-fordeling", "Kjikvadratfordeling (χ²)"],
+      en: ["Binomial distribution", "Hypergeometric distribution", "Poisson distribution",
+        "Normal distribution", "Uniform distribution", "Exponential distribution",
+        "Student's t distribution", "Chi-squared distribution (χ²)"],
+    };
+    for (const [language, expected] of Object.entries(names)) {
+      await t.page.locator(".topbar select").selectOption(language);
+      await t.idle();
+      assert.deepEqual(await select.locator("option").allInnerTexts(), expected, language);
+    }
+  });
+
   it("binomisk: P(X ≤ 3) med n = 10 og p = 0.5", async () => {
     await open();
     // Å bare se på panelet endrer ikke dokumentet.
@@ -57,7 +76,7 @@ describe("Sannsynlighet", () => {
     assert.equal(await panel().locator("[data-moment=variance]").textContent(), "2.5");
     // Resultatet leses opp.
     const live = panel().locator("[aria-live=polite]").filter({ hasText: "P(X ≤ 3)" });
-    assert.match(await live.textContent(), /Fordeling: Binomisk\. P\(X ≤ 3\) er 17\.19 %/);
+    assert.match(await live.textContent(), /Binomisk fordeling\. P\(X ≤ 3\) er 17\.19 %/);
 
     await mode("P(X ≥ a)");
     await enter("Nedre grense a", "7");

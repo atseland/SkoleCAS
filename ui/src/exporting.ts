@@ -4,13 +4,11 @@ import type { ViewId } from "./api";
 import { ratioOf } from "./prefs";
 import { prefsApi, type ImageRequest } from "./prefsApi";
 import { cameras, sizes, viewportOf } from "./viewstate";
-import { copyPng, pngData } from "./canvas";
-
-const FALLBACK = { width: 900, height: 600 };
+import { copyPng, pngData, svgUrl, UNSHOWN } from "./canvas";
 
 export function imageRequest(view: ViewId, scale: number, transparent: boolean): ImageRequest {
   const shown = sizes[view][0]();
-  const size = shown && shown.width >= 1 && shown.height >= 1 ? shown : FALLBACK;
+  const size = shown && shown.width >= 1 && shown.height >= 1 ? shown : UNSHOWN;
   const viewport = viewportOf({ ...cameras[view][0](), ratio: ratioOf(view) }, size);
   return { view, viewport, scale, transparent };
 }
@@ -18,7 +16,7 @@ export function imageRequest(view: ViewId, scale: number, transparent: boolean):
 async function draw(request: ImageRequest): Promise<HTMLCanvasElement> {
   const svg = await prefsApi.renderSvg(request);
   const image = new Image();
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  image.src = svgUrl(svg);
   await image.decode();
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(request.viewport.widthPx * request.scale);

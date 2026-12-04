@@ -95,14 +95,3 @@
     0 0 3px var(--surface),
     0 0 3px var(--surface);
 }
-
-.space-label {
-  margin: -8px 0 0 3px;
-  font-size: 12px;
-}
-
-.space-point {
-  margin: -20px 0 0 7px;
-  font-size: 14px;
-  font-weight: 600;
-}

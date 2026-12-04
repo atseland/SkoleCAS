@@ -2,7 +2,7 @@
 import { createResource, For, Show } from "solid-js";
 import type { ObjectDto, ResultLine } from "../api";
 import { imageRequest } from "../exporting";
-import { errorText, t } from "../i18n";
+import { t } from "../i18n";
 import { panels } from "../layout";
 import { booleanValue } from "../lists";
 import { prefsApi } from "../prefsApi";
@@ -12,6 +12,8 @@ import { printPage } from "../transport";
 import Formula from "./Formula";
 import ResultLines from "./ResultLines";
 import { useCover } from "../cover";
+import { pngUrl, svgUrl } from "../canvas";
+import Note from "./Note";
 
 /** Linjene objektet står med på skjermen; ja/nei-svar skrives med ord. */
 const printed = (o: ObjectDto): ResultLine[] => {
@@ -28,16 +30,16 @@ export default function SettingsPrint(props: { onClose: () => void }) {
     () => space,
     () =>
       snapshot3d(2, false)
-        .then((canvas) => canvas.toDataURL("image/png"))
+        .then(pngUrl)
         .catch((reason) => (fail(reason), undefined)),
   );
   const [image] = createResource(
     () => flat,
     () =>
       prefsApi
-      .renderSvg(imageRequest("graphics", 1, false))
-      .then((svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`)
-      .catch((reason) => (fail(reason), undefined)),
+        .renderSvg(imageRequest("graphics", 1, false))
+        .then(svgUrl)
+        .catch((reason) => (fail(reason), undefined)),
   );
   useCover(() => view);
 
@@ -74,7 +76,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                 <li>
                   <Formula latex={o.latex} text={o.text} />
                   <ResultLines lines={printed(o)} space="\\quad " />
-                  <Show when={o.note}>{(note) => <p>{errorText(note())}</p>}</Show>
+                  <Show when={o.note}>{(note) => <Note note={note()} />}</Show>
                 </li>
               )}
             </For>
@@ -90,7 +92,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                     <Formula latex={row.inputLatex} text={row.input} />
                   </Show>
                   <ResultLines lines={row.result} space="\\quad " />
-                  <Show when={row.note}>{(note) => <p>{errorText(note())}</p>}</Show>
+                  <Show when={row.note}>{(note) => <Note note={note()} />}</Show>
                 </li>
               )}
             </For>

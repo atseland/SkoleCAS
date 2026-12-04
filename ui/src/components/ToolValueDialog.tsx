@@ -2,6 +2,7 @@ import { createSignal, Show } from "solid-js";
 import { api } from "../api";
 import { errorText, t, type Key } from "../i18n";
 import { tool } from "../layout";
+import { toolTitle } from "../customTools";
 import { fail } from "../state";
 import { apply, cancel, needsValue, setNeedsValue } from "../tools";
 import Dialog from "./Dialog";
@@ -37,7 +38,7 @@ function Value() {
   }
 
   return (
-    <Dialog title={t(`tool.${tool()}` as Key)} onCancel={() => void cancel()}>
+    <Dialog title={toolTitle(tool())} onCancel={() => void cancel()}>
       <form onSubmit={submit}>
         <label>
           {t(label)}

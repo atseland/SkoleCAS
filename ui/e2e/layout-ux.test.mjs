@@ -1,8 +1,9 @@
 // Layout, navigasjon og verktøy: topplinjen, veiledningen i grafikkfeltet, skjermtastaturet,
 // meldinger og menyer.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { GL, start } from "./harness.mjs";
+import { coordinates, GL, near, start } from "./harness.mjs";
 
 let t;
 
@@ -69,6 +70,11 @@ describe("Layout og navigasjon", () => {
       }
     }
     await t.page.locator(".topbar select").selectOption("nb");
+    // I et bredt, lavt vindu står app-velgeren sist i linjen.
+    await size(1280, 480);
+    assert.deepEqual(await topbarProblems(), [], "1280 × 480");
+    const left = async (selector) => (await t.page.locator(selector).boundingBox()).x;
+    assert.ok((await left(".apps")) > (await left(".topbar select")), "app-velgeren sist");
     await size(800, 600);
     await t.app("Kalkulator");
     await t.page.getByRole("combobox", { name: "Regnestykke" }).waitFor();
@@ -100,6 +106,99 @@ describe("Layout og navigasjon", () => {
     await t.press(t.page.locator(".tool-guide").getByRole("button", { name: "Avbryt" }));
     await t.page.locator(".tool-guide-foot").waitFor({ state: "detached" });
     await t.page.getByRole("button", { name: "Flytt", exact: true, pressed: true }).waitFor();
+  });
+
+  it("lar tilstandene til delelinjen og synlighetsprikken beholde formen", async () => {
+    await t.type("f(x) = x^2");
+    const look = (locator) =>
+      locator.evaluate((e) => {
+        const css = getComputedStyle(e);
+        return { clip: css.backgroundClip, width: css.width, color: css.backgroundColor };
+      });
+    // Prikken er 24 piksler å treffe med en skive på 18 inni, også når objektet vises.
+    const dot = t.page.locator("[data-row] .dot").first();
+    assert.equal(await dot.getAttribute("aria-pressed"), "true");
+    assert.deepEqual([(await look(dot)).width, (await look(dot)).clip], ["24px", "padding-box"]);
+    // Delelinjen er en tynn strek med bred treffflate; under pekeren skifter bare streken farge.
+    const splitter = t.page.locator(".splitter").first();
+    const resting = await look(splitter);
+    await splitter.hover();
+    const hovered = await look(splitter);
+    assert.notEqual(hovered.color, resting.color);
+    assert.deepEqual([hovered.width, hovered.clip], [resting.width, "padding-box"]);
+  });
+
+  it("viser objektets egen farge i feltet for egendefinert farge", async () => {
+    await t.typeAll("f(x) = x", "g(x) = x + 1", "h(x) = x + 2");
+    const { text, color } = (await t.named("h")) ?? {};
+    await t.press(t.page.getByRole("button", { name: `Meny for ${text}` }));
+    await t.press(t.page.getByRole("menuitem", { name: "Egenskaper …" }));
+    const box = t.page.getByRole("dialog");
+    await t.press(box.getByRole("tab", { name: "Farge" }));
+    const chosen = await box.locator("input[name=color]:checked").getAttribute("value");
+    assert.notEqual(chosen, "--obj-1", String(color));
+    const expected = await t.page.evaluate(
+      (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
+      chosen,
+    );
+    assert.equal(await box.locator("input[type=color]").inputValue(), expected);
+  });
+
+  it("dekker ikke tegneflaten med veiledningen når grafikkfeltet er smalt", async () => {
+    const guide = t.page.locator(".graphics .tool-guide");
+    const surface = () => t.canvas().boundingBox();
+    const overlap = async () => {
+      const [a, b] = [await guide.boundingBox(), await surface()];
+      const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+      const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+      return across > 0.5 && down > 0.5 ? { guide: a, canvas: b } : null;
+    };
+    await size(800, 600);
+    await t.app("Geometri");
+    const whole = await surface();
+    await t.tool("Mangekant");
+    const chosen = await surface();
+    assert.equal(await overlap(), null, "veiledningen ligger over tegneflaten");
+    // Figuren får resten av feltet.
+    assert.ok(chosen.height >= 0.8 * whole.height, JSON.stringify({ whole, chosen }));
+    await t.click(-2, -1);
+    await t.click(2, -1);
+    await guide.getByText("2 valgt").waitFor();
+    // Framdriften flytter ikke figuren midt i en konstruksjon.
+    assert.deepEqual(await surface(), chosen);
+    for (const language of ["nb", "nn", "en"]) {
+      await t.page.locator(".topbar select").selectOption(language);
+      await t.idle();
+      for (const [width, height] of [[800, 600], [800, 800], [1000, 700], [720, 480]]) {
+        await size(width, height);
+        assert.equal(await overlap(), null, `${language}, ${width} × ${height}`);
+        const [box, field] = [await guide.boundingBox(), await t.page.locator(".graphics").boundingBox()];
+        assert.ok(box.x >= field.x - 0.5 && box.x + box.width <= field.x + field.width + 0.5);
+        assert.ok(await guide.getByRole("button").isVisible());
+      }
+    }
+    await t.page.locator(".topbar select").selectOption("nb");
+    await size(800, 600);
+    // Klikkene treffer der de siktes etter at veiledningen har fått sin plass.
+    await t.click(0, 2);
+    await t.click(-2, -1);
+    const corners = await t.until(async () => {
+      const points = (await t.objects()).filter((o) => o.kind === "point");
+      return points.length === 3 && points;
+    }, "mangekanten");
+    const found = corners.map(coordinates);
+    for (const [i, [x, y]] of [[-2, -1], [2, -1], [0, 2]].entries()) {
+      near(found[i][0], x, 0.05);
+      near(found[i][1], y, 0.05);
+    }
+    // `E2E_SHOTS=<mappe>` tar bildet.
+    const shots = process.env.E2E_SHOTS;
+    if (shots) await t.page.screenshot({ path: join(shots, "veiledning-800.png") });
+    // Med god plass ligger veiledningen i hjørnet, og feltet beholder hele flaten.
+    await size(1280, 800);
+    const wide = await surface();
+    await t.press(guide.getByRole("button", { name: "Avbryt" }));
+    assert.deepEqual(await surface(), wide);
   });
 
   it("åpner ikke skjermtastaturet av seg selv med mus og tastatur, og husker valget", async () => {

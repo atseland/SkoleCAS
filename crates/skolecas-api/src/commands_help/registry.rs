@@ -99,6 +99,26 @@ const POLE: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "k = Ellipse(F, G, 5)", "P 
 const LOCUS_CIRCLE: &[&str] =
     &["O = (0, 0)", "c = Sirkel(O, 2)", "A = PunktPå(c, 1)", "B = (4, 0)", "M = Midtpunkt(A, B)"];
 
+/// Det elever oftest slår opp, i rekkefølgen den fulle listen viser det under «Mye brukt».
+pub(super) const COMMON: &[&str] = &[
+    "Løs",
+    "Forenkle",
+    "Utvid",
+    "Faktoriser",
+    "Nullpunkt",
+    "Ekstremalpunkt",
+    "Skjæring",
+    "Deriver",
+    "Integral",
+    "Tangent",
+    "NLøs",
+    "Linje",
+    "Mangekant",
+    "RegLin",
+    "Normalfordeling",
+    "Binomisk",
+];
+
 pub(super) static ENTRIES: &[Entry] = &[
     // Algebra.
     command(

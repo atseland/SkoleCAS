@@ -4,7 +4,7 @@ import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
 import type { Bar, Chart, Sample, Tick } from "../probability";
 import { colors } from "../theme";
-import { cssColors, fitCanvas } from "../canvas";
+import { cssColors, fitCanvas, fontOf } from "../canvas";
 
 interface Props {
   chart: Chart | undefined;
@@ -80,7 +80,7 @@ function draw(
   /** Midt i en piksel, så tynne streker blir skarpe. */
   const crisp = (v: number) => Math.round(v) + 0.5;
 
-  ctx.font = `12px ${getComputedStyle(ctx.canvas).fontFamily}`;
+  ctx.font = `12px ${fontOf(ctx.canvas)}`;
   ctx.lineWidth = 1;
   ctx.setLineDash([]);
 

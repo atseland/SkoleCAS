@@ -43,12 +43,12 @@ import {
 import A11yNavigator from "./A11yNavigator";
 import GraphicsTexts from "./GraphicsTexts";
 import ToolGuide from "./ToolGuide";
-import Icon from "./Icon";
 import TraceControls from "./TraceControls";
 import { coalescing } from "../queue";
 import { fitCanvas } from "../canvas";
 import { listenZoom } from "../canvasGestures";
 import HistoryCorner from "./HistoryCorner";
+import ViewCorner from "./ViewCorner";
 import { createWording } from "../wording";
 
 const MIN_SCALE = 1e-9;
@@ -480,90 +480,69 @@ export default function GraphicsView(props: { view: ViewId }) {
 
   return (
     <div class="graphics">
-      <canvas
-        ref={canvas}
-        tabindex="0"
-        role="application"
-        aria-label={t("a11y.canvas")}
-        aria-describedby={`${props.view}-description`}
-        style={{
-          cursor: hover()?.draggable ? "move" : tool() === "move" ? "grab" : "crosshair",
-        }}
-        onPointerDown={pointerDown}
-        onPointerMove={pointerMove}
-        onPointerUp={pointerUp}
-        onPointerCancel={pointerEnd}
-        onLostPointerCapture={pointerEnd}
-        onPointerLeave={() => {
-          setCursor(undefined);
-          setHover(undefined);
-          rubberBand(undefined);
-          setPreview(NOTHING);
-        }}
-        onKeyDown={keys}
-        onContextMenu={(event) => void contextMenu(event)}
-      />
-      <GraphicsTexts list={list()} camera={camera()} size={size()} />
-      <p id={`${props.view}-description`} class="visually-hidden">
-        {summary()}
-        <Show when={selectedText()}>{(text) => ` ${t("graphics.selected", { text: text() })}`}</Show>
-      </p>
-      <A11yNavigator
-        view={props.view}
-        viewport={visible}
-        selected={selected}
-        onSelect={setSelected}
-        onPick={(id) => {
-          const vp = visible();
-          if (vp) pickObject(id, vp);
-        }}
-        onPoint={(x, y) => toolAt(x, y)}
-        onMove={moveBy}
-        onSummary={setSummary}
-        register={(enter) => (enterList = enter)}
-      />
-      <HistoryCorner />
-      <div class="corner bottom-right">
-        <button
-          type="button"
-          class="icon-button"
-          aria-label={t("graphics.home")}
-          title={t("graphics.home")}
-          onClick={() => setCamera(HOME)}
-        >
-          <Icon name="home" />
-        </button>
-        <button
-          type="button"
-          class="icon-button"
-          aria-label={t("graphics.zoomIn")}
-          title={t("graphics.zoomIn")}
-          onClick={() => zoom(ZOOM_STEP)}
-        >
-          <Icon name="plus" />
-        </button>
-        <button
-          type="button"
-          class="icon-button"
-          aria-label={t("graphics.zoomOut")}
-          title={t("graphics.zoomOut")}
-          onClick={() => zoom(1 / ZOOM_STEP)}
-        >
-          <Icon name="minus" />
-        </button>
+      {/* Tegneflaten med alt som ligger oppå den; i et smalt felt står veiledningen utenfor. */}
+      <div class="graphics-surface">
+        <canvas
+          ref={canvas}
+          tabindex="0"
+          role="application"
+          aria-label={t("a11y.canvas")}
+          aria-describedby={`${props.view}-description`}
+          style={{
+            cursor: hover()?.draggable ? "move" : tool() === "move" ? "grab" : "crosshair",
+          }}
+          onPointerDown={pointerDown}
+          onPointerMove={pointerMove}
+          onPointerUp={pointerUp}
+          onPointerCancel={pointerEnd}
+          onLostPointerCapture={pointerEnd}
+          onPointerLeave={() => {
+            setCursor(undefined);
+            setHover(undefined);
+            rubberBand(undefined);
+            setPreview(NOTHING);
+          }}
+          onKeyDown={keys}
+          onContextMenu={(event) => void contextMenu(event)}
+        />
+        <GraphicsTexts list={list()} camera={camera()} size={size()} />
+        <p id={`${props.view}-description`} class="visually-hidden">
+          {summary()}
+          <Show when={selectedText()}>{(text) => ` ${t("graphics.selected", { text: text() })}`}</Show>
+        </p>
+        <A11yNavigator
+          view={props.view}
+          viewport={visible}
+          selected={selected}
+          onSelect={setSelected}
+          onPick={(id) => {
+            const vp = visible();
+            if (vp) pickObject(id, vp);
+          }}
+          onPoint={(x, y) => toolAt(x, y)}
+          onMove={moveBy}
+          onSummary={setSummary}
+          register={(enter) => (enterList = enter)}
+        />
+        <HistoryCorner />
+        <ViewCorner
+          onHome={() => setCamera(HOME)}
+          onZoomIn={() => zoom(ZOOM_STEP)}
+          onZoomOut={() => zoom(1 / ZOOM_STEP)}
+        />
+        <TraceControls shown={list().items.some((i) => i.type === "dots" || i.type === "ghost")} />
+        <Show when={coordinates()}>
+          <p class="coordinates" aria-label={t("graphics.coordinates")}>
+            {coordinates()}
+          </p>
+        </Show>
+        <Show when={failure()}>
+          <p class="error overlay" role="alert">
+            {failure()}
+          </p>
+        </Show>
       </div>
-      <TraceControls shown={list().items.some((i) => i.type === "dots" || i.type === "ghost")} />
       <ToolGuide hint={tool() === "move" ? undefined : toolHint(tool())} />
-      <Show when={coordinates()}>
-        <p class="coordinates" aria-label={t("graphics.coordinates")}>
-          {coordinates()}
-        </p>
-      </Show>
-      <Show when={failure()}>
-        <p class="error overlay" role="alert">
-          {failure()}
-        </p>
-      </Show>
     </div>
   );
 }
