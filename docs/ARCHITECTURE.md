@@ -142,8 +142,8 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
 
 - Navneoppløsning (`xy` → `x*y` vs. definert `xy`) gjøres med `ParseContext` fra api/`Session`,
   som kjenner definerte navn.
-- All numerikk (rotsøk, ekstremalpunkter, Newtons metode, numerisk integrasjon) ligger i num og
-  regner på `f64`-funksjoner; cas bygger på num, ikke omvendt. Det cas eier selv, er veien fra
+- All numerikk (rotsøk, ekstremalpunkter, Newtons metode, numerisk integrasjon, grenseanslag,
+  eliminasjon) ligger i num og regner på `f64`-funksjoner; cas bygger på num, ikke omvendt. Det cas eier selv, er veien fra
   symbolsk uttrykk til pålitelig flyttall (`cas/src/numeric.rs`), arbeidsbudsjettet (gis til søkene
   som en `Charge`) og feilmeldingene. num har to søk med ulike garantier og én
   integrasjon, se modulkommentarene i `num/src/search` og `num/src/quadrature`.

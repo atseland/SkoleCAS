@@ -101,10 +101,14 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   viser en dump ned mot null (`|f| < 1`) mellom dem, og kan ellers overses. Det samme kan en
   dobbeltrot som ikke gir fortegnsskifte, og en spiss rot i et irrasjonalt punkt som ikke er
   rot i en egen del av uttrykket (`abs(cbrt(x^2 - 2) + x - sqrt(2))`).
-* **Hull i en funksjon med svært små verdier** (`Nullpunkt((x - sqrt(2))/(10^12 (x^2 - 2)),
-  0, 3)`): er verdiene under `10^-12` rundt hullet, kan det bli meldt som nullpunkt.
-* **Ekstremalpunkter i spisser utenfor origo** (`Ekstremalpunkt(abs(x - 1)^(1/6), -5, 5)`) kan
-  avvises fordi den deriverte er ren avrundingsstøy tett ved punktet.
+* **Verdier nær flyttallsstøyen**: en funksjon som går ned til under `10^-12` i en lukket kant
+  av definisjonsmengden (`NLøs(sqrt(x - 1) + 10^(-13) = 0, x, 0, 3)`), eller har en dump under
+  `10^-10` som går minst hundre ganger dypere enn nabopunktene (`Nullpunkt((x - 0.3)^2 +
+  10^(-18), -1, 1)`), meldes som nullpunkt. Hull (brudd på `≠ 0` eller `> 0`) meldes ikke; en
+  ekte rot nærmere en pol enn omtrent `10^-12` regnes som del av hullet.
+* **Spisser og knekk**: mellom dem søkes den deriverte for seg, så et annet ekstremal- eller
+  vendepunkt nærmere en knekk enn `10^-6` (relativt) vises ikke. En spiss flatere enn omtrent
+  `abs(x - a)^(1/180)` kan ikke skilles fra et sprang og tas ikke med.
 * **Røtter svært nær en pol eller definisjonskant** (avstand rundt `10^-10`) har færre riktige
   sifre enn de 12 som vises; innsetting kan da gi stort avvik.
 * **`NLøs` med intervall** øker oppløsningen til antall røtter står stille. Svært tette røtter kan
@@ -115,12 +119,14 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * **`Numerisk` med delvis utslokning** viser færre sifre enn bedt om (`Numerisk(1 - cos(0.0001))`
   gir `0.000000005`).
 * **Numeriske grenser** (6 sifre) er anslag fra stikkprøver, ikke bevis, også når svaret er `∞`
-  eller `-∞`. En funksjon som først endrer seg langt ute (f.eks. et ledd som `x/10^12`) kan lure
+  eller `-∞`. Går verdiene ut av flyttallenes område før tre tierpotenser er prøvd
+  (`Grense((1 + 1/x)^(x^2)/e^x, inf)`, sann verdi `e^(-1/2)`), avvises grensen. En funksjon som først endrer seg langt ute (f.eks. et ledd som `x/10^12`) kan lure
   anslaget.
 * **Numerisk integrasjon** deler tett rundt endepunktene og nullpunktene til den deriverte. Når
-  de ikke kan finnes (også med `abs`, `min`, `max` og funksjoner med sprang), må to ulike
-  oppdelinger være enige; en smal topp i en integrand som også har annet innhold, kan da bli
-  oversett begge ganger.
+  de ikke kan finnes (også med `abs`, `min`, `max` og funksjoner med sprang), deles det i stedet
+  tett der polynomdelene er null eller snur og der andre sammensatte argumenter er null, og to
+  ulike oppdelinger må være enige. En smal topp et annet sted, i en integrand som også har annet
+  innhold, kan da bli oversett begge ganger.
 
 ## Definisjonsmengder
 

@@ -11,7 +11,6 @@ use crate::arith;
 use crate::convert;
 use crate::error::{CasError, Result, unsupported};
 use crate::linear;
-use crate::mpoly;
 use crate::node;
 use crate::upoly::UPoly;
 
@@ -106,11 +105,7 @@ fn decompose(expr: &Expr, var: Option<&str>) -> Result<Expr> {
     if symbols.iter().any(|s| *s != var) {
         return Err(not_rational());
     }
-    let (rat, gens) = mpoly::rational_form(&node, false)?;
-    let x = node::sym(&var);
-    let (Some(n), Some(d)) =
-        (UPoly::from_mpoly(&rat.n, &gens, &x), UPoly::from_mpoly(&rat.d, &gens, &x))
-    else {
+    let Some((n, d)) = UPoly::fraction_of(&node, &node::sym(&var))? else {
         return Err(not_rational());
     };
     if d.is_zero() {

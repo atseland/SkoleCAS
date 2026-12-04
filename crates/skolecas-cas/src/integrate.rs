@@ -11,7 +11,6 @@ use crate::arith;
 use crate::calculus::{self, differentiate};
 use crate::constraint::{self, Constraint};
 use crate::error::{CasError, Result, unsupported};
-use crate::mpoly;
 use crate::node::{self, Node, func1};
 use crate::numeric::{self, Fun};
 use crate::partial;
@@ -19,6 +18,7 @@ use crate::placeholder::SUBSTITUTE;
 use crate::simplify::{self, simplify};
 use crate::solve::{self, Domain};
 use crate::upoly::UPoly;
+use skolecas_num::quadrature;
 
 const MAX_DEPTH: u32 = 6;
 
@@ -170,20 +170,12 @@ fn table(f: &Node, x: &str) -> Option<Node> {
     }
 }
 
-/// Koeffisientene til `f` som andregradspolynom i `x` med tallkoeffisienter.
-fn polynomial_in(f: &Node, x: &str) -> Option<UPoly> {
-    let (rat, gens) = mpoly::rational_form(f, false).ok()?;
-    let scale = rat.d.as_constant()?;
-    let p = UPoly::from_mpoly(&rat.n, &gens, &node::sym(x))?;
-    Some(p.scale(&scale.recip()))
-}
-
 /// `1/√(c − k·x²)` og `1/√(x² + c)`.
 fn inverse_roots(b: &Node, e: &Node, x: &str) -> Option<Node> {
     if *e != node::ratio(-1, 2) {
         return None;
     }
-    let p = polynomial_in(b, x)?;
+    let p = UPoly::of(b, &node::sym(x))?;
     if p.degree() != 2 || !p.coeff(1).is_zero() {
         return None;
     }
@@ -214,11 +206,8 @@ fn expanded(f: &Node, x: &str, depth: u32) -> Option<Node> {
 
 /// Rasjonale funksjoner med tallkoeffisienter: polynomdivisjon og delbrøkoppspalting.
 fn rational(f: &Node, x: &str) -> Option<Node> {
-    let (rat, gens) = mpoly::rational_form(f, false).ok()?;
     let var = node::sym(x);
-    let convert = |p: &mpoly::MPoly| UPoly::from_mpoly(p, &gens, &var);
-    let numerator = convert(&rat.n)?;
-    let denominator = convert(&rat.d)?;
+    let (numerator, denominator) = UPoly::fraction_of(f, &var).ok()??;
     if denominator.degree() == 0 || denominator.degree() > 12 {
         return None;
     }
@@ -664,6 +653,70 @@ fn features(f: &Node, x: &str) -> Option<Vec<f64>> {
     Some(roots.list.iter().filter_map(|r| numeric::value(&r.value)).collect())
 }
 
+/// Flest hint kvadraturen får, og flest deluttrykk som søkes numerisk for å finne dem.
+const MAX_HINTS: usize = 60;
+const MAX_SEARCHED: usize = 4;
+
+/// Steder en smal topp kan gjemme seg når integranden som helhet ikke har kjente topper: der en
+/// polynomdel er null eller snur (`e^(−10^6 (x − c)^2) + 1/x`), og der et annet sammensatt
+/// argument eller grunntall er null (`e^(−10^8 (e^x − 2)^2)`).
+fn peak_hints(f: &Node, x: &str, (low, high): (f64, f64)) -> Vec<f64> {
+    fn walk(
+        n: &Node,
+        x: &str,
+        argument: bool,
+        polynomials: &mut Vec<UPoly>,
+        other: &mut Vec<Node>,
+    ) {
+        if !n.depends_on(x) || crate::budget::exhausted() {
+            return;
+        }
+        let polynomial =
+            |n: &Node| UPoly::of(n, &node::sym(x)).filter(|p| (1..=12).contains(&p.degree()));
+        let mut found = (n.size() <= 60).then(|| polynomial(n)).flatten();
+        if found.is_none()
+            && let Node::Add(terms) = n
+        {
+            if argument && !other.contains(n) {
+                other.push(n.clone());
+            }
+            // Polynomleddene samlet: eksponenten kan stå ganget ut ved siden av andre ledd.
+            let part: Vec<Node> =
+                terms.iter().filter(|t| polynomial(t).is_some()).cloned().collect();
+            found = polynomial(&node::add(part));
+        }
+        if let Some(p) = found
+            && !polynomials.contains(&p)
+        {
+            polynomials.push(p);
+        }
+        let inside = matches!(n, Node::Func(..) | Node::Pow(..));
+        for c in n.children() {
+            walk(c, x, inside, polynomials, other);
+        }
+    }
+    let (mut polynomials, mut other) = (Vec::new(), Vec::new());
+    walk(f, x, false, &mut polynomials, &mut other);
+    let mut out = Vec::new();
+    for p in polynomials.iter().take(MAX_HINTS) {
+        for q in [p.clone(), p.derivative()] {
+            if let Some(c) = q.0.iter().map(ToPrimitive::to_f64).collect::<Option<Vec<_>>>() {
+                out.extend(numeric::polynomial_roots(&c));
+            }
+        }
+    }
+    for g in other.iter().take(MAX_SEARCHED) {
+        if let Ok(fun) = Fun::new(g, x) {
+            out.extend(numeric::roots_in(&|t| fun.at(t), low, high));
+        }
+    }
+    out.retain(|h| (low..=high).contains(h));
+    out.sort_by(f64::total_cmp);
+    out.dedup();
+    out.truncate(MAX_HINTS);
+    out
+}
+
 /// Bestemt integral. Det andre resultatet er usant når svaret er numerisk.
 pub(crate) fn definite(
     f: &Node,
@@ -697,6 +750,7 @@ pub(crate) fn definite(
         return Err(CasError::Undefined);
     }
     let found = OnceCell::new();
+    let hinted = OnceCell::new();
     let numeric_value = |low: f64, high: f64| -> Result<f64> {
         if !low.is_finite() || !high.is_finite() {
             return unsupported(msg!("cas.improperUnknown"));
@@ -707,7 +761,13 @@ pub(crate) fn definite(
         }
         let fun = Fun::new(&f, x)?;
         let features = found.get_or_init(|| features(&f, x));
-        numeric::quadrature(&|t| fun.at(t), low, high, features.as_deref(), piecewise(&f))
+        let range = (low.min(high), low.max(high));
+        let hints: &[f64] = match features {
+            Some(_) => &[],
+            None => hinted.get_or_init(|| peak_hints(&f, x, range)),
+        };
+        let known = quadrature::Known { features: features.as_deref(), hints };
+        numeric::quadrature(&|t| fun.at(t), low, high, known, piecewise(&f))
     };
     // En antiderivert uten endelig grense viser at integralet divergerer.
     let diverges = Cell::new(false);

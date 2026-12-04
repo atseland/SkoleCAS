@@ -65,6 +65,7 @@ pub(crate) fn numeric_roots(
             let difference = convert::difference(expr)?;
             add_factor_roots(&mut found, &difference, &f, &conditions, var, (a, b))?;
             add_edge_roots(&mut found, &f, &conditions, var, (a, b));
+            found.retain(|x| !in_hole(&conditions, var, *x));
             if found.is_empty() && !proves_no_roots(expr, var, (a, b)) {
                 return Err(nothing_found(a, b));
             }
@@ -74,6 +75,7 @@ pub(crate) fn numeric_roots(
         None => {
             let (mut found, endless) = global_roots(&f, &conditions, var);
             add_edge_roots(&mut found, &f, &conditions, var, (f64::NEG_INFINITY, f64::INFINITY));
+            found.retain(|x| !in_hole(&conditions, var, *x));
             if endless {
                 return unsupported(msg!("cas.verySolutions"));
             }
@@ -91,9 +93,13 @@ pub(crate) fn numeric_roots(
 pub(crate) fn numeric_near(expr: &Expr, var: &str, start: f64) -> Result<Vec<Solution>> {
     let fun = function_of(expr, var)?;
     let f = |x: f64| fun.at(x);
-    let found = numeric::newton(&f, start).or_else(|| {
+    let mut conditions = Vec::new();
+    constraint::as_written(expr, var, &mut conditions);
+    let real = |x: &f64| !in_hole(&conditions, var, *x);
+    let found = numeric::newton(&f, start).filter(real).or_else(|| {
         numeric::roots_global(&f)
             .into_iter()
+            .filter(real)
             .min_by(|a, b| (a - start).abs().total_cmp(&(b - start).abs()))
     });
     if found.is_none() {

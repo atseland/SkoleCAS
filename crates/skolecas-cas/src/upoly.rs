@@ -6,7 +6,8 @@ use num_rational::BigRational;
 use num_traits::{One, Signed, Zero};
 
 use crate::arith;
-use crate::mpoly::{Gens, MPoly};
+use crate::error::Result;
+use crate::mpoly::{self, Gens, MPoly};
 use crate::node::{self, Node};
 
 const MAX_KRONECKER_TRIES: usize = 20_000;
@@ -36,6 +37,20 @@ impl UPoly {
             }
             None => p.as_constant().map(UPoly::constant),
         }
+    }
+
+    /// Teller og nevner når `node` er en rasjonal funksjon av `x` med tallkoeffisienter.
+    pub(crate) fn fraction_of(node: &Node, x: &Node) -> Result<Option<(UPoly, UPoly)>> {
+        let (rat, gens) = mpoly::rational_form(node, false)?;
+        let convert = |p: &MPoly| UPoly::from_mpoly(p, &gens, x);
+        Ok(convert(&rat.n).zip(convert(&rat.d)))
+    }
+
+    /// `node` som polynom i `x` med tallkoeffisienter.
+    pub(crate) fn of(node: &Node, x: &Node) -> Option<UPoly> {
+        let (numerator, denominator) = UPoly::fraction_of(node, x).ok()??;
+        (denominator.degree() == 0 && !denominator.is_zero())
+            .then(|| numerator.scale(&denominator.lead().recip()))
     }
 
     /// Polynomet som uttrykk i `x`.

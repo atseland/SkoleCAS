@@ -258,7 +258,7 @@ fn cas6_narrow_peaks_are_found() {
     // Smal topp der stasjonære punkter ikke kan finnes symbolsk: aldri et selvsikkert galt svar.
     right_or_refused(&[(
         "Integral(e^(-10^6*(x - 7.123456)^2 + sin(x)/10^9), x, -900, 1000)",
-        &["0.00177245385091", "0.00177245385255", "0.00177245385325"],
+        &["0.00177245385223"],
     )]);
 }
 

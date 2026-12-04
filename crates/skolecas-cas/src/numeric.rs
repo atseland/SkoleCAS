@@ -92,6 +92,24 @@ pub(crate) fn reliable(node: &Node) -> Value {
     if loss < 1e-11 { Value::Cancelled(v) } else { Value::Good(v) }
 }
 
+/// Graden til leddet `c·var^k`, når det er et.
+fn power_term(t: &Node, var: &str) -> Option<(BigRational, usize)> {
+    let (c, rest) = node::split_coeff(t);
+    let k = match &rest {
+        r if r.is_one() => 0,
+        Node::Sym(s) if s == var => 1,
+        Node::Pow(b, e) if matches!(&**b, Node::Sym(s) if s == var) => {
+            e.as_num().filter(|r| r.is_integer())?.numer().to_usize().filter(|k| *k <= 200)?
+        }
+        _ => return None,
+    };
+    Some((c, k))
+}
+
+fn is_power_term(t: &Node, var: &str) -> bool {
+    power_term(t, var).is_some()
+}
+
 /// Et polynom med brøkkoeffisienter, regnet ut slik at utslokning ikke ødelegger verdien.
 struct Polynomial {
     exact: Vec<BigRational>,
@@ -104,18 +122,7 @@ impl Polynomial {
         let Node::Add(terms) = node else { return None };
         let mut exact: Vec<BigRational> = Vec::new();
         for t in terms {
-            let (c, rest) = node::split_coeff(t);
-            let k = match &rest {
-                r if r.is_one() => 0,
-                Node::Sym(s) if s == var => 1,
-                Node::Pow(b, e) if matches!(&**b, Node::Sym(s) if s == var) => e
-                    .as_num()
-                    .filter(|r| r.is_integer())?
-                    .numer()
-                    .to_usize()
-                    .filter(|k| *k <= 200)?,
-                _ => return None,
-            };
+            let (c, k) = power_term(t, var)?;
             if exact.len() <= k {
                 exact.resize(k + 1, BigRational::zero());
             }
@@ -163,7 +170,22 @@ fn extract_polynomials(node: &Node, var: &str, out: &mut Vec<Polynomial>) -> Nod
             Box::new(extract_polynomials(b, var, out)),
             Box::new(extract_polynomials(x, var, out)),
         ),
-        Node::Add(a) => Node::Add(a.iter().map(|c| extract_polynomials(c, var, out)).collect()),
+        Node::Add(a) => {
+            // Polynomleddene kan også stå ganget ut ved siden av andre ledd, som i
+            // `x^2 - 14x + 49 + sin(x)`.
+            let (part, mut rest): (Vec<Node>, Vec<Node>) =
+                a.iter().cloned().partition(|t| is_power_term(t, var));
+            match Polynomial::new(&Node::Add(part.clone()), var) {
+                Some(p) if !rest.is_empty() => {
+                    out.push(p);
+                    let name = node::sym(&placeholder::polynomial(out.len() - 1));
+                    rest = rest.iter().map(|c| extract_polynomials(c, var, out)).collect();
+                    rest.push(name);
+                    Node::Add(rest)
+                }
+                _ => Node::Add(a.iter().map(|c| extract_polynomials(c, var, out)).collect()),
+            }
+        }
         Node::Mul(a) => Node::Mul(a.iter().map(|c| extract_polynomials(c, var, out)).collect()),
         other => other.clone(),
     }
@@ -253,10 +275,10 @@ pub(crate) fn quadrature(
     f: &dyn Fn(f64) -> f64,
     a: f64,
     b: f64,
-    features: Option<&[f64]>,
+    known: quadrature::Known,
     piecewise: bool,
 ) -> Result<f64> {
-    quadrature::checked(f, a, b, features, piecewise).map_err(|refusal| match refusal {
+    quadrature::checked(f, a, b, known, piecewise).map_err(|refusal| match refusal {
         Refusal::Undefined => CasError::Undefined,
         Refusal::Divergent => CasError::DivergentIntegral,
         Refusal::Unseen => CasError::Unsupported(msg!("cas.narrowPeak")),

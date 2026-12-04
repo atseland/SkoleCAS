@@ -11,6 +11,10 @@ pub enum Approach {
     Unknown,
 }
 
+/// Færre tierpotenser enn dette før verdiene går ut av flyttallenes område sier ingenting om hva
+/// som skjer videre (`(1 + 1/x)^(x²)/e^x` ser ut til å vokse, men går mot `e^(−1/2)`).
+const MIN_DECADES: usize = 3;
+
 /// To anslag som stemmer overens. Toleransen er relativ: en funksjon med små verdier er ikke
 /// dermed konstant.
 fn agree(a: f64, b: f64) -> bool {
@@ -65,7 +69,7 @@ pub fn approach(f: &dyn Fn(f64) -> f64, at: f64, side: f64) -> Approach {
     }
     // Mot uendelig gir overløp ofte `∞ − ∞`; da brukes verdiene før det skjer.
     let usable = groups.iter().take_while(|g| g.iter().all(|v| !v.is_nan())).count();
-    if usable < if at.is_infinite() { 2 } else { groups.len() } {
+    if usable < if at.is_infinite() { MIN_DECADES } else { groups.len() } {
         return Approach::Unknown;
     }
     let groups = &groups[..usable];
@@ -161,6 +165,33 @@ fn diverges(groups: &[Vec<f64>]) -> bool {
     }
     // Logaritmisk vekst: like store tillegg for hver tierpotens.
     let steps: Vec<f64> = tail.windows(2).map(|w| w[1][0].abs() - w[0][0].abs()).collect();
-    steps.iter().all(|s| s.is_finite() && *s > 0.1)
+    steps.len() >= MIN_DECADES
+        && steps.iter().all(|s| s.is_finite() && *s > 0.1)
         && steps.windows(2).skip(1).all(|w| w[1] > 0.98 * w[0])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const UP: f64 = f64::INFINITY;
+
+    #[test]
+    fn clear_behaviour_is_estimated() {
+        assert_eq!(approach(&|x| x.ln(), UP, 1.0), Approach::Value(UP));
+        assert_eq!(approach(&|x| 1.0 / x, UP, 1.0), Approach::Value(0.0));
+        assert_eq!(approach(&|x| x.ln(), 0.0, 1.0), Approach::Value(-UP));
+        assert_eq!(approach(&|x| x.sqrt(), 0.0, -1.0), Approach::Outside);
+        assert_eq!(approach(&|x| x.sin(), UP, 1.0), Approach::Unknown);
+    }
+
+    #[test]
+    fn two_decades_before_overflow_say_nothing() {
+        // Går mot e^(−1/2), men blir ∞·0 fra x ≈ 710.
+        let f = |x: f64| (1.0 + 1.0 / x).powf(x * x) * (-x).exp();
+        assert_eq!(approach(&f, UP, 1.0), Approach::Unknown);
+        // Verdier som bare finnes i to tierpotenser, kan heller ikke se konstante ut.
+        let g = |x: f64| if x < 500.0 { 1.0 } else { f64::NAN };
+        assert_eq!(approach(&g, UP, 1.0), Approach::Unknown);
+    }
 }

@@ -59,11 +59,15 @@ fn changes_sign(g: &Node, var: &str, at: f64, others: &[f64]) -> Result<bool> {
 }
 
 fn point(f: &Node, var: &str, root: &Root) -> Result<Option<Expr>> {
-    let y = f.subs(var, &root.value);
-    if y == Node::Undefined {
+    point_with(root, &f.subs(var, &root.value))
+}
+
+/// Punktet `(x, y)` for roten `root`; `y` er verdien der.
+fn point_with(root: &Root, y: &Node) -> Result<Option<Expr>> {
+    if *y == Node::Undefined {
         return Ok(None);
     }
-    let y = simplify(&y)?;
+    let y = simplify(y)?;
     if !y.has_symbols() && numeric::value(&y).is_none() {
         return Ok(None);
     }
@@ -73,22 +77,23 @@ fn point(f: &Node, var: &str, root: &Root) -> Result<Option<Expr>> {
     Ok(Some(Expr::Tuple(vec![x, y])))
 }
 
-/// Punkter der `f` er sammenhengende, men den deriverte `d` ikke finnes (knekk, loddrett
+/// Et knekkpunkt: roten til `argument` (`u` i `abs(u)` eller `u^(1/3)`).
+struct Kink {
+    root: Root,
+    argument: Node,
+}
+
+/// Punkter der `f` er sammenhengende, men den deriverte `d` ikke finnes (knekk, spiss, loddrett
 /// tangent). Der kan `d` skifte fortegn uten å ha et nullpunkt.
-fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>> {
+fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Kink>> {
     let mut conditions = Vec::new();
     constraint::as_written(&convert::to_expr(d)?, var, &mut conditions);
     let mut suspects: Vec<Node> = conditions.iter().map(|c| c.argument().clone()).collect();
     absolute_arguments(f, &mut suspects);
     let fun = Fun::new(f, var)?;
-    let mut out: Vec<Root> = Vec::new();
+    let mut out: Vec<Kink> = Vec::new();
     for g in suspects.into_iter().filter(|g| g.depends_on(var)) {
-        // abs(u) og u^(2/3) er null akkurat der u er det.
-        let g = match &g {
-            Node::Func(n, a) if n == "abs" && a.len() == 1 => a[0].clone(),
-            Node::Pow(b, e) if e.as_num().is_some_and(Signed::is_positive) => (**b).clone(),
-            _ => g,
-        };
+        let g = vanishing_argument(g);
         // Eksakte nullpunkter hvis de finnes; ellers numerisk i intervallet.
         let zeros = match zeros_of(&g, var, None) {
             Ok(list) => list,
@@ -102,25 +107,86 @@ fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec
             if range.is_some_and(|(a, b)| at < a || at > b) {
                 continue;
             }
-            if continuous(&fun, at) {
-                out.push(r);
+            let y = value_at_kink(f, var, &g, &r).and_then(|y| numeric::value(&y));
+            if continuous(&fun, at, y.unwrap_or_else(|| fun.at(at))) {
+                out.push(Kink { root: r, argument: g.clone() });
             }
         }
     }
     Ok(out)
 }
 
-/// Går `f` mot `f(at)` fra begge sider? Ved en bratt spiss (`|x|^(1/6)`) er avstanden ennå stor
-/// tett ved, men den krymper; ved et sprang står den stille.
-fn continuous(f: &Fun, at: f64) -> bool {
+/// `abs(u)` og `u^(2/3)` er null akkurat der `u` er det.
+fn vanishing_argument(g: Node) -> Node {
+    match g {
+        Node::Func(n, mut a) if n == "abs" && a.len() == 1 => vanishing_argument(a.remove(0)),
+        Node::Pow(b, e) if e.as_num().is_some_and(Signed::is_positive) => vanishing_argument(*b),
+        other => other,
+    }
+}
+
+/// Verdien av `f` i knekkpunktet. Er roten bare tilnærmet, settes argumentet lik null i stedet:
+/// flyttallsresten ville ellers blitt blåst opp (`abs(cos x)^(1/6)` er `0.002` i det nærmeste
+/// flyttallet til `π/2`). `None` når `argument` ikke står i `f`, eller verdien ikke finnes.
+fn value_at_kink(f: &Node, var: &str, argument: &Node, root: &Root) -> Option<Node> {
+    let f = if root.exact {
+        f.clone()
+    } else {
+        let replaced = f.replace(argument, &node::n(0));
+        if replaced == *f {
+            return None;
+        }
+        replaced
+    };
+    let y = simplify(&f.subs(var, &root.value)).ok()?;
+    (y != Node::Undefined).then_some(y)
+}
+
+/// Går `f` mot verdien `y` i `at` fra begge sider? Ved en bratt spiss (`|x|^(1/20)`) er
+/// avstanden ennå stor tett ved, men den krymper; ved et sprang står den stille.
+fn continuous(f: &Fun, at: f64, y: f64) -> bool {
     let size = at.abs().max(1.0);
-    let y = f.at(at);
     y.is_finite()
         && [-1.0, 1.0].iter().all(|side| {
             let gap = |h: f64| (f.at(at + side * h * size) - y).abs();
             let near = gap(1e-9);
-            near < 1e-2 || gap(1e-13) < 0.5 * near
+            // `|h|^p` krymper med `10^(-4p)` over disse avstandene; et sprang krymper ikke.
+            near < 1e-2 || gap(1e-13) < 0.95 * near
         })
+}
+
+/// Så tett ved et knekkpunkt (relativt) er den deriverte avrundingsstøy.
+const KINK_MARGIN: f64 = 1e-6;
+
+/// Nullpunktene til den deriverte `d`. I et intervall søkes det mellom knekkpunktene: tett ved
+/// dem er `d` skrevet ut ren støy (`e^(2x) − 2e^x` ved `ln 2`), og der er det uansett ingen
+/// andre punkter å finne.
+fn stationary(
+    d: &Node,
+    var: &str,
+    range: Option<(f64, f64)>,
+    corners: &[Kink],
+) -> Result<Vec<Root>> {
+    let Some((low, high)) = range else { return zeros_of(d, var, range) };
+    let mut at: Vec<f64> = corners.iter().filter_map(|k| numeric::value(&k.root.value)).collect();
+    at.sort_by(f64::total_cmp);
+    let mut pieces = Vec::new();
+    let mut start = low;
+    for x in at {
+        let margin = KINK_MARGIN * x.abs().max(1.0);
+        if x - margin > start {
+            pieces.push((start, x - margin));
+        }
+        start = start.max(x + margin);
+    }
+    if high > start {
+        pieces.push((start, high));
+    }
+    let mut out = Vec::new();
+    for piece in pieces {
+        out.extend(zeros_of(d, var, Some(piece))?);
+    }
+    Ok(out)
 }
 
 fn absolute_arguments(f: &Node, out: &mut Vec<Node>) {
@@ -149,17 +215,19 @@ fn turning(
     if d.is_zero() {
         return Ok(Vec::new());
     }
-    let mut roots = zeros_of(&d, var, range)?;
     let corners = kinks(&f, &d, var, range)?;
+    let mut roots = stationary(&d, var, range, &corners)?;
     // Avrunding gir en sverm av falske nullpunkter rundt en knekk; det eksakte punktet gjelder.
     roots.retain(|r| {
         r.exact
-            || !corners.iter().any(|k| match (numeric::value(&r.value), numeric::value(&k.value)) {
-                (Some(a), Some(b)) => k.exact && (a - b).abs() <= 1e-4 * b.abs().max(1.0),
-                _ => false,
+            || !corners.iter().any(|k| {
+                match (numeric::value(&r.value), numeric::value(&k.root.value)) {
+                    (Some(a), Some(b)) => k.root.exact && (a - b).abs() <= 1e-4 * b.abs().max(1.0),
+                    _ => false,
+                }
             })
     });
-    roots.extend(corners);
+    roots.extend(corners.iter().map(|k| k.root.clone()));
     let value = |r: &Root| numeric::value(&r.value).unwrap_or(f64::INFINITY);
     roots.sort_by(|a, b| value(a).total_cmp(&value(b)));
     roots.dedup_by(|a, b| (value(a) - value(b)).abs() <= 1e-6 * value(b).abs().max(1.0));
@@ -169,7 +237,12 @@ fn turning(
         let Some(at) = numeric::value(&r.value) else { continue };
         // Punktet må ligge inne i definisjonsmengden slik uttrykket ble skrevet.
         if interior(domain, var, r, at)? && changes_sign(&d, var, at, &values)? {
-            out.extend(point(&f, var, r)?);
+            // I et tilnærmet knekkpunkt er verdien kjent selv om flyttallsroten ikke gir den.
+            let kink = corners.iter().filter(|k| !r.exact && k.root.value == r.value);
+            match kink.filter_map(|k| value_at_kink(&f, var, &k.argument, r)).next() {
+                Some(y) => out.extend(point_with(r, &y)?),
+                None => out.extend(point(&f, var, r)?),
+            }
         }
     }
     Ok(out)
