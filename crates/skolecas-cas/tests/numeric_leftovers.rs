@@ -208,6 +208,8 @@ fn underflow_is_not_a_zero_stretch() {
         "Nullpunkt(max(0, e^(-x^2)), 30, 40)",
         "Nullpunkt(max(e^(-x^2), 0), 30, 40)",
         "Nullpunkt(floor(-e^(-x^2)), 30, 40)",
+        // Argumentet er negativt, men underflyter til `-0`.
+        "Nullpunkt(abs((x - 100) e^(-x^2)) - (x - 100) e^(-x^2), 30, 40)",
         "Nullpunkt(abs(x) - x, -5, -1)",
     ] {
         if let Err(e) = run(input) {

@@ -55,7 +55,9 @@ fn resolve(g: &Node, var: &str, at: &[f64]) -> Option<Node> {
     let exact_zeros = |i: usize| !sampled[i].contains(&0.0) || vanishes(&inner[i]);
     match (name.as_str(), inner.as_slice()) {
         ("abs", [u]) => {
-            if sampled[0].iter().all(|v| *v >= 0.0) {
+            if !exact_zeros(0) {
+                None
+            } else if sampled[0].iter().all(|v| *v >= 0.0) {
                 Some(u.clone())
             } else {
                 sampled[0].iter().all(|v| *v <= 0.0).then(|| node::neg(u.clone()))
