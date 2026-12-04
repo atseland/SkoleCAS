@@ -58,6 +58,7 @@ pub use camera::OrbitState;
 pub mod hypothesis;
 mod object;
 mod perf;
+mod preserved;
 pub mod probability;
 pub mod rpc;
 mod session;

@@ -4,14 +4,16 @@ use skolecas_expr::msg;
 use std::cell::RefCell;
 
 use skolecas_expr::commands::{self, Op, Owner};
-use skolecas_expr::{BindVar, Env, EvalError, Expr, eval_f64};
+use skolecas_expr::{BindVar, Env, EvalError, Expr, RelOp, UnaryOp, eval_f64};
 
-use crate::aggregate::{Aggregate, Aggregates};
+use crate::aggregate::{Aggregates, Collected, Gathered, Ordered, Spread, Totals};
 use crate::error::CellError;
+use crate::exact;
 use crate::formula::range_of;
 use crate::refs::{CellRange, CellRef};
 use crate::scan::RANGE;
 use crate::sheet::{Sheet, Value, parse_number};
+use crate::statistics::{Comparison, approx};
 
 /// Likhet, skrevet om fra `=`.
 pub(crate) const EQUALS: &str = "CellEquals";
@@ -49,10 +51,6 @@ fn uses_cells(expr: &Expr) -> bool {
         Expr::Symbol(s) => CellRef::from_symbol(s).is_some(),
         _ => expr.children().into_iter().any(uses_cells),
     }
-}
-
-fn approx(a: f64, b: f64) -> bool {
-    a == b || (a - b).abs() <= 1e-12 * a.abs().max(b.abs())
 }
 
 fn truth(b: bool) -> f64 {
@@ -208,25 +206,37 @@ impl<'a> Scope<'a> {
         Ok(truth(equal(&a, &b)))
     }
 
-    /// Tallene i argumentene. Tomme celler og tekst hoppes over. Med `strict` gir en feilcelle
-    /// feil, ellers hoppes den også over.
-    fn numbers(&self, args: &[Expr], strict: bool, out: &mut Vec<f64>) -> Result<(), EvalError> {
+    /// Les et område inn i `out`, delt med de andre formlene i omregningen når det går. Gir
+    /// feilen i den første feilcellen.
+    fn read<T: Gathered>(&self, range: CellRange, out: &mut Collected<T>) -> Option<CellError> {
+        match self.shared {
+            Some(shared) => shared.borrow_mut().collect(self.sheet, range, out),
+            None => Aggregates::default().collect(self.sheet, range, out),
+        }
+    }
+
+    /// Verdiene i argumentene. Tomme celler hoppes over. Med `strict` gir en feilcelle feil,
+    /// ellers hoppes den også over.
+    fn gather<T: Gathered>(
+        &self,
+        args: &[Expr],
+        strict: bool,
+        out: &mut Collected<T>,
+    ) -> Result<(), EvalError> {
         for arg in args {
             if let Some(range) = range_argument(arg) {
-                self.sheet.for_each_value(range, |v| match v {
-                    Value::Number(v) => out.push(*v),
-                    Value::Error(e) if strict => _ = self.fail(e.clone()),
-                    _ => {}
-                });
+                if let Some(e) = self.read(range, out).filter(|_| strict) {
+                    self.fail(e);
+                }
                 continue;
             }
             match arg {
-                Expr::List(items) => self.numbers(items, strict, out)?,
+                Expr::List(items) => self.gather(items, strict, out)?,
                 Expr::Text(_) => {}
                 _ => {
                     let v = eval_f64(arg, self)?;
                     if v.is_finite() {
-                        out.push(v);
+                        out.loose.take(&Value::Number(v));
                     } else if strict {
                         self.fail(CellError::Num);
                     }
@@ -243,112 +253,230 @@ impl<'a> Scope<'a> {
         if args.is_empty() {
             return Err(EvalError::Arity(name.into()));
         }
-        if let Some(value) = self.aggregated(f, args) {
-            return Ok(value);
+        match f {
+            Function::Median | Function::Quartile1 | Function::Quartile3 => self.ranked(f, args),
+            Function::Stdev | Function::Stdevp | Function::Variance | Function::Variancep => {
+                self.spread(f, args)
+            }
+            _ => self.totals(f, args),
         }
-        let mut v = Vec::new();
-        self.numbers(args, f != Function::Count, &mut v)?;
-        if self.failed().is_some() {
-            return Ok(f64::NAN);
-        }
-        let none = || self.no_numbers();
-        let too_few = || self.fail(CellError::DivZero);
-        use skolecas_num as num;
-        Ok(match f {
-            Function::Sum => num::sum(&v),
-            Function::Count => v.len() as f64,
-            Function::Mean => num::mean(&v).unwrap_or_else(too_few),
-            Function::Median => num::median(&v).unwrap_or_else(none),
-            Function::Min => v.iter().copied().reduce(f64::min).unwrap_or_else(none),
-            Function::Max => v.iter().copied().reduce(f64::max).unwrap_or_else(none),
-            Function::Stdev => num::stddev_sample(&v).unwrap_or_else(too_few),
-            Function::Stdevp => num::stddev_population(&v).unwrap_or_else(too_few),
-            Function::Variance => num::variance_sample(&v).unwrap_or_else(too_few),
-            Function::Variancep => num::variance_population(&v).unwrap_or_else(too_few),
-            Function::Quartile1 => num::quartiles(&v).map_or_else(none, |q| q.q1),
-            Function::Quartile3 => num::quartiles(&v).map_or_else(none, |q| q.q3),
-            Function::CountIf | Function::If => unreachable!("håndtert over"),
-        })
     }
 
     fn no_numbers(&self) -> f64 {
         self.fail(CellError::Value(msg!("cell.noNumbers")))
     }
 
-    /// Sum, antall, snitt, minste eller største verdi i ett område, ut fra det omregningen alt
-    /// har lest. `None` når formelen må regnes ut fra tallene selv.
-    fn aggregated(&self, f: Function, args: &[Expr]) -> Option<f64> {
-        let shared = self.shared?;
-        if !matches!(
-            f,
-            Function::Sum | Function::Count | Function::Mean | Function::Min | Function::Max
-        ) {
-            return None;
-        }
-        let [arg] = args else { return None };
-        let Aggregate { totals, error } = shared.borrow_mut().of(self.sheet, range_argument(arg)?);
+    fn too_few_numbers(&self) -> f64 {
+        self.fail(CellError::DivZero)
+    }
+
+    /// Sum, antall, snitt, minste eller største verdi.
+    fn totals(&self, f: Function, args: &[Expr]) -> Result<f64, EvalError> {
+        let mut found = Collected::<Totals>::default();
         // Antall hopper over feilceller; de andre arver feilen.
-        if let Some(e) = error.filter(|_| f != Function::Count) {
-            self.fail(e);
-        }
+        self.gather(args, f != Function::Count, &mut found)?;
         if self.failed().is_some() {
-            return Some(f64::NAN);
+            return Ok(f64::NAN);
         }
-        let empty = totals.count == 0;
-        Some(match f {
-            Function::Sum => totals.sum.value(),
-            Function::Count => f64::from(totals.count),
-            Function::Mean if empty => self.fail(CellError::DivZero),
-            Function::Mean => totals.sum.value() / f64::from(totals.count),
+        let mut all = found.loose;
+        found.stretches.iter().for_each(|s| all.merge(&s.data));
+        let empty = all.count == 0;
+        Ok(match f {
+            Function::Sum => all.sum.value(),
+            Function::Count => all.count as f64,
+            Function::Mean if empty => self.too_few_numbers(),
+            Function::Mean => all.sum.divided(all.count),
             _ if empty => self.no_numbers(),
-            Function::Min => totals.min,
-            _ => totals.max,
+            Function::Min => all.min,
+            Function::Max => all.max,
+            _ => unreachable!("håndtert i apply"),
         })
+    }
+
+    /// Varians og standardavvik.
+    fn spread(&self, f: Function, args: &[Expr]) -> Result<f64, EvalError> {
+        let mut found = Collected::<Spread>::default();
+        self.gather(args, true, &mut found)?;
+        if self.failed().is_some() {
+            return Ok(f64::NAN);
+        }
+        let mut all = found.loose;
+        found.stretches.iter().for_each(|s| all.merge(&s.data));
+        let sample = matches!(f, Function::Stdev | Function::Variance);
+        let n = all.count;
+        if n < 1 + u64::from(sample) {
+            return Ok(self.too_few_numbers());
+        }
+        let divisor = n - u64::from(sample);
+        Ok(match f {
+            Function::Stdev | Function::Stdevp => {
+                exact::deviation(&all.sum, &all.squares, n, divisor)
+            }
+            _ => exact::variance(&all.sum, &all.squares, n, divisor),
+        })
+    }
+
+    /// Median og kvartiler.
+    fn ranked(&self, f: Function, args: &[Expr]) -> Result<f64, EvalError> {
+        let mut found = Collected::<Ordered>::default();
+        self.gather(args, true, &mut found)?;
+        if self.failed().is_some() {
+            return Ok(f64::NAN);
+        }
+        let numbers = found.sorted();
+        if numbers.count == 0 {
+            return Ok(self.no_numbers());
+        }
+        Ok(match f {
+            Function::Median => numbers.median(),
+            Function::Quartile1 => numbers.quartiles().0,
+            _ => numbers.quartiles().1,
+        })
+    }
+
+    /// Det `AntallHvis` teller i: tall og tekst i et område, ellers tallene i uttrykket.
+    fn counted(&self, target: &Expr) -> Result<Collected<Ordered>, EvalError> {
+        let mut found = Collected::<Ordered>::default();
+        match range_argument(target) {
+            // Feilceller telles ikke.
+            Some(range) => _ = self.read(range, &mut found),
+            None => self.counted_in_order(target, &mut found.loose.numbers)?,
+        }
+        Ok(found)
+    }
+
+    /// Tallene `AntallHvis` teller i, i rekkefølge.
+    fn counted_in_order(&self, target: &Expr, out: &mut Vec<f64>) -> Result<(), EvalError> {
+        if let Some(range) = range_argument(target) {
+            self.sheet.for_each_value(range, |v| out.extend(v.number()));
+            return Ok(());
+        }
+        match target {
+            Expr::List(items) => {
+                for item in items {
+                    match range_argument(item) {
+                        Some(range) => self.sheet.for_each_value(range, |v| match v {
+                            Value::Number(v) => out.push(*v),
+                            Value::Error(e) => _ = self.fail(e.clone()),
+                            _ => {}
+                        }),
+                        None => self.counted_in_order(item, out)?,
+                    }
+                }
+            }
+            Expr::Text(_) => {}
+            _ => {
+                let v = eval_f64(target, self)?;
+                if v.is_finite() {
+                    out.push(v);
+                } else {
+                    self.fail(CellError::Num);
+                }
+            }
+        }
+        Ok(())
     }
 
     fn count_if(&self, args: &[Expr]) -> Result<f64, EvalError> {
         let [target, criterion] = args else {
             return Err(EvalError::Arity("AntallHvis".into()));
         };
-        let mut values = Vec::new();
-        match range_argument(target) {
-            Some(r) => self.sheet.for_each_value(r, |v| match v {
-                Value::Number(v) => values.push(Operand::Number(*v)),
-                Value::Text(t) => values.push(Operand::Text(t.clone())),
-                _ => {}
-            }),
-            None => {
-                let mut v = Vec::new();
-                self.numbers(std::slice::from_ref(target), true, &mut v)?;
-                values.extend(v.into_iter().map(Operand::Number));
-            }
-        }
         if criterion.free_symbols().contains("x") {
-            let mut count = 0usize;
-            for v in &values {
-                if let Operand::Number(v) = v {
-                    let bound = BindVar { name: "x", value: *v, parent: self };
-                    let holds = eval_f64(criterion, &bound)?;
-                    count += usize::from(!holds.is_nan() && holds != 0.0);
-                }
-            }
-            return Ok(count as f64);
+            return self.count_where(target, criterion);
         }
-        let (op, wanted) = match self.operand(criterion)? {
+        let found = self.counted(target)?;
+        let (comparison, wanted) = match self.operand(criterion)? {
             Operand::Text(t) => {
-                let (op, rest) = split_criterion(&t);
+                let (comparison, rest) = split_criterion(&t);
                 match parse_number(rest) {
-                    Some(v) => (op, Operand::Number(v)),
-                    None if matches!(op, "=" | "<>") => (op, Operand::Text(rest.to_owned())),
+                    Some(v) => (comparison, Operand::Number(v)),
+                    None if matches!(comparison, Comparison::Equal | Comparison::Unequal) => {
+                        (comparison, Operand::Text(rest.to_owned()))
+                    }
                     None => {
                         return Ok(self.fail(CellError::Value(msg!("cell.criterion", text = &t))));
                     }
                 }
             }
-            number => ("=", number),
+            number => (Comparison::Equal, number),
         };
-        let count = values.iter().filter(|v| satisfies(v, op, &wanted)).count();
+        let count = match wanted {
+            // Tekst er aldri lik et tall.
+            Operand::Number(v) if comparison == Comparison::Unequal => {
+                found.count_numbers(comparison, v) + found.text_count()
+            }
+            Operand::Number(v) => found.count_numbers(comparison, v),
+            Operand::Text(t) => {
+                let equal = found.count_text(&t.to_lowercase());
+                match comparison {
+                    Comparison::Unequal => found.number_count() + found.text_count() - equal,
+                    _ => equal,
+                }
+            }
+        };
         Ok(count as f64)
+    }
+
+    /// `AntallHvis` med et vilkår i `x`. En sammenlikning av `x` med noe annet regnes ut én gang
+    /// og slås opp; andre vilkår prøves for hvert tall.
+    fn count_where(&self, target: &Expr, criterion: &Expr) -> Result<f64, EvalError> {
+        if let Some((comparison, other)) = comparison_with_x(criterion) {
+            let found = self.counted(target)?;
+            if found.number_count() == 0 {
+                return Ok(0.0);
+            }
+            let bound = BindVar { name: "x", value: 0.0, parent: self };
+            let wanted = eval_f64(other, &bound)?;
+            // Et ukjent tall gjør vilkåret ukjent for alle.
+            if wanted.is_nan() {
+                return Ok(0.0);
+            }
+            return Ok(found.count_numbers(comparison, wanted) as f64);
+        }
+        let mut numbers = Vec::new();
+        self.counted_in_order(target, &mut numbers)?;
+        let mut count = 0usize;
+        for v in numbers {
+            let bound = BindVar { name: "x", value: v, parent: self };
+            let holds = eval_f64(criterion, &bound)?;
+            count += usize::from(!holds.is_nan() && holds != 0.0);
+        }
+        Ok(count as f64)
+    }
+}
+
+/// `x ∘ a` eller `a ∘ x`, der `a` ikke avhenger av `x`.
+fn comparison_with_x(criterion: &Expr) -> Option<(Comparison, &Expr)> {
+    let (comparison, lhs, rhs) = match criterion {
+        Expr::Relation { op, lhs, rhs } => {
+            let comparison = match op {
+                RelOp::Lt => Comparison::Less,
+                RelOp::Le => Comparison::LessOrEqual,
+                RelOp::Gt => Comparison::Greater,
+                RelOp::Ge => Comparison::GreaterOrEqual,
+                RelOp::Ne => return None,
+            };
+            (comparison, &**lhs, &**rhs)
+        }
+        Expr::Call { name, args } if name == EQUALS => {
+            let [a, b] = &args[..] else { return None };
+            (Comparison::Equal, a, b)
+        }
+        // `x != a` er skrevet om til «ikke lik».
+        Expr::Unary { op: UnaryOp::Not, expr } => {
+            let (comparison, other) = comparison_with_x(expr)?;
+            return (comparison == Comparison::Equal && matches!(&**expr, Expr::Call { .. }))
+                .then_some((Comparison::Unequal, other));
+        }
+        _ => return None,
+    };
+    let is_x = |e: &Expr| matches!(e, Expr::Symbol(s) if s == "x");
+    if is_x(lhs) && !rhs.mentions("x") {
+        Some((comparison, rhs))
+    } else if is_x(rhs) && !lhs.mentions("x") {
+        Some((comparison.mirrored(), lhs))
+    } else {
+        None
     }
 }
 
@@ -361,37 +489,26 @@ fn range_argument(arg: &Expr) -> Option<CellRange> {
     }
 }
 
-fn satisfies(v: &Operand, op: &str, wanted: &Operand) -> bool {
-    match (op, v, wanted) {
-        ("=", v, w) => equal(v, w),
-        ("<>", v, w) => !equal(v, w),
-        ("<", Operand::Number(v), Operand::Number(w)) => v < w,
-        ("<=", Operand::Number(v), Operand::Number(w)) => v <= w,
-        (">", Operand::Number(v), Operand::Number(w)) => v > w,
-        (">=", Operand::Number(v), Operand::Number(w)) => v >= w,
-        _ => false,
-    }
-}
-
-/// Del `">=4"` i operator og verdi.
-fn split_criterion(s: &str) -> (&'static str, &str) {
-    const OPERATORS: &[(&str, &str)] = &[
-        (">=", ">="),
-        ("<=", "<="),
-        ("<>", "<>"),
-        ("!=", "<>"),
-        ("≥", ">="),
-        ("≤", "<="),
-        ("≠", "<>"),
-        (">", ">"),
-        ("<", "<"),
-        ("=", "="),
+/// Del `">=4"` i sammenlikning og verdi.
+fn split_criterion(s: &str) -> (Comparison, &str) {
+    use Comparison::*;
+    const OPERATORS: &[(&str, Comparison)] = &[
+        (">=", GreaterOrEqual),
+        ("<=", LessOrEqual),
+        ("<>", Unequal),
+        ("!=", Unequal),
+        ("≥", GreaterOrEqual),
+        ("≤", LessOrEqual),
+        ("≠", Unequal),
+        (">", Greater),
+        ("<", Less),
+        ("=", Equal),
     ];
     let s = s.trim();
     OPERATORS
         .iter()
-        .find_map(|(written, op)| s.strip_prefix(written).map(|rest| (*op, rest.trim())))
-        .unwrap_or(("=", s))
+        .find_map(|(written, c)| s.strip_prefix(written).map(|rest| (*c, rest.trim())))
+        .unwrap_or((Equal, s))
 }
 
 pub(crate) fn eval_error(e: EvalError) -> CellError {

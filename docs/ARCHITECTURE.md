@@ -53,7 +53,7 @@ sier):
 - `expr` avhenger ikke av andre crates i arbeidsområdet.
 - `expr ← doc`: doc bruker expr til feilmeldingene.
 - `expr ← num ← cas`: num kjenner ikke den symbolske motoren, og cas bruker num til alt numerisk.
-- `expr, num ← sheet`; `expr ← space`.
+- `expr ← sheet` (num bare i testene, som sammenligningsgrunnlag); `expr ← space`.
 - `expr, num, cas, sheet, space ← geo`.
 - `expr, cas, num, geo, space, doc ← api ← src-tauri`. Regnearket når api gjennom geo.
 
@@ -150,6 +150,9 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
 - `.skcas` lagrer hvert objekts kanoniske tekst (`to_text`) + stil/metadata, ikke serialisert AST
   (unngår serde-rekursjonsgrense; formatet blir lesbart og stabilt). Objektene spilles av i
   avhengighetsrekkefølge; `toolDefinition` holder variantnavn og argumenter.
+- Felt appen ikke kjenner, skrives tilbake: nye strukturer i `skolecas-doc` har
+  `unknown: UnknownFields`, og det api skriver på nytt av konstruksjonen, går gjennom
+  `skolecas-api/src/preserved.rs` (der reglene står).
 - Objektfunksjoner (`x(A)`, `Distance(A,B)`, `Area(poly1)`) evalueres via `Env::call_expr`, som får
   uevaluerte argumenter før innebygde funksjoner. `ParseContext::define_point` gjør at `x(A)` blir
   et kall, mens `x(x+1)` og `x(a)` forblir multiplikasjon.
@@ -351,7 +354,8 @@ så lagring, angring og navnebytte følger med.
 - En sikkerhetskopi fra forrige kjøring fjernes bare når brukeren har svart (`Host::recover`).
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
   (`skolecas-api/src/deep.rs`).
-- Ukjente felt øverst i `document.json` fra en nyere underversjon beholdes, og brukeren får beskjed.
+- Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i
+  `skolecas-api/tests/file_compat.rs` og `preserved.rs`), og brukeren får beskjed.
 
 ## Skallet: motorkø, panic og avslutning
 

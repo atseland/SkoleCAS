@@ -17,6 +17,7 @@ use crate::cas_engine::SymbolicCas;
 use crate::cas_rows::{self, Row};
 use crate::errors::geo_error;
 use crate::perf::DrawCache;
+use crate::preserved::Preserved;
 use crate::settings::{self, DocSettings};
 use crate::{
     CasMode, CasResult, CasRowDto, DocumentState, DrawList, InputResult, ObjectDto, ObjectPatch,
@@ -48,6 +49,9 @@ pub struct Session {
     /// Tittel, tidsstempler og visningsvalg fra det åpne dokumentet.
     pub(crate) frame: Document,
     cas: SymbolicCas,
+    row_memo: RefCell<cas_rows::Memo>,
+    /// Felt fra nyere filformater i det som skrives på nytt av konstruksjonen.
+    preserved: Preserved,
     /// Valgene nye dokumenter får.
     pub(crate) defaults: DocSettings,
     /// Øker når valg i dokumentet endres utenom konstruksjonen.
@@ -171,6 +175,8 @@ impl Session {
             gesture: None,
             frame: settings::fresh_document(&defaults),
             cas: SymbolicCas::default(),
+            row_memo: RefCell::default(),
+            preserved: Preserved::default(),
             defaults,
             frame_revision: 0,
             generation: settings::next_generation(),
@@ -242,6 +248,7 @@ impl Session {
         self.active.clear();
         self.protocol_step = None;
         *self.draw_cache.get_mut() = DrawCache::default();
+        *self.row_memo.get_mut() = cas_rows::Memo::default();
     }
 
     pub fn undo(&mut self) -> bool {

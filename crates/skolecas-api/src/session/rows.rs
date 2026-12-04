@@ -4,9 +4,20 @@ use super::*;
 
 impl Session {
     pub fn cas_rows(&self) -> Vec<CasRowDto> {
-        let _format = self.format_scope();
-        let rows = document::rows(&self.construction);
-        cas_rows::evaluate(&rows, &self.construction, &self.cas)
+        let settings = &self.frame.settings;
+        let stamp = cas_rows::Stamp {
+            generation: self.generation,
+            revision: self.revision(),
+            degrees: self.construction.degrees(),
+            rounding: settings.rounding,
+            angle_unit: settings.angle_unit,
+            language: self.language,
+        };
+        self.row_memo.borrow_mut().get(stamp, || {
+            let _format = self.format_scope();
+            let rows = document::rows(&self.construction);
+            cas_rows::evaluate(&rows, &self.construction, &self.cas)
+        })
     }
 
     /// Endre radene og objektene de viser, som ett angresteg.

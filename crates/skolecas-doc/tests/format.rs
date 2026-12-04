@@ -70,7 +70,13 @@ fn graphics_view(offset: f64, grid_type: GridType) -> GraphicsView {
         ratio: offset,
         background: "#102030".into(),
         viewport_saved: true,
+        unknown: later("visning"),
     }
+}
+
+/// Et felt appen ikke kjenner.
+fn later(value: &str) -> UnknownFields {
+    UnknownFields::from([("senere".to_owned(), json!(value))])
 }
 
 /// Et dokument der hvert felt har en annen verdi enn standardverdien.
@@ -82,6 +88,7 @@ fn full_document() -> Document {
             created: 1_700_000_000_000,
             modified: 1_700_000_100_000,
             app_version: "9.8.7".into(),
+            unknown: later("metadata"),
         },
         objects: vec![
             ObjectRecord {
@@ -105,8 +112,10 @@ fn full_document() -> Document {
                     point_style: PointStyle::Cross,
                     condition: Some("a > 2".into()),
                     unselectable: true,
+                    unknown: later("stil"),
                 },
                 caption: Some("Midtpunktet".into()),
+                unknown: later("objekt"),
             },
             ObjectRecord { name: "f".into(), ..ObjectRecord::default() },
         ],
@@ -114,7 +123,12 @@ fn full_document() -> Document {
             input: "solve(x^2 = 2)".into(),
             graphics: None,
             mode: CasMode::Numeric,
-            output: Some(CasOutput { text: "x = 1.41".into(), latex: Some(r"x = 1.41".into()) }),
+            output: Some(CasOutput {
+                text: "x = 1.41".into(),
+                latex: Some(r"x = 1.41".into()),
+                unknown: later("svar"),
+            }),
+            unknown: later("rad"),
         }],
         spreadsheet: BTreeMap::from([("A1".into(), "2".into()), ("B7".into(), "=A1^2".into())]),
         spreadsheet_layout: Some(json!({"widths": {"A": 120}})),
@@ -129,12 +143,20 @@ fn full_document() -> Document {
                     target: [1.0, 2.0, 3.0],
                 },
                 camera_saved: true,
+                unknown: later("rom"),
             },
+            unknown: later("visninger"),
         },
         layout: Layout {
             sub_app: SubApp::TreD,
-            panels: vec![Panel { id: "algebra".into(), visible: true, size: 0.3 }],
+            panels: vec![Panel {
+                id: "algebra".into(),
+                visible: true,
+                size: 0.3,
+                unknown: later("panel"),
+            }],
             perspective: true,
+            unknown: later("oppsett"),
         },
         settings: Settings {
             rounding: Rounding { mode: RoundingMode::SignificantFigures, digits: 5 },
@@ -143,6 +165,7 @@ fn full_document() -> Document {
             font_size: 22,
             labeling: Labeling::PointsOnly,
             chosen: true,
+            unknown: later("valg"),
         },
         probability: Some(serde_json::json!({ "distribution": "normal" })),
         dynamics: Some(serde_json::json!({ "perspectives": [] })),
@@ -393,6 +416,7 @@ fn markdown_export_escapes_table_syntax() {
             mode: CasMode::Exact,
             output: None,
             graphics: None,
+            unknown: UnknownFields::new(),
         },
         full_document().cas_rows.remove(0),
     ];
