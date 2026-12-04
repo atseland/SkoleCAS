@@ -107,7 +107,8 @@ describe("ytelse: bevegelser i nettleseren", () => {
     await t.page.mouse.down();
     await t.idle();
     const sent = record();
-    const values = [2, 3, 4, 5];
+    // Det siste stedet er forbi enden: WebKit oppgir pekeren i hele piksler.
+    const values = [2, 3, 4, 6];
     for (const value of values) {
       await t.page.mouse.move(at(value), y);
       await t.idle();
