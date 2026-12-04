@@ -1273,7 +1273,7 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Probability,
-        &["Normalfordeling"],
+        &["Normalfordeling", "Normal"],
         &[
             f(M, &["Forventning", "Standardavvik", "x"]),
             f(M, &["Forventning", "Standardavvik", "x", "Kumulativ"]),
@@ -1284,9 +1284,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Normal distribution: P(X ≤ x), or the density when cumulative is false. Normal(μ, σ, x) with numbers means the same.",
         ],
         &[ex(M, "Normalfordeling(0, 1, 1.96)"), ex(M, "Normalfordeling(100, 15, 120, usann)")],
-    )
-    // --- lists --- `Normal` med tall er fordelingen, med geometri den vinkelrette linjen.
-    .hidden(&["Normal"]),
+    ),
     command(
         Category::Probability,
         &["InversNormal", "InverseNormal"],
@@ -1609,12 +1607,12 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Geometry,
-        &["Toppunkt"],
+        &["Toppunkt", "Vertex"],
         &[f(A, &["Kjeglesnitt"]), f(A, &["Kjeglesnitt", "Nummer"])],
         [
             "Toppunktene til et kjeglesnitt. På engelsk heter kommandoen Vertex.",
             "Toppunkta til eit kjeglesnitt. På engelsk heiter kommandoen Vertex.",
-            "The vertices of a conic. The English name is Vertex.",
+            "The vertices of a conic.",
         ],
         &[with(ELLIPSE, "Toppunkt(k)")],
     ),

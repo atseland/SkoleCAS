@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_expr::Expr;
+use skolecas_expr::Message;
 use skolecas_geo::spreadsheet::{CellRange, Value as CellValue};
 use skolecas_geo::{Construction, GeoObject, GeoValue, ObjectId, ObjectKind, SpaceValue};
 
@@ -168,7 +169,7 @@ pub(crate) fn handles(command: &str) -> bool {
     )
 }
 
-pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "delete_reporting" => encode(s.delete_reporting(arguments::<Id>(args)?.id)),
         "undo_at" => Ok(json!(s.undo_at(arguments::<At>(args)?.revision))),
@@ -180,6 +181,6 @@ pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, 
             let a: Substitute = arguments(args)?;
             encode(s.cas_substitution(a.row, &a.text, &a.variable, &a.value))
         }
-        _ => encode(s.stats_columns(&arguments::<Range>(args)?.range).map_err(|e| e.message)?),
+        _ => encode(s.stats_columns(&arguments::<Range>(args)?.range)?),
     }
 }

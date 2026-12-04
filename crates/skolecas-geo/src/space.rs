@@ -16,6 +16,8 @@ mod scene;
 mod tools;
 mod value;
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, Owner};
@@ -170,8 +172,8 @@ pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
     })
 }
 
-fn invalid(message: &str) -> GeoError {
-    GeoError::InvalidExpression(message.to_owned())
+fn invalid(message: Message) -> GeoError {
+    GeoError::InvalidExpression(message)
 }
 
 /// Typesjekk et 3D-uttrykk. `None` når uttrykket ikke hører til rommet.
@@ -201,7 +203,9 @@ fn check_shaped(state: &State, expr: &Expr, shape: Shaped<'_>) -> Result<Checked
             ObjectKind::Point3
         }
         Shaped::Equation => {
-            let Expr::Equation { lhs, rhs } = expr else { return Err(invalid("ugyldig likning")) };
+            let Expr::Equation { lhs, rhs } = expr else {
+                return Err(invalid(msg!("geo.invalidEquation")));
+            };
             let bound: Vec<String> = expression::COORDINATES.map(str::to_owned).to_vec();
             expression::walk(state, lhs, &bound, p)?;
             expression::walk(state, rhs, &bound, p)?;
@@ -369,7 +373,7 @@ impl Construction {
     /// Flytt et fritt punkt i rommet. Legg hele bevegelsen i en gruppe for ett angresteg.
     pub fn drag_point3(&mut self, id: ObjectId, to: [f64; 3]) -> Result<(), GeoError> {
         if !to.iter().all(|v| v.is_finite()) {
-            return Err(GeoError::InvalidDefinition("tallene må være endelige"));
+            return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
         }
         if !self.is_free_point3(id) {
             return Err(GeoError::NotDraggable);

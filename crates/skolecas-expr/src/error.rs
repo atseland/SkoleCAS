@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::Message;
+
 /// Halvåpent område i kildeteksten, i **byte** (UTF-8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Span {
@@ -15,29 +17,28 @@ impl Span {
     }
 }
 
-/// Feil under tolkning, med norsk melding.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Serialize, Deserialize)]
+/// Feil under tolkning.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct ParseError {
-    pub message: String,
+    pub message: Message,
     pub span: Span,
 }
 
 impl ParseError {
-    pub(crate) fn new(message: impl Into<String>, span: Span) -> Self {
-        ParseError { message: message.into(), span }
+    pub fn new(message: Message, span: Span) -> Self {
+        ParseError { message, span }
     }
 
     /// Tallet skrevet med punktum, når feilen kommer av et desimalkomma.
     pub fn decimal_comma(&self) -> Option<&str> {
-        decimal_comma_of(&self.message)
+        self.message.decimal_comma()
     }
 }
 
-/// Som [`ParseError::decimal_comma`] for en melding som er sendt videre som tekst.
-pub fn decimal_comma_of(message: &str) -> Option<&str> {
-    message.strip_prefix(crate::decimal_comma::HINT).map(|rest| {
-        let end = rest.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(rest.len());
-        rest[..end].trim_end_matches('.')
-    })
+impl Message {
+    /// Tallet skrevet med punktum, når meldingen er forklaringen om desimaltegn.
+    pub fn decimal_comma(&self) -> Option<&str> {
+        self.text_param("name").filter(|_| self.is("decimalComma"))
+    }
 }

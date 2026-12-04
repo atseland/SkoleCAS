@@ -1,6 +1,8 @@
 //! Eksport: grafikkvisningen som SVG og PNG, CAS-radene som Markdown og objektene som CSV.
 //! Filer skrives bare dit brukeren velger i filvelgeren.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::sync::Mutex;
 
 use serde::Deserialize;
@@ -36,7 +38,7 @@ fn one() -> f64 {
 struct Written {
     format: crate::ProtocolFormat,
     #[serde(default)]
-    language: String,
+    language: crate::Language,
 }
 
 #[derive(Deserialize)]
@@ -47,33 +49,33 @@ struct Png {
 
 impl Session {
     /// Grafikkvisningen som SVG.
-    pub fn export_svg(&self, request: &ImageRequest) -> Result<String, String> {
+    pub fn export_svg(&self, request: &ImageRequest) -> Result<String, Message> {
         let vp = &request.viewport;
         let scale = request.scale;
         let size = |px: f64| px.is_finite() && px >= 1.0 && px * scale <= MAX_PIXELS;
         if !(scale.is_finite() && scale > 0.0 && size(vp.width_px) && size(vp.height_px)) {
-            return Err("bildet har en ugyldig størrelse".to_owned());
+            return Err(msg!("export.badSize"));
         }
         let list = self.draw_list(&request.view, vp);
         if list.items.is_empty() && !crate::grid::drawable(vp) {
-            return Err("utsnittet kan ikke tegnes".to_owned());
+            return Err(msg!("anim.badViewport"));
         }
         Ok(svg::render(&list, vp, scale, request.transparent))
     }
 
     /// CAS-radene som en Markdown-tabell.
-    pub fn export_markdown(&self) -> Result<String, String> {
+    pub fn export_markdown(&self) -> Result<String, Message> {
         Ok(export_cas_rows_markdown(&self.to_document()?.cas_rows))
     }
 
     /// Objektene som CSV.
-    pub fn export_csv(&self) -> Result<String, String> {
+    pub fn export_csv(&self) -> Result<String, Message> {
         Ok(export_objects_csv(&self.to_document()?.objects))
     }
 }
 
-fn base64(text: &str) -> Result<Vec<u8>, String> {
-    let invalid = || "bildet er ikke gyldig base64".to_owned();
+fn base64(text: &str) -> Result<Vec<u8>, Message> {
+    let invalid = || msg!("export.badBase64");
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
     let (mut buffer, mut bits) = (0u32, 0u8);
     for c in text.bytes() {
@@ -97,8 +99,8 @@ fn base64(text: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
+    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
 }
 
 /// Filkommandoene for eksport. `None` for andre kommandoer.
@@ -107,7 +109,7 @@ pub(crate) fn call_file(
     command: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Option<Result<Value, String>> {
+) -> Option<Result<Value, Message>> {
     let extension = match command {
         "export_svg" => "svg",
         "export_png" => "png",
@@ -130,7 +132,7 @@ fn save(
     args: Value,
     extension: &str,
     chooser: &dyn FileChooser,
-) -> Result<Value, String> {
+) -> Result<Value, Message> {
     // Innholdet lages før filvelgeren vises, og låsen holdes ikke mens den er framme.
     let (content, name) = deep::run(&mut *lock(host), |host| {
         let name = host.session.document_state().name.unwrap_or_else(|| host.untitled.clone());
@@ -141,7 +143,7 @@ fn save(
             "export_png" => {
                 let bytes = base64(&arguments::<Png>(args)?.data)?;
                 if !bytes.starts_with(PNG_MAGIC) {
-                    return Err("bildet er ikke en PNG-fil".to_owned());
+                    return Err(msg!("export.notPng"));
                 }
                 bytes
             }
@@ -150,13 +152,13 @@ fn save(
             // --- dynamics ---
             "export_protocol" => {
                 let a: Written = arguments(args)?;
-                host.session.protocol_text(a.format, &a.language).into_bytes()
+                host.session.protocol_text(a.format, a.language).into_bytes()
             }
-            _ => host.exam_log().ok_or("det finnes ingen eksamenslogg")?.into_bytes(),
+            _ => host.exam_log().ok_or_else(|| msg!("export.noExamLog"))?.into_bytes(),
         };
         let name =
             if command == "exam_save_log" { format!("{name} – eksamenslogg") } else { name };
-        Ok::<_, String>((content, name))
+        Ok::<_, Message>((content, name))
     })??;
     let Some(path) = chooser.save_path(&format!("{name}.{extension}")) else {
         return Ok(json!({ "done": false }));

@@ -45,7 +45,7 @@ pub(super) fn invert(g: &Node, c: &Node, var: &str, domain: Domain, depth: u32) 
             // For `c ≤ 0` finnes det ingen positiv løsning, men for noen eksponenter en negativ
             // (eller null). Et tomt svar ville vært galt for dem.
             if s.is_some_and(|s| s <= 0) {
-                return unsupported(NO_POSITIVE_BASE);
+                return unsupported(msg!("cas.positiveBase"));
             }
             if s.is_none() && !sign::is_positive(c) {
                 required.push(Constraint::Positive(c.clone()));

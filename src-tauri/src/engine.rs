@@ -10,8 +10,8 @@ use std::sync::Mutex;
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use serde_json::Value;
-use skolecas_api::Host;
-use skolecas_api::rpc::{self, ENGINE_PANIC};
+use skolecas_api::rpc;
+use skolecas_api::{ErrorDto, Host, Language, msg};
 
 use crate::coalesce::{self, Job};
 
@@ -22,7 +22,7 @@ const STACK: usize = 64 * 1024 * 1024;
 #[serde(rename_all = "camelCase")]
 pub(crate) struct EngineReply {
     pub(crate) ok: Option<Value>,
-    pub(crate) error: Option<String>,
+    pub(crate) error: Option<ErrorDto>,
 }
 
 /// En som venter på svaret på en kommando.
@@ -42,6 +42,8 @@ pub(crate) enum Message<R> {
 pub(crate) struct Observed {
     pub(crate) exam: bool,
     pub(crate) title: String,
+    /// Språket brukeren har valgt, til menyen og filvelgerne.
+    pub(crate) language: Language,
 }
 
 /// Vent til alt som står i køen nå, er utført.
@@ -59,16 +61,16 @@ pub(crate) fn drain<R>(jobs: &Sender<Message<R>>) {
 
 /// Kjør `work` på en egen tråd med motorens stakk og vent på den.
 pub(crate) fn on_big_stack<T: Send>(
-    work: impl FnOnce() -> Result<T, String> + Send,
-) -> Result<T, String> {
+    work: impl FnOnce() -> Result<T, ErrorDto> + Send,
+) -> Result<T, ErrorDto> {
     std::thread::scope(|scope| {
         std::thread::Builder::new()
             .name("skolecas-fil".to_owned())
             .stack_size(STACK)
             .spawn_scoped(scope, work)
-            .map_err(|e| e.to_string())?
+            .map_err(|e| ErrorDto::from(msg!("rpc.thread", reason = e.to_string())))?
             .join()
-            .unwrap_or_else(|_| Err(ENGINE_PANIC.to_owned()))
+            .unwrap_or_else(|_| Err(rpc::engine_panic().into()))
     })
 }
 
@@ -86,11 +88,14 @@ pub(crate) fn spawn(work: impl FnOnce() + Send + 'static) -> std::io::Result<()>
 pub(crate) fn run<R: Answer>(
     inbox: &Receiver<Message<R>>,
     host: &Mutex<Host>,
-    mut execute: impl FnMut(&mut Host, &str, Value) -> Result<Value, String>,
+    mut execute: impl FnMut(&mut Host, &str, Value) -> Result<Value, ErrorDto>,
     mut after: impl FnMut(Observed),
 ) {
     let mut observe = || {
-        let seen = rpc::guarded(host, |h| Ok(Observed { exam: h.exam_active(), title: h.title() }));
+        let seen = rpc::guarded(host, |h| {
+            let language = h.app_settings().language.unwrap_or_default();
+            Ok::<_, ErrorDto>(Observed { exam: h.exam_active(), title: h.title(), language })
+        });
         if let Ok(seen) = seen {
             // En feil i vindushåndteringen skal heller ikke stoppe motoren.
             let _ = panic::catch_unwind(AssertUnwindSafe(|| after(seen)));
@@ -108,7 +113,7 @@ pub(crate) fn run<R: Answer>(
             Some(Message::Task(task)) => {
                 if let Err(e) = rpc::guarded(host, |h| {
                     task(h);
-                    Ok(())
+                    Ok::<_, ErrorDto>(())
                 }) {
                     eprintln!("En oppgave i motorkøen feilet: {e}");
                 }
@@ -163,10 +168,12 @@ mod tests {
     use serde_json::json;
     use skolecas_api::ExamEventKind;
 
+    use skolecas_api::rpc::ENGINE_PANIC;
+
     use super::*;
 
     /// Svarene samles med nummeret på den som ventet.
-    struct Waiting(u32, Sender<(u32, Option<Value>, Option<String>)>);
+    struct Waiting(u32, Sender<(u32, Option<Value>, Option<ErrorDto>)>);
 
     impl Answer for Waiting {
         fn answer(&self, reply: EngineReply) -> Result<(), String> {
@@ -174,7 +181,7 @@ mod tests {
         }
     }
 
-    fn execute(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+    fn execute(host: &mut Host, command: &str, args: Value) -> Result<Value, ErrorDto> {
         match command {
             "boom" | "set_slider" if args["boom"] == true => panic!("testpanikk"),
             c => rpc::call(host, c, args),
@@ -202,7 +209,7 @@ mod tests {
         let got: Vec<_> = answered.try_iter().collect();
         let mut failed: Vec<u32> = got
             .iter()
-            .filter(|(.., e)| e.as_deref() == Some(ENGINE_PANIC))
+            .filter(|(.., e)| e.as_ref().is_some_and(|e| e.code == ENGINE_PANIC))
             .map(|(who, ..)| *who)
             .collect();
         failed.sort_unstable();
@@ -234,6 +241,22 @@ mod tests {
     }
 
     #[test]
+    fn the_shell_sees_the_chosen_language() {
+        let (jobs, inbox) = mpsc::channel::<Message<Waiting>>();
+        let settings = json!({ "settings": { "language": "en" } });
+        for (command, args) in [("objects", json!({})), ("set_app_settings", settings)] {
+            let job = Job { command: command.to_owned(), args, replies: Vec::new() };
+            jobs.send(Message::Command(job)).unwrap();
+            jobs.send(Message::Task(Box::new(|_| {}))).unwrap();
+        }
+        drop(jobs);
+        let host = Mutex::new(Host::new(None));
+        let mut seen = Vec::new();
+        run(&inbox, &host, rpc::call, |o| seen.push(o.language));
+        assert_eq!(seen, [Language::Nb, Language::Nb, Language::En, Language::En]);
+    }
+
+    #[test]
     fn draining_waits_for_what_was_queued_first() {
         let host = Arc::new(Mutex::new(Host::new(None)));
         let (jobs, inbox) = mpsc::channel::<Message<Waiting>>();
@@ -254,7 +277,7 @@ mod tests {
     #[test]
     fn work_on_the_big_stack_survives_a_panic() {
         assert_eq!(on_big_stack(|| Ok(1)), Ok(1));
-        let failed: Result<(), String> = on_big_stack(|| panic!("testpanikk"));
-        assert_eq!(failed, Err(ENGINE_PANIC.to_owned()));
+        let failed: Result<(), ErrorDto> = on_big_stack(|| panic!("testpanikk"));
+        assert_eq!(failed.unwrap_err().code, ENGINE_PANIC);
     }
 }

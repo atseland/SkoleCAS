@@ -78,7 +78,10 @@ fn csv_uses_a_period_and_says_when_a_comma_is_kept_as_text() {
     assert_eq!(s.sheet_csv(), "a,b\r\n1.5,3\r\n");
     // En enkelt kolonne har ikke noe skilletegn, og kommaet gjør ikke feltene til tall.
     let notice = s.sheet_import_csv("D1", "tall\n1,5\n2,25\n").unwrap_err();
-    assert_eq!((notice.code.as_str(), notice.name.as_deref()), ("decimalCommaCells", Some("2")));
+    assert_eq!(
+        (notice.code.as_str(), notice.text_param("count")),
+        ("decimalCommaCells", Some("2"))
+    );
     assert_eq!(rows(&s, "D2:E3"), "1,5\t\n2,25\t");
     s.sheet_use_points("D1:D3").unwrap();
     assert_eq!(s.sheet_cell("D2").unwrap().kind, "number");

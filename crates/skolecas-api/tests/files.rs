@@ -9,8 +9,9 @@ use std::sync::{Mutex, mpsc};
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use skolecas_api::Message;
 use skolecas_api::rpc::{FileChooser, call, call_file};
-use skolecas_api::{Host, InputResult};
+use skolecas_api::{Host, InputResult, Language};
 use skolecas_doc::{Document, ObjectRecord};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
@@ -155,7 +156,7 @@ fn document_file(dir: &TempDir, document: &Value) -> PathBuf {
     path
 }
 
-fn open_with_deadline(path: PathBuf) -> Result<(), String> {
+fn open_with_deadline(path: PathBuf) -> Result<(), Message> {
     let (send, receive) = mpsc::channel();
     std::thread::spawn(move || {
         let _ = send.send(Host::new(None).open(path));
@@ -176,7 +177,7 @@ fn an_object_without_a_name_is_refused_instead_of_hanging() {
     let path = dir.join("tom.skcas");
     skolecas_doc::save(&document, &path).unwrap();
     let error = open_with_deadline(path).unwrap_err();
-    assert!(error.contains("navn"), "{error}");
+    assert!(error.to_string().contains("navn"), "{error}");
 }
 
 // ---- KJ-11 ------------------------------------------------------------------------------------
@@ -219,7 +220,7 @@ fn newer_files_say_so() {
     let mut host = Host::new(None);
     let newer_major = document_file(&dir, &json!({ "format": { "major": 9 } }));
     let error = host.open(newer_major).unwrap_err();
-    assert!(error.contains("nyere versjon"), "{error}");
+    assert!(error.to_string().contains("nyere versjon"), "{error}");
 
     // Nyere underversjon med noe ukjent: feilen forklarer hvorfor.
     let unknown = document_file(
@@ -230,7 +231,8 @@ fn newer_files_say_so() {
         }),
     );
     let error = host.open(unknown).unwrap_err();
-    assert!(error.contains("nyere versjon") && error.contains("1.7"), "{error}");
+    let shown = error.to_string();
+    assert!(shown.contains("nyere versjon") && shown.contains("1.7"), "{error}");
 
     // Nyere underversjon som kan leses: det meldes fra, og ukjente felt blir med videre.
     let readable = document_file(
@@ -364,7 +366,7 @@ fn a_failed_write_leaves_the_settings_as_they_were() {
     fs::set_permissions(&data, fs::Permissions::from_mode(0o555)).unwrap();
     let before = host.app_settings();
     let mut settings = before.clone();
-    settings.language = Some("nn".to_owned());
+    settings.language = Some(Language::Nn);
     let result = host.set_app_settings(settings);
     let layout = json!({ "app": "cas", "perspective": true,
                          "panels": [{ "id": "cas", "size": 1.0 }] });
@@ -560,5 +562,5 @@ fn many_objects_sharing_a_command_name_are_refused_quickly() {
     let objects = vec![object; 20_000];
     let path = document_file(&dir, &json!({ "format": { "major": 1 }, "objects": objects }));
     let error = open_with_deadline(path).unwrap_err();
-    assert!(error.contains("Snitt"), "{error}");
+    assert!(error.to_string().contains("Snitt"), "{error}");
 }

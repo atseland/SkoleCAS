@@ -1,6 +1,8 @@
 //! Egenskapsdialogen: les og endre utseendet til ett eller flere objekter.
 
 use serde::{Deserialize, Serialize};
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use skolecas_expr::to_text;
 use skolecas_geo::{
     ColorRule, DEPENDENT, Dash, GeoError, INK, LabelContent, ObjectId, PALETTE, Point2, PointStyle,
@@ -95,7 +97,7 @@ fn known_color(color: &str) -> bool {
             && color.chars().skip(1).all(|c| c.is_ascii_hexdigit()))
 }
 
-fn invalid(message: String) -> GeoError {
+fn invalid(message: Message) -> GeoError {
     GeoError::InvalidExpression(message)
 }
 
@@ -176,7 +178,7 @@ impl Session {
                 if let Some(color) = &patch.color {
                     if !known_color(color) {
                         field = "color";
-                        return Err(invalid("fargen må skrives som #rrggbb".to_owned()));
+                        return Err(invalid(msg!("prop.colorForm")));
                     }
                     style.color = color.clone();
                     // --- dynamics --- en valgt farge erstatter den dynamiske.
@@ -209,7 +211,7 @@ impl Session {
                     let given = !channels.is_empty();
                     let rule = ColorRule::from_channels(channels);
                     if given && rule.is_none() {
-                        return Err(invalid("oppgi én fargetone eller tre kanaler".to_owned()));
+                        return Err(invalid(msg!("prop.hueOrChannels")));
                     }
                     c.set_color_rule(id, rule)?;
                 }
@@ -242,7 +244,9 @@ impl Session {
         self.record_traces();
         match result {
             Ok(()) => PropsResult::Ok,
-            Err(e) => PropsResult::Error { field: field.to_owned(), error: geo_error(&e, None) },
+            Err(e) => {
+                PropsResult::Error { field: field.to_owned(), error: geo_error(&e, None).into() }
+            }
         }
     }
 

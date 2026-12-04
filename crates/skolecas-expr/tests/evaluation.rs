@@ -180,7 +180,10 @@ fn factorials_and_powers_at_the_edges() {
 fn glued_not_equal_is_ambiguous() {
     for text in ["5!=120", "n!=120", "(n+1)!=6", "3!=7", "x!=0", "If(x!=0, 1, 2)", "|x|!=1"] {
         let error = parse(text).expect_err(text);
-        assert!(error.message.contains('≠') && error.message.contains("! ="), "{error}");
+        assert!(
+            error.message.to_string().contains('≠') && error.message.to_string().contains("! ="),
+            "{error}"
+        );
     }
     close("5! = 120 or 1 > 2", 1.0);
     close("If(5! = 120, 1, 2)", 1.0);

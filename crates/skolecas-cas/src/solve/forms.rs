@@ -212,7 +212,7 @@ pub(super) fn absolute(
             let replaced = p.replace(g, &w);
             let r = zeros(&replaced, var, domain, depth + 1)?;
             if r.all {
-                return unsupported("Likningen har uendelig mange løsninger.").map(Some);
+                return unsupported(msg!("cas.infinitelyManySolutions")).map(Some);
             }
             let mut r = marked(r);
             // |u| = w gjelder bare der w ≥ 0.

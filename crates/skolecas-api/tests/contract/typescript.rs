@@ -45,6 +45,7 @@ struct Serde {
     skip: bool,
     optional: bool,
     flatten: bool,
+    untagged: bool,
 }
 
 fn serde_of(attributes: &[Attribute], at: &str) -> Serde {
@@ -67,6 +68,7 @@ fn serde_of(attributes: &[Attribute], at: &str) -> Serde {
                     "skip" | "skip_serializing" => found.skip = true,
                     "skip_serializing_if" => found.optional = true,
                     "flatten" => found.flatten = true,
+                    "untagged" => found.untagged = true,
                     // Påvirker bare hvordan Rust leser feltet.
                     "deserialize_with" => {}
                     other => panic!("{at}: generatoren kjenner ikke serde-regelen «{other}»"),
@@ -209,7 +211,7 @@ impl Source<'_> {
                     | "isize" | "f32" | "f64" => "number".to_owned(),
                     "Vec" => array(&inner(arguments[0])),
                     "Option" => format!("{} | null", inner(arguments[0])),
-                    "Box" => inner(arguments[0]),
+                    "Box" | "Cow" => inner(arguments[0]),
                     "BTreeMap" | "HashMap" => {
                         format!("Record<{}, {}>", inner(arguments[0]), inner(arguments[1]))
                     }
@@ -324,6 +326,19 @@ impl Source<'_> {
                 };
                 let plain = e.variants.iter().all(|v| matches!(v.fields, Fields::Unit));
                 let doc = docs(&e.attrs, "");
+                if serde.untagged {
+                    let values: Vec<String> = e
+                        .variants
+                        .iter()
+                        .map(|v| match &v.fields {
+                            Fields::Unnamed(one) if one.unnamed.len() == 1 => {
+                                self.ts(&one.unnamed[0].ty, entry.file, &generics, at)
+                            }
+                            _ => panic!("{at}: uten `tag` må hver variant ha én verdi"),
+                        })
+                        .collect();
+                    return format!("{doc}export type {at} = {};\n", values.join(" | "));
+                }
                 if serde.tag.is_none() {
                     assert!(plain, "{at}: enumer med data må ha `tag`");
                     let values: Vec<String> =
@@ -359,10 +374,13 @@ impl Source<'_> {
                                 let owner = format!("{at}.{}", name(v));
                                 let (fields, flat) =
                                     self.fields(fields, entry, &owner, rule, false, &generics);
-                                assert!(flat.is_empty(), "{owner}: flatten i en variant");
                                 let body: String =
                                     fields.iter().map(|(_, line)| format!("; {line}")).collect();
-                                format!("{{ {mark}{body} }}")
+                                if flat.is_empty() {
+                                    format!("{{ {mark}{body} }}")
+                                } else {
+                                    format!("({{ {mark}{body} }} & {})", flat.join(" & "))
+                                }
                             }
                         }
                     })

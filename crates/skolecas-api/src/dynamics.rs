@@ -1,8 +1,10 @@
 //! Dokumentets del for visningen rundt konstruksjonen: spor brukeren beholder og navngitte
 //! perspektiver.
 
+use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
 use skolecas_doc::Document;
+use skolecas_expr::Message;
 
 use crate::Session;
 use crate::perspectives::{self, Perspective};
@@ -19,7 +21,7 @@ struct Saved {
 }
 
 impl Session {
-    pub(crate) fn write_dynamics(&self, document: &mut Document) -> Result<(), String> {
+    pub(crate) fn write_dynamics(&self, document: &mut Document) -> Result<(), Message> {
         let saved = Saved {
             traces: self.traces.saved(&self.construction),
             perspectives: self.perspectives.clone(),
@@ -27,7 +29,7 @@ impl Session {
         document.dynamics = if saved.traces.is_none() && saved.perspectives.is_empty() {
             None
         } else {
-            Some(serde_json::to_value(saved).map_err(|e| e.to_string())?)
+            Some(serde_json::to_value(saved).map_err(Reason::reason)?)
         };
         Ok(())
     }

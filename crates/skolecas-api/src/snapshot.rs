@@ -5,9 +5,11 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use skolecas_expr::Message;
 
-use crate::sheet::arguments;
-use crate::{CasRowDto, DocumentState, Host, ObjectDto, ToolShelves};
+use crate::errors::Reason;
+use crate::sheet::{arguments, encode};
+use crate::{CasRowDto, DocumentState, ErrorDto, Host, ObjectDto, ToolShelves};
 
 /// Merkene på listene spørreren har fra før; tom tekst betyr ingen.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -31,16 +33,16 @@ pub struct Snapshot {
 }
 
 /// Verdien når den er en annen enn den med merket `known`, og merket den har nå.
-fn unless_known<T: Serialize>(value: T, known: &str) -> Result<(Option<T>, String), String> {
+fn unless_known<T: Serialize>(value: T, known: &str) -> Result<(Option<T>, String), Message> {
     let mut hasher = DefaultHasher::new();
-    serde_json::to_string(&value).map_err(|e| e.to_string())?.hash(&mut hasher);
+    serde_json::to_string(&value).map_err(Reason::reason)?.hash(&mut hasher);
     let stamp = format!("{:016x}", hasher.finish());
     Ok(((stamp != known).then_some(value), stamp))
 }
 
 impl Host {
     /// Innholdet slik det vises nå. Endrer ingenting.
-    pub fn snapshot(&self, known: &Known) -> Result<Snapshot, String> {
+    pub fn snapshot(&self, known: &Known) -> Result<Snapshot, ErrorDto> {
         let (cas_rows, cas_stamp) = unless_known(self.session.cas_rows(), &known.cas_rows)?;
         let (tools, tools_stamp) = unless_known(self.custom_tools(), &known.tools)?;
         Ok(Snapshot {
@@ -60,7 +62,7 @@ struct Arguments {
     known: Known,
 }
 
-pub(crate) fn rpc(host: &mut Host, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(host: &mut Host, args: Value) -> Result<Value, Message> {
     let a: Arguments = arguments(args)?;
-    serde_json::to_value(host.snapshot(&a.known)?).map_err(|e| e.to_string())
+    encode(host.snapshot(&a.known)?)
 }

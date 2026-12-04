@@ -7,16 +7,18 @@
 //! starte mens en filkommando pågår. En ny filkommando må føres inn i [`access`]; uten det
 //! regnes den som en som leser.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use crate::rpc::{FileChooser, lock};
 use crate::{AppSettings, DocSettings, Host};
 
-pub(crate) const NO_OPENING: &str = "filer kan ikke åpnes i eksamensmodus";
-pub(crate) const NO_CLOSING: &str = "vinduet kan ikke lukkes i eksamensmodus";
-pub(crate) const FILES_BUSY: &str = "lukk filvelgeren før eksamensmodus startes";
-pub(crate) const PERSPECTIVES_HIDDEN: &str = "appens perspektiver er skjult i eksamensmodus";
+pub(crate) const NO_OPENING: Message = msg!("exam.noOpening");
+pub(crate) const NO_CLOSING: Message = msg!("exam.noClosing");
+pub(crate) const FILES_BUSY: Message = msg!("exam.filesBusy");
+pub(crate) const PERSPECTIVES_HIDDEN: Message = msg!("exam.perspectivesHidden");
 
 /// Hva en filkommando gjør med filen brukeren velger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,10 +45,10 @@ pub(crate) struct FileCommand<'a>(&'a Mutex<Host>);
 
 impl<'a> FileCommand<'a> {
     /// Avviser en kommando eksamen ikke tillater, under samme lås som den teller den.
-    pub(crate) fn begin(host: &'a Mutex<Host>, command: &str) -> Result<Self, String> {
+    pub(crate) fn begin(host: &'a Mutex<Host>, command: &str) -> Result<Self, Message> {
         let mut found = lock(host);
         if found.exam_active() && access(command) != Some(Access::Writes) {
-            return Err(NO_OPENING.to_owned());
+            return Err(NO_OPENING);
         }
         found.exam.files += 1;
         Ok(FileCommand(host))
@@ -155,12 +157,12 @@ impl Host {
     }
 
     /// Dokumentet kan ikke lukkes under eksamen; forsøket loggføres.
-    pub(crate) fn refuse_closing(&mut self) -> Result<(), String> {
+    pub(crate) fn refuse_closing(&mut self) -> Result<(), Message> {
         if !self.exam_active() {
             return Ok(());
         }
         self.exam_event(crate::ExamEventKind::CloseAttempt);
-        Err(NO_CLOSING.to_owned())
+        Err(NO_CLOSING)
     }
 }
 

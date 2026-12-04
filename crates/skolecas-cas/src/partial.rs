@@ -4,6 +4,7 @@ use num_bigint::BigInt;
 use num_integer::Integer;
 use num_rational::BigRational;
 use num_traits::{One, Signed, Zero};
+use skolecas_expr::msg;
 use skolecas_expr::{BinaryOp, Expr, Number};
 
 use crate::arith;
@@ -101,13 +102,7 @@ fn decompose(expr: &Expr, var: Option<&str>) -> Result<Expr> {
         Some(v) => v.to_owned(),
         None => crate::solve::default_variable(&symbols)?,
     };
-    let not_rational = || {
-        CasError::Unsupported(
-            "Delbrøkoppspalting krever en rasjonal funksjon i én variabel med brøktall som \
-             koeffisienter."
-                .into(),
-        )
-    };
+    let not_rational = || CasError::Unsupported(msg!("cas.partialNotRational"));
     if symbols.iter().any(|s| *s != var) {
         return Err(not_rational());
     }
@@ -140,10 +135,7 @@ fn decompose(expr: &Expr, var: Option<&str>) -> Result<Expr> {
         let splits =
             f.degree() == 2 && arith::rational_sqrt(&(&b * &b - arith::int(4) * a * c)).is_some();
         if f.degree() > 2 || splits {
-            return unsupported(
-                "Nevneren har en faktor av grad 3 eller høyere. Delbrøkoppspalting støtter \
-                 lineære og irreduktible andregradsfaktorer.",
-            );
+            return unsupported(msg!("cas.partialDegree"));
         }
     }
     // Førstegradsfaktorer etter nullpunkt, så andregradsfaktorene.

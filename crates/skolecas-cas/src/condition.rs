@@ -5,6 +5,7 @@
 //! delene samles inn for seg ([`domain`]).
 
 use num_traits::{One, Signed};
+use skolecas_expr::msg;
 use skolecas_expr::{BinaryOp, Expr, RelOp, to_latex, to_text};
 
 use crate::angle;
@@ -92,14 +93,14 @@ impl Assumptions {
     pub(crate) fn check(&self, symbols: &std::collections::BTreeSet<String>) -> Result<()> {
         for (name, _) in &self.0 {
             if !symbols.contains(name) {
-                return invalid(format!("Antakelsen gjelder «{name}», som ikke står i likningen."));
+                return invalid(msg!("cas.assumptionOtherName", name = name));
             }
             let up = self.has(name, &[Sign::Positive]);
             let down = self.has(name, &[Sign::Negative]);
             if (up && (down || self.has(name, &[Sign::NonPositive])))
                 || (down && self.has(name, &[Sign::NonNegative]))
             {
-                return invalid(format!("Antakelsene om «{name}» motsier hverandre."));
+                return invalid(msg!("cas.assumptionContradiction", name = name));
             }
         }
         Ok(())
@@ -107,7 +108,7 @@ impl Assumptions {
 }
 
 fn unsupported_assumption<T>() -> Result<T> {
-    unsupported("Antakelser må være på formen v > 0, v >= 0, v < 0, v <= 0 eller v != 0.")
+    unsupported(msg!("cas.assumptionForm"))
 }
 
 fn mirrored(op: RelOp) -> RelOp {

@@ -1,5 +1,6 @@
 //! Oversettelse mellom [`Expr`] og intern kanonisk form.
 
+use skolecas_expr::msg;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
@@ -21,7 +22,7 @@ fn build(expr: &Expr) -> Result<Node> {
     Ok(match expr {
         Expr::Number(v) => match v.to_rational() {
             Some(r) => node::num(r),
-            None => return invalid("Ugyldig tall."),
+            None => return invalid(msg!("cas.invalidNumber")),
         },
         Expr::Symbol(s) => Node::Sym(s.clone()),
         Expr::Constant(c) => Node::Const(match c {
@@ -37,7 +38,7 @@ fn build(expr: &Expr) -> Result<Node> {
                 UnaryOp::Factorial => node::func1("factorial", v),
                 UnaryOp::Percent => node::mul(vec![node::ratio(1, 100), v]),
                 UnaryOp::Degree => node::mul(vec![node::ratio(1, 180), node::pi(), v]),
-                UnaryOp::Not => return unsupported("Logiske uttrykk kan ikke regnes symbolsk."),
+                UnaryOp::Not => return unsupported(msg!("cas.logic")),
             }
         }
         Expr::Binary { op, lhs, rhs } => {
@@ -49,7 +50,7 @@ fn build(expr: &Expr) -> Result<Node> {
                 BinaryOp::Div => node::div(a, b),
                 BinaryOp::Pow => node::pow(a, b),
                 BinaryOp::And | BinaryOp::Or => {
-                    return unsupported("Logiske uttrykk kan ikke regnes symbolsk.");
+                    return unsupported(msg!("cas.logic"));
                 }
             }
         }
@@ -58,14 +59,14 @@ fn build(expr: &Expr) -> Result<Node> {
             node::func(name, args)
         }
         Expr::Assign { value, .. } => build(value)?,
-        Expr::List(_) => return invalid("Forventet et uttrykk, ikke en liste."),
-        Expr::Tuple(_) => return invalid("Forventet et uttrykk, ikke et punkt."),
+        Expr::List(_) => return invalid(msg!("cas.notList")),
+        Expr::Tuple(_) => return invalid(msg!("cas.notPoint")),
         Expr::Equation { .. } | Expr::Relation { .. } => {
-            return invalid("Forventet et uttrykk, ikke en likning eller ulikhet.");
+            return invalid(msg!("cas.notRelation"));
         }
-        Expr::Matrix(_) => return unsupported("Matriser støttes ikke ennå."),
-        Expr::Interval { .. } => return invalid("Forventet et uttrykk, ikke et intervall."),
-        Expr::Text(_) => return invalid("Forventet et uttrykk, ikke en tekst."),
+        Expr::Matrix(_) => return unsupported(msg!("cas.noMatrices")),
+        Expr::Interval { .. } => return invalid(msg!("cas.notInterval")),
+        Expr::Text(_) => return invalid(msg!("cas.notText")),
     })
 }
 

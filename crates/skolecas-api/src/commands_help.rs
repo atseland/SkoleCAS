@@ -3,12 +3,17 @@
 //!
 //! Alle posisjoner i grensesnittet er i UTF-16-enheter, slik nettleseren teller dem.
 
+use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use skolecas_doc::Language;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 
 use crate::Session;
 
 mod complete;
+mod localize;
 mod registry;
 #[cfg(test)]
 mod tests;
@@ -52,16 +57,6 @@ impl Field {
     fn in_mask(mask: u8) -> Vec<Field> {
         Self::EVERY.into_iter().filter(|f| mask & f.bit() != 0).collect()
     }
-}
-
-/// Språket hjelpetekstene vises på.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Language {
-    #[default]
-    Nb,
-    Nn,
-    En,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -227,7 +222,7 @@ fn find(name: &str) -> Vec<&'static Entry> {
 }
 
 /// `Løs( <Likning>, <Variabel> )`, med plassen til hver parameter i UTF-16.
-fn signature(name: &str, form: &Form, kind: Kind) -> (String, Vec<[usize; 2]>) {
+fn signature(name: &str, form: &Form, kind: Kind, language: Language) -> (String, Vec<[usize; 2]>) {
     if kind == Kind::Constant {
         return (name.to_owned(), Vec::new());
     }
@@ -242,7 +237,7 @@ fn signature(name: &str, form: &Form, kind: Kind) -> (String, Vec<[usize; 2]>) {
             label.push_str(MORE);
         } else {
             label.push('<');
-            label.push_str(param);
+            label.push_str(localize::param(param, language));
             label.push('>');
             places.push([from, utf16(&label)]);
         }
@@ -318,7 +313,7 @@ fn help_of(entry: &'static Entry, language: Language) -> HelpDto {
             .forms
             .iter()
             .map(|form| SignatureDto {
-                label: signature(name, form, entry.kind).0,
+                label: signature(name, form, entry.kind, language).0,
                 fields: Field::in_mask(form.contexts),
             })
             .collect(),
@@ -328,8 +323,12 @@ fn help_of(entry: &'static Entry, language: Language) -> HelpDto {
             .enumerate()
             .map(|(index, e)| ExampleDto {
                 index,
-                line: e.line.to_owned(),
-                setup: e.setup.iter().map(|s| (*s).to_owned()).collect(),
+                line: localize::example(e.line, language).into_owned(),
+                setup: e
+                    .setup
+                    .iter()
+                    .map(|s| localize::example(s, language).into_owned())
+                    .collect(),
                 fields: Field::in_mask(e.contexts),
             })
             .collect(),
@@ -379,23 +378,27 @@ impl Session {
         id: &str,
         index: usize,
         field: Field,
-    ) -> Result<PreparedExample, String> {
+        language: Language,
+    ) -> Result<PreparedExample, Message> {
         let example = registry::ENTRIES
             .iter()
             .find(|e| e.name() == id)
             .and_then(|e| e.examples.get(index))
-            .ok_or_else(|| format!("ukjent eksempel for «{id}»"))?;
+            .ok_or_else(|| msg!("help.unknownExample", name = id))?;
         // Eksempelet settes inn i feltet det ble hentet fra når det virker der.
         let field = if example.contexts & field.bit() != 0 {
             field
         } else {
-            *Field::in_mask(example.contexts).first().ok_or("eksempelet virker ikke her")?
+            *Field::in_mask(example.contexts).first().ok_or_else(|| msg!("help.exampleUnusable"))?
         };
-        let (setup, line) = complete::rename_taken(self, example.setup, example.line);
+        let setup: Vec<_> = example.setup.iter().map(|s| localize::example(s, language)).collect();
+        let setup: Vec<&str> = setup.iter().map(AsRef::as_ref).collect();
+        let line = localize::example(example.line, language);
+        let (setup, line) = complete::rename_taken(self, &setup, &line);
         let mut added = Vec::new();
         for input in setup {
-            if let crate::InputResult::Error { message, .. } = self.eval_input(&input) {
-                return Err(message);
+            if let crate::InputResult::Error { error, .. } = self.eval_input(&input) {
+                return Err(error.into());
             }
             added.push(input);
         }
@@ -439,6 +442,8 @@ struct ExampleArgs {
     index: usize,
     #[serde(default)]
     field: Field,
+    #[serde(default)]
+    language: Language,
 }
 
 /// Er kommandoen en av modulens?
@@ -447,12 +452,12 @@ pub(crate) fn handles(command: &str) -> bool {
 }
 
 /// `help_*`-kommandoene fra grensesnittet.
-pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
-    fn read<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {
-        serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
+    fn read<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, Message> {
+        serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
     }
-    fn reply(value: impl Serialize) -> Result<Value, String> {
-        serde_json::to_value(value).map_err(|e| e.to_string())
+    fn reply(value: impl Serialize) -> Result<Value, Message> {
+        serde_json::to_value(value).map_err(Reason::reason)
     }
     match command {
         "help_complete" => {
@@ -473,8 +478,8 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
         }
         "help_example" => {
             let a: ExampleArgs = read(args)?;
-            reply(session.prepare_example(&a.id, a.index, a.field)?)
+            reply(session.prepare_example(&a.id, a.index, a.field, a.language)?)
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

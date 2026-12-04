@@ -4,6 +4,7 @@
 
 use serde::Deserialize;
 use serde_json::Value;
+use skolecas_expr::Message;
 use skolecas_geo::spreadsheet::{CellRange, Clip};
 
 use crate::sheet::{TOO_LARGE, arguments, block, encode, parse_range};
@@ -72,11 +73,11 @@ pub(crate) fn handles(command: &str) -> bool {
     matches!(command, "sheet_clip" | "sheet_paste_clip")
 }
 
-pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "sheet_clip" => {
             let a: Copy = arguments(args)?;
-            encode(s.sheet_clip(&a.range, a.cut).map_err(|e| e.message)?)
+            encode(s.sheet_clip(&a.range, a.cut)?)
         }
         _ => {
             let a: Paste = arguments(args)?;

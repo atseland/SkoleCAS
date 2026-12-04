@@ -4,30 +4,32 @@
 
 use std::path::Path;
 
-use skolecas_api::ExamEventKind;
+use skolecas_api::{ExamEventKind, Language};
 
 /// Navn og endelser i en filvelger.
 pub(crate) type Filter = (&'static str, &'static [&'static str]);
 
 pub(crate) const FILTER: Filter = ("SkoleCAS", &["skcas"]);
 // --- custom tools ---
-pub(crate) const TOOL_FILTER: Filter = ("SkoleCAS-verktøy", &["skverktøy"]);
+pub(crate) fn tool_filter(language: Language) -> Filter {
+    (language.pick("SkoleCAS-verktøy", "SkoleCAS-verktøy", "SkoleCAS tools"), &["skverktøy"])
+}
 // --- sheet ---
 pub(crate) const CSV_FILTER: Filter = ("CSV", &["csv", "tsv", "txt"]);
 
 /// Filtypen i lagredialogen, etter endelsen på det foreslåtte navnet.
-pub(crate) fn filter(suggested: &str) -> Filter {
+pub(crate) fn filter(suggested: &str, language: Language) -> Filter {
     match Path::new(suggested).extension().and_then(|e| e.to_str()) {
         Some("svg") => ("SVG", &["svg"]),
         Some("png") => ("PNG", &["png"]),
         Some("md") => ("Markdown", &["md"]),
         Some("csv") => ("CSV", &["csv"]),
-        Some("txt") => ("Tekst", &["txt"]),
+        Some("txt") => (language.pick("Tekst", "Tekst", "Text"), &["txt"]),
         // --- animation export ---
         Some("gif") => ("GIF", &["gif"]),
         Some("zip") => ("Zip", &["zip"]),
         // --- custom tools ---
-        Some("skverktøy") => TOOL_FILTER,
+        Some("skverktøy") => tool_filter(language),
         _ => FILTER,
     }
 }
@@ -114,8 +116,16 @@ mod tests {
             ("verktøy.skverktøy", "skverktøy"),
             ("uten endelse", "skcas"),
         ] {
-            assert_eq!(filter(name).1, [extension], "{name}");
+            assert_eq!(filter(name, Language::Nb).1, [extension], "{name}");
         }
+    }
+
+    #[test]
+    fn the_filter_names_follow_the_language() {
+        assert_eq!(filter("a.txt", Language::Nb).0, "Tekst");
+        assert_eq!(filter("a.txt", Language::En).0, "Text");
+        assert_eq!(filter("v.skverktøy", Language::En).0, "SkoleCAS tools");
+        assert_eq!(tool_filter(Language::Nn).0, "SkoleCAS-verktøy");
     }
 
     #[test]

@@ -1,6 +1,8 @@
 //! Hypotesetestene i sannsynlighetspanelet: feltene tolkes her, utregningen ligger i
 //! [`skolecas_num`]. Konklusjonsteksten settes sammen av grensesnittet ut fra `reject`.
 
+use skolecas_expr::Param;
+use skolecas_expr::msg;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -125,27 +127,26 @@ impl Form<'_> {
         self.settings.fields.get(key).map_or("", |t| t.trim())
     }
 
-    fn number(&self, key: &str, label: &str) -> Read<f64> {
+    fn number(&self, key: &str, label: impl Into<Param>) -> Read<f64> {
+        let label = label.into();
         number(self.c, self.text(key)).filter(|v| v.is_finite()).ok_or_else(|| {
-            unread(self.c, key, self.text(key), format!("Skriv et tall for {label}."))
+            unread(self.c, key, self.text(key), msg!("prob.numberFor", label = label.clone()))
         })
     }
 
-    fn positive(&self, key: &str, label: &str) -> Read<f64> {
-        let v = self.number(key, label)?;
-        if v > 0.0 {
-            Ok(v)
-        } else {
-            Err(field_error(key, format!("{label} må være større enn 0.")))
-        }
+    fn positive(&self, key: &str, label: impl Into<Param>) -> Read<f64> {
+        let label = label.into();
+        let v = self.number(key, label.clone())?;
+        if v > 0.0 { Ok(v) } else { Err(field_error(key, msg!("prob.positive", label = label))) }
     }
 
-    fn count(&self, key: &str, label: &str, min: u64) -> Read<u64> {
-        let v = self.number(key, label)?;
+    fn count(&self, key: &str, label: impl Into<Param>, min: u64) -> Read<u64> {
+        let label = label.into();
+        let v = self.number(key, label.clone())?;
         if v.fract() == 0.0 && v >= min as f64 && v <= 1e9 {
             Ok(v as u64)
         } else {
-            Err(field_error(key, format!("{label} må være et helt tall som er minst {min}.")))
+            Err(field_error(key, msg!("prob.count", label = label, min = min)))
         }
     }
 
@@ -155,17 +156,16 @@ impl Form<'_> {
         for word in text.split(|c: char| c.is_whitespace() || c == ';') {
             // Ett komma mellom to sifre, som i «2,5», er ment som et desimaltegn.
             if word.matches(',').count() == 1 && find_decimal_comma(word).is_some() {
-                return Err(unread(self.c, key, word, "Skriv punktum som desimaltegn."));
+                return Err(unread(self.c, key, word, msg!("prob.dotDecimal")));
             }
             for token in items(word) {
                 let value = number(self.c, token).filter(|v| v.is_finite()).ok_or_else(|| {
-                    let message =
-                        format!("«{token}» er ikke et tall. Skill tallene med mellomrom.");
+                    let message = msg!("prob.notNumber", token = token);
                     field_error(key, message)
                 })?;
                 out.push(value);
                 if out.len() > MAX_DATA {
-                    return Err(field_error(key, "Listen er for lang."));
+                    return Err(field_error(key, msg!("prob.listTooLong")));
                 }
             }
         }
@@ -179,13 +179,13 @@ impl Form<'_> {
         let data = self.text(&key);
         if !data.is_empty() {
             let values = self.list(&key, data)?;
-            let too_few = || field_error(&key, "Det må være minst to tall.");
+            let too_few = || field_error(&key, msg!("prob.atLeastTwo"));
             let m = mean(&values).ok_or_else(too_few)?;
             let s = stddev_sample(&values).ok_or_else(too_few)?;
             return Ok((m, s, values.len() as u64));
         }
-        let m = self.number(&format!("mean{suffix}"), "gjennomsnittet")?;
-        let s = self.positive(&format!("s{suffix}"), "standardavviket")?;
+        let m = self.number(&format!("mean{suffix}"), msg!("prob.label.mean"))?;
+        let s = self.positive(&format!("s{suffix}"), msg!("prob.label.deviation"))?;
         let n = self.count(&format!("n{suffix}"), "n", 2)?;
         Ok((m, s, n))
     }
@@ -273,28 +273,27 @@ impl Level {
 
 fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
     let form = Form { c, settings };
-    let alpha = number(c, &settings.alpha).filter(|a| *a > 0.0 && *a < 1.0).ok_or_else(|| {
-        unread(c, "alpha", &settings.alpha, "Signifikansnivået må være mellom 0 og 1.")
-    })?;
+    let alpha = number(c, &settings.alpha)
+        .filter(|a| *a > 0.0 && *a < 1.0)
+        .ok_or_else(|| unread(c, "alpha", &settings.alpha, msg!("prob.alpha")))?;
     let level = Level { alpha };
     let alternative = match settings.alternative.as_str() {
         "less" => Alternative::Less,
         "greater" => Alternative::Greater,
         _ => Alternative::TwoSided,
     };
-    let impossible =
-        || field_error("data", "Testen kan ikke regnes ut. Standardavviket må være større enn 0.");
+    let impossible = || field_error("data", msg!("prob.testImpossible"));
     match settings.kind.as_str() {
         "zMean" => {
             let mu0 = form.number("mu0", "μ₀")?;
             let sigma = form.positive("sigma", "σ")?;
             let data = form.text("data");
             let (m, n) = if data.is_empty() {
-                (form.number("mean", "gjennomsnittet")?, form.count("n", "n", 1)?)
+                (form.number("mean", msg!("prob.label.mean"))?, form.count("n", "n", 1)?)
             } else {
                 let values = form.list("data", data)?;
-                let m = mean(&values)
-                    .ok_or_else(|| field_error("data", "Det må være minst ett tall."))?;
+                let m =
+                    mean(&values).ok_or_else(|| field_error("data", msg!("prob.atLeastOne")))?;
                 (m, values.len() as u64)
             };
             let test =
@@ -321,16 +320,13 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
         }
         "proportion" => {
             let n = form.count("n", "n", 1)?;
-            let successes = form.count("successes", "antall suksesser", 0)?;
+            let successes = form.count("successes", msg!("prob.label.successes"), 0)?;
             if successes > n {
-                return Err(field_error(
-                    "successes",
-                    "Antall suksesser kan ikke være større enn n.",
-                ));
+                return Err(field_error("successes", msg!("prob.successesAboveN")));
             }
             let p0 = form.number("p0", "p₀")?;
             if !(p0 > 0.0 && p0 < 1.0) {
-                return Err(field_error("p0", "p₀ må være mellom 0 og 1."));
+                return Err(field_error("p0", msg!("prob.p0")));
             }
             let test = proportion_test(successes, n, p0, alternative, level.confidence())
                 .ok_or_else(impossible)?;
@@ -360,22 +356,18 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
         "chiFit" => {
             let observed = form.list("observed", form.text("observed"))?;
             if observed.len() < 2 || observed.iter().any(|v| *v < 0.0) {
-                return Err(field_error("observed", "Skriv minst to frekvenser, ingen negative."));
+                return Err(field_error("observed", msg!("prob.frequencies")));
             }
             let weights = match form.text("expected") {
                 "" => vec![1.0; observed.len()],
                 text => form.list("expected", text)?,
             };
             if weights.len() != observed.len() || weights.iter().any(|w| *w <= 0.0) {
-                return Err(field_error(
-                    "expected",
-                    "Skriv like mange positive forventede verdier som observerte.",
-                ));
+                return Err(field_error("expected", msg!("prob.expected")));
             }
             let (total, weight) = (sum(&observed), sum(&weights));
-            let test = chi_squared_fit(&observed, &weights).ok_or_else(|| {
-                field_error("observed", "Summen av de observerte må være større enn 0.")
-            })?;
+            let test = chi_squared_fit(&observed, &weights)
+                .ok_or_else(|| field_error("observed", msg!("prob.observedSum")))?;
             let mut outcome = level.chi(test);
             // Andeler (sum 1) og antall (samme sum) er ventet; alt annet leses som forholdstall.
             let given = !form.text("expected").is_empty();
@@ -389,7 +381,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
             for line in form.text("table").lines().filter(|l| !l.trim().is_empty()) {
                 table.push(form.list("table", line)?);
                 if table.len() > MAX_SIDE {
-                    return Err(field_error("table", "Tabellen har for mange rader."));
+                    return Err(field_error("table", msg!("prob.tableRows")));
                 }
             }
             let columns = table.first().map_or(0, Vec::len);
@@ -397,17 +389,13 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                 && (2..=MAX_SIDE).contains(&columns)
                 && table.iter().all(|r| r.len() == columns && r.iter().all(|v| *v >= 0.0));
             if !shaped {
-                return Err(field_error(
-                    "table",
-                    "Skriv minst to rader med like mange (minst to) frekvenser på hver linje.",
-                ));
+                return Err(field_error("table", msg!("prob.tableShape")));
             }
-            let test = chi_squared_independence(&table).ok_or_else(|| {
-                field_error("table", "Ingen rad eller kolonne kan summere til 0.")
-            })?;
+            let test = chi_squared_independence(&table)
+                .ok_or_else(|| field_error("table", msg!("prob.tableZero")))?;
             Ok(level.chi(test))
         }
-        _ => Err(field_error("kind", "Ukjent test.")),
+        _ => Err(field_error("kind", msg!("prob.unknownTest"))),
     }
 }
 

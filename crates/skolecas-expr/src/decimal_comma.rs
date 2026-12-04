@@ -1,10 +1,7 @@
 //! Desimaltegnet er punktum, og komma skiller argumenter og listeledd. Et komma mellom to sifre,
 //! uten mellomrom, ser ut som et desimaltegn; når teksten ikke lar seg lese, sier feilmeldingen det.
 
-use crate::{ParseError, Span};
-
-/// Starten på feilmeldingen; resten er tallet skrevet med punktum.
-pub(crate) const HINT: &str = "Bruk punktum som desimaltegn: ";
+use crate::{Message, ParseError, Span, msg};
 
 /// Et tall skrevet med komma, og slik det skal skrives.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,8 +13,8 @@ pub struct DecimalComma {
 }
 
 impl DecimalComma {
-    pub fn message(&self) -> String {
-        format!("{HINT}{}", self.corrected)
+    pub fn message(&self) -> Message {
+        msg!("decimalComma", name = &self.corrected)
     }
 }
 
@@ -57,8 +54,7 @@ pub(crate) fn explain(src: &str, error: ParseError) -> ParseError {
     // Parseren stanser ved kommaet. Feil antall argumenter og en `|` uten make meldes andre
     // steder, men kommer av det samme.
     let found = at(src, error.span.start).or_else(|| {
-        let indirect = error.message.starts_with("Feil antall argumenter")
-            || error.message.starts_with("Absoluttverdien");
+        let indirect = error.message.is("arity") || error.message.is("parse.unterminatedAbs");
         indirect.then(|| find_decimal_comma(src)).flatten()
     });
     match found {

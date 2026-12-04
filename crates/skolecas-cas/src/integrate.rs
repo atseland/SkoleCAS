@@ -1,6 +1,7 @@
 //! Antiderivasjon (tabell, linearitet, substitusjon, delvis integrasjon og delbrøk) og bestemte
 //! integraler.
 
+use skolecas_expr::msg;
 use std::cell::{Cell, OnceCell};
 
 use num_rational::BigRational;
@@ -698,14 +699,11 @@ pub(crate) fn definite(
     let found = OnceCell::new();
     let numeric_value = |low: f64, high: f64| -> Result<f64> {
         if !low.is_finite() || !high.is_finite() {
-            return unsupported(
-                "Kan ikke regne ut det uegentlige integralet: fant ingen eksakt grense, og \
-                 numerisk integrasjon støtter ikke uendelige grenser. Det kan godt konvergere.",
-            );
+            return unsupported(msg!("cas.improperUnknown"));
         }
         // En integrand med meningsløse flyttallsverdier gir et meningsløst tall.
         if numeric::lost_period(&f) {
-            return unsupported(numeric::LOST_PERIOD);
+            return unsupported(msg!("cas.trigTooLarge"));
         }
         let fun = Fun::new(&f, x)?;
         let features = found.get_or_init(|| features(&f, x));

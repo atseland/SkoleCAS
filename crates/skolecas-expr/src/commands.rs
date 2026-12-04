@@ -16,6 +16,8 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::LazyLock;
 
+use crate::{Message, msg};
+
 /// Språket en skrivemåte hører til.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Language {
@@ -435,9 +437,41 @@ impl Command {
         self.spellings().any(|n| n == written)
     }
 
-    /// Brukshjelpen, `Navn(parameter, …)`.
-    pub fn usage(&self) -> String {
-        format!("{}({})", self.name(), self.signature.join(", ").to_lowercase())
+    /// Parameterne i signaturen, til brukshjelpen `Navn(parameter, …)`.
+    pub fn parameters(&self) -> Vec<Message> {
+        self.signature.iter().map(|word| parameter(word)).collect()
+    }
+}
+
+/// Et parameterord fra en signatur, som en melding grensesnittet oversetter. Bokstaver (`a1`,
+/// `n`) er de samme på alle språk.
+fn parameter(word: &str) -> Message {
+    match word {
+        "Differensiallikning" => msg!("word.differentialEquation"),
+        "Betingelse" => msg!("word.condition"),
+        "Uttrykk" => msg!("word.expression"),
+        "Likning" => msg!("word.equation"),
+        "Variabel" => msg!("word.variable"),
+        "Antakelse" => msg!("word.assumption"),
+        "Fra" => msg!("word.from"),
+        "Til" => msg!("word.to"),
+        "Funksjon" => msg!("word.function"),
+        "Orden" => msg!("word.order"),
+        "Variabel = verdi" => msg!("word.substitution"),
+        "x-verdi" => msg!("word.xValue"),
+        "Verdi" => msg!("word.value"),
+        "Antall siffer" => msg!("word.digits"),
+        "Brøk" => msg!("word.fraction"),
+        "Heltall" => msg!("word.integer"),
+        "Matrise" => msg!("word.matrix"),
+        "Tall" => msg!("word.number"),
+        "Punkt" => msg!("word.point"),
+        "Prosent" => msg!("word.percent"),
+        "Helhet" => msg!("word.whole"),
+        "Vekstfaktor" => msg!("word.growthFactor"),
+        "Gammel" => msg!("word.old"),
+        "Ny" => msg!("word.new"),
+        other => msg!("raw", text = other),
     }
 }
 

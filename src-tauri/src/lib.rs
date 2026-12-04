@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 use skolecas_api::rpc::{self, FileChooser, lock};
-use skolecas_api::{ExamEventKind, Host};
+use skolecas_api::{ErrorDto, ExamEventKind, Host, Language, msg};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
@@ -29,7 +29,7 @@ mod quit_macos;
 mod menu;
 
 use engine::{Answer, EngineReply, Message, Observed};
-use policy::{CSV_FILTER, Closing, Document, FILTER, TOOL_FILTER, filter};
+use policy::{CSV_FILTER, Closing, Document, FILTER, filter, tool_filter};
 
 const MAIN_WINDOW: &str = "main";
 /// Hendelsen som ber grensesnittet spørre om ulagrede endringer.
@@ -50,6 +50,8 @@ struct AppState {
     title: Mutex<String>,
     /// Pågår en eksamen? Oppdateres av motortråden etter hver melding.
     exam: AtomicBool,
+    /// Språket menyen og filvelgerne har. Oppdateres av motortråden.
+    language: Mutex<Language>,
     /// Antall filvelgere som er framme.
     dialogs: AtomicU32,
 }
@@ -83,6 +85,16 @@ fn show_title(app: &AppHandle, title: String) {
     }
 }
 
+/// Bytt menyen og filvelgerne til språket når det endres.
+fn speak(app: &AppHandle, language: Language) {
+    let state = app.state::<AppState>();
+    let mut spoken = lock_plain(&state.language);
+    if *spoken != language {
+        *spoken = language;
+        menu::follow(app, language);
+    }
+}
+
 /// Ikke til bruk fra hovedtråden.
 fn sync_title(app: &AppHandle) {
     let title = lock(&app.state::<AppState>().host).title();
@@ -99,6 +111,10 @@ impl Dialogs<'_> {
         let answer = ask();
         exam::dialog(self.0, false);
         answer
+    }
+
+    fn language(&self) -> Language {
+        *lock_plain(&self.0.state::<AppState>().language)
     }
 
     fn pick(&self, (name, extensions): policy::Filter) -> Option<PathBuf> {
@@ -118,12 +134,12 @@ impl FileChooser for Dialogs<'_> {
     }
 
     fn save_path(&self, suggested: &str) -> Option<PathBuf> {
-        self.pick_save(filter(suggested), suggested)
+        self.pick_save(filter(suggested, self.language()), suggested)
     }
 
     // --- custom tools ---
     fn open_tools_path(&self) -> Option<PathBuf> {
-        self.pick(TOOL_FILTER)
+        self.pick(tool_filter(self.language()))
     }
 
     // --- sheet ---
@@ -149,7 +165,7 @@ impl Answer for Channel<EngineReply> {
 fn engine(app: AppHandle, command: String, args: Value, reply: Channel<EngineReply>) {
     let job = coalesce::Job { command, args, replies: vec![reply.clone()] };
     if app.state::<AppState>().queue().send(Message::Command(job)).is_err() {
-        let _ = reply.send(EngineReply { ok: None, error: Some("motoren er stoppet".to_owned()) });
+        let _ = reply.send(EngineReply { ok: None, error: Some(msg!("app.engineStopped").into()) });
     }
 }
 
@@ -176,6 +192,7 @@ fn start_engine(app: AppHandle, inbox: mpsc::Receiver<Message<Channel<EngineRepl
             |seen: Observed| {
                 exam::mirror(&app, seen.exam);
                 show_title(&app, seen.title);
+                speak(&app, seen.language);
             },
         );
     })
@@ -186,12 +203,17 @@ fn lock_plain<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// En feil fra Tauri, med teksten den har.
+fn foreign(e: impl std::fmt::Display) -> ErrorDto {
+    msg!("raw", text = e.to_string()).into()
+}
+
 /// Arbeid som tar låsen selv og kan vise en filvelger: etter alt som alt står i motorens kø, på en
 /// tråd med motorens stakk.
 async fn after_queued<T: Send + 'static>(
     app: AppHandle,
-    work: impl FnOnce(&AppHandle, &Mutex<Host>) -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
+    work: impl FnOnce(&AppHandle, &Mutex<Host>) -> Result<T, ErrorDto> + Send + 'static,
+) -> Result<T, ErrorDto> {
     tauri::async_runtime::spawn_blocking(move || {
         engine::on_big_stack(|| {
             let state: State<'_, AppState> = app.state();
@@ -202,37 +224,37 @@ async fn after_queued<T: Send + 'static>(
         })
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(foreign)?
 }
 
 /// Kommandoer som kan vise en filvelger. De går ikke i motorens kø, som da ville stått stille mens
 /// velgeren er framme; se «Skallet» i `docs/ARCHITECTURE.md`.
 #[tauri::command]
-async fn file(app: AppHandle, command: String, args: Value) -> Result<Value, String> {
+async fn file(app: AppHandle, command: String, args: Value) -> Result<Value, ErrorDto> {
     after_queued(app, move |app, host| rpc::call_file(host, &command, args, &Dialogs(app))).await
 }
 
 // --- settings/export/exam ---
 /// Systemets utskriftsdialog for innholdet i vinduet.
 #[tauri::command]
-fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
-    window.print().map_err(|e| e.to_string())
+fn print_page(window: tauri::WebviewWindow) -> Result<(), ErrorDto> {
+    window.print().map_err(foreign)
 }
 
 /// Skaler hele grensesnittet.
 #[tauri::command]
-fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), String> {
+fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), ErrorDto> {
     if !(0.5..=2.5).contains(&factor) {
-        return Err("ugyldig skalering".to_owned());
+        return Err(msg!("app.badZoom").into());
     }
-    window.set_zoom(factor).map_err(|e| e.to_string())
+    window.set_zoom(factor).map_err(foreign)
 }
 // --- /settings/export/exam ---
 
 /// Lukk vinduet etter at brukeren har tatt stilling til ulagrede endringer. Vinduet blir stående
 /// (`false`) hvis lagringen avbrytes. Under eksamen avvises det.
 #[tauri::command]
-async fn close_window(app: AppHandle, save: bool) -> Result<bool, String> {
+async fn close_window(app: AppHandle, save: bool) -> Result<bool, ErrorDto> {
     let ready =
         after_queued(app.clone(), move |app, host| rpc::prepare_close(host, save, &Dialogs(app)))
             .await?;
@@ -240,7 +262,7 @@ async fn close_window(app: AppHandle, save: bool) -> Result<bool, String> {
         return Ok(false);
     }
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-        window.destroy().map_err(|e| e.to_string())?;
+        window.destroy().map_err(foreign)?;
     }
     Ok(true)
 }
@@ -299,6 +321,8 @@ fn last_backup(app: &AppHandle) {
     }
 }
 
+// Utenfor macOS står bare én gren igjen.
+#[cfg_attr(not(target_os = "macos"), allow(clippy::single_match))]
 fn run_event(app: &AppHandle, event: RunEvent) {
     match event {
         #[cfg(target_os = "macos")]
@@ -321,9 +345,8 @@ fn run_event(app: &AppHandle, event: RunEvent) {
 fn seed(host: &mut Host) {
     if let Ok(inputs) = std::env::var("SKOLECAS_SEED") {
         for input in inputs.split(';').filter(|i| !i.trim().is_empty()) {
-            if let skolecas_api::InputResult::Error { message, .. } = host.session.eval_input(input)
-            {
-                eprintln!("SKOLECAS_SEED «{input}»: {message}");
+            if let skolecas_api::InputResult::Error { error, .. } = host.session.eval_input(input) {
+                eprintln!("SKOLECAS_SEED «{input}»: {error}");
             }
         }
     }
@@ -356,15 +379,18 @@ pub fn run() {
             seed(&mut host);
             // Leses før motoren starter; etterpå venter hovedtråden aldri på verten.
             let (title, examining) = (host.title(), host.exam_active());
+            let language = host.app_settings().language.unwrap_or_default();
             let (jobs, inbox) = mpsc::channel();
             app.manage(AppState {
                 host: Arc::new(Mutex::new(host)),
                 jobs: Mutex::new(jobs.clone()),
                 title: Mutex::default(),
                 exam: AtomicBool::new(examining),
+                language: Mutex::default(),
                 dialogs: AtomicU32::new(0),
             });
             show_title(app.handle(), title);
+            speak(app.handle(), language);
             if examining {
                 exam::apply(app.handle(), true);
             }

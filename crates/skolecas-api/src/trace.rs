@@ -4,6 +4,9 @@
 //! Bryteren er en egenskap ved objektet (den angres og lagres). Selve sporet hører til visningen:
 //! det er ikke i angreloggen, og lagres bare i filen når brukeren har valgt «behold i fil».
 
+use crate::errors::Reason;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::cell::Cell;
 use std::collections::{BTreeMap, VecDeque};
 
@@ -272,19 +275,19 @@ struct Keep {
     keep: bool,
 }
 
-fn arguments<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+fn arguments<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, Message> {
+    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
 }
 
-fn reply(value: impl Serialize) -> Result<Value, String> {
-    serde_json::to_value(value).map_err(|e| e.to_string())
+fn reply(value: impl Serialize) -> Result<Value, Message> {
+    serde_json::to_value(value).map_err(Reason::reason)
 }
 
 pub(crate) fn handles(command: &str) -> bool {
     command.starts_with(PREFIX)
 }
 
-pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "trace_info" => reply(session.trace_info()),
         "trace_clear" => reply(session.trace_clear(arguments::<Clear>(args)?.id)),
@@ -292,7 +295,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
             session.trace_keep(arguments::<Keep>(args)?.keep);
             reply(session.trace_info())
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }
 

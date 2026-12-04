@@ -16,7 +16,7 @@ import {
 } from "solid-js";
 import { documentEpoch, onNewDocument } from "../documentScope";
 import { flowApi } from "../flow";
-import { t } from "../i18n";
+import { errorText, t } from "../i18n";
 import {
   bounds,
   cellName,
@@ -33,7 +33,6 @@ import {
   setStatsRequest,
   settled,
   sheetApi,
-  sheetErrorText,
   sheetProblem,
   commaRange,
   setCommaRange,
@@ -284,7 +283,7 @@ export default function SheetPanel() {
     const range = rangeName(selection());
     await settled();
     const result = await change(sheetApi.makeList(range, points));
-    if (result?.status === "error") setSheetProblem(result.message);
+    if (result?.status === "error") setSheetProblem(errorText(result));
     else setSheetProblem(undefined);
   }
 
@@ -323,7 +322,7 @@ export default function SheetPanel() {
     try {
       if (command === "import") notice = (await sheetApi.importCsv(cellName(active))).notice;
       else await sheetApi.exportCsv();
-      setSheetProblem(notice ? sheetErrorText(notice) : undefined);
+      setSheetProblem(notice ? errorText(notice) : undefined);
     } catch (reason) {
       setSheetProblem(t("sheet.csvFailed", { reason: String(reason) }));
     }

@@ -1,12 +1,14 @@
 //! Innstillinger: dokumentets valg (avrunding, vinkelenhet, etiketter, grafikk), utsnitt og
 //! paneloppsett som lagres i `.skcas`, og appens egne valg i datamappen.
 
+use crate::errors::Reason;
+use skolecas_expr::Message;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 use skolecas_doc::{
-    AngleUnit, Document, GraphicsView, Labeling, Panel, Rounding, RoundingMode, SubApp,
+    AngleUnit, Document, GraphicsView, Labeling, Language, Panel, Rounding, RoundingMode, SubApp,
     ViewportBounds,
 };
 use skolecas_geo::Construction;
@@ -121,12 +123,19 @@ pub(crate) fn fresh_document(defaults: &DocSettings) -> Document {
     document
 }
 
+/// Et språk appen ikke har, er det samme som at ingenting er valgt; resten av filen gjelder.
+fn known_language<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Language>, D::Error> {
+    let code = Option::<String>::deserialize(d)?;
+    Ok(code.as_deref().and_then(Language::from_code))
+}
+
 /// Appens egne valg, felles for alle dokumenter. Felt som ikke er valgt, bestemmes av
 /// grensesnittet.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AppSettings {
-    pub language: Option<String>,
+    #[serde(deserialize_with = "known_language")]
+    pub language: Option<Language>,
     pub theme: Option<String>,
     /// Skriftstørrelsen i grensesnittet, i piksler.
     pub font_size: Option<u16>,
@@ -136,7 +145,6 @@ pub struct AppSettings {
 
 impl AppSettings {
     fn cleaned(mut self) -> Self {
-        self.language = self.language.filter(|l| ["nb", "nn", "en"].contains(&l.as_str()));
         self.theme = self.theme.filter(|t| ["system", "light", "dark"].contains(&t.as_str()));
         self.font_size = self.font_size.map(|s| s.clamp(10, 28));
         self.defaults = self.defaults.cleaned();
@@ -308,11 +316,11 @@ impl Host {
     }
 
     /// Husk appens valg og skriv dem til datamappen.
-    pub fn set_app_settings(&mut self, settings: AppSettings) -> Result<AppSettings, String> {
+    pub fn set_app_settings(&mut self, settings: AppSettings) -> Result<AppSettings, Message> {
         let next = self.keeping_hidden_text(settings.cleaned());
         // Skrives først: kan det ikke lagres, gjelder de gamle valgene.
         if let Some(dir) = &self.dir {
-            let json = serde_json::to_vec_pretty(&next).map_err(|e| e.to_string())?;
+            let json = serde_json::to_vec_pretty(&next).map_err(Reason::reason)?;
             self.files.store(dir, SETTINGS_FILE, &json)?;
         }
         self.app = next;

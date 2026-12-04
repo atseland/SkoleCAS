@@ -4,6 +4,9 @@
 //! Dokumentets verktøy går foran bibliotekets. Under eksamen er biblioteket skjult og ingen
 //! verktøyfiler kan åpnes, siden begge kan bære med seg notater og ferdige konstruksjoner.
 
+use crate::errors::Reason;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
@@ -16,9 +19,9 @@ use skolecas_doc::{Document, MAX_TOOL_BYTES, TOOL_EXTENSION};
 use skolecas_geo::{Click, CustomTool, CustomToolSession, ObjectId, Point2, ToolOutcome};
 
 use crate::appdata::AppData;
-use crate::errors::{error, geo_error};
+use crate::errors::geo_error;
 use crate::rpc::{FileChooser, lock};
-use crate::{ErrorDto, Host, InputResult, ObjectKind, Session, ToolClick, ToolResult, Viewport};
+use crate::{Host, InputResult, ObjectKind, Session, ToolClick, ToolResult, Viewport};
 
 /// Verktøynavn i klikk: `custom:Navn`.
 pub(crate) const PREFIX: &str = "custom:";
@@ -27,7 +30,7 @@ const LIBRARY_FILE: &str = "tools.json";
 const MAX_TOOLS: usize = 100;
 const MAX_NAME: usize = 40;
 const HIT_PX: f64 = 10.0;
-const HIDDEN: &str = "verktøybiblioteket er ikke tilgjengelig i eksamensmodus";
+const HIDDEN: Message = msg!("tool.libraryHidden");
 
 /// Hvor et verktøy er lagret.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -58,7 +61,7 @@ impl Shelf {
         shelf
     }
 
-    fn write(&self) -> Result<Option<Value>, String> {
+    fn write(&self) -> Result<Option<Value>, Message> {
         let mut out = encoded(&self.tools)?;
         out.extend(self.unread.iter().cloned());
         Ok((!out.is_empty()).then_some(Value::Array(out)))
@@ -75,11 +78,11 @@ impl Shelf {
     }
 
     /// Legg inn, eller erstatt verktøyet med samme navn.
-    fn put(&mut self, tool: CustomTool) -> Result<(), String> {
+    fn put(&mut self, tool: CustomTool) -> Result<(), Message> {
         match self.position(&tool.name) {
             Some(at) => self.tools[at] = tool,
             None if self.tools.len() >= MAX_TOOLS => {
-                return Err(format!("det kan lagres høyst {MAX_TOOLS} verktøy"));
+                return Err(msg!("tool.limit", max = MAX_TOOLS));
             }
             None => self.tools.push(tool),
         }
@@ -87,8 +90,8 @@ impl Shelf {
     }
 }
 
-fn encoded(tools: &[CustomTool]) -> Result<Vec<Value>, String> {
-    tools.iter().map(|t| serde_json::to_value(t).map_err(|e| e.to_string())).collect()
+fn encoded(tools: &[CustomTool]) -> Result<Vec<Value>, Message> {
+    tools.iter().map(|t| serde_json::to_value(t).map_err(Reason::reason)).collect()
 }
 
 /// Verktøyene en økt kjenner.
@@ -211,16 +214,13 @@ pub struct Candidate {
 }
 
 /// Kan teksten være navnet på et verktøy, og dermed en kommando?
-fn check_name(name: &str) -> Result<String, String> {
+fn check_name(name: &str) -> Result<String, Message> {
     let name = name.trim();
     let shaped = (2..=MAX_NAME).contains(&name.chars().count())
         && name.starts_with(char::is_alphabetic)
         && name.chars().all(|c| c.is_alphanumeric() || c == '_');
     if !shaped {
-        return Err(
-            "navnet må ha 2–40 tegn, begynne med en bokstav og bare ha bokstaver, tall og _"
-                .to_owned(),
-        );
+        return Err(msg!("tool.nameForm"));
     }
     const WORDS: [&str; 10] =
         ["og", "eller", "ikke", "and", "or", "not", "pi", "inf", "uendelig", "ans"];
@@ -229,7 +229,7 @@ fn check_name(name: &str) -> Result<String, String> {
         || crate::commands_help::is_registered(&folded)
         || skolecas_geo::engine_command_names().any(|n| n.to_lowercase() == folded);
     if builtin {
-        return Err(format!("«{name}» er allerede en kommando i SkoleCAS"));
+        return Err(msg!("tool.isCommand", name = name));
     }
     Ok(name.to_owned())
 }
@@ -299,24 +299,8 @@ fn calls(text: &str, name: &str) -> bool {
     })
 }
 
-fn invalid(message: String, text: &str) -> InputResult {
-    InputResult::Error {
-        code: "invalid".to_owned(),
-        name: None,
-        message,
-        start: 0,
-        end: text.encode_utf16().count(),
-    }
-}
-
-fn failed(e: ErrorDto, text: &str) -> InputResult {
-    InputResult::Error {
-        code: e.code,
-        name: e.name,
-        message: e.message,
-        start: 0,
-        end: text.encode_utf16().count(),
-    }
+fn failed(e: Message, text: &str) -> InputResult {
+    InputResult::Error { error: e.into(), start: 0, end: text.encode_utf16().count() }
 }
 
 impl Session {
@@ -332,27 +316,21 @@ impl Session {
         let call = read_call(text).filter(|c| used.iter().any(|t| t.name == c.head));
         let Some(call) = call else {
             let name = &used[0].name;
-            return Some(invalid(
-                format!(
-                    "Verktøyet «{name}» må stå alene, f.eks. «M = {}».",
-                    info(used[0]).signature
-                ),
+            return Some(failed(
+                msg!("tool.alone", name = name, signature = info(used[0]).signature),
                 text,
             ));
         };
         let tool = used.iter().find(|t| t.name == call.head).map(|t| (*t).clone())?;
         if call.args.len() != tool.inputs.len() {
-            return Some(invalid(format!("Skriv {}.", info(&tool).signature), text));
+            return Some(failed(msg!("tool.write", signature = info(&tool).signature), text));
         }
         let mut args = Vec::with_capacity(call.args.len());
         for arg in &call.args {
             match self.construction.find(arg) {
                 Some(id) => args.push(id),
                 None => {
-                    return Some(invalid(
-                        format!("Argumentene til «{}» må være navn på objekter.", tool.name),
-                        text,
-                    ));
+                    return Some(failed(msg!("tool.argumentNames", name = &tool.name), text));
                 }
             }
         }
@@ -361,7 +339,7 @@ impl Session {
         Some(match made {
             Ok(ids) => match ids.first().and_then(|id| self.object(id.0)) {
                 Some(object) => InputResult::Ok { object: Box::new(object) },
-                None => failed(error("notFound", None), text),
+                None => failed(msg!("notFound"), text),
             },
             Err(e) => failed(geo_error(&e, call.given), text),
         })
@@ -373,13 +351,7 @@ impl Session {
             .tools
             .visible()
             .find(|t| self.construction.find(&t.name).is_none() && calls(text, &t.name))?;
-        Some(invalid(
-            format!(
-                "Verktøyet «{}» lager nye objekter og kan bare skrives i inntastingen.",
-                tool.name
-            ),
-            text,
-        ))
+        Some(failed(msg!("tool.inputOnly", name = &tool.name), text))
     }
 
     fn custom_session(&mut self, tool: &str) -> Option<CustomToolSession> {
@@ -451,15 +423,15 @@ impl Session {
         self.tools.session = None;
     }
 
-    pub(crate) fn write_custom_tools(&self, document: &mut Document) -> Result<(), String> {
+    pub(crate) fn write_custom_tools(&self, document: &mut Document) -> Result<(), Message> {
         document.custom_tools = self.tools.document.write()?;
         Ok(())
     }
 
     fn change_document_tools(
         &mut self,
-        f: impl FnOnce(&mut Shelf) -> Result<(), String>,
-    ) -> Result<(), String> {
+        f: impl FnOnce(&mut Shelf) -> Result<(), Message>,
+    ) -> Result<(), Message> {
         let mut next = self.tools.document.clone();
         f(&mut next)?;
         if next != self.tools.document {
@@ -495,10 +467,10 @@ impl Host {
         }
     }
 
-    fn shelf(&self, scope: Scope) -> Result<&Shelf, String> {
+    fn shelf(&self, scope: Scope) -> Result<&Shelf, Message> {
         match scope {
             Scope::Document => Ok(&self.session.tools.document),
-            Scope::Library if self.exam_active() => Err(HIDDEN.to_owned()),
+            Scope::Library if self.exam_active() => Err(HIDDEN),
             Scope::Library => Ok(&self.library),
         }
     }
@@ -506,19 +478,19 @@ impl Host {
     fn change(
         &mut self,
         scope: Scope,
-        f: impl FnOnce(&mut Shelf) -> Result<(), String>,
-    ) -> Result<(), String> {
+        f: impl FnOnce(&mut Shelf) -> Result<(), Message>,
+    ) -> Result<(), Message> {
         match scope {
             Scope::Document => self.session.change_document_tools(f),
             Scope::Library => {
                 if self.exam_active() {
-                    return Err(HIDDEN.to_owned());
+                    return Err(HIDDEN);
                 }
                 let mut next = self.library.clone();
                 f(&mut next)?;
                 if let Some(dir) = &self.dir {
                     let value = next.write()?.unwrap_or_else(|| json!([]));
-                    let bytes = serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?;
+                    let bytes = serde_json::to_vec_pretty(&value).map_err(Reason::reason)?;
                     self.files.store(dir, LIBRARY_FILE, &bytes)?;
                 }
                 self.library = next;
@@ -534,29 +506,29 @@ impl Host {
         scope: Scope,
         name: &str,
         replacing: Option<&str>,
-    ) -> Result<String, String> {
+    ) -> Result<String, Message> {
         let name = check_name(name)?;
         if replacing != Some(name.as_str()) {
             let same_but_case = replacing.is_some_and(|r| r.to_lowercase() == name.to_lowercase());
             if !same_but_case && self.shelf(scope)?.taken(&name) {
-                return Err(format!("det finnes allerede et verktøy som heter «{name}»"));
+                return Err(msg!("tool.duplicate", name = name));
             }
             if self.session.construction().find(&name).is_some() {
-                return Err(format!("«{name}» er navnet på et objekt i dokumentet"));
+                return Err(msg!("tool.isObject", name = name));
             }
         }
         Ok(name)
     }
 
-    fn tool(&self, scope: Scope, name: &str) -> Result<CustomTool, String> {
+    fn tool(&self, scope: Scope, name: &str) -> Result<CustomTool, Message> {
         let shelf = self.shelf(scope)?;
         shelf
             .position(name)
             .map(|at| shelf.tools[at].clone())
-            .ok_or_else(|| format!("fant ikke verktøyet «{name}»"))
+            .ok_or_else(|| msg!("tool.missing", name = name))
     }
 
-    fn create(&mut self, a: Create) -> Result<(), String> {
+    fn create(&mut self, a: Create) -> Result<(), Message> {
         let name = self.free_name(Scope::Document, &a.name, None)?;
         if a.library {
             self.free_name(Scope::Library, &name, None)?;
@@ -566,7 +538,7 @@ impl Host {
             .session
             .construction()
             .capture_tool(&ids(&a.inputs), &ids(&a.outputs))
-            .map_err(|e| geo_error(&e, None).message)?;
+            .map_err(|e| geo_error(&e, None))?;
         tool.name = name;
         tool.help = trimmed(&a.help, 500);
         tool.icon = trimmed(&a.icon, 64);
@@ -576,7 +548,7 @@ impl Host {
         self.change(Scope::Document, |s| s.put(tool))
     }
 
-    fn update(&mut self, a: Update) -> Result<(), String> {
+    fn update(&mut self, a: Update) -> Result<(), Message> {
         let mut tool = self.tool(a.scope, &a.name)?;
         if let Some(new) = &a.new_name {
             tool.name = self.free_name(a.scope, new, Some(&a.name))?;
@@ -588,15 +560,15 @@ impl Host {
             tool.icon = trimmed(icon, 64);
         }
         self.change(a.scope, |s| {
-            let at = s.position(&a.name).ok_or("fant ikke verktøyet")?;
+            let at = s.position(&a.name).ok_or(msg!("tool.notFound"))?;
             s.tools[at] = tool;
             Ok(())
         })
     }
 
-    fn reorder(&mut self, a: Move) -> Result<(), String> {
+    fn reorder(&mut self, a: Move) -> Result<(), Message> {
         self.change(a.scope, |s| {
-            let at = s.position(&a.name).ok_or("fant ikke verktøyet")?;
+            let at = s.position(&a.name).ok_or(msg!("tool.notFound"))?;
             let to = at.saturating_add_signed(a.delta.signum() as isize).min(s.tools.len() - 1);
             s.tools.swap(at, to);
             Ok(())
@@ -604,7 +576,7 @@ impl Host {
     }
 
     /// Kopier et verktøy til den andre samlingen; et med samme navn der erstattes.
-    fn copy(&mut self, a: Named) -> Result<(), String> {
+    fn copy(&mut self, a: Named) -> Result<(), Message> {
         let tool = self.tool(a.scope, &a.name)?;
         let target = match a.scope {
             Scope::Document => Scope::Library,
@@ -614,20 +586,20 @@ impl Host {
     }
 
     /// Innholdet i en verktøyfil med verktøyene `names`.
-    fn tool_file(&self, scope: Scope, names: &[String]) -> Result<Vec<u8>, String> {
+    fn tool_file(&self, scope: Scope, names: &[String]) -> Result<Vec<u8>, Message> {
         let tools = names.iter().map(|n| self.tool(scope, n)).collect::<Result<Vec<_>, _>>()?;
         if tools.is_empty() {
-            return Err("velg minst ett verktøy".to_owned());
+            return Err(msg!("tool.selectOne"));
         }
-        skolecas_doc::tools_to_bytes(&encoded(&tools)?).map_err(|e| e.to_string())
+        skolecas_doc::tools_to_bytes(&encoded(&tools)?).map_err(Reason::reason)
     }
 
     /// Legg inn verktøyene i en fil. Navn som er opptatt, får et nummer.
-    fn import_tools(&mut self, scope: Scope, bytes: &[u8]) -> Result<Imported, String> {
+    fn import_tools(&mut self, scope: Scope, bytes: &[u8]) -> Result<Imported, Message> {
         if self.exam_active() {
-            return Err(crate::exam_policy::NO_OPENING.to_owned());
+            return Err(crate::exam_policy::NO_OPENING);
         }
-        let found = skolecas_doc::tools_from_bytes(bytes).map_err(|e| e.to_string())?;
+        let found = skolecas_doc::tools_from_bytes(bytes).map_err(Reason::reason)?;
         let mut next = self.shelf(scope)?.clone();
         let mut out = Imported::default();
         for raw in found {
@@ -724,19 +696,19 @@ struct Import {
     scope: Scope,
 }
 
-fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
+    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
 }
 
-fn reply(value: impl Serialize) -> Result<Value, String> {
-    serde_json::to_value(value).map_err(|e| e.to_string())
+fn reply(value: impl Serialize) -> Result<Value, Message> {
+    serde_json::to_value(value).map_err(Reason::reason)
 }
 
 pub(crate) fn handles(command: &str) -> bool {
     command.starts_with(COMMANDS)
 }
 
-pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "customtool_list" => {}
         "customtool_candidates" => {
@@ -772,7 +744,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 Ok(())
             })?;
         }
-        other => return Err(format!("ukjent kommando «{other}»")),
+        other => return Err(msg!("rpc.unknownCommand", name = other)),
     }
     reply(host.custom_tools())
 }
@@ -786,7 +758,7 @@ pub(crate) fn call_file(
     command: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, String> {
+) -> Result<Value, Message> {
     if command == "customtool_export" {
         let a: Export = arguments(args)?;
         // Innholdet lages før filvelgeren vises, og låsen holdes ikke mens den er framme.
@@ -807,7 +779,7 @@ pub(crate) fn call_file(
     let mut bytes = Vec::new();
     fs::File::open(path)
         .and_then(|f| f.take(MAX_TOOL_BYTES + 1).read_to_end(&mut bytes))
-        .map_err(|e| e.to_string())?;
+        .map_err(Reason::reason)?;
     let imported = {
         let mut host = lock(host);
         host.same_document(document)?;

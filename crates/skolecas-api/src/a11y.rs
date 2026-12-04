@@ -14,6 +14,8 @@ mod speech;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_expr::Expr;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use skolecas_geo::{
     Click, Construction, Definition, GeoObject, GeoValue, ObjectId, ObjectKind as Kind, Point2,
     SpaceValue, ToolSession,
@@ -25,7 +27,8 @@ use skolecas_expr::format::{Precision, number_text};
 use crate::format::decimal_text;
 use crate::sheet::{arguments, encode};
 use crate::{ObjectKind, Session, SliderDto, ToolResult, Viewport, grid, object};
-use speech::{Lang, speak, speak_answer};
+use skolecas_doc::Language;
+use speech::{Spoken, speak, speak_answer};
 
 /// Flest elementer, nullpunkter eller objekter som ramses opp.
 const LISTED: usize = 10;
@@ -63,7 +66,7 @@ pub struct A11yView {
     pub objects: Vec<A11yObject>,
 }
 
-fn noun(kind: Kind, slider: bool, lang: Lang) -> &'static str {
+fn noun(kind: Kind, slider: bool, lang: Language) -> &'static str {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     match kind {
         Kind::Point | Kind::Point3 => t("Punkt", "Punkt", "Point"),
@@ -98,20 +101,20 @@ fn noun(kind: Kind, slider: bool, lang: Lang) -> &'static str {
     }
 }
 
-fn number(value: f64, lang: Lang) -> String {
+fn number(value: f64, lang: Language) -> String {
     lang.number(&decimal_text(value))
 }
 
 /// Verdier funnet numerisk sies med to desimaler.
-fn short(value: f64, lang: Lang) -> String {
+fn short(value: f64, lang: Language) -> String {
     lang.number(&number_text(value, Precision::Decimals(2)))
 }
 
-fn point(p: Point2, lang: Lang) -> String {
+fn point(p: Point2, lang: Language) -> String {
     lang.tuple(&[number(p.x, lang), number(p.y, lang)])
 }
 
-fn point3(p: skolecas_space::Point3, lang: Lang) -> String {
+fn point3(p: skolecas_space::Point3, lang: Language) -> String {
     lang.tuple(&[number(p.x, lang), number(p.y, lang), number(p.z, lang)])
 }
 
@@ -123,18 +126,18 @@ fn body(expr: &Expr) -> &Expr {
     }
 }
 
-fn names(c: &Construction, ids: &[ObjectId], lang: Lang) -> Option<String> {
+fn names(c: &Construction, ids: &[ObjectId], lang: Language) -> Option<String> {
     let found: Option<Vec<String>> =
         ids.iter().map(|id| c.get(*id).map(|o| o.name.clone())).collect();
     found.map(|n| lang.series(&n))
 }
 
-fn definition(c: &Construction, o: &GeoObject, lang: Lang) -> String {
+fn definition(c: &Construction, o: &GeoObject, lang: Language) -> String {
     c.definition_expr(o.id).map_or_else(|_| o.name.clone(), |e| speak(body(&e), lang))
 }
 
 /// Nullpunkter, toppunkter og bunnpunkter i utsnittet.
-fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Lang) -> String {
+fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Language) -> String {
     let Ok(Expr::Assign { params: Some(params), .. }) = c.definition_expr(o.id) else {
         return String::new();
     };
@@ -200,7 +203,7 @@ fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Lang) -> S
 }
 
 /// Objektet i vanlig språk. Med `range` beskrives også grafens nullpunkter og topp- og bunnpunkter.
-fn describe(c: &Construction, o: &GeoObject, range: Option<(f64, f64)>, lang: Lang) -> String {
+fn describe(c: &Construction, o: &GeoObject, range: Option<(f64, f64)>, lang: Language) -> String {
     // --- dynamics --- spor og dynamisk farge sies etter beskrivelsen.
     describe_value(c, o, range, lang) + &dynamics::suffix(o, lang)
 }
@@ -209,7 +212,7 @@ fn describe_value(
     c: &Construction,
     o: &GeoObject,
     range: Option<(f64, f64)>,
-    lang: Lang,
+    lang: Language,
 ) -> String {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     let name = &o.name;
@@ -424,8 +427,7 @@ fn anchor(c: &Construction, o: &GeoObject, vp: (f64, f64, f64, f64)) -> Point2 {
 
 impl Session {
     /// Uttrykk skrevet som tekst, lest opp. Tekst som ikke kan tolkes, gis tilbake uendret.
-    pub fn a11y_speech(&self, texts: &[String], language: &str) -> Vec<String> {
-        let lang = Lang::from_code(language);
+    pub fn a11y_speech(&self, texts: &[String], lang: Language) -> Vec<String> {
         texts
             .iter()
             .map(|text| {
@@ -440,8 +442,7 @@ impl Session {
     }
 
     /// Beskrivelser av bestemte objekter, f.eks. de et verktøy nettopp laget.
-    pub fn a11y_describe(&self, ids: &[u64], language: &str) -> Vec<String> {
-        let lang = Lang::from_code(language);
+    pub fn a11y_describe(&self, ids: &[u64], lang: Language) -> Vec<String> {
         let _format = self.format_scope();
         let c = &self.construction;
         ids.iter()
@@ -451,8 +452,7 @@ impl Session {
     }
 
     /// Innholdet i en visning: `graphics`, `graphics2` eller `graphics3d`.
-    pub fn a11y_view(&self, view: &str, vp: &Viewport, language: &str) -> A11yView {
-        let lang = Lang::from_code(language);
+    pub fn a11y_view(&self, view: &str, vp: &Viewport, lang: Language) -> A11yView {
         let t = |nb, nn, en| lang.pick(nb, nn, en);
         let _format = self.format_scope();
         let c = &self.construction;
@@ -584,20 +584,20 @@ fn kind_in_space(kind: Kind) -> bool {
 #[derive(Deserialize)]
 struct Speech {
     texts: Vec<String>,
-    language: String,
+    language: Language,
 }
 
 #[derive(Deserialize)]
 struct Describe {
     ids: Vec<u64>,
-    language: String,
+    language: Language,
 }
 
 #[derive(Deserialize)]
 struct Look {
     view: String,
     viewport: Viewport,
-    language: String,
+    language: Language,
 }
 
 #[derive(Deserialize)]
@@ -612,25 +612,25 @@ pub(crate) fn handles(command: &str) -> bool {
     command.starts_with("a11y_")
 }
 
-pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "a11y_speech" => {
             let a: Speech = arguments(args)?;
-            encode(session.a11y_speech(&a.texts, &a.language))
+            encode(session.a11y_speech(&a.texts, a.language))
         }
         "a11y_describe" => {
             let a: Describe = arguments(args)?;
-            encode(session.a11y_describe(&a.ids, &a.language))
+            encode(session.a11y_describe(&a.ids, a.language))
         }
         "a11y_view" => {
             let a: Look = arguments(args)?;
-            encode(session.a11y_view(&a.view, &a.viewport, &a.language))
+            encode(session.a11y_view(&a.view, &a.viewport, a.language))
         }
         "a11y_tool_pick" => {
             let a: Pick = arguments(args)?;
             encode(session.a11y_tool_pick(&a.tool, a.id, &a.viewport))
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }
 
@@ -652,7 +652,7 @@ mod tests {
     fn named_equations_are_read_with_their_name_once() {
         let s = session(&[]);
         let texts = ["k: x = 1".to_owned(), "u: y < 2".to_owned()];
-        assert_eq!(s.a11y_speech(&texts, "nb"), ["k: x er lik 1", "u: y er mindre enn 2"]);
+        assert_eq!(s.a11y_speech(&texts, Language::Nb), ["k: x er lik 1", "u: y er mindre enn 2"]);
     }
 
     fn session(lines: &[&str]) -> Session {
@@ -663,7 +663,7 @@ mod tests {
         s
     }
 
-    fn described(s: &Session, name: &str, language: &str) -> String {
+    fn described(s: &Session, name: &str, language: Language) -> String {
         s.a11y_view("graphics", &VIEW, language)
             .objects
             .into_iter()
@@ -675,13 +675,13 @@ mod tests {
     #[test]
     fn beskriver_punkt_funksjon_og_utsnitt() {
         let s = session(&["A = (2, 3)", "f(x) = x^3 - 3x"]);
-        assert_eq!(described(&s, "A", "nb"), "Punkt A i (2, 3)");
+        assert_eq!(described(&s, "A", Language::Nb), "Punkt A i (2, 3)");
         assert_eq!(
-            described(&s, "f", "nb"),
+            described(&s, "f", Language::Nb),
             "Funksjonen f av x er lik x i tredje minus 3 x; nullpunkter ved x lik minus 1.73, 0 \
              og 1.73; toppunkt i (minus 1, 2); bunnpunkt i (1, minus 2)"
         );
-        let view = s.a11y_view("graphics", &VIEW, "nb");
+        let view = s.a11y_view("graphics", &VIEW, Language::Nb);
         assert!(
             view.summary.starts_with(
                 "Grafikkfeltet viser x fra minus 6 til 6 og y fra minus 4 til 4. 2 objekter"
@@ -690,13 +690,13 @@ mod tests {
             view.summary
         );
         assert_eq!(view.step, [2.0, 2.0]);
-        assert_eq!(described(&s, "A", "en"), "Point A at (2, 3)");
+        assert_eq!(described(&s, "A", Language::En), "Point A at (2, 3)");
     }
 
     #[test]
     fn sier_fra_nar_nullpunktene_ikke_kan_telles() {
         let s = session(&["f(x) = sin(1000000x)"]);
-        let said = described(&s, "f", "nb");
+        let said = described(&s, "f", Language::Nb);
         assert!(said.contains("; mange nullpunkter i utsnittet"), "{said}");
     }
 
@@ -709,9 +709,9 @@ mod tests {
             "c = Sirkel(A, 2)",
             "a = 2",
         ]);
-        assert_eq!(described(&s, "s", "nb"), "Linjestykke s fra A til B, lengde 5");
-        assert_eq!(described(&s, "c", "nn"), "Sirkel c med sentrum (0, 0) og radius 2");
-        let slider = s.a11y_view("graphics", &VIEW, "nb");
+        assert_eq!(described(&s, "s", Language::Nb), "Linjestykke s fra A til B, lengde 5");
+        assert_eq!(described(&s, "c", Language::Nn), "Sirkel c med sentrum (0, 0) og radius 2");
+        let slider = s.a11y_view("graphics", &VIEW, Language::Nb);
         let a = slider.objects.iter().find(|o| o.name == "a").unwrap();
         assert!(a.slider.is_some(), "{a:?}");
     }
@@ -719,7 +719,7 @@ mod tests {
     #[test]
     fn frie_punkter_kan_flyttes_ogsa_i_rommet() {
         let s = session(&["P = (1, 1, 0)", "A = (0, 0)"]);
-        let view = s.a11y_view("graphics3d", &VIEW, "nb");
+        let view = s.a11y_view("graphics3d", &VIEW, Language::Nb);
         assert!(view.objects.iter().all(|o| o.movable), "{:?}", view.objects);
     }
 
@@ -730,13 +730,13 @@ mod tests {
         s.a11y_tool_pick("segment", ids[0], &VIEW);
         let made = s.a11y_tool_pick("segment", ids[1], &VIEW);
         assert_eq!(made.created.len(), 1);
-        assert!(s.a11y_describe(&made.created, "nb")[0].contains("fra A til B"));
+        assert!(s.a11y_describe(&made.created, Language::Nb)[0].contains("fra A til B"));
     }
 
     #[test]
     fn leser_opp_tekst_og_lar_resten_sta() {
         let s = Session::new();
-        let said = s.a11y_speech(&["x^2".to_owned(), "((".to_owned()], "nb");
+        let said = s.a11y_speech(&["x^2".to_owned(), "((".to_owned()], Language::Nb);
         assert_eq!(said, ["x i andre", "(("]);
     }
 }

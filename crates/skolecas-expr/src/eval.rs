@@ -3,7 +3,7 @@
 //! Dette er den ENESTE flyttallsevaluatoren i workspacet. cas, num, geo og api bruker den via
 //! [`Env`] for å slå opp variabler og brukerdefinerte funksjoner. Utvid her, ikke dupliser.
 
-use crate::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp, combinatorics};
+use crate::{BinaryOp, Constant, Expr, Message, Number, RelOp, UnaryOp, combinatorics, msg};
 
 /// Oppslag av navn under evaluering.
 pub trait Env {
@@ -60,17 +60,32 @@ impl Env for BindVar<'_> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum EvalError {
-    #[error("ukjent navn «{0}»")]
     UnknownSymbol(String),
-    #[error("ukjent funksjon «{0}»")]
     UnknownFunction(String),
-    #[error("feil antall argumenter til «{0}»")]
     Arity(String),
-    #[error("kan ikke regne ut dette som et tall")]
     NotNumeric,
 }
+
+impl EvalError {
+    pub fn message(&self) -> Message {
+        match self {
+            EvalError::UnknownSymbol(n) => msg!("unknownName", name = n),
+            EvalError::UnknownFunction(n) => msg!("unknownFunction", name = n),
+            EvalError::Arity(n) => msg!("arity", name = n),
+            EvalError::NotNumeric => msg!("notNumeric"),
+        }
+    }
+}
+
+impl std::fmt::Display for EvalError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.message().fmt(f)
+    }
+}
+
+impl std::error::Error for EvalError {}
 
 /// Regner ut et uttrykk som et reelt tall. Udefinerte verdier (f.eks. `sqrt(-1)`, `1/0`) gir
 /// `Ok(NaN)`/`Ok(±inf)` – bare strukturelle feil gir `Err`. Sannhetsverdier er 1.0/0.0, og NaN

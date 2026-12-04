@@ -1,6 +1,8 @@
-//! Koblingen til `skolecas-cas`: adapteren bak [`Cas`], og de eksakte verdiene i algebrafeltet.
+//! Koblingen til `skolecas-cas`: motoren bak CAS-radene og de eksakte verdiene i algebrafeltet.
 
-use std::collections::HashMap;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, PoisonError};
 
 use skolecas_expr::{Expr, Number};
@@ -8,19 +10,29 @@ use skolecas_geo::angles;
 use skolecas_geo::symbolic::{self, Binding, Lookup};
 use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
 
-use crate::{Cas, CasMode, Definition, Definitions, ValueDto, cas_rows, format};
+use crate::{CasMode, ValueDto, cas_rows, format};
+
+/// En brukerdefinisjon: parametre (for funksjoner) og høyreside.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Definition {
+    pub params: Option<Vec<String>>,
+    pub value: Expr,
+}
+
+/// Definisjonene i dokumentet, etter navn.
+pub(crate) type Definitions = BTreeMap<String, Definition>;
 
 /// Gjeldende siffer i numeriske svar.
 pub(crate) const DIGITS: u8 = 10;
 /// Så mange svar huskes før hukommelsen tømmes.
 const CACHE: usize = 256;
 
-type Answer = Result<Expr, String>;
+type Answer = Result<Expr, Message>;
 
 /// Den symbolske motoren. Radene regnes ut på nytt ved hver endring i dokumentet, så svarene
 /// huskes til spørsmålet eller definisjonene endrer seg.
 #[derive(Default)]
-pub struct SymbolicCas {
+pub(crate) struct SymbolicCas {
     answers: Mutex<HashMap<String, Answer>>,
 }
 
@@ -99,7 +111,7 @@ fn compute(mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
     if let Expr::Call { name, .. } = expr
         && ["NLøsODE", "NSolveODE", "Retningsfelt", "SlopeField"].contains(&name.as_str())
     {
-        return Err(format!("«{name}» tegnes i grafikken. Skriv den i algebrafeltet."));
+        return Err(msg!("tool.drawnInGraphics", name = name));
     }
     let scope = Scope(definitions);
     let result = symbolic::evaluate(&with_command(mode, expr), &scope)?;
@@ -111,34 +123,31 @@ fn compute(mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
         &[result],
         skolecas_cas::Mode::Numeric { digits: DIGITS },
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.message())
 }
 
-impl Cas for SymbolicCas {
-    fn simplify(&self, expr: &Expr) -> Option<Expr> {
+impl SymbolicCas {
+    /// Eksakt forenklet form, eller `None` når motoren ikke kan forenkle uttrykket.
+    pub(crate) fn simplify(&self, expr: &Expr) -> Option<Expr> {
         skolecas_cas::simplify(expr).ok()
     }
 
-    fn eval_command(
-        &self,
-        mode: CasMode,
-        expr: &Expr,
-        definitions: &Definitions,
-    ) -> Option<Answer> {
+    /// Utfør operasjonen til en CAS-rad; `Err` er en feilmelding til brukeren.
+    pub(crate) fn evaluate(&self, mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
         if mode == CasMode::Keep {
-            return Some(Ok(expr.clone()));
+            return Ok(expr.clone());
         }
         let key = format!("{mode:?}|{expr:?}|{definitions:?}");
         let mut answers = self.answers.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(known) = answers.get(&key) {
-            return Some(known.clone());
+            return known.clone();
         }
         let answer = compute(mode, expr, definitions);
         if answers.len() >= CACHE {
             answers.clear();
         }
         answers.insert(key, answer.clone());
-        Some(answer)
+        answer
     }
 }
 
@@ -199,7 +208,7 @@ fn literal(expr: &Expr) -> bool {
 pub(crate) fn answer(
     object: &GeoObject,
     degrees: bool,
-) -> Option<Result<(Expr, ValueDto), String>> {
+) -> Option<Result<(Expr, ValueDto), Message>> {
     let result = match object.symbolic_result()? {
         Ok(result) => result,
         Err(message) => return Some(Err(message.to_owned())),
@@ -234,7 +243,7 @@ fn has_decimal(expr: &Expr) -> bool {
 }
 
 /// Den eksakte, forenklede formen av et inntastet objekt, når den skiller seg fra definisjonen.
-pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Option<Expr> {
+pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Option<Expr> {
     // --- 3d --- objekter i rommet har bare tallverdien.
     if object.kind.is_space() {
         return None;
@@ -284,9 +293,7 @@ mod tests {
         let cas = SymbolicCas::default();
         let expr = parse("a + 1").unwrap();
         let mut definitions = Definitions::new();
-        let run = |d: &Definitions| {
-            to_text(&cas.eval_command(CasMode::Exact, &expr, d).unwrap().unwrap())
-        };
+        let run = |d: &Definitions| to_text(&cas.evaluate(CasMode::Exact, &expr, d).unwrap());
         assert_eq!(run(&definitions), "a + 1");
         definitions.insert("a".into(), Definition { params: None, value: parse("2").unwrap() });
         assert_eq!(run(&definitions), "3");

@@ -8,6 +8,7 @@
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 use skolecas_expr::{BinaryOp, Expr, UnaryOp};
+use skolecas_expr::{Message, msg};
 
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
@@ -50,10 +51,10 @@ fn size(m: &Matrix) -> String {
 
 fn check_size(r: usize, c: usize) -> Result<()> {
     if r == 0 || c == 0 {
-        return invalid("En matrise må ha minst én rad og én kolonne.");
+        return invalid(msg!("cas.matrixEmpty"));
     }
     if r > MAX_SIDE || c > MAX_SIDE {
-        return unsupported(format!("Matriser kan ha høyst {MAX_SIDE} rader og kolonner."));
+        return unsupported(msg!("cas.matrixSize", max = MAX_SIDE));
     }
     Ok(())
 }
@@ -75,7 +76,7 @@ fn entry(n: Node) -> Result<Node> {
 fn literal(rows_in: &[Vec<Expr>]) -> Result<Matrix> {
     check_size(rows_in.len(), rows_in.first().map_or(0, Vec::len))?;
     if rows_in.iter().any(|r| r.len() != rows_in[0].len()) {
-        return invalid("Alle radene i en matrise må ha like mange elementer.");
+        return invalid(msg!("parse.matrixRows"));
     }
     rows_in
         .iter()
@@ -83,9 +84,7 @@ fn literal(rows_in: &[Vec<Expr>]) -> Result<Matrix> {
             r.iter()
                 .map(|x| match value(x)? {
                     Value::Scalar(n) => entry(n),
-                    Value::Matrix(_) => {
-                        invalid("Et element i en matrise kan ikke være en matrise.")
-                    }
+                    Value::Matrix(_) => invalid(msg!("cas.matrixInMatrix")),
                 })
                 .collect()
         })
@@ -98,12 +97,7 @@ fn map(m: &Matrix, f: impl Fn(&Node) -> Node) -> Result<Matrix> {
 
 fn add(a: &Matrix, b: &Matrix, minus: bool) -> Result<Matrix> {
     if rows(a) != rows(b) || columns(a) != columns(b) {
-        return invalid(format!(
-            "Matrisene har ulik størrelse ({} og {}) og kan ikke legges sammen eller trekkes fra \
-             hverandre.",
-            size(a),
-            size(b)
-        ));
+        return invalid(msg!("cas.matrixAdd", a = size(a), b = size(b)));
     }
     a.iter()
         .zip(b)
@@ -121,12 +115,7 @@ fn add(a: &Matrix, b: &Matrix, minus: bool) -> Result<Matrix> {
 
 fn product(a: &Matrix, b: &Matrix) -> Result<Matrix> {
     if columns(a) != rows(b) {
-        return invalid(format!(
-            "Kan ikke gange en {}-matrise med en {}-matrise: antall kolonner i den første må være \
-             lik antall rader i den andre.",
-            size(a),
-            size(b)
-        ));
+        return invalid(msg!("cas.matrixMultiply", a = size(a), b = size(b)));
     }
     charge(rows(a) * columns(b) * columns(a) * 5)?;
     (0..rows(a))
@@ -148,9 +137,9 @@ fn transposed(m: &Matrix) -> Matrix {
     (0..columns(m)).map(|j| m.iter().map(|r| r[j].clone()).collect()).collect()
 }
 
-fn square(m: &Matrix, what: &str) -> Result<usize> {
+fn square(m: &Matrix, what: Message) -> Result<usize> {
     if rows(m) != columns(m) {
-        return invalid(format!("{what} krever en kvadratisk matrise, men denne er {}.", size(m)));
+        return invalid(msg!("cas.matrixNotSquare", what = what, size = size(m)));
     }
     Ok(rows(m))
 }
@@ -162,12 +151,12 @@ fn identity(n: usize) -> Matrix {
 fn power(m: &Matrix, exponent: &Node) -> Result<Matrix> {
     let Some(k) = exponent.as_num().filter(|r| r.is_integer()).and_then(|r| r.numer().to_i64())
     else {
-        return invalid("Eksponenten i en matrisepotens må være et heltall (eller T).");
+        return invalid(msg!("cas.matrixPowerInteger"));
     };
     if k.unsigned_abs() > MAX_POWER as u64 {
         return Err(CasError::TooLarge);
     }
-    let n = square(m, "En matrisepotens")?;
+    let n = square(m, msg!("cas.what.matrixPower"))?;
     let base = if k < 0 { inverse(m)? } else { m.clone() };
     let mut out = identity(n);
     for _ in 0..k.unsigned_abs() {
@@ -195,7 +184,7 @@ fn value(e: &Expr) -> Result<Value> {
             let minus = *op == BinaryOp::Sub;
             match (value(lhs)?, value(rhs)?) {
                 (Value::Matrix(a), Value::Matrix(b)) => Value::Matrix(add(&a, &b, minus)?),
-                _ => return invalid("Kan ikke legge sammen et tall og en matrise."),
+                _ => return invalid(msg!("cas.numberPlusMatrix")),
             }
         }
         Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => match (value(lhs)?, value(rhs)?) {
@@ -214,7 +203,7 @@ fn value(e: &Expr) -> Result<Value> {
                 Value::Matrix(map(&m, |x| node::div(x.clone(), s.clone()))?)
             }
             (_, Value::Matrix(_)) => {
-                return invalid("Man kan ikke dele på en matrise. Bruk Invers(A) og gang.");
+                return invalid(msg!("cas.divideByMatrix"));
             }
             (Value::Scalar(a), Value::Scalar(b)) => Value::Scalar(node::div(a, b)),
         },
@@ -226,18 +215,18 @@ fn value(e: &Expr) -> Result<Value> {
                 }
                 Value::Matrix(m) => match value(rhs)? {
                     Value::Scalar(k) => Value::Matrix(power(&m, &simplify(&k)?)?),
-                    Value::Matrix(_) => return invalid("Eksponenten kan ikke være en matrise."),
+                    Value::Matrix(_) => return invalid(msg!("cas.matrixExponent")),
                 },
                 Value::Scalar(b) => match value(rhs)? {
                     Value::Scalar(k) => Value::Scalar(node::pow(b, k)),
-                    Value::Matrix(_) => return unsupported("Matriser i eksponenten støttes ikke."),
+                    Value::Matrix(_) => return unsupported(msg!("cas.matrixInExponent")),
                 },
             }
         }
         Expr::Call { name, args } if crate::command::is_matrix_command(name) => {
             value(&crate::command::eval_command(name, args, crate::Mode::Exact)?)?
         }
-        _ => return unsupported("Denne regneoperasjonen støttes ikke for matriser."),
+        _ => return unsupported(msg!("cas.matrixOperation")),
     })
 }
 
@@ -265,7 +254,7 @@ pub(crate) fn apply(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> 
 fn matrix_of(e: &Expr) -> Result<Matrix> {
     match value(e)? {
         Value::Matrix(m) => Ok(m),
-        Value::Scalar(_) => invalid("Forventet en matrise, for eksempel [[1, 2], [3, 4]]."),
+        Value::Scalar(_) => invalid(msg!("cas.expectedMatrix")),
     }
 }
 
@@ -279,16 +268,13 @@ fn matrix_or_column(e: &Expr) -> Result<Matrix> {
     }
 }
 
-fn rationals(m: &Matrix, what: &str) -> Result<Rationals> {
+fn rationals(m: &Matrix, what: Message) -> Result<Rationals> {
     m.iter()
         .map(|r| {
             r.iter()
                 .map(|x| match x.as_num() {
                     Some(v) => Ok(v.clone()),
-                    None => unsupported(format!(
-                        "{what} støttes bare for matriser med tall (heltall og brøker) som \
-                         elementer."
-                    )),
+                    None => unsupported(msg!("cas.matrixNumbersOnly", what = what.clone())),
                 })
                 .collect()
         })
@@ -322,29 +308,26 @@ fn cofactor(m: &Matrix) -> Result<Node> {
 }
 
 fn determinant(m: &Matrix) -> Result<Node> {
-    let n = square(m, "Determinanten")?;
+    let n = square(m, msg!("cas.what.theDeterminant"))?;
     if m.iter().flatten().any(|x| x.as_num().is_none()) {
         if n > MAX_SYMBOLIC_SIDE {
-            return unsupported(format!(
-                "Determinanten av en matrise med bokstaver støttes opp til {MAX_SYMBOLIC_SIDE}×\
-                 {MAX_SYMBOLIC_SIDE}."
-            ));
+            return unsupported(msg!("cas.symbolicDeterminant", max = MAX_SYMBOLIC_SIDE));
         }
         return cofactor(m);
     }
-    let (_, pivots, factor) = reduce(rationals(m, "Determinant")?, n)?;
+    let (_, pivots, factor) = reduce(rationals(m, msg!("cas.what.determinant"))?, n)?;
     Ok(node::num(if pivots.len() == n { factor } else { BigRational::zero() }))
 }
 
 fn inverse(m: &Matrix) -> Result<Matrix> {
-    let n = square(m, "Invers")?;
-    let mut augmented = rationals(m, "Invers")?;
+    let n = square(m, msg!("cas.what.inverse"))?;
+    let mut augmented = rationals(m, msg!("cas.what.inverse"))?;
     for (i, row) in augmented.iter_mut().enumerate() {
         row.extend((0..n).map(|j| if i == j { BigRational::one() } else { BigRational::zero() }));
     }
     let (reduced, pivots, _) = reduce(augmented, n)?;
     if pivots.len() < n {
-        return invalid("Matrisen er singulær (determinanten er 0) og har ingen invers.");
+        return invalid(msg!("cas.singular"));
     }
     Ok(nodes(reduced.into_iter().map(|r| r[n..].to_vec()).collect()))
 }
@@ -367,12 +350,12 @@ pub(crate) fn operation(op: Operation, argument: &Expr) -> Result<Expr> {
             Operation::Transpose => to_expr(&transposed(&m)),
             Operation::Rank => {
                 let width = columns(&m);
-                let (_, pivots, _) = reduce(rationals(&m, "Rang")?, width)?;
+                let (_, pivots, _) = reduce(rationals(&m, msg!("cas.what.rank"))?, width)?;
                 Ok(Expr::int(pivots.len() as i64))
             }
             Operation::Echelon => {
                 let width = columns(&m);
-                let (reduced, ..) = reduce(rationals(&m, "Trappeform")?, width)?;
+                let (reduced, ..) = reduce(rationals(&m, msg!("cas.what.echelon"))?, width)?;
                 to_expr(&nodes(reduced))
             }
         }
@@ -388,7 +371,7 @@ pub(crate) fn identity_expr(n: &Expr) -> Result<Expr> {
         .and_then(|r| r.numer().to_usize())
     {
         Some(k) if k <= MAX_SIDE => to_expr(&identity(k)),
-        _ => invalid(format!("Identitet(n) krever et heltall fra 1 til {MAX_SIDE}.")),
+        _ => invalid(msg!("cas.identitySize", max = MAX_SIDE)),
     }
 }
 
@@ -399,7 +382,7 @@ fn values(var: &str, value: Expr) -> Solution {
 /// Et lineært system gitt ved totalmatrisen `[A | b]`.
 fn augmented(m: &Matrix, vars: &[String]) -> Result<Vec<Solution>> {
     if columns(m) < 2 {
-        return invalid("En totalmatrise må ha minst to kolonner: koeffisientene og høyresiden.");
+        return invalid(msg!("cas.augmentedColumns"));
     }
     let unknowns = columns(m) - 1;
     let names: Vec<String> = if !vars.is_empty() {
@@ -410,15 +393,12 @@ fn augmented(m: &Matrix, vars: &[String]) -> Result<Vec<Solution>> {
         (1..=unknowns).map(|i| format!("x_{i}")).collect()
     };
     if names.len() != unknowns {
-        return invalid(format!(
-            "Totalmatrisen har {unknowns} ukjente, men det er oppgitt {}.",
-            names.len()
-        ));
+        return invalid(msg!("cas.augmentedNames", unknowns = unknowns, given = names.len()));
     }
     if names.iter().enumerate().any(|(i, n)| names[..i].contains(n)) {
-        return invalid("De ukjente må ha ulike navn.");
+        return invalid(msg!("cas.distinctUnknowns"));
     }
-    let (reduced, pivots, _) = reduce(rationals(m, "Gauss-eliminasjon")?, unknowns)?;
+    let (reduced, pivots, _) = reduce(rationals(m, msg!("cas.what.gauss"))?, unknowns)?;
     // En rad uten pivot med høyreside ulik null betyr at systemet ikke har løsning.
     if reduced.iter().skip(pivots.len()).any(|r| !r[unknowns].is_zero()) {
         return Ok(Vec::new());
@@ -478,24 +458,21 @@ fn linear(side: &Expr, var: &str) -> Option<Linear> {
     }
 }
 
-const SHAPE: &str = "Matrislikninger må ha formen A x = b, x A = B eller A x + C = B, der x er den \
-                     ukjente.";
-
 fn equation(lhs: &Expr, rhs: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
     let mut symbols = lhs.free_symbols();
     symbols.extend(rhs.free_symbols());
     let var = match vars {
         [v] => v.clone(),
         [] => crate::solve::default_variable(&symbols)?,
-        _ => return unsupported("Matrislikninger løses for én ukjent matrise."),
+        _ => return unsupported(msg!("cas.matrixOneUnknown")),
     };
     let has = |e: &Expr| e.free_symbols().contains(&var);
     let (side, other) = match (has(lhs), has(rhs)) {
         (true, false) => (lhs, rhs),
         (false, true) => (rhs, lhs),
-        _ => return unsupported(SHAPE),
+        _ => return unsupported(msg!("cas.matrixShape")),
     };
-    let Some(parts) = linear(side, &var) else { return unsupported(SHAPE) };
+    let Some(parts) = linear(side, &var) else { return unsupported(msg!("cas.matrixShape")) };
     let mut b = matrix_or_column(other)?;
     for (c, subtracted) in &parts.constants {
         b = add(&b, &matrix_or_column(c)?, !subtracted)?;
@@ -507,9 +484,7 @@ fn equation(lhs: &Expr, rhs: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
             Value::Scalar(s) => {
                 let s = simplify(&s)?;
                 let Some(s) = s.as_num().filter(|r| !r.is_zero()) else {
-                    return unsupported(
-                        "Faktoren foran den ukjente må være en matrise eller et tall ulik 0.",
-                    );
+                    return unsupported(msg!("cas.matrixFactor"));
                 };
                 let inverse = node::num(s.recip());
                 let x = map(&b, |v| node::mul(vec![inverse.clone(), v.clone()]))?;
@@ -521,17 +496,16 @@ fn equation(lhs: &Expr, rhs: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
     let (a, b) = if left { (a, b) } else { (transposed(&a), transposed(&b)) };
     if rows(&a) != rows(&b) {
         let original = if left { (rows(&a), rows(&b)) } else { (columns(&a), columns(&b)) };
-        return invalid(format!(
-            "Dimensjonene passer ikke: matrisen og høyresiden må ha like mange {} ({} og {}).",
-            if left { "rader" } else { "kolonner" },
-            if left { original.0 } else { rows(&a) },
-            if left { original.1 } else { rows(&b) },
-        ));
+        return invalid(if left {
+            msg!("cas.matrixRowsMismatch", a = original.0, b = rows(&a))
+        } else {
+            msg!("cas.matrixColumnsMismatch", a = original.1, b = rows(&b))
+        });
     }
     let unknowns = columns(&a);
-    let system: Rationals = rationals(&a, "Matrislikninger")?
+    let system: Rationals = rationals(&a, msg!("cas.what.matrixEquations"))?
         .into_iter()
-        .zip(rationals(&b, "Matrislikninger")?)
+        .zip(rationals(&b, msg!("cas.what.matrixEquations"))?)
         .map(|(mut r, s)| {
             r.extend(s);
             r
@@ -542,10 +516,7 @@ fn equation(lhs: &Expr, rhs: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
         return Ok(Vec::new());
     }
     if pivots.len() < unknowns {
-        return unsupported(
-            "Matrisen foran den ukjente er singulær, og likningen har uendelig mange løsninger. \
-             Løs totalmatrisen med Løs([[…]]) for å se dem.",
-        );
+        return unsupported(msg!("cas.singularUnknown"));
     }
     let x: Rationals = reduced.into_iter().take(unknowns).map(|r| r[unknowns..].to_vec()).collect();
     let x = nodes(x);
@@ -560,9 +531,7 @@ pub(crate) fn solve(first: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
         Expr::Assign { name, params: None, value } => {
             equation(&Expr::symbol(name.clone()), value, vars)
         }
-        Expr::Relation { .. } | Expr::List(_) => {
-            unsupported("Ulikheter og systemer av matrislikninger støttes ikke.")
-        }
+        Expr::Relation { .. } | Expr::List(_) => unsupported(msg!("cas.matrixSystem")),
         other => augmented(&matrix_of(other)?, vars),
     })
 }

@@ -7,6 +7,9 @@ use std::marker::PhantomData;
 
 use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor};
 
+use skolecas_expr::{Message, msg};
+
+use crate::error::LIST_LIMIT;
 use crate::{CasRow, DocError, Document, ObjectRecord};
 
 /// Største `.skcas`-fil, pakket.
@@ -20,13 +23,13 @@ pub const MAX_CAS_ROWS: usize = 10_000;
 /// Flest celler med innhold i regnearket.
 pub const MAX_CELLS: usize = 500_000;
 
-fn too_large(what: impl fmt::Display) -> DocError {
-    DocError::TooLarge(what.to_string())
+fn too_large(what: Message) -> DocError {
+    DocError::TooLarge(what)
 }
 
-fn at_most(count: usize, max: usize, what: &str) -> Result<(), DocError> {
+fn at_most(count: usize, max: usize, what: Message) -> Result<(), DocError> {
     if count > max {
-        return Err(too_large(format!("{count} {what}, høyst {max}")));
+        return Err(too_large(what.with("count", count).with("max", max)));
     }
     Ok(())
 }
@@ -53,23 +56,23 @@ fn values(json: &[u8]) -> usize {
 /// Er teksten liten nok til å tolkes?
 pub(crate) fn check_json(json: &[u8]) -> Result<(), DocError> {
     if json.len() as u64 > MAX_DOCUMENT_BYTES {
-        return Err(too_large(format!("innholdet er over {} MiB", MAX_DOCUMENT_BYTES >> 20)));
+        return Err(too_large(msg!("file.contentTooLarge", max = MAX_DOCUMENT_BYTES >> 20)));
     }
-    at_most(values(json), MAX_VALUES, "verdier")
+    at_most(values(json), MAX_VALUES, msg!("file.tooManyValues"))
 }
 
 /// Antallene som kan sjekkes før dokumentet skrives.
 pub(crate) fn check_counts(document: &Document) -> Result<(), DocError> {
-    at_most(document.objects.len(), MAX_OBJECTS, "objekter")?;
-    at_most(document.cas_rows.len(), MAX_CAS_ROWS, "CAS-rader")?;
-    at_most(document.spreadsheet.len(), MAX_CELLS, "celler i regnearket")
+    at_most(document.objects.len(), MAX_OBJECTS, msg!("file.tooManyObjects"))?;
+    at_most(document.cas_rows.len(), MAX_CAS_ROWS, msg!("file.tooManyRows"))?;
+    at_most(document.spreadsheet.len(), MAX_CELLS, msg!("file.tooManyCells"))
 }
 
 /// En liste som avvises mens den leses, før den har fått vokse.
 struct Bounded<T, const MAX: usize>(PhantomData<T>);
 
 fn refuse<E: Error>(max: usize) -> E {
-    E::custom(format!("Dokumentet er for stort: en liste har over {max} ledd"))
+    E::custom(format!("{LIST_LIMIT}{max}"))
 }
 
 impl<'de, T: Deserialize<'de>, const MAX: usize> Visitor<'de> for Bounded<Vec<T>, MAX> {

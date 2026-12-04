@@ -3,6 +3,7 @@
 //! får én variant.
 
 use serde::{Deserialize, Serialize};
+use skolecas_expr::msg;
 use skolecas_expr::{Expr, eval_f64};
 
 use super::{Conic, coefficients, five_points, polar};
@@ -208,7 +209,11 @@ pub(crate) fn analyze(state: &State, def: &ConicDef) -> Result<ObjectKind, GeoEr
     let points = |ids: &[ObjectId]| ids.iter().try_for_each(|id| need(*id, |k| k == K::Point));
     let feature = |conic: ObjectId, index: usize, limit: usize, kind: K| {
         need_conic(state, conic)?;
-        if index < limit { Ok(kind) } else { Err(GeoError::InvalidDefinition("ugyldig nummer")) }
+        if index < limit {
+            Ok(kind)
+        } else {
+            Err(GeoError::InvalidDefinition(msg!("geo.invalidIndex")))
+        }
     };
     match def {
         C::EllipsePoint { f1, f2, point } | C::HyperbolaPoint { f1, f2, point } => {

@@ -4,8 +4,11 @@
 //! En dynamisk farge er uttrykk som regnes ut når objektet tegnes. Som synlighetsvilkåret er de
 //! ikke en avhengighet: slettes et objekt de viser til, får objektet den faste fargen sin igjen.
 
+use crate::error::argument_count;
 use serde::{Deserialize, Serialize};
+use skolecas_expr::Message;
 use skolecas_expr::commands::{self, Op, Owner};
+use skolecas_expr::msg;
 use skolecas_expr::{Expr, eval_f64};
 
 use crate::construction::{GeoObject, State};
@@ -131,12 +134,8 @@ pub(crate) fn is_action(name: &str) -> bool {
     action(name).is_some()
 }
 
-fn wrong(command: &str, expected: &'static str, count: usize) -> GeoError {
-    let found = match count {
-        1 => "ett argument".to_owned(),
-        n => format!("{n} argumenter"),
-    };
-    GeoError::Arguments { command: command.to_owned(), expected, found }
+fn wrong(command: &str, expected: Message, count: usize) -> GeoError {
+    GeoError::Arguments { command: command.to_owned(), expected, found: argument_count(count) }
 }
 
 impl Construction {
@@ -165,8 +164,8 @@ impl Construction {
             Expr::Symbol(name) => Ok(self.state.by_name(name)?.id),
             _ => Err(GeoError::Arguments {
                 command: command.to_owned(),
-                expected: "navnet på et objekt",
-                found: "et uttrykk".to_owned(),
+                expected: msg!("expect.object"),
+                found: msg!("expect.expression"),
             }),
         }
     }
@@ -180,9 +179,7 @@ impl Construction {
         let Expr::Call { name, args } = value else { return None };
         let found = action(name)?;
         if assigned {
-            return Some(Err(GeoError::InvalidDefinition(
-                "kommandoen endrer objekter og lager ikke noe som kan få et navn",
-            )));
+            return Some(Err(GeoError::InvalidDefinition(msg!("geo.actionNamed"))));
         }
         Some(self.perform(name, found, args))
     }
@@ -196,7 +193,7 @@ impl Construction {
         match action {
             Action::Show | Action::Hide => {
                 if args.is_empty() {
-                    return Err(wrong(name, "ett eller flere objekter", 0));
+                    return Err(wrong(name, msg!("expect.objects"), 0));
                 }
                 let ids = args
                     .iter()
@@ -208,16 +205,12 @@ impl Construction {
                 Ok(ids)
             }
             Action::Color => {
-                const EXPECTED: &str =
-                    "et objekt og et fargenavn, en fargetone, eller rødt, grønt og blått";
-                let [target, rest @ ..] = args else { return Err(wrong(name, EXPECTED, 0)) };
+                let expected = || msg!("expect.color");
+                let [target, rest @ ..] = args else { return Err(wrong(name, expected(), 0)) };
                 let id = self.named_object(name, target)?;
                 if let [Expr::Text(text)] = rest {
                     let color = parse_color(text).ok_or_else(|| {
-                        GeoError::InvalidExpression(format!(
-                            "«{text}» er ikke en kjent farge; skriv for eksempel \"rød\" eller \
-                             \"#1d4ed8\""
-                        ))
+                        GeoError::InvalidExpression(msg!("geo.unknownColor", text = text))
                     })?;
                     let mut style = self.state.get(id)?.style.clone();
                     style.color = color;
@@ -225,19 +218,19 @@ impl Construction {
                     self.set_style(id, style)?;
                 } else {
                     let rule = ColorRule::from_channels(rest.to_vec())
-                        .ok_or_else(|| wrong(name, EXPECTED, args.len()))?;
+                        .ok_or_else(|| wrong(name, expected(), args.len()))?;
                     self.set_color_rule(id, Some(rule))?;
                 }
                 Ok(vec![id])
             }
             Action::SetValue => {
-                const EXPECTED: &str = "et fritt tall eller punkt og den nye verdien";
-                let [target, value] = args else { return Err(wrong(name, EXPECTED, args.len())) };
+                let expected = || msg!("expect.setValue");
+                let [target, value] = args else { return Err(wrong(name, expected(), args.len())) };
                 let id = self.named_object(name, target)?;
                 let object = self.state.get(id)?;
                 if matches!(object.definition, Definition::FreePoint { .. }) {
-                    let Expr::Tuple(items) = value else { return Err(wrong(name, EXPECTED, 2)) };
-                    let [x, y] = items.as_slice() else { return Err(wrong(name, EXPECTED, 2)) };
+                    let Expr::Tuple(items) = value else { return Err(wrong(name, expected(), 2)) };
+                    let [x, y] = items.as_slice() else { return Err(wrong(name, expected(), 2)) };
                     let (x, y) = (self.eval(x)?, self.eval(y)?);
                     self.drag_point(id, x, y)?;
                 } else {

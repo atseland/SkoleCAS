@@ -270,16 +270,13 @@ export default function CasPanel() {
                     {(saved) => (
                       <>
                         <Show when={saved().result.length > 0}>
-                          <output classList={{ echo: saved().status === "echo" }}>
+                          <output>
                             <ResultLines lines={saved().result} />
                           </output>
                         </Show>
                         {/* Definisjoner står ikke i algebrafeltet av seg selv. */}
                         <Show when={casOnly(saved())}>
                           {(name) => <p class="hint">{t("flow.casOnlyRow", { name: name() })}</p>}
-                        </Show>
-                        <Show when={saved().status === "echo" && saved().mode !== "exact"}>
-                          <p class="hint">{t("cas.echo")}</p>
                         </Show>
                         <Show when={saved().error}>
                           {(e) => (

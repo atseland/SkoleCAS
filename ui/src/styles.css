@@ -472,10 +472,6 @@ button.primary {
   color: var(--ink);
 }
 
-.cas-row output.echo {
-  color: var(--muted);
-}
-
 .row-actions {
   display: flex;
 }

@@ -3,6 +3,7 @@
 //! beholder forrige svar, merkes som ventende og regnes ut når bevegelsen slippes, eller når
 //! eieren ber om det underveis (en animasjon slippes ikke av seg selv).
 
+use skolecas_expr::Message;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
@@ -39,7 +40,7 @@ pub(crate) struct Deferral {
     pub pending: BTreeSet<ObjectId>,
 }
 
-type Derived = Option<Result<Expr, String>>;
+type Derived = Option<Result<Expr, Message>>;
 
 /// Det nye svaret til objektet, eller `None` når det gamle skal stå til senere.
 pub(crate) fn derive(state: &mut State, object: &GeoObject) -> Option<Derived> {

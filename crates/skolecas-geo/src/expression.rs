@@ -4,6 +4,8 @@
 //! (`x(A)`, `Distance(A, B)` …) er [`Env::call_expr`]-kroker, så de virker overalt der et uttrykk
 //! regnes ut med [`GeoEnv`].
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::BTreeSet;
@@ -264,8 +266,8 @@ pub(crate) struct Checked {
     pub parents: Vec<ObjectId>,
 }
 
-pub(crate) fn invalid(message: &str) -> GeoError {
-    GeoError::InvalidExpression(message.to_owned())
+pub(crate) fn invalid(message: Message) -> GeoError {
+    GeoError::InvalidExpression(message)
 }
 
 /// Valider et frittstående uttrykk (et objekts definisjon).
@@ -288,7 +290,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
         Expr::Assign { params: Some(params), value, .. } => {
             let distinct = params.iter().enumerate().all(|(i, p)| !params[..i].contains(p));
             if params.is_empty() || !distinct {
-                return Err(invalid("en funksjon trenger ulike variabler"));
+                return Err(invalid(msg!("geo.functionVariables")));
             }
             walk(state, value, params, p)?;
             ObjectKind::Function
@@ -305,7 +307,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             ObjectKind::Text
         }
         e if text_parts(e).is_some() => {
-            let parts = text_parts(e).ok_or(invalid("ugyldig tekst"))?;
+            let parts = text_parts(e).ok_or_else(|| invalid(msg!("geo.invalidText")))?;
             // --- dynamics ---
             crate::text::parents(state, parts.text, p);
             match parts.at {
@@ -317,16 +319,16 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
                 Expr::Symbol(name) if state.by_name(name)?.kind == ObjectKind::Point => {
                     p.insert(state.by_name(name)?.id);
                 }
-                _ => return Err(invalid("teksten må plasseres i et punkt")),
+                _ => return Err(invalid(msg!("geo.textPosition"))),
             }
             ObjectKind::Text
         }
         Expr::Call { name, .. } if text_command(name).is_some() => {
-            return Err(invalid("skriv Tekst(\"…\", (x, y))"));
+            return Err(invalid(msg!("geo.textForm")));
         }
         Expr::Equation { lhs, rhs } => {
             if !uses_coordinates(expr) {
-                return Err(invalid("en likning må inneholde x eller y"));
+                return Err(invalid(msg!("geo.equationVariables")));
             }
             let bound = coordinate_names();
             walk(state, lhs, &bound, p)?;
@@ -347,7 +349,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
         // --- ode ---
         e if crate::ode::is_call(e) => return crate::ode::check(state, e),
         e if curve_parts(e).is_some() => {
-            let curve = curve_parts(e).ok_or(invalid("ugyldig kurve"))?;
+            let curve = curve_parts(e).ok_or_else(|| invalid(msg!("geo.invalidCurve")))?;
             let bound = [curve.param.to_owned()];
             walk(state, curve.x, &bound, p)?;
             walk(state, curve.y, &bound, p)?;
@@ -356,7 +358,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             ObjectKind::Curve
         }
         Expr::Call { name, .. } if is_curve(name) => {
-            return Err(invalid("skriv Kurve(x(t), y(t), t, fra, til)"));
+            return Err(invalid(msg!("geo.curveForm")));
         }
         other => {
             walk(state, other, &[], p)?;
@@ -459,13 +461,16 @@ pub(crate) fn walk(
                         continue;
                     }
                     let Expr::Symbol(s) = arg else {
-                        return Err(GeoError::InvalidExpression(format!(
-                            "argumentene til «{name}» må være objektnavn"
+                        return Err(GeoError::InvalidExpression(msg!(
+                            "geo.objectNames",
+                            name = name
                         )));
                     };
                     if bound.contains(s) {
-                        return Err(GeoError::InvalidExpression(format!(
-                            "«{name}» kan ikke brukes på funksjonsvariabelen «{s}»"
+                        return Err(GeoError::InvalidExpression(msg!(
+                            "geo.boundVariable",
+                            name = name,
+                            variable = s
                         )));
                     }
                     let object = state.by_name(s)?;
@@ -473,8 +478,9 @@ pub(crate) fn walk(
                     kinds.push(object.kind);
                 }
                 if !h.accepts(&kinds) {
-                    return Err(GeoError::InvalidExpression(format!(
-                        "«{name}» kan ikke brukes på disse objektene"
+                    return Err(GeoError::InvalidExpression(msg!(
+                        "geo.notTheseObjects",
+                        name = name
                     )));
                 }
                 return Ok(());
@@ -513,7 +519,7 @@ pub(crate) fn walk(
                 walk(state, a, bound, parents)?;
             }
         }
-        _ => return Err(invalid("uttrykket gir ikke et tall")),
+        _ => return Err(invalid(msg!("geo.notNumberExpression"))),
     }
     Ok(())
 }

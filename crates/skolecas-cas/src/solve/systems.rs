@@ -244,10 +244,10 @@ pub(super) fn fits(differences: &[Node], assignment: &Assignment) -> Option<bool
 /// Løs et likningssystem.
 pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution>> {
     if equations.is_empty() {
-        return invalid("Likningssystemet er tomt.");
+        return invalid(msg!("cas.emptySystem"));
     }
     if equations.iter().any(|e| matches!(e, Expr::Relation { .. })) {
-        return unsupported("Systemer av ulikheter i flere variabler støttes ikke.");
+        return unsupported(msg!("cas.inequalitySystem"));
     }
     let vars = if vars.is_empty() { system_variables(equations) } else { vars.to_vec() };
     let differences = equations.iter().map(convert::difference).collect::<Result<Vec<_>>>()?;

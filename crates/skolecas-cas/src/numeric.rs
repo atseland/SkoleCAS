@@ -1,5 +1,6 @@
 //! Numeriske metoder. All flyttallsevaluering går gjennom [`skolecas_expr::eval_f64`].
 
+use skolecas_expr::msg;
 use skolecas_expr::{EmptyEnv, Env, Expr, Number, eval_f64};
 
 use num_rational::BigRational;
@@ -55,9 +56,6 @@ fn cancellation(node: &Node) -> f64 {
 /// Største argument en periodisk funksjon kan få når det ikke er et eksakt flyttall. Feilen i
 /// argumentet er omtrent `|x|·10^-16`, og den slår rett ut i funksjonsverdien.
 const MAX_INEXACT_ANGLE: f64 = 1e6;
-
-pub(crate) const LOST_PERIOD: &str = "Argumentet til en trigonometrisk funksjon er for stort \
-     til at desimalverdien kan regnes ut sikkert.";
 
 /// Har uttrykket en periodisk funksjon av et så stort tall at flyttallsverdien er meningsløs?
 pub(crate) fn lost_period(node: &Node) -> bool {
@@ -221,10 +219,8 @@ impl Fun {
 
 /// Alle røtter i `[a, b]`: oppløsningen økes til antallet står stille.
 pub(crate) fn all_roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<Vec<f64>> {
-    search::all_roots_in(f, a, b, &crate::budget::charge).map_or_else(
-        || unsupported("Røttene ligger for tett til å finnes sikkert. Velg et mindre intervall."),
-        Ok,
-    )
+    search::all_roots_in(f, a, b, &crate::budget::charge)
+        .map_or_else(|| unsupported(msg!("cas.rootsTooClose")), Ok)
 }
 
 /// Røtter i `[a, b]`.
@@ -263,11 +259,7 @@ pub(crate) fn quadrature(
     quadrature::checked(f, a, b, features, piecewise).map_err(|refusal| match refusal {
         Refusal::Undefined => CasError::Undefined,
         Refusal::Divergent => CasError::DivergentIntegral,
-        Refusal::Unseen => CasError::Unsupported(
-            "Integralet kan ikke regnes ut sikkert: en smal topp i integranden kan bli \
-             oversett."
-                .into(),
-        ),
+        Refusal::Unseen => CasError::Unsupported(msg!("cas.narrowPeak")),
     })
 }
 
@@ -317,9 +309,7 @@ fn trusted_digits(node: &Node, wanted: u8) -> Result<u8> {
     }
     let left = (15.0 + loss.log10()).floor();
     if left < 3.0 {
-        return unsupported(
-            "Leddene nuller nesten ut hverandre, så desimalverdien blir upålitelig.",
-        );
+        return unsupported(msg!("cas.unreliableDecimal"));
     }
     Ok(wanted.min(left as u8))
 }
@@ -343,7 +333,7 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             return decimal_expr(v, digits);
         }
         if lost_period(&node) {
-            return unsupported(LOST_PERIOD);
+            return unsupported(msg!("cas.trigTooLarge"));
         }
         return match reliable(&node) {
             Value::Good(w) if w.is_finite() && w != 0.0 => {
@@ -353,12 +343,8 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             Value::Good(w) if w == 0.0 && precise::evaluate(&node).is_some() => {
                 decimal_expr(w, digits)
             }
-            Value::Cancelled(_) => unsupported(
-                "Leddene nuller nesten ut hverandre, så desimalverdien blir upålitelig.",
-            ),
-            _ => unsupported(
-                "Tallverdien er for stor eller for liten til å skrives som desimaltall.",
-            ),
+            Value::Cancelled(_) => unsupported(msg!("cas.unreliableDecimal")),
+            _ => unsupported(msg!("cas.decimalOutOfRange")),
         };
     }
     let go = |e: &Expr| approximate(e, digits);

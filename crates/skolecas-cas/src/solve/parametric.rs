@@ -251,11 +251,7 @@ pub(super) fn with_parameters(expr: &Expr, var: &str, assumptions: &Assumptions)
 }
 
 pub(super) fn undecided() -> CasError {
-    CasError::Unsupported(
-        "Svaret avhenger av verdien til en parameter (for eksempel fortegnet). \
-         Sett inn tall for parameterne."
-            .into(),
-    )
+    CasError::Unsupported(msg!("cas.parameterDependent"))
 }
 
 /// Behold løsningene uten parametre som oppfyller antakelsene om den ukjente.
@@ -265,10 +261,7 @@ pub(super) fn assumed(mut roots: Roots, var: &str, assumptions: &Assumptions) ->
             continue;
         }
         if roots.all || roots.list.iter().any(|r| r.param.is_some()) {
-            return unsupported(
-                "Antakelsen kan ikke brukes på en uendelig løsningsmengde. \
-                 Løs ulikheten sammen med likningen: Løs({likning, x > 0}).",
-            );
+            return unsupported(msg!("cas.assumptionInfinite"));
         }
         let wanted = assumption_constraint(sign, node::sym(var));
         roots.list.retain(|r| wanted.holds(var, r));
@@ -284,7 +277,7 @@ pub(crate) fn single(
 ) -> Result<Vec<Solution>> {
     if !assumptions.is_empty() {
         if domain == Domain::Complex {
-            return unsupported("KLøs støtter ikke antakelser.");
+            return unsupported(msg!("cas.complexAssumptions"));
         }
         let mut symbols = expr.free_symbols();
         symbols.insert(var.to_owned());
@@ -296,10 +289,7 @@ pub(crate) fn single(
             .any(|(n, s)| n == var && matches!(s, Sign::Negative | Sign::NonPositive))
             && symbolic_power(expr, var)
         {
-            return unsupported(
-                "Antakelsen kan ikke brukes når den ukjente står i en potens med bokstaver i \
-                 eksponenten.",
-            );
+            return unsupported(msg!("cas.assumptionExponent"));
         }
     }
     let parameters = expr.free_symbols().iter().any(|s| s != var);
@@ -312,7 +302,7 @@ pub(crate) fn single(
         return Ok(vec![Solution::All { vars: vec![var.to_owned()] }]);
     }
     if roots.list.is_empty() && symbolic_power(expr, var) {
-        return unsupported(NO_POSITIVE_BASE);
+        return unsupported(msg!("cas.positiveBase"));
     }
     roots
         .list
@@ -326,10 +316,6 @@ pub(crate) fn single(
         })
         .collect()
 }
-
-pub(super) const NO_POSITIVE_BASE: &str = "Med bokstaver i eksponenten forutsettes positivt grunntall, og da \
-                                finnes det ingen løsning å gi. For noen eksponenter kan det finnes \
-                                en negativ løsning eller 0. Sett inn et tall for eksponenten.";
 
 /// Står den ukjente i grunntallet til en potens med bokstaver i eksponenten?
 pub(super) fn symbolic_power(e: &Expr, var: &str) -> bool {

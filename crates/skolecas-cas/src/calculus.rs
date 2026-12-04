@@ -1,6 +1,7 @@
 //! Derivasjon og grenseverdier.
 
 use num_traits::{One, Signed, Zero};
+use skolecas_expr::msg;
 
 use crate::constraint::{self, Constraint};
 use crate::error::{CasError, Result, unsupported};
@@ -557,7 +558,7 @@ fn defined_towards(conditions: &[Constraint], x: &str, positive: bool) -> Option
 }
 
 fn nowhere<T>() -> Result<T> {
-    unsupported("Grensen finnes ikke: funksjonen er ikke definert når variabelen går den veien.")
+    unsupported(msg!("cas.limitNoDomain"))
 }
 
 /// Feiler når uttrykket slik det er skrevet ikke er definert på veien mot `a = ±∞`.

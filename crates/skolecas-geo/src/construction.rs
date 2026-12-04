@@ -1,5 +1,7 @@
 //! Konstruksjonen: objektene, avhengighetsgrafen, endringer og angrelogg.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
@@ -40,7 +42,7 @@ pub struct GeoObject {
     pub slider: Option<SliderSpec>,
     pub(crate) parents: Vec<ObjectId>,
     /// Svaret fra den symbolske motoren, for definisjoner med CAS-kommandoer.
-    pub(crate) derived: Option<Result<Expr, String>>,
+    pub(crate) derived: Option<Result<Expr, Message>>,
     // --- named ---
     /// Brukeren har gitt likningen eller ulikheten navnet; da skrives den `k: …`.
     pub(crate) named: bool,
@@ -77,8 +79,8 @@ impl GeoObject {
     }
 
     /// Svaret fra den symbolske motoren, eller meldingen om hvorfor det mangler.
-    pub fn symbolic_result(&self) -> Option<Result<&Expr, &str>> {
-        self.derived.as_ref().map(|r| r.as_ref().map_err(String::as_str))
+    pub fn symbolic_result(&self) -> Option<Result<&Expr, &Message>> {
+        self.derived.as_ref().map(Result::as_ref)
     }
 
     /// Kan flyttes med [`Construction::drag_point`].
@@ -229,7 +231,7 @@ impl State {
             },
             other => named(
                 command::describe(self, other)
-                    .ok_or(GeoError::InvalidDefinition("definisjonen kan ikke skrives"))?,
+                    .ok_or(GeoError::InvalidDefinition(msg!("geo.unwritableDefinition")))?,
             ),
         })
     }
@@ -274,9 +276,7 @@ pub(crate) fn literal(value: f64) -> Result<Expr, GeoError> {
     if value.fract() == 0.0 && value < 1e15 {
         return Ok(Expr::int(value as i64));
     }
-    Number::decimal(value)
-        .map(Expr::Number)
-        .ok_or(GeoError::InvalidDefinition("tallene må være endelige"))
+    Number::decimal(value).map(Expr::Number).ok_or(GeoError::InvalidDefinition(msg!("geo.finite")))
 }
 
 /// En dynamisk konstruksjon.
@@ -433,7 +433,7 @@ impl Construction {
     /// Valider og regn ut et tall­uttrykk. `NaN` betyr udefinert.
     pub fn eval(&self, expr: &Expr) -> Result<f64, GeoError> {
         expression::check_numeric(&self.state, expr)?;
-        eval_f64(expr, &self.env()).map_err(|e| GeoError::InvalidExpression(e.to_string()))
+        eval_f64(expr, &self.env()).map_err(|e| GeoError::InvalidExpression(e.message()))
     }
 
     /// Verdien til et funksjonsobjekt, f.eks. ved plotting.
@@ -682,7 +682,7 @@ impl Construction {
         let labeling = self.labeling;
         self.edit(|state| {
             if state.objects.contains_key(&id) {
-                return Err(GeoError::InvalidDefinition("id-en er allerede i bruk"));
+                return Err(GeoError::InvalidDefinition(msg!("geo.idInUse")));
             }
             // Navnesjekk først, slik at en funksjon som viser til sitt eget navn avvises riktig.
             if let Some(name) = &name {
@@ -736,7 +736,7 @@ impl Construction {
         spec: SliderSpec,
     ) -> Result<ObjectId, GeoError> {
         if !spec.is_valid() || !value.is_finite() {
-            return Err(GeoError::InvalidDefinition("ugyldige glidergrenser"));
+            return Err(GeoError::InvalidDefinition(msg!("geo.sliderBounds")));
         }
         let definition = Definition::Expression(literal(spec.snap(value))?);
         self.begin_group();
@@ -761,7 +761,7 @@ impl Construction {
     /// den til nærmeste grense.
     pub fn set_slider_range(&mut self, id: ObjectId, spec: SliderSpec) -> Result<(), GeoError> {
         if !spec.is_valid() {
-            return Err(GeoError::InvalidDefinition("ugyldige glidergrenser"));
+            return Err(GeoError::InvalidDefinition(msg!("geo.sliderBounds")));
         }
         self.edit(|state| {
             let current = free_number(state, id)?.value.as_number();
@@ -778,7 +778,7 @@ impl Construction {
     /// Gi et fritt tall en glider, eller fjern den. Verdien tilpasses grensene.
     pub fn set_slider(&mut self, id: ObjectId, spec: Option<SliderSpec>) -> Result<(), GeoError> {
         if spec.is_some_and(|s| !s.is_valid()) {
-            return Err(GeoError::InvalidDefinition("ugyldige glidergrenser"));
+            return Err(GeoError::InvalidDefinition(msg!("geo.sliderBounds")));
         }
         self.edit(|state| {
             let object = free_number(state, id)?;
@@ -794,7 +794,7 @@ impl Construction {
     /// Sett verdien til et fritt tall (vinkler i radianer). Glidere holder seg innenfor grensene.
     pub fn set_number(&mut self, id: ObjectId, value: f64) -> Result<(), GeoError> {
         if !value.is_finite() {
-            return Err(GeoError::InvalidDefinition("tallene må være endelige"));
+            return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
         }
         self.edit(|state| {
             let slider = free_number(state, id)?.slider;
@@ -972,7 +972,7 @@ impl Construction {
     pub fn drag_point(&mut self, id: ObjectId, x: f64, y: f64) -> Result<(), GeoError> {
         let target = Point2::new(x, y);
         if !target.is_finite() {
-            return Err(GeoError::InvalidDefinition("tallene må være endelige"));
+            return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
         }
         if self.state.get(id)?.style.look.fixed {
             return Err(GeoError::NotDraggable);
@@ -989,7 +989,7 @@ impl Construction {
     pub fn drag_object(&mut self, id: ObjectId, dx: f64, dy: f64) -> Result<(), GeoError> {
         let delta = Point2::new(dx, dy);
         if !delta.is_finite() {
-            return Err(GeoError::InvalidDefinition("tallene må være endelige"));
+            return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
         }
         let object = self.state.get(id)?;
         if object.kind == ObjectKind::Point {

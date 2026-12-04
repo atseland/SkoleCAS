@@ -19,10 +19,7 @@ pub(crate) const SEARCHED: (f64, f64) = (-1e6, 1e6);
 
 /// Et søk uten treff er ikke et bevis, og vises derfor ikke som en tom løsningsmengde.
 pub(crate) fn nothing_found(a: f64, b: f64) -> CasError {
-    CasError::Unsupported(format!(
-        "Fant ingen løsning i intervallet [{a}, {b}] \
-         (numerisk søk – beviser ikke at det ikke finnes løsninger)."
-    ))
+    CasError::Unsupported(msg!("cas.noSolutionInInterval", a = a, b = b))
 }
 
 /// Finner heller ikke det numeriske søket på hele tallinja noe nullpunkt?
@@ -73,21 +70,16 @@ pub(crate) fn numeric_roots(
             }
             found
         }
-        Some(_) => return invalid("Ugyldig intervall."),
+        Some(_) => return invalid(msg!("cas.invalidInterval")),
         None => {
             let (mut found, endless) = global_roots(&f, &conditions, var);
             add_edge_roots(&mut found, &f, &conditions, var, (f64::NEG_INFINITY, f64::INFINITY));
             if endless {
-                return unsupported(
-                    "Det finnes svært mange løsninger. Oppgi et intervall: NLøs(likning, x, a, b).",
-                );
+                return unsupported(msg!("cas.verySolutions"));
             }
             if found.is_empty() {
                 let (a, b) = SEARCHED;
-                return unsupported(format!(
-                    "{} Prøv et intervall: NLøs(likning, x, a, b).",
-                    nothing_found(a, b)
-                ));
+                return unsupported(msg!("cas.noSolutionTryInterval", a = a, b = b));
             }
             found
         }
@@ -117,9 +109,7 @@ pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<
     let vars = if vars.is_empty() { system_variables(equations) } else { vars.to_vec() };
     let n = vars.len();
     if n != equations.len() || n > 3 {
-        return unsupported(
-            "Numerisk løsning krever like mange likninger som ukjente (høyst tre).",
-        );
+        return unsupported(msg!("cas.numericSystem"));
     }
     let functions = equations
         .iter()
@@ -136,9 +126,7 @@ pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<
     };
     let found = skolecas_num::search::newton_system(n, eval)?;
     if found.is_empty() {
-        return unsupported(
-            "Fant ingen løsning (numerisk søk – beviser ikke at det ikke finnes løsninger).",
-        );
+        return unsupported(msg!("cas.numericNoSolution"));
     }
     found
         .into_iter()

@@ -9,6 +9,7 @@
 //! en bevegelse samples den grovt og merkes ventende; den fine kurven kommer når bevegelsen slippes
 //! (se [`crate::defer`]).
 
+use skolecas_expr::msg;
 use std::collections::BTreeSet;
 use std::f64::consts::TAU;
 use std::sync::Arc;
@@ -203,14 +204,12 @@ pub(crate) fn analyze(state: &State, point: ObjectId, driver: ObjectId) -> Resul
     }
     let moving = state.get(driver)?;
     if !is_driver_point(moving) && !is_driver_number(moving) {
-        return Err(GeoError::InvalidDefinition(
-            "det andre argumentet må være et punkt på et objekt eller en glider",
-        ));
+        return Err(GeoError::InvalidDefinition(msg!("geo.locusSource")));
     }
     let mut order = Vec::new();
     state.lineage(point, &mut BTreeSet::new(), &mut order);
     if point == driver || !order.contains(&driver) {
-        return Err(GeoError::InvalidDefinition("punktet må være avhengig av det som flyttes"));
+        return Err(GeoError::InvalidDefinition(msg!("geo.locusDependent")));
     }
     Ok(())
 }

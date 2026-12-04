@@ -1,6 +1,7 @@
 //! Filformatet `.skcas`: en zip-fil med `document.json`, `README.txt` og eventuelt
 //! `thumbnail.png`.
 
+use skolecas_expr::msg;
 use std::borrow::Cow;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Cursor, Read, Write};
@@ -69,7 +70,7 @@ pub fn to_bytes_with_thumbnail(
     let json = serde_json::to_vec(document.as_ref())?;
     limits::check_json(&json)?;
     if thumbnail.is_some_and(|png| png.len() as u64 > MAX_THUMBNAIL_BYTES) {
-        return Err(DocError::TooLarge("forhåndsvisningsbildet".to_owned()));
+        return Err(DocError::TooLarge(msg!("file.previewTooLarge")));
     }
 
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
@@ -92,7 +93,7 @@ pub fn to_bytes_with_thumbnail(
 
 fn check_file_size(bytes: u64) -> Result<(), DocError> {
     if bytes > MAX_FILE_BYTES {
-        return Err(DocError::TooLarge(format!("filen er over {} MiB", MAX_FILE_BYTES >> 20)));
+        return Err(DocError::TooLarge(msg!("file.fileTooLarge", max = MAX_FILE_BYTES >> 20)));
     }
     Ok(())
 }
@@ -102,10 +103,7 @@ fn check_finite(document: &Document) -> Result<(), DocError> {
     for object in &document.objects {
         let style = &object.style;
         if ![style.thickness, style.point_size, style.fill_opacity].iter().all(|v| v.is_finite()) {
-            return Err(DocError::Invalid(format!(
-                "objektet «{}» har en stilverdi som ikke er et endelig tall",
-                object.name
-            )));
+            return Err(DocError::Invalid(msg!("file.styleNotFinite", name = &object.name)));
         }
     }
     let views = &document.views;
@@ -120,7 +118,7 @@ fn check_finite(document: &Document) -> Result<(), DocError> {
     if numbers.iter().all(|v| v.is_finite()) {
         Ok(())
     } else {
-        Err(DocError::Invalid("en visning har en verdi som ikke er et endelig tall".to_owned()))
+        Err(DocError::Invalid(msg!("file.viewNotFinite")))
     }
 }
 
@@ -137,7 +135,7 @@ fn read_entry(bytes: &[u8], name: &str, max: u64) -> Result<Option<Vec<u8>>, Doc
     // Størrelsen i arkivet kan være usann, så lesingen stoppes ved grensen.
     entry.take(max + 1).read_to_end(&mut data).map_err(archive_error)?;
     if data.len() as u64 > max {
-        return Err(DocError::TooLarge(format!("{name} er over {} MiB utpakket", max >> 20)));
+        return Err(DocError::TooLarge(msg!("file.entryTooLarge", name = name, max = max >> 20)));
     }
     Ok(Some(data))
 }
@@ -171,9 +169,9 @@ struct Head {
 }
 
 fn format_version(format: Option<&Value>) -> Result<FormatVersion, DocError> {
-    let format = format.ok_or_else(|| DocError::Invalid("formatversjonen mangler".to_owned()))?;
+    let format = format.ok_or_else(|| DocError::Invalid(msg!("file.formatMissing")))?;
     let found = FormatVersion::deserialize(format)
-        .map_err(|_| DocError::Invalid("formatversjonen er uleselig".to_owned()))?;
+        .map_err(|_| DocError::Invalid(msg!("file.formatUnreadable")))?;
     if found.major > FormatVersion::CURRENT.major {
         return Err(DocError::NewerVersion { found });
     }
@@ -240,7 +238,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), DocError> {
     let io_error = |source| DocError::Io { path: path.to_owned(), source };
     let target = follow_links(path).map_err(io_error)?;
     if fs::metadata(&target).is_ok_and(|m| m.is_file() && m.permissions().readonly()) {
-        let message = "filen er skrivebeskyttet";
+        let message = msg!("file.readOnly");
         return Err(io_error(io::Error::new(io::ErrorKind::PermissionDenied, message)));
     }
     let (temp, file) = create_temp(&target).map_err(io_error)?;
@@ -269,7 +267,7 @@ fn follow_links(path: &Path) -> io::Result<PathBuf> {
         // En relativ lenke gjelder fra mappen den ligger i; `join` beholder en absolutt sti.
         at = at.parent().map_or_else(|| to.clone(), |folder| folder.join(&to));
     }
-    Err(io::Error::other("for mange symbolske lenker etter hverandre"))
+    Err(io::Error::other(msg!("file.linkLoop")))
 }
 
 /// Sørg for at navnebyttet er skrevet til disken. Ikke alle filsystemer støtter det, og fila er
@@ -289,7 +287,7 @@ fn sync_folder(target: &Path) {
 fn create_temp(path: &Path) -> io::Result<(PathBuf, File)> {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     if path.file_name().is_none() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "stien mangler filnavn"));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, msg!("file.noName")));
     }
     loop {
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);

@@ -2,6 +2,7 @@
 //! løsningskurven gjennom et punkt, `Retningsfelt(y' = f(x, y))` feltet av stigninger. Begge er
 //! samplede kurver; numerikken ligger i `skolecas-num`.
 
+use skolecas_expr::msg;
 use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, OdeOp, Op, Owner};
@@ -54,9 +55,6 @@ struct Parts<'a> {
     slope: Slope<'a>,
     task: Task,
 }
-
-const SOLVE_FORM: &str = "skriv NLøsODE(y' = f(x, y), x0, y0) eller NLøsODE(y' = f(x, y), A)";
-const FIELD_FORM: &str = "skriv Retningsfelt(y' = f(x, y)) eller Retningsfelt(f(x, y))";
 
 /// `y' = x - y`, `dN/dt = 0.2 N` eller bare uttrykket i `x` og `y`.
 fn slope(expr: &Expr) -> Option<Slope<'_>> {
@@ -113,8 +111,8 @@ fn condition(expr: &Expr, dependent: &str) -> Option<(Expr, Expr)> {
 }
 
 fn parts<'a>(state: &State, expr: &'a Expr) -> Result<Parts<'a>, GeoError> {
-    let form = if is_field(expr) { FIELD_FORM } else { SOLVE_FORM };
-    let wrong = || invalid(form);
+    let form = if is_field(expr) { msg!("ode.fieldForm") } else { msg!("ode.solveForm") };
+    let wrong = || invalid(form.clone());
     let Expr::Call { args, .. } = expr else { return Err(wrong()) };
     let (first, rest) = args.split_first().ok_or_else(wrong)?;
     let slope = slope(first).ok_or_else(wrong)?;

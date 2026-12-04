@@ -1,6 +1,7 @@
 //! Kommandoer med norske og engelske navn.
 
 use skolecas_expr::commands::{self, CasOp, Op, Owner};
+use skolecas_expr::msg;
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
 
 use crate::angle;
@@ -176,7 +177,7 @@ fn variable_of(f: &Expr, hint: Option<String>) -> Result<String> {
 fn real(e: &Expr) -> Result<f64> {
     match eval_f64(e, &EmptyEnv) {
         Ok(v) if !v.is_nan() => Ok(v),
-        _ => invalid("Forventet et tall."),
+        _ => invalid(msg!("cas.expectedNumber")),
     }
 }
 
@@ -191,7 +192,7 @@ const MAX_ORDER: u32 = 20;
 fn derivative_order(e: &Expr, wrong: impl Fn() -> CasError) -> Result<u32> {
     match whole(e, f64::from(u32::MAX)) {
         Some(k) if k <= MAX_ORDER => Ok(k),
-        Some(_) => unsupported(format!("Deriver støtter høyst orden {MAX_ORDER}.")),
+        Some(_) => unsupported(msg!("cas.derivativeOrder", max = MAX_ORDER)),
         None => Err(wrong()),
     }
 }
@@ -279,7 +280,11 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
     let inputs: Vec<&Expr> = args.iter().collect();
     crate::budget::run(&inputs, || {
         let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
-        let wrong = || CasError::Arguments { command: name.to_owned(), usage: row.usage() };
+        let wrong = || CasError::Arguments {
+            command: name.to_owned(),
+            name: row.name(),
+            parameters: row.parameters(),
+        };
         let result = run(command(op), &args, mode, &wrong)?;
         match mode {
             Mode::Exact => Ok(result),
@@ -426,7 +431,7 @@ fn run(command: Command, args: &[Expr], mode: Mode, wrong: &dyn Fn() -> CasError
                 _ => return Err(wrong()),
             };
             if range.is_some_and(|(a, b)| !(a < b && a.is_finite() && b.is_finite())) {
-                return invalid("Ugyldig intervall.");
+                return invalid(msg!("cas.invalidInterval"));
             }
             Expr::List(match command {
                 Command::Roots => crate::roots(&f, &var, range)?,

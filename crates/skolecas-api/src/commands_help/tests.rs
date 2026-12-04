@@ -4,7 +4,7 @@ use skolecas_expr::commands::{self, Owner};
 
 use super::registry::ENTRIES;
 use super::*;
-use crate::{CalcResult, CasMode, CasResult, CasStatus, Engines, InputResult};
+use crate::{CalcResult, CasMode, CasResult, CasStatus, InputResult};
 
 /// Kommandonavn sammenlignes uten hensyn til store og små bokstaver, likt for alle motorer.
 fn folded(name: &str) -> String {
@@ -112,14 +112,25 @@ fn entries_are_complete() {
 }
 
 fn session() -> Session {
-    Session::with_engines(Engines::symbolic())
+    Session::new()
 }
 
 /// Kjør et eksempel i et felt; `Err` forteller hva som gikk galt. `alias` skrives i stedet for
 /// oppføringens navn.
 fn run(entry: &Entry, index: usize, field: Field, alias: Option<&str>) -> Result<(), String> {
+    run_in(entry, index, field, alias, Language::Nb)
+}
+
+fn run_in(
+    entry: &Entry,
+    index: usize,
+    field: Field,
+    alias: Option<&str>,
+    language: Language,
+) -> Result<(), String> {
     let mut s = session();
-    let prepared = s.prepare_example(entry.name(), index, field)?;
+    let prepared =
+        s.prepare_example(entry.name(), index, field, language).map_err(|e| e.to_string())?;
     assert_eq!(prepared.field, field);
     let line = match alias {
         Some(alias) => spelled(entry, &prepared.line, alias),
@@ -178,6 +189,62 @@ fn every_example_runs_in_every_field_it_claims() {
         }
     }
     assert!(failures.is_empty(), "{} feil:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// De engelske eksemplene bruker engelske navn, og virker like godt.
+#[test]
+fn every_english_example_runs_with_english_names() {
+    let mut failures = Vec::new();
+    for entry in ENTRIES {
+        for (index, example) in entry.examples.iter().enumerate() {
+            for field in Field::in_mask(example.contexts) {
+                if let Err(why) = run_in(entry, index, field, None, Language::En) {
+                    let shown = localize::example(example.line, Language::En);
+                    failures.push(format!("{field:?} {shown}: {why}"));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} feil:\n{}", failures.len(), failures.join("\n"));
+}
+
+#[test]
+fn help_in_english_has_no_norwegian_words() {
+    let help = command_help("solve", Language::En);
+    assert_eq!(help[0].signatures[0].label, "Solve( <Equation>, <Variable> )");
+    assert_eq!(help[0].examples[0].line, "Solve(x^2 - 5x + 6 = 0)");
+    let mut norwegian = Vec::new();
+    for item in command_list("", None, Language::En) {
+        for help in command_help(&item.id, Language::En) {
+            let shown = help.signatures.iter().map(|s| &s.label);
+            let lines = help.examples.iter().flat_map(|e| e.setup.iter().chain([&e.line]));
+            norwegian
+                .extend(shown.chain(lines).filter(|t| t.contains(['æ', 'ø', 'å', 'Ø'])).cloned());
+        }
+    }
+    assert!(norwegian.is_empty(), "{norwegian:#?}");
+    assert_eq!(
+        command_list("", Some(Category::Geometry), Language::En)
+            .iter()
+            .filter(|i| i.name == "Toppunkt")
+            .count(),
+        0
+    );
+}
+
+/// Hvert parameterord i registeret er oversatt, eller et symbol som er likt overalt.
+#[test]
+fn every_parameter_word_is_translated() {
+    // `x`, `a1`, `f(x, y)` og «…».
+    let symbol =
+        |w: &str| w.chars().nth(1).is_none_or(|second| second.is_ascii_digit() || second == '(');
+    let missing: BTreeSet<&str> = ENTRIES
+        .iter()
+        .flat_map(|e| e.forms.iter())
+        .flat_map(|f| f.params.iter().copied())
+        .filter(|w| !symbol(w) && !localize::WORDS.iter().any(|row| row[0] == *w))
+        .collect();
+    assert!(missing.is_empty(), "uten oversettelse: {missing:?}");
 }
 
 #[test]
@@ -255,7 +322,7 @@ fn a_prefix_suggests_the_command_with_placeholders_in_utf16() {
 fn english_interface_inserts_english_names() {
     let s = session();
     let english = CompletionContext { language: Language::En, ..context(Field::Algebra) };
-    assert_eq!(at_end(&s, "Mid", &english).suggestions[0].insert, "Midpoint(<Punkt>, <Punkt>)");
+    assert_eq!(at_end(&s, "Mid", &english).suggestions[0].insert, "Midpoint(<Point>, <Point>)");
     assert_eq!(
         at_end(&s, "Mid", &context(Field::Algebra)).suggestions[0].insert,
         "Midtpunkt(<Punkt>, <Punkt>)"
@@ -388,7 +455,7 @@ fn help_search_and_lookup() {
 fn examples_never_overwrite_the_users_objects() {
     let mut s = session();
     assert!(matches!(s.eval_input("A = (9, 9)"), InputResult::Ok { .. }));
-    let prepared = s.prepare_example("Midtpunkt", 0, Field::Algebra).unwrap();
+    let prepared = s.prepare_example("Midtpunkt", 0, Field::Algebra, Language::Nb).unwrap();
     assert_eq!(prepared.added, ["A_1 = (0, 0)", "B = (4, 2)"]);
     assert_eq!(prepared.line, "Midtpunkt(A_1, B)");
     assert!(matches!(s.eval_input(&prepared.line), InputResult::Ok { .. }));
@@ -440,7 +507,7 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
             .iter()
             .find(|x| x.id == "Sum")
             .map(|x| x.insert.as_str()),
-        Some("Sum(<Uttrykk>, <Variabel>, <Fra>, <Til>)")
+        Some("Sum(<Expression>, <Variable>, <From>, <To>)")
     );
     assert_eq!(command_help("Summer", Language::En)[0].name, "Sum");
 }
@@ -452,6 +519,8 @@ const DISPATCHED: &[(&str, &[&str])] = &[
     ("Median", &["Median", "Medianlinje"]),
     // Med tall er `Normal` fordelingen, med geometri den vinkelrette linjen.
     ("Normal", &["Normalfordeling", "Vinkelrett"]),
+    // Hjørnene i en mangekant og toppunktene til et kjeglesnitt.
+    ("Vertex", &["Hjørne", "Toppunkt"]),
 ];
 
 #[test]
@@ -665,18 +734,14 @@ fn no_two_spellings_differ_only_in_case() {
 fn root_with_one_argument_explains_the_two_meanings() {
     let mut s = session();
     let explains = |message: &str| message.contains("Nullpunkt") && message.contains("root(8, 3)");
-    let InputResult::Error { message, .. } = s.eval_input("root(x^2 - 1)") else {
-        panic!("algebra")
-    };
-    assert!(explains(&message), "{message}");
-    let CalcResult::Error { message, .. } = s.calculate("root(8)", &[]) else {
-        panic!("kalkulator")
-    };
-    assert!(explains(&message), "{message}");
-    let CasResult::Error { message, .. } = s.cas_eval(1, "root(x^2 - 1)", CasMode::Exact) else {
+    let InputResult::Error { error, .. } = s.eval_input("root(x^2 - 1)") else { panic!("algebra") };
+    assert!(explains(&error.message), "{error}");
+    let CalcResult::Error { error, .. } = s.calculate("root(8)", &[]) else { panic!("kalkulator") };
+    assert!(explains(&error.message), "{error}");
+    let CasResult::Error { error, .. } = s.cas_eval(1, "root(x^2 - 1)", CasMode::Exact) else {
         panic!("CAS")
     };
-    assert!(explains(&message), "{message}");
+    assert!(explains(&error.message), "{error}");
     // Begge skrivemåtene virker som før.
     assert!(matches!(s.eval_input("a = root(8, 3)"), InputResult::Ok { .. }));
     let CasResult::Ok { row } = s.cas_eval(1, "Root(x^2 - 1)", CasMode::Exact) else {
@@ -698,4 +763,69 @@ fn a_solution_typed_in_algebra_is_not_an_anonymous_list() {
     // Et valgt navn beholdes.
     let InputResult::Ok { object } = s.eval_input("S = Solve(x^2 = 9)") else { panic!("S") };
     assert_eq!(object.name.as_deref(), Some("S"));
+}
+
+/// Ingen navn i den engelske listen, signaturene eller eksemplene er en norsk skrivemåte etter
+/// kommandoregisteret.
+#[test]
+fn help_in_english_calls_no_command_by_a_norwegian_name() {
+    let spelled = |wanted: fn(commands::Language) -> bool| -> BTreeSet<&str> {
+        let names = commands::COMMANDS.iter().flat_map(|c| c.names);
+        names.filter(|n| wanted(n.language)).map(|n| n.text).collect()
+    };
+    // `Normal` er norsk for den vinkelrette linjen, men også fordelingens engelske navn.
+    let english = spelled(|l| matches!(l, commands::Language::English | commands::Language::Both));
+    let norwegian: BTreeSet<&str> =
+        spelled(|l| l == commands::Language::Norwegian).difference(&english).copied().collect();
+    let called = |text: &str| -> Vec<String> {
+        // Tekster i anførselstegn er ikke kall.
+        let code: String = text.split('"').step_by(2).collect();
+        let mut parts: Vec<&str> = code.split('(').collect();
+        parts.pop();
+        parts
+            .iter()
+            .filter_map(|p| p.rsplit(|c: char| !(c.is_alphanumeric() || c == '_')).next())
+            .map(str::to_owned)
+            .collect()
+    };
+    let mut found = BTreeSet::new();
+    for item in command_list("", None, Language::En) {
+        let mut shown = vec![item.name.clone()];
+        for help in command_help(&item.id, Language::En) {
+            shown.extend(help.signatures.iter().flat_map(|s| called(&s.label)));
+            let lines = help.examples.iter().flat_map(|e| e.setup.iter().chain([&e.line]));
+            shown.extend(lines.flat_map(|l| called(l)));
+        }
+        found.extend(shown.into_iter().filter(|n| norwegian.contains(n.as_str())));
+    }
+    assert!(found.is_empty(), "norske navn i den engelske hjelpen: {found:?}");
+}
+
+/// Parameterordene i hjelpen er de samme som brukshjelpen i CAS-feilene viser.
+#[test]
+fn parameter_words_match_the_ones_in_error_messages() {
+    let mut differing = BTreeSet::new();
+    for language in Language::ALL {
+        let path = format!(
+            "{}/../../ui/src/i18n/errors/{}.json",
+            env!("CARGO_MANIFEST_DIR"),
+            language.code()
+        );
+        let catalog: std::collections::BTreeMap<String, String> =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for row in commands::COMMANDS {
+            for (word, message) in row.signature.iter().zip(row.parameters()) {
+                // Bokstaver sendes som de er.
+                let Some(shown) = catalog.get(&format!("error.{}", message.code)) else { continue };
+                if message.code == "raw" {
+                    continue;
+                }
+                let help = localize::param(word, language);
+                if help.to_lowercase() != shown.to_lowercase() {
+                    differing.insert((language.code(), help, shown.clone()));
+                }
+            }
+        }
+    }
+    assert!(differing.is_empty(), "{differing:#?}");
 }

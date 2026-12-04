@@ -1,5 +1,6 @@
 //! Romfigurer: polyedre (prisme, pyramide, de regulære), sylinder og kjegle.
 
+use skolecas_expr::msg;
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
 
@@ -48,7 +49,7 @@ impl Polyhedron {
     }
 
     pub fn pyramid(base: &[Point3], apex: Point3) -> Result<Self, SpaceError> {
-        let first = *base.first().ok_or(SpaceError::Degenerate("grunnflaten mangler hjørner"))?;
+        let first = *base.first().ok_or(SpaceError::Degenerate(msg!("space.baseCorners")))?;
         let base = oriented_base(base, apex - first)?;
         let n = base.len();
         let mut vertices = base;
@@ -67,7 +68,7 @@ impl Polyhedron {
     /// Regulært polyeder med sentrum i `center` og sidekant `edge`.
     pub fn regular(kind: Regular, center: Point3, edge: f64) -> Result<Self, SpaceError> {
         if !center.is_finite() || !edge.is_finite() || edge <= 0.0 {
-            return Err(SpaceError::Degenerate("sidekanten må være positiv"));
+            return Err(SpaceError::Degenerate(msg!("space.edge")));
         }
         let unit = regular_vertices(kind);
         let shortest =
@@ -88,7 +89,7 @@ impl Polyhedron {
         toward: Point3,
     ) -> Result<Self, SpaceError> {
         if crate::parallel(b - a, toward - a) {
-            return Err(SpaceError::Degenerate("de tre punktene ligger på linje"));
+            return Err(SpaceError::Degenerate(msg!("space.collinear")));
         }
         let x = (b - a).normalized().unwrap_or(Vec3::X);
         let z = x.cross(toward - a).normalized().unwrap_or(Vec3::Z);
@@ -163,7 +164,7 @@ fn oriented_base(base: &[Point3], toward: Vec3) -> Result<Vec<Point3>, SpaceErro
     let normal = base_normal(base)?;
     let height = normal.dot(toward);
     if !toward.is_finite() || height.abs() <= EPS * (1.0 + toward.length()) {
-        return Err(SpaceError::Degenerate("figuren har ingen høyde over grunnflaten"));
+        return Err(SpaceError::Degenerate(msg!("space.noHeight")));
     }
     let mut out = base.to_vec();
     if height < 0.0 {
@@ -329,10 +330,10 @@ impl Cone {
 
 fn check_round(base: Point3, axis: Vec3, radius: f64) -> Result<(), SpaceError> {
     if !base.is_finite() || axis.normalized().is_none() {
-        return Err(SpaceError::Degenerate("figuren må ha en høyde større enn null"));
+        return Err(SpaceError::Degenerate(msg!("space.height")));
     }
     if !radius.is_finite() || radius <= 0.0 {
-        return Err(SpaceError::Degenerate("radien må være positiv"));
+        return Err(SpaceError::Degenerate(msg!("space.radius")));
     }
     Ok(())
 }

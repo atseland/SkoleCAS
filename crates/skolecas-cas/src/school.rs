@@ -3,6 +3,7 @@
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Signed, Zero};
+use skolecas_expr::msg;
 use skolecas_expr::{Constant, Expr, RelOp, UnaryOp, parse};
 
 use crate::condition::{self, Assumptions};
@@ -49,11 +50,11 @@ fn number(e: &Expr) -> Result<Node> {
             | Expr::Matrix(_)
             | Expr::Assign { .. }
     ) {
-        return invalid("Forventet et tall eller et uttrykk.");
+        return invalid(msg!("cas.expectedNumberOrExpression"));
     }
     let n = simplify(&convert::from_expr(e)?)?;
     if n == Node::Undefined || n.any(&|x| matches!(x, Node::Const(Cn::I | Cn::Inf))) {
-        return invalid("Forventet et reelt tall.");
+        return invalid(msg!("cas.expectedReal"));
     }
     Ok(n)
 }
@@ -95,7 +96,7 @@ fn exact(n: &Node) -> Result<Expr> {
 
 fn percent_values(helper: Helper, args: &[Expr]) -> Result<Expr> {
     if args.iter().any(has_percent_sign) {
-        return invalid("Skriv prosenten som et tall uten %-tegn: Vekstfaktor(15), ikke 15 %.");
+        return invalid(msg!("cas.percentWithoutSign"));
     }
     let v: Vec<Node> = args.iter().map(number).collect::<Result<_>>()?;
     let hundred = || node::n(100);
@@ -112,14 +113,14 @@ fn percent_values(helper: Helper, args: &[Expr]) -> Result<Expr> {
         }
         (Helper::PercentChange, [old, new]) => {
             if simplify::is_zero(old) {
-                return invalid("Prosentvis endring er ikke definert når den gamle verdien er 0.");
+                return invalid(msg!("cas.percentOfZero"));
             }
             decimal(&node::div(
                 node::mul(vec![hundred(), node::sub(new.clone(), old.clone())]),
                 old.clone(),
             ))
         }
-        _ => invalid("Feil antall argumenter."),
+        _ => invalid(msg!("cas.argumentCount")),
     }
 }
 
@@ -136,7 +137,7 @@ fn count(n: &Node) -> Result<()> {
                 Ok(())
             }
         }
-        _ => invalid("Antall ledd (n) må være et helt tall som er minst 1."),
+        _ => invalid(msg!("cas.termCount")),
     }
 }
 
@@ -152,7 +153,7 @@ fn infinite_geometric(first: &Node, ratio: &Node) -> Result<Expr> {
     if ratio.has_symbols() {
         let size = node::func1("abs", ratio.clone());
         if sign::nonneg(&node::sub(size.clone(), node::n(1)), &Assumptions::default()) {
-            return invalid("Den geometriske rekken konvergerer ikke: |k| ≥ 1.");
+            return invalid(msg!("cas.geometricDiverges"));
         }
         return Ok(conditional(
             value()?,
@@ -162,19 +163,19 @@ fn infinite_geometric(first: &Node, ratio: &Node) -> Result<Expr> {
     let size = node::sub(node::n(1), node::func1("abs", ratio.clone()));
     match simplify::sign(&simplify(&size)?) {
         Some(1) => value(),
-        Some(_) => invalid("Den geometriske rekken konvergerer bare når |k| < 1."),
-        None => invalid("Kan ikke avgjøre om |k| < 1."),
+        Some(_) => invalid(msg!("cas.geometricOnlyBelowOne")),
+        None => invalid(msg!("cas.geometricUnknown")),
     }
 }
 
 fn sequence(helper: Helper, args: &[Expr]) -> Result<Expr> {
-    let [first, step, n] = args else { return invalid("Feil antall argumenter.") };
+    let [first, step, n] = args else { return invalid(msg!("cas.argumentCount")) };
     let (first, step) = (number(first)?, number(step)?);
     let infinite = matches!(n, Expr::Constant(Constant::Infinity));
     if infinite {
         return match helper {
             Helper::GeometricSum => infinite_geometric(&first, &step),
-            _ => invalid("Bare en geometrisk rekke kan ha uendelig mange ledd."),
+            _ => invalid(msg!("cas.onlyGeometricInfinite")),
         };
     }
     let n = number(n)?;
@@ -208,7 +209,7 @@ fn sequence(helper: Helper, args: &[Expr]) -> Result<Expr> {
             }
             Ok(value)
         }
-        _ => invalid("Feil antall argumenter."),
+        _ => invalid(msg!("cas.argumentCount")),
     }
 }
 

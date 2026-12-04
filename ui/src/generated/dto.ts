@@ -86,12 +86,22 @@ export interface Slider {
   step: number;
 }
 
-/** En feil som grensesnittet kan oversette ut fra `code`. */
+/** En verdi i en melding. */
+export type ErrorParam = string | ErrorMessage | ErrorParam[];
+
+/** En melding: koden grensesnittet oversetter, med verdiene den fylles ut med. */
+export interface ErrorMessage {
+  code: string;
+  params?: Record<string, ErrorParam>;
+}
+
+/**
+ * En feil fra motoren, i samme form overalt: koden og parametrene grensesnittet oversetter ut
+ * fra (`error.<code>` i feilkatalogen), og teksten på bokmål som reserve for ukjente koder.
+ */
 export interface EngineError {
   code: string;
-  /** Navnet feilen gjelder, hvis den gjelder et navn. */
-  name: string | null;
-  /** Ferdig melding på bokmål, brukt når koden er ukjent. */
+  params?: Record<string, ErrorParam>;
   message: string;
 }
 
@@ -153,13 +163,13 @@ export interface ObjectPatch {
 /** Svaret på en inntasting eller redigering. */
 export type InputResult =
   | { status: "ok"; object: ObjectDto }
-  | { status: "error"; code: string; name: string | null; message: string; start: number; end: number };
+  | ({ status: "error"; start: number; end: number } & EngineError);
 
 /** Knappen som ble brukt på en CAS-rad. */
 export type CasMode = "exact" | "numeric" | "solve" | "factor" | "expand" | "derivative" | "integral" | "nSolve" | "keep";
 
 /** Hvor godt utfallet av en CAS-rad er. */
-export type CasStatus = "ok" | "echo" | "error";
+export type CasStatus = "ok" | "error";
 
 /** En nummerert rad i CAS-visningen. */
 export interface CasRow {
@@ -182,7 +192,7 @@ export interface CasRow {
 /** Svaret fra `cas_eval`. */
 export type CasResult =
   | { status: "ok"; row: CasRow }
-  | { status: "error"; code: string; name: string | null; message: string; start: number; end: number };
+  | ({ status: "error"; start: number; end: number } & EngineError);
 
 /** Et forslag til noe man kan gjøre med et objekt. Grensesnittet oversetter `key`. */
 export interface Suggestion {
@@ -273,7 +283,7 @@ export interface CalcAnswer {
 /** Svaret fra `calculate`. */
 export type CalcResult =
   | { status: "ok"; answer: CalcAnswer }
-  | { status: "error"; code: string; name: string | null; message: string; start: number; end: number };
+  | ({ status: "error"; start: number; end: number } & EngineError);
 
 /** Det algebrafeltet trenger å vite om et kjeglesnitt. */
 export interface ConicInfo {
@@ -880,12 +890,8 @@ export interface Settings {
 }
 
 /** En feil i ett felt. */
-export interface FieldError {
+export interface FieldError extends EngineError {
   field: string;
-  message: string;
-  /** Koden grensesnittet oversetter, når meldingen har en. */
-  code?: string;
-  name?: string;
 }
 
 /** En parameter slik den vises, med grensene til glideren. */

@@ -6,7 +6,7 @@
 
 use num_integer::Integer;
 use num_traits::Signed;
-use skolecas_expr::{BinaryOp, Expr};
+use skolecas_expr::{BinaryOp, Expr, msg};
 
 use crate::condition::Assumptions;
 use crate::convert;
@@ -255,7 +255,7 @@ pub(crate) fn domain(n: &Node, out: &mut Vec<Constraint>) -> Result<()> {
         Node::Pow(b, x) => power_conditions(b, x, out),
         Node::Func(name, args) => match function_conditions(name, args) {
             Some(found) => out.extend(found),
-            None => return unsupported("Definisjonsmengden til svaret kan ikke uttrykkes."),
+            None => return unsupported(msg!("cas.domainNotExpressible")),
         },
     }
     for c in n.children() {

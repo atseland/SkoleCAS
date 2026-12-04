@@ -3,8 +3,11 @@
 //! Trekantnett og polylinjer sendes som base64 av tette tabeller (`f32` og `u32`, minste byte
 //! først), så svarene holder seg små også for tette flater.
 
+use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use skolecas_geo::{
     GeoValue, ObjectId, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue, ToolOutcome,
 };
@@ -169,7 +172,7 @@ impl Session {
             }
             Err(e) => {
                 result.status = ToolStatus::Error;
-                result.error = Some(geo_error(&e, None));
+                result.error = Some(geo_error(&e, None).into());
             }
         }
         result
@@ -224,8 +227,8 @@ impl Session {
 
 // ---- Kommandoer -------------------------------------------------------------------------------
 
-fn arguments<T: serde::de::DeserializeOwned>(args: Json) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+fn arguments<T: serde::de::DeserializeOwned>(args: Json) -> Result<T, Message> {
+    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
 }
 
 /// Er kommandoen en av modulens?
@@ -234,7 +237,7 @@ pub(crate) fn handles(command: &str) -> bool {
 }
 
 /// Kommandoene til 3D-visningen.
-pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Json, String> {
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Json, Message> {
     #[derive(Deserialize)]
     struct SceneArgs {
         view: ViewBox,
@@ -262,9 +265,9 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Js
         "space_move_point" => arguments::<MoveArgs>(args)
             .map(|a| json!(session.move_point3(a.id, a.pos, a.units_per_px, a.gesture))),
         "space_tool_click" => arguments::<ClickArgs>(args).and_then(|a| {
-            serde_json::to_value(session.space_tool_click(&a.click)).map_err(|e| e.to_string())
+            serde_json::to_value(session.space_tool_click(&a.click)).map_err(Reason::reason)
         }),
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }
 

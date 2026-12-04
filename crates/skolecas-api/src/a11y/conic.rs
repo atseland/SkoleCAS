@@ -2,11 +2,12 @@
 
 use skolecas_geo::{Conic, ConicShape, ConicType, Construction, GeoObject, Point2};
 
-use super::speech::{Lang, speak};
+use super::speech::{Spoken, speak};
 use super::{number, point, short};
 use crate::conic::equation_text;
+use skolecas_doc::Language;
 
-fn noun(kind: ConicType, lang: Lang) -> &'static str {
+fn noun(kind: ConicType, lang: Language) -> &'static str {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     match kind {
         ConicType::Circle => t("Sirkel", "Sirkel", "Circle"),
@@ -18,16 +19,16 @@ fn noun(kind: ConicType, lang: Lang) -> &'static str {
 }
 
 /// Et tall som kan være regnet ut: to desimaler holder.
-fn length(v: f64, lang: Lang) -> String {
+fn length(v: f64, lang: Language) -> String {
     if (v - v.round()).abs() < 1e-9 { number(v.round(), lang) } else { short(v, lang) }
 }
 
-fn place(p: Point2, lang: Lang) -> String {
+fn place(p: Point2, lang: Language) -> String {
     let clean = |v: f64| if v.abs() < 1e-9 { 0.0 } else { v };
     point(Point2::new(clean(p.x), clean(p.y)), lang)
 }
 
-pub(super) fn describe(c: &Construction, o: &GeoObject, conic: &Conic, lang: Lang) -> String {
+pub(super) fn describe(c: &Construction, o: &GeoObject, conic: &Conic, lang: Language) -> String {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     let head = format!("{} {}", noun(conic.kind(), lang), o.name);
     let and = t("og", "og", "and");

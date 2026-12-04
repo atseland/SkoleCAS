@@ -2,6 +2,8 @@
 
 use serde::Deserialize;
 use serde_json::Value;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use skolecas_geo::ObjectId;
 
 use crate::errors::geo_error;
@@ -28,8 +30,7 @@ impl Session {
     }
 
     fn failed(&self, e: &skolecas_geo::GeoError) -> InputResult {
-        let e = geo_error(e, None);
-        InputResult::Error { code: e.code, name: e.name, message: e.message, start: 0, end: 0 }
+        InputResult::Error { error: geo_error(e, None).into(), start: 0, end: 0 }
     }
 }
 
@@ -38,12 +39,12 @@ pub(crate) fn handles(command: &str) -> bool {
     command == "vector_form"
 }
 
-pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "vector_form" => {
             let a: Form = arguments(args)?;
             encode(session.set_vector_form(a.id, a.vector))
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

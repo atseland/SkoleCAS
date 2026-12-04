@@ -49,10 +49,7 @@ import { serial } from "./queue";
 export { MODES, TESTS };
 export { DISTRIBUTIONS };
 
-export const fieldErrorText = (error: FieldError) =>
-  error.code
-    ? errorText({ code: error.code, name: error.name ?? null, message: error.message })
-    : error.message;
+export const fieldErrorText = (error: FieldError) => errorText(error);
 
 export const probabilityApi = {
   settings: () => call<Settings>("probability_settings"),

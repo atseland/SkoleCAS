@@ -13,7 +13,6 @@ skolecas-num.workspace = true
 skolecas-sheet.workspace = true
 skolecas-space.workspace = true
 serde.workspace = true
-thiserror.workspace = true
 
 [lints]
 workspace = true

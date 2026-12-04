@@ -7,6 +7,8 @@
 //! kan bruke de samme reglene eksakt. En liste kan holde tall, punkter og andre objekter i planet;
 //! sortering, oppsummering og regresjon krever tall eller punkter.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::collections::BTreeSet;
 
 use skolecas_cas as cas;
@@ -125,7 +127,7 @@ pub(crate) enum Datum {
 /// Hvor leddene kommer fra: konstruksjonen, eller uttrykk der alt er satt inn.
 pub(crate) trait Source {
     /// Uttrykket listen med dette navnet har.
-    fn list(&self, name: &str) -> Result<Expr, String>;
+    fn list(&self, name: &str) -> Result<Expr, Message>;
     fn datum(&self, item: &Expr) -> Datum;
 }
 
@@ -137,8 +139,8 @@ fn constant(e: &Expr) -> Option<f64> {
 }
 
 impl Source for Literal {
-    fn list(&self, name: &str) -> Result<Expr, String> {
-        Err(format!("«{name}» er ikke en liste."))
+    fn list(&self, name: &str) -> Result<Expr, Message> {
+        Err(msg!("list.notAList", name = name))
     }
 
     fn datum(&self, item: &Expr) -> Datum {
@@ -158,11 +160,11 @@ impl Source for Literal {
 pub(crate) struct Objects<'a>(pub &'a State);
 
 impl Source for Objects<'_> {
-    fn list(&self, name: &str) -> Result<Expr, String> {
-        let object = self.0.by_name(name).map_err(|e| e.to_string())?;
+    fn list(&self, name: &str) -> Result<Expr, Message> {
+        let object = self.0.by_name(name).map_err(|e| e.message())?;
         match (object.kind, object.effective_expr()) {
             (ObjectKind::List, Some(e)) if object.value.is_defined() => Ok(e.clone()),
-            _ => Err(format!("«{name}» er ikke en definert liste.")),
+            _ => Err(msg!("list.notDefined", name = name)),
         }
     }
 
@@ -200,34 +202,34 @@ pub(crate) fn item_value(state: &State, item: &Expr) -> GeoValue {
     value.unwrap_or(GeoValue::Undefined).finite()
 }
 
-fn whole(source: &dyn Source, e: &Expr, what: &str) -> Result<i64, String> {
+fn whole(source: &dyn Source, e: &Expr, what: Message) -> Result<i64, Message> {
     match source.datum(e) {
         Datum::Number(v) if (v - v.round()).abs() < 1e-9 && v.abs() < 1e9 => Ok(v.round() as i64),
-        _ => Err(format!("{what} må være et helt tall.")),
+        _ => Err(msg!("list.wholeNumber", what = what)),
     }
 }
 
-fn number(source: &dyn Source, e: &Expr) -> Result<f64, String> {
+fn number(source: &dyn Source, e: &Expr) -> Result<f64, Message> {
     match source.datum(e) {
         Datum::Number(v) if v.is_finite() => Ok(v),
-        _ => Err("Listen må bare inneholde tall.".to_owned()),
+        _ => Err(msg!("list.numbersOnly")),
     }
 }
 
-pub(crate) fn numbers(source: &dyn Source, items: &[Expr]) -> Result<Vec<f64>, String> {
+pub(crate) fn numbers(source: &dyn Source, items: &[Expr]) -> Result<Vec<f64>, Message> {
     items.iter().map(|e| number(source, e)).collect()
 }
 
-fn too_long() -> String {
-    "Listen blir for lang.".to_owned()
+fn too_long() -> Message {
+    msg!("list.tooLong")
 }
 
 /// Leddene i et listeuttrykk.
-pub(crate) fn items(source: &dyn Source, expr: &Expr) -> Result<Vec<Expr>, String> {
+pub(crate) fn items(source: &dyn Source, expr: &Expr) -> Result<Vec<Expr>, Message> {
     items_at(source, expr, 0)
 }
 
-fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, String> {
+fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, Message> {
     if depth >= MAX_DEPTH {
         return Err(too_long());
     }
@@ -239,7 +241,7 @@ fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, S
         Expr::Call { name, args } => {
             let op = taking(name, args.len())
                 .filter(|op| !op.summarizes())
-                .ok_or_else(|| format!("«{name}» gir ikke en liste."))?;
+                .ok_or_else(|| msg!("list.givesNoList", name = name))?;
             match op {
                 Op::Element => of(&element(source, args, depth)?)?,
                 Op::Sort => sorted(source, of(&args[0])?)?,
@@ -264,14 +266,14 @@ fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, S
                 Op::Points => {
                     let (xs, ys) = (of(&args[0])?, of(&args[1])?);
                     if xs.len() != ys.len() {
-                        return Err("De to listene må være like lange.".to_owned());
+                        return Err(msg!("list.equalLength"));
                     }
                     xs.into_iter().zip(ys).map(|(x, y)| Expr::Tuple(vec![x, y])).collect()
                 }
-                _ => return Err(format!("«{name}» gir ikke en liste.")),
+                _ => return Err(msg!("list.givesNoList", name = name)),
             }
         }
-        _ => return Err("Her må det stå en liste.".to_owned()),
+        _ => return Err(msg!("list.required")),
     };
     if out.len() > MAX_ITEMS {
         return Err(too_long());
@@ -279,15 +281,15 @@ fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, S
     Ok(out)
 }
 
-fn sequence(source: &dyn Source, args: &[Expr]) -> Result<Vec<Expr>, String> {
+fn sequence(source: &dyn Source, args: &[Expr]) -> Result<Vec<Expr>, Message> {
     let Expr::Symbol(var) = &args[1] else {
-        return Err("Det andre argumentet til «Følge» må være en variabel.".to_owned());
+        return Err(msg!("list.sequenceVariable"));
     };
     let limit = |e: &Expr| number(source, e);
     let (from, to) = (limit(&args[2])?, limit(&args[3])?);
     let step = args.get(4).map(limit).transpose()?.unwrap_or(1.0);
     if step == 0.0 {
-        return Err("Steget kan ikke være null.".to_owned());
+        return Err(msg!("list.zeroStep"));
     }
     let count = (((to - from) / step + 1e-9).floor() + 1.0).max(0.0);
     if count > MAX_ITEMS as f64 {
@@ -303,19 +305,20 @@ fn sequence(source: &dyn Source, args: &[Expr]) -> Result<Vec<Expr>, String> {
         .collect()
 }
 
-fn element(source: &dyn Source, args: &[Expr], depth: u32) -> Result<Expr, String> {
+fn element(source: &dyn Source, args: &[Expr], depth: u32) -> Result<Expr, Message> {
     let list = items_at(source, &args[0], depth + 1)?;
-    let n = whole(source, &args[1], "Nummeret i listen")?;
-    usize::try_from(n - 1).ok().and_then(|i| list.get(i).cloned()).ok_or_else(|| {
-        format!("Listen har {} ledd, så det finnes ikke noe nummer {n}.", list.len())
-    })
+    let n = whole(source, &args[1], msg!("list.what.index"))?;
+    usize::try_from(n - 1)
+        .ok()
+        .and_then(|i| list.get(i).cloned())
+        .ok_or_else(|| msg!("list.noElement", length = list.len(), number = n))
 }
 
-fn sorted(source: &dyn Source, list: Vec<Expr>) -> Result<Vec<Expr>, String> {
+fn sorted(source: &dyn Source, list: Vec<Expr>) -> Result<Vec<Expr>, Message> {
     let data: Vec<Datum> = list.iter().map(|e| source.datum(e)).collect();
     let numbers = data.iter().all(|d| matches!(d, Datum::Number(_)));
     if !numbers && !data.iter().all(|d| matches!(d, Datum::Point(..))) {
-        return Err("Bare en liste med tall eller en med punkter kan sorteres.".to_owned());
+        return Err(msg!("list.sortable"));
     }
     let key = |d: &Datum| match *d {
         Datum::Number(v) => (v, 0.0),
@@ -354,11 +357,11 @@ fn filter_variable(
     condition: &Expr,
     given: Option<&Expr>,
     defined: &dyn Fn(&str) -> bool,
-) -> Result<String, String> {
+) -> Result<String, Message> {
     match given {
         Some(Expr::Symbol(s)) => return Ok(s.clone()),
         Some(_) => {
-            return Err("Det tredje argumentet til «Filtrer» må være en variabel.".to_owned());
+            return Err(msg!("list.filterVariable"));
         }
         None => {}
     }
@@ -369,12 +372,12 @@ fn filter_variable(
     let open: Vec<&String> = free.iter().filter(|s| !defined(s)).collect();
     match open.as_slice() {
         [one] => Ok((*one).clone()),
-        _ => Err("Skriv vilkåret med x, eller oppgi variabelen: Filtrer(l, k > 2, k).".to_owned()),
+        _ => Err(msg!("list.filterForm")),
     }
 }
 
 /// Vilkåret med leddet satt inn. For punkter gir `x`, `y`, `x(P)` og `y(P)` koordinatene.
-fn applied(condition: &Expr, var: &str, item: &Expr, datum: Datum) -> Result<Expr, String> {
+fn applied(condition: &Expr, var: &str, item: &Expr, datum: Datum) -> Result<Expr, Message> {
     let point = match datum {
         Datum::Point(x, y) => Some((symbolic::number(x)?, symbolic::number(y)?)),
         _ => None,
@@ -416,7 +419,7 @@ fn filter(
     list: Vec<Expr>,
     condition: &Expr,
     given: Option<&Expr>,
-) -> Result<Vec<Expr>, String> {
+) -> Result<Vec<Expr>, Message> {
     let var = filter_variable(condition, given, &|name| {
         !matches!(source.datum(&Expr::symbol(name)), Datum::Other)
     })?;
@@ -431,15 +434,15 @@ fn filter(
 }
 
 /// `Del(l, n)` er de `n` første leddene, `Del(l, a, b)` leddene fra nummer `a` til og med `b`.
-fn take(source: &dyn Source, list: Vec<Expr>, args: &[Expr]) -> Result<Vec<Expr>, String> {
-    let bound = |e: &Expr| whole(source, e, "Nummeret i listen");
+fn take(source: &dyn Source, list: Vec<Expr>, args: &[Expr]) -> Result<Vec<Expr>, Message> {
+    let bound = |e: &Expr| whole(source, e, msg!("list.what.index"));
     let (from, to) = match args {
         [n] => (1, bound(n)?),
         [a, b] => (bound(a)?, bound(b)?),
-        _ => return Err("Skriv Del(liste, antall) eller Del(liste, fra, til).".to_owned()),
+        _ => return Err(msg!("list.takeForm")),
     };
     if from < 1 || to < 0 {
-        return Err("Leddene nummereres fra 1.".to_owned());
+        return Err(msg!("list.countFromOne"));
     }
     let skip = (from - 1) as usize;
     let count = (to - from + 1).max(0) as usize;
@@ -447,7 +450,7 @@ fn take(source: &dyn Source, list: Vec<Expr>, args: &[Expr]) -> Result<Vec<Expr>
 }
 
 /// Oppsummeringen av en liste som flyttall; `NaN` når den ikke har noen verdi.
-fn summary(source: &dyn Source, op: Op, list: &[Expr]) -> Result<f64, String> {
+fn summary(source: &dyn Source, op: Op, list: &[Expr]) -> Result<f64, Message> {
     if op == Op::Count {
         return Ok(list.len() as f64);
     }
@@ -469,7 +472,7 @@ fn summary(source: &dyn Source, op: Op, list: &[Expr]) -> Result<f64, String> {
 }
 
 /// Oppsummeringen som eksakt uttrykk over leddene.
-fn exact_summary(source: &dyn Source, op: Op, list: &[Expr]) -> Result<Expr, String> {
+fn exact_summary(source: &dyn Source, op: Op, list: &[Expr]) -> Result<Expr, Message> {
     if op == Op::Count {
         return Ok(Expr::int(list.len() as i64));
     }
@@ -481,7 +484,7 @@ fn exact_summary(source: &dyn Source, op: Op, list: &[Expr]) -> Result<Expr, Str
         _ => 1,
     };
     if n < needed {
-        return Err("Listen har for få tall til dette.".to_owned());
+        return Err(msg!("list.tooFew"));
     }
     let add = |v: Vec<Expr>| symbolic::balanced(BinaryOp::Add, v).unwrap_or_else(|| Expr::int(0));
     let over = |e: Expr, d: usize| Expr::binary(BinaryOp::Div, e, Expr::int(d as i64));
@@ -492,8 +495,8 @@ fn exact_summary(source: &dyn Source, op: Op, list: &[Expr]) -> Result<Expr, Str
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v.into_iter().map(|(_, e)| e.clone()).collect::<Vec<_>>()
     };
-    let variance = |divisor: usize| -> Result<Expr, String> {
-        let middle = cas::simplify(&mean()).map_err(|e| e.to_string())?;
+    let variance = |divisor: usize| -> Result<Expr, Message> {
+        let middle = cas::simplify(&mean()).map_err(|e| e.message())?;
         let squares = list
             .iter()
             .map(|x| {
@@ -522,16 +525,16 @@ fn exact_summary(source: &dyn Source, op: Op, list: &[Expr]) -> Result<Expr, Str
         Op::VarianceP => variance(n)?,
         Op::Deviation => root(variance(n - 1)?),
         Op::DeviationP => root(variance(n)?),
-        _ => return Err("Dette er ikke en oppsummering.".to_owned()),
+        _ => return Err(msg!("list.notSummary")),
     })
 }
 
 /// Listekommandoen utført av den symbolske motoren, der alle navn i argumentene er satt inn.
-pub(crate) fn apply(op: Op, name: &str, args: &[Expr]) -> Result<Expr, String> {
+pub(crate) fn apply(op: Op, name: &str, args: &[Expr]) -> Result<Expr, Message> {
     if op.summarizes() {
         let list = items(&Literal, &args[0])?;
         let exact = exact_summary(&Literal, op, &list)?;
-        return cas::simplify(&exact).map_err(|e| e.to_string());
+        return cas::simplify(&exact).map_err(|e| e.message());
     }
     if op == Op::Element {
         return element(&Literal, args, 0);
@@ -553,8 +556,8 @@ pub(crate) fn bound_in_filter(args: &[Expr], lookup: &dyn Lookup) -> BTreeSet<St
 
 // ---- Typesjekk og utregning i konstruksjonen --------------------------------------------------
 
-fn invalid(message: &str) -> GeoError {
-    GeoError::InvalidExpression(message.to_owned())
+fn invalid(message: Message) -> GeoError {
+    GeoError::InvalidExpression(message)
 }
 
 /// Sjekk leddene i en liste skrevet rett ut.
@@ -608,7 +611,7 @@ pub(crate) fn check_list(
         }
         Expr::Call { name, args } if is_sequence(name, args) => {
             let Expr::Symbol(var) = &args[1] else {
-                return Err(invalid("det andre argumentet til «Følge» må være en variabel"));
+                return Err(invalid(msg!("geo.sequenceVariable")));
             };
             check_item(state, &args[0], std::slice::from_ref(var), parents)?;
             for a in &args[2..] {
@@ -618,7 +621,7 @@ pub(crate) fn check_list(
         }
         other => match claimed(state, other) {
             Some((op, args)) if !op.summarizes() => check_call(state, op, args, parents),
-            _ => Err(invalid("her må det stå en liste")),
+            _ => Err(invalid(msg!("geo.listRequired"))),
         },
     }
 }
@@ -638,10 +641,10 @@ fn check_call(
         Op::Filter => {
             check_list(state, &args[0], parents)?;
             let var = filter_variable(&args[1], args.get(2), &|n| state.by_name(n).is_ok())
-                .map_err(GeoError::InvalidExpression)?;
+                .map_err(GeoError::Symbolic)?;
             // Vilkåret prøves med et tall der leddet skal stå.
             let probe = applied(&args[1], &var, &Expr::int(1), Datum::Point(1.0, 1.0))
-                .map_err(GeoError::InvalidExpression)?;
+                .map_err(GeoError::Symbolic)?;
             let probe = symbolic::rewrite(&probe, &|e| {
                 matches!(e, Expr::Symbol(s) if *s == var).then(|| Expr::int(1))
             });
@@ -786,7 +789,7 @@ pub(crate) fn check_number_call(
     } else {
         let call = Expr::call(name, args.to_vec());
         if op != Op::Element || !static_kind(state, &call).is_some_and(ObjectKind::is_numeric) {
-            return Err(GeoError::InvalidExpression(format!("«{name}» gir ikke et tall her")));
+            return Err(GeoError::InvalidExpression(msg!("geo.notNumberHere", name = name)));
         }
         check_call(state, op, args, parents)?;
     }

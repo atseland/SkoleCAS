@@ -1,6 +1,6 @@
 use super::*;
 use crate::CalcResult;
-use crate::{Cas, CasStatus, Definitions, DrawItem, ObjectKind};
+use crate::{CasStatus, DrawItem, ObjectKind};
 
 fn ok(session: &mut Session, input: &str) -> ObjectDto {
     match session.eval_input(input) {
@@ -133,7 +133,9 @@ fn defined_names_are_read_as_whole_words() {
     let mut fresh = Session::new();
     // Udefinert leses `xy` som `x*y`, og `y` er en koordinat uten verdi her.
     let split = fresh.eval_input("b = 2xy");
-    assert!(matches!(split, InputResult::Error { ref name, .. } if name.as_deref() == Some("y")));
+    assert!(
+        matches!(split, InputResult::Error { ref error, .. } if error.text_param("name") == Some("y"))
+    );
 }
 
 #[test]
@@ -192,7 +194,7 @@ fn circular_definitions_are_rejected() {
     assert!(matches!(s.eval_input("a = a + 1"), InputResult::Error { .. }));
     ok(&mut s, "a = b");
     let result = s.eval_input("b = a");
-    assert!(matches!(result, InputResult::Error { ref code, .. } if code == "circular"));
+    assert!(matches!(result, InputResult::Error { ref error, .. } if error.code == "circular"));
     assert_eq!(value(&s, "a"), "1");
 }
 
@@ -210,7 +212,9 @@ fn deep_chains_do_not_hang() {
 fn references_must_exist_and_deletion_cascades() {
     let mut s = Session::new();
     let result = s.eval_input("g(x) = h(x) + 1");
-    assert!(matches!(result, InputResult::Error { ref code, .. } if code == "unknownFunction"));
+    assert!(
+        matches!(result, InputResult::Error { ref error, .. } if error.code == "unknownFunction")
+    );
     assert!(s.objects().is_empty());
     ok(&mut s, "h(x) = k x");
     ok(&mut s, "g(x) = h(x) + 1");
@@ -243,7 +247,7 @@ fn editing_keeps_identity() {
     }
     assert_eq!(named(&s, "m").slider.unwrap().value, 1.0);
     let taken = s.update_object(f.id, patch("g(x) = 1"));
-    assert!(matches!(taken, InputResult::Error { ref code, .. } if code == "nameTaken"));
+    assert!(matches!(taken, InputResult::Error { ref error, .. } if error.code == "nameTaken"));
     assert_eq!(named(&s, "f").text, "f(x) = m*x^3");
 }
 
@@ -424,7 +428,7 @@ fn typed_input_never_takes_over_constructed_objects() {
     // Linjen heter `f`, og etiketten er skjult.
     assert_eq!(named(&s, "f").kind, ObjectKind::Line);
     let result = s.eval_input("f(x) = x^2");
-    assert!(matches!(result, InputResult::Error { ref code, .. } if code == "nameTaken"));
+    assert!(matches!(result, InputResult::Error { ref error, .. } if error.code == "nameTaken"));
     assert_eq!(named(&s, "f").text, "f = Linje(A, B)");
     assert_eq!(ok(&mut s, "x^2").name.as_deref(), Some("g"));
 }
@@ -471,9 +475,9 @@ fn cas_rows_reference_each_other() {
     let second = row(s.cas_eval(2, "2$1", CasMode::Numeric));
     assert_eq!(second.output.unwrap().text, "8");
     assert!(second.input_latex.contains(r"\$ 1"), "{}", second.input_latex);
-    // Uten CAS-motor gjentas uttrykket.
+    // Svaret fra en tidligere rad settes inn før likningen løses.
     let third = row(s.cas_eval(3, "x^2 = $2", CasMode::Solve));
-    assert_eq!((third.status, third.output.unwrap().text.as_str()), (CasStatus::Echo, "x^2 = 8"));
+    assert_eq!(third.status, CasStatus::Ok);
     // Radene regnes på nytt når dokumentet endres.
     let a = named(&s, "a");
     s.set_slider(a.id, 4.0, None);
@@ -493,29 +497,6 @@ fn calculator_changes_nothing() {
     let CalcResult::Ok { answer } = s.calculate("sqrt(16) + 1", &[]) else { panic!() };
     assert_eq!(answer.decimal.text, "5");
     assert!(!s.document_state().dirty);
-}
-
-struct Doubler;
-
-impl Cas for Doubler {
-    fn simplify(&self, _expr: &Expr) -> Option<Expr> {
-        None
-    }
-
-    fn eval_command(
-        &self,
-        mode: CasMode,
-        expr: &Expr,
-        _definitions: &Definitions,
-    ) -> Option<Result<Expr, String>> {
-        (mode == CasMode::Expand).then(|| Ok(Expr::Tuple(vec![expr.clone(), expr.clone()])))
-    }
-}
-
-#[test]
-fn the_symbolic_engine_can_be_replaced() {
-    let mut s = Session::with_engines(Engines { cas: Box::new(Doubler) });
-    assert_eq!(row(s.cas_eval(1, "1", CasMode::Expand)).output.unwrap().text, "(1, 1)");
 }
 
 // --- cas ---

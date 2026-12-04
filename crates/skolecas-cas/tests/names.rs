@@ -26,7 +26,9 @@ fn the_command_table_tells_the_arity_the_engine_enforces() {
         for count in (0..min).chain(above.into_iter().flatten()) {
             let args = vec![Expr::symbol("x"); count];
             match skolecas_cas::eval_command(row.name(), &args, Mode::Exact) {
-                Err(CasError::Arguments { usage, .. }) => assert_eq!(usage, row.usage()),
+                Err(CasError::Arguments { parameters, .. }) => {
+                    assert_eq!(parameters, row.parameters())
+                }
                 other => wrong.push(format!("{} med {count}: {other:?}", row.name())),
             }
         }

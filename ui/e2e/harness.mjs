@@ -173,7 +173,10 @@ export async function start({ args = [] } = {}) {
       body: JSON.stringify({ command, args }),
     });
     const reply = await response.json();
-    if (reply.error !== undefined) throw new Error(reply.error);
+    // Motorens feil er en kode med parametre; meldingen er teksten på bokmål.
+    if (reply.error !== undefined) {
+      throw Object.assign(new Error(reply.error.message), { error: reply.error });
+    }
     return reply.ok;
   }
 

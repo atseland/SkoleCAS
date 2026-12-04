@@ -49,6 +49,7 @@ mod taylor;
 mod upoly;
 mod verify;
 
+use skolecas_expr::msg;
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
 
 pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
@@ -102,9 +103,7 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
                         match inner.as_slice() {
                             [k] if k.free_symbols().is_empty() => {
                                 if !eval_f64(k, &EmptyEnv).is_ok_and(|v| v.fract() == 0.0) {
-                                    return error::invalid(
-                                        "Parameteren i en periodisk løsning må være et helt tall.",
-                                    );
+                                    return error::invalid(msg!("cas.periodInteger"));
                                 }
                             }
                             _ => out.push(Expr::call(name.clone(), inner)),
@@ -135,7 +134,7 @@ fn body(expr: &Expr) -> Result<&Expr> {
         Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(s) if s == "y") => Ok(rhs),
         Expr::Equation { lhs, rhs } if function_head(lhs).is_some() => Ok(rhs),
         Expr::Equation { .. } | Expr::Relation { .. } | Expr::List(_) => {
-            error::invalid("Forventet en funksjon eller et uttrykk.")
+            error::invalid(msg!("cas.expectedFunction"))
         }
         other => Ok(other),
     }
@@ -212,7 +211,7 @@ fn unknown(expr: &Expr, vars: &[String]) -> Result<String> {
     match vars {
         [] => solve::default_variable(&expr.free_symbols()),
         [v] => Ok(v.clone()),
-        _ => error::unsupported("Ulikheter kan bare løses for én variabel."),
+        _ => error::unsupported(msg!("cas.oneVariableInequality")),
     }
 }
 
@@ -243,9 +242,7 @@ pub fn solve_assuming(
             e => !is_inequality(e),
         };
         if !assumptions.is_empty() && !one_equation {
-            return error::unsupported(
-                "Antakelser kan bare brukes på én likning. Skriv ulikhetene inn i lista i stedet.",
-            );
+            return error::unsupported(msg!("cas.assumptionOneEquation"));
         }
         match &expr {
             Expr::List(items) if items.len() == 1 => {

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::builtins::{self, Keyword};
 use crate::commands;
-use crate::{Constant, Number, ParseError, Span};
+use crate::{Constant, Number, ParseError, Span, msg};
 
 /// Navn som allerede er definert, og som derfor leses som hele ord.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -305,12 +305,7 @@ pub(crate) fn scan_word(src: &str, start: usize) -> Result<Word, ParseError> {
 
 fn scan_subscript(src: &str, underscore: usize) -> Result<(String, usize), ParseError> {
     let start = underscore + 1;
-    let error = || {
-        ParseError::new(
-            "Indeksen etter «_» mangler eller er ugyldig.",
-            Span::new(underscore, start),
-        )
-    };
+    let error = || ParseError::new(msg!("parse.index"), Span::new(underscore, start));
     match char_at(src, start) {
         Some('{') => {
             let inner = start + 1;
@@ -561,21 +556,15 @@ impl Lexer<'_> {
         }
         let end = take_while(self.src, int_end + 1, digit);
         if end == int_end + 1 {
-            return Err(ParseError::new(
-                "Det må stå siffer etter desimalpunktet.",
-                Span::new(start, end),
-            ));
+            return Err(ParseError::new(msg!("parse.digitsAfterPoint"), Span::new(start, end)));
         }
         if char_at(self.src, end) == Some('.') {
-            return Err(ParseError::new(
-                "Tallet har mer enn ett desimalpunkt.",
-                Span::new(start, end + 1),
-            ));
+            return Err(ParseError::new(msg!("parse.twoPoints"), Span::new(start, end + 1)));
         }
         let text = &self.src[start..end];
         let value: f64 = text.parse().unwrap_or(f64::INFINITY);
         if !value.is_finite() {
-            return Err(ParseError::new("Desimaltallet er for stort.", Span::new(start, end)));
+            return Err(ParseError::new(msg!("parse.numberTooBig"), Span::new(start, end)));
         }
         self.push(Tok::Num(Number::Decimal { value, text: text.to_owned() }), start, end);
         Ok(end)
@@ -598,10 +587,7 @@ impl Lexer<'_> {
                 c => text.push(c),
             }
         }
-        Err(ParseError::new(
-            "Teksten mangler et avsluttende «\"».",
-            Span::new(start, self.src.len()),
-        ))
+        Err(ParseError::new(msg!("parse.unterminatedText"), Span::new(start, self.src.len())))
     }
 
     fn superscripts(&mut self, start: usize) -> Result<usize, ParseError> {
@@ -614,10 +600,7 @@ impl Lexer<'_> {
         let valid =
             digits == "n" || (!digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()));
         if !valid {
-            return Err(ParseError::new(
-                "Ugyldig eksponent i hevet skrift.",
-                Span::new(start, end),
-            ));
+            return Err(ParseError::new(msg!("parse.superscript"), Span::new(start, end)));
         }
         self.push(Tok::Super { digits: digits.to_owned(), negative }, start, end);
         Ok(end)
@@ -847,7 +830,7 @@ impl Lexer<'_> {
                 '¬' => Tok::Not,
                 other => {
                     return Err(ParseError::new(
-                        format!("Ukjent tegn: «{other}»."),
+                        msg!("parse.unknownCharacter", char = other),
                         Span::new(pos, end),
                     ));
                 }

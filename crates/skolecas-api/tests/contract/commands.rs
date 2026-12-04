@@ -5,11 +5,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
-use skolecas_api::Host;
 use skolecas_api::contract::{
     READ_COMMANDS, SHELL_COMMANDS, SUPERSEDABLE_COMMANDS, WRITE_COMMANDS,
 };
 use skolecas_api::rpc::{FILE_COMMANDS, FileChooser, call, call_file};
+use skolecas_api::{ErrorDto, Host};
 
 struct Cancel;
 
@@ -22,9 +22,8 @@ impl FileChooser for Cancel {
     }
 }
 
-fn unknown(reply: &Result<Value, String>) -> bool {
-    matches!(reply, Err(message) if message.starts_with("ukjent kommando")
-        || message.starts_with("ukjent filkommando"))
+fn unknown(reply: &Result<Value, ErrorDto>) -> bool {
+    matches!(reply, Err(e) if e.code == "rpc.unknownCommand" || e.code == "rpc.unknownFileCommand")
 }
 
 fn host() -> Host {
@@ -57,7 +56,8 @@ fn the_engine_knows_every_command() {
 /// Kommandoer motoren har bare for testene.
 const TEST_COMMANDS: &[&str] = &["autosave", "sheet_cell", "test_panic"];
 
-/// Navnene i `match`-grenene til rutingfunksjonene (`rpc`, `call` og `call_file`) i `source`.
+/// Navnene i `match`-grenene til rutingfunksjonene (`rpc`, `call`, `dispatch` og filvariantene)
+/// i `source`.
 fn routed(source: &str) -> Vec<String> {
     let mut found = Vec::new();
     // Slutten på rutingfunksjonen vi står i: en klamme med samme innrykk som `fn`.
@@ -74,7 +74,15 @@ fn routed(source: &str) -> Vec<String> {
                     found.extend(before.split('"').skip(1).step_by(2).map(str::to_owned));
                 }
             }
-            None if ["fn rpc(", "fn call(", "fn call_file("].iter().any(|f| text.contains(f))
+            None if [
+                "fn rpc(",
+                "fn call(",
+                "fn dispatch(",
+                "fn call_file(",
+                "fn dispatch_file(",
+            ]
+            .iter()
+            .any(|f| text.contains(f))
                 && !text.starts_with("//") =>
             {
                 end = Some(format!("{}}}", &line[..line.len() - text.len()]));

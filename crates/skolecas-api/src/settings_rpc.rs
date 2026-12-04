@@ -1,8 +1,11 @@
 //! Kommandoene for innstillinger, egenskaper, eksport og eksamensmodus.
 
+use crate::errors::Reason;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 
 use crate::export::ImageRequest;
 use crate::{AppSettings, DocSettings, ExamEventKind, Host, PropsPatch, ViewUpdate};
@@ -29,12 +32,12 @@ pub(crate) fn handles(command: &str) -> bool {
     COMMANDS.contains(&command)
 }
 
-fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
+    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
 }
 
-fn reply(value: impl Serialize) -> Result<Value, String> {
-    serde_json::to_value(value).map_err(|e| e.to_string())
+fn reply(value: impl Serialize) -> Result<Value, Message> {
+    serde_json::to_value(value).map_err(Reason::reason)
 }
 
 #[derive(Deserialize)]
@@ -84,7 +87,7 @@ struct Event {
     kind: ExamEventKind,
 }
 
-pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "app_settings" => reply(host.app_settings()),
         "set_app_settings" => {
@@ -118,6 +121,6 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             host.exam_log_seen();
             reply(host.exam_status())
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

@@ -105,6 +105,6 @@ export const helpApi = {
     call<HelpItem[]>("help_list", { query, category, language }),
   commandAt: (text: string, caret: number) =>
     call<{ name: string } | null>("help_command_at", { text, caret }),
-  example: (id: string, index: number, field: Field) =>
-    call<PreparedExample>("help_example", { id, index, field }),
+  example: (id: string, index: number, field: Field, language: Language) =>
+    call<PreparedExample>("help_example", { id, index, field, language }),
 };

@@ -1,5 +1,7 @@
 //! Hvordan objekter er konstruert.
 
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -115,46 +117,53 @@ impl ObjectKind {
     }
 }
 
+impl ObjectKind {
+    /// «et punkt», «en linje» …, til feilmeldingene.
+    pub fn description(self) -> Message {
+        match self {
+            ObjectKind::Point => msg!("kind.point"),
+            ObjectKind::Line => msg!("kind.line"),
+            ObjectKind::Segment => msg!("kind.segment"),
+            ObjectKind::Ray => msg!("kind.ray"),
+            ObjectKind::Circle => msg!("kind.circle"),
+            ObjectKind::Polygon => msg!("kind.polygon"),
+            ObjectKind::Vector => msg!("kind.vector"),
+            ObjectKind::Number => msg!("kind.number"),
+            ObjectKind::Angle => msg!("kind.angle"),
+            ObjectKind::Function => msg!("kind.function"),
+            ObjectKind::Equation => msg!("kind.equation"),
+            ObjectKind::Inequality => msg!("kind.inequality"),
+            ObjectKind::Curve => msg!("kind.curve"),
+            ObjectKind::List => msg!("kind.list"),
+            ObjectKind::Text => msg!("kind.text"),
+            // --- 3d ---
+            ObjectKind::Point3 => msg!("kind.point3"),
+            ObjectKind::Vector3 => msg!("kind.vector3"),
+            ObjectKind::Line3 => msg!("kind.line3"),
+            ObjectKind::Segment3 => msg!("kind.segment3"),
+            ObjectKind::Plane => msg!("kind.plane"),
+            ObjectKind::Sphere => msg!("kind.sphere"),
+            ObjectKind::Circle3 => msg!("kind.circle3"),
+            ObjectKind::Polygon3 => msg!("kind.polygon3"),
+            ObjectKind::Solid => msg!("kind.solid"),
+            ObjectKind::Surface => msg!("kind.surface"),
+            ObjectKind::Curve3 => msg!("kind.curve3"),
+            // --- conic ---
+            ObjectKind::Conic => msg!("kind.conic"),
+            // --- matrix ---
+            ObjectKind::Matrix => msg!("kind.matrix"),
+            // --- locus ---
+            ObjectKind::Locus => msg!("kind.locus"),
+            // --- dynamics ---
+            ObjectKind::Arc => msg!("kind.arc"),
+            ObjectKind::Sector => msg!("kind.sector"),
+        }
+    }
+}
+
 impl fmt::Display for ObjectKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            ObjectKind::Point => "et punkt",
-            ObjectKind::Line => "en linje",
-            ObjectKind::Segment => "et linjestykke",
-            ObjectKind::Ray => "en stråle",
-            ObjectKind::Circle => "en sirkel",
-            ObjectKind::Polygon => "en mangekant",
-            ObjectKind::Vector => "en vektor",
-            ObjectKind::Number => "et tall",
-            ObjectKind::Angle => "en vinkel",
-            ObjectKind::Function => "en funksjon",
-            ObjectKind::Equation => "en likning",
-            ObjectKind::Inequality => "en ulikhet",
-            ObjectKind::Curve => "en parameterkurve",
-            ObjectKind::List => "en liste",
-            ObjectKind::Text => "en tekst",
-            // --- 3d ---
-            ObjectKind::Point3 => "et punkt i rommet",
-            ObjectKind::Vector3 => "en vektor i rommet",
-            ObjectKind::Line3 => "en linje i rommet",
-            ObjectKind::Segment3 => "et linjestykke i rommet",
-            ObjectKind::Plane => "et plan",
-            ObjectKind::Sphere => "en kule",
-            ObjectKind::Circle3 => "en sirkel i rommet",
-            ObjectKind::Polygon3 => "en mangekant i rommet",
-            ObjectKind::Solid => "en romfigur",
-            ObjectKind::Surface => "en flate",
-            ObjectKind::Curve3 => "en romkurve",
-            // --- conic ---
-            ObjectKind::Conic => "et kjeglesnitt",
-            // --- matrix ---
-            ObjectKind::Matrix => "en matrise",
-            // --- locus ---
-            ObjectKind::Locus => "et geometrisk sted",
-            // --- dynamics ---
-            ObjectKind::Arc => "en sirkelbue",
-            ObjectKind::Sector => "en sektor",
-        })
+        self.description().fmt(f)
     }
 }
 

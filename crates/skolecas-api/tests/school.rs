@@ -1,10 +1,10 @@
 //! Matriser, rekker, prosent og trigonometri slik de tre inntastingsfeltene viser dem.
 
-use skolecas_api::{CalcResult, CasMode, CasResult, Engines, InputResult, Session};
+use skolecas_api::{CalcResult, CasMode, CasResult, InputResult, Session};
 use skolecas_doc::AngleUnit;
 
 fn session(degrees: bool) -> Session {
-    let mut s = Session::with_engines(Engines::symbolic());
+    let mut s = Session::new();
     let mut settings = s.settings();
     settings.angle_unit = if degrees { AngleUnit::Degrees } else { AngleUnit::Radians };
     s.set_settings(settings);
@@ -128,7 +128,7 @@ fn answers_are_spoken_as_they_are_shown() {
             }
             other => panic!("{line}: {other:?}"),
         };
-        session(degrees).a11y_speech(&[shown.text], "nb").remove(0)
+        session(degrees).a11y_speech(&[shown.text], skolecas_api::Language::Nb).remove(0)
     };
     assert_eq!(
         spoken(true, "Løs(sin(x) = 1/2, x)"),

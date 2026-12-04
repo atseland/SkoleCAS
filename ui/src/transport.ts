@@ -3,7 +3,8 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { FILE_COMMANDS, type Command } from "./generated/contract";
-import { t } from "./i18n";
+import type { EngineError } from "./generated/dto";
+import { errorText, t } from "./i18n";
 import { serial } from "./queue";
 
 export const inApp = "__TAURI_INTERNALS__" in window;
@@ -53,12 +54,25 @@ export class EngineCrashed {
   }
 }
 
+/** Motoren avviste kallet. `String()` gir teksten på valgt språk. */
+export class EngineFailure {
+  constructor(readonly error: EngineError) {}
+  toString() {
+    return errorText(this.error);
+  }
+}
+
+const isEngineError = (error: unknown): error is EngineError =>
+  typeof error === "object" && error !== null && "code" in error && "message" in error;
+
 let crashed = () => {};
 /** `handler` kalles hver gang motoren har måttet stoppe en kommando. */
 export const onEngineCrash = (handler: () => void) => void (crashed = handler);
 
+/** Skallets egne feil er tekst; motorens er koder. */
 function engineError(error: unknown): unknown {
-  if (error !== ENGINE_PANIC) return error;
+  if (!isEngineError(error)) return error;
+  if (error.code !== ENGINE_PANIC) return new EngineFailure(error);
   crashed();
   return new EngineCrashed();
 }
@@ -73,7 +87,7 @@ async function send<T>(body: string): Promise<T> {
     body,
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const reply = (await response.json()) as { ok?: T; error?: string };
+  const reply = (await response.json()) as { ok?: T; error?: EngineError };
   if (reply.error !== undefined) throw engineError(reply.error);
   return reply.ok as T;
 }
@@ -94,7 +108,7 @@ export function call<T>(command: Command, args: object = {}): Promise<T> {
   if (FILE_COMMANDS.includes(command)) return reported(invoke<T>("file", { command, args }));
   // Motorkommandoer køes i skallet og kjøres på en egen tråd; svaret kommer på kanalen.
   return new Promise<T>((resolve, reject) => {
-    const reply = new Channel<{ ok?: T; error?: string }>();
+    const reply = new Channel<{ ok?: T; error?: EngineError }>();
     reply.onmessage = (m) => (m.error != null ? reject(engineError(m.error)) : resolve(m.ok as T));
     invoke("engine", { command, args, reply }).catch(reject);
   });

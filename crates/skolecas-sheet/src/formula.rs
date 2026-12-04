@@ -1,5 +1,6 @@
 //! Tolking av formler til uttrykk og avhengigheter.
 
+use skolecas_expr::msg;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -44,8 +45,7 @@ pub(crate) fn compile(body: &str, ctx: &Arc<ParseContext>) -> Formula {
         if let Some(hidden) =
             formula.cells.iter().find(|c| !written.iter().any(|r| r.contains(**c)))
         {
-            let message = format!("skriv «*» foran cellereferansen {hidden}");
-            formula.expr = Err(CellError::Syntax(message));
+            formula.expr = Err(CellError::Syntax(msg!("cell.multiply", cell = hidden.to_string())));
             formula.cells.clear();
             formula.ranges.clear();
             formula.external.clear();
@@ -69,9 +69,9 @@ fn expression(pieces: &[Piece], ctx: &Arc<ParseContext>) -> Result<Expr, CellErr
     }
     let text = scan::parse_text(pieces);
     if pieces.iter().any(|p| matches!(p, Piece::Text(t) if t.contains(":="))) {
-        return Err(CellError::Syntax("«:=» kan ikke brukes i en formel".into()));
+        return Err(CellError::Syntax(msg!("cell.walrus")));
     }
-    let expr = parse_with(&text, &ctx).map_err(|e| CellError::Syntax(e.to_string()))?;
+    let expr = parse_with(&text, &ctx).map_err(|e| CellError::Syntax(e.message))?;
     Ok(comparisons(expr))
 }
 

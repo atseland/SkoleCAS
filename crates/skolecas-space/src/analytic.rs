@@ -3,6 +3,7 @@
 //! Vinkler er i radianer. Vinkelen mellom linjer og plan er alltid i `[0, π/2]`.
 
 use serde::{Deserialize, Serialize};
+use skolecas_expr::msg;
 
 use crate::geom::{coincide, parallel, tolerance};
 use crate::{Circle3, Line3, Plane, Point3, Segment3, SpaceError, Sphere, Vec3};
@@ -232,7 +233,7 @@ pub fn project_on_line(p: Point3, line: &Line3) -> Point3 {
 /// Projeksjonen av en linje ned i et plan. Feiler når linjen står vinkelrett på planet.
 pub fn project_line_on_plane(line: &Line3, plane: &Plane) -> Result<Line3, SpaceError> {
     if parallel(line.dir, plane.normal) {
-        return Err(SpaceError::Degenerate("linjen står vinkelrett på planet"));
+        return Err(SpaceError::Degenerate(msg!("space.perpendicularLine")));
     }
     let dir = reflect_vector(line.dir, plane).midpoint(line.dir);
     Line3::new(project_on_plane(line.point, plane), dir)

@@ -2,6 +2,7 @@
 
 use num_traits::Signed;
 use skolecas_expr::Expr;
+use skolecas_expr::msg;
 
 use crate::calculus;
 use crate::constraint::{self, Constraint};
@@ -28,13 +29,13 @@ fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>>
         None => {
             let roots = solve::equation(&convert::to_expr(f)?, var, Domain::Real)?;
             if roots.all {
-                return invalid("Uttrykket er null for alle verdier.");
+                return invalid(msg!("cas.zeroEverywhere"));
             }
             roots.list
         }
     };
     if list.iter().any(|r| r.param.is_some()) {
-        return unsupported("Det finnes uendelig mange punkter. Oppgi et intervall.");
+        return unsupported(msg!("cas.infinitelyManyPoints"));
     }
     Ok(list)
 }

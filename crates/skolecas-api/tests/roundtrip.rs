@@ -64,8 +64,8 @@ fn variant(d: &D) -> &'static str {
 
 #[track_caller]
 fn input(s: &mut Session, text: &str) {
-    if let InputResult::Error { message, .. } = s.eval_input(text) {
-        panic!("{text}: {message}");
+    if let InputResult::Error { error, .. } = s.eval_input(text) {
+        panic!("{text}: {error}");
     }
 }
 

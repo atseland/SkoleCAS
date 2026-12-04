@@ -3,9 +3,10 @@
 use skolecas_expr::{Expr, Number, to_latex, to_text};
 use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as Kind, Point2};
 
+use crate::cas_engine::SymbolicCas;
 use crate::format::{self, Value, decimal_text, number_expr};
 use crate::{
-    Cas, ErrorDto, Extremum, ObjectDto, ObjectKind, ResultLine, ResultSign, SliderDto, ValueDto,
+    ErrorDto, Extremum, ObjectDto, ObjectKind, ResultLine, ResultSign, SliderDto, ValueDto,
     cas_engine, result,
 };
 
@@ -292,7 +293,7 @@ fn result_lines(
 }
 // --- /resultatlinjer ---
 
-pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> ObjectDto {
+pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> ObjectDto {
     // Alle objekter i konstruksjonen kan skrives; en tom definisjon vil vise at noe er galt.
     let expr = c.definition_expr(object.id).unwrap_or_else(|_| Expr::symbol(object.name.clone()));
     let mut problem = None;
@@ -310,7 +311,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &dyn Cas) -> Object
             (Some(value), decimal)
         }
         Some(Err(message)) => {
-            problem = Some(ErrorDto { code: "cas".to_owned(), name: None, message });
+            problem = Some(ErrorDto::from(message.clone()));
             (None, None)
         }
         // --- conic --- standardformen er den eksakte visningen.

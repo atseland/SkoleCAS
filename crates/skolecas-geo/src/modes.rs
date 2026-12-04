@@ -1,6 +1,7 @@
 //! Dokumentvalg som påvirker konstruksjonen (vinkelenhet, etiketter) og det objekter kan vise i
 //! grafikkfeltet: synlighetsvilkår, plasserte tekster og glidere.
 
+use skolecas_expr::msg;
 use skolecas_expr::{Expr, eval_f64};
 
 use crate::construction::{GeoObject, State, free_number, literal, literal_value};
@@ -144,7 +145,7 @@ impl Construction {
         position: Option<Point2>,
     ) -> Result<(), GeoError> {
         if position.is_some_and(|p| !p.is_finite()) {
-            return Err(GeoError::InvalidDefinition("tallene må være endelige"));
+            return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
         }
         self.edit(|state| {
             free_number(state, id)?;

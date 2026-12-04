@@ -1,5 +1,6 @@
 //! Ulikheter i én variabel, løst med fortegnsskjema.
 
+use skolecas_expr::msg;
 use std::cmp::Ordering;
 
 use skolecas_expr::{BinaryOp, Constant, Expr, RelOp};
@@ -168,7 +169,7 @@ fn collect(
             let (found, truncated) = numeric::roots_global_around(&at, special);
             // Med uendelig mange fortegnsskifter blir svaret ufullstendig.
             if truncated || found.len() >= numeric::MAX_ROOTS {
-                return unsupported("Ulikheten har for mange løsningsintervaller.");
+                return unsupported(msg!("cas.manyIntervals"));
             }
             // Finner søket ingenting, vet vi ikke om det finnes fortegnsskifter.
             let (Some(first), Some(last)) = (found.first(), found.last()) else {
@@ -188,10 +189,7 @@ fn collect(
     };
     for r in roots {
         if r.param.is_some() {
-            return unsupported(
-                "Trigonometriske ulikheter løses på et intervall, f.eks. \
-                 Løs(sin(x) > 1/2, x, 0, 2π).",
-            );
+            return unsupported(msg!("cas.trigInequality"));
         }
         let Some(value) = numeric::value(&r.value) else { continue };
         // Falske røtter (etter kvadrering o.l.) er bare vanlige delepunkter.
@@ -331,17 +329,17 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     let right = convert::from_expr(rhs)?;
     let difference = node::sub(left.clone(), right.clone());
     if difference.symbols().iter().any(|s| s != var) {
-        return unsupported("Ulikheter med flere ukjente støttes ikke.");
+        return unsupported(msg!("cas.inequalityUnknowns"));
     }
     let mut conditions = Vec::new();
     constraint::as_written(expr, var, &mut conditions);
     if difference.any(&|x| *x == Node::Const(crate::node::Cn::I))
         || solve::has_unreal_constant(expr)
     {
-        return unsupported("Ulikheter med komplekse tall gir ikke mening.");
+        return unsupported(msg!("cas.inequalityComplex"));
     }
     if numeric::has_steps(&difference) {
-        return unsupported("Ulikheter med avrunding, fortegn eller rest støttes ikke ennå.");
+        return unsupported(msg!("cas.inequalitySteps"));
     }
     let sides = Sides { left: Fun::new(&left, var)?, right: Fun::new(&right, var)? };
     let mut points = Vec::new();
@@ -453,7 +451,7 @@ fn set(expr: &Expr, var: &str) -> Result<Vec<Piece>> {
             }
             Ok(out)
         }
-        _ => unsupported("Forventet en ulikhet."),
+        _ => unsupported(msg!("cas.expectedInequality")),
     }
 }
 

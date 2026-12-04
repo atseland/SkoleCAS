@@ -1,45 +1,73 @@
-//! Feiltyper med meldinger på norsk.
+//! Feiltypene til den symbolske motoren. Tekstene står i feilkatalogen
+//! ([`skolecas_expr::Message`]).
 
-use skolecas_expr::EvalError;
+use skolecas_expr::{EvalError, Message, msg};
 
 /// Feil fra den symbolske motoren.
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum CasError {
-    #[error("Uttrykket er ikke definert (for eksempel divisjon med null).")]
     Undefined,
-    #[error("Uttrykket er for stort til å regnes ut.")]
     TooLarge,
-    #[error("{0}")]
-    InvalidInput(String),
-    #[error("{0}")]
-    Unsupported(String),
-    #[error("Ukjent kommando «{0}».")]
+    InvalidInput(Message),
+    Unsupported(Message),
     UnknownCommand(String),
-    #[error("Feil bruk av «{command}». Bruk: {usage}")]
-    Arguments { command: String, usage: String },
-    #[error("Oppgi hvilken variabel det gjelder.")]
+    /// `command` slik den ble skrevet; `name` og `parameters` er slik den skal brukes.
+    Arguments {
+        command: String,
+        name: &'static str,
+        parameters: Vec<Message>,
+    },
     AmbiguousVariable,
-    #[error("Klarte ikke å løse likningen symbolsk. Prøv NLøs.")]
     CannotSolve,
-    #[error("Fant ingen antiderivert med de metodene som er støttet.")]
     CannotIntegrate,
-    #[error("Kan ikke derivere «{0}».")]
     CannotDifferentiate(String),
-    #[error("Integralet er uegentlig eller divergerer i intervallet.")]
     DivergentIntegral,
-    #[error("Grenseverdien finnes ikke, eller kunne ikke bestemmes.")]
     NoLimit,
-    #[error("Kan ikke regne ut tallverdien: {0}.")]
-    Eval(#[from] EvalError),
+    Eval(EvalError),
+}
+
+impl CasError {
+    pub fn message(&self) -> Message {
+        match self {
+            CasError::Undefined => msg!("cas.undefined"),
+            CasError::TooLarge => msg!("cas.tooLarge"),
+            CasError::InvalidInput(m) | CasError::Unsupported(m) => m.clone(),
+            CasError::UnknownCommand(name) => msg!("cas.unknownCommand", name = name),
+            CasError::Arguments { command, name, parameters } => {
+                msg!("cas.usage", command = command, name = *name, parameters = parameters.clone())
+            }
+            CasError::AmbiguousVariable => msg!("cas.ambiguousVariable"),
+            CasError::CannotSolve => msg!("cas.cannotSolve"),
+            CasError::CannotIntegrate => msg!("cas.cannotIntegrate"),
+            CasError::CannotDifferentiate(name) => msg!("cas.cannotDifferentiate", name = name),
+            CasError::DivergentIntegral => msg!("cas.divergentIntegral"),
+            CasError::NoLimit => msg!("cas.noLimit"),
+            CasError::Eval(e) => msg!("cas.eval", reason = e.message()),
+        }
+    }
+}
+
+impl std::fmt::Display for CasError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.message().fmt(f)
+    }
+}
+
+impl std::error::Error for CasError {}
+
+impl From<EvalError> for CasError {
+    fn from(e: EvalError) -> Self {
+        CasError::Eval(e)
+    }
 }
 
 /// Resultattype for den symbolske motoren.
 pub type Result<T> = std::result::Result<T, CasError>;
 
-pub(crate) fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(CasError::InvalidInput(message.into()))
+pub(crate) fn invalid<T>(message: Message) -> Result<T> {
+    Err(CasError::InvalidInput(message))
 }
 
-pub(crate) fn unsupported<T>(message: impl Into<String>) -> Result<T> {
-    Err(CasError::Unsupported(message.into()))
+pub(crate) fn unsupported<T>(message: Message) -> Result<T> {
+    Err(CasError::Unsupported(message))
 }

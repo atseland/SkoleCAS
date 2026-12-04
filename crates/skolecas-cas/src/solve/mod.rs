@@ -26,6 +26,7 @@ use crate::precise;
 use crate::sign;
 use crate::simplify::{self, sign, simplify};
 use crate::verify;
+use skolecas_expr::msg;
 
 mod candidates;
 mod forms;

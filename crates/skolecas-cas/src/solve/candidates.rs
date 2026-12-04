@@ -180,10 +180,7 @@ pub(super) fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<R
     let at = |x: f64| fun.at(x);
     let (found, endless) = global_roots(&at, conditions, var);
     if endless {
-        return unsupported(
-            "Likningen har svært mange (kanskje uendelig mange) løsninger. \
-             Bruk NLøs med et intervall.",
-        );
+        return unsupported(msg!("cas.veryManySolutions"));
     }
     let (Some(first), Some(last)) = (found.first(), found.last()) else {
         return Err(CasError::CannotSolve);
@@ -349,7 +346,7 @@ pub(crate) fn is_unreal(value: &Node) -> bool {
 }
 
 pub(super) fn complex_input<T>() -> Result<T> {
-    unsupported("Uttrykket inneholder tall som ikke er reelle. Bruk KLøs.")
+    unsupported(msg!("cas.nonReal"))
 }
 
 /// En potens med bokstaver i eksponenten forutsetter positivt grunntall, også når den ukjente
@@ -385,7 +382,7 @@ impl Prepared {
             return complex_input();
         }
         if domain == Domain::Complex && !rational_in(&f, var) {
-            return unsupported("KLøs støtter bare polynomlikninger og rasjonale likninger.");
+            return unsupported(msg!("cas.complexPolynomials"));
         }
         let mut conditions = Vec::new();
         constraint::as_written(expr, var, &mut conditions);

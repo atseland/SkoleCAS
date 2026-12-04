@@ -5,6 +5,9 @@
 //! varer lenger enn én endring: åpne grupper (en transaksjon eller en bevegelse), påbegynte verktøy
 //! og eksporter. Lar dokumentet seg likevel ikke skrive ut etterpå, røres ikke sikkerhetskopien.
 
+use crate::ErrorDto;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Mutex, MutexGuard};
 
@@ -14,6 +17,11 @@ use crate::Host;
 
 /// Svaret på en kommando som fikk panic. Grensesnittet kjenner koden og oversetter den.
 pub const ENGINE_PANIC: &str = "enginePanic";
+
+/// Meldingen om [`ENGINE_PANIC`].
+pub fn engine_panic() -> Message {
+    msg!("enginePanic")
+}
 
 /// Lås verten. Fikk noen panic mens de holdt låsen, ryddes økten før den gis videre.
 pub fn lock(host: &Mutex<Host>) -> MutexGuard<'_, Host> {
@@ -31,31 +39,31 @@ pub fn try_lock(host: &Mutex<Host>) -> Option<MutexGuard<'_, Host>> {
 }
 
 /// Kjør `f` på verten. En panic blir til [`ENGINE_PANIC`], og økten ryddes mens låsen holdes.
-pub fn guarded<T>(
+pub fn guarded<T, E: From<Message>>(
     host: &Mutex<Host>,
-    f: impl FnOnce(&mut Host) -> Result<T, String>,
-) -> Result<T, String> {
+    f: impl FnOnce(&mut Host) -> Result<T, E>,
+) -> Result<T, E> {
     let mut found = lock(host);
     panic::catch_unwind(AssertUnwindSafe(|| f(&mut found))).unwrap_or_else(|_| {
         found.recover_after_panic();
-        Err(ENGINE_PANIC.to_owned())
+        Err(engine_panic().into())
     })
 }
 
 /// [`crate::rpc::call`] med vern mot panic.
-pub fn call_guarded(host: &Mutex<Host>, command: &str, args: Value) -> Result<Value, String> {
+pub fn call_guarded(host: &Mutex<Host>, command: &str, args: Value) -> Result<Value, ErrorDto> {
     guarded(host, |host| crate::rpc::call(host, command, args))
 }
 
 /// Som [`guarded`] for arbeid som selv tar låsen i korte perioder.
 pub(crate) fn catching<T>(
     host: &Mutex<Host>,
-    f: impl FnOnce() -> Result<T, String>,
-) -> Result<T, String> {
+    f: impl FnOnce() -> Result<T, Message>,
+) -> Result<T, Message> {
     panic::catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|_| {
         // Fikk den panic med låsen, rydder dette.
         drop(lock(host));
-        Err(ENGINE_PANIC.to_owned())
+        Err(engine_panic())
     })
 }
 
@@ -73,7 +81,7 @@ impl Host {
 
 /// Panic på bestilling, til testene. Finnes ikke i en utgivelse.
 #[cfg(debug_assertions)]
-pub(crate) fn test_panic(host: &mut Host, args: Value) -> Result<Value, String> {
+pub(crate) fn test_panic(host: &mut Host, args: Value) -> Result<Value, Message> {
     use skolecas_geo::Definition;
 
     let add = |c: &mut skolecas_geo::Construction| {
@@ -127,7 +135,7 @@ mod tests {
         for during in ["nothing", "transaction", "gesture"] {
             let before = seen(&host);
             let result = call_guarded(&host, "test_panic", json!({ "during": during }));
-            assert_eq!(result.unwrap_err(), ENGINE_PANIC, "{during}");
+            assert_eq!(result.unwrap_err().code, ENGINE_PANIC, "{during}");
             assert!(!host.is_poisoned());
             assert_eq!(seen(&host), before, "{during}");
         }
@@ -164,7 +172,7 @@ mod tests {
         let host = Mutex::new(Host::new(None));
         for command in ["save", "open", "export_markdown"] {
             let result = rpc::call_file(&host, command, json!({}), &Broken);
-            assert_eq!(result.unwrap_err(), ENGINE_PANIC, "{command}");
+            assert_eq!(result.unwrap_err().code, ENGINE_PANIC, "{command}");
         }
         // Tellerne for filkommandoer og filvelgere henger ikke igjen.
         lock(&host).start_exam(false, 0).unwrap();

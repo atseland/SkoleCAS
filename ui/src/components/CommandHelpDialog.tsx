@@ -55,7 +55,7 @@ function Contents(props: { request: HelpRequest }) {
     const field = origin?.isConnected ? fieldOf(origin) : example.fields[0];
     let prepared;
     try {
-      prepared = await helpApi.example(entry.id, example.index, field);
+      prepared = await helpApi.example(entry.id, example.index, field, language());
     } catch (reason) {
       return setProblem(String(reason));
     }

@@ -1,6 +1,10 @@
 //! Kommandoene grensesnittet kaller, med JSON inn og ut. Tauri-appen og testserveren bruker
 //! samme tolkning, så begge kjører nøyaktig samme kode.
 
+use crate::ErrorDto;
+use crate::errors::Reason;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -54,15 +58,15 @@ pub const FILE_COMMANDS: [&str; 13] = [
 ];
 
 // --- skall --- vern mot panic, se `guard.rs`.
-pub use crate::guard::{ENGINE_PANIC, call_guarded, guarded, lock, try_lock};
+pub use crate::guard::{ENGINE_PANIC, call_guarded, engine_panic, guarded, lock, try_lock};
 // --- /skall ---
 
-fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("ugyldige argumenter: {e}"))
+fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
+    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
 }
 
-fn reply(value: impl Serialize) -> Result<Value, String> {
-    serde_json::to_value(value).map_err(|e| e.to_string())
+fn reply(value: impl Serialize) -> Result<Value, Message> {
+    serde_json::to_value(value).map_err(Reason::reason)
 }
 
 #[derive(Deserialize)]
@@ -185,7 +189,11 @@ struct Accept {
 }
 
 /// Utfør en kommando uten filvelger.
-pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, ErrorDto> {
+    Ok(dispatch(host, command, args)?)
+}
+
+fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "eval_input" => {
             let a: Text = arguments(args)?;
@@ -304,7 +312,7 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String
             crate::commands_help::rpc(&mut host.session, c, args)
         }
         // --- /help ---
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }
 
@@ -329,12 +337,12 @@ pub fn prepare_close(
     host: &Mutex<Host>,
     save: bool,
     chooser: &dyn FileChooser,
-) -> Result<bool, String> {
-    guarded(host, Host::refuse_closing)?;
+) -> Result<bool, ErrorDto> {
+    guarded::<_, Message>(host, Host::refuse_closing)?;
     if save {
         Ok(call_file(host, "save", json!({}), chooser)?["done"] == true)
     } else {
-        guarded(host, |host| {
+        guarded::<_, Message>(host, |host| {
             // En eksamen kan ha startet siden.
             host.refuse_closing()?;
             host.abandon_changes()
@@ -350,13 +358,14 @@ pub fn call_file(
     command: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, String> {
+) -> Result<Value, ErrorDto> {
     // --- skall ---
-    crate::guard::catching(host, || {
+    let result = crate::guard::catching(host, || {
         // Eksamensreglene for filkommandoer håndheves her, for alle sammen.
         let _running = FileCommand::begin(host, command)?;
         dispatch_file(host, command, args, &Watched { host, chooser })
-    })
+    });
+    Ok(result?)
     // --- /skall ---
 }
 
@@ -365,7 +374,7 @@ fn dispatch_file(
     command: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, String> {
+) -> Result<Value, Message> {
     // --- settings/export/exam ---
     if let Some(result) = crate::export::call_file(host, command, args.clone(), chooser) {
         return result;
@@ -403,9 +412,9 @@ fn dispatch_file(
         "open" => {
             let a: Open = arguments(args)?;
             let path = match a.path {
-                Some(path) => lock(host)
-                    .recent_path(&path)
-                    .ok_or_else(|| "filen står ikke i listen over nylig brukte".to_owned())?,
+                Some(path) => {
+                    lock(host).recent_path(&path).ok_or_else(|| msg!("file.notRecent"))?
+                }
                 None => match chooser.open_path() {
                     Some(path) => path,
                     None => return done(false),
@@ -416,7 +425,7 @@ fn dispatch_file(
         }
         // --- sheet ---
         c if crate::sheet::handles(c) => crate::sheet::call_file(host, c, args, chooser),
-        other => Err(format!("ukjent filkommando «{other}»")),
+        other => Err(msg!("rpc.unknownFileCommand", name = other)),
     }
 }
 
@@ -455,7 +464,7 @@ mod routing_tests {
         ] {
             let mut host = crate::Host::new(None);
             if let Err(e) = super::call(&mut host, command, json!({})) {
-                assert!(!e.starts_with("ukjent kommando"), "{command}: {e}");
+                assert_ne!(e.code, "rpc.unknownCommand", "{command}: {e}");
             }
         }
     }

@@ -1,6 +1,7 @@
 //! Inntasting: fra et tolket uttrykk til objekter, med automatiske glidere, forslag på grafer og
 //! redigering av eksisterende objekter.
 
+use skolecas_expr::msg;
 use std::collections::BTreeSet;
 
 use skolecas_expr::{Expr, UnaryOp, to_text};
@@ -61,7 +62,7 @@ fn solution_name(taken: impl Fn(&str) -> bool) -> String {
 }
 
 fn no_points() -> GeoError {
-    GeoError::InvalidDefinition("fant ingen punkter")
+    GeoError::InvalidDefinition(msg!("geo.noPoints"))
 }
 
 /// Meldingen når et numerisk søk i [`DEFAULT_RANGE`] ikke fant noe.
@@ -72,30 +73,15 @@ fn none_in_range(kind: GraphKind, incomplete: bool) -> GeoError {
             "meldingene nevner intervallet"
         );
     }
-    // Meldingen, med eller uten tillegget om at søket ikke kunne se alt.
-    macro_rules! message {
-        ($text:literal) => {
-            match incomplete {
-                false => $text,
-                true => concat!(
-                    $text,
-                    ". Funksjonen svinger tettere enn søket kan se, så noen kan være oversett"
-                ),
-            }
-        };
-    }
-    GeoError::InvalidDefinition(match kind {
-        GraphKind::Roots => message!(
-            "fant ingen nullpunkter mellom x = -20 og x = 20 (numerisk søk). Søk i et annet \
-             område med Nullpunkt(f, fra, til)"
-        ),
-        GraphKind::Extrema => message!(
-            "fant ingen topp- eller bunnpunkter mellom x = -20 og x = 20 (numerisk søk). Søk i \
-             et annet område med Ekstremalpunkt(f, fra, til)"
-        ),
-        GraphKind::Intersections => {
-            message!("fant ingen skjæringspunkter mellom x = -20 og x = 20 (numerisk søk)")
-        }
+    let nothing = match kind {
+        GraphKind::Roots => msg!("geo.noRoots"),
+        GraphKind::Extrema => msg!("geo.noExtrema"),
+        GraphKind::Intersections => msg!("geo.noGraphIntersections"),
+    };
+    // Søket kunne kanskje ikke se alt.
+    GeoError::InvalidDefinition(match incomplete {
+        false => nothing,
+        true => msg!("geo.incompleteSearch", result = nothing),
     })
 }
 
@@ -105,16 +91,14 @@ fn several_solutions(expr: &Expr, count: usize) -> GeoError {
         Expr::Assign { params: None, value, .. } => value,
         other => other,
     };
-    let first = match value {
+    GeoError::InvalidExpression(match value {
         Expr::Call { name, args } => {
             let args = args.iter().cloned().chain([Expr::int(1)]).collect();
-            format!(", for eksempel {}", to_text(&Expr::call(name.clone(), args)))
+            let example = to_text(&Expr::call(name.clone(), args));
+            msg!("geo.severalSolutionsExample", count = count, example = example)
         }
-        _ => String::new(),
-    };
-    GeoError::InvalidExpression(format!(
-        "kommandoen gir {count} løsninger; oppgi hvilken løsning du mener{first}"
-    ))
+        _ => msg!("geo.severalSolutions", count = count),
+    })
 }
 // --- /kommandonavn ---
 
@@ -206,7 +190,7 @@ impl Construction {
     /// En kommando som ikke ga noe svar, avvises når den skrives inn.
     fn require_result(&self, id: ObjectId) -> Result<(), GeoError> {
         match self.get(id).and_then(|o| o.symbolic_result()) {
-            Some(Err(message)) => Err(GeoError::Symbolic(message.to_owned())),
+            Some(Err(message)) => Err(GeoError::Symbolic(message.clone())),
             _ => Ok(()),
         }
     }
@@ -430,9 +414,9 @@ impl Construction {
         };
         match found {
             Ok(definitions) => Ok(Intent::Commands(definitions)),
-            Err(e) if let Some(solution) = self.numbered_graph_solution(call, args) => solution
-                .map(|found| Intent::Commands(vec![found]))
-                .map_err(|none| none.unwrap_or(e)),
+            Err(_) if let Some(solution) = self.numbered_graph_solution(call, args) => {
+                solution.map(|found| Intent::Commands(vec![found]))
+            }
             // `Avstand(A, B)` og lignende er også funksjoner i uttrykk.
             Err(e) if expression::is_hook(call) => match expression::check(&self.state, value) {
                 Ok(_) => Ok(Intent::Value),
@@ -444,20 +428,20 @@ impl Construction {
     }
 
     /// `Nullpunkt(f, 2)` og `Skjæring(f, g, 1)`: den ene løsningen med nummeret. `None` for andre
-    /// kall; feilen er `None` når grafene ikke har noe å gi.
+    /// kall.
     fn numbered_graph_solution(
         &self,
         call: &str,
         args: &[Expr],
-    ) -> Option<Result<Definition, Option<GeoError>>> {
+    ) -> Option<Result<Definition, GeoError>> {
         let [rest @ .., number] = args else { return None };
         let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
         // --- inline --- `GrafSkjæring(x^2, x + 2, 1)`.
         if let Some(found) = command::inline_graph_command(&self.state, call, rest) {
             return Some(match found {
                 Ok(mut found) if index <= found.len() => Ok(found.swap_remove(index - 1)),
-                Ok(_) => Err(Some(no_points())),
-                Err(e) => Err(Some(e)),
+                Ok(_) => Err(no_points()),
+                Err(e) => Err(e),
             });
         }
         let (kind, ids) = command::graph_command(&self.state, call, rest)?;
@@ -465,8 +449,10 @@ impl Construction {
         let mut found = graph::definitions(&self.state, kind, &ids, from, to);
         Some(match index <= found.len() {
             true => Ok(found.swap_remove(index - 1)),
-            false if found.is_empty() => Err(self.nothing_in_range(kind, &ids)),
-            false => Err(Some(no_points())),
+            false if found.is_empty() => {
+                Err(self.nothing_in_range(kind, &ids).unwrap_or_else(no_points))
+            }
+            false => Err(no_points()),
         })
     }
 
@@ -658,9 +644,7 @@ impl Construction {
                 }
                 Intent::Split(parts) => return Err(several_solutions(&expr, parts.len())),
                 Intent::Action => {
-                    return Err(GeoError::InvalidDefinition(
-                        "kommandoen endrer objekter og kan ikke være definisjonen til et objekt",
-                    ));
+                    return Err(GeoError::InvalidDefinition(msg!("geo.actionDefinition")));
                 }
             };
             if let Some(definitions) = found {
@@ -721,7 +705,7 @@ impl Construction {
         to: f64,
     ) -> Result<Vec<ObjectId>, GeoError> {
         if !self.suggestions(id).contains(&suggestion) {
-            return Err(GeoError::InvalidDefinition("forslaget passer ikke objektet"));
+            return Err(GeoError::InvalidDefinition(msg!("geo.suggestionMismatch")));
         }
         self.transaction(|c| {
             if suggestion != Suggestion::Intersections {

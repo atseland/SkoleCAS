@@ -1,22 +1,17 @@
 //! Feil i celler og feil fra operasjoner på regnearket.
 
+use skolecas_expr::{Message, msg};
+
 /// Feilen en celle viser i stedet for en verdi.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CellError {
-    #[error("referansen peker på en celle som ikke finnes")]
     Ref,
-    #[error("deling på null")]
     DivZero,
-    #[error("{0}")]
-    Name(String),
-    #[error("formelen viser til seg selv (sirkelreferanse)")]
+    Name(Message),
     Cycle,
-    #[error("{0}")]
-    Value(String),
-    #[error("resultatet er ikke definert som et reelt tall")]
+    Value(Message),
     Num,
-    #[error("{0}")]
-    Syntax(String),
+    Syntax(Message),
 }
 
 impl CellError {
@@ -33,17 +28,46 @@ impl CellError {
         }
     }
 
-    /// Forklaring på norsk.
-    pub fn message(&self) -> String {
-        self.to_string()
+    /// Forklaringen.
+    pub fn message(&self) -> Message {
+        match self {
+            CellError::Ref => msg!("cell.ref"),
+            CellError::DivZero => msg!("cell.divZero"),
+            CellError::Cycle => msg!("cell.cycle"),
+            CellError::Num => msg!("cell.num"),
+            CellError::Name(m) | CellError::Value(m) | CellError::Syntax(m) => m.clone(),
+        }
     }
 }
 
 /// En operasjon på regnearket kunne ikke utføres. Regnearket er da uendret.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SheetError {
-    #[error("innholdet får ikke plass innenfor A1:ZZ9999")]
     OutOfBounds,
-    #[error("CSV-filen har en tekst som mangler avsluttende anførselstegn")]
     UnterminatedQuote,
 }
+
+impl SheetError {
+    pub fn message(&self) -> Message {
+        match self {
+            SheetError::OutOfBounds => msg!("sheet.outOfBounds"),
+            SheetError::UnterminatedQuote => msg!("sheet.unterminatedQuote"),
+        }
+    }
+}
+
+impl std::fmt::Display for CellError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.message().fmt(f)
+    }
+}
+
+impl std::error::Error for CellError {}
+
+impl std::fmt::Display for SheetError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.message().fmt(f)
+    }
+}
+
+impl std::error::Error for SheetError {}

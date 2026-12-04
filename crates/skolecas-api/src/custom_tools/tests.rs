@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::Engines;
+use crate::ErrorDto;
 use crate::commands_help::CompletionContext;
 use crate::rpc;
 
@@ -20,7 +20,7 @@ fn named(s: &Session, name: &str) -> crate::ObjectDto {
     s.objects().into_iter().find(|o| o.name.as_deref() == Some(name)).expect("objektet")
 }
 
-fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, ErrorDto> {
     rpc::call(host, command, args)
 }
 
@@ -88,7 +88,7 @@ fn the_command_form_makes_outputs_that_follow_and_survive_saving() {
     assert!((line_x(&host.session, "m") - 15.0).abs() < 1e-9);
 
     let document = host.session.to_document().unwrap();
-    let mut again = Session::with_engines(Engines::symbolic());
+    let mut again = Session::new();
     again.load_document(&document).unwrap();
     assert!(!again.dirty());
     assert!((line_x(&again, "m") - 15.0).abs() < 1e-9);

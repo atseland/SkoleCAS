@@ -2,13 +2,15 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use skolecas_expr::Message;
+use skolecas_expr::msg;
 use skolecas_expr::{Expr, Number, UnaryOp, to_text};
 use skolecas_geo::spreadsheet::parse_number;
 use skolecas_geo::{Construction, Definition, GeoObject, ObjectId, ObjectKind};
 
-use crate::errors::{geo_error, written};
+use crate::errors::geo_error;
 use crate::format::decimal_text;
-use crate::sheet::{arguments, encode, sheet_error};
+use crate::sheet::{arguments, encode};
 use crate::{ErrorDto, Host, Session};
 
 /// Flest rader i en verditabell.
@@ -108,7 +110,7 @@ fn read_field(c: &Construction, text: &str, invalid: &ErrorDto) -> Result<f64, E
         Some(value) => value,
         None => {
             let expr = c.parse(text.trim()).map_err(|e| match e.decimal_comma() {
-                Some(_) => written(&invalid.code, e.message),
+                Some(_) => e.message.into(),
                 None => invalid.clone(),
             })?;
             c.eval(&expr).map_err(|_| invalid.clone())?
@@ -118,13 +120,13 @@ fn read_field(c: &Construction, text: &str, invalid: &ErrorDto) -> Result<f64, E
 }
 
 fn field(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {
-    let invalid = sheet_error("tableNumber", "Begge feltene i en rad må være tall.");
+    let invalid = ErrorDto::from(msg!("tableNumber"));
     let value = read_field(c, text, &invalid)?;
     number(value).ok_or(invalid)
 }
 
 fn interval_error() -> ErrorDto {
-    sheet_error("tableInterval", "Sjekk start, slutt og steg.")
+    ErrorDto::from(msg!("tableInterval"))
 }
 
 impl Session {
@@ -196,12 +198,12 @@ impl Session {
             None if points.is_empty() => Ok(None),
             None => c.input(Expr::List(points)).map(|ids| ids.first().map(|id| id.0)),
         };
-        result.map_err(|e| geo_error(&e, None))
+        result.map_err(|e| geo_error(&e, None).into())
     }
 
     /// Verdiene i en rekke tallfelt, i samme rekkefølge.
     pub fn number_fields(&self, texts: &[String]) -> Result<Vec<f64>, ErrorDto> {
-        let invalid = sheet_error("tableNumber", "Feltet må være et tall.");
+        let invalid = ErrorDto::from(msg!("fieldNumber"));
         texts.iter().map(|t| read_field(self.construction(), t, &invalid)).collect()
     }
 }
@@ -252,7 +254,7 @@ pub(crate) fn handles(command: &str) -> bool {
     command.starts_with("table_") || command == "number_fields"
 }
 
-pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, String> {
+pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     let s = &mut host.session;
     match command {
         "table_functions" => encode(s.table_functions()),
@@ -284,6 +286,6 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 Err(error) => ManualReply { id: a.id, error: Some(error) },
             })
         }
-        other => Err(format!("ukjent kommando «{other}»")),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

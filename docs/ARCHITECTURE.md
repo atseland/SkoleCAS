@@ -49,7 +49,8 @@ ui/                 Frontend.
 Avhengighetsretning (`a ← b` betyr at `b` avhenger av `a`; dette er nøyaktig det `Cargo.toml`-ene
 sier):
 
-- `expr` avhenger ikke av andre crates i arbeidsområdet, og `doc` heller ikke.
+- `expr` avhenger ikke av andre crates i arbeidsområdet.
+- `expr ← doc`: doc bruker expr til feilmeldingene.
 - `expr ← num ← cas`: num kjenner ikke den symbolske motoren, og cas bruker num til alt numerisk.
 - `expr, num ← sheet`; `expr ← space`.
 - `expr, num, cas, sheet, space ← geo`.
@@ -64,12 +65,34 @@ sier):
 - `DrawList` – liste av primitive (polyline, punkt, tekst, fylt polygon, sirkel) i verdenskoordinater
   med stil; frontend transformerer til skjerm.
 
+## Feil og meldinger
+
+En feil er en kode med parametre (`skolecas_expr::Message`, laget med `msg!`). Tekstene står bare i
+`ui/src/i18n/errors/{nb,nn,en}.json` under `error.<kode>`; Rust bygger inn bokmålsfilen, som gir
+`Display` og reserveteksten. Gjennom rpc har alle feil formen `ErrorDto { code, params, message }`,
+også avviste kommandoer, filfeil og `enginePanic`; felt- og inntastingsfeil legger til `field`
+eller `start`/`end`. Grensesnittet oversetter med `errorText` og viser `message` for en kode det
+ikke kjenner. En parameter er data (et navn, et tall) eller en annen melding, aldri en tekst på et
+språk. `crates/skolecas-expr/tests/messages.rs` sjekker kodene i kildekoden mot katalogen, at alle
+språk har de samme parametrene, og at ingen tekster er ubrukte. Tekst fra biblioteker og
+operativsystemet sendes som den er (`raw`).
+
+Språkvalget er ett enum, `skolecas_doc::Language`, i dokumentet, appinnstillingene og alle
+kommandoer som tar et språk. (`skolecas_expr::commands::Language` sier hvilket språk en
+kommandoskrivemåte hører til.)
+
 ## Frontend-struktur
 
 - App-velger (Suite-stil) + "Perspektiver" (Classic-stil, flere paneler side om side, kan dras).
 - Paneler: Algebra, Grafikk, Grafikk 2, 3D, CAS, Regneark, Sannsynlighet, Verditabell, Kalkulator.
 - Verktøylinje med verktøygrupper, inntastingsfelt med autoforslag, matematisk tastatur.
 - Språk: norsk bokmål (standard), nynorsk og engelsk via i18n-filer.
+
+## CI
+
+`.github/workflows/ci.yml` kjører sjekkene i CLAUDE.md og `pnpm -C ui e2e` (Chromium) på macOS og
+Linux. `slow-tests.yml` kjører de ignorerte og tidsfølsomme testene i release hver mandag og på
+bestilling.
 
 ## Kvalitetskrav
 

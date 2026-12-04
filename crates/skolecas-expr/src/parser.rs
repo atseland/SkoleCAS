@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::builtins::{self, COORDINATES};
 use crate::lexer::{self, NameKind, ParseContext, Tok, Token};
-use crate::{BinaryOp, Constant, Expr, Number, ParseError, RelOp, Span, UnaryOp};
+use crate::{BinaryOp, Constant, Expr, Message, Number, ParseError, RelOp, Span, UnaryOp, msg};
 
 /// Hvor store tekster som tolkes.
 struct Limits {
@@ -30,9 +30,6 @@ const TYPED: Limits =
 /// være like stor som høyden.
 const STORED: Limits =
     Limits { bytes: 4_000_000, tokens: 1_200_000, nesting: 1600, height: 1500, typed: false };
-
-const TOO_LONG: &str = "Uttrykket er for langt.";
-const TOO_DEEP: &str = "Uttrykket har for mange nivåer.";
 
 const BP_OR: u8 = 1;
 const BP_AND: u8 = 2;
@@ -65,10 +62,10 @@ fn parse_within(
     limits: &'static Limits,
 ) -> Result<Expr, ParseError> {
     if src.len() > limits.bytes {
-        return Err(ParseError::new(TOO_LONG, Span::new(0, src.len())));
+        return Err(ParseError::new(msg!("parse.tooLong"), Span::new(0, src.len())));
     }
     if src.trim().is_empty() {
-        return Err(ParseError::new("Skriv inn et uttrykk.", Span::new(0, src.len())));
+        return Err(ParseError::new(msg!("parse.empty"), Span::new(0, src.len())));
     }
     // Konteksten kopieres bare når hodet i inntastingen tilfører noe; den kan ha tusenvis av navn.
     let extended = definition_head(src)
@@ -88,12 +85,12 @@ fn parse_within(
         });
     let tokens = lexer::lex(src, extended.as_ref().unwrap_or(ctx))?;
     if tokens.len() > limits.tokens {
-        return Err(ParseError::new(TOO_LONG, Span::new(0, src.len())));
+        return Err(ParseError::new(msg!("parse.tooLong"), Span::new(0, src.len())));
     }
     if limits.typed
         && let Some(span) = glued_not_equal(src, &tokens)
     {
-        return Err(ParseError::new(AMBIGUOUS_NOT_EQUAL, span));
+        return Err(ParseError::new(msg!("parse.ambiguousNotEqual"), span));
     }
     if let Some(named) = named(&tokens, limits) {
         return named;
@@ -107,10 +104,7 @@ fn parse_within(
         let rhs = Parser::new(tokens[at + 1..].to_vec(), limits).complete()?;
         return match assign_head(&lhs) {
             Some((name, params)) => Ok(Expr::Assign { name, params, value: Box::new(rhs) }),
-            None => Err(ParseError::new(
-                "Til venstre for «:=» må det stå et navn, for eksempel «a» eller «f(x)».",
-                Span::new(0, walrus.start),
-            )),
+            None => Err(ParseError::new(msg!("parse.walrusLeft"), Span::new(0, walrus.start))),
         };
     }
 
@@ -125,8 +119,6 @@ fn parse_within(
         other => other,
     })
 }
-
-const AMBIGUOUS_NOT_EQUAL: &str = "«!=» rett etter et tall eller navn kan leses på to måter. Skriv «n! = …» for fakultet, eller «n ≠ …» for ulik.";
 
 /// `5!=120`: `!=` skrevet inntil det som står foran, kan like gjerne være fakultet og likhet.
 fn glued_not_equal(src: &str, tokens: &[Token]) -> Option<Span> {
@@ -156,10 +148,6 @@ fn glued_not_equal(src: &str, tokens: &[Token]) -> Option<Span> {
     Some(found[1].span)
 }
 
-const SEVERAL_RELATIONS: &str = "Kan ikke sette flere likhetstegn eller blande det med ulikheter.";
-
-const MISPLACED_COLON: &str = "«:» brukes bare etter et navn først i uttrykket, for eksempel «k: y = 2x». Bruk «/» for deling.";
-
 /// `navn: verdi` gir en likning, ulikhet eller et annet uttrykk et navn. `None` når teksten ikke
 /// har et kolon på øverste nivå etter første enhet.
 fn named(tokens: &[Token], limits: &'static Limits) -> Option<Result<Expr, ParseError>> {
@@ -169,7 +157,7 @@ fn named(tokens: &[Token], limits: &'static Limits) -> Option<Result<Expr, Parse
     let name = match &tokens[0].tok {
         Tok::Name { name, .. } if !builtins::is_builtin_function(name) => name.clone(),
         _ => {
-            return Some(Err(ParseError::new(MISPLACED_COLON, tokens[1].span)));
+            return Some(Err(ParseError::new(msg!("parse.misplacedColon"), tokens[1].span)));
         }
     };
     let rest = tokens[2..].to_vec();
@@ -190,12 +178,9 @@ fn meant_as_name(tokens: &[Token]) -> Option<String> {
 /// gjøres.
 fn with_colon_hint(error: ParseError, name: Option<String>) -> ParseError {
     match name {
-        Some(name) if error.message == SEVERAL_RELATIONS => ParseError::new(
-            format!(
-                "{SEVERAL_RELATIONS} Skriv «{name}: …» for å gi en likning eller ulikhet et navn."
-            ),
-            error.span,
-        ),
+        Some(name) if error.message.is("parse.severalRelations") => {
+            ParseError::new(msg!("parse.severalRelationsNamed", name = name), error.span)
+        }
         _ => error,
     }
 }
@@ -317,47 +302,48 @@ fn relation_op(tok: &Tok) -> Option<RelOp> {
     })
 }
 
-fn describe(tok: &Tok) -> &'static str {
-    match tok {
-        Tok::Num(_) => "et tall",
-        Tok::Name { .. } | Tok::LogBase(_) => "et navn",
-        Tok::Const(_) => "en konstant",
-        Tok::Str(_) => "en tekst",
-        Tok::Plus => "«+»",
-        Tok::Minus => "«-»",
-        Tok::Star => "«*»",
-        Tok::Slash => "«/»",
-        Tok::Caret => "«^»",
-        Tok::Bang => "«!»",
-        Tok::Percent => "«%»",
-        Tok::Degree => "«°»",
-        Tok::Super { .. } => "en eksponent",
-        Tok::Sqrt => "«√»",
-        Tok::Cbrt => "«∛»",
-        Tok::Pipe => "«|»",
-        Tok::LParen => "«(»",
-        Tok::RParen => "«)»",
-        Tok::LBrack => "«[»",
-        Tok::RBrack => "«]»",
-        Tok::LBrace => "«{»",
-        Tok::RBrace => "«}»",
-        Tok::LAngle => "«⟨»",
-        Tok::RAngle => "«⟩»",
-        Tok::Comma => "«,»",
-        Tok::Eq => "«=»",
-        Tok::EqEq => "«==»",
-        Tok::Walrus => "«:=»",
-        Tok::Colon => "«:»",
-        Tok::Lt => "«<»",
-        Tok::Le => "«≤»",
-        Tok::Gt => "«>»",
-        Tok::Ge => "«≥»",
-        Tok::Ne => "«≠»",
-        Tok::And => "«og»",
-        Tok::Or => "«eller»",
-        Tok::Not => "«ikke»",
-        Tok::Eof => "slutten av uttrykket",
-    }
+fn describe(tok: &Tok) -> Message {
+    let symbol = match tok {
+        Tok::Num(_) => return msg!("token.number"),
+        Tok::Name { .. } | Tok::LogBase(_) => return msg!("token.name"),
+        Tok::Const(_) => return msg!("token.constant"),
+        Tok::Str(_) => return msg!("token.text"),
+        Tok::Plus => "+",
+        Tok::Minus => "-",
+        Tok::Star => "*",
+        Tok::Slash => "/",
+        Tok::Caret => "^",
+        Tok::Bang => "!",
+        Tok::Percent => "%",
+        Tok::Degree => "°",
+        Tok::Super { .. } => return msg!("token.exponent"),
+        Tok::Sqrt => "√",
+        Tok::Cbrt => "∛",
+        Tok::Pipe => "|",
+        Tok::LParen => "(",
+        Tok::RParen => ")",
+        Tok::LBrack => "[",
+        Tok::RBrack => "]",
+        Tok::LBrace => "{",
+        Tok::RBrace => "}",
+        Tok::LAngle => "⟨",
+        Tok::RAngle => "⟩",
+        Tok::Comma => ",",
+        Tok::Eq => "=",
+        Tok::EqEq => "==",
+        Tok::Walrus => ":=",
+        Tok::Colon => ":",
+        Tok::Lt => "<",
+        Tok::Le => "≤",
+        Tok::Gt => ">",
+        Tok::Ge => "≥",
+        Tok::Ne => "≠",
+        Tok::And => return msg!("token.and"),
+        Tok::Or => return msg!("token.or"),
+        Tok::Not => return msg!("token.not"),
+        Tok::Eof => return msg!("token.end"),
+    };
+    msg!("token.symbol", symbol = symbol)
 }
 
 struct Parser {
@@ -380,7 +366,7 @@ impl Parser {
     /// er rekursivt.
     fn within_height(&self, height: usize) -> Result<usize, ParseError> {
         if height > self.limits.height {
-            return Err(self.error(TOO_DEEP));
+            return Err(self.error(msg!("parse.tooDeep")));
         }
         Ok(height)
     }
@@ -414,7 +400,7 @@ impl Parser {
         found
     }
 
-    fn error(&self, message: impl Into<String>) -> ParseError {
+    fn error(&self, message: Message) -> ParseError {
         ParseError::new(message, self.span())
     }
 
@@ -422,11 +408,8 @@ impl Parser {
         if self.eat(tok) {
             Ok(())
         } else {
-            Err(self.error(format!(
-                "Forventet {}, men fant {}.",
-                describe(tok),
-                describe(self.peek())
-            )))
+            let found = describe(self.peek());
+            Err(self.error(msg!("parse.expected", expected = describe(tok), found = found)))
         }
     }
 
@@ -434,20 +417,20 @@ impl Parser {
         let expr = self.expr(0)?;
         match self.peek() {
             Tok::Eof => Ok(expr),
-            Tok::Num(_) => Err(self.error("Mangler en operator foran tallet.")),
+            Tok::Num(_) => Err(self.error(msg!("parse.missingOperator"))),
             Tok::RParen | Tok::RBrack | Tok::RBrace | Tok::RAngle => {
-                Err(self.error(format!("{} har ingen tilhørende start.", describe(self.peek()))))
+                Err(self.error(msg!("parse.unmatched", token = describe(self.peek()))))
             }
-            Tok::Walrus => Err(self.error("«:=» kan bare brukes etter et navn først i uttrykket.")),
-            Tok::Colon => Err(self.error(MISPLACED_COLON)),
-            other => Err(self.error(format!("Uventet {}.", describe(other)))),
+            Tok::Walrus => Err(self.error(msg!("parse.walrusOnly"))),
+            Tok::Colon => Err(self.error(msg!("parse.misplacedColon"))),
+            other => Err(self.error(msg!("parse.unexpected", token = describe(other)))),
         }
     }
 
     fn expr(&mut self, min_bp: u8) -> Result<Expr, ParseError> {
         self.depth += 1;
         if self.depth > self.limits.nesting {
-            return Err(self.error(TOO_DEEP));
+            return Err(self.error(msg!("parse.tooDeep")));
         }
         let result = self.expr_inner(min_bp);
         self.depth -= 1;
@@ -547,7 +530,7 @@ impl Parser {
             chain
         };
         if matches!(self.peek(), Tok::Eq | Tok::EqEq) || relation_op(self.peek()).is_some() {
-            return Err(self.error(SEVERAL_RELATIONS));
+            return Err(self.error(msg!("parse.severalRelations")));
         }
         Ok((result, links))
     }
@@ -658,16 +641,13 @@ impl Parser {
                 self.abs_depth += 1;
                 let inner = self.expr(0)?;
                 if !self.eat(&Tok::Pipe) {
-                    return Err(ParseError::new(
-                        "Absoluttverdien mangler en avsluttende «|».",
-                        span,
-                    ));
+                    return Err(ParseError::new(msg!("parse.unterminatedAbs"), span));
                 }
                 self.abs_depth -= 1;
                 Ok(Expr::call("abs", vec![inner]))
             }
-            Tok::Eof => Err(self.error("Uttrykket er ikke fullført.")),
-            other => Err(self.error(format!("Uventet {}.", describe(&other)))),
+            Tok::Eof => Err(self.error(msg!("parse.incomplete"))),
+            other => Err(self.error(msg!("parse.unexpected", token = describe(&other)))),
         }
     }
 
@@ -730,13 +710,13 @@ impl Parser {
     fn interval(&mut self, start_closed: bool) -> Result<Expr, ParseError> {
         let start = self.expr(0)?;
         if !self.eat(&Tok::Comma) {
-            return Err(self.error("Et intervall må ha to grenser skilt med komma."));
+            return Err(self.error(msg!("parse.intervalBounds")));
         }
         let end = self.expr(0)?;
         let end_closed = match self.peek() {
             Tok::RBrack => true,
             Tok::RAngle | Tok::RParen => false,
-            _ => return Err(self.error("Intervallet mangler en avsluttende «]» eller «⟩».")),
+            _ => return Err(self.error(msg!("parse.intervalUnclosed"))),
         };
         self.bump();
         Ok(interval(start, end, start_closed, end_closed))
@@ -749,10 +729,7 @@ impl Parser {
             self.expect(&Tok::LBrack)?;
             let row = self.sequence(&Tok::RBrack)?;
             if row.is_empty() || rows.first().is_some_and(|first| first.len() != row.len()) {
-                return Err(ParseError::new(
-                    "Alle radene i en matrise må ha like mange elementer.",
-                    span,
-                ));
+                return Err(ParseError::new(msg!("parse.matrixRows"), span));
             }
             rows.push(row);
             if !self.eat(&Tok::Comma) {
@@ -805,7 +782,7 @@ impl Parser {
                 self.bump();
                 self.depth += 1;
                 if self.depth > self.limits.nesting {
-                    return Err(self.error(TOO_DEEP));
+                    return Err(self.error(msg!("parse.tooDeep")));
                 }
                 let inner = self.function_exponent();
                 self.depth -= 1;
@@ -855,7 +832,7 @@ impl Parser {
         };
         let Some(args) = args else {
             if base.is_some() {
-                return Err(self.error("Logaritmen mangler et argument."));
+                return Err(self.error(msg!("parse.logArgument")));
             }
             let symbol = Expr::Symbol(name);
             return Ok(match exponent {
@@ -891,7 +868,7 @@ impl Parser {
         if builtins::is_elementary(&name) {
             let allowed = if name == "log" && base.is_none() { 1..=2 } else { 1..=1 };
             if !allowed.contains(&args.len()) {
-                return Err(self.error(format!("Feil antall argumenter til «{name}».")));
+                return Err(self.error(msg!("arity", name = &name)));
             }
         }
         if let Some(base) = base {

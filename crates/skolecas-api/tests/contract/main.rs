@@ -17,6 +17,7 @@ use skolecas_api::rpc::FILE_COMMANDS;
 use typescript::{Entry, input, listed, out};
 
 const DTO: &str = "skolecas-api/src/dto.rs";
+const MESSAGE: &str = "skolecas-expr/src/message.rs";
 const SETTINGS: &str = "skolecas-api/src/settings.rs";
 const MODEL: &str = "skolecas-doc/src/model.rs";
 const PROPS: &str = "skolecas-api/src/props.rs";
@@ -48,6 +49,8 @@ const TYPES: &[Entry] = &[
     out(DTO, "ResultLine", "ResultLine"),
     out(DTO, "Extremum", "Extremum"),
     out(DTO, "SliderDto", "Slider"),
+    out(MESSAGE, "Param", "ErrorParam"),
+    out(MESSAGE, "Message", "ErrorMessage"),
     out(DTO, "ErrorDto", "EngineError"),
     out(DTO, "ObjectDto", "ObjectDto"),
     input(DTO, "ObjectPatch", "ObjectPatch"),

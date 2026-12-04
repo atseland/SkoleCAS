@@ -6,6 +6,7 @@
 //! innad i arket vises av arket selv. Et navn som `A1` leses som et objekt hvis det finnes et
 //! med det navnet, og ellers som cellen.
 
+use skolecas_expr::msg;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -574,7 +575,7 @@ impl Construction {
                 (false, false) => sheet.insert_cols(at, count, env),
                 (false, true) => sheet.delete_cols(at, count, env),
             })
-            .map_err(|_| GeoError::InvalidDefinition("innholdet får ikke plass i regnearket"))?;
+            .map_err(|_| GeoError::InvalidDefinition(msg!("geo.outsideSheet")))?;
             if !rows {
                 let widths = std::mem::take(Arc::make_mut(&mut state.sheet.widths));
                 let moved = widths.into_iter().filter_map(|(col, w)| {
