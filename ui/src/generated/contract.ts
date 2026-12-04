@@ -157,6 +157,47 @@ export const DISTRIBUTIONS = [
   "chiSquared",
 ] as const;
 export type Distribution = (typeof DISTRIBUTIONS)[number];
+export const LANGUAGES = [
+  "nb",
+  "nn",
+  "en",
+] as const;
+export type Language = (typeof LANGUAGES)[number];
+export const THEMES = [
+  "system",
+  "light",
+  "dark",
+] as const;
+export type Theme = (typeof THEMES)[number];
+export const APPS = [
+  "graph",
+  "geometry",
+  "threeD",
+  "cas",
+  "probability",
+  "calculator",
+] as const;
+export type AppId = (typeof APPS)[number];
+export const VIEWS = [
+  "graphics",
+  "graphics2",
+] as const;
+export type ViewId = (typeof VIEWS)[number];
+export const MENU_ACTIONS = [
+  "new",
+  "open",
+  "save",
+  "saveAs",
+  "settings",
+  "export",
+  "print",
+] as const;
+export type MenuAction = (typeof MENU_ACTIONS)[number];
+
+/** Feilkoden når motoren har krasjet og blitt startet på nytt. */
+export const ENGINE_PANIC = "enginePanic";
+/** Foran navnet på et verktøy brukeren har laget. */
+export const CUSTOM_TOOL_PREFIX = "custom:";
 
 /** Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler. */
 export const POINT_LABEL_PX = 14;

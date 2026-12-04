@@ -7,6 +7,7 @@ use skolecas_expr::{Message, msg};
 use skolecas_geo::{Construction, Motion, ObjectId, Point2};
 
 use super::{Animatable, AnimationFormat, AnimationRequest, Progress};
+use crate::contract::VIEW_IDS;
 use crate::errors::Reason;
 use crate::perf::DrawCache;
 use crate::raster::Rasterizer;
@@ -195,7 +196,7 @@ impl Session {
     ) -> Result<Animation, Message> {
         self.end_gesture();
         let vp = &request.viewport;
-        if !grid::drawable(vp) || !matches!(request.view.as_str(), "graphics" | "graphics2") {
+        if !grid::drawable(vp) || !VIEW_IDS.contains(&request.view.as_str()) {
             return Err(msg!("anim.badViewport"));
         }
         if !(SIDE.contains(&request.width) && SIDE.contains(&request.height)) {

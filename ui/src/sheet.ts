@@ -1,7 +1,8 @@
 // Regnearket sett fra grensesnittet: kommandoene i crates/skolecas-api/src/sheet.rs og stats.rs,
 // celleadresser og valgene som overlever at panelet skjules.
 import { createSignal } from "solid-js";
-import type { Done, EngineError, InputResult } from "./api";
+import type { Done, InputResult } from "./api";
+import type { CsvImport } from "./generated/dto";
 import { onNewDocument, onPendingEdits } from "./documentScope";
 import { errorText } from "./i18n";
 import { SHEET_COLS, SHEET_ROWS } from "./generated/contract";
@@ -45,7 +46,7 @@ export const sheetApi = {
     call<InputResult>("sheet_make_list", { range, points }),
   usePoints: (range: string) => call<SheetReply>("sheet_use_points", { range }),
   importCsv: (cell: string) =>
-    call<Done & { notice?: EngineError | null }>("sheet_import_csv", { cell }),
+    call<CsvImport>("sheet_import_csv", { cell }),
   exportCsv: () => call<Done>("sheet_export_csv"),
   statsOne: (range: string) => call<StatsReply<OneVariable>>("stats_one", { range }),
   regression: (range: string, model: Model) =>

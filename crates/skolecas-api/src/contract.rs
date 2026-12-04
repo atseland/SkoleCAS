@@ -2,6 +2,19 @@
 //! `ui/src/generated/` skrives herfra (se `tests/contract`), og skallets motorkø leser listene
 //! direkte.
 
+pub use crate::guard::ENGINE_PANIC;
+pub use crate::settings::{THEMES, app_ids};
+
+/// Visningene i planet.
+pub const VIEW_IDS: [&str; 2] = ["graphics", "graphics2"];
+
+/// Foran navnet på et verktøy brukeren har laget, i klikk og verktøyvalg: `custom:Navn`.
+pub const CUSTOM_TOOL_PREFIX: &str = "custom:";
+
+/// Valgene i menylinjen som grensesnittet utfører: filvalgene først, så resten.
+pub const MENU_ACTIONS: [&str; 7] =
+    ["new", "open", "save", "saveAs", "settings", "export", "print"];
+
 /// Kommandoer som bare leser. Skallets motorkø kan hoppe over en eldre bevegelse selv om slike
 /// står imellom.
 pub const READ_COMMANDS: &[&str] = &[

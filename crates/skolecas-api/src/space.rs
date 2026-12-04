@@ -213,10 +213,10 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Js
         click: SpaceToolClick,
     }
     match command {
-        "scene3" => arguments::<SceneArgs>(args).map(|a| {
+        "scene3" => arguments::<SceneArgs>(args).and_then(|a| {
             // Etikettene følger dokumentets avrunding.
             let _format = session.format_scope();
-            encode(&session.scene3(a.view, a.quality))
+            reply(encode(session.scene3(a.view, a.quality)))
         }),
         "space_move_point" => arguments::<MoveArgs>(args)
             .map(|a| json!(session.move_point3(a.id, a.pos, a.units_per_px, a.gesture))),
@@ -237,31 +237,86 @@ fn indices(values: &[u32]) -> String {
     base64::encode(&values.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>())
 }
 
+/// Et punkt eller en vektor i rommet: `[x, y, z]`.
+pub type Position = [f64; 3];
+
+/// Boksen scenen er klippet mot.
+#[derive(Debug, Serialize)]
+pub struct SceneBox {
+    pub min: Position,
+    pub max: Position,
+}
+
+/// Et element i scenen slik visningen får det ([`Item3`] med tabellene pakket).
+/// Tabellene er base64 av `f32` og `u32`, minste byte først.
+#[derive(Debug, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum SceneItem {
+    Mesh {
+        positions: String,
+        normals: String,
+        indices: String,
+        edges: String,
+        style: Style3,
+        object: Option<u64>,
+    },
+    Polyline {
+        points: String,
+        style: Style3,
+        object: Option<u64>,
+    },
+    Point {
+        pos: [f32; 3],
+        style: Style3,
+        label: Option<String>,
+        object: Option<u64>,
+        draggable: bool,
+    },
+    Label {
+        pos: [f32; 3],
+        text: String,
+        style: Style3,
+        object: Option<u64>,
+    },
+}
+
+/// Svaret på `scene3`.
+#[derive(Debug, Serialize)]
+pub struct SceneDto {
+    pub view: SceneBox,
+    pub items: Vec<SceneItem>,
+}
+
+impl From<Item3> for SceneItem {
+    fn from(item: Item3) -> Self {
+        match item {
+            Item3::Mesh { mesh, style, object } => SceneItem::Mesh {
+                positions: floats(&mesh.positions),
+                normals: floats(&mesh.normals),
+                indices: indices(&mesh.indices),
+                edges: indices(&mesh.edges),
+                style,
+                object,
+            },
+            Item3::Polyline { points, style, object } => {
+                SceneItem::Polyline { points: floats(&points), style, object }
+            }
+            Item3::Point { pos, style, label, object, draggable } => {
+                SceneItem::Point { pos, style, label, object, draggable }
+            }
+            Item3::Label { pos, text, style, object } => {
+                SceneItem::Label { pos, text, style, object }
+            }
+        }
+    }
+}
+
 /// Scenen slik den sendes til visningen.
-fn encode(scene: &Scene3) -> Json {
-    let items: Vec<Json> = scene
-        .items
-        .iter()
-        .map(|item| match item {
-            Item3::Mesh { mesh, style, object } => json!({
-                "type": "mesh",
-                "positions": floats(&mesh.positions),
-                "normals": floats(&mesh.normals),
-                "indices": indices(&mesh.indices),
-                "edges": indices(&mesh.edges),
-                "style": style,
-                "object": object,
-            }),
-            Item3::Polyline { points, style, object } => json!({
-                "type": "polyline",
-                "points": floats(points),
-                "style": style,
-                "object": object,
-            }),
-            other => json!(other),
-        })
-        .collect();
-    json!({ "view": scene.view, "items": items })
+fn encode(scene: Scene3) -> SceneDto {
+    SceneDto {
+        view: SceneBox { min: scene.view.min.into(), max: scene.view.max.into() },
+        items: scene.items.into_iter().map(SceneItem::from).collect(),
+    }
 }
 
 // Verdier i algebrafeltet.

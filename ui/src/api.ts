@@ -31,6 +31,8 @@ import type {
   Snapshot,
   ViewId,
   AppNotice,
+  Done,
+  NumberFields,
 } from "./generated/dto";
 export type {
   Viewport,
@@ -63,6 +65,8 @@ export type {
   Snapshot,
   ViewId,
   AppNotice,
+  Done,
+  NumberFields,
 };
 
 export type Vec2 = [number, number];
@@ -70,15 +74,10 @@ export type Vec2 = [number, number];
 /** `start` og `end` er posisjoner i strengen (UTF-16). */
 export type Failure = Extract<InputResult, { status: "error" }>;
 
-export interface Done {
-  /** `false` når brukeren avbrøt filvelgeren. */
-  done: boolean;
-}
-
 export const api = {
   // Verdiene i tallfelt, lest av motoren.
   numberFields: (texts: string[]) =>
-    call<{ values?: number[]; error: EngineError | null }>("number_fields", { texts }),
+    call<NumberFields>("number_fields", { texts }),
   evalInput: (text: string) => call<InputResult>("eval_input", { text }),
   /** Endre definisjon, utseende eller innstillinger, som ett angresteg. */
   updateObjects: (ids: number[], patch: ObjectPatch) =>

@@ -1,8 +1,9 @@
 // Dokumentkommandoene: nytt, åpne og lagre, med spørsmål om ulagrede endringer.
+import type { MenuAction } from "./generated/contract";
 import { createSignal } from "solid-js";
 import { api } from "./api";
 import { showAppNotices } from "./appdata";
-import { dialogCommand } from "./commands";
+import { dialogCommand, type AppDialog } from "./commands";
 import { flushEdits } from "./documentScope";
 import { examRules } from "./exam";
 import { t } from "./i18n";
@@ -70,7 +71,7 @@ export const openDocument = (path: string | null = null) => {
 };
 
 /** Menyvalg og hurtigtaster. */
-export function fileCommand(id: string) {
+export function fileCommand(id: MenuAction | AppDialog) {
   if (dialogCommand(id)) return;
   if (id === "new") newDocument();
   else if (id === "open") openDocument();

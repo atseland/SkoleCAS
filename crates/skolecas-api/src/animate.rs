@@ -10,9 +10,10 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use skolecas_expr::{Message, msg};
 
+use crate::files::done;
 use crate::rpc::{FileChooser, lock};
 use crate::wire::{arguments, reply};
 use crate::{Host, Session, Viewport};
@@ -169,10 +170,10 @@ pub(crate) fn save(host: &Mutex<Host>, chooser: &dyn FileChooser) -> Result<Valu
         (name, extension)
     };
     let Some(path) = chooser.save_path(&format!("{name}.{extension}")) else {
-        return Ok(json!({ "done": false }));
+        return done(false);
     };
     lock(host).animation.write(&path)?;
-    Ok(json!({ "done": true }))
+    done(true)
 }
 
 #[cfg(test)]

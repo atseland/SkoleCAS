@@ -24,6 +24,16 @@ pub(crate) use storage::{read, write};
 /// Flest celler ett utsnitt, en kopi eller en innliming kan omfatte.
 const MAX_BLOCK: usize = 100_000;
 
+/// Hva en celle inneholder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CellKind {
+    Number,
+    Text,
+    Error,
+    Empty,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CellDto {
@@ -33,8 +43,7 @@ pub struct CellDto {
     pub input: String,
     /// Teksten cellen viser.
     pub text: String,
-    /// `number`, `text`, `error` eller `empty`.
-    pub kind: &'static str,
+    pub kind: CellKind,
     pub bold: bool,
     /// `left`, `center`, `right` eller `auto`.
     pub align: Align,
@@ -96,10 +105,10 @@ fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
         input: sheet.input(c).to_owned(),
         text: sheet.display_with(c, crate::format::precision()),
         kind: match sheet.value(c) {
-            CellValue::Empty => "empty",
-            CellValue::Number(_) => "number",
-            CellValue::Text(_) => "text",
-            CellValue::Error(_) => "error",
+            CellValue::Empty => CellKind::Empty,
+            CellValue::Number(_) => CellKind::Number,
+            CellValue::Text(_) => CellKind::Text,
+            CellValue::Error(_) => CellKind::Error,
         },
         bold: format.bold,
         align: format.align,

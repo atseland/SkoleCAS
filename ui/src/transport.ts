@@ -2,7 +2,7 @@
 // (crates/skolecas-api/examples/e2e_server.rs).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { FILE_COMMANDS, type Command } from "./generated/contract";
+import { ENGINE_PANIC, FILE_COMMANDS, type Command } from "./generated/contract";
 import type { EngineError } from "./generated/dto";
 import { errorText, t } from "./i18n";
 import { serial } from "./queue";
@@ -45,7 +45,6 @@ if (!inApp) {
 const posts = serial();
 
 /** Motorens svar på en kommando som fikk panic (crates/skolecas-api/src/guard.rs). */
-const ENGINE_PANIC = "enginePanic";
 
 /** Kallet ble stoppet av en feil i motoren. Den har ryddet opp og tar imot nye kommandoer. */
 export class EngineCrashed {

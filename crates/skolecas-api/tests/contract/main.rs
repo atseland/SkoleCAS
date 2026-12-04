@@ -10,8 +10,10 @@ mod typescript;
 
 use std::path::PathBuf;
 
+use skolecas_api::Language;
 use skolecas_api::contract::{
-    KNOB_PX, POINT_LABEL_PX, READ_COMMANDS, SHELL_COMMANDS, SLIDER_PX, WRITE_COMMANDS,
+    CUSTOM_TOOL_PREFIX, ENGINE_PANIC, KNOB_PX, MENU_ACTIONS, POINT_LABEL_PX, READ_COMMANDS,
+    SHELL_COMMANDS, SLIDER_PX, THEMES, VIEW_IDS, WRITE_COMMANDS, app_ids,
 };
 use skolecas_api::rpc::FILE_COMMANDS;
 use typescript::{Entry, input, listed, out};
@@ -35,9 +37,11 @@ const SPACE: &str = "skolecas-api/src/space.rs";
 const PROBABILITY: &str = "skolecas-api/src/probability.rs";
 const CHART: &str = "skolecas-api/src/probability/chart.rs";
 const HYPOTHESIS: &str = "skolecas-api/src/hypothesis.rs";
+const FILES: &str = "skolecas-api/src/files.rs";
+const HELP: &str = "skolecas-api/src/commands_help.rs";
+const COMPLETE: &str = "skolecas-api/src/commands_help/complete.rs";
 
-/// Typene grensesnittet bruker. Hjelperegisteret (`commands_help`) og 3D-scenen (satt sammen for
-/// hånd i `space.rs`) skrives fortsatt for hånd i TypeScript.
+/// Typene grensesnittet bruker.
 const TYPES: &[Entry] = &[
     out(DTO, "Viewport", "Viewport"),
     out(DTO, "Style", "Style"),
@@ -69,8 +73,12 @@ const TYPES: &[Entry] = &[
     out(DTO, "CalcDto", "CalcAnswer"),
     out(DTO, "CalcTranslation", "CalcTranslation"),
     out(DTO, "CalcResult", "CalcResult"),
+    out("skolecas-api/src/conic.rs", "ConicSubtype", "ConicSubtype"),
     out("skolecas-api/src/conic.rs", "ConicDto", "ConicInfo"),
+    out("skolecas-api/src/appdata.rs", "NoticeKind", "NoticeKind"),
     out("skolecas-api/src/appdata.rs", "AppNotice", "AppNotice"),
+    out(FILES, "Done", "Done"),
+    out("skolecas-api/src/sheet/files.rs", "CsvImport", "CsvImport"),
     out("skolecas-api/src/flow.rs", "DeleteReport", "DeleteReport"),
     out("skolecas-api/src/flow.rs", "Substitution", "Substitution"),
     input(SNAPSHOT, "Known", "Known"),
@@ -104,6 +112,7 @@ const TYPES: &[Entry] = &[
     out(EXAM, "ExamSummary", "ExamSummary"),
     out("skolecas-api/src/export.rs", "ImageRequest", "ImageRequest"),
     out("skolecas-sheet/src/format.rs", "Align", "Align"),
+    out(SHEET, "CellKind", "CellKind"),
     out(SHEET, "CellDto", "CellDto"),
     out(SHEET, "SheetView", "SheetView"),
     out(SHEET, "SheetReply", "SheetReply"),
@@ -128,6 +137,7 @@ const TYPES: &[Entry] = &[
     out(TOOLS, "ToolShelves", "Shelves"),
     out(TOOLS, "Candidate", "Candidate"),
     input(TOOLS, "Create", "NewTool"),
+    out(TOOLS, "ToolImport", "ToolImport"),
     out(ANIMATE, "AnimationFormat", "AnimationFormat"),
     input(ANIMATE, "AnimationRequest", "AnimationRequest"),
     out(ANIMATE, "Animatable", "Animatable"),
@@ -142,6 +152,24 @@ const TYPES: &[Entry] = &[
     out(SPACE, "SceneQuality", "Quality"),
     input(SPACE, "SpaceToolClick", "SpaceClick"),
     out("skolecas-space/src/scene.rs", "Style3", "Style3"),
+    out(SPACE, "Position", "Vec3"),
+    out(SPACE, "SceneBox", "ViewBox"),
+    out(SPACE, "SceneItem", "Item3"),
+    out(SPACE, "SceneDto", "Scene"),
+    out(HELP, "Field", "Field"),
+    listed(HELP, "Category", "Category", "CATEGORIES"),
+    out(HELP, "SignatureDto", "HelpSignature"),
+    out(HELP, "ExampleDto", "Example"),
+    out(HELP, "HelpDto", "Help"),
+    out(HELP, "HelpGroup", "HelpGroup"),
+    out(HELP, "HelpItem", "HelpItem"),
+    out(HELP, "PreparedExample", "PreparedExample"),
+    input(COMPLETE, "CompletionContext", "CompletionContext"),
+    out(COMPLETE, "SuggestionKind", "SuggestionKind"),
+    out(COMPLETE, "Suggestion", "CompletionSuggestion"),
+    out(COMPLETE, "SignatureHint", "SignatureHint"),
+    out(COMPLETE, "Completion", "Completion"),
+    out(COMPLETE, "CommandAt", "CommandAt"),
     listed(PROBABILITY, "Mode", "Mode", "MODES"),
     input(PROBABILITY, "BoundKey", "BoundKey"),
     out(PROBABILITY, "Settings", "Settings"),
@@ -156,6 +184,9 @@ const TYPES: &[Entry] = &[
     out(CHART, "Sample", "Sample"),
     out(CHART, "Chart", "Chart"),
     out(CHART, "Tick", "Tick"),
+    listed(HYPOTHESIS, "TestKind", "TestKind", "TESTS"),
+    listed(HYPOTHESIS, "TestSide", "TestSide", "TEST_SIDES"),
+    out(HYPOTHESIS, "TestWarning", "TestWarning"),
     out(HYPOTHESIS, "TestSettings", "TestSettings"),
     out(HYPOTHESIS, "Hypotheses", "Hypotheses"),
     out(HYPOTHESIS, "Quantity", "Quantity"),
@@ -164,41 +195,29 @@ const TYPES: &[Entry] = &[
     out(HYPOTHESIS, "TestReply", "TestReply"),
 ];
 
-/// Felt der Rust sender en tekst grensesnittet kjenner de mulige verdiene til.
+/// Felt der Rust har en tekst eller en annen type enn den grensesnittet skal bruke. Verdiene
+/// kommer fra typene over og fra konstantene i `contract.ts`.
 const OVERRIDES: &[(&str, &str)] = &[
-    ("ConicInfo.subtype", r#""circle" | "ellipse" | "hyperbola" | "parabola" | "degenerate""#),
-    ("AppNotice.kind", r#""damaged" | "partial" | "locked" | "newerFormat""#),
     ("ToolClick.xRange", "[number, number] | null"),
     ("ViewUpdate.graphics", "Bounds | null"),
     ("ViewUpdate.graphics2", "Bounds | null"),
-    ("AppSettings.language", r#"import("../i18n").Language"#),
-    ("CalcTranslation.language", r#"import("../i18n").Language"#),
-    ("AppSettings.theme", r#"import("../theme").Theme"#),
+    ("AppSettings.language", "Language"),
+    ("CalcTranslation.language", "Language"),
+    ("CompletionContext.language", "Language"),
+    ("AppSettings.theme", "Theme"),
     ("ImageRequest.view", "ViewId"),
     ("AnimationRequest.view", "ViewId"),
-    ("CellDto.kind", r#""number" | "text" | "error" | "empty""#),
     ("Settings.distribution", "Distribution"),
     ("Settings.params", "Partial<Record<Distribution, Record<string, string>>>"),
     ("Computed.distribution", "Distribution"),
     ("TestSettings.kind", "TestKind"),
-    ("TestSettings.alternative", r#""two" | "less" | "greater""#),
-    ("TestOutcome.warnings", r#"("smallExpected" | "smallProportion" | "scaledExpected")[]"#),
+    ("TestSettings.alternative", "TestSide"),
 ];
 
-/// Navnene overstyringene over bruker, uten egen type i Rust.
-const PRELUDE: &str = r#"import type { Distribution } from "./contract";
+/// Navnene overstyringene over henter fra `contract.ts`.
+const PRELUDE: &str = r#"import type { Distribution, Language, Theme, ViewId } from "./contract";
 
-export type ViewId = "graphics" | "graphics2";
-
-export const TESTS = [
-  "zMean",
-  "tMean",
-  "proportion",
-  "welch",
-  "chiFit",
-  "chiIndependence",
-] as const;
-export type TestKind = (typeof TESTS)[number];
+export type { ViewId };
 "#;
 
 const HEADER: &str = "// GENERERT fra Rust av crates/skolecas-api/tests/contract. Ikke rediger.\n\
@@ -227,6 +246,14 @@ fn quoted(values: &[&str]) -> String {
     values.iter().map(|v| format!("\n  \"{v}\",")).collect()
 }
 
+/// En liste med verdier og typen for dem.
+fn list(name: &str, one: &str, values: &[&str]) -> String {
+    format!(
+        "export const {name} = [{}\n] as const;\nexport type {one} = (typeof {name})[number];\n",
+        quoted(values)
+    )
+}
+
 #[test]
 fn generated_types_are_up_to_date() {
     let types = typescript::declarations(&root().join("crates"), TYPES, OVERRIDES);
@@ -241,14 +268,18 @@ fn generated_constants_are_up_to_date() {
     let union: String = commands.iter().map(|c| format!("\n  | \"{c}\"")).collect();
     let distributions: Vec<&str> =
         skolecas_num::DistributionFamily::ALL.iter().map(|f| f.id()).collect();
+    let languages = Language::ALL.map(Language::code);
     let text = format!(
         "{HEADER}\n\
          /** Alle kommandoene grensesnittet kan sende. */\n\
          export type Command ={union};\n\n\
          /** Kommandoer som kan vise en filvelger. */\n\
          export const FILE_COMMANDS: readonly Command[] = [{files}\n];\n\n\
-         export const DISTRIBUTIONS = [{distributions}\n] as const;\n\
-         export type Distribution = (typeof DISTRIBUTIONS)[number];\n\n\
+         {lists}\n\
+         /** Feilkoden når motoren har krasjet og blitt startet på nytt. */\n\
+         export const ENGINE_PANIC = \"{ENGINE_PANIC}\";\n\
+         /** Foran navnet på et verktøy brukeren har laget. */\n\
+         export const CUSTOM_TOOL_PREFIX = \"{CUSTOM_TOOL_PREFIX}\";\n\n\
          /** Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler. */\n\
          export const POINT_LABEL_PX = {POINT_LABEL_PX};\n\
          /** Lengden på sporet til en glider i grafikkfeltet, i skjermpiksler. */\n\
@@ -261,7 +292,15 @@ fn generated_constants_are_up_to_date() {
          /** CSS-variablene objekter får farge fra, i rekkefølge. */\n\
          export const OBJECT_PALETTE = [{palette}\n] as const;\n",
         files = quoted(&FILE_COMMANDS),
-        distributions = quoted(&distributions),
+        lists = [
+            list("DISTRIBUTIONS", "Distribution", &distributions),
+            list("LANGUAGES", "Language", &languages),
+            list("THEMES", "Theme", &THEMES),
+            list("APPS", "AppId", &app_ids()),
+            list("VIEWS", "ViewId", &VIEW_IDS),
+            list("MENU_ACTIONS", "MenuAction", &MENU_ACTIONS),
+        ]
+        .concat(),
         cols = skolecas_geo::spreadsheet::MAX_COLS,
         rows = skolecas_geo::spreadsheet::MAX_ROWS,
         palette = quoted(&skolecas_geo::PALETTE),

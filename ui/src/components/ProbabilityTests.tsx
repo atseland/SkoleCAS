@@ -6,6 +6,7 @@ import {
   fieldErrorText,
   probabilityApi,
   settings,
+  TEST_SIDES,
   TESTS,
   type Settings,
   type TestKind,
@@ -153,7 +154,7 @@ export default function ProbabilityTests() {
                 save({ alternative: e.currentTarget.value as TestSettings["alternative"] })
               }
             >
-              <For each={["two", "less", "greater"] as const}>
+              <For each={TEST_SIDES}>
                 {(id) => (
                   <option value={id} selected={id === test().alternative}>
                     {t(`probability.alternative.${id}`)}

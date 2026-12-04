@@ -72,8 +72,8 @@ mod vector_form;
 mod wire;
 
 pub use a11y::{A11yObject, A11yView};
-pub use appdata::AppNotice;
-pub use conic::ConicDto;
+pub use appdata::{AppNotice, NoticeKind};
+pub use conic::{ConicDto, ConicSubtype};
 pub use dto::{CalcDto, CalcResult, CalcTranslation};
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
@@ -88,7 +88,7 @@ pub use host::Host;
 pub use props::{ObjectPatch, PropsDto};
 pub use session::Session;
 pub use settings::{AppSettings, DocSettings, LayoutState, PanelSize, ViewState, ViewUpdate};
-pub use sheet::{CellDto, SheetReply, SheetView};
+pub use sheet::{CellDto, CellKind, SheetReply, SheetView};
 pub use snapshot::{Known, Snapshot};
 pub use space::{SceneQuality, SpaceToolClick};
 pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};

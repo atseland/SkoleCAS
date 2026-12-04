@@ -26,28 +26,34 @@ const EXACT: f64 = 1e-11;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConicDto {
-    /// `circle`, `ellipse`, `hyperbola`, `parabola` eller `degenerate`.
-    pub subtype: String,
+    pub subtype: ConicSubtype,
     /// Likningen vises på generell form i stedet for standardform.
     pub general: bool,
 }
 
-fn subtype_name(kind: ConicType) -> &'static str {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ConicSubtype {
+    Circle,
+    Ellipse,
+    Hyperbola,
+    Parabola,
+    Degenerate,
+}
+
+fn subtype_of(kind: ConicType) -> ConicSubtype {
     match kind {
-        ConicType::Circle => "circle",
-        ConicType::Ellipse => "ellipse",
-        ConicType::Hyperbola => "hyperbola",
-        ConicType::Parabola => "parabola",
-        ConicType::Degenerate => "degenerate",
+        ConicType::Circle => ConicSubtype::Circle,
+        ConicType::Ellipse => ConicSubtype::Ellipse,
+        ConicType::Hyperbola => ConicSubtype::Hyperbola,
+        ConicType::Parabola => ConicSubtype::Parabola,
+        ConicType::Degenerate => ConicSubtype::Degenerate,
     }
 }
 
 pub(crate) fn info(object: &GeoObject) -> Option<ConicDto> {
     let GeoValue::Conic(c) = &object.value else { return None };
-    Some(ConicDto {
-        subtype: subtype_name(c.kind()).to_owned(),
-        general: object.style.look.general_form,
-    })
+    Some(ConicDto { subtype: subtype_of(c.kind()), general: object.style.look.general_form })
 }
 
 /// `v` som brøk med liten nevner.
@@ -522,7 +528,7 @@ mod tests {
     fn general_form_and_toggle() {
         let mut s = Session::new();
         let o = ok(&mut s, "x^2/9 + y^2/4 = 1");
-        assert_eq!(o.conic.as_ref().unwrap().subtype, "ellipse");
+        assert_eq!(o.conic.as_ref().unwrap().subtype, ConicSubtype::Ellipse);
         assert!(s.conic_form(o.id, true));
         let o = s.objects().remove(0);
         assert_eq!(o.exact_value.unwrap().text, "4x^2 + 9y^2 - 36 = 0");

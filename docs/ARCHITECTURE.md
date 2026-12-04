@@ -167,7 +167,8 @@ Dette finnes ett sted og skal ikke kopieres:
   lagres langt).
 - **Eksportpaletten** (`PALETTE` og `INK` i `skolecas-api/src/svg.rs`, brukt av både SVG og PNG)
   følger det lyse temaet i CSS-variablene; en test i `svg.rs` sammenligner dem.
-- **Mål grensesnittet og tegningen deler** (`POINT_LABEL_PX`, `SLIDER_PX`, `KNOB_PX`):
+- **Mål og faste verdier grensesnittet og motoren deler** (`POINT_LABEL_PX`, `SLIDER_PX`,
+  `KNOB_PX`, visningene, delappene, temaene, språkene, menyvalgene, forstavelsen til egne verktøy):
   `skolecas_api::contract`, som skriver dem til `ui/src/generated/`.
 - **Base64:** `skolecas-api/src/base64.rs`.
 
@@ -444,7 +445,8 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 - **Kontrakten genereres.** `ui/src/generated/` skrives fra Rust og redigeres aldri for hånd. En ny
   rpc-kommando føres i `skolecas_api::contract` (`READ_COMMANDS` eller `WRITE_COMMANDS`, eventuelt
   `SUPERSEDABLE_COMMANDS`/`SHELL_COMMANDS`), og lesekommandoer får eksempelargumenter i
-  `tests/contract/commands.rs`. En ny DTO føres i `TYPES` i `tests/contract/main.rs`. Skriv filene
+  `tests/contract/commands.rs`. En ny DTO føres i `TYPES` i `tests/contract/main.rs`; et svar skrives som en type
+  med `Serialize`, ikke med `json!`, og et felt med faste verdier som en enum. Skriv filene
   med `UPDATE_TS=1 cargo test -p skolecas-api --test contract`; testen feiler ved drift.
 - **Én henting per endring.** `ui_snapshot` gir objektene, dokumenttilstanden og listene som er
   endret (CAS-rader, egne verktøy). Tilstand som alle paneler trenger, legges der framfor som en ny

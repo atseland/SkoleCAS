@@ -1,18 +1,8 @@
 // GENERERT fra Rust av crates/skolecas-api/tests/contract. Ikke rediger.
 // Oppdater med: UPDATE_TS=1 cargo test -p skolecas-api --test contract
-import type { Distribution } from "./contract";
+import type { Distribution, Language, Theme, ViewId } from "./contract";
 
-export type ViewId = "graphics" | "graphics2";
-
-export const TESTS = [
-  "zMean",
-  "tMean",
-  "proportion",
-  "welch",
-  "chiFit",
-  "chiIndependence",
-] as const;
-export type TestKind = (typeof TESTS)[number];
+export type { ViewId };
 
 /** Utsnitt av verdensplanet og størrelsen det tegnes i (CSS-piksler). */
 export interface Viewport {
@@ -286,7 +276,7 @@ export interface CalcAnswer {
 
 /** Et svar fra kalkulatoren skrevet på språket `language`. */
 export interface CalcTranslation {
-  language: import("../i18n").Language;
+  language: Language;
   inputLatex: string;
   exact: Value;
   decimal: Value;
@@ -299,26 +289,40 @@ export type CalcResult =
   | { status: "ok"; answer: CalcAnswer }
   | ({ status: "error"; start: number; end: number } & EngineError);
 
+export type ConicSubtype = "circle" | "ellipse" | "hyperbola" | "parabola" | "degenerate";
+
 /** Det algebrafeltet trenger å vite om et kjeglesnitt. */
 export interface ConicInfo {
-  /** `circle`, `ellipse`, `hyperbola`, `parabola` eller `degenerate`. */
-  subtype: "circle" | "ellipse" | "hyperbola" | "parabola" | "degenerate";
+  subtype: ConicSubtype;
   /** Likningen vises på generell form i stedet for standardform. */
   general: boolean;
 }
 
+/** Hva som er galt med en fil. */
+export type NoticeKind = "damaged" | "partial" | "locked" | "newerFormat";
+
 /** Noe brukeren bør få vite om filene. Grensesnittet setter sammen teksten. */
 export interface AppNotice {
-  /**
-   * `damaged` (flyttet til side), `partial` (noe kunne ikke leses; hele fila er kopiert),
-   * `locked` (kunne ikke flyttes og blir ikke overskrevet) eller `newerFormat`.
-   */
-  kind: "damaged" | "partial" | "locked" | "newerFormat";
+  kind: NoticeKind;
   file?: string;
   /** Navnet på den skadede kopien. */
   movedTo?: string;
   /** Filformatet til et dokument fra en nyere versjon. */
   version?: string;
+}
+
+/** Svaret på en filkommando. */
+export interface Done {
+  /** `false` når brukeren avbrøt filvelgeren. */
+  done: boolean;
+}
+
+/** Svaret på en CSV-import. */
+export interface CsvImport {
+  /** `false` når brukeren avbrøt filvelgeren. */
+  done: boolean;
+  /** Det brukeren bør få vite om innholdet som ble lest inn. */
+  notice?: EngineError;
 }
 
 /** Det en sletting fjernet. */
@@ -387,13 +391,9 @@ export interface DocSettings {
   graphics2: GraphicsSettings;
 }
 
-/**
- * Appens egne valg, felles for alle dokumenter. Felt som ikke er valgt, bestemmes av
- * grensesnittet.
- */
 export interface AppSettings {
-  language: import("../i18n").Language | null;
-  theme: import("../theme").Theme | null;
+  language: Language | null;
+  theme: Theme | null;
   /** Skriftstørrelsen i grensesnittet, i piksler. */
   fontSize: number | null;
   /** Valgene nye dokumenter får. */
@@ -618,6 +618,9 @@ export interface ImageRequest {
 
 export type Align = "auto" | "left" | "center" | "right";
 
+/** Hva en celle inneholder. */
+export type CellKind = "number" | "text" | "error" | "empty";
+
 export interface CellDto {
   col: number;
   row: number;
@@ -625,8 +628,7 @@ export interface CellDto {
   input: string;
   /** Teksten cellen viser. */
   text: string;
-  /** `number`, `text`, `error` eller `empty`. */
-  kind: "number" | "text" | "error" | "empty";
+  kind: CellKind;
   bold: boolean;
   /** `left`, `center`, `right` eller `auto`. */
   align: Align;
@@ -788,6 +790,13 @@ export interface NewTool {
   library?: boolean;
 }
 
+/** Svaret på en import av verktøy; `added` og `skipped` mangler når brukeren avbrøt. */
+export interface ToolImport {
+  done: boolean;
+  added?: string[];
+  skipped?: number;
+}
+
 export type AnimationFormat = "gif" | "frames";
 
 export interface AnimationRequest {
@@ -897,6 +906,135 @@ export interface Style3 {
   dashed: boolean;
   /** Diameter for punkter, skriftstørrelse for tekst, i skjermpiksler. */
   pointSize: number;
+}
+
+/** Et punkt eller en vektor i rommet: `[x, y, z]`. */
+export type Vec3 = [number, number, number];
+
+/** Boksen scenen er klippet mot. */
+export interface ViewBox {
+  min: Vec3;
+  max: Vec3;
+}
+
+/**
+ * Et element i scenen slik visningen får det (`Item3` med tabellene pakket).
+ * Tabellene er base64 av `f32` og `u32`, minste byte først.
+ */
+export type Item3 =
+  | { type: "mesh"; positions: string; normals: string; indices: string; edges: string; style: Style3; object: number | null }
+  | { type: "polyline"; points: string; style: Style3; object: number | null }
+  | { type: "point"; pos: [number, number, number]; style: Style3; label: string | null; object: number | null; draggable: boolean }
+  | { type: "label"; pos: [number, number, number]; text: string; style: Style3; object: number | null };
+
+/** Svaret på `scene3`. */
+export interface Scene {
+  view: ViewBox;
+  items: Item3[];
+}
+
+/** Feltet det skrives i. */
+export type Field = "algebra" | "cas" | "calculator" | "sheet";
+
+export const CATEGORIES = ["algebra", "functions", "geometry", "space", "statistics", "probability", "sheet", "cas", "lists", "text"] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export interface HelpSignature {
+  label: string;
+  fields: Field[];
+}
+
+export interface Example {
+  /** Nummeret til eksempelet i oppføringen. */
+  index: number;
+  line: string;
+  /** Linjene i algebrafeltet som lager objektene eksempelet bruker. */
+  setup: string[];
+  fields: Field[];
+}
+
+export interface Help {
+  /** Det norske navnet; nøkkelen til oppføringen. */
+  id: string;
+  /** Navnet på grensesnittets språk. */
+  name: string;
+  aliases: string[];
+  category: Category;
+  description: string;
+  signatures: HelpSignature[];
+  examples: Example[];
+}
+
+/** En del av listen i hjelpen som står for seg, utenom kategoriene. */
+export type HelpGroup = "common" | "constants";
+
+export interface HelpItem {
+  id: string;
+  name: string;
+  category: Category;
+  description: string;
+  group?: HelpGroup;
+}
+
+/** Et eksempel gjort klart til å settes inn. */
+export interface PreparedExample {
+  line: string;
+  field: Field;
+  /** Linjene som ble lagt til i dokumentet. */
+  added: string[];
+}
+
+/** Alt motoren ikke vet om feltet. */
+export interface CompletionContext {
+  field?: Field;
+  language?: Language;
+  /** Navn brukeren nylig har valgt, det siste først. */
+  recent?: string[];
+  /** Brukeren ba om listen (Ctrl/Cmd+mellomrom). */
+  force?: boolean;
+}
+
+export type SuggestionKind = "command" | "function" | "constant" | "object" | "tool";
+
+export interface CompletionSuggestion {
+  /** Navnet som huskes som nylig brukt. */
+  id: string;
+  kind: SuggestionKind;
+  /** Det som vises: signaturen, eller navnet på et objekt. */
+  label: string;
+  description: string;
+  /** Teksten som settes inn i stedet for `Completion::from`..`Completion::to`. */
+  insert: string;
+  /** Plassholderne i `insert`, i UTF-16 fra starten av den. */
+  placeholders: [number, number][];
+  /** Hvor markøren skal stå i `insert` når det ikke er noen plassholdere. */
+  caret: number;
+  /** Objektets type, når forslaget er et objekt. */
+  objectKind: ObjectKind | null;
+}
+
+export interface SignatureHint {
+  name: string;
+  label: string;
+  /** Plassen til hver parameter i `label`. */
+  params: [number, number][];
+  /** Parameteren markøren står i. */
+  active: number;
+  description: string;
+  /** Antall andre signaturer for kommandoen i dette feltet. */
+  others: number;
+}
+
+export interface Completion {
+  /** Ordet som erstattes, i UTF-16. */
+  from: number;
+  to: number;
+  suggestions: CompletionSuggestion[];
+  signature: SignatureHint | null;
+}
+
+export interface CommandAt {
+  name: string;
 }
 
 export const MODES = ["left", "between", "right"] as const;
@@ -1030,13 +1168,24 @@ export interface Tick {
   label: string;
 }
 
+export const TESTS = ["zMean", "tMean", "proportion", "welch", "chiFit", "chiIndependence"] as const;
+/** Testene skjemaet har. */
+export type TestKind = (typeof TESTS)[number];
+
+export const TEST_SIDES = ["two", "less", "greater"] as const;
+/** Siden den alternative hypotesen går til. */
+export type TestSide = (typeof TEST_SIDES)[number];
+
+/** Et forbehold om resultatet. */
+export type TestWarning = "smallExpected" | "smallProportion" | "scaledExpected";
+
 /** Valgene og feltene i testskjemaet. Lagres i dokumentet. */
 export interface TestSettings {
-  /** `zMean`, `tMean`, `proportion`, `welch`, `chiFit` eller `chiIndependence`. */
+  /** En `TestKind`. */
   kind: TestKind;
   fields: Record<string, string>;
-  /** `two`, `less` eller `greater`. */
-  alternative: "two" | "less" | "greater";
+  /** En `TestSide`. */
+  alternative: TestSide;
   /** Signifikansnivået. */
   alpha: string;
 }
@@ -1079,8 +1228,7 @@ export interface TestOutcome {
   interval: ConfidenceInterval | null;
   /** Forventede frekvenser i kjikvadrattestene. */
   expected: string[][] | null;
-  /** Koder for forbehold: `smallExpected`, `smallProportion`, `scaledExpected`. */
-  warnings: ("smallExpected" | "smallProportion" | "scaledExpected")[];
+  warnings: TestWarning[];
 }
 
 export interface TestReply {

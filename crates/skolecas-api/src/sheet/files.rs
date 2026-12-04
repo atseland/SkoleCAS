@@ -4,14 +4,25 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use serde_json::{Value, json};
+use serde::Serialize;
+use serde_json::Value;
 use skolecas_expr::{Message, msg};
 
 use super::Cell;
 use crate::files::done;
 use crate::rpc::{FileChooser, lock};
-use crate::wire::arguments;
+use crate::wire::{arguments, reply};
 use crate::{ErrorDto, Host, deep};
+
+/// Svaret på en CSV-import.
+#[derive(Debug, Clone, Serialize)]
+pub struct CsvImport {
+    /// `false` når brukeren avbrøt filvelgeren.
+    pub done: bool,
+    /// Det brukeren bør få vite om innholdet som ble lest inn.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notice: Option<ErrorDto>,
+}
 
 /// Største CSV-fil som leses.
 const MAX_CSV_BYTES: u64 = 4 * 1024 * 1024;
@@ -61,7 +72,7 @@ pub(crate) fn import_file(
     let Some(path) = chooser.open_csv_path() else { return done(false) };
     let text = read_csv(&path)?;
     let notice = lock(host).import_csv(&a.cell, &text, document)?;
-    Ok(json!({ "done": true, "notice": notice }))
+    reply(CsvImport { done: true, notice })
 }
 
 pub(crate) fn export_file(

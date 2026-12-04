@@ -44,9 +44,9 @@ export type {
   TestReply,
   Tick,
 };
-import { MODES, TESTS } from "./generated/dto";
+import { MODES, TEST_SIDES, TESTS } from "./generated/dto";
 import { serial } from "./queue";
-export { MODES, TESTS };
+export { MODES, TEST_SIDES, TESTS };
 export { DISTRIBUTIONS };
 
 export const fieldErrorText = (error: FieldError) => errorText(error);
