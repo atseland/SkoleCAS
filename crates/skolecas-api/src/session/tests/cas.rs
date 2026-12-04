@@ -339,6 +339,11 @@ fn remembered_rows_follow_every_change() {
     assert_eq!(check(&s), start);
     assert!(s.redo());
     check(&s);
+    // En annen endring etter angring får ikke nummeret til den som ble angret.
+    assert!(s.undo());
+    check(&s);
+    s.set_slider(a.id, -3.0, None);
+    check(&s);
     change(&mut s, |c| {
         c.rounding =
             skolecas_doc::Rounding { mode: skolecas_doc::RoundingMode::Decimals, digits: 1 }

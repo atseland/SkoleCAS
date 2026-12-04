@@ -354,7 +354,8 @@ så lagring, angring og navnebytte følger med.
 - En sikkerhetskopi fra forrige kjøring fjernes bare når brukeren har svart (`Host::recover`).
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
   (`skolecas-api/src/deep.rs`).
-- Ukjente felt øverst i `document.json` fra en nyere underversjon beholdes, og brukeren får beskjed.
+- Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i
+  `skolecas-api/tests/file_compat.rs` og `preserved.rs`), og brukeren får beskjed.
 
 ## Skallet: motorkø, panic og avslutning
 

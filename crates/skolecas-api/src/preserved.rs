@@ -8,13 +8,24 @@
 //! * i et objekt og stilen dets: samme objekt (også etter nytt navn) av samme slag;
 //! * i verktøydefinisjonen: dessuten samme verktøy med de samme argumentene;
 //! * i en CAS-rad: samme inntasting og operasjon, og i svaret: samme svar;
-//! * i formateringen av en celle: samme innhold i cellen.
+//! * i formateringen av en celle: samme innhold i cellen; for en celle uten innhold dessuten
+//!   samme formatering.
 //!
-//! Delene panelene eier (`probability`, `dynamics` og `customTools`), skrives av dem; ukjente felt
-//! der står bare til panelet skriver delen på nytt.
+//! `probability` beholdes slik den ble lest, til panelet skriver den på nytt.
+//!
+//! Dette bevares ikke:
+//!
+//! * ukjente felt i utsnittet, kameraet og avrundingen;
+//! * ukjente felt i `dynamics` og i de leselige verktøyene i `customTools`, som appen skriver på
+//!   nytt av egne typer ved hver lagring;
+//! * et ukjent valg (f.eks. vinkelenhet eller strektype), som blir til standardvalget.
+//!
+//! Et ukjent slag objekt eller verktøy, `style: null` og tall utenfor det en kjent verdi rommer,
+//! stopper hele filen.
 
 use std::collections::HashMap;
 
+use serde::Deserialize;
 use serde_json::{Map, Value};
 use skolecas_doc::{CasMode, CasRow, Document, ObjectRecord, UnknownFields};
 use skolecas_geo::spreadsheet::CellFormat;
@@ -179,6 +190,11 @@ fn add_missing(fields: &mut Map<String, Value>, unknown: &UnknownFields) {
     }
 }
 
+/// Den delen av en lagret celleformatering appen kjenner.
+fn recognised(format: Option<&Value>) -> CellFormat {
+    format.and_then(|f| CellFormat::deserialize(f).ok()).unwrap_or_default()
+}
+
 /// Ukjente felt i `spreadsheetLayout`: ved siden av formateringen og bredden, og i formateringen
 /// av hver celle.
 fn restore_layout(loaded: &Document, out: &mut Document) {
@@ -203,7 +219,13 @@ fn restore_layout(loaded: &Document, out: &mut Document) {
             .filter(|(name, _)| known.get(name.as_str()).is_none())
             .map(|(name, value)| (name.clone(), value.clone()))
             .collect();
-        if unknown.is_empty() || loaded.spreadsheet.get(cell) != out.spreadsheet.get(cell) {
+        // En celle uten innhold har bare formateringen å kjennes igjen på.
+        let input = loaded.spreadsheet.get(cell);
+        let now = layout.get("formats").and_then(|f| f.get(cell));
+        if unknown.is_empty()
+            || input != out.spreadsheet.get(cell)
+            || (input.is_none() && recognised(Some(format)) != recognised(now))
+        {
             continue;
         }
         let formats = layout.entry("formats").or_insert_with(|| Value::Object(Map::new()));

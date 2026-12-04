@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{Value, json};
+use skolecas_api::rpc::call;
 use skolecas_api::{CasMode, Host, InputResult, LayoutState, PanelSize, ViewUpdate};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
@@ -65,6 +66,11 @@ fn ordinary(dir: &TempDir) -> Value {
     host.session.sheet_set("A1", "3").unwrap();
     host.session.sheet_set("B2", "=A1*2").unwrap();
     host.session.sheet_bold("A1", true).unwrap();
+    // En celle med bare formatering.
+    host.session.sheet_bold("C5", true).unwrap();
+    let mut probability = host.session.probability_settings();
+    probability.cumulative = true;
+    host.session.set_probability_settings(&probability).unwrap();
     let state = host.session.view_state();
     host.session.set_view_state(ViewUpdate {
         generation: state.generation,
@@ -96,6 +102,8 @@ const PLACES: &[&str] = &[
     "/casRows/1",
     "/spreadsheetLayout",
     "/spreadsheetLayout/formats/A1",
+    "/spreadsheetLayout/formats/C5",
+    "/probability",
     "/views",
     "/views/graphics",
     "/views/graphics2",
@@ -222,6 +230,27 @@ fn unknown_fields_are_not_moved_to_other_content() {
     assert!(!read(&fresh).to_string().contains("fraSenere"));
 }
 
+/// Nullstilles formateringen, står det ukjente igjen i en celle med samme innhold, og filen kan
+/// leses. En celle uten innhold har bare formateringen å kjennes igjen på.
+#[test]
+fn unknown_cell_format_fields_after_a_reset() {
+    let dir = TempDir::new();
+    let path = dir.join("ny.skcas");
+    write(&path, &newer(&dir));
+    let mut host = Host::new(None);
+    host.open(path.clone()).unwrap();
+    host.session.sheet_bold("A1", false).unwrap();
+    host.session.sheet_bold("C5", false).unwrap();
+    host.save_to(path.clone()).unwrap();
+    let saved = read(&path);
+    assert_kept(&saved, &["/spreadsheetLayout", "/spreadsheetLayout/formats/A1"]);
+    assert_eq!(saved.pointer("/spreadsheetLayout/formats/C5"), None);
+    let mut again = Host::new(None);
+    again.open(path.clone()).unwrap();
+    again.save_to(path.clone()).unwrap();
+    assert_kept(&read(&path), &["/spreadsheetLayout", "/spreadsheetLayout/formats/A1"]);
+}
+
 /// Sikkerhetskopien tar med seg feltene.
 #[test]
 fn unknown_fields_survive_autosave_and_recovery() {
@@ -242,14 +271,41 @@ fn unknown_fields_survive_autosave_and_recovery() {
     assert_kept(&read(&recovered), PLACES);
 }
 
-/// Begrensninger: utsnittet, kameraet og avrundingen er lukkede verdier, og delene panelene eier,
-/// skrives på nytt av dem.
+/// Begrensninger: utsnittet, kameraet og avrundingen er lukkede verdier, og `dynamics` og de
+/// leselige verktøyene skrives på nytt av appens egne typer.
 #[test]
 fn unknown_fields_inside_values_the_app_rewrites_are_not_kept() {
     let dir = TempDir::new();
-    let mut document = ordinary(&dir);
+    let mut host = Host::new(None);
+    let ids = [
+        input(&mut host, "A = (0, 0)"),
+        input(&mut host, "B = (2, 0)"),
+        input(&mut host, "M = Midtpunkt(A, B)"),
+    ];
+    let layout = json!({ "app": "cas", "perspective": true,
+                         "panels": [{ "id": "cas", "size": 1.0 }] });
+    for (command, args) in [
+        ("perspective_save", json!({ "name": "p", "scope": "document", "layout": layout })),
+        (
+            "customtool_create",
+            json!({ "name": "Midten", "help": "", "icon": "", "inputs": &ids[..2],
+                    "outputs": &ids[2..], "library": false }),
+        ),
+    ] {
+        call(&mut host, command, args).unwrap();
+    }
+    let path = dir.join("vanlig.skcas");
+    host.save_to(path.clone()).unwrap();
+    let mut document = read(&path);
     document["format"]["minor"] = json!(9);
-    let places = ["/views/graphics/viewport", "/views/view3d/camera", "/settings/rounding"];
+    let places = [
+        "/views/graphics/viewport",
+        "/views/view3d/camera",
+        "/settings/rounding",
+        "/dynamics",
+        "/dynamics/perspectives/0",
+        "/customTools/0",
+    ];
     for place in places {
         document.pointer_mut(place).unwrap()["fraSenere"] = json!(1);
     }
@@ -262,4 +318,31 @@ fn unknown_fields_inside_values_the_app_rewrites_are_not_kept() {
     for place in places {
         assert_eq!(saved.pointer(place).unwrap().get("fraSenere"), None, "{place}");
     }
+}
+
+/// Begrensninger: innhold appen ikke kan lese, stopper hele filen, mens et ukjent valg blir til
+/// standardvalget.
+#[test]
+fn newer_content_the_app_cannot_read_rejects_the_file_or_takes_the_default() {
+    let dir = TempDir::new();
+    let mut document = ordinary(&dir);
+    document["format"]["minor"] = json!(9);
+    let path = dir.join("ny.skcas");
+    for (place, value) in [
+        ("/objects/0/kind", json!("fraSenere")),
+        ("/objects/0/toolDefinition/tool", json!("FraSenere")),
+        ("/objects/0/style", Value::Null),
+        ("/settings/fontSize", json!(100_000)),
+    ] {
+        let mut changed = document.clone();
+        *changed.pointer_mut(place).unwrap_or_else(|| panic!("ingen «{place}»")) = value;
+        write(&path, &changed);
+        assert!(Host::new(None).open(path.clone()).is_err(), "{place}");
+    }
+    document["settings"]["angleUnit"] = json!("fraSenere");
+    write(&path, &document);
+    let mut host = Host::new(None);
+    host.open(path.clone()).unwrap();
+    host.save_to(path.clone()).unwrap();
+    assert_eq!(read(&path)["settings"]["angleUnit"], json!("degrees"));
 }
