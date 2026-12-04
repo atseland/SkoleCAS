@@ -5,7 +5,7 @@ use skolecas_doc::Language;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use skolecas_expr::{
-    EmptyEnv, Expr, ParseError, Span, eval_f64, language_scope, parse_with, to_latex,
+    EmptyEnv, Expr, ParseError, Span, eval_f64, language_scope, parse_with, to_latex, to_text,
 };
 use skolecas_geo::angles;
 
@@ -41,7 +41,17 @@ fn written(input: &Expr, read: &Expr, decimal: &Decimal) -> CalcDto {
     let statement = result::is_statement(read);
     let decimal_result = vec![result::decimal(Some(&exact), decimal.clone(), statement)];
     let (note, translations) = (None, Vec::new());
-    CalcDto { input_latex, exact, decimal, result: lines, decimal_result, note, translations }
+    let reuse = to_text(read);
+    CalcDto {
+        input_latex,
+        exact,
+        decimal,
+        reuse,
+        result: lines,
+        decimal_result,
+        note,
+        translations,
+    }
 }
 
 /// Svaret på språket `chosen`, med oversettelsene der ordlyden er en annen. `note` er en kode
@@ -75,13 +85,31 @@ fn answered(
     CalcResult::Ok { answer: Box::new(answer) }
 }
 
+/// `ans` eller `ans3`.
+fn names_answer(name: &str) -> bool {
+    name.strip_prefix(ANSWER).is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Har svaret et vilkår («når a ≥ 0», «k ∈ ℤ»)? Bare slike skrives annerledes enn de leses.
+fn conditional(answer: &Expr) -> bool {
+    skolecas_cas::display_text(answer) != to_text(answer)
+}
+
+/// Står et vilkår i `expr` et sted der `shown`, teksten svaret vises med, har den interne formen?
+/// Vilkår skrives ut ved svaret selv og i lister, men ikke i punkter eller funksjonsuttrykk.
+fn unrendered(expr: &Expr, shown: &str) -> bool {
+    matches!(expr, Expr::Call { .. }) && conditional(expr) && shown.contains(&to_text(expr))
+        || expr.children().into_iter().any(|part| unrendered(part, shown))
+}
+
 fn failure(e: Message, text: &str) -> CalcResult {
     let error = crate::errors::explained(e, text).into();
     CalcResult::Error { error, start: 0, end: text.encode_utf16().count() }
 }
 
 impl Session {
-    /// Regn ut uten å lagre noe. `answers` er de tidligere svarene, eldste først.
+    /// Regn ut uten å lagre noe. `answers` er de tidligere svarene ([`CalcDto::reuse`]), eldste
+    /// først.
     pub fn calculate(&self, text: &str, answers: &[String]) -> CalcResult {
         let _format = self.format_scope();
         let c = self.construction();
@@ -90,10 +118,9 @@ impl Session {
         let radians = |e: Expr| if degrees { angles::radian_form(&e) } else { e };
         let answers = &answers[answers.len().saturating_sub(MAX_ANSWERS)..];
         let mut ctx = c.parse_context();
-        let names: Vec<String> = (1..=answers.len())
-            .map(|n| format!("{ANSWER}{n}"))
-            .chain([ANSWER.to_owned()])
-            .collect();
+        // Alle numrene er navn, ellers leses `ans5` før det finnes som `ans·5`.
+        let names: Vec<String> =
+            (1..=MAX_ANSWERS).map(|n| format!("{ANSWER}{n}")).chain([ANSWER.to_owned()]).collect();
         for name in &names {
             ctx.define_variable(name.clone());
         }
@@ -115,33 +142,65 @@ impl Session {
         };
         let mut definitions = cas_engine::definitions(c);
         let used = expr.free_symbols();
-        let given = answers.iter().enumerate().map(|(i, a)| (format!("{ANSWER}{}", i + 1), a));
-        for (name, answer) in given.chain(answers.last().map(|a| (ANSWER.to_owned(), a))) {
-            if used.contains(&name)
-                && let Ok(value) = parse_with(answer, &c.parse_context())
-            {
-                // Svaret står slik det ble lest, så det regnes om som annen inntasting.
-                definitions.insert(name, Definition { params: None, value: radians(value) });
+        // Det første brukte svaret som har et vilkår.
+        let mut limited = None;
+        for name in used.iter().filter(|n| names_answer(n)) {
+            let answer = match name.strip_prefix(ANSWER) {
+                Some("") => answers.last(),
+                Some(n) => n.parse::<usize>().ok().and_then(|n| answers.get(n.checked_sub(1)?)),
+                None => None,
+            };
+            let Some(answer) = answer else {
+                // Et objekt i dokumentet kan hete det samme.
+                if definitions.contains_key(name) {
+                    continue;
+                }
+                let message = match answers.is_empty() {
+                    true => msg!("noAnswer"),
+                    false => msg!("calc.noSuchAnswer", name = name),
+                };
+                return failure(message, text);
+            };
+            let value = match c.parse_stored(answer) {
+                Ok(value) => value,
+                Err(e) => {
+                    return failure(
+                        msg!("calc.unreadAnswer", name = name, reason = e.message),
+                        text,
+                    );
+                }
+            };
+            if conditional(&value) {
+                limited.get_or_insert_with(|| name.clone());
             }
+            // Svaret står slik det ble lest, så det regnes om som annen inntasting.
+            definitions.insert(name.clone(), Definition { params: None, value: radians(value) });
         }
-        if used.contains(ANSWER) && !definitions.contains_key(ANSWER) {
-            return failure(msg!("noAnswer"), text);
-        }
+        // Alene gjentas svaret; regnet videre med kan et vilkår stoppe utregningen.
+        let refusal = |reason: Message| match &limited {
+            Some(name) if !matches!(&expr, Expr::Symbol(_)) => {
+                msg!("calc.conditionalAnswer", name = name, reason = reason)
+            }
+            _ => reason,
+        };
         let input = expr.clone();
         // Målefunksjoner og fordelinger kjenner den symbolske motoren ikke.
-        let asked = cas_rows::measured(&radians(expr), c, &definitions);
+        let asked = cas_rows::measured(&radians(expr.clone()), c, &definitions);
         let cas = self.cas();
         let exact = match crate::probability::cas_value(CasMode::Exact, &asked, c) {
             Some(value) => value,
             None => match cas.evaluate(CasMode::Exact, &asked, &definitions) {
                 Ok(result) => result,
                 Err(message) => {
-                    return failure(message, text);
+                    return failure(refusal(message), text);
                 }
             },
         };
         let question = cas_engine::with_functions(&asked, &definitions);
         let read = angles::read_back(degrees, &question, &exact);
+        if limited.is_some() && unrendered(&read, &skolecas_cas::display_text(&read)) {
+            return failure(refusal(msg!("calc.conditionPlace")), text);
+        }
         // Desimaltallene regnes av svaret på radianform.
         let number = eval_f64(&exact, &EmptyEnv).ok().filter(|v| v.is_finite());
         // Vinkelsvar på likninger har gradtegn.
@@ -155,7 +214,7 @@ impl Session {
                     Decimal::Written(rounded_expr(&angles::read_back(degrees, &question, &result)))
                 }
                 Err(message) => {
-                    return failure(message, text);
+                    return failure(refusal(message), text);
                 }
             },
         };

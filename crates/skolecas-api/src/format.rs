@@ -1,10 +1,12 @@
-//! Tall til visning.
+//! Tall til visning, og tallet i et tallfelt.
 
 use std::cell::Cell;
 
 use skolecas_doc::{Language, Rounding, RoundingMode};
 use skolecas_expr::format::{Precision, number_latex, number_text, trim_zeros};
 use skolecas_expr::{Expr, LanguageScope, Number, language_scope};
+use skolecas_geo::Construction;
+use skolecas_geo::spreadsheet::parse_number;
 
 use crate::ValueDto;
 
@@ -58,6 +60,13 @@ pub(crate) fn precision() -> Precision {
         }
         Some(Rounding { mode: RoundingMode::Decimals, digits }) => Precision::Decimals(digits),
     }
+}
+
+/// Tallet i et tallfelt, likt for alle feltene (tabeller, sannsynlighet, dialoger): et datatall
+/// slik regnearkcellene leser det (`2.5`, `−3`, `2e-3`), ellers et uttrykk som `sqrt(2)`. `None`
+/// når teksten ikke kan leses eller regnes ut til et tall; uendelig kan være svaret.
+pub(crate) fn field_value(c: &Construction, text: &str) -> Option<f64> {
+    parse_number(text).or_else(|| c.eval(&c.parse(text.trim()).ok()?).ok()).filter(|v| !v.is_nan())
 }
 
 /// Uttrykket slik det vises: lange desimaltall rundes av etter dokumentets valg.

@@ -6,11 +6,10 @@ use serde_json::Value;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use skolecas_expr::{Expr, Number, UnaryOp, to_text};
-use skolecas_geo::spreadsheet::parse_number;
 use skolecas_geo::{Construction, Definition, GeoObject, ObjectId, ObjectKind};
 
 use crate::errors::geo_error;
-use crate::format::decimal_text;
+use crate::format::{decimal_text, field_value};
 
 use crate::{ErrorDto, Host, Session};
 
@@ -104,20 +103,13 @@ fn number(value: f64) -> Option<Expr> {
     Some(if value < 0.0 { Expr::negate(expr) } else { expr })
 }
 
-/// Verdien i et felt: `2.5`, `-3` eller et uttrykk som `sqrt(2)`. Feilen forklarer et komma
-/// brukt som desimaltegn, og sier ellers `invalid`.
+/// Verdien i et felt, se [`field_value`]. Feilen forklarer et komma brukt som desimaltegn, og
+/// sier ellers `invalid`.
 fn read_field(c: &Construction, text: &str, invalid: &ErrorDto) -> Result<f64, ErrorDto> {
-    let value = match parse_number(text) {
-        Some(value) => value,
-        None => {
-            let expr = c.parse(text.trim()).map_err(|e| match e.decimal_comma() {
-                Some(_) => e.message.into(),
-                None => invalid.clone(),
-            })?;
-            c.eval(&expr).map_err(|_| invalid.clone())?
-        }
-    };
-    if value.is_finite() { Ok(value) } else { Err(invalid.clone()) }
+    field_value(c, text).filter(|v| v.is_finite()).ok_or_else(|| match c.parse(text.trim()).err() {
+        Some(e) if e.decimal_comma().is_some() => e.message.into(),
+        _ => invalid.clone(),
+    })
 }
 
 fn field(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {

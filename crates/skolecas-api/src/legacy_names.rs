@@ -49,7 +49,7 @@ pub(crate) fn repaired(document: &Document) -> Cow<'_, Document> {
     for input in out.spreadsheet.values_mut() {
         // Bare formler viser til objekter.
         if input.starts_with('=') {
-            *input = repairs.text(input);
+            *input = repairs.formula(input);
         }
     }
     // Beholdte spor står etter objektnavn.
@@ -115,5 +115,40 @@ mod tests {
         let cell = serde_json::to_value(s.sheet_cell("A1").unwrap()).unwrap();
         assert_eq!(cell["input"], "=2*Snitt_1", "{cell}");
         assert_eq!(cell["text"], "6", "{cell}");
+    }
+
+    /// Et objekt med navnet `R2` får nytt navn, men celleformlene leser cellen R2 og skal stå.
+    #[test]
+    fn an_old_document_with_an_object_named_r2_keeps_the_cells() {
+        let mut s = Session::new();
+        for input in ["qa := 3", "n = 2 qa"] {
+            assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+        }
+        for (cell, input) in [("R1", "1"), ("R2", "5"), ("A1", "=R2*2"), ("A2", "=sum(R1:R2)")] {
+            s.sheet_set(cell, input).unwrap();
+        }
+        let mut document = s.to_document().unwrap();
+        for object in &mut document.objects {
+            object.name = object.name.replace("qa", "R2");
+            object.definition = object.definition.replace("qa", "R2");
+        }
+
+        let mut s = Session::new();
+        s.load_document(&document).expect("gamle filer kan åpnes");
+        let objects = s.objects();
+        let value = |name: &str| {
+            let found = objects.iter().find(|o| o.name.as_deref() == Some(name));
+            found.unwrap_or_else(|| panic!("{name} mangler")).decimal_value.clone()
+        };
+        assert!(objects.iter().all(|o| o.name.as_deref() != Some("R2")));
+        assert!(objects.iter().any(|o| o.name.as_deref() == Some("R2_1")));
+        assert_eq!(value("n").map(|v| v.text), Some("6".to_owned()));
+        for (cell, input, text) in [("A1", "=R2*2", "10"), ("A2", "=sum(R1:R2)", "6")] {
+            let found = serde_json::to_value(s.sheet_cell(cell).unwrap()).unwrap();
+            assert_eq!(
+                (found["input"].as_str(), found["text"].as_str()),
+                (Some(input), Some(text))
+            );
+        }
     }
 }

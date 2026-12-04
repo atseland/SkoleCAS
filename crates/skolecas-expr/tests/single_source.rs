@@ -13,8 +13,6 @@ use skolecas_expr::commands::{COMMANDS, Language};
 const ALLOWED: &[(&str, &[&str])] = &[
     // Variantnavnet i lagrede filer.
     ("skolecas-geo/src/command.rs", &["Tangent"]),
-    // Skrivemåten som også er et cellenavn.
-    ("skolecas-geo/src/construction.rs", &["R2"]),
     // Substantiv i skjermlesertekstene: «Linje», «Sirkel».
     (
         "skolecas-api/src/a11y.rs",

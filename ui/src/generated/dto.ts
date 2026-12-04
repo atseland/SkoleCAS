@@ -279,6 +279,11 @@ export interface CalcAnswer {
   inputLatex: string;
   exact: Value;
   decimal: Value;
+  /**
+   * Svaret slik motoren kan lese det igjen, likt på alle språk. Sendes tilbake blant de
+   * tidligere svarene; visningstekstene (`… når …`) kan ikke tolkes.
+   */
+  reuse: string;
   /** Linjene når eksakte svar vises, og når desimaltall vises. */
   result: ResultLine[];
   decimalResult: ResultLine[];

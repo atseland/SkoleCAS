@@ -1,5 +1,6 @@
 //! Kommandonavn som objektnavn (GEO-1): de avvises, og filer som alt har dem, kan fortsatt åpnes.
 
+use skolecas_geo::spreadsheet::CellRef;
 use skolecas_geo::{Construction, GeoError, Record};
 
 fn input(c: &mut Construction, text: &str) -> Result<(), GeoError> {
@@ -155,19 +156,69 @@ fn old_files_keep_commands_next_to_a_function_with_the_same_name() {
     assert_eq!(number(&c, "q"), 8.0);
 }
 
-/// `R2` er også en celle og kan derfor navngi et objekt; `R2(f)` er fortsatt forklaringsgraden
-/// når dokumentet åpnes.
+/// `R2` er forklaringsgraden og kan, som andre kommandonavn, ikke navngi et objekt.
 #[test]
-fn an_object_named_r2_does_not_hide_the_stored_command() {
-    let mut c =
-        typed(&["l = {(0, 0), (1, 1), (2, 3)}", "f(x) = RegLin(l)", "q = 2 R2(f) + 1", "k = 3"]);
-    let expected = number(&c, "q");
+fn r2_cannot_name_objects() {
+    for line in ["R2 = 3", "R2 := 3", "R2(x) := 2x"] {
+        let mut c = typed(&["k = 3"]);
+        let result = c.parse(line).map(|e| c.input(e));
+        assert!(
+            matches!(&result, Ok(Err(GeoError::ReservedName(n))) if n == "R2"),
+            "{line}: {result:?}"
+        );
+        assert_eq!(c.find("R2"), None, "{line}");
+    }
+    let mut c = typed(&["k = 3"]);
     let k = c.find("k").unwrap();
-    c.rename(k, "R2").expect("R2 er en celle");
-    input(&mut c, "n = 2 R2").unwrap();
-    let c = reloaded(&c);
-    assert_eq!(number(&c, "q"), expected);
+    assert_eq!(c.rename(k, "R2"), Err(GeoError::ReservedName("R2".to_owned())));
+    assert!(skolecas_geo::is_reserved_command_name("R2"));
+    // Små bokstaver er brukerens egne navn, og `r2(…)` er et produkt med dem.
+    c.rename(k, "r2").expect("r2 er brukerens");
+    input(&mut c, "p = r2(1 + 1)").unwrap();
+    assert_eq!(number(&c, "p"), 6.0);
+}
+
+/// `R2(f)` er forklaringsgraden også når samme tekst bruker cellen R2.
+#[test]
+fn r2_is_a_call_next_to_the_cell_r2() {
+    let mut c = typed(&["l = {(0, 0), (1, 1), (2, 3)}", "f(x) = RegLin(l)", "g = R2(f)"]);
+    let expected = number(&c, "g");
+    c.edit_sheet(|sheet, env| {
+        sheet.set(CellRef::from_symbol("R2").expect("cellenavn"), "5", env);
+        Ok(())
+    })
+    .unwrap();
+    for (line, name, value) in [
+        ("q = R2(f) + R2", "q", expected + 5.0),
+        ("s = 2 R2 + R2 (f)", "s", 10.0 + expected),
+        ("t = R2 R2(f)", "t", 5.0 * expected),
+    ] {
+        input(&mut c, line).unwrap_or_else(|e| panic!("{line}: {e}"));
+        assert!((number(&c, name) - value).abs() < 1e-9, "{line}: {}", number(&c, name));
+    }
+    let records = c.export().expect("kan lagres");
+    Construction::check_records(&records).expect("kan leses");
+}
+
+/// En fil fra før `R2` ble reservert: objektet får nytt navn, og kommandoen blir stående.
+#[test]
+fn old_files_with_an_object_named_r2_are_repaired() {
+    let c = open(&old_file(
+        &[
+            "l = {(0, 0), (1, 1), (2, 3)}",
+            "f(x) = RegLin(l)",
+            "q = 2 R2(f) + 1",
+            "qa := 3",
+            "n = 2 qa",
+        ],
+        &[("qa", "R2")],
+    ));
+    assert_eq!(number(&c, "R2_1"), 3.0);
     assert_eq!(number(&c, "n"), 6.0);
+    assert!((number(&c, "q") - (2.0 * 0.964285714286 + 1.0)).abs() < 1e-9);
+
+    let c = open(&old_file(&["qf(x) := 2x", "y_1 = qf(4)"], &[("qf", "R2")]));
+    assert_eq!(number(&c, "y_1"), 8.0);
 }
 
 #[test]

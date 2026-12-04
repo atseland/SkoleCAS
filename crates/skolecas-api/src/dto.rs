@@ -496,6 +496,9 @@ pub struct CalcDto {
     pub input_latex: String,
     pub exact: ValueDto,
     pub decimal: ValueDto,
+    /// Svaret slik motoren kan lese det igjen, likt på alle språk. Sendes tilbake blant de
+    /// tidligere svarene; visningstekstene (`… når …`) kan ikke tolkes.
+    pub reuse: String,
     /// Linjene når eksakte svar vises, og når desimaltall vises.
     pub result: Vec<ResultLine>,
     pub decimal_result: Vec<ResultLine>,
