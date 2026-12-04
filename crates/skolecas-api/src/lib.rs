@@ -62,6 +62,7 @@ mod preserved;
 pub mod probability;
 pub mod rpc;
 mod session;
+mod shapes;
 mod sheet;
 mod snapshot;
 mod solve_note;

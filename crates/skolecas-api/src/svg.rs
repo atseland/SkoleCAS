@@ -1,7 +1,8 @@
 //! Tegnelisten som SVG. All utregning skjer her, så filen blir lik på alle plattformer; PNG
 //! lages ved å tegne denne filen i ønsket oppløsning.
 
-use crate::contract::{KNOB_PX, POINT_LABEL_PX, SLIDER_PX};
+use crate::contract::{KNOB_PX, POINT_LABEL_PX};
+use crate::shapes::{self, Marker};
 use std::fmt::Write;
 
 use skolecas_geo::PointStyle;
@@ -69,20 +70,13 @@ struct Canvas<'a> {
 }
 
 impl Canvas<'_> {
-    fn at(&self, [x, y]: [f64; 2]) -> (f64, f64) {
-        let vp = self.vp;
-        (
-            (x - vp.xmin) / (vp.xmax - vp.xmin) * vp.width_px,
-            (vp.ymax - y) / (vp.ymax - vp.ymin) * vp.height_px,
-        )
+    fn at(&self, p: [f64; 2]) -> (f64, f64) {
+        shapes::pixel(self.vp, p)
     }
 
     fn path(&self, points: &[[f64; 2]], closed: bool) -> String {
-        let mut d = String::new();
-        for (i, p) in points.iter().enumerate() {
-            let (x, y) = self.at(*p);
-            let _ = write!(d, "{}{} {}", if i == 0 { "M" } else { "L" }, n(x), n(y));
-        }
+        let pixels: Vec<(f64, f64)> = points.iter().map(|p| self.at(*p)).collect();
+        let mut d = line(&pixels);
         if closed {
             d.push('Z');
         }
@@ -97,11 +91,13 @@ impl Canvas<'_> {
     fn text(&mut self, (x, y): (f64, f64), content: &str, size: f64, paint: &str) {
         let _ = writeln!(
             self.out,
-            r##"<text x="{}" y="{}" font-size="{}" fill="{}" stroke="#ffffff" stroke-width="3" paint-order="stroke">{}</text>"##,
+            r#"<text x="{}" y="{}" font-size="{}" fill="{}" stroke="{}" stroke-width="{}" paint-order="stroke">{}</text>"#,
             n(x),
             n(y),
             n(size),
             color(paint),
+            shapes::PAPER,
+            shapes::HALO_PX,
             escape(content),
         );
     }
@@ -110,59 +106,30 @@ impl Canvas<'_> {
         let (x, y) = self.at(pos);
         let r = f64::from(style.point_size) / 2.0;
         let paint = color(&style.color);
-        let polygon = |corners: &[(f64, f64)]| {
-            let d: String = corners
-                .iter()
-                .enumerate()
-                .map(|(i, (dx, dy))| {
-                    format!("{}{} {}", if i == 0 { "M" } else { "L" }, n(x + dx), n(y + dy))
-                })
-                .collect();
-            format!("{d}Z")
-        };
         let circle = format!(r#"cx="{}" cy="{}" r="{}""#, n(x), n(y), n(r));
-        match shape {
-            PointStyle::Dot => {
-                self.element("circle", &format!(r#"{circle} fill="{paint}""#), object);
+        let (paper, width) = (shapes::PAPER, shapes::MARKER_STROKE_PX);
+        let (tag, attributes) = match shapes::marker(shape, (x, y), r) {
+            Marker::Disc => ("circle", format!(r#"{circle} fill="{paint}""#)),
+            Marker::Ring => (
+                "circle",
+                format!(r#"{circle} fill="{paper}" stroke="{paint}" stroke-width="{width}""#),
+            ),
+            Marker::Cross(strokes) => {
+                let d: String = strokes.iter().map(|ends| line(ends)).collect();
+                let rest = format!(r#"fill="none" stroke="{paint}" stroke-width="{width}""#);
+                ("path", format!(r#"d="{d}" {rest}"#))
             }
-            PointStyle::Ring => {
-                let attributes =
-                    format!(r##"{circle} fill="#ffffff" stroke="{paint}" stroke-width="2""##);
-                self.element("circle", &attributes, object);
+            Marker::Corners(corners) => {
+                ("path", format!(r#"d="{}Z" fill="{paint}""#, line(&corners)))
             }
-            PointStyle::Cross => {
-                let d = format!(
-                    "M{} {}L{} {}M{} {}L{} {}",
-                    n(x - r),
-                    n(y - r),
-                    n(x + r),
-                    n(y + r),
-                    n(x - r),
-                    n(y + r),
-                    n(x + r),
-                    n(y - r)
-                );
-                let attributes =
-                    format!(r#"d="{d}" fill="none" stroke="{paint}" stroke-width="2""#);
-                self.element("path", &attributes, object);
-            }
-            PointStyle::Square => {
-                let d = polygon(&[(-r, -r), (r, -r), (r, r), (-r, r)]);
-                self.element("path", &format!(r#"d="{d}" fill="{paint}""#), object);
-            }
-            PointStyle::Diamond => {
-                let s = 1.3 * r;
-                let d = polygon(&[(0.0, -s), (s, 0.0), (0.0, s), (-s, 0.0)]);
-                self.element("path", &format!(r#"d="{d}" fill="{paint}""#), object);
-            }
-        }
+        };
+        self.element(tag, &attributes, object);
     }
 
     fn point_label(&mut self, pos: [f64; 2], style: &Style, label: Option<&str>) {
         if let Some(label) = label {
-            let (x, y) = self.at(pos);
-            let r = f64::from(style.point_size) / 2.0;
-            self.text((x + r + 3.0, y - r - 3.0), label, POINT_LABEL_PX, &style.color);
+            let at = shapes::label_at(self.at(pos), f64::from(style.point_size) / 2.0);
+            self.text(at, label, POINT_LABEL_PX, &style.color);
         }
     }
 
@@ -186,17 +153,19 @@ impl Canvas<'_> {
                 for p in points {
                     let (x, y) = self.at(*p);
                     let attributes = format!(
-                        r#"cx="{}" cy="{}" r="{}" fill="{}" fill-opacity="0.45""#,
+                        r#"cx="{}" cy="{}" r="{}" fill="{}" fill-opacity="{}""#,
                         n(x),
                         n(y),
-                        n(f64::from(style.point_size) * 0.3),
-                        color(&style.color)
+                        n(f64::from(style.point_size) * shapes::DOT_RADIUS),
+                        color(&style.color),
+                        shapes::DOT_OPACITY
                     );
                     self.element("circle", &attributes, Some(*object));
                 }
             }
             DrawItem::Ghost { items, object } => {
-                let _ = writeln!(self.out, r#"<g opacity="0.4" data-trace="{object}">"#);
+                let opacity = shapes::GHOST_OPACITY;
+                let _ = writeln!(self.out, r#"<g opacity="{opacity}" data-trace="{object}">"#);
                 for item in items {
                     self.item(item);
                 }
@@ -209,9 +178,7 @@ impl Canvas<'_> {
             }
             DrawItem::Circle { center, radius, style, object } => {
                 let (x, y) = self.at(*center);
-                let vp = self.vp;
-                let rx = radius.abs() / (vp.xmax - vp.xmin) * vp.width_px;
-                let ry = radius.abs() / (vp.ymax - vp.ymin) * vp.height_px;
+                let (rx, ry) = shapes::radii(self.vp, *radius);
                 let attributes = format!(
                     r#"cx="{}" cy="{}" rx="{}" ry="{}"{}{}"#,
                     n(x),
@@ -240,29 +207,31 @@ impl Canvas<'_> {
                 self.text(at, plain, f64::from(style.point_size), &style.color);
             }
             DrawItem::Slider { pos, value, min, max, text, style, object, .. } => {
-                let (x, y) = self.at(*pos);
-                let share =
-                    if max > min { ((value - min) / (max - min)).clamp(0.0, 1.0) } else { 0.0 };
+                let parts = shapes::slider(self.at(*pos), *value, *min, *max);
                 let paint = color(&style.color);
+                let width = shapes::TRACK_PX;
                 let track = format!(
-                    r#"d="M{} {}L{} {}" stroke="{paint}" stroke-width="3" stroke-linecap="round""#,
-                    n(x),
-                    n(y),
-                    n(x + SLIDER_PX),
-                    n(y)
+                    r#"d="{}" stroke="{paint}" stroke-width="{width}" stroke-linecap="round""#,
+                    line(&parts.track)
                 );
                 self.element("path", &track, Some(*object));
-                let knob = format!(
-                    r#"cx="{}" cy="{}" r="{}" fill="{paint}""#,
-                    n(x + share * SLIDER_PX),
-                    n(y),
-                    n(KNOB_PX)
-                );
+                let (x, y) = parts.knob;
+                let knob =
+                    format!(r#"cx="{}" cy="{}" r="{}" fill="{paint}""#, n(x), n(y), n(KNOB_PX));
                 self.element("circle", &knob, Some(*object));
-                self.text((x, y - 12.0), text, POINT_LABEL_PX, &style.color);
+                self.text(parts.text, text, POINT_LABEL_PX, &style.color);
             }
         }
     }
+}
+
+/// Stidata for en linje gjennom punkter gitt i piksler.
+fn line(points: &[(f64, f64)]) -> String {
+    let mut d = String::new();
+    for (i, (x, y)) in points.iter().enumerate() {
+        let _ = write!(d, "{}{} {}", if i == 0 { "M" } else { "L" }, n(*x), n(*y));
+    }
+    d
 }
 
 fn stroke(style: &Style) -> String {
@@ -305,7 +274,11 @@ pub(crate) fn render(list: &DrawList, vp: &Viewport, scale: f64, transparent: bo
         n(h),
     );
     if !transparent && !list.items.iter().any(|i| matches!(i, DrawItem::Background { .. })) {
-        canvas.element("rect", r##"width="100%" height="100%" fill="#ffffff""##, None);
+        canvas.element(
+            "rect",
+            &format!(r#"width="100%" height="100%" fill="{}""#, shapes::PAPER),
+            None,
+        );
     }
     for item in &list.items {
         if !(transparent && matches!(item, DrawItem::Background { .. })) {

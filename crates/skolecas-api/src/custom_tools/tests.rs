@@ -75,6 +75,31 @@ fn with_tool(host: &mut Host, library: bool) {
 }
 
 #[test]
+fn a_line_given_by_an_equation_is_a_line_to_a_tool() {
+    let mut host = Host::new(None);
+    for line in ["A = (0, 1)", "l: y = 2x + 1", "g = Normal(l, A)"] {
+        run(&mut host.session, line);
+    }
+    let (l, g) = (named(&host.session, "l"), named(&host.session, "g"));
+    // Algebrafeltet viser den som likningen den er skrevet.
+    assert_eq!(l.kind, ObjectKind::Equation);
+    let found = call(&mut host, "customtool_candidates", json!({ "outputs": [g.id] })).unwrap();
+    let candidate = found.as_array().unwrap().iter().find(|c| c["id"] == l.id).unwrap();
+    let inputs = [named(&host.session, "A").id, l.id];
+    let made = call(
+        &mut host,
+        "customtool_create",
+        json!({ "name": "Loddrett", "help": "", "icon": "perpendicular",
+                "inputs": inputs, "outputs": [g.id],
+                "library": false }),
+    )
+    .unwrap();
+    // Dialogen lover det samme som verktøyet krever.
+    assert_eq!(candidate["kind"], "line", "{found}");
+    assert_eq!(made["document"][0]["inputs"][1]["kind"], "line", "{made}");
+}
+
+#[test]
 fn the_command_form_makes_outputs_that_follow_and_survive_saving() {
     let mut host = Host::new(None);
     with_tool(&mut host, false);
