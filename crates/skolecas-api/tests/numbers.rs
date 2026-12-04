@@ -126,6 +126,48 @@ fn number_fields_do_not_accept_a_comma() {
     assert_eq!(read["values"], json!([-1.5, 0.25]));
 }
 
+/// Alle tallfelt leser et datatall slik cellene gjør: `2e-3` var 0.002 i tabellen, men `2·e − 3`
+/// i sannsynlighetsfeltene.
+#[test]
+fn every_number_field_reads_data_numbers_alike() {
+    let mut h = host();
+    let read = call(&mut h, "number_fields", json!({ "texts": ["2e-3", "1.5E1"] }));
+    assert_eq!(read["values"], json!([0.002, 15.0]));
+
+    let mut settings = call(&mut h, "probability_settings", json!({}));
+    settings["params"] = json!({ "binomial": { "n": "1e1", "p": "2e-1" } });
+    let computed = call(&mut h, "probability_compute", json!({ "settings": settings }));
+    assert!(computed["error"].is_null(), "{computed}");
+    assert_eq!(computed["moments"]["mean"], "2", "{computed}");
+
+    let test = |mu0: &str, data: &str| {
+        json!({ "test": { "kind": "tMean", "alpha": "5e-2", "alternative": "two",
+            "fields": { "mu0": mu0, "data": data } } })
+    };
+    let written = call(&mut h, "probability_test", test("2e-3", "1e-3 2e-3 4e-3"));
+    let plain = call(&mut h, "probability_test", test("0.002", "0.001 0.002 0.004"));
+    assert!(written["result"].is_object(), "{written}");
+    assert_eq!(written["result"], plain["result"]);
+}
+
+/// Dokumentert begrensning (KJ-15): i uttrykk er `e` tallet e eller første bokstav i et navn, så
+/// tierpotens skrives `2*10^3`. Bare datatall (celler, tabeller og tallfelt) leser `2e3` som
+/// 2000. I en formel er `1E3` derfor én ganger cellen E3.
+#[test]
+fn expressions_do_not_read_exponent_notation() {
+    let mut h = host();
+    let cell = |h: &mut Host, at: &str, text: &str| {
+        call(h, "sheet_set", json!({ "cell": at, "text": text }));
+        call(h, "sheet_cell", json!({ "cell": at }))["text"].clone()
+    };
+    assert_eq!(cell(&mut h, "A1", "2e3"), "2000");
+    assert_eq!(cell(&mut h, "A2", "=1E3"), "0");
+    cell(&mut h, "E3", "5");
+    assert_eq!(cell(&mut h, "A2", "=1E3"), "5");
+    assert_eq!(calculated(&mut h, "2e3"), ["= 2*e3"]);
+    assert_eq!(calculated(&mut h, "2*10^3"), ["= 2000"]);
+}
+
 #[test]
 fn spreadsheet_cells_do_not_read_a_comma_as_decimal_separator() {
     let mut h = host();

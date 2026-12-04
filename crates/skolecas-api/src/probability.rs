@@ -26,7 +26,7 @@ use skolecas_num::{
 
 use skolecas_expr::format::significant_text;
 
-use crate::format::decimal_text;
+use crate::format::{decimal_text, field_value};
 use crate::hypothesis::TestSettings;
 use crate::{CasMode, Session};
 
@@ -271,12 +271,6 @@ pub(crate) fn with_points(mut state: Value) -> Value {
 
 // Tall.
 
-/// Tallet i et felt, skrevet med punktum som desimaltegn.
-pub(crate) fn number(c: &Construction, text: &str) -> Option<f64> {
-    let expr = c.parse(text.trim()).ok()?;
-    c.eval(&expr).ok().filter(|v| !v.is_nan())
-}
-
 /// Desimaltekst med høyst `digits` gjeldende siffer.
 pub(crate) fn significant(value: f64, digits: u8) -> String {
     significant_text(value, digits)
@@ -479,7 +473,7 @@ fn parameters(
                 .filter(|t| !t.trim().is_empty())
                 .cloned()
                 .unwrap_or_else(|| decimal_text(slot.default));
-            let value = number(c, &text).filter(|v| v.is_finite());
+            let value = field_value(c, &text).filter(|v| v.is_finite());
             if value.is_none() && error.is_none() {
                 let otherwise = msg!("prob.numberFor", label = slot.symbol);
                 error = Some(unread(c, slot.key, &text, otherwise));
@@ -653,7 +647,7 @@ fn interval(
         if text.trim().is_empty() {
             return Ok(default);
         }
-        number(c, text).ok_or_else(|| unread(c, field, text, msg!("prob.number")))
+        field_value(c, text).ok_or_else(|| unread(c, field, text, msg!("prob.number")))
     };
     let a = read("a", &settings.a, solved.and_then(|s| s.0), defaults.0)?;
     let b = read("b", &settings.b, solved.and_then(|s| s.1), defaults.1)?;
@@ -760,7 +754,7 @@ fn nudge(c: &Construction, settings: &Settings, key: BoundKey, up: bool) -> Opti
         let text = settings.bound(key);
         let value = match text.trim() {
             "" => Some(default(key)),
-            _ => number(c, text),
+            _ => field_value(c, text),
         };
         value.filter(|v| v.is_finite())
     };
@@ -813,7 +807,7 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
     let mut wanted = None;
     let mut solved = None;
     if let Some(text) = target {
-        match number(c, text).filter(|p| *p > 0.0 && *p < 1.0) {
+        match field_value(c, text).filter(|p| *p > 0.0 && *p < 1.0) {
             Some(p) => {
                 solved = solve(&model, settings.mode, p);
                 wanted = solved.is_some().then_some(p);
