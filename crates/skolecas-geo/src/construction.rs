@@ -3,9 +3,7 @@
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::collections::{BTreeMap, BTreeSet};
-use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
-use std::time::Duration;
 
 use skolecas_expr::{
     Env, Expr, Number, ParseContext, ParseError, UnaryOp, eval_f64, parse_stored, parse_with,
@@ -14,19 +12,13 @@ use skolecas_num::Viewport;
 
 use crate::command;
 use crate::compute::{self, analyze};
-use crate::defer::{self, DeferPolicy, Deferral};
+use crate::defer::{self, Deferral};
 use crate::expression::{self, GeoEnv};
 use crate::graph;
 use crate::history::{Entry, Snapshot};
 use crate::naming::{auto_name, is_valid_name, name_error};
 use crate::sheet::{self, SheetData};
-use crate::{
-    Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, Point2, SliderSpec, Style,
-    modes,
-};
-
-/// Hvor mange angresteg som tas vare på.
-const HISTORY_LIMIT: usize = 200;
+use crate::{Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, SliderSpec, Style};
 
 /// Et objekt i konstruksjonen. Endres bare gjennom [`Construction`].
 #[derive(Debug, Clone, PartialEq)]
@@ -437,202 +429,6 @@ impl Construction {
         GeoEnv::new(&self.state)
     }
 
-    // Historikk.
-
-    fn snapshot(&self) -> Snapshot {
-        Snapshot { state: self.state.clone(), revision: self.revision }
-    }
-
-    /// Utfør en endring atomisk; ved feil er ingenting endret.
-    pub(crate) fn edit<T>(
-        &mut self,
-        f: impl FnOnce(&mut State) -> Result<T, GeoError>,
-    ) -> Result<T, GeoError> {
-        if self.loading {
-            let value = f(&mut self.state)?;
-            self.last_revision += 1;
-            self.revision = self.last_revision;
-            return Ok(value);
-        }
-        self.state.deferred.spent = Duration::ZERO;
-        let before = self.snapshot();
-        // Også en panic ruller endringen tilbake, før den går videre.
-        let applied = panic::catch_unwind(AssertUnwindSafe(|| {
-            let value = f(&mut self.state)?;
-            let changed = before.state != self.state;
-            if changed {
-                // Celler og objekter som viser til hverandre holdes i takt.
-                sheet::settle(&before.state, &mut self.state)?;
-            }
-            Ok((value, changed))
-        }));
-        match applied {
-            Ok(Ok((v, changed))) => {
-                if changed {
-                    self.last_revision += 1;
-                    self.revision = self.last_revision;
-                    if self.groups.is_empty() {
-                        self.commit(before);
-                    }
-                }
-                Ok(v)
-            }
-            Ok(Err(e)) => {
-                self.state = before.state;
-                Err(e)
-            }
-            Err(payload) => {
-                self.state = before.state;
-                panic::resume_unwind(payload)
-            }
-        }
-    }
-
-    fn commit(&mut self, before: Snapshot) {
-        self.undo.push(Entry::new(before, &self.state));
-        if self.undo.len() > HISTORY_LIMIT {
-            self.undo.remove(0);
-        }
-        self.redo.clear();
-    }
-
-    /// Start en gruppe: alle endringer fram til [`Self::end_group`] blir ett angresteg
-    /// (brukes f.eks. rundt en hel drabevegelse). Grupper kan nøstes.
-    pub fn begin_group(&mut self) {
-        self.groups.push(self.snapshot());
-    }
-
-    /// Start en interaktiv bevegelse (draing, glider, animasjon): en gruppe der symbolske
-    /// utregninger kan utsettes til den avsluttes med [`Self::end_group`].
-    pub fn begin_gesture(&mut self, policy: Option<DeferPolicy>) {
-        self.begin_group();
-        if self.groups.len() == 1 {
-            self.state.deferred.active = policy;
-        }
-    }
-
-    /// Regn ut det som er utsatt uten å avslutte bevegelsen, f.eks. med jevne mellomrom i en
-    /// animasjon. `false` hvis ingenting ventet.
-    pub fn refresh_pending(&mut self) -> bool {
-        if self.state.deferred.pending.is_empty() {
-            return false;
-        }
-        let policy = self.state.deferred.active;
-        self.catch_up();
-        self.state.deferred.active = policy;
-        true
-    }
-
-    /// Regn ut det som er utsatt.
-    fn catch_up(&mut self) {
-        self.state.deferred.active = None;
-        let waiting: Vec<ObjectId> =
-            std::mem::take(&mut self.state.deferred.pending).into_iter().collect();
-        if !waiting.is_empty() {
-            // Bare verdier regnes ut, så endringen kan ikke avvises.
-            let _ = self.edit(|state| {
-                state.recompute(&waiting);
-                Ok(())
-            });
-        }
-    }
-
-    pub fn end_group(&mut self) {
-        if self.groups.len() == 1 {
-            self.catch_up();
-        }
-        if let Some(before) = self.groups.pop()
-            && self.groups.is_empty()
-        {
-            if before.state == self.state {
-                self.revision = before.revision;
-            } else {
-                self.commit(before);
-            }
-        }
-    }
-
-    /// Forkast endringene i den innerste gruppen. Vinkelenheten hører ikke til endringene og
-    /// gjelder fortsatt.
-    pub fn cancel_group(&mut self) {
-        self.restore_group();
-        self.sync_mode();
-    }
-
-    /// Gå tilbake til tilstanden den innerste gruppen begynte med, uten å regne noe ut.
-    fn restore_group(&mut self) {
-        if let Some(before) = self.groups.pop() {
-            self.state = before.state;
-            self.revision = before.revision;
-        }
-    }
-
-    /// Forkast alle åpne grupper: tilstanden går tilbake til slik den var da den ytterste
-    /// begynte. Til opprydding etter en panic, der gruppene aldri blir avsluttet. Regner ingenting
-    /// ut, så den kan ikke feile på det samme en gang til.
-    pub fn abandon_groups(&mut self) {
-        self.groups.truncate(1);
-        self.restore_group();
-    }
-
-    /// Utfør flere endringer som ett angresteg; ved feil er ingenting endret.
-    pub fn transaction<T>(
-        &mut self,
-        f: impl FnOnce(&mut Construction) -> Result<T, GeoError>,
-    ) -> Result<T, GeoError> {
-        self.begin_group();
-        let result = f(self);
-        match &result {
-            Ok(_) => self.end_group(),
-            Err(_) => self.cancel_group(),
-        }
-        result
-    }
-
-    fn close_groups(&mut self) {
-        while !self.groups.is_empty() {
-            self.end_group();
-        }
-    }
-
-    pub fn can_undo(&self) -> bool {
-        !self.undo.is_empty() || self.groups.first().is_some_and(|s| s.state != self.state)
-    }
-
-    pub fn can_redo(&self) -> bool {
-        !self.redo.is_empty()
-    }
-
-    /// Angre siste steg. Åpne grupper avsluttes først.
-    pub fn undo(&mut self) -> bool {
-        self.close_groups();
-        let Some(previous) = self.undo.pop() else { return false };
-        // En kopi, så tilstanden står igjen hvis byttet får panic.
-        let (state, revision, back) = previous.swap(self.state.clone(), self.revision);
-        self.redo.push(back);
-        (self.state, self.revision) = (state, revision);
-        self.sync_mode();
-        true
-    }
-
-    pub fn redo(&mut self) -> bool {
-        self.close_groups();
-        let Some(next) = self.redo.pop() else { return false };
-        // En kopi, så tilstanden står igjen hvis byttet får panic.
-        let (state, revision, back) = next.swap(self.state.clone(), self.revision);
-        self.undo.push(back);
-        (self.state, self.revision) = (state, revision);
-        self.sync_mode();
-        true
-    }
-
-    /// Tøm angreloggen, f.eks. etter innlasting av et dokument.
-    pub fn clear_history(&mut self) {
-        self.undo.clear();
-        self.redo.clear();
-        self.groups.clear();
-    }
-
     // Opprette og endre.
 
     /// Legg til et objekt med automatisk navn. Et uttrykk skrevet som tilordning (`r = 2`,
@@ -936,141 +732,6 @@ impl Construction {
             Ok(())
         })
     }
-
-    // Draing.
-
-    /// Kan objektet flyttes, enten som punkt eller ved å flytte punktene det hviler på?
-    pub fn is_movable(&self, id: ObjectId) -> bool {
-        let Some(object) = self.get(id) else { return false };
-        if object.kind == ObjectKind::Point {
-            return object.is_draggable_point();
-        }
-        if object.kind == ObjectKind::Text {
-            return modes::movable_text(object);
-        }
-        if object.style.look.fixed {
-            return false;
-        }
-        let mut movers = BTreeSet::new();
-        collect_movers(&self.state, id, &mut movers) && !movers.is_empty()
-    }
-
-    /// Dra et fritt punkt, et punkt på et objekt (projiseres på bæreren) eller endepunktet til et
-    /// linjestykke med fast lengde (dreies). Legg hele bevegelsen i en gruppe for ett angresteg.
-    pub fn drag_point(&mut self, id: ObjectId, x: f64, y: f64) -> Result<(), GeoError> {
-        let target = Point2::new(x, y);
-        if !target.is_finite() {
-            return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
-        }
-        if self.state.get(id)?.style.look.fixed {
-            return Err(GeoError::NotDraggable);
-        }
-        self.edit(|state| {
-            move_point(state, id, target)?;
-            state.recompute(&[id]);
-            Ok(())
-        })
-    }
-
-    /// Forskyv et helt objekt ved å flytte de frie punktene det er bygget på. Virker bare når alle
-    /// punktene objektet hviler på er frie; ellers [`GeoError::NotDraggable`].
-    pub fn drag_object(&mut self, id: ObjectId, dx: f64, dy: f64) -> Result<(), GeoError> {
-        let delta = Point2::new(dx, dy);
-        if !delta.is_finite() {
-            return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
-        }
-        let object = self.state.get(id)?;
-        if object.kind == ObjectKind::Point {
-            let Some(p) = object.value.as_point().filter(|_| object.is_draggable_point()) else {
-                return Err(GeoError::NotDraggable);
-            };
-            return self.drag_point(id, p.x + dx, p.y + dy);
-        }
-        if object.kind == ObjectKind::Text {
-            return self.edit(|state| modes::move_text(state, id, dx, dy));
-        }
-        if object.style.look.fixed {
-            return Err(GeoError::NotDraggable);
-        }
-        let mut movers = BTreeSet::new();
-        if !collect_movers(&self.state, id, &mut movers) || movers.is_empty() {
-            return Err(GeoError::NotDraggable);
-        }
-        self.edit(|state| {
-            let movers: Vec<ObjectId> = movers.into_iter().collect();
-            for m in &movers {
-                if let Definition::FreePoint { x, y } = &mut state.get_mut(*m)?.definition {
-                    *x += dx;
-                    *y += dy;
-                }
-            }
-            state.recompute(&movers);
-            Ok(())
-        })
-    }
-}
-
-/// Samle de frie punktene som må flyttes for å forskyve `id`. `false` hvis noe holder objektet fast.
-fn collect_movers(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) -> bool {
-    let Ok(object) = state.get(id) else { return false };
-    if matches!(object.definition, Definition::Expression(_) | Definition::Inline(_)) {
-        return false;
-    }
-    object.definition.object_parents().iter().all(|p| match state.get(*p) {
-        Ok(parent) if parent.kind == ObjectKind::Point => collect_point(state, *p, movers),
-        Ok(_) => collect_movers(state, *p, movers),
-        Err(_) => false,
-    })
-}
-
-fn collect_point(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) -> bool {
-    if state.get(id).is_ok_and(|o| o.style.look.fixed) {
-        return false;
-    }
-    match state.get(id).map(|o| &o.definition) {
-        Ok(Definition::FreePoint { .. }) => {
-            movers.insert(id);
-            true
-        }
-        // Endepunktet med fast avstand følger med startpunktet.
-        Ok(Definition::PointAtDistance { from, .. }) => collect_point(state, *from, movers),
-        _ => false,
-    }
-}
-
-fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), GeoError> {
-    if let Definition::Inline(def) = &state.get(id)?.definition {
-        let moved = crate::inline::dragged(state, def, target).ok_or(GeoError::NotDraggable)?;
-        state.get_mut(id)?.definition = Definition::Inline(moved);
-        return Ok(());
-    }
-    let new_param = match &state.get(id)?.definition {
-        Definition::FreePoint { .. } => None,
-        Definition::PointOnObject { object, .. } => {
-            compute::project(&state.get(*object)?.value, target)
-        }
-        Definition::PointAtDistance { from, angle, .. } => {
-            let object = state.get(id)?;
-            let anchor = state.get(*from)?.value.as_point();
-            let length =
-                object.definition.expr().and_then(|e| eval_f64(e, &GeoEnv::new(state)).ok());
-            Some(match (anchor, length) {
-                (Some(a), Some(len)) if !a.coincides(target) => {
-                    let towards = if len < 0.0 { a - target } else { target - a };
-                    towards.angle()
-                }
-                _ => *angle,
-            })
-        }
-        _ => return Err(GeoError::NotDraggable),
-    };
-    match &mut state.get_mut(id)?.definition {
-        Definition::FreePoint { x, y } => (*x, *y) = (target.x, target.y),
-        Definition::PointOnObject { param, .. } => *param = new_param.unwrap_or(*param),
-        Definition::PointAtDistance { angle, .. } => *angle = new_param.unwrap_or(*angle),
-        _ => {}
-    }
-    Ok(())
 }
 
 pub(crate) fn free_number(state: &State, id: ObjectId) -> Result<&GeoObject, GeoError> {
@@ -1184,5 +845,7 @@ fn command_head(text: &str) -> Option<&str> {
     (is_call && is_valid_name(name)).then_some(name)
 }
 
+mod drag;
+mod history;
 #[cfg(test)]
 mod panic_tests;

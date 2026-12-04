@@ -1,0 +1,97 @@
+//! CAS-radene i økten: utregning, visning i grafikken og sletting.
+
+use super::*;
+
+impl Session {
+    pub fn cas_rows(&self) -> Vec<CasRowDto> {
+        let _format = self.format_scope();
+        let rows = document::rows(&self.construction);
+        cas_rows::evaluate(&rows, &self.construction, &self.cas)
+    }
+
+    /// Endre radene og objektene de viser, som ett angresteg.
+    fn change_rows(
+        &mut self,
+        mut rows: Vec<Row>,
+        f: impl FnOnce(&mut Construction, &mut Vec<Row>) -> Result<(), GeoError>,
+    ) -> Result<(), GeoError> {
+        self.construction.transaction(|c| {
+            // Radene lagres først, så objektene bygges mot den nye teksten.
+            f(c, &mut rows)?;
+            c.set_rows(rows.iter().map(document::text_row).collect());
+            Ok(())
+        })
+    }
+
+    fn check_row(&self, saved: &Row, row: usize, rows: &[Row]) -> Result<(), Box<CasResult>> {
+        let locals = cas_rows::locals_before(rows, row, &self.construction);
+        cas_rows::parse_row(saved, row, &self.construction, &locals)
+            .map(drop)
+            .map_err(|e| row_failure(&saved.input, e))
+    }
+
+    fn row_result(&self, row: usize) -> CasResult {
+        CasResult::Ok { row: Box::new(self.cas_rows().swap_remove(row - 1)) }
+    }
+
+    /// Skriv rad `row` (fra 1) og regn den ut. Et nummer etter siste rad legger til en ny.
+    pub fn cas_eval(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
+        self.end_gesture();
+        let mut rows = document::rows(&self.construction);
+        let row = row.clamp(1, rows.len() + 1);
+        let text = match cas_rows::copy_outputs(text, row, &rows, &self.construction, self.cas()) {
+            Ok(text) => text,
+            Err(e) => return *row_failure(text, e),
+        };
+        let graphics = rows.get(row - 1).and_then(|r| r.graphics.clone());
+        let saved = Row { input: text.clone(), mode, graphics };
+        if let Err(result) = self.check_row(&saved, row, &rows) {
+            return *result;
+        }
+        match rows.get_mut(row - 1) {
+            Some(existing) => *existing = saved,
+            None => rows.push(saved),
+        }
+        let stored = self.change_rows(rows, |c, rows| {
+            cas_rows::sync(c, rows, row);
+            Ok(())
+        });
+        match stored {
+            Ok(()) => self.row_result(row),
+            Err(e) => input_failure(geo_error(&e, None), &text),
+        }
+    }
+
+    /// Vis en CAS-rad i grafikken, eller fjern den derfra.
+    pub fn cas_show(&mut self, row: usize, shown: bool) -> CasResult {
+        self.end_gesture();
+        let rows = document::rows(&self.construction);
+        if row == 0 || row > rows.len() {
+            return input_failure(msg!("cas.unknownRowUnnamed"), "");
+        }
+        let text = rows[row - 1].input.clone();
+        match self.change_rows(rows, |c, rows| cas_rows::set_shown(c, rows, row, shown)) {
+            Ok(()) => self.row_result(row),
+            Err(e) => input_failure(geo_error(&e, None), &text),
+        }
+    }
+
+    /// Fjern en CAS-rad. Radene etter får nye numre.
+    pub fn cas_delete(&mut self, row: usize) -> bool {
+        self.end_gesture();
+        let mut rows = document::rows(&self.construction);
+        if row == 0 || row > rows.len() {
+            return false;
+        }
+        let removed = rows.remove(row - 1);
+        cas_rows::renumber(&mut rows, row);
+        self.change_rows(rows, |c, rows| {
+            if let Some(name) = &removed.graphics {
+                cas_rows::withdraw(c, name)?;
+            }
+            cas_rows::sync(c, rows, row);
+            Ok(())
+        })
+        .is_ok()
+    }
+}
