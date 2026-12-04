@@ -1,5 +1,7 @@
 # Full gjennomgang av SkoleCAS – 3. desember 2026
 
+Status per funn etter fiksbølgene: se [STATUS.md](STATUS.md).
+
 Sju Sonnet-reviewere (middels innsats) gikk gjennom `main` (12ff413) parallelt, kun lesende.
 Delrapportene i denne mappen har alle detaljer, bevis og fil:linje:
 
