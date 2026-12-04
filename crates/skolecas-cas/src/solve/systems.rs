@@ -14,28 +14,6 @@ pub(super) fn system_variables(equations: &[Expr]) -> Vec<String> {
     all.into_iter().collect()
 }
 
-/// Koeffisientene når telleren er lineær i alle variablene: `Σ aᵢ·vᵢ + b`.
-pub(super) fn linear_row(f: &Node, vars: &[String]) -> Result<Option<Vec<Node>>> {
-    let mut row = Vec::with_capacity(vars.len() + 1);
-    let mut constant = f.clone();
-    for v in vars {
-        let Ok(d) = calculus::differentiate(f, v) else { return Ok(None) };
-        let d = simplify(&d)?;
-        if vars.iter().any(|w| d.depends_on(w)) {
-            return Ok(None);
-        }
-        row.push(d);
-    }
-    for v in vars {
-        constant = constant.subs(v, &node::n(0));
-    }
-    if constant == Node::Undefined {
-        return Ok(None);
-    }
-    row.push(simplify(&constant)?);
-    Ok(Some(row))
-}
-
 /// Løs et lineært system gitt som rader `koeffisienter, konstant` (`Σ aᵢxᵢ + c = 0`). `None`
 /// når det ikke har løsning.
 pub(crate) fn linear_system(
@@ -265,7 +243,7 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
     }
     let mut rows = Vec::new();
     for f in &numerators {
-        match linear_row(f, &vars)? {
+        match linear::linear_row(f, &vars)? {
             Some(row) => rows.push(row),
             None => break,
         }

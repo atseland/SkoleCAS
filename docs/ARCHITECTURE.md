@@ -27,7 +27,8 @@ Kommandospråket er vårt eget (norsk + engelske aliaser), men skal være kjent 
 ```
 crates/
   skolecas-expr     Lexer, parser, AST, pretty-print (tekst + LaTeX), den felles evaluatoren,
-                    tallformateringen, meldingskodene og kommandoregisteret.
+                    tallformateringen, meldingskodene, kommandoregisteret og utmultipliseringen av
+                    polynomer med flyttallskoeffisienter.
   skolecas-num      Numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver,
                     rotfinning, ekstremalpunkter, numerisk integrasjon, differensiallikninger,
                     regresjon, statistikk og sannsynlighetsfordelinger.
@@ -229,7 +230,7 @@ expr fordi leksikalanalysen er den laveste som trenger den.
 Ny kommando: en rad i `COMMANDS` (og en variant i operasjonen), grenen i motoren, og en oppføring
 med hjelpetekst i registeret.
 
-Polynomer med flyttallskoeffisienter ganges ut ett sted, `skolecas_space::polynomial`: plan i 3D,
+Polynomer med flyttallskoeffisienter ganges ut ett sted, `skolecas_expr::polynomial`: plan i 3D,
 linjer, kjeglesnitt og polynomsøk bruker den. Et 3D-uttrykk er et plan bare når det, med
 brukerfunksjonene satt inn, ganges ut til første grad i x, y, z; det prøves ikke i enkeltpunkter.
 Hvilke likninger som får *typen* plan eller linje, avgjøres av gradreglene i geometriens

@@ -1,6 +1,7 @@
 //! Lineære likninger av andre orden med konstante koeffisienter.
 
 use super::*;
+use crate::linear::linear_row;
 
 // Ubestemte koeffisienter.
 
@@ -19,11 +20,8 @@ const MAX_DEGREE: usize = 8;
 
 /// `u = slope·x + rest` med konstant stigning.
 pub(super) fn linear_in(u: &Node, x: &str) -> Option<(Node, Node)> {
-    let slope = d(u, x).ok()?;
-    if slope.depends_on(x) {
-        return None;
-    }
-    let rest = simplify(&u.subs(x, &node::n(0))).ok()?;
+    let row = linear_row(u, &[x.to_owned()]).ok()??;
+    let [slope, rest]: [Node; 2] = row.try_into().ok()?;
     let whole = node::add(vec![node::mul(vec![slope.clone(), node::sym(x)]), rest.clone()]);
     simplify::is_zero(&node::sub(u.clone(), whole)).then_some((slope, rest))
 }
@@ -349,5 +347,25 @@ impl Second {
         let c1 = simplify(&node::div(cross(&p[2], &q[1], &p[1], &q[2])?, det.clone()))?;
         let c2 = simplify(&node::div(cross(&p[0], &q[2], &p[2], &q[0])?, det))?;
         Ok(self.general(&c1, &c2))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skolecas_expr::parse;
+
+    #[test]
+    fn linear_in_needs_a_row_that_gives_the_expression_back() {
+        let split = |text: &str| {
+            let u = simplify(&convert::from_expr(&parse(text).unwrap()).unwrap()).unwrap();
+            linear_in(&u, "x").map(|(a, b)| [a, b].map(|n| convert::to_expr(&n).unwrap()))
+        };
+        let expected = |a: &str, b: &str| Some([a, b].map(|t| parse(t).unwrap()));
+        assert_eq!(split("2 x + 3"), expected("2", "3"));
+        assert_eq!(split("k x"), expected("k", "0"));
+        for text in ["x^2", "sin(x)", "floor(x)", "1/x"] {
+            assert_eq!(split(text), None, "{text}");
+        }
     }
 }

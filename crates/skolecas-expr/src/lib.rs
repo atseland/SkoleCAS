@@ -68,6 +68,7 @@ pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};
 pub mod combinatorics;
 pub mod commands;
 pub mod format;
+pub mod polynomial;
 pub use latex::to_latex;
 pub use lexer::ParseContext;
 pub use message::{CATALOG_LANGUAGES, LanguageScope, Message, Param, language_scope, template};

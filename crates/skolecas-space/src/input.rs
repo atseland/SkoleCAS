@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use skolecas_expr::commands::{self, Owner};
 use skolecas_expr::{BinaryOp, Env, EvalError, Expr, eval_f64};
 
-use crate::polynomial::{self, Expansion};
 use crate::{Plane, Point3, Vec3};
+use skolecas_expr::polynomial::{self, Expansion};
 
 const SPACE: [&str; 3] = ["x", "y", "z"];
 
@@ -188,7 +188,7 @@ enum Affine {
 /// hverandre.
 const PLANE_DEGREE: u32 = 12;
 
-/// Avgjør om `f` er `ax + by + cz − d`, ved å gange det ut som [polynom](crate::polynomial).
+/// Avgjør om `f` er `ax + by + cz − d`, ved å gange det ut som [polynom](skolecas_expr::polynomial).
 /// Uttrykket bør ha brukerdefinerte funksjoner satt inn: et kall av noe annet enn et konstant
 /// argument sier ingenting om oppbygningen, og `f` regnes da ikke som et plan. Planet tegnes i så
 /// fall som den flaten det er.
