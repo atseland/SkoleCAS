@@ -48,8 +48,12 @@ impl Default for DocSettings {
     }
 }
 
+/// Forholdet mellom målestokken loddrett og vannrett. Måledata kan ha helt ulike størrelser på de
+/// to aksene (årstall mot millioner), så grensene er vide.
+const RATIOS: std::ops::RangeInclusive<f64> = 1e-9..=1e9;
+
 fn clean_view(view: &mut GraphicsView) {
-    if !(view.ratio.is_finite() && (0.01..=100.0).contains(&view.ratio)) {
+    if !(view.ratio.is_finite() && RATIOS.contains(&view.ratio)) {
         view.ratio = 1.0;
     }
     // Tom tekst er ingen egen bakgrunn, og det blir også alt annet enn en farge.

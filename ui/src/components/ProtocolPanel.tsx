@@ -289,7 +289,14 @@ export default function ProtocolPanel() {
           <button type="button" onClick={() => void save("html")}>
             {t("protocol.html")}
           </button>
-          <button type="button" onClick={() => setPrinting(true)}>
+          <button
+            type="button"
+            onClick={(event) => {
+              // WebKit gir ikke knapper fokus ved klikk; utskriften skal gi fokus tilbake hit.
+              event.currentTarget.focus();
+              setPrinting(true);
+            }}
+          >
             {t("protocol.print")}
           </button>
         </div>

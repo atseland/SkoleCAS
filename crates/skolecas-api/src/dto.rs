@@ -284,6 +284,9 @@ pub struct ObjectDto {
     /// En funksjon det ikke ble funnet noen verdier for, så den har ingen graf.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_values: bool,
+    /// Forklaringen under en tom løsningsmengde.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<ErrorDto>,
 }
 
 /// Endringer av et objekt. Felter som mangler, beholdes.
@@ -362,6 +365,9 @@ pub struct CasRowDto {
     /// Navnet raden definerer for senere rader.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defines: Option<String>,
+    /// Forklaringen under svaret: hva en tom løsningsmengde betyr, eller hvordan en likning løses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<ErrorDto>,
 }
 
 /// Svaret fra `cas_eval`.
@@ -493,6 +499,9 @@ pub struct CalcDto {
     /// Linjene når eksakte svar vises, og når desimaltall vises.
     pub result: Vec<ResultLine>,
     pub decimal_result: Vec<ResultLine>,
+    /// Forklaringen under en tom løsningsmengde.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<ErrorDto>,
 }
 
 /// Svaret fra `calculate`.

@@ -29,7 +29,17 @@ import {
 } from "../state";
 import { colors } from "../theme";
 import { click, picked, pickObject } from "../tools";
-import { cameraFor, cameras, HOME, pending, setPending, sizes, viewportOf } from "../viewstate";
+import {
+  cameraFor,
+  cameras,
+  fitRequests,
+  HOME,
+  pending,
+  setFitRequests,
+  setPending,
+  sizes,
+  viewportOf,
+} from "../viewstate";
 import A11yNavigator from "./A11yNavigator";
 import GraphicsTexts from "./GraphicsTexts";
 import ToolGuide from "./ToolGuide";
@@ -78,6 +88,14 @@ export default function GraphicsView(props: { view: ViewId }) {
     if (!saved || s.width < 1) return;
     setCamera(cameraFor(saved, s));
     setPending(({ [props.view]: _, ...rest }) => rest);
+  });
+  // Utsnitt som skal legges etter innholdet, venter også på størrelsen.
+  createEffect(() => {
+    const waiting = fitRequests()[props.view];
+    const s = size();
+    if (!waiting || s.width < 1 || s.height < 1) return;
+    setFitRequests(({ [props.view]: _, ...rest }) => rest);
+    waiting(s);
   });
   const [list, setList] = createSignal<DrawList>({ items: [] });
   const [failure, setFailure] = createSignal<string>();

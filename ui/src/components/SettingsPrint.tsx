@@ -2,7 +2,7 @@
 import { createResource, For, Show } from "solid-js";
 import type { ObjectDto, ResultLine } from "../api";
 import { imageRequest } from "../exporting";
-import { t } from "../i18n";
+import { errorText, t } from "../i18n";
 import { panels } from "../layout";
 import { booleanValue } from "../lists";
 import { prefsApi } from "../prefsApi";
@@ -74,6 +74,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                 <li>
                   <Formula latex={o.latex} text={o.text} />
                   <ResultLines lines={printed(o)} space="\\quad " />
+                  <Show when={o.note}>{(note) => <p>{errorText(note())}</p>}</Show>
                 </li>
               )}
             </For>
@@ -89,6 +90,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                     <Formula latex={row.inputLatex} text={row.input} />
                   </Show>
                   <ResultLines lines={row.result} space="\\quad " />
+                  <Show when={row.note}>{(note) => <p>{errorText(note())}</p>}</Show>
                 </li>
               )}
             </For>

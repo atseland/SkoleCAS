@@ -19,7 +19,7 @@
   "sidebar.label": "Panels",
   "panel.algebra": "Algebra",
   "panel.tools": "Tools",
-  "panel.table": "Table",
+  "panel.table": "Value table",
   "panel.sheet": "Spreadsheet",
   "panel.cas": "CAS",
   "panel.graphics": "Graphics",
@@ -842,5 +842,14 @@
   "flow.casOnlyRow": "{name} exists only in CAS. “Show in graphics” adds it to the algebra view too.",
   "flow.casOnly": "Defined in CAS but not shown here:",
   "flow.casShow": "Show {name} in graphics",
-  "flow.stale": "The graph shows the last valid values."
+  "flow.stale": "The graph shows the last valid values.",
+  "cas.keys.solve": "“Solve” solves an equation",
+  "dataview.copied": "The points ({data}) and the model {model} were copied to the graphics view.",
+  "dataview.unequal": "The axes now have different scales so that every point is visible.",
+  "suggest.more": "More …",
+  "sheet.analysis": "Statistics and regression",
+  "layout.casShared": "The same CAS rows as in the CAS app.",
+  "layout.openCasApp": "Open the CAS app",
+  "layout.perspectivesTitle": "Choose which panels are shown side by side",
+  "layout.perspectivesHelp": "The apps at the top are ready-made layouts. Here you choose which panels are shown side by side, and can save the layout under a name."
 }

@@ -126,9 +126,8 @@ describe("Dynamisk geometri", () => {
     // Utskriften dekker appen: resten er ute av rekkefølgen, og fokus gis tilbake etterpå.
     const covered = () => t.page.evaluate(() => document.querySelectorAll(".app > [inert]").length);
     const printButton = panel.getByRole("button", { name: "Skriv ut forklaringen" });
-    // Åpnet fra tastaturet: WebKit gir ikke knapper fokus ved klikk.
-    await printButton.focus();
-    await t.page.keyboard.press("Enter");
+    // Også åpnet med musen, selv om WebKit ikke gir knapper fokus ved klikk.
+    await printButton.click();
     const print = t.dialog("Skriv ut forklaringen");
     await print.waitFor();
     assert.ok((await covered()) >= 3);

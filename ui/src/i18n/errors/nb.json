@@ -620,5 +620,11 @@
   "error.help.unknownExample": "ukjent eksempel for «{name}»",
   "error.help.exampleUnusable": "eksempelet virker ikke her",
   "error.app.badZoom": "ugyldig skalering",
-  "error.app.engineStopped": "motoren er stoppet"
+  "error.app.engineStopped": "motoren er stoppet",
+  "error.solve.noReal": "Ingen reelle løsninger.",
+  "error.solve.noRealComplex": "Ingen reelle løsninger. Komplekse løsninger (KLøs): {solutions}",
+  "error.solve.noRealUseComplex": "Ingen reelle løsninger. Likningen har komplekse løsninger; se dem med KLøs.",
+  "error.solve.none": "Ingen løsninger.",
+  "error.solve.noneFound": "Fant ingen løsninger i søket.",
+  "error.solve.hint": "Likningen er ikke løst. Trykk «Løs» for å finne løsningene."
 }

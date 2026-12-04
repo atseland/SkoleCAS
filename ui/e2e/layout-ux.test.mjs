@@ -266,7 +266,7 @@ describe("Layout og navigasjon", () => {
   });
 
   it("har en ren tom tilstand i tabellen med vei til algebrafeltet", async () => {
-    await t.side("Tabell");
+    await t.side("Verditabell");
     await t.page.getByText("Skriv inn en funksjon i algebrafeltet først.").waitFor();
     assert.equal(await t.page.getByRole("table").count(), 0);
     assert.equal(await t.page.getByRole("textbox", { name: "Start" }).count(), 0);

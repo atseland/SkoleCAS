@@ -287,18 +287,19 @@ export default function SheetPanel() {
     else setSheetProblem(undefined);
   }
 
-  async function statistics(mode: "one" | "two") {
+  async function statistics() {
     const range = rangeName(selection());
     const b = area();
     const born = documentEpoch();
     await settled();
-    const request = await suggested(range, b.right - b.left + 1, mode);
+    const request = await suggested(range, b.right - b.left + 1);
     if (born === documentEpoch()) setStatsRequest(request);
   }
 
   // To tallkolonner er x og y, ikke ett datasett.
-  async function suggested(range: string, width: number, mode: "one" | "two"): Promise<StatsRequest> {
-    if (mode === "two" || width < 2) return { range, mode };
+  async function suggested(range: string, width: number): Promise<StatsRequest> {
+    const mode = "one" as const;
+    if (width < 2) return { range, mode };
     try {
       const numeric = await flowApi.statsColumns(range);
       if (width === 2 && numeric.length === 2) return { range, mode: "two" };
@@ -357,8 +358,7 @@ export default function SheetPanel() {
       { label: t("sheet.bold"), run: toggleBold },
       { label: t("sheet.makeList"), run: () => void makeList(false) },
       twoColumns() && { label: t("sheet.makePoints"), run: () => void makeList(true) },
-      { label: t("sheet.statistics"), run: () => void statistics("one") },
-      twoColumns() && { label: t("sheet.regression"), run: () => void statistics("two") },
+      { label: t("sheet.analysis"), run: () => void statistics() },
     ];
     return items.filter((i): i is MenuItem => i !== false);
   }
@@ -632,16 +632,8 @@ export default function SheetPanel() {
         <button type="button" onClick={() => void fileCommand("export")}>
           {t("sheet.export")}
         </button>
-        <button type="button" onClick={() => void statistics("one")}>
-          {t("sheet.statistics")}
-        </button>
-        <button
-          type="button"
-          disabled={!twoColumns()}
-          title={twoColumns() ? undefined : t("flow.regressionNeedsTwo")}
-          onClick={() => void statistics("two")}
-        >
-          {t("sheet.regression")}
+        <button type="button" onClick={() => void statistics()}>
+          {t("sheet.analysis")}
         </button>
       </div>
       <div class="sheet-bar">

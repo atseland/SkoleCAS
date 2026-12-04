@@ -146,6 +146,8 @@ export interface ObjectDto {
   incomplete?: boolean;
   /** En funksjon det ikke ble funnet noen verdier for, så den har ingen graf. */
   noValues?: boolean;
+  /** Forklaringen under en tom løsningsmengde. */
+  note?: EngineError;
 }
 
 /** Endringer av et objekt. Felter som mangler, beholdes. */
@@ -187,6 +189,8 @@ export interface CasRow {
   shown: boolean;
   /** Navnet raden definerer for senere rader. */
   defines?: string;
+  /** Forklaringen under svaret: hva en tom løsningsmengde betyr, eller hvordan en likning løses. */
+  note?: EngineError;
 }
 
 /** Svaret fra `cas_eval`. */
@@ -278,6 +282,8 @@ export interface CalcAnswer {
   /** Linjene når eksakte svar vises, og når desimaltall vises. */
   result: ResultLine[];
   decimalResult: ResultLine[];
+  /** Forklaringen under en tom løsningsmengde. */
+  note?: EngineError;
 }
 
 /** Svaret fra `calculate`. */

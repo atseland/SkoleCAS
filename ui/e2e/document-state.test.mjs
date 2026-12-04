@@ -164,14 +164,14 @@ describe("Dokumenttilstand, angring og flyt", () => {
     const row = () => t.page.locator("[data-row]").first();
     await row().click({ modifiers: ["ControlOrMeta"], position: { x: 40, y: 8 } });
     await t.page.locator("[data-row].marked").waitFor();
-    await t.side("Tabell");
+    await t.side("Verditabell");
     const box = () => t.page.getByRole("group", { name: "Funksjoner" }).getByRole("checkbox");
     await box().uncheck();
     await newDocument();
     await t.side("Algebra");
     await t.type("g(x) = x");
     assert.equal(await t.page.locator("[data-row].marked").count(), 0);
-    await t.side("Tabell");
+    await t.side("Verditabell");
     assert.equal(await box().isChecked(), true);
   });
 
@@ -288,12 +288,19 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.reload();
     await openSheet();
     const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
-    const regression = tools.getByRole("button", { name: "Regresjonsanalyse" });
-    assert.equal(await regression.isDisabled(), true);
-    assert.match(await regression.getAttribute("title"), /to kolonner/);
-    await goTo("A1:B3");
-    await t.press(tools.getByRole("button", { name: "Statistikk" }));
+    const statistics = () => t.press(tools.getByRole("button", { name: "Statistikk og regresjon" }));
+    // Én knapp; uten to kolonner sier dialogen hva regresjon trenger.
+    assert.equal(await tools.getByRole("button", { name: /Regresjon|Statistikk/ }).count(), 1);
+    await goTo("A1:A3");
+    await statistics();
     const dialog = t.page.getByRole("dialog");
+    const regression = dialog.getByRole("button", { name: "Regresjon", exact: true });
+    assert.equal(await regression.isDisabled(), true);
+    await dialog.getByText("Merk to kolonner for å bruke regresjonsanalyse.").waitFor();
+    await t.press(dialog.getByRole("button", { name: "Lukk" }));
+    await t.closed(dialog);
+    await goTo("A1:B3");
+    await statistics();
     const pressed = (name) =>
       dialog.getByRole("button", { name, exact: true }).getAttribute("aria-pressed");
     assert.equal(await pressed("Regresjon"), "true");

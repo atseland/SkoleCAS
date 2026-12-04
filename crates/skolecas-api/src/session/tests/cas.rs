@@ -1,7 +1,7 @@
 //! Økten med den symbolske motoren koblet til.
 
 use super::*;
-use crate::CalcDto;
+use crate::{CalcDto, ErrorDto};
 
 fn session() -> Session {
     Session::new()
@@ -223,4 +223,49 @@ fn measurements_inside_definitions_reach_rows_and_calculator() {
     assert_eq!(d.exact_value.unwrap().text, "3");
     assert!(s.move_point(a.id, 5.0, 4.0, 0.01, None));
     assert_eq!(outputs(&s), ["10", "5", "10"]);
+}
+
+fn code(note: &Option<ErrorDto>) -> Option<&str> {
+    note.as_ref().map(|n| n.code.as_str())
+}
+
+#[test]
+fn an_empty_solution_set_is_explained() {
+    let mut s = session();
+    let complex = eval(&mut s, 1, "x^2 + 1 = 0", CasMode::Solve);
+    assert_eq!(output(&complex), "{}");
+    assert_eq!(code(&complex.note), Some("solve.noRealComplex"));
+    assert_eq!(complex.note.unwrap().text_param("solutions"), Some("{x = -i, x = i}"));
+    let cases = [
+        ("Løs(x = x + 1)", CasMode::Exact, "solve.noReal"),
+        ("exp(x) = -1", CasMode::Solve, "solve.noReal"),
+        ("KLøs(x = x + 1)", CasMode::Exact, "solve.none"),
+        ("NLøs(x^2 + 1, 0, 5)", CasMode::Exact, "solve.noneFound"),
+        ("L := Løs(x^2 = -4)", CasMode::Exact, "solve.noRealComplex"),
+    ];
+    for (line, (text, mode, expected)) in cases.into_iter().enumerate() {
+        let found = eval(&mut s, line + 2, text, mode);
+        assert_eq!(code(&found.note), Some(expected), "{text}: {:?}", found.error);
+    }
+    // Løsninger som finnes, får ingen forklaring, og senere rader ser fortsatt den tomme listen.
+    assert_eq!(code(&eval(&mut s, 7, "x^2 = 4", CasMode::Solve).note), None);
+    assert_eq!(next(&mut s, "$1", CasMode::Exact), "{}");
+    assert_eq!(code(&eval(&mut s, 9, "{1, 2}", CasMode::Exact).note), None);
+    assert_eq!(code(&calc(&s, "Løs(x^2 + 1 = 0)", &[]).note), Some("solve.noRealComplex"));
+    let typed = ok(&mut session(), "Løs(x^2 + 1 = 0)");
+    assert_eq!(code(&typed.note), Some("solve.noRealComplex"));
+    assert_eq!(code(&ok(&mut session(), "Løs(x^2 = 1)").note), None);
+}
+
+#[test]
+fn an_equation_that_is_only_computed_says_how_to_solve_it() {
+    let mut s = session();
+    assert_eq!(code(&eval(&mut s, 1, "x^2 = 4", CasMode::Exact).note), Some("solve.hint"));
+    assert_eq!(code(&eval(&mut s, 2, "x^2 = 4", CasMode::Numeric).note), Some("solve.hint"));
+    assert_eq!(code(&eval(&mut s, 3, "x^2 = 4", CasMode::Keep).note), Some("solve.hint"));
+    for (line, text) in ["2 = 3", "a := 4", "x^2 - 4", "f(x) = x^2"].into_iter().enumerate() {
+        assert_eq!(code(&eval(&mut s, line + 4, text, CasMode::Exact).note), None, "{text}");
+    }
+    assert_eq!(code(&eval(&mut s, 8, "f(x) = 0", CasMode::Exact).note), Some("solve.hint"));
+    assert_eq!(code(&eval(&mut s, 9, "x^2 = 4", CasMode::Solve).note), None);
 }

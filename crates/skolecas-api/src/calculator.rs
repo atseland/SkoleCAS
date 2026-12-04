@@ -20,11 +20,18 @@ const MAX_ANSWERS: usize = 100;
 const ANSWER: &str = "ans";
 
 /// Svaret med linjene det vises med; `read` er det eksakte svaret slik det leses.
-fn answered(input_latex: String, read: &Expr, exact: ValueDto, decimal: ValueDto) -> CalcResult {
+fn answered(
+    input_latex: String,
+    read: &Expr,
+    exact: ValueDto,
+    decimal: ValueDto,
+    note: Option<Message>,
+) -> CalcResult {
     let lines = result::exact(result::sign_of(read), exact.clone(), read, || Some(decimal.clone()));
     let statement = result::is_statement(read);
     let decimal_result = vec![result::decimal(Some(&exact), decimal.clone(), statement)];
-    let answer = CalcDto { input_latex, exact, decimal, result: lines, decimal_result };
+    let note = note.map(Into::into);
+    let answer = CalcDto { input_latex, exact, decimal, result: lines, decimal_result, note };
     CalcResult::Ok { answer: Box::new(answer) }
 }
 
@@ -110,6 +117,9 @@ impl Session {
                 }
             },
         };
-        answered(input_latex, &read, shown(&read), decimal)
+        let note = crate::solve_note::empty_solution(&asked, &exact, |complex| {
+            cas.evaluate(CasMode::Exact, &complex, &definitions).ok()
+        });
+        answered(input_latex, &read, shown(&read), decimal, note)
     }
 }

@@ -6,11 +6,12 @@ import { documentEpoch, onNewDocument } from "../documentScope";
 import { arrowNav } from "../focus";
 import { errorText, t } from "../i18n";
 import { insert } from "../keyboard";
-import { setTool, tool } from "../layout";
+import { app, setApp, setTool, tool } from "../layout";
 import { casRows, change, fail, objects } from "../state";
 import "../styles/cas.css";
 import { inform } from "../toast";
 import { announce, speak } from "../a11y";
+import Clip from "./Clip";
 import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines from "./ResultLines";
@@ -110,8 +111,9 @@ export default function CasPanel() {
     if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
     // Svaret leses opp; feil har sin egen varsling.
     if (result.status === "ok") {
-      const { output, error } = result.row;
-      if (output) announce(`${t("a11y.row", { row })}: ${await speak(output.text)}`);
+      const { output, error, note } = result.row;
+      const explained = note ? `. ${errorText(note)}` : "";
+      if (output) announce(`${t("a11y.row", { row })}: ${await speak(output.text)}${explained}`);
       else if (error) announce(`${t("a11y.row", { row })}: ${errorText(error)}`);
     }
   }
@@ -185,6 +187,15 @@ export default function CasPanel() {
 
   return (
     <div class="panel-body cas-panel">
+      {/* Panelet kan også hentes fram i de andre delappene; da sies det hva det er. */}
+      <Show when={app() !== "cas"}>
+        <p class="cas-shared">
+          <span>{t("layout.casShared")}</span>
+          <button type="button" class="chip" onClick={() => setApp("cas")}>
+            {t("layout.openCasApp")}
+          </button>
+        </p>
+      </Show>
       <div
         class="modes cas-modes"
         role="toolbar"
@@ -270,9 +281,14 @@ export default function CasPanel() {
                     {(saved) => (
                       <>
                         <Show when={saved().result.length > 0}>
-                          <output>
-                            <ResultLines lines={saved().result} />
-                          </output>
+                          <Clip>
+                            <output>
+                              <ResultLines lines={saved().result} />
+                            </output>
+                          </Clip>
+                        </Show>
+                        <Show when={saved().note}>
+                          {(note) => <p class="hint">{errorText(note())}</p>}
                         </Show>
                         {/* Definisjoner står ikke i algebrafeltet av seg selv. */}
                         <Show when={casOnly(saved())}>
@@ -325,7 +341,9 @@ export default function CasPanel() {
           }}
         </Index>
       </ol>
-      <p class="hint cas-keys">{t("cas.keys")}</p>
+      <p class="hint cas-keys">
+        {t("cas.keys")} · {t("cas.keys.solve")}
+      </p>
       <Show when={substituting()}>
         <SubstituteDialog onApply={substitute} onCancel={() => setSubstituting(undefined)} />
       </Show>
