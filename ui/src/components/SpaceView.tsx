@@ -88,7 +88,7 @@ export default function SpaceView() {
   const pointers = new Map<number, Vec2>();
   let drag: Drag | undefined;
 
-  // ---- Henting av scenen ------------------------------------------------------------------------
+  // Henting av scenen.
 
   // Én forespørsel om gangen; bare det nyeste ønsket sendes.
   const load = coalescing(async (quality: Quality) => {
@@ -124,7 +124,7 @@ export default function SpaceView() {
   );
   onCleanup(unsettle);
 
-  // ---- Tegning --------------------------------------------------------------------------------
+  // Tegning.
 
   // Slås opp hver gang, så et bytte av tema slår gjennom.
   const color = (name: string) => cssColors(container)(name);
@@ -222,7 +222,7 @@ export default function SpaceView() {
     onCleanup(() => cancelAnimationFrame(tick));
   });
 
-  // ---- Bevegelser -----------------------------------------------------------------------------
+  // Bevegelser.
 
   const turn = (azimuth: number, elevation: number) =>
     setOrbit((o) => ({
@@ -292,7 +292,7 @@ export default function SpaceView() {
     void move(current.id, next, units, current.gesture);
   }
 
-  // ---- Verktøy ----------------------------------------------------------------------------------
+  // Verktøy.
 
   const clicking = serial();
   function useTool(object: number | null, at?: Vec2, typed?: Vec2) {
@@ -317,7 +317,7 @@ export default function SpaceView() {
     }).catch(fail);
   }
 
-  // ---- Pekere ---------------------------------------------------------------------------------
+  // Pekere.
 
   const position = (event: { clientX: number; clientY: number }): Vec2 => {
     const area = canvas.getBoundingClientRect();
@@ -396,7 +396,7 @@ export default function SpaceView() {
     drag = undefined;
   }
 
-  // ---- Tastatur -------------------------------------------------------------------------------
+  // Tastatur.
 
   const points = () =>
     (content()?.scene.items ?? []).filter(
@@ -446,7 +446,7 @@ export default function SpaceView() {
     event.preventDefault();
   }
 
-  // ---- Beskrivelse ----------------------------------------------------------------------------
+  // Beskrivelse.
 
   // Utsnittet motoren får: boksen sett ovenfra, med rutesteg på én enhet.
   const box2d = (): Viewport => {

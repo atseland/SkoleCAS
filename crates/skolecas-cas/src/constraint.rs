@@ -118,7 +118,7 @@ pub(crate) fn broken_between(conditions: &[Constraint], var: &str, low: f64, hig
     })
 }
 
-// ---- Slik uttrykket er skrevet ---------------------------------------------------------------
+// Slik uttrykket er skrevet.
 
 /// Finn definisjonsbetingelsene slik uttrykket er skrevet, for dem som avhenger av `var`.
 pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
@@ -158,7 +158,7 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
     }
 }
 
-// ---- Potenser og funksjoner ------------------------------------------------------------------
+// Potenser og funksjoner.
 
 /// Hva en potens krever av grunntallet.
 #[derive(Debug, Clone, Copy)]

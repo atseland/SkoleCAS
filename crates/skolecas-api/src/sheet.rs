@@ -400,7 +400,7 @@ fn kept_as_text(count: usize) -> Result<(), ErrorDto> {
     Err(msg!("decimalCommaCells", count = count).into())
 }
 
-// ---- Dokumentet -------------------------------------------------------------------------------
+// Dokumentet.
 
 /// Formatering og kolonnebredder, slik de lagres ved siden av celleteksten.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -461,7 +461,7 @@ pub(crate) fn read(document: &Document, c: &mut Construction) -> Result<(), Mess
     c.import_sheet(cells, widths).map_err(|e| msg!("file.sheetRead", reason = e.message()))
 }
 
-// ---- Kommandoer -------------------------------------------------------------------------------
+// Kommandoer.
 
 pub(crate) fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
     serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))

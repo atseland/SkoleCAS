@@ -225,7 +225,7 @@ impl Session {
     }
 }
 
-// ---- Kommandoer -------------------------------------------------------------------------------
+// Kommandoer.
 
 fn arguments<T: serde::de::DeserializeOwned>(args: Json) -> Result<T, Message> {
     serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
@@ -271,7 +271,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Js
     }
 }
 
-// ---- Pakking ----------------------------------------------------------------------------------
+// Pakking.
 
 fn base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -326,7 +326,7 @@ fn encode(scene: &Scene3) -> Json {
     json!({ "view": scene.view, "items": items })
 }
 
-// ---- Verdier i algebrafeltet ------------------------------------------------------------------
+// Verdier i algebrafeltet.
 
 fn tuple(v: Vec3) -> Value {
     Value::Tuple(vec![Value::Number(v.x), Value::Number(v.y), Value::Number(v.z)])

@@ -213,7 +213,7 @@ pub struct Computed {
     pub result: Option<Outcome>,
 }
 
-// ---- Eldre dokumenter -------------------------------------------------------------------------
+// Eldre dokumenter.
 
 /// Feltene i panelet slik et dokument har lagret dem, med desimalkomma skrevet om til punktum.
 /// Eldre dokumenter godtok komma som desimaltegn, og de skal gi de samme tallene.
@@ -268,7 +268,7 @@ pub(crate) fn with_points(mut state: Value) -> Value {
     state
 }
 
-// ---- Tall -------------------------------------------------------------------------------------
+// Tall.
 
 /// Tallet i et felt, skrevet med punktum som desimaltegn.
 pub(crate) fn number(c: &Construction, text: &str) -> Option<f64> {
@@ -296,7 +296,7 @@ pub(crate) fn percent_text(p: f64) -> String {
     format!("{} %", significant(100.0 * p, 4))
 }
 
-// ---- Fordelingene -----------------------------------------------------------------------------
+// Fordelingene.
 
 struct Slot {
     key: &'static str,
@@ -507,7 +507,7 @@ fn moments(model: &Model) -> Moments {
     Moments { mean: text(mean), variance: text(variance), deviation: text(variance.sqrt()) }
 }
 
-// ---- Intervallet ------------------------------------------------------------------------------
+// Intervallet.
 
 /// Største heltall ≤ `x`, der verdier rett ved et heltall regnes som heltallet.
 fn floor(x: f64) -> f64 {
@@ -861,7 +861,7 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
     computed
 }
 
-// ---- CAS --------------------------------------------------------------------------------------
+// CAS.
 
 fn uses_distribution(expr: &Expr) -> bool {
     matches!(expr, Expr::Call { name, args }
@@ -891,7 +891,7 @@ pub(crate) fn cas_value(mode: CasMode, expr: &Expr, c: &Construction) -> Option<
     })
 }
 
-// ---- Økten ------------------------------------------------------------------------------------
+// Økten.
 
 impl Session {
     /// Panelets innstillinger i dette dokumentet.

@@ -336,7 +336,7 @@ impl Construction {
         }
     }
 
-    // ---- Oppslag ------------------------------------------------------------------------------
+    // Oppslag.
 
     pub fn len(&self) -> usize {
         self.state.objects.len()
@@ -394,7 +394,7 @@ impl Construction {
         self.state.ordered(&self.state.closure(&existing))
     }
 
-    // ---- Uttrykk ------------------------------------------------------------------------------
+    // Uttrykk.
 
     /// Parserkontekst der alle objektnavn, kommandoer og målefunksjoner er kjent. `x(A)` blir et
     /// kall når `A` er et punkt eller en vektor.
@@ -437,7 +437,7 @@ impl Construction {
         GeoEnv::new(&self.state)
     }
 
-    // ---- Historikk ----------------------------------------------------------------------------
+    // Historikk.
 
     fn snapshot(&self) -> Snapshot {
         Snapshot { state: self.state.clone(), revision: self.revision }
@@ -633,7 +633,7 @@ impl Construction {
         self.groups.clear();
     }
 
-    // ---- Opprette og endre --------------------------------------------------------------------
+    // Opprette og endre.
 
     /// Legg til et objekt med automatisk navn. Et uttrykk skrevet som tilordning (`r = 2`,
     /// `A = (1, 2)`, `f(t) = t^2`) får navnet fra tilordningen.
@@ -937,7 +937,7 @@ impl Construction {
         })
     }
 
-    // ---- Draing -------------------------------------------------------------------------------
+    // Draing.
 
     /// Kan objektet flyttes, enten som punkt eller ved å flytte punktene det hviler på?
     pub fn is_movable(&self, id: ObjectId) -> bool {

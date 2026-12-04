@@ -121,7 +121,7 @@ fn mirrored(op: RelOp) -> RelOp {
     }
 }
 
-// ---- Forenkling av betingelser ---------------------------------------------------------------
+// Forenkling av betingelser.
 
 /// Skriv betingelsen som en samling enklere, ekvivalente betingelser. `Ok(false)` når den er
 /// bevist usann; en bevist sann betingelse legger ikke noe til.
@@ -284,7 +284,7 @@ pub(crate) fn tidy(list: Vec<Constraint>) -> Vec<Constraint> {
     unique
 }
 
-// ---- Presentasjon ----------------------------------------------------------------------------
+// Presentasjon.
 
 /// Betingelsen som en lesbar ulikhet: `a ≠ f`, `r > -100`, `a ≤ 0`.
 pub(crate) fn relation(c: &Constraint) -> Result<Expr> {

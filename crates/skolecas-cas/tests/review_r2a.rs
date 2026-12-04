@@ -43,7 +43,7 @@ fn right_or_refused(table: &[(&str, &[&str])]) {
     assert!(failures.is_empty(), "{} gale svar:\n{}", failures.len(), failures.join("\n"));
 }
 
-// ---- CAS-1: definisjonsbetingelser ----------------------------------------------------------
+// Definisjonsbetingelser.
 
 #[test]
 fn cas1_divergent_integrals_are_refused() {
@@ -136,7 +136,7 @@ impl Env for At {
     }
 }
 
-// ---- CAS-4: eksakte løsninger slås ikke sammen ----------------------------------------------
+// Eksakte løsninger slås ikke sammen.
 
 #[test]
 fn cas4_close_exact_roots_are_kept() {
@@ -158,7 +158,7 @@ fn cas4_close_exact_roots_are_kept() {
     assert!(got.contains("1000000000000") && got.contains("1000000000001"), "{got}");
 }
 
-// ---- CAS-2 og CAS-3: grenser ----------------------------------------------------------------
+// Grenser.
 
 #[test]
 fn cas2_no_limit_where_the_function_does_not_exist() {
@@ -217,7 +217,7 @@ fn cas3_numeric_estimates_do_not_guess() {
     ]);
 }
 
-// ---- CAS-5: trigonometri av store tall ------------------------------------------------------
+// Trigonometri av store tall.
 
 #[test]
 fn cas5_trig_of_huge_numbers_is_not_guessed() {
@@ -236,7 +236,7 @@ fn cas5_trig_of_huge_numbers_is_not_guessed() {
     assert!(!message.contains("for stor eller for liten"), "{message}");
 }
 
-// ---- CAS-6: numerisk integrasjon ------------------------------------------------------------
+// Numerisk integrasjon.
 
 fn close_or_refused(input: &str, expected: f64) -> bool {
     match run(input) {
@@ -278,7 +278,7 @@ fn cas6_convergent_improper_integrals_are_not_called_divergent() {
     assert_eq!(run("Integral(1/x, x, 1, ∞)"), Err(CasError::DivergentIntegral));
 }
 
-// ---- CAS-7: faktorisering innenfor budsjettet -----------------------------------------------
+// Faktorisering innenfor budsjettet.
 
 #[test]
 fn cas7_many_big_roots_respect_the_budget() {
@@ -301,7 +301,7 @@ fn cas7_many_big_roots_respect_the_budget() {
     assert!(start.elapsed().as_secs_f64() < 8.0, "{:?}", start.elapsed());
 }
 
-// ---- CAS-8: én kombinatorikk ----------------------------------------------------------------
+// Én kombinatorikk.
 
 #[test]
 fn cas8_exact_and_float_combinatorics_agree() {
@@ -340,7 +340,7 @@ fn cas8_exact_and_float_combinatorics_agree() {
     exact(&[("Forenkle(nCr(1001, 1))", "1001"), ("Forenkle(nCr(5, -1))", "0")]);
 }
 
-// ---- CAS-12: uendelig i uttrykk -------------------------------------------------------------
+// Uendelig i uttrykk.
 
 #[test]
 fn cas12_infinite_terms_do_not_cancel() {
@@ -357,7 +357,7 @@ fn cas12_infinite_terms_do_not_cancel() {
     assert!(got != "∞", "{got}");
 }
 
-// ---- CAS-13: heltallsparameteren ------------------------------------------------------------
+// Heltallsparameteren.
 
 #[test]
 fn cas13_the_integer_parameter_never_collides() {
@@ -389,7 +389,7 @@ fn cas13_the_integer_parameter_never_collides() {
     }
 }
 
-// ---- CAS-19: feilmeldinger ------------------------------------------------------------------
+// Feilmeldinger.
 
 #[test]
 fn cas19_limits_are_named_in_the_message() {
@@ -400,7 +400,7 @@ fn cas19_limits_are_named_in_the_message() {
     assert!(shown("Sum(k, k, 1, 5/2)").contains("hele tall"));
 }
 
-// ---- Etterkontroll av fiksene ---------------------------------------------------------------
+// Røtter utenfor flyttallsoppløsningen, flate integrander og parameternavnet.
 
 #[test]
 fn cas4_roots_beyond_float_resolution_are_not_decided_by_samples() {

@@ -80,7 +80,7 @@ async function check(name) {
   );
 }
 
-// ---------------------------------------------------------------- tilstander
+// Tilstander.
 
 const SEED = [
   "f(x) = x^2 - 3",
@@ -365,7 +365,7 @@ describe("Universell utforming", () => {
   });
 });
 
-// ---------------------------------------------------------------- tastatur og skjermleser
+// Tastatur og skjermleser.
 
 const press = async (key) => {
   await t.idle();
@@ -567,7 +567,7 @@ function keyboardTests() {
   });
 }
 
-// ---------------------------------------------------------------- visning
+// Visning.
 
 /** Kontrasten mellom to farger skrevet som `#rrggbb`. */
 function contrast(a, b) {

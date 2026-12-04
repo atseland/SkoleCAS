@@ -100,7 +100,7 @@ const LOCUS_CIRCLE: &[&str] =
     &["O = (0, 0)", "c = Sirkel(O, 2)", "A = PunktPå(c, 1)", "B = (4, 0)", "M = Midtpunkt(A, B)"];
 
 pub(super) static ENTRIES: &[Entry] = &[
-    // ---- Algebra ------------------------------------------------------------------------------
+    // Algebra.
     command(
         Category::Algebra,
         &["Løs", "Solve"],
@@ -218,7 +218,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(SYM, "Grense(1/x, x, uendelig)")],
     ),
-    // ---- CAS ----------------------------------------------------------------------------------
+    // CAS.
     command(
         Category::Cas,
         &["NLøs", "NSolve"],
@@ -263,7 +263,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(SYM, "Numerisk(pi, 12)"), ex(SYM, "Numerisk(sqrt(2))")],
     ),
-    // ---- Funksjoner ---------------------------------------------------------------------------
+    // Funksjoner.
     command(
         Category::Functions,
         &["Deriver", "Derivative", "Derivert"],
@@ -705,7 +705,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(C | K, "lcm(4, 6)")],
     ),
-    // ---- Lister -------------------------------------------------------------------------------
+    // Lister.
     command(
         Category::Lists,
         &["Sum", "sum", "Summer"],
@@ -1007,7 +1007,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[ex(ALL, "max(4, 2, 9)")],
     )
     .hidden(&["maks", "maksimum"]),
-    // ---- Statistikk ---------------------------------------------------------------------------
+    // Statistikk.
     command(
         Category::Statistics,
         &["Snitt", "Mean", "Gjennomsnitt", "Average"],
@@ -1108,7 +1108,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ["Den øvre kvartilen.", "Den øvre kvartilen.", "The upper quartile."],
         &[ex(S, "Kvartil3(1, 3, 5, 7, 9)")],
     ),
-    // ---- Regneark -----------------------------------------------------------------------------
+    // Regneark.
     command(
         Category::Sheet,
         &["Antall", "Count"],
@@ -1138,7 +1138,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(A | S, "Hvis(3 > 2, 10, 20)")],
     ),
-    // ---- Sannsynlighet ------------------------------------------------------------------------
+    // Sannsynlighet.
     command(
         Category::Probability,
         &["Fakultet", "Factorial"],
@@ -1360,7 +1360,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(M, "InversKjikvadrat(4, 0.95)")],
     ),
-    // ---- Geometri -----------------------------------------------------------------------------
+    // Geometri.
     command(
         Category::Geometry,
         &["Midtpunkt", "Midpoint"],
@@ -1832,7 +1832,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[measure(AB, "y(B)")],
     ),
-    // ---- 3D -----------------------------------------------------------------------------------
+    // 3D.
     function(
         Category::Space,
         &["z"],
@@ -2141,7 +2141,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         ["Sirkelen om et sentrum med lengden til et linjestykke, eller avstanden mellom to punkter, som radius.", "Sirkelen om eit sentrum med lengda til eit linjestykke, eller avstanden mellom to punkt, som radius.", "The circle about a centre whose radius is the length of a segment, or the distance between two points."],
         &[with(ABC, "Passer(A, B, C)"), with(&["A = (0, 0)", "B = (3, 0)", "s = Linjestykke(A, B)", "M = (1, 2)"], "Passer(s, M)")],
     ),
-    // ---- Tekst --------------------------------------------------------------------------------
+    // Tekst.
     command(
         Category::Text,
         &["Tekst", "Text"],

@@ -55,7 +55,7 @@ fn inputs(host: &Host, range: &str) -> String {
     host.session.sheet_copy(range, true).unwrap()
 }
 
-// ---- Utklippet (FE-1) -------------------------------------------------------------------------
+// Utklippet.
 
 #[test]
 fn pasting_gives_what_was_copied_even_when_the_source_has_changed() {
@@ -160,7 +160,7 @@ fn the_flow_commands_are_ordinary_work_during_an_exam() {
     assert_eq!(host.session.object(a).unwrap().text, "A = (2, 1)");
 }
 
-// ---- Dokumentets nummer og innhold (FE-2) ------------------------------------------------------
+// Dokumentets nummer og innhold.
 
 #[test]
 fn the_document_state_tells_documents_and_contents_apart() {
@@ -177,7 +177,7 @@ fn the_document_state_tells_documents_and_contents_apart() {
     assert_ne!(state(&mut host)["generation"], first["generation"]);
 }
 
-// ---- Beskjeder med «Angre» ---------------------------------------------------------------------
+// Beskjeder med «Angre».
 
 #[test]
 fn undoing_a_reported_step_does_nothing_once_something_else_has_happened() {
@@ -207,7 +207,7 @@ fn deleting_a_point_tells_what_else_disappeared() {
     assert_eq!(run(&mut host, "delete_reporting", json!({ "id": a })), Value::Null);
 }
 
-// ---- Funksjoner uten verdier (UX-23) -----------------------------------------------------------
+// Funksjoner uten verdier.
 
 #[test]
 fn a_function_without_values_says_so() {
@@ -232,7 +232,7 @@ fn a_function_without_values_says_so() {
     }
 }
 
-// ---- CAS-definisjoner (UX-20) ------------------------------------------------------------------
+// CAS-definisjoner.
 
 #[test]
 fn a_cas_row_names_what_it_defines() {
@@ -245,7 +245,7 @@ fn a_cas_row_names_what_it_defines() {
     assert_eq!(defined, [Some("p"), None, Some("a")]);
 }
 
-// ---- Statistikk (UX-17) ------------------------------------------------------------------------
+// Statistikk.
 
 #[test]
 fn statistics_suggest_two_variables_for_two_columns_of_numbers() {
@@ -257,7 +257,7 @@ fn statistics_suggest_two_variables_for_two_columns_of_numbers() {
     assert_eq!(numeric("C1:C3"), json!([]));
 }
 
-// ---- Flytting med piltaster (FE-12) ------------------------------------------------------------
+// Flytting med piltaster.
 
 #[test]
 fn nudging_starts_from_where_the_point_is_now() {
@@ -275,7 +275,7 @@ fn nudging_starts_from_where_the_point_is_now() {
     assert_eq!(host.session.object(p).unwrap().text, "P = (0, 0, 2)");
 }
 
-// ---- Eksamensfila (R1b) ------------------------------------------------------------------------
+// Eksamensfila.
 
 #[cfg(unix)]
 #[test]

@@ -122,7 +122,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify({ error: message }) });
     });
 
-  // ---- FE-1 -----------------------------------------------------------------------------------
+  // Utklippet i regnearket.
 
   it("limer inn det som ble kopiert, også etter endringer og i et nytt dokument", async () => {
     await t.rpc("sheet_paste", { cell: "A1", text: "1\t=A1*2" });
@@ -146,7 +146,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     assert.equal(await sheetCopy("B1", true), "");
   });
 
-  // ---- FE-2 -----------------------------------------------------------------------------------
+  // Utkast og dokumentbytte.
 
   it("tar ikke med utkast fra CAS og algebrafeltet til et nytt dokument", async () => {
     await t.app("CAS");
@@ -190,7 +190,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     assert.equal(await t.page.locator(".sheet-editor.editing").count(), 0);
   });
 
-  // ---- FE-3 og FE-4 ---------------------------------------------------------------------------
+  // Tegning etter temabytte, og angring i tekstfelt.
 
   it("tegner lerretet med de nye fargene straks temaet byttes", async () => {
     await t.idle();
@@ -231,7 +231,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     assert.ok(await t.named("a"), "objektet står");
   });
 
-  // ---- UX-9, UX-10, UX-11 ---------------------------------------------------------------------
+  // Escape, angring og beskjeder.
 
   it("sletter ikke en ny CAS-rad med Escape, og kan angre forkastet redigering", async () => {
     await t.app("CAS");
@@ -281,7 +281,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.until(async () => (await toastUndo().count()) === 0, "at knappen forsvinner");
   });
 
-  // ---- UX-17 ----------------------------------------------------------------------------------
+  // Statistikk fra regnearket.
 
   it("åpner statistikken med regresjon når to tallkolonner er merket", async () => {
     await t.rpc("sheet_paste", { cell: "A1", text: "1\t3\n2\t5\n3\t7" });
@@ -304,7 +304,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await dialog.getByText("slår sammen kolonnene").waitFor();
   });
 
-  // ---- UX-18 ----------------------------------------------------------------------------------
+  // Feil ved feltet.
 
   it("viser inntastingsfeil ved feltet i CAS og kalkulatoren", async () => {
     const atField = async (field) => {
@@ -327,7 +327,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await atField(calcField());
   });
 
-  // ---- UX-20 ----------------------------------------------------------------------------------
+  // CAS-definisjoner.
 
   it("forklarer CAS-definisjoner som ikke står i algebrafeltet, og kan vise dem", async () => {
     await t.app("CAS");
@@ -341,7 +341,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.until(async () => (await note.count()) === 0, "at merknaden forsvinner");
   });
 
-  // ---- UX-23 ----------------------------------------------------------------------------------
+  // Funksjoner uten verdier og erstattede definisjoner.
 
   it("sier fra om en funksjon uten verdier, og at en definisjon erstattes", async () => {
     await t.type("h(x) = 1/0");
@@ -354,7 +354,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.until(async () => (await t.named("f")).text === "f(x) = x", "den gamle");
   });
 
-  // ---- UX-25 ----------------------------------------------------------------------------------
+  // Ugyldige parametre i sannsynlighet.
 
   it("beholder graf og grenser ved en ugyldig parameter, med feilen ved feltet", async () => {
     await t.app("Sannsynlighet");
@@ -371,7 +371,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.until(async () => (await panel.locator(".stale").count()) === 0, "at grafen gjelder igjen");
   });
 
-  // ---- FE-12 ----------------------------------------------------------------------------------
+  // Skriving og piltaster mens svaret ventes.
 
   for (const [app, command, field] of [
     ["Graf", "eval_input", input],
@@ -443,7 +443,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     assert.equal(stored.b, solved.result.b.text, "grensen er løst for den nye n");
   });
 
-  // ---- FE-13 ----------------------------------------------------------------------------------
+  // Feil fra motoren vises.
 
   it("viser feil fra motoren i stedet for å svelge dem eller skylde på utklippstavlen", async () => {
     await t.type("f(x) = x");

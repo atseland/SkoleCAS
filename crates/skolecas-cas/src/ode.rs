@@ -462,7 +462,7 @@ fn integral(f: &Node, x: &str) -> Result<Node> {
     }
 }
 
-// ---- Ubestemte koeffisienter ------------------------------------------------------------------
+// Ubestemte koeffisienter.
 
 /// `coefficient · x^degree · e^(k x) · cos(w x)` (eller `sin`).
 #[derive(Debug, Clone)]
@@ -719,7 +719,7 @@ fn particular(c: &[Node; 3], terms: &[Term], x: &str) -> Result<Node> {
     simplify(&node::add(parts))
 }
 
-// ---- Første orden -----------------------------------------------------------------------------
+// Første orden.
 
 fn linear(p: &Node, q: &Node, x: &str) -> Result<Shape> {
     if !p.depends_on(x) {
@@ -900,7 +900,7 @@ fn first_order(r: &Node, x: &str) -> Result<Shape> {
     }
 }
 
-// ---- Andre orden ------------------------------------------------------------------------------
+// Andre orden.
 
 /// `y'' + a y' + b y = f(x)`: en partikulær løsning og to uavhengige løsninger av den homogene.
 struct Second {
@@ -994,7 +994,7 @@ impl Second {
     }
 }
 
-// ---- Kontroll ---------------------------------------------------------------------------------
+// Kontroll.
 
 struct Values<'a>(&'a BTreeMap<String, f64>);
 
@@ -1062,7 +1062,7 @@ fn satisfies(equation: &Node, branch: &Branch, x: &str, order: u32) -> Result<bo
     Ok(checked >= 3)
 }
 
-// ---- Svaret -----------------------------------------------------------------------------------
+// Svaret.
 
 fn constant_names(taken: &BTreeSet<String>) -> Vec<Node> {
     (1..).map(|i| format!("C_{i}")).filter(|n| !taken.contains(n)).take(2).map(Node::Sym).collect()

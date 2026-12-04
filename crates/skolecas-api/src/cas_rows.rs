@@ -455,7 +455,7 @@ pub(crate) fn renumber(rows: &mut [Row], removed: usize) {
     }
 }
 
-// ---- Visning i grafikken ---------------------------------------------------------------------
+// Visning i grafikken.
 
 /// En definisjon fra en tidligere rad, satt inn i raden som vises.
 #[derive(Clone)]

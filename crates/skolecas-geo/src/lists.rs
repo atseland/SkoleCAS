@@ -114,7 +114,7 @@ fn claimed<'a>(state: &State, expr: &'a Expr) -> Option<(Op, &'a [Expr])> {
     claims(name, args, &StateLookup(state)).map(|op| (op, args.as_slice()))
 }
 
-// ---- Leddene ----------------------------------------------------------------------------------
+// Leddene.
 
 /// Et ledd slik sortering og oppsummering ser det.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -554,7 +554,7 @@ pub(crate) fn bound_in_filter(args: &[Expr], lookup: &dyn Lookup) -> BTreeSet<St
     out
 }
 
-// ---- Typesjekk og utregning i konstruksjonen --------------------------------------------------
+// Typesjekk og utregning i konstruksjonen.
 
 fn invalid(message: Message) -> GeoError {
     GeoError::InvalidExpression(message)

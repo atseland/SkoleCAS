@@ -528,7 +528,7 @@ impl Session {
         list
     }
 
-    // ---- Forslag ------------------------------------------------------------------------------
+    // Forslag.
 
     pub fn suggestions(&self, id: u64) -> Vec<SuggestionDto> {
         self.construction
@@ -562,7 +562,7 @@ impl Session {
         })
     }
 
-    // ---- Verktøy ------------------------------------------------------------------------------
+    // Verktøy.
 
     pub(crate) fn tool_result(&self, outcome: Result<ToolOutcome, GeoError>) -> ToolResult {
         let mut result = ToolResult {
@@ -675,7 +675,7 @@ impl Session {
         &self.cas
     }
 
-    // ---- CAS ----------------------------------------------------------------------------------
+    // CAS.
 
     pub fn cas_rows(&self) -> Vec<CasRowDto> {
         let _format = self.format_scope();
@@ -769,7 +769,7 @@ impl Session {
         .is_ok()
     }
 
-    // ---- Dokument -----------------------------------------------------------------------------
+    // Dokument.
 
     /// Innholdet i den formen det lagres.
     pub fn to_document(&self) -> Result<Document, Message> {

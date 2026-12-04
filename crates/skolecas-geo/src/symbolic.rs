@@ -801,7 +801,7 @@ pub fn with_functions(expr: &Expr, lookup: &dyn Lookup) -> Expr {
     go(expr, lookup, 0)
 }
 
-// ---- Koblingen til konstruksjonen ------------------------------------------------------------
+// Koblingen til konstruksjonen.
 
 /// Konstruksjonens objekter sett fra den symbolske motoren.
 pub(crate) struct StateLookup<'a>(pub &'a State);

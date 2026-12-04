@@ -592,7 +592,7 @@ use SpaceOp as S;
 
 /// Alle kommandoene.
 pub static COMMANDS: &[Command] = &[
-    // ---- Den symbolske motoren. Navnene godtas uansett store og små bokstaver. ----------------
+    // Den symbolske motoren. Navnene godtas uansett store og små bokstaver.
     cas(C::Ode, (1, ANY), signature::ODE, &[nb("LøsODE"), alt("Losode"), en("SolveODE")]),
     cas(C::Simplify, (1, 1), signature::EXPRESSION, &[nb("Forenkle"), en("Simplify")]),
     cas(C::Expand, (1, 1), signature::EXPRESSION, &[nb("Utvid"), en("Expand")]),
@@ -693,7 +693,7 @@ pub static COMMANDS: &[Command] = &[
         &[nb("GeometriskLedd"), en("GeometricTerm")],
     ),
     cas(C::GeometricSum, (3, 3), signature::GEOMETRIC, &[nb("GeometriskSum"), en("GeometricSum")]),
-    // ---- Konstruksjoner i planet. Varianter som deler navn prøves i denne rekkefølgen. --------
+    // Konstruksjoner i planet. Varianter som deler navn prøves i denne rekkefølgen.
     build("PointOnObject", &[O, Number], 2, &[nb("PunktPå"), en("PointOn")]),
     build("Intersection", &[O, O, Index], 2, &[nb("Skjæring"), en("Intersect")]),
     build(
@@ -770,7 +770,7 @@ pub static COMMANDS: &[Command] = &[
     build("Semicircle", &[O, O], 2, &[nb("Halvsirkel"), en("Semicircle")]),
     build("CompassSegment", &[O, O], 2, &[nb("Passer"), en("Compass")]),
     build("Compass", &[O, O, O], 3, &[nb("Passer"), en("Compass")]),
-    // ---- Rommet. Navn planet også har, hører til rommet bare når et argument gjør det. --------
+    // Rommet. Navn planet også har, hører til rommet bare når et argument gjør det.
     row(Op::Space(S::Line), (2, 2), &[nb("Linje"), en("Line")]),
     row(Op::Space(S::Segment), (2, 2), &[nb("Linjestykke"), en("Segment")]),
     row(Op::Space(S::Vector), (1, 3), &[nb("Vektor"), en("Vector")]),
@@ -790,13 +790,13 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Space(S::Cylinder), (2, 3), &[nb("Sylinder"), en("Cylinder")]),
     row(Op::Space(S::Cone), (2, 3), &[nb("Kjegle"), en("Cone")]),
     row(Op::Surface, (7, 9), &[nb("Flate"), en("Surface")]),
-    // ---- Kurver og tekster. -------------------------------------------------------------------
+    // Kurver og tekster.
     row(Op::Curve, (4, 6), &[nb("Kurve"), en("Curve")]),
     row(Op::NumericOde(OdeOp::Solve), (2, 4), &[nb("NLøsODE"), en("NSolveODE")]),
     row(Op::NumericOde(OdeOp::SlopeField), (1, 2), &[nb("Retningsfelt"), en("SlopeField")]),
     row(Op::Text(TextOp::Plain), (1, 2), &[nb("Tekst"), en("Text")]),
     row(Op::Text(TextOp::Latex), (1, 2), &[both("LaTeX")]),
-    // ---- Målefunksjoner. ----------------------------------------------------------------------
+    // Målefunksjoner.
     row(Op::Measure(M::X), (1, 1), &[both("x")]),
     row(Op::Measure(M::Y), (1, 1), &[both("y")]),
     row(Op::Measure(M::Distance), (2, 2), &[en("Distance"), nb("Avstand")]),
@@ -812,7 +812,7 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Measure(M::Dot), (2, 2), &[nb("Skalarprodukt"), en("ScalarProduct")]),
     row(Op::Measure(M::IsParallel), (2, 2), &[nb("ErParallell"), en("IsParallel")]),
     row(Op::Measure(M::IsPerpendicular), (2, 2), &[nb("ErVinkelrett"), en("IsPerpendicular")]),
-    // ---- Summer, produkter og følger. ---------------------------------------------------------
+    // Summer, produkter og følger.
     row(
         Op::Series(SeriesOp::Sum),
         (4, 4),
@@ -820,7 +820,7 @@ pub static COMMANDS: &[Command] = &[
     ),
     row(Op::Series(SeriesOp::Product), (4, 4), &[alt("product"), en("Product"), nb("Produkt")]),
     row(Op::Series(SeriesOp::Sequence), (4, 5), &[nb("Følge"), en("Sequence")]),
-    // ---- Lister. ------------------------------------------------------------------------------
+    // Lister.
     row(Op::List(L::Element), (2, 2), &[both("Element")]),
     row(Op::List(L::Sort), (1, 1), &[nb("Sorter"), en("Sort")]),
     row(Op::List(L::Reverse), (1, 1), &[nb("Snu"), en("Reverse")]),
@@ -840,11 +840,11 @@ pub static COMMANDS: &[Command] = &[
     row(Op::List(L::DeviationP), (1, 1), &[nb("StandardavvikP"), en("Stdevp"), nb("Stdavp")]),
     row(Op::List(L::Variance), (1, 1), &[nb("Varians"), en("Variance")]),
     row(Op::List(L::VarianceP), (1, 1), &[nb("VariansP"), en("Variancep")]),
-    // ---- Vektorregning i planet. --------------------------------------------------------------
+    // Vektorregning i planet.
     row(Op::Vector(VectorOp::Projection), (2, 2), &[nb("Projeksjon"), en("Projection")]),
     row(Op::Vector(VectorOp::Unit), (1, 1), &[nb("Enhetsvektor"), en("UnitVector")]),
     row(Op::Vector(VectorOp::Position), (1, 1), &[nb("Vektor"), en("Vector")]),
-    // ---- Regresjon. ---------------------------------------------------------------------------
+    // Regresjon.
     row(Op::Regression(R::Linear), (1, 2), &[nb("RegLin"), en("FitLine")]),
     row(Op::Regression(R::Polynomial), (2, 3), &[nb("RegPoly"), en("FitPoly")]),
     row(Op::Regression(R::Exponential), (1, 2), &[nb("RegEksp"), en("FitExp")]),
@@ -852,12 +852,12 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Regression(R::Logarithmic), (1, 2), &[nb("RegLog"), en("FitLog")]),
     row(Op::Regression(R::Logistic), (1, 2), &[nb("RegLogistisk"), en("FitLogistic")]),
     row(Op::Regression(R::RSquared), (1, 2), &[nb("Forklaringsgrad"), both("R2"), en("RSquared")]),
-    // ---- Kommandoer som endrer objekter. ------------------------------------------------------
+    // Kommandoer som endrer objekter.
     row(Op::Action(A::Color), (2, 4), &[nb("Farge"), en("SetColor")]),
     row(Op::Action(A::Show), (1, ANY), &[nb("Vis"), en("Show")]),
     row(Op::Action(A::Hide), (1, ANY), &[nb("Skjul"), en("Hide")]),
     row(Op::Action(A::SetValue), (2, 2), &[nb("SettVerdi"), en("SetValue")]),
-    // ---- Sannsynlighetsfordelinger. -----------------------------------------------------------
+    // Sannsynlighetsfordelinger.
     distribution(Distribution::Binomial, false, &[nb("Binomisk"), en("Binomial")]),
     distribution(Distribution::Binomial, true, &[nb("InversBinomisk"), en("InverseBinomial")]),
     distribution(
@@ -890,7 +890,7 @@ pub static COMMANDS: &[Command] = &[
         true,
         &[nb("InversKjikvadrat"), en("InverseChiSquared")],
     ),
-    // ---- Regnearket. Navnene godtas uansett store og små bokstaver. ---------------------------
+    // Regnearket. Navnene godtas uansett store og små bokstaver.
     sheet(SheetOp::Sum, (1, ANY), &[en("sum"), nb("summer")]),
     sheet(SheetOp::Mean, (1, ANY), &[en("mean"), nb("snitt"), nb("gjennomsnitt"), en("average")]),
     sheet(SheetOp::Median, (1, ANY), &[both("median")]),

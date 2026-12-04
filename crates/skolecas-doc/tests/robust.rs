@@ -56,7 +56,7 @@ fn document_with(field: &str, item: &str, count: usize) -> String {
     format!(r#"{{"format":{{"major":1}},"{field}":[{items}]}}"#)
 }
 
-// ---- KJ-10 ------------------------------------------------------------------------------------
+// Ressursgrenser ved lesing og lagring.
 
 #[test]
 fn small_files_that_expand_to_much_memory_are_refused() {
@@ -104,7 +104,7 @@ fn a_large_but_reasonable_document_still_opens() {
     assert_eq!(back.spreadsheet.len(), 100_000);
 }
 
-// ---- KJ-26 ------------------------------------------------------------------------------------
+// Lenker og skrivebeskyttede filer.
 
 #[cfg(unix)]
 #[test]
@@ -139,7 +139,7 @@ fn a_write_protected_file_is_left_alone() {
     assert_eq!(dir.entries(), ["låst.skcas"]);
 }
 
-// ---- KJ-27 ------------------------------------------------------------------------------------
+// CSV-eksport av tekst som ser ut som formler.
 
 #[test]
 fn object_csv_export_neutralises_formulas() {
