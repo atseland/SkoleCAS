@@ -6,6 +6,7 @@ use skolecas_expr::msg;
 use skolecas_expr::to_text;
 use skolecas_geo::{
     ColorRule, DEPENDENT, Dash, GeoError, INK, LabelContent, ObjectId, PALETTE, Point2, PointStyle,
+    long_hex,
 };
 
 use crate::errors::geo_error;
@@ -86,13 +87,10 @@ pub enum PropsResult {
     },
 }
 
-fn known_color(color: &str) -> bool {
-    PALETTE.contains(&color)
-        || color == INK
-        || color == DEPENDENT
-        || (color.len() == 7
-            && color.starts_with('#')
-            && color.chars().skip(1).all(|c| c.is_ascii_hexdigit()))
+/// Fargen slik den lagres: et navn fra paletten, eller en egen farge som `#rrggbb`.
+fn stored_color(color: &str) -> Option<String> {
+    let named = PALETTE.contains(&color) || color == INK || color == DEPENDENT;
+    if named { Some(color.to_owned()) } else { long_hex(color) }
 }
 
 fn invalid(message: Message) -> GeoError {
@@ -173,11 +171,11 @@ impl Session {
                 style.visible = patch.visible.unwrap_or(style.visible);
                 style.label_visible = patch.label_visible.unwrap_or(style.label_visible);
                 if let Some(color) = &patch.color {
-                    if !known_color(color) {
+                    let Some(color) = stored_color(color) else {
                         field = "color";
                         return Err(invalid(msg!("prop.colorForm")));
-                    }
-                    style.color = color.clone();
+                    };
+                    style.color = color;
                     // En valgt farge erstatter den dynamiske.
                     style.look.color_rule = None;
                 }

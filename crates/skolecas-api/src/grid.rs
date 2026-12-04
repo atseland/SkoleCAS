@@ -1,7 +1,7 @@
 //! Rutenett, akser og tallmerking.
 
 use skolecas_doc::{GraphicsView, GridType};
-use skolecas_expr::format::tick_text;
+use skolecas_expr::format::{nice_step, tick_text};
 
 use crate::{DrawItem, DrawList, Style, Viewport};
 
@@ -18,14 +18,8 @@ const MAX_SIZE_PX: f64 = 16_384.0;
 const MAX_INDEX: f64 = 1e12;
 
 const FONT_PX: f32 = 12.0;
-
-/// Minste tall på formen 1, 2 eller 5 ganger en tierpotens som er minst `raw`.
-fn nice_step(raw: f64) -> f64 {
-    let base = 10f64.powi(raw.log10().floor() as i32);
-    let mantissa = raw / base;
-    let nice = [1.0, 2.0, 5.0].into_iter().find(|n| mantissa <= n * (1.0 + 1e-9));
-    nice.unwrap_or(10.0) * base
-}
+/// Avrundingsstøy over et pent steg som ikke gir det neste.
+const STEP_TOLERANCE: f64 = 1e-9;
 
 struct Ticks {
     step: f64,
@@ -40,7 +34,7 @@ impl Ticks {
         if !(span.is_finite() && span > 0.0 && size_px.is_finite() && size_px >= 1.0) {
             return None;
         }
-        let step = nice_step(span * (TARGET_SPACING_PX / size_px.min(MAX_SIZE_PX)));
+        let step = nice_step(span * (TARGET_SPACING_PX / size_px.min(MAX_SIZE_PX)), STEP_TOLERANCE);
         if !step.is_normal() || min.abs().max(max.abs()) / step > MAX_INDEX {
             return None;
         }
@@ -236,7 +230,7 @@ mod tests {
             (1234.0, 2000.0),
         ];
         for (raw, expected) in cases {
-            assert!((nice_step(raw) / expected - 1.0).abs() < 1e-12, "{raw}");
+            assert!((nice_step(raw, STEP_TOLERANCE) / expected - 1.0).abs() < 1e-12, "{raw}");
         }
     }
 

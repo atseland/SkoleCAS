@@ -535,7 +535,7 @@
   "error.row.noAnswer": "The row refers to a row without an answer.",
   "error.row.missing": "The row does not exist.",
   "error.row.noObject": "The row gave no object.",
-  "error.prop.colorForm": "the colour must be written as #rrggbb",
+  "error.prop.colorForm": "the colour must be written as #rrggbb or #rgb",
   "error.prop.hueOrChannels": "give one hue or three channels",
   "error.tool.libraryHidden": "the tool library is not available in exam mode",
   "error.tool.nameForm": "the name must have 2–40 characters, start with a letter and contain only letters, digits and _",

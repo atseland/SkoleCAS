@@ -382,3 +382,17 @@ fn an_unknown_language_in_the_app_settings_keeps_the_rest() {
     assert_eq!(read.language, Some(crate::Language::En));
     assert_eq!(serde_json::to_value(read).unwrap()["language"], "en");
 }
+
+/// Egne farger godtas likt overalt, og lagres på formen fargevelgeren forstår.
+#[test]
+fn short_colours_are_accepted_and_stored_long() {
+    let mut s = session();
+    let a = ok(&mut s, "A = (1, 1)").id;
+    let patch: PropsPatch = serde_json::from_value(json!({ "color": "#a1c" })).unwrap();
+    assert_eq!(s.set_props(&[a], &patch), PropsResult::Ok);
+    assert_eq!(s.object_props(&[a])[0].color, "#aa11cc");
+    change(&mut s, |c| c.graphics.background = "#123".into());
+    assert_eq!(s.settings().graphics.background, "#112233");
+    change(&mut s, |c| c.graphics.background = "rød".into());
+    assert_eq!(s.settings().graphics.background, "");
+}

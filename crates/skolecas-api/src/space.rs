@@ -3,6 +3,7 @@
 //! Trekantnett og polylinjer sendes som base64 av tette tabeller (`f32` og `u32`, minste byte
 //! først), så svarene holder seg små også for tette flater.
 
+use crate::base64;
 use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
@@ -273,30 +274,12 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Js
 
 // Pakking.
 
-fn base64(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let mut block = [0u8; 3];
-        block[..chunk.len()].copy_from_slice(chunk);
-        let n = u32::from_be_bytes([0, block[0], block[1], block[2]]);
-        for i in 0..4 {
-            if i <= chunk.len() {
-                out.push(char::from(ALPHABET[(n >> (18 - 6 * i) & 63) as usize]));
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
-}
-
 fn floats(values: &[[f32; 3]]) -> String {
-    base64(&values.iter().flatten().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>())
+    base64::encode(&values.iter().flatten().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>())
 }
 
 fn indices(values: &[u32]) -> String {
-    base64(&values.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>())
+    base64::encode(&values.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>())
 }
 
 /// Scenen slik den sendes til visningen.
@@ -433,20 +416,6 @@ pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn base64_pads_like_the_standard() {
-        for (bytes, text) in [
-            (&b""[..], ""),
-            (b"f", "Zg=="),
-            (b"fo", "Zm8="),
-            (b"foo", "Zm9v"),
-            (b"foobar", "Zm9vYmFy"),
-            (&[0xfb, 0xff, 0xfe], "+//+"),
-        ] {
-            assert_eq!(base64(bytes), text);
-        }
-    }
 
     #[test]
     fn plane_equations_read_naturally() {

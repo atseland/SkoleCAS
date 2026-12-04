@@ -21,6 +21,7 @@
 
 mod actions;
 pub mod angles;
+mod color;
 mod command;
 mod compute;
 mod conic;
@@ -70,6 +71,7 @@ mod vectors;
 use serde::{Deserialize, Serialize};
 
 pub use actions::{ColorRule, parse_color};
+pub use color::{hex_digits, long_hex};
 pub use conic::{Conic, ConicDef, ConicShape, ConicType, polar, tangent};
 pub use construction::{Construction, GeoObject, TextRow};
 pub use defer::DeferPolicy;

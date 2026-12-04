@@ -535,7 +535,7 @@
   "error.row.noAnswer": "Rada viser til ei rad utan svar.",
   "error.row.missing": "Rada finst ikkje.",
   "error.row.noObject": "Rada gav ikkje noko objekt.",
-  "error.prop.colorForm": "fargen må skrivast som #rrggbb",
+  "error.prop.colorForm": "fargen må skrivast som #rrggbb eller #rgb",
   "error.prop.hueOrChannels": "oppgi éin fargetone eller tre kanalar",
   "error.tool.libraryHidden": "verktøybiblioteket er ikkje tilgjengeleg i eksamensmodus",
   "error.tool.nameForm": "namnet må ha 2–40 teikn, byrje med ein bokstav og berre ha bokstavar, tal og _",
