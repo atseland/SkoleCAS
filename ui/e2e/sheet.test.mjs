@@ -207,7 +207,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.deepEqual(objects.map((o) => o.kind), ["list", "function"]);
     assert.equal((await points(objects[0].id)).length, 4);
     assert.ok((await t.drawList()).some((i) => i.type === "polyline" && i.object === objects[1].id));
-    await t.page.getByRole("button", { name: "Angre" }).click();
+    // Angreknappen ved grafikken; kvitteringen har sin egen.
+    await t.page.locator('.icon-button[aria-label="Angre"]').click();
     await t.until(async () => (await t.objects()).length === 0, "ett angresteg");
   });
 

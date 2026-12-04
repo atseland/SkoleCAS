@@ -129,19 +129,27 @@ describe("SkoleCAS i nettleseren", () => {
     await t.page.getByRole("slider", { name: "Glider k" }).fill("4");
     await t.until(async () => (await t.named("k")).slider.value === 4, "glideren");
     const row = t.page.getByRole("listitem", { name: /Objekt f\(x\)/ });
+    /** Forslaget står på linjen, eller under «Mer …» når det ikke er plass. */
+    const suggest = async (name) => {
+      await t.idle();
+      const chip = row.getByRole("button", { name, exact: true });
+      if (await chip.isVisible()) return chip.click();
+      await row.getByRole("button", { name: "Mer …" }).click();
+      await t.page.getByRole("menu", { name: "Forslag" }).getByRole("menuitem", { name, exact: true }).click();
+    };
     await row.click({ position: { x: 5, y: 5 } });
     await row.getByRole("button", { name: "Nullpunkter" }).click();
     await t.until(async () => (await t.objects()).length === 4, "nullpunktene");
     assert.equal((await t.named("A")).decimalValue.text, "(-2, 0)");
     assert.equal((await t.named("B")).decimalValue.text, "(2, 0)");
     await row.click({ position: { x: 5, y: 5 } });
-    await row.getByRole("button", { name: "Topp- og bunnpunkt" }).click();
+    await suggest("Topp- og bunnpunkt");
     // Forslagene tegnes på nytt når innholdet er endret.
     await t.idle();
-    await row.getByRole("button", { name: "Skjæring med y-aksen" }).click();
+    await suggest("Skjæring med y-aksen");
     await t.type("g(x) = x + 2");
     await row.click({ position: { x: 5, y: 5 } });
-    await row.getByRole("button", { name: "Skjæring mellom to grafer" }).click();
+    await suggest("Skjæring mellom to grafer");
     await t.until(async () => (await t.objects()).length === 9, "skjæringspunktene");
     await t.page.getByRole("slider", { name: "Glider k" }).fill("1");
     await t.until(async () => (await t.named("A")).decimalValue.text === "(-1, 0)", "at A følger");
