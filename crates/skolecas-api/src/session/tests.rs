@@ -159,6 +159,57 @@ fn dependents_follow_sliders() {
 }
 
 #[test]
+fn a_dragged_knob_follows_the_track() {
+    let mut s = Session::new();
+    let a = ok(&mut s, "a = 1");
+    let track = crate::contract::SLIDER_PX;
+    for (offset, expected) in
+        [(0.0, "a = -5"), (track / 2.0, "a = 0"), (track * 0.73, "a = 2.3"), (-40.0, "a = -5")]
+    {
+        assert!(s.drag_slider(a.id, offset, 3), "{offset}");
+        assert_eq!(named(&s, "a").text, expected, "{offset}");
+    }
+    assert!(s.drag_slider(a.id, 10.0 * track, 3));
+    assert_eq!(named(&s, "a").text, "a = 5");
+    assert!(!s.drag_slider(a.id, f64::NAN, 3));
+    let p = ok(&mut s, "P = (1, 2)");
+    assert!(!s.drag_slider(p.id, 0.0, 4));
+    // Hele drabevegelsen er ett angresteg.
+    assert!(s.undo());
+    assert!(s.undo());
+    assert_eq!(named(&s, "a").text, "a = 1");
+}
+
+#[test]
+fn an_animated_slider_sweeps_and_turns_at_the_ends() {
+    use crate::SweepPhase;
+    let mut s = Session::new();
+    let a = ok(&mut s, "a = 2");
+    // Hele veien tar fem sekunder: to enheter i sekundet fra -5 til 5.
+    let phase = s.sweep_slider(a.id, None, &[0.0], 9).expect("glider");
+    assert_eq!(phase, SweepPhase { value: 2.0, falling: false });
+    let phase = s.sweep_slider(a.id, Some(phase), &[1.0], 9).expect("glider");
+    assert_eq!((phase.value, phase.falling, named(&s, "a").text.as_str()), (4.0, false, "a = 4"));
+    // Enden nås underveis: glideren stopper der og snur, og neste bilde går nedover.
+    let phase = s.sweep_slider(a.id, Some(phase), &[1.0], 9).expect("glider");
+    assert_eq!(phase, SweepPhase { value: 5.0, falling: true });
+    // Flere bilder i ett kall gir det samme som ett kall for hvert.
+    let phase = s.sweep_slider(a.id, Some(phase), &[1.0; 6], 9).expect("glider");
+    assert_eq!(phase, SweepPhase { value: -3.0, falling: false });
+    // Steget runder verdien som vises, men ikke fasen, så korte bilder kommer videre.
+    let phase = s.sweep_slider(a.id, Some(phase), &[0.02], 9).expect("glider");
+    assert!((phase.value + 2.96).abs() < 1e-12, "{phase:?}");
+    assert_eq!(named(&s, "a").text, "a = -3");
+    let phase = s.sweep_slider(a.id, Some(phase), &[0.02], 9).expect("glider");
+    assert!((phase.value + 2.92).abs() < 1e-12, "{phase:?}");
+    assert_eq!(named(&s, "a").text, "a = -2.9");
+    assert!(s.undo());
+    assert_eq!(named(&s, "a").text, "a = 2");
+    let p = ok(&mut s, "P = (1, 2)");
+    assert_eq!(s.sweep_slider(p.id, None, &[1.0], 10), None);
+}
+
+#[test]
 fn a_gesture_is_one_undo_step() {
     let mut s = Session::new();
     let a = ok(&mut s, "a = 1");

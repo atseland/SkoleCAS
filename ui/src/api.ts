@@ -33,6 +33,7 @@ import type {
   AppNotice,
   Done,
   NumberFields,
+  SweepPhase,
 } from "./generated/dto";
 export type {
   Viewport,
@@ -67,6 +68,7 @@ export type {
   AppNotice,
   Done,
   NumberFields,
+  SweepPhase,
 };
 
 export type Vec2 = [number, number];
@@ -88,6 +90,12 @@ export const api = {
   duplicateObject: (id: number) => call<InputResult>("duplicate_object", { id }),
   setSlider: (id: number, value: number, gesture: number | null) =>
     call<boolean>("set_slider", { id, value, gesture }),
+  /** Dra knotten til `offsetPx` fra venstre ende av sporet. */
+  dragSlider: (id: number, offsetPx: number, gesture: number) =>
+    call<boolean>("drag_slider", { id, offsetPx, gesture }),
+  /** `frames` er sekundene hvert bilde siden forrige kall varte, `from` svaret på det kallet. */
+  sweepSlider: (id: number, from: SweepPhase | null, frames: number[], gesture: number) =>
+    call<SweepPhase | null>("sweep_slider", { id, from, frames, gesture }),
   movePoint: (id: number, x: number, y: number, unitsPerPx: number, gesture: number | null) =>
     call<boolean>("move_point", { id, x, y, unitsPerPx, gesture }),
   dragObject: (id: number, dx: number, dy: number, gesture: number) =>

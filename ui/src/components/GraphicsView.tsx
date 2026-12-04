@@ -123,8 +123,8 @@ export default function GraphicsView(props: { view: ViewId }) {
   const moveWidget = dragSender((id: number, x: number, y: number, gesture: number) =>
     prefsApi.moveSlider(id, x, y, gesture),
   );
-  const slide = dragSender((id: number, value: number, gesture: number) =>
-    api.setSlider(id, value, gesture),
+  const slide = dragSender((id: number, offsetPx: number, gesture: number) =>
+    api.dragSlider(id, offsetPx, gesture),
   );
 
   // Gummistrikken: bare det nyeste pekerstedet spørres om.
@@ -214,11 +214,10 @@ export default function GraphicsView(props: { view: ViewId }) {
   const points = () =>
     list().items.filter((i): i is PointItem => i.type === "point" || i.type === "marker");
 
-  /** Verdien knotten får når pekeren er i `at`; motoren runder til steget. */
+  /** Dra knotten til pekeren i `at`; motoren regner ut verdien. */
   function slideTo(item: SliderItem, at: Vec2, gesture: number) {
     const { x } = sliderGeometry(item, camera(), size());
-    const share = Math.min(1, Math.max(0, (at[0] - x) / SLIDER_PX));
-    void slide(item.object, item.min + share * (item.max - item.min), gesture);
+    void slide(item.object, at[0] - x, gesture);
   }
 
   /** Grip en glider eller tekst under pekeren. */

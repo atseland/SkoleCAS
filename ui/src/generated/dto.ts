@@ -76,6 +76,12 @@ export interface Slider {
   step: number;
 }
 
+/** Hvor en animasjon er: verdien før den rundes til steget, og retningen. */
+export interface SweepPhase {
+  value: number;
+  falling: boolean;
+}
+
 /** En verdi i en melding. */
 export type ErrorParam = string | ErrorMessage | ErrorParam[];
 

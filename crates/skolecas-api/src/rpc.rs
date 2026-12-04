@@ -2,6 +2,7 @@
 //! samme tolkning, så begge kjører nøyaktig samme kode.
 
 use crate::ErrorDto;
+use crate::SweepPhase;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::path::PathBuf;
@@ -59,6 +60,22 @@ struct Slide {
     id: u64,
     value: f64,
     gesture: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DragKnob {
+    id: u64,
+    offset_px: f64,
+    gesture: u64,
+}
+
+#[derive(Deserialize)]
+struct Sweep {
+    id: u64,
+    from: Option<SweepPhase>,
+    frames: Vec<f64>,
+    gesture: u64,
 }
 
 #[derive(Deserialize)]
@@ -167,6 +184,14 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "set_slider" => {
             let a: Slide = arguments(args)?;
             reply(host.session.set_slider(a.id, a.value, a.gesture))
+        }
+        "drag_slider" => {
+            let a: DragKnob = arguments(args)?;
+            reply(host.session.drag_slider(a.id, a.offset_px, a.gesture))
+        }
+        "sweep_slider" => {
+            let a: Sweep = arguments(args)?;
+            reply(host.session.sweep_slider(a.id, a.from, &a.frames, a.gesture))
         }
         "move_point" => {
             let a: Move = arguments(args)?;

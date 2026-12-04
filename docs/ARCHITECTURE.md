@@ -457,5 +457,8 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 - **Bevegelse.** Verdier som dras sendes med `dragSender` og avsluttes med `release` (`state.ts`).
   Henting som ikke trenger å følge hvert bilde (forslag, opplesning, utklipp) abonnerer på
   `calmRevision`, ikke `revision`. `e2e/ytelse.test.mjs` fester hvilke kall et dragsteg gir.
+  Verdiene regnes i motoren: knotten dras med pekerens plass på sporet (`drag_slider`), og en
+  animert glider får tiden bildene har tatt (`sweep_slider`; farten og vendingen står i
+  `session/slider.rs`). Grensesnittet eier bare bildetakten, også de rolige hoppene.
 - **Rekkefølge mot motoren:** bruk `serial`, `coalescing` eller `newest` fra `ui/src/queue.ts`.
 - **Valg som huskes i nettleseren** står i `ui/src/choices.ts`.

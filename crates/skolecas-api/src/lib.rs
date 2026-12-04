@@ -87,7 +87,7 @@ pub use exam_policy::ExamRules;
 pub use export::ImageRequest;
 pub use host::Host;
 pub use props::{ObjectPatch, PropsDto};
-pub use session::Session;
+pub use session::{Session, SweepPhase};
 pub use settings::{AppSettings, DocSettings, LayoutState, PanelSize, ViewState, ViewUpdate};
 pub use sheet::{CellDto, CellKind, SheetReply, SheetView};
 pub use snapshot::{Known, Snapshot};

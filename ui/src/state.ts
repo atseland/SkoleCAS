@@ -1,7 +1,7 @@
 // Delt tilstand. Innholdet eies av Rust; her ligger en kopi og valgene for visningen.
 import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 import { reducedMotion } from "./a11y";
-import { api, type CasRow, type DocumentState, type ObjectDto, type Slider } from "./api";
+import { api, type CasRow, type DocumentState, type ObjectDto, type Slider, type SweepPhase } from "./api";
 import { enterDocument, onNewDocument } from "./documentScope";
 import { t } from "./i18n";
 import { EngineCrashed, logError, onEngineCrash, onHostFailure, track } from "./transport";
@@ -172,8 +172,6 @@ createRoot(() =>
   createEffect(on(inMotion, (moves) => !moves && setCalm(revision()), { defer: true })),
 );
 
-/** Sekunder fra den ene enden av glideren til den andre. */
-const SWEEP_SECONDS = 5;
 /** Hvor ofte en animasjon henter tunge verdier som ellers ville ventet til den stoppes. */
 const REFRESH_MS = 1000;
 
@@ -192,13 +190,17 @@ onNewDocument(pauseAll);
 
 export function play(id: number) {
   const slider = (): Slider | undefined => objects().find((o) => o.id === id)?.slider ?? undefined;
-  const start = slider();
-  if (!start || running.has(id)) return;
+  if (!slider() || running.has(id)) return;
   const gesture = newGesture();
-  const send = moving((value: number) => api.setSlider(id, value, gesture));
+  // Motoren eier farten og vendingen; her telles bare bildene den ikke har fått ennå.
+  let phase: SweepPhase | null = null;
+  let frames: number[] = [];
+  const send = moving(async () => {
+    const waiting = frames;
+    frames = [];
+    phase = (await api.sweepSlider(id, phase, waiting, gesture)) ?? phase;
+  });
   releasing.set(id, () => void release(send, gesture));
-  let value = start.value;
-  let direction = 1;
   let previous: number | undefined;
   let refreshed = performance.now();
   const tick = (now: number) => {
@@ -206,20 +208,17 @@ export function play(id: number) {
       refreshed = now;
       void api.refreshPending().catch(fail);
     }
-    const range = slider();
-    if (!range) return pause(id);
+    if (!slider()) return pause(id);
     // Med mindre bevegelse går glideren i rolige hopp, ett i sekundet.
     if (reducedMotion() && previous !== undefined && now - previous < 1000) {
       running.set(id, requestAnimationFrame(tick));
       return;
     }
+    // Et bilde som kommer sent, for eksempel etter at fanen har vært skjult, teller kort.
     const longest = reducedMotion() ? 1 : 0.1;
-    const elapsed = previous === undefined ? 0 : Math.min(longest, (now - previous) / 1000);
+    frames.push(previous === undefined ? 0 : Math.min(longest, (now - previous) / 1000));
     previous = now;
-    value += (direction * elapsed * (range.max - range.min)) / SWEEP_SECONDS;
-    if (value >= range.max) [value, direction] = [range.max, -1];
-    if (value <= range.min) [value, direction] = [range.min, 1];
-    void send(value);
+    void send();
     running.set(id, requestAnimationFrame(tick));
   };
   running.set(id, requestAnimationFrame(tick));

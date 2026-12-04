@@ -25,6 +25,7 @@ use crate::{
     grid, object,
 };
 use active::ActiveTool;
+pub use slider::SweepPhase;
 use storage::FileStatus;
 pub(crate) use tools::Pointed;
 
@@ -457,6 +458,7 @@ impl Session {
 
 mod active;
 mod rows;
+mod slider;
 mod storage;
 #[cfg(test)]
 mod tests;
