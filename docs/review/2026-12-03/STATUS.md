@@ -13,8 +13,8 @@ og fulle sjekker på `main` etter siste fletting.
 | kjerne.md | 24 | 3 | 0 |
 | frontend.md | 15 | 2 | 0 |
 | uiux.md | 25 | 0 | 0 |
-| tverrgaende.md | 14 | 3 | 0 |
-| **Sum** | **131** | **15** | **0** |
+| tverrgaende.md | 15 | 2 | 0 |
+| **Sum** | **132** | **14** | **0** |
 
 (Etter R1–R6: 110 / 31 / 5.)
 
@@ -32,7 +32,7 @@ og fulle sjekker på `main` etter siste fletting.
 
 **UX:** 1–25 R
 
-**TV:** 1–6 R · 7 D (navnelister i `cas/angle.rs`, `cas/funcs.rs`, `cas/school.rs`, `num/commands.rs`, `api/probability/chart.rs` og TypeScript står utenfor registeret) · 8–9 R · 10 D (CI skrevet, ikke kjørt – repoet har ingen remote) · 11–14 R · 15 D
+**TV:** 1–6 R · 7 D (navnelister i `cas/angle.rs`, `cas/funcs.rs`, `cas/school.rs`, `num/commands.rs`, `api/probability/chart.rs` og TypeScript står utenfor registeret) · 8–9 R · 10 R (CI grønn på GitHub, Ubuntu og macOS) · 11–14 R · 15 D
 
 ## Kjente rester
 - **Integrasjon:** en smal topp utenfor søkepunktene kan overses uten varsel (CAS-6, `crates/skolecas-cas/LIMITATIONS.md`).
