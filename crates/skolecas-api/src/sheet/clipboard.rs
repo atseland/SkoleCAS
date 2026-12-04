@@ -8,17 +8,33 @@ use serde_json::Value;
 use skolecas_expr::Message;
 use skolecas_geo::spreadsheet::{CellRange, Clip};
 
-use crate::sheet::{TOO_LARGE, block, parse_range};
+use super::{TOO_LARGE, block, parse_range};
 use crate::{ErrorDto, Session, SheetReply};
 
-/// Det som sist ble kopiert eller klippet ut i regnearket.
+/// Det som sist ble kopiert eller klippet ut i regnearket. Hører ikke til dokumentet, så det
+/// overlever «Nytt».
+#[derive(Debug, Default)]
+pub(crate) struct Clipboard(Option<Copied>);
+
 #[derive(Debug, Clone)]
-pub(crate) struct Clipboard {
+struct Copied {
     /// Teksten som ble lagt på utklippstavlen.
     text: String,
     clip: Clip,
     /// Klippet ut: formlene flyttes uendret.
     cut: bool,
+}
+
+impl Clipboard {
+    /// Glem det som er kopiert.
+    pub(crate) fn clear(&mut self) {
+        self.0 = None;
+    }
+
+    /// Utklippet, når `text` er teksten det la på utklippstavlen.
+    fn matching(&self, text: &str) -> Option<Copied> {
+        self.0.clone().filter(|c| normalized(&c.text) == normalized(text))
+    }
 }
 
 /// Utklippstavlen kan bytte linjeskift og legge til ett på slutten.
@@ -34,7 +50,7 @@ impl Session {
         let text = self.sheet_copy(range, cut)?;
         let source = block(parse_range(range)?)?;
         let clip = self.construction().sheet().clip(source);
-        self.clipboard = Some(Clipboard { text: text.clone(), clip, cut });
+        self.clipboard = Clipboard(Some(Copied { text: text.clone(), clip, cut }));
         Ok(text)
     }
 
@@ -43,8 +59,7 @@ impl Session {
     /// tekst limes inn som tabulatorskilte felt fra øverste venstre celle.
     pub fn sheet_paste_clip(&mut self, destination: &str, text: &str) -> Result<(), ErrorDto> {
         let destination: CellRange = block(parse_range(destination)?)?;
-        let own = self.clipboard.clone().filter(|c| normalized(&c.text) == normalized(text));
-        let Some(own) = own else {
+        let Some(own) = self.clipboard.matching(text) else {
             return self.sheet_paste(&destination.start().to_string(), text);
         };
         self.change_sheet(|sheet, env| {

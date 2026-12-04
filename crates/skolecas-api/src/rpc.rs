@@ -233,7 +233,9 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
         c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),
         // Før «sheet_» og «stats_», som ellers ville tatt dem.
-        c if crate::clipboard::handles(c) => crate::clipboard::rpc(&mut host.session, c, args),
+        c if crate::sheet::clipboard::handles(c) => {
+            crate::sheet::clipboard::rpc(&mut host.session, c, args)
+        }
         c if crate::flow::handles(c) => crate::flow::rpc(&mut host.session, c, args),
         c if crate::sheet::handles(c) => crate::sheet::rpc(host, c, args),
         c if crate::stats::handles(c) => crate::stats::rpc(host, c, args),

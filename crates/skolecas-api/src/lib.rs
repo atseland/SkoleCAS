@@ -6,7 +6,6 @@
 
 mod a11y;
 mod calculator;
-mod clipboard;
 mod flow;
 pub use flow::DeleteReport;
 pub use skolecas_doc::Language;

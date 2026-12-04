@@ -66,8 +66,8 @@ pub struct Session {
     /// Navngitte perspektiver som hører til dokumentet.
     pub(crate) perspectives: Vec<crate::Perspective>,
     pub(crate) tools: crate::custom_tools::Tools,
-    /// Det som sist ble kopiert i regnearket. Hører ikke til dokumentet, så det overlever «Nytt».
-    pub(crate) clipboard: Option<crate::clipboard::Clipboard>,
+    /// Utklippet i regnearket.
+    pub(crate) clipboard: crate::sheet::clipboard::Clipboard,
     /// Grensesnittets språk, til tekstene motoren skriver. Hører ikke til dokumentet.
     pub(crate) language: skolecas_doc::Language,
 }
@@ -186,7 +186,7 @@ impl Session {
             protocol_step: None,
             perspectives: Vec::new(),
             tools: Default::default(),
-            clipboard: None,
+            clipboard: Default::default(),
             language: Default::default(),
         }
     }

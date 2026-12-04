@@ -39,8 +39,8 @@ const FILES: [FileSpec; 13] = [
     file("export_csv", Writes, export::call_file),
     file("exam_save_log", Writes, export::call_file),
     file("export_protocol", Writes, export::call_file),
-    file("sheet_import_csv", Reads, sheet::import_file),
-    file("sheet_export_csv", Writes, sheet::export_file),
+    file("sheet_import_csv", Reads, sheet::files::import_file),
+    file("sheet_export_csv", Writes, sheet::files::export_file),
 ];
 
 /// Kommandoene som kan vise en filvelger og derfor må kjøres med [`crate::rpc::call_file`].

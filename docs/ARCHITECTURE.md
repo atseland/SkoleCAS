@@ -171,6 +171,11 @@ Dette finnes ett sted og skal ikke kopieres:
   `skolecas_api::contract`, som skriver dem til `ui/src/generated/`.
 - **Base64:** `skolecas-api/src/base64.rs`.
 
+Det som varer lenger enn én kommando utenom dokumentet, har hver sin type med private felt:
+eksamenstilstanden (`exam::Exam`), animasjonseksporten (`animate::Exporter`), regnearkutklippet
+(`sheet::clipboard::Clipboard`), verktøyet i bruk (`session` → `ActiveTool`) og filen dokumentet
+hører til (`FileStatus`). `Host` og `Session` kaller metodene deres og rører ikke innholdet.
+
 ## Arbeidsflyt og parallelt arbeid
 
 - Orkestratoren fletter worktree-grener til main. Roller og diskbruk står i CLAUDE.md.
@@ -191,7 +196,8 @@ Reglene håndheves i Rust; `docs/eksamensmodus.md` sier hva modusen gjør og ikk
 
 - **Hva eksamen tillater** står samlet i `skolecas-api/src/exam_policy.rs`: `ExamRules` (som også
   grensesnittet får, i `ExamStatus`) og vindusreglene i `exam_policy/window.rs`. Tilstanden og
-  loggen ligger i `exam.rs`. Motoren, `src-tauri/src/exam.rs` og grensesnittet spør reglene og
+  loggen ligger i `exam.rs`: tilstanden og overgangene i `exam/state.rs`, hendelsene og teksten i
+  `exam/record.rs`. Motoren, `src-tauri/src/exam.rs` og grensesnittet spør reglene og
   avgjør ingenting selv; en ny begrensning føres inn der.
 - **Ingen kommando som leser en fil, kjører under en eksamen**, og en eksamen kan ikke starte mens en
   filkommando pågår. En ny filkommando føres i tabellen i `files.rs` som lesende eller skrivende;
