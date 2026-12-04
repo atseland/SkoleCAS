@@ -243,7 +243,9 @@ fn big_document_round_trips_quickly() {
     let elapsed = start.elapsed();
 
     assert_eq!(loaded, document);
-    assert!(elapsed < Duration::from_secs(1), "{elapsed:?}");
+    // Ca. 0.4 s i debug på en M-Mac, 1.2 s på en delt CI-maskin. Grensen skal fange kvadratisk
+    // oppførsel (som ville gitt titalls sekunder), ikke variasjon mellom maskiner.
+    assert!(elapsed < Duration::from_secs(4), "{elapsed:?}");
     println!("10 000 objekter: {elapsed:?}");
 }
 
