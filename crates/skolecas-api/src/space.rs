@@ -9,12 +9,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 use skolecas_expr::Message;
 use skolecas_expr::msg;
-use skolecas_geo::{
-    GeoValue, ObjectId, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue, ToolOutcome,
-};
+use skolecas_geo::{GeoValue, ObjectId, SpaceClick, SpaceToolSession, SpaceValue, ToolOutcome};
 use skolecas_space::{AxisOptions, Grid, Item3, Quality, Scene3, Style3, Vec3, ViewBox, axes};
 
 use crate::format::{Value, decimal_text};
+use crate::toolbox;
 use crate::{Session, ToolResult, ValueDto, labels};
 
 /// Hvor nær et nytt punkt må være det første for å lukke en grunnflate, i piksler.
@@ -55,21 +54,6 @@ pub struct SpaceToolClick {
     pub ground: Option<[f64; 2]>,
     /// Verdensenheter per skjermpiksel der man klikket.
     pub units_per_px: f64,
-}
-
-fn tool_named(id: &str) -> Option<SpaceTool> {
-    Some(match id {
-        "point" => SpaceTool::Point,
-        "line" => SpaceTool::Line,
-        "plane" => SpaceTool::Plane,
-        "sphere" => SpaceTool::Sphere,
-        "prism" => SpaceTool::Prism,
-        "pyramid" => SpaceTool::Pyramid,
-        "intersect" => SpaceTool::Intersect,
-        "distance" => SpaceTool::Distance,
-        "volume" => SpaceTool::Volume,
-        _ => return None,
-    })
 }
 
 /// Avrunding av dratte og klikkede koordinater til piksloppløsningen.
@@ -155,7 +139,7 @@ impl Session {
         let valid = click.units_per_px.is_finite()
             && click.units_per_px > 0.0
             && click.ground.is_none_or(|g| g.iter().all(|v| v.is_finite()));
-        let Some(tool) = tool_named(&click.tool).filter(|_| valid) else {
+        let Some(tool) = toolbox::space_tool(&click.tool).filter(|_| valid) else {
             self.active.clear();
             return self.tool_result(Ok(ToolOutcome::Ignored));
         };

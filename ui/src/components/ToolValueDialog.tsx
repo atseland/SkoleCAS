@@ -1,25 +1,26 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, Show, untrack } from "solid-js";
 import { api } from "../api";
 import { errorText, t, type Key } from "../i18n";
 import { tool } from "../layout";
 import { toolTitle } from "../customTools";
 import { fail } from "../state";
-import { apply, cancel, needsValue, setNeedsValue } from "../tools";
+import { apply, asked, cancel, needsValue } from "../tools";
+import type { ValueKind, ValueQuestion } from "../generated/dto";
 import Dialog from "./Dialog";
 
-/** Spørsmålet og startverdien for verktøyene som ikke spør om en lengde. */
-const ASKS: Record<string, [Key, string]> = {
-  rotate: ["value.angle", "45°"],
-  regularPolygon: ["value.corners", "5"],
-  dilate: ["value.factor", "2"],
-  prism: ["space.height", "3"],
-  pyramid: ["space.height", "3"],
-  text: ["value.text", ""],
+const LABELS: Record<ValueKind, Key> = {
+  length: "value.length",
+  angle: "value.angle",
+  corners: "value.corners",
+  factor: "value.factor",
+  height: "space.height",
+  text: "value.text",
 };
 
-/** Tallet et verktøy trenger: lengde, radius, vinkel, faktor eller antall hjørner. */
-function Value() {
-  const [label, initial] = ASKS[tool()] ?? ["value.length", "3"];
+/** Tallet eller teksten et verktøy spør om. */
+function Value(props: { question: ValueQuestion }) {
+  // Svaret står i feltet til dialogen lukkes, også når det avvises.
+  const { kind, initial } = untrack(() => props.question);
   const [text, setText] = createSignal(initial);
   const [problem, setProblem] = createSignal<string>();
 
@@ -27,11 +28,9 @@ function Value() {
     event.preventDefault();
     try {
       const result = await api.toolValue(text());
-      if (result.error) {
-        setProblem(errorText(result.error));
-        // Klikkene står; bare tallet må rettes.
-        setNeedsValue(true);
-      } else await apply(result);
+      // Klikkene står; bare tallet må rettes.
+      if (result.error) setProblem(errorText(result.error));
+      else await apply(result);
     } catch (reason) {
       fail(reason);
     }
@@ -41,7 +40,7 @@ function Value() {
     <Dialog title={toolTitle(tool())} onCancel={() => void cancel()}>
       <form onSubmit={submit}>
         <label>
-          {t(label)}
+          {t(LABELS[kind])}
           <input
             type="text"
             class="field"
@@ -50,7 +49,7 @@ function Value() {
             onInput={(e) => setText(e.currentTarget.value)}
           />
         </label>
-        <Show when={tool() === "text"}>
+        <Show when={kind === "text"}>
           <p class="hint">{t("value.textHint")}</p>
         </Show>
         <Show when={problem()}>
@@ -74,7 +73,7 @@ function Value() {
 export default function ToolValueDialog() {
   return (
     <Show when={needsValue()}>
-      <Value />
+      <Value question={asked()!} />
     </Show>
   );
 }

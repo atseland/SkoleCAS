@@ -502,3 +502,52 @@ fn calculator_changes_nothing() {
 
 mod cas;
 mod settings;
+
+#[test]
+fn a_waiting_tool_says_what_it_asks_for() {
+    use crate::ValueKind::{Angle, Corners, Factor, Height, Length, Text};
+    let asked = |reply: &ToolResult| reply.asks.as_ref().map(|q| (q.kind, q.initial.clone()));
+    type Case<'a> = (&'a str, &'a [(f64, f64)], crate::ValueKind, &'a str);
+    let planes: [Case; 6] = [
+        ("segmentFixed", &[(0.0, 0.0)], Length, "3"),
+        ("circleRadius", &[(0.0, 0.0)], Length, "3"),
+        ("regularPolygon", &[(0.0, 0.0), (2.0, 0.0)], Corners, "5"),
+        ("rotate", &[(1.0, 1.0), (0.0, 0.0)], Angle, "45°"),
+        ("dilate", &[(1.0, 1.0), (0.0, 0.0)], Factor, "2"),
+        ("text", &[(1.0, 1.0)], Text, ""),
+    ];
+    for (tool, clicks, kind, initial) in planes {
+        let mut s = Session::new();
+        ok(&mut s, "P = (1, 1)");
+        let mut reply = None;
+        for (x, y) in clicks {
+            let next = click(&mut s, tool, *x, *y);
+            assert_eq!(asked(&next).is_some(), next.status == ToolStatus::NeedsValue, "{tool}");
+            reply = Some(next);
+        }
+        let reply = reply.expect("klikk");
+        assert_eq!(asked(&reply), Some((kind, initial.to_owned())), "{tool}: {reply:?}");
+        if kind != Text {
+            // Avvises svaret, står spørsmålet i dialogen; motoren sender det ikke på nytt.
+            let bad = s.tool_value("(");
+            assert_eq!((bad.status, asked(&bad)), (ToolStatus::Error, None), "{tool}");
+            assert_eq!(s.tool_value(initial).status, ToolStatus::Created, "{tool}");
+        }
+    }
+
+    for tool in ["prism", "pyramid"] {
+        let mut s = Session::new();
+        let mut reply = None;
+        for ground in [[0.0, 0.0], [2.0, 0.0], [0.0, 2.0], [0.0, 0.0]] {
+            reply = Some(s.space_tool_click(&crate::SpaceToolClick {
+                tool: tool.to_owned(),
+                object: None,
+                ground: Some(ground),
+                units_per_px: 0.01,
+            }));
+        }
+        let reply = reply.expect("klikk");
+        assert_eq!(asked(&reply), Some((Height, "3".to_owned())), "{tool}: {reply:?}");
+        assert_eq!(s.tool_value("3").status, ToolStatus::Created, "{tool}");
+    }
+}

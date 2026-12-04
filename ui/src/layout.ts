@@ -1,6 +1,6 @@
 // Delappene (forhåndsvalgte oppsett med verktøyliste) og panelene som vises.
 import { createSignal } from "solid-js";
-import { APPS, type AppId } from "./generated/contract";
+import { APPS, type AppId, type ToolId } from "./generated/contract";
 import type { Key } from "./i18n";
 
 export { APPS, type AppId };
@@ -25,7 +25,7 @@ export const SIDE_PANELS: PanelId[] = ["algebra", "tools", "table", "sheet", "ca
 
 export interface ToolGroup {
   title: Key;
-  tools: string[];
+  tools: ToolId[];
 }
 
 interface Preset {

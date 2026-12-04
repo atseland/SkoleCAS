@@ -211,6 +211,16 @@ export interface ToolClick {
   xRange?: [number, number] | null;
 }
 
+/** Hva et verktøy spør om når klikkene er gjort. */
+export type ValueKind = "length" | "angle" | "corners" | "factor" | "height" | "text";
+
+/** Spørsmålet fra et verktøy som venter på en verdi. */
+export interface ValueQuestion {
+  kind: ValueKind;
+  /** Det feltet foreslår. */
+  initial: string;
+}
+
 /** Hva et klikk med et verktøy førte til. */
 export type ToolStatus = "ignored" | "pending" | "needsValue" | "created" | "error";
 
@@ -223,6 +233,8 @@ export interface ToolResult {
   picks: number;
   created: number[];
   error: EngineError | null;
+  /** Spørsmålet når `status` er `ToolStatus::NeedsValue`. */
+  asks: ValueQuestion | null;
 }
 
 /** Objektet under pekeren. */

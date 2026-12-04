@@ -68,6 +68,7 @@ mod solve_note;
 mod space;
 mod stats;
 mod table;
+mod toolbox;
 mod vector_form;
 mod wire;
 
@@ -93,6 +94,7 @@ pub use snapshot::{Known, Snapshot};
 pub use space::{SceneQuality, SpaceToolClick};
 pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
 pub use table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
+pub use toolbox::{ValueKind, ValueQuestion};
 
 #[cfg(test)]
 mod drawing_tests;

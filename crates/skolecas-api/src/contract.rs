@@ -15,6 +15,11 @@ pub const CUSTOM_TOOL_PREFIX: &str = "custom:";
 pub const MENU_ACTIONS: [&str; 7] =
     ["new", "open", "save", "saveAs", "settings", "export", "print"];
 
+/// Navnene på de innebygde verktøyene.
+pub fn tool_ids() -> Vec<&'static str> {
+    crate::toolbox::ids()
+}
+
 /// Kommandoer som bare leser. Skallets motorkø kan hoppe over en eldre bevegelse selv om slike
 /// står imellom.
 pub const READ_COMMANDS: &[&str] = &[

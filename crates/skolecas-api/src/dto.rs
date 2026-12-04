@@ -1,5 +1,6 @@
 //! Typene som sendes mellom Rust og brukergrensesnittet.
 
+use crate::toolbox::ValueQuestion;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -440,6 +441,8 @@ pub struct ToolResult {
     pub picks: usize,
     pub created: Vec<u64>,
     pub error: Option<ErrorDto>,
+    /// Spørsmålet når `status` er [`ToolStatus::NeedsValue`].
+    pub asks: Option<ValueQuestion>,
 }
 
 /// Objektet under pekeren.

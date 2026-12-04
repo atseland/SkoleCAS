@@ -170,6 +170,9 @@ Dette finnes ett sted og skal ikke kopieres:
 - **Mål og faste verdier grensesnittet og motoren deler** (`POINT_LABEL_PX`, `SLIDER_PX`,
   `KNOB_PX`, visningene, delappene, temaene, språkene, menyvalgene, forstavelsen til egne verktøy):
   `skolecas_api::contract`, som skriver dem til `ui/src/generated/`.
+- **Klikkverktøyene** (navnet grensesnittet sender, verktøyet i motoren og hva det spør om når
+  klikkene er gjort): `skolecas-api/src/toolbox.rs`. Spørsmålet følger med `ToolResult.asks`, og
+  navnene skrives til `ui/src/generated/` (`ToolId`).
 - **Base64:** `skolecas-api/src/base64.rs`.
 
 Det som varer lenger enn én kommando utenom dokumentet, har hver sin type med private felt:

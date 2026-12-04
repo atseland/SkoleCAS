@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use skolecas_api::Language;
 use skolecas_api::contract::{
     CUSTOM_TOOL_PREFIX, ENGINE_PANIC, KNOB_PX, MENU_ACTIONS, POINT_LABEL_PX, READ_COMMANDS,
-    SHELL_COMMANDS, SLIDER_PX, THEMES, VIEW_IDS, WRITE_COMMANDS, app_ids,
+    SHELL_COMMANDS, SLIDER_PX, THEMES, VIEW_IDS, WRITE_COMMANDS, app_ids, tool_ids,
 };
 use skolecas_api::rpc::FILE_COMMANDS;
 use typescript::{Entry, input, listed, out};
@@ -65,6 +65,8 @@ const TYPES: &[Entry] = &[
     out(DTO, "SuggestionDto", "Suggestion"),
     out(DTO, "SuggestionResult", "SuggestionResult"),
     input(DTO, "ToolClick", "ToolClick"),
+    out("skolecas-api/src/toolbox.rs", "ValueKind", "ValueKind"),
+    out("skolecas-api/src/toolbox.rs", "ValueQuestion", "ValueQuestion"),
     out(DTO, "ToolStatus", "ToolStatus"),
     out(DTO, "ToolResult", "ToolResult"),
     out(DTO, "PickDto", "Pick"),
@@ -299,6 +301,7 @@ fn generated_constants_are_up_to_date() {
             list("APPS", "AppId", &app_ids()),
             list("VIEWS", "ViewId", &VIEW_IDS),
             list("MENU_ACTIONS", "MenuAction", &MENU_ACTIONS),
+            list("TOOL_IDS", "ToolId", &tool_ids()),
         ]
         .concat(),
         cols = skolecas_geo::spreadsheet::MAX_COLS,

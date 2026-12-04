@@ -221,7 +221,7 @@ export default function SpaceView() {
   const selectedText = () => objects().find((o) => o.id === selected())?.text;
 
   const meshes = () => content()?.scene.items.filter((i) => i.type === "mesh").length ?? 0;
-  const tools = () => (app() === "threeD" ? PRESETS.threeD.tools.flatMap((g) => g.tools) : []);
+  const tools = (): string[] => (app() === "threeD" ? PRESETS.threeD.tools.flatMap((g) => g.tools) : []);
 
   onMount(() => {
     try {

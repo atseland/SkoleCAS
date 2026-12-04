@@ -87,11 +87,6 @@ describe("Felles byggeklosser (FE-14)", () => {
         }
       }
     }
-    // Spørsmålene i verdidialogen gjelder verktøy som finnes.
-    const dialog = read("src/components/ToolValueDialog.tsx");
-    const asked = [...dialog.slice(dialog.indexOf("const ASKS"), dialog.indexOf("};")).matchAll(/^  (\w+): \[/gm)];
-    assert.ok(asked.length > 3);
-    for (const [, id] of asked) assert.ok(tools(apps).includes(id), `ASKS: ${id}`);
   });
 });
 
