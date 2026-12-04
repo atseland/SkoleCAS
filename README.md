@@ -24,7 +24,7 @@ I utviklingsbygg kan dokumentet fylles ved oppstart, med inntastinger skilt med 
 SKOLECAS_SEED='f(x)=a x^2+b;A=(2,0)' cargo tauri dev
 ```
 
-![Geometrikonstruksjon og funksjonsgraf](docs/screenshots/wave2.png)
+![SkoleCAS med algebrapanel og grafikkfelt](docs/screenshots/app-final.png)
 
 `pnpm -C ui dev` viser grensesnittet i en vanlig nettleser, men uten motoren (alle kommandoer
 feiler, siden de går gjennom Tauri).
@@ -42,7 +42,8 @@ pnpm -C ui e2e         # nettlesertester mot den ekte motoren
 `pnpm -C ui e2e` bygger grensesnittet og testserveren (`crates/skolecas-api/examples/e2e_server.rs`)
 og kjører `ui/e2e/` i en hodeløs Chromium. Nettleseren installeres én gang med
 `pnpm -C ui exec playwright-core install chromium` (eller pek `CHROME_PATH` på en). Testene sender
-aldri inndata til skrivebordet. `node ui/e2e/screenshot.mjs` lager skjermbildet over på nytt.
+aldri inndata til skrivebordet. `node ui/e2e/screenshot.mjs` lager et nytt skjermbilde til samme fil
+som det over.
 
 Appen bygger inn `ui/dist` når den kompileres. På en fersk utsjekk lager `src-tauri/build.rs` en tom
 mappe, så Rust-sjekkene virker uten frontenden. Skal du kjøre appen uten Tauri CLI, må du bygge

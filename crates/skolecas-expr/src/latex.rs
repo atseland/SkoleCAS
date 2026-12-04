@@ -1,6 +1,7 @@
 //! LaTeX-utskrift (for KaTeX).
 
 use crate::builtins;
+use crate::msg;
 use crate::text::{LEVEL_ADD, LEVEL_ATOM, LEVEL_MUL, LEVEL_NEG, LEVEL_REL, level};
 use crate::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
 
@@ -334,14 +335,16 @@ fn call(name: &str, args: &[Expr]) -> String {
 /// `If(b1, v1, b2, v2, …, ellers)`.
 fn cases(args: &[Expr]) -> String {
     let (pairs, rest) = args.as_chunks::<2>();
+    let when = msg!("word.caseIf").localized();
     let mut rows: Vec<String> = pairs
         .iter()
         .map(|[condition, value]| {
-            format!(r"{} & \text{{hvis }} {}", to_latex(value), to_latex(condition))
+            format!(r"{} & \text{{{when} }} {}", to_latex(value), to_latex(condition))
         })
         .collect();
     if let [otherwise] = rest {
-        rows.push(format!(r"{} & \text{{ellers}}", to_latex(otherwise)));
+        let word = msg!("word.caseElse").localized();
+        rows.push(format!(r"{} & \text{{{word}}}", to_latex(otherwise)));
     }
     format!(r"\begin{{cases}} {} \end{{cases}}", rows.join(r" \\ "))
 }

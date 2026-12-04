@@ -39,6 +39,7 @@ import { coalescing } from "../queue";
 import { fitCanvas } from "../canvas";
 import { listenZoom } from "../canvasGestures";
 import HistoryCorner from "./HistoryCorner";
+import { createWording } from "../wording";
 
 const MIN_SCALE = 1e-9;
 const MAX_SCALE = 1e9;
@@ -80,7 +81,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     setPending(({ [props.view]: _, ...rest }) => rest);
   });
   const [list, setList] = createSignal<DrawList>({ items: [] });
-  const [failure, setFailure] = createSignal<string>();
+  const [failure, setFailure] = createWording();
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
   const [selected, setSelected] = createSignal<number | null>(null);
@@ -141,9 +142,9 @@ export default function GraphicsView(props: { view: ViewId }) {
         if (sequence < shown) return;
         shown = sequence;
         setList(next);
-        setFailure(undefined);
+        setFailure();
       })
-      .catch((reason) => setFailure(t("engine.failed", { reason: String(reason) })));
+      .catch((reason) => setFailure(() => t("engine.failed", { reason: String(reason) })));
   });
 
   // Tegner straks med gjeldende kamera, også mens neste tegneliste er underveis.

@@ -100,6 +100,18 @@ Språkvalget er ett enum, `skolecas_doc::Language`, i dokumentet, appinnstilling
 kommandoer som tar et språk. (`skolecas_expr::commands::Language` sier hvilket språk en
 kommandoskrivemåte hører til.)
 
+**Tekst motoren selv skriver** (bindeord i betingede svar, «sann»/«usann», «Uten navn», foreslåtte
+filnavn, eksamensloggen, CAS-eksporten, README i filene) er meldingskoder, skrevet på språket i
+appvalgene. `Host` gir det til økten (`Session::set_language`), og `Session::format_scope` setter
+det for tråden (`skolecas_expr::language_scope`), så koden skriver med `Message::localized`; uten
+omfang gjelder bokmål. Svar regnes ut av dokumentet ved hvert bilde og følger derfor et språkbytte.
+Kalkulatorens historikk holdes i grensesnittet, så svaret har med de andre ordlydene
+(`CalcDto::translations`). Filens språk bytter aldri brukerens.
+
+**I grensesnittet** går all tekst gjennom `t()`; `e2e/i18n-text.test.mjs` finner tekst som står
+utenfor. Tekst som kan stå framme når språket byttes (varsler, forklaringer ved felt), lagres som en
+funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
+
 ## Frontend-struktur
 
 - App-velger (Suite-stil) + "Perspektiver" (Classic-stil, flere paneler side om side, kan dras).

@@ -32,15 +32,6 @@ const TEMP_SUFFIX: &str = ".tmp";
 /// Lengste kjede av symbolske lenker som følges.
 const MAX_LINKS: usize = 40;
 
-const README: &str = "\
-Dette er et dokument fra SkoleCAS, et matematikkprogram for skolen.
-
-Filen er et vanlig zip-arkiv:
-  document.json  innholdet i dokumentet (objekter, CAS-rader, regneark og innstillinger)
-
-Åpne filen i SkoleCAS for å arbeide videre med den.
-";
-
 fn archive_error(error: impl std::fmt::Display) -> DocError {
     DocError::Archive(error.to_string())
 }
@@ -63,7 +54,9 @@ pub fn to_bytes(document: &Document) -> Result<Vec<u8>, DocError> {
         zip.start_file(name, options).map_err(archive_error)?;
         zip.write_all(data).map_err(archive_error)
     };
-    add(README_ENTRY, options, README.as_bytes())?;
+    // Forklaringen skrives på språket dokumentet ble lagret med.
+    let readme = msg!("file.readme").in_language(document.settings.language.code());
+    add(README_ENTRY, options, readme.as_bytes())?;
     add(DOCUMENT_ENTRY, options, &json)?;
     let bytes = zip.finish().map_err(archive_error)?.into_inner();
     check_file_size(bytes.len() as u64)?;

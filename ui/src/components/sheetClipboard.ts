@@ -59,7 +59,7 @@ export function sheetClipboard(moved: (from: Pos, columns: number, rows: number)
       try {
         await navigator.clipboard.writeText(text);
       } catch {
-        setSheetProblem(t("sheet.clipboard"));
+        setSheetProblem(() => t("sheet.clipboard"));
         return;
       }
       copiedInside(text);
@@ -91,7 +91,7 @@ export function sheetClipboard(moved: (from: Pos, columns: number, rows: number)
     navigator.clipboard.readText().then(
       // Utklippstavlen leses direkte her, så eksamenssperren må spørres.
       (text) => void (allowPaste(text) && paste(text)),
-      () => setSheetProblem(t("sheet.clipboard")),
+      () => setSheetProblem(() => t("sheet.clipboard")),
     );
 
   return { copy, paste, pasteFromClipboard };

@@ -19,6 +19,7 @@ import type {
 export type { CellDto, SheetView, SheetReply, StatsReply, OneVariable, Model, Regression };
 import { MODELS } from "./generated/dto";
 import { serial } from "./queue";
+import { createWording } from "./wording";
 export { MODELS };
 
 export const COLS = SHEET_COLS;
@@ -121,7 +122,7 @@ export interface StatsRequest {
   part?: string;
 }
 export const [statsRequest, setStatsRequest] = createSignal<StatsRequest>();
-export const [sheetProblem, setSheetProblem] = createSignal<string>();
+export const [sheetProblem, setSheetProblem] = createWording();
 /** Området der tall med desimalkomma nettopp ble satt inn som tekst. */
 export const [commaRange, setCommaRange] = createSignal<string>();
 
@@ -133,7 +134,8 @@ export function edit(send: () => Promise<SheetReply>, written?: string): Promise
     const reply = await change(send());
     if (!reply) return;
     setCommaRange(reply.error?.code === "decimalCommaCells" ? written : undefined);
-    setSheetProblem(reply.error ? errorText(reply.error) : undefined);
+    const { error } = reply;
+    setSheetProblem(error ? () => errorText(error) : undefined);
   });
 }
 
@@ -149,6 +151,6 @@ onNewDocument(() => {
   scrollMemory.left = 0;
   scrollMemory.top = 0;
   setStatsRequest(undefined);
-  setSheetProblem(undefined);
+  setSheetProblem();
   setCommaRange(undefined);
 });

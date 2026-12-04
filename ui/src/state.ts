@@ -28,7 +28,7 @@ export { objects, casRows, documentState, revision };
 /** Meld fra om noe som gikk galt, og loggfør det. */
 export function fail(reason: unknown) {
   logError(reason);
-  warnUser(
+  warnUser(() =>
     reason instanceof EngineCrashed
       ? String(reason)
       : t("engine.failed", { reason: String(reason) }),
@@ -246,7 +246,7 @@ let recovered = 0;
 // hentingen eller tegningen på samme måte, skal det ikke gå i ring.
 onEngineCrash(() => {
   pauseAll();
-  warnUser(t("engine.crashed"));
+  warnUser(() => t("engine.crashed"));
   if (Date.now() - recovered < RECOVER_MS) return;
   recovered = Date.now();
   void refresh();

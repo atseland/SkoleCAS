@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
+use skolecas_doc::Language;
 
 use crate::Host;
 use crate::appdata::AppData;
@@ -47,19 +48,19 @@ pub enum ExamEventKind {
 }
 
 impl ExamEventKind {
-    fn description(self) -> &'static str {
+    fn description(self) -> Message {
         match self {
-            ExamEventKind::Started => "Eksamensmodus startet",
-            ExamEventKind::FocusLost => "Vinduet mistet fokus",
-            ExamEventKind::FocusGained => "Vinduet fikk fokus igjen",
-            ExamEventKind::CloseAttempt => "Forsøk på å lukke vinduet",
-            ExamEventKind::MinimizeAttempt => "Forsøk på å minimere vinduet",
-            ExamEventKind::PasteBlocked => "Innliming utenfra ble stoppet",
-            ExamEventKind::Restarted => "Appen ble startet på nytt",
-            ExamEventKind::Ended => "Eksamensmodus avsluttet",
-            ExamEventKind::FileDialogOpened => "Filvelger åpnet",
-            ExamEventKind::FileDialogClosed => "Filvelger lukket",
-            ExamEventKind::FocusLostInDialog => "Vinduet mistet fokus mens en filvelger var framme",
+            ExamEventKind::Started => msg!("exam.event.started"),
+            ExamEventKind::FocusLost => msg!("exam.event.focusLost"),
+            ExamEventKind::FocusGained => msg!("exam.event.focusGained"),
+            ExamEventKind::CloseAttempt => msg!("exam.event.closeAttempt"),
+            ExamEventKind::MinimizeAttempt => msg!("exam.event.minimizeAttempt"),
+            ExamEventKind::PasteBlocked => msg!("exam.event.pasteBlocked"),
+            ExamEventKind::Restarted => msg!("exam.event.restarted"),
+            ExamEventKind::Ended => msg!("exam.event.ended"),
+            ExamEventKind::FileDialogOpened => msg!("exam.event.dialogOpened"),
+            ExamEventKind::FileDialogClosed => msg!("exam.event.dialogClosed"),
+            ExamEventKind::FocusLostInDialog => msg!("exam.event.focusLostInDialog"),
         }
     }
 }
@@ -167,48 +168,52 @@ impl Record {
         }
     }
 
-    fn log(&self) -> String {
+    /// Loggen som tekst på språket `language`.
+    fn log(&self, language: Language) -> String {
         let offset = self.utc_offset_minutes;
         let ended = self.ended.unwrap_or_else(now);
         let seconds = ended.saturating_sub(self.started) / 1000;
         let counts = self.counts();
-        let mut out = String::from("SkoleCAS – eksamenslogg\r\n\r\n");
-        // Skriving til en `String` kan ikke feile.
-        let _ = write!(
-            out,
-            "Start: {}\r\nSlutt: {}\r\nVarighet: {} t {} min {} s\r\n\
-             Fokus tapt: {}\r\nForsøk på å lukke: {}\r\nForsøk på å minimere: {}\r\n\
-             Stoppede innlimninger: {}\r\nOmstarter av appen: {}\r\n\
-             Filvelger framme: {} ganger, til sammen {} s\r\n\
-             Fokus tapt mens filvelger var framme: {}\r\n\
-             Sperre mot innliming utenfra: {}\r\n\r\nHendelser:\r\n",
-            clock(self.started, offset),
-            clock(ended, offset),
-            seconds / 3600,
-            seconds / 60 % 60,
-            seconds % 60,
-            counts.focus_losses,
-            counts.close_attempts,
-            counts.minimize_attempts,
-            counts.paste_blocked,
-            counts.restarts,
-            counts.file_dialogs,
-            counts.dialog_seconds,
-            counts.dialog_focus_losses,
-            if self.block_paste { "på" } else { "av" },
-        );
+        let block = if self.block_paste { msg!("word.on") } else { msg!("word.off") };
+        let head = [
+            msg!("exam.log.start", time = clock(self.started, offset)),
+            msg!("exam.log.end", time = clock(ended, offset)),
+            msg!(
+                "exam.log.duration",
+                hours = seconds / 3600,
+                minutes = seconds / 60 % 60,
+                seconds = seconds % 60
+            ),
+            msg!("exam.log.focusLosses", count = counts.focus_losses),
+            msg!("exam.log.closeAttempts", count = counts.close_attempts),
+            msg!("exam.log.minimizeAttempts", count = counts.minimize_attempts),
+            msg!("exam.log.pasteBlocked", count = counts.paste_blocked),
+            msg!("exam.log.restarts", count = counts.restarts),
+            msg!("exam.log.dialogs", count = counts.file_dialogs, seconds = counts.dialog_seconds),
+            msg!("exam.log.dialogFocusLosses", count = counts.dialog_focus_losses),
+            msg!("exam.log.pasteRule", state = block),
+        ];
+        let text = |m: &Message| m.in_language(language.code());
+        let line = |m: &Message| format!("{}\r\n", text(m));
+        let mut out = format!("{}\r\n", line(&msg!("exam.log.title")));
+        out.extend(head.iter().map(line));
+        let _ = write!(out, "\r\n{}", line(&msg!("exam.log.events")));
         for (index, event) in self.events.iter().enumerate() {
             let held = (event.kind == ExamEventKind::FileDialogClosed)
                 .then(|| self.open_for(index))
                 .flatten()
-                .map_or_else(String::new, |ms| format!(" etter {} s", ms / 1000));
-            let _ =
-                write!(out, "{}  {}{held}\r\n", clock(event.at, offset), event.kind.description());
+                .map_or_else(String::new, |ms| {
+                    format!(" {}", text(&msg!("exam.log.after", seconds = ms / 1000)))
+                });
+            // Skriving til en `String` kan ikke feile.
+            let _ = write!(
+                out,
+                "{}  {}{held}\r\n",
+                clock(event.at, offset),
+                text(&event.kind.description())
+            );
         }
-        out.push_str(
-            "\r\nLoggen er ikke signert og beviser ikke at ingen har jukset. SkoleCAS er ikke en \
-             sikker eksamensnettleser.\r\n",
-        );
+        let _ = write!(out, "\r\n{}", line(&msg!("exam.log.disclaimer")));
         out
     }
 }
@@ -522,9 +527,10 @@ impl Host {
         }
     }
 
-    /// Loggen fra den sist avsluttede eksamenen.
+    /// Loggen fra den sist avsluttede eksamenen, på brukerens språk.
     pub fn exam_log(&self) -> Option<String> {
-        self.exam.finished.as_ref().map(|f| f.record.log())
+        let language = self.language();
+        self.exam.finished.as_ref().map(|f| f.record.log(language))
     }
 }
 

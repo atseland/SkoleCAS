@@ -28,7 +28,8 @@ export async function apply(result: ToolResult) {
   setPicked(result.selected);
   setPickCount(result.status === "created" ? 0 : result.picks);
   setNeedsValue(result.status === "needsValue");
-  if (result.error) inform(errorText(result.error), "error");
+  const { error } = result;
+  if (error) inform(() => errorText(error), "error");
   if (result.status === "created") await refresh();
   // Utfallet leses opp; feil har sin egen varsling.
   void report(result);

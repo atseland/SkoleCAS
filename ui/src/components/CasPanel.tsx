@@ -134,9 +134,9 @@ export default function CasPanel() {
     const draft = drafts()[row]!;
     const saved = casRows()[row - 1]?.input;
     setDraft(row, undefined);
-    inform(t("flow.casDiscarded", { row }), "info", {
+    inform(() => t("flow.casDiscarded", { row }), "info", {
       action: {
-        label: t("flow.undo"),
+        label: () => t("flow.undo"),
         run: () => {
           setDrafts((all) => ({ ...all, [row]: draft }));
           if (list.isConnected) focusRow(row);

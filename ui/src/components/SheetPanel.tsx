@@ -283,8 +283,8 @@ export default function SheetPanel() {
     const range = rangeName(selection());
     await settled();
     const result = await change(sheetApi.makeList(range, points));
-    if (result?.status === "error") setSheetProblem(errorText(result));
-    else setSheetProblem(undefined);
+    if (result?.status === "error") setSheetProblem(() => errorText(result));
+    else setSheetProblem();
   }
 
   async function statistics(mode: "one" | "two") {
@@ -322,9 +322,10 @@ export default function SheetPanel() {
     try {
       if (command === "import") notice = (await sheetApi.importCsv(cellName(active))).notice;
       else await sheetApi.exportCsv();
-      setSheetProblem(notice ? errorText(notice) : undefined);
+      const found = notice;
+      setSheetProblem(found ? () => errorText(found) : undefined);
     } catch (reason) {
-      setSheetProblem(t("sheet.csvFailed", { reason: String(reason) }));
+      setSheetProblem(() => t("sheet.csvFailed", { reason: String(reason) }));
     }
     await change(Promise.resolve());
     if (!notice) return;
