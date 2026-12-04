@@ -56,7 +56,7 @@ mod storage;
 pub use csv::{CsvOptions, comma_numbers};
 pub use edit::Clip;
 pub use error::{CellError, SheetError};
-pub use format::{Align, CellFormat, exchange_number, format_number};
+pub use format::{Align, CellFormat};
 pub use functions::function_names;
 pub use patch::SheetPatch;
 pub use refs::{CellRange, CellRef, MAX_COLS, MAX_ROWS, column_index, column_name};

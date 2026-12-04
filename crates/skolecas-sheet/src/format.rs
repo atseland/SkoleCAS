@@ -31,7 +31,7 @@ impl CellFormat {
 
 /// Tallet som tekst slik cellen viser det: formatet i cellen går foran `precision`, som er
 /// dokumentets valg. Reglene for tierpotens er [`skolecas_expr::format`] sine.
-pub fn format_number(v: f64, decimals: Option<u8>, precision: Precision) -> String {
+pub(crate) fn format_number(v: f64, decimals: Option<u8>, precision: Precision) -> String {
     match decimals {
         Some(d) => fixed_text(v, d),
         None => number_text(v, precision),
@@ -40,7 +40,7 @@ pub fn format_number(v: f64, decimals: Option<u8>, precision: Precision) -> Stri
 
 /// Tallet som tekst til utklippstavlen: kan limes inn og leses igjen (`1.5e20`), uavhengig av
 /// avrundingen i dokumentet.
-pub fn exchange_number(v: f64, decimals: Option<u8>) -> String {
+pub(crate) fn exchange_number(v: f64, decimals: Option<u8>) -> String {
     format_number(v, decimals, Precision::Standard).replace("·10^", "e")
 }
 

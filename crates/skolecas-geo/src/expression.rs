@@ -608,7 +608,7 @@ pub(crate) fn rename_references(
 
 /// Konstruksjonen sett fra evaluatoren: tall, vinkler og linjestykkelengder som variabler,
 /// brukerfunksjoner som kall og målefunksjoner (`x(A)`, `Area(poly1)`) på objekter.
-pub struct GeoEnv<'a> {
+pub(crate) struct GeoEnv<'a> {
     state: &'a State,
     depth: Cell<u32>,
     calls: Cell<u32>,

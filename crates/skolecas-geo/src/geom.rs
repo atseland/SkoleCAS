@@ -16,7 +16,7 @@ pub struct Point2 {
 }
 
 /// Samme representasjon som [`Point2`], brukt der verdien er en retning eller forflytning.
-pub type Vec2 = Point2;
+pub(crate) type Vec2 = Point2;
 
 impl Point2 {
     pub fn new(x: f64, y: f64) -> Self {

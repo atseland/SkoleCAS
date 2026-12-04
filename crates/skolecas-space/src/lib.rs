@@ -33,13 +33,14 @@ mod view;
 
 pub use analytic::{
     LineLine, LinePlane, LineSphere, PlanePlane, PlaneSphere, angle_between, angle_line_line,
-    angle_line_plane, angle_plane_plane, closest_points, distance_line_line, distance_line_plane,
+    angle_line_plane, angle_plane_plane, distance_line_line, distance_line_plane,
     distance_plane_plane, distance_point_line, distance_point_plane, distance_point_segment,
-    line_line, line_plane, line_sphere, plane_plane, plane_sphere, project_on_line,
-    project_on_plane, reflect_line, reflect_point, reflect_vector,
+    line_line, line_plane, line_sphere, plane_plane, plane_sphere, project_on_plane, reflect_line,
+    reflect_point, reflect_vector,
 };
 pub use error::SpaceError;
-pub use geom::{Circle3, EPS, Line3, Plane, Polygon3, Segment3, Sphere, parallel};
+pub(crate) use geom::EPS;
+pub use geom::{Circle3, Line3, Plane, Polygon3, Segment3, Sphere, parallel};
 pub use implicit::implicit_surface;
 pub use input::{Input3, Kind3, classify, eval_point};
 pub use mesh::{

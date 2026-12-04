@@ -282,7 +282,7 @@ pub(crate) fn is_on(conic: &Conic, p: Point2) -> bool {
 }
 
 /// Tangent nr. `index` (0 eller 1) fra `p`. Ligger `p` på kurven, er det bare tangent 0.
-pub fn tangent(conic: &Conic, p: Point2, index: usize) -> Option<Line> {
+pub(crate) fn tangent(conic: &Conic, p: Point2, index: usize) -> Option<Line> {
     if !proper(conic) {
         return None;
     }

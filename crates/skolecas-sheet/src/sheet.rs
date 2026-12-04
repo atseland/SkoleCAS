@@ -171,7 +171,8 @@ impl Sheet {
         self.text_of(c, |v, decimals| format_number(v, decimals, precision))
     }
 
-    /// Verdien som tekst til utklippstavlen, se [`exchange_number`].
+    /// Verdien som tekst til utklippstavlen: kan limes inn og leses igjen, uavhengig av avrundingen i
+    /// dokumentet.
     pub fn exchange_text(&self, c: CellRef) -> String {
         self.text_of(c, exchange_number)
     }
