@@ -16,6 +16,8 @@ pub struct ParseContext {
     variables: BTreeSet<String>,
     /// Variabler som er punkter/vektorer: `x(A)`, `y(A)`, `z(A)` blir koordinatkall.
     points: BTreeSet<String>,
+    /// Navn som er kall foran en parentes, også når de ellers er variabler.
+    calls: BTreeSet<String>,
     /// Navn av typen `K0` og `N_0` foran en parentes er produkter når de ikke er funksjoner.
     numbered_products: bool,
     /// Kommandoenes registrerte skrivemåter.
@@ -43,6 +45,18 @@ impl ParseContext {
         }
         self.variables.remove(&name);
         self.functions.insert(name);
+    }
+
+    /// Registrer en kommando som også er et cellenavn (`R2`): `navn(` er alltid et kall, også
+    /// når navnet etterpå defineres som variabel for cellen.
+    pub fn define_cell_command(&mut self, name: impl Into<String>) {
+        let name = name.into();
+        self.define_function(name.clone());
+        self.calls.insert(name);
+    }
+
+    fn is_cell_command(&self, name: &str) -> bool {
+        self.calls.contains(name) || self.base.as_ref().is_some_and(|b| b.is_cell_command(name))
     }
 
     /// Registrer et objekt eller en variabel: `navn(` blir multiplikasjon.
@@ -472,6 +486,14 @@ impl Lexer<'_> {
 
     fn word(&mut self, start: usize) -> Result<usize, ParseError> {
         let w = scan_word(self.src, start)?;
+        if w.sub.is_none()
+            && w.primes == 0
+            && self.ctx.is_cell_command(&w.base)
+            && self.src[w.end..].trim_start().starts_with('(')
+        {
+            self.name(w.full(), NameKind::Callable, start, w.end);
+            return Ok(w.end);
+        }
         if let Some((name, kind)) = self.other_spelling(&w) {
             self.name(name, kind, start, w.end);
             return Ok(w.end);

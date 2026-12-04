@@ -392,7 +392,7 @@ impl Construction {
     /// kall når `A` er et punkt eller en vektor.
     pub fn parse_context(&self) -> ParseContext {
         let mut ctx = parse_context(self.objects().map(|o| (o.name.as_str(), o.kind)));
-        define_r_squared(&mut ctx, self.find("R2").is_some());
+        define_cell_commands(&mut ctx);
         ctx
     }
 
@@ -828,11 +828,9 @@ pub(crate) fn parse_context<'a>(
 }
 
 /// `R2(f)` er forklaringsgraden, ikke cellen R2 ganget med `f`. Regnearket får ikke denne
-/// definisjonen, og et objekt med navnet går foran.
-pub(crate) fn define_r_squared(ctx: &mut ParseContext, taken: bool) {
-    if !taken {
-        ctx.define_function("R2");
-    }
+/// definisjonen.
+pub(crate) fn define_cell_commands(ctx: &mut ParseContext) {
+    crate::names::numbered_command_names().for_each(|name| ctx.define_cell_command(name));
 }
 
 /// Navnet i `navn = Kommando(…)`, så nye navn på flere bokstaver (`poly1`) leses som ett ord.

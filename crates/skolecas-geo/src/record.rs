@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
 
 use crate::command::{self, EXPRESSION};
-use crate::construction::{TextRow, define_r_squared, parse_context};
+use crate::construction::{TextRow, define_cell_commands, parse_context};
 use crate::{Construction, GeoError, NameRepairs, ObjectId, ObjectKind, SliderSpec, Style};
 
 /// Ett objekt slik det lagres.
@@ -39,9 +39,8 @@ fn reading_context(records: &[Record]) -> Result<ParseContext, LoadError> {
         return Err(broken(&format!("#{}", at + 1), msg!("geo.recordUnnamed")));
     }
     let mut ctx = parse_context(records.iter().map(|r| (r.name.as_str(), r.kind)));
-    // Lagret tekst har alltid `*` i produkter, så `R2(` er kommandoen selv om et objekt eller
-    // en celle heter R2.
-    define_r_squared(&mut ctx, false);
+    // Lagret tekst har alltid `*` i produkter, så `R2(` er kommandoen selv om en celle heter R2.
+    define_cell_commands(&mut ctx);
     Ok(ctx)
 }
 

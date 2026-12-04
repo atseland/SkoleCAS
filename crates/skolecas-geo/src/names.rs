@@ -49,7 +49,8 @@ pub(crate) fn function_names() -> impl Iterator<Item = &'static str> {
 
 /// Kommandonavnene i planet, rommet, den symbolske motoren og fordelingene, hver skrivemåte slik
 /// motoren har registrert den. Dette er den ene kilden både leksikalanalysen og navnereglene
-/// leser. Koordinatene (`x`) og `R2`, som også er en celle, er ikke med.
+/// leser. Koordinatene (`x`) er ikke med, og navnene med siffer står i
+/// [`numbered_command_names`].
 fn command_words() -> impl Iterator<Item = &'static str> {
     engine_command_names()
         .chain(skolecas_cas::command_names())
@@ -73,8 +74,14 @@ pub(crate) fn is_command_in_any_case(written: &str) -> bool {
     COMMANDS.command_spelling(written).is_some()
 }
 
+/// Kommandonavnene med siffer (`R2`). De er også cellenavn, så de er ikke blant ordene over: de
+/// kjennes bare slik de er registrert, og `r2` er brukerens eget navn.
+pub(crate) fn numbered_command_names() -> impl Iterator<Item = &'static str> {
+    engine_command_names().filter(|n| n.chars().any(|c| c.is_ascii_digit()))
+}
+
 /// Er `name` den registrerte skrivemåten av en kommando? Slike navn kan ikke objekter ha: lagrede
 /// definisjoner skrives med dem, og må leses tilbake som kommandoer.
 pub fn is_reserved_command_name(name: &str) -> bool {
-    COMMANDS.command_spelling(name) == Some(name)
+    COMMANDS.command_spelling(name) == Some(name) || numbered_command_names().any(|n| n == name)
 }

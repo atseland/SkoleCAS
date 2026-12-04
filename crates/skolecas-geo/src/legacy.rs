@@ -125,6 +125,13 @@ impl NameRepairs {
         argument.starts_with(['{', '[']) || self.lists.contains(first)
     }
 
+    /// En celleformel med de nye navnene. Der er et cellenavn som `R2` cellen, også når et objekt
+    /// hadde navnet, så det skal stå.
+    pub fn formula(&self, text: &str) -> String {
+        let repairs = self.repairs.iter().filter(|r| crate::sheet::cell_name(&r.old).is_none());
+        NameRepairs { repairs: repairs.cloned().collect(), lists: self.lists.clone() }.text(text)
+    }
+
     pub(crate) fn records(&self, records: &[Record]) -> Vec<Record> {
         records
             .iter()
