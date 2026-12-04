@@ -24,9 +24,9 @@ og fulle sjekker på `main` etter siste fletting.
 
 **GEO:** 1–12 R · 13 D (`symbolic.rs` delt i `symbolic/`; `Tool::build` og `compute` er fortsatt store match-er) · 14–19 R
 
-**CAS:** 1–5 R · 6 D (feilmeldingen rettet, flere smale topper funnet; en topp utenfor søkepunktene kan fortsatt overses uten varsel, se LIMITATIONS.md) · 7–13 R · 14 D (`ode`, `integrate`, `command` delt; `node::func`, `solve::substitution`, `inversion::invert` m.fl. er fortsatt store) · 15–19 R. `fuzz_full` (20 000 tilfeller) er grønn på `main`.
+**CAS:** 1–5 R · 6 D (feilmeldingen rettet, flere smale topper funnet; en topp utenfor søkepunktene kan fortsatt overses uten varsel, se `crates/skolecas-cas/LIMITATIONS.md`) · 7–13 R · 14 D (`ode`, `integrate`, `command` delt; `node::func`, `solve::substitution`, `inversion::invert` m.fl. er fortsatt store) · 15–17 R · 18 R (rotsøk, kvadratur, Gauss og grenseanslag ligger i `skolecas-num`; to rotsøk der er beholdt med vilje, låst av `both_root_searches_agree_on_well_behaved_functions`) · 19 R. `fuzz_full` (20 000 tilfeller) er grønn på `main`.
 
-**KJ:** 1–10 R · 11 R (B: noen verdier appen skriver om, og ukjent innhold den ikke kan lese) · 12 R · 13 D (sammensatte kriterier i `AntallHvis` er fortsatt O(n·w)) · 14 R · 15 R (B: `2e3` i uttrykk leses som `2·e3`) · 16–19 R · 20 D (ikke gått systematisk gjennom) · 21–24 R · 25 D (lexer/parser i moduler; regnearkets egen delskanner `sheet/scan.rs` gjenstår)
+**KJ:** 1–10 R · 11 R (B: noen verdier appen skriver om, og ukjent innhold den ikke kan lese) · 12 R · 13 D (sammensatte kriterier i `AntallHvis` er fortsatt O(n·w)) · 14 R (som CAS-18) · 15 R (B: `2e3` i uttrykk leses som `2·e3`) · 16–19 R · 20 D (ikke gått systematisk gjennom) · 21–24 R · 25 D (lexer/parser i moduler; regnearkets egen delskanner `sheet/scan.rs` gjenstår)
 
 **FE:** 1–6 R · 7 D (glider, pekeroppløsning, celleadresser og kalkulatorhistorikk flyttet til Rust; treffområdet for tekst anslås fortsatt i `ui/src/graphics/hit.ts`) · 8 D (håndspeilede typer genereres nå; 19 `as Key`-kast gjenstår) · 9–17 R (15: B for fargene i `svg.rs` og mørkt tema, holdt i takt av test)
 
@@ -35,7 +35,7 @@ og fulle sjekker på `main` etter siste fletting.
 **TV:** 1–6 R · 7 D (navnelister i `cas/angle.rs`, `cas/funcs.rs`, `cas/school.rs`, `num/commands.rs`, `api/probability/chart.rs` og TypeScript står utenfor registeret) · 8–9 R · 10 D (CI skrevet, ikke kjørt – repoet har ingen remote) · 11–14 R · 15 D
 
 ## Kjente rester
-- **Integrasjon:** en smal topp utenfor søkepunktene kan overses uten varsel (CAS-6, LIMITATIONS.md).
+- **Integrasjon:** en smal topp utenfor søkepunktene kan overses uten varsel (CAS-6, `crates/skolecas-cas/LIMITATIONS.md`).
 - **Ekstremalpunkt:** `Ekstremalpunkt(abs(e^x - x - 2)^3, 0, 3)` mangler bunnpunktet i 1.146 (fantes fra før; låst av `a_flat_kink_found_only_numerically_can_be_missing`). Ekstremalpunkt innen ca. 2·10⁻⁶ fra en knekk meldes i knekken; svært flate spisser (`^(1/200)`) tas for et sprang.
 - **Nullpunkt:** ekte røtter innen ca. 10⁻¹² fra en pol eller åpen kant regnes som hull; svært korte nullstykker (under ca. 1/1000 av intervallet) kan overses.
 - **Avrunding:** `c = If(0.1+0.2>0.3, 1, 2)` viser 2 i algebrafeltet, mens `(c, 0)` blir (1, 0); `ceil` har samme avvik.
