@@ -283,6 +283,48 @@ fn a_prism_on_a_polygon_waits_for_a_usable_height() {
 }
 
 #[test]
+fn defined_functions_do_not_pass_for_planes() {
+    // Knekken ligger mellom alle stikkprøvene, så bare oppbygningen av h avslører den.
+    let mut c = Construction::new();
+    for text in [
+        "h(t) = Hvis(abs(t - 2) < 1, t, 0)",
+        "k(s, t) = h(s) + 0 t",
+        "g(t) = 2 t",
+        "a: x + y + z = h(x)",
+        "b: x + y + z = k(x, y)",
+        "p: x + y + z = g(x)",
+    ] {
+        input(&mut c, text);
+    }
+    // Hvor langt flaten kommer fra planet x + y + z = 0.
+    let off = |c: &Construction, name: &str| {
+        let id = c.find(name).unwrap().0;
+        scene(c)
+            .iter()
+            .filter_map(|i| match i {
+                Item3::Mesh { mesh, object: Some(o), .. } if *o == id => Some(&mesh.positions),
+                _ => None,
+            })
+            .flatten()
+            .map(|p| (p[0] + p[1] + p[2]).abs())
+            .fold(0.0_f32, f32::max)
+    };
+    assert!(off(&c, "a") > 0.5, "a: {}", off(&c, "a"));
+    assert!(off(&c, "b") > 0.5, "b: {}", off(&c, "b"));
+    // En lineær funksjon gir fortsatt et plan, her -x + y + z = 0.
+    let id = c.find("p").unwrap().0;
+    for item in scene(&c) {
+        if let Item3::Mesh { mesh, object: Some(o), .. } = item
+            && o == id
+        {
+            assert!(mesh.positions.iter().all(|p| (-p[0] + p[1] + p[2]).abs() < 1e-3));
+            assert!(mesh.indices.len() < 100, "planet er en mangekant");
+        }
+    }
+    assert!(meshes(&c, "p") > 0);
+}
+
+#[test]
 fn degree_mode_visibility_and_locking_apply_in_space() {
     let mut c = Construction::new();
     for text in ["O = (0, 0, 0)", "g = Linje(O, (1, 0, 1))", "p = Plan(O, (1, 0, 0), (0, 1, 0))"] {

@@ -20,11 +20,12 @@ use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, Owner};
 use skolecas_expr::{Env, Expr, eval_f64};
-use skolecas_space::{Input3, Kind3, classify};
+use skolecas_space::{Input3, Kind3, classify_with};
 
 use crate::construction::{State, literal, literal_value};
 use crate::expression::{self, Checked, GeoEnv};
 use crate::polynomial;
+use crate::symbolic;
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
 
 pub(crate) use measure::{accepts, apply, involves_space};
@@ -242,7 +243,7 @@ pub(crate) fn evaluate(state: &State, kind: ObjectKind, expr: &Expr) -> Option<S
     if let Some(shape) = shaped(expr) {
         return Some(match shape {
             Shaped::Point(items) => SpaceValue::Point(value::eval_triple(items, &env)?),
-            Shaped::Equation => match classify(expr, &env)?.kind {
+            Shaped::Equation => match recognize(state, expr, &env)?.kind {
                 Kind3::Plane(plane) if kind == ObjectKind::Plane => SpaceValue::Plane(plane),
                 _ if kind == ObjectKind::Surface => SpaceValue::Surface,
                 _ => return None,
@@ -267,8 +268,13 @@ pub(crate) fn evaluate(state: &State, kind: ObjectKind, expr: &Expr) -> Option<S
     command::evaluate(state, command::find(state, name, args)?, args)
 }
 
+/// Kjernens gjenkjenning, med de definerte funksjonene satt inn der den ser på oppbygningen.
+fn recognize(state: &State, expr: &Expr, env: &dyn Env) -> Option<Input3> {
+    classify_with(expr, env, &|e| symbolic::written_out(e, &symbolic::StateLookup(state)))
+}
+
 /// Det kjernen skal tesselere for en flate eller kurve gitt ved et uttrykk.
-pub(crate) fn kind3(expr: &Expr, env: &dyn Env) -> Option<Kind3> {
+pub(crate) fn kind3(state: &State, expr: &Expr, env: &dyn Env) -> Option<Kind3> {
     let owned = |c: [&Expr; 3]| c.map(Expr::clone);
     Some(match shaped(expr) {
         Some(Shaped::Curve { components, param, range }) => Kind3::ParametricCurve {
@@ -283,7 +289,9 @@ pub(crate) fn kind3(expr: &Expr, env: &dyn Env) -> Option<Kind3> {
         },
         Some(Shaped::Point(_)) => return None,
         // Likninger og funksjoner av to variabler gjenkjennes av kjernen.
-        Some(Shaped::Equation) | None => classify(expr, env).map(|Input3 { kind, .. }| kind)?,
+        Some(Shaped::Equation) | None => {
+            recognize(state, expr, env).map(|Input3 { kind, .. }| kind)?
+        }
     })
 }
 

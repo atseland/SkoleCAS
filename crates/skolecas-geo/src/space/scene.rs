@@ -195,7 +195,7 @@ impl Painter<'_> {
     fn sampled(&mut self, c: &Construction, object: &GeoObject) {
         let Some(expr) = object.definition.expr() else { return };
         let env = GeoEnv::new(&c.state);
-        let Some(kind) = super::kind3(expr, &env) else { return };
+        let Some(kind) = super::kind3(&c.state, expr, &env) else { return };
         let style = style3(&object.style, SURFACE_OPACITY);
         if let Ok(items) =
             tessellate(&kind, &env, self.view, self.quality, &style, Some(object.id.0))
