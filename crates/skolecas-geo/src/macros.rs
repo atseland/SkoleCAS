@@ -233,10 +233,15 @@ fn gives_the_same(a: &Construction, x: ObjectId, b: &Construction, y: ObjectId) 
                         (TextPiece::Object(x), TextPiece::Object(y)) => {
                             depth < TEXT_DEPTH && same(a, *x, b, *y, depth + 1)
                         }
-                        (first, second) => format!("{first:?}") == format!("{second:?}"),
+                        // `NaN` er det udefinerte tallet, og likt seg selv.
+                        (TextPiece::Number(x), TextPiece::Number(y)) => {
+                            x == y || x.is_nan() && y.is_nan()
+                        }
+                        (first, second) => first == second,
                     })
             }
-            (first, second) => format!("{first:?}") == format!("{second:?}"),
+            // Objektverdiene har ingen `NaN`: det som ikke er endelig, er udefinert.
+            (first, second) => first == second,
         }
     }
     same(a, x, b, y, 0)
@@ -530,12 +535,12 @@ impl Construction {
         // Fasiten: alle ledd som egne objekter, prøvd i en kladd.
         let mut scratch = self.scratch();
         let reference = scratch.replay(tool, &steps, map.clone(), name)?;
-        let expected: Vec<String> =
-            reference.iter().map(|id| format!("{:?}", scratch.value(*id))).collect();
+        let expected: Vec<Option<GeoValue>> =
+            reference.iter().map(|id| scratch.value(*id).cloned()).collect();
         self.transaction(|c| {
             c.begin_group();
             let written = c.written(tool, &steps, map.clone(), name).ok().filter(|made| {
-                made.iter().zip(&expected).all(|(id, e)| format!("{:?}", c.value(*id)) == *e)
+                made.iter().zip(&expected).all(|(id, e)| c.value(*id) == e.as_ref())
             });
             match written {
                 Some(made) => {
@@ -941,6 +946,18 @@ mod tests {
         let other = lines("3", "n", "8");
         assert!(!compare(&other, "s"), "to ulike steder");
         assert!(!compare(&other, "t"), "tekstene viser ulike tall");
+    }
+
+    /// Et udefinert tall i en tekst er `NaN`; teksten er likevel lik seg selv.
+    #[test]
+    fn a_text_with_an_undefined_value_matches_itself() {
+        let c = construction(&["A = (-1, 0)", r#"t = "Rot: %sqrt(x(A))""#]);
+        let t = id(&c, "t");
+        let Some(GeoValue::Text(written)) = c.value(t) else { panic!("{:?}", c.value(t)) };
+        let undefined = |p: &TextPiece| matches!(p, TextPiece::Number(v) if v.is_nan());
+        assert!(c.text_pieces(written).iter().any(undefined));
+        assert!(gives_the_same(&c, t, &c, t));
+        c.capture_tool(&[id(&c, "A")], &[t]).unwrap();
     }
 
     #[test]
