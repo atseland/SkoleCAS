@@ -6,7 +6,7 @@ use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp};
 use skolecas_expr::msg;
 
-use crate::picks::{Picked, Picks};
+use crate::picks::{Clicks, Picked, Rules};
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, ToolOutcome};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,22 +37,23 @@ pub struct SpaceClick {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Pick {
+pub(crate) enum Pick {
     Existing(ObjectId),
+    /// En mangekant som er hele grunnflaten.
+    Base(ObjectId),
     New([f64; 2]),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpaceToolSession {
     tool: SpaceTool,
-    picks: Picks<Pick>,
-    awaiting: bool,
+    clicks: Clicks<Pick>,
 }
 
 impl Picked for Pick {
     fn existing(&self) -> Option<ObjectId> {
         match self {
-            Pick::Existing(id) => Some(*id),
+            Pick::Existing(id) | Pick::Base(id) => Some(*id),
             Pick::New(_) => None,
         }
     }
@@ -63,7 +64,7 @@ impl Picked for Pick {
 
     fn create(&self, c: &mut Construction) -> Result<ObjectId, GeoError> {
         match self {
-            Pick::Existing(id) => Ok(*id),
+            Pick::Existing(id) | Pick::Base(id) => Ok(*id),
             Pick::New([x, y]) => c.add(Definition::Expression(super::point_expr([*x, *y, 0.0])?)),
         }
     }
@@ -84,9 +85,75 @@ fn is_flat_or_line(k: ObjectKind) -> bool {
     k.is_straight() || matches!(k, ObjectKind::Line3 | ObjectKind::Segment3 | ObjectKind::Plane)
 }
 
+impl SpaceTool {
+    fn takes_base(self) -> bool {
+        matches!(self, SpaceTool::Prism | SpaceTool::Pyramid)
+    }
+}
+
+impl Rules for SpaceTool {
+    type Pick = Pick;
+    type At = ();
+
+    fn wants_more(&self, picks: &[Pick]) -> bool {
+        use SpaceTool as T;
+        let needed = match self {
+            T::Point | T::Volume => 1,
+            T::Line | T::Sphere | T::Intersect | T::Distance => 2,
+            T::Plane => 3,
+            // Hjørnene avsluttes på det første, med mindre en mangekant er hele grunnflaten.
+            T::Prism | T::Pyramid => {
+                return !matches!(picks.first(), Some(Pick::Base(_)));
+            }
+        };
+        picks.len() < needed
+    }
+
+    /// Prismet og pyramiden trenger en høyde.
+    fn needs_value(&self) -> bool {
+        self.takes_base()
+    }
+
+    fn build(
+        &self,
+        c: &mut Construction,
+        clicks: &Clicks<Pick>,
+        (): (),
+    ) -> Result<Vec<ObjectId>, GeoError> {
+        use SpaceTool as T;
+        let mut created = Vec::new();
+        let mut args = Vec::new();
+        for id in clicks.picks.create(c, &mut created)? {
+            let name = c.get(id).ok_or(GeoError::UnknownObject(id))?.name.clone();
+            args.push(Expr::symbol(name));
+        }
+        args.extend(clicks.value.clone());
+        let command = match self {
+            T::Point => return Ok(created),
+            T::Line => Op::Space(SpaceOp::Line),
+            T::Plane => Op::Space(SpaceOp::Plane),
+            T::Sphere => Op::Space(SpaceOp::Sphere),
+            T::Prism => Op::Space(SpaceOp::Prism),
+            T::Pyramid => Op::Space(SpaceOp::Pyramid),
+            T::Intersect => Op::Space(SpaceOp::Intersect),
+            T::Distance => Op::Measure(MeasureOp::Distance),
+            T::Volume => Op::Measure(MeasureOp::Volume),
+        };
+        let ids = c.input(Expr::call(commands::norwegian(command), args))?;
+        // Skjæringer som ikke finnes, etterlater ingenting.
+        if *self == T::Intersect
+            && ids.iter().all(|id| c.value(*id).is_none_or(|v| !v.is_defined()))
+        {
+            return Err(GeoError::InvalidDefinition(msg!("space.noIntersection")));
+        }
+        created.extend(ids);
+        Ok(created)
+    }
+}
+
 impl SpaceToolSession {
     pub fn new(tool: SpaceTool) -> Self {
-        SpaceToolSession { tool, picks: Picks::default(), awaiting: false }
+        SpaceToolSession { tool, clicks: Clicks::default() }
     }
 
     pub fn tool(&self) -> SpaceTool {
@@ -94,33 +161,28 @@ impl SpaceToolSession {
     }
 
     pub fn pick_count(&self) -> usize {
-        self.picks.len()
+        self.clicks.picks.len()
     }
 
     /// Eksisterende objekter som er valgt (til utheving).
     pub fn selected(&self) -> Vec<ObjectId> {
-        self.picks.selected()
+        self.clicks.picks.selected()
     }
 
     /// Punkter i xy-planet som blir opprettet når verktøyet fullføres.
     pub fn pending(&self) -> Vec<[f64; 2]> {
-        self.picks
+        self.clicks
+            .picks
             .iter()
             .filter_map(|p| match p {
                 Pick::New(at) => Some(*at),
-                Pick::Existing(_) => None,
+                Pick::Existing(_) | Pick::Base(_) => None,
             })
             .collect()
     }
 
     pub fn awaiting_value(&self) -> bool {
-        self.awaiting
-    }
-
-    fn forget_deleted(&mut self, c: &Construction) {
-        if self.picks.forget_deleted(c) {
-            self.awaiting = false;
-        }
+        self.clicks.awaiting_value(&self.tool)
     }
 
     pub fn click(
@@ -129,8 +191,8 @@ impl SpaceToolSession {
         click: SpaceClick,
     ) -> Result<ToolOutcome, GeoError> {
         use SpaceTool as T;
-        self.forget_deleted(c);
-        if self.awaiting {
+        self.clicks.forget_deleted(c);
+        if self.awaiting_value() {
             return Ok(ToolOutcome::Ignored);
         }
         let target = click.target.and_then(|id| c.get(id)).map(|o| (o.id, o.kind));
@@ -138,50 +200,29 @@ impl SpaceToolSession {
             target.filter(|(_, k)| ok(*k)).map(|(id, _)| Pick::Existing(id))
         };
         let point = || existing(is_point).or(click.ground.map(Pick::New));
+        let picks = &self.clicks.picks;
         let pick = match self.tool {
             T::Point if existing(is_point).is_some() => None,
             T::Point => click.ground.map(Pick::New),
             T::Line | T::Plane | T::Sphere => point(),
-            T::Prism | T::Pyramid => {
-                let polygon = existing(|k| matches!(k, ObjectKind::Polygon | ObjectKind::Polygon3));
-                match polygon.filter(|_| self.picks.is_empty()) {
-                    Some(polygon) => {
-                        self.picks.push(polygon);
-                        self.awaiting = true;
-                        return Ok(ToolOutcome::NeedsValue);
-                    }
-                    None => point(),
-                }
-            }
+            T::Prism | T::Pyramid => target
+                .filter(|(_, k)| matches!(k, ObjectKind::Polygon | ObjectKind::Polygon3))
+                .filter(|_| picks.is_empty())
+                .map(|(id, _)| Pick::Base(id))
+                .or_else(point),
             T::Intersect => existing(|k| is_flat_or_line(k) || k == ObjectKind::Sphere),
             T::Distance => existing(|k| is_point(k) || is_flat_or_line(k)),
             T::Volume => existing(|k| matches!(k, ObjectKind::Solid | ObjectKind::Sphere)),
         };
         let Some(pick) = pick else { return Ok(ToolOutcome::Ignored) };
         // Klikk på første hjørne lukker grunnflaten.
-        if matches!(self.tool, T::Prism | T::Pyramid)
-            && self.picks.len() >= 3
-            && self.picks.first().is_some_and(|first| first.same(&pick, click.tolerance))
+        if self.tool.takes_base()
+            && picks.len() >= 3
+            && picks.first().is_some_and(|first| first.same(&pick, click.tolerance))
         {
-            self.awaiting = true;
-            return Ok(ToolOutcome::NeedsValue);
+            return self.clicks.close(c, &self.tool, ());
         }
-        if self.picks.repeats(&pick, click.tolerance) {
-            return Ok(ToolOutcome::Ignored);
-        }
-        self.picks.push(pick);
-        let needed = match self.tool {
-            T::Point | T::Volume => 1,
-            T::Line | T::Sphere | T::Intersect | T::Distance => 2,
-            T::Plane => 3,
-            T::Prism | T::Pyramid => usize::MAX,
-        };
-        if self.picks.len() < needed {
-            return Ok(ToolOutcome::Pending);
-        }
-        let result = self.finish(c, None);
-        self.picks.clear();
-        result
+        self.clicks.accept(c, &self.tool, pick, click.tolerance, ())
     }
 
     /// Oppgi høyden et prisme eller en pyramide venter på. Ved feil beholdes klikkene.
@@ -190,49 +231,11 @@ impl SpaceToolSession {
         c: &mut Construction,
         height: Expr,
     ) -> Result<ToolOutcome, GeoError> {
-        self.forget_deleted(c);
-        if !self.awaiting {
+        self.clicks.forget_deleted(c);
+        if !self.awaiting_value() {
             return Err(GeoError::NoPendingValue);
         }
         c.eval(&height)?;
-        let result = self.finish(c, Some(height));
-        if result.is_ok() {
-            self.picks.clear();
-            self.awaiting = false;
-        }
-        result
-    }
-
-    fn finish(&self, c: &mut Construction, value: Option<Expr>) -> Result<ToolOutcome, GeoError> {
-        use SpaceTool as T;
-        c.transaction(|c| {
-            let mut created = Vec::new();
-            let mut args = Vec::new();
-            for id in self.picks.create(c, &mut created)? {
-                let name = c.get(id).ok_or(GeoError::UnknownObject(id))?.name.clone();
-                args.push(Expr::symbol(name));
-            }
-            args.extend(value);
-            let command = match self.tool {
-                T::Point => return Ok(ToolOutcome::Created(created)),
-                T::Line => Op::Space(SpaceOp::Line),
-                T::Plane => Op::Space(SpaceOp::Plane),
-                T::Sphere => Op::Space(SpaceOp::Sphere),
-                T::Prism => Op::Space(SpaceOp::Prism),
-                T::Pyramid => Op::Space(SpaceOp::Pyramid),
-                T::Intersect => Op::Space(SpaceOp::Intersect),
-                T::Distance => Op::Measure(MeasureOp::Distance),
-                T::Volume => Op::Measure(MeasureOp::Volume),
-            };
-            let ids = c.input(Expr::call(commands::norwegian(command), args))?;
-            // Skjæringer som ikke finnes, etterlater ingenting.
-            if self.tool == T::Intersect
-                && ids.iter().all(|id| c.value(*id).is_none_or(|v| !v.is_defined()))
-            {
-                return Err(GeoError::InvalidDefinition(msg!("space.noIntersection")));
-            }
-            created.extend(ids);
-            Ok(ToolOutcome::Created(created))
-        })
+        self.clicks.provide_value(c, &self.tool, height, ())
     }
 }

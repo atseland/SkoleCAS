@@ -1,18 +1,29 @@
 //! Typesjekk av definisjoner og utregning av verdier.
+//!
+//! De to uttømmende `match`-ene her sender hver definisjon til familien den hører til; der står
+//! sjekken og utregningen sammen.
 
 use skolecas_expr::msg;
-use std::f64::consts::{PI, TAU};
 
-use skolecas_expr::{Expr, eval_f64};
+use skolecas_expr::eval_f64;
 
 use crate::conic;
 use crate::construction::{GeoObject, State};
-use crate::expression::{self, GeoEnv};
-use crate::geom::{self, Affine, Linear, Point2};
-use crate::graph;
-use crate::polynomial;
-use crate::{AngleArc, AngleValue, Definition, GeoError, GeoValue, Line, ObjectId, ObjectKind};
-use crate::{lists, vectors};
+use crate::expression::{self as expressions, GeoEnv};
+use crate::geom::{Linear, Point2};
+use crate::vectors;
+use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind};
+
+mod curves;
+mod expression;
+mod figures;
+mod graphs;
+mod lines;
+pub(crate) mod measure;
+mod points;
+mod transforms;
+
+pub(crate) use curves::{intersect, intersection_count, point_at, project};
 
 /// Statisk informasjon utledet av en definisjon.
 pub(crate) struct Analysis {
@@ -21,209 +32,103 @@ pub(crate) struct Analysis {
     pub parents: Vec<ObjectId>,
 }
 
+/// Typen til objektet `id`, når den består sjekken `ok`.
+fn need(state: &State, id: ObjectId, ok: fn(ObjectKind) -> bool) -> Result<ObjectKind, GeoError> {
+    let o = state.get(id)?;
+    if ok(o.kind) {
+        Ok(o.kind)
+    } else {
+        Err(GeoError::WrongType { name: o.name.clone(), found: o.kind })
+    }
+}
+
+fn need_point(state: &State, id: ObjectId) -> Result<(), GeoError> {
+    need(state, id, |k| k == ObjectKind::Point).map(drop)
+}
+
+fn need_points(state: &State, ids: &[ObjectId]) -> Result<(), GeoError> {
+    ids.iter().try_for_each(|id| need_point(state, *id))
+}
+
+fn finite(values: &[f64]) -> Result<(), GeoError> {
+    if values.iter().all(|v| v.is_finite()) {
+        Ok(())
+    } else {
+        Err(GeoError::InvalidDefinition(msg!("geo.finite")))
+    }
+}
+
+fn value_of(state: &State, id: ObjectId) -> Option<&GeoValue> {
+    state.objects.get(&id).map(|o| &o.value)
+}
+
+fn point_of(state: &State, id: ObjectId) -> Option<Point2> {
+    value_of(state, id)?.as_point()
+}
+
+fn linear_of(state: &State, id: ObjectId) -> Option<Linear> {
+    value_of(state, id)?.as_linear()
+}
+
+/// Tallet uttrykket i definisjonen til `object` gir (en lengde, radius, vinkel eller faktor).
+fn number_of(state: &State, object: &GeoObject) -> Option<f64> {
+    let expr = vectors::scalar(state, object.definition.expr()?);
+    eval_f64(&expr, &GeoEnv::new(state)).ok().filter(|v| v.is_finite())
+}
+
+/// En vinkel slik evaluatoren gir den, i radianer.
+fn radians(state: &State, angle: f64) -> f64 {
+    if state.degrees { angle.to_radians() } else { angle }
+}
+
 /// Sjekk at definisjonen viser til objekter av riktig type.
 pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoError> {
     use Definition as D;
     use ObjectKind as K;
 
-    let kind_of = |id: ObjectId| state.get(id).map(|o| o.kind);
-    let need = |id: ObjectId, ok: fn(K) -> bool| -> Result<K, GeoError> {
-        let o = state.get(id)?;
-        if ok(o.kind) {
-            Ok(o.kind)
-        } else {
-            Err(GeoError::WrongType { name: o.name.clone(), found: o.kind })
-        }
-    };
-    let point = |id| need(id, |k| k == K::Point);
-    let points = |ids: &[ObjectId]| ids.iter().try_for_each(|id| point(*id).map(drop));
-    let curve_graph = |id: ObjectId| -> Result<(), GeoError> {
-        let o = state.get(id)?;
-        if graph::is_graph(o) {
-            Ok(())
-        } else {
-            Err(GeoError::WrongType { name: o.name.clone(), found: o.kind })
-        }
-    };
-    let interval = |from: f64, to: f64| {
-        // Hele tallinja, eller et valgt, endelig intervall.
-        if crate::search::is_whole(from, to) || from.is_finite() && to.is_finite() && from < to {
-            Ok(())
-        } else {
-            Err(GeoError::InvalidDefinition(msg!("geo.intervalOrder")))
-        }
-    };
-    let finite = |values: &[f64]| {
-        if values.iter().all(|v| v.is_finite()) {
-            Ok(())
-        } else {
-            Err(GeoError::InvalidDefinition(msg!("geo.finite")))
-        }
-    };
-
     let kind = match def {
-        D::FreePoint { x, y } => {
-            finite(&[*x, *y])?;
-            K::Point
-        }
-        D::PointOnObject { object, param } => {
-            finite(&[*param])?;
-            need(*object, K::is_path)?;
-            K::Point
-        }
-        D::Intersection { a, b, index } => {
-            // Med en graf på den ene siden er det den andre feilen gjelder.
-            for id in [*a, *b] {
-                if !graph::meets_graphs(state.get(id)?) {
-                    need(id, K::is_intersectable)?;
-                }
-            }
-            let (ka, kb) = (need(*a, K::is_intersectable)?, need(*b, K::is_intersectable)?);
-            if *index >= intersection_count(ka, kb) {
-                return Err(GeoError::InvalidDefinition(msg!("geo.intersectionNumber")));
-            }
-            K::Point
-        }
-        D::Midpoint { a, b } => {
-            points(&[*a, *b])?;
-            K::Point
-        }
-        D::Center { object } => {
-            need(*object, |k| matches!(k, K::Segment | K::Circle | K::Conic | K::Arc | K::Sector))?;
-            K::Point
-        }
-        D::PointAtDistance { from, angle, .. } => {
-            finite(&[*angle])?;
-            point(*from)?;
-            K::Point
-        }
+        D::FreePoint { x, y } => points::free_kind(*x, *y)?,
+        D::PointOnObject { object, param } => points::on_object_kind(state, *object, *param)?,
+        D::Intersection { a, b, index } => points::intersection_kind(state, *a, *b, *index)?,
+        D::Midpoint { a, b } => points::midpoint_kind(state, *a, *b)?,
+        D::Center { object } => points::center_kind(state, *object)?,
+        D::PointAtDistance { from, angle, .. } => points::at_distance_kind(state, *from, *angle)?,
         D::LineThrough { a, b } | D::PerpendicularBisector { a, b } => {
-            points(&[*a, *b])?;
-            K::Line
+            lines::between_kind(state, *a, *b, K::Line)?
         }
-        D::Segment { a, b } => {
-            points(&[*a, *b])?;
-            K::Segment
+        D::Segment { a, b } => lines::between_kind(state, *a, *b, K::Segment)?,
+        D::Ray { start, through } => lines::between_kind(state, *start, *through, K::Ray)?,
+        D::Vector { from, to } => lines::between_kind(state, *from, *to, K::Vector)?,
+        D::Parallel { line, point } | D::Perpendicular { line, point } => {
+            lines::beside_kind(state, *line, *point)?
         }
-        D::Ray { start, through } => {
-            points(&[*start, *through])?;
-            K::Ray
-        }
-        D::Vector { from, to } => {
-            points(&[*from, *to])?;
-            K::Vector
-        }
-        D::Parallel { line, point: p } | D::Perpendicular { line, point: p } => {
-            need(*line, K::has_direction)?;
-            point(*p)?;
-            K::Line
-        }
-        D::SegmentBisector { segment } => {
-            need(*segment, |k| matches!(k, K::Segment | K::Vector))?;
-            K::Line
-        }
-        D::AngleBisector { a, vertex, c } => {
-            points(&[*a, *vertex, *c])?;
-            K::Line
-        }
+        D::SegmentBisector { segment } => lines::segment_bisector_kind(state, *segment)?,
+        D::AngleBisector { a, vertex, c } => lines::angle_bisector_kind(state, [*a, *vertex, *c])?,
+        D::LineBisector { a, b, index } => lines::line_bisector_kind(state, *a, *b, *index)?,
+        D::Tangent { point, circle, index } => lines::tangent_kind(state, *point, *circle, *index)?,
         D::CircleCenterPoint { center, through } => {
-            points(&[*center, *through])?;
-            K::Circle
+            figures::center_point_kind(state, *center, *through)?
         }
-        D::CircleCenterRadius { center, .. } => {
-            point(*center)?;
-            K::Circle
-        }
-        D::CircleThreePoints { a, b, c } => {
-            points(&[*a, *b, *c])?;
-            K::Circle
-        }
-        D::Polygon { points: ids } => {
-            if ids.len() < 3 {
-                return Err(GeoError::InvalidDefinition(msg!("geo.polygonCorners")));
-            }
-            points(ids)?;
-            K::Polygon
-        }
-        D::RegularPolygon { a, b, n } => {
-            if !(3..=360).contains(n) {
-                return Err(GeoError::InvalidDefinition(msg!("geo.cornerCount")));
-            }
-            points(&[*a, *b])?;
-            K::Polygon
-        }
-        D::PolygonVertex { polygon, .. } => {
-            // Et hjørne utenfor mangekanten er bare udefinert; antallet kan endres ved omdefinering.
-            need(*polygon, |k| k == K::Polygon)?;
-            K::Point
-        }
-        D::Tangent { point: p, circle, index } => {
-            if *index > 1 {
-                return Err(GeoError::InvalidDefinition(msg!("geo.tangentNumber")));
-            }
-            point(*p)?;
-            need(*circle, |k| matches!(k, K::Circle | K::Conic))?;
-            K::Line
-        }
-        D::Reflect { object, mirror } => {
-            need(*mirror, |k| k == K::Point || k.is_straight())?;
-            need(*object, K::is_transformable)?
-        }
+        D::CircleCenterRadius { center, .. } => figures::center_radius_kind(state, *center)?,
+        D::CircleThreePoints { a, b, c } => figures::three_points_kind(state, [*a, *b, *c])?,
+        D::Polygon { points } => figures::polygon_kind(state, points)?,
+        D::RegularPolygon { a, b, n } => figures::regular_kind(state, *a, *b, *n)?,
+        D::PolygonVertex { polygon, .. } => figures::vertex_kind(state, *polygon)?,
+        D::Reflect { object, mirror } => transforms::reflect_kind(state, *object, *mirror)?,
         D::Rotate { object, center, .. } | D::Dilate { object, center, .. } => {
-            point(*center)?;
-            need(*object, K::is_transformable)?
+            transforms::about_kind(state, *object, *center)?
         }
-        D::Translate { object, vector } => {
-            need(*vector, |k| k == K::Vector)?;
-            need(*object, K::is_transformable)?
-        }
-        D::Distance { a, b } => {
-            let (ka, kb) = (kind_of(*a)?, kind_of(*b)?);
-            if ka == K::Point {
-                need(*b, |k| k == K::Point || k.is_straight())?;
-            } else {
-                need(*a, K::is_straight)?;
-                point(*b)?;
-            }
-            debug_assert!(ka == K::Point || kb == K::Point);
-            K::Number
-        }
-        D::Angle { a, vertex, c } => {
-            points(&[*a, *vertex, *c])?;
-            K::Angle
-        }
-        D::Area { object } => {
-            need(*object, |k| matches!(k, K::Polygon | K::Circle | K::Conic | K::Sector))?;
-            K::Number
-        }
-        D::Slope { line } => {
-            need(*line, K::has_direction)?;
-            K::Number
-        }
-        D::LineBisector { a, b, index } => {
-            if *index > 1 {
-                return Err(GeoError::InvalidDefinition(msg!("geo.bisectorNumber")));
-            }
-            need(*a, K::has_direction)?;
-            need(*b, K::has_direction)?;
-            K::Line
-        }
+        D::Translate { object, vector } => transforms::translate_kind(state, *object, *vector)?,
+        D::Distance { a, b } => measure::distance_kind(state, *a, *b)?,
+        D::Angle { a, vertex, c } => measure::angle_kind(state, [*a, *vertex, *c])?,
+        D::Area { object } => measure::area_kind(state, *object)?,
+        D::Slope { line } => measure::slope_kind(state, *line)?,
         D::Root { object, from, to, .. } | D::Extremum { object, from, to, .. } => {
-            curve_graph(*object)?;
-            interval(*from, *to)?;
-            K::Point
+            graphs::searched_kind(state, *object, *from, *to)?
         }
-        D::YIntercept { object } => {
-            curve_graph(*object)?;
-            K::Point
-        }
+        D::YIntercept { object } => graphs::y_intercept_kind(state, *object)?,
         D::GraphIntersection { a, b, from, to, .. } => {
-            curve_graph(*a)?;
-            if !state.get(*b).is_ok_and(graph::is_graph) {
-                need(*b, K::is_intersectable)?;
-            }
-            interval(*from, *to)?;
-            K::Point
+            graphs::intersection_kind(state, *a, *b, *from, *to)?
         }
         D::Conic(def) => conic::analyze(state, def)?,
         // Kladden gir både typen og foreldrene.
@@ -232,7 +137,7 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
             return Ok(Analysis { kind: c.kind, parents: c.parents });
         }
         D::Expression(expr) => {
-            let c = expression::check(state, expr)?;
+            let c = expressions::check(state, expr)?;
             return Ok(Analysis { kind: c.kind, parents: c.parents });
         }
         D::Locus { point, driver } => {
@@ -244,145 +149,11 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
 
     let mut parents = def.object_parents();
     if let Some(expr) = def.expr() {
-        parents.extend(expression::check_numeric(state, expr)?.parents);
+        parents.extend(expressions::check_numeric(state, expr)?.parents);
     }
     parents.sort_unstable();
     parents.dedup();
     Ok(Analysis { kind, parents })
-}
-
-/// Hvor mange skjæringspunkter to kurvetyper høyst kan ha.
-pub(crate) fn intersection_count(a: ObjectKind, b: ObjectKind) -> usize {
-    // En rett kurve møter et kjeglesnitt i to punkter, to krumme i fire.
-    if a == ObjectKind::Conic || b == ObjectKind::Conic {
-        return if a.is_straight() || b.is_straight() { 2 } else { 4 };
-    }
-    let round = |k| matches!(k, ObjectKind::Circle | ObjectKind::Arc);
-    if round(a) || round(b) { 2 } else { 1 }
-}
-
-/// Skjæringspunkt nr. `index` der minst én av kurvene er et kjeglesnitt.
-fn intersect_conic(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
-    let curve = |v: &GeoValue| match v {
-        GeoValue::Conic(c) => Some(c.clone()),
-        GeoValue::Circle { center, radius } => crate::Conic::circle(*center, *radius),
-        _ => None,
-    };
-    match (curve(a), curve(b)) {
-        (Some(p), Some(q)) => conic::intersect_all(&p, &q).get(index).copied(),
-        (Some(c), None) => conic::linear_conic(b.as_linear()?, &c).get(index).copied().flatten(),
-        (None, Some(c)) => conic::linear_conic(a.as_linear()?, &c).get(index).copied().flatten(),
-        (None, None) => None,
-    }
-}
-
-/// Skjæringspunkt nr. `index` mellom to kurver.
-pub(crate) fn intersect(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
-    // En bue skjærer som sirkelen sin, der punktet ligger på buen.
-    if let GeoValue::Arc(arc) = a {
-        let circle = GeoValue::Circle { center: arc.center, radius: arc.radius };
-        return intersect(&circle, b, index).filter(|p| arc.spans(*p));
-    }
-    if let GeoValue::Arc(arc) = b {
-        let circle = GeoValue::Circle { center: arc.center, radius: arc.radius };
-        return intersect(a, &circle, index).filter(|p| arc.spans(*p));
-    }
-    if matches!(a, GeoValue::Conic(_)) || matches!(b, GeoValue::Conic(_)) {
-        return intersect_conic(a, b, index);
-    }
-    let pick = |solutions: [Option<Point2>; 2]| solutions.get(index).copied().flatten();
-    match (a.as_circle(), b.as_circle()) {
-        (Some((c1, r1)), Some((c2, r2))) => pick(geom::circle_circle(c1, r1, c2, r2)),
-        (Some((c, r)), None) => pick(geom::linear_circle(b.as_linear()?, c, r)),
-        (None, Some((c, r))) => pick(geom::linear_circle(a.as_linear()?, c, r)),
-        (None, None) if index == 0 => geom::linear_linear(a.as_linear()?, b.as_linear()?),
-        _ => None,
-    }
-}
-
-/// Målinger som både egne objekter og målefunksjoner i uttrykk bruker.
-pub(crate) mod measure {
-    use super::*;
-
-    pub fn distance(a: &GeoValue, b: &GeoValue) -> Option<f64> {
-        match (a, b) {
-            (GeoValue::Point(p), other) => other.distance_to(*p),
-            (other, GeoValue::Point(p)) => other.distance_to(*p),
-            _ => None,
-        }
-    }
-
-    pub fn angle(a: Point2, vertex: Point2, c: Point2) -> Option<AngleValue> {
-        if a.coincides(vertex) || c.coincides(vertex) {
-            return None;
-        }
-        Some(AngleValue {
-            radians: geom::ccw_angle(a - vertex, c - vertex),
-            arc: Some(AngleArc { vertex, start: (a - vertex).angle() }),
-        })
-    }
-
-    pub fn area(v: &GeoValue) -> Option<f64> {
-        match v {
-            GeoValue::Polygon(p) => Some(geom::signed_area(p).abs()),
-            GeoValue::Circle { radius, .. } => Some(PI * radius * radius),
-            GeoValue::Arc(a) if a.sector => Some(a.area()),
-            GeoValue::Conic(c) => c.area(),
-            _ => None,
-        }
-    }
-
-    pub fn perimeter(v: &GeoValue) -> Option<f64> {
-        match v {
-            GeoValue::Polygon(p) => Some(geom::perimeter(p)),
-            GeoValue::Circle { radius, .. } => Some(TAU * radius),
-            GeoValue::Arc(a) => Some(a.perimeter()),
-            _ => None,
-        }
-    }
-
-    pub fn length(v: &GeoValue) -> Option<f64> {
-        match v {
-            GeoValue::Segment { start, end } | GeoValue::Vector { start, end } => {
-                Some(start.distance(*end))
-            }
-            GeoValue::Arc(a) => Some(a.length()),
-            _ => None,
-        }
-    }
-
-    /// `None` for loddrette linjer.
-    pub fn slope(v: &GeoValue) -> Option<f64> {
-        let d = v.as_linear()?.dir.unit()?;
-        (d.x.abs() > geom::EPS * 1e-3).then(|| d.y / d.x)
-    }
-}
-
-fn line(l: Option<Line>) -> Option<GeoValue> {
-    l.map(GeoValue::Line)
-}
-
-fn bisector(a: Point2, b: Point2) -> Option<Line> {
-    if a.coincides(b) {
-        return None;
-    }
-    Line::new(a.midpoint(b), (b - a).perp())
-}
-
-fn regular_polygon(a: Point2, b: Point2, n: u32) -> Option<Vec<Point2>> {
-    if a.coincides(b) {
-        return None;
-    }
-    let turn = TAU / f64::from(n);
-    let side = b - a;
-    let mut points = vec![a, b];
-    let mut last = b;
-    for k in 1..n - 1 {
-        let step = Affine::rotation(Point2::new(0.0, 0.0), turn * f64::from(k)).vector(side);
-        last = last + step;
-        points.push(last);
-    }
-    Some(points)
 }
 
 /// Verdien til et objekt ut fra gjeldende verdier hos foreldrene.
@@ -399,252 +170,57 @@ pub(crate) fn evaluate(state: &State, object: &GeoObject) -> GeoValue {
 fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
     use Definition as D;
 
-    let value = |id: &ObjectId| state.objects.get(id).map(|o| &o.value);
-    let point = |id: &ObjectId| value(id)?.as_point();
-    let linear = |id: &ObjectId| -> Option<Linear> { value(id)?.as_linear() };
-    let env = GeoEnv::new(state);
-    let number = || -> Option<f64> {
-        let expr = vectors::scalar(state, object.definition.expr()?);
-        eval_f64(&expr, &env).ok().filter(|v| v.is_finite())
-    };
-
-    Some(match &object.definition {
-        D::FreePoint { x, y } => GeoValue::Point(Point2::new(*x, *y)),
-        D::PointOnObject { object: carrier, param } => {
-            GeoValue::Point(point_at(value(carrier)?, *param)?)
-        }
-        D::Intersection { a, b, index } => {
-            GeoValue::Point(intersect(value(a)?, value(b)?, *index)?)
-        }
-        D::Midpoint { a, b } => GeoValue::Point(point(a)?.midpoint(point(b)?)),
-        D::Center { object } => match value(object)? {
-            GeoValue::Circle { center, .. } => GeoValue::Point(*center),
-            GeoValue::Segment { start, end } => GeoValue::Point(start.midpoint(*end)),
-            GeoValue::Arc(a) => GeoValue::Point(a.center),
-            GeoValue::Conic(c) => GeoValue::Point(c.center()?),
-            _ => return None,
-        },
-        D::PointAtDistance { from, angle, .. } => {
-            GeoValue::Point(point(from)? + Point2::polar(*angle) * number()?)
-        }
-        D::LineThrough { a, b } => line(Line::through(point(a)?, point(b)?))?,
-        D::Segment { a, b } => GeoValue::Segment { start: point(a)?, end: point(b)? },
-        D::Ray { start, through } => {
-            let (s, t) = (point(start)?, point(through)?);
-            if s.coincides(t) {
-                return None;
-            }
-            GeoValue::Ray { origin: s, dir: t - s }
-        }
-        D::Vector { from, to } => GeoValue::Vector { start: point(from)?, end: point(to)? },
-        D::Parallel { line: l, point: p } => line(Line::new(point(p)?, linear(l)?.dir.unit()?))?,
-        D::Perpendicular { line: l, point: p } => {
-            line(Line::new(point(p)?, linear(l)?.dir.unit()?.perp()))?
-        }
-        D::PerpendicularBisector { a, b } => line(bisector(point(a)?, point(b)?))?,
-        D::SegmentBisector { segment } => {
-            let s = linear(segment)?;
-            line(bisector(s.at(0.0), s.at(1.0)))?
-        }
-        D::AngleBisector { a, vertex, c } => {
-            let v = point(vertex)?;
-            let angle = measure::angle(point(a)?, v, point(c)?)?;
-            let start = angle.arc?.start;
-            line(Line::new(v, Point2::polar(start + angle.radians / 2.0)))?
-        }
-        D::CircleCenterPoint { center, through } => {
-            let c = point(center)?;
-            GeoValue::Circle { center: c, radius: c.distance(point(through)?) }
-        }
-        D::CircleCenterRadius { center, .. } => {
-            let radius = number().filter(|r| *r >= 0.0)?;
-            GeoValue::Circle { center: point(center)?, radius }
-        }
-        D::CircleThreePoints { a, b, c } => {
-            let (center, radius) = geom::circumcircle(point(a)?, point(b)?, point(c)?)?;
-            GeoValue::Circle { center, radius }
-        }
-        D::Polygon { points } => {
-            GeoValue::Polygon(points.iter().map(point).collect::<Option<_>>()?)
-        }
-        D::RegularPolygon { a, b, n } => {
-            GeoValue::Polygon(regular_polygon(point(a)?, point(b)?, *n)?)
-        }
-        D::PolygonVertex { polygon, index } => {
-            GeoValue::Point(*value(polygon)?.as_polygon()?.get(*index)?)
-        }
-        D::Tangent { point: p, circle, index } if matches!(value(circle)?, GeoValue::Conic(_)) => {
-            let GeoValue::Conic(c) = value(circle)? else { return None };
-            line(crate::tangent(c, point(p)?, *index))?
-        }
-        D::Tangent { point: p, circle, index } => {
-            let (center, radius) = value(circle)?.as_circle()?;
-            let from = point(p)?;
-            let (_, dir) = geom::tangent(from, center, radius, *index)?;
-            line(Line::new(from, dir))?
-        }
-        D::Reflect { object, mirror } => {
-            let map = match value(mirror)? {
-                GeoValue::Point(p) => Affine::reflect_point(*p),
-                other => {
-                    let l = other.as_linear()?;
-                    Affine::reflect_line(l.origin, l.dir)?
-                }
-            };
-            value(object)?.transformed(&map)
-        }
-        D::Rotate { object, center, .. } => {
-            let turn = radians(state, number()?);
-            value(object)?.transformed(&Affine::rotation(point(center)?, turn))
-        }
-        D::Dilate { object, center, .. } => {
-            value(object)?.transformed(&Affine::dilation(point(center)?, number()?))
-        }
-        D::Translate { object, vector } => {
-            let v = linear(vector)?;
-            value(object)?.transformed(&Affine::translation(v.dir))
-        }
-        D::Distance { a, b } => GeoValue::Number(measure::distance(value(a)?, value(b)?)?),
-        D::Angle { a, vertex, c } => {
-            GeoValue::Angle(measure::angle(point(a)?, point(vertex)?, point(c)?)?)
-        }
-        D::Area { object } => GeoValue::Number(measure::area(value(object)?)?),
-        D::Slope { line } => GeoValue::Number(measure::slope(value(line)?)?),
-        D::LineBisector { a, b, index } => {
-            let (p, q) = (linear(a)?, linear(b)?);
-            let (u, v) = (p.dir.unit()?, q.dir.unit()?);
-            let meet = geom::linear_linear(unbounded(p), unbounded(q))?;
-            let direction = if *index == 0 { u + v } else { u - v };
-            line(Line::new(meet, direction))?
-        }
-        D::Root { object, index, from, to } => {
-            GeoValue::Point(*graph::root_points(state, *object, *from, *to).get(*index)?)
-        }
+    match &object.definition {
+        D::FreePoint { x, y } => points::free(*x, *y),
+        D::PointOnObject { object: carrier, param } => points::on_object(state, *carrier, *param),
+        D::Intersection { a, b, index } => points::intersection(state, *a, *b, *index),
+        D::Midpoint { a, b } => points::midpoint(state, *a, *b),
+        D::Center { object } => points::center(state, *object),
+        D::PointAtDistance { from, angle, .. } => points::at_distance(state, object, *from, *angle),
+        D::LineThrough { a, b } => lines::through(state, *a, *b),
+        D::Segment { a, b } => lines::segment(state, *a, *b),
+        D::Ray { start, through } => lines::ray(state, *start, *through),
+        D::Vector { from, to } => lines::vector(state, *from, *to),
+        D::Parallel { line, point } => lines::parallel(state, *line, *point),
+        D::Perpendicular { line, point } => lines::perpendicular(state, *line, *point),
+        D::PerpendicularBisector { a, b } => lines::perpendicular_bisector(state, *a, *b),
+        D::SegmentBisector { segment } => lines::segment_bisector(state, *segment),
+        D::AngleBisector { a, vertex, c } => lines::angle_bisector(state, [*a, *vertex, *c]),
+        D::LineBisector { a, b, index } => lines::line_bisector(state, *a, *b, *index),
+        D::Tangent { point, circle, index } => lines::tangent(state, *point, *circle, *index),
+        D::CircleCenterPoint { center, through } => figures::center_point(state, *center, *through),
+        D::CircleCenterRadius { center, .. } => figures::center_radius(state, object, *center),
+        D::CircleThreePoints { a, b, c } => figures::three_points(state, [*a, *b, *c]),
+        D::Polygon { points } => figures::polygon(state, points),
+        D::RegularPolygon { a, b, n } => figures::regular(state, *a, *b, *n),
+        D::PolygonVertex { polygon, index } => figures::vertex(state, *polygon, *index),
+        D::Reflect { object, mirror } => transforms::reflect(state, *object, *mirror),
+        D::Rotate { object: of, center, .. } => transforms::rotate(state, object, *of, *center),
+        D::Dilate { object: of, center, .. } => transforms::dilate(state, object, *of, *center),
+        D::Translate { object, vector } => transforms::translate(state, *object, *vector),
+        D::Distance { a, b } => measure::distance_value(state, *a, *b),
+        D::Angle { a, vertex, c } => measure::angle_value(state, [*a, *vertex, *c]),
+        D::Area { object } => measure::area_value(state, *object),
+        D::Slope { line } => measure::slope_value(state, *line),
+        D::Root { object, index, from, to } => graphs::root(state, *object, *index, *from, *to),
         D::Extremum { object, index, from, to } => {
-            GeoValue::Point(*graph::extremum_points(state, *object, *from, *to).get(*index)?)
+            graphs::extremum(state, *object, *index, *from, *to)
         }
-        D::YIntercept { object } => GeoValue::Point(graph::y_intercept(state, *object)?),
+        D::YIntercept { object } => graphs::y_intercept(state, *object),
         D::GraphIntersection { a, b, index, from, to } => {
-            GeoValue::Point(*graph::intersections(state, *a, *b, *from, *to).get(*index)?)
+            graphs::intersection(state, [*a, *b], *index, *from, *to)
         }
         D::Expression(_) if object.kind.is_space() => {
-            GeoValue::Space(crate::space::evaluate(state, object.kind, object.effective_expr()?)?)
+            let expr = object.effective_expr()?;
+            Some(GeoValue::Space(crate::space::evaluate(state, object.kind, expr)?))
         }
-        D::Expression(_) => expression_value(object.kind, object.effective_expr()?, &env)?,
-        D::Conic(def) => conic::evaluate(state, def)?,
-        D::Inline(def) => crate::inline::evaluate(state, def)?,
+        D::Expression(_) => {
+            expression::value(object.kind, object.effective_expr()?, &GeoEnv::new(state))
+        }
+        D::Conic(def) => conic::evaluate(state, def),
+        D::Inline(def) => crate::inline::evaluate(state, def),
         // Regnes ut i [`evaluate`].
-        D::Locus { .. } => return None,
-        D::Shape(def) => crate::shapes::evaluate(state, def)?,
-    })
-}
-
-/// En vinkel slik evaluatoren gir den, i radianer.
-fn radians(state: &State, angle: f64) -> f64 {
-    if state.degrees { angle.to_radians() } else { angle }
-}
-
-fn unbounded(l: Linear) -> Linear {
-    Linear { min: f64::NEG_INFINITY, max: f64::INFINITY, ..l }
-}
-
-/// Linjen `lhs = rhs`, eller `None` når den degenererer (`0x = 1`).
-fn equation_line(lhs: &Expr, rhs: &Expr, env: &GeoEnv<'_>) -> Option<Line> {
-    let l = polynomial::linear(lhs, env)?;
-    let r = polynomial::linear(rhs, env)?;
-    let mut k = [l[0] - r[0], l[1] - r[1], l[2] - r[2]];
-    // Retningen peker mot høyre, og oppover for loddrette linjer.
-    if k[1] < 0.0 || (k[1] == 0.0 && k[0] > 0.0) {
-        k = k.map(|v| -v);
-    }
-    let [a, b, c] = k;
-    if !k.iter().all(|v| v.is_finite()) || (a == 0.0 && b == 0.0) {
-        return None;
-    }
-    let origin = if b != 0.0 { Point2::new(0.0, -c / b) } else { Point2::new(-c / a, 0.0) };
-    Line::new(origin, Point2::new(b, -a))
-}
-
-/// Kan et objekt av typen `kind` ha verdien? Tall og punkter er de leddene typen ikke kan sees av
-/// uten verdien.
-fn fits(kind: ObjectKind, value: &GeoValue) -> bool {
-    match value {
-        GeoValue::Number(_) => kind.is_numeric(),
-        GeoValue::Point(_) => kind == ObjectKind::Point,
-        GeoValue::Undefined => true,
-        _ => !kind.is_numeric() && kind != ObjectKind::Point,
-    }
-}
-
-fn expression_value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<GeoValue> {
-    // Lister og vektorregning.
-    if let Some(value) = lists::value(env.state(), expr) {
-        // `Element(l, n)` i en blandet liste kan peke på et ledd av en annen type enn den
-        // objektet fikk da det ble laget; da er det udefinert.
-        return fits(kind, &value).then_some(value);
-    }
-    if matches!(kind, ObjectKind::Point | ObjectKind::Vector)
-        && let Some(value) = vectors::value(env.state(), expr)
-    {
-        return Some(value);
-    }
-    let eval = |e: &Expr| eval_f64(&vectors::scalar(env.state(), e), env).ok();
-    let pair = |items: &[Expr]| Some(Point2::new(eval(items.first()?)?, eval(items.get(1)?)?));
-    Some(match (kind, expr) {
-        (ObjectKind::Function, _) => GeoValue::Function,
-        (ObjectKind::Point, Expr::Tuple(items)) => GeoValue::Point(pair(items)?),
-        (ObjectKind::Text, Expr::Text(text)) => GeoValue::Text(text.clone()),
-        (ObjectKind::Text, _) => GeoValue::Text(expression::text_parts(expr)?.text.to_owned()),
-        (ObjectKind::Line, Expr::Equation { lhs, rhs }) => {
-            GeoValue::Line(equation_line(lhs, rhs, env)?)
-        }
-        (ObjectKind::Equation | ObjectKind::Inequality, _) => GeoValue::Implicit,
-        (ObjectKind::Conic, _) => {
-            GeoValue::Conic(crate::Conic::from_coefficients(conic::coefficients(expr, env)?)?)
-        }
-        (ObjectKind::Matrix, Expr::Matrix(rows)) => GeoValue::Matrix(
-            rows.iter()
-                .map(|r| r.iter().map(eval).collect::<Option<Vec<_>>>())
-                .collect::<Option<_>>()?,
-        ),
-        (ObjectKind::Matrix, _) => return None,
-        (ObjectKind::Curve, e) if crate::ode::is_call(e) => {
-            let (from, to) = crate::ode::range(env, e)?;
-            GeoValue::Curve { from, to }
-        }
-        (ObjectKind::Curve, _) => {
-            let c = expression::curve_parts(expr)?;
-            let (from, to) = (eval(c.from)?, eval(c.to)?);
-            (from < to).then_some(GeoValue::Curve { from, to })?
-        }
-        (ObjectKind::Angle, _) => {
-            GeoValue::Angle(AngleValue { radians: radians(env.state(), eval(expr)?), arc: None })
-        }
-        _ => GeoValue::Number(eval(expr)?),
-    })
-}
-
-/// Punktet med gitt parameter på en bærer.
-pub(crate) fn point_at(carrier: &GeoValue, param: f64) -> Option<Point2> {
-    match carrier {
-        GeoValue::Circle { center, radius } => Some(*center + Point2::polar(param) * *radius),
-        GeoValue::Arc(a) => Some(a.at(param.clamp(0.0, 1.0))),
-        GeoValue::Polygon(points) => geom::polygon_at(points, param),
-        GeoValue::Conic(c) => c.point_at(param),
-        other => {
-            let l = other.as_linear()?;
-            Some(l.at(param.clamp(l.min, l.max)))
-        }
-    }
-}
-
-/// Parameteren til punktet på bæreren nærmest `p`.
-pub(crate) fn project(carrier: &GeoValue, p: Point2) -> Option<f64> {
-    match carrier {
-        GeoValue::Circle { center, .. } => Some((p - *center).angle()),
-        GeoValue::Arc(a) => Some(a.project(p)),
-        GeoValue::Polygon(points) => Some(geom::polygon_project(points, p)),
-        GeoValue::Conic(c) => c.project(p),
-        other => other.as_linear().map(|l| l.project(p)),
+        D::Locus { .. } => None,
+        D::Shape(def) => crate::shapes::evaluate(state, def),
     }
 }

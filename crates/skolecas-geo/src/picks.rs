@@ -1,9 +1,12 @@
-//! Det klikkverktøyene har felles (verktøylinja, egne verktøy og 3D): valgene samles opp, nye
-//! punkter opprettes først når verktøyet bygger, og samme valg tas ikke to ganger.
+//! Tilstandsmaskinen klikkverktøyene deler (verktøylinja, egne verktøy og 3D): valgene samles
+//! opp, samme valg tas ikke to ganger, nye punkter opprettes først når verktøyet bygger, og alt
+//! det lager blir ett angresteg.
 
 use std::ops::{Deref, DerefMut};
 
-use crate::{Construction, GeoError, ObjectId};
+use skolecas_expr::Expr;
+
+use crate::{Construction, GeoError, ObjectId, ToolOutcome};
 
 /// Ett valg i en verktøyøkt: et objekt som finnes, eller et punkt som ikke er opprettet ennå.
 pub(crate) trait Picked {
@@ -89,5 +92,140 @@ impl<P: Picked> Picks<P> {
                 }
             })
             .collect()
+    }
+}
+
+/// Det et klikkverktøy selv bestemmer.
+pub(crate) trait Rules {
+    type Pick: Picked;
+    /// Det byggingen trenger fra det siste klikket.
+    type At: Copy;
+
+    /// Kan verktøyet ta flere valg etter disse?
+    fn wants_more(&self, picks: &[Self::Pick]) -> bool;
+
+    /// Trenger verktøyet en verdi når valgene er gjort?
+    fn needs_value(&self) -> bool {
+        false
+    }
+
+    /// Opprett det verktøyet lager. Kalles som ett angresteg.
+    fn build(
+        &self,
+        c: &mut Construction,
+        clicks: &Clicks<Self::Pick>,
+        at: Self::At,
+    ) -> Result<Vec<ObjectId>, GeoError>;
+}
+
+/// En pågående verktøybruk: valgene og verdien så langt.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Clicks<P> {
+    pub(crate) picks: Picks<P>,
+    pub(crate) value: Option<Expr>,
+    /// Er rekken av valg avsluttet selv om verktøyet kunne tatt flere?
+    closed: bool,
+}
+
+impl<P> Default for Clicks<P> {
+    fn default() -> Self {
+        Clicks { picks: Picks::default(), value: None, closed: false }
+    }
+}
+
+impl<P: Picked> Clicks<P> {
+    /// Start på nytt.
+    pub(crate) fn reset(&mut self) {
+        *self = Clicks::default();
+    }
+
+    /// Glem valgene hvis noe av det valgte er borte. En oppgitt verdi beholdes.
+    pub(crate) fn forget_deleted(&mut self, c: &Construction) {
+        if self.picks.forget_deleted(c) {
+            self.closed = false;
+        }
+    }
+
+    fn open(&self, rules: &impl Rules<Pick = P>) -> bool {
+        !self.closed && rules.wants_more(&self.picks)
+    }
+
+    /// Er valgene gjort, så bare verdien mangler?
+    pub(crate) fn awaiting_value(&self, rules: &impl Rules<Pick = P>) -> bool {
+        rules.needs_value() && !self.picks.is_empty() && !self.open(rules)
+    }
+
+    /// Ta imot et valg. Nye punkter regnes som samme valg innenfor `tolerance`.
+    pub(crate) fn accept<R: Rules<Pick = P>>(
+        &mut self,
+        c: &mut Construction,
+        rules: &R,
+        pick: P,
+        tolerance: f64,
+        at: R::At,
+    ) -> Result<ToolOutcome, GeoError> {
+        if self.picks.repeats(&pick, tolerance) {
+            return Ok(ToolOutcome::Ignored);
+        }
+        self.picks.push(pick);
+        if self.open(rules) {
+            return Ok(ToolOutcome::Pending);
+        }
+        self.complete(c, rules, at)
+    }
+
+    /// Avslutt rekken av valg (et klikk på det første hjørnet).
+    pub(crate) fn close<R: Rules<Pick = P>>(
+        &mut self,
+        c: &mut Construction,
+        rules: &R,
+        at: R::At,
+    ) -> Result<ToolOutcome, GeoError> {
+        self.closed = true;
+        self.complete(c, rules, at)
+    }
+
+    fn complete<R: Rules<Pick = P>>(
+        &mut self,
+        c: &mut Construction,
+        rules: &R,
+        at: R::At,
+    ) -> Result<ToolOutcome, GeoError> {
+        if rules.needs_value() && self.value.is_none() {
+            return Ok(ToolOutcome::NeedsValue);
+        }
+        self.finish(c, rules, at)
+    }
+
+    /// Fullfør et verktøy som har svart [`ToolOutcome::NeedsValue`]. Ved feil beholdes klikkene.
+    pub(crate) fn provide_value<R: Rules<Pick = P>>(
+        &mut self,
+        c: &mut Construction,
+        rules: &R,
+        value: Expr,
+        at: R::At,
+    ) -> Result<ToolOutcome, GeoError> {
+        if !self.awaiting_value(rules) {
+            return Err(GeoError::NoPendingValue);
+        }
+        self.value = Some(value);
+        self.finish(c, rules, at)
+    }
+
+    /// Bygg resultatet. Går det galt, kan et verktøy med verdi få en ny; ellers startes det på
+    /// nytt.
+    pub(crate) fn finish<R: Rules<Pick = P>>(
+        &mut self,
+        c: &mut Construction,
+        rules: &R,
+        at: R::At,
+    ) -> Result<ToolOutcome, GeoError> {
+        let result = c.transaction(|c| rules.build(c, self, at));
+        if result.is_err() && rules.needs_value() {
+            self.value = None;
+        } else {
+            self.reset();
+        }
+        result.map(ToolOutcome::Created)
     }
 }

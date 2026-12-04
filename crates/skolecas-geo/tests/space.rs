@@ -252,6 +252,37 @@ fn tools_build_a_pyramid_and_a_plane() {
 }
 
 #[test]
+fn a_prism_on_a_polygon_waits_for_a_usable_height() {
+    let mut c = Construction::new();
+    input(&mut c, "poly1 = Mangekant((0, 0, 0), (1, 0, 0), (0, 1, 0))");
+    let base = c.find("poly1").unwrap();
+    let before = c.len();
+    let mut tool = SpaceToolSession::new(SpaceTool::Prism);
+    let on_base = SpaceClick { target: Some(base), ground: Some([5.0, 5.0]), tolerance: 0.1 };
+    assert_eq!(tool.click(&mut c, on_base).unwrap(), ToolOutcome::NeedsValue);
+    assert!(tool.awaiting_value() && tool.pending().is_empty());
+    assert_eq!(tool.selected(), [base]);
+    // Mens høyden mangler, tas det ikke imot flere klikk.
+    assert_eq!(tool.click(&mut c, on_base).unwrap(), ToolOutcome::Ignored);
+    // En høyde som ikke kan regnes ut, beholder valget.
+    let unknown = c.parse("hoyde").unwrap();
+    assert!(tool.provide_value(&mut c, unknown).is_err());
+    assert!(tool.awaiting_value() && c.len() == before);
+    let height = c.parse("2").unwrap();
+    let ToolOutcome::Created(_) = tool.provide_value(&mut c, height.clone()).unwrap() else {
+        panic!("ikke noe prisme")
+    };
+    assert!(!tool.awaiting_value() && tool.pick_count() == 0 && c.len() > before);
+    assert!(tool.provide_value(&mut c, height).is_err());
+    // Slettes grunnflaten mens høyden mangler, starter verktøyet på nytt.
+    assert_eq!(tool.click(&mut c, on_base).unwrap(), ToolOutcome::NeedsValue);
+    c.delete(base).unwrap();
+    let ground = SpaceClick { target: None, ground: Some([5.0, 5.0]), tolerance: 0.1 };
+    assert_eq!(tool.click(&mut c, ground).unwrap(), ToolOutcome::Pending);
+    assert!(!tool.awaiting_value() && tool.pick_count() == 1);
+}
+
+#[test]
 fn degree_mode_visibility_and_locking_apply_in_space() {
     let mut c = Construction::new();
     for text in ["O = (0, 0, 0)", "g = Linje(O, (1, 0, 1))", "p = Plan(O, (1, 0, 0), (0, 1, 0))"] {

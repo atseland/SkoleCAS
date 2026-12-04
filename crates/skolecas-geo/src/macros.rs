@@ -17,7 +17,7 @@ use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
 use crate::command::{self, EXPRESSION};
 use crate::construction::{State, parse_context};
 use crate::expression::is_curve;
-use crate::picks::Picks;
+use crate::picks::{Clicks, Rules};
 use crate::tools::{Pick, Slot, resolve_click, resolve_world};
 use crate::{
     Click, Construction, Dash, Definition, GeoError, ObjectId, ObjectKind, Point2, PointStyle,
@@ -634,13 +634,34 @@ impl Construction {
 #[derive(Debug, Clone)]
 pub struct CustomToolSession {
     tool: CustomTool,
-    picks: Picks<Pick>,
+    clicks: Clicks<Pick>,
     view: (f64, f64),
+}
+
+impl Rules for CustomTool {
+    type Pick = Pick;
+    type At = ();
+
+    fn wants_more(&self, picks: &[Pick]) -> bool {
+        picks.len() < self.inputs.len()
+    }
+
+    fn build(
+        &self,
+        c: &mut Construction,
+        clicks: &Clicks<Pick>,
+        (): (),
+    ) -> Result<Vec<ObjectId>, GeoError> {
+        let mut created = Vec::new();
+        let args = clicks.picks.create(c, &mut created)?;
+        created.extend(c.apply_tool(self, &args, None)?);
+        Ok(created)
+    }
 }
 
 impl CustomToolSession {
     pub fn new(tool: CustomTool) -> Self {
-        CustomToolSession { tool, picks: Picks::default(), view: (-50.0, 50.0) }
+        CustomToolSession { tool, clicks: Clicks::default(), view: (-50.0, 50.0) }
     }
 
     pub fn tool(&self) -> &CustomTool {
@@ -648,7 +669,7 @@ impl CustomToolSession {
     }
 
     pub fn pick_count(&self) -> usize {
-        self.picks.len()
+        self.clicks.picks.len()
     }
 
     pub fn set_view(&mut self, from: f64, to: f64) {
@@ -659,12 +680,12 @@ impl CustomToolSession {
 
     /// Eksisterende objekter som er valgt så langt.
     pub fn selected(&self) -> Vec<ObjectId> {
-        self.picks.selected()
+        self.clicks.picks.selected()
     }
 
     fn slot(&mut self, c: &Construction) -> Option<Slot> {
-        self.picks.forget_deleted(c);
-        let input = self.tool.inputs.get(self.picks.len())?;
+        self.clicks.forget_deleted(c);
+        let input = self.tool.inputs.get(self.clicks.picks.len())?;
         Some(match input.kind {
             ObjectKind::Point => Slot::Point,
             kind => Slot::Object(acceptor(kind)),
@@ -675,7 +696,7 @@ impl CustomToolSession {
     pub fn click(&mut self, c: &mut Construction, click: Click) -> Result<ToolOutcome, GeoError> {
         let Some(slot) = self.slot(c) else { return Ok(ToolOutcome::Ignored) };
         match resolve_click(c, slot, click) {
-            Some(pick) => self.accept(c, pick, 1e-9),
+            Some(pick) => self.clicks.accept(c, &self.tool, pick, 1e-9, ()),
             None => Ok(ToolOutcome::Ignored),
         }
     }
@@ -689,32 +710,9 @@ impl CustomToolSession {
     ) -> Result<ToolOutcome, GeoError> {
         let Some(slot) = self.slot(c) else { return Ok(ToolOutcome::Ignored) };
         match resolve_world(c, slot, position, tolerance, self.view) {
-            Some(pick) => self.accept(c, pick, tolerance),
+            Some(pick) => self.clicks.accept(c, &self.tool, pick, tolerance, ()),
             None => Ok(ToolOutcome::Ignored),
         }
-    }
-
-    fn accept(
-        &mut self,
-        c: &mut Construction,
-        pick: Pick,
-        tolerance: f64,
-    ) -> Result<ToolOutcome, GeoError> {
-        if self.picks.repeats(&pick, tolerance) {
-            return Ok(ToolOutcome::Ignored);
-        }
-        self.picks.push(pick);
-        if self.picks.len() < self.tool.inputs.len() {
-            return Ok(ToolOutcome::Pending);
-        }
-        let result = c.transaction(|c| {
-            let mut created = Vec::new();
-            let args = self.picks.create(c, &mut created)?;
-            created.extend(c.apply_tool(&self.tool, &args, None)?);
-            Ok(created)
-        });
-        self.picks.clear();
-        result.map(ToolOutcome::Created)
     }
 }
 

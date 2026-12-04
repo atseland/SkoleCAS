@@ -206,7 +206,11 @@ Ny kommando: en rad i `COMMANDS` (og en variant i operasjonen), grenen i motoren
 med hjelpetekst i registeret.
 
 Andre ting geometrien har ett sted: polynomgrad og koeffisienter (`polynomial.rs`), gjennomgangene
-av avhengighetsgrafen (`dependencies.rs`) og valgene til klikkverktøyene (`picks.rs`).
+av avhengighetsgrafen (`dependencies.rs`) og tilstandsmaskinen klikkverktøyene deler (`picks.rs`:
+`Clicks` tar imot valgene, og hvert verktøy svarer gjennom `Rules`). Verktøylinja i planet ligger i
+`tools/` (hva hvert verktøy tar imot, hva et klikk traff, og hva valgene blir til). Typesjekk og
+utregning av definisjonene går gjennom to uttømmende `match`-er i `compute.rs`, med en modul per
+familie under `compute/`.
 
 ## Navngitte likninger og skrevne argumenter (inntastingsspråket i planet)
 
