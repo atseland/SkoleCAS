@@ -1,10 +1,11 @@
 //! Numerikk: funksjonssampling, implisitte kurver, rotsøk ([`search`]), integrasjon
-//! ([`quadrature`]), regresjon og sannsynlighet. Bygger bare på `skolecas-expr`; den symbolske
+//! ([`quadrature`]), grenseanslag ([`limit`]), regresjon og sannsynlighet. Bygger bare på `skolecas-expr`; den symbolske
 //! motoren bygger på denne craten.
 
 mod dist;
 mod func;
 mod implicit;
+pub mod limit;
 pub mod linear;
 mod ode;
 pub mod quadrature;
