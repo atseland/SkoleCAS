@@ -107,7 +107,11 @@ impl Evaluator<'_> {
             args.iter().map(|a| self.walk(a, bound, keep, depth)).collect::<Result<Vec<_>, _>>()?;
         // Vektorkommandoer på tallpar.
         if self.lookup.binding(name).is_none()
-            && let Some(out) = vectors::literal(name, &walked)
+            && let Some(out) = if vectors::is_literal_angle(name, args) {
+                vectors::literal_angle(&walked)
+            } else {
+                vectors::literal(name, &walked)
+            }
         {
             return simplified(&out);
         }

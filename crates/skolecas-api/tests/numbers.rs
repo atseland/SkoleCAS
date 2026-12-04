@@ -333,13 +333,14 @@ fn inverse_functions_leave_no_conversion_factors_in_degrees() {
     let mut h = host();
     degrees(&mut h, "degrees");
     for (row, (text, value)) in [
-        ("2*atan2(1, 1)", "90"),
-        ("atan2(1, 1)/2", "22.5"),
-        ("atan2(1, 1) + 1", "46"),
-        ("asin(0.3)*2", "34.91520625"),
-        ("acos(1/3) + 1", "71.52877937"),
-        ("{atan2(1, 2), 3}", "{26.56505118, 3}"),
-        ("asin(sin(40))", "40"),
+        // atan2 med kjent retning regnes eksakt.
+        ("2*atan2(1, 1)", "= 90"),
+        ("atan2(1, 1)/2", "= 45/2"),
+        ("atan2(1, 1) + 1", "= 46"),
+        ("asin(0.3)*2", "≈ 34.91520625"),
+        ("acos(1/3) + 1", "≈ 71.52877937"),
+        ("{atan2(1, 2), 3}", "≈ {26.56505118, 3}"),
+        ("asin(sin(40))", "≈ 40"),
     ]
     .into_iter()
     .enumerate()
@@ -347,7 +348,7 @@ fn inverse_functions_leave_no_conversion_factors_in_degrees() {
         for shown in [calculated(&mut h, text), lines(&cas(&mut h, row + 1, text)["row"]["result"])]
         {
             assert!(!shown[0].contains('π') && !shown[0].contains("180/"), "{text}: {shown:?}");
-            assert_eq!(shown.last().unwrap(), &format!("≈ {value}"), "{text}: {shown:?}");
+            assert_eq!(shown.last().unwrap(), value, "{text}: {shown:?}");
         }
     }
     // I den deriverte hører 180/π med: d/dx atan(x) i grader. Verdien viser at den står rett.

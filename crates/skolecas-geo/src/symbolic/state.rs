@@ -58,8 +58,9 @@ impl Lookup for StateLookup<'_> {
     }
 
     fn hook(&self, name: &str, args: &[Expr]) -> Option<Expr> {
-        // `|u|` regnes eksakt av motoren, ikke hentet som et flyttall.
-        if !expression::is_hook(name) {
+        // `|u|` og vinkelen mellom skrevne tallpar regnes eksakt av motoren, ikke hentet som
+        // flyttall.
+        if !expression::is_hook(name) || vectors::is_literal_angle(name, args) {
             return None;
         }
         let value = GeoEnv::new(self.0).call_expr(name, args)?;
