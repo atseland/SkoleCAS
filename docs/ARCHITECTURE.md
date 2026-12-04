@@ -225,6 +225,12 @@ expr fordi leksikalanalysen er den laveste som trenger den.
 Ny kommando: en rad i `COMMANDS` (og en variant i operasjonen), grenen i motoren, og en oppføring
 med hjelpetekst i registeret.
 
+Polynomer med flyttallskoeffisienter ganges ut ett sted, `skolecas_space::polynomial`: plan i 3D,
+linjer, kjeglesnitt og polynomsøk bruker den. Et 3D-uttrykk er et plan bare når det, med
+brukerfunksjonene satt inn, ganges ut til første grad i x, y, z; det prøves ikke i enkeltpunkter.
+Hvilke likninger som får *typen* plan eller linje, avgjøres av gradreglene i geometriens
+`polynomial.rs` (et plan skrives uten potenser og funksjonskall av koordinatene).
+
 Andre ting geometrien har ett sted: polynomgrad og koeffisienter (`polynomial.rs`), gjennomgangene
 av avhengighetsgrafen (`dependencies.rs`) og tilstandsmaskinen klikkverktøyene deler (`picks.rs`:
 `Clicks` tar imot valgene, og hvert verktøy svarer gjennom `Rules`). Verktøylinja i planet ligger i

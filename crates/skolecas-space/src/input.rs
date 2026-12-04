@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, Owner};
-use skolecas_expr::{BinaryOp, Env, EvalError, Expr, UnaryOp, eval_f64, is_builtin_function};
+use skolecas_expr::{BinaryOp, Env, EvalError, Expr, eval_f64};
 
-use crate::env::Bound;
+use crate::polynomial::{self, Expansion};
 use crate::{Plane, Point3, Vec3};
 
 const SPACE: [&str; 3] = ["x", "y", "z"];
@@ -41,7 +41,7 @@ pub fn classify(expr: &Expr, env: &dyn Env) -> Option<Input3> {
 }
 
 /// Som [`classify`], når `env` har brukerdefinerte funksjoner: `written_out` setter dem inn i et
-/// uttrykk, så en likning som ikke kan være et plan, avsløres av oppbygningen.
+/// uttrykk, så et plan skrevet med dem gjenkjennes av oppbygningen.
 pub fn classify_with(
     expr: &Expr,
     env: &dyn Env,
@@ -160,7 +160,7 @@ fn classify_equation(
     if !SPACE.iter().any(|s| used.contains(*s)) {
         return None;
     }
-    match affine(&difference, &written_out(&difference), env) {
+    match affine(&written_out(&difference), env) {
         Affine::Plane(plane) => return Some(Kind3::Plane(plane)),
         Affine::Constant => return None,
         Affine::No => {}
@@ -184,79 +184,28 @@ enum Affine {
     No,
 }
 
-/// `(nevner x, y eller z, har en byggestein som ikke kan være lineær i dem)`.
-///
-/// Stikkprøver alene går utenom knekker og smale utslag (`max(x, -5000)`,
-/// `exp(-100000(x - 0.5)^2)`), så uttrykket her bør ha brukerdefinerte funksjoner satt inn.
-/// Polynomledd (som kan oppheve hverandre) og kall som ikke lot seg sette inn (den deriverte `f'`,
-/// svært store eller dype definisjoner) avgjøres av prøvene alene; det kan de ta feil om.
-fn shape(e: &Expr, env: &dyn Env) -> (bool, bool) {
-    if let Expr::Symbol(s) = e {
-        return (SPACE.contains(&s.as_str()), false);
-    }
-    let parts: Vec<(bool, bool)> = e.children().into_iter().map(|c| shape(c, env)).collect();
-    let spatial = parts.iter().any(|p| p.0);
-    let bent = parts.iter().any(|p| p.1)
-        || spatial
-            && match e {
-                Expr::Call { name, .. } => is_builtin_function(name),
-                Expr::Unary { op: UnaryOp::Factorial, .. } => true,
-                Expr::Binary { op: BinaryOp::Div, .. } => parts[1].0,
-                Expr::Binary { op: BinaryOp::Pow, rhs, .. } => {
-                    parts[1].0 || !eval_f64(rhs, env).is_ok_and(|n| n >= 0.0 && n.fract() == 0.0)
-                }
-                _ => false,
-            };
-    (spatial, bent)
-}
+/// Høyeste grad som ganges ut når et plan gjenkjennes, så ledd av høyere grad kan oppheve
+/// hverandre.
+const PLANE_DEGREE: u32 = 12;
 
-/// Avgjør om `f` er `ax + by + cz − d`. Har `written_out` (samme uttrykk med funksjonene satt inn)
-/// [ikke-lineære byggesteiner](shape), er det ikke det; ellers leses koeffisientene av i origo og
-/// enhetspunktene, og kontrolleres i spredte punkter i flere størrelsesordener.
-fn affine(f: &Expr, written_out: &Expr, env: &dyn Env) -> Affine {
-    if shape(written_out, env).1 {
+/// Avgjør om `f` er `ax + by + cz − d`, ved å gange det ut som [polynom](crate::polynomial).
+/// Uttrykket bør ha brukerdefinerte funksjoner satt inn: et kall av noe annet enn et konstant
+/// argument sier ingenting om oppbygningen, og `f` regnes da ikke som et plan. Planet tegnes i så
+/// fall som den flaten det er.
+fn affine(f: &Expr, env: &dyn Env) -> Affine {
+    let constant = |e: &Expr| !polynomial::mentions(e, &SPACE);
+    let expansion =
+        Expansion { variables: &SPACE, env, max_degree: PLANE_DEGREE, constant: &constant };
+    let Some(p) = expansion.polynomial(f) else { return Affine::No };
+    if p.terms().any(|(powers, _)| powers.iter().sum::<u32>() > 1) {
         return Affine::No;
     }
-    let mut bound = Bound { names: SPACE, values: [0.0; 3], parent: env };
-    let mut at = |p: [f64; 3]| {
-        bound.values = p;
-        eval_f64(f, &bound).ok().filter(|v| v.is_finite())
-    };
-    let (Some(f0), Some(fx), Some(fy), Some(fz)) =
-        (at([0.0, 0.0, 0.0]), at([1.0, 0.0, 0.0]), at([0.0, 1.0, 0.0]), at([0.0, 0.0, 1.0]))
-    else {
-        return Affine::No;
-    };
-    let c = [fx - f0, fy - f0, fz - f0];
-    const PROBES: [[f64; 3]; 10] = [
-        [-1.0, -1.0, -1.0],
-        [0.3719, -0.8243, 0.5561],
-        [-2.7133, 1.9071, 3.1417],
-        [5.0829, 4.4417, -6.3301],
-        [-7.9013, -6.1229, -2.2307],
-        [37.113, -53.917, 41.771],
-        [-91.337, 77.713, -63.119],
-        [1013.7, 977.3, 1103.9],
-        [-1201.1, -887.9, -1009.7],
-        [0.0013, 0.0027, -0.0031],
-    ];
-    for p in PROBES {
-        let Some(value) = at(p) else {
-            return Affine::No;
-        };
-        let terms = [c[0] * p[0], c[1] * p[1], c[2] * p[2], f0];
-        let scale = 1.0 + terms.iter().map(|t| t.abs()).sum::<f64>();
-        if (value - terms.iter().sum::<f64>()).abs() > 1e-8 * scale {
-            return Affine::No;
-        }
-    }
-    let largest = c.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
-    if largest <= 1e-12 * (1.0 + f0.abs()) {
+    let [a, b, c] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(|powers| p.coefficient(powers));
+    if a == 0.0 && b == 0.0 && c == 0.0 {
         return Affine::Constant;
     }
-    let [a, b, c] = c.map(|v| if v.abs() <= 1e-12 * largest { 0.0 } else { v });
-    // `0.0 - f0` unngår −0.
-    Plane::from_coefficients(a, b, c, 0.0 - f0).map_or(Affine::No, Affine::Plane)
+    // `0.0 - …` unngår −0.
+    Plane::from_coefficients(a, b, c, 0.0 - p.sum([0, 0, 0])).map_or(Affine::No, Affine::Plane)
 }
 
 fn classify_tuple(items: &[Expr], env: &dyn Env) -> Option<Kind3> {

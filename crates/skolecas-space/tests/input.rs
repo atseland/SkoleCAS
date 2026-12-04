@@ -210,3 +210,51 @@ fn scene_from_input_round_trips_as_json() {
     let back: Scene3 = serde_json::from_str(&json).unwrap();
     assert_eq!(back, scene);
 }
+
+// Plan leses av oppbygningen, ledd for ledd, ikke av verdier i enkeltpunkter.
+#[test]
+fn plane_coefficients_are_read_from_the_terms() {
+    for (src, normal, d) in [
+        ("x + y + z = 10^20", v(1.0, 1.0, 1.0), 1e20),
+        ("x + y + z = 10^14", v(1.0, 1.0, 1.0), 1e14),
+        ("0.1 x + z = 1", v(0.1, 0.0, 1.0), 1.0),
+        ("x + z = 0.1", v(1.0, 0.0, 1.0), 0.1),
+        ("10^(-14) x + y = 1", v(1e-14, 1.0, 0.0), 1.0),
+        ("0.1 x + 0.2 x - 0.3 x + z = 1", v(0.0, 0.0, 1.0), 1.0),
+        ("(x + y)^2 - x^2 - 2 x y - y^2 + z = 2", v(0.0, 0.0, 1.0), 2.0),
+        ("(x - 1)/4 + 3 y = -z", v(0.25, 3.0, 1.0), 0.25),
+        ("(50%) x + z = 1", v(0.5, 0.0, 1.0), 1.0),
+    ] {
+        let p = plane_of(src, &EmptyEnv);
+        assert_eq!((p.normal, p.d), (normal, d), "{src}");
+    }
+}
+
+#[test]
+fn bends_too_small_for_samples_are_not_planes() {
+    for src in
+        ["z = x + 10^(-12) x^2", "z = x + y^3/10^20", "z = x + x y/10^15", "z = x + (y/10^4)^13"]
+    {
+        let got = kind(src);
+        assert!(!matches!(got, Kind3::Plane(_)), "{src}: {got:?}");
+    }
+}
+
+/// Et kall som ikke er skrevet ut, sier ingenting om oppbygningen, og er derfor ikke et plan.
+#[test]
+fn calls_that_are_not_written_out_are_not_planes() {
+    struct Opaque;
+    impl Env for Opaque {
+        fn var(&self, _: &str) -> Option<f64> {
+            None
+        }
+        fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
+            (name == "f").then(|| args[0].max(-5000.0))
+        }
+    }
+    let mut ctx = ParseContext::new();
+    ctx.define_function("f");
+    let e = parse_with("z = f(x)", &ctx).unwrap();
+    let got = classify(&e, &Opaque).map(|i| i.kind);
+    assert!(matches!(got, Some(Kind3::FunctionSurface { .. })), "{got:?}");
+}
