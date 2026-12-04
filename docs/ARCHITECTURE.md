@@ -243,6 +243,15 @@ expr fordi leksikalanalysen er den laveste som trenger den.
 Ny kommando: en rad i `COMMANDS` (og en variant i operasjonen), grenen i motoren, og en oppføring
 med hjelpetekst i registeret.
 
+De **innebygde funksjonene** (`sin`, `ln`, `nCr` …) er ikke kommandoer; de står i
+`skolecas-expr/src/builtins.rs`. Hvilke som tar eller gir en vinkel (`takes_angle`, `gives_angle`),
+leses derfra av evaluatoren og av `skolecas_geo::angles`.
+
+Parseren i expr er delt etter ansvar: `lexer/` (navnekontekst, ord, tall og tekst, tegn, og
+reglene for differensiallikninger) og `parser/` (presedenskjernen, operandene, funksjonskallene og
+`definition.rs`, der alt som avgjør om noe er en tilordning, står). Regnearket, som må dele
+formelteksten selv, bruker tegnklassene i `skolecas_expr::lexical`.
+
 Polynomer med flyttallskoeffisienter ganges ut ett sted, `skolecas_space::polynomial`: plan i 3D,
 linjer, kjeglesnitt og polynomsøk bruker den. Et 3D-uttrykk er et plan bare når det, med
 brukerfunksjonene satt inn, ganges ut til første grad i x, y, z; det prøves ikke i enkeltpunkter.

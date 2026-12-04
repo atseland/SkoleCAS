@@ -4,9 +4,9 @@
 //! en [`crate::ParseContext`], trengs den samme konteksten tilbake. Negative tall og brøker (som
 //! bare lages av programkode) skrives som `-3` og `1/2`, og leses tilbake som operasjoner.
 
-use crate::builtins::{self, COORDINATES};
+use crate::builtins;
 use crate::lexer::{self, NameKind, ParseContext, Tok};
-use crate::parser::{assigns_with_equals, distinct_params};
+use crate::parser::{assigns_with_equals, equals_defines};
 use crate::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
 
 pub(crate) const LEVEL_OR: u8 = 1;
@@ -52,11 +52,8 @@ pub fn to_text(e: &Expr) -> String {
             wrap(&mut out, rhs, LEVEL_ADD);
         }
         Expr::Assign { name, params, value } => {
-            let plain = !COORDINATES.contains(&name.as_str())
-                && match params {
-                    None => reads_as_symbol(name),
-                    Some(p) => distinct_params(name, p),
-                };
+            let plain = equals_defines(name, params.as_deref())
+                && (params.is_some() || reads_as_symbol(name));
             symbol(&mut out, name);
             if let Some(params) = params {
                 out.push('(');

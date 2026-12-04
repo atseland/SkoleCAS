@@ -71,9 +71,14 @@ impl Spec {
         }
     }
 
+    /// Et søk på en graf: registeret gir det et nummer på treffet og et intervall til slutt.
+    fn searches_graphs(&self) -> bool {
+        self.params.ends_with(&[P::Index, P::Number, P::Number])
+    }
+
     /// Et søk på en graf lagret uten intervall.
     fn without_range(&self, count: usize) -> bool {
-        is_graph_search(self.tag) && count + 2 == self.params.len()
+        self.searches_graphs() && count + 2 == self.params.len()
     }
 
     fn fits(&self, count: usize) -> bool {
@@ -91,12 +96,12 @@ impl Spec {
 
 /// Er varianten et søk på en graf, der de to siste argumentene er intervallet det søkes i?
 pub(crate) fn is_graph_search(tag: &str) -> bool {
-    matches!(tag, "Root" | "Extremum" | "GraphIntersection")
+    ranged_length(tag).is_some()
 }
 
 /// Antall argumenter et grafsøk har når intervallet er med. `None` for andre varianter.
 pub(crate) fn ranged_length(tag: &str) -> Option<usize> {
-    is_graph_search(tag).then(|| spec_tagged(tag).map(|s| s.params.len())).flatten()
+    spec_tagged(tag).filter(Spec::searches_graphs).map(|s| s.params.len())
 }
 
 /// Variantnavnene i [`crate::ShapeDef`].
@@ -864,4 +869,19 @@ pub(crate) enum Kind {
     Intersections,
     Roots,
     Extrema,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Søkene på grafer leses av parametrene i registeret.
+    #[test]
+    fn graph_searches_are_read_from_the_registry() {
+        let found: Vec<&str> = specs().map(|s| s.tag).filter(|t| is_graph_search(t)).collect();
+        assert_eq!(found, ["GraphIntersection", "Root", "Extremum"]);
+        assert_eq!(ranged_length("Root"), Some(4));
+        assert_eq!(ranged_length("GraphIntersection"), Some(5));
+        assert_eq!(ranged_length("Midpoint"), None);
+    }
 }

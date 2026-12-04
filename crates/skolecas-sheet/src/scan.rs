@@ -5,10 +5,12 @@
 
 use std::fmt::Write;
 
+use skolecas_expr::lexical::{is_greek, is_prime, is_word_letter};
 use skolecas_expr::{ParseContext, is_builtin_function};
 
 use crate::functions;
 use crate::refs::{CellRange, CellRef, RefSpec};
+use crate::sheet::parse_number;
 
 /// Navnet områder får i uttrykket: `A1:B5` blir `CellRange(A1, B5)`.
 pub(crate) const RANGE: &str = "CellRange";
@@ -29,18 +31,18 @@ pub(crate) enum Piece {
     Range(RefSpec, RefSpec),
     /// En referanse som ikke lenger finnes.
     BadRef,
+    /// Et tall med E, som `1E3`: en vanlig celle leser det som et tall, men i en formel er `E3`
+    /// en celle. Formelen er en feil til brukeren skriver hva som menes.
+    Exponent(String),
 }
 
-fn is_greek(c: char) -> bool {
-    ('\u{0370}'..='\u{03FF}').contains(&c) && c.is_alphabetic()
-}
-
+/// Ordene deles som i parseren; `$` hører med, fordi det står i referanser.
 fn is_word_start(c: char) -> bool {
-    c == '$' || (c.is_alphabetic() && c != 'π' && c != 'ⁿ' && !is_greek(c))
+    c == '$' || is_word_letter(c)
 }
 
 fn is_word_part(c: char) -> bool {
-    is_word_start(c) || c.is_ascii_digit() || matches!(c, '_' | '\'' | '’' | '′')
+    is_word_start(c) || c.is_ascii_digit() || c == '_' || is_prime(c)
 }
 
 fn span(s: &str, f: impl Fn(char) -> bool) -> usize {
@@ -51,6 +53,22 @@ fn span(s: &str, f: impl Fn(char) -> bool) -> usize {
 fn whole_ref(s: &str) -> Option<(RefSpec, usize)> {
     let len = span(s, is_word_part);
     RefSpec::prefix(&s[..len]).filter(|(_, n)| *n == len)
+}
+
+/// Lengden på et tall med E først i `s` (`1E3`, `2.5e-3`), der de `mantissa` første bytene er
+/// tallet foran. `None` når det som følger, hører til et annet ord eller et område.
+fn exponent(s: &str, mantissa: usize) -> Option<usize> {
+    let (number, rest) = s.split_at(mantissa);
+    if number.ends_with('.') || parse_number(number).is_none() {
+        return None;
+    }
+    let rest = rest.strip_prefix(['e', 'E'])?;
+    let digits = rest.strip_prefix(['+', '-', '−']).unwrap_or(rest);
+    let count = span(digits, |c| c.is_ascii_digit());
+    let after = &digits[count..];
+    let goes_on =
+        after.starts_with(|c| is_word_part(c) || c == '.') || after.trim_start().starts_with(':');
+    (count > 0 && !goes_on).then(|| s.len() - after.len())
 }
 
 /// `: B5` etter en referanse; gir andre enden og antall byte lest. `None` for `b` hvis
@@ -122,8 +140,18 @@ pub(crate) fn scan(src: &str, ctx: &ParseContext) -> Vec<Piece> {
             }
         } else if c.is_ascii_digit() || c == '.' {
             // Tall leses for seg, så `2A1` blir `2` ganger `A1`.
-            len = span(rest, |c| c.is_ascii_digit() || c == '.');
-            piece = None;
+            let number = span(rest, |c| c.is_ascii_digit() || c == '.');
+            // I `a_{2e3}` er tallet en del av indeksen i et navn.
+            match exponent(rest, number).filter(|_| !text.ends_with("_{")) {
+                Some(whole) => {
+                    len = whole;
+                    piece = Some(Piece::Exponent(rest[..whole].to_owned()));
+                }
+                None => {
+                    len = number;
+                    piece = None;
+                }
+            }
         } else if is_greek(c) {
             let first = c.len_utf8();
             len = first + span(&rest[first..], |c| c.is_ascii_digit());
@@ -171,7 +199,7 @@ pub(crate) fn source(pieces: &[Piece]) -> String {
     let mut s = String::new();
     for p in pieces {
         match p {
-            Piece::Text(t) | Piece::Quoted(t) => s.push_str(t),
+            Piece::Text(t) | Piece::Quoted(t) | Piece::Exponent(t) => s.push_str(t),
             Piece::Function { written, .. } => s.push_str(written),
             Piece::Ref(r) => _ = write!(s, "{r}"),
             Piece::Range(a, b) => _ = write!(s, "{a}:{b}"),
@@ -190,7 +218,7 @@ pub(crate) fn parse_text(pieces: &[Piece]) -> String {
             Piece::Text(t) => {
                 s.push_str(&t.replace(';', ",").replace("<>", "!=").replace("!=", " !="));
             }
-            Piece::Quoted(t) => s.push_str(t),
+            Piece::Quoted(t) | Piece::Exponent(t) => s.push_str(t),
             Piece::Function { canonical, .. } => _ = write!(s, " {canonical}"),
             Piece::Ref(r) => _ = write!(s, " {}", r.cell),
             Piece::Range(a, b) => _ = write!(s, " {RANGE}({},{})", a.cell, b.cell),
@@ -216,7 +244,7 @@ pub(crate) fn offset(pieces: &[Piece], dc: i32, dr: i32) -> Vec<Piece> {
         let dr = if r.abs_row { 0 } else { dr };
         r.cell.offset(dc, dr).map(|cell| RefSpec { cell, ..*r })
     };
-    pieces
+    let moved = pieces
         .iter()
         .map(|p| match p {
             Piece::Ref(r) => moved(r).map_or(Piece::BadRef, Piece::Ref),
@@ -226,7 +254,29 @@ pub(crate) fn offset(pieces: &[Piece], dc: i32, dr: i32) -> Vec<Piece> {
             },
             other => other.clone(),
         })
-        .collect()
+        .collect();
+    separated(pieces, moved)
+}
+
+/// Står de to bitene slik at skanneren ville lest et tall med E?
+fn reads_as_exponent(pair: &[Piece]) -> bool {
+    let [Piece::Text(text), Piece::Ref(r)] = pair else { return false };
+    let joined = scan(&format!("{text}{r}"), &ParseContext::default());
+    joined.iter().any(|p| matches!(p, Piece::Exponent(_)))
+}
+
+/// En referanse som flyttes til kolonne E rett etter et tall (`2D3` → `2E3`), ville blitt lest
+/// som et tall med E; da skrives gangetegnet ut. `before` og `after` er de samme bitene.
+fn separated(before: &[Piece], mut after: Vec<Piece>) -> Vec<Piece> {
+    for i in 1..after.len() {
+        if reads_as_exponent(&after[i - 1..=i])
+            && !reads_as_exponent(&before[i - 1..=i])
+            && let Piece::Text(text) = &mut after[i - 1]
+        {
+            text.push('*');
+        }
+    }
+    after
 }
 
 /// Innsetting eller sletting av rader eller kolonner.
@@ -304,7 +354,7 @@ impl Shift {
     }
 
     pub fn pieces(self, pieces: &[Piece]) -> Vec<Piece> {
-        pieces
+        let moved = pieces
             .iter()
             .map(|p| match p {
                 Piece::Ref(r) => self.spec(*r).map_or(Piece::BadRef, Piece::Ref),
@@ -313,7 +363,8 @@ impl Shift {
                 }
                 other => other.clone(),
             })
-            .collect()
+            .collect();
+        separated(pieces, moved)
     }
 }
 
@@ -333,6 +384,13 @@ mod tests {
         assert_eq!(parsed("2AB12"), "2 AB12");
         assert_eq!(parsed("\"A1;B2\""), "\"A1;B2\"");
         assert_eq!(parsed("SQRT(a1)"), " sqrt(a1)");
+    }
+
+    /// Skanneren og parseren er enige om hvor ordene begynner og slutter.
+    #[test]
+    fn words_end_where_the_parser_ends_them() {
+        assert_eq!(parsed("πA1+α2A1+A1ⁿ"), "π A1+α2 A1+ A1ⁿ");
+        assert_eq!(parsed("f’(A1)+B2′"), "f’( A1)+B2′");
     }
 
     #[test]

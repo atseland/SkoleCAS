@@ -306,6 +306,8 @@
   "error.cell.cycle": "Formelen viser til seg sjølv (sirkelreferanse).",
   "error.cell.num": "Resultatet er ikkje definert som eit reelt tal.",
   "error.cell.multiply": "Skriv «*» framfor cellereferansen {cell}.",
+  "error.cell.exponent": "«{written}» er tvetydig i ein formel. Skriv {product} eller {number}.",
+  "error.cell.exponentNumber": "«{written}» er ikkje eit tal i ein formel. Skriv {number}.",
   "error.cell.walrus": "«:=» kan ikkje brukast i ein formel.",
   "error.cell.containsText": "{cell} inneheld tekst.",
   "error.cell.noNumbers": "Det er ingen tal i området.",
