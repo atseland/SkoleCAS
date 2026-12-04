@@ -133,6 +133,28 @@ fn the_chosen_language_survives_new_open_and_exam() {
 }
 
 #[test]
+fn a_document_written_in_english_is_saved_and_opened_again() {
+    let dir = std::env::temp_dir().join(format!("skolecas-language-save-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("answers.skcas");
+    let mut host = host(Language::En);
+    solved(&mut host);
+    for line in ["g: y = 1", "h: y = 2", "p = ErParallell(g, h)", "f(x) = Hvis(x < 0, -x, x)"] {
+        let InputResult::Ok { .. } = host.session.eval_input(line) else { panic!("{line}") };
+    }
+    host.save_to(path.clone()).unwrap();
+    host.new_document().unwrap();
+    host.open(path).unwrap();
+    let output = host.session.cas_rows().swap_remove(0).output.unwrap();
+    assert!(output.text.contains(" when "), "{}", output.text);
+    let objects = host.session.objects();
+    let value = |name: &str| objects.iter().find(|o| o.name.as_deref() == Some(name)).unwrap();
+    assert_eq!(value("p").decimal_value.as_ref().unwrap().text, "true");
+    assert!(value("f").latex.contains(r"\text{otherwise}"), "{}", value("f").latex);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn the_calculator_history_has_the_other_wordings() {
     let host = host(Language::Nn);
     let CalcResult::Ok { answer } = host.session.calculate("Løs(a x^2 = 1, x)", &[]) else {
