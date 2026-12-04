@@ -464,5 +464,9 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   Verdiene regnes i motoren: knotten dras med pekerens plass på sporet (`drag_slider`), og en
   animert glider får tiden bildene har tatt (`sweep_slider`; farten og vendingen står i
   `session/slider.rs`). Grensesnittet eier bare bildetakten, også de rolige hoppene.
+- **Grafikkvisningene.** `GraphicsView.tsx` og `SpaceView.tsx` setter sammen hver sine moduler i
+  `ui/src/graphics/` og `ui/src/space/` (pekere, taster, innhold). Det 2D og 3D gjør likt, står
+  ett sted: hjul, klyp og klikkterskel i `canvasGestures.ts`, de felles tastene og hakket et punkt
+  flyttes med i `canvasKeys.ts`, hjørneknappene i `ViewCorner.tsx` og `HistoryCorner.tsx`.
 - **Rekkefølge mot motoren:** bruk `serial`, `coalescing` eller `newest` fra `ui/src/queue.ts`.
 - **Valg som huskes i nettleseren** står i `ui/src/choices.ts`.
