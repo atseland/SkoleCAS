@@ -13,17 +13,19 @@ use crate::numeric::{self, Fun};
 use crate::simplify::{self, simplify};
 use crate::solve::{self, Domain, Root};
 
-/// Nullpunktene til `f` som løsninger, i stigende rekkefølge.
-fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Root>> {
+/// Nullpunktene til `f` som løsninger, i stigende rekkefølge. Et numerisk søk i et intervall ser
+/// bort fra omegnen til punktene i `kinks`.
+fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>, kinks: &[f64]) -> Result<Vec<Root>> {
     let list = match range {
         Some((a, b)) => {
             let fun = Fun::new(f, var)?;
             let mut conditions = Vec::new();
             constraint::as_written(&convert::to_expr(f)?, var, &mut conditions);
-            let mut found = numeric::all_roots_in(&|x| fun.at(x), a, b)?;
-            let at = |x| fun.at(x);
+            let at = |x| if beside(kinks, x) { f64::NAN } else { fun.at(x) };
+            let mut found = numeric::all_roots_in(&at, a, b)?;
             solve::add_factor_roots(&mut found, f, &at, &conditions, var, (a, b))?;
-            solve::add_edge_roots(&mut found, &|x| fun.at(x), &conditions, var, (a, b));
+            solve::add_edge_roots(&mut found, &at, &conditions, var, (a, b));
+            found.retain(|x| !beside(kinks, *x));
             found.into_iter().filter_map(Root::approximate).collect()
         }
         None => {
@@ -95,10 +97,10 @@ fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec
     for g in suspects.into_iter().filter(|g| g.depends_on(var)) {
         let g = vanishing_argument(g);
         // Eksakte nullpunkter hvis de finnes; ellers numerisk i intervallet.
-        let zeros = match zeros_of(&g, var, None) {
+        let zeros = match zeros_of(&g, var, None, &[]) {
             Ok(list) => list,
             Err(e) => match range {
-                Some(_) => zeros_of(&g, var, range)?,
+                Some(_) => zeros_of(&g, var, range, &[])?,
                 None => return Err(e),
             },
         };
@@ -158,35 +160,9 @@ fn continuous(f: &Fun, at: f64, y: f64) -> bool {
 /// Så tett ved et knekkpunkt (relativt) er den deriverte avrundingsstøy.
 const KINK_MARGIN: f64 = 1e-6;
 
-/// Nullpunktene til den deriverte `d`. I et intervall søkes det mellom knekkpunktene: tett ved
-/// dem er `d` skrevet ut ren støy (`e^(2x) − 2e^x` ved `ln 2`), og der er det uansett ingen
-/// andre punkter å finne.
-fn stationary(
-    d: &Node,
-    var: &str,
-    range: Option<(f64, f64)>,
-    corners: &[Kink],
-) -> Result<Vec<Root>> {
-    let Some((low, high)) = range else { return zeros_of(d, var, range) };
-    let mut at: Vec<f64> = corners.iter().filter_map(|k| numeric::value(&k.root.value)).collect();
-    at.sort_by(f64::total_cmp);
-    let mut pieces = Vec::new();
-    let mut start = low;
-    for x in at {
-        let margin = KINK_MARGIN * x.abs().max(1.0);
-        if x - margin > start {
-            pieces.push((start, x - margin));
-        }
-        start = start.max(x + margin);
-    }
-    if high > start {
-        pieces.push((start, high));
-    }
-    let mut out = Vec::new();
-    for piece in pieces {
-        out.extend(zeros_of(d, var, Some(piece))?);
-    }
-    Ok(out)
+/// Ligger `x` så tett ved et av punktene i `kinks`?
+fn beside(kinks: &[f64], x: f64) -> bool {
+    kinks.iter().any(|k| (x - k).abs() <= KINK_MARGIN * k.abs().max(1.0))
 }
 
 fn absolute_arguments(f: &Node, out: &mut Vec<Node>) {
@@ -216,7 +192,10 @@ fn turning(
         return Ok(Vec::new());
     }
     let corners = kinks(&f, &d, var, range)?;
-    let mut roots = stationary(&d, var, range, &corners)?;
+    // Tett ved et knekkpunkt er `d` skrevet ut ren støy (`e^(2x) − 2e^x` ved `ln 2`), og der er
+    // det uansett ingen andre punkter å finne.
+    let sharp: Vec<f64> = corners.iter().filter_map(|k| numeric::value(&k.root.value)).collect();
+    let mut roots = zeros_of(&d, var, range, &sharp)?;
     // Avrunding gir en sverm av falske nullpunkter rundt en knekk; det eksakte punktet gjelder.
     roots.retain(|r| {
         r.exact
@@ -270,7 +249,7 @@ pub(crate) fn roots(
     range: Option<(f64, f64)>,
     domain: &[Constraint],
 ) -> Result<Vec<Root>> {
-    let mut list = zeros_of(f, var, range)?;
+    let mut list = zeros_of(f, var, range, &[])?;
     // Forenklingen kan ha fjernet betingelser (`0·ln x`), så de hentes fra inndata.
     list.retain(|r| domain.iter().all(|c| c.holds(var, r)));
     Ok(list)
