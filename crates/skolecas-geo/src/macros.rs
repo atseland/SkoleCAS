@@ -20,8 +20,8 @@ use crate::expression::is_curve;
 use crate::picks::{Clicks, Rules};
 use crate::tools::{Pick, Slot, resolve_click, resolve_world};
 use crate::{
-    Click, Construction, Dash, Definition, GeoError, ObjectId, ObjectKind, Point2, PointStyle,
-    Style, ToolOutcome,
+    Click, Construction, Dash, Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2,
+    PointStyle, Style, TextPiece, ToolOutcome,
 };
 
 /// Flest inndata, utdata og ledd i et verktøy.
@@ -216,6 +216,30 @@ fn acceptor(kind: ObjectKind) -> fn(ObjectKind) -> bool {
         // 3D-objekter kan ikke være inndata, se `validate`.
         _ => |_| false,
     }
+}
+
+/// Dypeste kjede av tekster som viser til tekster ved sammenligningen.
+const TEXT_DEPTH: u32 = 8;
+
+/// Viser objektet `x` i `a` det samme som `y` i `b`? Tekster sammenlignes slik de leses, siden
+/// henvisningene kan stå med navnet på et hjelpeobjekt.
+fn gives_the_same(a: &Construction, x: ObjectId, b: &Construction, y: ObjectId) -> bool {
+    fn same(a: &Construction, x: ObjectId, b: &Construction, y: ObjectId, depth: u32) -> bool {
+        match (a.value(x), b.value(y)) {
+            (Some(GeoValue::Text(first)), Some(GeoValue::Text(second))) => {
+                let (first, second) = (a.text_pieces(first), b.text_pieces(second));
+                first.len() == second.len()
+                    && first.iter().zip(&second).all(|pieces| match pieces {
+                        (TextPiece::Object(x), TextPiece::Object(y)) => {
+                            depth < TEXT_DEPTH && same(a, *x, b, *y, depth + 1)
+                        }
+                        (first, second) => format!("{first:?}") == format!("{second:?}"),
+                    })
+            }
+            (first, second) => format!("{first:?}") == format!("{second:?}"),
+        }
+    }
+    same(a, x, b, y, 0)
 }
 
 // Innsetting.
@@ -475,12 +499,7 @@ impl Construction {
         let mut scratch = self.scratch();
         let made = scratch.apply_tool(&tool, inputs, None)?;
         let originals = tool.outputs().filter_map(|s| self.find(&s.name));
-        let same = originals.zip(&made).all(|(old, new)| {
-            // Punktene i et geometrisk sted avhenger av hvor lang tid samplingen får, og en tekst
-            // viser til hjelpeobjektene med de nye navnene.
-            self.get(old).is_some_and(|o| matches!(o.kind, ObjectKind::Locus | ObjectKind::Text))
-                || format!("{:?}", self.value(old)) == format!("{:?}", scratch.value(*new))
-        });
+        let same = originals.zip(&made).all(|(old, new)| gives_the_same(self, old, &scratch, *new));
         if !same {
             return fail(msg!("tool.different"));
         }
@@ -914,6 +933,36 @@ mod tests {
         assert_eq!(kinds, [ObjectKind::Locus, ObjectKind::Polygon, ObjectKind::Text]);
         let again = reload(&other);
         assert_eq!(again.len(), other.len());
+    }
+
+    /// Steder og tekster sjekkes som alt annet når en mal lages: de er like bare når de viser det
+    /// samme, uansett hva hjelpeobjektene heter.
+    #[test]
+    fn loci_and_texts_are_compared_by_what_they_show() {
+        let lines = |radius: &str, name: &str, value: &str| {
+            let mut c = construction(&["O = (0, 0)", &format!("A = ({radius}, 0)")]);
+            for line in [
+                "k = Sirkel(O, A)",
+                "P = PunktPå(k, 1)",
+                "M = Midtpunkt(P, A)",
+                "s = GeometriskSted(M, P)",
+                &format!("{name} = {value}"),
+                &format!("t = \"Verdi: %{name}\""),
+            ] {
+                let expr = c.parse(line).unwrap_or_else(|e| panic!("{line}: {e:?}"));
+                c.input(expr).unwrap_or_else(|e| panic!("{line}: {e}"));
+            }
+            c
+        };
+        let first = lines("2", "n", "7");
+        let compare = |other: &Construction, name: &str| {
+            gives_the_same(&first, id(&first, name), other, id(other, name))
+        };
+        let same = lines("2", "m", "7");
+        assert!(compare(&same, "s") && compare(&same, "t"));
+        let other = lines("3", "n", "8");
+        assert!(!compare(&other, "s"), "to ulike steder");
+        assert!(!compare(&other, "t"), "tekstene viser ulike tall");
     }
 
     #[test]
