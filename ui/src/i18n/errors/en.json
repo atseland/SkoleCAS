@@ -66,6 +66,7 @@
   "error.cas.notList": "Expected an expression, not a list.",
   "error.cas.notPoint": "Expected an expression, not a point.",
   "error.cas.notRelation": "Expected an expression, not an equation or inequality.",
+  "error.cas.ifUndecided": "“If” is only evaluated when its condition can be decided. Give the unknowns a value, or type the function in the algebra field to draw it.",
   "error.cas.noMatrices": "Matrices are not supported yet.",
   "error.cas.notInterval": "Expected an expression, not an interval.",
   "error.cas.notText": "Expected an expression, not a text.",

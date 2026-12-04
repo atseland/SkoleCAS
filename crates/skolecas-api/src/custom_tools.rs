@@ -21,6 +21,7 @@ use skolecas_geo::{CustomTool, ObjectId};
 
 use crate::appdata::AppData;
 use crate::errors::geo_error;
+use crate::object::type_of;
 use crate::rpc::{FileChooser, lock};
 use crate::{Host, InputResult, ObjectKind, Session};
 
@@ -143,43 +144,6 @@ pub struct ToolShelves {
     pub library_hidden: bool,
 }
 
-pub(crate) fn kind_dto(kind: skolecas_geo::ObjectKind) -> ObjectKind {
-    use skolecas_geo::ObjectKind as K;
-    match kind {
-        K::Point => ObjectKind::Point,
-        K::Line => ObjectKind::Line,
-        K::Segment => ObjectKind::Segment,
-        K::Ray => ObjectKind::Ray,
-        K::Circle => ObjectKind::Circle,
-        K::Polygon => ObjectKind::Polygon,
-        K::Vector => ObjectKind::Vector,
-        K::Number => ObjectKind::Number,
-        K::Angle => ObjectKind::Angle,
-        K::Function => ObjectKind::Function,
-        K::Equation => ObjectKind::Equation,
-        K::Inequality => ObjectKind::Inequality,
-        K::Curve => ObjectKind::Curve,
-        K::List => ObjectKind::List,
-        K::Text => ObjectKind::Text,
-        K::Point3 => ObjectKind::Point3,
-        K::Vector3 => ObjectKind::Vector3,
-        K::Line3 => ObjectKind::Line3,
-        K::Segment3 => ObjectKind::Segment3,
-        K::Plane => ObjectKind::Plane,
-        K::Sphere => ObjectKind::Sphere,
-        K::Circle3 => ObjectKind::Circle3,
-        K::Polygon3 => ObjectKind::Polygon3,
-        K::Solid => ObjectKind::Solid,
-        K::Surface => ObjectKind::Surface,
-        K::Curve3 => ObjectKind::Curve3,
-        K::Conic => ObjectKind::Conic,
-        K::Locus => ObjectKind::Locus,
-        K::Arc => ObjectKind::Arc,
-        K::Sector => ObjectKind::Sector,
-        K::Matrix => ObjectKind::Matrix,
-    }
-}
-
 fn info(tool: &CustomTool) -> ToolInfo {
     let names: Vec<&str> = tool.inputs.iter().map(|i| i.name.as_str()).collect();
     ToolInfo {
@@ -189,11 +153,11 @@ fn info(tool: &CustomTool) -> ToolInfo {
         inputs: tool
             .inputs
             .iter()
-            .map(|i| InputInfo { name: i.name.clone(), kind: kind_dto(i.kind) })
+            .map(|i| InputInfo { name: i.name.clone(), kind: type_of(i.kind) })
             .collect(),
         outputs: tool
             .outputs()
-            .map(|o| InputInfo { name: o.name.clone(), kind: kind_dto(o.kind) })
+            .map(|o| InputInfo { name: o.name.clone(), kind: type_of(o.kind) })
             .collect(),
         signature: format!("{}({})", tool.name, names.join(", ")),
     }
@@ -387,13 +351,14 @@ pub(crate) fn load_library(dir: &Path, files: &mut AppData) -> Shelf {
 impl Host {
     /// Gi økten bibliotekets verktøy; under eksamen får den ingen.
     pub(crate) fn sync_library(&mut self) {
-        let tools = if self.exam_active() { Vec::new() } else { self.library.tools.clone() };
+        let tools =
+            if self.exam_hides_stored_text() { Vec::new() } else { self.library.tools.clone() };
         self.session.tools.library = Arc::new(tools);
         self.session.active.drop_custom();
     }
 
     pub fn custom_tools(&self) -> ToolShelves {
-        let hidden = self.exam_active();
+        let hidden = self.exam_hides_stored_text();
         ToolShelves {
             document: self.session.tools.document.tools.iter().map(info).collect(),
             library: self.session.tools.library.iter().map(info).collect(),
@@ -404,7 +369,7 @@ impl Host {
     fn shelf(&self, scope: Scope) -> Result<&Shelf, Message> {
         match scope {
             Scope::Document => Ok(&self.session.tools.document),
-            Scope::Library if self.exam_active() => Err(HIDDEN),
+            Scope::Library if self.exam_hides_stored_text() => Err(HIDDEN),
             Scope::Library => Ok(&self.library),
         }
     }
@@ -417,7 +382,7 @@ impl Host {
         match scope {
             Scope::Document => self.session.change_document_tools(f),
             Scope::Library => {
-                if self.exam_active() {
+                if self.exam_hides_stored_text() {
                     return Err(HIDDEN);
                 }
                 let mut next = self.library.clone();
@@ -530,9 +495,7 @@ impl Host {
 
     /// Legg inn verktøyene i en fil. Navn som er opptatt, får et nummer.
     fn import_tools(&mut self, scope: Scope, bytes: &[u8]) -> Result<Imported, Message> {
-        if self.exam_active() {
-            return Err(crate::exam_policy::NO_OPENING);
-        }
+        self.require_reading()?;
         let found = skolecas_doc::tools_from_bytes(bytes).map_err(Reason::reason)?;
         let mut next = self.shelf(scope)?.clone();
         let mut out = Imported::default();
@@ -649,7 +612,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 .map(|o| Candidate {
                     id: o.id.0,
                     name: o.name.clone(),
-                    kind: crate::object::kind(o),
+                    kind: type_of(o.kind),
                     free: o.parents().is_empty(),
                     proposed: proposed.contains(&o.id),
                 })

@@ -39,7 +39,7 @@ mod draw;
 mod dto;
 mod errors;
 mod exam;
-mod exam_policy;
+pub mod exam_policy;
 mod export;
 mod files;
 mod format;
@@ -62,6 +62,7 @@ mod preserved;
 pub mod probability;
 pub mod rpc;
 mod session;
+mod shapes;
 mod sheet;
 mod snapshot;
 mod solve_note;
@@ -77,14 +78,15 @@ pub use conic::ConicDto;
 pub use dto::{CalcDto, CalcResult, CalcTranslation};
 pub use dto::{
     CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
-    Extremum, InputResult, ObjectDto, ObjectKind, ObjectPatch, PickDto, RecentDto, ResultLine,
-    ResultSign, SliderDto, Style, SuggestionDto, SuggestionResult, ToolClick, ToolResult,
-    ToolStatus, ValueDto, Viewport,
+    Extremum, InputResult, ObjectDto, ObjectKind, PickDto, RecentDto, ResultLine, ResultSign,
+    SliderDto, Style, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, ValueDto,
+    Viewport,
 };
 pub use exam::{ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary, exam_clock};
+pub use exam_policy::ExamRules;
 pub use export::ImageRequest;
 pub use host::Host;
-pub use props::{PropsDto, PropsPatch, PropsResult};
+pub use props::{ObjectPatch, PropsDto};
 pub use session::Session;
 pub use settings::{AppSettings, DocSettings, LayoutState, PanelSize, ViewState, ViewUpdate};
 pub use sheet::{CellDto, SheetReply, SheetView};

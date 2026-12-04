@@ -7,16 +7,15 @@ use skolecas_expr::Message;
 use skolecas_expr::msg;
 
 use crate::export::ImageRequest;
-use crate::{AppSettings, DocSettings, ExamEventKind, Host, PropsPatch, ViewUpdate};
+use crate::{AppSettings, DocSettings, ExamEventKind, Host, ViewUpdate};
 
-const COMMANDS: [&str; 15] = [
+const COMMANDS: [&str; 14] = [
     "app_settings",
     "set_app_settings",
     "set_settings",
     "view_state",
     "set_view_state",
     "object_props",
-    "set_props",
     "move_slider",
     "render_svg",
     "exam_start",
@@ -49,12 +48,6 @@ struct Update {
 #[derive(Deserialize)]
 struct Ids {
     ids: Vec<u64>,
-}
-
-#[derive(Deserialize)]
-struct SetProps {
-    ids: Vec<u64>,
-    patch: PropsPatch,
 }
 
 #[derive(Deserialize)]
@@ -91,10 +84,6 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         "view_state" => reply(host.session.view_state()),
         "set_view_state" => reply(host.session.set_view_state(arguments::<Update>(args)?.update)),
         "object_props" => reply(host.session.object_props(&arguments::<Ids>(args)?.ids)),
-        "set_props" => {
-            let a: SetProps = arguments(args)?;
-            reply(host.session.set_props(&a.ids, &a.patch))
-        }
         "move_slider" => {
             let a: MoveSlider = arguments(args)?;
             reply(host.session.move_slider(a.id, a.x, a.y, a.gesture))

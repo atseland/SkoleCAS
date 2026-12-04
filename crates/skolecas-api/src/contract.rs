@@ -92,7 +92,6 @@ pub const WRITE_COMMANDS: &[&str] = &[
     "redo",
     "refresh_pending",
     "set_app_settings",
-    "set_props",
     "set_settings",
     "set_slider",
     "set_view_state",

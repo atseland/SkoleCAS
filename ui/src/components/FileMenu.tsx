@@ -1,7 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import type { RecentFile } from "../api";
 import { fileCommand, openDocument, recentFiles } from "../files";
-import { exam, examActive, showLastLog } from "../exam";
+import { exam, examActive, examRules, showLastLog } from "../exam";
 import { t, type Key } from "../i18n";
 import ContextMenu, { type MenuItem, type MenuSection } from "./ContextMenu";
 
@@ -33,7 +33,7 @@ export default function FileMenu() {
     {
       items: [
         command("new", "file.new", shortcut("N")),
-        ...(examActive() ? [] : [command("open", "file.open", shortcut("O"))]),
+        ...(examRules().readFiles ? [command("open", "file.open", shortcut("O"))] : []),
         command("save", "file.save", shortcut("S")),
         command("saveAs", "file.saveAs", shortcut("S", true)),
       ],
@@ -67,7 +67,7 @@ export default function FileMenu() {
         examActive()
           ? command("examEnd", "prefs.menu.examEnd")
           : command("examStart", "prefs.menu.examStart"),
-        ...(exam().log && !examActive()
+        ...(exam().log
           ? [{ label: t("exam.lastLog"), run: () => void showLastLog() }]
           : []),
       ],

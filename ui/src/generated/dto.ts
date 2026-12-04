@@ -150,18 +150,6 @@ export interface ObjectDto {
   note?: EngineError;
 }
 
-/** Endringer av et objekt. Felter som mangler, beholdes. */
-export interface ObjectPatch {
-  text?: string;
-  visible?: boolean;
-  exact?: boolean;
-  color?: string;
-  lineWidth?: number;
-  sliderMin?: number;
-  sliderMax?: number;
-  sliderStep?: number;
-}
-
 /** Svaret på en inntasting eller redigering. */
 export type InputResult =
   | { status: "ok"; object: ObjectDto }
@@ -533,12 +521,14 @@ export interface ObjectProps {
   colorRule: string[];
 }
 
-/** Endringer. Felter som mangler, beholdes. Navn og definisjon gjelder bare ett objekt. */
-export interface PropsPatch {
+/** Endringer av objekter. Felter som mangler, beholdes. Navn og definisjon gjelder bare ett objekt. */
+export interface ObjectPatch {
   name?: string;
   definition?: string;
   caption?: string;
   visible?: boolean;
+  /** Vis verdien eksakt. */
+  exact?: boolean;
   labelVisible?: boolean;
   labelContent?: LabelContent;
   color?: string;
@@ -552,6 +542,9 @@ export interface PropsPatch {
   layer?: number;
   fixed?: boolean;
   selectable?: boolean;
+  sliderMin?: number;
+  sliderMax?: number;
+  sliderStep?: number;
   sliderShown?: boolean;
   /** Hvor en glider som slås på, legges. */
   sliderAt?: [number, number];
@@ -560,10 +553,6 @@ export interface PropsPatch {
   /** Tom liste fjerner den dynamiske fargen. */
   colorRule?: string[];
 }
-
-export type PropsResult =
-  | { status: "ok" }
-  | { status: "error"; field: string; error: EngineError };
 
 export type ExamEventKind = "started" | "focusLost" | "focusGained" | "closeAttempt" | "minimizeAttempt" | "pasteBlocked" | "restarted" | "ended" | "fileDialogOpened" | "fileDialogClosed" | "focusLostInDialog";
 
@@ -586,12 +575,29 @@ export interface ExamCounts {
   dialogFocusLosses: number;
 }
 
+/** Hva som er tillatt akkurat nå. Grensesnittet får reglene med statusen og viser det de sier. */
+export interface ExamRules {
+  /** Filer kan åpnes og leses inn, og listen over nylig brukte vises. */
+  readFiles: boolean;
+  /**
+   * Tekst lagret utenfor dokumentet er framme: appens perspektiver, aksetitlene i
+   * standardvalgene og verktøybiblioteket.
+   */
+  storedText: boolean;
+  /** Dokumentet og vinduet kan lukkes. */
+  close: boolean;
+  /** Bare tekst kopiert inne i appen kan limes inn. */
+  guardPaste: boolean;
+}
+
 export interface ExamStatus extends ExamCounts {
   active: boolean;
   started: number;
   now: number;
   blockPaste: boolean;
-  /** Det finnes en logg fra en avsluttet eksamen. */
+  /** Hva som er tillatt nå. */
+  rules: ExamRules;
+  /** Loggen fra en avsluttet eksamen kan hentes fram. Aldri mens en ny pågår. */
   log: boolean;
   /** Den loggen er verken lagret eller lukket. */
   logPending: boolean;

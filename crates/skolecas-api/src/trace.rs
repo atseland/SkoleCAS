@@ -294,7 +294,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{InputResult, PropsPatch};
+    use crate::{InputResult, ObjectPatch};
 
     const VIEW: Viewport = Viewport {
         xmin: -6.0,
@@ -313,8 +313,8 @@ mod tests {
     }
 
     fn trace(s: &mut Session, id: u64, on: bool) {
-        let patch = PropsPatch { trace: Some(on), ..PropsPatch::default() };
-        assert_eq!(s.set_props(&[id], &patch), crate::PropsResult::Ok);
+        let patch = ObjectPatch { trace: Some(on), ..ObjectPatch::default() };
+        assert!(matches!(s.update_objects(&[id], &patch), InputResult::Ok { .. }));
     }
 
     fn dots(s: &Session) -> usize {

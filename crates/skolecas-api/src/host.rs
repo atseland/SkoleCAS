@@ -9,7 +9,6 @@ use skolecas_doc::{Document, FILE_EXTENSION, Language, RecentFiles};
 use crate::appdata::AppData;
 use crate::backup::Backup;
 use crate::exam::Exam;
-use crate::exam_policy::NO_OPENING;
 use crate::{AppSettings, ErrorDto, RecentDto, Session, deep};
 
 const RECENT_FILE: &str = "recent.json";
@@ -175,9 +174,7 @@ impl Host {
         text: &str,
         document: u64,
     ) -> Result<Option<ErrorDto>, Message> {
-        if self.exam_active() {
-            return Err(NO_OPENING);
-        }
+        self.require_reading()?;
         self.same_document(document)?;
         deep::run(&mut self.session, |session| match session.sheet_import_csv(at, text) {
             Ok(()) => Ok(None),
@@ -210,9 +207,7 @@ impl Host {
     }
 
     pub fn open(&mut self, path: PathBuf) -> Result<(), Message> {
-        if self.exam_active() {
-            return Err(NO_OPENING);
-        }
+        self.require_reading()?;
         let opened = deep::run(&mut self.session, |session| session.open(path.clone()));
         if let Err(e) = opened.and_then(|r| r) {
             if !path.exists() {
@@ -233,7 +228,7 @@ impl Host {
     }
 
     pub fn recent_files(&self) -> Vec<RecentDto> {
-        if self.exam_active() {
+        if !self.exam_rules().read_files {
             return Vec::new();
         }
         self.recent

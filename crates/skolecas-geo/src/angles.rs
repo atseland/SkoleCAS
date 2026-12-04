@@ -50,7 +50,8 @@ fn is_call(expr: &Expr, names: &[&str]) -> bool {
     matches!(expr, Expr::Call { name, .. } if names.contains(&name.as_str()))
 }
 
-fn has_inverse(expr: &Expr) -> bool {
+/// Står det en funksjon som gir en vinkel i uttrykket?
+pub fn has_inverse(expr: &Expr) -> bool {
     is_call(expr, &TO_ANGLE) || expr.children().into_iter().any(has_inverse)
 }
 

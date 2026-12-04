@@ -66,6 +66,7 @@
   "error.cas.notList": "Venta eit uttrykk, ikkje ei liste.",
   "error.cas.notPoint": "Venta eit uttrykk, ikkje eit punkt.",
   "error.cas.notRelation": "Venta eit uttrykk, ikkje ei likning eller ein ulikskap.",
+  "error.cas.ifUndecided": "«Hvis» blir berre rekna ut når vilkåret kan avgjerast. Gi dei ukjende ein verdi, eller skriv funksjonen i algebrafeltet for å teikne han.",
   "error.cas.noMatrices": "Matriser er ikkje støtta enno.",
   "error.cas.notInterval": "Venta eit uttrykk, ikkje eit intervall.",
   "error.cas.notText": "Venta eit uttrykk, ikkje ein tekst.",

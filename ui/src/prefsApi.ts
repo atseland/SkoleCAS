@@ -17,8 +17,6 @@ import type {
   PointStyle,
   LabelContent,
   ObjectProps,
-  PropsPatch,
-  PropsResult,
   ImageRequest,
   ExamCounts,
   ExamStatus,
@@ -41,8 +39,6 @@ export type {
   PointStyle,
   LabelContent,
   ObjectProps,
-  PropsPatch,
-  PropsResult,
   ImageRequest,
   ExamCounts,
   ExamStatus,
@@ -59,8 +55,6 @@ export const prefsApi = {
   viewState: () => call<ViewState>("view_state"),
   setViewState: (update: ViewUpdate) => call<boolean>("set_view_state", { update }),
   objectProps: (ids: number[]) => call<ObjectProps[]>("object_props", { ids }),
-  setProps: (ids: number[], patch: PropsPatch) =>
-    call<PropsResult>("set_props", { ids, patch }),
   moveSlider: (id: number, x: number, y: number, gesture: number) =>
     call<boolean>("move_slider", { id, x, y, gesture }),
   renderSvg: (request: ImageRequest) => call<string>("render_svg", { ...request }),

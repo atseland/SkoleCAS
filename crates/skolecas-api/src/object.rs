@@ -11,13 +11,21 @@ use crate::{
     cas_engine, result,
 };
 
+/// Typen slik algebrafeltet og skjermleseren viser objektet.
 pub(crate) fn kind(object: &GeoObject) -> ObjectKind {
     match object.kind {
-        Kind::Point => ObjectKind::Point,
-        // Linjer gitt ved en likning vises som likninger.
+        // Unntaket fra [`type_of`]: en linje gitt ved en likning vises som likningen den er skrevet.
         Kind::Line if matches!(object.definition, Definition::Expression(_)) => {
             ObjectKind::Equation
         }
+        other => type_of(other),
+    }
+}
+
+/// Typen motoren regner med, og som et eget verktøy krever av det som velges.
+pub(crate) fn type_of(kind: Kind) -> ObjectKind {
+    match kind {
+        Kind::Point => ObjectKind::Point,
         Kind::Line => ObjectKind::Line,
         Kind::Segment => ObjectKind::Segment,
         Kind::Ray => ObjectKind::Ray,

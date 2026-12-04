@@ -282,7 +282,7 @@ fn everything() -> Session {
         ..Default::default()
     };
     let a = s_.objects().into_iter().find(|o| o.name.as_deref() == Some("w_1")).unwrap().id;
-    assert!(matches!(s_.update_object(a, patch), InputResult::Ok { .. }));
+    assert!(matches!(s_.update_objects(&[a], &patch), InputResult::Ok { .. }));
     s.cas_eval(1, "w_1 + 1", CasMode::Numeric);
     s.cas_eval(2, "x^2 = $1", CasMode::Solve);
     conics(&mut s);
@@ -745,7 +745,7 @@ fn the_shown_text_of_a_written_intersection_can_be_entered_again() {
         let typed = enter(&mut again, shown);
         assert_eq!(typed["text"], point["text"]);
         assert_eq!(typed["decimalValue"], point["decimalValue"], "{shown}");
-        let edit = serde_json::json!({ "id": typed["id"], "patch": { "text": shown } });
+        let edit = serde_json::json!({ "ids": [typed["id"]], "patch": { "definition": shown } });
         let edited = run(&mut again, "update_object", edit);
         assert_eq!(edited["status"], "ok", "{shown}: {edited}");
         assert_eq!(edited["object"]["text"], point["text"]);

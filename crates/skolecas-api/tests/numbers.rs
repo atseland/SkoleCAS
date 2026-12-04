@@ -296,12 +296,12 @@ fn the_decimal_form_of_a_row_is_marked_by_rust() {
     let mut h = host();
     let third = object(&mut h, "a = 1/3");
     let id = third["id"].clone();
-    let turned = call(&mut h, "update_object", json!({ "id": id, "patch": { "exact": false } }));
+    let turned = call(&mut h, "update_object", json!({ "ids": [id], "patch": { "exact": false } }));
     assert_eq!(lines(&turned["object"]["result"]), ["≈ 0.3333333333"]);
     // En desimalverdi som er lik den eksakte, er ikke tilnærmet.
     let four = object(&mut h, "b = 2 + 2");
     let turned =
-        call(&mut h, "update_object", json!({ "id": four["id"], "patch": { "exact": false } }));
+        call(&mut h, "update_object", json!({ "ids": [four["id"]], "patch": { "exact": false } }));
     assert_eq!(lines(&turned["object"]["result"]), ["= 4"]);
     let reply = calculate(&mut h, "2+2");
     assert_eq!(lines(&reply["answer"]["decimalResult"]), ["= 4"]);

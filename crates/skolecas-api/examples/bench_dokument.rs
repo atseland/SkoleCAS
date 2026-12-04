@@ -209,7 +209,7 @@ fn main() {
     println!("\n# Angreloggen, verste fall: 100 glidertrekk der 9000 celler endrer verdi");
     h.session.open(path.clone()).expect("åpning");
     let a = input(&mut h, "a = 1");
-    call(&mut h, "update_object", json!({ "id": a, "patch": { "sliderStep": 0.0001 } }));
+    call(&mut h, "update_object", json!({ "ids": [a], "patch": { "sliderStep": 0.0001 } }));
     let formulas: Vec<String> = (1..=1000).map(|r| format!("=A{r}*a")).collect();
     h.session.sheet_paste("B1", &formulas.join("\n")).expect("innliming");
     let pasted = live();

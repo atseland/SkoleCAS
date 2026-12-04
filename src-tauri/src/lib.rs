@@ -2,12 +2,13 @@
 //! automatisk sikkerhetskopi.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde_json::Value;
+use skolecas_api::exam_policy::window::{self as exam_rules, Closing, DialogCount, Document};
 use skolecas_api::rpc::{self, FileChooser, lock};
 use skolecas_api::{ErrorDto, ExamEventKind, Host, Language, msg};
 use tauri::ipc::Channel;
@@ -23,7 +24,7 @@ mod policy;
 mod quit_macos;
 
 use engine::{Answer, EngineReply, Message, Observed};
-use policy::{CSV_FILTER, Closing, Document, FILTER, filter, tool_filter};
+use policy::{CSV_FILTER, FILTER, filter, tool_filter};
 
 const MAIN_WINDOW: &str = "main";
 /// Hendelsen som ber grensesnittet spørre om ulagrede endringer.
@@ -46,8 +47,8 @@ struct AppState {
     exam: AtomicBool,
     /// Språket menyen og filvelgerne har. Oppdateres av motortråden.
     language: Mutex<Language>,
-    /// Antall filvelgere som er framme.
-    dialogs: AtomicU32,
+    /// Filvelgerne som er framme.
+    dialogs: DialogCount,
 }
 
 impl AppState {
@@ -101,10 +102,8 @@ struct Dialogs<'a>(&'a AppHandle);
 impl Dialogs<'_> {
     /// Vis en velger uten at eksamensvinduet legger seg over den.
     fn shown<T>(&self, ask: impl FnOnce() -> T) -> T {
-        exam::dialog(self.0, true);
-        let answer = ask();
-        exam::dialog(self.0, false);
-        answer
+        let _shown = exam::dialog(self.0);
+        ask()
     }
 
     fn language(&self) -> Language {
@@ -260,10 +259,10 @@ async fn close_window(app: AppHandle, save: bool) -> Result<bool, ErrorDto> {
 /// Svar på at vinduet vil lukkes eller appen bes avslutte, uten å vente på motoren.
 fn closing(state: &AppState) -> Closing {
     let Some(mut host) = rpc::try_lock(&state.host) else {
-        return policy::closing(state.exam.load(Ordering::SeqCst), Document::Busy);
+        return exam_rules::closing(state.exam.load(Ordering::SeqCst), Document::Busy);
     };
     let document = if host.session.dirty() { Document::Unsaved } else { Document::Saved };
-    let answer = policy::closing(host.exam_active(), document);
+    let answer = exam_rules::closing(host.exam_active(), document);
     // Fjerner en utdatert sikkerhetskopi.
     if answer == Closing::Allow
         && let Err(e) = host.autosave()
@@ -340,17 +339,17 @@ fn seed(host: &mut Host) {
     }
 }
 
+fn autosave_job() -> Message<Channel<EngineReply>> {
+    let command = "autosave".to_owned();
+    Message::Command(coalesce::Job { command, args: Value::Null, replies: Vec::new() })
+}
+
 /// Sikkerhetskopien tas i motorkøen, som alt annet arbeid på dokumentet.
 fn autosave_regularly(jobs: Queue) {
     std::thread::spawn(move || {
         loop {
             std::thread::sleep(AUTOSAVE_EVERY);
-            let job = coalesce::Job {
-                command: "autosave".to_owned(),
-                args: Value::Null,
-                replies: Vec::new(),
-            };
-            if jobs.send(Message::Command(job)).is_err() {
+            if jobs.send(autosave_job()).is_err() {
                 break;
             }
         }
@@ -375,7 +374,7 @@ pub fn run() {
                 title: Mutex::default(),
                 exam: AtomicBool::new(examining),
                 language: Mutex::default(),
-                dialogs: AtomicU32::new(0),
+                dialogs: DialogCount::default(),
             });
             show_title(app.handle(), title);
             speak(app.handle(), language);
@@ -416,4 +415,91 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("kunne ikke starte SkoleCAS")
         .run(run_event);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use serde_json::json;
+
+    use super::*;
+
+    type Inbox = mpsc::Receiver<Message<Channel<EngineReply>>>;
+
+    /// Appens tilstand uten en app.
+    fn state(host: Host) -> (AppState, Inbox) {
+        let (jobs, inbox) = mpsc::channel();
+        let exam = AtomicBool::new(host.exam_active());
+        let state = AppState {
+            host: Arc::new(Mutex::new(host)),
+            jobs: Mutex::new(jobs),
+            title: Mutex::default(),
+            exam,
+            language: Mutex::default(),
+            dialogs: DialogCount::default(),
+        };
+        (state, inbox)
+    }
+
+    /// Kjør det som står i køen, og gi verten tilbake.
+    fn run_queued((state, inbox): (AppState, Inbox)) -> Arc<Mutex<Host>> {
+        let host = Arc::clone(&state.host);
+        drop(state);
+        engine::run(&inbox, &host, rpc::call, |_| {});
+        host
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("skolecas-app-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn edit(host: &Mutex<Host>) {
+        rpc::call(&mut lock(host), "eval_input", json!({ "text": "a = 1" })).unwrap();
+    }
+
+    #[test]
+    fn closing_is_answered_from_the_document_without_waiting_for_the_engine() {
+        let (state, _inbox) = state(Host::new(None));
+        assert_eq!(closing(&state), Closing::Allow);
+        edit(&state.host);
+        assert_eq!(closing(&state), Closing::Ask);
+        // Holder motoren låsen, ventes det ikke på den.
+        let busy = lock(&state.host);
+        assert_eq!(closing(&state), Closing::Ask);
+        state.exam.store(true, Ordering::SeqCst);
+        assert_eq!(closing(&state), Closing::Refuse);
+        drop(busy);
+    }
+
+    #[test]
+    fn closing_is_refused_during_an_exam_even_with_nothing_to_save() {
+        let mut host = Host::new(None);
+        host.start_exam(false, 0).unwrap();
+        let (state, _inbox) = state(host);
+        assert_eq!(closing(&state), Closing::Refuse);
+    }
+
+    #[test]
+    fn a_reported_window_event_reaches_the_exam_log_through_the_queue() {
+        let mut host = Host::new(None);
+        host.start_exam(false, 0).unwrap();
+        let app = state(host);
+        app.0.report(ExamEventKind::FocusLost);
+        let host = run_queued(app);
+        assert_eq!(lock(&host).exam_status().counts.focus_losses, 1);
+    }
+
+    #[test]
+    fn the_regular_backup_is_a_command_the_engine_knows() {
+        let dir = folder("autosave");
+        let app = state(Host::new(Some(dir.clone())));
+        edit(&app.0.host);
+        app.0.queue().send(autosave_job()).unwrap();
+        run_queued(app);
+        assert!(Host::new(Some(dir.clone())).recoverable().is_some());
+        let _ = fs::remove_dir_all(dir);
+    }
 }

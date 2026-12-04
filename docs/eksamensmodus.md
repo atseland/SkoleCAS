@@ -32,7 +32,7 @@ er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
 | Lukking stoppes | Lukkeknappen, «Avslutt» i menyen og i Dock (macOS, også ved utlogging) gjør ingenting; forsøket loggføres. Motoren avviser også å lukke vinduet. |
 | Minimering | Blir vinduet likevel minimert, hentes det fram igjen, og forsøket loggføres. |
 | Tapt fokus | Hver gang vinduet mister fokus, loggføres det og telles i banneret. |
-| Filvelgere | Loggen viser når en av appens filvelgere kom fram, og hvor lenge den sto. Fokustap i den tiden føres for seg og telles ikke i banneret: velgeren tar selv fokus, så det kan ikke skilles fra et programbytte. |
+| Filvelgere | Loggen viser når en av appens filvelgere kom fram, og hvor lenge den sto (står den ennå når eksamen avsluttes, regnes tiden fram dit). Fokustap i den tiden føres for seg og telles ikke i banneret: velgeren tar selv fokus, så det kan ikke skilles fra et programbytte. |
 | Innliming utenfra (valgfritt) | Bare tekst som er kopiert eller klippet ut inne i appen under eksamen, kan limes inn. Dra og slipp utenfra stoppes. Forsøk loggføres. |
 | Omstart | Eksamensmodus lagres i appens datamappe. Avsluttes appen og startes igjen, er eksamensmodus fortsatt aktiv, og omstarten står i loggen. |
 | Ingen nettverkstrafikk fra appen | SkoleCAS bruker ikke nettet, verken i eller utenfor eksamensmodus. Se «Nettverk» under. |
@@ -86,9 +86,10 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
 
 ## Teknisk
 
-- Reglene håndheves i Rust: hva eksamen tillater står i `crates/skolecas-api/src/exam_policy.rs`,
-  tilstanden og loggen i `exam.rs`. Vinduet styres fra `src-tauri/src/exam.rs`, med beslutningene i
-  `src-tauri/src/policy.rs`.
+- Reglene står samlet i `crates/skolecas-api/src/exam_policy.rs` (`ExamRules`, og vinduet i
+  `exam_policy/window.rs`), tilstanden og loggen i `exam.rs`. Grensesnittet får reglene med
+  eksamensstatusen, og `src-tauri/src/exam.rs` gjør dem mot vinduet. En ny begrensning føres inn i
+  `ExamRules`, ikke der den brukes.
 - En ny filkommando føres inn i tabellen i `crates/skolecas-api/src/files.rs` som lesende eller
   skrivende; en test går gjennom alle, og en ukjent kommando avvises under eksamen.
 - Tilstanden ligger i `exam.json` i appens datamappe så lenge eksamen pågår. Ferdige logger ligger
@@ -99,6 +100,6 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
   appen startes på nytt.
 - Kjøres grensesnittet i en vanlig nettleser (bare for testing), meldes tapt fokus av nettsiden,
   og det finnes ingen fullskjerm- eller lukkesperre.
-- Beslutningene om vinduet er enhetstestet, men selve vindushåndteringen (fullskjerm, lukking,
+- Reglene for vinduet er enhetstestet, men selve vindushåndteringen (fullskjerm, lukking,
   minimering, «Avslutt» fra Dock, fokus rundt filvelgere) er ikke prøvd automatisk. Prøv den på hver
   plattform før den tas i bruk.

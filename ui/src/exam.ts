@@ -12,6 +12,7 @@ export const [exam, setExam] = createSignal<ExamStatus>({
   started: 0,
   now: 0,
   blockPaste: false,
+  rules: { readFiles: true, storedText: true, close: true, guardPaste: false },
   focusLosses: 0,
   closeAttempts: 0,
   minimizeAttempts: 0,
@@ -24,6 +25,8 @@ export const [exam, setExam] = createSignal<ExamStatus>({
   logPending: false,
 });
 export const examActive = () => exam().active;
+/** Hva eksamensmodus tillater nå; reglene står i motoren (`exam_policy.rs`). */
+export const examRules = () => exam().rules;
 export const [summary, setSummary] = createSignal<ExamSummary>();
 
 export async function refreshExam() {
@@ -84,7 +87,7 @@ let inside: string | undefined;
 /** Husk tekst appen selv har lagt på utklippstavlen. */
 export const copiedInside = (text: string) => void (inside = normal(text));
 
-const guarded = () => examActive() && exam().blockPaste;
+const guarded = () => examRules().guardPaste;
 
 function refused() {
   inform(() => t("exam.pasteBlocked"));

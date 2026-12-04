@@ -5,7 +5,7 @@ import { Portal } from "solid-js/web";
 import { a11yApi, announce } from "../a11y";
 import { protocolApi, type ProtocolStep } from "../dynamicsApi";
 import { language, t } from "../i18n";
-import { prefsApi } from "../prefsApi";
+import { api } from "../api";
 import { change, fail, revision } from "../state";
 import { inform } from "../toast";
 import { printPage } from "../transport";
@@ -194,7 +194,7 @@ export default function ProtocolPanel() {
   });
 
   async function breakpoint(step: ProtocolStep, on: boolean) {
-    await change(prefsApi.setProps([step.id], { breakpoint: on }));
+    await change(api.updateObject(step.id, { breakpoint: on }));
   }
 
   async function save(format: "markdown" | "html") {

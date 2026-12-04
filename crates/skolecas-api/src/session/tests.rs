@@ -1,6 +1,6 @@
 use super::*;
 use crate::CalcResult;
-use crate::{CasStatus, DrawItem, ObjectKind};
+use crate::{CasStatus, DrawItem, ObjectKind, ObjectPatch};
 
 fn ok(session: &mut Session, input: &str) -> ObjectDto {
     match session.eval_input(input) {
@@ -240,13 +240,14 @@ fn editing_keeps_identity() {
     let mut s = Session::new();
     let f = ok(&mut s, "x^2");
     ok(&mut s, "g(x) = x");
-    let patch = |text: &str| ObjectPatch { text: Some(text.to_owned()), ..Default::default() };
-    match s.update_object(f.id, patch("m x^3")) {
+    let patch =
+        |text: &str| ObjectPatch { definition: Some(text.to_owned()), ..Default::default() };
+    match s.update_objects(&[f.id], &patch("m x^3")) {
         InputResult::Ok { object } => assert_eq!(object.text, "f(x) = m*x^3"),
         other => panic!("{other:?}"),
     }
     assert_eq!(named(&s, "m").slider.unwrap().value, 1.0);
-    let taken = s.update_object(f.id, patch("g(x) = 1"));
+    let taken = s.update_objects(&[f.id], &patch("g(x) = 1"));
     assert!(matches!(taken, InputResult::Error { ref error, .. } if error.code == "nameTaken"));
     assert_eq!(named(&s, "f").text, "f(x) = m*x^3");
 }
@@ -255,13 +256,13 @@ fn editing_keeps_identity() {
 fn visibility_range_and_duplicate() {
     let mut s = Session::new();
     let f = ok(&mut s, "f(x) = x");
-    s.update_object(f.id, ObjectPatch { visible: Some(false), ..Default::default() });
+    s.update_objects(&[f.id], &ObjectPatch { visible: Some(false), ..Default::default() });
     assert!(drawn(&s, f.id).is_empty());
     let a = ok(&mut s, "a = 4");
-    s.update_object(a.id, ObjectPatch { slider_max: Some(2.0), ..Default::default() });
+    s.update_objects(&[a.id], &ObjectPatch { slider_max: Some(2.0), ..Default::default() });
     assert_eq!(named(&s, "a").slider.unwrap().value, 2.0);
     let bad = ObjectPatch { slider_step: Some(0.0), ..Default::default() };
-    assert!(matches!(s.update_object(a.id, bad), InputResult::Error { .. }));
+    assert!(matches!(s.update_objects(&[a.id], &bad), InputResult::Error { .. }));
     match s.duplicate_object(f.id) {
         InputResult::Ok { object } => assert_eq!(object.text, "g(x) = x"),
         other => panic!("{other:?}"),
@@ -451,9 +452,9 @@ fn editing_the_definition_keeps_the_chosen_colour() {
     let mut s = Session::new();
     let f = ok(&mut s, "f(x) = x");
     let colour = ObjectPatch { color: Some("--obj-6".to_owned()), ..Default::default() };
-    s.update_object(f.id, colour);
-    let text = ObjectPatch { text: Some("f(x) = 2x".to_owned()), ..Default::default() };
-    s.update_object(f.id, text);
+    s.update_objects(&[f.id], &colour);
+    let text = ObjectPatch { definition: Some("f(x) = 2x".to_owned()), ..Default::default() };
+    s.update_objects(&[f.id], &text);
     assert_eq!(named(&s, "f").color, "--obj-6");
     ok(&mut s, "f(x) = 3x");
     assert_eq!(named(&s, "f").color, "--obj-6");

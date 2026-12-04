@@ -289,20 +289,6 @@ pub struct ObjectDto {
     pub note: Option<ErrorDto>,
 }
 
-/// Endringer av et objekt. Felter som mangler, beholdes.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct ObjectPatch {
-    pub text: Option<String>,
-    pub visible: Option<bool>,
-    pub exact: Option<bool>,
-    pub color: Option<String>,
-    pub line_width: Option<f32>,
-    pub slider_min: Option<f64>,
-    pub slider_max: Option<f64>,
-    pub slider_step: Option<f64>,
-}
-
 /// Svaret på en inntasting eller redigering.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "camelCase")]

@@ -2,7 +2,7 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import { announce } from "../a11y";
 import { perspectiveApi, type Perspective, type PerspectiveScope, type Perspectives } from "../dynamicsApi";
-import { examActive } from "../exam";
+import { examRules } from "../exam";
 import { t } from "../i18n";
 import { layoutState, restoreLayout, setPerspective } from "../layout";
 import { change, documentState, fail } from "../state";
@@ -90,7 +90,7 @@ export default function PerspectiveMenu() {
             type="checkbox"
             checked={everywhere()}
             // Appens perspektiver er skjult under eksamen.
-            disabled={examActive()}
+            disabled={!examRules().storedText}
             onChange={(e) => setEverywhere(e.currentTarget.checked)}
           />
           {t("perspective.forAll")}

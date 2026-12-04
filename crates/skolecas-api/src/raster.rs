@@ -1,7 +1,8 @@
 //! Tegnelisten som piksler. Rasteriseringen skjer i Rust med medfølgende skrifter, så bildene blir
-//! like på alle plattformer. Formene følger [`crate::svg`] ledd for ledd.
+//! like på alle plattformer. Mål og former deles med [`crate::svg`] i [`crate::shapes`].
 
-use crate::contract::{KNOB_PX, POINT_LABEL_PX, SLIDER_PX};
+use crate::contract::{KNOB_PX, POINT_LABEL_PX};
+use crate::shapes::{self, Marker};
 use epaint_default_fonts::{HACK_REGULAR, NOTO_EMOJI_REGULAR, UBUNTU_LIGHT};
 use skolecas_geo::PointStyle;
 use tiny_skia::{
@@ -11,11 +12,6 @@ use tiny_skia::{
 use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
 use crate::{DrawItem, DrawList, Style, Viewport, svg};
-
-/// Bredden på den hvite randen rundt tekst.
-const HALO_PX: f32 = 3.0;
-
-const WHITE: (u8, u8, u8) = (255, 255, 255);
 
 /// `#rgb` eller `#rrggbb`.
 fn rgb(name: &str) -> (u8, u8, u8) {
@@ -105,12 +101,8 @@ struct Canvas<'a> {
 }
 
 impl Canvas<'_> {
-    fn at(&self, [x, y]: [f64; 2]) -> (f64, f64) {
-        let vp = self.vp;
-        (
-            (x - vp.xmin) / (vp.xmax - vp.xmin) * vp.width_px,
-            (vp.ymax - y) / (vp.ymax - vp.ymin) * vp.height_px,
-        )
+    fn at(&self, p: [f64; 2]) -> (f64, f64) {
+        shapes::pixel(self.vp, p)
     }
 
     fn add_path(&self, builder: &mut PathBuilder, points: &[[f64; 2]], closed: bool) {
@@ -181,8 +173,9 @@ impl Canvas<'_> {
             pen += f32::from(face.glyph_hor_advance(glyph).unwrap_or(0)) * scale;
         }
         let Some(path) = builder.finish() else { return };
-        let halo = Stroke { width: HALO_PX, line_join: LineJoin::Round, ..Stroke::default() };
-        self.line(&path, WHITE, &halo);
+        let width = f32::from(shapes::HALO_PX);
+        let halo = Stroke { width, line_join: LineJoin::Round, ..Stroke::default() };
+        self.line(&path, rgb(shapes::PAPER), &halo);
         self.fill(&path, rgb(color), 1.0);
     }
 
@@ -190,50 +183,40 @@ impl Canvas<'_> {
         let (x, y) = self.at(pos);
         let r = f64::from(style.point_size) / 2.0;
         let color = rgb(&style.color);
-        let polygon = |corners: &[(f64, f64)]| {
-            let mut builder = PathBuilder::new();
-            for (i, (dx, dy)) in corners.iter().enumerate() {
-                let (px, py) = (finite(x + dx), finite(y + dy));
-                if i == 0 {
-                    builder.move_to(px, py);
-                } else {
-                    builder.line_to(px, py);
-                }
-            }
-            builder.close();
-            builder.finish()
-        };
-        let two = Stroke { width: 2.0, ..Stroke::default() };
-        match shape {
-            PointStyle::Dot => {
+        let thin = Stroke { width: f32::from(shapes::MARKER_STROKE_PX), ..Stroke::default() };
+        match shapes::marker(shape, (x, y), r) {
+            Marker::Disc => {
                 if let Some(p) = self.circle(x, y, r) {
                     self.fill(&p, color, 1.0);
                 }
             }
-            PointStyle::Ring => {
+            Marker::Ring => {
                 if let Some(p) = self.circle(x, y, r) {
-                    self.fill(&p, WHITE, 1.0);
-                    self.line(&p, color, &two);
+                    self.fill(&p, rgb(shapes::PAPER), 1.0);
+                    self.line(&p, color, &thin);
                 }
             }
-            PointStyle::Cross => {
+            Marker::Cross(strokes) => {
                 let mut builder = PathBuilder::new();
-                builder.move_to(finite(x - r), finite(y - r));
-                builder.line_to(finite(x + r), finite(y + r));
-                builder.move_to(finite(x - r), finite(y + r));
-                builder.line_to(finite(x + r), finite(y - r));
+                for [(x1, y1), (x2, y2)] in strokes {
+                    builder.move_to(finite(x1), finite(y1));
+                    builder.line_to(finite(x2), finite(y2));
+                }
                 if let Some(p) = builder.finish() {
-                    self.line(&p, color, &two);
+                    self.line(&p, color, &thin);
                 }
             }
-            PointStyle::Square => {
-                if let Some(p) = polygon(&[(-r, -r), (r, -r), (r, r), (-r, r)]) {
-                    self.fill(&p, color, 1.0);
+            Marker::Corners(corners) => {
+                let mut builder = PathBuilder::new();
+                for (i, (px, py)) in corners.into_iter().enumerate() {
+                    if i == 0 {
+                        builder.move_to(finite(px), finite(py));
+                    } else {
+                        builder.line_to(finite(px), finite(py));
+                    }
                 }
-            }
-            PointStyle::Diamond => {
-                let s = 1.3 * r;
-                if let Some(p) = polygon(&[(0.0, -s), (s, 0.0), (0.0, s), (-s, 0.0)]) {
+                builder.close();
+                if let Some(p) = builder.finish() {
                     self.fill(&p, color, 1.0);
                 }
             }
@@ -242,9 +225,8 @@ impl Canvas<'_> {
 
     fn point_label(&mut self, pos: [f64; 2], style: &Style, label: Option<&str>) {
         if let Some(label) = label {
-            let (x, y) = self.at(pos);
-            let r = f64::from(style.point_size) / 2.0;
-            self.text((x + r + 3.0, y - r - 3.0), label, POINT_LABEL_PX, &style.color);
+            let at = shapes::label_at(self.at(pos), f64::from(style.point_size) / 2.0);
+            self.text(at, label, POINT_LABEL_PX, &style.color);
         }
     }
 
@@ -280,9 +262,8 @@ impl Canvas<'_> {
             }
             DrawItem::Circle { center, radius, style, .. } => {
                 let (x, y) = self.at(*center);
-                let vp = self.vp;
-                let rx = finite(radius.abs() / (vp.xmax - vp.xmin) * vp.width_px);
-                let ry = finite(radius.abs() / (vp.ymax - vp.ymin) * vp.height_px);
+                let (rx, ry) = shapes::radii(self.vp, *radius);
+                let (rx, ry) = (finite(rx), finite(ry));
                 let oval = Rect::from_xywh(finite(x) - rx, finite(y) - ry, 2.0 * rx, 2.0 * ry);
                 if let Some(p) = oval.and_then(PathBuilder::from_oval) {
                     self.shape(&p, style, true, 1.0);
@@ -291,8 +272,9 @@ impl Canvas<'_> {
             DrawItem::Dots { points, style, .. } => {
                 for p in points {
                     let (x, y) = self.at(*p);
-                    if let Some(p) = self.circle(x, y, f64::from(style.point_size) * 0.3) {
-                        self.fill(&p, rgb(&style.color), 0.45);
+                    let r = f64::from(style.point_size) * shapes::DOT_RADIUS;
+                    if let Some(p) = self.circle(x, y, r) {
+                        self.fill(&p, rgb(&style.color), shapes::DOT_OPACITY);
                     }
                 }
             }
@@ -314,22 +296,21 @@ impl Canvas<'_> {
                 self.text(at, plain, f64::from(style.point_size), &style.color);
             }
             DrawItem::Slider { pos, value, min, max, text, style, .. } => {
-                let (x, y) = self.at(*pos);
-                let share =
-                    if max > min { ((value - min) / (max - min)).clamp(0.0, 1.0) } else { 0.0 };
+                let parts = shapes::slider(self.at(*pos), *value, *min, *max);
                 let color = rgb(&style.color);
-                if let Some(track) = self.path_px(&[(x, y), (x + SLIDER_PX, y)]) {
+                if let Some(track) = self.path_px(&parts.track) {
                     let stroke = Stroke {
-                        width: 3.0,
+                        width: f32::from(shapes::TRACK_PX),
                         line_cap: tiny_skia::LineCap::Round,
                         ..Stroke::default()
                     };
                     self.line(&track, color, &stroke);
                 }
-                if let Some(knob) = self.circle(x + share * SLIDER_PX, y, KNOB_PX) {
+                let (x, y) = parts.knob;
+                if let Some(knob) = self.circle(x, y, KNOB_PX) {
                     self.fill(&knob, color, 1.0);
                 }
-                self.text((x, y - 12.0), text, POINT_LABEL_PX, &style.color);
+                self.text(parts.text, text, POINT_LABEL_PX, &style.color);
             }
         }
     }
@@ -355,7 +336,7 @@ impl Canvas<'_> {
             self.item(item);
         }
         let layer = std::mem::replace(&mut self.pixmap, below);
-        let faint = PixmapPaint { opacity: 0.4, ..PixmapPaint::default() };
+        let faint = PixmapPaint { opacity: shapes::GHOST_OPACITY, ..PixmapPaint::default() };
         self.pixmap.draw_pixmap(0, 0, layer.as_ref(), &faint, Transform::identity(), None);
     }
 }
