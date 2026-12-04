@@ -44,6 +44,7 @@ mod aggregate;
 mod csv;
 mod edit;
 mod error;
+mod exact;
 mod format;
 mod formula;
 mod functions;
@@ -51,6 +52,7 @@ mod patch;
 mod refs;
 mod scan;
 mod sheet;
+mod statistics;
 mod storage;
 
 pub use csv::{CsvOptions, comma_numbers};

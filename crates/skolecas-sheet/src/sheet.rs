@@ -95,10 +95,10 @@ pub struct Sheet {
 /// summer gitt kvadratisk mange kanter.
 type RangeDependents = HashMap<u16, HashMap<u32, BTreeSet<CellRef>>>;
 
-const LEAVES: u32 = (MAX_ROWS as u32).next_power_of_two();
+pub(crate) const LEAVES: u32 = (MAX_ROWS as u32).next_power_of_two();
 
 /// Segmentene som sammen dekker radene `first..=last`.
-fn segments(first: u16, last: u16) -> impl Iterator<Item = u32> {
+pub(crate) fn segments(first: u16, last: u16) -> impl Iterator<Item = u32> {
     let (mut low, mut high) = (LEAVES + u32::from(first), LEAVES + u32::from(last) + 1);
     let mut out = Vec::new();
     while low < high {

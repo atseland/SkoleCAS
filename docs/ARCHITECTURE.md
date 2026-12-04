@@ -53,7 +53,7 @@ sier):
 - `expr` avhenger ikke av andre crates i arbeidsområdet.
 - `expr ← doc`: doc bruker expr til feilmeldingene.
 - `expr ← num ← cas`: num kjenner ikke den symbolske motoren, og cas bruker num til alt numerisk.
-- `expr, num ← sheet`; `expr ← space`.
+- `expr ← sheet` (num bare i testene, som sammenligningsgrunnlag); `expr ← space`.
 - `expr, num, cas, sheet, space ← geo`.
 - `expr, cas, num, geo, space, doc ← api ← src-tauri`. Regnearket når api gjennom geo.
 
