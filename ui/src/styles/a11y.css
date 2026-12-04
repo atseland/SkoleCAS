@@ -235,6 +235,12 @@ label:has(> input[type="radio"]) {
     gap: 6px;
   }
 
+  /* Bredden på app-velgeren settes i layout-ux.css; dette gjelder også brede, lave vinduer. */
+  .apps {
+    flex-wrap: wrap;
+    order: 10;
+  }
+
   .body {
     flex-direction: column;
   }

@@ -70,6 +70,11 @@ describe("Layout og navigasjon", () => {
       }
     }
     await t.page.locator(".topbar select").selectOption("nb");
+    // I et bredt, lavt vindu står app-velgeren sist i linjen.
+    await size(1280, 480);
+    assert.deepEqual(await topbarProblems(), [], "1280 × 480");
+    const left = async (selector) => (await t.page.locator(selector).boundingBox()).x;
+    assert.ok((await left(".apps")) > (await left(".topbar select")), "app-velgeren sist");
     await size(800, 600);
     await t.app("Kalkulator");
     await t.page.getByRole("combobox", { name: "Regnestykke" }).waitFor();
