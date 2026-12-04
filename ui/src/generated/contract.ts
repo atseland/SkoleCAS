@@ -85,7 +85,6 @@ export type Command =
   | "save"
   | "scene3"
   | "set_app_settings"
-  | "set_props"
   | "set_settings"
   | "set_slider"
   | "set_view_state"

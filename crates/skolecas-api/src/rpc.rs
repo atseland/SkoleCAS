@@ -50,7 +50,7 @@ struct Text {
 
 #[derive(Deserialize)]
 struct Update {
-    id: u64,
+    ids: Vec<u64>,
     patch: ObjectPatch,
 }
 
@@ -160,7 +160,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         }
         "update_object" => {
             let a: Update = arguments(args)?;
-            reply(host.session.update_object(a.id, a.patch))
+            reply(host.session.update_objects(&a.ids, &a.patch))
         }
         "delete_object" => reply(host.session.delete_object(arguments::<Id>(args)?.id)),
         "duplicate_object" => reply(host.session.duplicate_object(arguments::<Id>(args)?.id)),

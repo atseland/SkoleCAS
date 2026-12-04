@@ -20,7 +20,7 @@ fn value(i: usize) -> f64 {
 
 fn slider(host: &mut Host, name: &str) -> u64 {
     let id = input(host, &format!("{name} = 1"));
-    let patch = json!({ "id": id, "patch": { "sliderStep": 0.0001 } });
+    let patch = json!({ "ids": [id], "patch": { "sliderStep": 0.0001 } });
     call(host, "update_object", patch);
     assert!(host.session.object(id).is_some_and(|o| o.slider.is_some()), "{name} har ingen glider");
     id

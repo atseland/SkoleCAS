@@ -5,7 +5,6 @@ import { cssColor } from "../color";
 import { conicApi } from "../conicApi";
 import { errorText, t } from "../i18n";
 import { onNewDocument } from "../documentScope";
-import { prefsApi } from "../prefsApi";
 import { booleanValue } from "../lists";
 import { clearMarks, marked, openProperties, setRenaming, toggleMark } from "../selection";
 import { spaceApi } from "../spaceApi";
@@ -64,7 +63,7 @@ export default function AlgebraRow(props: {
 
   const toggle = () => void change(api.updateObject(object().id, { visible: !object().visible }));
   const traceable = () => !["number", "text", "matrix"].includes(object().kind);
-  const toggleTrace = () => void change(prefsApi.setProps([object().id], { trace: !object().trace }));
+  const toggleTrace = () => void change(api.updateObject(object().id, { trace: !object().trace }));
   const duplicate = () => void change(api.duplicateObject(object().id));
   function remove() {
     pause(object().id);
@@ -103,7 +102,7 @@ export default function AlgebraRow(props: {
     if (text === undefined || text === sending) return;
     if (text === object().text) return leave(focus);
     sending = text;
-    const result = await change(api.updateObject(object().id, { text }));
+    const result = await change(api.updateObject(object().id, { definition: text }));
     sending = undefined;
     // Er det skrevet videre i mellomtiden, beholdes det nye.
     if (draft() !== text) return;

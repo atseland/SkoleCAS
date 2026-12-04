@@ -2,9 +2,9 @@
 // forskjeller mellom objektene ellers beholdes.
 import { createResource, createSignal, For, Show } from "solid-js";
 import { createStore, unwrap } from "solid-js/store";
-import { api } from "../api";
+import { api, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
-import { prefsApi, type ObjectProps, type PropsPatch } from "../prefsApi";
+import { prefsApi, type ObjectProps } from "../prefsApi";
 import { change, fail, objects } from "../state";
 import { cameras, sizes, viewportOf } from "../viewstate";
 import DecimalInput from "./DecimalInput";
@@ -46,17 +46,13 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
       const taken = objects().filter((o) => o.slider).findIndex((o) => o.id === first.id);
       patch.sliderAt = sliderPlace(Math.max(0, taken));
     }
-    if (changed.size > 0) {
-      const result = await change(prefsApi.setProps(ids, patch as PropsPatch));
-      if (!result) return;
-      if (result.status === "error") return setProblem(errorText(result.error));
-    }
+    // Området finnes bare å endre for ett objekt.
     const r = range();
-    if (r) {
-      const result = await change(
-        api.updateObject(first.id, { sliderMin: r.min, sliderMax: r.max, sliderStep: r.step }),
-      );
-      if (result?.status === "error") return setProblem(errorText(result));
+    if (r) Object.assign(patch, { sliderMin: r.min, sliderMax: r.max, sliderStep: r.step });
+    if (Object.keys(patch).length > 0) {
+      const result = await change(api.updateObjects(ids, patch as ObjectPatch));
+      if (!result) return;
+      if (result.status === "error") return setProblem(errorText(result));
     }
     props.onClose();
   }

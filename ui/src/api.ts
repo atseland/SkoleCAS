@@ -80,8 +80,11 @@ export const api = {
   numberFields: (texts: string[]) =>
     call<{ values?: number[]; error: EngineError | null }>("number_fields", { texts }),
   evalInput: (text: string) => call<InputResult>("eval_input", { text }),
+  /** Endre definisjon, utseende eller innstillinger, som ett angresteg. */
+  updateObjects: (ids: number[], patch: ObjectPatch) =>
+    call<InputResult>("update_object", { ids, patch }),
   updateObject: (id: number, patch: ObjectPatch) =>
-    call<InputResult>("update_object", { id, patch }),
+    call<InputResult>("update_object", { ids: [id], patch }),
   deleteObject: (id: number) => call<boolean>("delete_object", { id }),
   duplicateObject: (id: number) => call<InputResult>("duplicate_object", { id }),
   setSlider: (id: number, value: number, gesture: number | null) =>

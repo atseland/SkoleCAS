@@ -319,7 +319,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{DrawItem, InputResult, PropsPatch, Viewport};
+    use crate::{DrawItem, InputResult, ObjectPatch, Viewport};
 
     const VIEW: Viewport = Viewport {
         xmin: -6.0,
@@ -357,11 +357,11 @@ mod tests {
         let g = input(&mut s, "g = Linje(A, B)");
         // Omdefinert til å bygge på et nyere objekt: rekkefølgen følger avhengighetene.
         let c = input(&mut s, "C = (1, 1)");
-        let patch = crate::ObjectPatch {
-            text: Some("M = Midtpunkt(A, C)".to_owned()),
+        let patch = ObjectPatch {
+            definition: Some("M = Midtpunkt(A, C)".to_owned()),
             ..Default::default()
         };
-        assert!(matches!(s.update_object(m, patch), InputResult::Ok { .. }));
+        assert!(matches!(s.update_objects(&[m], &patch), InputResult::Ok { .. }));
         let found = s.protocol();
         let order: Vec<u64> = found.steps.iter().map(|x| x.id).collect();
         assert_eq!(order, [a, b, g, c, m]);
@@ -398,8 +398,8 @@ mod tests {
         let a = input(&mut s, "a = 2");
         input(&mut s, "f(x) = |x| + a");
         input(&mut s, "\"<b>\"");
-        let patch = PropsPatch { breakpoint: Some(true), ..Default::default() };
-        s.set_props(&[a], &patch);
+        let patch = ObjectPatch { breakpoint: Some(true), ..Default::default() };
+        s.update_objects(&[a], &patch);
         let markdown = s.protocol_text(Format::Markdown, Language::Nb);
         assert!(markdown.starts_with("# Konstruksjonsforklaring"), "{markdown}");
         assert!(markdown.contains("| 1 | a | a = 2 |"), "{markdown}");

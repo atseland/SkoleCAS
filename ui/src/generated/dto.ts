@@ -150,18 +150,6 @@ export interface ObjectDto {
   note?: EngineError;
 }
 
-/** Endringer av et objekt. Felter som mangler, beholdes. */
-export interface ObjectPatch {
-  text?: string;
-  visible?: boolean;
-  exact?: boolean;
-  color?: string;
-  lineWidth?: number;
-  sliderMin?: number;
-  sliderMax?: number;
-  sliderStep?: number;
-}
-
 /** Svaret på en inntasting eller redigering. */
 export type InputResult =
   | { status: "ok"; object: ObjectDto }
@@ -533,12 +521,14 @@ export interface ObjectProps {
   colorRule: string[];
 }
 
-/** Endringer. Felter som mangler, beholdes. Navn og definisjon gjelder bare ett objekt. */
-export interface PropsPatch {
+/** Endringer av objekter. Felter som mangler, beholdes. Navn og definisjon gjelder bare ett objekt. */
+export interface ObjectPatch {
   name?: string;
   definition?: string;
   caption?: string;
   visible?: boolean;
+  /** Vis verdien eksakt. */
+  exact?: boolean;
   labelVisible?: boolean;
   labelContent?: LabelContent;
   color?: string;
@@ -552,6 +542,9 @@ export interface PropsPatch {
   layer?: number;
   fixed?: boolean;
   selectable?: boolean;
+  sliderMin?: number;
+  sliderMax?: number;
+  sliderStep?: number;
   sliderShown?: boolean;
   /** Hvor en glider som slås på, legges. */
   sliderAt?: [number, number];
@@ -560,10 +553,6 @@ export interface PropsPatch {
   /** Tom liste fjerner den dynamiske fargen. */
   colorRule?: string[];
 }
-
-export type PropsResult =
-  | { status: "ok" }
-  | { status: "error"; field: string; error: EngineError };
 
 export type ExamEventKind = "started" | "focusLost" | "focusGained" | "closeAttempt" | "minimizeAttempt" | "pasteBlocked" | "restarted" | "ended" | "fileDialogOpened" | "fileDialogClosed" | "focusLostInDialog";
 

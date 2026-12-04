@@ -120,9 +120,11 @@ fn wrong_calls_are_refused_without_making_anything() {
     }
     assert_eq!(host.session.objects().len(), before);
     let g = named(&host.session, "g").id;
-    let patch =
-        crate::ObjectPatch { text: Some("g = MinNormal(A, B)".to_owned()), ..Default::default() };
-    assert!(matches!(host.session.update_object(g, patch), InputResult::Error { .. }));
+    let patch = crate::ObjectPatch {
+        definition: Some("g = MinNormal(A, B)".to_owned()),
+        ..Default::default()
+    };
+    assert!(matches!(host.session.update_objects(&[g], &patch), InputResult::Error { .. }));
     for bad in ["Linje", "sin", "A", "x", "Med mellomrom", "MinNormal", "minnormal"] {
         let args = json!({ "name": bad, "inputs": [named(&host.session, "A").id,
                            named(&host.session, "B").id], "outputs": [g] });

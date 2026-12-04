@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use skolecas_doc::Document;
 use skolecas_expr::{Expr, Span};
 use skolecas_geo::{
-    Construction, DeferPolicy, GeoError, ObjectId, Point2, SliderSpec, Suggestion, Tool,
-    ToolOutcome, ToolSession, WHOLE_LINE,
+    Construction, DeferPolicy, GeoError, ObjectId, Point2, Suggestion, Tool, ToolOutcome,
+    ToolSession, WHOLE_LINE,
 };
 
 use crate::cas_engine::SymbolicCas;
@@ -20,9 +20,9 @@ use crate::perf::DrawCache;
 use crate::preserved::Preserved;
 use crate::settings::{self, DocSettings};
 use crate::{
-    CasMode, CasResult, CasRowDto, DocumentState, DrawList, InputResult, ObjectDto, ObjectPatch,
-    PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport,
-    document, draw, grid, object,
+    CasMode, CasResult, CasRowDto, DocumentState, DrawList, InputResult, ObjectDto, PickDto,
+    SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport, document, draw,
+    grid, object,
 };
 use active::ActiveTool;
 use storage::FileStatus;
@@ -72,7 +72,7 @@ pub struct Session {
     pub(crate) language: skolecas_doc::Language,
 }
 
-fn input_error(e: Message, text: &str) -> InputResult {
+pub(crate) fn input_error(e: Message, text: &str) -> InputResult {
     let error = crate::errors::explained(e, text).into();
     InputResult::Error { error, start: 0, end: text.encode_utf16().count() }
 }
@@ -305,14 +305,14 @@ impl Session {
         self.construction.objects().map(|o| object::dto(&self.construction, o, cas)).collect()
     }
 
-    fn ok(&self, id: ObjectId) -> InputResult {
+    pub(crate) fn ok(&self, id: ObjectId) -> InputResult {
         match self.dto(id) {
             Some(object) => InputResult::Ok { object: Box::new(object) },
             None => input_error(msg!("notFound"), ""),
         }
     }
 
-    fn parse(&self, text: &str) -> Result<Expr, Box<InputResult>> {
+    pub(crate) fn parse(&self, text: &str) -> Result<Expr, Box<InputResult>> {
         let parsed =
             self.construction.parse(text).and_then(|expr| match crate::errors::ambiguity(&expr) {
                 Some(message) => {
@@ -352,81 +352,6 @@ impl Session {
                 None => input_error(msg!("notFound"), text),
             },
             Err(e) => input_error(geo_error(&e, own.as_deref()), text),
-        }
-    }
-
-    /// Endre definisjon eller innstillinger. Ved feil endres ingenting.
-    pub fn update_object(&mut self, id: u64, patch: ObjectPatch) -> InputResult {
-        self.end_gesture();
-        let id = ObjectId(id);
-        let source = patch.text.clone().unwrap_or_default();
-        let Some(current) = self.construction.get(id) else {
-            return input_error(msg!("notFound"), &source);
-        };
-        let own = current.name.clone();
-        if let Some(result) = patch.text.as_deref().and_then(|t| self.reject_custom(t)) {
-            return result;
-        }
-        let expr = match &patch.text {
-            Some(text) => match self.parse(text) {
-                Ok(expr) => Some(expr),
-                Err(result) => return *result,
-            },
-            None => None,
-        };
-        let range = [patch.slider_min, patch.slider_max, patch.slider_step];
-        if range.iter().any(Option::is_some) {
-            let spec = current.slider.unwrap_or_default();
-            let merged = SliderSpec {
-                min: patch.slider_min.unwrap_or(spec.min),
-                max: patch.slider_max.unwrap_or(spec.max),
-                step: patch.slider_step.unwrap_or(spec.step),
-                ..spec
-            };
-            let valid = merged.min.is_finite()
-                && merged.max.is_finite()
-                && merged.step.is_finite()
-                && merged.min < merged.max
-                && merged.step > 0.0;
-            if !valid || current.slider.is_none() {
-                return input_error(msg!("invalidRange"), &source);
-            }
-        }
-        let result = self.construction.transaction(|c| {
-            if let Some(expr) = expr {
-                c.edit_input(id, expr)?;
-            }
-            let object = c.get(id).ok_or(GeoError::UnknownObject(id))?;
-            let mut style = object.style.clone();
-            let slider = object.slider;
-            style.visible = patch.visible.unwrap_or(style.visible);
-            style.exact = patch.exact.unwrap_or(style.exact);
-            if let Some(color) = patch.color.filter(|c| skolecas_geo::PALETTE.contains(&c.as_str()))
-            {
-                style.color = color;
-            }
-            if let Some(width) = patch.line_width.filter(|w| w.is_finite()) {
-                style.line_thickness = width.clamp(0.5, 12.0);
-            }
-            c.set_style(id, style)?;
-            if range.iter().any(Option::is_some)
-                && let Some(spec) = slider
-            {
-                c.set_slider_range(
-                    id,
-                    SliderSpec {
-                        min: patch.slider_min.unwrap_or(spec.min),
-                        max: patch.slider_max.unwrap_or(spec.max),
-                        step: patch.slider_step.unwrap_or(spec.step),
-                        ..spec
-                    },
-                )?;
-            }
-            Ok(())
-        });
-        match result {
-            Ok(()) => self.ok(id),
-            Err(e) => input_error(geo_error(&e, Some(&own)), &source),
         }
     }
 

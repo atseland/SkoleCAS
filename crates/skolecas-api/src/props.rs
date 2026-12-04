@@ -6,11 +6,12 @@ use skolecas_expr::msg;
 use skolecas_expr::to_text;
 use skolecas_geo::{
     ColorRule, DEPENDENT, Dash, GeoError, INK, LabelContent, ObjectId, PALETTE, Point2, PointStyle,
-    long_hex,
+    SliderSpec, long_hex,
 };
 
 use crate::errors::geo_error;
-use crate::{ErrorDto, ObjectKind, Session};
+use crate::session::input_error;
+use crate::{InputResult, ObjectKind, Session};
 
 const MAX_LAYER: u8 = 9;
 const MAX_CAPTION: usize = 200;
@@ -46,14 +47,16 @@ pub struct PropsDto {
     pub color_rule: Vec<String>,
 }
 
-/// Endringer. Felter som mangler, beholdes. Navn og definisjon gjelder bare ett objekt.
+/// Endringer av objekter. Felter som mangler, beholdes. Navn og definisjon gjelder bare ett objekt.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct PropsPatch {
+pub struct ObjectPatch {
     pub name: Option<String>,
     pub definition: Option<String>,
     pub caption: Option<String>,
     pub visible: Option<bool>,
+    /// Vis verdien eksakt.
+    pub exact: Option<bool>,
     pub label_visible: Option<bool>,
     pub label_content: Option<LabelContent>,
     pub color: Option<String>,
@@ -67,6 +70,9 @@ pub struct PropsPatch {
     pub layer: Option<u8>,
     pub fixed: Option<bool>,
     pub selectable: Option<bool>,
+    pub slider_min: Option<f64>,
+    pub slider_max: Option<f64>,
+    pub slider_step: Option<f64>,
     pub slider_shown: Option<bool>,
     /// Hvor en glider som slås på, legges.
     pub slider_at: Option<[f64; 2]>,
@@ -76,15 +82,26 @@ pub struct PropsPatch {
     pub color_rule: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "status", rename_all = "camelCase")]
-pub enum PropsResult {
-    Ok,
-    Error {
-        /// Feltet i dialogen feilen gjelder.
-        field: String,
-        error: ErrorDto,
-    },
+impl ObjectPatch {
+    /// Gliderområdet etter endringen. `None` når den ikke gjelder området.
+    fn slider_range(&self, current: Option<SliderSpec>) -> Option<Result<SliderSpec, GeoError>> {
+        let changed = [self.slider_min, self.slider_max, self.slider_step];
+        if changed.iter().all(Option::is_none) {
+            return None;
+        }
+        let spec = current.unwrap_or_default();
+        let merged = SliderSpec {
+            min: self.slider_min.unwrap_or(spec.min),
+            max: self.slider_max.unwrap_or(spec.max),
+            step: self.slider_step.unwrap_or(spec.step),
+            ..spec
+        };
+        let valid = current.is_some()
+            && [merged.min, merged.max, merged.step].iter().all(|v| v.is_finite())
+            && merged.min < merged.max
+            && merged.step > 0.0;
+        Some(if valid { Ok(merged) } else { Err(invalid(msg!("invalidRange"))) })
+    }
 }
 
 /// Fargen slik den lagres: et navn fra paletten, eller en egen farge som `#rrggbb`.
@@ -144,38 +161,51 @@ impl Session {
             .collect()
     }
 
-    /// Endre egenskapene til objektene, som ett angresteg. Ved feil endres ingenting.
-    pub fn set_props(&mut self, ids: &[u64], patch: &PropsPatch) -> PropsResult {
+    /// Endre definisjon, utseende eller innstillinger for objektene, som ett angresteg. Ved feil
+    /// endres ingenting. Svaret har med det første objektet.
+    pub fn update_objects(&mut self, ids: &[u64], patch: &ObjectPatch) -> InputResult {
         self.end_gesture();
+        let first = ids.first().map(|&id| ObjectId(id));
+        let known = |id: &u64| self.construction.get(ObjectId(*id)).is_some();
+        let Some(first) = first.filter(|_| ids.iter().all(known)) else {
+            return input_error(msg!("notFound"), "");
+        };
         let single = ids.len() == 1;
-        let mut field = "";
+        let own = self.construction.get(first).filter(|_| single).map(|o| o.name.clone());
+        // En feil med en ny definisjon merkes i den; ellers er det ingen tekst å peke i.
+        let mut source = "";
+        let mut definition = None;
+        if single && let Some(text) = &patch.definition {
+            let current = self.construction.definition_expr(first).map(|e| to_text(&e));
+            if current.ok().as_ref() != Some(text) {
+                source = text;
+                if let Some(result) = self.reject_custom(text) {
+                    return result;
+                }
+                match self.parse(text) {
+                    Ok(expr) => definition = Some(expr),
+                    Err(result) => return *result,
+                }
+            }
+        }
         let result = self.construction.transaction(|c| {
             for &raw in ids {
                 let id = ObjectId(raw);
-                if single && let Some(text) = &patch.definition {
-                    field = "definition";
-                    let current = c.definition_expr(id).map(|e| to_text(&e))?;
-                    if *text != current {
-                        let expr = c.parse(text).map_err(|e| invalid(e.message))?;
-                        c.edit_input(id, expr)?;
-                    }
+                if let Some(expr) = definition.take() {
+                    c.edit_input(id, expr)?;
                 }
                 if single && let Some(name) = &patch.name {
-                    field = "name";
                     c.rename(id, name)?;
                 }
-                field = "style";
                 let object = c.get(id).ok_or(GeoError::UnknownObject(id))?;
                 let mut style = object.style.clone();
                 let slider = object.slider;
                 style.visible = patch.visible.unwrap_or(style.visible);
+                style.exact = patch.exact.unwrap_or(style.exact);
                 style.label_visible = patch.label_visible.unwrap_or(style.label_visible);
                 if let Some(color) = &patch.color {
-                    let Some(color) = stored_color(color) else {
-                        field = "color";
-                        return Err(invalid(msg!("prop.colorForm")));
-                    };
-                    style.color = color;
+                    style.color =
+                        stored_color(color).ok_or_else(|| invalid(msg!("prop.colorForm")))?;
                     // En valgt farge erstatter den dynamiske.
                     style.look.color_rule = None;
                 }
@@ -196,7 +226,6 @@ impl Session {
                 look.unselectable = patch.selectable.map_or(look.unselectable, |s| !s);
                 c.set_style(id, style)?;
                 if let Some(channels) = &patch.color_rule {
-                    field = "colorRule";
                     let channels = channels
                         .iter()
                         .map(|t| c.parse(t.trim()).map_err(|e| invalid(e.message)))
@@ -209,18 +238,19 @@ impl Session {
                     c.set_color_rule(id, rule)?;
                 }
                 if let Some(text) = &patch.condition {
-                    field = "condition";
                     let condition = match text.trim() {
                         "" => None,
                         text => Some(c.parse(text).map_err(|e| invalid(e.message))?),
                     };
                     c.set_condition(id, condition)?;
                 }
+                if let Some(range) = patch.slider_range(slider) {
+                    c.set_slider_range(id, range?)?;
+                }
                 if let Some(shown) = patch.slider_shown
                     && let Some(spec) = slider
                     && spec.position.is_some() != shown
                 {
-                    field = "slider";
                     let at =
                         patch.slider_at.map_or(Point2::new(0.0, 0.0), |[x, y]| Point2::new(x, y));
                     c.set_slider_position(id, shown.then_some(at))?;
@@ -236,10 +266,8 @@ impl Session {
         }
         self.record_traces();
         match result {
-            Ok(()) => PropsResult::Ok,
-            Err(e) => {
-                PropsResult::Error { field: field.to_owned(), error: geo_error(&e, None).into() }
-            }
+            Ok(()) => self.ok(first),
+            Err(e) => input_error(geo_error(&e, own.as_deref()), source),
         }
     }
 

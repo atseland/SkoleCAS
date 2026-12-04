@@ -335,7 +335,7 @@ describe("3D", () => {
     await print.waitFor({ state: "detached" });
     // Et skjult objekt forsvinner fra scenen.
     assert.ok((await scene()).items.some((i) => i.object === id));
-    await t.rpc("update_object", { id, patch: { visible: false } });
+    await t.rpc("update_object", { ids: [id], patch: { visible: false } });
     assert.ok(!(await scene()).items.some((i) => i.object === id));
   });
 

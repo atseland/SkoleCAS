@@ -5,7 +5,7 @@ use skolecas_doc::{AngleUnit, Rounding, RoundingMode};
 
 use super::*;
 use crate::{
-    CalcResult, DocSettings, Host, ImageRequest, LayoutState, PanelSize, PropsPatch, PropsResult,
+    CalcResult, DocSettings, Host, ImageRequest, InputResult, LayoutState, ObjectPatch, PanelSize,
     ViewUpdate, rpc,
 };
 
@@ -178,12 +178,12 @@ fn properties_apply_to_several_objects_and_survive_saving() {
     let a = ok(&mut s, "A = (1, 1)").id;
     let b = ok(&mut s, "B = (2, 1)").id;
     ok(&mut s, "k = 1");
-    let patch: PropsPatch = serde_json::from_value(json!({
+    let patch: ObjectPatch = serde_json::from_value(json!({
         "color": "#123456", "dash": "dotted", "pointStyle": "cross", "layer": 12,
         "labelContent": "nameAndValue", "condition": "k > 2", "fixed": true,
     }))
     .unwrap();
-    assert_eq!(s.set_props(&[a, b], &patch), PropsResult::Ok);
+    assert!(matches!(s.update_objects(&[a, b], &patch), InputResult::Ok { .. }));
     for props in s.object_props(&[a, b]) {
         assert_eq!(
             (props.color.as_str(), props.layer, props.condition.as_str(), props.fixed),
@@ -204,14 +204,13 @@ fn properties_apply_to_several_objects_and_survive_saving() {
     assert_eq!(s.object_props(&[a])[0].color, "--obj-5");
     assert_eq!(s.object_props(&[b])[0].condition, "");
 
-    let bad = PropsPatch { condition: Some("ukjent_1 > 0".into()), ..PropsPatch::default() };
-    assert!(
-        matches!(s.set_props(&[a], &bad), PropsResult::Error { field, .. } if field == "condition")
-    );
-    let colour = PropsPatch { color: Some("red".into()), ..PropsPatch::default() };
-    assert!(
-        matches!(s.set_props(&[a], &colour), PropsResult::Error { field, .. } if field == "color")
-    );
+    let bad = ObjectPatch { condition: Some("ukjent_1 > 0".into()), ..ObjectPatch::default() };
+    assert!(matches!(s.update_objects(&[a], &bad), InputResult::Error { .. }));
+    let colour = ObjectPatch { color: Some("red".into()), ..ObjectPatch::default() };
+    assert!(matches!(
+        s.update_objects(&[a], &colour),
+        InputResult::Error { ref error, .. } if error.message.contains("#rrggbb")
+    ));
 }
 
 /// Id-ene til punktene i tegnelisten.
@@ -235,12 +234,12 @@ fn inequalities_texts_and_sliders_are_drawn_and_exported() {
     ok(&mut s, "Tekst(\"<Hei> & hå\", (1, 2))");
     ok(&mut s, "LaTeX(\"\\\\frac{1}{2}\", (-1, 2))");
     let k = ok(&mut s, "k = 2").id;
-    let patch = PropsPatch {
+    let patch = ObjectPatch {
         slider_shown: Some(true),
         slider_at: Some([-4.0, 4.0]),
-        ..PropsPatch::default()
+        ..ObjectPatch::default()
     };
-    assert_eq!(s.set_props(&[k], &patch), PropsResult::Ok);
+    assert!(matches!(s.update_objects(&[k], &patch), InputResult::Ok { .. }));
 
     let list = s.draw_list("graphics", &viewport());
     let dashed = |id| {
@@ -388,8 +387,8 @@ fn an_unknown_language_in_the_app_settings_keeps_the_rest() {
 fn short_colours_are_accepted_and_stored_long() {
     let mut s = session();
     let a = ok(&mut s, "A = (1, 1)").id;
-    let patch: PropsPatch = serde_json::from_value(json!({ "color": "#a1c" })).unwrap();
-    assert_eq!(s.set_props(&[a], &patch), PropsResult::Ok);
+    let patch: ObjectPatch = serde_json::from_value(json!({ "color": "#a1c" })).unwrap();
+    assert!(matches!(s.update_objects(&[a], &patch), InputResult::Ok { .. }));
     assert_eq!(s.object_props(&[a])[0].color, "#aa11cc");
     change(&mut s, |c| c.graphics.background = "#123".into());
     assert_eq!(s.settings().graphics.background, "#112233");

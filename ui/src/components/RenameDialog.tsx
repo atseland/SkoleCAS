@@ -1,7 +1,7 @@
 // Nytt navn på ett objekt, uten resten av egenskapene.
 import { createSignal, Show } from "solid-js";
 import { errorText, t } from "../i18n";
-import { prefsApi } from "../prefsApi";
+import { api } from "../api";
 import { change, objects } from "../state";
 import Dialog from "./Dialog";
 import Formula from "./Formula";
@@ -16,9 +16,9 @@ export default function RenameDialog(props: { id: number; onClose: () => void })
     event.preventDefault();
     const next = name().trim();
     if (next === before) return props.onClose();
-    const result = await change(prefsApi.setProps([props.id], { name: next }));
+    const result = await change(api.updateObject(props.id, { name: next }));
     if (!result) return;
-    if (result.status === "error") setProblem(errorText(result.error));
+    if (result.status === "error") setProblem(errorText(result));
     else props.onClose();
   }
 
