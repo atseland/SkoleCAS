@@ -40,6 +40,7 @@
 //! (f.eks. en glider `a`). Gi det samme miljøet hver gang, og kall
 //! [`Sheet::recalculate_external`] når et eksternt objekt endres.
 
+mod aggregate;
 mod csv;
 mod edit;
 mod error;
@@ -59,4 +60,4 @@ pub use format::{Align, CellFormat, exchange_number, format_number};
 pub use functions::function_names;
 pub use patch::SheetPatch;
 pub use refs::{CellRange, CellRef, MAX_COLS, MAX_ROWS, column_index, column_name};
-pub use sheet::{Precedents, Sheet, Value, comma_number, parse_number};
+pub use sheet::{GraphNode, Segment, Sheet, Value, comma_number, parse_number, strongly_connected};
