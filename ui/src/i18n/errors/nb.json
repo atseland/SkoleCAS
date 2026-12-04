@@ -66,6 +66,7 @@
   "error.cas.notList": "Forventet et uttrykk, ikke en liste.",
   "error.cas.notPoint": "Forventet et uttrykk, ikke et punkt.",
   "error.cas.notRelation": "Forventet et uttrykk, ikke en likning eller ulikhet.",
+  "error.cas.ifUndecided": "«Hvis» regnes bare ut når vilkåret kan avgjøres. Gi de ukjente en verdi, eller skriv funksjonen i algebrafeltet for å tegne den.",
   "error.cas.noMatrices": "Matriser støttes ikke ennå.",
   "error.cas.notInterval": "Forventet et uttrykk, ikke et intervall.",
   "error.cas.notText": "Forventet et uttrykk, ikke en tekst.",

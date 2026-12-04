@@ -7,10 +7,11 @@ use std::collections::BTreeMap;
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
-use skolecas_expr::{BinaryOp, Constant, Expr, Number, UnaryOp};
+use skolecas_expr::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
 
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Cn, Node};
+use crate::simplify;
 
 /// Oversett et algebraisk uttrykk (ikke likninger eller lister) til kanonisk form.
 pub(crate) fn from_expr(expr: &Expr) -> Result<Node> {
@@ -54,6 +55,7 @@ fn build(expr: &Expr) -> Result<Node> {
                 }
             }
         }
+        Expr::Call { name, args } if name == "If" && args.len() >= 2 => conditional(args)?,
         Expr::Call { name, args } => {
             let args = args.iter().map(build).collect::<Result<Vec<_>>>()?;
             node::func(name, args)
@@ -67,6 +69,54 @@ fn build(expr: &Expr) -> Result<Node> {
         Expr::Matrix(_) => return unsupported(msg!("cas.noMatrices")),
         Expr::Interval { .. } => return invalid(msg!("cas.notInterval")),
         Expr::Text(_) => return invalid(msg!("cas.notText")),
+    })
+}
+
+/// `If(vilkår, verdi, …, ellers)`: verdien av grenen som gjelder. Motoren har ingen stykkevise
+/// svar, så vilkårene må kunne avgjøres. Bare grenen som velges, oversettes.
+fn conditional(args: &[Expr]) -> Result<Node> {
+    let (pairs, rest) = args.as_chunks::<2>();
+    for [test, value] in pairs {
+        match truth(test)? {
+            Some(true) => return build(value),
+            Some(false) => {}
+            None => return unsupported(msg!("cas.ifUndecided")),
+        }
+    }
+    match rest {
+        [otherwise] => build(otherwise),
+        _ => Ok(Node::Undefined),
+    }
+}
+
+/// Er vilkåret sant? Regnes eksakt (`0.1 + 0.2 > 0.3` er usant). `None` når det ikke kan avgjøres.
+fn truth(test: &Expr) -> Result<Option<bool>> {
+    let compared = |lhs: &Expr, rhs: &Expr| -> Result<Option<i8>> {
+        let difference = simplify::simplify(&node::sub(build(lhs)?, build(rhs)?))?;
+        Ok(simplify::sign(&difference))
+    };
+    Ok(match test {
+        Expr::Relation { op, lhs, rhs } => compared(lhs, rhs)?.map(|s| match op {
+            RelOp::Lt => s < 0,
+            RelOp::Le => s <= 0,
+            RelOp::Gt => s > 0,
+            RelOp::Ge => s >= 0,
+            RelOp::Ne => s != 0,
+        }),
+        Expr::Equation { lhs, rhs } => compared(lhs, rhs)?.map(|s| s == 0),
+        Expr::Unary { op: UnaryOp::Not, expr } => truth(expr)?.map(|t| !t),
+        Expr::Binary { op: op @ (BinaryOp::And | BinaryOp::Or), lhs, rhs } => {
+            // Den ene siden avgjør alene når den er usann for «og», sann for «eller».
+            let decisive = *op == BinaryOp::Or;
+            match (truth(lhs)?, truth(rhs)?) {
+                (Some(a), _) if a == decisive => Some(decisive),
+                (_, Some(b)) if b == decisive => Some(decisive),
+                (Some(_), Some(_)) => Some(!decisive),
+                _ => None,
+            }
+        }
+        // Et tall er sant når det ikke er null.
+        other => simplify::sign(&simplify::simplify(&build(other)?)?).map(|s| s != 0),
     })
 }
 
