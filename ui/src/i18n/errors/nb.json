@@ -14,6 +14,7 @@
   "error.reservedName": "«{name}» er navnet på en kommando og kan ikke brukes på et objekt.",
   "error.noAnswer": "Det finnes ingen tidligere svar.",
   "error.calc.conditionalAnswer": "«{name}» gjelder bare med et vilkår og kan ikke regnes videre med slik: {reason}",
+  "error.calc.conditionPlace": "Vilkåret kan bare stå ved svaret selv eller i en liste.",
   "error.calc.noSuchAnswer": "Det finnes ikke noe svar «{name}».",
   "error.calc.unreadAnswer": "Svaret «{name}» kan ikke leses igjen: {reason}",
   "error.raw": "{text}",

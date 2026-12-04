@@ -89,6 +89,25 @@ fn calculating_with_a_conditional_answer_explains_why_not() {
     }
 }
 
+/// Et vilkår kan stå ved svaret selv og ledd i en liste. Andre steder ville den interne formen
+/// vist seg, så utregningen avslås.
+#[test]
+fn a_condition_never_shows_in_its_internal_form() {
+    let s = Session::new();
+    for input in ["Løs(a x = 1, x)", "Løs(sin(x) = 1/2)", "Sum(a^k, k, 0, inf)"] {
+        let first = answer(&s, input, &[]);
+        let earlier = [first.reuse];
+        for again in ["(ans, 1)", "f(x) = ans"] {
+            let (code, message) = refused(&s, again, &earlier);
+            assert_eq!(code, "calc.conditionalAnswer", "{input} {again}: {message}");
+        }
+        let listed = answer(&s, "{ans}", &earlier);
+        assert_eq!(listed.exact.text, format!("{{{}}}", first.exact.text), "{input}");
+    }
+    // Uten vilkår kan svaret stå hvor som helst.
+    assert_eq!(answer(&s, "(ans, 1)", &["2".to_owned()]).exact.text, "(2, 1)");
+}
+
 #[test]
 fn missing_answers_are_named() {
     let s = Session::new();

@@ -95,6 +95,13 @@ fn conditional(answer: &Expr) -> bool {
     skolecas_cas::display_text(answer) != to_text(answer)
 }
 
+/// Står et vilkår i `expr` et sted der `shown`, teksten svaret vises med, har den interne formen?
+/// Vilkår skrives ut ved svaret selv og i lister, men ikke i punkter eller funksjonsuttrykk.
+fn unrendered(expr: &Expr, shown: &str) -> bool {
+    matches!(expr, Expr::Call { .. }) && conditional(expr) && shown.contains(&to_text(expr))
+        || expr.children().into_iter().any(|part| unrendered(part, shown))
+}
+
 fn failure(e: Message, text: &str) -> CalcResult {
     let error = crate::errors::explained(e, text).into();
     CalcResult::Error { error, start: 0, end: text.encode_utf16().count() }
@@ -191,6 +198,9 @@ impl Session {
         };
         let question = cas_engine::with_functions(&asked, &definitions);
         let read = angles::read_back(degrees, &question, &exact);
+        if limited.is_some() && unrendered(&read, &skolecas_cas::display_text(&read)) {
+            return failure(refusal(msg!("calc.conditionPlace")), text);
+        }
         // Desimaltallene regnes av svaret på radianform.
         let number = eval_f64(&exact, &EmptyEnv).ok().filter(|v| v.is_finite());
         // Vinkelsvar på likninger har gradtegn.

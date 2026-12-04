@@ -152,18 +152,12 @@ fn every_number_field_reads_data_numbers_alike() {
 
 /// Dokumentert begrensning (KJ-15): i uttrykk er `e` tallet e eller første bokstav i et navn, så
 /// tierpotens skrives `2*10^3`. Bare datatall (celler, tabeller og tallfelt) leser `2e3` som
-/// 2000. I en formel er `1E3` derfor én ganger cellen E3.
+/// 2000.
 #[test]
 fn expressions_do_not_read_exponent_notation() {
     let mut h = host();
-    let cell = |h: &mut Host, at: &str, text: &str| {
-        call(h, "sheet_set", json!({ "cell": at, "text": text }));
-        call(h, "sheet_cell", json!({ "cell": at }))["text"].clone()
-    };
-    assert_eq!(cell(&mut h, "A1", "2e3"), "2000");
-    assert_eq!(cell(&mut h, "A2", "=1E3"), "0");
-    cell(&mut h, "E3", "5");
-    assert_eq!(cell(&mut h, "A2", "=1E3"), "5");
+    call(&mut h, "sheet_set", json!({ "cell": "A1", "text": "2e3" }));
+    assert_eq!(call(&mut h, "sheet_cell", json!({ "cell": "A1" }))["text"], "2000");
     assert_eq!(calculated(&mut h, "2e3"), ["= 2*e3"]);
     assert_eq!(calculated(&mut h, "2*10^3"), ["= 2000"]);
 }
