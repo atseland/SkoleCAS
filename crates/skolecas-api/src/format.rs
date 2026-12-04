@@ -2,9 +2,9 @@
 
 use std::cell::Cell;
 
-use skolecas_doc::{Rounding, RoundingMode};
+use skolecas_doc::{Language, Rounding, RoundingMode};
 use skolecas_expr::format::{Precision, number_latex, number_text, trim_zeros};
-use skolecas_expr::{Expr, Number};
+use skolecas_expr::{Expr, LanguageScope, Number, language_scope};
 
 use crate::ValueDto;
 
@@ -16,7 +16,15 @@ thread_local! {
 
 /// Gjelder til verdien slippes; da kommer de forrige valgene tilbake.
 #[must_use]
-pub(crate) struct FormatScope(Option<Rounding>, bool);
+pub(crate) struct FormatScope(Option<Rounding>, bool, Option<LanguageScope>);
+
+impl FormatScope {
+    /// Skriv også ordene i svarene på dette språket så lenge verdien lever.
+    pub(crate) fn in_language(mut self, language: Language) -> Self {
+        self.2 = Some(language_scope(language.code()));
+        self
+    }
+}
 
 impl Drop for FormatScope {
     fn drop(&mut self) {
@@ -27,7 +35,7 @@ impl Drop for FormatScope {
 
 /// Vis tall med `rounding` (`None` er standardvisningen), og vinkler i radianer hvis `radians`.
 pub(crate) fn scope(rounding: Option<Rounding>, radians: bool) -> FormatScope {
-    FormatScope(ROUNDING.replace(rounding), RADIANS.replace(radians))
+    FormatScope(ROUNDING.replace(rounding), RADIANS.replace(radians), None)
 }
 
 /// Skal vinkelobjekter vises i radianer?

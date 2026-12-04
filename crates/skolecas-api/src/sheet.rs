@@ -630,7 +630,7 @@ pub(crate) fn call_file(
             let (suggested, document) = {
                 let host = lock(host);
                 let name = host.session.document_state().name;
-                let name = name.unwrap_or_else(|| host.untitled.clone());
+                let name = name.unwrap_or_else(|| host.untitled());
                 (format!("{name}.csv"), host.document())
             };
             let Some(path): Option<PathBuf> = chooser.save_csv_path(&suggested) else {

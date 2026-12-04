@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { start } from "./harness.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const target = process.argv[2] ?? resolve(here, "../../docs/screenshots/wave2.png");
+const target = process.argv[2] ?? resolve(here, "../../docs/screenshots/app-final.png");
 
 const t = await start();
 try {

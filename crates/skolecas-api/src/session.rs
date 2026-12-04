@@ -62,6 +62,8 @@ pub struct Session {
     pub(crate) tools: crate::custom_tools::Tools,
     /// Det som sist ble kopiert i regnearket. Hører ikke til dokumentet, så det overlever «Nytt».
     pub(crate) clipboard: Option<crate::clipboard::Clipboard>,
+    /// Grensesnittets språk, til tekstene motoren skriver. Hører ikke til dokumentet.
+    pub(crate) language: skolecas_doc::Language,
 }
 
 fn input_error(e: Message, text: &str) -> InputResult {
@@ -179,6 +181,16 @@ impl Session {
             perspectives: Vec::new(),
             tools: Default::default(),
             clipboard: None,
+            language: Default::default(),
+        }
+    }
+
+    /// Skriv svar, eksporter og filer på dette språket.
+    pub fn set_language(&mut self, language: skolecas_doc::Language) {
+        if language != self.language {
+            self.language = language;
+            // Etikettene i tegnelisten kan ha ord i seg.
+            self.draw_cache.get_mut().clear();
         }
     }
 

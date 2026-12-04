@@ -31,9 +31,9 @@ function report(kind: string, detail: unknown) {
   }
 }
 
-window.addEventListener("error", (e) => report("Feil", e.error ?? e.message));
-window.addEventListener("unhandledrejection", (e) => report("Avvist løfte", e.reason));
+window.addEventListener("error", (e) => report("error", e.error ?? e.message));
+window.addEventListener("unhandledrejection", (e) => report("unhandledrejection", e.reason));
 
 export function reportStartup(error: unknown) {
-  report("Oppstart", error);
+  report("startup", error);
 }

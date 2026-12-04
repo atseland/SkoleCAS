@@ -40,6 +40,7 @@ import { coalescing, serial } from "../queue";
 import { cssColors } from "../canvas";
 import { listenZoom } from "../canvasGestures";
 import HistoryCorner from "./HistoryCorner";
+import { createWording } from "../wording";
 
 const ZOOM_STEP = 1.3;
 const TURN_STEP = Math.PI / 36;
@@ -76,7 +77,7 @@ export default function SpaceView() {
   const [ready, setReady] = createSignal(false);
   const [size, setSize] = createSignal({ width: 0, height: 0 });
   const [content, setContent] = createSignal<{ scene: Scene; quality: Quality; revision: number }>();
-  const [failure, setFailure] = createSignal<string>();
+  const [failure, setFailure] = createWording();
   const [selected, setSelected] = createSignal<number | null>(null);
   const [hover, setHover] = createSignal<Hit>();
   const [spinning, setSpinning] = createSignal(false);
@@ -96,9 +97,9 @@ export default function SpaceView() {
     try {
       const scene = await spaceApi.scene(viewBox(orbit()), quality);
       setContent({ scene, quality, revision: at });
-      setFailure(undefined);
+      setFailure();
     } catch (reason) {
-      setFailure(t("engine.failed", { reason: String(reason) }));
+      setFailure(() => t("engine.failed", { reason: String(reason) }));
     }
   });
 
@@ -478,7 +479,7 @@ export default function SpaceView() {
       view = new SpaceRenderer(canvas);
       setReady(true);
     } catch {
-      setFailure(t("space.noWebgl"));
+      setFailure(() => t("space.noWebgl"));
     }
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;

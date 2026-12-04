@@ -57,10 +57,10 @@ export async function showCopied(ids: number[], points: [number, number][]) {
   try {
     const unequal = await fit(points);
     const revision = documentState().revision;
-    const text = t("dataview.copied", { data, model });
-    inform(unequal ? `${text} ${t("dataview.unequal")}` : text, "info", {
+    const copied = () => t("dataview.copied", { data, model });
+    inform(unequal ? () => `${copied()} ${t("dataview.unequal")}` : copied, "info", {
       action: {
-        label: t("flow.undo"),
+        label: () => t("flow.undo"),
         run: () => {
           pauseAll();
           void change(flowApi.undoAt(revision)).then(async (undone) => {

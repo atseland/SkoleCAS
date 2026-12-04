@@ -59,8 +59,9 @@ const FUNCTIONS: KeyDef[][] = [
 const letters = (upper: boolean): KeyDef[][] => {
   const row = (chars: string) => plain(...(upper ? chars.toUpperCase() : chars));
   return [
-    row("qwertyuiopå"),
-    row("asdfghjkløæ"),
+    // De to øverste radene har bokstavene språket skriver.
+    row(t("keyboard.lettersTop")),
+    row(t("keyboard.lettersMiddle")),
     [...row("zxcvbnm"), ...plain("(", ")", "'", '"')],
   ];
 };

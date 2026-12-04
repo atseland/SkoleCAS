@@ -5,7 +5,7 @@ use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::path::{Path, PathBuf};
 
-use skolecas_doc::{Document, FILE_EXTENSION, RecentFiles};
+use skolecas_doc::{Document, FILE_EXTENSION, Language, RecentFiles};
 
 use crate::appdata::AppData;
 use crate::exam::Exam;
@@ -26,8 +26,6 @@ pub struct Host {
     pub(crate) recovery: Option<Document>,
     /// Innholdsnummeret i den siste sikkerhetskopien.
     autosaved: Option<u64>,
-    /// Navnet på et dokument som aldri er lagret, på brukerens språk.
-    pub untitled: String,
     pub(crate) app: AppSettings,
     pub(crate) exam: Exam,
     /// Perspektivene som er lagret for alle dokumenter.
@@ -76,7 +74,6 @@ impl Host {
             recent,
             recovery,
             autosaved: None,
-            untitled: "Uten navn".to_owned(),
             app,
             exam,
             perspectives,
@@ -91,10 +88,20 @@ impl Host {
         host
     }
 
+    /// Språket brukeren har valgt.
+    pub fn language(&self) -> Language {
+        self.app.language.unwrap_or_default()
+    }
+
+    /// Navnet på et dokument som aldri er lagret, på brukerens språk.
+    pub(crate) fn untitled(&self) -> String {
+        msg!("word.untitled").in_language(self.language().code())
+    }
+
     /// Vindustittelen, med merke for ulagrede endringer.
     pub fn title(&self) -> String {
         let state = self.session.document_state();
-        let name = state.name.unwrap_or_else(|| self.untitled.clone());
+        let name = state.name.unwrap_or_else(|| self.untitled());
         let mark = if state.dirty { " •" } else { "" };
         format!("{name}{mark} – SkoleCAS")
     }
@@ -132,7 +139,7 @@ impl Host {
         self.recovery.as_ref().map(|d| {
             Some(d.metadata.title.clone())
                 .filter(|t| !t.is_empty())
-                .unwrap_or_else(|| self.untitled.clone())
+                .unwrap_or_else(|| self.untitled())
         })
     }
 
@@ -231,7 +238,7 @@ impl Host {
 
     /// Navnet «Lagre som» foreslår.
     pub fn suggested_file_name(&self) -> String {
-        let name = self.session.document_state().name.unwrap_or_else(|| self.untitled.clone());
+        let name = self.session.document_state().name.unwrap_or_else(|| self.untitled());
         format!("{name}.{FILE_EXTENSION}")
     }
 

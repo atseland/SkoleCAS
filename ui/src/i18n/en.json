@@ -132,6 +132,8 @@
   "key.square": "Squared",
   "key.power": "Power",
   "key.abs": "Absolute value",
+  "keyboard.lettersTop": "qwertyuiop",
+  "keyboard.lettersMiddle": "asdfghjkl",
   "file.menu": "File",
   "file.new": "New",
   "file.open": "Open …",

@@ -87,7 +87,7 @@ export const copiedInside = (text: string) => void (inside = normal(text));
 const guarded = () => examActive() && exam().blockPaste;
 
 function refused() {
-  inform(t("exam.pasteBlocked"));
+  inform(() => t("exam.pasteBlocked"));
   report("pasteBlocked");
 }
 

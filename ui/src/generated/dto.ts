@@ -284,6 +284,21 @@ export interface CalcAnswer {
   decimalResult: ResultLine[];
   /** Forklaringen under en tom løsningsmengde. */
   note?: EngineError;
+  /**
+   * Svaret på de andre språkene når ordlyden er en annen der, så historikken i grensesnittet
+   * følger språkvalget.
+   */
+  translations: CalcTranslation[];
+}
+
+/** Et svar fra kalkulatoren skrevet på språket `language`. */
+export interface CalcTranslation {
+  language: import("../i18n").Language;
+  inputLatex: string;
+  exact: Value;
+  decimal: Value;
+  result: ResultLine[];
+  decimalResult: ResultLine[];
 }
 
 /** Svaret fra `calculate`. */

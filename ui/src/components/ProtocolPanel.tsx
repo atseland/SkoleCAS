@@ -200,7 +200,7 @@ export default function ProtocolPanel() {
   async function save(format: "markdown" | "html") {
     try {
       const { done } = await protocolApi.save(format, language());
-      if (done) inform(t("protocol.saved"));
+      if (done) inform(() => t("protocol.saved"));
     } catch (reason) {
       fail(reason);
     }

@@ -1,5 +1,6 @@
 //! Objektene slik algebrafeltet viser dem.
 
+use skolecas_expr::msg;
 use skolecas_expr::{Expr, Message, Number, to_latex, to_text};
 use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as Kind, Point2};
 
@@ -183,8 +184,8 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     if object.is_predicate()
         && let GeoValue::Number(v) = object.value
     {
-        let word = if v == 0.0 { "usann" } else { "sann" };
-        return Some(ValueDto { text: word.to_owned(), latex: format!(r"\text{{{word}}}") });
+        let word = if v == 0.0 { msg!("word.false") } else { msg!("word.true") }.localized();
+        return Some(ValueDto { latex: format!(r"\text{{{word}}}"), text: word });
     }
     if object.kind.is_sampled() || object.kind == Kind::Text {
         return (!object.value.is_defined()).then(|| Value::Number(f64::NAN).dto());

@@ -45,7 +45,8 @@ export default function AlgebraPanel() {
       // En ny definisjon med samme navn erstatter den gamle; det sies fra om.
       const old = before.get(result.object.id);
       if (old !== undefined && old !== result.object.text) {
-        informStep(t("flow.redefined", { name: result.object.name ?? old }));
+        const name = result.object.name ?? old;
+        informStep(() => t("flow.redefined", { name }));
       }
       void announceObjects(t("a11y.added"), [result.object.id]);
       list.querySelector(`[aria-current="true"]`)?.scrollIntoView({ block: "nearest" });
@@ -60,7 +61,7 @@ export default function AlgebraPanel() {
     if (report && others.length > 0) {
       const key = others.length === 1 ? "flow.deletedOne" : "flow.deletedMany";
       const values = { name: report.name, count: others.length, others: others.join(", ") };
-      informStep(t(key, values), report.revision);
+      informStep(() => t(key, values), report.revision);
     }
     const next = rows()[Math.min(at, rows().length - 1)];
     if (next) next.focus();
@@ -81,7 +82,7 @@ export default function AlgebraPanel() {
 
   async function showRow(row: number) {
     const result = await change(api.casShow(row, true));
-    if (result?.status === "error") inform(errorText(result), "error");
+    if (result?.status === "error") inform(() => errorText(result), "error");
   }
 
   function navigate(event: KeyboardEvent) {

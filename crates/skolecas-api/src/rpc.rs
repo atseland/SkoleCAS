@@ -167,11 +167,6 @@ struct Calculate {
 }
 
 #[derive(Deserialize)]
-struct Name {
-    name: String,
-}
-
-#[derive(Deserialize)]
 struct Accept {
     accept: bool,
 }
@@ -245,10 +240,6 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             reply(host.session.calculate(&a.text, &a.answers))
         }
         "document_state" => reply(host.session.document_state()),
-        "set_untitled_name" => {
-            host.untitled = arguments::<Name>(args)?.name;
-            reply(())
-        }
         "new_document" => reply(host.new_document()?),
         "recent_files" => reply(host.recent_files()),
         "recoverable" => reply(host.recoverable()),

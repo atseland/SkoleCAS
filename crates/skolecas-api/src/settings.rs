@@ -240,11 +240,12 @@ impl Session {
         }
     }
 
-    /// Gjør avrunding og vinkelvisning gjeldende så lenge verdien lever.
+    /// Gjør avrunding, vinkelvisning og språk gjeldende så lenge verdien lever.
     pub(crate) fn format_scope(&self) -> FormatScope {
         let settings = &self.frame.settings;
         let rounding = Some(settings.rounding).filter(|r| *r != DEFAULT_ROUNDING);
         format::scope(rounding, settings.angle_unit == AngleUnit::Radians)
+            .in_language(self.language)
     }
 
     pub fn view_state(&self) -> ViewState {

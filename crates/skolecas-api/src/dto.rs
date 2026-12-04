@@ -502,6 +502,21 @@ pub struct CalcDto {
     /// Forklaringen under en tom løsningsmengde.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<ErrorDto>,
+    /// Svaret på de andre språkene når ordlyden er en annen der, så historikken i grensesnittet
+    /// følger språkvalget.
+    pub translations: Vec<CalcTranslation>,
+}
+
+/// Et svar fra kalkulatoren skrevet på språket `language`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalcTranslation {
+    pub language: skolecas_doc::Language,
+    pub input_latex: String,
+    pub exact: ValueDto,
+    pub decimal: ValueDto,
+    pub result: Vec<ResultLine>,
+    pub decimal_result: Vec<ResultLine>,
 }
 
 /// Svaret fra `calculate`.
