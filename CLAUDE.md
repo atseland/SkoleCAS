@@ -5,7 +5,15 @@ Clean room: ikke kopier kode, tekst, ikoner eller ressurser fra GeoGebra.
 Roller: orkestrator (hovedøkt) fletter worktrees; `implementer` (Sonnet) koder i worktrees; `reader` (Haiku) gjør store leseoperasjoner; `advisor` (Fable 5.2, medium) gir råd.
 Sjekk før commit: cargo fmt --all, cargo clippy --workspace --all-targets -- -D warnings, cargo test --workspace, pnpm -C ui build.
 Endres kommandoer eller DTO-er: skriv `ui/src/generated/` på nytt med `UPDATE_TS=1 cargo test -p skolecas-api --test contract` (rediger aldri filene for hånd).
-Endres grensesnittet eller det motoren svarer: kjør også `pnpm -C ui e2e` (ca. 15 min) og `pnpm -C ui e2e:webkit`.
+Endres grensesnittet eller det motoren svarer: kjør e2e-filene som dekker det du endret (se «Tester» under), ikke hele suiten.
+
+## Tester: hva kjøres når
+Full e2e tar ca. 15 min og ble kjørt 130–160 ganger på to døgn, ofte to til fire ganger på samme kode. Det er for mye.
+- **Agenten i worktreen:** `cargo test` for det berørte cratet, `cargo test --workspace` før den melder ferdig, og de berørte e2e-filene: `pnpm -C ui build && (cd ui && node --test e2e/<område>.test.mjs)`. Velg filene etter område (`cas`, `numbers`, `geometry-dynamics`, `sheet`, `probability`, `settings` osv. i `ui/e2e/`). Endringer bare i CSS, tekst eller dokumentasjon trenger ingen e2e.
+- **Etter å ha flettet inn `main` uten konflikter:** kjør de berørte e2e-filene igjen, ikke hele suiten.
+- **Orkestratoren:** full `pnpm -C ui e2e` én gang på `main` etter hver merge. Kommer flere merger tett, holder én kjøring etter den siste, før neste bølge starter.
+- **WebKit (`e2e:webkit`):** bare før en utgivelse, ved slutten av en bølge, og når endringen gjelder layout, pekerinndata eller noe WebKit-spesifikt.
+- **Maskinen** (Mac mini M5 Pro, 15 kjerner, 24 GB RAM) tåler maks to e2e-kjøringer samtidig i tillegg til tre byggende agenter. Vent heller enn å starte en tredje.
 
 ## Pekere
 - Kommandonavn står bare i registeret `crates/skolecas-expr/src/commands.rs` (`COMMANDS`).
@@ -20,7 +28,7 @@ byggende agenter samtidig og fjerner worktrees etter merge.
 Fra review av agentenes arbeid 2026-12-04. `.claude/hooks/agent-guard.sh` håndhever disk, antall worktrees, `pkill` og globale installasjoner.
 - **Felles kontrakter før parallelle bølger.** Delte filer (register, tabeller, felles typer) har én eier per bølge, eller endres i serie. Ingen «merkede blokker» i delte filer. Etter hver bølge: kort review for duplisering (samme ting løst flere steder), før neste bølge starter.
 - **En ustabil test stopper flettingen.** En e2e-feil som ikke kan gjenskapes stopper nye flettinger til den er rettet eller lagt i karantene med begrunnelse. «Kjent ustabil» er ikke en gyldig merge-status.
-- **Flettekø.** Agenten fletter inn `main` før den melder ferdig. Ikke start agenter som endrer de samme filene samtidig. Agenter kjører berørte e2e-filer; full e2e og WebKit kjøres én gang på `main` per merge.
+- **Flettekø.** Agenten fletter inn `main` før den melder ferdig. Ikke start agenter som endrer de samme filene samtidig. Hvilke tester som kjøres når, står under «Tester».
 - **Maks to rettingsrunder per gren.** Finner review nye blokkere etter runde to: stopp, gjør en rotårsaksanalyse uten kodeendring, og legg valget fram for brukeren (redesign, smalere omfang eller flett inn med kjente begrensninger). Et funn blokkerer bare hvis det er verre enn `main` eller noe en bruker treffer i vanlig bruk. Merk hvert funn «regresjon fra grenen» eller «fantes på main»; resten går i `docs/review/` som backlog.
 - **Status uten å bli spurt.** Orkestratoren melder ved hver merge og minst hver halvtime: aktive agenter, hva som blokkerer, ledig disk. Start alt som ikke avhenger av et svar fra brukeren, og si tydelig hva som faktisk venter.
 - **Sluttrapport per runde:** gjort / bevisst utelatt / ikke verifisert / hva som bør sjekkes i appen.
