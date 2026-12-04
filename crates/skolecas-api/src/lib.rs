@@ -4,9 +4,6 @@
 //! Alle objekter ligger i [`skolecas_geo::Construction`]; CAS-radene regnes av den symbolske
 //! motoren (`skolecas-cas`).
 
-// Koblet opp for kommende arbeid, så avhengighetsretningen ligger fast.
-use skolecas_num as _;
-
 mod a11y;
 mod calculator;
 mod clipboard;

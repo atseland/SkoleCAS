@@ -42,17 +42,6 @@ pub fn median(data: &[f64]) -> Option<f64> {
     sorted(data).map(|v| median_of_sorted(&v))
 }
 
-/// Typetallene (de hyppigste verdiene), stigende. Tom liste når flere verdier alle forekommer
-/// bare én gang.
-pub fn mode(data: &[f64]) -> Option<Vec<f64>> {
-    let table = frequency_table(data)?;
-    let most = table.iter().map(|f| f.count).max()?;
-    if most == 1 && table.len() > 1 {
-        return Some(Vec::new());
-    }
-    Some(table.iter().filter(|f| f.count == most).map(|f| f.value).collect())
-}
-
 /// Femtallssammendrag.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Quartiles {
@@ -63,12 +52,7 @@ pub struct Quartiles {
     pub max: f64,
 }
 
-impl Quartiles {
-    /// Kvartilbredden `q3 − q1`.
-    pub fn interquartile_range(&self) -> f64 {
-        self.q3 - self.q1
-    }
-}
+impl Quartiles {}
 
 /// Kvartiler etter skolemetoden: `q1` og `q3` er medianene i nedre og øvre halvdel av de sorterte
 /// dataene. Ved odde antall holdes medianen utenfor begge halvdelene. Med ett tall er alle like.
@@ -114,37 +98,6 @@ pub fn stddev_population(data: &[f64]) -> Option<f64> {
 /// Utvalgsstandardavvik.
 pub fn stddev_sample(data: &[f64]) -> Option<f64> {
     variance_sample(data).map(f64::sqrt)
-}
-
-/// En rad i en frekvenstabell.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Frequency {
-    pub value: f64,
-    pub count: usize,
-    pub relative: f64,
-    pub cumulative: usize,
-    pub cumulative_relative: f64,
-}
-
-/// Frekvenstabell med én rad per ulik verdi, stigende.
-pub fn frequency_table(data: &[f64]) -> Option<Vec<Frequency>> {
-    let v = sorted(data)?;
-    let n = v.len() as f64;
-    let mut cumulative = 0;
-    Some(
-        v.chunk_by(|a, b| a == b)
-            .map(|group| {
-                cumulative += group.len();
-                Frequency {
-                    value: group[0],
-                    count: group.len(),
-                    relative: group.len() as f64 / n,
-                    cumulative,
-                    cumulative_relative: cumulative as f64 / n,
-                }
-            })
-            .collect(),
-    )
 }
 
 /// En klasse i et histogram: `[start, end⟩`, og den siste klassen `[start, end]`.
@@ -200,7 +153,6 @@ mod tests {
         assert_eq!(sum(&DATA), 40.0);
         assert_eq!(mean(&DATA), Some(5.0));
         assert_eq!(median(&DATA), Some(4.5));
-        assert_eq!(mode(&DATA), Some(vec![4.0]));
         assert_eq!(variance_population(&DATA), Some(4.0));
         assert_eq!(stddev_population(&DATA), Some(2.0));
         assert!((variance_sample(&DATA).unwrap() - 32.0 / 7.0).abs() < 1e-15);
@@ -210,19 +162,11 @@ mod tests {
     }
 
     #[test]
-    fn modes() {
-        assert_eq!(mode(&[1.0, 2.0, 2.0, 3.0, 3.0]), Some(vec![2.0, 3.0]));
-        assert_eq!(mode(&[1.0, 2.0, 3.0]), Some(vec![]));
-        assert_eq!(mode(&[7.0]), Some(vec![7.0]));
-    }
-
-    #[test]
     fn quartiles_even_and_odd() {
         let q = quartiles(&[7.0, 1.0, 3.0, 5.0, 2.0, 8.0, 4.0, 6.0]).unwrap();
         assert_eq!((q.q1, q.median, q.q3), (2.5, 4.5, 6.5));
         let q = quartiles(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]).unwrap();
         assert_eq!((q.min, q.q1, q.median, q.q3, q.max), (1.0, 2.0, 4.0, 6.0, 7.0));
-        assert_eq!(q.interquartile_range(), 4.0);
         let q = quartiles(&[3.0]).unwrap();
         assert_eq!((q.q1, q.q3), (3.0, 3.0));
     }
@@ -237,12 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn tables_and_histograms() {
-        let t = frequency_table(&DATA).unwrap();
-        assert_eq!(t.len(), 5);
-        assert_eq!((t[1].value, t[1].count, t[1].cumulative), (4.0, 3, 4));
-        assert_eq!(t[1].relative, 0.375);
-        assert_eq!(t[4].cumulative_relative, 1.0);
+    fn histograms() {
         let h = histogram(&DATA, &[0.0, 4.0, 5.0, 9.0]).unwrap();
         assert_eq!(h.iter().map(|b| b.count).collect::<Vec<_>>(), vec![1, 3, 4]);
         assert_eq!(h[2].density, 1.0);

@@ -387,10 +387,6 @@ fn regular_polygon(a: Point2, b: Point2, n: u32) -> Option<Vec<Point2>> {
 
 /// Verdien til et objekt ut fra gjeldende verdier hos foreldrene.
 pub(crate) fn evaluate(state: &State, object: &GeoObject) -> GeoValue {
-    // Stedet finnes også når punktet er udefinert akkurat nå.
-    if let Definition::Locus { point, driver } = object.definition {
-        return crate::locus::evaluate(state, point, driver);
-    }
     let all_defined =
         object.parents.iter().all(|p| state.objects.get(p).is_some_and(|o| o.value.is_defined()));
     // En tekst vises selv om en verdi i den er udefinert.

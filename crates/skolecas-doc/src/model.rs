@@ -79,7 +79,6 @@ pub struct Document {
     pub views: Views,
     pub layout: Layout,
     pub settings: Settings,
-    pub exam_mode: ExamMode,
     /// Sannsynlighetspanelets innstillinger. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub probability: Option<Value>,
@@ -514,16 +513,4 @@ impl Language {
             Language::En => en,
         }
     }
-}
-
-/// Reservert for eksamensmodus.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct ExamMode {
-    pub enabled: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub profile: Option<String>,
-    /// Millisekunder siden 1. januar 1970 (UTC).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub started: Option<u64>,
 }

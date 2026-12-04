@@ -21,20 +21,16 @@ pub use dist::{
 };
 pub use implicit::implicit_curve;
 pub use ode::{slope_field, solve_ivp};
-pub use quadrature::{Integral, area_between, integrate};
 pub use regression::{
     Curve, Fit, Polynomial, RegressionError, exponential_regression, linear_regression,
     logarithmic_regression, logistic_regression, polynomial_regression, power_regression,
     r_squared,
 };
-pub use sample::{Polyline, sample_function, sample_parametric, sample_polar};
-pub use search::{
-    Extrema, Kind, Roots, derivative, extrema, extrema_checked, intersections, roots, roots_checked,
-};
-pub use special::{erf, erfc};
+pub use sample::{Polyline, sample_function, sample_parametric};
+pub use search::{Extrema, Kind, Roots, extrema, extrema_checked, roots, roots_checked};
 pub use stats::{
-    Bin, Frequency, Quartiles, frequency_table, histogram, histogram_equal_width, mean, median,
-    mode, quartiles, stddev_population, stddev_sample, sum, variance_population, variance_sample,
+    Bin, Quartiles, histogram_equal_width, mean, median, quartiles, stddev_population,
+    stddev_sample, sum, variance_population, variance_sample,
 };
 pub use viewport::Viewport;
 

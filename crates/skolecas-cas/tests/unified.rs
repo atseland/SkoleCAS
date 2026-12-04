@@ -203,31 +203,3 @@ fn roots_of_a_product_include_the_roots_of_its_factors() {
     }
     assert!(checked > 40, "{checked}");
 }
-
-/// Grafens integral og motorens skal være enige når begge svarer.
-#[test]
-fn both_integrators_agree() {
-    let mut rng = Rng(37);
-    let mut compared = 0;
-    for _ in 0..80 {
-        let c = rng.below(9) as i64 - 4;
-        let g = pick(
-            &mut rng,
-            &[
-                "exp(-(x - C)^2)",
-                "sin(x^2 + C)",
-                "1/(1 + (x - C)^4)",
-                "abs(x - C/3)",
-                "sqrt(x^2 + 5 + C)",
-            ],
-        )
-        .replace('C', &format!("({c})"));
-        let graph = skolecas_num::integrate(&p(&g), "x", &EmptyEnv, -3.0, 4.0);
-        let Ok(motor) = command(&format!("Integral({g}, x, -3, 4)")) else { continue };
-        assert!(graph.converged, "{g}: {graph:?}");
-        let value = ev(&motor, &Vals::default());
-        assert!(close(value, graph.value, 1e-8), "{g}: {value} mot {}", graph.value);
-        compared += 1;
-    }
-    assert!(compared > 60, "{compared}");
-}

@@ -477,17 +477,6 @@ impl ToolSession {
         self.value = Some(value);
     }
 
-    /// Grensene nye glidere får.
-    pub fn set_slider(&mut self, spec: SliderSpec) {
-        self.slider = spec;
-    }
-
-    /// Toleransen [`Self::click`] bruker for å lukke en mangekant mot et nytt førstepunkt.
-    /// [`Self::click_world`] oppgir sin egen.
-    pub fn set_tolerance(&mut self, tolerance: f64) {
-        self.tolerance = tolerance;
-    }
-
     /// Venter verktøyet på [`Self::provide_value`]?
     pub fn awaiting_value(&self) -> bool {
         self.tool.needs_value() && !self.picks.is_empty() && self.tool.slot(&self.picks).is_none()

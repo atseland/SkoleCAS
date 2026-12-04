@@ -35,9 +35,8 @@ pub use analytic::{
     LineLine, LinePlane, LineSphere, PlanePlane, PlaneSphere, angle_between, angle_line_line,
     angle_line_plane, angle_plane_plane, closest_points, distance_line_line, distance_line_plane,
     distance_plane_plane, distance_point_line, distance_point_plane, distance_point_segment,
-    line_line, line_plane, line_sphere, plane_plane, plane_sphere, project_line_on_plane,
-    project_on_line, project_on_plane, reflect_line, reflect_plane, reflect_point,
-    reflect_point_in_line, reflect_sphere, reflect_vector, segment_plane, sphere_sphere,
+    line_line, line_plane, line_sphere, plane_plane, plane_sphere, project_on_line,
+    project_on_plane, reflect_line, reflect_point, reflect_vector,
 };
 pub use error::SpaceError;
 pub use geom::{Circle3, EPS, Line3, Plane, Polygon3, Segment3, Sphere, parallel};

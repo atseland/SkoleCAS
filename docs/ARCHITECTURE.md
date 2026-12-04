@@ -140,8 +140,8 @@ perspektiver (flere paneler/Grafikk 2), eksport PNG/SVG, innstillinger (avrundin
 - All numerikk (rotsøk, ekstremalpunkter, Newtons metode, numerisk integrasjon) ligger i num og
   regner på `f64`-funksjoner; cas bygger på num, ikke omvendt. Det cas eier selv, er veien fra
   symbolsk uttrykk til pålitelig flyttall (`cas/src/numeric.rs`), arbeidsbudsjettet (gis til søkene
-  som en `Charge`) og feilmeldingene. num har to søk og to integrasjonsdrivere med ulike garantier,
-  se modulkommentarene i `num/src/search` og `num/src/quadrature`.
+  som en `Charge`) og feilmeldingene. num har to søk med ulike garantier og én
+  integrasjon, se modulkommentarene i `num/src/search` og `num/src/quadrature`.
 - `.skcas` lagrer hvert objekts kanoniske tekst (`to_text`) + stil/metadata, ikke serialisert AST
   (unngår serde-rekursjonsgrense; formatet blir lesbart og stabilt).
 - Objektfunksjoner (`x(A)`, `Distance(A,B)`, `Area(poly1)`) evalueres via `Env::call_expr`, som får

@@ -495,14 +495,6 @@ fn off_chord(a: Point2, b: Point2, m: Point2) -> f64 {
     crate::geom::segment(a, b).distance(m)
 }
 
-/// Verdien utenfor den vanlige omregningen, f.eks. i en kladd for skrevne argumenter.
-pub(crate) fn evaluate(state: &State, point: ObjectId, driver: ObjectId) -> GeoValue {
-    value(Plan::new(state, point, driver).and_then(|p| {
-        let quality = if state.deferred.active.is_some() { &COARSE } else { p.fine(state) };
-        p.sample(state, quality)
-    }))
-}
-
 fn value(lines: Option<Vec<Vec<Point2>>>) -> GeoValue {
     match lines {
         Some(lines) if !lines.is_empty() => GeoValue::Locus(lines),

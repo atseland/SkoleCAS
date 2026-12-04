@@ -39,11 +39,6 @@ impl Assumptions {
         Self::default()
     }
 
-    /// Alle navnene antas å være positive.
-    pub fn positive<S: Into<String>>(names: impl IntoIterator<Item = S>) -> Self {
-        Assumptions(names.into_iter().map(|n| (n.into(), Sign::Positive)).collect())
-    }
-
     pub fn assume(&mut self, name: impl Into<String>, sign: Sign) {
         self.0.push((name.into(), sign));
     }

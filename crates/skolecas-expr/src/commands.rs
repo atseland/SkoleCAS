@@ -432,11 +432,6 @@ impl Command {
         self.names.iter().map(|n| n.text)
     }
 
-    /// Er `written` en av skrivemåtene, akkurat slik?
-    pub fn is_named(&self, written: &str) -> bool {
-        self.spellings().any(|n| n == written)
-    }
-
     /// Parameterne i signaturen, til brukshjelpen `Navn(parameter, …)`.
     pub fn parameters(&self) -> Vec<Message> {
         self.signature.iter().map(|word| parameter(word)).collect()

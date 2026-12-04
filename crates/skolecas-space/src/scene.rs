@@ -44,11 +44,6 @@ impl Style3 {
         Style3 { color: color.into(), ..Style3::default() }
     }
 
-    pub fn with_opacity(mut self, opacity: f32) -> Self {
-        self.opacity = opacity;
-        self
-    }
-
     pub fn with_width(mut self, width: f32) -> Self {
         self.width = width;
         self

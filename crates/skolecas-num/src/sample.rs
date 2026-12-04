@@ -361,21 +361,6 @@ pub fn sample_parametric(
     sample_curve(&|v| (eval_at(x_expr, t, env, v), eval_at(y_expr, t, env, v)), t_range, view)
 }
 
-/// Sampler polarkurven `r(θ)` for θ (radianer) i `theta_range`. Negativ `r` speiles gjennom origo.
-pub fn sample_polar(
-    r_expr: &Expr,
-    theta: &str,
-    env: &dyn Env,
-    theta_range: (f64, f64),
-    view: &Viewport,
-) -> Vec<Polyline> {
-    let curve = |v: f64| {
-        let r = eval_at(r_expr, theta, env, v);
-        (r * v.cos(), r * v.sin())
-    };
-    sample_curve(&curve, theta_range, view)
-}
-
 #[cfg(test)]
 mod tests {
     use skolecas_expr::{EmptyEnv, parse};
@@ -519,18 +504,6 @@ mod tests {
         assert_eq!(lines.len(), 1);
         assert!(lines[0].iter().all(|p| (p.0.hypot(p.1) - 3.0).abs() < 1e-9));
         assert!(dist(lines[0][0], *lines[0].last().unwrap()) < 1e-9);
-    }
-
-    #[test]
-    fn polar_cardioid_and_pole() {
-        let r = parse("1 + cos(t)").unwrap();
-        let lines = sample_polar(&r, "t", &EmptyEnv, (0.0, std::f64::consts::TAU), &VIEW);
-        assert_eq!(lines.len(), 1);
-        // 1/cos(θ) er den loddrette linja x = 1, brutt der r går mot uendelig.
-        let r = parse("1/cos(t)").unwrap();
-        let lines = sample_polar(&r, "t", &EmptyEnv, (0.0, std::f64::consts::PI), &VIEW);
-        assert_eq!(lines.len(), 2);
-        assert!(lines.iter().flatten().all(|p| (p.0 - 1.0).abs() < 1e-6));
     }
 
     #[test]

@@ -3,9 +3,7 @@
 use std::f64::consts::PI;
 
 use skolecas_expr::{EmptyEnv, parse};
-use skolecas_num::{
-    Binomial, Discrete, Hypergeometric, Poisson, extrema, integrate, roots, roots_checked,
-};
+use skolecas_num::{Binomial, Discrete, Hypergeometric, Poisson, extrema, roots, roots_checked};
 
 fn r(text: &str, a: f64, b: f64) -> Vec<f64> {
     roots(&parse(text).unwrap(), "x", &EmptyEnv, a, b)
@@ -82,33 +80,6 @@ fn a_search_that_cannot_see_every_root_says_so() {
 fn many_extrema_are_all_found() {
     let found = extrema(&parse("sin(1000x)").unwrap(), "x", &EmptyEnv, 0.0, 10.0);
     assert_eq!(found.len(), 3183);
-}
-
-/// En smal topp skal enten regnes riktig eller meldes som usikker.
-#[test]
-fn narrow_peaks_are_not_silently_zero() {
-    for (text, a, b, want) in [
-        ("exp(-10000(x - 50)^2)", 0.0, 1000.0, (PI / 1e4).sqrt()),
-        ("exp(-x^2)", -1e4, 1e4, PI.sqrt()),
-        ("exp(-100000(x - 0.31234)^2)", -10000.0, 10000.0, (PI / 1e5).sqrt()),
-        ("1/(1 + 10000000000(x - 50.1)^2)", 0.0, 1000.0, PI / 1e5),
-        ("If(abs(x - 50.1234) < 0.000001, 1000000, 0)", 0.0, 1000.0, 2.0),
-    ] {
-        let got = integrate(&parse(text).unwrap(), "x", &EmptyEnv, a, b);
-        assert!(
-            !got.converged || (got.value - want).abs() <= 1e-6 * want,
-            "{text}: {got:?}, riktig {want}"
-        );
-    }
-    for (text, a, b, want) in [
-        ("exp(-10000(x - 50)^2)", 0.0, 1000.0, (PI / 1e4).sqrt()),
-        ("exp(-x^2)", -1e4, 1e4, PI.sqrt()),
-    ] {
-        let got = integrate(&parse(text).unwrap(), "x", &EmptyEnv, a, b);
-        assert!(got.converged && (got.value - want).abs() <= 1e-9, "{text}: {got:?}");
-    }
-    let zero = integrate(&parse("0").unwrap(), "x", &EmptyEnv, 0.0, 1.0);
-    assert!(zero.converged && zero.value == 0.0);
 }
 
 // KJ-18.

@@ -240,15 +240,6 @@ impl Sheet {
         self.rebuild(external)
     }
 
-    /// Registrer cellene med innhold som variabler, for tolking av uttrykk utenfor arket.
-    pub fn define_names(&self, context: &mut ParseContext) {
-        for (c, cell) in &self.cells {
-            if !cell.input.is_empty() {
-                context.define_variable(c.to_string());
-            }
-        }
-    }
-
     /// Regn om alle celler.
     pub fn recalculate(&mut self, external: &dyn Env) -> Vec<CellRef> {
         let all: Vec<CellRef> = self.cells.keys().copied().collect();
@@ -298,15 +289,6 @@ impl Sheet {
         let mut out = Vec::new();
         self.for_each_value(range, |v| out.extend(v.number()));
         out
-    }
-
-    /// Punkter fra to områder: celle nummer `i` i `xs` hører sammen med celle nummer `i` i `ys`.
-    /// Par der en av dem ikke er et tall hoppes over.
-    pub fn points_from_ranges(&self, xs: CellRange, ys: CellRange) -> Vec<(f64, f64)> {
-        xs.cells()
-            .zip(ys.cells())
-            .filter_map(|(x, y)| Some((self.value(x).number()?, self.value(y).number()?)))
-            .collect()
     }
 
     /// Verdiene i de utfylte cellene i et område, radvis.

@@ -362,11 +362,6 @@ impl Construction {
         self.get(id).is_some_and(|o| !o.style.look.fixed && is_free_point(&o.definition))
     }
 
-    /// Legg til et fritt punkt i rommet.
-    pub fn add_point3(&mut self, x: f64, y: f64, z: f64) -> Result<ObjectId, GeoError> {
-        self.add(Definition::Expression(point_expr([x, y, z])?))
-    }
-
     /// Flytt et fritt punkt i rommet. Legg hele bevegelsen i en gruppe for ett angresteg.
     pub fn drag_point3(&mut self, id: ObjectId, to: [f64; 3]) -> Result<(), GeoError> {
         if !to.iter().all(|v| v.is_finite()) {

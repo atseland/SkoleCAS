@@ -561,12 +561,7 @@ impl Construction {
         }
     }
 
-    /// Hvor mange løsninger forslaget har akkurat nå, også dem som finnes som punkter fra før.
-    pub fn suggestion_count(&self, id: ObjectId, suggestion: Suggestion) -> usize {
-        self.suggestion_count_checked(id, suggestion).0
-    }
-
-    /// Som [`Self::suggestion_count`], og om det numeriske søket meldte at det kan mangle noen.
+    /// Hvor mange punkter forslaget finner, og om det numeriske søket meldte at det kan mangle noen.
     pub fn suggestion_count_checked(&self, id: ObjectId, suggestion: Suggestion) -> (usize, bool) {
         graph::watching(|| self.count_solutions(id, suggestion))
     }

@@ -104,14 +104,6 @@ fn beta_fraction(a: f64, b: f64, x: f64) -> f64 {
     })
 }
 
-/// Feilfunksjonen.
-pub fn erf(x: f64) -> f64 {
-    if x.is_nan() {
-        return x;
-    }
-    gamma_pq(0.5, x * x).0.copysign(x)
-}
-
 /// Komplementær feilfunksjon `1 − erf(x)`, med full relativ nøyaktighet i halen.
 pub fn erfc(x: f64) -> f64 {
     if x.is_nan() {
@@ -142,14 +134,9 @@ mod tests {
 
     #[test]
     fn error_function() {
-        rel(erf(0.5), 0.520_499_877_813_046_5, 1e-14);
-        rel(erf(1.0), 0.842_700_792_949_714_9, 1e-14);
-        rel(erf(-2.0), -0.995_322_265_018_952_7, 1e-14);
         rel(erfc(3.0), 2.209_049_699_858_544e-5, 1e-13);
         rel(erfc(5.0), 1.537_459_794_428_035e-12, 1e-13);
         rel(erfc(10.0), 2.088_487_583_762_545e-45, 1e-12);
-        assert_eq!(erf(0.0), 0.0);
-        assert_eq!(erf(f64::INFINITY), 1.0);
         assert_eq!(erfc(f64::NEG_INFINITY), 2.0);
     }
 
