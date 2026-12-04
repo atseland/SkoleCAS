@@ -52,9 +52,19 @@ impl Constraint {
     /// Tillater betingelsen at argumentet har flyttallsverdien `v`? Uten slingringsmonn.
     pub(crate) fn admits(&self, v: f64) -> bool {
         match self {
-            Constraint::NonZero(_) => !v.is_nan(),
+            Constraint::NonZero(_) => v != 0.0 && !v.is_nan(),
             Constraint::Positive(_) => v > 0.0,
             Constraint::NonNegative(_) => v >= 0.0,
+        }
+    }
+
+    /// Holder betingelsen i en hel omegn av et punkt der argumentet har den eksakte verdien
+    /// `value`? `≠ 0` krever kjent fortegn, de andre positivt.
+    pub(crate) fn holds_around(&self, value: &Node) -> bool {
+        let sign = simplify::sign(value);
+        match self {
+            Constraint::NonZero(_) => matches!(sign, Some(1 | -1)),
+            Constraint::Positive(_) | Constraint::NonNegative(_) => sign == Some(1),
         }
     }
 

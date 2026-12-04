@@ -8,7 +8,7 @@ use skolecas_expr::msg;
 use skolecas_expr::{BinaryOp, Expr, UnaryOp};
 
 use crate::calculus;
-use crate::constraint::{self, Constraint};
+use crate::constraint;
 use crate::convert;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::funcs;
@@ -62,25 +62,11 @@ fn inside(e: &Expr, var: &str, a: &Node) -> Result<()> {
     let mut conditions = Vec::new();
     constraint::as_written(e, var, &mut conditions);
     for c in conditions {
-        let value = at(c.argument(), var, a)?;
-        let holds = match c {
-            Constraint::NonZero(_) => matches!(simplify::sign(&value), Some(1 | -1)),
-            Constraint::Positive(_) | Constraint::NonNegative(_) => {
-                simplify::sign(&value) == Some(1)
-            }
-        };
-        if !holds {
+        if !c.holds_around(&at(c.argument(), var, a)?) {
             return invalid(msg!("cas.taylorUndefined"));
         }
     }
     Ok(())
-}
-
-fn replace(e: &Expr, with: &Expr) -> Expr {
-    match e {
-        Expr::Symbol(s) if s == SHIFTED => with.clone(),
-        other => other.map_children(|x| replace(x, with)),
-    }
 }
 
 /// Taylorpolynomet av grad høyst `order` til `f` om `var = a`, med leddene i stigende orden.
@@ -134,7 +120,7 @@ pub(crate) fn polynomial(f: &Expr, var: &str, a: &Expr, order: u32) -> Result<Ex
             let coefficient = if negative { node::neg(coefficient) } else { coefficient };
             let term =
                 node::mul(vec![coefficient, node::pow(node::sym(SHIFTED), node::n(k.into()))]);
-            terms.push((negative, replace(&convert::to_expr(&term)?, &shifted)));
+            terms.push((negative, convert::rename(&convert::to_expr(&term)?, SHIFTED, &shifted)));
         }
         let mut out: Option<Expr> = None;
         for (negative, term) in terms {

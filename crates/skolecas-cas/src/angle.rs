@@ -27,13 +27,6 @@ pub(crate) const DEGREES: &str = "Grader";
 const PERIODIC_NAMES: [&str; 8] = ["k", "n", "m", "j", "h", "p", "q", "r"];
 const INVERSE: [&str; 5] = ["asin", "acos", "atan", "acot", "atan2"];
 
-fn rename(e: &Expr, from: &str, to: &str) -> Expr {
-    match e {
-        Expr::Symbol(s) if s == from => Expr::symbol(to),
-        other => other.map_children(|x| rename(x, from, to)),
-    }
-}
-
 /// Merk løsningene med en heltallsparameter, og kall den `k` når navnet er ledig.
 pub(crate) fn mark_periodic(solutions: &mut [Solution], question: &Expr, vars: &[String]) {
     let mut known: BTreeSet<String> = question.free_symbols();
@@ -52,10 +45,10 @@ pub(crate) fn mark_periodic(solutions: &mut [Solution], question: &Expr, vars: &
             continue;
         }
         for (_, e) in values.iter_mut() {
-            *e = rename(e, &old, name);
+            *e = convert::rename(e, &old, &Expr::symbol(*name));
         }
         for c in conditions.iter_mut() {
-            *c = rename(c, &old, name);
+            *c = convert::rename(c, &old, &Expr::symbol(*name));
         }
         conditions.push(Expr::call(INTEGER, vec![Expr::symbol(*name)]));
     }

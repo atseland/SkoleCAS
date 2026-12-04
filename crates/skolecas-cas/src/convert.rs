@@ -309,3 +309,16 @@ pub(crate) fn signed_product(mut factors: Vec<Expr>, negative: bool) -> Expr {
     }
     chain(BinaryOp::Mul, factors).unwrap_or_else(|| Expr::int(1))
 }
+
+/// Bytt ut hvert deluttrykk `wanted` godtar med `with`.
+pub(crate) fn replace(e: &Expr, wanted: &dyn Fn(&Expr) -> bool, with: &Expr) -> Expr {
+    if wanted(e) {
+        return with.clone();
+    }
+    e.map_children(|x| replace(x, wanted, with))
+}
+
+/// Bytt ut symbolet `name` med `with`.
+pub(crate) fn rename(e: &Expr, name: &str, with: &Expr) -> Expr {
+    replace(e, &|x| matches!(x, Expr::Symbol(s) if s == name), with)
+}
