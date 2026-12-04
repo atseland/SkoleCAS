@@ -96,6 +96,27 @@ fn cycles_through_objects_are_rejected() {
 }
 
 #[test]
+fn cycles_through_ranges_and_chains_of_objects_are_rejected() {
+    let mut c = Construction::new();
+    for row in 1..=40 {
+        set(&mut c, &format!("A{row}"), "1").unwrap();
+    }
+    set(&mut c, "B1", "=Sum(A1:A40)").unwrap();
+    input(&mut c, "p = B1 * 2").unwrap();
+    input(&mut c, "q = p + 1").unwrap();
+    // Et område som dekker en celle som bygger på objektet, lukker sirkelen.
+    assert_eq!(set(&mut c, "A25", "=q"), Err(GeoError::Cycle));
+    assert_eq!(set(&mut c, "A25", "=Sum(B1:B3)"), Ok(()));
+    assert!(matches!(cell(&c, "B1"), Value::Error(_)), "sirkelen går bare gjennom arket");
+    set(&mut c, "A25", "1").unwrap();
+    assert_eq!(number(&c, "q"), Some(81.0));
+    // En tom celle i et område bygger ikke på noe, så den lukker ingen sirkel.
+    input(&mut c, "r = C50 + 1").unwrap();
+    assert_eq!(set(&mut c, "D1", "=Sum(C1:C99) + r"), Ok(()));
+    assert_eq!(set(&mut c, "C50", "=D1"), Err(GeoError::Cycle));
+}
+
+#[test]
 fn circles_inside_the_sheet_stay_in_the_sheet() {
     let mut c = Construction::new();
     input(&mut c, "a = 1").unwrap();

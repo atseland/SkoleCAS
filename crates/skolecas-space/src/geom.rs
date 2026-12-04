@@ -6,7 +6,7 @@ use skolecas_expr::msg;
 use crate::{Point3, SpaceError, Vec3};
 
 /// Relativ toleranse for «parallell», «ligger i» og «tangerer».
-pub const EPS: f64 = 1e-9;
+pub(crate) const EPS: f64 = 1e-9;
 
 /// Linje gjennom `point` med retningsvektor `dir` (ikke nødvendigvis normert, aldri null når den
 /// er laget med konstruktørene).

@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use skolecas_expr::commands::{self, Op, Owner};
 use skolecas_expr::{BindVar, Env, EvalError, Expr, eval_f64};
 
+use crate::aggregate::{Aggregate, Aggregates};
 use crate::error::CellError;
 use crate::formula::range_of;
 use crate::refs::{CellRange, CellRef};
@@ -77,12 +78,20 @@ fn equal(a: &Operand, b: &Operand) -> bool {
 pub(crate) struct Scope<'a> {
     pub sheet: &'a Sheet,
     pub external: &'a dyn Env,
+    /// Det andre formler i samme omregning har lest av områder.
+    shared: Option<&'a RefCell<Aggregates>>,
     error: RefCell<Option<CellError>>,
 }
 
 impl<'a> Scope<'a> {
     pub fn new(sheet: &'a Sheet, external: &'a dyn Env) -> Self {
-        Scope { sheet, external, error: RefCell::new(None) }
+        Scope { sheet, external, shared: None, error: RefCell::new(None) }
+    }
+
+    /// Del det som leses av områder, med formlene som bruker samme `shared`. Bare for formler
+    /// der alle cellene i områdene er ferdig utregnet.
+    pub fn sharing(self, shared: &'a RefCell<Aggregates>) -> Self {
+        Scope { shared: Some(shared), ..self }
     }
 
     fn fail(&self, e: CellError) -> f64 {
@@ -203,12 +212,7 @@ impl<'a> Scope<'a> {
     /// feil, ellers hoppes den også over.
     fn numbers(&self, args: &[Expr], strict: bool, out: &mut Vec<f64>) -> Result<(), EvalError> {
         for arg in args {
-            let range = match arg {
-                Expr::Call { name, args } if name == RANGE => range_of(args),
-                Expr::Symbol(s) => CellRef::from_symbol(s).map(CellRange::single),
-                _ => None,
-            };
-            if let Some(range) = range {
+            if let Some(range) = range_argument(arg) {
                 self.sheet.for_each_value(range, |v| match v {
                     Value::Number(v) => out.push(*v),
                     Value::Error(e) if strict => _ = self.fail(e.clone()),
@@ -239,12 +243,15 @@ impl<'a> Scope<'a> {
         if args.is_empty() {
             return Err(EvalError::Arity(name.into()));
         }
+        if let Some(value) = self.aggregated(f, args) {
+            return Ok(value);
+        }
         let mut v = Vec::new();
         self.numbers(args, f != Function::Count, &mut v)?;
         if self.failed().is_some() {
             return Ok(f64::NAN);
         }
-        let none = || self.fail(CellError::Value(msg!("cell.noNumbers")));
+        let none = || self.no_numbers();
         let too_few = || self.fail(CellError::DivZero);
         use skolecas_num as num;
         Ok(match f {
@@ -264,17 +271,47 @@ impl<'a> Scope<'a> {
         })
     }
 
+    fn no_numbers(&self) -> f64 {
+        self.fail(CellError::Value(msg!("cell.noNumbers")))
+    }
+
+    /// Sum, antall, snitt, minste eller største verdi i ett område, ut fra det omregningen alt
+    /// har lest. `None` når formelen må regnes ut fra tallene selv.
+    fn aggregated(&self, f: Function, args: &[Expr]) -> Option<f64> {
+        let shared = self.shared?;
+        if !matches!(
+            f,
+            Function::Sum | Function::Count | Function::Mean | Function::Min | Function::Max
+        ) {
+            return None;
+        }
+        let [arg] = args else { return None };
+        let Aggregate { totals, error } = shared.borrow_mut().of(self.sheet, range_argument(arg)?);
+        // Antall hopper over feilceller; de andre arver feilen.
+        if let Some(e) = error.filter(|_| f != Function::Count) {
+            self.fail(e);
+        }
+        if self.failed().is_some() {
+            return Some(f64::NAN);
+        }
+        let empty = totals.count == 0;
+        Some(match f {
+            Function::Sum => totals.sum.value(),
+            Function::Count => f64::from(totals.count),
+            Function::Mean if empty => self.fail(CellError::DivZero),
+            Function::Mean => totals.sum.value() / f64::from(totals.count),
+            _ if empty => self.no_numbers(),
+            Function::Min => totals.min,
+            _ => totals.max,
+        })
+    }
+
     fn count_if(&self, args: &[Expr]) -> Result<f64, EvalError> {
         let [target, criterion] = args else {
             return Err(EvalError::Arity("AntallHvis".into()));
         };
-        let range = match target {
-            Expr::Call { name, args } if name == RANGE => range_of(args),
-            Expr::Symbol(s) => CellRef::from_symbol(s).map(CellRange::single),
-            _ => None,
-        };
         let mut values = Vec::new();
-        match range {
+        match range_argument(target) {
             Some(r) => self.sheet.for_each_value(r, |v| match v {
                 Value::Number(v) => values.push(Operand::Number(*v)),
                 Value::Text(t) => values.push(Operand::Text(t.clone())),
@@ -312,6 +349,15 @@ impl<'a> Scope<'a> {
         };
         let count = values.iter().filter(|v| satisfies(v, op, &wanted)).count();
         Ok(count as f64)
+    }
+}
+
+/// Området et argument viser til: `A1:B5` eller én celle.
+fn range_argument(arg: &Expr) -> Option<CellRange> {
+    match arg {
+        Expr::Call { name, args } if name == RANGE => range_of(args),
+        Expr::Symbol(s) => CellRef::from_symbol(s).map(CellRange::single),
+        _ => None,
     }
 }
 

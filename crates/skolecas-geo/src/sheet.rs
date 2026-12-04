@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use skolecas_expr::{Env, Expr, ParseContext};
-use skolecas_sheet::{CellRef, Sheet, SheetPatch};
+use skolecas_sheet::{CellRef, GraphNode, Sheet, SheetPatch, strongly_connected};
 
 use crate::construction::{State, parse_context};
 use crate::expression::{self, GeoEnv};
@@ -216,99 +216,52 @@ pub(crate) fn check_names(state: &State) -> Result<(), GeoError> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Node {
     Object(ObjectId),
-    Cell(CellRef),
+    Sheet(GraphNode),
 }
 
-fn successors(state: &State, node: Node) -> Vec<Node> {
-    match node {
+/// Går det en sirkel gjennom både objekter og celler? Grafen følger det som bygger på hverandre,
+/// med regnearkets egen graf, så et område ikke gir en kant for hver celle i det. En slik sirkel
+/// går gjennom et objekt som leser en celle, så det holder å begynne i dem.
+fn mixed_cycle(state: &State, reading: &HashMap<ObjectId, Vec<CellRef>>) -> bool {
+    let sheet = &state.sheet.sheet;
+    let children = state.children();
+    let mut readers_of: HashMap<CellRef, Vec<ObjectId>> = HashMap::new();
+    for (id, cells) in reading {
+        for cell in cells {
+            readers_of.entry(*cell).or_default().push(*id);
+        }
+    }
+    let successors = |node: Node, found: &mut dyn FnMut(Node)| match node {
         Node::Object(id) => {
-            let parents = state.objects.get(&id).map(|o| o.parents.as_slice()).unwrap_or_default();
-            parents
-                .iter()
-                .map(|p| Node::Object(*p))
-                .chain(cells_of(state, id).into_iter().map(Node::Cell))
-                .collect()
-        }
-        Node::Cell(c) => {
-            let sheet = &state.sheet.sheet;
-            let Some((cells, ranges, external)) = sheet.precedents(c) else { return Vec::new() };
-            let mut out: Vec<Node> = cells.iter().map(|c| Node::Cell(*c)).collect();
-            if !ranges.is_empty() {
-                out.extend(
-                    sheet.cells().filter(|c| ranges.iter().any(|r| r.contains(*c))).map(Node::Cell),
-                );
-            }
-            out.extend(
-                external.iter().filter_map(|n| state.names.get(n)).map(|id| Node::Object(*id)),
-            );
-            out
-        }
-    }
-}
-
-/// Går det en sirkel gjennom både objekter og celler? Tarjans algoritme uten rekursjon.
-fn mixed_cycle(state: &State, roots: impl IntoIterator<Item = ObjectId>) -> bool {
-    struct Visit {
-        node: usize,
-        next: usize,
-    }
-    let mut index: HashMap<Node, usize> = HashMap::new();
-    let mut nodes: Vec<Node> = Vec::new();
-    let mut edges: Vec<Vec<Node>> = Vec::new();
-    let mut low: Vec<usize> = Vec::new();
-    let mut on_stack: Vec<bool> = Vec::new();
-    let mut stack: Vec<usize> = Vec::new();
-    for root in roots {
-        let mut pending = Some(Node::Object(root));
-        let mut path: Vec<Visit> = Vec::new();
-        loop {
-            if let Some(node) = pending.take()
-                && !index.contains_key(&node)
-            {
-                let n = nodes.len();
-                index.insert(node, n);
-                nodes.push(node);
-                edges.push(successors(state, node));
-                low.push(n);
-                on_stack.push(true);
-                stack.push(n);
-                path.push(Visit { node: n, next: 0 });
-            }
-            let Some(visit) = path.last_mut() else { break };
-            let v = visit.node;
-            if let Some(&to) = edges[v].get(visit.next) {
-                visit.next += 1;
-                match index.get(&to) {
-                    Some(&w) if on_stack[w] => low[v] = low[v].min(w),
-                    Some(_) => {}
-                    None => pending = Some(to),
-                }
-                continue;
-            }
-            path.pop();
-            if let Some(parent) = path.last() {
-                let p = parent.node;
-                low[p] = low[p].min(low[v]);
-            }
-            if low[v] == v {
-                let (mut objects, mut cells) = (false, false);
-                while let Some(w) = stack.pop() {
-                    on_stack[w] = false;
-                    match nodes[w] {
-                        Node::Object(_) => objects = true,
-                        Node::Cell(_) => cells = true,
-                    }
-                    if w == v {
-                        break;
-                    }
-                }
-                if objects && cells {
-                    return true;
-                }
+            children.get(&id).into_iter().flatten().for_each(|c| found(Node::Object(*c)));
+            if let Some(object) = state.objects.get(&id) {
+                sheet.users_of(&object.name).for_each(|c| found(Node::Sheet(GraphNode::Cell(c))));
             }
         }
+        Node::Sheet(from) => {
+            sheet.for_each_dependent(from, |to| found(Node::Sheet(to)));
+            if let GraphNode::Cell(c) = from {
+                readers_of.get(&c).into_iter().flatten().for_each(|id| found(Node::Object(*id)));
+            }
+        }
+    };
+    let mut nodes: Vec<Node> = reading.keys().map(|id| Node::Object(*id)).collect();
+    let mut index: HashMap<Node, usize> = nodes.iter().enumerate().map(|(i, n)| (*n, i)).collect();
+    let mut edges: Vec<Vec<usize>> = Vec::new();
+    while edges.len() < nodes.len() {
+        let mut out = Vec::new();
+        successors(nodes[edges.len()], &mut |to| {
+            out.push(*index.entry(to).or_insert_with(|| {
+                nodes.push(to);
+                nodes.len() - 1
+            }));
+        });
+        edges.push(out);
     }
-    false
+    strongly_connected(&edges).iter().any(|component| {
+        let object = component.iter().any(|&n| matches!(nodes[n], Node::Object(_)));
+        object && component.iter().any(|&n| matches!(nodes[n], Node::Sheet(_)))
+    })
 }
 
 /// Kan endringen ha laget en ny sirkel? Nye verdier alene kan ikke det, så draing av glidere
@@ -418,7 +371,7 @@ pub(crate) fn settle(before: &State, after: &mut State) -> Result<(), GeoError> 
     let mut reading: Option<HashMap<ObjectId, Vec<CellRef>>> = None;
     if rewired
         && !after.sheet.sheet.external_names().is_empty()
-        && mixed_cycle(after, reading.insert(readers(after)).keys().copied())
+        && mixed_cycle(after, reading.insert(readers(after)))
     {
         return Err(GeoError::Cycle);
     }

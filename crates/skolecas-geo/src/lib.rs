@@ -70,16 +70,17 @@ mod vectors;
 
 use serde::{Deserialize, Serialize};
 
-pub use actions::{ColorRule, parse_color};
+pub use actions::ColorRule;
 pub use color::{hex_digits, long_hex};
-pub use conic::{Conic, ConicDef, ConicShape, ConicType, polar, tangent};
+pub(crate) use conic::tangent;
+pub use conic::{Conic, ConicDef, ConicShape, ConicType, polar};
 pub use construction::{Construction, GeoObject, TextRow};
 pub use defer::DeferPolicy;
 pub use definition::{Definition, ObjectKind};
 pub use error::GeoError;
-pub use expression::GeoEnv;
-pub use geom::{Point2, Vec2};
-pub use inline::InlineDef;
+pub use geom::Point2;
+pub(crate) use geom::Vec2;
+pub(crate) use inline::InlineDef;
 pub use input::Suggestion;
 pub use inputs::SampleKey;
 pub use look::{Dash, LabelContent, Labeling, Look, PointStyle};

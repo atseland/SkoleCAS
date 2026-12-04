@@ -105,7 +105,7 @@ const NAMED: &[(&[&str], &str)] = &[
 ];
 
 /// `#rrggbb` fra et fargenavn, `#rgb` eller `#rrggbb`.
-pub fn parse_color(text: &str) -> Option<String> {
+pub(crate) fn parse_color(text: &str) -> Option<String> {
     let text = text.trim().to_lowercase();
     if let Some((_, value)) = NAMED.iter().find(|(names, _)| names.contains(&text.as_str())) {
         return Some((*value).to_owned());

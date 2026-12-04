@@ -1,5 +1,6 @@
 //! Valget mellom `(1, 2, 3)` som punkt og som vektoren `Vektor(1, 2, 3)`.
 
+use crate::wire::{arguments, reply};
 use serde::Deserialize;
 use serde_json::Value;
 use skolecas_expr::Message;
@@ -7,7 +8,7 @@ use skolecas_expr::msg;
 use skolecas_geo::ObjectId;
 
 use crate::errors::geo_error;
-use crate::sheet::{arguments, encode};
+
 use crate::{InputResult, Session};
 
 #[derive(Deserialize)]
@@ -43,7 +44,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
     match command {
         "vector_form" => {
             let a: Form = arguments(args)?;
-            encode(session.set_vector_form(a.id, a.vector))
+            reply(session.set_vector_form(a.id, a.vector))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

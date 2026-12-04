@@ -1,5 +1,6 @@
 //! Statistikk og regresjon for tall i regnearket.
 
+use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_expr::Message;
@@ -14,7 +15,7 @@ use skolecas_num::{
 };
 
 use crate::format::decimal_text;
-use crate::sheet::{arguments, encode, list_of_cells, numeric_rows, parse_range};
+use crate::sheet::{list_of_cells, numeric_rows, parse_range};
 use crate::{ErrorDto, Host, Session, ValueDto};
 
 /// Begynnelsen på navnet punktene fra en regresjon får; ordet er det samme på alle språkene.
@@ -312,14 +313,14 @@ pub(crate) fn handles(command: &str) -> bool {
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     let s = &mut host.session;
     match command {
-        "stats_one" => encode(StatsReply::from(s.stats_one(&arguments::<Range>(args)?.range))),
+        "stats_one" => reply(StatsReply::from(s.stats_one(&arguments::<Range>(args)?.range))),
         "stats_regression" => {
             let a: Fitting = arguments(args)?;
-            encode(StatsReply::from(s.stats_regression(&a.range, a.model)))
+            reply(StatsReply::from(s.stats_regression(&a.range, a.model)))
         }
         "stats_to_graphics" => {
             let a: Fitting = arguments(args)?;
-            encode(StatsReply::from(s.stats_to_graphics(&a.range, a.model)))
+            reply(StatsReply::from(s.stats_to_graphics(&a.range, a.model)))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

@@ -1,8 +1,7 @@
 //! Kommandoene for innstillinger, egenskaper, eksport og eksamensmodus.
 
-use crate::errors::Reason;
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use crate::wire::{arguments, reply};
+use serde::Deserialize;
 use serde_json::Value;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
@@ -30,14 +29,6 @@ const COMMANDS: [&str; 15] = [
 
 pub(crate) fn handles(command: &str) -> bool {
     COMMANDS.contains(&command)
-}
-
-fn arguments<T: DeserializeOwned>(args: Value) -> Result<T, Message> {
-    serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
-}
-
-fn reply(value: impl Serialize) -> Result<Value, Message> {
-    serde_json::to_value(value).map_err(Reason::reason)
 }
 
 #[derive(Deserialize)]

@@ -6,10 +6,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::ObjectId;
 use crate::construction::State;
 
-type Children = BTreeMap<ObjectId, Vec<ObjectId>>;
+pub(crate) type Children = BTreeMap<ObjectId, Vec<ObjectId>>;
 
 impl State {
-    fn children(&self) -> Children {
+    /// Objektene som bygger direkte på hvert objekt.
+    pub(crate) fn children(&self) -> Children {
         let mut out = Children::new();
         for o in self.objects.values() {
             for p in &o.parents {

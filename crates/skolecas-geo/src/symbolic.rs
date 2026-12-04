@@ -773,32 +773,46 @@ pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
 /// Spørsmålet med de definerte funksjonene av én variabel satt inn, uten å regne ut noe. Brukes
 /// til å avgjøre om svaret på en likning er vinkler.
 pub fn with_functions(expr: &Expr, lookup: &dyn Lookup) -> Expr {
-    fn go(expr: &Expr, lookup: &dyn Lookup, depth: u32) -> Expr {
-        let function = |name: &str| match lookup.binding(name) {
-            Some(Binding::Function { mut params, body }) if params.len() == 1 && depth < 6 => {
-                Some((params.remove(0), body))
-            }
-            _ => None,
-        };
-        match expr {
-            Expr::Call { name, args } if args.len() == 1 && !is_builtin_function(name) => {
-                if let Some((param, body)) = function(name) {
-                    let argument = go(&args[0], lookup, depth);
-                    let body = go(&body, lookup, depth + 1);
-                    return substitute(&body, &[(param, argument)]);
-                }
-            }
-            Expr::Symbol(name) => {
-                if let Some((_, body)) = function(name) {
-                    return go(&body, lookup, depth + 1);
-                }
-            }
-            _ => {}
+    unfold(expr, lookup, 1, 0)
+}
+
+/// Uttrykket med kallene av alle definerte funksjoner satt inn, så oppbygningen viser hva som
+/// faktisk regnes ut. Blir det for stort eller går det for dypt, står kallet igjen.
+pub(crate) fn written_out(expr: &Expr, lookup: &dyn Lookup) -> Expr {
+    unfold(expr, lookup, usize::MAX, 0)
+}
+
+/// Sett inn funksjonene med høyst `variables` variabler.
+fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, depth: u32) -> Expr {
+    let function = |name: &str| match lookup.binding(name) {
+        Some(Binding::Function { params, body }) if params.len() <= variables && depth < 6 => {
+            Some((params, body))
         }
-        let out = expr.map_children(|e| go(e, lookup, depth));
-        if size(&out) <= MAX_NODES { out } else { expr.clone() }
+        _ => None,
+    };
+    match expr {
+        Expr::Call { name, args } if !is_builtin_function(name) => {
+            if let Some((params, body)) = function(name)
+                && params.len() == args.len()
+            {
+                let values: Vec<(String, Expr)> = params
+                    .into_iter()
+                    .zip(args.iter().map(|a| unfold(a, lookup, variables, depth)))
+                    .collect();
+                return substitute(&unfold(&body, lookup, variables, depth + 1), &values);
+            }
+        }
+        Expr::Symbol(name) => {
+            if let Some((params, body)) = function(name)
+                && params.len() == 1
+            {
+                return unfold(&body, lookup, variables, depth + 1);
+            }
+        }
+        _ => {}
     }
-    go(expr, lookup, 0)
+    let out = expr.map_children(|e| unfold(e, lookup, variables, depth));
+    if size(&out) <= MAX_NODES { out } else { expr.clone() }
 }
 
 // Koblingen til konstruksjonen.

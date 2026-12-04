@@ -15,7 +15,7 @@ pub use error::DocError;
 pub use export::{export_cas_rows_markdown, export_objects_csv};
 pub use file::remove_stale_temp_files;
 pub use file::{FILE_EXTENSION, from_bytes, load, migrate, save, to_bytes, write_atomic};
-pub use limits::{MAX_CAS_ROWS, MAX_CELLS, MAX_DOCUMENT_BYTES, MAX_FILE_BYTES, MAX_OBJECTS};
+pub use limits::MAX_CELLS;
 pub use model::{
     AngleUnit, Camera, CasMode, CasOutput, CasRow, Document, FormatVersion, GraphicsView, GridType,
     LabelMode, Labeling, Language, Layout, LineDash, Metadata, ObjectRecord, Panel, PointStyle,

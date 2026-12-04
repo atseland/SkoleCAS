@@ -83,7 +83,7 @@ pub fn plane_plane(a: &Plane, b: &Plane) -> PlanePlane {
 
 /// Punktene på `a` og `b` som ligger nærmest hverandre. For parallelle linjer velges `a.point`
 /// og fotpunktet på `b`.
-pub fn closest_points(a: &Line3, b: &Line3) -> (Point3, Point3) {
+pub(crate) fn closest_points(a: &Line3, b: &Line3) -> (Point3, Point3) {
     if parallel(a.dir, b.dir) {
         return (a.point, project_on_line(a.point, b));
     }
@@ -197,7 +197,7 @@ pub fn project_on_plane(p: Point3, plane: &Plane) -> Point3 {
     p - plane.normal * ((plane.normal.dot(p) - plane.d) / plane.normal.length_squared())
 }
 
-pub fn project_on_line(p: Point3, line: &Line3) -> Point3 {
+pub(crate) fn project_on_line(p: Point3, line: &Line3) -> Point3 {
     line.at(line.parameter_of(p))
 }
 

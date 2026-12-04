@@ -3,7 +3,7 @@
 //!
 //! Alle posisjoner i grensesnittet er i UTF-16-enheter, slik nettleseren teller dem.
 
-use crate::errors::Reason;
+use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_doc::Language;
@@ -451,31 +451,25 @@ pub(crate) fn handles(command: &str) -> bool {
 
 /// `help_*`-kommandoene fra grensesnittet.
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
-    fn read<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, Message> {
-        serde_json::from_value(args).map_err(|e| msg!("rpc.arguments", reason = e.to_string()))
-    }
-    fn reply(value: impl Serialize) -> Result<Value, Message> {
-        serde_json::to_value(value).map_err(Reason::reason)
-    }
     match command {
         "help_complete" => {
-            let a: CompleteArgs = read(args)?;
+            let a: CompleteArgs = arguments(args)?;
             reply(session.complete(&a.text, a.caret, &a.context))
         }
         "help_command" => {
-            let a: Named = read(args)?;
+            let a: Named = arguments(args)?;
             reply(command_help(&a.name, a.language))
         }
         "help_list" => {
-            let a: ListArgs = read(args)?;
+            let a: ListArgs = arguments(args)?;
             reply(command_list(&a.query, a.category, a.language))
         }
         "help_command_at" => {
-            let a: AtArgs = read(args)?;
+            let a: AtArgs = arguments(args)?;
             reply(complete::command_at(&a.text, a.caret))
         }
         "help_example" => {
-            let a: ExampleArgs = read(args)?;
+            let a: ExampleArgs = arguments(args)?;
             reply(session.prepare_example(&a.id, a.index, a.field, a.language)?)
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),

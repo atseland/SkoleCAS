@@ -1,17 +1,23 @@
 //! Klikkverktøyene: valg, verdier, avbryt og forhåndsvisning.
 
 use super::*;
+use skolecas_geo::Click;
+
+/// Det et verktøyvalg i planet pekte på.
+pub(crate) enum Pointed {
+    /// Et sted i grafikkfeltet; `tolerance` er treffradien.
+    At { position: Point2, tolerance: f64 },
+    /// Et objekt valgt fra listen over objektene, med ankerpunktet.
+    Object { id: ObjectId, at: Point2 },
+}
 
 impl Session {
+    /// Svaret på et klikk: utfallet og det verktøyet har valgt så langt.
     pub(crate) fn tool_result(&self, outcome: Result<ToolOutcome, GeoError>) -> ToolResult {
         let mut result = ToolResult {
             status: ToolStatus::Ignored,
-            selected: self
-                .tool
-                .as_ref()
-                .map(|t| t.selected().iter().map(|id| id.0).collect())
-                .unwrap_or_default(),
-            picks: self.tool.as_ref().map_or(0, |t| t.pick_count()),
+            selected: self.active.selected(),
+            picks: self.active.pick_count(),
             created: Vec::new(),
             error: None,
         };
@@ -33,32 +39,60 @@ impl Session {
 
     /// Et klikk med et verktøy valgt.
     pub fn tool_click(&mut self, click: &ToolClick) -> ToolResult {
+        let valid = click.x.is_finite() && click.y.is_finite() && click.units_per_px > 0.0;
+        let pointed = valid.then(|| Pointed::At {
+            position: Point2::new(click.x, click.y),
+            tolerance: HIT_PX * click.units_per_px,
+        });
+        self.plane_pick(&click.tool, pointed, click.x_range)
+    }
+
+    /// Det eneste stedet et valg går til et verktøy i planet. `view` er `x`-intervallet grafer
+    /// søkes i. Uten noe å peke på, eller med et ukjent verktøy, forkastes det påbegynte.
+    pub(crate) fn plane_pick(
+        &mut self,
+        tool: &str,
+        pointed: Option<Pointed>,
+        view: Option<[f64; 2]>,
+    ) -> ToolResult {
         self.end_gesture();
         // Verktøy virker på hele konstruksjonen.
         self.protocol_step = None;
-        self.space_tool = None;
-        if click.tool.starts_with(crate::custom_tools::PREFIX) {
-            return self.custom_click(click);
-        }
-        self.tools.session = None;
-        let valid = click.x.is_finite() && click.y.is_finite() && click.units_per_px > 0.0;
-        let Some(tool) = tool_named(&click.tool).filter(|_| valid) else {
-            self.tool = None;
-            return self.tool_result(Ok(ToolOutcome::Ignored));
+        let outcome = match (tool.strip_prefix(crate::custom_tools::PREFIX), pointed) {
+            (Some(name), Some(pointed)) => self.tools.find(name).cloned().map(|found| {
+                let session = self.active.resume_custom(found);
+                if let Some([from, to]) = view {
+                    session.set_view(from, to);
+                }
+                match pointed {
+                    Pointed::At { position, tolerance } => {
+                        session.click_world(&mut self.construction, position, tolerance)
+                    }
+                    Pointed::Object { id, at } => {
+                        session.click(&mut self.construction, Click::on(id, at.x, at.y))
+                    }
+                }
+            }),
+            (None, Some(pointed)) => tool_named(tool).map(|tool| {
+                let session = self.active.resume_plane(tool);
+                if let Some([from, to]) = view {
+                    session.set_view(from, to);
+                }
+                match pointed {
+                    Pointed::At { position, tolerance } => {
+                        session.click_world(&mut self.construction, position, tolerance)
+                    }
+                    Pointed::Object { id, at } => {
+                        session.click(&mut self.construction, Click::on(id, at.x, at.y))
+                    }
+                }
+            }),
+            (_, None) => None,
         };
-        let mut session = match self.tool.take() {
-            Some(session) if session.tool() == tool => session,
-            _ => ToolSession::new(tool),
-        };
-        if let Some([from, to]) = click.x_range {
-            session.set_view(from, to);
-        }
-        let outcome = session.click_world(
-            &mut self.construction,
-            Point2::new(click.x, click.y),
-            HIT_PX * click.units_per_px,
-        );
-        self.tool = Some(session);
+        let outcome = outcome.unwrap_or_else(|| {
+            self.active.clear();
+            Ok(ToolOutcome::Ignored)
+        });
         self.tool_result(outcome)
     }
 
@@ -69,11 +103,11 @@ impl Session {
         }
         self.end_gesture();
         // Tekstverktøyet tar teksten slik den er skrevet.
-        let parsed = match &self.tool {
+        let parsed = match self.active.plane() {
             Some(tool) if tool.tool() == Tool::Text => Ok(Expr::Text(text.to_owned())),
             _ => self.construction.parse(text),
         };
-        let outcome = match (&mut self.tool, parsed) {
+        let outcome = match (self.active.plane_mut(), parsed) {
             (Some(tool), Ok(expr)) => tool.provide_value(&mut self.construction, expr),
             (None, _) => Err(GeoError::NoPendingValue),
             (_, Err(e)) => Err(GeoError::InvalidExpression(e.message)),
@@ -83,9 +117,7 @@ impl Session {
 
     /// Avbryt verktøyet. `true` hvis det var noe å avbryte.
     pub fn tool_cancel(&mut self) -> bool {
-        let space = self.space_tool_cancel();
-        let custom = self.custom_cancel();
-        self.tool.take().is_some_and(|t| t.pick_count() > 0) || space || custom
+        self.active.cancel()
     }
 
     /// Gummistrikken: det verktøyet ville laget hvis det ble klikket i `(x, y)`.
@@ -97,7 +129,7 @@ impl Session {
             return DrawList::default();
         }
         let fresh;
-        let session = match &self.tool {
+        let session = match self.active.plane() {
             Some(session) if session.tool() == tool => session,
             _ => {
                 fresh = ToolSession::new(tool);
