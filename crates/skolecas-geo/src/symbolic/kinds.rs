@@ -4,6 +4,10 @@ use super::*;
 
 /// Typen et symbolsk uttrykk får. Den følger av oppbygningen, så den ikke skifter med verdiene.
 fn kind_of(expr: &Expr) -> ObjectKind {
+    // `z = f'(y) + x` er en flate på samme måte som uten `'`.
+    if let Some(kind) = crate::space::shaped_kind(expr) {
+        return kind;
+    }
     match expr {
         Expr::Assign { params: Some(_), .. } => ObjectKind::Function,
         Expr::List(_) => ObjectKind::List,
