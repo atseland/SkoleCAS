@@ -164,10 +164,6 @@ pub(crate) fn greek_latex(c: char) -> Option<&'static str> {
     GREEK_NAMES.iter().find(|(_, g)| *g == c).map(|(n, _)| *n)
 }
 
-pub(crate) fn is_greek(c: char) -> bool {
-    ('\u{0370}'..='\u{03FF}').contains(&c) && c.is_alphabetic()
-}
-
 /// Navn som har en fast betydning og derfor ikke kan defineres av brukeren.
 pub(crate) fn is_reserved(name: &str) -> bool {
     canonical(name).is_some()

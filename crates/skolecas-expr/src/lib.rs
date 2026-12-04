@@ -54,6 +54,7 @@ mod error;
 mod eval;
 mod latex;
 mod lexer;
+pub mod lexical;
 mod message;
 mod number;
 mod parser;

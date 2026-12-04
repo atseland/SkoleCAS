@@ -5,6 +5,7 @@
 
 use std::fmt::Write;
 
+use skolecas_expr::lexical::{is_greek, is_prime, is_word_letter};
 use skolecas_expr::{ParseContext, is_builtin_function};
 
 use crate::functions;
@@ -31,16 +32,13 @@ pub(crate) enum Piece {
     BadRef,
 }
 
-fn is_greek(c: char) -> bool {
-    ('\u{0370}'..='\u{03FF}').contains(&c) && c.is_alphabetic()
-}
-
+/// Ordene deles som i parseren; `$` hører med, fordi det står i referanser.
 fn is_word_start(c: char) -> bool {
-    c == '$' || (c.is_alphabetic() && c != 'π' && c != 'ⁿ' && !is_greek(c))
+    c == '$' || is_word_letter(c)
 }
 
 fn is_word_part(c: char) -> bool {
-    is_word_start(c) || c.is_ascii_digit() || matches!(c, '_' | '\'' | '’' | '′')
+    is_word_start(c) || c.is_ascii_digit() || c == '_' || is_prime(c)
 }
 
 fn span(s: &str, f: impl Fn(char) -> bool) -> usize {
@@ -333,6 +331,13 @@ mod tests {
         assert_eq!(parsed("2AB12"), "2 AB12");
         assert_eq!(parsed("\"A1;B2\""), "\"A1;B2\"");
         assert_eq!(parsed("SQRT(a1)"), " sqrt(a1)");
+    }
+
+    /// Skanneren og parseren er enige om hvor ordene begynner og slutter.
+    #[test]
+    fn words_end_where_the_parser_ends_them() {
+        assert_eq!(parsed("πA1+α2A1+A1ⁿ"), "π A1+α2 A1+ A1ⁿ");
+        assert_eq!(parsed("f’(A1)+B2′"), "f’( A1)+B2′");
     }
 
     #[test]
