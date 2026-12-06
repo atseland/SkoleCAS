@@ -126,7 +126,7 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
             match op {
                 BinaryOp::Add => a + b,
                 BinaryOp::Sub => a - b,
-                BinaryOp::Mul => a * b,
+                BinaryOp::Mul | BinaryOp::Cross => a * b,
                 // Eksakte brøker med hundrevis av siffer: hver side flyter over for seg.
                 BinaryOp::Div if a.is_infinite() || b.is_infinite() => {
                     integer_quotient(lhs, rhs).unwrap_or(a / b)

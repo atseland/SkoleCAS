@@ -181,6 +181,11 @@ fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> String {
             format!("{left} {sign} {right}")
         }
         BinaryOp::Mul => product(lhs, rhs),
+        BinaryOp::Cross => {
+            let left = paren_if(lhs, level(lhs) < LEVEL_MUL);
+            let right = paren_if(rhs, level(rhs) <= LEVEL_MUL);
+            format!(r"{left} \times {right}")
+        }
         BinaryOp::Div => format!(r"\frac{{{}}}{{{}}}", to_latex(lhs), to_latex(rhs)),
         BinaryOp::Pow => power(lhs, rhs),
         BinaryOp::And | BinaryOp::Or => {

@@ -33,6 +33,7 @@ pub(super) fn describe(tok: &Tok) -> Message {
         Tok::Plus => "+",
         Tok::Minus => "-",
         Tok::Star => "*",
+        Tok::Cross => "×",
         Tok::Slash => "/",
         Tok::Caret => "^",
         Tok::Bang => "!",
@@ -172,6 +173,7 @@ impl Parser {
                 Tok::Plus => (BinaryOp::Add, BP_ADD),
                 Tok::Minus => (BinaryOp::Sub, BP_ADD),
                 Tok::Star => (BinaryOp::Mul, BP_MUL),
+                Tok::Cross => (BinaryOp::Cross, BP_MUL),
                 Tok::Slash => (BinaryOp::Div, BP_MUL),
                 Tok::Caret => (BinaryOp::Pow, BP_POW),
                 Tok::Eq | Tok::EqEq | Tok::Lt | Tok::Le | Tok::Gt | Tok::Ge | Tok::Ne => {
@@ -209,6 +211,13 @@ impl Parser {
             let next = if op == BinaryOp::Pow { BP_UNARY } else { bp + 1 };
             let rhs = self.expr(next)?;
             height = self.within_height(height.max(self.tallest) + 1)?;
+            // `3 × x` er vanlig gange; bare mellom to uttrykk kan `×` være et kryssprodukt.
+            let op = match (op, &lhs, &rhs) {
+                (BinaryOp::Cross, Expr::Number(_), _) | (BinaryOp::Cross, _, Expr::Number(_)) => {
+                    BinaryOp::Mul
+                }
+                _ => op,
+            };
             lhs = Expr::binary(op, lhs, rhs);
         }
         self.tallest = outer.max(height);

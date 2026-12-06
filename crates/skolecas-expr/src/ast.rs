@@ -31,6 +31,8 @@ pub enum BinaryOp {
     Add,
     Sub,
     Mul,
+    /// `a × b`: kryssprodukt av to vektorer. Regnes som `Mul` ellers.
+    Cross,
     Div,
     Pow,
     And,

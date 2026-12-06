@@ -39,6 +39,8 @@ pub(crate) enum Tok {
     Plus,
     Minus,
     Star,
+    /// `×`: kryssprodukt mellom vektorer, ellers vanlig gange.
+    Cross,
     Slash,
     Caret,
     Bang,

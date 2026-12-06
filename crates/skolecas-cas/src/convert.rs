@@ -47,7 +47,7 @@ fn build(expr: &Expr) -> Result<Node> {
             match op {
                 BinaryOp::Add => node::add(vec![a, b]),
                 BinaryOp::Sub => node::sub(a, b),
-                BinaryOp::Mul => node::mul(vec![a, b]),
+                BinaryOp::Mul | BinaryOp::Cross => node::mul(vec![a, b]),
                 BinaryOp::Div => node::div(a, b),
                 BinaryOp::Pow => node::pow(a, b),
                 BinaryOp::And | BinaryOp::Or => {

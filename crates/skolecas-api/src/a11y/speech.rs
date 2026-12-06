@@ -441,6 +441,7 @@ impl Speaker {
                     join(self.lang.times(), 5, 5)
                 }
             }
+            BinaryOp::Cross => join(self.t("kryss", "kryss", "cross"), 5, 5),
             BinaryOp::Div => self.fraction(
                 self.say(lhs, false).trim_end_matches(',').to_owned(),
                 self.say(rhs, false).trim_end_matches(',').to_owned(),
