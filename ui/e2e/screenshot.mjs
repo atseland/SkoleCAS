@@ -21,7 +21,7 @@ try {
   await t.app("Graf");
   await t.type(`M = Sentrum(${circle})`);
   await t.type("α = Vinkel(B, A, C)");
-  await t.type("f(x) = k (x - 3)^2 - 2");
+  await t.typeWithSliders("f(x) = k (x - 3)^2 - 2");
   await t.page.getByRole("slider", { name: "Glider k" }).fill("0.8");
   const row = t.page.getByRole("listitem", { name: /Objekt f\(x\)/ });
   for (const suggestion of ["Nullpunkter", "Topp- og bunnpunkt"]) {

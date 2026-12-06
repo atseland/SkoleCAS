@@ -43,7 +43,7 @@ describe("SkoleCAS i nettleseren", () => {
   });
 
   it("lager glidere for frie parametre, og grafen følger dem", async () => {
-    await t.type("f(x) = a x + b");
+    await t.typeWithSliders("f(x) = a x + b");
     assert.deepEqual(
       (await t.objects()).map((o) => o.text),
       ["f(x) = a*x + b", "a = 1", "b = 1"],
@@ -53,6 +53,47 @@ describe("SkoleCAS i nettleseren", () => {
     const [line] = await t.drawn((await t.named("f")).id);
     const [x, y] = line.points[0];
     assert.ok(Math.abs(y - (2 * x + 1)) < 1e-9);
+  });
+
+  it("avviser navn som ikke er definert, og lager glidere bare med knappen", async () => {
+    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    await field.fill("f(x) = a x^2 + b");
+    await t.idle();
+    await field.press("Enter");
+    const alert = t.page.locator("#algebra-error");
+    await alert.getByText("a, b er ikke definert.").waitFor();
+    // Teksten blir stående, og ingenting er laget.
+    assert.equal(await field.inputValue(), "f(x) = a x^2 + b");
+    assert.equal((await t.objects()).length, 0);
+    // Knappen nås med tastaturet: Skift+Tab fra feltet, så Enter.
+    await field.press("Shift+Tab");
+    const button = alert.getByRole("button", { name: "Lag glidere a, b" });
+    assert.equal(await button.evaluate((el) => el === document.activeElement), true);
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => (await field.inputValue()) === "", "knappen sendte inntastingen");
+    assert.deepEqual(
+      (await t.objects()).map((o) => o.text),
+      ["f(x) = a*x^2 + b", "a = 1", "b = 1"],
+    );
+    // Ett angresteg tar bort både funksjonen og gliderne.
+    await t.rpc("undo");
+    assert.equal((await t.objects()).length, 0);
+  });
+
+  it("avviser en redefinisjon som trenger glidere, og lar raden stå", async () => {
+    await t.type("f(x) = x^2");
+    await t.press(t.page.locator("[data-row] .definition"));
+    const edit = t.page.getByRole("combobox", { name: "Rediger definisjonen" });
+    await edit.fill("f(x) = a x^2");
+    await edit.press("Enter");
+    const button = t.page.getByRole("button", { name: "Lag glider a" });
+    await button.waitFor();
+    assert.deepEqual((await t.objects()).map((o) => o.text), ["f(x) = x^2"]);
+    await button.click();
+    await t.until(
+      async () => (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2|a = 1",
+      "redefinisjonen med glideren",
+    );
   });
 
   it("bygger en trekant med verktøyene", async () => {
@@ -125,7 +166,7 @@ describe("SkoleCAS i nettleseren", () => {
   });
 
   it("lager punkter fra forslagene, og de følger glideren", async () => {
-    await t.type("f(x) = x^2 - k");
+    await t.typeWithSliders("f(x) = x^2 - k");
     await t.page.getByRole("slider", { name: "Glider k" }).fill("4");
     await t.until(async () => (await t.named("k")).slider.value === 4, "glideren");
     const row = t.page.getByRole("listitem", { name: /Objekt f\(x\)/ });
@@ -210,7 +251,7 @@ describe("SkoleCAS i nettleseren", () => {
   });
 
   it("tilbyr gjenoppretting etter en avbrutt økt", async () => {
-    await t.type("f(x) = m x");
+    await t.typeWithSliders("f(x) = m x");
     await t.rpc("autosave");
     await t.rpc("test_restart");
     assert.equal((await t.objects()).length, 0);

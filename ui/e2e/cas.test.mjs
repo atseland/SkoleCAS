@@ -94,6 +94,21 @@ describe("CAS og kalkulator i nettleseren", () => {
     await line(4).getByText(/antiderivert/).waitFor();
   });
 
+  it("lager glidere av en CAS-rad bare når knappen i feilen trykkes", async () => {
+    await t.app("CAS");
+    await enter(1, "q(x) := a x^2 + b");
+    await expect(["q(x) = a*x^2 + b"], "definisjonen");
+    await line(1).getByRole("checkbox", { name: /Vis i grafikk/ }).click();
+    const button = t.page.locator("#cas-error-1").getByRole("button", { name: "Lag glidere a, b" });
+    await button.waitFor();
+    assert.equal((await t.objects()).length, 0);
+    await button.click();
+    await t.until(
+      async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
+      "funksjonen og gliderne",
+    );
+  });
+
   it("viser en rad i grafikken, og den følger raden", async () => {
     await t.app("CAS");
     await enter(1, "p(x) := x^2 - 1");
@@ -107,7 +122,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("lar en derivert funksjon følge glideren", async () => {
-    await t.type("f(x) = a x^2");
+    await t.typeWithSliders("f(x) = a x^2");
     await t.type("g(x) = Derivative(f)");
     const g = () => t.named("g");
     assert.equal((await g()).exactValue.text, "2*x");

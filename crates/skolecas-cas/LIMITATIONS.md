@@ -194,8 +194,9 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * Matrisene i algebrafeltet (`A = [[1, 2], [3, 4]]`) tegnes ikke, kan ikke brukes i funksjoner
   av `x`, og tall hentet ut av en matrise finnes ikke. Punkter og vektorer kan ikke ganges med en
   matrise; skriv en kolonne (`[[1], [2]]`).
-* I algebrafeltet blir ukjente bokstaver i en uendelig rekke glidere med verdien 1, så
-  `Rekke(r^k, k, 0, ∞)` gir «konvergerer ikke» der. Definer `r` først, eller bruk CAS.
+* I algebrafeltet kan ukjente bokstaver i en uendelig rekke bare bli glidere med verdien 1 (knappen
+  «Lag glidere» i feilen), og da gir `Rekke(r^k, k, 0, ∞)` «konvergerer ikke». Definer `r` først,
+  eller bruk CAS.
 * I gradmodus får løsninger gradtegn bare når spørsmålet er en `Løs`- eller `NLøs`-kommando og
   den ukjente selv er en vinkel (også når trigonometrien står i en definert funksjon av én
   variabel).

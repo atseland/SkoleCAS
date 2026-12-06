@@ -325,7 +325,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
 
   it("lager verditabell for f(x) = x^2 og følger glidere", async () => {
     await t.type("f(x) = x^2");
-    await t.type("g(x) = a x");
+    await t.typeWithSliders("g(x) = a x");
     await panel("Verditabell");
     const table = t.page.getByRole("table", { name: "Verditabell" });
     const rows = () =>
