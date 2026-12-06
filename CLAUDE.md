@@ -2,8 +2,8 @@
 
 Les docs/ARCHITECTURE.md først. Backend er Rust (Cargo-workspace i crates/ + src-tauri/); ui/ er kun visning.
 Clean room: ikke kopier kode, tekst, ikoner eller ressurser fra GeoGebra.
-Roller: orkestrator (hovedøkt) fletter worktrees; `implementer` (Sonnet) koder i worktrees; `reader` (Haiku) gjør store leseoperasjoner; `advisor` (Fable 5.2, medium) gir råd.
-Sjekk før commit: cargo fmt --all, cargo clippy --workspace --all-targets -- -D warnings, cargo test --workspace, pnpm -C ui build.
+Roller: orkestrator (hovedøkt) fletter worktrees og gjør små endringer (tekst, oppsett, noen få linjer) selv rett på `main`; `implementer` (Sonnet) tar større arbeid i worktrees; `reader` (Haiku) gjør store leseoperasjoner; `advisor` (Fable 5.2, medium) gir råd.
+Sjekk før commit: cargo fmt --all, cargo clippy --workspace --all-targets -- -D warnings, `cargo test` for de berørte cratene, pnpm -C ui build. `cargo test --workspace` kjøres i CI.
 Endres kommandoer eller DTO-er: skriv `ui/src/generated/` på nytt med `UPDATE_TS=1 cargo test -p skolecas-api --test contract` (rediger aldri filene for hånd).
 Endres grensesnittet eller det motoren svarer: kjør e2e-filene som dekker det du endret (se «Tester» under), ikke hele suiten.
 
@@ -11,7 +11,7 @@ Endres grensesnittet eller det motoren svarer: kjør e2e-filene som dekker det d
 Full e2e tar ca. 15 min og ble kjørt 130–160 ganger på to døgn, ofte to til fire ganger på samme kode. Det er for mye.
 Fra 2026-12-06 er **CI den fulle kontrollen** (Rust på macOS og Linux, hele e2e i Chromium på Linux og WebKit på macOS). Lokalt kjøres bare de berørte testene; samme tester kjøres ikke to ganger.
 **Full e2e kjøres aldri lokalt**, heller ikke for å finne ut hvilke tester en bred endring bryter. Det gjør CI på ca. 10 minutter; feil som dukker opp der, rettes med en gang.
-- **Agenten i worktreen:** `cargo test` for det berørte cratet, `cargo test --workspace` før den melder ferdig, og de berørte e2e-filene: `pnpm -C ui build && (cd ui && node --test e2e/<område>.test.mjs)`. Velg filene etter område (`cas`, `numbers`, `geometry-dynamics`, `sheet`, `probability`, `settings` osv. i `ui/e2e/`). Endringer bare i CSS, tekst eller dokumentasjon trenger ingen e2e.
+- **Agenten i worktreen:** `cargo test` for det berørte cratet, `cargo check --workspace --all-targets` og clippy før den melder ferdig (ikke `cargo test --workspace`; det gjør CI), og de berørte e2e-filene: `pnpm -C ui build && (cd ui && node --test e2e/<område>.test.mjs)`. Velg filene etter område (`cas`, `numbers`, `geometry-dynamics`, `sheet`, `probability`, `settings` osv. i `ui/e2e/`). Endringer bare i CSS, tekst eller dokumentasjon trenger ingen e2e.
 - **Etter å ha flettet inn `main` uten konflikter:** kjør de berørte e2e-filene igjen, ikke hele suiten.
 - **Orkestratoren:** kjører ikke full e2e lokalt. Etter siste merge i en bølge pushes `main`, og neste bølge startes med en gang; CI følges i bakgrunnen, ikke ventes på. Resultatet sjekkes senest før neste merge.
 - **WebKit lokalt (`e2e:webkit` eller `E2E_BROWSER=webkit node --test e2e/<fil>`):** bare for å gjenskape en feil CI har funnet.
