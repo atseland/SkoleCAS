@@ -69,7 +69,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | 3. Ulagrede data-varsel (Lagre / Ikke lagre / Avbryt) | Finnes | `CloseDialog.tsx`; e2e «lagrer fra spørsmålet når vinduet lukkes» |
 | 4. Algebrapanel med forslag og spesielle punkter | Delvis | Forslag finnes (`CompletionLayer.tsx`, e2e «foreslår Løs»). Forslag for nullpunkt, skjæring, topp/bunn er ikke verifisert |
 | 4b. Eksakt/desimal-veksling | Finnes | `AlgebraRow.tsx` linje 108–112 (`o.exact`, `decimalValue`) |
-| 5. Automatiske glidere for parametre | Finnes | e2e «lager glidere for frie parametre» |
+| 5. Glidere for parametre | Finnes | Lages bare eksplisitt: feilen «a, b er ikke definert.» har knappen «Lag glidere a, b» (`InputError.tsx`); e2e «avviser navn som ikke er definert, og lager glidere bare med knappen» |
 | 6. Angre/gjør om og zoom i hjørnene | Finnes | `GraphicsView.tsx` (`ZOOM_STEP`); `graphics.zoomIn` / `graphics.zoomOut` i i18n |
 | 7. Matematisk tastatur med faner | Finnes | `MathKeyboard.tsx` |
 | 8. Eksamensmodus | Finnes | Se 1a |

@@ -64,7 +64,8 @@ fn variant(d: &D) -> &'static str {
 
 #[track_caller]
 fn input(s: &mut Session, text: &str) {
-    if let InputResult::Error { error, .. } = s.eval_input(text) {
+    if let InputResult::Error { error, .. } = s.eval_input_with(text, skolecas_geo::Sliders::Create)
+    {
         panic!("{text}: {error}");
     }
 }

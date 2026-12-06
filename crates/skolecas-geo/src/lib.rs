@@ -4,7 +4,8 @@
 //! * [`Construction`] eier objektene, regner dem ut på nytt ved endringer og holder angreloggen.
 //! * [`Definition`] sier hvordan et objekt er laget, [`GeoValue`] er det utregnede resultatet.
 //! * [`ToolSession`] er tilstandsmaskinen bak klikkbaserte verktøy.
-//! * [`Construction::input`] tar imot tolket inntasting, lager glidere og tolker kommandoer.
+//! * [`Construction::input`] tar imot tolket inntasting og tolker kommandoer; glidere lages bare
+//!   med [`Sliders::Create`] (`input_with`), ellers avvises navn som ikke er definert.
 //! * [`Construction::primitives`] og [`Construction::curves`] gir det som skal tegnes.
 //! * [`Construction::export`] og [`Construction::import`] er lagringsformen.
 //!
@@ -83,7 +84,7 @@ pub use error::GeoError;
 pub use geom::Point2;
 pub(crate) use geom::Vec2;
 pub(crate) use inline::InlineDef;
-pub use input::Suggestion;
+pub use input::{Sliders, Suggestion};
 pub use inputs::SampleKey;
 pub use look::{Dash, LabelContent, Labeling, Look, PointStyle};
 pub use modes::TextPlacement;

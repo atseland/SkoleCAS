@@ -9,7 +9,7 @@ use skolecas_space::{Item3, Quality, Vec3, ViewBox};
 #[track_caller]
 fn input(c: &mut Construction, text: &str) -> Vec<ObjectId> {
     let expr = c.parse(text).unwrap_or_else(|e| panic!("{text}: {}", e.message));
-    c.input(expr).unwrap_or_else(|e| panic!("{text}: {e}"))
+    c.input_with(expr, skolecas_geo::Sliders::Create).unwrap_or_else(|e| panic!("{text}: {e}"))
 }
 
 #[track_caller]

@@ -66,7 +66,9 @@ impl Session {
 
     /// CAS-radene som en Markdown-tabell.
     pub fn export_markdown(&self) -> Result<String, Message> {
-        Ok(export_cas_rows_markdown(&self.to_document()?.cas_rows, self.language))
+        let marks: Vec<Option<Message>> =
+            self.cas_rows().into_iter().map(|r| r.from_figure.map(Message::from)).collect();
+        Ok(export_cas_rows_markdown(&self.to_document()?.cas_rows, &marks, self.language))
     }
 
     /// Objektene som CSV.

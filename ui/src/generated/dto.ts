@@ -181,6 +181,12 @@ export interface CasRow {
   defines?: string;
   /** Forklaringen under svaret: hva en tom løsningsmengde betyr, eller hvordan en likning løses. */
   note?: EngineError;
+  /**
+   * «Fra figuren: a = 1, b = 1»: navnene raden bruker som er hentet fra objektene i dokumentet,
+   * med verdiene de har nå. Radlokale definisjoner og objekter raden selv har vist i grafikken,
+   * er ikke med. En rad som viser til svaret på en annen med `$n`, arver merket.
+   */
+  fromFigure?: EngineError;
 }
 
 /** Svaret fra `cas_eval`. */
@@ -582,6 +588,8 @@ export interface ObjectPatch {
   breakpoint?: boolean;
   /** Tom liste fjerner den dynamiske fargen. */
   colorRule?: string[];
+  /** En ny definisjon lager glidere for navn som ikke er definert, i stedet for å avvises. */
+  createSliders?: boolean;
 }
 
 export type ExamEventKind = "started" | "focusLost" | "focusGained" | "closeAttempt" | "minimizeAttempt" | "pasteBlocked" | "restarted" | "ended" | "fileDialogOpened" | "fileDialogClosed" | "focusLostInDialog";

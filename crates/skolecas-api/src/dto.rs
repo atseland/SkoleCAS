@@ -374,6 +374,11 @@ pub struct CasRowDto {
     /// Forklaringen under svaret: hva en tom løsningsmengde betyr, eller hvordan en likning løses.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<ErrorDto>,
+    /// «Fra figuren: a = 1, b = 1»: navnene raden bruker som er hentet fra objektene i dokumentet,
+    /// med verdiene de har nå. Radlokale definisjoner og objekter raden selv har vist i grafikken,
+    /// er ikke med. En rad som viser til svaret på en annen med `$n`, arver merket.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_figure: Option<ErrorDto>,
 }
 
 /// Svaret fra `cas_eval`.

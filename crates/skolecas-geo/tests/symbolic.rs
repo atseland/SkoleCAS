@@ -5,7 +5,7 @@ use skolecas_geo::{Construction, GeoError, ObjectId, ObjectKind};
 
 fn add(c: &mut Construction, text: &str) -> ObjectId {
     let expr = c.parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
-    c.input(expr).unwrap_or_else(|e| panic!("{text}: {e}"))[0]
+    c.input_with(expr, skolecas_geo::Sliders::Create).unwrap_or_else(|e| panic!("{text}: {e}"))[0]
 }
 
 fn result(c: &Construction, id: ObjectId) -> String {

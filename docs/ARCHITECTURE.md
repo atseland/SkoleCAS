@@ -161,6 +161,21 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
 - Ingen sender syntetisk input til brukerens skrivebord. Grensesnittet verifiseres i headless
   nettleser mot ekte `Session`: `pnpm -C ui e2e` (Chromium) og `pnpm -C ui e2e:webkit`.
 
+- **Utforske og regne er to ting.** Algebrafeltet er for utforskning (levende objekter, glidere,
+  dra); CAS-visningen er en nummerert logg der eleven viser veien til svaret. Det som går mellom
+  dem, skal være synlig:
+  - Glidere lages bare eksplisitt. `Construction::input`/`edit_input` avviser navn som ikke er
+    definert med `GeoError::UndefinedNames` (`geo.undefinedName(s)`, med navnene som liste), og
+    `input_with`/`edit_input_with` med `Sliders::Create` lager dem i samme angresteg. Feilen er en
+    tørrkjøring: den samme koden lager gliderne og rulles tilbake, så navnene er nøyaktig dem
+    valget ville laget, og en feil som ellers ville kommet, kommer først. Grensesnittets knapp
+    «Lag glidere a, b» sender den samme inntastingen på nytt med `createSliders` (`eval_input`,
+    `ObjectPatch`, `cas_show`). Filer, angre, sikkerhetskopi og egne verktøy går utenom `input`
+    og er uberørt.
+  - En CAS-rad som bruker navn hentet fra dokumentets objekter, merkes med
+    `CasRowDto.from_figure` («Fra figuren: a = 1, b = 1»). Merket regnes ut av de samme oppslagene
+    som svaret, og følger derfor verdiene.
+
 Dette finnes ett sted og skal ikke kopieres:
 
 - **Tall som tekst** og «pene» delesteg til rutenett: `skolecas_expr::format` (`nice_step`).

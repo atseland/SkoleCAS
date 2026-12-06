@@ -94,6 +94,58 @@ describe("CAS og kalkulator i nettleseren", () => {
     await line(4).getByText(/antiderivert/).waitFor();
   });
 
+  it("lager glidere av en CAS-rad bare når knappen i feilen trykkes", async () => {
+    await t.app("CAS");
+    await enter(1, "q(x) := a x^2 + b");
+    await expect(["q(x) = a*x^2 + b"], "definisjonen");
+    await line(1).getByRole("checkbox", { name: /Vis i grafikk/ }).click();
+    const button = t.page.locator("#cas-error-1").getByRole("button", { name: "Lag glidere a, b" });
+    await button.waitFor();
+    assert.equal((await t.objects()).length, 0);
+    await button.click();
+    await t.until(
+      async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
+      "funksjonen og gliderne",
+    );
+  });
+
+  it("merker CAS-svar som bruker navn fra figuren, også når glideren endres", async () => {
+    await t.app("CAS");
+    await enter(1, "Expand((a+b)^2)");
+    await expect(["a^2 + 2*a*b + b^2"], "uten figur");
+    assert.equal(await line(1).locator(".cas-figure").count(), 0);
+    // Funksjonen lages i Graf; gliderne lages med knappen, og først da henter raden verdiene.
+    await t.app("Graf");
+    await t.typeWithSliders("f(x) = a x^2 + b");
+    await t.app("CAS");
+    await expect(["4"], "med gliderne");
+    const mark = line(1).locator(".cas-figure");
+    await mark.getByText(/^Fra figuren:/).waitFor();
+    const marked = async (row) => (await rows())[row - 1].fromFigure?.message;
+    assert.equal(await marked(1), "Fra figuren: a = 1, b = 1");
+    // Drar man glideren, viser merket den nye verdien.
+    await t.rpc("set_slider", { id: (await t.named("a")).id, value: 2 });
+    await expect(["9"], "etter glideren");
+    await t.until(async () => (await marked(1)) === "Fra figuren: a = 2, b = 1", "merket følger glideren");
+    // Skjermleseren får merket sammen med svaret.
+    await enter(2, "$1 + 1");
+    await t.until(
+      async () =>
+        /Rad 2: 10.*Fra figuren/.test(
+          await t.page.locator("[data-announcer]").textContent(),
+        ),
+      "kunngjøringen",
+    );
+    // Utskriften har merket også.
+    await t.menu("Skriv ut …");
+    const view = t.dialog("Utskrift");
+    await view.locator(".cas-figure").first().waitFor();
+    assert.equal(await view.locator(".cas-figure").count(), 2, "arvet av rad 2");
+    assert.equal(await marked(2), "Fra figuren: a = 2, b = 1");
+    await t.page.keyboard.press("Escape");
+    await t.closed(view);
+  });
+
   it("viser en rad i grafikken, og den følger raden", async () => {
     await t.app("CAS");
     await enter(1, "p(x) := x^2 - 1");
@@ -107,7 +159,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("lar en derivert funksjon følge glideren", async () => {
-    await t.type("f(x) = a x^2");
+    await t.typeWithSliders("f(x) = a x^2");
     await t.type("g(x) = Derivative(f)");
     const g = () => t.named("g");
     assert.equal((await g()).exactValue.text, "2*x");

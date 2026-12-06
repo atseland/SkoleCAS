@@ -34,6 +34,16 @@ pub enum Suggestion {
     Intersections,
 }
 
+/// Hva en inntasting gjør med navn som ikke er definert (`a` i `f(x) = a x^2`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sliders {
+    /// Inntastingen avvises med feilen [`GeoError::UndefinedNames`], som navngir dem.
+    #[default]
+    Reject,
+    /// Hvert navn blir en glider med verdien 1, i samme angresteg som objektet.
+    Create,
+}
+
 /// Hva en definisjon på øverste nivå er.
 enum Intent {
     /// `Farge`, `Vis`, `Skjul` og `SettVerdi`.
@@ -94,6 +104,14 @@ fn several_solutions(expr: &Expr, count: usize) -> GeoError {
         }
         _ => msg!("geo.severalSolutions", count = count),
     })
+}
+
+/// Feilen når en inntasting ville laget glidere og det ikke er bedt om.
+fn undefined_unless_created(sliders: Sliders, made: Vec<String>) -> Result<(), GeoError> {
+    match (sliders, made.is_empty()) {
+        (Sliders::Reject, false) => Err(GeoError::UndefinedNames(made)),
+        _ => Ok(()),
+    }
 }
 
 /// En inntasting delt i navn og definisjon.
@@ -304,70 +322,102 @@ impl Construction {
         })
     }
 
-    /// Utfør en inntasting og gi id-ene til objektene den laget eller endret; det første er
-    /// hovedobjektet. En ny definisjon av et navn erstatter den gamle, og udefinerte parametre
-    /// blir glidere. Alt blir ett angresteg.
+    /// Utfør en inntasting der navn som ikke er definert avvises ([`Sliders::Reject`]).
     pub fn input(&mut self, expr: Expr) -> Result<Vec<ObjectId>, GeoError> {
+        self.input_with(expr, Sliders::Reject)
+    }
+
+    /// Utfør en inntasting og gi id-ene til objektene den laget eller endret; det første er
+    /// hovedobjektet. En ny definisjon av et navn erstatter den gamle. Navn som ikke er definert,
+    /// blir glidere eller avvises, etter `sliders`. Alt blir ett angresteg.
+    ///
+    /// Å avvise er å gjøre det samme som å lage gliderne og så rulle alt tilbake: navnene i feilen
+    /// er nøyaktig dem inntastingen ellers ville laget glidere av, og en feil som ellers ville
+    /// kommet, kommer fortsatt først.
+    pub fn input_with(&mut self, expr: Expr, sliders: Sliders) -> Result<Vec<ObjectId>, GeoError> {
         self.transaction(|c| {
-            // `Farge`, `Vis`, `Skjul` og `SettVerdi`.
-            if let Some(changed) = c.input_action(&expr) {
-                return changed;
-            }
-            if let Some(created) = c.input_command(&expr)? {
-                return Ok(created);
-            }
-            let chosen = matches!(&expr, Expr::Assign { params: None, .. });
-            let Parsed { name, expr } = c.shape(expr, None)?;
-            if let Some(id) = name.as_deref().and_then(|n| c.find(n)) {
-                // Konstruerte objekter har ofte skjult navn; en inntasting skal ikke ta over et
-                // av dem uten at brukeren redigerer det.
-                let typed = c.get(id).is_some_and(|o| {
-                    matches!(o.definition, Definition::Expression(_) | Definition::FreePoint { .. })
-                });
-                if !typed {
-                    return Err(GeoError::NameInUse(name.unwrap_or_default()));
-                }
-                let mut changed = vec![id];
-                changed.extend(c.replace(id, expr)?);
-                if chosen {
-                    c.mark_named(id)?;
-                }
-                c.require_result(id)?;
-                return Ok(changed);
-            }
-            // Id-en settes av før gliderne, så hovedobjektet står først i lista.
-            let id = ObjectId(c.next_id + 1);
-            c.next_id = id.0;
-            let sliders = c.add_missing_sliders(&expr, name.as_deref())?;
-            // En løsning uten navn heter `L`.
-            let solution = symbolic::is_solution(&expr);
-            let definition = Definition::Expression(expr);
-            let name = match name {
-                Some(name) => Some(name),
-                None if solution => {
-                    let taken = c.taken_names();
-                    Some(solution_name(|n| taken.contains(n)))
-                }
-                None if compute::analyze(&c.state, &definition)?.kind == ObjectKind::Number => {
-                    let taken = c.taken_names();
-                    Some(typed_number_name(|n| taken.contains(n)))
-                }
-                None => None,
-            };
-            c.insert_at(id, name, definition)?;
-            if chosen {
-                c.mark_named(id)?;
-            }
-            c.dress(id, true)?;
-            c.require_result(id)?;
-            Ok([id].into_iter().chain(sliders).collect())
+            let mut made = Vec::new();
+            let created = c.input_inner(expr, sliders, &mut made)?;
+            undefined_unless_created(sliders, made)?;
+            Ok(created)
         })
     }
 
+    fn input_inner(
+        &mut self,
+        expr: Expr,
+        sliders: Sliders,
+        made: &mut Vec<String>,
+    ) -> Result<Vec<ObjectId>, GeoError> {
+        // `Farge`, `Vis`, `Skjul` og `SettVerdi`.
+        if let Some(changed) = self.input_action(&expr) {
+            return changed;
+        }
+        if let Some(created) = self.input_command(&expr, sliders, made)? {
+            return Ok(created);
+        }
+        let chosen = matches!(&expr, Expr::Assign { params: None, .. });
+        let Parsed { name, expr } = self.shape(expr, None)?;
+        if let Some(id) = name.as_deref().and_then(|n| self.find(n)) {
+            // Konstruerte objekter har ofte skjult navn; en inntasting skal ikke ta over et
+            // av dem uten at brukeren redigerer det.
+            let typed = self.get(id).is_some_and(|o| {
+                matches!(o.definition, Definition::Expression(_) | Definition::FreePoint { .. })
+            });
+            if !typed {
+                return Err(GeoError::NameInUse(name.unwrap_or_default()));
+            }
+            let mut changed = vec![id];
+            changed.extend(self.replace(id, expr, made)?);
+            if chosen {
+                self.mark_named(id)?;
+            }
+            self.require_result(id)?;
+            return Ok(changed);
+        }
+        // Id-en settes av før gliderne, så hovedobjektet står først i lista.
+        let id = ObjectId(self.next_id + 1);
+        self.next_id = id.0;
+        let slider_ids = self.add_missing_sliders(&expr, name.as_deref())?;
+        made.extend(self.names_of(&slider_ids));
+        // En løsning uten navn heter `L`.
+        let solution = symbolic::is_solution(&expr);
+        let definition = Definition::Expression(expr);
+        let name = match name {
+            Some(name) => Some(name),
+            None if solution => {
+                let taken = self.taken_names();
+                Some(solution_name(|n| taken.contains(n)))
+            }
+            None if compute::analyze(&self.state, &definition)?.kind == ObjectKind::Number => {
+                let taken = self.taken_names();
+                Some(typed_number_name(|n| taken.contains(n)))
+            }
+            None => None,
+        };
+        self.insert_at(id, name, definition)?;
+        if chosen {
+            self.mark_named(id)?;
+        }
+        self.dress(id, true)?;
+        self.require_result(id)?;
+        Ok([id].into_iter().chain(slider_ids).collect())
+    }
+
+    fn names_of(&self, ids: &[ObjectId]) -> Vec<String> {
+        ids.iter().filter_map(|id| self.get(*id)).map(|o| o.name.clone()).collect()
+    }
+
     /// Redefiner `id` med et uttrykk; gir id-ene til nye glidere.
-    fn replace(&mut self, id: ObjectId, expr: Expr) -> Result<Vec<ObjectId>, GeoError> {
+    fn replace(
+        &mut self,
+        id: ObjectId,
+        expr: Expr,
+        made: &mut Vec<String>,
+    ) -> Result<Vec<ObjectId>, GeoError> {
         let name = self.state.get(id)?.name.clone();
         let sliders = self.add_missing_sliders(&expr, Some(&name))?;
+        made.extend(self.names_of(&sliders));
         self.redefine(id, Definition::Expression(expr))?;
         self.dress(id, false)?;
         Ok(sliders)
@@ -467,7 +517,12 @@ impl Construction {
     }
 
     /// Kommandoer på øverste nivå (`M = Midtpunkt(A, B)`). `None` for andre uttrykk.
-    fn input_command(&mut self, expr: &Expr) -> Result<Option<Vec<ObjectId>>, GeoError> {
+    fn input_command(
+        &mut self,
+        expr: &Expr,
+        sliders: Sliders,
+        made: &mut Vec<String>,
+    ) -> Result<Option<Vec<ObjectId>>, GeoError> {
         let name = match expr {
             Expr::Assign { name, params: None, .. } => Some(name.clone()),
             _ => None,
@@ -490,7 +545,7 @@ impl Construction {
             Intent::Split(parts) => {
                 let mut created = Vec::new();
                 for part in parts {
-                    created.extend(self.input(part)?);
+                    created.extend(self.input_inner(part, sliders, made)?);
                 }
                 created
             }
@@ -593,10 +648,23 @@ impl Construction {
             .collect()
     }
 
-    /// Endre definisjonen av et objekt til det uttrykket sier. Et nytt navn i uttrykket gir
-    /// objektet det navnet.
+    /// Endre definisjonen av et objekt til det uttrykket sier; navn som ikke er definert, avvises
+    /// ([`Sliders::Reject`]).
     pub fn edit_input(&mut self, id: ObjectId, expr: Expr) -> Result<(), GeoError> {
+        self.edit_input_with(id, expr, Sliders::Reject)
+    }
+
+    /// Endre definisjonen av et objekt til det uttrykket sier. Et nytt navn i uttrykket gir
+    /// objektet det navnet. Navn som ikke er definert, blir glidere eller avvises, som ved
+    /// [`Self::input_with`].
+    pub fn edit_input_with(
+        &mut self,
+        id: ObjectId,
+        expr: Expr,
+        sliders: Sliders,
+    ) -> Result<(), GeoError> {
         self.transaction(|c| {
+            let mut made = Vec::new();
             let old = c.state.get(id)?.name.clone();
             let given = match &expr {
                 Expr::Assign { name, .. } => Some(name.clone()),
@@ -634,8 +702,9 @@ impl Construction {
                 };
             }
             let parsed = c.shape(expr, Some(&name))?;
-            c.replace(id, parsed.expr)?;
-            c.require_result(id)
+            c.replace(id, parsed.expr, &mut made)?;
+            c.require_result(id)?;
+            undefined_unless_created(sliders, made)
         })
     }
 

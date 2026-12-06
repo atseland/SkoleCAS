@@ -20,9 +20,10 @@ pub fn host() -> Host {
     Host::new(None)
 }
 
-/// Legg inn og krev at det lyktes; en feilvei ville målt som «rask». Gir id-en.
+/// Legg inn og krev at det lyktes; en feilvei ville målt som «rask». Gir id-en. Parametre som
+/// ikke er definert, blir glidere.
 pub fn input(host: &mut Host, text: &str) -> u64 {
-    match host.session.eval_input(text) {
+    match host.session.eval_input_with(text, skolecas_geo::Sliders::Create) {
         InputResult::Ok { object } => {
             assert!(object.error.is_none(), "«{text}»: {:?}", object.error);
             object.id

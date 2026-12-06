@@ -58,3 +58,19 @@
   color: var(--muted);
   font-size: 12px;
 }
+
+/* Navn hentet fra figuren står under svaret, så et svar aldri står uten det det bygger på. */
+.cas-figure {
+  margin: 2px 0;
+  padding-left: 6px;
+  border-left: 2px solid var(--muted);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media print {
+  .cas-figure {
+    color: inherit;
+    border-left-color: currentColor;
+  }
+}

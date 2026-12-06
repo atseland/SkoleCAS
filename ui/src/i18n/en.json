@@ -33,6 +33,8 @@
   "algebra.input": "Input",
   "algebra.placeholder": "e.g. f(x) = x^2",
   "algebra.add": "Add",
+  "algebra.makeSlider": "Create slider {names}",
+  "algebra.makeSliders": "Create sliders {names}",
   "algebra.list": "Objects",
   "algebra.empty": "No objects yet.",
   "row.label": "Object {text}",

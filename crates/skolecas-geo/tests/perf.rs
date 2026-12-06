@@ -6,7 +6,7 @@ use skolecas_geo::{Construction, ObjectId};
 
 fn input(c: &mut Construction, text: &str) -> ObjectId {
     let expr = c.parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
-    c.input(expr).unwrap_or_else(|e| panic!("{text}: {e}"))[0]
+    c.input_with(expr, skolecas_geo::Sliders::Create).unwrap_or_else(|e| panic!("{text}: {e}"))[0]
 }
 
 /// Millisekunder per steg når `A` dras og `n` objekter laget av `template` følger med.

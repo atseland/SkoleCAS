@@ -7,6 +7,7 @@ import { casRows, change, objects } from "../state";
 import { inform } from "../toast";
 import { announceObjects } from "../a11y";
 import AlgebraRow from "./AlgebraRow";
+import { makeSlidersLabel, undefinedNames } from "../sliders";
 import InputError, { type SourcedFailure } from "./InputError";
 
 export default function AlgebraPanel() {
@@ -24,14 +25,18 @@ export default function AlgebraPanel() {
 
   const rows = () => [...list.querySelectorAll<HTMLElement>("[data-row]")];
 
-  async function submit(event: SubmitEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
-    const source = input();
+    void send(input(), false);
+  }
+
+  /** Sender inntastingen; knappen i feilen «ikke definert» sender den på nytt med `createSliders`. */
+  async function send(source: string, createSliders: boolean) {
     if (busy || source.trim() === "") return;
     busy = true;
     const born = documentEpoch();
     const before = new Map(objects().map((o) => [o.id, o.text]));
-    const result = await change(api.evalInput(source));
+    const result = await change(api.evalInput(source, createSliders));
     busy = false;
     if (!result || born !== documentEpoch()) return;
     // Er det skrevet videre mens svaret ventet, beholdes det nye.
@@ -82,7 +87,19 @@ export default function AlgebraPanel() {
 
   async function showRow(row: number) {
     const result = await change(api.casShow(row, true));
-    if (result?.status === "error") inform(() => errorText(result), "error");
+    if (result?.status !== "error") return;
+    const names = undefinedNames(result);
+    // Navn som ikke er definert, kan bli glidere hvis brukeren sier ja.
+    const offer =
+      names.length > 0
+        ? {
+            action: {
+              label: () => makeSlidersLabel(names),
+              run: () => void change(api.casShow(row, true, true)),
+            },
+          }
+        : {};
+    inform(() => errorText(result), "error", offer);
   }
 
   function navigate(event: KeyboardEvent) {
@@ -136,7 +153,15 @@ export default function AlgebraPanel() {
           </ul>
         </div>
       </Show>
-      <Show when={error()}>{(e) => <InputError error={e()} id="algebra-error" />}</Show>
+      <Show when={error()}>
+        {(e) => (
+          <InputError
+            error={e()}
+            id="algebra-error"
+            onCreateSliders={() => void send(e().source, true)}
+          />
+        )}
+      </Show>
       <form class="input-row" onSubmit={submit}>
         <input
           ref={field}

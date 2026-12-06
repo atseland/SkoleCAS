@@ -1,10 +1,20 @@
+import { Show } from "solid-js";
 import type { Failure } from "../api";
 import { errorText } from "../i18n";
+import { makeSlidersLabel, undefinedNames } from "../sliders";
 
 export type SourcedFailure = Failure & { source: string };
 
-/** Feilmelding med det feilaktige stedet i teksten markert. */
-export default function InputError(props: { error: SourcedFailure; id?: string }) {
+/**
+ * Feilmelding med det feilaktige stedet i teksten markert. Gjelder feilen navn som ikke er
+ * definert, og `onCreateSliders` er gitt, har den en knapp som sender det samme på nytt med glidere.
+ */
+export default function InputError(props: {
+  error: SourcedFailure;
+  id?: string;
+  onCreateSliders?: () => void;
+}) {
+  const names = () => (props.onCreateSliders ? undefinedNames(props.error) : []);
   return (
     <div class="error" role="alert" id={props.id}>
       <p>{errorText(props.error)}</p>
@@ -13,6 +23,13 @@ export default function InputError(props: { error: SourcedFailure; id?: string }
         <mark>{props.error.source.slice(props.error.start, props.error.end) || " "}</mark>
         {props.error.source.slice(props.error.end)}
       </code>
+      <Show when={names().length > 0}>
+        <p>
+          <button type="button" class="chip" onClick={() => props.onCreateSliders?.()}>
+            {makeSlidersLabel(names())}
+          </button>
+        </p>
+      </Show>
     </div>
   );
 }

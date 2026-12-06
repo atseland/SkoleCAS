@@ -181,7 +181,7 @@ describe("3D", () => {
   });
 
   it("lar en glider styre en flate", async () => {
-    await t.type("z = a x^2");
+    await t.typeWithSliders("z = a x^2");
     const surface = await only("surface");
     const top = async () => Math.max(...vertices(await meshOf(surface.name)).map((p) => p[2]));
     const low = async () => Math.min(...vertices(await meshOf(surface.name)).map((p) => p[2]));

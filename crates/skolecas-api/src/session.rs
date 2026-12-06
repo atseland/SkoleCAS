@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use skolecas_doc::Document;
 use skolecas_expr::{Expr, Span};
 use skolecas_geo::{
-    Construction, DeferPolicy, GeoError, ObjectId, Point2, Suggestion, Tool, ToolOutcome,
+    Construction, DeferPolicy, GeoError, ObjectId, Point2, Sliders, Suggestion, Tool, ToolOutcome,
     ToolSession, WHOLE_LINE,
 };
 
@@ -280,8 +280,15 @@ impl Session {
         })
     }
 
-    /// Tolk en inntasting og legg den til. En ny definisjon av et navn erstatter den gamle.
+    /// Tolk en inntasting og legg den til. En ny definisjon av et navn erstatter den gamle. Navn
+    /// som ikke er definert, avvises og navngis i feilen.
     pub fn eval_input(&mut self, text: &str) -> InputResult {
+        self.eval_input_with(text, Sliders::Reject)
+    }
+
+    /// Som [`Self::eval_input`], men navn som ikke er definert, blir glidere hvis `sliders`
+    /// sier det. Det er det knappen i feilen ber om.
+    pub fn eval_input_with(&mut self, text: &str, sliders: Sliders) -> InputResult {
         self.end_gesture();
         if let Some(result) = self.eval_custom(text) {
             return result;
@@ -294,7 +301,7 @@ impl Session {
         // Spor følger også verdier som settes ved inntasting.
         self.protocol_step = None;
         self.record_traces();
-        let result = self.construction.input(expr);
+        let result = self.construction.input_with(expr, sliders);
         self.record_traces();
         match result {
             Ok(ids) => match ids.first() {

@@ -98,10 +98,14 @@ mod tests {
     }
 
     #[test]
-    fn parameters_become_sliders_and_functions_work() {
+    fn parameters_become_sliders_when_asked_and_functions_work() {
         let mut c = Construction::new();
         let expr = c.parse("f(x) = Normal(0, s, x, usann)").unwrap();
-        let ids = c.input(expr).unwrap();
+        assert_eq!(
+            c.input(expr.clone()),
+            Err(crate::GeoError::UndefinedNames(vec!["s".to_owned()]))
+        );
+        let ids = c.input_with(expr, crate::Sliders::Create).unwrap();
         assert_eq!(ids.len(), 2, "funksjonen og glideren s");
         let value = c.eval_function(ids[0], &[0.0]).unwrap();
         assert!((value - 0.398_942_280_401_432_7).abs() < 1e-14);

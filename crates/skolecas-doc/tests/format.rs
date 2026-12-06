@@ -423,7 +423,7 @@ fn markdown_export_escapes_table_syntax() {
         full_document().cas_rows.remove(0),
     ];
     assert_eq!(
-        export_cas_rows_markdown(&rows, skolecas_doc::Language::Nb),
+        export_cas_rows_markdown(&rows, &[], skolecas_doc::Language::Nb),
         "| # | Inndata | Modus | Resultat |\n|---|---|---|---|\n\
          | 1 | abs(x) \\| 2\\*x\\_1<br>y | Eksakt |  |\n\
          | 2 | solve(x^2 = 2) | Numerisk | x = 1.41 |\n"

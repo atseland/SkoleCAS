@@ -284,6 +284,24 @@ export async function start({ args = [] } = {}) {
     await until(async () => (await field.inputValue()) === "", `at «${text}» ble godtatt`);
   }
 
+  /**
+   * Skriv en inntasting med navn som ikke er definert: den avvises, og knappen i feilen lager
+   * gliderne og objektet. Gir teksten på knappen.
+   */
+  async function typeWithSliders(text) {
+    await idle();
+    const field = page.getByRole("combobox", { name: "Inntasting" });
+    await field.fill(text);
+    await idle();
+    await field.press("Enter");
+    const button = page.locator("#algebra-error").getByRole("button", { name: /^Lag glider/ });
+    await button.waitFor({ timeout: 10_000 });
+    const label = await button.textContent();
+    await button.click();
+    await until(async () => (await field.inputValue()) === "", `at «${text}» ble godtatt med glidere`);
+    return label;
+  }
+
   async function press(button) {
     await idle();
     await button.click();
@@ -394,6 +412,7 @@ export async function start({ args = [] } = {}) {
     click,
     drag,
     type,
+    typeWithSliders,
     typeAll,
     drawList,
     drawn,

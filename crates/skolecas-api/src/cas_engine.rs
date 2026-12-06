@@ -213,6 +213,11 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
     .map_err(|e| e.message())
 }
 
+/// Navnene motoren fikk en definisjon på.
+fn found(looked_up: &BTreeMap<String, Option<Definition>>) -> Vec<String> {
+    looked_up.iter().filter(|(_, d)| d.is_some()).map(|(name, _)| name.clone()).collect()
+}
+
 impl SymbolicCas {
     /// Eksakt forenklet form, eller `None` når motoren ikke kan forenkle uttrykket.
     pub(crate) fn simplify(&self, expr: &Expr) -> Option<Expr> {
@@ -237,8 +242,19 @@ impl SymbolicCas {
 
     /// Utfør operasjonen til en CAS-rad; `Err` er en feilmelding til brukeren.
     pub(crate) fn evaluate(&self, mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
+        self.evaluate_tracked(mode, expr, definitions).0
+    }
+
+    /// Som [`Self::evaluate`], og dessuten navnene motoren fant definert i `definitions` mens den
+    /// regnet, også når svaret kommer fra hukommelsen.
+    pub(crate) fn evaluate_tracked(
+        &self,
+        mode: CasMode,
+        expr: &Expr,
+        definitions: &Definitions,
+    ) -> (Answer, Vec<String>) {
         if mode == CasMode::Keep {
-            return Ok(expr.clone());
+            return (Ok(expr.clone()), Vec::new());
         }
         let question = format!("{mode:?}|{expr:?}");
         let mut memory = self.memory();
@@ -250,7 +266,7 @@ impl SymbolicCas {
             .and_then(|variants| variants.iter_mut().find(|r| r.holds(definitions)));
         if let Some(known) = known {
             known.used = now;
-            return known.answer.clone();
+            return (known.answer.clone(), found(&known.looked_up));
         }
         let scope = Scope::new(definitions);
         let answer = compute(mode, expr, &scope);
@@ -259,8 +275,9 @@ impl SymbolicCas {
             memory.computed += 1;
         }
         let looked_up = scope.looked_up.into_inner();
+        let names = found(&looked_up);
         memory.remember(question, Remembered { looked_up, answer: answer.clone(), used: now });
-        answer
+        (answer, names)
     }
 }
 
