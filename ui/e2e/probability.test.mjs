@@ -178,6 +178,8 @@ describe("Sannsynlighet", () => {
 
     await t.page.getByRole("button", { name: "Arkiv" }).click();
     await t.page.getByRole("menuitem", { name: "Ny", exact: true }).click();
+    // «Ny» går til CAS; sannsynlighetspanelet står med standardverdiene når det åpnes igjen.
+    await open();
     await shows("P(X ≤ 7) = 0.945313");
     await t.page.keyboard.press("Control+o");
     await shows("P(X ≤ 4) = 0.815263");

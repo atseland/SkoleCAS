@@ -121,7 +121,7 @@ describe("SkoleCAS i nettleseren", () => {
   it("lager glidere med knappen også i Geometri", async () => {
     await t.app("Geometri");
     // Algebrapanelet hentes fram fra sidefeltet.
-    await t.side("Algebra");
+    await t.side("Utforsk");
     const label = await t.typeWithSliders("g(x) = c x + d");
     assert.equal(label, "Lag glidere c, d");
     assert.deepEqual((await t.objects()).map((o) => o.name), ["g", "c", "d"]);
@@ -333,5 +333,66 @@ describe("SkoleCAS i nettleseren", () => {
     await t.until(async () => (await t.objects()).length === 2, "gjenopprettingen");
     await t.page.locator("[data-row]").nth(1).waitFor();
     assert.equal((await t.rpc("document_state")).dirty, true);
+  });
+
+  describe("startdelapp og navnet Utforsk", () => {
+    const apps = () => t.page.getByRole("navigation", { name: "Velg app" }).getByRole("button");
+    const current = async () =>
+      (await apps().evaluateAll((all) => all.find((b) => b.ariaCurrent === "true")?.textContent)) ?? "";
+    const sideButtons = () => t.page.locator("nav.sidebar button:not(.keyboard-toggle)");
+    const newDocument = async () => {
+      const before = (await t.rpc("document_state")).generation;
+      await t.page.keyboard.press("Control+n");
+      const discard = t.page.getByRole("dialog").getByRole("button", { name: "Ikke lagre" });
+      if (await discard.count()) await discard.click();
+      await t.until(async () => (await t.rpc("document_state")).generation !== before, "nytt dokument");
+    };
+
+    it("starter i CAS, med CAS først i delapp-raden og i sidefeltet", async () => {
+      await t.reset({ start: null });
+      assert.deepEqual(await apps().allTextContents(), [
+        "CAS",
+        "Graf",
+        "Geometri",
+        "3D",
+        "Sannsynlighet",
+        "Kalkulator",
+      ]);
+      assert.equal(await current(), "CAS");
+      const side = await sideButtons().allTextContents();
+      assert.deepEqual(side.slice(0, 2), ["CAS", "Utforsk"]);
+      await t.page.getByRole("combobox", { name: "CAS-inntasting for rad 1" }).waitFor();
+    });
+
+    it("gir CAS ved «Nytt», men åpner et dokument lagret i Graf i Graf", async () => {
+      await t.type("a = 1");
+      assert.equal(await current(), "Graf");
+      await t.rpc("test_set_dialog_path", { name: "graf.skcas" });
+      assert.deepEqual(await t.rpc("save", { saveAs: true }), { done: true });
+      await newDocument();
+      await t.until(async () => (await current()) === "CAS", "CAS etter «Nytt»");
+      // «Nytt» gjelder også fra de andre delappene.
+      await t.app("Geometri");
+      await newDocument();
+      await t.until(async () => (await current()) === "CAS", "CAS etter «Nytt» fra Geometri");
+      await t.page.keyboard.press("Control+o");
+      await t.until(async () => (await current()) === "Graf", "Graf, slik dokumentet ble lagret");
+      await t.until(() => t.named("a"), "objektet i dokumentet");
+    });
+
+    it("heter «Utforsk» på bokmål og nynorsk og «Explore» på engelsk", async () => {
+      await t.side("CAS");
+      assert.ok((await sideButtons().allTextContents()).includes("Utforsk"));
+      for (const [id, name] of [
+        ["nn", "Utforsk"],
+        ["en", "Explore"],
+      ]) {
+        await t.page.locator(".topbar select").selectOption(id);
+        await t.idle();
+        const side = await sideButtons().allTextContents();
+        assert.equal(side[1], name, id);
+        assert.ok(!side.some((s) => /algebra/i.test(s)), id);
+      }
+    });
   });
 });

@@ -82,7 +82,7 @@ describe("Elev- og lærerflyt", () => {
 
     // En lang rad som fortsetter utenfor panelet, har et tegn i kanten.
     await copyRegression(rows);
-    await t.side("Algebra");
+    await t.side("Utforsk");
     const clip = t.page.locator("[data-row]").first().locator(".clip").first();
     await clip.locator(".clip-mark").waitFor();
     assert.equal(await clip.getAttribute("data-more"), "true");

@@ -107,7 +107,7 @@ kurve til slippet. Den fine samplingen har et tak på 500 ms.
 - **Symbolske svar** huskes med nøkkel av definisjonen og alt motoren kan slå opp
   (`skolecas-geo/src/memo.rs`).
 - **Utsettelse**: under en interaktiv bevegelse får symbolske utregninger 4 ms per steg. Det som
-  ikke får plass, beholder forrige svar, merkes `pending` (dempet i algebrafeltet) og regnes ut når
+  ikke får plass, beholder forrige svar, merkes `pending` (dempet i Utforsk) og regnes ut når
   grensesnittet sender `end_gesture`. En animasjon slippes ikke av seg selv, så den sender
   `refresh_pending` en gang i sekundet. Reglene er på i `Host` (appen og testserveren) og av i
   `Session::new`.

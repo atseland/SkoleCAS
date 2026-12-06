@@ -401,6 +401,8 @@ async function openList() {
 
 function keyboardTests() {
   it("har en hopplenke til inntastingen som første stopp", async () => {
+    // En side som nettopp er åpnet: harnessen har klikket på Graf, og Tab ville fortsatt derfra.
+    await t.reload();
     await press(TAB);
     await focusIs(/^Hopp til inntastingen$/, "hopplenken");
     assert.ok((await t.page.locator(".skip-link").boundingBox()).y >= 0, "synlig med fokus");

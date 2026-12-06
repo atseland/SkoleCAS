@@ -168,7 +168,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     const box = () => t.page.getByRole("group", { name: "Funksjoner" }).getByRole("checkbox");
     await box().uncheck();
     await newDocument();
-    await t.side("Algebra");
+    await t.side("Utforsk");
     await t.type("g(x) = x");
     assert.equal(await t.page.locator("[data-row].marked").count(), 0);
     await t.side("Verditabell");

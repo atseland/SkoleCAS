@@ -366,10 +366,10 @@ describe("Layout og navigasjon", () => {
 
   it("har en ren tom tilstand i tabellen med vei til algebrafeltet", async () => {
     await t.side("Verditabell");
-    await t.page.getByText("Skriv inn en funksjon i algebrafeltet først.").waitFor();
+    await t.page.getByText("Skriv inn en funksjon i Utforsk først.").waitFor();
     assert.equal(await t.page.getByRole("table").count(), 0);
     assert.equal(await t.page.getByRole("textbox", { name: "Start" }).count(), 0);
-    await t.press(t.page.getByRole("button", { name: "Gå til Algebra" }));
+    await t.press(t.page.getByRole("button", { name: "Gå til Utforsk" }));
     await t.until(() => input().evaluate((e) => e === document.activeElement), "fokus i algebrafeltet");
   });
 });
