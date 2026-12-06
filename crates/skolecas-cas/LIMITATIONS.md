@@ -86,10 +86,10 @@ Merk:
 * Uten `x` eller `t` i likningen er variabelen `x`; skriv `dN/dt` eller `N'(t)` for en annen.
 * Tolken leser `dy/dx` (to forskjellige enkeltbokstaver) som `y'(x)` overalt, med mindre `d`,
   `dy` eller `dx` er definerte navn. `dv/dt` er altså en derivert, ikke en brøk av produkter.
-* I algebrafeltet er en løsning uten frie konstanter en funksjon som tegnes; en generell løsning
+* I Utforsk er en løsning uten frie konstanter en funksjon som tegnes; en generell løsning
   vises som en liste og tegnes ikke.
 
-`NLøsODE` og `Retningsfelt` finnes bare i algebrafeltet. Den numeriske kurven stopper ved
+`NLøsODE` og `Retningsfelt` finnes bare i Utforsk. Den numeriske kurven stopper ved
 singulariteter og når den har gått langt utenfor utsnittet; svært stive likninger kan stoppe før
 sluttverdien (grensen er 20 000 skritt i hver retning).
 
@@ -191,10 +191,10 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 
 * Faktorisering finner ikke alle faktorer av grad 3 eller høyere uten rasjonale røtter
   (`(x^3+x+1)(x^3-x+1)` står uendret). Svaret er likt inndata, men ikke fullt faktorisert.
-* Matrisene i algebrafeltet (`A = [[1, 2], [3, 4]]`) tegnes ikke, kan ikke brukes i funksjoner
+* Matrisene i Utforsk (`A = [[1, 2], [3, 4]]`) tegnes ikke, kan ikke brukes i funksjoner
   av `x`, og tall hentet ut av en matrise finnes ikke. Punkter og vektorer kan ikke ganges med en
   matrise; skriv en kolonne (`[[1], [2]]`).
-* I algebrafeltet kan ukjente bokstaver i en uendelig rekke bare bli glidere med verdien 1 (knappen
+* I Utforsk kan ukjente bokstaver i en uendelig rekke bare bli glidere med verdien 1 (knappen
   «Lag glidere» i feilen), og da gir `Rekke(r^k, k, 0, ∞)` «konvergerer ikke». Definer `r` først,
   eller bruk CAS.
 * I gradmodus får løsninger gradtegn bare når spørsmålet er en `Løs`- eller `NLøs`-kommando og

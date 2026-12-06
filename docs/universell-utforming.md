@@ -38,7 +38,7 @@ Beskrivelsene lages i `crates/skolecas-api/src/a11y.rs` og `a11y/speech.rs` (kom
   tritanopi) og har minst 4,5 : 1 mot flatene i begge temaer. Egne farger fra egenskapsdialogen
   kontrolleres ikke.
 - **Innstillinger → Generelt → Skill objekter med mønster og form**: hver farge får egen strek, eget
-  punktmerke og egen form på prikken i algebrafeltet. Strekmønster og punktmerke kan også velges per
+  punktmerke og egen form på prikken i Utforsk. Strekmønster og punktmerke kan også velges per
   objekt.
 - Utvalgte stolper og areal i sannsynlighetsvisningen har skravur (og stolpene kontur).
 - «Mer kontrast» i systemet gir et høykontrasttema.
@@ -62,13 +62,13 @@ en glider eller rotasjon i 3D, går den i hopp, ett i sekundet. Zoom skjer allti
 | Dialogene for egne verktøy | Tab, Mellomrom, piltaster (ikonvalg) | Velg utdata, inndata og ikon; ↑/↓-knappene endrer rekkefølgen |
 | Verktøylinjer, faner | Piltaster, Home, End | Flytt mellom knappene |
 | Panelskille | Piltast venstre/høyre | Endre bredden |
-| Algebrafeltet | Pil opp/ned, Home, End | Mellom radene |
-| Algebrarad | Enter / F2 | Rediger |
-| Algebrafeltet, algebrarad under redigering, Geometri, CAS-rad og «Vis i grafikk» | Skift+Enter, bare når feilen «… er ikke definert» med knappen «Lag glidere» vises | Lag glidere (det samme som knappen); ellers vanlig Enter |
-| Algebrarad | Mellomrom | Vis eller skjul |
-| Algebrarad | ⌘/Ctrl + Mellomrom | Merk flere |
-| Algebrarad | Delete | Slett |
-| Algebrarad | Shift+F10 | Meny |
+| Utforsk | Pil opp/ned, Home, End | Mellom radene |
+| Rad i Utforsk | Enter / F2 | Rediger |
+| Utforsk, rad i Utforsk under redigering, Geometri, CAS-rad og «Vis i grafikk» | Skift+Enter, bare når feilen «… er ikke definert» med knappen «Lag glidere» vises | Lag glidere (det samme som knappen); ellers vanlig Enter |
+| Rad i Utforsk | Mellomrom | Vis eller skjul |
+| Rad i Utforsk | ⌘/Ctrl + Mellomrom | Merk flere |
+| Rad i Utforsk | Delete | Slett |
+| Rad i Utforsk | Shift+F10 | Meny |
 | Grafikkfeltet | Piltaster | Flytt utsnittet |
 | Grafikkfeltet | + / − / Home | Zoom inn / ut / hjem |
 | Grafikkfeltet | N | Velg neste punkt |
@@ -110,7 +110,7 @@ en glider eller rotasjon i 3D, går den i hopp, ett i sekundet. Zoom skjer allti
   en kort alternativ tekst, men objektene står som tekst under.
 - Egne objektfarger og bakgrunnsfarger brukeren velger, kontrolleres ikke for kontrast.
 - Rutenettlinjer er med vilje svake (bortsett fra med «mer kontrast»); akser og tall holder kravene.
-- Algebraradens navn er den skrevne formen; den opplest formen ligger som beskrivelse på raden og
+- Navnet på en rad i Utforsk er den skrevne formen; den opplest formen ligger som beskrivelse på raden og
   som etikett på formelen. Hva VoiceOver faktisk leser først, må sjekkes.
 - Regnearkets celler leses uten kolonnenavn i overskriften for raden; cellens adresse står i
   redigeringsfeltets navn.

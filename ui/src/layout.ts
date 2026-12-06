@@ -6,11 +6,11 @@ import type { Key } from "./i18n";
 export { APPS, type AppId };
 
 export const PANELS = [
+  "cas",
   "algebra",
   "tools",
   "table",
   "sheet",
-  "cas",
   "graphics",
   "graphics2",
   "graphics3d",
@@ -21,7 +21,7 @@ export const PANELS = [
 export type PanelId = (typeof PANELS)[number];
 
 /** Panelene i venstre sidefelt. Utenfor perspektivmodus vises ett av dem om gangen. */
-export const SIDE_PANELS: PanelId[] = ["algebra", "tools", "table", "sheet", "cas", "protocol"];
+export const SIDE_PANELS: PanelId[] = ["cas", "algebra", "tools", "table", "sheet", "protocol"];
 
 export interface ToolGroup {
   title: Key;
@@ -88,7 +88,9 @@ export const PRESETS: Record<AppId, Preset> = {
 const presets = () =>
   Object.fromEntries(APPS.map((a) => [a, [...PRESETS[a].panels]])) as Record<AppId, PanelId[]>;
 
-export const [app, setAppSignal] = createSignal<AppId>("graph");
+/** Delappen appen starter i, og som «Nytt» og eksamen gir (dokumenter uten lagret oppsett). */
+export const DEFAULT_APP: AppId = "cas";
+export const [app, setAppSignal] = createSignal<AppId>(DEFAULT_APP);
 export const [tool, setTool] = createSignal("move");
 export const [perspective, setPerspective] = createSignal(false);
 const [layouts, setLayouts] = createSignal(presets());
@@ -146,4 +148,9 @@ export function restoreLayout(state: {
   setPerspective(state.perspective);
   setPanels(known.map((p) => p.id as PanelId));
   setWeights((all) => ({ ...all, ...Object.fromEntries(known.map((p) => [p.id, p.size])) }));
+}
+
+/** Et dokument uten lagret oppsett (nytt, eksamen, første oppstart) starter i `DEFAULT_APP`. */
+export function showDefaultApp() {
+  if (app() !== DEFAULT_APP) setApp(DEFAULT_APP);
 }

@@ -335,9 +335,9 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(SYM, &["Funksjon", "Fra", "Til"]),
         ],
         [
-            "Finner nullpunktene til en funksjon. I algebrafeltet blir de punkter på grafen.",
-            "Finn nullpunkta til ein funksjon. I algebrafeltet blir dei punkt på grafen.",
-            "Finds the zeros of a function. In the algebra field they become points on the graph.",
+            "Finner nullpunktene til en funksjon. I Utforsk blir de punkter på grafen.",
+            "Finn nullpunkta til ein funksjon. I Utforsk blir dei punkt på grafen.",
+            "Finds the zeros of a function. In Explore they become points on the graph.",
         ],
         &[with(PARABOLA, "Nullpunkt(f)"), ex(SYM, "Nullpunkt(x^2 - 2)")],
     ),

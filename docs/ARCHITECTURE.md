@@ -4,7 +4,7 @@ Mål: én desktop-app for matematikk i skolen som tar det beste fra to referanse
 (GeoGebra Classic 6 og GeoGebra Calculator Suite), med **backend i Rust**.
 
 - Fra *Calculator Suite*: moderne, enkel UI, app-velger (Graf, Geometri, 3D, CAS, Sannsynlighet,
-  Kalkulator), forslag i algebrafeltet, matematisk tastatur, verditabell, eksamensmodus.
+  Kalkulator), forslag i Utforsk, matematisk tastatur, verditabell, eksamensmodus.
 - Fra *Classic 6*: kraften – flere visninger samtidig (perspektiver), regneark, CAS-visning med
   rader, full verktøylinje for konstruksjon, inntastingsfelt med kommandoer, Grafikk 2, egenskapsdialog.
 
@@ -124,7 +124,19 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
 ## Frontend-struktur
 
 - App-velger (Suite-stil) + "Perspektiver" (Classic-stil, flere paneler side om side, kan dras).
-- Paneler: Algebra, Grafikk, Grafikk 2, 3D, CAS, Regneark, Sannsynlighet, Verditabell, Kalkulator.
+- **Startdelapp: CAS.** Elever begynner å skrive i den første flaten de ser, så den første er den de
+  leverer fra. Rekkefølgen i delapp-raden (CAS, Graf, Geometri, 3D, Sannsynlighet, Kalkulator) er
+  `APPS` i `skolecas-api/src/settings.rs` (kontrakten gir den til `ui/src/generated/contract.ts`), og
+  sidepanelene har CAS foran Utforsk (`SIDE_PANELS` i `ui/src/layout.ts`). Delapper har ingen
+  nummererte hurtigtaster; raden nås med Tab og piltaster, så tastaturrekkefølgen følger den
+  visuelle. Appen husker ikke siste delapp. Delappen kommer fra dokumentet: et dokument med lagret
+  oppsett åpnes i den delappen (gamle filer og perspektiver som før), og et dokument uten (første
+  oppstart, «Nytt», eksamen) får `DEFAULT_APP` (`showDefaultApp` i `loadView`, `ui/src/prefs.ts`).
+  Filformatet er uendret: `Layout::sub_app` har fortsatt `Graf` som verdi når feltet mangler.
+- **Algebra heter «Utforsk»** (en: «Explore») overalt brukeren ser det. Panel-id `algebra`,
+  i18n-nøklene `algebra.*`, filformatet og perspektivene beholder det interne navnet.
+  Kommandokategorien «Algebra» er faget, ikke flaten, og står.
+- Paneler: CAS, Utforsk (panel-id `algebra`), Grafikk, Grafikk 2, 3D, Regneark, Sannsynlighet, Verditabell, Kalkulator.
 - Verktøylinje med verktøygrupper, inntastingsfelt med autoforslag, matematisk tastatur.
 - Språk: norsk bokmål (standard), nynorsk og engelsk via i18n-filer.
 
@@ -162,7 +174,7 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
 - Ingen sender syntetisk input til brukerens skrivebord. Grensesnittet verifiseres i headless
   nettleser mot ekte `Session`: `pnpm -C ui e2e` (Chromium) og `pnpm -C ui e2e:webkit`.
 
-- **Utforske og regne er to ting.** Algebrafeltet er for utforskning (levende objekter, glidere,
+- **Utforske og regne er to ting.** Utforsk (panel-id `algebra`) er for utforskning (levende objekter, glidere,
   dra); CAS-visningen er en nummerert logg der eleven viser veien til svaret. Det som går mellom
   dem, skal være synlig:
   - Glidere lages bare eksplisitt. `Construction::input`/`edit_input` avviser navn som ikke er
@@ -460,7 +472,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   grensesnittet er tekstfelt som leses av motoren (`number_fields`, `DecimalInput.tsx`).
   Regnearket lagrer tall med komma som tekst og melder fra (`sheet_use_points` gjør dem om).
 - **Én formateringsmodul**, `skolecas_expr::format`: avrunding, tierpotens (utenfor
-  `10^-7 ≤ |v| < 10^15`), `?` og `∞`. Algebra, regneark, tabeller, statistikk, sannsynlighet,
+  `10^-7 ≤ |v| < 10^15`), `?` og `∞`. Utforsk, regneark, tabeller, statistikk, sannsynlighet,
   eksport og opplesning går gjennom den. Ikke formater tall i TypeScript.
 - **Resultatlinjer**: `ObjectDto`, `CasRowDto` og `CalcDto` har `result: Vec<ResultLine>` med
   tegnet (`=`, `≈`, `→`, `✓`) og verdien. Eksakt er standard. Regelen for når `≈` står i tillegg

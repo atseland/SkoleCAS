@@ -312,6 +312,10 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     // Eksamen laster siden på nytt.
     await t.idle();
     assert.equal((await t.objects()).length, 0);
+    // Eksamen starter i CAS, også når dokumentet før lå i Graf.
+    const cas = t.page.getByRole("navigation", { name: "Velg app" }).getByRole("button", { name: "CAS" });
+    await t.until(async () => (await cas.getAttribute("aria-current")) === "true", "CAS under eksamen");
+    await t.app("Graf");
 
     // Eksisterende filer kan verken velges i menyen eller åpnes gjennom motoren.
     await t.page.getByRole("button", { name: "Arkiv" }).click();

@@ -179,11 +179,12 @@ pub struct LayoutState {
     pub panels: Vec<PanelSize>,
 }
 
+/// Rekkefølgen er den i delapp-raden: CAS først, siden det er den eleven leverer fra.
 const APPS: [(&str, SubApp); 6] = [
+    ("cas", SubApp::Cas),
     ("graph", SubApp::Graf),
     ("geometry", SubApp::Geometri),
     ("threeD", SubApp::TreD),
-    ("cas", SubApp::Cas),
     ("probability", SubApp::Sannsynlighet),
     ("calculator", SubApp::Kalkulator),
 ];

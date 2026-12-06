@@ -44,7 +44,7 @@ Verktøyene Ellipse, Hyperbel, Parabel og Kjeglesnitt gjennom fem punkter ligger
 
 ### Visning
 
-Algebrafeltet viser standardformen, med brøker når alle tallene er det (også for dreide kurver med
+Utforsk viser standardformen, med brøker når alle tallene er det (også for dreide kurver med
 rasjonale akser: `x y = 1` vises som `(x + y)^2/4 - (x - y)^2/4 = 1`). Menyen på raden bytter til
 generell form og tilbake; valget lagres med dokumentet. Kurvene tegnes fra parametriseringen – ikke
 sporet i et rutenett – så ellipsen er lukket og hyperbelen har to adskilte grener. Asymptoter

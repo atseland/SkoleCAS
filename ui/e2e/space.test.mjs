@@ -12,7 +12,7 @@ describe("3D", () => {
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
     // 3D åpner med verktøyene, som Geometri; testene skriver i algebrafeltet.
-    await t.side("Algebra");
+    await t.side("Utforsk");
   });
   afterEach(async () => {
     await t.idle();
@@ -23,7 +23,7 @@ describe("3D", () => {
   const pick = async (name) => {
     await t.side("Verktøy");
     await t.tool(name);
-    await t.side("Algebra");
+    await t.side("Utforsk");
   };
   const space = () => t.page.locator(".space");
   const canvas = () => t.page.locator(".space canvas");

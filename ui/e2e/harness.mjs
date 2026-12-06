@@ -374,8 +374,12 @@ export async function start({ args = [] } = {}) {
     await idle();
   }
 
-  /** Tom motor, tom arbeidsmappe og en ny side. */
-  async function reset() {
+  /**
+   * Tom motor, tom arbeidsmappe og en ny side. Appen starter i CAS; de fleste testene forutsetter
+   * Graf, så den velges her. `{ start: null }` lar appen stå der den starter (og testen at den gjør
+   * det); et annet navn velger den delappen.
+   */
+  async function reset({ start = "Graf" } = {}) {
     // Det forrige siden holder på med, skal ikke treffe den nye motoren. En side som aldri blir
     // ledig etter en feilet test, lukkes likevel.
     if (page.url().startsWith(url)) await idle(5000).catch(() => undefined);
@@ -388,8 +392,14 @@ export async function start({ args = [] } = {}) {
     errors.length = 0;
     await open();
     await page.goto(url);
-    await page.getByRole("combobox", { name: "Inntasting" }).waitFor();
+    await page.getByRole("navigation", { name: "Velg app" }).waitFor();
     await idle();
+    if (start) {
+      await app(start);
+      if (start === "Graf") await page.getByRole("combobox", { name: "Inntasting" }).waitFor();
+      // Fokus blir ikke stående på knappen som ble klikket.
+      await page.evaluate(() => document.activeElement?.blur?.());
+    }
   }
 
   return {

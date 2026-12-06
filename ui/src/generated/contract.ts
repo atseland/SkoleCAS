@@ -176,10 +176,10 @@ export const THEMES = [
 ] as const;
 export type Theme = (typeof THEMES)[number];
 export const APPS = [
+  "cas",
   "graph",
   "geometry",
   "threeD",
-  "cas",
   "probability",
   "calculator",
 ] as const;

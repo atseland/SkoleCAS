@@ -140,7 +140,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await key("Enter");
     await shows("A1", "20");
 
-    await panel("Algebra");
+    await panel("Utforsk");
     await t.page.getByRole("slider", { name: "Glider a" }).fill("3");
     await t.type("b = A1 + 1");
     assert.equal((await t.named("b")).decimalValue.text, "31");

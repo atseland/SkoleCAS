@@ -4,7 +4,7 @@ import { createEffect, createRoot, createSignal, on } from "solid-js";
 import type { ViewId } from "./api";
 import { onNewDocument } from "./documentScope";
 import { language, setLanguage } from "./i18n";
-import { layoutState, restoreLayout } from "./layout";
+import { layoutState, restoreLayout, showDefaultApp } from "./layout";
 import { prefsApi, type AppSettings, type DocSettings, type GraphicsSettings } from "./prefsApi";
 import { orbit, restoreOrbit } from "./space/orbit";
 import { fail, refresh } from "./state";
@@ -74,6 +74,7 @@ export async function loadView() {
     const state = await prefsApi.viewState();
     setDocSettings(state.settings);
     if (state.layout) restoreLayout(state.layout);
+    else showDefaultApp();
     const next: ReturnType<typeof pending> = {};
     for (const view of ["graphics", "graphics2"] as const) {
       const bounds = state[view];
