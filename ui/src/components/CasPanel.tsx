@@ -161,8 +161,8 @@ export default function CasPanel() {
     focusRow(row);
   }
 
-  async function show(row: number, shown: boolean) {
-    const result = await change(api.casShow(row, shown));
+  async function show(row: number, shown: boolean, createSliders = false) {
+    const result = await change(api.casShow(row, shown, createSliders));
     if (result?.status === "error") setError({ ...result, source: text(row), row });
     else setError(undefined);
   }
@@ -274,7 +274,15 @@ export default function CasPanel() {
                       spellcheck={false}
                     />
                   </form>
-                  <Show when={failure()}>{(e) => <InputError error={e()} id={`cas-error-${row}`} />}</Show>
+                  <Show when={failure()}>
+                    {(e) => (
+                      <InputError
+                        error={e()}
+                        id={`cas-error-${row}`}
+                        onCreateSliders={() => void show(row, true, true)}
+                      />
+                    )}
+                  </Show>
                   <Show when={changed(row) && slot() && !failure()}>
                     <p class="hint">{t("cas.pending")}</p>
                   </Show>

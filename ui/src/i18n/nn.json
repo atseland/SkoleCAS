@@ -33,6 +33,8 @@
   "algebra.input": "Inntasting",
   "algebra.placeholder": "t.d. f(x) = x^2",
   "algebra.add": "Legg til",
+  "algebra.makeSlider": "Lag glidar {names}",
+  "algebra.makeSliders": "Lag glidarar {names}",
   "algebra.list": "Objekt",
   "algebra.empty": "Ingen objekt enno.",
   "row.label": "Objekt {text}",

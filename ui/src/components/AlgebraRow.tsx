@@ -98,12 +98,14 @@ export default function AlgebraRow(props: {
   let sending: string | undefined;
   onCleanup(onNewDocument(() => setDraft(undefined)));
 
-  async function commit(focus: boolean) {
+  async function commit(focus: boolean, createSliders = false) {
     const text = draft();
-    if (text === undefined || text === sending) return;
+    if (text === undefined || (text === sending && !createSliders)) return;
     if (text === object().text) return leave(focus);
     sending = text;
-    const result = await change(api.updateObject(object().id, { definition: text }));
+    const result = await change(
+      api.updateObject(object().id, { definition: text, ...(createSliders && { createSliders }) }),
+    );
     sending = undefined;
     // Er det skrevet videre i mellomtiden, beholdes det nye.
     if (draft() !== text) return;
@@ -260,7 +262,9 @@ export default function AlgebraRow(props: {
         <Show when={object().slider}>
           <SliderControl object={object()} />
         </Show>
-        <Show when={error()}>{(e) => <InputError error={e()} />}</Show>
+        <Show when={error()}>
+          {(e) => <InputError error={e()} onCreateSliders={() => void commit(true, true)} />}
+        </Show>
         <Show when={object().error}>
           {(e) => (
             <p class="error" role="status">

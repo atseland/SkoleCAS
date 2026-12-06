@@ -84,7 +84,9 @@ export const api = {
   // Verdiene i tallfelt, lest av motoren.
   numberFields: (texts: string[]) =>
     call<NumberFields>("number_fields", { texts }),
-  evalInput: (text: string) => call<InputResult>("eval_input", { text }),
+  /** `createSliders` lager glidere for navn som ikke er definert; ellers avvises inntastingen. */
+  evalInput: (text: string, createSliders = false) =>
+    call<InputResult>("eval_input", { text, createSliders }),
   /** Endre definisjon, utseende eller innstillinger, som ett angresteg. */
   updateObjects: (ids: number[], patch: ObjectPatch) =>
     call<InputResult>("update_object", { ids, patch }),
@@ -127,7 +129,8 @@ export const api = {
   casDelete: (row: number) => call<boolean>("cas_delete", { row }),
   casSubstitution: (row: number, text: string, variable: string, value: string) =>
     call<Substitution | null>("cas_substitution", { row, text, variable, value }),
-  casShow: (row: number, shown: boolean) => call<CasResult>("cas_show", { row, shown }),
+  casShow: (row: number, shown: boolean, createSliders = false) =>
+    call<CasResult>("cas_show", { row, shown, createSliders }),
   /** Regn ut med de tidligere svarene som `ans`; motoren husker utregningen. */
   calcRun: (text: string) => call<CalcRun>("calc_run", { text }),
   calcHistory: () => call<CalcEntry[]>("calc_history"),

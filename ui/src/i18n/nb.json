@@ -33,6 +33,8 @@
   "algebra.input": "Inntasting",
   "algebra.placeholder": "f.eks. f(x) = x^2",
   "algebra.add": "Legg til",
+  "algebra.makeSlider": "Lag glider {names}",
+  "algebra.makeSliders": "Lag glidere {names}",
   "algebra.list": "Objekter",
   "algebra.empty": "Ingen objekter ennå.",
   "row.label": "Objekt {text}",
