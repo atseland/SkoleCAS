@@ -582,6 +582,8 @@ export interface ObjectPatch {
   breakpoint?: boolean;
   /** Tom liste fjerner den dynamiske fargen. */
   colorRule?: string[];
+  /** En ny definisjon lager glidere for navn som ikke er definert, i stedet for å avvises. */
+  createSliders?: boolean;
 }
 
 export type ExamEventKind = "started" | "focusLost" | "focusGained" | "closeAttempt" | "minimizeAttempt" | "pasteBlocked" | "restarted" | "ended" | "fileDialogOpened" | "fileDialogClosed" | "focusLostInDialog";

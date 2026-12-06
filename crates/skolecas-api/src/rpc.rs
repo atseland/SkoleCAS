@@ -49,6 +49,15 @@ struct Text {
     text: String,
 }
 
+/// En inntasting; `create_sliders` er valget knappen i feilen «ikke definert» gjør.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Typed {
+    text: String,
+    #[serde(default)]
+    create_sliders: bool,
+}
+
 #[derive(Deserialize)]
 struct Update {
     ids: Vec<u64>,
@@ -147,9 +156,16 @@ struct Row {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Show {
     row: usize,
     shown: bool,
+    #[serde(default)]
+    create_sliders: bool,
+}
+
+fn sliders(create: bool) -> skolecas_geo::Sliders {
+    if create { skolecas_geo::Sliders::Create } else { skolecas_geo::Sliders::Reject }
 }
 
 #[derive(Deserialize)]
@@ -165,8 +181,8 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, ErrorD
 fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "eval_input" => {
-            let a: Text = arguments(args)?;
-            reply(host.session.eval_input(&a.text))
+            let a: Typed = arguments(args)?;
+            reply(host.session.eval_input_with(&a.text, sliders(a.create_sliders)))
         }
         "update_object" => {
             let a: Update = arguments(args)?;
@@ -228,7 +244,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "cas_delete" => reply(host.session.cas_delete(arguments::<Row>(args)?.row)),
         "cas_show" => {
             let a: Show = arguments(args)?;
-            reply(host.session.cas_show(a.row, a.shown))
+            reply(host.session.cas_show_with(a.row, a.shown, sliders(a.create_sliders)))
         }
         "calc_run" => reply(host.calc_run(&arguments::<Text>(args)?.text)),
         "calc_history" => reply(host.calc_history()),

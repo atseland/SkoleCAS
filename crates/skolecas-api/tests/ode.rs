@@ -10,7 +10,8 @@ fn session() -> Session {
 
 #[track_caller]
 fn input(s: &mut Session, text: &str) -> ObjectDto {
-    match s.eval_input(text) {
+    // Parametrene i formlene blir glidere.
+    match s.eval_input_with(text, skolecas_geo::Sliders::Create) {
         InputResult::Ok { object } => {
             assert!(object.error.is_none(), "{text}: {:?}", object.error);
             *object

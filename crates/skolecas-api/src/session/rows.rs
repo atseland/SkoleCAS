@@ -73,15 +73,22 @@ impl Session {
         }
     }
 
-    /// Vis en CAS-rad i grafikken, eller fjern den derfra.
+    /// Vis en CAS-rad i grafikken, eller fjern den derfra. Navn raden bruker uten at de er
+    /// definert, avvises og navngis.
     pub fn cas_show(&mut self, row: usize, shown: bool) -> CasResult {
+        self.cas_show_with(row, shown, Sliders::Reject)
+    }
+
+    /// Som [`Self::cas_show`], men navn som ikke er definert, blir glidere hvis `sliders` sier
+    /// det.
+    pub fn cas_show_with(&mut self, row: usize, shown: bool, sliders: Sliders) -> CasResult {
         self.end_gesture();
         let rows = document::rows(&self.construction);
         if row == 0 || row > rows.len() {
             return input_failure(msg!("cas.unknownRowUnnamed"), "");
         }
         let text = rows[row - 1].input.clone();
-        match self.change_rows(rows, |c, rows| cas_rows::set_shown(c, rows, row, shown)) {
+        match self.change_rows(rows, |c, rows| cas_rows::set_shown(c, rows, row, shown, sliders)) {
             Ok(()) => self.row_result(row),
             Err(e) => input_failure(geo_error(&e, None), &text),
         }

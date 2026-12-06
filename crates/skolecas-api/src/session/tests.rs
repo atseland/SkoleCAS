@@ -9,6 +9,30 @@ fn ok(session: &mut Session, input: &str) -> ObjectDto {
     }
 }
 
+/// Som `ok`, men navn som ikke er definert, blir glidere.
+fn ok_sliders(session: &mut Session, input: &str) -> ObjectDto {
+    match session.eval_input_with(input, Sliders::Create) {
+        InputResult::Ok { object } => *object,
+        error => panic!("{input}: {error:?}"),
+    }
+}
+
+/// Navnene en avvist inntasting sier ikke er definert.
+fn undefined_names(result: &InputResult) -> Vec<String> {
+    let InputResult::Error { error, .. } = result else { panic!("ikke avvist: {result:?}") };
+    assert!(error.code.starts_with("geo.undefinedName"), "{error:?}");
+    let Some(skolecas_expr::Param::List(names)) = error.params.get("names") else {
+        panic!("{error:?}")
+    };
+    names
+        .iter()
+        .map(|n| match n {
+            skolecas_expr::Param::Text(text) => text.clone(),
+            other => panic!("{other:?}"),
+        })
+        .collect()
+}
+
 fn named(session: &Session, name: &str) -> ObjectDto {
     session
         .objects()
@@ -101,9 +125,14 @@ fn json_shape_matches_the_frontend() {
 }
 
 #[test]
-fn undefined_parameters_become_sliders() {
+fn undefined_parameters_become_sliders_only_when_asked() {
     let mut s = Session::new();
-    let f = ok(&mut s, "f(x)=a x^2+b");
+    let refused = s.eval_input("f(x)=a x^2+b");
+    assert_eq!(undefined_names(&refused), ["a", "b"]);
+    assert!(s.objects().is_empty());
+    assert!(!s.undo());
+    // Den samme inntastingen med valget lager funksjonen og gliderne.
+    let f = ok_sliders(&mut s, "f(x)=a x^2+b");
     assert!(f.error.is_none());
     assert_eq!(texts(&s), ["f(x) = a*x^2 + b", "a = 1", "b = 1"]);
     let a = named(&s, "a").slider.unwrap();
@@ -113,6 +142,36 @@ fn undefined_parameters_become_sliders() {
     assert!(s.objects().is_empty());
     assert!(s.redo());
     assert_eq!(s.objects().len(), 3);
+}
+
+#[test]
+fn a_redefinition_needing_sliders_leaves_the_row_until_asked() {
+    let mut s = Session::new();
+    ok(&mut s, "f(x) = x^2");
+    let refused = s.eval_input("f(x) = a x^2");
+    assert_eq!(undefined_names(&refused), ["a"]);
+    assert_eq!(texts(&s), ["f(x) = x^2"]);
+    let redefined = ok_sliders(&mut s, "f(x) = a x^2");
+    assert_eq!(redefined.text, "f(x) = a*x^2");
+    assert_eq!(texts(&s), ["f(x) = a*x^2", "a = 1"]);
+    // Ett angresteg tar tilbake både definisjonen og glideren.
+    assert!(s.undo());
+    assert_eq!(texts(&s), ["f(x) = x^2"]);
+}
+
+#[test]
+fn solve_unknowns_and_coordinates_are_not_offered_as_sliders() {
+    let mut s = Session::new();
+    ok(&mut s, "y = 2x + 1");
+    ok(&mut s, "Løs(p x^2 + q = 0, x)");
+    assert!(s.objects().iter().all(|o| o.name.as_deref() != Some("p")));
+    // `a = 3` er en glider brukeren ber om selv.
+    assert!(ok(&mut s, "a = 3").slider.is_some());
+    // Ukjente funksjonsnavn gir den vanlige feilen, ikke et tilbud.
+    let refused = s.eval_input("g(x) = h(x) + c");
+    assert!(
+        matches!(refused, InputResult::Error { ref error, .. } if error.code == "unknownFunction")
+    );
 }
 
 #[test]
@@ -141,7 +200,7 @@ fn defined_names_are_read_as_whole_words() {
 #[test]
 fn dependents_follow_sliders() {
     let mut s = Session::new();
-    let f = ok(&mut s, "f(x) = a x");
+    let f = ok_sliders(&mut s, "f(x) = a x");
     ok(&mut s, "c = f(2) + 1");
     ok(&mut s, "P = (a, f(a))");
     assert_eq!(value(&s, "c"), "3");
@@ -265,7 +324,7 @@ fn circular_definitions_are_rejected() {
     let mut s = Session::new();
     assert!(matches!(s.eval_input("f(x) = f(x)"), InputResult::Error { .. }));
     assert!(matches!(s.eval_input("a = a + 1"), InputResult::Error { .. }));
-    ok(&mut s, "a = b");
+    ok_sliders(&mut s, "a = b");
     let result = s.eval_input("b = a");
     assert!(matches!(result, InputResult::Error { ref error, .. } if error.code == "circular"));
     assert_eq!(value(&s, "a"), "1");
@@ -289,7 +348,7 @@ fn references_must_exist_and_deletion_cascades() {
         matches!(result, InputResult::Error { ref error, .. } if error.code == "unknownFunction")
     );
     assert!(s.objects().is_empty());
-    ok(&mut s, "h(x) = k x");
+    ok_sliders(&mut s, "h(x) = k x");
     ok(&mut s, "g(x) = h(x) + 1");
     let k = named(&s, "k");
     assert!(s.delete_object(k.id));
@@ -315,7 +374,12 @@ fn editing_keeps_identity() {
     ok(&mut s, "g(x) = x");
     let patch =
         |text: &str| ObjectPatch { definition: Some(text.to_owned()), ..Default::default() };
-    match s.update_objects(&[f.id], &patch("m x^3")) {
+    // Uten valget avvises navnet `m`, og objektet står som det var.
+    let refused = s.update_objects(&[f.id], &patch("m x^3"));
+    assert_eq!(undefined_names(&refused), ["m"]);
+    assert_eq!(named(&s, "f").text, "f(x) = x^2");
+    let wanted = ObjectPatch { create_sliders: true, ..patch("m x^3") };
+    match s.update_objects(&[f.id], &wanted) {
         InputResult::Ok { object } => assert_eq!(object.text, "f(x) = m*x^3"),
         other => panic!("{other:?}"),
     }
@@ -374,7 +438,7 @@ fn lists_vertical_lines_and_text() {
 #[test]
 fn suggestions_create_points_that_follow_sliders() {
     let mut s = Session::new();
-    let f = ok(&mut s, "f(x) = x^2 - c_1");
+    let f = ok_sliders(&mut s, "f(x) = x^2 - c_1");
     let a = ok(&mut s, "c_1 = 4");
     let keys: Vec<_> = s.suggestions(f.id).into_iter().map(|s| s.key).collect();
     assert_eq!(keys, ["roots", "extrema", "yIntercept"]);

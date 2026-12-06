@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use skolecas_doc::{AngleUnit, Language, Rounding};
 use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
 use skolecas_expr::{to_latex, to_text};
-use skolecas_geo::{Construction, GeoError, ObjectId, ObjectKind, angles, symbolic};
+use skolecas_geo::{Construction, GeoError, ObjectId, ObjectKind, Sliders, angles, symbolic};
 
 use crate::cas_engine::{self, shown};
 use crate::cas_engine::{Definition, Definitions, SymbolicCas};
@@ -609,6 +609,7 @@ pub(crate) fn set_shown(
     rows: &mut [Row],
     row: usize,
     on: bool,
+    sliders: Sliders,
 ) -> Result<(), GeoError> {
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else {
         return Err(GeoError::Symbolic(msg!("row.missing")));
@@ -633,7 +634,7 @@ pub(crate) fn set_shown(
                 return Err(GeoError::NameInUse(name.clone()));
             }
             let id: ObjectId =
-                *c.input(expr)?.first().ok_or_else(|| GeoError::Symbolic(msg!("row.noObject")))?;
+                *c.input_with(expr, sliders)?.first().ok_or_else(|| GeoError::Symbolic(msg!("row.noObject")))?;
             rows[row - 1].graphics = c.get(id).map(|o| o.name.clone());
             Ok(())
         }

@@ -6,7 +6,7 @@ use skolecas_expr::msg;
 use skolecas_expr::to_text;
 use skolecas_geo::{
     ColorRule, DEPENDENT, Dash, GeoError, INK, LabelContent, ObjectId, PALETTE, Point2, PointStyle,
-    SliderSpec, long_hex,
+    SliderSpec, Sliders, long_hex,
 };
 
 use crate::errors::geo_error;
@@ -80,6 +80,8 @@ pub struct ObjectPatch {
     pub breakpoint: Option<bool>,
     /// Tom liste fjerner den dynamiske fargen.
     pub color_rule: Option<Vec<String>>,
+    /// En ny definisjon lager glidere for navn som ikke er definert, i stedet for å avvises.
+    pub create_sliders: bool,
 }
 
 impl ObjectPatch {
@@ -188,11 +190,12 @@ impl Session {
                 }
             }
         }
+        let sliders = if patch.create_sliders { Sliders::Create } else { Sliders::Reject };
         let result = self.construction.transaction(|c| {
             for &raw in ids {
                 let id = ObjectId(raw);
                 if let Some(expr) = definition.take() {
-                    c.edit_input(id, expr)?;
+                    c.edit_input_with(id, expr, sliders)?;
                 }
                 if single && let Some(name) = &patch.name {
                     c.rename(id, name)?;
