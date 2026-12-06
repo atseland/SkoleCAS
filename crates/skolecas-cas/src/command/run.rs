@@ -63,6 +63,28 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
     }
 }
 
+/// Er `e` bare ulikheter mellom `var` og tall (alene, i liste eller bundet med «og»)? `Some(true)`
+/// når minst én grense er forskjellig fra null.
+fn bounds_on(e: &Expr, var: &str) -> Option<bool> {
+    match e {
+        Expr::List(items) => items.iter().try_fold(false, |acc, i| Some(acc | bounds_on(i, var)?)),
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
+            Some(bounds_on(lhs, var)? | bounds_on(rhs, var)?)
+        }
+        Expr::Relation { op, lhs, rhs } if *op != skolecas_expr::RelOp::Ne => {
+            let other = match (&**lhs, &**rhs) {
+                (Expr::Symbol(s), o) | (o, Expr::Symbol(s)) if s == var => o,
+                _ => return None,
+            };
+            if !other.free_symbols().is_empty() {
+                return None;
+            }
+            Some(!crate::convert::from_expr(other).is_ok_and(|n| n.is_zero()))
+        }
+        _ => None,
+    }
+}
+
 /// Kommandoen tar bare ett argument.
 fn alone(rest: &[Expr], wrong: Wrong) -> Result<()> {
     if rest.is_empty() { Ok(()) } else { Err(wrong()) }
@@ -94,6 +116,18 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
         };
         let equation = implicit_products(first, &var);
         return Ok(solutions(interval::solve(&equation, &var, low, high, closed)?));
+    }
+    // Grenser på den ukjente (`0 < x < π`) er en del av oppgaven, ikke en antakelse om fortegn.
+    if let [v] = vars.as_slice()
+        && !extra.is_empty()
+        && extra.iter().all(|e| bounds_on(e, v).is_some())
+        && extra.iter().any(|e| bounds_on(e, v) == Some(true))
+    {
+        let mut items = vec![implicit_products(first, v)];
+        items.extend(extra.iter().cloned());
+        let domain = if command == Command::Solve { Domain::Real } else { Domain::Complex };
+        let all = Assumptions::new();
+        return Ok(solutions(crate::solve_assuming(&Expr::List(items), &vars, domain, &all)?));
     }
     let mut assumptions = Assumptions::new();
     for e in extra {

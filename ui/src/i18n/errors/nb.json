@@ -72,6 +72,8 @@
   "error.cas.notInterval": "Forventet et uttrykk, ikke et intervall.",
   "error.cas.notText": "Forventet et uttrykk, ikke en tekst.",
   "error.cas.manyIntervals": "Ulikheten har for mange løsningsintervaller.",
+  "error.cas.boundUndecided": "Klarer ikke å avgjøre om løsningene oppfyller grensene. Løs likningen for seg og sjekk grensene selv.",
+  "error.cas.periodicNeedsBounds": "En periodisk likning trenger en nedre og en øvre grense, f.eks. Løs({cos(x) = 1/2, x > 0, x < 2π}, x).",
   "error.cas.trigInequality": "Trigonometriske ulikheter løses på et intervall, f.eks. Løs(sin(x) > 1/2, x, 0, 2π).",
   "error.cas.inequalityUnknowns": "Ulikheter med flere ukjente støttes ikke.",
   "error.cas.inequalityComplex": "Ulikheter med komplekse tall gir ikke mening.",

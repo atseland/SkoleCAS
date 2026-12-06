@@ -10,6 +10,8 @@ use crate::convert;
 use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
+use crate::sign;
+use crate::simplify::simplify;
 use crate::solve::{self, Domain, Solution};
 
 /// Et endepunkt: `node` er `None` for uendelig.
@@ -437,7 +439,12 @@ fn set(expr: &Expr, var: &str) -> Result<Vec<Piece>> {
             }
             let mut out = Vec::new();
             for r in roots.list {
-                let Some(value) = numeric::value(&r.value) else { continue };
+                // En løsning uten tallverdi (periodisk eller med parametre) kan ikke
+                // krysses med de andre betingelsene her, og må ikke bare falle bort.
+                let value = match numeric::value(&r.value) {
+                    Some(v) if r.param.is_none() => v,
+                    _ => return unsupported(msg!("cas.boundUndecided")),
+                };
                 let e =
                     End { node: Some(r.value), value, closed: true, exact: r.exact, apart: false };
                 out.push(Piece { low: e.clone(), high: e });
@@ -463,6 +470,9 @@ fn end_expr(e: &End) -> Result<Expr> {
 
 /// Løs en ulikhet, eller flere kombinert med «og»/«eller».
 pub(crate) fn solve_inequality(expr: &Expr, var: &str) -> Result<Vec<Solution>> {
+    if let Some(solutions) = equation_with_bounds(expr, var)? {
+        return Ok(solutions);
+    }
     set(expr, var)?
         .iter()
         .map(|p| {
@@ -487,4 +497,214 @@ pub(crate) fn solve_inequality(expr: &Expr, var: &str) -> Result<Vec<Solution>> 
             })
         })
         .collect()
+}
+
+// En likning med grenser på den ukjente: `{cos(x) = 1/2, x > 0, x < 2π}`.
+
+/// Leddene i en konjunksjon (liste eller «og»).
+fn conjuncts<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
+    match e {
+        Expr::List(items) => items.iter().for_each(|i| conjuncts(i, out)),
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
+            conjuncts(lhs, out);
+            conjuncts(rhs, out);
+        }
+        other => out.push(other),
+    }
+}
+
+fn mirrored(op: RelOp) -> RelOp {
+    match op {
+        RelOp::Lt => RelOp::Gt,
+        RelOp::Le => RelOp::Ge,
+        RelOp::Gt => RelOp::Lt,
+        RelOp::Ge => RelOp::Le,
+        RelOp::Ne => RelOp::Ne,
+    }
+}
+
+/// `var op grense` med en grense uten symboler.
+struct Bound {
+    op: RelOp,
+    node: Node,
+    value: f64,
+}
+
+fn bound_of(e: &Expr, var: &str) -> Option<Bound> {
+    let Expr::Relation { op, lhs, rhs } = e else { return None };
+    let (op, other) = match (&**lhs, &**rhs) {
+        (Expr::Symbol(s), o) if s == var => (*op, o),
+        (o, Expr::Symbol(s)) if s == var => (mirrored(*op), o),
+        _ => return None,
+    };
+    if op == RelOp::Ne || !other.free_symbols().is_empty() {
+        return None;
+    }
+    let node = simplify(&convert::from_expr(other).ok()?).ok()?;
+    let value = numeric::value(&node)?;
+    Some(Bound { op, node, value })
+}
+
+/// Den strengeste nedre eller øvre grensen: `(verdi, node, lukket)`.
+type Edge = (f64, Node, bool);
+
+fn window(bounds: &[Bound]) -> (Option<Edge>, Option<Edge>) {
+    let (mut low, mut high): (Option<Edge>, Option<Edge>) = (None, None);
+    for b in bounds {
+        let closed = matches!(b.op, RelOp::Ge | RelOp::Le);
+        let lower = matches!(b.op, RelOp::Gt | RelOp::Ge);
+        let slot = if lower { &mut low } else { &mut high };
+        let tighter = match slot {
+            None => true,
+            Some((v, _, c)) => {
+                let beyond = if lower { b.value > *v } else { b.value < *v };
+                beyond || (b.value == *v && *c && !closed)
+            }
+        };
+        if tighter {
+            *slot = Some((b.value, b.node.clone(), closed));
+        }
+    }
+    (low, high)
+}
+
+/// Hva som er bevist om fortegnet til en differanse.
+#[derive(Clone, Copy, PartialEq)]
+enum Sig {
+    Pos,
+    Neg,
+    NonNeg,
+    NonPos,
+    Zero,
+    Unknown,
+}
+
+fn sig(d: &Node) -> Sig {
+    let a = crate::condition::Assumptions::new();
+    if d.is_zero() {
+        Sig::Zero
+    } else if sign::positive(d, &a) {
+        Sig::Pos
+    } else if sign::negative(d, &a) {
+        Sig::Neg
+    } else if sign::nonneg(d, &a) {
+        Sig::NonNeg
+    } else if sign::nonpos(d, &a) {
+        Sig::NonPos
+    } else {
+        Sig::Unknown
+    }
+}
+
+/// Fortegnet til `r - b`. Er begge sider positive, avgjør logaritmene det samme.
+fn difference(r: &Node, b: &Node) -> Result<(Sig, Node)> {
+    let a = crate::condition::Assumptions::new();
+    let d = simplify(&node::sub(r.clone(), b.clone()))?;
+    let found = sig(&d);
+    if found != Sig::Unknown || !(sign::positive(r, &a) && sign::positive(b, &a)) {
+        return Ok((found, d));
+    }
+    let ln = |x: &Node| simplify(&Node::Func("ln".into(), vec![x.clone()]));
+    let d = simplify(&node::sub(ln(r)?, ln(b)?))?;
+    Ok((sig(&d), d))
+}
+
+/// Svaret på `rot op grense`: oppfylt, brutt, eller bare oppfylt der differansen er null.
+#[derive(PartialEq)]
+enum Fit {
+    Yes,
+    No,
+    Edge,
+}
+
+fn fit(op: RelOp, s: Sig) -> Option<Fit> {
+    use {Fit::*, Sig::*};
+    Some(match (op, s) {
+        (RelOp::Gt, Pos) | (RelOp::Ge, Pos | NonNeg | Zero) => Yes,
+        (RelOp::Lt, Neg) | (RelOp::Le, Neg | NonPos | Zero) => Yes,
+        (RelOp::Gt, Neg | NonPos | Zero) | (RelOp::Ge, Neg) => No,
+        (RelOp::Lt, Pos | NonNeg | Zero) | (RelOp::Le, Pos) => No,
+        (RelOp::Ge, NonPos) | (RelOp::Le, NonNeg) => Edge,
+        _ => return None,
+    })
+}
+
+/// Én likning krysset med grenser på den ukjente. `None` når de vanlige delepunktene rekker
+/// (alle løsninger er tall). Periodiske løsninger telles opp i vinduet fra grensene, og
+/// løsninger med parametre prøves mot grensene symbolsk. Det som ikke kan avgjøres, gir feil.
+fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
+    let mut leaves = Vec::new();
+    conjuncts(expr, &mut leaves);
+    let mut equations = leaves.iter().filter(|e| matches!(e, Expr::Equation { .. }));
+    let (Some(equation), None) = (equations.next(), equations.next()) else { return Ok(None) };
+    let bounds: Option<Vec<Bound>> = leaves
+        .iter()
+        .filter(|e| !matches!(e, Expr::Equation { .. }))
+        .map(|e| bound_of(e, var))
+        .collect();
+    let Some(bounds) = bounds.filter(|b| !b.is_empty()) else { return Ok(None) };
+    let roots = solve::equation(equation, var, Domain::Real)?;
+    if roots.all {
+        return Ok(None);
+    }
+    if roots.list.iter().any(|r| r.param.is_some()) {
+        let (Some((lv, ln, lc)), Some((hv, hn, hc))) = window(&bounds) else {
+            return unsupported(msg!("cas.periodicNeedsBounds"));
+        };
+        if lv > hv || (lv == hv && !(lc && hc)) {
+            return Ok(Some(Vec::new()));
+        }
+        let (a, b) = (convert::to_expr(&ln)?, convert::to_expr(&hn)?);
+        return crate::interval::solve(equation, var, &a, &b, (lc, hc)).map(Some);
+    }
+    if roots.list.iter().all(|r| numeric::value(&r.value).is_some()) {
+        return Ok(None);
+    }
+    // Røtter med parametre: avgjør hver grense ut fra fortegnet til differansen.
+    let mut candidates = Vec::new();
+    for r in &roots.list {
+        let mut fits = Vec::new();
+        for b in &bounds {
+            let (s, d) = difference(&r.value, &b.node)?;
+            match fit(b.op, s) {
+                Some(f) => fits.push((f, d)),
+                None => return unsupported(msg!("cas.boundUndecided")),
+            }
+        }
+        candidates.push((r, fits));
+    }
+    let mut out = Vec::new();
+    for (i, (r, fits)) in candidates.iter().enumerate() {
+        if fits.iter().any(|(f, _)| *f == Fit::No) {
+            continue;
+        }
+        if fits.iter().any(|(f, _)| *f == Fit::Edge) {
+            // Bare oppfylt der differansen er null. Den kan falle bort når en annen, oppfylt rot
+            // har motsatt differanse, for da er de to like akkurat der.
+            let covered = fits.iter().enumerate().all(|(k, (f, d))| {
+                *f != Fit::Edge
+                    || candidates.iter().enumerate().any(|(j, (_, other))| {
+                        j != i
+                            && other.iter().all(|(g, _)| *g == Fit::Yes)
+                            && simplify(&node::add(vec![d.clone(), other[k].1.clone()]))
+                                .is_ok_and(|s| s.is_zero())
+                    })
+            });
+            if covered {
+                continue;
+            }
+            return unsupported(msg!("cas.boundUndecided"));
+        }
+        let shown = if r.exact {
+            convert::to_expr(&r.value)?
+        } else {
+            numeric::approximate(&convert::to_expr(&r.value)?, 12)?
+        };
+        out.push(Solution::Values {
+            values: vec![(var.to_owned(), shown)],
+            exact: r.exact,
+            conditions: Vec::new(),
+        });
+    }
+    Ok(Some(out))
 }
