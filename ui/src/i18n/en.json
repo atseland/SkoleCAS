@@ -35,6 +35,7 @@
   "algebra.add": "Add",
   "algebra.makeSlider": "Create slider {names}",
   "algebra.makeSliders": "Create sliders {names}",
+  "algebra.makeSlidersKey": "or press Shift+Enter in the field",
   "algebra.list": "Objects",
   "algebra.empty": "No objects yet.",
   "row.label": "Object {text}",

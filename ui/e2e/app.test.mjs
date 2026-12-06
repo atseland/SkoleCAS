@@ -55,23 +55,25 @@ describe("SkoleCAS i nettleseren", () => {
     assert.ok(Math.abs(y - (2 * x + 1)) < 1e-9);
   });
 
-  it("avviser navn som ikke er definert, og lager glidere bare med knappen", async () => {
+  it("avviser navn som ikke er definert, og lager glidere bare når eleven ber om det", async () => {
     const field = t.page.getByRole("combobox", { name: "Inntasting" });
     await field.fill("f(x) = a x^2 + b");
     await t.idle();
-    await field.press("Enter");
+    // Uten feil gjør Skift+Enter det Enter gjør: inntastingen avvises, ingenting lages.
+    await field.press("Shift+Enter");
     const alert = t.page.locator("#algebra-error");
     await alert.getByText("a, b er ikke definert.").waitFor();
     // Teksten blir stående, og ingenting er laget.
     assert.equal(await field.inputValue(), "f(x) = a x^2 + b");
     assert.equal((await t.objects()).length, 0);
-    // Knappen nås med tastaturet: Skift+Tab fra feltet, så Enter. WebKit på macOS hopper over
-    // knapper med Tab som standard (som Safari); der er det Tilvalg+Tab som når dem.
-    await field.press(BROWSER === "webkit" && process.platform === "darwin" ? "Alt+Shift+Tab" : "Shift+Tab");
+    // Tasten står i feilen, og knappen forteller om den.
+    await alert.getByText("eller trykk Skift+Enter i feltet").waitFor();
     const button = alert.getByRole("button", { name: "Lag glidere a, b" });
-    assert.equal(await button.evaluate((el) => el === document.activeElement), true);
-    await t.page.keyboard.press("Enter");
-    await t.until(async () => (await field.inputValue()) === "", "knappen sendte inntastingen");
+    assert.equal(await button.getAttribute("aria-keyshortcuts"), "Shift+Enter");
+    // Skift+Enter i feltet lager gliderne uten at markøren forlater det.
+    await field.press("Shift+Enter");
+    await t.until(async () => (await field.inputValue()) === "", "tasten sendte inntastingen");
+    assert.equal(await field.evaluate((el) => el === document.activeElement), true);
     assert.deepEqual(
       (await t.objects()).map((o) => o.text),
       ["f(x) = a*x^2 + b", "a = 1", "b = 1"],
@@ -79,6 +81,41 @@ describe("SkoleCAS i nettleseren", () => {
     // Ett angresteg tar bort både funksjonen og gliderne.
     await t.rpc("undo");
     assert.equal((await t.objects()).length, 0);
+  });
+
+  // WebKit på macOS hopper over knapper med Tab som standard (som Safari); der er hurtigtasten
+  // veien til glidere, og her sjekkes bare at knappen kan nås der Tab tar knapper.
+  it("når knappen i feilen med Skift+Tab, og lager glidere med Enter", { skip: BROWSER === "webkit" }, async () => {
+    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    await field.fill("f(x) = a x^2 + b");
+    await t.idle();
+    await field.press("Enter");
+    const alert = t.page.locator("#algebra-error");
+    await alert.getByText("a, b er ikke definert.").waitFor();
+    await field.press("Shift+Tab");
+    const button = alert.getByRole("button", { name: "Lag glidere a, b" });
+    assert.equal(await button.evaluate((el) => el === document.activeElement), true);
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => (await field.inputValue()) === "", "knappen sendte inntastingen");
+    assert.equal((await t.objects()).length, 3);
+  });
+
+  it("Skift+Enter virker ikke etter at teksten er endret, og gjelder den nye feilen", async () => {
+    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    await field.fill("f(x) = a x");
+    await t.idle();
+    await field.press("Enter");
+    const alert = t.page.locator("#algebra-error");
+    await alert.getByText("a er ikke definert.").waitFor();
+    // Feilen gjaldt teksten slik den stod; endres den, er knappen borte, og tasten er vanlig Enter.
+    await field.fill("f(x) = a x + b");
+    await alert.waitFor({ state: "detached" });
+    await t.idle();
+    await field.press("Shift+Enter");
+    await alert.getByText("a, b er ikke definert.").waitFor();
+    assert.equal((await t.objects()).length, 0);
+    await field.press("Shift+Enter");
+    await t.until(async () => (await t.objects()).length === 3, "begge gliderne");
   });
 
   it("lager glidere med knappen også i Geometri", async () => {
@@ -104,6 +141,25 @@ describe("SkoleCAS i nettleseren", () => {
       async () => (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2|a = 1",
       "redefinisjonen med glideren",
     );
+  });
+
+  it("lager glidere med Skift+Enter når en rad redigeres", async () => {
+    await t.type("f(x) = x^2");
+    await t.press(t.page.locator("[data-row] .definition"));
+    const edit = t.page.getByRole("combobox", { name: "Rediger definisjonen" });
+    await edit.fill("f(x) = a x^2 + b");
+    // Uten feil er Skift+Enter vanlig Enter.
+    await edit.press("Shift+Enter");
+    await t.page.getByText("eller trykk Skift+Enter i feltet").waitFor();
+    assert.deepEqual((await t.objects()).map((o) => o.text), ["f(x) = x^2"]);
+    await edit.press("Shift+Enter");
+    await t.until(
+      async () => (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2 + b|a = 1|b = 1",
+      "redefinisjonen med gliderne",
+    );
+    // Ett angresteg tar tilbake redefinisjonen og fjerner gliderne.
+    await t.rpc("undo");
+    assert.deepEqual((await t.objects()).map((o) => o.text), ["f(x) = x^2"]);
   });
 
   it("bygger en trekant med verktøyene", async () => {

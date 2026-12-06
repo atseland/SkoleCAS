@@ -35,6 +35,7 @@
   "algebra.add": "Legg til",
   "algebra.makeSlider": "Lag glider {names}",
   "algebra.makeSliders": "Lag glidere {names}",
+  "algebra.makeSlidersKey": "eller trykk Skift+Enter i feltet",
   "algebra.list": "Objekter",
   "algebra.empty": "Ingen objekter ennå.",
   "row.label": "Objekt {text}",
