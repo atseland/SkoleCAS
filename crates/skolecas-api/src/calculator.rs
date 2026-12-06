@@ -1,5 +1,9 @@
 //! Kalkulatoren: eksakt regning med brøker og røtter, desimaltall ved siden av og tidligere svar
-//! som `ans`. Vinkelenheten er dokumentets. Ingenting lagres i dokumentet.
+//! som `ans`. Den er en frakoblet flate: den regner bare med det som står i regnestykket (tall,
+//! konstanter, innebygde funksjoner og tidligere svar) og ser ikke dokumentets objekter. Et navn
+//! fra figuren, som en glider `a` eller en funksjon `f`, er for Kalkulatoren et navn uten verdi,
+//! akkurat som når figuren er tom. Det eneste som hentes fra dokumentet, er vinkelenheten.
+//! Ingenting lagres i dokumentet.
 
 mod history;
 
@@ -14,9 +18,9 @@ use skolecas_expr::{
 };
 use skolecas_geo::angles;
 
-use crate::cas_engine::Definition;
-use crate::cas_engine::{self, shown};
-use crate::cas_rows;
+use skolecas_geo::Construction;
+
+use crate::cas_engine::{self, Definition, Definitions, shown};
 use crate::format::{Value, rounded_expr};
 use crate::result;
 use crate::{CalcDto, CalcResult, CalcTranslation, CasMode, Session, ValueDto};
@@ -117,8 +121,11 @@ impl Session {
     /// først.
     pub fn calculate(&self, text: &str, answers: &[String]) -> CalcResult {
         let _format = self.format_scope();
-        let c = self.construction();
-        let degrees = c.degrees();
+        let degrees = self.construction().degrees();
+        // Et tomt dokument med dokumentets vinkelenhet: Kalkulatoren ser ikke figurens objekter.
+        let mut blank = Construction::new();
+        blank.set_degrees(degrees);
+        let c = &blank;
         // Motoren regner i radianer, som i CAS-radene.
         let radians = |e: Expr| if degrees { angles::radian_form(&e) } else { e };
         let answers = &answers[answers.len().saturating_sub(MAX_ANSWERS)..];
@@ -145,7 +152,7 @@ impl Session {
                 };
             }
         };
-        let mut definitions = cas_engine::definitions(c);
+        let mut definitions = Definitions::new();
         let used = expr.free_symbols();
         // Det første brukte svaret som har et vilkår.
         let mut limited = None;
@@ -156,10 +163,6 @@ impl Session {
                 None => None,
             };
             let Some(answer) = answer else {
-                // Et objekt i dokumentet kan hete det samme.
-                if definitions.contains_key(name) {
-                    continue;
-                }
                 let message = match answers.is_empty() {
                     true => msg!("noAnswer"),
                     false => msg!("calc.noSuchAnswer", name = name),
@@ -189,9 +192,9 @@ impl Session {
             _ => reason,
         };
         let input = expr.clone();
-        // Målefunksjoner og fordelinger kjenner den symbolske motoren ikke.
-        let asked = cas_rows::measured(&radians(expr.clone()), c, &definitions);
+        let asked = radians(expr.clone());
         let cas = self.cas();
+        // Fordelinger kjenner den symbolske motoren ikke.
         let exact = match crate::probability::cas_value(CasMode::Exact, &asked, c) {
             Some(value) => value,
             None => match cas.evaluate(CasMode::Exact, &asked, &definitions) {

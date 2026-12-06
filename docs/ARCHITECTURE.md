@@ -176,6 +176,9 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
   - En CAS-rad som bruker navn hentet fra dokumentets objekter, merkes med
     `CasRowDto.from_figure` («Fra figuren: a = 1, b = 1»). Merket regnes ut av de samme oppslagene
     som svaret, og følger derfor verdiene.
+  - Kalkulatoren (`Session::calculate`) er frakoblet og leser ikke dokumentets objekter: den regner
+    på et tomt dokument med dokumentets vinkelenhet. `a + b` med glidere `a` og `b` i figuren
+    gir det samme som uten dem (`a + b`, uten verdi). Det er CAS som regner med figuren.
 
 Dette finnes ett sted og skal ikke kopieres:
 
