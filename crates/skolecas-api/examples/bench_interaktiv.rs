@@ -172,7 +172,7 @@ fn scenario_e() {
         "F = Faktoriser(x^6 - a*x^2)",
         "N = Ekstremalpunkt(f)",
     ] {
-        match h.session.eval_input(text) {
+        match h.session.eval_input_with(text, skolecas_geo::Sliders::Create) {
             skolecas_api::InputResult::Ok { object } => {
                 println!("{} {:?}", object.text, object.error)
             }

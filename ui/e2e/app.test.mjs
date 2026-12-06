@@ -80,6 +80,15 @@ describe("SkoleCAS i nettleseren", () => {
     assert.equal((await t.objects()).length, 0);
   });
 
+  it("lager glidere med knappen også i Geometri", async () => {
+    await t.app("Geometri");
+    // Algebrapanelet hentes fram fra sidefeltet.
+    await t.side("Algebra");
+    const label = await t.typeWithSliders("g(x) = c x + d");
+    assert.equal(label, "Lag glidere c, d");
+    assert.deepEqual((await t.objects()).map((o) => o.name), ["g", "c", "d"]);
+  });
+
   it("avviser en redefinisjon som trenger glidere, og lar raden stå", async () => {
     await t.type("f(x) = x^2");
     await t.press(t.page.locator("[data-row] .definition"));
