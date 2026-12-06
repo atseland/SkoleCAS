@@ -487,6 +487,7 @@
   "error.geo.nameCaptured": "Navnet «{name}» ville kollidert med en funksjonsvariabel.",
   "error.geo.wrongType": "«{name}» er {found}, som ikke kan brukes her.",
   "error.geo.cycle": "Definisjonen ville gjort at objektet avhenger av seg selv.",
+  "error.cas.fromFigure": "Fra figuren: {names}",
   "error.geo.undefinedName": "{names} er ikke definert.",
   "error.geo.undefinedNames": "{names} er ikke definert.",
   "error.geo.toolInput": "Punktet «{name}» er verken blant inndataene eller avhengig av dem.",

@@ -3,7 +3,8 @@
 
 use skolecas_expr::Message;
 use skolecas_expr::msg;
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 
 use skolecas_doc::{AngleUnit, Language, Rounding};
 use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
@@ -246,6 +247,8 @@ struct Outcome {
     result: Option<Expr>,
     lines: Vec<ResultLine>,
     note: Option<Message>,
+    /// Navnene som ble slått opp i dokumentets definisjoner (og målt mot objekter) for svaret.
+    used: Vec<String>,
 }
 
 impl Outcome {
@@ -257,6 +260,7 @@ impl Outcome {
             result: None,
             lines: Vec::new(),
             note: None,
+            used: Vec::new(),
         }
     }
 
@@ -268,6 +272,16 @@ impl Outcome {
 /// Målefunksjoner (`x(A)`, `Distance(A, B)`) regnes ut mot konstruksjonen før motoren får se
 /// uttrykket.
 pub(crate) fn measured(expr: &Expr, c: &Construction, definitions: &Definitions) -> Expr {
+    measured_from(expr, c, definitions, &RefCell::default())
+}
+
+/// Som [`measured`], og navnene på objektene som ble målt, legges i `used`.
+fn measured_from(
+    expr: &Expr,
+    c: &Construction,
+    definitions: &Definitions,
+    used: &RefCell<Vec<String>>,
+) -> Expr {
     rewrite(expr, &|e| {
         let Expr::Call { name, args } = e else { return None };
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some());
@@ -280,7 +294,12 @@ pub(crate) fn measured(expr: &Expr, c: &Construction, definitions: &Definitions)
         if !hook {
             return None;
         }
-        symbolic::number(c.eval(e).ok()?).ok()
+        let number = symbolic::number(c.eval(e).ok()?).ok()?;
+        used.borrow_mut().extend(args.iter().filter_map(|a| match a {
+            Expr::Symbol(s) => Some(s.clone()),
+            _ => None,
+        }));
+        Some(number)
     })
 }
 
@@ -302,6 +321,7 @@ fn run(
         error: None,
         result: Some(result),
         note: None,
+        used: Vec::new(),
     };
     // Radene regnes i radianer; i gradmodus skrives svaret tilbake i grader.
     let readable = |e: &Expr| if c.degrees() { angles::degree_form(e) } else { e.clone() };
@@ -310,11 +330,18 @@ fn run(
         let read = readable(&expr);
         return ok(&read, shown(&read), expr);
     }
-    let expr = measured(&expr, c, definitions);
+    let measures = RefCell::default();
+    let expr = measured_from(&expr, c, definitions, &measures);
+    let measured_names = || measures.take();
     if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
-        return ok(&readable(&result), shown(&display(&result)), result);
+        // Fordelingene regnes mot objektene, ikke av motoren.
+        let used = expr.free_symbols().into_iter().filter(|n| c.find(n).is_some()).collect();
+        let shown_result = shown(&display(&result));
+        return Outcome { used, ..ok(&readable(&result), shown_result, result) };
     }
-    match cas.evaluate(mode, &expr, definitions) {
+    let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
+    used.extend(measured_names());
+    match answer {
         Ok(result) => {
             let question = cas_engine::with_command(mode, &expr);
             let question = cas_engine::with_functions(&question, definitions);
@@ -332,7 +359,7 @@ fn run(
             let note = crate::solve_note::empty_solution(&asked, &result, |complex| {
                 cas.evaluate(CasMode::Exact, &complex, definitions).ok()
             });
-            Outcome { note, ..ok(&read, shown(&format::rounded_expr(&read)), result) }
+            Outcome { note, used, ..ok(&read, shown(&format::rounded_expr(&read)), result) }
         }
         Err(message) => Outcome::engine(message),
     }
@@ -366,9 +393,16 @@ fn compute(
     let mut out = Vec::new();
     let mut definitions = cas_engine::definitions(c);
     let mut locals = Locals::new();
+    // Hva hver rad henter fra figuren, så en rad som viser til den med `$n`, kan arve det, og
+    // hva et radlokalt navn bygger på.
+    let mut marks: Vec<BTreeSet<String>> = Vec::new();
+    let mut local_marks: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    // Objekter radene selv har vist i grafikken; raden er kilden til dem.
+    let shown_by_rows: BTreeSet<&str> = rows.iter().filter_map(|r| r.graphics.as_deref()).collect();
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
         let mut defined = None;
+        let mut figure = BTreeSet::new();
         let (latex, outcome) = match parse_row(saved, row, c, &locals) {
             Ok((expr, refs)) => {
                 let latex = input_latex(&saved.input, &expr, &refs);
@@ -378,9 +412,25 @@ fn compute(
                     Some(full) => run(saved.mode, full, c, cas, &definitions),
                     None => Outcome::failed(msg!("cas.unknownRowUnnamed")),
                 };
+                if outcome.error.is_none() {
+                    for name in &outcome.used {
+                        match local_marks.get(name) {
+                            Some(inherited) => figure.extend(inherited.iter().cloned()),
+                            None if !shown_by_rows.contains(name.as_str()) => {
+                                figure.insert(name.clone());
+                            }
+                            None => {}
+                        }
+                    }
+                    for n in &refs {
+                        let inherited = n.checked_sub(1).and_then(|i| marks.get(i));
+                        figure.extend(inherited.into_iter().flatten().cloned());
+                    }
+                }
                 let outcome = match defines(&saved.input, saved.mode, &expr) {
                     Some((name, function)) => {
                         locals.insert(name.to_owned(), function);
+                        local_marks.insert(name.to_owned(), figure.clone());
                         let outcome = define(name, outcome, &mut definitions);
                         defined = outcome.error.is_none().then(|| name.to_owned());
                         outcome
@@ -398,6 +448,8 @@ fn compute(
             Err(e) => (String::new(), Outcome::failed(e.error)),
         };
         results.push(outcome.result);
+        let from_figure = figure_message(c, cas, &figure);
+        marks.push(figure);
         out.push(CasRowDto {
             row,
             input: saved.input.clone(),
@@ -410,9 +462,39 @@ fn compute(
             shown: saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some()),
             defines: defined,
             note: outcome.note.map(Into::into),
+            from_figure,
         });
     }
     (out, results)
+}
+
+/// «Fra figuren: a = 1, f(x) = x²»: tall med verdi, funksjoner med definisjon og andre objekter
+/// med navn. `None` når raden ikke bruker noe fra figuren.
+fn figure_message(
+    c: &Construction,
+    cas: &SymbolicCas,
+    names: &BTreeSet<String>,
+) -> Option<ErrorDto> {
+    let entries: Vec<Message> = names
+        .iter()
+        .filter_map(|name| {
+            let object = c.get(c.find(name)?)?;
+            let dto = crate::object::dto(c, object, cas);
+            let (text, latex) = match object.kind {
+                // Et tall skrevet rett ut («a = 1») har definisjonen som verdi.
+                ObjectKind::Number | ObjectKind::Angle => match dto.decimal_value.or(dto.exact_value) {
+                    Some(value) => {
+                        (format!("{name} = {}", value.text), format!("{name} = {}", value.latex))
+                    }
+                    None => (dto.text, dto.latex),
+                },
+                ObjectKind::Function => (dto.text, dto.latex),
+                _ => (name.clone(), name.clone()),
+            };
+            Some(msg!("math.value", text = text).with("latex", latex))
+        })
+        .collect();
+    (!entries.is_empty()).then(|| msg!("cas.fromFigure", names = entries).into())
 }
 
 pub(crate) fn evaluate(rows: &[Row], c: &Construction, cas: &SymbolicCas) -> Vec<CasRowDto> {

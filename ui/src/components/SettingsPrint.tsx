@@ -92,6 +92,9 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                     <Formula latex={row.inputLatex} text={row.input} />
                   </Show>
                   <ResultLines lines={row.result} space="\\quad " />
+                  <Show when={row.fromFigure}>
+                    {(figure) => <Note class="cas-figure" note={figure()} />}
+                  </Show>
                   <Show when={row.note}>{(note) => <Note note={note()} />}</Show>
                 </li>
               )}

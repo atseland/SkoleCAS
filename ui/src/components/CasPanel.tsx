@@ -112,8 +112,10 @@ export default function CasPanel() {
     if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
     // Svaret leses opp; feil har sin egen varsling.
     if (result.status === "ok") {
-      const { output, error, note } = result.row;
-      const explained = note ? `. ${errorText(note)}` : "";
+      const { output, error, note, fromFigure } = result.row;
+      // Navnene fra figuren leses opp sammen med svaret; ellers høres bare tallet.
+      const explained =
+        (fromFigure ? `. ${errorText(fromFigure)}` : "") + (note ? `. ${errorText(note)}` : "");
       if (output) announce(`${t("a11y.row", { row })}: ${await speak(output.text)}${explained}`);
       else if (error) announce(`${t("a11y.row", { row })}: ${errorText(error)}`);
     }
@@ -295,6 +297,9 @@ export default function CasPanel() {
                               <ResultLines lines={saved().result} />
                             </output>
                           </Clip>
+                        </Show>
+                        <Show when={saved().fromFigure}>
+                          {(figure) => <Note class="hint cas-figure" note={figure()} />}
                         </Show>
                         <Show when={saved().note}>
                           {(note) => <Note class="hint" note={note()} />}

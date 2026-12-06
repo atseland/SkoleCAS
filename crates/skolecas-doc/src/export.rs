@@ -26,8 +26,13 @@ fn markdown_cell(text: &str) -> String {
 }
 
 /// CAS-radene som en Markdown-tabell på språket `language`. Radnumrene svarer til
-/// `$n`-referansene.
-pub fn export_cas_rows_markdown(rows: &[CasRow], language: Language) -> String {
+/// `$n`-referansene. `from_figure` er merket til hver rad («Fra figuren: a = 1»); det står under
+/// svaret, så svaret ikke står uten det det bygger på.
+pub fn export_cas_rows_markdown(
+    rows: &[CasRow],
+    from_figure: &[Option<Message>],
+    language: Language,
+) -> String {
     let text = |message: Message| markdown_cell(&message.in_language(language.code()));
     let headings = [
         msg!("export.cas.row"),
@@ -49,13 +54,17 @@ pub fn export_cas_rows_markdown(rows: &[CasRow], language: Language) -> String {
             CasMode::Keep => msg!("export.cas.keep"),
         });
         let result = row.output.as_ref().map_or("", |o| o.text.as_str());
+        let mut result = markdown_cell(result);
+        if let Some(Some(mark)) = from_figure.get(index) {
+            result.push_str("<br>");
+            result.push_str(&text(mark.clone()));
+        }
         // Skriving til en `String` kan ikke feile.
         let _ = writeln!(
             out,
-            "| {} | {} | {mode} | {} |",
+            "| {} | {} | {mode} | {result} |",
             index + 1,
             markdown_cell(&row.input),
-            markdown_cell(result)
         );
     }
     out

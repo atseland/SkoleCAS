@@ -487,6 +487,7 @@
   "error.geo.nameCaptured": "The name “{name}” would clash with a function variable.",
   "error.geo.wrongType": "“{name}” is {found}, which cannot be used here.",
   "error.geo.cycle": "The definition would make the object depend on itself.",
+  "error.cas.fromFigure": "From the figure: {names}",
   "error.geo.undefinedName": "{names} is not defined.",
   "error.geo.undefinedNames": "{names} are not defined.",
   "error.geo.toolInput": "The point “{name}” is neither among the inputs nor dependent on them.",
