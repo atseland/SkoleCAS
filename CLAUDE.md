@@ -9,10 +9,12 @@ Endres grensesnittet eller det motoren svarer: kjør e2e-filene som dekker det d
 
 ## Tester: hva kjøres når
 Full e2e tar ca. 15 min og ble kjørt 130–160 ganger på to døgn, ofte to til fire ganger på samme kode. Det er for mye.
+Fra 2026-12-06 er **CI den fulle kontrollen** (Rust på macOS og Linux, hele e2e i Chromium på Linux og WebKit på macOS). Lokalt kjøres bare de berørte testene; samme tester kjøres ikke to ganger.
 - **Agenten i worktreen:** `cargo test` for det berørte cratet, `cargo test --workspace` før den melder ferdig, og de berørte e2e-filene: `pnpm -C ui build && (cd ui && node --test e2e/<område>.test.mjs)`. Velg filene etter område (`cas`, `numbers`, `geometry-dynamics`, `sheet`, `probability`, `settings` osv. i `ui/e2e/`). Endringer bare i CSS, tekst eller dokumentasjon trenger ingen e2e.
 - **Etter å ha flettet inn `main` uten konflikter:** kjør de berørte e2e-filene igjen, ikke hele suiten.
-- **Orkestratoren:** full `pnpm -C ui e2e` én gang på `main` etter hver merge. Kommer flere merger tett, holder én kjøring etter den siste, før neste bølge starter.
-- **WebKit (`e2e:webkit`):** bare før en utgivelse, ved slutten av en bølge, og når endringen gjelder layout, pekerinndata eller noe WebKit-spesifikt.
+- **Orkestratoren:** kjører ikke full e2e lokalt. Etter siste merge i en bølge pushes `main`, og orkestratoren følger CI-kjøringen til den er ferdig.
+- **WebKit lokalt (`e2e:webkit` eller `E2E_BROWSER=webkit node --test e2e/<fil>`):** bare for å gjenskape en feil CI har funnet.
+- **Rød CI på `main`** stopper nye merger og push til den er rettet. Å kjøre den på nytt er ikke en retting.
 - **Maskinen** (Mac mini M5 Pro, 15 kjerner, 24 GB RAM) tåler maks to e2e-kjøringer samtidig i tillegg til tre byggende agenter. Vent heller enn å starte en tredje.
 
 ## Pekere
@@ -31,8 +33,8 @@ Fra review av agentenes arbeid 2026-12-04. `.claude/hooks/agent-guard.sh` håndh
 - **Flettekø.** Agenten fletter inn `main` før den melder ferdig. Ikke start agenter som endrer de samme filene samtidig. Hvilke tester som kjøres når, står under «Tester».
 - **Maks to rettingsrunder per gren.** Finner review nye blokkere etter runde to: stopp, gjør en rotårsaksanalyse uten kodeendring, og legg valget fram for brukeren (redesign, smalere omfang eller flett inn med kjente begrensninger). Et funn blokkerer bare hvis det er verre enn `main` eller noe en bruker treffer i vanlig bruk. Merk hvert funn «regresjon fra grenen» eller «fantes på main»; resten går i `docs/review/` som backlog.
 - **Status uten å bli spurt.** Orkestratoren melder ved hver merge og minst hver halvtime: aktive agenter, hva som blokkerer, ledig disk. Start alt som ikke avhenger av et svar fra brukeren, og si tydelig hva som faktisk venter.
-- **Sluttrapport per runde:** gjort / bevisst utelatt / ikke verifisert / hva som bør sjekkes i appen.
+- **Sluttrapport per runde:** gjort / bevisst utelatt / ikke verifisert / hva som bør sjekkes i appen. En runde er ikke verifisert før CI er grønn; til da står den under «ikke verifisert».
 - **Commit før lange ventinger** (e2e o.l.), så ingenting står ucommittet hvis økten stopper.
 - **Prosesser drepes på PID** eller med full sti til worktreen, aldri `pkill`/`killall` på navn.
 - **Kontekst:** les med `Read` og offset/limit, rediger med `Edit`, og send testutdata gjennom `tail`/`grep`. Ikke `cat` hele store filer eller rediger med Python-skript. La `reader` kartlegge først.
-- **Remote:** `origin` er det offentlige repoet github.com/atseland/SkoleCAS. CI kjører ved push til `main` (se `.github/workflows/ci.yml`).
+- **Remote:** `origin` er det offentlige repoet github.com/atseland/SkoleCAS. CI kjører ved push til `main`, men ikke når bare `docs/` og `*.md` er endret (se `.github/workflows/ci.yml`).
