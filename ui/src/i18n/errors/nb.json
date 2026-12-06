@@ -66,6 +66,7 @@
   "error.cas.logic": "Logiske uttrykk kan ikke regnes symbolsk.",
   "error.cas.notList": "Forventet et uttrykk, ikke en liste.",
   "error.cas.notPoint": "Forventet et uttrykk, ikke et punkt.",
+  "error.cas.vectorDimension": "Vektorene har ulik lengde.",
   "error.cas.notRelation": "Forventet et uttrykk, ikke en likning eller ulikhet.",
   "error.cas.ifUndecided": "«Hvis» regnes bare ut når vilkåret kan avgjøres. Gi de ukjente en verdi, eller skriv funksjonen i Utforsk for å tegne den.",
   "error.cas.noMatrices": "Matriser støttes ikke ennå.",

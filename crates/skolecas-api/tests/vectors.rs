@@ -1,0 +1,124 @@
+//! Vektorer som tupler i CAS-radene: 2D og 3D, eksakt og symbolsk.
+
+use serde_json::to_value;
+use skolecas_api::{CasMode, CasResult, Session};
+
+/// Radene kjørt i rekkefølge i én økt; svaret på den siste som tekst, eller feilkoden.
+fn run_in(mode: CasMode, rows: &[&str]) -> String {
+    let mut session = Session::new();
+    let mut last = String::new();
+    for (i, text) in rows.iter().enumerate() {
+        let CasResult::Ok { row } = session.cas_eval(i + 1, text, mode) else {
+            panic!("{text}: kunne ikke leses")
+        };
+        let row = to_value(row).unwrap();
+        last = match row["error"]["code"].as_str() {
+            Some(code) => format!("ERR {code}"),
+            None => row["output"]["text"].as_str().unwrap_or("").to_owned(),
+        };
+    }
+    last
+}
+
+fn run(rows: &[&str]) -> String {
+    run_in(CasMode::Exact, rows)
+}
+
+#[test]
+fn arithmetic_on_vectors_in_the_plane_and_in_space() {
+    for (rows, expected) in [
+        (&["(1, 2, 3) + 2 (0, 1, 1)"][..], "(1, 4, 5)"),
+        (&["2 (1, 2, 3) - (1, 1, 1)"], "(1, 3, 5)"),
+        (&["(2, 4, 6) / 2"], "(1, 2, 3)"),
+        (&["-(1, 2, 3)"], "(-1, -2, -3)"),
+        (&["(1, 2, 3) + (1, 2)"], "ERR cas.vectorDimension"),
+        (&["abs((3, 4) - (1, 1))"], "sqrt(13)"),
+        (&["abs((2a, 1 - a))"], "sqrt(4*a^2 + (-a + 1)^2)"),
+        // Et punkt eller en liste av punkter er ikke regning.
+        (&["{(1, 2), (3, 4)}"], "{(1, 2), (3, 4)}"),
+        (&["(1, 2, 3)"], "(1, 2, 3)"),
+    ] {
+        assert_eq!(run(rows), expected, "{rows:?}");
+    }
+}
+
+#[test]
+fn lengths_and_products() {
+    for (rows, expected) in [
+        // Lengden er 7, ikke antall komponenter (3).
+        (&["abs((2, 3, 6))"][..], "7"),
+        (&["u := (2, 3, 6)", "Lengde(u)"], "7"),
+        (&["Skalarprodukt((1, 2, 3), (2, -1, 1))"], "3"),
+        (&["u := (1, 2, 3)", "v := (4, 5, 6)", "u · v"], "32"),
+        (&["(1, 2, 3) × (4, 0, -1)"], "(-2, 13, -8)"),
+        (&["u := (2, 3, 6)", "v := (1, 0, 0)", "u × v"], "(0, 6, -3)"),
+        // I planet er × determinanten og · skalarproduktet.
+        (&["(1, 2) × (3, 4)"], "-2"),
+        (&["(1, 2) · (3, 4)"], "11"),
+        // Mellom tall og bokstaver er × vanlig gange.
+        (&["2 × 3 + 2 × x"], "2*x + 6"),
+        (&["a × b"], "a*b"),
+        (&["(1, 2, 3) × (1, 2)"], "ERR cas.vectorDimension"),
+        (&["Avstand((1, 2, 3), (4, 6, 3))"], "5"),
+        (&["Avstand((1, 1), (4, t))"], "sqrt((-t + 1)^2 + 9)"),
+        (&["Enhetsvektor((2, 3, 6))"], "(2/7, 3/7, 6/7)"),
+        (&["Projeksjon((1, 2, 3), (1, 0, 0))"], "(1, 0, 0)"),
+        (&["Vektor((1, 2, 3), (4, 6, 8))"], "(3, 4, 5)"),
+        (&["Vinkel((1, 0, 0), (0, 1, 0))"], "π/2"),
+        (&["Vinkel((1, 1, 0), (1, 0, 0))"], "π/4"),
+    ] {
+        assert_eq!(run(rows), expected, "{rows:?}");
+    }
+}
+
+#[test]
+fn points_and_polygons_defined_in_rows() {
+    let points = ["A := (0, 0, 0)", "B := (2, 3, 0)", "C := (1, 4, 1)"];
+    let with = |last: &str| run(&[points[0], points[1], points[2], last]);
+    assert_eq!(with("Skalarprodukt(Vektor(B, A), Vektor(B, C))"), "-1");
+    assert_eq!(with("Areal(Mangekant(A, B, C))"), "sqrt(38)/2");
+    assert_eq!(run(&["Areal(Mangekant((0, 0), (4, 0), (4, 3)))"]), "6");
+    assert_eq!(run(&["Areal(Mangekant((0, 0, 0), (2, 0, 0), (2, 3, 0), (0, 3, 0)))"]), "6");
+}
+
+#[test]
+fn calculus_on_vector_valued_functions() {
+    for (rows, expected) in [
+        (&["Deriver((t^2, sin(t), 3t), t)"][..], "(2*t, cos(t), 3)"),
+        (&["Integral((t, t^2, 3), t, 0, 1)"], "(1/2, 1/3, 3)"),
+        (&["Integral((t, t^2, 3), t)"], "(t^2/2, t^3/3, 3*t)"),
+        (&["Grense((t, sin(t)/t), t, 0)"], "(0, 1)"),
+        (&["r(t) := (t, t^2, 3t)", "r'(2)"], "(1, 4, 3)"),
+        (&["r(t) := (t, t^2, 3t)", "Lengde(r'(t))"], "sqrt(4*t^2 + 10)"),
+        // Fartsvektoren og farten til en parameterkurve.
+        (&["r(t) := (6t, 7t, 0.1t^2)", "v(t) := Deriver(r(t), t)", "Lengde(v(2))"], "sqrt(2129)/5"),
+        (&["f(t) := abs((t, 2t, 2))", "f(1)"], "3"),
+    ] {
+        assert_eq!(run(rows), expected, "{rows:?}");
+    }
+}
+
+#[test]
+fn solving_with_vectors() {
+    for (rows, expected) in [
+        (&["Løs(Avstand((1, 1), (4, t)) = 5, t)"][..], "{t = -3, t = 5}"),
+        (&["Løs(a (1, 2) + b (3, 1) = (5, 5), {a, b})"], "{{a = 2, b = 1}}"),
+        (&["Løs((a, 2b) = (3, 8), {a, b})"], "{{a = 3, b = 4}}"),
+        (&["Løs(Skalarprodukt((5, 3 + t, -7), (2t, -3, 5)) = 0, t)"], "{t = 44/7}"),
+        (&["Løs(abs((1, t, 2)) = 3, t)"], "{t = -2, t = 2}"),
+        (&["Ekstremalpunkt(abs((2a, 3 - a) - (2 - a, a)))"], "{(12/13, 5*sqrt(13)/13)}"),
+    ] {
+        assert_eq!(run(rows), expected, "{rows:?}");
+    }
+    // |(t, 2t - 1)| = 5 gir 5t² - 4t - 24 = 0; begge røttene stemmer når de settes inn.
+    assert_eq!(
+        run(&["Løs(abs((t, 2t - 1)) = 5, t)"]),
+        "{t = 2/5 - 2*sqrt(31)/5, t = 2/5 + 2*sqrt(31)/5}"
+    );
+    assert_eq!(run(&["Simplify(5 ((2 + 2 sqrt(31))/5)^2 - 4 (2 + 2 sqrt(31))/5 - 24)"]), "0");
+}
+
+#[test]
+fn a_vector_answer_has_decimals_in_numeric_mode() {
+    assert_eq!(run_in(CasMode::Numeric, &["(1, 2, 3) / 3"]), "(0.3333333333, 0.6666666667, 1)");
+}
