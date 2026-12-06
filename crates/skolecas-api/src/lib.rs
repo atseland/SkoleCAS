@@ -11,6 +11,7 @@ mod flow;
 pub use flow::DeleteReport;
 pub use skolecas_doc::Language;
 pub use skolecas_expr::{Message, Param, msg};
+pub use skolecas_geo::Sliders;
 mod custom_tools;
 pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolShelves};
 mod animate;

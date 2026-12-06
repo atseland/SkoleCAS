@@ -327,12 +327,15 @@ fn run_event(app: &AppHandle, event: RunEvent) {
     }
 }
 
-/// Fyll dokumentet fra `SKOLECAS_SEED` (inntastinger skilt med `;`), til utprøving.
+/// Fyll dokumentet fra `SKOLECAS_SEED` (inntastinger skilt med `;`), til utprøving. Navn som ikke
+/// er definert, blir glidere, som når «Lag glidere» trykkes.
 #[cfg(debug_assertions)]
 fn seed(host: &mut Host) {
     if let Ok(inputs) = std::env::var("SKOLECAS_SEED") {
         for input in inputs.split(';').filter(|i| !i.trim().is_empty()) {
-            if let skolecas_api::InputResult::Error { error, .. } = host.session.eval_input(input) {
+            if let skolecas_api::InputResult::Error { error, .. } =
+                host.session.eval_input_with(input, skolecas_api::Sliders::Create)
+            {
                 eprintln!("SKOLECAS_SEED «{input}»: {error}");
             }
         }

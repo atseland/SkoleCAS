@@ -24,7 +24,7 @@ I utviklingsbygg kan dokumentet fylles ved oppstart, med inntastinger skilt med 
 SKOLECAS_SEED='f(x)=a x^2+b;A=(2,0)' cargo tauri dev
 ```
 
-![SkoleCAS med algebrapanel og grafikkfelt](docs/screenshots/app-final.png)
+![SkoleCAS med Utforsk og grafikkfelt](docs/screenshots/app-final.png)
 
 `pnpm -C ui dev` viser grensesnittet i en vanlig nettleser, men uten motoren (alle kommandoer
 feiler, siden de går gjennom Tauri).
