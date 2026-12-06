@@ -12,7 +12,7 @@ Full e2e tar ca. 15 min og ble kjørt 130–160 ganger på to døgn, ofte to til
 Fra 2026-12-06 er **CI den fulle kontrollen** (Rust på macOS og Linux, hele e2e i Chromium på Linux og WebKit på macOS). Lokalt kjøres bare de berørte testene; samme tester kjøres ikke to ganger.
 - **Agenten i worktreen:** `cargo test` for det berørte cratet, `cargo test --workspace` før den melder ferdig, og de berørte e2e-filene: `pnpm -C ui build && (cd ui && node --test e2e/<område>.test.mjs)`. Velg filene etter område (`cas`, `numbers`, `geometry-dynamics`, `sheet`, `probability`, `settings` osv. i `ui/e2e/`). Endringer bare i CSS, tekst eller dokumentasjon trenger ingen e2e.
 - **Etter å ha flettet inn `main` uten konflikter:** kjør de berørte e2e-filene igjen, ikke hele suiten.
-- **Orkestratoren:** kjører ikke full e2e lokalt. Etter siste merge i en bølge pushes `main`, og orkestratoren følger CI-kjøringen til den er ferdig.
+- **Orkestratoren:** kjører ikke full e2e lokalt. Etter siste merge i en bølge pushes `main`, og neste bølge startes med en gang; CI følges i bakgrunnen, ikke ventes på. Resultatet sjekkes senest før neste merge.
 - **WebKit lokalt (`e2e:webkit` eller `E2E_BROWSER=webkit node --test e2e/<fil>`):** bare for å gjenskape en feil CI har funnet.
 - **Rød CI på `main`** stopper nye merger og push til den er rettet. Å kjøre den på nytt er ikke en retting.
 - **Maskinen** (Mac mini M5 Pro, 15 kjerner, 24 GB RAM) tåler maks to e2e-kjøringer samtidig i tillegg til tre byggende agenter. Vent heller enn å starte en tredje.

@@ -104,7 +104,8 @@ jobs:
 
       - name: Install ${{ matrix.target.browser }}
         run: pnpm -C ui exec playwright-core install --with-deps ${{ matrix.target.browser }}
-      # Filene fordeles på bitene etter navn; hver fil starter sin egen server på en ledig port.
+      # Filene fordeles etter omtrentlig kjøretid (e2e/shard.mjs); hver fil starter sin egen server
+      # på en ledig port.
       - name: E2e, part ${{ matrix.shard }} of 3
         working-directory: ui
-        run: node --test --test-concurrency=1 --test-shard=${{ matrix.shard }}/3 e2e/*.test.mjs
+        run: node e2e/shard.mjs ${{ matrix.shard }} 3
