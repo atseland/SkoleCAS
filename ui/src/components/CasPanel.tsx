@@ -17,6 +17,7 @@ import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines from "./ResultLines";
 import SubstituteDialog from "./CasSubstituteDialog";
 import { serial } from "../queue";
+import { createSlidersKey } from "../sliders";
 import Note from "./Note";
 
 const MODES: CasMode[] = [
@@ -123,6 +124,9 @@ export default function CasPanel() {
 
   function keys(event: KeyboardEvent, row: number) {
     if (event.isComposing) return;
+    if (createSlidersKey(event, error()?.row === row ? error() : undefined, () => void show(row, true, true))) {
+      return;
+    }
     if (event.key === "Enter") {
       const mode = event.ctrlKey || event.metaKey ? "numeric" : event.altKey ? "keep" : undefined;
       run(row, mode ?? enterMode(row), true);
@@ -322,6 +326,9 @@ export default function CasPanel() {
                               <input
                                 type="checkbox"
                                 checked={saved().shown}
+                                onKeyDown={(event) =>
+                                  createSlidersKey(event, failure(), () => void show(row, true, true))
+                                }
                                 onChange={(e) => {
                                   const box = e.currentTarget;
                                   const wanted = box.checked;

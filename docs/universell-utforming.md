@@ -64,6 +64,7 @@ en glider eller rotasjon i 3D, går den i hopp, ett i sekundet. Zoom skjer allti
 | Panelskille | Piltast venstre/høyre | Endre bredden |
 | Algebrafeltet | Pil opp/ned, Home, End | Mellom radene |
 | Algebrarad | Enter / F2 | Rediger |
+| Algebrafeltet, algebrarad under redigering, Geometri, CAS-rad og «Vis i grafikk» | Skift+Enter, bare når feilen «… er ikke definert» med knappen «Lag glidere» vises | Lag glidere (det samme som knappen); ellers vanlig Enter |
 | Algebrarad | Mellomrom | Vis eller skjul |
 | Algebrarad | ⌘/Ctrl + Mellomrom | Merk flere |
 | Algebrarad | Delete | Slett |

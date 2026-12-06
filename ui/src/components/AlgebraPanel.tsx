@@ -7,7 +7,7 @@ import { casRows, change, objects } from "../state";
 import { inform } from "../toast";
 import { announceObjects } from "../a11y";
 import AlgebraRow from "./AlgebraRow";
-import { makeSlidersLabel, undefinedNames } from "../sliders";
+import { createSlidersKey, makeSlidersLabel, undefinedNames } from "../sliders";
 import InputError, { type SourcedFailure } from "./InputError";
 
 export default function AlgebraPanel() {
@@ -180,6 +180,7 @@ export default function AlgebraPanel() {
             setError(undefined);
           }}
           onKeyDown={(event) => {
+            if (createSlidersKey(event, error(), () => void send(input(), true))) return;
             if (event.key === "ArrowUp") {
               event.preventDefault();
               rows().at(-1)?.focus();

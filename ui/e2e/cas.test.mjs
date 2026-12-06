@@ -109,6 +109,40 @@ describe("CAS og kalkulator i nettleseren", () => {
     );
   });
 
+  it("lager glidere av en CAS-rad med Skift+Enter, fra avkrysningsboksen og fra feltet", async () => {
+    await t.app("CAS");
+    await enter(1, "q(x) := a x^2 + b");
+    await expect(["q(x) = a*x^2 + b"], "definisjonen");
+    // Uten feil gjør Skift+Enter det Enter gjør: raden regnes ut på nytt, ingenting lages.
+    await field(1).press("Shift+Enter");
+    assert.equal((await t.objects()).length, 0);
+    const box = line(1).getByRole("checkbox", { name: /Vis i grafikk/ });
+    await box.click();
+    const alert = t.page.locator("#cas-error-1");
+    await alert.getByText("eller trykk Skift+Enter i feltet").waitFor();
+    assert.equal((await t.objects()).length, 0);
+    // Fra feltet: raden vises, og gliderne lages.
+    await field(1).focus();
+    await field(1).press("Shift+Enter");
+    await t.until(
+      async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
+      "funksjonen og gliderne",
+    );
+    // Én angring tar bort funksjonen og gliderne; boksen følger.
+    await t.page.getByRole("button", { name: "Angre" }).click();
+    await t.until(async () => (await t.objects()).length === 0, "angringen");
+    await t.until(async () => !(await box.isChecked()), "boksen følger angringen");
+    // Fra avkrysningsboksen.
+    await box.click();
+    await alert.waitFor();
+    await box.focus();
+    await box.press("Shift+Enter");
+    await t.until(
+      async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
+      "funksjonen og gliderne fra boksen",
+    );
+  });
+
   it("merker CAS-svar som bruker navn fra figuren, også når glideren endres", async () => {
     await t.app("CAS");
     await enter(1, "Expand((a+b)^2)");

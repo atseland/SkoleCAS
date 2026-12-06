@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 import type { Failure } from "../api";
-import { errorText } from "../i18n";
-import { makeSlidersLabel, undefinedNames } from "../sliders";
+import { errorText, t } from "../i18n";
+import { makeSlidersLabel, SLIDERS_SHORTCUT, undefinedNames } from "../sliders";
 
 export type SourcedFailure = Failure & { source: string };
 
@@ -25,9 +25,16 @@ export default function InputError(props: {
       </code>
       <Show when={names().length > 0}>
         <p>
-          <button type="button" class="chip" onClick={() => props.onCreateSliders?.()}>
+          <button
+            type="button"
+            class="chip"
+            title={t("algebra.makeSlidersKey")}
+            aria-keyshortcuts={SLIDERS_SHORTCUT}
+            onClick={() => props.onCreateSliders?.()}
+          >
             {makeSlidersLabel(names())}
-          </button>
+          </button>{" "}
+          <span class="hint">{t("algebra.makeSlidersKey")}</span>
         </p>
       </Show>
     </div>

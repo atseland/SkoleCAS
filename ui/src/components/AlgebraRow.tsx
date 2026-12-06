@@ -17,6 +17,7 @@ import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines from "./ResultLines";
 import SliderControl from "./SliderControl";
+import { createSlidersKey } from "../sliders";
 import SuggestionChips from "./SuggestionChips";
 import Note from "./Note";
 
@@ -222,6 +223,7 @@ export default function AlgebraRow(props: {
                 setError(undefined);
               }}
               onKeyDown={(event) => {
+                if (createSlidersKey(event, error(), () => void commit(true, true))) return;
                 if (event.key !== "Escape") return;
                 event.preventDefault();
                 leave();
