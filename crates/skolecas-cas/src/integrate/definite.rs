@@ -70,6 +70,42 @@ fn logarithmic_endpoint(primitive: &Node, x: &str, end: &Node) -> Option<Node> {
     Some(node::add(values))
 }
 
+/// `√a·√b` som `√(a·b)` når begge rotuttrykkene er ikke-negative i hele intervallet (målt i
+/// prøvepunkter). `None` når ingenting kan slås sammen.
+fn merged_roots(f: &Node, x: &str, low: f64, high: f64) -> Option<Node> {
+    fn radicand(g: &Node) -> Option<&Node> {
+        match g {
+            Node::Pow(b, e) if **e == node::ratio(1, 2) => Some(&**b),
+            _ => None,
+        }
+    }
+    let mut changed = false;
+    let merged = f.map(&mut |c| merged_roots(c, x, low, high).unwrap_or_else(|| c.clone()));
+    let out = match &merged {
+        Node::Mul(factors) => {
+            let (roots, rest): (Vec<Node>, Vec<Node>) =
+                factors.iter().cloned().partition(|g| radicand(g).is_some());
+            let sampled = |b: &Node| {
+                Fun::new(b, x).is_ok_and(|fun| {
+                    (0..=8).all(|i| fun.at(low + (high - low) * f64::from(i) / 8.0) >= -1e-12)
+                })
+            };
+            let bases: Vec<Node> = roots.iter().filter_map(|g| radicand(g).cloned()).collect();
+            if bases.len() >= 2 && bases.iter().all(sampled) {
+                let product = simplify::expand(&node::mul(bases)).ok()?;
+                changed = true;
+                let mut parts = rest;
+                parts.push(node::sqrt(product));
+                node::mul(parts)
+            } else {
+                merged.clone()
+            }
+        }
+        _ => merged.clone(),
+    };
+    (changed || out != *f).then(|| simplify(&out).unwrap_or(out))
+}
+
 /// Bestemt integral. Det andre resultatet er usant når svaret er numerisk.
 pub(crate) fn definite(
     f: &Node,
@@ -102,6 +138,9 @@ pub(crate) fn definite(
         // en antiderivert kan regnes ut i endepunktene.
         return Err(CasError::Undefined);
     }
+    if let Some(value) = abs::split(&f, conditions, x, a, b) {
+        return Ok((value, true));
+    }
     let found = OnceCell::new();
     let hinted = OnceCell::new();
     let numeric_value = |low: f64, high: f64| -> Result<f64> {
@@ -124,39 +163,45 @@ pub(crate) fn definite(
     };
     // En antiderivert uten endelig grense viser at integralet divergerer.
     let diverges = Cell::new(false);
-    let exact = antiderivative(&f, x).ok().and_then(|primitive| {
-        let at = |end: &Node| -> Option<Node> {
-            if infinite(end) {
-                let (v, exact) = calculus::limit(&primitive, x, end).ok()?;
-                if exact && infinite(&v) {
-                    diverges.set(true);
+    let exact = antiderivative(&f, x)
+        .ok()
+        .or_else(|| {
+            let merged = merged_roots(&f, x, low?, high?)?;
+            antiderivative(&merged, x).ok()
+        })
+        .and_then(|primitive| {
+            let at = |end: &Node| -> Option<Node> {
+                if infinite(end) {
+                    let (v, exact) = calculus::limit(&primitive, x, end).ok()?;
+                    if exact && infinite(&v) {
+                        diverges.set(true);
+                    }
+                    return (exact && !infinite(&v)).then_some(v);
                 }
-                return (exact && !infinite(&v)).then_some(v);
+                let direct = primitive.subs(x, end);
+                if direct != Node::Undefined {
+                    return Some(direct);
+                }
+                logarithmic_endpoint(&primitive, x, end).or_else(|| {
+                    calculus::limit(&primitive, x, end).ok().filter(|(_, e)| *e).map(|(v, _)| v)
+                })
+            };
+            let value = simplify(&node::sub(at(b)?, at(a)?)).ok()?;
+            // En konstant integrand har en antiderivert uten sprang, så det eksakte svaret står seg
+            // selv om det ikke kan etterprøves i flyttall.
+            if value.has_symbols() || (!f.depends_on(x) && numeric::lost_period(&value)) {
+                return Some(value);
             }
-            let direct = primitive.subs(x, end);
-            if direct != Node::Undefined {
-                return Some(direct);
+            let v = numeric::value(&value)?;
+            // Kontroller mot numerisk integrasjon: antideriverte kan ha sprang.
+            if let (Some(low), Some(high)) = (low, high)
+                && let Ok(check) = numeric_value(low, high)
+                && (check - v).abs() > 1e-4 * v.abs().max(1.0)
+            {
+                return None;
             }
-            logarithmic_endpoint(&primitive, x, end).or_else(|| {
-                calculus::limit(&primitive, x, end).ok().filter(|(_, e)| *e).map(|(v, _)| v)
-            })
-        };
-        let value = simplify(&node::sub(at(b)?, at(a)?)).ok()?;
-        // En konstant integrand har en antiderivert uten sprang, så det eksakte svaret står seg
-        // selv om det ikke kan etterprøves i flyttall.
-        if value.has_symbols() || (!f.depends_on(x) && numeric::lost_period(&value)) {
-            return Some(value);
-        }
-        let v = numeric::value(&value)?;
-        // Kontroller mot numerisk integrasjon: antideriverte kan ha sprang.
-        if let (Some(low), Some(high)) = (low, high)
-            && let Ok(check) = numeric_value(low, high)
-            && (check - v).abs() > 1e-4 * v.abs().max(1.0)
-        {
-            return None;
-        }
-        Some(value)
-    });
+            Some(value)
+        });
     if let Some(v) = exact {
         return Ok((v, true));
     }

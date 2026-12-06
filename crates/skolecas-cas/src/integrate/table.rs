@@ -99,8 +99,42 @@ pub(super) fn table(f: &Node, x: &str) -> Option<Node> {
     }
 }
 
+/// `√(k·u² + d)` med `u = x − s`: kvadratet fullføres, så også `√(2x − x²)` får svar.
+fn root_of_quadratic(b: &Node, x: &str) -> Option<Node> {
+    let p = UPoly::of(b, &node::sym(x))?;
+    if p.degree() != 2 {
+        return None;
+    }
+    let (c, l, k) = (p.coeff(0), p.coeff(1), p.coeff(2));
+    let four = BigRational::from_integer(4.into());
+    let shift = -&l / (&k + &k);
+    let d = &c - &l * &l / (&four * &k);
+    let u = node::sub(node::sym(x), node::num(shift));
+    let half_u_root = node::mul(vec![node::ratio(1, 2), u.clone(), node::sqrt(b.clone())]);
+    if k.is_negative() && d.is_positive() {
+        let m = -&k;
+        let ratio = node::sqrt(node::num(&m / &d));
+        let arc = func1("asin", node::mul(vec![ratio, u]));
+        let factor = node::div(node::num(d), node::mul(vec![node::n(2), node::sqrt(node::num(m))]));
+        return Some(node::add(vec![half_u_root, node::mul(vec![factor, arc])]));
+    }
+    if k.is_positive() && !d.is_zero() {
+        let root = node::sqrt(node::num(k));
+        let inside = node::add(vec![node::mul(vec![root.clone(), u]), node::sqrt(b.clone())]);
+        let factor = node::div(node::num(d), node::mul(vec![node::n(2), root]));
+        return Some(node::add(vec![
+            half_u_root,
+            node::mul(vec![factor, node::ln(func1("abs", inside))]),
+        ]));
+    }
+    None
+}
+
 /// `1/√(c − k·x²)` og `1/√(x² + c)`.
 fn inverse_roots(b: &Node, e: &Node, x: &str) -> Option<Node> {
+    if *e == node::ratio(1, 2) {
+        return root_of_quadratic(b, x);
+    }
     if *e != node::ratio(-1, 2) {
         return None;
     }
