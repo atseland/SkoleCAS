@@ -130,8 +130,9 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
 
 ## CI
 
-`.github/workflows/ci.yml` kjører sjekkene i CLAUDE.md og `pnpm -C ui e2e` (Chromium) på macOS og
-Linux. `slow-tests.yml` kjører de ignorerte og tidsfølsomme testene i release hver mandag og på
+`.github/workflows/ci.yml` kjører Rust-sjekkene i CLAUDE.md på macOS og Linux, og e2e delt i tre
+samtidige biter per nettleser: Chromium på Linux og WebKit på macOS. Endringer bare i `docs/` og
+`*.md` kjører ikke CI. `slow-tests.yml` kjører de ignorerte og tidsfølsomme testene i release hver mandag og på
 bestilling.
 
 ## Kvalitetskrav

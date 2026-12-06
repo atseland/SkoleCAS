@@ -35,4 +35,4 @@ Fra review av agentenes arbeid 2026-12-04. `.claude/hooks/agent-guard.sh` håndh
 - **Commit før lange ventinger** (e2e o.l.), så ingenting står ucommittet hvis økten stopper.
 - **Prosesser drepes på PID** eller med full sti til worktreen, aldri `pkill`/`killall` på navn.
 - **Kontekst:** les med `Read` og offset/limit, rediger med `Edit`, og send testutdata gjennom `tail`/`grep`. Ikke `cat` hele store filer eller rediger med Python-skript. La `reader` kartlegge først.
-- **Repoet har ingen remote.** Alt arbeid finnes bare på denne disken; foreslå for brukeren å sette opp en privat remote.
+- **Remote:** `origin` er det offentlige repoet github.com/atseland/SkoleCAS. CI kjører ved push til `main` (se `.github/workflows/ci.yml`).
