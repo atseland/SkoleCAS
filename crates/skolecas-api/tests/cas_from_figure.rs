@@ -55,7 +55,10 @@ fn the_mark_follows_the_slider() {
     let mut s = Session::new();
     make(&mut s, "a = 1");
     let first = eval(&mut s, 1, "a + 1", CasMode::Exact);
-    assert_eq!((answer(&first).as_str(), mark(&first).as_deref()), ("2", Some("Fra figuren: a = 1")));
+    assert_eq!(
+        (answer(&first).as_str(), mark(&first).as_deref()),
+        ("2", Some("Fra figuren: a = 1"))
+    );
     let a = named(&s, "a").id;
     assert!(s.set_slider(a, 3.0, None));
     let moved = &s.cas_rows()[0];

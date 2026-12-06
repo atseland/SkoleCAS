@@ -60,12 +60,8 @@ pub fn export_cas_rows_markdown(
             result.push_str(&text(mark.clone()));
         }
         // Skriving til en `String` kan ikke feile.
-        let _ = writeln!(
-            out,
-            "| {} | {} | {mode} | {result} |",
-            index + 1,
-            markdown_cell(&row.input),
-        );
+        let _ =
+            writeln!(out, "| {} | {} | {mode} | {result} |", index + 1, markdown_cell(&row.input),);
     }
     out
 }

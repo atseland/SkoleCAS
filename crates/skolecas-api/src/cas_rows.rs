@@ -482,12 +482,15 @@ fn figure_message(
             let dto = crate::object::dto(c, object, cas);
             let (text, latex) = match object.kind {
                 // Et tall skrevet rett ut («a = 1») har definisjonen som verdi.
-                ObjectKind::Number | ObjectKind::Angle => match dto.decimal_value.or(dto.exact_value) {
-                    Some(value) => {
-                        (format!("{name} = {}", value.text), format!("{name} = {}", value.latex))
+                ObjectKind::Number | ObjectKind::Angle => {
+                    match dto.decimal_value.or(dto.exact_value) {
+                        Some(value) => (
+                            format!("{name} = {}", value.text),
+                            format!("{name} = {}", value.latex),
+                        ),
+                        None => (dto.text, dto.latex),
                     }
-                    None => (dto.text, dto.latex),
-                },
+                }
                 ObjectKind::Function => (dto.text, dto.latex),
                 _ => (name.clone(), name.clone()),
             };
@@ -715,8 +718,10 @@ pub(crate) fn set_shown(
             {
                 return Err(GeoError::NameInUse(name.clone()));
             }
-            let id: ObjectId =
-                *c.input_with(expr, sliders)?.first().ok_or_else(|| GeoError::Symbolic(msg!("row.noObject")))?;
+            let id: ObjectId = *c
+                .input_with(expr, sliders)?
+                .first()
+                .ok_or_else(|| GeoError::Symbolic(msg!("row.noObject")))?;
             rows[row - 1].graphics = c.get(id).map(|o| o.name.clone());
             Ok(())
         }

@@ -334,11 +334,7 @@ impl Construction {
     /// Å avvise er å gjøre det samme som å lage gliderne og så rulle alt tilbake: navnene i feilen
     /// er nøyaktig dem inntastingen ellers ville laget glidere av, og en feil som ellers ville
     /// kommet, kommer fortsatt først.
-    pub fn input_with(
-        &mut self,
-        expr: Expr,
-        sliders: Sliders,
-    ) -> Result<Vec<ObjectId>, GeoError> {
+    pub fn input_with(&mut self, expr: Expr, sliders: Sliders) -> Result<Vec<ObjectId>, GeoError> {
         self.transaction(|c| {
             let mut made = Vec::new();
             let created = c.input_inner(expr, sliders, &mut made)?;
