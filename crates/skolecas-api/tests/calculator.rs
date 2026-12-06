@@ -126,3 +126,75 @@ fn an_answer_that_cannot_be_read_says_so() {
     let (code, message) = refused(&s, "ans", &["(1 +".to_owned()]);
     assert_eq!(code, "calc.unreadAnswer", "{message}");
 }
+
+// Kalkulatoren er frakoblet: den ser ikke objektene i figuren.
+
+/// Et dokument med funksjonen `f(x) = a x^2 + b` og tallene `a = 1`, `b = 1`.
+fn figure() -> skolecas_api::Host {
+    let mut host = skolecas_api::Host::new(None);
+    for line in ["a = 1", "b = 1", "f(x) = a x^2 + b"] {
+        host.session.eval_input(line);
+    }
+    host
+}
+
+/// Det Kalkulatoren svarer: eksakt tekst, eller feilkoden.
+fn reply(host: &mut skolecas_api::Host, text: &str) -> String {
+    match host.calc_run(text) {
+        skolecas_api::CalcRun::Ok { answer, .. } => answer.exact.text,
+        skolecas_api::CalcRun::Error { error, .. } => format!("feil: {}", error.code),
+    }
+}
+
+#[test]
+fn the_calculator_does_not_read_names_from_the_figure() {
+    let mut with = figure();
+    let mut without = skolecas_api::Host::new(None);
+    // Navn fra figuren er navn uten verdi, som når figuren er tom. Særlig gir ikke `a + b` 2.
+    for text in ["a + b", "f(2)", "q + 1", "a x^2 + b", "If(a > 0, a, -a)"] {
+        let (found, empty) = (reply(&mut with, text), reply(&mut without, text));
+        assert_eq!(found, empty, "{text}");
+        assert!(found != "2" && found != "5", "{text}: {found}");
+    }
+    assert_eq!(reply(&mut with, "a + b"), "a + b");
+    assert_eq!(reply(&mut with, "f(2)"), "f(2)");
+    // Det gjelder uansett hvordan navnet er definert, også for en funksjon som `f(2)` står i.
+    assert_eq!(reply(&mut with, "f(2) + 1"), "1 + f(2)");
+}
+
+#[test]
+fn answers_constants_and_functions_still_work_beside_a_figure() {
+    let mut host = figure();
+    // Et objekt i figuren som heter `ans`, er ikke svaret: uten tidligere svar er det en feil.
+    host.session.eval_input("ans = 7");
+    assert_eq!(reply(&mut host, "ans + 1"), "feil: noAnswer");
+    assert_eq!(reply(&mut host, "2 + 3"), "5");
+    assert_eq!(reply(&mut host, "ans * 2"), "10");
+    assert_eq!(reply(&mut host, "ans1 + ans2"), "15");
+    assert_eq!(reply(&mut host, "π"), "π");
+    assert_eq!(reply(&mut host, "2 e"), "2*e");
+    assert_eq!(reply(&mut host, "sqrt(8) + sin(π/2)"), "1 + 2*sqrt(2)");
+    // Vinkelenheten er dokumentets.
+    let mut settings = host.session.settings();
+    settings.angle_unit = AngleUnit::Degrees;
+    host.session.set_settings(settings);
+    assert_eq!(reply(&mut host, "sin(30)"), "1/2");
+}
+
+#[test]
+fn the_history_is_not_touched_when_the_figure_changes() {
+    let mut host = figure();
+    host.session.eval_input("s = Slider(0, 10)");
+    assert_eq!(reply(&mut host, "3 + 4"), "7");
+    assert_eq!(reply(&mut host, "a + b"), "a + b");
+    let before = host.calc_history();
+    // Nye navn og endrede verdier i figuren rører ikke ved historikken.
+    host.session.eval_input("a = 5");
+    host.session.eval_input("b = 9");
+    host.session.eval_input("f(x) = 2 x");
+    assert_eq!(host.calc_history(), before);
+    // Heller ikke de neste utregningene, som bruker `ans` fra historikken.
+    assert_eq!(reply(&mut host, "ans1 + ans1"), "14");
+    assert_eq!(reply(&mut host, "a + b"), "a + b");
+    assert_eq!(host.calc_history()[..before.len()], before[..]);
+}

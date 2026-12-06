@@ -126,11 +126,11 @@ fn degree_mode_with_the_symbolic_engine() {
     assert_eq!(shown_value(&s, "b"), "1");
     assert_eq!(cas(&mut s, "sin(α)", CasMode::Exact), "1/2");
 
-    // Kalkulatoren har samme vinkelenhet som resten av dokumentet.
+    // Kalkulatoren har samme vinkelenhet som resten av dokumentet, men ser ikke objektene.
     assert_eq!(calculate(&s, "sin(30)").0, "1/2");
-    assert_eq!(calculate(&s, "sin(α)").0, "1/2");
+    assert_eq!(calculate(&s, "sin(α)").0, "sin(α)");
     assert_eq!(calculate(&s, "asin(1/2)").0, "30");
-    assert_eq!(calculate(&s, "f(30)").0, "1/2");
+    assert_eq!(calculate(&s, "f(30)").0, "f(30)");
 
     let loaded = reload(&s);
     assert_eq!(shown_value(&loaded, "b"), "1");
@@ -139,9 +139,9 @@ fn degree_mode_with_the_symbolic_engine() {
     change(&mut s, |c| c.angle_unit = AngleUnit::Standard);
     assert_eq!(shown_value(&s, "a"), radians);
     assert!(calculate(&s, "sin(30)").1.starts_with("-0.988"));
-    assert_eq!(calculate(&s, "sin(α)").0, "1/2");
+    assert_eq!(calculate(&s, "sin(α)").0, "sin(α)");
     assert_eq!(calculate(&s, "asin(1/2)").0, "π/6");
-    assert!(calculate(&s, "f(30)").1.starts_with("-0.988"));
+    assert_eq!(calculate(&s, "f(30)").0, "f(30)");
 }
 
 #[test]

@@ -1,5 +1,8 @@
 // Kalkulatoren: eksakte svar med brøker og røtter, desimaltall på ett tastetrykk, tidligere svar
 // som `ans`. Regningen og historikken ligger i Rust; ingenting lagres i dokumentet.
+// Kalkulatoren er frakoblet: den regner bare med det som står i regnestykket (tall, konstanter,
+// innebygde funksjoner og tidligere svar) og ser ikke objektene i figuren. Bare vinkelenheten
+// følger dokumentet. Historikken regnes ikke ut på nytt når figuren endres.
 import { createSignal, For, onMount, Show } from "solid-js";
 import { api, type CalcAnswer, type CalcEntry } from "../api";
 import { announce, speak } from "../a11y";
