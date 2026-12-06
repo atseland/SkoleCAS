@@ -205,7 +205,7 @@ fn missing_lists_are_named_and_never_become_sliders() {
     one(&mut c, "l = {1, 2}");
     // Nummeret i listen kan bli en glider.
     let expr = c.parse("Element(l, n)").unwrap();
-    assert_eq!(c.input(expr).unwrap().len(), 2);
+    assert_eq!(c.input_with(expr, skolecas_geo::Sliders::Create).unwrap().len(), 2);
 }
 
 #[test]

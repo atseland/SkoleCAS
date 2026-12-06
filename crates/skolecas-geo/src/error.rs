@@ -8,6 +8,9 @@ use crate::{ObjectId, ObjectKind};
 pub enum GeoError {
     UnknownObject(ObjectId),
     UnknownName(String),
+    /// Navn en inntasting bruker uten at de er definert, og som den ville laget glidere av hvis
+    /// det var bedt om.
+    UndefinedNames(Vec<String>),
     UnknownFunction(String),
     Arity(String),
     NameInUse(String),
@@ -41,6 +44,13 @@ impl GeoError {
         match self {
             GeoError::UnknownObject(_) => msg!("notFound"),
             GeoError::UnknownName(n) => msg!("unknownName", name = n),
+            GeoError::UndefinedNames(names) => {
+                let list: Vec<String> = names.clone();
+                match list.len() {
+                    1 => msg!("geo.undefinedName", names = list),
+                    _ => msg!("geo.undefinedNames", names = list),
+                }
+            }
             GeoError::UnknownFunction(n) => msg!("unknownFunction", name = n),
             GeoError::Arity(n) => msg!("arity", name = n),
             GeoError::NameInUse(n) => msg!("nameTaken", name = n),

@@ -83,7 +83,7 @@ pub use error::GeoError;
 pub use geom::Point2;
 pub(crate) use geom::Vec2;
 pub(crate) use inline::InlineDef;
-pub use input::Suggestion;
+pub use input::{Sliders, Suggestion};
 pub use inputs::SampleKey;
 pub use look::{Dash, LabelContent, Labeling, Look, PointStyle};
 pub use modes::TextPlacement;
