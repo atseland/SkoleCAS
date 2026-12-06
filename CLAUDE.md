@@ -38,5 +38,4 @@ Fra review av agentenes arbeid 2026-12-04. `.claude/hooks/agent-guard.sh` håndh
 - **Commit før lange ventinger** (e2e o.l.), så ingenting står ucommittet hvis økten stopper.
 - **Prosesser drepes på PID** eller med full sti til worktreen, aldri `pkill`/`killall` på navn.
 - **Kontekst:** les med `Read` og offset/limit, rediger med `Edit`, og send testutdata gjennom `tail`/`grep`. Ikke `cat` hele store filer eller rediger med Python-skript. La `reader` kartlegge først.
-- **Alt på `main` pushes med en gang** etter hver commit eller merge, så `main` aldri ligger foran `origin/main` (unntak: mens CI er rød, pushes bare rettingen). Agentgrener pushes ikke; de kommer til GitHub gjennom `main` når de er flettet inn.
 - **Remote:** `origin` er det offentlige repoet github.com/atseland/SkoleCAS. CI kjører ved push til `main`, men ikke når bare `docs/` og `*.md` er endret (se `.github/workflows/ci.yml`).
