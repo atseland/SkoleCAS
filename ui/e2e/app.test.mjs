@@ -65,8 +65,9 @@ describe("SkoleCAS i nettleseren", () => {
     // Teksten blir stående, og ingenting er laget.
     assert.equal(await field.inputValue(), "f(x) = a x^2 + b");
     assert.equal((await t.objects()).length, 0);
-    // Knappen nås med tastaturet: Skift+Tab fra feltet, så Enter.
-    await field.press("Shift+Tab");
+    // Knappen nås med tastaturet: Skift+Tab fra feltet, så Enter. WebKit på macOS hopper over
+    // knapper med Tab som standard (som Safari); der er det Tilvalg+Tab som når dem.
+    await field.press(BROWSER === "webkit" && process.platform === "darwin" ? "Alt+Shift+Tab" : "Shift+Tab");
     const button = alert.getByRole("button", { name: "Lag glidere a, b" });
     assert.equal(await button.evaluate((el) => el === document.activeElement), true);
     await t.page.keyboard.press("Enter");
