@@ -33,7 +33,7 @@ const CASES: &[(&str, &str, &str)] = &[
     ("a/(b*c)", "a/(b*c)", r"\frac{a}{b c}"),
     ("(a*b)/c", "a*b/c", r"\frac{a b}{c}"),
     ("1/2x", "1/2*x", r"\frac{1}{2} x"),
-    ("6÷2·3×4", "6/2*3*4", r"\frac{6}{2} \cdot 3 \cdot 4"),
+    ("6÷2·3·4", "6/2*3*4", r"\frac{6}{2} \cdot 3 \cdot 4"),
     ("5 − 3", "5 - 3", "5 - 3"),
     ("+x", "x", "x"),
     // Potenser og unær minus

@@ -41,7 +41,7 @@ const NUMBERS: KeyDef[][] = [
     { label: "√", text: "sqrt()", back: 1, name: "key.sqrt" },
     { label: "|a|", text: "||", back: 1, name: "key.abs" },
     ...plain("(", ")", "4", "5", "6"),
-    { label: "×", text: "*" },
+    { label: "·", text: "*" },
   ],
   [...plain("π", "e", "<", ">", "1", "2", "3"), { label: "−", text: "-" }],
   [...plain("=", ",", ":=", "_", "0", ".", "°"), { label: "+" }],

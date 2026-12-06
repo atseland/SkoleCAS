@@ -170,20 +170,12 @@ fn node(e: Expr) -> Result<Expr> {
 
 fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> Result<Option<Expr>> {
     Ok(match (op, tuple(lhs), tuple(rhs)) {
-        // Kryssprodukt: i rommet en vektor, i planet determinanten (z-komponenten).
-        (BinaryOp::Cross, Some(a), Some(b)) => match (a.len(), b.len()) {
-            (3, 3) => Some(Expr::Tuple(cross(a, b))),
-            (2, 2) => Some(bin(
-                BinaryOp::Sub,
-                &bin(BinaryOp::Mul, &a[0], &b[1]),
-                &bin(BinaryOp::Mul, &a[1], &b[0]),
-            )),
-            _ => return invalid(msg!("cas.vectorDimension")),
-        },
-        // `a × b` uten to vektorer er vanlig gange.
-        (BinaryOp::Cross, ..) => {
-            binary(BinaryOp::Mul, lhs, rhs)?.or_else(|| Some(bin(BinaryOp::Mul, lhs, rhs)))
+        // `×` er bare vektorproduktet av to romvektorer (brukerens valg 2026-12-07): ikke gange,
+        // ikke skalarprodukt og ikke definert i planet.
+        (BinaryOp::Cross, Some(a), Some(b)) if a.len() == 3 && b.len() == 3 => {
+            Some(Expr::Tuple(cross(a, b)))
         }
+        (BinaryOp::Cross, ..) => return invalid(msg!("cas.crossProduct")),
         (BinaryOp::Add | BinaryOp::Sub, Some(a), Some(b)) => {
             same_length(a, b)?;
             Some(Expr::Tuple(a.iter().zip(b).map(|(x, y)| bin(op, x, y)).collect()))

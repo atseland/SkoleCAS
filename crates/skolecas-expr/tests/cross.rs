@@ -1,6 +1,6 @@
-//! `×` er kryssprodukt mellom to uttrykk og vanlig gange mot et tall.
+//! `×` er alltid vektorproduktet: aldri gange, og uten tallverdi.
 
-use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, parse, to_latex, to_text};
+use skolecas_expr::{BinaryOp, EmptyEnv, EvalError, Expr, eval_f64, parse, to_latex, to_text};
 
 fn op(text: &str) -> BinaryOp {
     match parse(text).unwrap() {
@@ -10,13 +10,12 @@ fn op(text: &str) -> BinaryOp {
 }
 
 #[test]
-fn cross_is_kept_between_expressions_and_is_multiplication_next_to_a_number() {
+fn cross_is_always_the_cross_product() {
     assert_eq!(op("a × b"), BinaryOp::Cross);
     assert_eq!(op("(1, 2, 3) × (4, 0, -1)"), BinaryOp::Cross);
-    assert_eq!(op("2 × x"), BinaryOp::Mul);
-    assert_eq!(op("x × 2"), BinaryOp::Mul);
+    assert_eq!(op("2 × x"), BinaryOp::Cross);
     assert_eq!(op("a · b"), BinaryOp::Mul);
-    assert_eq!(eval_f64(&parse("2 × 3").unwrap(), &EmptyEnv), Ok(6.0));
+    assert_eq!(eval_f64(&parse("2 × 3").unwrap(), &EmptyEnv), Err(EvalError::Cross));
 }
 
 #[test]

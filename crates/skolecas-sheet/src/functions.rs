@@ -514,7 +514,9 @@ fn split_criterion(s: &str) -> (Comparison, &str) {
 pub(crate) fn eval_error(e: EvalError) -> CellError {
     match e {
         EvalError::UnknownSymbol(_) | EvalError::UnknownFunction(_) => CellError::Name(e.message()),
-        EvalError::Arity(_) | EvalError::NotNumeric => CellError::Value(e.message()),
+        EvalError::Arity(_) | EvalError::NotNumeric | EvalError::Cross => {
+            CellError::Value(e.message())
+        }
     }
 }
 

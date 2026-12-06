@@ -211,13 +211,6 @@ impl Parser {
             let next = if op == BinaryOp::Pow { BP_UNARY } else { bp + 1 };
             let rhs = self.expr(next)?;
             height = self.within_height(height.max(self.tallest) + 1)?;
-            // `3 × x` er vanlig gange; bare mellom to uttrykk kan `×` være et kryssprodukt.
-            let op = match (op, &lhs, &rhs) {
-                (BinaryOp::Cross, Expr::Number(_), _) | (BinaryOp::Cross, _, Expr::Number(_)) => {
-                    BinaryOp::Mul
-                }
-                _ => op,
-            };
             lhs = Expr::binary(op, lhs, rhs);
         }
         self.tallest = outer.max(height);

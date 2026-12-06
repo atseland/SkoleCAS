@@ -52,13 +52,13 @@ fn lengths_and_products() {
         (&["u := (1, 2, 3)", "v := (4, 5, 6)", "u · v"], "32"),
         (&["(1, 2, 3) × (4, 0, -1)"], "(-2, 13, -8)"),
         (&["u := (2, 3, 6)", "v := (1, 0, 0)", "u × v"], "(0, 6, -3)"),
-        // I planet er × determinanten og · skalarproduktet.
-        (&["(1, 2) × (3, 4)"], "-2"),
+        // × er bare vektorproduktet av to romvektorer; · er gange og skalarprodukt.
         (&["(1, 2) · (3, 4)"], "11"),
-        // Mellom tall og bokstaver er × vanlig gange.
-        (&["2 × 3 + 2 × x"], "2*x + 6"),
-        (&["a × b"], "a*b"),
-        (&["(1, 2, 3) × (1, 2)"], "ERR cas.vectorDimension"),
+        (&["(1, 2) × (3, 4)"], "ERR cas.crossProduct"),
+        (&["2 × 3"], "ERR cas.crossProduct"),
+        (&["2 × x"], "ERR cas.crossProduct"),
+        (&["a × b"], "ERR cas.crossProduct"),
+        (&["(1, 2, 3) × (1, 2)"], "ERR cas.crossProduct"),
         (&["Avstand((1, 2, 3), (4, 6, 3))"], "5"),
         (&["Avstand((1, 1), (4, t))"], "sqrt((-t + 1)^2 + 9)"),
         (&["Enhetsvektor((2, 3, 6))"], "(2/7, 3/7, 6/7)"),

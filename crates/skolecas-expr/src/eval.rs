@@ -68,6 +68,8 @@ pub enum EvalError {
     UnknownFunction(String),
     Arity(String),
     NotNumeric,
+    /// `×` er vektorproduktet og har ingen tallverdi.
+    Cross,
 }
 
 impl EvalError {
@@ -77,6 +79,7 @@ impl EvalError {
             EvalError::UnknownFunction(n) => msg!("unknownFunction", name = n),
             EvalError::Arity(n) => msg!("arity", name = n),
             EvalError::NotNumeric => msg!("notNumeric"),
+            EvalError::Cross => msg!("crossProduct"),
         }
     }
 }
@@ -126,7 +129,8 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
             match op {
                 BinaryOp::Add => a + b,
                 BinaryOp::Sub => a - b,
-                BinaryOp::Mul | BinaryOp::Cross => a * b,
+                BinaryOp::Mul => a * b,
+                BinaryOp::Cross => return Err(EvalError::Cross),
                 // Eksakte brøker med hundrevis av siffer: hver side flyter over for seg.
                 BinaryOp::Div if a.is_infinite() || b.is_infinite() => {
                     integer_quotient(lhs, rhs).unwrap_or(a / b)
