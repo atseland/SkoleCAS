@@ -105,13 +105,10 @@ impl Evaluator<'_> {
         }
         let walked =
             args.iter().map(|a| self.walk(a, bound, keep, depth)).collect::<Result<Vec<_>, _>>()?;
-        // Vektorkommandoer på tallpar.
+        // Vinkel mellom tallpar regnes i radianer, så gradmodus må kunne omregne den.
         if self.lookup.binding(name).is_none()
-            && let Some(out) = if vectors::is_literal_angle(name, args) {
-                vectors::literal_angle(&walked)
-            } else {
-                vectors::literal(name, &walked)
-            }
+            && vectors::is_literal_angle(name, args)
+            && let Some(out) = vectors::literal_angle(&walked)
         {
             return simplified(&out);
         }

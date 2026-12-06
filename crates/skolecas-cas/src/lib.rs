@@ -45,6 +45,7 @@ mod simplify;
 mod solve;
 mod taylor;
 mod upoly;
+mod vector;
 mod verify;
 
 use skolecas_expr::msg;
@@ -59,6 +60,7 @@ pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use series::{product, sum};
 pub use solve::{Domain, Solution};
+pub use vector::lower as lower_vectors;
 
 use node::Node;
 
@@ -141,6 +143,14 @@ fn function_head(expr: &Expr) -> Option<&str> {
             [Expr::Symbol(p)] => Some(p),
             _ => None,
         },
+        _ => None,
+    }
+}
+
+/// Komponentene når uttrykket (eller funksjonsdefinisjonen) er en vektor.
+fn vector_parts(expr: &Expr) -> Option<&[Expr]> {
+    match body(expr).ok()? {
+        Expr::Tuple(v) => Some(v),
         _ => None,
     }
 }
@@ -294,6 +304,9 @@ pub fn nsolve_interval(expr: &Expr, var: &str, a: f64, b: f64) -> Result<Vec<Sol
 
 /// Den deriverte av orden `order`, forenklet.
 pub fn derivative(expr: &Expr, var: &str, order: u32) -> Result<Expr> {
+    if let Some(r) = vector::componentwise(vector_parts(expr), &|c| derivative(c, var, order)) {
+        return r;
+    }
     budget::run(&[expr], || {
         convert::to_expr(&calculus::derivative(&function_node(expr)?, var, order)?)
     })
@@ -301,6 +314,9 @@ pub fn derivative(expr: &Expr, var: &str, order: u32) -> Result<Expr> {
 
 /// En antiderivert (uten integrasjonskonstant).
 pub fn integrate(expr: &Expr, var: &str) -> Result<Expr> {
+    if let Some(r) = vector::componentwise(vector_parts(expr), &|c| integrate(c, var)) {
+        return r;
+    }
     budget::run(&[expr], || {
         convert::to_expr(&integrate::antiderivative(&function_node(expr)?, var)?)
     })
@@ -308,6 +324,11 @@ pub fn integrate(expr: &Expr, var: &str) -> Result<Expr> {
 
 /// Bestemt integral. Eksakt når en antiderivert finnes, ellers et desimaltall.
 pub fn integrate_definite(expr: &Expr, var: &str, a: &Expr, b: &Expr) -> Result<Expr> {
+    if let Some(r) =
+        vector::componentwise(vector_parts(expr), &|c| integrate_definite(c, var, a, b))
+    {
+        return r;
+    }
     budget::run(&[expr, a, b], || {
         let body = body(expr)?;
         if solve::has_unreal_constant(body) {
@@ -330,6 +351,9 @@ pub fn integrate_definite(expr: &Expr, var: &str, a: &Expr, b: &Expr) -> Result<
 
 /// Grenseverdien av `expr` når `var` går mot `point` (kan være `∞`).
 pub fn limit(expr: &Expr, var: &str, point: &Expr) -> Result<Expr> {
+    if let Some(r) = vector::componentwise(vector_parts(expr), &|c| limit(c, var, point)) {
+        return r;
+    }
     budget::run(&[expr, point], || {
         if solve::has_unreal_constant(body(expr)?) {
             return Err(CasError::NoLimit);

@@ -281,6 +281,9 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
     let inputs: Vec<&Expr> = args.iter().collect();
     crate::budget::run(&inputs, || {
         let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
+        let solving =
+            matches!(command(op), Command::Solve | Command::ComplexSolve | Command::NumericSolve);
+        let args = crate::vector::prepare(solving, &args)?;
         let wrong = || CasError::Arguments {
             command: name.to_owned(),
             name: row.name(),

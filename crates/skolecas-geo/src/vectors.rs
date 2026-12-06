@@ -331,19 +331,6 @@ pub(crate) fn as_number(state: &State, expr: &Expr) -> Option<Result<Expr, GeoEr
     is_operation(state, expr).then(|| number(state, expr))
 }
 
-/// Regning med tallpar skrevet rett ut (`(1, 2) + (3, 4)`, `|(3, 4)|`), for den symbolske
-/// motoren. `None` når uttrykket ikke er slik regning.
-pub(crate) fn literal_arithmetic(expr: &Expr) -> Option<Expr> {
-    let state = State::default();
-    if !is_operation(&state, expr) {
-        return None;
-    }
-    Some(match lower(&state, expr).ok()? {
-        Low::Scalar(e) => e,
-        Low::Pair(x, y, _) => Expr::Tuple(vec![x, y]),
-    })
-}
-
 impl crate::Construction {
     /// Tallutttrykket med vektorregningen skrevet ut i komponenter, for den eksakte visningen.
     pub fn scalar_form<'a>(&self, expr: &'a Expr) -> Cow<'a, Expr> {
@@ -398,37 +385,4 @@ pub(crate) fn literal_angle(args: &[Expr]) -> Option<Expr> {
     } else {
         turn
     })
-}
-
-/// Vektorkommandoene på tallpar skrevet rett ut, for den symbolske motoren.
-pub(crate) fn literal(name: &str, args: &[Expr]) -> Option<Expr> {
-    let pair = |e: &Expr| match e {
-        Expr::Tuple(v) if v.len() == 2 => Some((v[0].clone(), v[1].clone())),
-        _ => None,
-    };
-    let dot_product = commands::named(name).any(|c| c.op == Op::Measure(MeasureOp::Dot));
-    match args {
-        [a, b] if dot_product => {
-            let ((a, b), (c, d)) = (pair(a)?, pair(b)?);
-            Some(dot(&a, &b, &c, &d))
-        }
-        _ => {
-            let (x, y) = pair(args.first()?)?;
-            Some(match function(name, args.len())? {
-                Function::Projection => {
-                    let (c, d) = pair(&args[1])?;
-                    let k = bin(BinaryOp::Div, dot(&x, &y, &c, &d), dot(&c, &d, &c, &d));
-                    Expr::Tuple(vec![bin(BinaryOp::Mul, k.clone(), c), bin(BinaryOp::Mul, k, d)])
-                }
-                Function::Unit => {
-                    let length = norm(&x, &y);
-                    Expr::Tuple(vec![
-                        bin(BinaryOp::Div, x, length.clone()),
-                        bin(BinaryOp::Div, y, length),
-                    ])
-                }
-                Function::Position => return None,
-            })
-        }
-    }
 }

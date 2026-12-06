@@ -66,6 +66,7 @@
   "error.cas.logic": "Logical expressions cannot be computed symbolically.",
   "error.cas.notList": "Expected an expression, not a list.",
   "error.cas.notPoint": "Expected an expression, not a point.",
+  "error.cas.vectorDimension": "The vectors have different lengths.",
   "error.cas.notRelation": "Expected an expression, not an equation or inequality.",
   "error.cas.ifUndecided": "“If” is only evaluated when its condition can be decided. Give the unknowns a value, or type the function in Explore to draw it.",
   "error.cas.noMatrices": "Matrices are not supported yet.",
