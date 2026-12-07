@@ -3,6 +3,7 @@
 # til alt-tekst på elevens språk.
 import io
 import json
+import math
 
 from matplotlib._pylab_helpers import Gcf
 from matplotlib.backend_bases import FigureManagerBase as FigureManager  # noqa: F401
@@ -63,6 +64,49 @@ def describe(figure):
     return json.dumps({"title": title or None, "axes": [_axes(ax) for ax in axes]})
 
 
+def _points(xs, ys):
+    """Punktene med endelige koordinater, som [x, y]-par. Uendelige og NaN hoppes over."""
+    points = []
+    for x, y in zip(xs, ys):
+        x, y = float(x), float(y)
+        if math.isfinite(x) and math.isfinite(y):
+            points.append([x, y])
+    return points
+
+
+def _series(axes):
+    """Linjene (plot) og punktsettene (scatter) i figuren, til «Send til grafikk»."""
+    found = []
+    for ax in axes:
+        items = [("line", line, line.get_xdata(), line.get_ydata()) for line in ax.get_lines()
+                 # axhline og axvline følger ikke dataene; de er ikke en serie.
+                 if line.get_transform() == ax.transData]
+        items += [("points", c, *zip(*c.get_offsets())) for c in ax.collections
+                  if isinstance(c, PathCollection) and len(c.get_offsets()) > 0]
+        for kind, artist, xs, ys in items:
+            try:
+                points = _points(xs, ys)
+            except (TypeError, ValueError):
+                continue  # Tekstakser, datoer og lignende kan ikke til grafikken.
+            if points:
+                found.append({"name": _label(artist) or "", "kind": kind, "points": points})
+    return found
+
+
+def data(figure):
+    """Dataene til «Send til grafikk» som JSON, eller «null» når figuren ikke har noen serier."""
+    axes = [ax for ax in figure.get_axes() if ax.get_visible()]
+    series = _series(axes)
+    if not series:
+        return "null"
+    x0, x1 = axes[0].get_xlim()
+    y0, y1 = axes[0].get_ylim()
+    view = {"xmin": min(x0, x1), "xmax": max(x0, x1), "ymin": min(y0, y1), "ymax": max(y0, y1)}
+    if not all(math.isfinite(v) for v in view.values()):
+        view = None
+    return json.dumps({"series": series, "view": view})
+
+
 def show(*args, **kwargs):
     for manager in Gcf.get_all_fig_managers():
         figure = manager.canvas.figure
@@ -74,5 +118,9 @@ def show(*args, **kwargs):
         except Exception:
             # Beskrivelsen er et tillegg; figuren skal vises selv om den feiler.
             description = "null"
-        js.skolepyFigure(to_js(buffer.getvalue()), float(width), float(height), description)
+        try:
+            series = data(figure)
+        except Exception:
+            series = "null"
+        js.skolepyFigure(to_js(buffer.getvalue()), float(width), float(height), description, series)
     Gcf.destroy_all()

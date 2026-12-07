@@ -1,15 +1,24 @@
 // Innholdet i resultatfeltet: en liste av elementer i den rekkefølgen de kom. Hendelser fra Python
 // samles og tegnes høyst én gang per bilde, så et program som skriver mye ikke låser grensesnittet.
 import { createSignal } from "solid-js";
-import type { PyError } from "./runner";
+import type { FigureData, PyError } from "./runner";
 import type { TurtleScene } from "./turtleScene";
 
 export type Chunk =
   | { kind: "stdout" | "stderr"; text: string }
   /** Elevens svar på input(). */
   | { kind: "answer"; text: string }
-  /** Plott; `png` brukes til Kopier og Lagre, `alt` er beskrivelsen fra backenden. */
-  | { kind: "figure"; url: string; png: Blob; width: number; height: number; n: number; alt: string }
+  /** Plott; `png` brukes til Kopier og Lagre, `alt` er beskrivelsen fra backenden, `data` linjene og punktsettene til «Send til grafikk». */
+  | {
+      kind: "figure";
+      url: string;
+      png: Blob;
+      width: number;
+      height: number;
+      n: number;
+      alt: string;
+      data: FigureData | null;
+    }
   /** Tegningen fra turtle; scenen fylles mens programmet kjører. */
   | { kind: "turtle"; scene: TurtleScene; n: number }
   /** En fil programmet lagde eller endret; `bytes` for filer som ikke er tekst (lastes ned). */

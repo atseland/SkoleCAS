@@ -9,7 +9,7 @@ import "@fontsource/atkinson-hyperlegible-mono/latin-700.css";
 import "../styles/python.css";
 import { createMemo, createSignal, createUniqueId, onCleanup, onMount, Show, untrack } from "solid-js";
 import { t } from "../i18n";
-import { PythonRunner, type UserFile, type WrittenFile } from "../python/runner";
+import { PythonRunner, type FigureData, type UserFile, type WrittenFile } from "../python/runner";
 import { onPendingEdits } from "../documentScope";
 import { copyImage, exportFile, loadPython, MAIN_FILE, openFile, pythonSaved, savePython, saveBytes } from "../python/store";
 import { createAnnouncer } from "../python/announcer";
@@ -17,6 +17,7 @@ import { createConsole } from "../python/consoleModel";
 import { figureText } from "../python/figureText";
 import PythonConsole, { seconds } from "./PythonConsole";
 import type { ImageSource } from "./PythonFigureActions";
+import PythonSendDialog from "./PythonSendDialog";
 import PythonDocumentBar from "./PythonDocumentBar";
 import PythonEditor, { type EditorDocument, type EditorHandle } from "./PythonEditor";
 import PythonFileTabs, { FILE_TYPES, invalidName, tabId } from "./PythonFileTabs";
@@ -47,6 +48,10 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   const [phase, setPhase] = createSignal<Phase>("preparing");
   const [queued, setQueued] = createSignal(false);
   const [loading, setLoading] = createSignal<string[] | null>(null);
+  /** Pakkene Python har lastet (bakgrunnen og kjøringene); testene og feilsøking leser dem. */
+  const [packages, setPackages] = createSignal<string[]>([]);
+  /** Figuren eleven vil sende til grafikk, mens dialogen er åpen. */
+  const [sending, setSending] = createSignal<{ n: number; data: FigureData } | null>(null);
   const [elapsed, setElapsed] = createSignal(0);
   /** Feillinjen fra forrige kjøring, i hovedprogrammet ("") eller en annen fil. */
   const [errorAt, setErrorAt] = createSignal<{ file: string; line: number } | null>(null);
@@ -114,11 +119,16 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       }
       scene.add(ops);
     },
-    figure(png, width, height, description) {
+    figure(png, width, height, description, data) {
       const n = ++figures;
-      output.push({ kind: "figure", url: URL.createObjectURL(png), png, width, height, n, alt: figureText(n, description) });
+      output.push({ kind: "figure", url: URL.createObjectURL(png), png, width, height, n, alt: figureText(n, description), data });
     },
-    loading: (packages) => setLoading(packages),
+    loading(waiting) {
+      setLoading(waiting.length > 0 ? waiting : null);
+      // Skjermleseren får det samme som statuslinjen viser.
+      if (waiting.length > 0) announcer.say(t("python.phase.loading", { packages: waiting.join(", ") }));
+    },
+    packages: setPackages,
   });
 
   onMount(() => {
@@ -449,6 +459,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       ref={root}
       data-phase={phase()}
       data-runs={runs()}
+      data-packages={packages().join(",")}
       data-layout={settings.layout()}
       data-large={settings.large() ? "" : undefined}
       style={{
@@ -530,10 +541,20 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
             onDownload={(name, bytes) => void saveFile(name, bytes as Uint8Array)}
             onCopyFigure={copyFigure}
             onSaveFigure={saveFigure}
+            onSendFigure={(n, data) => setSending({ n, data })}
             ref={(el) => (consoleBox = el)}
           />
         </div>
       </div>
+      <Show when={sending()}>
+        {(figure) => (
+          <PythonSendDialog
+            n={figure().n}
+            data={figure().data}
+            onClose={() => setSending(null)}
+          />
+        )}
+      </Show>
       <div class="visually-hidden" aria-live="polite">
         {announcer.politeText()}
       </div>

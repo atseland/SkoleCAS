@@ -4,6 +4,7 @@
 import { createEffect, createSignal, For, Match, on, Show, Switch } from "solid-js";
 import { language, t } from "../i18n";
 import type { Chunk } from "../python/consoleModel";
+import type { FigureData } from "../python/runner";
 import { FigureActions, type ImageSource } from "./PythonFigureActions";
 import PythonErrorCard from "./PythonErrorCard";
 import PythonTurtle from "./PythonTurtle";
@@ -28,6 +29,8 @@ export default function PythonConsole(props: {
   /** Kopier figuren som bilde; gir false hvis utklippstavla ikke var tilgjengelig. */
   onCopyFigure: (n: number, png: ImageSource) => Promise<boolean>;
   onSaveFigure: (n: number, png: ImageSource) => void;
+  /** Åpne «Send til grafikk» for en figur med data. */
+  onSendFigure: (n: number, data: FigureData) => void;
   ref: (element: HTMLDivElement) => void;
 }) {
   let box!: HTMLDivElement;
@@ -94,7 +97,13 @@ export default function PythonConsole(props: {
                 {(c) => (
                   <figure class="python-el python-figure" data-mark="▣">
                     <img src={c().url} width={c().width} height={c().height} alt={c().alt} />
-                    <FigureActions n={c().n} png={() => c().png} onCopy={props.onCopyFigure} onSave={props.onSaveFigure} />
+                    <FigureActions
+                      n={c().n}
+                      png={() => c().png}
+                      onCopy={props.onCopyFigure}
+                      onSave={props.onSaveFigure}
+                      onSend={c().data ? () => props.onSendFigure(c().n, c().data!) : undefined}
+                    />
                   </figure>
                 )}
               </Match>

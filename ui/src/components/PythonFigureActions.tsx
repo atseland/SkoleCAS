@@ -11,6 +11,8 @@ export function FigureActions(props: {
   png: ImageSource;
   onCopy: (n: number, png: ImageSource) => Promise<boolean>;
   onSave: (n: number, png: ImageSource) => void;
+  /** «Send til grafikk»; mangler når figuren ikke har noen linjer eller punkter. */
+  onSend?: () => void;
   /** Vises foran Kopier og Lagre, for eksempel «Vis ferdig» mens en tegning animeres. */
   children?: JSX.Element;
 }) {
@@ -34,6 +36,12 @@ export function FigureActions(props: {
         {t("python.saveFigure")}
         <span class="visually-hidden"> {t("python.figure", { n: props.n })}</span>
       </button>
+      {props.onSend && (
+        <button type="button" class="python-link" onClick={props.onSend}>
+          {t("python.send.button")}
+          <span class="visually-hidden"> {t("python.figure", { n: props.n })}</span>
+        </button>
+      )}
     </figcaption>
   );
 }

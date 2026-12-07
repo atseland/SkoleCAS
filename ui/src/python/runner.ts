@@ -2,6 +2,7 @@
 // kaller run(), answer() og stop().
 import {
   DATA_BYTES,
+  type FigureData,
   type FigureDescription,
   type FromWorker,
   type PyError,
@@ -13,20 +14,28 @@ import {
 } from "./protocol";
 import { sharedMemory } from "./shared";
 
-export type { FigureDescription, PyError, UserFile, WrittenFile } from "./protocol";
+export type { FigureData, FigureDescription, PyError, UserFile, WrittenFile } from "./protocol";
 
 export type RunnerState = "starting" | "ready" | "running" | "waiting" | "failed";
 
 export interface RunnerEvents {
   state(state: RunnerState): void;
   output(stream: "stdout" | "stderr", text: string): void;
-  figure(png: Blob, width: number, height: number, description: FigureDescription | null): void;
+  figure(
+    png: Blob,
+    width: number,
+    height: number,
+    description: FigureDescription | null,
+    data: FigureData | null,
+  ): void;
   /** En porsjon tegnekommandoer fra turtle, som JSON. */
   turtle(ops: string): void;
   /** Koden venter på en linje fra eleven (input()). Svar med answer(). */
   input(): void;
-  /** Pakker som lastes før koden kjøres. */
+  /** Pakker kjøringen venter på før koden kjøres; tom liste når ventingen er over. */
   loading(packages: string[]): void;
+  /** Pakkene som er lastet (bakgrunnslastingen og kjøringene legger til). */
+  packages(loaded: string[]): void;
   /** Hvor langt workeren har kommet under oppstarten (feilsøking). */
   debug(text: string): void;
 }
@@ -56,6 +65,8 @@ export class PythonRunner {
   private currentState: RunnerState = "starting";
   /** Python-versjonen, når workeren er klar. */
   python = "";
+  /** Pakkene kjøringen som pågår, venter på. Stopp trenger ikke avbryte Python da, bare glemme koden. */
+  private waitingForPackages = false;
 
   constructor(
     private readonly baseUrl: string,
@@ -95,6 +106,8 @@ export class PythonRunner {
           resolve();
         } else if (message.type === "debug") {
           this.events.debug?.(message.text);
+        } else if (message.type === "packages") {
+          this.events.packages?.(message.loaded);
         } else if (message.type === "fatal") {
           this.setState("failed");
           reject(new Error(message.message));
@@ -128,9 +141,11 @@ export class PythonRunner {
           message.width,
           message.height,
           message.description,
+          message.data,
         );
         break;
       case "loading":
+        this.waitingForPackages = message.packages.length > 0;
         this.events.loading?.(message.packages);
         break;
       case "input":
@@ -153,6 +168,7 @@ export class PythonRunner {
     clearInterval(this.reassert);
     const pending = this.pending;
     this.pending = null;
+    this.waitingForPackages = false;
     if (this.currentState !== "starting" && this.currentState !== "failed") this.setState("ready");
     pending?.done(result);
   }
@@ -191,6 +207,14 @@ export class PythonRunner {
     if (!this.pending) return;
     if (this.currentState === "starting") {
       // Koden er ikke sendt ennå: bare glem den, og la Python laste ferdig.
+      this.finish({ interrupted: true, stoppedAt: null, error: null, files: [] });
+      return;
+    }
+    if (this.waitingForPackages) {
+      // Koden kjører ikke ennå, så det er ikke noe å avbryte: la lastingen gå ferdig i bakgrunnen og
+      // si til workeren at koden ikke skal kjøres.
+      this.send({ type: "cancel", id: this.pending.id });
+      this.events.loading?.([]);
       this.finish({ interrupted: true, stoppedAt: null, error: null, files: [] });
       return;
     }

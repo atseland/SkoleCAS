@@ -1,5 +1,6 @@
 // Meldingene mellom hovedtråden og Python-workeren. Rammeverksfri, så mappen kan flyttes rett inn
 // i SkoleCAS.
+import type { Bounds, PythonSeriesItem } from "../generated/dto";
 
 /** Delt minne for det som må gå synkront mens Python kjører: input() og avbrudd. */
 export interface SharedBuffers {
@@ -26,7 +27,9 @@ export interface WrittenFile {
 
 export type ToWorker =
   | { type: "init"; baseUrl: string; shared: SharedBuffers | null }
-  | { type: "run"; id: number; code: string; files: UserFile[] };
+  | { type: "run"; id: number; code: string; files: UserFile[] }
+  /** Eleven stoppet kjøringen mens den ventet på pakker: koden skal ikke kjøres når de er lastet. */
+  | { type: "cancel"; id: number };
 
 /** En feil fra elevens kode, med linjenummer i koden når det finnes. */
 export interface PyError {
@@ -73,10 +76,20 @@ export interface FigureDescription {
   }[];
 }
 
+/** Dataene i en figur, til «Send til grafikk»: linjer og punktsett fra plot() og scatter(), og aksenes utsnitt. */
+export interface FigureData {
+  series: PythonSeriesItem[];
+  /** `xlim` og `ylim` til første akse. */
+  view: Bounds | null;
+}
+
 export type FromWorker =
   | { type: "ready"; python: string }
+  /** Pakkene som er lastet nå (bakgrunnslastingen og kjøringene legger til). */
+  | { type: "packages"; loaded: string[] }
   | { type: "debug"; text: string }
   | { type: "fatal"; message: string }
+  /** Kjøringen venter på disse pakkene; tom liste når ventingen er over. */
   | { type: "loading"; id: number; packages: string[] }
   | { type: "output"; id: number; stream: "stdout" | "stderr"; text: string }
   | {
@@ -86,6 +99,8 @@ export type FromWorker =
       width: number;
       height: number;
       description: FigureDescription | null;
+      /** Linjene og punktsettene i figuren; `null` uten noen. */
+      data: FigureData | null;
     }
   /** Tegnekommandoer fra turtle, som JSON (se skolepy_turtle.py og turtleScene.ts). */
   | { type: "turtle"; id: number; ops: string }

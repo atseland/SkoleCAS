@@ -6,6 +6,7 @@
 import type { PyodideAPI } from "pyodide";
 import {
   DATA_BYTES,
+  type FigureData,
   type FigureDescription,
   type FromWorker,
   type SharedBuffers,
@@ -22,7 +23,7 @@ declare const self: {
   postMessage(message: FromWorker, transfer: Transferable[]): void;
   onmessage: ((event: MessageEvent<ToWorker>) => void) | null;
   skolepyReadLine: () => string | null;
-  skolepyFigure: (png: Uint8Array, width: number, height: number, description: string) => void;
+  skolepyFigure: (png: Uint8Array, width: number, height: number, description: string, data: string) => void;
   skolepyTurtle: (ops: string) => void;
 };
 
@@ -38,7 +39,12 @@ let shared: SharedBuffers | null = null;
 let current = 0;
 /** Navnet på hver modul eleven kan importere → pakken i låsefila. */
 const packageOf = new Map<string, string>();
-const loaded = new Set<string>();
+/** Pakker som lastes akkurat nå, så en kjøring kan vente på dem i stedet for å laste dem to ganger. */
+const inflight = new Map<string, Promise<void>>();
+/** Kjøringer eleven har stoppet mens de ventet på pakker. */
+const cancelled = new Set<number>();
+/** Pakkene som lastes i bakgrunnen når kjernen er klar, én om gangen. */
+const PRELOAD = ["numpy", "matplotlib", "scipy"];
 
 const post = (message: FromWorker, transfer: Transferable[] = []) =>
   self.postMessage(message, transfer);
@@ -93,15 +99,24 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
     for (const module of entry.imports) packageOf.set(module, name);
 
   self.skolepyReadLine = readLine;
-  self.skolepyFigure = (png, width, height, description) => {
+  self.skolepyFigure = (png, width, height, description, data) => {
     const bytes = png.slice();
     let parsed: FigureDescription | null = null;
+    let figureData: FigureData | null = null;
     try {
       parsed = JSON.parse(description) as FigureDescription | null;
     } catch {
       // Uten beskrivelse får figuren en enkel alt-tekst.
     }
-    post({ type: "figure", id: current, png: bytes, width, height, description: parsed }, [bytes.buffer]);
+    try {
+      figureData = JSON.parse(data) as FigureData | null;
+    } catch {
+      // Uten dataene får figuren ikke «Send til grafikk».
+    }
+    post(
+      { type: "figure", id: current, png: bytes, width, height, description: parsed, data: figureData },
+      [bytes.buffer],
+    );
   };
   self.skolepyTurtle = (ops) => post({ type: "turtle", id: current, ops });
   pyodide.FS.mkdirTree("/skolepy");
@@ -112,6 +127,37 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
   pyodide.runPython("import sys; sys.path.insert(0, '/skolepy'); import _skolepy");
   runPy = pyodide.pyimport("_skolepy").run;
   post({ type: "ready", python: pyodide.runPython("import sys; sys.version.split()[0]") });
+  void preload();
+}
+
+const isLoaded = (name: string) => name in pyodide.loadedPackages;
+
+/** Last én pakke (med det den trenger). Er den allerede på vei, venter kallet på den samme lastingen. */
+function ensure(name: string): Promise<void> {
+  if (isLoaded(name)) return Promise.resolve();
+  let promise = inflight.get(name);
+  if (!promise) {
+    promise = pyodide
+      .loadPackage(name, { messageCallback: debug, errorCallback: debug })
+      .then(() => undefined)
+      .finally(() => {
+        inflight.delete(name);
+        post({ type: "packages", loaded: Object.keys(pyodide.loadedPackages) });
+      });
+    inflight.set(name, promise);
+  }
+  return promise;
+}
+
+/** Last pakkene i bakgrunnen, én om gangen. En feil her tas igjen når koden trenger pakken. */
+async function preload() {
+  for (const name of PRELOAD) {
+    try {
+      await ensure(name);
+    } catch (error) {
+      debug(`bakgrunnslasting av ${name} feilet: ${String(error)}`);
+    }
+  }
 }
 
 /** Last pakkene koden importerer, hvis de er med i appen. Ukjente moduler feiler i Python. */
@@ -125,12 +171,16 @@ async function loadImports(id: number, sources: string[]) {
     }
   }
   const wanted = [...new Set(modules.map((m) => packageOf.get(m.split(".")[0])))].filter(
-    (p): p is string => p !== undefined && !loaded.has(p),
+    (p): p is string => p !== undefined && !isLoaded(p),
   );
   if (wanted.length === 0) return;
+  // Grensesnittet viser «Laster …» så lenge kjøringen venter.
   post({ type: "loading", id, packages: wanted });
-  await pyodide.loadPackage(wanted, { messageCallback: debug, errorCallback: debug });
-  wanted.forEach((p) => loaded.add(p));
+  try {
+    for (const name of wanted) await ensure(name);
+  } finally {
+    post({ type: "loading", id, packages: [] });
+  }
 }
 
 const isDir = (path: string) => pyodide.FS.isDir(pyodide.FS.stat(path).mode);
@@ -193,11 +243,22 @@ function collect(before: Map<string, Uint8Array>): WrittenFile[] {
   return found;
 }
 
+/** Kjøringene går én om gangen; lastingen av pakker går utenfor køen. */
+let queue = Promise.resolve();
+
 async function run(id: number, code: string, files: UserFile[]) {
-  current = id;
-  if (shared) Atomics.store(new Int32Array(shared.interrupt), 0, 0);
   const modules = files.filter((f) => f.name.endsWith(".py"));
   await loadImports(id, [code, ...modules.map((m) => m.text)]);
+  const step = queue.then(() => execute(id, code, files, modules));
+  queue = step.catch(() => undefined);
+  await step;
+}
+
+function execute(id: number, code: string, files: UserFile[], modules: UserFile[]) {
+  // Eleven stoppet mens koden ventet på pakker; grensesnittet har allerede gått videre.
+  if (cancelled.delete(id)) return;
+  current = id;
+  if (shared) Atomics.store(new Int32Array(shared.interrupt), 0, 0);
   const before = prepare(files);
   const result = JSON.parse(runPy(code, modules.map((m) => m.name.slice(0, -3)))) as Omit<
     Extract<FromWorker, { type: "done" }>,
@@ -207,34 +268,36 @@ async function run(id: number, code: string, files: UserFile[]) {
   post({ type: "done", id, ...result, files: written }, written.flatMap((f) => (f.bytes ? [f.bytes.buffer] : [])));
 }
 
-// Meldingene behandles én om gangen, også mens Pyodide laster.
-let queue = Promise.resolve();
+function fail(message: ToWorker, error: unknown) {
+  if (message.type === "init") post({ type: "fatal", message: String(error) });
+  else if (message.type === "run")
+    post({
+      type: "done",
+      id: message.id,
+      interrupted: false,
+      stoppedAt: null,
+      error: {
+        kind: "Error",
+        message: String(error),
+        detail: String(error),
+        name: null,
+        line: null,
+        file: null,
+        frames: 0,
+        traceback: String(error),
+      },
+      files: [],
+    });
+}
+
 self.onmessage = (event: MessageEvent<ToWorker>) => {
   const message = event.data;
-  queue = queue.then(async () => {
-    try {
-      if (message.type === "init") await init(message.baseUrl, message.shared);
-      else await run(message.id, message.code, message.files);
-    } catch (error) {
-      if (message.type === "init") post({ type: "fatal", message: String(error) });
-      else
-        post({
-          type: "done",
-          id: message.id,
-          interrupted: false,
-          stoppedAt: null,
-          error: {
-            kind: "Error",
-            message: String(error),
-            detail: String(error),
-            name: null,
-            line: null,
-            file: null,
-            frames: 0,
-            traceback: String(error),
-          },
-          files: [],
-        });
-    }
-  });
+  if (message.type === "cancel") {
+    cancelled.add(message.id);
+    return;
+  }
+  // init må være ferdig før noe kjører; kjøringer venter på køen selv.
+  const work = message.type === "init" ? init(message.baseUrl, message.shared) : run(message.id, message.code, message.files);
+  if (message.type === "init") queue = queue.then(() => work).catch((error) => fail(message, error));
+  else void work.catch((error) => fail(message, error));
 };
