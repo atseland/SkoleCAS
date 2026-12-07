@@ -201,3 +201,5 @@ enkeltsaker.
 - Definisjonsmengden hører til funksjonen: `f(x) := ..., 0 <= x < 5`. Alle kommandoer (Løs, Ekstremalpunkt, Nullpunkt, graf) regner innenfor den, så falske løsninger fjernes av definisjonen, ikke av metoden. Søkevinduer som lager endepunkter skal ut.
 - Endepunkter (A1 a): bare lukkede ender i definisjonsmengden kan være topp- eller bunnpunkt.
 - Status [kode]: syntaksen støttes ikke i dag. `f(x):=(5-x)*(200-100*0.8^x), 0<=x<5` gir ingen feil, men `Ekstremalpunkt(f)` gir `{}`, og `Løs(f(x)=16)` med `f(x):=x^2, 0<=x<=3` gir `cas.cannotSolve`.
+- Skrivemåter (brukerens beslutning): alle tre godtas: `f(x) = ..., 0 ≤ x < 5`, `x ∈ [0, 5⟩` og `D_f = [0, 5⟩`. Ubegrensede mengder som `x > 0` må også gå.
+- Én eier (brukerens beslutning, «så langt det lar seg gjøre»): CAS-motoren eier matematikken for algebrafelt, CAS og Utforsk. Analytisk der det går. Der det ikke går (erf, Lambert W o.l.), faller den tilbake til numeriske metoder, og svaret merkes som tilnærmet.
