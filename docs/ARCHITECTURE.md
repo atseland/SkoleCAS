@@ -30,7 +30,7 @@ crates/
                     tallformateringen, meldingskodene, kommandoregisteret og utmultipliseringen av
                     polynomer med flyttallskoeffisienter.
   skolecas-num      Numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver,
-                    rotfinning, ekstremalpunkter, numerisk integrasjon, differensiallikninger,
+                    rotfinning (ett søk: `roots_in_checked`), numerisk integrasjon, differensiallikninger,
                     regresjon, statistikk og sannsynlighetsfordelinger.
   skolecas-cas      Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
                     expand, faktoriser, løs, derivere, integrere, grenser, summer, ODE og matriser.
@@ -460,15 +460,18 @@ så lagring, angring og navnebytte følger med.
 ## Søk på grafer
 
 - `Nullpunkt(f)`, `Ekstremalpunkt(f)`, `Skjæring(f, g)` og forslagsknappene gjelder **hele
-  tallinja** (`skolecas_geo::search`): polynomer løses direkte, ellers spørres den symbolske motoren.
-  Kan ingen av dem stå for alle løsningene (uendelig mange, uløst), søkes det numerisk i
-  `[-20, 20]`, og punktene merkes (`ObjectDto::searched`).
+  tallinja**. CAS eier matematikken (`skolecas_cas::graph_points`, samme kode som kommandoene
+  `Nullpunkt`/`Ekstremalpunkt`); geo, skjermleseren og CAS-visningen spør den og regner ikke selv.
+  Lar likningen seg ikke løse for hele tallinja (uendelig mange, uløst), søkes det numerisk i
+  definisjonsmengden eller `GRAPH_RANGE = [-20, 20]`, og punktene merkes (`ObjectDto::searched`).
+  Svaret har ett tilnærmet-flagg (`GraphPoints::approximate`, `ObjectDto::approximate`).
+  Sirkel og kjeglesnitt er geometri og søkes numerisk i geo med samme `roots_in_checked`.
 - `Toppunkt(f)`, `Bunnpunkt(f)` og `Terrassepunkt(f)` (CAS, `skolecas-cas/src/analysis.rs`) klassifiserer
   etter fortegnet til `f'`; `Ekstremalpunkt(f)` gir alle tre i én liste merket med typen
   (`Toppunkt = (-1, 2)`). Kjeglesnittets toppunkt heter `KjeglesnittToppunkt`; `Toppunkt(k)` virker
   fortsatt der argumentet er et kjeglesnitt, og lagrede dokumenter bruker variantnavnet `ConicVertex`.
 - Kan det numeriske søket ikke se alt (funksjonen svinger tettere enn det kan følge), sier det fra:
-  `roots_checked`/`extrema_checked` i num, `GeoObject::search_incomplete` og `incomplete` i
+  `GraphPoints::complete` (num: `roots_in_checked`, over 1000 røtter er uferdig), `GeoObject::search_incomplete` og `incomplete` i
   DTO-ene.
 - Et slikt punkt lagres uten intervall (`Nullpunkt(f, 2)`). Eldre filer lagrer intervallet
   (`Nullpunkt(f, 1, -20, 20)`); det filtrerer fortsatt, så numrene deres betyr det samme.
