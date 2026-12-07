@@ -3,7 +3,7 @@
 //! direkte.
 
 pub use crate::guard::ENGINE_PANIC;
-pub use crate::settings::{THEMES, app_ids};
+pub use crate::settings::{PYTHON_FONT_SIZES, PYTHON_SPLIT, THEMES, app_ids};
 
 /// Visningene i planet.
 pub const VIEW_IDS: [&str; 2] = ["graphics", "graphics2"];

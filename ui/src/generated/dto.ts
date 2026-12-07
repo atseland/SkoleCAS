@@ -453,6 +453,34 @@ export interface DocSettings {
   graphics2: GraphicsSettings;
 }
 
+/** Hvordan editoren og utskriften ligger i forhold til hverandre. */
+export type PythonLayout = "auto" | "side" | "stacked";
+
+/** Hvor mye av kjøringen som leses opp. */
+export type PythonVerbosity = "all" | "summary" | "status";
+
+/** Visningsvalgene i Python-delappen. De gjelder appen, ikke dokumentet. */
+export interface PythonSettings {
+  /** Forslag mens man skriver. */
+  completion: boolean;
+  /** Også nøkkelord blant forslagene. */
+  completionKeywords: boolean;
+  /** Feilsjekk mens man skriver. */
+  liveCheck: boolean;
+  /** Bryt lange linjer. */
+  wrap: boolean;
+  /** Storskjerm: større tekst og alltid linjebryting. */
+  large: boolean;
+  layout: PythonLayout;
+  verbosity: PythonVerbosity;
+  /** En av `PYTHON_FONT_SIZES`. */
+  fontSize: number;
+  /** Skriftstørrelsen i storskjerm, en av `PYTHON_FONT_SIZES`. */
+  fontSizeLarge: number;
+  /** Mellom 25 og 75. */
+  split: number;
+}
+
 export interface AppSettings {
   language: Language | null;
   theme: Theme | null;
@@ -460,6 +488,8 @@ export interface AppSettings {
   fontSize: number | null;
   /** Valgene nye dokumenter får. */
   defaults: DocSettings;
+  /** Visningsvalgene i Python-delappen. */
+  python: PythonSettings;
 }
 
 export interface PanelSize {

@@ -12,8 +12,9 @@ use std::path::PathBuf;
 
 use skolecas_api::Language;
 use skolecas_api::contract::{
-    CUSTOM_TOOL_PREFIX, ENGINE_PANIC, KNOB_PX, MENU_ACTIONS, POINT_LABEL_PX, READ_COMMANDS,
-    SHELL_COMMANDS, SLIDER_PX, THEMES, VIEW_IDS, WRITE_COMMANDS, app_ids, tool_ids,
+    CUSTOM_TOOL_PREFIX, ENGINE_PANIC, KNOB_PX, MENU_ACTIONS, POINT_LABEL_PX, PYTHON_FONT_SIZES,
+    PYTHON_SPLIT, READ_COMMANDS, SHELL_COMMANDS, SLIDER_PX, THEMES, VIEW_IDS, WRITE_COMMANDS,
+    app_ids, tool_ids,
 };
 use skolecas_api::rpc::FILE_COMMANDS;
 use typescript::{Entry, input, listed, out};
@@ -95,6 +96,9 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/a11y.rs", "A11yObject", "A11yObject"),
     out("skolecas-api/src/a11y.rs", "A11yView", "A11yView"),
     out(SETTINGS, "DocSettings", "DocSettings"),
+    out(SETTINGS, "PythonLayout", "PythonLayout"),
+    out(SETTINGS, "PythonVerbosity", "PythonVerbosity"),
+    out(SETTINGS, "PythonSettings", "PythonSettings"),
     out(SETTINGS, "AppSettings", "AppSettings"),
     out(SETTINGS, "PanelSize", "PanelSize"),
     out(SETTINGS, "LayoutState", "LayoutState"),
@@ -298,6 +302,11 @@ fn generated_constants_are_up_to_date() {
          export const SLIDER_PX = {SLIDER_PX};\n\
          /** Radien til gliderknotten, i skjermpiksler. */\n\
          export const KNOB_PX = {KNOB_PX};\n\n\
+         /** Skriftstørrelsene i Python-editoren. */\n\
+         export const PYTHON_FONT_SIZES = [{sizes}] as const;\n\
+         /** Grensene for kodefeltets andel av bredden, i prosent. */\n\
+         export const PYTHON_SPLIT_MIN = {split_min};\n\
+         export const PYTHON_SPLIT_MAX = {split_max};\n\n\
          /** Størrelsen på regnearket. */\n\
          export const SHEET_COLS = {cols};\n\
          export const SHEET_ROWS = {rows};\n\n\
@@ -314,6 +323,9 @@ fn generated_constants_are_up_to_date() {
             list("TOOL_IDS", "ToolId", &tool_ids()),
         ]
         .concat(),
+        sizes = PYTHON_FONT_SIZES.map(|n| n.to_string()).join(", "),
+        split_min = PYTHON_SPLIT.start(),
+        split_max = PYTHON_SPLIT.end(),
         cols = skolecas_geo::spreadsheet::MAX_COLS,
         rows = skolecas_geo::spreadsheet::MAX_ROWS,
         palette = quoted(&skolecas_geo::PALETTE),

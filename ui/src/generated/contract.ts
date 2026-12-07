@@ -275,6 +275,12 @@ export const SLIDER_PX = 140;
 /** Radien til gliderknotten, i skjermpiksler. */
 export const KNOB_PX = 7;
 
+/** Skriftstørrelsene i Python-editoren. */
+export const PYTHON_FONT_SIZES = [12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32] as const;
+/** Grensene for kodefeltets andel av bredden, i prosent. */
+export const PYTHON_SPLIT_MIN = 25;
+export const PYTHON_SPLIT_MAX = 75;
+
 /** Størrelsen på regnearket. */
 export const SHEET_COLS = 702;
 export const SHEET_ROWS = 9999;

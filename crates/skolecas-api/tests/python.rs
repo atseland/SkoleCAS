@@ -213,3 +213,43 @@ fn an_exam_refuses_import_allows_export_and_starts_without_python() {
     call_file(&host, "python_export_file", args, &Chooses(Some(dir.join("ut.py")))).unwrap();
     assert_eq!(fs::read_to_string(dir.join("ut.py")).unwrap(), "print(2)");
 }
+
+#[test]
+fn python_display_options_default_are_cleaned_and_survive_a_restart() {
+    let dir = TempDir::new();
+    let data = dir.join("data");
+    let mut host = Host::new(Some(data.clone()));
+    let settings =
+        |host: &mut Host| call(host, "app_settings", json!({})).unwrap()["python"].clone();
+    assert_eq!(
+        settings(&mut host),
+        json!({
+            "completion": true, "completionKeywords": true, "liveCheck": true, "wrap": false,
+            "large": false, "layout": "auto", "verbosity": "summary", "fontSize": 15,
+            "fontSizeLarge": 24, "split": 50
+        })
+    );
+    let mut all = call(&mut host, "app_settings", json!({})).unwrap();
+    all["python"] = json!({
+        "wrap": true, "layout": "stacked", "verbosity": "all", "fontSize": 17, "fontSizeLarge": 32,
+        "split": 90, "completion": false
+    });
+    call(&mut host, "set_app_settings", json!({ "settings": all })).unwrap();
+    let python = settings(&mut host);
+    // 17 finnes ikke og blir standard, 90 holdes innenfor 25 til 75.
+    assert_eq!((&python["fontSize"], &python["fontSizeLarge"]), (&json!(15), &json!(32)));
+    assert_eq!(python["split"], 75);
+    assert_eq!(python["layout"], "stacked");
+    assert_eq!(python["completion"], false);
+    assert_eq!(settings(&mut Host::new(Some(data.clone()))), python);
+
+    // Et ukjent valg eller en verdi av feil type ødelegger ikke resten av filen.
+    let bad = json!({ "python": { "layout": "diagonal", "fontSize": "stor", "wrap": true } });
+    fs::write(data.join("settings.json"), bad.to_string()).unwrap();
+    let mut host = Host::new(Some(data));
+    let python = settings(&mut host);
+    assert_eq!(
+        (&python["layout"], &python["fontSize"], &python["wrap"]),
+        (&json!("auto"), &json!(15), &json!(true))
+    );
+}
