@@ -186,6 +186,7 @@
   "error.cas.complexAssumptions": "CSolve does not support assumptions.",
   "error.cas.assumptionExponent": "The assumption cannot be used when the unknown is in a power with letters in the exponent.",
   "error.cas.emptySystem": "The system of equations is empty.",
+  "error.cas.tooManyCases": "The system has too many cases to show (more than {limit}). Choose values for some of the parameters.",
   "error.cas.inequalitySystem": "Systems of inequalities in several variables are not supported.",
   "error.cas.verySolutions": "There are very many solutions. Give an interval: NSolve(equation, x, a, b).",
   "error.cas.numericSystem": "Numerical solving needs as many equations as unknowns (at most three).",

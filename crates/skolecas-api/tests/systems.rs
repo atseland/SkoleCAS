@@ -17,21 +17,23 @@ fn run(input: &str) -> String {
 fn parameter_in_denominator_gives_condition_two_unknowns() {
     assert_eq!(
         run("Løs(a x + y = 2, x - y = 0; x, y)"),
-        "{{x = 2/(a + 1), y = 2/(a + 1)} når a ≠ -1}"
+        "{{x = 2/(a + 1), y = 2/(a + 1)} når a ≠ -1, {} når a = -1}"
     );
     assert_eq!(run("Løs(a x + y = 2, x - y = 0)"), run("Løs(a x + y = 2, x - y = 0; x, y)"));
     assert_eq!(
         run("Løs(a x + 2 y = 1, 3 x + 4 y = a; x, y)"),
-        "{{x = (-a + 2)/(2*a - 3), y = (a^2/2 - 3/2)/(2*a - 3)} når a ≠ 3/2}"
+        "{{x = (-a + 2)/(2*a - 3), y = (a^2/2 - 3/2)/(2*a - 3)} når a ≠ 3/2, {} når a = 3/2}"
     );
 }
 
 #[test]
 fn three_unknowns_use_the_determinant() {
-    // Determinanten er (a + 2)(a − 1)²: ved a = 1 er løsningen ikke entydig.
+    // Determinanten er (a + 2)(a − 1)²: ved a = 1 er løsningen ikke entydig (fri y og z), ved
+    // a = −2 finnes ingen.
     assert_eq!(
         run("Løs(a x + y + z = 1, x + a y + z = 1, x + y + a z = 1; x, y, z)"),
-        "{{x = 1/(a + 2), y = 1/(a + 2), z = 1/(a + 2)} når a ≠ -2 og a ≠ 1}"
+        "{{x = 1/(a + 2), y = 1/(a + 2), z = 1/(a + 2)} når a ≠ -2 og a ≠ 1, \
+         x = -y - z + 1 når a = 1, {} når a = -2}"
     );
 }
 
@@ -39,7 +41,7 @@ fn three_unknowns_use_the_determinant() {
 fn parameter_in_an_equation_denominator() {
     assert_eq!(
         run("Løs(x/a + y = 2, x - y = 0; x, y)"),
-        "{{x = 2*a/(a + 1), y = 2*a/(a + 1)} når a ≠ 0 og a ≠ -1}"
+        "{{x = 2*a/(a + 1), y = 2*a/(a + 1)} når a ≠ 0 og a ≠ -1, {} når a = -1}"
     );
 }
 
@@ -55,14 +57,48 @@ fn parameters_that_never_give_an_exception_have_no_condition() {
 
 #[test]
 fn nonlinear_systems_keep_their_conditions() {
-    assert_eq!(run("Løs(a x = a, y = 1; x, y)"), "{{x = 1, y = 1} når a ≠ 0}");
+    assert_eq!(run("Løs(a x = a, y = 1; x, y)"), "{{x = 1, y = 1} når a ≠ 0, y = 1 når a = 0}");
     assert!(run("Løs(x y = a, x + y = 3; x, y)").contains("a ≤ 9/4"));
 }
 
 #[test]
-fn parameter_dependent_consistency_is_not_a_silent_no_solution() {
-    let out = run("Løs(x + y = 2, x + y = a; x, y)");
-    assert!(out.starts_with("FEIL"), "{out}");
+fn parameter_dependent_consistency_gives_the_cases() {
+    // Nullraden `0 = 2 − a`: løsning bare for a = 2; den frie ukjente er den siste (y).
+    assert_eq!(run("Løs(x + y = 2, x + y = a; x, y)"), "{x = -y + 2 når a = 2, {} når a ≠ 2}");
+    // Rekkefølgen etter `;` avgjør hvilken ukjent som er fri.
+    assert_eq!(run("Løs(x + y = 2, x + y = a; y, x)"), "{y = -x + 2 når a = 2, {} når a ≠ 2}");
+    // En nullrad uten løsning for noen parameter: bare `{}`.
+    assert_eq!(run("Løs(x + y = 1, x + y = 2)"), "{}");
+}
+
+#[test]
+fn several_parameters_give_conjunctions() {
+    assert_eq!(run("Løs(x + y = a, x + y = b; x, y)"), "{x = b - y når a = b, {} når a ≠ b}");
+    // Tilfellene overlapper ikke: `a ≠ b` er med når b skilles ut.
+    assert_eq!(
+        run("Løs(a x + b y = 1, x + y = 2; x, y)"),
+        "{{x = (-2*b + 1)/(a - b), y = (2*a - 1)/(a - b)} når a ≠ b, \
+         x = -y + 2 når a = 1/2 og b = 1/2, {} når a = b og b ≠ 1/2}"
+    );
+}
+
+#[test]
+fn cases_show_in_latex() {
+    let mut s = Session::new();
+    let CasResult::Ok { row } = s.cas_eval(1, "Løs(x + y = 2, x + y = a; x, y)", CasMode::Exact)
+    else {
+        panic!("feil")
+    };
+    let latex = row.output.unwrap().latex;
+    assert!(latex.contains(r"\text{ når } a = 2") && latex.contains(r"\text{ når } a \neq 2"));
+}
+
+#[test]
+fn a_set_where_every_unknown_is_free_for_one_value() {
+    assert_eq!(
+        run("Løs(a x = 0, a y = 0; x, y)"),
+        "{{x = 0, y = 0} når a ≠ 0, {x = x, y = y} når a = 0}"
+    );
 }
 
 fn input_latex(input: &str) -> String {

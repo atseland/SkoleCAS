@@ -186,6 +186,7 @@
   "error.cas.complexAssumptions": "KLøs støtter ikke antakelser.",
   "error.cas.assumptionExponent": "Antakelsen kan ikke brukes når den ukjente står i en potens med bokstaver i eksponenten.",
   "error.cas.emptySystem": "Likningssystemet er tomt.",
+  "error.cas.tooManyCases": "Likningssettet har for mange tilfeller til å vises (over {limit}). Velg verdier for noen av parametrene.",
   "error.cas.inequalitySystem": "Systemer av ulikheter i flere variabler støttes ikke.",
   "error.cas.verySolutions": "Det finnes svært mange løsninger. Oppgi et intervall: NLøs(likning, x, a, b).",
   "error.cas.numericSystem": "Numerisk løsning krever like mange likninger som ukjente (høyst tre).",

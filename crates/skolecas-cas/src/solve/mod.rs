@@ -29,6 +29,7 @@ use crate::verify;
 use skolecas_expr::msg;
 
 mod candidates;
+mod cases;
 mod forms;
 mod inversion;
 mod nsolve;
@@ -42,6 +43,7 @@ pub(crate) use candidates::{
     KLimits, Test, add_edge_roots, add_factor_roots, boundaries, equation, family_limits,
     has_unreal_constant, in_hole, is_unreal, satisfies,
 };
+use cases::{Level, cases};
 use forms::*;
 pub(crate) use forms::{prepare, zeros};
 pub(crate) use inversion::PARAMETER_NAMES;

@@ -97,3 +97,4 @@ Delte filer har én eier per bølge (CLAUDE.md). Parseren og `Expr` er delt av a
 - `Løs` på lineære sett med parametre gir generelt svar og unntakstilfellene i `når`-form: `{x = 2/(a+1), y = 2/(a+1)} når a ≠ −1`, `{} når a = −1`. Nullrader (`0 = a − 2`) gir `{} når a ≠ 2` og løsningen med fri ukjent når a = 2.
 - Fri ukjent vises uttrykt ved den andre ukjente (`x = 2 − y`), ikke med ny parameter t.
 - Ikke-lineære sett: bare der unntaksverdiene kan finnes eksakt, ellers melding som i dag.
+- Bygget i `crates/skolecas-cas/src/solve/cases.rs`: tilfellene danner en oppdeling (`a = 2`, så `a ≠ 2 og b = 1`), frie ukjente er de siste i rekkefølgen etter `;`, maks 24 tilfeller (ellers melding `cas.tooManyCases`). Ikke-lineære sett får unntakstilfeller bare for divisorer med eksakte røtter; ellers står bare betingelsene som før.
