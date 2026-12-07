@@ -162,3 +162,37 @@ Dette er typiske eksamensoppgaver i R1 og S2 del 2.
 
 Sakene kan gjøres om til en lokal regresjonsserie, men de må ligge utenfor dette repoet på grunn av
 opphavsretten.
+
+## Beslutninger og status (oppdatert 2026-12-07)
+
+Gap-settet etter rettingene: 725 av 759 riktige (før: 671).
+
+Gjort og flettet: G1, G2, G3 (unntatt O4), G4/V2, G5/V1, G8, V3, V4, V7, og `×` som bare vektorprodukt.
+
+Brukerens beslutninger:
+- `×` er alltid vektorproduktet av to romvektorer. Det er ikke definert i planet, og det er aldri gange eller
+  skalarprodukt. `·` er gange og skalarprodukt.
+- V1: rader med desimaltall gir desimalsvar (praktiske oppgaver med målte tall).
+- V2: rekursive følger skrives i bokas form, `a(n) := …, a(1) = …, n >= k`, eller med én startverdi per rad.
+  Godkjent for lansering, kan revideres senere.
+- V3: `Toppunkt`, `Bunnpunkt` og `Terrassepunkt` klassifiserer med fortegnet til f'. Funksjonsdrøftingen får
+  navnet `Toppunkt`, og kjeglesnittet heter `KjeglesnittToppunkt`.
+- V4: sammenligninger uten ukjente gir sann/usann.
+- V5: faktorisering over irrasjonale tall skal være en egen kommando. Vanlig `Faktoriser` er uendret.
+  Ikke bygget ennå.
+- V6: mellomrom er ikke skjult gange. Bare `5x`, `2pi` og lignende.
+- V7: `Grense(f, x, a, +/-)` gir ensidig grense. Uten fjerde argument er grensen tosidig.
+- O3: `Ekstremalpunkt` gir topp- og bunnpunkter, ikke terrassepunkter, fordi et terrassepunkt ikke er et
+  ekstremalpunkt. Ikke bygget ennå.
+- O4: kan en buelengde eller et annet integral regnes eksakt, skal svaret være eksakt. Det innebærer at
+  uttrykk må forenkles før integrasjon, for eksempel `sqrt(1 + f'(x)^2)` når 1 + f'(x)^2 er et fullstendig
+  kvadrat. Ikke bygget ennå.
+
+Åpne avklaringer:
+- Endepunkter i `Toppunkt`, `Bunnpunkt` og `Ekstremalpunkt`. Ta dem med alle, bare når de gir global
+  største/minste verdi, eller aldri? Hvordan skal åpen og lukket definisjonsmengde skrives? Det er omdiskutert
+  i norsk skole. I dag tas endepunktene i `(f, a, b)` med som om intervallet var lukket (forslag fra agenten).
+- Skal desimalregelen (V1) også gjelde i algebrafeltet og kalkulatoren?
+
+Gjenstår fra gap-analysen: G6 trigonometri på intervall, G7 kjente rekker, G9 sannsynlighet, V5 og noen
+enkeltsaker.
