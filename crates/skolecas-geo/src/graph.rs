@@ -356,6 +356,49 @@ impl Answer {
     }
 }
 
+/// Et topp- eller bunnpunkt.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Turning {
+    pub at: Point2,
+    pub maximum: bool,
+}
+
+/// Det motoren vet om grafen over hele tallinja, til beskrivelser og skjermleser.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GraphFeatures {
+    /// Nullpunktenes `x`, stigende.
+    pub zeros: Vec<f64>,
+    pub turning: Vec<Turning>,
+    /// Det numeriske søket etter nullpunkter så alle løsningene.
+    pub zeros_complete: bool,
+    /// Det samme for topp- og bunnpunktene.
+    pub turning_complete: bool,
+    /// Noe er funnet numerisk.
+    pub approximate: bool,
+}
+
+/// Nullpunkter og topp- og bunnpunkter for en graf; `None` når objektet ikke er en funksjon.
+pub(crate) fn features(state: &State, id: ObjectId) -> Option<GraphFeatures> {
+    graph(state, id)?;
+    let (from, to) = search::WHOLE_LINE;
+    let zeros = roots(state, id, from, to);
+    let turning = extrema(state, id, from, to);
+    Some(GraphFeatures {
+        zeros: zeros.points.iter().map(|p| p.x).collect(),
+        turning: turning
+            .points
+            .iter()
+            .zip(&turning.kinds)
+            .filter_map(|(at, kind)| {
+                Some(Turning { at: *at, maximum: matches!((*kind)?, PointKind::Maximum) })
+            })
+            .collect(),
+        zeros_complete: !zeros.incomplete,
+        turning_complete: !turning.incomplete,
+        approximate: zeros.approximate || turning.approximate,
+    })
+}
+
 /// Skjæringen med y-aksen.
 pub(crate) fn y_intercept(state: &State, id: ObjectId) -> Option<Point2> {
     let y = graph(state, id)?.at(&GeoEnv::new(state), 0.0);

@@ -5,7 +5,7 @@ mod oracle;
 
 use oracle::{Rng, Vals, ev, p};
 use skolecas_cas::{Mode, Solution, eval_command};
-use skolecas_expr::{EmptyEnv, Expr, to_text};
+use skolecas_expr::{Expr, to_text};
 
 fn command(text: &str) -> skolecas_cas::Result<Expr> {
     let Expr::Call { name, args } = p(text) else { panic!("ikke en kommando: {text}") };

@@ -16,7 +16,6 @@ use skolecas_expr::msg;
 use skolecas_geo::{
     Construction, Definition, GeoObject, GeoValue, ObjectId, ObjectKind as Kind, Point2, SpaceValue,
 };
-use skolecas_num::{Kind as Extremum, extrema_checked, roots_checked};
 
 use skolecas_expr::format::{Precision, number_text};
 
@@ -133,16 +132,13 @@ fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Language) 
     let Ok(Expr::Assign { params: Some(params), .. }) = c.definition_expr(o.id) else {
         return String::new();
     };
-    let ([variable], Some(expr)) = (params.as_slice(), o.effective_expr()) else {
-        return String::new();
-    };
-    let env = c.env();
-    let expr = body(expr);
+    let [variable] = params.as_slice() else { return String::new() };
+    let Some(found) = c.graph_features(o.id) else { return String::new() };
     let (from, to) = range;
+    let in_view = |x: f64| x >= from && x <= to;
     let mut out = String::new();
-    let search = roots_checked(expr, variable, &env, from, to);
-    let zeros = search.points;
-    if !search.complete {
+    let zeros: Vec<f64> = found.zeros.iter().copied().filter(|x| in_view(*x)).collect();
+    if !found.zeros_complete {
         out.push_str(&format!(
             "; {}",
             lang.pick(
@@ -171,8 +167,8 @@ fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Language) 
             lang.pick("nullpunkter i utsnittet", "nullpunkt i utsnittet", "zeros in view")
         ));
     }
-    let turning = extrema_checked(expr, variable, &env, from, to);
-    if !turning.complete {
+    let turning: Vec<_> = found.turning.iter().filter(|t| in_view(t.at.x)).collect();
+    if !found.turning_complete {
         out.push_str(&format!(
             "; {}",
             lang.pick(
@@ -181,13 +177,14 @@ fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Language) 
                 "many turning points in view"
             )
         ));
-    } else if turning.points.len() <= FEATURES {
-        for (x, y, kind) in turning.points {
-            let word = match kind {
-                Extremum::Max => lang.pick("toppunkt", "toppunkt", "maximum"),
-                _ => lang.pick("bunnpunkt", "botnpunkt", "minimum"),
+    } else if turning.len() <= FEATURES {
+        for t in turning {
+            let word = if t.maximum {
+                lang.pick("toppunkt", "toppunkt", "maximum")
+            } else {
+                lang.pick("bunnpunkt", "botnpunkt", "minimum")
             };
-            let at = lang.tuple(&[short(x, lang), short(y, lang)]);
+            let at = lang.tuple(&[short(t.at.x, lang), short(t.at.y, lang)]);
             out.push_str(&format!("; {word} {} {at}", lang.pick("i", "i", "at")));
         }
     }

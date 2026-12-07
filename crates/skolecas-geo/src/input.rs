@@ -10,7 +10,7 @@ use crate::command::{self, Kind as GraphKind};
 use crate::compute;
 use crate::construction::{image_source, literal_value};
 use crate::expression;
-use crate::graph;
+use crate::graph::{self, GraphFeatures};
 use crate::lists;
 use crate::naming::{auto_name, is_valid_name, typed_number_name};
 use crate::search::WHOLE_LINE;
@@ -591,6 +591,12 @@ impl Construction {
         let (_, flags) =
             graph::watching(|| graph::definitions(&self.state, kind, ids, from, to));
         Some(none_in_range(kind, flags.incomplete))
+    }
+
+    /// Nullpunktene og topp- og bunnpunktene til grafen `id` over hele tallinja: det samme svaret
+    /// som `Nullpunkt(f)` og `Ekstremalpunkt(f)` gir. `None` når objektet ikke er en graf.
+    pub fn graph_features(&self, id: ObjectId) -> Option<GraphFeatures> {
+        graph::features(&self.state, id)
     }
 
     /// Intervallet det er søkt numerisk i for å finne dette punktet på en graf, når det kan
