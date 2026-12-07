@@ -1098,7 +1098,7 @@ export interface Scene {
 /** Feltet det skrives i. */
 export type Field = "algebra" | "cas" | "calculator" | "sheet";
 
-export const CATEGORIES = ["algebra", "functions", "geometry", "space", "statistics", "probability", "sheet", "cas", "lists", "text"] as const;
+export const CATEGORIES = ["algebra", "functions", "geometry", "space", "statistics", "probability", "sheet", "cas", "lists", "text", "python"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export interface HelpSignature {
