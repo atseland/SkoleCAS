@@ -170,8 +170,13 @@ pub fn is_single_command(expr: &Expr, lookup: &dyn Lookup) -> bool {
 
 /// Sett inn definisjonene, regn ut kommandoene og forenkle.
 pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
-    let mut evaluator =
-        Evaluator { lookup, expansions: 0, sequences: Tables::default(), restrictions: Vec::new(), graph: None };
+    let mut evaluator = Evaluator {
+        lookup,
+        expansions: 0,
+        sequences: Tables::default(),
+        restrictions: Vec::new(),
+        graph: None,
+    };
     match expr {
         Expr::Assign { name, params, value, domain } => {
             let bound: Names = params.iter().flatten().cloned().collect();
@@ -226,8 +231,13 @@ fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<E
 
 /// Sett inn definisjonene uten å forenkle (kommandoene regnes ut).
 pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
-    let mut evaluator =
-        Evaluator { lookup, expansions: 0, sequences: Tables::default(), restrictions: Vec::new(), graph: None };
+    let mut evaluator = Evaluator {
+        lookup,
+        expansions: 0,
+        sequences: Tables::default(),
+        restrictions: Vec::new(),
+        graph: None,
+    };
     match expr {
         Expr::Assign { name, params, value, domain } => {
             let bound: Names = params.iter().flatten().cloned().collect();

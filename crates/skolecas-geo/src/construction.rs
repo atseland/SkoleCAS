@@ -197,8 +197,11 @@ impl State {
         else {
             return;
         };
-        if self.objects.get(&id).is_some_and(|o| o.value != value || o.incomplete != flags.incomplete || o.approximate != flags.approximate)
-            && let Ok(object) = self.get_mut(id)
+        if self.objects.get(&id).is_some_and(|o| {
+            o.value != value
+                || o.incomplete != flags.incomplete
+                || o.approximate != flags.approximate
+        }) && let Ok(object) = self.get_mut(id)
         {
             object.value = value;
             object.incomplete = flags.incomplete;

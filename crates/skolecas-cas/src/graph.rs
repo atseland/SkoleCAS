@@ -50,12 +50,7 @@ pub struct GraphPoints {
 /// Punktene til `f` (en funksjon med eventuell definisjonsmengde, eller et uttrykk) i variabelen
 /// `var`. Uten `range` gjelder hele definisjonsmengden. Med `range` er det punktene i det lukkede
 /// intervallet; topp- og bunnpunktene er da bare de indre og endene av definisjonsmengden.
-pub fn graph_points(
-    wanted: Wanted,
-    f: &Expr,
-    var: &str,
-    range: Option<(f64, f64)>,
-) -> GraphPoints {
+pub fn graph_points(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> GraphPoints {
     // Merkene hører til kallet her, ikke til CAS-raden som kanskje er i gang.
     let outer = (budget::take_approximated(), budget::take_incomplete());
     let found = budget::best_effort(|| search(wanted, f, var, range));
@@ -79,10 +74,16 @@ fn attempt(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> At
     let result = run(wanted, f, var, range);
     let (approximate, incomplete) = (budget::take_approximated(), budget::take_incomplete());
     match result {
-        Ok((points, exact)) => Attempt { points, approximate: approximate || !exact, complete: !incomplete },
+        Ok((points, exact)) => {
+            Attempt { points, approximate: approximate || !exact, complete: !incomplete }
+        }
         // Et intervallsøk uten treff (`nothing_found`) eller en strekning av nuller er ikke et søk
         // som mistet noe. `noSolutionTryInterval` (hele tallinja, ingen treff) er ikke et bevis.
-        Err(e) => Attempt { points: Vec::new(), approximate, complete: !incomplete && is_empty_answer(&e, range) },
+        Err(e) => Attempt {
+            points: Vec::new(),
+            approximate,
+            complete: !incomplete && is_empty_answer(&e, range),
+        },
     }
 }
 

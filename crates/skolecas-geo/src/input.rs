@@ -14,10 +14,10 @@ use crate::graph::{self, GraphFeatures};
 use crate::lists;
 use crate::naming::{auto_name, is_valid_name, typed_number_name};
 use crate::search::WHOLE_LINE;
-use skolecas_cas::GRAPH_RANGE;
 use crate::style::PALETTE;
 use crate::symbolic::{self, StateLookup};
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, SliderSpec};
+use skolecas_cas::GRAPH_RANGE;
 
 /// Flest punkter ett forslag lager.
 const MAX_SUGGESTED: usize = 50;
@@ -74,10 +74,7 @@ fn no_points() -> GeoError {
 /// Meldingen når et numerisk søk i [`GRAPH_RANGE`] ikke fant noe.
 fn none_in_range(kind: GraphKind, incomplete: bool) -> GeoError {
     const {
-        assert!(
-            GRAPH_RANGE.0 == -20.0 && GRAPH_RANGE.1 == 20.0,
-            "meldingene nevner intervallet"
-        );
+        assert!(GRAPH_RANGE.0 == -20.0 && GRAPH_RANGE.1 == 20.0, "meldingene nevner intervallet");
     }
     let nothing = match kind {
         GraphKind::Roots => msg!("geo.noRoots"),
@@ -588,8 +585,7 @@ impl Construction {
         let definition = graph::definition(&self.state, kind, ids, 0, WHOLE_LINE)?;
         graph::limited_search(&self.state, &definition)?;
         let (from, to) = WHOLE_LINE;
-        let (_, flags) =
-            graph::watching(|| graph::definitions(&self.state, kind, ids, from, to));
+        let (_, flags) = graph::watching(|| graph::definitions(&self.state, kind, ids, from, to));
         Some(none_in_range(kind, flags.incomplete))
     }
 

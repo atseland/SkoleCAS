@@ -3,10 +3,12 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-use skolecas_expr::domain::{self, Bounds};
 use skolecas_cas::{GRAPH_RANGE, GraphPoint, GraphPoints, PointKind, Wanted};
+use skolecas_expr::domain::{self, Bounds};
 use skolecas_expr::{BinaryOp, BindVar, Expr, eval_f64};
-use skolecas_num::{Viewport, implicit_curve, roots_in_checked, sample_function, sample_parametric};
+use skolecas_num::{
+    Viewport, implicit_curve, roots_in_checked, sample_function, sample_parametric,
+};
 
 use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
@@ -511,11 +513,7 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
         let difference = |x: f64| (x - c.x).powi(2) + (f(x) - c.y).powi(2) - r * r;
         let Some((lo, hi)) = bounded(c.x - r, c.x + r) else { return Answer::of(Vec::new()) };
         let (xs, incomplete) = numeric_zeros(&difference, lo, hi);
-        return Answer {
-            incomplete,
-            approximate: true,
-            ..Answer::of(on_graph(xs))
-        };
+        return Answer { incomplete, approximate: true, ..Answer::of(on_graph(xs)) };
     }
     if let GeoValue::Conic(c) = &other.value {
         let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
@@ -544,9 +542,7 @@ fn crossings(
 ) -> Answer {
     let found = search::points(state, Wanted::Roots, difference, interval(from, to));
     match found {
-        Some(found) => {
-            Answer::from_engine(&found, |p| f(p.x)).filtered(|p| p.is_finite())
-        }
+        Some(found) => Answer::from_engine(&found, |p| f(p.x)).filtered(|p| p.is_finite()),
         None => Answer::of_none(),
     }
 }
