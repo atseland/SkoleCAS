@@ -24,7 +24,7 @@ pub(crate) const INTEGER: &str = "Heltall";
 /// Merket for vinkler i grader.
 pub(crate) const DEGREES: &str = "Grader";
 
-const PERIODIC_NAMES: [&str; 8] = ["k", "n", "m", "j", "h", "p", "q", "r"];
+pub(crate) const PERIODIC_NAMES: [&str; 8] = ["k", "n", "m", "j", "h", "p", "q", "r"];
 const INVERSE: [&str; 5] = ["asin", "acos", "atan", "acot", "atan2"];
 
 /// Merk løsningene med en heltallsparameter, og kall den `k` når navnet er ledig.
@@ -373,6 +373,17 @@ fn period(e: &Expr, degrees: bool, latex: bool) -> String {
 }
 
 fn value(e: &Expr, k: Option<&str>, degrees: bool, latex: bool) -> String {
+    // Et punkt `(π/2 + k·2π, 1)`: hver koordinat skrives for seg.
+    if let Expr::Tuple(items) = e
+        && k.is_some()
+    {
+        let parts: Vec<String> = items.iter().map(|i| value(i, k, degrees, latex)).collect();
+        return if latex {
+            format!(r"\left({}\right)", parts.join(", "))
+        } else {
+            format!("({})", parts.join(", "))
+        };
+    }
     if let Some(k) = k
         && let Some((offsets, p)) = periodic_parts(e, k)
     {

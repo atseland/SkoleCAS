@@ -3,13 +3,19 @@ use skolecas_cas::{Mode, eval_command, simplify};
 use skolecas_expr::{Expr, parse, to_text};
 
 fn run(text: &str) -> String {
-    let e = parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
+    let e = match text.split_once('(') {
+        Some((head, rest)) if rest.contains(":=") && skolecas_cas::is_command(head) => {
+            let inner = rest.strip_suffix(')').unwrap();
+            Expr::call(head, vec![parse(inner).unwrap()])
+        }
+        _ => parse(text).unwrap_or_else(|e| panic!("{text}: {e}")),
+    };
     let r = match e {
-        Expr::Call { name, args } => eval_command(&name, &args, Mode::Exact),
+        Expr::Call { name, args } if skolecas_cas::is_command(&name) => eval_command(&name, &args, Mode::Exact),
         other => simplify(&other),
     };
     match r {
-        Ok(e) => to_text(&e),
+        Ok(e) => format!("{}   [{}]", skolecas_cas::display_text(&e), to_text(&e)),
         Err(e) => format!("ERR {e}"),
     }
 }
@@ -17,14 +23,9 @@ fn run(text: &str) -> String {
 #[test]
 fn probe() {
     for t in [
-        "Løs(sin(x) = 0, x >= 0)",
-        "Løs({sin(x) = 0, x > 0}, x)",
-        "Løs({cos(x) = 1/2, x <= 1}, x)",
-        "Løs({sin(x) = 0, x >= 1000}, x)",
-        "Løs((12*m - cos(6*m) + 1)/m = 12, m)",
-        "Løs(Integral(sin(m x) + 2, x, 0, 6) = 12, m)",
-        "Nullpunkt(sin(x))",
-        "Løs(sin(x)=0)",
+        "Løs(sin(1/x) = 0)",
+        "Løs(sin(x)/x = 0)",
+        "Løs(sin(x^2) = 0)",
     ] {
         println!("{t}\n   => {}", run(t));
     }

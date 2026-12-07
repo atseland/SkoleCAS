@@ -1251,6 +1251,9 @@ pub fn conditional(input: &Expr, var: &str, sols: &[Solution], signs: &[(&str, f
             let extra: Vec<String> =
                 symbols(e).into_iter().filter(|n| !params.contains(n)).collect();
             let range: Vec<i64> = if extra.is_empty() { vec![0] } else { (-60..=60).collect() };
+            // Grenser på heltallsparameteren (`k ≠ 0`) gjelder hvert medlem for seg.
+            let (limits, conditions): (Vec<&Expr>, Vec<&Expr>) =
+                conditions.iter().partition(|c| symbols(c).iter().any(|n| extra.contains(n)));
             if !conditions.iter().all(|c| truth(c, &env)) {
                 continue;
             }
@@ -1259,6 +1262,9 @@ pub fn conditional(input: &Expr, var: &str, sols: &[Solution], signs: &[(&str, f
                 let mut at = env.clone();
                 for n in &extra {
                     at = at.with(n, k as f64);
+                }
+                if !limits.iter().all(|c| truth(c, &at)) {
+                    continue;
                 }
                 let x = ev(e, &at);
                 if !x.is_finite() {
@@ -1292,7 +1298,16 @@ pub fn conditional(input: &Expr, var: &str, sols: &[Solution], signs: &[(&str, f
         } else {
             30.0
         };
+        // Medlemmer som `1/(kπ)` (`k ≠ 0`) samler seg mot null; de nærmeste ses ikke av en endelig
+        // prøve.
+        let limited = sols.iter().any(|s| {
+            matches!(s, Solution::Values { conditions, .. }
+                if conditions.iter().any(|c| symbols(c).iter().any(|n| !params.contains(n))))
+        });
         for root in scan_roots(&l, &r, var, &env, -reach, reach, 4_000) {
+            if limited && root.abs() < 0.05 {
+                continue;
+            }
             let v = env.with(var, root);
             // `scan_roots` prøver alltid heltallene opp til 50.
             if root.abs() > reach || !allowed(root) || degenerate(&l, &v) || degenerate(&r, &v) {

@@ -10,7 +10,7 @@ use crate::error::Result;
 use crate::node::{self, Node};
 use crate::numeric::Fun;
 use crate::simplify::simplify;
-use crate::solve::{self, Domain, Root};
+use crate::solve::{self, Domain, KLimits, Root, Test};
 
 /// Punkter `x(k)` for hvert heltall `k`, med verdien funksjonen har der.
 pub(crate) struct Family {
@@ -23,6 +23,8 @@ pub(crate) struct Family {
     /// `x(0)` og avstanden mellom to etterfølgende punkter. `x` er lineær i `k`.
     pub origin: f64,
     pub step: f64,
+    /// Heltallene `k` familien gjelder for, fra definisjonsmengden (`x ≥ 0` gir `k ≥ 0`).
+    pub limits: KLimits,
 }
 
 /// De endelig mange punktene og familiene ved siden av dem.
@@ -52,12 +54,45 @@ fn family(x: &Node, param: &str, f: &Node, var: &str, kind: Option<PointKind>) -
         kind,
         origin,
         step,
+        limits: KLimits::default(),
     })
+}
+
+/// Grensene definisjonsmengden `domain` setter på familien. Medlemmene prøves rundt stedet der
+/// familien krysser en kant av definisjonsmengden.
+fn limit(
+    mut family: Family,
+    f: &Node,
+    var: &str,
+    (domain, strict): (&[Constraint], bool),
+) -> Option<Family> {
+    if domain.is_empty() {
+        return Some(family);
+    }
+    let center = solve::boundaries(domain, var)
+        .first()
+        .map_or(0, |b| ((b - family.origin) / family.step).round() as i64);
+    let mut root = Root::exact(family.x.clone());
+    root.param = Some(family.param.clone());
+    let test = Test { conditions: domain, guards: &[], f, var };
+    match solve::family_limits(&root, &test, center) {
+        Some(limits) => family.limits = limits,
+        // Definisjonsmengden gjentar seg (`tan`) eller kan ikke leses som grenser: medlemmer
+        // utenfor er ikke definert, og punktene sjekkes ett for ett når de settes inn.
+        None if strict => return None,
+        None => {}
+    }
+    Some(family)
 }
 
 /// Løsningene av `f = 0` når noen av dem har en heltallsparameter. `None` når likningen ikke lar
 /// seg løse, ikke har slike løsninger, eller en familie ikke er lineær i parameteren.
-pub(crate) fn zeros(f: &Node, var: &str, domain: &[Constraint]) -> Result<Option<Found>> {
+pub(crate) fn zeros(
+    f: &Node,
+    var: &str,
+    domain: &[Constraint],
+    strict: bool,
+) -> Result<Option<Found>> {
     let Ok(roots) = solve::equation(&convert::to_expr(f)?, var, Domain::Real) else {
         return Ok(None);
     };
@@ -67,10 +102,14 @@ pub(crate) fn zeros(f: &Node, var: &str, domain: &[Constraint]) -> Result<Option
     let mut found = Found { fixed: Vec::new(), families: Vec::new() };
     for root in roots.list {
         match root.param.clone() {
-            Some(param) => match family(&root.value, &param, f, var, None) {
-                Some(family) => found.families.push(family),
-                None => return Ok(None),
-            },
+            Some(param) => {
+                let made = family(&root.value, &param, f, var, None)
+                    .and_then(|fam| limit(fam, f, var, (domain, strict)));
+                match made {
+                    Some(family) => found.families.push(family),
+                    None => return Ok(None),
+                }
+            }
             None if domain.iter().all(|c| c.holds(var, &root)) => found.fixed.push(root),
             None => {}
         }
@@ -91,7 +130,11 @@ fn kind_at(d: &Node, var: &str, at: f64, others: &[f64]) -> Result<Option<PointK
 /// Topp- og bunnpunktene til `f` når alle nullpunktene til `f'` er familier. Typen skifter
 /// gjerne mellom annenhvert punkt (`cos(x) = 0` gir `π/2 + k·π`), så en familie deles i to når
 /// det trengs. `None` når `f'` har andre nullpunkter, en knekk, eller typene ikke gjentar seg.
-pub(crate) fn extrema(f: &Node, var: &str) -> Result<Option<Vec<Family>>> {
+pub(crate) fn extrema(
+    f: &Node,
+    var: &str,
+    (domain, strict): (&[Constraint], bool),
+) -> Result<Option<Vec<Family>>> {
     let f = simplify(f)?;
     let d = calculus::derivative(&f, var, 1)?;
     if d.is_zero() || !kinks(&f, &d, var, None).is_ok_and(|k| k.is_empty()) {
@@ -136,5 +179,12 @@ pub(crate) fn extrema(f: &Node, var: &str) -> Result<Option<Vec<Family>>> {
         }
     }
     out.retain(|family| matches!(family.kind, Some(PointKind::Maximum | PointKind::Minimum)));
-    Ok(Some(out))
+    let mut limited = Vec::new();
+    for family in out {
+        match limit(family, &f, var, (domain, strict)) {
+            Some(family) => limited.push(family),
+            None => return Ok(None),
+        }
+    }
+    Ok(Some(limited))
 }

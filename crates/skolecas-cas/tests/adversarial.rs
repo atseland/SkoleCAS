@@ -545,7 +545,6 @@ const MUST_REFUSE: &[&str] = &[
     "Løs(x^2 = a, x, a > 1)",
     "Løs(x^2 = 4, x, y > 0)",
     "Løs(x^2 = a, x, {a > 0, a < 0})",
-    "Løs(sin(x) = 0, x, x > 0)",
     // Et numerisk søk uten treff er ingen tom løsningsmengde.
     "NLøs(e^x = 2x, x, 0, 5)",
     "NLøs(x^2 = -1)",
@@ -562,7 +561,6 @@ const MUST_REFUSE: &[&str] = &[
     "Produkt(k, k, 1, n)",
     "Produkt(k, k, 1, 100000)",
     "Fakultet(1/2, 3)",
-    "Løs(sin(x)/x = 0)",
     "Løs(sin(5x)/sin(x) = 0)",
     "Løs(floor(x) > 2)",
     "KLøs(e^x = -1)",

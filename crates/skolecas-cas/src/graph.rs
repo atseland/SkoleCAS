@@ -68,6 +68,11 @@ pub struct PointFamily {
     pub origin: f64,
     /// `x(k + 1) - x(k)`; `x` er lineær i `k`.
     pub step: f64,
+    /// Familien gjelder bare for `k ≥ low`, `k ≤ high` og ikke for `except` (fra
+    /// definisjonsmengden: `x ≥ 0` gir `low = 0`).
+    pub low: Option<i64>,
+    pub high: Option<i64>,
+    pub except: Vec<i64>,
 }
 
 /// Høyst så mange punkter fra familiene settes inn for ett utsnitt. Et svært utzoomet utsnitt gir
@@ -109,6 +114,12 @@ impl GraphPoints {
                 complete = false;
             }
             for k in lo as i64..=hi as i64 {
+                if family.low.is_some_and(|l| k < l)
+                    || family.high.is_some_and(|h| k > h)
+                    || family.except.contains(&k)
+                {
+                    continue;
+                }
                 let (Some(x), Some(value)) = (family.at(k, &family.x), family.at(k, &family.value))
                 else {
                     continue;
@@ -262,19 +273,22 @@ fn done(a: Attempt, range: Option<(f64, f64)>, searched: Option<(f64, f64)>) -> 
 /// Den generelle løsningen for hele tallinja, når funksjonen har en: punktene som familier. En
 /// funksjon med oppgitt definisjonsmengde får ikke det; den har sitt eget (endelige) søk.
 fn periodic_answer(wanted: Wanted, f: &Expr, var: &str) -> Option<GraphPoints> {
-    if matches!(f, Expr::Assign { domain: Some(_), .. }) {
+    // En definisjonsmengde med to ender har sitt eget (endelige) søk.
+    let given = matches!(f, Expr::Assign { domain: Some(_), .. });
+    if given && crate::search_area(f, var, None).is_some() {
         return None;
     }
     let found = budget::run(&[f], || {
         let node = crate::function_node(f)?;
         let (fixed, families) = match wanted {
             Wanted::Roots => {
-                let Some(found) = periodic::zeros(&node, var, &crate::domain_of(f, var)?)? else {
+                let domain = crate::domain_of(f, var)?;
+                let Some(found) = periodic::zeros(&node, var, &domain, given)? else {
                     return Ok(None);
                 };
                 (found.fixed, found.families)
             }
-            Wanted::Extrema => match periodic::extrema(&node, var)? {
+            Wanted::Extrema => match periodic::extrema(&node, var, (&crate::domain_of(f, var)?, given))? {
                 Some(families) => (Vec::new(), families),
                 None => return Ok(None),
             },
@@ -288,6 +302,9 @@ fn periodic_answer(wanted: Wanted, f: &Expr, var: &str) -> Option<GraphPoints> {
                 kind: family.kind,
                 origin: family.origin,
                 step: family.step,
+                low: family.limits.low,
+                high: family.limits.high,
+                except: family.limits.except.clone(),
             });
         }
         let points = fixed.iter().filter_map(zero).collect();

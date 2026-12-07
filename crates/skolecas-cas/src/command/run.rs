@@ -337,13 +337,11 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
         Command::Roots => {
             return match crate::roots(&f, &var, None) {
                 Ok(list) => Ok(Expr::List(list)),
-                // Uendelig mange nullpunkter uten definisjonsmengde: den generelle løsningen, på
-                // samme form som `Løs(f = 0)` (`x = k·π (k ∈ ℤ)`).
-                Err(CasError::Unsupported(m))
-                    if m.code == msg!("cas.infinitelyManyPoints").code
-                        && !matches!(first, Expr::Assign { domain: Some(_), .. }) =>
-                {
-                    general_zeros(&f, &var)
+                // Uendelig mange nullpunkter: den generelle løsningen, på samme form som
+                // `Løs(f = 0)` (`x = k·π (k ∈ ℤ)`). En halvåpen definisjonsmengde gir grenser på
+                // `k`: `Løs({f = 0, x ≥ 0}, x)` gir `x = k·π (k ∈ ℤ, k ≥ 0)`.
+                Err(CasError::Unsupported(m)) if m.code == msg!("cas.infinitelyManyPoints").code => {
+                    general_zeros(&f, &var, wrong)
                 }
                 Err(e) => Err(e),
             };
@@ -355,7 +353,19 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
         // Et terrassepunkt er ikke et ekstremalpunkt; det finnes bare via `Terrassepunkt`.
         _ => &[PointKind::Maximum, PointKind::Minimum],
     };
-    let found = crate::stationary_points(&f, &var, None, None, kinds)?;
+    let found = match crate::stationary_points(&f, &var, None, None, kinds) {
+        Ok(found) => found,
+        Err(CasError::Unsupported(m))
+            if m.code == msg!("cas.infinitelyManyPoints").code
+                && !kinds.contains(&PointKind::Terrace) =>
+        {
+            return general_extrema(&f, &var, kinds).map_err(|e| match e {
+                CasError::Unsupported(_) => CasError::Unsupported(m),
+                other => other,
+            });
+        }
+        Err(e) => return Err(e),
+    };
     // `Ekstremalpunkt` gir flere typer i samme liste; da står typen foran hvert punkt.
     let labelled = kinds.len() > 1;
     Ok(Expr::List(
@@ -369,13 +379,65 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
     ))
 }
 
-/// Den generelle løsningen av `f = 0`, som `Løs` skriver den.
-fn general_zeros(f: &Expr, var: &str) -> Result<Expr> {
+/// Topp- og bunnpunktene som familier med heltallsparameter: `(π/2 + k·2π, 1)` med `k ∈ ℤ`.
+/// Typen står foran punktet når flere typer er med, som i den endelige listen.
+fn general_extrema(f: &Expr, var: &str, kinds: &[PointKind]) -> Result<Expr> {
+    let node = crate::function_node(f)?;
+    let strict = matches!(f, Expr::Assign { domain: Some(_), .. });
+    let domain = crate::domain_of(f, var)?;
+    let Some(families) = crate::analysis::periodic::extrema(&node, var, (&domain, strict))? else {
+        return unsupported(msg!("cas.infinitelyManyPoints"));
+    };
+    let mut known = f.free_symbols();
+    known.insert(var.to_owned());
+    let Some(name) = angle::PERIODIC_NAMES.iter().find(|n| !known.contains(**n)) else {
+        return unsupported(msg!("cas.infinitelyManyPoints"));
+    };
+    let k = crate::node::sym(name);
+    let labelled = kinds.len() > 1;
+    let mut items = Vec::new();
+    for family in families {
+        let Some(kind) = family.kind.filter(|k| kinds.contains(k)) else { continue };
+        let x = crate::simplify::simplify(&family.x.subs(&family.param, &k))?;
+        // Verdien er den samme for hele familien: regn den ut for `k = 0` og kontroller resten.
+        let at = |i: i64| family.value.subs(&family.param, &crate::node::n(i));
+        let y = crate::simplify::simplify(&at(0))?;
+        let same = |i: i64| {
+            let (a, b) = (crate::numeric::value(&at(i)), crate::numeric::value(&y));
+            a.zip(b).is_some_and(|(a, b)| (a - b).abs() <= 1e-9 * (1.0 + b.abs()))
+        };
+        if y.has_symbols() || ![1, 2, 3, -1, -2].into_iter().all(same) {
+            return unsupported(msg!("cas.infinitelyManyPoints"));
+        }
+        let point = Expr::Tuple(vec![crate::convert::to_expr(&x)?, crate::convert::to_expr(&y)?]);
+        let item = match labelled {
+            true => Expr::equation(Expr::symbol(label(kind)), point),
+            false => point,
+        };
+        let mut args = vec![item];
+        for c in family.limits.constraints(&k) {
+            args.push(crate::condition::relation(&c)?);
+        }
+        args.push(Expr::call(angle::INTEGER, vec![Expr::symbol(*name)]));
+        items.push(Expr::call(crate::condition::WHEN, args));
+    }
+    Ok(Expr::List(items))
+}
+
+/// Den generelle løsningen av `f = 0`, som `Løs` skriver den. Har funksjonen en definisjonsmengde
+/// med grenser på den ukjente, følger de med som i `Løs({f = 0, x ≥ 0}, x)`.
+fn general_zeros(f: &Expr, var: &str, wrong: Wrong) -> Result<Expr> {
     let body = match f {
         Expr::Assign { value, .. } => &**value,
         other => other,
     };
     let equation = Expr::equation(body.clone(), Expr::int(0));
+    if let Expr::Assign { domain: Some(domain), .. } = f {
+        let Some(bounds) = restricted_solve(f, &[], domain) else {
+            return unsupported(msg!("cas.infinitelyManyPoints"));
+        };
+        return solve(Command::Solve, &equation, &bounds, wrong);
+    }
     let vars = [var.to_owned()];
     let mut list = crate::solve_assuming(&equation, &vars, Domain::Real, &Assumptions::new())?;
     angle::mark_periodic(&mut list, &equation, &vars);
