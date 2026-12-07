@@ -48,7 +48,6 @@ mod aggregate;
 mod csv;
 mod edit;
 mod error;
-mod exact;
 mod format;
 mod formula;
 mod functions;

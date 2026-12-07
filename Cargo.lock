@@ -2986,6 +2986,9 @@ dependencies = [
 name = "skolecas-num"
 version = "0.1.0"
 dependencies = [
+ "num-bigint",
+ "num-rational",
+ "num-traits",
  "serde",
  "skolecas-expr",
 ]
@@ -2994,9 +2997,6 @@ dependencies = [
 name = "skolecas-sheet"
 version = "0.1.0"
 dependencies = [
- "num-bigint",
- "num-rational",
- "num-traits",
  "serde",
  "serde_json",
  "skolecas-expr",

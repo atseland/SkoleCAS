@@ -53,12 +53,12 @@ pub fn reduce(op: ListOp, items: &[Expr], values: &[f64]) -> Result<Expr> {
         v.into_iter().map(|(_, e)| e.clone()).collect::<Vec<_>>()
     };
     // Medianen av `count` ledd fra plass `from` i den sorterte rekken.
-    let median_of = |sorted: &[Expr], from: usize, count: usize| {
-        match skolecas_num::median_places(from, count) {
+    let median_of =
+        |sorted: &[Expr], from: usize, count: usize| match skolecas_num::median_places(from, count)
+        {
             (k, None) => sorted[k].clone(),
             (k, Some(l)) => over(add(vec![sorted[k].clone(), sorted[l].clone()]), 2),
-        }
-    };
+        };
     let variance = |divisor: usize| -> Result<Expr> {
         let middle = crate::simplify(&mean())?;
         let squares = items

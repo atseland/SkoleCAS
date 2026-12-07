@@ -389,7 +389,7 @@ fn names_defined_in_cas_rows_are_suggested_there() {
 fn context_decides_what_is_offered() {
     let s = session();
     assert!(at_end(&s, "Midt", &context(Field::Cas)).suggestions.is_empty());
-    assert!(at_end(&s, "Kvart", &context(Field::Algebra)).suggestions.is_empty());
+    assert!(at_end(&s, "AntallH", &context(Field::Algebra)).suggestions.is_empty());
     // Regnearket gir forslag bare i formler.
     assert!(at_end(&s, "Snit", &context(Field::Sheet)).suggestions.is_empty());
     assert_eq!(at_end(&s, "=Snit", &context(Field::Sheet)).suggestions[0].id, "Snitt");
@@ -544,8 +544,6 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
 
 /// Navn som står i flere oppføringer, og hvordan motoren avgjør hvilken som menes.
 const DISPATCHED: &[(&str, &[&str])] = &[
-    // Med tre punkter er `Median` medianen i trekanten.
-    ("Median", &["Median", "Medianlinje"]),
     // Med tall er `Normal` fordelingen, med geometri den vinkelrette linjen.
     ("Normal", &["Normalfordeling", "Vinkelrett"]),
     // Hjørnene i en mangekant og toppunktene til et kjeglesnitt.

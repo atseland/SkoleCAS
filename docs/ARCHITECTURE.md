@@ -31,9 +31,13 @@ crates/
                     polynomer med flyttallskoeffisienter.
   skolecas-num      Numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver,
                     rotfinning (ett søk: `roots_in_checked`), numerisk integrasjon, differensiallikninger,
-                    regresjon, statistikk og sannsynlighetsfordelinger.
+                    regresjon, statistikk (`summarize`: den ene flyttallsregningen for Sum, Maks, Snitt,
+                    Median, kvartiler m.fl., og `exact`: nøyaktige summer for regnearket) og
+                    sannsynlighetsfordelinger.
   skolecas-cas      Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
                     expand, faktoriser, løs, derivere, integrere, grenser, summer, ODE og matriser.
+                    `reduce` er den eksakte regningen for Sum, Produkt, Min, Maks, Snitt, Median,
+                    kvartiler, varians og standardavvik av flere ledd.
                     Numerisk fallback går gjennom skolecas-num.
   skolecas-sheet    Regneark: celler, referanser, formler og omregning.
   skolecas-space    3D: flater, kurver og 3D-geometri med tegnelister for 3D-visningen.
@@ -54,7 +58,7 @@ sier):
 - `expr` avhenger ikke av andre crates i arbeidsområdet.
 - `expr ← doc`: doc bruker expr til feilmeldingene.
 - `expr ← num ← cas`: num kjenner ikke den symbolske motoren, og cas bruker num til alt numerisk.
-- `expr ← sheet` (num bare i testene, som sammenligningsgrunnlag); `expr ← space`.
+- `expr, num ← sheet` (regnearket regner flyttall med `skolecas_num::exact` og leser medianer og kvartiler fra num); `expr ← space`.
 - `expr, num, cas, sheet, space ← geo`.
 - `expr, cas, num, geo, space, doc ← api ← src-tauri`. Regnearket når api gjennom geo.
 
@@ -71,6 +75,14 @@ sier):
 - `Session` har metodene bak kommandoene, blant annet `eval_input`, `draw_list`, `undo`/`redo`,
   `cas_eval` (`session/rows.rs`), `tool_click` (`session/tools.rs`) og `save_to`/`open`
   (`session/storage.rs`).
+- Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`,
+  `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. De tar én liste eller flere
+  ledd og betyr det samme i CAS-raden, algebrafeltet og kalkulatoren, uansett store og små
+  bokstaver (`max` er et alias). Eksakt regning er `skolecas_cas::reduce`, flyttall er
+  `skolecas_num::summarize`; regnearket har egne Excel-navn og former (`SheetOp`) og deler bare
+  regnemåten. Kallet med feil form (`Maks(x^2, x, 0, 2)`, `Median()`) gir en feilmelding.
+  Mellomregelen `commands::is_series_form` skiller rekken `Sum(k^2, k, 1, 10)` fra summen av fire
+  ledd, til semikolon er bygd (docs/inntasting.md). `Lengde` er bare geometrisk lengde.
 - `DrawList` – liste av primitiver (`DrawItem`: polylinje, punkt, tekst, polygon, sirkel, markør,
   tekstboks) i verdenskoordinater med stil; frontend transformerer til skjerm.
 

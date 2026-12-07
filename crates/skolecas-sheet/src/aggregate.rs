@@ -14,9 +14,9 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::error::CellError;
-use crate::exact::Exact;
 use crate::refs::{CellRange, CellRef};
 use crate::sheet::{LEAVES, Sheet, Value, segments};
+use skolecas_num::exact::Exact;
 
 /// Rader i det minste strekket som huskes. Færre leses raskere enn de huskes.
 const LEAF: u16 = 16;

@@ -777,8 +777,8 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(SYM, signature::SERIES),
             f(S, &["Område"]),
-            f(S, &["Tall", "Tall", "…"]),
-            f(A | C, &["Liste"]),
+            f(ALL, &["Tall", "Tall", "…"]),
+            f(SYM, &["Liste"]),
         ],
         [
             "Summerer et uttrykk over hele tall (også til en bokstavgrense), tallene i en liste eller celler i regnearket.",
@@ -788,7 +788,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             ex(SYM, "Sum(k^2, k, 1, 10)"),
             ex(C | K, "Sum(k^2, k, 1, n)"),
-            ex(S, "Sum(2, 4, 9)"),
+            ex(ALL, "Sum(2, 4, 9)"),
         ],
     ),
     command(
@@ -796,14 +796,20 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Produkt", "Product", "product"],
         &[
             f(SYM, signature::SERIES),
-            f(A | C, &["Liste"]),
+            f(S, &["Område"]),
+            f(ALL, &["Tall", "Tall", "…"]),
+            f(SYM, &["Liste"]),
         ],
         [
             "Ganger sammen et uttrykk for hele tall fra og til, eller tallene i en liste.",
             "Gongar saman eit uttrykk for heile tal frå og til, eller tala i ei liste.",
             "Multiplies an expression over a range of integers, or the numbers in a list.",
         ],
-        &[ex(SYM, "Produkt(k, k, 1, 5)"), ex(A | C, "Produkt({2, 3, 4})")],
+        &[
+            ex(SYM, "Produkt(k, k, 1, 5)"),
+            ex(ALL, "Produkt(2, 3, 4)"),
+            ex(SYM, "Produkt({2, 3, 4})"),
+        ],
     ),
     command(
         Category::Lists,
@@ -1059,17 +1065,17 @@ pub(super) static ENTRIES: &[Entry] = &[
     function(
         Category::Lists,
         &["min"],
-        &[f(ALL, &["Tall", "Tall", "…"])],
+        &[f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         ["Det minste av tallene.", "Det minste av tala.", "The smallest of the numbers."],
-        &[ex(ALL, "min(4, 2, 9)")],
+        &[ex(ALL, "min(4, 2, 9)"), ex(SYM, "min({4, 2, 9})")],
     )
     .hidden(&["minimum"]),
     function(
         Category::Lists,
         &["max"],
-        &[f(ALL, &["Tall", "Tall", "…"])],
+        &[f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         ["Det største av tallene.", "Det største av tala.", "The largest of the numbers."],
-        &[ex(ALL, "max(4, 2, 9)")],
+        &[ex(ALL, "max(4, 2, 9)"), ex(SYM, "max({4, 2, 9})")],
     )
     .hidden(&["maks", "maksimum"]),
     // Statistikk.
@@ -1078,41 +1084,41 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Snitt", "Mean", "Gjennomsnitt", "Average"],
         &[
             f(S, &["Område"]),
-            f(S, &["Tall", "Tall", "…"]),
-            f(A | C, &["Liste"]),
+            f(ALL, &["Tall", "Tall", "…"]),
+            f(SYM, &["Liste"]),
         ],
         ["Gjennomsnittet av tallene.", "Gjennomsnittet av tala.", "The mean of the numbers."],
-        &[ex(S, "Snitt(3, 5, 10)"), ex(A | C, "Snitt({3, 5, 10})")],
+        &[ex(ALL, "Snitt(3, 5, 10)"), ex(SYM, "Snitt({3, 5, 10})")],
     ),
     command(
         Category::Statistics,
         &["Median"],
         &[
             f(S, &["Område"]),
-            f(S, &["Tall", "Tall", "…"]),
-            f(A | C, &["Liste"]),
+            f(ALL, &["Tall", "Tall", "…"]),
+            f(SYM, &["Liste"]),
         ],
         [
             "Den midterste verdien når tallene sorteres.",
             "Den midtarste verdien når tala blir sorterte.",
             "The middle value when the numbers are sorted.",
         ],
-        &[ex(S, "Median(7, 1, 4, 9)"), ex(A | C, "Median({7, 1, 4, 9})")],
+        &[ex(ALL, "Median(7, 1, 4, 9)"), ex(SYM, "Median({7, 1, 4, 9})")],
     ),
     command(
         Category::Statistics,
         &["Standardavvik", "Stdev", "Stdav"],
         &[
             f(S, &["Område"]),
-            f(S, &["Tall", "Tall", "…"]),
-            f(A | C, &["Liste"]),
+            f(ALL, &["Tall", "Tall", "…"]),
+            f(SYM, &["Liste"]),
         ],
         [
             "Standardavviket til et utvalg (deler på n − 1).",
             "Standardavviket til eit utval (deler på n − 1).",
             "The standard deviation of a sample (divides by n − 1).",
         ],
-        &[ex(S, "Standardavvik(2, 4, 6, 8)"), ex(A | C, "Standardavvik({2, 4, 6, 8})")],
+        &[ex(ALL, "Standardavvik(2, 4, 6, 8)"), ex(SYM, "Standardavvik({2, 4, 6, 8})")],
     )
     .hidden(&["stddev", "stdavs"]),
     command(
@@ -1120,15 +1126,15 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["StandardavvikP", "Stdevp", "Stdavp"],
         &[
             f(S, &["Område"]),
-            f(S, &["Tall", "Tall", "…"]),
-            f(A | C, &["Liste"]),
+            f(ALL, &["Tall", "Tall", "…"]),
+            f(SYM, &["Liste"]),
         ],
         [
             "Standardavviket til en hel populasjon (deler på n).",
             "Standardavviket til ein heil populasjon (deler på n).",
             "The standard deviation of a whole population (divides by n).",
         ],
-        &[ex(S, "StandardavvikP(2, 4, 6, 8)"), ex(A | C, "StandardavvikP({2, 4, 6, 8})")],
+        &[ex(ALL, "StandardavvikP(2, 4, 6, 8)"), ex(SYM, "StandardavvikP({2, 4, 6, 8})")],
     )
     .hidden(&["stddevp"]),
     command(
@@ -1136,11 +1142,11 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Varians", "Variance"],
         &[
             f(S, &["Område"]),
-            f(S, &["Tall", "Tall", "…"]),
-            f(A | C, &["Liste"]),
+            f(ALL, &["Tall", "Tall", "…"]),
+            f(SYM, &["Liste"]),
         ],
         ["Variansen til et utvalg.", "Variansen til eit utval.", "The variance of a sample."],
-        &[ex(S, "Varians(2, 4, 6, 8)"), ex(A | C, "Varians({2, 4, 6, 8})")],
+        &[ex(ALL, "Varians(2, 4, 6, 8)"), ex(SYM, "Varians({2, 4, 6, 8})")],
     )
     .hidden(&["var"]),
     command(
@@ -1148,38 +1154,40 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["VariansP", "Variancep"],
         &[
             f(S, &["Område"]),
-            f(S, &["Tall", "Tall", "…"]),
-            f(A | C, &["Liste"]),
+            f(ALL, &["Tall", "Tall", "…"]),
+            f(SYM, &["Liste"]),
         ],
         [
             "Variansen til en hel populasjon.",
             "Variansen til ein heil populasjon.",
             "The variance of a whole population.",
         ],
-        &[ex(S, "VariansP(2, 4, 6, 8)"), ex(A | C, "VariansP({2, 4, 6, 8})")],
+        &[ex(ALL, "VariansP(2, 4, 6, 8)"), ex(SYM, "VariansP({2, 4, 6, 8})")],
     )
     .hidden(&["varp"]),
     command(
         Category::Statistics,
-        &["Kvartil1", "Quartile1", "Q1"],
-        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        &["Kvartil1", "Quartile1"],
+        &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         ["Den nedre kvartilen.", "Den nedre kvartilen.", "The lower quartile."],
-        &[ex(S, "Kvartil1(1, 3, 5, 7, 9)")],
-    ),
+        &[ex(ALL, "Kvartil1(1, 3, 5, 7, 9)"), ex(SYM, "Kvartil1({1, 3, 5, 7, 9})")],
+    )
+    .hidden(&["Q1"]),
     command(
         Category::Statistics,
-        &["Kvartil3", "Quartile3", "Q3"],
-        &[f(S, &["Område"]), f(S, &["Tall", "Tall", "…"])],
+        &["Kvartil3", "Quartile3"],
+        &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         ["Den øvre kvartilen.", "Den øvre kvartilen.", "The upper quartile."],
-        &[ex(S, "Kvartil3(1, 3, 5, 7, 9)")],
-    ),
+        &[ex(ALL, "Kvartil3(1, 3, 5, 7, 9)"), ex(SYM, "Kvartil3({1, 3, 5, 7, 9})")],
+    )
+    .hidden(&["Q3"]),
     // Regneark.
     command(
         Category::Sheet,
         &["Antall", "Count"],
-        &[f(S, &["Område"]), f(S, &["Verdi", "Verdi", "…"])],
+        &[f(S, &["Område"]), f(S, &["Verdi", "Verdi", "…"]), f(SYM, &["Liste"]), f(SYM, &["Tall", "Tall", "…"])],
         ["Hvor mange tall det er.", "Kor mange tal det er.", "How many numbers there are."],
-        &[ex(S, "Antall(3, 8, 12)")],
+        &[ex(S, "Antall(3, 8, 12)"), ex(SYM, "Antall({3, 8, 12})"), ex(SYM, "Antall(3, 8, 12)")],
     ),
     command(
         Category::Sheet,
@@ -1850,16 +1858,13 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Lengde", "Length"],
-        &[
-            f(M, &["Linjestykke"]),
-            f(A | C, &["Liste"]),
-        ],
+        &[f(M, &["Linjestykke"])],
         [
-            "Lengden av et linjestykke eller en vektor, eller antall ledd i en liste.",
-            "Lengda av eit linjestykke eller ein vektor, eller talet på ledd i ei liste.",
-            "The length of a segment or vector, or the number of items in a list.",
+            "Lengden av et linjestykke eller en vektor. Antall ledd i en liste heter Antall.",
+            "Lengda av eit linjestykke eller ein vektor. Talet på ledd i ei liste heiter Antall.",
+            "The length of a segment or vector. The number of items in a list is Count.",
         ],
-        &[measure(&["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)"], "Lengde(s)"), ex(A | C, "Lengde({4, 7, 9})")],
+        &[measure(&["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)"], "Lengde(s)")],
     ),
     command(
         Category::Geometry,
@@ -2131,9 +2136,9 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Geometry,
-        &["Medianlinje", "TriangleMedian", "Median"],
+        &["Medianlinje", "TriangleMedian"],
         &[f(A, &["Hjørne", "Punkt", "Punkt"])],
-        ["Medianen i en trekant: linjestykket fra det første hjørnet til midten av motstående side. Median av tall er den statistiske medianen.", "Medianen i ein trekant: linjestykket frå det første hjørnet til midten av motståande side. Median av tal er den statistiske medianen.", "The median of a triangle: the segment from the first corner to the middle of the opposite side. Median of numbers is the statistical median."],
+        ["Medianen i en trekant: linjestykket fra det første hjørnet til midten av motstående side.", "Medianen i ein trekant: linjestykket frå det første hjørnet til midten av motståande side.", "The median of a triangle: the segment from the first corner to the middle of the opposite side."],
         &[with(ABC, "Medianlinje(A, B, C)")],
     ),
     command(

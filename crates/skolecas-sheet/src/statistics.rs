@@ -143,25 +143,15 @@ impl Sorted<'_> {
         }
     }
 
-    /// Medianen av de `count` tallene fra plass `from`.
-    fn middle(&self, from: usize, count: usize) -> f64 {
-        let half = from + count / 2;
-        if count % 2 == 1 { self.at(half) } else { 0.5 * self.at(half - 1) + 0.5 * self.at(half) }
-    }
-
     /// Medianen; rekken må ha minst ett tall.
     pub(crate) fn median(&self) -> f64 {
-        self.middle(0, self.count)
+        skolecas_num::median_by(0, self.count, &|k| self.at(k))
     }
 
     /// Første og tredje kvartil, som [`skolecas_num::quartiles`]: medianene i nedre og øvre
     /// halvdel. Rekken må ha minst ett tall.
     pub(crate) fn quartiles(&self) -> (f64, f64) {
-        let n = self.count;
-        if n == 1 {
-            return (self.median(), self.median());
-        }
-        (self.middle(0, n / 2), self.middle(n - n / 2, n / 2))
+        skolecas_num::quartiles_by(self.count, &|k| self.at(k))
     }
 }
 

@@ -55,7 +55,17 @@ fn command_words() -> impl Iterator<Item = &'static str> {
     engine_command_names()
         .chain(skolecas_cas::command_names())
         .chain(skolecas_num::distribution_command_names())
-        .filter(|n| n.chars().count() > 1 && n.chars().all(char::is_alphabetic))
+        .filter(|n| is_word(n))
+}
+
+/// Et ord uten siffer, eller bokstaver med siffer etter som ikke kan være et cellenavn (en
+/// kolonne har høyst to bokstaver): `Kvartil1`, men ikke `R2`.
+fn is_word(name: &str) -> bool {
+    let letters = name.chars().take_while(|c| c.is_alphabetic()).count();
+    let all = name.chars().count();
+    all > 1
+        && (letters == all
+            || (letters > 2 && name.chars().skip(letters).all(|c| c.is_ascii_digit())))
 }
 
 static COMMANDS: LazyLock<Arc<ParseContext>> = LazyLock::new(|| {
@@ -77,7 +87,7 @@ pub(crate) fn is_command_in_any_case(written: &str) -> bool {
 /// Kommandonavnene med siffer (`R2`). De er også cellenavn, så de er ikke blant ordene over: de
 /// kjennes bare slik de er registrert, og `r2` er brukerens eget navn.
 pub(crate) fn numbered_command_names() -> impl Iterator<Item = &'static str> {
-    engine_command_names().filter(|n| n.chars().any(|c| c.is_ascii_digit()))
+    engine_command_names().filter(|n| n.chars().any(|c| c.is_ascii_digit()) && !is_word(n))
 }
 
 /// Er `name` den registrerte skrivemåten av en kommando? Slike navn kan ikke objekter ha: lagrede

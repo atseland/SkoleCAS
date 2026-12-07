@@ -34,8 +34,8 @@ const CASES: &[(&str, K)] = &[
     ("Avstand(P, Q)", K::Number),
     ("Stigning(g)", K::Number),
     ("2 Stigning(g)", K::Number),
-    // Liste eller målefunksjon.
-    ("Lengde(l)", K::Number),
+    // Antall i en liste, lengde av en vektor.
+    ("Antall(l)", K::Number),
     ("Lengde(u)", K::Number),
     // Konstruksjon eller den symbolske motoren.
     ("Nullpunkt(f)", K::Point),
@@ -68,9 +68,10 @@ const CASES: &[(&str, K)] = &[
     // Fordeling eller konstruksjon.
     ("Normal(0, 1, 2)", K::Number),
     ("Normal(g, C)", K::Line),
-    // Liste eller konstruksjon.
+    // Oppsummering av tall, og trekantens medianlinje.
     ("Median(l)", K::Number),
-    ("Median(A, B, C)", K::Segment),
+    ("Median(4, 2, 9)", K::Number),
+    ("Medianlinje(A, B, C)", K::Segment),
     // Liste, sum/følge eller den symbolske motoren.
     ("Sum(l)", K::Number),
     ("Sum(n^2, n, 1, 3)", K::Number),
@@ -145,7 +146,7 @@ fn mixed_expressions_keep_their_kind_and_value() {
         ("2 Sum(l) + Sum(n, n, 1, 3)", K::Number, 24.0),
         ("Produkt(l) - Produkt(n, n, 1, 3)", K::Number, 6.0),
         ("Sum(Følge(n, n, 1, 4))", K::Number, 10.0),
-        ("Sum(n, n, 1, Lengde(l))", K::Number, 6.0),
+        ("Sum(n, n, 1, Antall(l))", K::Number, 6.0),
         ("Element(l, 3) + u*u", K::Number, 22.0),
         ("Sum({u*u, 1})", K::Number, 17.0),
         ("abs(u) + max(l)", K::Number, 10.0),
@@ -160,7 +161,7 @@ fn mixed_expressions_keep_their_kind_and_value() {
     }
     for (command, kind) in [
         ("Følge(n, n, 1, 3)", K::List),
-        ("{u*u, Lengde(l)}", K::List),
+        ("{u*u, Antall(l)}", K::List),
         ("u + Element({u, 2 u}, 2)", K::Point),
         ("Element({A, B}, 2) + u", K::Point),
     ] {

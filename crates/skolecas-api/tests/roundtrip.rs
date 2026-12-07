@@ -383,7 +383,7 @@ fn lists(s: &mut Session) {
         "p_5 = Punkter({1, 2}, n_5)",
         "F_5 = Følge((k, 710 + k), k, 1, 3)",
         "E_5 = Element(l_5, 2)",
-        "m_5 = Snitt(n_5) + Median(n_5) + Stdav(n_5) + Lengde(l_5)",
+        "m_5 = Snitt(n_5) + Median(n_5) + Stdav(n_5) + Antall(l_5)",
         "f_5 = RegLin(l_5)",
         "g_5 = RegPoly(l_5, 2)",
         "h_5 = RegEksp({1, 2, 3}, {2, 4, 9})",

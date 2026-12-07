@@ -810,12 +810,7 @@ pub static COMMANDS: &[Command] = &[
     build("Locus", &[O, O], 2, &[nb("GeometriskSted"), en("Locus")]),
     build("Centroid", &[O, O, O], 3, &[nb("Tyngdepunkt"), en("Centroid")]),
     build("CentroidPolygon", &[O], 1, &[nb("Tyngdepunkt"), en("Centroid")]),
-    build(
-        "TriangleMedian",
-        &[O, O, O],
-        3,
-        &[nb("Medianlinje"), en("TriangleMedian")],
-    ),
+    build("TriangleMedian", &[O, O, O], 3, &[nb("Medianlinje"), en("TriangleMedian")]),
     build("Circumcenter", &[O, O, O], 3, &[nb("Omsenter"), en("Circumcenter")]),
     build("Incenter", &[O, O, O], 3, &[nb("Innsenter"), en("Incenter")]),
     build("Incircle", &[O, O, O], 3, &[nb("InnskrevetSirkel"), en("Incircle")]),

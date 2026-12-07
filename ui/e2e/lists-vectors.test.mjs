@@ -99,7 +99,7 @@ describe("Lister, regresjon og vektorer", () => {
   });
 
   it("filtrerer en liste og regner på resultatet", async () => {
-    await t.typeAll("l = {1, 5, 2, 8}", "h = Filtrer(l, x > 3)", "n = Lengde(h)", "m = Snitt(h)");
+    await t.typeAll("l = {1, 5, 2, 8}", "h = Filtrer(l, x > 3)", "n = Antall(h)", "m = Snitt(h)");
     assert.equal(await value("h"), "{5, 8}");
     assert.equal(await value("n"), "2");
     assert.equal(await value("m"), "6.5");

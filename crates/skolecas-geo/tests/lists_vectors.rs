@@ -120,7 +120,7 @@ fn lists_of_numbers() {
     assert_eq!(listed(&mut c, "g = Filtrer(l, x > 1)"), "3 2 3");
     assert_eq!(listed(&mut c, "h = Filtrer(l, t < 3, t)"), "1 2");
     near(value(&mut c, "Element(s, 3)"), 3.0);
-    near(value(&mut c, "Lengde(l)"), 4.0);
+    near(value(&mut c, "Antall(l)"), 4.0);
     near(value(&mut c, "Sum(l)"), 9.0);
     near(value(&mut c, "Produkt(l)"), 18.0);
     near(value(&mut c, "Min(l)"), 1.0);
@@ -131,7 +131,7 @@ fn lists_of_numbers() {
     near(value(&mut c, "StandardavvikP({2, 4, 4, 4, 5, 5, 7, 9})"), 2.0);
     near(value(&mut c, "Stdav({1, 3})"), 2f64.sqrt());
     near(value(&mut c, "2 Snitt(Filtrer(l, x > 1)) + 1"), 19.0 / 3.0);
-    near(value(&mut c, "Sum(Sorter(l)) + Lengde(Unik(l))"), 12.0);
+    near(value(&mut c, "Sum(Sorter(l)) + Antall(Unik(l))"), 12.0);
     near(value(&mut c, "Sum(Følge(k, k, 1, 100))"), 5050.0);
     assert_eq!(listed(&mut c, "q = Sorter(Følge(5 - k, k, 1, 4))"), "1 2 3 4");
     let none = one(&mut c, "Element(l, 9)");
@@ -201,7 +201,7 @@ fn missing_lists_are_named_and_never_become_sliders() {
     let mut c = Construction::new();
     let message = refused(&mut c, "Sorter(m)");
     assert!(message.contains('m'), "{message}");
-    refused(&mut c, "Sum(Følge(k, k, 1, 3)) + Lengde(Snu(m))");
+    refused(&mut c, "Sum(Følge(k, k, 1, 3)) + Antall(Snu(m))");
     one(&mut c, "l = {1, 2}");
     // Nummeret i listen kan bli en glider.
     let expr = c.parse("Element(l, n)").unwrap();

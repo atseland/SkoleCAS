@@ -8,12 +8,12 @@ use skolecas_expr::{BindVar, Env, EvalError, Expr, RelOp, UnaryOp, eval_f64};
 
 use crate::aggregate::{Aggregates, Collected, Gathered, Ordered, Spread, Totals};
 use crate::error::CellError;
-use crate::exact;
 use crate::formula::range_of;
 use crate::refs::{CellRange, CellRef};
 use crate::scan::RANGE;
 use crate::sheet::{Sheet, Value, parse_number};
 use crate::statistics::{Comparison, approx};
+use skolecas_num::exact;
 
 /// Likhet, skrevet om fra `=`.
 pub(crate) const EQUALS: &str = "CellEquals";

@@ -1,4 +1,5 @@
-//! Summer av flyttall uten avrundingsfeil underveis.
+//! Summer av flyttall uten avrundingsfeil underveis. Flyttallsregningen for lange datarekker, som
+//! regnearket bygger på.
 //!
 //! Hvert flyttall er et heltall ganger en toerpotens, så en sum av dem (og av kvadratene deres)
 //! kan holdes nøyaktig og rundes av én gang til slutt. Da er svaret det samme uansett hvilken
@@ -9,7 +10,7 @@ use num_bigint::{BigInt, BigUint, Sign};
 
 /// Det nøyaktige tallet `(units + recent) · 2^exp`.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Exact {
+pub struct Exact {
     units: BigInt,
     /// De siste leddene, så lenge de får plass uten et stort tall.
     recent: i128,
@@ -35,19 +36,19 @@ fn parts(x: f64) -> (i64, i64) {
 
 impl Exact {
     /// Legg til det endelige tallet `x`.
-    pub(crate) fn add(&mut self, x: f64) {
+    pub fn add(&mut self, x: f64) {
         let (mantissa, exp) = parts(x);
         self.add_units(i128::from(mantissa), exp);
     }
 
     /// Legg til `x²`.
-    pub(crate) fn add_square(&mut self, x: f64) {
+    pub fn add_square(&mut self, x: f64) {
         let (mantissa, exp) = parts(x);
         // Mantissen har høyst 53 bit, så kvadratet får plass.
         self.add_units(i128::from(mantissa) * i128::from(mantissa), 2 * exp);
     }
 
-    pub(crate) fn add_exact(&mut self, other: &Exact) {
+    pub fn add_exact(&mut self, other: &Exact) {
         let units = other.whole();
         if units.sign() == Sign::NoSign {
             return;
@@ -106,13 +107,13 @@ impl Exact {
     }
 
     /// Nærmeste flyttall.
-    pub(crate) fn value(&self) -> f64 {
+    pub fn value(&self) -> f64 {
         let (sign, magnitude) = self.whole().into_parts();
         signed(sign, nearest(magnitude, self.exp, false))
     }
 
     /// Nærmeste flyttall til summen delt på `count` (som ikke er 0).
-    pub(crate) fn divided(&self, count: u64) -> f64 {
+    pub fn divided(&self, count: u64) -> f64 {
         let (sign, magnitude) = self.whole().into_parts();
         signed(sign, quotient(&magnitude, self.exp, &BigUint::from(count)))
     }
@@ -134,13 +135,13 @@ fn deviations(sum: &Exact, squares: &Exact, count: u64, divisor: u64) -> (BigUin
 }
 
 /// Variansen, riktig avrundet. `divisor` er `count` (populasjon) eller `count − 1` (utvalg).
-pub(crate) fn variance(sum: &Exact, squares: &Exact, count: u64, divisor: u64) -> f64 {
+pub fn variance(sum: &Exact, squares: &Exact, count: u64, divisor: u64) -> f64 {
     let (numerator, exp, denominator) = deviations(sum, squares, count, divisor);
     quotient(&numerator, exp, &denominator)
 }
 
 /// Standardavviket, riktig avrundet.
-pub(crate) fn deviation(sum: &Exact, squares: &Exact, count: u64, divisor: u64) -> f64 {
+pub fn deviation(sum: &Exact, squares: &Exact, count: u64, divisor: u64) -> f64 {
     let (numerator, exp, denominator) = deviations(sum, squares, count, divisor);
     if numerator.bits() == 0 {
         return 0.0;

@@ -37,6 +37,7 @@ pub use stats::{
 pub use viewport::Viewport;
 
 mod commands;
+pub mod exact;
 mod inference;
 
 pub use commands::{DistributionCommand, distribution_command, distribution_command_names};

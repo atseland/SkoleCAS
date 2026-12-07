@@ -102,7 +102,10 @@ pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<O
         return Some(op);
     }
     let open = || args.iter().any(|a| a.free_symbols().iter().any(|s| !lookup.defines(s)));
-    if skolecas_expr::is_builtin_function(name) && open() && !(args.len() == 1 && is_list(&args[0], lookup)) {
+    if skolecas_expr::is_builtin_function(name)
+        && open()
+        && !(args.len() == 1 && is_list(&args[0], lookup))
+    {
         return None;
     }
     Some(op)
@@ -113,8 +116,7 @@ pub(crate) fn misuse(op: Op, name: &str, args: &[Expr]) -> Option<Message> {
     if args.is_empty() {
         return Some(msg!("list.summaryEmpty", name = name));
     }
-    commands::looks_like_function_form(op, args)
-        .then(|| msg!("list.summaryForm", name = name))
+    commands::looks_like_function_form(op, args).then(|| msg!("list.summaryForm", name = name))
 }
 
 /// Leddene en oppsummering virker på: den ene listen, eller argumentene som ledd. `is_list` sier
@@ -497,7 +499,10 @@ pub(crate) fn apply(op: Op, name: &str, args: &[Expr]) -> Result<Expr, Message> 
         let list = items(&Literal, &operand(args, looks_like_list))?;
         return match exact_summary(&Literal, op, &list) {
             // `max(x, 1)` med en ukjent x er funksjonen, som den symbolske motoren har regler for.
-            Err(_) if matches!(op, Op::Min | Op::Max) && list.iter().any(|e| !e.free_symbols().is_empty()) => {
+            Err(_)
+                if matches!(op, Op::Min | Op::Max)
+                    && list.iter().any(|e| !e.free_symbols().is_empty()) =>
+            {
                 Ok(Expr::call(if op == Op::Min { "min" } else { "max" }, list))
             }
             other => other,
@@ -683,7 +688,9 @@ fn item_kind(state: &State, expr: &Expr, at: Option<usize>, depth: u32) -> Objec
 /// Er alle leddene i listen tall (eller vinkler og lengder), ikke punkter eller lister?
 fn all_numbers(state: &State, list: &Expr) -> bool {
     match list {
-        Expr::List(v) => (0..v.len()).all(|i| item_kind(state, list, Some(i), 0) == ObjectKind::Number),
+        Expr::List(v) => {
+            (0..v.len()).all(|i| item_kind(state, list, Some(i), 0) == ObjectKind::Number)
+        }
         other => item_kind(state, other, None, 0) == ObjectKind::Number,
     }
 }
