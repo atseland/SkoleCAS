@@ -245,7 +245,7 @@ fn substitute(expr: &Expr, results: &[Option<Expr>]) -> Option<Expr> {
 
 fn input_latex(text: &str, expr: &Expr, refs: &[usize]) -> String {
     let mut latex = match skolecas_expr::sequence::parts(expr) {
-        // `a(n) := formel, a(1) = 2, n >= 3`, ikke formelen i krøllparenteser.
+        // `a(n) := Følge(formel, a(1) = 2; n >= 3)`, ikke formelen i krøllparenteser.
         Some(p) => {
             let head = to_latex(&Expr::call(p.name, vec![Expr::symbol(p.param)]));
             let all = std::iter::once(p.formula).chain(p.starts);

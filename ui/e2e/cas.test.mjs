@@ -282,4 +282,17 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.page.getByRole("button", { name: "Radianer", exact: true, pressed: true }).waitFor();
     assert.equal((await t.rpc("view_state")).settings.angleUnit, "standard");
   });
+
+  it("viser en delt forskrift med krøllparentes, og f(a) velger biten", async () => {
+    await t.app("CAS");
+    await enter(1, "f(x) := x^2 - 1, x < -1; 1 - x^2, -1 <= x < 1; x^2 - 1, x >= 1");
+    await t.until(async () => (await rows()).length >= 1 && (await rows())[0].status === "ok", "rad 1");
+    const shown = line(1).locator("output .katex");
+    await shown.first().waitFor();
+    // Tre biter står under hverandre i en tabell med krøllparentes foran.
+    assert.ok((await shown.first().locator(".mtable, .arraycolsep, .delimsizing").count()) > 0);
+    assert.ok((await shown.first().textContent()).includes("{"));
+    await enter(2, "f(0)");
+    await t.until(async () => (await outputs())[1] === "1", "bit to");
+  });
 });

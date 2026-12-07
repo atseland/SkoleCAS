@@ -68,7 +68,7 @@ describe("Feil på valgt språk", () => {
     await t.page.getByRole("combobox", { name: NAMES.en }).pressSequentially("Solv");
     const first = t.page.getByRole("listbox").getByRole("option").first();
     await first.waitFor();
-    assert.match(await first.textContent(), /Solve\( <Equation>, <Variable> \)/);
+    assert.match(await first.textContent(), /Solve\( <Equation>; <Variable> \)/);
   });
 
   it("oversetter filfeil, og sender dem i samme form som andre feil", async () => {

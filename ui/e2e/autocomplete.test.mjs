@@ -51,7 +51,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   it("foreslår Løs, setter inn signaturen, og Tab går til neste plassholder", async () => {
     await suggest(input(), "Lø");
     const first = options().first();
-    assert.match(await first.textContent(), /Løs\( <Likning>, <Variabel> \)/);
+    assert.match(await first.textContent(), /Løs\( <Likning>; <Variabel> \)/);
     assert.equal(await input().getAttribute("aria-expanded"), "true");
     assert.equal(await input().getAttribute("aria-controls"), await list().getAttribute("id"));
     assert.equal(await input().getAttribute("aria-activedescendant"), await first.getAttribute("id"));
@@ -59,7 +59,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     assert.match(await t.page.locator("[data-completion-status]").textContent(), /^\d+ forslag/);
 
     await input().press("Enter");
-    await value(input(), "Løs(<Likning>, <Variabel>)");
+    await value(input(), "Løs(<Likning>; <Variabel>)");
     await selected(input(), "<Likning>");
     assert.equal(await input().getAttribute("aria-expanded"), "false");
     assert.equal((await t.objects()).length, 0, "Enter valgte forslaget uten å sende inn");
