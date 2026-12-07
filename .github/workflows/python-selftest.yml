@@ -49,6 +49,10 @@ jobs:
           cache: pnpm
           cache-dependency-path: ui/pnpm-lock.yaml
 
+      # uv kjører `pyodide py-compile` når Pyodide hentes (.pyc gir raskere import); uten uv
+      # brukes pakkene ukompilert.
+      - uses: astral-sh/setup-uv@v6
+
       # Henter Pyodide og bygger grensesnittet som Tauri bygger inn i appen.
       - run: pnpm -C ui install --frozen-lockfile
       - run: pnpm -C ui build
