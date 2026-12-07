@@ -6,7 +6,7 @@ use skolecas_expr::msg;
 
 use super::Tool;
 use super::resolve::{Choice, Pick, intersections_between};
-use crate::compute::{intersection_count, project};
+use crate::compute::{project, total};
 use crate::construction::literal;
 use crate::picks::Picks;
 use crate::{
@@ -189,9 +189,9 @@ fn intersection_points(
     view: (f64, f64),
 ) -> Result<Vec<Definition>, GeoError> {
     if kinds.iter().all(|k| k.is_intersectable()) && !kinds.contains(&ObjectKind::Conic) {
-        return Ok((0..intersection_count(kinds[0], kinds[1]))
-            .map(|index| Definition::Intersection { a, b, index })
-            .collect());
+        let (first, second) = (c.get(a), c.get(b));
+        let count = first.zip(second).map_or(0, |(f, s)| total(&f.value, f.kind, &s.value, s.kind));
+        return Ok((0..count).map(|index| Definition::Intersection { a, b, index }).collect());
     }
     let found: Vec<Definition> = intersections_between(c, a, b, view)
         .into_iter()

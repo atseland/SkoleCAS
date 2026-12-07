@@ -9,3 +9,6 @@ try {
 } catch (e) {
   reportStartup(e);
 }
+
+// Selvtestmodus (SKOLECAS_SELFTEST=1): bare da svarer skallet, og da lastes ui/src/selftest.
+if ("__TAURI_INTERNALS__" in window) void import("@tauri-apps/api/core").then(({ invoke }) => invoke("selftest_config")).then(() => import("./selftest/run"), () => undefined);

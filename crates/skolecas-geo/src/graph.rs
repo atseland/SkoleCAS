@@ -743,6 +743,10 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
         let (xs, incomplete) = numeric_zeros(&difference, lo, hi);
         return Answer { incomplete, approximate: true, ..Answer::of(on_graph(xs)) };
     }
+    if let GeoValue::Locus(lines) = &other.value {
+        let points = crate::polyline::with_function(lines, &f, from, to);
+        return Answer { approximate: true, ..Answer::of(points) };
+    }
     if let GeoValue::Conic(c) = &other.value {
         let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
         // Uten valgt intervall letes det i utsnittet; uten utsnitt er det ikke noe sted å lete.

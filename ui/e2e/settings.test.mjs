@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
+import { EXAM_SKIP } from "./exam-off.mjs";
 
 let t;
 
@@ -292,7 +293,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.until(async () => (await t.named("k")).slider.value === 5, "glideren i feltet");
   });
 
-  it("kjører eksamensmodus med banner, sperrer og logg", async () => {
+  it("kjører eksamensmodus med banner, sperrer og logg", { skip: EXAM_SKIP }, async () => {
     await t.type("a = 1");
     await t.rpc("test_set_dialog_path", { name: "før.skcas" });
     await t.page.keyboard.press("Control+s");

@@ -10,8 +10,13 @@ use skolecas_expr::msg;
 const LANGUAGES: [&str; 3] = ["nb", "nn", "en"];
 
 /// Koder uten parametre i selve kallet, fordi mottakeren legger dem til med `with`.
-const FILLED_LATER: [&str; 4] =
-    ["file.tooManyValues", "file.tooManyObjects", "file.tooManyRows", "file.tooManyCells"];
+const FILLED_LATER: [&str; 5] = [
+    "file.tooManyValues",
+    "file.tooManyObjects",
+    "file.tooManyRows",
+    "file.tooManyCells",
+    "file.tooManyPythonFiles",
+];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

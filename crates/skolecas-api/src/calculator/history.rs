@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn nothing_from_before_an_exam_is_kept() {
-        let mut host = Host::new(None);
+        let mut host = Host::with_exam(None, true);
         run(&mut host, "2");
         host.calc_clear();
         run(&mut host, "3");

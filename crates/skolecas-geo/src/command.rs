@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use skolecas_expr::commands::{self, Command, Op, Owner, Param as P};
 use skolecas_expr::{EmptyEnv, Expr, eval_f64};
 
-use crate::compute::{analyze, intersect, intersection_count};
+use crate::compute::{analyze, intersect, intersection_count, total};
 use crate::conic;
 use crate::construction::{State, literal, literal_value};
 use crate::distributions;
@@ -20,7 +20,7 @@ use crate::inline::{self, InlineDef};
 use crate::search;
 use crate::symbolic;
 use crate::vectors;
-use crate::{Definition, GeoError, ObjectId};
+use crate::{Definition, GeoError, ObjectId, ObjectKind};
 
 /// Ett argument i en definisjon.
 pub(crate) enum Part {
@@ -482,7 +482,7 @@ fn resolve(
         let state: &State = scratch;
         let attempts: Vec<Vec<Expr>> = if optional {
             // Noen egenskaper og skjæringer har inntil fire løsninger.
-            (1..=conic::index_limit(spec.tag) as i64)
+            (1..=attempt_limit(state, spec.tag, &bound) as i64)
                 .map(|i| bound.iter().cloned().chain([Expr::int(i)]).collect())
                 .collect()
         } else {
@@ -663,6 +663,7 @@ fn claims(owner: Owner, state: &State, name: &str, args: &[Expr]) -> bool {
         | Owner::NumericOde
         | Owner::Text
         | Owner::Measure
+        | Owner::Path
         | Owner::Series
         | Owner::Regression
         | Owner::Sheet => false,
@@ -806,6 +807,21 @@ pub(crate) fn inline_graph_command(
     )
 }
 
+/// Hvor mange løsningsnumre som prøves når nummeret er utelatt. Et sted kan skjæres mange ganger.
+fn attempt_limit(state: &State, tag: &str, args: &[Expr]) -> usize {
+    let is_locus = |e: &Expr| match e {
+        Expr::Symbol(name) => {
+            state.objects.values().any(|o| &o.name == name && o.kind == ObjectKind::Locus)
+        }
+        _ => false,
+    };
+    if tag == "Intersection" && args.iter().any(is_locus) {
+        crate::polyline::MAX_INTERSECTIONS
+    } else {
+        conic::index_limit(tag)
+    }
+}
+
 /// Behold så mange løsninger som finnes akkurat nå: brennpunkter og toppunkter etter undertypen,
 /// skjæringer mellom to krumme kurver, og én tangent når punktet ligger på kjeglesnittet.
 fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoError> {
@@ -820,7 +836,13 @@ fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoE
         }
         Some(&Definition::Intersection { a, b, .. }) => {
             let (first, second) = (state.get(a)?, state.get(b)?);
-            if intersection_count(first.kind, second.kind) == 4 {
+            if first.kind == ObjectKind::Locus || second.kind == ObjectKind::Locus {
+                let count = total(&first.value, first.kind, &second.value, second.kind);
+                if count == 0 {
+                    return Err(GeoError::InvalidDefinition(msg!("geo.noSolutionsNow")));
+                }
+                found.truncate(count);
+            } else if intersection_count(first.kind, second.kind) == 4 {
                 let count =
                     (0..4).filter(|i| intersect(&first.value, &second.value, *i).is_some()).count();
                 found.truncate(if count == 0 { 2 } else { count });

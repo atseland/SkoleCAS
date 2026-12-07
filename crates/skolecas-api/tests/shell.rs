@@ -23,8 +23,15 @@ fn run(host: &Mutex<Host>, command: &str, args: Value) -> Result<Value, ErrorDto
     rpc::call(&mut lock(host), command, args)
 }
 
+/// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07), så `exam_start` avvises
+/// i rpc-laget. Testene her prøver eksamenslogikken under inngangen og starter den direkte.
+fn start_exam_with(host: &Mutex<Host>, block_paste: bool) -> Result<Value, ErrorDto> {
+    let status = lock(host).start_exam(block_paste, 0)?;
+    Ok(serde_json::to_value(status).unwrap())
+}
+
 fn start_exam(host: &Mutex<Host>) -> Result<Value, ErrorDto> {
-    run(host, "exam_start", json!({ "blockPaste": true, "utcOffsetMinutes": 0 }))
+    start_exam_with(host, true)
 }
 
 /// En filvelger som gjør noe mens den står framme, og så «velger» `path`.
@@ -65,7 +72,7 @@ fn an_exam_cannot_start_while_a_file_is_being_chosen() {
     let dir = folder("toctou");
     let csv = dir.join("notater.csv");
     fs::write(&csv, "hemmelig;1\n").unwrap();
-    let host = Mutex::new(Host::new(Some(dir.join("data"))));
+    let host = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
     let started = RefCell::new(None);
     let chooser = Chooser::new(Some(csv), || *started.borrow_mut() = Some(start_exam(&host)));
     let _ = rpc::call_file(&host, "sheet_import_csv", json!({ "cell": "A1" }), &chooser);
@@ -80,14 +87,17 @@ fn an_exam_cannot_start_while_a_file_is_being_chosen() {
 #[test]
 fn no_file_command_that_reads_runs_during_an_exam() {
     let dir = folder("reading");
-    let host = Mutex::new(Host::new(Some(dir.join("data"))));
+    let host = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
     start_exam(&host).unwrap();
     // Alle filkommandoer prøves; de som leser en fil må avvises før filvelgeren vises.
-    let reading = ["open", "sheet_import_csv", "customtool_import"];
+    let reading = ["open", "sheet_import_csv", "customtool_import", "python_open_file"];
     for command in FILE_COMMANDS {
         let args = match command {
             "sheet_import_csv" => json!({ "cell": "A1" }),
             "customtool_import" => json!({ "scope": "document" }),
+            "python_open_file" => json!({ "purpose": "program" }),
+            "python_export_file" => json!({ "name": "main.py", "text": "" }),
+            "python_save_bytes" => json!({ "name": "a.png", "base64": "" }),
             "customtool_export" => json!({ "scope": "document", "names": [] }),
             "export_protocol" => json!({ "format": "html", "language": "nb" }),
             _ => json!({}),
@@ -110,7 +120,7 @@ fn no_file_command_that_reads_runs_during_an_exam() {
 #[test]
 fn lost_focus_behind_a_file_dialog_is_in_the_log() {
     let dir = folder("focus");
-    let host = Mutex::new(Host::new(Some(dir.join("data"))));
+    let host = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
     start_exam(&host).unwrap();
     let chooser = Chooser::new(None, || {
         run(&host, "exam_event", json!({ "kind": "focusLost" })).unwrap();
@@ -127,7 +137,7 @@ fn lost_focus_behind_a_file_dialog_is_in_the_log() {
 #[test]
 fn two_file_commands_at_once_do_not_close_each_others_dialog() {
     let dir = folder("nested");
-    let host = Mutex::new(Host::new(Some(dir.join("data"))));
+    let host = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
     start_exam(&host).unwrap();
     let outer = Chooser::new(None, || {
         let inner = Chooser::new(None, || {});
@@ -148,7 +158,7 @@ fn two_file_commands_at_once_do_not_close_each_others_dialog() {
 fn free_text_from_before_the_exam_stays_outside() {
     let dir = folder("freetext");
     let data = dir.join("data");
-    let host = Mutex::new(Host::new(Some(data.clone())));
+    let host = Mutex::new(Host::with_exam(Some(data.clone()), true));
     let layout = json!({ "app": "graph", "perspective": true,
                          "panels": [{ "id": "graphics", "size": 1.0 }] });
     run(&host, "perspective_save", json!({ "name": "s = v*t", "scope": "app", "layout": layout }))
@@ -178,7 +188,7 @@ fn free_text_from_before_the_exam_stays_outside() {
             .is_err()
     );
     // Omstart midt i eksamen.
-    let host = Mutex::new(Host::new(Some(data)));
+    let host = Mutex::new(Host::with_exam(Some(data), true));
     assert!(lock(&host).exam_active());
     assert!(!leaks(&host), "etter omstart");
     run(&host, "exam_end", json!({})).unwrap();
@@ -197,12 +207,12 @@ fn free_text_from_before_the_exam_stays_outside() {
 fn the_log_survives_closing_the_app_before_it_is_saved() {
     let dir = folder("log");
     let data = dir.join("data");
-    let host = Mutex::new(Host::new(Some(data.clone())));
+    let host = Mutex::new(Host::with_exam(Some(data.clone()), true));
     start_exam(&host).unwrap();
     run(&host, "exam_event", json!({ "kind": "focusLost" })).unwrap();
     run(&host, "exam_end", json!({})).unwrap();
 
-    let host = Mutex::new(Host::new(Some(data.clone())));
+    let host = Mutex::new(Host::with_exam(Some(data.clone()), true));
     assert!(!lock(&host).exam_active());
     let status = run(&host, "exam_status", json!({})).unwrap();
     assert_eq!((&status["log"], &status["logPending"]), (&json!(true), &json!(true)));
@@ -214,7 +224,7 @@ fn the_log_survives_closing_the_app_before_it_is_saved() {
     assert!(fs::read_to_string(file).unwrap().contains("Fokus tapt: 1"));
 
     // Lagret logg meldes ikke igjen, men kan fortsatt hentes.
-    let host = Mutex::new(Host::new(Some(data)));
+    let host = Mutex::new(Host::with_exam(Some(data), true));
     let status = run(&host, "exam_status", json!({})).unwrap();
     assert_eq!((&status["log"], &status["logPending"]), (&json!(true), &json!(false)));
     assert!(lock(&host).exam_log().is_some());
@@ -225,7 +235,7 @@ fn the_log_survives_closing_the_app_before_it_is_saved() {
 fn the_window_cannot_be_closed_during_an_exam() {
     let dir = folder("close");
     let data = dir.join("data");
-    let host = Mutex::new(Host::new(Some(data.clone())));
+    let host = Mutex::new(Host::with_exam(Some(data.clone()), true));
     start_exam(&host).unwrap();
     run(&host, "eval_input", json!({ "text": "a = 1" })).unwrap();
     run(&host, "autosave", json!({})).unwrap();
@@ -235,7 +245,7 @@ fn the_window_cannot_be_closed_during_an_exam() {
     }
     assert_eq!(lock(&host).exam_status().counts.close_attempts, 2);
     // Sikkerhetskopien er ikke forkastet.
-    assert!(Host::new(Some(data)).recoverable().is_some());
+    assert!(Host::with_exam(Some(data), true).recoverable().is_some());
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -243,13 +253,12 @@ fn the_window_cannot_be_closed_during_an_exam() {
 #[test]
 fn the_rules_in_the_status_are_the_ones_that_are_enforced() {
     let dir = folder("rules");
-    let host = Mutex::new(Host::new(Some(dir.join("data"))));
+    let host = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
     let status = || run(&host, "exam_status", json!({})).unwrap();
     let free = json!({ "readFiles": true, "storedText": true, "close": true, "guardPaste": false });
     assert_eq!(status()["rules"], free);
     for block_paste in [false, true] {
-        let args = json!({ "blockPaste": block_paste });
-        let started = run(&host, "exam_start", args).unwrap();
+        let started = start_exam_with(&host, block_paste).unwrap();
         let rules = json!({
             "readFiles": false, "storedText": false, "close": false, "guardPaste": block_paste,
         });
@@ -273,7 +282,7 @@ fn the_rules_in_the_status_are_the_ones_that_are_enforced() {
 #[test]
 fn a_document_replaced_behind_the_dialog_is_not_written() {
     let dir = folder("replaced");
-    let host = Mutex::new(Host::new(Some(dir.join("data"))));
+    let host = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
     for (command, args, file) in
         [("save", json!({}), "a.skcas"), ("sheet_export_csv", json!({}), "a.csv")]
     {
@@ -301,7 +310,7 @@ fn a_document_replaced_behind_the_dialog_is_not_written() {
 #[test]
 fn an_animation_job_does_not_outlive_its_document() {
     let dir = folder("animation");
-    let host = Mutex::new(Host::new(Some(dir.join("data"))));
+    let host = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
     let saved = dir.join("annet.skcas");
     rpc::call_file(&host, "save", json!({}), &Chooser::new(Some(saved), || {})).unwrap();
     let path = run(&host, "recent_files", json!({})).unwrap()[0]["path"].clone();
@@ -331,12 +340,12 @@ fn an_animation_job_does_not_outlive_its_document() {
 fn discarded_changes_are_not_backed_up_again_on_the_way_out() {
     let dir = folder("discard");
     let data = dir.join("data");
-    let host = Mutex::new(Host::new(Some(data.clone())));
+    let host = Mutex::new(Host::with_exam(Some(data.clone()), true));
     run(&host, "eval_input", json!({ "text": "a = 1" })).unwrap();
     run(&host, "autosave", json!({})).unwrap();
     rpc::prepare_close(&host, false, &Chooser::new(None, || {})).unwrap();
     // Skallet tar en siste sikkerhetskopi når prosessen avsluttes.
     run(&host, "autosave", json!({})).unwrap();
-    assert!(Host::new(Some(data)).recoverable().is_none());
+    assert!(Host::with_exam(Some(data), true).recoverable().is_none());
     let _ = fs::remove_dir_all(dir);
 }

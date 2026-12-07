@@ -2,12 +2,9 @@
 // testkommandoen `test_set_dialog_path`, så alt skrives i testens arbeidsmappe.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { BROWSER, CLICK_ERROR, start, VIEWPORT } from "./harness.mjs";
-
-const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+import { BROWSER, CLICK_ERROR, injectAxe, start, VIEWPORT } from "./harness.mjs";
 
 let t;
 
@@ -54,7 +51,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
   async function accessible(what) {
     await t.idle();
     const { page } = t;
-    if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ path: AXE });
+    await injectAxe(page);
     const found = await page.evaluate(async () => {
       const result = await window.axe.run(document.querySelector("dialog"), {
         runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },

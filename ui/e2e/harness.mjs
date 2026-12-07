@@ -16,12 +16,21 @@ import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { chromium, webkit } from "playwright-core";
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(ui, "..");
+
+const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+
+/** Legg axe inn i siden. `evaluate` går utenom sidens CSP; `addScriptTag` gir et inline-skript
+ * som CSP-en (`script-src 'self'`) stopper. */
+export async function injectAxe(page) {
+  if (!(await page.evaluate(() => "axe" in window))) await page.evaluate(AXE);
+}
 
 /** Utgangsutsnittet i grafikkvisningen: origo midt i, 60 piksler per enhet. */
 const SCALE = 60;
@@ -89,7 +98,9 @@ export async function start({ args = [] } = {}) {
   const binary = process.env.E2E_SERVER_BIN || buildServer();
   const work = mkdtempSync(join(tmpdir(), "skolecas-e2e-"));
   // Port 0: hver server får sin egen ledige port, så flere arbeidstrær kan teste samtidig.
-  const server = spawn(binary, ["--dist", join(ui, "dist"), "--work", work], {
+  // E2E_DIST lar to agenter i samme mappe teste hvert sitt bygg (`vite build --outDir`).
+  const dist = process.env.E2E_DIST ?? join(ui, "dist");
+  const server = spawn(binary, ["--dist", dist, "--work", work], {
     stdio: ["pipe", "pipe", "inherit"],
   });
   let browser;

@@ -1,6 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import type { AppDialog } from "../commands";
-import type { MenuAction } from "../generated/contract";
+import { EXAM_MODE_ENABLED, type MenuAction } from "../generated/contract";
 import type { RecentFile } from "../api";
 import { fileCommand, openDocument, recentFiles } from "../files";
 import { exam, examActive, examRules, showLastLog } from "../exam";
@@ -64,7 +64,10 @@ export default function FileMenu() {
         command("toolManage", "tools.menu.manage"),
       ],
     },
-    {
+    // Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); se EXAM_MODE_ENABLED.
+    ...(!EXAM_MODE_ENABLED && !examActive()
+      ? []
+      : [{
       items: [
         examActive()
           ? command("examEnd", "prefs.menu.examEnd")
@@ -73,7 +76,7 @@ export default function FileMenu() {
           ? [{ label: t("exam.lastLog"), run: () => void showLastLog() }]
           : []),
       ],
-    },
+    }]),
     { items: [command("settings", "prefs.menu.settings", shortcut(","))] },
   ];
 

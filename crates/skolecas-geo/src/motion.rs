@@ -62,6 +62,9 @@ impl Construction {
         match carrier {
             GeoValue::Circle { .. } => motion(0.0, TAU, Some(TAU), true),
             GeoValue::Polygon(_) => motion(0.0, 1.0, Some(1.0), false),
+            GeoValue::Locus(lines) => {
+                motion(0.0, 1.0, crate::polyline::is_closed(&lines).then_some(1.0), false)
+            }
             GeoValue::Segment { .. } | GeoValue::Vector { .. } | GeoValue::Arc(_) => {
                 motion(0.0, 1.0, None, false)
             }

@@ -1,3 +1,6 @@
+//! Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
+//! Flagget er `contract::EXAM_MODE_ENABLED`.
+//!
 //! Vinduet under eksamensmodus: fullskjerm, øverst, uten minimering, og loggføring av tapt fokus
 //! og forsøk på å lukke eller minimere. Reglene står i [`skolecas_api::exam_policy`]; her gjøres de
 //! bare mot vinduet.

@@ -24,6 +24,10 @@ skolecas-api.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 
+[dev-dependencies]
+# Testene av lukking starter eksamen; eksamensmodus er ellers avskrudd (se `contract::EXAM_MODE_ENABLED`).
+skolecas-api = { workspace = true, features = ["exam-testing"] }
+
 [features]
 custom-protocol = ["tauri/custom-protocol"]
 

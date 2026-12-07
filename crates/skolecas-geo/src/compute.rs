@@ -23,7 +23,7 @@ pub(crate) mod measure;
 mod points;
 mod transforms;
 
-pub(crate) use curves::{intersect, intersection_count, point_at, project};
+pub(crate) use curves::{intersect, intersection_count, point_at, project, total};
 
 /// Statisk informasjon utledet av en definisjon.
 pub(crate) struct Analysis {

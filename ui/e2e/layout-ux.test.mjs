@@ -64,7 +64,7 @@ describe("Layout og navigasjon", () => {
     for (const language of ["nb", "nn", "en"]) {
       await size(1440, 900);
       await t.page.locator(".topbar select").selectOption(language);
-      for (const width of [720, 761, 800, 900, 1000, 1024, 1100, 1139, 1140, 1200, 1280, 1440]) {
+      for (const width of [720, 761, 800, 900, 1000, 1024, 1100, 1139, 1140, 1200, 1239, 1240, 1280, 1440]) {
         await size(width, width < 1000 ? 600 : 800);
         assert.deepEqual(await topbarProblems(), [], `${language}, ${width} px`);
       }
