@@ -55,7 +55,7 @@ fn an_exam_survives_a_restart_and_is_logged() {
 
 #[test]
 fn events_are_judged_by_when_they_happened() {
-    let mut host = Host::new(None);
+    let mut host = Host::with_exam(None, true);
     host.start_exam(false, 0).unwrap();
     let before = now();
     host.exam_dialog(true);
@@ -78,7 +78,7 @@ fn events_are_judged_by_when_they_happened() {
 
 #[test]
 fn a_dialog_still_open_when_the_exam_ends_is_timed_up_to_the_end() {
-    let mut host = Host::new(None);
+    let mut host = Host::with_exam(None, true);
     host.start_exam(false, 0).unwrap();
     host.exam_dialog(true);
     std::thread::sleep(std::time::Duration::from_millis(1100));
@@ -128,7 +128,7 @@ fn a_log_that_cannot_be_written_keeps_the_exam_going() {
 #[test]
 fn the_entrance_is_closed_while_the_exam_mode_is_off() {
     let mut host = Host::new(None);
-    assert!(host.start_exam_checked(false, 0).is_err());
+    assert!(host.start_exam(false, 0).unwrap_err().code == "exam.disabled");
     let rpc = crate::rpc::call(&mut host, "exam_start", serde_json::json!({ "blockPaste": false }));
     assert!(rpc.is_err());
     assert!(!host.exam_active());

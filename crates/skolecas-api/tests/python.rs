@@ -200,7 +200,7 @@ fn export_and_save_bytes_write_where_the_user_chose() {
 #[test]
 fn an_exam_refuses_import_allows_export_and_starts_without_python() {
     let dir = TempDir::new();
-    let mut host = Host::new(None);
+    let mut host = Host::with_exam(None, true);
     set(&mut host, two()).unwrap();
     host.start_exam(false, 0).unwrap();
     assert_eq!(files(&mut host), json!([]), "eksamen starter uten Python");

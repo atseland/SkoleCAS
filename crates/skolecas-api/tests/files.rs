@@ -302,7 +302,7 @@ fn replaced_atomically(path: &Path, write: impl FnOnce()) {
 #[test]
 fn appdata_is_written_atomically() {
     let dir = TempDir::new();
-    let mut host = Host::new(Some(dir.0.clone()));
+    let mut host = Host::with_exam(Some(dir.0.clone()), true);
     replaced_atomically(&dir.join("settings.json"), || {
         let settings = host.app_settings();
         host.set_app_settings(settings).unwrap();

@@ -169,7 +169,7 @@ mod tests {
                 self.open_path()
             }
         }
-        let host = Mutex::new(Host::new(None));
+        let host = Mutex::new(Host::with_exam(None, true));
         for command in ["save", "open", "export_markdown"] {
             let result = rpc::call_file(&host, command, json!({}), &Broken);
             assert_eq!(result.unwrap_err().code, ENGINE_PANIC, "{command}");

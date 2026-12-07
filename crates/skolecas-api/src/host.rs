@@ -41,7 +41,7 @@ pub struct Host {
 
 impl Host {
     pub fn new(dir: Option<PathBuf>) -> Self {
-        Self::with_exam(dir, crate::contract::EXAM_MODE_ENABLED)
+        Self::build(dir, crate::contract::EXAM_MODE_ENABLED)
     }
 
     /// Som [`Host::new`], men med eksamensmodus slått på eller av for denne verten. Appen bruker
@@ -49,7 +49,14 @@ impl Host {
     /// Er den av, avvises `exam_start`, og en eksamen som sto aktiv i datamappen tas ikke opp
     /// igjen (eleven låses ikke inne). Filen `exam.json` røres ikke.
     /// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07), se `docs/eksamensmodus.md`.
+    /// Bare for tester (`cfg(test)` eller featuren `exam-testing`), så ingen kaller i appen kan
+    /// slå eksamen på utenom `EXAM_MODE_ENABLED`.
+    #[cfg(any(test, feature = "exam-testing"))]
     pub fn with_exam(dir: Option<PathBuf>, exam_enabled: bool) -> Self {
+        Self::build(dir, exam_enabled)
+    }
+
+    fn build(dir: Option<PathBuf>, exam_enabled: bool) -> Self {
         let mut files = AppData::default();
         let recent = dir.as_deref().map(|dir| {
             skolecas_doc::remove_stale_temp_files(dir);

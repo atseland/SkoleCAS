@@ -38,9 +38,10 @@ impl Host {
         self.exam.status()
     }
 
-    /// Starten slik grensesnittet og rpc-laget når den: avvises mens eksamensmodus er avskrudd.
+    /// Start eksamensmodus med et nytt, tomt dokument. Grensesnittet har spurt om ulagrede
+    /// endringer først. Avvises mens eksamensmodus er avskrudd for verten.
     /// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07), se `contract::EXAM_MODE_ENABLED`.
-    pub fn start_exam_checked(
+    pub fn start_exam(
         &mut self,
         block_paste: bool,
         utc_offset_minutes: i32,
@@ -48,12 +49,10 @@ impl Host {
         if !self.exam_enabled {
             return Err(msg!("exam.disabled"));
         }
-        self.start_exam(block_paste, utc_offset_minutes)
+        self.begin_exam(block_paste, utc_offset_minutes)
     }
 
-    /// Start eksamensmodus med et nytt, tomt dokument. Grensesnittet har spurt om ulagrede
-    /// endringer først.
-    pub fn start_exam(
+    fn begin_exam(
         &mut self,
         block_paste: bool,
         utc_offset_minutes: i32,

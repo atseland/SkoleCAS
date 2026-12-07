@@ -2910,6 +2910,7 @@ dependencies = [
  "gif",
  "serde",
  "serde_json",
+ "skolecas-api",
  "skolecas-cas",
  "skolecas-doc",
  "skolecas-expr",

@@ -229,7 +229,7 @@ fn the_library_and_tool_files_carry_tools_between_documents() {
     rpc::call_file(&host, "customtool_export", args, &Chosen(file.clone())).unwrap();
     assert!(fs::read(&file).unwrap().starts_with(b"PK"));
     // Biblioteket lever videre etter omstart og i nye dokumenter.
-    let host = Mutex::new(Host::new(Some(dir.clone())));
+    let host = Mutex::new(Host::with_exam(Some(dir.clone()), true));
     {
         let mut host = lock(&host);
         run(&mut host.session, "A = (0, 0)");

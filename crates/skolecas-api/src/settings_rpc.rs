@@ -91,7 +91,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         "render_svg" => reply(host.session.export_svg(&arguments::<ImageRequest>(args)?)?),
         "exam_start" => {
             let a: Start = arguments(args)?;
-            reply(host.start_exam_checked(a.block_paste, a.utc_offset_minutes)?)
+            reply(host.start_exam(a.block_paste, a.utc_offset_minutes)?)
         }
         "exam_status" => reply(host.exam_status()),
         "exam_event" => reply(host.exam_event(arguments::<Event>(args)?.kind)),

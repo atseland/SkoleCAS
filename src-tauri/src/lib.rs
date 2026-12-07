@@ -593,7 +593,7 @@ mod tests {
 
     #[test]
     fn closing_is_refused_during_an_exam_even_with_nothing_to_save() {
-        let mut host = Host::new(None);
+        let mut host = Host::with_exam(None, true);
         host.start_exam(false, 0).unwrap();
         let (state, _inbox) = state(host);
         assert_eq!(closing(&state), Closing::Refuse);
@@ -601,7 +601,7 @@ mod tests {
 
     #[test]
     fn a_reported_window_event_reaches_the_exam_log_through_the_queue() {
-        let mut host = Host::new(None);
+        let mut host = Host::with_exam(None, true);
         host.start_exam(false, 0).unwrap();
         let app = state(host);
         app.0.report(ExamEventKind::FocusLost);

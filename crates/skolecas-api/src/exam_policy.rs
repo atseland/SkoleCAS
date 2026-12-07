@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn an_unknown_file_command_is_refused_during_an_exam() {
-        let host = Mutex::new(Host::new(None));
+        let host = Mutex::new(Host::with_exam(None, true));
         assert!(FileCommand::begin(&host, "ny_import").is_ok());
         lock(&host).start_exam(false, 0).unwrap();
         assert!(FileCommand::begin(&host, "ny_import").is_err());

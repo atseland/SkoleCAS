@@ -133,7 +133,7 @@ fn moving_rows_forgets_the_copied_formulas() {
 #[test]
 fn starting_an_exam_empties_the_sheet_clipboard() {
     let dir = TempDir::new();
-    let mut host = Host::new(Some(dir.0.clone()));
+    let mut host = Host::with_exam(Some(dir.0.clone()), true);
     set(&mut host, "A1", "1");
     set(&mut host, "B1", "=A1+1");
     let text = copy(&mut host, "B1", false);
@@ -145,7 +145,7 @@ fn starting_an_exam_empties_the_sheet_clipboard() {
 #[test]
 fn the_flow_commands_are_ordinary_work_during_an_exam() {
     let dir = TempDir::new();
-    let mut host = Host::new(Some(dir.0.clone()));
+    let mut host = Host::with_exam(Some(dir.0.clone()), true);
     host.start_exam(false, 0).unwrap();
     set(&mut host, "A1", "1");
     let text = copy(&mut host, "A1", false);
