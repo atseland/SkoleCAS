@@ -359,7 +359,9 @@ fn numeric_limit_from(f: &Node, x: &str, at: f64, side: Option<f64>) -> Result<N
         return Ok(if value > 0.0 { node::inf() } else { node::neg(node::inf()) });
     }
     let rounded = numeric::round_significant(value, 6) + 0.0;
-    num_rational::BigRational::from_float(rounded).map(node::num).ok_or(CasError::NoLimit)
+    let rational = num_rational::BigRational::from_float(rounded).ok_or(CasError::NoLimit)?;
+    crate::budget::mark_approximated();
+    Ok(node::num(rational))
 }
 
 /// Kan funksjonsverdien i punktet brukes som svar?

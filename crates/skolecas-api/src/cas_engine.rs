@@ -47,6 +47,8 @@ struct Remembered {
     /// Navnene motoren slo opp mens den regnet, og det den fikk (`None`: ikke definert).
     looked_up: BTreeMap<String, Option<Definition>>,
     answer: Answer,
+    /// Motoren regnet en del av svaret numerisk, se [`skolecas_cas::was_approximated`].
+    approximated: bool,
     /// Når svaret sist ble brukt.
     used: u64,
 }
@@ -253,6 +255,7 @@ impl SymbolicCas {
         expr: &Expr,
         definitions: &Definitions,
     ) -> (Answer, Vec<String>) {
+        skolecas_cas::clear_approximation();
         if mode == CasMode::Keep {
             return (Ok(expr.clone()), Vec::new());
         }
@@ -266,17 +269,22 @@ impl SymbolicCas {
             .and_then(|variants| variants.iter_mut().find(|r| r.holds(definitions)));
         if let Some(known) = known {
             known.used = now;
+            skolecas_cas::set_approximation(known.approximated);
             return (known.answer.clone(), found(&known.looked_up));
         }
         let scope = Scope::new(definitions);
         let answer = compute(mode, expr, &scope);
+        let approximated = skolecas_cas::was_approximated();
         #[cfg(test)]
         {
             memory.computed += 1;
         }
         let looked_up = scope.looked_up.into_inner();
         let names = found(&looked_up);
-        memory.remember(question, Remembered { looked_up, answer: answer.clone(), used: now });
+        memory.remember(
+            question,
+            Remembered { looked_up, answer: answer.clone(), approximated, used: now },
+        );
         (answer, names)
     }
 }

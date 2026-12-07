@@ -346,9 +346,11 @@ fn run(
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
     used.extend(measured_names());
     // Brukerens valg 2026-12-07: en rad med desimaltall, direkte eller via en definisjon, har
-    // praktiske tall som svaret skal skrives med desimaler.
+    // praktiske tall som svaret skal skrives med desimaler. Det samme gjelder når motoren selv
+    // har regnet en del numerisk, så en desimalbrøk aldri står som eksakt.
     let decimal_row = mode != CasMode::Numeric
-        && (skolecas_cas::has_decimal(&expr)
+        && (skolecas_cas::was_approximated()
+            || skolecas_cas::has_decimal(&expr)
             || used
                 .iter()
                 .any(|n| definitions.get(n).is_some_and(|d| skolecas_cas::has_decimal(&d.value))));
