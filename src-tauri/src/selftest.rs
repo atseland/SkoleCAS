@@ -6,6 +6,7 @@
 //! og grensesnittet laster ikke selvtesten.
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -19,15 +20,39 @@ pub fn enabled() -> bool {
     std::env::var_os("SKOLECAS_SELFTEST").is_some_and(|v| v == "1")
 }
 
-/// Den midlertidige datamappa, ny for hver prosess. Brukerens egen datamappe røres aldri.
+/// Datamappa denne kjøringen laget, så `cleanup` aldri sletter en mappe som fantes fra før.
+static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// Den midlertidige datamappa: en ny, tom mappe som denne prosessen lager selv (`create_dir` feiler
+/// hvis navnet finnes), så en mappe fra før gjenbrukes eller slettes aldri. Brukerens egen datamappe
+/// røres aldri. Feiler det, stopper selvtesten her i stedet for å skrive et annet sted.
 pub fn data_dir() -> PathBuf {
-    std::env::temp_dir().join(format!("skolecas-selftest-{}", std::process::id()))
+    DATA_DIR
+        .get_or_init(|| {
+            let base = std::env::temp_dir();
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.subsec_nanos());
+            for attempt in 0..100u32 {
+                let dir = base
+                    .join(format!("skolecas-selftest-{}-{nanos:09}-{attempt}", std::process::id()));
+                match std::fs::create_dir(&dir) {
+                    Ok(()) => return dir,
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(e) => panic!("selvtesten fikk ikke laget datamappa {}: {e}", dir.display()),
+                }
+            }
+            panic!("selvtesten fant ikke et ledig navn for datamappa i {}", base.display())
+        })
+        .clone()
 }
 
-/// Fjern den midlertidige datamappa.
+/// Fjern datamappa, men bare den denne kjøringen laget.
 pub fn cleanup() {
-    if enabled() {
-        let _ = std::fs::remove_dir_all(data_dir());
+    if let Some(dir) = DATA_DIR.get() {
+        if let Err(e) = std::fs::remove_dir_all(dir) {
+            eprintln!("selvtesten fikk ikke slettet datamappa {}: {e}", dir.display());
+        }
     }
 }
 
@@ -84,4 +109,24 @@ pub fn selftest_report(app: AppHandle, user_agent: String, checks: Vec<Check>) {
     let failed = checks.iter().filter(|c| !c.ok).count();
     println!("SELFTEST ferdig: {} sjekker, {failed} feil", checks.len());
     app.exit(i32::from(failed > 0 || checks.is_empty()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_dir_is_new_and_only_it_is_removed() {
+        // En mappe med det gamle navnet (bare pid) fantes fra før og skal stå urørt.
+        let old = std::env::temp_dir().join(format!("skolecas-selftest-{}", std::process::id()));
+        std::fs::create_dir_all(&old).unwrap();
+        let dir = data_dir();
+        assert_ne!(dir, old);
+        assert!(dir.is_dir() && std::fs::read_dir(&dir).unwrap().next().is_none(), "ny og tom");
+        assert_eq!(data_dir(), dir, "samme mappe hele kjøringen");
+        cleanup();
+        assert!(!dir.exists());
+        assert!(old.is_dir(), "en mappe kjøringen ikke laget, slettes ikke");
+        std::fs::remove_dir(&old).unwrap();
+    }
 }
