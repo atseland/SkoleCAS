@@ -49,10 +49,10 @@ pub fn data_dir() -> PathBuf {
 
 /// Fjern datamappa, men bare den denne kjøringen laget.
 pub fn cleanup() {
-    if let Some(dir) = DATA_DIR.get() {
-        if let Err(e) = std::fs::remove_dir_all(dir) {
-            eprintln!("selvtesten fikk ikke slettet datamappa {}: {e}", dir.display());
-        }
+    if let Some(dir) = DATA_DIR.get()
+        && let Err(e) = std::fs::remove_dir_all(dir)
+    {
+        eprintln!("selvtesten fikk ikke slettet datamappa {}: {e}", dir.display());
     }
 }
 
