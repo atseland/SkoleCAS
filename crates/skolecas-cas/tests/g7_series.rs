@@ -16,19 +16,19 @@ fn shown(input: &str) -> String {
 #[test]
 fn known_series() {
     let table = [
-        ("Sum(1/(n*2^n), n, 1, inf)", "ln(2)"),
-        ("Rekke(1/(n*2^n), n, 1, ∞)", "ln(2)"),
-        ("Rekke(1/(n*3^n), n, 1, ∞)", "ln(3/2)"),
-        ("Rekke(1/(n*2^n), n, 2, ∞)", "ln(2) - 1/2"),
-        ("Rekke(x^n/n, n, 1, ∞)", "Når(-ln(-x + 1), abs(x) < 1)"),
-        ("Rekke(x^n/n!, n, 0, ∞)", "e^x"),
-        ("Rekke(1/n!, n, 0, ∞)", "e"),
-        ("Rekke(2^n/n!, n, 0, ∞)", "e^2"),
-        ("Rekke(1/2^k, k, 0, ∞)", "2"),
-        ("Rekke(3 x^(-k), k, 0, ∞)", "Når(3*x/(x - 1), abs(1/x) < 1)"),
-        ("Rekke(1/n, n, 1, ∞)", "cas.seriesDiverges"),
-        ("Rekke(2^n/n, n, 1, ∞)", "cas.seriesDiverges"),
-        ("Rekke(2^k, k, 0, ∞)", "cas.geometricQuotient"),
+        ("Sum(1/(n*2^n); n, 1, inf)", "ln(2)"),
+        ("Rekke(1/(n*2^n); n, 1, ∞)", "ln(2)"),
+        ("Rekke(1/(n*3^n); n, 1, ∞)", "ln(3/2)"),
+        ("Rekke(1/(n*2^n); n, 2, ∞)", "ln(2) - 1/2"),
+        ("Rekke(x^n/n; n, 1, ∞)", "Når(-ln(-x + 1), abs(x) < 1)"),
+        ("Rekke(x^n/n!; n, 0, ∞)", "e^x"),
+        ("Rekke(1/n!; n, 0, ∞)", "e"),
+        ("Rekke(2^n/n!; n, 0, ∞)", "e^2"),
+        ("Rekke(1/2^k; k, 0, ∞)", "2"),
+        ("Rekke(3 x^(-k); k, 0, ∞)", "Når(3*x/(x - 1), abs(1/x) < 1)"),
+        ("Rekke(1/n; n, 1, ∞)", "cas.seriesDiverges"),
+        ("Rekke(2^n/n; n, 1, ∞)", "cas.seriesDiverges"),
+        ("Rekke(2^k; k, 0, ∞)", "cas.geometricQuotient"),
     ];
     for (input, expected) in table {
         assert_eq!(shown(input), expected, "{input}");
@@ -38,11 +38,11 @@ fn known_series() {
 #[test]
 fn telescoping_logarithms() {
     let table = [
-        ("Sum(ln(1 + 1/i), i, 1, n)", "ln(n + 1)"),
-        ("Sum(ln((i + 1)/i), i, 1, n)", "ln(n + 1)"),
-        ("Sum(2 ln(1 + 1/i), i, 2, n)", "2*ln(n + 1) - 2*ln(2)"),
+        ("Sum(ln(1 + 1/i); i, 1, n)", "ln(n + 1)"),
+        ("Sum(ln((i + 1)/i); i, 1, n)", "ln(n + 1)"),
+        ("Sum(2 ln(1 + 1/i); i, 2, n)", "2*ln(n + 1) - 2*ln(2)"),
         // Ikke teleskoperende: ingen lukket form.
-        ("Sum(ln(1 + 1/i^2), i, 1, n)", "cas.noClosedForm"),
+        ("Sum(ln(1 + 1/i^2); i, 1, n)", "cas.noClosedForm"),
     ];
     for (input, expected) in table {
         assert_eq!(shown(input), expected, "{input}");

@@ -84,21 +84,21 @@ fn intervals_are_given_in_the_angle_unit() {
 #[test]
 fn school_commands_answer_in_every_field() {
     for (line, want) in [
-        ("Sum(1/2^k, k, 1, ∞)", "1"),
-        ("Rekke(1/3^k, k, 0, ∞)", "3/2"),
+        ("Sum(1/2^k; k, 1, ∞)", "1"),
+        ("Rekke(1/3^k; k, 0, ∞)", "3/2"),
         ("Prosent(20, 500)", "100"),
         ("Vekstfaktor(-15)", "0.85"),
         ("Prosentendring(80, 100)", "25"),
         ("AritmetiskSum(2, 3, 10)", "155"),
         ("GeometriskSum(1, 1/2, ∞)", "2"),
-        ("Taylor(e^x, x, 0, 3)", "1 + x + x^2/2 + x^3/6"),
+        ("Taylor(e^x; x, 0, 3)", "1 + x + x^2/2 + x^3/6"),
     ] {
         for (text, _) in everywhere(false, line) {
             assert_eq!(text, want, "{line}");
         }
     }
     // En divergent rekke gir feilmelding, ikke et uregnet uttrykk.
-    assert!(matches!(session(false).eval_input("Sum(2^k, k, 1, ∞)"), InputResult::Error { .. }));
+    assert!(matches!(session(false).eval_input("Sum(2^k; k, 1, ∞)"), InputResult::Error { .. }));
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn answers_are_spoken_as_they_are_shown() {
         (false, "Løs(sin(x) = 1/2, x)"),
         (false, "Løs(sin(x) = 1/2, x, 0, 2π)"),
         (false, "Løs(sin(x) > 1/2, x, 0, 2π)"),
-        (false, "Rekke(r^k, k, 0, ∞)"),
+        (false, "Rekke(r^k; k, 0, ∞)"),
         (false, "Løs(sqrt(x) = a, x)"),
         (false, "Løs(K = K0 (1 + r/100)^n, r)"),
         (false, "Invers([[1, 2], [3, 4]])"),

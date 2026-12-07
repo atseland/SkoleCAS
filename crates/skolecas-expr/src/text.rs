@@ -265,7 +265,26 @@ fn write(out: &mut String, e: &Expr) {
         }
         Expr::Call { name, args } => {
             symbol(out, name);
-            list(out, "(", args, ")");
+            match Expr::call_groups(name, args) {
+                (main, Some(options)) => {
+                    out.push('(');
+                    for (i, item) in main.iter().enumerate() {
+                        if i > 0 {
+                            out.push_str(", ");
+                        }
+                        write(out, item);
+                    }
+                    out.push_str("; ");
+                    for (i, item) in options.iter().enumerate() {
+                        if i > 0 {
+                            out.push_str(", ");
+                        }
+                        write(out, item);
+                    }
+                    out.push(')');
+                }
+                (_, None) => list(out, "(", args, ")"),
+            }
         }
         Expr::List(items) => list(out, "{", items, "}"),
         Expr::Tuple(items) => list(out, "(", items, ")"),

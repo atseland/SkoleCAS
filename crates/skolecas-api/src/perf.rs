@@ -172,7 +172,7 @@ mod tests {
         let mut s = Session::new();
         s.set_defer_policy(Some(DeferPolicy { budget: Duration::ZERO }));
         let a = input(&mut s, "a = 1");
-        let g = input(&mut s, "g = Deriver(a*x^3 + 31*a*x, x)");
+        let g = input(&mut s, "g = Deriver(a*x^3 + 31*a*x; x)");
         let before = s.object(g).expect("objekt");
         assert!(s.set_slider(a, 2.0, Some(7)));
         let held = s.object(g).expect("objekt");

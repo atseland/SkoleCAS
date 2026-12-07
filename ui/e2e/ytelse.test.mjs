@@ -18,7 +18,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
 
   it("slipper glideren, og ingenting blir stående og vente", async () => {
     await t.type("a = 1");
-    await t.type("g = Deriver(a*x^3 + x, x)");
+    await t.type("g = Deriver(a*x^3 + x; x)");
     const sent = [];
     t.page.on("request", (r) => {
       const command = r.postDataJSON?.()?.command;

@@ -194,7 +194,7 @@ fn a_slow_chain_still_gives_a_whole_curve() {
     input(&mut c, "t = 1");
     let sums = ["p", "q", "r"];
     for (i, name) in sums.iter().enumerate() {
-        input(&mut c, &format!("{name} = Sum((t/{})^k/k, k, 1, 10)", i + 5));
+        input(&mut c, &format!("{name} = Sum((t/{})^k/k; k, 1, 10)", i + 5));
     }
     let ids = inputs(&mut c, &["P = (t, p + q + r)", "s = GeometriskSted(P, t)"]);
     let found = points(&c, ids[1]);

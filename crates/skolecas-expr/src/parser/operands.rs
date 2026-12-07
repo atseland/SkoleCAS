@@ -1,6 +1,7 @@
 //! Operandene: prefiksoperatorer, tall og navn, og alt som står mellom parenteser.
 
 use super::pratt::{BP_REL, BP_UNARY, Parser, describe};
+use crate::commands::{self, Op};
 use crate::lexer::{self, NameKind, Tok};
 use crate::{Expr, ParseError, UnaryOp, builtins, msg};
 
@@ -48,8 +49,8 @@ impl Parser {
                 match kind {
                     NameKind::Builtin => self.builtin(name, None),
                     NameKind::Callable if *self.peek() == Tok::LParen => {
-                        let args = self.arguments()?;
-                        Ok(Expr::Call { name, args })
+                        let groups = self.argument_groups()?;
+                        self.command_call(name, groups, span)
                     }
                     _ => Ok(Expr::Symbol(name)),
                 }
@@ -129,17 +130,91 @@ impl Parser {
     pub(super) fn arguments(&mut self) -> Result<Vec<Expr>, ParseError> {
         self.expect(&Tok::LParen)?;
         let saved = std::mem::replace(&mut self.abs_depth, 0);
-        let args = self.call_arguments();
+        let args = self.call_arguments(false).map(|mut groups| groups.swap_remove(0));
         self.abs_depth = saved;
         args
     }
 
+    /// Argumentene til et kall av en kommando eller en brukerfunksjon, delt ved semikolon.
+    pub(super) fn argument_groups(&mut self) -> Result<Vec<Vec<Expr>>, ParseError> {
+        self.expect(&Tok::LParen)?;
+        let saved = std::mem::replace(&mut self.abs_depth, 0);
+        let groups = self.call_arguments(true);
+        self.abs_depth = saved;
+        groups
+    }
+
+    /// Setter kallet sammen etter reglene for semikolon: `Liste` og `Matrise` blir liste og matrise,
+    /// og i en kommando står valgene etter semikolon (se [`commands::Layout`]).
+    pub(super) fn command_call(
+        &mut self,
+        name: String,
+        mut groups: Vec<Vec<Expr>>,
+        span: crate::Span,
+    ) -> Result<Expr, ParseError> {
+        let fail = |message| Err(ParseError::new(message, span));
+        let literal = |op| {
+            commands::find_any_case(commands::Owner::List, &name).map(|c| c.op)
+                == Some(Op::List(op))
+        };
+        if literal(commands::ListOp::MatrixOf) {
+            if groups.iter().any(|g| g.len() != groups[0].len() || g.is_empty()) {
+                return fail(msg!("parse.matrixRows"));
+            }
+            return Ok(Expr::Matrix(groups));
+        }
+        if literal(commands::ListOp::Make) {
+            return match groups.len() {
+                1 => Ok(Expr::List(groups.swap_remove(0))),
+                _ => fail(msg!("parse.listSemicolon", name = &name)),
+            };
+        }
+        let layout = commands::layout_of(&name);
+        match groups.len() {
+            1 => {
+                let args = groups.swap_remove(0);
+                // `Deriver(f; x)`: valgene står etter semikolon.
+                if let Some(main) = commands::strict_main(&name)
+                    && args.len() > main
+                {
+                    let example = crate::to_text(&Expr::Call { name: name.clone(), args });
+                    return fail(msg!("parse.optionsSemicolon", name = &name, example = example));
+                }
+                Ok(Expr::Call { name, args })
+            }
+            2 => {
+                let options = groups.pop().expect("to grupper");
+                let mut args = groups.pop().expect("to grupper");
+                if options.is_empty() {
+                    return fail(msg!("parse.optionsEmpty", name = &name));
+                }
+                match layout {
+                    commands::Layout::Flat => fail(msg!("parse.noOptions", name = &name)),
+                    commands::Layout::After(n) if args.len() != usize::from(n) => {
+                        fail(msg!("parse.optionsMain", name = &name, count = i64::from(n)))
+                    }
+                    commands::Layout::After(_) => {
+                        args.extend(options);
+                        Ok(Expr::Call { name, args })
+                    }
+                    commands::Layout::Grouped => {
+                        args.push(Expr::options(options));
+                        Ok(Expr::Call { name, args })
+                    }
+                }
+            }
+            _ => fail(msg!("parse.semicolonTwice", name = &name)),
+        }
+    }
+
     /// Som [`Self::sequence`] for `)`, men et naket `+` eller `-` som siste argument
-    /// (`Grense(f, x, a, +)`) leses som teksten `"+"` eller `"-"`.
-    fn call_arguments(&mut self) -> Result<Vec<Expr>, ParseError> {
+    /// (`Grense(f; x, a, +)`) leses som teksten `"+"` eller `"-"`. Med `groups` kan argumentene
+    /// deles med semikolon; ellers er semikolon en feil.
+    fn call_arguments(&mut self, groups: bool) -> Result<Vec<Vec<Expr>>, ParseError> {
+        let mut all = Vec::new();
         let mut items = Vec::new();
         if self.eat(&Tok::RParen) {
-            return Ok(items);
+            return Ok(vec![items]);
         }
         loop {
             let sign = match (self.peek(), self.peek_second()) {
@@ -153,10 +228,17 @@ impl Parser {
             } else {
                 items.push(self.expr(0)?);
             }
-            if !self.eat(&Tok::Comma) {
-                self.expect(&Tok::RParen)?;
-                return Ok(items);
+            if self.eat(&Tok::Comma) {
+                continue;
             }
+            if groups && *self.peek() == Tok::Semi {
+                self.bump();
+                all.push(std::mem::take(&mut items));
+                continue;
+            }
+            self.expect(&Tok::RParen)?;
+            all.push(items);
+            return Ok(all);
         }
     }
 

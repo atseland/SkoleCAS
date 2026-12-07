@@ -274,7 +274,7 @@ fn taylor_polynomials() {
         let function = p(f);
         let at = number(&p(a));
         for order in 0..=5u32 {
-            let text = format!("Taylor({f}, x, {a}, {order})");
+            let text = format!("Taylor({f}; x, {a}, {order})");
             let polynomial = answer(&text);
             let error = |h: f64| {
                 let env = Vals::one("x", at + h);
@@ -298,7 +298,7 @@ fn series_and_sequences() {
     for (term, from) in
         [("1/2^k", 1), ("3 (1/4)^k", 0), ("(-2/3)^k", 0), ("5 (0.9)^k", 2), ("2^k/3^(k+1)", 0)]
     {
-        let text = format!("Rekke({term}, k, {from}, inf)");
+        let text = format!("Rekke({term}; k, {from}, inf)");
         let got = number(&answer(&text));
         let t = p(term);
         let partial: f64 = (from..600).map(|k| ev(&t, &Vals::one("k", f64::from(k)))).sum();
@@ -312,7 +312,7 @@ fn series_and_sequences() {
         ("(r/3)^k", 0, "r/3"),
         ("r^(2k)", 0, "r^2"),
     ] {
-        let text = format!("Rekke({term}, k, {from}, inf)");
+        let text = format!("Rekke({term}; k, {from}, inf)");
         let got = answer(&text);
         let Expr::Call { name, args } = &got else { panic!("{text}: {}", to_text(&got)) };
         assert_eq!(name, "Når");

@@ -26,14 +26,14 @@ fn run(rows: &[&str]) -> String {
 #[test]
 fn logistic_models_with_decimals_give_decimal_answers() {
     let table: [(&[&str], &str); 5] = [
-        (&["f(t) := 500.5/(1 + 0.3 e^(-0.4t))", "Sum(f(t), t, 1, 40)"], "19746.50471"),
+        (&["f(t) := 500.5/(1 + 0.3 e^(-0.4t))", "Sum(f(t); t, 1, 40)"], "19746.50471"),
         (&["S(t) := 2500000/(1 + 2500 e^(-0.08 t))", "S'(52)"], "4872.757274"),
         (
-            &["E(t) := 87.9847/(1 + 7.4095 e^(-0.1384 t))", "Ekstremalpunkt(Deriver(E(t), t))"],
+            &["E(t) := 87.9847/(1 + 7.4095 e^(-0.1384 t))", "Ekstremalpunkt(Deriver(E(t); t))"],
             "{Toppunkt = (14.47083064, 3.04427062)}",
         ),
         (&["Vendepunkt(1.6*10^6/(69600 e^(-0.368 t) + 1))"], "{(30.30032567, 800000)}"),
-        (&["Deriver(0.5x^2, x)"], "x"),
+        (&["Deriver(0.5x^2; x)"], "x"),
     ];
     for (rows, expected) in table {
         assert_eq!(run(rows), expected, "{rows:?}");
@@ -53,7 +53,7 @@ fn rows_without_decimals_stay_exact() {
     let table: [(&[&str], &str); 4] = [
         (&["Løs(1500000/(1 + 2999 e^(-60 k)) = 750000, k)"], "{k = ln(2999)/60}"),
         (&["Løs(2000000/(1 + 1999 e^(-40 k)) = 1000000, k)"], "{k = ln(1999)/40}"),
-        (&["Deriver(x^2/3, x)"], "2*x/3"),
+        (&["Deriver(x^2/3; x)"], "2*x/3"),
         (&["1/3 + 1/6"], "1/2"),
     ];
     for (rows, expected) in table {
@@ -66,16 +66,16 @@ fn rows_without_decimals_stay_exact() {
 #[test]
 fn a_numeric_fallback_makes_the_whole_answer_decimal() {
     let table: [(&[&str], &str); 5] = [
-        (&["Integral(sin(x^2), x, 0, 1)"], "0.310268301723"),
-        (&["pi Integral(sin(x^2), x, 0, 1)"], "0.9747366173"),
-        (&["2 Integral(sin(x^2), x, 0, 1)"], "0.6205366034"),
-        (&["x Integral(sin(x^2), x, 0, 1)"], "0.3102683017*x"),
-        (&["pi Integral(sqrt(1 - x^2), x, -1, 1)"], "π^2/2"),
+        (&["Integral(sin(x^2); x, 0, 1)"], "0.310268301723"),
+        (&["pi Integral(sin(x^2); x, 0, 1)"], "0.9747366173"),
+        (&["2 Integral(sin(x^2); x, 0, 1)"], "0.6205366034"),
+        (&["x Integral(sin(x^2); x, 0, 1)"], "0.3102683017*x"),
+        (&["pi Integral(sqrt(1 - x^2); x, -1, 1)"], "π^2/2"),
     ];
     for (rows, expected) in table {
         assert_eq!(run(rows), expected, "{rows:?}");
     }
     // Merket følger også et svar som huskes.
-    let same = "Integral(sin(x^2), x, 0, 1)";
+    let same = "Integral(sin(x^2); x, 0, 1)";
     assert_eq!(run(&[same, same]), "0.310268301723");
 }

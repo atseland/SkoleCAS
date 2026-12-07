@@ -38,7 +38,7 @@ fn an_exact_interval_solution_does_not_include_undefined_points() {
 fn restrictions_on_k_come_from_bounds_and_excluded_values() {
     assert_eq!(shown("Løs(sin(x)/x = 0)"), "x = k·π (k ∈ ℤ, k ≠ 0)");
     // Nevneren i antideriverten er ikke et unntak: `∫₀⁶ (sin(0·x) + 2) dx = 12`.
-    assert_eq!(shown("Løs(Integral(sin(m x) + 2, x, 0, 6) = 12, m)"), "m = k·π/3 (k ∈ ℤ)");
+    assert_eq!(shown("Løs(Integral(sin(m x) + 2; x, 0, 6) = 12, m)"), "m = k·π/3 (k ∈ ℤ)");
     assert_eq!(shown("Løs(sin(x) = 0, x >= 0)"), "x = k·π (k ∈ ℤ, k ≥ 0)");
     // cos x = 1/2 har to familier; hver får sin egen grense.
     assert_eq!(

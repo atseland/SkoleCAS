@@ -50,13 +50,20 @@ fn walrus(tokens: &[Token], at: usize, limits: &'static Limits) -> Result<Expr, 
     left.push(Token { tok: Tok::Eof, span: walrus });
     let lhs = Parser::new(left, limits).complete()?;
     let right = &tokens[at + 1..];
+    // `f(x) := a, x < 0; b, x >= 0`: delt forskrift.
+    if let Some((name, Some(params))) = assign_head(&lhs)
+        && params.len() == 1
+        && split_top_level(right, &Tok::Semi).len() > 1
+    {
+        return pieces(name, params, right, limits);
+    }
     let walrus_left = || ParseError::new(msg!("parse.walrusLeft"), Span::new(0, walrus.start));
     // `a(n) := formel, a(1) = 2, …` og `f(x) := formel, 0 <= x < 5`; alle andre komma etter `:=`
     // er feil som før.
     if let Some((name, Some(params))) = assign_head(&lhs)
         && params.len() == 1
     {
-        let parts = split_top_level(right);
+        let parts = split_top_level(right, &Tok::Comma);
         if parts.len() > 1 {
             return sequence_or_domain(name, params, parts, limits);
         }
@@ -115,7 +122,10 @@ fn equals_with_domain(
     if top_level_position(tokens, &Tok::EqEq).is_some() {
         return None;
     }
-    let parts = split_top_level(tokens);
+    if split_top_level(tokens, &Tok::Semi).len() > 1 {
+        return equals_pieces(tokens, limits);
+    }
+    let parts = split_top_level(tokens, &Tok::Comma);
     let [(first, _), (second, _)] = parts.as_slice() else { return None };
     let Ok(Expr::Equation { lhs, rhs }) = Parser::new(first.clone(), limits).complete() else {
         return None;
@@ -203,9 +213,9 @@ fn domain_part(
     }
 }
 
-/// Delene av `tokens` mellom kommaene på øverste nivå, hver med avsluttende `Eof` og stedet for
-/// kommaet foran. Én del når det ikke er noen komma.
-fn split_top_level(tokens: &[Token]) -> Vec<(Vec<Token>, Option<Span>)> {
+/// Delene av `tokens` mellom skilletegnene `separator` på øverste nivå, hver med avsluttende
+/// `Eof` og stedet for skilletegnet foran. Én del når det ikke er noe skilletegn.
+fn split_top_level(tokens: &[Token], separator: &Tok) -> Vec<(Vec<Token>, Option<Span>)> {
     let end = tokens.last().map_or(Span::new(0, 0), |t| t.span);
     let mut parts = vec![(Vec::new(), None)];
     let mut depth = 0i32;
@@ -215,7 +225,7 @@ fn split_top_level(tokens: &[Token]) -> Vec<(Vec<Token>, Option<Span>)> {
             Tok::RParen | Tok::RBrack | Tok::RBrace | Tok::RAngle => depth -= 1,
             _ => {}
         }
-        if depth == 0 && t.tok == Tok::Comma {
+        if depth == 0 && t.tok == *separator {
             parts.push((Vec::new(), Some(t.span)));
         } else if let Some((last, _)) = parts.last_mut() {
             last.push(t.clone());
@@ -225,6 +235,98 @@ fn split_top_level(tokens: &[Token]) -> Vec<(Vec<Token>, Option<Span>)> {
         part.push(Token { tok: Tok::Eof, span: end });
     }
     parts
+}
+
+/// `f(x) = a, x < 0; b, x >= 0`, uten kolon. `None` når teksten ikke har den formen.
+fn equals_pieces(tokens: &[Token], limits: &'static Limits) -> Option<Result<Expr, ParseError>> {
+    if top_level_position(tokens, &Tok::EqEq).is_some() {
+        return None;
+    }
+    let first = split_top_level(tokens, &Tok::Semi).swap_remove(0).0;
+    // Hodet og første bit: `f(x) = a, x < 0`.
+    let at = top_level_position(&first, &Tok::Eq)?;
+    let mut head = first[..at].to_vec();
+    head.push(Token { tok: Tok::Eof, span: first[at].span });
+    let lhs = Parser::new(head, limits).complete().ok()?;
+    let (name, Some(params)) = assign_head(&lhs)? else { return None };
+    if params.len() != 1 || !equals_defines(&name, Some(&params)) {
+        return None;
+    }
+    let rest: Vec<Token> = tokens[at + 1..].to_vec();
+    Some(pieces(name, params, &rest, limits))
+}
+
+/// Bitene av en delt forskrift: `a, x < 0; b, x >= 0`. Hver bit er en formel og en betingelse.
+/// Bitene skal ikke overlappe der grensene er tall; hull er lov. Skrives en grense med en ukjent
+/// (`x < k`), kan det ikke kontrolleres, og bitene står i den rekkefølgen eleven skrev dem.
+fn pieces(
+    name: String,
+    params: Vec<String>,
+    tokens: &[Token],
+    limits: &'static Limits,
+) -> Result<Expr, ParseError> {
+    let param = &params[0];
+    let end = tokens.last().map_or(Span::new(0, 0), |t| t.span);
+    let mut out = Vec::new();
+    let mut spans = Vec::new();
+    for (tokens, _) in split_top_level(tokens, &Tok::Semi) {
+        let first = tokens.first().map_or(0, |t| t.span.start);
+        let parts = split_top_level(&tokens, &Tok::Comma);
+        let shape =
+            || ParseError::new(msg!("parse.pieceShape", name = &name), Span::new(first, end.end));
+        let piece = match parts.as_slice() {
+            [(value, _)] => Piece::new(Parser::new(value.clone(), limits).complete()?, None),
+            [(value, _), (condition, _)] => {
+                let value = Parser::new(value.clone(), limits).complete()?;
+                let condition =
+                    domain_part(condition, &name, param, limits).ok_or_else(shape)??;
+                Piece::new(value, Some(condition))
+            }
+            _ => return Err(shape()),
+        };
+        spans.push(Span::new(first, tokens.last().map_or(first, |t| t.span.end)));
+        out.push(piece);
+    }
+    if out.len() > 1
+        && let Some(at) = out.iter().position(|p| p.condition.is_none())
+    {
+        return Err(ParseError::new(msg!("parse.pieceCondition", name = &name), spans[at]));
+    }
+    check_overlap(&name, param, &out, &spans)?;
+    Ok(Expr::Assign { name, params: Some(params), pieces: out })
+}
+
+/// Gir to biter verdier av parameteren der begge gjelder? Bare grenser som er tall kontrolleres.
+fn check_overlap(
+    name: &str,
+    param: &str,
+    pieces: &[Piece],
+    spans: &[Span],
+) -> Result<(), ParseError> {
+    let bounds: Vec<Option<domain::Bounds>> = pieces
+        .iter()
+        .map(|p| p.condition.as_ref().and_then(|c| domain::bounds(c, param).ok()))
+        .collect();
+    for (j, later) in bounds.iter().enumerate() {
+        for (i, earlier) in bounds[..j].iter().enumerate() {
+            let (Some(a), Some(b)) = (earlier, later) else { continue };
+            if a.overlaps(b, &crate::EmptyEnv) == Some(true) {
+                let shown =
+                    |k: usize| domain::text(pieces[k].condition.as_ref().expect("betingelse"));
+                return Err(ParseError::new(
+                    msg!(
+                        "parse.pieceOverlap",
+                        name = name,
+                        param = param,
+                        first = shown(i),
+                        second = shown(j)
+                    ),
+                    spans[j],
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// `a(n) := formel, a(1) = 2, a(2) = 4, n >= 3`: formelen og så startverdiene og eventuelt

@@ -45,7 +45,7 @@ fn scenario_a() {
     for text in [
         "f(x) = a*x^3 - 3x",
         "g(x) = Deriver(f)",
-        "I = Integral(f, 0, a)",
+        "I = Integral(f; 0, a)",
         "L = Løs(f(x) = a)",
         "N = Nullpunkt(f)",
         "P = (1, f(1))",
@@ -165,10 +165,10 @@ fn scenario_e() {
     for text in [
         "f(x) = sin(x) + a*x/5",
         "L = NLøs(f(x) = 0.3, x)",
-        "I = Integral(sin(x^2), 0, a)",
+        "I = Integral(sin(x^2); 0, a)",
         "K = Løs(x^5 - x = a)",
-        "h(x) = Deriver(x^3*sin(a*x)*e^x, x, 4)",
-        "J = Integral(x^4*e^(a*x), x)",
+        "h(x) = Deriver(x^3*sin(a*x)*e^x; x, 4)",
+        "J = Integral(x^4*e^(a*x); x)",
         "F = Faktoriser(x^6 - a*x^2)",
         "N = Ekstremalpunkt(f)",
     ] {

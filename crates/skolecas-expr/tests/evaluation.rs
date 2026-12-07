@@ -96,14 +96,14 @@ fn divisors_multiples_and_series() {
     close("lcm(2, 3, 4)", 12.0);
     undefined("gcd(1.5, 3)");
     undefined("lcm(2, 0.5)");
-    close("sum(i, i, 1, 100)", 5050.0);
-    close("sum(e^2, e, 1, 3)", 14.0);
-    close("sum(k, k, 3, 1)", 0.0);
-    close("product(k, k, 3, 1)", 1.0);
+    close("sum(i; i, 1, 100)", 5050.0);
+    close("sum(e^2; e, 1, 3)", 14.0);
+    close("sum(k; k, 3, 1)", 0.0);
+    close("product(k; k, 3, 1)", 1.0);
     close("sum({1, 2, 3})", 6.0);
     close("product({2, 3, 4})", 24.0);
-    undefined("sum(k, k, 1, 1.5)");
-    undefined("sum(k, k, 1, 10^9)");
+    undefined("sum(k; k, 1, 1.5)");
+    undefined("sum(k; k, 1, 10^9)");
 }
 
 /// KJ-5: flere grener.

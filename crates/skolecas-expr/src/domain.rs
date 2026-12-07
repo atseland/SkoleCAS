@@ -125,6 +125,35 @@ impl Bounds {
         }
     }
 
+    /// Deler de to mengdene noen verdi? `None` når en grense ikke er et tall under `env`
+    /// (en ukjent som `k` i `x < k`): da kan det ikke avgjøres.
+    pub fn overlaps(&self, other: &Bounds, env: &dyn Env) -> Option<bool> {
+        let value = |b: &Option<Bound>| match b {
+            None => Some(None),
+            Some(b) => {
+                eval_f64(&b.value, env).ok().filter(|v| !v.is_nan()).map(|v| Some((v, b.closed)))
+            }
+        };
+        // Av to nedre grenser gjelder den største, av to øvre den minste; er de like, er punktet med
+        // bare hvis begge er lukket.
+        let merge = |a: Option<(f64, bool)>, b: Option<(f64, bool)>, lower: bool| match (a, b) {
+            (Some((x, cx)), Some((y, cy))) => Some(if x == y {
+                (x, cx && cy)
+            } else if (x > y) == lower {
+                (x, cx)
+            } else {
+                (y, cy)
+            }),
+            (one, None) | (None, one) => one,
+        };
+        let lower = merge(value(&self.lower)?, value(&other.lower)?, true);
+        let upper = merge(value(&self.upper)?, value(&other.upper)?, false);
+        Some(match (lower, upper) {
+            (Some((l, lc)), Some((u, uc))) => l < u || (l == u && lc && uc),
+            _ => true,
+        })
+    }
+
     /// Er `x` i mengden? Grenser som ikke kan regnes ut under `env`, gir `None`.
     pub fn admits(&self, x: f64, env: &dyn Env) -> Option<bool> {
         let value = |b: &Bound| eval_f64(&b.value, env).ok().filter(|v| !v.is_nan());

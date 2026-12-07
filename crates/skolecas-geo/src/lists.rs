@@ -81,7 +81,7 @@ pub(crate) fn looks_like_list(expr: &Expr) -> bool {
 /// Er dette et kall av en listekommando? Et objekt brukeren har gitt samme navn går foran.
 ///
 /// Oppsummeringene (`Sum`, `Maks`, `Snitt`, …) tar en liste eller flere ledd, og betyr det samme
-/// uansett hvordan navnet skrives. Unntakene er rekken `Sum(k^2, k, 1, 10)` (se
+/// uansett hvordan navnet skrives. Unntakene er rekken `Sum(k^2; k, 1, 10)` (se
 /// [`commands::is_series_form`]) og de innebygde funksjonene `min`, `max`, `sum` og `product` med
 /// navn som ikke er definert (`max(x, 1)` i en funksjon): de er funksjoner, ikke oppsummeringer.
 /// Kall med feil form (`Maks(x^2, x, 0, 2)`, `Median()`) tas også, så de kan gi en feilmelding

@@ -40,7 +40,7 @@ fn exact_values_in_the_algebra_panel() {
     let d = ok(&mut s, "Derivative(f)");
     assert_eq!((d.kind, d.text.as_str()), (ObjectKind::Function, "f'(x) = Derivative(f)"));
     assert_eq!(d.exact_value.unwrap().text, "3*x^2");
-    let area = ok(&mut s, "Integral(f, 0, 2)");
+    let area = ok(&mut s, "Integral(f; 0, 2)");
     assert_eq!((area.kind, area.decimal_value.unwrap().text.as_str()), (ObjectKind::Number, "4"));
     let solutions = ok(&mut s, "Løs(x^2 = 4)");
     assert_eq!(solutions.kind, ObjectKind::List);
@@ -68,8 +68,8 @@ fn rows_have_a_local_scope() {
     assert_eq!(next(&mut s, "$4", CasMode::Numeric), "12.33333333");
     assert_eq!(next(&mut s, "1 + 1", CasMode::Keep), "1 + 1");
     assert_eq!(next(&mut s, "Substituer(x^2 + a, x = 2)", CasMode::Exact), "7");
-    assert_eq!(next(&mut s, "sum(i^2, i, 1, 3)", CasMode::Exact), "14");
-    assert_eq!(next(&mut s, "Produkt(e, e, 1, 4)", CasMode::Exact), "24");
+    assert_eq!(next(&mut s, "sum(i^2; i, 1, 3)", CasMode::Exact), "14");
+    assert_eq!(next(&mut s, "Produkt(e; e, 1, 4)", CasMode::Exact), "24");
     // Det statiske nummeret kopierer svaret; `$` følger det.
     let line = s.cas_rows().len() + 1;
     let copy = eval(&mut s, line, "#4 + $4", CasMode::Exact);

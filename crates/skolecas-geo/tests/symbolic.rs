@@ -62,7 +62,7 @@ fn unnamed_derivative_and_primes() {
 fn numbers_lists_and_lines() {
     let mut c = Construction::new();
     add(&mut c, "f(x) = x^2");
-    let a = add(&mut c, "Integral(f, 0, 2)");
+    let a = add(&mut c, "Integral(f; 0, 2)");
     assert_eq!(c.get(a).unwrap().kind, ObjectKind::Number);
     assert_eq!(result(&c, a), "8/3");
     assert!(c.get(a).unwrap().slider.is_none());
@@ -72,7 +72,7 @@ fn numbers_lists_and_lines() {
     let t = add(&mut c, "t = Tangent(1, f)");
     assert_eq!(c.get(t).unwrap().kind, ObjectKind::Line);
     assert_eq!(result(&c, t), "y = 2*x - 1");
-    let area = add(&mut c, "b = Integral(f, 0, k)");
+    let area = add(&mut c, "b = Integral(f; 0, k)");
     assert_eq!(result(&c, area), "1/3");
     c.set_number(named(&c, "k"), 3.0).unwrap();
     assert_eq!(result(&c, area), "9");
@@ -84,14 +84,14 @@ fn numbers_lists_and_lines() {
 #[test]
 fn bound_variables_override_constants_and_objects() {
     let mut c = Construction::new();
-    let s = add(&mut c, "s = sum(i^2, i, 1, 3)");
+    let s = add(&mut c, "s = sum(i^2; i, 1, 3)");
     assert_eq!(result(&c, s), "14");
-    let p = add(&mut c, "p = Produkt(e, e, 1, 4)");
+    let p = add(&mut c, "p = Produkt(e; e, 1, 4)");
     assert_eq!(result(&c, p), "24");
     add(&mut c, "n = 4");
     let q = add(&mut c, "L = Følge(n^2, n, 1, 3)");
     assert_eq!(result(&c, q), "{1, 4, 9}");
-    let total = add(&mut c, "T = Sum(k, k, 1, n)");
+    let total = add(&mut c, "T = Sum(k; k, 1, n)");
     assert_eq!(result(&c, total), "10");
     c.set_number(named(&c, "n"), 3.0).unwrap();
     assert_eq!(result(&c, total), "6");
@@ -114,7 +114,7 @@ fn symbolic_objects_survive_export_and_import() {
     add(&mut c, "f(x) = a x^2");
     add(&mut c, "Derivative(f)");
     add(&mut c, "L = Løs(f(x) = 4)");
-    add(&mut c, "S = sum(i, i, 1, 4)");
+    add(&mut c, "S = sum(i; i, 1, 4)");
     let loaded = Construction::import(&c.export().unwrap(), Vec::new()).unwrap();
     for name in ["f'", "L", "S"] {
         assert_eq!(result(&loaded, named(&loaded, name)), result(&c, named(&c, name)));

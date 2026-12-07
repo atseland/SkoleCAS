@@ -61,9 +61,9 @@ fn the_three_spellings_define_the_same_sequence() {
             doc.ok("Følge(a(n), n, 1, 10)"),
             "{2, 4, 14, 40, 122, 364, 1094, 3280, 9842, 29524}"
         );
-        assert_eq!(doc.ok("Sum(a(n), n, 1, 30)"), "154418349070986", "{name}");
+        assert_eq!(doc.ok("Sum(a(n); n, 1, 30)"), "154418349070986", "{name}");
         assert_eq!(
-            doc.ok("Sum(a(k), k, 1, 82)"),
+            doc.ok("Sum(a(k); k, 1, 82)"),
             "997709598546834982383561668893087258806",
             "{name}"
         );
@@ -109,7 +109,7 @@ fn terms_are_computed_by_iteration_so_a_long_sequence_is_fast() {
     let mut doc = Rows::new();
     doc.ok("a(n) := a(n-1) + 2, a(1) = 1");
     assert_eq!(doc.ok("a(1000)"), "1999");
-    assert_eq!(doc.ok("Sum(a(k), k, 1, 900)"), "810000");
+    assert_eq!(doc.ok("Sum(a(k); k, 1, 900)"), "810000");
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn the_sequence_works_inside_other_definitions_and_expressions() {
     assert_eq!(doc.ok("2a(5) - 1"), "63");
     doc.ok("b(n) := a(n) + 1");
     assert_eq!(doc.ok("b(4)"), "17");
-    assert_eq!(doc.ok("Sum(b(k), k, 1, 5)"), "67");
+    assert_eq!(doc.ok("Sum(b(k); k, 1, 5)"), "67");
     // Et ukjent leddnummer lar leddet stå.
     assert_eq!(doc.ok("a(k + 1)"), "a(k + 1)");
 }
@@ -207,7 +207,7 @@ fn a_formula_with_if_works_without_starting_values() {
     let mut doc = Rows::new();
     doc.ok("a(n) := hvis(n = 1, 2, 3 a(n-1) - 1)");
     assert_eq!(doc.ok("a(6)"), "365");
-    assert_eq!(doc.ok("Sum(a(k), k, 1, 30)"), "154418349071001");
+    assert_eq!(doc.ok("Sum(a(k); k, 1, 30)"), "154418349071001");
     assert_eq!(doc.code("a(0)").0, "sequence.belowFirst");
 }
 
@@ -224,7 +224,7 @@ fn a_new_definition_replaces_the_old_one() {
 fn a_plain_function_and_an_equation_are_not_sequences() {
     let mut doc = Rows::new();
     doc.ok("f(n) := 2n + 1");
-    assert_eq!(doc.ok("Sum(f(k), k, 1, 30)"), "960");
+    assert_eq!(doc.ok("Sum(f(k); k, 1, 30)"), "960");
     // `f(2) = 3` uten `:=` er en likning, ikke en startverdi.
     assert_eq!(doc.ok("g(2) = 3"), "g(2) = 3");
     assert_eq!(doc.ok("g(2)"), "g(2)");

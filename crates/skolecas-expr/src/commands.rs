@@ -178,6 +178,10 @@ pub enum SeriesOp {
 /// Listekommandoene.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListOp {
+    /// `Liste(1, 2, 3)`: parseren gjør den om til en liste.
+    Make,
+    /// `Matrise(1, 2; 3, 4)`: parseren gjør den om til en matrise.
+    MatrixOf,
     Element,
     Sort,
     Reverse,
@@ -208,7 +212,9 @@ impl ListOp {
     pub const fn summarizes(self) -> bool {
         !matches!(
             self,
-            ListOp::Element
+            ListOp::Make
+                | ListOp::MatrixOf
+                | ListOp::Element
                 | ListOp::Sort
                 | ListOp::Reverse
                 | ListOp::Unique
@@ -441,9 +447,46 @@ pub struct Command {
     pub signature: &'static [&'static str],
 }
 
+/// Hvor en kommando har semikolonet som skiller «hva» fra «hvordan» (U1 i docs/inntasting.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    /// Ingen valg: alle argumentene er likeverdige.
+    Flat,
+    /// De første `n` argumentene er «hva», resten er valgene: `Deriver(f; x, 2)`. Kallet lagres
+    /// flatt, og semikolonet settes inn igjen ved utskrift.
+    After(u8),
+    /// Antallet «hva» varierer (`Løs(ligninger; variabler)`, `Sum(1, 2, 3)` mot `Sum(k²; k, 1, 10)`).
+    /// Valgene lagres som et siste argument, se [`crate::Expr::options`].
+    Grouped,
+}
+
 impl Command {
     pub const fn owner(&self) -> Owner {
         self.op.owner()
+    }
+
+    /// Hvor semikolonet står i kallet.
+    pub const fn layout(&self) -> Layout {
+        match self.op {
+            Op::Cas(op) => match op {
+                CasOp::Derivative
+                | CasOp::Integral
+                | CasOp::Limit
+                | CasOp::Taylor
+                | CasOp::Numeric
+                | CasOp::PartialFractions => Layout::After(1),
+                CasOp::Solve
+                | CasOp::ComplexSolve
+                | CasOp::NumericSolve
+                | CasOp::Sum
+                | CasOp::Product => Layout::Grouped,
+                _ => Layout::Flat,
+            },
+            Op::Series(SeriesOp::Sequence) => Layout::After(1),
+            Op::Series(_) | Op::Regression(_) => Layout::Grouped,
+            Op::List(ListOp::Sum | ListOp::Product) => Layout::Grouped,
+            _ => Layout::Flat,
+        }
     }
 
     /// Den første skrivemåten.
@@ -514,7 +557,7 @@ pub const PRECEDENCE: [Owner; 15] = [
     Owner::Sheet,
 ];
 
-/// MELLOMREGEL: er `Sum(…)` eller `Produkt(…)` en rekke, `Sum(k^2, k, 1, 10)`, og ikke summen av
+/// MELLOMREGEL: er `Sum(…)` eller `Produkt(…)` en rekke, `Sum(k^2; k, 1, 10)`, og ikke summen av
 /// fire ledd? Det er det når det er fire argumenter og det andre er en løpevariabel (et navn som
 /// ikke er definert, eller konstantene `e`/`i` som parseren leser som tall). Ellers summeres
 /// leddene. Regelen står bare her. Den erstattes av `Sum(…; k, 1, 10)` når inntastingen får
@@ -872,6 +915,8 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Series(SeriesOp::Product), (4, 4), &[alt("product"), en("Product"), nb("Produkt")]),
     row(Op::Series(SeriesOp::Sequence), (4, 5), &[nb("Følge"), en("Sequence")]),
     // Lister.
+    row(Op::List(L::Make), (0, ANY), &[nb("Liste"), en("List")]),
+    row(Op::List(L::MatrixOf), (1, ANY), &[nb("Matrise"), en("Matrix")]),
     row(Op::List(L::Element), (2, 2), &[both("Element")]),
     row(Op::List(L::Sort), (1, 1), &[nb("Sorter"), en("Sort")]),
     row(Op::List(L::Reverse), (1, 1), &[nb("Snu"), en("Reverse")]),
@@ -1033,6 +1078,42 @@ pub fn proper(owner: Owner, written: &str) -> Option<Op> {
         .iter()
         .any(|n| n.text == written && n.language != Language::Alternative)
         .then_some(row.op)
+}
+
+/// Radene som deler skrivemåten `written`, uten forskjell på store og små bokstaver.
+fn rows_named(written: &str) -> impl Iterator<Item = &'static Command> {
+    LOOKUP.folded.get(&written.to_lowercase()).into_iter().flatten().copied()
+}
+
+/// Oppsettet av valg et kall til `written` kan ha: det første raden sier noe annet enn
+/// [`Layout::Flat`], og [`Layout::Grouped`] går foran.
+pub fn layout_of(written: &str) -> Layout {
+    let mut found = Layout::Flat;
+    for row in rows_named(written) {
+        match (found, row.layout()) {
+            (_, Layout::Grouped) => return Layout::Grouped,
+            (Layout::Flat, layout) => found = layout,
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Antall «hva»-argumenter når alle radene med navnet har valgene etter et fast antall.
+/// Bare da er et komma foran valgene en feil; delte navn (`Nullpunkt` hos geometrien) kan tolke
+/// kommaene annerledes.
+pub fn strict_main(written: &str) -> Option<usize> {
+    let mut rows = rows_named(written).peekable();
+    rows.peek()?;
+    let mut main = None;
+    for row in rows {
+        match (row.layout(), main) {
+            (Layout::After(n), None) => main = Some(usize::from(n)),
+            (Layout::After(n), Some(m)) if usize::from(n) == m => {}
+            _ => return None,
+        }
+    }
+    main
 }
 
 /// Raden for en operasjon.

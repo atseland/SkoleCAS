@@ -25,10 +25,10 @@ fn rows_show_conditions_and_new_commands() {
     assert_eq!(row(&mut s, 2, "$1").unwrap().0, text);
     let cases = [
         ("Løs(v = sqrt(2 g h), h, v > 0)", "{h = v^2/(2*g) når g ≠ 0}"),
-        ("Sum(k^2, k, 1, n)", "n*(2*n + 1)*(n + 1)/6"),
-        ("Sum(k, k, 1, 5000)", "12502500"),
-        ("Summer(k, k, 1, 10)", "55"),
-        ("Produkt(k, k, 1, 5)", "120"),
+        ("Sum(k^2; k, 1, n)", "n*(2*n + 1)*(n + 1)/6"),
+        ("Sum(k; k, 1, 5000)", "12502500"),
+        ("Summer(k; k, 1, 10)", "55"),
+        ("Produkt(k; k, 1, 5)", "120"),
         ("factorial(5)", "120"),
         ("Delbrøk(1/(x^2 - 1))", "-1/(2*(x + 1)) + 1/(2*(x - 1))"),
     ];

@@ -302,7 +302,7 @@ fn derivatives() {
         ("Deriver(x^2)", "2*x"),
         ("Deriver(x^3 - 4x + 7)", "3*x^2 - 4"),
         ("Deriver(5)", "0"),
-        ("Deriver(a*x^2, x)", "2*a*x"),
+        ("Deriver(a*x^2; x)", "2*a*x"),
         ("Deriver(sqrt(x))", "1/(2*sqrt(x))"),
         ("Deriver(1/x)", "-1/x^2"),
         ("Deriver(e^x)", "e^x"),
@@ -317,8 +317,8 @@ fn derivatives() {
         ("Deriver(x*ln(x))", "ln(x) + 1"),
         ("Deriver(atan(x))", "1/(x^2 + 1)"),
         ("Deriver(x/(x + 1))", "1/(x + 1)^2"),
-        ("Deriver(x^4, x, 2)", "12*x^2"),
-        ("Deriver(sin(x), 4)", "sin(x)"),
+        ("Deriver(x^4; x, 2)", "12*x^2"),
+        ("Deriver(sin(x); 4)", "sin(x)"),
         ("Deriver((2x + 1)^5)", "10*(2*x + 1)^4"),
     ]);
 }
@@ -328,7 +328,7 @@ fn integrals() {
     check(&[
         ("Integral(x^2)", "x^3/3"),
         ("Integral(2x + 1)", "x^2 + x"),
-        ("Integral(5, x)", "5*x"),
+        ("Integral(5; x)", "5*x"),
         ("Integral(1/x)", "ln(abs(x))"),
         ("Integral(e^x)", "e^x"),
         ("Integral(e^(2x))", "e^(2*x)/2"),
@@ -341,26 +341,26 @@ fn integrals() {
         ("Integral(2x*e^(x^2))", "e^x^2"),
         ("Integral(2x/(x^2 + 1))", "ln(x^2 + 1)"),
         ("Integral(ln(x))", "x*ln(x) - x"),
-        ("Integral(a*x, x)", "a*x^2/2"),
+        ("Integral(a*x; x)", "a*x^2/2"),
     ]);
 }
 
 #[test]
 fn definite_integrals() {
     check(&[
-        ("Integral(x^2, 0, 3)", "9"),
-        ("Integral(x^2, x, 0, 3)", "9"),
-        ("Integral(2x, 1, 2)", "3"),
-        ("Integral(sin(x), 0, π)", "2"),
-        ("Integral(e^x, 0, 1)", "e - 1"),
-        ("Integral(1/x, 1, e)", "1"),
-        ("Integral(1/x, 1, 2)", "ln(2)"),
-        ("Integral(x, 3, 0)", "-9/2"),
-        ("Integral(1/sqrt(x), 0, 4)", "4"),
-        ("Integral(1/x^2, 1, ∞)", "1"),
-        ("Integral(e^(-x), 0, ∞)", "1"),
-        ("Integral(x*e^x, 0, 1)", "1"),
-        ("Integral(a*x, x, 0, 2)", "2*a"),
+        ("Integral(x^2; 0, 3)", "9"),
+        ("Integral(x^2; x, 0, 3)", "9"),
+        ("Integral(2x; 1, 2)", "3"),
+        ("Integral(sin(x); 0, π)", "2"),
+        ("Integral(e^x; 0, 1)", "e - 1"),
+        ("Integral(1/x; 1, e)", "1"),
+        ("Integral(1/x; 1, 2)", "ln(2)"),
+        ("Integral(x; 3, 0)", "-9/2"),
+        ("Integral(1/sqrt(x); 0, 4)", "4"),
+        ("Integral(1/x^2; 1, ∞)", "1"),
+        ("Integral(e^(-x); 0, ∞)", "1"),
+        ("Integral(x*e^x; 0, 1)", "1"),
+        ("Integral(a*x; x, 0, 2)", "2*a"),
     ]);
 }
 
@@ -388,14 +388,14 @@ fn substitution_roots_and_analysis() {
 #[test]
 fn limits() {
     check(&[
-        ("Grense(x^2 + 1, 2)", "5"),
-        ("Grense((x^2 - 1)/(x - 1), 1)", "2"),
-        ("Grense(sin(x)/x, 0)", "1"),
-        ("Grense((e^x - 1)/x, 0)", "1"),
-        ("Grense(1/x, ∞)", "0"),
-        ("Grense((2x^2 + 1)/(x^2 - 3), ∞)", "2"),
-        ("Grense(x^3, -∞)", "-∞"),
-        ("Grense(e^(-x), ∞)", "0"),
+        ("Grense(x^2 + 1; 2)", "5"),
+        ("Grense((x^2 - 1)/(x - 1); 1)", "2"),
+        ("Grense(sin(x)/x; 0)", "1"),
+        ("Grense((e^x - 1)/x; 0)", "1"),
+        ("Grense(1/x; ∞)", "0"),
+        ("Grense((2x^2 + 1)/(x^2 - 3); ∞)", "2"),
+        ("Grense(x^3; -∞)", "-∞"),
+        ("Grense(e^(-x); ∞)", "0"),
     ]);
 }
 
@@ -420,13 +420,13 @@ fn numeric_mode() {
         ("Løs(x^2 = 2)", "{x = -1.41421, x = 1.41421}"),
         ("Forenkle(2π*r)", "6.28319*r"),
         ("Forenkle(x^2/3)", "x^2/3"),
-        ("Integral(x, 0, 1)", "0.5"),
+        ("Integral(x; 0, 1)", "0.5"),
     ];
     for (input, expected) in cases {
         let got = run_mode(input, Mode::Numeric { digits: 6 }).unwrap();
         assert_eq!(got, expected, "{input}");
     }
-    check(&[("Numerisk(π, 4)", "3.142"), ("Numerisk(1/8)", "0.125")]);
+    check(&[("Numerisk(π; 4)", "3.142"), ("Numerisk(1/8)", "0.125")]);
 }
 
 #[test]
@@ -434,12 +434,12 @@ fn errors() {
     for input in [
         "Forenkle(1/0)",
         "Forenkle(tan(π/2))",
-        "Integral(1/x, -1, 1)",
-        "Integral(1/x^2, -1, 1)",
+        "Integral(1/x; -1, 1)",
+        "Integral(1/x^2; -1, 1)",
         "Integral(e^(x^2))",
         "Løs(a + b = 0)",
         "Forenkle()",
-        "Deriver(f(x), x)",
+        "Deriver(f(x); x)",
         "Forenkle((x + y + z + 1)^100 + 1/x)",
     ] {
         let result = match parse(input) {
@@ -483,7 +483,7 @@ fn subtle_cases() {
     // En periodisk familie med unntak (x = 0) har uendelig mange løsninger: verken tom mengde
     // eller en avkortet liste er et riktig svar. Unntaket skrives som grense på `k`.
     assert_eq!(run("Løs(sin(x)/x = 0)").unwrap(), "{Når(x = π*k, k != 0, Heltall(k))}");
-    for input in ["Løs(sin(x) + x/100 > 0)", "Grense(floor(x), 2)", "Grense(sign(x), 0)"] {
+    for input in ["Løs(sin(x) + x/100 > 0)", "Grense(floor(x); 2)", "Grense(sign(x); 0)"] {
         assert!(run(input).is_err(), "{input}: {:?}", run(input));
     }
 }
@@ -522,9 +522,9 @@ fn school_commands() {
         ("AritmetiskSum(1, 1, n)", "n*(n + 1)/2"),
         ("GeometriskLedd(3, 2, 5)", "48"),
         ("GeometriskSum(1, 2, 10)", "1023"),
-        ("Taylor(sin(x), x, 0, 5)", "x - x^3/6 + x^5/120"),
-        ("Taylor(ln(x), 1, 3)", "x - 1 - (x - 1)^2/2 + (x - 1)^3/3"),
-        ("Rekke(3 (1/4)^k, k, 0, inf)", "4"),
+        ("Taylor(sin(x); x, 0, 5)", "x - x^3/6 + x^5/120"),
+        ("Taylor(ln(x); 1, 3)", "x - 1 - (x - 1)^2/2 + (x - 1)^3/3"),
+        ("Rekke(3 (1/4)^k; k, 0, inf)", "4"),
     ]);
 }
 
@@ -538,7 +538,7 @@ fn periodic_and_interval_display() {
         ("Løs(sin(x) = 0, x, [0, 2π⟩)", "{x = 0, x = π}"),
         ("Løs(sin(x) > 1/2, x, 0, 2π)", "{π/6 < x and x < 5*π/6}"),
         ("Løs(sin(x) >= 1, x, 0, 2π)", "{x = π/2}"),
-        ("Rekke(r^k, k, 0, inf)", "-1/(r - 1) når |r| < 1"),
+        ("Rekke(r^k; k, 0, inf)", "-1/(r - 1) når |r| < 1"),
         (
             "Løs(K = K0 (1 + r/100)^n, r)",
             "{r = 100*(K/K0)^(1/n) - 100 når K/K0 > 0 og n ≠ 0 og K0 ≠ 0}",

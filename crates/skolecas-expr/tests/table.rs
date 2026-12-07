@@ -111,12 +111,12 @@ const CASES: &[(&str, &str, &str)] = &[
     ("∛8", "cbrt(8)", r"\sqrt[3]{8}"),
     ("root(x, 4)", "root(x, 4)", r"\sqrt[4]{x}"),
     ("nCr(5, 2)", "nCr(5, 2)", r"\binom{5}{2}"),
-    ("sum(k^2, k, 1, 10)", "sum(k^2, k, 1, 10)", r"\sum_{k = 1}^{10} k^{2}"),
+    ("sum(k^2; k, 1, 10)", "sum(k^2; k, 1, 10)", r"\sum_{k = 1}^{10} k^{2}"),
     ("Linje(A, B)", "Linje(A, B)", r"\operatorname{Linje}\left(A, B\right)"),
     (
-        "Deriver(sin(x), x)",
-        "Deriver(sin(x), x)",
-        r"\operatorname{Deriver}\left(\sin\left(x\right), x\right)",
+        "Deriver(sin(x); x)",
+        "Deriver(sin(x); x)",
+        r"\operatorname{Deriver}\left(\sin\left(x\right); x\right)",
     ),
     ("Tilfeldig()", "Tilfeldig()", r"\operatorname{Tilfeldig}\left(\right)"),
     ("P(X <= 3)", "P(X <= 3)", r"P\left(X \le 3\right)"),
@@ -488,7 +488,8 @@ fn lowercase_school_commands_are_calls() {
         "vekstfaktor",
         "prosentendring",
     ] {
-        let parsed = skolecas_expr::parse(&format!("{name}(x, 2)")).unwrap();
+        let separator = if name.starts_with("taylor") { ";" } else { "," };
+        let parsed = skolecas_expr::parse(&format!("{name}(x{separator} 2)")).unwrap();
         assert!(
             matches!(&parsed, skolecas_expr::Expr::Call { name: n, args } if n == name && args.len() == 2),
             "{name}: {parsed:?}"

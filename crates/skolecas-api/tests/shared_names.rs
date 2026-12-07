@@ -127,13 +127,13 @@ fn a_name_given_a_named_list_agrees_with_the_listed_terms() {
 #[test]
 fn series_keep_their_form_and_sums_of_terms_are_exact() {
     let mut s = Session::new();
-    assert_eq!(cas(&mut s, "Sum(k^2, k, 1, 10)"), "385");
-    assert_eq!(calculator(&s, "Sum(k^2, k, 1, 10)"), "385");
-    assert_eq!(algebra(&mut s, "Sum(k^2, k, 1, 10)"), "385");
-    let closed = cas(&mut s, "Sum(k, k, 1, n)");
+    assert_eq!(cas(&mut s, "Sum(k^2; k, 1, 10)"), "385");
+    assert_eq!(calculator(&s, "Sum(k^2; k, 1, 10)"), "385");
+    assert_eq!(algebra(&mut s, "Sum(k^2; k, 1, 10)"), "385");
+    let closed = cas(&mut s, "Sum(k; k, 1, n)");
     assert_eq!(closed, "n*(n + 1)/2");
-    assert_eq!(calculator(&s, "Sum(k, k, 1, n)"), closed);
-    assert_eq!(cas(&mut s, "Produkt(k, k, 1, 5)"), "120");
+    assert_eq!(calculator(&s, "Sum(k; k, 1, n)"), closed);
+    assert_eq!(cas(&mut s, "Produkt(k; k, 1, 5)"), "120");
     // Eksakte svar der leddene er eksakte.
     assert_eq!(cas(&mut s, "Snitt(1, 2, 4)"), "7/3");
     assert_eq!(calculator(&s, "Snitt(1, 2, 4)"), "7/3");

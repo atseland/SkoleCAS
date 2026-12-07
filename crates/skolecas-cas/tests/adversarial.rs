@@ -336,19 +336,19 @@ const EXPECTED: &[(&str, &str)] = &[
     ("Delbrøk(1/(x*(x - 1)^3))", "-1/x + 1/(x - 1) - 1/(x - 1)^2 + 1/(x - 1)^3"),
     ("Delbrøk((x - 1)/(x^2 - 1))", "1/(x + 1)"),
     ("PartialFractions(x^2)", "x^2"),
-    ("Summer(k, k, 1, n)", "n*(n + 1)/2"),
-    ("Sum(k^2, k, 1, n)", "n*(2*n + 1)*(n + 1)/6"),
-    ("Sum(2^k, k, 0, n)", "2^(n + 1) - 1"),
-    ("Sum(r^k, k, 0, 3)", "r^3 + r^2 + r + 1"),
-    ("Sum(a r^k, k, 0, n - 1)", "(a*r^n - a)/(r - 1) når r ≠ 1"),
-    ("Sum((1/2)^k, k, 1, inf)", "1"),
-    ("Sum(1/k, k, 1, 4)", "25/12"),
-    ("Sum(i^2, i, 1, 10)", "385"),
-    ("Sum(k, k, 1, 1000000)", "500000500000"),
-    ("Sum(k, k, 5, 4)", "0"),
-    ("Produkt(k, k, 1, 5)", "120"),
-    ("Produkt(1 - 1/k^2, k, 2, 100)", "101/200"),
-    ("Produkt(k, k, 3, 2)", "1"),
+    ("Summer(k; k, 1, n)", "n*(n + 1)/2"),
+    ("Sum(k^2; k, 1, n)", "n*(2*n + 1)*(n + 1)/6"),
+    ("Sum(2^k; k, 0, n)", "2^(n + 1) - 1"),
+    ("Sum(r^k; k, 0, 3)", "r^3 + r^2 + r + 1"),
+    ("Sum(a r^k; k, 0, n - 1)", "(a*r^n - a)/(r - 1) når r ≠ 1"),
+    ("Sum((1/2)^k; k, 1, inf)", "1"),
+    ("Sum(1/k; k, 1, 4)", "25/12"),
+    ("Sum(i^2; i, 1, 10)", "385"),
+    ("Sum(k; k, 1, 1000000)", "500000500000"),
+    ("Sum(k; k, 5, 4)", "0"),
+    ("Produkt(k; k, 1, 5)", "120"),
+    ("Produkt(1 - 1/k^2; k, 2, 100)", "101/200"),
+    ("Produkt(k; k, 3, 2)", "1"),
     ("Fakultet(5)", "120"),
     ("Factorial(0)", "1"),
     ("Forenkle(factorial(5) + fakultet(3))", "126"),
@@ -415,7 +415,7 @@ fn sums_and_products() {
     let mut report = Report::new("summer og produkter");
     let index = || Expr::symbol("k");
     for (term, from) in corpus::SUMS {
-        report.run(&format!("Sum({term}, k, {from}, n)"), move || {
+        report.run(&format!("Sum({term}; k, {from}, n)"), move || {
             let t = p(term);
             let got = skolecas_cas::sum(&t, &index(), &Expr::int(*from), &Expr::symbol("n"))
                 .map_err(|m| format!("avvist: {m}"))?;
@@ -441,7 +441,7 @@ fn sums_and_products() {
         });
         // Tall som grenser, kort og langt.
         for upper in [from + 6, from + 400] {
-            report.run(&format!("Sum({term}, k, {from}, {upper})"), move || {
+            report.run(&format!("Sum({term}; k, {from}, {upper})"), move || {
                 let t = p(term);
                 if upper - from > 50 && t.free_symbols().len() > 1 {
                     return Ok(None);
@@ -464,7 +464,7 @@ fn sums_and_products() {
         }
     }
     for (term, a, b) in corpus::PRODUCTS {
-        report.run(&format!("Produkt({term}, k, {a}, {b})"), move || {
+        report.run(&format!("Produkt({term}; k, {a}, {b})"), move || {
             let t = p(term);
             judged(skolecas_cas::product(&t, &index(), &Expr::int(*a), &Expr::int(*b)), |got| {
                 let env = oracle::Vals::one("x", 7.3);
@@ -509,9 +509,9 @@ const REGRESSIONS: &[(&str, &str)] = &[
          Når(x = 2*π*k + 5*π/6, Heltall(k))}",
     ),
     // Nøstede substitusjoner blandet variablene.
-    ("Integral(cos(sin(10x))*10cos(10x), x)", "sin(sin(10*x))"),
+    ("Integral(cos(sin(10x))*10cos(10x); x)", "sin(sin(10*x))"),
     // Grenser: ∞^0, utenfor definisjonsmengden.
-    ("Grense(x^(1/x), inf)", "1"),
+    ("Grense(x^(1/x); inf)", "1"),
     // Utslokning i desimaltall.
     ("Numerisk(10000000 - 3*sqrt(11111111111111))", "0.00000005"),
     // Knekkpunkter manglet.
@@ -531,7 +531,7 @@ const REGRESSIONS: &[(&str, &str)] = &[
     // Delvis utslokning: bare de pålitelige sifrene vises.
     ("Numerisk(1 - cos(0.0001))", "0.000000005"),
     // Smal topp i et bredt intervall ga 0.
-    ("Integral(e^(-x^2), 0, 10^9)", "0.886226925453"),
+    ("Integral(e^(-x^2); 0, 10^9)", "0.886226925453"),
 ];
 
 /// Kall som skal feile med melding i stedet for å svare galt.
@@ -553,27 +553,27 @@ const MUST_REFUSE: &[&str] = &[
     "Delbrøk(1/(x^3 - 2))",
     "Delbrøk(1/(x - a))",
     "Delbrøk(sin(x)/(x - 1))",
-    "Sum(1/k, k, 1, n)",
-    "Sum(1/k, k, 0, 4)",
-    "Sum((k^2 - 1)/(k - 1), k, 0, 3)",
-    "Sum(2^k, k, 0, inf)",
-    "Sum(k, k, 1, 5/2)",
-    "Produkt(k, k, 1, n)",
-    "Produkt(k, k, 1, 100000)",
+    "Sum(1/k; k, 1, n)",
+    "Sum(1/k; k, 0, 4)",
+    "Sum((k^2 - 1)/(k - 1); k, 0, 3)",
+    "Sum(2^k; k, 0, inf)",
+    "Sum(k; k, 1, 5/2)",
+    "Produkt(k; k, 1, n)",
+    "Produkt(k; k, 1, 100000)",
     "Fakultet(1/2, 3)",
     "Løs(sin(5x)/sin(x) = 0)",
     "Løs(floor(x) > 2)",
     "KLøs(e^x = -1)",
     "NLøs(sin(x) = 0)",
     "Nullpunkt(sin(x), 0, 100000)",
-    "Grense(sin(2 pi x), inf)",
-    "Grense(x sin(x), inf)",
-    "Grense(sqrt(x - 1), 0)",
-    "Grense(ln(x), -1)",
+    "Grense(sin(2 pi x); inf)",
+    "Grense(x sin(x); inf)",
+    "Grense(sqrt(x - 1); 0)",
+    "Grense(ln(x); -1)",
     // Bare den ene siden går mot uendelig.
-    "Grense(1/abs(x) - 1/x, 0)",
-    "Integral((sqrt(x) x)^4, -2, 0)",
-    "Integral(e^(ln(x)), -1, 0)",
+    "Grense(1/abs(x) - 1/x; 0)",
+    "Integral((sqrt(x) x)^4; -2, 0)",
+    "Integral(e^(ln(x)); -1, 0)",
     "Tangent(-1, ln(x))",
     "Numerisk(1 - cos(10^(-9)))",
     "Numerisk(10^400)",
@@ -589,21 +589,21 @@ const MUST_REFUSE: &[&str] = &[
     "Løs([[1, 2], [3, 4]] x = [[1], [2], [3]], x)",
     "Løs([[a, 0], [0, 1]] x = [[1], [1]], x)",
     "Løs(x [[1, 2], [3, 4]] = x, x)",
-    "Taylor(ln(x), x, 0, 3)",
-    "Taylor(ln(x), x, -1, 3)",
-    "Taylor(sqrt(x), x, 0, 1)",
-    "Taylor(cbrt(x), x, 0, 1)",
-    "Taylor(abs(x), x, 0, 1)",
-    "Taylor(sqrt(x^2), x, 0, 2)",
-    "Taylor(floor(x), x, 0, 2)",
-    "Taylor(sin(x)/x, x, 0, 2)",
-    "Taylor(asin(x), x, 1, 1)",
-    "Taylor(1/x, x, 0, 2)",
-    "Taylor(tan(x), x, π/2, 2)",
-    "Taylor(x, x, y, 2)",
-    "Rekke(2^k, k, 0, inf)",
-    "Rekke(1/k, k, 1, inf)",
-    "Rekke((-1)^k, k, 0, inf)",
+    "Taylor(ln(x); x, 0, 3)",
+    "Taylor(ln(x); x, -1, 3)",
+    "Taylor(sqrt(x); x, 0, 1)",
+    "Taylor(cbrt(x); x, 0, 1)",
+    "Taylor(abs(x); x, 0, 1)",
+    "Taylor(sqrt(x^2); x, 0, 2)",
+    "Taylor(floor(x); x, 0, 2)",
+    "Taylor(sin(x)/x; x, 0, 2)",
+    "Taylor(asin(x); x, 1, 1)",
+    "Taylor(1/x; x, 0, 2)",
+    "Taylor(tan(x); x, π/2, 2)",
+    "Taylor(x; x, y, 2)",
+    "Rekke(2^k; k, 0, inf)",
+    "Rekke(1/k; k, 1, inf)",
+    "Rekke((-1)^k; k, 0, inf)",
     "GeometriskSum(1, 2, inf)",
     "GeometriskSum(1, -1, inf)",
     "AritmetiskSum(1, 1, 0)",
@@ -768,9 +768,9 @@ fn hostile_sizes() {
         // Svaret eller en feilmelding, avhengig av hvor rask maskinen er.
         "Forenkle(((x + y + z)^12 - 1)/((x - y + z)^11 + 2))",
         "Løs(x^123456789012 = 2)",
-        "Deriver(x^x^x^x, x, 8)",
-        "Integral(x^100000 e^x, x)",
-        "Grense(x^100000/e^x, x, inf)",
+        "Deriver(x^x^x^x; x, 8)",
+        "Integral(x^100000 e^x; x)",
+        "Grense(x^100000/e^x; x, inf)",
         "NLøs(sin(x^3) = 0, x, 0, 1000000)",
     ];
     let mut report = Report::new("ressursbruk");

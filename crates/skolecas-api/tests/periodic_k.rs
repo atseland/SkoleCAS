@@ -44,7 +44,7 @@ fn decimal_bounds_of_a_search_interval_make_the_answer_decimal() {
     assert_eq!(
         run(&[
             "v(t) := -6 sin(360t - pi/2) + 54",
-            "Løs(Integral(v(s), s, 0, t)/t = 54, t, 0.001, 0.01)"
+            "Løs(Integral(v(s); s, 0, t)/t = 54, t, 0.001, 0.01)"
         ]),
         "{t = 0.00872664626}"
     );
@@ -58,8 +58,8 @@ fn decimal_bounds_of_a_search_interval_make_the_answer_decimal() {
 fn a_family_excludes_the_value_the_equation_is_undefined_in() {
     // `m = 0` gir en nevner null i den antideriverte, men er en løsning: integralet av
     // `sin(0·x) + 2` er 12.
-    assert_eq!(run(&["Løs(Integral(sin(m x) + 2, x, 0, 6) = 12, m)"]), "m = k·π/3 (k ∈ ℤ)");
-    assert_eq!(run(&["Integral(sin(0 x), x, 0, 1)"]), "0");
+    assert_eq!(run(&["Løs(Integral(sin(m x) + 2; x, 0, 6) = 12, m)"]), "m = k·π/3 (k ∈ ℤ)");
+    assert_eq!(run(&["Integral(sin(0 x); x, 0, 1)"]), "0");
     assert_eq!(run(&["Løs(sin(x)/x = 0)"]), "x = k·π (k ∈ ℤ, k ≠ 0)");
 }
 

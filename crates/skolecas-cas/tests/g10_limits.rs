@@ -1,4 +1,4 @@
-//! G10: ensidig grense `Grense(f, x, a, +)` / `Grense(f, x, a, -)` og eksakt sann/usann.
+//! G10: ensidig grense `Grense(f; x, a, +)` / `Grense(f; x, a, -)` og eksakt sann/usann.
 
 use skolecas_cas::{CasError, Mode, decide, eval_command};
 use skolecas_expr::{Expr, parse, to_text};
@@ -16,18 +16,18 @@ fn shown(input: &str) -> String {
 #[test]
 fn one_sided_limits() {
     let table = [
-        ("Grense(1/x, x, 0, +)", "∞"),
-        ("Grense(1/x, x, 0, -)", "-∞"),
-        ("Grense(1/x, x, 0, \"+\")", "∞"),
-        ("Grense(1/x, x, 0)", "noLimit"),
-        ("Grense(abs(x)/x, x, 0, +)", "1"),
-        ("Grense(abs(x)/x, x, 0, -)", "-1"),
-        ("Grense(sqrt(x), x, 0, +)", "0"),
-        ("Grense(sqrt(x), x, 0, -)", "cas.limitNoDomain"),
-        ("Grense(1/(x - 1), x, 1, -)", "-∞"),
-        ("Grense(x^2, x, 2, +)", "4"),
-        ("Grense(1/x, x, 0, 1)", "cas.limitSide"),
-        ("Grense(1/x, x, 0, y)", "cas.limitSide"),
+        ("Grense(1/x; x, 0, +)", "∞"),
+        ("Grense(1/x; x, 0, -)", "-∞"),
+        ("Grense(1/x; x, 0, \"+\")", "∞"),
+        ("Grense(1/x; x, 0)", "noLimit"),
+        ("Grense(abs(x)/x; x, 0, +)", "1"),
+        ("Grense(abs(x)/x; x, 0, -)", "-1"),
+        ("Grense(sqrt(x); x, 0, +)", "0"),
+        ("Grense(sqrt(x); x, 0, -)", "cas.limitNoDomain"),
+        ("Grense(1/(x - 1); x, 1, -)", "-∞"),
+        ("Grense(x^2; x, 2, +)", "4"),
+        ("Grense(1/x; x, 0, 1)", "cas.limitSide"),
+        ("Grense(1/x; x, 0, y)", "cas.limitSide"),
     ];
     for (input, expected) in table {
         assert_eq!(shown(input), expected, "{input}");

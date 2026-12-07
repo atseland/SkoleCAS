@@ -32,46 +32,46 @@ fn assert_derivative(answer: &str, integrand: &str, points: &[f64]) {
 
 #[test]
 fn square_root_of_square_is_abs() {
-    assert_eq!(shown("Integral(sqrt(x^2+2x+1), x)"), shown("Integral(abs(x+1), x)"));
-    assert_eq!(shown("Integral(abs(x+1), x)"), "abs(x + 1)*(x + 1)/2");
+    assert_eq!(shown("Integral(sqrt(x^2+2x+1); x)"), shown("Integral(abs(x+1); x)"));
+    assert_eq!(shown("Integral(abs(x+1); x)"), "abs(x + 1)*(x + 1)/2");
 }
 
 #[test]
 fn single_kink_is_one_continuous_formula() {
-    let a = shown("Integral(abs(x^3-1), x)");
+    let a = shown("Integral(abs(x^3-1); x)");
     assert_eq!(a, "abs(x - 1)*(x^3/4 + x^2/4 + x/4 - 3/4)");
     assert_derivative(&a, "abs(x^3-1)", &[-2.0, -0.5, 0.5, 2.0, 3.0]);
     // Kontinuerlig over knekkpunktet: F(3) - F(0) er arealet.
-    let area = shown("Integral(abs(x^3-1), x, 0, 3)");
+    let area = shown("Integral(abs(x^3-1); x, 0, 3)");
     let by_limits = at(&a, 3.0) - at(&a, 0.0);
     assert!((by_limits - at(&area, 0.0)).abs() < 1e-9, "{by_limits} vs {area}");
-    let a = shown("Integral(x*abs(x), x)");
+    let a = shown("Integral(x*abs(x); x)");
     assert_derivative(&a, "x*abs(x)", &[-2.0, -1.0, 1.0, 3.0]);
 }
 
 #[test]
 fn single_kink_with_non_polynomial_antiderivative() {
-    let a = shown("Integral(abs(exp(x)-2), x)");
+    let a = shown("Integral(abs(exp(x)-2); x)");
     assert_derivative(&a, "abs(exp(x)-2)", &[-1.0, 0.0, 1.0, 2.0]);
-    let area = shown("Integral(abs(exp(x)-2), x, -1, 2)");
+    let area = shown("Integral(abs(exp(x)-2); x, -1, 2)");
     assert!((at(&a, 2.0) - at(&a, -1.0) - at(&area, 0.0)).abs() < 1e-8);
 }
 
 #[test]
 fn no_sign_change_drops_abs() {
-    assert_eq!(shown("Integral(abs(x^2+1), x)"), "x^3/3 + x");
-    assert_eq!(shown("Integral(abs(x^2+2x+1), x)"), "x^3/3 + x^2 + x");
+    assert_eq!(shown("Integral(abs(x^2+1); x)"), "x^3/3 + x");
+    assert_eq!(shown("Integral(abs(x^2+2x+1); x)"), "x^3/3 + x^2 + x");
 }
 
 #[test]
 fn several_or_inexact_kinks_give_a_clear_message() {
     for input in
-        ["Integral(abs(x^2-1), x)", "Integral(abs(x^5-x-1), x)", "Integral(abs(sin(x)), x)"]
+        ["Integral(abs(x^2-1); x)", "Integral(abs(x^5-x-1); x)", "Integral(abs(sin(x)); x)"]
     {
         let text = shown(input);
         assert!(text.contains("bestemt integral"), "{input}: {text}");
         assert!(matches!(run(input), Err(CasError::Unsupported(_))), "{input}");
     }
     // Det bestemte integralet gir fortsatt svaret.
-    assert_eq!(shown("Integral(abs(x^2-1), x, -2, 2)"), "4");
+    assert_eq!(shown("Integral(abs(x^2-1); x, -2, 2)"), "4");
 }

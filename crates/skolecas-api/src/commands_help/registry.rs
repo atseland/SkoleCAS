@@ -187,7 +187,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Spaltar ein rasjonal funksjon i ein sum av delbrøkar.",
             "Splits a rational function into a sum of partial fractions.",
         ],
-        &[ex(SYM, "Delbrøk(1/(x^2 - 1))"), ex(SYM, "Delbrøk((3x + 5)/(x^2 + 3x + 2), x)")],
+        &[ex(SYM, "Delbrøk(1/(x^2 - 1))"), ex(SYM, "Delbrøk((3x + 5)/(x^2 + 3x + 2); x)")],
     ),
     command(
         Category::Algebra,
@@ -238,7 +238,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Uendeleg, brukt mellom anna i grenser og integral.",
             "Infinity, used for instance in limits and integrals.",
         ],
-        &[ex(SYM, "Grense(1/x, x, uendelig)")],
+        &[ex(SYM, "Grense(1/x; x, uendelig)")],
     ),
     // CAS.
     command(
@@ -283,7 +283,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Reknar ut eit uttrykk som desimaltal med så mange gjeldande siffer du vil ha.",
             "Evaluates an expression as a decimal number with the number of digits you choose.",
         ],
-        &[ex(SYM, "Numerisk(pi, 12)"), ex(SYM, "Numerisk(sqrt(2))")],
+        &[ex(SYM, "Numerisk(pi; 12)"), ex(SYM, "Numerisk(sqrt(2))")],
     ),
     // Funksjoner.
     command(
@@ -299,7 +299,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Finn den deriverte av ein funksjon eller eit uttrykk, òg av høgare orden.",
             "Finds the derivative of a function or expression, also of higher order.",
         ],
-        &[ex(SYM, "Deriver(x^3 - 2x)"), ex(SYM, "Deriver(sin(t)^2, t, 2)")],
+        &[ex(SYM, "Deriver(x^3 - 2x)"), ex(SYM, "Deriver(sin(t)^2; t, 2)")],
     ),
     command(
         Category::Functions,
@@ -315,7 +315,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Finn ein antiderivert, eller det bestemde integralet mellom to grenser.",
             "Finds an antiderivative, or the definite integral between two limits.",
         ],
-        &[ex(SYM, "Integral(3x^2)"), ex(SYM, "Integral(x^2, x, 0, 3)")],
+        &[ex(SYM, "Integral(3x^2)"), ex(SYM, "Integral(x^2; x, 0, 3)")],
     ),
     command(
         Category::Functions,
@@ -327,9 +327,9 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Finds the limit as the variable approaches a value. The fourth argument is + for the limit from above or - for the limit from below; leave it out for a two-sided limit.",
         ],
         &[
-            ex(SYM, "Grense(sin(x)/x, x, 0)"),
-            ex(SYM, "Grense((2x + 1)/(x - 3), x, uendelig)"),
-            ex(SYM, "Grense(abs(x)/x, x, 0, +)"),
+            ex(SYM, "Grense(sin(x)/x; x, 0)"),
+            ex(SYM, "Grense((2x + 1)/(x - 3); x, uendelig)"),
+            ex(SYM, "Grense(abs(x)/x; x, 0, +)"),
         ],
     ),
     command(
@@ -786,8 +786,8 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Adds up an expression over integers (also to a symbolic limit), the numbers in a list or cells in the spreadsheet.",
         ],
         &[
-            ex(SYM, "Sum(k^2, k, 1, 10)"),
-            ex(C | K, "Sum(k^2, k, 1, n)"),
+            ex(SYM, "Sum(k^2; k, 1, 10)"),
+            ex(C | K, "Sum(k^2; k, 1, n)"),
             ex(ALL, "Sum(2, 4, 9)"),
         ],
     ),
@@ -806,7 +806,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Multiplies an expression over a range of integers, or the numbers in a list.",
         ],
         &[
-            ex(SYM, "Produkt(k, k, 1, 5)"),
+            ex(SYM, "Produkt(k; k, 1, 5)"),
             ex(ALL, "Produkt(2, 3, 4)"),
             ex(SYM, "Produkt({2, 3, 4})"),
         ],
@@ -2363,7 +2363,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Taylorpolynomet til ein funksjon om eit punkt, eksakt, opp til oppgjeven orden.",
             "The exact Taylor polynomial of a function about a point, up to the given order.",
         ],
-        &[ex(SYM, "Taylor(sin(x), x, 0, 5)"), ex(SYM, "Taylor(ln(x), 1, 3)")],
+        &[ex(SYM, "Taylor(sin(x); x, 0, 5)"), ex(SYM, "Taylor(ln(x); 1, 3)")],
     ),
     command(
         Category::Lists,
@@ -2374,7 +2374,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Summen av ei rekkje, òg uendeleg. Ei geometrisk rekkje med bokstav som kvotient får konvergensvilkåret med.",
             "The sum of a series, also infinite. A geometric series with a symbolic ratio states when it converges.",
         ],
-        &[ex(SYM, "Rekke(1/2^k, k, 1, ∞)"), ex(C | K, "Rekke(r^k, k, 0, ∞)")],
+        &[ex(SYM, "Rekke(1/2^k; k, 1, ∞)"), ex(C | K, "Rekke(r^k; k, 0, ∞)")],
     ),
     command(
         Category::Lists,

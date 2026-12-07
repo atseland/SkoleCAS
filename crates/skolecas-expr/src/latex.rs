@@ -344,6 +344,13 @@ fn function_name(name: &str) -> String {
 }
 
 fn call(name: &str, args: &[Expr]) -> String {
+    // `sum(k^2; k, 1, 10)`: valgene etter semikolonet er den løpende variabelen og grensene.
+    if matches!(name, "sum" | "product")
+        && let (main @ [_], Some(options @ [_, _, _])) = Expr::call_groups(name, args)
+    {
+        let all: Vec<Expr> = main.iter().chain(options).cloned().collect();
+        return call(name, &all);
+    }
     match (name, args) {
         ("sqrt", [x]) => format!(r"\sqrt{{{}}}", to_latex(x)),
         ("cbrt", [x]) => format!(r"\sqrt[3]{{{}}}", to_latex(x)),
@@ -366,7 +373,14 @@ fn call(name: &str, args: &[Expr]) -> String {
             )
         }
         ("If", [_, _, ..]) => cases(args),
-        _ => format!("{}{}", function_name(name), parens(&join(args))),
+        _ => match Expr::call_groups(name, args) {
+            (main, Some(options)) => format!(
+                "{}{}",
+                function_name(name),
+                parens(&format!("{}; {}", join(main), join(options)))
+            ),
+            (_, None) => format!("{}{}", function_name(name), parens(&join(args))),
+        },
     }
 }
 

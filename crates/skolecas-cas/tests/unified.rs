@@ -72,7 +72,7 @@ fn integrals_of_rational_functions_differentiate_back() {
             let quadratic = pick(&mut rng, &["x^2 + 1", "x^2 + x + 1", "x^2 - 2", "2x^2 + 3"]);
             input = format!("{input} + (x + 3)/({quadratic})");
         }
-        let Ok(primitive) = command(&format!("Integral({input}, x)")) else { continue };
+        let Ok(primitive) = command(&format!("Integral({input}; x)")) else { continue };
         found += 1;
         let f = p(&input);
         for x in POINTS {

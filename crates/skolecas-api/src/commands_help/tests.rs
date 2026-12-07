@@ -723,13 +723,13 @@ fn statistics_of_lists_work_with_lower_case_names_outside_the_sheet() {
 #[test]
 fn small_cas_names_are_not_read_as_products_of_letters() {
     let mut s = session();
-    for (input, want) in [("series(k, k, 1, 5)", "15"), ("identity(2)", "[[1, 0], [0, 1]]")] {
+    for (input, want) in [("series(k; k, 1, 5)", "15"), ("identity(2)", "[[1, 0], [0, 1]]")] {
         let CasResult::Ok { row } = s.cas_eval(1, input, CasMode::Exact) else { panic!("{input}") };
         assert_eq!(row.output.map(|v| v.text), Some(want.to_owned()), "{input}: {:?}", row.error);
     }
     let InputResult::Ok { object } = s.eval_input("transpose([[1,2],[3,4]])") else { panic!() };
     assert!(object.text.contains("Transpose("), "{}", object.text);
-    let CalcResult::Ok { answer } = s.calculate("series(k,k,1,5)", &[]) else { panic!() };
+    let CalcResult::Ok { answer } = s.calculate("series(k;k,1,5)", &[]) else { panic!() };
     assert_eq!(answer.decimal.text, "15");
 }
 

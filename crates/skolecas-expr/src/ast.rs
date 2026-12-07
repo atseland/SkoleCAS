@@ -79,6 +79,9 @@ impl Piece {
     }
 }
 
+/// Navnet på kallet som holder valgene etter semikolonet. Skrives aldri av en elev.
+const OPTIONS: &str = ";";
+
 /// Et uttrykk i SkoleCAS.
 ///
 /// Parseren lager aldri negative [`Number`]-verdier eller [`Number::Rational`]; `-3` blir
@@ -161,6 +164,33 @@ impl Expr {
     /// En definisjon med én bit uten betingelse.
     pub fn assign(name: impl Into<String>, params: Option<Vec<String>>, value: Expr) -> Self {
         Expr::Assign { name: name.into(), params, pieces: vec![Piece::plain(value)] }
+    }
+
+    /// Valgene etter semikolonet i et kall med variabelt antall «hva»-argumenter (se
+    /// [`crate::commands::Layout::Grouped`]). Står alltid sist blant argumentene.
+    pub fn options(items: Vec<Expr>) -> Self {
+        Expr::Call { name: OPTIONS.to_owned(), args: items }
+    }
+
+    /// Elementene hvis dette er valgene fra [`Expr::options`].
+    pub fn as_options(&self) -> Option<&[Expr]> {
+        match self {
+            Expr::Call { name, args } if name == OPTIONS => Some(args),
+            _ => None,
+        }
+    }
+
+    /// Argumentene til et kall delt ved semikolonet: «hva», og valgene når kallet har noen.
+    pub fn call_groups<'a>(name: &str, args: &'a [Expr]) -> (&'a [Expr], Option<&'a [Expr]>) {
+        if let Some((last, rest)) = args.split_last()
+            && let Some(options) = last.as_options()
+        {
+            return (rest, Some(options));
+        }
+        match crate::commands::strict_main(name) {
+            Some(main) if args.len() > main => (&args[..main], Some(&args[main..])),
+            _ => (args, None),
+        }
     }
 
     /// Formelen når definisjonen har nøyaktig én bit, uten hensyn til betingelsen. `None` for

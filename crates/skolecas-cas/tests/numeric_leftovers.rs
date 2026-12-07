@@ -150,11 +150,11 @@ fn refused_with(inputs: &[&str], code: &str) {
 /// Overløp etter to tierpotenser: da finnes det ikke nok prøver til å si at noe vokser.
 #[test]
 fn cas3_overflow_is_not_divergence() {
-    for input in ["Grense((1 + 1/x)^(x^2)/e^x, x, inf)", "Grense((1 + 2/x)^(x^2)/e^(2x), x, inf)"] {
+    for input in ["Grense((1 + 1/x)^(x^2)/e^x; x, inf)", "Grense((1 + 2/x)^(x^2)/e^(2x); x, inf)"] {
         let got = run(input);
         assert!(got.is_err(), "{input}: {got:?}");
     }
-    exact(&[("Grense(ln(x), x, 0)", "-∞"), ("Grense((1 + 1/x)^x, x, inf)", "2.71828")]);
+    exact(&[("Grense(ln(x); x, 0)", "-∞"), ("Grense((1 + 1/x)^x; x, inf)", "2.71828")]);
 }
 
 // CAS-6.
@@ -178,19 +178,19 @@ fn cas6_narrow_peaks_beside_other_content() {
     let c = "(x - 7.123456)";
     for (input, expected) in [
         (
-            format!("Integral(e^(-10^6 {c}^2) + 1/(1 + x^2), x, -900, 1000)"),
+            format!("Integral(e^(-10^6 {c}^2) + 1/(1 + x^2); x, -900, 1000)"),
             peak + 1000f64.atan() + 900f64.atan(),
         ),
         (
-            format!("Integral(e^(-10^6 {c}^2) + e^(-x^2), x, -900, 1000)"),
+            format!("Integral(e^(-10^6 {c}^2) + e^(-x^2); x, -900, 1000)"),
             peak + std::f64::consts::PI.sqrt(),
         ),
-        (format!("Integral(e^(-10^6 {c}^2) + x/10, x, -900, 1000)"), peak + 9500.0),
-        (format!("Integral(e^(-10^8 {c}^2) + sin(x), x, 0, 1000)"), narrow + 1.0 - 1000f64.cos()),
-        (format!("Integral(e^(-10^8 {c}^2) + floor(x), x, 0, 10)"), narrow + 45.0),
-        (format!("Integral(e^(-10^8 {c}^2) + abs(x), x, -900, 1000)"), narrow + 905000.0),
+        (format!("Integral(e^(-10^6 {c}^2) + x/10; x, -900, 1000)"), peak + 9500.0),
+        (format!("Integral(e^(-10^8 {c}^2) + sin(x); x, 0, 1000)"), narrow + 1.0 - 1000f64.cos()),
+        (format!("Integral(e^(-10^8 {c}^2) + floor(x); x, 0, 10)"), narrow + 45.0),
+        (format!("Integral(e^(-10^8 {c}^2) + abs(x); x, -900, 1000)"), narrow + 905000.0),
         (
-            format!("Integral(e^(-10^6 {c}^2 + sin(x)/10^9) + 1, x, -900, 1000)"),
+            format!("Integral(e^(-10^6 {c}^2 + sin(x)/10^9) + 1; x, -900, 1000)"),
             peak * (1.0 + 7.123456f64.sin() / 1e9) + 1900.0,
         ),
     ] {
@@ -419,16 +419,16 @@ fn cas6_narrow_peaks_in_composed_expressions() {
     let log_peak = |c: f64| c * width * (0.25e-8f64).exp();
     for (input, expected) in [
         (
-            "Integral(e^(-10^8 ln(x/7.123456)^2) + abs(x)/10^6, x, 1, 1000)",
+            "Integral(e^(-10^8 ln(x/7.123456)^2) + abs(x)/10^6; x, 1, 1000)",
             log_peak(7.123456) + (1e6 - 1.0) / 2e6,
         ),
         (
-            "Integral((x/7.123456)^(10^4 ln(7.123456/x)) + abs(x)/10^6, x, 1, 1000)",
+            "Integral((x/7.123456)^(10^4 ln(7.123456/x)) + abs(x)/10^6; x, 1, 1000)",
             7.123456 * (std::f64::consts::PI / 1e4).sqrt() * (0.25e-4f64).exp() + (1e6 - 1.0) / 2e6,
         ),
         // Toppen ligger der `ln(x) - 2` er null, med uttrykket i en nevner.
         (
-            "Integral(1/(1 + 10^10 (ln(x) - 2)^2) + abs(x)/10^6, x, 1, 1000)",
+            "Integral(1/(1 + 10^10 (ln(x) - 2)^2) + abs(x)/10^6; x, 1, 1000)",
             // Halene gjør at det ikke finnes en kort formel; regnet uavhengig med substitusjon.
             0.500_231_641_396,
         ),
@@ -443,7 +443,7 @@ fn cas6_narrow_peaks_in_composed_expressions() {
 #[test]
 fn a_narrow_peak_with_cancellation_is_refused_as_imprecise() {
     refused_with(
-        &["Integral(e^(-10^12 (atan(x) - 1)^2 - 1), x, -900, 1000)"],
+        &["Integral(e^(-10^12 (atan(x) - 1)^2 - 1); x, -900, 1000)"],
         "cas.integralImprecise",
     );
 }
@@ -452,19 +452,19 @@ fn a_narrow_peak_with_cancellation_is_refused_as_imprecise() {
 #[test]
 fn integrable_singularities_are_not_called_divergent() {
     // Med kjent nullpunkt deles integralet ved abs og regnes eksakt (G3).
-    exact(&[("Integral(1/sqrt(abs(x - sqrt(2))), x, 0, 3)", "2*2^(1/4) + 2*sqrt(3 - sqrt(2))")]);
-    refused_with(&["Integral(1/sqrt(abs(e^x - x - 2)), x, 0, 3)"], "cas.integralImprecise");
+    exact(&[("Integral(1/sqrt(abs(x - sqrt(2))); x, 0, 3)", "2*2^(1/4) + 2*sqrt(3 - sqrt(2))")]);
+    refused_with(&["Integral(1/sqrt(abs(e^x - x - 2)); x, 0, 3)"], "cas.integralImprecise");
 }
 
 #[test]
 fn real_divergence_is_still_called_divergent() {
     for input in [
-        "Integral(1/abs(x - sqrt(2)), x, 0, 3)",
-        "Integral(1/(x - sqrt(2))^2, x, 0, 3)",
-        "Integral(1/abs(sin(x) - x/2), x, 1, 3)",
-        "Integral(1/abs(cos(x) - x)^(3/2), x, 0, 3)",
-        "Integral(1/abs(e^x - x - 2), x, 0, 3)",
-        "Integral(1/x, x, 0, 1)",
+        "Integral(1/abs(x - sqrt(2)); x, 0, 3)",
+        "Integral(1/(x - sqrt(2))^2; x, 0, 3)",
+        "Integral(1/abs(sin(x) - x/2); x, 1, 3)",
+        "Integral(1/abs(cos(x) - x)^(3/2); x, 0, 3)",
+        "Integral(1/abs(e^x - x - 2); x, 0, 3)",
+        "Integral(1/x; x, 0, 1)",
     ] {
         assert_eq!(run(input), Err(CasError::DivergentIntegral), "{input}");
     }

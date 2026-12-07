@@ -68,7 +68,7 @@ impl Parser {
     pub(super) fn builtin(&mut self, name: String, base: Option<Expr>) -> Result<Expr, ParseError> {
         let elementary = builtins::is_elementary(&name);
         if *self.peek() == Tok::LParen {
-            let args = self.arguments()?;
+            let args = self.builtin_arguments(&name)?;
             return self.finish_builtin(name, base, args);
         }
         let mut exponent = None;
@@ -91,7 +91,7 @@ impl Parser {
             }
         }
         let args = if *self.peek() == Tok::LParen && exponent.is_some() {
-            Some(self.arguments()?)
+            Some(self.builtin_arguments(&name)?)
         } else if elementary && self.starts_application() {
             Some(vec![self.application_argument()?])
         } else {
@@ -123,6 +123,20 @@ impl Parser {
                     }
                 }
             }
+        }
+    }
+
+    /// Argumentene til en innebygd funksjon. `sum` og `product` er også kommandoene, og tar valg
+    /// etter semikolon.
+    fn builtin_arguments(&mut self, name: &str) -> Result<Vec<Expr>, ParseError> {
+        if !matches!(name, "sum" | "product") {
+            return self.arguments();
+        }
+        let span = self.span();
+        let groups = self.argument_groups()?;
+        match self.command_call(name.to_owned(), groups, span)? {
+            Expr::Call { args, .. } => Ok(args),
+            other => Ok(vec![other]),
         }
     }
 

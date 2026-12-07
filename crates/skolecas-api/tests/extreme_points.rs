@@ -138,7 +138,7 @@ fn the_interval_form_is_gone_in_the_algebra_field_too() {
     input(&mut s, "g(x) := x^2, 0 <= x <= 5");
     input(&mut s, "Ekstremalpunkt(g)");
     // Intervaller i andre kommandoer er urørt.
-    input(&mut s, "Integral(x^2, 0, 1)");
+    input(&mut s, "Integral(x^2; 0, 1)");
 }
 
 #[test]

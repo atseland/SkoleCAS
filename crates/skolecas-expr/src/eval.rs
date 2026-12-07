@@ -234,11 +234,21 @@ fn conditional(args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
 /// Flest ledd en sum eller et produkt regner ut; lengre gir NaN.
 const MAX_TERMS: f64 = 100_000.0;
 
-/// `sum(ledd, k, fra, til)` og `product(…)`, eller summen/produktet av en liste.
+/// `sum(ledd; k, fra, til)` og `product(…)`, eller summen/produktet av en liste.
 fn series(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
     let product = name == "product";
     let start = if product { 1.0 } else { 0.0 };
     let combine = |total: f64, term: f64| if product { total * term } else { total + term };
+    // `sum(k^2; k, 1, 10)`: valgene etter semikolonet er variabelen og grensene.
+    let flat: Vec<Expr>;
+    let args = match args {
+        [term, options] if options.as_options().is_some_and(|o| o.len() == 3) => {
+            let options = options.as_options().unwrap_or_default();
+            flat = std::iter::once(term).chain(options).cloned().collect();
+            flat.as_slice()
+        }
+        _ => args,
+    };
     let (term, variable, from, to) = match args {
         [Expr::List(items)] => {
             return items.iter().try_fold(start, |t, e| Ok(combine(t, eval_f64(e, env)?)));

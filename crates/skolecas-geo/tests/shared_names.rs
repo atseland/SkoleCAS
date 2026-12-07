@@ -74,10 +74,10 @@ const CASES: &[(&str, K)] = &[
     ("Medianlinje(A, B, C)", K::Segment),
     // Liste, sum/følge eller den symbolske motoren.
     ("Sum(l)", K::Number),
-    ("Sum(n^2, n, 1, 3)", K::Number),
+    ("Sum(n^2; n, 1, 3)", K::Number),
     ("Produkt(l)", K::Number),
-    ("Produkt(n, n, 1, 4)", K::Number),
-    ("Rekke(1/2^n, n, 1, 4)", K::Number),
+    ("Produkt(n; n, 1, 4)", K::Number),
+    ("Rekke(1/2^n; n, 1, 4)", K::Number),
 ];
 
 fn input(c: &mut Construction, text: &str) -> Result<Vec<ObjectId>, String> {
@@ -143,10 +143,10 @@ fn every_shared_name_has_a_case() {
 fn mixed_expressions_keep_their_kind_and_value() {
     const MIXED: &[(&str, K, f64)] = &[
         ("Sum(l)", K::Number, 9.0),
-        ("2 Sum(l) + Sum(n, n, 1, 3)", K::Number, 24.0),
-        ("Produkt(l) - Produkt(n, n, 1, 3)", K::Number, 6.0),
+        ("2 Sum(l) + Sum(n; n, 1, 3)", K::Number, 24.0),
+        ("Produkt(l) - Produkt(n; n, 1, 3)", K::Number, 6.0),
         ("Sum(Følge(n, n, 1, 4))", K::Number, 10.0),
-        ("Sum(n, n, 1, Antall(l))", K::Number, 6.0),
+        ("Sum(n; n, 1, Antall(l))", K::Number, 6.0),
         ("Element(l, 3) + u*u", K::Number, 22.0),
         ("Sum({u*u, 1})", K::Number, 17.0),
         ("abs(u) + max(l)", K::Number, 10.0),

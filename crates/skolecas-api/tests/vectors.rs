@@ -84,14 +84,14 @@ fn points_and_polygons_defined_in_rows() {
 #[test]
 fn calculus_on_vector_valued_functions() {
     for (rows, expected) in [
-        (&["Deriver((t^2, sin(t), 3t), t)"][..], "(2*t, cos(t), 3)"),
-        (&["Integral((t, t^2, 3), t, 0, 1)"], "(1/2, 1/3, 3)"),
-        (&["Integral((t, t^2, 3), t)"], "(t^2/2, t^3/3, 3*t)"),
-        (&["Grense((t, sin(t)/t), t, 0)"], "(0, 1)"),
+        (&["Deriver((t^2, sin(t), 3t); t)"][..], "(2*t, cos(t), 3)"),
+        (&["Integral((t, t^2, 3); t, 0, 1)"], "(1/2, 1/3, 3)"),
+        (&["Integral((t, t^2, 3); t)"], "(t^2/2, t^3/3, 3*t)"),
+        (&["Grense((t, sin(t)/t); t, 0)"], "(0, 1)"),
         (&["r(t) := (t, t^2, 3t)", "r'(2)"], "(1, 4, 3)"),
         (&["r(t) := (t, t^2, 3t)", "Lengde(r'(t))"], "sqrt(4*t^2 + 10)"),
         // Fartsvektoren og farten til en parameterkurve.
-        (&["r(t) := (6t, 7t, 0.1t^2)", "v(t) := Deriver(r(t), t)", "Lengde(v(2))"], "9.228217596"),
+        (&["r(t) := (6t, 7t, 0.1t^2)", "v(t) := Deriver(r(t); t)", "Lengde(v(2))"], "9.228217596"),
         (&["f(t) := abs((t, 2t, 2))", "f(1)"], "3"),
     ] {
         assert_eq!(run(rows), expected, "{rows:?}");

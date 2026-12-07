@@ -24,11 +24,11 @@ const ASKED: &[&str] = &[
     "Løs(x^2 = a, x)",
     "Løs(sin(x) = 1/2)",
     "Løs(cos(x) = 0)",
-    "Sum(a^k, k, 0, inf)",
+    "Sum(a^k; k, 0, inf)",
     "Løs(x^2 = 4)",
     "Løs(x^2 < 4)",
     "Løs(x^2 = -1)",
-    "Integrer(x^n, x)",
+    "Integrer(x^n; x)",
     "sqrt(a^2)",
     "x^2 = 4",
     "2 > 1",
@@ -67,7 +67,7 @@ fn ans_repeats_conditional_answers() {
 #[test]
 fn the_condition_is_not_read_as_a_product() {
     let s = Session::new();
-    let sum = answer(&s, "Sum(a^k, k, 0, inf)", &[]);
+    let sum = answer(&s, "Sum(a^k; k, 0, inf)", &[]);
     assert_eq!(sum.exact.text, "-1/(a - 1) når |a| < 1");
     let again = answer(&s, "ans", std::slice::from_ref(&sum.reuse));
     assert_eq!(again.exact.text, "-1/(a - 1) når |a| < 1");
@@ -76,7 +76,7 @@ fn the_condition_is_not_read_as_a_product() {
 #[test]
 fn calculating_with_a_conditional_answer_explains_why_not() {
     let s = Session::new();
-    for input in ["Løs(sqrt(x) = a)", "Løs(sin(x) = 1/2)", "Sum(a^k, k, 0, inf)"] {
+    for input in ["Løs(sqrt(x) = a)", "Løs(sin(x) = 1/2)", "Sum(a^k; k, 0, inf)"] {
         let first = answer(&s, input, &[]);
         let earlier = [first.reuse, "7".to_owned()];
         for again in ["ans1 + 1", "2 ans1"] {
@@ -94,7 +94,7 @@ fn calculating_with_a_conditional_answer_explains_why_not() {
 #[test]
 fn a_condition_never_shows_in_its_internal_form() {
     let s = Session::new();
-    for input in ["Løs(a x = 1, x)", "Løs(sin(x) = 1/2)", "Sum(a^k, k, 0, inf)"] {
+    for input in ["Løs(a x = 1, x)", "Løs(sin(x) = 1/2)", "Sum(a^k; k, 0, inf)"] {
         let first = answer(&s, input, &[]);
         let earlier = [first.reuse];
         for again in ["(ans, 1)", "f(x) = ans"] {

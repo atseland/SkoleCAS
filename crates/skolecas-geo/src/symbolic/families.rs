@@ -25,7 +25,7 @@ pub(super) fn family(name: &str) -> Option<Family> {
         CasOp::Solve | CasOp::ComplexSolve => Family::Solve,
         CasOp::NumericSolve => Family::NumericSolve,
         CasOp::Derivative => Family::Derivative,
-        // `Taylor(f, x, a, n)`: variabelen settes ikke inn.
+        // `Taylor(f; x, a, n)`: variabelen settes ikke inn.
         CasOp::Integral | CasOp::Taylor => Family::Integral,
         CasOp::Substitute => Family::Substitute,
         CasOp::Roots

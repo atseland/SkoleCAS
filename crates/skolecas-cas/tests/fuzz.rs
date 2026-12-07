@@ -162,7 +162,7 @@ fn case(seed: u64) -> (String, Box<dyn FnOnce() -> Check + Send>) {
             let top = expression(&mut rng, 2);
             let text = if rng.below(2) == 0 { text } else { format!("({text})/({top})") };
             (
-                format!("grense({text}, {at})"),
+                format!("grense({text}; {at})"),
                 Box::new(move || {
                     let e = parse(&text).map_err(|e| e.to_string())?;
                     let point = parse(at).map_err(|e| e.to_string())?;
@@ -180,7 +180,7 @@ fn case(seed: u64) -> (String, Box<dyn FnOnce() -> Check + Send>) {
             let a = rng.below(9) as i64 - 4;
             let b = a + 1 + rng.below(4) as i64;
             (
-                format!("integral({text}, {a}, {b})"),
+                format!("integral({text}; {a}, {b})"),
                 Box::new(move || {
                     let e = parse(&text).map_err(|e| e.to_string())?;
                     let (a, b) = (parse(&a.to_string()).unwrap(), parse(&b.to_string()).unwrap());

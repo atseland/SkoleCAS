@@ -48,11 +48,11 @@ fn right_or_refused(table: &[(&str, &[&str])]) {
 #[test]
 fn cas1_divergent_integrals_are_refused() {
     right_or_refused(&[
-        ("Integral(cot(x), x, -1, 1)", &[]),
-        ("Integral(csc(x), x, -1, 1)", &[]),
-        ("Integral(sec(x), x, 1, 2)", &[]),
-        ("Integral(root(x, 2), x, -1, 1)", &[]),
-        ("Integral(root(x, -3), x, -1, 1)", &["0"]),
+        ("Integral(cot(x); x, -1, 1)", &[]),
+        ("Integral(csc(x); x, -1, 1)", &[]),
+        ("Integral(sec(x); x, 1, 2)", &[]),
+        ("Integral(root(x, 2); x, -1, 1)", &[]),
+        ("Integral(root(x, -3); x, -1, 1)", &["0"]),
     ]);
 }
 
@@ -163,57 +163,57 @@ fn cas4_close_exact_roots_are_kept() {
 #[test]
 fn cas2_no_limit_where_the_function_does_not_exist() {
     right_or_refused(&[
-        ("Grense(1/sqrt(x), x, -∞)", &[]),
-        ("Grense(1/x^(1/2), x, -∞)", &[]),
-        ("Grense(e^(1/sqrt(x)), x, -∞)", &[]),
-        ("Grense(ln(x), x, -∞)", &[]),
-        ("Grense(1/ln(x), x, -∞)", &[]),
-        ("Grense(asin(x), x, ∞)", &[]),
-        ("Grense(1/sqrt(5 - x), x, ∞)", &[]),
-        ("Grense(root(x, 4)/x, x, -∞)", &[]),
+        ("Grense(1/sqrt(x); x, -∞)", &[]),
+        ("Grense(1/x^(1/2); x, -∞)", &[]),
+        ("Grense(e^(1/sqrt(x)); x, -∞)", &[]),
+        ("Grense(ln(x); x, -∞)", &[]),
+        ("Grense(1/ln(x); x, -∞)", &[]),
+        ("Grense(asin(x); x, ∞)", &[]),
+        ("Grense(1/sqrt(5 - x); x, ∞)", &[]),
+        ("Grense(root(x, 4)/x; x, -∞)", &[]),
     ]);
     exact(&[
-        ("Grense(1/sqrt(x), x, ∞)", "0"),
-        ("Grense(1/sqrt(-x), x, -∞)", "0"),
-        ("Grense(1/sqrt(x^2 + 1), x, -∞)", "0"),
-        ("Grense(ln(-x), x, -∞)", "∞"),
+        ("Grense(1/sqrt(x); x, ∞)", "0"),
+        ("Grense(1/sqrt(-x); x, -∞)", "0"),
+        ("Grense(1/sqrt(x^2 + 1); x, -∞)", "0"),
+        ("Grense(ln(-x); x, -∞)", "∞"),
     ]);
 }
 
 #[test]
 fn cas3_growth_is_ranked_symbolically() {
     exact(&[
-        ("Grense(ln(x) - x^(1/20), x, ∞)", "-∞"),
-        ("Grense(x^(1/100) - ln(x), x, ∞)", "∞"),
-        ("Grense(ln(x)^20/sqrt(x), x, ∞)", "0"),
-        ("Grense(ln(x)^100/x, x, ∞)", "0"),
-        ("Grense(x^50/e^x, x, ∞)", "0"),
-        ("Grense(e^x - x^100, x, ∞)", "∞"),
-        ("Grense(x - ln(x)^3, x, ∞)", "∞"),
-        ("Grense(ln(x) + 1/x - sqrt(x), x, ∞)", "-∞"),
-        ("Grense(ln(2x)/ln(x), x, ∞)", "1"),
-        ("Grense(x^2 - 2^x, x, ∞)", "-∞"),
+        ("Grense(ln(x) - x^(1/20); x, ∞)", "-∞"),
+        ("Grense(x^(1/100) - ln(x); x, ∞)", "∞"),
+        ("Grense(ln(x)^20/sqrt(x); x, ∞)", "0"),
+        ("Grense(ln(x)^100/x; x, ∞)", "0"),
+        ("Grense(x^50/e^x; x, ∞)", "0"),
+        ("Grense(e^x - x^100; x, ∞)", "∞"),
+        ("Grense(x - ln(x)^3; x, ∞)", "∞"),
+        ("Grense(ln(x) + 1/x - sqrt(x); x, ∞)", "-∞"),
+        ("Grense(ln(2x)/ln(x); x, ∞)", "1"),
+        ("Grense(x^2 - 2^x; x, ∞)", "-∞"),
     ]);
 }
 
 #[test]
 fn cas3_numeric_estimates_do_not_guess() {
     right_or_refused(&[
-        ("Grense(sin(ln(x))/10^6, x, ∞)", &[]),
-        ("Grense(cos(ln(x))/10^7, x, 0)", &[]),
-        ("Grense(sin(ln(x))/10^12, x, ∞)", &[]),
-        ("Grense(ln(x) - x^(1/20) + sin(x), x, ∞)", &["-∞"]),
-        ("Grense(ln(ln(x)) - 3, x, ∞)", &["∞"]),
-        ("Grense(x - sqrt(x^2 + x), x, ∞)", &["-0.5", "-1/2"]),
-        ("Grense(ln(x)^20*sqrt(x), x, 0)", &["0"]),
-        ("Grense(ln(x) + x^(-1/20), x, 0)", &["∞"]),
+        ("Grense(sin(ln(x))/10^6; x, ∞)", &[]),
+        ("Grense(cos(ln(x))/10^7; x, 0)", &[]),
+        ("Grense(sin(ln(x))/10^12; x, ∞)", &[]),
+        ("Grense(ln(x) - x^(1/20) + sin(x); x, ∞)", &["-∞"]),
+        ("Grense(ln(ln(x)) - 3; x, ∞)", &["∞"]),
+        ("Grense(x - sqrt(x^2 + x); x, ∞)", &["-0.5", "-1/2"]),
+        ("Grense(ln(x)^20*sqrt(x); x, 0)", &["0"]),
+        ("Grense(ln(x) + x^(-1/20); x, 0)", &["∞"]),
     ]);
     // Anslag som skal bestå.
     exact(&[
-        ("Grense((1 + 1/x)^x, x, ∞)", "2.71828"),
-        ("Grense(sin(x)/x, x, ∞)", "0"),
-        ("Grense(x ln(x), x, 0)", "0"),
-        ("Grense(ln(x), x, 0)", "-∞"),
+        ("Grense((1 + 1/x)^x; x, ∞)", "2.71828"),
+        ("Grense(sin(x)/x; x, ∞)", "0"),
+        ("Grense(x ln(x); x, 0)", "0"),
+        ("Grense(ln(x); x, 0)", "-∞"),
     ]);
 }
 
@@ -251,29 +251,29 @@ fn close_or_refused(input: &str, expected: f64) -> bool {
 
 #[test]
 fn cas6_narrow_peaks_are_found() {
-    let a = "Integral(e^(-100000*(x - 0.31234)^2), x, -10000, 10000)";
-    let b = "Integral(e^(-(x - 50)^2*10000), x, 0, 1000)";
+    let a = "Integral(e^(-100000*(x - 0.31234)^2); x, -10000, 10000)";
+    let b = "Integral(e^(-(x - 50)^2*10000); x, 0, 1000)";
     assert!(close_or_refused(a, 0.005_604_991_216_397_929), "{}", shown(a));
     assert!(close_or_refused(b, 0.017_724_538_509_055_16), "{}", shown(b));
     // Smal topp der stasjonære punkter ikke kan finnes symbolsk: aldri et selvsikkert galt svar.
-    let c = "Integral(e^(-10^6*(x - 7.123456)^2 + sin(x)/10^9), x, -900, 1000)";
+    let c = "Integral(e^(-10^6*(x - 7.123456)^2 + sin(x)/10^9); x, -900, 1000)";
     assert!(close_or_refused(c, 0.001_772_453_852_225_681_3), "{}", shown(c));
 }
 
 #[test]
 fn cas6_small_integrals_are_not_rounded_to_zero() {
-    let got = shown("Integral(e^(-x^2), x, 10, 11)");
+    let got = shown("Integral(e^(-x^2); x, 10, 11)");
     assert!(got != "0", "{got}");
     // En ekte null skal fortsatt være null.
-    exact(&[("Integral(sin(x^3), x, -1, 1)", "0")]);
+    exact(&[("Integral(sin(x^3); x, -1, 1)", "0")]);
 }
 
 #[test]
 fn cas6_convergent_improper_integrals_are_not_called_divergent() {
-    let got = shown("Integral(e^(-x^2), x, -∞, ∞)");
+    let got = shown("Integral(e^(-x^2); x, -∞, ∞)");
     assert!(!got.contains("uegentlig eller divergerer"), "{got}");
     assert!(got.starts_with("FEIL") || got.contains('π') || got.starts_with("1.77245"), "{got}");
-    assert_eq!(run("Integral(1/x, x, 1, ∞)"), Err(CasError::DivergentIntegral));
+    assert_eq!(run("Integral(1/x; x, 1, ∞)"), Err(CasError::DivergentIntegral));
 }
 
 // Faktorisering innenfor budsjettet.
@@ -391,11 +391,11 @@ fn cas13_the_integer_parameter_never_collides() {
 
 #[test]
 fn cas19_limits_are_named_in_the_message() {
-    let sum = shown("Sum(k, k, 1, 10^13)");
+    let sum = shown("Sum(k; k, 1, 10^13)");
     assert!(sum.contains("10^12") && !sum.contains("må være hele tall"), "{sum}");
-    let derivative = shown("Deriver(x^2, x, 25)");
+    let derivative = shown("Deriver(x^2; x, 25)");
     assert!(derivative.contains("20") && !derivative.contains("Feil bruk"), "{derivative}");
-    assert!(shown("Sum(k, k, 1, 5/2)").contains("hele tall"));
+    assert!(shown("Sum(k; k, 1, 5/2)").contains("hele tall"));
 }
 
 // Røtter utenfor flyttallsoppløsningen, flate integrander og parameternavnet.
@@ -426,8 +426,8 @@ fn cas4_one_root_written_two_ways_is_listed_once() {
 
 #[test]
 fn cas6_flat_integrands_are_zero_only_when_that_is_certain() {
-    exact(&[("Integral(floor(x), x, 0, 1/2)", "0"), ("Integral(max(x, 0), x, -2, -1)", "0")]);
-    let narrow = "Integral(e^(-(x - 50)^2*10^30), x, 0, 100)";
+    exact(&[("Integral(floor(x); x, 0, 1/2)", "0"), ("Integral(max(x, 0); x, -2, -1)", "0")]);
+    let narrow = "Integral(e^(-(x - 50)^2*10^30); x, 0, 100)";
     assert!(!matches!(run(narrow).as_deref(), Ok("0")), "{}", shown(narrow));
 }
 

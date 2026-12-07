@@ -37,27 +37,11 @@ impl Definition {
         Definition { params, pieces, sequence: None }
     }
 
-    /// En funksjon med definisjonsmengde.
-    pub(crate) fn on(mut self, domain: Option<Expr>) -> Self {
-        if let [only] = self.pieces.as_mut_slice() {
-            only.condition = domain;
-        }
-        self
-    }
-
     pub(crate) fn sequence(sequence: Sequence) -> Self {
         Definition {
             params: None,
             pieces: vec![Piece::plain(Expr::int(0))],
             sequence: Some(sequence),
-        }
-    }
-
-    /// Høyresiden når det er bare én.
-    pub(crate) fn value(&self) -> Option<&Expr> {
-        match self.pieces.as_slice() {
-            [only] => Some(&only.value),
-            _ => None,
         }
     }
 }

@@ -108,7 +108,7 @@ mod tests {
     fn deferred_answers_arrive_on_release() {
         let mut c = Construction::new();
         let a = input(&mut c, "a = 1");
-        let g = input(&mut c, "g = Deriver(a*x^3 + 17*a*x, x)");
+        let g = input(&mut c, "g = Deriver(a*x^3 + 17*a*x; x)");
         let before = shown(&c, g);
         c.begin_gesture(Some(NOTHING));
         c.set_number(a, 2.0).expect("glider");
@@ -128,7 +128,7 @@ mod tests {
     fn pending_answers_can_be_fetched_without_ending_the_gesture() {
         let mut c = Construction::new();
         let a = input(&mut c, "a = 1");
-        let g = input(&mut c, "g = Deriver(a*x^3 + 29*a*x, x)");
+        let g = input(&mut c, "g = Deriver(a*x^3 + 29*a*x; x)");
         let before = shown(&c, g);
         c.begin_gesture(Some(NOTHING));
         c.set_number(a, 2.0).expect("glider");
@@ -149,7 +149,7 @@ mod tests {
     fn without_a_policy_answers_follow_every_step() {
         let mut c = Construction::new();
         let a = input(&mut c, "a = 1");
-        let g = input(&mut c, "g = Deriver(a*x^3 + 19*a*x, x)");
+        let g = input(&mut c, "g = Deriver(a*x^3 + 19*a*x; x)");
         let before = shown(&c, g);
         c.begin_gesture(None);
         c.set_number(a, 2.0).expect("glider");
@@ -162,7 +162,7 @@ mod tests {
     fn undo_during_a_gesture_finishes_it_first() {
         let mut c = Construction::new();
         let a = input(&mut c, "a = 1");
-        let g = input(&mut c, "g = Deriver(a*x^3 + 23*a*x, x)");
+        let g = input(&mut c, "g = Deriver(a*x^3 + 23*a*x; x)");
         let before = shown(&c, g);
         c.begin_gesture(Some(NOTHING));
         c.set_number(a, 3.0).expect("glider");

@@ -388,7 +388,7 @@ impl Evaluator<'_> {
         }
     }
 
-    /// `Integral(f, t, a, b)` med definisjonene satt inn, men uten å regnes ut: `Deriver` av et
+    /// `Integral(f; t, a, b)` med definisjonene satt inn, men uten å regnes ut: `Deriver` av et
     /// integral med variabel grense bruker analysens fundamentalteorem, og integranden trenger
     /// ikke ha en antiderivert.
     fn unevaluated_integral(
@@ -610,7 +610,7 @@ impl Evaluator<'_> {
     }
 }
 
-/// `Integral(f, t, a, b)` med en variabel som andre argument.
+/// `Integral(f; t, a, b)` med en variabel som andre argument.
 fn is_integral_of_variable(e: &Expr) -> bool {
     matches!(e, Expr::Call { name, args }
         if args.len() == 4
