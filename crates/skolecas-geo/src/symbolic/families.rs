@@ -106,6 +106,9 @@ pub(super) fn series_variable(e: &Expr) -> Option<(String, Option<Constant>)> {
 
 /// Løpevariabelen og leddet, der konstanten med samme navn er byttet ut med variabelen.
 pub(super) fn series_body(args: &[Expr]) -> Option<(String, Expr)> {
+    if args.len() < 4 {
+        return None;
+    }
     let (var, constant) = series_variable(&args[1])?;
     let body = match constant {
         Some(c) => rewrite(&args[0], &|e| {
