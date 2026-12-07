@@ -227,6 +227,12 @@ impl Root {
             .collect()
     }
 
+    /// Medlem nr. `k` av en periodisk familie, uten parameter.
+    pub(crate) fn member(&self, k: i64) -> Root {
+        let Some(p) = &self.param else { return self.clone() };
+        Root { value: self.value.subs(p, &node::n(k)), param: None, ..self.clone() }
+    }
+
     /// Kommer roten fra en omforming som kan gi falske løsninger?
     pub(crate) fn needs_check(&self) -> bool {
         self.check

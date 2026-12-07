@@ -64,8 +64,14 @@ fn what_the_engine_solves_gives_every_root() {
 
 #[test]
 fn a_numeric_search_is_limited_to_the_view_and_says_so() {
+    // En generell løsning er eksakt; utsnittet velger bare hvilke punkter som vises.
     let (mut c, _) = function("sin(x)");
+    c.set_search_view(Some((-20.0, 20.0)));
+    let made = add(&mut c, "Nullpunkt(f)");
+    assert_eq!(made.len(), 13);
+    assert!(made.iter().all(|id| c.search_limit(*id).is_none()));
     // Uten domene og uten eksakt svar er det utsnittet som avgrenser søket.
+    let (mut c, _) = function("sin(x) + x/1000");
     c.set_search_view(Some((-20.0, 20.0)));
     let made = add(&mut c, "Nullpunkt(f)");
     assert_eq!(made.len(), 13);

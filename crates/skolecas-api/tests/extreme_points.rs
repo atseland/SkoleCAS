@@ -69,13 +69,7 @@ fn a_closed_domain_makes_the_end_points_maxima_or_minima() {
         // Endepunkter som ikke er hele tall, og som står eksakt.
         ("Toppunkt", "-x", "1/2", "3", "{(1/2, -1/2)}"),
         ("Toppunkt", "ln(x)", "1", "2", "{(2, ln(2))}"),
-        (
-            "Ekstremalpunkt",
-            "x^3",
-            "-1",
-            "2",
-            "{Bunnpunkt = (-1, -1), Terrassepunkt = (0, 0), Toppunkt = (2, 8)}",
-        ),
+        ("Ekstremalpunkt", "x^3", "-1", "2", "{Bunnpunkt = (-1, -1), Toppunkt = (2, 8)}"),
     ] {
         assert_eq!(
             on(command, body, from, to),
@@ -90,10 +84,21 @@ fn a_closed_domain_makes_the_end_points_maxima_or_minima() {
 #[test]
 fn a_domain_gives_exact_points_when_the_whole_line_does() {
     assert_eq!(on("Toppunkt", "x sqrt(2 - ln(x))", "1", "5"), "{(e^(3/2), sqrt(2)*e^(3/2)/2)}");
-    // Uendelig mange løsninger på tallinja gir fortsatt svar på intervallet.
-    let periodic = on("Toppunkt", "sin(x)", "0", "10");
-    assert!(periodic.starts_with("{(1.5707963"), "{periodic}");
-    assert_eq!(periodic.matches('(').count(), 2, "{periodic}");
+    // Uendelig mange løsninger på tallinja gir eksakte punkter i intervallet.
+    assert_eq!(on("Toppunkt", "sin(x)", "0", "10"), "{(π/2, 1), (5*π/2, 1)}");
+    // Med definisjonsmengde er svaret den endelige listen, eksakt, også nullpunktene.
+    assert_eq!(run(&["f(x) := sin(x), 0 <= x <= 2π", "Nullpunkt(f)"]), "{x = 0, x = π, x = 2*π}");
+}
+
+#[test]
+fn zeros_over_the_whole_line_are_the_general_solution() {
+    // Samme form som `Løs`.
+    assert_eq!(run(&["Nullpunkt(sin(x))"]), run(&["Løs(sin(x) = 0)"]));
+    assert_eq!(run(&["Nullpunkt(2sin(x) - 1)"]), run(&["Løs(2sin(x) - 1 = 0)"]));
+    // En ende av definisjonsmengden gjør svaret avhengig av den; det er fortsatt ikke en liste.
+    assert_eq!(run(&["f(x) := sin(x), x >= 0", "Nullpunkt(f)"]), "ERR cas.infinitelyManyPoints");
+    // Ekstremalpunkt har ingen generell form; det er grafen som viser dem.
+    assert_eq!(run(&["Ekstremalpunkt(sin(x))"]), "ERR cas.infinitelyManyPoints");
 }
 
 #[test]
@@ -130,12 +135,14 @@ fn the_interval_form_is_gone_in_the_algebra_field_too() {
 }
 
 #[test]
-fn extremal_points_list_all_three_kinds_with_their_label() {
+fn extremal_points_list_maxima_and_minima_with_their_label_but_no_terrace_points() {
     assert_eq!(run(&["Ekstremalpunkt(x^3 - 3x)"]), "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}");
-    assert_eq!(
-        run(&["Ekstremalpunkt(x^4 - 2x^3)"]),
-        "{Terrassepunkt = (0, 0), Bunnpunkt = (3/2, -27/16)}"
-    );
+    // Et terrassepunkt er ikke et ekstremalpunkt; det finnes bare via `Terrassepunkt`.
+    assert_eq!(run(&["Ekstremalpunkt(x^3)"]), "{}");
+    assert_eq!(run(&["Terrassepunkt(x^3)"]), "{(0, 0)}");
+    assert_eq!(run(&["Ekstremalpunkt(x^4 - 4x^3)"]), "{Bunnpunkt = (3, -27)}");
+    assert_eq!(run(&["Terrassepunkt(x^4 - 4x^3)"]), "{(0, 0)}");
+    assert_eq!(run(&["Ekstremalpunkt(x^4 - 2x^3)"]), "{Bunnpunkt = (3/2, -27/16)}");
     // Engelske navn.
     assert_eq!(run(&["LocalMaximum(x^3 - 3x)"]), "{(-1, 2)}");
     assert_eq!(run(&["LocalMinimum(x^3 - 3x)"]), "{(1, -2)}");

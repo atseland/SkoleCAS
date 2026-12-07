@@ -470,11 +470,24 @@ så lagring, angring og navnebytte følger med.
   punkter flyttet seg. Dokumentet lagrer utsnittet i `views.graphics.viewport`, så punkter uten
   eksakt svar og uten domene (`sin(x)`) kan se annerledes ut når filen åpnes med et annet utsnitt.
   Eksakte svar og punkter på funksjoner med domene er uavhengige av utsnittet.
+  Har likningen en **generell løsning med heltallsparameter** (`sin(x) = 0`, `cos(x) = 0` for
+  topp og bunn), løser CAS den én gang for hele tallinja og svarer med familier
+  (`GraphPoints::families`, `PointFamily`: `x(k)` lineær i `k`). Geo husker det svaret (som alle
+  svar for hele tallinja) og setter inn heltallene som gir punkter i utsnittet
+  (`GraphPoints::in_view`, ingen ny løsning per panorering). Punktene er eksakte, ikke merket
+  tilnærmet, og utsnittet velger bare hvilke av dem som vises; høyst `MAX_FAMILY_POINTS` (100)
+  punkter, de nærmest midten, og svaret er da uferdig. Et numerisk søk i utsnittet brukes bare
+  uten eksakt form (`x + e^x`), eller når en familie ikke er lineær, `f'` også har endelige
+  nullpunkter eller knekk (topp/bunn), eller funksjonen har en oppgitt (halvåpen) definisjonsmengde.
+  Med en lukket definisjonsmengde gir de samme familiene den endelige listen eksakt
+  (`f(x) := sin(x), 0 <= x <= 2π` gir `{0, π, 2π}`). I CAS-visningen gir `Nullpunkt(sin(x))`
+  den generelle løsningen på samme form som `Løs` (`x = k·π (k ∈ ℤ)`); `Ekstremalpunkt` har ingen
+  generell form der (`cas.infinitelyManyPoints`).
   Svaret har ett tilnærmet-flagg (`GraphPoints::approximate`, `ObjectDto::approximate`).
   Sirkel og kjeglesnitt er geometri og søkes numerisk i geo med samme `roots_in_checked`.
 - `Toppunkt(f)`, `Bunnpunkt(f)` og `Terrassepunkt(f)` (CAS, `skolecas-cas/src/analysis.rs`) klassifiserer
-  etter fortegnet til `f'`; `Ekstremalpunkt(f)` gir alle tre i én liste merket med typen
-  (`Toppunkt = (-1, 2)`). Kjeglesnittets toppunkt heter `KjeglesnittToppunkt`; `Toppunkt(k)` virker
+  etter fortegnet til `f'`; `Ekstremalpunkt(f)` gir bare topp og bunn i én liste merket med typen
+  (`Toppunkt = (-1, 2)`); terrassepunkt er ikke ekstremalpunkt og finnes bare via `Terrassepunkt`. Kjeglesnittets toppunkt heter `KjeglesnittToppunkt`; `Toppunkt(k)` virker
   fortsatt der argumentet er et kjeglesnitt, og lagrede dokumenter bruker variantnavnet `ConicVertex`.
 - Kan det numeriske søket ikke se alt (funksjonen svinger tettere enn det kan følge), sier det fra:
   `GraphPoints::complete` (num: `roots_in_checked`, over 1000 røtter er uferdig), `GeoObject::search_incomplete` og `incomplete` i

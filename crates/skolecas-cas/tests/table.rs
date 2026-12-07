@@ -375,7 +375,7 @@ fn substitution_roots_and_analysis() {
         ("Nullpunkt(sin(x), 1, 7)", "{x = 3.14159265359, x = 6.28318530718}"),
         ("Ekstremalpunkt(x^2 - 4x + 3)", "{Bunnpunkt = (2, -1)}"),
         ("Ekstremalpunkt(x^3 - 3x)", "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}"),
-        ("Ekstremalpunkt(x^3)", "{Terrassepunkt = (0, 0)}"),
+        ("Ekstremalpunkt(x^3)", "{}"),
         ("Ekstremalpunkt(x*e^(-x))", "{Toppunkt = (1, 1/e)}"),
         ("Vendepunkt(x^3 - 3x^2)", "{(1, -2)}"),
         ("Vendepunkt(x^4)", "{}"),

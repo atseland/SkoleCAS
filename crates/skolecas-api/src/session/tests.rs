@@ -466,7 +466,12 @@ fn a_suggestion_finds_what_the_command_finds_and_tells_when_the_search_is_limite
     // Igjen: punktene finnes fra før.
     let again = s.apply_suggestion(f.id, "roots").unwrap();
     assert_eq!((again.created, again.found), (0, 2));
+    // En generell løsning gir eksakte punkter; utsnittet velger bare hvilke som vises.
     let g = ok(&mut s, "g(x) = sin(x)");
+    let general = s.apply_suggestion(g.id, "roots").unwrap();
+    assert_eq!((general.created, general.searched), (7, None));
+    assert!(s.objects().into_iter().all(|o| o.searched.is_none() && !o.approximate));
+    let g = ok(&mut s, "k(x) = sin(x) + x/1000");
     let limited = s.apply_suggestion(g.id, "roots").unwrap();
     // Uten domene og uten eksakt svar er det det synlige utsnittet som avgrenser søket.
     assert_eq!((limited.created, limited.searched), (7, Some((-10.0, 10.0))));

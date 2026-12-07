@@ -132,7 +132,13 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   loddrett tangent uten fortegnsskifte er ingen av delene. Eksakte punkter i et intervall
   brukes bare når de svarer ett for ett til det numeriske søket. `Toppunkt(f)` for en graf i
   Utforsk er en liste (ikke punkter på grafen); det er `Ekstremalpunkt(f)` som lager punkter, og
-  søket grafen bruker, ser bare på det indre og på topp- og bunnpunkter.
+  søket grafen bruker, ser bare på det indre og på topp- og bunnpunkter. `Ekstremalpunkt(f)` gir
+  aldri terrassepunkter.
+* **Generelle løsninger på grafen**: familier med heltallsparameter (`sin(x) = 0`, `f' = 0`)
+  gir eksakte punkter i utsnittet, høyst 100 om gangen (de nærmest midten). Topp og bunn fra
+  familier krever at alle nullpunktene til `f'` er familier, lineære i parameteren, og at `f` ikke
+  har knekk; ellers (og med halvåpen definisjonsmengde) søkes det numerisk i utsnittet.
+  `Ekstremalpunkt(sin(x))` i CAS-visningen har ingen generell form og gir `cas.infinitelyManyPoints`.
 * **Nullintervaller** gjenkjennes når et stykke på minst en tusendel av intervallet er null og
   uttrykket forenkles til null der etter at `abs`, `min`, `max` og funksjonene med sprang er
   skrevet ut. Kortere stykker, og stykker der forenklingen ikke strekker til, behandles som før

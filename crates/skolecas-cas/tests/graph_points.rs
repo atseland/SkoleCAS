@@ -53,10 +53,10 @@ fn a_periodic_function_has_no_answer_without_a_view_and_says_so() {
 }
 
 #[test]
-fn a_periodic_function_is_searched_in_the_view_and_says_so() {
+fn a_periodic_function_is_searched_in_the_view_and_gets_the_exact_members() {
     let found = roots_in("sin(x)", (-10.0, 10.0));
     assert_eq!(found.searched, Some((-10.0, 10.0)));
-    assert!(found.approximate);
+    assert!(!found.approximate);
     // -3π, -2π, -π, 0, π, 2π, 3π.
     assert_eq!(found.points.len(), 7);
     let other = roots_in("sin(x)", (100.0, 110.0));
@@ -96,4 +96,81 @@ fn a_function_without_roots_over_the_whole_line_is_not_proof() {
     assert!(found.needs_view);
     let seen = roots_in("floor(x) + 0.5", (-20.0, 20.0));
     assert!(seen.points.is_empty() && seen.searched == Some((-20.0, 20.0)));
+}
+
+// Generelle løsninger med heltallsparameter: eksakte punkter, utsnittet velger bare hvilke.
+
+use std::f64::consts::PI;
+
+fn whole(wanted: Wanted, text: &str) -> skolecas_cas::GraphPoints {
+    graph_points(wanted, &parse(text).unwrap(), "x", None)
+}
+
+#[test]
+fn a_general_solution_gives_exact_points_in_any_view() {
+    let all = whole(Wanted::Roots, "sin(x)");
+    assert!(all.points.is_empty() && all.needs_view && !all.families.is_empty());
+    let found = all.in_view((-7.0, 7.0));
+    close(&xs(&found), &[-2.0 * PI, -PI, 0.0, PI, 2.0 * PI]);
+    assert!(!found.approximate && found.complete && found.searched.is_none());
+    assert!(found.points.iter().all(|p| p.y == 0.0 && p.kind.is_none()));
+    // Et annet utsnitt gir andre punkter fra den samme løsningen.
+    let other = all.in_view((100.0, 110.0));
+    close(&xs(&other), &[32.0 * PI, 33.0 * PI, 34.0 * PI, 35.0 * PI]);
+    assert!(!other.approximate);
+}
+
+#[test]
+fn a_general_solution_with_two_branches_and_a_shift() {
+    let found = whole(Wanted::Roots, "2sin(x) - 1").in_view((0.0, 7.0));
+    close(&xs(&found), &[PI / 6.0, 5.0 * PI / 6.0, PI / 6.0 + 2.0 * PI]);
+    assert!(!found.approximate);
+}
+
+#[test]
+fn maxima_and_minima_of_a_periodic_function_are_exact_and_typed() {
+    let all = whole(Wanted::Extrema, "sin(x)");
+    assert!(all.needs_view && all.points.is_empty());
+    let found = all.in_view((-7.0, 7.0));
+    close(&xs(&found), &[-3.0 * PI / 2.0, -PI / 2.0, PI / 2.0, 3.0 * PI / 2.0]);
+    let kinds: Vec<_> = found.points.iter().map(|p| p.kind.unwrap()).collect();
+    use skolecas_cas::PointKind::{Maximum as Top, Minimum as Bottom};
+    assert_eq!(kinds, [Top, Bottom, Top, Bottom]);
+    let ys: Vec<f64> = found.points.iter().map(|p| p.y).collect();
+    close(&ys, &[1.0, -1.0, 1.0, -1.0]);
+    assert!(!found.approximate);
+}
+
+#[test]
+fn a_periodic_function_without_extrema_is_an_exact_empty_answer() {
+    // `x + sin(x)` stiger: `f' = 1 + cos(x)` er null i terrassepunkter, ikke topp eller bunn.
+    let found = whole(Wanted::Extrema, "x + sin(x)");
+    assert!(found.points.is_empty() && found.complete && !found.needs_view);
+}
+
+#[test]
+fn without_an_exact_form_the_view_is_searched_numerically_and_marked() {
+    let all = whole(Wanted::Roots, "x + e^x");
+    assert!(all.families.is_empty());
+    let found = roots_in("x + e^x", (-5.0, 5.0));
+    assert!(found.approximate && found.searched == Some((-5.0, 5.0)));
+    assert_eq!(found.points.len(), 1);
+}
+
+#[test]
+fn a_closed_domain_gives_the_finite_list_exactly() {
+    let f = parse("f(x) := sin(x), 0 <= x <= 2π").unwrap();
+    let found = graph_points(Wanted::Roots, &f, "x", None);
+    close(&xs(&found), &[0.0, PI, 2.0 * PI]);
+    assert!(!found.approximate && found.complete);
+    let tops = graph_points(Wanted::Extrema, &f, "x", None);
+    assert!(!tops.approximate);
+}
+
+#[test]
+fn a_zoomed_out_view_is_capped_around_its_middle() {
+    let found = whole(Wanted::Roots, "sin(x)").in_view((-1e6, 1e6));
+    assert_eq!(found.points.len(), skolecas_cas::MAX_FAMILY_POINTS);
+    assert!(!found.complete);
+    assert!(found.points.iter().all(|p| p.x.abs() < 200.0));
 }

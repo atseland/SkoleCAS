@@ -59,7 +59,9 @@ pub use command::command_names;
 pub use command::{Mode, Where, command_op, eval_command, eval_graph, is_command};
 pub use condition::{Assumptions, Sign, display_latex, display_text};
 pub use error::{CasError, Result};
-pub use graph::{GraphPoint, GraphPoints, Wanted, graph_points, graph_points_in};
+pub use graph::{
+    GraphPoint, GraphPoints, MAX_FAMILY_POINTS, PointFamily, Wanted, graph_points, graph_points_in,
+};
 pub use numeric::{decimalize, has_decimal};
 
 /// Har et kall siden forrige [`clear_approximation`] regnet noe numerisk fordi motoren ikke fant

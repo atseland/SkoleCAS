@@ -22,7 +22,9 @@ pub(crate) fn is_whole(from: f64, to: f64) -> bool {
 /// eller et uttrykk i `x`), husket til noe svaret bygger på endres. `None` når motoren ikke kan
 /// svare i det hele tallinja. Kan ikke svaret gis for hele tallinja og funksjonen har ingen
 /// definisjonsmengde, letes det i utsnittet ([`State::view`]), og det svaret huskes for seg: å
-/// panorere gir ikke et nytt forsøk på å løse likningen eksakt.
+/// panorere gir ikke et nytt forsøk på å løse likningen eksakt. Har likningen en generell løsning
+/// med heltallsparameter (`sin(x) = 0`), er punktene eksakte, og utsnittet velger bare hvilke av
+/// dem som vises; numerisk søk i utsnittet er for likninger uten eksakt form.
 pub(crate) fn points(
     state: &State,
     wanted: Wanted,
@@ -32,6 +34,9 @@ pub(crate) fn points(
     let at = range.map_or(Where::Whole, |(a, b)| Where::Range(a, b));
     let found = ask(state, wanted, &target, at)?;
     match state.view {
+        // En generell løsning er løst én gang og husket; utsnittet velger bare hvilke av punktene
+        // som vises. Panorering setter inn andre heltall uten å løse likningen på nytt.
+        Some(view) if !found.families.is_empty() => Some(found.in_view(view)),
         Some((a, b)) if found.needs_view => ask(state, wanted, &target, Where::View(a, b)),
         _ => Some(found),
     }

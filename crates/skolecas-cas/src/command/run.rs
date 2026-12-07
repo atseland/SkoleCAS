@@ -311,12 +311,26 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
         _ => return Err(wrong()),
     };
     let kinds: &[PointKind] = match command {
-        Command::Roots => return Ok(Expr::List(crate::roots(&f, &var, None)?)),
+        Command::Roots => {
+            return match crate::roots(&f, &var, None) {
+                Ok(list) => Ok(Expr::List(list)),
+                // Uendelig mange nullpunkter uten definisjonsmengde: den generelle løsningen, på
+                // samme form som `Løs(f = 0)` (`x = k·π (k ∈ ℤ)`).
+                Err(CasError::Unsupported(m))
+                    if m.code == msg!("cas.infinitelyManyPoints").code
+                        && !matches!(first, Expr::Assign { domain: Some(_), .. }) =>
+                {
+                    general_zeros(&f, &var)
+                }
+                Err(e) => Err(e),
+            };
+        }
         Command::Inflection => return Ok(Expr::List(crate::inflection_points(&f, &var, None)?)),
         Command::LocalMaximum => &[PointKind::Maximum],
         Command::LocalMinimum => &[PointKind::Minimum],
         Command::StationaryInflection => &[PointKind::Terrace],
-        _ => &[PointKind::Maximum, PointKind::Minimum, PointKind::Terrace],
+        // Et terrassepunkt er ikke et ekstremalpunkt; det finnes bare via `Terrassepunkt`.
+        _ => &[PointKind::Maximum, PointKind::Minimum],
     };
     let found = crate::stationary_points(&f, &var, None, None, kinds)?;
     // `Ekstremalpunkt` gir flere typer i samme liste; da står typen foran hvert punkt.
@@ -330,6 +344,19 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
             })
             .collect(),
     ))
+}
+
+/// Den generelle løsningen av `f = 0`, som `Løs` skriver den.
+fn general_zeros(f: &Expr, var: &str) -> Result<Expr> {
+    let body = match f {
+        Expr::Assign { value, .. } => &**value,
+        other => other,
+    };
+    let equation = Expr::equation(body.clone(), Expr::int(0));
+    let vars = [var.to_owned()];
+    let mut list = crate::solve_assuming(&equation, &vars, Domain::Real, &Assumptions::new())?;
+    angle::mark_periodic(&mut list, &equation, &vars);
+    Ok(solutions(list))
 }
 
 /// Navnet på typen, det samme som kommandoen som finner den.

@@ -13,6 +13,8 @@ use crate::numeric::{self, Fun};
 use crate::simplify::{self, simplify};
 use crate::solve::{self, Domain, Root};
 
+pub(crate) mod periodic;
+
 /// Nullpunktene til `f` som løsninger, i stigende rekkefølge. Et numerisk søk i et intervall ser
 /// bort fra omegnen til punktene i `kinks`.
 fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>, kinks: &[f64]) -> Result<Vec<Root>> {
@@ -266,8 +268,38 @@ struct Scan {
     values: Vec<f64>,
 }
 
+/// De eksakte nullpunktene til `d` i `[a, b]`: løsningene på hele tallinja, og de heltallene en
+/// familie (`π/2 + k·π`) gir innenfor intervallet. `None` når likningen ikke lar seg løse eller
+/// en familie har for mange medlemmer.
+fn exact_zeros(d: &Node, var: &str, (a, b): (f64, f64), sharp: &[f64]) -> Option<Vec<Root>> {
+    if let Ok(list) = zeros_of(d, var, None, sharp) {
+        return Some(list);
+    }
+    let roots = solve::equation(&convert::to_expr(d).ok()?, var, Domain::Real).ok()?;
+    if roots.all {
+        return None;
+    }
+    let mut out = Vec::new();
+    for root in roots.list {
+        let Some(param) = root.param.clone() else {
+            out.push(root);
+            continue;
+        };
+        let (origin, step) = periodic::linear_in(&root.value, &param)?;
+        let (p, q) = ((a - origin) / step, (b - origin) / step);
+        let (from, to) = (p.min(q) - 1e-6, p.max(q) + 1e-6);
+        if (to - from).is_nan() || to - from >= 2000.0 {
+            return None;
+        }
+        out.extend((from.ceil() as i64..=to.floor() as i64).map(|k| root.member(k)));
+    }
+    Some(out)
+}
+
 /// De eksakte nullpunktene i `range` når de svarer til de numeriske `roots` ett for ett; ellers
-/// beholdes de numeriske. Det numeriske søket i intervallet er fasiten for hvor mange det er.
+/// beholdes de numeriske. Det numeriske søket i intervallet er fasiten for hvor mange det er. Et
+/// eksakt punkt i en ende av intervallet kan det numeriske søket ha gått glipp av (`sin(2π)` er
+/// ikke null i flyttall).
 fn exact_in_range(
     roots: &mut Vec<Root>,
     d: &Node,
@@ -279,19 +311,33 @@ fn exact_in_range(
         return Ok(());
     }
     // Uendelig mange og ukjente løsninger er ikke en feil her: da gjelder det numeriske svaret.
-    let Ok(all) = zeros_of(d, var, None, sharp) else { return Ok(()) };
+    let Some(all) = exact_zeros(d, var, (a, b), sharp) else { return Ok(()) };
+    let edge = |v: f64| {
+        (v - a).abs() <= 1e-9 * a.abs().max(1.0) || (v - b).abs() <= 1e-9 * b.abs().max(1.0)
+    };
     let mut exact: Vec<(f64, Root)> = all
         .into_iter()
         .filter(|r| r.exact)
         .filter_map(|r| Some((numeric::value(&r.value)?, r)))
-        .filter(|(v, _)| (a..=b).contains(v))
+        .filter(|(v, _)| (a..=b).contains(v) || edge(*v))
         .collect();
     exact.sort_by(|x, y| x.0.total_cmp(&y.0));
     let mut found: Vec<f64> = roots.iter().filter_map(|r| numeric::value(&r.value)).collect();
     found.sort_by(f64::total_cmp);
-    let same = exact.len() == found.len()
-        && exact.iter().zip(&found).all(|((v, _), w)| (v - w).abs() <= 1e-6 * w.abs().max(1.0));
-    if same {
+    let close = |v: f64, w: f64| (v - w).abs() <= 1e-6 * w.abs().max(1.0);
+    let mut numeric_left = found.iter().peekable();
+    let mut matched = 0;
+    for (v, _) in &exact {
+        match numeric_left.peek() {
+            Some(w) if close(*v, **w) => {
+                numeric_left.next();
+                matched += 1;
+            }
+            _ if edge(*v) => {}
+            _ => return Ok(()),
+        }
+    }
+    if matched == found.len() && numeric_left.next().is_none() {
         *roots = exact.into_iter().map(|(_, r)| r).collect();
     }
     Ok(())
@@ -468,6 +514,9 @@ pub(crate) fn roots(
     domain: &[Constraint],
 ) -> Result<Vec<Root>> {
     let mut list = zeros_of(f, var, range, &[])?;
+    if let Some(range) = range {
+        exact_in_range(&mut list, f, var, range, &[])?;
+    }
     // Forenklingen kan ha fjernet betingelser (`0·ln x`), så de hentes fra inndata.
     list.retain(|r| domain.iter().all(|c| c.holds(var, r)));
     Ok(list)

@@ -354,9 +354,9 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(C | K, &["Funksjon", "Variabel"]),
         ],
         [
-            "Finner topp-, bunn- og terrassepunktene til en funksjon, hver merket med typen. Har funksjonen en definisjonsmengde, f(x) := …, 0 <= x <= 5, teller de lukkede endepunktene med. I Utforsk blir topp- og bunnpunktene punkter på grafen.",
-            "Finn topp-, botn- og terrassepunkta til ein funksjon, kvart merkt med typen. Har funksjonen ei definisjonsmengd, f(x) := …, 0 <= x <= 5, tel dei lukka endepunkta med. I Utforsk blir topp- og botnpunkta punkt på grafen.",
-            "Finds the maximum, minimum and stationary inflection points of a function, each labelled with its type. If the function has a domain, f(x) := …, 0 <= x <= 5, its closed end points count. In Explore the maximum and minimum points become points on the graph.",
+            "Finner topp- og bunnpunktene til en funksjon, hver merket med typen. Terrassepunkter er ikke ekstremalpunkter; de finnes med Terrassepunkt. Har funksjonen en definisjonsmengde, f(x) := …, 0 <= x <= 5, teller de lukkede endepunktene med. I Utforsk blir topp- og bunnpunktene punkter på grafen.",
+            "Finn topp- og botnpunkta til ein funksjon, kvart merkt med typen. Terrassepunkt er ikkje ekstremalpunkt; dei finst med Terrassepunkt. Har funksjonen ei definisjonsmengd, f(x) := …, 0 <= x <= 5, tel dei lukka endepunkta med. I Utforsk blir topp- og botnpunkta punkt på grafen.",
+            "Finds the maximum and minimum points of a function, each labelled with its type. Stationary inflection points are not extrema; use StationaryInflection for them. If the function has a domain, f(x) := …, 0 <= x <= 5, its closed end points count. In Explore the maximum and minimum points become points on the graph.",
         ],
         &[with(CUBIC, "Ekstremalpunkt(f)"), ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)"), with(DOMAIN, "Ekstremalpunkt(f)")],
     ),

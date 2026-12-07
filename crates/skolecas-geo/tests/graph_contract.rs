@@ -76,7 +76,8 @@ fn the_description_and_the_points_use_the_same_search() {
 #[test]
 fn a_numeric_answer_says_so_and_follows_the_view() {
     let mut c = Construction::new();
-    add(&mut c, "f(x) = sin(x)");
+    // Uten eksakt form (en bølge med en skråning) er søket numerisk.
+    add(&mut c, "f(x) = sin(x) + x/1000");
     // Uten utsnitt er det ikke noe sted å lete numerisk.
     let expr = c.parse("A = Nullpunkt(f, 1)").unwrap();
     assert!(c.input(expr).is_err());
@@ -86,7 +87,7 @@ fn a_numeric_answer_says_so_and_follows_the_view() {
     assert!(c.get(first).unwrap().search_approximate());
     assert_eq!(c.search_limit(first), Some((-10.0, 10.0)));
     let before = common::point(&c, first);
-    assert!(near(before.x, -3.0 * std::f64::consts::PI));
+    assert!(before.x > -10.0 && before.x < -9.0, "{before:?}");
     // Å panorere flytter nullpunktene i utsnittet, og punktet med nummer 1 følger med.
     assert!(c.set_search_view(Some((100.0, 110.0))));
     assert_eq!(c.search_limit(first), Some((100.0, 110.0)));
@@ -100,6 +101,30 @@ fn a_numeric_answer_says_so_and_follows_the_view() {
     assert!(!c.get(exact).unwrap().search_approximate());
     assert!(!c.set_search_view(Some((-1.0, 1.0))) || c.search_limit(exact).is_none());
     assert!(near(common::point(&c, exact).x, -(2f64.sqrt())));
+}
+
+#[test]
+fn a_general_solution_gives_exact_points_that_follow_the_view() {
+    use std::f64::consts::PI;
+    let mut c = Construction::new();
+    add(&mut c, "f(x) = sin(x)");
+    c.set_search_view(Some((-7.0, 7.0)));
+    let zeros = add(&mut c, "Nullpunkt(f)");
+    let found: Vec<f64> = zeros.iter().map(|id| common::point(&c, *id).x).collect();
+    assert_eq!(found.len(), 5, "{found:?}");
+    for (x, expected) in found.iter().zip([-2.0 * PI, -PI, 0.0, PI, 2.0 * PI]) {
+        assert!(near(*x, expected), "{found:?}");
+    }
+    // Eksakt: ikke tilnærmet, og ikke et avgrenset numerisk søk.
+    assert!(zeros.iter().all(|id| !c.get(*id).unwrap().search_approximate()));
+    assert!(zeros.iter().all(|id| c.search_limit(*id).is_none()));
+    // Toppunktene er eksakte de også: `π/2 + k·2π`.
+    let tops = add(&mut c, "Ekstremalpunkt(f)");
+    assert!(tops.iter().all(|id| !c.get(*id).unwrap().search_approximate()));
+    // Et annet utsnitt gir andre punkter fra den samme løsningen.
+    assert!(c.set_search_view(Some((100.0, 110.0))));
+    let moved = common::point(&c, zeros[0]);
+    assert!(near(moved.x, 32.0 * PI), "{moved:?}");
 }
 
 #[test]

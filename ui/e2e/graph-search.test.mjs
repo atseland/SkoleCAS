@@ -34,8 +34,15 @@ describe("Søk på grafer", () => {
     assert.equal((await points()).length, 2);
   });
 
-  it("sier fra når søket er numerisk og avgrenset", async () => {
+  it("gir eksakte punkter fra en generell løsning, uten merknad om numerisk søk", async () => {
     await t.type("g(x) = sin(x)");
+    await suggest("g", "Nullpunkter");
+    await t.until(async () => (await points()).length >= 5, "nullpunktene i utsnittet");
+    assert.equal(await t.page.getByText(/numerisk søk/i).count(), 0);
+  });
+
+  it("sier fra når søket er numerisk og avgrenset", async () => {
+    await t.type("g(x) = sin(x) + x/1000");
     await suggest("g", "Nullpunkter");
     // Uten domene er det synlige utsnittet søkeområdet.
     await t.page.getByText(/Søkte numerisk fra x = -?[\d.]+ til x = [\d.]+/).waitFor();
