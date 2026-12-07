@@ -73,3 +73,7 @@ Den symbolske motoren kobles på gjennom `Cas` i `crates/skolecas-api/src/seams.
 
 Ikonet lages fra `src-tauri/app-icon.svg` med `cargo tauri icon src-tauri/app-icon.svg -o src-tauri/icons`
 (mobilikonene kan slettes).
+
+## Lisens
+
+Koden er lisensiert under MIT, se [LICENSE](LICENSE). Skriftene som følger med har egne lisenser, se [docs/lisenser-skrifter.md](docs/lisenser-skrifter.md).
