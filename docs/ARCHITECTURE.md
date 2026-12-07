@@ -456,6 +456,10 @@ så lagring, angring og navnebytte følger med.
   tallinja** (`skolecas_geo::search`): polynomer løses direkte, ellers spørres den symbolske motoren.
   Kan ingen av dem stå for alle løsningene (uendelig mange, uløst), søkes det numerisk i
   `[-20, 20]`, og punktene merkes (`ObjectDto::searched`).
+- `Toppunkt(f)`, `Bunnpunkt(f)` og `Terrassepunkt(f)` (CAS, `skolecas-cas/src/analysis.rs`) klassifiserer
+  etter fortegnet til `f'`; `Ekstremalpunkt(f)` gir alle tre i én liste merket med typen
+  (`Toppunkt = (-1, 2)`). Kjeglesnittets toppunkt heter `KjeglesnittToppunkt`; `Toppunkt(k)` virker
+  fortsatt der argumentet er et kjeglesnitt, og lagrede dokumenter bruker variantnavnet `ConicVertex`.
 - Kan det numeriske søket ikke se alt (funksjonen svinger tettere enn det kan følge), sier det fra:
   `roots_checked`/`extrema_checked` i num, `GeoObject::search_incomplete` og `incomplete` i
   DTO-ene.

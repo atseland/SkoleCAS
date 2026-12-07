@@ -51,6 +51,7 @@ mod verify;
 use skolecas_expr::msg;
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
 
+pub use analysis::PointKind;
 pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
 pub use command::command_names;
 pub use command::{Mode, command_op, eval_command, is_command};
@@ -450,10 +451,51 @@ pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Ex
     })
 }
 
-/// Lokale topp- og bunnpunkter.
+/// Lokale topp- og bunnpunkter. Med `range` er funksjonen definert på det lukkede intervallet, og
+/// endepunktene teller med.
 pub fn extrema(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
+    let ends = range.map(|(a, b)| (bound(a), bound(b)));
+    let kinds = [PointKind::Maximum, PointKind::Minimum];
+    let points = stationary_points(expr, var, range, ends.as_ref().map(|(a, b)| (a, b)), &kinds)?;
+    Ok(points.into_iter().map(|(_, point)| point).collect())
+}
+
+/// Endepunktet `v` som uttrykk: et helt tall er eksakt.
+fn bound(v: f64) -> Expr {
+    let positive = if v.fract() == 0.0 && v.abs() < 1e15 {
+        Expr::int(v.abs() as i64)
+    } else {
+        skolecas_expr::Number::decimal(v.abs()).map_or(Expr::int(0), Expr::Number)
+    };
+    if v < 0.0 { Expr::negate(positive) } else { positive }
+}
+
+/// Punktene av typene `wanted` (topp, bunn, terrasse) i stigende rekkefølge etter `x`, med typen
+/// hvert har. `ends` er endepunktene av det lukkede intervallet `range`; uten dem er
+/// definisjonsmengden slik uttrykket er skrevet.
+pub fn stationary_points(
+    expr: &Expr,
+    var: &str,
+    range: Option<(f64, f64)>,
+    ends: Option<(&Expr, &Expr)>,
+    wanted: &[PointKind],
+) -> Result<Vec<(PointKind, Expr)>> {
     budget::run(&[expr], || {
-        analysis::extrema(&function_node(expr)?, var, range, &domain_of(expr, var)?)
+        let root = |e: &Expr| -> Result<solve::Root> {
+            let value = simplify::simplify(&convert::from_expr(e)?)?;
+            numeric::value(&value).ok_or(CasError::Undefined)?;
+            Ok(solve::Root::exact(value))
+        };
+        let ends = ends.map(|(a, b)| Ok::<_, CasError>((root(a)?, root(b)?))).transpose()?;
+        let found = analysis::stationary(
+            &function_node(expr)?,
+            var,
+            range,
+            ends,
+            &domain_of(expr, var)?,
+            wanted,
+        )?;
+        Ok(found.into_iter().map(|c| (c.kind, c.point)).collect())
     })
 }
 

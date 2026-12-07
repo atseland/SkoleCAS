@@ -146,9 +146,18 @@ pub(crate) fn turning_points(
     else {
         return None;
     };
+    // Svaret merker hvert punkt med typen; et terrassepunkt er ikke et topp- eller bunnpunkt.
+    let terrace = commands::norwegian(Op::Cas(CasOp::StationaryInflection));
     let mut found = items
         .iter()
+        .filter(
+            |item| !matches!(item, Expr::Equation { lhs, .. } if **lhs == Expr::symbol(terrace)),
+        )
         .map(|item| match item {
+            Expr::Equation { rhs, .. } => match &**rhs {
+                Expr::Tuple(point) => value(state, point.first()?),
+                _ => None,
+            },
             Expr::Tuple(point) => value(state, point.first()?),
             _ => None,
         })

@@ -40,14 +40,29 @@ fn no_answer(inputs: &[&str]) {
 #[test]
 fn cusps_away_from_the_origin_are_minima() {
     exact(&[
-        ("Ekstremalpunkt(abs(x - 1)^(1/6), -5, 5)", "{(1, 0)}"),
+        (
+            "Ekstremalpunkt(abs(x - 1)^(1/6), -5, 5)",
+            "{Toppunkt = (-5, 6^(1/6)), Bunnpunkt = (1, 0), Toppunkt = (5, cbrt(2))}",
+        ),
         // Den deriverte skrives ut som `e^(2x)/6 - e^x/3`, som er ren avrundingsstøy ved spissen.
-        ("Ekstremalpunkt(abs(e^x - 2)^(1/6), -5, 5)", "{(ln(2), 0)}"),
-        ("Ekstremalpunkt(abs(e^x - 2), -5, 5)", "{(ln(2), 0)}"),
-        ("Ekstremalpunkt(sqrt(abs(e^x - 2)), -5, 5)", "{(ln(2), 0)}"),
+        (
+            "Ekstremalpunkt(abs(e^x - 2)^(1/6), -5, 5)",
+            "{Toppunkt = (-5, (2 - 1/e^5)^(1/6)), Bunnpunkt = (ln(2), 0), Toppunkt = (5, (e^5 - 2)^(1/6))}",
+        ),
+        (
+            "Ekstremalpunkt(abs(e^x - 2), -5, 5)",
+            "{Toppunkt = (-5, (2*e^5 - 1)/e^5), Bunnpunkt = (ln(2), 0), Toppunkt = (5, e^5 - 2)}",
+        ),
+        (
+            "Ekstremalpunkt(sqrt(abs(e^x - 2)), -5, 5)",
+            "{Toppunkt = (-5, sqrt(2 - 1/e^5)), Bunnpunkt = (ln(2), 0), Toppunkt = (5, sqrt(e^5 - 2))}",
+        ),
         // Så bratt at avstanden til spissverdien ennå er stor helt inntil.
-        ("Ekstremalpunkt(abs(x - 1)^(1/20))", "{(1, 0)}"),
-        ("Ekstremalpunkt(abs(x - 1)^(1/40), 0, 3)", "{(1, 0)}"),
+        ("Ekstremalpunkt(abs(x - 1)^(1/20))", "{Bunnpunkt = (1, 0)}"),
+        (
+            "Ekstremalpunkt(abs(x - 1)^(1/40), 0, 3)",
+            "{Toppunkt = (0, 1), Bunnpunkt = (1, 0), Toppunkt = (3, 2^(1/40))}",
+        ),
     ]);
 }
 
@@ -55,17 +70,29 @@ fn cusps_away_from_the_origin_are_minima() {
 #[test]
 fn a_numeric_cusp_has_the_exact_value_in_the_cusp() {
     exact(&[
-        ("Ekstremalpunkt(abs(cos(x))^(1/6), 1, 2)", "{(1.57079632679, 0)}"),
+        (
+            "Ekstremalpunkt(abs(cos(x))^(1/6), 1, 2)",
+            "{Toppunkt = (1, cos(1)^(1/6)), Bunnpunkt = (1.57079632679, 0), Toppunkt = (2, (-cos(2))^(1/6))}",
+        ),
         // `x = 0` i enden er et toppunkt: der snur argumentet, som er negativt.
-        ("Ekstremalpunkt(abs(e^x - x - 2)^(1/6), 0, 3)", "{(0, 1), (1.14619322062, 0)}"),
+        (
+            "Ekstremalpunkt(abs(e^x - x - 2)^(1/6), 0, 3)",
+            "{Toppunkt = (0, 1), Bunnpunkt = (1.14619322062, 0), Toppunkt = (3, (e^3 - 5)^(1/6))}",
+        ),
     ]);
 }
 
 #[test]
 fn jumps_are_still_not_extrema() {
     exact(&[
-        ("Ekstremalpunkt(x^2 + abs(x - 1)/(x - 1), 0.5, 2)", "{}"),
-        ("Ekstremalpunkt(abs(x - 1)^(1/6) + 3, -5, 5)", "{(1, 3)}"),
+        (
+            "Ekstremalpunkt(x^2 + abs(x - 1)/(x - 1), 0.5, 2)",
+            "{Bunnpunkt = (1/2, -3/4), Toppunkt = (2, 5)}",
+        ),
+        (
+            "Ekstremalpunkt(abs(x - 1)^(1/6) + 3, -5, 5)",
+            "{Toppunkt = (-5, 3 + 6^(1/6)), Bunnpunkt = (1, 3), Toppunkt = (5, 3 + cbrt(2))}",
+        ),
     ]);
 }
 
@@ -228,20 +255,27 @@ fn underflow_is_not_a_zero_stretch() {
 #[test]
 fn points_in_the_ends_of_an_interval_are_included_at_both_ends() {
     exact(&[
-        ("Ekstremalpunkt(abs(sin(x)), 0, pi)", "{(0, 0), (1.57079632679, 1), (3.14159265359, 0)}"),
+        (
+            "Ekstremalpunkt(abs(sin(x)), 0, pi)",
+            "{Bunnpunkt = (0, 0), Toppunkt = (1.57079632679, 1), Bunnpunkt = (π, 0)}",
+        ),
         (
             "Ekstremalpunkt(abs(sin(x)), -pi, 0)",
-            "{(-3.14159265359, 0), (-1.57079632679, 1), (0, 0)}",
+            "{Bunnpunkt = (-π, 0), Toppunkt = (-1.57079632679, 1), Bunnpunkt = (0, 0)}",
         ),
-        ("Ekstremalpunkt(sin(x), 0, pi/2)", "{(1.57079632679, 1)}"),
-        ("Ekstremalpunkt(sin(x), pi/2, 3)", "{(1.57079632679, 1)}"),
-        ("Ekstremalpunkt(e^x - 2x, 0, ln(2))", "{(0.69314718056, 0.61370563888)}"),
+        ("Ekstremalpunkt(sin(x), 0, pi/2)", "{Bunnpunkt = (0, 0), Toppunkt = (π/2, 1)}"),
+        ("Ekstremalpunkt(sin(x), pi/2, 3)", "{Toppunkt = (π/2, 1), Bunnpunkt = (3, sin(3))}"),
+        (
+            "Ekstremalpunkt(e^x - 2x, 0, ln(2))",
+            "{Toppunkt = (0, 1), Bunnpunkt = (ln(2), 2 - 2*ln(2))}",
+        ),
         ("Nullpunkt(sin(x), 0, pi)", "{x = 0, x = 3.14159265359}"),
         ("Nullpunkt(cos(x), 0, pi/2)", "{x = 1.57079632679}"),
-        // Størst eller minst bare fordi intervallet slutter der, teller ikke.
-        ("Ekstremalpunkt(x^2, 1, 3)", "{}"),
-        ("Ekstremalpunkt(x, 0, 1)", "{}"),
-        ("Ekstremalpunkt(sqrt(x), 0, 3)", "{}"),
+        // Lukket definisjonsmengde: der `f` er størst eller minst fordi intervallet slutter, er
+        // endepunktet et topp- eller bunnpunkt.
+        ("Ekstremalpunkt(x^2, 1, 3)", "{Bunnpunkt = (1, 1), Toppunkt = (3, 9)}"),
+        ("Ekstremalpunkt(x, 0, 1)", "{Bunnpunkt = (0, 0), Toppunkt = (1, 1)}"),
+        ("Ekstremalpunkt(sqrt(x), 0, 3)", "{Bunnpunkt = (0, 0), Toppunkt = (3, sqrt(3))}"),
     ]);
     no_answer(&["Nullpunkt(x - 1, 0, 1 - 10^(-8))", "Nullpunkt(sin(x)/(x - pi), 1, pi)"]);
 }
@@ -252,9 +286,15 @@ fn points_in_the_ends_of_an_interval_are_included_at_both_ends() {
 #[test]
 fn small_root_exponents_are_not_too_large() {
     exact(&[
-        ("Ekstremalpunkt(abs(x - 1)^(1/100), -5, 5)", "{(1, 0)}"),
-        ("Ekstremalpunkt(abs(x - 1)^(1/100))", "{(1, 0)}"),
-        ("Ekstremalpunkt(abs(x - 1)^(1/51), -5, 5)", "{(1, 0)}"),
+        (
+            "Ekstremalpunkt(abs(x - 1)^(1/100), -5, 5)",
+            "{Toppunkt = (-5, 6^(1/100)), Bunnpunkt = (1, 0), Toppunkt = (5, 4^(1/100))}",
+        ),
+        ("Ekstremalpunkt(abs(x - 1)^(1/100))", "{Bunnpunkt = (1, 0)}"),
+        (
+            "Ekstremalpunkt(abs(x - 1)^(1/51), -5, 5)",
+            "{Toppunkt = (-5, 6^(1/51)), Bunnpunkt = (1, 0), Toppunkt = (5, 4^(1/51))}",
+        ),
         ("Deriver(abs(x - 1)^(1/100))", "(x/100 - 1/100)/abs(x - 1)^(199/100)"),
     ]);
 }
@@ -264,11 +304,26 @@ fn small_root_exponents_are_not_too_large() {
 #[test]
 fn flat_polynomial_kinks_are_well_within_the_budget() {
     exact(&[
-        ("Ekstremalpunkt(sqrt(abs(x^2 - 2x + 1)), 0, 3)", "{(1, 0)}"),
-        ("Ekstremalpunkt(abs(x^4 - 4x^3 + 6x^2 - 4x + 1)^(1/3), 0, 3)", "{(1, 0)}"),
-        ("Ekstremalpunkt(abs(x^2 - 2)^5, 0, 3)", "{(0, 32), (sqrt(2), 0)}"),
-        ("Ekstremalpunkt(abs((x - 1)^5), 0, 3)", "{(1, 0)}"),
-        ("Ekstremalpunkt(abs(x^2 - 2)^7, 0, 3)", "{(0, 128), (sqrt(2), 0)}"),
+        (
+            "Ekstremalpunkt(sqrt(abs(x^2 - 2x + 1)), 0, 3)",
+            "{Toppunkt = (0, 1), Bunnpunkt = (1, 0), Toppunkt = (3, 2)}",
+        ),
+        (
+            "Ekstremalpunkt(abs(x^4 - 4x^3 + 6x^2 - 4x + 1)^(1/3), 0, 3)",
+            "{Toppunkt = (0, 1), Bunnpunkt = (1, 0), Toppunkt = (3, 2*cbrt(2))}",
+        ),
+        (
+            "Ekstremalpunkt(abs(x^2 - 2)^5, 0, 3)",
+            "{Toppunkt = (0, 32), Bunnpunkt = (sqrt(2), 0), Toppunkt = (3, 16807)}",
+        ),
+        (
+            "Ekstremalpunkt(abs((x - 1)^5), 0, 3)",
+            "{Toppunkt = (0, 1), Bunnpunkt = (1, 0), Toppunkt = (3, 32)}",
+        ),
+        (
+            "Ekstremalpunkt(abs(x^2 - 2)^7, 0, 3)",
+            "{Toppunkt = (0, 128), Bunnpunkt = (sqrt(2), 0), Toppunkt = (3, 823543)}",
+        ),
     ]);
 }
 
@@ -291,15 +346,21 @@ fn a_minimum_close_beside_a_kink_is_not_replaced_by_the_kink() {
     exact(&[
         (
             "Ekstremalpunkt((x - 1 - 10^(-4))^2 + abs(x - 1)/10^5, 0, 3)",
-            "{(1.000095, 0.000000000975)}",
+            "{Toppunkt = (0, 100021001/100000000), Bunnpunkt = (200019/200000, 39/40000000000), Toppunkt = (3, 399962001/100000000)}",
         ),
         (
             "Ekstremalpunkt((x - 1 - 10^(-5))^2 + abs(x - 1)/10^6, 0, 3)",
-            "{(1.0000095, 0.00000000000975)}",
+            "{Toppunkt = (0, 10000210001/10000000000), Bunnpunkt = (2000019/2000000, 39/4000000000000), Toppunkt = (3, 39999620001/10000000000)}",
         ),
         // Flate knekkpunkter har støy tett ved, og den skal fortsatt forkastes.
-        ("Ekstremalpunkt(abs(e^x - 2)^3, -5, 5)", "{(ln(2), 0)}"),
-        ("Ekstremalpunkt(abs(ln(x) - 1)^3, 1, 5)", "{(e, 0)}"),
+        (
+            "Ekstremalpunkt(abs(e^x - 2)^3, -5, 5)",
+            "{Toppunkt = (-5, (6*e^5 - 1 - 12*e^10 + 8*e^15)/e^15), Bunnpunkt = (ln(2), 0), Toppunkt = (5, e^15 - 8 - 6*e^10 + 12*e^5)}",
+        ),
+        (
+            "Ekstremalpunkt(abs(ln(x) - 1)^3, 1, 5)",
+            "{Toppunkt = (1, 1), Bunnpunkt = (e, 0), Toppunkt = (5, ln(5)^3 - 1 - 3*ln(5)^2 + 3*ln(5))}",
+        ),
     ]);
 }
 
@@ -309,19 +370,25 @@ fn a_minimum_close_beside_a_kink_is_not_replaced_by_the_kink() {
 fn an_extremum_inside_the_kink_margin_is_reported_in_the_kink() {
     exact(&[(
         "Ekstremalpunkt((x - 1 - 10^(-7))^2 + abs(x - 1)/10^8, 0, 3)",
-        "{(1, 1/100000000000000)}",
+        "{Toppunkt = (0, 100000021000001/100000000000000), Bunnpunkt = (1, 1/100000000000000), Toppunkt = (3, 399999962000001/100000000000000)}",
     )]);
 }
 
 #[test]
 fn a_flat_kink_found_only_numerically_can_be_missing() {
     // Bunnpunktet i `(1.14619322062, 0)` mangler: den deriverte er avrundingsstøy rundt det.
-    exact(&[("Ekstremalpunkt(abs(e^x - x - 2)^3, 0, 3)", "{(0, 1)}")]);
+    exact(&[(
+        "Ekstremalpunkt(abs(e^x - x - 2)^3, 0, 3)",
+        "{Toppunkt = (0, 1), Toppunkt = (3, e^9 - 125 - 15*e^6 + 75*e^3)}",
+    )]);
 }
 
 #[test]
 fn a_very_flat_cusp_is_taken_for_a_jump() {
-    exact(&[("Ekstremalpunkt(abs(x - 1)^(1/200), -5, 5)", "{}")]);
+    exact(&[(
+        "Ekstremalpunkt(abs(x - 1)^(1/200), -5, 5)",
+        "{Toppunkt = (-5, 6^(1/200)), Toppunkt = (5, 4^(1/200))}",
+    )]);
 }
 
 #[test]

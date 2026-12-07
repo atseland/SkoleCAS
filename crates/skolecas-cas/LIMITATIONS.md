@@ -112,21 +112,27 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * **Spisser og knekk**: den deriverte søkes ikke tettere inntil en knekk enn `10^-6`
   (relativt). Et annet ekstremal- eller vendepunkt nærmere enn omtrent `2·10^-6` vises ikke, og
   knekken kan da feilaktig stå i lista (`Ekstremalpunkt((x - 1 - 10^(-7))^2 + abs(x - 1)/10^8,
-  0, 3)` gir `(1, 10^-14)`). En spiss flatere enn omtrent `abs(x - a)^(1/180)` kan ikke skilles
+  0, 3)` har `Bunnpunkt = (1, 10^-14)`). En spiss flatere enn omtrent `abs(x - a)^(1/180)` kan ikke skilles
   fra et sprang og tas ikke med. Et flatt knekkpunkt som bare finnes numerisk, kan mangle når
-  den deriverte er avrundingsstøy rundt det (`Ekstremalpunkt(abs(e^x - x - 2)^3, 0, 3)` gir
-  bare `(0, 1)`, ikke bunnpunktet `(1.14619322062, 0)`).
+  den deriverte er avrundingsstøy rundt det (`Ekstremalpunkt(abs(e^x - x - 2)^3, 0, 3)` mangler
+  bunnpunktet `(1.14619322062, 0)`).
 * **Røtter svært nær en pol eller definisjonskant** (avstand rundt `10^-10`) har færre riktige
   sifre enn de 12 som vises; innsetting kan da gi stort avvik.
 * **`NLøs` med intervall** øker oppløsningen til antall røtter står stille. Svært tette røtter kan
   likevel gå tapt.
 * **Polynomer over grad 40** løses med det numeriske søket uten kontroll av antall røtter.
-* **Funksjonsdrøfting**: nullpunkter, ekstremal- og vendepunkter bygger på de samme søkene.
-  Med intervall tas de punktene funksjonen selv har i det lukkede intervallet med, også i
-  endepunktene (`Ekstremalpunkt(abs(sin(x)), 0, π)` har bunnpunkt i begge). At funksjonen er
-  størst eller minst i et endepunkt bare fordi intervallet slutter der, teller ikke, og
-  ekstremalpunkter i endepunktet av definisjonsmengden (`sqrt(x)` i 0) tas ikke med. Dette
-  gjelder den symbolske motoren; søket grafen bruker, ser bare på det indre.
+* **Funksjonsdrøfting**: nullpunkter, topp-, bunn-, terrasse- og vendepunkter bygger på de samme
+  søkene. Topp-, bunn- og terrassepunkter klassifiseres etter fortegnet til `f'` på hver side
+  (ikke `f''`, som er null i `x^4` og `x^3`). Med intervall er definisjonsmengden det lukkede
+  intervallet: endepunktene er topp- eller bunnpunkter etter hvilken vei `f` går inn i
+  intervallet (`Toppunkt(x^2, -1, 2)` gir begge endepunktene), og et stasjonært endepunkt
+  rapporteres bare som endepunkt. Et endepunkt der `f` ikke er definert, er åpent og tas ikke
+  med, og kanten av den naturlige definisjonsmengden (`sqrt(x)` i 0) gjelder bare når den også
+  er et endepunkt av intervallet. Et terrassepunkt krever at `f'` er null der; en knekk eller
+  loddrett tangent uten fortegnsskifte er ingen av delene. Eksakte punkter i et intervall
+  brukes bare når de svarer ett for ett til det numeriske søket. `Toppunkt(f)` for en graf i
+  Utforsk er en liste (ikke punkter på grafen); det er `Ekstremalpunkt(f)` som lager punkter, og
+  søket grafen bruker, ser bare på det indre og på topp- og bunnpunkter.
 * **Nullintervaller** gjenkjennes når et stykke på minst en tusendel av intervallet er null og
   uttrykket forenkles til null der etter at `abs`, `min`, `max` og funksjonene med sprang er
   skrevet ut. Kortere stykker, og stykker der forenklingen ikke strekker til, behandles som før

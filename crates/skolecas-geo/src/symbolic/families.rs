@@ -28,7 +28,12 @@ pub(super) fn family(name: &str) -> Option<Family> {
         // `Taylor(f, x, a, n)`: variabelen settes ikke inn.
         CasOp::Integral | CasOp::Taylor => Family::Integral,
         CasOp::Substitute => Family::Substitute,
-        CasOp::Roots | CasOp::Extremum | CasOp::Inflection => Family::Analysis,
+        CasOp::Roots
+        | CasOp::Extremum
+        | CasOp::LocalMaximum
+        | CasOp::LocalMinimum
+        | CasOp::StationaryInflection
+        | CasOp::Inflection => Family::Analysis,
         CasOp::Limit => Family::Limit,
         CasOp::Tangent => Family::Tangent,
         CasOp::Ode => Family::Ode,

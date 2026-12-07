@@ -514,7 +514,7 @@ const REGRESSIONS: &[(&str, &str)] = &[
     // Utslokning i desimaltall.
     ("Numerisk(10000000 - 3*sqrt(11111111111111))", "0.00000005"),
     // Knekkpunkter manglet.
-    ("Ekstremalpunkt(abs(x - 2))", "{(2, 0)}"),
+    ("Ekstremalpunkt(abs(x - 2))", "{Bunnpunkt = (2, 0)}"),
     ("Vendepunkt(cbrt(x))", "{(0, 0)}"),
     // Røtter på kanten av definisjonsmengden manglet i intervallsøk.
     ("Nullpunkt(sqrt(x) - x, -3.5, 7.25)", "{x = 0, x = 1}"),
@@ -522,7 +522,10 @@ const REGRESSIONS: &[(&str, &str)] = &[
     ("NLøs(sqrt(x) = x)", "{x = 0, x = 1}"),
     // Betingelser som forenklingen fjerner, og en dobbeltrot med full presisjon.
     ("Nullpunkt(1/x^2 + 0 ln(x) - 5)", "{x = sqrt(5)/5}"),
-    ("Ekstremalpunkt(abs(x^2 + 4x + 4) - 5, -5.5, 6.25)", "{(-2, -5)}"),
+    (
+        "Ekstremalpunkt(abs(x^2 + 4x + 4) - 5, -5.5, 6.25)",
+        "{Toppunkt = (-11/2, 29/4), Bunnpunkt = (-2, -5), Toppunkt = (25/4, 1009/16)}",
+    ),
     ("Løs(e^(x^2 - 3x + 2) = abs(x - 1))", "{x = 2}"),
     // Delvis utslokning: bare de pålitelige sifrene vises.
     ("Numerisk(1 - cos(0.0001))", "0.000000005"),

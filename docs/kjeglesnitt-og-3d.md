@@ -25,7 +25,7 @@ forslag. Kommandoene for brennpunkt, toppunkt, akser og de andre virker likevel 
 | `Parabel(F, g)` | `Parabola` | parabelen med brennpunkt og styrelinje |
 | `Kjeglesnitt(A, B, C, D, E)` | `Conic` | kjeglesnittet gjennom fem punkter |
 | `Brennpunkt(k)` | `Focus` | brennpunktene |
-| `Toppunkt(k)` | `Vertex` | toppunktene (ellipse: storaksen først) |
+| `KjeglesnittToppunkt(k)` (gammel skrivemåte `Toppunkt(k)`) | `Vertex` | toppunktene (ellipse: storaksen først) |
 | `Asymptote(k)` | samme | asymptotene til en hyperbel |
 | `Styrelinje(k)` | `Directrix` | styrelinjene |
 | `Akse(k)` | `Axes`, `Axis` | symmetriaksene |

@@ -106,7 +106,10 @@ fn solving_with_vectors() {
         (&["Løs((a, 2b) = (3, 8), {a, b})"], "{{a = 3, b = 4}}"),
         (&["Løs(Skalarprodukt((5, 3 + t, -7), (2t, -3, 5)) = 0, t)"], "{t = 44/7}"),
         (&["Løs(abs((1, t, 2)) = 3, t)"], "{t = -2, t = 2}"),
-        (&["Ekstremalpunkt(abs((2a, 3 - a) - (2 - a, a)))"], "{(12/13, 5*sqrt(13)/13)}"),
+        (
+            &["Ekstremalpunkt(abs((2a, 3 - a) - (2 - a, a)))"],
+            "{Bunnpunkt = (12/13, 5*sqrt(13)/13)}",
+        ),
     ] {
         assert_eq!(run(rows), expected, "{rows:?}");
     }

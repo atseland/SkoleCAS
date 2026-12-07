@@ -18,8 +18,12 @@ fn zeros(text: &str) -> Vec<String> {
     texts(&skolecas_cas::roots(&p(text), "x", Some((-5.5, 6.25))).unwrap())
 }
 
+/// Punktene inne i intervallet; endepunktene av det lukkede intervallet er topp- eller bunnpunkter
+/// for seg og hører ikke til det disse testene sjekker.
 fn extrema(text: &str) -> Vec<String> {
-    texts(&skolecas_cas::extrema(&p(text), "x", Some((-5.5, 6.25))).unwrap())
+    let mut found = texts(&skolecas_cas::extrema(&p(text), "x", Some((-5.5, 6.25))).unwrap());
+    found.retain(|point| !point.starts_with("(-11/2,") && !point.starts_with("(25/4,"));
+    found
 }
 
 /// Frø 773: en rot `e^(-22)` fra kanten av definisjonsmengden ble slått sammen med kanten.

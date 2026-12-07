@@ -1,6 +1,7 @@
 //! Utførelsen av kommandoene, én funksjon per kommando.
 
 use super::*;
+use crate::PointKind;
 
 type Wrong<'a> = &'a dyn Fn() -> CasError;
 
@@ -25,9 +26,12 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
         Command::Derivative => derivative(first, rest, wrong),
         Command::Integral => integral(first, rest, wrong),
         Command::Substitute => substitute(first, rest, wrong),
-        Command::Roots | Command::Extremum | Command::Inflection => {
-            points(command, first, rest, wrong)
-        }
+        Command::Roots
+        | Command::Extremum
+        | Command::LocalMaximum
+        | Command::LocalMinimum
+        | Command::StationaryInflection
+        | Command::Inflection => points(command, first, rest, wrong),
         Command::Tangent => tangent(first, rest, wrong),
         Command::Limit => limit(first, rest, wrong),
         Command::Numeric => decimals(first, rest, mode, wrong),
@@ -219,22 +223,46 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     crate::substitute_all(first, &pairs)
 }
 
-/// Nullpunkter, ekstremalpunkter og vendepunkter.
+/// Nullpunkter, topp-, bunn-, terrasse- og vendepunkter.
 fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (f, hint) = function(first)?;
-    let (var, range) = match rest {
-        [] => (variable_of(&f, hint)?, None),
-        [v] => (symbol(v).ok_or_else(wrong)?.to_owned(), None),
-        [a, b] => (variable_of(&f, hint)?, Some((real(a)?, real(b)?))),
+    let (var, range, ends) = match rest {
+        [] => (variable_of(&f, hint)?, None, None),
+        [v] => (symbol(v).ok_or_else(wrong)?.to_owned(), None, None),
+        [a, b] => (variable_of(&f, hint)?, Some((real(a)?, real(b)?)), Some((a, b))),
         _ => return Err(wrong()),
     };
     if range.is_some_and(|(a, b)| !(a < b && a.is_finite() && b.is_finite())) {
         return invalid(msg!("cas.invalidInterval"));
     }
-    Ok(Expr::List(match command {
-        Command::Roots => crate::roots(&f, &var, range)?,
-        Command::Extremum => crate::extrema(&f, &var, range)?,
-        _ => crate::inflection_points(&f, &var, range)?,
+    let kinds: &[PointKind] = match command {
+        Command::Roots => return Ok(Expr::List(crate::roots(&f, &var, range)?)),
+        Command::Inflection => return Ok(Expr::List(crate::inflection_points(&f, &var, range)?)),
+        Command::LocalMaximum => &[PointKind::Maximum],
+        Command::LocalMinimum => &[PointKind::Minimum],
+        Command::StationaryInflection => &[PointKind::Terrace],
+        _ => &[PointKind::Maximum, PointKind::Minimum, PointKind::Terrace],
+    };
+    let found = crate::stationary_points(&f, &var, range, ends, kinds)?;
+    // `Ekstremalpunkt` gir flere typer i samme liste; da står typen foran hvert punkt.
+    let labelled = kinds.len() > 1;
+    Ok(Expr::List(
+        found
+            .into_iter()
+            .map(|(kind, point)| match labelled {
+                true => Expr::equation(Expr::symbol(label(kind)), point),
+                false => point,
+            })
+            .collect(),
+    ))
+}
+
+/// Navnet på typen, det samme som kommandoen som finner den.
+fn label(kind: PointKind) -> &'static str {
+    commands::norwegian(Op::Cas(match kind {
+        PointKind::Maximum => CasOp::LocalMaximum,
+        PointKind::Minimum => CasOp::LocalMinimum,
+        PointKind::Terrace => CasOp::StationaryInflection,
     }))
 }
 

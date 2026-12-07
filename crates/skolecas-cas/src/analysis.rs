@@ -42,22 +42,28 @@ fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>, kinks: &[f64]) -> Re
     Ok(list)
 }
 
-/// Skifter `g` fortegn i punktet `at`? `others` er de øvrige nullpunktene.
-fn changes_sign(g: &Node, var: &str, at: f64, others: &[f64]) -> Result<bool> {
-    let fun = Fun::new(g, var)?;
+/// Fortegnet til `g` like ved `at` på en side (`-1.0` eller `1.0`): `Some(true)` for positiv.
+/// `None` når `g` er null, ikke-endelig eller bytter fortegn på stykket. `others` er de øvrige
+/// nullpunktene, som avgjør hvor tett ved det prøves.
+fn side_sign(g: &Fun, at: f64, side: f64, others: &[f64]) -> Option<bool> {
     let gap =
         others.iter().map(|o| (o - at).abs()).filter(|d| *d > 1e-6).fold(f64::INFINITY, f64::min);
     let h = (gap / 3.0).min(1e-3 * at.abs().max(1.0));
     // Flere avstander: der `g` er null på et helt intervall, gir avrunding tilfeldige fortegn.
-    let sign = |side: f64| -> Option<bool> {
-        let values = [1.0, 0.77, 0.53, 0.31].map(|k| fun.at(at + side * k * h));
-        let positive = values[0] > 0.0;
-        values
-            .iter()
-            .all(|v| v.is_finite() && *v != 0.0 && (*v > 0.0) == positive)
-            .then_some(positive)
-    };
-    Ok(matches!((sign(-1.0), sign(1.0)), (Some(a), Some(b)) if a != b))
+    let values = [1.0, 0.77, 0.53, 0.31].map(|k| g.at(at + side * k * h));
+    let positive = values[0] > 0.0;
+    values.iter().all(|v| v.is_finite() && *v != 0.0 && (*v > 0.0) == positive).then_some(positive)
+}
+
+/// Fortegnet til `g` på hver side av `at`.
+fn sides(g: &Node, var: &str, at: f64, others: &[f64]) -> Result<(Option<bool>, Option<bool>)> {
+    let fun = Fun::new(g, var)?;
+    Ok((side_sign(&fun, at, -1.0, others), side_sign(&fun, at, 1.0, others)))
+}
+
+/// Skifter `g` fortegn i punktet `at`? `others` er de øvrige nullpunktene.
+fn changes_sign(g: &Node, var: &str, at: f64, others: &[f64]) -> Result<bool> {
+    Ok(matches!(sides(g, var, at, others)?, (Some(a), Some(b)) if a != b))
 }
 
 fn point(f: &Node, var: &str, root: &Root) -> Result<Option<Expr>> {
@@ -207,6 +213,144 @@ fn drop_noise(roots: &mut Vec<Root>, corners: &[Kink], d: &Node, var: &str) -> R
     Ok(())
 }
 
+/// Typen av et punkt der grafen flater ut eller snur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PointKind {
+    /// Toppunkt: `f'` skifter fra pluss til minus, eller et endepunkt der `f` er størst.
+    Maximum,
+    /// Bunnpunkt: `f'` skifter fra minus til pluss, eller et endepunkt der `f` er minst.
+    Minimum,
+    /// Terrassepunkt: `f'(x) = 0` uten fortegnsskifte.
+    Terrace,
+}
+
+/// Et punkt der den deriverte `d` er null eller ikke finnes.
+struct Critical {
+    root: Root,
+    at: f64,
+    /// Fortegnet til `d` på hver side av punktet.
+    left: Option<bool>,
+    right: Option<bool>,
+    /// Er `d` null her? Ellers er det en knekk eller spiss.
+    flat: bool,
+    /// Argumentene i knekkpunktene roten er tilnærmet lik.
+    corners: Vec<Node>,
+}
+
+impl Critical {
+    fn changes(&self) -> bool {
+        matches!((self.left, self.right), (Some(a), Some(b)) if a != b)
+    }
+
+    /// Punktet på grafen. I et tilnærmet knekkpunkt er verdien kjent selv om flyttallsroten ikke
+    /// gir den.
+    fn point(&self, f: &Node, var: &str) -> Result<Option<Expr>> {
+        match self.corners.iter().find_map(|c| value_at_kink(f, var, c, &self.root)) {
+            Some(y) => point_with(&self.root, &y),
+            None => point(f, var, &self.root),
+        }
+    }
+}
+
+struct Scan {
+    f: Node,
+    d: Node,
+    found: Vec<Critical>,
+    /// Alle nullpunktene til `d` og endepunktene, så fortegnet kan avgjøres tett ved hvert.
+    values: Vec<f64>,
+}
+
+/// De eksakte nullpunktene i `range` når de svarer til de numeriske `roots` ett for ett; ellers
+/// beholdes de numeriske. Det numeriske søket i intervallet er fasiten for hvor mange det er.
+fn exact_in_range(
+    roots: &mut Vec<Root>,
+    d: &Node,
+    var: &str,
+    (a, b): (f64, f64),
+    sharp: &[f64],
+) -> Result<()> {
+    if roots.is_empty() || roots.iter().all(|r| r.exact) {
+        return Ok(());
+    }
+    // Uendelig mange og ukjente løsninger er ikke en feil her: da gjelder det numeriske svaret.
+    let Ok(all) = zeros_of(d, var, None, sharp) else { return Ok(()) };
+    let mut exact: Vec<(f64, Root)> = all
+        .into_iter()
+        .filter(|r| r.exact)
+        .filter_map(|r| Some((numeric::value(&r.value)?, r)))
+        .filter(|(v, _)| (a..=b).contains(v))
+        .collect();
+    exact.sort_by(|x, y| x.0.total_cmp(&y.0));
+    let mut found: Vec<f64> = roots.iter().filter_map(|r| numeric::value(&r.value)).collect();
+    found.sort_by(f64::total_cmp);
+    let same = exact.len() == found.len()
+        && exact.iter().zip(&found).all(|((v, _), w)| (v - w).abs() <= 1e-6 * w.abs().max(1.0));
+    if same {
+        *roots = exact.into_iter().map(|(_, r)| r).collect();
+    }
+    Ok(())
+}
+
+/// Punktene der den deriverte av orden `order` er null eller ikke finnes, med fortegnet på hver
+/// side. Med `inside` holdes endepunktene av `range` utenfor. `None` når den deriverte er null.
+fn scan(
+    f: &Node,
+    var: &str,
+    order: u32,
+    range: Option<(f64, f64)>,
+    domain: &[Constraint],
+    inside: bool,
+) -> Result<Option<Scan>> {
+    let f = simplify(f)?;
+    let d = calculus::derivative(&f, var, order)?;
+    if d.is_zero() {
+        return Ok(None);
+    }
+    let corners = kinks(&f, &d, var, range)?;
+    // Tett ved et knekkpunkt er `d` skrevet ut ren støy (`e^(2x) − 2e^x` ved `ln 2`), og der er
+    // det uansett ingen andre punkter å finne.
+    let sharp: Vec<f64> = corners.iter().filter_map(|k| numeric::value(&k.root.value)).collect();
+    let mut roots = zeros_of(&d, var, range, &sharp)?;
+    if let Some(range) = range {
+        exact_in_range(&mut roots, &d, var, range, &sharp)?;
+    }
+    drop_noise(&mut roots, &corners, &d, var)?;
+    roots.extend(corners.iter().map(|k| k.root.clone()));
+    let value = |r: &Root| numeric::value(&r.value).unwrap_or(f64::INFINITY);
+    roots.sort_by(|a, b| value(a).total_cmp(&value(b)));
+    roots.dedup_by(|a, b| (value(a) - value(b)).abs() <= 1e-6 * value(b).abs().max(1.0));
+    let mut values: Vec<f64> = roots.iter().filter_map(|r| numeric::value(&r.value)).collect();
+    let ends = range.filter(|_| inside).map(|(a, b)| [a, b]);
+    values.extend(ends.into_iter().flatten());
+    let near = |a: f64, b: f64| (a - b).abs() <= 1e-9 * b.abs().max(1.0);
+    let mut found = Vec::new();
+    for r in &roots {
+        let Some(at) = numeric::value(&r.value) else { continue };
+        if ends.is_some_and(|e| e.iter().any(|x| near(at, *x))) {
+            continue;
+        }
+        // Punktet må ligge inne i definisjonsmengden slik uttrykket ble skrevet.
+        if !interior(domain, var, r, at)? {
+            continue;
+        }
+        let (left, right) = sides(&d, var, at, &values)?;
+        let here = |k: &&Kink| numeric::value(&k.root.value).is_some_and(|v| near(at, v));
+        found.push(Critical {
+            root: r.clone(),
+            at,
+            left,
+            right,
+            flat: !corners.iter().any(|k| here(&k)),
+            corners: corners
+                .iter()
+                .filter(|k| !r.exact && k.root.value == r.value)
+                .map(|k| k.argument.clone())
+                .collect(),
+        });
+    }
+    Ok(Some(Scan { f, d, found, values }))
+}
+
 /// Punkter der den deriverte av orden `order - 1` har ekstremalverdi, altså der den deriverte av
 /// orden `order` skifter fortegn.
 fn turning(
@@ -216,36 +360,79 @@ fn turning(
     range: Option<(f64, f64)>,
     domain: &[Constraint],
 ) -> Result<Vec<Expr>> {
-    let f = simplify(f)?;
-    let d = calculus::derivative(&f, var, order)?;
-    if d.is_zero() {
-        return Ok(Vec::new());
-    }
-    let corners = kinks(&f, &d, var, range)?;
-    // Tett ved et knekkpunkt er `d` skrevet ut ren støy (`e^(2x) − 2e^x` ved `ln 2`), og der er
-    // det uansett ingen andre punkter å finne.
-    let sharp: Vec<f64> = corners.iter().filter_map(|k| numeric::value(&k.root.value)).collect();
-    let mut roots = zeros_of(&d, var, range, &sharp)?;
-    drop_noise(&mut roots, &corners, &d, var)?;
-    roots.extend(corners.iter().map(|k| k.root.clone()));
-    let value = |r: &Root| numeric::value(&r.value).unwrap_or(f64::INFINITY);
-    roots.sort_by(|a, b| value(a).total_cmp(&value(b)));
-    roots.dedup_by(|a, b| (value(a) - value(b)).abs() <= 1e-6 * value(b).abs().max(1.0));
-    let values: Vec<f64> = roots.iter().filter_map(|r| numeric::value(&r.value)).collect();
+    let Some(scan) = scan(f, var, order, range, domain, false)? else { return Ok(Vec::new()) };
     let mut out = Vec::new();
-    for r in &roots {
-        let Some(at) = numeric::value(&r.value) else { continue };
-        // Punktet må ligge inne i definisjonsmengden slik uttrykket ble skrevet.
-        if interior(domain, var, r, at)? && changes_sign(&d, var, at, &values)? {
-            // I et tilnærmet knekkpunkt er verdien kjent selv om flyttallsroten ikke gir den.
-            let kink = corners.iter().filter(|k| !r.exact && k.root.value == r.value);
-            match kink.filter_map(|k| value_at_kink(&f, var, &k.argument, r)).next() {
-                Some(y) => out.extend(point_with(r, &y)?),
-                None => out.extend(point(&f, var, r)?),
-            }
-        }
+    for c in scan.found.iter().filter(|c| c.changes()) {
+        out.extend(c.point(&scan.f, var)?);
     }
     Ok(out)
+}
+
+/// Et punkt med typen sin.
+pub(crate) struct Classified {
+    pub kind: PointKind,
+    pub at: f64,
+    pub point: Expr,
+}
+
+/// Topp-, bunn- og terrassepunktene til `f`, i stigende rekkefølge etter `x`. Typen følger av
+/// fortegnet til `f'` på hver side av punktet, ikke av `f''`, som er null i `x⁴` og `x³`.
+///
+/// Med `ends` er definisjonsmengden det lukkede intervallet `range`. Endepunktene teller da med
+/// som topp- eller bunnpunkt etter hvilken vei `f` går inn i intervallet, og et punkt som ligger
+/// i et endepunkt, rapporteres bare der. Et endepunkt der `f` ikke er definert, er åpent og tas
+/// ikke med.
+pub(crate) fn stationary(
+    f: &Node,
+    var: &str,
+    range: Option<(f64, f64)>,
+    ends: Option<(Root, Root)>,
+    domain: &[Constraint],
+    wanted: &[PointKind],
+) -> Result<Vec<Classified>> {
+    let Some(scan) = scan(f, var, 1, range, domain, true)? else { return Ok(Vec::new()) };
+    let mut out = Vec::new();
+    for c in &scan.found {
+        let kind = match (c.left, c.right) {
+            (Some(true), Some(false)) => PointKind::Maximum,
+            (Some(false), Some(true)) => PointKind::Minimum,
+            (Some(a), Some(b)) if a == b && c.flat => PointKind::Terrace,
+            _ => continue,
+        };
+        if let Some(point) = c.point(&scan.f, var)? {
+            out.push(Classified { kind, at: c.at, point });
+        }
+    }
+    let slope = Fun::new(&scan.d, var)?;
+    for (root, inward) in ends.into_iter().flat_map(|(a, b)| [(a, 1.0), (b, -1.0)]) {
+        let Some(at) = numeric::value(&root.value) else { continue };
+        if !domain.iter().all(|c| c.holds(var, &root)) || !just_inside(domain, var, at, inward)? {
+            continue;
+        }
+        let y = scan.f.subs(var, &root.value);
+        let (Some(rising), Some(point)) =
+            (side_sign(&slope, at, inward, &scan.values), point_with(&root, &y)?)
+        else {
+            continue;
+        };
+        // Stiger `f` inn i intervallet, er endepunktet lavest ved venstre ende og høyest ved høyre.
+        let kind = if rising == (inward > 0.0) { PointKind::Minimum } else { PointKind::Maximum };
+        out.push(Classified { kind, at, point });
+    }
+    out.retain(|c| wanted.contains(&c.kind));
+    out.sort_by(|a, b| a.at.total_cmp(&b.at));
+    Ok(out)
+}
+
+/// Er funksjonen definert like innenfor endepunktet `at`, i retning `inward`?
+fn just_inside(domain: &[Constraint], var: &str, at: f64, inward: f64) -> Result<bool> {
+    let x = at + inward * 1e-6 * at.abs().max(1.0);
+    for c in domain {
+        if !c.admits(Fun::new(c.argument(), var)?.at(x)) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Er funksjonen definert i `at` og på begge sider av punktet?
@@ -274,19 +461,6 @@ pub(crate) fn roots(
     // Forenklingen kan ha fjernet betingelser (`0·ln x`), så de hentes fra inndata.
     list.retain(|r| domain.iter().all(|c| c.holds(var, r)));
     Ok(list)
-}
-
-/// Ekstremalpunktene til `f` selv, som det står i det lukkede intervallet `range`: punktet må
-/// ligge inne i definisjonsmengden med fortegnsskifte i `f'` på begge sider, men kan ligge i et
-/// endepunkt av intervallet, på samme måte som et nullpunkt der. Intervallet velger altså ut
-/// punkter og lager ingen nye: at `f` er størst eller minst i et endepunkt, teller ikke.
-pub(crate) fn extrema(
-    f: &Node,
-    var: &str,
-    range: Option<(f64, f64)>,
-    domain: &[Constraint],
-) -> Result<Vec<Expr>> {
-    turning(f, var, 1, range, domain)
 }
 
 pub(crate) fn inflections(

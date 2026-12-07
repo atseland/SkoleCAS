@@ -1077,7 +1077,8 @@ fn tame(f: &dyn Fn(f64) -> f64, x: f64) -> bool {
         })
 }
 
-/// Lokale topp- og bunnpunkter: hvert svar må være et, og ingen i `[a, b]` kan mangle.
+/// Lokale topp- og bunnpunkter: hvert svar må være et, og ingen i `[a, b]` kan mangle. Svar utenfor
+/// `[a, b]` er endepunkter av intervallet og sjekkes bare på verdien.
 pub fn extrema(f: &Expr, got: &[Expr], a: f64, b: f64) -> Check {
     let at = |x: f64| ev(f, &Vals::one("x", x));
     let mut found = Vec::new();
@@ -1086,6 +1087,10 @@ pub fn extrema(f: &Expr, got: &[Expr], a: f64, b: f64) -> Check {
         found.push(x);
         if !close(at(x), y, 1e-7) {
             return Err(format!("{}: f({x}) = {}, ikke {y}", to_text(f), at(x)));
+        }
+        // Et endepunkt av definisjonsmengden ligger utenfor `[a, b]` og har bare én side.
+        if x < a || x > b {
+            continue;
         }
         let h = if x == 0.0 { 1e-4 } else { (1e-4 * x.abs().max(1.0)).min(x.abs() / 2.0) };
         let (left, right) = (at(x - h) - at(x), at(x + h) - at(x));

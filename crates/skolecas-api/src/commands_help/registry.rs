@@ -350,11 +350,56 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(SYM, &["Funksjon", "Fra", "Til"]),
         ],
         [
-            "Finner topp- og bunnpunktene til en funksjon.",
-            "Finn topp- og botnpunkta til ein funksjon.",
-            "Finds the maximum and minimum points of a function.",
+            "Finner topp-, bunn- og terrassepunktene til en funksjon, hver merket med typen. Med Fra og Til er definisjonsmengden det lukkede intervallet, og endepunktene teller med.",
+            "Finn topp-, botn- og terrassepunkta til ein funksjon, kvart merkt med typen. Med Fra og Til er definisjonsmengda det lukka intervallet, og endepunkta tel med.",
+            "Finds the maximum, minimum and stationary inflection points of a function, each labelled with its type. With From and To the domain is the closed interval, and the end points count.",
         ],
-        &[with(CUBIC, "Ekstremalpunkt(f)"), ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)")],
+        &[with(CUBIC, "Ekstremalpunkt(f)"), ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)"), ex(SYM, "Ekstremalpunkt(x^3, -1, 2)")],
+    ),
+    command(
+        Category::Functions,
+        &["Toppunkt", "LocalMaximum"],
+        &[
+            f(SYM, signature::FUNCTION),
+            f(C | K, &["Funksjon", "Variabel"]),
+            f(SYM, &["Funksjon", "Fra", "Til"]),
+        ],
+        [
+            "Finner toppunktene til en funksjon: der den deriverte skifter fra pluss til minus. Med Fra og Til er definisjonsmengden det lukkede intervallet, og et endepunkt der funksjonen synker inn i intervallet fra venstre (eller stiger inn fra høyre), er et toppunkt. For kjeglesnitt heter kommandoen KjeglesnittToppunkt.",
+            "Finn toppunkta til ein funksjon: der den deriverte skiftar frå pluss til minus. Med Fra og Til er definisjonsmengda det lukka intervallet, og eit endepunkt der funksjonen søkk inn i intervallet frå venstre (eller stig inn frå høgre), er eit toppunkt. For kjeglesnitt heiter kommandoen KjeglesnittToppunkt.",
+            "Finds the local maximum points of a function: where the derivative changes from plus to minus. With From and To the domain is the closed interval, and an end point where the function leads into the interval downwards is a maximum point too. For conics the command is KjeglesnittToppunkt (Vertex).",
+        ],
+        &[ex(SYM, "Toppunkt(x^3 - 3x)"), ex(SYM, "Toppunkt(x^2, -1, 2)")],
+    ),
+    command(
+        Category::Functions,
+        &["Bunnpunkt", "LocalMinimum"],
+        &[
+            f(SYM, signature::FUNCTION),
+            f(C | K, &["Funksjon", "Variabel"]),
+            f(SYM, &["Funksjon", "Fra", "Til"]),
+        ],
+        [
+            "Finner bunnpunktene til en funksjon: der den deriverte skifter fra minus til pluss. Med Fra og Til er definisjonsmengden det lukkede intervallet, og et endepunkt der funksjonen stiger inn i intervallet fra venstre (eller synker inn fra høyre), er et bunnpunkt.",
+            "Finn botnpunkta til ein funksjon: der den deriverte skiftar frå minus til pluss. Med Fra og Til er definisjonsmengda det lukka intervallet, og eit endepunkt der funksjonen stig inn i intervallet frå venstre (eller søkk inn frå høgre), er eit botnpunkt.",
+            "Finds the local minimum points of a function: where the derivative changes from minus to plus. With From and To the domain is the closed interval, and an end point where the function leads into the interval upwards is a minimum point too.",
+        ],
+        &[ex(SYM, "Bunnpunkt(x^3 - 3x)"), ex(SYM, "Bunnpunkt(x^4)"), ex(SYM, "Bunnpunkt(x^2, -1, 2)")],
+    ),
+    command(
+        Category::Functions,
+        &["Terrassepunkt", "StationaryInflection"],
+        &[
+            f(SYM, signature::FUNCTION),
+            f(C | K, &["Funksjon", "Variabel"]),
+            f(SYM, &["Funksjon", "Fra", "Til"]),
+        ],
+        [
+            "Finner terrassepunktene til en funksjon: der den deriverte er null uten å skifte fortegn, som x^3 i origo.",
+            "Finn terrassepunkta til ein funksjon: der den deriverte er null utan å skifte forteikn, som x^3 i origo.",
+            "Finds the stationary inflection points of a function: where the derivative is zero without changing sign, like x^3 at the origin.",
+        ],
+        &[ex(SYM, "Terrassepunkt(x^3)")],
     ),
     command(
         Category::Functions,
@@ -1541,8 +1586,8 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Hjørne", "Vertex"],
         &[f(A, &["Mangekant", "Nummer"])],
         [
-            "Hjørne nummer n i en mangekant. Vertex virker også på kjeglesnitt, som Toppunkt.",
-            "Hjørne nummer n i ein mangekant. Vertex verkar òg på kjeglesnitt, som Toppunkt.",
+            "Hjørne nummer n i en mangekant. Vertex virker også på kjeglesnitt, som KjeglesnittToppunkt.",
+            "Hjørne nummer n i ein mangekant. Vertex verkar òg på kjeglesnitt, som KjeglesnittToppunkt.",
             "Vertex number n of a polygon, or the vertices of a conic.",
         ],
         &[with(TRIANGLE, "Hjørne(poly, 2)")],
@@ -1610,14 +1655,14 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Geometry,
-        &["Toppunkt", "Vertex"],
+        &["KjeglesnittToppunkt", "Vertex"],
         &[f(A, &["Kjeglesnitt"]), f(A, &["Kjeglesnitt", "Nummer"])],
         [
-            "Toppunktene til et kjeglesnitt. På engelsk heter kommandoen Vertex.",
-            "Toppunkta til eit kjeglesnitt. På engelsk heiter kommandoen Vertex.",
+            "Toppunktene til et kjeglesnitt. På engelsk heter kommandoen Vertex. Den gamle skrivemåten Toppunkt(k) virker fortsatt, men Toppunkt av en funksjon finner funksjonens toppunkt.",
+            "Toppunkta til eit kjeglesnitt. På engelsk heiter kommandoen Vertex. Den gamle skrivemåten Toppunkt(k) verkar framleis, men Toppunkt av ein funksjon finn toppunktet til funksjonen.",
             "The vertices of a conic.",
         ],
-        &[with(ELLIPSE, "Toppunkt(k)")],
+        &[with(ELLIPSE, "KjeglesnittToppunkt(k)")],
     ),
     command(
         Category::Geometry,
