@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use skolecas_cas::{GraphPoint, GraphPoints, PointKind, Wanted};
 use skolecas_expr::domain::{self, Bounds};
-use skolecas_expr::{BinaryOp, BindVar, Expr, eval_f64};
+use skolecas_expr::{BinaryOp, BindVar, Expr, Piece, eval_f64, pieces};
 use skolecas_num::{
     Viewport, implicit_curve, roots_in_checked, sample_function, sample_parametric,
 };
@@ -23,8 +23,20 @@ const CURVE_PROBES: u32 = 800;
 
 /// Noe som gir `y` for hver `x`.
 enum Graph<'a> {
-    Body { body: &'a Expr, var: &'a str, domain: Option<Bounds> },
-    Straight { slope: f64, intercept: f64 },
+    Body {
+        body: &'a Expr,
+        var: &'a str,
+        domain: Option<Bounds>,
+    },
+    /// En delt forskrift: verdien er biten der `x` ligger, og udefinert i hull.
+    Piecewise {
+        var: &'a str,
+        pieces: &'a [Piece],
+    },
+    Straight {
+        slope: f64,
+        intercept: f64,
+    },
 }
 
 impl Graph<'_> {
@@ -35,6 +47,10 @@ impl Graph<'_> {
             {
                 f64::NAN
             }
+            Graph::Piecewise { var, pieces } => match pieces::index_at(pieces, var, x, env) {
+                Some(i) => value_of(&pieces[i].value, var, env, x),
+                None => f64::NAN,
+            },
             _ => self.formula(env, x),
         }
     }
@@ -43,12 +59,15 @@ impl Graph<'_> {
     /// endepunkt ikke gjør at søket mister verdien like ved.
     fn formula(&self, env: &GeoEnv<'_>, x: f64) -> f64 {
         match self {
-            Graph::Body { body, var, .. } => {
-                eval_f64(body, &BindVar { name: var, value: x, parent: env }).unwrap_or(f64::NAN)
-            }
+            Graph::Body { body, var, .. } => value_of(body, var, env, x),
+            Graph::Piecewise { .. } => self.at(env, x),
             Graph::Straight { slope, intercept } => slope * x + intercept,
         }
     }
+}
+
+fn value_of(body: &Expr, var: &str, env: &GeoEnv<'_>, x: f64) -> f64 {
+    eval_f64(body, &BindVar { name: var, value: x, parent: env }).unwrap_or(f64::NAN)
 }
 
 /// Uttrykket og variabelen bak en graf, uavhengig av gjeldende verdier.
@@ -65,6 +84,29 @@ fn body(object: &GeoObject) -> Option<(&Expr, &str)> {
         (ObjectKind::Equation, _) => expression::explicit_graph(expr).map(|g| (g, "x")),
         _ => None,
     }
+}
+
+/// Variabelen og bitene til en funksjon med delt forskrift (mer enn én bit).
+fn piecewise(object: &GeoObject) -> Option<(&str, &[Piece])> {
+    match (object.kind, object.effective_expr()?) {
+        (ObjectKind::Function, Expr::Assign { params: Some(params), pieces, .. })
+            if pieces.len() > 1 =>
+        {
+            match params.as_slice() {
+                [var] => Some((var.as_str(), pieces.as_slice())),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Grafen til et objekt, uten å se på om verdien er definert.
+fn graph_of(object: &GeoObject) -> Option<Graph<'_>> {
+    if let Some((var, pieces)) = piecewise(object) {
+        return Some(Graph::Piecewise { var, pieces });
+    }
+    body(object).map(|(body, var)| Graph::Body { body, var, domain: bounds_of(object) })
 }
 
 /// Definisjonsmengden brukeren ga funksjonen, lest som grenser.
@@ -91,7 +133,7 @@ fn within_domain(g: &Graph<'_>, env: &GeoEnv<'_>, from: f64, to: f64) -> Option<
 
 /// Kan objektet leses som en graf? Rette linjer regnes med; loddrette gir udefinerte punkter.
 pub(crate) fn is_graph(object: &GeoObject) -> bool {
-    object.kind == ObjectKind::Line || body(object).is_some()
+    object.kind == ObjectKind::Line || body(object).is_some() || piecewise(object).is_some()
 }
 
 /// Kan objektet inngå i en skjæring med en graf?
@@ -107,7 +149,7 @@ fn graph(state: &State, id: ObjectId) -> Option<Graph<'_>> {
     if let GeoValue::Line(l) = &object.value {
         return (l.b != 0.0).then(|| Graph::Straight { slope: -l.a / l.b, intercept: -l.c / l.b });
     }
-    body(object).map(|(body, var)| Graph::Body { body, var, domain: bounds_of(object) })
+    graph_of(object)
 }
 
 /// Punktene et søk fant, og det kallerne trenger å vite om svaret.
@@ -308,6 +350,75 @@ fn reference(state: &State, id: ObjectId) -> Option<Expr> {
             Some(Expr::symbol(object.name.clone()))
         }
         Graph::Body { body, .. } => Some(body.clone()),
+        // Hver bit har sin egen spørring ([`targets`]).
+        Graph::Piecewise { .. } => None,
+    }
+}
+
+/// Spørringene som til sammen gir punktene til grafen: én per bit av en delt forskrift (bitens
+/// betingelse følger med som definisjonsmengde), ellers én.
+fn targets(state: &State, id: ObjectId) -> Vec<Expr> {
+    let Some(object) = state.objects.get(&id) else { return Vec::new() };
+    match piecewise(object) {
+        Some((var, pieces)) => pieces
+            .iter()
+            .map(|piece| Expr::Assign {
+                name: object.name.clone(),
+                params: Some(vec![var.to_owned()]),
+                pieces: vec![piece.clone()],
+            })
+            .collect(),
+        None => reference(state, id).into_iter().collect(),
+    }
+}
+
+/// `expr` med symbolet `from` byttet ut med `to`.
+fn rename(expr: &Expr, from: &str, to: &str) -> Expr {
+    match expr {
+        Expr::Symbol(s) if s == from => Expr::symbol(to),
+        other => other.map_children(|e| rename(e, from, to)),
+    }
+}
+
+/// Én gren av verdien i `x`: uttrykket og betingelsen det gjelder under.
+struct Branch {
+    value: Expr,
+    condition: Option<Expr>,
+}
+
+/// Grenene til grafen som verdi i `x`: bitene av en delt forskrift, ellers `f(x)`.
+fn branches(state: &State, id: ObjectId) -> Vec<Branch> {
+    let Some(object) = state.objects.get(&id) else { return Vec::new() };
+    match piecewise(object) {
+        Some((var, pieces)) => pieces
+            .iter()
+            .map(|piece| Branch {
+                value: rename(&piece.value, var, "x"),
+                condition: piece.condition.as_ref().map(|c| rename(c, var, "x")),
+            })
+            .collect(),
+        None => value_in_x(state, id)
+            .map(|value| Branch { value, condition: None })
+            .into_iter()
+            .collect(),
+    }
+}
+
+/// Forskjellen mellom to grener som spørring: med betingelsene som definisjonsmengde når det er noen.
+fn difference(a: &Branch, b: &Branch) -> Expr {
+    let value = Expr::binary(BinaryOp::Sub, a.value.clone(), b.value.clone());
+    let condition = match (&a.condition, &b.condition) {
+        (Some(x), Some(y)) => Some(Expr::binary(BinaryOp::And, x.clone(), y.clone())),
+        (Some(c), None) | (None, Some(c)) => Some(c.clone()),
+        (None, None) => None,
+    };
+    match condition {
+        None => value,
+        Some(c) => Expr::Assign {
+            name: "h".to_owned(),
+            params: Some(vec!["x".to_owned()]),
+            pieces: vec![Piece::new(value, Some(c))],
+        },
     }
 }
 
@@ -329,9 +440,15 @@ pub(crate) fn root_points(state: &State, id: ObjectId, from: f64, to: f64) -> Ve
 
 pub(crate) fn roots(state: &State, id: ObjectId, from: f64, to: f64) -> Answer {
     shared((0, id, None, from.to_bits(), to.to_bits()), || {
-        let Some(target) = reference(state, id) else { return Answer::of(Vec::new()) };
-        search::points(state, Wanted::Roots, target, interval(from, to))
-            .map_or_else(Answer::of_none, |found| Answer::from_engine(&found, |_| 0.0))
+        let targets = targets(state, id);
+        if targets.is_empty() {
+            return Answer::of(Vec::new());
+        }
+        let found = targets.into_iter().map(|target| {
+            search::points(state, Wanted::Roots, target, interval(from, to))
+                .map_or_else(Answer::of_none, |found| Answer::from_engine(&found, |_| 0.0))
+        });
+        Answer::together(found)
     })
 }
 
@@ -344,16 +461,94 @@ pub(crate) fn extremum_points(state: &State, id: ObjectId, from: f64, to: f64) -
 pub(crate) fn extrema(state: &State, id: ObjectId, from: f64, to: f64) -> Answer {
     shared((1, id, None, from.to_bits(), to.to_bits()), || {
         // En rett linje har ingen; motoren svarer ikke på det.
-        if !matches!(graph(state, id), Some(Graph::Body { .. })) {
+        let g = graph(state, id);
+        if !matches!(g, Some(Graph::Body { .. } | Graph::Piecewise { .. })) {
             return Answer::of(Vec::new());
         }
-        let Some(target) = reference(state, id) else { return Answer::of(Vec::new()) };
-        search::points(state, Wanted::Extrema, target, interval(from, to))
-            .map_or_else(Answer::of_none, |found| Answer::from_engine(&found, |p| p.y))
+        let found = targets(state, id).into_iter().map(|target| {
+            search::points(state, Wanted::Extrema, target, interval(from, to))
+                .map_or_else(Answer::of_none, |found| Answer::from_engine(&found, |p| p.y))
+        });
+        let answer = Answer::together(found);
+        match g {
+            Some(Graph::Piecewise { var, pieces }) => knots_rechecked(state, var, pieces, answer),
+            _ => answer,
+        }
     })
 }
 
+/// Et knekkpunkt er en ende av en bit. Biten alene sier at en lukket ende er topp eller bunn når
+/// funksjonen leder inn i den fra riktig side, men naboen kan snu det: stiger f gjennom knekket, er
+/// det ikke noe ekstremalpunkt. Punktene i endene avgjøres her på nytt mot hele funksjonen.
+fn knots_rechecked(state: &State, var: &str, pieces: &[Piece], answer: Answer) -> Answer {
+    let env = GeoEnv::new(state);
+    let g = Graph::Piecewise { var, pieces };
+    let knots: Vec<f64> = pieces
+        .iter()
+        .filter_map(|p| pieces::span(p, var, &env))
+        .flat_map(|s| s.finite_ends())
+        .map(|(x, _)| x)
+        .collect();
+    let is_knot = |x: f64| knots.iter().any(|k| (k - x).abs() <= 1e-9 * k.abs().max(1.0));
+    let (mut points, mut kinds) = (Vec::new(), Vec::new());
+    for (p, kind) in answer.points.iter().zip(&answer.kinds) {
+        if !is_knot(p.x) {
+            points.push(*p);
+            kinds.push(*kind);
+            continue;
+        }
+        let y = g.at(&env, p.x);
+        if let Some(kind) = knot_kind(&|x| g.at(&env, x), p.x) {
+            points.push(Point2::new(p.x, y));
+            kinds.push(Some(kind));
+        }
+    }
+    Answer { points, kinds, ..answer }
+}
+
+/// Er `x` et topp- eller bunnpunkt, sett fra begge sider? Sider der funksjonen ikke er definert,
+/// teller ikke med.
+fn knot_kind(f: &dyn Fn(f64) -> f64, x: f64) -> Option<PointKind> {
+    let h = 1e-6 * x.abs().max(1.0);
+    let middle = f(x);
+    if !middle.is_finite() {
+        return None;
+    }
+    let tolerance = 1e-9 * middle.abs().max(1.0);
+    let sides: Vec<f64> = [f(x - h), f(x + h)].into_iter().filter(|v| v.is_finite()).collect();
+    if sides.is_empty() {
+        return None;
+    }
+    if sides.iter().all(|v| middle > v + tolerance) {
+        Some(PointKind::Maximum)
+    } else if sides.iter().all(|v| middle < v - tolerance) {
+        Some(PointKind::Minimum)
+    } else {
+        None
+    }
+}
+
 impl Answer {
+    /// Svarene fra flere spørringer til ett, stigende etter `x`. Et punkt som er funnet to ganger,
+    /// beholdes én gang.
+    fn together(parts: impl IntoIterator<Item = Answer>) -> Self {
+        let mut all = Answer::default();
+        let mut rows: Vec<(Point2, Option<PointKind>)> = Vec::new();
+        for part in parts {
+            rows.extend(part.points.iter().copied().zip(part.kinds.iter().copied()));
+            all.incomplete |= part.incomplete;
+            all.approximate |= part.approximate;
+            all.searched = match (all.searched, part.searched) {
+                (Some((a, b)), Some((c, d))) => Some((a.min(c), b.max(d))),
+                (one, other) => one.or(other),
+            };
+        }
+        rows.sort_by(|a, b| a.0.x.total_cmp(&b.0.x));
+        rows.dedup_by(|a, b| (a.0.x - b.0.x).abs() <= 1e-9 * b.0.x.abs().max(1.0) && a.1 == b.1);
+        (all.points, all.kinds) = rows.into_iter().unzip();
+        all
+    }
+
     /// Motoren ga ingen svar (feil i uttrykket): ingen punkter, og søket meldes som uferdig.
     fn of_none() -> Self {
         Answer { incomplete: true, ..Answer::default() }
@@ -457,7 +652,9 @@ fn straight(slope: f64, intercept: f64) -> Option<Expr> {
 /// Er definisjonen et søk over hele tallinja på en graf? Da spørres den symbolske motoren hver
 /// gang verdiene endres.
 pub(crate) fn needs_engine(state: &State, def: &Definition) -> bool {
-    let costly = |id: ObjectId| matches!(graph(state, id), Some(Graph::Body { .. }));
+    let costly = |id: ObjectId| {
+        matches!(graph(state, id), Some(Graph::Body { .. } | Graph::Piecewise { .. }))
+    };
     match *def {
         Definition::Root { object, from, to, .. }
         | Definition::Extremum { object, from, to, .. } => {
@@ -523,14 +720,17 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
             _ => return Answer::of(vertical_intersection(&f, l, from, to)),
         };
         let slope = unit.y / unit.x;
-        let (Some(line), Some(own)) =
-            (straight(slope, l.origin.y - slope * l.origin.x), value_in_x(state, a))
-        else {
+        let Some(line) = straight(slope, l.origin.y - slope * l.origin.x) else {
             return Answer::of_none();
         };
+        let line = Branch { value: line, condition: None };
+        let own = branches(state, a);
+        if own.is_empty() {
+            return Answer::of_none();
+        }
         let on_line = |p: &Point2| l.contains_param(l.project_unbounded(*p));
-        return crossings(state, Expr::binary(BinaryOp::Sub, own, line), from, to, &f)
-            .filtered(|p| p.is_finite() && on_line(p));
+        let targets = own.iter().map(|branch| difference(branch, &line)).collect();
+        return crossings(state, targets, from, to, &f).filtered(|p| p.is_finite() && on_line(p));
     }
     // Sirkler og kjeglesnitt er geometri, og avgrenser søket selv; motoren eier dem ikke.
     let bounded = |lo: f64, hi: f64| {
@@ -552,29 +752,29 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
         let searched = search::is_whole(from, to).then_some((lo, hi));
         return Answer { incomplete, approximate: true, searched, ..Answer::of(on_graph(xs)) };
     }
-    let (Some(first), Some(second)) = (value_in_x(state, a), value_in_x(state, b)) else {
-        return Answer::of(Vec::new());
-    };
-    if graph(state, b).is_none() {
+    let (first, second) = (branches(state, a), branches(state, b));
+    if first.is_empty() || second.is_empty() || graph(state, b).is_none() {
         return Answer::of(Vec::new());
     }
-    crossings(state, Expr::binary(BinaryOp::Sub, first, second), from, to, &f)
+    let targets = first.iter().flat_map(|x| second.iter().map(move |y| difference(x, y))).collect();
+    crossings(state, targets, from, to, &f)
 }
 
 /// Punktene der differansen er null, spurt hos den symbolske motoren. Motoren holder seg
 /// innenfor definisjonsmengdene til begge funksjonene.
 fn crossings(
     state: &State,
-    difference: Expr,
+    differences: Vec<Expr>,
     from: f64,
     to: f64,
     f: &dyn Fn(f64) -> f64,
 ) -> Answer {
-    let found = search::points(state, Wanted::Roots, difference, interval(from, to));
-    match found {
-        Some(found) => Answer::from_engine(&found, |p| f(p.x)).filtered(|p| p.is_finite()),
-        None => Answer::of_none(),
-    }
+    Answer::together(differences.into_iter().map(|difference| {
+        match search::points(state, Wanted::Roots, difference, interval(from, to)) {
+            Some(found) => Answer::from_engine(&found, |p| f(p.x)).filtered(|p| p.is_finite()),
+            None => Answer::of_none(),
+        }
+    }))
 }
 
 /// Skjæringen mellom grafen og en loddrett linje.
@@ -616,6 +816,9 @@ pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f
         let width = view.px_width * (to - from) / (view.xmax - view.xmin);
         return sample_function(body, var, &env, from, to, width.max(2.0), range);
     }
+    if let Some((var, pieces)) = piecewise(object) {
+        return piece_curves(pieces, var, &env, view);
+    }
     let Some(expr) = object.effective_expr() else { return Vec::new() };
     let resolution = (view.px_width / IMPLICIT_CELL_PX).clamp(100.0, 400.0) as usize;
     match (object.kind, &object.value) {
@@ -634,6 +837,96 @@ pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f
             }),
         _ => Vec::new(),
     }
+}
+
+/// Hver bit tegnes for seg på sitt eget intervall, så det ikke blir en strek over et sprang eller
+/// et hull. Biter som ikke kan leses som et intervall, tegnes ikke.
+fn piece_curves(
+    pieces: &[Piece],
+    var: &str,
+    env: &GeoEnv<'_>,
+    view: &Viewport,
+) -> Vec<Vec<(f64, f64)>> {
+    let mut out = Vec::new();
+    for piece in pieces {
+        let Some(span) = pieces::span(piece, var, env) else { continue };
+        let (from, to) = (span.from.max(view.xmin), span.to.min(view.xmax));
+        if from > to || span.is_empty() {
+            continue;
+        }
+        let width = view.px_width * (to - from) / (view.xmax - view.xmin);
+        out.extend(sample_function(
+            &piece.value,
+            var,
+            env,
+            from,
+            to,
+            width.max(2.0),
+            (view.ymin, view.ymax),
+        ));
+    }
+    out
+}
+
+/// Et endepunkt på grafen til en funksjon med definisjonsmengde eller delt forskrift.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GraphEnd {
+    pub x: f64,
+    pub y: f64,
+    /// Funksjonen har verdien her (fylt ring); ellers nærmer grafen seg bare (åpen ring).
+    pub closed: bool,
+}
+
+/// Endene av bitene som ligger i utsnittet, med verdien biten gir der. Et åpent endepunkt som en
+/// annen bit fyller med samme verdi (en sammenhengende overgang), får ingen ring. Funksjoner uten
+/// definisjonsmengde har ingen ender.
+pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd> {
+    let Some(object) = state.objects.get(&id).filter(|o| o.value.is_defined()) else {
+        return Vec::new();
+    };
+    let env = GeoEnv::new(state);
+    let (var, pieces): (&str, &[Piece]) = match (piecewise(object), object.effective_expr()) {
+        (Some(found), _) => found,
+        (None, Some(Expr::Assign { params: Some(params), pieces, .. }))
+            if object.kind == ObjectKind::Function && pieces.len() == 1 =>
+        {
+            match params.as_slice() {
+                [var] => (var.as_str(), pieces.as_slice()),
+                _ => return Vec::new(),
+            }
+        }
+        _ => return Vec::new(),
+    };
+    let spans: Vec<Option<pieces::Span>> =
+        pieces.iter().map(|p| pieces::span(p, var, &env)).collect();
+    let value = |piece: &Piece, x: f64| value_of(&piece.value, var, &env, x);
+    let mut out: Vec<GraphEnd> = Vec::new();
+    for (i, piece) in pieces.iter().enumerate() {
+        let Some(span) = spans[i].filter(|s| !s.is_empty()) else { continue };
+        for (x, closed) in span.finite_ends() {
+            let y = value(piece, x);
+            if !y.is_finite() || x < view.xmin || x > view.xmax {
+                continue;
+            }
+            let filled_by_other = !closed
+                && pieces.iter().zip(&spans).enumerate().any(|(j, (other, s))| {
+                    j != i
+                        && s.is_some_and(|s| s.contains(x))
+                        && (value(other, x) - y).abs() <= 1e-9 * y.abs().max(1.0)
+                });
+            let end = GraphEnd { x, y, closed };
+            if !filled_by_other && !out.iter().any(|e| same_end(e, &end)) {
+                out.push(end);
+            }
+        }
+    }
+    out
+}
+
+fn same_end(a: &GraphEnd, b: &GraphEnd) -> bool {
+    a.closed == b.closed
+        && (a.x - b.x).abs() <= 1e-9 * b.x.abs().max(1.0)
+        && (a.y - b.y).abs() <= 1e-9 * b.y.abs().max(1.0)
 }
 
 /// Omtrentlig avstand fra `p` til et samplet objekt, når den er innenfor `tolerance`.
@@ -657,8 +950,7 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
         }
         (best <= tolerance).then_some(best)
     };
-    if let Some((body, var)) = body(object) {
-        let g = Graph::Body { body, var, domain: bounds_of(object) };
+    if let Some(g) = graph_of(object) {
         return nearest(&mut (0..=32).map(|i| {
             let x = p.x + tolerance * (f64::from(i) / 16.0 - 1.0);
             Point2::new(x, g.at(&env, x))

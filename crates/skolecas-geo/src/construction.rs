@@ -346,6 +346,12 @@ impl Construction {
         graph::curves(&self.state, id, view)
     }
 
+    /// Endene av bitene til en funksjon med definisjonsmengde eller delt forskrift, som ringer på
+    /// grafen: fylt der funksjonen har verdien, åpen der grafen bare nærmer seg.
+    pub fn graph_ends(&self, id: ObjectId, view: &Viewport) -> Vec<graph::GraphEnd> {
+        graph::ends(&self.state, id, view)
+    }
+
     /// Kopi uten historikk, brukt til forhåndsvisning.
     pub(crate) fn scratch(&self) -> Construction {
         Construction {

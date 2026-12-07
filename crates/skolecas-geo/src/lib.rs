@@ -83,7 +83,7 @@ pub use definition::{Definition, ObjectKind};
 pub use error::GeoError;
 pub use geom::Point2;
 pub(crate) use geom::Vec2;
-pub use graph::{GraphFeatures, Turning};
+pub use graph::{GraphEnd, GraphFeatures, Turning};
 pub(crate) use inline::InlineDef;
 pub use input::{Sliders, Suggestion};
 pub use inputs::SampleKey;

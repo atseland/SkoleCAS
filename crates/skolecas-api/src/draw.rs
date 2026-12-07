@@ -20,6 +20,9 @@ const ARROW_PX: f64 = 12.0;
 /// Strekmønsteret til forhåndsvisning og randen til ulikheter.
 const DASH: [f32; 2] = [6.0, 4.0];
 
+/// Diameteren til ringene i endene av en bit, i piksler.
+const END_RING_PX: f32 = 8.0;
+
 /// Tegnerekkefølgen: flater nederst, punkter øverst.
 const FILL: u8 = 0;
 const CURVE: u8 = 1;
@@ -343,6 +346,22 @@ impl Painter<'_> {
             anchor = line.iter().rfind(inside).copied().or(anchor);
             let points = line.iter().map(|&(x, y)| [x, y]).collect();
             self.polyline(CURVE, layer, points, style.clone(), Some(id));
+        }
+        // Endene av definisjonsmengden eller bitene: fylt ring der funksjonen har verdien, åpen
+        // der grafen bare nærmer seg.
+        if object.kind == ObjectKind::Function {
+            let ring = Style { point_size: END_RING_PX, dash: None, ..style.clone() };
+            for end in c.graph_ends(object.id, &numeric(&vp)) {
+                let pos = [end.x, end.y];
+                let (style, object) = (ring.clone(), None);
+                let item = if end.closed {
+                    DrawItem::Point { pos, style, label: None, object, draggable: false }
+                } else {
+                    let shape = PointStyle::Ring;
+                    DrawItem::Marker { pos, shape, style, label: None, object, draggable: false }
+                };
+                self.push(POINT, layer, item);
+            }
         }
         if let Some((x, y)) = anchor.filter(|_| object.style.label_visible) {
             let text = labels::text(c, object);
