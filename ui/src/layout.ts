@@ -83,6 +83,8 @@ export const PRESETS: Record<AppId, Preset> = {
   },
   probability: { panels: ["probability"], tools: [] },
   calculator: { panels: ["calculator"], tools: [] },
+  // UI-agenten fyller ut panelene.
+  python: { panels: [], tools: [] },
 };
 
 const presets = () =>

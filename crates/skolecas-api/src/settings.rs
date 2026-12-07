@@ -180,17 +180,18 @@ pub struct LayoutState {
 }
 
 /// Rekkefølgen er den i delapp-raden: CAS først, siden det er den eleven leverer fra.
-const APPS: [(&str, SubApp); 6] = [
+const APPS: [(&str, SubApp); 7] = [
     ("cas", SubApp::Cas),
     ("graph", SubApp::Graf),
     ("geometry", SubApp::Geometri),
     ("threeD", SubApp::TreD),
     ("probability", SubApp::Sannsynlighet),
     ("calculator", SubApp::Kalkulator),
+    ("python", SubApp::Python),
 ];
 
 /// Delappene, med navnet grensesnittet bruker.
-pub fn app_ids() -> [&'static str; 6] {
+pub fn app_ids() -> [&'static str; 7] {
     APPS.map(|(name, _)| name)
 }
 

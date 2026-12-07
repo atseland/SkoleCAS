@@ -182,6 +182,7 @@ export const APPS = [
   "threeD",
   "probability",
   "calculator",
+  "python",
 ] as const;
 export type AppId = (typeof APPS)[number];
 export const VIEWS = [
