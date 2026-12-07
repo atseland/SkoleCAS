@@ -44,7 +44,7 @@ utskriften som artefakt (`selftest.txt`) og som sammendrag i kjøringen.
 
 ## Resultat, macOS (WKWebView), 7. desember 2026 (andre kjøring, med ekte figurdata og .pyc)
 
-Kjørt på nytt etter bølge 2 (pakker i bakgrunnen, forhåndskompilering, ekte figurdata): 22 sjekker,
+Kjørt på nytt med pakker i bakgrunnen, forhåndskompilering og ekte figurdata: 22 sjekker,
 0 feil; Pyodide startet på 0,4 s og første import av numpy, matplotlib og scipy tok 47, 487 og
 838 ms. Tabellen under er fra første kjøring, bortsett fra scenario-raden.
 

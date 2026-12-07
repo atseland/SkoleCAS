@@ -148,7 +148,12 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
 - **Algebra heter «Utforsk»** (en: «Explore») overalt brukeren ser det. Panel-id `algebra`,
   i18n-nøklene `algebra.*`, filformatet og perspektivene beholder det interne navnet.
   Kommandokategorien «Algebra» er faget, ikke flaten, og står.
-- Paneler: CAS, Utforsk (panel-id `algebra`), Grafikk, Grafikk 2, 3D, Regneark, Sannsynlighet, Verditabell, Kalkulator.
+- Paneler: CAS, Utforsk (panel-id `algebra`), Grafikk, Grafikk 2, 3D, Regneark, Sannsynlighet, Verditabell, Kalkulator, Python.
+- **Python-delappen** (`python`, sist i delapp-raden) er en Python-editor med Pyodide i en Web
+  Worker, lagret i dokumentet (`python/` i `.skcas`) og med «Send til grafikk» som lager punktlister
+  og `Polylinje`. Den krever at vinduet er cross-origin-isolert (COOP/COEP i `tauri.conf.json`,
+  Vite og e2e-serveren). Se [python.md](python.md), [python-kjoring.md](python-kjoring.md) og
+  [python-selvtest.md](python-selvtest.md).
 - Verktøylinje med verktøygrupper, inntastingsfelt med autoforslag, matematisk tastatur.
 - Språk: norsk bokmål (standard), nynorsk og engelsk via i18n-filer.
 

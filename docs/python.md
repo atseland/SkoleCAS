@@ -8,7 +8,7 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 > beslutninger. Det brukeren har bestemt, står i oppdraget: delappen `python`, lagring i `.skcas`,
 > «Send til grafikk» med punktliste og `Polylinje`, ny Rust-kommando med typet DTO.
 
-## Hvor filene ligger (UI, bølge 1)
+## Hvor filene ligger
 
 | Hva | Hvor |
 | --- | --- |
@@ -42,7 +42,7 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
   oppsettet senere. Panelet ligger ikke i sidefeltet (`SIDE_PANELS`), så det erstatter ingen andre.
 - **Panelet bygges opp på nytt når delappen forlates og åpnes igjen**: Python startes på nytt (noen
   sekunder), og resultatfeltet er tomt; koden og filene hentes fra `store.ts`.
-- **Pakkene lastes i bakgrunnen** (bølge 2, UI-agentens forslag): kjernen startes fortsatt først når
+- **Pakkene lastes i bakgrunnen** (forslag fra integreringen): kjernen startes fortsatt først når
   Python-fanen åpnes; når den er klar, laster workeren numpy, matplotlib og scipy, én om gangen.
   Kjør virker straks kjernen er klar; importerer koden en pakke som ikke er lastet ennå, venter
   kjøringen på den (statuslinjen og skjermleseren sier «Laster scipy …»). Se python-kjoring.md.
@@ -72,7 +72,7 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 
 ## Kontrakter
 
-Det som er bygget (Rust, bølge 1). Typene står i `ui/src/generated/dto.ts` og
+Typene står i `ui/src/generated/dto.ts` og
 `ui/src/generated/contract.ts`; de skrives fra Rust.
 
 ### Filformat (`skolecas-doc`)
@@ -168,7 +168,7 @@ orkestratoren bestemte om ny sending av samme navn.
   er definert, leses derimot som et produkt (`rekke = {1, 2}` gir «likning må inneholde x eller y»);
   det rammer bare tekst som skrives inn, ikke denne kommandoen, som bygger `Expr::Symbol` direkte.
 
-### «Send til grafikk» i grensesnittet (UI, bølge 2)
+### «Send til grafikk» i grensesnittet
 
 Valgene under er UI-agentens forslag (2026-12-07), ikke brukerens beslutninger.
 
@@ -191,11 +191,3 @@ Valgene under er UI-agentens forslag (2026-12-07), ikke brukerens beslutninger.
   med `errorText`; ingenting er endret da.
 - **Programmenyen:** «Program» i dokumentlinjen har «Åpne .py …» (`python_open_file`, `program`) og
   «Eksporter som .py …» (`python_export_file`). Arkiv-menyen i appen kjenner ikke Python-filene.
-
-## Eierskap per bølge
-
-| Bølge | Agent | Filer |
-| --- | --- | --- |
-| 1 | UI-port | `ui/src/python/`, `ui/src/components/Python*`, `ui/src/components/python*`, `ui/src/styles/python.css`, `ui/src/i18n/{nb,nn,en}.json` (`python.*`), `ui/scripts/`, `ui/e2e/python-*.test.mjs`, `ui/package.json`, `ui/src/layout.ts`, `ui/src/components/Workspace.tsx` |
-| 1 | Rust doc/api | `crates/skolecas-doc/`, `crates/skolecas-api/src/{python.rs,settings.rs,files.rs,rpc.rs,contract.rs,host.rs,backup.rs,exam*}`, `crates/skolecas-api/tests/`, `ui/src/generated/` |
-| 1 | M1 | `crates/skolecas-geo/` (sted som bane og skjæring) |

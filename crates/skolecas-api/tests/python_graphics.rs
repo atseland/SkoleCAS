@@ -77,6 +77,12 @@ fn plot_and_scatter_in_one_send_is_one_undo_step() {
     assert_eq!(list_len(&host, "data2"), 2);
     assert!(kind(&host, "data1Linje").is_some());
     assert!(kind(&host, "data2Linje").is_none(), "scatter får ingen polylinje");
+    let visible = |name: &str| {
+        let c = host.session.construction();
+        c.get(c.find(name).unwrap()).unwrap().style.visible
+    };
+    assert!(!visible("data1"), "punktene under en linje skjules");
+    assert!(visible("data1Linje") && visible("data2"));
 
     assert!(host.session.undo());
     assert_eq!(object_count(&host), 0, "ett angresteg fjerner alt");
