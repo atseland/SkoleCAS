@@ -6,6 +6,7 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 use skolecas_doc::ViewportBounds;
+use skolecas_expr::commands::{self, Op, Owner, PathOp};
 use skolecas_expr::{Expr, Message, Number, msg};
 use skolecas_geo::{Construction, Definition, GeoValue, ObjectKind};
 
@@ -21,8 +22,8 @@ const MAX_NAME: usize = 30;
 const FALLBACK_NAME: &str = "data";
 /// Endelsen på polylinjen som hører til en liste: `måling` gir `målingLinje`.
 const LINE_SUFFIX: &str = "Linje";
-/// Kommandoen som lager polylinjen (norsk navn, som i registeret).
-const POLYLINE: &str = "Polylinje";
+/// Kommandoen som lager polylinjen.
+const POLYLINE: Op = Op::Path(PathOp::Polyline);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -196,7 +197,7 @@ fn is_polyline_of(c: &Construction, name: &str, list: &str) -> bool {
         other => Some(other),
     };
     matches!(call, Some(Expr::Call { name: command, args })
-        if command.eq_ignore_ascii_case(POLYLINE)
+        if commands::find_any_case(Owner::Path, command).is_some_and(|c| c.op == POLYLINE)
             && matches!(args.as_slice(), [Expr::Symbol(s)] if s == list))
 }
 
@@ -305,7 +306,10 @@ impl Session {
                         {
                             c.set_visible(list, false)?;
                         }
-                        let call = Expr::call(POLYLINE, vec![Expr::symbol(plan.name.clone())]);
+                        let call = Expr::call(
+                            commands::norwegian(POLYLINE),
+                            vec![Expr::symbol(plan.name.clone())],
+                        );
                         ids.extend(c.input(Expr::assign(line.clone(), None, call))?);
                         created.push(line.clone());
                     }
