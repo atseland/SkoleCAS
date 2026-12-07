@@ -67,11 +67,14 @@ fn closed_ends_are_filled_and_open_ends_are_open() {
 }
 
 #[test]
-fn a_continuous_transition_gets_no_open_ring() {
+fn a_continuous_transition_gets_no_marker() {
     let mut c = Construction::new();
     let f = add(&mut c, ABS_LIKE);
-    // Overgangene i -1 og 1 er sammenhengende: bare den lukkede enden, aldri en åpen ring over den.
-    same(&c.graph_ends(f, &view()), &[end(-1.0, 0.0, true), end(1.0, 0.0, true)]);
+    // Overgangene i -1 og 1 er sammenhengende: verken ring eller prikk (brukerens valg).
+    assert!(c.graph_ends(f, &view()).is_empty());
+    // Et sprang beholder begge markeringene.
+    let g = add(&mut c, "g(x) := 0, x < 1; 3, x >= 1");
+    same(&c.graph_ends(g, &view()), &[end(1.0, 0.0, false), end(1.0, 3.0, true)]);
 }
 
 #[test]
