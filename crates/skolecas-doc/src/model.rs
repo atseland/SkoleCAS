@@ -15,6 +15,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::limits;
+use crate::python::PythonProgram;
 
 /// Felt fra nyere underversjoner. De skrives tilbake, så en lagring her ikke fjerner dem.
 pub type UnknownFields = BTreeMap<String, Value>;
@@ -45,7 +46,7 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
-    pub const CURRENT: FormatVersion = FormatVersion { major: 1, minor: 0 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 1, minor: 1 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -94,6 +95,9 @@ pub struct Document {
     /// Egendefinerte verktøy som hører til dokumentet. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_tools: Option<Value>,
+    /// Filene i Python-delappen. Teksten ligger i arkivet (`python/<navn>`), ikke i JSON-en.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub python: Option<PythonProgram>,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }
