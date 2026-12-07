@@ -71,8 +71,10 @@ Den symbolske motoren kobles på gjennom `Cas` i `crates/skolecas-api/src/seams.
 `Session::with_engines`. Tauri-appen og testserveren kaller samme kommandotolk
 (`crates/skolecas-api/src/rpc.rs`).
 
-Ikonet lages fra `src-tauri/app-icon.svg` med `cargo tauri icon src-tauri/app-icon.svg -o src-tauri/icons`
-(mobilikonene kan slettes).
+Ikonet lages fra `src-tauri/app-icon.svg` (sirkel, Windows og resten) med
+`cargo tauri icon src-tauri/app-icon.svg -o src-tauri/icons` (mobilikonene kan slettes).
+macOS bruker en avrundet firkant: kjør `cargo tauri icon src-tauri/app-icon-macos.svg -o <tmp>`
+etterpå og kopier bare `icon.icns` inn i `src-tauri/icons/`.
 
 ## Lisens
 

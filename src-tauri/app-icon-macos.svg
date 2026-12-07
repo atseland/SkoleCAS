@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-7.77 -7.77 79.54 79.54">
+  <!-- SkoleCAS-logo (N6) som avrundet firkant etter macOS-malen: 824 px flate på 1024 px lerret. Valgt av brukeren 2026-12-08. -->
+  <rect width="64" height="64" rx="14.4" fill="#0f766e"/>
+  <path d="M9 45C20 45 23 21 32 21S44 45 55 45Z" fill="#4fd1c0" opacity=".45"/>
+  <path d="M9 45C20 45 23 21 32 21S44 45 55 45" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
+  <circle cx="32" cy="21" r="5.5" fill="#f59e0b"/>
+</svg>
