@@ -52,7 +52,7 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
 ## Avgjort etter gjennomgangen (bruker)
 - U1: valgene står alltid etter semikolon i alle kommandoer (`Deriver(f; x)`, `Integral(f; x, 0, 1)`). Komma foran valgene gir en feilmelding med riktig skrivemåte.
 - A8 (samme navn for tre ting) tas før denne runden. Nakne tall i `Sum`/`Maks` osv. avgjøres der.
-- Følger: heltallsvariabel skrives i betingelsen, f.eks. `n ∈ ℕ`. Det forutsetter en smidig måte å taste det på, og skrivemåten er ikke avgjort. Er det vanskelig, blir det en egen kommando `Følge`.
+- Følger (bruker): egen kommando `Følge`, som U1. Eksplisitt `a(n) := Følge(2n + 1; n >= 1)`, rekursiv `a(n) := Følge(2a(n − 1), a(1) = 2; n >= 2)`, endelig `Følge(2n + 1; 1 <= n <= 5)` (vises som ledd), og uten valg n ≥ 1. Uten `Følge` er `a(n) := …, n >= 1` alltid en vanlig funksjon, og gjettingen av følger ut fra formen (F9, `sequence::is_sequence`) fjernes. Dagens `Følge(e, n, a, b)` og den rekursive kommaformen erstattes.
 
 ## Åpne punkter etter rådgiverens gjennomgang (forslag, venter på brukeren)
 - R2 slik den står, tillater `Sum(k², k, 1, 10)` (ett element foran valgene), mens tabellen sier at komma summerer tallene. Regelen må gjelde per kommando, eller valgene må alltid stå etter `;`.
