@@ -283,7 +283,7 @@ impl Session {
             .map(|n| format!("{DATA_NAME}{n}"))
             .find(|n| self.construction().find(n).is_none())
             .expect("uendelig mange navn");
-        let list = Expr::Assign { name, params: None, value: Box::new(list) };
+        let list = Expr::Assign { name, params: None, value: Box::new(list), domain: None };
         self.construction_mut()
             .transaction(|c| {
                 let mut ids = c.input(list)?;

@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
+use skolecas_expr::domain::{self, Bounds};
 use skolecas_expr::{BinaryOp, BindVar, Env, Expr, eval_f64};
 use skolecas_num::{
     Viewport, extrema_checked, implicit_curve, roots_checked, sample_function, sample_parametric,
@@ -21,14 +22,27 @@ const CURVE_PROBES: u32 = 800;
 
 /// Noe som gir `y` for hver `x`.
 enum Graph<'a> {
-    Body { body: &'a Expr, var: &'a str },
+    Body { body: &'a Expr, var: &'a str, domain: Option<Bounds> },
     Straight { slope: f64, intercept: f64 },
 }
 
 impl Graph<'_> {
     fn at(&self, env: &GeoEnv<'_>, x: f64) -> f64 {
         match self {
-            Graph::Body { body, var } => {
+            Graph::Body { domain, .. }
+                if domain.as_ref().is_some_and(|d| d.admits(x, env) == Some(false)) =>
+            {
+                f64::NAN
+            }
+            _ => self.formula(env, x),
+        }
+    }
+
+    /// Verdien uten hensyn til definisjonsmengden. Søk går over den og siler etterpå, så et åpent
+    /// endepunkt ikke gjør at søket mister verdien like ved.
+    fn formula(&self, env: &GeoEnv<'_>, x: f64) -> f64 {
+        match self {
+            Graph::Body { body, var, .. } => {
                 eval_f64(body, &BindVar { name: var, value: x, parent: env }).unwrap_or(f64::NAN)
             }
             Graph::Straight { slope, intercept } => slope * x + intercept,
@@ -51,6 +65,37 @@ fn body(object: &GeoObject) -> Option<(&Expr, &str)> {
     }
 }
 
+/// Definisjonsmengden brukeren ga funksjonen, lest som grenser.
+fn bounds_of(object: &GeoObject) -> Option<Bounds> {
+    let Expr::Assign { params: Some(params), domain: Some(domain), .. } =
+        object.effective_expr()?
+    else {
+        return None;
+    };
+    domain::bounds(domain, params.first()?).ok()
+}
+
+/// Søkeområdet `[from, to]` innskrenket til definisjonsmengden. `None` når de ikke overlapper.
+fn within_domain(g: &Graph<'_>, env: &GeoEnv<'_>, from: f64, to: f64) -> Option<(f64, f64)> {
+    let Graph::Body { domain: Some(d), .. } = g else { return Some((from, to)) };
+    let end = |b: &Option<domain::Bound>| {
+        b.as_ref().and_then(|b| eval_f64(&b.value, env).ok()).filter(|v| v.is_finite())
+    };
+    let (lo, hi) =
+        (end(&d.lower).map_or(from, |v| v.max(from)), end(&d.upper).map_or(to, |v| v.min(to)));
+    (lo <= hi).then_some((lo, hi))
+}
+
+/// Punktene som ligger i definisjonsmengden (et åpent endepunkt er ikke med).
+fn keep_inside(g: &Graph<'_>, env: &GeoEnv<'_>, points: Vec<Point2>) -> Vec<Point2> {
+    match g {
+        Graph::Body { domain: Some(d), .. } => {
+            points.into_iter().filter(|p| d.admits(p.x, env) != Some(false)).collect()
+        }
+        _ => points,
+    }
+}
+
 /// Kan objektet leses som en graf? Rette linjer regnes med; loddrette gir udefinerte punkter.
 pub(crate) fn is_graph(object: &GeoObject) -> bool {
     object.kind == ObjectKind::Line || body(object).is_some()
@@ -69,7 +114,7 @@ fn graph(state: &State, id: ObjectId) -> Option<Graph<'_>> {
     if let GeoValue::Line(l) = &object.value {
         return (l.b != 0.0).then(|| Graph::Straight { slope: -l.a / l.b, intercept: -l.c / l.b });
     }
-    body(object).map(|(body, var)| Graph::Body { body, var })
+    body(object).map(|(body, var)| Graph::Body { body, var, domain: bounds_of(object) })
 }
 
 /// En vilkårlig Rust-funksjon sett som et uttrykk, så numerikken kan brukes på den.
@@ -243,12 +288,17 @@ fn find_roots(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
     if search::is_whole(from, to) {
         return match all_roots(state, id) {
             Some(xs) => xs.into_iter().map(|x| Point2::new(x, 0.0)).collect(),
-            None => find_roots(state, id, DEFAULT_RANGE.0, DEFAULT_RANGE.1),
+            None => {
+                let (from, to) = search_range(state, id);
+                find_roots(state, id, from, to)
+            }
         };
     }
     let Some(g) = graph(state, id) else { return Vec::new() };
     let env = GeoEnv::new(state);
-    zeros(&|x| g.at(&env, x), from, to).into_iter().map(|x| Point2::new(x, 0.0)).collect()
+    let Some((from, to)) = within_domain(&g, &env, from, to) else { return Vec::new() };
+    let found = zeros(&|x| g.formula(&env, x), from, to);
+    keep_inside(&g, &env, found.into_iter().map(|x| Point2::new(x, 0.0)).collect())
 }
 
 /// Ekstremalpunktene til grafen i `[from, to]`.
@@ -260,17 +310,60 @@ fn find_extrema(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> 
     if search::is_whole(from, to) {
         return match all_extrema(state, id) {
             Some(points) => points,
-            None => find_extrema(state, id, DEFAULT_RANGE.0, DEFAULT_RANGE.1),
+            None => {
+                let (from, to) = search_range(state, id);
+                find_extrema(state, id, from, to)
+            }
         };
     }
     let Some(g) = graph(state, id) else { return Vec::new() };
     let env = GeoEnv::new(state);
-    let f = |x: f64| g.at(&env, x);
+    let Some((from, to)) = within_domain(&g, &env, from, to) else { return Vec::new() };
+    let f = |x: f64| g.formula(&env, x);
     let found = extrema_checked(&probe(), "x", &Closure(&f), from, to);
     if !found.complete {
         note_incomplete();
     }
-    found.points.into_iter().map(|(x, y, _)| Point2::new(x, y)).collect()
+    let mut points: Vec<Point2> =
+        found.points.into_iter().map(|(x, y, _)| Point2::new(x, y)).collect();
+    points.extend(closed_ends(&g, &env, from, to));
+    points.sort_by(|a, b| a.x.total_cmp(&b.x));
+    keep_inside(&g, &env, points)
+}
+
+/// Endene av definisjonsmengden som er lukket og som funksjonen har et topp- eller bunnpunkt i:
+/// verdien der er større eller mindre enn like ved innenfor. En åpen eller uendelig ende er aldri
+/// et punkt. `[from, to]` er søkeområdet.
+fn closed_ends(g: &Graph<'_>, env: &GeoEnv<'_>, from: f64, to: f64) -> Vec<Point2> {
+    let Graph::Body { domain: Some(d), .. } = g else { return Vec::new() };
+    let width = (to - from).max(1.0);
+    let step = 1e-6 * width;
+    let mut out = Vec::new();
+    for (bound, inward) in [(&d.lower, 1.0), (&d.upper, -1.0)] {
+        let Some(b) = bound.as_ref().filter(|b| b.closed) else { continue };
+        let Some(x) = eval_f64(&b.value, env).ok().filter(|v| v.is_finite()) else { continue };
+        if x < from || x > to {
+            continue;
+        }
+        let (y, near) = (g.formula(env, x), g.formula(env, x + inward * step));
+        if y.is_finite() && near.is_finite() && y != near {
+            out.push(Point2::new(x, y));
+        }
+    }
+    out
+}
+
+/// Området et søk uten intervall går over når ikke alle løsninger finnes symbolsk: endene av
+/// definisjonsmengden der den har noen, ellers standardområdet.
+fn search_range(state: &State, id: ObjectId) -> (f64, f64) {
+    let env = GeoEnv::new(state);
+    let end = |b: Option<&domain::Bound>, default: f64| {
+        b.and_then(|b| eval_f64(&b.value, &env).ok()).filter(|v| v.is_finite()).unwrap_or(default)
+    };
+    match state.objects.get(&id).and_then(|o| bounds_of(o)) {
+        Some(d) => (end(d.lower.as_ref(), DEFAULT_RANGE.0), end(d.upper.as_ref(), DEFAULT_RANGE.1)),
+        None => DEFAULT_RANGE,
+    }
 }
 
 /// Skjæringen med y-aksen.
@@ -301,19 +394,24 @@ fn all_roots(state: &State, id: ObjectId) -> Option<Vec<f64>> {
         Some(Graph::Straight { slope, intercept }) => {
             Some(if slope == 0.0 { Vec::new() } else { vec![-intercept / slope + 0.0] })
         }
-        Some(Graph::Body { body, var }) => search::zeros(state, body, var, &GeoEnv::new(state)),
+        Some(Graph::Body { body, var, domain: None }) => {
+            search::zeros(state, body, var, &GeoEnv::new(state))
+        }
+        // Definisjonsmengden gjør søket numerisk over det den slipper gjennom.
+        Some(Graph::Body { domain: Some(_), .. }) => None,
     }
 }
 
 /// Alle topp- og bunnpunktene til grafen, som i [`all_roots`].
 fn all_extrema(state: &State, id: ObjectId) -> Option<Vec<Point2>> {
     match graph(state, id) {
-        Some(g @ Graph::Body { body, var }) => {
+        Some(g @ Graph::Body { body, var, domain: None }) => {
             let env = GeoEnv::new(state);
             let xs = search::turning_points(state, body, var, &env)?;
             let points = xs.into_iter().map(|x| Point2::new(x, g.at(&env, x)));
             Some(points.filter(|p| p.is_finite()).collect())
         }
+        Some(Graph::Body { domain: Some(_), .. }) => None,
         _ => Some(Vec::new()),
     }
 }
@@ -321,7 +419,7 @@ fn all_extrema(state: &State, id: ObjectId) -> Option<Vec<Point2>> {
 /// Grafen skrevet som uttrykk i variabelen sin.
 fn written<'a>(g: &Graph<'a>) -> Option<(Expr, &'a str)> {
     match *g {
-        Graph::Body { body, var } => Some((body.clone(), var)),
+        Graph::Body { body, var, .. } => Some((body.clone(), var)),
         Graph::Straight { slope, intercept } => Some((straight(slope, intercept)?, "x")),
     }
 }
@@ -386,7 +484,7 @@ fn all_intersections(state: &State, a: ObjectId, b: ObjectId) -> Option<Vec<Poin
 pub(crate) fn needs_engine(state: &State, def: &Definition) -> bool {
     let env = GeoEnv::new(state);
     let costly = |id: ObjectId| match graph(state, id) {
-        Some(Graph::Body { body, var }) => !search::is_polynomial(body, var, &env),
+        Some(Graph::Body { body, var, .. }) => !search::is_polynomial(body, var, &env),
         _ => false,
     };
     match *def {
@@ -487,7 +585,13 @@ pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f
     let env = GeoEnv::new(state);
     if let Some((body, var)) = body(object) {
         let range = (view.ymin, view.ymax);
-        return sample_function(body, var, &env, view.xmin, view.xmax, view.px_width, range);
+        let g = Graph::Body { body, var, domain: bounds_of(object) };
+        // Grafen tegnes bare over definisjonsmengden.
+        let Some((from, to)) = within_domain(&g, &env, view.xmin, view.xmax) else {
+            return Vec::new();
+        };
+        let width = view.px_width * (to - from) / (view.xmax - view.xmin);
+        return sample_function(body, var, &env, from, to, width.max(2.0), range);
     }
     let Some(expr) = object.effective_expr() else { return Vec::new() };
     let resolution = (view.px_width / IMPLICIT_CELL_PX).clamp(100.0, 400.0) as usize;
@@ -531,7 +635,7 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
         (best <= tolerance).then_some(best)
     };
     if let Some((body, var)) = body(object) {
-        let g = Graph::Body { body, var };
+        let g = Graph::Body { body, var, domain: bounds_of(object) };
         return nearest(&mut (0..=32).map(|i| {
             let x = p.x + tolerance * (f64::from(i) / 16.0 - 1.0);
             Point2::new(x, g.at(&env, x))

@@ -64,6 +64,7 @@ pub(super) fn describe(tok: &Tok) -> Message {
         Tok::And => return msg!("token.and"),
         Tok::Or => return msg!("token.or"),
         Tok::Not => return msg!("token.not"),
+        Tok::Elem => "∈",
         Tok::Eof => return msg!("token.end"),
     };
     msg!("token.symbol", symbol = symbol)

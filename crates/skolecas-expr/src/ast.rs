@@ -90,6 +90,10 @@ pub enum Expr {
         name: String,
         params: Option<Vec<String>>,
         value: Box<Expr>,
+        /// Definisjonsmengden til en funksjon `f(x) = x^2, 0 <= x < 5`: ulikheter om parameteren,
+        /// alle skrivemåter (`x ∈ [0, 5⟩`, `D_f = …`) er lest til dette (se [`crate::domain`]).
+        /// `None` er den implisitte definisjonsmengden.
+        domain: Option<Box<Expr>>,
     },
     /// Rader av lik lengde.
     Matrix(Vec<Vec<Expr>>),
@@ -146,7 +150,9 @@ impl Expr {
             Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => {
                 items.iter().collect()
             }
-            Expr::Assign { value, .. } => vec![value],
+            Expr::Assign { value, domain, .. } => {
+                std::iter::once(&**value).chain(domain.as_deref()).collect()
+            }
             Expr::Matrix(rows) => rows.iter().flatten().collect(),
             Expr::Interval { start, end, .. } => vec![start, end],
         }
@@ -163,8 +169,10 @@ impl Expr {
             | Expr::Equation { lhs, rhs }
             | Expr::Relation { lhs, rhs, .. } => lhs.mentions(symbol) || rhs.mentions(symbol),
             Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => any(items),
-            Expr::Assign { params, value, .. } => {
-                !params.iter().flatten().any(|p| p == symbol) && value.mentions(symbol)
+            Expr::Assign { params, value, domain, .. } => {
+                !params.iter().flatten().any(|p| p == symbol)
+                    && (value.mentions(symbol)
+                        || domain.as_ref().is_some_and(|d| d.mentions(symbol)))
             }
             Expr::Matrix(rows) => rows.iter().any(|r| any(r)),
             Expr::Interval { start, end, .. } => start.mentions(symbol) || end.mentions(symbol),
@@ -182,7 +190,9 @@ impl Expr {
             Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => {
                 items.iter_mut().collect()
             }
-            Expr::Assign { value, .. } => vec![value],
+            Expr::Assign { value, domain, .. } => {
+                std::iter::once(&mut **value).chain(domain.as_deref_mut()).collect()
+            }
             Expr::Matrix(rows) => rows.iter_mut().flatten().collect(),
             Expr::Interval { start, end, .. } => vec![start, end],
         }
@@ -214,10 +224,11 @@ impl Expr {
             },
             Expr::List(items) => Expr::List(items.iter().map(f).collect::<Result<_, _>>()?),
             Expr::Tuple(items) => Expr::Tuple(items.iter().map(f).collect::<Result<_, _>>()?),
-            Expr::Assign { name, params, value } => Expr::Assign {
+            Expr::Assign { name, params, value, domain } => Expr::Assign {
                 name: name.clone(),
                 params: params.clone(),
                 value: Box::new(f(value)?),
+                domain: domain.as_deref().map(&mut f).transpose()?.map(Box::new),
             },
             Expr::Matrix(rows) => Expr::Matrix(
                 rows.iter()
@@ -254,8 +265,11 @@ impl Expr {
             Expr::Symbol(name) => {
                 out.insert(name.clone());
             }
-            Expr::Assign { params: Some(params), value, .. } => {
+            Expr::Assign { params: Some(params), value, domain, .. } => {
                 let mut inner = value.free_symbols();
+                if let Some(domain) = domain {
+                    inner.append(&mut domain.free_symbols());
+                }
                 for p in params {
                     inner.remove(p);
                 }

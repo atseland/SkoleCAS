@@ -8,9 +8,61 @@ pub(super) struct Evaluator<'a> {
     pub(super) expansions: usize,
     /// Leddene i følgene som er regnet ut.
     pub(super) sequences: Tables,
+    /// Ulikheter fra definisjonsmengdene til funksjonene som er satt inn med argumenter som ikke
+    /// kan avgjøres ennå (`f(x)` i `Løs(f(x) = 16)`). Kommandoen som bruker uttrykket, tar dem med.
+    pub(super) restrictions: Vec<Expr>,
+}
+
+/// Kommandoene som skal holde seg innenfor definisjonsmengdene til funksjonene i første argument.
+fn respects_domain(name: &str) -> bool {
+    matches!(
+        cas::command_op(name),
+        Some(
+            CasOp::Solve
+                | CasOp::ComplexSolve
+                | CasOp::Roots
+                | CasOp::Extremum
+                | CasOp::LocalMaximum
+                | CasOp::LocalMinimum
+                | CasOp::StationaryInflection
+                | CasOp::Inflection
+                | CasOp::Tangent
+        )
+    )
+}
+
+/// Ulikhetene i `parts` som én betingelse.
+fn all_of(parts: Vec<Expr>) -> Option<Expr> {
+    parts.into_iter().reduce(|a, b| Expr::binary(BinaryOp::And, a, b))
 }
 
 impl Evaluator<'_> {
+    /// Funksjonen `name` settes inn med argumentet `argument`: ligger det utenfor
+    /// definisjonsmengden `domain` (ulikheter om parameteren), er det en feil. Kan det ikke
+    /// avgjøres ennå, huskes betingelsen for kommandoen funksjonen står i.
+    fn within(
+        &mut self,
+        name: &str,
+        param: &str,
+        domain: &Expr,
+        argument: &Expr,
+    ) -> Result<(), Message> {
+        let condition = substitute(domain, &[(param.to_owned(), argument.clone())]);
+        match cas::decide(&condition) {
+            Some(true) => {}
+            Some(false) => {
+                return Err(msg!(
+                    "fn.outsideDomain",
+                    name = name,
+                    value = skolecas_expr::to_text(argument),
+                    domain = skolecas_expr::domain::text(domain)
+                ));
+            }
+            None => self.restrictions.push(condition),
+        }
+        Ok(())
+    }
+
     fn binding(&mut self, name: &str, depth: u32) -> Result<Option<Binding>, Message> {
         let found = self.lookup.binding(name);
         if found.is_some() {
@@ -59,7 +111,7 @@ impl Evaluator<'_> {
                     match self.binding(name, depth)? {
                         None => expr.clone(),
                         Some(Binding::Value(v)) => self.walk(&v, &Names::new(), keep, depth + 1)?,
-                        Some(Binding::Function { params, body }) => {
+                        Some(Binding::Function { params, body, .. }) => {
                             let inner = params.into_iter().collect();
                             self.walk(&body, &inner, keep, depth + 1)?
                         }
@@ -127,11 +179,15 @@ impl Evaluator<'_> {
                 return Ok(substitute(&body, &[(param, argument.clone())]));
             }
             match self.binding(name, depth)? {
-                Some(Binding::Function { params, body }) => {
+                Some(Binding::Function { params, body, domain }) => {
                     if params.len() != walked.len() {
                         return Err(msg!("arity", name = name));
                     }
                     let inner = params.iter().cloned().collect();
+                    if let Some(domain) = domain {
+                        let domain = self.walk(&domain, &inner, keep, depth + 1)?;
+                        self.within(name, &params[0], &domain, &walked[0])?;
+                    }
                     let body = self.walk(&body, &inner, keep, depth + 1)?;
                     let values: Vec<(String, Expr)> = params.into_iter().zip(walked).collect();
                     let out = substitute(&body, &values);
@@ -166,7 +222,8 @@ impl Evaluator<'_> {
         let mut inner = keep.clone();
         inner.extend(command_variables(kind, args, self.lookup));
         let mut ready = Vec::with_capacity(args.len());
-        for a in args {
+        for (index, a) in args.iter().enumerate() {
+            let outer = std::mem::take(&mut self.restrictions);
             // En funksjon gitt ved navn sendes med parameteren sin, så motoren kjenner variabelen.
             let function = match a {
                 // `Tangent` skiller punktet fra funksjonen på de frie variablene, så den får bare
@@ -175,12 +232,15 @@ impl Evaluator<'_> {
                     if kind != Family::Tangent && !bound.contains(s) && !inner.contains(s) =>
                 {
                     match self.derivative(s, &inner, depth)? {
-                        Some((param, body)) => Some((s.clone(), vec![param], body)),
+                        Some((param, body)) => Some((s.clone(), vec![param], body, None)),
                         None => match self.binding(s, depth)? {
-                            Some(Binding::Function { params, body }) => {
+                            Some(Binding::Function { params, body, domain }) => {
                                 let own = params.iter().cloned().collect();
                                 let body = self.walk(&body, &own, &inner, depth + 1)?;
-                                Some((s.clone(), params, body))
+                                let domain = domain
+                                    .map(|d| self.walk(&d, &own, &inner, depth + 1))
+                                    .transpose()?;
+                                Some((s.clone(), params, body, domain))
                             }
                             _ => None,
                         },
@@ -188,21 +248,61 @@ impl Evaluator<'_> {
                 }
                 _ => None,
             };
-            ready.push(match function {
-                Some((name, params, body)) => {
-                    Expr::Assign { name, params: Some(params), value: Box::new(body) }
-                }
+            let mut item = match function {
+                Some((name, params, body, domain)) => Expr::Assign {
+                    name,
+                    params: Some(params),
+                    value: Box::new(body),
+                    domain: domain.map(Box::new),
+                },
                 None if kind == Family::Derivative && is_integral_of_variable(a) => {
                     self.unevaluated_integral(a, bound, &inner, depth)?
                 }
                 None => self.walk(a, bound, &inner, depth)?,
-            });
+            };
+            // Funksjonene som står i argumentet har sine definisjonsmengder med inn i kommandoen.
+            let found = std::mem::replace(&mut self.restrictions, outer);
+            if index == 0 && respects_domain(name) {
+                item = self.restricted(item, found);
+            }
+            ready.push(item);
         }
         let result = cas::eval_command(name, &ready, cas::Mode::Exact).map_err(|e| e.message())?;
         Ok(match result {
             Expr::Assign { params: Some(_), value, .. } => *value,
             other => other,
         })
+    }
+
+    /// Funksjonen eller likningen `item` med ulikhetene `found` fra funksjonene som er satt inn i
+    /// den. Står den med én variabel, blir den `variabel ↦ item` med ulikhetene som definisjonsmengde,
+    /// i samme form som en funksjon gitt ved navn; ellers følger ikke mengden med.
+    fn restricted(&self, item: Expr, found: Vec<Expr>) -> Expr {
+        let Some(extra) = all_of(found) else { return item };
+        match item {
+            Expr::Assign { name, params: Some(params), value, domain } => Expr::Assign {
+                name,
+                params: Some(params),
+                value,
+                domain: Some(Box::new(match domain {
+                    Some(own) => Expr::binary(BinaryOp::And, *own, extra),
+                    None => extra,
+                })),
+            },
+            other => {
+                let free = other.free_symbols();
+                let mut free = free.into_iter();
+                match (free.next(), free.next()) {
+                    (Some(var), None) => Expr::Assign {
+                        name: String::new(),
+                        params: Some(vec![var]),
+                        value: Box::new(other),
+                        domain: Some(Box::new(extra)),
+                    },
+                    _ => other,
+                }
+            }
+        }
     }
 
     /// `Integral(f, t, a, b)` med definisjonene satt inn, men uten å regnes ut: `Deriver` av et
@@ -322,7 +422,7 @@ impl Evaluator<'_> {
         let data = self.walk_all(&data, &Names::new(), keep, depth)?;
         let (var, body) = match &function {
             Expr::Symbol(f) => match self.binding(f, depth)? {
-                Some(Binding::Function { mut params, body }) if params.len() == 1 => {
+                Some(Binding::Function { mut params, body, .. }) if params.len() == 1 => {
                     let var = params.remove(0);
                     let inner = Names::from([var.clone()]);
                     (var, self.walk(&body, &inner, keep, depth + 1)?)

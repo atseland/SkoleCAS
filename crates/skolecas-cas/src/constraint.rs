@@ -6,7 +6,7 @@
 
 use num_integer::Integer;
 use num_traits::Signed;
-use skolecas_expr::{BinaryOp, Expr, msg};
+use skolecas_expr::{BinaryOp, Expr, RelOp, msg};
 
 use crate::condition::Assumptions;
 use crate::convert;
@@ -165,6 +165,33 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
     }
     for c in expr.children() {
         as_written(c, var, out);
+    }
+}
+
+// Oppgitt definisjonsmengde.
+
+/// Betingelsene i en definisjonsmengde funksjonen har fått av brukeren (`f(x) := …, 0 <= x < 5`):
+/// ulikheter, hver som en betingelse på forskjellen. En lukket grense er `NonNegative` og en åpen
+/// `Positive`, så endepunktene avgjøres av samme regler som de implisitte betingelsene.
+pub(crate) fn given(domain: &Expr, out: &mut Vec<Constraint>) -> Result<()> {
+    match domain {
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
+            given(lhs, out)?;
+            given(rhs, out)
+        }
+        Expr::Relation { op, lhs, rhs } => {
+            let (l, r) = (convert::from_expr(lhs)?, convert::from_expr(rhs)?);
+            let (up, down) = (node::sub(l.clone(), r.clone()), node::sub(r, l));
+            out.push(match op {
+                RelOp::Gt => Constraint::Positive(up),
+                RelOp::Ge => Constraint::NonNegative(up),
+                RelOp::Lt => Constraint::Positive(down),
+                RelOp::Le => Constraint::NonNegative(down),
+                RelOp::Ne => Constraint::NonZero(up),
+            });
+            Ok(())
+        }
+        _ => unsupported(msg!("cas.domainNotExpressible")),
     }
 }
 

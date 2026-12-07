@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use super::Limits;
 use super::pratt::Parser;
 use crate::builtins::{self, COORDINATES};
+use crate::domain;
 use crate::lexer::{self, ParseContext, Tok, Token};
 use crate::sequence::{self, int_literal};
 use crate::{Expr, ParseError, Span, msg};
@@ -35,7 +36,10 @@ pub(super) fn statement(tokens: Vec<Token>, limits: &'static Limits) -> Result<E
     }
     match top_level_position(&tokens, &Tok::Walrus) {
         Some(at) => walrus(&tokens, at, limits),
-        None => expression(tokens, limits),
+        None => match equals_with_domain(&tokens, limits) {
+            Some(defined) => defined,
+            None => expression(tokens, limits),
+        },
     }
 }
 
@@ -47,13 +51,14 @@ fn walrus(tokens: &[Token], at: usize, limits: &'static Limits) -> Result<Expr, 
     let lhs = Parser::new(left, limits).complete()?;
     let right = &tokens[at + 1..];
     let walrus_left = || ParseError::new(msg!("parse.walrusLeft"), Span::new(0, walrus.start));
-    // `a(n) := formel, a(1) = 2, …`; alle andre komma etter `:=` er feil som før.
+    // `a(n) := formel, a(1) = 2, …` og `f(x) := formel, 0 <= x < 5`; alle andre komma etter `:=`
+    // er feil som før.
     if let Some((name, Some(params))) = assign_head(&lhs)
         && params.len() == 1
     {
         let parts = split_top_level(right);
         if parts.len() > 1 {
-            return sequence(name, params, parts, limits);
+            return sequence_or_domain(name, params, parts, limits);
         }
     }
     let rhs = Parser::new(right.to_vec(), limits).complete()?;
@@ -66,8 +71,139 @@ fn walrus(tokens: &[Token], at: usize, limits: &'static Limits) -> Result<Expr, 
         return Ok(Expr::equation(lhs, rhs));
     }
     match assign_head(&lhs) {
-        Some((name, params)) => Ok(Expr::Assign { name, params, value: Box::new(rhs) }),
+        Some((name, params)) => {
+            Ok(Expr::Assign { name, params, value: Box::new(rhs), domain: None })
+        }
         None => Err(walrus_left()),
+    }
+}
+
+/// Delene etter kommaet i `f(x) := formel, …`: en følge (se [`crate::sequence::is_sequence`]) eller
+/// en funksjon med definisjonsmengde.
+fn sequence_or_domain(
+    name: String,
+    params: Vec<String>,
+    parts: Vec<(Vec<Token>, Option<Span>)>,
+    limits: &'static Limits,
+) -> Result<Expr, ParseError> {
+    if parts.len() == 2
+        && let Ok(formula) = Parser::new(parts[0].0.clone(), limits).complete()
+    {
+        // Deler som ikke lar seg lese (`x ∈ [0, 5⟩`) er ikke startverdier.
+        let tail: Vec<Expr> = parts[1..]
+            .iter()
+            .filter_map(|(part, _)| Parser::new(part.clone(), limits).complete().ok())
+            .collect();
+        if !sequence::is_sequence(&name, &formula, &tail)
+            && let Some(domain) = domain_part(&parts[1].0, &name, &params[0], limits)
+        {
+            let domain = domain?;
+            return Ok(Expr::Assign {
+                name,
+                params: Some(params),
+                value: Box::new(formula),
+                domain: Some(Box::new(domain)),
+            });
+        }
+    }
+    sequence(name, params, parts, limits)
+}
+
+/// `f(x) = formel, 0 <= x < 5`, uten kolon. `None` når teksten ikke har den formen, så de
+/// vanlige feilmeldingene gjelder.
+fn equals_with_domain(
+    tokens: &[Token],
+    limits: &'static Limits,
+) -> Option<Result<Expr, ParseError>> {
+    if top_level_position(tokens, &Tok::EqEq).is_some() {
+        return None;
+    }
+    let parts = split_top_level(tokens);
+    let [(first, _), (second, _)] = parts.as_slice() else { return None };
+    let Ok(Expr::Equation { lhs, rhs }) = Parser::new(first.clone(), limits).complete() else {
+        return None;
+    };
+    let (name, Some(params)) = assign_head(&lhs)? else { return None };
+    if params.len() != 1 || !equals_defines(&name, Some(&params)) {
+        return None;
+    }
+    if crate::sequence::calls(&rhs, &name) {
+        return None;
+    }
+    let domain = domain_part(second, &name, &params[0], limits)?;
+    Some(domain.map(|domain| Expr::Assign {
+        name,
+        params: Some(params),
+        value: rhs,
+        domain: Some(Box::new(domain)),
+    }))
+}
+
+fn domain_problem(
+    tokens: &[Token],
+    name: &str,
+    param: &str,
+    problem: domain::Problem,
+) -> ParseError {
+    let first = tokens.first().map_or(0, |t| t.span.start);
+    let last = tokens.iter().rev().find(|t| t.tok != Tok::Eof).map_or(first, |t| t.span.end);
+    let span = Span::new(first, last);
+    match problem {
+        domain::Problem::Variable(_) => {
+            ParseError::new(msg!("parse.domainVariable", name = name, param = param), span)
+        }
+        domain::Problem::Shape => {
+            ParseError::new(msg!("parse.domainShape", name = name, param = param), span)
+        }
+    }
+}
+
+/// Delen etter kommaet som definisjonsmengden til `name(param)`, lest til den lagrede formen
+/// (se [`crate::domain`]). `None` når delen ikke ser ut som en definisjonsmengde.
+fn domain_part(
+    tokens: &[Token],
+    name: &str,
+    param: &str,
+    limits: &'static Limits,
+) -> Option<Result<Expr, ParseError>> {
+    let problem = |p| domain_problem(tokens, name, param, p);
+    let eof = |part: &[Token]| {
+        let mut part = part.to_vec();
+        part.push(Token { tok: Tok::Eof, span: tokens.last().map_or(Span::new(0, 0), |t| t.span) });
+        part
+    };
+    // `x ∈ [0, 5⟩`.
+    if let Some(at) = top_level_position(tokens, &Tok::Elem) {
+        let symbol = Parser::new(eof(&tokens[..at]), limits).complete();
+        let interval = Parser::new(eof(&tokens[at + 1..tokens.len() - 1]), limits).complete();
+        return Some(match (symbol, interval) {
+            (Ok(Expr::Symbol(s)), Ok(interval)) if s == param => {
+                domain::from_interval(&interval, param).map_err(problem)
+            }
+            (Ok(Expr::Symbol(s)), Ok(_)) => Err(problem(domain::Problem::Variable(s))),
+            (Err(e), _) | (_, Err(e)) => Err(e),
+            _ => Err(problem(domain::Problem::Shape)),
+        });
+    }
+    let expr = Parser::new(tokens.to_vec(), limits).complete().ok()?;
+    match &expr {
+        // `D_f = [0, 5⟩`.
+        Expr::Equation { lhs, rhs } => {
+            let Expr::Symbol(label) = &**lhs else { return None };
+            let wanted = format!("D_{name}");
+            if !label.starts_with("D_") {
+                return None;
+            }
+            if *label != wanted {
+                return Some(Err(ParseError::new(
+                    msg!("parse.domainName", name = name),
+                    Span::new(tokens[0].span.start, tokens[0].span.end),
+                )));
+            }
+            Some(domain::from_interval(rhs, param).map_err(problem))
+        }
+        e if domain::is_relations(e) => Some(domain::normalize(e, param).map_err(problem)),
+        _ => None,
     }
 }
 
@@ -114,7 +250,12 @@ fn sequence(
         }
         items.push(item);
     }
-    Ok(Expr::Assign { name, params: Some(params), value: Box::new(Expr::List(items)) })
+    Ok(Expr::Assign {
+        name,
+        params: Some(params),
+        value: Box::new(Expr::List(items)),
+        domain: None,
+    })
 }
 
 /// Et uttrykk uten `:=` og kolon.
@@ -125,7 +266,7 @@ fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, Parse
     Ok(match expr {
         Expr::Equation { lhs, rhs } if !double && assigns_with_equals(&lhs) => {
             let (name, params) = assign_head(&lhs).expect("sjekket over");
-            Expr::Assign { name, params, value: rhs }
+            Expr::Assign { name, params, value: rhs, domain: None }
         }
         other => other,
     })
@@ -148,6 +289,7 @@ fn named(tokens: &[Token], limits: &'static Limits) -> Option<Result<Expr, Parse
         name,
         params: None,
         value: Box::new(value),
+        domain: None,
     }))
 }
 
@@ -383,6 +525,72 @@ mod tests {
         let formula = parse("a(n) := 2a(n-1) + 3a(n-2)").unwrap();
         assert!(sequence::parts(&formula).is_none());
         assert!(matches!(formula, Expr::Assign { .. }));
+    }
+
+    fn domain_of(src: &str) -> Option<Expr> {
+        match parse(src).unwrap_or_else(|e| panic!("{src}: {e}")) {
+            Expr::Assign { domain, .. } => domain.map(|d| *d),
+            other => panic!("{src}: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_function_has_a_domain_in_every_notation() {
+        let want = domain_of("f(x) := x^2, 0 <= x < 5").unwrap();
+        for src in [
+            "f(x) = x^2, 0 <= x < 5",
+            "f(x):=x^2,0<=x<5",
+            "f(x) := x^2, x >= 0 and x < 5",
+            "f(x) := x^2, 0 ≤ x < 5",
+            "f(x) := x^2, x ∈ [0, 5⟩",
+            "f(x) = x^2, x ∈ [0, 5⟩",
+            "f(x) := x^2, D_f = [0, 5⟩",
+            "f(x) = x^2, D_f = [0, 5⟩",
+        ] {
+            assert_eq!(domain_of(src).as_ref(), Some(&want), "{src}");
+        }
+        assert_eq!(to_text(&parse("f(x) := x^2, 0 <= x < 5").unwrap()), "f(x) = x^2, 0 <= x < 5");
+        // Bare `x > 3` er en ensidig grense, og eksakte grenser er uttrykk.
+        for src in ["f(x) := x^2, x > 3", "f(x) := x^2, 3 < x", "f(x) := x^2, x ∈ ⟨3, ∞⟩"] {
+            assert_eq!(domain_of(src), domain_of("f(x) := x^2, x > 3"), "{src}");
+        }
+        assert!(domain_of("f(x) := x^2, 0 < x < e").is_some());
+        assert!(domain_of("f(x) := x^2, x <= sqrt(2)").is_some());
+        assert!(domain_of("f(x) := x^2").is_none());
+        // Teksten leses til det samme igjen.
+        for src in ["f(x) := x^2, 0 < x < pi/2", "f(x) = x^2, x >= 3"] {
+            let e = parse(src).unwrap();
+            assert_eq!(parse(&to_text(&e)).unwrap(), e, "{src}");
+        }
+    }
+
+    #[test]
+    fn a_recursive_formula_or_a_starting_value_makes_a_sequence_not_a_domain() {
+        for src in [
+            "a(n) := 2a(n-1), a(1) = 3",
+            "a(n) := 2a(n-1), n >= 2",
+            "a(n) := 3n + 1, a(1) = 4",
+            "a(n) := 3n + 1, a(1) = 4, n >= 1",
+        ] {
+            let e = parse(src).unwrap();
+            assert!(sequence::parts(&e).is_some(), "{src}");
+            assert!(domain_of(src).is_none(), "{src}");
+        }
+        // Eksplisitt formel med bare `n >= 1` er en funksjon med definisjonsmengde.
+        let e = parse("a(n) := 3n + 1, n >= 1").unwrap();
+        assert!(sequence::parts(&e).is_none());
+        assert!(domain_of("a(n) := 3n + 1, n >= 1").is_some());
+    }
+
+    #[test]
+    fn a_domain_must_be_about_the_parameter_of_the_function() {
+        let code = |src: &str| parse(src).unwrap_err().message.code.into_owned();
+        assert_eq!(code("f(x) := x^2, y > 0"), "parse.domainVariable");
+        assert_eq!(code("f(x) := x^2, x != 3"), "parse.domainShape");
+        assert_eq!(code("f(x) := x^2, x > 1 and x > 2"), "parse.domainShape");
+        assert_eq!(code("f(x) := x^2, D_g = [0, 5⟩"), "parse.domainName");
+        assert!(parse("f(x) = 2,5").unwrap_err().decimal_comma().is_some());
+        assert!(parse("f(x) := {1, 2}, x > 0").is_ok());
     }
 
     #[test]

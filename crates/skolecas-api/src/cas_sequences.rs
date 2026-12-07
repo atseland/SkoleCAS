@@ -40,6 +40,7 @@ impl Row {
                 name: name.clone(),
                 params: Some(vec![param.clone()]),
                 value: Box::new(formula.clone()),
+                domain: None,
             },
             Row::Start { name, index, value } => {
                 Expr::equation(Expr::call(name.clone(), vec![Expr::int(*index)]), value.clone())
@@ -71,7 +72,7 @@ pub(crate) fn classify(text: &str, mode: CasMode, expr: &Expr) -> Option<Row> {
         });
     }
     match expr {
-        Expr::Assign { name, params: Some(params), value } if calls(value, name) => {
+        Expr::Assign { name, params: Some(params), value, domain: None } if calls(value, name) => {
             let [param] = params.as_slice() else { return None };
             Some(Row::Formula {
                 name: name.clone(),

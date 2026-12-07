@@ -145,6 +145,7 @@ fn expression_definition(state: &State, arg: &Expr) -> Definition {
         name: String::new(),
         params: Some(vec!["x".to_owned()]),
         value: Box::new(arg.clone()),
+        domain: None,
     })
 }
 

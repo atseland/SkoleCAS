@@ -116,7 +116,7 @@ pub(super) fn derived_function(
         return None;
     }
     match lookup.binding(base)? {
-        Binding::Function { params, body } if params.len() == 1 => Some((params, body, order)),
+        Binding::Function { params, body, .. } if params.len() == 1 => Some((params, body, order)),
         _ => None,
     }
 }

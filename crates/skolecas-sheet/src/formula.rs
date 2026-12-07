@@ -130,7 +130,7 @@ fn comparisons(expr: Expr) -> Expr {
     let each = |v: Vec<Expr>| v.into_iter().map(comparisons).collect();
     match expr {
         Expr::Equation { lhs, rhs } => equals(*lhs, *rhs),
-        Expr::Assign { name, params, value } => {
+        Expr::Assign { name, params, value, .. } => {
             let lhs = match params {
                 Some(p) => Expr::call(name, p.into_iter().map(Expr::Symbol).collect()),
                 None => Expr::Symbol(name),

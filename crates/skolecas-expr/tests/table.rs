@@ -314,6 +314,7 @@ fn structure() {
             name: "f".into(),
             params: Some(vec!["x".into()]),
             value: Box::new(Expr::binary(BinaryOp::Pow, x(), Expr::int(2))),
+            domain: None,
         }
     );
     assert_eq!(
@@ -322,6 +323,7 @@ fn structure() {
             name: "A".into(),
             params: None,
             value: Box::new(Expr::Tuple(vec![Expr::int(1), Expr::int(2)])),
+            domain: None,
         }
     );
     assert!(matches!(parse("y=2x+1").unwrap(), Expr::Equation { .. }));
@@ -386,7 +388,8 @@ fn conditions_with_several_equalities_still_parse() {
 
 #[test]
 fn colon_names_are_assignments() {
-    let Expr::Assign { name, params: None, value } = parse("kule: x^2 + y^2 = 4").unwrap() else {
+    let Expr::Assign { name, params: None, value, .. } = parse("kule: x^2 + y^2 = 4").unwrap()
+    else {
         panic!("ikke en tilordning");
     };
     assert_eq!(name, "kule");

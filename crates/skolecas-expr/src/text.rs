@@ -51,7 +51,7 @@ pub fn to_text(e: &Expr) -> String {
             out.push_str(op);
             wrap(&mut out, rhs, LEVEL_ADD);
         }
-        Expr::Assign { name, params, value } => {
+        Expr::Assign { name, params, value, domain } => {
             let plain = equals_defines(name, params.as_deref())
                 && (params.is_some() || reads_as_symbol(name));
             symbol(&mut out, name);
@@ -76,10 +76,46 @@ pub fn to_text(e: &Expr) -> String {
                 out.push_str(" := ");
                 write(&mut out, value);
             }
+            if let Some(domain) = domain {
+                out.push_str(", ");
+                write_domain(&mut out, domain);
+            }
         }
         _ => write(&mut out, e),
     }
     out
+}
+
+/// Definisjonsmengden som tekst.
+pub(crate) fn domain_text(domain: &Expr) -> String {
+    let mut out = String::new();
+    write_domain(&mut out, domain);
+    out
+}
+
+/// Definisjonsmengden som en kjede `0 <= x < 5` når den har to grenser.
+fn write_domain(out: &mut String, domain: &Expr) {
+    if let Expr::Binary { op: BinaryOp::And, lhs, rhs } = domain
+        && let (Expr::Relation { rhs: middle, .. }, Expr::Relation { op, lhs: again, rhs: end }) =
+            (&**lhs, &**rhs)
+        && middle == again
+    {
+        write(out, lhs);
+        out.push_str(relation(*op));
+        wrap(out, end, LEVEL_ADD);
+    } else {
+        write(out, domain);
+    }
+}
+
+fn relation(op: RelOp) -> &'static str {
+    match op {
+        RelOp::Lt => " < ",
+        RelOp::Le => " <= ",
+        RelOp::Gt => " > ",
+        RelOp::Ge => " >= ",
+        RelOp::Ne => " != ",
+    }
 }
 
 /// Leses navnet som ett symbol uten kontekst?
@@ -209,13 +245,7 @@ fn write(out: &mut String, e: &Expr) {
         }
         Expr::Relation { op, lhs, rhs } => {
             wrap(out, lhs, LEVEL_ADD);
-            out.push_str(match op {
-                RelOp::Lt => " < ",
-                RelOp::Le => " <= ",
-                RelOp::Gt => " > ",
-                RelOp::Ge => " >= ",
-                RelOp::Ne => " != ",
-            });
+            out.push_str(relation(*op));
             wrap(out, rhs, LEVEL_ADD);
         }
         Expr::Assign { .. } => out.push_str(&to_text(e)),

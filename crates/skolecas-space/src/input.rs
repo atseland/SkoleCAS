@@ -48,10 +48,10 @@ pub fn classify_with(
     written_out: &dyn Fn(&Expr) -> Expr,
 ) -> Option<Input3> {
     let (name, kind) = match expr {
-        Expr::Assign { name, params: Some(params), value } => {
+        Expr::Assign { name, params: Some(params), value, .. } => {
             (Some(name.clone()), classify_function(params, value, env)?)
         }
-        Expr::Assign { name, params: None, value } => {
+        Expr::Assign { name, params: None, value, .. } => {
             (Some(name.clone()), classify_with(value, env, written_out)?.kind)
         }
         Expr::Equation { lhs, rhs } => (None, classify_equation(lhs, rhs, env, written_out)?),

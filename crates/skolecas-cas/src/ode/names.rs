@@ -53,7 +53,7 @@ fn find_derivatives(e: &Expr, found: &mut BTreeMap<String, u32>, arguments: &mut
 pub(super) fn as_equation(e: &Expr) -> Result<(Expr, Expr)> {
     match e {
         Expr::Equation { lhs, rhs } => Ok(((**lhs).clone(), (**rhs).clone())),
-        Expr::Assign { name, params, value } => {
+        Expr::Assign { name, params, value, .. } => {
             let head = match params {
                 Some(p) => {
                     Expr::call(name.clone(), p.iter().map(|s| Expr::symbol(s.clone())).collect())

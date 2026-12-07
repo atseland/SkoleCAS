@@ -136,11 +136,11 @@ impl Construction {
     /// Gi uttrykk uten funksjonshode den formen de lagres i: `x^2` blir `f(x) = x^2`.
     fn shape_input(&self, expr: Expr, keep: Option<&str>) -> Parsed {
         let (name, value) = match expr {
-            Expr::Assign { name, params: Some(params), value } => {
-                let expr = Expr::Assign { name: name.clone(), params: Some(params), value };
+            Expr::Assign { name, params: Some(params), value, domain } => {
+                let expr = Expr::Assign { name: name.clone(), params: Some(params), value, domain };
                 return Parsed { name: Some(name), expr };
             }
-            Expr::Assign { name, params: None, value } => (Some(name), *value),
+            Expr::Assign { name, params: None, value, .. } => (Some(name), *value),
             other => (None, other),
         };
         let structural = crate::space::is_space_value(&self.state, &value)
@@ -162,6 +162,7 @@ impl Construction {
             name: name.clone(),
             params: Some(vec!["x".to_owned()]),
             value: Box::new(value),
+            domain: None,
         };
         Parsed { name: Some(name), expr }
     }
@@ -172,11 +173,11 @@ impl Construction {
             return Ok(self.shape_input(expr, keep));
         }
         let (name, value) = match expr {
-            Expr::Assign { name, params: Some(params), value } => {
-                let expr = Expr::Assign { name: name.clone(), params: Some(params), value };
+            Expr::Assign { name, params: Some(params), value, domain } => {
+                let expr = Expr::Assign { name: name.clone(), params: Some(params), value, domain };
                 return Ok(Parsed { name: Some(name), expr });
             }
-            Expr::Assign { name, params: None, value } => (Some(name), *value),
+            Expr::Assign { name, params: None, value, .. } => (Some(name), *value),
             other => (None, other),
         };
         let found = symbolic::scan(&self.state, &value);
@@ -193,8 +194,12 @@ impl Construction {
                 .filter(|n| is_valid_name(n) && !taken.contains(n))
                 .unwrap_or_else(|| auto_name(ObjectKind::Function, |n| taken.contains(n)))
         });
-        let expr =
-            Expr::Assign { name: name.clone(), params: Some(vec![param]), value: Box::new(value) };
+        let expr = Expr::Assign {
+            name: name.clone(),
+            params: Some(vec![param]),
+            value: Box::new(value),
+            domain: None,
+        };
         Ok(Parsed { name: Some(name), expr })
     }
 

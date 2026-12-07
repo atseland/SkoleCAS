@@ -53,6 +53,7 @@ pub(super) fn single(c: char) -> Option<Tok> {
         '∧' => Tok::And,
         '∨' => Tok::Or,
         '¬' => Tok::Not,
+        '∈' => Tok::Elem,
         _ => return None,
     })
 }

@@ -70,6 +70,7 @@ pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};
 
 pub mod combinatorics;
 pub mod commands;
+pub mod domain;
 pub mod format;
 pub mod polynomial;
 pub mod sequence;

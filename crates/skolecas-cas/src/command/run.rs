@@ -96,6 +96,17 @@ fn alone(rest: &[Expr], wrong: Wrong) -> Result<()> {
 
 /// `Løs(likning)`, `Løs(likning, variabel)` og eventuelle antakelser eller et intervall etter det.
 fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
+    // `Løs(f(x) = 16)` med `f` definert på en mengde: likningen kommer med mengdens ulikheter,
+    // som om de var skrevet etter variabelen.
+    let (first, restriction) = match first {
+        Expr::Assign { name, params: Some(_), value, domain: Some(domain) } if name.is_empty() => {
+            (&**value, Some((first, &**domain)))
+        }
+        other => (other, None),
+    };
+    let extended =
+        restriction.and_then(|(wrapper, domain)| restricted_solve(wrapper, rest, domain));
+    let rest = extended.as_deref().unwrap_or(rest);
     let (vars, extra) = match rest.split_first() {
         Some((v, extra)) => match variables(v) {
             Some(vars) => (vars, extra),
@@ -150,13 +161,34 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
     Ok(solutions(list))
 }
 
+/// Argumentene til `Løs` med ulikhetene i definisjonsmengden `domain` lagt til etter variabelen.
+/// `None` når brukeren selv ga et intervall, eller mengden ikke bare er grenser på variabelen.
+fn restricted_solve(wrapper: &Expr, rest: &[Expr], domain: &Expr) -> Option<Vec<Expr>> {
+    let Expr::Assign { params: Some(params), value, .. } = wrapper else { return None };
+    let (var, extra) = match rest.split_first() {
+        Some((v, extra)) if variables(v).is_some() => (variables(v)?, extra),
+        _ => (vec![params.first()?.clone()], rest),
+    };
+    let [var] = var.as_slice() else { return None };
+    if !extra.is_empty() || value.free_symbols().is_empty() {
+        return None;
+    }
+    let mut leaves = Vec::new();
+    super::leaves(domain, BinaryOp::And, &mut leaves);
+    leaves.iter().all(|l| bounds_on(l, var).is_some()).then(|| {
+        let mut out = vec![Expr::symbol(var.clone())];
+        out.extend(leaves.into_iter().cloned());
+        out
+    })
+}
+
 fn numeric_solve(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let list = match rest {
         [] => crate::nsolve(first, &[])?,
         [Expr::Equation { lhs, rhs }] => {
             crate::nsolve_near(first, symbol(lhs).ok_or_else(wrong)?, real(rhs)?)?
         }
-        [Expr::Assign { name, params: None, value }] => {
+        [Expr::Assign { name, params: None, value, .. }] => {
             crate::nsolve_near(first, name, real(value)?)?
         }
         [v] => crate::nsolve(first, &variables(v).ok_or_else(wrong)?)?,
@@ -254,7 +286,7 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
                 .iter()
                 .map(|e| match e {
                     Expr::Equation { lhs, rhs } => Some((symbol(lhs)?.to_owned(), (**rhs).clone())),
-                    Expr::Assign { name, params: None, value } => {
+                    Expr::Assign { name, params: None, value, .. } => {
                         Some((name.clone(), (**value).clone()))
                     }
                     _ => None,
@@ -270,6 +302,7 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
 /// Nullpunkter, topp-, bunn-, terrasse- og vendepunkter.
 fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (f, hint) = function(first)?;
+    let f = keep_domain(first, f);
     let (var, range, ends) = match rest {
         [] => (variable_of(&f, hint)?, None, None),
         [v] => (symbol(v).ok_or_else(wrong)?.to_owned(), None, None),
@@ -321,8 +354,9 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         Expr::Equation { rhs, .. } => rhs,
         other => other,
     };
-    let (f, hint) = function(f)?;
-    crate::tangent(&f, &variable_of(&f, hint)?, at)
+    let (body, hint) = function(f)?;
+    let var = variable_of(&body, hint)?;
+    crate::tangent(&keep_domain(f, body), &var, at)
 }
 
 fn limit(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {

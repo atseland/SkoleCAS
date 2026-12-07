@@ -305,13 +305,18 @@ fn substitute(
             };
             Expr::Call { name: new, args }
         }
-        Expr::Assign { name, params, value } => {
+        Expr::Assign { name, params, value, domain } => {
             let mut inner = bound.to_vec();
             inner.extend(params.iter().flatten().cloned());
             Expr::Assign {
                 name: name.clone(),
                 params: params.clone(),
                 value: Box::new(substitute(value, map, &inner)?),
+                domain: domain
+                    .as_ref()
+                    .map(|d| substitute(d, map, &inner))
+                    .transpose()?
+                    .map(Box::new),
             }
         }
         Expr::Text(text) => {

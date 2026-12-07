@@ -379,15 +379,15 @@ pub(crate) struct Classified {
 /// Topp-, bunn- og terrassepunktene til `f`, i stigende rekkefølge etter `x`. Typen følger av
 /// fortegnet til `f'` på hver side av punktet, ikke av `f''`, som er null i `x⁴` og `x³`.
 ///
-/// Med `ends` er definisjonsmengden det lukkede intervallet `range`. Endepunktene teller da med
-/// som topp- eller bunnpunkt etter hvilken vei `f` går inn i intervallet, og et punkt som ligger
-/// i et endepunkt, rapporteres bare der. Et endepunkt der `f` ikke er definert, er åpent og tas
-/// ikke med.
+/// Med `ends` er det endepunkter av definisjonsmengden (nedre og øvre; en ende som mangler, er
+/// uendelig). De teller med som topp- eller bunnpunkt etter hvilken vei `f` går inn i mengden, og
+/// et punkt som ligger i et endepunkt, rapporteres bare der. Et endepunkt der `f` ikke er definert
+/// (mengden er åpen der), er aldri et punkt.
 pub(crate) fn stationary(
     f: &Node,
     var: &str,
     range: Option<(f64, f64)>,
-    ends: Option<(Root, Root)>,
+    ends: [Option<Root>; 2],
     domain: &[Constraint],
     wanted: &[PointKind],
 ) -> Result<Vec<Classified>> {
@@ -405,7 +405,10 @@ pub(crate) fn stationary(
         }
     }
     let slope = Fun::new(&scan.d, var)?;
-    for (root, inward) in ends.into_iter().flat_map(|(a, b)| [(a, 1.0), (b, -1.0)]) {
+    let [lower, upper] = ends;
+    for (root, inward) in
+        [(lower, 1.0), (upper, -1.0)].into_iter().filter_map(|(root, inward)| Some((root?, inward)))
+    {
         let Some(at) = numeric::value(&root.value) else { continue };
         if !domain.iter().all(|c| c.holds(var, &root)) || !just_inside(domain, var, at, inward)? {
             continue;

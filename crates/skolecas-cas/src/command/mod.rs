@@ -174,6 +174,20 @@ fn function(e: &Expr) -> Result<(Expr, Option<String>)> {
     }
 }
 
+/// Funksjonen `body` med definisjonsmengden `source` ga den, om den har en. Kommandoene som skal
+/// holde seg innenfor mengden (nullpunkter, topp- og bunnpunkter, tangent), får denne formen.
+fn keep_domain(source: &Expr, body: Expr) -> Expr {
+    match source {
+        Expr::Assign { name, params: Some(params), domain: Some(domain), .. } => Expr::Assign {
+            name: name.clone(),
+            params: Some(params.clone()),
+            value: Box::new(body),
+            domain: Some(domain.clone()),
+        },
+        _ => body,
+    }
+}
+
 fn variable_of(f: &Expr, hint: Option<String>) -> Result<String> {
     match hint {
         Some(v) => Ok(v),
@@ -269,7 +283,7 @@ fn implicit_products(e: &Expr, var: &str) -> Expr {
         Expr::Binary { op, lhs, rhs } => Expr::binary(*op, go(lhs), go(rhs)),
         Expr::Unary { op, expr } => Expr::unary(*op, go(expr)),
         Expr::Equation { lhs, rhs } => Expr::equation(go(lhs), go(rhs)),
-        Expr::Assign { name, params: None, value } => {
+        Expr::Assign { name, params: None, value, .. } => {
             Expr::equation(Expr::symbol(name.clone()), go(value))
         }
         other => match constant(other, false) {

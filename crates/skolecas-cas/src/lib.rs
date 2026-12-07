@@ -102,9 +102,12 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
             start_closed: *start_closed,
             end_closed: *end_closed,
         },
-        Expr::Assign { name, params, value } => {
-            Expr::Assign { name: name.clone(), params: params.clone(), value: Box::new(go(value)?) }
-        }
+        Expr::Assign { name, params, value, domain } => Expr::Assign {
+            name: name.clone(),
+            params: params.clone(),
+            value: Box::new(go(value)?),
+            domain: domain.clone(),
+        },
         Expr::Text(_) => expr.clone(),
         Expr::Call { name, args } if name == condition::WHEN => {
             let mut out = Vec::with_capacity(args.len());
@@ -229,7 +232,7 @@ pub fn factor(expr: &Expr) -> Result<Expr> {
 /// `navn = verdi` på øverste nivå er en likning når den skal løses.
 fn as_equations(expr: &Expr) -> Expr {
     match expr {
-        Expr::Assign { name, params: None, value } => {
+        Expr::Assign { name, params: None, value, .. } => {
             Expr::equation(Expr::symbol(name.clone()), (**value).clone())
         }
         Expr::Assign { value, .. } => (**value).clone(),
@@ -462,7 +465,8 @@ pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
     })
 }
 
-/// Definisjonsbetingelsene til en funksjon slik den er skrevet.
+/// Definisjonsbetingelsene til en funksjon: de implisitte slik den er skrevet, og den
+/// definisjonsmengden brukeren ga den (`f(x) := …, 0 <= x < 5`), i samme form.
 fn domain_of(expr: &Expr, var: &str) -> Result<Vec<constraint::Constraint>> {
     let body = body(expr)?;
     if solve::has_unreal_constant(body) {
@@ -470,7 +474,36 @@ fn domain_of(expr: &Expr, var: &str) -> Result<Vec<constraint::Constraint>> {
     }
     let mut out = Vec::new();
     constraint::as_written(body, var, &mut out);
+    if let Expr::Assign { domain: Some(domain), .. } = expr {
+        constraint::given(domain, &mut out)?;
+    }
     Ok(out)
+}
+
+/// Endene av den oppgitte definisjonsmengden, som tall og som eksakte uttrykk. En ende som mangler
+/// eller ikke kan regnes ut, er `None`.
+struct Ends {
+    lower: Option<(f64, Expr)>,
+    upper: Option<(f64, Expr)>,
+}
+
+impl Ends {
+    /// Intervallet det kan letes numerisk i, når begge endene er endelige.
+    fn range(&self) -> Option<(f64, f64)> {
+        let (a, b) = (self.lower.as_ref()?.0, self.upper.as_ref()?.0);
+        (a < b).then_some((a, b))
+    }
+}
+
+fn given_ends(expr: &Expr, var: &str) -> Option<Ends> {
+    let Expr::Assign { domain: Some(domain), .. } = expr else { return None };
+    let bounds = skolecas_expr::domain::bounds(domain, var).ok()?;
+    let value = |b: Option<skolecas_expr::domain::Bound>| {
+        let e = b?.value;
+        let exact = simplify::simplify(&convert::from_expr(&e).ok()?).ok()?;
+        Some((numeric::value(&exact)?, e))
+    };
+    Some(Ends { lower: value(bounds.lower), upper: value(bounds.upper) })
 }
 
 /// Nullpunktene til en funksjon som likninger `x = …`, eventuelt bare i et intervall.
@@ -483,7 +516,17 @@ pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Ex
         {
             return Err(CasError::Unsupported(msg!("cas.zeroOnInterval", from = from, to = to)));
         }
-        let found = analysis::roots(&f, var, range, &domain);
+        let mut found = analysis::roots(&f, var, range, &domain);
+        // Med en oppgitt definisjonsmengde løses likningen først eksakt, og mengden fjerner
+        // løsningene utenfor. Går det ikke, letes det numerisk i mengden.
+        let mut range = range;
+        if range.is_none()
+            && matches!(found, Err(CasError::CannotSolve))
+            && let Some(inside) = given_ends(expr, var).and_then(|e| e.range())
+        {
+            range = Some(inside);
+            found = analysis::roots(&f, var, range, &domain);
+        }
         // Et numerisk søk uten treff er ikke et bevis for at det ikke finnes nullpunkter.
         let found = match (found, range) {
             (Ok(list), Some((a, b)))
@@ -522,7 +565,8 @@ fn bound(v: f64) -> Expr {
 
 /// Punktene av typene `wanted` (topp, bunn, terrasse) i stigende rekkefølge etter `x`, med typen
 /// hvert har. `ends` er endepunktene av det lukkede intervallet `range`; uten dem er
-/// definisjonsmengden slik uttrykket er skrevet.
+/// definisjonsmengden slik uttrykket er skrevet, eller den oppgitte mengden funksjonen har. Bare
+/// et lukket endepunkt av mengden er et punkt.
 pub fn stationary_points(
     expr: &Expr,
     var: &str,
@@ -536,12 +580,18 @@ pub fn stationary_points(
             numeric::value(&value).ok_or(CasError::Undefined)?;
             Ok(solve::Root::exact(value))
         };
-        let ends = ends.map(|(a, b)| Ok::<_, CasError>((root(a)?, root(b)?))).transpose()?;
+        let (mut range, mut found_ends) = (range, [None, None]);
+        if let Some((a, b)) = ends {
+            found_ends = [Some(root(a)?), Some(root(b)?)];
+        } else if let Some(given) = given_ends(expr, var) {
+            range = range.or(given.range());
+            found_ends = [given.lower, given.upper].map(|end| end.and_then(|(_, e)| root(&e).ok()));
+        }
         let found = analysis::stationary(
             &function_node(expr)?,
             var,
             range,
-            ends,
+            found_ends,
             &domain_of(expr, var)?,
             wanted,
         )?;
@@ -552,6 +602,7 @@ pub fn stationary_points(
 /// Vendepunkter.
 pub fn inflection_points(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
     budget::run(&[expr], || {
+        let range = range.or_else(|| given_ends(expr, var).and_then(|e| e.range()));
         analysis::inflections(&function_node(expr)?, var, range, &domain_of(expr, var)?)
     })
 }

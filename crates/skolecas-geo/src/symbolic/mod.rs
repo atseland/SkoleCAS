@@ -62,6 +62,9 @@ pub enum Binding {
     Function {
         params: Vec<String>,
         body: Expr,
+        /// Definisjonsmengden brukeren ga funksjonen: ulikheter om `params[0]`
+        /// (se [`skolecas_expr::domain`]).
+        domain: Option<Expr>,
     },
     /// Et uttrykk som kan vise til andre navn.
     Value(Expr),
@@ -167,9 +170,10 @@ pub fn is_single_command(expr: &Expr, lookup: &dyn Lookup) -> bool {
 
 /// Sett inn definisjonene, regn ut kommandoene og forenkle.
 pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
-    let mut evaluator = Evaluator { lookup, expansions: 0, sequences: Tables::default() };
+    let mut evaluator =
+        Evaluator { lookup, expansions: 0, sequences: Tables::default(), restrictions: Vec::new() };
     match expr {
-        Expr::Assign { name, params, value } => {
+        Expr::Assign { name, params, value, domain } => {
             let bound: Names = params.iter().flatten().cloned().collect();
             let mut result = finish(&mut evaluator, value, &bound)?;
             // `f(x) = LøsODE(…)` er høyresiden i løsningen.
@@ -179,7 +183,12 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                     _ => return Err(msg!("geo.noLongerOneFunction")),
                 };
             }
-            Ok(Expr::Assign { name: name.clone(), params: params.clone(), value: Box::new(result) })
+            Ok(Expr::Assign {
+                name: name.clone(),
+                params: params.clone(),
+                value: Box::new(result),
+                domain: domain.clone(),
+            })
         }
         other => finish(&mut evaluator, other, &Names::new()),
     }
@@ -203,12 +212,18 @@ fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<E
 
 /// Sett inn definisjonene uten å forenkle (kommandoene regnes ut).
 pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
-    let mut evaluator = Evaluator { lookup, expansions: 0, sequences: Tables::default() };
+    let mut evaluator =
+        Evaluator { lookup, expansions: 0, sequences: Tables::default(), restrictions: Vec::new() };
     match expr {
-        Expr::Assign { name, params, value } => {
+        Expr::Assign { name, params, value, domain } => {
             let bound: Names = params.iter().flatten().cloned().collect();
             let result = evaluator.walk(value, &bound, &Names::new(), 0)?;
-            Ok(Expr::Assign { name: name.clone(), params: params.clone(), value: Box::new(result) })
+            Ok(Expr::Assign {
+                name: name.clone(),
+                params: params.clone(),
+                value: Box::new(result),
+                domain: domain.clone(),
+            })
         }
         other => evaluator.walk(other, &Names::new(), &Names::new(), 0),
     }
@@ -229,7 +244,7 @@ pub(crate) fn written_out(expr: &Expr, lookup: &dyn Lookup) -> Expr {
 /// Sett inn funksjonene med høyst `variables` variabler.
 fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, depth: u32) -> Expr {
     let function = |name: &str| match lookup.binding(name) {
-        Some(Binding::Function { params, body }) if params.len() <= variables && depth < 6 => {
+        Some(Binding::Function { params, body, .. }) if params.len() <= variables && depth < 6 => {
             Some((params, body))
         }
         _ => None,

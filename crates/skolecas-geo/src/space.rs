@@ -148,7 +148,7 @@ pub(crate) fn claims(state: &State, name: &str, args: &[Expr]) -> bool {
 /// Kommandoer med to løsninger (`Skjæring(linje, kule)`) deles i ett uttrykk per løsning.
 pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
     let (name, value) = match expr {
-        Expr::Assign { name, params: None, value } => (Some(name), &**value),
+        Expr::Assign { name, params: None, value, .. } => (Some(name), &**value),
         other => (None, other),
     };
     let Expr::Call { name: call, args } = value else { return None };
@@ -160,9 +160,12 @@ pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
                     args.iter().cloned().chain([Expr::int(index)]).collect(),
                 );
                 match name.filter(|_| index == 1) {
-                    Some(name) => {
-                        Expr::Assign { name: name.clone(), params: None, value: Box::new(value) }
-                    }
+                    Some(name) => Expr::Assign {
+                        name: name.clone(),
+                        params: None,
+                        value: Box::new(value),
+                        domain: None,
+                    },
                     None => value,
                 }
             })

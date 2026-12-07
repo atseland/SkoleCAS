@@ -210,10 +210,11 @@ pub fn degree_solutions(question: &Expr, answer: &Expr) -> Option<Expr> {
         _ => None,
     };
     match answer {
-        Expr::Assign { name, params, value } => Some(Expr::Assign {
+        Expr::Assign { name, params, value, domain } => Some(Expr::Assign {
             name: name.clone(),
             params: params.clone(),
             value: Box::new(list(value)?),
+            domain: domain.clone(),
         }),
         other => list(other),
     }

@@ -618,11 +618,20 @@ impl<'a> GeoEnv<'a> {
     /// Verdien av et funksjonsobjekt. `None` hvis det ikke er en funksjon av så mange variabler.
     pub(crate) fn function(&self, id: ObjectId, args: &[f64]) -> Option<f64> {
         let object = self.state.objects.get(&id)?;
-        let Some(Expr::Assign { params: Some(params), value, .. }) = object.effective_expr() else {
+        let Some(Expr::Assign { params: Some(params), value, domain, .. }) =
+            object.effective_expr()
+        else {
             return None;
         };
         if params.len() != args.len() {
             return None;
+        }
+        // Utenfor definisjonsmengden er funksjonen udefinert.
+        if let (Some(domain), [param, ..], [x, ..]) = (domain, params.as_slice(), args)
+            && let Ok(bounds) = skolecas_expr::domain::bounds(domain, param)
+            && bounds.admits(*x, self) == Some(false)
+        {
+            return Some(f64::NAN);
         }
         if !object.value.is_defined() {
             return Some(f64::NAN);

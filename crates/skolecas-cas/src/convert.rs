@@ -125,7 +125,7 @@ pub(crate) fn truth(test: &Expr) -> Result<Option<bool>> {
 pub(crate) fn difference(expr: &Expr) -> Result<Node> {
     match expr {
         Expr::Equation { lhs, rhs } => Ok(node::sub(from_expr(lhs)?, from_expr(rhs)?)),
-        Expr::Assign { name, params: None, value } => {
+        Expr::Assign { name, params: None, value, .. } => {
             Ok(node::sub(Node::Sym(name.clone()), from_expr(value)?))
         }
         other => from_expr(other),

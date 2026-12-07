@@ -87,7 +87,9 @@ fn placeholders(text: &str) -> (String, Vec<usize>) {
 /// `f(x) = 0` er en likning, ikke en ny definisjon, når raden løses eller `f` allerede er en
 /// funksjon og høyresiden ikke bruker parameteren. `:=` definerer alltid.
 fn as_equation(saved: &Row, expr: Expr, c: &Construction, locals: &Locals) -> Expr {
-    let Expr::Assign { name, params: Some(params), value } = &expr else { return expr };
+    let Expr::Assign { name, params: Some(params), value, domain: None } = &expr else {
+        return expr;
+    };
     if saved.input.contains(":=") {
         return expr;
     }
@@ -194,9 +196,12 @@ fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
         Expr::Call { name, args } => Expr::Call { name: name.clone(), args: all(args) },
         Expr::List(v) => Expr::List(all(v)),
         Expr::Tuple(v) => Expr::Tuple(all(v)),
-        Expr::Assign { name, params, value } => {
-            Expr::Assign { name: name.clone(), params: params.clone(), value: boxed(value) }
-        }
+        Expr::Assign { name, params, value, domain } => Expr::Assign {
+            name: name.clone(),
+            params: params.clone(),
+            value: boxed(value),
+            domain: domain.as_ref().map(|d| boxed(d)),
+        },
         Expr::Matrix(rows) => Expr::Matrix(rows.iter().map(|r| all(r)).collect()),
         Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
             start: boxed(start),
@@ -469,7 +474,7 @@ fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
 /// La senere rader se det raden definerer. En rad uten svar skygger for navnet.
 fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcome {
     definitions.remove(name);
-    let Some(Expr::Assign { params, value, .. }) = &outcome.result else { return outcome };
+    let Some(Expr::Assign { params, value, domain, .. }) = &outcome.result else { return outcome };
     let mut free = value.free_symbols();
     for p in params.iter().flatten() {
         free.remove(p);
@@ -477,7 +482,8 @@ fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcom
     if free.contains(name) {
         return Outcome::failed(msg!("circular", name = name));
     }
-    let definition = Definition::plain(params.clone(), (**value).clone());
+    let definition =
+        Definition::plain(params.clone(), (**value).clone()).on(domain.as_deref().cloned());
     definitions.insert(name.to_owned(), definition);
     outcome
 }
@@ -760,7 +766,7 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
         };
         let definition = defines(&saved.input, saved.mode, &expr).map(|(n, f)| (n.to_owned(), f));
         let full = substitute(&expr, &built).map(|full| match full {
-            Expr::Assign { name, params, value } => {
+            Expr::Assign { name, params, value, domain } => {
                 // Parametrene skygger for definisjoner med samme navn.
                 let own: Vec<Source> = sources
                     .iter()
@@ -770,7 +776,7 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
                 let value = inline(&value, &own);
                 match cas_engine::command_of(saved.mode) {
                     Some(_) => cas_engine::with_command(saved.mode, &value),
-                    None => Expr::Assign { name, params, value: Box::new(value) },
+                    None => Expr::Assign { name, params, value: Box::new(value), domain },
                 }
             }
             other => cas_engine::with_command(saved.mode, &inline(&other, &sources)),

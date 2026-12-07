@@ -33,7 +33,7 @@ pub fn to_latex(e: &Expr) -> String {
             };
             format!("{} {op} {}", to_latex(lhs), to_latex(rhs))
         }
-        Expr::Assign { name, params, value } => {
+        Expr::Assign { name, params, value, domain } => {
             let head = match params {
                 Some(p) => {
                     let p: Vec<_> = p.iter().map(|p| symbol(p)).collect();
@@ -41,10 +41,12 @@ pub fn to_latex(e: &Expr) -> String {
                 }
                 None => symbol(name),
             };
+            let tail =
+                domain.as_ref().map_or_else(String::new, |d| format!(r",\; {}", domain_latex(d)));
             if params.is_none() && level(value) < LEVEL_ADD {
-                format!(r"{head}\colon\ {}", to_latex(value))
+                format!(r"{head}\colon\ {}{tail}", to_latex(value))
             } else {
-                format!("{head} = {}", to_latex(value))
+                format!("{head} = {}{tail}", to_latex(value))
             }
         }
         Expr::Matrix(rows) => {
@@ -195,6 +197,25 @@ fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> String {
             format!("{left} {sym} {right}")
         }
     }
+}
+
+/// Definisjonsmengden som en kjede `0 \le x < 5` når den har to grenser.
+fn domain_latex(domain: &Expr) -> String {
+    if let Expr::Binary { op: BinaryOp::And, lhs, rhs } = domain
+        && let (Expr::Relation { rhs: middle, .. }, Expr::Relation { op, lhs: again, rhs: end }) =
+            (&**lhs, &**rhs)
+        && middle == again
+    {
+        let sign = match op {
+            RelOp::Lt => "<",
+            RelOp::Le => r"\le",
+            RelOp::Gt => ">",
+            RelOp::Ge => r"\ge",
+            RelOp::Ne => r"\ne",
+        };
+        return format!("{} {sign} {}", to_latex(lhs), to_latex(end));
+    }
+    to_latex(domain)
 }
 
 fn starts_negative(e: &Expr) -> bool {

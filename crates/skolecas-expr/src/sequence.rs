@@ -56,13 +56,31 @@ pub(crate) fn is_tail_part(part: &Expr, name: &str, param: &str) -> bool {
     start_value(part).is_some_and(|(n, _, _)| n == name) || first_index(part, param).is_some()
 }
 
+/// Står `name(…)` et sted i uttrykket?
+pub(crate) fn calls(expr: &Expr, name: &str) -> bool {
+    matches!(expr, Expr::Call { name: n, .. } if n == name)
+        || expr.children().into_iter().any(|c| calls(c, name))
+}
+
+/// Er `formel, deler …` en følge og ikke en funksjon med definisjonsmengde? Én regel for parseren
+/// og for lesingen av det lagrede: det er en følge når en del er en startverdi `a(1) = 2`, eller
+/// formelen kaller seg selv (`a(n-1)`). En eksplisitt formel med bare `n >= 1` etter seg er en
+/// funksjon med definisjonsmengde (`f(x) := x^2, x >= 3`).
+pub(crate) fn is_sequence(name: &str, formula: &Expr, tail: &[Expr]) -> bool {
+    tail.iter().any(|p| start_value(p).is_some_and(|(n, _, _)| n == name)) || calls(formula, name)
+}
+
 /// Delene av en definisjon `a(n) := formel, startverdier …`; `None` for alt annet.
 pub fn parts(expr: &Expr) -> Option<SequenceParts<'_>> {
-    let Expr::Assign { name, params: Some(params), value } = expr else { return None };
+    let Expr::Assign { name, params: Some(params), value, domain: None } = expr else {
+        return None;
+    };
     let ([param], Expr::List(items)) = (params.as_slice(), &**value) else { return None };
     let (formula, starts) = items.split_first()?;
-    (!starts.is_empty() && starts.iter().all(|p| is_tail_part(p, name, param)))
-        .then_some(SequenceParts { name, param, formula, starts })
+    (!starts.is_empty()
+        && starts.iter().all(|p| is_tail_part(p, name, param))
+        && is_sequence(name, formula, starts))
+    .then_some(SequenceParts { name, param, formula, starts })
 }
 
 /// Startverdiene og `n >= k` i delene, hver for seg.

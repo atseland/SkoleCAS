@@ -222,6 +222,7 @@ impl State {
             name: object.name.clone(),
             params: None,
             value: Box::new(value),
+            domain: None,
         };
         Ok(match &object.definition {
             Definition::FreePoint { x, y } => named(Expr::Tuple(vec![literal(*x)?, literal(*y)?])),

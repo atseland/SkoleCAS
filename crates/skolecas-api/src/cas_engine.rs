@@ -22,15 +22,23 @@ pub(crate) struct Definition {
     /// Er navnet en rekursiv følge, er det dette som gjelder, og `params` og `value` er bare
     /// fyll (`None` og `0`).
     pub sequence: Option<Sequence>,
+    /// Definisjonsmengden brukeren ga funksjonen (`f(x) := …, 0 <= x < 5`). Er med i
+    /// sammenligningen, så et husket svar ikke overlever at bare mengden endres.
+    pub domain: Option<Expr>,
 }
 
 impl Definition {
     pub(crate) fn plain(params: Option<Vec<String>>, value: Expr) -> Self {
-        Definition { params, value, sequence: None }
+        Definition { params, value, sequence: None, domain: None }
+    }
+
+    /// En funksjon med definisjonsmengde.
+    pub(crate) fn on(self, domain: Option<Expr>) -> Self {
+        Definition { domain, ..self }
     }
 
     pub(crate) fn sequence(sequence: Sequence) -> Self {
-        Definition { params: None, value: Expr::int(0), sequence: Some(sequence) }
+        Definition { params: None, value: Expr::int(0), sequence: Some(sequence), domain: None }
     }
 }
 
@@ -136,9 +144,11 @@ impl Lookup for Scope<'_> {
         self.looked_up.borrow_mut().entry(name.to_owned()).or_insert_with(|| found.cloned());
         found.map(|d| match (&d.sequence, &d.params) {
             (Some(sequence), _) => Binding::Sequence(sequence.clone()),
-            (None, Some(params)) => {
-                Binding::Function { params: params.clone(), body: d.value.clone() }
-            }
+            (None, Some(params)) => Binding::Function {
+                params: params.clone(),
+                body: d.value.clone(),
+                domain: d.domain.clone(),
+            },
             (None, None) => Binding::Value(d.value.clone()),
         })
     }
@@ -166,7 +176,7 @@ fn calls(expr: &Expr, op: CasOp) -> bool {
 /// `a = verdi` skrevet på en rad er en likning når raden skal løses.
 fn equation(expr: &Expr) -> Expr {
     match expr {
-        Expr::Assign { name, params: None, value } => {
+        Expr::Assign { name, params: None, value, .. } => {
             Expr::equation(Expr::symbol(name.clone()), (**value).clone())
         }
         Expr::List(items) => Expr::List(items.iter().map(equation).collect()),
@@ -313,8 +323,8 @@ pub(crate) fn definitions(c: &Construction) -> Definitions {
     c.objects()
         .filter_map(|o| {
             let definition = match lookup.binding(&o.name)? {
-                Binding::Function { params, body } => {
-                    Definition::plain(Some(params), measured(&body))
+                Binding::Function { params, body, domain } => {
+                    Definition::plain(Some(params), measured(&body)).on(domain)
                 }
                 Binding::Value(value) => Definition::plain(None, measured(&value)),
                 Binding::Unusable | Binding::Sequence(_) => return None,

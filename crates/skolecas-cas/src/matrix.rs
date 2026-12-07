@@ -528,7 +528,7 @@ fn equation(lhs: &Expr, rhs: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
 pub(crate) fn solve(first: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
     crate::budget::run(&[first], || match first {
         Expr::Equation { lhs, rhs } => equation(lhs, rhs, vars),
-        Expr::Assign { name, params: None, value } => {
+        Expr::Assign { name, params: None, value, .. } => {
             equation(&Expr::symbol(name.clone()), value, vars)
         }
         Expr::Relation { .. } | Expr::List(_) => unsupported(msg!("cas.matrixSystem")),

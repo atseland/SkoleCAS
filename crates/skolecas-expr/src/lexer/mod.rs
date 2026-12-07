@@ -76,6 +76,8 @@ pub(crate) enum Tok {
     And,
     Or,
     Not,
+    /// `∈`: «ligger i», brukt i definisjonsmengden `x ∈ [0, 5⟩`.
+    Elem,
     Eof,
 }
 

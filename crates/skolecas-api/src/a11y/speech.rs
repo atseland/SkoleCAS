@@ -226,7 +226,7 @@ impl Speaker {
                 let word = self.relation_word(*op);
                 format!("{} {word} {}", self.say(lhs, false), self.say(rhs, tail))
             }
-            Expr::Assign { name, params, value } => {
+            Expr::Assign { name, params, value, domain } => {
                 let head = match params {
                     Some(p) => {
                         let p: Vec<String> = p.iter().map(|p| self.symbol(p)).collect();
@@ -245,7 +245,11 @@ impl Speaker {
                 if params.is_none() && condition {
                     return format!("{head}: {}", self.say(value, tail));
                 }
-                format!("{head} {} {}", self.lang.equals(), self.say(value, tail))
+                let said = format!("{head} {} {}", self.lang.equals(), self.say(value, tail));
+                match domain {
+                    Some(domain) => format!("{said}, {}", self.say(domain, tail)),
+                    None => said,
+                }
             }
             Expr::Matrix(rows) => {
                 let columns = rows.first().map_or(0, Vec::len);
