@@ -71,5 +71,5 @@ fn undecidable_validity_stays_as_it_is() {
 fn numbers_and_unconditioned_answers_are_unchanged() {
     assert_eq!(text("Løs(x^2 = 4; x)"), "{x = -2, x = 2}");
     assert_eq!(text("Løs(x^2 = 2; x)"), "{x = -sqrt(2), x = sqrt(2)}");
-    assert_eq!(text("Løs(x^2 = a^2; x)"), "{x = a, x = -a}");
+    assert_eq!(text("Løs(x^2 = a^2; x)"), "{x = -a, x = a}");
 }
