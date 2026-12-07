@@ -37,10 +37,23 @@ describe("Søk på grafer", () => {
   it("sier fra når søket er numerisk og avgrenset", async () => {
     await t.type("g(x) = sin(x)");
     await suggest("g", "Nullpunkter");
-    await t.page.getByText("Søkte numerisk fra x = -20 til x = 20").waitFor();
-    assert.equal((await points()).length, 13);
+    // Uten domene er det synlige utsnittet søkeområdet.
+    await t.page.getByText(/Søkte numerisk fra x = -?[\d.]+ til x = [\d.]+/).waitFor();
+    const count = (await points()).length;
+    assert.ok(count >= 5 && count <= 13, `${count} nullpunkter`);
     // Merknaden står også ved punktene etterpå.
-    await t.page.getByText("Funnet ved numerisk søk fra x = -20 til x = 20").first().waitFor();
+    await t.page.getByText(/Funnet ved numerisk søk fra x = -?[\d.]+ til x = [\d.]+/).first().waitFor();
+  });
+
+  it("følger utsnittet når grafen uten domene zoomes", async () => {
+    await t.type("g(x) = sin(x)");
+    await t.type("Nullpunkt(g)");
+    const first = async () => (await points())[0].decimalValue.text;
+    const before = await first();
+    assert.ok((await points()).length >= 5);
+    await t.page.getByRole("button", { name: "Zoom ut" }).first().click();
+    // Punktene har faste numre; det første følger den venstre kanten av utsnittet.
+    await t.until(async () => (await first()) !== before, "nullpunktet flyttet seg med utsnittet");
   });
 
   it("gir det samme når kommandoen skrives", async () => {
