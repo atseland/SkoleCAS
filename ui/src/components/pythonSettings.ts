@@ -1,77 +1,73 @@
-// Visningsvalgene for Python-delappen. Lagringen ligger i python/store.ts; når `AppSettings.python`
-// finnes i Rust, flyttes valgene dit (språk og tema står allerede i appens innstillinger).
-import { createRoot, createSignal } from "solid-js";
-import { recall as stored, remember as store } from "../python/store";
+// Visningsvalgene for Python-delappen. De ligger i appinnstillingene (`AppSettings.python`, Rust
+// renser og begrenser dem) og gjelder appen, ikke dokumentet.
+import type { AppSettings, PythonSettings } from "../generated/dto";
+import { PYTHON_FONT_SIZES, PYTHON_SPLIT_MAX, PYTHON_SPLIT_MIN } from "../generated/contract";
+import { appSettings, setAppSettings } from "../prefs";
+import { prefsApi } from "../prefsApi";
+import { fail } from "../state";
+import { coalescing } from "../queue";
 import type { Verbosity } from "../python/announcer";
 
-export const FONT_SIZES = [12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32];
-export type Layout = "auto" | "side" | "stacked";
+export const FONT_SIZES: readonly number[] = PYTHON_FONT_SIZES;
+export type Layout = PythonSettings["layout"];
 
 /** Kodefeltets andel av bredden ved side ved side, i prosent. */
-export const SPLIT_MIN = 25;
-export const SPLIT_MAX = 75;
+export const SPLIT_MIN = PYTHON_SPLIT_MIN;
+export const SPLIT_MAX = PYTHON_SPLIT_MAX;
 
-function setting<T extends string>(key: string, allowed: readonly T[], fallback: T) {
-  const [value, set] = createSignal(stored(key, (v) => (allowed as readonly string[]).includes(v), fallback) as T);
-  return [
-    value,
-    (next: T) => {
-      set(() => next);
-      store(key, next);
-    },
-  ] as const;
-}
+/** Valgene før appens innstillinger er hentet; samme som Rust gir som standard. */
+const DEFAULTS: PythonSettings = {
+  completion: true,
+  completionKeywords: true,
+  liveCheck: true,
+  wrap: false,
+  large: false,
+  layout: "auto",
+  verbosity: "summary",
+  fontSize: 15,
+  fontSizeLarge: 24,
+  split: 50,
+};
 
-function toggle(key: string, fallback: boolean) {
-  const [value, set] = setting(key, ["on", "off"] as const, fallback ? "on" : "off");
-  return [() => value() === "on", (on: boolean) => set(on ? "on" : "off")] as const;
-}
+const current = (): PythonSettings => appSettings()?.python ?? DEFAULTS;
 
-function number(key: string, valid: (n: number) => boolean, fallback: number) {
-  const [value, set] = createSignal(Number(stored(key, (v) => valid(Number(v)), String(fallback))));
-  return [
-    value,
-    (next: number) => {
-      set(next);
-      store(key, String(next));
-    },
-  ] as const;
-}
-
-const sizes = (n: number) => FONT_SIZES.includes(n);
-
-export const settings = createRoot(() => {
-  const [completion, setCompletion] = toggle("completion", true);
-  const [keywords, setKeywords] = toggle("completionKeywords", true);
-  const [liveCheck, setLiveCheck] = toggle("liveCheck", true);
-  const [wrap, setWrap] = toggle("wrap", false);
-  const [large, setLarge] = toggle("large", false);
-  const [layout, setLayout] = setting<Layout>("layout", ["auto", "side", "stacked"], "auto");
-  const [verbosity, setVerbosity] = setting<Verbosity>("verbosity", ["all", "summary", "status"], "summary");
-  const [normalSize, setNormalSize] = number("fontSize", sizes, 15);
-  // Storskjerm har sin egen skriftstørrelse, så bryteren alene gir lesbar tekst på tavla.
-  const [largeSize, setLargeSize] = number("fontSizeLarge", sizes, 24);
-  const [split, setSplit] = number("split", (n) => n >= SPLIT_MIN && n <= SPLIT_MAX, 50);
-  return {
-    completion,
-    setCompletion,
-    keywords,
-    setKeywords,
-    liveCheck,
-    setLiveCheck,
-    /** Storskjerm bryter alltid linjene. */
-    wrap: () => wrap() || large(),
-    wrapChoice: wrap,
-    setWrap,
-    large,
-    setLarge,
-    layout,
-    setLayout,
-    verbosity,
-    setVerbosity,
-    fontSize: () => (large() ? largeSize() : normalSize()),
-    setFontSize: (size: number) => (large() ? setLargeSize(size) : setNormalSize(size)),
-    split,
-    setSplit,
-  };
+/** Bare den nyeste lagringen sendes når flere kommer tett (skriftstørrelse, skillelinje). */
+const save = coalescing(async (next: AppSettings) => {
+  try {
+    await prefsApi.setAppSettings(next);
+  } catch (reason) {
+    fail(reason);
+  }
 });
+
+function choose(change: Partial<PythonSettings>) {
+  const all = appSettings();
+  if (!all) return;
+  const next = { ...all, python: { ...all.python, ...change } };
+  setAppSettings(next);
+  void save(next);
+}
+
+export const settings = {
+  completion: () => current().completion,
+  setCompletion: (completion: boolean) => choose({ completion }),
+  keywords: () => current().completionKeywords,
+  setKeywords: (completionKeywords: boolean) => choose({ completionKeywords }),
+  liveCheck: () => current().liveCheck,
+  setLiveCheck: (liveCheck: boolean) => choose({ liveCheck }),
+  /** Storskjerm bryter alltid linjene. */
+  wrap: () => current().wrap || current().large,
+  wrapChoice: () => current().wrap,
+  setWrap: (wrap: boolean) => choose({ wrap }),
+  large: () => current().large,
+  setLarge: (large: boolean) => choose({ large }),
+  layout: () => current().layout,
+  setLayout: (layout: Layout) => choose({ layout }),
+  verbosity: (): Verbosity => current().verbosity,
+  setVerbosity: (verbosity: Verbosity) => choose({ verbosity }),
+  // Storskjerm har sin egen skriftstørrelse, så bryteren alene gir lesbar tekst på tavla.
+  fontSize: () => (current().large ? current().fontSizeLarge : current().fontSize),
+  setFontSize: (size: number) => choose(current().large ? { fontSizeLarge: size } : { fontSize: size }),
+  split: () => current().split,
+  setSplit: (split: number) => choose({ split }),
+};

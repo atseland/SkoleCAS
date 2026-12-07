@@ -1041,7 +1041,6 @@
   "python.files.deleted": "{name} er slettet.",
   "python.files.badName": "Navnet kan ha bokstaver, tall, mellomrom, _ og -, og må slutte på {types}.",
   "python.files.taken": "Det finnes allerede en fil som heter {name}.",
-  "python.files.tooBig": "{name} er for stor. Filer kan være opptil 1 MB.",
   "python.files.created": "Programmet lagde {name}.",
   "python.files.changed": "Programmet endret {name}.",
   "python.files.show": "Vis",

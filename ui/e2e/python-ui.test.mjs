@@ -176,7 +176,8 @@ test("skriftstørrelsen gjelder både kode og resultat, og huskes", async () => 
   assert.equal(await size(), "15px");
   await app.page.getByRole("button", { name: "Større skrift" }).click();
   assert.equal(await size(), "16px");
-  assert.equal(await app.page.evaluate(() => localStorage.getItem("skolecas.python.fontSize")), "16");
+  // Valget lagres i appinnstillingene (Rust), ikke i nettleseren.
+  await app.until(async () => (await app.rpc("app_settings")).python.fontSize === 16, "lagret skriftstørrelse");
   await app.page.getByRole("button", { name: "Mindre skrift" }).click();
   assert.equal(await size(), "15px");
 });

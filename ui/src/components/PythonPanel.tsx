@@ -10,7 +10,8 @@ import "../styles/python.css";
 import { createMemo, createSignal, createUniqueId, onCleanup, onMount, Show, untrack } from "solid-js";
 import { t } from "../i18n";
 import { PythonRunner, type UserFile, type WrittenFile } from "../python/runner";
-import { copyImage, exportFile, loadPython, MAIN_FILE, openFile, savePython, saveBytes } from "../python/store";
+import { onPendingEdits } from "../documentScope";
+import { copyImage, exportFile, loadPython, MAIN_FILE, openFile, pythonSaved, savePython, saveBytes } from "../python/store";
 import { createAnnouncer } from "../python/announcer";
 import { createConsole } from "../python/consoleModel";
 import { figureText } from "../python/figureText";
@@ -35,8 +36,6 @@ const COPIED_MS = 2500;
 
 const baseName = (file: string) => file.replace(/\.py$/i, "");
 const extension = (name: string) => name.split(".").pop()?.toLowerCase() ?? "";
-/** Største fil som kan hentes inn fra maskinen. */
-const MAX_IMPORT_BYTES = 1_000_000;
 
 /** Det Arkiv-menyen kan be panelet om (koples til menyen i en senere bølge). «Ny» er dokumentets. */
 export interface PanelCommands {
@@ -76,6 +75,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
   let filesTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopWaiting: (() => void) | undefined;
   let pendingCode: string | null = null;
   let filesPending = false;
   /** Programmet slik det er lagret; teksten i editoren er nyere når eleven har skrevet. */
@@ -129,8 +129,14 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       setLoaded(true);
     });
     window.addEventListener("pagehide", flushSaves);
+    // Lagre, åpne og lukke venter på det eleven har skrevet.
+    stopWaiting = onPendingEdits(() => {
+      flushSaves();
+      return pythonSaved();
+    });
   });
   onCleanup(() => {
+    stopWaiting?.();
     flushSaves();
     window.removeEventListener("pagehide", flushSaves);
     runner.dispose();
@@ -296,12 +302,15 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   }
 
   async function importFile() {
-    const file = await openFile("data", FILE_TYPES.map((x) => `.${x}`).join(","));
-    if (!file) return false;
-    if (file.text.length > MAX_IMPORT_BYTES) {
-      announcer.alert(t("python.files.tooBig", { name: file.name }));
+    let file;
+    try {
+      file = await openFile("data");
+    } catch (reason) {
+      // Navn, størrelse og tegnsett sjekkes i Rust, som gir en melding på elevens språk.
+      announcer.alert(String(reason));
       return false;
     }
+    if (!file) return false;
     const exists = files().some((f) => f.name === file.name);
     const problem = exists ? null : invalidName(file.name, [fileName(), ...files().map((f) => f.name)]);
     if (problem) {
@@ -339,6 +348,13 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     { equals: (a, b) => a?.key === b?.key && a?.label === b?.label },
   );
 
+  /** Lagre en binærfil gjennom Rust; en feil (navn, størrelse) leses opp i stedet for å forsvinne. */
+  const saveFile = (name: string, bytes: Uint8Array | Blob) =>
+    saveBytes(name, bytes).catch((reason) => {
+      announcer.alert(String(reason));
+      return false;
+    });
+
   /** Kopier figuren eller tegningen som bilde. */
   async function copyFigure(n: number, png: ImageSource) {
     const ok = await copyImage(Promise.resolve(png()));
@@ -347,7 +363,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   }
 
   async function saveFigure(n: number, png: ImageSource) {
-    await saveBytes(`${baseName(fileName())}-${t("python.figureFile")}-${n}.png`, await png());
+    await saveFile(`${baseName(fileName())}-${t("python.figureFile")}-${n}.png`, await png());
   }
 
   /** «Kopier som bilde», med kjøring først når koden er endret siden sist. */
@@ -357,7 +373,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     // Bildet går rett inn i utklippstavla mens klikket fortsatt gjelder; tegningen skjer etterpå.
     void copyImage(image).then(async (ok) => {
       const blob = ok ? null : await image.catch(() => null);
-      if (blob) void saveBytes(`${baseName(fileName())}-${t("python.sheetFile")}.png`, blob);
+      if (blob) void saveFile(`${baseName(fileName())}-${t("python.sheetFile")}.png`, blob);
       setCopied(ok ? t("python.copied") : blob ? t("python.savedInstead") : t("python.copyFailed"));
       announcer.say(ok ? t("python.say.copiedSheet") : blob ? t("python.say.savedInstead") : t("python.say.copyFailed"));
       clearTimeout(copiedTimer);
@@ -406,22 +422,24 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   props.ref?.({
     async open() {
       if (busy()) return;
-      const file = await openFile("program");
-      if (!file || !editor) return;
-      setActive("");
-      editor.setCode(file.text);
-      output.clear();
-      setStale(false);
-      setRanOnce(false);
-      setSaved(true);
+      try {
+        const file = await openFile("program");
+        if (!file || !editor) return;
+        setActive("");
+        editor.setCode(file.text);
+        output.clear();
+        setStale(false);
+        setRanOnce(false);
+        setSaved(true);
+      } catch (reason) {
+        announcer.alert(String(reason));
+      }
     },
     save() {
       if (!editor) return;
       const key = active();
-      if (key === "") {
-        void exportFile(fileName(), editor.getCode());
-        setSaved(true);
-      } else void exportFile(key, editor.getText(key) ?? "");
+      const saving = key === "" ? exportFile(fileName(), editor.getCode()) : exportFile(key, editor.getText(key) ?? "");
+      saving.then((done) => done && key === "" && setSaved(true), (reason) => announcer.alert(String(reason)));
     },
   });
 
@@ -509,7 +527,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
               setActive(name);
               queueMicrotask(() => editor?.focus());
             }}
-            onDownload={(name, bytes) => void saveBytes(name, bytes as Uint8Array)}
+            onDownload={(name, bytes) => void saveFile(name, bytes as Uint8Array)}
             onCopyFigure={copyFigure}
             onSaveFigure={saveFigure}
             ref={(el) => (consoleBox = el)}

@@ -4,7 +4,7 @@ import { createSignal } from "solid-js";
 import { api } from "./api";
 import { showAppNotices } from "./appdata";
 import { dialogCommand, type AppDialog } from "./commands";
-import { flushEdits } from "./documentScope";
+import { flushEdits, settleEdits } from "./documentScope";
 import { examRules } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
@@ -18,6 +18,8 @@ export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
 
 export async function save(saveAs = false): Promise<boolean> {
   try {
+    // Det eleven nettopp har skrevet (f.eks. i Python-panelet) skal være med i fila.
+    await settleEdits();
     await flushView();
     const { done } = await api.save(saveAs);
     await refresh();

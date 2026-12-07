@@ -26,13 +26,14 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 
 ### Valg tatt i UI-porten (UI-agentens forslag, ikke brukerens beslutninger)
 
-- **Alt lagring og filvelging går gjennom `ui/src/python/store.ts`**: `loadPython`, `savePython`
-  (samlet med `coalescing`), `openFile`, `exportFile`, `saveBytes`, `copyImage` og
-  `recall`/`remember` for visningsvalg. Kommandoene under finnes ikke i `generated/` ennå; til de
-  gjør det, ligger filene i minnet (nullstilt av `onNewDocument`), filvelger og nedlasting går
-  gjennom nettleseren, og visningsvalgene huskes i `localStorage` under `skolecas.python.*` som
-  resten av valgene i grensesnittet (`choices.ts`). Kode og filer havner aldri i `localStorage`.
-  Når Rust-siden er der, byttes innmaten i `store.ts`; panelet og innstillingene er uendret.
+- **Alt lagring og filvelging går gjennom `ui/src/python/store.ts`** og kommandoene under:
+  `loadPython`, `savePython` (samlet med `coalescing`, etterfulgt av `refresh()` så topplinjen viser
+  «ulagret»), `openFile`, `exportFile`, `saveBytes` (base64), og `copyImage` (utklippstavla, egen
+  fordi `canvas.ts` tar et lerret, ikke en PNG-blob). Panelet melder seg med `onPendingEdits`, og
+  `save()` i `files.ts` venter nå på køene (`settleEdits` i `documentScope.ts`), så det eleven nettopp
+  har skrevet, er med i fila. Visningsvalgene er `AppSettings.python` (`pythonSettings.ts` leser og
+  skriver dem gjennom `prefsApi.setAppSettings`, samlet). Ingenting havner i `localStorage`; kode og
+  filer bor bare i dokumentet. Rust sjekker filnavn og størrelse; panelet leser opp feilen.
 - **Programmet heter `main.py`** i fanen og i dokumentet (SkolePy kalte det `program.py`); andre
   filer kan ikke hete `main.py`.
 - **Delappen Python viser Python-panelet alene.** Panelet har to felter (kode og resultat) og

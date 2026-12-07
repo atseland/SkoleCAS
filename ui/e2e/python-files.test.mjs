@@ -1,6 +1,8 @@
 // Flere filer: data (CSV, tekst) og egne moduler som faner, filer programmet skriver, og feil i moduler.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { start } from "./python-harness.mjs";
 
 let app;
@@ -95,9 +97,9 @@ test("filer programmet skriver, blir faner; andre filer kan lastes ned", async (
   assert.match(text, /Programmet lagde graf\.png\./);
   assert.match(text, /Programmet lagde resultat\.txt\./);
   await tab("resultat.txt").waitFor();
-  const download = page().waitForEvent("download");
-  await button("Last ned graf.png").click();
-  assert.equal((await download).suggestedFilename(), "graf.png");
+  // «Last ned» går gjennom Rust og systemets lagredialog (her: arbeidsmappen).
+  const png = await app.written("graf.png", () => button("Last ned graf.png").click());
+  assert.equal(png.subarray(1, 4).toString(), "PNG");
   await button("Vis resultat.txt").click();
   await tab("resultat.txt").and(page().locator('[aria-selected="true"]')).waitFor();
   assert.equal((await page().locator(".cm-line").first().innerText()).trim(), "svaret er 42");
@@ -152,13 +154,45 @@ test("filene huskes i dokumentet, og piltastene flytter mellom fanene", async ()
 });
 
 test("hent en fil fra maskinen", async () => {
+  // Filvelgeren er Rusts; testserveren svarer med en fil i arbeidsmappen.
+  writeFileSync(join(app.work, "priser.csv"), "vare,pris\nmelk,25\n");
+  await app.rpc("test_set_dialog_path", { name: "priser.csv" });
   await button("Ny fil").click();
-  const chooser = page().waitForEvent("filechooser");
   await button("Hent fra maskinen …").click();
-  await (await chooser).setFiles({ name: "priser.csv", mimeType: "text/csv", buffer: Buffer.from("vare,pris\nmelk,25\n") });
   await tab("priser.csv").and(page().locator('[aria-selected="true"]')).waitFor();
   await runMain('import csv\nprint(list(csv.reader(open("priser.csv")))[1])');
   assert.match(await app.output().innerText(), /\['melk', '25'\]/);
+});
+
+test("en fil som ikke kan brukes, gir en melding fra Rust", async () => {
+  writeFileSync(join(app.work, "virus.exe"), "x");
+  await app.rpc("test_set_dialog_path", { name: "virus.exe" });
+  await button("Ny fil").click();
+  await button("Hent fra maskinen …").click();
+  await app.alerted().filter({ hasText: /virus\.exe/ }).waitFor();
+  assert.equal(await tab("virus.exe").count(), 0);
+});
+
+test("filene lagres i dokumentet og følger med en .skcas-fil", async () => {
+  await newFile("data.csv", "x\n1");
+  await tab("main.py").click();
+  await app.setCode("print(42)");
+  // Lagre venter på det eleven nettopp har skrevet (ingen venting på tidtakeren i panelet).
+  await app.rpc("test_set_dialog_path", { name: "py.skcas" });
+  await page().keyboard.press("Control+s");
+  await app.until(async () => (await page().title()) === "py – SkoleCAS", "lagringen");
+  await app.menu("Ny");
+  await app.until(async () => (await app.rpc("python_files")).files.length === 0, "tomt dokument");
+  // «Ny» gir CAS; Python-delappen er tom.
+  await app.app("Python");
+  await app.ready();
+  assert.deepEqual(await page().getByRole("tab").allInnerTexts(), ["main.py"]);
+  await page().keyboard.press("Control+o");
+  await app.until(async () => (await app.rpc("python_files")).files.length === 2, "åpningen");
+  await app.ready();
+  assert.deepEqual(await page().getByRole("tab").allInnerTexts(), ["main.py", "data.csv"]);
+  await page().locator(".cm-content").waitFor();
+  assert.equal((await page().locator(".cm-line").first().innerText()).trim(), "print(42)");
 });
 
 test("ingen feil i konsollen", () => {

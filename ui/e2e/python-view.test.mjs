@@ -43,10 +43,8 @@ async function clipboardImage() {
 
 beforeEach(async () => {
   // Hver test begynner med standardvalgene og tomt dokument.
-  await app.page.evaluate(() => {
-    for (const key of Object.keys(localStorage)) if (key.startsWith("skolecas.python.")) localStorage.removeItem(key);
-  });
   await app.fresh();
+  if (chromium) await app.page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
 });
 
 test("plott får alt-tekst fra backenden: type, tittel, forklaring og akser", async () => {
@@ -75,9 +73,8 @@ test("plott får alt-tekst fra backenden: type, tittel, forklaring og akser", as
 
 test("figurer kan kopieres og lagres", async () => {
   await runCode("import matplotlib.pyplot as plt\nplt.plot([1, 2, 3], [1, 4, 9])\nplt.show()");
-  const download = app.page.waitForEvent("download");
-  await button("Lagre Figur 1").click();
-  assert.equal((await download).suggestedFilename(), "main-figur-1.png");
+  const png = await app.written("main-figur-1.png", () => button("Lagre Figur 1").click());
+  assert.equal(png.subarray(1, 4).toString(), "PNG");
   await button("Kopier Figur 1").click();
   const caption = app.page.locator(".python-figure figcaption");
   await caption.getByText(/Kopiert ✓|Kunne ikke kopiere/).waitFor();
@@ -94,17 +91,11 @@ test("Kopier som bilde; Kjør og kopier når koden er endret", async () => {
   await runCode('print("første")\nimport matplotlib.pyplot as plt\nplt.plot([1, 2], [2, 1])\nplt.show()');
   assert.equal(await copy().innerText(), "Kopier som bilde");
   const runs = Number(await panel().getAttribute("data-runs"));
-  const downloads = [];
-  app.page.on("download", (d) => downloads.push(d.suggestedFilename()));
   await copy().click();
   await copy().getByText(/Kopiert ✓|Lagret som fil/).waitFor();
   if (chromium) {
     const image = await clipboardImage();
     assert.ok(image && image.width === 1520 && image.height > 400, JSON.stringify(image));
-  } else if ((await copy().innerText()) === "Lagret som fil") {
-    // Uten utklippstavle lagres bildet som fil i stedet.
-    await app.page.waitForTimeout(500);
-    assert.deepEqual(downloads, ["main-resultat.png"]);
   }
   assert.equal(Number(await panel().getAttribute("data-runs")), runs, "kopiering kjører ikke koden på nytt");
 

@@ -1,15 +1,13 @@
-// Alt Python-delappen lagrer eller henter utenfra: elevens filer (som hører til dokumentet),
-// filvelgere, eksport og bildekopiering, og visningsvalgene. Panelet og innstillingene bruker bare
-// denne modulen.
-//
-// Status: Rust-kommandoene `python_files`, `python_set_files`, `python_open_file`,
-// `python_export_file` og `python_save_bytes` og `AppSettings.python` (se docs/python.md) finnes
-// ikke i `generated/` ennå. Til de kommer holdes filene i minnet (de følger ikke dokumentet, og
-// ingenting havner i `localStorage`), filvelger og nedlasting går gjennom nettleseren, og
-// visningsvalgene huskes som resten av valgene i grensesnittet. Funksjonene og typene under er de
-// samme når de koples til Rust; bare innmaten byttes.
-import { onNewDocument } from "../documentScope";
+// Alt Python-delappen lagrer eller henter utenfra: elevens filer (som hører til dokumentet i Rust),
+// filvelgere og eksport (Rust åpner systemets dialoger), og bildekopiering. Panelet bruker bare
+// denne modulen; visningsvalgene ligger i `AppSettings.python` (se components/pythonSettings.ts).
+// Ingenting havner i `localStorage`: kode og filer bor bare i dokumentet, så eksamensmodus og
+// «Ny» virker som for resten av appen.
+import { onNewDocument, onPendingEdits } from "../documentScope";
+import type { Done, PythonFile, PythonFiles, PythonOpened } from "../generated/dto";
 import { coalescing } from "../queue";
+import { refresh } from "../state";
+import { call } from "../transport";
 import type { UserFile } from "./runner";
 
 /** Programmet ligger i filen med dette navnet, de andre filene ved siden av. */
@@ -22,23 +20,27 @@ export interface PythonProgram {
   files: UserFile[];
 }
 
+const api = {
+  files: () => call<PythonFiles>("python_files"),
+  setFiles: (files: PythonFile[]) => call<Record<string, never>>("python_set_files", { files }),
+  open: (purpose: "program" | "data") => call<PythonOpened>("python_open_file", { purpose }),
+  exportFile: (name: string, text: string) => call<Done>("python_export_file", { name, text }),
+  saveBytes: (name: string, base64: string) => call<Done>("python_save_bytes", { name, base64 }),
+};
+
 // -- Filene ------------------------------------------------------------------------------------
-
-let memory: UserFile[] = [];
-
-// Et nytt dokument (Ny, Åpne, gjenoppretting, eksamen) starter uten Python-filer.
-onNewDocument(() => {
-  memory = [];
-});
 
 /** Programmet og filene i dokumentet. Tomt når dokumentet ikke har Python. */
 export async function loadPython(): Promise<PythonProgram> {
-  const main = memory.find((f) => f.name === MAIN_FILE);
-  return { main: main?.text ?? null, files: memory.filter((f) => f.name !== MAIN_FILE) };
+  const { files } = await api.files();
+  const main = files.find((f) => f.name === MAIN_FILE);
+  return { main: main?.text ?? null, files: files.filter((f) => f.name !== MAIN_FILE) };
 }
 
-const send = coalescing(async (files: UserFile[]) => {
-  memory = files;
+const send = coalescing(async (files: PythonFile[]) => {
+  await api.setFiles(files);
+  // Dokumentet er blitt ulagret; vis det i topplinjen.
+  await refresh();
 });
 
 /** Lagre hele settet. Samles, så bare det nyeste sendes når flere kommer tett. */
@@ -49,46 +51,36 @@ export function savePython(program: { main: string; files: UserFile[] }): Promis
 /** Løses når alt som er bedt lagret, er lagret. */
 export const pythonSaved = () => send.idle();
 
-// -- Filvelger, eksport og bilder --------------------------------------------------------------
+// Lagring, åpning og lukking venter på det som er sendt; et nytt dokument kaster det som står i kø.
+onPendingEdits(pythonSaved);
+onNewDocument(() => send.drop());
+
+// -- Filvelger og eksport ----------------------------------------------------------------------
 
 export interface OpenedFile {
   name: string;
   text: string;
 }
 
-/** Be eleven velge en fil. `null` når valget avbrytes. */
-export function openFile(purpose: "program" | "data", accept?: string): Promise<OpenedFile | null> {
-  const types = accept ?? (purpose === "program" ? ".py,.txt,text/x-python,text/plain" : ".py,.csv,.txt,.tsv,.json,.dat");
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = types;
-    input.addEventListener("change", async () => {
-      const file = input.files?.[0];
-      resolve(file ? { name: file.name, text: await file.text() } : null);
-    });
-    input.addEventListener("cancel", () => resolve(null));
-    input.click();
-  });
-}
-
-function download(name: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+/** Be eleven velge en fil i systemets dialog. `null` når valget avbrytes. Feiler med en melding
+ * når fila ikke kan brukes (navn, størrelse, ikke tekst). */
+export async function openFile(purpose: "program" | "data"): Promise<OpenedFile | null> {
+  const opened = await api.open(purpose);
+  return opened.cancelled ? null : { name: opened.name, text: opened.text };
 }
 
 /** Lagre en tekstfil (programmet eller en av filene) der eleven velger. */
-export async function exportFile(name: string, text: string): Promise<void> {
-  download(name, new Blob([text], { type: "text/plain" }));
+export async function exportFile(name: string, text: string): Promise<boolean> {
+  return (await api.exportFile(name, text)).done;
 }
 
 /** Lagre en binærfil, for eksempel et bilde programmet har laget. */
-export async function saveBytes(name: string, bytes: Uint8Array | Blob): Promise<void> {
-  download(name, bytes instanceof Blob ? bytes : new Blob([bytes as Uint8Array<ArrayBuffer>]));
+export async function saveBytes(name: string, bytes: Uint8Array | Blob): Promise<boolean> {
+  const data = bytes instanceof Blob ? new Uint8Array(await bytes.arrayBuffer()) : bytes;
+  let binary = "";
+  for (let i = 0; i < data.length; i += 0x8000)
+    binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
+  return (await api.saveBytes(name, btoa(binary))).done;
 }
 
 /** Legg et PNG-bilde på utklippstavla. Gir false når nettleseren eller webviewen ikke tillater det. */
@@ -99,27 +91,5 @@ export async function copyImage(png: Blob | Promise<Blob>): Promise<boolean> {
     return true;
   } catch {
     return false;
-  }
-}
-
-// -- Visningsvalg ------------------------------------------------------------------------------
-
-const PREFIX = "skolecas.python.";
-
-/** Et visningsvalg. Lagringen kan være stengt, så alt tåler at den svikter. */
-export function recall(key: string, valid: (value: string) => boolean, fallback: string): string {
-  try {
-    const value = localStorage.getItem(PREFIX + key);
-    return value !== null && valid(value) ? value : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function remember(key: string, value: string) {
-  try {
-    localStorage.setItem(PREFIX + key, value);
-  } catch {
-    // Valget gjelder bare denne økten.
   }
 }

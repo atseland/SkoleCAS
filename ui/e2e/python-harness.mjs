@@ -3,6 +3,20 @@
 // testene bytter koden i editoren i stedet for å laste siden på nytt, så Pyodide starter én gang.
 import { start as startApp } from "./harness.mjs";
 
+/** Visningsvalgene slik Rust gir dem som standard (`PythonSettings`). */
+export const PYTHON_DEFAULTS = {
+  completion: true,
+  completionKeywords: true,
+  liveCheck: true,
+  wrap: false,
+  large: false,
+  layout: "auto",
+  verbosity: "summary",
+  fontSize: 15,
+  fontSizeLarge: 24,
+  split: 50,
+};
+
 /**
  * Start appen med Python-delappen. `isolated: false` fjerner COOP/COEP fra alle svar, så siden
  * mangler delt minne (reserveveien for Stopp og input()).
@@ -58,10 +72,13 @@ export async function start({ isolated = true, ...options } = {}) {
   /** Vent til kjøringen er ferdig og utskriften er tegnet. */
   const finished = () => app.page.locator(`.python-panel[data-runs="${runs + 1}"]`).waitFor();
 
-  /** Siden lastes på nytt: tom kode og tomme filer, som i et nytt dokument. */
+  /** Tom motor, nytt dokument og ny side med Python framme: tom kode, tomme filer, standardvalg. */
   async function fresh() {
-    await app.reload();
-    if ((await app.page.locator(".python-panel").count()) === 0) await app.app("Python");
+    await app.reset({ start: null });
+    await app.rpc("set_app_settings", { settings: { ...(await app.rpc("app_settings")), python: PYTHON_DEFAULTS } });
+    await app.page.reload();
+    await app.idle();
+    await app.app("Python");
     await ready();
   }
 

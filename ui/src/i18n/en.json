@@ -1041,7 +1041,6 @@
   "python.files.deleted": "{name} was deleted.",
   "python.files.badName": "The name may contain letters, digits, spaces, _ and -, and must end in {types}.",
   "python.files.taken": "There is already a file called {name}.",
-  "python.files.tooBig": "{name} is too large. Files can be up to 1 MB.",
   "python.files.created": "The program created {name}.",
   "python.files.changed": "The program changed {name}.",
   "python.files.show": "Show",
