@@ -128,22 +128,6 @@ fn simplified(expr: &Expr) -> Result<Expr, Message> {
     }
 }
 
-/// Et balansert tre, så lange summer ikke gir dype uttrykk.
-pub(crate) fn balanced(op: BinaryOp, mut terms: Vec<Expr>) -> Option<Expr> {
-    while terms.len() > 1 {
-        let mut next = Vec::with_capacity(terms.len().div_ceil(2));
-        let mut rest = terms.into_iter();
-        while let Some(a) = rest.next() {
-            next.push(match rest.next() {
-                Some(b) => Expr::binary(op, a, b),
-                None => a,
-            });
-        }
-        terms = next;
-    }
-    terms.pop()
-}
-
 fn too_large() -> Message {
     msg!("tooLarge")
 }

@@ -418,6 +418,8 @@
   "error.list.takeForm": "Skriv Del(liste, antall) eller Del(liste, fra, til).",
   "error.list.tooFew": "Listen har for få tall til dette.",
   "error.list.notSummary": "Dette er ikke en oppsummering.",
+  "error.list.summaryForm": "«{name}» tar én liste eller flere tall, som {name}(l) eller {name}(4, 2, 9). Den tar ikke en funksjon og en variabel.",
+  "error.list.summaryEmpty": "«{name}» trenger minst ett tall eller en liste, som {name}(4, 2, 9) eller {name}(l).",
   "error.geo.sequenceVariable": "det andre argumentet til Følge må være en variabel",
   "error.geo.listRequired": "her må det stå en liste",
   "error.geo.locusSource": "det andre argumentet må være et punkt på et objekt eller en glider",

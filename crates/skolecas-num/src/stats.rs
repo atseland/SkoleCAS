@@ -3,6 +3,7 @@
 //! Alle funksjonene gir `None` for et tomt datasett eller når et tall ikke er endelig.
 
 use serde::{Deserialize, Serialize};
+use skolecas_expr::commands::ListOp;
 
 fn valid(data: &[f64]) -> bool {
     !data.is_empty() && data.iter().all(|x| x.is_finite())
@@ -53,9 +54,42 @@ pub fn mean(data: &[f64]) -> Option<f64> {
     valid(data).then(|| sum(data) / data.len() as f64)
 }
 
+/// Plassene medianen av `count` (minst 1) tall fra plass `from` i en sortert rekke står på: den
+/// midterste, og ved partall antall også den over. Alle medianer og kvartiler leser plassene her,
+/// også de eksakte i `skolecas-cas` og regnearkets.
+pub fn median_places(from: usize, count: usize) -> (usize, Option<usize>) {
+    let half = from + count / 2;
+    if count % 2 == 1 { (half, None) } else { (half - 1, Some(half)) }
+}
+
+/// Nedre og øvre halvdel kvartilene tas av, som `(fra, antall)` i en sortert rekke med `n` tall
+/// (minst 2): ved odde antall holdes medianen utenfor begge. Med ett tall er alle like, og det
+/// håndteres av den som kaller.
+pub fn quartile_halves(n: usize) -> ((usize, usize), (usize, usize)) {
+    ((0, n / 2), (n - n / 2, n / 2))
+}
+
+/// Medianen av de `count` tallene fra plass `from` i en rekke sortert slik `at` gir den.
+pub fn median_by(from: usize, count: usize, at: &dyn Fn(usize) -> f64) -> f64 {
+    match median_places(from, count) {
+        (k, None) => at(k),
+        (k, Some(l)) => 0.5 * at(k) + 0.5 * at(l),
+    }
+}
+
+/// Første og tredje kvartil av `n` (minst 1) sorterte tall gitt ved `at`; skolemetoden til
+/// [`quartiles`].
+pub fn quartiles_by(n: usize, at: &dyn Fn(usize) -> f64) -> (f64, f64) {
+    if n == 1 {
+        let m = at(0);
+        return (m, m);
+    }
+    let (lower, upper) = quartile_halves(n);
+    (median_by(lower.0, lower.1, at), median_by(upper.0, upper.1, at))
+}
+
 fn median_of_sorted(v: &[f64]) -> f64 {
-    let n = v.len();
-    if n % 2 == 1 { v[n / 2] } else { 0.5 * v[n / 2 - 1] + 0.5 * v[n / 2] }
+    median_by(0, v.len(), &|k| v[k])
 }
 
 /// Medianen.
@@ -81,12 +115,46 @@ pub fn quartiles(data: &[f64]) -> Option<Quartiles> {
     let v = sorted(data)?;
     let n = v.len();
     let median = median_of_sorted(&v);
-    let (q1, q3) = if n == 1 {
-        (median, median)
-    } else {
-        (median_of_sorted(&v[..n / 2]), median_of_sorted(&v[n - n / 2..]))
-    };
+    let (q1, q3) = quartiles_by(n, &|k| v[k]);
     Some(Quartiles { min: v[0], q1, median, q3, max: v[n - 1] })
+}
+
+/// Produktet. Tomt datasett gir 1.
+pub fn product(data: &[f64]) -> f64 {
+    data.iter().product()
+}
+
+/// Det minste tallet.
+pub fn minimum(data: &[f64]) -> Option<f64> {
+    valid(data).then(|| data.iter().copied().fold(f64::INFINITY, f64::min))
+}
+
+/// Det største tallet.
+pub fn maximum(data: &[f64]) -> Option<f64> {
+    valid(data).then(|| data.iter().copied().fold(f64::NEG_INFINITY, f64::max))
+}
+
+/// Oppsummeringen `op` av tallene, som flyttall: den ene regnemåten for `Sum`, `Maks`, `Snitt`,
+/// `Median`, `Kvartil1`, `Standardavvik` og de andre i kommandoregisteret. `None` når den ikke har
+/// noen verdi (for få tall, eller et tall som ikke er endelig). `Antall` og `Sum` er unntatt
+/// kravet til endelige tall.
+pub fn summarize(op: ListOp, data: &[f64]) -> Option<f64> {
+    match op {
+        ListOp::Count => Some(data.len() as f64),
+        ListOp::Sum => Some(sum(data)),
+        ListOp::Product => Some(product(data)),
+        ListOp::Min => minimum(data),
+        ListOp::Max => maximum(data),
+        ListOp::Mean => mean(data),
+        ListOp::Median => median(data),
+        ListOp::Deviation => stddev_sample(data),
+        ListOp::DeviationP => stddev_population(data),
+        ListOp::Variance => variance_sample(data),
+        ListOp::VarianceP => variance_population(data),
+        ListOp::Quartile1 => quartiles(data).map(|q| q.q1),
+        ListOp::Quartile3 => quartiles(data).map(|q| q.q3),
+        _ => None,
+    }
 }
 
 fn squared_deviations(data: &[f64]) -> Option<f64> {

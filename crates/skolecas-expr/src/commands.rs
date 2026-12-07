@@ -198,6 +198,26 @@ pub enum ListOp {
     DeviationP,
     Variance,
     VarianceP,
+    Quartile1,
+    Quartile3,
+}
+
+impl ListOp {
+    /// Gir operasjonen ett tall (eller ett ledd) av en hel liste? Slike kommandoer tar enten én
+    /// liste eller flere ledd (`Maks(4, 2, 9)` er `Maks({4, 2, 9})`).
+    pub const fn summarizes(self) -> bool {
+        !matches!(
+            self,
+            ListOp::Element
+                | ListOp::Sort
+                | ListOp::Reverse
+                | ListOp::Unique
+                | ListOp::Filter
+                | ListOp::Take
+                | ListOp::Join
+                | ListOp::Points
+        )
+    }
 }
 
 /// Vektorfunksjonene i planet.
@@ -475,8 +495,7 @@ fn parameter(word: &str) -> Message {
 
 /// Eierne, i den rekkefølgen de går foran hverandre når de deler et navn. En eier som står foran
 /// [`Owner::Construction`] og kjenner igjen argumentene, tar kallet fra konstruksjonskommandoen
-/// med samme navn (`Median` av annet enn tre punkter er statistikk,
-/// `Normal` med tall er fordelingen, `Vektor(P)` er en stedsvektor).
+/// med samme navn (`Normal` med tall er fordelingen, `Vektor(P)` er en stedsvektor).
 pub const PRECEDENCE: [Owner; 15] = [
     Owner::Action,
     Owner::Space,
@@ -494,6 +513,32 @@ pub const PRECEDENCE: [Owner; 15] = [
     Owner::Measure,
     Owner::Sheet,
 ];
+
+/// MELLOMREGEL: er `Sum(…)` eller `Produkt(…)` en rekke, `Sum(k^2, k, 1, 10)`, og ikke summen av
+/// fire ledd? Det er det når det er fire argumenter og det andre er en løpevariabel (et navn som
+/// ikke er definert, eller konstantene `e`/`i` som parseren leser som tall). Ellers summeres
+/// leddene. Regelen står bare her. Den erstattes av `Sum(…; k, 1, 10)` når inntastingen får
+/// semikolon (docs/inntasting.md), og da faller denne funksjonen bort.
+pub fn is_series_form(op: ListOp, args: &[crate::Expr], defined: &dyn Fn(&str) -> bool) -> bool {
+    use crate::{Constant, Expr};
+    matches!(op, ListOp::Sum | ListOp::Product)
+        && args.len() == 4
+        && match &args[1] {
+            Expr::Symbol(name) => !defined(name),
+            Expr::Constant(Constant::E | Constant::I) => true,
+            _ => false,
+        }
+}
+
+/// Har en oppsummering (`Maks`, `Snitt`, …) fått formen til en funksjon over en variabel,
+/// `Maks(x^2, x, 0, 2)`? Det er ikke funksjonsmaksimum; kallet gir en feilmelding om skrivemåten.
+pub fn looks_like_function_form(op: ListOp, args: &[crate::Expr]) -> bool {
+    use crate::Expr;
+    op.summarizes()
+        && !matches!(op, ListOp::Sum | ListOp::Product)
+        && args.len() >= 3
+        && matches!(&args[1], Expr::Symbol(var) if args[0].free_symbols().contains(var))
+}
 
 /// Signaturene den symbolske motoren viser ved feil bruk; kommandohjelpen bruker de samme.
 pub mod signature {
@@ -769,7 +814,7 @@ pub static COMMANDS: &[Command] = &[
         "TriangleMedian",
         &[O, O, O],
         3,
-        &[nb("Medianlinje"), en("TriangleMedian"), en("Median")],
+        &[nb("Medianlinje"), en("TriangleMedian")],
     ),
     build("Circumcenter", &[O, O, O], 3, &[nb("Omsenter"), en("Circumcenter")]),
     build("Incenter", &[O, O, O], 3, &[nb("Innsenter"), en("Incenter")]),
@@ -840,17 +885,20 @@ pub static COMMANDS: &[Command] = &[
     row(Op::List(L::Take), (2, 3), &[nb("Del"), en("Take")]),
     row(Op::List(L::Join), (2, ANY), &[nb("Kombiner"), en("Join")]),
     row(Op::List(L::Points), (2, 2), &[nb("Punkter"), en("Points")]),
-    row(Op::List(L::Count), (1, 1), &[nb("Lengde"), en("Length")]),
-    row(Op::List(L::Sum), (1, 1), &[both("Sum"), alt("sum"), nb("Summer")]),
-    row(Op::List(L::Product), (1, 1), &[nb("Produkt"), en("Product"), alt("product")]),
-    row(Op::List(L::Min), (1, 1), &[both("Min"), alt("min")]),
-    row(Op::List(L::Max), (1, 1), &[nb("Maks"), en("Max"), alt("max")]),
-    row(Op::List(L::Mean), (1, 1), &[nb("Snitt"), en("Mean"), nb("Gjennomsnitt"), en("Average")]),
-    row(Op::List(L::Median), (1, 1), &[both("Median")]),
-    row(Op::List(L::Deviation), (1, 1), &[nb("Standardavvik"), en("Stdev"), nb("Stdav")]),
-    row(Op::List(L::DeviationP), (1, 1), &[nb("StandardavvikP"), en("Stdevp"), nb("Stdavp")]),
-    row(Op::List(L::Variance), (1, 1), &[nb("Varians"), en("Variance")]),
-    row(Op::List(L::VarianceP), (1, 1), &[nb("VariansP"), en("Variancep")]),
+    // Oppsummeringene tar én liste eller flere ledd (A8).
+    row(Op::List(L::Count), (1, ANY), &[nb("Antall"), en("Count")]),
+    row(Op::List(L::Sum), (1, ANY), &[both("Sum"), alt("sum"), nb("Summer")]),
+    row(Op::List(L::Product), (1, ANY), &[nb("Produkt"), en("Product"), alt("product")]),
+    row(Op::List(L::Min), (1, ANY), &[both("Min"), alt("min")]),
+    row(Op::List(L::Max), (1, ANY), &[nb("Maks"), en("Max"), alt("max")]),
+    row(Op::List(L::Mean), (1, ANY), &[nb("Snitt"), en("Mean"), nb("Gjennomsnitt"), en("Average")]),
+    row(Op::List(L::Median), (1, ANY), &[both("Median")]),
+    row(Op::List(L::Deviation), (1, ANY), &[nb("Standardavvik"), en("Stdev"), nb("Stdav")]),
+    row(Op::List(L::DeviationP), (1, ANY), &[nb("StandardavvikP"), en("Stdevp"), nb("Stdavp")]),
+    row(Op::List(L::Variance), (1, ANY), &[nb("Varians"), en("Variance")]),
+    row(Op::List(L::VarianceP), (1, ANY), &[nb("VariansP"), en("Variancep")]),
+    row(Op::List(L::Quartile1), (1, ANY), &[nb("Kvartil1"), en("Quartile1")]),
+    row(Op::List(L::Quartile3), (1, ANY), &[nb("Kvartil3"), en("Quartile3")]),
     // Vektorregning i planet.
     row(Op::Vector(VectorOp::Projection), (2, 2), &[nb("Projeksjon"), en("Projection")]),
     row(Op::Vector(VectorOp::Unit), (1, 1), &[nb("Enhetsvektor"), en("UnitVector")]),

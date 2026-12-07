@@ -418,6 +418,8 @@
   "error.list.takeForm": "Write Take(list, count) or Take(list, from, to).",
   "error.list.tooFew": "The list has too few numbers for this.",
   "error.list.notSummary": "This is not a summary.",
+  "error.list.summaryForm": "“{name}” takes one list or several numbers, like {name}(l) or {name}(4, 2, 9). It does not take a function and a variable.",
+  "error.list.summaryEmpty": "“{name}” needs at least one number or a list, like {name}(4, 2, 9) or {name}(l).",
   "error.geo.sequenceVariable": "the second argument of Sequence must be a variable",
   "error.geo.listRequired": "a list is required here",
   "error.geo.locusSource": "the second argument must be a point on an object or a slider",

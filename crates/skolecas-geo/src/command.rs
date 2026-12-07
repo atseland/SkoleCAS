@@ -653,8 +653,8 @@ fn claims(owner: Owner, state: &State, name: &str, args: &[Expr]) -> bool {
         Owner::Space => crate::space::claims(state, name, args),
         Owner::Distribution => distributions::claims(state, name, args),
         Owner::Vector => vectors::is_call(state, name, args),
-        // `Median` av annet enn tre punkter er statistikk.
-        Owner::List => !crate::shapes::is_triangle_median(state, args),
+        // Listekommandoene deler ikke navn med konstruksjonen.
+        Owner::List => true,
         // Står etter konstruksjonen og spørres derfor aldri.
         Owner::Cas
         | Owner::Construction

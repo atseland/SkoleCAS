@@ -41,6 +41,7 @@ mod partial;
 mod placeholder;
 mod precise;
 mod school;
+mod reduce;
 mod series;
 mod sign;
 mod simplify;
@@ -83,6 +84,7 @@ pub fn clear_approximation() {
 }
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
+pub use reduce::{balanced, reduce};
 pub use series::{product, sum};
 pub use solve::{Domain, Solution};
 pub use vector::lower as lower_vectors;

@@ -541,12 +541,13 @@ impl Evaluator<'_> {
             }
             terms.push(term);
         }
-        let combined = match kind {
-            Series::Sequence => Expr::List(terms),
-            Series::Sum => balanced(BinaryOp::Add, terms).unwrap_or_else(|| Expr::int(0)),
-            Series::Product => balanced(BinaryOp::Mul, terms).unwrap_or_else(|| Expr::int(1)),
+        // Leddene settes sammen av den felles regnemåten for `Sum` og `Produkt`.
+        let reduced = match kind {
+            Series::Sequence => return cas::simplify(&Expr::List(terms)).map_err(|e| e.message()),
+            Series::Sum => cas::reduce(lists::Op::Sum, &terms, &[]),
+            Series::Product => cas::reduce(lists::Op::Product, &terms, &[]),
         };
-        cas::simplify(&combined).map_err(|e| e.message())
+        reduced.map_err(|e| e.message())
     }
 }
 

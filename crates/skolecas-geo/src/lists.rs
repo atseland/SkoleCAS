@@ -28,27 +28,6 @@ const MAX_DEPTH: u32 = 32;
 
 pub(crate) use skolecas_expr::commands::ListOp as Op;
 
-trait Summary {
-    /// Gir operasjonen ett tall (eller ett ledd) av en hel liste?
-    fn summarizes(self) -> bool;
-}
-
-impl Summary for Op {
-    fn summarizes(self) -> bool {
-        !matches!(
-            self,
-            Op::Element
-                | Op::Sort
-                | Op::Reverse
-                | Op::Unique
-                | Op::Filter
-                | Op::Take
-                | Op::Join
-                | Op::Points
-        )
-    }
-}
-
 /// Listekommandoen med dette navnet.
 fn named(name: &str) -> Option<Op> {
     match commands::find(Owner::List, name)?.op {
@@ -99,14 +78,52 @@ pub(crate) fn looks_like_list(expr: &Expr) -> bool {
     }
 }
 
-/// Er dette et kall av en listekommando? Et objekt brukeren har gitt samme navn går foran, og
-/// navn som også betyr noe annet (`Lengde`, `Sum`, `max`) er listekommandoer bare på en liste.
+/// Er dette et kall av en listekommando? Et objekt brukeren har gitt samme navn går foran.
+///
+/// Oppsummeringene (`Sum`, `Maks`, `Snitt`, …) tar en liste eller flere ledd, og betyr det samme
+/// uansett hvordan navnet skrives. Unntakene er rekken `Sum(k^2, k, 1, 10)` (se
+/// [`commands::is_series_form`]) og de innebygde funksjonene `min`, `max`, `sum` og `product` med
+/// navn som ikke er definert (`max(x, 1)` i en funksjon): de er funksjoner, ikke oppsummeringer.
+/// Kall med feil form (`Maks(x^2, x, 0, 2)`, `Median()`) tas også, så de kan gi en feilmelding
+/// i stedet for å bli stående uregnet.
 pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<Op> {
-    let op = taking(name, args.len())?;
-    if lookup.defines(name) || (op.summarizes() && !is_list(&args[0], lookup)) {
+    let row = commands::find(Owner::List, name)?;
+    let Command::List(op) = row.op else { return None };
+    if lookup.defines(name) {
+        return None;
+    }
+    if !op.summarizes() {
+        return row.arity.accepts(args.len()).then_some(op);
+    }
+    if commands::is_series_form(op, args, &|s| lookup.defines(s)) {
+        return None;
+    }
+    if misuse(op, name, args).is_some() {
+        return Some(op);
+    }
+    let open = || args.iter().any(|a| a.free_symbols().iter().any(|s| !lookup.defines(s)));
+    if skolecas_expr::is_builtin_function(name) && open() && !(args.len() == 1 && is_list(&args[0], lookup)) {
         return None;
     }
     Some(op)
+}
+
+/// Feilen når en oppsummering er skrevet på en form den ikke har.
+pub(crate) fn misuse(op: Op, name: &str, args: &[Expr]) -> Option<Message> {
+    if args.is_empty() {
+        return Some(msg!("list.summaryEmpty", name = name));
+    }
+    commands::looks_like_function_form(op, args)
+        .then(|| msg!("list.summaryForm", name = name))
+}
+
+/// Leddene en oppsummering virker på: den ene listen, eller argumentene som ledd. `is_list` sier
+/// om det ene argumentet er en liste.
+fn operand(args: &[Expr], is_list: impl Fn(&Expr) -> bool) -> Expr {
+    match args {
+        [one] if is_list(one) => one.clone(),
+        _ => Expr::List(args.to_vec()),
+    }
 }
 
 fn claimed<'a>(state: &State, expr: &'a Expr) -> Option<(Op, &'a [Expr])> {
@@ -455,86 +472,36 @@ fn summary(source: &dyn Source, op: Op, list: &[Expr]) -> Result<f64, Message> {
         return Ok(list.len() as f64);
     }
     let v = numbers(source, list)?;
-    let value = match op {
-        Op::Sum => Some(num::sum(&v)),
-        Op::Product => Some(v.iter().product()),
-        Op::Min => v.iter().copied().reduce(f64::min),
-        Op::Max => v.iter().copied().reduce(f64::max),
-        Op::Mean => num::mean(&v),
-        Op::Median => num::median(&v),
-        Op::Deviation => num::stddev_sample(&v),
-        Op::DeviationP => num::stddev_population(&v),
-        Op::Variance => num::variance_sample(&v),
-        Op::VarianceP => num::variance_population(&v),
-        _ => None,
-    };
-    Ok(value.unwrap_or(f64::NAN))
+    Ok(num::summarize(op, &v).unwrap_or(f64::NAN))
 }
 
 /// Oppsummeringen som eksakt uttrykk over leddene.
 fn exact_summary(source: &dyn Source, op: Op, list: &[Expr]) -> Result<Expr, Message> {
-    if op == Op::Count {
-        return Ok(Expr::int(list.len() as i64));
-    }
-    let values = numbers(source, list)?;
-    let n = list.len();
-    let needed = match op {
-        Op::Sum | Op::Product => 0,
-        Op::Deviation | Op::Variance => 2,
-        _ => 1,
-    };
-    if n < needed {
-        return Err(msg!("list.tooFew"));
-    }
-    let add = |v: Vec<Expr>| symbolic::balanced(BinaryOp::Add, v).unwrap_or_else(|| Expr::int(0));
-    let over = |e: Expr, d: usize| Expr::binary(BinaryOp::Div, e, Expr::int(d as i64));
-    let mean = || over(add(list.to_vec()), n);
-    // Leddene i stigende rekkefølge.
-    let order = || {
-        let mut v: Vec<(f64, &Expr)> = values.iter().copied().zip(list).collect();
-        v.sort_by(|a, b| a.0.total_cmp(&b.0));
-        v.into_iter().map(|(_, e)| e.clone()).collect::<Vec<_>>()
-    };
-    let variance = |divisor: usize| -> Result<Expr, Message> {
-        let middle = cas::simplify(&mean()).map_err(|e| e.message())?;
-        let squares = list
-            .iter()
-            .map(|x| {
-                let d = Expr::binary(BinaryOp::Sub, x.clone(), middle.clone());
-                Expr::binary(BinaryOp::Pow, d, Expr::int(2))
-            })
-            .collect();
-        Ok(over(add(squares), divisor))
-    };
-    let root = |e: Expr| Expr::call("sqrt", vec![e]);
-    Ok(match op {
-        Op::Sum => add(list.to_vec()),
-        Op::Product => symbolic::balanced(BinaryOp::Mul, list.to_vec()).unwrap_or(Expr::int(1)),
-        Op::Min => order().swap_remove(0),
-        Op::Max => order().swap_remove(n - 1),
-        Op::Mean => mean(),
-        Op::Median => {
-            let v = order();
-            if n % 2 == 1 {
-                v[n / 2].clone()
-            } else {
-                over(add(vec![v[n / 2 - 1].clone(), v[n / 2].clone()]), 2)
-            }
+    // Bare rekkefølgen avhenger av tallverdiene; en sum av bokstaver er fortsatt en sum.
+    let values = match numbers(source, list) {
+        Ok(v) => v,
+        Err(_) if !matches!(op, Op::Min | Op::Max | Op::Median | Op::Quartile1 | Op::Quartile3) => {
+            vec![f64::NAN; list.len()]
         }
-        Op::Variance => variance(n - 1)?,
-        Op::VarianceP => variance(n)?,
-        Op::Deviation => root(variance(n - 1)?),
-        Op::DeviationP => root(variance(n)?),
-        _ => return Err(msg!("list.notSummary")),
-    })
+        Err(e) => return Err(e),
+    };
+    cas::reduce(op, list, &values).map_err(|e| e.message())
 }
 
 /// Listekommandoen utført av den symbolske motoren, der alle navn i argumentene er satt inn.
 pub(crate) fn apply(op: Op, name: &str, args: &[Expr]) -> Result<Expr, Message> {
     if op.summarizes() {
-        let list = items(&Literal, &args[0])?;
-        let exact = exact_summary(&Literal, op, &list)?;
-        return cas::simplify(&exact).map_err(|e| e.message());
+        if let Some(error) = misuse(op, name, args) {
+            return Err(error);
+        }
+        let list = items(&Literal, &operand(args, looks_like_list))?;
+        return match exact_summary(&Literal, op, &list) {
+            // `max(x, 1)` med en ukjent x er funksjonen, som den symbolske motoren har regler for.
+            Err(_) if matches!(op, Op::Min | Op::Max) && list.iter().any(|e| !e.free_symbols().is_empty()) => {
+                Ok(Expr::call(if op == Op::Min { "min" } else { "max" }, list))
+            }
+            other => other,
+        };
     }
     if op == Op::Element {
         return element(&Literal, args, 0);
@@ -713,6 +680,14 @@ fn item_kind(state: &State, expr: &Expr, at: Option<usize>, depth: u32) -> Objec
     }
 }
 
+/// Er alle leddene i listen tall (eller vinkler og lengder), ikke punkter eller lister?
+fn all_numbers(state: &State, list: &Expr) -> bool {
+    match list {
+        Expr::List(v) => (0..v.len()).all(|i| item_kind(state, list, Some(i), 0) == ObjectKind::Number),
+        other => item_kind(state, other, None, 0) == ObjectKind::Number,
+    }
+}
+
 /// Typen kallet av en listekommando får.
 pub(crate) fn static_kind(state: &State, expr: &Expr) -> Option<ObjectKind> {
     let (op, args) = claimed(state, expr)?;
@@ -773,7 +748,9 @@ pub(crate) fn number_call(state: &State, name: &str, args: &[Expr]) -> Option<f6
     if !op.summarizes() {
         return None;
     }
-    Some(items(&source, &args[0]).and_then(|l| summary(&source, op, &l)).unwrap_or(f64::NAN))
+    let lookup = StateLookup(state);
+    let list = items(&source, &operand(args, |a| is_list(a, &lookup)));
+    Some(list.and_then(|l| summary(&source, op, &l)).unwrap_or(f64::NAN))
 }
 
 /// Typesjekken av et slikt kall; `false` når kallet ikke hører til her.
@@ -785,7 +762,15 @@ pub(crate) fn check_number_call(
 ) -> Result<bool, GeoError> {
     let Some(op) = claims(name, args, &StateLookup(state)) else { return Ok(false) };
     if op.summarizes() {
-        check_list(state, &args[0], parents)?;
+        if let Some(error) = misuse(op, name, args) {
+            return Err(GeoError::InvalidExpression(error));
+        }
+        let lookup = StateLookup(state);
+        let list = operand(args, |a| is_list(a, &lookup));
+        check_list(state, &list, parents)?;
+        if op != Op::Count && !all_numbers(state, &list) {
+            return Err(GeoError::InvalidExpression(msg!("list.numbersOnly")));
+        }
     } else {
         let call = Expr::call(name, args.to_vec());
         if op != Op::Element || !static_kind(state, &call).is_some_and(ObjectKind::is_numeric) {
