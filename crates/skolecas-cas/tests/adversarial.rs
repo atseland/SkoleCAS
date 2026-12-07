@@ -318,7 +318,7 @@ const EXPECTED: &[(&str, &str)] = &[
     ("Løs(sqrt(x) = a; x)", "{x = a^2 når a ≥ 0}"),
     ("Løs(sqrt(x) = a, x > 0; x)", "{x = a^2 når a > 0}"),
     ("Løs(sqrt(x) = a, a < 0; x)", "{}"),
-    ("Løs(abs(x) = a; x)", "{x = a når a ≥ 0, x = -a når a ≥ 0}"),
+    ("Løs(abs(x) = a; x)", "{x = -a når a ≥ 0, x = a når a ≥ 0}"),
     ("Løs(x^2 = a, a > 0; x)", "{x = -sqrt(a), x = sqrt(a)}"),
     ("Løs(x^2 = 4, x > 0; x)", "{x = 2}"),
     ("Løs(x^2 = 4, x < 0)", "{x = -2}"),
