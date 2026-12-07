@@ -108,10 +108,23 @@ fn symbolic_linear_systems_satisfy_their_equations() {
         let names: Vec<String> = vars.iter().map(|v| (*v).to_owned()).collect();
         let Ok(solutions) = skolecas_cas::solve(&input, &names) else { continue };
         for solution in &solutions {
-            let Solution::Values { values, .. } = solution else { continue };
+            let Solution::Values { values, conditions, .. } = solution else { continue };
+            // Et tilfelle uten løsning (`{} når a = 0`) har ingenting å kontrollere.
+            if values.is_empty() {
+                continue;
+            }
             solved += 1;
-            // Parametre og frie ukjente får tilfeldige verdier.
+            // Parametre og frie ukjente får tilfeldige verdier, bortsett fra parametre
+            // tilfellet er fastlagt for (`a = 2`).
             let mut v = Vals(vec![("a".into(), 1.7), ("b".into(), -2.3)]);
+            for c in conditions {
+                if let Expr::Equation { lhs, rhs } = c
+                    && let Expr::Symbol(name) = &**lhs
+                {
+                    let x = ev(rhs, &v);
+                    v = v.with(name, x);
+                }
+            }
             for (k, name) in vars.iter().enumerate() {
                 v = v.with(name, 0.41 + k as f64);
             }
