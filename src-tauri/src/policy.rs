@@ -13,6 +13,8 @@ pub(crate) fn tool_filter(language: Language) -> Filter {
     (language.pick("SkoleCAS-verktøy", "SkoleCAS-verktøy", "SkoleCAS tools"), &["skverktøy"])
 }
 pub(crate) const CSV_FILTER: Filter = ("CSV", &["csv", "tsv", "txt"]);
+/// Programmet og filene ved siden av det i Python-delappen.
+pub(crate) const PYTHON_FILTER: Filter = ("Python", &["py", "csv", "txt", "tsv", "json", "dat"]);
 
 /// Filtypen i lagredialogen, etter endelsen på det foreslåtte navnet.
 pub(crate) fn filter(suggested: &str, language: Language) -> Filter {
@@ -21,6 +23,10 @@ pub(crate) fn filter(suggested: &str, language: Language) -> Filter {
         Some("png") => ("PNG", &["png"]),
         Some("md") => ("Markdown", &["md"]),
         Some("csv") => ("CSV", &["csv"]),
+        Some("py") => ("Python", &["py"]),
+        Some("tsv") => ("TSV", &["tsv"]),
+        Some("json") => ("JSON", &["json"]),
+        Some("dat") => ("DAT", &["dat"]),
         Some("txt") => (language.pick("Tekst", "Tekst", "Text"), &["txt"]),
         Some("gif") => ("GIF", &["gif"]),
         Some("zip") => ("Zip", &["zip"]),
@@ -41,6 +47,10 @@ mod tests {
             ("a.png", "png"),
             ("a.md", "md"),
             ("a.csv", "csv"),
+            ("a.py", "py"),
+            ("a.tsv", "tsv"),
+            ("a.json", "json"),
+            ("a.dat", "dat"),
             ("a – eksamenslogg.txt", "txt"),
             ("a.gif", "gif"),
             ("a.zip", "zip"),

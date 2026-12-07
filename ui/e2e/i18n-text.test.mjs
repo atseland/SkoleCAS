@@ -11,8 +11,11 @@ import { fileURLToPath } from "node:url";
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ts = createRequire(join(ui, "package.json"))("typescript");
 
-/** Mapper uten egne tekster: ordlistene selv og filene Rust skriver. */
-const SKIPPED = ["i18n", "generated", "styles"];
+/**
+ * Mapper uten egne tekster: ordlistene selv, filene Rust skriver, og selvtesten av appen, som
+ * skriver til terminalen og ikke til eleven (docs/python-selvtest.md).
+ */
+const SKIPPED = ["i18n", "generated", "styles", "selftest"];
 
 /** Det samme på alle språk: appens navn og ord i inntastingsspråket. */
 const NAMES = new Set(["SkoleCAS", "ans"]);
@@ -62,6 +65,13 @@ export function hardcoded(name, source) {
       if (ts.isCallExpression(parent) && LOGGING.test(parent.expression.getText())) return true;
       // Ordlisten for oppstartsfeil står utenfor i18n med vilje, se crash.ts.
       if (ts.isVariableDeclaration(parent) && name === "crash.ts" && parent.name.getText() === "FAILED")
+        return true;
+      // Pythons egen feilmelding på engelsk; pythonErrors.ts kjenner den igjen og forklarer den.
+      if (
+        ts.isVariableDeclaration(parent) &&
+        name === "python/worker.ts" &&
+        parent.name.getText() === "INPUT_UNAVAILABLE"
+      )
         return true;
     }
     return false;

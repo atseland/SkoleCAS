@@ -373,6 +373,72 @@ export interface CsvImport {
   notice?: EngineError;
 }
 
+/** En fil i programmet. */
+export interface PythonFile {
+  name: string;
+  text: string;
+}
+
+/** Filene i dokumentets Python-program. Tom liste når dokumentet ikke har Python. */
+export interface PythonFiles {
+  files: PythonFile[];
+}
+
+/** Svaret på `python_open_file`. */
+export interface PythonOpened {
+  /** `true` når brukeren avbrøt filvelgeren; da er `name` og `text` tomme. */
+  cancelled: boolean;
+  name: string;
+  text: string;
+}
+
+export type SeriesKind = "line" | "points";
+
+/** En serie fra plottet. */
+export interface PythonSeriesItem {
+  /** `label=` fra matplotlib, eller tom. */
+  name: string;
+  kind: SeriesKind;
+  /**
+   * Punktene i rekkefølge. `null` er et brudd i linjen (NaN eller uendelig i matplotlib); en
+   * `line`-serie får da flere deler. Ved `points` hoppes brudd over.
+   */
+  points: ([number, number] | null)[];
+}
+
+/** Det Python sender til grafikken. */
+export interface PythonSeries {
+  series: PythonSeriesItem[];
+  /** Plottets `xlim` og `ylim`; blir grafikkutsnittet. */
+  view?: Bounds;
+}
+
+/** En serie som hadde flere punkter enn taket. */
+export interface PythonThinned {
+  /** Navnet på punktlisten. */
+  name: string;
+  /** Antall punkter Python sendte (endelige). */
+  from: number;
+  /** Antall punkter som ble igjen. */
+  to: number;
+}
+
+/** Svaret på `python_to_graphics`. */
+export interface PythonSent {
+  /** Nye objekter: punktlistene og polylinjene, i rekkefølgen de ble laget. */
+  created: string[];
+  /** Punktlister som fantes fra før og fikk nye punkter. */
+  updated: string[];
+  thinned: PythonThinned[];
+  /** Id-ene til objektene som ble laget eller endret. */
+  ids: number[];
+  /**
+   * Utsnittet som ble satt. `null` når Python ikke sendte ett, eller det ikke var gyldig
+   * (grensene må være endelige, med min under maks). Grensesnittet viser det det får her.
+   */
+  view: Bounds | null;
+}
+
 /** Det en sletting fjernet. */
 export interface DeleteReport {
   /** Objektet det ble bedt om å slette. */
@@ -439,6 +505,34 @@ export interface DocSettings {
   graphics2: GraphicsSettings;
 }
 
+/** Hvordan editoren og utskriften ligger i forhold til hverandre. */
+export type PythonLayout = "auto" | "side" | "stacked";
+
+/** Hvor mye av kjøringen som leses opp. */
+export type PythonVerbosity = "all" | "summary" | "status";
+
+/** Visningsvalgene i Python-delappen. De gjelder appen, ikke dokumentet. */
+export interface PythonSettings {
+  /** Forslag mens man skriver. */
+  completion: boolean;
+  /** Også nøkkelord blant forslagene. */
+  completionKeywords: boolean;
+  /** Feilsjekk mens man skriver. */
+  liveCheck: boolean;
+  /** Bryt lange linjer. */
+  wrap: boolean;
+  /** Storskjerm: større tekst og alltid linjebryting. */
+  large: boolean;
+  layout: PythonLayout;
+  verbosity: PythonVerbosity;
+  /** En av `PYTHON_FONT_SIZES`. */
+  fontSize: number;
+  /** Skriftstørrelsen i storskjerm, en av `PYTHON_FONT_SIZES`. */
+  fontSizeLarge: number;
+  /** Mellom 25 og 75. */
+  split: number;
+}
+
 export interface AppSettings {
   language: Language | null;
   theme: Theme | null;
@@ -446,6 +540,8 @@ export interface AppSettings {
   fontSize: number | null;
   /** Valgene nye dokumenter får. */
   defaults: DocSettings;
+  /** Visningsvalgene i Python-delappen. */
+  python: PythonSettings;
 }
 
 export interface PanelSize {
@@ -1006,7 +1102,7 @@ export interface Scene {
 /** Feltet det skrives i. */
 export type Field = "algebra" | "cas" | "calculator" | "sheet";
 
-export const CATEGORIES = ["algebra", "functions", "geometry", "space", "statistics", "probability", "sheet", "cas", "lists", "text"] as const;
+export const CATEGORIES = ["algebra", "functions", "geometry", "space", "statistics", "probability", "sheet", "cas", "lists", "text", "python"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export interface HelpSignature {

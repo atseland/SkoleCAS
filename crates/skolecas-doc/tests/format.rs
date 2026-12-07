@@ -170,6 +170,13 @@ fn full_document() -> Document {
         probability: Some(serde_json::json!({ "distribution": "normal" })),
         dynamics: Some(serde_json::json!({ "perspectives": [] })),
         custom_tools: Some(serde_json::json!([{ "name": "Passer" }])),
+        python: Some(PythonProgram {
+            files: vec![
+                PythonFile { name: "main.py".into(), text: "print('hei æøå')\n".into() },
+                PythonFile { name: "data æ.csv".into(), text: "x;y\n1;2\n".into() },
+            ],
+            unknown: later("python"),
+        }),
         unknown: BTreeMap::from([
             // Eldre versjoner skrev dette feltet; det brukes ikke, men blir stående.
             ("examMode".into(), json!({ "enabled": false })),
@@ -204,7 +211,7 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 1, "minor": 0}));
+    assert_eq!(value["format"], json!({"major": 1, "minor": 1}));
     assert_eq!(value["casRows"][0]["mode"], "numeric");
     assert_eq!(value["layout"]["subApp"], "3d");
     assert_eq!(value["settings"]["language"], "nn");
@@ -213,7 +220,7 @@ fn json_uses_the_agreed_names() {
 
 #[test]
 fn archive_has_readme_and_deflated_document() {
-    let bytes = to_bytes(&full_document()).unwrap();
+    let bytes = to_bytes(&Document { python: None, ..full_document() }).unwrap();
     let mut archive = ZipArchive::new(Cursor::new(&bytes)).unwrap();
     assert_eq!(archive.len(), 2);
     let mut readme = String::new();
@@ -334,7 +341,7 @@ fn missing_fields_get_defaults() {
 #[test]
 fn older_versions_are_migrated() {
     let old = json!({"format": {"major": 0, "minor": 3}, "metadata": {"title": "Gammel"}});
-    assert_eq!(migrate(old.clone()).unwrap()["format"], json!({"major": 1, "minor": 0}));
+    assert_eq!(migrate(old.clone()).unwrap()["format"], json!({"major": 1, "minor": 1}));
     let document = from_bytes(&file_with(&old)).unwrap();
     assert_eq!(document.format, FormatVersion::CURRENT);
     assert_eq!(document.metadata.title, "Gammel");
@@ -444,4 +451,96 @@ fn csv_export_quotes_fields() {
         "name,kind,definition,caption,color,hidden\r\n\
          A,point,\"A = (1, 2)\",\"kalt \"\"A\"\"\nher\",#1565c0,false\r\n"
     );
+}
+
+fn program(files: &[(&str, &str)]) -> Document {
+    let files = files.iter().map(|(n, t)| PythonFile { name: (*n).into(), text: (*t).into() });
+    Document {
+        python: Some(PythonProgram { files: files.collect(), ..PythonProgram::default() }),
+        ..Document::default()
+    }
+}
+
+#[test]
+fn python_files_are_separate_entries_and_only_names_are_in_json() {
+    let document = program(&[("main.py", "print(1)"), ("data.csv", "a,b")]);
+    let bytes = to_bytes(&document).unwrap();
+    let mut zip = ZipArchive::new(Cursor::new(&bytes)).unwrap();
+    let mut text = String::new();
+    zip.by_name("python/main.py").unwrap().read_to_string(&mut text).unwrap();
+    assert_eq!(text, "print(1)");
+    zip.by_name("python/data.csv").unwrap();
+    let mut json = String::new();
+    zip.by_name("document.json").unwrap().read_to_string(&mut json).unwrap();
+    let value: Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(value["python"], json!({"files": ["main.py", "data.csv"]}));
+    assert_eq!(from_bytes(&bytes).unwrap(), document);
+}
+
+#[test]
+fn documents_without_python_have_no_python_field_or_entries() {
+    let bytes = to_bytes(&Document::default()).unwrap();
+    let zip = ZipArchive::new(Cursor::new(&bytes)).unwrap();
+    assert!(zip.file_names().all(|n| !n.is_ok_and(|n| n.starts_with("python"))));
+    let old = json!({"format": {"major": 1, "minor": 0}});
+    assert_eq!(from_bytes(&file_with(&old)).unwrap().python, None);
+}
+
+#[test]
+fn python_files_missing_from_the_archive_are_dropped() {
+    // En eldre app som ikke kjenner `python/` beholder navnene, men taper oppføringene.
+    let value = json!({"format": {"major": 1}, "python": {"files": ["main.py", "data.csv"]}});
+    let bytes =
+        zip_with(&[("document.json", value.to_string().as_bytes()), ("python/data.csv", b"1,2")]);
+    let files = from_bytes(&bytes).unwrap().python.unwrap().files;
+    assert_eq!(files, vec![PythonFile { name: "data.csv".into(), text: "1,2".into() }]);
+}
+
+#[test]
+fn bad_python_files_are_refused() {
+    for name in [
+        "../x.py",
+        "a/b.py",
+        "a\\b.py",
+        "x.exe",
+        ".py",
+        "x",
+        "x..py",
+        &format!("{}.py", "a".repeat(41)),
+    ] {
+        let document = program(&[(name, "")]);
+        assert!(matches!(to_bytes(&document), Err(DocError::Invalid(_))), "{name}");
+        let value = json!({"format": {"major": 1}, "python": {"files": [name]}});
+        let bytes = zip_with(&[("document.json", value.to_string().as_bytes())]);
+        assert!(matches!(from_bytes(&bytes), Err(DocError::Invalid(_))), "{name}");
+    }
+    let twice = program(&[("A.py", ""), ("a.PY", "")]);
+    assert!(matches!(to_bytes(&twice), Err(DocError::Invalid(_))));
+    let twice = program(&[("a.py", ""), ("a.py", "")]);
+    assert!(matches!(to_bytes(&twice), Err(DocError::Invalid(_))));
+}
+
+#[test]
+fn too_many_or_too_large_python_files_are_refused() {
+    let big = "x".repeat(MAX_PYTHON_FILE_BYTES as usize + 1);
+    let error = to_bytes(&program(&[("main.py", &big)])).unwrap_err();
+    assert!(matches!(error, DocError::TooLarge(_)), "{error:?}");
+    let many: Vec<_> = (0..=MAX_PYTHON_FILES).map(|n| format!("f{n}.py")).collect();
+    let files: Vec<_> = many.iter().map(|n| (n.as_str(), "")).collect();
+    assert!(matches!(to_bytes(&program(&files)), Err(DocError::TooLarge(_))));
+    let value = json!({"format": {"major": 1}, "python": {"files": many}});
+    let bytes = zip_with(&[("document.json", value.to_string().as_bytes())]);
+    assert!(matches!(from_bytes(&bytes), Err(DocError::Json(_))));
+    // En oppføring som er større enn den skal, stoppes ved lesing også når arkivet lyver.
+    let value = json!({"format": {"major": 1}, "python": {"files": ["main.py"]}});
+    let bytes = zip_with(&[
+        ("document.json", value.to_string().as_bytes()),
+        ("python/main.py", big.as_bytes()),
+    ]);
+    assert!(matches!(from_bytes(&bytes), Err(DocError::TooLarge(_))));
+    let bytes = zip_with(&[
+        ("document.json", value.to_string().as_bytes()),
+        ("python/main.py", &[0xff, 0xfe]),
+    ]);
+    assert!(matches!(from_bytes(&bytes), Err(DocError::Invalid(_))));
 }

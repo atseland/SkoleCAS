@@ -150,10 +150,140 @@ pub struct AppSettings {
     pub font_size: Option<u16>,
     /// Valgene nye dokumenter får.
     pub defaults: DocSettings,
+    /// Visningsvalgene i Python-delappen.
+    pub python: PythonSettings,
+}
+
+/// Skriftstørrelsene i Python-editoren.
+pub const PYTHON_FONT_SIZES: [u8; 11] = [12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32];
+/// Kodefeltets andel av bredden når editor og utskrift står side ved side, i prosent.
+pub const PYTHON_SPLIT: std::ops::RangeInclusive<u8> = 25..=75;
+
+/// Hvordan editoren og utskriften ligger i forhold til hverandre.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PythonLayout {
+    /// Side ved side når det er plass, ellers over hverandre.
+    #[default]
+    Auto,
+    Side,
+    Stacked,
+}
+
+/// Hvor mye av kjøringen som leses opp.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PythonVerbosity {
+    All,
+    #[default]
+    Summary,
+    Status,
+}
+
+/// En verdi med feil type eller et ukjent valg blir til standardvalget, så resten av filen gjelder.
+fn lenient<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned + Default,
+{
+    lenient_or(d, T::default())
+}
+
+fn lenient_or<'de, D, T>(d: D, fallback: T) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(T::deserialize(value).unwrap_or(fallback))
+}
+
+fn lenient_true<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    lenient_or(d, true)
+}
+
+fn lenient_size<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    lenient_or(d, 15)
+}
+
+fn lenient_size_large<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    lenient_or(d, 24)
+}
+
+fn lenient_split<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    lenient_or(d, 50)
+}
+
+/// Visningsvalgene i Python-delappen. De gjelder appen, ikke dokumentet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PythonSettings {
+    /// Forslag mens man skriver.
+    #[serde(deserialize_with = "lenient_true")]
+    pub completion: bool,
+    /// Også nøkkelord blant forslagene.
+    #[serde(deserialize_with = "lenient_true")]
+    pub completion_keywords: bool,
+    /// Feilsjekk mens man skriver.
+    #[serde(deserialize_with = "lenient_true")]
+    pub live_check: bool,
+    /// Bryt lange linjer.
+    #[serde(deserialize_with = "lenient")]
+    pub wrap: bool,
+    /// Storskjerm: større tekst og alltid linjebryting.
+    #[serde(deserialize_with = "lenient")]
+    pub large: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub layout: PythonLayout,
+    #[serde(deserialize_with = "lenient")]
+    pub verbosity: PythonVerbosity,
+    /// En av [`PYTHON_FONT_SIZES`].
+    #[serde(deserialize_with = "lenient_size")]
+    pub font_size: u8,
+    /// Skriftstørrelsen i storskjerm, en av [`PYTHON_FONT_SIZES`].
+    #[serde(deserialize_with = "lenient_size_large")]
+    pub font_size_large: u8,
+    /// Mellom 25 og 75.
+    #[serde(deserialize_with = "lenient_split")]
+    pub split: u8,
+}
+
+impl Default for PythonSettings {
+    fn default() -> Self {
+        PythonSettings {
+            completion: true,
+            completion_keywords: true,
+            live_check: true,
+            wrap: false,
+            large: false,
+            layout: PythonLayout::Auto,
+            verbosity: PythonVerbosity::Summary,
+            font_size: 15,
+            font_size_large: 24,
+            split: 50,
+        }
+    }
+}
+
+impl PythonSettings {
+    /// Rett opp verdier utenfor gyldig område: størrelser som ikke finnes, blir standard, og
+    /// delingen holdes mellom 25 og 75.
+    fn cleaned(mut self) -> Self {
+        let standard = PythonSettings::default();
+        if !PYTHON_FONT_SIZES.contains(&self.font_size) {
+            self.font_size = standard.font_size;
+        }
+        if !PYTHON_FONT_SIZES.contains(&self.font_size_large) {
+            self.font_size_large = standard.font_size_large;
+        }
+        self.split = self.split.clamp(*PYTHON_SPLIT.start(), *PYTHON_SPLIT.end());
+        self
+    }
 }
 
 impl AppSettings {
     fn cleaned(mut self) -> Self {
+        self.python = self.python.cleaned();
         self.theme = self.theme.filter(|t| THEMES.contains(&t.as_str()));
         self.font_size = self.font_size.map(|s| s.clamp(10, 28));
         self.defaults = self.defaults.cleaned();
@@ -180,17 +310,18 @@ pub struct LayoutState {
 }
 
 /// Rekkefølgen er den i delapp-raden: CAS først, siden det er den eleven leverer fra.
-const APPS: [(&str, SubApp); 6] = [
+const APPS: [(&str, SubApp); 7] = [
     ("cas", SubApp::Cas),
     ("graph", SubApp::Graf),
     ("geometry", SubApp::Geometri),
     ("threeD", SubApp::TreD),
     ("probability", SubApp::Sannsynlighet),
     ("calculator", SubApp::Kalkulator),
+    ("python", SubApp::Python),
 ];
 
 /// Delappene, med navnet grensesnittet bruker.
-pub fn app_ids() -> [&'static str; 6] {
+pub fn app_ids() -> [&'static str; 7] {
     APPS.map(|(name, _)| name)
 }
 

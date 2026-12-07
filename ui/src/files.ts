@@ -4,7 +4,7 @@ import { createSignal } from "solid-js";
 import { api } from "./api";
 import { showAppNotices } from "./appdata";
 import { dialogCommand, type AppDialog } from "./commands";
-import { flushEdits } from "./documentScope";
+import { flushEdits, settleEdits } from "./documentScope";
 import { examRules } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
@@ -18,6 +18,8 @@ export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
 
 export async function save(saveAs = false): Promise<boolean> {
   try {
+    // Det eleven nettopp har skrevet (f.eks. i Python-panelet) skal være med i fila.
+    await settleEdits();
     await flushView();
     const { done } = await api.save(saveAs);
     await refresh();
@@ -55,12 +57,18 @@ export function replacing(action: () => Promise<unknown>) {
     }
     await showAppNotices();
   };
-  // Det halvskrevne sendes først, så spørsmålet om lagring gjelder det også.
+  // Det halvskrevne sendes først, så spørsmålet om lagring gjelder det også. Avvises det (f.eks.
+  // Python-filer over grensen), byttes ikke dokumentet: utkastet ville gått tapt. Eleven får feilen
+  // og må rette den, eller fjerne det som er for stort, først.
   void flushEdits()
     .then(refresh)
     .then(async () => {
       if (documentState().dirty) setWaiting(() => run);
       else await run();
+    })
+    .catch((reason) => {
+      logError(reason);
+      warnUser(() => t("open.failed", { reason: String(reason) }));
     });
 }
 

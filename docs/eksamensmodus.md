@@ -1,5 +1,9 @@
 # Eksamensmodus
 
+> **Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.**
+>
+> Ett flagg: `EXAM_MODE_ENABLED` i `crates/skolecas-api/src/contract.rs` (til grensesnittet i `ui/src/generated/contract.ts`). Er det `false`, finnes ikke menyvalget «Start eksamensmodus», og `exam_start` avvises med feilkoden `exam.disabled`. En eksamen som sto aktiv i datamappen (`exam.json`) tas ikke opp igjen, så eleven låses ikke inne; filen røres ikke. Avslutningsveien (`exam_end`, `exam_event`, `exam_summary`) er uendret. Resten av dette dokumentet beskriver koden slik den er bygd, ikke hva appen gjør nå.
+
 Eksamensmodus gjør det synlig at eleven arbeider i et rent SkoleCAS-vindu, og loggfører det
 programmet selv kan se av avbrudd. **SkoleCAS er ikke en sikker eksamensnettleser.** Eksamensmodus
 er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
@@ -24,8 +28,8 @@ er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
 
 | Tiltak | Hvordan |
 | --- | --- |
-| Nytt, tomt dokument | Motoren tømmer dokumentet og sikkerhetskopien fra før eksamen. |
-| Eksisterende filer kan ikke åpnes | Motoren avviser alle filkommandoer som leser en fil («Åpne», import av CSV og verktøyfiler) og gir en tom liste over nylig brukte filer. Eksamensmodus kan heller ikke startes mens en filkommando pågår. |
+| Nytt, tomt dokument | Motoren tømmer dokumentet og sikkerhetskopien fra før eksamen, også filene i Python-delappen. |
+| Eksisterende filer kan ikke åpnes | Motoren avviser alle filkommandoer som leser en fil («Åpne», import av CSV og verktøyfiler, og import av `.py`-filer og datafiler i Python-delappen) og gir en tom liste over nylig brukte filer. Eksamensmodus kan heller ikke startes mens en filkommando pågår. |
 | Verktøybiblioteket er skjult | Egne verktøy lagret før eksamen kan ikke brukes eller kopieres. Nye kan lages i dokumentet. |
 | Annen fritekst fra før holdes utenfor | Perspektiver lagret for alle dokumenter er skjult, og nye dokumenter får ikke aksetitlene fra appens standardvalg. Alt er tilbake etter eksamen. |
 | Fullskjerm, øverst, uten minimering | Settes av appvinduet. Går vinduet ut av fullskjerm, settes det tilbake når det får fokus igjen. |
@@ -36,6 +40,11 @@ er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
 | Innliming utenfra (valgfritt) | Bare tekst som er kopiert eller klippet ut inne i appen under eksamen, kan limes inn. Dra og slipp utenfra stoppes. Forsøk loggføres. |
 | Omstart | Eksamensmodus lagres i appens datamappe. Avsluttes appen og startes igjen, er eksamensmodus fortsatt aktiv, og omstarten står i loggen. |
 | Ingen nettverkstrafikk fra appen | SkoleCAS bruker ikke nettet, verken i eller utenfor eksamensmodus. Se «Nettverk» under. |
+
+Python-delappen følger de samme reglene: dokumentet starter uten Python-filer, `python_open_file`
+avvises som alle filkommandoer som leser, mens eksport av en fil og lagring av et bilde fra
+programmet er skriving og virker. Innlimingssperren skal gjelde i Python-editoren også (den
+bygges i grensesnittet, ikke i motoren).
 
 Du kan fortsatt lagre og eksportere arbeidet ditt under eksamen, også animasjoner. Alt skrives bare
 dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen, forkastes.

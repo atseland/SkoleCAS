@@ -22,9 +22,10 @@ mod menu;
 mod policy;
 #[cfg(target_os = "macos")]
 mod quit_macos;
+mod selftest;
 
 use engine::{Answer, EngineReply, Message, Observed};
-use policy::{CSV_FILTER, FILTER, filter, tool_filter};
+use policy::{CSV_FILTER, FILTER, PYTHON_FILTER, filter, tool_filter};
 
 const MAIN_WINDOW: &str = "main";
 /// Hendelsen som ber grensesnittet spørre om ulagrede endringer.
@@ -49,6 +50,10 @@ struct AppState {
     language: Mutex<Language>,
     /// Filvelgerne som er framme.
     dialogs: DialogCount,
+    /// Skal grensesnittet sjekkes før vinduet lukkes, også når dokumentet i motoren er lagret?
+    /// Slås på når Python-panelet har vært i bruk, og aldri av igjen: panelet sender endringene
+    /// litt etter at eleven skrev dem, så motoren kan tro dokumentet er lagret.
+    check_interface: AtomicBool,
 }
 
 impl AppState {
@@ -140,6 +145,14 @@ impl FileChooser for Dialogs<'_> {
 
     fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
         self.pick_save(CSV_FILTER, suggested)
+    }
+
+    fn open_python_path(&self) -> Option<PathBuf> {
+        self.pick(PYTHON_FILTER)
+    }
+
+    fn save_python_path(&self, suggested: &str) -> Option<PathBuf> {
+        self.pick_save(filter(suggested, self.language()), suggested)
     }
 }
 
@@ -256,6 +269,39 @@ async fn close_window(app: AppHandle, save: bool) -> Result<bool, ErrorDto> {
     Ok(true)
 }
 
+/// Grensesnittet har en del som sender endringer etter hvert (se `AppState::check_interface`).
+#[tauri::command]
+fn check_before_closing(state: tauri::State<'_, AppState>) {
+    state.check_interface.store(true, Ordering::SeqCst);
+}
+
+/// Det grensesnittet får vite når vinduet vil lukkes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+struct CloseRequest {
+    /// Dokumentet i motoren er lagret: send det som venter, og lukk selv om ingenting mangler.
+    /// Ellers: spør om ulagrede endringer.
+    verify: bool,
+}
+
+/// Hva skallet gjør når vinduet vil lukkes: lukke, spørre grensesnittet, eller nekte.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OnClose {
+    Close,
+    Ask(CloseRequest),
+    Refuse,
+}
+
+fn on_close(state: &AppState) -> OnClose {
+    match closing(state) {
+        Closing::Allow if state.check_interface.load(Ordering::SeqCst) => {
+            OnClose::Ask(CloseRequest { verify: true })
+        }
+        Closing::Allow => OnClose::Close,
+        Closing::Ask => OnClose::Ask(CloseRequest { verify: false }),
+        Closing::Refuse => OnClose::Refuse,
+    }
+}
+
 /// Svar på at vinduet vil lukkes eller appen bes avslutte, uten å vente på motoren.
 fn closing(state: &AppState) -> Closing {
     let Some(mut host) = rpc::try_lock(&state.host) else {
@@ -275,11 +321,11 @@ fn closing(state: &AppState) -> Closing {
 /// Behandle et ønske om å lukke. `true` når det skal stoppes.
 fn hold_open(app: &AppHandle) -> bool {
     let state = app.state::<AppState>();
-    match closing(&state) {
-        Closing::Allow => false,
+    match on_close(&state) {
+        OnClose::Close => false,
         // Uten et grensesnitt som kan spørre, skal vinduet fortsatt kunne lukkes.
-        Closing::Ask => app.emit(CLOSE_REQUESTED, ()).is_ok(),
-        Closing::Refuse => {
+        OnClose::Ask(request) => app.emit(CLOSE_REQUESTED, request).is_ok(),
+        OnClose::Refuse => {
             state.report(ExamEventKind::CloseAttempt);
             true
         }
@@ -322,7 +368,10 @@ fn run_event(app: &AppHandle, event: RunEvent) {
         }
         // `ExitRequested` stoppes ikke: uten kode kommer den først når siste vindu er borte (etter at
         // `hold_open` har sluppet det), og å stoppe den da ville etterlatt en prosess uten vindu.
-        RunEvent::Exit => last_backup(app),
+        RunEvent::Exit => {
+            last_backup(app);
+            selftest::cleanup();
+        }
         _ => {}
     }
 }
@@ -359,12 +408,43 @@ fn autosave_regularly(jobs: Queue) {
     });
 }
 
+/// Hovedvinduet lages her og ikke fra `tauri.conf.json` (`"create": false`), fordi Tauri bare
+/// setter CSP på HTML-svar. Python-workeren er en egen JS-fil og ville ellers kjørt uten CSP, så
+/// elevkoden kunne nådd nettet. Vi legger konfigurasjonens CSP på alle svar som mangler den.
+fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
+    let config = app.config();
+    let window = config
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == MAIN_WINDOW)
+        .ok_or_else(|| tauri::Error::WindowNotFound)?;
+    let csp = config.app.security.csp.as_ref().map(ToString::to_string);
+    let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), window)?;
+    if let Some(csp) = csp.and_then(|c| tauri::http::HeaderValue::from_str(&c).ok()) {
+        builder = builder.on_web_resource_request(move |_, response| {
+            response
+                .headers_mut()
+                .entry(tauri::http::header::CONTENT_SECURITY_POLICY)
+                .or_insert_with(|| csp.clone());
+        });
+    }
+    builder.build()?;
+    Ok(())
+}
+
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            create_main_window(app)?;
             #[allow(unused_mut)]
-            let mut host = Host::new(app.path().app_data_dir().ok());
+            let mut host = Host::new(if selftest::enabled() {
+                // Selvtesten rører aldri brukerens egne innstillinger, filer og sikkerhetskopi.
+                Some(selftest::data_dir())
+            } else {
+                app.path().app_data_dir().ok()
+            });
             #[cfg(debug_assertions)]
             seed(&mut host);
             // Leses før motoren starter; etterpå venter hovedtråden aldri på verten.
@@ -378,6 +458,7 @@ pub fn run() {
                 exam: AtomicBool::new(examining),
                 language: Mutex::default(),
                 dialogs: DialogCount::default(),
+                check_interface: AtomicBool::new(false),
             });
             show_title(app.handle(), title);
             speak(app.handle(), language);
@@ -393,6 +474,9 @@ pub fn run() {
                 window.open_devtools();
             }
             autosave_regularly(jobs);
+            if selftest::enabled() {
+                selftest::watchdog(app.handle().clone());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -405,15 +489,31 @@ pub fn run() {
             {
                 api.prevent_close();
             }
-        })
-        .invoke_handler(tauri::generate_handler![
+        });
+    let builder = if selftest::enabled() {
+        builder.invoke_handler(tauri::generate_handler![
             engine,
             log_frontend_error,
             file,
             close_window,
+            check_before_closing,
+            print_page,
+            set_zoom,
+            selftest::selftest_config,
+            selftest::selftest_log,
+            selftest::selftest_report
+        ])
+    } else {
+        builder.invoke_handler(tauri::generate_handler![
+            engine,
+            log_frontend_error,
+            file,
+            close_window,
+            check_before_closing,
             print_page,
             set_zoom
-        ]);
+        ])
+    };
     menu::install(builder)
         .build(tauri::generate_context!())
         .expect("kunne ikke starte SkoleCAS")
@@ -441,6 +541,7 @@ mod tests {
             exam,
             language: Mutex::default(),
             dialogs: DialogCount::default(),
+            check_interface: AtomicBool::new(false),
         };
         (state, inbox)
     }
@@ -464,6 +565,19 @@ mod tests {
     }
 
     #[test]
+    fn closing_checks_the_interface_once_python_has_been_used() {
+        // Et lagret dokument lukkes rett ut, til Python-panelet har vært i bruk. Da kan et utkast
+        // ligge i grensesnittet uten at motoren vet om det, så grensesnittet sjekker først.
+        let (state, _inbox) = state(Host::new(None));
+        assert_eq!(on_close(&state), OnClose::Close);
+        state.check_interface.store(true, Ordering::SeqCst);
+        assert_eq!(on_close(&state), OnClose::Ask(CloseRequest { verify: true }));
+        // Med ulagrede endringer spør grensesnittet som før.
+        edit(&state.host);
+        assert_eq!(on_close(&state), OnClose::Ask(CloseRequest { verify: false }));
+    }
+
+    #[test]
     fn closing_is_answered_from_the_document_without_waiting_for_the_engine() {
         let (state, _inbox) = state(Host::new(None));
         assert_eq!(closing(&state), Closing::Allow);
@@ -479,7 +593,7 @@ mod tests {
 
     #[test]
     fn closing_is_refused_during_an_exam_even_with_nothing_to_save() {
-        let mut host = Host::new(None);
+        let mut host = Host::with_exam(None, true);
         host.start_exam(false, 0).unwrap();
         let (state, _inbox) = state(host);
         assert_eq!(closing(&state), Closing::Refuse);
@@ -487,7 +601,7 @@ mod tests {
 
     #[test]
     fn a_reported_window_event_reaches_the_exam_log_through_the_queue() {
-        let mut host = Host::new(None);
+        let mut host = Host::with_exam(None, true);
         host.start_exam(false, 0).unwrap();
         let app = state(host);
         app.0.report(ExamEventKind::FocusLost);

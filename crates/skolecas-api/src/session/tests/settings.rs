@@ -359,7 +359,7 @@ fn app_settings_and_exam_mode_through_the_commands() {
     assert_eq!(host.session.view_state().generation, generation);
     assert!(!host.session.dirty());
 
-    let mut host = Host::new(Some(dir.clone()));
+    let mut host = Host::with_exam(Some(dir.clone()), true);
     assert_eq!(host.app_settings().language, Some(crate::Language::Nn));
     assert_eq!(host.session.settings().rounding.digits, 3);
 

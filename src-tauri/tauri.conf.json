@@ -11,10 +11,14 @@
   },
   "app": {
     "windows": [
-      { "title": "SkoleCAS", "width": 1200, "height": 780, "minWidth": 720, "minHeight": 480 }
+      { "title": "SkoleCAS", "width": 1200, "height": 780, "minWidth": 720, "minHeight": 480, "create": false }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src ipc: http://ipc.localhost",
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost",
+      "headers": {
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Embedder-Policy": "require-corp"
+      },
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },

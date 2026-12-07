@@ -191,7 +191,14 @@ impl Construction {
     fn require_result(&self, id: ObjectId) -> Result<(), GeoError> {
         match self.get(id).and_then(|o| o.symbolic_result()) {
             Some(Err(message)) => Err(GeoError::Symbolic(message.clone())),
-            _ => Ok(()),
+            // `Verdi(sted, x)` som ikke har noen verdi, sier hvorfor.
+            _ => match self.get(id).and_then(|o| o.definition.expr()) {
+                Some(expr) => match crate::paths::undefined_reason(&self.state, expr) {
+                    Some(message) => Err(GeoError::InvalidExpression(message)),
+                    None => Ok(()),
+                },
+                None => Ok(()),
+            },
         }
     }
 
@@ -217,6 +224,7 @@ impl Construction {
         };
         let mut reserved = BTreeSet::new();
         lists::never_sliders(expr, &mut reserved);
+        crate::paths::never_sliders(expr, &mut reserved);
         if own.is_some_and(|n| names.contains(n) || called.contains(n)) {
             return Err(GeoError::Cycle);
         }

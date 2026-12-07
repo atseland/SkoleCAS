@@ -17,7 +17,7 @@
 }
 
 /* Under denne bredden er det ikke plass til alt på én linje; app-velgeren får sin egen. */
-@media (max-width: 1139px) {
+@media (max-width: 1239px) {
   .topbar {
     flex-wrap: wrap;
     row-gap: 2px;

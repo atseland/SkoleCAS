@@ -31,6 +31,13 @@ pub trait FileChooser {
     fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
         self.save_path(suggested)
     }
+    /// En fil til Python-delappen: et program eller en datafil.
+    fn open_python_path(&self) -> Option<PathBuf> {
+        self.open_path()
+    }
+    fn save_python_path(&self, suggested: &str) -> Option<PathBuf> {
+        self.save_path(suggested)
+    }
 }
 
 pub use crate::files::FILE_COMMANDS;
@@ -264,6 +271,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         c if crate::settings_rpc::handles(c) => crate::settings_rpc::rpc(host, c, args),
         c if crate::animate::handles(c) => crate::animate::rpc(host, c, args),
         c if crate::custom_tools::handles(c) => crate::custom_tools::rpc(host, c, args),
+        c if crate::python::handles(c) => crate::python::rpc(host, c, args),
         c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
         c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
         c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),

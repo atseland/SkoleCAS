@@ -3,7 +3,11 @@
 //! direkte.
 
 pub use crate::guard::ENGINE_PANIC;
-pub use crate::settings::{THEMES, app_ids};
+pub use crate::settings::{PYTHON_FONT_SIZES, PYTHON_SPLIT, THEMES, app_ids};
+
+/// Om eksamensmodus kan startes. Det eneste flagget; grensesnittet får det i `ui/src/generated/`.
+/// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
+pub const EXAM_MODE_ENABLED: bool = false;
 
 /// Visningene i planet.
 pub const VIEW_IDS: [&str; 2] = ["graphics", "graphics2"];
@@ -51,6 +55,7 @@ pub const READ_COMMANDS: &[&str] = &[
     "probability_settings",
     "probability_test",
     "protocol",
+    "python_files",
     "recent_files",
     "recoverable",
     "render_svg",
@@ -111,6 +116,8 @@ pub const WRITE_COMMANDS: &[&str] = &[
     "perspective_save",
     "probability_save",
     "protocol_step",
+    "python_set_files",
+    "python_to_graphics",
     "recover",
     "redo",
     "refresh_pending",
@@ -152,7 +159,7 @@ pub const SUPERSEDABLE_COMMANDS: &[&str] =
     &["set_slider", "drag_slider", "move_point", "drag_object", "space_move_point", "move_slider"];
 
 /// Kommandoer skallet utfører selv; de går ikke til motoren.
-pub const SHELL_COMMANDS: &[&str] = &["close_window"];
+pub const SHELL_COMMANDS: &[&str] = &["check_before_closing", "close_window"];
 
 /// Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler.
 pub const POINT_LABEL_PX: f64 = 14.0;

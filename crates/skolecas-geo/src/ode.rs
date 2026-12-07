@@ -1,13 +1,14 @@
 //! Numeriske differensiallikninger i grafikken: `NLøsODE(y' = f(x, y); x0, y0)` er
 //! løsningskurven gjennom et punkt, `Retningsfelt(y' = f(x, y))` feltet av stigninger. Begge er
-//! samplede kurver; numerikken ligger i `skolecas-num`.
+//! samplede kurver; numerikken ligger i `skolecas-num`. `NLøsODE` med sluttverdi er et sted
+//! (`GeoValue::Locus`), regnet ut av foreldrene og koblet på gjennom [`crate::paths`].
 
 use skolecas_expr::msg;
 use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, OdeOp, Op, Owner};
 use skolecas_expr::{BinaryOp, BindVar, Env, Expr, eval_f64};
-use skolecas_num::{Polyline, Viewport, slope_field, solve_ivp};
+use skolecas_num::{Effort, Polyline, Viewport, slope_field, solve_ivp, solve_path};
 
 use crate::construction::State;
 use crate::expression::{self, Checked, GeoEnv, invalid};
@@ -229,24 +230,40 @@ pub(crate) fn curves(state: &State, expr: &Expr, view: &Viewport) -> Vec<Polylin
                 return Vec::new();
             };
             let bounds = (view.ymin, view.ymax);
-            match to {
-                Some(to) => number(&env, &to)
-                    .map(|to| solve_ivp(&f, (x0, y0), to, bounds))
-                    .filter(|line| line.len() > 1)
-                    .into_iter()
-                    .collect(),
-                // Gjennom hele utsnittet, i begge retninger fra startpunktet.
-                None => {
-                    let right = view.xmax.max(x0);
-                    let left = view.xmin.min(x0);
-                    let mut line = solve_ivp(&f, (x0, y0), left, bounds);
-                    line.reverse();
-                    line.extend(solve_ivp(&f, (x0, y0), right, bounds).into_iter().skip(1));
-                    if line.len() > 1 { vec![line] } else { Vec::new() }
-                }
+            // Med sluttverdi er løsningen et sted, regnet ut av [`path`], ikke av utsnittet.
+            if to.is_some() {
+                return Vec::new();
             }
+            // Gjennom hele utsnittet, i begge retninger fra startpunktet.
+            let right = view.xmax.max(x0);
+            let left = view.xmin.min(x0);
+            let mut line = solve_ivp(&f, (x0, y0), left, bounds);
+            line.reverse();
+            line.extend(solve_ivp(&f, (x0, y0), right, bounds).into_iter().skip(1));
+            if line.len() > 1 { vec![line] } else { Vec::new() }
         }
     }
+}
+
+/// Har uttrykket en sluttverdi (`NLøsODE(y' = f; x0, y0, x1)`)? Da er løsningen et sted
+/// (`ObjectKind::Locus`) som [`path`] regner ut, ellers en kurve som samples over utsnittet.
+pub(crate) fn ends(state: &State, expr: &Expr) -> bool {
+    is_call(expr)
+        && !is_field(expr)
+        && matches!(parts(state, expr), Ok(Parts { task: Task::Solution { to: Some(_), .. }, .. }))
+}
+
+/// Løsningen med sluttverdi som grener av punkter, uavhengig av utsnittet. `None` når startverdiene
+/// eller sluttverdien ikke er tall nå, eller løsningen ikke har mer enn startpunktet.
+pub(crate) fn path(state: &State, expr: &Expr, effort: Effort) -> Option<Vec<Vec<Point2>>> {
+    let Parts { slope, task: Task::Solution { x0, y0, to: Some(to) } } = parts(state, expr).ok()?
+    else {
+        return None;
+    };
+    let env = GeoEnv::new(state);
+    let (x0, y0, to) = (number(&env, &x0)?, number(&env, &y0)?, number(&env, &to)?);
+    let line = solve_path(&function(&slope, &env), (x0, y0), to, effort);
+    (line.len() > 1).then(|| vec![line.into_iter().map(|(x, y)| Point2::new(x, y)).collect()])
 }
 
 /// Avstanden fra `p` til løsningskurven, når den er innenfor `tolerance`. Feltet kan ikke pekes

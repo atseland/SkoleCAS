@@ -51,6 +51,8 @@ mod host;
 mod labels;
 mod legacy_names;
 mod props;
+mod python;
+mod python_graphics;
 mod region;
 mod result;
 mod settings;
@@ -90,6 +92,10 @@ pub use exam_policy::ExamRules;
 pub use export::ImageRequest;
 pub use host::Host;
 pub use props::{ObjectPatch, PropsDto};
+pub use python_graphics::{
+    MAX_POINTS as PYTHON_MAX_POINTS, PythonSent, PythonSeries, PythonSeriesDto, PythonThinned,
+    SeriesKind,
+};
 pub use session::{Session, SweepPhase};
 pub use settings::{
     AppSettings, DocSettings, LayoutState, PanelSize, ViewAck, ViewState, ViewUpdate,

@@ -21,7 +21,7 @@ pub use dist::{
     StudentT, Uniform,
 };
 pub use implicit::implicit_curve;
-pub use ode::{slope_field, solve_ivp};
+pub use ode::{Effort, slope_field, solve_ivp, solve_path};
 pub use regression::{
     Curve, Fit, Polynomial, RegressionError, exponential_regression, linear_regression,
     logarithmic_regression, logistic_regression, polynomial_regression, power_regression,

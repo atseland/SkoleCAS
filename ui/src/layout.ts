@@ -17,6 +17,7 @@ export const PANELS = [
   "probability",
   "calculator",
   "protocol",
+  "python",
 ] as const;
 export type PanelId = (typeof PANELS)[number];
 
@@ -83,6 +84,9 @@ export const PRESETS: Record<AppId, Preset> = {
   },
   probability: { panels: ["probability"], tools: [] },
   calculator: { panels: ["calculator"], tools: [] },
+  // Python-panelet er to felter (kode og resultat) og trenger bredden, så delappen viser det alene.
+  // Grafikk legges til ved siden av i perspektivmodus.
+  python: { panels: ["python"], tools: [] },
 };
 
 const presets = () =>

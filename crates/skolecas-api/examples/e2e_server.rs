@@ -21,6 +21,22 @@ use skolecas_api::{ErrorDto, Host, msg};
 
 // Eksporterte bilder sendes som base64.
 const MAX_BODY: usize = 1 << 25;
+/// Samme cross-origin-isolering som appen (`tauri.conf.json`): Python-delappen trenger delt minne.
+const ISOLATION: &str =
+    "Cross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n";
+
+/// Samme CSP som appen (`app.security.csp` i `tauri.conf.json`), på alle svar. I appen legges den
+/// også på Python-workeren (`create_main_window` i src-tauri), så Pyodide testes under den.
+fn csp_header() -> &'static str {
+    static HEADER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    HEADER.get_or_init(|| {
+        let config: Value =
+            serde_json::from_str(include_str!("../../../src-tauri/tauri.conf.json"))
+                .expect("tauri.conf.json er ikke JSON");
+        let csp = config["app"]["security"]["csp"].as_str().expect("tauri.conf.json mangler CSP");
+        format!("Content-Security-Policy: {csp}\r\n")
+    })
+}
 
 /// En feil i selve testserveren.
 fn raw(e: impl std::fmt::Display) -> ErrorDto {
@@ -33,6 +49,9 @@ struct Server {
     work: PathBuf,
     /// Det «brukeren velger» neste gang en filvelger vises; `None` er avbryt.
     chosen: Mutex<Option<PathBuf>>,
+    /// Har grensesnittet bedt om å bli sjekket før lukking (`check_before_closing`)? Lest av
+    /// testene med `test_close_check`.
+    close_check: std::sync::atomic::AtomicBool,
 }
 
 impl FileChooser for Server {
@@ -77,9 +96,19 @@ impl Server {
                     std::fs::remove_dir_all(&data).map_err(raw)?;
                 }
                 *host = self.new_host();
+                // Som en ny app: grensesnittet har ikke meldt noe ennå.
+                self.close_check.store(false, std::sync::atomic::Ordering::SeqCst);
                 Ok(Value::Null)
             }
             "test_title" => Ok(json!(lock(&self.host).title())),
+            "test_close_check" => {
+                Ok(json!(self.close_check.load(std::sync::atomic::Ordering::SeqCst)))
+            }
+            // Skallet husker det for å avgjøre lukking; testsiden har ikke noe vindu.
+            "check_before_closing" => {
+                self.close_check.store(true, std::sync::atomic::Ordering::SeqCst);
+                Ok(Value::Null)
+            }
             // Testsiden har ikke noe vindu å lukke; resten er det samme som i appen.
             "close_window" => {
                 rpc::prepare_close(&self.host, args["save"] == true, self).map(|ready| json!(ready))
@@ -109,6 +138,10 @@ impl Server {
             "woff2" => "font/woff2",
             "woff" => "font/woff",
             "ttf" => "font/ttf",
+            "wasm" => "application/wasm",
+            "mjs" => "text/javascript",
+            "zip" => "application/zip",
+            "whl" => "application/zip",
             _ => "application/octet-stream",
         };
         Some((kind, std::fs::read(full).ok()?))
@@ -136,8 +169,9 @@ impl Server {
             write!(
                 stream,
                 "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n\
-                 Cache-Control: no-store\r\nConnection: close\r\n\r\n",
-                body.len()
+                 Cache-Control: no-store\r\n{ISOLATION}{}Connection: close\r\n\r\n",
+                body.len(),
+                csp_header()
             )?;
             stream.write_all(body)
         };
@@ -199,7 +233,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let work = option(&args, "--work")?;
     std::fs::create_dir_all(&work)?;
     let host = Mutex::new(Host::new(Some(work.join("data"))));
-    let server = Arc::new(Server { host, dist, work, chosen: Mutex::new(None) });
+    let server = Arc::new(Server {
+        host,
+        dist,
+        work,
+        chosen: Mutex::new(None),
+        close_check: Default::default(),
+    });
 
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let authority = listener.local_addr()?.to_string();

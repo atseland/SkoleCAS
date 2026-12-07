@@ -858,3 +858,35 @@ fn parameter_words_match_the_ones_in_error_messages() {
     }
     assert!(differing.is_empty(), "{differing:#?}");
 }
+
+#[test]
+fn python_help_stays_outside_the_registry() {
+    // Navnene finnes i Python-hjelpen, men er ikke registrert som kommandoer.
+    let python = command_list("", Some(Category::Python), Language::Nb);
+    assert!(python.len() >= 40);
+    assert!(python.iter().all(|i| i.category == Category::Python && i.id.starts_with("python:")));
+    for name in ["sum", "min", "max", "abs", "round", "sin", "sqrt"] {
+        let id = format!("python:{name}");
+        let hit = python.iter().any(|i| i.id == id || i.id.ends_with(&format!(".{name}")));
+        assert!(hit, "{name} mangler i Python-hjelpen");
+    }
+    for id in ["python:sum", "python:math.sqrt"] {
+        let help = command_help(id, Language::En);
+        assert_eq!(help.len(), 1, "{id}");
+        assert_eq!(help[0].category, Category::Python);
+        assert!(help[0].examples.iter().all(|e| !e.line.is_empty() && e.setup.is_empty()));
+    }
+    assert!(command_help("python:finnes-ikke", Language::Nb).is_empty());
+    // Ordene på Python-siden er uendret: registeret, forslagene og søket kjenner dem ikke.
+    assert!(ENTRIES.iter().all(|e| e.category != Category::Python));
+    assert!(!is_registered("math.sqrt"));
+    let cas_sum: Vec<_> = command_help("sum", Language::Nb);
+    assert!(cas_sum.iter().all(|h| h.category != Category::Python && !h.id.starts_with("python:")));
+    for all in [command_list("sum", None, Language::Nb), command_list("", None, Language::Nb)] {
+        assert!(all.iter().all(|i| i.category != Category::Python));
+    }
+    // Søk i kategorien finner også navn i en modul («sqrt» gir math.sqrt).
+    let found = command_list("sqrt", Some(Category::Python), Language::Nb);
+    assert!(found.iter().any(|i| i.id == "python:math.sqrt"));
+    assert!(!found.is_empty() && found.iter().all(|i| i.category == Category::Python));
+}

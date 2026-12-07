@@ -20,6 +20,8 @@ pub(crate) enum Engine {
     Space,
     Vector,
     List,
+    /// Steder fra uttrykk (`Polylinje`) og kommandoene som leser dem (`Verdi`).
+    Path,
 }
 
 /// Motorene, i den rekkefølgen de spørres.
@@ -33,6 +35,7 @@ impl Engine {
             Owner::Space => Some(Engine::Space),
             Owner::Vector => Some(Engine::Vector),
             Owner::List => Some(Engine::List),
+            Owner::Path => Some(Engine::Path),
             _ => None,
         }
     }
@@ -43,6 +46,7 @@ impl Engine {
             Engine::Space => crate::space::check(state, expr),
             Engine::Vector => vectors::check(state, expr),
             Engine::List => lists::check(state, expr),
+            Engine::Path => crate::paths::check(state, expr),
         }
     }
 
@@ -63,6 +67,7 @@ impl Engine {
             (Engine::List, Expr::Call { name, args }) => {
                 lists::check_number_call(state, name, args, parents)
             }
+            (Engine::Path, _) => crate::paths::walk(state, expr, bound, parents),
             // Romobjekter står bare som argumenter til målefunksjonene.
             _ => Ok(false),
         }
@@ -84,7 +89,8 @@ impl Engine {
                 vectors::value(state, expr).map(Some)
             }
             // Romobjektene har typer for seg og regnes ut av [`crate::space`].
-            Engine::Vector | Engine::Space => None,
+            Engine::Path if kind == ObjectKind::Locus => crate::paths::value(state, expr).map(Some),
+            Engine::Path | Engine::Vector | Engine::Space => None,
         }
     }
 
@@ -102,6 +108,7 @@ impl Engine {
                 vectors::is_operation(env.state(), &call)
                     .then(|| eval_f64(&vectors::scalar(env.state(), &call), env))
             }
+            Engine::Path => crate::paths::call_value(env, name, args),
             Engine::Vector | Engine::Space => None,
         }
     }
