@@ -22,6 +22,7 @@ mod menu;
 mod policy;
 #[cfg(target_os = "macos")]
 mod quit_macos;
+mod selftest;
 
 use engine::{Answer, EngineReply, Message, Observed};
 use policy::{CSV_FILTER, FILTER, PYTHON_FILTER, filter, tool_filter};
@@ -330,7 +331,10 @@ fn run_event(app: &AppHandle, event: RunEvent) {
         }
         // `ExitRequested` stoppes ikke: uten kode kommer den først når siste vindu er borte (etter at
         // `hold_open` har sluppet det), og å stoppe den da ville etterlatt en prosess uten vindu.
-        RunEvent::Exit => last_backup(app),
+        RunEvent::Exit => {
+            last_backup(app);
+            selftest::cleanup();
+        }
         _ => {}
     }
 }
@@ -372,7 +376,12 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             #[allow(unused_mut)]
-            let mut host = Host::new(app.path().app_data_dir().ok());
+            let mut host = Host::new(if selftest::enabled() {
+                // Selvtesten rører aldri brukerens egne innstillinger, filer og sikkerhetskopi.
+                Some(selftest::data_dir())
+            } else {
+                app.path().app_data_dir().ok()
+            });
             #[cfg(debug_assertions)]
             seed(&mut host);
             // Leses før motoren starter; etterpå venter hovedtråden aldri på verten.
@@ -401,6 +410,9 @@ pub fn run() {
                 window.open_devtools();
             }
             autosave_regularly(jobs);
+            if selftest::enabled() {
+                selftest::watchdog(app.handle().clone());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -413,15 +425,29 @@ pub fn run() {
             {
                 api.prevent_close();
             }
-        })
-        .invoke_handler(tauri::generate_handler![
+        });
+    let builder = if selftest::enabled() {
+        builder.invoke_handler(tauri::generate_handler![
+            engine,
+            log_frontend_error,
+            file,
+            close_window,
+            print_page,
+            set_zoom,
+            selftest::selftest_config,
+            selftest::selftest_log,
+            selftest::selftest_report
+        ])
+    } else {
+        builder.invoke_handler(tauri::generate_handler![
             engine,
             log_frontend_error,
             file,
             close_window,
             print_page,
             set_zoom
-        ]);
+        ])
+    };
     menu::install(builder)
         .build(tauri::generate_context!())
         .expect("kunne ikke starte SkoleCAS")
