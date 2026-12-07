@@ -372,7 +372,7 @@ fn substitution_roots_and_analysis() {
         ("Substituer(x + y, {x = y, y = 1})", "y + 1"),
         ("Substituer(sin(x), x = π/2)", "1"),
         ("Nullpunkt(x^2 - 4)", "{x = -2, x = 2}"),
-        ("Nullpunkt(sin(x), 1, 7)", "{x = 3.14159265359, x = 6.28318530718}"),
+        ("Nullpunkt(sin(x), 1, 7)", "{x = π, x = 2*π}"),
         ("Ekstremalpunkt(x^2 - 4x + 3)", "{Bunnpunkt = (2, -1)}"),
         ("Ekstremalpunkt(x^3 - 3x)", "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}"),
         ("Ekstremalpunkt(x^3)", "{}"),

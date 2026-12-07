@@ -259,17 +259,18 @@ fn underflow_is_not_a_zero_stretch() {
 
 /// Et intervall velger ut punktene til funksjonen selv, endepunktene medregnet, også der
 /// flyttallene bare nesten treffer dem. `(0, 0)` er et bunnpunkt for `|sin x|`; før manglet
-/// `(π, 0)` i andre enden.
+/// `(π, 0)` i andre enden. Periodiske funksjoner har eksakte punkter i intervallet (generell
+/// løsning med heltallsparameter), ikke desimaltall.
 #[test]
 fn points_in_the_ends_of_an_interval_are_included_at_both_ends() {
     exact(&[
         (
             "Ekstremalpunkt(abs(sin(x)), 0, pi)",
-            "{Bunnpunkt = (0, 0), Toppunkt = (1.57079632679, 1), Bunnpunkt = (π, 0)}",
+            "{Bunnpunkt = (0, 0), Toppunkt = (π/2, 1), Bunnpunkt = (π, 0)}",
         ),
         (
             "Ekstremalpunkt(abs(sin(x)), -pi, 0)",
-            "{Bunnpunkt = (-π, 0), Toppunkt = (-1.57079632679, 1), Bunnpunkt = (0, 0)}",
+            "{Bunnpunkt = (-π, 0), Toppunkt = (-π/2, 1), Bunnpunkt = (0, 0)}",
         ),
         ("Ekstremalpunkt(sin(x), 0, pi/2)", "{Bunnpunkt = (0, 0), Toppunkt = (π/2, 1)}"),
         ("Ekstremalpunkt(sin(x), pi/2, 3)", "{Toppunkt = (π/2, 1), Bunnpunkt = (3, sin(3))}"),
@@ -277,8 +278,8 @@ fn points_in_the_ends_of_an_interval_are_included_at_both_ends() {
             "Ekstremalpunkt(e^x - 2x, 0, ln(2))",
             "{Toppunkt = (0, 1), Bunnpunkt = (ln(2), 2 - 2*ln(2))}",
         ),
-        ("Nullpunkt(sin(x), 0, pi)", "{x = 0, x = 3.14159265359}"),
-        ("Nullpunkt(cos(x), 0, pi/2)", "{x = 1.57079632679}"),
+        ("Nullpunkt(sin(x), 0, pi)", "{x = 0, x = π}"),
+        ("Nullpunkt(cos(x), 0, pi/2)", "{x = π/2}"),
         // Lukket definisjonsmengde: der `f` er størst eller minst fordi intervallet slutter, er
         // endepunktet et topp- eller bunnpunkt.
         ("Ekstremalpunkt(x^2, 1, 3)", "{Bunnpunkt = (1, 1), Toppunkt = (3, 9)}"),

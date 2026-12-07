@@ -270,10 +270,15 @@ struct Scan {
 
 /// De eksakte nullpunktene til `d` i `[a, b]`: løsningene på hele tallinja, og de heltallene en
 /// familie (`π/2 + k·π`) gir innenfor intervallet. `None` når likningen ikke lar seg løse eller
-/// en familie har for mange medlemmer.
-fn exact_zeros(d: &Node, var: &str, (a, b): (f64, f64), sharp: &[f64]) -> Option<Vec<Root>> {
+/// en familie har for mange medlemmer. Det andre svaret er om noen kommer fra en familie.
+fn exact_zeros(
+    d: &Node,
+    var: &str,
+    (a, b): (f64, f64),
+    sharp: &[f64],
+) -> Option<(Vec<Root>, bool)> {
     if let Ok(list) = zeros_of(d, var, None, sharp) {
-        return Some(list);
+        return Some((list, false));
     }
     let roots = solve::equation(&convert::to_expr(d).ok()?, var, Domain::Real).ok()?;
     if roots.all {
@@ -293,7 +298,7 @@ fn exact_zeros(d: &Node, var: &str, (a, b): (f64, f64), sharp: &[f64]) -> Option
         }
         out.extend((from.ceil() as i64..=to.floor() as i64).map(|k| root.member(k)));
     }
-    Some(out)
+    Some((out, true))
 }
 
 /// De eksakte nullpunktene i `range` når de svarer til de numeriske `roots` ett for ett; ellers
@@ -306,12 +311,16 @@ fn exact_in_range(
     var: &str,
     (a, b): (f64, f64),
     sharp: &[f64],
+    periodic_only: bool,
 ) -> Result<()> {
     if roots.is_empty() || roots.iter().all(|r| r.exact) {
         return Ok(());
     }
     // Uendelig mange og ukjente løsninger er ikke en feil her: da gjelder det numeriske svaret.
-    let Some(all) = exact_zeros(d, var, (a, b), sharp) else { return Ok(()) };
+    let Some((all, periodic)) = exact_zeros(d, var, (a, b), sharp) else { return Ok(()) };
+    if periodic_only && !periodic {
+        return Ok(());
+    }
     let edge = |v: f64| {
         (v - a).abs() <= 1e-9 * a.abs().max(1.0) || (v - b).abs() <= 1e-9 * b.abs().max(1.0)
     };
@@ -365,7 +374,7 @@ fn scan(
     let mut roots = zeros_of(&d, var, range, &sharp)?;
     // Bare topp-, bunn- og terrassepunktene får eksakte svar i intervall; vendepunktene er uendret.
     if let (1, Some(range)) = (order, range) {
-        exact_in_range(&mut roots, &d, var, range, &sharp)?;
+        exact_in_range(&mut roots, &d, var, range, &sharp, false)?;
     }
     drop_noise(&mut roots, &corners, &d, var)?;
     roots.extend(corners.iter().map(|k| k.root.clone()));
@@ -515,7 +524,7 @@ pub(crate) fn roots(
 ) -> Result<Vec<Root>> {
     let mut list = zeros_of(f, var, range, &[])?;
     if let Some(range) = range {
-        exact_in_range(&mut list, f, var, range, &[])?;
+        exact_in_range(&mut list, f, var, range, &[], true)?;
     }
     // Forenklingen kan ha fjernet betingelser (`0·ln x`), så de hentes fra inndata.
     list.retain(|r| domain.iter().all(|c| c.holds(var, r)));
