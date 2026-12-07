@@ -25,6 +25,8 @@ describe("F1 i Python-editoren", () => {
     assert.equal(await dialog().getByRole("searchbox").inputValue(), "sqrt");
     // Ingen kategorivelger: bare Python gjelder.
     assert.equal(await dialog().getByRole("combobox").count(), 0);
+    // Lista fylles når søket er besvart.
+    await dialog().getByRole("button", { name: "math.sqrt" }).waitFor();
     const names = await dialog().locator(".help-list button").allInnerTexts();
     assert.ok(names.includes("math.sqrt") && names.includes("np.sqrt"), names.join());
     // Ingen CAS-treff som «Kvadratrot».
