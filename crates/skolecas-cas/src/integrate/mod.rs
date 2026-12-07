@@ -24,6 +24,7 @@ mod abs;
 mod definite;
 mod methods;
 mod peaks;
+mod radical;
 mod rational;
 mod table;
 
