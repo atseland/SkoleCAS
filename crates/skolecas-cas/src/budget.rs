@@ -34,6 +34,28 @@ struct State {
 
 thread_local! {
     static STATE: Cell<Option<State>> = const { Cell::new(None) };
+    /// Er en del av svaret regnet numerisk (flyttall) fordi motoren ikke fant eksakt form?
+    static APPROXIMATED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Motoren falt tilbake til numerikk midt i regningen; svaret er derfor bare tilnærmet.
+pub(crate) fn mark_approximated() {
+    APPROXIMATED.with(|f| f.set(true));
+}
+
+/// Les merket.
+pub(crate) fn peek_approximated() -> bool {
+    APPROXIMATED.with(Cell::get)
+}
+
+/// Les merket og nullstill det.
+pub(crate) fn take_approximated() -> bool {
+    APPROXIMATED.with(|f| f.replace(false))
+}
+
+/// Sett merket, brukt av kallere som husker et svar.
+pub(crate) fn set_approximated(value: bool) {
+    APPROXIMATED.with(|f| f.set(value));
 }
 
 /// Meld forbruk. `true` betyr at budsjettet er brukt opp og løkken skal avslutte.
@@ -106,13 +128,21 @@ pub(crate) fn run<T: Send>(inputs: &[&Expr], job: impl FnOnce() -> Result<T> + S
     if heaviest <= INLINE_WEIGHT {
         return budgeted(job);
     }
-    std::thread::scope(|scope| {
+    // Merket hører til tråden; bring det med tilbake fra stakktråden.
+    let (result, approximated) = std::thread::scope(|scope| {
         let thread = std::thread::Builder::new()
             .stack_size(LARGE_STACK)
-            .spawn_scoped(scope, || budgeted(job))
+            .spawn_scoped(scope, || {
+                let result = budgeted(job);
+                (result, take_approximated())
+            })
             .map_err(|_| CasError::TooLarge)?;
-        thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-    })
+        Ok::<_, CasError>(thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
+    })?;
+    if approximated {
+        mark_approximated();
+    }
+    result
 }
 
 fn budgeted<T>(job: impl FnOnce() -> Result<T>) -> Result<T> {

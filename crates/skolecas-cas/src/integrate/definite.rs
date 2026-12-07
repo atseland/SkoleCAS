@@ -209,5 +209,7 @@ pub(crate) fn definite(
     let (Some(low), Some(high)) = (low, high) else { return Err(CasError::CannotIntegrate) };
     let v = numeric_value(low, high)?;
     let v = numeric::round_significant(v, 12);
-    BigRational::from_float(v).map(|r| (node::num(r), false)).ok_or(CasError::DivergentIntegral)
+    let rational = BigRational::from_float(v).ok_or(CasError::DivergentIntegral)?;
+    crate::budget::mark_approximated();
+    Ok((node::num(rational), false))
 }
