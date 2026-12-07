@@ -24,7 +24,25 @@ const LENGTH: usize = 30;
 const READABLE: [&str; 5] = ["sqrt", "cbrt", "root", "nroot", "abs"];
 
 pub(crate) fn line(sign: ResultSign, value: ValueDto) -> ResultLine {
-    ResultLine { sign, value }
+    ResultLine { sign, value, condition: None }
+}
+
+/// Linjen for et eksakt svar. Har alle løsningene samme betingelse, står den på egen linje under
+/// svaret; verdien (`value`) til raden er uendret.
+fn split_line(sign: ResultSign, value: ValueDto, expr: &Expr) -> ResultLine {
+    // Verdien er skrevet av svaret, avrundet eller ikke; den formen som stemmer, deles.
+    let split = [expr.clone(), rounded_expr(expr)]
+        .iter()
+        .find(|e| shown(e) == value)
+        .and_then(skolecas_cas::split_condition);
+    match split {
+        Some(s) => ResultLine {
+            sign,
+            value: ValueDto { text: s.text, latex: s.latex },
+            condition: Some(ValueDto { text: s.condition_text, latex: s.condition_latex }),
+        },
+        None => line(sign, value),
+    }
 }
 
 /// Likninger, definisjoner og ulikheter har sitt eget tegn, og står derfor etter en pil.
@@ -130,7 +148,7 @@ pub(crate) fn exact(
     decimal: impl FnOnce() -> Option<ValueDto>,
 ) -> Vec<ResultLine> {
     let extra = unwieldy(expr).then(decimal).flatten().filter(|d| d.text != value.text);
-    let mut lines = vec![line(sign, value)];
+    let mut lines = vec![split_line(sign, value, expr)];
     lines.extend(extra.map(|d| line(ResultSign::Approx, d)));
     lines
 }

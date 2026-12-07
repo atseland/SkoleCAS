@@ -1,8 +1,8 @@
 // Linjene under et svar. Motoren bestemmer hvilke linjer som vises og med hvilket tegn; her settes
 // de bare opp.
-import { Index } from "solid-js";
+import { Index, Show } from "solid-js";
 import type { ResultLine, ResultSign } from "../api";
-import type { Key } from "../i18n";
+import { t, type Key } from "../i18n";
 import Formula from "./Formula";
 
 export const SIGNS: Record<ResultSign, { latex: string; lead: Key }> = {
@@ -29,6 +29,17 @@ export default function ResultLines(props: { lines: ResultLine[]; space?: string
       {(line) => (
         <div class="result-line" data-sign={line().sign}>
           <ResultFormula line={line()} space={props.space} />
+          {/* Betingelsen som gjelder alle løsningene: under svaret, og leses etter det. */}
+          <Show when={line().condition}>
+            {(condition) => (
+              <div class="result-condition">
+                <Formula
+                  latex={`${props.space ?? ""}\\text{${t("cas.condition")} } ${condition().latex}`}
+                  text={condition().text}
+                />
+              </div>
+            )}
+          </Show>
         </div>
       )}
     </Index>

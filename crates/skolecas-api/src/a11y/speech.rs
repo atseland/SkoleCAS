@@ -727,6 +727,30 @@ fn split_conditions(text: &str) -> Option<(&str, Vec<&str>)> {
     })
 }
 
+/// Betingelsene alene, slik de står under et svar: «når a ≥ 0 og a ≠ 1». `None` når teksten ikke
+/// begynner med «når». Må prøves før teksten tolkes som et uttrykk («når a» er et produkt).
+pub(crate) fn speak_conditions(
+    text: &str,
+    lang: Language,
+    parse: &dyn Fn(&str) -> Option<Expr>,
+) -> Option<String> {
+    let conditions = leading_conditions(text.trim())?;
+    let speaker = Speaker { lang };
+    let said: Option<Vec<String>> =
+        conditions.into_iter().map(|c| parse(c).map(|e| speaker.say(&e, true))).collect();
+    let and = format!(" {} ", speaker.t("og", "og", "and"));
+    Some(format!("{} {}", speaker.t("når", "når", "when"), said?.join(&and)))
+}
+
+/// Betingelsene i en tekst som begynner med «når»: «når a ≥ 0 og a ≠ 1».
+fn leading_conditions(text: &str) -> Option<Vec<&str>> {
+    CATALOG_LANGUAGES.into_iter().find_map(|language| {
+        let when = format!("{} ", msg!("word.when").in_language(language));
+        let and = format!(" {} ", msg!("word.and").in_language(language));
+        Some(text.strip_prefix(&when)?.split(&and).collect())
+    })
+}
+
 /// Delene mellom kommaene som ikke står inni parenteser.
 fn split_top(text: &str) -> Vec<&str> {
     let mut depth = 0i32;

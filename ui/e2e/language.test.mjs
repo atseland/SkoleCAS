@@ -57,16 +57,16 @@ describe("Språkbytte", () => {
     // Formelen slik den er satt: KaTeX tegner «å» som a med ring, så kilden leses.
     const source = t.page.locator(".cas-row").first().locator("output annotation");
     const shown = (word) =>
-      source.filter({ hasText: `\\text{ ${word} }` }).first().waitFor({ state: "attached" });
-    await shown("når");
+      source.filter({ hasText: `\\text{${word} }` }).first().waitFor({ state: "attached" });
+    await shown("gjelder når");
 
     await language("en");
-    await shown("when");
+    await shown("applies when");
     assert.equal(await source.filter({ hasText: "når" }).count(), 0);
     await t.press(button("Undo"));
     await t.until(async () => (await casAnswers()).filter(Boolean).length === 1, "angringen");
     assert.match((await casAnswers())[0], / when /);
-    await shown("when");
+    await shown("applies when");
   });
 
   it("skriver historikken i kalkulatoren på det nye språket", async () => {

@@ -155,12 +155,21 @@ fn in_brief(
     exact: Option<ValueDto>,
     decimal: Option<ValueDto>,
 ) -> Option<ResultLine> {
+    // Protokollen har ikke plass til en egen linje for betingelsen; da står hele svaret.
+    let whole = |mut line: ResultLine| {
+        if line.condition.take().is_some()
+            && let Some(exact) = exact.clone()
+        {
+            line.value = exact;
+        }
+        line
+    };
     if lines.len() > 1 {
-        return lines.pop();
+        return lines.pop().map(whole);
     }
     // Ja/nei-svar har ingen linje; de står med verdien.
-    let value = decimal.or(exact);
-    lines.pop().or_else(|| value.map(|v| crate::result::line(ResultSign::Equals, v)))
+    let value = decimal.or(exact.clone());
+    lines.pop().map(whole).or_else(|| value.map(|v| crate::result::line(ResultSign::Equals, v)))
 }
 
 /// Overskriftene på språket: tittel, nummer, navn, definisjon og verdi.

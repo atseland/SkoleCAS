@@ -656,3 +656,65 @@ pub fn display_text(e: &Expr) -> String {
 pub fn display_latex(e: &Expr) -> String {
     display(e, true)
 }
+
+/// Svaret uten betingelser og betingelsene som gjelder alle løsningene, hver for seg.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SplitAnswer {
+    pub text: String,
+    pub latex: String,
+    /// Betingelsene som tekst, med innledende «når»: «når a ≥ 0 og a ≠ 1».
+    pub condition_text: String,
+    /// Betingelsene som LaTeX, uten innledende ord (grensesnittet setter «gjelder når» foran).
+    pub condition_latex: String,
+}
+
+/// Når alle løsningene i svaret har de samme betingelsene (også én løsning), skrives svaret uten
+/// dem, og betingelsene for seg. `None` når løsningene har ulike betingelser, noen mangler
+/// betingelse, svaret er periodisk («k ∈ ℤ») eller ikke har noen betingelser. Bare visning:
+/// verdien beholder betingelsen på hver løsning.
+pub fn split_condition(e: &Expr) -> Option<SplitAnswer> {
+    let (items, list) = match e {
+        Expr::List(items) if !items.is_empty() => (items.as_slice(), true),
+        other => (std::slice::from_ref(other), false),
+    };
+    let joined: Vec<Expr> = items.iter().map(with_joined_roots).collect();
+    let (_, conditions) = parts(&joined[0])?;
+    if conditions.is_empty() || conditions.iter().any(angle::is_marker) {
+        return None;
+    }
+    let mut bases = Vec::with_capacity(joined.len());
+    for item in &joined {
+        let (base, c) = parts(item)?;
+        if c != conditions || conditional(base) {
+            return None;
+        }
+        bases.push(base);
+    }
+    let shown = |latex: bool| {
+        let one = |b: &Expr| match b {
+            Expr::Equation { lhs, rhs } if !latex => {
+                format!("{} = {}", to_text(lhs), to_text(rhs))
+            }
+            other => display(other, latex),
+        };
+        if !list {
+            return one(bases[0]);
+        }
+        let items: Vec<String> = bases.iter().map(|b| one(b)).collect();
+        if latex {
+            format!(r"\left\{{{}\right\}}", items.join(", "))
+        } else {
+            format!("{{{}}}", items.join(", "))
+        }
+    };
+    let (when, and) = (msg!("word.when").localized(), msg!("word.and").localized());
+    let relations = |latex: bool| -> Vec<String> {
+        conditions.iter().map(|c| condition_text(c, latex)).collect()
+    };
+    Some(SplitAnswer {
+        text: shown(false),
+        latex: shown(true),
+        condition_text: format!("{when} {}", relations(false).join(&format!(" {and} "))),
+        condition_latex: relations(true).join(&format!(r" \text{{ {and} }} ")),
+    })
+}

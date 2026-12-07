@@ -188,6 +188,10 @@ pub enum ResultSign {
 pub struct ResultLine {
     pub sign: ResultSign,
     pub value: ValueDto,
+    /// Betingelsen som gjelder alle løsningene i `value`, når den er tatt ut av svaret og står
+    /// under det («gjelder når a ≥ 0»). `text` begynner med «når»; `latex` er bare betingelsene.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition: Option<ValueDto>,
 }
 
 /// Hva slags ekstremalpunkt et punkt er.

@@ -69,6 +69,11 @@ export type ResultSign = "equals" | "approx" | "gives" | "check";
 export interface ResultLine {
   sign: ResultSign;
   value: Value;
+  /**
+   * Betingelsen som gjelder alle løsningene i `value`, når den er tatt ut av svaret og står
+   * under det («gjelder når a ≥ 0»). `text` begynner med «når»; `latex` er bare betingelsene.
+   */
+  condition?: Value;
 }
 
 /** Hva slags ekstremalpunkt et punkt er. */
