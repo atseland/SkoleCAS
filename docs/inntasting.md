@@ -92,3 +92,8 @@ Delte filer har én eier per bølge (CLAUDE.md). Parseren og `Expr` er delt av a
    - **A.** Delt forskrift i CAS-kommandoene: evaluering, Grense, Løs og punktkommandoer, Deriver, bestemt Integral, løfting.
    - **B.** Delt forskrift i grafen og algebrafeltet: tegning, ringer, punktsøk.
    - **C.** Likningssett: `når a ≠ −1`-betingelser (L5) og visning med klamme (L2).
+
+## Likningssett med parameter: casedrøfting (bruker, 2026-12-07, «ja for nå»)
+- `Løs` på lineære sett med parametre gir generelt svar og unntakstilfellene i `når`-form: `{x = 2/(a+1), y = 2/(a+1)} når a ≠ −1`, `{} når a = −1`. Nullrader (`0 = a − 2`) gir `{} når a ≠ 2` og løsningen med fri ukjent når a = 2.
+- Fri ukjent vises uttrykt ved den andre ukjente (`x = 2 − y`), ikke med ny parameter t.
+- Ikke-lineære sett: bare der unntaksverdiene kan finnes eksakt, ellers melding som i dag.
