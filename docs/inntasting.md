@@ -49,6 +49,11 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
   - En kommando som ikke støtter delt forskrift ennå, gir en tydelig melding, aldri et stille feil svar.
 - **Visning (forslag).** Klamme med én rad per bit, både i CAS-raden og i algebrafeltet. Semikolon i inndata vises som ny linje.
 
+## Avgjort etter gjennomgangen (bruker)
+- U1: valgene står alltid etter semikolon i alle kommandoer (`Deriver(f; x)`, `Integral(f; x, 0, 1)`). Komma foran valgene gir en feilmelding med riktig skrivemåte.
+- A8 (samme navn for tre ting) tas før denne runden. Nakne tall i `Sum`/`Maks` osv. avgjøres der.
+- Følger: heltallsvariabel skrives i betingelsen, f.eks. `n ∈ ℕ`. Det forutsetter en smidig måte å taste det på, og skrivemåten er ikke avgjort. Er det vanskelig, blir det en egen kommando `Følge`.
+
 ## Åpne punkter etter rådgiverens gjennomgang (forslag, venter på brukeren)
 - R2 slik den står, tillater `Sum(k², k, 1, 10)` (ett element foran valgene), mens tabellen sier at komma summerer tallene. Regelen må gjelde per kommando, eller valgene må alltid stå etter `;`.
 - Variadiske tallkommandoer (`Sum(2,5)`) åpner igjen hullet for desimalkomma. Siden A8 er utsatt: i denne runden tar `Sum`/`Produkt`/`Maks`/`Min`/`Snitt`/`Median` en liste (`Liste(…)` eller et navn), ikke nakne tall.
