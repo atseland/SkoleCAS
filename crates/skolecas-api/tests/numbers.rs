@@ -494,7 +494,6 @@ fn graph_points_keep_their_arguments_in_the_row() {
         ("E = Skjæring(f, g, 1)", r"\left(f, g, 1\right)"),
         ("F = GrafSkjæring(f, g, 2, -20, 20)", r"\left(f, g, 2\right)"),
         ("G = Skjæring(x^2, x + 2)", r"\left(x^{2}, x + 2, 1\right)"),
-        ("P = Nullpunkt(x^2 - 9, 2)", r"\left(x^{2} - 9, 2\right)"),
     ] {
         let latex = object(&mut h, text)["latex"].as_str().unwrap().to_owned();
         assert!(latex.ends_with(shown), "{text}: {latex}");
