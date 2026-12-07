@@ -80,17 +80,20 @@ fn attempt(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> At
     let (approximate, incomplete) = (budget::take_approximated(), budget::take_incomplete());
     match result {
         Ok((points, exact)) => Attempt { points, approximate: approximate || !exact, complete: !incomplete },
-        // Et tomt svar uten bevis (`nothing_found`) eller en strekning av nuller er ikke et søk som
-        // mistet noe; alt annet kan ha gjort det.
-        Err(e) => Attempt { points: Vec::new(), approximate, complete: !incomplete && is_empty_answer(&e) },
+        // Et intervallsøk uten treff (`nothing_found`) eller en strekning av nuller er ikke et søk
+        // som mistet noe. `noSolutionTryInterval` (hele tallinja, ingen treff) er ikke et bevis.
+        Err(e) => Attempt { points: Vec::new(), approximate, complete: !incomplete && is_empty_answer(&e, range) },
     }
 }
 
-fn is_empty_answer(e: &CasError) -> bool {
-    matches!(e, CasError::Unsupported(m) if matches!(
-        &*m.code,
-        "cas.noSolutionInInterval" | "cas.noSolutionTryInterval" | "cas.zeroOnInterval"
-    ))
+/// Er feilen et ferdig svar om at det ikke finnes noe? Et søk uten treff over hele tallinja er ikke
+/// et bevis (det søker bare i et stort område), men i et valgt intervall er det svaret.
+fn is_empty_answer(e: &CasError, range: Option<(f64, f64)>) -> bool {
+    matches!(e, CasError::Unsupported(m) if match &*m.code {
+        "cas.zeroOnInterval" => true,
+        "cas.noSolutionInInterval" => range.is_some(),
+        _ => false,
+    })
 }
 
 fn run(
