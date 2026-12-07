@@ -196,3 +196,8 @@ Brukerens beslutninger:
 
 Gjenstår fra gap-analysen: G6 trigonometri på intervall, G7 kjente rekker, G9 sannsynlighet, V5 og noen
 enkeltsaker.
+
+### Definisjonsmengde (brukerens beslutning, 2026-12-07)
+- Definisjonsmengden hører til funksjonen: `f(x) := ..., 0 <= x < 5`. Alle kommandoer (Løs, Ekstremalpunkt, Nullpunkt, graf) regner innenfor den, så falske løsninger fjernes av definisjonen, ikke av metoden. Søkevinduer som lager endepunkter skal ut.
+- Endepunkter (A1 a): bare lukkede ender i definisjonsmengden kan være topp- eller bunnpunkt.
+- Status [kode]: syntaksen støttes ikke i dag. `f(x):=(5-x)*(200-100*0.8^x), 0<=x<5` gir ingen feil, men `Ekstremalpunkt(f)` gir `{}`, og `Løs(f(x)=16)` med `f(x):=x^2, 0<=x<=3` gir `cas.cannotSolve`.
