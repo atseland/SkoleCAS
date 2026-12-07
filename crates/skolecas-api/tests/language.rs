@@ -100,7 +100,7 @@ fn conditional_answers_and_predicates_follow_the_language() {
     let condition = row.result[0].condition.as_ref().expect("felles betingelse");
     assert!(condition.text.starts_with("when "), "{:?}", row.result);
     assert!(!row.result[0].value.latex.contains("when"), "{:?}", row.result);
-    let said = host.session.a11y_speech(&[condition.text.clone()], Language::En);
+    let said = host.session.a11y_speech(std::slice::from_ref(&condition.text), Language::En);
     assert!(said[0].starts_with("when "), "{said:?}");
     // Opplesningen kjenner igjen svaret.
     let said = host.session.a11y_speech(&[output.text], Language::En);
