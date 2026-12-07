@@ -14,13 +14,16 @@ pub(super) fn system_variables(equations: &[Expr]) -> Vec<String> {
     all.into_iter().collect()
 }
 
+/// Løsningen av et lineært system og pivotene det er delt på.
+pub(crate) type LinearSolution = (Vec<(String, Node)>, Vec<Node>);
+
 /// Løs et lineært system gitt som rader `koeffisienter, konstant` (`Σ aᵢxᵢ + c = 0`). `None`
 /// når det ikke har løsning. Svaret gjelder bare der pivotene som ikke er tall, er forskjellige
 /// fra null; de følger med.
 pub(crate) fn linear_system(
     mut rows: Vec<Vec<Node>>,
     vars: &[String],
-) -> Result<Option<(Vec<(String, Node)>, Vec<Node>)>> {
+) -> Result<Option<LinearSolution>> {
     let columns = vars.len();
     let (pivots, guards) = linear::reduce_symbolic(&mut rows, columns)?;
     for row in rows.iter().skip(pivots.len()) {
