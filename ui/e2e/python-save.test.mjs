@@ -41,22 +41,63 @@ test("«Ny» venter også: dokumentet byttes ikke mens utkastet er avvist", asyn
   assert.match(await page().locator(".cm-line").first().innerText(), /^# x+/);
 });
 
+/** Skallet ber om lukking slik appen gjør når dokumentet i motoren er lagret og Python har vært i
+ * bruk (se `on_close` i src-tauri/src/lib.rs). */
+const closeVerified = () =>
+  page().evaluate(() =>
+    window.dispatchEvent(new CustomEvent("skolecas:close-requested", { detail: { verify: true } })),
+  );
+const askDialog = () => page().getByRole("dialog", { name: "Ulagrede endringer" });
+
+/** Kallene grensesnittet sender til `close_window` fra nå av. */
+function closeCalls() {
+  const calls = [];
+  page().on("request", (request) => {
+    const body = request.postData() ?? "";
+    if (request.url().endsWith("/rpc") && body.includes('"close_window"')) calls.push(body);
+  });
+  return calls;
+}
+
+test("Python-panelet ber skallet sjekke grensesnittet før lukking", async () => {
+  assert.equal(await app.rpc("test_close_check"), true);
+});
+
+test("lukking rett etter første tastetrykk: utkastet sendes først, og spørsmålet kommer", async () => {
+  assert.equal((await app.rpc("document_state")).dirty, false);
+  await page().locator(".cm-content").click();
+  await page().keyboard.press("ControlOrMeta+End");
+  // Ett tastetrykk, og lukking med en gang: panelet har ikke sendt det ennå (det venter 400 ms).
+  await page().keyboard.type("#");
+  await closeVerified();
+  await askDialog().waitFor();
+  assert.equal((await app.rpc("document_state")).dirty, true);
+  assert.match((await app.rpc("python_files")).files[0].text, /#$/);
+  await app.rpc("test_set_dialog_path", { name: "rask.skcas" });
+  await askDialog().getByRole("button", { name: "Lagre", exact: true }).click();
+  await askDialog().waitFor({ state: "detached" });
+  assert.equal((await app.rpc("document_state")).dirty, false);
+});
+
+test("lukking uten noe som venter: vinduet lukkes uten spørsmål", async () => {
+  assert.equal((await app.rpc("document_state")).dirty, false);
+  const calls = closeCalls();
+  await closeVerified();
+  await app.until(async () => calls.length > 0, "lukkingen");
+  assert.match(calls[0], /"save":false/);
+  assert.equal(await askDialog().count(), 0);
+});
+
 test("lukking: et avvist utkast regnes som ulagret, og «Lagre» lagrer ikke forrige versjon", async () => {
   await reject();
-  // Skallet får vite det, så lukking spør selv om dokumentet i motoren er lagret.
-  assert.equal(await app.rpc("test_unsent"), true);
   await app.rpc("test_set_dialog_path", { name: "lukk.skcas" });
-  const ask = page().getByRole("dialog", { name: "Ulagrede endringer" });
-  await page().evaluate(() => window.dispatchEvent(new CustomEvent("skolecas:close-requested")));
-  await ask.getByRole("button", { name: "Lagre", exact: true }).click();
-  await ask.getByRole("alert").filter({ hasText: /Kunne ikke lagre/ }).waitFor();
-  assert.ok(await ask.isVisible());
+  await closeVerified();
+  await askDialog().getByRole("button", { name: "Lagre", exact: true }).click();
+  await askDialog().getByRole("alert").filter({ hasText: /Kunne ikke lagre/ }).waitFor();
+  assert.ok(await askDialog().isVisible());
   assert.notEqual(await page().title(), "lukk – SkoleCAS");
   assert.equal((await app.rpc("python_files")).files.length, 0);
-  await ask.getByRole("button", { name: "Avbryt" }).click();
-  // Rettet opp: ikke lenger noe skallet mangler.
-  await app.setCode("print(1)");
-  await app.until(async () => (await app.rpc("test_unsent")) === false, "meldingen til skallet");
+  await askDialog().getByRole("button", { name: "Avbryt" }).click();
 });
 
 test("når eleven retter opp, lagres det som vanlig", async () => {

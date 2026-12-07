@@ -44,27 +44,25 @@ export async function loadPython(): Promise<PythonProgram> {
 /** Er det et utkast Rust har avvist, som ikke er lagret i dokumentet? */
 export const pythonRejected = () => rejected !== null;
 
-// -- Endringer Rust ikke har ---------------------------------------------------------------------
+// -- Lukking ----------------------------------------------------------------------------------
 // Rust avgjør alene om vinduet kan lukkes uten spørsmål, og ser bare sitt eget dokument. Panelet
-// melder derfor fra når eleven har skrevet noe som ikke er lagret i dokumentet ennå (venter på å bli
-// sendt, eller er avvist), så lukking spør i stedet for å kaste det.
+// sender endringene litt etter at eleven skrev dem, så når panelet har vært i bruk, skal skallet
+// la grensesnittet sende det som venter og sjekke før vinduet lukkes (se CloseDialog).
 
-/** Endringer eleven har gjort, og hvor mange av dem dokumentet har fått. */
-let edits = 0;
-let stored = 0;
-let reported = false;
+let closeCheck: "off" | "asking" | "on" = "off";
 
-function report() {
-  const unsent = edits > stored || rejected !== null;
-  if (unsent === reported) return;
-  reported = unsent;
-  call("set_unsent_edits", { unsent }).catch(logError);
-}
-
-/** Eleven har endret programmet eller filene; det sendes litt senere. */
-export function noteEdit() {
-  edits += 1;
-  report();
+/** Be skallet sjekke grensesnittet før lukking. Prøver igjen til skallet har fått det. */
+export function checkBeforeClosing() {
+  if (closeCheck !== "off") return;
+  closeCheck = "asking";
+  call("check_before_closing").then(
+    () => void (closeCheck = "on"),
+    (reason) => {
+      logError(reason);
+      closeCheck = "off";
+      setTimeout(checkBeforeClosing, 1000);
+    },
+  );
 }
 
 const send = coalescing(async (files: PythonFile[]) => {
@@ -83,14 +81,8 @@ const send = coalescing(async (files: PythonFile[]) => {
 /** Lagre hele settet. Samles, så bare det nyeste sendes når flere kommer tett. Feiler med Rusts
  * melding når settet avvises (for mange filer, for stor fil). */
 export async function savePython(program: { main: string; files: UserFile[] }): Promise<void> {
-  const upTo = edits;
-  try {
-    await send([{ name: MAIN_FILE, text: program.main }, ...program.files.map((f) => ({ ...f }))]);
-    if (rejected) throw rejected.reason;
-    stored = Math.max(stored, upTo);
-  } finally {
-    report();
-  }
+  await send([{ name: MAIN_FILE, text: program.main }, ...program.files.map((f) => ({ ...f }))]);
+  if (rejected) throw rejected.reason;
 }
 
 /** Løses når alt som er bedt lagret, er lagret. Feiler så lenge det nyeste utkastet er avvist. */
@@ -104,8 +96,6 @@ onPendingEdits(pythonSaved);
 onNewDocument(() => {
   send.drop();
   rejected = null;
-  stored = edits;
-  report();
 });
 
 // -- Filvelger og eksport ----------------------------------------------------------------------

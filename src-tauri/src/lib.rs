@@ -50,9 +50,10 @@ struct AppState {
     language: Mutex<Language>,
     /// Filvelgerne som er framme.
     dialogs: DialogCount,
-    /// Har grensesnittet endringer motoren ikke har fått (et Python-utkast som venter eller er
-    /// avvist)? Da spør lukking selv om dokumentet i motoren er lagret.
-    unsent: AtomicBool,
+    /// Skal grensesnittet sjekkes før vinduet lukkes, også når dokumentet i motoren er lagret?
+    /// Slås på når Python-panelet har vært i bruk, og aldri av igjen: panelet sender endringene
+    /// litt etter at eleven skrev dem, så motoren kan tro dokumentet er lagret.
+    check_interface: AtomicBool,
 }
 
 impl AppState {
@@ -268,10 +269,37 @@ async fn close_window(app: AppHandle, save: bool) -> Result<bool, ErrorDto> {
     Ok(true)
 }
 
-/// Grensesnittet melder om det har endringer motoren ikke har fått (se `AppState::unsent`).
+/// Grensesnittet har en del som sender endringer etter hvert (se `AppState::check_interface`).
 #[tauri::command]
-fn set_unsent_edits(state: tauri::State<'_, AppState>, unsent: bool) {
-    state.unsent.store(unsent, Ordering::SeqCst);
+fn check_before_closing(state: tauri::State<'_, AppState>) {
+    state.check_interface.store(true, Ordering::SeqCst);
+}
+
+/// Det grensesnittet får vite når vinduet vil lukkes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+struct CloseRequest {
+    /// Dokumentet i motoren er lagret: send det som venter, og lukk selv om ingenting mangler.
+    /// Ellers: spør om ulagrede endringer.
+    verify: bool,
+}
+
+/// Hva skallet gjør når vinduet vil lukkes: lukke, spørre grensesnittet, eller nekte.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OnClose {
+    Close,
+    Ask(CloseRequest),
+    Refuse,
+}
+
+fn on_close(state: &AppState) -> OnClose {
+    match closing(state) {
+        Closing::Allow if state.check_interface.load(Ordering::SeqCst) => {
+            OnClose::Ask(CloseRequest { verify: true })
+        }
+        Closing::Allow => OnClose::Close,
+        Closing::Ask => OnClose::Ask(CloseRequest { verify: false }),
+        Closing::Refuse => OnClose::Refuse,
+    }
 }
 
 /// Svar på at vinduet vil lukkes eller appen bes avslutte, uten å vente på motoren.
@@ -279,8 +307,7 @@ fn closing(state: &AppState) -> Closing {
     let Some(mut host) = rpc::try_lock(&state.host) else {
         return exam_rules::closing(state.exam.load(Ordering::SeqCst), Document::Busy);
     };
-    let unsent = state.unsent.load(Ordering::SeqCst);
-    let document = if host.session.dirty() || unsent { Document::Unsaved } else { Document::Saved };
+    let document = if host.session.dirty() { Document::Unsaved } else { Document::Saved };
     let answer = exam_rules::closing(host.exam_active(), document);
     // Fjerner en utdatert sikkerhetskopi.
     if answer == Closing::Allow
@@ -294,11 +321,11 @@ fn closing(state: &AppState) -> Closing {
 /// Behandle et ønske om å lukke. `true` når det skal stoppes.
 fn hold_open(app: &AppHandle) -> bool {
     let state = app.state::<AppState>();
-    match closing(&state) {
-        Closing::Allow => false,
+    match on_close(&state) {
+        OnClose::Close => false,
         // Uten et grensesnitt som kan spørre, skal vinduet fortsatt kunne lukkes.
-        Closing::Ask => app.emit(CLOSE_REQUESTED, ()).is_ok(),
-        Closing::Refuse => {
+        OnClose::Ask(request) => app.emit(CLOSE_REQUESTED, request).is_ok(),
+        OnClose::Refuse => {
             state.report(ExamEventKind::CloseAttempt);
             true
         }
@@ -431,7 +458,7 @@ pub fn run() {
                 exam: AtomicBool::new(examining),
                 language: Mutex::default(),
                 dialogs: DialogCount::default(),
-                unsent: AtomicBool::new(false),
+                check_interface: AtomicBool::new(false),
             });
             show_title(app.handle(), title);
             speak(app.handle(), language);
@@ -469,7 +496,7 @@ pub fn run() {
             log_frontend_error,
             file,
             close_window,
-            set_unsent_edits,
+            check_before_closing,
             print_page,
             set_zoom,
             selftest::selftest_config,
@@ -482,7 +509,7 @@ pub fn run() {
             log_frontend_error,
             file,
             close_window,
-            set_unsent_edits,
+            check_before_closing,
             print_page,
             set_zoom
         ])
@@ -514,7 +541,7 @@ mod tests {
             exam,
             language: Mutex::default(),
             dialogs: DialogCount::default(),
-            unsent: AtomicBool::new(false),
+            check_interface: AtomicBool::new(false),
         };
         (state, inbox)
     }
@@ -538,13 +565,16 @@ mod tests {
     }
 
     #[test]
-    fn closing_asks_when_the_interface_has_edits_the_engine_lacks() {
-        // Et lagret dokument, men et Python-utkast som venter eller er avvist: lukking spør.
+    fn closing_checks_the_interface_once_python_has_been_used() {
+        // Et lagret dokument lukkes rett ut, til Python-panelet har vært i bruk. Da kan et utkast
+        // ligge i grensesnittet uten at motoren vet om det, så grensesnittet sjekker først.
         let (state, _inbox) = state(Host::new(None));
-        state.unsent.store(true, Ordering::SeqCst);
-        assert_eq!(closing(&state), Closing::Ask);
-        state.unsent.store(false, Ordering::SeqCst);
-        assert_eq!(closing(&state), Closing::Allow);
+        assert_eq!(on_close(&state), OnClose::Close);
+        state.check_interface.store(true, Ordering::SeqCst);
+        assert_eq!(on_close(&state), OnClose::Ask(CloseRequest { verify: true }));
+        // Med ulagrede endringer spør grensesnittet som før.
+        edit(&state.host);
+        assert_eq!(on_close(&state), OnClose::Ask(CloseRequest { verify: false }));
     }
 
     #[test]

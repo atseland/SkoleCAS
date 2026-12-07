@@ -159,7 +159,7 @@ pub const SUPERSEDABLE_COMMANDS: &[&str] =
     &["set_slider", "drag_slider", "move_point", "drag_object", "space_move_point", "move_slider"];
 
 /// Kommandoer skallet utfører selv; de går ikke til motoren.
-pub const SHELL_COMMANDS: &[&str] = &["close_window", "set_unsent_edits"];
+pub const SHELL_COMMANDS: &[&str] = &["check_before_closing", "close_window"];
 
 /// Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler.
 pub const POINT_LABEL_PX: f64 = 14.0;

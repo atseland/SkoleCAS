@@ -103,7 +103,7 @@ function post<T>(command: Command, args: object): Promise<T> {
 export function call<T>(command: Command, args: object = {}): Promise<T> {
   if (!inApp) return post<T>(command, args);
   // Skallets egne kommandoer (`SHELL_COMMANDS`) går ikke til motoren.
-  if (command === "close_window" || command === "set_unsent_edits")
+  if (command === "close_window" || command === "check_before_closing")
     return reported(invoke<T>(command, args as Record<string, unknown>));
   if (FILE_COMMANDS.includes(command)) return reported(invoke<T>("file", { command, args }));
   // Motorkommandoer køes i skallet og kjøres på en egen tråd; svaret kommer på kanalen.

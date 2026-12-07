@@ -3,8 +3,8 @@ import { api } from "../api";
 import { settleEdits } from "../documentScope";
 import { save, setWaiting, waiting } from "../files";
 import { t } from "../i18n";
-import { documentState, pauseAll } from "../state";
-import { onHost } from "../transport";
+import { documentState, pauseAll, refresh } from "../state";
+import { logError, onHost } from "../transport";
 import Dialog from "./Dialog";
 
 /** Spør om ulagrede endringer før vinduet lukkes eller dokumentet byttes ut. */
@@ -14,13 +14,32 @@ export default function CloseDialog() {
 
   onMount(() => {
     onCleanup(
-      onHost("close-requested", () => {
-        pauseAll();
-        setProblem(undefined);
-        setClosing(true);
-      }),
+      onHost<{ verify?: boolean } | null>("close-requested", (request) => void ask(request?.verify === true)),
     );
   });
+
+  /** `verify`: dokumentet i motoren er lagret, men noe (f.eks. det eleven nettopp skrev i
+   * Python-panelet) kan være på vei dit. Send det først; mangler ingenting da, lukkes vinduet. */
+  async function ask(verify: boolean) {
+    if (verify) {
+      let settled = true;
+      try {
+        await settleEdits();
+        await refresh();
+      } catch (reason) {
+        // Et avvist utkast: spør, og «Lagre» viser feilen.
+        logError(reason);
+        settled = false;
+      }
+      if (settled && !documentState().dirty) {
+        await api.closeWindow(false).catch(logError);
+        return;
+      }
+    }
+    pauseAll();
+    setProblem(undefined);
+    setClosing(true);
+  }
 
   const dismiss = () => {
     setClosing(false);

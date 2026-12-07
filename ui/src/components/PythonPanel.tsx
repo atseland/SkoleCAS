@@ -12,11 +12,11 @@ import { t } from "../i18n";
 import { PythonRunner, type FigureData, type UserFile, type WrittenFile } from "../python/runner";
 import { onPendingEdits } from "../documentScope";
 import {
+  checkBeforeClosing,
   copyImage,
   exportFile,
   loadPython,
   MAIN_FILE,
-  noteEdit,
   openFile,
   pythonRejected,
   pythonSaved,
@@ -149,6 +149,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   });
 
   onMount(() => {
+    // Det eleven skriver her, sendes litt senere; lukking skal vente på det.
+    checkBeforeClosing();
     runner.start().catch(() => setPhase("failed"));
     void loadPython().then((program) => {
       if (program.main !== null) mainCode = program.main;
@@ -276,7 +278,6 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     if (ranOnce() && !busy()) setStale(true);
     if (key === "") {
       setSaved(false);
-      noteEdit();
       clearTimeout(saveTimer);
       pendingCode = text;
       saveTimer = setTimeout(flushSaves, 400);
@@ -287,7 +288,6 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   }
 
   function storeFiles() {
-    noteEdit();
     clearTimeout(filesTimer);
     filesPending = true;
     filesTimer = setTimeout(flushSaves, 400);
