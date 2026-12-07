@@ -371,13 +371,9 @@ fn a_narrow_peak_with_cancellation_is_refused_as_imprecise() {
 /// Integrerbare singulariteter inne i intervallet som kvadraturen ikke klarer, divergerer ikke.
 #[test]
 fn integrable_singularities_are_not_called_divergent() {
-    refused_with(
-        &[
-            "Integral(1/sqrt(abs(x - sqrt(2))), x, 0, 3)",
-            "Integral(1/sqrt(abs(e^x - x - 2)), x, 0, 3)",
-        ],
-        "cas.integralImprecise",
-    );
+    // Med kjent nullpunkt deles integralet ved abs og regnes eksakt (G3).
+    exact(&[("Integral(1/sqrt(abs(x - sqrt(2))), x, 0, 3)", "2*2^(1/4) + 2*sqrt(3 - sqrt(2))")]);
+    refused_with(&["Integral(1/sqrt(abs(e^x - x - 2)), x, 0, 3)"], "cas.integralImprecise");
 }
 
 #[test]
