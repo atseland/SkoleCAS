@@ -206,6 +206,12 @@ pub(crate) fn definite(
     if diverges.get() {
         return Err(CasError::DivergentIntegral);
     }
+    // Før tilnærming: `sqrt(g²)` er `abs(g)`, og `abs` faller bort der fortegnet er fast.
+    if let Some(rewritten) = radical::square_roots(&f, x)
+        && let Ok((value, true)) = definite(&rewritten, conditions, x, a, b)
+    {
+        return Ok((value, true));
+    }
     let (Some(low), Some(high)) = (low, high) else { return Err(CasError::CannotIntegrate) };
     let v = numeric_value(low, high)?;
     let v = numeric::round_significant(v, 12);
