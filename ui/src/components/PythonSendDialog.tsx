@@ -25,6 +25,8 @@ export function listName(label: string): string | null {
 }
 
 /** Antall med tusenskille for språket (12 000). */
+/** Punktene i en serie; `null` er et brudd og telles ikke. */
+const pointCount = (item: { points: unknown[] }) => item.points.filter((p) => p !== null).length;
 const amount = (n: number) => new Intl.NumberFormat(language() === "en" ? "en-GB" : "nb-NO").format(n);
 
 export default function PythonSendDialog(props: { n: number; data: FigureData; onClose: () => void }) {
@@ -105,7 +107,7 @@ export default function PythonSendDialog(props: { n: number; data: FigureData; o
                     <strong>{names()[i()]}</strong>{" "}
                     <span>
                       {item.kind === "line" ? t("python.send.line") : t("python.send.points")},{" "}
-                      {item.points.length === 1 ? t("python.send.countOne") : t("python.send.count", { n: amount(item.points.length) })}
+                      {pointCount(item) === 1 ? t("python.send.countOne") : t("python.send.count", { n: amount(pointCount(item)) })}
                     </span>
                     <Show when={updates(i())}>
                       {" "}

@@ -150,6 +150,31 @@ test("feil fra motoren (for mange serier) vises i dialogen og ingenting endres",
   assert.deepEqual((await names()).filter(Boolean), []);
 });
 
+test("brudd i en linje (NaN) gir en polylinje med flere deler", async () => {
+  await app.fresh();
+  await openDialog(
+    [
+      "import numpy as np",
+      "import matplotlib.pyplot as plt",
+      "x = np.linspace(-1.4, 1.4, 41)",
+      "y = np.where(np.abs(x) < 0.05, np.nan, 1 / x)",
+      'plt.plot(x, y, label="brudd")',
+      "plt.show()",
+    ].join("\n"),
+  );
+  await dialog().getByRole("button", { name: "Send", exact: true }).click();
+  await dialog().waitFor({ state: "detached" });
+  await app.app("Graf");
+  const { id } = await app.named("bruddLinje");
+  const { items } = await app.rpc("draw_list", {
+    view: "graphics",
+    viewport: { xmin: -2, xmax: 2, ymin: -20, ymax: 20, widthPx: 960, heightPx: 720 },
+  });
+  const parts = items.filter((i) => i.type === "polyline" && i.object === id).map((i) => i.points);
+  assert.equal(parts.length, 2, "ett brudd ved x = 0 gir to deler");
+  assert.ok(parts[0].every((p) => p[0] < 0) && parts[1].every((p) => p[0] > 0));
+});
+
 test("ingen feil i konsollen", () => {
   assert.deepEqual(app.errors, []);
 });

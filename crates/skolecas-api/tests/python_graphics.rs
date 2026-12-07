@@ -45,7 +45,7 @@ fn series(items: &[(&str, &[[f64; 2]])]) -> PythonSeries {
         .map(|(name, points)| PythonSeriesDto {
             name: (*name).to_owned(),
             kind: SeriesKind::Points,
-            points: points.to_vec(),
+            points: points.iter().copied().map(Some).collect(),
         })
         .collect();
     PythonSeries { series, view: None }
@@ -272,4 +272,94 @@ fn a_line_with_one_point_still_sends() {
     let mut host = Host::new(None);
     let sent = send(&mut host, json!({ "series": [plot("en", json!([[1, 2]]))] })).unwrap();
     assert_eq!(names(&sent["created"]), ["en", "enLinje"]);
+}
+
+/// Antall deler i stedet til en polylinje.
+fn parts(host: &Host, name: &str) -> Vec<usize> {
+    let c = host.session.construction();
+    match &c.get(c.find(name).unwrap()).unwrap().value {
+        GeoValue::Locus(lines) => lines.iter().map(Vec::len).collect(),
+        other => panic!("{name} er ikke et sted: {other:?}"),
+    }
+}
+
+#[test]
+fn breaks_in_a_line_split_the_polyline() {
+    let mut host = Host::new(None);
+    // Brudd først, midt i, flere på rad og sist: ingen tomme deler.
+    let sent = send(
+        &mut host,
+        json!({ "series": [plot("br", json!([
+            null, [0, 0], [1, 1], null, null, [2, 2], [3, 3], [4, 4], null, [5, 5], null
+        ]))] }),
+    )
+    .unwrap();
+    assert_eq!(names(&sent["created"]), ["br", "brLinje"]);
+    assert_eq!(sent["thinned"], json!([]));
+    assert_eq!(parts(&host, "brLinje"), [2, 3, 1]);
+    // Verdi og skjæring fungerer med flere deler.
+    ok(&mut host, "Q = PunktPå(brLinje, 0.5)");
+    ok(&mut host, "f(x) = x");
+    ok(&mut host, "S = Skjæring(brLinje, f)");
+    // Scatter hopper over bruddene.
+    send(&mut host, json!({ "series": [scatter("sp", json!([[0, 0], null, [1, 1]]))] })).unwrap();
+    assert_eq!(list_len(&host, "sp"), 2);
+    assert!(kind(&host, "spLinje").is_none());
+}
+
+#[test]
+fn nan_in_a_line_is_a_break_and_a_resend_keeps_the_list() {
+    let mut host = Host::new(None);
+    let nan = f64::NAN;
+    let request = |pts: &[[f64; 2]]| PythonSeries {
+        series: vec![PythonSeriesDto {
+            name: "t".into(),
+            kind: SeriesKind::Line,
+            points: pts.iter().copied().map(Some).collect(),
+        }],
+        view: None,
+    };
+    host.session
+        .python_to_graphics(request(&[[0.0, 0.0], [1.0, nan], [2.0, 2.0], [3.0, 3.0]]))
+        .unwrap();
+    assert_eq!(parts(&host, "tLinje"), [1, 2]);
+    let sent = host.session.python_to_graphics(request(&[[0.0, 0.0], [1.0, 1.0]])).unwrap();
+    assert_eq!(sent.updated, ["t"], "listen med brudd gjenkjennes som punktliste");
+    assert_eq!(parts(&host, "tLinje"), [2]);
+}
+
+#[test]
+fn thinning_with_breaks_keeps_every_part_and_the_cap() {
+    let mut host = Host::new(None);
+    // 4 deler à 3000 punkter, med 3 brudd: 12000 punkter over taket.
+    let mut points: Vec<Value> = Vec::new();
+    for part in 0..4 {
+        if part > 0 {
+            points.push(Value::Null);
+        }
+        points.extend((0..3_000).map(|i| json!([part * 10_000 + i, (i as f64 * 0.01).sin()])));
+    }
+    let sent = send(&mut host, json!({ "series": [plot("lang", json!(points))] })).unwrap();
+    let lens = parts(&host, "langLinje");
+    assert_eq!(lens.len(), 4, "alle bruddene bevares");
+    assert!(lens.iter().all(|&n| n >= 2));
+    assert_eq!(lens.iter().sum::<usize>() + 3, list_len(&host, "lang"));
+    assert!(list_len(&host, "lang") <= 5_000);
+    assert_eq!(sent["thinned"][0]["from"], 12_000);
+    assert_eq!(sent["thinned"][0]["to"], lens.iter().sum::<usize>());
+}
+
+#[test]
+fn many_tiny_parts_still_hold_the_cap() {
+    let mut host = Host::new(None);
+    let mut points: Vec<Value> = Vec::new();
+    for i in 0..4_000 {
+        if i > 0 {
+            points.push(Value::Null);
+        }
+        points.extend([json!([i, 0]), json!([i, 1]), json!([i, 2])]);
+    }
+    send(&mut host, json!({ "series": [plot("sm", json!(points))] })).unwrap();
+    assert!(list_len(&host, "sm") <= 5_000);
+    assert!(parts(&host, "smLinje").len() > 500);
 }

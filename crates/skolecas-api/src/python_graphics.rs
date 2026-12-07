@@ -7,13 +7,15 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 use skolecas_doc::ViewportBounds;
 use skolecas_expr::commands::{self, Op, Owner, PathOp};
-use skolecas_expr::{Expr, Message, Number, msg};
+use skolecas_expr::{BinaryOp, Expr, Message, Number, msg};
 use skolecas_geo::{Construction, Definition, GeoValue, ObjectKind};
 
 use crate::Session;
 
 /// Flest punkter i én serie; resten tynnes ut.
 pub const MAX_POINTS: usize = 5_000;
+/// Flest sammenhengende deler i én linje; ved flere beholdes de lengste.
+const MAX_PARTS: usize = 1_000;
 /// Flest serier i én sending.
 pub const MAX_SERIES: usize = 50;
 /// Lengste navn laget av en `label=`, i tegn.
@@ -40,7 +42,9 @@ pub struct PythonSeriesDto {
     /// `label=` fra matplotlib, eller tom.
     pub name: String,
     pub kind: SeriesKind,
-    pub points: Vec<[f64; 2]>,
+    /// Punktene i rekkefølge. `null` er et brudd i linjen (NaN eller uendelig i matplotlib); en
+    /// `line`-serie får da flere deler. Ved `points` hoppes brudd over.
+    pub points: Vec<Option<[f64; 2]>>,
 }
 
 /// Det Python sender til grafikken.
@@ -84,7 +88,15 @@ struct Plan {
     exists: bool,
     /// Navnet på polylinjen som skal lages.
     polyline: Option<String>,
-    points: Vec<[f64; 2]>,
+    /// Punktene; `None` er et udefinert punkt som deler polylinjen.
+    points: Vec<Option<[f64; 2]>>,
+}
+
+/// Et udefinert punkt i en liste: `(0/0, 0/0)` regnes ikke ut til noe tall, og `Polylinje` deler
+/// kurven der.
+fn undefined_point() -> Expr {
+    let nan = || Expr::binary(BinaryOp::Div, Expr::int(0), Expr::int(0));
+    Expr::Tuple(vec![nan(), nan()])
 }
 
 /// Et tall som `Expr`; negative tall er et minustegn foran, som parseren lager dem.
@@ -147,15 +159,51 @@ fn thin_shape(points: &[[f64; 2]], to: usize) -> Vec<[f64; 2]> {
     out
 }
 
-/// Punktene som skal sendes, tynnet til taket. `line` bevarer formen; `points` tynnes jevnt.
-fn thinned(points: Vec<[f64; 2]>, kind: SeriesKind) -> Vec<[f64; 2]> {
-    if points.len() <= MAX_POINTS {
+/// Punktene tynnet til `to`. `line` bevarer formen; `points` tynnes jevnt.
+fn thin_to(points: Vec<[f64; 2]>, kind: SeriesKind, to: usize) -> Vec<[f64; 2]> {
+    if points.len() <= to {
         return points;
     }
     match kind {
-        SeriesKind::Line => thin_shape(&points, MAX_POINTS),
-        SeriesKind::Points => thin_evenly(&points, MAX_POINTS),
+        SeriesKind::Line => thin_shape(&points, to),
+        SeriesKind::Points => thin_evenly(&points, to),
     }
+}
+
+/// Punktene som skal sendes, tynnet til taket.
+fn thinned(points: Vec<[f64; 2]>, kind: SeriesKind) -> Vec<[f64; 2]> {
+    thin_to(points, kind, MAX_POINTS)
+}
+
+/// Delene av en linje, tynnet slik at punktene og bruddene mellom dem til sammen holder taket.
+/// Hver del beholder endepunktene; resten av plassen fordeles etter lengde.
+fn thin_parts(mut parts: Vec<Vec<[f64; 2]>>) -> Vec<Vec<[f64; 2]>> {
+    if parts.len() > MAX_PARTS {
+        let mut longest: Vec<usize> = (0..parts.len()).collect();
+        longest.sort_by_key(|&i| std::cmp::Reverse(parts[i].len()));
+        let keep: HashSet<usize> = longest.into_iter().take(MAX_PARTS).collect();
+        let mut index = 0;
+        parts.retain(|_| {
+            index += 1;
+            keep.contains(&(index - 1))
+        });
+    }
+    let budget = MAX_POINTS.saturating_sub(parts.len() - 1);
+    if parts.iter().map(Vec::len).sum::<usize>() <= budget {
+        return parts;
+    }
+    let base: Vec<usize> = parts.iter().map(|p| p.len().min(2)).collect();
+    let spare = budget.saturating_sub(base.iter().sum::<usize>());
+    let extra_total: usize = parts.iter().zip(&base).map(|(p, b)| p.len() - b).sum();
+    parts
+        .into_iter()
+        .zip(base)
+        .map(|(part, base)| {
+            let extra = (part.len() - base) as u128 * spare as u128 / extra_total.max(1) as u128;
+            let to = base + extra as usize;
+            thin_to(part, SeriesKind::Line, to)
+        })
+        .collect()
 }
 
 /// Teksten i `label=` som navn: matte mellom `$` og alt som ikke er bokstav eller siffer fjernes.
@@ -185,7 +233,8 @@ fn is_point_list(c: &Construction, name: &str) -> bool {
     object.kind == ObjectKind::List
         && matches!(object.definition, Definition::Expression(_))
         && matches!(&object.value, GeoValue::List(items)
-            if !items.is_empty() && items.iter().all(|p| matches!(p, GeoValue::Point(_))))
+            if items.iter().any(|p| matches!(p, GeoValue::Point(_)))
+                && items.iter().all(|p| matches!(p, GeoValue::Point(_) | GeoValue::Undefined)))
 }
 
 /// Er `name` en `Polylinje` av listen `list`?
@@ -257,20 +306,36 @@ impl Session {
         let mut plans = Vec::new();
         let mut thinned_series = Vec::new();
         for (index, series) in request.series.into_iter().enumerate() {
-            let finite: Vec<[f64; 2]> = series
-                .points
-                .into_iter()
-                .filter(|p| p[0].is_finite() && p[1].is_finite())
-                .collect();
-            if finite.is_empty() {
+            // Et ikke-endelig punkt er et brudd; i en linje deler det, ellers hoppes det over.
+            let mut parts: Vec<Vec<[f64; 2]>> = vec![Vec::new()];
+            for p in series.points {
+                match p.filter(|p| p[0].is_finite() && p[1].is_finite()) {
+                    Some(p) => parts.last_mut().expect("minst én del").push(p),
+                    None if series.kind == SeriesKind::Line => parts.push(Vec::new()),
+                    None => {}
+                }
+            }
+            parts.retain(|p| !p.is_empty());
+            let from: usize = parts.iter().map(Vec::len).sum();
+            if from == 0 {
                 return Err(msg!("python.emptySeries", number = index + 1));
             }
-            let from = finite.len();
-            let points = thinned(finite, series.kind);
+            let parts = match series.kind {
+                SeriesKind::Line => thin_parts(parts),
+                SeriesKind::Points => vec![thinned(parts.concat(), SeriesKind::Points)],
+            };
+            let to: usize = parts.iter().map(Vec::len).sum();
+            let points: Vec<Option<[f64; 2]>> = parts
+                .into_iter()
+                .enumerate()
+                .flat_map(|(i, part)| {
+                    (i > 0).then_some(None).into_iter().chain(part.into_iter().map(Some))
+                })
+                .collect();
             let (name, exists) = self.series_name(&series.name, &used);
             used.insert(name.clone());
-            if points.len() < from {
-                thinned_series.push(PythonThinned { name: name.clone(), from, to: points.len() });
+            if to < from {
+                thinned_series.push(PythonThinned { name: name.clone(), from, to });
             }
             let polyline = (series.kind == SeriesKind::Line)
                 .then(|| self.polyline_name(&name, &used))
@@ -289,7 +354,10 @@ impl Session {
                     let items = plan
                         .points
                         .iter()
-                        .map(|p| Expr::Tuple(vec![number(p[0]), number(p[1])]))
+                        .map(|p| match p {
+                            Some(p) => Expr::Tuple(vec![number(p[0]), number(p[1])]),
+                            None => undefined_point(),
+                        })
                         .collect();
                     let list = Expr::assign(plan.name.clone(), None, Expr::List(items));
                     ids.extend(c.input(list)?);

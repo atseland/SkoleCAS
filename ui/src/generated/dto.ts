@@ -399,7 +399,11 @@ export interface PythonSeriesItem {
   /** `label=` fra matplotlib, eller tom. */
   name: string;
   kind: SeriesKind;
-  points: [number, number][];
+  /**
+   * Punktene i rekkefølge. `null` er et brudd i linjen (NaN eller uendelig i matplotlib); en
+   * `line`-serie får da flere deler. Ved `points` hoppes brudd over.
+   */
+  points: ([number, number] | null)[];
 }
 
 /** Det Python sender til grafikken. */

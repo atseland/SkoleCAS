@@ -64,13 +64,18 @@ def describe(figure):
     return json.dumps({"title": title or None, "axes": [_axes(ax) for ax in axes]})
 
 
-def _points(xs, ys):
-    """Punktene med endelige koordinater, som [x, y]-par. Uendelige og NaN hoppes over."""
+def _points(xs, ys, keep_breaks):
+    """Punktene som [x, y]-par. NaN og uendelige hoppes over, eller blir `None` (et brudd i linjen)
+    når `keep_breaks`; bruddet står aldri først, sist eller dobbelt."""
     points = []
     for x, y in zip(xs, ys):
         x, y = float(x), float(y)
         if math.isfinite(x) and math.isfinite(y):
             points.append([x, y])
+        elif keep_breaks and points and points[-1] is not None:
+            points.append(None)
+    if points and points[-1] is None:
+        points.pop()
     return points
 
 
@@ -85,7 +90,7 @@ def _series(axes):
                   if isinstance(c, PathCollection) and len(c.get_offsets()) > 0]
         for kind, artist, xs, ys in items:
             try:
-                points = _points(xs, ys)
+                points = _points(xs, ys, kind == "line")
             except (TypeError, ValueError):
                 continue  # Tekstakser, datoer og lignende kan ikke til grafikken.
             if points:
