@@ -74,15 +74,48 @@ fn the_description_and_the_points_use_the_same_search() {
 }
 
 #[test]
-fn a_numeric_answer_says_so() {
+fn a_numeric_answer_says_so_and_follows_the_view() {
     let mut c = Construction::new();
     add(&mut c, "f(x) = sin(x)");
-    let first = add(&mut c, "Nullpunkt(f)")[0];
-    // Periodisk: søket er numerisk og avgrenset.
+    // Uten utsnitt er det ikke noe sted å lete numerisk.
+    let expr = c.parse("A = Nullpunkt(f, 1)").unwrap();
+    assert!(c.input(expr).is_err());
+    c.set_search_view(Some((-10.0, 10.0)));
+    let first = add(&mut c, "A = Nullpunkt(f, 1)")[0];
+    // Periodisk: søket er numerisk og avgrenset til det som er synlig.
     assert!(c.get(first).unwrap().search_approximate());
-    assert_eq!(c.search_limit(first), Some((-20.0, 20.0)));
-    // Et polynom er eksakt.
+    assert_eq!(c.search_limit(first), Some((-10.0, 10.0)));
+    let before = common::point(&c, first);
+    assert!(near(before.x, -3.0 * std::f64::consts::PI));
+    // Å panorere flytter nullpunktene i utsnittet, og punktet med nummer 1 følger med.
+    assert!(c.set_search_view(Some((100.0, 110.0))));
+    assert_eq!(c.search_limit(first), Some((100.0, 110.0)));
+    let after = common::point(&c, first);
+    assert!(after.x > 100.0 && after.x < 110.0, "{after:?}");
+    // Samme utsnitt en gang til endrer ingenting.
+    assert!(!c.set_search_view(Some((100.0, 110.0))));
+    // Et polynom er eksakt og uavhengig av utsnittet.
     add(&mut c, "g(x) = x^2 - 2");
-    let exact = add(&mut c, "Nullpunkt(g)")[0];
+    let exact = add(&mut c, "Nullpunkt(g, 1)")[0];
     assert!(!c.get(exact).unwrap().search_approximate());
+    assert!(!c.set_search_view(Some((-1.0, 1.0))) || c.search_limit(exact).is_none());
+    assert!(near(common::point(&c, exact).x, -(2f64.sqrt())));
+}
+
+#[test]
+fn the_view_is_not_an_edit() {
+    let mut c = Construction::new();
+    add(&mut c, "f(x) = sin(x)");
+    c.set_search_view(Some((-10.0, 10.0)));
+    let zero = add(&mut c, "Nullpunkt(f, 1)")[0];
+    let revision = c.revision();
+    c.set_search_view(Some((-9.0, 9.0)));
+    assert_eq!(c.revision(), revision, "utsnittet gjør ikke dokumentet ulagret");
+    assert!(c.value(zero).is_some_and(|v| v.is_defined()));
+    // Angre går tilbake til forrige innhold, men utsnittet gjelder fortsatt.
+    add(&mut c, "h(x) = x");
+    c.set_search_view(Some((100.0, 110.0)));
+    assert!(c.undo());
+    assert_eq!(c.search_view(), Some((100.0, 110.0)));
+    assert!(common::point(&c, zero).x > 100.0);
 }

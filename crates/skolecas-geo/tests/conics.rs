@@ -42,7 +42,9 @@ fn view() -> Viewport {
 #[track_caller]
 fn roundtrip(c: &Construction) {
     let records = c.export().unwrap();
-    let copy = Construction::import(&records, Vec::new()).unwrap_or_else(|e| panic!("{e}"));
+    let mut copy = Construction::import(&records, Vec::new()).unwrap_or_else(|e| panic!("{e}"));
+    // Utsnittet lagres i dokumentets visning, ikke i objektene; økten setter det ved åpning.
+    copy.set_search_view(c.search_view());
     for o in c.objects() {
         let other = copy.get(copy.find(&o.name).unwrap()).unwrap();
         assert_eq!(other.definition, o.definition, "{}", o.name);
@@ -200,6 +202,7 @@ fn intersections_with_lines_and_conics() {
     assert_eq!(input(&mut c, "Intersect(c, k)").len(), 2);
     // En graf mot en ellipse.
     one(&mut c, "f(x) = x");
+    c.set_search_view(Some((-20.0, 20.0)));
     assert_eq!(input(&mut c, "Skjæring(f, c)").len(), 2);
     assert!(c.get(e).is_some() && c.get(line).is_some());
     roundtrip(&c);

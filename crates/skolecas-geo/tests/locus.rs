@@ -116,8 +116,8 @@ fn lines_and_segments_can_carry_the_driver() {
 fn a_locus_through_graph_points_searches_every_sample() {
     // `Ekstremalpunkt` deler søk gjennom en omregning; i kladden må hver verdi søke selv.
     let mut c = Construction::new();
-    let ids = inputs(&mut c, &["a = 1", "f(x) = (x - a)^2 + a"]);
-    let extremum = input(&mut c, "E = Ekstremalpunkt(f, 1, -20, 20)");
+    let ids = inputs(&mut c, &["a = 1", "f(x) := (x - a)^2 + a, -20 <= x <= 20"]);
+    let extremum = input(&mut c, "E = Ekstremalpunkt(f, 2)");
     let s = input(&mut c, "s = GeometriskSted(E, a)");
     let found = points(&c, s);
     assert!(found.iter().all(|p| (p.x - p.y).abs() < 1e-5), "{found:?}");

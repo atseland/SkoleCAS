@@ -63,33 +63,50 @@ fn what_the_engine_solves_gives_every_root() {
 }
 
 #[test]
-fn a_numeric_search_is_limited_and_says_so() {
+fn a_numeric_search_is_limited_to_the_view_and_says_so() {
     let (mut c, _) = function("sin(x)");
+    // Uten domene og uten eksakt svar er det utsnittet som avgrenser søket.
+    c.set_search_view(Some((-20.0, 20.0)));
     let made = add(&mut c, "Nullpunkt(f)");
     assert_eq!(made.len(), 13);
     assert!(made.iter().all(|id| c.search_limit(*id) == Some((-20.0, 20.0))));
     let (mut c, _) = function("(x - 20)(x - 30)");
+    c.set_search_view(Some((-20.0, 20.0)));
     let made = add(&mut c, "Nullpunkt(f)");
     assert!(made.iter().all(|id| c.search_limit(*id).is_none()));
     // Kan motoren vise at det ikke finnes nullpunkter, er det ikke noe avgrenset søk.
     let (mut c, _) = function("sin(x) + 2");
+    c.set_search_view(Some((-20.0, 20.0)));
     let ask = c.parse("Nullpunkt(f)").unwrap();
     assert!(!c.input(ask).unwrap_err().to_string().contains("-20"));
     // Uten treff ellers står avgrensningen i feilmeldingen.
     let (mut c, _) = function("floor(x) + 0.5");
+    c.set_search_view(Some((-20.0, 20.0)));
     let ask = c.parse("Nullpunkt(f)").unwrap();
     let message = c.input(ask).unwrap_err().to_string();
-    assert!(message.contains("-20") && message.contains("Nullpunkt(f, "), "{message}");
+    assert!(message.contains("utsnitt"), "{message}");
 }
 
 #[test]
-fn the_interval_form_in_the_message_works() {
+fn the_domain_on_the_function_limits_the_search() {
     let (mut c, _) = function("sin(x)");
-    let made = add(&mut c, "l = Nullpunkt(f, 100, 110)");
-    let object = c.get(made[0]).unwrap();
-    assert!(format!("{:?}", object.value).starts_with("List"), "{:?}", object.value);
-    let made = add(&mut c, "m = Ekstremalpunkt(f, 100, 110)");
-    assert!(format!("{:?}", c.value(made[0])).contains("List"));
+    add(&mut c, "g(x) := sin(x), 100 <= x <= 110");
+    let made = add(&mut c, "Nullpunkt(g)");
+    assert_eq!(made.len(), 4);
+    assert!(xs(&c, &made).iter().all(|x| (100.0..=110.0).contains(x)));
+    let made = add(&mut c, "Ekstremalpunkt(g)");
+    assert!(!made.is_empty());
+    assert!(xs(&c, &made).iter().all(|x| (100.0..=110.0).contains(x)));
+}
+
+#[test]
+fn the_removed_interval_form_gives_the_domain_hint() {
+    let (mut c, _) = function("sin(x)");
+    for text in ["Nullpunkt(f, 100, 110)", "Ekstremalpunkt(f, 100, 110)", "Toppunkt(f, 0, 5)"] {
+        let ask = c.parse(text).unwrap();
+        let message = c.input(ask).unwrap_err().to_string();
+        assert!(message.contains("f(x) :="), "{text}: {message}");
+    }
 }
 
 #[test]
@@ -168,11 +185,13 @@ fn a_numbered_solution_counts_all_roots() {
 }
 
 #[test]
-fn a_saved_interval_still_filters() {
-    // Filer fra før lagrer intervallet; numrene deres skal bety det samme.
+fn a_saved_interval_opens_and_has_no_value() {
+    // Filer fra før lagrer intervallet. De åpnes, men objektet har ingen verdi før brukeren
+    // legger definisjonsmengden på funksjonen.
     let (mut c, f) = function("(x + 30)(x - 5)");
     let made = c.apply_suggestion(f, Suggestion::Roots, -20.0, 20.0).unwrap();
-    assert_all(&xs(&c, &made), &[5.0]);
+    assert!(!c.value(made[0]).is_some_and(|v| v.is_defined()));
     let loaded = Construction::import(&c.export().unwrap(), Vec::new()).unwrap();
-    assert_all(&xs(&loaded, &[loaded.find("A").unwrap()]), &[5.0]);
+    let id = loaded.find("A").unwrap();
+    assert!(!loaded.value(id).is_some_and(|v| v.is_defined()));
 }

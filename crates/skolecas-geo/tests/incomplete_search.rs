@@ -12,20 +12,22 @@ fn incomplete(c: &Construction, id: ObjectId) -> bool {
 }
 
 /// Svinger uendelig tett mot null.
-const DENSE: &str = "f(x) = sin(1/x)";
+const DENSE: &str = "f(x) := sin(1/x), -1 <= x <= 1";
 
 #[test]
 fn a_chosen_interval_says_when_the_search_could_not_see_everything() {
     let mut c = Construction::new();
     input(&mut c, DENSE);
-    input(&mut c, "g(x) = sin(x)");
+    input(&mut c, "g(x) := sin(x), -1 <= x <= 1");
+    input(&mut c, "h(x) := sin(x), 0 <= x <= 3");
+    input(&mut c, "k(x) := sin(1/x), 0.2 <= x <= 3");
     for (line, expected) in [
-        ("A = Nullpunkt(f, 1, -1, 1)", true),
-        ("B = Ekstremalpunkt(f, 1, -1, 1)", true),
+        ("A = Nullpunkt(f, 1)", true),
+        ("B = Ekstremalpunkt(f, 1)", true),
         ("C = GrafSkjæring(f, g, 1, -1, 1)", true),
-        ("D = Nullpunkt(g, 1, -1, 1)", false),
-        ("E = Ekstremalpunkt(g, 1, 0, 3)", false),
-        ("F = Nullpunkt(f, 1, 0.5, 3)", false),
+        ("D = Nullpunkt(g, 1)", false),
+        ("E = Ekstremalpunkt(h, 1)", false),
+        ("F = Nullpunkt(k, 1)", false),
     ] {
         let id = input(&mut c, line)[0];
         assert_eq!(incomplete(&c, id), expected, "{line}");
@@ -41,8 +43,8 @@ fn a_chosen_interval_says_when_the_search_could_not_see_everything() {
 fn the_flag_goes_away_when_the_graph_calms_down() {
     let mut c = Construction::new();
     input(&mut c, "a = 1");
-    input(&mut c, "f(x) = sin(a/x)");
-    let id = input(&mut c, "A = Nullpunkt(f, 1, -1, 1)")[0];
+    input(&mut c, "f(x) := sin(a/x), -1 <= x <= 1");
+    let id = input(&mut c, "A = Nullpunkt(f, 1)")[0];
     assert!(incomplete(&c, id));
     input(&mut c, "f(x) = x - a/2");
     assert!(!incomplete(&c, id));
@@ -53,9 +55,9 @@ fn the_flag_goes_away_when_the_graph_calms_down() {
 fn shared_searches_flag_every_point() {
     let mut c = Construction::new();
     input(&mut c, "a = 1");
-    let f = input(&mut c, "f(x) = sin(a/x)")[0];
-    let first = input(&mut c, "A = Nullpunkt(f, 1, -1, 1)")[0];
-    let second = input(&mut c, "B = Nullpunkt(f, 2, -1, 1)")[0];
+    let f = input(&mut c, "f(x) := sin(a/x), -1 <= x <= 1")[0];
+    let first = input(&mut c, "A = Nullpunkt(f, 1)")[0];
+    let second = input(&mut c, "B = Nullpunkt(f, 2)")[0];
     input(&mut c, "a = 2");
     assert!(incomplete(&c, first) && incomplete(&c, second));
     let (_, unseen) = c.suggestion_count_checked(f, Suggestion::Roots);
