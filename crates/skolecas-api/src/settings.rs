@@ -218,6 +218,16 @@ pub struct ViewUpdate {
     pub camera: Option<crate::OrbitState>,
 }
 
+/// Svaret på [`Session::set_view_state`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewAck {
+    /// Utsnittet gjaldt dokumentet som er åpent; `false` når motoren har byttet innhold.
+    pub accepted: bool,
+    /// Utsnittet fikk punkter på grafer til å vise noe annet: innholdet må hentes på nytt.
+    pub refresh: bool,
+}
+
 fn valid_bounds(b: &ViewportBounds) -> bool {
     [b.xmin, b.xmax, b.ymin, b.ymax].iter().all(|v| v.is_finite())
         && b.xmin < b.xmax
@@ -289,9 +299,9 @@ impl Session {
 
     /// Husk utsnitt og paneler, så de lagres med dokumentet. Å flytte på utsnittet gjør ikke
     /// dokumentet ulagret.
-    pub fn set_view_state(&mut self, update: ViewUpdate) -> bool {
+    pub fn set_view_state(&mut self, update: ViewUpdate) -> ViewAck {
         if update.generation != self.generation {
-            return false;
+            return ViewAck::default();
         }
         for (target, bounds) in [
             (&mut self.frame.views.graphics, update.graphics),
@@ -323,7 +333,15 @@ impl Session {
                 })
                 .collect();
         }
-        true
+        ViewAck { accepted: true, refresh: self.sync_search_view() }
+    }
+
+    /// Gi konstruksjonen utsnittet grafikkvisningen har: der punkter på grafer uten
+    /// definisjonsmengde letes. Før grensesnittet har sendt et utsnitt er det det lagrede, eller
+    /// standardutsnittet. `true` når noe objekt viser noe annet etterpå.
+    pub(crate) fn sync_search_view(&mut self) -> bool {
+        let view = &self.frame.views.graphics.viewport;
+        self.construction.set_search_view(Some((view.xmin, view.xmax)))
     }
 }
 

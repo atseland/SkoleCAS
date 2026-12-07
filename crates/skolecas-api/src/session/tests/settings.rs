@@ -320,7 +320,7 @@ fn the_view_is_stored_with_the_document() {
         // Se `crate::camera`.
         camera: None,
     };
-    assert!(s.set_view_state(update.clone()));
+    assert!(s.set_view_state(update.clone()).accepted);
     assert!(!s.dirty());
     let loaded = reload(&s);
     let restored = loaded.view_state();
@@ -329,7 +329,7 @@ fn the_view_is_stored_with_the_document() {
     assert!(restored.graphics2.is_none());
     // En oppdatering fra forrige dokument forkastes.
     s.new_document();
-    assert!(!s.set_view_state(update));
+    assert!(!s.set_view_state(update).accepted);
     assert!(s.view_state().layout.is_none());
 }
 

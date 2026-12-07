@@ -60,7 +60,7 @@ fn graph_intersections_are_exact_like_the_cas_row() {
 fn the_description_and_the_points_use_the_same_search() {
     let mut c = Construction::new();
     let f = add(&mut c, "f(x) = x^3 - 3x")[0];
-    let features = c.graph_features(f).expect("en graf");
+    let features = c.graph_features(f, None).expect("en graf");
     let roots = add(&mut c, "Nullpunkt(f)");
     let extrema = add(&mut c, "Ekstremalpunkt(f)");
     let xs: Vec<f64> = roots.iter().map(|id| common::point(&c, *id).x).collect();

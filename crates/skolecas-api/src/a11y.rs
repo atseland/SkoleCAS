@@ -133,7 +133,7 @@ fn features(c: &Construction, o: &GeoObject, range: (f64, f64), lang: Language) 
         return String::new();
     };
     let [variable] = params.as_slice() else { return String::new() };
-    let Some(found) = c.graph_features(o.id) else { return String::new() };
+    let Some(found) = c.graph_features(o.id, Some(range)) else { return String::new() };
     let (from, to) = range;
     let in_view = |x: f64| x >= from && x <= to;
     let mut out = String::new();

@@ -76,6 +76,11 @@ impl Spec {
         self.params.ends_with(&[P::Index, P::Number, P::Number])
     }
 
+    /// Nullpunkt eller ekstremalpunkt skrevet med intervall: den formen er fjernet.
+    fn removes_interval(&self, count: usize) -> bool {
+        matches!(self.tag, "Root" | "Extremum") && count == self.params.len()
+    }
+
     /// Et søk på en graf lagret uten intervall.
     fn without_range(&self, count: usize) -> bool {
         self.searches_graphs() && count + 2 == self.params.len()
@@ -444,6 +449,9 @@ fn resolve(
     let mut failed_argument = None;
     let mut problem = None;
     for spec in specs_named(name) {
+        if spec.removes_interval(args.len()) {
+            return Err(GeoError::InvalidDefinition(msg!("cas.intervalRemoved")));
+        }
         let optional = spec.index_omitted(args.len());
         if !optional && !spec.fits(args.len()) {
             continue;

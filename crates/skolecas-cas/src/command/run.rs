@@ -303,24 +303,22 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
 fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (f, hint) = function(first)?;
     let f = keep_domain(first, f);
-    let (var, range, ends) = match rest {
-        [] => (variable_of(&f, hint)?, None, None),
-        [v] => (symbol(v).ok_or_else(wrong)?.to_owned(), None, None),
-        [a, b] => (variable_of(&f, hint)?, Some((real(a)?, real(b)?)), Some((a, b))),
+    let var = match rest {
+        [] => variable_of(&f, hint)?,
+        [v] => symbol(v).ok_or_else(wrong)?.to_owned(),
+        // Definisjonsmengden hører til funksjonen; et intervall som argument finnes ikke lenger.
+        [_, _] => return invalid(msg!("cas.intervalRemoved")),
         _ => return Err(wrong()),
     };
-    if range.is_some_and(|(a, b)| !(a < b && a.is_finite() && b.is_finite())) {
-        return invalid(msg!("cas.invalidInterval"));
-    }
     let kinds: &[PointKind] = match command {
-        Command::Roots => return Ok(Expr::List(crate::roots(&f, &var, range)?)),
-        Command::Inflection => return Ok(Expr::List(crate::inflection_points(&f, &var, range)?)),
+        Command::Roots => return Ok(Expr::List(crate::roots(&f, &var, None)?)),
+        Command::Inflection => return Ok(Expr::List(crate::inflection_points(&f, &var, None)?)),
         Command::LocalMaximum => &[PointKind::Maximum],
         Command::LocalMinimum => &[PointKind::Minimum],
         Command::StationaryInflection => &[PointKind::Terrace],
         _ => &[PointKind::Maximum, PointKind::Minimum, PointKind::Terrace],
     };
-    let found = crate::stationary_points(&f, &var, range, ends, kinds)?;
+    let found = crate::stationary_points(&f, &var, None, None, kinds)?;
     // `Ekstremalpunkt` gir flere typer i samme liste; da står typen foran hvert punkt.
     let labelled = kinds.len() > 1;
     Ok(Expr::List(

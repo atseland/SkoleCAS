@@ -3,8 +3,10 @@
 //! `f64` sammen med det kallerne trenger å vite: er svaret tilnærmet, og kunne søket se alt?
 //!
 //! Analytisk der det går. Lar likningen seg ikke løse for hele tallinja (uendelig mange løsninger,
-//! eller ingen eksakt form), søkes det numerisk i [`GRAPH_RANGE`], eller i definisjonsmengden
-//! funksjonen har, og svaret sier fra om området ([`GraphPoints::searched`]).
+//! eller ingen eksakt form), søkes det numerisk i definisjonsmengden funksjonen har, og svaret sier
+//! fra om området ([`GraphPoints::searched`]). Har funksjonen ingen (eller bare en ende av en),
+//! sier svaret at det trengs et utsnitt ([`GraphPoints::needs_view`]); [`graph_points_in`] leter da
+//! i utsnittet.
 
 use skolecas_expr::{EmptyEnv, Expr, eval_f64};
 
@@ -13,9 +15,6 @@ use crate::budget;
 use crate::error::{CasError, Result};
 use crate::solve::Root;
 use crate::{numeric, stationary_points};
-
-/// Området et numerisk søk uten definisjonsmengde går over når hele tallinja ikke kan dekkes.
-pub const GRAPH_RANGE: (f64, f64) = (-20.0, 20.0);
 
 /// Hva som skal finnes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,15 +44,33 @@ pub struct GraphPoints {
     pub complete: bool,
     /// Området det er søkt numerisk i fordi hele tallinja ikke lot seg løse.
     pub searched: Option<(f64, f64)>,
+    /// Hele tallinja lot seg ikke løse, og funksjonen har ingen definisjonsmengde å lete i: svaret
+    /// er tomt til [`graph_points_in`] får et utsnitt å lete i.
+    pub needs_view: bool,
 }
 
 /// Punktene til `f` (en funksjon med eventuell definisjonsmengde, eller et uttrykk) i variabelen
 /// `var`. Uten `range` gjelder hele definisjonsmengden. Med `range` er det punktene i det lukkede
 /// intervallet; topp- og bunnpunktene er da bare de indre og endene av definisjonsmengden.
 pub fn graph_points(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> GraphPoints {
+    marked(|| search(wanted, f, var, range))
+}
+
+/// Som [`graph_points`] over hele tallinja, men leter numerisk i `view` der funksjonen mangler
+/// definisjonsmengde (eller en ende av den) og svaret ikke kan gis analytisk. Svaret merkes
+/// tilnærmet og har området i [`GraphPoints::searched`]. Forsøket på å løse for hele tallinja
+/// gjøres ikke her; det er [`graph_points`] sitt svar, som kalleren kan huske.
+pub fn graph_points_in(wanted: Wanted, f: &Expr, var: &str, view: (f64, f64)) -> GraphPoints {
+    marked(|| match crate::search_area(f, var, Some(view)) {
+        Some(area) => done(attempt(wanted, f, var, Some(area)), None, Some(area)),
+        None => GraphPoints { complete: true, ..GraphPoints::default() },
+    })
+}
+
+fn marked(run: impl FnOnce() -> GraphPoints) -> GraphPoints {
     // Merkene hører til kallet her, ikke til CAS-raden som kanskje er i gang.
     let outer = (budget::take_approximated(), budget::take_incomplete());
-    let found = budget::best_effort(|| search(wanted, f, var, range));
+    let found = budget::best_effort(run);
     budget::set_approximated(outer.0);
     if outer.1 {
         budget::mark_incomplete();
@@ -136,33 +153,39 @@ fn zero(root: &Root) -> Option<GraphPoint> {
     Some(GraphPoint { x, y: 0.0, kind: None })
 }
 
-fn search(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> GraphPoints {
-    let sorted = |mut points: Vec<GraphPoint>| {
-        points.sort_by(|a, b| a.x.total_cmp(&b.x));
-        points
-    };
-    let in_range = |x: f64| range.is_none_or(|(a, b)| x >= a && x <= b);
-    let done = |a: Attempt, searched| GraphPoints {
-        points: sorted(a.points).into_iter().filter(|p| in_range(p.x)).collect(),
+/// Punktene fra et forsøk, stigende og innenfor `range`.
+fn done(a: Attempt, range: Option<(f64, f64)>, searched: Option<(f64, f64)>) -> GraphPoints {
+    let mut points = a.points;
+    points.sort_by(|a, b| a.x.total_cmp(&b.x));
+    points.retain(|p| range.is_none_or(|(a, b)| p.x >= a && p.x <= b));
+    GraphPoints {
+        points,
         approximate: a.approximate,
         complete: a.complete,
         searched,
-    };
+        needs_view: false,
+    }
+}
+
+fn search(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> GraphPoints {
     if range.is_some() {
         // Nullpunkter løses først eksakt for hele tallinja og siles etterpå; går ikke det, letes det
         // numerisk i intervallet.
         if wanted == Wanted::Roots {
             let all = attempt(wanted, f, var, None);
             if !all.points.is_empty() || all.complete {
-                return done(all, None);
+                return done(all, range, None);
             }
         }
-        return done(attempt(wanted, f, var, range), None);
+        return done(attempt(wanted, f, var, range), range, None);
     }
     let whole = attempt(wanted, f, var, None);
     if !whole.points.is_empty() || whole.complete {
-        return done(whole, None);
+        return done(whole, None, None);
     }
-    let area = crate::given_range(f, var).unwrap_or(GRAPH_RANGE);
-    done(attempt(wanted, f, var, Some(area)), Some(area))
+    // Bare en definisjonsmengde med begge ender gir et sted å lete uten utsnitt.
+    match crate::search_area(f, var, None) {
+        Some(area) => done(attempt(wanted, f, var, Some(area)), None, Some(area)),
+        None => GraphPoints { needs_view: true, ..done(whole, None, None) },
+    }
 }

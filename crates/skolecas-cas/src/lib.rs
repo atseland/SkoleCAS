@@ -56,10 +56,10 @@ use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
 pub use analysis::PointKind;
 pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
 pub use command::command_names;
-pub use command::{Mode, command_op, eval_command, eval_graph, is_command};
+pub use command::{Mode, Where, command_op, eval_command, eval_graph, is_command};
 pub use condition::{Assumptions, Sign, display_latex, display_text};
 pub use error::{CasError, Result};
-pub use graph::{GRAPH_RANGE, GraphPoint, GraphPoints, Wanted, graph_points};
+pub use graph::{GraphPoint, GraphPoints, Wanted, graph_points, graph_points_in};
 pub use numeric::{decimalize, has_decimal};
 
 /// Har et kall siden forrige [`clear_approximation`] regnet noe numerisk fordi motoren ikke fant
@@ -509,11 +509,13 @@ fn given_ends(expr: &Expr, var: &str) -> Option<Ends> {
 }
 
 /// Området et numerisk søk går over for funksjonen `expr`: endene av definisjonsmengden den har,
-/// og [`graph::GRAPH_RANGE`] på en side som mangler en ende.
-fn given_range(expr: &Expr, var: &str) -> Option<(f64, f64)> {
-    let ends = given_ends(expr, var)?;
-    let side = |end: Option<(f64, Expr)>, default: f64| end.map_or(default, |(v, _)| v);
-    let (a, b) = (side(ends.lower, graph::GRAPH_RANGE.0), side(ends.upper, graph::GRAPH_RANGE.1));
+/// og `view` på en side som mangler en ende (eller på begge, uten definisjonsmengde). `None` når
+/// det mangler en ende og det ikke finnes noe utsnitt, eller området er tomt.
+fn search_area(expr: &Expr, var: &str, view: Option<(f64, f64)>) -> Option<(f64, f64)> {
+    let ends = given_ends(expr, var);
+    let end = |own: Option<&(f64, Expr)>, seen: Option<f64>| own.map(|(v, _)| *v).or(seen);
+    let a = end(ends.as_ref().and_then(|e| e.lower.as_ref()), view.map(|v| v.0))?;
+    let b = end(ends.as_ref().and_then(|e| e.upper.as_ref()), view.map(|v| v.1))?;
     (a < b).then_some((a, b))
 }
 
@@ -527,12 +529,24 @@ pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Ex
     found.iter().map(|r| Ok(Expr::equation(Expr::symbol(var), r.to_expr()?))).collect()
 }
 
+/// Lot ikke likningen seg løse for hele tallinja: ingen eksakt form, eller uendelig mange løsninger?
+/// Da letes det i definisjonsmengden, hvis funksjonen har en.
+fn is_open_ended<T>(found: &Result<T>) -> bool {
+    match found {
+        Err(CasError::CannotSolve) => true,
+        Err(CasError::Unsupported(m)) => m.code == msg!("cas.infinitelyManyPoints").code,
+        _ => false,
+    }
+}
+
 /// Nullpunktene til [`roots`] som løsninger, med det de vet om hvor eksakte de er.
 fn roots_found(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<solve::Root>> {
     budget::run(&[expr], || {
         let body = body(expr)?;
         let (f, domain) = (function_node(expr)?, domain_of(expr, var)?);
-        if let Some(range) = range
+        // Også en definisjonsmengde med begge ender er et intervall funksjonen kan være null på.
+        let stretch_range = range.or_else(|| given_ends(expr, var).and_then(|e| e.range()));
+        if let Some(range) = stretch_range
             && let Some((from, to)) = solve::zero_stretch(&f, var, &domain, range)
         {
             return Err(CasError::Unsupported(msg!("cas.zeroOnInterval", from = from, to = to)));
@@ -542,7 +556,7 @@ fn roots_found(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<
         // løsningene utenfor. Går det ikke, letes det numerisk i mengden.
         let mut range = range;
         if range.is_none()
-            && matches!(found, Err(CasError::CannotSolve))
+            && is_open_ended(&found)
             && let Some(inside) = given_ends(expr, var).and_then(|e| e.range())
         {
             range = Some(inside);

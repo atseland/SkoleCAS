@@ -76,7 +76,7 @@ mod tests {
         let mut s = Session::new();
         assert_eq!(s.view_state().camera, None);
         let dirty = s.document_state().dirty;
-        assert!(s.set_view_state(update(&s, SEEN)));
+        assert!(s.set_view_state(update(&s, SEEN)).accepted);
         assert_eq!(s.document_state().dirty, dirty, "å snu på visningen er ingen endring");
         let bytes = skolecas_doc::to_bytes(&s.to_document().unwrap()).unwrap();
         let mut copy = Session::new();

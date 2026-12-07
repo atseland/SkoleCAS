@@ -96,6 +96,7 @@ const TYPES: &[Entry] = &[
     out(SETTINGS, "LayoutState", "LayoutState"),
     out(SETTINGS, "ViewState", "ViewState"),
     input(SETTINGS, "ViewUpdate", "ViewUpdate"),
+    out(SETTINGS, "ViewAck", "ViewAck"),
     out("skolecas-api/src/camera.rs", "OrbitState", "Orbit"),
     out(MODEL, "Rounding", "Rounding"),
     out(MODEL, "RoundingMode", "RoundingMode"),

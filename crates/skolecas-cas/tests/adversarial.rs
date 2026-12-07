@@ -1,6 +1,7 @@
 //! Motstandstester: hvert svar kontrolleres mot en uavhengig numerisk fasit.
 //! En ærlig feilmelding er lov; et galt svar er ikke det.
 
+mod common;
 mod corpus;
 mod oracle;
 mod school;
@@ -631,9 +632,11 @@ const MUST_REFUSE: &[&str] = &[
 
 fn command(text: &str) -> skolecas_cas::Result<Expr> {
     match p(text) {
-        Expr::Call { name, args } => {
-            skolecas_cas::eval_command(&name, &args, skolecas_cas::Mode::Exact)
-        }
+        Expr::Call { name, args } => skolecas_cas::eval_command(
+            &name,
+            &common::on_domain(&name, args),
+            skolecas_cas::Mode::Exact,
+        ),
         other => panic!("{text}: {other:?}"),
     }
 }

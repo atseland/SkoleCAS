@@ -322,6 +322,11 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
             problem = Some(ErrorDto::from(message.clone()));
             (None, None)
         }
+        // En eldre fil kan ha intervallet som argument; objektet beholdes uten verdi.
+        None if object.definition.removed_interval() => {
+            problem = Some(ErrorDto::from(skolecas_expr::msg!("cas.intervalRemoved")));
+            (None, None)
+        }
         // Standardformen er den eksakte visningen.
         None if object.kind == Kind::Conic => (
             crate::conic::exact(object).filter(|v| {

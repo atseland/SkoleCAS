@@ -6,6 +6,7 @@ use skolecas_expr::{Expr, eval_f64};
 
 use crate::construction::{GeoObject, State, free_number, literal, literal_value};
 use crate::expression::{self, GeoEnv};
+use crate::graph;
 use crate::{Construction, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, Point2};
 
 /// En tekst med plass i koordinatsystemet.
@@ -89,6 +90,48 @@ impl Construction {
                 crate::sheet::recalculate(&mut self.state);
             }
         }
+        self.sync_view();
+    }
+
+    /// Utsnittet (`x` fra og til) punkter på grafer uten definisjonsmengde er søkt i.
+    pub fn search_view(&self) -> Option<(f64, f64)> {
+        self.view
+    }
+
+    /// Sett utsnittet av grafen som er synlig. Nullpunkter, topp- og bunnpunkter og skjæringer
+    /// på en graf som ikke har noen definisjonsmengde og ikke lar seg løse for hele tallinja, letes
+    /// da i utsnittet, og de regnes ut på nytt. Utsnittet hører ikke til dokumentet: det angres
+    /// ikke og gjør ikke dokumentet ulagret. `true` når noe objekt viser noe annet etterpå.
+    pub fn set_search_view(&mut self, view: Option<(f64, f64)>) -> bool {
+        self.view = view.filter(|(a, b)| a.is_finite() && b.is_finite() && a < b);
+        self.sync_view()
+    }
+
+    /// Gi tilstanden gjeldende utsnitt og regn ut det som avhenger av det.
+    pub(crate) fn sync_view(&mut self) -> bool {
+        if self.state.view == self.view {
+            return false;
+        }
+        let ids: Vec<ObjectId> = self
+            .state
+            .objects
+            .values()
+            .filter(|o| graph::uses_view(&o.definition))
+            .map(|o| o.id)
+            .collect();
+        let before: Vec<_> = ids.iter().map(|id| (self.state.objects.get(id).cloned(), self.search_limit(*id))).collect();
+        self.state.view = self.view;
+        if ids.is_empty() {
+            return false;
+        }
+        self.state.recompute(&ids);
+        ids.iter().zip(before).any(|(id, (object, limit))| {
+            let same = match (&object, self.state.objects.get(id)) {
+                (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b) || a == b,
+                _ => false,
+            };
+            !same || limit != self.search_limit(*id)
+        })
     }
 
     /// Hvilke objekter som får etikett når de lages. Eksisterende objekter endres ikke.

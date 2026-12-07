@@ -1,12 +1,14 @@
 //! Tabelldrevne tester av den offentlige flaten, skrevet som kommandoer.
 
+mod common;
+
 use skolecas_cas::{CasError, Mode, eval_command};
 use skolecas_expr::{Expr, parse, to_text};
 
 fn run_mode(input: &str, mode: Mode) -> Result<String, CasError> {
     let expr = parse(input).unwrap_or_else(|e| panic!("{input}: {e}"));
     let Expr::Call { name, args } = expr else { panic!("ikke en kommando: {input}") };
-    eval_command(&name, &args, mode).map(|e| to_text(&e))
+    eval_command(&name, &common::on_domain(&name, args), mode).map(|e| to_text(&e))
 }
 
 fn run(input: &str) -> Result<String, CasError> {

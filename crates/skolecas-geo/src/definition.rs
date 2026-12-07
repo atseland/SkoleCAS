@@ -362,6 +362,21 @@ impl Definition {
         }
     }
 
+    /// Er dette `Nullpunkt(f, …, a, b)` eller `Ekstremalpunkt(f, …, a, b)` slik eldre filer har
+    /// dem? Intervallet som argument finnes ikke lenger: definisjonsmengden hører til funksjonen.
+    /// Definisjonen leses og lagres som den står, men objektet har ingen verdi og viser en feil.
+    pub fn removed_interval(&self) -> bool {
+        match self {
+            Definition::Root { from, to, .. } | Definition::Extremum { from, to, .. } => {
+                !crate::search::is_whole(*from, *to)
+            }
+            Definition::Inline(d) => {
+                matches!(d.tool(), "Root" | "Extremum") && d.interval_arguments() == 2
+            }
+            _ => false,
+        }
+    }
+
     /// Objektene definisjonen viser til med id (ikke navnene inne i uttrykk).
     pub fn object_parents(&self) -> Vec<ObjectId> {
         use Definition::*;

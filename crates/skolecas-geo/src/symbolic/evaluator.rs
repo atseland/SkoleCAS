@@ -16,8 +16,8 @@ pub(super) struct Evaluator<'a> {
 }
 
 /// Et spørsmål om punkter på en graf: svaret står her når kommandoen er regnet ut.
-#[derive(Default)]
 pub(super) struct GraphQuery {
+    pub(super) at: cas::Where,
     pub(super) answer: Option<cas::GraphPoints>,
 }
 
@@ -278,7 +278,7 @@ impl Evaluator<'_> {
         if let Some(query) = &mut self.graph
             && matches!(cas::command_op(name), Some(CasOp::Roots | CasOp::Extremum))
         {
-            let points = cas::eval_graph(name, &ready).map_err(|e| e.message())?;
+            let points = cas::eval_graph(name, &ready, query.at).map_err(|e| e.message())?;
             query.answer = Some(points);
             return Ok(Expr::List(Vec::new()));
         }

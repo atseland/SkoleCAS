@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-use skolecas_cas::{GRAPH_RANGE, GraphPoint, GraphPoints, PointKind, Wanted};
+use skolecas_cas::{GraphPoint, GraphPoints, PointKind, Wanted};
 use skolecas_expr::domain::{self, Bounds};
 use skolecas_expr::{BinaryOp, BindVar, Expr, eval_f64};
 use skolecas_num::{
@@ -380,7 +380,21 @@ pub struct GraphFeatures {
 }
 
 /// Nullpunkter og topp- og bunnpunkter for en graf; `None` når objektet ikke er en funksjon.
-pub(crate) fn features(state: &State, id: ObjectId) -> Option<GraphFeatures> {
+pub(crate) fn features(
+    state: &State,
+    id: ObjectId,
+    view: Option<(f64, f64)>,
+) -> Option<GraphFeatures> {
+    // Skjermleseren beskriver utsnittet den får, ikke det som sist ble satt på konstruksjonen.
+    let scratch;
+    let state = if state.view == view {
+        state
+    } else {
+        let mut copy = state.draft();
+        copy.view = view;
+        scratch = copy;
+        &scratch
+    };
     graph(state, id)?;
     let (from, to) = search::WHOLE_LINE;
     let zeros = roots(state, id, from, to);
@@ -454,6 +468,18 @@ pub(crate) fn needs_engine(state: &State, def: &Definition) -> bool {
     }
 }
 
+/// Leter definisjonen i utsnittet av grafen når den ikke kan svare for hele tallinja? Det er
+/// søk uten valgt intervall, også de skrevet med argumenter rett inn.
+pub(crate) fn uses_view(def: &Definition) -> bool {
+    match def {
+        Definition::Root { from, to, .. }
+        | Definition::Extremum { from, to, .. }
+        | Definition::GraphIntersection { from, to, .. } => search::is_whole(*from, *to),
+        Definition::Inline(d) => d.searches_interval() && d.interval_arguments() == 0,
+        _ => false,
+    }
+}
+
 /// Intervallet det er søkt numerisk i, når en definisjon uten valgt intervall bare kunne søkes
 /// numerisk.
 pub(crate) fn limited_search(state: &State, def: &Definition) -> Option<(f64, f64)> {
@@ -517,9 +543,11 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
     }
     if let GeoValue::Conic(c) = &other.value {
         let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
-        let (lo, hi) = if search::is_whole(from, to) { GRAPH_RANGE } else { (from, to) };
+        // Uten valgt intervall letes det i utsnittet; uten utsnitt er det ikke noe sted å lete.
+        let area = if search::is_whole(from, to) { state.view } else { Some((from, to)) };
+        let Some((lo, hi)) = area else { return Answer::of_none() };
         let (xs, incomplete) = numeric_zeros(&at, lo, hi);
-        let searched = search::is_whole(from, to).then_some(GRAPH_RANGE);
+        let searched = search::is_whole(from, to).then_some((lo, hi));
         return Answer { incomplete, approximate: true, searched, ..Answer::of(on_graph(xs)) };
     }
     let (Some(first), Some(second)) = (value_in_x(state, a), value_in_x(state, b)) else {

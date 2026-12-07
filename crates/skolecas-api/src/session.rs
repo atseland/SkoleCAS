@@ -118,7 +118,7 @@ impl Session {
     pub fn new() -> Self {
         let construction = Construction::new();
         let defaults = DocSettings::default();
-        Session {
+        let mut session = Session {
             file: FileStatus::untouched(construction.revision()),
             construction,
             active: ActiveTool::default(),
@@ -138,7 +138,9 @@ impl Session {
             tools: Default::default(),
             clipboard: Default::default(),
             language: Default::default(),
-        }
+        };
+        session.sync_search_view();
+        session
     }
 
     /// Skriv svar, eksporter og filer på dette språket.

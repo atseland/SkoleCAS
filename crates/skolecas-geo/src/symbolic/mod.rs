@@ -201,13 +201,17 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
 
 /// Punktene `Nullpunkt(…)` eller `Ekstremalpunkt(…)` gir, som tall, med definisjonene satt inn og
 /// funksjonenes definisjonsmengder med. Svaret sier om det er tilnærmet og om søket så alt.
-pub fn graph_points(expr: &Expr, lookup: &dyn Lookup) -> Result<cas::GraphPoints, Message> {
+pub fn graph_points(
+    expr: &Expr,
+    lookup: &dyn Lookup,
+    at: cas::Where,
+) -> Result<cas::GraphPoints, Message> {
     let mut evaluator = Evaluator {
         lookup,
         expansions: 0,
         sequences: Tables::default(),
         restrictions: Vec::new(),
-        graph: Some(evaluator::GraphQuery::default()),
+        graph: Some(evaluator::GraphQuery { at, answer: None }),
     };
     evaluator.walk(expr, &Names::new(), &Names::new(), 0)?;
     evaluator.graph.and_then(|q| q.answer).ok_or_else(|| msg!("cas.cannotSolve"))

@@ -67,6 +67,7 @@ impl Session {
         frame.custom_tools = None;
         self.protocol_step = None;
         self.frame = frame;
+        self.sync_search_view();
         self.file = FileStatus::untouched(self.revision());
         self.generation = settings::next_generation();
         self.active.clear();
@@ -87,6 +88,7 @@ impl Session {
         self.draw_cache.get_mut().clear();
         *self.row_memo.get_mut() = cas_rows::Memo::default();
         self.frame = settings::fresh_document(&self.defaults);
+        self.sync_search_view();
         self.preserved = Preserved::default();
         self.read_dynamics(&Document::default());
         self.read_custom_tools(&Document::default());

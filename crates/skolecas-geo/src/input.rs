@@ -17,7 +17,6 @@ use crate::search::WHOLE_LINE;
 use crate::style::PALETTE;
 use crate::symbolic::{self, StateLookup};
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, SliderSpec};
-use skolecas_cas::GRAPH_RANGE;
 
 /// Flest punkter ett forslag lager.
 const MAX_SUGGESTED: usize = 50;
@@ -71,11 +70,8 @@ fn no_points() -> GeoError {
     GeoError::InvalidDefinition(msg!("geo.noPoints"))
 }
 
-/// Meldingen når et numerisk søk i [`GRAPH_RANGE`] ikke fant noe.
+/// Meldingen når et numerisk søk i det synlige utsnittet ikke fant noe.
 fn none_in_range(kind: GraphKind, incomplete: bool) -> GeoError {
-    const {
-        assert!(GRAPH_RANGE.0 == -20.0 && GRAPH_RANGE.1 == 20.0, "meldingene nevner intervallet");
-    }
     let nothing = match kind {
         GraphKind::Roots => msg!("geo.noRoots"),
         GraphKind::Extrema => msg!("geo.noExtrema"),
@@ -590,9 +586,10 @@ impl Construction {
     }
 
     /// Nullpunktene og topp- og bunnpunktene til grafen `id` over hele tallinja: det samme svaret
-    /// som `Nullpunkt(f)` og `Ekstremalpunkt(f)` gir. `None` når objektet ikke er en graf.
-    pub fn graph_features(&self, id: ObjectId) -> Option<GraphFeatures> {
-        graph::features(&self.state, id)
+    /// som `Nullpunkt(f)` og `Ekstremalpunkt(f)` gir. Kan ikke svaret gis for hele tallinja og har
+    /// funksjonen ingen definisjonsmengde, letes det i `view`. `None` når objektet ikke er en graf.
+    pub fn graph_features(&self, id: ObjectId, view: Option<(f64, f64)>) -> Option<GraphFeatures> {
+        graph::features(&self.state, id, view)
     }
 
     /// Intervallet det er søkt numerisk i for å finne dette punktet på en graf, når det kan

@@ -115,6 +115,9 @@ pub(crate) struct State {
     pub(crate) rows: Vec<TextRow>,
     /// Vinkelenheten verdiene er regnet ut med.
     pub(crate) degrees: bool,
+    /// Utsnittet av grafen (`x` fra og til) punkter på grafer uten definisjonsmengde er søkt i;
+    /// se [`Construction::set_search_view`]. Ikke en del av innholdet.
+    pub(crate) view: Option<(f64, f64)>,
     /// Regnearket; se [`crate::sheet`].
     pub(crate) sheet: SheetData,
     pub(crate) panels: BTreeMap<String, String>,
@@ -150,6 +153,7 @@ impl State {
             names: Arc::clone(&self.names),
             temporary_names: self.temporary_names.clone(),
             degrees: self.degrees,
+            view: self.view,
             sheet: self.sheet.clone(),
             deferred: self.deferred.draft(),
             ..State::default()
@@ -308,6 +312,8 @@ pub struct Construction {
     pub(crate) loading: bool,
     /// Dokumentvalg; de angres ikke.
     pub(crate) degrees: bool,
+    /// Utsnittet av grafen som er synlig akkurat nå. Hører ikke til dokumentet og angres ikke.
+    pub(crate) view: Option<(f64, f64)>,
     pub(crate) labeling: Labeling,
 }
 
@@ -351,6 +357,7 @@ impl Construction {
             state: self.state.clone(),
             next_id: self.next_id,
             degrees: self.degrees,
+            view: self.view,
             labeling: self.labeling,
             ..Construction::default()
         }
