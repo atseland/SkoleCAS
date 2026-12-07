@@ -45,7 +45,7 @@ fn taking(name: &str, count: usize) -> Option<Op> {
     }
 }
 
-/// Følgen `Følge(uttrykk, k, a, b[, steg])`.
+/// Den endelige følgen `Følge(uttrykk; 1 <= k <= 5)`.
 fn is_sequence(name: &str, args: &[Expr]) -> bool {
     commands::find(Owner::Series, name).is_some_and(|row| {
         row.op == Command::Series(SeriesOp::Sequence) && row.arity.accepts(args.len())
@@ -306,15 +306,13 @@ fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, M
 }
 
 fn sequence(source: &dyn Source, args: &[Expr]) -> Result<Vec<Expr>, Message> {
+    let args = &skolecas_expr::sequence::finite_arguments(args)?;
     let Expr::Symbol(var) = &args[1] else {
         return Err(msg!("list.sequenceVariable"));
     };
     let limit = |e: &Expr| number(source, e);
     let (from, to) = (limit(&args[2])?, limit(&args[3])?);
-    let step = args.get(4).map(limit).transpose()?.unwrap_or(1.0);
-    if step == 0.0 {
-        return Err(msg!("list.zeroStep"));
-    }
+    let step = 1.0;
     let count = (((to - from) / step + 1e-9).floor() + 1.0).max(0.0);
     if count > MAX_ITEMS as f64 {
         return Err(too_long());
@@ -587,6 +585,7 @@ pub(crate) fn check_list(
             Ok(())
         }
         Expr::Call { name, args } if is_sequence(name, args) => {
+            let args = &skolecas_expr::sequence::finite_arguments(args).map_err(invalid)?;
             let Expr::Symbol(var) = &args[1] else {
                 return Err(invalid(msg!("geo.sequenceVariable")));
             };

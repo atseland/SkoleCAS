@@ -426,6 +426,21 @@ impl Evaluator<'_> {
         cas::solve_ode(&ready).map_err(|e| e.message())
     }
 
+    /// Argumentene til en regresjon med innsatte navn, valgene etter semikolon som egen gruppe.
+    fn walk_regression(
+        &mut self,
+        args: &[Expr],
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Vec<Expr>, Message> {
+        let (main, options) = Expr::call_groups("", args);
+        let mut walked = self.walk_all(main, &Names::new(), keep, depth)?;
+        if let Some(options) = options {
+            walked.push(Expr::options(self.walk_all(options, &Names::new(), keep, depth)?));
+        }
+        Ok(walked)
+    }
+
     fn walk_all(
         &mut self,
         args: &[Expr],
@@ -472,7 +487,7 @@ impl Evaluator<'_> {
         let var = bound.iter().next().cloned().unwrap_or_else(|| "x".to_owned());
         let fit::Command::RSquared = command else {
             let fit::Command::Fit(model) = command else { unreachable!() };
-            let walked = self.walk_all(args, &Names::new(), keep, depth)?;
+            let walked = self.walk_regression(args, keep, depth)?;
             return fit::expression(model, &walked, &var);
         };
         // `Forklaringsgrad(f)` eller `Forklaringsgrad(RegLin(l))`: dataene står i regresjonen.
@@ -492,17 +507,15 @@ impl Evaluator<'_> {
                 let Some(fit::Command::Fit(kind)) = fit::claims(name, args, self.lookup) else {
                     return Err(msg!("fit.input"));
                 };
-                let data = if kind == fit::Model::Polynomial {
-                    &args[..args.len() - 1]
-                } else {
-                    &args[..]
-                };
-                (data.to_vec(), model.clone())
+                let walked = self.walk_regression(args, keep, depth)?;
+                (fit::points(kind, &walked)?.0, model.clone())
             }
-            [data @ .., function] => (data.to_vec(), function.clone()),
+            [data @ .., function] => {
+                let walked = self.walk_all(data, &Names::new(), keep, depth)?;
+                (fit::data(&walked)?, function.clone())
+            }
             [] => return Err(msg!("fit.input")),
         };
-        let data = self.walk_all(&data, &Names::new(), keep, depth)?;
         let (var, body) = match &function {
             Expr::Symbol(f) => match self.binding(f, depth)? {
                 Some(Binding::Function { params, pieces }) if params.len() == 1 => {

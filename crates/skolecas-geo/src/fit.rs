@@ -78,41 +78,83 @@ fn coordinate(e: &Expr) -> Result<f64, Message> {
     eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_finite()).ok_or_else(|| msg!("fit.needsNumbers"))
 }
 
-/// Datapunktene: én liste med punkter, eller en liste med x-verdier og en med y-verdier.
-fn data(args: &[Expr]) -> Result<Vec<(f64, f64)>, Message> {
+/// Datapunktene fra en liste med punkter, eller fra en liste med x-verdier og en med y-verdier.
+pub(crate) fn data(args: &[Expr]) -> Result<Vec<(f64, f64)>, Message> {
     match args {
-        [points] => lists::items(&Literal, points)?
-            .iter()
-            .map(|p| match p {
-                Expr::Tuple(v) if v.len() == 2 => Ok((coordinate(&v[0])?, coordinate(&v[1])?)),
-                _ => Err(msg!("list.needsPoints")),
-            })
-            .collect(),
-        [xs, ys] => {
-            let xs = lists::numbers(&Literal, &lists::items(&Literal, xs)?)?;
-            let ys = lists::numbers(&Literal, &lists::items(&Literal, ys)?)?;
-            if xs.len() != ys.len() {
-                return Err(msg!("list.equalLength"));
-            }
-            Ok(xs.into_iter().zip(ys).collect())
-        }
+        [points] => points_of_list(points),
+        [xs, ys] => columns(xs, ys),
         _ => Err(msg!("list.pointsForm")),
     }
 }
 
-/// Tilpass modellen til argumentene, der alle navn er satt inn.
-pub(crate) fn fit(model: Model, args: &[Expr]) -> Result<Fit, Message> {
-    let (args, degree) = match (model, args.split_last()) {
-        (Model::Polynomial, Some((last, rest))) => {
-            let n = coordinate(last)?;
+fn points_of_list(points: &Expr) -> Result<Vec<(f64, f64)>, Message> {
+    lists::items(&Literal, points)?
+        .iter()
+        .map(|p| match p {
+            Expr::Tuple(v) if v.len() == 2 => Ok((coordinate(&v[0])?, coordinate(&v[1])?)),
+            _ => Err(msg!("list.needsPoints")),
+        })
+        .collect()
+}
+
+fn columns(xs: &Expr, ys: &Expr) -> Result<Vec<(f64, f64)>, Message> {
+    let xs = lists::numbers(&Literal, &lists::items(&Literal, xs)?)?;
+    let ys = lists::numbers(&Literal, &lists::items(&Literal, ys)?)?;
+    if xs.len() != ys.len() {
+        return Err(msg!("list.equalLength"));
+    }
+    Ok(xs.into_iter().zip(ys).collect())
+}
+
+fn is_point(e: &Expr) -> bool {
+    matches!(e, Expr::Tuple(v) if v.len() == 2)
+}
+
+/// Datapunktene og graden etter reglene til U1: punktene som argumenter, eller én liste med
+/// punkter, foran semikolonet; kolonnene `RegLin(0, 1, 2; 1, 3, 4)` er x-verdiene foran og
+/// y-verdiene etter; graden til `RegPoly` står etter semikolonet.
+pub(crate) fn points(model: Model, args: &[Expr]) -> Result<(Vec<(f64, f64)>, usize), Message> {
+    let (main, options) = Expr::call_groups("", args);
+    let degree = match (model, options) {
+        (Model::Polynomial, Some([degree])) => {
+            let n = coordinate(degree)?;
             if n.fract() != 0.0 || n < 1.0 {
                 return Err(msg!("list.degree"));
             }
-            (rest, n as usize)
+            n as usize
         }
-        _ => (args, 1),
+        (Model::Polynomial, _) => return Err(msg!("list.degree")),
+        _ => 1,
     };
-    let points = data(args)?;
+    let columns_given = options.is_some() && model != Model::Polynomial;
+    let points = match (main, options) {
+        ([xs], Some([ys])) if columns_given && !is_point(xs) && !is_point(ys) => columns(xs, ys)?,
+        (main, Some(ys)) if columns_given => {
+            if main.len() != ys.len() {
+                return Err(msg!("list.equalLength"));
+            }
+            main.iter()
+                .zip(ys)
+                .map(|(x, y)| Ok((coordinate(x)?, coordinate(y)?)))
+                .collect::<Result<_, Message>>()?
+        }
+        (main, _) if !main.is_empty() && main.iter().all(is_point) => main
+            .iter()
+            .map(|p| match p {
+                Expr::Tuple(v) => Ok((coordinate(&v[0])?, coordinate(&v[1])?)),
+                _ => Err(msg!("list.needsPoints")),
+            })
+            .collect::<Result<_, Message>>()?,
+        ([points], _) => points_of_list(points)?,
+        ([xs, ys], _) => columns(xs, ys)?,
+        _ => return Err(msg!("list.pointsForm")),
+    };
+    Ok((points, degree))
+}
+
+/// Tilpass modellen til argumentene, der alle navn er satt inn.
+pub(crate) fn fit(model: Model, args: &[Expr]) -> Result<Fit, Message> {
+    let (points, degree) = points(model, args)?;
     match model {
         Model::Linear => linear_regression(&points),
         Model::Polynomial => polynomial_regression(&points, degree),
@@ -140,15 +182,14 @@ pub(crate) fn expression(model: Model, args: &[Expr], var: &str) -> Result<Expr,
 }
 
 /// `R² = 1 − SSres/SStot` for funksjonen `body` av `var` mot datapunktene.
-pub(crate) fn r_squared(points: &[Expr], body: &Expr, var: &str) -> Result<f64, Message> {
-    let points = data(points)?;
+pub(crate) fn r_squared(points: &[(f64, f64)], body: &Expr, var: &str) -> Result<f64, Message> {
     if points.is_empty() {
         return Err(msg!("list.empty"));
     }
     let predicted = |x: f64| {
         eval_f64(body, &BindVar { name: var, value: x, parent: &EmptyEnv }).unwrap_or(f64::NAN)
     };
-    Ok(skolecas_num::r_squared(&points, predicted))
+    Ok(skolecas_num::r_squared(points, predicted))
 }
 
 impl crate::Construction {

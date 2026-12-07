@@ -965,12 +965,12 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Vector(VectorOp::Unit), (1, 1), &[nb("Enhetsvektor"), en("UnitVector")]),
     row(Op::Vector(VectorOp::Position), (1, 1), &[nb("Vektor"), en("Vector")]),
     // Regresjon.
-    row(Op::Regression(R::Linear), (1, 2), &[nb("RegLin"), en("FitLine")]),
-    row(Op::Regression(R::Polynomial), (2, 3), &[nb("RegPoly"), en("FitPoly")]),
-    row(Op::Regression(R::Exponential), (1, 2), &[nb("RegEksp"), en("FitExp")]),
-    row(Op::Regression(R::Power), (1, 2), &[nb("RegPot"), en("FitPow")]),
-    row(Op::Regression(R::Logarithmic), (1, 2), &[nb("RegLog"), en("FitLog")]),
-    row(Op::Regression(R::Logistic), (1, 2), &[nb("RegLogistisk"), en("FitLogistic")]),
+    row(Op::Regression(R::Linear), (1, ANY), &[nb("RegLin"), en("FitLine")]),
+    row(Op::Regression(R::Polynomial), (1, ANY), &[nb("RegPoly"), en("FitPoly")]),
+    row(Op::Regression(R::Exponential), (1, ANY), &[nb("RegEksp"), en("FitExp")]),
+    row(Op::Regression(R::Power), (1, ANY), &[nb("RegPot"), en("FitPow")]),
+    row(Op::Regression(R::Logarithmic), (1, ANY), &[nb("RegLog"), en("FitLog")]),
+    row(Op::Regression(R::Logistic), (1, ANY), &[nb("RegLogistisk"), en("FitLogistic")]),
     row(Op::Regression(R::RSquared), (1, 2), &[nb("Forklaringsgrad"), both("R2"), en("RSquared")]),
     // Kommandoer som endrer objekter.
     row(Op::Action(A::Color), (2, 4), &[nb("Farge"), en("SetColor")]),
