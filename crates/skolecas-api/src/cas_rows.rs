@@ -521,9 +521,10 @@ fn compute(
         let row = index + 1;
         let mut defined = None;
         let mut figure = BTreeSet::new();
-        let (latex, outcome) = match parse_row(saved, row, c, &locals) {
+        let (latex, set, outcome) = match parse_row(saved, row, c, &locals) {
             Ok((expr, refs)) => {
                 let latex = input_latex(&saved.input, &expr, &refs);
+                let set = skolecas_expr::is_equation_set(&expr);
                 // Før svar fra tidligere rader settes inn; de er alt på radianform.
                 let asked = if c.degrees() { angles::radian_form(&expr) } else { expr.clone() };
                 let full = substitute(&asked, &results);
@@ -570,9 +571,9 @@ fn compute(
                     }
                     _ => outcome,
                 };
-                (latex, outcome)
+                (latex, set, outcome)
             }
-            Err(e) => (String::new(), Outcome::failed(e.error)),
+            Err(e) => (String::new(), false, Outcome::failed(e.error)),
         };
         results.push(outcome.result);
         let from_figure = figure_message(c, cas, &figure);
@@ -581,6 +582,7 @@ fn compute(
             row,
             input: saved.input.clone(),
             mode: saved.mode,
+            input_display: set.then(|| latex.clone()),
             input_latex: latex,
             output: outcome.output,
             result: outcome.lines,

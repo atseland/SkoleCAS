@@ -172,6 +172,11 @@ export interface CasRow {
   input: string;
   mode: CasMode;
   inputLatex: string;
+  /**
+   * Inndataen skrevet som formel over svaret, for et likningssett (klamme med én likning per
+   * linje). Andre rader viser bare tekstfeltet.
+   */
+  inputDisplay?: string;
   output: Value | null;
   /** Linjene som viser svaret. */
   result: ResultLine[];

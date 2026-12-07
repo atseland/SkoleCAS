@@ -64,3 +64,24 @@ fn parameter_dependent_consistency_is_not_a_silent_no_solution() {
     let out = run("Løs(x + y = 2, x + y = a; x, y)");
     assert!(out.starts_with("FEIL"), "{out}");
 }
+
+fn input_latex(input: &str) -> String {
+    let mut s = Session::new();
+    match s.cas_eval(1, input, CasMode::Exact) {
+        CasResult::Ok { row } => row.input_latex,
+        CasResult::Error { .. } => String::new(),
+    }
+}
+
+#[test]
+fn equation_sets_show_a_brace_with_one_equation_per_line() {
+    assert_eq!(
+        input_latex("Løs(a x + y = 2, x - y = 0; x, y)"),
+        r"\text{Løs}\left(\begin{cases} a x + y = 2 \\ x - y = 0 \end{cases}; x, y\right)"
+    );
+    // Betingelsen i settet står på egen linje.
+    let with_condition = input_latex("Løs(sin(x) = 1/2, 0 <= x <= 2π)");
+    assert!(with_condition.contains(r"\\ 0"), "{with_condition}");
+    // En enkelt likning er uendret.
+    assert!(!input_latex("Løs(x^2 = 4)").contains("cases"));
+}

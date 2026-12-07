@@ -295,4 +295,21 @@ describe("CAS og kalkulator i nettleseren", () => {
     await enter(2, "f(0)");
     await t.until(async () => (await outputs())[1] === "1", "bit to");
   });
+
+  it("viser et likningssett med klamme og betingelsen for parameteren", async () => {
+    await t.app("CAS");
+    await enter(1, "Løs(a x + y = 2, x - y = 0; x, y)");
+    await t.until(async () => (await rows()).length >= 1 && (await rows())[0].status === "ok", "rad 1");
+    const set = line(1).locator(".cas-input-set .katex");
+    await set.first().waitFor();
+    const shown = await set.first().textContent();
+    assert.ok(shown.includes("ax+y=2") || shown.includes("a x+y=2"), shown);
+    assert.ok((await set.first().locator(".mtable, .arraycolsep, .delimsizing").count()) > 0);
+    assert.equal((await outputs())[0], "{{x = 2/(a + 1), y = 2/(a + 1)} når a ≠ -1}");
+    await t.page.screenshot({ path: process.env.SET_SHOT ?? "/tmp/likningssett.png" });
+    // En enkelt likning har ingen klamme.
+    await enter(2, "Løs(x^2 = 4)");
+    await t.until(async () => (await rows()).length >= 2 && (await rows())[1].status === "ok", "rad 2");
+    assert.equal(await line(2).locator(".cas-input-set").count(), 0);
+  });
 });

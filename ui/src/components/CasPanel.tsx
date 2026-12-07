@@ -13,6 +13,7 @@ import "../styles/cas.css";
 import { inform } from "../toast";
 import { announce, speak } from "../a11y";
 import Clip from "./Clip";
+import Formula from "./Formula";
 import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines from "./ResultLines";
@@ -296,6 +297,14 @@ export default function CasPanel() {
                   <Show when={!changed(row) && slot()}>
                     {(saved) => (
                       <>
+                        {/* Et likningssett vises med klamme, én likning per linje. */}
+                        <Show when={saved().inputDisplay}>
+                          {(latex) => (
+                            <div class="cas-input-set">
+                              <Formula latex={latex()} text={saved().input} />
+                            </div>
+                          )}
+                        </Show>
                         <Show when={saved().result.length > 0}>
                           <Clip>
                             <output>
