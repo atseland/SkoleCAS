@@ -16,9 +16,9 @@ grafikk» gjennom motoren.
 - Resultatet skrives til terminalen, én linje per sjekk (`SELFTEST ok|FEIL navn detalj (tid)`), og
   appen avslutter med kode 0 (alt ok), 1 (en sjekk feilet) eller 2 (tidsavbrudd etter 7 minutter).
 - `SKOLECAS_SELFTEST_HOLD=<sekunder>` lar vinduet stå igjen etter siste sjekk, til skjermbilde.
-- Scenarioet bruker serier laget i selvtesten fra de samme tallene som Python-programmet plotter,
-  fordi figurdata fra matplotlib ennå ikke kommer ut av Python-delappen. Byttes mot den ekte
-  «Send til grafikk» ved å erstatte kallet `python_to_graphics` i `scenario()`.
+- Scenarioet kjører plot og scatter i Python og sender de ekte figurdataene (`FigureData` fra
+  `figure`-hendelsen: linjene og punktsettene og aksenes utsnitt) til `python_to_graphics`, samme
+  vei som «Send til grafikk»-dialogen.
 
 ## Kjøre lokalt (macOS, Linux, Windows)
 
@@ -42,7 +42,11 @@ SKOLECAS_SELFTEST=1 cargo run -p skolecas-app
 og valgfritt `macos-latest`. Den bygger grensesnittet og appen, kjører selvtesten og laster opp
 utskriften som artefakt (`selftest.txt`) og som sammendrag i kjøringen.
 
-## Resultat, macOS (WKWebView), 7. desember 2026
+## Resultat, macOS (WKWebView), 7. desember 2026 (andre kjøring, med ekte figurdata og .pyc)
+
+Kjørt på nytt etter bølge 2 (pakker i bakgrunnen, forhåndskompilering, ekte figurdata): 22 sjekker,
+0 feil; Pyodide startet på 0,4 s og første import av numpy, matplotlib og scipy tok 47, 487 og
+838 ms. Tabellen under er fra første kjøring, bortsett fra scenario-raden.
 
 Innebygd grensesnitt, `cargo run --features custom-protocol`, 22 sjekker, 0 feil. Tidene for
 matplotlib og scipy varierer mellom 1,2 og 5,5 s etter hva annet maskinen gjør.
@@ -60,7 +64,7 @@ matplotlib og scipy varierer mellom 1,2 og 5,5 s etter hva annet maskinen gjør.
 | Stopp 10 ganger på rad | alle `KeyboardInterrupt`, høyst 0,1 s |
 | numpy / matplotlib / scipy (første import) | 0,3 s / 1,2–3,4 s / 1,7–5,5 s |
 | Ruff-sjekken | laster, 0,15 s |
-| (a) plot og scatter, `python_to_graphics`, `PunktPå` på `målingLinje`, `RegLin` | `PunktPå(målingLinje, 0.5)` = (2,966; 6,121) på linjestykket; `RegLin` = 1,99x + 0,05 (som minstekvadrater) |
+| (a) plot og scatter, figurdataene til `python_to_graphics`, `PunktPå` på `målingLinje`, `RegLin` | figurdata `line:måling:5, points::5` med utsnitt 0,8 til 5,2 og 1,7 til 10,5; laget `måling`, `målingLinje`, `data1`; `PunktPå(målingLinje, 0.5)` = (2,966; 6,121) på linjestykket; `RegLin` = 1,99x + 0,05 (som minstekvadrater) |
 | (b) `NLøsODE(y' = y; 0, 1, 2)`, `PunktPå`, `Skjæring` med `x = 1` | sted (`locus`); skjæring (1; 2,718281828) |
 
 Mot Vite (`cargo run` uten `custom-protocol`) ga samme kjøring også 22 av 22 (andre forsøk). I første

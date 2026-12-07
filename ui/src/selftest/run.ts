@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { api } from "../api";
 import { refresh } from "../state";
 import { call } from "../transport";
-import { PythonRunner } from "../python/runner";
+import { type FigureData, PythonRunner } from "../python/runner";
 import type { ObjectDto, PythonSent } from "../generated/dto";
 
 interface Check {
@@ -39,10 +39,15 @@ async function check(name: string, test: () => Promise<string | void> | string |
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let stdout = "";
 let figures = 0;
+/** Dataene i den siste figuren, slik «Send til grafikk» får dem. */
+let figureData: FigureData | null = null;
 let answerWith = "";
 const runner: PythonRunner = new PythonRunner(new URL("pyodide/", document.baseURI).href, {
   output: (_stream, text) => (stdout += text),
-  figure: () => figures++,
+  figure: (_png, _width, _height, _description, data) => {
+    figures++;
+    figureData = data;
+  },
   input: () => runner.answer(answerWith),
   debug: (text) => log(`  worker: ${text}`),
 });
@@ -191,6 +196,7 @@ const Y = [2.1, 3.9, 6.2, 7.8, 10.1];
 async function scenario() {
   await check("(a) Python-program med plot og scatter kjøres", async () => {
     figures = 0;
+    figureData = null;
     await run(
       `import matplotlib.pyplot as plt\nx = ${JSON.stringify(X)}\ny = ${JSON.stringify(Y)}\n` +
         'plt.plot(x, y, label="måling")\nplt.scatter(x, y)\nplt.legend()\nplt.show()',
@@ -198,16 +204,13 @@ async function scenario() {
     if (figures !== 1) throw new Error(`${figures} figurer`);
   });
   let created: string[] = [];
-  await check("(a) python_to_graphics (serier laget i selvtesten, ikke fra figuren)", async () => {
-    // MERK: figurdataene fra matplotlib finnes ennå ikke i grensesnittet. Seriene lages her fra
-    // de samme tallene. Bytt dette kallet mot «Send til grafikk» når den finnes.
-    const points = X.map((x, i) => [x, Y[i]]);
-    const sent = await call<PythonSent>("python_to_graphics", {
-      series: [
-        { name: "måling", kind: "line", points },
-        { name: "", kind: "points", points },
-      ],
-    });
+  await check("(a) python_to_graphics med dataene fra figuren (som «Send til grafikk»)", async () => {
+    const data = figureData as FigureData | null;
+    if (!data) throw new Error("figuren ga ingen data");
+    const shape = data.series.map((s) => `${s.kind}:${s.name}:${s.points.length}`).join(", ");
+    log(`  figurdata: ${shape}; utsnitt ${JSON.stringify(data.view)}`);
+    if (data.series.length !== 2) throw new Error(`forventet linje og punktsett, fikk ${shape}`);
+    const sent = await call<PythonSent>("python_to_graphics", { series: data.series, view: data.view ?? undefined });
     created = sent.created;
     if (created.length < 2) throw new Error(JSON.stringify(sent));
     return `laget ${created.join(", ")}`;

@@ -42,11 +42,13 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
   oppsettet senere. Panelet ligger ikke i sidefeltet (`SIDE_PANELS`), så det erstatter ingen andre.
 - **Panelet bygges opp på nytt når delappen forlates og åpnes igjen**: Python startes på nytt (noen
   sekunder), og resultatfeltet er tomt; koden og filene hentes fra `store.ts`.
-- **Pyodide-lasting av pakker er som i SkolePy**: numpy, matplotlib og scipy lastes når koden
-  importerer dem. Bakgrunnslasting er ikke gjort.
+- **Pakkene lastes i bakgrunnen** (bølge 2, UI-agentens forslag): kjernen startes fortsatt først når
+  Python-fanen åpnes; når den er klar, laster workeren numpy, matplotlib og scipy, én om gangen.
+  Kjør virker straks kjernen er klar; importerer koden en pakke som ikke er lastet ennå, venter
+  kjøringen på den (statuslinjen og skjermleseren sier «Laster scipy …»). Se python-kjoring.md.
 - **Pyodide i `dist`:** `vite build` kopierer innholdet i symlenka (ikke lenka selv) inn i
-  `dist/pyodide`, så Tauri-bygget (`frontendDist: ../ui/dist`) får filene med. Målt: 41 MB i
-  mellomlageret, 44 MB (`du`) i `dist`.
+  `dist/pyodide`, så Tauri-bygget (`frontendDist: ../ui/dist`) får filene med. Settet er
+  forhåndskompilert til `.pyc` (python-kjoring.md); størrelsene står der.
 - **Delappraden har sju knapper**, så topplinjen bryter app-velgeren til en egen linje under
   1240 px (var 1140 px; `layout-ux.css`).
 
@@ -165,6 +167,30 @@ orkestratoren bestemte om ny sending av samme navn.
   navn i skrevet tekst (`Polylinje(data1)`, `PunktPå(s, 0.5)` virker). Et flerbokstavsnavn som ikke
   er definert, leses derimot som et produkt (`rekke = {1, 2}` gir «likning må inneholde x eller y»);
   det rammer bare tekst som skrives inn, ikke denne kommandoen, som bygger `Expr::Symbol` direkte.
+
+### «Send til grafikk» i grensesnittet (UI, bølge 2)
+
+Valgene under er UI-agentens forslag (2026-12-07), ikke brukerens beslutninger.
+
+- **Dataene:** `skolepy_mpl.py` henter ved `show()` hver linje (`plot`, `Line2D`) og hvert punktsett
+  (`scatter`, `PathCollection`) fra alle synlige akser, med `label=` (etiketter som starter med `_`
+  regnes som uten navn; `axhline` og `axvline` er ikke serier), og første akses `xlim`/`ylim`. Punkter
+  med NaN eller ±∞ og serier uten endelige punkter tas ikke med; tekstakser og datoer hoppes over.
+  Alt følger med figuren (`FigureData` i `protocol.ts`, `data` i `figure`-hendelsen og i resultatlisten).
+  Figurer uten serier (søyler, kake) har ikke knappen.
+- **Dialogen** (`PythonSendDialog.tsx`, SkoleCAS' `Dialog`): én rad per serie med navn, «linje» eller
+  «punktsett» og antall punkter, avkryssing (alle på), og «Bruk plottets utsnitt i grafikken» (på).
+  Uten navn står `data1`, `data2` … (første som ikke er brukt av et objekt); en liste som finnes fra
+  før med samme navn merkes «(oppdateres)». Dette er bare forhåndsvisning (`listName` speiler regelen
+  i `python_graphics.rs`); motoren avgjør navnene. Send er avslått uten valgt serie.
+- **Sendingen:** `flushView()`, `holdView()`, `python_to_graphics`, `loadView()` og `refresh()`. Slik
+  tar grensesnittet i bruk `view` fra motoren (via det lagrede utsnittet, som `GraphicsView` leser
+  som `pending`) i stedet for å overskrive det med det gamle ved neste automatiske sending. Svaret
+  vises som en beskjed (SkoleCAS' toast): «Laget …», «Oppdaterte …» og «Måling: 12 000 punkter ble til
+  5 000». Feil (`python.noSeries`, `python.tooManySeries`, `python.emptySeries` m.fl.) står i dialogen
+  med `errorText`; ingenting er endret da.
+- **Programmenyen:** «Program» i dokumentlinjen har «Åpne .py …» (`python_open_file`, `program`) og
+  «Eksporter som .py …» (`python_export_file`). Arkiv-menyen i appen kjenner ikke Python-filene.
 
 ## Eierskap per bølge
 

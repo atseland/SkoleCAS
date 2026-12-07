@@ -38,7 +38,8 @@ PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide 
   Python innen 2 s (for eksempel inne i en lang numpy-beregning), startes workeren på nytt.
 - **Plott:** en egen matplotlib-backend (`_skolepy_mpl.py`) sender PNG (dobbel oppløsning) ved hver
   `show()`, og resten når koden er ferdig. Hver figur får også en språknøytral beskrivelse (type,
-  titler, akser), som blir alt-tekst på elevens språk. Plott og tekst vises i den rekkefølgen de kom.
+  titler, akser), som blir alt-tekst på elevens språk, og dataene til «Send til grafikk» (linjer og
+  punktsett med navn, og aksenes utsnitt; se python.md). Plott og tekst vises i den rekkefølgen de kom.
 - **Turtle:** Pyodide har ikke tkinter, så `turtle` er vår egen modul (`skolepy_turtle.py`, skrevet
   som `turtle.py` først i `sys.path`) med de funksjonene elevene bruker. Den tegner ikke selv, men
   sender kommandoene i porsjoner (første med en gang, så hvert 50. ms eller 400. kommando, og før
@@ -53,8 +54,34 @@ PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide 
 - **Feil:** tracebacken viser bare linjer fra elevens kode (hovedprogrammet og egne moduler), og
   linjen markeres i riktig fil i editoren. Feil som først kommer når en figur tegnes, blir vanlige
   feilkort.
-- **Pakker** lastes først når koden importerer dem (`find_imports`). Pakker som ikke er med, gir en
-  vanlig `ModuleNotFoundError`; låsefila inneholder bare pakkene som følger med.
+- **Pakker** lastes i bakgrunnen: når kjernen er klar (`ready`), laster workeren numpy, matplotlib og
+  scipy, én om gangen (`preload()` i `worker.ts`; `packages`-meldingen sier hva som er lastet, og
+  panelet har det i `data-packages`). Kjør virker straks kjernen er klar. Importerer koden (også i
+  egne moduler, via `find_imports`) en pakke som ikke er ferdig lastet, sender workeren `loading` med
+  pakkenavnene, venter på den samme lastingen (ingen dobbel lasting) og sender `loading` med tom liste
+  når den er over. Statuslinjen og skjermleseren sier «Laster numpy …». Lastingen går utenfor
+  kjørekøen, så Stopp virker: runneren sender `cancel`, avslutter kjøringen som stoppet med en gang og
+  lar lastingen gå ferdig; koden kjøres ikke. Pakker som ikke er med, gir en vanlig
+  `ModuleNotFoundError`; låsefila inneholder bare pakkene som følger med.
+- **Forhåndskompilert til .pyc:** `ui/scripts/fetch-pyodide.mjs` kjører `pyodide py-compile`
+  (pyodide-build 0.39.4 via `uvx --python 3.14`, ikke installert globalt) på det ferdige settet:
+  hjulene og `python_stdlib.zip` får `.pyc` i stedet for `.py`, de rene Python-hjulene får nytt navn
+  (`cp314-none-any`) og låsefila skrives på nytt med nye sjekksummer. Uten uv brukes settet
+  ukompilert, med en advarsel. Målt (Node, samme maskin, tre kjøringer hver, medianer, ms):
+
+  | | før | etter |
+  | --- | --- | --- |
+  | `loadPyodide` (kjernen) | 780 | 200 |
+  | numpy: `loadPackage` / `import` | 130 / 190 | 100 / 45 |
+  | matplotlib: `loadPackage` / `import matplotlib.pyplot` | 190 / 940 | 210 / 210 |
+  | scipy: `loadPackage` / `import scipy.stats, scipy.optimize` | 545 / 1220 | 565 / 350 |
+  | Sum | ca. 3,9 s | ca. 1,7 s |
+  | Settet på disk (byte, kjerne og pakker) | 40,7 MB | 48,2 MB (+7,5 MB) |
+  | `ui/dist/pyodide` (`du`) | 44 MB | 52 MB |
+
+  I Chromium (e2e-harnessen, fire kjøringer): fra Python-fanen åpnes til Kjør er klar ca. 0,32 s, og
+  til alle tre pakkene er lastet ca. 1,15 s. I selvtesten i WKWebView (macOS) tok første import av
+  numpy, matplotlib og scipy 47, 487 og 838 ms (var 0,3, 1,2 til 3,4 og 1,7 til 5,5 s).
 
 ## Grensesnittet (`ui/src/components/`)
 
@@ -69,6 +96,8 @@ Bygget etter [python-ui-forslag.md](python-ui-forslag.md). Panelkomponentene lig
   «Kopier som bilde» tegner arket på nytt på et lerret (`sheetImage.ts`), alltid lyst og uten
   knapper; er koden endret siden kjøringen, heter knappen «Kjør og kopier». Uten utklippstavle
   lagres bildet som fil.
+- **`PythonSendDialog`**: «Send til grafikk» ved hver figur med data (se python.md).
+- **`PythonFileMenu`**: «Program» med «Åpne .py …» og «Eksporter som .py …».
 - **`PythonDocumentBar`**: filnavn, lagringstilstand, skriftstørrelse (gjelder kode og resultat) og
   **`PythonViewMenu`** (Visning): Storskjerm, plassering, linjebryting, sanntidssjekk, navneforslag,
   nøkkelord og hvor mye skjermleseren leser. Valgene ligger i `pythonSettings.ts` og huskes (se python.md).
