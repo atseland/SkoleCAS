@@ -62,7 +62,7 @@ pub use error::{CasError, Result};
 pub use graph::{
     GraphPoint, GraphPoints, MAX_FAMILY_POINTS, PointFamily, Wanted, graph_points, graph_points_in,
 };
-pub use numeric::{decimalize, has_decimal, has_decimal_data};
+pub use numeric::{decimalize, has_decimal};
 
 /// Har et kall siden forrige [`clear_approximation`] regnet noe numerisk fordi motoren ikke fant
 /// eksakt form (et integral uten elementær antiderivert, en grense funnet numerisk)? Merket

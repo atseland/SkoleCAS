@@ -373,7 +373,7 @@ fn run(
     // har regnet en del numerisk, så en desimalbrøk aldri står som eksakt.
     let decimal_row = mode != CasMode::Numeric
         && (skolecas_cas::was_approximated()
-            || skolecas_cas::has_decimal_data(&expr)
+            || skolecas_cas::has_decimal(&expr)
             || used
                 .iter()
                 .any(|n| definitions.get(n).is_some_and(|d| skolecas_cas::has_decimal(&d.value))));

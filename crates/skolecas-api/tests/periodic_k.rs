@@ -39,14 +39,19 @@ fn a_system_with_bounds_on_t_is_solved_on_the_interval_with_decimals_from_decima
 }
 
 #[test]
-fn the_bounds_of_a_search_interval_do_not_make_the_answer_decimal() {
+fn decimal_bounds_of_a_search_interval_make_the_answer_decimal() {
+    // Brukerens valg 2026-12-07: grensene teller som desimaldata.
     assert_eq!(
         run(&[
             "v(t) := -6 sin(360t - pi/2) + 54",
             "Løs(Integral(v(s), s, 0, t)/t = 54, t, 0.001, 0.01)"
         ]),
-        "{t = π/360}"
+        "{t = 0.00872664626}"
     );
+    assert_eq!(run(&["Løs(sin(t) = 0, t, 3.1, 6.6)"]), "{t = 3.141592654, t = 6.283185307}");
+    assert_eq!(run(&["Løs(sin(t) = 0, t, 0, 0.01)"]), "{t = 0}");
+    // Heltallsgrenser gir eksakt svar.
+    assert_eq!(run(&["Løs(sin(t) = 0, t, 1, 7)"]), "{t = π, t = 2*π}");
 }
 
 #[test]

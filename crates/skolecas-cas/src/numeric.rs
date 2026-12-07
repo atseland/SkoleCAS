@@ -474,23 +474,6 @@ pub fn has_decimal(expr: &Expr) -> bool {
         || expr.children().into_iter().any(has_decimal)
 }
 
-/// Som [`has_decimal`], men grensene i `Løs(likning, x, 0.001, 0.01)` er søkeområdet og ikke
-/// data i oppgaven: de gjør ikke svaret til et desimaltall.
-pub fn has_decimal_data(expr: &Expr) -> bool {
-    match expr {
-        Expr::Call { name, args }
-            if crate::command::command_op(name) == Some(skolecas_expr::commands::CasOp::Solve) =>
-        {
-            args.iter()
-                .enumerate()
-                .filter(|(i, a)| *i == 0 || !a.free_symbols().is_empty())
-                .any(|(_, a)| has_decimal_data(a))
-        }
-        Expr::Number(Number::Decimal { .. }) => true,
-        other => other.children().into_iter().any(has_decimal_data),
-    }
-}
-
 /// Svaret til en rad med desimaltall (brukerens valg 2026-12-07): alle eksakte tall som ikke er
 /// heltall, og konstante deluttrykk som `ln(3)/60`, blir desimaltall. Heltall, heltallseksponenter
 /// og røtter (`x^(1/2)`) står som de er, det samme gjør desimaltall som allerede finnes. En
