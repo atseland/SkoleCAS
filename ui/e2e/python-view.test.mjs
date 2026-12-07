@@ -77,7 +77,7 @@ test("figurer kan kopieres og lagres", async () => {
   await runCode("import matplotlib.pyplot as plt\nplt.plot([1, 2, 3], [1, 4, 9])\nplt.show()");
   const download = app.page.waitForEvent("download");
   await button("Lagre Figur 1").click();
-  assert.equal((await download).suggestedFilename(), "program-figur-1.png");
+  assert.equal((await download).suggestedFilename(), "main-figur-1.png");
   await button("Kopier Figur 1").click();
   const caption = app.page.locator(".python-figure figcaption");
   await caption.getByText(/Kopiert ✓|Kunne ikke kopiere/).waitFor();
@@ -104,7 +104,7 @@ test("Kopier som bilde; Kjør og kopier når koden er endret", async () => {
   } else if ((await copy().innerText()) === "Lagret som fil") {
     // Uten utklippstavle lagres bildet som fil i stedet.
     await app.page.waitForTimeout(500);
-    assert.deepEqual(downloads, ["program-resultat.png"]);
+    assert.deepEqual(downloads, ["main-resultat.png"]);
   }
   assert.equal(Number(await panel().getAttribute("data-runs")), runs, "kopiering kjører ikke koden på nytt");
 

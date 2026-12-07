@@ -63,6 +63,13 @@ export function hardcoded(name, source) {
       // Ordlisten for oppstartsfeil står utenfor i18n med vilje, se crash.ts.
       if (ts.isVariableDeclaration(parent) && name === "crash.ts" && parent.name.getText() === "FAILED")
         return true;
+      // Pythons egen feilmelding på engelsk; pythonErrors.ts kjenner den igjen og forklarer den.
+      if (
+        ts.isVariableDeclaration(parent) &&
+        name === "python/worker.ts" &&
+        parent.name.getText() === "INPUT_UNAVAILABLE"
+      )
+        return true;
     }
     return false;
   };

@@ -77,18 +77,14 @@ const debug = (text: string) => post({ type: "debug", text });
 
 async function init(baseUrl: string, buffers: SharedBuffers | null) {
   shared = buffers;
-  debug(`init, delt minne: ${buffers !== null}`);
   const { loadPyodide } = (await import(/* @vite-ignore */ `${baseUrl}pyodide.mjs`)) as {
     loadPyodide: (options: object) => Promise<PyodideAPI>;
   };
-  debug("pyodide.mjs importert");
   pyodide = await loadPyodide({ indexURL: baseUrl, lockFileURL: `${baseUrl}pyodide-lock.json` });
-  debug("Pyodide lastet");
   pyodide.setStdout(writer("stdout"));
   pyodide.setStderr(writer("stderr"));
   pyodide.setStdin({ stdin: () => readLine() ?? null });
   if (shared) pyodide.setInterruptBuffer(new Int32Array(shared.interrupt));
-  debug("strømmer og avbrudd satt opp");
 
   const lock = (await (await fetch(`${baseUrl}pyodide-lock.json`)).json()) as {
     packages: Record<string, { imports: string[] }>;
@@ -96,7 +92,6 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
   for (const [name, entry] of Object.entries(lock.packages))
     for (const module of entry.imports) packageOf.set(module, name);
 
-  debug("låsefil lest");
   self.skolepyReadLine = readLine;
   self.skolepyFigure = (png, width, height, description) => {
     const bytes = png.slice();
@@ -115,7 +110,6 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
   // Vår turtle ligger først i sys.path og erstatter standardmodulen, som trenger tkinter.
   pyodide.FS.writeFile("/skolepy/turtle.py", skolepyTurtle);
   pyodide.runPython("import sys; sys.path.insert(0, '/skolepy'); import _skolepy");
-  debug("_skolepy importert");
   runPy = pyodide.pyimport("_skolepy").run;
   post({ type: "ready", python: pyodide.runPython("import sys; sys.version.split()[0]") });
 }

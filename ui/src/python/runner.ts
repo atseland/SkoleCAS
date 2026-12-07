@@ -160,7 +160,7 @@ export class PythonRunner {
   /** Kjør koden. Én kjøring om gangen; et nytt kall mens noe kjører, avvises. */
   /** Kjør `code` som hovedprogram, med elevens andre filer (moduler og data) i arbeidsmappen. */
   async run(code: string, files: UserFile[] = []): Promise<RunResult> {
-    if (this.pending) throw new Error("Python kjører allerede");
+    if (this.pending) throw new Error("run() called while a run is pending");
     const id = this.nextId++;
     const result = new Promise<RunResult>((done) => (this.pending = { id, done }));
     await this.start();
