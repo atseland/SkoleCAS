@@ -47,6 +47,6 @@ fn no_elementary_form_stays_numeric() {
 
 #[test]
 fn indefinite_does_not_assume_a_sign() {
-    // Ingen antiderivert uten kjent fortegn: aldri et svar som antar x + 1 > 0.
-    assert!(run("Integral(sqrt(x^2 + 2x + 1), x)").is_err());
+    // F18: svaret bruker abs og er kontinuerlig; det antar ikke x + 1 > 0.
+    assert_eq!(shown("Integral(sqrt(x^2 + 2x + 1), x)"), "abs(x + 1)*(x + 1)/2");
 }
