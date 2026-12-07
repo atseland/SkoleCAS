@@ -8,6 +8,47 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 > beslutninger. Det brukeren har bestemt, står i oppdraget: delappen `python`, lagring i `.skcas`,
 > «Send til grafikk» med punktliste og `Polylinje`, ny Rust-kommando med typet DTO.
 
+## Hvor filene ligger (UI, bølge 1)
+
+| Hva | Hvor |
+| --- | --- |
+| Kjøringen: runner, worker, protokoll, delt minne, `skolepy*.py` | `ui/src/python/` |
+| Panelet og delkomponentene | `ui/src/components/Python*.tsx` |
+| Editorens forslag, sjekk, feilforklaring, hjelp, modulnavn, visningsvalg | `ui/src/components/python*.ts` (`pythonHelp.json`, `pythonMembers.json`) |
+| Skjermleserkanal, resultatmodell, figurtekst, arkbilde, turtle-tegning | `ui/src/python/{announcer,consoleModel,figureText,sheetImage,turtleScene}.ts` |
+| Stil (bare SkoleCAS' fargevariabler, pluss `--wait`, `--syn-*` m.fl. definert i fila for lyst og mørkt tema) | `ui/src/styles/python.css`, lastes med panelet |
+| Språktekster | `python.*`-nøklene i `ui/src/i18n/{nb,nn,en}.json`, og `panel.python`, `app.python` |
+| Pyodide og pakkene | hentes av `ui/scripts/fetch-pyodide.mjs` til et delt mellomlager; `ui/public/pyodide` er en symlenke dit (gitignorert) |
+| Modulnavnene editoren foreslår | `ui/scripts/module-members.mjs` (`pnpm -C ui members`) skriver `pythonMembers.json` |
+| Tester | `ui/e2e/python-*.test.mjs` med `python-harness.mjs` |
+| Lisenser | [lisenser-python.md](lisenser-python.md) |
+| Kjøring og grensesnitt, forslag og prototype | [python-kjoring.md](python-kjoring.md), [python-ui-forslag.md](python-ui-forslag.md), [python-spike-tauri.md](python-spike-tauri.md) |
+
+### Valg tatt i UI-porten (UI-agentens forslag, ikke brukerens beslutninger)
+
+- **Alt lagring og filvelging går gjennom `ui/src/python/store.ts`**: `loadPython`, `savePython`
+  (samlet med `coalescing`), `openFile`, `exportFile`, `saveBytes`, `copyImage` og
+  `recall`/`remember` for visningsvalg. Kommandoene under finnes ikke i `generated/` ennå; til de
+  gjør det, ligger filene i minnet (nullstilt av `onNewDocument`), filvelger og nedlasting går
+  gjennom nettleseren, og visningsvalgene huskes i `localStorage` under `skolecas.python.*` som
+  resten av valgene i grensesnittet (`choices.ts`). Kode og filer havner aldri i `localStorage`.
+  Når Rust-siden er der, byttes innmaten i `store.ts`; panelet og innstillingene er uendret.
+- **Programmet heter `main.py`** i fanen og i dokumentet (SkolePy kalte det `program.py`); andre
+  filer kan ikke hete `main.py`.
+- **Delappen Python viser Python-panelet alene.** Panelet har to felter (kode og resultat) og
+  stables over hverandre når det er smalt. Grafikk og andre paneler legges til i perspektivmodus
+  (sjekket: Python + Utforsk + Grafikk i 1280 px). «Send til grafikk» kan gjøre Grafikk til en del av
+  oppsettet senere. Panelet ligger ikke i sidefeltet (`SIDE_PANELS`), så det erstatter ingen andre.
+- **Panelet bygges opp på nytt når delappen forlates og åpnes igjen**: Python startes på nytt (noen
+  sekunder), og resultatfeltet er tomt; koden og filene hentes fra `store.ts`.
+- **Pyodide-lasting av pakker er som i SkolePy**: numpy, matplotlib og scipy lastes når koden
+  importerer dem. Bakgrunnslasting er ikke gjort.
+- **Pyodide i `dist`:** `vite build` kopierer innholdet i symlenka (ikke lenka selv) inn i
+  `dist/pyodide`, så Tauri-bygget (`frontendDist: ../ui/dist`) får filene med. Målt: 41 MB i
+  mellomlageret, 44 MB (`du`) i `dist`.
+- **Delappraden har sju knapper**, så topplinjen bryter app-velgeren til en egen linje under
+  1240 px (var 1140 px; `layout-ux.css`).
+
 ## Kontrakter
 
 Det som er bygget (Rust, bølge 1). Typene står i `ui/src/generated/dto.ts` og
