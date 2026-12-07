@@ -109,32 +109,6 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
                 conditions.into_iter().fold(other, |all, c| Expr::binary(BinaryOp::And, all, c))
             }
         };
-        // Et intervall blir to grenser, siden intervallsøket bare tar ulikheter.
-        let (vars, after) = match rest.split_first() {
-            Some((v, after)) => match variables(v) {
-                Some(vars) => (vars, after),
-                None => (Vec::new(), rest),
-            },
-            None => (Vec::new(), rest),
-        };
-        if let Some((low, high, (low_closed, high_closed))) = range(after) {
-            let var = match vars.as_slice() {
-                [v] => v.clone(),
-                [] => crate::solve::default_variable(&combined.free_symbols())?,
-                _ => return Err(wrong()),
-            };
-            let x = Expr::symbol(var.clone());
-            let lower =
-                if low_closed { skolecas_expr::RelOp::Ge } else { skolecas_expr::RelOp::Gt };
-            let upper =
-                if high_closed { skolecas_expr::RelOp::Le } else { skolecas_expr::RelOp::Lt };
-            let bounds = [
-                Expr::symbol(var),
-                Expr::relation(lower, x.clone(), low.clone()),
-                Expr::relation(upper, x, high.clone()),
-            ];
-            return solve(command, &combined, &bounds, wrong);
-        }
         return solve(command, &combined, rest, wrong);
     }
     // `Løs(f(x) = 16)` med `f` definert på en mengde: likningen kommer med mengdens ulikheter,
@@ -163,18 +137,6 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
             return Err(wrong());
         }
         return Ok(solutions(matrix::solve(first, &vars)?));
-    }
-    if let Some((low, high, closed)) = range(extra) {
-        if command != Command::Solve {
-            return Err(wrong());
-        }
-        let var = match vars.as_slice() {
-            [v] => v.clone(),
-            [] => crate::solve::default_variable(&first.free_symbols())?,
-            _ => return Err(wrong()),
-        };
-        let equation = implicit_products(first, &var);
-        return Ok(solutions(interval::solve(&equation, &var, low, high, closed)?));
     }
     // Grenser på den ukjente (`0 < x < π`) er en del av oppgaven, ikke en antakelse om fortegn.
     let inferred = match vars.as_slice() {
@@ -271,25 +233,55 @@ fn restricted_solve(wrapper: &Expr, rest: &[Expr], domain: &Expr) -> Option<Vec<
 }
 
 fn numeric_solve(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
-    let list = match rest {
-        [] => crate::nsolve(first, &[])?,
-        [Expr::Equation { lhs, rhs }] => {
-            crate::nsolve_near(first, symbol(lhs).ok_or_else(wrong)?, real(rhs)?)?
+    // `NLøs({x^3 - x = 0.2, x >= 0.5, x <= 2})`: betingelsene i listen hører til søkeområdet.
+    let (split, inside) = match first {
+        Expr::List(items) if items.iter().any(is_condition) => {
+            let (conds, eqs): (Vec<_>, Vec<_>) = items.iter().cloned().partition(is_condition);
+            let one = match eqs.len() {
+                1 => eqs.into_iter().next().unwrap_or_else(|| unreachable!()),
+                _ => Expr::List(eqs),
+            };
+            (one, conds)
         }
-        [assigned @ Expr::Assign { name, params: None, .. }] => {
-            crate::nsolve_near(first, name, real(assigned.assigned_value().unwrap_or(assigned))?)?
-        }
-        [v] => crate::nsolve(first, &variables(v).ok_or_else(wrong)?)?,
-        [a, b] => {
-            let (f, hint) = function(first).unwrap_or_else(|_| (first.clone(), None));
-            let var = variable_of(&f, hint)?;
-            crate::nsolve_interval(first, &var, real(a)?, real(b)?)?
-        }
-        [v, a, b] => {
-            crate::nsolve_interval(first, symbol(v).ok_or_else(wrong)?, real(a)?, real(b)?)?
-        }
-        _ => return Err(wrong()),
+        other => (other.clone(), Vec::new()),
     };
+    let first = &split;
+    let joined: Vec<Expr> = rest.iter().chain(&inside).cloned().collect();
+    let rest = joined.as_slice();
+    let (vars, conditions) = match rest.split_first() {
+        Some((v, after)) => match variables(v) {
+            Some(vars) => (vars, after),
+            None => (Vec::new(), rest),
+        },
+        None => (Vec::new(), rest),
+    };
+    if conditions.is_empty() {
+        return Ok(solutions(crate::nsolve(first, &vars)?));
+    }
+    // Søkeområdet er en betingelse i settet: `NLøs(sin(x) = 0.5, 6 <= x <= 12)`.
+    let all = conditions.iter().cloned().reduce(|a, b| Expr::binary(BinaryOp::And, a, b));
+    let (Some(condition), Ok(var)) = (
+        all,
+        match vars.as_slice() {
+            [v] => Ok(v.clone()),
+            [] => {
+                let mut free = conditions.iter().flat_map(Expr::free_symbols).collect::<Vec<_>>();
+                free.dedup();
+                match free.as_slice() {
+                    [v] => Ok(v.clone()),
+                    _ => Err(wrong()),
+                }
+            }
+            _ => Err(wrong()),
+        },
+    ) else {
+        return Err(wrong());
+    };
+    let bounds = skolecas_expr::domain::bounds(&condition, &var).map_err(|_| wrong())?;
+    let (Some(low), Some(high)) = (bounds.lower, bounds.upper) else {
+        return unsupported(msg!("cas.numericRange"));
+    };
+    let list = crate::nsolve_interval(first, &var, real(&low.value)?, real(&high.value)?)?;
     Ok(solutions(list))
 }
 

@@ -11,7 +11,6 @@ use run::run;
 use crate::angle;
 use crate::condition::Assumptions;
 use crate::error::{CasError, Result, invalid, unsupported};
-use crate::interval;
 use crate::matrix::{self, Operation};
 use crate::school::{self, Helper};
 use crate::solve::{Domain, Solution};
@@ -227,25 +226,58 @@ fn solutions(list: Vec<Solution>) -> Expr {
     Expr::List(list.iter().map(Solution::to_expr).collect())
 }
 
-fn is_assumption(e: &Expr) -> bool {
-    matches!(e, Expr::Relation { .. } | Expr::List(_) | Expr::Binary { op: BinaryOp::And, .. })
+/// En betingelse på de ukjente: en ulikhet, eller ulikheter slått sammen med `og`.
+fn is_condition(e: &Expr) -> bool {
+    match e {
+        Expr::Relation { .. } => true,
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => is_condition(lhs) && is_condition(rhs),
+        _ => false,
+    }
 }
 
-type Range<'a> = (&'a Expr, &'a Expr, (bool, bool));
-
-/// Et intervall etter variabelen: `0, 360` eller `[0, 2π⟩`.
-fn range(extra: &[Expr]) -> Option<Range<'_>> {
-    match extra {
-        [Expr::Interval { start, end, start_closed, end_closed }] => {
-            Some((start, end, (*start_closed, *end_closed)))
+/// `Løs(likninger, betingelser; ukjente)` som `Løs`, `KLøs` og `NLøs` regner med: likningene
+/// (ett uttrykk, eller en liste når det er flere), de ukjente om de er valgt, og så betingelsene.
+/// De gamle formene med variabelen eller et intervall som kommaledd er en feil.
+fn solve_arguments(args: &[Expr], wrong: &dyn Fn() -> CasError) -> Result<Vec<Expr>> {
+    let (main, options) = Expr::call_groups("", args);
+    let Some((first, rest)) = main.split_first() else { return Err(wrong()) };
+    let unknowns = match options {
+        None => None,
+        Some([]) => return Err(wrong()),
+        Some(vars) => {
+            if vars.iter().any(|v| symbol(v).is_none()) {
+                return Err(wrong());
+            }
+            Some(match vars {
+                [only] => only.clone(),
+                many => Expr::List(many.to_vec()),
+            })
         }
-        [a, b]
-            if ![a, b].iter().any(|e| is_assumption(e) || matches!(e, Expr::Interval { .. })) =>
-        {
-            Some((a, b, (true, true)))
+    };
+    let mut equations = vec![first.clone()];
+    let mut conditions = Vec::new();
+    for e in rest {
+        if is_condition(e) {
+            conditions.push(e.clone());
+        } else if variables(e).is_some() {
+            return Err(CasError::Unsupported(msg!("cas.solveUnknowns")));
+        } else if e.free_symbols().is_empty() || matches!(e, Expr::Interval { .. }) {
+            return Err(CasError::Unsupported(msg!("cas.solveInterval")));
+        } else {
+            equations.push(e.clone());
         }
-        _ => None,
     }
+    let mut out = vec![match equations.len() {
+        1 => equations.remove(0),
+        _ => Expr::List(equations),
+    }];
+    out.extend(unknowns);
+    out.extend(conditions);
+    Ok(out)
+}
+
+fn is_assumption(e: &Expr) -> bool {
+    matches!(e, Expr::Relation { .. } | Expr::List(_) | Expr::Binary { op: BinaryOp::And, .. })
 }
 
 /// En konstant med indeks foran en parentes, som i `K0 (1 + r/100)^n`, leses av tolken som et
@@ -311,6 +343,20 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
             flat.as_slice()
         }
         _ => args,
+    };
+    let normalized;
+    let args = if matches!(command(op), Command::Solve | Command::ComplexSolve | Command::NumericSolve)
+    {
+        let wrong = || CasError::Arguments {
+            command: name.to_owned(),
+            name: row.name(),
+            parameters: row.parameters(),
+            main: row.main_parameters(),
+        };
+        normalized = solve_arguments(args, &wrong)?;
+        normalized.as_slice()
+    } else {
+        args
     };
     let inputs: Vec<&Expr> = args.iter().collect();
     crate::constraint::computed_scope(|| {
