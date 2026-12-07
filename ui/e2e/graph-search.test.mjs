@@ -68,4 +68,28 @@ describe("Søk på grafer", () => {
     await t.type("Nullpunkt(f)");
     assert.deepEqual((await points()).map((p) => p.decimalValue.text), ["(20, 0)", "(30, 0)"]);
   });
+
+  it("tegner en delt forskrift bit for bit med ringer i endene", async () => {
+    await t.type("f(x) := x^2 - 1, x < -1; 1 - x^2, -1 <= x < 1; x^2 - 1, x >= 1");
+    await t.type("g(x) := 0, x < 1; 3, x >= 1");
+    const lines = (name) =>
+      t.drawn(name).then((items) => items.filter((i) => i.type === "polyline"));
+    const f = await lines("f");
+    assert.equal(f.length, 3, "tre biter, tre linjer");
+    const xs = f.map((l) => [l.points[0][0], l.points[l.points.length - 1][0]]);
+    assert.ok(xs[0][1] <= -1 + 1e-9 && xs[1][0] >= -1 - 1e-9 && xs[1][1] <= 1 + 1e-9, JSON.stringify(xs));
+    // Sprang: to vannrette linjer, ingen loddrett strek mellom dem.
+    const g = await lines("g");
+    assert.equal(g.length, 2);
+    for (const line of g) assert.ok(line.points.every((p) => p[1] === line.points[0][1]));
+    // Ringene: fylt prikk der g har verdien (1, 3), åpen ring ved grensen nedenfra (1, 0).
+    const items = await t.drawList();
+    const at = (item, x, y) => Math.abs(item.pos[0] - x) < 1e-9 && Math.abs(item.pos[1] - y) < 1e-9;
+    assert.ok(items.some((i) => i.type === "point" && at(i, 1, 3)), "fylt ring i (1, 3)");
+    assert.ok(items.some((i) => i.type === "marker" && i.shape === "ring" && at(i, 1, 0)), "åpen ring i (1, 0)");
+    // f er sammenhengende i -1 og 1: fylt ring, ingen åpen ring over den.
+    assert.ok(items.some((i) => i.type === "point" && at(i, 1, 0)), "fylt ring i (1, 0)");
+    assert.ok(!items.some((i) => i.type === "marker" && at(i, -1, 0)), "ingen åpen ring i (-1, 0)");
+    if (process.env.SHOTS) await t.page.screenshot({ path: process.env.SHOTS });
+  });
 });
