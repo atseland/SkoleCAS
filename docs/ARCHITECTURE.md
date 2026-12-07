@@ -477,6 +477,18 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 - **Resultatlinjer**: `ObjectDto`, `CasRowDto` og `CalcDto` har `result: Vec<ResultLine>` med
   tegnet (`=`, `≈`, `→`, `✓`) og verdien. Eksakt er standard. Regelen for når `≈` står i tillegg
   ligger i `skolecas_api::result` (modulkommentaren) og testes i `tests/numbers.rs`.
+- **Desimaltall i en CAS-rad gir desimalsvar** (brukerens valg 2026-12-07: oppgaver med
+  desimalkoeffisienter er praktiske oppgaver med målte tall). Står et desimaltall i raden, eller
+  i en definisjon raden bruker, skrives svaret med desimaler (`skolecas_cas::decimalize`, kalt i
+  `skolecas_api::cas_rows::run`) og får tegnet `≈` når verdien er avrundet. Heltall,
+  heltallseksponenter og røtter står som de er; `Deriver(0.5x^2, x)` gir `x`. Definisjonen en rad
+  lager lagres i desimalform, så regelen følger den videre. Rader uten desimaltall regnes og
+  vises eksakt som før. Motoren regner likevel eksakt inni: et desimaltall er et eksakt tall, og
+  flyttall ville gitt falske nullpunkter og feil fortegn i `Ekstremalpunkt` og `Løs`. Bare
+  leddene i `Sum` med desimaltall regnes som flyttall (`geo::symbolic::evaluator::series`). Kan
+  svaret ikke skrives med desimaler, står det eksakte svaret. Eksponentialfunksjoner med store
+  eksponenttall (`e^(-0.368t)`, `e^(-60k)`) er én generator i `mpoly` (`Gens::unit`), ikke et
+  polynom av grad 46 eller 60.
 - **Regresjon**: dialogen, objektet i grafikken og forklaringen bruker samme avrundede formel
   (minst fem gjeldende siffer, flere når modellen ellers slutter å passe).
 - **Én vinkelenhet per dokument** (`DocSettings::angle_unit`) for Graf, Geometri, 3D, CAS,

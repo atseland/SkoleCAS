@@ -15,7 +15,7 @@ use crate::cas_engine::{self, shown};
 use crate::cas_engine::{Definition, Definitions, SymbolicCas};
 use crate::format;
 use crate::result;
-use crate::{CasMode, CasRowDto, CasStatus, ErrorDto, ResultLine, ValueDto};
+use crate::{CasMode, CasRowDto, CasStatus, ErrorDto, ResultLine, ResultSign, ValueDto};
 
 /// En CAS-rad slik den skrives.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -341,6 +341,26 @@ fn run(
     }
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
     used.extend(measured_names());
+    // Brukerens valg 2026-12-07: en rad med desimaltall, direkte eller via en definisjon, har
+    // praktiske tall som svaret skal skrives med desimaler.
+    let decimal_row = mode != CasMode::Numeric
+        && (skolecas_cas::has_decimal(&expr)
+            || used
+                .iter()
+                .any(|n| definitions.get(n).is_some_and(|d| skolecas_cas::has_decimal(&d.value))));
+    // Svaret før det ble skrevet med desimaler; en avrundet verdi får `≈`.
+    let mut exact_text = None;
+    let answer = answer.map(|result| match decimal_row {
+        // Lar motoren svaret eksakt stå når det ikke lar seg skrive som desimaltall.
+        true => match skolecas_cas::decimalize(&result, cas_engine::DIGITS) {
+            Ok(decimal) => {
+                exact_text = Some(skolecas_cas::display_text(&result));
+                decimal
+            }
+            Err(_) => result,
+        },
+        false => result,
+    });
     match answer {
         Ok(result) => {
             let question = cas_engine::with_command(mode, &expr);
@@ -359,7 +379,16 @@ fn run(
             let note = crate::solve_note::empty_solution(&asked, &result, |complex| {
                 cas.evaluate(CasMode::Exact, &complex, definitions).ok()
             });
-            Outcome { note, used, ..ok(&read, shown(&format::rounded_expr(&read)), result) }
+            let mut outcome = ok(&read, shown(&format::rounded_expr(&read)), result);
+            if mode == CasMode::Exact
+                && let Some(before) = exact_text
+                && let Some(line) = outcome.lines.first_mut()
+                && line.sign == ResultSign::Equals
+                && line.value.text != before
+            {
+                line.sign = ResultSign::Approx;
+            }
+            Outcome { note, used, ..outcome }
         }
         Err(message) => Outcome::engine(message),
     }

@@ -364,7 +364,12 @@ impl Evaluator<'_> {
         for k in 0..count {
             let at = number(from + step * k as f64)?;
             let term = substitute(&body, &[(var.clone(), at)]);
-            let term = self.walk(&term, bound, keep, depth)?;
+            let mut term = self.walk(&term, bound, keep, depth)?;
+            // Brukerens valg 2026-12-07: leddene i en sum med desimaltall regnes som desimaltall.
+            // Eksakt blir summen av mange ledd med `e^(-0.4k)` en brøk uten ende.
+            if term.free_symbols().is_empty() && cas::has_decimal(&term) {
+                term = cas::decimalize(&term, 15).map_err(|e| e.message())?;
+            }
             total += size(&term);
             if total > 4 * MAX_NODES {
                 return Err(too_large());

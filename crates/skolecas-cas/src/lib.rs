@@ -2,7 +2,8 @@
 //!
 //! Alle funksjonene tar og gir [`Expr`]. Internt oversettes uttrykkene til en kanonisk form med
 //! eksakte brøker. Desimaltall i inndata tolkes eksakt (`0.1` er 1/10); bruk [`numeric`] eller
-//! [`Mode::Numeric`] for desimalsvar.
+//! [`Mode::Numeric`] for desimalsvar. CAS-radene i `skolecas-api` skriver svaret med desimaler når
+//! raden har desimaltall ([`decimalize`], brukerens valg 2026-12-07).
 //!
 //! ```
 //! use skolecas_expr::{parse, to_text};
@@ -56,6 +57,7 @@ pub use command::command_names;
 pub use command::{Mode, command_op, eval_command, is_command};
 pub use condition::{Assumptions, Sign, display_latex, display_text};
 pub use error::{CasError, Result};
+pub use numeric::{decimalize, has_decimal};
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use series::{product, sum};
