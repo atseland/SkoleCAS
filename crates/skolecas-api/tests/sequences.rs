@@ -108,7 +108,7 @@ fn exact_big_integers() {
 fn terms_are_computed_by_iteration_so_a_long_sequence_is_fast() {
     let mut doc = Rows::new();
     doc.ok("a(n) := a(n-1) + 2, a(1) = 1");
-    assert_eq!(doc.ok("a(5000)"), "9999");
+    assert_eq!(doc.ok("a(1000)"), "1999");
     assert_eq!(doc.ok("Sum(a(k), k, 1, 900)"), "810000");
 }
 
@@ -167,8 +167,8 @@ fn indices_below_the_first_or_not_whole_are_errors() {
         assert_eq!(doc.code("a(1/2)").0, "sequence.notInteger");
         // 2.0 er et helt tall.
         assert_eq!(doc.ok("a(3.0)"), "14");
-        let (code, params) = doc.code("a(10001)");
-        assert_eq!((code.as_str(), params["limit"].as_str()), ("sequence.tooFar", Some("10000")));
+        let (code, params) = doc.code("a(1001)");
+        assert_eq!((code.as_str(), params["limit"].as_str()), ("sequence.tooFar", Some("1000")));
     }
 }
 

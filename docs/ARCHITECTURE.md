@@ -193,7 +193,7 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
     `skolecas_expr::sequence` (formen er `Expr::Assign` med en liste som verdi, og
     `Expr::Equation` for `a(1) := 2`; ingen egen AST-variant). `cas_sequences.rs` samler radene
     til én `Sequence` per navn i `Definitions`, og motoren (`geo/symbolic/sequence.rs`, via
-    `Binding::Sequence`) regner leddene eksakt, ett om gangen, til og med `MAX_INDEX` (10 000).
+    `Binding::Sequence`) regner leddene eksakt, ett om gangen, til og med `MAX_INDEX` (1 000; skolebruk trenger sjelden mer, og store ledd vokser kvadratisk i tid).
     Radene vises som de står og regnes først ut når `a(k)` brukes; følger vises ikke i grafikken.
   - Kalkulatoren (`Session::calculate`) er frakoblet og leser ikke dokumentets objekter: den regner
     på et tomt dokument med dokumentets vinkelenhet. `a + b` med glidere `a` og `b` i figuren

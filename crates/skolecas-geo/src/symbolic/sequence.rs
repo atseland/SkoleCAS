@@ -9,7 +9,7 @@ use skolecas_expr::Number;
 use skolecas_expr::sequence::int_literal;
 
 /// Høyeste leddnummer som regnes ut.
-pub const MAX_INDEX: i64 = 10_000;
+pub const MAX_INDEX: i64 = 1_000;
 /// Flere sifre enn dette i et ledd gir ikke et svar (`a(n) = (a(n-1) - 1)^2` dobler sifrene).
 const MAX_DIGITS: usize = 100_000;
 /// Står i stedet for et ledd under første indeks, så en `Hvis` kan velge bort grenen.
