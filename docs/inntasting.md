@@ -98,3 +98,9 @@ Delte filer har én eier per bølge (CLAUDE.md). Parseren og `Expr` er delt av a
 - Fri ukjent vises uttrykt ved den andre ukjente (`x = 2 − y`), ikke med ny parameter t.
 - Ikke-lineære sett: bare der unntaksverdiene kan finnes eksakt, ellers melding som i dag.
 - Bygget i `crates/skolecas-cas/src/solve/cases.rs`: tilfellene danner en oppdeling (`a = 2`, så `a ≠ 2 og b = 1`), frie ukjente er de siste i rekkefølgen etter `;`, maks 24 tilfeller (ellers melding `cas.tooManyCases`). Ikke-lineære sett får unntakstilfeller bare for divisorer med eksakte røtter; ellers står bare betingelsene som før.
+
+### Visning og én likning (bruker, 2026-12-07; utført)
+- Svar med flere tilfeller (ulike betingelser, alle med `når`) vises i latex som klamme med én rad per tilfelle (`cases_block` i `skolecas-expr/src/latex.rs`, brukt av `condition.rs`). Teksten (`answer`) har fortsatt én linje. Flere løsninger under samme betingelse (`x = ±√a når a ≥ 0`) og unioner (`x = 0, x = √a når a ≥ 0`) er ikke tilfeller og vises som før.
+- Alle verdier er løsning: én ukjent vises som før (`x = x`); flere ukjente som `x, y ∈ ℝ` (kallet `Alle(x, y)`, `condition::ALL`), også med betingelse.
+- Én likning som er lineær i den ukjente, med parametre i koeffisientene og uten definisjonsbetingelser på den ukjente, får samme casedrøfting som et sett (`parametric::linear_cases`, kalt fra `solve_assuming`). Andre likninger med parametre går som før.
+- Sum med nøyaktig to ledd der det første er negativt og det andre positivt, skrives med det positive først i svar (`2 − y`); gjort i `convert::to_expr`, ikke i `Node`. Summer med flere ledd beholder rekkefølgen.
