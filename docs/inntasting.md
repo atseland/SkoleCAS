@@ -28,7 +28,18 @@ Merket **(bruker)** er brukerens beslutninger. Merket **(forslag)** er orkestrat
 | Intervall | som ulikhet `0 <= x < 5`. `[a, b]`, `⟨a, b⟩` og `x ∈ …`/`D_f = …` i definisjonsmengde er fortsatt lov. |
 | Regneark | følger Excel som før (`;` = argumentskille). Egen verden. |
 
-A8 (samme navn for listekommando, regnearkfunksjon og rekke) er bygd i egen runde (2026-12-07): `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`, `Varians`, `Standardavvik` og `Antall` tar én liste eller flere ledd (`Maks(4, 2, 9)` = `Maks({4, 2, 9})`) i CAS-rad, algebrafelt og kalkulator. Mellomregelen til semikolon: `Sum`/`Produkt` med fire argumenter der det andre er en ledig variabel er rekken `Sum(k^2, k, 1, 10)` (`commands::is_series_form`), ellers summeres leddene. Den erstattes av `Sum(k^2; k, 1, 10)` når `;` bygges.
+## A8: ett navn, én betydning (bruker, 2026-12-07)
+Gjelder CAS-raden, algebrafeltet og kalkulatoren. Regnearket beholder Excel-navnene, men regner med den felles koden.
+- **A1.** `Sum`/`Produkt` med semikolon er rekke (`Sum(k²; k, 1, 10)`). Uten semikolon summeres elementene (`Sum(1, 2, 3)`, `Sum(l)`).
+- **A2.** `Min`, `Maks`, `Snitt`, `Median`, `Standardavvik` og `Varians` tar tall eller liste: `Maks(4, 2, 9)` = `Maks(l)`. Komma skiller alltid elementer (R2), så desimaler skrives med punktum overalt.
+- **A3.** Samme betydning uansett store og små bokstaver. `max`, `min`, `sum` og `product` blir alias for kommandoene.
+- **A4.** Trekantmedianen heter bare `Medianlinje`/`TriangleMedian`. `Median` er bare statistikk.
+- **A5.** `Lengde` er bare geometrisk lengde. Antall elementer heter `Antall`. `Antall`, `Kvartil1` og `Kvartil3` finnes også for lister.
+- **A6.** En form som ikke finnes, gir en feilmelding med riktig skrivemåte, aldri et stille uregnet kall. `Maks` er ikke funksjonsmaksimum (det er `Toppunkt`).
+- **A7.** Én eier per regning: CAS eier eksakte svar, `skolecas-num` desimalsvar. Regnearket og rekkeutvidelsen i geo kaller den felles koden.
+- Delte navn som er samme begrep på ulike objekter (`Tangent`, `Nullpunkt`, `Vektor`, `Avstand` osv.) beholdes.
+
+Status (bygd 2026-12-07, A1–A7): `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`, `Varians`, `Standardavvik` (og P-variantene) og `Antall` tar én liste eller flere ledd. **Mellomregel til `;` er bygd (forslag):** `Sum`/`Produkt` med fire argumenter der det andre er en ledig variabel er rekken `Sum(k^2, k, 1, 10)`, ellers summeres leddene. Regelen står bare i `commands::is_series_form` og erstattes av `Sum(k²; k, 1, 10)` når `;` bygges. Variadiske tall åpner igjen hullet for desimalkomma (`Maks(2,5)` er to tall) til inntastingsrunden har tatt det.
 
 ## Delt forskrift: modell K2 (bruker)
 Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden fra P1. `Node` i skolecas-cas endres ikke.
@@ -51,12 +62,11 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
 
 ## Avgjort etter gjennomgangen (bruker)
 - U1: valgene står alltid etter semikolon i alle kommandoer (`Deriver(f; x)`, `Integral(f; x, 0, 1)`). Komma foran valgene gir en feilmelding med riktig skrivemåte.
-- A8 er bygd før denne runden: nakne tall i `Sum`/`Maks` osv. er lov, og `Median` er ikke lenger navn på trekantmedianen (`Medianlinje`).
+- A8 tas før denne runden (se A8 over).
 - Følger (bruker): egen kommando `Følge`, som U1. Eksplisitt `a(n) := Følge(2n + 1; n >= 1)`, rekursiv `a(n) := Følge(2a(n − 1), a(1) = 2; n >= 2)`, endelig `Følge(2n + 1; 1 <= n <= 5)` (vises som ledd), og uten valg n ≥ 1. Uten `Følge` er `a(n) := …, n >= 1` alltid en vanlig funksjon, og gjettingen av følger ut fra formen (F9, `sequence::is_sequence`) fjernes. Dagens `Følge(e, n, a, b)` og den rekursive kommaformen erstattes.
 
 ## Åpne punkter etter rådgiverens gjennomgang (forslag, venter på brukeren)
 - R2 slik den står, tillater `Sum(k², k, 1, 10)` (ett element foran valgene), mens tabellen sier at komma summerer tallene. Regelen må gjelde per kommando, eller valgene må alltid stå etter `;`.
-- Variadiske tallkommandoer (`Sum(2,5)`) åpner igjen hullet for desimalkomma. A8 er bygd med nakne tall; hullet må lukkes av inntastingsrunden.
 - Biter med parametre (`a x² + 3x − 4, x < −2`) og symbolske knekkpunkter (`x < k`). Overlapp kan bare sjekkes når grensene er tall. Ellers står bitene i den rekkefølgen eleven skrev dem.
 - `Grense(f'(x), x, −2, −)` i et knekkpunkt som `Deriver` har tatt ut, må virke (ensidig grense per bit).
 - Følger under R2: `a(n) := 2n + 1, n >= 1` er i dag en funksjon med reell definisjonsmengde (F9).
