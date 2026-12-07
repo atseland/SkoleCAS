@@ -171,7 +171,7 @@
   "error.cas.seriesTerm": "Leddet må være et uttrykk.",
   "error.cas.productIntegers": "Produkter kan bare regnes ut mellom hele tall.",
   "error.cas.lowerInfinite": "Nedre grense kan ikke være uendelig.",
-  "error.cas.noClosedForm": "Fant ingen lukket form. Bare polynomer og geometriske rekker støttes med bokstaver eller uendelig som grense.",
+  "error.cas.noClosedForm": "Fant ingen lukket form. Støttede er polynomer, geometriske rekker, Σ zⁿ/n, Σ zⁿ/n! og teleskoperende ln-summer, med bokstaver eller uendelig som grense.",
   "error.cas.seriesDiverges": "Rekken konvergerer ikke, eller kan ikke summeres.",
   "error.cas.geometricQuotient": "En uendelig geometrisk rekke konvergerer bare når kvotienten er et tall mellom -1 og 1.",
   "error.cas.tooManyTerms": "For mange ledd til å regne symbolsk. Sett inn tall for bokstavene.",
