@@ -221,7 +221,7 @@ fn carrier_domain(carrier: &GeoValue) -> Option<Domain> {
     let reach = |length: f64| (4.0 / length.max(1e-6)).max(1.0);
     Some(match carrier {
         GeoValue::Circle { .. } => turn,
-        GeoValue::Polygon(_) => Domain::Range { from: 0.0, to: 1.0 },
+        GeoValue::Polygon(_) | GeoValue::Locus(_) => Domain::Range { from: 0.0, to: 1.0 },
         GeoValue::Segment { .. } | GeoValue::Vector { .. } | GeoValue::Arc(_) => {
             Domain::Range { from: 0.0, to: 1.0 }
         }

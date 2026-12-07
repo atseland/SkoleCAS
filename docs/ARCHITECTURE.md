@@ -393,6 +393,12 @@ så lagring, angring og navnebytte følger med.
   fine kurven begrenses av antall utregninger (færre når kjeden går gjennom den symbolske motoren),
   ikke av klokka, så den avhenger bare av innholdet. Tidsgrensen er en nødbrems som forkaster hele
   kurven; den prøves én gang til, og deretter står stedet udefinert til noe det bygger på endres.
+- **Et sted er en bane** (`skolecas_geo::polyline`): alt bygger på verdien `GeoValue::Locus`
+  (`Vec<Vec<Point2>>`), ikke på kilden, så andre kilder som gir samme verdi får bane og skjæring med
+  det samme. Punkt på stedet (`PunktPå`, dra langs) lagrer parameteren som andel 0 til 1 av samlet
+  buelengde over alle grener (går rundt for en lukket gren), så den tåler ny sampling. Skjæringsnummeret
+  (`Skjæring(sted, X, n)`, `Definition::Intersection`/`GraphIntersection`) er plasseringen etter `x`
+  stigende, så `y`: nr. 1 er punktet lengst til venstre. Stedet kan ikke speiles, roteres osv.
 - **Spor** er en egenskap (`Look::trace`, angres og lagres), mens selve sporet ligger i
   `Session` (`skolecas-api/src/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
   ikke av tegningen, og lagres bare med «behold i fila».

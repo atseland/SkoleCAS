@@ -35,6 +35,7 @@ mod expression;
 pub mod geom;
 mod graph;
 mod picks;
+mod polyline;
 mod polynomial;
 mod search;
 pub use search::WHOLE_LINE;
