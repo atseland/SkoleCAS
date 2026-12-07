@@ -422,8 +422,9 @@ fn solution<'a>(base: &'a Expr, conditions: &'a [Expr], latex: bool) -> Shown<'a
     } else {
         match base {
             // Alene ville likningen blitt skrevet `h == …`.
-            Expr::Equation { lhs, rhs } if !latex => plus_minus_equation(base, false)
-                .unwrap_or_else(|| format!("{} = {}", to_text(lhs), to_text(rhs))),
+            Expr::Equation { lhs, rhs } if !latex => {
+                format!("{} = {}", to_text(lhs), to_text(rhs))
+            }
             other => display(other, latex),
         }
     };
@@ -473,28 +474,11 @@ fn everything(unknowns: &[Expr], latex: bool) -> String {
 }
 
 /// Har løsningene ulike betingelser (tilfeller)? Flere løsninger under de samme betingelsene
-/// (`x = ±√a når a ≥ 0`) er ikke tilfeller.
+/// (`x = -√a, x = √a når a ≥ 0`) er ikke tilfeller.
 fn distinct_cases(items: &[Expr]) -> bool {
     let conditions = |i: &Expr| parts(i).map(|(_, c)| c.to_vec());
     items.iter().all(|i| parts(i).is_some())
         && items.iter().any(|i| conditions(i) != conditions(&items[0]))
-}
-
-/// Merket for `x = ±r`: høyresiden er `±(r)` i en `Når`-løsning. Bare visning; lages og leses her.
-const PLUS_MINUS: &str = "±";
-
-/// `lhs = ±r` (tekst eller LaTeX) når likningen er merket, ellers `None`.
-fn plus_minus_equation(e: &Expr, latex: bool) -> Option<String> {
-    let Expr::Equation { lhs, rhs } = e else { return None };
-    let Expr::Call { name, args } = &**rhs else { return None };
-    if name != PLUS_MINUS || args.len() != 1 {
-        return None;
-    }
-    Some(if latex {
-        format!(r"{} = \pm {}", to_latex(lhs), to_latex(&args[0]))
-    } else {
-        format!("{} = ±{}", to_text(lhs), to_text(&args[0]))
-    })
 }
 
 /// Er `c` en av betingelsene som sier at `e` er `≥ 0` (eller `> 0` når `strict`)?
@@ -509,99 +493,97 @@ fn stated(conditions: &[Expr], e: &Expr, strict: bool) -> bool {
     })
 }
 
-/// `sqrt(p)/sqrt(q)` skrives `sqrt(p/q)` når det er en ekvivalens: `q` er en positiv konstant,
-/// eller betingelsene sier `p ≥ 0` og `q > 0`. Ellers står uttrykket som det er. Bare visning:
-/// forenklingen (`Node`) deler rota igjen, så omskrivingen hører ikke hjemme der.
+/// Faktorene i et produkt/en kvotient: fortegn, teller og nevner (rekkefølgen bevart).
+fn flatten(e: &Expr, inverted: bool, neg: &mut bool, num: &mut Vec<Expr>, den: &mut Vec<Expr>) {
+    match e {
+        Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => {
+            *neg = !*neg;
+            flatten(expr, inverted, neg, num, den);
+        }
+        Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
+            flatten(lhs, inverted, neg, num, den);
+            flatten(rhs, inverted, neg, num, den);
+        }
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
+            flatten(lhs, inverted, neg, num, den);
+            flatten(rhs, !inverted, neg, num, den);
+        }
+        other => (if inverted { den } else { num }).push(other.clone()),
+    }
+}
+
+fn product(factors: Vec<Expr>) -> Option<Expr> {
+    factors.into_iter().reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b))
+}
+
+/// Produkter og kvotienter av røtter samles under én rot: `sqrt(2)*sqrt(E/m)` skrives
+/// `sqrt(2 E/m)` og `sqrt(p)/sqrt(q)` `sqrt(p/q)`. Det gjøres bare når det er en ekvivalens:
+/// hvert radikand i telleren er en positiv konstant eller oppgitt `≥ 0` i betingelsene, og hvert
+/// i nevneren en positiv konstant eller oppgitt `> 0`. Faktorer som ikke er røtter (`2`, `1/3`)
+/// blir stående utenfor. Når gyldigheten ikke kan avgjøres, står uttrykket som det er. Bare
+/// visning: forenklingen (`Node`) deler rota igjen, så omskrivingen hører ikke hjemme der.
 fn joined_roots(e: &Expr, conditions: &[Expr]) -> Expr {
     let root = |e: &Expr| match e {
         Expr::Call { name, args } if name == "sqrt" && args.len() == 1 => Some(args[0].clone()),
         _ => None,
     };
-    match e {
-        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
-            let (negated, top) = match &**lhs {
-                Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => (true, &**expr),
-                other => (false, other),
-            };
-            if let (Some(p), Some(q)) = (root(top), root(rhs)) {
-                let constant =
-                    convert::from_expr(&q).is_ok_and(|n| !n.has_symbols() && sign::is_positive(&n));
-                if constant || (stated(conditions, &p, false) && stated(conditions, &q, true)) {
-                    let joined = Expr::call("sqrt", vec![Expr::binary(BinaryOp::Div, p, q)]);
-                    return if negated {
-                        Expr::unary(skolecas_expr::UnaryOp::Neg, joined)
-                    } else {
-                        joined
-                    };
-                }
-            }
-            e.clone()
+    let (mut negated, mut num, mut den) = (false, Vec::new(), Vec::new());
+    flatten(e, false, &mut negated, &mut num, &mut den);
+    let up: Vec<Option<Expr>> = num.iter().map(root).collect();
+    let down: Vec<Option<Expr>> = den.iter().map(root).collect();
+    let count = up.iter().chain(&down).flatten().count();
+    let Some(first) = up.iter().position(Option::is_some) else { return e.clone() };
+    if count < 2 {
+        return e.clone();
+    }
+    let constant =
+        |q: &Expr| convert::from_expr(q).is_ok_and(|n| !n.has_symbols() && sign::is_positive(&n));
+    let valid = up.iter().flatten().all(|p| constant(p) || stated(conditions, p, false))
+        && down.iter().flatten().all(|q| constant(q) || stated(conditions, q, true));
+    if !valid {
+        return e.clone();
+    }
+    let nodes = |list: Vec<Expr>| -> Option<Node> {
+        let nodes: Result<Vec<Node>> = list.iter().map(convert::from_expr).collect();
+        nodes.ok().map(node::mul)
+    };
+    let top: Vec<Expr> = up.iter().flatten().cloned().collect();
+    let bottom: Vec<Expr> = down.iter().flatten().cloned().collect();
+    let (Some(t), Some(b)) = (nodes(top), nodes(bottom)) else { return e.clone() };
+    let Ok(radicand) = convert::to_expr(&node::div(t, b)) else { return e.clone() };
+    let joined = Expr::call("sqrt", vec![radicand]);
+    let mut numerator: Vec<Expr> = Vec::new();
+    for (i, (f, r)) in num.into_iter().zip(&up).enumerate() {
+        match r {
+            None => numerator.push(f),
+            Some(_) if i == first => numerator.push(joined.clone()),
+            Some(_) => {}
         }
-        _ => e.clone(),
+    }
+    let rest: Vec<Expr> =
+        den.into_iter().zip(&down).filter(|(_, r)| r.is_none()).map(|(f, _)| f).collect();
+    // Fortegnet står på telleren: `-sqrt(6 a)/3`, ikke `-(sqrt(6 a)/3)`.
+    let mut out = product(numerator).unwrap_or(joined);
+    if negated {
+        out = Expr::unary(skolecas_expr::UnaryOp::Neg, out);
+    }
+    match product(rest) {
+        Some(d) => Expr::binary(BinaryOp::Div, out, d),
+        None => out,
     }
 }
 
-/// To løsninger `x = r` og `x = −r` under nøyaktig de samme betingelsene slås sammen til
-/// `x = ±r`, ved `r` uten fortegn og ikke en sum. Alt annet (tall uten betingelse, ulike
-/// betingelser, ikke hverandres negasjon) står som det er.
-fn merge_plus_minus(items: &[Expr]) -> Vec<Expr> {
-    let split = |e: &Expr| match parts(e) {
+/// En betinget løsning `Når(x = r, …)` med rotene i `r` samlet. Hver løsning for seg.
+fn with_joined_roots(e: &Expr) -> Expr {
+    match parts(e) {
         Some((Expr::Equation { lhs, rhs }, c)) if !c.iter().any(angle::is_marker) => {
-            Some(((**lhs).clone(), (**rhs).clone(), c.to_vec()))
+            let base = Expr::Equation { lhs: lhs.clone(), rhs: Box::new(joined_roots(rhs, c)) };
+            let mut call = vec![base];
+            call.extend(c.iter().cloned());
+            Expr::call(WHEN, call)
         }
-        _ => None,
-    };
-    let mut used = vec![false; items.len()];
-    let mut out = Vec::new();
-    for i in 0..items.len() {
-        if used[i] {
-            continue;
-        }
-        used[i] = true;
-        let Some((lhs, rhs, conditions)) = split(&items[i]) else {
-            out.push(items[i].clone());
-            continue;
-        };
-        let partner = (i + 1..items.len()).find(|&j| {
-            let Some((l2, r2, c2)) = split(&items[j]) else { return false };
-            if used[j] || l2 != lhs || c2 != conditions {
-                return false;
-            }
-            match (convert::from_expr(&rhs), convert::from_expr(&r2)) {
-                (Ok(a), Ok(b)) => a != b && node::add(vec![a, b]).is_zero(),
-                _ => false,
-            }
-        });
-        let positive = partner.and_then(|j| {
-            let (_, r2, _) = split(&items[j])?;
-            let unsigned = |r: &Expr| {
-                let n = convert::from_expr(r).ok()?;
-                (!node::split_coeff(&n).0.is_negative() && !matches!(n, Node::Add(_)))
-                    .then(|| r.clone())
-            };
-            unsigned(&rhs).or_else(|| unsigned(&r2)).map(|r| (j, r))
-        });
-        match positive {
-            Some((j, r)) => {
-                used[j] = true;
-                let r = joined_roots(&r, &conditions);
-                let base = Expr::Equation {
-                    lhs: Box::new(lhs),
-                    rhs: Box::new(Expr::call(PLUS_MINUS, vec![r])),
-                };
-                let mut call = vec![base];
-                call.extend(conditions);
-                out.push(Expr::call(WHEN, call));
-            }
-            None => {
-                let rhs = joined_roots(&rhs, &conditions);
-                let mut call = vec![Expr::Equation { lhs: Box::new(lhs), rhs: Box::new(rhs) }];
-                call.extend(conditions);
-                out.push(Expr::call(WHEN, call));
-            }
-        }
+        _ => e.clone(),
     }
-    out
 }
 
 /// Én rad i klammen for flere tilfeller: løsningen og betingelsene den gjelder under.
@@ -619,16 +601,14 @@ fn case_row(e: &Expr) -> String {
 }
 
 fn display(e: &Expr, latex: bool) -> String {
-    if let Some(shown) = plus_minus_equation(e, latex) {
-        return shown;
-    }
     if let Some(unknowns) = all_unknowns(e) {
         return everything(unknowns, latex);
     }
     if !conditional(e) {
         return plain(e, latex);
     }
-    if let Some((base, conditions)) = parts(e) {
+    let joined = with_joined_roots(e);
+    if let Some((base, conditions)) = parts(&joined) {
         let mut shown = solution(base, conditions, latex);
         if let Some(k) = shown.integer {
             shown.text.push_str(&angle::integer_note(k, &shown.limits, latex));
@@ -637,8 +617,8 @@ fn display(e: &Expr, latex: bool) -> String {
     }
     match e {
         Expr::List(items) => alternatives(items, latex).unwrap_or_else(|| {
-            let merged = merge_plus_minus(items);
-            let items = merged.as_slice();
+            let joined: Vec<Expr> = items.iter().map(with_joined_roots).collect();
+            let items = joined.as_slice();
             // Flere tilfeller i LaTeX: en klamme med én rad per tilfelle, som delt forskrift.
             if latex && items.len() > 1 && distinct_cases(items) {
                 let rows: Vec<String> = items.iter().map(case_row).collect();
