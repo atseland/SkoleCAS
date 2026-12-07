@@ -327,7 +327,7 @@ const EXPECTED: &[(&str, &str)] = &[
     ("Løs(sign(x - 2) <= 0; x)", "{x <= 2}"),
     ("Løs(sign(x) != 0; x)", "{x < 0, x > 0}"),
     ("Løs(sign(x^2 - 4) = 1 or x > 5; x)", ""),
-    ("Substituer(Løs(sqrt(x) = a; x), a = 3)", "{x = 9}"),
+    ("Substituer(Løs(sqrt(x) = a; x); a = 3)", "{x = 9}"),
     ("NLøs(x^2 = 4, 0 <= x <= 5; x)", "{x = 2}"),
     ("NLøs(x^2 = 4, 0 <= x <= 5)", "{x = 2}"),
     ("NLøs(x^2 = -1, -3 <= x <= 3; x)", "{}"),

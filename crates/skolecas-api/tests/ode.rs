@@ -129,7 +129,7 @@ fn matrices_and_curves_work_with_texts_protocol_and_colours() {
     });
     assert!(shown, "{:?}", s.draw_list("graphics", &view()).items);
     input(&mut s, "F = Retningsfelt(y' = x - y)");
-    input(&mut s, "p = NLøsODE(y' = x - y, 0, 1, 3)");
+    input(&mut s, "p = NLøsODE(y' = x - y; 0, 1, 3)");
     input(&mut s, "Farge(p, \"rød\")");
     let steps = s.protocol().steps;
     let value = steps.iter().find(|p| p.name == "B").and_then(|p| p.value.clone());
@@ -209,7 +209,7 @@ fn follows(line: &[[f64; 2]], exact: impl Fn(f64) -> f64) {
 #[test]
 fn numeric_solutions_are_curves_that_follow_sliders() {
     let mut s = session();
-    let curve = input(&mut s, "p = NLøsODE(y' = a y, 0, 1, 2)");
+    let curve = input(&mut s, "p = NLøsODE(y' = a y; 0, 1, 2)");
     assert_eq!(curve.kind, ObjectKind::Curve);
     let a = object(&s, "a").id;
     let drawn = lines(&s, "p");
@@ -220,12 +220,12 @@ fn numeric_solutions_are_curves_that_follow_sliders() {
     assert!((lines(&s, "p")[0].last().unwrap()[0] - 2.0).abs() < 1e-9);
     // Gjennom et punkt, begge veier over hele utsnittet.
     input(&mut s, "A = (1, 2)");
-    input(&mut s, "q = NLøsODE(y' = x - y, A)");
+    input(&mut s, "q = NLøsODE(y' = x - y; A)");
     let line = lines(&s, "q").remove(0);
     follows(&line, |x| x - 1.0 + 2.0 * (1.0 - x).exp());
     assert!(line[0][0] < 0.0 && line.last().unwrap()[0] > 4.9);
     // Med startbetingelse og en annen skrivemåte.
-    input(&mut s, "r = NLøsODE(dN/dt = 0.2 N, N(0) = 1, 4)");
+    input(&mut s, "r = NLøsODE(dN/dt = 0.2 N; N(0) = 1, 4)");
     follows(&lines(&s, "r")[0], |t| (0.2 * t).exp());
     let loaded = reloaded(&s);
     assert_eq!(lines(&loaded, "q"), lines(&s, "q"));
@@ -258,7 +258,7 @@ fn the_slope_field_is_drawn_and_updates() {
         .count();
     assert_eq!(texts, 0);
     reloaded(&s);
-    for bad in ["Retningsfelt()", "NLøsODE(y' = y, 0)", "NLøsODE(y' = y, 0, q(1))"] {
+    for bad in ["Retningsfelt()", "NLøsODE(y' = y; 0)", "NLøsODE(y' = y; 0, q(1))"] {
         assert!(matches!(s.eval_input(bad), InputResult::Error { .. }), "{bad}");
     }
 }

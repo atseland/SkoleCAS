@@ -67,7 +67,7 @@ fn rows_have_a_local_scope() {
     assert_eq!(next(&mut s, "x^2", CasMode::Integral), "x^3/3");
     assert_eq!(next(&mut s, "$4", CasMode::Numeric), "12.33333333");
     assert_eq!(next(&mut s, "1 + 1", CasMode::Keep), "1 + 1");
-    assert_eq!(next(&mut s, "Substituer(x^2 + a, x = 2)", CasMode::Exact), "7");
+    assert_eq!(next(&mut s, "Substituer(x^2 + a; x = 2)", CasMode::Exact), "7");
     assert_eq!(next(&mut s, "sum(i^2; i, 1, 3)", CasMode::Exact), "14");
     assert_eq!(next(&mut s, "Produkt(e; e, 1, 4)", CasMode::Exact), "24");
     // Det statiske nummeret kopierer svaret; `$` følger det.

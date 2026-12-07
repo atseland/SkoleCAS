@@ -484,7 +484,15 @@ impl Command {
                 | CasOp::Limit
                 | CasOp::Taylor
                 | CasOp::Numeric
-                | CasOp::PartialFractions => Layout::After(1),
+                | CasOp::PartialFractions
+                // Funksjonen er «hva», variabelen og verdiene er valg.
+                | CasOp::Roots
+                | CasOp::Extremum
+                | CasOp::LocalMaximum
+                | CasOp::LocalMinimum
+                | CasOp::StationaryInflection
+                | CasOp::Inflection
+                | CasOp::Substitute => Layout::After(1),
                 CasOp::Solve
                 | CasOp::ComplexSolve
                 | CasOp::NumericSolve
@@ -492,6 +500,8 @@ impl Command {
                 | CasOp::Product => Layout::Grouped,
                 _ => Layout::Flat,
             },
+            // `NLøsODE(y' = x - y; 0, 1, 3)`: likningen er «hva», startverdiene og sluttverdien valg.
+            Op::NumericOde(OdeOp::Solve) => Layout::After(1),
             Op::Series(_) | Op::Regression(_) => Layout::Grouped,
             Op::List(ListOp::Sum | ListOp::Product) => Layout::Grouped,
             _ => Layout::Flat,

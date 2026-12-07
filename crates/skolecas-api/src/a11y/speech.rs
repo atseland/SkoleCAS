@@ -935,7 +935,7 @@ mod tests {
             ("y'' + y = 0", "y dobbeltderivert pluss y er lik 0"),
             ("y'(0) = 1", "y derivert av 0 er lik 1"),
             ("Retningsfelt(y' = x - y)", "retningsfeltet til y derivert er lik x minus y"),
-            ("NLøsODE(y' = y, 0, 1)", "den numeriske løsningen av y derivert er lik y, 0, 1"),
+            ("NLøsODE(y' = y; 0, 1)", "den numeriske løsningen av y derivert er lik y, 0, 1"),
             (
                 "LøsODE(dy/dx = 2y, y(0) = 3)",
                 "løsningen av differensiallikningen y derivert av x er lik 2 y, med y av 0 er lik 3",

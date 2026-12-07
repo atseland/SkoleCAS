@@ -113,15 +113,28 @@ fn the_interval_form_is_gone_and_says_where_the_domain_goes() {
     for row in [
         "Ekstremalpunkt(x^2, 0, 5)",
         "Toppunkt(x^2, 0, 5)",
-        "Bunnpunkt(x^2, 0, 5)",
-        "Terrassepunkt(x^3, -1, 2)",
-        "Vendepunkt(x^3, -1, 2)",
+        "Bunnpunkt(x^2; 0, 5)",
+        "Terrassepunkt(x^3; -1, 2)",
+        "Vendepunkt(x^3; -1, 2)",
         "Nullpunkt(x^2 - 1, -1, 1)",
         "Extremum(x^2, 0, 5)",
         "Toppunkt(x^2, 3, 1)",
     ] {
         assert_eq!(run(&[row]), "ERR cas.intervalRemoved", "{row}");
     }
+}
+
+/// Valgene står etter semikolon: et komma foran dem er en feil med riktig skrivemåte.
+#[test]
+fn options_after_a_comma_are_refused_with_the_semicolon_form() {
+    let mut session = Session::new();
+    for text in ["Bunnpunkt(x^2, 0, 5)", "Terrassepunkt(x^3, x)", "Vendepunkt(x^3, x)"] {
+        let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
+        assert_eq!(result["code"], "parse.optionsSemicolon", "{text}: {result}");
+    }
+    assert_eq!(run(&["Bunnpunkt(x^3 - 3x; x)"]), "{(1, -2)}");
+    assert_eq!(run(&["Nullpunkt(x^2 - 1; x)"]), "{x = -1, x = 1}");
+    assert_eq!(run(&["Ekstremalpunkt(x^3 - 3x; x)"]), "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}");
 }
 
 #[test]

@@ -462,7 +462,7 @@
   "error.geo.actionDefinition": "kommandoen endrar objekt og kan ikkje vere definisjonen til eit objekt",
   "error.geo.suggestionMismatch": "forslaget passar ikkje objektet",
   "error.geo.normalHint": "«Normal» med tal er normalfordelinga: skriv Normalfordeling(μ, σ, x). Den vinkelrette linja er Vinkelrett(linje, punkt).",
-  "error.ode.solveForm": "skriv NLøsODE(y' = f(x, y), x0, y0) eller NLøsODE(y' = f(x, y), A)",
+  "error.ode.solveForm": "skriv NLøsODE(y' = f(x, y); x0, y0) eller NLøsODE(y' = f(x, y); A)",
   "error.ode.fieldForm": "skriv Retningsfelt(y' = f(x, y)) eller Retningsfelt(f(x, y))",
   "error.kind.point": "eit punkt",
   "error.kind.line": "ei linje",

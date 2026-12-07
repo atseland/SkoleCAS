@@ -99,7 +99,10 @@ fn intersect(a: &Bounds, b: &Bounds) -> Option<Option<Bounds>> {
 }
 
 /// Verdi og betingelse for hver kombinasjon av bitene i kallene, med snittet av betingelsene.
-fn combine(sites: &[Site], var: &str) -> Result<Vec<(Vec<usize>, Option<Expr>)>, Message> {
+/// Én kombinasjon av delene (en indeks per sted) med felles betingelse.
+type Combination = (Vec<usize>, Option<Expr>);
+
+fn combine(sites: &[Site], var: &str) -> Result<Vec<Combination>, Message> {
     if let [only] = sites {
         return Ok(only
             .pieces

@@ -462,7 +462,7 @@
   "error.geo.actionDefinition": "the command changes objects and cannot define an object",
   "error.geo.suggestionMismatch": "the suggestion does not fit the object",
   "error.geo.normalHint": "“Normal” with numbers is the normal distribution: write NormalDist(μ, σ, x). The perpendicular line is PerpendicularLine(line, point).",
-  "error.ode.solveForm": "write NSolveODE(y' = f(x, y), x0, y0) or NSolveODE(y' = f(x, y), A)",
+  "error.ode.solveForm": "write NSolveODE(y' = f(x, y); x0, y0) or NSolveODE(y' = f(x, y); A)",
   "error.ode.fieldForm": "write SlopeField(y' = f(x, y)) or SlopeField(f(x, y))",
   "error.kind.point": "a point",
   "error.kind.line": "a line",

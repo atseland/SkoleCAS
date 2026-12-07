@@ -368,10 +368,10 @@ fn definite_integrals() {
 #[test]
 fn substitution_roots_and_analysis() {
     check(&[
-        ("Substituer(x^2 + 1, x = 3)", "10"),
-        ("Substituer(x^2 + y, x, 2)", "y + 4"),
-        ("Substituer(x + y, {x = y, y = 1})", "y + 1"),
-        ("Substituer(sin(x), x = π/2)", "1"),
+        ("Substituer(x^2 + 1; x = 3)", "10"),
+        ("Substituer(x^2 + y; x, 2)", "y + 4"),
+        ("Substituer(x + y; {x = y, y = 1})", "y + 1"),
+        ("Substituer(sin(x); x = π/2)", "1"),
         ("Nullpunkt(x^2 - 4)", "{x = -2, x = 2}"),
         ("Nullpunkt(sin(x), 1, 7)", "{x = π, x = 2*π}"),
         ("Ekstremalpunkt(x^2 - 4x + 3)", "{Bunnpunkt = (2, -1)}"),
@@ -544,7 +544,7 @@ fn periodic_and_interval_display() {
             "Løs(K = K0 (1 + r/100)^n; r)",
             "{r = 100*(K/K0)^(1/n) - 100 når K/K0 > 0 og n ≠ 0 og K0 ≠ 0}",
         ),
-        ("Substituer(Løs(sin(x) = 1/2), k = 1)", "{x = 13*π/6, x = 17*π/6}"),
+        ("Substituer(Løs(sin(x) = 1/2); k = 1)", "{x = 13*π/6, x = 17*π/6}"),
     ] {
         let expr = parse(input).unwrap();
         let Expr::Call { name, args } = expr else { panic!("{input}") };

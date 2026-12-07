@@ -53,7 +53,7 @@ fn the_commands_that_only_draw_are_refused_under_every_spelling() {
         for name in command.spellings() {
             let text = match command.arity.min {
                 1 => format!("{name}(y' = y)"),
-                _ => format!("{name}(y' = y, 0, 1)"),
+                _ => format!("{name}(y' = y; 0, 1)"),
             };
             let row = row(&text, "exact");
             assert_eq!(row["error"]["code"], "tool.drawnInGraphics", "{text}: {row}");
