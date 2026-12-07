@@ -217,3 +217,4 @@ enkeltsaker.
 - F21 (brukerens beslutning): grensene i `Løs(…, x, a, b)` teller som desimaldata. F20 (m = 0) rettes.
 - F20 og F21 rettet (714828e): `m = k·π/3 (k ∈ ℤ)` tar med m = 0; desimalgrenser i Løs gir desimalsvar. Kontroll: hull i uttrykk eleven skriver (`x^2/x`, `(x^2-1)/(x-1)`) gir fortsatt ingen falske løsninger.
 - Delt forskrift (brukerens beslutning): motoren skal ikke gjøre det faglige for eleven; ingen `Kontinuerlig`-kommando. Det som trengs er bedre inntasting enn nøstede Hvis: definer f med flere biter, så tar eleven ensidige grenser, setter dem lik og løser. Skrivemåte er ikke avgjort; forslag (agentens): `f(x) := {x² − 1, x < −1; 1 − x², −1 <= x < 1; x² − 1, x >= 1}`, samme `uttrykk, betingelse` som P1, overlapp gir feil.
+- Delt forskrift (brukerens beslutning): K2, på definisjonsnivå som P1; `Node` uendret; kommandoene deler opp per bit. Skrivemåten `{uttrykk, betingelse; …}` godkjent. Likningssett vurderes i samme runde.
