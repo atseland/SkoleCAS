@@ -1,7 +1,8 @@
 # Prototype: Python-kjøringen i Tauri (fra SkolePy)
 
 > Prototypen `spike/tauri` ble liggende i SkolePy-repoet og er ikke med i SkoleCAS. Teksten beholdes
-> fordi den dokumenterer hva som ble bekreftet om WKWebView, CSP og delt minne.
+> fordi den dokumenterer hva som ble bekreftet om WKWebView, CSP og delt minne. Selvtesten i den
+> ekte appen står i `python-selvtest.md`.
 
 `spike/tauri` er en liten Tauri 2-app som kjører den ekte Python-kjøringen fra `ui/src/python/` i
 systemets webview, med samme type CSP som SkoleCAS. Nettsiden kjører en selvtest og sender

@@ -4,6 +4,7 @@
 // det til terminalen og avslutter. Lastes bare når skallet svarer på `selftest_config`.
 import { invoke } from "@tauri-apps/api/core";
 import { api } from "../api";
+import { refresh } from "../state";
 import { call } from "../transport";
 import { PythonRunner } from "../python/runner";
 import type { ObjectDto, PythonSent } from "../generated/dto";
@@ -230,7 +231,7 @@ async function scenario() {
     const o = await input(`R = RegLin(${list})`);
     const shown = valueText(o);
     // Svaret er på formen «1.99x + 0.09»; tegnet foran konstantleddet hører til tallet.
-    const [a, b] = shown.replace(/\s+/g, "").match(/(-?[\d.]+)x([+-][\d.]+)?/)?.slice(1) ?? [];
+    const [a, b] = shown.replace(/[\s*]+/g, "").match(/(-?[\d.]+)x([+-][\d.]+)?/)?.slice(1) ?? [];
     near(Number(a), slope, 0.01, "stigningstall");
     near(Number(b ?? 0), my - slope * mx, 0.01, "konstantledd");
     return `${shown} (venter ${slope.toFixed(3)}x + ${(my - slope * mx).toFixed(3)})`;
@@ -251,12 +252,18 @@ async function scenario() {
 }
 
 export async function selftest() {
-  const config = await invoke<{ dir: string }>("selftest_config");
+  const config = await invoke<{ dir: string; hold: number }>("selftest_config");
   log(`datamappe: ${config.dir}`);
   log(`UA: ${navigator.userAgent}`);
   await platform();
   await python();
   await scenario();
+  // Grensesnittet viser det motoren nå har (til skjermbilde).
+  await refresh();
+  if (config.hold > 0) {
+    log(`vinduet står igjen i ${config.hold} s`);
+    await sleep(config.hold * 1000);
+  }
 }
 
 selftest()

@@ -43,6 +43,8 @@ pub fn watchdog(app: AppHandle) {
 #[derive(Serialize)]
 pub struct Config {
     dir: String,
+    /// Sekunder vinduet står igjen etter siste sjekk (`SKOLECAS_SELFTEST_HOLD`), til skjermbilde.
+    hold: u64,
 }
 
 #[derive(Deserialize)]
@@ -56,7 +58,9 @@ pub struct Check {
 /// Grensesnittet spør; at svaret finnes, betyr selvtestmodus.
 #[tauri::command]
 pub fn selftest_config() -> Config {
-    Config { dir: data_dir().to_string_lossy().into_owned() }
+    let hold =
+        std::env::var("SKOLECAS_SELFTEST_HOLD").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    Config { dir: data_dir().to_string_lossy().into_owned(), hold }
 }
 
 #[tauri::command]
