@@ -368,6 +368,8 @@ fn condition_text(c: &Expr, latex: bool) -> String {
             let symbol = if latex { tex } else { text };
             format!("{} {symbol} {}", side(lhs, latex), side(rhs, latex))
         }
+        // Likhet som betingelse (`a = 2`): enkelt likhetstegn også i teksten.
+        Expr::Equation { lhs, rhs } => format!("{} = {}", side(lhs, latex), side(rhs, latex)),
         other => side(other, latex),
     }
 }
