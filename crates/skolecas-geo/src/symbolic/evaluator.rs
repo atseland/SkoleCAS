@@ -113,7 +113,7 @@ impl Evaluator<'_> {
         ))
     }
 
-    fn binding(&mut self, name: &str, depth: u32) -> Result<Option<Binding>, Message> {
+    pub(super) fn binding(&mut self, name: &str, depth: u32) -> Result<Option<Binding>, Message> {
         let found = self.lookup.binding(name);
         if found.is_some() {
             self.expansions += 1;
@@ -311,32 +311,52 @@ impl Evaluator<'_> {
                 Expr::Symbol(s)
                     if kind != Family::Tangent && !bound.contains(s) && !inner.contains(s) =>
                 {
-                    match self.derivative(s, &inner, depth)? {
-                        Some((param, body)) => {
-                            Some((s.clone(), vec![param], vec![Piece::plain(body)]))
-                        }
-                        None => match self.binding(s, depth)? {
-                            Some(Binding::Function { params, pieces }) => {
-                                let own = params.iter().cloned().collect();
-                                let mut walked = Vec::with_capacity(pieces.len());
-                                for piece in pieces {
-                                    let body = self.walk(&piece.value, &own, &inner, depth + 1)?;
-                                    let domain = piece
-                                        .condition
-                                        .map(|d| self.walk(&d, &own, &inner, depth + 1))
-                                        .transpose()?;
-                                    walked.push(Piece::new(body, domain));
-                                }
-                                Some((s.clone(), params, walked))
+                    if self.graph.is_none() && self.is_piecewise(s) {
+                        let param = self.piecewise_parameter(s, depth)?;
+                        let pieces = self.function_pieces(s, &param, &inner, depth)?;
+                        Some((s.clone(), vec![param], pieces))
+                    } else {
+                        match self.derivative(s, &inner, depth)? {
+                            Some((param, body)) => {
+                                Some((s.clone(), vec![param], vec![Piece::plain(body)]))
                             }
-                            _ => None,
-                        },
+                            None => match self.binding(s, depth)? {
+                                Some(Binding::Function { params, pieces }) => {
+                                    let own = params.iter().cloned().collect();
+                                    let mut walked = Vec::with_capacity(pieces.len());
+                                    for piece in pieces {
+                                        let body =
+                                            self.walk(&piece.value, &own, &inner, depth + 1)?;
+                                        let domain = piece
+                                            .condition
+                                            .map(|d| self.walk(&d, &own, &inner, depth + 1))
+                                            .transpose()?;
+                                        walked.push(Piece::new(body, domain));
+                                    }
+                                    Some((s.clone(), params, walked))
+                                }
+                                _ => None,
+                            },
+                        }
                     }
                 }
                 _ => None,
             };
+            let lifted = if function.is_none() && index == 0 && self.graph.is_none() {
+                self.lift(a, bound, &inner, depth)?
+            } else {
+                None
+            };
             let mut item = match function {
                 Some((name, params, pieces)) => Expr::Assign { name, params: Some(params), pieces },
+                None if lifted.is_some() => {
+                    let lifted = lifted.unwrap_or_else(|| unreachable!());
+                    Expr::Assign {
+                        name: String::new(),
+                        params: Some(vec![lifted.var]),
+                        pieces: lifted.pieces,
+                    }
+                }
                 None if kind == Family::Derivative && is_integral_of_variable(a) => {
                     self.unevaluated_integral(a, bound, &inner, depth)?
                 }
@@ -348,6 +368,12 @@ impl Evaluator<'_> {
                 item = self.restricted(item, found);
             }
             ready.push(item);
+        }
+        if let Some(Expr::Assign { pieces, .. }) = ready.first()
+            && pieces.len() > 1
+            && self.graph.is_none()
+        {
+            return cas::computed_scope(|| self.piecewise_command(name, &ready));
         }
         if let Some(query) = &mut self.graph
             && matches!(cas::command_op(name), Some(CasOp::Roots | CasOp::Extremum))
@@ -371,6 +397,19 @@ impl Evaluator<'_> {
     fn restricted(&self, item: Expr, found: Vec<Expr>) -> Expr {
         let Some(extra) = all_of(found) else { return item };
         match item {
+            Expr::Assign { name, params: Some(params), pieces } if pieces.len() > 1 => {
+                let pieces = pieces
+                    .into_iter()
+                    .map(|p| {
+                        let condition = match p.condition {
+                            Some(own) => Expr::binary(BinaryOp::And, own, extra.clone()),
+                            None => extra.clone(),
+                        };
+                        Piece::new(p.value, Some(condition))
+                    })
+                    .collect();
+                Expr::Assign { name, params: Some(params), pieces }
+            }
             Expr::Assign { name, params: Some(params), mut pieces } if pieces.len() == 1 => {
                 let piece = pieces.remove(0);
                 let condition = match piece.condition {

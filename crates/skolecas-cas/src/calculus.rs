@@ -460,6 +460,18 @@ pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(No
     {
         return nowhere();
     }
+    // Som den tosidige grensen: der uttrykket er definert og glatt, er grensen verdien. Det gir
+    // også svar med parametre (`a x² + 3x − 4` mot −2 gir `4a − 10`).
+    let jumps = numeric::has_steps(&f) || f.any(&|n| matches!(n, Node::Func(m, _) if m == "acot"));
+    if !jumps && !zero_to_zero(&f, x, a) {
+        let direct = f.subs(x, a);
+        if direct != Node::Undefined && !direct.any(&|n| *n == Node::Const(Cn::Inf)) {
+            let direct = simplify(&direct)?;
+            if is_real(&direct) {
+                return Ok((direct, true));
+            }
+        }
+    }
     if !numeric::has_steps(&f)
         && let Some(v) = growth::limit(&g, x, true)
     {

@@ -1,4 +1,4 @@
-//! Numeriske differensiallikninger i grafikken: `NLøsODE(y' = f(x, y), x0, y0)` er
+//! Numeriske differensiallikninger i grafikken: `NLøsODE(y' = f(x, y); x0, y0)` er
 //! løsningskurven gjennom et punkt, `Retningsfelt(y' = f(x, y))` feltet av stigninger. Begge er
 //! samplede kurver; numerikken ligger i `skolecas-num`.
 

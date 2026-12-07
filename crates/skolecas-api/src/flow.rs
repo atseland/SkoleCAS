@@ -114,7 +114,7 @@ impl Session {
         } else {
             (row, text.to_owned())
         };
-        Some(Substitution { row, source: format!("Substituer({target}, {variable} = {value})") })
+        Some(Substitution { row, source: format!("Substituer({target}; {variable} = {value})") })
     }
 
     /// Kolonnene i området som har tall, så statistikken kan velge noe som gir mening.

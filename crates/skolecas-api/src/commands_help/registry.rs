@@ -197,7 +197,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Set ein verdi eller eit anna uttrykk inn for ein variabel.",
             "Puts a value or another expression in place of a variable.",
         ],
-        &[ex(SYM, "Substituer(x^2 + 1, x, 3)"), ex(SYM, "Substituer(a b + 1, {a = 2, b = 5})")],
+        &[ex(SYM, "Substituer(x^2 + 1; x, 3)"), ex(SYM, "Substituer(a b + 1; {a = 2, b = 5})")],
     ),
     constant(
         &["pi", "π"],
@@ -2363,9 +2363,9 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Draws the solution of y' = f(x, y) through a starting point, computed numerically (Runge–Kutta). Without an end value the curve is followed both ways across the view.",
         ],
         &[
-            ex(A, "NLøsODE(y' = x - y, 0, 1)"),
-            ex(A, "NLøsODE(y' = y (1 - y/5), 0, 1, 10)"),
-            with(&["A = (0, 1)"], "NLøsODE(y' = x - y, A)"),
+            ex(A, "NLøsODE(y' = x - y; 0, 1)"),
+            ex(A, "NLøsODE(y' = y (1 - y/5); 0, 1, 10)"),
+            with(&["A = (0, 1)"], "NLøsODE(y' = x - y; A)"),
         ],
     ),
     command(

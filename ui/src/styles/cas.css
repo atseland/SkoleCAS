@@ -74,3 +74,9 @@
     border-left-color: currentColor;
   }
 }
+
+/* Inndata for et likningssett: klamme med én likning per linje. */
+.cas-input-set {
+  overflow-x: auto;
+  padding: 0.25rem 0.5rem;
+}

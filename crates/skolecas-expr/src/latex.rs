@@ -354,6 +354,16 @@ fn call(name: &str, args: &[Expr]) -> String {
         let all: Vec<Expr> = main.iter().chain(options).cloned().collect();
         return call(name, &all);
     }
+    if let Some((main, options)) = equation_set(name, args) {
+        // Likningssett: klamme med én likning (eller betingelse) per linje, valgene etter den.
+        let rows: Vec<String> = main.iter().map(to_latex).collect();
+        let set = format!(r"\begin{{cases}} {} \end{{cases}}", rows.join(r" \\ "));
+        let inside = match options {
+            Some(options) => format!("{set}; {}", join(options)),
+            None => set,
+        };
+        return format!(r"{}\left({inside}\right)", function_name(name));
+    }
     match (name, args) {
         ("sqrt", [x]) => format!(r"\sqrt{{{}}}", to_latex(x)),
         ("cbrt", [x]) => format!(r"\sqrt[3]{{{}}}", to_latex(x)),
@@ -385,6 +395,27 @@ fn call(name: &str, args: &[Expr]) -> String {
             (_, None) => format!("{}{}", function_name(name), parens(&join(args))),
         },
     }
+}
+
+/// Likningene og valgene i et kall til `Løs`, `NLøs` eller `KLøs` med flere likninger eller
+/// betingelser foran valgene.
+fn equation_set<'a>(name: &str, args: &'a [Expr]) -> Option<(&'a [Expr], Option<&'a [Expr]>)> {
+    let (main, options) = Expr::call_groups(name, args);
+    (is_solver(name) && main.len() > 1 && main.iter().all(|e| !matches!(e, Expr::List(_))))
+        .then_some((main, options))
+}
+
+/// Er uttrykket et kall som løser et likningssett (flere likninger eller betingelser)?
+pub fn is_equation_set(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, args } if equation_set(name, args).is_some())
+}
+
+/// Er `name` en av kommandoene som løser likninger (`Løs`, `NLøs`, `KLøs`)?
+fn is_solver(name: &str) -> bool {
+    use crate::commands::{CasOp, Op, Owner, find_any_case};
+    find_any_case(Owner::Cas, name).is_some_and(|c| {
+        matches!(c.op, Op::Cas(CasOp::Solve | CasOp::ComplexSolve | CasOp::NumericSolve))
+    })
 }
 
 /// `If(b1, v1, b2, v2, …, ellers)`.

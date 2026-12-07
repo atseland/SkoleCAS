@@ -14,15 +14,27 @@ pub(super) fn system_variables(equations: &[Expr]) -> Vec<String> {
     all.into_iter().collect()
 }
 
+/// Løsningen av et lineært system og pivotene det er delt på.
+pub(crate) type LinearSolution = (Vec<(String, Node)>, Vec<Node>);
+
 /// Løs et lineært system gitt som rader `koeffisienter, konstant` (`Σ aᵢxᵢ + c = 0`). `None`
-/// når det ikke har løsning.
+/// når det ikke har løsning. Svaret gjelder bare der pivotene som ikke er tall, er forskjellige
+/// fra null; de følger med.
 pub(crate) fn linear_system(
     mut rows: Vec<Vec<Node>>,
     vars: &[String],
-) -> Result<Option<Vec<(String, Node)>>> {
+) -> Result<Option<LinearSolution>> {
     let columns = vars.len();
-    let pivots = linear::reduce_symbolic(&mut rows, columns)?;
-    if rows.iter().skip(pivots.len()).any(|row| !simplify::is_zero(&row[columns])) {
+    let (pivots, guards) = linear::reduce_symbolic(&mut rows, columns)?;
+    for row in rows.iter().skip(pivots.len()) {
+        let rest = &row[columns];
+        if simplify::is_zero(rest) {
+            continue;
+        }
+        if rest.as_num().is_none() {
+            // Konsistens avhenger av parametrene (`0 = a − 1`): ikke et stille «ingen løsning».
+            return Err(CasError::CannotSolve);
+        }
         return Ok(None);
     }
     let mut out = Vec::new();
@@ -35,7 +47,7 @@ pub(crate) fn linear_system(
         }
         out.push((vars[col].clone(), simplify(&node::add(terms))?));
     }
-    Ok(Some(out))
+    Ok(Some((out, guards)))
 }
 
 pub(super) fn numerator(f: &Node) -> Result<Node> {
@@ -58,6 +70,7 @@ pub(super) fn substitution(
     vars: &[String],
     exact: bool,
     depth: u32,
+    guards: &mut Vec<Node>,
 ) -> Result<Vec<(Assignment, bool)>> {
     if depth > MAX_DEPTH {
         return Err(CasError::CannotSolve);
@@ -91,7 +104,7 @@ pub(super) fn substitution(
         for g in factors {
             let mut branch = remaining.clone();
             branch[i] = g;
-            for solution in substitution(branch, vars, exact, depth + 1)? {
+            for solution in substitution(branch, vars, exact, depth + 1, guards)? {
                 if !out.contains(&solution) {
                     out.push(solution);
                 }
@@ -122,7 +135,13 @@ pub(super) fn substitution(
             let name = vars.iter().find(|v| f.depends_on(v)).cloned().unwrap_or_default();
             let roots = zeros(&prepare(f, &name), &name, Domain::Real, 0)?;
             if roots.all {
-                return substitution(others(i, &name, &node::n(0))?, vars, exact, depth + 1);
+                return substitution(
+                    others(i, &name, &node::n(0))?,
+                    vars,
+                    exact,
+                    depth + 1,
+                    guards,
+                );
             }
             let mut out = Vec::new();
             for root in roots.list {
@@ -131,7 +150,8 @@ pub(super) fn substitution(
                 }
                 let rest = without(&name);
                 let next = others(i, &name, &root.value)?;
-                for (mut a, e) in substitution(next, &rest, exact && root.exact, depth + 1)? {
+                for (mut a, e) in substitution(next, &rest, exact && root.exact, depth + 1, guards)?
+                {
                     a.push((name.clone(), root.value.clone()));
                     out.push((a, e));
                 }
@@ -160,14 +180,18 @@ pub(super) fn substitution(
     };
     let rest = without(&name);
     let mut out = Vec::new();
+    // Deler vi på et uttrykk med parametre, gjelder svaret bare der det er forskjellig fra null.
+    if divisor.has_symbols() && !vars.iter().any(|v| divisor.depends_on(v)) {
+        guards.push(divisor.clone());
+    }
     // Deler vi på et uttrykk med ukjente, må tilfellet der det er null løses for seg.
     if vars.iter().any(|v| divisor.depends_on(v)) {
         let mut branch = remaining.clone();
         branch[i] = divisor;
         branch.push(remainder);
-        out = substitution(branch, vars, exact, depth + 1)?;
+        out = substitution(branch, vars, exact, depth + 1, guards)?;
     }
-    for (mut a, e) in substitution(others(i, &name, &value)?, &rest, exact, depth + 1)? {
+    for (mut a, e) in substitution(others(i, &name, &value)?, &rest, exact, depth + 1, guards)? {
         let mut v = value.clone();
         for (w, x) in &a {
             v = v.subs(w, x);
@@ -219,6 +243,53 @@ pub(super) fn fits(differences: &[Node], assignment: &Assignment) -> Option<bool
     Some(all)
 }
 
+/// Betingelsene i parametrene en løsning gjelder under, som for én likning: pivotene og
+/// divisorene vi har delt på er forskjellige fra null, og nevnerne i svaret er det også. `None`
+/// når løsningen aldri gjelder.
+fn system_conditions(
+    guards: &[Node],
+    written: &[Constraint],
+    linear: bool,
+    assignment: &Assignment,
+) -> Result<Option<Vec<Expr>>> {
+    let mut raw = written.to_vec();
+    if linear {
+        // Produktet av pivotene er determinanten: svaret er den eneste løsningen bare når den
+        // ikke er null. Nevnerne i svaret er faktorer i den.
+        if !guards.is_empty() {
+            let product = simplify(&node::mul(guards.to_vec()))?;
+            let (factors, _) = factor::numerator_factors(&product)?;
+            raw.extend(factors.into_iter().filter(Node::has_symbols).map(Constraint::NonZero));
+        }
+    } else {
+        raw.extend(guards.iter().cloned().map(Constraint::NonZero));
+        for (_, x) in assignment {
+            constraint::domain(x, &mut raw)?;
+        }
+    }
+    let assumptions = Assumptions::new();
+    let mut reduced = Vec::new();
+    for c in &raw {
+        if reduced.contains(c) {
+            continue;
+        }
+        if crate::budget::charge(50) {
+            return Err(CasError::TooLarge);
+        }
+        if !condition::reduce(c, &assumptions, &mut reduced)? {
+            return Ok(None);
+        }
+    }
+    let mut reduced = condition::tidy(reduced);
+    let mut unique = Vec::new();
+    for c in reduced.drain(..) {
+        if !unique.contains(&c) {
+            unique.push(c);
+        }
+    }
+    unique.iter().map(condition::relation).collect::<Result<Vec<_>>>().map(Some)
+}
+
 /// Løs et likningssystem.
 pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution>> {
     if equations.is_empty() {
@@ -241,6 +312,14 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
             constraint::as_written(e, v, &mut conditions);
         }
     }
+    // Det som må gjelde for parametrene for at likningene selv skal være definert (`x/a`).
+    let mut written = Vec::new();
+    for p in equations.iter().flat_map(Expr::free_symbols).filter(|p| !vars.contains(p)) {
+        for e in equations {
+            constraint::as_written(e, &p, &mut written);
+        }
+    }
+    written.retain(|c| !vars.iter().any(|v| c.argument().depends_on(v)));
     let mut rows = Vec::new();
     for f in &numerators {
         match linear::linear_row(f, &vars)? {
@@ -248,10 +327,18 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
             None => break,
         }
     }
+    let mut guards = Vec::new();
+    let linear_path = rows.len() == numerators.len();
     let solutions: Vec<(Assignment, bool)> = if rows.len() == numerators.len() {
-        linear_system(rows, &vars)?.map(|a| (a, true)).into_iter().collect()
+        match linear_system(rows, &vars)? {
+            Some((a, g)) => {
+                guards = g;
+                vec![(a, true)]
+            }
+            None => Vec::new(),
+        }
     } else {
-        substitution(numerators, &vars, true, 0)?
+        substitution(numerators, &vars, true, 0, &mut guards)?
     };
     let mut solutions = solutions;
     // Sorter løsningene etter verdiene i variabelrekkefølge.
@@ -290,7 +377,11 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
                 values.push((v.clone(), root.to_expr()?));
             }
         }
-        let solution = Solution::Values { values, exact, conditions: Vec::new() };
+        let Some(conditions) = system_conditions(&guards, &written, linear_path, &assignment)?
+        else {
+            continue;
+        };
+        let solution = Solution::Values { values, exact, conditions };
         if !out.contains(&solution) {
             out.push(solution);
         }

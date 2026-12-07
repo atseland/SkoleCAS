@@ -113,8 +113,11 @@ pub(crate) fn solve_square(rows: Rationals) -> Result<Option<Vec<BigRational>>> 
     Ok((pivots.len() == n).then(|| rows.into_iter().map(|mut r| r.swap_remove(n)).collect()))
 }
 
-/// Symbolske koeffisienter: et tall foretrekkes som pivot, og hver rad forenkles.
-struct Symbolic;
+/// Symbolske koeffisienter: et tall foretrekkes som pivot, og hver rad forenkles. `guards` er
+/// pivotene som ikke er tall: løsningen gjelder bare der ingen av dem er null.
+struct Symbolic {
+    guards: Vec<Node>,
+}
 
 impl Elimination for Symbolic {
     type Entry = Node;
@@ -127,6 +130,9 @@ impl Elimination for Symbolic {
     }
 
     fn normalize(&mut self, row: &mut [Node], column: usize) -> Result<()> {
+        if row[column].as_num().is_none() && !self.guards.contains(&row[column]) {
+            self.guards.push(row[column].clone());
+        }
         let inverse = node::pow(row[column].clone(), node::n(-1));
         for value in row {
             *value = simplify(&node::mul(vec![value.clone(), inverse.clone()]))?;
@@ -147,9 +153,14 @@ impl Elimination for Symbolic {
 }
 
 /// Redusert trappeform med symbolske koeffisienter over de første `columns` kolonnene. Gir
-/// pivotkolonnene.
-pub(crate) fn reduce_symbolic(rows: &mut [Vec<Node>], columns: usize) -> Result<Vec<usize>> {
-    gauss_jordan(rows, columns, &mut Symbolic)
+/// pivotkolonnene og pivotene som ikke er tall (de må være forskjellige fra null).
+pub(crate) fn reduce_symbolic(
+    rows: &mut [Vec<Node>],
+    columns: usize,
+) -> Result<(Vec<usize>, Vec<Node>)> {
+    let mut rules = Symbolic { guards: Vec::new() };
+    let pivots = gauss_jordan(rows, columns, &mut rules)?;
+    Ok((pivots, rules.guards))
 }
 
 #[cfg(test)]
