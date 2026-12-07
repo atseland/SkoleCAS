@@ -129,14 +129,13 @@ fn free((v, e): &(String, Expr)) -> bool {
     matches!(e, Expr::Symbol(s) if s == v)
 }
 
-/// Alle verdier er løsning: `x = x` for én ukjent, `Alle(x, y)` (vist `x, y ∈ ℝ`) for flere.
+/// Alle verdier er løsning: `Alle(x, y)`, vist `x, y ∈ ℝ` (`x ∈ ℝ` for én ukjent).
 fn everything<'a>(vars: impl Iterator<Item = &'a str>) -> Expr {
-    let symbols: Vec<Expr> = vars.map(Expr::symbol).collect();
-    match symbols.as_slice() {
-        [] => Expr::equation(Expr::symbol("x"), Expr::symbol("x")),
-        [x] => Expr::equation(x.clone(), x.clone()),
-        _ => Expr::call(condition::ALL, symbols),
+    let mut symbols: Vec<Expr> = vars.map(Expr::symbol).collect();
+    if symbols.is_empty() {
+        symbols.push(Expr::symbol("x"));
     }
+    Expr::call(condition::ALL, symbols)
 }
 
 fn is_infinite(e: &Expr) -> bool {
@@ -159,7 +158,7 @@ fn interval_relation(var: &str, interval: &Expr) -> Expr {
         (false, false) => RelOp::Gt,
     };
     match (is_infinite(start), is_infinite(end)) {
-        (true, true) => Expr::equation(x.clone(), x),
+        (true, true) => everything([var].into_iter()),
         (true, false) => Expr::relation(op(*end_closed, true), x, (**end).clone()),
         (false, true) => Expr::relation(op(*start_closed, false), x, (**start).clone()),
         (false, false) => Expr::binary(

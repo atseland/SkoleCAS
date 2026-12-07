@@ -101,6 +101,6 @@ Delte filer har én eier per bølge (CLAUDE.md). Parseren og `Expr` er delt av a
 
 ### Visning og én likning (bruker, 2026-12-07; utført)
 - Svar med flere tilfeller (ulike betingelser, alle med `når`) vises i latex som klamme med én rad per tilfelle (`cases_block` i `skolecas-expr/src/latex.rs`, brukt av `condition.rs`). Teksten (`answer`) har fortsatt én linje. Flere løsninger under samme betingelse (`x = ±√a når a ≥ 0`) og unioner (`x = 0, x = √a når a ≥ 0`) er ikke tilfeller og vises som før.
-- Alle verdier er løsning: én ukjent vises som før (`x = x`); flere ukjente som `x, y ∈ ℝ` (kallet `Alle(x, y)`, `condition::ALL`), også med betingelse.
-- Én likning som er lineær i den ukjente, med parametre i koeffisientene og uten definisjonsbetingelser på den ukjente, får samme casedrøfting som et sett (`parametric::linear_cases`, kalt fra `solve_assuming`). Andre likninger med parametre går som før.
+- Alle verdier er løsning: vises som `x ∈ ℝ` for én ukjent og `x, y ∈ ℝ` for flere (kallet `Alle(x, y)`, `condition::ALL`), også med betingelse og for `Løs(x = x)` og `Løs(x^2 + 1 > 0)`.
+- Én likning får full casedrøfting som et sett bare med nøyaktig én parameter, lineær i den ukjente og uten definisjonsbetingelser på den (`Løs(a x = a; x)`; `parametric::linear_cases`, brukerens valg). Med flere parametre (`Løs(p V = n R T; T)`) gis det generelle svaret med betingelser som før. Likningssett drøftes alltid fullt.
 - Sum med nøyaktig to ledd der det første er negativt og det andre positivt, skrives med det positive først i svar (`2 − y`); gjort i `convert::to_expr`, ikke i `Node`. Summer med flere ledd beholder rekkefølgen.

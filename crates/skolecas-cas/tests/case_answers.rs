@@ -53,18 +53,15 @@ fn every_unknown_free_is_shown_as_all_values() {
     );
     // Uten betingelse.
     assert_eq!(text("Løs(x + y = x + y; x, y)"), "{x, y ∈ ℝ}");
-    // Én ukjent vises som i dag.
-    assert_eq!(text("Løs(x = x)"), "{x = x}");
+    // Én ukjent vises på samme måte.
+    assert_eq!(text("Løs(x = x)"), "{x ∈ ℝ}");
+    assert_eq!(text("Løs(x^2 + 1 > 0)"), "{x ∈ ℝ}");
 }
 
 #[test]
 fn one_equation_with_a_parameter_gets_the_cases_of_a_system() {
     assert_eq!(text("Løs(a x = 1; x)"), "{x = 1/a når a ≠ 0, {} når a = 0}");
-    assert_eq!(text("Løs(a x = a; x)"), "{x = 1 når a ≠ 0, x = x når a = 0}");
-    assert_eq!(
-        text("Løs(a x + b = 0; x)"),
-        "{x = -b/a når a ≠ 0, x = x når a = 0 og b = 0, {} når a = 0 og b ≠ 0}"
-    );
+    assert_eq!(text("Løs(a x = a; x)"), "{x = 1 når a ≠ 0, x ∈ ℝ når a = 0}");
     // Uten nullpunkt i koeffisienten er det ingen tilfeller.
     assert_eq!(text("Løs(x + a = 3; x)"), "{x = 3 - a}");
 }
@@ -78,4 +75,17 @@ fn equations_with_conditions_on_the_unknown_keep_the_old_answer() {
 #[test]
 fn a_union_is_not_mixed_with_cases() {
     assert_eq!(text("Løs(a x = 1 ∨ x = 3; x)"), "{x = 1/a når a ≠ 0, x = 3}");
+}
+
+#[test]
+fn full_cases_for_one_equation_need_exactly_one_parameter() {
+    // Med to eller flere parametre gis det generelle svaret med betingelser, som før.
+    assert_eq!(text("Løs(a x + b = 0; x)"), "{x = -b/a når a ≠ 0}");
+    assert_eq!(text("Løs(p V = n R T; T)"), "{T = V*p/(R*n) når R ≠ 0 og n ≠ 0}");
+    assert_eq!(text("Løs(y = a x + b; x)"), "{x = (y - b)/a når a ≠ 0}");
+    // Et likningssett drøftes fullt, også med flere parametre.
+    assert_eq!(
+        text("Løs(a x + b y = 1, x + y = 2; x, y)"),
+        "{{x = (1 - 2*b)/(a - b), y = (2*a - 1)/(a - b)} når a ≠ b, x = 2 - y når a = 1/2 og b = 1/2, {} når a = b og b ≠ 1/2}"
+    );
 }

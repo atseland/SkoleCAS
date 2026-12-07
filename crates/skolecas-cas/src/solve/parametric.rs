@@ -317,7 +317,7 @@ pub(crate) fn single(
         .collect()
 }
 
-/// En likning som er lineær i den ukjente med parametre i koeffisientene og ingen
+/// En likning med én parameter som er lineær i den ukjente, og uten
 /// definisjonsbetingelser på den ukjente: samme casedrøfting som et likningssett (`cases.rs`).
 /// `None` når likningen ikke har den formen eller drøftingen ikke lar seg gjøre; kalleren løser
 /// den da som en vanlig likning med parametre.
@@ -327,8 +327,12 @@ pub(crate) fn linear_cases(
     domain: Domain,
     assumptions: &Assumptions,
 ) -> Result<Option<Vec<Solution>>> {
-    let parameters = expr.free_symbols().iter().any(|s| s != var);
-    if !parameters || domain != Domain::Real || !assumptions.is_empty() {
+    // Regelen for hvor langt drøftingen går (brukerens valg): full drøfting for én likning bare med
+    // nøyaktig én parameter (`a x = a`). Med flere (`p V = n R T`) blir det mange tilfeller som
+    // skjuler formelen; da gis det generelle svaret med betingelser, som `single`. Likningssett
+    // drøftes alltid fullt (`system`).
+    let parameters = expr.free_symbols().iter().filter(|s| *s != var).count();
+    if parameters != 1 || domain != Domain::Real || !assumptions.is_empty() {
         return Ok(None);
     }
     let numerator = numerator(&convert::difference(expr)?)?;
