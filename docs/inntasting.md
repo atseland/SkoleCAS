@@ -1,6 +1,6 @@
 # Inntasting og delt forskrift
 
-Design for skrivemåten eleven taster, og for funksjoner med delt forskrift. Status 2026-12-07: avgjort, ikke bygd.
+Design for skrivemåten eleven taster, og for funksjoner med delt forskrift. Status 2026-12-07: avgjort; bølge 2A (CAS-kommandoene per bit, løfting, semikolon-form for valg i alle kommandoer) er bygd.
 Merket **(bruker)** er brukerens beslutninger. Merket **(forslag)** er orkestratorens forslag til detaljer.
 
 ## Prinsipper (bruker)
