@@ -320,7 +320,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Flere parametre: det generelle svaret med betingelser, ikke full drøfting.
     await enter(4, "Løs(p V = n R T; T)");
     await t.until(async () => (await rows()).length >= 4 && (await rows())[3].status === "ok", "rad 4");
-    assert.equal((await outputs())[3], "{T = V*p/(R*n) når R ≠ 0 og n ≠ 0}");
+    assert.equal((await outputs())[3], "{T = p*V/(n*R) når n ≠ 0 og R ≠ 0}");
     await t.page.screenshot({ path: process.env.SET_SHOT4 ?? "/tmp/likningssett4.png" });
     // En enkelt likning har ingen klamme.
     await enter(5, "Løs(x^2 = 4)");
