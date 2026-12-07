@@ -138,9 +138,8 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
         [v] => Some(v.clone()),
         _ => None,
     };
-    let bounded = inferred.filter(|v| {
-        !extra.is_empty() && extra.iter().all(|e| bounds_on(e, v).is_some())
-    });
+    let bounded =
+        inferred.filter(|v| !extra.is_empty() && extra.iter().all(|e| bounds_on(e, v).is_some()));
     let bounded = bounded.as_ref();
     let with_bounds = |v: &String| -> Result<Expr> {
         let mut items = vec![implicit_products(first, v)];
@@ -340,7 +339,9 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
                 // Uendelig mange nullpunkter: den generelle løsningen, på samme form som
                 // `Løs(f = 0)` (`x = k·π (k ∈ ℤ)`). En halvåpen definisjonsmengde gir grenser på
                 // `k`: `Løs({f = 0, x ≥ 0}, x)` gir `x = k·π (k ∈ ℤ, k ≥ 0)`.
-                Err(CasError::Unsupported(m)) if m.code == msg!("cas.infinitelyManyPoints").code => {
+                Err(CasError::Unsupported(m))
+                    if m.code == msg!("cas.infinitelyManyPoints").code =>
+                {
                     general_zeros(&f, &var, wrong)
                 }
                 Err(e) => Err(e),
@@ -398,7 +399,7 @@ fn general_extrema(f: &Expr, var: &str, kinds: &[PointKind]) -> Result<Expr> {
     let mut items = Vec::new();
     for family in families {
         let Some(kind) = family.kind.filter(|k| kinds.contains(k)) else { continue };
-        let x = crate::simplify::simplify(&family.x.subs(&family.param, &k))?;
+        let x = crate::simplify::expand(&family.x.subs(&family.param, &k))?;
         // Verdien er den samme for hele familien: regn den ut for `k = 0` og kontroller resten.
         let at = |i: i64| family.value.subs(&family.param, &crate::node::n(i));
         let y = crate::simplify::simplify(&at(0))?;

@@ -482,10 +482,7 @@ fn subtle_cases() {
     ]);
     // En periodisk familie med unntak (x = 0) har uendelig mange løsninger: verken tom mengde
     // eller en avkortet liste er et riktig svar. Unntaket skrives som grense på `k`.
-    assert_eq!(
-        run("Løs(sin(x)/x = 0)").unwrap(),
-        "{Når(x = π*k, k != 0, Heltall(k))}"
-    );
+    assert_eq!(run("Løs(sin(x)/x = 0)").unwrap(), "{Når(x = π*k, k != 0, Heltall(k))}");
     for input in ["Løs(sin(x) + x/100 > 0)", "Grense(floor(x), 2)", "Grense(sign(x), 0)"] {
         assert!(run(input).is_err(), "{input}: {:?}", run(input));
     }

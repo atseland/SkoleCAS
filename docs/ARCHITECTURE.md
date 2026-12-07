@@ -478,11 +478,20 @@ så lagring, angring og navnebytte følger med.
   tilnærmet, og utsnittet velger bare hvilke av dem som vises; høyst `MAX_FAMILY_POINTS` (100)
   punkter, de nærmest midten, og svaret er da uferdig. Et numerisk søk i utsnittet brukes bare
   uten eksakt form (`x + e^x`), eller når en familie ikke er lineær, `f'` også har endelige
-  nullpunkter eller knekk (topp/bunn), eller funksjonen har en oppgitt (halvåpen) definisjonsmengde.
+  nullpunkter eller knekk (topp/bunn), eller definisjonsmengden gjør medlemmer udefinerte på en
+  måte som ikke er en grense på `k` (`tan`).
   Med en lukket definisjonsmengde gir de samme familiene den endelige listen eksakt
-  (`f(x) := sin(x), 0 <= x <= 2π` gir `{0, π, 2π}`). I CAS-visningen gir `Nullpunkt(sin(x))`
-  den generelle løsningen på samme form som `Løs` (`x = k·π (k ∈ ℤ)`); `Ekstremalpunkt` har ingen
-  generell form der (`cas.infinitelyManyPoints`).
+  (`f(x) := sin(x), 0 <= x <= 2π` gir `{0, π, 2π}`). En halvåpen definisjonsmengde
+  (`x >= 0`) gir familiene med en grense på heltallet (`PointFamily::low/high/except`, funnet av
+  `solve::family_limits`: medlemmene prøves, og bare halvlinjer og få unntak godtas), så grafen
+  viser eksakte punkter bare der funksjonen er definert. Samme grense står i svaret
+  (`x = k·π (k ∈ ℤ, k ≥ 0)`; `Root::conditions`, `Når(…, k >= 0, Heltall(k))`). Unntak fra
+  nevnere gir `k ≠ 0`. `Løs(likning, x >= 0)` og `Løs({likning, x > 0}, x)` bruker det samme;
+  med grenser på begge sider (`Løs({…, t >= 0, t <= 24}, t)`, også ulikheter) settes
+  k-verdiene inn i vinduet (`interval::solve`) og svaret er eksakt. I CAS-visningen gir
+  `Nullpunkt(sin(x))` den generelle løsningen på samme form som `Løs`, og `Ekstremalpunkt`,
+  `Toppunkt` og `Bunnpunkt` gir `Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3π/2 + k·2π, -1)
+  (k ∈ ℤ)`; `Terrassepunkt` har ingen generell form (`cas.infinitelyManyPoints`).
   Svaret har ett tilnærmet-flagg (`GraphPoints::approximate`, `ObjectDto::approximate`).
   Sirkel og kjeglesnitt er geometri og søkes numerisk i geo med samme `roots_in_checked`.
 - `Toppunkt(f)`, `Bunnpunkt(f)` og `Terrassepunkt(f)` (CAS, `skolecas-cas/src/analysis.rs`) klassifiserer

@@ -288,10 +288,12 @@ fn periodic_answer(wanted: Wanted, f: &Expr, var: &str) -> Option<GraphPoints> {
                 };
                 (found.fixed, found.families)
             }
-            Wanted::Extrema => match periodic::extrema(&node, var, (&crate::domain_of(f, var)?, given))? {
-                Some(families) => (Vec::new(), families),
-                None => return Ok(None),
-            },
+            Wanted::Extrema => {
+                match periodic::extrema(&node, var, (&crate::domain_of(f, var)?, given))? {
+                    Some(families) => (Vec::new(), families),
+                    None => return Ok(None),
+                }
+            }
         };
         let mut out = Vec::new();
         for family in &families {

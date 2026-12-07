@@ -78,7 +78,6 @@
   "error.cas.notText": "Venta eit uttrykk, ikkje ein tekst.",
   "error.cas.manyIntervals": "Ulikskapen har for mange løysingsintervall.",
   "error.cas.boundUndecided": "Klarer ikkje å avgjere om løysingane oppfyller grensene. Løys likninga for seg og sjekk grensene sjølv.",
-  "error.cas.periodicNeedsBounds": "Ei periodisk likning treng ei nedre og ei øvre grense, t.d. Løs({cos(x) = 1/2, x > 0, x < 2π}, x).",
   "error.cas.trigInequality": "Trigonometriske ulikskapar blir løyste på eit intervall, t.d. Løs(sin(x) > 1/2, x, 0, 2π).",
   "error.cas.inequalityUnknowns": "Ulikskapar med fleire ukjende er ikkje støtta.",
   "error.cas.inequalityComplex": "Ulikskapar med komplekse tal gir ikkje meining.",

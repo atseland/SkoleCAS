@@ -323,16 +323,6 @@ pub(crate) struct KLimits {
 }
 
 impl KLimits {
-    pub(crate) fn admits(&self, k: i64) -> bool {
-        self.low.is_none_or(|l| k >= l)
-            && self.high.is_none_or(|h| k <= h)
-            && !self.except.contains(&k)
-    }
-
-    pub(crate) fn is_unlimited(&self) -> bool {
-        self.low.is_none() && self.high.is_none() && self.except.is_empty()
-    }
-
     /// Grensene som betingelser på parameteren `k`.
     pub(crate) fn constraints(&self, k: &Node) -> Vec<Constraint> {
         let mut out = Vec::new();

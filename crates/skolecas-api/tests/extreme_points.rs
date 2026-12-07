@@ -95,10 +95,17 @@ fn zeros_over_the_whole_line_are_the_general_solution() {
     // Samme form som `Løs`.
     assert_eq!(run(&["Nullpunkt(sin(x))"]), run(&["Løs(sin(x) = 0)"]));
     assert_eq!(run(&["Nullpunkt(2sin(x) - 1)"]), run(&["Løs(2sin(x) - 1 = 0)"]));
-    // En ende av definisjonsmengden gjør svaret avhengig av den; det er fortsatt ikke en liste.
-    assert_eq!(run(&["f(x) := sin(x), x >= 0", "Nullpunkt(f)"]), "ERR cas.infinitelyManyPoints");
-    // Ekstremalpunkt har ingen generell form; det er grafen som viser dem.
-    assert_eq!(run(&["Ekstremalpunkt(sin(x))"]), "ERR cas.infinitelyManyPoints");
+    // En ende av definisjonsmengden gir en grense på `k`.
+    assert_eq!(run(&["f(x) := sin(x), x >= 0", "Nullpunkt(f)"]), "x = k·π (k ∈ ℤ, k ≥ 0)");
+    // Topp- og bunnpunkter har samme generelle form.
+    assert_eq!(
+        run(&["Ekstremalpunkt(sin(x))"]),
+        "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+    );
+    assert_eq!(run(&["Toppunkt(sin(x))"]), "(π/2 + k·2π, 1) (k ∈ ℤ)");
+    assert_eq!(run(&["Bunnpunkt(sin(x))"]), "(3*π/2 + k·2π, -1) (k ∈ ℤ)");
+    // Terrassepunkter har ingen generell form.
+    assert_eq!(run(&["Terrassepunkt(sin(x))"]), "ERR cas.infinitelyManyPoints");
 }
 
 #[test]

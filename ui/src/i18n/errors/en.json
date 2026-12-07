@@ -78,7 +78,6 @@
   "error.cas.notText": "Expected an expression, not a text.",
   "error.cas.manyIntervals": "The inequality has too many solution intervals.",
   "error.cas.boundUndecided": "Cannot decide whether the solutions satisfy the bounds. Solve the equation on its own and check the bounds yourself.",
-  "error.cas.periodicNeedsBounds": "A periodic equation needs a lower and an upper bound, e.g. Solve({cos(x) = 1/2, x > 0, x < 2π}, x).",
   "error.cas.trigInequality": "Trigonometric inequalities are solved on an interval, e.g. Solve(sin(x) > 1/2, x, 0, 2π).",
   "error.cas.inequalityUnknowns": "Inequalities with several unknowns are not supported.",
   "error.cas.inequalityComplex": "Inequalities with complex numbers do not make sense.",
