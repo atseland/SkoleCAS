@@ -236,8 +236,9 @@ fn compare_terms(a: &Node, b: &Node) -> Ordering {
         return o;
     }
     // Alfabetisk første variabel med høyest eksponent kommer først.
+    // Symbolene i den rekkefølgen eleven skrev dem; de som ikke står i inndata, alfabetisk etter.
     let mut names: Vec<&String> = ma.keys().chain(mb.keys()).collect();
-    names.sort();
+    names.sort_by(|a, b| crate::order::rank(a).cmp(&crate::order::rank(b)).then_with(|| a.cmp(b)));
     names.dedup();
     for name in names {
         let x = ma.get(name).copied().unwrap_or(0.0);
@@ -342,7 +343,11 @@ fn product_expr(node: &Node) -> Result<Expr> {
         list.sort_by_cached_key(|(b, x)| {
             let full = Node::Pow(Box::new((*b).clone()), Box::new(x.clone()));
             let plain = if x.is_one() { (*b).clone() } else { full };
-            (factor_rank(&plain), (*b).clone(), x.clone())
+            let shown = match b {
+                Node::Sym(s) => crate::order::rank(s),
+                _ => usize::MAX,
+            };
+            (factor_rank(&plain), shown, (*b).clone(), x.clone())
         });
         let mut out = Vec::new();
         if !number.is_one() {

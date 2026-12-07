@@ -37,6 +37,7 @@ mod mpoly;
 mod node;
 mod numeric;
 mod ode;
+mod order;
 mod partial;
 mod placeholder;
 mod precise;
@@ -66,6 +67,7 @@ pub use graph::{
     GraphPoint, GraphPoints, MAX_FAMILY_POINTS, PointFamily, Wanted, graph_points, graph_points_in,
 };
 pub use numeric::{decimalize, has_decimal};
+pub use order::with_display_order;
 
 /// Har et kall siden forrige [`clear_approximation`] regnet noe numerisk fordi motoren ikke fant
 /// eksakt form (et integral uten elementær antiderivert, en grense funnet numerisk)? Merket
