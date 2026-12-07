@@ -375,6 +375,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
         trace: object.style.look.trace,
         searched: c.search_limit(object.id),
         incomplete: object.search_incomplete(),
+        approximate: object.search_approximate(),
         no_values: crate::flow::no_values(c, object),
         note: solve_note(c, object, cas).map(Into::into),
     }

@@ -156,6 +156,7 @@
   "suggest.noneLimited": "Fant ingen punkter fra x = {from} til x = {to} (numerisk søk). Det kan finnes punkter utenfor.",
   "search.limited": "Funnet ved numerisk søk fra x = {from} til x = {to}; det kan finnes flere utenfor.",
   "search.incomplete": "Funksjonen svinger tettere enn det numeriske søket kan se; det kan mangle punkter.",
+  "search.approximate": "Punktet er funnet numerisk og er avrundet.",
   "suggest.incomplete": "Funksjonen svinger tettere enn det numeriske søket kan se. Punktene som ble funnet, er med, men det kan mangle noen.",
   "value.length": "Lengde eller radius",
   "value.angle": "Vinkel",

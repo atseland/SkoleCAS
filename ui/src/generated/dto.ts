@@ -146,6 +146,8 @@ export interface ObjectDto {
   searched?: [number, number];
   /** Det numeriske søket bak punktet kunne ikke se alle løsningene, så det kan mangle noen. */
   incomplete?: boolean;
+  /** Punktet er funnet numerisk, ikke eksakt: verdiene er avrundet. */
+  approximate?: boolean;
   /** En funksjon det ikke ble funnet noen verdier for, så den har ingen graf. */
   noValues?: boolean;
   /** Forklaringen under en tom løsningsmengde. */

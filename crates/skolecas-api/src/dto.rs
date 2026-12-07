@@ -301,6 +301,9 @@ pub struct ObjectDto {
     /// Det numeriske søket bak punktet kunne ikke se alle løsningene, så det kan mangle noen.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub incomplete: bool,
+    /// Punktet er funnet numerisk, ikke eksakt: verdiene er avrundet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub approximate: bool,
     /// En funksjon det ikke ble funnet noen verdier for, så den har ingen graf.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_values: bool,

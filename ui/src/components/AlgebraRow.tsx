@@ -255,6 +255,9 @@ export default function AlgebraRow(props: {
         <Show when={object().incomplete}>
           <p class="search-note">{t("search.incomplete")}</p>
         </Show>
+        <Show when={object().approximate}>
+          <p class="search-note">{t("search.approximate")}</p>
+        </Show>
         <Show when={object().note}>
           {(note) => <Note class="search-note" note={note()} />}
         </Show>
