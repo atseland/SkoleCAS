@@ -18,7 +18,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { createEffect, onCleanup, onMount } from "solid-js";
+import { createEffect, onCleanup, onMount, untrack } from "solid-js";
 import { t } from "../i18n";
 import { completion, type CompletionSettings } from "./pythonCompletion";
 import { liveCheck } from "./pythonLint";
@@ -290,7 +290,9 @@ export default function PythonEditor(props: {
     shown = doc.key;
     view.setState(states.get(doc.key) ?? createState(doc.text, doc.key, doc.python, doc.label));
     states.delete(doc.key);
+    // Feillinjen hører til fila som vises nå; effekten for den kan ha kjørt før dokumentet byttet.
     view.dispatch({ effects: settings(doc.python, doc.label) });
+    view.dispatch({ effects: setErrorLine.of(untrack(() => props.errorLine)) });
   });
 
   createEffect(() => {
