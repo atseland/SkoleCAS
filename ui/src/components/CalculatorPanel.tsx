@@ -80,7 +80,10 @@ export default function CalculatorPanel() {
         back = 0;
         log.scrollTop = log.scrollHeight;
         const said = lines(result.answer).map(
-          async (line) => `${t(SIGNS[line.sign].lead)} ${await speak(line.value.text)}`,
+          async (line) =>
+            `${t(SIGNS[line.sign].lead)} ${await speak(line.value.text)}${
+              line.condition ? `, ${await speak(line.condition.text)}` : ""
+            }`,
         );
         const { note } = result.answer;
         announce([(await Promise.all(said)).join(", "), ...(note ? [errorText(note)] : [])].join(". "));

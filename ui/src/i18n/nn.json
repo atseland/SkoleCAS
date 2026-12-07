@@ -220,6 +220,7 @@
   "hint.normal": "Kjem i ein seinare versjon.",
   "hint.binomial": "Kjem i ein seinare versjon.",
   "cas.referenceHelp": "Klikk for ${row} (følgjer svaret), Shift-klikk for #{row} (kopierer det)",
+  "cas.condition": "gjeld når",
   "cas.pending": "Ikkje rekna ut enno. Trykk Enter.",
   "cas.show": "Vis i grafikk",
   "cas.row": "for rad {row}",

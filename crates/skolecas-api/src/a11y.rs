@@ -23,7 +23,7 @@ use crate::format::decimal_text;
 
 use crate::{ObjectKind, Session, SliderDto, ToolResult, Viewport, grid, object};
 use skolecas_doc::Language;
-use speech::{Spoken, speak, speak_answer};
+use speech::{Spoken, speak, speak_answer, speak_conditions};
 
 /// Flest elementer, nullpunkter eller objekter som ramses opp.
 const LISTED: usize = 10;
@@ -412,8 +412,8 @@ impl Session {
             .iter()
             .map(|text| {
                 let parse = |t: &str| self.construction.parse(t).ok();
-                parse(text)
-                    .map(|expr| speak(&expr, lang))
+                speak_conditions(text, lang, &parse)
+                    .or_else(|| parse(text).map(|expr| speak(&expr, lang)))
                     // Svar med «∨», «når» og «k ∈ ℤ».
                     .or_else(|| speak_answer(text, lang, &parse))
                     .unwrap_or_else(|| text.clone())

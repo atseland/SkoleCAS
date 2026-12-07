@@ -80,3 +80,16 @@
   overflow-x: auto;
   padding: 0.25rem 0.5rem;
 }
+
+/* Betingelsen som gjelder alle løsningene, under svaret. */
+.result-condition {
+  color: var(--muted);
+  font-size: 0.85em;
+  padding-left: 1.6rem;
+}
+
+@media print {
+  .result-condition {
+    color: inherit;
+  }
+}

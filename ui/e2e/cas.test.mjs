@@ -322,9 +322,18 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.until(async () => (await rows()).length >= 4 && (await rows())[3].status === "ok", "rad 4");
     assert.equal((await outputs())[3], "{T = p*V/(n*R) når n ≠ 0 og R ≠ 0}");
     await t.page.screenshot({ path: process.env.SET_SHOT4 ?? "/tmp/likningssett4.png" });
+    // Felles betingelse står én gang på egen linje under svaret; ulike betingelser blir stående.
+    const condition = (row) => line(row).locator(".result-condition annotation");
+    assert.equal(await condition(1).count(), 0);
+    const below = await condition(4).first().textContent();
+    assert.ok(below.includes("gjelder når") && below.includes("n \\neq 0"), below);
+    assert.ok(!(await line(4).locator("output .result-line annotation").first().textContent()).includes("når"));
     // En enkelt likning har ingen klamme.
     await enter(5, "Løs(x^2 = 4)");
     await t.until(async () => (await rows()).length >= 5 && (await rows())[4].status === "ok", "rad 5");
     assert.equal(await line(5).locator(".cas-input-set").count(), 0);
+    await enter(6, "Løs(E = 1/2 m v^2; v)");
+    await t.until(async () => (await rows()).length >= 6 && (await rows())[5].status === "ok", "rad 6");
+    assert.ok((await condition(6).first().textContent()).includes("m \\neq 0"));
   });
 });
