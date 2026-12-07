@@ -34,6 +34,7 @@ mod error;
 mod expression;
 pub mod geom;
 mod graph;
+mod paths;
 mod picks;
 mod polyline;
 mod polynomial;

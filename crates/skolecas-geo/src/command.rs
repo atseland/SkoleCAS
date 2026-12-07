@@ -663,6 +663,7 @@ fn claims(owner: Owner, state: &State, name: &str, args: &[Expr]) -> bool {
         | Owner::NumericOde
         | Owner::Text
         | Owner::Measure
+        | Owner::Path
         | Owner::Series
         | Owner::Regression
         | Owner::Sheet => false,

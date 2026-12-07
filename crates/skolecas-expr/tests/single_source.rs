@@ -41,6 +41,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
         "skolecas-doc/src/export.rs",
         &["Deriver", "Faktoriser", "Integrer", "Løs", "NLøs", "Numerisk", "Utvid"],
     ),
+    // Kolonneoverskriften i konstruksjonsforklaringen.
+    ("skolecas-api/src/protocol.rs", &["Verdi"]),
     // Filtypen i lagringsdialogen.
     ("src-tauri/src/policy.rs", &["Tekst"]),
 ];

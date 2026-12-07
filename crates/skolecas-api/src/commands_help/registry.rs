@@ -918,13 +918,44 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Lists,
         &["Punkter", "Points"],
-        &[f(A | C, &["x-liste", "y-liste"])],
+        &[f(A | C, &["x-liste", "y-liste"]), f(A | C, &["Sted"])],
         [
-            "Lager en liste med punkter av en liste med x-verdier og en med y-verdier.",
-            "Lagar ei liste med punkt av ei liste med x-verdiar og ei med y-verdiar.",
-            "Makes a list of points from a list of x values and a list of y values.",
+            "Lager en liste med punkter av en liste med x-verdier og en med y-verdier, eller av punktene til et sted (GeometriskSted, Polylinje, løsning av en differensiallikning). Punktene fra en numerisk løsning av en differensiallikning er ujevnt fordelt: de ligger tett der kurven krummer mest. En liste med jevne x-verdier lager du med Følge og Verdi.",
+            "Lagar ei liste med punkt av ei liste med x-verdiar og ei med y-verdiar, eller av punkta til eit stad (GeometriskSted, Polylinje, løysing av ei differensiallikning). Punkta frå ei numerisk løysing av ei differensiallikning er ujamt fordelte: dei ligg tett der kurva krummar mest. Ei liste med jamne x-verdiar lagar du med Følge og Verdi.",
+            "Makes a list of points from a list of x values and a list of y values, or from the points of a locus (Locus, Polyline, a differential equation solution). The points of a numeric differential equation solution are unevenly spaced: they are dense where the curve bends most. A list with even x values is made with Sequence and ValueAt.",
         ],
-        &[ex(A | C, "Punkter({1, 2, 3}, {2, 4, 8})")],
+        &[
+            ex(A | C, "Punkter({1, 2, 3}, {2, 4, 8})"),
+            with(&["s = Polylinje({(0, 1), (2, 5), (4, 3)})"], "Punkter(s)"),
+        ],
+    ),
+    command(
+        Category::Lists,
+        &["Polylinje", "Polyline"],
+        &[f(A, &["Punktliste"])],
+        [
+            "Et sted (en kurve) gjennom punktene i en liste, i rekkefølgen de står. Listen kan bygge på objekter og følger dem. Et udefinert punkt deler kurven i grener. Stedet kan brukes med PunktPå, Skjæring, Verdi og Punkter.",
+            "Eit stad (ei kurve) gjennom punkta i ei liste, i den rekkjefølgja dei står. Lista kan byggje på objekt og følgjer dei. Eit udefinert punkt deler kurva i greiner. Staden kan brukast med PunktPå, Skjæring, Verdi og Punkter.",
+            "A locus (a curve) through the points of a list, in the order they stand. The list can build on objects and follows them. An undefined point splits the curve into branches. The locus works with PointOn, Intersect, ValueAt and Points.",
+        ],
+        &[
+            ex(A, "Polylinje({(1, 2), (3, 4), (5, 1)})"),
+            with(&["A = (0, 0)", "B = (2, 3)"], "Polylinje({A, B, (4, 1)})"),
+        ],
+    ),
+    command(
+        Category::Lists,
+        &["Verdi", "ValueAt"],
+        &[f(A, &["Sted", "x-verdi"])],
+        [
+            "y-verdien til et sted ved x, med rett linje mellom nabopunktene. Stedet må være en graf: x vokser (eller avtar) hele veien i hver gren, uten loddrette stykker, og grenene overlapper ikke i x. Utenfor punktenes x-område er verdien udefinert. x kan være x(A), og verdien følger punktet.",
+            "y-verdien til eit stad ved x, med rett line mellom nabopunkta. Staden må vere ein graf: x veks (eller minkar) heile vegen i kvar grein, utan loddrette stykke, og greinene overlappar ikkje i x. Utanfor x-området til punkta er verdien udefinert. x kan vere x(A), og verdien følgjer punktet.",
+            "The y value of a locus at x, with straight lines between neighbouring points. The locus must be a graph: x keeps increasing (or decreasing) in every branch, with no vertical parts, and branches do not overlap in x. Outside the x range of the points the value is undefined. x can be x(A), and the value follows the point.",
+        ],
+        &[
+            with(&["s = Polylinje({(0, 0), (2, 4), (6, 0)})"], "Verdi(s, 1)"),
+            with(&["s = Polylinje({(0, 0), (2, 4), (6, 0)})", "A = (5, 0)"], "Verdi(s, x(A))"),
+        ],
     ),
     command(
         Category::Lists,

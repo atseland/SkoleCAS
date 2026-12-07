@@ -155,6 +155,82 @@ pub(crate) fn with_function(
     ordered(found)
 }
 
+/// Hvorfor en kurve ikke gir en y-verdi ved en x.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum ValueError {
+    /// Kurven er ikke en graf: se [`value_at`].
+    NotGraph,
+    /// Kurven har ingen punkter ved `x`, enten utenfor x-området eller i et hull mellom grener.
+    NoValue,
+}
+
+/// y-verdien til kurven ved `x`, ved lineær interpolasjon mellom nabopunktene.
+///
+/// Kurven er en **graf** når hver gren (uten udefinerte punkter) har strengt stigende eller strengt
+/// synkende x, og grenenes x-områder ikke overlapper (de kan møtes i ett punkt med samme y). Da
+/// har hver x høyst én y-verdi, og et knekkpunkt gir punktets egen y. En kurve som ikke er en
+/// graf, gir [`ValueError::NotGraph`] for alle x, uansett om x ligger der den er entydig.
+pub(crate) fn value_at(lines: &[Vec<Point2>], x: f64) -> Result<f64, ValueError> {
+    if x.is_nan() {
+        return Err(ValueError::NoValue);
+    }
+    // x-området til hver gren, med `true` når den stiger.
+    let mut ranges: Vec<(f64, f64, usize)> = Vec::with_capacity(lines.len());
+    let mut rising = vec![true; lines.len()];
+    for (i, line) in lines.iter().enumerate() {
+        let mut points = line.iter().filter(|p| p.is_finite());
+        let Some(first) = points.next() else { continue };
+        let (mut previous, mut lo, mut hi, mut direction) = (*first, first.x, first.x, 0.0_f64);
+        for p in points {
+            let step = p.x - previous.x;
+            if step == 0.0 {
+                // Samme punkt to ganger er harmløst; et loddrett stykke er ikke en graf.
+                if p.y != previous.y {
+                    return Err(ValueError::NotGraph);
+                }
+                continue;
+            }
+            if direction != 0.0 && step.signum() != direction {
+                return Err(ValueError::NotGraph);
+            }
+            direction = step.signum();
+            (previous, lo, hi) = (*p, lo.min(p.x), hi.max(p.x));
+        }
+        rising[i] = direction >= 0.0;
+        ranges.push((lo, hi, i));
+    }
+    ranges.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for w in ranges.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        if b.0 < a.1 {
+            return Err(ValueError::NotGraph);
+        }
+        if b.0 == a.1 {
+            // De møtes i én x: y må være den samme.
+            let end = |i: usize, at: f64| {
+                lines[i].iter().find(|p| p.is_finite() && p.x == at).map(|p| p.y)
+            };
+            match (end(a.2, a.1), end(b.2, b.0)) {
+                (Some(u), Some(v)) if u == v => {}
+                _ => return Err(ValueError::NotGraph),
+            }
+        }
+    }
+    let &(_, _, i) =
+        ranges.iter().find(|(lo, hi, _)| *lo <= x && x <= *hi).ok_or(ValueError::NoValue)?;
+    let points: Vec<Point2> = lines[i].iter().filter(|p| p.is_finite()).copied().collect();
+    // Stigende rekkefølge å lete i.
+    let at = |k: usize| if rising[i] { points[k] } else { points[points.len() - 1 - k] };
+    let n = points.len();
+    let (mut low, mut high) = (0, n - 1);
+    while high - low > 1 {
+        let mid = (low + high) / 2;
+        if at(mid).x <= x { low = mid } else { high = mid }
+    }
+    let (a, b) = (at(low), at(high));
+    Ok(if b.x == a.x { a.y } else { a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x) })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

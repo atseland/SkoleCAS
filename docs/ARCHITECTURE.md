@@ -399,6 +399,25 @@ så lagring, angring og navnebytte følger med.
   buelengde over alle grener (går rundt for en lukket gren), så den tåler ny sampling. Skjæringsnummeret
   (`Skjæring(sted, X, n)`, `Definition::Intersection`/`GraphIntersection`) er plasseringen etter `x`
   stigende, så `y`: nr. 1 er punktet lengst til venstre. Stedet kan ikke speiles, roteres osv.
+- **Uttrykk som gir et sted** (`skolecas_geo::paths`): `Polylinje(liste)` er et vanlig uttrykk
+  (`Definition::Expression`) med typen `ObjectKind::Locus` og verdien `GeoValue::Locus`, regnet ut
+  i beregningssteget av foreldrene (ikke av utsnittet). Lagring, angring og navnebytte følger
+  uttrykket. Et udefinert punkt i listen deler kurven i grener. En ny kilde (`NLøsODE` med
+  sluttverdi) kobles på med en rad i registeret (`Op::Path`), en variant i `paths::Source` og
+  grenene `check`/`lines` der; `engines.rs` spør `paths` for alle uttrykk. Kommandoer som tar et
+  sted (`Verdi`, `Punkter`) bruker `paths::check_locus`/`lines`, så navnet på et sted og en kilde
+  skrevet rett inn virker likt.
+- **`Verdi(sted, x)`** er y ved `x` med rett linje mellom nabopunktene (`polyline::value_at`), og
+  regnes som en målefunksjon (også inne i `Følge`). Kurven er en **graf** når hver gren har
+  strengt stigende eller strengt synkende x (ingen loddrette stykker) og grenenes x-områder ikke
+  overlapper (de kan møtes i ett punkt med samme y). Ellers, og utenfor punktenes x-område, er
+  verdien udefinert; inntasting og redigering sier hvorfor (`locus.notGraph`, `locus.noValue`),
+  mens åpning av en fil aldri feiler på det. `x` kan ikke bruke funksjonsvariabelen
+  (`f(x) = Verdi(s, x)` regnes ikke ut); lag jevne x-verdier med `Følge(Verdi(s, k); 0 <= k <= 4)`.
+- **`Punkter(sted)`** er punktene til stedet som liste, alle grener etter hverandre (samme
+  kommando som `Punkter(xer, yer)`). I den symbolske motoren står et sted for den samme listen,
+  så `RegLin(Punkter(sted))` virker. Punktene fra en numerisk differensiallikning er ujevnt
+  fordelt (tette der kurven krummer).
 - **Spor** er en egenskap (`Look::trace`, angres og lagres), mens selve sporet ligger i
   `Session` (`skolecas-api/src/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
   ikke av tegningen, og lagres bare med «behold i fila».
