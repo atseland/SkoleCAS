@@ -89,7 +89,9 @@ export async function start({ args = [] } = {}) {
   const binary = process.env.E2E_SERVER_BIN || buildServer();
   const work = mkdtempSync(join(tmpdir(), "skolecas-e2e-"));
   // Port 0: hver server får sin egen ledige port, så flere arbeidstrær kan teste samtidig.
-  const server = spawn(binary, ["--dist", join(ui, "dist"), "--work", work], {
+  // E2E_DIST lar to agenter i samme mappe teste hvert sitt bygg (`vite build --outDir`).
+  const dist = process.env.E2E_DIST ?? join(ui, "dist");
+  const server = spawn(binary, ["--dist", dist, "--work", work], {
     stdio: ["pipe", "pipe", "inherit"],
   });
   let browser;
