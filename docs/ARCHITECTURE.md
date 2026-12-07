@@ -188,6 +188,13 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
   - En CAS-rad som bruker navn hentet fra dokumentets objekter, merkes med
     `CasRowDto.from_figure` («Fra figuren: a = 1, b = 1»). Merket regnes ut av de samme oppslagene
     som svaret, og følger derfor verdiene.
+  - **Rekursive følger** i CAS-rader (`a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4, n >= 3`, med
+    `n >= k` valgfri, eller `a(1) := 2` og `a(n) := …` på hver sin rad). Skrivemåten eies av
+    `skolecas_expr::sequence` (formen er `Expr::Assign` med en liste som verdi, og
+    `Expr::Equation` for `a(1) := 2`; ingen egen AST-variant). `cas_sequences.rs` samler radene
+    til én `Sequence` per navn i `Definitions`, og motoren (`geo/symbolic/sequence.rs`, via
+    `Binding::Sequence`) regner leddene eksakt, ett om gangen, til og med `MAX_INDEX` (10 000).
+    Radene vises som de står og regnes først ut når `a(k)` brukes; følger vises ikke i grafikken.
   - Kalkulatoren (`Session::calculate`) er frakoblet og leser ikke dokumentets objekter: den regner
     på et tomt dokument med dokumentets vinkelenhet. `a + b` med glidere `a` og `b` i figuren
     gir det samme som uten dem (`a + b`, uten verdi). Det er CAS som regner med figuren.

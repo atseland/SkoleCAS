@@ -697,5 +697,13 @@
   "error.solve.noRealUseComplex": "Ingen reelle løysingar. Likninga har komplekse løysingar; sjå dei med KLøs.",
   "error.solve.none": "Ingen løysingar.",
   "error.solve.noneFound": "Fann ingen løysingar i søket.",
-  "error.solve.hint": "Likninga er ikkje løyst. Trykk «Løys» for å finne løysingane."
+  "error.parse.sequencePart": "Etter formelen kan det berre stå startverdiar som «{name}(1) = 2», og eventuelt «n >= 3».",
+  "error.sequence.noFormula": "Følgja «{name}» har startverdiar, men inga formel. Skriv til dømes «{name}(n) := {name}(n - 1) + 1».",
+  "error.sequence.missingStarts": "Følgja «{name}» manglar startverdiane {missing}.",
+  "error.sequence.fromMismatch": "Startverdiane til «{name}» sluttar før n = {expected}, så formelen kan ikkje gjelde frå n ≥ {from}. Skriv n ≥ {expected}, eller endre startverdiane.",
+  "error.sequence.belowFirst": "«{name}({index})» er ikkje definert. Første ledd er «{name}({first})».",
+  "error.sequence.notInteger": "Leddnummeret i «{name}» må vere eit heilt tal.",
+  "error.sequence.tooFar": "«{name}» blir berre rekna ut til og med ledd nummer {limit}.",
+  "error.sequence.reference": "Formelen til «{name}» kan berre vise til tidlegare ledd, som «{name}(n - 1)» og «{name}(n - 2)».",
+  "error.solve.hint":"Likninga er ikkje løyst. Trykk «Løys» for å finne løysingane."
 }

@@ -71,6 +71,11 @@ pub(crate) fn key(expr: &Expr, lookup: &dyn Lookup, degrees: bool) -> String {
             Some(Binding::Function { body: e, .. } | Binding::Value(e)) => {
                 describe(&mut out, e, lookup, &mut stack);
             }
+            Some(Binding::Sequence(s)) => {
+                for e in s.formula.iter().map(|(_, e)| e).chain(s.starts.values()) {
+                    describe(&mut out, e, lookup, &mut stack);
+                }
+            }
             Some(Binding::Unusable) | None => {}
         }
         // Motoren spør også om hva slags navn det er, og om definisjonen slik den er skrevet

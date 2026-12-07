@@ -9,7 +9,7 @@ use std::sync::{Mutex, PoisonError};
 use skolecas_expr::commands::{self, CasOp, Op, Owner};
 use skolecas_expr::{Expr, Number};
 use skolecas_geo::angles;
-use skolecas_geo::symbolic::{self, Binding, Lookup};
+use skolecas_geo::symbolic::{self, Binding, Lookup, Sequence};
 use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
 
 use crate::{CasMode, ValueDto, cas_rows, format};
@@ -19,6 +19,19 @@ use crate::{CasMode, ValueDto, cas_rows, format};
 pub(crate) struct Definition {
     pub params: Option<Vec<String>>,
     pub value: Expr,
+    /// Er navnet en rekursiv følge, er det dette som gjelder, og `params` og `value` er bare
+    /// fyll (`None` og `0`).
+    pub sequence: Option<Sequence>,
+}
+
+impl Definition {
+    pub(crate) fn plain(params: Option<Vec<String>>, value: Expr) -> Self {
+        Definition { params, value, sequence: None }
+    }
+
+    pub(crate) fn sequence(sequence: Sequence) -> Self {
+        Definition { params: None, value: Expr::int(0), sequence: Some(sequence) }
+    }
 }
 
 /// Definisjonene i dokumentet, etter navn.
@@ -119,9 +132,12 @@ impl Lookup for Scope<'_> {
     fn binding(&self, name: &str) -> Option<Binding> {
         let found = self.definitions.get(name);
         self.looked_up.borrow_mut().entry(name.to_owned()).or_insert_with(|| found.cloned());
-        found.map(|d| match &d.params {
-            Some(params) => Binding::Function { params: params.clone(), body: d.value.clone() },
-            None => Binding::Value(d.value.clone()),
+        found.map(|d| match (&d.sequence, &d.params) {
+            (Some(sequence), _) => Binding::Sequence(sequence.clone()),
+            (None, Some(params)) => {
+                Binding::Function { params: params.clone(), body: d.value.clone() }
+            }
+            (None, None) => Binding::Value(d.value.clone()),
         })
     }
 }
@@ -290,10 +306,10 @@ pub(crate) fn definitions(c: &Construction) -> Definitions {
         .filter_map(|o| {
             let definition = match lookup.binding(&o.name)? {
                 Binding::Function { params, body } => {
-                    Definition { params: Some(params), value: measured(&body) }
+                    Definition::plain(Some(params), measured(&body))
                 }
-                Binding::Value(value) => Definition { params: None, value: measured(&value) },
-                Binding::Unusable => return None,
+                Binding::Value(value) => Definition::plain(None, measured(&value)),
+                Binding::Unusable | Binding::Sequence(_) => return None,
             };
             Some((o.name.clone(), definition))
         })
@@ -418,7 +434,7 @@ mod tests {
     use skolecas_expr::{parse, to_text};
 
     fn definition(value: &str) -> Definition {
-        Definition { params: None, value: parse(value).unwrap() }
+        Definition::plain(None, parse(value).unwrap())
     }
 
     /// Bare definisjonene svaret bygger på, avgjør om det huskes; også gjennom andre.
@@ -470,7 +486,7 @@ mod tests {
         let mut definitions = Definitions::new();
         let run = |d: &Definitions| to_text(&cas.evaluate(CasMode::Exact, &expr, d).unwrap());
         assert_eq!(run(&definitions), "a + 1");
-        definitions.insert("a".into(), Definition { params: None, value: parse("2").unwrap() });
+        definitions.insert("a".into(), Definition::plain(None, parse("2").unwrap()));
         assert_eq!(run(&definitions), "3");
     }
 }

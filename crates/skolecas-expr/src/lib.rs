@@ -72,6 +72,7 @@ pub mod combinatorics;
 pub mod commands;
 pub mod format;
 pub mod polynomial;
+pub mod sequence;
 pub use latex::to_latex;
 pub use lexer::ParseContext;
 pub use message::{CATALOG_LANGUAGES, LanguageScope, Message, Param, language_scope, template};
