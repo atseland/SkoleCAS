@@ -41,3 +41,35 @@ fn written_arguments_cost_the_same_per_object() {
         assert!(many < 7.0 * few, "{template}: {few:.3} ms -> {many:.3} ms");
     }
 }
+
+/// Millisekunder per sliderverdi når grafkommandoene `commands` følger med funksjonen.
+fn slider_step(function: &str, commands: &[&str]) -> f64 {
+    let mut c = Construction::new();
+    let a = input(&mut c, "a = 1");
+    input(&mut c, function);
+    for command in commands {
+        input(&mut c, command);
+    }
+    let steps = 30;
+    let started = Instant::now();
+    for step in 0..steps {
+        c.set_number(a, 1.0 + 0.05 * f64::from(step)).unwrap();
+    }
+    started.elapsed().as_secs_f64() * 1000.0 / f64::from(steps)
+}
+
+/// Grafpunkter regnes ut på nytt for hver verdi glideren får.
+#[test]
+#[ignore = "tidsmåling"]
+fn graph_points_follow_a_slider() {
+    for (function, commands) in [
+        ("f(x) = x^3 - a x", ["A = Nullpunkt(f, 1)", "B = Ekstremalpunkt(f, 1)"]),
+        ("f(x) = (x - a)(x + 2)(x - 3)", ["A = Nullpunkt(f, 1)", "B = Ekstremalpunkt(f, 1)"]),
+        ("f(x) = x^2 e^(-x) - a/10", ["A = Ekstremalpunkt(f, 1)", "B = Nullpunkt(f, 1)"]),
+        ("f(x) = sin(a x)", ["A = Nullpunkt(f, 1)", "B = Ekstremalpunkt(f, 1)"]),
+        ("f(x) = x + e^x - a", ["A = Nullpunkt(f, 1)", "B = Nullpunkt(f, 1)"]),
+    ] {
+        let ms = slider_step(function, &commands);
+        println!("{function}: {ms:.3} ms per glidersteg");
+    }
+}

@@ -171,7 +171,7 @@ pub fn is_single_command(expr: &Expr, lookup: &dyn Lookup) -> bool {
 /// Sett inn definisjonene, regn ut kommandoene og forenkle.
 pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     let mut evaluator =
-        Evaluator { lookup, expansions: 0, sequences: Tables::default(), restrictions: Vec::new() };
+        Evaluator { lookup, expansions: 0, sequences: Tables::default(), restrictions: Vec::new(), graph: None };
     match expr {
         Expr::Assign { name, params, value, domain } => {
             let bound: Names = params.iter().flatten().cloned().collect();
@@ -194,6 +194,20 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     }
 }
 
+/// Punktene `Nullpunkt(…)` eller `Ekstremalpunkt(…)` gir, som tall, med definisjonene satt inn og
+/// funksjonenes definisjonsmengder med. Svaret sier om det er tilnærmet og om søket så alt.
+pub fn graph_points(expr: &Expr, lookup: &dyn Lookup) -> Result<cas::GraphPoints, Message> {
+    let mut evaluator = Evaluator {
+        lookup,
+        expansions: 0,
+        sequences: Tables::default(),
+        restrictions: Vec::new(),
+        graph: Some(evaluator::GraphQuery::default()),
+    };
+    evaluator.walk(expr, &Names::new(), &Names::new(), 0)?;
+    evaluator.graph.and_then(|q| q.answer).ok_or_else(|| msg!("cas.cannotSolve"))
+}
+
 fn is_ode(expr: &Expr, lookup: &dyn Lookup) -> bool {
     matches!(expr, Expr::Call { name, .. }
         if family(name) == Some(Family::Ode) && lookup.binding(name).is_none())
@@ -213,7 +227,7 @@ fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<E
 /// Sett inn definisjonene uten å forenkle (kommandoene regnes ut).
 pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     let mut evaluator =
-        Evaluator { lookup, expansions: 0, sequences: Tables::default(), restrictions: Vec::new() };
+        Evaluator { lookup, expansions: 0, sequences: Tables::default(), restrictions: Vec::new(), graph: None };
     match expr {
         Expr::Assign { name, params, value, domain } => {
             let bound: Names = params.iter().flatten().cloned().collect();

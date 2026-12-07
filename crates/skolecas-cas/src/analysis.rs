@@ -81,7 +81,13 @@ fn point_with(root: &Root, y: &Node) -> Result<Option<Expr>> {
     }
     let x = root.to_expr()?;
     let y = convert::to_expr(&y)?;
-    let y = if root.exact { y } else { numeric::approximate(&y, 12)? };
+    // Et punkt funnet numerisk er tilnærmet; bare svaret merkes, ikke arbeidet underveis.
+    let y = if root.exact {
+        y
+    } else {
+        crate::budget::mark_approximated();
+        numeric::approximate(&y, 12)?
+    };
     Ok(Some(Expr::Tuple(vec![x, y])))
 }
 

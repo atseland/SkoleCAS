@@ -36,6 +36,33 @@ thread_local! {
     static STATE: Cell<Option<State>> = const { Cell::new(None) };
     /// Er en del av svaret regnet numerisk (flyttall) fordi motoren ikke fant eksakt form?
     static APPROXIMATED: Cell<bool> = const { Cell::new(false) };
+    /// Kunne det numeriske søket ikke se alle løsningene?
+    static INCOMPLETE: Cell<bool> = const { Cell::new(false) };
+    /// Gir et søk som ikke ser alt, det det fant (merket [`mark_incomplete`]) i stedet for en feil?
+    static BEST_EFFORT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Det numeriske søket så ikke alle løsningene (svingninger tettere enn oppløsningen).
+pub(crate) fn mark_incomplete() {
+    INCOMPLETE.with(|f| f.set(true));
+}
+
+/// Les merket og nullstill det.
+pub(crate) fn take_incomplete() -> bool {
+    INCOMPLETE.with(|f| f.replace(false))
+}
+
+/// Gir søkene det de fant selv om de ikke ser alt, mens `job` kjører. For grafen, som viser punktene
+/// og sier fra, i stedet for å gi en feil. Kommandoene gir fortsatt feilen.
+pub(crate) fn best_effort<T>(job: impl FnOnce() -> T) -> T {
+    let before = BEST_EFFORT.with(|f| f.replace(true));
+    let out = job();
+    BEST_EFFORT.with(|f| f.set(before));
+    out
+}
+
+pub(crate) fn is_best_effort() -> bool {
+    BEST_EFFORT.with(Cell::get)
 }
 
 /// Motoren falt tilbake til numerikk midt i regningen; svaret er derfor bare tilnærmet.
@@ -129,12 +156,13 @@ pub(crate) fn run<T: Send>(inputs: &[&Expr], job: impl FnOnce() -> Result<T> + S
         return budgeted(job);
     }
     // Merket hører til tråden; bring det med tilbake fra stakktråden.
-    let (result, approximated) = std::thread::scope(|scope| {
+    let effort = is_best_effort();
+    let (result, approximated, incomplete) = std::thread::scope(|scope| {
         let thread = std::thread::Builder::new()
             .stack_size(LARGE_STACK)
             .spawn_scoped(scope, || {
-                let result = budgeted(job);
-                (result, take_approximated())
+                let result = best_effort_if(effort, || budgeted(job));
+                (result, take_approximated(), take_incomplete())
             })
             .map_err(|_| CasError::TooLarge)?;
         Ok::<_, CasError>(thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
@@ -142,7 +170,14 @@ pub(crate) fn run<T: Send>(inputs: &[&Expr], job: impl FnOnce() -> Result<T> + S
     if approximated {
         mark_approximated();
     }
+    if incomplete {
+        mark_incomplete();
+    }
     result
+}
+
+fn best_effort_if<T>(on: bool, job: impl FnOnce() -> T) -> T {
+    if on { best_effort(job) } else { job() }
 }
 
 fn budgeted<T>(job: impl FnOnce() -> Result<T>) -> Result<T> {

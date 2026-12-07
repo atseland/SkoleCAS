@@ -26,6 +26,7 @@ mod convert;
 mod error;
 mod factor;
 mod funcs;
+mod graph;
 mod growth;
 mod inequality;
 mod integrate;
@@ -55,9 +56,10 @@ use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
 pub use analysis::PointKind;
 pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
 pub use command::command_names;
-pub use command::{Mode, command_op, eval_command, is_command};
+pub use command::{Mode, command_op, eval_command, eval_graph, is_command};
 pub use condition::{Assumptions, Sign, display_latex, display_text};
 pub use error::{CasError, Result};
+pub use graph::{GRAPH_RANGE, GraphPoint, GraphPoints, Wanted, graph_points};
 pub use numeric::{decimalize, has_decimal};
 
 /// Har et kall siden forrige [`clear_approximation`] regnet noe numerisk fordi motoren ikke fant
@@ -506,8 +508,27 @@ fn given_ends(expr: &Expr, var: &str) -> Option<Ends> {
     Some(Ends { lower: value(bounds.lower), upper: value(bounds.upper) })
 }
 
-/// Nullpunktene til en funksjon som likninger `x = …`, eventuelt bare i et intervall.
+/// Området et numerisk søk går over for funksjonen `expr`: endene av definisjonsmengden den har,
+/// og [`graph::GRAPH_RANGE`] på en side som mangler en ende.
+fn given_range(expr: &Expr, var: &str) -> Option<(f64, f64)> {
+    let ends = given_ends(expr, var)?;
+    let side = |end: Option<(f64, Expr)>, default: f64| end.map_or(default, |(v, _)| v);
+    let (a, b) = (side(ends.lower, graph::GRAPH_RANGE.0), side(ends.upper, graph::GRAPH_RANGE.1));
+    (a < b).then_some((a, b))
+}
+
+/// Nullpunktene til en funksjon som likninger `x = …`, eventuelt bare i et intervall. Er noen av
+/// dem funnet numerisk, merkes svaret tilnærmet ([`was_approximated`]).
 pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
+    let found = roots_found(expr, var, range)?;
+    if found.iter().any(|r| !r.exact) {
+        budget::mark_approximated();
+    }
+    found.iter().map(|r| Ok(Expr::equation(Expr::symbol(var), r.to_expr()?))).collect()
+}
+
+/// Nullpunktene til [`roots`] som løsninger, med det de vet om hvor eksakte de er.
+fn roots_found(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<solve::Root>> {
     budget::run(&[expr], || {
         let body = body(expr)?;
         let (f, domain) = (function_node(expr)?, domain_of(expr, var)?);
@@ -528,19 +549,18 @@ pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Ex
             found = analysis::roots(&f, var, range, &domain);
         }
         // Et numerisk søk uten treff er ikke et bevis for at det ikke finnes nullpunkter.
-        let found = match (found, range) {
+        match (found, range) {
             (Ok(list), Some((a, b)))
                 if list.is_empty() && !solve::proves_no_roots(body, var, (a, b)) =>
             {
-                return Err(solve::nothing_found(a, b));
+                Err(solve::nothing_found(a, b))
             }
             (Err(CasError::CannotSolve), None) if solve::search_is_empty(body, var) => {
                 let (a, b) = solve::SEARCHED;
-                return Err(solve::nothing_found(a, b));
+                Err(solve::nothing_found(a, b))
             }
-            (found, _) => found?,
-        };
-        found.iter().map(|r| Ok(Expr::equation(Expr::symbol(var), r.to_expr()?))).collect()
+            (found, _) => found,
+        }
     })
 }
 

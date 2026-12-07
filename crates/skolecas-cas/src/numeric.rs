@@ -315,8 +315,16 @@ impl Fun {
 
 /// Alle røtter i `[a, b]`: oppløsningen økes til antallet står stille.
 pub(crate) fn all_roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Result<Vec<f64>> {
-    search::all_roots_in(f, a, b, &crate::budget::charge)
-        .map_or_else(|| unsupported(msg!("cas.rootsTooClose")), Ok)
+    let found = search::roots_in_checked(f, a, b, &crate::budget::charge);
+    if found.complete {
+        return Ok(found.points);
+    }
+    // Grafen viser det søket fant og sier fra; en kommando gir en feil.
+    if crate::budget::is_best_effort() && !crate::budget::exhausted() {
+        crate::budget::mark_incomplete();
+        return Ok(found.points);
+    }
+    unsupported(msg!("cas.rootsTooClose"))
 }
 
 /// Røtter i `[a, b]`.

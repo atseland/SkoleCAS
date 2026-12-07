@@ -40,6 +40,8 @@ pub struct GeoObject {
     pub(crate) named: bool,
     /// Et numerisk søk bak verdien kunne ikke se alle løsningene.
     pub(crate) incomplete: bool,
+    /// Noen av punktene bak verdien er funnet numerisk, ikke eksakt.
+    pub(crate) approximate: bool,
 }
 
 impl GeoObject {
@@ -52,6 +54,11 @@ impl GeoObject {
     /// kan mangle løsninger (og numrene på løsningene kan være forskjøvet).
     pub fn search_incomplete(&self) -> bool {
         self.incomplete
+    }
+
+    /// Verdien er funnet numerisk (et nullpunkt, et toppunkt eller en skjæring uten eksakt form).
+    pub fn search_approximate(&self) -> bool {
+        self.approximate
     }
 
     /// Objektene verdien avhenger av direkte.
@@ -185,16 +192,17 @@ impl State {
         {
             object.derived = derived;
         }
-        let Some((value, incomplete)) =
+        let Some((value, flags)) =
             self.objects.get(&id).map(|o| graph::watching(|| compute::evaluate(self, o)))
         else {
             return;
         };
-        if self.objects.get(&id).is_some_and(|o| o.value != value || o.incomplete != incomplete)
+        if self.objects.get(&id).is_some_and(|o| o.value != value || o.incomplete != flags.incomplete || o.approximate != flags.approximate)
             && let Ok(object) = self.get_mut(id)
         {
             object.value = value;
-            object.incomplete = incomplete;
+            object.incomplete = flags.incomplete;
+            object.approximate = flags.approximate;
         }
     }
 
@@ -516,6 +524,7 @@ impl Construction {
                 derived: None,
                 named: false,
                 incomplete: false,
+                approximate: false,
             };
             Arc::make_mut(&mut state.names).insert(name, id);
             state.objects.insert(id, Arc::new(object));

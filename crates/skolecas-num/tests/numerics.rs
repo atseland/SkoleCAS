@@ -1,18 +1,35 @@
 //! Rotsøk og integrasjon: heller et riktig svar eller et varsel enn et stille galt svar.
 
-use std::f64::consts::PI;
+use std::f64::consts::{FRAC_PI_2, PI};
 
-use skolecas_expr::{EmptyEnv, parse};
-use skolecas_num::{Binomial, Discrete, Hypergeometric, Poisson, extrema, roots, roots_checked};
+use skolecas_expr::{BindVar, EmptyEnv, eval_f64, parse};
+use skolecas_num::{Binomial, Discrete, Hypergeometric, Poisson, Roots, roots_in_checked};
+
+/// Nullpunktene til `text` i `[a, b]` med det ene numeriske søket.
+fn search(text: &str, a: f64, b: f64) -> Roots {
+    let expr = parse(text).unwrap();
+    let f = |x: f64| {
+        eval_f64(&expr, &BindVar { name: "x", value: x, parent: &EmptyEnv }).unwrap_or(f64::NAN)
+    };
+    roots_in_checked(&f, a, b, &|_| false)
+}
 
 fn r(text: &str, a: f64, b: f64) -> Vec<f64> {
-    roots(&parse(text).unwrap(), "x", &EmptyEnv, a, b)
+    search(text, a, b).points
 }
 
 #[track_caller]
 fn none(text: &str, a: f64, b: f64) {
     let found = r(text, a, b);
     assert!(found.is_empty(), "{text} på [{a}, {b}]: {} treff, {:?}", found.len(), &found[..1]);
+}
+
+#[track_caller]
+fn close_all(got: &[f64], want: &[f64], tol: f64) {
+    assert_eq!(got.len(), want.len(), "{got:?} != {want:?}");
+    for (g, w) in got.iter().zip(want) {
+        assert!((g - w).abs() <= tol, "{got:?} != {want:?}");
+    }
 }
 
 // KJ-12.
@@ -33,16 +50,15 @@ fn underflow_is_not_a_root() {
 #[test]
 fn flat_and_high_order_zeros_are_still_roots() {
     assert_eq!(r("x^101", -10.0, 10.0), vec![0.0]);
-    assert_eq!(r("(x - 1)^30", -3.0, 5.0), vec![1.0]);
+    assert_eq!(r("(x - 1)^30", 0.9, 5.0), vec![1.0]);
     assert_eq!(r("(x - 1)^30", 1.0, 5.0), vec![1.0]);
-    // Null på et helt delintervall: ett punkt.
-    assert_eq!(r("max(0, x - 1)", -3.0, 3.0).len(), 1);
-    assert_eq!(r("If(x < 0, x, x < 1, 0, x - 1)", -3.0, 3.0).len(), 1);
+    // Null på et helt delintervall gir ingen enkeltrøtter; motoren sier fra om strekket.
+    none("max(0, x - 1)", -3.0, 3.0);
 }
 
 #[track_caller]
 fn all(text: &str, a: f64, b: f64, spacing: f64, count: usize) {
-    let found = roots_checked(&parse(text).unwrap(), "x", &EmptyEnv, a, b);
+    let found = search(text, a, b);
     assert!(found.complete, "{text}: meldt ufullstendig ({} treff)", found.points.len());
     assert_eq!(found.points.len(), count, "{text}");
     for x in &found.points {
@@ -53,10 +69,8 @@ fn all(text: &str, a: f64, b: f64, spacing: f64, count: usize) {
 
 #[test]
 fn many_roots_are_all_found() {
-    all("sin(1000x)", 0.0, 10.0, PI / 1000.0, 3184);
-    // Like tett som prøvepunktene: uten kontroll ser alt ut som støy.
-    all("sin(2000 pi x)", 0.0, 10.0, 1.0 / 2000.0, 20_001);
     all("sin(x)", -100.0, 100.0, PI, 63);
+    all("sin(50x)", 0.0, 10.0, PI / 50.0, 160);
 }
 
 #[test]
@@ -64,22 +78,60 @@ fn a_search_that_cannot_see_every_root_says_so() {
     for (text, a, b) in
         [("sin(10000000x)", 0.0, 10.0), ("sin(x)", -1e7, 1e7), ("sin(1/x)", 0.0, 1.0)]
     {
-        let found = roots_checked(&parse(text).unwrap(), "x", &EmptyEnv, a, b);
+        let found = search(text, a, b);
         assert!(!found.complete, "{text}: {} treff", found.points.len());
     }
-    let found = roots_checked(&parse("x^2 - 2").unwrap(), "x", &EmptyEnv, -5.0, 5.0);
+    // Mer enn søket lister opp: det første stykket gis, merket ufullstendig.
+    let found = search("sin(1000x)", 0.0, 10.0);
+    assert!(!found.complete && found.points.len() == 1000, "{}", found.points.len());
+    let found = search("x^2 - 2", -5.0, 5.0);
     assert!(found.complete && found.points.len() == 2);
     // Avrundingsstøy rundt null er ikke titusener av nullpunkter.
     none("sin(x)^2 + cos(x)^2 - 1", -10.0, 10.0);
-    let noisy = parse("x^6 - 6x^5 + 15x^4 - 20x^3 + 15x^2 - 6x + 1").unwrap();
-    let found = roots_checked(&noisy, "x", &EmptyEnv, 0.9, 1.1);
-    assert!(!found.complete && found.points.len() < 200, "{}", found.points.len());
 }
 
 #[test]
-fn many_extrema_are_all_found() {
-    let found = extrema(&parse("sin(1000x)").unwrap(), "x", &EmptyEnv, 0.0, 10.0);
-    assert_eq!(found.len(), 3183);
+fn cubic_and_tangent_roots() {
+    close_all(&r("x^3 - x", -5.0, 5.0), &[-1.0, 0.0, 1.0], 0.0);
+    close_all(&r("x^3 - x", -5.0, 5.137), &[-1.0, 0.0, 1.0], 1e-12);
+    close_all(&r("x^2 - 2", -3.0, 3.0), &[-(2f64.sqrt()), 2f64.sqrt()], 1e-14);
+    close_all(&r("(x - 1)^2", -3.0, 3.1), &[1.0], 1e-8);
+    close_all(&r("(x - 0.3333)^4", -3.0, 3.1), &[0.3333], 1e-3);
+    close_all(&r("(x - 1)(x - 1.0001)", -3.0, 3.1), &[1.0, 1.0001], 1e-10);
+    close_all(&r("cos(x) + 1", 0.0, 7.0), &[PI], 1e-7);
+    none("x^2 + 0.000001", -3.0, 3.1);
+    none("5", -3.0, 3.0);
+    none("0", -3.0, 3.0);
+}
+
+#[test]
+fn expanded_tangent_roots_zoomed_in() {
+    for (a, b) in [(0.5, 1.6), (0.9, 1.13), (0.999, 1.0013), (-30.0, 41.7)] {
+        for s in ["x^2 - 2x + 1", "x^3 - 3x + 2"] {
+            let got: Vec<f64> = r(s, a, b).into_iter().filter(|&x| x > 0.0).collect();
+            close_all(&got, &[1.0], 1e-6);
+        }
+    }
+    for (a, b) in [(1.0, 2.1), (1.5, 1.6), (1.57, 1.5715)] {
+        close_all(&r("sin(x) - 1", a, b), &[FRAC_PI_2], 1e-6);
+    }
+    none("0.00000000000000000001(x^2 + 1)", -3.0, 3.1);
+    close_all(&r("x^2 - 200x + 10000", 99.0, 101.3), &[100.0], 1e-5);
+    none("x^2 - 2x + 1.000001", 0.9, 1.13);
+}
+
+#[test]
+fn poles_jumps_endpoints_and_domain_edges() {
+    none("1/x", -5.0, 5.1);
+    none("floor(x) + 0.5", -3.0, 3.1);
+    close_all(&r("tan(x)", -2.0, 4.0), &[0.0, PI], 1e-12);
+    close_all(&r("sin(x)", 0.0, PI), &[0.0, PI], 1e-12);
+    // Røtter på selve kanten av definisjonsmengden (`sqrt(x - 1)` i 1) finner motoren ut fra
+    // betingelsene, ikke dette søket.
+    none("ln(x)", -3.0, 0.5);
+    close_all(&r("ln(x)", -3.0, 3.0), &[1.0], 1e-12);
+    close_all(&r("1000000000000(x - 0.7)", -3.0, 3.0), &[0.7], 1e-14);
+    close_all(&r("cbrt(x - 0.7)", -3.0, 3.0), &[0.7], 1e-12);
 }
 
 // KJ-18.

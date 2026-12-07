@@ -13,7 +13,8 @@ use crate::expression;
 use crate::graph;
 use crate::lists;
 use crate::naming::{auto_name, is_valid_name, typed_number_name};
-use crate::search::{DEFAULT_RANGE, WHOLE_LINE};
+use crate::search::WHOLE_LINE;
+use skolecas_cas::GRAPH_RANGE;
 use crate::style::PALETTE;
 use crate::symbolic::{self, StateLookup};
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, SliderSpec};
@@ -70,11 +71,11 @@ fn no_points() -> GeoError {
     GeoError::InvalidDefinition(msg!("geo.noPoints"))
 }
 
-/// Meldingen når et numerisk søk i [`DEFAULT_RANGE`] ikke fant noe.
+/// Meldingen når et numerisk søk i [`GRAPH_RANGE`] ikke fant noe.
 fn none_in_range(kind: GraphKind, incomplete: bool) -> GeoError {
     const {
         assert!(
-            DEFAULT_RANGE.0 == -20.0 && DEFAULT_RANGE.1 == 20.0,
+            GRAPH_RANGE.0 == -20.0 && GRAPH_RANGE.1 == 20.0,
             "meldingene nevner intervallet"
         );
     }
@@ -587,9 +588,9 @@ impl Construction {
         let definition = graph::definition(&self.state, kind, ids, 0, WHOLE_LINE)?;
         graph::limited_search(&self.state, &definition)?;
         let (from, to) = WHOLE_LINE;
-        let (_, incomplete) =
+        let (_, flags) =
             graph::watching(|| graph::definitions(&self.state, kind, ids, from, to));
-        Some(none_in_range(kind, incomplete))
+        Some(none_in_range(kind, flags.incomplete))
     }
 
     /// Intervallet det er søkt numerisk i for å finne dette punktet på en graf, når det kan
@@ -623,7 +624,8 @@ impl Construction {
 
     /// Hvor mange punkter forslaget finner, og om det numeriske søket meldte at det kan mangle noen.
     pub fn suggestion_count_checked(&self, id: ObjectId, suggestion: Suggestion) -> (usize, bool) {
-        graph::watching(|| self.count_solutions(id, suggestion))
+        let (count, flags) = graph::watching(|| self.count_solutions(id, suggestion));
+        (count, flags.incomplete)
     }
 
     fn count_solutions(&self, id: ObjectId, suggestion: Suggestion) -> usize {

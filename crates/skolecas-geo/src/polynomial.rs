@@ -1,7 +1,7 @@
 //! Det geometrien leser ut av oppbygningen til et uttrykk uten den symbolske motoren: polynomgrad
 //! og koeffisienter. Linjer, plan, kjeglesnitt og grafsøk spør her.
 
-use skolecas_expr::polynomial::{Expansion, Polynomial, mentions};
+use skolecas_expr::polynomial::Expansion;
 use skolecas_expr::{BinaryOp, Env, Expr, UnaryOp};
 
 /// Hva en gradsjekk regner som polynom.
@@ -82,34 +82,6 @@ pub(crate) fn linear(expr: &Expr, env: &dyn Env) -> Option<[f64; 3]> {
     Some([x, y, one])
 }
 
-/// Høyeste grad som behandles som polynom i én variabel.
-const MAX_DEGREE: u32 = 60;
-
-/// Et polynom i én variabel.
-pub(crate) struct Univariate(Polynomial);
-
-impl Univariate {
-    /// Koeffisientene fra grad 0, uten avrundingsrester øverst; tom for nullpolynomet.
-    pub(crate) fn coefficients(&self) -> Option<Vec<f64>> {
-        let mut out: Vec<f64> =
-            (0..=self.0.degree()).map(|n| self.0.coefficient([n, 0, 0])).collect();
-        while out.last() == Some(&0.0) {
-            out.pop();
-        }
-        out.iter().all(|v| v.is_finite()).then_some(out)
-    }
-}
-
-/// `expr` som polynom i `var`, med verdiene fra `env` for alt annet. `None` når det ikke er et
-/// polynom ut fra oppbygningen.
-pub(crate) fn univariate(expr: &Expr, var: &str, env: &dyn Env) -> Option<Univariate> {
-    let variables = [var];
-    let constant = |e: &Expr| !mentions(e, &variables);
-    let expansion =
-        Expansion { variables: &variables, env, max_degree: MAX_DEGREE, constant: &constant };
-    expansion.polynomial(expr).map(Univariate)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -147,15 +119,6 @@ mod tests {
         assert_eq!(conic("x^0 + y"), None);
         assert_eq!(conic("x/(y - y)"), None);
         assert_eq!(conic("x y/4 - 2^2"), Some([0.0, 0.25, 0.0, 0.0, 0.0, -4.0]));
-        let search = |text: &str| {
-            univariate(&parse(text).unwrap(), "t", &EmptyEnv).and_then(|p| p.coefficients())
-        };
-        assert_eq!(search("(t + 1)^3/2 - t^3/2"), Some(vec![0.5, 1.5, 1.5]));
-        assert_eq!(search("t - t"), Some(Vec::new()));
-        assert_eq!(search("sqrt(4) t^60").map(|c| c.len()), Some(61));
-        for text in ["t^61", "t/t", "t/0", "1/0 + t", "t^0.5", "sin(t)", "2^t"] {
-            assert_eq!(search(text), None, "{text}");
-        }
     }
 
     #[test]
@@ -165,8 +128,5 @@ mod tests {
         assert_eq!(linear("x y"), None);
         let q = quadratic(&parse("(x - 1)^2 + 2 x y - y").unwrap(), &EmptyEnv);
         assert_eq!(q, Some([1.0, 2.0, 0.0, -2.0, -1.0, 1.0]));
-        let one =
-            univariate(&parse("0.1 t^2 + 0.2 t^2 - 0.3 t^2 + t - 1").unwrap(), "t", &EmptyEnv);
-        assert_eq!(one.and_then(|p| p.coefficients()), Some(vec![-1.0, 1.0]));
     }
 }

@@ -325,6 +325,39 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
     })
 }
 
+/// `Nullpunkt(f)` eller `Ekstremalpunkt(f)` (også med variabel, eller intervall `(f, a, b)`) som tall
+/// til grafen: det samme svaret som kommandoen gir, men sammen med om det er tilnærmet og om
+/// søket så alt ([`crate::graph_points`]). Intervallet gir de indre topp- og bunnpunktene.
+pub fn eval_graph(name: &str, args: &[Expr]) -> Result<crate::GraphPoints> {
+    let Some((op, row)) = lookup(name) else {
+        return Err(CasError::UnknownCommand(name.to_owned()));
+    };
+    let wanted = match command(op) {
+        Command::Roots => crate::Wanted::Roots,
+        Command::Extremum => crate::Wanted::Extrema,
+        _ => return Err(CasError::UnknownCommand(name.to_owned())),
+    };
+    let wrong = || CasError::Arguments {
+        command: name.to_owned(),
+        name: row.name(),
+        parameters: row.parameters(),
+    };
+    let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
+    let Some((first, rest)) = args.split_first() else { return Err(wrong()) };
+    let (f, hint) = function(first)?;
+    let f = keep_domain(first, f);
+    let (var, range) = match rest {
+        [] => (variable_of(&f, hint)?, None),
+        [v] => (symbol(v).ok_or_else(wrong)?.to_owned(), None),
+        [a, b] => (variable_of(&f, hint)?, Some((real(a)?, real(b)?))),
+        _ => return Err(wrong()),
+    };
+    if range.is_some_and(|(a, b)| !(a < b && a.is_finite() && b.is_finite())) {
+        return invalid(msg!("cas.invalidInterval"));
+    }
+    Ok(crate::graph_points(wanted, &f, &var, range))
+}
+
 /// Alle bladene i en kjede av `og`/`eller`.
 pub(crate) fn leaves<'a>(e: &'a Expr, op: BinaryOp, out: &mut Vec<&'a Expr>) {
     match e {

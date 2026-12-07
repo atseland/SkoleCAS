@@ -2,7 +2,7 @@
 
 use super::Charge;
 use super::bracket::{Half, bisection};
-use super::line::dedupe;
+use super::roots::dedupe;
 
 /// Halvering helt ned til maskinpresisjon.
 fn halve(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> f64 {

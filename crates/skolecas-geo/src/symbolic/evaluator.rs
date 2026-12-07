@@ -11,6 +11,14 @@ pub(super) struct Evaluator<'a> {
     /// Ulikheter fra definisjonsmengdene til funksjonene som er satt inn med argumenter som ikke
     /// kan avgjøres ennå (`f(x)` i `Løs(f(x) = 16)`). Kommandoen som bruker uttrykket, tar dem med.
     pub(super) restrictions: Vec<Expr>,
+    /// Spørres det etter punktene på en graf, legges svaret på `Nullpunkt`/`Ekstremalpunkt` her.
+    pub(super) graph: Option<GraphQuery>,
+}
+
+/// Et spørsmål om punkter på en graf: svaret står her når kommandoen er regnet ut.
+#[derive(Default)]
+pub(super) struct GraphQuery {
+    pub(super) answer: Option<cas::GraphPoints>,
 }
 
 /// Kommandoene som skal holde seg innenfor definisjonsmengdene til funksjonene i første argument.
@@ -266,6 +274,13 @@ impl Evaluator<'_> {
                 item = self.restricted(item, found);
             }
             ready.push(item);
+        }
+        if let Some(query) = &mut self.graph
+            && matches!(cas::command_op(name), Some(CasOp::Roots | CasOp::Extremum))
+        {
+            let points = cas::eval_graph(name, &ready).map_err(|e| e.message())?;
+            query.answer = Some(points);
+            return Ok(Expr::List(Vec::new()));
         }
         let result = cas::eval_command(name, &ready, cas::Mode::Exact).map_err(|e| e.message())?;
         Ok(match result {

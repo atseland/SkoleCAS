@@ -1,10 +1,9 @@
-//! Rotsøk for den symbolske motoren: adaptiv oppløsning i et intervall, hele tallinja og Newtons
-//! metode. Søket i [`super::interval`] (grafen) deler prøver og nullpunkter på en annen måte; de to
-//! gir ulike svar i grensetilfellene, og derfor står begge.
+//! Det ene numeriske rotsøket: adaptiv oppløsning i et intervall, hele tallinja og Newtons metode.
+//! Den symbolske motoren bruker det som reserve når en løsning ikke finnes eksakt, og er den eneste
+//! som kaller det for nullpunkter, ekstremalpunkter og skjæringer mellom grafer.
 
 use super::Charge;
 use super::bracket::{Half, bisection, golden_min, golden_min_abs};
-use super::interval::zero_within_rounding;
 
 /// Flest røtter et søk på hele tallinja lister opp.
 pub const MAX_ROOTS: usize = 20;
@@ -100,6 +99,32 @@ fn same_root(a: f64, b: f64) -> bool {
     (a - b).abs() <= 1e-6 * b.abs().max(1.0)
 }
 
+/// Mindre verdier enn dette tett ved en null betyr at funksjonen har underflytet.
+const UNDERFLOW: f64 = 1e-290;
+
+/// Er prøven `i` med verdien null et nullpunkt, og ikke bare et sted der funksjonen er blitt for
+/// liten for et flyttall (`exp(-x)` langt ute)?
+fn zero_is_root(f: &dyn Fn(f64) -> f64, xs: &[f64], ys: &[f64], i: usize) -> bool {
+    let before = i.checked_sub(1);
+    let after = (i + 1 < ys.len()).then_some(i + 1);
+    // Fortegnsskifte over punktet: funksjonen går gjennom null.
+    if let (Some(l), Some(r)) = (before, after)
+        && ys[l] * ys[r].signum() < 0.0
+    {
+        return true;
+    }
+    [before, after].into_iter().flatten().any(|outside| {
+        if !ys[outside].is_finite() {
+            return true;
+        }
+        // Halver mot kanten av nullområdet og se hvor små verdiene er der.
+        let (some, _) = bisection(xs[outside], xs[i], 60, |m| Half::first_if(f(m) != 0.0));
+        // Et nullpunkt av høy orden gir også ørsmå verdier, men bare helt inntil ett punkt.
+        let wide = (some - xs[i]).abs() > 1e-3 * (xs[outside] - xs[i]).abs();
+        f(some).abs() >= UNDERFLOW || !wide
+    })
+}
+
 fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut Vec<f64>) {
     let values: Vec<f64> = points.iter().map(|x| f(*x)).collect();
     for i in 0..points.len() {
@@ -114,7 +139,7 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut
             // Områder der funksjonen er konstant null gir ingen enkeltrøtter.
             let flat =
                 i > 0 && values[i - 1] == 0.0 || i + 1 < points.len() && values[i + 1] == 0.0;
-            if !flat {
+            if !flat && zero_is_root(f, points, &values, i) {
                 out.push(x);
             }
             continue;
@@ -206,8 +231,41 @@ pub(super) fn dedupe(mut roots: Vec<f64>) -> Vec<f64> {
 /// Flest røtter et intervallsøk lister opp.
 const MAX_INTERVAL_ROOTS: usize = 1000;
 
-/// Alle røtter i `[a, b]`: oppløsningen økes til antallet står stille.
-pub fn all_roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64, charge: Charge) -> Option<Vec<f64>> {
+/// Er funksjonen overalt så liten at fortegnsskiftene bare er avrundingsstøy
+/// (`sin(x)^2 + cos(x)^2 - 1`)?
+fn is_noise(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> bool {
+    const STEPS: usize = 4000;
+    const FLAT: f64 = 1e-12;
+    const NOISE_CHANGES: usize = 100;
+    let (mut last, mut changes) = (0.0f64, 0);
+    for i in 0..=STEPS {
+        let y = f(a + (b - a) * i as f64 / STEPS as f64);
+        if y.is_finite() && y.abs() >= FLAT {
+            return false;
+        }
+        if y.is_finite() && y != 0.0 {
+            changes += usize::from(last != 0.0 && (y > 0.0) != (last > 0.0));
+            last = y;
+        }
+    }
+    changes > NOISE_CHANGES
+}
+
+/// Røttene et intervallsøk fant.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Roots {
+    /// Sortert stigende.
+    pub points: Vec<f64>,
+    /// `false` når funksjonen svinger tettere enn søket kan se, så det kan mangle røtter.
+    pub complete: bool,
+}
+
+/// Alle røtter i `[a, b]`: oppløsningen økes til antallet står stille. Står det ikke stille (eller er
+/// det over [`MAX_INTERVAL_ROOTS`]), gis det fineste svaret, merket ufullstendig.
+pub fn roots_in_checked(f: &dyn Fn(f64) -> f64, a: f64, b: f64, charge: Charge) -> Roots {
+    if !(a < b && (b - a).is_finite()) || is_noise(f, a, b) {
+        return Roots { points: Vec::new(), complete: true };
+    }
     let mut found = sampled_roots(f, a, b, 4000, charge);
     for steps in [11_003, 31_009, 90_001] {
         if found.len() > MAX_INTERVAL_ROOTS || charge(steps as u64) {
@@ -215,11 +273,18 @@ pub fn all_roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64, charge: Charge) -> O
         }
         let finer = sampled_roots(f, a, b, steps, charge);
         if finer.len() == found.len() && finer.len() <= MAX_INTERVAL_ROOTS {
-            return Some(finer);
+            return Roots { points: finer, complete: true };
         }
         found = finer;
     }
-    None
+    found.truncate(MAX_INTERVAL_ROOTS);
+    Roots { points: found, complete: false }
+}
+
+/// Alle røtter i `[a, b]`, eller `None` når søket ikke ser dem alle. Se [`roots_in_checked`].
+pub fn all_roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64, charge: Charge) -> Option<Vec<f64>> {
+    let found = roots_in_checked(f, a, b, charge);
+    found.complete.then_some(found.points)
 }
 
 /// Røtter i `[a, b]`.
@@ -361,4 +426,12 @@ fn is_root(f: &dyn Fn(f64) -> f64, x: f64) -> bool {
     // Dobbeltrot: verdien må vokse klart når vi går bort fra punktet.
     let h = 1e-3 * x.abs().max(1.0);
     y.abs() < 1e-10 && f(x - h).abs() > 100.0 * y.abs() && f(x + h).abs() > 100.0 * y.abs()
+}
+
+/// Er verdien `y` i endepunktet `x` null innenfor avrundingsfeilen? `inner` er neste prøvepunkt.
+fn zero_within_rounding(f: &dyn Fn(f64) -> f64, x: f64, y: f64, inner: f64) -> bool {
+    // Et steg med Newtons metode flytter ikke x mer enn avrundingen av x selv.
+    let step = 1e-7 * (inner - x);
+    let slope = (f(x + step) - y) / step;
+    y.abs() < 1e-8 && (y / slope).abs() <= 16.0 * f64::EPSILON * x.abs().max(1.0)
 }

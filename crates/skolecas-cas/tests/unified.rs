@@ -129,9 +129,10 @@ fn symbolic_linear_systems_satisfy_their_equations() {
     assert!(solved > 80, "{solved}");
 }
 
-/// De to søkene i num (grafens og motorens) skal finne de samme røttene i greie tilfeller.
+/// Grafens nullpunkter og det numeriske søket i et intervall er ett og samme søk, og skal finne de
+/// samme røttene i greie tilfeller.
 #[test]
-fn both_root_searches_agree_on_well_behaved_functions() {
+fn graph_points_and_the_interval_search_agree_on_well_behaved_functions() {
     let mut rng = Rng(31);
     for _ in 0..150 {
         let mut roots: Vec<i64> = (0..1 + rng.below(3)).map(|_| rng.below(17) as i64 - 8).collect();
@@ -142,7 +143,9 @@ fn both_root_searches_agree_on_well_behaved_functions() {
         let text = format!("{}*{positive}", factors.join("*"));
         let f = p(&text);
         let want: Vec<f64> = roots.iter().map(|&r| r as f64 + 0.25).collect();
-        let graph = skolecas_num::roots_checked(&f, "x", &EmptyEnv, -10.0, 10.5);
+        let graph =
+            skolecas_cas::graph_points(skolecas_cas::Wanted::Roots, &f, "x", Some((-10.0, 10.5)));
+        let graph_xs: Vec<f64> = graph.points.iter().map(|p| p.x).collect();
         let motor: Vec<f64> = skolecas_cas::nsolve_interval(&f, "x", -10.0, 10.5)
             .unwrap_or_else(|e| panic!("{text}: {e}"))
             .iter()
@@ -152,7 +155,7 @@ fn both_root_searches_agree_on_well_behaved_functions() {
             })
             .collect();
         assert!(graph.complete, "{text}");
-        for found in [&graph.points, &motor] {
+        for found in [&graph_xs, &motor] {
             assert_eq!(found.len(), want.len(), "{text}: {found:?}");
             assert!(found.iter().zip(&want).all(|(a, b)| close(*a, *b, 1e-8)), "{text}: {found:?}");
         }

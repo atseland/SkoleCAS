@@ -28,7 +28,7 @@ pub use regression::{
     r_squared,
 };
 pub use sample::{Polyline, sample_function, sample_parametric};
-pub use search::{Extrema, Kind, Roots, extrema, extrema_checked, roots, roots_checked};
+pub use search::{Roots, roots_in_checked};
 pub use stats::{
     Bin, Quartiles, RunningSum, histogram_equal_width, mean, median, quartiles, stddev_population,
     stddev_sample, sum, variance_population, variance_sample,

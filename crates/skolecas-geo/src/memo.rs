@@ -8,6 +8,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::time::Duration;
 
+use skolecas_cas::GraphPoints;
 use skolecas_expr::Expr;
 
 use crate::expression;
@@ -22,8 +23,12 @@ const SLOW_FAILURE: Duration = Duration::from_secs(1);
 
 type Answer = Result<Expr, Message>;
 
+/// Svaret på et spørsmål om punkter på en graf.
+type Points = Result<GraphPoints, Message>;
+
 thread_local! {
     static ANSWERS: RefCell<HashMap<String, Answer>> = RefCell::new(HashMap::new());
+    static POINTS: RefCell<HashMap<String, Points>> = RefCell::new(HashMap::new());
 }
 
 fn names<'a>(expr: &'a Expr, stack: &mut Vec<String>, hooks: &mut Vec<(&'a str, &'a [Expr])>) {
@@ -104,6 +109,22 @@ pub(crate) fn put(key: String, answer: &Answer, cost: Duration) {
         return;
     }
     ANSWERS.with_borrow_mut(|a| {
+        if a.len() >= ENTRIES {
+            a.clear();
+        }
+        a.insert(key, answer.clone());
+    });
+}
+
+pub(crate) fn get_points(key: &str) -> Option<Points> {
+    POINTS.with_borrow(|a| a.get(key).cloned())
+}
+
+pub(crate) fn put_points(key: String, answer: &Points, cost: Duration) {
+    if cost < WORTH_KEEPING || (answer.is_err() && cost > SLOW_FAILURE) {
+        return;
+    }
+    POINTS.with_borrow_mut(|a| {
         if a.len() >= ENTRIES {
             a.clear();
         }
