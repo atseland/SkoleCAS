@@ -10,8 +10,10 @@ import Dialog from "./Dialog";
 import { newest } from "../queue";
 
 function Contents(props: { request: HelpRequest }) {
-  const [query, setQuery] = createSignal("");
-  const [category, setCategory] = createSignal<Category | null>(null);
+  const python = props.request.python;
+  const [query, setQuery] = createSignal(python?.query ?? "");
+  // Fra Python-editoren gjelder bare Python-kategorien; ellers vises den ikke (eksempler har ingen plass å havne).
+  const [category, setCategory] = createSignal<Category | null>(python ? "python" : null);
   const [items, setItems] = createSignal<HelpItem[]>([]);
   const [selected, setSelected] = createSignal(props.request.topic);
   const [details, setDetails] = createSignal<Help[]>([]);
@@ -51,6 +53,11 @@ function Contents(props: { request: HelpRequest }) {
   );
 
   async function insert(entry: Help, example: Example) {
+    if (python) {
+      setHelpRequest(undefined);
+      // Dialogen gir fokus tilbake først; deretter settes eksempelet inn i editoren.
+      return void requestAnimationFrame(() => python.insert(example.line));
+    }
     const origin = props.request.origin;
     const field = origin?.isConnected ? fieldOf(origin) : example.fields[0];
     let prepared;
@@ -98,14 +105,18 @@ function Contents(props: { request: HelpRequest }) {
           autocomplete="off"
           spellcheck={false}
         />
+        <Show when={!python}>
         <select
           aria-label={t("help.category")}
           value={category() ?? ""}
           onChange={(e) => setCategory((e.currentTarget.value || null) as Category | null)}
         >
           <option value="">{t("help.all")}</option>
-          <For each={CATEGORIES}>{(c) => <option value={c}>{t(`help.category.${c}`)}</option>}</For>
+          <For each={CATEGORIES.filter((c) => c !== "python")}>
+            {(c) => <option value={c}>{t(`help.category.${c}`)}</option>}
+          </For>
         </select>
+        </Show>
       </div>
       <p class="visually-hidden" aria-live="polite">
         {t("help.found", { n: items().length })}
@@ -160,7 +171,14 @@ function Contents(props: { request: HelpRequest }) {
                     {(example) => (
                       <li>
                         <div>
-                          <code data-example>{example.line}</code>
+                          <Show
+                            when={entry.category === "python"}
+                            fallback={<code data-example>{example.line}</code>}
+                          >
+                            <pre class="help-code" data-example>
+                              <code>{example.line}</code>
+                            </pre>
+                          </Show>
                           <Show when={example.setup.length > 0}>
                             <span>{t("help.setup", { lines: example.setup.join("; ") })}</span>
                           </Show>
@@ -168,7 +186,7 @@ function Contents(props: { request: HelpRequest }) {
                         <button
                           type="button"
                           class="chip"
-                          aria-label={t("help.insertExample", { example: example.line })}
+                          aria-label={t("help.insertExample", { example: example.line.split("\n")[0] })}
                           onClick={() => void insert(entry, example)}
                         >
                           {t("help.insert")}

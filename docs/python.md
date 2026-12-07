@@ -50,6 +50,24 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 - **Delappraden har sju knapper**, så topplinjen bryter app-velgeren til en egen linje under
   1240 px (var 1140 px; `layout-ux.css`).
 
+### F1-hjelpen for Python
+
+- **Kilden er `ui/src/components/pythonHelp.json`** (61 oppføringer, nb/nn/en). Samme fil leses av
+  `commands_help/python.rs` (`include_str!`) og av `e2e/python-help.test.mjs`, som kjører hvert
+  eksempel i Pyodide. Rediger bare den fila.
+- **Python-navnene ligger utenfor registeret** (`ENTRIES`, forslag, `is_registered`, søk i
+  kommandonavn): navn sammenlignes uten hensyn til store og små bokstaver, så `sum`, `min`, `max`,
+  `abs`, `round`, `sin` og `sqrt` ville kollidert med CAS-kommandoene. Oppføringene vises bare når
+  `help_list` får kategorien `python`; id-ene har forstavelsen `python:` (`python:math.sqrt`).
+  Testen `python_help_stays_outside_the_registry` vokter regelen.
+- **F1 i Python-editoren** (`PythonEditor.tsx`) åpner hjelpen med bare Python-kategorien, med ordet
+  ved markøren som søk. Eksempler er hele programmer (kodeblokk), og «Sett inn» legger dem i editoren:
+  på den tomme linjen markøren står på, ellers på en ny linje under. Forslag fra UI-agenten for
+  hjelpen (ikke brukerens beslutning): fra andre steder vises ikke Python-kategorien, siden
+  eksemplene ikke har noe sted å havne der.
+- **Eksamen:** innlimingssperren (`exam.ts`, lyttere på `document` i fangstfasen) dekker også
+  CodeMirror-editoren og dra-og-slipp; testet i `e2e/python-help-f1.test.mjs`.
+
 ## Kontrakter
 
 Det som er bygget (Rust, bølge 1). Typene står i `ui/src/generated/dto.ts` og

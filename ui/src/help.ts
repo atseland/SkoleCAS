@@ -27,6 +27,8 @@ export interface HelpRequest {
   topic?: string;
   /** Feltet hjelpen ble åpnet fra; eksempler settes inn der. */
   origin?: HTMLInputElement;
+  /** Satt når hjelpen åpnes fra Python-editoren: bare Python-kategorien vises, og eksempler settes inn der. */
+  python?: { query: string; insert: (code: string) => void };
 }
 
 export const [helpRequest, setHelpRequest] = createSignal<HelpRequest>();
@@ -47,6 +49,11 @@ export async function openHelp(input?: HTMLInputElement) {
     }
   }
   setHelpRequest({ topic, origin });
+}
+
+/** Vis hjelpen for Python-editoren, med ordet ved markøren som søk. */
+export function openPythonHelp(query: string, insert: (code: string) => void) {
+  setHelpRequest({ python: { query, insert } });
 }
 
 /** Settes mens koden selv skriver i et felt, så det ikke regnes som inntasting. */

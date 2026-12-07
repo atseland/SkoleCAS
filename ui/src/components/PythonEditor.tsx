@@ -19,6 +19,7 @@ import {
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { createEffect, onCleanup, onMount, untrack } from "solid-js";
+import { openPythonHelp } from "../help";
 import { t } from "../i18n";
 import { completion, type CompletionSettings } from "./pythonCompletion";
 import { liveCheck } from "./pythonLint";
@@ -176,6 +177,34 @@ export default function PythonEditor(props: {
   let shown = props.document.key;
   let lastStatus: string | null = null;
 
+  /** F1: hjelp for Python, med ordet ved markøren (eller det markerte) som søk. */
+  function help(v: EditorView) {
+    const { main } = v.state.selection;
+    const word = main.empty ? v.state.wordAt(main.head) : main;
+    const text = word ? v.state.sliceDoc(word.from, word.to) : "";
+    openPythonHelp(text.length <= 40 ? text.trim() : "", insert);
+    return true;
+  }
+
+  /**
+   * Sett et eksempelprogram inn på en egen linje under markøren, eller på den tomme linjen
+   * markøren står på, og gi editoren fokus.
+   */
+  function insert(code: string) {
+    if (!view) return;
+    const line = view.state.doc.lineAt(view.state.selection.main.head);
+    const blank = line.text.trim() === "";
+    const text = blank ? code : `\n${code}`;
+    const from = blank ? line.from : line.to;
+    view.dispatch({
+      changes: { from, to: line.to, insert: text },
+      selection: EditorSelection.cursor(from + text.length),
+      scrollIntoView: true,
+      userEvent: "input",
+    });
+    view.focus();
+  }
+
   const run = () => {
     props.onRun();
     return true;
@@ -222,6 +251,7 @@ export default function PythonEditor(props: {
         keymap.of([
           { key: "Shift-Enter", run },
           { key: "Mod-Enter", run },
+          { key: "F1", run: help },
           {
             key: "Escape",
             run: (v) => {

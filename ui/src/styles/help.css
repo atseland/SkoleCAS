@@ -221,6 +221,28 @@ dialog:has(.help) {
   overflow-wrap: anywhere;
 }
 
+/* Python-eksempler er hele programmer: flere linjer, innrykk bevart. */
+.help-examples li:has(.help-code) {
+  align-items: flex-start;
+}
+
+.help-code {
+  margin: 0;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  font-family: var(--code-font, monospace);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.help-detail .help-code code {
+  overflow-wrap: normal;
+}
+
 @media (max-width: 600px) {
   .help-body {
     grid-template-columns: 1fr;
