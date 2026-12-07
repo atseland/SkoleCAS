@@ -507,7 +507,7 @@ pub mod signature {
     pub const SUBSTITUTE: &[&str] = &["Uttrykk", "Variabel = verdi"];
     pub const FUNCTION: &[&str] = &["Funksjon"];
     pub const TANGENT: &[&str] = &["x-verdi", "Funksjon"];
-    pub const LIMIT: &[&str] = &["Funksjon", "Variabel", "Verdi"];
+    pub const LIMIT: &[&str] = &["Funksjon", "Variabel", "Verdi", "Side"];
     pub const NUMERIC: &[&str] = &["Uttrykk", "Antall siffer"];
     pub const PARTIAL_FRACTIONS: &[&str] = &["Brøk", "Variabel"];
     pub const SERIES: &[&str] = &["Uttrykk", "Variabel", "Fra", "Til"];
@@ -633,7 +633,7 @@ pub static COMMANDS: &[Command] = &[
     ),
     cas(C::Inflection, (1, 3), signature::FUNCTION, &[nb("Vendepunkt"), en("InflectionPoint")]),
     cas(C::Tangent, (2, 2), signature::TANGENT, &[both("Tangent")]),
-    cas(C::Limit, (2, 3), signature::LIMIT, &[nb("Grense"), nb("Grenseverdi"), en("Limit")]),
+    cas(C::Limit, (2, 4), signature::LIMIT, &[nb("Grense"), nb("Grenseverdi"), en("Limit")]),
     cas(C::Numeric, (1, 2), signature::NUMERIC, &[nb("Numerisk"), en("Numeric"), nb("Tilnærm")]),
     cas(
         C::PartialFractions,

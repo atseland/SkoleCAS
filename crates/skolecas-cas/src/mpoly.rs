@@ -16,6 +16,8 @@ use crate::node::{self, Cn, Node};
 
 const MAX_TERMS: usize = 5000;
 const MAX_EXPONENT: i64 = 200;
+/// Størst eksponenttall som skrives som en potens av en mindre generator.
+const SMALL_MULTIPLE: i64 = 6;
 
 #[derive(Debug, Default)]
 pub(crate) struct Gens {
@@ -24,6 +26,16 @@ pub(crate) struct Gens {
     radical: Vec<Option<(u32, BigRational)>>,
     /// La `e^-x` bli `1/e^x` i stedet for en egen generator.
     unify_exp: bool,
+    /// Største felles enhet for eksponentene til samme grunntall og samme ukjente del, så
+    /// `e^(-0.368 t)` er én generator (`e^(46 t/125)` i første potens) og ikke grad 46.
+    units: Vec<(Node, Node, BigRational)>,
+}
+
+/// Største rasjonale `g` slik at hver av tallene er et helt multiplum av `g`.
+fn rational_gcd(a: &BigRational, b: &BigRational) -> BigRational {
+    let denom = a.denom().lcm(b.denom());
+    let int = |r: &BigRational| (r.numer() * (&denom / r.denom())).abs();
+    BigRational::new(int(a).gcd(&int(b)), denom)
 }
 
 impl Gens {
@@ -36,6 +48,28 @@ impl Gens {
         for s in node.symbols() {
             self.index(Node::Sym(s));
         }
+        self.collect_units(node);
+    }
+
+    fn collect_units(&mut self, node: &Node) {
+        if let Node::Pow(b, x) = node
+            && x.as_num().is_none()
+        {
+            let (c, v) = node::split_coeff(x);
+            if !c.is_zero() {
+                match self.units.iter_mut().find(|(ub, uv, _)| ub == &**b && *uv == v) {
+                    Some((_, _, g)) => *g = rational_gcd(g, &c),
+                    None => self.units.push(((**b).clone(), v, c.abs())),
+                }
+            }
+        }
+        for c in node.children() {
+            self.collect_units(c);
+        }
+    }
+
+    fn unit(&self, b: &Node, v: &Node) -> Option<&BigRational> {
+        self.units.iter().find(|(ub, uv, _)| ub == b && uv == v).map(|(_, _, g)| g)
     }
 
     pub(crate) fn index(&mut self, g: Node) -> usize {
@@ -582,7 +616,13 @@ fn power(whole: &Node, b: &Node, x: &Node, gens: &mut Gens) -> Result<Rat> {
                 None => generator(whole.clone(), 1, gens),
             };
         }
-        let p = r.numer().to_i64().filter(|p| p.abs() <= MAX_EXPONENT);
+        // `e^(104/25)` er ett tall, ikke `(e^(1/25))^104`: en potens av en ukjent størrelse med så
+        // høy grad gjør alle brøker rundt den uhåndterlige. Tallrøtter (`2^(5/2)`) trekkes sammen
+        // av `radical`, og beholder derfor potensene.
+        let atomic = b.as_num().is_none()
+            && !b.has_symbols()
+            && r.numer().abs() > BigInt::from(SMALL_MULTIPLE);
+        let p = r.numer().to_i64().filter(|p| p.abs() <= MAX_EXPONENT && !atomic);
         return match p {
             Some(p) => {
                 let q = BigRational::new(BigInt::one(), r.denom().clone());
@@ -592,15 +632,18 @@ fn power(whole: &Node, b: &Node, x: &Node, gens: &mut Gens) -> Result<Rat> {
         };
     }
     let (c, v) = node::split_coeff(x);
-    let k = c.numer().to_i64().filter(|k| k.abs() <= MAX_EXPONENT);
+    // Eksponenten er `c·v = k · (enhet·v)`, med heltallig `k`.
+    // Små heltall (`e^(2x) - 1 = (e^x - 1)(e^x + 1)`) beholder potensene; store tall (`e^(-60k)`)
+    // ville ellers gitt polynomer av høy grad.
+    let unit = match gens.unit(b, &v) {
+        Some(g) if !g.is_zero() && c.numer().abs() > BigInt::from(SMALL_MULTIPLE) => g.clone(),
+        _ => BigRational::new(BigInt::one(), c.denom().clone()),
+    };
+    let k = (&c / &unit).to_integer().to_i64().filter(|k| k.abs() <= MAX_EXPONENT);
     let Some(mut k) = k else {
         return generator(whole.clone(), 1, gens);
     };
-    let mut v = if c.is_integer() {
-        v
-    } else {
-        node::mul(vec![node::num(BigRational::new(BigInt::one(), c.denom().clone())), v])
-    };
+    let mut v = if unit.is_one() { v } else { node::mul(vec![node::num(unit), v]) };
     if k < 0 && !gens.unify_exp {
         k = -k;
         v = node::neg(v);

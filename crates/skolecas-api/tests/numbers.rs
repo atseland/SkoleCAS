@@ -279,11 +279,9 @@ fn an_unwieldy_exact_answer_also_gets_a_decimal_value() {
     let sine = object(&mut h, "c = sin(30)");
     assert_eq!(lines(&sine["result"]), ["≈ -0.9880316241"]);
 
+    // En CAS-rad med desimaltall svarer med desimaltall (brukerens valg 2026-12-07).
     let row = cas(&mut h, 1, "1000*1.03^10");
-    assert_eq!(
-        lines(&row["row"]["result"]),
-        ["= 134391637934412192049/100000000000000000", "≈ 1343.916379"]
-    );
+    assert_eq!(lines(&row["row"]["result"]), ["≈ 1343.916379"]);
     // Løsninger og svar med ukjente står etter en pil, uten tillegg når de er overkommelige.
     let solved = cas(&mut h, 2, "Løs(x^2 = 2)");
     assert_eq!(lines(&solved["row"]["result"]).len(), 1, "{solved}");

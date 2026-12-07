@@ -187,6 +187,50 @@ fn derivative(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     crate::derivative(&f, &var, order)
 }
 
+/// Analysens fundamentalteorem: `d/dx ∫ f(t) dt` fra `a(x)` til `b(x)` er `f(b)·b' − f(a)·a'`.
+/// Integranden trenger ikke ha en elementær antiderivert. `None` når argumentene ikke har den
+/// formen, og da regnes uttrykket som vanlig.
+pub(super) fn fundamental_theorem(args: &[Expr]) -> Option<Result<Expr>> {
+    let Expr::Call { name, args: inner } = args.first()? else { return None };
+    if command_op(name) != Some(CasOp::Integral) {
+        return None;
+    }
+    let [body, Expr::Symbol(t), a, b] = inner.as_slice() else { return None };
+    let var = match &args[1..] {
+        [] => {
+            let mut free = b.free_symbols();
+            free.extend(a.free_symbols());
+            crate::solve::default_variable(&free).ok()?
+        }
+        [Expr::Symbol(v)] => v.clone(),
+        _ => return None,
+    };
+    let moves = |e: &Expr| e.free_symbols().contains(&var);
+    if *t == var || (!moves(a) && !moves(b)) || body.free_symbols().contains(&var) {
+        return None;
+    }
+    let term = |bound: &Expr| -> Result<Option<Expr>> {
+        if !moves(bound) {
+            return Ok(None);
+        }
+        let value = crate::substitute(body, t, bound)?;
+        let slope = crate::derivative(bound, &var, 1)?;
+        Ok(Some(Expr::binary(BinaryOp::Mul, value, slope)))
+    };
+    let result = (|| {
+        let upper = term(b)?;
+        let lower = term(a)?;
+        let sum = match (upper, lower) {
+            (Some(u), Some(l)) => Expr::binary(BinaryOp::Sub, u, l),
+            (Some(u), None) => u,
+            (None, Some(l)) => Expr::unary(skolecas_expr::UnaryOp::Neg, l),
+            (None, None) => return Err(CasError::CannotIntegrate),
+        };
+        crate::simplify(&sum)
+    })();
+    Some(result)
+}
+
 fn integral(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (f, hint) = function(first)?;
     match rest {
@@ -283,9 +327,19 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
 
 fn limit(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (f, hint) = function(first)?;
+    // Siste argument `+` eller `-` (tekst fra parseren) velger ensidig grense.
+    let (rest, above) = match rest {
+        [_, _, Expr::Text(t)] => match t.as_str() {
+            "+" => (&rest[..2], Some(true)),
+            "-" | "−" => (&rest[..2], Some(false)),
+            _ => return Err(CasError::InvalidInput(msg!("cas.limitSide"))),
+        },
+        [_, _, _] => return Err(CasError::InvalidInput(msg!("cas.limitSide"))),
+        _ => (rest, None),
+    };
     match rest {
-        [a] => crate::limit(&f, &variable_of(&f, hint)?, a),
-        [v, a] => crate::limit(&f, symbol(v).ok_or_else(wrong)?, a),
+        [a] => crate::limit_side(&f, &variable_of(&f, hint)?, a, above),
+        [v, a] => crate::limit_side(&f, symbol(v).ok_or_else(wrong)?, a, above),
         _ => Err(wrong()),
     }
 }

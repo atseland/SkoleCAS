@@ -75,7 +75,8 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.app("CAS");
     await enter(cas(1), "1000*1.03^10");
     const first = t.page.locator(".cas-row").first();
-    await t.until(async () => (await signs(first)).join() === "equals,approx", "to linjer i CAS");
+    // Brukerens valg 2026-12-07: en CAS-rad med desimaltall svarer med desimaltall.
+    await t.until(async () => (await signs(first)).join() === "approx", "desimalsvar i CAS");
 
     await t.app("Kalkulator");
     await enter(calculator(), "1000*1.03^10");

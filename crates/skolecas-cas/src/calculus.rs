@@ -313,6 +313,11 @@ fn creeps(f: &Node, x: &str, at: f64, side: f64) -> bool {
 }
 
 fn numeric_limit(f: &Node, x: &str, at: f64) -> Result<Node> {
+    numeric_limit_from(f, x, at, None)
+}
+
+/// Som [`numeric_limit`]; med `side` (`-1.0` eller `1.0`) følges bare den ene siden av et endelig punkt.
+fn numeric_limit_from(f: &Node, x: &str, at: f64, side: Option<f64>) -> Result<Node> {
     if numeric::has_steps(f) && at.is_infinite() {
         return Err(CasError::NoLimit);
     }
@@ -326,6 +331,11 @@ fn numeric_limit(f: &Node, x: &str, at: f64) -> Result<Node> {
     };
     let value = if at.is_infinite() {
         match follow(1.0) {
+            Approach::Value(v) => v,
+            _ => return Err(CasError::NoLimit),
+        }
+    } else if let Some(side) = side {
+        match follow(side) {
             Approach::Value(v) => v,
             _ => return Err(CasError::NoLimit),
         }
@@ -430,6 +440,31 @@ fn growth_at(f: &Node, x: &str, a: &Node) -> Option<Node> {
         (Some(v), None) | (None, Some(v)) => Some(v),
         (None, None) => None,
     }
+}
+
+/// Ensidig grense av `f` når `x → a` ovenfra (`above`) eller nedenfra. Mot `±∞` finnes bare én side,
+/// så der er svaret den vanlige grensen.
+pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(Node, bool)> {
+    let f = simplify(f)?;
+    if !f.depends_on(x) || is_infinite(a) {
+        return limit(&f, x, a);
+    }
+    let direction = if above { 1 } else { -1 };
+    let step = node::mul(vec![node::n(direction), node::pow(node::sym(x), node::n(-1))]);
+    let g = f.subs(x, &node::add(vec![a.clone(), step]));
+    let mut conditions = Vec::new();
+    if constraint::domain(&g, &mut conditions).is_ok()
+        && defined_towards(&conditions, x, true) == Some(false)
+    {
+        return nowhere();
+    }
+    if !numeric::has_steps(&f)
+        && let Some(v) = growth::limit(&g, x, true)
+    {
+        return Ok((simplify(&v)?, true));
+    }
+    let at = numeric::value(a).ok_or(CasError::NoLimit)?;
+    numeric_limit_from(&f, x, at, Some(f64::from(direction as i32))).map(|v| (v, false))
 }
 
 /// Grenseverdien av `f` når `x → a`. Det andre resultatet er usant for numeriske anslag.

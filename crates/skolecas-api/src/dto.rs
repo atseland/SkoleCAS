@@ -366,6 +366,10 @@ pub struct CasRowDto {
     pub result: Vec<ResultLine>,
     pub status: CasStatus,
     pub error: Option<ErrorDto>,
+    /// Raden er en sammenligning av tall som er avgjort: sann eller usann. Grensesnittet skriver
+    /// svaret med ord på valgt språk; `result` har en nøytral tekst («true»/«false»).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boolean: Option<bool>,
     /// Raden vises som et objekt i grafikken.
     pub shown: bool,
     /// Navnet raden definerer for senere rader.

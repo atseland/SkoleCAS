@@ -320,11 +320,15 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["Grense", "Limit", "Grenseverdi"],
         &[f(SYM, &["Funksjon", "Verdi"]), f(SYM, signature::LIMIT)],
         [
-            "Finner grenseverdien når variabelen nærmer seg en verdi.",
-            "Finn grenseverdien når variabelen nærmar seg ein verdi.",
-            "Finds the limit as the variable approaches a value.",
+            "Finner grenseverdien når variabelen nærmer seg en verdi. Fjerde argument er + for grensen ovenfra eller - for grensen nedenfra; utelat det for tosidig grense.",
+            "Finn grenseverdien når variabelen nærmar seg ein verdi. Fjerde argument er + for grensa ovanfrå eller - for grensa nedanfrå; utelat det for tosidig grense.",
+            "Finds the limit as the variable approaches a value. The fourth argument is + for the limit from above or - for the limit from below; leave it out for a two-sided limit.",
         ],
-        &[ex(SYM, "Grense(sin(x)/x, x, 0)"), ex(SYM, "Grense((2x + 1)/(x - 3), x, uendelig)")],
+        &[
+            ex(SYM, "Grense(sin(x)/x, x, 0)"),
+            ex(SYM, "Grense((2x + 1)/(x - 3), x, uendelig)"),
+            ex(SYM, "Grense(abs(x)/x, x, 0, +)"),
+        ],
     ),
     command(
         Category::Functions,

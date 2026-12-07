@@ -286,6 +286,14 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
     };
     let inputs: Vec<&Expr> = args.iter().collect();
     crate::budget::run(&inputs, || {
+        if command(op) == Command::Derivative
+            && let Some(result) = run::fundamental_theorem(args)
+        {
+            return match mode {
+                Mode::Exact => result,
+                Mode::Numeric { digits } => crate::numeric::approximate(&result?, digits),
+            };
+        }
         let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
         let solving =
             matches!(command(op), Command::Solve | Command::ComplexSolve | Command::NumericSolve);

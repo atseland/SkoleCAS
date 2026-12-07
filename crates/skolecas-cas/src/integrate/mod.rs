@@ -20,6 +20,7 @@ use crate::solve::{self, Domain};
 use crate::upoly::UPoly;
 use skolecas_num::quadrature;
 
+mod abs;
 mod definite;
 mod methods;
 mod peaks;
