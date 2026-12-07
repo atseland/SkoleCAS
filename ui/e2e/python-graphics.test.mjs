@@ -62,31 +62,39 @@ test("send lager punktlister og polylinje, utsnittet følger plottet, ett angre 
   assert.ok(Math.abs(view.xmin - 0) < 1e-6 && Math.abs(view.xmax - 6) < 1e-6, JSON.stringify(view));
   assert.ok(Math.abs((view.ymin + view.ymax) / 2 - 5.5) < 1e-6, JSON.stringify(view));
 
+  // Ett angresteg fjerner alt Python laget (utsnittet blir stående), og gjentak får det tilbake.
+  await app.rpc("undo");
+  await app.idle();
+  assert.deepEqual((await names()).filter(Boolean), []);
+  await app.rpc("redo");
+  await app.idle();
+  assert.equal((await names()).filter(Boolean).length, 3);
+
   // PunktPå på polylinjen og RegLin på listen virker etterpå.
+  await app.page.reload();
+  await app.idle();
+  await app.app("Graf");
   await app.type("P = PunktPå(målingLinje, 0.5)");
   await app.type("R = RegLin(måling)");
   assert.ok(await app.named("P"));
   assert.match(JSON.stringify((await app.named("R")).result), /1[.,]9/);
-  await app.rpc("delete_object", { id: (await app.named("P")).id });
-  await app.rpc("delete_object", { id: (await app.named("R")).id });
-
-  // Ett angresteg fjerner alt Python laget.
-  await app.rpc("undo");
-  await app.idle();
-  assert.deepEqual((await names()).filter(Boolean), []);
 });
 
 test("ny sending av samme navn oppdaterer listen, og dialogen sier det", async () => {
   await app.fresh();
-  await app.rpc("eval_input", { text: "måling = {(0, 0), (1, 1)}" });
-  const rows = await openDialog(PLOT);
+  await openDialog(PLOT);
+  await dialog().getByRole("button", { name: "Send", exact: true }).click();
+  await dialog().waitFor({ state: "detached" });
+  const before = await app.named("måling");
+  const rows = await openDialog(PLOT.replace("10.1]", "20.5]"));
   assert.match(rows[0], /måling.*oppdateres/);
   assert.doesNotMatch(rows[1], /oppdateres/);
   await dialog().getByRole("button", { name: "Send", exact: true }).click();
   await dialog().waitFor({ state: "detached" });
   assert.match(await toast().innerText(), /Oppdaterte måling/);
   const list = await app.named("måling");
-  assert.match(list.text, /\(5, 10\.1\)/);
+  assert.equal(list.id, before.id);
+  assert.match(list.text, /20\.5/);
   assert.equal((await names()).filter((n) => n === "måling").length, 1);
 });
 
@@ -98,7 +106,9 @@ test("avkryssing og utsnittsvalget følger med til motoren", async () => {
   await dialog().getByRole("button", { name: "Send", exact: true }).click();
   await dialog().waitFor({ state: "detached" });
   assert.deepEqual((await names()).filter(Boolean).sort(), ["måling", "målingLinje"].sort());
-  assert.equal((await app.rpc("view_state")).graphics, null);
+  // Uten valget står utsnittet slik det var (ikke plottets 0 til 6).
+  const view = (await app.rpc("view_state")).graphics;
+  assert.ok(!view || Math.abs(view.xmax - 6) > 0.5, JSON.stringify(view));
 });
 
 test("over 5 000 punkter gir beskjed om uttynning", async () => {
@@ -119,13 +129,24 @@ test("figurer uten linjer eller punkter har ikke knappen", async () => {
   assert.equal(await sendButton().count(), 0);
 });
 
-test("feil fra motoren vises i dialogen og ingenting endres", async () => {
+test("uten valgt serie er Send avslått og ingenting sendes", async () => {
   await app.fresh();
   await openDialog("import matplotlib.pyplot as plt\nplt.plot([1, 2], [1, 2], label='a')\nplt.show()");
   await dialog().getByRole("checkbox", { name: /a/ }).first().uncheck();
   // Ingen serier valgt: knappen er avslått og ingenting sendes.
   assert.equal(await dialog().getByRole("button", { name: "Send", exact: true }).getAttribute("aria-disabled"), "true");
   await dialog().getByRole("button", { name: "Avbryt" }).click();
+  assert.deepEqual((await names()).filter(Boolean), []);
+});
+
+test("feil fra motoren (for mange serier) vises i dialogen og ingenting endres", async () => {
+  await app.fresh();
+  await openDialog(
+    "import matplotlib.pyplot as plt\nfor i in range(51):\n    plt.plot([0, 1], [i, i + 1])\nplt.show()",
+  );
+  await dialog().getByRole("button", { name: "Send", exact: true }).click();
+  await dialog().getByRole("alert").waitFor();
+  assert.match(await dialog().getByRole("alert").innerText(), /serier/i);
   assert.deepEqual((await names()).filter(Boolean), []);
 });
 

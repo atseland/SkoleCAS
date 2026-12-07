@@ -60,5 +60,5 @@ test("Stopp mens kjøringen venter på en pakke", async () => {
   await app.setCode("import scipy\nprint('ok')");
   await app.run();
   await app.finished();
-  assert.match(await app.output().innerText(), /\nok/);
+  assert.match(await app.output().innerText(), /^ok/m);
 });
