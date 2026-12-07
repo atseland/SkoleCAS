@@ -94,7 +94,7 @@ fn hook(name: &str) -> Option<Hook> {
 }
 
 pub(crate) fn is_hook(name: &str) -> bool {
-    hook(name).is_some()
+    hook(name).is_some() || crate::paths::is_value_command(name)
 }
 
 /// Typesjekken og utregningen av en målefunksjon.

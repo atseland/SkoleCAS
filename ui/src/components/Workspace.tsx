@@ -15,6 +15,8 @@ import ToolsPanel from "./ToolsPanel";
 
 // three.js lastes først når 3D-panelet vises.
 const SpaceView = lazy(() => import("./SpaceView"));
+// CodeMirror og Ruff lastes først når Python-panelet vises, og Pyodide startes først da.
+const PythonPanel = lazy(() => import("./PythonPanel"));
 
 /** Smaleste panel, i piksler. */
 const MIN_WIDTH = 240;
@@ -62,6 +64,9 @@ function Content(props: { panel: PanelId }) {
       </Match>
       <Match when={props.panel === "table"}>
         <TablePanel />
+      </Match>
+      <Match when={props.panel === "python"}>
+        <PythonPanel />
       </Match>
       <Match when={props.panel === "graphics3d"}>
         <SpaceView />

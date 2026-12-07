@@ -1,3 +1,6 @@
+//! Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
+//! Flagget er `contract::EXAM_MODE_ENABLED`.
+//!
 //! Det eksamensmodus tillater, samlet ett sted: hva som er stengt ([`ExamRules`]), hvilke
 //! filkommandoer som kan kjøres, hva som skjer med vinduet ([`window`]) og hvilken fritekst fra før
 //! eksamen som holdes utenfor. Loggen og tilstanden ligger i [`crate::exam`]. Motoren, skallet og
@@ -134,6 +137,14 @@ impl FileChooser for Watched<'_> {
     fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
         self.show(|c| c.save_csv_path(suggested))
     }
+
+    fn open_python_path(&self) -> Option<PathBuf> {
+        self.show(|c| c.open_python_path())
+    }
+
+    fn save_python_path(&self, suggested: &str) -> Option<PathBuf> {
+        self.show(|c| c.save_python_path(suggested))
+    }
 }
 
 /// Dokumentvalgene uten teksten eleven kan ha skrevet inn i dem.
@@ -205,7 +216,7 @@ mod tests {
 
     #[test]
     fn an_unknown_file_command_is_refused_during_an_exam() {
-        let host = Mutex::new(Host::new(None));
+        let host = Mutex::new(Host::with_exam(None, true));
         assert!(FileCommand::begin(&host, "ny_import").is_ok());
         lock(&host).start_exam(false, 0).unwrap();
         assert!(FileCommand::begin(&host, "ny_import").is_err());

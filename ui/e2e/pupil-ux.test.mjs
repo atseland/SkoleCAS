@@ -1,11 +1,9 @@
 // Det elever og lærere møter i overgangene: regresjon fra regnearket til grafikken, svar uten
 // løsninger, forslag i smale vinduer, panelnavn og forklaringer, og fokus etter utskrift.
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { injectAxe, start } from "./harness.mjs";
 
-const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 let t;
 
 describe("Elev- og lærerflyt", () => {
@@ -23,7 +21,7 @@ describe("Elev- og lærerflyt", () => {
   };
   const violations = async () => {
     await t.idle();
-    if (!(await t.page.evaluate(() => "axe" in window))) await t.page.addScriptTag({ path: AXE });
+    await injectAxe(t.page);
     return t.page.evaluate(async () => {
       const result = await window.axe.run(document, {
         runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },

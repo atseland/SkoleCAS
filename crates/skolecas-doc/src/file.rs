@@ -15,8 +15,8 @@ use zip::result::ZipError;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::limits::{self, MAX_DOCUMENT_BYTES, MAX_FILE_BYTES};
-use crate::{DocError, Document, FormatVersion};
+use crate::limits::{self, MAX_DOCUMENT_BYTES, MAX_FILE_BYTES, MAX_PYTHON_FILE_BYTES};
+use crate::{DocError, Document, FormatVersion, PythonProgram};
 
 /// Filendelsen, uten punktum.
 pub const FILE_EXTENSION: &str = "skcas";
@@ -58,6 +58,9 @@ pub fn to_bytes(document: &Document) -> Result<Vec<u8>, DocError> {
     let readme = msg!("file.readme").in_language(document.settings.language.code());
     add(README_ENTRY, options, readme.as_bytes())?;
     add(DOCUMENT_ENTRY, options, &json)?;
+    for file in document.python.iter().flat_map(|p| &p.files) {
+        add(&PythonProgram::entry_name(&file.name), options, file.text.as_bytes())?;
+    }
     let bytes = zip.finish().map_err(archive_error)?.into_inner();
     check_file_size(bytes.len() as u64)?;
     Ok(bytes)
@@ -128,11 +131,42 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, DocError> {
         }
     };
     let found = format_version(head.format.as_ref())?;
-    if found.major == FormatVersion::CURRENT.major {
-        return Ok(serde_json::from_slice(&json)?);
+    let mut document: Document = if found.major == FormatVersion::CURRENT.major {
+        serde_json::from_slice(&json)?
+    } else {
+        let value: Value = serde_json::from_slice(&json)?;
+        serde_json::from_value(migrate(value)?)?
+    };
+    read_python(bytes, &mut document)?;
+    Ok(document)
+}
+
+/// Fyll inn teksten i Python-filene fra arkivet. En fil uten oppføring hører til en lagring
+/// fra en eldre app som ikke kjente `python/`; den går ut av listen i stedet for å bli tom.
+fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
+    let Some(program) = document.python.as_mut() else { return Ok(()) };
+    program.validate()?;
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(archive_error)?;
+    let mut kept = Vec::with_capacity(program.files.len());
+    for mut file in std::mem::take(&mut program.files) {
+        let name = PythonProgram::entry_name(&file.name);
+        let entry = match archive.by_name(&name) {
+            Ok(entry) => entry,
+            Err(ZipError::FileNotFound) => continue,
+            Err(error) => return Err(archive_error(error)),
+        };
+        let mut data = Vec::new();
+        entry.take(MAX_PYTHON_FILE_BYTES + 1).read_to_end(&mut data).map_err(archive_error)?;
+        if data.len() as u64 > MAX_PYTHON_FILE_BYTES {
+            let max = MAX_PYTHON_FILE_BYTES >> 20;
+            return Err(DocError::TooLarge(msg!("file.entryTooLarge", name = name, max = max)));
+        }
+        file.text = String::from_utf8(data)
+            .map_err(|_| DocError::Invalid(msg!("file.pythonNotText", name = &file.name)))?;
+        kept.push(file);
     }
-    let value: Value = serde_json::from_slice(&json)?;
-    Ok(serde_json::from_value(migrate(value)?)?)
+    program.files = kept;
+    Ok(())
 }
 
 #[derive(Deserialize)]

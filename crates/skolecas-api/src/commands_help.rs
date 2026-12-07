@@ -14,6 +14,7 @@ use crate::Session;
 
 mod complete;
 mod localize;
+mod python;
 mod registry;
 #[cfg(test)]
 mod tests;
@@ -72,6 +73,8 @@ pub enum Category {
     Cas,
     Lists,
     Text,
+    /// Python-delappen. Oppføringene ligger utenfor registeret (se `python.rs`).
+    Python,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -355,6 +358,9 @@ fn help_of(entry: &'static Entry, language: Language) -> HelpDto {
 /// Full hjelp for et navn (norsk, engelsk eller en annen godtatt skrivemåte). Noen navn har flere
 /// betydninger, f.eks. `Normal`.
 pub fn command_help(name: &str, language: Language) -> Vec<HelpDto> {
+    if python::is_id(name) {
+        return python::help(name, language);
+    }
     find(name).into_iter().map(|e| help_of(e, language)).collect()
 }
 
@@ -374,6 +380,10 @@ fn grouped(entry: &Entry, everything: bool) -> Place {
 /// Søk i hjelpen, med de beste treffene først. Uten søketekst listes alt: i den fulle listen
 /// «Mye brukt», så resten etter kategori og navn, og konstantene til slutt.
 pub fn command_list(query: &str, category: Option<Category>, language: Language) -> Vec<HelpItem> {
+    // Python-oppføringene vises bare når kategorien velges, aldri i den fulle listen.
+    if category == Some(Category::Python) {
+        return python::list(query, language);
+    }
     let query = complete::fold(query.trim());
     let mut found: Vec<(u32, Place, &'static Entry)> = registry::ENTRIES
         .iter()

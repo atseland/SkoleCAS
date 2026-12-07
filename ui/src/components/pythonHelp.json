@@ -1,0 +1,2188 @@
+{
+  "groups": [
+    {
+      "id": "basics",
+      "name": {
+        "nb": "Grunnleggende",
+        "nn": "Grunnleggjande",
+        "en": "Basics"
+      }
+    },
+    {
+      "id": "flow",
+      "name": {
+        "nb": "Løkker, valg og funksjoner",
+        "nn": "Løkker, val og funksjonar",
+        "en": "Loops, choices and functions"
+      }
+    },
+    {
+      "id": "lists",
+      "name": {
+        "nb": "Lister",
+        "nn": "Lister",
+        "en": "Lists"
+      }
+    },
+    {
+      "id": "math",
+      "name": {
+        "nb": "Matematikk (math)",
+        "nn": "Matematikk (math)",
+        "en": "Maths (math)"
+      },
+      "import": "import math"
+    },
+    {
+      "id": "random",
+      "name": {
+        "nb": "Tilfeldige tall (random)",
+        "nn": "Tilfeldige tal (random)",
+        "en": "Random numbers (random)"
+      },
+      "import": "import random"
+    },
+    {
+      "id": "numpy",
+      "name": {
+        "nb": "Tabeller og regning (numpy)",
+        "nn": "Tabellar og rekning (numpy)",
+        "en": "Arrays and calculation (numpy)"
+      },
+      "import": "import numpy as np"
+    },
+    {
+      "id": "plot",
+      "name": {
+        "nb": "Grafer og diagrammer (matplotlib)",
+        "nn": "Grafar og diagram (matplotlib)",
+        "en": "Graphs and charts (matplotlib)"
+      },
+      "import": "import matplotlib.pyplot as plt"
+    },
+    {
+      "id": "scipy",
+      "name": {
+        "nb": "Regresjon, likninger og sannsynlighet (scipy)",
+        "nn": "Regresjon, likningar og sannsyn (scipy)",
+        "en": "Regression, equations and probability (scipy)"
+      },
+      "import": "from scipy import stats, optimize, integrate"
+    }
+  ],
+  "entries": [
+    {
+      "id": "print",
+      "name": "print",
+      "aliases": [],
+      "group": "basics",
+      "description": {
+        "nb": "Skriver ut verdier i resultatfeltet. Flere verdier skilles med mellomrom.",
+        "nn": "Skriv ut verdiar i resultatfeltet. Fleire verdiar blir skilde med mellomrom.",
+        "en": "Prints values in the output area. Several values are separated by spaces."
+      },
+      "signatures": [
+        {
+          "label": "print(a, b, …)"
+        },
+        {
+          "label": "print(a, b, …, sep=\" \", end=\"\\n\")"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "r = 3",
+            "print(\"Radius:\", r)",
+            "print(\"Diameter:\", 2 * r)"
+          ]
+        },
+        {
+          "code": [
+            "print(1, 2, 3, sep=\" < \")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "input",
+      "name": "input",
+      "aliases": [],
+      "group": "basics",
+      "description": {
+        "nb": "Spør brukeren og venter på svar. Svaret er alltid tekst, så bruk int() eller float() for å regne med det.",
+        "nn": "Spør brukaren og ventar på svar. Svaret er alltid tekst, så bruk int() eller float() for å rekne med det.",
+        "en": "Asks the user and waits for an answer. The answer is always text, so use int() or float() to calculate with it."
+      },
+      "signatures": [
+        {
+          "label": "input(prompt)"
+        }
+      ],
+      "examples": [
+        {
+          "code": {
+            "nb": [
+              "import math",
+              "r = float(input(\"Radius: \"))",
+              "print(\"Areal:\", math.pi * r**2)"
+            ],
+            "nn": [
+              "import math",
+              "r = float(input(\"Radius: \"))",
+              "print(\"Areal:\", math.pi * r**2)"
+            ],
+            "en": [
+              "import math",
+              "r = float(input(\"Radius: \"))",
+              "print(\"Area:\", math.pi * r**2)"
+            ]
+          },
+          "answers": [
+            "2.5"
+          ]
+        },
+        {
+          "code": {
+            "nb": [
+              "navn = input(\"Hva heter du? \")",
+              "print(\"Hei,\", navn)"
+            ],
+            "nn": [
+              "namn = input(\"Kva heiter du? \")",
+              "print(\"Hei,\", namn)"
+            ],
+            "en": [
+              "name = input(\"What is your name? \")",
+              "print(\"Hello,\", name)"
+            ]
+          },
+          "answers": [
+            "Ada"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "int",
+      "name": "int",
+      "aliases": [],
+      "group": "basics",
+      "description": {
+        "nb": "Gjør om til et heltall. Desimalene kuttes bort, så int(3.9) gir 3.",
+        "nn": "Gjer om til eit heiltal. Desimalane blir kutta bort, så int(3.9) gir 3.",
+        "en": "Converts to a whole number. The decimals are cut off, so int(3.9) gives 3."
+      },
+      "signatures": [
+        {
+          "label": "int(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "a = int(\"12\")",
+            "print(a + 3)",
+            "print(int(3.9))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "float",
+      "name": "float",
+      "aliases": [],
+      "group": "basics",
+      "description": {
+        "nb": "Gjør om til et desimaltall. Bruk punktum, ikke komma: 2.5.",
+        "nn": "Gjer om til eit desimaltal. Bruk punktum, ikkje komma: 2.5.",
+        "en": "Converts to a decimal number. Use a point, not a comma: 2.5."
+      },
+      "signatures": [
+        {
+          "label": "float(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "x = float(\"2.5\")",
+            "print(x * 4)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "str",
+      "name": "str",
+      "aliases": [],
+      "group": "basics",
+      "description": {
+        "nb": "Gjør om til tekst, for eksempel for å sette sammen tall og tekst med +.",
+        "nn": "Gjer om til tekst, til dømes for å setje saman tal og tekst med +.",
+        "en": "Converts to text, for example to join numbers and text with +."
+      },
+      "signatures": [
+        {
+          "label": "str(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "n = 7",
+            "print(\"n = \" + str(n))",
+            "print(len(str(2**100)))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "round",
+      "name": "round",
+      "aliases": [],
+      "group": "basics",
+      "description": {
+        "nb": "Runder av til nærmeste heltall, eller til så mange desimaler du ber om. Tall midt mellom rundes til partall: round(2.5) gir 2.",
+        "nn": "Rundar av til næraste heiltal, eller til så mange desimalar du ber om. Tal midt mellom blir runda til partal: round(2.5) gir 2.",
+        "en": "Rounds to the nearest whole number, or to as many decimals as you ask for. Halves round to the even number: round(2.5) gives 2."
+      },
+      "signatures": [
+        {
+          "label": "round(x)"
+        },
+        {
+          "label": "round(x, ndigits)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import math",
+            "print(round(math.pi, 2))",
+            "print(round(2.5), round(3.5))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "abs",
+      "name": "abs",
+      "aliases": [],
+      "group": "basics",
+      "description": {
+        "nb": "Absoluttverdien, altså avstanden fra 0. abs(-4) gir 4.",
+        "nn": "Absoluttverdien, altså avstanden frå 0. abs(-4) gir 4.",
+        "en": "The absolute value, that is the distance from 0. abs(-4) gives 4."
+      },
+      "signatures": [
+        {
+          "label": "abs(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "a = 3",
+            "b = 8",
+            "print(f\"|a - b| = {abs(a - b)}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "len",
+      "name": "len",
+      "aliases": [],
+      "group": "basics",
+      "description": {
+        "nb": "Antall elementer i en liste, eller antall tegn i en tekst.",
+        "nn": "Talet på element i ei liste, eller talet på teikn i ein tekst.",
+        "en": "The number of items in a list, or the number of characters in a text."
+      },
+      "signatures": [
+        {
+          "label": "len(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "data = [4, 8, 15, 16, 23, 42]",
+            "print(len(data))",
+            "print(sum(data) / len(data))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "range",
+      "name": "range",
+      "aliases": [],
+      "group": "basics",
+      "description": {
+        "nb": "Tallene fra start opp til, men ikke med, stop. Brukes mest i for-løkker.",
+        "nn": "Tala frå start opp til, men ikkje med, stop. Blir mest brukt i for-løkker.",
+        "en": "The numbers from start up to, but not including, stop. Mostly used in for loops."
+      },
+      "signatures": [
+        {
+          "label": "range(stop)"
+        },
+        {
+          "label": "range(start, stop)"
+        },
+        {
+          "label": "range(start, stop, step)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "print(list(range(5)))",
+            "print(list(range(2, 20, 3)))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "operators",
+      "name": "+ - * / ** // %",
+      "aliases": [
+        "**",
+        "//",
+        "%"
+      ],
+      "group": "basics",
+      "description": {
+        "nb": "Regning: ** er potens, // er heltallsdivisjon og % gir resten. Bruk ** og ikke ^ for potens.",
+        "nn": "Rekning: ** er potens, // er heiltalsdivisjon og % gir resten. Bruk ** og ikkje ^ for potens.",
+        "en": "Arithmetic: ** is power, // is integer division and % gives the remainder. Use ** and not ^ for powers."
+      },
+      "signatures": [
+        {
+          "label": "a ** b"
+        },
+        {
+          "label": "a // b"
+        },
+        {
+          "label": "a % b"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "print(2 ** 10)",
+            "print(7 / 2)",
+            "print(17 // 5, 17 % 5)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "f-string",
+      "name": "f\"…{x}…\"",
+      "aliases": [
+        "f-string",
+        "f-streng"
+      ],
+      "group": "basics",
+      "description": {
+        "nb": "Tekst med verdier satt inn mellom krøllparenteser. {x:.2f} viser x med to desimaler.",
+        "nn": "Tekst med verdiar sette inn mellom krøllparentesar. {x:.2f} viser x med to desimalar.",
+        "en": "Text with values inserted between curly brackets. {x:.2f} shows x with two decimals."
+      },
+      "signatures": [
+        {
+          "label": "f\"… {x} …\""
+        },
+        {
+          "label": "f\"{x:.2f}\""
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import math",
+            "r = 2",
+            "A = math.pi * r**2",
+            "print(f\"r = {r}, A = {A:.2f}\")"
+          ]
+        },
+        {
+          "code": [
+            "for x in range(1, 6):",
+            "    print(f\"{x:>3} {x**2:>4} {x**3:>5}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "for",
+      "name": "for",
+      "aliases": [],
+      "group": "flow",
+      "description": {
+        "nb": "Gjentar de innrykkede linjene én gang for hver verdi.",
+        "nn": "Gjentek dei innrykte linjene éin gong for kvar verdi.",
+        "en": "Repeats the indented lines once for each value."
+      },
+      "signatures": [
+        {
+          "label": "for x in range(n):"
+        },
+        {
+          "label": "for x in data:"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "for x in range(-2, 3):",
+            "    y = x**2 - 1",
+            "    print(x, y)"
+          ]
+        },
+        {
+          "code": [
+            "K = 1000",
+            "for n in range(1, 6):",
+            "    K = K * 1.05",
+            "    print(n, round(K, 2))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "while",
+      "name": "while",
+      "aliases": [],
+      "group": "flow",
+      "description": {
+        "nb": "Gjentar de innrykkede linjene så lenge betingelsen er sann. Pass på at den blir usann til slutt, ellers stopper løkka aldri.",
+        "nn": "Gjentek dei innrykte linjene så lenge vilkåret er sant. Pass på at det blir usant til slutt, elles stoppar løkka aldri.",
+        "en": "Repeats the indented lines as long as the condition is true. Make sure it becomes false at some point, or the loop never stops."
+      },
+      "signatures": [
+        {
+          "label": "while condition:"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "K = 1000",
+            "n = 0",
+            "while K < 2000:",
+            "    K = K * 1.07",
+            "    n = n + 1",
+            "print(f\"n = {n}, K = {K:.2f}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "if",
+      "name": "if",
+      "aliases": [
+        "elif",
+        "else"
+      ],
+      "group": "flow",
+      "description": {
+        "nb": "Kjører linjer bare når en betingelse er sann. Sammenlign med ==, !=, <, >, <= og >=.",
+        "nn": "Køyrer linjer berre når eit vilkår er sant. Samanlikn med ==, !=, <, >, <= og >=.",
+        "en": "Runs lines only when a condition is true. Compare with ==, !=, <, >, <= and >=."
+      },
+      "signatures": [
+        {
+          "label": "if condition:"
+        },
+        {
+          "label": "elif condition:"
+        },
+        {
+          "label": "else:"
+        }
+      ],
+      "examples": [
+        {
+          "code": {
+            "nb": [
+              "a, b, c = 1, -2, -3",
+              "D = b**2 - 4*a*c",
+              "if D > 0:",
+              "    print(\"To løsninger\")",
+              "elif D == 0:",
+              "    print(\"Én løsning\")",
+              "else:",
+              "    print(\"Ingen løsninger\")"
+            ],
+            "nn": [
+              "a, b, c = 1, -2, -3",
+              "D = b**2 - 4*a*c",
+              "if D > 0:",
+              "    print(\"To løysingar\")",
+              "elif D == 0:",
+              "    print(\"Éi løysing\")",
+              "else:",
+              "    print(\"Inga løysing\")"
+            ],
+            "en": [
+              "a, b, c = 1, -2, -3",
+              "D = b**2 - 4*a*c",
+              "if D > 0:",
+              "    print(\"Two solutions\")",
+              "elif D == 0:",
+              "    print(\"One solution\")",
+              "else:",
+              "    print(\"No solutions\")"
+            ]
+          }
+        },
+        {
+          "code": {
+            "nb": [
+              "n = int(input(\"n = \"))",
+              "if n % 2 == 0:",
+              "    print(n, \"er et partall\")",
+              "else:",
+              "    print(n, \"er et oddetall\")"
+            ],
+            "nn": [
+              "n = int(input(\"n = \"))",
+              "if n % 2 == 0:",
+              "    print(n, \"er eit partal\")",
+              "else:",
+              "    print(n, \"er eit oddetal\")"
+            ],
+            "en": [
+              "n = int(input(\"n = \"))",
+              "if n % 2 == 0:",
+              "    print(n, \"is even\")",
+              "else:",
+              "    print(n, \"is odd\")"
+            ]
+          },
+          "answers": [
+            "7"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "def",
+      "name": "def",
+      "aliases": [
+        "return"
+      ],
+      "group": "flow",
+      "description": {
+        "nb": "Lager en egen funksjon. return gir svaret tilbake dit funksjonen ble brukt.",
+        "nn": "Lagar ein eigen funksjon. return gir svaret tilbake dit funksjonen vart brukt.",
+        "en": "Defines your own function. return gives the answer back to where the function was used."
+      },
+      "signatures": [
+        {
+          "label": "def f(x):"
+        },
+        {
+          "label": "    return …"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "def f(x):",
+            "    return x**2 - 4*x + 3",
+            "",
+            "for x in range(5):",
+            "    print(x, f(x))"
+          ]
+        },
+        {
+          "code": {
+            "nb": [
+              "import math",
+              "",
+              "def hypotenus(a, b):",
+              "    return math.sqrt(a**2 + b**2)",
+              "",
+              "print(hypotenus(3, 4))",
+              "print(hypotenus(5, 12))"
+            ],
+            "nn": [
+              "import math",
+              "",
+              "def hypotenus(a, b):",
+              "    return math.sqrt(a**2 + b**2)",
+              "",
+              "print(hypotenus(3, 4))",
+              "print(hypotenus(5, 12))"
+            ],
+            "en": [
+              "import math",
+              "",
+              "def hypotenuse(a, b):",
+              "    return math.sqrt(a**2 + b**2)",
+              "",
+              "print(hypotenuse(3, 4))",
+              "print(hypotenuse(5, 12))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "name": "list",
+      "aliases": [
+        "[ ]"
+      ],
+      "group": "lists",
+      "description": {
+        "nb": "En liste holder flere verdier i rekkefølge. data[0] er det første elementet og data[-1] det siste.",
+        "nn": "Ei liste held fleire verdiar i rekkjefølgje. data[0] er det første elementet og data[-1] det siste.",
+        "en": "A list holds several values in order. data[0] is the first item and data[-1] the last."
+      },
+      "signatures": [
+        {
+          "label": "[a, b, c]"
+        },
+        {
+          "label": "data[i]"
+        },
+        {
+          "label": "list(range(n))"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "data = [12, 15, 9, 20]",
+            "print(data[0], data[-1])",
+            "data[1] = 16",
+            "print(data)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "append",
+      "name": "append",
+      "aliases": [],
+      "group": "lists",
+      "description": {
+        "nb": "Legger til en verdi bakerst i en liste. Fin for å bygge opp en verditabell i en løkke.",
+        "nn": "Legg til ein verdi bakarst i ei liste. Fin for å byggje opp ein verditabell i ei løkke.",
+        "en": "Adds a value to the end of a list. Handy for building up a table of values in a loop."
+      },
+      "signatures": [
+        {
+          "label": "data.append(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "y = []",
+            "for x in range(6):",
+            "    y.append(x**2)",
+            "print(y)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sum",
+      "name": "sum",
+      "aliases": [],
+      "group": "lists",
+      "description": {
+        "nb": "Summen av tallene i en liste.",
+        "nn": "Summen av tala i ei liste.",
+        "en": "The sum of the numbers in a list."
+      },
+      "signatures": [
+        {
+          "label": "sum(data)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "print(sum([3, 5, 8]))",
+            "print(sum(range(1, 101)))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "min",
+      "name": "min",
+      "aliases": [],
+      "group": "lists",
+      "description": {
+        "nb": "Det minste tallet i en liste, eller det minste av flere tall.",
+        "nn": "Det minste talet i ei liste, eller det minste av fleire tal.",
+        "en": "The smallest number in a list, or the smallest of several numbers."
+      },
+      "signatures": [
+        {
+          "label": "min(data)"
+        },
+        {
+          "label": "min(a, b, …)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "data = [7, 3, 9, 1, 5]",
+            "print(min(data))",
+            "print(min(4, -2, 8))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "max",
+      "name": "max",
+      "aliases": [],
+      "group": "lists",
+      "description": {
+        "nb": "Det største tallet i en liste, eller det største av flere tall.",
+        "nn": "Det største talet i ei liste, eller det største av fleire tal.",
+        "en": "The largest number in a list, or the largest of several numbers."
+      },
+      "signatures": [
+        {
+          "label": "max(data)"
+        },
+        {
+          "label": "max(a, b, …)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "data = [7, 3, 9, 1, 5]",
+            "print(max(data))",
+            "print(f\"max - min = {max(data) - min(data)}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sorted",
+      "name": "sorted",
+      "aliases": [],
+      "group": "lists",
+      "description": {
+        "nb": "Gir en ny liste sortert i stigende rekkefølge. reverse=True gir synkende.",
+        "nn": "Gir ei ny liste sortert i stigande rekkjefølgje. reverse=True gir søkkjande.",
+        "en": "Gives a new list sorted in ascending order. reverse=True gives descending."
+      },
+      "signatures": [
+        {
+          "label": "sorted(data)"
+        },
+        {
+          "label": "sorted(data, reverse=True)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "data = [7, 3, 9, 1, 5]",
+            "s = sorted(data)",
+            "print(s)",
+            "print(sorted(data, reverse=True))",
+            "print(f\"median = {s[len(s) // 2]}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zip",
+      "name": "zip",
+      "aliases": [],
+      "group": "lists",
+      "description": {
+        "nb": "Går gjennom to lister samtidig, parvis. Fin for verditabeller med x og y.",
+        "nn": "Går gjennom to lister samstundes, parvis. Fin for verditabellar med x og y.",
+        "en": "Goes through two lists at the same time, in pairs. Handy for tables of x and y values."
+      },
+      "signatures": [
+        {
+          "label": "zip(xs, ys)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "xs = [0, 1, 2, 3]",
+            "ys = [1, 3, 5, 7]",
+            "for x, y in zip(xs, ys):",
+            "    print(x, y)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "list-comprehension",
+      "name": "[… for x in …]",
+      "aliases": [
+        "list comprehension"
+      ],
+      "group": "lists",
+      "description": {
+        "nb": "Lager en liste ved å regne ut et uttrykk for hver verdi, på én linje. Med if tas bare noen verdier med.",
+        "nn": "Lagar ei liste ved å rekne ut eit uttrykk for kvar verdi, på éi linje. Med if blir berre nokre verdiar tekne med.",
+        "en": "Builds a list by calculating an expression for each value, on one line. With if, only some values are kept."
+      },
+      "signatures": [
+        {
+          "label": "[f(x) for x in range(n)]"
+        },
+        {
+          "label": "[x for x in data if x > 0]"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "ys = [x**2 - 1 for x in range(-3, 4)]",
+            "print(ys)",
+            "print([n for n in range(1, 50) if n % 7 == 0])"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "math.sqrt",
+      "name": "math.sqrt",
+      "aliases": [
+        "sqrt"
+      ],
+      "group": "math",
+      "description": {
+        "nb": "Kvadratroten av et tall. Krever import math øverst i programmet.",
+        "nn": "Kvadratrota av eit tal. Krev import math øvst i programmet.",
+        "en": "The square root of a number. Needs import math at the top of the program."
+      },
+      "signatures": [
+        {
+          "label": "math.sqrt(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import math",
+            "a = 3",
+            "b = 4",
+            "c = math.sqrt(a**2 + b**2)",
+            "print(f\"c = {c}\")"
+          ]
+        },
+        {
+          "code": [
+            "import math",
+            "a, b, c = 1, -5, 6",
+            "D = b**2 - 4*a*c",
+            "x1 = (-b + math.sqrt(D)) / (2*a)",
+            "x2 = (-b - math.sqrt(D)) / (2*a)",
+            "print(x1, x2)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "math.pi",
+      "name": "math.pi",
+      "aliases": [
+        "pi",
+        "math.e"
+      ],
+      "group": "math",
+      "description": {
+        "nb": "Tallet π ≈ 3,14159. math.e er tallet e ≈ 2,71828.",
+        "nn": "Talet π ≈ 3,14159. math.e er talet e ≈ 2,71828.",
+        "en": "The number π ≈ 3.14159. math.e is the number e ≈ 2.71828."
+      },
+      "signatures": [
+        {
+          "label": "math.pi"
+        },
+        {
+          "label": "math.e"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import math",
+            "r = 5",
+            "print(f\"O = {2 * math.pi * r:.2f}\")",
+            "print(f\"A = {math.pi * r**2:.2f}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "math.sin",
+      "name": "math.sin",
+      "aliases": [
+        "math.cos",
+        "math.tan",
+        "sin",
+        "cos",
+        "tan"
+      ],
+      "group": "math",
+      "description": {
+        "nb": "Sinus, cosinus og tangens. Vinkelen må være i radianer; bruk math.radians for grader.",
+        "nn": "Sinus, cosinus og tangens. Vinkelen må vere i radianar; bruk math.radians for gradar.",
+        "en": "Sine, cosine and tangent. The angle must be in radians; use math.radians for degrees."
+      },
+      "signatures": [
+        {
+          "label": "math.sin(v)"
+        },
+        {
+          "label": "math.cos(v)"
+        },
+        {
+          "label": "math.tan(v)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import math",
+            "v = math.radians(30)",
+            "print(f\"sin 30° = {math.sin(v):.4f}\")",
+            "print(f\"cos 30° = {math.cos(v):.4f}\")",
+            "print(f\"tan 30° = {math.tan(v):.4f}\")"
+          ]
+        },
+        {
+          "code": [
+            "import math",
+            "c = 10",
+            "v = math.radians(35)",
+            "print(f\"a = {c * math.sin(v):.2f}\")",
+            "print(f\"b = {c * math.cos(v):.2f}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "math.asin",
+      "name": "math.asin",
+      "aliases": [
+        "math.acos",
+        "math.atan",
+        "asin",
+        "acos",
+        "atan"
+      ],
+      "group": "math",
+      "description": {
+        "nb": "Omvendte trigonometriske funksjoner: finner vinkelen. Svaret er i radianer; bruk math.degrees for grader.",
+        "nn": "Omvende trigonometriske funksjonar: finn vinkelen. Svaret er i radianar; bruk math.degrees for gradar.",
+        "en": "Inverse trigonometric functions: find the angle. The answer is in radians; use math.degrees for degrees."
+      },
+      "signatures": [
+        {
+          "label": "math.asin(x)"
+        },
+        {
+          "label": "math.acos(x)"
+        },
+        {
+          "label": "math.atan(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import math",
+            "a = 3",
+            "c = 5",
+            "v = math.degrees(math.asin(a / c))",
+            "print(f\"v = {v:.1f}°\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "math.radians",
+      "name": "math.radians",
+      "aliases": [
+        "math.degrees",
+        "radians",
+        "degrees"
+      ],
+      "group": "math",
+      "description": {
+        "nb": "Gjør om fra grader til radianer. math.degrees gjør om tilbake.",
+        "nn": "Gjer om frå gradar til radianar. math.degrees gjer om tilbake.",
+        "en": "Converts degrees to radians. math.degrees converts back."
+      },
+      "signatures": [
+        {
+          "label": "math.radians(x)"
+        },
+        {
+          "label": "math.degrees(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import math",
+            "print(math.radians(180))",
+            "print(math.degrees(math.pi / 2))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "math.log",
+      "name": "math.log",
+      "aliases": [
+        "math.log10",
+        "math.exp",
+        "ln",
+        "log",
+        "exp"
+      ],
+      "group": "math",
+      "description": {
+        "nb": "Den naturlige logaritmen ln x. Med et grunntall som andre argument, eller lg x med math.log10. math.exp(x) er eˣ.",
+        "nn": "Den naturlege logaritmen ln x. Med eit grunntal som andre argument, eller lg x med math.log10. math.exp(x) er eˣ.",
+        "en": "The natural logarithm ln x. With a base as the second argument, or lg x with math.log10. math.exp(x) is eˣ."
+      },
+      "signatures": [
+        {
+          "label": "math.log(x)"
+        },
+        {
+          "label": "math.log(x, base)"
+        },
+        {
+          "label": "math.log10(x)"
+        },
+        {
+          "label": "math.exp(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import math",
+            "n = math.log(2) / math.log(1.05)",
+            "print(f\"n = {n:.1f}\")",
+            "print(math.log10(1000), math.log(8, 2))"
+          ]
+        },
+        {
+          "code": [
+            "import math",
+            "for t in range(6):",
+            "    print(t, round(100 * math.exp(-0.3 * t), 2))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "math.comb",
+      "name": "math.comb",
+      "aliases": [
+        "math.perm",
+        "math.factorial"
+      ],
+      "group": "math",
+      "description": {
+        "nb": "Kombinatorikk: math.comb(n, k) er antall måter å velge k av n uten rekkefølge, math.perm(n, k) med rekkefølge, og math.factorial(n) er n!.",
+        "nn": "Kombinatorikk: math.comb(n, k) er talet på måtar å velje k av n utan rekkjefølgje, math.perm(n, k) med rekkjefølgje, og math.factorial(n) er n!.",
+        "en": "Combinatorics: math.comb(n, k) is the number of ways to choose k of n without order, math.perm(n, k) with order, and math.factorial(n) is n!."
+      },
+      "signatures": [
+        {
+          "label": "math.comb(n, k)"
+        },
+        {
+          "label": "math.perm(n, k)"
+        },
+        {
+          "label": "math.factorial(n)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import math",
+            "print(math.comb(34, 7))",
+            "print(math.perm(10, 3))",
+            "print(math.factorial(5))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "random.randint",
+      "name": "random.randint",
+      "aliases": [
+        "randint"
+      ],
+      "group": "random",
+      "description": {
+        "nb": "Et tilfeldig heltall fra og med a til og med b.",
+        "nn": "Eit tilfeldig heiltal frå og med a til og med b.",
+        "en": "A random whole number from a to b, both included."
+      },
+      "signatures": [
+        {
+          "label": "random.randint(a, b)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import random",
+            "N = 6000",
+            "k = 0",
+            "for i in range(N):",
+            "    if random.randint(1, 6) == 6:",
+            "        k = k + 1",
+            "print(f\"k/N = {k / N:.3f}\")",
+            "print(f\"1/6 = {1 / 6:.3f}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "random.random",
+      "name": "random.random",
+      "aliases": [],
+      "group": "random",
+      "description": {
+        "nb": "Et tilfeldig desimaltall fra og med 0 opp til 1.",
+        "nn": "Eit tilfeldig desimaltal frå og med 0 opp til 1.",
+        "en": "A random decimal number from 0 (included) up to 1."
+      },
+      "signatures": [
+        {
+          "label": "random.random()"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import random",
+            "N = 10000",
+            "k = 0",
+            "for i in range(N):",
+            "    x = random.random()",
+            "    y = random.random()",
+            "    if x**2 + y**2 < 1:",
+            "        k = k + 1",
+            "print(f\"π ≈ {4 * k / N}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "random.choice",
+      "name": "random.choice",
+      "aliases": [
+        "choice"
+      ],
+      "group": "random",
+      "description": {
+        "nb": "Velger et tilfeldig element fra en liste.",
+        "nn": "Vel eit tilfeldig element frå ei liste.",
+        "en": "Picks a random item from a list."
+      },
+      "signatures": [
+        {
+          "label": "random.choice(data)"
+        }
+      ],
+      "examples": [
+        {
+          "code": {
+            "nb": [
+              "import random",
+              "kast = [random.choice([\"kron\", \"mynt\"]) for i in range(10)]",
+              "print(kast)",
+              "print(kast.count(\"kron\"))"
+            ],
+            "nn": [
+              "import random",
+              "kast = [random.choice([\"krone\", \"mynt\"]) for i in range(10)]",
+              "print(kast)",
+              "print(kast.count(\"krone\"))"
+            ],
+            "en": [
+              "import random",
+              "flips = [random.choice([\"heads\", \"tails\"]) for i in range(10)]",
+              "print(flips)",
+              "print(flips.count(\"heads\"))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "np.array",
+      "name": "np.array",
+      "aliases": [
+        "numpy.array"
+      ],
+      "group": "numpy",
+      "description": {
+        "nb": "Lager en numpy-tabell. Regning skjer element for element, så x**2 kvadrerer alle tallene.",
+        "nn": "Lagar ein numpy-tabell. Rekninga skjer element for element, så x**2 kvadrerer alle tala.",
+        "en": "Creates a numpy array. Arithmetic works item by item, so x**2 squares every number."
+      },
+      "signatures": [
+        {
+          "label": "np.array([a, b, c])"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "x = np.array([1, 2, 3, 4])",
+            "print(x**2)",
+            "print(2 * x + 1)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "np.linspace",
+      "name": "np.linspace",
+      "aliases": [
+        "numpy.linspace"
+      ],
+      "group": "numpy",
+      "description": {
+        "nb": "num jevnt fordelte tall fra start til og med stop. Fin som x-verdier til en graf.",
+        "nn": "num jamt fordelte tal frå start til og med stop. Fin som x-verdiar til ein graf.",
+        "en": "num evenly spaced numbers from start to stop, both included. Good as x values for a graph."
+      },
+      "signatures": [
+        {
+          "label": "np.linspace(start, stop, num)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "x = np.linspace(0, 1, 5)",
+            "print(x)"
+          ]
+        },
+        {
+          "code": [
+            "import numpy as np",
+            "import matplotlib.pyplot as plt",
+            "x = np.linspace(-3, 3, 100)",
+            "plt.plot(x, x**2)",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "np.arange",
+      "name": "np.arange",
+      "aliases": [
+        "numpy.arange"
+      ],
+      "group": "numpy",
+      "description": {
+        "nb": "Som range, men gir en numpy-tabell og tillater desimaltall som steg. stop er ikke med.",
+        "nn": "Som range, men gir ein numpy-tabell og tillèt desimaltal som steg. stop er ikkje med.",
+        "en": "Like range, but gives a numpy array and allows decimal steps. stop is not included."
+      },
+      "signatures": [
+        {
+          "label": "np.arange(start, stop, step)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "x = np.arange(0, 2, 0.25)",
+            "print(x)",
+            "print(x**2)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "np.mean",
+      "name": "np.mean",
+      "aliases": [
+        "np.median",
+        "numpy.mean",
+        "numpy.median"
+      ],
+      "group": "numpy",
+      "description": {
+        "nb": "Gjennomsnittet av tallene. np.median gir medianen.",
+        "nn": "Gjennomsnittet av tala. np.median gir medianen.",
+        "en": "The mean (average) of the numbers. np.median gives the median."
+      },
+      "signatures": [
+        {
+          "label": "np.mean(data)"
+        },
+        {
+          "label": "np.median(data)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "data = np.array([4, 7, 7, 8, 10, 12])",
+            "print(np.mean(data))",
+            "print(np.median(data))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "np.std",
+      "name": "np.std",
+      "aliases": [
+        "numpy.std"
+      ],
+      "group": "numpy",
+      "description": {
+        "nb": "Standardavviket. ddof=1 gir standardavviket for et utvalg, som de fleste lærebøker bruker.",
+        "nn": "Standardavviket. ddof=1 gir standardavviket for eit utval, som dei fleste lærebøkene brukar.",
+        "en": "The standard deviation. ddof=1 gives the sample standard deviation, which most textbooks use."
+      },
+      "signatures": [
+        {
+          "label": "np.std(data)"
+        },
+        {
+          "label": "np.std(data, ddof=1)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "data = np.array([4, 7, 7, 8, 10, 12])",
+            "print(f\"{np.std(data):.3f}\")",
+            "print(f\"{np.std(data, ddof=1):.3f}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "np.sum",
+      "name": "np.sum",
+      "aliases": [
+        "numpy.sum"
+      ],
+      "group": "numpy",
+      "description": {
+        "nb": "Summen av alle tallene i tabellen.",
+        "nn": "Summen av alle tala i tabellen.",
+        "en": "The sum of all the numbers in the array."
+      },
+      "signatures": [
+        {
+          "label": "np.sum(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "n = np.arange(1, 11)",
+            "print(np.sum(n**2))",
+            "print(np.sum(1 / 2**n))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "np.sqrt",
+      "name": "np.sqrt",
+      "aliases": [
+        "numpy.sqrt"
+      ],
+      "group": "numpy",
+      "description": {
+        "nb": "Kvadratroten av hvert tall i en tabell. Virker også på ett tall.",
+        "nn": "Kvadratrota av kvart tal i ein tabell. Verkar òg på eitt tal.",
+        "en": "The square root of each number in an array. Also works on a single number."
+      },
+      "signatures": [
+        {
+          "label": "np.sqrt(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "x = np.array([1, 4, 9, 16])",
+            "print(np.sqrt(x))",
+            "print(np.sqrt(2))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "np.sin",
+      "name": "np.sin",
+      "aliases": [
+        "np.cos",
+        "np.tan",
+        "np.exp",
+        "np.log",
+        "np.pi",
+        "numpy.sin"
+      ],
+      "group": "numpy",
+      "description": {
+        "nb": "Sinus, cosinus, tangens, eˣ og ln x for hvert tall i en tabell. Vinkler er i radianer, og np.pi er π.",
+        "nn": "Sinus, cosinus, tangens, eˣ og ln x for kvart tal i ein tabell. Vinklar er i radianar, og np.pi er π.",
+        "en": "Sine, cosine, tangent, eˣ and ln x for each number in an array. Angles are in radians, and np.pi is π."
+      },
+      "signatures": [
+        {
+          "label": "np.sin(x)"
+        },
+        {
+          "label": "np.cos(x)"
+        },
+        {
+          "label": "np.tan(x)"
+        },
+        {
+          "label": "np.exp(x)"
+        },
+        {
+          "label": "np.log(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "import matplotlib.pyplot as plt",
+            "x = np.linspace(0, 2 * np.pi, 200)",
+            "plt.plot(x, np.sin(x))",
+            "plt.plot(x, np.cos(x))",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "np.polyfit",
+      "name": "np.polyfit",
+      "aliases": [
+        "numpy.polyfit"
+      ],
+      "group": "numpy",
+      "description": {
+        "nb": "Regresjon: finner koeffisientene til polynomet av grad deg som passer best med punktene. Høyeste grad kommer først.",
+        "nn": "Regresjon: finn koeffisientane til polynomet av grad deg som passar best med punkta. Høgaste grad kjem først.",
+        "en": "Regression: finds the coefficients of the polynomial of degree deg that best fits the points. The highest degree comes first."
+      },
+      "signatures": [
+        {
+          "label": "np.polyfit(x, y, deg)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "x = np.array([0, 1, 2, 3, 4])",
+            "y = np.array([1.1, 2.9, 5.2, 6.8, 9.1])",
+            "a, b = np.polyfit(x, y, 1)",
+            "print(f\"y = {a:.2f}x + {b:.2f}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "np.polyval",
+      "name": "np.polyval",
+      "aliases": [
+        "numpy.polyval"
+      ],
+      "group": "numpy",
+      "description": {
+        "nb": "Regner ut verdien til polynomet med koeffisientene p (høyeste grad først). x kan være en tabell.",
+        "nn": "Reknar ut verdien til polynomet med koeffisientane p (høgaste grad først). x kan vere ein tabell.",
+        "en": "Evaluates the polynomial with the coefficients p (highest degree first). x can be an array."
+      },
+      "signatures": [
+        {
+          "label": "np.polyval(p, x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "p = [1, -2, -3]",
+            "print(np.polyval(p, 3))",
+            "print(np.polyval(p, np.arange(-2, 5)))"
+          ]
+        },
+        {
+          "code": [
+            "import numpy as np",
+            "import matplotlib.pyplot as plt",
+            "x = np.array([0, 1, 2, 3, 4, 5])",
+            "y = np.array([2.0, 0.8, 0.3, 0.9, 2.2, 4.1])",
+            "p = np.polyfit(x, y, 2)",
+            "print(np.round(p, 3))",
+            "xs = np.linspace(0, 5, 100)",
+            "plt.scatter(x, y)",
+            "plt.plot(xs, np.polyval(p, xs))",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plt.plot",
+      "name": "plt.plot",
+      "aliases": [
+        "plot",
+        "matplotlib.pyplot.plot"
+      ],
+      "group": "plot",
+      "description": {
+        "nb": "Tegner en graf som linjer mellom punktene. Et tredje argument velger farge og strek, for eksempel \"r--\" for rød stiplet linje.",
+        "nn": "Teiknar ein graf som linjer mellom punkta. Eit tredje argument vel farge og strek, til dømes \"r--\" for raud stipla linje.",
+        "en": "Draws a graph as lines between the points. A third argument picks colour and line style, for example \"r--\" for a red dashed line."
+      },
+      "signatures": [
+        {
+          "label": "plt.plot(x, y)"
+        },
+        {
+          "label": "plt.plot(x, y, \"r--\", label=\"…\")"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "import matplotlib.pyplot as plt",
+            "x = np.linspace(-2, 4, 100)",
+            "plt.plot(x, x**2 - 2*x - 3)",
+            "plt.show()"
+          ]
+        },
+        {
+          "code": [
+            "import matplotlib.pyplot as plt",
+            "plt.plot([0, 1, 2, 3], [2, 3, 5, 4], \"ro--\")",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plt.scatter",
+      "name": "plt.scatter",
+      "aliases": [
+        "scatter"
+      ],
+      "group": "plot",
+      "description": {
+        "nb": "Tegner punkter uten linjer mellom, for eksempel målinger.",
+        "nn": "Teiknar punkt utan linjer mellom, til dømes målingar.",
+        "en": "Draws points without lines between them, for example measurements."
+      },
+      "signatures": [
+        {
+          "label": "plt.scatter(x, y)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import matplotlib.pyplot as plt",
+            "x = [1, 2, 3, 4, 5]",
+            "y = [2.1, 3.9, 6.2, 7.8, 10.1]",
+            "plt.scatter(x, y)",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plt.bar",
+      "name": "plt.bar",
+      "aliases": [
+        "bar"
+      ],
+      "group": "plot",
+      "description": {
+        "nb": "Søylediagram: én søyle med gitt høyde for hver x.",
+        "nn": "Søylediagram: éi søyle med gjeven høgd for kvar x.",
+        "en": "Bar chart: one bar of the given height for each x."
+      },
+      "signatures": [
+        {
+          "label": "plt.bar(x, height)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import matplotlib.pyplot as plt",
+            "x = [1, 2, 3, 4, 5, 6]",
+            "f = [9, 11, 8, 12, 10, 10]",
+            "plt.bar(x, f)",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plt.hist",
+      "name": "plt.hist",
+      "aliases": [
+        "hist"
+      ],
+      "group": "plot",
+      "description": {
+        "nb": "Histogram: deler tallene inn i intervaller og viser hvor mange som havner i hvert. bins er antall intervaller.",
+        "nn": "Histogram: deler tala inn i intervall og viser kor mange som hamnar i kvart. bins er talet på intervall.",
+        "en": "Histogram: splits the numbers into intervals and shows how many fall in each. bins is the number of intervals."
+      },
+      "signatures": [
+        {
+          "label": "plt.hist(data)"
+        },
+        {
+          "label": "plt.hist(data, bins=10)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import random",
+            "import matplotlib.pyplot as plt",
+            "data = [random.gauss(170, 8) for i in range(500)]",
+            "plt.hist(data, bins=15)",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plt.show",
+      "name": "plt.show",
+      "aliases": [
+        "show"
+      ],
+      "group": "plot",
+      "description": {
+        "nb": "Viser figuren du har tegnet, og neste plott starter på en ny figur. Figurer som ikke er vist, vises når programmet er ferdig.",
+        "nn": "Viser figuren du har teikna, og neste plott startar på ein ny figur. Figurar som ikkje er viste, blir viste når programmet er ferdig.",
+        "en": "Shows the figure you have drawn, and the next plot starts on a new figure. Figures not yet shown appear when the program ends."
+      },
+      "signatures": [
+        {
+          "label": "plt.show()"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "import matplotlib.pyplot as plt",
+            "x = np.linspace(-2, 2, 100)",
+            "plt.plot(x, x**2)",
+            "plt.show()",
+            "plt.plot(x, x**3)",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plt.title",
+      "name": "plt.title",
+      "aliases": [
+        "title"
+      ],
+      "group": "plot",
+      "description": {
+        "nb": "Overskrift over figuren.",
+        "nn": "Overskrift over figuren.",
+        "en": "A heading above the figure."
+      },
+      "signatures": [
+        {
+          "label": "plt.title(text)"
+        }
+      ],
+      "examples": [
+        {
+          "code": {
+            "nb": [
+              "import numpy as np",
+              "import matplotlib.pyplot as plt",
+              "t = np.linspace(0, 3, 100)",
+              "plt.plot(t, 4.9 * t**2)",
+              "plt.title(\"Fritt fall\")",
+              "plt.xlabel(\"t (s)\")",
+              "plt.ylabel(\"s (m)\")",
+              "plt.show()"
+            ],
+            "nn": [
+              "import numpy as np",
+              "import matplotlib.pyplot as plt",
+              "t = np.linspace(0, 3, 100)",
+              "plt.plot(t, 4.9 * t**2)",
+              "plt.title(\"Fritt fall\")",
+              "plt.xlabel(\"t (s)\")",
+              "plt.ylabel(\"s (m)\")",
+              "plt.show()"
+            ],
+            "en": [
+              "import numpy as np",
+              "import matplotlib.pyplot as plt",
+              "t = np.linspace(0, 3, 100)",
+              "plt.plot(t, 4.9 * t**2)",
+              "plt.title(\"Free fall\")",
+              "plt.xlabel(\"t (s)\")",
+              "plt.ylabel(\"s (m)\")",
+              "plt.show()"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "plt.xlabel",
+      "name": "plt.xlabel",
+      "aliases": [
+        "plt.ylabel",
+        "xlabel",
+        "ylabel"
+      ],
+      "group": "plot",
+      "description": {
+        "nb": "Tekst på x-aksen og y-aksen, gjerne med enhet.",
+        "nn": "Tekst på x-aksen og y-aksen, gjerne med eining.",
+        "en": "Labels on the x axis and the y axis, ideally with units."
+      },
+      "signatures": [
+        {
+          "label": "plt.xlabel(text)"
+        },
+        {
+          "label": "plt.ylabel(text)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import matplotlib.pyplot as plt",
+            "t = [0, 2, 4, 6, 8, 10]",
+            "T = [80, 62, 49, 40, 34, 30]",
+            "plt.plot(t, T, \"o-\")",
+            "plt.xlabel(\"t (min)\")",
+            "plt.ylabel(\"T (°C)\")",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plt.grid",
+      "name": "plt.grid",
+      "aliases": [
+        "grid"
+      ],
+      "group": "plot",
+      "description": {
+        "nb": "Tegner et rutenett, så det blir lettere å lese av grafen.",
+        "nn": "Teiknar eit rutenett, så det blir lettare å lese av grafen.",
+        "en": "Draws a grid so the graph is easier to read."
+      },
+      "signatures": [
+        {
+          "label": "plt.grid()"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "import matplotlib.pyplot as plt",
+            "x = np.linspace(-1, 3, 50)",
+            "plt.plot(x, 2*x + 1)",
+            "plt.grid()",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plt.legend",
+      "name": "plt.legend",
+      "aliases": [
+        "legend"
+      ],
+      "group": "plot",
+      "description": {
+        "nb": "Viser en forklaring med navnet på hver graf. Navnet gis med label= i plt.plot.",
+        "nn": "Viser ei forklaring med namnet på kvar graf. Namnet blir gjeve med label= i plt.plot.",
+        "en": "Shows a legend with the name of each graph. The name is given with label= in plt.plot."
+      },
+      "signatures": [
+        {
+          "label": "plt.legend()"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "import matplotlib.pyplot as plt",
+            "x = np.linspace(-2, 2, 100)",
+            "plt.plot(x, x**2, label=\"x²\")",
+            "plt.plot(x, x**3, label=\"x³\")",
+            "plt.legend()",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plt.axhline",
+      "name": "plt.axhline",
+      "aliases": [
+        "plt.axvline",
+        "axhline",
+        "axvline"
+      ],
+      "group": "plot",
+      "description": {
+        "nb": "Vannrett linje gjennom en y-verdi, eller loddrett linje gjennom en x-verdi med axvline. Fin for aksene og asymptoter.",
+        "nn": "Vassrett linje gjennom ein y-verdi, eller loddrett linje gjennom ein x-verdi med axvline. Fin for aksane og asymptotar.",
+        "en": "A horizontal line through a y value, or a vertical line through an x value with axvline. Good for the axes and asymptotes."
+      },
+      "signatures": [
+        {
+          "label": "plt.axhline(y)"
+        },
+        {
+          "label": "plt.axvline(x)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "import matplotlib.pyplot as plt",
+            "x = np.linspace(-3, 3, 100)",
+            "plt.plot(x, x**2 - 4)",
+            "plt.axhline(0, color=\"black\")",
+            "plt.axvline(0, color=\"black\")",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plt.xlim",
+      "name": "plt.xlim",
+      "aliases": [
+        "plt.ylim",
+        "xlim",
+        "ylim"
+      ],
+      "group": "plot",
+      "description": {
+        "nb": "Velger hvilken del av x-aksen og y-aksen som vises.",
+        "nn": "Vel kva del av x-aksen og y-aksen som blir vist.",
+        "en": "Chooses which part of the x axis and the y axis is shown."
+      },
+      "signatures": [
+        {
+          "label": "plt.xlim(a, b)"
+        },
+        {
+          "label": "plt.ylim(a, b)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "import matplotlib.pyplot as plt",
+            "x = np.linspace(-4, 4, 400)",
+            "plt.plot(x, 1 / x)",
+            "plt.xlim(-4, 4)",
+            "plt.ylim(-5, 5)",
+            "plt.show()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stats.linregress",
+      "name": "stats.linregress",
+      "aliases": [
+        "linregress",
+        "scipy.stats.linregress"
+      ],
+      "group": "scipy",
+      "description": {
+        "nb": "Lineær regresjon: stigningstall (slope), konstantledd (intercept) og korrelasjon (rvalue) for punktene.",
+        "nn": "Lineær regresjon: stigingstal (slope), konstantledd (intercept) og korrelasjon (rvalue) for punkta.",
+        "en": "Linear regression: slope, intercept and correlation (rvalue) for the points."
+      },
+      "signatures": [
+        {
+          "label": "stats.linregress(x, y)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "from scipy import stats",
+            "x = [1, 2, 3, 4, 5, 6]",
+            "y = [3.2, 4.8, 7.1, 8.9, 11.2, 12.8]",
+            "r = stats.linregress(x, y)",
+            "print(f\"y = {r.slope:.2f}x + {r.intercept:.2f}\")",
+            "print(f\"R² = {r.rvalue**2:.3f}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "optimize.curve_fit",
+      "name": "optimize.curve_fit",
+      "aliases": [
+        "curve_fit",
+        "scipy.optimize.curve_fit"
+      ],
+      "group": "scipy",
+      "description": {
+        "nb": "Tilpasser parametrene i en egen modellfunksjon f(x, a, b) til punktene. p0 er startverdier for parametrene.",
+        "nn": "Tilpassar parametrane i ein eigen modellfunksjon f(x, a, b) til punkta. p0 er startverdiar for parametrane.",
+        "en": "Fits the parameters of your own model function f(x, a, b) to the points. p0 holds starting values for the parameters."
+      },
+      "signatures": [
+        {
+          "label": "optimize.curve_fit(f, x, y)"
+        },
+        {
+          "label": "optimize.curve_fit(f, x, y, p0=[a, b])"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "from scipy import optimize",
+            "",
+            "def f(x, a, b):",
+            "    return a * b**x",
+            "",
+            "x = np.array([0, 1, 2, 3, 4])",
+            "y = np.array([50, 61, 74, 91, 110])",
+            "(a, b), _ = optimize.curve_fit(f, x, y, p0=[50, 1.2])",
+            "print(f\"f(x) = {a:.1f} · {b:.3f}^x\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "optimize.fsolve",
+      "name": "optimize.fsolve",
+      "aliases": [
+        "fsolve",
+        "scipy.optimize.fsolve"
+      ],
+      "group": "scipy",
+      "description": {
+        "nb": "Løser f(x) = 0 numerisk, med start i x0. Svaret er en tabell, så bruk [0] for å få tallet.",
+        "nn": "Løyser f(x) = 0 numerisk, med start i x0. Svaret er ein tabell, så bruk [0] for å få talet.",
+        "en": "Solves f(x) = 0 numerically, starting at x0. The answer is an array, so use [0] to get the number."
+      },
+      "signatures": [
+        {
+          "label": "optimize.fsolve(f, x0)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "import numpy as np",
+            "from scipy import optimize",
+            "",
+            "def f(x):",
+            "    return np.exp(x) - 3*x",
+            "",
+            "print(optimize.fsolve(f, 0)[0])",
+            "print(optimize.fsolve(f, 2)[0])"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "optimize.brentq",
+      "name": "optimize.brentq",
+      "aliases": [
+        "brentq",
+        "scipy.optimize.brentq"
+      ],
+      "group": "scipy",
+      "description": {
+        "nb": "Finner et nullpunkt for f mellom a og b. f(a) og f(b) må ha ulikt fortegn.",
+        "nn": "Finn eit nullpunkt for f mellom a og b. f(a) og f(b) må ha ulikt forteikn.",
+        "en": "Finds a zero of f between a and b. f(a) and f(b) must have opposite signs."
+      },
+      "signatures": [
+        {
+          "label": "optimize.brentq(f, a, b)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "from scipy import optimize",
+            "",
+            "def f(x):",
+            "    return x**3 - 2*x - 5",
+            "",
+            "x = optimize.brentq(f, 2, 3)",
+            "print(f\"x = {x:.6f}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "integrate.quad",
+      "name": "integrate.quad",
+      "aliases": [
+        "quad",
+        "scipy.integrate.quad"
+      ],
+      "group": "scipy",
+      "description": {
+        "nb": "Bestemt integral av f fra a til b, regnet ut numerisk. Gir svaret og et anslag for feilen.",
+        "nn": "Bestemt integral av f frå a til b, rekna ut numerisk. Gir svaret og eit overslag over feilen.",
+        "en": "The definite integral of f from a to b, computed numerically. Returns the answer and an error estimate."
+      },
+      "signatures": [
+        {
+          "label": "integrate.quad(f, a, b)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "from scipy import integrate",
+            "",
+            "def f(x):",
+            "    return x**2",
+            "",
+            "I, err = integrate.quad(f, 0, 3)",
+            "print(f\"I = {I:.4f}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stats.norm",
+      "name": "stats.norm",
+      "aliases": [
+        "norm",
+        "scipy.stats.norm"
+      ],
+      "group": "scipy",
+      "description": {
+        "nb": "Normalfordelingen med forventning loc og standardavvik scale. cdf gir sannsynligheten P(X ≤ x), og ppf går motsatt vei.",
+        "nn": "Normalfordelinga med forventing loc og standardavvik scale. cdf gir sannsynet P(X ≤ x), og ppf går motsett veg.",
+        "en": "The normal distribution with mean loc and standard deviation scale. cdf gives the probability P(X ≤ x), and ppf goes the other way."
+      },
+      "signatures": [
+        {
+          "label": "stats.norm.cdf(x, loc, scale)"
+        },
+        {
+          "label": "stats.norm.ppf(p, loc, scale)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "from scipy import stats",
+            "p = stats.norm.cdf(180, loc=170, scale=8)",
+            "print(f\"P(X ≤ 180) = {p:.4f}\")",
+            "print(f\"P(X > 180) = {1 - p:.4f}\")",
+            "print(f\"{stats.norm.ppf(0.95, loc=170, scale=8):.1f}\")"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stats.binom",
+      "name": "stats.binom",
+      "aliases": [
+        "binom",
+        "scipy.stats.binom"
+      ],
+      "group": "scipy",
+      "description": {
+        "nb": "Binomisk fordeling: n forsøk med sannsynlighet p hver gang. pmf gir P(X = k) og cdf gir P(X ≤ k).",
+        "nn": "Binomisk fordeling: n forsøk med sannsyn p kvar gong. pmf gir P(X = k) og cdf gir P(X ≤ k).",
+        "en": "Binomial distribution: n trials with probability p each time. pmf gives P(X = k) and cdf gives P(X ≤ k)."
+      },
+      "signatures": [
+        {
+          "label": "stats.binom.pmf(k, n, p)"
+        },
+        {
+          "label": "stats.binom.cdf(k, n, p)"
+        }
+      ],
+      "examples": [
+        {
+          "code": [
+            "from scipy import stats",
+            "n = 10",
+            "p = 1 / 6",
+            "print(f\"P(X = 2) = {stats.binom.pmf(2, n, p):.4f}\")",
+            "print(f\"P(X ≤ 2) = {stats.binom.cdf(2, n, p):.4f}\")"
+          ]
+        }
+      ]
+    }
+  ]
+}

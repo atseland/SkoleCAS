@@ -16,7 +16,7 @@ fn catalog(language: &str) -> std::collections::BTreeMap<String, String> {
 }
 
 fn host(language: Language) -> Host {
-    let mut host = Host::new(None);
+    let mut host = Host::with_exam(None, true);
     let mut settings = host.app_settings();
     settings.language = Some(language);
     host.set_app_settings(settings).unwrap();

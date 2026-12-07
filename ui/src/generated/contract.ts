@@ -24,6 +24,7 @@ export type Command =
   | "cas_rows"
   | "cas_show"
   | "cas_substitution"
+  | "check_before_closing"
   | "close_window"
   | "conic_form"
   | "customtool_candidates"
@@ -80,6 +81,12 @@ export type Command =
   | "probability_test"
   | "protocol"
   | "protocol_step"
+  | "python_export_file"
+  | "python_files"
+  | "python_open_file"
+  | "python_save_bytes"
+  | "python_set_files"
+  | "python_to_graphics"
   | "recent_files"
   | "recover"
   | "recoverable"
@@ -150,6 +157,9 @@ export const FILE_COMMANDS: readonly Command[] = [
   "export_protocol",
   "sheet_import_csv",
   "sheet_export_csv",
+  "python_open_file",
+  "python_export_file",
+  "python_save_bytes",
 ];
 
 export const DISTRIBUTIONS = [
@@ -182,6 +192,7 @@ export const APPS = [
   "threeD",
   "probability",
   "calculator",
+  "python",
 ] as const;
 export type AppId = (typeof APPS)[number];
 export const VIEWS = [
@@ -259,12 +270,21 @@ export const ENGINE_PANIC = "enginePanic";
 /** Foran navnet på et verktøy brukeren har laget. */
 export const CUSTOM_TOOL_PREFIX = "custom:";
 
+/** Om eksamensmodus kan startes. Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); se docs/eksamensmodus.md. */
+export const EXAM_MODE_ENABLED = false;
+
 /** Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler. */
 export const POINT_LABEL_PX = 14;
 /** Lengden på sporet til en glider i grafikkfeltet, i skjermpiksler. */
 export const SLIDER_PX = 140;
 /** Radien til gliderknotten, i skjermpiksler. */
 export const KNOB_PX = 7;
+
+/** Skriftstørrelsene i Python-editoren. */
+export const PYTHON_FONT_SIZES = [12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32] as const;
+/** Grensene for kodefeltets andel av bredden, i prosent. */
+export const PYTHON_SPLIT_MIN = 25;
+export const PYTHON_SPLIT_MAX = 75;
 
 /** Størrelsen på regnearket. */
 export const SHEET_COLS = 702;

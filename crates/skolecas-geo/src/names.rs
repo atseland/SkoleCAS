@@ -8,7 +8,7 @@ use skolecas_expr::commands::{self, Owner};
 /// Delene av kommandoregisteret geometrien tolker: konstruksjonskommandoene (i planet og
 /// rommet), kurver og tekster, målefunksjoner og summer/følger, lister, vektorer, regresjon og
 /// handlinger.
-const GEOMETRY: [Owner; 12] = [
+const GEOMETRY: [Owner; 13] = [
     Owner::Construction,
     Owner::Space,
     Owner::Surface,
@@ -16,6 +16,7 @@ const GEOMETRY: [Owner; 12] = [
     Owner::NumericOde,
     Owner::Text,
     Owner::Measure,
+    Owner::Path,
     Owner::Series,
     Owner::List,
     Owner::Vector,

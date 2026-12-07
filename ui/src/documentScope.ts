@@ -29,8 +29,11 @@ export async function flushEdits() {
     field.blur();
     field.focus({ preventScroll: true });
   }
-  await Promise.all([...queues].map((settled) => settled()));
+  await settleEdits();
 }
+
+/** Vent til endringene modulene holder i kø, er sendt og utført. Rører ikke feltet med fokus. */
+export const settleEdits = () => Promise.all([...queues].map((settled) => settled()));
 
 const [epoch, setEpoch] = createSignal(1);
 /** Øker hver gang dokumentet byttes. Et svar bestilt før det, gjelder ikke lenger. */

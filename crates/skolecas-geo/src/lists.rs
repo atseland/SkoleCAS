@@ -153,6 +153,10 @@ pub(crate) trait Source {
     /// Uttrykket listen med dette navnet har.
     fn list(&self, name: &str) -> Result<Expr, Message>;
     fn datum(&self, item: &Expr) -> Datum;
+    /// Punktene til et sted (`Punkter(sted)`) som uttrykk; `None` når uttrykket ikke er et sted.
+    fn locus_points(&self, _expr: &Expr) -> Option<Result<Vec<Expr>, Message>> {
+        None
+    }
 }
 
 /// Uttrykk der den symbolske motoren har satt inn alle navn.
@@ -199,6 +203,10 @@ impl Source for Objects<'_> {
             GeoValue::Point(p) => Datum::Point(p.x, p.y),
             _ => Datum::Other,
         }
+    }
+
+    fn locus_points(&self, expr: &Expr) -> Option<Result<Vec<Expr>, Message>> {
+        crate::paths::point_items(self.0, expr)
     }
 }
 
@@ -287,6 +295,11 @@ fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, M
                     }
                     v
                 }
+                Op::Points if args.len() == 1 => match source.locus_points(&args[0]) {
+                    Some(points) => points?,
+                    // Ikke et sted: en liste med punkter er sin egen liste.
+                    None => of(&args[0])?,
+                },
                 Op::Points => {
                     let (xs, ys) = (of(&args[0])?, of(&args[1])?);
                     if xs.len() != ys.len() {
@@ -609,6 +622,10 @@ fn check_call(
     parents: &mut BTreeSet<crate::ObjectId>,
 ) -> Result<(), GeoError> {
     match op {
+        // `Punkter(sted)`.
+        Op::Points if args.len() == 1 && crate::paths::is_locus(state, &args[0]) => {
+            crate::paths::check_locus(state, &args[0], parents)?;
+        }
         Op::Join | Op::Points => {
             for a in args {
                 check_list(state, a, parents)?;
@@ -637,7 +654,7 @@ fn check_call(
 }
 
 /// Typen leddene i en liste har; `at` velger ett bestemt ledd.
-fn item_kind(state: &State, expr: &Expr, at: Option<usize>, depth: u32) -> ObjectKind {
+pub(crate) fn item_kind(state: &State, expr: &Expr, at: Option<usize>, depth: u32) -> ObjectKind {
     let common = |kinds: Vec<ObjectKind>| match kinds.split_first() {
         Some((first, rest)) if rest.iter().all(|k| k == first) => *first,
         _ => ObjectKind::Number,

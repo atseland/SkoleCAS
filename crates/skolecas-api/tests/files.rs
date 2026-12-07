@@ -302,7 +302,7 @@ fn replaced_atomically(path: &Path, write: impl FnOnce()) {
 #[test]
 fn appdata_is_written_atomically() {
     let dir = TempDir::new();
-    let mut host = Host::new(Some(dir.0.clone()));
+    let mut host = Host::with_exam(Some(dir.0.clone()), true);
     replaced_atomically(&dir.join("settings.json"), || {
         let settings = host.app_settings();
         host.set_app_settings(settings).unwrap();
@@ -332,7 +332,7 @@ fn appdata_is_written_atomically() {
     });
     replaced_atomically(&dir.join("exam.json"), || {
         host.session.mark_unsaved();
-        call(&mut host, "exam_start", json!({ "blockPaste": false })).unwrap();
+        host.start_exam(false, 0).unwrap();
     });
 }
 
@@ -528,7 +528,7 @@ fn an_unreadable_exam_file_is_set_aside_and_the_exam_goes_on() {
     let dir = TempDir::new();
     let garbage = "{ ikke json";
     fs::write(dir.join("exam.json"), garbage).unwrap();
-    let mut first = Host::new(Some(dir.0.clone()));
+    let mut first = Host::with_exam(Some(dir.0.clone()), true);
     assert!(first.exam_active());
     assert_eq!(fs::read_to_string(dir.join("exam.damaged")).unwrap(), garbage);
     let found = notices(&mut first);
@@ -536,11 +536,11 @@ fn an_unreadable_exam_file_is_set_aside_and_the_exam_goes_on() {
     assert_eq!((&found[0]["kind"], &found[0]["file"]), (&json!("damaged"), &json!("exam.json")));
     let written: Value = serde_json::from_slice(&fs::read(dir.join("exam.json")).unwrap()).unwrap();
     assert!(written["events"].is_array(), "{written}");
-    let mut second = Host::new(Some(dir.0.clone()));
+    let mut second = Host::with_exam(Some(dir.0.clone()), true);
     assert!(second.exam_active());
     assert!(notices(&mut second).is_empty());
     second.end_exam().unwrap();
-    assert!(!Host::new(Some(dir.0.clone())).exam_active());
+    assert!(!Host::with_exam(Some(dir.0.clone()), true).exam_active());
 }
 
 #[test]
@@ -549,7 +549,7 @@ fn an_exam_file_that_cannot_be_read_at_all_keeps_the_exam_going() {
     // En mappe der filen skal ligge, kan ikke leses som fil.
     fs::create_dir(dir.join("exam.json")).unwrap();
     fs::write(dir.join("exam.json").join("innhold"), "x").unwrap();
-    let mut host = Host::new(Some(dir.0.clone()));
+    let mut host = Host::with_exam(Some(dir.0.clone()), true);
     assert!(host.exam_active());
     assert_eq!(notices(&mut host).len(), 1);
 }

@@ -147,6 +147,15 @@ pub enum OdeOp {
     SlopeField,
 }
 
+/// Kommandoene som lager eller leser et sted (`GeoValue::Locus`) i et vanlig uttrykk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathOp {
+    /// `Polylinje(liste)`: et sted gjennom punktene i en liste.
+    Polyline,
+    /// `Verdi(sted, x)`: y-verdien til et sted som er en graf.
+    ValueAt,
+}
+
 /// Målefunksjonene, som kan brukes inne i uttrykk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MeasureOp {
@@ -382,6 +391,7 @@ pub enum Op {
     NumericOde(OdeOp),
     Text(TextOp),
     Measure(MeasureOp),
+    Path(PathOp),
     Series(SeriesOp),
     List(ListOp),
     Vector(VectorOp),
@@ -405,6 +415,7 @@ pub enum Owner {
     NumericOde,
     Text,
     Measure,
+    Path,
     Series,
     List,
     Vector,
@@ -425,6 +436,7 @@ impl Op {
             Op::NumericOde(_) => Owner::NumericOde,
             Op::Text(_) => Owner::Text,
             Op::Measure(_) => Owner::Measure,
+            Op::Path(_) => Owner::Path,
             Op::Series(_) => Owner::Series,
             Op::List(_) => Owner::List,
             Op::Vector(_) => Owner::Vector,
@@ -558,12 +570,13 @@ fn parameter(word: &str) -> Message {
 /// Eierne, i den rekkefølgen de går foran hverandre når de deler et navn. En eier som står foran
 /// [`Owner::Construction`] og kjenner igjen argumentene, tar kallet fra konstruksjonskommandoen
 /// med samme navn (`Normal` med tall er fordelingen, `Vektor(P)` er en stedsvektor).
-pub const PRECEDENCE: [Owner; 15] = [
+pub const PRECEDENCE: [Owner; 16] = [
     Owner::Action,
     Owner::Space,
     Owner::Distribution,
     Owner::Vector,
     Owner::List,
+    Owner::Path,
     Owner::Construction,
     Owner::Surface,
     Owner::Curve,
@@ -921,6 +934,9 @@ pub static COMMANDS: &[Command] = &[
     row(Op::NumericOde(OdeOp::SlopeField), (1, 2), &[nb("Retningsfelt"), en("SlopeField")]),
     row(Op::Text(TextOp::Plain), (1, 2), &[nb("Tekst"), en("Text")]),
     row(Op::Text(TextOp::Latex), (1, 2), &[both("LaTeX")]),
+    // Steder fra uttrykk.
+    row(Op::Path(PathOp::Polyline), (1, 1), &[nb("Polylinje"), en("Polyline")]),
+    row(Op::Path(PathOp::ValueAt), (2, 2), &[nb("Verdi"), en("ValueAt")]),
     // Målefunksjoner.
     row(Op::Measure(M::X), (1, 1), &[both("x")]),
     row(Op::Measure(M::Y), (1, 1), &[both("y")]),
@@ -955,7 +971,8 @@ pub static COMMANDS: &[Command] = &[
     row(Op::List(L::Filter), (2, 3), &[nb("Filtrer"), en("Filter")]),
     row(Op::List(L::Take), (2, 3), &[nb("Del"), en("Take")]),
     row(Op::List(L::Join), (2, ANY), &[nb("Kombiner"), en("Join")]),
-    row(Op::List(L::Points), (2, 2), &[nb("Punkter"), en("Points")]),
+    // `Punkter(sted)` gir punktene til et sted; `Punkter(xer, yer)` setter dem sammen av to lister.
+    row(Op::List(L::Points), (1, 2), &[nb("Punkter"), en("Points")]),
     // Oppsummeringene tar én liste eller flere ledd (A8).
     row(Op::List(L::Count), (1, ANY), &[nb("Antall"), en("Count")]),
     row(Op::List(L::Sum), (1, ANY), &[both("Sum"), alt("sum"), nb("Summer")]),

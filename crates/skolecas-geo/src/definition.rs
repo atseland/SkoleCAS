@@ -74,6 +74,7 @@ impl ObjectKind {
             || self == ObjectKind::Circle
             || self == ObjectKind::Arc
             || self == ObjectKind::Conic
+            || self == ObjectKind::Locus
     }
 
     /// Kan bære et punkt.
@@ -83,7 +84,7 @@ impl ObjectKind {
 
     /// Kan speiles, roteres, parallellforskyves og skaleres.
     pub fn is_transformable(self) -> bool {
-        self.is_intersectable()
+        (self.is_intersectable() && self != ObjectKind::Locus)
             || matches!(self, ObjectKind::Point | ObjectKind::Polygon | ObjectKind::Vector)
             || self == ObjectKind::Sector
     }

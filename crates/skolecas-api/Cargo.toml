@@ -24,6 +24,11 @@ epaint_default_fonts = "=0.35.0"
 # Tallene i lagrede filer må leses tilbake bit for bit.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
+[features]
+# Gir `Host::with_exam`, så tester kan slå på eksamensmodus. Appen bruker aldri featuren.
+# Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Ikke slå på uten brukerens beslutning.
+exam-testing = []
+
 [lints]
 workspace = true
 
@@ -31,3 +36,4 @@ workspace = true
 # Leser DTO-ene i kildene og skriver TypeScript-typene, se tests/contract.
 syn = { version = "2", features = ["full"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+skolecas-api = { path = ".", features = ["exam-testing"] }

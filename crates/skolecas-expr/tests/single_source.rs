@@ -19,6 +19,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
         &["Linje", "Linjestykke", "Mangekant", "Sirkel", "Stråle", "Vektor", "Vinkel"],
     ),
     ("skolecas-api/src/a11y/conic.rs", &["Ellipse", "Sirkel"]),
+    // Endelsen på navnet til polylinjen fra Python: `måling` gir `målingLinje`.
+    ("skolecas-api/src/python_graphics.rs", &["Linje"]),
     // Knappene i CAS-feltet og avvisningen av tegnekommandoene der.
     (
         "skolecas-api/src/cas_engine.rs",
@@ -41,6 +43,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
         "skolecas-doc/src/export.rs",
         &["Deriver", "Faktoriser", "Integrer", "Løs", "NLøs", "Numerisk", "Utvid"],
     ),
+    // Kolonneoverskriften i konstruksjonsforklaringen.
+    ("skolecas-api/src/protocol.rs", &["Verdi"]),
     // Filtypen i lagringsdialogen.
     ("src-tauri/src/policy.rs", &["Tekst"]),
 ];

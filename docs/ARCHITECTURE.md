@@ -148,7 +148,12 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
 - **Algebra heter «Utforsk»** (en: «Explore») overalt brukeren ser det. Panel-id `algebra`,
   i18n-nøklene `algebra.*`, filformatet og perspektivene beholder det interne navnet.
   Kommandokategorien «Algebra» er faget, ikke flaten, og står.
-- Paneler: CAS, Utforsk (panel-id `algebra`), Grafikk, Grafikk 2, 3D, Regneark, Sannsynlighet, Verditabell, Kalkulator.
+- Paneler: CAS, Utforsk (panel-id `algebra`), Grafikk, Grafikk 2, 3D, Regneark, Sannsynlighet, Verditabell, Kalkulator, Python.
+- **Python-delappen** (`python`, sist i delapp-raden) er en Python-editor med Pyodide i en Web
+  Worker, lagret i dokumentet (`python/` i `.skcas`) og med «Send til grafikk» som lager punktlister
+  og `Polylinje`. Den krever at vinduet er cross-origin-isolert (COOP/COEP i `tauri.conf.json`,
+  Vite og e2e-serveren). Se [python.md](python.md), [python-kjoring.md](python-kjoring.md) og
+  [python-selvtest.md](python-selvtest.md).
 - Verktøylinje med verktøygrupper, inntastingsfelt med autoforslag, matematisk tastatur.
 - Språk: norsk bokmål (standard), nynorsk og engelsk via i18n-filer.
 
@@ -253,6 +258,7 @@ hører til (`FileStatus`). `Host` og `Session` kaller metodene deres og rører i
 
 Reglene håndheves i Rust; `docs/eksamensmodus.md` sier hva modusen gjør og ikke gjør.
 
+- **Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.** Flagget er `contract::EXAM_MODE_ENABLED`; `Host::with_exam` lar testene slå logikken på. Se `docs/eksamensmodus.md`.
 - **Hva eksamen tillater** står samlet i `skolecas-api/src/exam_policy.rs`: `ExamRules` (som også
   grensesnittet får, i `ExamStatus`) og vindusreglene i `exam_policy/window.rs`. Tilstanden og
   loggen ligger i `exam.rs`: tilstanden og overgangene i `exam/state.rs`, hendelsene og teksten i
@@ -374,8 +380,25 @@ så lagring, angring og navnebytte følger med.
 
 - `LøsODE` ligger i `skolecas-cas` (`ode.rs`). Geometrilaget holder `y`, `y'`, `y''`, variabelen og
   kall som `y(0)` utenfor innsettingen av definisjoner.
-- `NLøsODE` og `Retningsfelt` er vanlige uttrykk med typen kurve (`skolecas_geo::ode`); numerikken er
-  i `skolecas_num::ode`, og tegningen går gjennom den vanlige samplingen (polylinjer).
+- `NLøsODE` og `Retningsfelt` er vanlige uttrykk (`skolecas_geo::ode`); numerikken er i
+  `skolecas_num::ode`. `Retningsfelt` og `NLøsODE` **uten sluttverdi** har typen kurve og samples
+  over utsnittet (`solve_ivp`, polylinjer).
+- `NLøsODE(y' = f(x, y); x0, y0, x1)` **med sluttverdi** er et sted (`ObjectKind::Locus`, verdien
+  `GeoValue::Locus`), koblet på gjennom `skolecas_geo::paths` (`Source::Ode`, sjekket av
+  `ode::ends`) og regnet ut i beregningssteget uavhengig av utsnittet (`solve_path`). Dermed gjelder
+  `PunktPå`, dra langs, `Skjæring`, `Verdi(sted, x)` og `Punkter(sted)`. En gammel fil med slik
+  definisjon åpnes uendret og får typen sted (stil og egenskaper ligger på objektet).
+  - Løseren er den samme adaptive Dormand–Prince 5(4). **Tett utdata:** mellom to skritt legges det
+    inn punkter fra kubisk Hermite-interpolasjon (ender og stigninger fra skrittet; stigningen i
+    sluttpunktet er siste trinn), så antallet delpunkter i et skritt er det som trengs for at ingen
+    korde avviker mer enn 2·10⁻⁵ av kurvens typiske høyde (3·10⁻³ grovt), og kurven får høyst 4000
+    punkter (400 grovt). Punktene er ujevnt fordelt, tettest der kurven krummer. Kurven stopper
+    ved en singularitet eller når den vokser forbi 10⁸ ganger startskalaen.
+  - **Grov og fin:** under en bevegelse (`deferred.active`) regnes en grov løsning (løsere
+    toleranse, færre skritt), objektet står i `pending` (`paths::mark_pending` fra
+    `State::refresh`), og `catch_up` ved slipp regner den fine ut. Begge er begrenset av antall
+    skritt, ikke av klokka, så den fine kurven avhenger bare av innholdet. Skrevet rett inn som
+    argument (`Verdi(NLøsODE(…), x)`) regnes den alltid fint.
 - Matriser har typen `ObjectKind::Matrix`; verdien regnes eksakt av den symbolske motoren
   (`skolecas_geo::matrices` avgjør typen).
 - Tolken leser alltid `dy/dx` og `d^2y/dx^2` som `y'(x)` og `y''(x)` (med mindre `d`, `dy` eller `dx`
@@ -393,6 +416,31 @@ så lagring, angring og navnebytte følger med.
   fine kurven begrenses av antall utregninger (færre når kjeden går gjennom den symbolske motoren),
   ikke av klokka, så den avhenger bare av innholdet. Tidsgrensen er en nødbrems som forkaster hele
   kurven; den prøves én gang til, og deretter står stedet udefinert til noe det bygger på endres.
+- **Et sted er en bane** (`skolecas_geo::polyline`): alt bygger på verdien `GeoValue::Locus`
+  (`Vec<Vec<Point2>>`), ikke på kilden, så andre kilder som gir samme verdi får bane og skjæring med
+  det samme. Punkt på stedet (`PunktPå`, dra langs) lagrer parameteren som andel 0 til 1 av samlet
+  buelengde over alle grener (går rundt for en lukket gren), så den tåler ny sampling. Skjæringsnummeret
+  (`Skjæring(sted, X, n)`, `Definition::Intersection`/`GraphIntersection`) er plasseringen etter `x`
+  stigende, så `y`: nr. 1 er punktet lengst til venstre. Stedet kan ikke speiles, roteres osv.
+- **Uttrykk som gir et sted** (`skolecas_geo::paths`): `Polylinje(liste)` er et vanlig uttrykk
+  (`Definition::Expression`) med typen `ObjectKind::Locus` og verdien `GeoValue::Locus`, regnet ut
+  i beregningssteget av foreldrene (ikke av utsnittet). Lagring, angring og navnebytte følger
+  uttrykket. Et udefinert punkt i listen deler kurven i grener. En ny kilde (`NLøsODE` med
+  sluttverdi er den andre) kobles på med en rad i registeret (`Op::Path`) om kommandoen ikke allerede
+  står der, en variant i `paths::Source` og grenene `check`/`lines` der; `engines.rs` spør `paths` for alle uttrykk. Kommandoer som tar et
+  sted (`Verdi`, `Punkter`) bruker `paths::check_locus`/`lines`, så navnet på et sted og en kilde
+  skrevet rett inn virker likt.
+- **`Verdi(sted, x)`** er y ved `x` med rett linje mellom nabopunktene (`polyline::value_at`), og
+  regnes som en målefunksjon (også inne i `Følge`). Kurven er en **graf** når hver gren har
+  strengt stigende eller strengt synkende x (ingen loddrette stykker) og grenenes x-områder ikke
+  overlapper (de kan møtes i ett punkt med samme y). Ellers, og utenfor punktenes x-område, er
+  verdien udefinert; inntasting og redigering sier hvorfor (`locus.notGraph`, `locus.noValue`),
+  mens åpning av en fil aldri feiler på det. `x` kan ikke bruke funksjonsvariabelen
+  (`f(x) = Verdi(s, x)` regnes ikke ut); lag jevne x-verdier med `Følge(Verdi(s, k); 0 <= k <= 4)`.
+- **`Punkter(sted)`** er punktene til stedet som liste, alle grener etter hverandre (samme
+  kommando som `Punkter(xer, yer)`). I den symbolske motoren står et sted for den samme listen,
+  så `RegLin(Punkter(sted))` virker. Punktene fra en numerisk differensiallikning er ujevnt
+  fordelt (tette der kurven krummer).
 - **Spor** er en egenskap (`Look::trace`, angres og lagres), mens selve sporet ligger i
   `Session` (`skolecas-api/src/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
   ikke av tegningen, og lagres bare med «behold i fila».

@@ -10,6 +10,7 @@ use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor}
 use skolecas_expr::{Message, msg};
 
 use crate::error::LIST_LIMIT;
+use crate::python::{PythonFile, PythonProgram, valid_file_name};
 use crate::{CasRow, DocError, Document, ObjectRecord};
 
 /// Største `.skcas`-fil, pakket.
@@ -22,6 +23,10 @@ pub const MAX_OBJECTS: usize = 100_000;
 pub const MAX_CAS_ROWS: usize = 10_000;
 /// Flest celler med innhold i regnearket.
 pub const MAX_CELLS: usize = 500_000;
+/// Flest filer i Python-programmet, med hovedprogrammet.
+pub const MAX_PYTHON_FILES: usize = 20;
+/// Største Python-fil, utpakket (UTF-8).
+pub const MAX_PYTHON_FILE_BYTES: u64 = 1 << 20;
 
 fn too_large(what: Message) -> DocError {
     DocError::TooLarge(what)
@@ -65,7 +70,30 @@ pub(crate) fn check_json(json: &[u8]) -> Result<(), DocError> {
 pub(crate) fn check_counts(document: &Document) -> Result<(), DocError> {
     at_most(document.objects.len(), MAX_OBJECTS, msg!("file.tooManyObjects"))?;
     at_most(document.cas_rows.len(), MAX_CAS_ROWS, msg!("file.tooManyRows"))?;
-    at_most(document.spreadsheet.len(), MAX_CELLS, msg!("file.tooManyCells"))
+    at_most(document.spreadsheet.len(), MAX_CELLS, msg!("file.tooManyCells"))?;
+    document.python.as_ref().map_or(Ok(()), PythonProgram::validate)
+}
+
+/// Navn, antall og størrelse på filene i Python-programmet.
+pub(crate) fn check_python(program: &PythonProgram) -> Result<(), DocError> {
+    at_most(program.files.len(), MAX_PYTHON_FILES, msg!("file.tooManyPythonFiles"))?;
+    for (n, file) in program.files.iter().enumerate() {
+        if !valid_file_name(&file.name) {
+            return Err(PythonProgram::invalid_name(&file.name));
+        }
+        if program.files[..n].iter().any(|f| f.name.to_lowercase() == file.name.to_lowercase()) {
+            return Err(DocError::Invalid(msg!("file.pythonDuplicate", name = &file.name)));
+        }
+        if file.text.len() as u64 > MAX_PYTHON_FILE_BYTES {
+            let name = PythonProgram::entry_name(&file.name);
+            return Err(too_large(msg!(
+                "file.entryTooLarge",
+                name = name,
+                max = MAX_PYTHON_FILE_BYTES >> 20
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// En liste som avvises mens den leses, før den har fått vokse.
@@ -121,6 +149,10 @@ pub(crate) fn objects<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<ObjectRecor
 
 pub(crate) fn cas_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<CasRow>, D::Error> {
     d.deserialize_seq(Bounded::<Vec<CasRow>, MAX_CAS_ROWS>(PhantomData))
+}
+
+pub(crate) fn python_files<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<PythonFile>, D::Error> {
+    d.deserialize_seq(Bounded::<Vec<PythonFile>, MAX_PYTHON_FILES>(PhantomData))
 }
 
 pub(crate) fn cells<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<String, String>, D::Error> {

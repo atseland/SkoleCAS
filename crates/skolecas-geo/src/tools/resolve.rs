@@ -2,7 +2,7 @@
 
 use super::Click;
 use super::slots::Slot;
-use crate::compute::{intersect, intersection_count, point_at, project};
+use crate::compute::{intersect, point_at, project, total};
 use crate::graph;
 use crate::picks::Picked;
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, Point2};
@@ -101,7 +101,7 @@ pub(super) fn intersections_between(
 ) -> Vec<(Definition, Point2)> {
     let (Some(first), Some(second)) = (c.get(a), c.get(b)) else { return Vec::new() };
     if first.kind.is_intersectable() && second.kind.is_intersectable() {
-        return (0..intersection_count(first.kind, second.kind))
+        return (0..total(&first.value, first.kind, &second.value, second.kind))
             .filter_map(|index| {
                 let p = intersect(&first.value, &second.value, index)?;
                 Some((Definition::Intersection { a, b, index }, p))

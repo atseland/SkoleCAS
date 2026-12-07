@@ -25,6 +25,10 @@ impl Lookup for StateLookup<'_> {
             (ObjectKind::Function, _) => Binding::Unusable,
             (ObjectKind::Matrix, Some(e @ Expr::Matrix(_))) => Binding::Value(e.clone()),
             (ObjectKind::Matrix, _) => Binding::Unusable,
+            // `Punkter(sted)`: punktene som liste.
+            (ObjectKind::Locus, _) => {
+                crate::paths::point_list(&object.value).map_or(Binding::Unusable, Binding::Value)
+            }
             // Uttrykk settes inn slik de er skrevet, så `1/3` og `√2` forblir eksakte.
             (ObjectKind::Number | ObjectKind::Angle | ObjectKind::List, Some(e))
                 if !derived || object.value.is_defined() =>

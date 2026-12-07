@@ -12,8 +12,9 @@ use std::path::PathBuf;
 
 use skolecas_api::Language;
 use skolecas_api::contract::{
-    CUSTOM_TOOL_PREFIX, ENGINE_PANIC, KNOB_PX, MENU_ACTIONS, POINT_LABEL_PX, READ_COMMANDS,
-    SHELL_COMMANDS, SLIDER_PX, THEMES, VIEW_IDS, WRITE_COMMANDS, app_ids, tool_ids,
+    CUSTOM_TOOL_PREFIX, ENGINE_PANIC, EXAM_MODE_ENABLED, KNOB_PX, MENU_ACTIONS, POINT_LABEL_PX,
+    PYTHON_FONT_SIZES, PYTHON_SPLIT, READ_COMMANDS, SHELL_COMMANDS, SLIDER_PX, THEMES, VIEW_IDS,
+    WRITE_COMMANDS, app_ids, tool_ids,
 };
 use skolecas_api::rpc::FILE_COMMANDS;
 use typescript::{Entry, input, listed, out};
@@ -37,6 +38,8 @@ const SPACE: &str = "skolecas-api/src/space.rs";
 const PROBABILITY: &str = "skolecas-api/src/probability.rs";
 const CHART: &str = "skolecas-api/src/probability/chart.rs";
 const HYPOTHESIS: &str = "skolecas-api/src/hypothesis.rs";
+const PYTHON: &str = "skolecas-api/src/python.rs";
+const PYTHON_GRAPHICS: &str = "skolecas-api/src/python_graphics.rs";
 const FILES: &str = "skolecas-api/src/files.rs";
 const HELP: &str = "skolecas-api/src/commands_help.rs";
 const COMPLETE: &str = "skolecas-api/src/commands_help/complete.rs";
@@ -84,6 +87,14 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/appdata.rs", "AppNotice", "AppNotice"),
     out(FILES, "Done", "Done"),
     out("skolecas-api/src/sheet/files.rs", "CsvImport", "CsvImport"),
+    out(PYTHON, "PythonFileDto", "PythonFile"),
+    out(PYTHON, "PythonFiles", "PythonFiles"),
+    out(PYTHON, "PythonOpened", "PythonOpened"),
+    input(PYTHON_GRAPHICS, "SeriesKind", "SeriesKind"),
+    input(PYTHON_GRAPHICS, "PythonSeriesDto", "PythonSeriesItem"),
+    input(PYTHON_GRAPHICS, "PythonSeries", "PythonSeries"),
+    out(PYTHON_GRAPHICS, "PythonThinned", "PythonThinned"),
+    out(PYTHON_GRAPHICS, "PythonSent", "PythonSent"),
     out("skolecas-api/src/flow.rs", "DeleteReport", "DeleteReport"),
     out("skolecas-api/src/flow.rs", "Substitution", "Substitution"),
     input(SNAPSHOT, "Known", "Known"),
@@ -91,6 +102,9 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/a11y.rs", "A11yObject", "A11yObject"),
     out("skolecas-api/src/a11y.rs", "A11yView", "A11yView"),
     out(SETTINGS, "DocSettings", "DocSettings"),
+    out(SETTINGS, "PythonLayout", "PythonLayout"),
+    out(SETTINGS, "PythonVerbosity", "PythonVerbosity"),
+    out(SETTINGS, "PythonSettings", "PythonSettings"),
     out(SETTINGS, "AppSettings", "AppSettings"),
     out(SETTINGS, "PanelSize", "PanelSize"),
     out(SETTINGS, "LayoutState", "LayoutState"),
@@ -288,12 +302,19 @@ fn generated_constants_are_up_to_date() {
          export const ENGINE_PANIC = \"{ENGINE_PANIC}\";\n\
          /** Foran navnet på et verktøy brukeren har laget. */\n\
          export const CUSTOM_TOOL_PREFIX = \"{CUSTOM_TOOL_PREFIX}\";\n\n\
+         /** Om eksamensmodus kan startes. Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); se docs/eksamensmodus.md. */\n\
+         export const EXAM_MODE_ENABLED = {EXAM_MODE_ENABLED};\n\n\
          /** Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler. */\n\
          export const POINT_LABEL_PX = {POINT_LABEL_PX};\n\
          /** Lengden på sporet til en glider i grafikkfeltet, i skjermpiksler. */\n\
          export const SLIDER_PX = {SLIDER_PX};\n\
          /** Radien til gliderknotten, i skjermpiksler. */\n\
          export const KNOB_PX = {KNOB_PX};\n\n\
+         /** Skriftstørrelsene i Python-editoren. */\n\
+         export const PYTHON_FONT_SIZES = [{sizes}] as const;\n\
+         /** Grensene for kodefeltets andel av bredden, i prosent. */\n\
+         export const PYTHON_SPLIT_MIN = {split_min};\n\
+         export const PYTHON_SPLIT_MAX = {split_max};\n\n\
          /** Størrelsen på regnearket. */\n\
          export const SHEET_COLS = {cols};\n\
          export const SHEET_ROWS = {rows};\n\n\
@@ -310,6 +331,9 @@ fn generated_constants_are_up_to_date() {
             list("TOOL_IDS", "ToolId", &tool_ids()),
         ]
         .concat(),
+        sizes = PYTHON_FONT_SIZES.map(|n| n.to_string()).join(", "),
+        split_min = PYTHON_SPLIT.start(),
+        split_max = PYTHON_SPLIT.end(),
         cols = skolecas_geo::spreadsheet::MAX_COLS,
         rows = skolecas_geo::spreadsheet::MAX_ROWS,
         palette = quoted(&skolecas_geo::PALETTE),

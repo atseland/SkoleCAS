@@ -233,7 +233,8 @@ mod tests {
         })))
         .unwrap();
         drop(jobs);
-        let host = Mutex::new(Host::new(None));
+        // Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); testen slår den på.
+        let host = Mutex::new(Host::with_exam(None, true));
         let mut seen = Vec::new();
         run(&inbox, &host, rpc::call, |o| seen.push(o.exam));
         assert_eq!(seen, [true, true]);

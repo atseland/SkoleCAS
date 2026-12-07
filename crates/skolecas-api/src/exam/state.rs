@@ -48,9 +48,15 @@ struct Finished {
 
 impl Exam {
     /// Ta opp igjen en eksamen som pågikk da appen ble avsluttet, og den sist ferdige loggen.
-    pub(crate) fn resume(dir: Option<&Path>, files: &mut AppData) -> Exam {
+    /// Er eksamensmodus avskrudd (`enabled` er false), regnes en eksamen som sto aktiv som ikke
+    /// aktiv, så eleven ikke låses inne; filen blir liggende urørt.
+    pub(crate) fn resume(dir: Option<&Path>, files: &mut AppData, enabled: bool) -> Exam {
         let mut exam = Exam::default();
         let Some(dir) = dir else { return exam };
+        if !enabled {
+            exam.finished = Finished::latest(dir);
+            return exam;
+        }
         let found = fs::symlink_metadata(dir.join(EXAM_FILE));
         if !matches!(found, Err(e) if e.kind() == io::ErrorKind::NotFound) {
             // En uleselig fil gir likevel eksamensmodus; omstarten står i loggen. Den flyttes til

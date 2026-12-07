@@ -76,6 +76,7 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Sentrum", "Sentrum", "Center"],
     ["Sidekant", "Sidekant", "Edge"],
     ["Sirkel", "Sirkel", "Circle"],
+    ["Sted", "Stad", "Locus"],
     ["Slutt", "Slutt", "End"],
     ["Speil", "Spegel", "Mirror"],
     ["Standardavvik", "Standardavvik", "Standard deviation"],
