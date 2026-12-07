@@ -251,6 +251,17 @@ impl State {
     }
 }
 
+/// Standardutseendet for et nytt eller omdefinert objekt. Et sted fra et uttrykk (`Polylinje`,
+/// `NLøsODE` med sluttverdi) er en kurve eleven har skrevet og får kurvefargen; Geometrisk sted
+/// beholder blekkfargen.
+fn default_style(kind: ObjectKind, definition: &Definition) -> Style {
+    let mut style = Style::for_kind(kind, is_free(definition));
+    if kind == ObjectKind::Locus && !matches!(definition, Definition::Locus { .. }) {
+        style.color = crate::PALETTE[0].to_owned();
+    }
+    style
+}
+
 fn is_free(def: &Definition) -> bool {
     matches!(def, Definition::FreePoint { .. } | Definition::PointOnObject { .. })
         || matches!(def, Definition::Inline(d) if d.is_point_on_object())
@@ -525,8 +536,7 @@ impl Construction {
             let object = GeoObject {
                 id,
                 name: name.clone(),
-                style: labeling
-                    .apply(analysis.kind, Style::for_kind(analysis.kind, is_free(&definition))),
+                style: labeling.apply(analysis.kind, default_style(analysis.kind, &definition)),
                 definition,
                 kind: analysis.kind,
                 value: GeoValue::Undefined,
@@ -632,8 +642,7 @@ impl Construction {
         self.edit(|state| {
             let old = state.get(id)?;
             let (old_kind, name) = (old.kind, old.name.clone());
-            let old_default =
-                labeling.apply(old.kind, Style::for_kind(old.kind, is_free(&old.definition)));
+            let old_default = labeling.apply(old.kind, default_style(old.kind, &old.definition));
             let analysis = analyze(state, &definition)?;
             let downstream = state.closure(&[id]);
             if analysis.parents.iter().any(|p| downstream.contains(p)) {
@@ -642,7 +651,7 @@ impl Construction {
             set_function_name(definition.expr_mut(), &name);
             let object = state.get_mut(id)?;
             let new_default =
-                labeling.apply(analysis.kind, Style::for_kind(analysis.kind, is_free(&definition)));
+                labeling.apply(analysis.kind, default_style(analysis.kind, &definition));
             if object.style == old_default {
                 let visible = object.style.visible;
                 object.style = Style { visible, ..new_default };

@@ -298,6 +298,13 @@ impl Session {
                         created.push(plan.name.clone());
                     }
                     if let Some(line) = &plan.polyline {
+                        // Linjen viser dataene; punktene under den ville bare gjort den tykk.
+                        // Listen er der fortsatt for regresjon og PunktPå.
+                        if !plan.exists
+                            && let Some(&list) = ids.last()
+                        {
+                            c.set_visible(list, false)?;
+                        }
                         let call = Expr::call(POLYLINE, vec![Expr::symbol(plan.name.clone())]);
                         ids.extend(c.input(Expr::assign(line.clone(), None, call))?);
                         created.push(line.clone());
