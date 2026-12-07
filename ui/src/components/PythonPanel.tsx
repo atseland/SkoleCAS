@@ -16,6 +16,7 @@ import {
   exportFile,
   loadPython,
   MAIN_FILE,
+  noteEdit,
   openFile,
   pythonRejected,
   pythonSaved,
@@ -275,6 +276,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     if (ranOnce() && !busy()) setStale(true);
     if (key === "") {
       setSaved(false);
+      noteEdit();
       clearTimeout(saveTimer);
       pendingCode = text;
       saveTimer = setTimeout(flushSaves, 400);
@@ -285,6 +287,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   }
 
   function storeFiles() {
+    noteEdit();
     clearTimeout(filesTimer);
     filesPending = true;
     filesTimer = setTimeout(flushSaves, 400);

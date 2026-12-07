@@ -49,6 +49,8 @@ struct Server {
     work: PathBuf,
     /// Det «brukeren velger» neste gang en filvelger vises; `None` er avbryt.
     chosen: Mutex<Option<PathBuf>>,
+    /// Det grensesnittet sist meldte med `set_unsent_edits`; lest av testene med `test_unsent`.
+    unsent: std::sync::atomic::AtomicBool,
 }
 
 impl FileChooser for Server {
@@ -93,9 +95,17 @@ impl Server {
                     std::fs::remove_dir_all(&data).map_err(raw)?;
                 }
                 *host = self.new_host();
+                // Som en ny app: grensesnittet har ikke meldt noe ennå.
+                self.unsent.store(false, std::sync::atomic::Ordering::SeqCst);
                 Ok(Value::Null)
             }
             "test_title" => Ok(json!(lock(&self.host).title())),
+            "test_unsent" => Ok(json!(self.unsent.load(std::sync::atomic::Ordering::SeqCst))),
+            // Skallet husker det for å avgjøre lukking; testsiden har ikke noe vindu.
+            "set_unsent_edits" => {
+                self.unsent.store(args["unsent"] == true, std::sync::atomic::Ordering::SeqCst);
+                Ok(Value::Null)
+            }
             // Testsiden har ikke noe vindu å lukke; resten er det samme som i appen.
             "close_window" => {
                 rpc::prepare_close(&self.host, args["save"] == true, self).map(|ready| json!(ready))
@@ -220,7 +230,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let work = option(&args, "--work")?;
     std::fs::create_dir_all(&work)?;
     let host = Mutex::new(Host::new(Some(work.join("data"))));
-    let server = Arc::new(Server { host, dist, work, chosen: Mutex::new(None) });
+    let server =
+        Arc::new(Server { host, dist, work, chosen: Mutex::new(None), unsent: Default::default() });
 
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let authority = listener.local_addr()?.to_string();

@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { api } from "../api";
+import { settleEdits } from "../documentScope";
 import { save, setWaiting, waiting } from "../files";
 import { t } from "../i18n";
 import { documentState, pauseAll } from "../state";
@@ -31,6 +32,8 @@ export default function CloseDialog() {
   async function answer(keep: boolean) {
     if (closing()) {
       try {
+        // Det eleven har skrevet (f.eks. i Python-panelet) skal med; er det avvist, lagres ingenting.
+        if (keep) await settleEdits();
         if (await api.closeWindow(keep)) dismiss();
       } catch (reason) {
         setProblem(t("save.failed", { reason: String(reason) }));

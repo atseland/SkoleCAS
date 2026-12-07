@@ -50,6 +50,9 @@ struct AppState {
     language: Mutex<Language>,
     /// Filvelgerne som er framme.
     dialogs: DialogCount,
+    /// Har grensesnittet endringer motoren ikke har fått (et Python-utkast som venter eller er
+    /// avvist)? Da spør lukking selv om dokumentet i motoren er lagret.
+    unsent: AtomicBool,
 }
 
 impl AppState {
@@ -265,12 +268,19 @@ async fn close_window(app: AppHandle, save: bool) -> Result<bool, ErrorDto> {
     Ok(true)
 }
 
+/// Grensesnittet melder om det har endringer motoren ikke har fått (se `AppState::unsent`).
+#[tauri::command]
+fn set_unsent_edits(state: tauri::State<'_, AppState>, unsent: bool) {
+    state.unsent.store(unsent, Ordering::SeqCst);
+}
+
 /// Svar på at vinduet vil lukkes eller appen bes avslutte, uten å vente på motoren.
 fn closing(state: &AppState) -> Closing {
     let Some(mut host) = rpc::try_lock(&state.host) else {
         return exam_rules::closing(state.exam.load(Ordering::SeqCst), Document::Busy);
     };
-    let document = if host.session.dirty() { Document::Unsaved } else { Document::Saved };
+    let unsent = state.unsent.load(Ordering::SeqCst);
+    let document = if host.session.dirty() || unsent { Document::Unsaved } else { Document::Saved };
     let answer = exam_rules::closing(host.exam_active(), document);
     // Fjerner en utdatert sikkerhetskopi.
     if answer == Closing::Allow
@@ -421,6 +431,7 @@ pub fn run() {
                 exam: AtomicBool::new(examining),
                 language: Mutex::default(),
                 dialogs: DialogCount::default(),
+                unsent: AtomicBool::new(false),
             });
             show_title(app.handle(), title);
             speak(app.handle(), language);
@@ -458,6 +469,7 @@ pub fn run() {
             log_frontend_error,
             file,
             close_window,
+            set_unsent_edits,
             print_page,
             set_zoom,
             selftest::selftest_config,
@@ -470,6 +482,7 @@ pub fn run() {
             log_frontend_error,
             file,
             close_window,
+            set_unsent_edits,
             print_page,
             set_zoom
         ])
@@ -501,6 +514,7 @@ mod tests {
             exam,
             language: Mutex::default(),
             dialogs: DialogCount::default(),
+            unsent: AtomicBool::new(false),
         };
         (state, inbox)
     }
@@ -521,6 +535,16 @@ mod tests {
 
     fn edit(host: &Mutex<Host>) {
         rpc::call(&mut lock(host), "eval_input", json!({ "text": "a = 1" })).unwrap();
+    }
+
+    #[test]
+    fn closing_asks_when_the_interface_has_edits_the_engine_lacks() {
+        // Et lagret dokument, men et Python-utkast som venter eller er avvist: lukking spør.
+        let (state, _inbox) = state(Host::new(None));
+        state.unsent.store(true, Ordering::SeqCst);
+        assert_eq!(closing(&state), Closing::Ask);
+        state.unsent.store(false, Ordering::SeqCst);
+        assert_eq!(closing(&state), Closing::Allow);
     }
 
     #[test]

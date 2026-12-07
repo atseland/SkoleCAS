@@ -97,6 +97,7 @@ export type Command =
   | "set_app_settings"
   | "set_settings"
   | "set_slider"
+  | "set_unsent_edits"
   | "set_view_state"
   | "sheet_address"
   | "sheet_bold"

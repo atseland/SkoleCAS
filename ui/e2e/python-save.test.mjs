@@ -41,6 +41,24 @@ test("«Ny» venter også: dokumentet byttes ikke mens utkastet er avvist", asyn
   assert.match(await page().locator(".cm-line").first().innerText(), /^# x+/);
 });
 
+test("lukking: et avvist utkast regnes som ulagret, og «Lagre» lagrer ikke forrige versjon", async () => {
+  await reject();
+  // Skallet får vite det, så lukking spør selv om dokumentet i motoren er lagret.
+  assert.equal(await app.rpc("test_unsent"), true);
+  await app.rpc("test_set_dialog_path", { name: "lukk.skcas" });
+  const ask = page().getByRole("dialog", { name: "Ulagrede endringer" });
+  await page().evaluate(() => window.dispatchEvent(new CustomEvent("skolecas:close-requested")));
+  await ask.getByRole("button", { name: "Lagre", exact: true }).click();
+  await ask.getByRole("alert").filter({ hasText: /Kunne ikke lagre/ }).waitFor();
+  assert.ok(await ask.isVisible());
+  assert.notEqual(await page().title(), "lukk – SkoleCAS");
+  assert.equal((await app.rpc("python_files")).files.length, 0);
+  await ask.getByRole("button", { name: "Avbryt" }).click();
+  // Rettet opp: ikke lenger noe skallet mangler.
+  await app.setCode("print(1)");
+  await app.until(async () => (await app.rpc("test_unsent")) === false, "meldingen til skallet");
+});
+
 test("når eleven retter opp, lagres det som vanlig", async () => {
   await reject();
   await app.setCode("print(42)");
