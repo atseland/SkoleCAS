@@ -479,8 +479,8 @@ fn a_decimal_comma_is_explained_when_a_tool_asks_for_a_number() {
     assert_eq!(call(&mut h, "tool_value", json!({ "text": "2.5" }))["status"], "created");
 }
 
-/// Raden til et grafpunkt viser kommandoen med argumentene. Bare søkeintervallet utelates, og bare
-/// når punktet har et: søk på hele tallinja lagres uten.
+/// Raden til et grafpunkt viser kommandoen med argumentene. Søkeområdet er aldri en del av raden:
+/// definisjonsmengden står på funksjonen, og utsnittet hører ikke til dokumentet.
 #[test]
 fn graph_points_keep_their_arguments_in_the_row() {
     let mut h = host();
@@ -488,13 +488,13 @@ fn graph_points_keep_their_arguments_in_the_row() {
     object(&mut h, "g(x) = x - 2");
     for (text, shown) in [
         ("A = Nullpunkt(f, 1)", r"\left(f, 1\right)"),
-        ("B = Nullpunkt(f, 2, 0, 20)", r"\left(f, 2\right)"),
+        ("B = Nullpunkt(f, 2)", r"\left(f, 2\right)"),
         ("C = Ekstremalpunkt(f, 1)", r"\left(f, 1\right)"),
-        ("D = Ekstremalpunkt(f, 1, -20, 20)", r"\left(f, 1\right)"),
+        ("D = Ekstremalpunkt(f, 1)", r"\left(f, 1\right)"),
         ("E = Skjæring(f, g, 1)", r"\left(f, g, 1\right)"),
         ("F = GrafSkjæring(f, g, 2, -20, 20)", r"\left(f, g, 2\right)"),
         ("G = Skjæring(x^2, x + 2)", r"\left(x^{2}, x + 2, 1\right)"),
-        ("H = Nullpunkt(x^2 - 9, 2, -20, 20)", r"\left(x^{2} - 9, 2\right)"),
+        ("P = Nullpunkt(x^2 - 9, 2)", r"\left(x^{2} - 9, 2\right)"),
     ] {
         let latex = object(&mut h, text)["latex"].as_str().unwrap().to_owned();
         assert!(latex.ends_with(shown), "{text}: {latex}");

@@ -174,16 +174,53 @@ fn suggestions_make_dependent_points() {
         c.suggestions(f),
         [Suggestion::Roots, Suggestion::Extrema, Suggestion::YIntercept, Suggestion::Intersections]
     );
-    let roots = c.apply_suggestion(f, Suggestion::Roots, skolecas_geo::WHOLE_LINE.0, skolecas_geo::WHOLE_LINE.1).unwrap();
-    let low = c.apply_suggestion(f, Suggestion::Extrema, skolecas_geo::WHOLE_LINE.0, skolecas_geo::WHOLE_LINE.1).unwrap();
-    let cut = c.apply_suggestion(f, Suggestion::YIntercept, skolecas_geo::WHOLE_LINE.0, skolecas_geo::WHOLE_LINE.1).unwrap();
-    let meet = c.apply_suggestion(f, Suggestion::Intersections, skolecas_geo::WHOLE_LINE.0, skolecas_geo::WHOLE_LINE.1).unwrap();
+    let roots = c
+        .apply_suggestion(
+            f,
+            Suggestion::Roots,
+            skolecas_geo::WHOLE_LINE.0,
+            skolecas_geo::WHOLE_LINE.1,
+        )
+        .unwrap();
+    let low = c
+        .apply_suggestion(
+            f,
+            Suggestion::Extrema,
+            skolecas_geo::WHOLE_LINE.0,
+            skolecas_geo::WHOLE_LINE.1,
+        )
+        .unwrap();
+    let cut = c
+        .apply_suggestion(
+            f,
+            Suggestion::YIntercept,
+            skolecas_geo::WHOLE_LINE.0,
+            skolecas_geo::WHOLE_LINE.1,
+        )
+        .unwrap();
+    let meet = c
+        .apply_suggestion(
+            f,
+            Suggestion::Intersections,
+            skolecas_geo::WHOLE_LINE.0,
+            skolecas_geo::WHOLE_LINE.1,
+        )
+        .unwrap();
     assert_eq!((roots.len(), low.len(), cut.len(), meet.len()), (2, 1, 1, 2));
     assert_point(&c, roots[0], -2.0, 0.0);
     assert_point(&c, low[0], 0.0, -4.0);
     assert_point(&c, meet[1], 3.0, 5.0);
     // Samme forslag en gang til lager ingenting nytt.
-    assert!(c.apply_suggestion(f, Suggestion::Roots, skolecas_geo::WHOLE_LINE.0, skolecas_geo::WHOLE_LINE.1).unwrap().is_empty());
+    assert!(
+        c.apply_suggestion(
+            f,
+            Suggestion::Roots,
+            skolecas_geo::WHOLE_LINE.0,
+            skolecas_geo::WHOLE_LINE.1
+        )
+        .unwrap()
+        .is_empty()
+    );
     c.set_number(a, 1.0).unwrap();
     assert_point(&c, roots[1], 1.0, 0.0);
     assert_point(&c, cut[0], 0.0, -1.0);

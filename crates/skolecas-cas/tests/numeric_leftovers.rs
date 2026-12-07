@@ -341,9 +341,7 @@ fn flat_polynomial_kinks_are_well_within_the_budget() {
 /// skilles fra avrunding og meldes fortsatt som nullpunkter.
 #[test]
 fn offsets_below_rounding_noise_are_still_reported_as_roots() {
-    exact(&[
-        ("NLøs(sqrt(x - 1) + 10^(-13) = 0, x, 0, 3)", "{x = 1}"),
-    ]);
+    exact(&[("NLøs(sqrt(x - 1) + 10^(-13) = 0, x, 0, 3)", "{x = 1}")]);
     // Det numeriske søket i et valgt intervall (biblioteket; kommandoen har ikke intervallet) kan
     // ikke skille et tillegg under `10^-12` fra avrunding. Med definisjonsmengden på funksjonen
     // løses likningen eksakt først og har da ingen reelle røtter.

@@ -119,7 +119,10 @@ impl Construction {
             .filter(|o| graph::uses_view(&o.definition))
             .map(|o| o.id)
             .collect();
-        let before: Vec<_> = ids.iter().map(|id| (self.state.objects.get(id).cloned(), self.search_limit(*id))).collect();
+        let before: Vec<_> = ids
+            .iter()
+            .map(|id| (self.state.objects.get(id).cloned(), self.search_limit(*id)))
+            .collect();
         self.state.view = self.view;
         if ids.is_empty() {
             return false;

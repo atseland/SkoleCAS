@@ -475,6 +475,14 @@ export interface ViewUpdate {
   camera?: Orbit;
 }
 
+/** Svaret på `Session::set_view_state`. */
+export interface ViewAck {
+  /** Utsnittet gjaldt dokumentet som er åpent; `false` når motoren har byttet innhold. */
+  accepted: boolean;
+  /** Utsnittet fikk punkter på grafer til å vise noe annet: innholdet må hentes på nytt. */
+  refresh: boolean;
+}
+
 /** Kameraet slik 3D-visningen holder det. Vinkler i radianer. */
 export interface Orbit {
   azimuth: number;

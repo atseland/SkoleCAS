@@ -84,6 +84,8 @@ const CIRCLE: &[&str] = &["M = (0, 0)", "c = Sirkel(M, 2)"];
 const TRIANGLE: &[&str] = &["A = (0, 0)", "B = (4, 0)", "C = (1, 3)", "poly = Mangekant(A, B, C)"];
 const PARABOLA: &[&str] = &["f(x) = x^2 - 4"];
 const CUBIC: &[&str] = &["f(x) = x^3 - 3x"];
+/// Definisjonsmengden hører til funksjonen.
+const DOMAIN: &[&str] = &["f(x) := x^3, -1 <= x <= 2"];
 const TWO_GRAPHS: &[&str] = &["f(x) = x^2 - 4", "g(x) = x + 2"];
 const SPACE3: &[&str] = &["A = (0, 0, 0)", "B = (3, 0, 0)", "C = (0, 3, 0)", "D = (0, 0, 3)"];
 const BASE3: &[&str] =
@@ -336,7 +338,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(SYM, signature::FUNCTION),
             f(C | K, &["Funksjon", "Variabel"]),
-            f(SYM, &["Funksjon", "Fra", "Til"]),
         ],
         [
             "Finner nullpunktene til en funksjon. I Utforsk blir de punkter på grafen.",
@@ -351,14 +352,13 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(SYM, signature::FUNCTION),
             f(C | K, &["Funksjon", "Variabel"]),
-            f(SYM, &["Funksjon", "Fra", "Til"]),
         ],
         [
-            "Finner topp-, bunn- og terrassepunktene til en funksjon, hver merket med typen. Med Fra og Til er definisjonsmengden det lukkede intervallet, og endepunktene teller med. I Utforsk blir topp- og bunnpunktene punkter på grafen.",
-            "Finn topp-, botn- og terrassepunkta til ein funksjon, kvart merkt med typen. Med Fra og Til er definisjonsmengda det lukka intervallet, og endepunkta tel med. I Utforsk blir topp- og botnpunkta punkt på grafen.",
-            "Finds the maximum, minimum and stationary inflection points of a function, each labelled with its type. With From and To the domain is the closed interval, and the end points count. In Explore the maximum and minimum points become points on the graph.",
+            "Finner topp-, bunn- og terrassepunktene til en funksjon, hver merket med typen. Har funksjonen en definisjonsmengde, f(x) := …, 0 <= x <= 5, teller de lukkede endepunktene med. I Utforsk blir topp- og bunnpunktene punkter på grafen.",
+            "Finn topp-, botn- og terrassepunkta til ein funksjon, kvart merkt med typen. Har funksjonen ei definisjonsmengd, f(x) := …, 0 <= x <= 5, tel dei lukka endepunkta med. I Utforsk blir topp- og botnpunkta punkt på grafen.",
+            "Finds the maximum, minimum and stationary inflection points of a function, each labelled with its type. If the function has a domain, f(x) := …, 0 <= x <= 5, its closed end points count. In Explore the maximum and minimum points become points on the graph.",
         ],
-        &[with(CUBIC, "Ekstremalpunkt(f)"), ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)"), ex(SYM, "Ekstremalpunkt(x^3, -1, 2)")],
+        &[with(CUBIC, "Ekstremalpunkt(f)"), ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)"), with(DOMAIN, "Ekstremalpunkt(f)")],
     ),
     command(
         Category::Functions,
@@ -366,14 +366,13 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(SYM, signature::FUNCTION),
             f(C | K, &["Funksjon", "Variabel"]),
-            f(SYM, &["Funksjon", "Fra", "Til"]),
         ],
         [
-            "Finner toppunktene til en funksjon: der den deriverte skifter fra pluss til minus. Med Fra og Til er definisjonsmengden det lukkede intervallet, og et endepunkt der funksjonen synker inn i intervallet fra venstre (eller stiger inn fra høyre), er et toppunkt. For kjeglesnitt heter kommandoen KjeglesnittToppunkt. I Utforsk blir svaret en liste.",
-            "Finn toppunkta til ein funksjon: der den deriverte skiftar frå pluss til minus. Med Fra og Til er definisjonsmengda det lukka intervallet, og eit endepunkt der funksjonen søkk inn i intervallet frå venstre (eller stig inn frå høgre), er eit toppunkt. For kjeglesnitt heiter kommandoen KjeglesnittToppunkt. I Utforsk blir svaret ei liste.",
-            "Finds the local maximum points of a function: where the derivative changes from plus to minus. With From and To the domain is the closed interval, and an end point where the function leads into the interval downwards is a maximum point too. For conics the command is KjeglesnittToppunkt (Vertex). In Explore the answer is a list.",
+            "Finner toppunktene til en funksjon: der den deriverte skifter fra pluss til minus. Har funksjonen en definisjonsmengde, f(x) := …, 0 <= x <= 5, og et lukket endepunkt der funksjonen synker inn i intervallet fra venstre (eller stiger inn fra høyre), er et toppunkt. For kjeglesnitt heter kommandoen KjeglesnittToppunkt. I Utforsk blir svaret en liste.",
+            "Finn toppunkta til ein funksjon: der den deriverte skiftar frå pluss til minus. Har funksjonen ei definisjonsmengd, f(x) := …, 0 <= x <= 5, og eit lukka endepunkt der funksjonen søkk inn i intervallet frå venstre (eller stig inn frå høgre), er eit toppunkt. For kjeglesnitt heiter kommandoen KjeglesnittToppunkt. I Utforsk blir svaret ei liste.",
+            "Finds the local maximum points of a function: where the derivative changes from plus to minus. If the function has a domain, f(x) := …, 0 <= x <= 5, a closed end point where the function leads into the interval downwards is a maximum point too. For conics the command is KjeglesnittToppunkt (Vertex). In Explore the answer is a list.",
         ],
-        &[ex(SYM, "Toppunkt(x^3 - 3x)"), ex(SYM, "Toppunkt(x^2, -1, 2)")],
+        &[ex(SYM, "Toppunkt(x^3 - 3x)"), with(DOMAIN, "Toppunkt(f)")],
     ),
     command(
         Category::Functions,
@@ -381,14 +380,13 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(SYM, signature::FUNCTION),
             f(C | K, &["Funksjon", "Variabel"]),
-            f(SYM, &["Funksjon", "Fra", "Til"]),
         ],
         [
-            "Finner bunnpunktene til en funksjon: der den deriverte skifter fra minus til pluss. Med Fra og Til er definisjonsmengden det lukkede intervallet, og et endepunkt der funksjonen stiger inn i intervallet fra venstre (eller synker inn fra høyre), er et bunnpunkt. I Utforsk blir svaret en liste.",
-            "Finn botnpunkta til ein funksjon: der den deriverte skiftar frå minus til pluss. Med Fra og Til er definisjonsmengda det lukka intervallet, og eit endepunkt der funksjonen stig inn i intervallet frå venstre (eller søkk inn frå høgre), er eit botnpunkt. I Utforsk blir svaret ei liste.",
-            "Finds the local minimum points of a function: where the derivative changes from minus to plus. With From and To the domain is the closed interval, and an end point where the function leads into the interval upwards is a minimum point too. In Explore the answer is a list.",
+            "Finner bunnpunktene til en funksjon: der den deriverte skifter fra minus til pluss. Har funksjonen en definisjonsmengde, f(x) := …, 0 <= x <= 5, og et lukket endepunkt der funksjonen stiger inn i intervallet fra venstre (eller synker inn fra høyre), er et bunnpunkt. I Utforsk blir svaret en liste.",
+            "Finn botnpunkta til ein funksjon: der den deriverte skiftar frå minus til pluss. Har funksjonen ei definisjonsmengd, f(x) := …, 0 <= x <= 5, og eit lukka endepunkt der funksjonen stig inn i intervallet frå venstre (eller søkk inn frå høgre), er eit botnpunkt. I Utforsk blir svaret ei liste.",
+            "Finds the local minimum points of a function: where the derivative changes from minus to plus. If the function has a domain, f(x) := …, 0 <= x <= 5, a closed end point where the function leads into the interval upwards is a minimum point too. In Explore the answer is a list.",
         ],
-        &[ex(SYM, "Bunnpunkt(x^3 - 3x)"), ex(SYM, "Bunnpunkt(x^4)"), ex(SYM, "Bunnpunkt(x^2, -1, 2)")],
+        &[ex(SYM, "Bunnpunkt(x^3 - 3x)"), ex(SYM, "Bunnpunkt(x^4)"), with(DOMAIN, "Bunnpunkt(f)")],
     ),
     command(
         Category::Functions,
@@ -396,7 +394,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(SYM, signature::FUNCTION),
             f(C | K, &["Funksjon", "Variabel"]),
-            f(SYM, &["Funksjon", "Fra", "Til"]),
         ],
         [
             "Finner terrassepunktene til en funksjon: der den deriverte er null uten å skifte fortegn, som x^3 i origo. I Utforsk blir svaret en liste.",
@@ -411,7 +408,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         &[
             f(SYM, signature::FUNCTION),
             f(SYM, &["Funksjon", "Variabel"]),
-            f(SYM, &["Funksjon", "Fra", "Til"]),
         ],
         [
             "Finner punktene der grafen skifter krumning.",

@@ -47,41 +47,86 @@ fn maximum_minimum_and_terrace_points_are_told_apart_by_the_sign_of_the_slope() 
     }
 }
 
+/// Kommandoen på en funksjon som har definisjonsmengden `from <= x <= to`.
+fn on(command: &str, body: &str, from: &str, to: &str) -> String {
+    run(&[&format!("f(x) := {body}, {from} <= x <= {to}"), &format!("{command}(f)")])
+}
+
 #[test]
 fn a_closed_domain_makes_the_end_points_maxima_or_minima() {
-    for (row, expected) in [
-        ("Toppunkt(x^2, -1, 2)", "{(-1, 1), (2, 4)}"),
-        ("Bunnpunkt(x^2, -1, 2)", "{(0, 0)}"),
+    for (command, body, from, to, expected) in [
+        ("Toppunkt", "x^2", "-1", "2", "{(-1, 1), (2, 4)}"),
+        ("Bunnpunkt", "x^2", "-1", "2", "{(0, 0)}"),
         // Venstre endepunkt med synkende `f` er et toppunkt, med stigende `f` et bunnpunkt.
-        ("Toppunkt(-x, 0, 3)", "{(0, 0)}"),
-        ("Bunnpunkt(-x, 0, 3)", "{(3, -3)}"),
-        ("Bunnpunkt(x, 0, 3)", "{(0, 0)}"),
-        ("Toppunkt(x, 0, 3)", "{(3, 3)}"),
+        ("Toppunkt", "-x", "0", "3", "{(0, 0)}"),
+        ("Bunnpunkt", "-x", "0", "3", "{(3, -3)}"),
+        ("Bunnpunkt", "x", "0", "3", "{(0, 0)}"),
+        ("Toppunkt", "x", "0", "3", "{(3, 3)}"),
         // Et stasjonært endepunkt rapporteres bare som endepunkt.
-        ("Bunnpunkt(x^3, 0, 2)", "{(0, 0)}"),
-        ("Terrassepunkt(x^3, 0, 2)", "{}"),
-        ("Terrassepunkt(x^3, -1, 2)", "{(0, 0)}"),
+        ("Bunnpunkt", "x^3", "0", "2", "{(0, 0)}"),
+        ("Terrassepunkt", "x^3", "0", "2", "{}"),
+        ("Terrassepunkt", "x^3", "-1", "2", "{(0, 0)}"),
         // Endepunkter som ikke er hele tall, og som står eksakt.
-        ("Toppunkt(-x, 1/2, 3)", "{(1/2, -1/2)}"),
-        // Et endepunkt der funksjonen ikke er definert, er åpent.
-        ("Bunnpunkt(ln(x), 0, 2)", "{}"),
-        ("Toppunkt(ln(x), 0, 2)", "{(2, ln(2))}"),
+        ("Toppunkt", "-x", "1/2", "3", "{(1/2, -1/2)}"),
+        ("Toppunkt", "ln(x)", "1", "2", "{(2, ln(2))}"),
         (
-            "Ekstremalpunkt(x^3, -1, 2)",
+            "Ekstremalpunkt",
+            "x^3",
+            "-1",
+            "2",
             "{Bunnpunkt = (-1, -1), Terrassepunkt = (0, 0), Toppunkt = (2, 8)}",
         ),
     ] {
-        assert_eq!(run(&[row]), expected, "{row}");
+        assert_eq!(
+            on(command, body, from, to),
+            expected,
+            "{command}(f), f = {body} på [{from}, {to}]"
+        );
+    }
+    // Et åpent endepunkt er aldri et punkt.
+    assert_eq!(run(&["f(x) := ln(x), 0 < x <= 2", "Bunnpunkt(f)"]), "{}");
+}
+
+#[test]
+fn a_domain_gives_exact_points_when_the_whole_line_does() {
+    assert_eq!(on("Toppunkt", "x sqrt(2 - ln(x))", "1", "5"), "{(e^(3/2), sqrt(2)*e^(3/2)/2)}");
+    // Uendelig mange løsninger på tallinja gir fortsatt svar på intervallet.
+    let periodic = on("Toppunkt", "sin(x)", "0", "10");
+    assert!(periodic.starts_with("{(1.5707963"), "{periodic}");
+    assert_eq!(periodic.matches('(').count(), 2, "{periodic}");
+}
+
+#[test]
+fn the_interval_form_is_gone_and_says_where_the_domain_goes() {
+    for row in [
+        "Ekstremalpunkt(x^2, 0, 5)",
+        "Toppunkt(x^2, 0, 5)",
+        "Bunnpunkt(x^2, 0, 5)",
+        "Terrassepunkt(x^3, -1, 2)",
+        "Vendepunkt(x^3, -1, 2)",
+        "Nullpunkt(x^2 - 1, -1, 1)",
+        "Extremum(x^2, 0, 5)",
+        "Toppunkt(x^2, 3, 1)",
+    ] {
+        assert_eq!(run(&[row]), "ERR cas.intervalRemoved", "{row}");
     }
 }
 
 #[test]
-fn an_interval_gives_exact_points_when_the_whole_line_does() {
-    assert_eq!(run(&["Toppunkt(x sqrt(2 - ln(x)), 1, 5)"]), "{(e^(3/2), sqrt(2)*e^(3/2)/2)}");
-    // Uendelig mange løsninger på tallinja gir fortsatt svar i intervallet.
-    let periodic = run(&["Toppunkt(sin(x), 0, 10)"]);
-    assert!(periodic.starts_with("{(1.5707963"), "{periodic}");
-    assert_eq!(periodic.matches('(').count(), 2, "{periodic}");
+fn the_interval_form_is_gone_in_the_algebra_field_too() {
+    let mut s = Session::new();
+    input(&mut s, "f(x) = x^2");
+    for text in ["Ekstremalpunkt(f, 0, 5)", "Toppunkt(f, 0, 5)", "Nullpunkt(f, -1, 1)"] {
+        let InputResult::Error { error, .. } = s.eval_input(text) else {
+            panic!("{text}: skulle gitt en feil")
+        };
+        assert_eq!(error.code, "cas.intervalRemoved", "{text}");
+    }
+    // Definisjonsmengden på funksjonen virker som før.
+    input(&mut s, "g(x) := x^2, 0 <= x <= 5");
+    input(&mut s, "Ekstremalpunkt(g)");
+    // Intervaller i andre kommandoer er urørt.
+    input(&mut s, "Integral(x^2, 0, 1)");
 }
 
 #[test]
@@ -100,7 +145,8 @@ fn extremal_points_list_all_three_kinds_with_their_label() {
 
 #[test]
 fn wrong_use_is_an_error_code() {
-    assert_eq!(run(&["Toppunkt(x^2, 3, 1)"]), "ERR cas.invalidInterval");
+    assert_eq!(run(&["Toppunkt(x^2, 3, 1)"]), "ERR cas.intervalRemoved");
+    assert_eq!(run(&["Toppunkt()"]), "ERR cas.usage");
 }
 
 fn objects(s: &Session) -> Vec<String> {

@@ -348,3 +348,48 @@ fn newer_content_the_app_cannot_read_rejects_the_file_or_takes_the_default() {
     host.save_to(path.clone()).unwrap();
     assert_eq!(read(&path)["settings"]["angleUnit"], json!("degrees"));
 }
+
+/// Filer fra før lagrer intervallet i `Nullpunkt(f, 1, -1, 1)`. De åpnes uten å skrives om, og
+/// objektet viser feilen som sier hvor definisjonsmengden hører hjemme.
+#[test]
+fn an_old_interval_command_opens_and_shows_the_error() {
+    use skolecas_api::Session;
+
+    let mut s = Session::new();
+    for text in ["f(x) = x^2 - 1", "A = Nullpunkt(f, 1)", "B = Ekstremalpunkt(f, 1)", "C = (1, 2)"]
+    {
+        assert!(matches!(s.eval_input(text), InputResult::Ok { .. }), "{text}");
+    }
+    let mut document = s.to_document().unwrap();
+    for object in &mut document.objects {
+        let range = match object.name.as_str() {
+            "A" => ["-1", "1"],
+            "B" => ["-2", "2"],
+            _ => continue,
+        };
+        object.definition = object
+            .definition
+            .replace("Nullpunkt(f, 1)", "Nullpunkt(f, 1, -1, 1)")
+            .replace("Ekstremalpunkt(f, 1)", "Ekstremalpunkt(f, 1, -2, 2)");
+        let args = object.tool_definition.as_mut().and_then(|t| t.get_mut("args")).unwrap();
+        args.as_array_mut().unwrap().extend(range.map(|r| json!(r)));
+    }
+    let mut old = Session::new();
+    old.load_document(&document).expect("gamle filer kan åpnes");
+    let objects = old.objects();
+    for (name, expected) in [("A", "Nullpunkt(f, 1, -1, 1)"), ("B", "Ekstremalpunkt(f, 1, -2, 2)")]
+    {
+        let object = objects.iter().find(|o| o.name.as_deref() == Some(name)).unwrap();
+        let error = object.error.as_ref().unwrap_or_else(|| panic!("{name}: ingen feil"));
+        assert_eq!(error.code, "cas.intervalRemoved", "{name}");
+        // Definisjonen står som den ble lagret.
+        assert!(object.text.contains(expected), "{name}: {}", object.text);
+    }
+    // Resten av dokumentet er uberørt.
+    let point = objects.iter().find(|o| o.name.as_deref() == Some("C")).unwrap();
+    assert_eq!(point.error, None);
+    // Lagrer en gang til uten å skrive om definisjonen.
+    let saved = old.to_document().unwrap();
+    let a = saved.objects.iter().find(|o| o.name == "A").unwrap();
+    assert!(a.definition.contains("Nullpunkt(f, 1, -1, 1)"), "{}", a.definition);
+}

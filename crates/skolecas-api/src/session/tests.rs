@@ -468,21 +468,22 @@ fn a_suggestion_finds_what_the_command_finds_and_tells_when_the_search_is_limite
     assert_eq!((again.created, again.found), (0, 2));
     let g = ok(&mut s, "g(x) = sin(x)");
     let limited = s.apply_suggestion(g.id, "roots").unwrap();
-    assert_eq!((limited.created, limited.searched), (13, Some((-20.0, 20.0))));
+    // Uten domene og uten eksakt svar er det det synlige utsnittet som avgrenser søket.
+    assert_eq!((limited.created, limited.searched), (7, Some((-10.0, 10.0))));
     let points: Vec<_> = s.objects().into_iter().filter(|o| o.searched.is_some()).collect();
-    assert_eq!(points.len(), 13);
+    assert_eq!(points.len(), 7);
     let h = ok(&mut s, "h(x) = floor(x) + 0.5");
     let none = s.apply_suggestion(h.id, "roots").unwrap();
-    assert_eq!((none.found, none.searched), (0, Some((-20.0, 20.0))));
+    assert_eq!((none.found, none.searched), (0, Some((-10.0, 10.0))));
 }
 
 #[test]
 fn a_search_that_cannot_see_everything_says_so() {
     let mut s = Session::new();
-    ok(&mut s, "f(x) = sin(1/x)");
-    assert!(ok(&mut s, "A = Nullpunkt(f, 1, -1, 1)").incomplete);
+    ok(&mut s, "f(x) := sin(1/x), -1 <= x <= 1");
+    assert!(ok(&mut s, "A = Nullpunkt(f, 1)").incomplete);
     let g = ok(&mut s, "g(x) = x^2 - 1");
-    assert!(!ok(&mut s, "B = Nullpunkt(g, 1, -2, 2)").incomplete);
+    assert!(!ok(&mut s, "B = Nullpunkt(g, 1)").incomplete);
     assert!(!s.apply_suggestion(g.id, "roots").unwrap().incomplete);
 }
 
