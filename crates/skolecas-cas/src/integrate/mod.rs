@@ -44,8 +44,18 @@ fn fresh(x: &str) -> String {
 
 /// En antiderivert av `f` (uten integrasjonskonstant).
 pub(crate) fn antiderivative(f: &Node, x: &str) -> Result<Node> {
-    let f = simplify(f)?;
-    let result = attempt(&f, x, 0).ok_or(CasError::CannotIntegrate)?;
+    let mut f = simplify(f)?;
+    // `sqrt(h^2)` er `abs(h)`.
+    if let Some(rewritten) = radical::square_roots(&f, x) {
+        f = simplify(&rewritten)?;
+    }
+    let result = match attempt(&f, x, 0) {
+        Some(found) => found,
+        None => match abs::indefinite(&f, x) {
+            Some(answer) => answer?,
+            None => return Err(CasError::CannotIntegrate),
+        },
+    };
     if result == Node::Undefined { Err(CasError::CannotIntegrate) } else { Ok(result) }
 }
 

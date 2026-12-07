@@ -133,3 +133,91 @@ pub(super) fn split(
     }
     simplify(&node::add(parts)).ok()
 }
+
+/// Ubestemt integral av et uttrykk med `abs(g)`, slik man gjør det for hånd: del etter fortegnet
+/// til `g` og velg konstantene så bitene møtes i nullpunktet. Antideriverten er kontinuerlig, så
+/// den kan settes inn med grenser over knekkpunktet.
+///
+/// - `None`: ikke et tilfelle vi tar (ingen `abs`, flere ulike `abs`, nøstet).
+/// - `Some(Err)`: knekkpunktene lar seg ikke gi som én eksakt formel (egen melding).
+/// - Uten fortegnsskifte byttes `abs(g)` ut med `±g`. Med ett skifte i `z` er svaret
+///   `abs(g)/g * (U(x) - U(z))` der `U` er en antiderivert av integranden med `abs(g)` byttet
+///   med `g`; det er kontinuerlig fordi `U(x) - U(z)` er null i `z`.
+pub(super) fn indefinite(f: &Node, x: &str) -> Option<Result<Node>> {
+    let mut args = Vec::new();
+    collect(f, x, &mut args)?;
+    let [g] = args.as_slice() else { return None };
+    let refused = || Some(unsupported(msg!("cas.absNoClosedForm")));
+    let Ok(fun) = Fun::new(g, x) else { return None };
+    let Ok(roots) = solve::zeros(g, x, Domain::Real, 0) else { return refused() };
+    if roots.all {
+        return None;
+    }
+    let mut known: Vec<(f64, Node)> = Vec::new();
+    for root in &roots.list {
+        if root.param.is_some() || !root.exact {
+            return refused();
+        }
+        let Some(v) = numeric::value(&root.value) else { return refused() };
+        if fun.at(v).abs() < 1e-9 && !known.iter().any(|(k, _)| (k - v).abs() < 1e-9) {
+            let Ok(value) = simplify(&root.value) else { return refused() };
+            known.push((v, value));
+        }
+    }
+    // Hvert nullpunkt funnet numerisk må være kjent eksakt, ellers kan et fortegnsskifte gå tapt.
+    let found = numeric::roots_global(&|t| fun.at(t));
+    if found.iter().any(|r| !known.iter().any(|(k, _)| (k - r).abs() < 1e-6)) {
+        return refused();
+    }
+    known.sort_by(|p, q| p.0.total_cmp(&q.0));
+    let mut samples = vec![known.first().map_or(0.0, |k| k.0 - 1.0)];
+    samples.extend(known.windows(2).map(|w| (w[0].0 + w[1].0) / 2.0));
+    if let Some(last) = known.last() {
+        samples.push(last.0 + 1.0);
+    }
+    let mut signs = Vec::new();
+    for s in samples {
+        let v = fun.at(s);
+        if !v.is_finite() || v.abs() < 1e-12 {
+            return None;
+        }
+        signs.push(v > 0.0);
+    }
+    let changes: Vec<usize> = (0..signs.len() - 1).filter(|&i| signs[i] != signs[i + 1]).collect();
+    let positive = |p: bool| without_abs(f, &[(g.clone(), p)]);
+    match changes.as_slice() {
+        [] => {
+            let piece = simplify(&positive(signs[0])).ok()?;
+            Some(attempt(&piece, x, 0).ok_or(CasError::CannotIntegrate))
+        }
+        [i] => {
+            let z = &known[*i].1;
+            let u = simplify(&positive(true)).ok()?;
+            let down = simplify(&positive(false)).ok()?;
+            if simplify(&node::add(vec![u.clone(), down])).ok()? != node::n(0) {
+                return None;
+            }
+            let big = attempt(&u, x, 0)?;
+            let shifted = node::sub(big.clone(), big.subs(x, z));
+            // Pen form når `U(x) - U(z)` går opp i `x - z`: `±abs(x - z) * kvotient`.
+            let offset = node::sub(node::sym(x), z.clone());
+            let quotient = node::mul(vec![shifted.clone(), node::pow(offset.clone(), node::n(-1))]);
+            if let Ok(q) = simplify(&quotient)
+                && !q.any(&|n| {
+                    matches!(n, Node::Pow(b, e) if b.depends_on(x)
+                        && matches!(&**e, Node::Num(k) if k.is_negative()))
+                })
+            {
+                let sign = node::n(if signs[i + 1] { 1 } else { -1 });
+                return Some(simplify(&node::mul(vec![sign, func1("abs", offset), q])));
+            }
+            let value = node::mul(vec![
+                func1("abs", g.clone()),
+                shifted,
+                node::pow(g.clone(), node::n(-1)),
+            ]);
+            Some(simplify(&value))
+        }
+        _ => refused(),
+    }
+}
