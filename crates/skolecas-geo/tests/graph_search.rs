@@ -126,6 +126,15 @@ fn extrema_and_intersections_are_found_far_out() {
     assert_all(&xs(&c, &made), &[0.0, 200.0]);
 }
 
+/// Motoren merker punktene med type, og et terrassepunkt er ikke et topp- eller bunnpunkt.
+/// `x^3 e^x` har et terrassepunkt i 0 og et bunnpunkt i -3, og er ikke et polynom.
+#[test]
+fn a_stationary_inflection_is_not_an_extremum_on_the_graph() {
+    let (mut c, _) = function("x^3 e^x");
+    let made = add(&mut c, "Ekstremalpunkt(f)");
+    assert_all(&xs(&c, &made), &[-3.0]);
+}
+
 #[test]
 fn points_follow_the_graph_beyond_the_old_interval_and_survive_saving() {
     let mut c = Construction::new();

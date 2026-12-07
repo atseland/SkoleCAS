@@ -311,7 +311,8 @@ fn scan(
     // det uansett ingen andre punkter å finne.
     let sharp: Vec<f64> = corners.iter().filter_map(|k| numeric::value(&k.root.value)).collect();
     let mut roots = zeros_of(&d, var, range, &sharp)?;
-    if let Some(range) = range {
+    // Bare topp-, bunn- og terrassepunktene får eksakte svar i intervall; vendepunktene er uendret.
+    if let (1, Some(range)) = (order, range) {
         exact_in_range(&mut roots, &d, var, range, &sharp)?;
     }
     drop_noise(&mut roots, &corners, &d, var)?;
