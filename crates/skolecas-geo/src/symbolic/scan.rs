@@ -48,6 +48,8 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
         Expr::Call { name, args } => {
             match reading(name, args, &lookup) {
                 Some(Reading::Series(_)) => {
+                    let flat = series_flat(args);
+                    let args: &[Expr] = &flat;
                     if let Some((var, body)) = series_body(args) {
                         let mut inner = bound.clone();
                         inner.insert(var);

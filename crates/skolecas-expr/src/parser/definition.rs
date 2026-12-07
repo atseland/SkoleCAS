@@ -78,13 +78,33 @@ fn walrus(tokens: &[Token], at: usize, limits: &'static Limits) -> Result<Expr, 
         return Ok(Expr::equation(lhs, rhs));
     }
     match assign_head(&lhs) {
-        Some((name, params)) => Ok(Expr::assign(name, params, rhs)),
+        Some((name, params)) => defined(name, params, rhs, Span::new(tokens[0].span.start, end_of(tokens))),
         None => Err(walrus_left()),
     }
 }
 
-/// Delene etter kommaet i `f(x) := formel, …`: en følge (se [`crate::sequence::is_sequence`]) eller
-/// en funksjon med definisjonsmengde.
+fn end_of(tokens: &[Token]) -> usize {
+    tokens.iter().rev().find(|t| t.tok != Tok::Eof).map_or(0, |t| t.span.end)
+}
+
+/// `navn := verdi`. Er verdien `Følge(…)` for en funksjon av én variabel, er det en følge.
+fn defined(
+    name: String,
+    params: Option<Vec<String>>,
+    rhs: Expr,
+    span: Span,
+) -> Result<Expr, ParseError> {
+    if let (Some(params), Expr::Call { name: call, args }) = (&params, &rhs)
+        && let [param] = params.as_slice()
+        && sequence::is_command(call)
+    {
+        return sequence::definition(&name, param, args).map_err(|m| ParseError::new(m, span));
+    }
+    Ok(Expr::assign(name, params, rhs))
+}
+
+/// Delene etter kommaet i `f(x) := formel, 0 <= x < 5`: en funksjon med definisjonsmengde. Andre
+/// deler (startverdier) hører til `Følge`.
 fn sequence_or_domain(
     name: String,
     params: Vec<String>,
@@ -93,24 +113,17 @@ fn sequence_or_domain(
 ) -> Result<Expr, ParseError> {
     if parts.len() == 2
         && let Ok(formula) = Parser::new(parts[0].0.clone(), limits).complete()
+        && let Some(domain) = domain_part(&parts[1].0, &name, &params[0], limits)
     {
-        // Deler som ikke lar seg lese (`x ∈ [0, 5⟩`) er ikke startverdier.
-        let tail: Vec<Expr> = parts[1..]
-            .iter()
-            .filter_map(|(part, _)| Parser::new(part.clone(), limits).complete().ok())
-            .collect();
-        if !sequence::is_sequence(&name, &formula, &tail)
-            && let Some(domain) = domain_part(&parts[1].0, &name, &params[0], limits)
-        {
-            let domain = domain?;
-            return Ok(Expr::Assign {
-                name,
-                params: Some(params),
-                pieces: vec![Piece::new(formula, Some(domain))],
-            });
-        }
+        let domain = domain?;
+        return Ok(Expr::Assign {
+            name,
+            params: Some(params),
+            pieces: vec![Piece::new(formula, Some(domain))],
+        });
     }
-    sequence(name, params, parts, limits)
+    let at = parts[1].1.unwrap_or(parts[1].0[0].span);
+    Err(ParseError::new(msg!("parse.sequenceUseCommand", name = name), at))
 }
 
 /// `f(x) = formel, 0 <= x < 5`, uten kolon. `None` når teksten ikke har den formen, så de
@@ -329,28 +342,6 @@ fn check_overlap(
     Ok(())
 }
 
-/// `a(n) := formel, a(1) = 2, a(2) = 4, n >= 3`: formelen og så startverdiene og eventuelt
-/// første indeks, som én liste (se [`crate::sequence`]).
-fn sequence(
-    name: String,
-    params: Vec<String>,
-    parts: Vec<(Vec<Token>, Option<Span>)>,
-    limits: &'static Limits,
-) -> Result<Expr, ParseError> {
-    let mut items = Vec::with_capacity(parts.len());
-    for (part, comma) in parts {
-        let item = Parser::new(part, limits).complete()?;
-        if let Some(comma) = comma
-            && !sequence::is_tail_part(&item, &name, &params[0])
-        {
-            // Feilen starter ved kommaet, så et desimalkomma (`a(n) := 2,5`) blir forklart.
-            return Err(ParseError::new(msg!("parse.sequencePart", name = name), comma));
-        }
-        items.push(item);
-    }
-    Ok(Expr::assign(name, Some(params), Expr::List(items)))
-}
-
 /// Et uttrykk uten `:=` og kolon.
 fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, ParseError> {
     let double = top_level_position(&tokens, &Tok::EqEq).is_some();
@@ -359,7 +350,7 @@ fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, Parse
     Ok(match expr {
         Expr::Equation { lhs, rhs } if !double && assigns_with_equals(&lhs) => {
             let (name, params) = assign_head(&lhs).expect("sjekket over");
-            Expr::assign(name, params, *rhs)
+            defined(name, params, *rhs, Span::new(0, 0))?
         }
         other => other,
     })
@@ -593,8 +584,8 @@ mod tests {
     }
 
     #[test]
-    fn a_sequence_is_written_in_three_ways() {
-        let one = parse("a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4, n >= 3").unwrap();
+    fn a_sequence_is_written_with_the_sequence_command() {
+        let one = parse("a(n) := Følge(2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4; n >= 3)").unwrap();
         let parts = sequence::parts(&one).expect("en følge");
         assert_eq!((parts.name, parts.param, parts.starts.len()), ("a", "n", 3));
         assert_eq!(to_text(parts.formula), "2*a(n - 1) + 3*a(n - 2)");
@@ -602,7 +593,7 @@ mod tests {
         assert_eq!(starts.iter().map(|(i, _)| *i).collect::<Vec<_>>(), [1, 2]);
         assert_eq!(from, [3]);
         // `n >= k` er valgfri.
-        let two = parse("a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4").unwrap();
+        let two = parse("a(n) := Følge(2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4)").unwrap();
         assert_eq!(sequence::tail(&sequence::parts(&two).unwrap()).1, Vec::<i64>::new());
         // Teksten leses til det samme igjen.
         assert_eq!(parse(&to_text(&one)).unwrap(), one);
@@ -653,21 +644,25 @@ mod tests {
     }
 
     #[test]
-    fn a_recursive_formula_or_a_starting_value_makes_a_sequence_not_a_domain() {
+    fn a_sequence_needs_the_command_and_its_start_values() {
         for src in [
-            "a(n) := 2a(n-1), a(1) = 3",
-            "a(n) := 2a(n-1), n >= 2",
-            "a(n) := 3n + 1, a(1) = 4",
-            "a(n) := 3n + 1, a(1) = 4, n >= 1",
+            "a(n) := Følge(2a(n-1), a(1) = 3)",
+            "a(n) := Følge(2a(n-1), a(1) = 3; n >= 2)",
+            "a(n) := Følge(3n + 1, a(1) = 4; n >= 1)",
         ] {
             let e = parse(src).unwrap();
             assert!(sequence::parts(&e).is_some(), "{src}");
-            assert!(domain_of(src).is_none(), "{src}");
+            assert_eq!(parse(&to_text(&e)).unwrap(), e, "{src}");
         }
-        // Eksplisitt formel med bare `n >= 1` er en funksjon med definisjonsmengde.
-        let e = parse("a(n) := 3n + 1, n >= 1").unwrap();
+        // Eksplisitt formel er en funksjon med definisjonsmengde, med n >= 1 som standard.
+        let e = parse("a(n) := Følge(3n + 1; n >= 2)").unwrap();
         assert!(sequence::parts(&e).is_none());
-        assert!(domain_of("a(n) := 3n + 1, n >= 1").is_some());
+        assert_eq!(e, parse("a(n) := 3n + 1, n >= 2").unwrap());
+        assert_eq!(parse("a(n) := Følge(3n + 1)").unwrap(), parse("a(n) := 3n + 1, n >= 1").unwrap());
+        // Følgen gjettes aldri fra formen: komma med startverdier uten `Følge` er en feil.
+        let code = |src: &str| parse(src).unwrap_err().message.code.into_owned();
+        assert_eq!(code("a(n) := 2a(n-1), a(1) = 3"), "parse.sequenceUseCommand");
+        assert_eq!(code("a(n) := Følge(2a(n-1); n >= 2)"), "parse.sequenceStart");
     }
 
     #[test]
@@ -684,9 +679,10 @@ mod tests {
     #[test]
     fn what_follows_the_comma_must_be_starting_values() {
         let code = |src: &str| parse(src).unwrap_err().message.code.into_owned();
-        assert_eq!(code("a(n) := a(n-1), 5"), "parse.sequencePart");
-        assert_eq!(code("a(n) := a(n-1), b(1) = 2"), "parse.sequencePart");
-        assert_eq!(code("a(n) := a(n-1), a(x) = 2"), "parse.sequencePart");
+        assert_eq!(code("a(n) := Følge(a(n-1), 5; n >= 2)"), "parse.sequencePart");
+        assert_eq!(code("a(n) := Følge(a(n-1), b(1) = 2; n >= 2)"), "parse.sequencePart");
+        assert_eq!(code("a(n) := Følge(a(n-1), a(x) = 2; n >= 2)"), "parse.sequencePart");
+        assert_eq!(code("a(n) := Følge(a(n-1), a(1) = 2; n)"), "parse.sequenceRange");
         assert!(parse("x := 1, 2").is_err());
         assert!(parse("f(x, y) := 1, 2").is_err());
         assert!(parse("a(n) := 2,5").unwrap_err().decimal_comma().is_some());

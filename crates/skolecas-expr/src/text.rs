@@ -52,6 +52,14 @@ pub fn to_text(e: &Expr) -> String {
             wrap(&mut out, rhs, LEVEL_ADD);
         }
         Expr::Assign { name, params, pieces } => {
+            if let Some(parts) = crate::sequence::parts(e) {
+                let mut head = String::new();
+                symbol(&mut head, name);
+                head.push('(');
+                symbol(&mut head, parts.param);
+                head.push(')');
+                return format!("{head} := {}", to_text(&crate::sequence::definition_call(&parts)));
+            }
             let [Piece { value, condition: domain }] = pieces.as_slice() else {
                 return write_pieces(name, params.as_deref(), pieces);
             };

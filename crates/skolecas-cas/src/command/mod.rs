@@ -303,6 +303,15 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
     let Some((op, row)) = lookup(name) else {
         return Err(CasError::UnknownCommand(name.to_owned()));
     };
+    // `Sum(k^2; k, 1, 10)`: motoren regner med leddet, variabelen og grensene som flate argumenter.
+    let flat;
+    let args = match skolecas_expr::commands::series_arguments(args) {
+        Some(found) if matches!(command(op), Command::Sum | Command::Product) => {
+            flat = found;
+            flat.as_slice()
+        }
+        _ => args,
+    };
     let inputs: Vec<&Expr> = args.iter().collect();
     crate::constraint::computed_scope(|| {
         crate::budget::run(&inputs, || {
@@ -324,6 +333,7 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
                 command: name.to_owned(),
                 name: row.name(),
                 parameters: row.parameters(),
+                main: row.main_parameters(),
             };
             let result = run(command(op), &args, mode, &wrong)?;
             match mode {
@@ -359,6 +369,7 @@ pub fn eval_graph(name: &str, args: &[Expr], at: Where) -> Result<crate::GraphPo
         command: name.to_owned(),
         name: row.name(),
         parameters: row.parameters(),
+        main: row.main_parameters(),
     };
     let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
     let Some((first, rest)) = args.split_first() else { return Err(wrong()) };

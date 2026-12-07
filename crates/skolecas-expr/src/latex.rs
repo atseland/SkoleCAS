@@ -41,6 +41,9 @@ pub fn to_latex(e: &Expr) -> String {
                 }
                 None => symbol(name),
             };
+            if let Some(parts) = crate::sequence::parts(e) {
+                return format!("{head} = {}", to_latex(&crate::sequence::definition_call(&parts)));
+            }
             let [Piece { value, condition: domain }] = pieces.as_slice() else {
                 // Delt forskrift: en klamme med én rad per bit.
                 let rows: Vec<String> = pieces

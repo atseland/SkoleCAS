@@ -16,6 +16,8 @@ pub enum CasError {
         command: String,
         name: &'static str,
         parameters: Vec<Message>,
+        /// Hvor mange av parameterne som står foran semikolonet, om kommandoen har valg.
+        main: Option<usize>,
     },
     AmbiguousVariable,
     CannotSolve,
@@ -33,7 +35,18 @@ impl CasError {
             CasError::TooLarge => msg!("cas.tooLarge"),
             CasError::InvalidInput(m) | CasError::Unsupported(m) => m.clone(),
             CasError::UnknownCommand(name) => msg!("cas.unknownCommand", name = name),
-            CasError::Arguments { command, name, parameters } => {
+            CasError::Arguments { command, name, parameters, main: Some(main) }
+                if *main < parameters.len() =>
+            {
+                msg!(
+                    "cas.usageOptions",
+                    command = command,
+                    name = *name,
+                    parameters = parameters[..*main].to_vec(),
+                    options = parameters[*main..].to_vec()
+                )
+            }
+            CasError::Arguments { command, name, parameters, .. } => {
                 msg!("cas.usage", command = command, name = *name, parameters = parameters.clone())
             }
             CasError::AmbiguousVariable => msg!("cas.ambiguousVariable"),

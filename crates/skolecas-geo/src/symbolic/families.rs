@@ -71,8 +71,22 @@ pub(crate) fn is_solution(expr: &Expr) -> bool {
 pub(super) fn series(name: &str, args: &[Expr]) -> Option<Series> {
     let row = commands::find(Owner::Series, name)?;
     match row.op {
-        Op::Series(series) if row.arity.accepts(args.len()) => Some(series),
+        Op::Series(Series::Sequence) if row.arity.accepts(args.len()) => Some(Series::Sequence),
+        // Rekken har valgene etter semikolon: `Sum(k^2; k, 1, 10)`.
+        Op::Series(series @ (Series::Sum | Series::Product))
+            if commands::series_arguments(args).is_some() =>
+        {
+            Some(series)
+        }
         _ => None,
+    }
+}
+
+/// Argumentene til en rekke eller følge som flate ledd: leddet, variabelen og grensene.
+pub(super) fn series_flat(args: &[Expr]) -> std::borrow::Cow<'_, [Expr]> {
+    match commands::series_arguments(args) {
+        Some(flat) => std::borrow::Cow::Owned(flat),
+        None => std::borrow::Cow::Borrowed(args),
     }
 }
 

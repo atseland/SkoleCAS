@@ -465,6 +465,16 @@ impl Command {
         self.op.owner()
     }
 
+    /// Hvor mange av parameterne i signaturen som står foran semikolonet; `None` når kommandoen
+    /// ikke har valg.
+    pub fn main_parameters(&self) -> Option<usize> {
+        match self.layout() {
+            Layout::Flat => None,
+            Layout::After(n) => Some(usize::from(n)),
+            Layout::Grouped => Some(1),
+        }
+    }
+
     /// Hvor semikolonet står i kallet.
     pub const fn layout(&self) -> Layout {
         match self.op {
@@ -482,7 +492,6 @@ impl Command {
                 | CasOp::Product => Layout::Grouped,
                 _ => Layout::Flat,
             },
-            Op::Series(SeriesOp::Sequence) => Layout::After(1),
             Op::Series(_) | Op::Regression(_) => Layout::Grouped,
             Op::List(ListOp::Sum | ListOp::Product) => Layout::Grouped,
             _ => Layout::Flat,
@@ -557,30 +566,42 @@ pub const PRECEDENCE: [Owner; 15] = [
     Owner::Sheet,
 ];
 
-/// MELLOMREGEL: er `Sum(…)` eller `Produkt(…)` en rekke, `Sum(k^2; k, 1, 10)`, og ikke summen av
-/// fire ledd? Det er det når det er fire argumenter og det andre er en løpevariabel (et navn som
-/// ikke er definert, eller konstantene `e`/`i` som parseren leser som tall). Ellers summeres
-/// leddene. Regelen står bare her. Den erstattes av `Sum(…; k, 1, 10)` når inntastingen får
-/// semikolon (docs/inntasting.md), og da faller denne funksjonen bort.
-pub fn is_series_form(op: ListOp, args: &[crate::Expr], defined: &dyn Fn(&str) -> bool) -> bool {
-    use crate::{Constant, Expr};
+/// Rekken `Sum(k^2; k, 1, 10)` og `Produkt(k; k, 1, 5)`: leddet, løpevariabelen og grensene som
+/// flate argumenter. `None` når kallet ikke har valgene etter semikolon; `Sum(1, 2, 3)` summerer
+/// leddene.
+pub fn series_arguments(args: &[crate::Expr]) -> Option<Vec<crate::Expr>> {
+    let (main, options) = crate::Expr::call_groups("", args);
+    match (main, options) {
+        ([term], Some(options)) if options.len() == 3 => {
+            Some(std::iter::once(term).chain(options).cloned().collect())
+        }
+        _ => None,
+    }
+}
+
+/// Er `Sum(k^2, k, 1, 10)` skrevet med komma, slik at det ligner en rekke? Da er det fire ledd
+/// for motoren, og kallet skal gi en melding om `;` i stedet for et stille svar.
+pub fn series_with_commas(op: ListOp, args: &[crate::Expr]) -> bool {
+    use crate::Expr;
     matches!(op, ListOp::Sum | ListOp::Product)
         && args.len() == 4
-        && match &args[1] {
-            Expr::Symbol(name) => !defined(name),
-            Expr::Constant(Constant::E | Constant::I) => true,
-            _ => false,
-        }
+        && matches!(&args[1], Expr::Symbol(var) if args[0].free_symbols().contains(var))
 }
 
 /// Har en oppsummering (`Maks`, `Snitt`, …) fått formen til en funksjon over en variabel,
-/// `Maks(x^2, x, 0, 2)`? Det er ikke funksjonsmaksimum; kallet gir en feilmelding om skrivemåten.
+/// `Maks(x^2, x, 0, 2)` eller `Maks(x^2; x, 0, 2)`? Det er ikke funksjonsmaksimum; kallet gir en
+/// feilmelding om skrivemåten.
 pub fn looks_like_function_form(op: ListOp, args: &[crate::Expr]) -> bool {
     use crate::Expr;
-    op.summarizes()
-        && !matches!(op, ListOp::Sum | ListOp::Product)
-        && args.len() >= 3
-        && matches!(&args[1], Expr::Symbol(var) if args[0].free_symbols().contains(var))
+    if !op.summarizes() {
+        return false;
+    }
+    if matches!(op, ListOp::Sum | ListOp::Product) {
+        return false;
+    }
+    args.last().and_then(Expr::as_options).is_some()
+        || args.len() >= 3
+            && matches!(&args[1], Expr::Symbol(var) if args[0].free_symbols().contains(var))
 }
 
 /// Signaturene den symbolske motoren viser ved feil bruk; kommandohjelpen bruker de samme.
@@ -909,11 +930,11 @@ pub static COMMANDS: &[Command] = &[
     // Summer, produkter og følger.
     row(
         Op::Series(SeriesOp::Sum),
-        (4, 4),
+        (2, 2),
         &[alt("sum"), both("Sum"), nb("Summer"), nb("Rekke"), en("Series")],
     ),
-    row(Op::Series(SeriesOp::Product), (4, 4), &[alt("product"), en("Product"), nb("Produkt")]),
-    row(Op::Series(SeriesOp::Sequence), (4, 5), &[nb("Følge"), en("Sequence")]),
+    row(Op::Series(SeriesOp::Product), (2, 2), &[alt("product"), en("Product"), nb("Produkt")]),
+    row(Op::Series(SeriesOp::Sequence), (1, ANY), &[nb("Følge"), en("Sequence")]),
     // Lister.
     row(Op::List(L::Make), (0, ANY), &[nb("Liste"), en("List")]),
     row(Op::List(L::MatrixOf), (1, ANY), &[nb("Matrise"), en("Matrix")]),

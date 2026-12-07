@@ -1,14 +1,17 @@
 //! Rekursive følger slik de skrives. Formen er den eneste kilden til hva som er en følge:
 //!
-//! - `a(n) := formel, a(1) = 2, a(2) = 4, n >= 3` er `Expr::Assign` med funksjonshodet `a(n)` og
-//!   en liste som verdi. Det første elementet er formelen, resten er startverdier og eventuelt
-//!   `n >= k`. Parseren lager den formen, og den samme listen kan skrives rett ut med `{ }`.
+//! - `a(n) := Følge(formel, a(1) = 2, a(2) = 4; n >= 3)` er `Expr::Assign` med funksjonshodet
+//!   `a(n)` og en liste som verdi. Det første elementet er formelen, resten er startverdier og
+//!   eventuelt `n >= k`. Parseren lager den formen fra `Følge`, og utskriften skriver `Følge`
+//!   igjen. Uten startverdier er `a(n) := Følge(formel; n >= 1)` en vanlig funksjon med
+//!   definisjonsmengde. Følgen skal aldri gjettes fra formen alene.
 //! - `a(1) := 2` er en `Expr::Equation` med `a(1)` til venstre (se [`start_value`]); at den er en
 //!   definisjon og ikke en likning, avgjør `:=` i teksten.
 //!
 //! Utregningen av leddene ligger i `skolecas-geo`.
 
-use crate::{Expr, Number, Piece, RelOp, UnaryOp};
+use crate::commands::{self, Op, Owner, SeriesOp};
+use crate::{Expr, Message, Number, Piece, RelOp, UnaryOp, domain, msg};
 
 /// Delene av en følgedefinisjon skrevet på én rad.
 #[derive(Debug, Clone, Copy)]
@@ -62,14 +65,6 @@ pub(crate) fn calls(expr: &Expr, name: &str) -> bool {
         || expr.children().into_iter().any(|c| calls(c, name))
 }
 
-/// Er `formel, deler …` en følge og ikke en funksjon med definisjonsmengde? Én regel for parseren
-/// og for lesingen av det lagrede: det er en følge når en del er en startverdi `a(1) = 2`, eller
-/// formelen kaller seg selv (`a(n-1)`). En eksplisitt formel med bare `n >= 1` etter seg er en
-/// funksjon med definisjonsmengde (`f(x) := x^2, x >= 3`).
-pub(crate) fn is_sequence(name: &str, formula: &Expr, tail: &[Expr]) -> bool {
-    tail.iter().any(|p| start_value(p).is_some_and(|(n, _, _)| n == name)) || calls(formula, name)
-}
-
 /// Delene av en definisjon `a(n) := formel, startverdier …`; `None` for alt annet.
 pub fn parts(expr: &Expr) -> Option<SequenceParts<'_>> {
     let Expr::Assign { name, params: Some(params), pieces } = expr else {
@@ -81,10 +76,8 @@ pub fn parts(expr: &Expr) -> Option<SequenceParts<'_>> {
         return None;
     };
     let (formula, starts) = items.split_first()?;
-    (!starts.is_empty()
-        && starts.iter().all(|p| is_tail_part(p, name, param))
-        && is_sequence(name, formula, starts))
-    .then_some(SequenceParts { name, param, formula, starts })
+    (!starts.is_empty() && starts.iter().all(|p| is_tail_part(p, name, param)))
+        .then_some(SequenceParts { name, param, formula, starts })
 }
 
 /// Startverdiene og `n >= k` i delene, hver for seg.
@@ -99,4 +92,107 @@ pub fn tail<'a>(parts: &SequenceParts<'a>) -> (Vec<(i64, &'a Expr)>, Vec<i64>) {
         }
     }
     (starts, from)
+}
+
+/// Er `written` kommandoen `Følge`?
+pub fn is_command(written: &str) -> bool {
+    commands::find_any_case(Owner::Series, written)
+        .is_some_and(|c| c.op == Op::Series(SeriesOp::Sequence))
+}
+
+/// Variabelen en betingelse om indeksen handler om: `n` i `n >= 3` og i `1 <= n <= 5`.
+fn range_variable(condition: &Expr) -> Option<&str> {
+    match condition {
+        Expr::Relation { lhs, rhs, .. } => match (&**lhs, &**rhs) {
+            (Expr::Symbol(s), _) | (_, Expr::Symbol(s)) => Some(s),
+            _ => None,
+        },
+        Expr::Binary { lhs, .. } => range_variable(lhs),
+        _ => None,
+    }
+}
+
+/// `Følge(2n + 1; 1 <= n <= 5)` som flate argumenter: leddet, variabelen og første og siste
+/// indeks. Uten en endelig ramme er det ikke en liste.
+pub fn finite_arguments(args: &[Expr]) -> Result<Vec<Expr>, Message> {
+    let wrong = || msg!("list.sequenceRange");
+    let (main, options) = Expr::call_groups("", args);
+    let ([term], Some([condition])) = (main, options) else { return Err(wrong()) };
+    let var = range_variable(condition).ok_or_else(wrong)?;
+    let bounds = domain::bounds(condition, var).map_err(|_| wrong())?;
+    let (Some(lower), Some(upper)) = (bounds.lower, bounds.upper) else { return Err(wrong()) };
+    let step = |value: Expr, closed: bool, by: i64| {
+        if closed {
+            value
+        } else {
+            Expr::binary(crate::BinaryOp::Add, value, Expr::int(by))
+        }
+    };
+    Ok(vec![
+        term.clone(),
+        Expr::symbol(var),
+        step(lower.value, lower.closed, 1),
+        step(upper.value, upper.closed, -1),
+    ])
+}
+
+/// `a(n) := Følge(formel, a(1) = 2; n >= 3)`: definisjonen slik den lagres. `None` for kall som
+/// ikke er en definisjon av følgen `name`; feilen er meldingen om hva som mangler.
+pub fn definition(
+    name: &str,
+    param: &str,
+    args: &[Expr],
+) -> Result<Expr, Message> {
+    let (main, options) = Expr::call_groups("", args);
+    let Some((formula, starts)) = main.split_first() else {
+        return Err(msg!("parse.sequenceStart", name = name));
+    };
+    if let Some(bad) = starts.iter().find(|p| start_value(p).is_none_or(|(n, _, _)| n != name)) {
+        let _ = bad;
+        return Err(msg!("parse.sequencePart", name = name));
+    }
+    let from = match options {
+        None => None,
+        Some([condition]) => {
+            Some(first_index(condition, param).ok_or_else(|| msg!("parse.sequenceRange"))?)
+        }
+        Some(_) => return Err(msg!("parse.sequenceRange")),
+    };
+    let condition = |k: i64| {
+        Expr::relation(RelOp::Ge, Expr::symbol(param), Expr::int(k))
+    };
+    let recursive = calls(formula, name);
+    if starts.is_empty() && !recursive {
+        // En vanlig funksjon over indeksene fra `k`.
+        return Ok(Expr::Assign {
+            name: name.to_owned(),
+            params: Some(vec![param.to_owned()]),
+            pieces: vec![Piece::new(formula.clone(), Some(condition(from.unwrap_or(1))))],
+        });
+    }
+    if starts.is_empty() {
+        return Err(msg!("parse.sequenceStart", name = name));
+    }
+    let mut items = vec![formula.clone()];
+    items.extend(starts.iter().cloned());
+    if let Some(k) = from {
+        items.push(condition(k));
+    }
+    Ok(Expr::assign(name.to_owned(), Some(vec![param.to_owned()]), Expr::List(items)))
+}
+
+/// Kallet `Følge(formel, startverdier; n >= k)` en følgedefinisjon skrives som.
+pub fn definition_call(parts: &SequenceParts<'_>) -> Expr {
+    let (_, from) = tail(parts);
+    let mut main = vec![parts.formula.clone()];
+    main.extend(parts.starts.iter().filter(|p| start_value(p).is_some()).cloned());
+    let mut args = main;
+    if let Some(k) = from.first() {
+        args.push(Expr::options(vec![Expr::relation(
+            RelOp::Ge,
+            Expr::symbol(parts.param),
+            Expr::int(*k),
+        )]));
+    }
+    Expr::call(commands::norwegian(Op::Series(SeriesOp::Sequence)), args)
 }

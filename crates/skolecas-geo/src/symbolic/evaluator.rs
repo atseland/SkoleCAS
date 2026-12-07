@@ -533,6 +533,8 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
+        let flat = series_flat(args);
+        let args: &[Expr] = &flat;
         let Some((var, body)) = series_body(args) else {
             return Err(msg!("fn.secondVariable", name = name));
         };
@@ -566,9 +568,16 @@ impl Evaluator<'_> {
         let Some(numbers) = numbers else {
             // Ukjente grenser: la uttrykket stå.
             let body = self.walk(&body, bound, &inner, depth)?;
-            let mut out = vec![body, Expr::symbol(var)];
-            out.extend(limits);
-            return Ok(Expr::call(name, out));
+            let mut options = vec![Expr::symbol(var)];
+            options.extend(limits);
+            return Ok(match kind {
+                Series::Sequence => {
+                    let mut out = vec![body];
+                    out.extend(options);
+                    Expr::call(name, out)
+                }
+                _ => Expr::call(name, vec![body, Expr::options(options)]),
+            });
         };
         let (from, to) = (numbers[0], numbers[1]);
         let step = numbers.get(2).copied().unwrap_or(1.0);

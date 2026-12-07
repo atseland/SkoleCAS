@@ -95,7 +95,8 @@ pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<O
     if !op.summarizes() {
         return row.arity.accepts(args.len()).then_some(op);
     }
-    if commands::is_series_form(op, args, &|s| lookup.defines(s)) {
+    // `Sum(k^2; k, 1, 10)` er rekken, ikke en oppsummering.
+    if matches!(op, Op::Sum | Op::Product) && commands::series_arguments(args).is_some() {
         return None;
     }
     if misuse(op, name, args).is_some() {
@@ -115,6 +116,10 @@ pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<O
 pub(crate) fn misuse(op: Op, name: &str, args: &[Expr]) -> Option<Message> {
     if args.is_empty() {
         return Some(msg!("list.summaryEmpty", name = name));
+    }
+    if commands::series_with_commas(op, args) {
+        let call = Expr::call(name, vec![args[0].clone(), Expr::options(args[1..].to_vec())]);
+        return Some(msg!("list.seriesForm", name = name, example = skolecas_expr::to_text(&call)));
     }
     commands::looks_like_function_form(op, args).then(|| msg!("list.summaryForm", name = name))
 }
