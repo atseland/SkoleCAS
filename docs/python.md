@@ -10,34 +10,60 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 
 ## Kontrakter
 
+Det som er bygget (Rust, bølge 1). Typene står i `ui/src/generated/dto.ts` og
+`ui/src/generated/contract.ts`; de skrives fra Rust.
+
 ### Filformat (`skolecas-doc`)
 
-- `Document::python: Option<PythonProgram>`. `None` når dokumentet ikke har Python; gamle filer har
-  ingen `python`-felt og åpnes som før.
+- `Document::python: Option<PythonProgram>`; `PythonProgram { files: Vec<PythonFile { name, text }> }`.
+  `None` når dokumentet ikke har Python; gamle filer har ingen `python`-felt og åpnes som før.
 - I `.skcas` (zip) ligger hver fil som en egen oppføring under `python/`: programmet er
-  `python/main.py`, de andre filene `python/<navn>` (flat mappe, ingen undermapper).
-  `document.json` har bare rekkefølgen: `"python": { "files": ["main.py", "data.csv"] }`.
-- Navn: som i SkolePy (`.py`, `.csv`, `.txt`, `.tsv`, `.json`, `.dat`), uten `/`, `\` og `..`.
-  Hver fil høyst 1 MB tekst (UTF-8); grensene står i `limits.rs`.
-- `SubApp::Python` (serde-navn `python`) i `Layout::sub_app`.
+  `python/main.py`, de andre filene `python/<navn>` (flat mappe). `document.json` har bare navnene
+  og rekkefølgen: `"python": { "files": ["main.py", "data.csv"] }`. En fil i listen uten oppføring i
+  arkivet (lagret av en eldre app som ikke kjente `python/`) går ut av listen ved åpning.
+- Navn: høyst 40 tegn (bokstaver, sifre, `_`, `-`, mellomrom) før punktumet, så en av `.py`, `.csv`,
+  `.txt`, `.tsv`, `.json`, `.dat` (som SkolePy). Dermed ingen `/`, `\` eller `..`. Ikke to navn som
+  er like uavhengig av store og små bokstaver.
+- Grenser (`limits.rs`): høyst 20 filer, hver høyst 1 MiB UTF-8. Samme sjekk ved lagring, åpning og
+  redigering. Feilkoder: `file.tooManyPythonFiles`, `file.pythonBadName`, `file.pythonDuplicate`,
+  `file.pythonNotText` og `file.entryTooLarge`.
+- Formatversjonen er **1.1** (var 1.0): en eldre app som åpner filen får meldingen om nyere
+  underversjon i stedet for å lagre og stille miste `python/`-oppføringene.
+- `SubApp::Python` (serde-navn `python`, app-id `python`) i `Layout::sub_app`. En app som ikke
+  kjenner varianten, leser den som standard (Graf) (`lenient` i `model.rs`); den feiler ikke.
 
 ### Kommandoer (`skolecas-api/src/python.rs`)
 
 | Kommando | Type | Inn | Ut |
 | --- | --- | --- | --- |
-| `python_files` | les | – | `PythonFiles { files: [{ name, text }] }` (tom liste uten Python) |
-| `python_set_files` | skriv | `{ files: [{ name, text }] }` | `{}` |
-| `python_open_file` | fil, leser | `{ purpose: "program" \| "data" }` | `{ cancelled, name, text }` |
-| `python_export_file` | fil, skriver | `{ name, text }` | `Done` |
-| `python_save_bytes` | fil, skriver | `{ name, base64 }` | `Done` |
-| `python_to_graphics` | skriv | `PythonSeries` (under) | `PythonSent` |
+| `python_files` | les | – | `PythonFiles { files: PythonFile[] }`, `PythonFile { name, text }` (tom liste uten Python) |
+| `python_set_files` | skriv | `{ files: PythonFile[] }` | `{}` |
+| `python_open_file` | fil, leser | `{ purpose: "program" \| "data" }` | `PythonOpened { cancelled, name, text }` |
+| `python_export_file` | fil, skriver | `{ name, text }` | `Done { done }` |
+| `python_save_bytes` | fil, skriver | `{ name, base64 }` | `Done { done }` |
+| `python_to_graphics` | skriv | `PythonSeries` (under) | `PythonSent` (ikke bygd ennå) |
 
 - `python_set_files` er ikke en redigering i angreloggen, men gjør dokumentet ulagret og kommer med
-  i sikkerhetskopien. Grensesnittet sender hele settet, samlet med `coalescing`.
-- `python_files` hentes på nytt når dokumentet byttes (`onNewDocument`).
-- Visningsvalgene (`pythonSettings.ts`) ligger i appinnstillingene: `Prefs::python`.
+  i sikkerhetskopien. Grensesnittet sender hele settet, samlet med `coalescing`. Et sett som bare er
+  `main.py` uten tekst regnes som ingen Python og gjør ikke dokumentet ulagret. Ved feil
+  (`file.*`-koden over) endres ingenting.
+- `python_files` hentes på nytt når dokumentet byttes (`onNewDocument`). «Nytt» og eksamensstart gir
+  et dokument uten Python.
+- `python_open_file`: `purpose: "data"` krever et navn som kan brukes i dokumentet; `"program"` tar
+  teksten uansett navn (grensesnittet legger den inn som `main.py`). Filer over 1 MiB eller som ikke
+  er UTF-8 avvises; et byte-order-merke fjernes. Avbrutt velger gir `cancelled: true`.
+- `python_export_file`: navnet er forslaget i lagredialogen og må være et gyldig Python-filnavn.
+- `python_save_bytes`: navnet er et vanlig filnavn (ingen mappe, ikke skjult, høyst 100 tegn),
+  innholdet høyst 32 MiB; filtypen i dialogen følger endelsen (`png`, `svg`, `gif` …).
+- Eksamen: `python_open_file` leser og avvises (`exam.noOpening`); de to andre skriver og virker.
+  `FileChooser` har `open_python_path`/`save_python_path` (standard: `open_path`/`save_path`).
+- Visningsvalgene (`pythonSettings.ts`) ligger i appinnstillingene: `AppSettings.python:
+  PythonSettings { completion, completionKeywords, liveCheck, wrap, large, layout, verbosity,
+  fontSize, fontSizeLarge, split }`. `layout`: `auto | side | stacked`; `verbosity`: `all | summary
+  | status`; størrelsene er en av `PYTHON_FONT_SIZES` (12 til 32), `split` mellom
+  `PYTHON_SPLIT_MIN` og `PYTHON_SPLIT_MAX` (25 til 75). Ugyldige verdier blir standard (15, 24, 50).
 
-### Send til grafikk
+### Send til grafikk (ikke bygd ennå)
 
 `PythonSeries { series: [{ name, kind: "line" | "points", points: [[x, y], …] }], view?: { xmin,
 xmax, ymin, ymax } }`. Hver serie blir en punktliste; `line` får i tillegg `Polylinje(liste)`. Alt i
