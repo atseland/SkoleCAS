@@ -40,8 +40,8 @@ impl Rows {
 /// Definisjonen i de tre skrivemåtene, som rader.
 fn spellings() -> [Vec<&'static str>; 3] {
     [
-        vec!["a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4, n >= 3"],
-        vec!["a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4"],
+        vec!["a(n) := Følge(2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4; n >= 3)"],
+        vec!["a(n) := Følge(2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4)"],
         vec!["a(1) := 2", "a(2) := 4", "a(n) := 2a(n-1) + 3a(n-2)"],
     ]
 }
@@ -98,7 +98,7 @@ fn starting_values_alone_are_not_a_sequence() {
 #[test]
 fn exact_big_integers() {
     let mut doc = Rows::new();
-    doc.ok("a(n) := (a(n-1) - 1)^2, a(1) = 5");
+    doc.ok("a(n) := Følge((a(n-1) - 1)^2, a(1) = 5)");
     assert_eq!(doc.ok("a(6)"), "6337960442777829376");
     // Når tallet blir for stort, er svaret en feilkode og ikke et gjett.
     assert_eq!(doc.code("a(40)").0, "tooLarge");
@@ -107,7 +107,7 @@ fn exact_big_integers() {
 #[test]
 fn terms_are_computed_by_iteration_so_a_long_sequence_is_fast() {
     let mut doc = Rows::new();
-    doc.ok("a(n) := a(n-1) + 2, a(1) = 1");
+    doc.ok("a(n) := Følge(a(n-1) + 2, a(1) = 1)");
     assert_eq!(doc.ok("a(1000)"), "1999");
     assert_eq!(doc.ok("Sum(a(k); k, 1, 900)"), "810000");
 }
@@ -115,20 +115,20 @@ fn terms_are_computed_by_iteration_so_a_long_sequence_is_fast() {
 #[test]
 fn a_formula_needs_as_many_starting_values_as_it_looks_back() {
     let mut doc = Rows::new();
-    let (code, params) = doc.code("a(n) := 2a(n-1) + 3a(n-2), a(1) = 2");
+    let (code, params) = doc.code("a(n) := Følge(2a(n-1) + 3a(n-2), a(1) = 2)");
     assert_eq!(code, "sequence.missingStarts");
     assert_eq!(params["name"], "a");
     assert_eq!(params["missing"], "a(2)");
-    let (code, params) = doc.code("b(n) := b(n-1) + b(n-3), b(1) = 1, b(2) = 1");
+    let (code, params) = doc.code("b(n) := Følge(b(n-1) + b(n-3), b(1) = 1, b(2) = 1)");
     assert_eq!(
         (code.as_str(), params["missing"].as_str()),
         ("sequence.missingStarts", Some("b(3)"))
     );
     // Flere startverdier enn formelen trenger går bra.
-    doc.ok("c(n) := c(n-1) + 1, c(1) = 5, c(2) = 6, c(3) = 7");
+    doc.ok("c(n) := Følge(c(n-1) + 1, c(1) = 5, c(2) = 6, c(3) = 7)");
     assert_eq!(doc.ok("c(6)"), "10");
     // Et hull i startverdiene sies også.
-    let (code, params) = doc.code("d(n) := d(n-1) + 1, d(1) = 5, d(3) = 7");
+    let (code, params) = doc.code("d(n) := Følge(d(n-1) + 1, d(1) = 5, d(3) = 7)");
     assert_eq!(
         (code.as_str(), params["missing"].as_str()),
         ("sequence.missingStarts", Some("d(2)"))
@@ -138,18 +138,18 @@ fn a_formula_needs_as_many_starting_values_as_it_looks_back() {
 #[test]
 fn n_greater_than_k_must_fit_the_starting_values() {
     let mut doc = Rows::new();
-    doc.ok("a(n) := a(n-1) + a(n-2), a(1) = 1, a(2) = 1, n >= 3");
+    doc.ok("a(n) := Følge(a(n-1) + a(n-2), a(1) = 1, a(2) = 1; n >= 3)");
     assert_eq!(doc.ok("a(10)"), "55");
     for text in [
-        "a(n) := a(n-1) + a(n-2), a(1) = 1, a(2) = 1, n >= 4",
-        "a(n) := a(n-1) + a(n-2), a(1) = 1, a(2) = 1, n >= 2",
-        "a(n) := a(n-1) + a(n-2), a(1) = 1, a(2) = 1, n > 3",
+        "a(n) := Følge(a(n-1) + a(n-2), a(1) = 1, a(2) = 1; n >= 4)",
+        "a(n) := Følge(a(n-1) + a(n-2), a(1) = 1, a(2) = 1; n >= 2)",
+        "a(n) := Følge(a(n-1) + a(n-2), a(1) = 1, a(2) = 1; n > 3)",
     ] {
         let (code, params) = doc.code(text);
         assert_eq!(code, "sequence.fromMismatch", "{text}");
         assert_eq!(params["expected"], "3", "{text}");
     }
-    doc.ok("b(n) := b(n-1) + b(n-2), b(1) = 1, b(2) = 1, n > 2");
+    doc.ok("b(n) := Følge(b(n-1) + b(n-2), b(1) = 1, b(2) = 1; n > 2)");
     assert_eq!(doc.ok("b(10)"), "55");
 }
 
@@ -175,17 +175,21 @@ fn indices_below_the_first_or_not_whole_are_errors() {
 #[test]
 fn the_formula_can_only_look_at_earlier_terms() {
     let mut doc = Rows::new();
-    assert_eq!(doc.code("a(n) := a(n+1) + 1, a(1) = 1").0, "sequence.reference");
-    assert_eq!(doc.code("a(n) := a(n/2) + 1, a(1) = 1").0, "sequence.reference");
-    assert_eq!(doc.code("a(n) := a(2n) + 1, a(1) = 1").0, "sequence.reference");
+    assert_eq!(doc.code("a(n) := Følge(a(n+1) + 1, a(1) = 1)").0, "sequence.reference");
+    assert_eq!(doc.code("a(n) := Følge(a(n/2) + 1, a(1) = 1)").0, "sequence.reference");
+    assert_eq!(doc.code("a(n) := Følge(a(2n) + 1, a(1) = 1)").0, "sequence.reference");
 }
 
 #[test]
 fn what_follows_the_comma_must_be_starting_values() {
     let mut host = Host::new(None);
-    let args = json!({ "row": 1, "text": "a(n) := a(n-1) + 1, 5", "mode": "exact" });
+    let args = json!({ "row": 1, "text": "a(n) := Følge(a(n-1) + 1, 5)", "mode": "exact" });
     let reply = rpc::call(&mut host, "cas_eval", args).unwrap();
     assert_eq!(reply["code"], "parse.sequencePart", "{reply}");
+    // Den gamle skrivemåten uten `Følge` peker til kommandoen.
+    let args = json!({ "row": 1, "text": "a(n) := a(n-1) + 1, a(1) = 5", "mode": "exact" });
+    let reply = rpc::call(&mut host, "cas_eval", args).unwrap();
+    assert_eq!(reply["code"], "parse.sequenceUseCommand", "{reply}");
 }
 
 #[test]
@@ -214,9 +218,9 @@ fn a_formula_with_if_works_without_starting_values() {
 #[test]
 fn a_new_definition_replaces_the_old_one() {
     let mut doc = Rows::new();
-    doc.ok("a(n) := a(n-1) + 1, a(1) = 1");
+    doc.ok("a(n) := Følge(a(n-1) + 1, a(1) = 1)");
     assert_eq!(doc.ok("a(4)"), "4");
-    doc.ok("a(n) := a(n-1) + 2, a(1) = 1");
+    doc.ok("a(n) := Følge(a(n-1) + 2, a(1) = 1)");
     assert_eq!(doc.ok("a(4)"), "7");
 }
 
