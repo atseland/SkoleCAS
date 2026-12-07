@@ -13,6 +13,14 @@
 //
 // Låsefila skrives på nytt med bare pakkene som er med, så appen aldri prøver å hente noe den ikke
 // har.
+//
+// Hele settet forhåndskompileres til .pyc med `pyodide py-compile` (pyodide-build, kjørt med uv og
+// Python 3.14 som Pyodide). Python slipper da å kompilere kilden ved hver import: målt i Node er
+// kjernen ca. 4 ganger raskere å starte (stdlib) og numpy, matplotlib og scipy 4 til 5 ganger
+// raskere å importere, til ca. 7 MB mer på disk (se docs/python-kjoring.md). py-compile gir
+// ren-Python-hjulene nye navn og skriver låsefila på nytt. Uten uv brukes settet ukompilert, med
+// en advarsel.
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
@@ -70,7 +78,9 @@ const names = withDependencies(PACKAGES);
 const root = join(cacheRoot(), version);
 const wheels = join(root, "wheels");
 const site = join(root, "site");
-const stamp = JSON.stringify({ version, names });
+/** pyodide-build for py-compile; fastsatt så settet blir det samme hver gang. */
+const BUILD_TOOL = "pyodide-build==0.39.4";
+const stamp = JSON.stringify({ version, names, pyc: BUILD_TOOL });
 const stampFile = join(site, ".complete");
 
 async function wheel(entry) {
@@ -85,6 +95,17 @@ async function wheel(entry) {
   writeFileSync(part, bytes);
   renameSync(part, cached);
   return cached;
+}
+
+/** Kompiler .py til .pyc i hjulene og stdlib-fila. Feiler det, brukes settet som det er. */
+function precompile(dir) {
+  try {
+    execFileSync("uvx", ["--python", "3.14", "--from", BUILD_TOOL, "pyodide", "py-compile", "--silent", dir], {
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+  } catch (error) {
+    console.warn(`Advarsel: py-compile feilet, pakkene brukes ukompilert (${String(error.message).split("\n")[0]})`);
+  }
 }
 
 async function assemble() {
@@ -103,6 +124,7 @@ async function assemble() {
   const packages = Object.fromEntries(names.map((name) => [name, lock.packages[name]]));
   writeFileSync(join(tmp, "pyodide-lock.json"), JSON.stringify({ ...lock, packages }));
   writeFileSync(join(tmp, ".complete"), stamp);
+  precompile(tmp);
   const coreBytes = CORE_FILES.reduce((sum, f) => sum + readFileSync(join(tmp, f)).length, 0);
   // Byttes inn i ett steg; mister et annet arbeidstre kappløpet, brukes det som kom først.
   rmSync(site, { recursive: true, force: true });
