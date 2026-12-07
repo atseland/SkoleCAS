@@ -4,6 +4,8 @@
 //! geometrisk sted, en `Polylinje(liste)` og en ODE-løsning er derfor like gode bærere.
 
 use crate::geom::{self, Point2};
+use skolecas_num::roots_in_checked;
+
 use crate::{GeoValue, conic};
 
 /// Største antall skjæringspunkter med et sted som får nummer (som `MAX_CROSSINGS` i verktøyene).
@@ -71,6 +73,52 @@ fn ordered(mut found: Vec<Point2>) -> Vec<Point2> {
     found
 }
 
+/// Så mange linjestykker i hver blokk i [`locus_locus`].
+const BLOCK: usize = 32;
+
+/// Skjæringene mellom to polylinjer. De påfølgende linjestykkene til `others` samles i blokker med
+/// avgrensningsboks; et linjestykke i `lines` sjekkes bare mot stykkene i blokkene boksen treffer.
+/// Svaret er det samme som å sjekke alle par, men tiden følger antall stykker i stedet for
+/// produktet av dem.
+fn locus_locus(lines: &[Vec<Point2>], others: &[Vec<Point2>]) -> Vec<Point2> {
+    let sides: Vec<(Point2, Point2)> = segments(others).collect();
+    // (min x, maks x, min y, maks y) for hver blokk.
+    let boxed = |part: &[(Point2, Point2)]| {
+        part.iter().fold(
+            (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY),
+            |(x0, x1, y0, y1), (a, b)| {
+                (
+                    x0.min(a.x).min(b.x),
+                    x1.max(a.x).max(b.x),
+                    y0.min(a.y).min(b.y),
+                    y1.max(a.y).max(b.y),
+                )
+            },
+        )
+    };
+    let blocks: Vec<_> = sides.chunks(BLOCK).map(boxed).collect();
+    let mut found = Vec::new();
+    for (a, b) in segments(lines) {
+        let (x0, x1, y0, y1) = boxed(&[(a, b)]);
+        // Rommer toleransen i `linear_linear` med god margin.
+        let margin = 1e-7 * (1.0 + x0.abs().max(x1.abs()).max(y0.abs()).max(y1.abs()));
+        let first = geom::segment(a, b);
+        for (block, part) in blocks.iter().zip(sides.chunks(BLOCK)) {
+            let apart = x1 + margin < block.0
+                || x0 - margin > block.1
+                || y1 + margin < block.2
+                || y0 - margin > block.3;
+            if !apart {
+                found.extend(
+                    part.iter()
+                        .filter_map(|(c, d)| geom::linear_linear(first, geom::segment(*c, *d))),
+                );
+            }
+        }
+    }
+    found
+}
+
 /// Skjæringene mellom kurven og en annen kurve, stigende etter `x` og så `y`: nr. 1 er punktet
 /// lengst til venstre. Nummeret følger posisjonen og er dermed uavhengig av hvordan kurven er
 /// samplet. `other` kan være rett kurve, sirkel, bue, kjeglesnitt eller et annet sted.
@@ -78,13 +126,7 @@ pub(crate) fn intersections(lines: &[Vec<Point2>], other: &GeoValue) -> Vec<Poin
     let mut found = Vec::new();
     match other {
         GeoValue::Locus(others) => {
-            for (a, b) in segments(lines) {
-                let first = geom::segment(a, b);
-                found.extend(
-                    segments(others)
-                        .filter_map(|(c, d)| geom::linear_linear(first, geom::segment(c, d))),
-                );
-            }
+            found = locus_locus(lines, others);
         }
         GeoValue::Arc(arc) => {
             for (a, b) in segments(lines) {
@@ -116,40 +158,85 @@ pub(crate) fn intersections(lines: &[Vec<Point2>], other: &GeoValue) -> Vec<Poin
     ordered(found)
 }
 
-/// Skjæringene mellom kurven og grafen `y = f(x)` med `x` i `[from, to]`: der `f(x) - y` skifter
-/// fortegn mellom to punkter, finnes punktet ved halvering langs linjestykket. En skjæring som
-/// ligger tettere enn samplingen (to krysninger i samme linjestykke) blir ikke funnet.
+/// Hvor mange funksjonsverdier nullpunktsøket høyst bruker på stykker som bare ligger nær grafen.
+const TOUCH_BUDGET: u64 = 400_000;
+
+/// Skjæringene mellom kurven og grafen `y = f(x)` med `x` i `[from, to]`.
+///
+/// Et linjestykke gir et punkt der `f(x) - y` skifter fortegn (halvering) eller er null i et
+/// hjørne. Et stykke som bare berører grafen, har ikke fortegnsskifte; der er `f(x) - y` minst et
+/// sted inne i stykket, og nullpunktsøket til motoren ([`roots_in_checked`]) finner røttene. Et
+/// punkt gjelder bare når det ligger på grafen: ved en pol skifter fortegnet uten at kurvene
+/// møtes. En skjæring som ligger tettere enn samplingen (to krysninger i samme stykke) uten at
+/// stykket berører grafen mellom dem, blir ikke funnet.
 pub(crate) fn with_function(
     lines: &[Vec<Point2>],
     f: &dyn Fn(f64) -> f64,
     from: f64,
     to: f64,
 ) -> Vec<Point2> {
+    const PROBES: usize = 8;
     let h = |p: Point2| f(p.x) - p.y;
+    // Ligger punktet på grafen? `f` må være endelig der og avviket lite i forhold til størrelsen.
+    let on_graph = |p: Point2| {
+        let y = f(p.x);
+        y.is_finite() && (y - p.y).abs() <= 1e-6 * (1.0 + p.y.abs())
+    };
+    let spent = std::cell::Cell::new(0u64);
     let mut found = Vec::new();
     for (a, b) in segments(lines) {
-        let (ha, hb) = (h(a), h(b));
-        if ha == 0.0 {
-            found.push(a);
+        let side = geom::segment(a, b);
+        let along: [f64; PROBES + 1] =
+            std::array::from_fn(|i| h(side.at(i as f64 / PROBES as f64)));
+        let at = |i: usize| i as f64 / PROBES as f64;
+        let mut crossed = false;
+        for i in 0..=PROBES {
+            if along[i] == 0.0 {
+                found.push(side.at(at(i)));
+                crossed = true;
+            }
+            if i < PROBES
+                && along[i] * along[i + 1] < 0.0
+                && along[i].is_finite()
+                && along[i + 1].is_finite()
+            {
+                crossed = true;
+                let (mut lo, mut hi) = (at(i), at(i + 1));
+                for _ in 0..60 {
+                    let mid = 0.5 * (lo + hi);
+                    let hm = h(side.at(mid));
+                    if hm.is_nan() {
+                        break;
+                    }
+                    if hm * along[i] > 0.0 { lo = mid } else { hi = mid }
+                }
+                let p = side.at(0.5 * (lo + hi));
+                if on_graph(p) {
+                    found.push(p);
+                }
+            }
         }
-        if hb == 0.0 {
-            found.push(b);
-        }
-        // Ikke et fortegnsskifte (også når en verdi er udefinert).
-        if ha.is_nan() || hb.is_nan() || ha * hb >= 0.0 {
+        if crossed {
             continue;
         }
-        let side = geom::segment(a, b);
-        let (mut lo, mut hi) = (0.0, 1.0);
-        for _ in 0..60 {
-            let mid = 0.5 * (lo + hi);
-            let hm = h(side.at(mid));
-            if hm.is_nan() {
-                break;
-            }
-            if hm * ha > 0.0 { lo = mid } else { hi = mid }
+        // Uten fortegnsskifte kan stykket likevel røre grafen: `|f(x) - y|` er minst inne i stykket.
+        let touches = (1..PROBES).any(|i| {
+            let m = along[i].abs();
+            m.is_finite()
+                && m > 0.0
+                && m <= along[i - 1].abs()
+                && m <= along[i + 1].abs()
+                && along[i] * along[i - 1] > 0.0
+                && along[i] * along[i + 1] > 0.0
+        });
+        if touches && spent.get() <= TOUCH_BUDGET {
+            let along_side = |t: f64| h(side.at(t));
+            let roots = roots_in_checked(&along_side, 0.0, 1.0, &|steps| {
+                spent.set(spent.get() + steps);
+                spent.get() > TOUCH_BUDGET
+            });
+            found.extend(roots.points.into_iter().map(|t| side.at(t)).filter(|p| on_graph(*p)));
         }
-        found.push(side.at(0.5 * (lo + hi)));
     }
     found.retain(|p| p.x >= from && p.x <= to);
     ordered(found)
@@ -291,5 +378,73 @@ mod tests {
             assert!(x.coincides(*y), "{x:?} {y:?}");
         }
         assert!(a.windows(2).all(|w| w[0].x <= w[1].x));
+    }
+
+    fn brute(lines: &[Vec<Point2>], others: &[Vec<Point2>]) -> Vec<Point2> {
+        let mut found = Vec::new();
+        for (a, b) in segments(lines) {
+            let first = geom::segment(a, b);
+            found.extend(
+                segments(others)
+                    .filter_map(|(c, d)| geom::linear_linear(first, geom::segment(c, d))),
+            );
+        }
+        ordered(found)
+    }
+
+    #[test]
+    fn blocks_give_the_same_crossings_as_checking_every_pair() {
+        let wave = |f: fn(f64) -> f64, n: usize, step: f64| {
+            vec![(0..n).map(|k| p(k as f64 * step, f(k as f64 * step * 1.3))).collect::<Vec<_>>()]
+        };
+        let a = wave(f64::sin, 700, 0.07);
+        let b = wave(f64::cos, 900, 0.05);
+        let fast = ordered(locus_locus(&a, &b));
+        let slow = brute(&a, &b);
+        assert!(fast.len() > 10, "{}", fast.len());
+        assert_eq!(fast.len(), slow.len());
+        for (u, v) in fast.iter().zip(&slow) {
+            assert_eq!(u, v);
+        }
+        // Skjæring i et hjørne, og to grener.
+        let corner = vec![vec![p(0.0, 0.0), p(1.0, 1.0)], vec![p(5.0, 5.0), p(6.0, 4.0)]];
+        let other =
+            vec![vec![p(0.0, 2.0), p(1.0, 1.0), p(2.0, 0.0)], vec![p(5.5, 0.0), p(5.5, 9.0)]];
+        assert_eq!(ordered(locus_locus(&corner, &other)), brute(&corner, &other));
+        assert_eq!(brute(&corner, &other).len(), 2);
+    }
+
+    #[test]
+    fn a_pole_gives_no_crossing_and_a_touch_gives_one() {
+        let (from, to) = (-10.0, 10.0);
+        // 1/x mot y = -0.4x: fortegnet skifter ved x = 0, men kurvene møtes ikke.
+        let pole = |x: f64| 1.0 / x;
+        let across = vec![vec![p(-0.5, 0.2), p(0.5, -0.2)]];
+        let hit = with_function(&across, &pole, from, to);
+        assert!(hit.is_empty(), "{hit:?}");
+        // Mens y = x møter 1/x i ±1: to stykker fra -2 til 2 med hjørne i origo.
+        let diagonal = vec![vec![p(-2.0, -2.0), p(0.0, 0.0), p(2.0, 2.0)]];
+        let hit = with_function(&diagonal, &pole, from, to);
+        assert_eq!(hit.len(), 2, "{hit:?}");
+        assert!((hit[0].x + 1.0).abs() < 1e-9 && (hit[1].x - 1.0).abs() < 1e-9, "{hit:?}");
+        // x² mot y = 0: berøring i origo, med og uten hjørne der.
+        let square = |x: f64| x * x;
+        for line in [
+            vec![vec![p(-1.0, 0.0), p(0.0, 0.0), p(1.0, 0.0)]],
+            vec![vec![p(-1.0, 0.0), p(1.0, 0.0)]],
+            vec![vec![p(-1.0, 0.0), p(0.3, 0.0), p(1.0, 0.0)]],
+        ] {
+            let hit = with_function(&line, &square, from, to);
+            assert_eq!(hit.len(), 1, "{line:?}: {hit:?}");
+            assert!(hit[0].x.abs() < 1e-6 && hit[0].y.abs() < 1e-12, "{hit:?}");
+        }
+        // Ligger rett under parabelen berører den ingenting.
+        let below = vec![vec![p(-1.0, -0.5), p(1.0, -0.5)]];
+        assert!(with_function(&below, &square, from, to).is_empty());
+        // Vanlig krysning gjennom et stykke er uendret.
+        let crossing = vec![vec![p(0.0, 1.0), p(3.0, 4.0)]];
+        let hit = with_function(&crossing, &square, from, to);
+        assert_eq!(hit.len(), 1);
+        assert!((hit[0].x - (1.0 + 5.0_f64.sqrt()) / 2.0).abs() < 1e-9, "{hit:?}");
     }
 }

@@ -143,3 +143,31 @@ fn a_locus_cannot_be_moved_by_transformations() {
     let made = c.input(expr);
     assert!(made.is_err() || matches!(c.value(made.unwrap()[0]), Some(GeoValue::Undefined)));
 }
+
+#[test]
+fn a_polyline_meets_a_function_at_a_touch_but_not_at_a_pole() {
+    let mut c = Construction::new();
+    // Berøring: x² mot en polylinje langs x-aksen.
+    one(&mut c, "f(x) = x^2");
+    one(&mut c, "s = Polylinje({(-1, 0), (0, 0), (1, 0)})");
+    let touch = input(&mut c, "Skjæring(s, f)");
+    assert_eq!(touch.len(), 1, "{:?}", xs(&c, &touch));
+    assert!(point(&c, touch[0]).x.abs() < 1e-6);
+    // Berøring midt i et stykke.
+    one(&mut c, "t = Polylinje({(-1, 0), (1, 0)})");
+    let inside = input(&mut c, "Skjæring(t, f)");
+    assert_eq!(inside.len(), 1, "{:?}", xs(&c, &inside));
+    assert!(point(&c, inside[0]).x.abs() < 1e-6);
+    // Pol: 1/x skifter fortegn ved x = 0, men møter ikke y = -0.4x.
+    one(&mut c, "g(x) = 1 / x");
+    one(&mut c, "u = Polylinje({(-0.5, 0.2), (0.5, -0.2)})");
+    let none = c.parse("Skjæring(u, g)").unwrap();
+    assert!(c.input(none).is_err());
+    // Mens y = x møter den i ±1.
+    one(&mut c, "v = Polylinje({(-2, -2), (0, 0), (2, 2)})");
+    let both = input(&mut c, "Skjæring(v, g)");
+    let mut found = xs(&c, &both);
+    found.sort_by(f64::total_cmp);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!((found[0] + 1.0).abs() < 1e-6 && (found[1] - 1.0).abs() < 1e-6, "{found:?}");
+}
