@@ -58,6 +58,7 @@ pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
 pub use command::command_names;
 pub use command::{Mode, Where, command_op, eval_command, eval_graph, is_command};
 pub use condition::{Assumptions, Sign, display_latex, display_text};
+pub use constraint::computed_scope;
 pub use error::{CasError, Result};
 pub use graph::{
     GraphPoint, GraphPoints, MAX_FAMILY_POINTS, PointFamily, Wanted, graph_points, graph_points_in,

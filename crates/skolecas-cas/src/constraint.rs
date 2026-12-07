@@ -130,8 +130,39 @@ pub(crate) fn broken_between(conditions: &[Constraint], var: &str, low: f64, hig
 
 // Slik uttrykket er skrevet.
 
-/// Finn definisjonsbetingelsene slik uttrykket er skrevet, for dem som avhenger av `var`.
+thread_local! {
+    /// Svarene fra kommandoer inni det som løses (`Integral(…)` i `Løs(Integral(…) = 12, m)`).
+    static COMPUTED: std::cell::RefCell<Vec<Expr>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Hvor mange kommandoer som er i gang, ytterste først.
+    static RUNNING: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Kjør en kommando. Svaret huskes som utregnet (ikke skrevet av brukeren) så lenge kommandoen
+/// utenfor er i gang; [`as_written`] leser ikke betingelser ut av det.
+pub fn computed_scope<E>(
+    run: impl FnOnce() -> std::result::Result<Expr, E>,
+) -> std::result::Result<Expr, E> {
+    let mark = COMPUTED.with(|c| c.borrow().len());
+    let nested = RUNNING.with(|r| r.replace(r.get() + 1)) > 0;
+    let result = run();
+    RUNNING.with(|r| r.set(r.get() - 1));
+    COMPUTED.with(|c| {
+        let mut c = c.borrow_mut();
+        c.truncate(mark);
+        if nested && let Ok(answer) = &result {
+            c.push(answer.clone());
+        }
+    });
+    result
+}
+
+/// Finn definisjonsbetingelsene slik uttrykket er skrevet, for dem som avhenger av `var`. Svar
+/// fra kommandoer inni oppgaven hoppes over: nevneren i antideriverten `(12m − cos 6m + 1)/m` er
+/// ikke et unntak fra definisjonsmengden til `∫₀⁶ (sin(m x) + 2) dx = 12`.
 pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
+    if COMPUTED.with(|c| c.borrow().contains(expr)) {
+        return;
+    }
     let add = |out: &mut Vec<Constraint>, e: &Expr, make: fn(Node) -> Constraint| {
         if e.free_symbols().contains(var)
             && let Ok(n) = convert::from_expr(e)

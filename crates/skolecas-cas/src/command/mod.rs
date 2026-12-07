@@ -299,29 +299,33 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
         return Err(CasError::UnknownCommand(name.to_owned()));
     };
     let inputs: Vec<&Expr> = args.iter().collect();
-    crate::budget::run(&inputs, || {
-        if command(op) == Command::Derivative
-            && let Some(result) = run::fundamental_theorem(args)
-        {
-            return match mode {
-                Mode::Exact => result,
-                Mode::Numeric { digits } => crate::numeric::approximate(&result?, digits),
+    crate::constraint::computed_scope(|| {
+        crate::budget::run(&inputs, || {
+            if command(op) == Command::Derivative
+                && let Some(result) = run::fundamental_theorem(args)
+            {
+                return match mode {
+                    Mode::Exact => result,
+                    Mode::Numeric { digits } => crate::numeric::approximate(&result?, digits),
+                };
+            }
+            let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
+            let solving = matches!(
+                command(op),
+                Command::Solve | Command::ComplexSolve | Command::NumericSolve
+            );
+            let args = crate::vector::prepare(solving, &args)?;
+            let wrong = || CasError::Arguments {
+                command: name.to_owned(),
+                name: row.name(),
+                parameters: row.parameters(),
             };
-        }
-        let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
-        let solving =
-            matches!(command(op), Command::Solve | Command::ComplexSolve | Command::NumericSolve);
-        let args = crate::vector::prepare(solving, &args)?;
-        let wrong = || CasError::Arguments {
-            command: name.to_owned(),
-            name: row.name(),
-            parameters: row.parameters(),
-        };
-        let result = run(command(op), &args, mode, &wrong)?;
-        match mode {
-            Mode::Exact => Ok(result),
-            Mode::Numeric { digits } => crate::numeric::approximate(&result, digits),
-        }
+            let result = run(command(op), &args, mode, &wrong)?;
+            match mode {
+                Mode::Exact => Ok(result),
+                Mode::Numeric { digits } => crate::numeric::approximate(&result, digits),
+            }
+        })
     })
 }
 

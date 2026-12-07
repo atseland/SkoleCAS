@@ -14,6 +14,26 @@ pub(crate) fn satisfies(f: &Node, var: &str, root: &Root) -> bool {
     vanishes(&g)
 }
 
+/// Er `f` ikke definert i kandidaten bare fordi omformingen (en antiderivert som `(12m − cos 6m + 1)/m`)
+/// satte en parameter i nevneren, og går `f` mot null der? Betingelsene fra likningen slik den
+/// står skrevet er allerede sjekket, så et slikt hull er hevbart og kandidaten er en løsning
+/// (`m = 0` i `∫₀⁶ (sin(m x) + 2) dx = 12`). Poler og hopp godtas ikke.
+fn removable_zero(f: &Node, var: &str, root: &Root) -> bool {
+    if f.subs(var, &root.sample()) != Node::Undefined
+        || f.any(&|x| matches!(x, Node::Func(n, _) if n == "abs"))
+    {
+        return false;
+    }
+    let Some(x0) = numeric::value(&root.sample()) else { return false };
+    let Ok(fun) = Fun::new(f, var) else { return false };
+    let scale = x0.abs().max(1.0);
+    [1e-3, 1e-4, 1e-5].iter().all(|h| {
+        let h = h * scale;
+        let (a, b) = (fun.at(x0 - h), fun.at(x0 + h));
+        a.is_finite() && b.is_finite() && a.abs() < 100.0 * h && b.abs() < 100.0 * h
+    })
+}
+
 /// Er det konstante uttrykket null, målt mot størrelsen på leddene?
 pub(super) fn vanishes(g: &Node) -> bool {
     if g.is_zero() {
@@ -267,7 +287,9 @@ pub(super) const PARAMETER_VALUES: [f64; 14] =
 impl Test<'_> {
     pub(super) fn passes(&self, root: &Root) -> bool {
         self.conditions.iter().all(|c| c.holds(self.var, root))
-            && (!root.check || satisfies(self.f, self.var, root))
+            && (!root.check
+                || satisfies(self.f, self.var, root)
+                || removable_zero(self.f, self.var, root))
     }
 
     /// `None` når svaret avhenger av verdien til en parameter.

@@ -224,6 +224,18 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
+        cas::computed_scope(|| self.run_command(kind, name, args, bound, keep, depth))
+    }
+
+    fn run_command(
+        &mut self,
+        kind: Family,
+        name: &str,
+        args: &[Expr],
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
         if kind == Family::Ode {
             return self.ode(args, bound, keep, depth);
         }
