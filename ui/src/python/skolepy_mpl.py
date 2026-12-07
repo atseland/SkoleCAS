@@ -1,0 +1,78 @@
+# matplotlib-backend som sender figurene til grensesnittet som PNG i stedet for å åpne et vindu.
+# Hver figur får også en språknøytral beskrivelse (type, titler, akser), som grensesnittet gjør om
+# til alt-tekst på elevens språk.
+import io
+import json
+
+from matplotlib._pylab_helpers import Gcf
+from matplotlib.backend_bases import FigureManagerBase as FigureManager  # noqa: F401
+from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas  # noqa: F401
+from matplotlib.collections import PathCollection
+from matplotlib.container import BarContainer
+from matplotlib.patches import Rectangle, Wedge
+
+import js
+from pyodide.ffi import to_js
+
+# Tegnes med dobbel oppløsning og vises i halv størrelse, så plottet er skarpt på skjermer med høy
+# pikseltetthet.
+SCALE = 2
+
+
+def _label(artist):
+    label = artist.get_label()
+    return label if label and not label.startswith("_") else None
+
+
+def _number(value):
+    value = float(value)
+    return float(f"{value:.3g}")
+
+
+def _axes(ax):
+    lines = [line for line in ax.get_lines() if len(line.get_xdata()) > 0]
+    # axhline/axvline er linjer på tvers av hele aksen; de telles som hjelpelinjer, ikke kurver.
+    guides = [line for line in lines if line.get_transform() != ax.transData]
+    curves = [line for line in lines if line not in guides]
+    scatters = [c for c in ax.collections if isinstance(c, PathCollection)]
+    bars = [c for c in ax.containers if isinstance(c, BarContainer)]
+    in_bars = {id(patch) for container in bars for patch in container}
+    loose = [p for p in ax.patches if isinstance(p, Rectangle) and id(p) not in in_bars]
+    wedges = [p for p in ax.patches if isinstance(p, Wedge)]
+    x0, x1 = ax.get_xlim()
+    y0, y1 = ax.get_ylim()
+    return {
+        "title": ax.get_title() or None,
+        "xlabel": ax.get_xlabel() or None,
+        "ylabel": ax.get_ylabel() or None,
+        "xlim": [_number(x0), _number(x1)],
+        "ylim": [_number(y0), _number(y1)],
+        "curves": len(curves),
+        "guides": len(guides),
+        "points": sum(len(c.get_offsets()) for c in scatters),
+        "bars": sum(len(c) for c in bars) + len(loose),
+        "wedges": len(wedges),
+        "labels": [label for label in map(_label, curves + scatters + bars) if label][:6],
+        "legend": ax.get_legend() is not None,
+    }
+
+
+def describe(figure):
+    title = figure._suptitle.get_text() if figure._suptitle else None
+    axes = [ax for ax in figure.get_axes() if ax.get_visible() and (ax.axison or ax.patches)]
+    return json.dumps({"title": title or None, "axes": [_axes(ax) for ax in axes]})
+
+
+def show(*args, **kwargs):
+    for manager in Gcf.get_all_fig_managers():
+        figure = manager.canvas.figure
+        buffer = io.BytesIO()
+        figure.savefig(buffer, format="png", dpi=figure.dpi * SCALE)
+        width, height = figure.get_size_inches() * figure.dpi
+        try:
+            description = describe(figure)
+        except Exception:
+            # Beskrivelsen er et tillegg; figuren skal vises selv om den feiler.
+            description = "null"
+        js.skolepyFigure(to_js(buffer.getvalue()), float(width), float(height), description)
+    Gcf.destroy_all()

@@ -955,10 +955,6 @@
   "python.fontSmaller": "Mindre skrift",
   "python.fontLarger": "Større skrift",
   "python.fontSize": "{size} px",
-  "python.new": "Ny kode",
-  "python.open": "Åpne",
-  "python.save": "Lagre",
-  "python.confirmNew": "Vil du begynne på nytt? Koden og filene slettes.",
   "python.view": "Visning",
   "python.view.large": "Storskjerm",
   "python.view.largeHelp": "Egen, større skrift, tykkere markør og linjebryting – for tavle og prosjektor.",
@@ -1050,5 +1046,6 @@
   "python.files.changed": "Programmet endret {name}.",
   "python.files.show": "Vis",
   "python.files.download": "Last ned",
-  "python.example": "import numpy as np\nimport matplotlib.pyplot as plt\n\nx = np.linspace(0, 10, 20)\ny = x**2\nplt.plot(x, y)\nplt.show()\n\nnavn = input(\"Hva heter du? \")\nprint(f\"Hei, {navn}!\")\n"
+  "python.example": "import numpy as np\nimport matplotlib.pyplot as plt\n\nx = np.linspace(0, 10, 20)\ny = x**2\nplt.plot(x, y)\nplt.show()\n\nnavn = input(\"Hva heter du? \")\nprint(f\"Hei, {navn}!\")\n",
+  "panel.python": "Python"
 }

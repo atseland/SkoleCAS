@@ -955,10 +955,6 @@
   "python.fontSmaller": "Smaller text",
   "python.fontLarger": "Larger text",
   "python.fontSize": "{size} px",
-  "python.new": "New code",
-  "python.open": "Open",
-  "python.save": "Save",
-  "python.confirmNew": "Start over? The code and the files will be deleted.",
   "python.view": "View",
   "python.view.large": "Big screen",
   "python.view.largeHelp": "Its own larger font size, a thicker cursor and line wrapping – for whiteboards and projectors.",
@@ -1050,5 +1046,6 @@
   "python.files.changed": "The program changed {name}.",
   "python.files.show": "Show",
   "python.files.download": "Download",
-  "python.example": "import numpy as np\nimport matplotlib.pyplot as plt\n\nx = np.linspace(0, 10, 20)\ny = x**2\nplt.plot(x, y)\nplt.show()\n\nname = input(\"What is your name? \")\nprint(f\"Hello, {name}!\")\n"
+  "python.example": "import numpy as np\nimport matplotlib.pyplot as plt\n\nx = np.linspace(0, 10, 20)\ny = x**2\nplt.plot(x, y)\nplt.show()\n\nname = input(\"What is your name? \")\nprint(f\"Hello, {name}!\")\n",
+  "panel.python": "Python"
 }

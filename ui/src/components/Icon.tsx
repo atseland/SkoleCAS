@@ -77,6 +77,7 @@ const PATHS = {
   binomial: ["M5 20v-4M9.5 20v-10M14 20V6M18.5 20v-7"],
   prism: ["M4 8l6-4 10 3v10l-6 4-10-3z", "M4 8l10 3 6-4M14 11v10"],
   pyramid: ["M12 3L3 17l10 4 8-6z", "M12 3l1 18"],
+  python: ["M4 7l6 5-6 5", "M12 17h8"],
   volume: ["M12 3l8 4.5v9L12 21l-8-4.5v-9z", "M4 7.5l8 4.5 8-4.5M12 12v9"],
 } as const;
 
