@@ -371,10 +371,36 @@ fn autosave_regularly(jobs: Queue) {
     });
 }
 
+/// Hovedvinduet lages her og ikke fra `tauri.conf.json` (`"create": false`), fordi Tauri bare
+/// setter CSP på HTML-svar. Python-workeren er en egen JS-fil og ville ellers kjørt uten CSP, så
+/// elevkoden kunne nådd nettet. Vi legger konfigurasjonens CSP på alle svar som mangler den.
+fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
+    let config = app.config();
+    let window = config
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == MAIN_WINDOW)
+        .ok_or_else(|| tauri::Error::WindowNotFound)?;
+    let csp = config.app.security.csp.as_ref().map(ToString::to_string);
+    let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), window)?;
+    if let Some(csp) = csp.and_then(|c| tauri::http::HeaderValue::from_str(&c).ok()) {
+        builder = builder.on_web_resource_request(move |_, response| {
+            response
+                .headers_mut()
+                .entry(tauri::http::header::CONTENT_SECURITY_POLICY)
+                .or_insert_with(|| csp.clone());
+        });
+    }
+    builder.build()?;
+    Ok(())
+}
+
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            create_main_window(app)?;
             #[allow(unused_mut)]
             let mut host = Host::new(if selftest::enabled() {
                 // Selvtesten rører aldri brukerens egne innstillinger, filer og sikkerhetskopi.

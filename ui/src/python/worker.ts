@@ -15,6 +15,7 @@ import {
   type UserFile,
   type WrittenFile,
 } from "./protocol";
+import { lockDown } from "./sandbox";
 import skolepyMpl from "./skolepy_mpl.py?raw";
 import skolepyTurtle from "./skolepy_turtle.py?raw";
 import skolepy from "./skolepy.py?raw";
@@ -126,6 +127,8 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
   pyodide.FS.writeFile("/skolepy/turtle.py", skolepyTurtle);
   pyodide.runPython("import sys; sys.path.insert(0, '/skolepy'); import _skolepy");
   runPy = pyodide.pyimport("_skolepy").run;
+  // Etter dette er alt lastet; fra nå av kan elevkode kjøre.
+  lockDown();
   post({ type: "ready", python: pyodide.runPython("import sys; sys.version.split()[0]") });
   void preload();
 }

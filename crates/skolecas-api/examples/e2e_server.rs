@@ -25,6 +25,19 @@ const MAX_BODY: usize = 1 << 25;
 const ISOLATION: &str =
     "Cross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n";
 
+/// Samme CSP som appen (`app.security.csp` i `tauri.conf.json`), på alle svar. I appen legges den
+/// også på Python-workeren (`create_main_window` i src-tauri), så Pyodide testes under den.
+fn csp_header() -> &'static str {
+    static HEADER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    HEADER.get_or_init(|| {
+        let config: Value =
+            serde_json::from_str(include_str!("../../../src-tauri/tauri.conf.json"))
+                .expect("tauri.conf.json er ikke JSON");
+        let csp = config["app"]["security"]["csp"].as_str().expect("tauri.conf.json mangler CSP");
+        format!("Content-Security-Policy: {csp}\r\n")
+    })
+}
+
 /// En feil i selve testserveren.
 fn raw(e: impl std::fmt::Display) -> ErrorDto {
     msg!("raw", text = e.to_string()).into()
@@ -143,8 +156,9 @@ impl Server {
             write!(
                 stream,
                 "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n\
-                 Cache-Control: no-store\r\n{ISOLATION}Connection: close\r\n\r\n",
-                body.len()
+                 Cache-Control: no-store\r\n{ISOLATION}{}Connection: close\r\n\r\n",
+                body.len(),
+                csp_header()
             )?;
             stream.write_all(body)
         };

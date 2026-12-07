@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { api } from "../api";
 import { refresh } from "../state";
 import { call } from "../transport";
+import probe from "../python/sandbox_probe.py?raw";
 import { type FigureData, PythonRunner } from "../python/runner";
 import type { ObjectDto, PythonSent } from "../generated/dto";
 
@@ -176,6 +177,22 @@ async function python() {
       if (name === "matplotlib" && figures !== 1) throw new Error(`${figures} figurer`);
     });
   }
+  await check("Python-sandkassen: ingen nett eller varig lagring", async () => {
+    // Samme forsøk som e2e/python-sandbox.test.mjs. Nettet er også sperret av CSP på workeren.
+    await run(
+      `import sys, types\nprobe = types.ModuleType("probe")\nexec(${JSON.stringify(probe)}, probe.__dict__)\n` +
+        `sys.modules["probe"] = probe\nprobe.start("https://example.com/")`,
+    );
+    let report = "";
+    for (let i = 0; i < 40 && !report.includes("DONE"); i++) {
+      await sleep(250);
+      await run("import probe\nprint(probe.report())");
+      report = stdout;
+    }
+    const failed = report.split("\n").filter((line) => line.startsWith("FAIL"));
+    if (!report.includes("DONE") || failed.length > 0) throw new Error(failed.join("; ") || `uferdig: ${report}`);
+    return `${report.split("\n").filter((l) => l.startsWith("PASS")).length} forsøk stoppet`;
+  });
   await check("Ruff-sjekken laster", async () => {
     const [ruff, wasm] = await Promise.all([
       import("@astral-sh/ruff-wasm-web"),

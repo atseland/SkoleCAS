@@ -70,6 +70,18 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 - **Eksamen:** innlimingssperren (`exam.ts`, lyttere på `document` i fangstfasen) dekker også
   CodeMirror-editoren og dra-og-slipp; testet i `e2e/python-help-f1.test.mjs`.
 
+### Sandkassen rundt elevkode
+Elevkode kan nå workerens globale objekt via `js`-modulen. Tre lag, alle testet i
+`ui/e2e/python-sandbox.test.mjs` og i selvtesten:
+- **CSP på workeren:** Tauri setter CSP bare på HTML-svar, så `create_main_window`
+  (`src-tauri/src/lib.rs`) lager hovedvinduet i kode (`"create": false` i `tauri.conf.json`) og legger
+  konfigurasjonens CSP på alle svar som mangler den. `e2e_server` legger samme CSP på alle svar.
+- **`ui/src/python/sandbox.ts`:** etter at Pyodide er lastet og før elevkode kjører, slipper `fetch`
+  og `XMLHttpRequest` bare gjennom samme opphav (Pyodide henter pakker derfra), og nettverk
+  (WebSocket, EventSource, WebTransport, importScripts, Worker, SharedWorker, BroadcastChannel) og
+  varig lagring (indexedDB, caches, navigator.storage, serviceWorker …) fjernes fra workeren.
+- Eksamen: start laster siden på nytt, så workeren og alt elevkode la igjen i den forsvinner.
+
 ## Kontrakter
 
 Typene står i `ui/src/generated/dto.ts` og
