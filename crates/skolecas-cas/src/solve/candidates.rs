@@ -253,12 +253,12 @@ pub(super) fn wild_oscillation(f: &Node, var: &str) -> bool {
 }
 
 /// Alt som skal til for å etterprøve en kandidat.
-pub(super) struct Test<'a> {
-    pub(super) conditions: &'a [Constraint],
+pub(crate) struct Test<'a> {
+    pub(crate) conditions: &'a [Constraint],
     /// Betingelser som bare gjelder parametrene, f.eks. `a > 0` fra `ln(a)`.
-    pub(super) guards: &'a [Constraint],
-    pub(super) f: &'a Node,
-    pub(super) var: &'a str,
+    pub(crate) guards: &'a [Constraint],
+    pub(crate) f: &'a Node,
+    pub(crate) var: &'a str,
 }
 
 pub(super) const PARAMETER_VALUES: [f64; 14] =
@@ -314,6 +314,77 @@ impl Test<'_> {
     }
 }
 
+/// Hvilke heltall `k` en periodisk familie gjelder for: `k ≥ low`, `k ≤ high` og unntatt `except`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct KLimits {
+    pub low: Option<i64>,
+    pub high: Option<i64>,
+    pub except: Vec<i64>,
+}
+
+impl KLimits {
+    pub(crate) fn admits(&self, k: i64) -> bool {
+        self.low.is_none_or(|l| k >= l)
+            && self.high.is_none_or(|h| k <= h)
+            && !self.except.contains(&k)
+    }
+
+    pub(crate) fn is_unlimited(&self) -> bool {
+        self.low.is_none() && self.high.is_none() && self.except.is_empty()
+    }
+
+    /// Grensene som betingelser på parameteren `k`.
+    pub(crate) fn constraints(&self, k: &Node) -> Vec<Constraint> {
+        let mut out = Vec::new();
+        if let Some(l) = self.low {
+            out.push(Constraint::NonNegative(node::sub(k.clone(), node::n(l))));
+        }
+        if let Some(h) = self.high {
+            out.push(Constraint::NonNegative(node::sub(node::n(h), k.clone())));
+        }
+        for e in &self.except {
+            out.push(Constraint::NonZero(node::sub(k.clone(), node::n(*e))));
+        }
+        out
+    }
+}
+
+/// Hvor langt fra `center` parameteren prøves når grensene på den skal finnes.
+const LIMIT_REACH: i64 = 60;
+
+/// Grensene på heltallsparameteren til `root` slik at medlemmene oppfyller `test`: en nedre eller
+/// øvre grense (`x ≥ 0` gir `k ≥ 0`) eller noen få unntak (`m ≠ 0` gir `k ≠ 0`). Medlemmene
+/// prøves rundt `center`; `x(k)` er lineær i `k`, så en grense gir en halvlinje. `None` når
+/// mønsteret er noe annet (periodiske betingelser, ingen medlemmer, grensen langt unna).
+pub(crate) fn family_limits(root: &Root, test: &Test<'_>, center: i64) -> Option<KLimits> {
+    let verdicts: Vec<(i64, bool)> = (center - LIMIT_REACH..=center + LIMIT_REACH)
+        .map(|k| Some((k, test.verdict(&root.member(k))?)))
+        .collect::<Option<_>>()?;
+    let passes: Vec<i64> = verdicts.iter().filter(|(_, ok)| *ok).map(|(k, _)| *k).collect();
+    let fails: Vec<i64> = verdicts.iter().filter(|(_, ok)| !*ok).map(|(k, _)| *k).collect();
+    let (first, last) = (verdicts.first()?, verdicts.last()?);
+    let (lo, hi) = (center - LIMIT_REACH, center + LIMIT_REACH);
+    let near = |k: i64| (k - center).abs() <= LIMIT_REACH - 10;
+    match (first.1, last.1) {
+        _ if fails.is_empty() => Some(KLimits::default()),
+        _ if passes.is_empty() => None,
+        (false, true) => {
+            let low = *passes.first()?;
+            // Alt fra `low` og oppover oppfyller betingelsene, alt under gjør det ikke.
+            (near(low) && passes.len() as i64 == hi - low + 1)
+                .then_some(KLimits { low: Some(low), ..KLimits::default() })
+        }
+        (true, false) => {
+            let high = *passes.last()?;
+            (near(high) && passes.len() as i64 == high - lo + 1)
+                .then_some(KLimits { high: Some(high), ..KLimits::default() })
+        }
+        (true, true) => (fails.len() <= 3 && fails.iter().all(|k| (k - center).abs() <= 8))
+            .then(|| KLimits { except: fails, ..KLimits::default() }),
+        (false, false) => None,
+    }
+}
+
 /// Behold kandidatene som ligger i definisjonsmengden og oppfyller likningen. Gir `None` når
 /// det ikke kan avgjøres, f.eks. når bare noen medlemmer av en periodisk familie gjør det.
 pub(super) fn admissible(list: Vec<Root>, test: &Test<'_>) -> Option<Vec<Root>> {
@@ -329,9 +400,14 @@ pub(super) fn admissible(list: Vec<Root>, test: &Test<'_>) -> Option<Vec<Root>> 
                 .map(Constraint::argument)
                 .chain(root.check.then_some(test.f))
                 .collect();
-            // Et endelig utvalg av familien sier bare noe når betingelsene er periodiske.
+            // Et endelig utvalg av familien sier bare noe når betingelsene er periodiske. Ellers
+            // må betingelsene vise seg som en grense på parameteren (`k ≥ 0`, `k ≠ 0`).
             if !must_check.iter().all(|g| periodic_in(g, test.var)) {
-                return None;
+                let limits = family_limits(&root, test, 0)?;
+                let mut root = root;
+                root.conditions.extend(limits.constraints(&node::sym(root.param.as_deref()?)));
+                out.push(root);
+                continue;
             }
         }
         let wide = root.param.is_some() && (root.check || !test.conditions.is_empty());
@@ -444,7 +520,7 @@ impl Prepared {
 
     /// Mulige løsninger, og om de måtte søkes numerisk.
     pub(super) fn candidates(&self, var: &str, domain: Domain) -> Result<(Roots, bool)> {
-        let prepared = double_angles(&prepare(&self.f, var));
+        let prepared = double_angles(&tangent_as_ratio(&prepare(&self.f, var)));
         match zeros(&prepared, var, domain, 0) {
             Ok(mut r) => {
                 name_parameter(&mut r, &self.taken);
@@ -469,6 +545,10 @@ pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> 
         return Ok(Roots { list: Vec::new(), all: true });
     }
     let (mut roots, searched) = p.candidates(var, domain)?;
+    // Betingelsene fra omformingene er brukt opp; `admissible` legger til grenser på parameteren.
+    for root in &mut roots.list {
+        root.conditions.clear();
+    }
     let test = p.test(var);
     let parameters = p.f.symbols().iter().any(|s| s != var);
     let failed = || if parameters { undecided() } else { CasError::CannotSolve };
@@ -479,9 +559,6 @@ pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> 
         }
         None => return Err(failed()),
     };
-    for root in &mut roots.list {
-        root.conditions.clear();
-    }
     finish(roots, domain)
 }
 

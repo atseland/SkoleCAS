@@ -32,7 +32,7 @@ pub(crate) struct Found {
 }
 
 /// `x(k)` som tall, når `x` er lineær i `k` (`π/6 + k·2π`).
-pub(super) fn linear_in(x: &Node, param: &str) -> Option<(f64, f64)> {
+pub(crate) fn linear_in(x: &Node, param: &str) -> Option<(f64, f64)> {
     let fun = Fun::new(x, param).ok()?;
     let at: Vec<f64> = (0..4).map(|k| fun.at(f64::from(k))).collect();
     let step = at[1] - at[0];

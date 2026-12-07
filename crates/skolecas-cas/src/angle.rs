@@ -59,7 +59,7 @@ pub(crate) fn is_marker(e: &Expr) -> bool {
     matches!(e, Expr::Call { name, .. } if name == INTEGER || name == DEGREES)
 }
 
-fn parameter(conditions: &[Expr]) -> Option<&str> {
+pub(crate) fn parameter(conditions: &[Expr]) -> Option<&str> {
     conditions.iter().find_map(|c| match c {
         Expr::Call { name, args } if name == INTEGER => match args.as_slice() {
             [Expr::Symbol(s)] => Some(s.as_str()),
@@ -442,11 +442,12 @@ pub(crate) fn marked<'a>(
     (line(base, k, degrees, latex), k)
 }
 
-/// «(k ∈ ℤ)» etter svaret.
-pub(crate) fn integer_note(k: &str, latex: bool) -> String {
+/// «(k ∈ ℤ)» etter svaret, med grenser på `k` i samme parentes: «(k ∈ ℤ, k ≥ 0)».
+pub(crate) fn integer_note(k: &str, limits: &[String], latex: bool) -> String {
+    let more: String = limits.iter().map(|l| format!(", {l}")).collect();
     if latex {
-        format!(r" \quad \left({k} \in \mathbb{{Z}}\right)")
+        format!(r" \quad \left({k} \in \mathbb{{Z}}{more}\right)")
     } else {
-        format!(" ({k} ∈ ℤ)")
+        format!(" ({k} ∈ ℤ{more})")
     }
 }

@@ -133,16 +133,29 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
         return Ok(solutions(interval::solve(&equation, &var, low, high, closed)?));
     }
     // Grenser på den ukjente (`0 < x < π`) er en del av oppgaven, ikke en antakelse om fortegn.
-    if let [v] = vars.as_slice()
-        && !extra.is_empty()
-        && extra.iter().all(|e| bounds_on(e, v).is_some())
-        && extra.iter().any(|e| bounds_on(e, v) == Some(true))
-    {
+    let inferred = match vars.as_slice() {
+        [] => crate::solve::default_variable(&first.free_symbols()).ok(),
+        [v] => Some(v.clone()),
+        _ => None,
+    };
+    let bounded = inferred.filter(|v| {
+        !extra.is_empty() && extra.iter().all(|e| bounds_on(e, v).is_some())
+    });
+    let bounded = bounded.as_ref();
+    let with_bounds = |v: &String| -> Result<Expr> {
         let mut items = vec![implicit_products(first, v)];
         items.extend(extra.iter().cloned());
         let domain = if command == Command::Solve { Domain::Real } else { Domain::Complex };
         let all = Assumptions::new();
-        return Ok(solutions(crate::solve_assuming(&Expr::List(items), &vars, domain, &all)?));
+        let question = Expr::List(items);
+        let mut list = crate::solve_assuming(&question, &vars, domain, &all)?;
+        angle::mark_periodic(&mut list, &question, &vars);
+        Ok(solutions(list))
+    };
+    if let Some(v) = bounded
+        && extra.iter().any(|e| bounds_on(e, v) == Some(true))
+    {
+        return with_bounds(v);
     }
     let mut assumptions = Assumptions::new();
     for e in extra {
@@ -156,7 +169,17 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
         [v] => implicit_products(first, v),
         _ => first.clone(),
     };
-    let mut list = crate::solve_assuming(&equation, &vars, domain, &assumptions)?;
+    let mut list = match crate::solve_assuming(&equation, &vars, domain, &assumptions) {
+        Ok(list) => list,
+        // `x >= 0` på en periodisk løsning er en grense på `k`, ikke en antakelse om fortegn.
+        Err(CasError::Unsupported(m)) if m.code == msg!("cas.assumptionInfinite").code => {
+            return match bounded {
+                Some(v) => with_bounds(v),
+                None => Err(CasError::Unsupported(m)),
+            };
+        }
+        Err(e) => return Err(e),
+    };
     angle::mark_periodic(&mut list, &equation, &vars);
     Ok(solutions(list))
 }

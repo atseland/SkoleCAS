@@ -360,6 +360,28 @@ pub(super) fn pythagorean(
     Ok(None)
 }
 
+/// `tan u` skrives `sin u / cos u` når likningen også har `sin` eller `cos`, så den blir et
+/// polynom i dem (`2 sin x = tan x`). Nevneren `cos u ≠ 0` ligger allerede i definisjonsmengden
+/// til likningen slik den er skrevet.
+pub(super) fn tangent_as_ratio(f: &Node) -> Node {
+    let has = |names: &[&str]| {
+        f.any(&|x| matches!(x, Node::Func(n, a) if a.len() == 1 && names.contains(&n.as_str())))
+    };
+    if !has(&["tan"]) || !has(&["sin", "cos"]) {
+        return f.clone();
+    }
+    fn rewrite(f: &Node) -> Node {
+        match f {
+            Node::Func(n, a) if n == "tan" && a.len() == 1 => {
+                let u = rewrite(&a[0]);
+                node::div(node::func1("sin", u.clone()), node::func1("cos", u))
+            }
+            other => other.map(&mut rewrite),
+        }
+    }
+    rewrite(f)
+}
+
 /// Skriv `sin 2u` og `cos 2u` med enkle vinkler når `u` også forekommer.
 pub(super) fn double_angles(f: &Node) -> Node {
     fn angles(f: &Node, out: &mut Vec<(String, Node)>) {

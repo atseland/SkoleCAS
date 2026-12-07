@@ -372,34 +372,46 @@ fn condition_text(c: &Expr, latex: bool) -> String {
     }
 }
 
-/// En betinget eller merket løsning, med heltallsparameteren som skal nevnes etter svaret.
-fn solution<'a>(base: &'a Expr, conditions: &'a [Expr], latex: bool) -> (String, Option<&'a str>) {
-    let relations: Vec<String> = conditions
-        .iter()
-        .filter(|c| !angle::is_marker(c))
-        .map(|c| condition_text(c, latex))
-        .collect();
-    let (shown, integer) = if conditions.iter().any(angle::is_marker) {
-        angle::marked(base, conditions, latex)
-    } else {
-        let shown = match base {
-            // Alene ville likningen blitt skrevet `h == …`.
-            Expr::Equation { lhs, rhs } if !latex => {
-                format!("{} = {}", to_text(lhs), to_text(rhs))
-            }
-            other => display(other, latex),
-        };
-        (shown, None)
-    };
+/// En betinget eller merket løsning: teksten, heltallsparameteren som skal nevnes etter svaret,
+/// og grensene på den (`k ≥ 0`, `k ≠ 0`), som skrives i samme parentes: «(k ∈ ℤ, k ≥ 0)».
+struct Shown<'a> {
+    text: String,
+    integer: Option<&'a str>,
+    limits: Vec<String>,
+}
+
+fn appended(shown: String, relations: &[String], latex: bool) -> String {
     if relations.is_empty() {
-        return (shown, integer);
+        return shown;
     }
     let word = |word: Message| {
         let word = word.localized();
         if latex { format!(r" \text{{ {word} }} ") } else { format!(" {word} ") }
     };
     let (when, and) = (word(msg!("word.when")), word(msg!("word.and")));
-    (format!("{shown}{when}{}", relations.join(&and)), integer)
+    format!("{shown}{when}{}", relations.join(&and))
+}
+
+fn solution<'a>(base: &'a Expr, conditions: &'a [Expr], latex: bool) -> Shown<'a> {
+    let integer = angle::parameter(conditions);
+    let (limits, relations): (Vec<&Expr>, Vec<&Expr>) = conditions
+        .iter()
+        .filter(|c| !angle::is_marker(c))
+        .partition(|c| integer.is_some_and(|k| c.free_symbols().iter().all(|s| s == k)));
+    let relations: Vec<String> = relations.into_iter().map(|c| condition_text(c, latex)).collect();
+    let limits: Vec<String> = limits.into_iter().map(|c| condition_text(c, latex)).collect();
+    let text = if conditions.iter().any(angle::is_marker) {
+        angle::marked(base, conditions, latex).0
+    } else {
+        match base {
+            // Alene ville likningen blitt skrevet `h == …`.
+            Expr::Equation { lhs, rhs } if !latex => {
+                format!("{} = {}", to_text(lhs), to_text(rhs))
+            }
+            other => display(other, latex),
+        }
+    };
+    Shown { text: appended(text, &relations, latex), integer, limits }
 }
 
 fn is_marked(e: &Expr) -> bool {
@@ -411,21 +423,24 @@ fn alternatives(items: &[Expr], latex: bool) -> Option<String> {
     if !items.iter().any(is_marked) {
         return None;
     }
-    let mut integer = None;
-    let shown: Vec<String> = items
+    let shown: Vec<Option<Shown>> =
+        items.iter().map(|i| parts(i).map(|(base, c)| solution(base, c, latex))).collect();
+    let integer = shown.iter().flatten().find_map(|s| s.integer);
+    // Like grenser på alle løsningene står en gang i parentesen; ellers hører de til hver sin.
+    let first = shown.iter().flatten().next().map(|s| s.limits.clone()).unwrap_or_default();
+    let common = shown.iter().flatten().all(|s| s.limits == first);
+    let text: Vec<String> = items
         .iter()
-        .map(|i| match parts(i) {
-            Some((base, conditions)) => {
-                let (shown, k) = solution(base, conditions, latex);
-                integer = integer.or(k);
-                shown
-            }
+        .zip(shown)
+        .map(|(i, s)| match s {
+            Some(s) if common => s.text,
+            Some(s) => appended(s.text, &s.limits, latex),
             None => display(i, latex),
         })
         .collect();
-    let mut out = shown.join(if latex { r" \lor " } else { " ∨ " });
+    let mut out = text.join(if latex { r" \lor " } else { " ∨ " });
     if let Some(k) = integer {
-        out.push_str(&angle::integer_note(k, latex));
+        out.push_str(&angle::integer_note(k, if common { &first } else { &[] }, latex));
     }
     Some(out)
 }
@@ -439,11 +454,11 @@ fn display(e: &Expr, latex: bool) -> String {
         return plain(e, latex);
     }
     if let Some((base, conditions)) = parts(e) {
-        let (mut shown, k) = solution(base, conditions, latex);
-        if let Some(k) = k {
-            shown.push_str(&angle::integer_note(k, latex));
+        let mut shown = solution(base, conditions, latex);
+        if let Some(k) = shown.integer {
+            shown.text.push_str(&angle::integer_note(k, &shown.limits, latex));
         }
-        return shown;
+        return shown.text;
     }
     match e {
         Expr::List(items) => alternatives(items, latex).unwrap_or_else(|| {

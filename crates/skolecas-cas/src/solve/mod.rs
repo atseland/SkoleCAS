@@ -39,8 +39,8 @@ mod systems;
 
 use candidates::*;
 pub(crate) use candidates::{
-    add_edge_roots, add_factor_roots, boundaries, equation, has_unreal_constant, in_hole,
-    is_unreal, satisfies,
+    KLimits, Test, add_edge_roots, add_factor_roots, boundaries, equation, family_limits,
+    has_unreal_constant, in_hole, is_unreal, satisfies,
 };
 use forms::*;
 pub(crate) use forms::{prepare, zeros};
@@ -193,7 +193,7 @@ pub(crate) struct Root {
     /// Navnet på heltallsparameteren i periodiske løsninger.
     pub param: Option<String>,
     /// Betingelser på parametrene fra omforminger som bare gjelder for noen verdier.
-    conditions: Vec<Constraint>,
+    pub(crate) conditions: Vec<Constraint>,
     /// Mellomregninger med parametre; definisjonsmengden deres må også gjelde.
     inputs: Vec<Node>,
 }

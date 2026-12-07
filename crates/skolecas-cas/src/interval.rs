@@ -133,6 +133,11 @@ fn members(root: &Root, range: &Range) -> Result<Vec<Found>> {
         if crate::budget::charge(100) {
             return Err(CasError::TooLarge);
         }
+        // Grensene på parameteren (`k ≠ 0` fra en nevner) holder noen medlemmer utenfor.
+        let member = Root::exact(node::n(k));
+        if !root.conditions.iter().all(|c| c.holds(parameter, &member)) {
+            continue;
+        }
         let v = simplify(&root.value.subs(parameter, &node::n(k)))?;
         if range.closure(&v)?.is_some() {
             out.push(found(v, root.exact)?);

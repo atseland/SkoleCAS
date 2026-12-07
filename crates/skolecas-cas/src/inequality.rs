@@ -473,7 +473,18 @@ pub(crate) fn solve_inequality(expr: &Expr, var: &str) -> Result<Vec<Solution>> 
     if let Some(solutions) = equation_with_bounds(expr, var)? {
         return Ok(solutions);
     }
-    set(expr, var)?
+    let pieces = match set(expr, var) {
+        Ok(pieces) => pieces,
+        // Periodiske ulikheter med grenser på begge sider telles opp over vinduet.
+        Err(e @ (CasError::CannotSolve | CasError::Unsupported(_))) if opens_window(&e) => {
+            return match inequality_with_bounds(expr, var)? {
+                Some(solutions) => Ok(solutions),
+                None => Err(e),
+            };
+        }
+        Err(e) => return Err(e),
+    };
+    pieces
         .iter()
         .map(|p| {
             if p.low.node.is_none() && p.high.node.is_none() {
@@ -497,6 +508,46 @@ pub(crate) fn solve_inequality(expr: &Expr, var: &str) -> Result<Vec<Solution>> 
             })
         })
         .collect()
+}
+
+/// Feil som betyr at ulikheten ikke lar seg løse på hele tallinja (uendelig mange delepunkter),
+/// men kanskje på et vindu.
+fn opens_window(e: &CasError) -> bool {
+    match e {
+        CasError::CannotSolve => true,
+        CasError::Unsupported(m) => {
+            m.code == msg!("cas.trigInequality").code || m.code == msg!("cas.manyIntervals").code
+        }
+        _ => false,
+    }
+}
+
+/// Ulikheter (og likninger) med grenser på begge sider av den ukjente, `{f(t) > c, t >= 0,
+/// t <= 24}`, løses som `Løs(…, t, 0, 24)`: periodiske delepunkter settes inn for k i vinduet.
+fn inequality_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
+    let mut leaves = Vec::new();
+    conjuncts(expr, &mut leaves);
+    let mut bounds = Vec::new();
+    let mut rest: Vec<Expr> = Vec::new();
+    for leaf in leaves {
+        match bound_of(leaf, var) {
+            Some(b) => bounds.push(b),
+            None => rest.push(leaf.clone()),
+        }
+    }
+    let (Some((lv, ln, lc)), Some((hv, hn, hc))) = window(&bounds) else { return Ok(None) };
+    if rest.is_empty() {
+        return Ok(None);
+    }
+    if lv > hv || (lv == hv && !(lc && hc)) {
+        return Ok(Some(Vec::new()));
+    }
+    let inner = match rest.as_slice() {
+        [one] => one.clone(),
+        _ => Expr::List(rest),
+    };
+    let (a, b) = (convert::to_expr(&ln)?, convert::to_expr(&hn)?);
+    crate::interval::solve(&inner, var, &a, &b, (lc, hc)).map(Some)
 }
 
 // En likning med grenser på den ukjente: `{cos(x) = 1/2, x > 0, x < 2π}`.
@@ -629,6 +680,65 @@ fn fit(op: RelOp, s: Sig) -> Option<Fit> {
     })
 }
 
+/// Periodiske løsninger med en grense bare på én side (`sin(x) = 0, x ≥ 0`): hver familie får
+/// en grense på heltallsparameteren (`k ≥ 0`), og løsninger uten parameter må oppfylle grensene.
+fn one_sided(roots: &[solve::Root], bounds: &[Bound], var: &str) -> Result<Vec<Solution>> {
+    let x = node::sym(var);
+    let constraints: Vec<Constraint> = bounds
+        .iter()
+        .map(|b| {
+            let lower = matches!(b.op, RelOp::Gt | RelOp::Ge);
+            let g = if lower {
+                node::sub(x.clone(), b.node.clone())
+            } else {
+                node::sub(b.node.clone(), x.clone())
+            };
+            match b.op {
+                RelOp::Gt | RelOp::Lt => Constraint::Positive(g),
+                _ => Constraint::NonNegative(g),
+            }
+        })
+        .collect();
+    let zero = node::n(0);
+    let test = solve::Test { conditions: &constraints, guards: &[], f: &zero, var };
+    let mut out = Vec::new();
+    for r in roots {
+        let conditions = match &r.param {
+            None if constraints.iter().all(|c| c.holds(var, r)) => Vec::new(),
+            None => continue,
+            Some(param) => {
+                // Prøv medlemmene rundt stedet der den første grensen skjærer familien.
+                let center = bounds
+                    .first()
+                    .and_then(|b| {
+                        let (origin, step) = crate::analysis::periodic::linear_in(&r.value, param)?;
+                        Some(((b.value - origin) / step).round() as i64)
+                    })
+                    .unwrap_or(0);
+                let Some(limits) = solve::family_limits(r, &test, center) else {
+                    return unsupported(msg!("cas.boundUndecided"));
+                };
+                limits
+                    .constraints(&node::sym(param))
+                    .iter()
+                    .map(crate::condition::relation)
+                    .collect::<Result<_>>()?
+            }
+        };
+        let shown = if r.exact {
+            convert::to_expr(&r.value)?
+        } else {
+            numeric::approximate(&convert::to_expr(&r.value)?, 12)?
+        };
+        out.push(Solution::Values {
+            values: vec![(var.to_owned(), shown)],
+            exact: r.exact,
+            conditions,
+        });
+    }
+    Ok(out)
+}
+
 /// Én likning krysset med grenser på den ukjente. `None` når de vanlige delepunktene rekker
 /// (alle løsninger er tall). Periodiske løsninger telles opp i vinduet fra grensene, og
 /// løsninger med parametre prøves mot grensene symbolsk. Det som ikke kan avgjøres, gir feil.
@@ -649,7 +759,7 @@ fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>>
     }
     if roots.list.iter().any(|r| r.param.is_some()) {
         let (Some((lv, ln, lc)), Some((hv, hn, hc))) = window(&bounds) else {
-            return unsupported(msg!("cas.periodicNeedsBounds"));
+            return one_sided(&roots.list, &bounds, var).map(Some);
         };
         if lv > hv || (lv == hv && !(lc && hc)) {
             return Ok(Some(Vec::new()));
