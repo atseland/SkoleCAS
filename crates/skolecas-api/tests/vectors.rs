@@ -91,7 +91,7 @@ fn calculus_on_vector_valued_functions() {
         (&["r(t) := (t, t^2, 3t)", "r'(2)"], "(1, 4, 3)"),
         (&["r(t) := (t, t^2, 3t)", "Lengde(r'(t))"], "sqrt(4*t^2 + 10)"),
         // Fartsvektoren og farten til en parameterkurve.
-        (&["r(t) := (6t, 7t, 0.1t^2)", "v(t) := Deriver(r(t), t)", "Lengde(v(2))"], "sqrt(2129)/5"),
+        (&["r(t) := (6t, 7t, 0.1t^2)", "v(t) := Deriver(r(t), t)", "Lengde(v(2))"], "9.228217596"),
         (&["f(t) := abs((t, 2t, 2))", "f(1)"], "3"),
     ] {
         assert_eq!(run(rows), expected, "{rows:?}");

@@ -460,6 +460,103 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
     })
 }
 
+/// Har uttrykket et desimaltall skrevet som desimaltall?
+pub fn has_decimal(expr: &Expr) -> bool {
+    matches!(expr, Expr::Number(Number::Decimal { .. }))
+        || expr.children().into_iter().any(has_decimal)
+}
+
+/// Svaret til en rad med desimaltall (brukerens valg 2026-12-07): alle eksakte tall som ikke er
+/// heltall, og konstante deluttrykk som `ln(3)/60`, blir desimaltall. Heltall, heltallseksponenter
+/// og røtter (`x^(1/2)`) står som de er, det samme gjør desimaltall som allerede finnes. En
+/// brøk `a/n` med konstant nevner blir `0.2*a`, så ingen brøker står igjen mellom desimaltallene.
+pub fn decimalize(expr: &Expr, digits: u8) -> Result<Expr> {
+    decimalized(expr, digits, true)
+}
+
+/// `alone`: uttrykket er hele svaret eller en hel verdi i en liste, et punkt eller en likning.
+/// Da regnes også `π` og `e` ut; inni et uttrykk med ukjente (`e^(-0.4t)`) står de som de er.
+fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
+    use skolecas_expr::BinaryOp;
+    let go = |e: &Expr| decimalized(e, digits, false);
+    let each = |e: &Expr| decimalized(e, digits, alone);
+    let constant = expr.free_symbols().is_empty();
+    Ok(match expr {
+        Expr::Number(Number::Rational { .. }) => approximate(expr, digits)?,
+        Expr::Number(_) | Expr::Symbol(_) | Expr::Text(_) => expr.clone(),
+        Expr::Constant(_) if !alone => expr.clone(),
+        Expr::Constant(_) | Expr::Unary { .. } | Expr::Binary { .. } | Expr::Call { .. }
+            if constant && !is_literal_number(expr) =>
+        {
+            approximate(expr, digits)?
+        }
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } if rhs.free_symbols().is_empty() => {
+            let inverse = Expr::binary(BinaryOp::Div, Expr::int(1), (**rhs).clone());
+            let product = Expr::binary(BinaryOp::Mul, go(lhs)?, approximate(&inverse, digits)?);
+            fold_numbers(product, digits)?
+        }
+        Expr::Binary { op: BinaryOp::Mul, .. } => fold_numbers(expr.try_map_children(go)?, digits)?,
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } if keeps_exponent(rhs) => {
+            Expr::binary(BinaryOp::Pow, go(lhs)?, (**rhs).clone())
+        }
+        Expr::List(_) | Expr::Tuple(_) | Expr::Equation { .. } | Expr::Relation { .. } => {
+            expr.try_map_children(each)?
+        }
+        other => other.try_map_children(go)?,
+    })
+}
+
+/// Tallfaktorene i et produkt slås sammen til ett desimaltall: `-2*t*0.2` blir `-0.4*t`.
+fn fold_numbers(product: Expr, digits: u8) -> Result<Expr> {
+    use skolecas_expr::BinaryOp;
+    fn factors(e: &Expr, out: &mut Vec<Expr>) {
+        match e {
+            Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
+                factors(lhs, out);
+                factors(rhs, out);
+            }
+            other => out.push(other.clone()),
+        }
+    }
+    let mut all = Vec::new();
+    factors(&product, &mut all);
+    let (numbers, rest): (Vec<Expr>, Vec<Expr>) = all.into_iter().partition(is_literal_number);
+    if numbers.len() < 2 || rest.is_empty() {
+        return Ok(product);
+    }
+    let value = numbers
+        .into_iter()
+        .reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b))
+        .map_or(Ok(Expr::int(1)), |p| approximate(&p, digits))?;
+    let mut out = vec![value];
+    out.extend(rest);
+    Ok(out.into_iter().reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b)).unwrap_or(product))
+}
+
+/// `5`, `-5` og `1/2` er tall som står som de er; resten av konstante uttrykk regnes ut.
+fn is_literal_number(expr: &Expr) -> bool {
+    match expr {
+        Expr::Number(_) => true,
+        Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => is_literal_number(expr),
+        _ => false,
+    }
+}
+
+/// Heltall og røtter (`1/n`) som eksponent skrives ikke som desimaltall. Andre brøker er
+/// eksponenter som `-2t/5` i `e^(-2t/5)`, og blir desimaltall.
+fn keeps_exponent(rhs: &Expr) -> bool {
+    use skolecas_expr::BinaryOp;
+    match rhs {
+        Expr::Number(Number::Integer(_)) => true,
+        Expr::Unary { expr, .. } => keeps_exponent(expr),
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
+            matches!(&**lhs, Expr::Number(Number::Integer(n)) if n == "1")
+                && matches!(&**rhs, Expr::Number(Number::Integer(_)))
+        }
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

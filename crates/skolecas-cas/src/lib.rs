@@ -2,7 +2,8 @@
 //!
 //! Alle funksjonene tar og gir [`Expr`]. Internt oversettes uttrykkene til en kanonisk form med
 //! eksakte brøker. Desimaltall i inndata tolkes eksakt (`0.1` er 1/10); bruk [`numeric`] eller
-//! [`Mode::Numeric`] for desimalsvar.
+//! [`Mode::Numeric`] for desimalsvar. CAS-radene i `skolecas-api` skriver svaret med desimaler når
+//! raden har desimaltall ([`decimalize`], brukerens valg 2026-12-07).
 //!
 //! ```
 //! use skolecas_expr::{parse, to_text};
@@ -56,6 +57,7 @@ pub use command::command_names;
 pub use command::{Mode, command_op, eval_command, is_command};
 pub use condition::{Assumptions, Sign, display_latex, display_text};
 pub use error::{CasError, Result};
+pub use numeric::{decimalize, has_decimal};
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use series::{product, sum};
@@ -162,6 +164,26 @@ fn function_node(expr: &Expr) -> Result<Node> {
 /// Forenkle: regn eksakt, slå sammen like ledd, forkort brøker og bruk kjente identiteter.
 pub fn simplify(expr: &Expr) -> Result<Expr> {
     budget::run(&[expr], || map_parts(expr, &|n| convert::to_expr(&simplify::simplify(&n)?)))
+}
+
+/// Er en sammenligning mellom uttrykk uten ukjente (`2^40 > 3^25`, `1/3 = 2/6`, også satt sammen
+/// med `¬`, `∧` og `∨`) sann? Regnet eksakt. `None` når den har ukjente, ikke er en sammenligning
+/// eller ikke kan avgjøres.
+pub fn decide(expr: &Expr) -> Option<bool> {
+    fn comparison(e: &Expr) -> bool {
+        match e {
+            Expr::Relation { .. } | Expr::Equation { .. } => true,
+            Expr::Unary { op: skolecas_expr::UnaryOp::Not, expr } => comparison(expr),
+            Expr::Binary { op: BinaryOp::And | BinaryOp::Or, lhs, rhs } => {
+                comparison(lhs) && comparison(rhs)
+            }
+            _ => false,
+        }
+    }
+    if !comparison(expr) || !expr.free_symbols().is_empty() {
+        return None;
+    }
+    budget::run(&[expr], || convert::truth(expr)).ok().flatten()
 }
 
 /// Multipliser ut parenteser.
@@ -351,7 +373,14 @@ pub fn integrate_definite(expr: &Expr, var: &str, a: &Expr, b: &Expr) -> Result<
 
 /// Grenseverdien av `expr` når `var` går mot `point` (kan være `∞`).
 pub fn limit(expr: &Expr, var: &str, point: &Expr) -> Result<Expr> {
-    if let Some(r) = vector::componentwise(vector_parts(expr), &|c| limit(c, var, point)) {
+    limit_side(expr, var, point, None)
+}
+
+/// Som [`limit`]. `above` er `Some(true)` for grensen ovenfra, `Some(false)` nedenfra.
+pub fn limit_side(expr: &Expr, var: &str, point: &Expr, above: Option<bool>) -> Result<Expr> {
+    if let Some(r) =
+        vector::componentwise(vector_parts(expr), &|c| limit_side(c, var, point, above))
+    {
         return r;
     }
     budget::run(&[expr, point], || {
@@ -362,7 +391,11 @@ pub fn limit(expr: &Expr, var: &str, point: &Expr) -> Result<Expr> {
         let mut conditions = Vec::new();
         constraint::as_written(body(expr)?, var, &mut conditions);
         calculus::require_defined_towards(&conditions, var, &point)?;
-        let (value, exact) = calculus::limit(&function_node(expr)?, var, &point)?;
+        let f = function_node(expr)?;
+        let (value, exact) = match above {
+            None => calculus::limit(&f, var, &point)?,
+            Some(above) => calculus::limit_from(&f, var, &point, above)?,
+        };
         if solve::is_unreal(&value) {
             return Err(CasError::NoLimit);
         }

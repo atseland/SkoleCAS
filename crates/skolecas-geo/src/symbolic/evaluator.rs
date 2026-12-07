@@ -192,6 +192,9 @@ impl Evaluator<'_> {
                 Some((name, params, body)) => {
                     Expr::Assign { name, params: Some(params), value: Box::new(body) }
                 }
+                None if kind == Family::Derivative && is_integral_of_variable(a) => {
+                    self.unevaluated_integral(a, bound, &inner, depth)?
+                }
                 None => self.walk(a, bound, &inner, depth)?,
             });
         }
@@ -200,6 +203,29 @@ impl Evaluator<'_> {
             Expr::Assign { params: Some(_), value, .. } => *value,
             other => other,
         })
+    }
+
+    /// `Integral(f, t, a, b)` med definisjonene satt inn, men uten å regnes ut: `Deriver` av et
+    /// integral med variabel grense bruker analysens fundamentalteorem, og integranden trenger
+    /// ikke ha en antiderivert.
+    fn unevaluated_integral(
+        &mut self,
+        integral: &Expr,
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let Expr::Call { name, args } = integral else {
+            return self.walk(integral, bound, keep, depth);
+        };
+        let mut inside = keep.clone();
+        inside.extend(command_variables(Family::Integral, args, self.lookup));
+        let walked = args
+            .iter()
+            .enumerate()
+            .map(|(i, a)| self.walk(a, bound, if i < 2 { &inside } else { keep }, depth))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Expr::call(name.clone(), walked))
     }
 
     /// Differensiallikningen med dokumentets verdier satt inn for parametrene.
@@ -376,7 +402,12 @@ impl Evaluator<'_> {
         for k in 0..count {
             let at = number(from + step * k as f64)?;
             let term = substitute(&body, &[(var.clone(), at)]);
-            let term = self.walk(&term, bound, keep, depth)?;
+            let mut term = self.walk(&term, bound, keep, depth)?;
+            // Brukerens valg 2026-12-07: leddene i en sum med desimaltall regnes som desimaltall.
+            // Eksakt blir summen av mange ledd med `e^(-0.4k)` en brøk uten ende.
+            if term.free_symbols().is_empty() && cas::has_decimal(&term) {
+                term = cas::decimalize(&term, 15).map_err(|e| e.message())?;
+            }
             total += size(&term);
             if total > 4 * MAX_NODES {
                 return Err(too_large());
@@ -390,4 +421,12 @@ impl Evaluator<'_> {
         };
         cas::simplify(&combined).map_err(|e| e.message())
     }
+}
+
+/// `Integral(f, t, a, b)` med en variabel som andre argument.
+fn is_integral_of_variable(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, args }
+        if args.len() == 4
+            && matches!(args[1], Expr::Symbol(_))
+            && cas::command_op(name) == Some(skolecas_expr::commands::CasOp::Integral))
 }

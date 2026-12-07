@@ -175,6 +175,11 @@ export interface CasRow {
   result: ResultLine[];
   status: CasStatus;
   error: EngineError | null;
+  /**
+   * Raden er en sammenligning av tall som er avgjort: sann eller usann. Grensesnittet skriver
+   * svaret med ord på valgt språk; `result` har en nøytral tekst («true»/«false»).
+   */
+  boolean?: boolean;
   /** Raden vises som et objekt i grafikken. */
   shown: boolean;
   /** Navnet raden definerer for senere rader. */

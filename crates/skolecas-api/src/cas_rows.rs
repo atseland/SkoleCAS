@@ -16,7 +16,7 @@ use crate::cas_engine::{Definition, Definitions, SymbolicCas};
 use crate::cas_sequences;
 use crate::format;
 use crate::result;
-use crate::{CasMode, CasRowDto, CasStatus, ErrorDto, ResultLine, ValueDto};
+use crate::{CasMode, CasRowDto, CasStatus, ErrorDto, ResultLine, ResultSign, ValueDto};
 
 /// En CAS-rad slik den skrives.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -264,6 +264,8 @@ struct Outcome {
     /// Det senere rader får når de viser til denne.
     result: Option<Expr>,
     lines: Vec<ResultLine>,
+    /// Sammenligningen er avgjort til sann eller usann.
+    boolean: Option<bool>,
     note: Option<Message>,
     /// Navnene som ble slått opp i dokumentets definisjoner (og målt mot objekter) for svaret.
     used: Vec<String>,
@@ -277,6 +279,7 @@ impl Outcome {
             error: Some(error.into()),
             result: None,
             lines: Vec::new(),
+            boolean: None,
             note: None,
             used: Vec::new(),
         }
@@ -338,6 +341,7 @@ fn run(
         status: CasStatus::Ok,
         error: None,
         result: Some(result),
+        boolean: None,
         note: None,
         used: Vec::new(),
     };
@@ -359,6 +363,26 @@ fn run(
     }
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
     used.extend(measured_names());
+    // Brukerens valg 2026-12-07: en rad med desimaltall, direkte eller via en definisjon, har
+    // praktiske tall som svaret skal skrives med desimaler.
+    let decimal_row = mode != CasMode::Numeric
+        && (skolecas_cas::has_decimal(&expr)
+            || used
+                .iter()
+                .any(|n| definitions.get(n).is_some_and(|d| skolecas_cas::has_decimal(&d.value))));
+    // Svaret før det ble skrevet med desimaler; en avrundet verdi får `≈`.
+    let mut exact_text = None;
+    let answer = answer.map(|result| match decimal_row {
+        // Lar motoren svaret eksakt stå når det ikke lar seg skrive som desimaltall.
+        true => match skolecas_cas::decimalize(&result, cas_engine::DIGITS) {
+            Ok(decimal) => {
+                exact_text = Some(skolecas_cas::display_text(&result));
+                decimal
+            }
+            Err(_) => result,
+        },
+        false => result,
+    });
     match answer {
         Ok(result) => {
             let question = cas_engine::with_command(mode, &expr);
@@ -377,7 +401,21 @@ fn run(
             let note = crate::solve_note::empty_solution(&asked, &result, |complex| {
                 cas.evaluate(CasMode::Exact, &complex, definitions).ok()
             });
-            Outcome { note, used, ..ok(&read, shown(&format::rounded_expr(&read)), result) }
+            let value = shown(&format::rounded_expr(&read));
+            let decided = decided(mode, &expr, &result);
+            let mut outcome = Outcome { note, used, ..ok(&read, value, result) };
+            if mode == CasMode::Exact
+                && let Some(before) = exact_text
+                && let Some(line) = outcome.lines.first_mut()
+                && line.sign == ResultSign::Equals
+                && line.value.text != before
+            {
+                line.sign = ResultSign::Approx;
+            }
+            match decided {
+                Some(truth) => Outcome { boolean: Some(truth), ..truth_outcome(truth, outcome) },
+                None => outcome,
+            }
         }
         Err(message) => Outcome::engine(message),
     }
@@ -396,6 +434,33 @@ fn define_sequence(
     match cas_sequences::define(row, definitions) {
         Ok(()) => outcome,
         Err(message) => Outcome::failed(message),
+    }
+}
+
+/// Er raden en sammenligning mellom tall (ingen ukjente) som kan avgjøres? En likning med ukjente,
+/// `x = 2`, forblir en likning; kommandoer som `Løs(…)` berøres ikke.
+fn decided(mode: CasMode, question: &Expr, result: &Expr) -> Option<bool> {
+    let logic = matches!(
+        question,
+        Expr::Relation { .. }
+            | Expr::Equation { .. }
+            | Expr::Unary { op: skolecas_expr::UnaryOp::Not, .. }
+            | Expr::Binary { op: skolecas_expr::BinaryOp::And | skolecas_expr::BinaryOp::Or, .. }
+    );
+    if !logic || !matches!(mode, CasMode::Exact | CasMode::Numeric) {
+        return None;
+    }
+    skolecas_cas::decide(result)
+}
+
+/// Raden med svaret «sann» eller «usann». Teksten er nøytral; grensesnittet bruker `boolean`.
+fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
+    let text = if truth { "true" } else { "false" };
+    let value = ValueDto { text: text.to_owned(), latex: format!(r"\text{{{text}}}") };
+    Outcome {
+        lines: vec![result::line(crate::ResultSign::Gives, value.clone())],
+        output: Some(value),
+        ..outcome
     }
 }
 
@@ -500,6 +565,7 @@ fn compute(
             input_latex: latex,
             output: outcome.output,
             result: outcome.lines,
+            boolean: outcome.boolean,
             status: outcome.status,
             error: outcome.error,
             shown: saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some()),
