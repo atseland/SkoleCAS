@@ -3,6 +3,8 @@
 Designgjennomgang av Claude Fable 5.2 (medium), 3. desember 2026. Gjennomgangen ble bevisst gjort
 løsrevet fra dagens design: den kjente bare formålet, målgruppen, rammene og hva kjøremotoren kan.
 
+> Status: forslaget er bygget i `ui/src/components/Python*.tsx`, `python*.ts` og `ui/src/python/` (se python-kjoring.md), og F1-oppslaget og eksamenssperren for innliming er på plass (python.md). Ikke gjort: prøving av skjermleserkanalen med NVDA, JAWS og VoiceOver (ikke sjekket i koden).
+
 ## Beslutninger etter gjennomgangen
 
 - **Kjør og Stopp** er to faste knapper. Kjør er deaktivert mens noe kjører (ingen «kjør på nytt»).
@@ -25,7 +27,7 @@ kopier», sanntidssjekk med Ruff (F8 til neste merknad), knappen «Programmet ve
 innholdet til Python-oppslaget (dialogen er SkoleCAS'). Etter det: navneforslag for
 modulmedlemmer (`np.lin…`), turtle i resultatfeltet og flere filer (egne moduler og data) som faner.
 Gjenstår: prøve skjermleserkanalen med
-NVDA, JAWS og VoiceOver før tallene låses, og eksamensmodus (hører til integreringen).
+NVDA, JAWS og VoiceOver før tallene låses. Eksamensmodus er bygget i integreringen (python.md).
 
 ---
 

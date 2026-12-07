@@ -13,7 +13,7 @@ som ikke vedlikeholdes som eget repo lenger.
 - **Grensesnitt:** SolidJS, Vite og TypeScript som resten av SkoleCAS.
 - **Editor:** CodeMirror 6 med Python-syntaks, navneforslag uten kodemaler og sanntidssjekk med
   Ruff (WASM, lastes først når sjekken trengs).
-- **Test:** `ui/e2e/python-*.test.mjs` med SkoleCAS' harness (`python-harness.mjs`), i Chromium; `python-runtime` også i WebKit (`E2E_BROWSER=webkit`).
+- **Test:** `ui/e2e/python-*.test.mjs` med SkoleCAS' harness (`python-harness.mjs`), i Chromium; `pnpm -C ui e2e:webkit` kjører alle nettlesertestene i WebKit (`E2E_BROWSER=webkit`).
 
 ## Python-kjøringen (`ui/src/python/`)
 
@@ -23,6 +23,7 @@ startes aldri i bakgrunnen mens en annen delapp står framme.
 ```
 hovedtråd                                   worker
 PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide ── _skolepy.py
+                                                            (kilden heter skolepy.py)
              ◀── output, figure, input, done ─┘
              ══ delt minne: input-svar og avbrudd (Atomics) ══
 ```
@@ -36,7 +37,7 @@ PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide 
   kommer midt imellom, går tapt (4 av 15 forsøk i WebKit); derfor skrives signalet på nytt hvert
   100 ms til kjøringen er ferdig. Venter programmet på input(), avbrytes ventingen. Svarer ikke
   Python innen 2 s (for eksempel inne i en lang numpy-beregning), startes workeren på nytt.
-- **Plott:** en egen matplotlib-backend (`_skolepy_mpl.py`) sender PNG (dobbel oppløsning) ved hver
+- **Plott:** en egen matplotlib-backend (`skolepy_mpl.py`, lagt som `_skolepy_mpl.py` i workeren) sender PNG (dobbel oppløsning) ved hver
   `show()`, og resten når koden er ferdig. Hver figur får også en språknøytral beskrivelse (type,
   titler, akser), som blir alt-tekst på elevens språk, og dataene til «Send til grafikk» (linjer og
   punktsett med navn, og aksenes utsnitt; se python.md). Plott og tekst vises i den rekkefølgen de kom.
@@ -137,7 +138,7 @@ Bygget etter [python-ui-forslag.md](python-ui-forslag.md). Panelkomponentene lig
   editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad.
 - **`pythonHelp.json`** og **`pythonHelp.ts`**: innholdet til Python-kategorien i SkoleCAS'
   kommandohjelp (F1): 61 oppføringer med hele eksempelprogrammer på nb, nn og en.
-  `ui/e2e/python-help.test.mjs` kjører hvert eksempel. F1-hjelpen kobles til kommandohjelpen senere.
+  `ui/e2e/python-help.test.mjs` kjører hvert eksempel. F1 i editoren åpner kommandohjelpen med Python-kategorien (se python.md).
 
 ## Delt minne
 

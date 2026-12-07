@@ -92,7 +92,7 @@ Målt 3. desember 2026 på samme maskin, lastsnitt 7–8.
 | sted gjennom et numerisk ekstremalpunktsøk (verste slag) | 7,5 / 8,4 / 9,1 | 106 |
 
 Under en bevegelse samples stedet grovt med et tak på 6 ms; rekker ikke første runde det, står forrige
-kurve til slippet. Den fine samplingen har et tak på 500 ms.
+kurve til slippet. Den fine samplingen har et tak på 5 s.
 
 ## Hva som er gjort
 
@@ -115,7 +115,7 @@ kurve til slippet. Den fine samplingen har et tak på 500 ms.
   per omregning.
 - **Tegnecache**: punktene i grafer, kurver og ulikheter regnes bare ut på nytt når utsnittet eller
   noe de leser er endret (`skolecas-api/src/perf.rs`).
-- **Kø i skallet**: ligger motoren etter, hoppes en eldre `set_slider`, `move_point`, `drag_object`,
+- **Kø i skallet**: ligger motoren etter, hoppes en eldre `set_slider`, `drag_slider`, `move_point`, `drag_object`,
   `space_move_point` eller `move_slider` over når en nyere for samme objekt og bevegelse venter; den
   får samme svar. Andre endringer krysses aldri (`src-tauri/src/coalesce.rs`). Grensesnittet sender
   allerede høyst ett slikt kall av gangen per kontroll, så dette er en sikring.
