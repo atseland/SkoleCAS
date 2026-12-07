@@ -57,12 +57,18 @@ export function replacing(action: () => Promise<unknown>) {
     }
     await showAppNotices();
   };
-  // Det halvskrevne sendes først, så spørsmålet om lagring gjelder det også.
+  // Det halvskrevne sendes først, så spørsmålet om lagring gjelder det også. Avvises det (f.eks.
+  // Python-filer over grensen), byttes ikke dokumentet: utkastet ville gått tapt. Eleven får feilen
+  // og må rette den, eller fjerne det som er for stort, først.
   void flushEdits()
     .then(refresh)
     .then(async () => {
       if (documentState().dirty) setWaiting(() => run);
       else await run();
+    })
+    .catch((reason) => {
+      logError(reason);
+      warnUser(() => t("open.failed", { reason: String(reason) }));
     });
 }
 

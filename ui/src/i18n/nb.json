@@ -953,6 +953,8 @@
   "python.err.noInput.hint": "Dette vinduet kan ikke dele minne med Python, så input() virker ikke. Skriv verdien rett i koden i stedet.",
   "python.file.backup": "Sikkerhetskopiert",
   "python.file.saved": "Lagret",
+  "python.file.rejected": "Ikke lagret i dokumentet",
+  "python.notStored": "Programmet er ikke lagret i dokumentet: {reason}",
   "python.fontSmaller": "Mindre skrift",
   "python.fontLarger": "Større skrift",
   "python.fontSize": "{size} px",

@@ -953,6 +953,8 @@
   "python.err.noInput.hint": "Dette vindauget kan ikkje dele minne med Python, så input() verkar ikkje. Skriv verdien rett i koden i staden.",
   "python.file.backup": "Tryggingskopiert",
   "python.file.saved": "Lagra",
+  "python.file.rejected": "Ikkje lagra i dokumentet",
+  "python.notStored": "Programmet er ikkje lagra i dokumentet: {reason}",
   "python.fontSmaller": "Mindre skrift",
   "python.fontLarger": "Større skrift",
   "python.fontSize": "{size} px",

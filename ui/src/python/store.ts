@@ -30,30 +30,52 @@ const api = {
 
 // -- Filene ------------------------------------------------------------------------------------
 
-/** Programmet og filene i dokumentet. Tomt når dokumentet ikke har Python. */
+/** Settet Rust avviste sist (og avvisningen), til et nyere sett er lagret. Programmet i panelet er
+ * da nyere enn dokumentet: det ligger her så det ikke går tapt om panelet bygges opp på nytt. */
+let rejected: { files: PythonFile[]; reason: unknown } | null = null;
+
+/** Programmet og filene i dokumentet. Tomt når dokumentet ikke har Python. Et avvist utkast går foran. */
 export async function loadPython(): Promise<PythonProgram> {
-  const { files } = await api.files();
+  const files = rejected?.files ?? (await api.files()).files;
   const main = files.find((f) => f.name === MAIN_FILE);
   return { main: main?.text ?? null, files: files.filter((f) => f.name !== MAIN_FILE) };
 }
 
+/** Er det et utkast Rust har avvist, som ikke er lagret i dokumentet? */
+export const pythonRejected = () => rejected !== null;
+
 const send = coalescing(async (files: PythonFile[]) => {
-  await api.setFiles(files);
+  try {
+    await api.setFiles(files);
+  } catch (reason) {
+    // Utkastet beholdes; feilen leveres til den som ba om lagringen og til alle som venter på den.
+    rejected = { files, reason };
+    return;
+  }
+  rejected = null;
   // Dokumentet er blitt ulagret; vis det i topplinjen.
   await refresh();
 });
 
-/** Lagre hele settet. Samles, så bare det nyeste sendes når flere kommer tett. */
-export function savePython(program: { main: string; files: UserFile[] }): Promise<void> {
-  return send([{ name: MAIN_FILE, text: program.main }, ...program.files.map((f) => ({ ...f }))]);
+/** Lagre hele settet. Samles, så bare det nyeste sendes når flere kommer tett. Feiler med Rusts
+ * melding når settet avvises (for mange filer, for stor fil). */
+export async function savePython(program: { main: string; files: UserFile[] }): Promise<void> {
+  await send([{ name: MAIN_FILE, text: program.main }, ...program.files.map((f) => ({ ...f }))]);
+  if (rejected) throw rejected.reason;
 }
 
-/** Løses når alt som er bedt lagret, er lagret. */
-export const pythonSaved = () => send.idle();
+/** Løses når alt som er bedt lagret, er lagret. Feiler så lenge det nyeste utkastet er avvist. */
+export async function pythonSaved(): Promise<void> {
+  await send.idle();
+  if (rejected) throw rejected.reason;
+}
 
 // Lagring, åpning og lukking venter på det som er sendt; et nytt dokument kaster det som står i kø.
 onPendingEdits(pythonSaved);
-onNewDocument(() => send.drop());
+onNewDocument(() => {
+  send.drop();
+  rejected = null;
+});
 
 // -- Filvelger og eksport ----------------------------------------------------------------------
 

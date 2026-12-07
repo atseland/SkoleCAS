@@ -11,7 +11,19 @@ import { createMemo, createSignal, createUniqueId, onCleanup, onMount, Show, unt
 import { t } from "../i18n";
 import { PythonRunner, type FigureData, type UserFile, type WrittenFile } from "../python/runner";
 import { onPendingEdits } from "../documentScope";
-import { copyImage, exportFile, loadPython, MAIN_FILE, openFile, pythonSaved, savePython, saveBytes } from "../python/store";
+import {
+  copyImage,
+  exportFile,
+  loadPython,
+  MAIN_FILE,
+  openFile,
+  pythonRejected,
+  pythonSaved,
+  savePython,
+  saveBytes,
+} from "../python/store";
+import { dismissNotice, warnUser } from "../toast";
+import { logError } from "../transport";
 import { createAnnouncer } from "../python/announcer";
 import { createConsole } from "../python/consoleModel";
 import { figureText } from "../python/figureText";
@@ -67,6 +79,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   /** Programmet er hentet fra dokumentet; editoren vises først da. */
   const [loaded, setLoaded] = createSignal(false);
   const [saved, setSaved] = createSignal(false);
+  /** Rust har avvist programmet og filene: utkastet står her, men er ikke lagret i dokumentet. */
+  const [rejected, setRejected] = createSignal(false);
   const [copied, setCopied] = createSignal<string | null>(null);
   /** Antall fullførte kjøringer; testene venter på at tallet øker. */
   const [runs, setRuns] = createSignal(0);
@@ -83,6 +97,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   let stopWaiting: (() => void) | undefined;
   let pendingCode: string | null = null;
   let filesPending = false;
+  /** Meldingen om avvist lagring som står framme, så den kan trekkes når lagringen går gjennom. */
+  let rejectionNotice: (() => string) | undefined;
   /** Programmet slik det er lagret; teksten i editoren er nyere når eleven har skrevet. */
   let mainCode = t("python.example");
   const tabPrefix = createUniqueId();
@@ -137,6 +153,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       if (program.main !== null) mainCode = program.main;
       setFiles(program.files);
       setLoaded(true);
+      // Et utkast Rust avviste før panelet ble bygd opp igjen, sendes på nytt så feilen vises.
+      if (pythonRejected()) void persist();
     });
     window.addEventListener("pagehide", flushSaves);
     // Lagre, åpne og lukke venter på det eleven har skrevet.
@@ -272,14 +290,36 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     filesTimer = setTimeout(flushSaves, 400);
   }
 
-  /** Skriv det som venter på å bli lagret, også når vinduet lukkes eller lastes på nytt. */
+  /** Skriv det som venter på å bli lagret, også når vinduet lukkes eller lastes på nytt. Et avvist
+   * utkast sendes på nytt hver gang, så Lagre og Ny får samme feil igjen i stedet for en kvittering. */
   function flushSaves() {
     clearTimeout(saveTimer);
     clearTimeout(filesTimer);
     if (pendingCode !== null) mainCode = pendingCode;
-    if (pendingCode !== null || filesPending) void savePython({ main: mainCode, files: files() });
+    const changed = pendingCode !== null || filesPending;
     pendingCode = null;
     filesPending = false;
+    if (changed || rejected()) void persist();
+  }
+
+  /** Send programmet og filene til dokumentet. Avvises de, blir utkastet stående i panelet, med
+   * markering og melding, og sendes på nytt ved neste endring eller lagring. */
+  async function persist() {
+    try {
+      await savePython({ main: mainCode, files: files() });
+    } catch (reason) {
+      logError(reason);
+      setRejected(true);
+      const notice = () => t("python.notStored", { reason: String(reason) });
+      if (rejectionNotice) dismissNotice(rejectionNotice);
+      rejectionNotice = notice;
+      warnUser(notice);
+      announcer.alert(notice());
+      return;
+    }
+    setRejected(false);
+    if (rejectionNotice) dismissNotice(rejectionNotice);
+    rejectionNotice = undefined;
   }
 
   /** Filer programmet skrev: tekstfiler blir faner, andre kan lastes ned. */
@@ -462,6 +502,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       ref={root}
       data-phase={phase()}
       data-runs={runs()}
+      data-rejected={rejected() ? "" : undefined}
       data-packages={packages().join(",")}
       data-layout={settings.layout()}
       data-large={settings.large() ? "" : undefined}
@@ -486,7 +527,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
                 onCreate={createFile}
                 onImport={importFile}
                 onDelete={deleteFile}
-                status={saved() ? t("python.file.saved") : t("python.file.backup")}
+                status={rejected() ? t("python.file.rejected") : saved() ? t("python.file.saved") : t("python.file.backup")}
               />
             }
             fontSize={settings.fontSize()}

@@ -953,6 +953,8 @@
   "python.err.noInput.hint": "This window cannot share memory with Python, so input() does not work. Put the value straight into the code instead.",
   "python.file.backup": "Backed up",
   "python.file.saved": "Saved",
+  "python.file.rejected": "Not stored in the document",
+  "python.notStored": "The program is not stored in the document: {reason}",
   "python.fontSmaller": "Smaller text",
   "python.fontLarger": "Larger text",
   "python.fontSize": "{size} px",
