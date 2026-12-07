@@ -211,3 +211,5 @@ enkeltsaker.
 - Status etter O3, F15 og O4 (efb1ac9): Ekstremalpunkt gir bare topp og bunn; periodiske punkter i grafen er eksakte (k-verdier i utsnittet, maks 100); `sqrt` av fullstendig kvadrat i bestemt integral gir eksakt svar (r2 2.117c = 16911π/1024). Gap-settet: lik 740, hull 13, bare_numerisk 5, feil 3, uavklart 2, ingen 2.
 - F16 (brukerens beslutning): `Ekstremalpunkt(sin(x))` i CAS skal gi generell form, som `Nullpunkt`.
 - F17 (brukerens beslutning): periodiske løsninger med halvåpen definisjonsmengde løses analytisk; løsningen oppgir begrensningen på k (f.eks. `x = k·π, k ∈ ℤ, k >= 0`).
+- F18 (brukerens beslutning, som for hånd): ett nullpunkt gir én formel med absoluttverdi; flere nullpunkter med eksakt form gir delt forskrift med skjøtede konstanter og én C; nullpunkter uten eksakt form eller uendelig mange knekkpunkter gir melding som foreslår bestemt integral. (Giac gir `sign(h)·H` uten skjøting, med advarsel; det gir feil areal over et knekkpunkt.)
+- Neste bølge (brukerens beslutning): F16 + F17 + trigonometriske likninger på intervall (én agent), F18 (én agent), uendelige rekker (én agent).
