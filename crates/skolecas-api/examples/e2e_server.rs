@@ -21,6 +21,9 @@ use skolecas_api::{ErrorDto, Host, msg};
 
 // Eksporterte bilder sendes som base64.
 const MAX_BODY: usize = 1 << 25;
+/// Samme cross-origin-isolering som appen (`tauri.conf.json`): Python-delappen trenger delt minne.
+const ISOLATION: &str =
+    "Cross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n";
 
 /// En feil i selve testserveren.
 fn raw(e: impl std::fmt::Display) -> ErrorDto {
@@ -109,6 +112,10 @@ impl Server {
             "woff2" => "font/woff2",
             "woff" => "font/woff",
             "ttf" => "font/ttf",
+            "wasm" => "application/wasm",
+            "mjs" => "text/javascript",
+            "zip" => "application/zip",
+            "whl" => "application/zip",
             _ => "application/octet-stream",
         };
         Some((kind, std::fs::read(full).ok()?))
@@ -136,7 +143,7 @@ impl Server {
             write!(
                 stream,
                 "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n\
-                 Cache-Control: no-store\r\nConnection: close\r\n\r\n",
+                 Cache-Control: no-store\r\n{ISOLATION}Connection: close\r\n\r\n",
                 body.len()
             )?;
             stream.write_all(body)
