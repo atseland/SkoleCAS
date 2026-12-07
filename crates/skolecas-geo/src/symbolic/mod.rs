@@ -35,12 +35,15 @@ mod evaluator;
 mod families;
 mod kinds;
 mod scan;
+mod sequence;
 mod state;
 
 pub use families::contains;
 pub(crate) use families::is_solution;
 pub(crate) use kinds::{check, derivative_name, derive, result_parameter, takes_over};
 pub(crate) use scan::scan;
+use sequence::Tables;
+pub use sequence::{MAX_INDEX, Sequence};
 pub(crate) use state::StateLookup;
 pub use state::lookup;
 
@@ -62,6 +65,8 @@ pub enum Binding {
     },
     /// Et uttrykk som kan vise til andre navn.
     Value(Expr),
+    /// En rekursiv følge `a(n)`, regnet ut ett ledd om gangen.
+    Sequence(Sequence),
     /// Navnet er et objekt som ikke kan regnes med symbolsk, eller som er udefinert.
     Unusable,
 }
@@ -162,7 +167,7 @@ pub fn is_single_command(expr: &Expr, lookup: &dyn Lookup) -> bool {
 
 /// Sett inn definisjonene, regn ut kommandoene og forenkle.
 pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
-    let mut evaluator = Evaluator { lookup, expansions: 0 };
+    let mut evaluator = Evaluator { lookup, expansions: 0, sequences: Tables::default() };
     match expr {
         Expr::Assign { name, params, value } => {
             let bound: Names = params.iter().flatten().cloned().collect();
@@ -198,7 +203,7 @@ fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<E
 
 /// Sett inn definisjonene uten å forenkle (kommandoene regnes ut).
 pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
-    let mut evaluator = Evaluator { lookup, expansions: 0 };
+    let mut evaluator = Evaluator { lookup, expansions: 0, sequences: Tables::default() };
     match expr {
         Expr::Assign { name, params, value } => {
             let bound: Names = params.iter().flatten().cloned().collect();

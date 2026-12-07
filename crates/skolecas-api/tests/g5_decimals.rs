@@ -60,3 +60,22 @@ fn rows_without_decimals_stay_exact() {
         assert_eq!(run(rows), expected, "{rows:?}");
     }
 }
+
+/// Regnet motoren en del numerisk (integral uten elementær antiderivert), vises hele svaret som
+/// desimaltall; en desimalbrøk ganger π står aldri. Rent eksakte integraler står eksakte.
+#[test]
+fn a_numeric_fallback_makes_the_whole_answer_decimal() {
+    let table: [(&[&str], &str); 5] = [
+        (&["Integral(sin(x^2), x, 0, 1)"], "0.310268301723"),
+        (&["pi Integral(sin(x^2), x, 0, 1)"], "0.9747366173"),
+        (&["2 Integral(sin(x^2), x, 0, 1)"], "0.6205366034"),
+        (&["x Integral(sin(x^2), x, 0, 1)"], "0.3102683017*x"),
+        (&["pi Integral(sqrt(1 - x^2), x, -1, 1)"], "π^2/2"),
+    ];
+    for (rows, expected) in table {
+        assert_eq!(run(rows), expected, "{rows:?}");
+    }
+    // Merket følger også et svar som huskes.
+    let same = "Integral(sin(x^2), x, 0, 1)";
+    assert_eq!(run(&[same, same]), "0.310268301723");
+}

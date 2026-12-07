@@ -698,5 +698,13 @@
   "error.solve.noRealUseComplex": "Ingen reelle løsninger. Likningen har komplekse løsninger; se dem med KLøs.",
   "error.solve.none": "Ingen løsninger.",
   "error.solve.noneFound": "Fant ingen løsninger i søket.",
-  "error.solve.hint": "Likningen er ikke løst. Trykk «Løs» for å finne løsningene."
+  "error.solve.hint": "Likningen er ikke løst. Trykk «Løs» for å finne løsningene.",
+  "error.parse.sequencePart": "Etter formelen kan det bare stå startverdier som «{name}(1) = 2», og eventuelt «n >= 3».",
+  "error.sequence.noFormula": "Følgen «{name}» har startverdier, men ingen formel. Skriv for eksempel «{name}(n) := {name}(n - 1) + 1».",
+  "error.sequence.missingStarts": "Følgen «{name}» mangler startverdiene {missing}.",
+  "error.sequence.fromMismatch": "Startverdiene til «{name}» slutter før n = {expected}, så formelen kan ikke gjelde fra n ≥ {from}. Skriv n ≥ {expected}, eller endre startverdiene.",
+  "error.sequence.belowFirst": "«{name}({index})» er ikke definert. Første ledd er «{name}({first})».",
+  "error.sequence.notInteger": "Leddnummeret i «{name}» må være et helt tall.",
+  "error.sequence.tooFar": "«{name}» regnes bare ut til og med ledd nummer {limit}.",
+  "error.sequence.reference": "Formelen til «{name}» kan bare vise til tidligere ledd, som «{name}(n - 1)» og «{name}(n - 2)»."
 }

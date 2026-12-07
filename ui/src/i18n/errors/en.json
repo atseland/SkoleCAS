@@ -698,5 +698,13 @@
   "error.solve.noRealUseComplex": "No real solutions. The equation has complex solutions; use CSolve to see them.",
   "error.solve.none": "No solutions.",
   "error.solve.noneFound": "The search found no solutions.",
-  "error.solve.hint": "The equation is not solved. Press “Solve” to find the solutions."
+  "error.parse.sequencePart": "After the formula only starting values such as “{name}(1) = 2” and optionally “n >= 3” can follow.",
+  "error.sequence.noFormula": "The sequence “{name}” has starting values but no formula. Write for example “{name}(n) := {name}(n - 1) + 1”.",
+  "error.sequence.missingStarts": "The sequence “{name}” is missing the starting values {missing}.",
+  "error.sequence.fromMismatch": "The starting values of “{name}” end before n = {expected}, so the formula cannot apply from n ≥ {from}. Write n ≥ {expected}, or change the starting values.",
+  "error.sequence.belowFirst": "“{name}({index})” is not defined. The first term is “{name}({first})”.",
+  "error.sequence.notInteger": "The term number in “{name}” must be an integer.",
+  "error.sequence.tooFar": "“{name}” is only computed up to and including term number {limit}.",
+  "error.sequence.reference": "The formula of “{name}” can only refer to earlier terms, such as “{name}(n - 1)” and “{name}(n - 2)”.",
+  "error.solve.hint":"The equation is not solved. Press “Solve” to find the solutions."
 }

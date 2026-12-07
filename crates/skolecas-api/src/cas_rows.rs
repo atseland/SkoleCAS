@@ -13,6 +13,7 @@ use skolecas_geo::{Construction, GeoError, ObjectId, ObjectKind, Sliders, angles
 
 use crate::cas_engine::{self, shown};
 use crate::cas_engine::{Definition, Definitions, SymbolicCas};
+use crate::cas_sequences;
 use crate::format;
 use crate::result;
 use crate::{CasMode, CasRowDto, CasStatus, ErrorDto, ResultLine, ResultSign, ValueDto};
@@ -144,6 +145,13 @@ pub(crate) fn parse_row(
 /// Navnet raden definerer for senere rader: `a := 3` eller `f(x) = x^2`. Knappene som utfører en
 /// kommando definerer ingenting.
 fn defines<'a>(text: &str, mode: CasMode, expr: &'a Expr) -> Option<(&'a str, bool)> {
+    // `a(1) := 2` er en startverdi i følgen `a`.
+    if text.contains(":=")
+        && cas_engine::command_of(mode).is_none()
+        && let Some((name, _, _)) = skolecas_expr::sequence::start_value(expr)
+    {
+        return Some((name, true));
+    }
     let Expr::Assign { name, params, .. } = expr else { return None };
     let explicit = params.is_some() || text.contains(":=");
     (explicit && cas_engine::command_of(mode).is_none())
@@ -224,7 +232,16 @@ fn substitute(expr: &Expr, results: &[Option<Expr>]) -> Option<Expr> {
 }
 
 fn input_latex(text: &str, expr: &Expr, refs: &[usize]) -> String {
-    let mut latex = to_latex(expr);
+    let mut latex = match skolecas_expr::sequence::parts(expr) {
+        // `a(n) := formel, a(1) = 2, n >= 3`, ikke formelen i krøllparenteser.
+        Some(p) => {
+            let head = to_latex(&Expr::call(p.name, vec![Expr::symbol(p.param)]));
+            let all = std::iter::once(p.formula).chain(p.starts);
+            let all: Vec<String> = all.map(to_latex).collect();
+            format!("{head} = {}", all.join(r",\; "))
+        }
+        None => to_latex(expr),
+    };
     // Høyeste nummer først, så `1` ikke treffer begynnelsen av `12`.
     let mut sorted = refs.to_vec();
     sorted.sort_unstable_by(|a, b| b.cmp(a));
@@ -233,7 +250,8 @@ fn input_latex(text: &str, expr: &Expr, refs: &[usize]) -> String {
         let shown = to_latex(&Expr::symbol(format!("{PLACEHOLDER}_{n}")));
         latex = latex.replace(&shown, &format!(r"\$ {n}"));
     }
-    if text.contains(":=") && matches!(expr, Expr::Assign { .. }) {
+    let start = skolecas_expr::sequence::start_value(expr).is_some();
+    if text.contains(":=") && (matches!(expr, Expr::Assign { .. }) || start) {
         latex = latex.replacen(" = ", r" \coloneqq ", 1);
     }
     latex
@@ -346,9 +364,11 @@ fn run(
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
     used.extend(measured_names());
     // Brukerens valg 2026-12-07: en rad med desimaltall, direkte eller via en definisjon, har
-    // praktiske tall som svaret skal skrives med desimaler.
+    // praktiske tall som svaret skal skrives med desimaler. Det samme gjelder når motoren selv
+    // har regnet en del numerisk, så en desimalbrøk aldri står som eksakt.
     let decimal_row = mode != CasMode::Numeric
-        && (skolecas_cas::has_decimal(&expr)
+        && (skolecas_cas::was_approximated()
+            || skolecas_cas::has_decimal(&expr)
             || used
                 .iter()
                 .any(|n| definitions.get(n).is_some_and(|d| skolecas_cas::has_decimal(&d.value))));
@@ -403,6 +423,22 @@ fn run(
     }
 }
 
+/// La senere rader se følgen raden definerer eller føyer en startverdi til.
+fn define_sequence(
+    row: &cas_sequences::Row,
+    outcome: Outcome,
+    definitions: &mut Definitions,
+) -> Outcome {
+    if outcome.error.is_some() {
+        definitions.remove(row.name());
+        return outcome;
+    }
+    match cas_sequences::define(row, definitions) {
+        Ok(()) => outcome,
+        Err(message) => Outcome::failed(message),
+    }
+}
+
 /// Er raden en sammenligning mellom tall (ingen ukjente) som kan avgjøres? En likning med ukjente,
 /// `x = 2`, forblir en likning; kommandoer som `Løs(…)` berøres ikke.
 fn decided(mode: CasMode, question: &Expr, result: &Expr) -> Option<bool> {
@@ -441,7 +477,7 @@ fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcom
     if free.contains(name) {
         return Outcome::failed(msg!("circular", name = name));
     }
-    let definition = Definition { params: params.clone(), value: (**value).clone() };
+    let definition = Definition::plain(params.clone(), (**value).clone());
     definitions.insert(name.to_owned(), definition);
     outcome
 }
@@ -473,9 +509,15 @@ fn compute(
                 let latex = input_latex(&saved.input, &expr, &refs);
                 // Før svar fra tidligere rader settes inn; de er alt på radianform.
                 let asked = if c.degrees() { angles::radian_form(&expr) } else { expr.clone() };
-                let outcome = match substitute(&asked, &results) {
-                    Some(full) => run(saved.mode, full, c, cas, &definitions),
-                    None => Outcome::failed(msg!("cas.unknownRowUnnamed")),
+                let full = substitute(&asked, &results);
+                // En del av en følgedefinisjon vises som den er; leddene regnes ut når de brukes.
+                let sequence = full
+                    .as_ref()
+                    .and_then(|e| cas_sequences::classify(&saved.input, saved.mode, e));
+                let outcome = match (&full, &sequence) {
+                    (_, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, &definitions),
+                    (Some(full), None) => run(saved.mode, full.clone(), c, cas, &definitions),
+                    (None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
                 };
                 if outcome.error.is_none() {
                     for name in &outcome.used {
@@ -496,7 +538,10 @@ fn compute(
                     Some((name, function)) => {
                         locals.insert(name.to_owned(), function);
                         local_marks.insert(name.to_owned(), figure.clone());
-                        let outcome = define(name, outcome, &mut definitions);
+                        let outcome = match &sequence {
+                            Some(row) => define_sequence(row, outcome, &mut definitions),
+                            None => define(name, outcome, &mut definitions),
+                        };
                         defined = outcome.error.is_none().then(|| name.to_owned());
                         outcome
                     }
@@ -737,8 +782,11 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
             locals.insert(name.clone(), function);
             sources.retain(|s| s.name != name);
             let live = saved.graphics.as_deref() == Some(name.as_str()) && c.find(&name).is_some();
+            // En følge regnes av motoren, ikke av innsetting av formelen.
+            let sequence = cas_sequences::classify(&saved.input, saved.mode, &expr).is_some();
             if let Some(Expr::Assign { params, value, .. }) = &full
                 && !live
+                && !sequence
             {
                 sources.push(Source { name, params: params.clone(), value: (**value).clone() });
             }

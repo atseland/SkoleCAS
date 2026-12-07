@@ -6,6 +6,7 @@ use super::Limits;
 use super::pratt::Parser;
 use crate::builtins::{self, COORDINATES};
 use crate::lexer::{self, ParseContext, Tok, Token};
+use crate::sequence::{self, int_literal};
 use crate::{Expr, ParseError, Span, msg};
 
 /// Regelen for når `navn = verdi` og `navn(p, …) = verdi` på øverste nivå er en tilordning:
@@ -44,11 +45,76 @@ fn walrus(tokens: &[Token], at: usize, limits: &'static Limits) -> Result<Expr, 
     let mut left = tokens[..at].to_vec();
     left.push(Token { tok: Tok::Eof, span: walrus });
     let lhs = Parser::new(left, limits).complete()?;
-    let rhs = Parser::new(tokens[at + 1..].to_vec(), limits).complete()?;
+    let right = &tokens[at + 1..];
+    let walrus_left = || ParseError::new(msg!("parse.walrusLeft"), Span::new(0, walrus.start));
+    // `a(n) := formel, a(1) = 2, …`; alle andre komma etter `:=` er feil som før.
+    if let Some((name, Some(params))) = assign_head(&lhs)
+        && params.len() == 1
+    {
+        let parts = split_top_level(right);
+        if parts.len() > 1 {
+            return sequence(name, params, parts, limits);
+        }
+    }
+    let rhs = Parser::new(right.to_vec(), limits).complete()?;
+    // `a(1) := 2` er startverdien til en følge.
+    if let Expr::Call { name, args } = &lhs
+        && let [index] = args.as_slice()
+        && int_literal(index).is_some()
+        && !builtins::is_builtin_function(name)
+    {
+        return Ok(Expr::equation(lhs, rhs));
+    }
     match assign_head(&lhs) {
         Some((name, params)) => Ok(Expr::Assign { name, params, value: Box::new(rhs) }),
-        None => Err(ParseError::new(msg!("parse.walrusLeft"), Span::new(0, walrus.start))),
+        None => Err(walrus_left()),
     }
+}
+
+/// Delene av `tokens` mellom kommaene på øverste nivå, hver med avsluttende `Eof` og stedet for
+/// kommaet foran. Én del når det ikke er noen komma.
+fn split_top_level(tokens: &[Token]) -> Vec<(Vec<Token>, Option<Span>)> {
+    let end = tokens.last().map_or(Span::new(0, 0), |t| t.span);
+    let mut parts = vec![(Vec::new(), None)];
+    let mut depth = 0i32;
+    for t in tokens.iter().filter(|t| t.tok != Tok::Eof) {
+        match t.tok {
+            Tok::LParen | Tok::LBrack | Tok::LBrace | Tok::LAngle => depth += 1,
+            Tok::RParen | Tok::RBrack | Tok::RBrace | Tok::RAngle => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 && t.tok == Tok::Comma {
+            parts.push((Vec::new(), Some(t.span)));
+        } else if let Some((last, _)) = parts.last_mut() {
+            last.push(t.clone());
+        }
+    }
+    for (part, _) in &mut parts {
+        part.push(Token { tok: Tok::Eof, span: end });
+    }
+    parts
+}
+
+/// `a(n) := formel, a(1) = 2, a(2) = 4, n >= 3`: formelen og så startverdiene og eventuelt
+/// første indeks, som én liste (se [`crate::sequence`]).
+fn sequence(
+    name: String,
+    params: Vec<String>,
+    parts: Vec<(Vec<Token>, Option<Span>)>,
+    limits: &'static Limits,
+) -> Result<Expr, ParseError> {
+    let mut items = Vec::with_capacity(parts.len());
+    for (part, comma) in parts {
+        let item = Parser::new(part, limits).complete()?;
+        if let Some(comma) = comma
+            && !sequence::is_tail_part(&item, &name, &params[0])
+        {
+            // Feilen starter ved kommaet, så et desimalkomma (`a(n) := 2,5`) blir forklart.
+            return Err(ParseError::new(msg!("parse.sequencePart", name = name), comma));
+        }
+        items.push(item);
+    }
+    Ok(Expr::Assign { name, params: Some(params), value: Box::new(Expr::List(items)) })
 }
 
 /// Et uttrykk uten `:=` og kolon.
@@ -170,6 +236,15 @@ fn definition_head(src: &str) -> Option<Head> {
         return None;
     }
     let mut params = Vec::new();
+    // `a(1) := 2`: et heltall i stedet for en parameter gjør `a` til en funksjon uten variabler.
+    let start = skip(src, pos + 1);
+    let digits =
+        src[start..].len() - src[start..].trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    if digits > 0 {
+        let after = skip(src, start + digits);
+        return (src[after..].starts_with(")") && src[skip(src, after + 1)..].starts_with(":="))
+            .then_some(Head { name, params: Some(params) });
+    }
     loop {
         let (p, end) = word(src, skip(src, pos + 1))?;
         if builtins::canonical(&p).is_some() || builtins::keyword(&p).is_some() {
@@ -281,8 +356,46 @@ mod tests {
         assert_eq!(code("2: 3"), "parse.misplacedColon");
         assert_eq!(code("sin: 3"), "parse.misplacedColon");
         assert_eq!(code("2 := 3"), "parse.walrusLeft");
-        assert_eq!(code("f(2) := 3"), "parse.walrusLeft");
+        assert_eq!(code("f(x, 2) := 3"), "parse.walrusLeft");
+        assert_eq!(code("f(1, 2) := 3"), "parse.walrusLeft");
         assert_eq!(code("k = x^2 = 4"), "parse.severalRelationsNamed");
         assert_eq!(code("x = x^2 = 4"), "parse.severalRelations");
+    }
+
+    #[test]
+    fn a_sequence_is_written_in_three_ways() {
+        let one = parse("a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4, n >= 3").unwrap();
+        let parts = sequence::parts(&one).expect("en følge");
+        assert_eq!((parts.name, parts.param, parts.starts.len()), ("a", "n", 3));
+        assert_eq!(to_text(parts.formula), "2*a(n - 1) + 3*a(n - 2)");
+        let (starts, from) = sequence::tail(&parts);
+        assert_eq!(starts.iter().map(|(i, _)| *i).collect::<Vec<_>>(), [1, 2]);
+        assert_eq!(from, [3]);
+        // `n >= k` er valgfri.
+        let two = parse("a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4").unwrap();
+        assert_eq!(sequence::tail(&sequence::parts(&two).unwrap()).1, Vec::<i64>::new());
+        // Teksten leses til det samme igjen.
+        assert_eq!(parse(&to_text(&one)).unwrap(), one);
+        // Én rad per verdi: startverdien er en likning med `a(1)` til venstre.
+        let start = parse("a(1) := 2").unwrap();
+        assert_eq!(sequence::start_value(&start).map(|(n, i, _)| (n, i)), Some(("a", 1)));
+        assert!(sequence::parts(&start).is_none());
+        let formula = parse("a(n) := 2a(n-1) + 3a(n-2)").unwrap();
+        assert!(sequence::parts(&formula).is_none());
+        assert!(matches!(formula, Expr::Assign { .. }));
+    }
+
+    #[test]
+    fn what_follows_the_comma_must_be_starting_values() {
+        let code = |src: &str| parse(src).unwrap_err().message.code.into_owned();
+        assert_eq!(code("a(n) := a(n-1), 5"), "parse.sequencePart");
+        assert_eq!(code("a(n) := a(n-1), b(1) = 2"), "parse.sequencePart");
+        assert_eq!(code("a(n) := a(n-1), a(x) = 2"), "parse.sequencePart");
+        assert!(parse("x := 1, 2").is_err());
+        assert!(parse("f(x, y) := 1, 2").is_err());
+        assert!(parse("a(n) := 2,5").unwrap_err().decimal_comma().is_some());
+        // Komma inne i parenteser er argumenter som før.
+        assert!(parse("f(x) := max(x, 2)").is_ok());
+        assert!(parse("f(x) := {x, 2}").is_ok());
     }
 }

@@ -817,9 +817,9 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(SYM, &["Uttrykk", "Variabel", "Fra", "Til", "Steg"]),
         ],
         [
-            "Lager en liste ved å sette inn verdier for en variabel.",
-            "Lagar ei liste ved å setje inn verdiar for ein variabel.",
-            "Builds a list by substituting values for a variable.",
+            "Lager en liste ved å sette inn verdier for en variabel. En rekursiv følge defineres først i CAS: «a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4» (eller én rad per startverdi: «a(1) := 2»), og så gir Følge(a(n), n, 1, 10) de ti første leddene.",
+            "Lagar ei liste ved å setje inn verdiar for ein variabel. Ei rekursiv følgje definerer du først i CAS: «a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4» (eller éi rad per startverdi: «a(1) := 2»), og så gir Følge(a(n), n, 1, 10) dei ti første ledda.",
+            "Builds a list by substituting values for a variable. A recursive sequence is defined first in CAS: “a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4” (or one row per starting value: “a(1) := 2”), and then Sequence(a(n), n, 1, 10) gives the first ten terms.",
         ],
         &[ex(SYM, "Følge(2n + 1, n, 0, 5)"), ex(SYM, "Følge(k^2, k, 0, 10, 2)")],
     ),

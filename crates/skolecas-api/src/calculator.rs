@@ -182,7 +182,7 @@ impl Session {
                 limited.get_or_insert_with(|| name.clone());
             }
             // Svaret står slik det ble lest, så det regnes om som annen inntasting.
-            definitions.insert(name.clone(), Definition { params: None, value: radians(value) });
+            definitions.insert(name.clone(), Definition::plain(None, radians(value)));
         }
         // Alene gjentas svaret; regnet videre med kan et vilkår stoppe utregningen.
         let refusal = |reason: Message| match &limited {

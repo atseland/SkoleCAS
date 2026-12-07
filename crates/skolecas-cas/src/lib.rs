@@ -59,6 +59,23 @@ pub use command::{Mode, command_op, eval_command, is_command};
 pub use condition::{Assumptions, Sign, display_latex, display_text};
 pub use error::{CasError, Result};
 pub use numeric::{decimalize, has_decimal};
+
+/// Har et kall siden forrige [`clear_approximation`] regnet noe numerisk fordi motoren ikke fant
+/// eksakt form (et integral uten elementær antiderivert, en grense funnet numerisk)? Merket
+/// gjelder tråden og leses av kalleren, som bestemmer hvordan svaret vises.
+pub fn was_approximated() -> bool {
+    budget::peek_approximated()
+}
+
+/// Sett merket til `value`; brukes av en kaller som husker et svar sammen med merket.
+pub fn set_approximation(value: bool) {
+    budget::set_approximated(value);
+}
+
+/// Nullstill merket før et nytt spørsmål.
+pub fn clear_approximation() {
+    budget::set_approximated(false);
+}
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use series::{product, sum};

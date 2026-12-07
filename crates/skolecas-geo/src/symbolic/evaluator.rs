@@ -6,6 +6,8 @@ pub(super) struct Evaluator<'a> {
     pub(super) lookup: &'a dyn Lookup,
     /// Definisjoner satt inn så langt; stopper eksponentiell vekst.
     pub(super) expansions: usize,
+    /// Leddene i følgene som er regnet ut.
+    pub(super) sequences: Tables,
 }
 
 impl Evaluator<'_> {
@@ -61,6 +63,8 @@ impl Evaluator<'_> {
                             let inner = params.into_iter().collect();
                             self.walk(&body, &inner, keep, depth + 1)?
                         }
+                        // `a` alene er ikke et ledd; bare `a(k)` regnes ut.
+                        Some(Binding::Sequence(_)) => expr.clone(),
                         Some(Binding::Unusable) => return Err(unusable(name)),
                     }
                 }
@@ -130,7 +134,15 @@ impl Evaluator<'_> {
                     let inner = params.iter().cloned().collect();
                     let body = self.walk(&body, &inner, keep, depth + 1)?;
                     let values: Vec<(String, Expr)> = params.into_iter().zip(walked).collect();
-                    return Ok(substitute(&body, &values));
+                    let out = substitute(&body, &values);
+                    // Et ledd `a(n)` i funksjonen kan først regnes ut når `n` har fått en verdi.
+                    if self.has_sequence_call(&out) {
+                        return self.walk(&out, bound, keep, depth + 1);
+                    }
+                    return Ok(out);
+                }
+                Some(Binding::Sequence(sequence)) => {
+                    return self.sequence_call(name, &sequence, walked, depth);
                 }
                 Some(_) => return Err(msg!("fn.notFunction", name = name)),
                 None => {}
