@@ -3,11 +3,9 @@
 // `A11Y_RECORD=fil.json` skriver bare ned funnene uten å feile; brukes til å måle før og etter.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { BROWSER, GL, start } from "./harness.mjs";
+import { BROWSER, GL, injectAxe, start } from "./harness.mjs";
 
-const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const RECORD = process.env.A11Y_RECORD;
 /** Regler utenfor WCAG-merkene som dekker struktur: landemerker, overskrifter og like id-er. */
@@ -43,7 +41,7 @@ async function audit() {
         .map((a) => a.finished.catch(() => undefined)),
     ),
   );
-  if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ path: AXE });
+  await injectAxe(page);
   return page.evaluate(
     async ([values, rules]) => {
       const result = await window.axe.run(document, { runOnly: { type: "tag", values } });

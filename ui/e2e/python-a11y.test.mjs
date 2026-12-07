@@ -1,10 +1,9 @@
 // Universell utforming: axe-core (WCAG 2.1 A og AA) i tilstandene som betyr mest, i begge temaer.
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { after, before, describe, it } from "node:test";
+import { injectAxe } from "./harness.mjs";
 import { start } from "./python-harness.mjs";
 
-const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 let app;
@@ -12,7 +11,7 @@ before(async () => (app = await start()));
 after(() => app?.stop());
 
 async function scan() {
-  await app.page.addScriptTag({ path: AXE });
+  await injectAxe(app.page);
   const result = await app.page.evaluate(
     (tags) => window.axe.run(document, { runOnly: { type: "tag", values: tags } }),
     TAGS,

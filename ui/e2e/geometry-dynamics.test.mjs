@@ -2,12 +2,10 @@
 // verktøyene og navngitte perspektiver. Alt går til en hodeløs side mot den ekte motoren.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { CLICK_ERROR, start } from "./harness.mjs";
+import { CLICK_ERROR, injectAxe, start } from "./harness.mjs";
 
-const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 let t;
 
 describe("Dynamisk geometri", () => {
@@ -29,7 +27,7 @@ describe("Dynamisk geometri", () => {
   const utf8 = async (name, action) => (await t.written(name, action)).toString("utf8");
   const violations = async () => {
     await t.idle();
-    if (!(await t.page.evaluate(() => "axe" in window))) await t.page.addScriptTag({ path: AXE });
+    await injectAxe(t.page);
     return t.page.evaluate(async () => {
       const result = await window.axe.run(document, {
         runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
