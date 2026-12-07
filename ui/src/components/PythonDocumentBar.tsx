@@ -1,8 +1,9 @@
-// Dokumentlinjen over koden: filnavn, lagringstilstand, skriftstørrelse og Visning. Ny, Åpne og
-// Lagre hører til SkoleCAS' Arkiv-meny (i utviklingsskallet: App.tsx).
+// Dokumentlinjen over koden: filnavn, lagringstilstand, Program (åpne og eksporter .py),
+// skriftstørrelse og Visning. Ny, Åpne og Lagre av selve dokumentet hører til Arkiv-menyen.
 import type { JSX } from "solid-js";
 import { t } from "../i18n";
 import { FONT_SIZES } from "./pythonSettings";
+import PythonFileMenu from "./PythonFileMenu";
 import PythonViewMenu from "./PythonViewMenu";
 
 export default function PythonDocumentBar(props: {
@@ -10,6 +11,9 @@ export default function PythonDocumentBar(props: {
   files: JSX.Element;
   fontSize: number;
   onFontSize: (size: number) => void;
+  canOpen: boolean;
+  onOpen: () => void;
+  onExport: () => void;
 }) {
   const index = () => FONT_SIZES.indexOf(props.fontSize);
   const step = (delta: number) => {
@@ -19,6 +23,7 @@ export default function PythonDocumentBar(props: {
   return (
     <div class="python-docbar">
       <div class="python-file">{props.files}</div>
+      <PythonFileMenu canOpen={props.canOpen} onOpen={props.onOpen} onExport={props.onExport} />
       <span class="python-font" role="group" aria-label={t("python.fontSize", { size: props.fontSize })}>
         <button
           type="button"

@@ -429,29 +429,32 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     }
   }
 
-  props.ref?.({
-    async open() {
-      if (busy()) return;
-      try {
-        const file = await openFile("program");
-        if (!file || !editor) return;
-        setActive("");
-        editor.setCode(file.text);
-        output.clear();
-        setStale(false);
-        setRanOnce(false);
-        setSaved(true);
-      } catch (reason) {
-        announcer.alert(String(reason));
-      }
-    },
-    save() {
-      if (!editor) return;
-      const key = active();
-      const saving = key === "" ? exportFile(fileName(), editor.getCode()) : exportFile(key, editor.getText(key) ?? "");
-      saving.then((done) => done && key === "" && setSaved(true), (reason) => announcer.alert(String(reason)));
-    },
-  });
+  /** Åpne et program fra maskinen; det erstatter hovedprogrammet. */
+  async function openProgram() {
+    if (busy()) return;
+    try {
+      const file = await openFile("program");
+      if (!file || !editor) return;
+      setActive("");
+      editor.setCode(file.text);
+      output.clear();
+      setStale(false);
+      setRanOnce(false);
+      setSaved(true);
+    } catch (reason) {
+      announcer.alert(String(reason));
+    }
+  }
+
+  /** Lagre fila som vises som .py (eller datafila) gjennom filvelgeren. */
+  function exportShown() {
+    if (!editor) return;
+    const key = active();
+    const saving = key === "" ? exportFile(fileName(), editor.getCode()) : exportFile(key, editor.getText(key) ?? "");
+    saving.then((done) => done && key === "" && setSaved(true), (reason) => announcer.alert(String(reason)));
+  }
+
+  props.ref?.({ open: openProgram, save: exportShown });
 
   return (
     <section
@@ -488,6 +491,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
             }
             fontSize={settings.fontSize()}
             onFontSize={settings.setFontSize}
+            canOpen={!busy()}
+            onOpen={() => void openProgram()}
+            onExport={exportShown}
           />
           <div class="python-editor" role="tabpanel" id={editorPanel} aria-labelledby={tabId(tabPrefix, active())}>
             <Show when={loaded()}>

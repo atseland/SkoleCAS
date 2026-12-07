@@ -164,6 +164,26 @@ test("hent en fil fra maskinen", async () => {
   assert.match(await app.output().innerText(), /\['melk', '25'\]/);
 });
 
+test("Program-menyen: åpne et program (.py) fra maskinen", async () => {
+  writeFileSync(join(app.work, "eget.py"), 'print("fra fil")\n');
+  await app.rpc("test_set_dialog_path", { name: "eget.py" });
+  await button("Program").click();
+  await button("Åpne .py …").click();
+  await page().locator(".cm-content").getByText('print("fra fil")').waitFor();
+  await app.run();
+  await app.finished();
+  assert.match(await app.output().innerText(), /fra fil/);
+});
+
+test("Program-menyen: eksporter som .py gjennom filvelgeren", async () => {
+  await app.setCode('print("eksport")');
+  const bytes = await app.written("min.py", async () => {
+    await button("Program").click();
+    await button("Eksporter som .py …").click();
+  });
+  assert.equal(bytes.toString("utf8"), 'print("eksport")');
+});
+
 test("en fil som ikke kan brukes, gir en melding fra Rust", async () => {
   writeFileSync(join(app.work, "virus.exe"), "x");
   await app.rpc("test_set_dialog_path", { name: "virus.exe" });

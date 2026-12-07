@@ -676,3 +676,9 @@
   font-style: normal;
   opacity: 0.8;
 }
+
+/* Program-menyen */
+.python-program-panel {
+  display: grid;
+  gap: 0.25rem;
+}
