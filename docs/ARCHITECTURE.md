@@ -463,7 +463,13 @@ så lagring, angring og navnebytte følger med.
   tallinja**. CAS eier matematikken (`skolecas_cas::graph_points`, samme kode som kommandoene
   `Nullpunkt`/`Ekstremalpunkt`); geo, skjermleseren og CAS-visningen spør den og regner ikke selv.
   Lar likningen seg ikke løse for hele tallinja (uendelig mange, uløst), søkes det numerisk i
-  definisjonsmengden eller `GRAPH_RANGE = [-20, 20]`, og punktene merkes (`ObjectDto::searched`).
+  definisjonsmengden (`f(x) := …, 0 <= x <= 5`) eller, uten domene, i **det synlige utsnittet**
+  (`GraphPoints::needs_view`, `skolecas_cas::graph_points_in`, `Construction::set_search_view`),
+  og punktene merkes (`ObjectDto::searched`). Utsnittet er ikke en redigering: det gir ingen
+  revisjon og ingen angring (som `degrees`), og `set_view_state` svarer `ViewAck::refresh` når
+  punkter flyttet seg. Dokumentet lagrer utsnittet i `views.graphics.viewport`, så punkter uten
+  eksakt svar og uten domene (`sin(x)`) kan se annerledes ut når filen åpnes med et annet utsnitt.
+  Eksakte svar og punkter på funksjoner med domene er uavhengige av utsnittet.
   Svaret har ett tilnærmet-flagg (`GraphPoints::approximate`, `ObjectDto::approximate`).
   Sirkel og kjeglesnitt er geometri og søkes numerisk i geo med samme `roots_in_checked`.
 - `Toppunkt(f)`, `Bunnpunkt(f)` og `Terrassepunkt(f)` (CAS, `skolecas-cas/src/analysis.rs`) klassifiserer
@@ -473,8 +479,13 @@ så lagring, angring og navnebytte følger med.
 - Kan det numeriske søket ikke se alt (funksjonen svinger tettere enn det kan følge), sier det fra:
   `GraphPoints::complete` (num: `roots_in_checked`, over 1000 røtter er uferdig), `GeoObject::search_incomplete` og `incomplete` i
   DTO-ene.
-- Et slikt punkt lagres uten intervall (`Nullpunkt(f, 2)`). Eldre filer lagrer intervallet
-  (`Nullpunkt(f, 1, -20, 20)`); det filtrerer fortsatt, så numrene deres betyr det samme.
+- Et slikt punkt lagres uten intervall (`Nullpunkt(f, 2)`). Intervallformen
+  (`Nullpunkt(f, a, b)`, også for `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Terrassepunkt` og
+  `Vendepunkt`) er fjernet: definisjonsmengden hører til funksjonen. Skrives den, gir CAS og
+  algebrafeltet feilen `cas.intervalRemoved`. Eldre filer med intervallet åpnes uendret
+  (`Definition::removed_interval`); objektet har ingen verdi og viser den samme feilen til
+  brukeren legger domenet på funksjonen. `Integral`, `NLøs`, `Løs` med intervall og `Sum` har
+  fortsatt sine intervaller.
 
 ## Tall, vinkler og resultatform
 
