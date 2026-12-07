@@ -137,7 +137,28 @@ pub(super) fn sort_roots(list: &mut Vec<Root>) {
             None => out.push(r),
         }
     }
+    minus_first(&mut out);
     *list = out;
+}
+
+/// To løsninger som bare skiller seg i fortegn (`x = -r` og `x = r`, lik betingelse) står med
+/// minus-løsningen først, så eleven kan forutsi nummereringen. Tallverdier står alt i stigende
+/// rekkefølge. Andre rekkefølger røres ikke.
+fn minus_first(list: &mut [Root]) {
+    for i in 0..list.len() {
+        for j in i + 1..list.len() {
+            let (a, b) = (&list[i], &list[j]);
+            if a.param.is_some() || b.param.is_some() || a.conditions != b.conditions {
+                continue;
+            }
+            if a.value.as_num().is_some() || node::neg(a.value.clone()) != b.value {
+                continue;
+            }
+            if node::split_coeff(&a.value).0 > node::split_coeff(&b.value).0 {
+                list.swap(i, j);
+            }
+        }
+    }
 }
 
 /// Rekkefølgen på tallinja. Flyttall skiller ikke alltid to eksakte tall som ligger tett, så da
