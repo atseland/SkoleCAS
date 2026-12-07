@@ -6,8 +6,10 @@
 //! `Skjæring`, `Verdi`, `Punkter`, tegning) får banen uten mer kode, se [`crate::polyline`]. Verdien
 //! regnes ut av foreldrene slik de står, ikke av det synlige utsnittet.
 //!
-//! **Ny kilde** (`NLøsODE` med sluttverdi og lignende):
-//! 1. en rad i registeret med `Op::Path(PathOp::…)` (`skolecas_expr::commands::COMMANDS`);
+//! **Ny kilde** (`NLøsODE` med sluttverdi er den andre; den har ingen egen rad, fordi kommandoen
+//! allerede står i registeret som `Op::NumericOde` og bare typen avhenger av sluttverdien):
+//! 1. en rad i registeret med `Op::Path(PathOp::…)` (`skolecas_expr::commands::COMMANDS`), om
+//!    kommandoen ikke allerede finnes der;
 //! 2. en variant i [`Source`], gjenkjent i [`source`] (den eneste som leser kallet);
 //! 3. en gren i [`Source::check`] (foreldre og feil) og i [`Source::lines`] (grenene av punkter).
 //!
@@ -20,6 +22,7 @@ use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, Op as Command, Owner, PathOp};
 use skolecas_expr::{EvalError, Expr, Message, eval_f64, msg};
+use skolecas_num::Effort;
 
 use crate::construction::State;
 use crate::expression::{self, Checked, GeoEnv};
@@ -34,6 +37,8 @@ type Lines = Vec<Vec<Point2>>;
 enum Source<'a> {
     /// `Polylinje(liste)`: punktene i listen, med grener der et punkt er udefinert.
     Polyline(&'a Expr),
+    /// `NLøsODE(y' = f(x, y); x0, y0, x1)`: løsningen gjennom startpunktet, regnet ut numerisk.
+    Ode(&'a Expr),
 }
 
 /// Stedskommandoen med dette navnet som tar så mange argumenter, om brukeren ikke har gitt navnet
@@ -47,6 +52,9 @@ fn claimed(state: &State, name: &str, args: &[Expr]) -> Option<PathOp> {
 /// Kilden uttrykket er, om det er et kall av en stedskommando som lager et sted.
 fn source<'a>(state: &State, expr: &'a Expr) -> Option<Source<'a>> {
     let Expr::Call { name, args } = expr else { return None };
+    if crate::ode::ends(state, expr) {
+        return Some(Source::Ode(expr));
+    }
     match (claimed(state, name, args)?, args.as_slice()) {
         (PathOp::Polyline, [list]) => Some(Source::Polyline(list)),
         _ => None,
@@ -66,6 +74,11 @@ fn invalid(message: Message) -> GeoError {
 impl Source<'_> {
     fn check(&self, state: &State, parents: &mut BTreeSet<ObjectId>) -> Result<(), GeoError> {
         match self {
+            // Samme sjekk som for kurven; bare typen er en annen.
+            Source::Ode(expr) => {
+                parents.extend(crate::ode::check(state, expr)?.parents);
+                Ok(())
+            }
             Source::Polyline(list) => {
                 lists::check_list(state, list, parents)?;
                 // Bare punkter: tall og blandede lister kan ikke bli en kurve.
@@ -78,8 +91,9 @@ impl Source<'_> {
     }
 
     /// Grenene av punkter; `None` når kilden ikke har noen verdi nå.
-    fn lines(&self, state: &State) -> Option<Lines> {
+    fn lines(&self, state: &State, effort: Effort) -> Option<Lines> {
         match self {
+            Source::Ode(expr) => crate::ode::path(state, expr, effort),
             Source::Polyline(list) => {
                 let items = lists::items(&lists::Objects(state), list).ok()?;
                 let mut branches = Vec::new();
@@ -116,7 +130,31 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Option<Result<Checked, GeoErr
 /// det, men ikke har en verdi nå.
 pub(crate) fn value(state: &State, expr: &Expr) -> Option<GeoValue> {
     let source = source(state, expr)?;
-    Some(source.lines(state).map_or(GeoValue::Undefined, GeoValue::Locus))
+    Some(source.lines(state, effort(state)).map_or(GeoValue::Undefined, GeoValue::Locus))
+}
+
+/// Hvor nøye en kilde regnes ut for objektet selv: grovt under en bevegelse (objektet merkes da
+/// ventende av [`refresh`]), ellers fint.
+fn effort(state: &State) -> Effort {
+    if state.deferred.active.is_some() { Effort::Coarse } else { Effort::Fine }
+}
+
+/// Merker et sted fra en numerisk differensiallikning ventende mens en bevegelse pågår, og gjør
+/// det ikke ventende ellers. Kalles etter at verdien er regnet ut (`State::refresh`); den grove
+/// kurven byttes mot den fine når bevegelsen slippes (`catch_up` regner ut de ventende).
+pub(crate) fn mark_pending(state: &mut State, id: ObjectId) {
+    let numeric = state.objects.get(&id).is_some_and(|o| {
+        o.kind == ObjectKind::Locus
+            && o.definition.expr().is_some_and(|e| crate::ode::ends(state, e))
+    });
+    if !numeric {
+        return;
+    }
+    if state.deferred.active.is_some() {
+        state.deferred.pending.insert(id);
+    } else {
+        state.deferred.pending.remove(&id);
+    }
 }
 
 // Steder som argumenter.
@@ -158,7 +196,8 @@ pub(crate) fn lines<'a>(state: &'a State, arg: &Expr) -> Option<Cow<'a, [Vec<Poi
             GeoValue::Locus(lines) => Some(Cow::Borrowed(lines)),
             _ => None,
         },
-        other => source(state, other)?.lines(state).map(Cow::Owned),
+        // Skrevet rett inn som argument: alltid fint, så det som leser det ikke blir stående grovt.
+        other => source(state, other)?.lines(state, Effort::Fine).map(Cow::Owned),
     }
 }
 

@@ -211,6 +211,7 @@ impl State {
             object.incomplete = flags.incomplete;
             object.approximate = flags.approximate;
         }
+        crate::paths::mark_pending(self, id);
     }
 
     /// Regn ut `changed` og alt som avhenger av dem på nytt.

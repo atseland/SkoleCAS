@@ -374,8 +374,25 @@ så lagring, angring og navnebytte følger med.
 
 - `LøsODE` ligger i `skolecas-cas` (`ode.rs`). Geometrilaget holder `y`, `y'`, `y''`, variabelen og
   kall som `y(0)` utenfor innsettingen av definisjoner.
-- `NLøsODE` og `Retningsfelt` er vanlige uttrykk med typen kurve (`skolecas_geo::ode`); numerikken er
-  i `skolecas_num::ode`, og tegningen går gjennom den vanlige samplingen (polylinjer).
+- `NLøsODE` og `Retningsfelt` er vanlige uttrykk (`skolecas_geo::ode`); numerikken er i
+  `skolecas_num::ode`. `Retningsfelt` og `NLøsODE` **uten sluttverdi** har typen kurve og samples
+  over utsnittet (`solve_ivp`, polylinjer).
+- `NLøsODE(y' = f(x, y); x0, y0, x1)` **med sluttverdi** er et sted (`ObjectKind::Locus`, verdien
+  `GeoValue::Locus`), koblet på gjennom `skolecas_geo::paths` (`Source::Ode`, sjekket av
+  `ode::ends`) og regnet ut i beregningssteget uavhengig av utsnittet (`solve_path`). Dermed gjelder
+  `PunktPå`, dra langs, `Skjæring`, `Verdi(sted, x)` og `Punkter(sted)`. En gammel fil med slik
+  definisjon åpnes uendret og får typen sted (stil og egenskaper ligger på objektet).
+  - Løseren er den samme adaptive Dormand–Prince 5(4). **Tett utdata:** mellom to skritt legges det
+    inn punkter fra kubisk Hermite-interpolasjon (ender og stigninger fra skrittet; stigningen i
+    sluttpunktet er siste trinn), så antallet delpunkter i et skritt er det som trengs for at ingen
+    korde avviker mer enn 2·10⁻⁵ av kurvens typiske høyde (3·10⁻³ grovt), og kurven får høyst 4000
+    punkter (400 grovt). Punktene er ujevnt fordelt, tettest der kurven krummer. Kurven stopper
+    ved en singularitet eller når den vokser forbi 10⁸ ganger startskalaen.
+  - **Grov og fin:** under en bevegelse (`deferred.active`) regnes en grov løsning (løsere
+    toleranse, færre skritt), objektet står i `pending` (`paths::mark_pending` fra
+    `State::refresh`), og `catch_up` ved slipp regner den fine ut. Begge er begrenset av antall
+    skritt, ikke av klokka, så den fine kurven avhenger bare av innholdet. Skrevet rett inn som
+    argument (`Verdi(NLøsODE(…), x)`) regnes den alltid fint.
 - Matriser har typen `ObjectKind::Matrix`; verdien regnes eksakt av den symbolske motoren
   (`skolecas_geo::matrices` avgjør typen).
 - Tolken leser alltid `dy/dx` og `d^2y/dx^2` som `y'(x)` og `y''(x)` (med mindre `d`, `dy` eller `dx`
@@ -403,8 +420,8 @@ så lagring, angring og navnebytte følger med.
   (`Definition::Expression`) med typen `ObjectKind::Locus` og verdien `GeoValue::Locus`, regnet ut
   i beregningssteget av foreldrene (ikke av utsnittet). Lagring, angring og navnebytte følger
   uttrykket. Et udefinert punkt i listen deler kurven i grener. En ny kilde (`NLøsODE` med
-  sluttverdi) kobles på med en rad i registeret (`Op::Path`), en variant i `paths::Source` og
-  grenene `check`/`lines` der; `engines.rs` spør `paths` for alle uttrykk. Kommandoer som tar et
+  sluttverdi er den andre) kobles på med en rad i registeret (`Op::Path`) om kommandoen ikke allerede
+  står der, en variant i `paths::Source` og grenene `check`/`lines` der; `engines.rs` spør `paths` for alle uttrykk. Kommandoer som tar et
   sted (`Verdi`, `Punkter`) bruker `paths::check_locus`/`lines`, så navnet på et sted og en kilde
   skrevet rett inn virker likt.
 - **`Verdi(sted, x)`** er y ved `x` med rett linje mellom nabopunktene (`polyline::value_at`), og

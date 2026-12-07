@@ -2389,9 +2389,9 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(A, &["f(x, y)", "Punkt"]),
         ],
         [
-            "Tegner løsningen av y' = f(x, y) gjennom et startpunkt, regnet ut numerisk (Runge–Kutta). Uten sluttverdi følges kurven begge veier over hele utsnittet.",
-            "Teiknar løysinga av y' = f(x, y) gjennom eit startpunkt, rekna ut numerisk (Runge–Kutta). Utan sluttverdi blir kurva følgd begge vegar over heile utsnittet.",
-            "Draws the solution of y' = f(x, y) through a starting point, computed numerically (Runge–Kutta). Without an end value the curve is followed both ways across the view.",
+            "Tegner løsningen av y' = f(x, y) gjennom et startpunkt, regnet ut numerisk (Runge–Kutta). Uten sluttverdi følges kurven begge veier over hele utsnittet. Med sluttverdi blir løsningen en kurve (et sted) som du kan sette punkter på og skjære med andre objekter; punktene er ujevnt fordelt, tettest der kurven krummer.",
+            "Teiknar løysinga av y' = f(x, y) gjennom eit startpunkt, rekna ut numerisk (Runge–Kutta). Utan sluttverdi blir kurva følgd begge vegar over heile utsnittet. Med sluttverdi blir løysinga ei kurve (eit stad) du kan setje punkt på og skjere med andre objekt; punkta er ujamt fordelte, tettast der kurva krummar.",
+            "Draws the solution of y' = f(x, y) through a starting point, computed numerically (Runge–Kutta). Without an end value the curve is followed both ways across the view. With an end value the solution becomes a curve (a locus) you can put points on and intersect with other objects; its points are unevenly spaced, densest where the curve bends.",
         ],
         &[
             ex(A, "NLøsODE(y' = x - y; 0, 1)"),

@@ -210,7 +210,8 @@ fn follows(line: &[[f64; 2]], exact: impl Fn(f64) -> f64) {
 fn numeric_solutions_are_curves_that_follow_sliders() {
     let mut s = session();
     let curve = input(&mut s, "p = NLøsODE(y' = a y; 0, 1, 2)");
-    assert_eq!(curve.kind, ObjectKind::Curve);
+    // Med sluttverdi er løsningen et sted (se `a_solution_with_an_end_value_is_a_locus`).
+    assert_eq!(curve.kind, ObjectKind::Locus);
     let a = object(&s, "a").id;
     let drawn = lines(&s, "p");
     assert_eq!(drawn.len(), 1);
@@ -229,6 +230,43 @@ fn numeric_solutions_are_curves_that_follow_sliders() {
     follows(&lines(&s, "r")[0], |t| (0.2 * t).exp());
     let loaded = reloaded(&s);
     assert_eq!(lines(&loaded, "q"), lines(&s, "q"));
+}
+
+#[test]
+fn a_solution_with_an_end_value_is_a_locus() {
+    let mut s = session();
+    let p = input(&mut s, "p = NLøsODE(y' = y; 0, 1, 2)");
+    assert_eq!(p.kind, ObjectKind::Locus);
+    // Uten sluttverdi forblir den en kurve over utsnittet.
+    assert_eq!(input(&mut s, "q = NLøsODE(y' = y; 0, 1)").kind, ObjectKind::Curve);
+    // Stedet har punkt på, skjæring og `Verdi`, og stilen følger med fila.
+    let on = input(&mut s, "P = PunktPå(p, 0.5)");
+    assert_eq!(on.kind, ObjectKind::Point);
+    let hit = input(&mut s, "Skjæring(p, Linje((0, 3), (1, 3)))");
+    assert_eq!(hit.kind, ObjectKind::Point);
+    let v = input(&mut s, "v = Verdi(p, 1)");
+    assert!(
+        (v.decimal_value.as_ref().unwrap().text.parse::<f64>().unwrap() - 1f64.exp()).abs() < 1e-5
+    );
+    let drawn = lines(&s, "p");
+    assert_eq!(drawn.len(), 1);
+    follows(&drawn[0], f64::exp);
+    // Utsnittet påvirker ikke punktene.
+    let wide = Viewport { xmin: -50.0, xmax: 50.0, ymin: -50.0, ymax: 50.0, ..view() };
+    let id = object(&s, "p").id;
+    let again: Vec<_> = s
+        .draw_list("graphics", &wide)
+        .items
+        .into_iter()
+        .filter_map(|item| match item {
+            DrawItem::Polyline { points, object: Some(o), .. } if o == id => Some(points),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(again, drawn);
+    let loaded = reloaded(&s);
+    assert_eq!(object(&loaded, "p").kind, ObjectKind::Locus);
+    assert_eq!(lines(&loaded, "p"), drawn);
 }
 
 #[test]
