@@ -634,16 +634,12 @@ impl<'a> GeoEnv<'a> {
         }
         // En delt forskrift regnes med biten der argumentet ligger; ligger det utenfor alle
         // bitene, er funksjonen udefinert. Det samme gjelder utenfor én enkelt bit.
-        let chosen =
-            pieces.iter().find(|piece| match (&piece.condition, params.as_slice(), args) {
-                (Some(condition), [param, ..], [x, ..]) => {
-                    match skolecas_expr::domain::bounds(condition, param) {
-                        Ok(bounds) => bounds.admits(*x, self) != Some(false),
-                        Err(_) => true,
-                    }
-                }
-                _ => true,
-            });
+        let chosen = match (params.as_slice(), args) {
+            ([param, ..], [x, ..]) => {
+                skolecas_expr::pieces::index_at(pieces, param, *x, self).map(|i| &pieces[i])
+            }
+            _ => pieces.first(),
+        };
         let Some(skolecas_expr::Piece { value, .. }) = chosen else {
             return Some(f64::NAN);
         };

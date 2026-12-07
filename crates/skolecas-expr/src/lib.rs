@@ -72,6 +72,7 @@ pub mod combinatorics;
 pub mod commands;
 pub mod domain;
 pub mod format;
+pub mod pieces;
 pub mod polynomial;
 pub mod sequence;
 pub use latex::to_latex;
