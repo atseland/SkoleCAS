@@ -246,6 +246,8 @@ struct Outcome {
     /// Det senere rader får når de viser til denne.
     result: Option<Expr>,
     lines: Vec<ResultLine>,
+    /// Sammenligningen er avgjort til sann eller usann.
+    boolean: Option<bool>,
     note: Option<Message>,
     /// Navnene som ble slått opp i dokumentets definisjoner (og målt mot objekter) for svaret.
     used: Vec<String>,
@@ -259,6 +261,7 @@ impl Outcome {
             error: Some(error.into()),
             result: None,
             lines: Vec::new(),
+            boolean: None,
             note: None,
             used: Vec::new(),
         }
@@ -320,6 +323,7 @@ fn run(
         status: CasStatus::Ok,
         error: None,
         result: Some(result),
+        boolean: None,
         note: None,
         used: Vec::new(),
     };
@@ -379,7 +383,9 @@ fn run(
             let note = crate::solve_note::empty_solution(&asked, &result, |complex| {
                 cas.evaluate(CasMode::Exact, &complex, definitions).ok()
             });
-            let mut outcome = ok(&read, shown(&format::rounded_expr(&read)), result);
+            let value = shown(&format::rounded_expr(&read));
+            let decided = decided(mode, &expr, &result);
+            let mut outcome = Outcome { note, used, ..ok(&read, value, result) };
             if mode == CasMode::Exact
                 && let Some(before) = exact_text
                 && let Some(line) = outcome.lines.first_mut()
@@ -388,9 +394,39 @@ fn run(
             {
                 line.sign = ResultSign::Approx;
             }
-            Outcome { note, used, ..outcome }
+            match decided {
+                Some(truth) => Outcome { boolean: Some(truth), ..truth_outcome(truth, outcome) },
+                None => outcome,
+            }
         }
         Err(message) => Outcome::engine(message),
+    }
+}
+
+/// Er raden en sammenligning mellom tall (ingen ukjente) som kan avgjøres? En likning med ukjente,
+/// `x = 2`, forblir en likning; kommandoer som `Løs(…)` berøres ikke.
+fn decided(mode: CasMode, question: &Expr, result: &Expr) -> Option<bool> {
+    let logic = matches!(
+        question,
+        Expr::Relation { .. }
+            | Expr::Equation { .. }
+            | Expr::Unary { op: skolecas_expr::UnaryOp::Not, .. }
+            | Expr::Binary { op: skolecas_expr::BinaryOp::And | skolecas_expr::BinaryOp::Or, .. }
+    );
+    if !logic || !matches!(mode, CasMode::Exact | CasMode::Numeric) {
+        return None;
+    }
+    skolecas_cas::decide(result)
+}
+
+/// Raden med svaret «sann» eller «usann». Teksten er nøytral; grensesnittet bruker `boolean`.
+fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
+    let text = if truth { "true" } else { "false" };
+    let value = ValueDto { text: text.to_owned(), latex: format!(r"\text{{{text}}}") };
+    Outcome {
+        lines: vec![result::line(crate::ResultSign::Gives, value.clone())],
+        output: Some(value),
+        ..outcome
     }
 }
 
@@ -486,6 +522,7 @@ fn compute(
             input_latex: latex,
             output: outcome.output,
             result: outcome.lines,
+            boolean: outcome.boolean,
             status: outcome.status,
             error: outcome.error,
             shown: saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some()),

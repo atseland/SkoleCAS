@@ -90,6 +90,13 @@ pub(super) fn substitution(f: &Node, x: &str, depth: u32) -> Option<Node> {
     None
 }
 
+/// `x^r` med `r` rasjonal og ikke −1: faktoren som integreres når den andre faktoren er en
+/// logaritme (`ln(x)/√x`).
+fn is_rational_power(f: &Node, x: &str) -> bool {
+    matches!(f, Node::Pow(b, e) if **b == node::sym(x)
+        && e.as_num().is_some_and(|r| *r != BigRational::from_integer((-1).into())))
+}
+
 pub(super) fn is_polynomial(f: &Node, x: &str) -> bool {
     match f {
         Node::Sym(_) => true,
@@ -108,8 +115,11 @@ pub(super) fn by_parts(f: &Node, x: &str, depth: u32) -> Option<Node> {
         Node::Mul(v) => v.clone(),
         other => vec![other.clone()],
     };
-    let (poly, other): (Vec<Node>, Vec<Node>) =
-        factors.into_iter().partition(|g| is_polynomial(g, x));
+    let is_log = |g: &Node| matches!(g, Node::Func(n, _) if n == "ln" || n == "lg");
+    let with_log = factors.iter().any(is_log);
+    let (poly, other): (Vec<Node>, Vec<Node>) = factors
+        .into_iter()
+        .partition(|g| is_polynomial(g, x) || (with_log && is_rational_power(g, x)));
     let p = node::mul(poly);
     if other.len() != 1 {
         return None;
@@ -125,7 +135,7 @@ pub(super) fn by_parts(f: &Node, x: &str, depth: u32) -> Option<Node> {
         }
         _ => false,
     };
-    if integrate_first && p.depends_on(x) {
+    if integrate_first && p.depends_on(x) && is_polynomial(&p, x) {
         // ∫p·g = Σ (−1)^k · p^(k) · G_(k+1); polynomet deriveres til det forsvinner.
         let mut derivative = simplify::expand(&p).ok()?;
         let mut integral = g;

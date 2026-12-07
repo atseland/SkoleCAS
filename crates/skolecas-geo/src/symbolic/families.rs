@@ -195,7 +195,7 @@ pub(super) fn command_variables(
         (Family::NumericSolve, 2 | 4) => at(1),
         (Family::Integral, 2 | 4) => at(1),
         (Family::Substitute, 2 | 3) => at(1),
-        (Family::Limit, 3) => at(1),
+        (Family::Limit, 3 | 4) => at(1),
         _ => Vec::new(),
     };
     if !explicit.is_empty() {
