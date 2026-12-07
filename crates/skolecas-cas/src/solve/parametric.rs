@@ -317,6 +317,37 @@ pub(crate) fn single(
         .collect()
 }
 
+/// En likning med én parameter som er lineær i den ukjente, og uten
+/// definisjonsbetingelser på den ukjente: samme casedrøfting som et likningssett (`cases.rs`).
+/// `None` når likningen ikke har den formen eller drøftingen ikke lar seg gjøre; kalleren løser
+/// den da som en vanlig likning med parametre.
+pub(crate) fn linear_cases(
+    expr: &Expr,
+    var: &str,
+    domain: Domain,
+    assumptions: &Assumptions,
+) -> Result<Option<Vec<Solution>>> {
+    // Regelen for hvor langt drøftingen går (brukerens valg): full drøfting for én likning bare med
+    // nøyaktig én parameter (`a x = a`). Med flere (`p V = n R T`) blir det mange tilfeller som
+    // skjuler formelen; da gis det generelle svaret med betingelser, som `single`. Likningssett
+    // drøftes alltid fullt (`system`).
+    let parameters = expr.free_symbols().iter().filter(|s| *s != var).count();
+    if parameters != 1 || domain != Domain::Real || !assumptions.is_empty() {
+        return Ok(None);
+    }
+    let numerator = numerator(&convert::difference(expr)?)?;
+    let mut domain_conditions = Vec::new();
+    constraint::as_written(expr, var, &mut domain_conditions);
+    if !domain_conditions.is_empty() || linear::linear_row(&numerator, &[var.to_owned()])?.is_none()
+    {
+        return Ok(None);
+    }
+    match system(std::slice::from_ref(expr), &[var.to_owned()]) {
+        Err(CasError::CannotSolve | CasError::Unsupported(_)) => Ok(None),
+        other => other.map(Some),
+    }
+}
+
 /// Står den ukjente i grunntallet til en potens med bokstaver i eksponenten?
 pub(super) fn symbolic_power(e: &Expr, var: &str) -> bool {
     matches!(e, Expr::Binary { op: BinaryOp::Pow, lhs, rhs }

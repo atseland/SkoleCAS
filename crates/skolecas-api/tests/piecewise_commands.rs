@@ -87,8 +87,8 @@ fn commands_split_per_piece_and_merge() {
         ("Grense(f'(x); x, -1, -)", "-2"),
         ("Grense(f'(x); x, -1, +)", "2"),
         ("Deriver(f)", "f'(x) := 2*x, x < -1; -2*x, -1 < x < 1; 2*x, x > 1"),
-        ("f(x) + 1", "(x) := x^2, x < -1; -x^2 + 2, -1 <= x < 1; x^2, x >= 1"),
-        ("2 f(x)", "(x) := 2*x^2 - 2, x < -1; -2*x^2 + 2, -1 <= x < 1; 2*x^2 - 2, x >= 1"),
+        ("f(x) + 1", "(x) := x^2, x < -1; 2 - x^2, -1 <= x < 1; x^2, x >= 1"),
+        ("2 f(x)", "(x) := 2*x^2 - 2, x < -1; 2 - 2*x^2, -1 <= x < 1; 2*x^2 - 2, x >= 1"),
     ] {
         assert_eq!(text(&mut host, input), expected, "{input}");
     }
@@ -144,7 +144,7 @@ fn continuity_is_solved_by_hand_with_parameters() {
         "f(x) := a x^2 + 3x - 4, x < -2; b x + 6, -2 <= x <= 10/3; -a x^2 + 10 x + 6, x > 10/3",
     );
     assert_eq!(text(&mut host, "Grense(f(x); x, -2, -)"), "4*a - 10");
-    assert_eq!(text(&mut host, "Grense(f(x); x, -2, +)"), "-2*b + 6");
+    assert_eq!(text(&mut host, "Grense(f(x); x, -2, +)"), "6 - 2*b");
     assert_eq!(
         text(
             &mut host,

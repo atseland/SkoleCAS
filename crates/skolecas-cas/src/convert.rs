@@ -176,7 +176,16 @@ pub(crate) fn to_expr(node: &Node) -> Result<Expr> {
         Node::Pow(..) | Node::Mul(_) => product_expr(node)?,
         Node::Add(terms) => {
             let mut acc: Option<Expr> = None;
-            for t in ordered_terms(terms) {
+            let mut ordered = ordered_terms(terms);
+            // To ledd der det første er negativt og det andre positivt: det positive først
+            // (`2 − y`, ikke `−y + 2`). Summer med flere ledd beholder rekkefølgen.
+            if let [first, second] = ordered.as_slice()
+                && node::split_coeff(first).0.is_negative()
+                && !node::split_coeff(second).0.is_negative()
+            {
+                ordered.swap(0, 1);
+            }
+            for t in ordered {
                 let (c, rest) = node::split_coeff(t);
                 let negative = c.is_negative();
                 acc = Some(match acc {

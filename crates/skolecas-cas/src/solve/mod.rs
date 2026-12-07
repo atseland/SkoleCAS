@@ -52,8 +52,8 @@ pub(crate) use nsolve::{
     SEARCHED, nothing_found, numeric_near, numeric_roots, numeric_system, proves_no_roots,
     search_is_empty,
 };
-pub(crate) use parametric::single;
 use parametric::*;
+pub(crate) use parametric::{linear_cases, single};
 use polynomials::*;
 pub(crate) use polynomials::{compare_values, same_value};
 pub(crate) use stretch::zero_stretch;
@@ -108,6 +108,9 @@ impl Solution {
 
     fn unconditional(&self) -> Expr {
         match self {
+            Solution::Values { values, .. } if !values.is_empty() && values.iter().all(free) => {
+                everything(values.iter().map(|(v, _)| v.as_str()))
+            }
             Solution::Values { values, .. } => {
                 let mut list: Vec<Expr> = values
                     .iter()
@@ -116,12 +119,23 @@ impl Solution {
                 if list.len() == 1 { list.remove(0) } else { Expr::List(list) }
             }
             Solution::Interval { var, interval } => interval_relation(var, interval),
-            Solution::All { vars } => {
-                let x = Expr::symbol(vars.first().cloned().unwrap_or_else(|| "x".into()));
-                Expr::equation(x.clone(), x)
-            }
+            Solution::All { vars } => everything(vars.iter().map(String::as_str)),
         }
     }
+}
+
+/// Er den ukjente fri (`x = x`)?
+fn free((v, e): &(String, Expr)) -> bool {
+    matches!(e, Expr::Symbol(s) if s == v)
+}
+
+/// Alle verdier er løsning: `Alle(x, y)`, vist `x, y ∈ ℝ` (`x ∈ ℝ` for én ukjent).
+fn everything<'a>(vars: impl Iterator<Item = &'a str>) -> Expr {
+    let mut symbols: Vec<Expr> = vars.map(Expr::symbol).collect();
+    if symbols.is_empty() {
+        symbols.push(Expr::symbol("x"));
+    }
+    Expr::call(condition::ALL, symbols)
 }
 
 fn is_infinite(e: &Expr) -> bool {
@@ -144,7 +158,7 @@ fn interval_relation(var: &str, interval: &Expr) -> Expr {
         (false, false) => RelOp::Gt,
     };
     match (is_infinite(start), is_infinite(end)) {
-        (true, true) => Expr::equation(x.clone(), x),
+        (true, true) => everything([var].into_iter()),
         (true, false) => Expr::relation(op(*end_closed, true), x, (**end).clone()),
         (false, true) => Expr::relation(op(*start_closed, false), x, (**start).clone()),
         (false, false) => Expr::binary(
