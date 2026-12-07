@@ -405,7 +405,12 @@ impl Split<'_> {
         let mut found = Vec::new();
         for i in 0..self.pieces.len() {
             // Løsningen må ligge i bitens mengde, også der motoren ikke selv tar den med.
-            let items = Self::items(self.run(&self.with_condition(i))?);
+            let items = match self.run(&self.with_condition(i)) {
+                Ok(result) => Self::items(result),
+                // Betingelsen i kallet strider mot bitens mengde: ingen løsninger i den biten.
+                Err(m) if m.code == "cas.assumptionContradiction" => continue,
+                Err(m) => return Err(m),
+            };
             for item in items {
                 if op == CasOp::NumericSolve
                     && let Some(x) = key(&item)
@@ -605,7 +610,7 @@ impl Split<'_> {
             .collect();
         msg!(
             "fn.outsideDomain",
-            name = self.name,
+            name = self.label,
             value = skolecas_expr::to_text(&number_expr(at)),
             domain = domain.join("; ")
         )
