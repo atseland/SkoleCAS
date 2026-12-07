@@ -96,6 +96,47 @@ fn alone(rest: &[Expr], wrong: Wrong) -> Result<()> {
 
 /// `Løs(likning)`, `Løs(likning, variabel)` og eventuelle antakelser eller et intervall etter det.
 fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
+    let (stripped, conditions) = lift_conditions(first);
+    if !conditions.is_empty() {
+        // `Når(verdi, betingelse)` fra en rekke: verdien står i likningen, betingelsen følger med
+        // som en del av oppgaven, så løsninger der rekken divergerer forkastes.
+        let combined = match stripped {
+            Expr::List(mut items) => {
+                items.extend(conditions);
+                Expr::List(items)
+            }
+            other => {
+                conditions.into_iter().fold(other, |all, c| Expr::binary(BinaryOp::And, all, c))
+            }
+        };
+        // Et intervall blir to grenser, siden intervallsøket bare tar ulikheter.
+        let (vars, after) = match rest.split_first() {
+            Some((v, after)) => match variables(v) {
+                Some(vars) => (vars, after),
+                None => (Vec::new(), rest),
+            },
+            None => (Vec::new(), rest),
+        };
+        if let Some((low, high, (low_closed, high_closed))) = range(after) {
+            let var = match vars.as_slice() {
+                [v] => v.clone(),
+                [] => crate::solve::default_variable(&combined.free_symbols())?,
+                _ => return Err(wrong()),
+            };
+            let x = Expr::symbol(var.clone());
+            let lower =
+                if low_closed { skolecas_expr::RelOp::Ge } else { skolecas_expr::RelOp::Gt };
+            let upper =
+                if high_closed { skolecas_expr::RelOp::Le } else { skolecas_expr::RelOp::Lt };
+            let bounds = [
+                Expr::symbol(var),
+                Expr::relation(lower, x.clone(), low.clone()),
+                Expr::relation(upper, x, high.clone()),
+            ];
+            return solve(command, &combined, &bounds, wrong);
+        }
+        return solve(command, &combined, rest, wrong);
+    }
     // `Løs(f(x) = 16)` med `f` definert på en mengde: likningen kommer med mengdens ulikheter,
     // som om de var skrevet etter variabelen.
     let (first, restriction) = match first {
@@ -159,6 +200,27 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
     let mut list = crate::solve_assuming(&equation, &vars, domain, &assumptions)?;
     angle::mark_periodic(&mut list, &equation, &vars);
     Ok(solutions(list))
+}
+
+/// `e` uten `Når(verdi, ulikheter…)`-merker (verdien blir stående), og ulikhetene fra dem.
+/// Merker med andre betingelser enn ulikheter (heltallsparametre, grader) står urørt.
+fn lift_conditions(e: &Expr) -> (Expr, Vec<Expr>) {
+    let mut found = Vec::new();
+    let out = lift(e, &mut found);
+    (out, found)
+}
+
+fn lift(e: &Expr, found: &mut Vec<Expr>) -> Expr {
+    if let Expr::Call { name, args } = e
+        && name == crate::condition::WHEN
+        && let Some((value, conds)) = args.split_first()
+        && !conds.is_empty()
+        && conds.iter().all(|c| matches!(c, Expr::Relation { .. }))
+    {
+        found.extend(conds.iter().cloned());
+        return lift(value, found);
+    }
+    e.map_children(|c| lift(c, found))
 }
 
 /// Argumentene til `Løs` med ulikhetene i definisjonsmengden `domain` lagt til etter variabelen.

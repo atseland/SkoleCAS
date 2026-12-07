@@ -172,7 +172,7 @@
   "error.cas.seriesTerm": "The term must be an expression.",
   "error.cas.productIntegers": "Products can only be computed between integers.",
   "error.cas.lowerInfinite": "The lower bound cannot be infinite.",
-  "error.cas.noClosedForm": "No closed form was found. Only polynomials and geometric series are supported with letters or infinity as a bound.",
+  "error.cas.noClosedForm": "No closed form was found. Supported are polynomials, geometric series, Σ zⁿ/n, Σ zⁿ/n! and telescoping ln sums, with letters or infinity as a bound.",
   "error.cas.seriesDiverges": "The series does not converge, or cannot be summed.",
   "error.cas.geometricQuotient": "An infinite geometric series converges only when the ratio is a number between -1 and 1.",
   "error.cas.tooManyTerms": "Too many terms to compute symbolically. Insert numbers for the letters.",
