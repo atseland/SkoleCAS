@@ -129,9 +129,35 @@ impl Parser {
     pub(super) fn arguments(&mut self) -> Result<Vec<Expr>, ParseError> {
         self.expect(&Tok::LParen)?;
         let saved = std::mem::replace(&mut self.abs_depth, 0);
-        let args = self.sequence(&Tok::RParen);
+        let args = self.call_arguments();
         self.abs_depth = saved;
         args
+    }
+
+    /// Som [`Self::sequence`] for `)`, men et naket `+` eller `-` som siste argument
+    /// (`Grense(f, x, a, +)`) leses som teksten `"+"` eller `"-"`.
+    fn call_arguments(&mut self) -> Result<Vec<Expr>, ParseError> {
+        let mut items = Vec::new();
+        if self.eat(&Tok::RParen) {
+            return Ok(items);
+        }
+        loop {
+            let sign = match (self.peek(), self.peek_second()) {
+                (Tok::Plus, Tok::RParen) if !items.is_empty() => Some("+"),
+                (Tok::Minus, Tok::RParen) if !items.is_empty() => Some("-"),
+                _ => None,
+            };
+            if let Some(sign) = sign {
+                self.bump();
+                items.push(Expr::Text(sign.to_owned()));
+            } else {
+                items.push(self.expr(0)?);
+            }
+            if !self.eat(&Tok::Comma) {
+                self.expect(&Tok::RParen)?;
+                return Ok(items);
+            }
+        }
     }
 
     fn after_paren(&mut self) -> Result<Expr, ParseError> {

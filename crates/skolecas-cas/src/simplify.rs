@@ -334,3 +334,20 @@ pub(crate) fn sign(node: &Node) -> Option<i8> {
     }
     Some(if v > 0.0 { 1 } else { -1 })
 }
+
+/// Tegnet til et konstant uttrykk, bare når det kan stoles på: eksakte tall, bevist null, eller en
+/// tallverdi der leddene ikke nuller ut hverandre. Ellers `None`. Brukes når svaret er sant eller
+/// usant, der et avrundingsgjetn ikke duger.
+pub(crate) fn sign_proven(node: &Node) -> Option<i8> {
+    if node.as_num().is_some() {
+        return sign(node);
+    }
+    if node.has_symbols() || node.any(&|x| matches!(x, Node::Const(Cn::I))) {
+        return None;
+    }
+    match crate::numeric::reliable(node) {
+        crate::numeric::Value::Good(v) if v != 0.0 => Some(if v > 0.0 { 1 } else { -1 }),
+        _ if is_zero(node) => Some(0),
+        _ => None,
+    }
+}

@@ -95,6 +95,7 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Vektor", "Vektor", "Vector"],
     ["Vektor eller linje", "Vektor eller linje", "Vector or line"],
     ["Verdi", "Verdi", "Value"],
+    ["Side", "Side", "Side"],
     ["Vilkår", "Vilkår", "Condition"],
     ["Vinkel", "Vinkel", "Angle"],
     ["\"Farge\"", "\"Farge\"", "\"Color\""],

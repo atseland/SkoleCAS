@@ -59,6 +59,7 @@
   "error.cas.zeroEverywhere": "Uttrykket er null for alle verdier.",
   "error.cas.infinitelyManyPoints": "Det finnes uendelig mange punkter. Oppgi et intervall.",
   "error.cas.limitNoDomain": "Grensen finnes ikke: funksjonen er ikke definert når variabelen går den veien.",
+  "error.cas.limitSide": "Fjerde argument i Grense er + for grensen ovenfra eller - for grensen nedenfra. Utelat det for tosidig grense.",
   "error.cas.expectedNumber": "Forventet et tall.",
   "error.cas.invalidInterval": "Ugyldig intervall.",
   "error.cas.assumptionForm": "Antakelser må være på formen v > 0, v >= 0, v < 0, v <= 0 eller v != 0.",

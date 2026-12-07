@@ -4,7 +4,7 @@ import type { ObjectDto, ResultLine } from "../api";
 import { imageRequest } from "../exporting";
 import { t } from "../i18n";
 import { panels } from "../layout";
-import { booleanValue } from "../lists";
+import { booleanValue, rowLines } from "../lists";
 import { prefsApi } from "../prefsApi";
 import { snapshot3d } from "../space/snapshot";
 import { casRows, documentState, fail, objects } from "../state";
@@ -91,7 +91,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                   <Show when={row.inputLatex} fallback={<code>{row.input}</code>}>
                     <Formula latex={row.inputLatex} text={row.input} />
                   </Show>
-                  <ResultLines lines={row.result} space="\\quad " />
+                  <ResultLines lines={rowLines(row)} space="\\quad " />
                   <Show when={row.fromFigure}>
                     {(figure) => <Note class="cas-figure" note={figure()} />}
                   </Show>
