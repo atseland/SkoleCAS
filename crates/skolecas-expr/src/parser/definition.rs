@@ -8,7 +8,7 @@ use crate::builtins::{self, COORDINATES};
 use crate::domain;
 use crate::lexer::{self, ParseContext, Tok, Token};
 use crate::sequence::{self, int_literal};
-use crate::{Expr, ParseError, Span, msg};
+use crate::{Expr, ParseError, Piece, Span, msg};
 
 /// Regelen for når `navn = verdi` og `navn(p, …) = verdi` på øverste nivå er en tilordning:
 /// navnet er ikke en koordinat, og parametrene, om det er noen, er ulike variabler. Tolkingen,
@@ -71,9 +71,7 @@ fn walrus(tokens: &[Token], at: usize, limits: &'static Limits) -> Result<Expr, 
         return Ok(Expr::equation(lhs, rhs));
     }
     match assign_head(&lhs) {
-        Some((name, params)) => {
-            Ok(Expr::Assign { name, params, value: Box::new(rhs), domain: None })
-        }
+        Some((name, params)) => Ok(Expr::assign(name, params, rhs)),
         None => Err(walrus_left()),
     }
 }
@@ -101,8 +99,7 @@ fn sequence_or_domain(
             return Ok(Expr::Assign {
                 name,
                 params: Some(params),
-                value: Box::new(formula),
-                domain: Some(Box::new(domain)),
+                pieces: vec![Piece::new(formula, Some(domain))],
             });
         }
     }
@@ -134,8 +131,7 @@ fn equals_with_domain(
     Some(domain.map(|domain| Expr::Assign {
         name,
         params: Some(params),
-        value: rhs,
-        domain: Some(Box::new(domain)),
+        pieces: vec![Piece::new(*rhs, Some(domain))],
     }))
 }
 
@@ -250,12 +246,7 @@ fn sequence(
         }
         items.push(item);
     }
-    Ok(Expr::Assign {
-        name,
-        params: Some(params),
-        value: Box::new(Expr::List(items)),
-        domain: None,
-    })
+    Ok(Expr::assign(name, Some(params), Expr::List(items)))
 }
 
 /// Et uttrykk uten `:=` og kolon.
@@ -266,7 +257,7 @@ fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, Parse
     Ok(match expr {
         Expr::Equation { lhs, rhs } if !double && assigns_with_equals(&lhs) => {
             let (name, params) = assign_head(&lhs).expect("sjekket over");
-            Expr::Assign { name, params, value: rhs, domain: None }
+            Expr::assign(name, params, *rhs)
         }
         other => other,
     })
@@ -285,12 +276,7 @@ fn named(tokens: &[Token], limits: &'static Limits) -> Option<Result<Expr, Parse
         }
     };
     let rest = tokens[2..].to_vec();
-    Some(Parser::new(rest, limits).complete().map(|value| Expr::Assign {
-        name,
-        params: None,
-        value: Box::new(value),
-        domain: None,
-    }))
+    Some(Parser::new(rest, limits).complete().map(|value| Expr::assign(name, None, value)))
 }
 
 /// Navnet i `k = …`, når det ikke er en koordinat.
@@ -529,7 +515,7 @@ mod tests {
 
     fn domain_of(src: &str) -> Option<Expr> {
         match parse(src).unwrap_or_else(|e| panic!("{src}: {e}")) {
-            Expr::Assign { domain, .. } => domain.map(|d| *d),
+            Expr::Assign { mut pieces, .. } if pieces.len() == 1 => pieces.remove(0).condition,
             other => panic!("{src}: {other:?}"),
         }
     }

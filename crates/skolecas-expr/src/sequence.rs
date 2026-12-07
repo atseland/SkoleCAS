@@ -8,7 +8,7 @@
 //!
 //! Utregningen av leddene ligger i `skolecas-geo`.
 
-use crate::{Expr, Number, RelOp, UnaryOp};
+use crate::{Expr, Number, Piece, RelOp, UnaryOp};
 
 /// Delene av en følgedefinisjon skrevet på én rad.
 #[derive(Debug, Clone, Copy)]
@@ -72,10 +72,14 @@ pub(crate) fn is_sequence(name: &str, formula: &Expr, tail: &[Expr]) -> bool {
 
 /// Delene av en definisjon `a(n) := formel, startverdier …`; `None` for alt annet.
 pub fn parts(expr: &Expr) -> Option<SequenceParts<'_>> {
-    let Expr::Assign { name, params: Some(params), value, domain: None } = expr else {
+    let Expr::Assign { name, params: Some(params), pieces } = expr else {
         return None;
     };
-    let ([param], Expr::List(items)) = (params.as_slice(), &**value) else { return None };
+    let ([param], [Piece { value: Expr::List(items), condition: None }]) =
+        (params.as_slice(), pieces.as_slice())
+    else {
+        return None;
+    };
     let (formula, starts) = items.split_first()?;
     (!starts.is_empty()
         && starts.iter().all(|p| is_tail_part(p, name, param))

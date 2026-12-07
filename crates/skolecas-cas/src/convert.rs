@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
-use skolecas_expr::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
+use skolecas_expr::{BinaryOp, Constant, Expr, Number, Piece, RelOp, UnaryOp};
 
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Cn, Node};
@@ -61,7 +61,10 @@ fn build(expr: &Expr) -> Result<Node> {
             let args = args.iter().map(build).collect::<Result<Vec<_>>>()?;
             node::func(name, args)
         }
-        Expr::Assign { value, .. } => build(value)?,
+        Expr::Assign { name, pieces, .. } => match Piece::only(name, pieces) {
+            Ok(piece) => build(&piece.value)?,
+            Err(message) => return invalid(message),
+        },
         Expr::List(_) => return invalid(msg!("cas.notList")),
         Expr::Tuple(_) => return invalid(msg!("cas.notPoint")),
         Expr::Equation { .. } | Expr::Relation { .. } => {
@@ -125,9 +128,10 @@ pub(crate) fn truth(test: &Expr) -> Result<Option<bool>> {
 pub(crate) fn difference(expr: &Expr) -> Result<Node> {
     match expr {
         Expr::Equation { lhs, rhs } => Ok(node::sub(from_expr(lhs)?, from_expr(rhs)?)),
-        Expr::Assign { name, params: None, value, .. } => {
-            Ok(node::sub(Node::Sym(name.clone()), from_expr(value)?))
-        }
+        Expr::Assign { name, params: None, .. } => Ok(node::sub(
+            Node::Sym(name.clone()),
+            from_expr(expr.assigned_value().unwrap_or(expr))?,
+        )),
         other => from_expr(other),
     }
 }

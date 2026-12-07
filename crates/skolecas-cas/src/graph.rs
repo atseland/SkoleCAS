@@ -274,7 +274,7 @@ fn done(a: Attempt, range: Option<(f64, f64)>, searched: Option<(f64, f64)>) -> 
 /// funksjon med oppgitt definisjonsmengde får ikke det; den har sitt eget (endelige) søk.
 fn periodic_answer(wanted: Wanted, f: &Expr, var: &str) -> Option<GraphPoints> {
     // En definisjonsmengde med to ender har sitt eget (endelige) søk.
-    let given = matches!(f, Expr::Assign { domain: Some(_), .. });
+    let given = crate::given_domain(f).is_some();
     if given && crate::search_area(f, var, None).is_some() {
         return None;
     }

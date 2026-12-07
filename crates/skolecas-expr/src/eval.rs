@@ -590,7 +590,7 @@ mod tests {
         let p = |s: &str| parse_with(s, &ctx).unwrap();
         assert_eq!(eval_f64(&p("x(A) + y(A)"), &P).unwrap(), 7.0);
         let f = p("f(x) = x(A)*x");
-        let Expr::Assign { value, .. } = &f else { panic!("{f:?}") };
+        let value = f.assigned_value().unwrap_or_else(|| panic!("{f:?}"));
         assert_eq!(eval_f64(value, &BindVar { name: "x", value: 3.0, parent: &P }).unwrap(), 6.0);
         assert_eq!(to_text(&p("f(x) = x(x + 1)")), "f(x) = x*(x + 1)");
         assert_eq!(to_text(&p("x(x + 1)")), "x*(x + 1)");

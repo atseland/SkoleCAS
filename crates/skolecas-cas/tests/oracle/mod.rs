@@ -175,7 +175,7 @@ pub fn same_function(input: &Expr, output: &Expr) -> Check {
 fn sides(e: &Expr) -> (Expr, Expr) {
     match e {
         Expr::Equation { lhs, rhs } => ((**lhs).clone(), (**rhs).clone()),
-        Expr::Assign { name, value, .. } => (Expr::symbol(name.clone()), (**value).clone()),
+        Expr::Assign { name, pieces, .. } => (Expr::symbol(name.clone()), pieces[0].value.clone()),
         other => (other.clone(), Expr::int(0)),
     }
 }

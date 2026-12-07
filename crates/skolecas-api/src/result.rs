@@ -74,7 +74,7 @@ pub(crate) fn unwieldy(expr: &Expr) -> bool {
         Expr::Equation { lhs, rhs } | Expr::Relation { lhs, rhs, .. } => {
             unwieldy(lhs) || unwieldy(rhs)
         }
-        Expr::Assign { value, .. } => unwieldy(value),
+        Expr::Assign { pieces, .. } => pieces.iter().any(|p| unwieldy(&p.value)),
         value => {
             // Uttrykk med ukjente har ingen desimalverdi.
             value.free_symbols().is_empty()
@@ -108,7 +108,7 @@ pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
                 latex: format!("{} = {}", head.latex, value.latex),
             })
         }
-        Expr::Assign { value, .. } => approximation(value, degrees),
+        Expr::Assign { pieces, .. } => approximation(&pieces[0].value, degrees),
         value => {
             let radians = if degrees { angles::radian_form(value) } else { value.clone() };
             if let Some(v) = eval_f64(&radians, &EmptyEnv).ok().filter(|v| v.is_finite()) {

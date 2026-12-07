@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use skolecas_cas as cas;
 use skolecas_expr::commands::{self, CasOp, Op, Owner};
 use skolecas_expr::{
-    BinaryOp, Constant, EmptyEnv, Env, Expr, UnaryOp, eval_f64, is_builtin_function,
+    BinaryOp, Constant, EmptyEnv, Env, Expr, Piece, UnaryOp, eval_f64, is_builtin_function,
 };
 
 use crate::angles;
@@ -61,10 +61,9 @@ type Names = BTreeSet<String>;
 pub enum Binding {
     Function {
         params: Vec<String>,
-        body: Expr,
-        /// Definisjonsmengden brukeren ga funksjonen: ulikheter om `params[0]`
-        /// (se [`skolecas_expr::domain`]).
-        domain: Option<Expr>,
+        /// Bitene i forskriften, i rekkefølgen eleven skrev dem. Betingelsen er definisjonsmengden:
+        /// ulikheter om `params[0]` (se [`skolecas_expr::domain`]).
+        pieces: Vec<Piece>,
     },
     /// Et uttrykk som kan vise til andre navn.
     Value(Expr),
@@ -72,6 +71,20 @@ pub enum Binding {
     Sequence(Sequence),
     /// Navnet er et objekt som ikke kan regnes med symbolsk, eller som er udefinert.
     Unusable,
+}
+
+impl Binding {
+    /// Parameterne og formelen til en funksjon med én bit. En delt forskrift har ingen felles
+    /// formel; den som trenger en, må velge bit eller si fra at den ikke støttes.
+    pub fn single_function(&self) -> Option<(&[String], &Expr)> {
+        match self {
+            Binding::Function { params, pieces } => match pieces.as_slice() {
+                [piece] => Some((params, &piece.value)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
 }
 
 /// Definisjonene et uttrykk regnes ut mot.
@@ -147,7 +160,7 @@ pub fn number(value: f64) -> Result<Expr, Message> {
 pub fn is_single_command(expr: &Expr, lookup: &dyn Lookup) -> bool {
     match expr {
         Expr::Call { name, args } => is_command_call(name, args, lookup),
-        Expr::Assign { value, .. } => is_single_command(value, lookup),
+        Expr::Assign { .. } => expr.assigned_value().is_some_and(|v| is_single_command(v, lookup)),
         _ => false,
     }
 }
@@ -162,22 +175,21 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
         graph: None,
     };
     match expr {
-        Expr::Assign { name, params, value, domain } => {
+        Expr::Assign { name, params, pieces } => {
             let bound: Names = params.iter().flatten().cloned().collect();
-            let mut result = finish(&mut evaluator, value, &bound)?;
-            // `f(x) = LøsODE(…)` er høyresiden i løsningen.
-            if params.is_some() && is_ode(value, evaluator.lookup) {
-                result = match result {
-                    Expr::Equation { rhs, .. } => *rhs,
-                    _ => return Err(msg!("geo.noLongerOneFunction")),
-                };
+            let mut out = Vec::with_capacity(pieces.len());
+            for piece in pieces {
+                let mut result = finish(&mut evaluator, &piece.value, &bound)?;
+                // `f(x) = LøsODE(…)` er høyresiden i løsningen.
+                if params.is_some() && is_ode(&piece.value, evaluator.lookup) {
+                    result = match result {
+                        Expr::Equation { rhs, .. } => *rhs,
+                        _ => return Err(msg!("geo.noLongerOneFunction")),
+                    };
+                }
+                out.push(Piece::new(result, piece.condition.clone()));
             }
-            Ok(Expr::Assign {
-                name: name.clone(),
-                params: params.clone(),
-                value: Box::new(result),
-                domain: domain.clone(),
-            })
+            Ok(Expr::Assign { name: name.clone(), params: params.clone(), pieces: out })
         }
         other => finish(&mut evaluator, other, &Names::new()),
     }
@@ -227,15 +239,14 @@ pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
         graph: None,
     };
     match expr {
-        Expr::Assign { name, params, value, domain } => {
+        Expr::Assign { name, params, pieces } => {
             let bound: Names = params.iter().flatten().cloned().collect();
-            let result = evaluator.walk(value, &bound, &Names::new(), 0)?;
-            Ok(Expr::Assign {
-                name: name.clone(),
-                params: params.clone(),
-                value: Box::new(result),
-                domain: domain.clone(),
-            })
+            let mut out = Vec::with_capacity(pieces.len());
+            for piece in pieces {
+                let result = evaluator.walk(&piece.value, &bound, &Names::new(), 0)?;
+                out.push(Piece::new(result, piece.condition.clone()));
+            }
+            Ok(Expr::Assign { name: name.clone(), params: params.clone(), pieces: out })
         }
         other => evaluator.walk(other, &Names::new(), &Names::new(), 0),
     }
@@ -255,9 +266,9 @@ pub(crate) fn written_out(expr: &Expr, lookup: &dyn Lookup) -> Expr {
 
 /// Sett inn funksjonene med høyst `variables` variabler.
 fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, depth: u32) -> Expr {
-    let function = |name: &str| match lookup.binding(name) {
-        Some(Binding::Function { params, body, .. }) if params.len() <= variables && depth < 6 => {
-            Some((params, body))
+    let function = |name: &str| match lookup.binding(name)?.single_function() {
+        Some((params, body)) if params.len() <= variables && depth < 6 => {
+            Some((params.to_vec(), body.clone()))
         }
         _ => None,
     };

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, PoisonError};
 
 use skolecas_expr::commands::{self, CasOp, Op, Owner};
-use skolecas_expr::{Expr, Number};
+use skolecas_expr::{Expr, Number, Piece};
 use skolecas_geo::angles;
 use skolecas_geo::symbolic::{self, Binding, Lookup, Sequence};
 use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
@@ -18,27 +18,47 @@ use crate::{CasMode, ValueDto, cas_rows, format};
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Definition {
     pub params: Option<Vec<String>>,
-    pub value: Expr,
-    /// Er navnet en rekursiv følge, er det dette som gjelder, og `params` og `value` er bare
+    /// Høyresiden. En delt forskrift har flere biter, hver med sin betingelse
+    /// (`f(x) := …, 0 <= x < 5`). Betingelsene er med i sammenligningen, så et husket svar ikke
+    /// overlever at bare mengden endres.
+    pub pieces: Vec<Piece>,
+    /// Er navnet en rekursiv følge, er det dette som gjelder, og `params` og `pieces` er bare
     /// fyll (`None` og `0`).
     pub sequence: Option<Sequence>,
-    /// Definisjonsmengden brukeren ga funksjonen (`f(x) := …, 0 <= x < 5`). Er med i
-    /// sammenligningen, så et husket svar ikke overlever at bare mengden endres.
-    pub domain: Option<Expr>,
 }
 
 impl Definition {
     pub(crate) fn plain(params: Option<Vec<String>>, value: Expr) -> Self {
-        Definition { params, value, sequence: None, domain: None }
+        Definition { params, pieces: vec![Piece::plain(value)], sequence: None }
+    }
+
+    /// En definisjon med bitene slik brukeren skrev dem.
+    pub(crate) fn pieces(params: Option<Vec<String>>, pieces: Vec<Piece>) -> Self {
+        Definition { params, pieces, sequence: None }
     }
 
     /// En funksjon med definisjonsmengde.
-    pub(crate) fn on(self, domain: Option<Expr>) -> Self {
-        Definition { domain, ..self }
+    pub(crate) fn on(mut self, domain: Option<Expr>) -> Self {
+        if let [only] = self.pieces.as_mut_slice() {
+            only.condition = domain;
+        }
+        self
     }
 
     pub(crate) fn sequence(sequence: Sequence) -> Self {
-        Definition { params: None, value: Expr::int(0), sequence: Some(sequence), domain: None }
+        Definition {
+            params: None,
+            pieces: vec![Piece::plain(Expr::int(0))],
+            sequence: Some(sequence),
+        }
+    }
+
+    /// Høyresiden når det er bare én.
+    pub(crate) fn value(&self) -> Option<&Expr> {
+        match self.pieces.as_slice() {
+            [only] => Some(&only.value),
+            _ => None,
+        }
     }
 }
 
@@ -144,12 +164,10 @@ impl Lookup for Scope<'_> {
         self.looked_up.borrow_mut().entry(name.to_owned()).or_insert_with(|| found.cloned());
         found.map(|d| match (&d.sequence, &d.params) {
             (Some(sequence), _) => Binding::Sequence(sequence.clone()),
-            (None, Some(params)) => Binding::Function {
-                params: params.clone(),
-                body: d.value.clone(),
-                domain: d.domain.clone(),
-            },
-            (None, None) => Binding::Value(d.value.clone()),
+            (None, Some(params)) => {
+                Binding::Function { params: params.clone(), pieces: d.pieces.clone() }
+            }
+            (None, None) => Binding::Value(d.pieces[0].value.clone()),
         })
     }
 }
@@ -176,8 +194,8 @@ fn calls(expr: &Expr, op: CasOp) -> bool {
 /// `a = verdi` skrevet på en rad er en likning når raden skal løses.
 fn equation(expr: &Expr) -> Expr {
     match expr {
-        Expr::Assign { name, params: None, value, .. } => {
-            Expr::equation(Expr::symbol(name.clone()), (**value).clone())
+        Expr::Assign { name, params: None, pieces } => {
+            Expr::equation(Expr::symbol(name.clone()), pieces[0].value.clone())
         }
         Expr::List(items) => Expr::List(items.iter().map(equation).collect()),
         other => other.clone(),
@@ -200,7 +218,7 @@ pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
     let Some(op) = command_of(mode) else { return expr.clone() };
     // En rad som allerede er kommandoen, pakkes ikke inn to ganger.
     let asked = match expr {
-        Expr::Assign { params: None, value, .. } => value,
+        Expr::Assign { params: None, pieces, .. } => &pieces[0].value,
         other => other,
     };
     if calls(asked, op) {
@@ -212,7 +230,7 @@ pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
         other if matches!(op, CasOp::Solve | CasOp::NumericSolve) => {
             Expr::call(command, vec![equation(other)])
         }
-        Expr::Assign { value, .. } => Expr::call(command, vec![(**value).clone()]),
+        Expr::Assign { pieces, .. } => Expr::call(command, vec![pieces[0].value.clone()]),
         other => Expr::call(command, vec![other.clone()]),
     }
 }
@@ -323,9 +341,13 @@ pub(crate) fn definitions(c: &Construction) -> Definitions {
     c.objects()
         .filter_map(|o| {
             let definition = match lookup.binding(&o.name)? {
-                Binding::Function { params, body, domain } => {
-                    Definition::plain(Some(params), measured(&body)).on(domain)
-                }
+                Binding::Function { params, pieces } => Definition::pieces(
+                    Some(params),
+                    pieces
+                        .iter()
+                        .map(|p| Piece::new(measured(&p.value), p.condition.clone()))
+                        .collect(),
+                ),
                 Binding::Value(value) => Definition::plain(None, measured(&value)),
                 Binding::Unusable | Binding::Sequence(_) => return None,
             };
@@ -379,7 +401,7 @@ pub(crate) fn answer(
     };
     // Funksjoner vises uten hodet; det står i definisjonen.
     let result = match result {
-        Expr::Assign { value, .. } => value,
+        Expr::Assign { pieces, .. } if pieces.len() == 1 => &pieces[0].value,
         other => other,
     };
     // Koeffisientene i en regresjon er flyttall og avrundes i all visning; den full presisjonen
@@ -414,7 +436,7 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &SymbolicCa
     }
     let Source::Expression(e) = &object.definition else { return None };
     let value = match e {
-        Expr::Assign { value, .. } => value,
+        Expr::Assign { .. } => e.assigned_value()?,
         other => other,
     };
     if literal(value) || matches!(object.kind, ObjectKind::Angle | ObjectKind::Text) {

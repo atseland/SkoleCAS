@@ -115,8 +115,9 @@ pub(super) fn derived_function(
     if lookup.binding(name).is_some() {
         return None;
     }
-    match lookup.binding(base)? {
-        Binding::Function { params, body, .. } if params.len() == 1 => Some((params, body, order)),
+    let binding = lookup.binding(base)?;
+    match binding.single_function()? {
+        (params, body) if params.len() == 1 => Some((params.to_vec(), body.clone(), order)),
         _ => None,
     }
 }

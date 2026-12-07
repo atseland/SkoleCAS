@@ -73,9 +73,15 @@ pub(crate) fn key(expr: &Expr, lookup: &dyn Lookup, degrees: bool) -> String {
         let binding = lookup.binding(&name);
         let _ = write!(out, "|{name}={binding:?}");
         match &binding {
-            Some(Binding::Function { body: e, .. } | Binding::Value(e)) => {
-                describe(&mut out, e, lookup, &mut stack);
+            Some(Binding::Function { pieces, .. }) => {
+                for piece in pieces {
+                    describe(&mut out, &piece.value, lookup, &mut stack);
+                    if let Some(condition) = &piece.condition {
+                        describe(&mut out, condition, lookup, &mut stack);
+                    }
+                }
             }
+            Some(Binding::Value(e)) => describe(&mut out, e, lookup, &mut stack),
             Some(Binding::Sequence(s)) => {
                 for e in s.formula.iter().map(|(_, e)| e).chain(s.starts.values()) {
                     describe(&mut out, e, lookup, &mut stack);

@@ -51,8 +51,9 @@ mod upoly;
 mod vector;
 mod verify;
 
+use crate::error::unsupported;
 use skolecas_expr::msg;
-use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
+use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Piece, eval_f64, is_builtin_function};
 
 pub use analysis::PointKind;
 pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
@@ -109,11 +110,13 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
             start_closed: *start_closed,
             end_closed: *end_closed,
         },
-        Expr::Assign { name, params, value, domain } => Expr::Assign {
+        Expr::Assign { name, params, pieces } => Expr::Assign {
             name: name.clone(),
             params: params.clone(),
-            value: Box::new(go(value)?),
-            domain: domain.clone(),
+            pieces: pieces
+                .iter()
+                .map(|p| Ok(Piece::new(go(&p.value)?, p.condition.clone())))
+                .collect::<Result<_>>()?,
         },
         Expr::Text(_) => expr.clone(),
         Expr::Call { name, args } if name == condition::WHEN => {
@@ -156,7 +159,10 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
 /// Funksjonsuttrykket i `f(x) = …`, `y = …` eller et rent uttrykk.
 fn body(expr: &Expr) -> Result<&Expr> {
     match expr {
-        Expr::Assign { value, .. } => Ok(value),
+        Expr::Assign { name, pieces, .. } => match Piece::only(name, pieces) {
+            Ok(piece) => Ok(&piece.value),
+            Err(message) => unsupported(message),
+        },
         Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(s) if s == "y") => Ok(rhs),
         Expr::Equation { lhs, rhs } if function_head(lhs).is_some() => Ok(rhs),
         Expr::Equation { .. } | Expr::Relation { .. } | Expr::List(_) => {
@@ -239,10 +245,11 @@ pub fn factor(expr: &Expr) -> Result<Expr> {
 /// `navn = verdi` på øverste nivå er en likning når den skal løses.
 fn as_equations(expr: &Expr) -> Expr {
     match expr {
-        Expr::Assign { name, params: None, value, .. } => {
-            Expr::equation(Expr::symbol(name.clone()), (**value).clone())
-        }
-        Expr::Assign { value, .. } => (**value).clone(),
+        Expr::Assign { name, params: None, .. } => match expr.assigned_value() {
+            Some(value) => Expr::equation(Expr::symbol(name.clone()), value.clone()),
+            None => expr.clone(),
+        },
+        Expr::Assign { .. } => expr.assigned_value().unwrap_or(expr).clone(),
         Expr::List(v) => Expr::List(v.iter().map(as_equations).collect()),
         Expr::Binary { op: op @ (BinaryOp::And | BinaryOp::Or), lhs, rhs } => {
             Expr::binary(*op, as_equations(lhs), as_equations(rhs))
@@ -481,7 +488,7 @@ fn domain_of(expr: &Expr, var: &str) -> Result<Vec<constraint::Constraint>> {
     }
     let mut out = Vec::new();
     constraint::as_written(body, var, &mut out);
-    if let Expr::Assign { domain: Some(domain), .. } = expr {
+    if let Some(domain) = given_domain(expr) {
         constraint::given(domain, &mut out)?;
     }
     Ok(out)
@@ -502,8 +509,20 @@ impl Ends {
     }
 }
 
+/// Definisjonsmengden brukeren ga funksjonen. En delt forskrift har ingen felles mengde, og
+/// kommandoene avviser den før de kommer hit (se [`body`]).
+fn given_domain(expr: &Expr) -> Option<&Expr> {
+    match expr {
+        Expr::Assign { pieces, .. } => match pieces.as_slice() {
+            [Piece { condition: Some(domain), .. }] => Some(domain),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 fn given_ends(expr: &Expr, var: &str) -> Option<Ends> {
-    let Expr::Assign { domain: Some(domain), .. } = expr else { return None };
+    let domain = given_domain(expr)?;
     let bounds = skolecas_expr::domain::bounds(domain, var).ok()?;
     let value = |b: Option<skolecas_expr::domain::Bound>| {
         let e = b?.value;

@@ -94,8 +94,9 @@ pub(crate) fn shaped(expr: &Expr) -> Option<Shaped<'_>> {
     match expr {
         Expr::Tuple(items) if items.len() == 3 => Some(Shaped::Point(items)),
         Expr::Equation { .. } if expr.free_symbols().contains("z") => Some(Shaped::Equation),
-        Expr::Assign { params: Some(params), value, .. } => {
-            let components = triple(value)?;
+        Expr::Assign { params: Some(params), pieces, .. } => {
+            let [piece] = pieces.as_slice() else { return None };
+            let components = triple(&piece.value)?;
             match params.as_slice() {
                 [t] => Some(Shaped::Curve { components, param: t, range: None }),
                 [u, v] if u != v => {
@@ -148,7 +149,7 @@ pub(crate) fn claims(state: &State, name: &str, args: &[Expr]) -> bool {
 /// Kommandoer med to løsninger (`Skjæring(linje, kule)`) deles i ett uttrykk per løsning.
 pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
     let (name, value) = match expr {
-        Expr::Assign { name, params: None, value, .. } => (Some(name), &**value),
+        Expr::Assign { name, params: None, pieces } => (Some(name), &pieces[0].value),
         other => (None, other),
     };
     let Expr::Call { name: call, args } = value else { return None };
@@ -160,12 +161,7 @@ pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
                     args.iter().cloned().chain([Expr::int(index)]).collect(),
                 );
                 match name.filter(|_| index == 1) {
-                    Some(name) => Expr::Assign {
-                        name: name.clone(),
-                        params: None,
-                        value: Box::new(value),
-                        domain: None,
-                    },
+                    Some(name) => Expr::assign(name.clone(), None, value),
                     None => value,
                 }
             })

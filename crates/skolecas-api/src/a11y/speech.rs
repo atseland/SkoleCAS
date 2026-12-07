@@ -226,7 +226,7 @@ impl Speaker {
                 let word = self.relation_word(*op);
                 format!("{} {word} {}", self.say(lhs, false), self.say(rhs, tail))
             }
-            Expr::Assign { name, params, value, domain } => {
+            Expr::Assign { name, params, pieces } => {
                 let head = match params {
                     Some(p) => {
                         let p: Vec<String> = p.iter().map(|p| self.symbol(p)).collect();
@@ -235,21 +235,29 @@ impl Speaker {
                     None => self.symbol(name),
                 };
                 // `k: x^2 + y^2 = 4` leses ikke «k er lik … er lik 4».
+                let value = &pieces[0].value;
                 let condition = matches!(
-                    &**value,
+                    value,
                     Expr::Equation { .. }
                         | Expr::Relation { .. }
                         | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }
                         | Expr::Unary { op: UnaryOp::Not, .. }
                 );
-                if params.is_none() && condition {
+                if params.is_none() && condition && pieces.len() == 1 {
                     return format!("{head}: {}", self.say(value, tail));
                 }
-                let said = format!("{head} {} {}", self.lang.equals(), self.say(value, tail));
-                match domain {
-                    Some(domain) => format!("{said}, {}", self.say(domain, tail)),
-                    None => said,
-                }
+                // Hver bit leses med sin betingelse; bitene skilles med semikolon.
+                let said: Vec<String> = pieces
+                    .iter()
+                    .map(|piece| {
+                        let said = self.say(&piece.value, tail);
+                        match &piece.condition {
+                            Some(c) => format!("{said}, {}", self.say(c, tail)),
+                            None => said,
+                        }
+                    })
+                    .collect();
+                format!("{head} {} {}", self.lang.equals(), said.join("; "))
             }
             Expr::Matrix(rows) => {
                 let columns = rows.first().map_or(0, Vec::len);

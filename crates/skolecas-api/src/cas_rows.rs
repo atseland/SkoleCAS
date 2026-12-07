@@ -87,7 +87,10 @@ fn placeholders(text: &str) -> (String, Vec<usize>) {
 /// `f(x) = 0` er en likning, ikke en ny definisjon, når raden løses eller `f` allerede er en
 /// funksjon og høyresiden ikke bruker parameteren. `:=` definerer alltid.
 fn as_equation(saved: &Row, expr: Expr, c: &Construction, locals: &Locals) -> Expr {
-    let Expr::Assign { name, params: Some(params), value, domain: None } = &expr else {
+    let Expr::Assign { name, params: Some(params), pieces } = &expr else {
+        return expr;
+    };
+    let [skolecas_expr::Piece { value, condition: None }] = pieces.as_slice() else {
         return expr;
     };
     if saved.input.contains(":=") {
@@ -106,7 +109,7 @@ fn as_equation(saved: &Row, expr: Expr, c: &Construction, locals: &Locals) -> Ex
         return expr;
     }
     let head = Expr::call(name.clone(), params.iter().map(|p| Expr::symbol(p.clone())).collect());
-    Expr::equation(head, (**value).clone())
+    Expr::equation(head, value.clone())
 }
 
 /// Tolk rad `row` (fra 1). Bare tidligere rader kan refereres.
@@ -196,11 +199,13 @@ fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
         Expr::Call { name, args } => Expr::Call { name: name.clone(), args: all(args) },
         Expr::List(v) => Expr::List(all(v)),
         Expr::Tuple(v) => Expr::Tuple(all(v)),
-        Expr::Assign { name, params, value, domain } => Expr::Assign {
+        Expr::Assign { name, params, pieces } => Expr::Assign {
             name: name.clone(),
             params: params.clone(),
-            value: boxed(value),
-            domain: domain.as_ref().map(|d| boxed(d)),
+            pieces: pieces
+                .iter()
+                .map(|p| skolecas_expr::Piece::new(go(&p.value), p.condition.as_ref().map(go)))
+                .collect(),
         },
         Expr::Matrix(rows) => Expr::Matrix(rows.iter().map(|r| all(r)).collect()),
         Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
@@ -221,8 +226,10 @@ fn placeholder(name: &str) -> Option<usize> {
 fn substitute(expr: &Expr, results: &[Option<Expr>]) -> Option<Expr> {
     let found = |n: usize| n.checked_sub(1).and_then(|i| results.get(i)?.as_ref());
     let mut symbols = expr.free_symbols();
-    if let Expr::Assign { value, .. } = expr {
-        symbols.extend(value.free_symbols());
+    if let Expr::Assign { pieces, .. } = expr {
+        for piece in pieces {
+            symbols.extend(piece.value.free_symbols());
+        }
     }
     if symbols.iter().filter_map(|s| placeholder(s)).any(|n| found(n).is_none()) {
         return None;
@@ -230,7 +237,7 @@ fn substitute(expr: &Expr, results: &[Option<Expr>]) -> Option<Expr> {
     Some(rewrite(expr, &|e| {
         let Expr::Symbol(name) = e else { return None };
         Some(match found(placeholder(name)?)? {
-            Expr::Assign { value, .. } => (**value).clone(),
+            Expr::Assign { pieces, .. } => pieces[0].value.clone(),
             other => other.clone(),
         })
     }))
@@ -374,9 +381,11 @@ fn run(
     let decimal_row = mode != CasMode::Numeric
         && (skolecas_cas::was_approximated()
             || skolecas_cas::has_decimal(&expr)
-            || used
-                .iter()
-                .any(|n| definitions.get(n).is_some_and(|d| skolecas_cas::has_decimal(&d.value))));
+            || used.iter().any(|n| {
+                definitions
+                    .get(n)
+                    .is_some_and(|d| d.pieces.iter().any(|p| skolecas_cas::has_decimal(&p.value)))
+            }));
     // Svaret før det ble skrevet med desimaler; en avrundet verdi får `≈`.
     let mut exact_text = None;
     let answer = answer.map(|result| match decimal_row {
@@ -474,16 +483,18 @@ fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
 /// La senere rader se det raden definerer. En rad uten svar skygger for navnet.
 fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcome {
     definitions.remove(name);
-    let Some(Expr::Assign { params, value, domain, .. }) = &outcome.result else { return outcome };
-    let mut free = value.free_symbols();
+    let Some(Expr::Assign { params, pieces, .. }) = &outcome.result else { return outcome };
+    let mut free = std::collections::BTreeSet::new();
+    for piece in pieces {
+        free.extend(piece.value.free_symbols());
+    }
     for p in params.iter().flatten() {
         free.remove(p);
     }
     if free.contains(name) {
         return Outcome::failed(msg!("circular", name = name));
     }
-    let definition =
-        Definition::plain(params.clone(), (**value).clone()).on(domain.as_deref().cloned());
+    let definition = Definition::pieces(params.clone(), pieces.clone());
     definitions.insert(name.to_owned(), definition);
     outcome
 }
@@ -686,7 +697,7 @@ pub(crate) fn copy_outputs(
             return Err(RowError::whole(text, msg!("unknownRow", name = name)));
         };
         let value = match result {
-            Expr::Assign { value, .. } => value,
+            Expr::Assign { pieces, .. } => &pieces[0].value,
             other => other,
         };
         let value = &if c.degrees() { angles::degree_form(value) } else { value.clone() };
@@ -766,17 +777,20 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
         };
         let definition = defines(&saved.input, saved.mode, &expr).map(|(n, f)| (n.to_owned(), f));
         let full = substitute(&expr, &built).map(|full| match full {
-            Expr::Assign { name, params, value, domain } => {
+            Expr::Assign { name, params, pieces } => {
                 // Parametrene skygger for definisjoner med samme navn.
                 let own: Vec<Source> = sources
                     .iter()
                     .filter(|s| params.iter().flatten().all(|p| *p != s.name))
                     .cloned()
                     .collect();
-                let value = inline(&value, &own);
-                match cas_engine::command_of(saved.mode) {
-                    Some(_) => cas_engine::with_command(saved.mode, &value),
-                    None => Expr::Assign { name, params, value: Box::new(value), domain },
+                let pieces: Vec<skolecas_expr::Piece> = pieces
+                    .into_iter()
+                    .map(|p| skolecas_expr::Piece::new(inline(&p.value, &own), p.condition))
+                    .collect();
+                match (cas_engine::command_of(saved.mode), pieces.as_slice()) {
+                    (Some(_), [only]) => cas_engine::with_command(saved.mode, &only.value),
+                    _ => Expr::Assign { name, params, pieces },
                 }
             }
             other => cas_engine::with_command(saved.mode, &inline(&other, &sources)),
@@ -790,11 +804,12 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
             let live = saved.graphics.as_deref() == Some(name.as_str()) && c.find(&name).is_some();
             // En følge regnes av motoren, ikke av innsetting av formelen.
             let sequence = cas_sequences::classify(&saved.input, saved.mode, &expr).is_some();
-            if let Some(Expr::Assign { params, value, .. }) = &full
+            if let Some(Expr::Assign { params, .. }) = &full
+                && let Some(value) = full.as_ref().and_then(Expr::assigned_value)
                 && !live
                 && !sequence
             {
-                sources.push(Source { name, params: params.clone(), value: (**value).clone() });
+                sources.push(Source { name, params: params.clone(), value: value.clone() });
             }
         }
         built.push(full);

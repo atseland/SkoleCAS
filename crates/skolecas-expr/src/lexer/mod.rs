@@ -63,6 +63,8 @@ pub(crate) enum Tok {
     LAngle,
     RAngle,
     Comma,
+    /// `;`: skiller rader (delt forskrift, matrise) og «hva» fra «hvordan» i et kommandokall.
+    Semi,
     Eq,
     EqEq,
     Walrus,

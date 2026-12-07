@@ -52,6 +52,7 @@ pub(super) fn describe(tok: &Tok) -> Message {
         Tok::LAngle => "⟨",
         Tok::RAngle => "⟩",
         Tok::Comma => ",",
+        Tok::Semi => ";",
         Tok::Eq => "=",
         Tok::EqEq => "==",
         Tok::Walrus => ":=",

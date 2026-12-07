@@ -175,9 +175,9 @@ impl Construction {
             let definition = if is_expression(record) {
                 let expr = match parse(&record.definition)? {
                     // `navn = verdi`: navnet står for seg i posten.
-                    Expr::Assign { params: None, value, .. } => {
+                    Expr::Assign { params: None, mut pieces, .. } => {
                         named = true;
-                        *value
+                        pieces.remove(0).value
                     }
                     other => other,
                 };

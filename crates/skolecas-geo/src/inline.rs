@@ -142,12 +142,7 @@ fn expression_definition(state: &State, arg: &Expr) -> Definition {
     if structural || !lists::uses_x(arg) && fit::model_of(arg).is_none() {
         return Definition::Expression(arg.clone());
     }
-    Definition::Expression(Expr::Assign {
-        name: String::new(),
-        params: Some(vec!["x".to_owned()]),
-        value: Box::new(arg.clone()),
-        domain: None,
-    })
+    Definition::Expression(Expr::assign(String::new(), Some(vec!["x".to_owned()]), arg.clone()))
 }
 
 /// Gjør et skrevet argument til et midlertidig objekt. Gir navnet i kladden og den entydige

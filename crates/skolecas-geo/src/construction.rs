@@ -233,12 +233,7 @@ impl State {
     /// Definisjonen slik den skrives: `f(x) = x^2`, `M = Midtpunkt(A, B)`, `y = 2x + 1`.
     pub(crate) fn definition_expr(&self, id: ObjectId) -> Result<Expr, GeoError> {
         let object = self.get(id)?;
-        let named = |value: Expr| Expr::Assign {
-            name: object.name.clone(),
-            params: None,
-            value: Box::new(value),
-            domain: None,
-        };
+        let named = |value: Expr| Expr::assign(object.name.clone(), None, value);
         Ok(match &object.definition {
             Definition::FreePoint { x, y } => named(Expr::Tuple(vec![literal(*x)?, literal(*y)?])),
             Definition::Expression(expr) => match expr {
@@ -264,8 +259,8 @@ fn is_free(def: &Definition) -> bool {
 /// Fjern tilordningshodet fra `navn = verdi`, og gjør et tallpar (`(1, -2)`) til et fritt punkt.
 pub(crate) fn normalize(definition: Definition) -> Definition {
     let Definition::Expression(mut expr) = definition else { return definition };
-    if let Expr::Assign { params: None, value, .. } = expr {
-        expr = *value;
+    if let Expr::Assign { params: None, mut pieces, .. } = expr {
+        expr = pieces.remove(0).value;
     }
     if let Expr::Tuple(items) = &expr
         && let [x, y] = items.as_slice()

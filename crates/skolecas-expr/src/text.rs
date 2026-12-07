@@ -7,7 +7,7 @@
 use crate::builtins;
 use crate::lexer::{self, NameKind, ParseContext, Tok};
 use crate::parser::{assigns_with_equals, equals_defines};
-use crate::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
+use crate::{BinaryOp, Constant, Expr, Number, Piece, RelOp, UnaryOp};
 
 pub(crate) const LEVEL_OR: u8 = 1;
 pub(crate) const LEVEL_AND: u8 = 2;
@@ -51,7 +51,10 @@ pub fn to_text(e: &Expr) -> String {
             out.push_str(op);
             wrap(&mut out, rhs, LEVEL_ADD);
         }
-        Expr::Assign { name, params, value, domain } => {
+        Expr::Assign { name, params, pieces } => {
+            let [Piece { value, condition: domain }] = pieces.as_slice() else {
+                return write_pieces(name, params.as_deref(), pieces);
+            };
             let plain = equals_defines(name, params.as_deref())
                 && (params.is_some() || reads_as_symbol(name));
             symbol(&mut out, name);
@@ -82,6 +85,34 @@ pub fn to_text(e: &Expr) -> String {
             }
         }
         _ => write(&mut out, e),
+    }
+    out
+}
+
+/// En delt forskrift: `f(x) := a, x < 0; b, x >= 0`. Hodet alltid med `:=`, bitene skilt med `;`.
+fn write_pieces(name: &str, params: Option<&[String]>, pieces: &[Piece]) -> String {
+    let mut out = String::new();
+    symbol(&mut out, name);
+    if let Some(params) = params {
+        out.push('(');
+        for (i, p) in params.iter().enumerate() {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            symbol(&mut out, p);
+        }
+        out.push(')');
+    }
+    out.push_str(" := ");
+    for (i, piece) in pieces.iter().enumerate() {
+        if i > 0 {
+            out.push_str("; ");
+        }
+        write(&mut out, &piece.value);
+        if let Some(condition) = &piece.condition {
+            out.push_str(", ");
+            write_domain(&mut out, condition);
+        }
     }
     out
 }

@@ -42,8 +42,8 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, G
         return Err(GeoError::UnknownName(name));
     }
     let kind = lists::static_kind(state, expr).unwrap_or_else(|| kind_of(expr));
-    if let Expr::Assign { params: Some(_), value, .. } = expr
-        && crate::matrices::is_matrix_valued(value, &StateLookup(state))
+    if let Expr::Assign { params: Some(_), pieces, .. } = expr
+        && pieces.iter().any(|p| crate::matrices::is_matrix_valued(&p.value, &StateLookup(state)))
     {
         return Err(GeoError::InvalidDefinition(msg!("geo.matrixFunction")));
     }

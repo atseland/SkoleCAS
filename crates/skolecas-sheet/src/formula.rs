@@ -130,12 +130,13 @@ fn comparisons(expr: Expr) -> Expr {
     let each = |v: Vec<Expr>| v.into_iter().map(comparisons).collect();
     match expr {
         Expr::Equation { lhs, rhs } => equals(*lhs, *rhs),
-        Expr::Assign { name, params, value, .. } => {
+        Expr::Assign { name, params, mut pieces } if pieces.len() == 1 => {
+            let value = pieces.remove(0).value;
             let lhs = match params {
                 Some(p) => Expr::call(name, p.into_iter().map(Expr::Symbol).collect()),
                 None => Expr::Symbol(name),
             };
-            equals(lhs, *value)
+            equals(lhs, value)
         }
         Expr::Relation { op: RelOp::Ne, lhs, rhs } => Expr::unary(UnaryOp::Not, equals(*lhs, *rhs)),
         Expr::Relation { op, lhs, rhs } => Expr::Relation { op, lhs: boxed(lhs), rhs: boxed(rhs) },

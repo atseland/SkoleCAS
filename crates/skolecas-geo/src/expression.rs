@@ -193,7 +193,7 @@ pub(crate) struct TextParts<'a> {
 
 pub(crate) fn text_parts(expr: &Expr) -> Option<TextParts<'_>> {
     let expr = match expr {
-        Expr::Assign { params: None, value, .. } => value,
+        Expr::Assign { params: None, .. } => expr.assigned_value()?,
         other => other,
     };
     let Expr::Call { name, args } = expr else { return None };
@@ -267,12 +267,14 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
     let mut parents = BTreeSet::new();
     let p = &mut parents;
     let kind = match expr {
-        Expr::Assign { params: Some(params), value, .. } => {
+        Expr::Assign { params: Some(params), pieces, .. } => {
             let distinct = params.iter().enumerate().all(|(i, p)| !params[..i].contains(p));
             if params.is_empty() || !distinct {
                 return Err(invalid(msg!("geo.functionVariables")));
             }
-            walk(state, value, params, p)?;
+            for piece in pieces {
+                walk(state, &piece.value, params, p)?;
+            }
             ObjectKind::Function
         }
         Expr::Tuple(items) if items.len() == 2 => {
@@ -585,9 +587,14 @@ pub(crate) fn rename_references(
         }
         // Verdiene en tekst viser.
         Expr::Text(text) => *text = crate::text::rename(text, old, new),
-        Expr::Assign { params, value, .. } => {
+        Expr::Assign { params, pieces, .. } => {
             let params = params.clone().unwrap_or_default();
-            rename_references(value, old, new, &params)?;
+            for piece in pieces {
+                rename_references(&mut piece.value, old, new, &params)?;
+                if let Some(condition) = &mut piece.condition {
+                    rename_references(condition, old, new, &params)?;
+                }
+            }
         }
         other => {
             for child in other.children_mut() {
@@ -618,21 +625,28 @@ impl<'a> GeoEnv<'a> {
     /// Verdien av et funksjonsobjekt. `None` hvis det ikke er en funksjon av så mange variabler.
     pub(crate) fn function(&self, id: ObjectId, args: &[f64]) -> Option<f64> {
         let object = self.state.objects.get(&id)?;
-        let Some(Expr::Assign { params: Some(params), value, domain, .. }) =
-            object.effective_expr()
+        let Some(Expr::Assign { params: Some(params), pieces, .. }) = object.effective_expr()
         else {
             return None;
         };
         if params.len() != args.len() {
             return None;
         }
-        // Utenfor definisjonsmengden er funksjonen udefinert.
-        if let (Some(domain), [param, ..], [x, ..]) = (domain, params.as_slice(), args)
-            && let Ok(bounds) = skolecas_expr::domain::bounds(domain, param)
-            && bounds.admits(*x, self) == Some(false)
-        {
+        // En delt forskrift regnes med biten der argumentet ligger; ligger det utenfor alle
+        // bitene, er funksjonen udefinert. Det samme gjelder utenfor én enkelt bit.
+        let chosen =
+            pieces.iter().find(|piece| match (&piece.condition, params.as_slice(), args) {
+                (Some(condition), [param, ..], [x, ..]) => {
+                    match skolecas_expr::domain::bounds(condition, param) {
+                        Ok(bounds) => bounds.admits(*x, self) != Some(false),
+                        Err(_) => true,
+                    }
+                }
+                _ => true,
+            });
+        let Some(skolecas_expr::Piece { value, .. }) = chosen else {
             return Some(f64::NAN);
-        }
+        };
         if !object.value.is_defined() {
             return Some(f64::NAN);
         }

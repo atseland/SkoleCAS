@@ -165,7 +165,7 @@ impl Construction {
     /// Utfør en handlingskommando. `None` for andre uttrykk. Gir objektene som ble endret.
     pub(crate) fn input_action(&mut self, expr: &Expr) -> Option<Result<Vec<ObjectId>, GeoError>> {
         let (assigned, value) = match expr {
-            Expr::Assign { params: None, value, .. } => (true, &**value),
+            Expr::Assign { params: None, .. } => (true, expr.assigned_value()?),
             other => (false, other),
         };
         let Expr::Call { name, args } = value else { return None };

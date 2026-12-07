@@ -75,8 +75,9 @@ fn written(expr: &Expr) -> bool {
 /// søkes i, utelates.
 fn latex(definition: &Definition, mut expr: Expr) -> String {
     if !matches!(definition, Definition::Expression(_) | Definition::FreePoint { .. })
-        && let Expr::Assign { value, .. } = &mut expr
-        && let Expr::Call { args, .. } = &mut **value
+        && let Expr::Assign { pieces, .. } = &mut expr
+        && let [piece] = pieces.as_mut_slice()
+        && let Expr::Call { args, .. } = &mut piece.value
     {
         args.truncate(args.len().saturating_sub(definition.interval_arguments()));
         for a in args {

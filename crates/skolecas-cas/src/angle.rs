@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use skolecas_expr::{BinaryOp, EmptyEnv, Expr, UnaryOp, eval_f64, to_latex, to_text};
+use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Piece, UnaryOp, eval_f64, to_latex, to_text};
 
 use crate::calculus;
 use crate::condition::WHEN;
@@ -188,10 +188,7 @@ fn degree_item(item: &Expr, angle: bool) -> Option<Expr> {
 /// slik den ble stilt, `answer` motorens svar på radianform. `None` når svaret ikke er vinkler;
 /// da skal det behandles som andre svar.
 pub fn degree_solutions(question: &Expr, answer: &Expr) -> Option<Expr> {
-    let question = match question {
-        Expr::Assign { value, .. } => &**value,
-        other => other,
-    };
+    let question = question.assigned_value().unwrap_or(question);
     let Expr::Call { name, args } = question else { return None };
     if !matches!(name.to_lowercase().as_str(), "løs" | "los" | "solve" | "nløs" | "nlos" | "nsolve")
     {
@@ -210,11 +207,13 @@ pub fn degree_solutions(question: &Expr, answer: &Expr) -> Option<Expr> {
         _ => None,
     };
     match answer {
-        Expr::Assign { name, params, value, domain } => Some(Expr::Assign {
+        Expr::Assign { name, params, pieces } => Some(Expr::Assign {
             name: name.clone(),
             params: params.clone(),
-            value: Box::new(list(value)?),
-            domain: domain.clone(),
+            pieces: pieces
+                .iter()
+                .map(|p| Some(Piece::new(list(&p.value)?, p.condition.clone())))
+                .collect::<Option<_>>()?,
         }),
         other => list(other),
     }

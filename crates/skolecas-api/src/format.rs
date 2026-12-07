@@ -103,7 +103,11 @@ fn round_numbers(expr: &mut Expr) {
         Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => {
             items.iter_mut().for_each(round_numbers);
         }
-        Expr::Assign { value, .. } => round_numbers(value),
+        Expr::Assign { pieces, .. } => {
+            for piece in pieces {
+                round_numbers(&mut piece.value);
+            }
+        }
         _ => {}
     }
 }

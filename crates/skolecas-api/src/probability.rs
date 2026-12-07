@@ -871,7 +871,7 @@ pub(crate) fn cas_value(mode: CasMode, expr: &Expr, c: &Construction) -> Option<
         return None;
     }
     let (name, target) = match expr {
-        Expr::Assign { name, params: None, value, .. } => (Some(name), &**value),
+        Expr::Assign { name, params: None, pieces } => (Some(name), &pieces[0].value),
         other => (None, other),
     };
     if !uses_distribution(target) {
@@ -881,9 +881,7 @@ pub(crate) fn cas_value(mode: CasMode, expr: &Expr, c: &Construction) -> Option<
     // Senere rader regner videre med full presisjon; raden selv avrunder visningen.
     let number = skolecas_expr::parse(&crate::format::unrounded(|| decimal_text(value))).ok()?;
     Some(match name {
-        Some(name) => {
-            Expr::Assign { name: name.clone(), params: None, value: Box::new(number), domain: None }
-        }
+        Some(name) => Expr::assign(name.clone(), None, number),
         None => number,
     })
 }

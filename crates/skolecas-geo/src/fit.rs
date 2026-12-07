@@ -64,7 +64,7 @@ pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<C
 /// Modellen en definisjon tilpasser, når hele uttrykket er en regresjonskommando.
 pub(crate) fn model_of(expr: &Expr) -> Option<Model> {
     let expr = match expr {
-        Expr::Assign { value, .. } => value,
+        Expr::Assign { .. } => expr.assigned_value()?,
         other => other,
     };
     let Expr::Call { name, args } = expr else { return None };

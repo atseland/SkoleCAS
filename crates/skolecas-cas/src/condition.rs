@@ -469,9 +469,10 @@ fn display(e: &Expr, latex: bool) -> String {
                 format!("{{{}}}", items.join(", "))
             }
         }),
-        Expr::Assign { name, params: None, value, .. } => {
+        Expr::Assign { name, params: None, pieces } => {
+            let value = &pieces[0].value;
             let head = plain(&Expr::symbol(name.clone()), latex);
-            let marked = matches!(&**value, Expr::List(v) if v.iter().any(is_marked));
+            let marked = matches!(value, Expr::List(v) if v.iter().any(is_marked));
             let between = match (marked, latex) {
                 (false, _) => " = ",
                 (true, false) => ": ",

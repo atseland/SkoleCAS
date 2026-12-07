@@ -112,7 +112,7 @@ fn point3(p: skolecas_space::Point3, lang: Language) -> String {
 /// Uttrykket til høyre for navnet i en definisjon.
 fn body(expr: &Expr) -> &Expr {
     match expr {
-        Expr::Assign { value, .. } => value,
+        Expr::Assign { pieces, .. } => &pieces[0].value,
         e => e,
     }
 }

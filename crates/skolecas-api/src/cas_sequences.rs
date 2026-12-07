@@ -2,8 +2,8 @@
 //! samles fra flere rader. Skrivemåtene står i `skolecas_expr::sequence`; leddene regnes ut av
 //! `skolecas_geo::symbolic`.
 
-use skolecas_expr::Expr;
 use skolecas_expr::sequence::{self, SequenceParts};
+use skolecas_expr::{Expr, Piece};
 use skolecas_geo::symbolic::Sequence;
 
 use crate::CasMode;
@@ -36,12 +36,9 @@ impl Row {
     /// Raden slik den vises og gis videre til senere rader: formelen alene, eller startverdien.
     pub(crate) fn echo(&self) -> Expr {
         match self {
-            Row::Formula { name, param, formula, .. } => Expr::Assign {
-                name: name.clone(),
-                params: Some(vec![param.clone()]),
-                value: Box::new(formula.clone()),
-                domain: None,
-            },
+            Row::Formula { name, param, formula, .. } => {
+                Expr::assign(name.clone(), Some(vec![param.clone()]), formula.clone())
+            }
             Row::Start { name, index, value } => {
                 Expr::equation(Expr::call(name.clone(), vec![Expr::int(*index)]), value.clone())
             }
@@ -72,12 +69,14 @@ pub(crate) fn classify(text: &str, mode: CasMode, expr: &Expr) -> Option<Row> {
         });
     }
     match expr {
-        Expr::Assign { name, params: Some(params), value, domain: None } if calls(value, name) => {
+        Expr::Assign { name, params: Some(params), pieces } if matches!(pieces.as_slice(), [Piece { value, condition: None }] if calls(value, name)) =>
+        {
             let [param] = params.as_slice() else { return None };
+            let formula = pieces[0].value.clone();
             Some(Row::Formula {
                 name: name.clone(),
                 param: param.clone(),
-                formula: (**value).clone(),
+                formula,
                 listed: false,
                 starts: Vec::new(),
                 from: None,

@@ -4,7 +4,7 @@ use crate::builtins;
 use crate::lexical;
 use crate::msg;
 use crate::text::{LEVEL_ADD, LEVEL_ATOM, LEVEL_MUL, LEVEL_NEG, LEVEL_REL, level};
-use crate::{BinaryOp, Constant, Expr, Number, RelOp, UnaryOp};
+use crate::{BinaryOp, Constant, Expr, Number, Piece, RelOp, UnaryOp};
 
 /// Uttrykket som LaTeX.
 pub fn to_latex(e: &Expr) -> String {
@@ -33,13 +33,24 @@ pub fn to_latex(e: &Expr) -> String {
             };
             format!("{} {op} {}", to_latex(lhs), to_latex(rhs))
         }
-        Expr::Assign { name, params, value, domain } => {
+        Expr::Assign { name, params, pieces } => {
             let head = match params {
                 Some(p) => {
                     let p: Vec<_> = p.iter().map(|p| symbol(p)).collect();
                     format!("{}{}", function_name(name), parens(&p.join(", ")))
                 }
                 None => symbol(name),
+            };
+            let [Piece { value, condition: domain }] = pieces.as_slice() else {
+                // Delt forskrift: en klamme med én rad per bit.
+                let rows: Vec<String> = pieces
+                    .iter()
+                    .map(|p| match &p.condition {
+                        Some(c) => format!("{}, & {}", to_latex(&p.value), domain_latex(c)),
+                        None => to_latex(&p.value),
+                    })
+                    .collect();
+                return format!(r"{head} = \begin{{cases}} {} \end{{cases}}", rows.join(r" \\ "));
             };
             let tail =
                 domain.as_ref().map_or_else(String::new, |d| format!(r",\; {}", domain_latex(d)));

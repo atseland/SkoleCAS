@@ -60,7 +60,7 @@ mod number;
 mod parser;
 mod text;
 
-pub use ast::{BinaryOp, Constant, Expr, RelOp, UnaryOp};
+pub use ast::{BinaryOp, Constant, Expr, Piece, RelOp, UnaryOp};
 pub use builtins::{
     builtin_function_names, constant_names, gives_angle, is_builtin_function, takes_angle,
 };

@@ -2,7 +2,7 @@
 
 use skolecas_expr::commands::{self, CasOp, Op, Owner};
 use skolecas_expr::msg;
-use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, is_builtin_function};
+use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Piece, eval_f64, is_builtin_function};
 
 mod run;
 
@@ -164,8 +164,11 @@ fn variables(e: &Expr) -> Option<Vec<String>> {
 /// Uttrykket som er funksjonen, og variabelen den har som parameter.
 fn function(e: &Expr) -> Result<(Expr, Option<String>)> {
     match e {
-        Expr::Assign { params: Some(p), value, .. } if p.len() == 1 => {
-            Ok(((**value).clone(), Some(p[0].clone())))
+        Expr::Assign { name, params: Some(p), pieces } if p.len() == 1 => {
+            match Piece::only(name, pieces) {
+                Ok(piece) => Ok((piece.value.clone(), Some(p[0].clone()))),
+                Err(message) => unsupported(message),
+            }
         }
         Expr::Equation { lhs, .. } => {
             Ok((crate::body(e)?.clone(), crate::function_head(lhs).map(str::to_owned)))
@@ -178,11 +181,13 @@ fn function(e: &Expr) -> Result<(Expr, Option<String>)> {
 /// holde seg innenfor mengden (nullpunkter, topp- og bunnpunkter, tangent), får denne formen.
 fn keep_domain(source: &Expr, body: Expr) -> Expr {
     match source {
-        Expr::Assign { name, params: Some(params), domain: Some(domain), .. } => Expr::Assign {
-            name: name.clone(),
-            params: Some(params.clone()),
-            value: Box::new(body),
-            domain: Some(domain.clone()),
+        Expr::Assign { name, params: Some(params), pieces } => match pieces.as_slice() {
+            [Piece { condition: Some(domain), .. }] => Expr::Assign {
+                name: name.clone(),
+                params: Some(params.clone()),
+                pieces: vec![Piece::new(body, Some(domain.clone()))],
+            },
+            _ => body,
         },
         _ => body,
     }
@@ -283,8 +288,8 @@ fn implicit_products(e: &Expr, var: &str) -> Expr {
         Expr::Binary { op, lhs, rhs } => Expr::binary(*op, go(lhs), go(rhs)),
         Expr::Unary { op, expr } => Expr::unary(*op, go(expr)),
         Expr::Equation { lhs, rhs } => Expr::equation(go(lhs), go(rhs)),
-        Expr::Assign { name, params: None, value, .. } => {
-            Expr::equation(Expr::symbol(name.clone()), go(value))
+        Expr::Assign { name, params: None, pieces } => {
+            Expr::equation(Expr::symbol(name.clone()), go(&pieces[0].value))
         }
         other => match constant(other, false) {
             Some((name, a)) => Expr::binary(BinaryOp::Mul, name, a),

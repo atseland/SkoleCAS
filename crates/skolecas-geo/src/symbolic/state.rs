@@ -17,14 +17,10 @@ impl Lookup for StateLookup<'_> {
         };
         let derived = object.derived.is_some();
         let binding = match (object.kind, object.effective_expr()) {
-            (ObjectKind::Function, Some(Expr::Assign { params: Some(p), value, domain, .. }))
+            (ObjectKind::Function, Some(Expr::Assign { params: Some(p), pieces, .. }))
                 if object.value.is_defined() =>
             {
-                Binding::Function {
-                    params: p.clone(),
-                    body: (**value).clone(),
-                    domain: domain.as_deref().cloned(),
-                }
+                Binding::Function { params: p.clone(), pieces: pieces.clone() }
             }
             (ObjectKind::Function, _) => Binding::Unusable,
             (ObjectKind::Matrix, Some(e @ Expr::Matrix(_))) => Binding::Value(e.clone()),
@@ -53,10 +49,17 @@ impl Lookup for StateLookup<'_> {
         };
         // Motoren regner i radianer, også når definisjonene er skrevet i grader.
         Some(match binding {
-            Binding::Function { params, body, domain } if self.0.degrees => Binding::Function {
+            Binding::Function { params, pieces } if self.0.degrees => Binding::Function {
                 params,
-                body: angles::radian_form(&body),
-                domain: domain.as_ref().map(angles::radian_form),
+                pieces: pieces
+                    .iter()
+                    .map(|p| {
+                        Piece::new(
+                            angles::radian_form(&p.value),
+                            p.condition.as_ref().map(angles::radian_form),
+                        )
+                    })
+                    .collect(),
             },
             Binding::Value(e) if self.0.degrees => Binding::Value(angles::radian_form(&e)),
             other => other,

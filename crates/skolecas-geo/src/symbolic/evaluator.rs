@@ -71,6 +71,48 @@ impl Evaluator<'_> {
         Ok(())
     }
 
+    /// Biten av en delt forskrift som gjelder for argumentet: den første der betingelsen holder.
+    /// Ligger argumentet utenfor alle bitene, er det `fn.outsideDomain`. Kan det ikke avgjøres
+    /// (argumentet har en ukjent), støttes det ikke ennå.
+    #[allow(clippy::too_many_arguments)]
+    fn chosen_piece<'p>(
+        &mut self,
+        name: &str,
+        params: &[String],
+        pieces: &'p [Piece],
+        walked: &[Expr],
+        inner: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<&'p Piece, Message> {
+        let mut decided_all = true;
+        for piece in pieces {
+            let Some(condition) = &piece.condition else {
+                return Err(msg!("fn.piecewiseUnsupported", name = name));
+            };
+            let condition = self.walk(condition, inner, keep, depth + 1)?;
+            let condition = substitute(&condition, &[(params[0].clone(), walked[0].clone())]);
+            match cas::decide(&condition) {
+                Some(true) => return Ok(piece),
+                Some(false) => {}
+                None => decided_all = false,
+            }
+        }
+        if !decided_all {
+            return Err(msg!("fn.piecewiseUnsupported", name = name));
+        }
+        let domain: Vec<String> = pieces
+            .iter()
+            .filter_map(|p| p.condition.as_ref().map(skolecas_expr::domain::text))
+            .collect();
+        Err(msg!(
+            "fn.outsideDomain",
+            name = name,
+            value = skolecas_expr::to_text(&walked[0]),
+            domain = domain.join("; ")
+        ))
+    }
+
     fn binding(&mut self, name: &str, depth: u32) -> Result<Option<Binding>, Message> {
         let found = self.lookup.binding(name);
         if found.is_some() {
@@ -119,9 +161,12 @@ impl Evaluator<'_> {
                     match self.binding(name, depth)? {
                         None => expr.clone(),
                         Some(Binding::Value(v)) => self.walk(&v, &Names::new(), keep, depth + 1)?,
-                        Some(Binding::Function { params, body, .. }) => {
+                        Some(Binding::Function { params, pieces }) => {
+                            let [piece] = pieces.as_slice() else {
+                                return Err(msg!("fn.piecewiseUnsupported", name = name));
+                            };
                             let inner = params.into_iter().collect();
-                            self.walk(&body, &inner, keep, depth + 1)?
+                            self.walk(&piece.value, &inner, keep, depth + 1)?
                         }
                         // `a` alene er ikke et ledd; bare `a(k)` regnes ut.
                         Some(Binding::Sequence(_)) => expr.clone(),
@@ -187,16 +232,21 @@ impl Evaluator<'_> {
                 return Ok(substitute(&body, &[(param, argument.clone())]));
             }
             match self.binding(name, depth)? {
-                Some(Binding::Function { params, body, domain }) => {
+                Some(Binding::Function { params, pieces }) => {
                     if params.len() != walked.len() {
                         return Err(msg!("arity", name = name));
                     }
                     let inner = params.iter().cloned().collect();
-                    if let Some(domain) = domain {
-                        let domain = self.walk(&domain, &inner, keep, depth + 1)?;
-                        self.within(name, &params[0], &domain, &walked[0])?;
-                    }
-                    let body = self.walk(&body, &inner, keep, depth + 1)?;
+                    let piece = if let [only] = pieces.as_slice() {
+                        if let Some(domain) = &only.condition {
+                            let domain = self.walk(domain, &inner, keep, depth + 1)?;
+                            self.within(name, &params[0], &domain, &walked[0])?;
+                        }
+                        only
+                    } else {
+                        self.chosen_piece(name, &params, &pieces, &walked, &inner, keep, depth)?
+                    };
+                    let body = self.walk(&piece.value, &inner, keep, depth + 1)?;
                     let values: Vec<(String, Expr)> = params.into_iter().zip(walked).collect();
                     let out = substitute(&body, &values);
                     // Et ledd `a(n)` i funksjonen kan først regnes ut når `n` har fått en verdi.
@@ -252,15 +302,22 @@ impl Evaluator<'_> {
                     if kind != Family::Tangent && !bound.contains(s) && !inner.contains(s) =>
                 {
                     match self.derivative(s, &inner, depth)? {
-                        Some((param, body)) => Some((s.clone(), vec![param], body, None)),
+                        Some((param, body)) => {
+                            Some((s.clone(), vec![param], vec![Piece::plain(body)]))
+                        }
                         None => match self.binding(s, depth)? {
-                            Some(Binding::Function { params, body, domain }) => {
+                            Some(Binding::Function { params, pieces }) => {
                                 let own = params.iter().cloned().collect();
-                                let body = self.walk(&body, &own, &inner, depth + 1)?;
-                                let domain = domain
-                                    .map(|d| self.walk(&d, &own, &inner, depth + 1))
-                                    .transpose()?;
-                                Some((s.clone(), params, body, domain))
+                                let mut walked = Vec::with_capacity(pieces.len());
+                                for piece in pieces {
+                                    let body = self.walk(&piece.value, &own, &inner, depth + 1)?;
+                                    let domain = piece
+                                        .condition
+                                        .map(|d| self.walk(&d, &own, &inner, depth + 1))
+                                        .transpose()?;
+                                    walked.push(Piece::new(body, domain));
+                                }
+                                Some((s.clone(), params, walked))
                             }
                             _ => None,
                         },
@@ -269,12 +326,7 @@ impl Evaluator<'_> {
                 _ => None,
             };
             let mut item = match function {
-                Some((name, params, body, domain)) => Expr::Assign {
-                    name,
-                    params: Some(params),
-                    value: Box::new(body),
-                    domain: domain.map(Box::new),
-                },
+                Some((name, params, pieces)) => Expr::Assign { name, params: Some(params), pieces },
                 None if kind == Family::Derivative && is_integral_of_variable(a) => {
                     self.unevaluated_integral(a, bound, &inner, depth)?
                 }
@@ -296,7 +348,9 @@ impl Evaluator<'_> {
         }
         let result = cas::eval_command(name, &ready, cas::Mode::Exact).map_err(|e| e.message())?;
         Ok(match result {
-            Expr::Assign { params: Some(_), value, .. } => *value,
+            Expr::Assign { params: Some(_), mut pieces, .. } if pieces.len() == 1 => {
+                pieces.remove(0).value
+            }
             other => other,
         })
     }
@@ -307,15 +361,18 @@ impl Evaluator<'_> {
     fn restricted(&self, item: Expr, found: Vec<Expr>) -> Expr {
         let Some(extra) = all_of(found) else { return item };
         match item {
-            Expr::Assign { name, params: Some(params), value, domain } => Expr::Assign {
-                name,
-                params: Some(params),
-                value,
-                domain: Some(Box::new(match domain {
-                    Some(own) => Expr::binary(BinaryOp::And, *own, extra),
+            Expr::Assign { name, params: Some(params), mut pieces } if pieces.len() == 1 => {
+                let piece = pieces.remove(0);
+                let condition = match piece.condition {
+                    Some(own) => Expr::binary(BinaryOp::And, own, extra),
                     None => extra,
-                })),
-            },
+                };
+                Expr::Assign {
+                    name,
+                    params: Some(params),
+                    pieces: vec![Piece::new(piece.value, Some(condition))],
+                }
+            }
             other => {
                 let free = other.free_symbols();
                 let mut free = free.into_iter();
@@ -323,8 +380,7 @@ impl Evaluator<'_> {
                     (Some(var), None) => Expr::Assign {
                         name: String::new(),
                         params: Some(vec![var]),
-                        value: Box::new(other),
-                        domain: Some(Box::new(extra)),
+                        pieces: vec![Piece::new(other, Some(extra))],
                     },
                     _ => other,
                 }
@@ -426,9 +482,9 @@ impl Evaluator<'_> {
                     Expr::Symbol(f) => self.lookup.definition(f),
                     other => Some(other.clone()),
                 };
-                let call = written.map(|e| match e {
-                    Expr::Assign { value, .. } => *value,
-                    other => other,
+                let call = written.map(|e| match e.assigned_value() {
+                    Some(value) => value.clone(),
+                    None => e,
                 });
                 let Some(Expr::Call { name, args }) = &call else {
                     return Err(msg!("fit.input"));
@@ -449,10 +505,13 @@ impl Evaluator<'_> {
         let data = self.walk_all(&data, &Names::new(), keep, depth)?;
         let (var, body) = match &function {
             Expr::Symbol(f) => match self.binding(f, depth)? {
-                Some(Binding::Function { mut params, body, .. }) if params.len() == 1 => {
-                    let var = params.remove(0);
+                Some(Binding::Function { params, pieces }) if params.len() == 1 => {
+                    let [piece] = pieces.as_slice() else {
+                        return Err(msg!("fn.piecewiseUnsupported", name = f));
+                    };
+                    let var = params[0].clone();
                     let inner = Names::from([var.clone()]);
-                    (var, self.walk(&body, &inner, keep, depth + 1)?)
+                    (var, self.walk(&piece.value, &inner, keep, depth + 1)?)
                 }
                 _ => return Err(msg!("fn.notOneVariable", name = f)),
             },

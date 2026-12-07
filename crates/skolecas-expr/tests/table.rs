@@ -310,21 +310,11 @@ fn structure() {
     assert_eq!(parse("xy").unwrap(), Expr::binary(BinaryOp::Mul, x(), Expr::symbol("y")));
     assert_eq!(
         parse("f(x)=x^2").unwrap(),
-        Expr::Assign {
-            name: "f".into(),
-            params: Some(vec!["x".into()]),
-            value: Box::new(Expr::binary(BinaryOp::Pow, x(), Expr::int(2))),
-            domain: None,
-        }
+        Expr::assign("f", Some(vec!["x".into()]), Expr::binary(BinaryOp::Pow, x(), Expr::int(2)))
     );
     assert_eq!(
         parse("A=(1,2)").unwrap(),
-        Expr::Assign {
-            name: "A".into(),
-            params: None,
-            value: Box::new(Expr::Tuple(vec![Expr::int(1), Expr::int(2)])),
-            domain: None,
-        }
+        Expr::assign("A", None, Expr::Tuple(vec![Expr::int(1), Expr::int(2)]))
     );
     assert!(matches!(parse("y=2x+1").unwrap(), Expr::Equation { .. }));
     assert!(matches!(parse("a == 3").unwrap(), Expr::Equation { .. }));
@@ -388,12 +378,11 @@ fn conditions_with_several_equalities_still_parse() {
 
 #[test]
 fn colon_names_are_assignments() {
-    let Expr::Assign { name, params: None, value, .. } = parse("kule: x^2 + y^2 = 4").unwrap()
-    else {
+    let Expr::Assign { name, params: None, pieces } = parse("kule: x^2 + y^2 = 4").unwrap() else {
         panic!("ikke en tilordning");
     };
     assert_eq!(name, "kule");
-    assert!(matches!(*value, Expr::Equation { .. }));
+    assert!(matches!(pieces[0].value, Expr::Equation { .. }));
     // Et definert funksjonsnavn kan få en ny definisjon med kolon.
     let mut ctx = ParseContext::new();
     ctx.define_function("f");

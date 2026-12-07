@@ -55,9 +55,10 @@ impl Graph<'_> {
 fn body(object: &GeoObject) -> Option<(&Expr, &str)> {
     let expr = object.effective_expr()?;
     match (object.kind, expr) {
-        (ObjectKind::Function, Expr::Assign { params: Some(params), value, .. }) => {
-            match params.as_slice() {
-                [var] => Some((&**value, var.as_str())),
+        // En delt forskrift har ikke ett uttrykk; den leses av `GeoEnv::function`.
+        (ObjectKind::Function, Expr::Assign { params: Some(params), pieces, .. }) => {
+            match (params.as_slice(), pieces.as_slice()) {
+                ([var], [piece]) => Some((&piece.value, var.as_str())),
                 _ => None,
             }
         }
@@ -68,9 +69,10 @@ fn body(object: &GeoObject) -> Option<(&Expr, &str)> {
 
 /// Definisjonsmengden brukeren ga funksjonen, lest som grenser.
 fn bounds_of(object: &GeoObject) -> Option<Bounds> {
-    let Expr::Assign { params: Some(params), domain: Some(domain), .. } =
-        object.effective_expr()?
-    else {
+    let Expr::Assign { params: Some(params), pieces, .. } = object.effective_expr()? else {
+        return None;
+    };
+    let [skolecas_expr::Piece { condition: Some(domain), .. }] = pieces.as_slice() else {
         return None;
     };
     domain::bounds(domain, params.first()?).ok()

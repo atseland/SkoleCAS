@@ -26,7 +26,7 @@ pub(crate) fn is_matrix_valued(expr: &Expr, lookup: &dyn Lookup) -> bool {
             go(lhs) || go(rhs)
         }
         Expr::Binary { op: BinaryOp::Div | BinaryOp::Pow, lhs, .. } => go(lhs),
-        Expr::Assign { params: None, value, .. } => go(value),
+        Expr::Assign { params: None, pieces, .. } => go(&pieces[0].value),
         Expr::Call { name, args } if lookup.binding(name).is_none() => {
             match skolecas_cas::command_op(name) {
                 // Kommandoer der svaret er en matrise.

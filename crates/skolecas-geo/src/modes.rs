@@ -54,7 +54,7 @@ pub(crate) fn move_text(state: &mut State, id: ObjectId, dx: f64, dy: f64) -> Re
     let at = Expr::Tuple(vec![literal(round(x + dx))?, literal(round(y + dy))?]);
     if let Some(expr) = state.get_mut(id)?.definition.expr_mut() {
         let call = match expr {
-            Expr::Assign { value, .. } => &mut **value,
+            Expr::Assign { pieces, .. } if pieces.len() == 1 => &mut pieces[0].value,
             other => other,
         };
         if let Expr::Call { args, .. } = call

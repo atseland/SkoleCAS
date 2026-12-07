@@ -68,7 +68,7 @@ fn satisfies(
     // `y' = 2y` skrevet øverst leses som en tilordning.
     let (lhs, rhs) = match equation {
         Expr::Equation { lhs, rhs } => ((**lhs).clone(), &**rhs),
-        Expr::Assign { name, value, .. } => (Expr::symbol(name.clone()), &**value),
+        Expr::Assign { name, pieces, .. } => (Expr::symbol(name.clone()), &pieces[0].value),
         _ => return Err("ikke en likning".into()),
     };
     let mut checked = 0;

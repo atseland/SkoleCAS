@@ -25,7 +25,7 @@ fn of_object(c: &Construction, o: &GeoObject) -> String {
         _ => object::decimal_value(o).map_or_else(
             || match c.definition_expr(o.id) {
                 // Funksjoner og likninger vises med uttrykket.
-                Ok(Expr::Assign { value, .. }) => to_text(&value),
+                Ok(Expr::Assign { pieces, .. }) if pieces.len() == 1 => to_text(&pieces[0].value),
                 Ok(other) => to_text(&other),
                 Err(_) => o.name.clone(),
             },

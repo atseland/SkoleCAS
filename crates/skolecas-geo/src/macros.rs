@@ -305,19 +305,17 @@ fn substitute(
             };
             Expr::Call { name: new, args }
         }
-        Expr::Assign { name, params, value, domain } => {
+        Expr::Assign { name, params, pieces } => {
             let mut inner = bound.to_vec();
             inner.extend(params.iter().flatten().cloned());
-            Expr::Assign {
-                name: name.clone(),
-                params: params.clone(),
-                value: Box::new(substitute(value, map, &inner)?),
-                domain: domain
-                    .as_ref()
-                    .map(|d| substitute(d, map, &inner))
-                    .transpose()?
-                    .map(Box::new),
+            let mut out = Vec::with_capacity(pieces.len());
+            for piece in pieces {
+                out.push(skolecas_expr::Piece::new(
+                    substitute(&piece.value, map, &inner)?,
+                    piece.condition.as_ref().map(|c| substitute(c, map, &inner)).transpose()?,
+                ));
             }
+            Expr::Assign { name: name.clone(), params: params.clone(), pieces: out }
         }
         Expr::Text(text) => {
             // Teksten kan bare vise til objekter med navn.
@@ -365,7 +363,7 @@ fn parse_steps(tool: &CustomTool) -> Result<Vec<Parsed>, GeoError> {
             };
             if step.tool.is_empty() || step.tool == EXPRESSION {
                 let expr = match parse(&step.definition)? {
-                    Expr::Assign { params: None, value, .. } => *value,
+                    Expr::Assign { params: None, mut pieces, .. } => pieces.remove(0).value,
                     other => other,
                 };
                 Ok(Parsed { exprs: vec![expr], command: false })

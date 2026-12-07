@@ -125,10 +125,15 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
                 scan_into(state, a, bound, sliders, out);
             }
         }
-        Expr::Assign { params, value, .. } => {
+        Expr::Assign { params, pieces, .. } => {
             let mut inner = bound.clone();
             inner.extend(params.iter().flatten().cloned());
-            scan_into(state, value, &inner, sliders, out);
+            for piece in pieces {
+                scan_into(state, &piece.value, &inner, sliders, out);
+                if let Some(condition) = &piece.condition {
+                    scan_into(state, condition, &inner, sliders, out);
+                }
+            }
         }
         other => {
             for child in other.children() {

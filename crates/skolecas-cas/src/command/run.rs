@@ -140,8 +140,11 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
     // `Løs(f(x) = 16)` med `f` definert på en mengde: likningen kommer med mengdens ulikheter,
     // som om de var skrevet etter variabelen.
     let (first, restriction) = match first {
-        Expr::Assign { name, params: Some(_), value, domain: Some(domain) } if name.is_empty() => {
-            (&**value, Some((first, &**domain)))
+        Expr::Assign { name, params: Some(_), pieces } if name.is_empty() => {
+            match pieces.as_slice() {
+                [Piece { value, condition: Some(domain) }] => (value, Some((first, domain))),
+                _ => (first, None),
+            }
         }
         other => (other, None),
     };
@@ -248,7 +251,8 @@ fn lift(e: &Expr, found: &mut Vec<Expr>) -> Expr {
 /// Argumentene til `Løs` med ulikhetene i definisjonsmengden `domain` lagt til etter variabelen.
 /// `None` når brukeren selv ga et intervall, eller mengden ikke bare er grenser på variabelen.
 fn restricted_solve(wrapper: &Expr, rest: &[Expr], domain: &Expr) -> Option<Vec<Expr>> {
-    let Expr::Assign { params: Some(params), value, .. } = wrapper else { return None };
+    let Expr::Assign { params: Some(params), pieces, .. } = wrapper else { return None };
+    let [Piece { value, .. }] = pieces.as_slice() else { return None };
     let (var, extra) = match rest.split_first() {
         Some((v, extra)) if variables(v).is_some() => (variables(v)?, extra),
         _ => (vec![params.first()?.clone()], rest),
@@ -272,8 +276,8 @@ fn numeric_solve(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         [Expr::Equation { lhs, rhs }] => {
             crate::nsolve_near(first, symbol(lhs).ok_or_else(wrong)?, real(rhs)?)?
         }
-        [Expr::Assign { name, params: None, value, .. }] => {
-            crate::nsolve_near(first, name, real(value)?)?
+        [assigned @ Expr::Assign { name, params: None, .. }] => {
+            crate::nsolve_near(first, name, real(assigned.assigned_value().unwrap_or(assigned))?)?
         }
         [v] => crate::nsolve(first, &variables(v).ok_or_else(wrong)?)?,
         [a, b] => {
@@ -370,8 +374,8 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
                 .iter()
                 .map(|e| match e {
                     Expr::Equation { lhs, rhs } => Some((symbol(lhs)?.to_owned(), (**rhs).clone())),
-                    Expr::Assign { name, params: None, value, .. } => {
-                        Some((name.clone(), (**value).clone()))
+                    Expr::Assign { name, params: None, pieces } => {
+                        Some((name.clone(), pieces[0].value.clone()))
                     }
                     _ => None,
                 })
@@ -446,7 +450,7 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
 /// Typen står foran punktet når flere typer er med, som i den endelige listen.
 fn general_extrema(f: &Expr, var: &str, kinds: &[PointKind]) -> Result<Expr> {
     let node = crate::function_node(f)?;
-    let strict = matches!(f, Expr::Assign { domain: Some(_), .. });
+    let strict = crate::given_domain(f).is_some();
     let domain = crate::domain_of(f, var)?;
     let Some(families) = crate::analysis::periodic::extrema(&node, var, (&domain, strict))? else {
         return unsupported(msg!("cas.infinitelyManyPoints"));
@@ -490,12 +494,9 @@ fn general_extrema(f: &Expr, var: &str, kinds: &[PointKind]) -> Result<Expr> {
 /// Den generelle løsningen av `f = 0`, som `Løs` skriver den. Har funksjonen en definisjonsmengde
 /// med grenser på den ukjente, følger de med som i `Løs({f = 0, x ≥ 0}, x)`.
 fn general_zeros(f: &Expr, var: &str, wrong: Wrong) -> Result<Expr> {
-    let body = match f {
-        Expr::Assign { value, .. } => &**value,
-        other => other,
-    };
+    let body = crate::body(f)?;
     let equation = Expr::equation(body.clone(), Expr::int(0));
-    if let Expr::Assign { domain: Some(domain), .. } = f {
+    if let Some(domain) = crate::given_domain(f) {
         let Some(bounds) = restricted_solve(f, &[], domain) else {
             return unsupported(msg!("cas.infinitelyManyPoints"));
         };

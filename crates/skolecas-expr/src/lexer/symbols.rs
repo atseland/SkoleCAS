@@ -43,6 +43,7 @@ pub(super) fn single(c: char) -> Option<Tok> {
         '⟨' => Tok::LAngle,
         '⟩' => Tok::RAngle,
         ',' => Tok::Comma,
+        ';' => Tok::Semi,
         ':' => Tok::Colon,
         '=' => Tok::Eq,
         '<' => Tok::Lt,

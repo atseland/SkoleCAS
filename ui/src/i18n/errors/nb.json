@@ -707,6 +707,7 @@
   "error.parse.domainShape": "Definisjonsmengden til «{name}» må gi grenser for «{param}», for eksempel «0 <= {param} < 5», «{param} > 0» eller «{param} ∈ [0, 5⟩».",
   "error.parse.domainName": "Definisjonsmengden til «{name}» heter «D_{name}».",
   "error.fn.outsideDomain": "«{name}» er ikke definert for {value}: tallet ligger utenfor definisjonsmengden {domain}.",
+  "error.fn.piecewiseUnsupported": "«{name}» har delt forskrift, og det støttes ikke ennå i denne kommandoen.",
   "error.sequence.noFormula": "Følgen «{name}» har startverdier, men ingen formel. Skriv for eksempel «{name}(n) := {name}(n - 1) + 1».",
   "error.sequence.missingStarts": "Følgen «{name}» mangler startverdiene {missing}.",
   "error.sequence.fromMismatch": "Startverdiene til «{name}» slutter før n = {expected}, så formelen kan ikke gjelde fra n ≥ {from}. Skriv n ≥ {expected}, eller endre startverdiene.",

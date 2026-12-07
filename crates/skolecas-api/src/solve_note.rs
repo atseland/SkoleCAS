@@ -18,11 +18,11 @@ pub(crate) fn empty_solution(
 ) -> Option<Message> {
     // `L := Løs(…)` er det samme spørsmålet.
     let question = match question {
-        Expr::Assign { params: None, value, .. } => value,
+        Expr::Assign { params: None, pieces, .. } => &pieces[0].value,
         other => other,
     };
     let answer = match answer {
-        Expr::Assign { value, .. } => value,
+        Expr::Assign { pieces, .. } => &pieces[0].value,
         other => other,
     };
     if !matches!(answer, Expr::List(items) if items.is_empty()) {

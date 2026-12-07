@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Number;
+use crate::{Message, Number, msg};
 
 /// Matematiske konstanter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +49,36 @@ pub enum RelOp {
     Ne,
 }
 
+/// Én bit av en definisjon: formelen og betingelsen den gjelder under. Betingelsen er
+/// definisjonsmengden til en funksjon `f(x) = x^2, 0 <= x < 5`: ulikheter om parameteren, der alle
+/// skrivemåter (`x ∈ [0, 5⟩`, `D_f = …`) er lest til dette (se [`crate::domain`]). `None` er den
+/// implisitte definisjonsmengden. En delt forskrift er flere biter, i rekkefølgen eleven skrev dem.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Piece {
+    pub value: Expr,
+    pub condition: Option<Expr>,
+}
+
+impl Piece {
+    pub fn new(value: Expr, condition: Option<Expr>) -> Self {
+        Piece { value, condition }
+    }
+
+    /// En bit uten betingelse.
+    pub fn plain(value: Expr) -> Self {
+        Piece { value, condition: None }
+    }
+
+    /// Den ene biten i definisjonen `name`. En delt forskrift gir feilen `fn.piecewiseUnsupported`:
+    /// kommandoer som ikke deler opp per bit, skal si fra i stedet for å bruke én av bitene.
+    pub fn only<'a>(name: &str, pieces: &'a [Piece]) -> Result<&'a Piece, Message> {
+        match pieces {
+            [only] => Ok(only),
+            _ => Err(msg!("fn.piecewiseUnsupported", name = name)),
+        }
+    }
+}
+
 /// Et uttrykk i SkoleCAS.
 ///
 /// Parseren lager aldri negative [`Number`]-verdier eller [`Number::Rational`]; `-3` blir
@@ -85,15 +115,12 @@ pub enum Expr {
         lhs: Box<Expr>,
         rhs: Box<Expr>,
     },
-    /// Definisjon av et objekt (`a = 3`) eller en funksjon (`f(x) = x^2`).
+    /// Definisjon av et objekt (`a = 3`) eller en funksjon (`f(x) = x^2`). Alltid minst én bit;
+    /// et objekt uten parametre har nøyaktig én, uten betingelse.
     Assign {
         name: String,
         params: Option<Vec<String>>,
-        value: Box<Expr>,
-        /// Definisjonsmengden til en funksjon `f(x) = x^2, 0 <= x < 5`: ulikheter om parameteren,
-        /// alle skrivemåter (`x ∈ [0, 5⟩`, `D_f = …`) er lest til dette (se [`crate::domain`]).
-        /// `None` er den implisitte definisjonsmengden.
-        domain: Option<Box<Expr>>,
+        pieces: Vec<Piece>,
     },
     /// Rader av lik lengde.
     Matrix(Vec<Vec<Expr>>),
@@ -131,6 +158,23 @@ impl Expr {
         Expr::Binary { op, lhs: Box::new(lhs), rhs: Box::new(rhs) }
     }
 
+    /// En definisjon med én bit uten betingelse.
+    pub fn assign(name: impl Into<String>, params: Option<Vec<String>>, value: Expr) -> Self {
+        Expr::Assign { name: name.into(), params, pieces: vec![Piece::plain(value)] }
+    }
+
+    /// Formelen når definisjonen har nøyaktig én bit, uten hensyn til betingelsen. `None` for
+    /// alt som ikke er en definisjon, og for en delt forskrift.
+    pub fn assigned_value(&self) -> Option<&Expr> {
+        match self {
+            Expr::Assign { pieces, .. } => match pieces.as_slice() {
+                [only] => Some(&only.value),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     pub fn equation(lhs: Expr, rhs: Expr) -> Self {
         Expr::Equation { lhs: Box::new(lhs), rhs: Box::new(rhs) }
     }
@@ -150,9 +194,10 @@ impl Expr {
             Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => {
                 items.iter().collect()
             }
-            Expr::Assign { value, domain, .. } => {
-                std::iter::once(&**value).chain(domain.as_deref()).collect()
-            }
+            Expr::Assign { pieces, .. } => pieces
+                .iter()
+                .flat_map(|p| std::iter::once(&p.value).chain(p.condition.as_ref()))
+                .collect(),
             Expr::Matrix(rows) => rows.iter().flatten().collect(),
             Expr::Interval { start, end, .. } => vec![start, end],
         }
@@ -169,10 +214,12 @@ impl Expr {
             | Expr::Equation { lhs, rhs }
             | Expr::Relation { lhs, rhs, .. } => lhs.mentions(symbol) || rhs.mentions(symbol),
             Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => any(items),
-            Expr::Assign { params, value, domain, .. } => {
+            Expr::Assign { params, pieces, .. } => {
                 !params.iter().flatten().any(|p| p == symbol)
-                    && (value.mentions(symbol)
-                        || domain.as_ref().is_some_and(|d| d.mentions(symbol)))
+                    && pieces.iter().any(|p| {
+                        p.value.mentions(symbol)
+                            || p.condition.as_ref().is_some_and(|c| c.mentions(symbol))
+                    })
             }
             Expr::Matrix(rows) => rows.iter().any(|r| any(r)),
             Expr::Interval { start, end, .. } => start.mentions(symbol) || end.mentions(symbol),
@@ -190,9 +237,10 @@ impl Expr {
             Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => {
                 items.iter_mut().collect()
             }
-            Expr::Assign { value, domain, .. } => {
-                std::iter::once(&mut **value).chain(domain.as_deref_mut()).collect()
-            }
+            Expr::Assign { pieces, .. } => pieces
+                .iter_mut()
+                .flat_map(|p| std::iter::once(&mut p.value).chain(p.condition.as_mut()))
+                .collect(),
             Expr::Matrix(rows) => rows.iter_mut().flatten().collect(),
             Expr::Interval { start, end, .. } => vec![start, end],
         }
@@ -224,11 +272,18 @@ impl Expr {
             },
             Expr::List(items) => Expr::List(items.iter().map(f).collect::<Result<_, _>>()?),
             Expr::Tuple(items) => Expr::Tuple(items.iter().map(f).collect::<Result<_, _>>()?),
-            Expr::Assign { name, params, value, domain } => Expr::Assign {
+            Expr::Assign { name, params, pieces } => Expr::Assign {
                 name: name.clone(),
                 params: params.clone(),
-                value: Box::new(f(value)?),
-                domain: domain.as_deref().map(&mut f).transpose()?.map(Box::new),
+                pieces: pieces
+                    .iter()
+                    .map(|p| {
+                        Ok(Piece {
+                            value: f(&p.value)?,
+                            condition: p.condition.as_ref().map(&mut f).transpose()?,
+                        })
+                    })
+                    .collect::<Result<_, E>>()?,
             },
             Expr::Matrix(rows) => Expr::Matrix(
                 rows.iter()
@@ -265,10 +320,13 @@ impl Expr {
             Expr::Symbol(name) => {
                 out.insert(name.clone());
             }
-            Expr::Assign { params: Some(params), value, domain, .. } => {
-                let mut inner = value.free_symbols();
-                if let Some(domain) = domain {
-                    inner.append(&mut domain.free_symbols());
+            Expr::Assign { params: Some(params), pieces, .. } => {
+                let mut inner = BTreeSet::new();
+                for piece in pieces {
+                    piece.value.collect_symbols(&mut inner);
+                    if let Some(condition) = &piece.condition {
+                        condition.collect_symbols(&mut inner);
+                    }
                 }
                 for p in params {
                     inner.remove(p);
