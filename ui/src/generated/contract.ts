@@ -85,6 +85,7 @@ export type Command =
   | "python_open_file"
   | "python_save_bytes"
   | "python_set_files"
+  | "python_to_graphics"
   | "recent_files"
   | "recover"
   | "recoverable"

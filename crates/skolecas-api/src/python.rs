@@ -15,6 +15,7 @@ use skolecas_expr::{Message, msg};
 
 use crate::errors::Reason;
 use crate::files::done;
+use crate::python_graphics::PythonSeries;
 use crate::rpc::FileChooser;
 use crate::wire::{arguments, reply};
 use crate::{Host, Session, base64};
@@ -112,7 +113,7 @@ impl Session {
 }
 
 pub(crate) fn handles(command: &str) -> bool {
-    matches!(command, "python_files" | "python_set_files")
+    matches!(command, "python_files" | "python_set_files" | "python_to_graphics")
 }
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
@@ -121,6 +122,9 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         "python_set_files" => {
             host.session.python_set_files(arguments::<SetFiles>(args)?.files)?;
             reply(serde_json::Map::new())
+        }
+        "python_to_graphics" => {
+            reply(host.session.python_to_graphics(arguments::<PythonSeries>(args)?)?)
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

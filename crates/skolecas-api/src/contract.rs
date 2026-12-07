@@ -113,6 +113,7 @@ pub const WRITE_COMMANDS: &[&str] = &[
     "probability_save",
     "protocol_step",
     "python_set_files",
+    "python_to_graphics",
     "recover",
     "redo",
     "refresh_pending",

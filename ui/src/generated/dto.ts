@@ -392,6 +392,49 @@ export interface PythonOpened {
   text: string;
 }
 
+export type SeriesKind = "line" | "points";
+
+/** En serie fra plottet. */
+export interface PythonSeriesItem {
+  /** `label=` fra matplotlib, eller tom. */
+  name: string;
+  kind: SeriesKind;
+  points: [number, number][];
+}
+
+/** Det Python sender til grafikken. */
+export interface PythonSeries {
+  series: PythonSeriesItem[];
+  /** Plottets `xlim` og `ylim`; blir grafikkutsnittet. */
+  view?: Bounds;
+}
+
+/** En serie som hadde flere punkter enn taket. */
+export interface PythonThinned {
+  /** Navnet på punktlisten. */
+  name: string;
+  /** Antall punkter Python sendte (endelige). */
+  from: number;
+  /** Antall punkter som ble igjen. */
+  to: number;
+}
+
+/** Svaret på `python_to_graphics`. */
+export interface PythonSent {
+  /** Nye objekter: punktlistene og polylinjene, i rekkefølgen de ble laget. */
+  created: string[];
+  /** Punktlister som fantes fra før og fikk nye punkter. */
+  updated: string[];
+  thinned: PythonThinned[];
+  /** Id-ene til objektene som ble laget eller endret. */
+  ids: number[];
+  /**
+   * Utsnittet som ble satt. `null` når Python ikke sendte ett, eller det ikke var gyldig
+   * (grensene må være endelige, med min under maks). Grensesnittet viser det det får her.
+   */
+  view: Bounds | null;
+}
+
 /** Det en sletting fjernet. */
 export interface DeleteReport {
   /** Objektet det ble bedt om å slette. */

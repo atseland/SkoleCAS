@@ -82,7 +82,7 @@ Det som er bygget (Rust, bølge 1). Typene står i `ui/src/generated/dto.ts` og
 | `python_open_file` | fil, leser | `{ purpose: "program" \| "data" }` | `PythonOpened { cancelled, name, text }` |
 | `python_export_file` | fil, skriver | `{ name, text }` | `Done { done }` |
 | `python_save_bytes` | fil, skriver | `{ name, base64 }` | `Done { done }` |
-| `python_to_graphics` | skriv | `PythonSeries` (under) | `PythonSent` (ikke bygd ennå) |
+| `python_to_graphics` | skriv | `PythonSeries` (under) | `PythonSent` |
 
 - `python_set_files` er ikke en redigering i angreloggen, men gjør dokumentet ulagret og kommer med
   i sikkerhetskopien. Grensesnittet sender hele settet, samlet med `coalescing`. Et sett som bare er
@@ -104,12 +104,48 @@ Det som er bygget (Rust, bølge 1). Typene står i `ui/src/generated/dto.ts` og
   | status`; størrelsene er en av `PYTHON_FONT_SIZES` (12 til 32), `split` mellom
   `PYTHON_SPLIT_MIN` og `PYTHON_SPLIT_MAX` (25 til 75). Ugyldige verdier blir standard (15, 24, 50).
 
-### Send til grafikk (ikke bygd ennå)
+### Send til grafikk (`python_graphics.rs`)
 
-`PythonSeries { series: [{ name, kind: "line" | "points", points: [[x, y], …] }], view?: { xmin,
-xmax, ymin, ymax } }`. Hver serie blir en punktliste; `line` får i tillegg `Polylinje(liste)`. Alt i
-ett angresteg (`construction.transaction`, som `stats_to_graphics`). `PythonSent { ids, thinned:
-[{ name, from, to }] }` sier hvilke serier som ble tynnet ut.
+Inn: `PythonSeries { series: PythonSeriesItem[], view?: Bounds }`, der `PythonSeriesItem { name,
+kind: "line" | "points", points: [x, y][] }`. `name` er `label=` fra matplotlib eller tom; `line` er
+`plot`, `points` er `scatter`; `view` er plottets `xlim`/`ylim`. Ut: `PythonSent { created, updated,
+thinned: { name, from, to }[], ids, view }`. Bygges som `Expr` (ingen tekst limes sammen) og er ett
+angresteg (`construction.transaction`, som `stats_to_graphics`); ved feil er ingenting endret.
+
+Valgene under er agentens forslag (2026-12-07), ikke brukerens beslutninger, bortsett fra det
+orkestratoren bestemte om ny sending av samme navn.
+
+- **Objekter:** hver serie blir en punktliste; `line` får i tillegg `Polylinje(liste)`.
+  Punktlisten er synlig også for `line`.
+- **Navn på listen:** `label=` med matte mellom `$` og alt som ikke er bokstav eller siffer fjernet
+  (`Måling 1` blir `Måling1`, høyst 30 tegn). Brukes ikke navnet (starter ikke med bokstav, avvist
+  av objektmodellen som `sin` eller `x`, eller tomt), blir det `data1`, `data2` … (første ledige,
+  som `stats_to_graphics`). Det er alltid nye objekter: serier uten `label=` oppdaterer aldri noe.
+- **Navn på polylinjen:** listenavnet + `Linje` (`målingLinje`), med `2`, `3` … når navnet er tatt av
+  noe annet.
+- **Ny sending av samme navn:** finnes det en punktliste (bare punkter, definert som uttrykk) med
+  navnet fra `label=`, defineres den på nytt med de nye punktene i samme angresteg, så det som
+  bygger på den (`PunktPå`, regresjon, `Polylinje`) følger med. Mangler polylinjen for en `line`,
+  lages den; finnes den, røres den ikke. Er navnet tatt av noe som ikke er en punktliste (tall,
+  liste av tall …), brukes neste ledige variant (`navn2`, `navn3` …). Samme navn to ganger i én
+  sending gir den andre en variant. `updated` har listenavnene som ble gjenbrukt, `created` har nye
+  lister og polylinjer.
+- **Tak:** høyst 5 000 punkter per serie (`MAX_POINTS`) og 50 serier per sending. Over taket tynnes
+  serien med første og siste punkt beholdt: `line` med største-trekant-i-bøtte (bevarer formen, også
+  en enkelt topp), `points` med jevn stride. `thinned` sier navn, antall før og etter; grensesnittet
+  bør vise det. Punkter med NaN eller ±∞ hoppes over (før tellingen mot taket).
+- **Feil** (ingenting endres): `python.noSeries` (ingen serier), `python.tooManySeries`,
+  `python.emptySeries` (serie uten endelige punkter; `number` er plassen, fra 1), og feil fra
+  objektmodellen (f.eks. at en omdefinert liste ville gjort noe som bygger på den ugyldig).
+- **Utsnitt:** gyldig `view` (endelige tall, min under maks) settes som utsnittet til `graphics`
+  og lagres med dokumentet, men er ikke en redigering i angreloggen: å angre fjerner objektene, men
+  utsnittet blir stående. Svaret har `view` med det som ble satt (`null` når det manglet eller var
+  ugyldig). Grensesnittet eier utsnittet mens det lever, så det må bruke `view` fra svaret
+  (ellers overskriver dets neste `set_view_state` det).
+- **`Polylinje(data1)`:** sjekket i `tests/python_graphics.rs`: er `data1` definert, leses det som ett
+  navn i skrevet tekst (`Polylinje(data1)`, `PunktPå(s, 0.5)` virker). Et flerbokstavsnavn som ikke
+  er definert, leses derimot som et produkt (`rekke = {1, 2}` gir «likning må inneholde x eller y»);
+  det rammer bare tekst som skrives inn, ikke denne kommandoen, som bygger `Expr::Symbol` direkte.
 
 ## Eierskap per bølge
 
