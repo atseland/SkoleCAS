@@ -59,6 +59,7 @@
   "error.cas.zeroEverywhere": "The expression is zero for all values.",
   "error.cas.infinitelyManyPoints": "There are infinitely many points. Give an interval.",
   "error.cas.limitNoDomain": "The limit does not exist: the function is not defined as the variable goes that way.",
+  "error.cas.limitSide": "The fourth argument of Limit is + for the limit from above or - for the limit from below. Leave it out for a two-sided limit.",
   "error.cas.expectedNumber": "Expected a number.",
   "error.cas.invalidInterval": "Invalid interval.",
   "error.cas.assumptionForm": "Assumptions must have the form v > 0, v >= 0, v < 0, v <= 0 or v != 0.",

@@ -6,6 +6,7 @@ import { documentEpoch, onNewDocument } from "../documentScope";
 import { arrowNav } from "../focus";
 import { errorText, t } from "../i18n";
 import { insert } from "../keyboard";
+import { rowLines } from "../lists";
 import { app, setApp, setTool, tool } from "../layout";
 import { casRows, change, fail, objects } from "../state";
 import "../styles/cas.css";
@@ -298,7 +299,7 @@ export default function CasPanel() {
                         <Show when={saved().result.length > 0}>
                           <Clip>
                             <output>
-                              <ResultLines lines={saved().result} />
+                              <ResultLines lines={rowLines(saved())} />
                             </output>
                           </Clip>
                         </Show>

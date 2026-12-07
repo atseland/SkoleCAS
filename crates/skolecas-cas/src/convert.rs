@@ -91,10 +91,10 @@ fn conditional(args: &[Expr]) -> Result<Node> {
 }
 
 /// Er vilkåret sant? Regnes eksakt (`0.1 + 0.2 > 0.3` er usant). `None` når det ikke kan avgjøres.
-fn truth(test: &Expr) -> Result<Option<bool>> {
+pub(crate) fn truth(test: &Expr) -> Result<Option<bool>> {
     let compared = |lhs: &Expr, rhs: &Expr| -> Result<Option<i8>> {
         let difference = simplify::simplify(&node::sub(build(lhs)?, build(rhs)?))?;
-        Ok(simplify::sign(&difference))
+        Ok(simplify::sign_proven(&difference))
     };
     Ok(match test {
         Expr::Relation { op, lhs, rhs } => compared(lhs, rhs)?.map(|s| match op {

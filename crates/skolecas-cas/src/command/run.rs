@@ -299,9 +299,19 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
 
 fn limit(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (f, hint) = function(first)?;
+    // Siste argument `+` eller `-` (tekst fra parseren) velger ensidig grense.
+    let (rest, above) = match rest {
+        [_, _, Expr::Text(t)] => match t.as_str() {
+            "+" => (&rest[..2], Some(true)),
+            "-" | "−" => (&rest[..2], Some(false)),
+            _ => return Err(CasError::InvalidInput(msg!("cas.limitSide"))),
+        },
+        [_, _, _] => return Err(CasError::InvalidInput(msg!("cas.limitSide"))),
+        _ => (rest, None),
+    };
     match rest {
-        [a] => crate::limit(&f, &variable_of(&f, hint)?, a),
-        [v, a] => crate::limit(&f, symbol(v).ok_or_else(wrong)?, a),
+        [a] => crate::limit_side(&f, &variable_of(&f, hint)?, a, above),
+        [v, a] => crate::limit_side(&f, symbol(v).ok_or_else(wrong)?, a, above),
         _ => Err(wrong()),
     }
 }
