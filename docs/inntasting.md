@@ -49,9 +49,26 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
   - En kommando som ikke støtter delt forskrift ennå, gir en tydelig melding, aldri et stille feil svar.
 - **Visning (forslag).** Klamme med én rad per bit, både i CAS-raden og i algebrafeltet. Semikolon i inndata vises som ny linje.
 
+## Åpne punkter etter rådgiverens gjennomgang (forslag, venter på brukeren)
+- R2 slik den står, tillater `Sum(k², k, 1, 10)` (ett element foran valgene), mens tabellen sier at komma summerer tallene. Regelen må gjelde per kommando, eller valgene må alltid stå etter `;`.
+- Variadiske tallkommandoer (`Sum(2,5)`) åpner igjen hullet for desimalkomma. Siden A8 er utsatt: i denne runden tar `Sum`/`Produkt`/`Maks`/`Min`/`Snitt`/`Median` en liste (`Liste(…)` eller et navn), ikke nakne tall.
+- Biter med parametre (`a x² + 3x − 4, x < −2`) og symbolske knekkpunkter (`x < k`). Overlapp kan bare sjekkes når grensene er tall. Ellers står bitene i den rekkefølgen eleven skrev dem.
+- `Grense(f'(x), x, −2, −)` i et knekkpunkt som `Deriver` har tatt ut, må virke (ensidig grense per bit).
+- Følger under R2: `a(n) := 2n + 1, n >= 1` er i dag en funksjon med reell definisjonsmengde (F9).
+- NLøs med betingelse (`NLøs({x³ − x = 0.2, x >= 0})`) gir `cas.numericSystem` i dag. Løs med betingelse gir det samme som intervallformen (testet).
+
+## Akseptkontrakt (forslag)
+Eksamensoppgavene om kontinuitet i gap-settet skal kunne løses slik eleven gjør det for hånd: definer f, ta ensidige grenser, sett dem lik og løs. Det gjelder r1-eks-2026h-d2-o2a, r1-eks-2025h-d2-o2b-ab, r1-eks-2025h-d2-o2b-ck, r1-eks-2025v-d2-o3 og s1-eks-26h-d2-2. Bare uttrykkene står i testene, aldri oppgavetekst.
+
+## Porter (forslag)
+- Bølge 1 inneholder en test som kjører hver kommando i `COMMANDS` på en f med to biter. Den skal enten regne riktig eller gi meldingen om manglende støtte, aldri et stille svar.
+- Gap-settet skrives om mekanisk til ny syntaks før bølge 1 flettes inn. Porten er at `vaar_svar` er uendret for hele settet.
+- Tester for skrivemåter som fjernes, skrives om, de slettes ikke. Det gjelder F21 og trig på intervall.
+- E2e for de berørte filene kjøres på dagens main før parseren endres, som grunnlinje.
+
 ## Rekkefølge (forslag)
 Delte filer har én eier per bølge (CLAUDE.md). Parseren og `Expr` er delt av alt, så de bygges først av én agent.
-1. **Bølge 1, én agent:**
+1. **Bølge 1, én agent, i to steg etter hverandre.** Steg 1a er parser, AST, lagring, visning og porten for kommandoer. Steg 1b er kommandoenes argumentformer, hjelpetekster og gap-sakene.
    - parser og AST: `;`-grupper i kall og definisjoner, `Piece`, `Liste(…)`, `Matrise(…)`, kontroll av overlapp
    - lagring i `Binding`/`Definition`, visning med klamme
    - hjelpetekster og eksempler skrives om
