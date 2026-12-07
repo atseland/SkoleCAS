@@ -507,6 +507,17 @@ impl Speaker {
             }
             return said;
         }
+        // `Alle(x, y)`: alle verdier av de ukjente er løsning.
+        if name == skolecas_cas::ALL {
+            let names: Vec<String> = args.iter().map(|a| self.say(a, false)).collect();
+            let and = format!(" {} ", self.t("og", "og", "and"));
+            let all = self.t(
+                "kan være alle reelle tall",
+                "kan vere alle reelle tal",
+                "are any real numbers",
+            );
+            return format!("{} {all}", names.join(&and));
+        }
         if let [x] = args
             && let Some(word) = self.matrix_word(name)
         {

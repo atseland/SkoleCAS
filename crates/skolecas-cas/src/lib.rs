@@ -59,7 +59,7 @@ pub use analysis::PointKind;
 pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
 pub use command::command_names;
 pub use command::{Mode, Where, command_op, eval_command, eval_graph, is_command};
-pub use condition::{Assumptions, Sign, display_latex, display_text};
+pub use condition::{ALL, Assumptions, Sign, all_unknowns, display_latex, display_text};
 pub use constraint::computed_scope;
 pub use error::{CasError, Result};
 pub use graph::{
@@ -119,6 +119,7 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
                 .collect::<Result<_>>()?,
         },
         Expr::Text(_) => expr.clone(),
+        Expr::Call { name, .. } if name == condition::ALL => expr.clone(),
         Expr::Call { name, args } if name == condition::WHEN => {
             let mut out = Vec::with_capacity(args.len());
             for (i, a) in args.iter().enumerate() {
@@ -335,7 +336,13 @@ pub fn solve_assuming(
                 Ok(out)
             }
             _ if vars.len() > 1 => solve::system(std::slice::from_ref(&expr), vars),
-            _ => solve::single(&expr, &unknown(&expr, vars)?, domain, assumptions),
+            _ => {
+                let var = unknown(&expr, vars)?;
+                match solve::linear_cases(&expr, &var, domain, assumptions)? {
+                    Some(cases) => Ok(cases),
+                    None => solve::single(&expr, &var, domain, assumptions),
+                }
+            }
         }
     })
 }

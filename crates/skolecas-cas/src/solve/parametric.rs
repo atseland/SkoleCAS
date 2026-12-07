@@ -317,6 +317,33 @@ pub(crate) fn single(
         .collect()
 }
 
+/// En likning som er lineær i den ukjente med parametre i koeffisientene og ingen
+/// definisjonsbetingelser på den ukjente: samme casedrøfting som et likningssett (`cases.rs`).
+/// `None` når likningen ikke har den formen eller drøftingen ikke lar seg gjøre; kalleren løser
+/// den da som en vanlig likning med parametre.
+pub(crate) fn linear_cases(
+    expr: &Expr,
+    var: &str,
+    domain: Domain,
+    assumptions: &Assumptions,
+) -> Result<Option<Vec<Solution>>> {
+    let parameters = expr.free_symbols().iter().any(|s| s != var);
+    if !parameters || domain != Domain::Real || !assumptions.is_empty() {
+        return Ok(None);
+    }
+    let numerator = numerator(&convert::difference(expr)?)?;
+    let mut domain_conditions = Vec::new();
+    constraint::as_written(expr, var, &mut domain_conditions);
+    if !domain_conditions.is_empty() || linear::linear_row(&numerator, &[var.to_owned()])?.is_none()
+    {
+        return Ok(None);
+    }
+    match system(std::slice::from_ref(expr), &[var.to_owned()]) {
+        Err(CasError::CannotSolve | CasError::Unsupported(_)) => Ok(None),
+        other => other.map(Some),
+    }
+}
+
 /// Står den ukjente i grunntallet til en potens med bokstaver i eksponenten?
 pub(super) fn symbolic_power(e: &Expr, var: &str) -> bool {
     matches!(e, Expr::Binary { op: BinaryOp::Pow, lhs, rhs }

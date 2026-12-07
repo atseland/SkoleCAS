@@ -21,6 +21,17 @@ use crate::simplify::simplify;
 /// Kallet som bærer en betinget løsning: `Når(x = a^2, a >= 0)`.
 pub(crate) const WHEN: &str = "Når";
 
+/// Kallet som sier at alle verdier av flere ukjente er løsning: `Alle(x, y)`, vist `x, y ∈ ℝ`.
+pub const ALL: &str = "Alle";
+
+/// De ukjente i `Alle(x, y)`.
+pub fn all_unknowns(e: &Expr) -> Option<&[Expr]> {
+    match e {
+        Expr::Call { name, args } if name == ALL => Some(args),
+        _ => None,
+    }
+}
+
 /// Hva som antas om fortegnet til et symbol.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sign {
@@ -338,7 +349,7 @@ fn parts(e: &Expr) -> Option<(&Expr, &[Expr])> {
 }
 
 fn conditional(e: &Expr) -> bool {
-    parts(e).is_some() || e.children().iter().any(|c| conditional(c))
+    parts(e).is_some() || all_unknowns(e).is_some() || e.children().iter().any(|c| conditional(c))
 }
 
 pub(crate) fn symbol_for(op: RelOp) -> (&'static str, &'static str) {
@@ -451,7 +462,39 @@ fn plain(e: &Expr, latex: bool) -> String {
     if latex { to_latex(e) } else { to_text(e) }
 }
 
+/// `x, y ∈ ℝ`: alle verdier av de ukjente er løsning.
+fn everything(unknowns: &[Expr], latex: bool) -> String {
+    let names: Vec<String> = unknowns.iter().map(|u| plain(u, latex)).collect();
+    let (member, set) = if latex { (r"\in", r"\mathbb{R}") } else { ("∈", "ℝ") };
+    format!("{} {member} {set}", names.join(", "))
+}
+
+/// Har løsningene ulike betingelser (tilfeller)? Flere løsninger under de samme betingelsene
+/// (`x = ±√a når a ≥ 0`) er ikke tilfeller.
+fn distinct_cases(items: &[Expr]) -> bool {
+    let conditions = |i: &Expr| parts(i).map(|(_, c)| c.to_vec());
+    items.iter().all(|i| parts(i).is_some())
+        && items.iter().any(|i| conditions(i) != conditions(&items[0]))
+}
+
+/// Én rad i klammen for flere tilfeller: løsningen og betingelsene den gjelder under.
+fn case_row(e: &Expr) -> String {
+    match parts(e) {
+        Some((base, conditions)) if !conditions.iter().any(angle::is_marker) => {
+            let relations: Vec<String> =
+                conditions.iter().map(|c| condition_text(c, true)).collect();
+            let (when, and) = (msg!("word.when").localized(), msg!("word.and").localized());
+            let joiner = format!(r" \text{{ {and} }} ");
+            format!(r"{} & \text{{{when} }} {}", display(base, true), relations.join(&joiner))
+        }
+        _ => display(e, true),
+    }
+}
+
 fn display(e: &Expr, latex: bool) -> String {
+    if let Some(unknowns) = all_unknowns(e) {
+        return everything(unknowns, latex);
+    }
     if !conditional(e) {
         return plain(e, latex);
     }
@@ -464,6 +507,11 @@ fn display(e: &Expr, latex: bool) -> String {
     }
     match e {
         Expr::List(items) => alternatives(items, latex).unwrap_or_else(|| {
+            // Flere tilfeller i LaTeX: en klamme med én rad per tilfelle, som delt forskrift.
+            if latex && items.len() > 1 && distinct_cases(items) {
+                let rows: Vec<String> = items.iter().map(case_row).collect();
+                return skolecas_expr::cases_block(&rows);
+            }
             let items: Vec<String> = items.iter().map(|i| display(i, latex)).collect();
             if latex {
                 format!(r"\left\{{{}\right\}}", items.join(", "))

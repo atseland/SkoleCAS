@@ -33,6 +33,7 @@ pub(crate) fn is_statement(expr: &Expr) -> bool {
         Expr::Equation { .. } | Expr::Relation { .. } | Expr::Assign { .. } => true,
         Expr::List(items) => items.iter().any(is_statement),
         // Betingede løsninger: `Når(x = …, …)`.
+        Expr::Call { name, .. } if name == skolecas_cas::ALL => true,
         Expr::Call { args, .. } => args.first().is_some_and(is_statement),
         _ => false,
     }

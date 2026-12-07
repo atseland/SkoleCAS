@@ -306,10 +306,19 @@ const EXPECTED: &[(&str, &str)] = &[
     ("Løs(E = 1/2 m v^2, {m > 0, E > 0, v > 0}; v)", "{v = sqrt(2)*sqrt(E/m)}"),
     ("Løs(A = π r^2; r)", "{r = -sqrt(A)/sqrt(π) når A ≥ 0, r = sqrt(A)/sqrt(π) når A ≥ 0}"),
     ("Løs(A = π r^2, r > 0; r)", "{r = sqrt(A)/sqrt(π) når A > 0}"),
-    ("Løs(s = v0 t + 1/2 a t^2; a)", "{a = (-2*t*v0 + 2*s)/t^2 når t ≠ 0}"),
+    (
+        "Løs(s = v0 t + 1/2 a t^2; a)",
+        "{a = (-2*t*v0 + 2*s)/t^2 når t ≠ 0, a = a når t = 0 og s = 0, {} når t = 0 og s ≠ 0}",
+    ),
     ("Løs(1/f = 1/a + 1/b; b)", "{b = a*f/(a - f) når a ≠ 0 og f ≠ 0 og a ≠ f}"),
-    ("Løs(p V = n R T; T)", "{T = V*p/(R*n) når R ≠ 0 og n ≠ 0}"),
-    ("Løs(y = a x + b; x)", "{x = (-b + y)/a når a ≠ 0}"),
+    (
+        "Løs(p V = n R T; T)",
+        "{T = V*p/(R*n) når R ≠ 0 og n ≠ 0, T = T når R = 0 og V = 0, T = T når R = 0 og p = 0 og V ≠ 0, T = T når n = 0 og V = 0 og R ≠ 0, T = T når n = 0 og p = 0 og R ≠ 0 og V ≠ 0, {} når R = 0 og V ≠ 0 og p ≠ 0, {} når n = 0 og R ≠ 0 og V ≠ 0 og p ≠ 0}",
+    ),
+    (
+        "Løs(y = a x + b; x)",
+        "{x = (-b + y)/a når a ≠ 0, x = x når a = 0 og b = y, {} når a = 0 og b ≠ y}",
+    ),
     (
         "Løs(K = K0 (1 + r/100)^n; n)",
         "{n = ln(K/K0)/ln(r/100 + 1) når K/K0 > 0 og K0 ≠ 0 og r ≠ 0 og r > -100}",
@@ -322,7 +331,7 @@ const EXPECTED: &[(&str, &str)] = &[
     ("Løs(x^2 = a, a > 0; x)", "{x = -sqrt(a), x = sqrt(a)}"),
     ("Løs(x^2 = 4, x > 0; x)", "{x = 2}"),
     ("Løs(x^2 = 4, x < 0)", "{x = -2}"),
-    ("Løs(a x = a b; x)", "{x = b når a ≠ 0}"),
+    ("Løs(a x = a b; x)", "{x = b når a ≠ 0, x = x når a = 0}"),
     ("Løs(sign(x) > 0; x)", "{x > 0}"),
     ("Løs(sign(x - 2) <= 0; x)", "{x <= 2}"),
     ("Løs(sign(x) != 0; x)", "{x < 0, x > 0}"),

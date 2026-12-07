@@ -53,7 +53,7 @@ pub fn to_latex(e: &Expr) -> String {
                         None => to_latex(&p.value),
                     })
                     .collect();
-                return format!(r"{head} = \begin{{cases}} {} \end{{cases}}", rows.join(r" \\ "));
+                return format!("{head} = {}", cases_block(&rows));
             };
             let tail =
                 domain.as_ref().map_or_else(String::new, |d| format!(r",\; {}", domain_latex(d)));
@@ -357,7 +357,7 @@ fn call(name: &str, args: &[Expr]) -> String {
     if let Some((main, options)) = equation_set(name, args) {
         // Likningssett: klamme med én likning (eller betingelse) per linje, valgene etter den.
         let rows: Vec<String> = main.iter().map(to_latex).collect();
-        let set = format!(r"\begin{{cases}} {} \end{{cases}}", rows.join(r" \\ "));
+        let set = cases_block(&rows);
         let inside = match options {
             Some(options) => format!("{set}; {}", join(options)),
             None => set,
@@ -432,5 +432,10 @@ fn cases(args: &[Expr]) -> String {
         let word = msg!("word.caseElse").localized();
         rows.push(format!(r"{} & \text{{{word}}}", to_latex(otherwise)));
     }
+    cases_block(&rows)
+}
+
+/// En klamme med én rad per element: delt forskrift, likningssett og svar med flere tilfeller.
+pub fn cases_block(rows: &[String]) -> String {
     format!(r"\begin{{cases}} {} \end{{cases}}", rows.join(r" \\ "))
 }

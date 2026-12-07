@@ -90,14 +90,18 @@ fn cases_show_in_latex() {
         panic!("feil")
     };
     let latex = row.output.unwrap().latex;
-    assert!(latex.contains(r"\text{ når } a = 2") && latex.contains(r"\text{ når } a \neq 2"));
+    // Ett tilfelle per rad i en klamme.
+    assert_eq!(
+        latex,
+        r"\begin{cases} x = -y + 2 & \text{når } a = 2 \\ \left\{\right\} & \text{når } a \neq 2 \end{cases}"
+    );
 }
 
 #[test]
 fn a_set_where_every_unknown_is_free_for_one_value() {
     assert_eq!(
         run("Løs(a x = 0, a y = 0; x, y)"),
-        "{{x = 0, y = 0} når a ≠ 0, {x = x, y = y} når a = 0}"
+        "{{x = 0, y = 0} når a ≠ 0, x, y ∈ ℝ når a = 0}"
     );
 }
 

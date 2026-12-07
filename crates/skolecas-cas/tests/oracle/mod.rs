@@ -1243,11 +1243,26 @@ pub fn conditional(input: &Expr, var: &str, sols: &[Solution], signs: &[(&str, f
         );
         let allowed = |x: f64| assumed(var).is_none_or(|s| s * x > 0.0);
         let mut found = Vec::new();
+        // Under betingelsene er alle verdier løsning (`x = x`): da er det ingen rot å lete etter.
+        let mut everything = false;
         for s in sols {
             let Solution::Values { values, conditions, .. } = s else {
                 return Err(format!("uventet svar {s:?}"));
             };
-            let e = &values[0].1;
+            // `{}` når a = 0: ingen løsning under betingelsene; røttene sjekkes under.
+            let Some((_, e)) = values.first() else {
+                if conditions.iter().all(|c| truth(c, &env)) {
+                    used += 1;
+                }
+                continue;
+            };
+            if matches!(e, Expr::Symbol(v) if v == var) {
+                if conditions.iter().all(|c| truth(c, &env)) {
+                    used += 1;
+                    everything = true;
+                }
+                continue;
+            }
             let extra: Vec<String> =
                 symbols(e).into_iter().filter(|n| !params.contains(n)).collect();
             let range: Vec<i64> = if extra.is_empty() { vec![0] } else { (-60..=60).collect() };
@@ -1291,8 +1306,11 @@ pub fn conditional(input: &Expr, var: &str, sols: &[Solution], signs: &[(&str, f
         // Periodiske familier rekker bare så langt som de heltallene vi prøver.
         let periodic = sols.iter().any(|s| {
             matches!(s, Solution::Values { values, .. }
-                if symbols(&values[0].1).iter().any(|n| !params.contains(n)))
+                if values.first().is_some_and(|(_, e)| symbols(e).iter().any(|n| !params.contains(n))))
         });
+        if everything {
+            continue;
+        }
         let reach = if periodic {
             found.iter().fold(0.0, |m: f64, x| m.max(x.abs())).min(30.0)
         } else {
