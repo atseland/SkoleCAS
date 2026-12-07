@@ -89,7 +89,7 @@ fn bound_variables_override_constants_and_objects() {
     let p = add(&mut c, "p = Produkt(e; e, 1, 4)");
     assert_eq!(result(&c, p), "24");
     add(&mut c, "n = 4");
-    let q = add(&mut c, "L = Følge(n^2, n, 1, 3)");
+    let q = add(&mut c, "L = Følge(n^2; 1 <= n <= 3)");
     assert_eq!(result(&c, q), "{1, 4, 9}");
     let total = add(&mut c, "T = Sum(k; k, 1, n)");
     assert_eq!(result(&c, total), "10");

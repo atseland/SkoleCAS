@@ -45,10 +45,15 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
             }
             None => {}
         },
+        Expr::Call { args, .. } if expr.as_options().is_some() => {
+            for a in args {
+                scan_into(state, a, bound, sliders, out);
+            }
+        }
         Expr::Call { name, args } => {
             match reading(name, args, &lookup) {
-                Some(Reading::Series(_)) => {
-                    let flat = series_flat(args);
+                Some(Reading::Series(kind)) => {
+                    let flat = series_flat(kind, args);
                     let args: &[Expr] = &flat;
                     if let Some((var, body)) = series_body(args) {
                         let mut inner = bound.clone();
@@ -84,7 +89,7 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
             }
             // Også en sum uten brukbar løpevariabel leses som CAS-kommandoen.
             if let Some(kind) = family(name) {
-                let variables = command_variables(kind, args, &lookup);
+                let variables = command_variables(kind, &command_view(kind, args), &lookup);
                 let mut inner = bound.clone();
                 inner.extend(variables);
                 // Ukjente i likninger er parametre i svaret, ikke glidere.

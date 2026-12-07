@@ -83,8 +83,12 @@ pub(super) fn series(name: &str, args: &[Expr]) -> Option<Series> {
 }
 
 /// Argumentene til en rekke eller følge som flate ledd: leddet, variabelen og grensene.
-pub(super) fn series_flat(args: &[Expr]) -> std::borrow::Cow<'_, [Expr]> {
-    match commands::series_arguments(args) {
+pub(super) fn series_flat(kind: Series, args: &[Expr]) -> std::borrow::Cow<'_, [Expr]> {
+    let flat = match kind {
+        Series::Sequence => skolecas_expr::sequence::finite_arguments(args).ok(),
+        _ => commands::series_arguments(args),
+    };
+    match flat {
         Some(flat) => std::borrow::Cow::Owned(flat),
         None => std::borrow::Cow::Borrowed(args),
     }
@@ -194,6 +198,23 @@ pub(super) fn symbols_in(e: &Expr) -> Vec<String> {
     }
 }
 
+/// Argumentene i den rekkefølgen `command_variables` leser dem: likning, ukjente, betingelser.
+/// `Løs(likninger, betingelser; ukjente)` har de ukjente som valg etter semikolonet.
+pub(super) fn command_view(kind: Family, args: &[Expr]) -> std::borrow::Cow<'_, [Expr]> {
+    match Expr::call_groups("", args) {
+        (main, Some(options)) if matches!(kind, Family::Solve | Family::NumericSolve) => {
+            let unknowns = match options {
+                [one] => one.clone(),
+                many => Expr::List(many.to_vec()),
+            };
+            let first = main.iter().take(1).cloned();
+            let rest = main.iter().skip(1).cloned();
+            std::borrow::Cow::Owned(first.chain([unknowns]).chain(rest).collect())
+        }
+        _ => std::borrow::Cow::Borrowed(args),
+    }
+}
+
 /// Variablene kommandoen regner med; de settes ikke inn selv om navnet er definert.
 pub(super) fn command_variables(
     kind: Family,
@@ -212,7 +233,7 @@ pub(super) fn command_variables(
         // `Løs(likning, x, antakelse)`.
         (Family::Solve, 3..) => at(1),
         (Family::Derivative, 3) => at(1),
-        (Family::NumericSolve, 2 | 4) => at(1),
+        (Family::NumericSolve, 2..) => at(1),
         (Family::Integral, 2 | 4) => at(1),
         (Family::Substitute, 2 | 3) => at(1),
         (Family::Limit, 3 | 4) => at(1),

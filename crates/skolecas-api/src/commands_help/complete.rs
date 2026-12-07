@@ -322,9 +322,16 @@ fn insertion(
     }
     let mut text = format!("{name}(");
     let mut places = Vec::new();
+    let options = if form.variadic() {
+        None
+    } else {
+        skolecas_expr::commands::options_after(name, form.named())
+    };
     for (i, param) in form.named().iter().enumerate() {
         let param = localize::param(param, language);
-        if i > 0 {
+        if options == Some(i) {
+            text.push_str("; ");
+        } else if i > 0 {
             text.push_str(", ");
         }
         let from = utf16(&text);
@@ -737,7 +744,7 @@ fn rename(text: &str, renames: &[(String, String)]) -> String {
     let mut rest = text;
     let mut quoted = false;
     while let Some(c) = rest.chars().next() {
-        if !quoted && c.is_alphabetic() {
+        if !quoted && is_word(c) {
             let end = rest.find(|c| !(is_word(c) || c == '\'')).unwrap_or(rest.len());
             let word = &rest[..end];
             let called = rest[end..].starts_with('(');

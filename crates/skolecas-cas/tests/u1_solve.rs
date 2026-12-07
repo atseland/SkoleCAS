@@ -29,10 +29,10 @@ fn a_search_range_is_a_condition_in_the_set() {
 
 #[test]
 fn the_old_forms_are_errors_with_a_message() {
-    assert_eq!(shown("Løs(x^2 = 4; x)"), "FEIL: cas.solveUnknowns");
-    assert_eq!(shown("Løs(cos(x) = 1/2, 0 <= x <= 2pi; x)"), "FEIL: cas.solveUnknowns");
-    assert_eq!(shown("Løs(cos(x) = 1/2, 0 <= x <= 2pi)"), "FEIL: cas.solveInterval");
-    assert_eq!(shown("NLøs(sin(x) = 0.5, 6 <= x <= 12; x)"), "FEIL: cas.solveUnknowns");
+    assert_eq!(shown("Løs(x^2 = 4, x)"), "FEIL: cas.solveUnknowns");
+    assert_eq!(shown("Løs(cos(x) = 1/2, x, 0, 2pi)"), "FEIL: cas.solveUnknowns");
+    assert_eq!(shown("Løs(cos(x) = 1/2, 0, 2pi)"), "FEIL: cas.solveInterval");
+    assert_eq!(shown("NLøs(sin(x) = 0.5, x, 6, 12)"), "FEIL: cas.solveUnknowns");
 }
 
 #[test]
@@ -42,4 +42,11 @@ fn nsolve_takes_its_range_as_a_condition() {
     let found = shown("NLøs({x^3 - x = 0.2, x >= 0.5, x <= 2})");
     assert!(!found.starts_with("FEIL"), "{found}");
     assert_eq!(shown("NLøs(sin(x) = 0.5, x >= 6)"), "FEIL: cas.numericRange");
+}
+
+#[test]
+fn a_range_is_a_condition_even_when_it_is_empty_or_everything() {
+    assert_eq!(shown("Løs(sin(x) = 1/2, 6 <= x <= 0; x)"), "{}");
+    assert_eq!(shown("Løs(x = x, 0 <= x <= 1; x)"), "{0 <= x and x <= 1}");
+    assert_eq!(shown("KLøs(x^2 = 1, 0 <= x <= 1; x)"), "{x = 1}");
 }

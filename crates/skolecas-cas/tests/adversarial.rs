@@ -612,9 +612,7 @@ const MUST_REFUSE: &[&str] = &[
     "Vekstfaktor(15%)",
     "Løs(sin(x) > 1/2; x)",
     "Løs(sin(x) = 1/2, 0 <= x <= inf; x)",
-    "Løs(sin(x) = 1/2, 6 <= x <= 0; x)",
     "Løs(sin(x) = a, 0 <= x <= 6; x)",
-    "Løs(x = x, 0 <= x <= 1; x)",
     "Løs(floor(x) > 1, 0 <= x <= 6; x)",
     "Løs(sin(1/x) > 0, 0 <= x <= 1; x)",
     "Løs(sin(x) = 0, 0 <= x <= 10^9; x)",
@@ -623,7 +621,6 @@ const MUST_REFUSE: &[&str] = &[
     "Løs(x^n = 0; x)",
     "Løs(x^n = a, a < 0; x)",
     "Løs((x + 1)^n = -1; x)",
-    "KLøs(x^2 = 1, 0 <= x <= 1; x)",
     // Ressursvakter.
     "Utvid((x + y + z + w)^100)",
 ];

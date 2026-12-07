@@ -145,7 +145,7 @@ fn mixed_expressions_keep_their_kind_and_value() {
         ("Sum(l)", K::Number, 9.0),
         ("2 Sum(l) + Sum(n; n, 1, 3)", K::Number, 24.0),
         ("Produkt(l) - Produkt(n; n, 1, 3)", K::Number, 6.0),
-        ("Sum(Følge(n, n, 1, 4))", K::Number, 10.0),
+        ("Sum(Følge(n; 1 <= n <= 4))", K::Number, 10.0),
         ("Sum(n; n, 1, Antall(l))", K::Number, 6.0),
         ("Element(l, 3) + u*u", K::Number, 22.0),
         ("Sum({u*u, 1})", K::Number, 17.0),
@@ -160,7 +160,7 @@ fn mixed_expressions_keep_their_kind_and_value() {
         assert!((found - value).abs() < 1e-9, "{command}: {found}");
     }
     for (command, kind) in [
-        ("Følge(n, n, 1, 3)", K::List),
+        ("Følge(n; 1 <= n <= 3)", K::List),
         ("{u*u, Antall(l)}", K::List),
         ("u + Element({u, 2 u}, 2)", K::Point),
         ("Element({A, B}, 2) + u", K::Point),

@@ -231,6 +231,7 @@ fn is_condition(e: &Expr) -> bool {
     match e {
         Expr::Relation { .. } => true,
         Expr::Binary { op: BinaryOp::And, lhs, rhs } => is_condition(lhs) && is_condition(rhs),
+        Expr::List(items) => !items.is_empty() && items.iter().all(is_condition),
         _ => false,
     }
 }
@@ -345,19 +346,19 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
         _ => args,
     };
     let normalized;
-    let args = if matches!(command(op), Command::Solve | Command::ComplexSolve | Command::NumericSolve)
-    {
-        let wrong = || CasError::Arguments {
-            command: name.to_owned(),
-            name: row.name(),
-            parameters: row.parameters(),
-            main: row.main_parameters(),
+    let args =
+        if matches!(command(op), Command::Solve | Command::ComplexSolve | Command::NumericSolve) {
+            let wrong = || CasError::Arguments {
+                command: name.to_owned(),
+                name: row.name(),
+                parameters: row.parameters(),
+                main: row.main_parameters(),
+            };
+            normalized = solve_arguments(args, &wrong)?;
+            normalized.as_slice()
+        } else {
+            args
         };
-        normalized = solve_arguments(args, &wrong)?;
-        normalized.as_slice()
-    } else {
-        args
-    };
     let inputs: Vec<&Expr> = args.iter().collect();
     crate::constraint::computed_scope(|| {
         crate::budget::run(&inputs, || {

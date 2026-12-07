@@ -551,7 +551,8 @@ fn periodic_solutions_in_degrees() {
         "sin(x)^2 = 1/4",
     ] {
         let written = p(text);
-        let asked = Expr::call("Løs", vec![in_degrees(&written), Expr::symbol("x")]);
+        let asked =
+            Expr::call("Løs", vec![in_degrees(&written), Expr::options(vec![Expr::symbol("x")])]);
         let Expr::Call { name, args } = &asked else { unreachable!() };
         let engine = eval_command(name, args, Mode::Exact).unwrap();
         let read =
@@ -685,9 +686,15 @@ fn special_angles() {
         ("tan(x) = sqrt(3)/3", vec![30.0, 210.0]),
     ] {
         let written = p(value);
+        let x = Expr::symbol("x");
+        let range = Expr::binary(
+            BinaryOp::And,
+            Expr::relation(RelOp::Le, Expr::int(0), x.clone()),
+            Expr::relation(RelOp::Le, x, Expr::int(360)),
+        );
         let asked = Expr::call(
             "Løs",
-            vec![in_degrees(&written), Expr::symbol("x"), Expr::int(0), Expr::int(360)],
+            vec![in_degrees(&written), range, Expr::options(vec![Expr::symbol("x")])],
         );
         let Expr::Call { name, args } = &asked else { unreachable!() };
         let engine = eval_command(name, args, Mode::Exact).unwrap();

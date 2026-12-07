@@ -58,7 +58,7 @@ fn the_three_spellings_define_the_same_sequence() {
         assert_eq!(doc.ok("a(1)"), "2", "{name}");
         assert_eq!(doc.ok("a(2)"), "4", "{name}");
         assert_eq!(
-            doc.ok("Følge(a(n), n, 1, 10)"),
+            doc.ok("Følge(a(n); 1 <= n <= 10)"),
             "{2, 4, 14, 40, 122, 364, 1094, 3280, 9842, 29524}"
         );
         assert_eq!(doc.ok("Sum(a(n); n, 1, 30)"), "154418349070986", "{name}");

@@ -84,20 +84,20 @@ fn polynomial_on_years() {
         let t = x - 2012.0;
         0.01 * t.powi(4) - 0.03 * t.powi(3) + 0.2 * t * t + 2.0 * t + 100.0
     };
-    fits("RegPoly(l, 4)", 2005..=2020, quartic, 1e-9);
+    fits("RegPoly(l; 4)", 2005..=2020, quartic, 1e-9);
     fits(
-        "RegPoly(l, 2)",
+        "RegPoly(l; 2)",
         1990..=2025,
         |x| 4.24 + 0.03 * (x - 1990.0) + 2e-4 * (x - 1990.0).powi(2),
         1e-9,
     );
     fits(
-        "RegPoly(l, 3)",
+        "RegPoly(l; 3)",
         1990..=2025,
         |x| 500.0 - 3.0 * (x - 2000.0) + 0.01 * (x - 2000.0).powi(3),
         1e-9,
     );
-    fits("RegPoly(l, 6)", 2000..=2020, |x| 50.0 + ((x - 2010.0) / 5.0).powi(6), 1e-8);
+    fits("RegPoly(l; 6)", 2000..=2020, |x| 50.0 + ((x - 2010.0) / 5.0).powi(6), 1e-8);
 }
 
 /// Utenfor datapunktene: tallet review-en rapporterte (99,64 i stedet for 100).
@@ -109,7 +109,7 @@ fn quartic_value_between_noisy_points() {
         0.01 * t.powi(4) + 100.0 + 0.001 * (7.0 * t).sin()
     };
     one(&mut c, &format!("l = {}", points(2005..=2020, f)));
-    let id = one(&mut c, "f = RegPoly(l, 4)");
+    let id = one(&mut c, "f = RegPoly(l; 4)");
     let data: Vec<(f64, f64)> = (2005..=2020).map(|x| (f64::from(x), f(f64::from(x)))).collect();
     let model = skolecas_num_predict(&data);
     for x in [2005.0, 2012.0, 2016.5, 2020.0] {

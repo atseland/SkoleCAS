@@ -49,8 +49,8 @@ pub use state::lookup;
 
 use evaluator::Evaluator;
 use families::{
-    Family, Reading, command_variables, derived_function, family, is_command_call, primed, reading,
-    series, series_body, series_flat,
+    Family, Reading, command_variables, command_view, derived_function, family, is_command_call,
+    primed, reading, series, series_body, series_flat,
 };
 use skolecas_expr::commands::SeriesOp as Series;
 

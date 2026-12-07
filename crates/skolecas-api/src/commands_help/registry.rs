@@ -127,21 +127,20 @@ pub(super) static ENTRIES: &[Entry] = &[
         Category::Algebra,
         &["Løs", "Solve"],
         &[
-            f(SYM, &["Likning", "Variabel"]),
-            f(SYM, &["Likning"]),
             f(SYM, signature::SOLVE),
-            f(SYM, &["Likning", "Variabel", "Fra", "Til"]),
+            f(SYM, &["Likning"]),
+            f(SYM, &["Likning", "Antakelse"]),
             f(C | K, &["Matrise"]),
         ],
         [
-            "Løser en likning, en ulikhet eller et system eksakt. En antakelse som v > 0 avgrenser svaret.",
-            "Løyser ei likning, ein ulikskap eller eit system eksakt. Ein føresetnad som v > 0 avgrensar svaret.",
-            "Solves an equation, inequality or system exactly. An assumption such as v > 0 narrows the answer.",
+            "Løser en likning, en ulikhet eller et system eksakt. En betingelse som v > 0 eller 0 <= x <= 2π avgrenser svaret. Ukjente skrives etter semikolon.",
+            "Løyser ei likning, ein ulikskap eller eit system eksakt. Eit vilkår som v > 0 eller 0 <= x <= 2π avgrensar svaret. Ukjende skrivast etter semikolon.",
+            "Solves an equation, inequality or system exactly. A condition such as v > 0 or 0 <= x <= 2π narrows the answer. Unknowns go after a semicolon.",
         ],
         &[
             ex(SYM, "Løs(x^2 - 5x + 6 = 0)"),
             ex(SYM, "Løs({x + y = 5, x - y = 1}; x, y)"),
-            ex(SYM, "Løs(v = sqrt(2 g h), v > 0; h)"),
+            ex(SYM, "Løs(sin(x) = 1/2, 0 <= x <= 2π)"),
         ],
     )
     .hidden(&["Los"]),
@@ -246,19 +245,18 @@ pub(super) static ENTRIES: &[Entry] = &[
         &["NLøs", "NSolve"],
         &[
             f(SYM, &["Likning"]),
-            f(SYM, &["Likning", "Variabel = start"]),
-            f(SYM, &["Likning", "Fra", "Til"]),
+            f(SYM, &["Likning", "Antakelse"]),
             f(SYM, signature::NUMERIC_SOLVE),
         ],
         [
-            "Løser en likning numerisk, eventuelt nær en startverdi eller i et intervall.",
-            "Løyser ei likning numerisk, eventuelt nær ein startverdi eller i eit intervall.",
-            "Solves an equation numerically, optionally near a start value or within an interval.",
+            "Løser en likning numerisk, eventuelt innenfor et område gitt som betingelse: NLøs(sin(x) = 0.5, 6 <= x <= 12).",
+            "Løyser ei likning numerisk, eventuelt innanfor eit område gitt som vilkår: NLøs(sin(x) = 0.5, 6 <= x <= 12).",
+            "Solves an equation numerically, optionally within a range given as a condition: NSolve(sin(x) = 0.5, 6 <= x <= 12).",
         ],
         &[
             ex(SYM, "NLøs(cos(x) = x)"),
             ex(SYM, "NLøs(x^3 = 20, 0 <= x <= 5)"),
-            ex(SYM, "NLøs(x^3 = 20, 0 <= x <= 5; x)"),
+            ex(SYM, "NLøs(sin(x) = 0.5, 6 <= x <= 12)"),
         ],
     )
     .hidden(&["NLos"]),
@@ -813,17 +811,36 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Lists,
-        &["Følge", "Sequence"],
-        &[
-            f(SYM, &["Uttrykk", "Variabel", "Fra", "Til"]),
-            f(SYM, &["Uttrykk", "Variabel", "Fra", "Til", "Steg"]),
-        ],
+        &["Liste", "List"],
+        &[f(A | C, &["Tall", "Tall", "…"])],
         [
-            "Lager en liste ved å sette inn verdier for en variabel. En rekursiv følge defineres først i CAS: «a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4» (eller én rad per startverdi: «a(1) := 2»), og så gir Følge(a(n), n, 1, 10) de ti første leddene.",
-            "Lagar ei liste ved å setje inn verdiar for ein variabel. Ei rekursiv følgje definerer du først i CAS: «a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4» (eller éi rad per startverdi: «a(1) := 2»), og så gir Følge(a(n), n, 1, 10) dei ti første ledda.",
-            "Builds a list by substituting values for a variable. A recursive sequence is defined first in CAS: “a(n) := 2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4” (or one row per starting value: “a(1) := 2”), and then Sequence(a(n), n, 1, 10) gives the first ten terms.",
+            "Lager en liste av leddene. Det samme som å sette leddene i krøllparenteser.",
+            "Lagar ei liste av ledda. Det same som å setje ledda i krøllparentesar.",
+            "Makes a list of the items. The same as putting the items in braces.",
         ],
-        &[ex(SYM, "Følge(2n + 1, n, 0, 5)"), ex(SYM, "Følge(k^2, k, 0, 10, 2)")],
+        &[ex(A | C, "Liste(1, 2, 3)")],
+    ),
+    command(
+        Category::Lists,
+        &["Matrise", "Matrix"],
+        &[f(C | K, &["Tall", "Tall", "…"])],
+        [
+            "Lager en matrise. Radene skilles med semikolon, tallene i en rad med komma.",
+            "Lagar ei matrise. Radene blir skilde med semikolon, tala i ei rad med komma.",
+            "Makes a matrix. Rows are separated by semicolons, the numbers in a row by commas.",
+        ],
+        &[ex(C | K, "Matrise(1, 2; 3, 4)")],
+    ),
+    command(
+        Category::Lists,
+        &["Følge", "Sequence"],
+        &[f(SYM, &["Uttrykk", "Betingelse"])],
+        [
+            "Følger. En endelig følge er en liste: Følge(2n + 1; 1 <= n <= 5). En eksplisitt følge defineres som a(n) := Følge(2n + 1; n >= 1), en rekursiv med startverdier: a(n) := Følge(2a(n - 1), a(1) = 2; n >= 2). Uten valg er første indeks 1.",
+            "Fylgjer. Ei endeleg fylgje er ei liste: Følge(2n + 1; 1 <= n <= 5). Ei eksplisitt fylgje blir definert som a(n) := Følge(2n + 1; n >= 1), ei rekursiv med startverdiar: a(n) := Følge(2a(n - 1), a(1) = 2; n >= 2). Utan val er første indeks 1.",
+            "Sequences. A finite sequence is a list: Sequence(2n + 1; 1 <= n <= 5). An explicit sequence is defined as a(n) := Sequence(2n + 1; n >= 1), a recursive one with starting values: a(n) := Sequence(2a(n - 1), a(1) = 2; n >= 2). Without options the first index is 1.",
+        ],
+        &[ex(SYM, "Følge(2n + 1; 1 <= n <= 5)"), ex(SYM, "Følge(k^2; 0 <= k <= 10)")],
     ),
     command(
         Category::Lists,
@@ -926,24 +943,32 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Statistics,
         &["RegLin", "FitLine"],
-        &[f(A | C, &["Punktliste"]), f(A | C, &["x-liste", "y-liste"])],
-        [
-            "Rett linje tilpasset punktene med minste kvadraters metode.",
-            "Rett linje tilpassa punkta med minste kvadrats metode.",
-            "The least-squares straight line through the points.",
+        &[
+            f(A | C, &["Punkt", "Punkt", "…"]),
+            f(A | C, &["Punktliste"]),
+            f(A | C, &["x-liste", "y-liste"]),
         ],
-        &[ex(A | C, "RegLin({(0, 1), (1, 3), (2, 4)})"), ex(A | C, "RegLin({0, 1, 2}, {1, 3, 4})")],
+        [
+            "Rett linje tilpasset punktene med minste kvadraters metode. Punktene skrives som argumenter, som en liste, eller som x-verdiene og y-verdiene skilt med semikolon.",
+            "Rett linje tilpassa punkta med minste kvadrats metode. Punkta blir skrivne som argument, som ei liste, eller som x-verdiane og y-verdiane skilde med semikolon.",
+            "The least-squares straight line through the points. Write the points as arguments, as a list, or as the x-values and y-values separated by a semicolon.",
+        ],
+        &[
+            ex(A | C, "RegLin((0, 1), (1, 3), (2, 4))"),
+            ex(A | C, "RegLin({(0, 1), (1, 3), (2, 4)})"),
+            ex(A | C, "RegLin(0, 1, 2; 1, 3, 4)"),
+        ],
     ),
     command(
         Category::Statistics,
         &["RegPoly", "FitPoly"],
-        &[f(A | C, &["Punktliste", "Grad"]), f(A | C, &["x-liste", "y-liste", "Grad"])],
+        &[f(A | C, &["Punktliste", "Grad"])],
         [
             "Polynom av valgt grad tilpasset punktene.",
             "Polynom av vald grad tilpassa punkta.",
             "A polynomial of the chosen degree fitted to the points.",
         ],
-        &[ex(A | C, "RegPoly({(0, 1), (1, 3), (2, 9), (3, 19)}, 2)")],
+        &[ex(A | C, "RegPoly((0, 1), (1, 3), (2, 9), (3, 19); 2)")],
     ),
     command(
         Category::Statistics,

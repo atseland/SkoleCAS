@@ -78,7 +78,9 @@ fn walrus(tokens: &[Token], at: usize, limits: &'static Limits) -> Result<Expr, 
         return Ok(Expr::equation(lhs, rhs));
     }
     match assign_head(&lhs) {
-        Some((name, params)) => defined(name, params, rhs, Span::new(tokens[0].span.start, end_of(tokens))),
+        Some((name, params)) => {
+            defined(name, params, rhs, Span::new(tokens[0].span.start, end_of(tokens)))
+        }
         None => Err(walrus_left()),
     }
 }
@@ -658,7 +660,10 @@ mod tests {
         let e = parse("a(n) := Følge(3n + 1; n >= 2)").unwrap();
         assert!(sequence::parts(&e).is_none());
         assert_eq!(e, parse("a(n) := 3n + 1, n >= 2").unwrap());
-        assert_eq!(parse("a(n) := Følge(3n + 1)").unwrap(), parse("a(n) := 3n + 1, n >= 1").unwrap());
+        assert_eq!(
+            parse("a(n) := Følge(3n + 1)").unwrap(),
+            parse("a(n) := 3n + 1, n >= 1").unwrap()
+        );
         // Følgen gjettes aldri fra formen: komma med startverdier uten `Følge` er en feil.
         let code = |src: &str| parse(src).unwrap_err().message.code.into_owned();
         assert_eq!(code("a(n) := 2a(n-1), a(1) = 3"), "parse.sequenceUseCommand");

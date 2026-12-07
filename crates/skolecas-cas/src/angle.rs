@@ -194,9 +194,10 @@ pub fn degree_solutions(question: &Expr, answer: &Expr) -> Option<Expr> {
     {
         return None;
     }
-    let first = args.first()?;
-    let var = match args.get(1) {
-        Some(Expr::Symbol(s)) => s.clone(),
+    let (main, options) = Expr::call_groups("", args);
+    let first = main.first()?;
+    let var = match options {
+        Some([Expr::Symbol(s)]) => s.clone(),
         _ => solve::default_variable(&first.free_symbols()).ok()?,
     };
     let angle = has_call(first, &TRIG) && only_angle(first, &var);

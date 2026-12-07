@@ -608,9 +608,9 @@ pub fn looks_like_function_form(op: ListOp, args: &[crate::Expr]) -> bool {
 pub mod signature {
     pub const ODE: &[&str] = &["Differensiallikning", "Betingelse"];
     pub const EXPRESSION: &[&str] = &["Uttrykk"];
-    pub const SOLVE: &[&str] = &["Likning", "Variabel", "Antakelse"];
+    pub const SOLVE: &[&str] = &["Likning", "Variabel"];
     pub const COMPLEX_SOLVE: &[&str] = &["Likning", "Variabel"];
-    pub const NUMERIC_SOLVE: &[&str] = &["Likning", "Variabel", "Fra", "Til"];
+    pub const NUMERIC_SOLVE: &[&str] = &["Likning", "Variabel"];
     pub const DERIVATIVE: &[&str] = &["Funksjon", "Variabel", "Orden"];
     pub const INTEGRAL: &[&str] = &["Funksjon", "Variabel", "Fra", "Til"];
     pub const SUBSTITUTE: &[&str] = &["Uttrykk", "Variabel = verdi"];
@@ -713,7 +713,7 @@ pub static COMMANDS: &[Command] = &[
     ),
     cas(
         C::NumericSolve,
-        (1, 4),
+        (1, ANY),
         signature::NUMERIC_SOLVE,
         &[nb("NLøs"), alt("NLos"), en("NSolve")],
     ),
@@ -1104,6 +1104,21 @@ pub fn proper(owner: Owner, written: &str) -> Option<Op> {
 /// Radene som deler skrivemåten `written`, uten forskjell på store og små bokstaver.
 fn rows_named(written: &str) -> impl Iterator<Item = &'static Command> {
     LOOKUP.folded.get(&written.to_lowercase()).into_iter().flatten().copied()
+}
+
+/// Hvor mange av parameterne `params` i en form i brukshjelpen som står foran semikolonet i et
+/// kall til `written`; `None` når formen ikke har valg. `Løs` har bare valg i formen som er
+/// signaturen; betingelsene etter likningen skilles med komma.
+pub fn options_after(written: &str, params: &[&str]) -> Option<usize> {
+    rows_named(written).find_map(|row| {
+        let main = row.main_parameters()?;
+        let solving =
+            matches!(row.op, Op::Cas(CasOp::Solve | CasOp::ComplexSolve | CasOp::NumericSolve));
+        (main < params.len()
+            && row.arity.accepts(params.len())
+            && (!solving || row.signature == params))
+            .then_some(main)
+    })
 }
 
 /// Oppsettet av valg et kall til `written` kan ha: det første raden sier noe annet enn

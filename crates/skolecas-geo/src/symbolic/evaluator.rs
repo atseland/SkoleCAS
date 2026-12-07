@@ -290,9 +290,19 @@ impl Evaluator<'_> {
             return self.ode(args, bound, keep, depth);
         }
         let mut inner = keep.clone();
-        inner.extend(command_variables(kind, args, self.lookup));
+        let view = command_view(kind, args);
+        let view: &[Expr] = &view;
+        inner.extend(command_variables(kind, view, self.lookup));
         let mut ready = Vec::with_capacity(args.len());
         for (index, a) in args.iter().enumerate() {
+            if let Some(items) = a.as_options() {
+                let walked = items
+                    .iter()
+                    .map(|item| self.walk(item, bound, &inner, depth))
+                    .collect::<Result<Vec<_>, _>>()?;
+                ready.push(Expr::options(walked));
+                continue;
+            }
             let outer = std::mem::take(&mut self.restrictions);
             // En funksjon gitt ved navn sendes med parameteren sin, så motoren kjenner variabelen.
             let function = match a {
@@ -546,7 +556,7 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
-        let flat = series_flat(args);
+        let flat = series_flat(kind, args);
         let args: &[Expr] = &flat;
         let Some((var, body)) = series_body(args) else {
             return Err(msg!("fn.secondVariable", name = name));

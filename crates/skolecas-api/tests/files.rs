@@ -99,7 +99,7 @@ fn typed_lists_and_sequences_survive_save_and_open() {
         let items: Vec<String> = (0..count).map(|k| format!("{k}.5")).collect();
         input(&mut host, &format!("L = {{{}}}", items.join(", ")));
         // Større følger avvises alt når de lages («Uttrykket blir for stort»).
-        input(&mut host, &format!("M = Følge(k^2, k, 1, {})", count.min(600)));
+        input(&mut host, &format!("M = Følge(k^2; 1 <= k <= {})", count.min(600)));
         input(&mut host, "s = Sum(L) + Sum(M)");
         reopen(&mut host, &dir);
     }

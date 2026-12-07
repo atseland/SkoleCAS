@@ -146,7 +146,7 @@ pub(crate) fn points(model: Model, args: &[Expr]) -> Result<(Vec<(f64, f64)>, us
             })
             .collect::<Result<_, Message>>()?,
         ([points], _) => points_of_list(points)?,
-        ([xs, ys], _) => columns(xs, ys)?,
+        ([xs, ys], _) if model == Model::Polynomial => columns(xs, ys)?,
         _ => return Err(msg!("list.pointsForm")),
     };
     Ok((points, degree))

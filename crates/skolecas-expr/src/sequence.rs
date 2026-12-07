@@ -122,11 +122,7 @@ pub fn finite_arguments(args: &[Expr]) -> Result<Vec<Expr>, Message> {
     let bounds = domain::bounds(condition, var).map_err(|_| wrong())?;
     let (Some(lower), Some(upper)) = (bounds.lower, bounds.upper) else { return Err(wrong()) };
     let step = |value: Expr, closed: bool, by: i64| {
-        if closed {
-            value
-        } else {
-            Expr::binary(crate::BinaryOp::Add, value, Expr::int(by))
-        }
+        if closed { value } else { Expr::binary(crate::BinaryOp::Add, value, Expr::int(by)) }
     };
     Ok(vec![
         term.clone(),
@@ -138,11 +134,7 @@ pub fn finite_arguments(args: &[Expr]) -> Result<Vec<Expr>, Message> {
 
 /// `a(n) := Følge(formel, a(1) = 2; n >= 3)`: definisjonen slik den lagres. `None` for kall som
 /// ikke er en definisjon av følgen `name`; feilen er meldingen om hva som mangler.
-pub fn definition(
-    name: &str,
-    param: &str,
-    args: &[Expr],
-) -> Result<Expr, Message> {
+pub fn definition(name: &str, param: &str, args: &[Expr]) -> Result<Expr, Message> {
     let (main, options) = Expr::call_groups("", args);
     let Some((formula, starts)) = main.split_first() else {
         return Err(msg!("parse.sequenceStart", name = name));
@@ -158,9 +150,7 @@ pub fn definition(
         }
         Some(_) => return Err(msg!("parse.sequenceRange")),
     };
-    let condition = |k: i64| {
-        Expr::relation(RelOp::Ge, Expr::symbol(param), Expr::int(k))
-    };
+    let condition = |k: i64| Expr::relation(RelOp::Ge, Expr::symbol(param), Expr::int(k));
     let recursive = calls(formula, name);
     if starts.is_empty() && !recursive {
         // En vanlig funksjon over indeksene fra `k`.

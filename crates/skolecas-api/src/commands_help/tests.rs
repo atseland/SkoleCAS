@@ -211,7 +211,7 @@ fn every_english_example_runs_with_english_names() {
 #[test]
 fn help_in_english_has_no_norwegian_words() {
     let help = command_help("solve", Language::En);
-    assert_eq!(help[0].signatures[0].label, "Solve( <Equation>, <Variable> )");
+    assert_eq!(help[0].signatures[0].label, "Solve( <Equation>; <Variable> )");
     assert_eq!(help[0].examples[0].line, "Solve(x^2 - 5x + 6 = 0)");
     let mut norwegian = Vec::new();
     for item in command_list("", None, Language::En) {
@@ -303,8 +303,8 @@ fn a_prefix_suggests_the_command_with_placeholders_in_utf16() {
     let c = at_end(&s, "Lø", &context(Field::Algebra));
     assert_eq!((c.from, c.to), (0, 2));
     let first = &c.suggestions[0];
-    assert_eq!(first.label, "Løs( <Likning>, <Variabel> )");
-    assert_eq!(first.insert, "Løs(<Likning>, <Variabel>)");
+    assert_eq!(first.label, "Løs( <Likning>; <Variabel> )");
+    assert_eq!(first.insert, "Løs(<Likning>; <Variabel>)");
     let places: Vec<_> = first.placeholders.iter().map(|p| part(&first.insert, *p)).collect();
     assert_eq!(places, ["<Likning>", "<Variabel>"]);
     // Stor forbokstav gir kommandoene først, liten funksjonene.
@@ -330,7 +330,7 @@ fn english_interface_inserts_english_names() {
     // Den som skriver det engelske navnet, får det også på norsk grensesnitt.
     assert_eq!(
         at_end(&s, "Solv", &context(Field::Algebra)).suggestions[0].insert,
-        "Solve(<Likning>, <Variabel>)"
+        "Solve(<Likning>; <Variabel>)"
     );
 }
 
@@ -408,7 +408,7 @@ fn the_parameter_hint_follows_the_caret() {
     let algebra = context(Field::Algebra);
     let hint = |text: &str| at_end(&s, text, &algebra).signature;
     let second = hint("Løs(x^2 = 4, ").unwrap();
-    assert_eq!(second.label, "Løs( <Likning>, <Variabel> )");
+    assert_eq!(second.label, "Løs( <Likning>; <Variabel> )");
     assert_eq!(part(&second.label, second.params[second.active]), "<Variabel>");
     // Komma i indre parenteser og tekst teller ikke, og et punkt skrevet rett ut gjør heller ikke
     // noe fra eller til.
@@ -478,7 +478,7 @@ fn help_search_and_lookup() {
     let help = command_help("solve", Language::Nn);
     assert_eq!(help[0].id, "Løs");
     assert!(help[0].description.starts_with("Løyser"));
-    assert_eq!(help[0].signatures[0].label, "Løs( <Likning>, <Variabel> )");
+    assert_eq!(help[0].signatures[0].label, "Løs( <Likning>; <Variabel> )");
 }
 
 #[test]
@@ -502,7 +502,7 @@ fn rpc_round_trip() {
         serde_json::json!({ "text": "Lø", "caret": 2, "context": { "field": "cas" } }),
     )
     .unwrap();
-    assert_eq!(reply["suggestions"][0]["insert"], "Løs(<Likning>, <Variabel>)");
+    assert_eq!(reply["suggestions"][0]["insert"], "Løs(<Likning>; <Variabel>)");
 }
 
 #[test]
@@ -524,11 +524,11 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
         let hint = at_end(&s, text, &cas).signature.unwrap();
         part(&hint.label, hint.params[hint.active])
     };
-    assert_eq!(hint("Løs(v = sqrt(2 g h), h, "), "<Antakelse>");
-    assert_eq!(hint("NLøs(x^3 = 20, 0, "), "<Til>");
+    assert_eq!(hint("Løs(v = sqrt(2 g h); "), "<Variabel>");
+    assert_eq!(hint("NLøs(x^3 = 20, "), "<Antakelse>");
     let first = |text: &str| at_end(&s, text, &cas).suggestions[0].insert.clone();
     assert_eq!(first("Delb"), "Delbrøk(<Brøk>)");
-    assert_eq!(first("Summ"), "Summer(<Uttrykk>, <Variabel>, <Fra>, <Til>)");
+    assert_eq!(first("Summ"), "Summer(<Uttrykk>; <Variabel>, <Fra>, <Til>)");
     assert_eq!(first("Fakul"), "Fakultet(<Heltall>)");
     let english = CompletionContext { language: Language::En, ..cas.clone() };
     assert_eq!(
@@ -537,7 +537,7 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
             .iter()
             .find(|x| x.id == "Sum")
             .map(|x| x.insert.as_str()),
-        Some("Sum(<Expression>, <Variable>, <From>, <To>)")
+        Some("Sum(<Expression>; <Variable>, <From>, <To>)")
     );
     assert_eq!(command_help("Summer", Language::En)[0].name, "Sum");
 }
@@ -602,6 +602,11 @@ const NOT_CALLS: &[&str] = &[
     "y",
     "z",
     "r2",
+    // Listen og matrisen skrives med `Liste(…)` og `Matrise(…)`, og leses som verdier, ikke kall.
+    "liste",
+    "list",
+    "matrise",
+    "matrix",
     // Bare regnearket.
     "minimum",
     "maksimum",

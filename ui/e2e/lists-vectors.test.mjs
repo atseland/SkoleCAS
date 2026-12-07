@@ -15,7 +15,7 @@ describe("Lister, regresjon og vektorer", () => {
   const value = async (name) => (await t.named(name)).decimalValue?.text;
 
   it("tegner punktene i en følge", async () => {
-    await t.type("L = Følge((k, k^2/4), k, -2, 2)");
+    await t.type("L = Følge((k, k^2/4); -2 <= k <= 2)");
     assert.equal((await t.named("L")).kind, "list");
     const points = (await t.drawn("L")).filter((i) => i.type === "point");
     assert.deepEqual(

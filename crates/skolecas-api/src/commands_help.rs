@@ -226,8 +226,15 @@ fn signature(name: &str, form: &Form, kind: Kind, language: Language) -> (String
     }
     let mut label = format!("{name}( ");
     let mut places = Vec::new();
+    let options = if form.variadic() {
+        None
+    } else {
+        skolecas_expr::commands::options_after(name, form.params)
+    };
     for (i, param) in form.params.iter().enumerate() {
-        if i > 0 {
+        if options == Some(i) {
+            label.push_str("; ");
+        } else if i > 0 {
             label.push_str(", ");
         }
         let from = utf16(&label);

@@ -132,8 +132,8 @@ fn lists_of_numbers() {
     near(value(&mut c, "Stdav({1, 3})"), 2f64.sqrt());
     near(value(&mut c, "2 Snitt(Filtrer(l, x > 1)) + 1"), 19.0 / 3.0);
     near(value(&mut c, "Sum(Sorter(l)) + Antall(Unik(l))"), 12.0);
-    near(value(&mut c, "Sum(Følge(k, k, 1, 100))"), 5050.0);
-    assert_eq!(listed(&mut c, "q = Sorter(Følge(5 - k, k, 1, 4))"), "1 2 3 4");
+    near(value(&mut c, "Sum(Følge(k; 1 <= k <= 100))"), 5050.0);
+    assert_eq!(listed(&mut c, "q = Sorter(Følge(5 - k; 1 <= k <= 4))"), "1 2 3 4");
     let none = one(&mut c, "Element(l, 9)");
     assert!(!c.value(none).unwrap().is_defined());
     roundtrip(&c);
@@ -190,7 +190,7 @@ fn numbers_angles_and_segments_stay_numbers_in_lists() {
 #[test]
 fn sequences_of_points_are_lists() {
     let mut c = Construction::new();
-    let l = one(&mut c, "Følge((k, k^2), k, 1, 4)");
+    let l = one(&mut c, "Følge((k, k^2); 1 <= k <= 4)");
     assert_eq!(list(&c, l), "(1,1) (2,4) (3,9) (4,16)");
     assert_eq!(c.primitives().len(), 4);
     roundtrip(&c);
@@ -201,7 +201,7 @@ fn missing_lists_are_named_and_never_become_sliders() {
     let mut c = Construction::new();
     let message = refused(&mut c, "Sorter(m)");
     assert!(message.contains('m'), "{message}");
-    refused(&mut c, "Sum(Følge(k, k, 1, 3)) + Antall(Snu(m))");
+    refused(&mut c, "Sum(Følge(k; 1 <= k <= 3)) + Antall(Snu(m))");
     one(&mut c, "l = {1, 2}");
     // Nummeret i listen kan bli en glider.
     let expr = c.parse("Element(l, n)").unwrap();
@@ -226,7 +226,7 @@ fn regression_from_points_follows_them() {
     one(&mut c, "l = {A, B, C, D}");
     let g = one(&mut c, "g = FitLine(l)");
     near(c.eval_function(g, &[10.0]).unwrap(), 32.2);
-    let h = one(&mut c, "RegLin({0, 1, 2}, {1, 3, 5})");
+    let h = one(&mut c, "RegLin({0, 1, 2}; {1, 3, 5})");
     near(c.eval_function(h, &[4.0]).unwrap(), 9.0);
     near(value(&mut c, "R2({(0, 1), (1, 3)}, h)"), 1.0);
     near(value(&mut c, "RSquared(RegLin(l))"), c.regression_r_squared(f).unwrap());
@@ -253,10 +253,10 @@ fn every_regression_model() {
         let got = c.eval_function(id, &[x]).unwrap();
         assert!((got - y).abs() < 1e-6, "{text}: {got} != {y}");
     };
-    check(&mut c, "RegPoly({(0, 0), (1, 1), (2, 4), (3, 9)}, 2)", 5.0, 25.0);
+    check(&mut c, "RegPoly({(0, 0), (1, 1), (2, 4), (3, 9)}; 2)", 5.0, 25.0);
     check(&mut c, "RegEksp({(0, 2), (1, 6), (2, 18)})", 3.0, 54.0);
     check(&mut c, "RegPot({(1, 3), (2, 12), (3, 27)})", 4.0, 48.0);
-    check(&mut c, "RegLog({1, 2, 4}, {1, 1 + ln(2), 1 + ln(4)})", 8.0, 1.0 + 8f64.ln());
+    check(&mut c, "RegLog({1, 2, 4}; {1, 1 + ln(2), 1 + ln(4)})", 8.0, 1.0 + 8f64.ln());
     let data: Vec<String> =
         (0..8).map(|x| format!("({x}, {})", 10.0 / (1.0 + 9.0 * (-f64::from(x)).exp()))).collect();
     check(&mut c, &format!("RegLogistisk({{{}}})", data.join(", ")), 20.0, 10.0);
