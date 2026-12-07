@@ -164,7 +164,7 @@ fn scenario_e() {
     let a = slider(&mut h, "a");
     for text in [
         "f(x) = sin(x) + a*x/5",
-        "L = NLøs(f(x) = 0.3, x)",
+        "L = NLøs(f(x) = 0.3; x)",
         "I = Integral(sin(x^2); 0, a)",
         "K = Løs(x^5 - x = a)",
         "h(x) = Deriver(x^3*sin(a*x)*e^x; x, 4)",

@@ -24,7 +24,7 @@ fn host(language: Language) -> Host {
 }
 
 fn solved(host: &mut Host) -> (String, String) {
-    match host.session.cas_eval(1, "Løs(a x^2 = 1, x)", CasMode::Exact) {
+    match host.session.cas_eval(1, "Løs(a x^2 = 1; x)", CasMode::Exact) {
         CasResult::Ok { row } => {
             let output = row.output.unwrap();
             (output.text, output.latex)
@@ -157,7 +157,7 @@ fn a_document_written_in_english_is_saved_and_opened_again() {
 #[test]
 fn the_calculator_history_has_the_other_wordings() {
     let host = host(Language::Nn);
-    let CalcResult::Ok { answer } = host.session.calculate("Løs(a x^2 = 1, x)", &[]) else {
+    let CalcResult::Ok { answer } = host.session.calculate("Løs(a x^2 = 1; x)", &[]) else {
         panic!("avvist");
     };
     assert!(answer.exact.text.contains(" når "));

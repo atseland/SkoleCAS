@@ -266,7 +266,7 @@ fn transforms() {
 fn formulas() {
     let mut report = Report::new("formler");
     for (equation, var) in corpus::FORMULAS {
-        report.run(&format!("Løs({equation}, {var})"), move || {
+        report.run(&format!("Løs({equation}; {var})"), move || {
             let e = p(equation);
             let sols = skolecas_cas::solve(&e, &[(*var).to_owned()])
                 .map_err(|m| format!("avvist: {m}"))?;
@@ -296,41 +296,41 @@ fn formulas() {
 
 /// Svar med fasit for de betingede løsningene og de nye kommandoene.
 const EXPECTED: &[(&str, &str)] = &[
-    ("Løs(v = sqrt(2 g h), h)", "{h = v^2/(2*g) når v ≥ 0 og g ≠ 0}"),
-    ("Løs(v = sqrt(2 g h), h, v > 0)", "{h = v^2/(2*g) når g ≠ 0}"),
-    ("Løs(v = sqrt(2 g h), h, {v > 0, g > 0})", "{h = v^2/(2*g)}"),
+    ("Løs(v = sqrt(2 g h); h)", "{h = v^2/(2*g) når v ≥ 0 og g ≠ 0}"),
+    ("Løs(v = sqrt(2 g h), v > 0; h)", "{h = v^2/(2*g) når g ≠ 0}"),
+    ("Løs(v = sqrt(2 g h), {v > 0, g > 0}; h)", "{h = v^2/(2*g)}"),
     (
-        "Løs(E = 1/2 m v^2, v)",
+        "Løs(E = 1/2 m v^2; v)",
         "{v = -sqrt(2)*sqrt(E/m) når E/m ≥ 0 og m ≠ 0, v = sqrt(2)*sqrt(E/m) når E/m ≥ 0 og m ≠ 0}",
     ),
-    ("Løs(E = 1/2 m v^2, v, {m > 0, E > 0, v > 0})", "{v = sqrt(2)*sqrt(E/m)}"),
-    ("Løs(A = π r^2, r)", "{r = -sqrt(A)/sqrt(π) når A ≥ 0, r = sqrt(A)/sqrt(π) når A ≥ 0}"),
-    ("Løs(A = π r^2, r, r > 0)", "{r = sqrt(A)/sqrt(π) når A > 0}"),
-    ("Løs(s = v0 t + 1/2 a t^2, a)", "{a = (-2*t*v0 + 2*s)/t^2 når t ≠ 0}"),
-    ("Løs(1/f = 1/a + 1/b, b)", "{b = a*f/(a - f) når a ≠ 0 og f ≠ 0 og a ≠ f}"),
-    ("Løs(p V = n R T, T)", "{T = V*p/(R*n) når R ≠ 0 og n ≠ 0}"),
-    ("Løs(y = a x + b, x)", "{x = (-b + y)/a når a ≠ 0}"),
+    ("Løs(E = 1/2 m v^2, {m > 0, E > 0, v > 0}; v)", "{v = sqrt(2)*sqrt(E/m)}"),
+    ("Løs(A = π r^2; r)", "{r = -sqrt(A)/sqrt(π) når A ≥ 0, r = sqrt(A)/sqrt(π) når A ≥ 0}"),
+    ("Løs(A = π r^2, r > 0; r)", "{r = sqrt(A)/sqrt(π) når A > 0}"),
+    ("Løs(s = v0 t + 1/2 a t^2; a)", "{a = (-2*t*v0 + 2*s)/t^2 når t ≠ 0}"),
+    ("Løs(1/f = 1/a + 1/b; b)", "{b = a*f/(a - f) når a ≠ 0 og f ≠ 0 og a ≠ f}"),
+    ("Løs(p V = n R T; T)", "{T = V*p/(R*n) når R ≠ 0 og n ≠ 0}"),
+    ("Løs(y = a x + b; x)", "{x = (-b + y)/a når a ≠ 0}"),
     (
-        "Løs(K = K0 (1 + r/100)^n, n)",
+        "Løs(K = K0 (1 + r/100)^n; n)",
         "{n = ln(K/K0)/ln(r/100 + 1) når K/K0 > 0 og K0 ≠ 0 og r ≠ 0 og r > -100}",
     ),
-    ("Løs(N = N0 (1/2)^(t/T), t)", "{t = T*ln(N0/N)/ln(2) når N0/N > 0 og T ≠ 0 og N ≠ 0}"),
-    ("Løs(sqrt(x) = a, x)", "{x = a^2 når a ≥ 0}"),
-    ("Løs(sqrt(x) = a, x, x > 0)", "{x = a^2 når a > 0}"),
-    ("Løs(sqrt(x) = a, x, a < 0)", "{}"),
-    ("Løs(abs(x) = a, x)", "{x = a når a ≥ 0, x = -a når a ≥ 0}"),
-    ("Løs(x^2 = a, x, a > 0)", "{x = -sqrt(a), x = sqrt(a)}"),
-    ("Løs(x^2 = 4, x, x > 0)", "{x = 2}"),
+    ("Løs(N = N0 (1/2)^(t/T); t)", "{t = T*ln(N0/N)/ln(2) når N0/N > 0 og T ≠ 0 og N ≠ 0}"),
+    ("Løs(sqrt(x) = a; x)", "{x = a^2 når a ≥ 0}"),
+    ("Løs(sqrt(x) = a, x > 0; x)", "{x = a^2 når a > 0}"),
+    ("Løs(sqrt(x) = a, a < 0; x)", "{}"),
+    ("Løs(abs(x) = a; x)", "{x = a når a ≥ 0, x = -a når a ≥ 0}"),
+    ("Løs(x^2 = a, a > 0; x)", "{x = -sqrt(a), x = sqrt(a)}"),
+    ("Løs(x^2 = 4, x > 0; x)", "{x = 2}"),
     ("Løs(x^2 = 4, x < 0)", "{x = -2}"),
-    ("Løs(a x = a b, x)", "{x = b når a ≠ 0}"),
-    ("Løs(sign(x) > 0, x)", "{x > 0}"),
-    ("Løs(sign(x - 2) <= 0, x)", "{x <= 2}"),
-    ("Løs(sign(x) != 0, x)", "{x < 0, x > 0}"),
-    ("Løs(sign(x^2 - 4) = 1 or x > 5, x)", ""),
-    ("Substituer(Løs(sqrt(x) = a, x), a = 3)", "{x = 9}"),
-    ("NLøs(x^2 = 4, x, 0, 5)", "{x = 2}"),
-    ("NLøs(x^2 = 4, 0, 5)", "{x = 2}"),
-    ("NLøs(x^2 = -1, x, -3, 3)", "{}"),
+    ("Løs(a x = a b; x)", "{x = b når a ≠ 0}"),
+    ("Løs(sign(x) > 0; x)", "{x > 0}"),
+    ("Løs(sign(x - 2) <= 0; x)", "{x <= 2}"),
+    ("Løs(sign(x) != 0; x)", "{x < 0, x > 0}"),
+    ("Løs(sign(x^2 - 4) = 1 or x > 5; x)", ""),
+    ("Substituer(Løs(sqrt(x) = a; x), a = 3)", "{x = 9}"),
+    ("NLøs(x^2 = 4, 0 <= x <= 5; x)", "{x = 2}"),
+    ("NLøs(x^2 = 4, 0 <= x <= 5)", "{x = 2}"),
+    ("NLøs(x^2 = -1, -3 <= x <= 3; x)", "{}"),
     ("Nullpunkt(x^2 + 1, -3, 3)", "{}"),
     ("Delbrøk(1/(x^2 - 1))", "-1/(2*(x + 1)) + 1/(2*(x - 1))"),
     ("Delbrøk(1/(x*(x - 1)^3))", "-1/x + 1/(x - 1) - 1/(x - 1)^2 + 1/(x - 1)^3"),
@@ -366,14 +366,14 @@ fn expected_answers() {
         });
     }
     report.finish();
-    let latex = command("Løs(sqrt(x) = v, x)").unwrap();
+    let latex = command("Løs(sqrt(x) = v; x)").unwrap();
     assert_eq!(
         skolecas_cas::display_latex(&latex),
         r"\left\{x = v^{2} \text{ når } v \geq 0\right\}"
     );
     // Den lagrede formen kan leses tilbake av tolken.
     assert_eq!(p(&to_text(&latex)), latex);
-    let message = command("NLøs(e^x = 2x, x, 0, 5)").unwrap_err().to_string();
+    let message = command("NLøs(e^x = 2x, 0 <= x <= 5; x)").unwrap_err().to_string();
     assert_eq!(
         message,
         "Fant ingen løsning i intervallet [0, 5] (numerisk søk – beviser ikke at det ikke \
@@ -542,11 +542,11 @@ const MUST_REFUSE: &[&str] = &[
     // Betingelser som ikke kan skrives eller ikke består kontrollen.
     "Løs(abs(x) = x + a + abs(x - b))",
     "Løs(floor(x) = a)",
-    "Løs(x^2 = a, x, a > 1)",
-    "Løs(x^2 = 4, x, y > 0)",
-    "Løs(x^2 = a, x, {a > 0, a < 0})",
+    "Løs(x^2 = a, a > 1; x)",
+    "Løs(x^2 = 4, y > 0; x)",
+    "Løs(x^2 = a, {a > 0, a < 0}; x)",
     // Et numerisk søk uten treff er ingen tom løsningsmengde.
-    "NLøs(e^x = 2x, x, 0, 5)",
+    "NLøs(e^x = 2x, 0 <= x <= 5; x)",
     "NLøs(x^2 = -1)",
     "Nullpunkt(e^x - 2x)",
     "Nullpunkt(e^x - 2x, 0, 5)",
@@ -585,10 +585,10 @@ const MUST_REFUSE: &[&str] = &[
     "Invers([[a, 0], [0, 1]])",
     "Rang([[a, 1], [1, 1]])",
     "Trappeform([[sqrt(2), 1], [1, 1]])",
-    "Løs([[1, 2], [2, 4]] x = [[1], [2]], x)",
-    "Løs([[1, 2], [3, 4]] x = [[1], [2], [3]], x)",
-    "Løs([[a, 0], [0, 1]] x = [[1], [1]], x)",
-    "Løs(x [[1, 2], [3, 4]] = x, x)",
+    "Løs([[1, 2], [2, 4]] x = [[1], [2]]; x)",
+    "Løs([[1, 2], [3, 4]] x = [[1], [2], [3]]; x)",
+    "Løs([[a, 0], [0, 1]] x = [[1], [1]]; x)",
+    "Løs(x [[1, 2], [3, 4]] = x; x)",
     "Taylor(ln(x); x, 0, 3)",
     "Taylor(ln(x); x, -1, 3)",
     "Taylor(sqrt(x); x, 0, 1)",
@@ -610,20 +610,20 @@ const MUST_REFUSE: &[&str] = &[
     "AritmetiskSum(1, 1, 5/2)",
     "Prosentendring(0, 5)",
     "Vekstfaktor(15%)",
-    "Løs(sin(x) > 1/2, x)",
-    "Løs(sin(x) = 1/2, x, 0, inf)",
-    "Løs(sin(x) = 1/2, x, 6, 0)",
-    "Løs(sin(x) = a, x, 0, 6)",
-    "Løs(x = x, x, 0, 1)",
-    "Løs(floor(x) > 1, x, 0, 6)",
-    "Løs(sin(1/x) > 0, x, 0, 1)",
-    "Løs(sin(x) = 0, x, 0, 10^9)",
-    "Løs(x^n = 16, x, x < 0)",
-    "Løs(x^n = -4, x)",
-    "Løs(x^n = 0, x)",
-    "Løs(x^n = a, x, a < 0)",
-    "Løs((x + 1)^n = -1, x)",
-    "KLøs(x^2 = 1, x, 0, 1)",
+    "Løs(sin(x) > 1/2; x)",
+    "Løs(sin(x) = 1/2, 0 <= x <= inf; x)",
+    "Løs(sin(x) = 1/2, 6 <= x <= 0; x)",
+    "Løs(sin(x) = a, 0 <= x <= 6; x)",
+    "Løs(x = x, 0 <= x <= 1; x)",
+    "Løs(floor(x) > 1, 0 <= x <= 6; x)",
+    "Løs(sin(1/x) > 0, 0 <= x <= 1; x)",
+    "Løs(sin(x) = 0, 0 <= x <= 10^9; x)",
+    "Løs(x^n = 16, x < 0; x)",
+    "Løs(x^n = -4; x)",
+    "Løs(x^n = 0; x)",
+    "Løs(x^n = a, a < 0; x)",
+    "Løs((x + 1)^n = -1; x)",
+    "KLøs(x^2 = 1, 0 <= x <= 1; x)",
     // Ressursvakter.
     "Utvid((x + y + z + w)^100)",
 ];
@@ -771,7 +771,7 @@ fn hostile_sizes() {
         "Deriver(x^x^x^x; x, 8)",
         "Integral(x^100000 e^x; x)",
         "Grense(x^100000/e^x; x, inf)",
-        "NLøs(sin(x^3) = 0, x, 0, 1000000)",
+        "NLøs(sin(x^3) = 0, 0 <= x <= 1000000; x)",
     ];
     let mut report = Report::new("ressursbruk");
     for input in jobs {

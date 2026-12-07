@@ -13,7 +13,7 @@ fn run(input: &str) -> Result<String, CasError> {
 #[test]
 fn large_exponent_numbers_stay_one_generator() {
     let table = [
-        ("Løs(1500000/(1 + 2999 e^(-60 k)) = 750000, k)", "{k = ln(2999)/60}"),
+        ("Løs(1500000/(1 + 2999 e^(-60 k)) = 750000; k)", "{k = ln(2999)/60}"),
         ("Vendepunkt(1.6*10^6/(69600 e^(-0.368 t) + 1))", "{(125*ln(69600)/46, 800000)}"),
         (
             "Ekstremalpunkt(Deriver(87.9847/(1 + 7.4095 e^(-0.1384 t)); t))",

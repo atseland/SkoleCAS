@@ -20,8 +20,8 @@ fn refused(s: &Session, input: &str, earlier: &[String]) -> (String, String) {
 /// Svar med vilkår, periodiske løsninger og vanlige svar.
 const ASKED: &[&str] = &[
     "Løs(sqrt(x) = a)",
-    "Løs(a x = 1, x)",
-    "Løs(x^2 = a, x)",
+    "Løs(a x = 1; x)",
+    "Løs(x^2 = a; x)",
     "Løs(sin(x) = 1/2)",
     "Løs(cos(x) = 0)",
     "Sum(a^k; k, 0, inf)",
@@ -94,7 +94,7 @@ fn calculating_with_a_conditional_answer_explains_why_not() {
 #[test]
 fn a_condition_never_shows_in_its_internal_form() {
     let s = Session::new();
-    for input in ["Løs(a x = 1, x)", "Løs(sin(x) = 1/2)", "Sum(a^k; k, 0, inf)"] {
+    for input in ["Løs(a x = 1; x)", "Løs(sin(x) = 1/2)", "Sum(a^k; k, 0, inf)"] {
         let first = answer(&s, input, &[]);
         let earlier = [first.reuse];
         for again in ["(ans, 1)", "f(x) = ans"] {

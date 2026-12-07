@@ -34,8 +34,8 @@ fn equations_and_commands_are_unchanged() {
     for (line, (text, shown)) in [
         ("x = 2", "x = 2"),
         ("x > 2", "x > 2"),
-        ("Løs(x^2 = 4, x)", "{x = -2, x = 2}"),
-        ("Løs({x > 0, x^2 = 4}, x)", "{x = 2}"),
+        ("Løs(x^2 = 4; x)", "{x = -2, x = 2}"),
+        ("Løs({x > 0, x^2 = 4}; x)", "{x = 2}"),
     ]
     .into_iter()
     .enumerate()

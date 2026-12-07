@@ -270,7 +270,7 @@ fn an_empty_solution_set_is_explained() {
         ("Løs(x = x + 1)", CasMode::Exact, "solve.noReal"),
         ("exp(x) = -1", CasMode::Solve, "solve.noReal"),
         ("KLøs(x = x + 1)", CasMode::Exact, "solve.none"),
-        ("NLøs(x^2 + 1, 0, 5)", CasMode::Exact, "solve.noneFound"),
+        ("NLøs(x^2 + 1, 0 <= x <= 5)", CasMode::Exact, "solve.noneFound"),
         ("L := Løs(x^2 = -4)", CasMode::Exact, "solve.noRealComplex"),
     ];
     for (line, (text, mode, expected)) in cases.into_iter().enumerate() {

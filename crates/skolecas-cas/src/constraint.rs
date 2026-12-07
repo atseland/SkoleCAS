@@ -131,7 +131,7 @@ pub(crate) fn broken_between(conditions: &[Constraint], var: &str, low: f64, hig
 // Slik uttrykket er skrevet.
 
 thread_local! {
-    /// Svarene fra kommandoer inni det som løses (`Integral(…)` i `Løs(Integral(…) = 12, m)`).
+    /// Svarene fra kommandoer inni det som løses (`Integral(…)` i `Løs(Integral(…) = 12; m)`).
     static COMPUTED: std::cell::RefCell<Vec<Expr>> = const { std::cell::RefCell::new(Vec::new()) };
     /// Hvor mange kommandoer som er i gang, ytterste først.
     static RUNNING: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };

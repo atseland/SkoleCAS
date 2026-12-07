@@ -1,4 +1,4 @@
-//! Likninger og ulikheter på et oppgitt intervall: `Løs(sin(x) = 1/2, x, 0, 2π)`.
+//! Likninger og ulikheter på et oppgitt intervall: `Løs(sin(x) = 1/2, 0 <= x <= 2π; x)`.
 //!
 //! Alle nullpunktene hentes fra den symbolske løseren, som må gi dem eksakt (periodiske familier
 //! telles opp over intervallet). Ulikheter får fortegnsskjema over nullpunktene og punktene der

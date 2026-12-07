@@ -140,8 +140,8 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[
             ex(SYM, "Løs(x^2 - 5x + 6 = 0)"),
-            ex(SYM, "Løs({x + y = 5, x - y = 1}, {x, y})"),
-            ex(SYM, "Løs(v = sqrt(2 g h), h, v > 0)"),
+            ex(SYM, "Løs({x + y = 5, x - y = 1}; x, y)"),
+            ex(SYM, "Løs(v = sqrt(2 g h), v > 0; h)"),
         ],
     )
     .hidden(&["Los"]),
@@ -257,8 +257,8 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[
             ex(SYM, "NLøs(cos(x) = x)"),
-            ex(SYM, "NLøs(x^3 = 20, 0, 5)"),
-            ex(SYM, "NLøs(x^3 = 20, x, 0, 5)"),
+            ex(SYM, "NLøs(x^3 = 20, 0 <= x <= 5)"),
+            ex(SYM, "NLøs(x^3 = 20, 0 <= x <= 5; x)"),
         ],
     )
     .hidden(&["NLos"]),
@@ -2290,7 +2290,7 @@ pub(super) static ENTRIES: &[Entry] = &[
             "Redusert trappeform med Gauss–Jordan. Løs(matrise) løyser systemet med denne totalmatrisa.",
             "Reduced row echelon form by Gauss–Jordan. Solve(matrix) solves the system with this augmented matrix.",
         ],
-        &[ex(C | K, "Trappeform([[1, 1, 3], [1, -1, 1]])"), ex(C | K, "Løs([[1, 2], [3, 4]] x = [[5], [11]], x)")],
+        &[ex(C | K, "Trappeform([[1, 1, 3], [1, -1, 1]])"), ex(C | K, "Løs([[1, 2], [3, 4]] x = [[5], [11]]; x)")],
     )
     .hidden(&["RREF", "ReducedRowEchelonForm"]),
     command(

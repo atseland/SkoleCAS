@@ -431,7 +431,7 @@ fn the_parameter_hint_follows_the_caret() {
 fn command_under_the_caret() {
     let at = |text: &str, caret| complete::command_at(text, caret).map(|c| c.name);
     assert_eq!(at("Løs(x)", 1), Some("Løs".to_owned()));
-    assert_eq!(at("Solve(x^2 = 4, x)", 15), Some("Løs".to_owned()));
+    assert_eq!(at("Solve(x^2 = 4; x)", 15), Some("Løs".to_owned()));
     assert_eq!(at("1 + 2", 3), None);
     assert_eq!(at("x(A)", 0), Some("x".to_owned()));
     assert_eq!(at("2 pi", 3), Some("pi".to_owned()));

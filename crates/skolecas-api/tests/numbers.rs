@@ -376,10 +376,10 @@ fn earlier_answers_keep_their_value_in_degrees() {
 fn solutions_follow_the_angle_unit_in_the_calculator() {
     let mut h = host();
     degrees(&mut h, "degrees");
-    let solved = calculated(&mut h, "Løs(sin(x) = 1/2, x, 0°, 360°)");
+    let solved = calculated(&mut h, "Løs(sin(x) = 1/2, 0° <= x <= 360°; x)");
     assert_eq!(solved[0], "→ x = 30° ∨ x = 150°");
     degrees(&mut h, "radians");
-    let solved = calculated(&mut h, "Løs(sin(x) = 1/2, x, 0, 2π)");
+    let solved = calculated(&mut h, "Løs(sin(x) = 1/2, 0 <= x <= 2π; x)");
     assert!(solved[0].contains("π/6"), "{solved:?}");
 }
 

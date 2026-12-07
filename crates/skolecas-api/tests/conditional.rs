@@ -15,7 +15,7 @@ fn row(s: &mut Session, number: usize, input: &str) -> Result<(String, String), 
 #[test]
 fn rows_show_conditions_and_new_commands() {
     let mut s = Session::new();
-    let (text, latex) = row(&mut s, 1, "Løs(v = sqrt(2 g h), h)").unwrap();
+    let (text, latex) = row(&mut s, 1, "Løs(v = sqrt(2 g h); h)").unwrap();
     assert_eq!(text, "{h = v^2/(2*g) når v ≥ 0 og g ≠ 0}");
     assert_eq!(
         latex,
@@ -24,7 +24,7 @@ fn rows_show_conditions_and_new_commands() {
     // En senere rad får med betingelsene.
     assert_eq!(row(&mut s, 2, "$1").unwrap().0, text);
     let cases = [
-        ("Løs(v = sqrt(2 g h), h, v > 0)", "{h = v^2/(2*g) når g ≠ 0}"),
+        ("Løs(v = sqrt(2 g h), v > 0; h)", "{h = v^2/(2*g) når g ≠ 0}"),
         ("Sum(k^2; k, 1, n)", "n*(2*n + 1)*(n + 1)/6"),
         ("Sum(k; k, 1, 5000)", "12502500"),
         ("Summer(k; k, 1, 10)", "55"),
@@ -35,6 +35,6 @@ fn rows_show_conditions_and_new_commands() {
     for (i, (input, want)) in cases.iter().enumerate() {
         assert_eq!(row(&mut s, 3 + i, input).unwrap().0, *want, "{input}");
     }
-    let message = row(&mut s, 3 + cases.len(), "NLøs(e^x = 2x, x, 0, 5)").unwrap_err();
+    let message = row(&mut s, 3 + cases.len(), "NLøs(e^x = 2x, 0 <= x <= 5; x)").unwrap_err();
     assert!(message.starts_with("Fant ingen løsning i intervallet [0, 5]"), "{message}");
 }

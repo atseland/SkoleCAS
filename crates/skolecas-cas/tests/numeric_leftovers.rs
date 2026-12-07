@@ -105,12 +105,12 @@ fn holes_in_tiny_functions_are_not_roots() {
     no_answer(&[
         "Nullpunkt((x - sqrt(2))/(10^12 (x^2 - 2)), 0, 3)",
         "Nullpunkt((x - sqrt(2))/(10^13 (x^2 - 2)), 0, 3)",
-        "NLøs((x - sqrt(2))/(10^13 (x^2 - 2)) = 0, x, 0, 3)",
+        "NLøs((x - sqrt(2))/(10^13 (x^2 - 2)) = 0, 0 <= x <= 3; x)",
         "NLøs((x - sqrt(2))/(10^13 (x^2 - 2)) = 0)",
-        "NLøs((x - sqrt(2))^2/(x^2 - 2) = 0, x, 0, 3)",
-        "NLøs((x - 1)^2/(x - 1) = 0, x, 0, 3)",
-        "NLøs((x - pi)^2/sin(x) = 0, x, 1, 5)",
-        "NLøs((x - 1)^3/(x - 1)^2 = 0, x, 0, 3)",
+        "NLøs((x - sqrt(2))^2/(x^2 - 2) = 0, 0 <= x <= 3; x)",
+        "NLøs((x - 1)^2/(x - 1) = 0, 0 <= x <= 3; x)",
+        "NLøs((x - pi)^2/sin(x) = 0, 1 <= x <= 5; x)",
+        "NLøs((x - 1)^3/(x - 1)^2 = 0, 0 <= x <= 3; x)",
     ]);
 }
 
@@ -127,8 +127,8 @@ fn small_positive_functions_have_no_roots() {
 #[test]
 fn real_roots_near_poles_and_edges_survive_the_hole_check() {
     exact(&[
-        ("NLøs((x - 10^(-11))/x = 0, x, -1, 1)", "{x = 0.00000000001}"),
-        ("NLøs((x - 1)/(x - 1.001) = 0, x, 0, 3)", "{x = 1}"),
+        ("NLøs((x - 10^(-11))/x = 0, -1 <= x <= 1; x)", "{x = 0.00000000001}"),
+        ("NLøs((x - 1)/(x - 1.001) = 0, 0 <= x <= 3; x)", "{x = 1}"),
         ("Nullpunkt(sqrt(x - 1)/10^13, 0, 3)", "{x = 1}"),
         ("Nullpunkt((x - sqrt(2))*e^(-30), 0, 3)", "{x = sqrt(2)}"),
         ("Nullpunkt((x - 0.3)^2*e^(-40), -1, 1)", "{x = 3/10}"),
@@ -223,8 +223,8 @@ fn a_function_that_is_zero_on_a_stretch_says_so() {
     ] {
         stretch(input, "cas.zeroOnInterval", from, to);
     }
-    stretch("NLøs(abs(x) = x, x, -5, 5)", "cas.holdsOnInterval", "0", "5");
-    stretch("NLøs(sign(x) = 1, x, -3, 3)", "cas.holdsOnInterval", "0", "3");
+    stretch("NLøs(abs(x) = x, -5 <= x <= 5; x)", "cas.holdsOnInterval", "0", "5");
+    stretch("NLøs(sign(x) = 1, -3 <= x <= 3; x)", "cas.holdsOnInterval", "0", "3");
 }
 
 /// Underflyt gir prøver med verdien null uten at funksjonen er det.
@@ -342,7 +342,7 @@ fn flat_polynomial_kinks_are_well_within_the_budget() {
 /// skilles fra avrunding og meldes fortsatt som nullpunkter.
 #[test]
 fn offsets_below_rounding_noise_are_still_reported_as_roots() {
-    exact(&[("NLøs(sqrt(x - 1) + 10^(-13) = 0, x, 0, 3)", "{x = 1}")]);
+    exact(&[("NLøs(sqrt(x - 1) + 10^(-13) = 0, 0 <= x <= 3; x)", "{x = 1}")]);
     // Det numeriske søket i et valgt intervall (biblioteket; kommandoen har ikke intervallet) kan
     // ikke skille et tillegg under `10^-12` fra avrunding. Med definisjonsmengden på funksjonen
     // løses likningen eksakt først og har da ingen reelle røtter.
@@ -407,7 +407,7 @@ fn a_very_flat_cusp_is_taken_for_a_jump() {
 #[test]
 fn a_real_root_beside_a_pole_is_taken_for_the_hole() {
     // Roten er `1 + e^(-28)`, omtrent `7·10^-13` fra kanten.
-    no_answer(&["NLøs(ln(x - 1) + 28 = 0, x, 0, 3)"]);
+    no_answer(&["NLøs(ln(x - 1) + 28 = 0, 0 <= x <= 3; x)"]);
 }
 
 /// En smal topp der et indre uttrykk (`ln(x/c)`, `sqrt(x) - 3`, `ln(x) - 2`) er null eller snur,

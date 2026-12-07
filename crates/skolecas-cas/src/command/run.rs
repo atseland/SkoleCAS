@@ -94,7 +94,7 @@ fn alone(rest: &[Expr], wrong: Wrong) -> Result<()> {
     if rest.is_empty() { Ok(()) } else { Err(wrong()) }
 }
 
-/// `Løs(likning)`, `Løs(likning, variabel)` og eventuelle antakelser eller et intervall etter det.
+/// `Løs(likning)`, `Løs(likning; variabel)` og eventuelle antakelser eller et intervall etter det.
 fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (stripped, conditions) = lift_conditions(first);
     if !conditions.is_empty() {
@@ -396,7 +396,7 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
                 Ok(list) => Ok(Expr::List(list)),
                 // Uendelig mange nullpunkter: den generelle løsningen, på samme form som
                 // `Løs(f = 0)` (`x = k·π (k ∈ ℤ)`). En halvåpen definisjonsmengde gir grenser på
-                // `k`: `Løs({f = 0, x ≥ 0}, x)` gir `x = k·π (k ∈ ℤ, k ≥ 0)`.
+                // `k`: `Løs({f = 0, x ≥ 0}; x)` gir `x = k·π (k ∈ ℤ, k ≥ 0)`.
                 Err(CasError::Unsupported(m))
                     if m.code == msg!("cas.infinitelyManyPoints").code =>
                 {
@@ -484,7 +484,7 @@ fn general_extrema(f: &Expr, var: &str, kinds: &[PointKind]) -> Result<Expr> {
 }
 
 /// Den generelle løsningen av `f = 0`, som `Løs` skriver den. Har funksjonen en definisjonsmengde
-/// med grenser på den ukjente, følger de med som i `Løs({f = 0, x ≥ 0}, x)`.
+/// med grenser på den ukjente, følger de med som i `Løs({f = 0, x ≥ 0}; x)`.
 fn general_zeros(f: &Expr, var: &str, wrong: Wrong) -> Result<Expr> {
     let body = crate::body(f)?;
     let equation = Expr::equation(body.clone(), Expr::int(0));

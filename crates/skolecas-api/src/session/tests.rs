@@ -163,7 +163,7 @@ fn a_redefinition_needing_sliders_leaves_the_row_until_asked() {
 fn solve_unknowns_and_coordinates_are_not_offered_as_sliders() {
     let mut s = Session::new();
     ok(&mut s, "y = 2x + 1");
-    ok(&mut s, "Løs(p x^2 + q = 0, x)");
+    ok(&mut s, "Løs(p x^2 + q = 0; x)");
     assert!(s.objects().iter().all(|o| o.name.as_deref() != Some("p")));
     // `a = 3` er en glider brukeren ber om selv.
     assert!(ok(&mut s, "a = 3").slider.is_some());

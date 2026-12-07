@@ -225,7 +225,7 @@ fn linear_systems_and_matrix_equations() {
         let n = 1 + rng.below(3) as usize;
         let a = random(&mut rng, n, n);
         let b = random(&mut rng, n, 1);
-        let text = format!("Løs({} x = {}, x)", written(&a), written(&b));
+        let text = format!("Løs({} x = {}; x)", written(&a), written(&b));
         let mut augmented = a.clone();
         for (r, s) in augmented.iter_mut().zip(&b) {
             r.push(s[0]);
@@ -407,9 +407,9 @@ fn percent_and_growth() {
     }
     // Vekstformelen løst for prosenten, med betingelsene.
     for text in [
-        "Løs(K = K0 (1 + r/100)^n, r)",
-        "Løs(K = K0*(1 + r/100)^n, r)",
-        "Løs(K0 (1 + r/100)^n = K, r)",
+        "Løs(K = K0 (1 + r/100)^n; r)",
+        "Løs(K = K0*(1 + r/100)^n; r)",
+        "Løs(K0 (1 + r/100)^n = K; r)",
     ] {
         let Expr::List(v) = answer(text) else { panic!("{text}") };
         assert_eq!(v.len(), 1, "{text}");
@@ -522,7 +522,7 @@ fn periodic_solutions() {
     for text in PERIODIC {
         let equation = p(text);
         let (l, r) = sides(&equation);
-        let got = answer(&format!("Løs({text}, x)"));
+        let got = answer(&format!("Løs({text}; x)"));
         let mut found = Vec::new();
         for (value, periodic) in families(&got) {
             assert!(periodic, "{text}: {}", to_text(&got));
@@ -589,7 +589,7 @@ fn equations_on_intervals() {
         let equation = p(text);
         let (l, r) = sides(&equation);
         for (low, high) in INTERVALS {
-            let what = format!("Løs({text}, x, {low}, {high})");
+            let what = format!("Løs({text}, {low} <= x <= {high}; x)");
             let got = answer(&what);
             let (a, b) = (number(&p(low)), number(&p(high)));
             let found: Vec<f64> = families(&got)
@@ -635,7 +635,7 @@ fn approximate_roots_on_intervals() {
         ("ln(x) = sin(x)", "1/10", "30"),
         ("x + sin(5x) = 130", "120", "140"),
     ] {
-        let what = format!("Løs({text}, x, {low}, {high})");
+        let what = format!("Løs({text}, {low} <= x <= {high}; x)");
         let got = match command(&what) {
             Ok(got) => got,
             Err(e) => {
@@ -782,16 +782,16 @@ fn fraction_and_symbolic_matrices_and_equation_forms() {
         (format!("X - {sc} = {sb}"), Box::new(|x| plus(x, &c, -1.0))),
     ];
     for (equation, side) in &forms {
-        let text = format!("Løs({equation}, X)");
+        let text = format!("Løs({equation}; X)");
         let Expr::List(v) = answer(&text) else { panic!("{text}") };
         assert_eq!(v.len(), 1, "{text}");
         let x = grid(&values(&v[0])[0].1);
         assert!(alike(&side(&x), &b), "{text}: {x:?}");
     }
     for refused in [
-        format!("Løs({sc} - X = {sb}, X)"),
-        format!("Løs(X X = {sb}, X)"),
-        format!("Løs({sa} X {sa} = {sb}, X)"),
+        format!("Løs({sc} - X = {sb}; X)"),
+        format!("Løs(X X = {sb}; X)"),
+        format!("Løs({sa} X {sa} = {sb}; X)"),
     ] {
         assert!(command(&refused).is_err(), "{refused}");
     }
@@ -859,9 +859,9 @@ fn inequalities_on_intervals() {
     for text in INEQUALITIES {
         let relation = p(text);
         for (low, high) in INTERVALS {
-            let what = format!("Løs({text}, x, {low}, {high})");
+            let what = format!("Løs({text}, {low} <= x <= {high}; x)");
             let (a, b) = (number(&p(low)), number(&p(high)));
-            let expr = p(&format!("Løs({text}, x, {low}, {high})"));
+            let expr = p(&format!("Løs({text}, {low} <= x <= {high}; x)"));
             let Expr::Call { name, args } = &expr else { unreachable!() };
             let sols = match eval_command(name, args, Mode::Exact) {
                 Ok(Expr::List(v)) => v,

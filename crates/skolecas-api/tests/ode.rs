@@ -157,12 +157,12 @@ fn degree_signs_follow_through_defined_functions() {
     settings["angleUnit"] = "degrees".into();
     s.set_settings(serde_json::from_value(settings).unwrap());
     input(&mut s, "f(x) = sin(x) - 0.5");
-    assert_eq!(exact(&input(&mut s, "Løs(f(x) = 0, x, 0, 360)")), "x = 30° ∨ x = 150°");
-    assert_eq!(cas(&mut s, 1, "Løs(f(x) = 0, x, 0, 360)"), "x = 30° ∨ x = 150°");
+    assert_eq!(exact(&input(&mut s, "Løs(f(x) = 0, 0 <= x <= 360; x)")), "x = 30° ∨ x = 150°");
+    assert_eq!(cas(&mut s, 1, "Løs(f(x) = 0, 0 <= x <= 360; x)"), "x = 30° ∨ x = 150°");
     assert_eq!(cas(&mut s, 2, "g(x) := 2cos(x) - 1"), "g(x) = 2*cos(x) - 1");
-    assert_eq!(cas(&mut s, 3, "Løs(g(x) = 0, x, 0, 360)"), "x = 60° ∨ x = 300°");
+    assert_eq!(cas(&mut s, 3, "Løs(g(x) = 0, 0 <= x <= 360; x)"), "x = 60° ∨ x = 300°");
     assert_eq!(cas(&mut s, 4, "h(x) := x - 30"), "h(x) = x - 30");
-    assert_eq!(cas(&mut s, 5, "Løs(h(x) = 0, x)"), "{x = 30}");
+    assert_eq!(cas(&mut s, 5, "Løs(h(x) = 0; x)"), "{x = 30}");
 }
 
 #[test]

@@ -523,7 +523,7 @@ fn opens_window(e: &CasError) -> bool {
 }
 
 /// Ulikheter (og likninger) med grenser på begge sider av den ukjente, `{f(t) > c, t >= 0,
-/// t <= 24}`, løses som `Løs(…, t, 0, 24)`: periodiske delepunkter settes inn for k i vinduet.
+/// t <= 24}`, løses som `Løs(…, 0 <= t <= 24; t)`: periodiske delepunkter settes inn for k i vinduet.
 fn inequality_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
     let mut leaves = Vec::new();
     conjuncts(expr, &mut leaves);

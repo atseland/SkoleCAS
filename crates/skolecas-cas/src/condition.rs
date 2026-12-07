@@ -31,7 +31,7 @@ pub enum Sign {
     NonZero,
 }
 
-/// Antakelser om symbolene, f.eks. fra `Løs(v = sqrt(2 g h), h, v > 0)`.
+/// Antakelser om symbolene, f.eks. fra `Løs(v = sqrt(2 g h), v > 0; h)`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Assumptions(Vec<(String, Sign)>);
 

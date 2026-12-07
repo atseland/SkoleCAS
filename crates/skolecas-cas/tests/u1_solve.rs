@@ -29,10 +29,10 @@ fn a_search_range_is_a_condition_in_the_set() {
 
 #[test]
 fn the_old_forms_are_errors_with_a_message() {
-    assert_eq!(shown("Løs(x^2 = 4, x)"), "FEIL: cas.solveUnknowns");
-    assert_eq!(shown("Løs(cos(x) = 1/2, x, 0, 2pi)"), "FEIL: cas.solveUnknowns");
-    assert_eq!(shown("Løs(cos(x) = 1/2, 0, 2pi)"), "FEIL: cas.solveInterval");
-    assert_eq!(shown("NLøs(sin(x) = 0.5, x, 6, 12)"), "FEIL: cas.solveUnknowns");
+    assert_eq!(shown("Løs(x^2 = 4; x)"), "FEIL: cas.solveUnknowns");
+    assert_eq!(shown("Løs(cos(x) = 1/2, 0 <= x <= 2pi; x)"), "FEIL: cas.solveUnknowns");
+    assert_eq!(shown("Løs(cos(x) = 1/2, 0 <= x <= 2pi)"), "FEIL: cas.solveInterval");
+    assert_eq!(shown("NLøs(sin(x) = 0.5, 6 <= x <= 12; x)"), "FEIL: cas.solveUnknowns");
 }
 
 #[test]

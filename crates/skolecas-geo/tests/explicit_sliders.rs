@@ -54,7 +54,7 @@ fn only_the_names_that_would_become_sliders_are_offered() {
     assert!(run(&mut c, "a = 3").is_ok());
     assert!(c.get(c.find("a").unwrap()).unwrap().slider.is_some());
     // Ukjente i `Løs` blir parametre i svaret, ikke glidere.
-    assert!(run(&mut c, "Løs(p x^2 + q = 0, x)").is_ok());
+    assert!(run(&mut c, "Løs(p x^2 + q = 0; x)").is_ok());
     assert!(c.find("p").is_none() && c.find("q").is_none());
 }
 

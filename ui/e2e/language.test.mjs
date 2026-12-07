@@ -6,7 +6,7 @@ import { start } from "./harness.mjs";
 
 let t;
 
-const CONDITIONAL = "Løs(a x^2 = 1, x)";
+const CONDITIONAL = "Løs(a x^2 = 1; x)";
 
 describe("Språkbytte", () => {
   before(async () => (t = await start()), { timeout: 600_000 });

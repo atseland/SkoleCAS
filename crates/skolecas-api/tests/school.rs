@@ -36,7 +36,7 @@ fn everywhere(degrees: bool, line: &str) -> [(String, String); 3] {
 
 #[test]
 fn periodic_solutions_follow_the_angle_unit() {
-    let [cas, calculator, algebra] = everywhere(true, "Løs(sin(x) = 1/2, x)");
+    let [cas, calculator, algebra] = everywhere(true, "Løs(sin(x) = 1/2; x)");
     let degrees = "x = 30° + k·360° ∨ x = 150° + k·360° (k ∈ ℤ)";
     assert_eq!(cas.0, degrees);
     assert_eq!(
@@ -46,7 +46,7 @@ fn periodic_solutions_follow_the_angle_unit() {
     assert_eq!(calculator.0, degrees);
     assert_eq!(algebra.0, degrees);
     let radians = "x = π/6 + k·2π ∨ x = 5*π/6 + k·2π (k ∈ ℤ)";
-    for (text, _) in everywhere(false, "Løs(sin(x) = 1/2, x)") {
+    for (text, _) in everywhere(false, "Løs(sin(x) = 1/2; x)") {
         assert_eq!(text, radians);
     }
 }
@@ -54,7 +54,7 @@ fn periodic_solutions_follow_the_angle_unit() {
 /// `asin` leses som grader, også i desimaltallene.
 #[test]
 fn inverse_functions_are_read_in_degrees() {
-    let [cas, calculator, algebra] = everywhere(true, "Løs(sin(x) = 1/3, x)");
+    let [cas, calculator, algebra] = everywhere(true, "Løs(sin(x) = 1/3; x)");
     let exact = "x = asin(1/3) + k·360° ∨ x = -asin(1/3) + 180° + k·360° (k ∈ ℤ)";
     let decimal = "x = 19.47122063° + k·360° ∨ x = 160.5287794° + k·360° (k ∈ ℤ)";
     assert_eq!(cas.0, exact);
@@ -64,19 +64,19 @@ fn inverse_functions_are_read_in_degrees() {
 
 #[test]
 fn intervals_are_given_in_the_angle_unit() {
-    for line in ["Løs(sin(x) = 1/2, x, 0, 360)", "Løs(sin(x) = 1/2, x, [0°, 360°])"] {
+    for line in ["Løs(sin(x) = 1/2, 0 <= x <= 360; x)", "Løs(sin(x) = 1/2, 0° <= x <= 360°; x)"] {
         for (text, _) in everywhere(true, line) {
             assert_eq!(text, "x = 30° ∨ x = 150°", "{line}");
         }
     }
-    for (text, _) in everywhere(true, "Løs(sin(x) > 1/2, x, 0, 360)") {
+    for (text, _) in everywhere(true, "Løs(sin(x) > 1/2, 0 <= x <= 360; x)") {
         assert_eq!(text, "30° < x < 150°");
     }
-    for (text, _) in everywhere(false, "Løs(sin(x) = 1/2, x, 0, 2π)") {
+    for (text, _) in everywhere(false, "Løs(sin(x) = 1/2, 0 <= x <= 2π; x)") {
         assert_eq!(text, "{x = π/6, x = 5*π/6}");
     }
     // Uten trigonometri er svaret et vanlig tall.
-    for (text, _) in everywhere(true, "Løs(x^2 = 4, x, 0, 5)") {
+    for (text, _) in everywhere(true, "Løs(x^2 = 4, 0 <= x <= 5; x)") {
         assert_eq!(text, "{x = 2}");
     }
 }
@@ -113,7 +113,7 @@ fn matrices_in_cas_rows_can_be_named() {
     assert_eq!(run(3, "Determinant(A)").text, "-2");
     assert_eq!(run(4, "A^2").text, "[[7, 10], [15, 22]]");
     assert_eq!(run(5, "Invers(A) b").text, "[[1], [2]]");
-    assert_eq!(run(6, "Løs(A x = b, x)").text, "{x = [[1], [2]]}");
+    assert_eq!(run(6, "Løs(A x = b; x)").text, "{x = [[1], [2]]}");
     let product = run(7, "A*A - 2A");
     assert_eq!(product.latex, r"\begin{bmatrix} 5 & 6 \\ 9 & 14 \end{bmatrix}");
 }
@@ -131,26 +131,26 @@ fn answers_are_spoken_as_they_are_shown() {
         session(degrees).a11y_speech(&[shown.text], skolecas_api::Language::Nb).remove(0)
     };
     assert_eq!(
-        spoken(true, "Løs(sin(x) = 1/2, x)"),
+        spoken(true, "Løs(sin(x) = 1/2; x)"),
         "x er lik 30 grader pluss k ganger 360 grader, eller x er lik 150 grader pluss k ganger \
          360 grader, der k er et helt tall"
     );
     assert_eq!(
-        spoken(true, "Løs(sin(x) = 1/2, x, 0, 360)"),
+        spoken(true, "Løs(sin(x) = 1/2, 0 <= x <= 360; x)"),
         "x er lik 30 grader eller x er lik 150 grader"
     );
     assert_eq!(
-        spoken(true, "Løs(sin(x) > 1/2, x, 0, 360)"),
+        spoken(true, "Løs(sin(x) > 1/2, 0 <= x <= 360; x)"),
         "30 grader er mindre enn x og x er mindre enn 150 grader"
     );
     for (degrees, line) in [
-        (true, "Løs(sin(x) = 1/3, x)"),
-        (false, "Løs(sin(x) = 1/2, x)"),
-        (false, "Løs(sin(x) = 1/2, x, 0, 2π)"),
-        (false, "Løs(sin(x) > 1/2, x, 0, 2π)"),
+        (true, "Løs(sin(x) = 1/3; x)"),
+        (false, "Løs(sin(x) = 1/2; x)"),
+        (false, "Løs(sin(x) = 1/2, 0 <= x <= 2π; x)"),
+        (false, "Løs(sin(x) > 1/2, 0 <= x <= 2π; x)"),
         (false, "Rekke(r^k; k, 0, ∞)"),
-        (false, "Løs(sqrt(x) = a, x)"),
-        (false, "Løs(K = K0 (1 + r/100)^n, r)"),
+        (false, "Løs(sqrt(x) = a; x)"),
+        (false, "Løs(K = K0 (1 + r/100)^n; r)"),
         (false, "Invers([[1, 2], [3, 4]])"),
     ] {
         let said = spoken(degrees, line);

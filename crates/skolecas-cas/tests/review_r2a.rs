@@ -62,7 +62,7 @@ fn cas1_no_solutions_outside_the_domain() {
         ("Løs((x + 1)*root(x, 2) = 0)", "{x = 0}"),
         ("Løs((x + 1)*root(x, 4) = 0)", "{x = 0}"),
         ("Løs({root(x, 4)*(x + 1) = 0, y = x})", "{{x = 0, y = 0}}"),
-        ("Løs(x*cot(x) = 0, x, -1, 1)", "{}"),
+        ("Løs(x*cot(x) = 0, -1 <= x <= 1; x)", "{}"),
         ("Løs(root(x, 2) < 2)", &shown("Løs(sqrt(x) < 2)")),
         // Odde rot er definert for negative tall.
         ("Løs((x + 1)*root(x, 3) = 0)", "{x = -1, x = 0}"),
@@ -382,7 +382,7 @@ fn cas13_the_integer_parameter_never_collides() {
             }
         }
         assert!(periodic > 0, "{input}");
-        let command = shown(&format!("Løs({input}, x)"));
+        let command = shown(&format!("Løs({input}; x)"));
         assert!(!command.starts_with("FEIL"), "{input}: {command}");
     }
 }
@@ -433,7 +433,7 @@ fn cas6_flat_integrands_are_zero_only_when_that_is_certain() {
 
 #[test]
 fn cas13_the_internal_parameter_name_never_leaks() {
-    for input in ["Løs(a*sin(x - a) = 0, x)", "Løs(sin(a x) = 0, x)", "Løs(sin(x) = a, x)"] {
+    for input in ["Løs(a*sin(x - a) = 0; x)", "Løs(sin(a x) = 0; x)", "Løs(sin(x) = a; x)"] {
         let got = shown(input);
         assert!(!got.chars().any(char::is_control), "{input}: {got:?}");
     }
