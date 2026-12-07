@@ -13,7 +13,7 @@ use crate::Host;
 use crate::exam_policy::Access::{self, Reads, Writes};
 use crate::rpc::{FileChooser, lock};
 use crate::wire::{arguments, reply};
-use crate::{animate, custom_tools, export, sheet};
+use crate::{animate, custom_tools, export, python, sheet};
 
 type Run = fn(&Mutex<Host>, &str, Value, &dyn FileChooser) -> Result<Value, Message>;
 
@@ -27,7 +27,7 @@ const fn file(name: &'static str, access: Access, run: Run) -> FileSpec {
     FileSpec { name, access, run }
 }
 
-const FILES: [FileSpec; 13] = [
+const FILES: [FileSpec; 16] = [
     file("anim_save", Writes, |host, _, _, chooser| animate::save(host, chooser)),
     file("customtool_export", Writes, custom_tools::export_file),
     file("customtool_import", Reads, custom_tools::import_file),
@@ -41,6 +41,9 @@ const FILES: [FileSpec; 13] = [
     file("export_protocol", Writes, export::call_file),
     file("sheet_import_csv", Reads, sheet::files::import_file),
     file("sheet_export_csv", Writes, sheet::files::export_file),
+    file("python_open_file", Reads, python::open_file),
+    file("python_export_file", Writes, python::export_file),
+    file("python_save_bytes", Writes, python::save_bytes),
 ];
 
 /// Kommandoene som kan vise en filvelger og derfor må kjøres med [`crate::rpc::call_file`].

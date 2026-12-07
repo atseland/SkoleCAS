@@ -80,6 +80,11 @@ export type Command =
   | "probability_test"
   | "protocol"
   | "protocol_step"
+  | "python_export_file"
+  | "python_files"
+  | "python_open_file"
+  | "python_save_bytes"
+  | "python_set_files"
   | "recent_files"
   | "recover"
   | "recoverable"
@@ -150,6 +155,9 @@ export const FILE_COMMANDS: readonly Command[] = [
   "export_protocol",
   "sheet_import_csv",
   "sheet_export_csv",
+  "python_open_file",
+  "python_export_file",
+  "python_save_bytes",
 ];
 
 export const DISTRIBUTIONS = [

@@ -134,6 +134,14 @@ impl FileChooser for Watched<'_> {
     fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
         self.show(|c| c.save_csv_path(suggested))
     }
+
+    fn open_python_path(&self) -> Option<PathBuf> {
+        self.show(|c| c.open_python_path())
+    }
+
+    fn save_python_path(&self, suggested: &str) -> Option<PathBuf> {
+        self.show(|c| c.save_python_path(suggested))
+    }
 }
 
 /// Dokumentvalgene uten teksten eleven kan ha skrevet inn i dem.

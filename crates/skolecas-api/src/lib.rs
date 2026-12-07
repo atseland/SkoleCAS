@@ -51,6 +51,7 @@ mod host;
 mod labels;
 mod legacy_names;
 mod props;
+mod python;
 mod region;
 mod result;
 mod settings;

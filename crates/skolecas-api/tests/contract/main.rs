@@ -37,6 +37,7 @@ const SPACE: &str = "skolecas-api/src/space.rs";
 const PROBABILITY: &str = "skolecas-api/src/probability.rs";
 const CHART: &str = "skolecas-api/src/probability/chart.rs";
 const HYPOTHESIS: &str = "skolecas-api/src/hypothesis.rs";
+const PYTHON: &str = "skolecas-api/src/python.rs";
 const FILES: &str = "skolecas-api/src/files.rs";
 const HELP: &str = "skolecas-api/src/commands_help.rs";
 const COMPLETE: &str = "skolecas-api/src/commands_help/complete.rs";
@@ -84,6 +85,9 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/appdata.rs", "AppNotice", "AppNotice"),
     out(FILES, "Done", "Done"),
     out("skolecas-api/src/sheet/files.rs", "CsvImport", "CsvImport"),
+    out(PYTHON, "PythonFileDto", "PythonFile"),
+    out(PYTHON, "PythonFiles", "PythonFiles"),
+    out(PYTHON, "PythonOpened", "PythonOpened"),
     out("skolecas-api/src/flow.rs", "DeleteReport", "DeleteReport"),
     out("skolecas-api/src/flow.rs", "Substitution", "Substitution"),
     input(SNAPSHOT, "Known", "Known"),

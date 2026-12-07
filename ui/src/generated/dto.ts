@@ -368,6 +368,25 @@ export interface CsvImport {
   notice?: EngineError;
 }
 
+/** En fil i programmet. */
+export interface PythonFile {
+  name: string;
+  text: string;
+}
+
+/** Filene i dokumentets Python-program. Tom liste når dokumentet ikke har Python. */
+export interface PythonFiles {
+  files: PythonFile[];
+}
+
+/** Svaret på `python_open_file`. */
+export interface PythonOpened {
+  /** `true` når brukeren avbrøt filvelgeren; da er `name` og `text` tomme. */
+  cancelled: boolean;
+  name: string;
+  text: string;
+}
+
 /** Det en sletting fjernet. */
 export interface DeleteReport {
   /** Objektet det ble bedt om å slette. */

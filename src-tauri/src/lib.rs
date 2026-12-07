@@ -24,7 +24,7 @@ mod policy;
 mod quit_macos;
 
 use engine::{Answer, EngineReply, Message, Observed};
-use policy::{CSV_FILTER, FILTER, filter, tool_filter};
+use policy::{CSV_FILTER, FILTER, PYTHON_FILTER, filter, tool_filter};
 
 const MAIN_WINDOW: &str = "main";
 /// Hendelsen som ber grensesnittet spørre om ulagrede endringer.
@@ -140,6 +140,14 @@ impl FileChooser for Dialogs<'_> {
 
     fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
         self.pick_save(CSV_FILTER, suggested)
+    }
+
+    fn open_python_path(&self) -> Option<PathBuf> {
+        self.pick(PYTHON_FILTER)
+    }
+
+    fn save_python_path(&self, suggested: &str) -> Option<PathBuf> {
+        self.pick_save(filter(suggested, self.language()), suggested)
     }
 }
 

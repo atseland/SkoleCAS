@@ -83,11 +83,14 @@ fn no_file_command_that_reads_runs_during_an_exam() {
     let host = Mutex::new(Host::new(Some(dir.join("data"))));
     start_exam(&host).unwrap();
     // Alle filkommandoer prøves; de som leser en fil må avvises før filvelgeren vises.
-    let reading = ["open", "sheet_import_csv", "customtool_import"];
+    let reading = ["open", "sheet_import_csv", "customtool_import", "python_open_file"];
     for command in FILE_COMMANDS {
         let args = match command {
             "sheet_import_csv" => json!({ "cell": "A1" }),
             "customtool_import" => json!({ "scope": "document" }),
+            "python_open_file" => json!({ "purpose": "program" }),
+            "python_export_file" => json!({ "name": "main.py", "text": "" }),
+            "python_save_bytes" => json!({ "name": "a.png", "base64": "" }),
             "customtool_export" => json!({ "scope": "document", "names": [] }),
             "export_protocol" => json!({ "format": "html", "language": "nb" }),
             _ => json!({}),
