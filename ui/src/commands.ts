@@ -1,5 +1,6 @@
 // Hvilke av dialogene for innstillinger, eksport, utskrift og eksamen som er framme.
 import { createSignal } from "solid-js";
+import { EXAM_MODE_ENABLED } from "./generated/contract";
 
 export type AppDialog =
   | "settings"
@@ -26,6 +27,8 @@ const COMMANDS: AppDialog[] = [
 
 /** Menyvalg som åpner en dialog. `false` for andre valg. */
 export function dialogCommand(id: string): boolean {
+  // Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); `examEnd` virker som utgang.
+  if (id === "examStart" && !EXAM_MODE_ENABLED) return false;
   const found = COMMANDS.find((c) => c === id);
   if (found) setDialog(found);
   return found !== undefined;

@@ -1,3 +1,6 @@
+//! Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
+//! Flagget er `contract::EXAM_MODE_ENABLED`.
+//!
 //! Det eksamensmodus tillater, samlet ett sted: hva som er stengt ([`ExamRules`]), hvilke
 //! filkommandoer som kan kjøres, hva som skjer med vinduet ([`window`]) og hvilken fritekst fra før
 //! eksamen som holdes utenfor. Loggen og tilstanden ligger i [`crate::exam`]. Motoren, skallet og

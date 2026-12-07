@@ -592,6 +592,7 @@
   "error.exam.noClosing": "vinduet kan ikke lukkes i eksamensmodus",
   "error.exam.filesBusy": "lukk filvelgeren før eksamensmodus startes",
   "error.exam.perspectivesHidden": "appens perspektiver er skjult i eksamensmodus",
+  "error.exam.disabled": "eksamensmodus er avskrudd",
   "error.exam.alreadyActive": "eksamensmodus er allerede aktiv",
   "error.exam.recoveryFirst": "svar på spørsmålet om gjenoppretting først",
   "error.exam.notActive": "eksamensmodus er ikke aktiv",

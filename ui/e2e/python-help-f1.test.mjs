@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { start } from "./python-harness.mjs";
+import { EXAM_SKIP } from "./exam-off.mjs";
 
 describe("F1 i Python-editoren", () => {
   let app;
@@ -68,7 +69,7 @@ describe("F1 i Python-editoren", () => {
   });
 });
 
-describe("eksamen: innlimingssperre i Python-editoren", () => {
+describe("eksamen: innlimingssperre i Python-editoren", { skip: EXAM_SKIP }, () => {
   let app;
   before(async () => {
     app = await start();

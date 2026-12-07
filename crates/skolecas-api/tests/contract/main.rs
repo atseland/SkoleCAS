@@ -12,9 +12,9 @@ use std::path::PathBuf;
 
 use skolecas_api::Language;
 use skolecas_api::contract::{
-    CUSTOM_TOOL_PREFIX, ENGINE_PANIC, KNOB_PX, MENU_ACTIONS, POINT_LABEL_PX, PYTHON_FONT_SIZES,
-    PYTHON_SPLIT, READ_COMMANDS, SHELL_COMMANDS, SLIDER_PX, THEMES, VIEW_IDS, WRITE_COMMANDS,
-    app_ids, tool_ids,
+    CUSTOM_TOOL_PREFIX, ENGINE_PANIC, EXAM_MODE_ENABLED, KNOB_PX, MENU_ACTIONS, POINT_LABEL_PX,
+    PYTHON_FONT_SIZES, PYTHON_SPLIT, READ_COMMANDS, SHELL_COMMANDS, SLIDER_PX, THEMES, VIEW_IDS,
+    WRITE_COMMANDS, app_ids, tool_ids,
 };
 use skolecas_api::rpc::FILE_COMMANDS;
 use typescript::{Entry, input, listed, out};
@@ -302,6 +302,8 @@ fn generated_constants_are_up_to_date() {
          export const ENGINE_PANIC = \"{ENGINE_PANIC}\";\n\
          /** Foran navnet på et verktøy brukeren har laget. */\n\
          export const CUSTOM_TOOL_PREFIX = \"{CUSTOM_TOOL_PREFIX}\";\n\n\
+         /** Om eksamensmodus kan startes. Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); se docs/eksamensmodus.md. */\n\
+         export const EXAM_MODE_ENABLED = {EXAM_MODE_ENABLED};\n\n\
          /** Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler. */\n\
          export const POINT_LABEL_PX = {POINT_LABEL_PX};\n\
          /** Lengden på sporet til en glider i grafikkfeltet, i skjermpiksler. */\n\

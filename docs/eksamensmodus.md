@@ -1,5 +1,9 @@
 # Eksamensmodus
 
+> **Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.**
+>
+> Ett flagg: `EXAM_MODE_ENABLED` i `crates/skolecas-api/src/contract.rs` (til grensesnittet i `ui/src/generated/contract.ts`). Er det `false`, finnes ikke menyvalget «Start eksamensmodus», og `exam_start` avvises med feilkoden `exam.disabled`. En eksamen som sto aktiv i datamappen (`exam.json`) tas ikke opp igjen, så eleven låses ikke inne; filen røres ikke. Avslutningsveien (`exam_end`, `exam_event`, `exam_summary`) er uendret. Resten av dette dokumentet beskriver koden slik den er bygd, ikke hva appen gjør nå.
+
 Eksamensmodus gjør det synlig at eleven arbeider i et rent SkoleCAS-vindu, og loggfører det
 programmet selv kan se av avbrudd. **SkoleCAS er ikke en sikker eksamensnettleser.** Eksamensmodus
 er et hjelpemiddel for tilsynet, ikke en sperre mot juks.

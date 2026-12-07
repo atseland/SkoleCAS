@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { BROWSER, GL, injectAxe, start } from "./harness.mjs";
+import { EXAM_SKIP } from "./exam-off.mjs";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const RECORD = process.env.A11Y_RECORD;
@@ -351,7 +352,9 @@ describe("Universell utforming", () => {
     describe(`axe, ${theme}`, () => {
       before(() => t.emulateMedia({ colorScheme: theme, reducedMotion: null, contrast: null }));
       for (const [name, scenario] of Object.entries(SCENARIOS)) {
-        it(name, () => scenario(`${theme}: ${name}`));
+        it(name, { skip: name === "Dialog eksamen" && EXAM_SKIP }, () =>
+          scenario(`${theme}: ${name}`),
+        );
       }
     });
   }

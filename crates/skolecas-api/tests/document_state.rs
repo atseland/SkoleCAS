@@ -291,7 +291,7 @@ fn an_exam_can_end_once_the_locked_exam_file_is_removed() {
     };
     // I en skrivebeskyttet mappe lar fila seg ikke flytte.
     writable(false);
-    let mut host = Host::new(Some(dir.0.clone()));
+    let mut host = Host::with_exam(Some(dir.0.clone()), true);
     assert!(host.exam_active());
     let blocked = host.end_exam();
     writable(true);
@@ -300,7 +300,7 @@ fn an_exam_can_end_once_the_locked_exam_file_is_removed() {
     fs::remove_file(&file).unwrap();
     host.end_exam().expect("når fila er ryddet bort, kan eksamen avsluttes");
     assert!(!host.exam_active());
-    assert!(!Host::new(Some(dir.0.clone())).exam_active());
+    assert!(!Host::with_exam(Some(dir.0.clone()), true).exam_active());
 }
 
 #[test]

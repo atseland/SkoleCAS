@@ -270,6 +270,9 @@ export const ENGINE_PANIC = "enginePanic";
 /** Foran navnet på et verktøy brukeren har laget. */
 export const CUSTOM_TOOL_PREFIX = "custom:";
 
+/** Om eksamensmodus kan startes. Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); se docs/eksamensmodus.md. */
+export const EXAM_MODE_ENABLED = false;
+
 /** Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler. */
 export const POINT_LABEL_PX = 14;
 /** Lengden på sporet til en glider i grafikkfeltet, i skjermpiksler. */

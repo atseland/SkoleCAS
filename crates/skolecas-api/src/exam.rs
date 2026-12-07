@@ -1,3 +1,6 @@
+//! Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
+//! Flagget er `contract::EXAM_MODE_ENABLED`.
+//!
 //! Eksamensmodus: nytt tomt dokument, ingen åpning av eksisterende filer, og en logg over når
 //! vinduet mistet fokus. Tilstanden skrives til datamappen, så en omstart av appen verken
 //! avslutter eksamen eller går ubemerket hen.
@@ -33,6 +36,19 @@ impl Host {
 
     pub fn exam_status(&self) -> ExamStatus {
         self.exam.status()
+    }
+
+    /// Starten slik grensesnittet og rpc-laget når den: avvises mens eksamensmodus er avskrudd.
+    /// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07), se `contract::EXAM_MODE_ENABLED`.
+    pub fn start_exam_checked(
+        &mut self,
+        block_paste: bool,
+        utc_offset_minutes: i32,
+    ) -> Result<ExamStatus, Message> {
+        if !self.exam_enabled {
+            return Err(msg!("exam.disabled"));
+        }
+        self.start_exam(block_paste, utc_offset_minutes)
     }
 
     /// Start eksamensmodus med et nytt, tomt dokument. Grensesnittet har spurt om ulagrede

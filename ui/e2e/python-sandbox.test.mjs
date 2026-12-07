@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
 import { start } from "./python-harness.mjs";
+import { EXAM_SKIP } from "./exam-off.mjs";
 
 const probe = readFileSync(new URL("../src/python/sandbox_probe.py", import.meta.url), "utf8");
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -104,7 +105,7 @@ test("pakker fra appen lastes fortsatt etter at sperra er på", async () => {
   assert.deepEqual(hits, []);
 });
 
-test("det eleven la igjen før eksamen kan ikke leses tilbake i eksamen", async () => {
+test("det eleven la igjen før eksamen kan ikke leses tilbake i eksamen", { skip: EXAM_SKIP }, async () => {
   // Før eksamen: tilstand i workeren på alle måter elevkode kan nå.
   await runProgram(
     [

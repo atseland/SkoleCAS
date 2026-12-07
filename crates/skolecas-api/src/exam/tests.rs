@@ -22,7 +22,7 @@ fn dates() {
 #[test]
 fn an_exam_survives_a_restart_and_is_logged() {
     let dir = folder("restart");
-    let mut host = Host::new(Some(dir.clone()));
+    let mut host = Host::with_exam(Some(dir.clone()), true);
     host.session.eval_input("a = 1");
     let existing = dir.join("x.skcas");
     fs::create_dir_all(&dir).unwrap();
@@ -41,7 +41,7 @@ fn an_exam_survives_a_restart_and_is_logged() {
     assert_eq!(host.open(existing).unwrap_err(), crate::exam_policy::NO_OPENING);
     assert!(host.recent_files().is_empty());
 
-    let mut host = Host::new(Some(dir.clone()));
+    let mut host = Host::with_exam(Some(dir.clone()), true);
     let status = host.exam_status();
     assert!(status.active && status.block_paste);
     assert_eq!((status.counts.focus_losses, status.counts.restarts), (1, 1));
@@ -49,7 +49,7 @@ fn an_exam_survives_a_restart_and_is_logged() {
     let summary = host.end_exam().unwrap();
     assert_eq!(summary.counts.focus_losses, 1);
     assert!(host.exam_log().unwrap().contains("Fokus tapt: 1"));
-    assert!(!Host::new(Some(dir.clone())).exam_active());
+    assert!(!Host::with_exam(Some(dir.clone()), true).exam_active());
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -97,20 +97,20 @@ fn an_unarchived_log_is_picked_up_after_a_crash() {
     let dir = folder("unarchived");
     let record = Record { started: 1, ended: Some(2), ..Record::default() };
     store(&AppData::default(), &dir, &record).unwrap();
-    let host = Host::new(Some(dir.clone()));
+    let host = Host::with_exam(Some(dir.clone()), true);
     assert!(!host.exam_active());
     assert!(host.exam_status().log_pending);
-    let mut again = Host::new(Some(dir.clone()));
+    let mut again = Host::with_exam(Some(dir.clone()), true);
     assert!(again.exam_status().log_pending);
     again.exam_log_seen();
-    assert!(!Host::new(Some(dir.clone())).exam_status().log_pending);
+    assert!(!Host::with_exam(Some(dir.clone()), true).exam_status().log_pending);
     let _ = fs::remove_dir_all(dir);
 }
 
 #[test]
 fn a_log_that_cannot_be_written_keeps_the_exam_going() {
     let dir = folder("unwritable");
-    let mut host = Host::new(Some(dir.clone()));
+    let mut host = Host::with_exam(Some(dir.clone()), true);
     host.start_exam(false, 0).unwrap();
     // En mappe der filen skal ligge, gjør at den ikke kan skrives.
     fs::remove_file(dir.join(EXAM_FILE)).unwrap();
@@ -119,6 +119,28 @@ fn a_log_that_cannot_be_written_keeps_the_exam_going() {
     assert!(host.exam_active());
     fs::remove_dir(dir.join(EXAM_FILE)).unwrap();
     assert_eq!(host.end_exam().unwrap().counts.restarts, 0);
-    assert!(Host::new(Some(dir.clone())).exam_log().unwrap().contains("avsluttet"));
+    assert!(Host::with_exam(Some(dir.clone()), true).exam_log().unwrap().contains("avsluttet"));
+    let _ = fs::remove_dir_all(dir);
+}
+
+// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et
+// senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
+#[test]
+fn the_entrance_is_closed_while_the_exam_mode_is_off() {
+    let mut host = Host::new(None);
+    assert!(host.start_exam_checked(false, 0).is_err());
+    let rpc = crate::rpc::call(&mut host, "exam_start", serde_json::json!({ "blockPaste": false }));
+    assert!(rpc.is_err());
+    assert!(!host.exam_active());
+}
+
+#[test]
+fn an_exam_left_active_on_disk_does_not_lock_the_student_in_while_it_is_off() {
+    let dir = folder("off");
+    let mut host = Host::with_exam(Some(dir.clone()), true);
+    host.start_exam(false, 0).unwrap();
+    assert!(Host::with_exam(Some(dir.clone()), true).exam_active());
+    let off = Host::with_exam(Some(dir.clone()), false);
+    assert!(!off.exam_active() && off.exam_rules().read_files);
     let _ = fs::remove_dir_all(dir);
 }

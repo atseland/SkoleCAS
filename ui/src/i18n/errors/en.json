@@ -592,6 +592,7 @@
   "error.exam.noClosing": "the window cannot be closed in exam mode",
   "error.exam.filesBusy": "close the file chooser before starting exam mode",
   "error.exam.perspectivesHidden": "the app's perspectives are hidden in exam mode",
+  "error.exam.disabled": "exam mode is turned off",
   "error.exam.alreadyActive": "exam mode is already active",
   "error.exam.recoveryFirst": "answer the recovery question first",
   "error.exam.notActive": "exam mode is not active",

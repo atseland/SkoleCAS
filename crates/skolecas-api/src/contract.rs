@@ -5,6 +5,10 @@
 pub use crate::guard::ENGINE_PANIC;
 pub use crate::settings::{PYTHON_FONT_SIZES, PYTHON_SPLIT, THEMES, app_ids};
 
+/// Om eksamensmodus kan startes. Det eneste flagget; grensesnittet får det i `ui/src/generated/`.
+/// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
+pub const EXAM_MODE_ENABLED: bool = false;
+
 /// Visningene i planet.
 pub const VIEW_IDS: [&str; 2] = ["graphics", "graphics2"];
 

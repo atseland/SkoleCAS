@@ -258,6 +258,7 @@ hører til (`FileStatus`). `Host` og `Session` kaller metodene deres og rører i
 
 Reglene håndheves i Rust; `docs/eksamensmodus.md` sier hva modusen gjør og ikke gjør.
 
+- **Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.** Flagget er `contract::EXAM_MODE_ENABLED`; `Host::with_exam` lar testene slå logikken på. Se `docs/eksamensmodus.md`.
 - **Hva eksamen tillater** står samlet i `skolecas-api/src/exam_policy.rs`: `ExamRules` (som også
   grensesnittet får, i `ExamStatus`) og vindusreglene i `exam_policy/window.rs`. Tilstanden og
   loggen ligger i `exam.rs`: tilstanden og overgangene i `exam/state.rs`, hendelsene og teksten i

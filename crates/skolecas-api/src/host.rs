@@ -35,10 +35,21 @@ pub struct Host {
     pub(crate) files: AppData,
     /// Innholdsnummeret til et dokument som ikke lot seg skrive ut etter en panic.
     pub(crate) suspect: Option<u64>,
+    /// Om `exam_start` tas imot; se [`Host::with_exam`].
+    pub(crate) exam_enabled: bool,
 }
 
 impl Host {
     pub fn new(dir: Option<PathBuf>) -> Self {
+        Self::with_exam(dir, crate::contract::EXAM_MODE_ENABLED)
+    }
+
+    /// Som [`Host::new`], men med eksamensmodus slått på eller av for denne verten. Appen bruker
+    /// `new`, som følger `contract::EXAM_MODE_ENABLED`; testene av eksamenslogikken bruker `true`.
+    /// Er den av, avvises `exam_start`, og en eksamen som sto aktiv i datamappen tas ikke opp
+    /// igjen (eleven låses ikke inne). Filen `exam.json` røres ikke.
+    /// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07), se `docs/eksamensmodus.md`.
+    pub fn with_exam(dir: Option<PathBuf>, exam_enabled: bool) -> Self {
         let mut files = AppData::default();
         let recent = dir.as_deref().map(|dir| {
             skolecas_doc::remove_stale_temp_files(dir);
@@ -49,7 +60,7 @@ impl Host {
         let recent = recent.unwrap_or_default();
         let backup = dir.as_deref().map(|dir| Backup::find(dir, &mut files)).unwrap_or_default();
         let app = dir.as_deref().map(|d| AppSettings::load(d, &mut files)).unwrap_or_default();
-        let exam = Exam::resume(dir.as_deref(), &mut files);
+        let exam = Exam::resume(dir.as_deref(), &mut files, exam_enabled);
         let perspectives =
             dir.as_deref().map(|d| crate::perspectives::load(d, &mut files)).unwrap_or_default();
         let mut session = Session::new();
@@ -65,6 +76,7 @@ impl Host {
             backup,
             app,
             exam,
+            exam_enabled,
             perspectives,
             library,
             animation: Default::default(),
