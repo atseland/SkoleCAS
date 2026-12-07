@@ -41,6 +41,7 @@ fn circles_and_roots_of_quadratics_give_pi() {
         ("Integral((3 + sqrt(1 - x^2))^2 - (3 - sqrt(1 - x^2))^2, x, -1, 1)", "6*π"),
         ("Integral(sqrt(2x - x^2), x, 0, 2)", "π/2"),
         ("Integral(sqrt(x^2 + 1), x, 0, 1)", "ln(1 + sqrt(2))/2 + sqrt(2)/2"),
+        ("Integral(sqrt(2 - x) sqrt(1 + (Deriver(sqrt(2 - x), x))^2), x, 0, 2)", "13/6"),
         ("Integral(sqrt(x) sqrt(1 + (Deriver(sqrt(x), x))^2), x, 1, 2)", "9/4 - 5*sqrt(5)/12"),
     ]);
 }

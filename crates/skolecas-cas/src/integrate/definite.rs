@@ -87,12 +87,12 @@ fn merged_roots(f: &Node, x: &str, low: f64, high: f64) -> Option<Node> {
                 factors.iter().cloned().partition(|g| radicand(g).is_some());
             let sampled = |b: &Node| {
                 Fun::new(b, x).is_ok_and(|fun| {
-                    (0..=8).all(|i| fun.at(low + (high - low) * f64::from(i) / 8.0) >= -1e-12)
+                    (1..8).all(|i| fun.at(low + (high - low) * f64::from(i) / 8.0) >= -1e-12)
                 })
             };
             let bases: Vec<Node> = roots.iter().filter_map(|g| radicand(g).cloned()).collect();
             if bases.len() >= 2 && bases.iter().all(sampled) {
-                let product = simplify::expand(&node::mul(bases)).ok()?;
+                let product = simplify(&simplify::expand(&node::mul(bases)).ok()?).ok()?;
                 changed = true;
                 let mut parts = rest;
                 parts.push(node::sqrt(product));
@@ -163,45 +163,43 @@ pub(crate) fn definite(
     };
     // En antiderivert uten endelig grense viser at integralet divergerer.
     let diverges = Cell::new(false);
-    let exact = antiderivative(&f, x)
-        .ok()
-        .or_else(|| {
-            let merged = merged_roots(&f, x, low?, high?)?;
-            antiderivative(&merged, x).ok()
-        })
-        .and_then(|primitive| {
-            let at = |end: &Node| -> Option<Node> {
-                if infinite(end) {
-                    let (v, exact) = calculus::limit(&primitive, x, end).ok()?;
-                    if exact && infinite(&v) {
-                        diverges.set(true);
-                    }
-                    return (exact && !infinite(&v)).then_some(v);
+    let evaluate = |primitive: Node| -> Option<Node> {
+        let at = |end: &Node| -> Option<Node> {
+            if infinite(end) {
+                let (v, exact) = calculus::limit(&primitive, x, end).ok()?;
+                if exact && infinite(&v) {
+                    diverges.set(true);
                 }
-                let direct = primitive.subs(x, end);
-                if direct != Node::Undefined {
-                    return Some(direct);
-                }
-                logarithmic_endpoint(&primitive, x, end).or_else(|| {
-                    calculus::limit(&primitive, x, end).ok().filter(|(_, e)| *e).map(|(v, _)| v)
-                })
-            };
-            let value = simplify(&node::sub(at(b)?, at(a)?)).ok()?;
-            // En konstant integrand har en antiderivert uten sprang, så det eksakte svaret står seg
-            // selv om det ikke kan etterprøves i flyttall.
-            if value.has_symbols() || (!f.depends_on(x) && numeric::lost_period(&value)) {
-                return Some(value);
+                return (exact && !infinite(&v)).then_some(v);
             }
-            let v = numeric::value(&value)?;
-            // Kontroller mot numerisk integrasjon: antideriverte kan ha sprang.
-            if let (Some(low), Some(high)) = (low, high)
-                && let Ok(check) = numeric_value(low, high)
-                && (check - v).abs() > 1e-4 * v.abs().max(1.0)
-            {
-                return None;
+            let direct = primitive.subs(x, end);
+            if direct != Node::Undefined {
+                return Some(direct);
             }
-            Some(value)
-        });
+            logarithmic_endpoint(&primitive, x, end).or_else(|| {
+                calculus::limit(&primitive, x, end).ok().filter(|(_, e)| *e).map(|(v, _)| v)
+            })
+        };
+        let value = simplify(&node::sub(at(b)?, at(a)?)).ok()?;
+        // En konstant integrand har en antiderivert uten sprang, så det eksakte svaret står seg
+        // selv om det ikke kan etterprøves i flyttall.
+        if value.has_symbols() || (!f.depends_on(x) && numeric::lost_period(&value)) {
+            return Some(value);
+        }
+        let v = numeric::value(&value)?;
+        // Kontroller mot numerisk integrasjon: antideriverte kan ha sprang.
+        if let (Some(low), Some(high)) = (low, high)
+            && let Ok(check) = numeric_value(low, high)
+            && (check - v).abs() > 1e-4 * v.abs().max(1.0)
+        {
+            return None;
+        }
+        Some(value)
+    };
+    let exact = antiderivative(&f, x).ok().and_then(&evaluate).or_else(|| {
+        let merged = merged_roots(&f, x, low?, high?)?;
+        antiderivative(&merged, x).ok().and_then(&evaluate)
+    });
     if let Some(v) = exact {
         return Ok((v, true));
     }
