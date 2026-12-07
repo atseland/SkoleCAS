@@ -103,7 +103,7 @@ export async function flushView() {
   const sent = generation;
   if (sent === undefined) return;
   try {
-    const accepted = await prefsApi.setViewState({
+    const ack = await prefsApi.setViewState({
       generation: sent,
       layout: layoutState(),
       graphics: bounds("graphics"),
@@ -111,7 +111,9 @@ export async function flushView() {
       camera: orbit(),
     });
     // Motoren har byttet innhold uten at grensesnittet har hentet det ennå.
-    if (!accepted && generation === sent) await loadView();
+    if (!ack.accepted && generation === sent) await loadView();
+    // Nullpunkter og andre søk uten definisjonsmengde følger utsnittet.
+    else if (ack.refresh) await refresh();
   } catch (reason) {
     fail(reason);
   }

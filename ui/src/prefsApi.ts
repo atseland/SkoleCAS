@@ -13,6 +13,7 @@ import type {
   LayoutState,
   ViewState,
   ViewUpdate,
+  ViewAck,
   Dash,
   PointStyle,
   LabelContent,
@@ -52,7 +53,7 @@ export const prefsApi = {
   setAppSettings: (settings: AppSettings) => call<AppSettings>("set_app_settings", { settings }),
   setSettings: (settings: DocSettings) => call<DocSettings>("set_settings", { settings }),
   viewState: () => call<ViewState>("view_state"),
-  setViewState: (update: ViewUpdate) => call<boolean>("set_view_state", { update }),
+  setViewState: (update: ViewUpdate) => call<ViewAck>("set_view_state", { update }),
   objectProps: (ids: number[]) => call<ObjectProps[]>("object_props", { ids }),
   moveSlider: (id: number, x: number, y: number, gesture: number) =>
     call<boolean>("move_slider", { id, x, y, gesture }),
