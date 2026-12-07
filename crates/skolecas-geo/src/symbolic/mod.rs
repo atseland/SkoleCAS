@@ -34,6 +34,7 @@ const DIGITS: usize = 12;
 mod evaluator;
 mod families;
 mod kinds;
+mod piecewise;
 mod scan;
 mod sequence;
 mod state;
@@ -187,7 +188,7 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                         _ => return Err(msg!("geo.noLongerOneFunction")),
                     };
                 }
-                out.push(Piece::new(result, piece.condition.clone()));
+                out.extend(spread(result, piece, params.as_deref())?);
             }
             Ok(Expr::Assign { name: name.clone(), params: params.clone(), pieces: out })
         }
@@ -213,12 +214,59 @@ pub fn graph_points(
     evaluator.graph.and_then(|q| q.answer).ok_or_else(|| msg!("cas.cannotSolve"))
 }
 
+/// Bitene en definisjon får av en bit `piece` hvis svar er `result`. Er svaret selv en delt
+/// forskrift (`g(x) := f(x) + 1`), blir bitene definisjonens egne, med betingelsen til `piece`.
+fn spread(
+    result: Expr,
+    piece: &Piece,
+    params: Option<&[String]>,
+) -> Result<Vec<Piece>, Message> {
+    let Expr::Assign { name, params: Some(inner), pieces } = result else {
+        return Ok(vec![Piece::new(result, piece.condition.clone())]);
+    };
+    if !name.is_empty() {
+        return Ok(vec![Piece::new(Expr::Assign { name, params: Some(inner), pieces }, None)]);
+    }
+    let rename = match (params, inner.as_slice()) {
+        (Some([own]), [var]) if own != var => Some((var.clone(), Expr::symbol(own.clone()))),
+        (Some([_]), [_]) | (None, [_]) => None,
+        _ => return Err(msg!("fn.piecewiseUnsupported", name = "")),
+    };
+    let rename = |e: &Expr| match &rename {
+        Some(pair) => substitute(e, std::slice::from_ref(pair)),
+        None => e.clone(),
+    };
+    Ok(pieces
+        .into_iter()
+        .map(|p| {
+            let own = p.condition.as_ref().map(rename);
+            let condition = match (own, piece.condition.clone()) {
+                (Some(a), Some(b)) => Some(Expr::binary(BinaryOp::And, b, a)),
+                (a, b) => a.or(b),
+            };
+            Piece::new(rename(&p.value), condition)
+        })
+        .collect())
+}
+
 fn is_ode(expr: &Expr, lookup: &dyn Lookup) -> bool {
     matches!(expr, Expr::Call { name, .. }
         if family(name) == Some(Family::Ode) && lookup.binding(name).is_none())
 }
 
 fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<Expr, Message> {
+    // `f(x) + 1` med en delt `f`: operasjonen gjøres i hver bit.
+    if !is_single_command(expr, evaluator.lookup)
+        && !matches!(expr, Expr::Text(_))
+        && let Some(lifted) = evaluator.lift(expr, bound, &Names::new(), 0)?
+    {
+        let pieces = lifted
+            .pieces
+            .into_iter()
+            .map(|p| Ok(Piece::new(simplified(&p.value)?, p.condition)))
+            .collect::<Result<Vec<_>, Message>>()?;
+        return Ok(Expr::Assign { name: String::new(), params: Some(vec![lifted.var]), pieces });
+    }
     let walked = evaluator.walk(expr, bound, &Names::new(), 0)?;
     // `(1, 2, 3) + (3, 4, 5)`, `abs((3, 4))`, `Skalarprodukt(u, v)`.
     let walked = cas::lower_vectors(&walked).map_err(|e| e.message())?;
