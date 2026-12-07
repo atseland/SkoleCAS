@@ -216,11 +216,7 @@ pub fn graph_points(
 
 /// Bitene en definisjon får av en bit `piece` hvis svar er `result`. Er svaret selv en delt
 /// forskrift (`g(x) := f(x) + 1`), blir bitene definisjonens egne, med betingelsen til `piece`.
-fn spread(
-    result: Expr,
-    piece: &Piece,
-    params: Option<&[String]>,
-) -> Result<Vec<Piece>, Message> {
+fn spread(result: Expr, piece: &Piece, params: Option<&[String]>) -> Result<Vec<Piece>, Message> {
     let Expr::Assign { name, params: Some(inner), pieces } = result else {
         return Ok(vec![Piece::new(result, piece.condition.clone())]);
     };

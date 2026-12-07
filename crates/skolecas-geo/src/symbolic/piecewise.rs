@@ -6,8 +6,8 @@
 //! (P1), og svarene slås sammen. Det som ikke kan deles slik, gir `fn.piecewiseUnsupported`.
 
 use super::*;
-use skolecas_expr::{BindVar, RelOp};
 use skolecas_expr::domain::{self, Bound, Bounds};
+use skolecas_expr::{BindVar, RelOp};
 
 /// Navnet på stedfortrederne som står der en delt funksjon kalles, mens uttrykket regnes ut.
 const PLACEHOLDER: &str = "§";
@@ -127,7 +127,8 @@ fn combine(sites: &[Site], var: &str) -> Result<Vec<(Vec<usize>, Option<Expr>)>,
         }
         combos = next;
     }
-    let low = |b: &Bounds| b.lower.as_ref().map_or(f64::NEG_INFINITY, |l| number(&l.value).unwrap());
+    let low =
+        |b: &Bounds| b.lower.as_ref().map_or(f64::NEG_INFINITY, |l| number(&l.value).unwrap());
     combos.sort_by(|a, b| low(&a.1).total_cmp(&low(&b.1)));
     Ok(combos.into_iter().map(|(picks, bounds)| (picks, bounds.to_expr(var))).collect())
 }
@@ -144,6 +145,22 @@ impl Evaluator<'_> {
         };
         matches!(self.lookup.binding(base),
             Some(Binding::Function { params, pieces }) if params.len() == 1 && pieces.len() > 1)
+    }
+
+    /// Parameteren til den delte funksjonen `name` (`f` eller `f'`).
+    pub(super) fn piecewise_parameter(
+        &mut self,
+        name: &str,
+        depth: u32,
+    ) -> Result<String, Message> {
+        let base = match primed(name) {
+            Some((base, _)) if self.lookup.binding(name).is_none() => base,
+            _ => name,
+        };
+        match self.binding(base, depth)? {
+            Some(Binding::Function { params, .. }) if params.len() == 1 => Ok(params[0].clone()),
+            _ => Err(unsupported(name)),
+        }
     }
 
     /// Bitene til den delte funksjonen `name` (`f` eller `f'`), skrevet om variabelen `var`.
@@ -203,8 +220,7 @@ impl Evaluator<'_> {
     ) -> Result<Expr, Message> {
         match expr {
             Expr::Call { name, args } => {
-                if self.lookup.binding(name).is_none()
-                    && reading(name, args, self.lookup).is_some()
+                if self.lookup.binding(name).is_none() && reading(name, args, self.lookup).is_some()
                 {
                     return Ok(expr.clone());
                 }
@@ -253,9 +269,7 @@ impl Evaluator<'_> {
                 let values: Vec<(String, Expr)> = picks
                     .iter()
                     .enumerate()
-                    .map(|(i, &k)| {
-                        (format!("{PLACEHOLDER}{i}"), sites[i].pieces[k].value.clone())
-                    })
+                    .map(|(i, &k)| (format!("{PLACEHOLDER}{i}"), sites[i].pieces[k].value.clone()))
                     .collect();
                 Piece::new(substitute(&walked, &values), condition)
             })
@@ -269,17 +283,18 @@ impl Evaluator<'_> {
         name: &str,
         ready: &[Expr],
     ) -> Result<Expr, Message> {
-        let Some(Expr::Assign { params: Some(params), pieces, .. }) = ready.first() else {
+        let Some(Expr::Assign { name: written, params: Some(params), pieces }) = ready.first()
+        else {
             return Err(unsupported(name));
         };
+        // Navnet i meldinger: funksjonen når den er gitt ved navn.
+        let label = if written.is_empty() { name } else { written };
         let var = params[0].clone();
         let rest = &ready[1..];
         let Some(op) = cas::command_op(name) else { return Err(unsupported(name)) };
-        let reads = pieces
-            .iter()
-            .map(|p| read(p, &var, name))
-            .collect::<Result<Vec<_>, Message>>()?;
-        let ctx = Split { name, var: &var, params, pieces, bounds: &reads, rest };
+        let reads =
+            pieces.iter().map(|p| read(p, &var, name)).collect::<Result<Vec<_>, Message>>()?;
+        let ctx = Split { name, label, written, var: &var, params, pieces, bounds: &reads, rest };
         match op {
             CasOp::Solve | CasOp::ComplexSolve | CasOp::NumericSolve => ctx.solve(op),
             CasOp::Roots
@@ -304,6 +319,10 @@ impl Evaluator<'_> {
 /// Kommandoen og bitene den skal kjøres på.
 struct Split<'a> {
     name: &'a str,
+    /// Funksjonen i meldinger.
+    label: &'a str,
+    /// Navnet funksjonen er gitt med (tomt for et uttrykk).
+    written: &'a str,
     var: &'a str,
     params: &'a [String],
     pieces: &'a [Piece],
@@ -437,7 +456,9 @@ impl Split<'_> {
         };
         let Expr::Tuple(coordinates) = point else { return Ok(true) };
         let [x, y] = coordinates.as_slice() else { return Ok(true) };
-        let (Some(x0), Some(y0)) = (number(x), number(y)) else { return Err(unsupported(self.name)) };
+        let (Some(x0), Some(y0)) = (number(x), number(y)) else {
+            return Err(unsupported(self.label));
+        };
         let own = &self.bounds[i];
         for (is_upper, end) in [(false, &own.lower), (true, &own.upper)] {
             let Some(end) = end else { continue };
@@ -459,7 +480,7 @@ impl Split<'_> {
             let limit = cas::limit_side(g, self.var, &end.value, Some(is_upper))
                 .ok()
                 .and_then(|l| number(&l))
-                .ok_or_else(|| unsupported(self.name))?;
+                .ok_or_else(|| unsupported(self.label))?;
             let eps = 1e-9 * (1.0 + y0.abs());
             let better = |a: f64, b: f64| if maximum { a < b } else { a > b };
             let ok = if (limit - y0).abs() > eps {
@@ -469,7 +490,7 @@ impl Split<'_> {
                 let h = 1e-6 * (1.0 + x0.abs());
                 let at = if is_upper { x0 + h } else { x0 - h };
                 let env = BindVar { name: self.var, value: at, parent: &EmptyEnv };
-                let near = eval_f64(g, &env).map_err(|_| unsupported(self.name))?;
+                let near = eval_f64(g, &env).map_err(|_| unsupported(self.label))?;
                 // Bare en bit som går forbi verdien, gjør punktet til et ikke-ekstremalpunkt.
                 let slack = 1e-9 * (1.0 + y0.abs());
                 if maximum { near <= y0 + slack } else { near >= y0 - slack }
@@ -487,7 +508,15 @@ impl Split<'_> {
         for (i, piece) in opened.into_iter().enumerate() {
             out.push(Piece::new(self.run(&self.with_piece(i))?, piece.condition));
         }
-        Ok(self.assembled(out))
+        let mut derived = self.assembled(out);
+        // `f'(x) := …`: den deriverte får navnet sitt når funksjonen er gitt ved navn.
+        if let Expr::Assign { name, .. } = &mut derived
+            && !self.written.is_empty()
+            && self.rest.iter().all(|e| matches!(e, Expr::Symbol(_)))
+        {
+            *name = format!("{}'", self.written);
+        }
+        Ok(derived)
     }
 
     fn map(&self) -> Result<Expr, Message> {
@@ -509,17 +538,20 @@ impl Split<'_> {
         let (a, b) = match self.rest {
             [a, b] => (a, b),
             [Expr::Symbol(v), a, b] if v == self.var => (a, b),
-            [] | [_] => return Err(msg!("fn.piecewiseIndefinite", name = self.name)),
-            _ => return Err(unsupported(self.name)),
+            [] | [_] => return Err(msg!("fn.piecewiseIndefinite", name = self.label)),
+            _ => return Err(unsupported(self.label)),
         };
         let (Some(from), Some(to)) = (number(a), number(b)) else {
-            return Err(unsupported(self.name));
+            return Err(unsupported(self.label));
         };
         let (lo, hi, sign) = if from <= to { (a, b, false) } else { (b, a, true) };
         let (lo_n, hi_n) = (from.min(to), from.max(to));
         let mut order: Vec<usize> = (0..self.pieces.len()).collect();
         let start = |i: usize| {
-            self.bounds[i].lower.as_ref().map_or(f64::NEG_INFINITY, |l| number(&l.value).unwrap_or(0.0))
+            self.bounds[i]
+                .lower
+                .as_ref()
+                .map_or(f64::NEG_INFINITY, |l| number(&l.value).unwrap_or(0.0))
         };
         order.sort_by(|&x, &y| start(x).total_cmp(&start(y)));
         let mut covered = lo_n;
@@ -533,7 +565,7 @@ impl Split<'_> {
             let piece_lo = low.map_or(Some(f64::NEG_INFINITY), |(v, _)| v);
             let piece_hi = high.map_or(Some(f64::INFINITY), |(v, _)| v);
             let (Some(piece_lo), Some(piece_hi)) = (piece_lo, piece_hi) else {
-                return Err(unsupported(self.name));
+                return Err(unsupported(self.label));
             };
             let from_n = piece_lo.max(lo_n);
             let to_n = piece_hi.min(hi_n);
@@ -594,7 +626,7 @@ impl Split<'_> {
         let point = match rest {
             [a] => a,
             [Expr::Symbol(v), a] if v == self.var => a,
-            _ => return Err(unsupported(self.name)),
+            _ => return Err(unsupported(self.label)),
         };
         let one_side = |upper: bool| -> Result<Option<Expr>, Message> {
             let Some(i) = self.towards(point, upper)? else { return Ok(None) };
@@ -634,7 +666,11 @@ impl Split<'_> {
             if let (Some(x), Some(y)) = (number(a), number(b)) {
                 return Ok(if equal_ok { x <= y } else { x < y });
             }
-            cas::decide(&Expr::relation(op, a.clone(), b.clone())).ok_or_else(|| unsupported(self.name))
+            if a == b {
+                return Ok(equal_ok);
+            }
+            cas::decide(&Expr::relation(op, a.clone(), b.clone()))
+                .ok_or_else(|| unsupported(self.label))
         };
         let mut found = None;
         for (i, own) in self.bounds.iter().enumerate() {
