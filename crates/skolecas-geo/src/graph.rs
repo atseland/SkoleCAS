@@ -877,9 +877,9 @@ pub struct GraphEnd {
     pub closed: bool,
 }
 
-/// Endene av bitene som ligger i utsnittet, med verdien biten gir der. Et åpent endepunkt som en
-/// annen bit fyller med samme verdi (en sammenhengende overgang), får ingen ring. Funksjoner uten
-/// definisjonsmengde har ingen ender.
+/// Endene av bitene som ligger i utsnittet, med verdien biten gir der. Der to biter møtes med
+/// samme verdi (en sammenhengende overgang), tegnes verken ring eller prikk (brukerens valg
+/// 2026-12-07). Funksjoner uten definisjonsmengde har ingen ender.
 pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd> {
     let Some(object) = state.objects.get(&id).filter(|o| o.value.is_defined()) else {
         return Vec::new();
@@ -908,14 +908,19 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
             if !y.is_finite() || x < view.xmin || x > view.xmax {
                 continue;
             }
-            let filled_by_other = !closed
-                && pieces.iter().zip(&spans).enumerate().any(|(j, (other, s))| {
-                    j != i
-                        && s.is_some_and(|s| s.contains(x))
-                        && (value(other, x) - y).abs() <= 1e-9 * y.abs().max(1.0)
-                });
+            // En åpen ende som en annen bit fyller, eller en lukket ende som en annen bit
+            // starter fra, med samme verdi: sammenhengende overgang, ingen markering.
+            let joined = pieces.iter().zip(&spans).enumerate().any(|(j, (other, s))| {
+                let Some(s) = s.filter(|_| j != i) else { return false };
+                let meets = if closed {
+                    s.finite_ends().iter().any(|(e, _)| (e - x).abs() <= 1e-9 * x.abs().max(1.0))
+                } else {
+                    s.contains(x)
+                };
+                meets && (value(other, x) - y).abs() <= 1e-9 * y.abs().max(1.0)
+            });
             let end = GraphEnd { x, y, closed };
-            if !filled_by_other && !out.iter().any(|e| same_end(e, &end)) {
+            if !joined && !out.iter().any(|e| same_end(e, &end)) {
                 out.push(end);
             }
         }

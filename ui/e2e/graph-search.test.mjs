@@ -87,9 +87,8 @@ describe("Søk på grafer", () => {
     const at = (item, x, y) => Math.abs(item.pos[0] - x) < 1e-9 && Math.abs(item.pos[1] - y) < 1e-9;
     assert.ok(items.some((i) => i.type === "point" && at(i, 1, 3)), "fylt ring i (1, 3)");
     assert.ok(items.some((i) => i.type === "marker" && i.shape === "ring" && at(i, 1, 0)), "åpen ring i (1, 0)");
-    // f er sammenhengende i -1 og 1: fylt ring, ingen åpen ring over den.
-    assert.ok(items.some((i) => i.type === "point" && at(i, 1, 0)), "fylt ring i (1, 0)");
-    assert.ok(!items.some((i) => i.type === "marker" && at(i, -1, 0)), "ingen åpen ring i (-1, 0)");
+    // f er sammenhengende i -1 og 1: verken ring eller prikk.
+    assert.ok(!items.some((i) => (i.type === "point" || i.type === "marker") && at(i, -1, 0)), "ingen markering i (-1, 0)");
     if (process.env.SHOTS) await t.page.screenshot({ path: process.env.SHOTS });
   });
 });
