@@ -100,7 +100,7 @@ fn only_a_closed_end_is_an_extremum() {
 
 #[test]
 fn a_function_with_a_domain_is_still_differentiable() {
-    assert_eq!(run(&["f(x) := 5 - (x-2)^2, 0 <= x <= 1", "Deriver(f)"]), "-2*x + 4");
+    assert_eq!(run(&["f(x) := 5 - (x-2)^2, 0 <= x <= 1", "Deriver(f)"]), "4 - 2*x");
 }
 
 mod in_explore {

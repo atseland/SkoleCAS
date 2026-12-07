@@ -33,7 +33,7 @@ fn arithmetic_on_vectors_in_the_plane_and_in_space() {
         (&["-(1, 2, 3)"], "(-1, -2, -3)"),
         (&["(1, 2, 3) + (1, 2)"], "ERR cas.vectorDimension"),
         (&["abs((3, 4) - (1, 1))"], "sqrt(13)"),
-        (&["abs((2a, 1 - a))"], "sqrt(4*a^2 + (-a + 1)^2)"),
+        (&["abs((2a, 1 - a))"], "sqrt(4*a^2 + (1 - a)^2)"),
         // Et punkt eller en liste av punkter er ikke regning.
         (&["{(1, 2), (3, 4)}"], "{(1, 2), (3, 4)}"),
         (&["(1, 2, 3)"], "(1, 2, 3)"),
@@ -60,7 +60,7 @@ fn lengths_and_products() {
         (&["a × b"], "ERR cas.crossProduct"),
         (&["(1, 2, 3) × (1, 2)"], "ERR cas.crossProduct"),
         (&["Avstand((1, 2, 3), (4, 6, 3))"], "5"),
-        (&["Avstand((1, 1), (4, t))"], "sqrt((-t + 1)^2 + 9)"),
+        (&["Avstand((1, 1), (4, t))"], "sqrt((1 - t)^2 + 9)"),
         (&["Enhetsvektor((2, 3, 6))"], "(2/7, 3/7, 6/7)"),
         (&["Projeksjon((1, 2, 3), (1, 0, 0))"], "(1, 0, 0)"),
         (&["Vektor((1, 2, 3), (4, 6, 8))"], "(3, 4, 5)"),

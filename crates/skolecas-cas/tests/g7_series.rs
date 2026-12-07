@@ -20,7 +20,7 @@ fn known_series() {
         ("Rekke(1/(n*2^n); n, 1, ∞)", "ln(2)"),
         ("Rekke(1/(n*3^n); n, 1, ∞)", "ln(3/2)"),
         ("Rekke(1/(n*2^n); n, 2, ∞)", "ln(2) - 1/2"),
-        ("Rekke(x^n/n; n, 1, ∞)", "Når(-ln(-x + 1), abs(x) < 1)"),
+        ("Rekke(x^n/n; n, 1, ∞)", "Når(-ln(1 - x), abs(x) < 1)"),
         ("Rekke(x^n/n!; n, 0, ∞)", "e^x"),
         ("Rekke(1/n!; n, 0, ∞)", "e"),
         ("Rekke(2^n/n!; n, 0, ∞)", "e^2"),

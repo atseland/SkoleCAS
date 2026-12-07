@@ -310,11 +310,16 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Nullraden `0 = 2 − a` gir to tilfeller; den frie ukjente uttrykkes ved den andre.
     await enter(2, "Løs(x + y = 2, x + y = a; x, y)");
     await t.until(async () => (await rows()).length >= 2 && (await rows())[1].status === "ok", "rad 2");
-    assert.equal((await outputs())[1], "{x = -y + 2 når a = 2, {} når a ≠ 2}");
+    assert.equal((await outputs())[1], "{x = 2 - y når a = 2, {} når a ≠ 2}");
     await t.page.screenshot({ path: process.env.SET_SHOT2 ?? "/tmp/likningssett2.png" });
+    // Én likning med parameter har samme tilfeller; alle x når a = 0.
+    await enter(3, "Løs(a x = a; x)");
+    await t.until(async () => (await rows()).length >= 3 && (await rows())[2].status === "ok", "rad 3 (a x = a)");
+    assert.equal((await outputs())[2], "{x = 1 når a ≠ 0, x = x når a = 0}");
+    await t.page.screenshot({ path: process.env.SET_SHOT3 ?? "/tmp/likningssett3.png" });
     // En enkelt likning har ingen klamme.
-    await enter(3, "Løs(x^2 = 4)");
-    await t.until(async () => (await rows()).length >= 3 && (await rows())[2].status === "ok", "rad 3");
-    assert.equal(await line(3).locator(".cas-input-set").count(), 0);
+    await enter(4, "Løs(x^2 = 4)");
+    await t.until(async () => (await rows()).length >= 4 && (await rows())[3].status === "ok", "rad 4");
+    assert.equal(await line(4).locator(".cas-input-set").count(), 0);
   });
 });

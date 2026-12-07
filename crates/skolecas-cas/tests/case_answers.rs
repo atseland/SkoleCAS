@@ -66,7 +66,7 @@ fn one_equation_with_a_parameter_gets_the_cases_of_a_system() {
         "{x = -b/a når a ≠ 0, x = x når a = 0 og b = 0, {} når a = 0 og b ≠ 0}"
     );
     // Uten nullpunkt i koeffisienten er det ingen tilfeller.
-    assert_eq!(text("Løs(x + a = 3; x)"), "{x = -a + 3}");
+    assert_eq!(text("Løs(x + a = 3; x)"), "{x = 3 - a}");
 }
 
 #[test]

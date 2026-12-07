@@ -308,7 +308,7 @@ const EXPECTED: &[(&str, &str)] = &[
     ("Løs(A = π r^2, r > 0; r)", "{r = sqrt(A)/sqrt(π) når A > 0}"),
     (
         "Løs(s = v0 t + 1/2 a t^2; a)",
-        "{a = (-2*t*v0 + 2*s)/t^2 når t ≠ 0, a = a når t = 0 og s = 0, {} når t = 0 og s ≠ 0}",
+        "{a = (2*s - 2*t*v0)/t^2 når t ≠ 0, a = a når t = 0 og s = 0, {} når t = 0 og s ≠ 0}",
     ),
     ("Løs(1/f = 1/a + 1/b; b)", "{b = a*f/(a - f) når a ≠ 0 og f ≠ 0 og a ≠ f}"),
     (
@@ -317,7 +317,7 @@ const EXPECTED: &[(&str, &str)] = &[
     ),
     (
         "Løs(y = a x + b; x)",
-        "{x = (-b + y)/a når a ≠ 0, x = x når a = 0 og b = y, {} når a = 0 og b ≠ y}",
+        "{x = (y - b)/a når a ≠ 0, x = x når a = 0 og b = y, {} når a = 0 og b ≠ y}",
     ),
     (
         "Løs(K = K0 (1 + r/100)^n; n)",

@@ -22,7 +22,7 @@ fn parameter_in_denominator_gives_condition_two_unknowns() {
     assert_eq!(run("Løs(a x + y = 2, x - y = 0)"), run("Løs(a x + y = 2, x - y = 0; x, y)"));
     assert_eq!(
         run("Løs(a x + 2 y = 1, 3 x + 4 y = a; x, y)"),
-        "{{x = (-a + 2)/(2*a - 3), y = (a^2/2 - 3/2)/(2*a - 3)} når a ≠ 3/2, {} når a = 3/2}"
+        "{{x = (2 - a)/(2*a - 3), y = (a^2/2 - 3/2)/(2*a - 3)} når a ≠ 3/2, {} når a = 3/2}"
     );
 }
 
@@ -51,7 +51,7 @@ fn parameters_that_never_give_an_exception_have_no_condition() {
     assert_eq!(run("Løs(2 x + y = a, x - y = 0; x, y)"), "{{x = a/3, y = a/3}}");
     assert_eq!(
         run("Løs(x + y + z = 6, x - y = a, y + z = 4; x, y, z)"),
-        "{{x = 2, y = -a + 2, z = a + 2}}"
+        "{{x = 2, y = 2 - a, z = a + 2}}"
     );
 }
 
@@ -64,9 +64,9 @@ fn nonlinear_systems_keep_their_conditions() {
 #[test]
 fn parameter_dependent_consistency_gives_the_cases() {
     // Nullraden `0 = 2 − a`: løsning bare for a = 2; den frie ukjente er den siste (y).
-    assert_eq!(run("Løs(x + y = 2, x + y = a; x, y)"), "{x = -y + 2 når a = 2, {} når a ≠ 2}");
+    assert_eq!(run("Løs(x + y = 2, x + y = a; x, y)"), "{x = 2 - y når a = 2, {} når a ≠ 2}");
     // Rekkefølgen etter `;` avgjør hvilken ukjent som er fri.
-    assert_eq!(run("Løs(x + y = 2, x + y = a; y, x)"), "{y = -x + 2 når a = 2, {} når a ≠ 2}");
+    assert_eq!(run("Løs(x + y = 2, x + y = a; y, x)"), "{y = 2 - x når a = 2, {} når a ≠ 2}");
     // En nullrad uten løsning for noen parameter: bare `{}`.
     assert_eq!(run("Løs(x + y = 1, x + y = 2)"), "{}");
 }
@@ -77,8 +77,8 @@ fn several_parameters_give_conjunctions() {
     // Tilfellene overlapper ikke: `a ≠ b` er med når b skilles ut.
     assert_eq!(
         run("Løs(a x + b y = 1, x + y = 2; x, y)"),
-        "{{x = (-2*b + 1)/(a - b), y = (2*a - 1)/(a - b)} når a ≠ b, \
-         x = -y + 2 når a = 1/2 og b = 1/2, {} når a = b og b ≠ 1/2}"
+        "{{x = (1 - 2*b)/(a - b), y = (2*a - 1)/(a - b)} når a ≠ b, \
+         x = 2 - y når a = 1/2 og b = 1/2, {} når a = b og b ≠ 1/2}"
     );
 }
 
@@ -93,7 +93,7 @@ fn cases_show_in_latex() {
     // Ett tilfelle per rad i en klamme.
     assert_eq!(
         latex,
-        r"\begin{cases} x = -y + 2 & \text{når } a = 2 \\ \left\{\right\} & \text{når } a \neq 2 \end{cases}"
+        r"\begin{cases} x = 2 - y & \text{når } a = 2 \\ \left\{\right\} & \text{når } a \neq 2 \end{cases}"
     );
 }
 
