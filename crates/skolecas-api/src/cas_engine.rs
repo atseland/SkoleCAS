@@ -301,7 +301,7 @@ impl SymbolicCas {
             return (known.answer.clone(), found(&known.looked_up));
         }
         let scope = Scope::new(definitions);
-        let answer = compute(mode, expr, &scope);
+        let answer = skolecas_cas::with_display_order(expr, || compute(mode, expr, &scope));
         let approximated = skolecas_cas::was_approximated();
         #[cfg(test)]
         {

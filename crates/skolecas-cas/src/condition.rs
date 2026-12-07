@@ -288,6 +288,10 @@ pub(crate) fn tidy(list: Vec<Constraint>) -> Vec<Constraint> {
             unique.push(c);
         }
     }
+    // Betingelser om symboler eleven skrev først kommer først; resten beholder rekkefølgen.
+    unique.sort_by_cached_key(|c| {
+        c.argument().symbols().iter().map(|s| crate::order::rank(s)).min().unwrap_or(usize::MAX)
+    });
     unique
 }
 
