@@ -264,16 +264,46 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.closed(view);
   });
 
-  it("viser en rad i grafikken, og den følger raden", async () => {
+  it("viser en funksjon i grafikken med en gang, og den følger raden", async () => {
     await t.app("CAS");
     await enter(1, "p(x) := x^2 - 1");
     await expect(["p(x) = x^2 - 1"], "definisjonen");
-    await line(1).getByRole("button", { name: /Vis i grafikk/ }).click();
+    // Uten at eleven trykker vis.
     await t.until(async () => (await t.named("p"))?.text === "p(x) = x^2 - 1", "objektet");
+    const eye = line(1).getByRole("button", { name: /Vis i grafikk/ });
+    assert.equal(await eye.getAttribute("aria-pressed"), "true");
     await enter(1, "p(x) := x^2 - 4");
     await t.until(async () => (await t.named("p")).text === "p(x) = x^2 - 4", "at objektet følger");
-    await line(1).getByRole("button", { name: /Vis i grafikk/ }).click();
+    // Øyet skjuler den, og valget huskes når raden endres.
+    await eye.click();
     await t.until(async () => (await t.objects()).length === 0, "at objektet fjernes");
+    await enter(1, "p(x) := x^2 - 5");
+    await expect(["p(x) = x^2 - 5"], "den endrede definisjonen");
+    assert.equal((await t.objects()).length, 0);
+    assert.equal(await eye.getAttribute("aria-pressed"), "false");
+    await eye.click();
+    await t.until(async () => (await t.named("p"))?.text === "p(x) = x^2 - 5", "at den vises igjen");
+  });
+
+  it("viser en funksjon og raden som ett angresteg", async () => {
+    await t.app("CAS");
+    await enter(1, "p(x) := x^2");
+    await t.until(async () => (await t.objects()).length === 1, "objektet");
+    await t.page.getByRole("button", { name: "Angre" }).click();
+    await t.until(async () => (await t.objects()).length === 0, "angringen tar objektet");
+    await t.until(async () => (await rows()).length === 0, "og raden");
+  });
+
+  it("viser likningen som svar på en sirkelrad", async () => {
+    await t.app("CAS");
+    await enter(1, "A = (2, 3)");
+    await enter(2, "B = (4, 6)");
+    await enter(3, "c = Sirkel(A, B)");
+    await line(3).getByRole("button", { name: /Vis i grafikk/ }).click();
+    await t.until(async () => (await rows())[2]?.figure === true, "figurraden");
+    await line(3).locator(".svar").waitFor();
+    assert.equal((await rows())[2].result[0].value.text, "(x - 2)^2 + (y - 3)^2 = 13");
+    assert.equal(await line(3).locator(".cas-tag").count(), 0);
   });
 
   it("lar en derivert funksjon følge glideren", async () => {

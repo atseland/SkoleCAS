@@ -64,12 +64,15 @@ impl Session {
         if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
         }
+        let before = rows.get(row - 1).cloned();
         match rows.get_mut(row - 1) {
             Some(existing) => *existing = saved,
             None => rows.push(saved),
         }
         let stored = self.change_rows(rows, |c, rows| {
             cas_rows::sync(c, rows, row);
+            // En funksjon vises i grafikken med en gang, som del av samme angresteg.
+            cas_rows::show_function(c, rows, row, before.as_ref());
             Ok(())
         });
         match stored {

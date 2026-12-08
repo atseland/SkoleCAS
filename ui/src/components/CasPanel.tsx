@@ -292,17 +292,41 @@ export default function CasPanel() {
             const failure = () => (error()?.row === row ? error() : undefined);
             return (
               <li class="cas-row casrad" classList={{ selected: current() === row, "er-aktiv": current() === row }}>
-                <button
-                  type="button"
-                  class="cas-number nr"
-                  aria-label={t("cas.reference", { row })}
-                  title={t("cas.referenceHelp", { row })}
-                  onPointerDown={(e) => e.preventDefault()}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={(e) => reference(row, e.shiftKey)}
-                >
-                  {row}
-                </button>
+                <div class="cas-left">
+                  <button
+                    type="button"
+                    class="cas-number nr"
+                    aria-label={t("cas.reference", { row })}
+                    title={t("cas.referenceHelp", { row })}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => reference(row, e.shiftKey)}
+                  >
+                    {row}
+                  </button>
+                  <Show when={slot() && !changed(row) && (slot().status === "ok" || slot().shown)}>
+                    <button
+                      type="button"
+                      class="ikonknapp cas-eye"
+                      classList={{ vist: slot().shown }}
+                      aria-pressed={slot().shown}
+                      aria-label={`${t("cas.show")} ${t("cas.row", { row })}`}
+                      title={t("cas.show")}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onKeyDown={(event) => createSlidersKey(event, failure(), () => void show(row, true, true))}
+                      onClick={() => void show(row, !slot().shown)}
+                    >
+                      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                        <circle cx="12" cy="12" r="3" />
+                        <Show when={!slot().shown}>
+                          <path d="M4 20 20 4" />
+                        </Show>
+                      </svg>
+                    </button>
+                  </Show>
+                </div>
                 <div class="row-body">
                   <form
                     onSubmit={(event) => {
@@ -348,7 +372,7 @@ export default function CasPanel() {
                     <p class="hint">{t("cas.pending")}</p>
                   </Show>
                   <Show when={!changed(row) && slot()}>
-                    <Show when={!slot().figure}>
+                    <Show when={!slot().figure || slot().result.length > 0}>
                     <div class="svar">
                       {/* Et likningssett vises med klamme, én likning per linje. */}
                       <Show when={slot().inputDisplay}>
@@ -365,7 +389,9 @@ export default function CasPanel() {
                           </output>
                         </Clip>
                       </Show>
-                      {/* Hvordan inntastingen ble tolket; står i DOM-rekkefølge etter svaret. */}
+                      {/* Hvordan inntastingen ble tolket; står i DOM-rekkefølge etter svaret. En figurrad
+                          svarer med likningen sin og er verken definisjon eller likning. */}
+                      <Show when={!slot().figure}>
                       <Show
                         when={slot().interpretation}
                         fallback={
@@ -410,6 +436,7 @@ export default function CasPanel() {
                             </button>
                           </Show>
                         )}
+                      </Show>
                       </Show>
                     </div>
                     </Show>
@@ -486,24 +513,6 @@ export default function CasPanel() {
                     >
                       <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M6 6l12 12M18 6 6 18" />
-                      </svg>
-                    </button>
-                  </Show>
-                  <Show when={slot() && !changed(row) && (slot().status === "ok" || slot().shown)}>
-                    <button
-                      type="button"
-                      class="ikonknapp cas-side-extra"
-                      aria-pressed={slot().shown}
-                      aria-label={`${t("cas.show")} ${t("cas.row", { row })}`}
-                      title={t("cas.show")}
-                      onPointerDown={(e) => e.preventDefault()}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onKeyDown={(event) => createSlidersKey(event, failure(), () => void show(row, true, true))}
-                      onClick={() => void show(row, !slot().shown)}
-                    >
-                      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-                        <circle cx="12" cy="12" r="3" />
                       </svg>
                     </button>
                   </Show>

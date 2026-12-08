@@ -753,7 +753,8 @@ fn compute(
                     (_, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, &definitions),
                     (Some(full), None) if figure_row(saved, full, c) => {
                         is_figure = true;
-                        run(CasMode::Keep, full.clone(), c, cas, &definitions)
+                        let kept = run(CasMode::Keep, full.clone(), c, cas, &definitions);
+                        figure_outcome(saved, kept, c, cas, &definitions)
                     }
                     (Some(full), None) => {
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
@@ -1115,6 +1116,41 @@ pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
     }
 }
 
+/// Definerer raden `row` (fra 1) en funksjon av én variabel (`f(x) := x^2`), og ikke en følge?
+fn is_function_row(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
+    let locals = locals_before(rows, row, c);
+    let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
+    matches!(&expr, Expr::Assign { params: Some(p), .. } if p.len() == 1)
+        && defines(&saved.input, saved.mode, &expr).is_some()
+        && cas_sequences::classify(&saved.input, saved.mode, &expr).is_none()
+}
+
+/// Etter at rad `row` (fra 1) er skrevet eller endret: en funksjon av én variabel vises i
+/// grafikken med en gang, som om eleven trykket vis. `before` er raden slik den var. Er den et
+/// skjult funksjonsuttrykk fra før, har eleven latt den være skjult (eller den trengte glidere),
+/// og den blir det. Trengs det nye glidere, står raden uvist; ingenting endres da.
+pub(crate) fn show_function(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    before: Option<&Row>,
+) {
+    let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else { return };
+    if saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some()) {
+        return;
+    }
+    if let Some(old) = before
+        && old.graphics.is_none()
+        && is_function_row(old, row, rows, c)
+    {
+        return;
+    }
+    if is_function_row(&saved, row, rows, c) {
+        // Mislykkes visningen, rulles den tilbake alene; raden er lagret uansett.
+        let _ = c.transaction(|c| set_shown(c, rows, row, true, Sliders::Reject));
+    }
+}
+
 // Objekter laget med verktøy i CAS. Raden eier objektet: teksten er definisjonen, og punktene
 // objektet ble laget med, regnes ut av figuren hver gang i stedet for å lagres.
 
@@ -1241,6 +1277,121 @@ fn new_points(
         .map(|(text, latex)| msg!("math.value", text = text).with("latex", latex))
         .collect();
     (!entries.is_empty()).then(|| msg!("cas.newPoints", names = entries).into())
+}
+
+/// Svaret til en figurrad. Raden står som den er skrevet og har ikke noe svar, bortsett fra en
+/// sirkel: den svarer med likningen sin.
+fn figure_outcome(
+    saved: &Row,
+    kept: Outcome,
+    c: &Construction,
+    cas: &SymbolicCas,
+    definitions: &Definitions,
+) -> Outcome {
+    let mut outcome = Outcome { lines: Vec::new(), ..kept };
+    let id = saved.graphics.as_deref().and_then(|n| c.find(n));
+    if let Some((equation, exact)) = id.and_then(|id| circle_answer(c, id, cas, definitions)) {
+        let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
+        outcome.lines = vec![result::line(sign, equation.clone())];
+        outcome.output = Some(equation);
+    }
+    outcome
+}
+
+/// Tallet slik det skrives: heltall som heltall, ellers som desimaltall.
+fn written(v: f64) -> Option<Expr> {
+    if v.fract() == 0.0 && v.abs() < 1e15 {
+        return Some(Expr::int(v as i64));
+    }
+    skolecas_expr::Number::decimal(v).map(Expr::Number)
+}
+
+/// Likningen til sirkelen `id`, og om den er eksakt. Er sentrum og punktet (eller radien) skrevet
+/// inn eller frie punkter, regner motoren den eksakt, med navnene objektene er skrevet med; ellers
+/// er det tallene i figuren, avrundet.
+fn circle_answer(
+    c: &Construction,
+    id: ObjectId,
+    cas: &SymbolicCas,
+    definitions: &Definitions,
+) -> Option<(ValueDto, bool)> {
+    use skolecas_expr::BinaryOp::{Add, Pow, Sub};
+    let object = c.get(id)?;
+    if object.kind != ObjectKind::Circle {
+        return None;
+    }
+    let exact = || {
+        let square = |e: Expr| Expr::binary(Pow, e, Expr::int(2));
+        // Et punkt skrevet som tallpar, eller et objekt som kan skrives slik.
+        let point = |e: &Expr| match e {
+            Expr::Tuple(items) if items.len() == 2 => Some(items.clone()),
+            Expr::Symbol(s) => match exact_form(c, c.find(s)?)? {
+                Expr::Tuple(items) if items.len() == 2 => Some(items),
+                _ => None,
+            },
+            _ => None,
+        };
+        let object_point = |id: &ObjectId| {
+            let object = c.get(*id)?;
+            match object.definition {
+                // Et fritt punkt står med koordinatene slik de vises (`1.23`), ikke som brøker.
+                Built::FreePoint { x, y } => Some(vec![written(x)?, written(y)?]),
+                _ => point(&Expr::Symbol(object.name.clone())),
+            }
+        };
+        let (center, second, through) = match &object.definition {
+            Built::CircleCenterPoint { center, through } => {
+                (object_point(center)?, None, Some(object_point(through)?))
+            }
+            Built::CircleCenterRadius { center, radius } => {
+                (object_point(center)?, Some(radius.clone()), None)
+            }
+            Built::Inline(def) => {
+                let Some(Expr::List(args)) = object.definition.expr() else { return None };
+                let center = point(args.first()?)?;
+                match def.tool() {
+                    "CircleCenterPoint" => (center, None, Some(point(args.get(1)?)?)),
+                    "CircleCenterRadius" => (center, Some(args.get(1)?.clone()), None),
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        };
+        let square_of_radius = match (through, second) {
+            (Some(b), _) => {
+                let side = |i: usize| square(Expr::binary(Sub, b[i].clone(), center[i].clone()));
+                Expr::binary(Add, side(0), side(1))
+            }
+            (None, Some(radius)) => square(radius),
+            _ => return None,
+        };
+        let [cx, cy] = <[Expr; 2]>::try_from(center).ok()?;
+        // Som i en vanlig rad: står det desimaltall i spørsmålet, skrives svaret med desimaler.
+        let simple = |e: Expr| {
+            let e = measured(&e, c, definitions);
+            let answer = cas.evaluate(CasMode::Exact, &e, definitions)?;
+            Ok::<_, Message>(match skolecas_cas::has_decimal(&e) {
+                true => skolecas_cas::decimalize(&answer, cas_engine::DIGITS).unwrap_or(answer),
+                false => answer,
+            })
+        };
+        let inner = |name: &str, at: Expr| {
+            let symbol = Expr::symbol(name);
+            let term = simple(Expr::binary(Sub, symbol.clone(), at)).ok()?;
+            Some((term != symbol).then(|| shown(&term)))
+        };
+        let radius = simple(square_of_radius).ok()?;
+        Some(crate::object::circle_form(inner("x", cx)?, inner("y", cy)?, shown(&radius)))
+    };
+    if let Some(equation) = exact() {
+        return Some((equation, true));
+    }
+    match &object.value {
+        skolecas_geo::GeoValue::Circle { center, radius } => {
+            Some((crate::object::circle_equation(*center, *radius), false))
+        }
+        _ => None,
+    }
 }
 
 /// En rad som viser en figur laget med en konstruksjonskommando (`c = Sirkel(A, B)`). Motoren har

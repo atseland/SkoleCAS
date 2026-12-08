@@ -104,8 +104,34 @@
 
 .cas-row .nr {
   width: 36px;
-  height: 32px;
+  height: 28px;
   padding: 6px 0 0;
+}
+
+/* Venstre kolonne: radnummeret med øyet midtstilt under. Øyet er alltid synlig på rader som kan
+   vises; fylt med aksentfarge når raden vises, dempet og overstreket ellers. */
+.cas-row .cas-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.cas-row .cas-eye {
+  width: 28px;
+  height: 24px;
+  border-radius: var(--radius-s, 6px);
+  color: var(--blekk-dempet);
+}
+
+.cas-row .cas-eye .ik {
+  width: 18px;
+  height: 18px;
+}
+
+.cas-row .cas-eye[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--matte-flate);
+  color: var(--matte);
 }
 
 .cas-row .inn {

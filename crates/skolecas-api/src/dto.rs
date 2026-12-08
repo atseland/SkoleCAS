@@ -406,7 +406,9 @@ pub struct CasRowDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_points: Option<ErrorDto>,
     /// Raden er et objekt laget med verktøy eller en konstruksjonskommando (`c = Sirkel(A, B)`).
-    /// Grensesnittet viser inndataen med en fargeprikk og hverken svar eller merkelapp.
+    /// Grensesnittet viser inndataen med en fargeprikk og aldri merkelappen «Definisjon» eller
+    /// «Likning». Svarlinjene (`result`) er tomme, bortsett fra en sirkel: den svarer med
+    /// likningen sin, og de linjene vises.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub figure: bool,
 }

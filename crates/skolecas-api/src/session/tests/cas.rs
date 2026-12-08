@@ -80,8 +80,9 @@ fn rows_have_a_local_scope() {
     assert_eq!(now[2], "24");
     assert_eq!(now[3], "73/3");
     assert_eq!(now[line - 1], "110/3");
-    // Ingenting av dette lager objekter.
-    assert!(s.objects().is_empty());
+    // Bare funksjonen vises i grafikken; ingen av de andre radene lager objekter.
+    let names: Vec<String> = s.objects().into_iter().map(|o| o.name).collect();
+    assert_eq!(names, ["f"]);
     assert!(s.undo());
     assert_eq!(outputs(&s)[2], "12");
 }

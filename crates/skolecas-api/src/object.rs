@@ -153,20 +153,27 @@ fn line_equation(origin: Point2, dir: Point2) -> Option<String> {
     })
 }
 
-fn circle_equation(c: Point2, r: f64) -> ValueDto {
-    let part = |name: char, v: f64| {
-        if near_zero(v) {
-            (format!("{name}^2"), format!("{name}^{{2}}"))
-        } else {
-            let inner = format!("{name} {}", term(-v));
-            (format!("({inner})^2"), format!("{}^{{2}}", skolecas_expr::fenced("(", ")", &inner)))
-        }
+pub(crate) fn circle_equation(c: Point2, r: f64) -> ValueDto {
+    let offset =
+        |name: &str, v: f64| (!near_zero(v)).then(|| plain(format!("{name} {}", term(-v))));
+    circle_form(offset("x", c.x), offset("y", c.y), plain(decimal_text(r * r)))
+}
+
+/// Sirkellikningen `(x - a)^2 + (y - b)^2 = r^2`, den ene formen alle steder bruker. `x` og `y` er
+/// leddene i parentesene (`x - 2`), eller `None` når sentrum ligger på aksen (`x^2`); `square` er
+/// høyresiden.
+pub(crate) fn circle_form(x: Option<ValueDto>, y: Option<ValueDto>, square: ValueDto) -> ValueDto {
+    let part = |name: char, inner: Option<ValueDto>| match inner {
+        None => (format!("{name}^2"), format!("{name}^{{2}}")),
+        Some(inner) => (
+            format!("({})^2", inner.text),
+            format!("{}^{{2}}", skolecas_expr::fenced("(", ")", &inner.latex)),
+        ),
     };
-    let (x, y) = (part('x', c.x), part('y', c.y));
-    let square = decimal_text(r * r);
+    let (x, y) = (part('x', x), part('y', y));
     ValueDto {
-        text: format!("{} + {} = {square}", x.0, y.0),
-        latex: format!("{} + {} = {square}", x.1, y.1),
+        text: format!("{} + {} = {}", x.0, y.0, square.text),
+        latex: format!("{} + {} = {}", x.1, y.1, square.latex),
     }
 }
 

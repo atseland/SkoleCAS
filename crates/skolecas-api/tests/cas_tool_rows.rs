@@ -62,7 +62,7 @@ fn the_circle_tool_gives_one_row_and_names_its_new_points_under_it() {
     assert_eq!(inputs(&s), ["c = Sirkel(A, B)"]);
     let row = &s.cas_rows()[0];
     assert!(row.shown && row.error.is_none(), "{row:?}");
-    assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("c = Sirkel(A, B)"));
+    assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("x^2 + y^2 = 16"));
     assert_eq!(new_points(row).as_deref(), Some("Nye punkter: A = (0, 0), B = (4, 0)"));
     assert_eq!(names(&s), ["A", "B", "c"]);
     assert!(row.figure, "{row:?}");
@@ -243,4 +243,60 @@ fn undo_after_a_drag_restores_both_the_point_and_the_text() {
     s.cas_eval(2, "1 + 1", CasMode::Exact);
     assert_eq!(point(&s), Some((1.0, 1.0)));
     assert_eq!(inputs(&s)[0], "A = (1, 1)");
+}
+
+fn answer(row: &CasRowDto) -> Option<String> {
+    row.result.first().map(|l| l.value.text.clone())
+}
+
+fn typed(s: &mut Session, rows: &[&str]) {
+    for (i, text) in rows.iter().enumerate() {
+        assert!(matches!(s.cas_eval(i + 1, text, CasMode::Exact), CasResult::Ok { .. }), "{text}");
+    }
+    let last = rows.len();
+    assert!(matches!(s.cas_show(last, true), CasResult::Ok { .. }));
+}
+
+#[test]
+fn a_circle_row_answers_with_its_equation_and_no_definition_tag() {
+    let mut s = Session::new();
+    typed(&mut s, &["A = (2, 3)", "B = (4, 6)", "c = Sirkel(A, B)"]);
+    let row = &s.cas_rows()[2];
+    assert!(row.figure && row.shown, "{row:?}");
+    assert_eq!(answer(row).as_deref(), Some("(x - 2)^2 + (y - 3)^2 = 13"));
+    assert_eq!(row.result[0].sign, skolecas_api::ResultSign::Gives);
+}
+
+#[test]
+fn the_equation_is_exact_when_the_points_are() {
+    let mut s = Session::new();
+    typed(&mut s, &["A = (1/3, -2)", "B = (1/3 + 1/2, -2)", "c = Sirkel(A, B)"]);
+    let row = &s.cas_rows()[2];
+    assert_eq!(answer(row).as_deref(), Some("(x - 1/3)^2 + (y + 2)^2 = 1/4"), "{row:?}");
+}
+
+#[test]
+fn a_circle_through_a_construction_answers_with_decimals() {
+    let mut s = Session::new();
+    typed(&mut s, &["A = (0, 0)", "B = (4, 0)", "C = (0, 3)", "c = Sirkel(A, B, C)"]);
+    let row = &s.cas_rows()[3];
+    assert_eq!(answer(row).as_deref(), Some("(x - 2)^2 + (y - 1.5)^2 = 6.25"), "{row:?}");
+    assert_eq!(row.result[0].sign, skolecas_api::ResultSign::Approx);
+}
+
+#[test]
+fn polygon_and_point_rows_have_no_answer() {
+    let mut s = Session::new();
+    cas(&mut s, "polygon", &[(0.0, 0.0), (4.0, 0.0), (1.0, 3.0), (0.0, 0.0)]);
+    assert!(s.cas_rows()[0].result.is_empty());
+    let mut s = Session::new();
+    cas(&mut s, "point", &[(1.0, 2.0)]);
+    assert!(!s.cas_rows()[0].result.is_empty());
+}
+#[test]
+fn a_tool_circle_with_decimal_points_answers_with_decimals() {
+    let mut s = Session::new();
+    cas(&mut s, "circle", &[(1.23, 0.0), (4.0, 0.0)]);
+    let row = &s.cas_rows()[0];
+    assert_eq!(answer(row).as_deref(), Some("(x - 1.23)^2 + y^2 = 7.6729"), "{row:?}");
 }

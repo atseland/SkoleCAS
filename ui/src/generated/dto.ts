@@ -231,7 +231,9 @@ export interface CasRow {
   newPoints?: EngineError;
   /**
    * Raden er et objekt laget med verktøy eller en konstruksjonskommando (`c = Sirkel(A, B)`).
-   * Grensesnittet viser inndataen med en fargeprikk og hverken svar eller merkelapp.
+   * Grensesnittet viser inndataen med en fargeprikk og aldri merkelappen «Definisjon» eller
+   * «Likning». Svarlinjene (`result`) er tomme, bortsett fra en sirkel: den svarer med
+   * likningen sin, og de linjene vises.
    */
   figure?: boolean;
 }
