@@ -462,6 +462,54 @@ fn alternatives(items: &[Expr], latex: bool) -> Option<String> {
     Some(out)
 }
 
+/// En likning `x = verdi` med en ukjent alene til venstre: en løsning.
+fn is_binding(e: &Expr) -> bool {
+    // En tuppel til høyre er et navngitt punkt (`Toppunkt = (1, 2)`), ikke en løsning.
+    matches!(e, Expr::Equation { lhs, rhs }
+        if matches!(**lhs, Expr::Symbol(_)) && !matches!(**rhs, Expr::Tuple(_)))
+}
+
+/// Løsningene i et svar som er en liste av likninger `x = verdi`, eller av lister av slike
+/// (likningssett). Hver gruppe er én løsning: én likning, eller en verdi per ukjent. `None` for
+/// alt annet, også den tomme listen: bare tallmengder og tomme svar står som mengder.
+pub fn solution_groups(e: &Expr) -> Option<Vec<Vec<&Expr>>> {
+    let Expr::List(items) = e else { return None };
+    if items.is_empty() {
+        return None;
+    }
+    items
+        .iter()
+        .map(|item| match item {
+            Expr::List(inner) if !inner.is_empty() && inner.iter().all(is_binding) => {
+                Some(inner.iter().collect())
+            }
+            single if is_binding(single) => Some(vec![single]),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Løsningene skrevet etter hverandre: «x = -√2 ∨ x = √2». En løsning med flere ukjente står med
+/// komma («x = 1, y = 2») og får parentes når det er flere løsninger. `groups` er de ferdig skrevne
+/// likningene, en gruppe per løsning. Lettlest-visningen bytter ∨ mot «eller» i grensesnittet;
+/// skjermlesere leser alltid «eller».
+pub fn join_solutions(groups: &[Vec<String>], latex: bool) -> String {
+    let many = groups.len() > 1;
+    let parts: Vec<String> = groups
+        .iter()
+        .map(|g| {
+            let inner = g.join(", ");
+            if many && g.len() > 1 { format!("({inner})") } else { inner }
+        })
+        .collect();
+    parts.join(if latex { r" \lor " } else { " ∨ " })
+}
+
+/// Er svaret skrevet med betingelser («når a ≥ 0», «k ∈ ℤ»)? Løsninger skrevet med ∨ regnes ikke.
+pub fn has_conditions(e: &Expr) -> bool {
+    conditional(e)
+}
+
 fn plain(e: &Expr, latex: bool) -> String {
     if latex { to_latex(e) } else { to_text(e) }
 }
@@ -600,6 +648,26 @@ fn case_row(e: &Expr) -> String {
     }
 }
 
+/// Svaret slik raden viser det: løsninger skrives med ∨, resten som [`display`].
+fn top(e: &Expr, latex: bool) -> String {
+    if !conditional(e)
+        && let Some(groups) = solution_groups(e)
+    {
+        let shown: Vec<Vec<String>> =
+            groups.iter().map(|g| g.iter().map(|eq| binding(eq, latex)).collect()).collect();
+        return join_solutions(&shown, latex);
+    }
+    display(e, latex)
+}
+
+/// En løsning `x = verdi`; alene ville likningen blitt skrevet `x == verdi`.
+fn binding(e: &Expr, latex: bool) -> String {
+    match e {
+        Expr::Equation { lhs, rhs } if !latex => format!("{} = {}", to_text(lhs), to_text(rhs)),
+        other => plain(other, latex),
+    }
+}
+
 fn display(e: &Expr, latex: bool) -> String {
     if let Some(unknowns) = all_unknowns(e) {
         return everything(unknowns, latex);
@@ -649,12 +717,12 @@ fn display(e: &Expr, latex: bool) -> String {
 /// Uttrykket som tekst, med betingede løsninger skrevet «x = a^2 når a ≥ 0» og periodiske
 /// «x = π/6 + k·2π (k ∈ ℤ)».
 pub fn display_text(e: &Expr) -> String {
-    display(e, false)
+    top(e, false)
 }
 
 /// Som [`display_text`], i LaTeX: `x = a^{2} \text{ når } a \geq 0`.
 pub fn display_latex(e: &Expr) -> String {
-    display(e, true)
+    top(e, true)
 }
 
 /// Svaret uten betingelser og betingelsene som gjelder alle løsningene, hver for seg.

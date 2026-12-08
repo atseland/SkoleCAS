@@ -2,6 +2,7 @@ import katex from "katex";
 import { createMemo } from "solid-js";
 import { useSpeech } from "../a11y";
 import { t, type Key } from "../i18n";
+import { appSettings } from "../prefs";
 
 /** `\vec` bruker et kombinerende tegn som nettleserne setter feil over en bokstav. */
 const MACROS = { "\\vec": "\\overrightarrow{#1}" };
@@ -22,7 +23,11 @@ export default function Formula(props: {
   // nettleseren setter. Finnes en opplest etikett, bærer det ytre elementet den, og MathML-en
   // skjules for hjelpemidler så formelen ikke leses to ganger. Uten etikett leses MathML-en direkte.
   const html = createMemo(() => {
-    const out = katex.renderToString(props.latex, { throwOnError: false, output: "mathml", macros: { ...MACROS } });
+    // Lettlest-modus skriver «eller» der motoren skriver ∨ (løsninger med flere svar).
+    const latex = appSettings()?.dyslexia
+      ? props.latex.replaceAll("\\lor", `\\text{ ${t("cas.or")} }`)
+      : props.latex;
+    const out = katex.renderToString(latex, { throwOnError: false, output: "mathml", macros: { ...MACROS } });
     return label() ? out.replace("<math ", '<math aria-hidden="true" ') : out;
   });
   return (

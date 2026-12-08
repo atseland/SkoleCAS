@@ -72,9 +72,9 @@ fn perimeter_of_a_written_polygon_is_exact() {
 fn the_slider_is_the_unknown_when_solving_for_it() {
     let mut s = triangle();
     let sides = eval(&mut s, 1, "Løs(Avstand(A, C) + Avstand(B, C) + 4 = 12; t)", CasMode::Exact);
-    assert_eq!(answer(&sides), "{t = 0, t = 4}");
+    assert_eq!(answer(&sides), "t = 0 ∨ t = 4");
     let perimeter = eval(&mut s, 2, "Løs(Omkrets(T) = 12; t)", CasMode::Exact);
-    assert_eq!(answer(&perimeter), "{t = 0, t = 4}");
+    assert_eq!(answer(&perimeter), "t = 0 ∨ t = 4");
 }
 
 #[test]
@@ -111,6 +111,6 @@ fn the_unknown_of_a_solve_row_is_not_in_the_mark() {
     let mut s = Session::new();
     make(&mut s, "t = 1");
     let solved = eval(&mut s, 1, "t^2 = 4", CasMode::Solve);
-    assert_eq!(answer(&solved), "{t = -2, t = 2}");
+    assert_eq!(answer(&solved), "t = -2 ∨ t = 2");
     assert_eq!(mark(&solved), None);
 }

@@ -152,13 +152,13 @@ describe("CAS og kalkulator i nettleseren", () => {
     await expect(["a = 5"], "definisjonen");
     await field(2).fill("x^2 - a x + 6 = 0");
     await mode("Løs").click();
-    await expect(["a = 5", "{x = 2, x = 3}"], "løsningene");
+    await expect(["a = 5", "x = 2 ∨ x = 3"], "løsningene");
     await line(2).locator("output math").first().waitFor();
     await enter(1, "a := 7");
-    await expect(["a = 7", "{x = 1, x = 6}"], "at løsningene følger a");
+    await expect(["a = 7", "x = 1 ∨ x = 6"], "at løsningene følger a");
 
     await enter(3, "x^2 + 1");
-    await expect(["a = 7", "{x = 1, x = 6}", "x^2 + 1"], "uttrykket");
+    await expect(["a = 7", "x = 1 ∨ x = 6", "x^2 + 1"], "uttrykket");
     // Markøren går videre når grensesnittet har fått svaret; først da flyttes den tilbake.
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 4", "rad 4");
     await field(3).focus();
@@ -166,7 +166,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     const dialog = t.page.getByRole("dialog", { name: "Substituer" });
     await dialog.getByRole("textbox", { name: "Verdi" }).fill("3");
     await dialog.getByRole("textbox", { name: "Verdi" }).press("Enter");
-    await expect(["a = 7", "{x = 1, x = 6}", "10"], "innsettingen");
+    await expect(["a = 7", "x = 1 ∨ x = 6", "10"], "innsettingen");
 
     await enter(4, "x^x");
     // Svaret flytter markøren til rad 5; først da flyttes den tilbake.
@@ -314,7 +314,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.type("Løs(x^2 = 4)");
     await t.type("√8");
     const all = await t.objects();
-    assert.equal(all.at(-2).exactValue.text, "{x = -2, x = 2}");
+    assert.equal(all.at(-2).exactValue.text, "x = -2 ∨ x = 2");
     const root = t.page.getByRole("listitem", { name: /sqrt\(8\)/ });
     // Eksakt er standard; desimaltallet velges på raden.
     assert.equal(all.at(-1).exact, true);

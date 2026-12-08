@@ -75,9 +75,9 @@ fn host_with(definition: &str) -> Host {
 fn commands_split_per_piece_and_merge() {
     let mut host = host_with(F);
     for (input, expected) in [
-        ("Nullpunkt(f)", "{x = -1, x = 1}"),
-        ("Løs(f(x) = 0)", "{x = -1, x = 1}"),
-        ("Løs(f(x) = 0; x)", "{x = -1, x = 1}"),
+        ("Nullpunkt(f)", "x = -1 ∨ x = 1"),
+        ("Løs(f(x) = 0)", "x = -1 ∨ x = 1"),
+        ("Løs(f(x) = 0; x)", "x = -1 ∨ x = 1"),
         ("Toppunkt(f)", "{(0, 1)}"),
         ("Bunnpunkt(f)", "{(-1, 0), (1, 0)}"),
         ("Integral(f; x, -2, 2)", "4"),
@@ -134,7 +134,7 @@ fn sums_of_piecewise_functions_split_on_common_breaks() {
         "(x) := x + 1, x < -1; x + 2, -1 <= x < 0; x^2 + 2, x >= 0"
     );
     assert_eq!(text(&mut host, "Integral(s(x) + t(x); x, -2, 2)"), "23/3");
-    assert_eq!(text(&mut host, "Løs(s(x) + t(x) = 3)"), "{x = 1}");
+    assert_eq!(text(&mut host, "Løs(s(x) + t(x) = 3)"), "x = 1");
 }
 
 /// Kontinuitet slik eleven gjør det for hånd: definer f, ensidige grenser, sett lik, løs.
@@ -150,7 +150,7 @@ fn continuity_is_solved_by_hand_with_parameters() {
             &mut host,
             "Løs(Grense(f(x); x, -2, -) = Grense(f(x); x, -2, +), Grense(f(x); x, 10/3, -) = Grense(f(x); x, 10/3, +); a, b)"
         ),
-        "{{a = 3/2, b = 5}}"
+        "a = 3/2, b = 5"
     );
     // Glatt skjøt med en bit gitt ved en annen funksjon, og knekkpunkt som ukjent.
     let mut host = host_with("p(x) := 2x^3 + 2x^2 - 2x");
@@ -160,6 +160,6 @@ fn continuity_is_solved_by_hand_with_parameters() {
             &mut host,
             "Løs(Grense(q(x); x, k, -) = Grense(q(x); x, k, +), Grense(q'(x); x, k, -) = Grense(q'(x); x, k, +); c, k)"
         ),
-        "{{c = -10/27, k = 1/3}, {c = 2, k = -1}}"
+        "(c = -10/27, k = 1/3) ∨ (c = 2, k = -1)"
     );
 }

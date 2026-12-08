@@ -73,7 +73,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await input().press("Enter");
     await value(input(), "");
     const [solved] = await t.objects();
-    assert.equal(solved.exactValue.text, "{x = -2, x = 2}");
+    assert.equal(solved.exactValue.text, "x = -2 ∨ x = 2");
   });
 
   it("velger med piltastene, lukker med Escape og slipper Tab ut av feltet", async () => {

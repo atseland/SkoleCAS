@@ -70,7 +70,7 @@ fn a_solution_with_initial_values_is_a_graph_that_follows_sliders() {
     assert_eq!(exact(&object(&s, "g")), "sin(x)");
     let general = input(&mut s, "LøsODE(y' = y^2)");
     assert_eq!(general.kind, ObjectKind::List);
-    assert_eq!(exact(&general), "{y = -1/(C_1 + x), y = 0}");
+    assert_eq!(exact(&general), "y = -1/(C_1 + x) ∨ y = 0");
     input(&mut s, "h(t) = LøsODE(dN/dt = 0.5 N, N(0) = 4)");
     assert_eq!(exact(&object(&s, "h")), "4*e^(t/2)");
     reloaded(&s);
@@ -162,7 +162,7 @@ fn degree_signs_follow_through_defined_functions() {
     assert_eq!(cas(&mut s, 2, "g(x) := 2cos(x) - 1"), "g(x) = 2*cos(x) - 1");
     assert_eq!(cas(&mut s, 3, "Løs(g(x) = 0, 0 <= x <= 360; x)"), "x = 60° ∨ x = 300°");
     assert_eq!(cas(&mut s, 4, "h(x) := x - 30"), "h(x) = x - 30");
-    assert_eq!(cas(&mut s, 5, "Løs(h(x) = 0; x)"), "{x = 30}");
+    assert_eq!(cas(&mut s, 5, "Løs(h(x) = 0; x)"), "x = 30");
 }
 
 #[test]

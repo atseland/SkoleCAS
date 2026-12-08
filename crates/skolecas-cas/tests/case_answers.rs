@@ -63,7 +63,7 @@ fn one_equation_with_a_parameter_gets_the_cases_of_a_system() {
     assert_eq!(text("Løs(a x = 1; x)"), "{x = 1/a når a ≠ 0, {} når a = 0}");
     assert_eq!(text("Løs(a x = a; x)"), "{x = 1 når a ≠ 0, x ∈ ℝ når a = 0}");
     // Uten nullpunkt i koeffisienten er det ingen tilfeller.
-    assert_eq!(text("Løs(x + a = 3; x)"), "{x = 3 - a}");
+    assert_eq!(text("Løs(x + a = 3; x)"), "x = 3 - a");
 }
 
 #[test]

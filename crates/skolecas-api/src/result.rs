@@ -112,11 +112,29 @@ fn joined(parts: Vec<ValueDto>, text: [&str; 2], latex: [&str; 2]) -> ValueDto {
     }
 }
 
+/// Løsninger skrevet med ∨ mellom (`x = 1 ∨ x = 2`), se [`skolecas_cas::join_solutions`].
+fn joined_solutions(groups: Vec<Vec<ValueDto>>) -> ValueDto {
+    let side = |f: fn(&ValueDto) -> &String| -> Vec<Vec<String>> {
+        groups.iter().map(|g| g.iter().map(|v| f(v).clone()).collect()).collect()
+    };
+    ValueDto {
+        text: skolecas_cas::join_solutions(&side(|v| &v.text), false),
+        latex: skolecas_cas::join_solutions(&side(|v| &v.latex), true),
+    }
+}
+
 /// Desimalverdien av et svar skrevet i dokumentets vinkelenhet. `None` når det ikke er tall.
 pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
     let each = |items: &[Expr]| {
         items.iter().map(|i| approximation(i, degrees)).collect::<Option<Vec<_>>>()
     };
+    if let Some(groups) = skolecas_cas::solution_groups(read) {
+        let parts = groups
+            .iter()
+            .map(|g| g.iter().map(|e| approximation(e, degrees)).collect::<Option<Vec<_>>>())
+            .collect::<Option<Vec<_>>>()?;
+        return Some(joined_solutions(parts));
+    }
     match read {
         Expr::List(items) => Some(joined(each(items)?, ["{", "}"], [r"\{", r"\}"])),
         Expr::Tuple(items) => Some(joined(each(items)?, ["(", ")"], ["(", ")"])),
@@ -232,6 +250,20 @@ fn decimal_answer(read: &Expr, degrees: bool) -> Option<Decimal> {
         inexact: parts.iter().any(|p| p.inexact),
         value: joined(parts.into_iter().map(|p| p.value).collect(), text, latex),
     };
+    if let Some(groups) = skolecas_cas::solution_groups(read) {
+        let parts = groups
+            .iter()
+            .map(|g| g.iter().map(|e| decimal_answer(e, degrees)).collect::<Option<Vec<_>>>())
+            .collect::<Option<Vec<_>>>()?;
+        let flat = || parts.iter().flatten();
+        return Some(Decimal {
+            differs: flat().any(|p| p.differs),
+            inexact: flat().any(|p| p.inexact),
+            value: joined_solutions(
+                parts.iter().map(|g| g.iter().map(|p| p.value.clone()).collect()).collect(),
+            ),
+        });
+    }
     match read {
         Expr::List(items) => Some(joined_of(each(items)?, ["{", "}"], [r"\{", r"\}"])),
         Expr::Tuple(items) => Some(joined_of(each(items)?, ["(", ")"], ["(", ")"])),

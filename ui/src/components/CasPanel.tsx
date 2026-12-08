@@ -459,10 +459,10 @@ export default function CasPanel() {
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => void flip(row)}
                         >
-                          <svg class="ik cas-flip-ik" viewBox="0 0 40 20" aria-hidden="true">
-                            <text x="0" y="15.5" class="cas-flip-bokstav">S</text>
-                            <path d="M12 8h14M12 12h14M14.5 5.5 11.5 10l3 4.5M23.5 5.5l3 4.5-3 4.5" />
-                            <text x="27.5" y="15.5" class="cas-flip-bokstav">D</text>
+                          <svg class="ik cas-flip-ik" viewBox="0 0 43 18" aria-hidden="true">
+                            <text x="0" y="16.5" class="cas-flip-bokstav">S</text>
+                            <path d="M14 7h14M14 11h14M16.5 4.5 13.5 9l3 4.5M25.5 4.5l3 4.5-3 4.5" />
+                            <text x="29.5" y="16.5" class="cas-flip-bokstav">D</text>
                           </svg>
                         </button>
                       </Show>

@@ -536,16 +536,16 @@ fn periodic_and_interval_display() {
         ("Løs(sin(x) = 1/2)", "x = π/6 + k·2π ∨ x = 5*π/6 + k·2π (k ∈ ℤ)"),
         ("Løs(sin(x) = 0)", "x = k·π (k ∈ ℤ)"),
         ("Løs(sin(k x) = 0; x)", "x = n·π/k når k ≠ 0 (n ∈ ℤ)"),
-        ("Løs(sin(x) = 0, 0 <= x <= 2π; x)", "{x = 0, x = π, x = 2*π}"),
-        ("Løs(sin(x) = 0, 0 <= x < 2π; x)", "{x = 0, x = π}"),
+        ("Løs(sin(x) = 0, 0 <= x <= 2π; x)", "x = 0 ∨ x = π ∨ x = 2*π"),
+        ("Løs(sin(x) = 0, 0 <= x < 2π; x)", "x = 0 ∨ x = π"),
         ("Løs(sin(x) > 1/2, 0 <= x <= 2π; x)", "{π/6 < x and x < 5*π/6}"),
-        ("Løs(sin(x) >= 1, 0 <= x <= 2π; x)", "{x = π/2}"),
+        ("Løs(sin(x) >= 1, 0 <= x <= 2π; x)", "x = π/2"),
         ("Rekke(r^k; k, 0, inf)", "-1/(r - 1) når |r| < 1"),
         (
             "Løs(K = K0 (1 + r/100)^n; r)",
             "{r = 100*(K/K0)^(1/n) - 100 når K/K0 > 0 og n ≠ 0 og K0 ≠ 0}",
         ),
-        ("Substituer(Løs(sin(x) = 1/2); k = 1)", "{x = 13*π/6, x = 17*π/6}"),
+        ("Substituer(Løs(sin(x) = 1/2); k = 1)", "x = 13*π/6 ∨ x = 17*π/6"),
     ] {
         let expr = parse(input).unwrap();
         let Expr::Call { name, args } = expr else { panic!("{input}") };

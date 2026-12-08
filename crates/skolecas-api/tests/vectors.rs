@@ -101,11 +101,11 @@ fn calculus_on_vector_valued_functions() {
 #[test]
 fn solving_with_vectors() {
     for (rows, expected) in [
-        (&["Løs(Avstand((1, 1), (4, t)) = 5; t)"][..], "{t = -3, t = 5}"),
-        (&["Løs(a (1, 2) + b (3, 1) = (5, 5); a, b)"], "{{a = 2, b = 1}}"),
-        (&["Løs((a, 2b) = (3, 8); a, b)"], "{{a = 3, b = 4}}"),
-        (&["Løs(Skalarprodukt((5, 3 + t, -7), (2t, -3, 5)) = 0; t)"], "{t = 44/7}"),
-        (&["Løs(abs((1, t, 2)) = 3; t)"], "{t = -2, t = 2}"),
+        (&["Løs(Avstand((1, 1), (4, t)) = 5; t)"][..], "t = -3 ∨ t = 5"),
+        (&["Løs(a (1, 2) + b (3, 1) = (5, 5); a, b)"], "a = 2, b = 1"),
+        (&["Løs((a, 2b) = (3, 8); a, b)"], "a = 3, b = 4"),
+        (&["Løs(Skalarprodukt((5, 3 + t, -7), (2t, -3, 5)) = 0; t)"], "t = 44/7"),
+        (&["Løs(abs((1, t, 2)) = 3; t)"], "t = -2 ∨ t = 2"),
         (
             &["Ekstremalpunkt(abs((2a, 3 - a) - (2 - a, a)))"],
             "{Bunnpunkt = (12/13, 5*sqrt(13)/13)}",
@@ -116,7 +116,7 @@ fn solving_with_vectors() {
     // |(t, 2t - 1)| = 5 gir 5t² - 4t - 24 = 0; begge røttene stemmer når de settes inn.
     assert_eq!(
         run(&["Løs(abs((t, 2t - 1)) = 5; t)"]),
-        "{t = 2/5 - 2*sqrt(31)/5, t = 2/5 + 2*sqrt(31)/5}"
+        "t = 2/5 - 2*sqrt(31)/5 ∨ t = 2/5 + 2*sqrt(31)/5"
     );
     assert_eq!(run(&["Simplify(5 ((2 + 2 sqrt(31))/5)^2 - 4 (2 + 2 sqrt(31))/5 - 24)"]), "0");
 }

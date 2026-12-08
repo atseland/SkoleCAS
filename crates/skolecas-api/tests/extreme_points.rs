@@ -87,7 +87,7 @@ fn a_domain_gives_exact_points_when_the_whole_line_does() {
     // Uendelig mange løsninger på tallinja gir eksakte punkter i intervallet.
     assert_eq!(on("Toppunkt", "sin(x)", "0", "10"), "{(π/2, 1), (5*π/2, 1)}");
     // Med definisjonsmengde er svaret den endelige listen, eksakt, også nullpunktene.
-    assert_eq!(run(&["f(x) := sin(x), 0 <= x <= 2π", "Nullpunkt(f)"]), "{x = 0, x = π, x = 2*π}");
+    assert_eq!(run(&["f(x) := sin(x), 0 <= x <= 2π", "Nullpunkt(f)"]), "x = 0 ∨ x = π ∨ x = 2*π");
 }
 
 #[test]
@@ -133,7 +133,7 @@ fn options_after_a_comma_are_refused_with_the_semicolon_form() {
         assert_eq!(result["code"], "parse.optionsSemicolon", "{text}: {result}");
     }
     assert_eq!(run(&["Bunnpunkt(x^3 - 3x; x)"]), "{(1, -2)}");
-    assert_eq!(run(&["Nullpunkt(x^2 - 1; x)"]), "{x = -1, x = 1}");
+    assert_eq!(run(&["Nullpunkt(x^2 - 1; x)"]), "x = -1 ∨ x = 1");
     assert_eq!(run(&["Ekstremalpunkt(x^3 - 3x; x)"]), "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}");
 }
 

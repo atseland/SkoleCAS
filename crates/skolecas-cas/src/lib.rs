@@ -61,7 +61,8 @@ pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
 pub use command::command_names;
 pub use command::{Mode, Where, command_op, eval_command, eval_graph, is_command};
 pub use condition::{
-    ALL, Assumptions, Sign, SplitAnswer, all_unknowns, display_latex, display_text, split_condition,
+    ALL, Assumptions, Sign, SplitAnswer, all_unknowns, display_latex, display_text, has_conditions,
+    join_solutions, solution_groups, split_condition,
 };
 pub use constraint::computed_scope;
 pub use error::{CasError, Result};

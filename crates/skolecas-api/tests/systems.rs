@@ -47,11 +47,11 @@ fn parameter_in_an_equation_denominator() {
 
 #[test]
 fn parameters_that_never_give_an_exception_have_no_condition() {
-    assert_eq!(run("Løs(x + y = 2, x - y = 0)"), "{{x = 1, y = 1}}");
-    assert_eq!(run("Løs(2 x + y = a, x - y = 0; x, y)"), "{{x = a/3, y = a/3}}");
+    assert_eq!(run("Løs(x + y = 2, x - y = 0)"), "x = 1, y = 1");
+    assert_eq!(run("Løs(2 x + y = a, x - y = 0; x, y)"), "x = a/3, y = a/3");
     assert_eq!(
         run("Løs(x + y + z = 6, x - y = a, y + z = 4; x, y, z)"),
-        "{{x = 2, y = 2 - a, z = a + 2}}"
+        "x = 2, y = 2 - a, z = a + 2"
     );
 }
 

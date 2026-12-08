@@ -222,6 +222,7 @@
   "hint.binomial": "Kjem i ein seinare versjon.",
   "cas.referenceHelp": "Klikk for ${row} (følgjer svaret), Shift-klikk for #{row} (kopierer det)",
   "cas.condition": "gjeld når",
+  "cas.or": "eller",
   "cas.pending": "Ikkje rekna ut enno. Trykk Enter.",
   "cas.tag.definition": "Definisjon",
   "cas.tag.equation": "Likning",

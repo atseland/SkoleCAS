@@ -24,8 +24,11 @@ fn run(rows: &[&str]) -> String {
 #[test]
 fn trigonometric_equations_on_an_interval_are_exact() {
     // `tan` er ikke definert der `cos x = 0`; løsningene settes inn i intervallet.
-    assert_eq!(run(&["Løs(2 sin(x) = tan(x), 0 <= x <= 6)"]), "{x = 0, x = π/3, x = π, x = 5*π/3}");
-    assert_eq!(run(&["Løs(sin(x) = 1/2, 0 <= x <= 2π)"]), "{x = π/6, x = 5*π/6}");
+    assert_eq!(
+        run(&["Løs(2 sin(x) = tan(x), 0 <= x <= 6)"]),
+        "x = 0 ∨ x = π/3 ∨ x = π ∨ x = 5*π/3"
+    );
+    assert_eq!(run(&["Løs(sin(x) = 1/2, 0 <= x <= 2π)"]), "x = π/6 ∨ x = 5*π/6");
 }
 
 #[test]
@@ -46,12 +49,12 @@ fn decimal_bounds_of_a_search_interval_make_the_answer_decimal() {
             "v(t) := -6 sin(360t - pi/2) + 54",
             "Løs(Integral(v(s); s, 0, t)/t = 54, 0.001 <= t <= 0.01; t)"
         ]),
-        "{t = 0.00872664626}"
+        "t = 0.00872664626"
     );
-    assert_eq!(run(&["Løs(sin(t) = 0, 3.1 <= t <= 6.6; t)"]), "{t = 3.141592654, t = 6.283185307}");
-    assert_eq!(run(&["Løs(sin(t) = 0, 0 <= t <= 0.01; t)"]), "{t = 0}");
+    assert_eq!(run(&["Løs(sin(t) = 0, 3.1 <= t <= 6.6; t)"]), "t = 3.141592654 ∨ t = 6.283185307");
+    assert_eq!(run(&["Løs(sin(t) = 0, 0 <= t <= 0.01; t)"]), "t = 0");
     // Heltallsgrenser gir eksakt svar.
-    assert_eq!(run(&["Løs(sin(t) = 0, 1 <= t <= 7; t)"]), "{t = π, t = 2*π}");
+    assert_eq!(run(&["Løs(sin(t) = 0, 1 <= t <= 7; t)"]), "t = π ∨ t = 2*π");
 }
 
 #[test]

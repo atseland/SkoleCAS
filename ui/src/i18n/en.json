@@ -222,6 +222,7 @@
   "hint.binomial": "Coming in a later version.",
   "cas.referenceHelp": "Click for ${row} (follows the answer), Shift-click for #{row} (copies it)",
   "cas.condition": "applies when",
+  "cas.or": "or",
   "cas.pending": "Not evaluated yet. Press Enter.",
   "cas.tag.definition": "Definition",
   "cas.tag.equation": "Equation",

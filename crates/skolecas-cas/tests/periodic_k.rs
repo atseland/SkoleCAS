@@ -24,14 +24,14 @@ fn tangent_with_sine_is_a_polynomial_in_them() {
         shown("Løs(2 sin(x) = tan(x))"),
         "x = -π/3 + k·2π ∨ x = k·π ∨ x = π/3 + k·2π (k ∈ ℤ)"
     );
-    assert_eq!(shown("Løs(2 sin(x) = tan(x), 0 <= x <= 6)"), "{x = 0, x = π/3, x = π, x = 5*π/3}");
+    assert_eq!(shown("Løs(2 sin(x) = tan(x), 0 <= x <= 6)"), "x = 0 ∨ x = π/3 ∨ x = π ∨ x = 5*π/3");
 }
 
 #[test]
 fn an_exact_interval_solution_does_not_include_undefined_points() {
     // `tan x = 0` har ikke `π/2` som løsning, og `cos x ≠ 0` holder ikke noen løsninger ute.
-    assert_eq!(shown("Løs(tan(x) = 0, 0 <= x <= 7)"), "{x = 0, x = π, x = 2*π}");
-    assert_eq!(shown("Løs(sin(x) = 1/2, 0 <= x <= 2π)"), "{x = π/6, x = 5*π/6}");
+    assert_eq!(shown("Løs(tan(x) = 0, 0 <= x <= 7)"), "x = 0 ∨ x = π ∨ x = 2*π");
+    assert_eq!(shown("Løs(sin(x) = 1/2, 0 <= x <= 2π)"), "x = π/6 ∨ x = 5*π/6");
 }
 
 #[test]

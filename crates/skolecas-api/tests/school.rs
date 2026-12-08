@@ -74,11 +74,11 @@ fn intervals_are_given_in_the_angle_unit() {
         assert_eq!(text, "30° < x < 150°");
     }
     for (text, _) in everywhere(false, "Løs(sin(x) = 1/2, 0 <= x <= 2π; x)") {
-        assert_eq!(text, "{x = π/6, x = 5*π/6}");
+        assert_eq!(text, "x = π/6 ∨ x = 5*π/6");
     }
     // Uten trigonometri er svaret et vanlig tall.
     for (text, _) in everywhere(true, "Løs(x^2 = 4, 0 <= x <= 5; x)") {
-        assert_eq!(text, "{x = 2}");
+        assert_eq!(text, "x = 2");
     }
 }
 
@@ -114,7 +114,7 @@ fn matrices_in_cas_rows_can_be_named() {
     assert_eq!(run(3, "Determinant(A)").text, "-2");
     assert_eq!(run(4, "A^2").text, "[[7, 10], [15, 22]]");
     assert_eq!(run(5, "Invers(A) b").text, "[[1], [2]]");
-    assert_eq!(run(6, "Løs(A x = b; x)").text, "{x = [[1], [2]]}");
+    assert_eq!(run(6, "Løs(A x = b; x)").text, "x = [[1], [2]]");
     let product = run(7, "A*A - 2A");
     assert_eq!(product.latex, r"\begin{bmatrix} 5 & 6 \\ 9 & 14 \end{bmatrix}");
 }
@@ -140,6 +140,11 @@ fn answers_are_spoken_as_they_are_shown() {
         spoken(true, "Løs(sin(x) = 1/2, 0 <= x <= 360; x)"),
         "x er lik 30 grader eller x er lik 150 grader"
     );
+    // Løsninger skrevet med ∨ leses alltid med «eller».
+    let said = spoken(false, "Løs(x^2 = 4; x)");
+    assert!(said.contains("eller") && !said.contains('∨'), "{said}");
+    let said = spoken(false, "Løs({x + y = 0, x^2 = 1}; x, y)");
+    assert!(said.contains("eller") && !said.contains('∨'), "{said}");
     assert_eq!(
         spoken(true, "Løs(sin(x) > 1/2, 0 <= x <= 360; x)"),
         "30 grader er mindre enn x og x er mindre enn 150 grader"

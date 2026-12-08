@@ -101,7 +101,7 @@ fn names_answer(name: &str) -> bool {
 
 /// Har svaret et vilkår («når a ≥ 0», «k ∈ ℤ»)? Bare slike skrives annerledes enn de leses.
 fn conditional(answer: &Expr) -> bool {
-    skolecas_cas::display_text(answer) != to_text(answer)
+    skolecas_cas::has_conditions(answer) && skolecas_cas::display_text(answer) != to_text(answer)
 }
 
 /// Står et vilkår i `expr` et sted der `shown`, teksten svaret vises med, har den interne formen?

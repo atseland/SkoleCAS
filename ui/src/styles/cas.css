@@ -186,15 +186,16 @@
 }
 
 .cas-row .cas-flip-ik {
-  width: 29px;
-  height: 14.5px;
-  stroke-width: 1.5;
+  /* viewBox 43 × 18: skalaen er 0.7, så bokstavene (21 enheter) står i ca. 14.7 px. */
+  width: 30px;
+  height: 12.6px;
+  stroke-width: 2;
 }
 
 .cas-row .cas-flip-bokstav {
   fill: currentColor;
   stroke: none;
-  font: 16px var(--font-matte);
+  font: 700 21px var(--font-matte);
 }
 
 /* Figurrad: fargeprikk foran inndataen. */

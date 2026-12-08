@@ -48,7 +48,7 @@ fn decimal_form_rounds_numbers_and_keeps_expressions() {
     assert_eq!(shown_of(&r), [(ResultSign::Approx, "0.583".to_owned())]);
     // Løsninger: tegnet står i svaret, fordi linjen er en påstand.
     let r = row(&mut s, 3, "Løs(x^2 = 2)");
-    assert_eq!(shown_of(&r), [(ResultSign::Gives, "{x ≈ -1.414, x ≈ 1.414}".to_owned())]);
+    assert_eq!(shown_of(&r), [(ResultSign::Gives, "x ≈ -1.414 ∨ x ≈ 1.414".to_owned())]);
     assert!(r.alternate);
     // Uttrykk med variabler og definisjoner står som før, uten knapp.
     for (n, text) in [(4, "f(x) = x^2 + sqrt(2)"), (5, "Derivative(x^3)"), (6, "x^2 + y^2 = 2")] {

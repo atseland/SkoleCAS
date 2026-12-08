@@ -69,7 +69,20 @@ fn undecidable_validity_stays_as_it_is() {
 
 #[test]
 fn numbers_and_unconditioned_answers_are_unchanged() {
-    assert_eq!(text("Løs(x^2 = 4; x)"), "{x = -2, x = 2}");
-    assert_eq!(text("Løs(x^2 = 2; x)"), "{x = -sqrt(2), x = sqrt(2)}");
-    assert_eq!(text("Løs(x^2 = a^2; x)"), "{x = -a, x = a}");
+    assert_eq!(text("Løs(x^2 = 4; x)"), "x = -2 ∨ x = 2");
+    assert_eq!(text("Løs(x^2 = 2; x)"), "x = -sqrt(2) ∨ x = sqrt(2)");
+    assert_eq!(text("Løs(x^2 = a^2; x)"), "x = -a ∨ x = a");
+}
+
+#[test]
+fn solutions_are_written_with_or_not_as_a_set() {
+    let two = answer("Løs(x^2 = 2; x)");
+    assert_eq!(display_latex(&two), r"x = {-\sqrt{2}} \lor x = \sqrt{2}");
+    let system = answer("Løs({x + y = 0, x^2 = 1}; x, y)");
+    assert_eq!(display_text(&system), "(x = -1, y = 1) ∨ (x = 1, y = -1)");
+    assert_eq!(display_latex(&system), r"(x = {-1}, y = 1) \lor (x = 1, y = {-1})");
+    // Tomt svar og tallmengder står som mengder; verdien er en liste uansett.
+    assert_eq!(display_text(&parse("{}").unwrap()), "{}");
+    assert_eq!(display_text(&parse("{1, 2}").unwrap()), "{1, 2}");
+    assert!(matches!(two, Expr::List(_)));
 }

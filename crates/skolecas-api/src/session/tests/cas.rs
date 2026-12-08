@@ -44,7 +44,7 @@ fn exact_values_in_the_algebra_panel() {
     assert_eq!((area.kind, area.decimal_value.unwrap().text.as_str()), (ObjectKind::Number, "4"));
     let solutions = ok(&mut s, "Løs(x^2 = 4)");
     assert_eq!(solutions.kind, ObjectKind::List);
-    assert_eq!(solutions.exact_value.unwrap().text, "{x = -2, x = 2}");
+    assert_eq!(solutions.exact_value.unwrap().text, "x = -2 ∨ x = 2");
     let rejected = s.eval_input("Integral(x^x)");
     assert!(
         matches!(rejected, InputResult::Error { ref error, .. } if error.code.starts_with("cas.")),
@@ -60,8 +60,8 @@ fn rows_have_a_local_scope() {
     assert_eq!(next(&mut s, "f(2)", CasMode::Exact), "12");
     assert_eq!(next(&mut s, "$3 + 1/3", CasMode::Exact), "37/3");
     assert_eq!(next(&mut s, "f", CasMode::Derivative), "6*x");
-    assert_eq!(next(&mut s, "x^2 = $3", CasMode::Solve), "{x = -2*sqrt(3), x = 2*sqrt(3)}");
-    assert_eq!(next(&mut s, "x^2 = 2", CasMode::NSolve), "{x = -1.41421356237, x = 1.41421356237}");
+    assert_eq!(next(&mut s, "x^2 = $3", CasMode::Solve), "x = -2*sqrt(3) ∨ x = 2*sqrt(3)");
+    assert_eq!(next(&mut s, "x^2 = 2", CasMode::NSolve), "x = -1.41421356237 ∨ x = 1.41421356237");
     assert_eq!(next(&mut s, "x^2 - a^2", CasMode::Factor), "(x - 3)*(x + 3)");
     assert_eq!(next(&mut s, "(x + 1)^2", CasMode::Expand), "x^2 + 2*x + 1");
     assert_eq!(next(&mut s, "x^2", CasMode::Integral), "x^3/3");
@@ -91,12 +91,12 @@ fn rows_have_a_local_scope() {
 fn equations_in_a_function_are_not_new_definitions() {
     let mut s = session();
     next(&mut s, "f(x) := x^2 - 5x + 6", CasMode::Exact);
-    assert_eq!(next(&mut s, "f(x) = 0", CasMode::Solve), "{x = 2, x = 3}");
+    assert_eq!(next(&mut s, "f(x) = 0", CasMode::Solve), "x = 2 ∨ x = 3");
     assert_eq!(next(&mut s, "f(x) = 2", CasMode::Exact), "x^2 - 5*x + 6 = 2");
     assert_eq!(next(&mut s, "f(1)", CasMode::Exact), "2");
     assert_eq!(next(&mut s, "p(x) = x + 1", CasMode::Exact), "p(x) = x + 1");
     ok(&mut s, "g(x) = 2x - 4");
-    assert_eq!(next(&mut s, "g(x) = 0", CasMode::Solve), "{x = 2}");
+    assert_eq!(next(&mut s, "g(x) = 0", CasMode::Solve), "x = 2");
 }
 
 #[test]
@@ -266,7 +266,7 @@ fn an_empty_solution_set_is_explained() {
     let complex = eval(&mut s, 1, "x^2 + 1 = 0", CasMode::Solve);
     assert_eq!(output(&complex), "{}");
     assert_eq!(code(&complex.note), Some("solve.noRealComplex"));
-    assert_eq!(math(&complex.note).0, "{x = -i, x = i}");
+    assert_eq!(math(&complex.note).0, "x = -i ∨ x = i");
     let cases = [
         ("Løs(x = x + 1)", CasMode::Exact, "solve.noReal"),
         ("exp(x) = -1", CasMode::Solve, "solve.noReal"),
