@@ -64,7 +64,8 @@ $merged}"
 }
 
 # Samme e2e-fil to ganger på samme kode (brukerens valg 2026-12-08, etter kvelder med 2–4 like
-# kjøringer). Koden er HEAD pluss uncommittede endringer i worktreen. Hele suiten krever brukerens ja.
+# kjøringer). Koden er HEAD pluss uncommittede endringer i worktreen, beregnet likt i
+# maskin/bin/testkjor.py (som pnpm e2e-skriptene går gjennom); endres den ene, må den andre følge. Hele suiten krever brukerens ja.
 # Loggen ligger i git-mappa, delt av alle worktrees: <nøkkel> <fil> <tid>.
 e2e_gate() {
   local cmd=$1 cwd=${2:-$dir} here=${2:-$dir} target wt key log file pattern when hits files seg full=""
@@ -138,7 +139,7 @@ e2e_gate() {
     [ -n "$recent" ] && [ $((now - recent)) -lt 180 ] && hits="$hits $file (startet for under 3 min siden)"
   done
   if [ -n "$hits" ]; then
-    deny "Allerede kjørt på nøyaktig denne koden i $wt:$hits. Ikke kjør samme e2e på nytt: les utdataene du har. Send utdata til en fil neste gang (> \"\$TMPDIR/e2e.log\" 2>&1) og les den med tail/grep, så du slipper å kjøre igjen for å se resultatet. En avbrutt kjøring eller en i bakgrunnen sperrer ikke etter 3 min. Har brukeren bedt om ny kjøring: legg til '# godkjent-av-bruker'."
+    deny "Allerede kjørt på nøyaktig denne koden i $wt:$hits. Ikke kjør samme e2e på nytt: les utdataene du har. Sammendrag og logg for denne koden ligger i $(dirname "$log")/testkjor/$key/ (én mappe per kommando, sammendrag.txt og logg.txt). En avbrutt kjøring eller en i bakgrunnen sperrer ikke etter 3 min. Har brukeren bedt om ny kjøring: legg til '# godkjent-av-bruker'."
   fi
   local hash
   hash=$(shasum <<<"$1" | cut -c1-12)
