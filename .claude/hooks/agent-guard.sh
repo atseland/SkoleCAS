@@ -63,12 +63,12 @@ $merged}"
   fi
 }
 
-# Samme e2e-fil to ganger på samme kode (brukerens valg 2026-12-08, etter kvelder med 2–4 like
-# kjøringer). Koden er HEAD pluss uncommittede endringer i worktreen, beregnet likt i
-# maskin/bin/testkjor.py (som pnpm e2e-skriptene går gjennom); endres den ene, må den andre følge. Hele suiten krever brukerens ja.
-# Loggen ligger i git-mappa, delt av alle worktrees: <nøkkel> <fil> <tid>.
+# E2e går gjennom pnpm-skriptene, som har kø for hele maskinen og gjenbruker resultatet når koden og
+# kommandoen er uendret (maskin/bin/testkjor.py, brukerens valg 2026-12-09, Q1; før det nektet vakta
+# samme fil på samme kode, brukerens valg 2026-12-08). Vakta nekter hele suiten uten brukerens ja, og
+# e2e som startes direkte med node, utenom køen.
 e2e_gate() {
-  local cmd=$1 cwd=${2:-$dir} here=${2:-$dir} target wt key log file pattern when hits files seg full=""
+  local cmd=$1 seg full=""
   local pnpm="\\bpnpm\\b[^;&|]*[[:space:]](run[[:space:]]+)?e2e(:[a-z]+)?([[:space:]][^;&|]*|[;&|)'\"]|\$)"
   local runner='\bnode\b[^;&|]*e2e/(stress|webkit|shard)\.mjs\b[^;&|]*'
   local direct='\bnode\b[^;&|]*[[:space:]]--test\b[^;&|]*'
@@ -102,67 +102,14 @@ e2e_gate() {
     deny "Hele e2e-suiten kjøres bare når brukeren ber om det (CLAUDE.md, «Tester»). Kjør de berørte filene med navn, uten globmønster: pnpm -C ui e2e:files e2e/<område>.test.mjs [flere filer]. Én ustabil test: pnpm -C ui e2e:stress --file <område> --runs 5. Har brukeren bedt om full e2e: legg til '# godkjent-av-bruker'."
   fi
 
-  files=$(grep -oE "$direct|$pnpm" <<<"$cmd" | grep -oE '[A-Za-z0-9_.-]+\.test\.mjs' | sort -u | sed 's|^|e2e/|')
-  [ -n "$files" ] || return 0
   [ "$approved" = 1 ] && return 0
-
-  # Worktreen kommandoen kjører i: cwd, så hver `cd` og `pnpm -C` i rekkefølge.
-  while read -r target; do
-    [ -n "$target" ] || continue
-    case "$target" in /*) ;; *) target="$here/$target" ;; esac
-    [ -d "$target" ] && here=$target
-  done < <(grep -oE '(^|[;&|[:space:](])(cd|pnpm[[:space:]]+-C)[[:space:]]+[^;&|[:space:])]+' <<<"$cmd" | awk '{print $NF}')
-  wt=$(git -C "$here" rev-parse --show-toplevel 2>/dev/null) || wt=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || return 0
-
-  key=$({
-    git -C "$wt" rev-parse HEAD
-    git -C "$wt" diff HEAD --binary
-    git -C "$wt" ls-files -o --exclude-standard -z | (cd "$wt" && xargs -0 shasum 2>/dev/null)
-  } | shasum | cut -c1-16)
-  pattern=$(grep -oE -- "--test-name-pattern[= ](\"[^\"]*\"|'[^']*'|[^[:space:]]+)" <<<"$cmd" | shasum | cut -c1-8)
-  log="$(git -C "$wt" rev-parse --path-format=absolute --git-common-dir)/agent-e2e-runs.log"
-
-  # Loggen: "<nøkkel> <fil> <tid> startet|ferdig <kommando-hash>". «ferdig» skrives av PostToolUse
-  # (e2e_done) når kjøringen gikk i forgrunnen og ikke ble avbrutt. Bare en ferdig kjøring sperrer;
-  # en som startet de siste 3 minuttene sperrer også, så samme fil ikke startes to ganger samtidig.
-  # Linjer uten status er fra før 2026-12-08 og regnes som ferdige.
-  local recent now
-  now=$(date +%s)
-  hits=""
-  for file in $files; do
-    when=$(awk -v k="$key-$pattern" -v f="$file" '$1==k && $2==f && ($4=="" || $4=="ferdig") {print $3}' "$log" 2>/dev/null | tail -1)
-    if [ -n "$when" ]; then
-      hits="$hits $file (kjørt $when)"
-      continue
-    fi
-    recent=$(awk -v k="$key-$pattern" -v f="$file" '$1==k && $2==f && $4=="startet" {print $6}' "$log" 2>/dev/null | tail -1)
-    [ -n "$recent" ] && [ $((now - recent)) -lt 180 ] && hits="$hits $file (startet for under 3 min siden)"
-  done
-  if [ -n "$hits" ]; then
-    deny "Allerede kjørt på nøyaktig denne koden i $wt:$hits. Ikke kjør samme e2e på nytt: les utdataene du har. Sammendrag og logg for denne koden ligger i $(dirname "$log")/testkjor/$key/ (én mappe per kommando, sammendrag.txt og logg.txt). En avbrutt kjøring eller en i bakgrunnen sperrer ikke etter 3 min. Har brukeren bedt om ny kjøring: legg til '# godkjent-av-bruker'."
+  local direkte=""
+  while IFS= read -r seg; do
+    case "$seg" in "" | *--check* | *shard.mjs*--list*) ;; *) direkte=1 ;; esac
+  done < <(grep -oE "$direct|$runner" <<<"$cmd")
+  if [ -n "$direkte" ]; then
+    deny "E2e kjøres gjennom pnpm-skriptene, ikke direkte med node: pnpm -C ui e2e:files e2e/<område>.test.mjs [flere filer] (filtrer med --test-name-pattern), eller pnpm -C ui e2e:stress --file <område> --runs 5. Skriptene bygger ui, står i kø for hele maskinen (maks to samtidig) og gir det lagrede resultatet når koden er uendret. Har brukeren bedt om direkte kjøring: legg til '# godkjent-av-bruker'."
   fi
-  local hash
-  hash=$(shasum <<<"$1" | cut -c1-12)
-  for file in $files; do echo "$key-$pattern $file $(date '+%Y-%m-%dT%H:%M') startet $hash $now" >>"$log"; done
-}
-
-# PostToolUse: marker kjøringene fra samme kommando som ferdige, men bare når den gikk i forgrunnen
-# og ikke ble avbrutt. Nøkkelen tas fra «startet»-linjen, så filer testene lager underveis ikke
-# endrer den.
-e2e_done() {
-  local cmd=$1 cwd=${2:-$dir} hash log
-  [ "$(jq -r '.tool_input.run_in_background // false' <<<"$input")" = true ] && return 0
-  [ "$(jq -r '.tool_response.interrupted // false' <<<"$input" 2>/dev/null)" = true ] && return 0
-  log="$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/agent-e2e-runs.log"
-  [ -f "$log" ] || return 0
-  hash=$(shasum <<<"$cmd" | cut -c1-12)
-  # Bare den siste starten av denne kommandoen (samme sekund), ikke eldre som ble avbrutt.
-  local done
-  done=$(awk -v h="$hash" -v t="$(date '+%Y-%m-%dT%H:%M')" '
-    $4=="startet" && $5==h { if ($6 > last) { last=$6; n=0 } if ($6 == last) line[++n]=$1 " " $2 " " t " ferdig " h }
-    END { for (i=1; i<=n; i++) print line[i] }' "$log")
-  [ -n "$done" ] && echo "$done" >>"$log"
-  return 0
 }
 
 case "$event" in
@@ -182,10 +129,6 @@ SessionStart)
   exit 0
   ;;
 PreToolUse) ;;
-PostToolUse)
-  [ "$tool" = Bash ] && e2e_done "$(jq -r '.tool_input.command // empty' <<<"$input")" "$(jq -r '.cwd // empty' <<<"$input")"
-  exit 0
-  ;;
 *) exit 0 ;;
 esac
 

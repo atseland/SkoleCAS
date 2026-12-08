@@ -111,11 +111,11 @@ I dag velger agenten e2e-filer etter skjønn. Ingen verktøy finner dem automati
 - Den som legger til en e2e-fil eller en ny mappe, legger til raden i samme commit.
 
 ### Slik kjøres en test
-- Send utdata til en fil med eget navn per kjøring (`> "$TMPDIR/e2e-cas.log" 2>&1`) og les den med `tail` eller `grep`. En kjøring startes aldri på nytt for å se utdataene en gang til.
+- `pnpm e2e`-skriptene går gjennom `maskin/bin/testkjor.py`: kø for hele maskinen (maks to), bare et sammendrag med feilene i utdataene, og hele loggen i `.git/testkjor/<kode>/`. Samme kode og kommando gir det lagrede resultatet uten ny kjøring (brukerens valg 2026-12-09). `node --test` direkte nektes av vakta.
 - Filene nevnes med navn. Globmønstre, mappen `e2e/` og `node --test` uten filnavn regnes som hele suiten og nektes av sperren.
 - Feiler én test: rett feilen, kjør den testen alene (`--test-name-pattern`), og kjør deretter filen én gang.
 - En test som feiler og så består uten at koden er endret, er ustabil. Den kjøres ikke om igjen til den blir grønn. Den gjenskapes med `pnpm -C ui e2e:stress --file <område> --runs 5` og stopper flettingen til den er rettet (se `CLAUDE.md`). Uten `--file` kjører stresstesten alle filene 20 ganger og krever brukerens ja.
-- **Kjent svakhet i sperren:** den logger kjøringen før testen har startet. Feiler bygget foran testen, eller blir kjøringen avbrutt, nektes neste forsøk som «allerede kjørt». Da brukes `# godkjent-av-bruker`. Sperren ser heller ikke om `ui/dist` er bygget på nytt. En bedre løsning logger resultatet etter kjøringen. Ikke bygget.
+- En avbrutt kjøring lagres ikke, så neste forsøk kjører. Er en test ustabil, gir `--på-nytt` til slutt en ny kjøring på samme kode.
 - Agenten melder kommandoen og resultatlinjen (antall bestått og feilet) for hver gate. «Alle tester består» uten utdata regnes ikke som bevis.
 - Rust: `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for den berørte craten, med testnavn som filter mens feilen rettes. Hele workspacet hører til G3.
 

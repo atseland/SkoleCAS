@@ -6,13 +6,27 @@
   },
   "hooks": {
     "SessionStart": [
-      { "hooks": [ { "type": "command", "command": "AGENT_MAX_WORKTREES=3 AGENT_FOCUS_GUARD=0 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/agent-guard.sh", "timeout": 20 } ] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AGENT_MAX_WORKTREES=3 AGENT_FOCUS_GUARD=0 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/agent-guard.sh",
+            "timeout": 20
+          }
+        ]
+      }
     ],
     "PreToolUse": [
-      { "matcher": "Bash|Agent|Task|.*delegate_task", "hooks": [ { "type": "command", "command": "AGENT_MAX_WORKTREES=3 AGENT_FOCUS_GUARD=0 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/agent-guard.sh", "timeout": 20 } ] }
-    ],
-    "PostToolUse": [
-      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/agent-guard.sh", "timeout": 20 } ] }
+      {
+        "matcher": "Bash|Agent|Task|.*delegate_task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AGENT_MAX_WORKTREES=3 AGENT_FOCUS_GUARD=0 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/agent-guard.sh",
+            "timeout": 20
+          }
+        ]
+      }
     ]
   }
 }
