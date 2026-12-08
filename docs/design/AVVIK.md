@@ -119,3 +119,9 @@ Svar på de åpne punktene **[bruker]**:
 - A53 (Q1): Slett er synlig på alle lagrede CAS-rader igjen, som lærerne fikk svar om (i tillegg til under Flere).
 - A20 (Q2): tekststørrelsen skal kunne stilles finere: standardtrinn som kan overstyres.
 - A33 (Q3): Verditabell er god nok som den er; designets ekstra valg bygges ikke nå.
+
+Avklaringer 2026-12-08, runde 2:
+- A10–A13 [bruker]: syntaksfarger i Python følger palett P1 (fagfarger: teal, rav, blått for tall; nøkkelord fete i tekstfarge; kursive kommentarer; feil med bølget understrek).
+- A27/A52 [bruker]: Lettlest bytter aldri figurtype (oppgaver etterspør typen). Lettlest beholder matplotlibs visning og tilpasser bare for universell utforming, slik linjefigurene gjør. Log-akser beholder 10ⁿ-merkene. To y-akser og store punktsett: brukeren er usikker; forslag på vurdering [agent]: én figur med fargede akser, og punktsett med samme merker og tynn hvit kant.
+- F1 [bruker]: merkelapp (O1) høyrestilt i CAS-raden; O4 (spør ved tvil) vurderes mot forslaget om å velge definisjon med en lenke for å bruke som likning [agent].
+- A24 [bruker]: startvalg (S1) foretrekkes, gjerne som modal ved oppstart, med tydelig lukking. Lukkes den, havner eleven i CAS. Om det skal være modal eller noe annet, diskuteres.
