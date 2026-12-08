@@ -29,7 +29,6 @@ import {
 } from "../viewstate";
 import A11yNavigator from "./A11yNavigator";
 import GraphicsTexts from "./GraphicsTexts";
-import HistoryCorner from "./HistoryCorner";
 import ToolGuide from "./ToolGuide";
 import TraceControls from "./TraceControls";
 import ViewCorner from "./ViewCorner";
@@ -209,7 +208,6 @@ export default function GraphicsView(props: { view: ViewId }) {
           onSummary={setSummary}
           register={(enter) => (enterList = enter)}
         />
-        <HistoryCorner />
         <ViewCorner
           onHome={home}
           onZoomIn={() => zoom(ZOOM_STEP)}

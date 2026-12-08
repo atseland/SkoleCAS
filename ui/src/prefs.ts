@@ -167,6 +167,16 @@ export async function saveAppSettings(change: Partial<AppSettings>) {
   await refresh();
 }
 
+/** Lesemodus og storskjerm står som attributter på roten (CSS leser dem); én effekt for alle veier inn. */
+createRoot(() => {
+  createEffect(() => {
+    const root = document.documentElement;
+    const settings = appSettings();
+    root.toggleAttribute("data-dysleksi", settings?.dyslexia ?? false);
+    root.toggleAttribute("data-storskjerm", settings?.largeScreen ?? false);
+  });
+});
+
 /** Hent appens valg ved oppstart, og husk senere bytter av språk og tema. */
 export async function startPreferences() {
   try {

@@ -1,5 +1,6 @@
 // CAS-visningen: nummererte rader med hver sin inntasting og sitt svar. `$n` følger svaret på rad
 // n, `#n` kopierer det. Alt regnes ut i Rust.
+import KeyboardToggle from "./KeyboardToggle";
 import { createEffect, createSignal, For, Index, Show } from "solid-js";
 import { api, type CasMode, type CasRow } from "../api";
 import { documentEpoch, onNewDocument } from "../documentScope";
@@ -7,7 +8,7 @@ import { arrowNav } from "../focus";
 import { errorText, t } from "../i18n";
 import { insert } from "../keyboard";
 import { rowLines } from "../lists";
-import { app, setApp, setTool, tool } from "../layout";
+import { setTool, tool } from "../layout";
 import { casRows, change, fail, objects } from "../state";
 import "../styles/cas.css";
 import { inform } from "../toast";
@@ -196,15 +197,6 @@ export default function CasPanel() {
 
   return (
     <div class="panel-body cas-panel">
-      {/* Panelet kan også hentes fram i de andre delappene; da sies det hva det er. */}
-      <Show when={app() !== "cas"}>
-        <p class="cas-shared">
-          <span>{t("layout.casShared")}</span>
-          <button type="button" class="chip" onClick={() => setApp("cas")}>
-            {t("layout.openCasApp")}
-          </button>
-        </p>
-      </Show>
       <div
         class="modes cas-modes"
         role="toolbar"
@@ -281,6 +273,9 @@ export default function CasPanel() {
                       autocapitalize="off"
                       spellcheck={false}
                     />
+                    <Show when={!slot()}>
+                      <KeyboardToggle />
+                    </Show>
                   </form>
                   <Show when={failure()}>
                     {(e) => (

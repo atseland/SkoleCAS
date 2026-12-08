@@ -16,9 +16,7 @@ import AnimationExport from "./components/AnimationExportDialog";
 import CustomToolDialogs from "./components/CustomToolDialogs";
 import "./styles/custom-tools.css";
 import Header from "./components/Header";
-import MathKeyboard from "./components/MathKeyboard";
 import RecoveryDialog from "./components/RecoveryDialog";
-import Sidebar from "./components/Sidebar";
 import Toasts from "./components/Toasts";
 import ToolValueDialog from "./components/ToolValueDialog";
 import Workspace from "./components/Workspace";
@@ -27,6 +25,8 @@ import { fileCommand } from "./files";
 import type { MenuAction } from "./generated/contract";
 import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
+import { openHelp } from "./help";
+import { onMac } from "./shortcuts";
 import { app, setTool, tool } from "./layout";
 import { documentState, redo, refresh, undo } from "./state";
 import { applyTheme } from "./theme";
@@ -34,6 +34,7 @@ import { cancel } from "./tools";
 import { inApp, onHost } from "./transport";
 // Sist, så reglene går foran de tidligere.
 import "./styles/layout-ux.css";
+import "./styles/shell.css";
 
 /** Inndata uten tekst å angre; alle andre felt har sin egen angring. */
 const WITHOUT_TEXT = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"];
@@ -57,7 +58,7 @@ export default function App() {
   });
 
   // I appen på macOS tar menylinjen filhurtigtastene.
-  const menuHandlesFiles = inApp && navigator.platform.startsWith("Mac");
+  const menuHandlesFiles = inApp && onMac();
 
   function shortcuts(event: KeyboardEvent) {
     // Dialoger håndterer tastene sine selv.
@@ -76,6 +77,12 @@ export default function App() {
     }
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
+    // Hjelp og hurtigtaster: F1 virker i feltene selv, og ⇧⌘? er Macs tast for den.
+    if (event.metaKey && event.key === "?") {
+      event.preventDefault();
+      void openHelp();
+      return;
+    }
     const others: Record<string, MenuAction> = {
       o: "open",
       n: "new",
@@ -119,16 +126,12 @@ export default function App() {
       <ExamBanner />
       <Header />
       <div class="body">
-        <Sidebar />
         {/* Ligger over arbeidsflaten, så ingenting flytter seg. */}
         <Toasts />
         <div class="content">
           {/* Et nytt dokument får en ny arbeidsflate. */}
           <Show when={documentEpoch()} keyed>
             {(_) => <Workspace />}
-          </Show>
-          <Show when={keyboardOpen()}>
-            <MathKeyboard />
           </Show>
         </div>
       </div>

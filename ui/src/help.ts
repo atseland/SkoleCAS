@@ -2,7 +2,7 @@
 // har valgt, og om hjelpen er framme.
 import { createSignal } from "solid-js";
 import { helpApi, type Field } from "./helpApi";
-import { panels, togglePanel } from "./layout";
+import { panels, showPanel } from "./layout";
 import { fail } from "./state";
 import { recentHelp, setRecentHelp } from "./choices";
 
@@ -88,7 +88,7 @@ export async function insertLine(line: string, field: Field, origin?: HTMLInputE
   const same = origin?.isConnected && fieldOf(origin) === field;
   let input = same ? origin : mainInput(field);
   if (!input) {
-    if (!panels().includes(field)) togglePanel(field);
+    if (!panels().includes(field)) showPanel(field);
     await frame();
     input = mainInput(field);
   }

@@ -26,7 +26,6 @@ import ToolGuide from "./ToolGuide";
 import { coalescing, serial } from "../queue";
 import { cssColors, pixelRatio } from "../canvas";
 import { listenZoom } from "../canvasGestures";
-import HistoryCorner from "./HistoryCorner";
 import ViewCorner from "./ViewCorner";
 import { createWording } from "../wording";
 
@@ -304,7 +303,6 @@ export default function SpaceView() {
           onSummary={setSummary}
           register={(enter) => (enterList = enter)}
         />
-        <HistoryCorner />
         <ViewCorner
           onHome={() => show("standard")}
           onZoomIn={() => zoom(ZOOM_STEP)}

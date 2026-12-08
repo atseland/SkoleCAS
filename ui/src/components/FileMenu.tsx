@@ -1,10 +1,13 @@
+// Filknappen i toppfeltet: dokumentnavn og status, og Arkiv-menyen med gruppene fra designet.
 import { createSignal, Show } from "solid-js";
 import type { AppDialog } from "../commands";
-import { EXAM_MODE_ENABLED, type MenuAction } from "../generated/contract";
+import type { MenuAction } from "../generated/contract";
 import type { RecentFile } from "../api";
 import { fileCommand, openDocument, recentFiles } from "../files";
-import { exam, examActive, examRules, showLastLog } from "../exam";
+import { openHelp } from "../help";
 import { t, type Key } from "../i18n";
+import { shortcut, type ShortcutId } from "../shortcuts";
+import { documentState } from "../state";
 import ContextMenu, { type MenuItem, type MenuSection } from "./ContextMenu";
 
 export default function FileMenu() {
@@ -17,16 +20,10 @@ export default function FileMenu() {
     setMenu({ x: box.left, y: box.bottom + 4, recent: await recentFiles() });
   }
 
-  // Gruppene i menyen, med hurtigtastene `App.tsx` tar.
-  const mac = navigator.platform.startsWith("Mac");
-  const shortcut = (key: string, shift = false) => ({
-    shown: mac ? `${shift ? "⇧" : ""}⌘${key}` : `Ctrl+${shift ? `${t("filemenu.shift")}+` : ""}${key}`,
-    keys: `${mac ? "Meta" : "Control"}+${shift ? "Shift+" : ""}${key}`,
-  });
-  const command = (id: MenuAction | AppDialog, label: Key, keys?: MenuItem["shortcut"]): MenuItem => ({
+  const command = (id: MenuAction | AppDialog, label: Key, keys?: ShortcutId): MenuItem => ({
     label: t(label),
     run: () => fileCommand(id),
-    shortcut: keys,
+    shortcut: keys ? shortcut(keys) : undefined,
   });
   /** Mappen filen ligger i, så filer med samme navn kan skilles. */
   const folder = (path: string) => path.replace(/[/\\][^/\\]*$/, "");
@@ -34,10 +31,10 @@ export default function FileMenu() {
   const sections = (recent: RecentFile[]): MenuSection[] => [
     {
       items: [
-        command("new", "file.new", shortcut("N")),
-        ...(examRules().readFiles ? [command("open", "file.open", shortcut("O"))] : []),
-        command("save", "file.save", shortcut("S")),
-        command("saveAs", "file.saveAs", shortcut("S", true)),
+        command("new", "file.new", "new"),
+        command("open", "file.open", "open"),
+        command("save", "file.save", "save"),
+        command("saveAs", "file.saveAs", "saveAs"),
       ],
     },
     {
@@ -51,39 +48,51 @@ export default function FileMenu() {
     },
     {
       items: [
-        command("export", "prefs.menu.export", shortcut("E")),
+        command("export", "prefs.menu.export", "export"),
         command("animation", "animation.menu"),
-        command("print", "prefs.menu.print", shortcut("P")),
+        command("print", "prefs.menu.print", "print"),
       ],
     },
     {
       // Samme overskrift og valg som nederst i verktøypanelet.
       heading: t("tools.custom"),
+      items: [command("toolCreate", "tools.menu.create"), command("toolManage", "tools.menu.manage")],
+    },
+    {
       items: [
-        command("toolCreate", "tools.menu.create"),
-        command("toolManage", "tools.menu.manage"),
+        command("settings", "prefs.menu.settings", "settings"),
+        {
+          label: t("file.help"),
+          run: () => void openHelp(),
+          shortcut: shortcut("help"),
+        },
       ],
     },
-    // Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); se EXAM_MODE_ENABLED.
-    ...(!EXAM_MODE_ENABLED && !examActive()
-      ? []
-      : [{
-      items: [
-        examActive()
-          ? command("examEnd", "prefs.menu.examEnd")
-          : command("examStart", "prefs.menu.examStart"),
-        ...(exam().log
-          ? [{ label: t("exam.lastLog"), run: () => void showLastLog() }]
-          : []),
-      ],
-    }]),
-    { items: [command("settings", "prefs.menu.settings", shortcut(","))] },
   ];
+
+  const status = () => {
+    const { name, dirty } = documentState();
+    return name !== null && !dirty ? t("document.saved") : t("document.notSaved");
+  };
+  const name = () => documentState().name ?? t("document.untitled");
 
   return (
     <>
-      <button type="button" aria-haspopup="menu" onClick={(e) => void show(e.currentTarget)}>
-        {t("file.menu")}
+      <button
+        type="button"
+        class="filknapp"
+        aria-haspopup="menu"
+        aria-expanded={menu() !== undefined}
+        aria-label={t("file.button", { name: name(), status: status() })}
+        onClick={(e) => void show(e.currentTarget)}
+      >
+        <span class="filtekst">
+          <span class="filnavn">{name()}</span>
+          <span class="filstatus">{status()}</span>
+        </span>
+        <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </button>
       <Show when={menu()}>
         {(m) => (
