@@ -690,23 +690,18 @@ impl<'a> GeoEnv<'a> {
         if self.depth.get() == 0 {
             self.calls.set(0);
         }
-        let depth = self.depth.get();
-        if (self.stop_at_limit && self.limited.get())
-            || depth >= MAX_DEPTH
-            || self.calls.get() >= MAX_CALLS
-        {
+        if self.stop_at_limit && self.limited.get() {
             return Some(self.hit_limit());
         }
-        let key = self.key(id, args);
+        let depth = self.depth.get();
+        let key = self.key(id, pieces, args);
         if let Some(key) = &key
             && let Some((value, frames)) = self.known.borrow().get(key).copied()
+            // Når kjeden under kallet ville nådd dybdetaket herfra, regnes kallet ut på nytt, så
+            // taket slår til i samme underkall som uten hukommelse. For kalltaket kan hukommelsen
+            // avgjøre om taket nås, siden treff ikke teller.
+            && depth + frames <= MAX_DEPTH
         {
-            // Når kjeden under kallet når dybdetaket herfra, svares det som om kallet ble regnet
-            // ut på nytt: hva miljøet har regnet ut før, avgjør ikke om dybdetaket nås. For
-            // kalltaket kan det avgjøre det, siden treff ikke teller.
-            if depth + frames > MAX_DEPTH {
-                return Some(self.hit_limit());
-            }
             self.reach.set(self.reach.get().max(depth + frames));
             return Some(value);
         }
@@ -736,8 +731,13 @@ impl<'a> GeoEnv<'a> {
 
     /// Nøkkelen et kall huskes under, eller `None` når det ikke huskes: kall rett fra et uttrykk
     /// (dybde 0) gjentas sjelden med samme argumenter, og funksjoner av mange variabler er sjeldne.
-    fn key(&self, id: ObjectId, args: &[f64]) -> Option<Key> {
-        if self.depth.get() == 0 || args.len() > MAX_KEY_ARGS {
+    /// Delte forskrifter med grenser huskes heller ikke: typesjekken går ikke gjennom grensene, så
+    /// de kan måle et skrevet objekt som regnes ut med tidsgrense (`expression::check`).
+    fn key(&self, id: ObjectId, pieces: &[skolecas_expr::Piece], args: &[f64]) -> Option<Key> {
+        if self.depth.get() == 0
+            || args.len() > MAX_KEY_ARGS
+            || pieces.iter().any(|p| p.condition.is_some())
+        {
             return None;
         }
         let mut bits = [0; MAX_KEY_ARGS];
@@ -759,6 +759,10 @@ impl<'a> GeoEnv<'a> {
         let Some(skolecas_expr::Piece { value, .. }) = chosen else {
             return f64::NAN;
         };
+        // Taket sjekkes etter valget av bit, så kall i grensene teller før kroppen kjøres.
+        if self.depth.get() >= MAX_DEPTH || self.calls.get() >= MAX_CALLS {
+            return self.hit_limit();
+        }
         self.depth.set(self.depth.get() + 1);
         self.calls.set(self.calls.get() + 1);
         let result = eval_bound(value, params, args, self);
@@ -893,6 +897,39 @@ mod tests {
             assert!(env.limit_reached(), "{warm}");
             assert!(env.function(ids[70], &[1.0]).is_some_and(f64::is_nan), "{warm}");
         }
+    }
+
+    /// Et husket kall som ikke får plass i dybden herfra, regnes ut på nytt, så svaret blir det
+    /// samme som uten hukommelse. `b(x)^0` gir 1 også når `b` når taket (NaN^0 = 1).
+    #[test]
+    fn a_remembered_call_too_deep_here_gives_the_same_answer_as_without_memory() {
+        let mut c = Construction::new();
+        define(&mut c, "b(x) = x");
+        let f = define(&mut c, "f(x) = b(x)^0");
+        let shallow = define(&mut c, "w(x) = f(x)");
+        let mut chain = vec![define(&mut c, "c_0(x) = f(x)")];
+        for i in 1..=66 {
+            chain.push(define(&mut c, &format!("c_{i}(x) = c_{}(x)", i - 1)));
+        }
+        for (i, top) in chain.into_iter().enumerate() {
+            let cold = GeoEnv::new(&c.state).function(top, &[1.0]);
+            let warm = GeoEnv::new(&c.state);
+            warm.function(shallow, &[1.0]);
+            assert!(remembers(&warm, f));
+            let warm = warm.function(top, &[1.0]);
+            assert_eq!(cold.map(f64::to_bits), warm.map(f64::to_bits), "c_{i}");
+        }
+    }
+
+    /// Grensene i en delt forskrift typesjekkes ikke som kroppen, så slike kall huskes ikke.
+    #[test]
+    fn a_piecewise_function_with_bounds_is_not_remembered() {
+        let mut c = Construction::new();
+        let p = define(&mut c, "p(x) := 7, x > 0; 3, x <= 0");
+        let q = define(&mut c, "q(x) = p(x) + p(x)");
+        let env = GeoEnv::new(&c.state);
+        assert_eq!(env.function(q, &[1.0]), Some(14.0));
+        assert!(!remembers(&env, p));
     }
 
     fn remembers(env: &GeoEnv<'_>, id: ObjectId) -> bool {
