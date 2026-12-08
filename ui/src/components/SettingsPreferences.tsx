@@ -1,16 +1,21 @@
-// Innstillingsdialogen: appens språk og utseende, og valgene som lagres i dokumentet.
-import { createSignal, For, Show } from "solid-js";
+// Innstillingsdialogen: navigasjon til venstre (Generelt, Regning, Grafikk, Python, Lesing og syn),
+// innhold til høyre. Språk og fargetema virker straks, som i toppfeltet, og «Avbryt» setter dem tilbake.
+// Resten gjelder først når brukeren trykker «Bruk».
+import { createSignal, createUniqueId, For, type JSX, Show } from "solid-js";
 import { createStore, unwrap } from "solid-js/store";
 import { patterns, setPatterns } from "../a11y";
 import type { ViewId } from "../api";
+import { APPS, type AppId } from "../layout";
+import type { PythonFigures, PythonSettings } from "../generated/dto";
 import { language, LANGUAGES, setLanguage, t, type Key, type Language } from "../i18n";
-import { applySettings, docSettings, fontSize, saveAppSettings, setFontSize } from "../prefs";
+import { appSettings, applySettings, docSettings, fontSize, saveAppSettings, setFontSize } from "../prefs";
 import type { DocSettings, GraphicsSettings } from "../prefsApi";
+import { arrowNav } from "../focus";
 import { fail } from "../state";
 import { chooseTheme, theme, THEMES, type Theme } from "../theme";
 import DecimalInput from "./DecimalInput";
 import Dialog from "./Dialog";
-import SettingsTabs, { type Tab } from "./SettingsTabs";
+import { nearestTextStep, Segment, Switch, TEXT_STEPS } from "./ViewMenu";
 
 const FONT_SIZES = [12, 13, 14, 16, 18, 20, 22, 24, 28];
 
@@ -23,30 +28,38 @@ export function Choice<T extends string | number>(props: {
   return (
     <label class="field-row">
       <span>{props.label}</span>
-      <select
-        onChange={(e) => {
-          const found = props.options.find(([v]) => String(v) === e.currentTarget.value);
-          if (found) props.onChange(found[0]);
-        }}
-      >
-        <For each={props.options}>
-          {([value, label]) => (
-            <option value={String(value)} selected={value === props.value}>
-              {label}
-            </option>
-          )}
-        </For>
-      </select>
+      <span class="velg">
+        <select
+          class="felt tekst"
+          onChange={(e) => {
+            const found = props.options.find(([v]) => String(v) === e.currentTarget.value);
+            if (found) props.onChange(found[0]);
+          }}
+        >
+          <For each={props.options}>
+            {([value, label]) => (
+              <option value={String(value)} selected={value === props.value}>
+                {label}
+              </option>
+            )}
+          </For>
+        </select>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </span>
     </label>
   );
 }
 
-export function Check(props: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+export function Check(props: { label: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label class="check-row">
+    <label class="avkryss check-row">
       <input
         type="checkbox"
         checked={props.checked}
+        aria-disabled={props.disabled}
+        onClick={(e) => props.disabled && e.preventDefault()}
         onChange={(e) => props.onChange(e.currentTarget.checked)}
       />
       <span>{props.label}</span>
@@ -54,22 +67,70 @@ export function Check(props: { label: string; checked: boolean; onChange: (on: b
   );
 }
 
+/** Valg av ett alternativ i en liten gruppe, med radioknapper (lange tekster passer ikke i et segment). */
+function Radios<T extends string>(props: {
+  legend: string;
+  values: T[];
+  value: T;
+  label: (value: T) => string;
+  onChange: (value: T) => void;
+}) {
+  const name = createUniqueId();
+  return (
+    <fieldset class="inn-gruppe">
+      <legend>{props.legend}</legend>
+      <For each={props.values}>
+        {(value) => (
+          <label class="avkryss">
+            <input type="radio" name={name} checked={props.value === value} onChange={() => props.onChange(value)} />
+            {props.label(value)}
+          </label>
+        )}
+      </For>
+    </fieldset>
+  );
+}
+
+type TabId = "general" | "calculation" | "graphics" | "python" | "reading";
+const TABS: [TabId, Key][] = [
+  ["general", "prefs.tab.general"],
+  ["calculation", "prefs.tab.calculation"],
+  ["graphics", "prefs.tab.graphics"],
+  ["python", "prefs.tab.python"],
+  ["reading", "prefs.tab.reading"],
+];
+
 export default function SettingsPreferences(props: { onClose: () => void }) {
   const [draft, setDraft] = createStore<DocSettings>(structuredClone(unwrap(docSettings())));
-  // Språk og tema virker straks, som i topplinjen. «Avbryt» setter dem tilbake.
   const opened = { language: language(), theme: theme() };
   function cancel() {
     if (language() !== opened.language) setLanguage(opened.language);
     if (theme() !== opened.theme) chooseTheme(opened.theme);
     props.onClose();
   }
+  const prefix = createUniqueId();
+  const [tab, setTab] = createSignal<TabId>("general");
   const [chosenPatterns, setChosenPatterns] = createSignal(patterns());
   const [chosenFont, setChosenFont] = createSignal(fontSize());
   const [view, setView] = createSignal<ViewId>("graphics");
-  const [saved, setSaved] = createSignal(false);
+  const [asDefault, setAsDefault] = createSignal(false);
 
-  const standard = () =>
-    draft.rounding.mode === "significantFigures" && draft.rounding.digits === 10;
+  // Valgene som hører til appen og ikke dokumentet.
+  const app = appSettings();
+  const [hidden, setHidden] = createSignal<string[]>(app?.hiddenApps ?? []);
+  const [dyslexia, setDyslexia] = createSignal(app?.dyslexia ?? false);
+  const [largeScreen, setLargeScreen] = createSignal(app?.largeScreen ?? false);
+  const [figures, setFigures] = createSignal<PythonFigures>(app?.pythonFigures ?? "asPython");
+  const [python, setPython] = createStore<Partial<PythonSettings>>({
+    wrap: app?.python.wrap,
+    liveCheck: app?.python.liveCheck,
+    completion: app?.python.completion,
+    completionKeywords: app?.python.completionKeywords,
+    layout: app?.python.layout,
+    verbosity: app?.python.verbosity,
+  });
+
+  const standard = () => draft.rounding.mode === "significantFigures" && draft.rounding.digits === 10;
   const [rounding, setRounding] = createSignal(standard() ? "standard" : draft.rounding.mode);
 
   const graphics = () => draft[view()];
@@ -85,12 +146,22 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
   async function apply(event: SubmitEvent) {
     event.preventDefault();
     try {
+      const next = result();
+      // Et dokument som ikke er rørt, skal ikke merkes som endret av at innstillingene åpnes og brukes.
+      const docChanged = JSON.stringify(next) !== JSON.stringify(unwrap(docSettings()));
       const size = chosenFont();
-      if (size !== fontSize()) {
-        setFontSize(size);
-        await saveAppSettings({ fontSize: size });
-      }
-      await applySettings(result());
+      if (size !== fontSize()) setFontSize(size);
+      const current = appSettings();
+      await saveAppSettings({
+        ...(size !== current?.fontSize && { fontSize: size }),
+        hiddenApps: hidden(),
+        dyslexia: dyslexia(),
+        largeScreen: largeScreen(),
+        pythonFigures: figures(),
+        python: { ...current!.python, ...python },
+        ...(asDefault() && { defaults: next }),
+      });
+      if (docChanged) await applySettings(next);
       setPatterns(chosenPatterns());
       props.onClose();
     } catch (reason) {
@@ -98,14 +169,9 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     }
   }
 
-  async function keepAsDefault() {
-    try {
-      await saveAppSettings({ defaults: result() });
-      setSaved(true);
-    } catch (reason) {
-      fail(reason);
-    }
-  }
+  const toggleApp = (id: AppId, on: boolean) => setHidden(on ? hidden().filter((h) => h !== id) : [...hidden(), id]);
+  /** Minst ett arbeidsområde må være synlig. */
+  const shown = () => APPS.filter((id) => !hidden().includes(id));
 
   const general = () => (
     <>
@@ -115,20 +181,22 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         options={LANGUAGES.map((l) => [l.id, l.name])}
         onChange={setLanguage}
       />
-      <Choice<Theme>
-        label={t("prefs.theme")}
-        value={theme()}
-        options={THEMES.map((v) => [v, t(`prefs.theme.${v}`)])}
-        onChange={chooseTheme}
-      />
-      <Choice
-        label={t("prefs.fontSize")}
-        value={chosenFont()}
-        options={FONT_SIZES.map((v) => [v, `${v} px`])}
-        onChange={setChosenFont}
-      />
-      <Check label={t("a11y.patterns")} checked={chosenPatterns()} onChange={setChosenPatterns} />
-      <p class="hint">{t("a11y.patternsHelp")}</p>
+      <fieldset class="inn-gruppe inn-apper">
+        <legend>{t("prefs.apps")}</legend>
+        <p class="hjelp">{t("prefs.appsHelp")}</p>
+        <div class="inn-apper-rutenett">
+          <For each={APPS}>
+            {(id) => (
+              <Check
+                label={t(`app.${id}`)}
+                checked={shown().includes(id)}
+                disabled={shown().length === 1 && shown()[0] === id}
+                onChange={(on) => toggleApp(id, on)}
+              />
+            )}
+          </For>
+        </div>
+      </fieldset>
     </>
   );
 
@@ -137,10 +205,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       <Choice<string>
         label={t("prefs.rounding")}
         value={rounding()}
-        options={["standard", "decimals", "significantFigures"].map((v) => [
-          v,
-          t(`prefs.rounding.${v}` as Key),
-        ])}
+        options={["standard", "decimals", "significantFigures"].map((v) => [v, t(`prefs.rounding.${v}` as Key)])}
         onChange={(v) => {
           setRounding(v);
           if (v === "decimals") setDraft("rounding", { mode: v, digits: 2 });
@@ -167,20 +232,14 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       <Choice
         label={t("prefs.angle")}
         value={draft.angleUnit}
-        options={(["standard", "degrees", "radians"] as const).map((v) => [
-          v,
-          t(`prefs.angle.${v}`),
-        ])}
+        options={(["standard", "degrees", "radians"] as const).map((v) => [v, t(`prefs.angle.${v}`)])}
         onChange={(v) => setDraft("angleUnit", v)}
       />
-      <p class="hint">{t("prefs.angle.note")}</p>
+      <p class="hjelp">{t("prefs.angle.note")}</p>
       <Choice
         label={t("prefs.labeling")}
         value={draft.labeling}
-        options={(["automatic", "pointsOnly", "off"] as const).map((v) => [
-          v,
-          t(`prefs.labeling.${v}`),
-        ])}
+        options={(["automatic", "pointsOnly", "off"] as const).map((v) => [v, t(`prefs.labeling.${v}`)])}
         onChange={(v) => setDraft("labeling", v)}
       />
     </>
@@ -197,32 +256,33 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         ]}
         onChange={setView}
       />
-      <Check label={t("prefs.axes")} checked={graphics().axesVisible} onChange={(v) => set("axesVisible", v)} />
-      <Check
-        label={t("prefs.numbers")}
-        checked={graphics().numbersVisible}
-        onChange={(v) => set("numbersVisible", v)}
-      />
+      <div class="inn-gruppe">
+        <Check label={t("prefs.axes")} checked={graphics().axesVisible} onChange={(v) => set("axesVisible", v)} />
+        <Check
+          label={t("prefs.numbers")}
+          checked={graphics().numbersVisible}
+          onChange={(v) => set("numbersVisible", v)}
+        />
+      </div>
       <Choice<string>
         label={t("prefs.grid")}
         value={graphics().gridVisible ? graphics().gridType : "none"}
-        options={["none", "major", "majorAndMinor", "polar"].map((v) => [
-          v,
-          t(`prefs.grid.${v}` as Key),
-        ])}
+        options={["none", "major", "majorAndMinor", "polar"].map((v) => [v, t(`prefs.grid.${v}` as Key)])}
         onChange={(v) => {
           set("gridVisible", v !== "none");
           if (v !== "none") set("gridType", v as GraphicsSettings["gridType"]);
         }}
       />
-      <For each={["xLabel", "yLabel"] as const}>
-        {(key) => (
-          <label class="field-row">
-            <span>{t(`prefs.${key}`)}</span>
-            <input type="text" maxLength={40} value={graphics()[key]} onInput={(e) => set(key, e.currentTarget.value)} />
-          </label>
-        )}
-      </For>
+      <div class="felt-par">
+        <For each={["xLabel", "yLabel"] as const}>
+          {(key) => (
+            <label class="field-row">
+              <span>{t(`prefs.${key}`)}</span>
+              <input type="text" maxLength={40} value={graphics()[key]} onInput={(e) => set(key, e.currentTarget.value)} />
+            </label>
+          )}
+        </For>
+      </div>
       <Check label={t("prefs.lockRatio")} checked={graphics().lockRatio} onChange={(v) => set("lockRatio", v)} />
       <Show when={!graphics().lockRatio}>
         <label class="field-row">
@@ -244,33 +304,133 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     </>
   );
 
-  // Fanene lages én gang, så feltet beholder fokus når språket byttes.
-  const tab = (id: string, label: Key, content: Tab["content"]): Tab => ({
-    id,
-    get label() {
-      return t(label);
-    },
-    content,
-  });
-  const tabs = [
-    tab("general", "prefs.tab.general", general),
-    tab("calculation", "prefs.tab.calculation", calculation),
-    tab("graphics", "prefs.tab.graphics", drawing),
-  ];
+  const pythonTab = () => (
+    <>
+      <Segment<PythonFigures>
+        label="view.figures"
+        help="view.figuresHelp"
+        value={figures()}
+        options={[
+          ["asPython", t("view.figures.asPython")],
+          ["readable", t("view.figures.readable")],
+        ]}
+        onChange={setFigures}
+      />
+      <div class="inn-gruppe">
+        <Check
+          label={t("python.view.wrap")}
+          checked={largeScreen() || !!python.wrap}
+          disabled={largeScreen()}
+          onChange={(wrap) => setPython("wrap", wrap)}
+        />
+        <Check
+          label={t("python.view.liveCheck")}
+          checked={!!python.liveCheck}
+          onChange={(on) => setPython("liveCheck", on)}
+        />
+        <p class="hjelp">{t("python.view.liveCheckHelp")}</p>
+        <Check
+          label={t("python.view.completion")}
+          checked={!!python.completion}
+          onChange={(on) => setPython("completion", on)}
+        />
+        <Check
+          label={t("python.view.keywords")}
+          checked={!!python.completion && !!python.completionKeywords}
+          disabled={!python.completion}
+          onChange={(on) => setPython("completionKeywords", on)}
+        />
+      </div>
+      <Radios<PythonSettings["layout"]>
+        legend={t("python.view.layout")}
+        values={["auto", "side", "stacked"]}
+        value={python.layout ?? "auto"}
+        label={(v) => t(`python.view.layout.${v}`)}
+        onChange={(v) => setPython("layout", v)}
+      />
+      <Radios<PythonSettings["verbosity"]>
+        legend={t("python.view.verbosity")}
+        values={["all", "summary", "status"]}
+        value={python.verbosity ?? "summary"}
+        label={(v) => t(`python.view.verbosity.${v}`)}
+        onChange={(v) => setPython("verbosity", v)}
+      />
+    </>
+  );
+
+  const reading = () => (
+    <>
+      <Segment<Theme>
+        label="prefs.theme"
+        value={theme()}
+        options={THEMES.map((v) => [v, t(`prefs.theme.${v}`)])}
+        onChange={chooseTheme}
+      />
+      <Segment<number>
+        label="view.textSize"
+        value={nearestTextStep(chosenFont())}
+        options={[
+          [TEXT_STEPS[0], t("view.size.normal")],
+          [TEXT_STEPS[1], t("view.size.large")],
+          [TEXT_STEPS[2], t("view.size.largest")],
+        ]}
+        onChange={setChosenFont}
+      />
+      <Choice
+        label={t("prefs.fontSize")}
+        value={chosenFont()}
+        options={FONT_SIZES.map((v) => [v, `${v} px`])}
+        onChange={setChosenFont}
+      />
+      <div class="inn-gruppe">
+        <Switch label="view.dyslexia" help="view.dyslexiaHelp" checked={dyslexia()} onChange={setDyslexia} />
+        <Switch label="view.largeScreen" help="view.largeScreenHelp" checked={largeScreen()} onChange={setLargeScreen} />
+        <Switch label="a11y.patterns" help="a11y.patternsHelp" checked={chosenPatterns()} onChange={setChosenPatterns} />
+      </div>
+    </>
+  );
+
+  const content: Record<TabId, () => JSX.Element> = {
+    general,
+    calculation,
+    graphics: drawing,
+    python: pythonTab,
+    reading,
+  };
 
   return (
-    <Dialog title={t("prefs.title")} onCancel={cancel}>
-      <form class="wide-form" onSubmit={apply}>
-        <SettingsTabs label={t("prefs.title")} tabs={tabs} />
-        <Show when={saved()}>
-          <p class="hint" role="status">
-            {t("prefs.defaultSaved")}
-          </p>
-        </Show>
-        <div class="actions">
-          <button type="button" class="leading" onClick={() => void keepAsDefault()}>
-            {t("prefs.saveDefault")}
-          </button>
+    <Dialog title={t("prefs.title")} size="ramme" class="innstillinger" closeLabel={t("prefs.close")} onCancel={cancel}>
+      <form onSubmit={apply}>
+        <div class="inn-kropp">
+          <nav aria-label={t("prefs.title")}>
+            <div role="tablist" aria-orientation="vertical" onKeyDown={arrowNav}>
+              <For each={TABS}>
+                {([id, label]) => (
+                  <button
+                    type="button"
+                    class="menyvalg"
+                    role="tab"
+                    id={`${prefix}-tab-${id}`}
+                    aria-selected={tab() === id}
+                    aria-controls={`${prefix}-panel`}
+                    tabindex={tab() === id ? 0 : -1}
+                    onClick={() => setTab(id)}
+                  >
+                    {t(label)}
+                  </button>
+                )}
+              </For>
+            </div>
+          </nav>
+          <div class="inn-innhold" role="tabpanel" id={`${prefix}-panel`} aria-labelledby={`${prefix}-tab-${tab()}`}>
+            <For each={[tab()]}>{(id) => content[id]()}</For>
+          </div>
+        </div>
+        <div class="dialogfot">
+          <label class="avkryss venstre">
+            <input type="checkbox" checked={asDefault()} onChange={(e) => setAsDefault(e.currentTarget.checked)} />
+            {t("prefs.asDefault")}
+          </label>
           <button type="button" onClick={cancel}>
             {t("common.cancel")}
           </button>

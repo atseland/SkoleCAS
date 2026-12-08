@@ -11,10 +11,10 @@ import { chooseTheme, theme, THEMES, type Theme } from "../theme";
  * Kontrakten tar hele piksler, og alle tre står i listen i Innstillinger. */
 export const TEXT_STEPS = [14, 18, 22] as const;
 
-const nearest = (size: number) =>
+export const nearestTextStep = (size: number) =>
   TEXT_STEPS.reduce((best, step) => (Math.abs(step - size) < Math.abs(best - size) ? step : best));
 
-function Segment<V extends string | number>(props: {
+export function Segment<V extends string | number>(props: {
   label: Key;
   value: V;
   options: [V, string][];
@@ -53,7 +53,7 @@ function Segment<V extends string | number>(props: {
   );
 }
 
-function Switch(props: {
+export function Switch(props: {
   label: Key;
   help?: Key;
   checked: boolean;
@@ -145,7 +145,7 @@ export default function ViewMenu() {
   const settings = () => appSettings();
   const choose = (change: Parameters<typeof saveAppSettings>[0]) =>
     void saveAppSettings(change).catch(fail);
-  const size = () => nearest(fontSize());
+  const size = () => nearestTextStep(fontSize());
   const changeSize = (step: number) => {
     setFontSize(step);
     choose({ fontSize: step });

@@ -36,7 +36,7 @@ export default function RecoveryDialog() {
         <Dialog title={t("recovery.title")}>
           <p>{t("recovery.text", { name: found() })}</p>
           <div class="actions">
-            <button type="button" onClick={() => void answer(false)}>
+            <button type="button" class="leading" onClick={() => void answer(false)}>
               {t("recovery.discard")}
             </button>
             <button type="button" class="primary" autofocus onClick={() => void answer(true)}>

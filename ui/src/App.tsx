@@ -35,6 +35,7 @@ import { inApp, onHost } from "./transport";
 // Sist, så reglene går foran de tidligere.
 import "./styles/layout-ux.css";
 import "./styles/shell.css";
+import "./styles/dialog.css";
 
 /** Inndata uten tekst å angre; alle andre felt har sin egen angring. */
 const WITHOUT_TEXT = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"];
