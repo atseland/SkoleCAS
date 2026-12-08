@@ -147,9 +147,9 @@ describe("Sannsynlighet", () => {
     await chart.hover();
     await panel().locator(".probability-readout").getByText("P(X = x) =").waitFor();
 
-    await panel().getByRole("checkbox", { name: "Normaltilnærming" }).check();
+    await panel().getByRole("button", { name: "Normaltilnærming", exact: true }).click();
     await panel().getByText("med heltallskorreksjon").waitFor();
-    await panel().getByRole("checkbox", { name: "Kumulativ" }).check();
+    await panel().getByRole("button", { name: "Kumulativ", exact: true }).click();
     await t.until(async () => (await stored()).cumulative === true, "valget");
   });
 
@@ -189,7 +189,7 @@ describe("Sannsynlighet", () => {
 
   it("t-test: p-verdi, intervall og konklusjon", async () => {
     await open();
-    await panel().getByRole("tab", { name: "Hypotesetest" }).click();
+    await panel().getByRole("button", { name: "Hypotesetest", exact: true }).click();
     await field("μ₀ under H₀").fill("50");
     await field("Gjennomsnitt x̄").fill("52");
     await field("Standardavvik s").fill("sqrt(10)");

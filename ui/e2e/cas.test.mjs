@@ -259,7 +259,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(await input.inputValue(), "ans*12");
     await press("Escape");
     await press("Control+Enter");
-    await t.page.getByRole("button", { name: "Desimal", exact: true, pressed: true }).waitFor();
+    await t.page.getByRole("button", { name: "Desimaltall", exact: true, pressed: true }).waitFor();
 
     await input.fill("1/0");
     await press("Enter");

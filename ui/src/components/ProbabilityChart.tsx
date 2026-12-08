@@ -4,18 +4,22 @@ import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
 import type { Bar, Chart, Sample, Tick } from "../probability";
 import { colors } from "../theme";
-import { cssColors, fitCanvas, fontOf } from "../canvas";
+import { cssColors, fitCanvas } from "../canvas";
 
 interface Props {
   chart: Chart | undefined;
   discrete: boolean;
   cumulative: boolean;
   describedBy: string;
+  /** Teksten i klammen over intervallet, f.eks. «P(X ≤ 3) = 0.171875». */
+  label?: string;
+  /** Teksten under x-aksen. */
+  axis: string;
   /** Piltast på grafen: flytt en grense (`shift` velger den nedre). */
   onMove: (shift: boolean, direction: number) => void;
 }
 
-const MARGIN = { left: 56, right: 14, top: 14, bottom: 30 };
+const MARGIN = { left: 64, right: 24, top: 40, bottom: 60 };
 
 interface Frame {
   width: number;
@@ -80,7 +84,8 @@ function draw(
   /** Midt i en piksel, så tynne streker blir skarpe. */
   const crisp = (v: number) => Math.round(v) + 0.5;
 
-  ctx.font = `12px ${fontOf(ctx.canvas)}`;
+  const mono = color("--font-mono");
+  ctx.font = `14px ${mono}`;
   ctx.lineWidth = 1;
   ctx.setLineDash([]);
 
@@ -96,12 +101,20 @@ function draw(
   }
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
-  for (const tick of spaced(chart.xTicks, f.x, 56)) {
+  // En diskret fordeling merker hver stolpe; Rust sine delestreker tynnes ut bare når det blir trangt.
+  const across = props.discrete
+    ? chart.bars.map((bar) => ({ value: bar.x, label: String(bar.x) }))
+    : chart.xTicks;
+  for (const tick of spaced(across, f.x, props.discrete ? 32 : 56)) {
     ctx.strokeStyle = color("--axis");
     line(crisp(f.x(tick.value)), base, crisp(f.x(tick.value)), base + 4);
-    ctx.fillStyle = color("--axis-label");
-    ctx.fillText(tick.label, f.x(tick.value), base + 8);
+    ctx.fillStyle = color("--ink");
+    ctx.fillText(tick.label, f.x(tick.value), base + 10);
   }
+  ctx.fillStyle = color("--ink");
+  ctx.font = `15px ${color("--font-tekst")}`;
+  ctx.fillText(props.axis, MARGIN.left + (right - MARGIN.left) / 2, base + 36);
+  ctx.font = `14px ${mono}`;
 
   ctx.save();
   ctx.beginPath();
@@ -110,18 +123,63 @@ function draw(
 
   if (props.discrete) {
     const slot = (f.x(chart.stride) - f.x(0)) as number;
-    // To piksler luft mellom stolpene når det er plass.
-    const width = Math.max(1, Math.min(48, slot > 6 ? slot - Math.max(2, slot * 0.2) : slot));
+    // Stolpene er opptil 44 piksler brede, med luft imellom.
+    const width = Math.max(1, Math.min(44, slot > 6 ? slot - Math.max(2, slot * 0.2) : slot));
+    const labelled = slot >= 48;
+    const raised: number[] = [];
     for (const bar of chart.bars) {
       const height = base - f.y(props.cumulative ? bar.c : bar.p);
-      if (height <= 0) continue;
-      ctx.fillStyle = color(bar.selected ? "--accent" : "--probability-rest");
+      const left = f.x(bar.x) - width / 2;
+      if (bar.selected) raised.push(base - height, left, left + width);
+      if (height > 0) {
+        // Utvalget er fylt; resten har bare kant, så de skilles på mer enn farge.
+        ctx.fillStyle = color(bar.selected ? "--matte" : "--papir");
+        ctx.strokeStyle = color(bar.selected ? "--matte" : "--kontur");
+        ctx.lineWidth = 1.5;
+        const radius = Math.min(4, width / 2, height);
+        ctx.beginPath();
+        ctx.roundRect(left + 0.75, base - height + 0.75, width - 1.5, height - 0.75, [radius, radius, 0, 0]);
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (labelled) {
+        ctx.fillStyle = color("--blekk-dempet");
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(props.cumulative ? bar.cText : bar.pText, f.x(bar.x), base - height - 8);
+      }
+    }
+    // Klammen over de valgte stolpene, med uttrykket over seg.
+    if (raised.length > 0 && props.label) {
+      let top = Infinity;
+      let from = Infinity;
+      let to = -Infinity;
+      for (let i = 0; i < raised.length; i += 3) {
+        top = Math.min(top, raised[i]);
+        from = Math.min(from, raised[i + 1]);
+        to = Math.max(to, raised[i + 2]);
+      }
+      const y = Math.max(34, top - (labelled ? 44 : 24));
+      ctx.strokeStyle = color("--blekk");
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      const radius = Math.min(4, width / 2, height);
-      ctx.roundRect(f.x(bar.x) - width / 2, base - height, width, height, [radius, radius, 0, 0]);
-      ctx.fill();
-      // Utvalget har skravur og kontur, så det ikke bare skilles på farge.
-      if (bar.selected) mark(ctx, color("--surface"), color("--ink"));
+      ctx.moveTo(from, y + 10);
+      ctx.lineTo(from, y);
+      ctx.lineTo(to, y);
+      ctx.lineTo(to, y + 10);
+      ctx.stroke();
+      ctx.lineCap = "butt";
+      ctx.font = `19px ${color("--font-matte")}`;
+      const text = ctx.measureText(props.label);
+      const middle = Math.min(Math.max((from + to) / 2, MARGIN.left + text.width / 2 + 8), right - text.width / 2 - 8);
+      ctx.fillStyle = color("--flate");
+      ctx.fillRect(middle - text.width / 2 - 8, y - 32, text.width + 16, 26);
+      ctx.fillStyle = color("--blekk");
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(props.label, middle, y - 12);
+      ctx.font = `14px ${mono}`;
     }
   } else {
     if (chart.shade.length > 1) {

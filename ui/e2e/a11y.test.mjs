@@ -163,7 +163,7 @@ const SCENARIOS = {
     await region.getByRole("button", { name: "Tabell", exact: true }).click();
     await region.locator("tbody tr").first().waitFor();
     await check(`${name}, tabell`);
-    await region.getByRole("tab").nth(1).click();
+    await region.getByRole("button", { name: "Hypotesetest", exact: true }).click();
     await check(`${name}, tester`);
   },
   Kalkulator: async (name) => {

@@ -223,7 +223,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
   it("lar tekstområder angre selv", async () => {
     await t.type("a = 1");
     await t.app("Sannsynlighet");
-    await t.page.getByRole("tab", { name: "Hypotesetest" }).click();
+    await t.page.getByRole("button", { name: "Hypotesetest", exact: true }).click();
     const area = t.page.getByRole("textbox", { name: /^Eller data/ });
     await area.click();
     await t.page.keyboard.type("1 2 3");
