@@ -56,7 +56,8 @@ for (const scheme of ["light", "dark"]) {
       assert.deepEqual(await scan(), []);
       await app.page.keyboard.press("Escape");
       await app.page.getByRole("tab", { name: "ut.txt" }).click();
-      await app.page.getByRole("button", { name: "Slett ut.txt" }).click();
+      await app.page.getByRole("button", { name: "Program: åpne, eksporter og del" }).click();
+      await app.page.getByRole("menuitem", { name: "Slett ut.txt" }).click();
       await app.page.getByRole("button", { name: "Slett", exact: true }).click();
       await app.page.getByRole("tab", { name: "main.py" }).waitFor();
     });
