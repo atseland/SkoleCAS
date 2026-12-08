@@ -311,6 +311,10 @@ pub struct ObjectDto {
     /// En funksjon det ikke ble funnet noen verdier for, så den har ingen graf.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_values: bool,
+    /// En funksjon som nådde taket for dybde eller antall kall, så grafen ikke tegnes. Aldri
+    /// sann samtidig med `no_values`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub too_heavy: bool,
     /// Forklaringen under en tom løsningsmengde.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<ErrorDto>,

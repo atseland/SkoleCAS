@@ -8,7 +8,9 @@ use serde_json::{Value, json};
 use skolecas_expr::Expr;
 use skolecas_expr::Message;
 use skolecas_geo::spreadsheet::{CellRange, Value as CellValue};
-use skolecas_geo::{Construction, GeoObject, GeoValue, ObjectId, ObjectKind, SpaceValue};
+use skolecas_geo::{
+    Construction, GeoObject, GeoValue, LimitReached, ObjectId, ObjectKind, SpaceValue,
+};
 
 use crate::sheet::parse_range;
 use crate::{ErrorDto, Session};
@@ -41,19 +43,36 @@ fn samples() -> impl Iterator<Item = f64> {
     near.chain(whole).chain(far).flat_map(|x| [x, -x])
 }
 
-/// Fant vi ingen verdier for funksjonen av én variabel? Da har den ingen graf, og det bør sies.
-/// Når en utregning når taket for dybde eller kall, vet vi ikke, og da svares det nei med en gang.
-pub(crate) fn no_values(c: &Construction, object: &GeoObject) -> bool {
+/// Hvorfor en funksjon av én variabel ikke får noen graf.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NoGraph {
+    /// Ingen av prøveverdiene ga et endelig tall.
+    NoValues,
+    /// Utregningen nådde taket for dybde eller antall kall, så grafen tegnes ikke.
+    TooHeavy,
+}
+
+/// Har funksjonen av én variabel ingen graf, og i så fall hvorfor? Prøvingen stopper ved første
+/// endelige verdi (grafen finnes) eller første gang taket for dybde eller kall nås (for tung).
+pub(crate) fn no_graph(c: &Construction, object: &GeoObject) -> Option<NoGraph> {
     if object.kind != ObjectKind::Function || c.is_pending(object.id) {
-        return false;
+        return None;
     }
     let one = matches!(
         c.definition_expr(object.id),
         Ok(Expr::Assign { params: Some(params), .. }) if params.len() == 1
     );
-    one && samples().all(|x| {
-        c.eval_function_checked(object.id, &[x]).is_ok_and(|y| !y.is_some_and(f64::is_finite))
-    })
+    if !one {
+        return None;
+    }
+    for x in samples() {
+        match c.eval_function_checked(object.id, &[x]) {
+            Err(LimitReached) => return Some(NoGraph::TooHeavy),
+            Ok(Some(y)) if y.is_finite() => return None,
+            Ok(_) => {}
+        }
+    }
+    Some(NoGraph::NoValues)
 }
 
 impl Session {

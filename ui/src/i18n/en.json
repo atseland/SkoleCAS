@@ -913,6 +913,7 @@
   "flow.deletedMany": "Deleted {name} and {count} objects that depended on it: {others}",
   "flow.redefined": "{name} was changed.",
   "flow.noGraph": "No values were found for the function, so there is no graph to show.",
+  "flow.tooHeavy": "Too heavy to calculate, double-check the problem.",
   "flow.mixedColumns": "“One variable” on the whole selection merges the columns into one data set.",
   "flow.casOnly": "Defined in CAS but not shown here:",
   "flow.casShow": "Show {name} in graphics",

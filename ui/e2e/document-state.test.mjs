@@ -384,6 +384,16 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.until(async () => (await t.named("f")).text === "f(x) = x", "den gamle");
   });
 
+  it("sier fra om en funksjon som er for tung å regne ut", async () => {
+    // Hvert ledd kaller det forrige, så a_70 går dypere enn taket for dybde.
+    await t.rpc("eval_input", { text: "a_1(x) = x + 1" });
+    for (let i = 2; i < 70; i++) {
+      await t.rpc("eval_input", { text: `a_${i}(x) = a_${i - 1}(x) + 1` });
+    }
+    await t.type("a_70(x) = a_69(x) + 1");
+    await t.page.locator("[data-row]").getByText("For tung å regne ut").waitFor();
+  });
+
   // Ugyldige parametre i sannsynlighet.
 
   it("beholder graf og grenser ved en ugyldig parameter, med feilen ved feltet", async () => {
