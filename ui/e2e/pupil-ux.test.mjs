@@ -164,7 +164,9 @@ describe("Elev- og lærerflyt", () => {
     await t.idle();
     await field.press("Enter");
     await t.idle();
-    await check(t.page.locator(".cas-row").first().locator("p.hint").filter({ hasText: lead }));
+    // CAS-raden har ikke lenger forklaringen under svaret.
+    await t.page.locator(".cas-row").first().locator("output").waitFor();
+    assert.equal(await t.page.locator(".cas-row").first().locator("p.hint").count(), 0);
 
     await t.app("Kalkulator");
     const calc = t.page.getByRole("combobox", { name: "Regnestykke" });
