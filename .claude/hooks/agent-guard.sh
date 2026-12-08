@@ -68,10 +68,15 @@ $merged}"
 # Loggen ligger i git-mappa, delt av alle worktrees: <nøkkel> <fil> <tid>.
 e2e_gate() {
   local cmd=$1 cwd=${2:-$dir} here=${2:-$dir} target wt key log file pattern when hits files seg full=""
-  local pnpm='\bpnpm\b[^;&|]*[[:space:]](run[[:space:]]+)?e2e(:[a-z]+)?([[:space:]][^;&|]*|[;&|)]|$)'
+  local pnpm="\\bpnpm\\b[^;&|]*[[:space:]](run[[:space:]]+)?e2e(:[a-z]+)?([[:space:]][^;&|]*|[;&|)'\"]|\$)"
   local runner='\bnode\b[^;&|]*e2e/(stress|webkit|shard)\.mjs\b[^;&|]*'
   local direct='\bnode\b[^;&|]*[[:space:]]--test\b[^;&|]*'
   local end="([[:space:]\"')]|\$)"
+  # Tekst i anførselstegn er argumenter (grep, jq, sed, commit-meldinger), ikke kommandoer, så den
+  # telles ikke. Unntak: `bash -c`, `sh -c`, `zsh -c` og `eval` kjører teksten.
+  local bare
+  bare=$(sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g" <<<"$cmd")
+  grep -Eq '\b(ba|z)?sh[[:space:]]+-c\b|\beval\b' <<<"$bare" || cmd=$bare
   grep -Eq "$pnpm|$runner|$direct" <<<"$cmd" || return 0
 
   # Hele suiten (funn fra review 2026-12-08): pnpm e2e og e2e:webkit, stress uten --file, shard uten
@@ -116,15 +121,47 @@ e2e_gate() {
   pattern=$(grep -oE -- "--test-name-pattern[= ](\"[^\"]*\"|'[^']*'|[^[:space:]]+)" <<<"$cmd" | shasum | cut -c1-8)
   log="$(git -C "$wt" rev-parse --path-format=absolute --git-common-dir)/agent-e2e-runs.log"
 
+  # Loggen: "<nøkkel> <fil> <tid> startet|ferdig <kommando-hash>". «ferdig» skrives av PostToolUse
+  # (e2e_done) når kjøringen gikk i forgrunnen og ikke ble avbrutt. Bare en ferdig kjøring sperrer;
+  # en som startet de siste 3 minuttene sperrer også, så samme fil ikke startes to ganger samtidig.
+  # Linjer uten status er fra før 2026-12-08 og regnes som ferdige.
+  local recent now
+  now=$(date +%s)
   hits=""
   for file in $files; do
-    when=$(awk -v k="$key-$pattern" -v f="$file" '$1==k && $2==f {print $3}' "$log" 2>/dev/null | tail -1)
-    [ -n "$when" ] && hits="$hits $file (kjørt $when)"
+    when=$(awk -v k="$key-$pattern" -v f="$file" '$1==k && $2==f && ($4=="" || $4=="ferdig") {print $3}' "$log" 2>/dev/null | tail -1)
+    if [ -n "$when" ]; then
+      hits="$hits $file (kjørt $when)"
+      continue
+    fi
+    recent=$(awk -v k="$key-$pattern" -v f="$file" '$1==k && $2==f && $4=="startet" {print $6}' "$log" 2>/dev/null | tail -1)
+    [ -n "$recent" ] && [ $((now - recent)) -lt 180 ] && hits="$hits $file (startet for under 3 min siden)"
   done
   if [ -n "$hits" ]; then
-    deny "Allerede kjørt på nøyaktig denne koden i $wt:$hits. Ikke kjør samme e2e på nytt: les utdataene du har. Send utdata til en fil neste gang (> \"\$TMPDIR/e2e.log\" 2>&1) og les den med tail/grep, så du slipper å kjøre igjen for å se resultatet. Ble kjøringen avbrutt før den ga svar, eller har brukeren bedt om ny kjøring: legg til '# godkjent-av-bruker'."
+    deny "Allerede kjørt på nøyaktig denne koden i $wt:$hits. Ikke kjør samme e2e på nytt: les utdataene du har. Send utdata til en fil neste gang (> \"\$TMPDIR/e2e.log\" 2>&1) og les den med tail/grep, så du slipper å kjøre igjen for å se resultatet. En avbrutt kjøring eller en i bakgrunnen sperrer ikke etter 3 min. Har brukeren bedt om ny kjøring: legg til '# godkjent-av-bruker'."
   fi
-  for file in $files; do echo "$key-$pattern $file $(date '+%Y-%m-%dT%H:%M')" >>"$log"; done
+  local hash
+  hash=$(shasum <<<"$1" | cut -c1-12)
+  for file in $files; do echo "$key-$pattern $file $(date '+%Y-%m-%dT%H:%M') startet $hash $now" >>"$log"; done
+}
+
+# PostToolUse: marker kjøringene fra samme kommando som ferdige, men bare når den gikk i forgrunnen
+# og ikke ble avbrutt. Nøkkelen tas fra «startet»-linjen, så filer testene lager underveis ikke
+# endrer den.
+e2e_done() {
+  local cmd=$1 cwd=${2:-$dir} hash log
+  [ "$(jq -r '.tool_input.run_in_background // false' <<<"$input")" = true ] && return 0
+  [ "$(jq -r '.tool_response.interrupted // false' <<<"$input" 2>/dev/null)" = true ] && return 0
+  log="$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/agent-e2e-runs.log"
+  [ -f "$log" ] || return 0
+  hash=$(shasum <<<"$cmd" | cut -c1-12)
+  # Bare den siste starten av denne kommandoen (samme sekund), ikke eldre som ble avbrutt.
+  local done
+  done=$(awk -v h="$hash" -v t="$(date '+%Y-%m-%dT%H:%M')" '
+    $4=="startet" && $5==h { if ($6 > last) { last=$6; n=0 } if ($6 == last) line[++n]=$1 " " $2 " " t " ferdig " h }
+    END { for (i=1; i<=n; i++) print line[i] }' "$log")
+  [ -n "$done" ] && echo "$done" >>"$log"
+  return 0
 }
 
 case "$event" in
@@ -144,6 +181,10 @@ SessionStart)
   exit 0
   ;;
 PreToolUse) ;;
+PostToolUse)
+  [ "$tool" = Bash ] && e2e_done "$(jq -r '.tool_input.command // empty' <<<"$input")" "$(jq -r '.cwd // empty' <<<"$input")"
+  exit 0
+  ;;
 *) exit 0 ;;
 esac
 
