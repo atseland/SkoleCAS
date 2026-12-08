@@ -48,6 +48,51 @@
   color: var(--blekk);
 }
 
+/* Merkelappen står til høyre i svarlinjen, rett til venstre for ikonkolonnen. */
+.cas-row .cas-tag {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-pille);
+  color: var(--blekk-dempet);
+  font: 500 13px/1.3 var(--font-tekst);
+  white-space: nowrap;
+}
+
+.cas-row .cas-tag.definisjon {
+  border-color: transparent;
+  background: var(--matte-flate);
+  color: var(--matte);
+}
+
+/* Lappen er en knapp når eleven kan bytte hvordan raden leses. */
+.cas-row .cas-tag-valg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.cas-row .cas-tag-valg:hover {
+  border-color: var(--kontur);
+}
+
+.cas-row .cas-tag.uklart {
+  border-color: var(--kontur);
+  color: var(--blekk);
+}
+
+/* «Mente du:» med de to lesingene under svaret. */
+.cas-row .cas-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+
 .cas-row .cas-side {
   display: flex;
   flex-direction: column;

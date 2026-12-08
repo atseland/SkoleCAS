@@ -275,8 +275,20 @@ pub struct CasRow {
     /// Navnet på objektet raden vises som i grafikken.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub graphics: Option<String>,
+    /// Hvordan eleven (eller appen) har valgt å lese `a = 3`: som definisjon eller likning. Mangler
+    /// feltet, leser motoren raden etter reglene; inntastingen skrives aldri om.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
+    pub interpretation: Option<Interpretation>,
     #[serde(flatten)]
     pub unknown: UnknownFields,
+}
+
+/// Valget som er lagret for en CAS-rad som både kan være en definisjon og en likning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Interpretation {
+    Definition,
+    Equation,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

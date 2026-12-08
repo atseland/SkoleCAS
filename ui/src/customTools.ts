@@ -1,9 +1,12 @@
 // Verktøyene brukeren har laget, slik grensesnittet viser dem.
 import { customToolsApi, type CustomTool, type Shelves } from "./customToolsApi";
+import { CUSTOM_TOOLS_ENABLED } from "./flags";
 import { CUSTOM_TOOL_PREFIX, type ToolId } from "./generated/contract";
 import { t, type Key } from "./i18n";
 import { setTool, tool } from "./layout";
 import { fail, refresh, shelves, showShelves } from "./state";
+
+export { CUSTOM_TOOLS_ENABLED };
 
 /** Verktøynavn i klikk og verktøyvalg: `custom:Navn`. */
 export const PREFIX = CUSTOM_TOOL_PREFIX;
@@ -37,10 +40,12 @@ export const ICONS = [
 // Samlingen følger innholdet gjennom øyeblikksbildet i state.ts.
 export { shelves };
 
-export const loadTools = () => customToolsApi.list().then(showShelves).catch(fail);
+export const loadTools = () =>
+  CUSTOM_TOOLS_ENABLED ? customToolsApi.list().then(showShelves).catch(fail) : Promise.resolve();
 
 /** Verktøyene som kan brukes: dokumentets går foran bibliotekets. */
 export function usableTools(): CustomTool[] {
+  if (!CUSTOM_TOOLS_ENABLED) return [];
   const { document, library } = shelves();
   return [...document, ...library.filter((l) => document.every((d) => d.name !== l.name))];
 }

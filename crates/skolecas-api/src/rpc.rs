@@ -171,6 +171,14 @@ struct Show {
     create_sliders: bool,
 }
 
+#[derive(Deserialize)]
+struct Interpret {
+    row: usize,
+    /// `None` fjerner valget.
+    #[serde(default)]
+    choice: Option<skolecas_doc::Interpretation>,
+}
+
 fn sliders(create: bool) -> skolecas_geo::Sliders {
     if create { skolecas_geo::Sliders::Create } else { skolecas_geo::Sliders::Reject }
 }
@@ -252,6 +260,10 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "cas_show" => {
             let a: Show = arguments(args)?;
             reply(host.session.cas_show_with(a.row, a.shown, sliders(a.create_sliders)))
+        }
+        "cas_interpret" => {
+            let a: Interpret = arguments(args)?;
+            reply(host.session.cas_interpret(a.row, a.choice))
         }
         "calc_run" => reply(host.calc_run(&arguments::<Text>(args)?.text)),
         "calc_history" => reply(host.calc_history()),

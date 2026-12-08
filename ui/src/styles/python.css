@@ -28,12 +28,8 @@
   container-type: inline-size;
 }
 
-/* Storskjerm (Visning → Storskjerm) gir 26/40 px kode og linjebryting. */
-:root[data-storskjerm] .python-panel {
-  --code-size: 26px;
-  --code-line: 40px;
-}
-
+/* Storskjerm (Visning → Storskjerm) forstørrer hele grensesnittet (prefs.ts), også koden; Python legger
+   ikke på egen kodestørrelse. Her står bare tykk markør (og linjebryting i editoren). */
 :root[data-storskjerm] .python-panel .cm-editor.cm-focused .cm-cursor {
   border-left-width: 4px;
 }

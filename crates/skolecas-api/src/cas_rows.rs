@@ -6,7 +6,7 @@ use skolecas_expr::msg;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use skolecas_doc::{AngleUnit, Language, Rounding};
+use skolecas_doc::{AngleUnit, Interpretation, Language, Rounding};
 use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
 use skolecas_expr::{to_latex, to_text};
 use skolecas_geo::{Construction, GeoError, ObjectId, ObjectKind, Sliders, angles, symbolic};
@@ -16,7 +16,8 @@ use crate::cas_engine::{Definition, Definitions, SymbolicCas};
 use crate::cas_sequences;
 use crate::format;
 use crate::result;
-use crate::{CasMode, CasRowDto, CasStatus, ErrorDto, ResultLine, ResultSign, ValueDto};
+use crate::{CasMode, CasReading, CasRowDto, CasStatus, ErrorDto, InterpretationDto};
+use crate::{ResultLine, ResultSign, ValueDto};
 
 /// En CAS-rad slik den skrives.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,6 +26,8 @@ pub(crate) struct Row {
     pub mode: CasMode,
     /// Navnet på objektet raden vises som i grafikken.
     pub graphics: Option<String>,
+    /// Valget mellom definisjon og likning for `a = 3`; uten valg gjelder `reading`.
+    pub interpretation: Option<Interpretation>,
 }
 
 /// Navnet en `$n`-referanse leses som før den byttes ut.
@@ -84,32 +87,163 @@ fn placeholders(text: &str) -> (String, Vec<usize>) {
     (out.unwrap_or_default(), refs)
 }
 
-/// `f(x) = 0` er en likning, ikke en ny definisjon, når raden løses eller `f` allerede er en
-/// funksjon og høyresiden ikke bruker parameteren. `:=` definerer alltid.
-fn as_equation(saved: &Row, expr: Expr, c: &Construction, locals: &Locals) -> Expr {
+/// Navn som oftest er ukjente i en likning, så `x = 3` ikke uten videre er en definisjon.
+const UNKNOWNS: [&str; 3] = ["x", "y", "z"];
+
+/// En rad på formen `navn = høyreside` eller `f(x) = høyreside`, som kan leses som definisjon
+/// eller likning. Reglene for hva den er, står bare her.
+struct Readable {
+    /// Variabelen likningen løses i: navnet selv, eller den første parameteren til en funksjon.
+    variable: String,
+    /// Reglene uten valget: `Ask` når raden er uklar.
+    reading: CasReading,
+    /// Hva en uklar rad regnes som til eleven har valgt.
+    fallback: Interpretation,
+}
+
+/// Er navnet brukt fra før: definert i en tidligere rad eller et objekt i dokumentet som ikke er
+/// raden selv?
+fn known_name(saved: &Row, name: &str, c: &Construction, locals: &Locals) -> bool {
+    let own = saved.graphics.as_deref() == Some(name);
+    locals.contains_key(name) || (!own && c.find(name).is_some())
+}
+
+/// Hvordan raden `expr` leses etter reglene. `None` når den verken er `navn = …` eller
+/// `f(x) = …`, når den har `:=` (alltid en definisjon) eller hører til en knapp for en kommando.
+///
+/// - Definisjon: navnet er nytt og høyresiden bruker det ikke (`a = 3`, `f(x) = 2x + 1`).
+/// - Likning: høyresiden bruker navnet (`x = 2x - 3`).
+/// - Uklart: navnet er x, y eller z, eller finnes fra før (`a = 5` etter `a = 3`).
+fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Option<Readable> {
+    if saved.input.contains(":=") || cas_engine::command_of(saved.mode).is_some() {
+        return None;
+    }
+    let (name, params, value) = match expr {
+        Expr::Equation { lhs, rhs } => match lhs.as_ref() {
+            Expr::Symbol(name) => (name, None, rhs.as_ref()),
+            _ => return None,
+        },
+        Expr::Assign { name, params, pieces } => {
+            let [skolecas_expr::Piece { value, condition: None }] = pieces.as_slice() else {
+                return None;
+            };
+            (name, params.as_ref(), value)
+        }
+        _ => return None,
+    };
+    let Some(params) = params else {
+        if name.starts_with(PLACEHOLDER) {
+            return None;
+        }
+        let (reading, fallback) = if value.free_symbols().contains(name) {
+            (CasReading::Equation, Interpretation::Equation)
+        } else if UNKNOWNS.contains(&name.as_str()) || known_name(saved, name, c, locals) {
+            (CasReading::Ask, Interpretation::Equation)
+        } else {
+            (CasReading::Definition, Interpretation::Definition)
+        };
+        return Some(Readable { variable: name.clone(), reading, fallback });
+    };
+    let variable = params.first()?.clone();
+    let constant = params.iter().all(|p| !value.free_symbols().contains(p));
+    // Før valget gjelder det motoren alltid har gjort: en funksjon som finnes fra før og får en
+    // konstant høyreside, er en likning.
+    let (reading, fallback) = if !known_function(saved, name, c, locals) {
+        (CasReading::Definition, Interpretation::Definition)
+    } else if constant {
+        (CasReading::Ask, Interpretation::Equation)
+    } else {
+        (CasReading::Ask, Interpretation::Definition)
+    };
+    Some(Readable { variable, reading, fallback })
+}
+
+fn known_function(saved: &Row, name: &str, c: &Construction, locals: &Locals) -> bool {
+    let own = saved.graphics.as_deref() == Some(name);
+    locals.get(name).copied().unwrap_or_else(|| {
+        !own && c
+            .find(name)
+            .and_then(|id| c.get(id))
+            .is_some_and(|o| o.kind == ObjectKind::Function)
+    })
+}
+
+/// Raden skrevet som likning eller som definisjon, uten at det eleven tastet endres.
+fn as_reading(expr: Expr, to: Interpretation) -> Expr {
+    match (expr, to) {
+        (Expr::Assign { name, params, pieces }, Interpretation::Equation) => {
+            let value = pieces.into_iter().next().map_or_else(|| Expr::int(0), |p| p.value);
+            let head = match params {
+                Some(params) => Expr::call(name, params.into_iter().map(Expr::symbol).collect()),
+                None => Expr::symbol(name),
+            };
+            Expr::equation(head, value)
+        }
+        (Expr::Equation { lhs, rhs }, Interpretation::Definition) => match *lhs {
+            Expr::Symbol(name) => Expr::assign(name, None, *rhs),
+            lhs => Expr::equation(lhs, *rhs),
+        },
+        (other, _) => other,
+    }
+}
+
+/// `f(x) = 0` er en likning, ikke en ny definisjon, når raden løses. `:=` definerer alltid.
+fn as_equation(saved: &Row, expr: Expr) -> Expr {
     let Expr::Assign { name, params: Some(params), pieces } = &expr else {
         return expr;
     };
     let [skolecas_expr::Piece { value, condition: None }] = pieces.as_slice() else {
         return expr;
     };
-    if saved.input.contains(":=") {
-        return expr;
-    }
-    let solving = matches!(saved.mode, CasMode::Solve | CasMode::NSolve);
-    let own = saved.graphics.as_deref() == Some(name.as_str());
-    let known = locals.get(name).copied().unwrap_or_else(|| {
-        !own && c
-            .find(name)
-            .and_then(|id| c.get(id))
-            .is_some_and(|o| o.kind == ObjectKind::Function)
-    });
-    let constant = params.iter().all(|p| !value.free_symbols().contains(p));
-    if !(solving || known && constant) {
+    if saved.input.contains(":=") || !matches!(saved.mode, CasMode::Solve | CasMode::NSolve) {
         return expr;
     }
     let head = Expr::call(name.clone(), params.iter().map(|p| Expr::symbol(p.clone())).collect());
     Expr::equation(head, value.clone())
+}
+
+/// Raden etter at definisjon eller likning er avgjort, og hva eleven kan velge.
+fn interpret(
+    saved: &Row,
+    expr: Expr,
+    c: &Construction,
+    locals: &Locals,
+) -> (Expr, Option<InterpretationDto>) {
+    let Some(found) = readable(saved, &expr, c, locals) else {
+        return (as_equation(saved, expr), None);
+    };
+    // En definisjon som bruker navnet selv, er sirkulær; den kan bare være en likning.
+    let chosen = saved.interpretation;
+    let reading = match chosen {
+        Some(Interpretation::Definition) => CasReading::Definition,
+        Some(Interpretation::Equation) => CasReading::Equation,
+        None => found.reading,
+    };
+    let resolved = match reading {
+        CasReading::Definition => Interpretation::Definition,
+        CasReading::Equation => Interpretation::Equation,
+        CasReading::Ask => found.fallback,
+    };
+    let circular = found.reading == CasReading::Equation;
+    let resolved = if circular { Interpretation::Equation } else { resolved };
+    let reading = if circular { CasReading::Equation } else { reading };
+    let switch = (!circular).then_some(InterpretationDto { reading, variable: found.variable });
+    (as_reading(expr, resolved), switch)
+}
+
+/// Navnet en uklar rad (`a = 5` etter `a = 3`) bruker som hode, så raden kan stå uløst.
+fn unasked_name<'a>(choice: &Option<InterpretationDto>, expr: &'a Expr) -> Option<&'a str> {
+    if choice.as_ref()?.reading != CasReading::Ask {
+        return None;
+    }
+    // En funksjon som finnes fra før, regnes ut som før: `f(x) = 2` gir likningen med f utskrevet.
+    match expr {
+        Expr::Equation { lhs, .. } => match lhs.as_ref() {
+            Expr::Symbol(name) => Some(name),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// Tolk rad `row` (fra 1). Bare tidligere rader kan refereres.
@@ -119,6 +253,16 @@ pub(crate) fn parse_row(
     c: &Construction,
     locals: &Locals,
 ) -> Result<(Expr, Vec<usize>), RowError> {
+    parse_row_read(saved, row, c, locals).map(|(expr, refs, _)| (expr, refs))
+}
+
+/// Som [`parse_row`], med hva eleven kan velge når raden både kan være definisjon og likning.
+fn parse_row_read(
+    saved: &Row,
+    row: usize,
+    c: &Construction,
+    locals: &Locals,
+) -> Result<(Expr, Vec<usize>, Option<InterpretationDto>), RowError> {
     let text = saved.input.as_str();
     let (source, refs) = placeholders(text);
     let mut ctx: ParseContext = c.parse_context();
@@ -144,7 +288,8 @@ pub(crate) fn parse_row(
     if let Some(message) = crate::errors::ambiguity(&expr) {
         return Err(RowError::whole(text, message));
     }
-    Ok((as_equation(saved, expr, c, locals), refs))
+    let (expr, choice) = interpret(saved, expr, c, locals);
+    Ok((expr, refs, choice))
 }
 
 /// Navnet raden definerer for senere rader: `a := 3` eller `f(x) = x^2`. Knappene som utfører en
@@ -157,10 +302,9 @@ fn defines<'a>(text: &str, mode: CasMode, expr: &'a Expr) -> Option<(&'a str, bo
     {
         return Some((name, true));
     }
+    // `a = 3` er allerede skrevet om til en definisjon når eleven eller reglene har valgt det.
     let Expr::Assign { name, params, .. } = expr else { return None };
-    let explicit = params.is_some() || text.contains(":=");
-    (explicit && cas_engine::command_of(mode).is_none())
-        .then_some((name.as_str(), params.is_some()))
+    cas_engine::command_of(mode).is_none().then_some((name.as_str(), params.is_some()))
 }
 
 /// Navnene radene før rad `row` (fra 1) definerer.
@@ -520,9 +664,12 @@ fn compute(
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
         let mut defined = None;
+        let mut equation = false;
+        let mut interpretation = None;
         let mut figure = BTreeSet::new();
-        let (latex, set, outcome) = match parse_row(saved, row, c, &locals) {
-            Ok((expr, refs)) => {
+        let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
+            Ok((expr, refs, choice)) => {
+                interpretation = choice;
                 let latex = input_latex(&saved.input, &expr, &refs);
                 let set = skolecas_expr::is_equation_set(&expr);
                 // Før svar fra tidligere rader settes inn; de er alt på radianform.
@@ -534,7 +681,19 @@ fn compute(
                     .and_then(|e| cas_sequences::classify(&saved.input, saved.mode, e));
                 let outcome = match (&full, &sequence) {
                     (_, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, &definitions),
-                    (Some(full), None) => run(saved.mode, full.clone(), c, cas, &definitions),
+                    (Some(full), None) => {
+                        // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
+                        // ut mot en tidligere definisjon av samme navn.
+                        let unasked = unasked_name(&interpretation, full);
+                        match unasked {
+                            Some(name) => {
+                                let mut without = definitions.clone();
+                                without.remove(name);
+                                run(saved.mode, full.clone(), c, cas, &without)
+                            }
+                            None => run(saved.mode, full.clone(), c, cas, &definitions),
+                        }
+                    }
                     (None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
                 };
                 if outcome.error.is_none() {
@@ -565,12 +724,8 @@ fn compute(
                     }
                     None => outcome,
                 };
-                let outcome = match crate::solve_note::unsolved(saved.mode, &expr) {
-                    Some(hint) if outcome.error.is_none() => {
-                        Outcome { note: Some(hint), ..outcome }
-                    }
-                    _ => outcome,
-                };
+                equation =
+                    outcome.error.is_none() && crate::solve_note::unsolved(saved.mode, &expr);
                 (latex, set, outcome)
             }
             Err(e) => (String::new(), false, Outcome::failed(e.error)),
@@ -591,6 +746,8 @@ fn compute(
             error: outcome.error,
             shown: saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some()),
             defines: defined,
+            equation,
+            interpretation,
             note: outcome.note.map(Into::into),
             from_figure,
         });

@@ -536,6 +536,38 @@ fn click(s: &mut Session, tool: &str, x: f64, y: f64) -> ToolResult {
 }
 
 #[test]
+fn tool_reports_selected_names_and_next_step() {
+    let mut s = Session::new();
+    // Første klikk i tomrommet: valget er et nytt punkt uten navn, neste er et punkt.
+    let first = click(&mut s, "line", 0.0, 0.0);
+    assert_eq!(first.status, ToolStatus::Pending);
+    assert!(first.selected_names.is_empty());
+    assert_eq!(first.next, Some(NextPickDto::Point));
+    s.tool_cancel();
+    // Et eksisterende punkt oppgis med navn.
+    let made = click(&mut s, "point", 2.0, 1.0);
+    assert_eq!(made.status, ToolStatus::Created);
+    let name = s
+        .objects()
+        .into_iter()
+        .find(|o| o.id == made.created[0])
+        .and_then(|o| o.name)
+        .expect("punktet har navn");
+    let picked = click(&mut s, "line", 2.0, 1.0);
+    assert_eq!(picked.selected_names, vec![name]);
+    assert_eq!(picked.next, Some(NextPickDto::Point));
+    // Punkt og linje: etter punktet venter verktøyet på en linje.
+    s.tool_cancel();
+    let perp = click(&mut s, "perpendicular", 2.0, 1.0);
+    assert_eq!(perp.next, Some(NextPickDto::Object));
+    // Ferdig verktøy har ikke noe neste steg.
+    s.tool_cancel();
+    click(&mut s, "line", 2.0, 1.0);
+    let done = click(&mut s, "line", 5.0, 5.0);
+    assert_eq!((done.status, done.next), (ToolStatus::Created, None));
+}
+
+#[test]
 fn tools_build_a_triangle() {
     let mut s = Session::new();
     for (n, (x, y)) in [(0.0, 0.0), (4.0, 0.0), (0.0, 3.0)].into_iter().enumerate() {

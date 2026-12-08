@@ -31,8 +31,8 @@ pub enum SceneQuality {
 impl SceneQuality {
     fn quality(self) -> (Quality, f64) {
         let (cells, lines, implicit, curve_px) = match self {
-            SceneQuality::Coarse => (36, 12, 24, 300.0),
-            SceneQuality::Fine => (80, 20, 52, 900.0),
+            SceneQuality::Coarse => (36, 9, 24, 300.0),
+            SceneQuality::Fine => (80, 10, 52, 900.0),
         };
         let quality = Quality {
             surface: Grid { nu: cells, nv: cells, lines },
@@ -70,7 +70,7 @@ impl Session {
             return scene;
         }
         let (quality, curve_px) = quality.quality();
-        scene.items = axes(&view, AxisOptions { axes: true, grid: true, frame: true });
+        scene.items = axes(&view, AxisOptions { axes: true, grid: true, frame: false });
         let mut items = self.construction.space_items(&view, &quality, curve_px);
         self.dress_space_items(&mut items);
         scene.items.extend(items);

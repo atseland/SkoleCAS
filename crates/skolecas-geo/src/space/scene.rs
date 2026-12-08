@@ -116,6 +116,27 @@ impl Painter<'_> {
         }
     }
 
+    /// Navnet på en flate eller et legeme står ved det høyeste hjørnet av nettet.
+    fn name_mesh(&mut self, from: usize, object: &GeoObject) {
+        if !object.style.label_visible {
+            return;
+        }
+        let top = self.items[from..].iter().find_map(|item| match item {
+            Item3::Mesh { mesh, .. } => {
+                mesh.positions.iter().copied().max_by(|a, b| a[2].total_cmp(&b[2]))
+            }
+            _ => None,
+        });
+        if let Some(pos) = top {
+            self.items.push(Item3::Label {
+                pos,
+                text: object.name.clone(),
+                style: Style3 { point_size: 13.0, ..style3(&object.style, 1.0) },
+                object: Some(object.id.0),
+            });
+        }
+    }
+
     fn polygon(&mut self, points: &[Point3], style: &Style, id: u64) {
         if let Ok(polygon) = Polygon3::new(points.to_vec()) {
             self.mesh(polygon_mesh(&polygon), style, PLANE_OPACITY, id);
@@ -282,6 +303,7 @@ impl Construction {
             px_height: curve_px,
         };
         for object in self.objects().filter(|o| self.is_shown(o.id) && o.value.is_defined()) {
+            let before = painter.items.len();
             match (&object.value, object.kind) {
                 (GeoValue::Space(value), _) => painter.space(self, object, value),
                 (_, ObjectKind::Function) if is_surface_function(object) => {
@@ -295,6 +317,7 @@ impl Construction {
                 }
                 _ => {}
             }
+            painter.name_mesh(before, object);
         }
         painter.items
     }

@@ -112,7 +112,7 @@ test("Kopier som bilde i programmenyen; Kjør og kopier når koden er endret", a
   await app.spoken().filter({ hasText: /kopiert som bilde|lagret som fil/ }).waitFor();
 });
 
-test("Storskjerm (global) gir større kode, tykk markør og linjebryting", async () => {
+test("Storskjerm (global) gir tykk markør og linjebryting, men ingen egen kodestørrelse", async () => {
   assert.equal(await codeSize(), "17px");
   assert.equal(await app.page.locator(".cm-editor .cm-lineWrapping").count(), 0);
   await app.rpc("set_app_settings", { settings: { ...(await app.rpc("app_settings")), largeScreen: true } });
@@ -120,7 +120,7 @@ test("Storskjerm (global) gir større kode, tykk markør og linjebryting", async
   await app.idle();
   await app.app("Python");
   await app.ready();
-  assert.equal(await codeSize(), "26px");
+  assert.equal(await codeSize(), "17px", "forstørringen kommer fra den globale zoomen, ikke fra Python");
   assert.equal(await app.page.locator(".cm-editor .cm-lineWrapping").count(), 1);
 });
 

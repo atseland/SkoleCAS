@@ -6,7 +6,7 @@ use skolecas_expr::msg;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use skolecas_doc::Document;
+use skolecas_doc::{Document, Interpretation};
 use skolecas_expr::{Expr, Span};
 use skolecas_geo::{
     Construction, DeferPolicy, GeoError, ObjectId, Point2, Sliders, Suggestion, Tool, ToolOutcome,
@@ -21,9 +21,9 @@ use crate::perf::DrawCache;
 use crate::preserved::Preserved;
 use crate::settings::{self, DocSettings};
 use crate::{
-    CasMode, CasResult, CasRowDto, DocumentState, DrawList, InputResult, ObjectDto, PickDto,
-    SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport, document, draw,
-    grid, object,
+    CasMode, CasResult, CasRowDto, DocumentState, DrawList, InputResult, NextPickDto, ObjectDto,
+    PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport,
+    document, draw, grid, object,
 };
 use active::ActiveTool;
 pub use slider::SweepPhase;

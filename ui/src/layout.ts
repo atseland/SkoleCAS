@@ -103,7 +103,7 @@ export const [drill, setDrill] = createSignal<Drill>();
 export const panels = (): PanelId[] =>
   PRESETS[app()].panels.filter((p) => p !== "graphics" || !hiddenGraphics()[app()]);
 
-/** Bredden i piksler ved 1440; paneler uten bredde deler resten av plassen. */
+/** Standardbredden i piksler; paneler uten bredde deler resten av plassen. */
 const WIDTHS: Partial<Record<AppId, Partial<Record<PanelId, number>>>> = {
   graph: { algebra: 440 },
   geometry: { algebra: 440 },
@@ -113,8 +113,43 @@ const WIDTHS: Partial<Record<AppId, Partial<Record<PanelId, number>>>> = {
 };
 /** Steg for steg trenger plass til tabellen, så Utforsk er bredere mens den er åpen. */
 const PROTOCOL_WIDTH = 640;
-export const widthOf = (panel: PanelId): number | undefined =>
-  panel === "algebra" && drill() === "protocol" ? PROTOCOL_WIDTH : WIDTHS[app()]?.[panel];
+/** Grenser for dragbar bredde: panelet skal kunne leses, og grafikken må ikke forsvinne. */
+export const PANEL_MIN = 280;
+export const GRAPHICS_MIN = 320;
+/** Elevens egen bredde per delapp (lagres med dokumentet); mangler den, gjelder standarden. */
+const [custom, setCustom] = createSignal<Partial<Record<AppId, number>>>({});
+/** Bredden i Steg for steg gjelder bare mens den er åpen og lagres ikke. */
+const [protocolWidth, setProtocolWidth] = createSignal(PROTOCOL_WIDTH);
+
+const inProtocol = () => drill() === "protocol" && PRESETS[app()].panels[0] === "algebra";
+/** Panelet med dragbar bredde: det første, når det har en standardbredde og grafikken står ved siden av. */
+export const sizedPanel = (): PanelId | undefined => {
+  const all = panels();
+  const first = all[0];
+  return all.length > 1 && first && WIDTHS[app()]?.[first] !== undefined ? first : undefined;
+};
+export const defaultWidth = (): number | undefined => {
+  const p = sizedPanel();
+  return p === undefined ? undefined : inProtocol() && p === "algebra" ? PROTOCOL_WIDTH : WIDTHS[app()]![p];
+};
+export const widthOf = (panel: PanelId): number | undefined => {
+  if (panel === "algebra" && drill() === "protocol") return protocolWidth();
+  const base = WIDTHS[app()]?.[panel];
+  return base === undefined ? undefined : (custom()[app()] ?? base);
+};
+export const clampWidth = (px: number, room = Infinity) =>
+  Math.round(Math.max(PANEL_MIN, Math.min(px, Math.max(PANEL_MIN, room - GRAPHICS_MIN), 1200)));
+/** Setter bredden på panelet `sizedPanel()`; `undefined` gir standarden tilbake. */
+export function setPanelWidth(px: number | undefined) {
+  if (inProtocol()) return setProtocolWidth(px ?? PROTOCOL_WIDTH);
+  const a = app();
+  setCustom((all) => {
+    const next = { ...all };
+    if (px === undefined || px === WIDTHS[a]?.[sizedPanel() ?? "algebra"]) delete next[a];
+    else next[a] = px;
+    return next;
+  });
+}
 
 export const graphicsHideable = () => HIDEABLE_GRAPHICS.includes(app());
 export const graphicsShown = () => panels().some((p) => p.startsWith("graphics"));
@@ -124,6 +159,7 @@ export const toggleGraphics = () =>
 export function setApp(next: AppId) {
   setAppSignal(next);
   setDrill(undefined);
+  setProtocolWidth(PROTOCOL_WIDTH);
   setTool("move");
 }
 
@@ -144,11 +180,11 @@ export function showPanel(panel: PanelId) {
   if (home) setApp(home);
 }
 
-/** Delappen og panelene slik de lagres med dokumentet. Alle har samme vekt; bredden er fast. */
+/** Delappen og panelene slik de lagres med dokumentet. Størrelsen er 1, bortsett fra det dragbare panelet: der er den bredden i piksler. */
 export const layoutState = () => ({
   app: app(),
   perspective: false,
-  panels: panels().map((id) => ({ id, size: 1 })),
+  panels: panels().map((id) => ({ id, size: (id === PRESETS[app()].panels[0] && custom()[app()]) || 1 })),
 });
 
 /** Eldre filer kan ha perspektiver og andre paneler; her brukes bare delappen og om grafikken vises. */
@@ -159,6 +195,12 @@ export function restoreLayout(state: { app: string; perspective: boolean; panels
   // Dokumentets visningstilstand starter blank: ingen åpen Egenskaper og ingen skjult grafikk fra før.
   setApp(next);
   setHiddenGraphics({});
+  // Bredden gjelder bare det første panelet; størrelse 1 (eldre filer) betyr standardbredden.
+  setCustom({});
+  const wide = state.panels.find((p) => p.id === PRESETS[next].panels[0])?.size;
+  if (wide !== undefined && WIDTHS[next]?.[PRESETS[next].panels[0]] !== undefined && wide >= PANEL_MIN) {
+    setCustom({ [next]: clampWidth(wide) });
+  }
   // En eldre fil med bare ukjente paneler (f.eks. «tools») gir delappen, og grafikken vises.
   const shown = known.length === 0 || known.some((p) => p.id === "graphics");
   if (HIDEABLE_GRAPHICS.includes(next) && !shown) setHiddenGraphics({ [next]: true });
@@ -169,4 +211,5 @@ export function showDefaultApp() {
   if (app() !== DEFAULT_APP) setApp(DEFAULT_APP);
   setDrill(undefined);
   setHiddenGraphics({});
+  setCustom({});
 }

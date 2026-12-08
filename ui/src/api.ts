@@ -15,6 +15,8 @@ import type {
   ObjectPatch,
   InputResult,
   CasMode,
+  CasInterpretation,
+  Interpretation,
   CasRow,
   CasResult,
   Substitution,
@@ -52,6 +54,8 @@ export type {
   ObjectPatch,
   InputResult,
   CasMode,
+  CasInterpretation,
+  Interpretation,
   CasRow,
   CasResult,
   Substitution,
@@ -129,6 +133,9 @@ export const api = {
   casDelete: (row: number) => call<boolean>("cas_delete", { row }),
   casSubstitution: (row: number, text: string, variable: string, value: string) =>
     call<Substitution | null>("cas_substitution", { row, text, variable, value }),
+  /** Velg om raden er en definisjon eller en likning; uten valg gjelder reglene igjen. */
+  casInterpret: (row: number, choice?: Interpretation) =>
+    call<CasResult>("cas_interpret", { row, choice: choice ?? null }),
   casShow: (row: number, shown: boolean, createSliders = false) =>
     call<CasResult>("cas_show", { row, shown, createSliders }),
   /** Regn ut med de tidligere svarene som `ans`; motoren husker utregningen. */

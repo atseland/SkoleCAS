@@ -166,7 +166,7 @@ export default function ViewMenu() {
           <path d="M3 19 8.5 5h1L15 19M5.2 14h7.6" />
           <path d="M15.5 19l3-8 3 8M16.6 16.3h3.8" />
         </svg>
-        {t("view.title")}
+        <span class="visning-tekst">{t("view.title")}</span>
         <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
         </svg>

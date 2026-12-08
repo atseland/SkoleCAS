@@ -122,6 +122,7 @@ fn full_document() -> Document {
         cas_rows: vec![CasRow {
             input: "solve(x^2 = 2)".into(),
             graphics: None,
+            interpretation: Some(Interpretation::Definition),
             mode: CasMode::Numeric,
             output: Some(CasOutput {
                 text: "x = 1.41".into(),
@@ -331,6 +332,23 @@ fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
 }
 
 #[test]
+fn a_cas_row_remembers_how_it_is_read() {
+    let mut document = full_document();
+    document.cas_rows[0].interpretation = Some(Interpretation::Equation);
+    let back = from_bytes(&to_bytes(&document).unwrap()).unwrap();
+    assert_eq!(back.cas_rows[0].interpretation, Some(Interpretation::Equation));
+    // Uten valg skrives ikke feltet, og en fil uten feltet åpnes som før.
+    let mut plain = serde_json::to_value(full_document()).unwrap();
+    plain["casRows"][0].as_object_mut().unwrap().remove("interpretation");
+    assert_eq!(from_bytes(&file_with(&plain)).unwrap().cas_rows[0].interpretation, None);
+    let value = serde_json::to_value(&back).unwrap();
+    assert_eq!(value["casRows"][0]["interpretation"], json!("equation"));
+    // Et valg fra en nyere versjon som denne ikke kjenner, gir standardlesingen.
+    plain["casRows"][0]["interpretation"] = json!("noeNytt");
+    assert_eq!(from_bytes(&file_with(&plain)).unwrap().cas_rows[0].interpretation, None);
+}
+
+#[test]
 fn spreadsheet_sub_app_is_saved_and_read() {
     let mut document = full_document();
     document.layout.sub_app = SubApp::Regneark;
@@ -437,6 +455,7 @@ fn markdown_export_escapes_table_syntax() {
             mode: CasMode::Exact,
             output: None,
             graphics: None,
+            interpretation: None,
             unknown: UnknownFields::new(),
         },
         full_document().cas_rows.remove(0),
