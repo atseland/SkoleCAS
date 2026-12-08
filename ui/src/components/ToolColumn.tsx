@@ -1,6 +1,6 @@
-// Verktøykolonnen til venstre i grafikken. I Geometri: de seks kjerneverktøyene (hurtigtast 1–6),
-// verktøyene brukeren har festet, «Sist brukt» og «Alle verktøy». I CAS: bare `CAS_CORE`. Én
-// `toolbar` med én tabulatorstopp.
+// Verktøykolonnen til venstre i grafikken (Geometri og CAS): de seks kjerneverktøyene (hurtigtast
+// 1–6), verktøyene brukeren har festet, «Sist brukt» og «Alle verktøy». Én `toolbar` med én
+// tabulatorstopp.
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { loadTools, toolTitle } from "../customTools";
 import { arrowNav } from "../focus";
@@ -21,13 +21,8 @@ import {
 import ContextMenu from "./ContextMenu";
 import { iconPath, ToolIcon } from "./Icon";
 
-/**
- * `core` gir bare disse knappene (CAS). Uten den står Geometris seks kjerneverktøy med hurtigtaster,
- * de festede, de sist brukte og «Alle verktøy».
- */
-export default function ToolColumn(props: { core?: readonly CoreTool[] }) {
-  const cores = props.core ?? CORE;
-  const full = !props.core;
+export default function ToolColumn() {
+  const cores = CORE;
   void loadTools();
   const [menu, setMenu] = createSignal<{ core: CoreTool; x: number; y: number }>();
   // Den ene tabulatorstoppen: knappen fokus sist var på, ellers den som er valgt.
@@ -89,11 +84,8 @@ export default function ToolColumn(props: { core?: readonly CoreTool[] }) {
           const variants = core.tools.length > 1;
           const name = () => t(core.label);
           const key = `core:${index()}`;
-          // Hurtigtastene 1–6 finnes bare i Geometri.
           const title = () =>
-            full
-              ? t(variants ? "toolcolumn.tipVariants" : "toolcolumn.tip", { name: name(), key: index() + 1 })
-              : name();
+            t(variants ? "toolcolumn.tipVariants" : "toolcolumn.tip", { name: name(), key: index() + 1 });
           return (
             <button
               type="button"
@@ -103,7 +95,7 @@ export default function ToolColumn(props: { core?: readonly CoreTool[] }) {
               aria-pressed={(core.tools as string[]).includes(tool())}
               aria-haspopup={variants ? "menu" : undefined}
               aria-expanded={variants ? menu()?.core === core : undefined}
-              aria-keyshortcuts={full ? String(index() + 1) : undefined}
+              aria-keyshortcuts={String(index() + 1)}
               title={title()}
               onClick={(event) => press(index(), event)}
             >
@@ -116,18 +108,15 @@ export default function ToolColumn(props: { core?: readonly CoreTool[] }) {
           );
         }}
       </For>
-      <Show when={full}>
-        <For each={pinned()}>{quick}</For>
-        <Show when={recents().length > 0}>
-          <hr />
-          <span class="merkelapp" aria-hidden="true">
-            {t("tools.recent")}
-          </span>
-          <For each={recents()}>{quick}</For>
-        </Show>
+      <For each={pinned()}>{quick}</For>
+      <Show when={recents().length > 0}>
+        <hr />
+        <span class="merkelapp" aria-hidden="true">
+          {t("tools.recent")}
+        </span>
+        <For each={recents()}>{quick}</For>
       </Show>
       <span class="verktoykolonne-rom" />
-      <Show when={full}>
       <button
         type="button"
         class="stripeknapp"
@@ -143,7 +132,6 @@ export default function ToolColumn(props: { core?: readonly CoreTool[] }) {
         </svg>
         {t("tools.all")}
       </button>
-      </Show>
       <Show when={menu()}>
         {(open) => (
           <ContextMenu
