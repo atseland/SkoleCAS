@@ -209,6 +209,8 @@ math {
 /* Formler ruller sidelengs i smale paneler i stedet for å brytes midt i. */
 .math math {
   white-space: nowrap;
+  /* Brøker, rotter og eksponenter settes i full størrelse (displaystil), ikke komprimert som i løpende tekst. */
+  math-style: normal;
   /* Samme størrelse som formlene hadde da de var satt av KaTeX (1,21 em). */
   font-size: 1.21em;
 }

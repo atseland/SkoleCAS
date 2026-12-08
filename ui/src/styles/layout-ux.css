@@ -139,7 +139,8 @@
   color: var(--ink);
 }
 
-/* En skygge i kanten viser at det er mer å rulle til. */
+/* En skygge i kanten viser at det er mer å rulle til. Skyggene står 1 px inn fra kanten: ved
+   brøkdels mål (MathML) dekker ikke dekkflaten siste pikselrad og -kolonne, og skyggen ble en strek. */
 .definition {
   border-radius: 0;
 }
@@ -152,8 +153,8 @@
   background:
     linear-gradient(to right, var(--behind) 50%, transparent) left / 32px calc(100% + 2px) no-repeat local,
     linear-gradient(to left, var(--behind) 50%, transparent) right / 32px calc(100% + 2px) no-repeat local,
-    linear-gradient(to right, var(--edge), transparent) left / 12px 100% no-repeat scroll,
-    linear-gradient(to left, var(--edge), transparent) right / 12px 100% no-repeat scroll;
+    linear-gradient(to right, var(--edge), transparent) left 1px top 1px / 12px calc(100% - 2px) no-repeat scroll,
+    linear-gradient(to left, var(--edge), transparent) right 1px top 1px / 12px calc(100% - 2px) no-repeat scroll;
 }
 
 .row.selected :is(.definition, .result),
