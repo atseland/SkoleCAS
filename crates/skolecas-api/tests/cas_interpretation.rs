@@ -81,8 +81,8 @@ fn the_choice_decides_and_is_a_single_undo_step() {
     let mut s = Session::new();
     put(&mut s, 1, "a = 3");
     put(&mut s, 2, "a = 5");
-    // Før valget regnes en uklar rad som likning: a er 3, så likningen er usann.
-    assert_eq!(text(&s.cas_rows()[1]), "false");
+    // Før valget står en uklar rad som uløst likning, ikke regnet mot a = 3.
+    assert_eq!(text(&s.cas_rows()[1]), "a == 5");
     let CasResult::Ok { row } = s.cas_interpret(2, Some(Interpretation::Definition)) else {
         panic!("valget feilet")
     };
@@ -91,6 +91,7 @@ fn the_choice_decides_and_is_a_single_undo_step() {
     assert_eq!(row.input, "a = 5", "inntastingen er uendret");
     assert_eq!(text(&put(&mut s, 3, "a + 1")), "6");
     s.cas_interpret(2, Some(Interpretation::Equation));
+    assert_eq!(text(&s.cas_rows()[1]), "false", "valgt likning regnes mot a = 3");
     assert_eq!(text(&s.cas_rows()[2]), "4");
     assert!(s.undo());
     assert_eq!(reading(&s.cas_rows()[1]), Some(CasReading::Definition));

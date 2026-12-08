@@ -102,8 +102,14 @@ describe("CAS og kalkulator i nettleseren", () => {
     await ask(3).waitFor();
     assert.equal((await line(3).locator(".cas-tag").innerText()).trim(), "Uklart");
     assert.equal(await ask(1).count(), 0, "den første raden er klar");
+    assert.equal(await line(3).getByText("usann").count(), 0, "uklar rad viser ikke «usann»");
+    assert.equal((await rows())[2].output.text, "a == 5", "uløst likning");
     await ask(3).getByRole("button", { name: "Likning i a", exact: true }).waitFor();
-    await ask(3).getByRole("button", { name: "Definer a = 5", exact: true }).click();
+    await ask(3).getByRole("button", { name: "Likning i a", exact: true }).click();
+    await t.until(async () => (await rows())[2].interpretation?.reading === "equation", "likning");
+    await line(3).getByText("usann").waitFor();
+    await line(3).getByRole("button", { name: /^Likning/ }).click();
+    await t.page.getByRole("menuitemradio", { name: "Definisjon", exact: true }).click();
     await t.until(async () => (await rows())[2].interpretation?.reading === "definition", "valget");
     assert.equal(await ask(3).count(), 0, "spørsmålet er besvart");
     assert.equal((await rows())[2].input, "a = 5", "inntastingen er uendret");

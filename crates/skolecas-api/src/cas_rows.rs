@@ -231,6 +231,21 @@ fn interpret(
     (as_reading(expr, resolved), switch)
 }
 
+/// Navnet en uklar rad (`a = 5` etter `a = 3`) bruker som hode, så raden kan stå uløst.
+fn unasked_name<'a>(choice: &Option<InterpretationDto>, expr: &'a Expr) -> Option<&'a str> {
+    if choice.as_ref()?.reading != CasReading::Ask {
+        return None;
+    }
+    // En funksjon som finnes fra før, regnes ut som før: `f(x) = 2` gir likningen med f utskrevet.
+    match expr {
+        Expr::Equation { lhs, .. } => match lhs.as_ref() {
+            Expr::Symbol(name) => Some(name),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// Tolk rad `row` (fra 1). Bare tidligere rader kan refereres.
 pub(crate) fn parse_row(
     saved: &Row,
@@ -666,7 +681,19 @@ fn compute(
                     .and_then(|e| cas_sequences::classify(&saved.input, saved.mode, e));
                 let outcome = match (&full, &sequence) {
                     (_, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, &definitions),
-                    (Some(full), None) => run(saved.mode, full.clone(), c, cas, &definitions),
+                    (Some(full), None) => {
+                        // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
+                        // ut mot en tidligere definisjon av samme navn.
+                        let unasked = unasked_name(&interpretation, full);
+                        match unasked {
+                            Some(name) => {
+                                let mut without = definitions.clone();
+                                without.remove(name);
+                                run(saved.mode, full.clone(), c, cas, &without)
+                            }
+                            None => run(saved.mode, full.clone(), c, cas, &definitions),
+                        }
+                    }
                     (None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
                 };
                 if outcome.error.is_none() {
