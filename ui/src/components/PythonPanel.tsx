@@ -65,7 +65,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   const [sending, setSending] = createSignal<{ n: number; data: FigureData } | null>(null);
   const [elapsed, setElapsed] = createSignal(0);
   /** Feillinjen fra forrige kjøring, i hovedprogrammet ("") eller en annen fil. */
-  const [errorAt, setErrorAt] = createSignal<{ file: string; line: number } | null>(null);
+  const [errorAt, setErrorAt] = createSignal<{ file: string; line: number; word: string | null } | null>(null);
   /** Elevens andre filer: egne moduler og data. */
   const [files, setFiles] = createSignal<UserFile[]>([]);
   /** Fila som vises i editoren; "" er hovedprogrammet. */
@@ -180,7 +180,11 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
 
   const busy = () => queued() || phase() === "running" || phase() === "waiting";
 
+  /** Tilstanden chipet viser: venter programmet på et svar, er det egen tilstand. */
+  const shownPhase = (): Phase => (queued() ? "preparing" : waitingFor() !== null ? "waiting" : phase());
+
   function status() {
+    if (waitingFor() !== null) return t("python.phase.waiting");
     switch (phase()) {
       case "preparing":
         return queued() ? t("python.phase.queued") : t("python.phase.preparing");
@@ -239,7 +243,11 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       const text = file ? sent.find((f) => f.name === file)?.text : code;
       const source = line && text !== undefined ? (text.split("\n")[line - 1] ?? null) : null;
       output.push({ kind: "error", error: result.error, source });
-      setErrorAt(line ? { file: file ?? "", line } : null);
+      setErrorAt(
+        line
+          ? { file: file ?? "", line, word: result.error.kind === "NameError" || result.error.kind === "UnboundLocalError" ? result.error.name : null }
+          : null,
+      );
       setPhase("error");
       announcer.alert(errorAnnouncement(result.error));
     } else if (result.interrupted) {
@@ -584,6 +592,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
               onChange={onEdit}
               onRun={() => void run()}
               errorLine={errorAt()?.file === active() ? errorAt()!.line : null}
+              errorWord={errorAt()?.file === active() ? errorAt()!.word : null}
               completion={{ enabled: settings.completion(), keywords: settings.keywords() }}
               liveCheck={settings.liveCheck()}
               wrap={settings.wrap()}
@@ -621,7 +630,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       <div class="kort python-result-card">
         <div class="python-strip-wrap" ref={strip}>
           <PythonRunStrip
-            phase={queued() ? "preparing" : phase()}
+            phase={shownPhase()}
             file={fileName()}
             status={status()}
             hint={phase() === "running" && elapsed() >= LONG_RUN_S ? t("python.phase.longRun") : null}

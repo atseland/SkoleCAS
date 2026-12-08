@@ -63,6 +63,12 @@ const editorTheme = EditorView.theme({
     textDecorationThickness: "2px",
     textUnderlineOffset: "5px",
   },
+  ".cm-error-line.cm-has-word": { textDecoration: "none" },
+  ".cm-error-word": {
+    textDecoration: "underline wavy var(--penn)",
+    textDecorationThickness: "2px",
+    textUnderlineOffset: "5px",
+  },
   ".cm-error-gutter": { width: "1.4em", backgroundColor: "var(--flate)" },
   ".cm-error-marker": { color: "var(--penn)", fontWeight: "700", textAlign: "center" },
   ".cm-indent": {
@@ -118,6 +124,8 @@ const indentGuides = ViewPlugin.fromClass(
 );
 
 const setErrorLine = StateEffect.define<number | null>();
+/** Navnet som er feil på feillinjen (for eksempel et feilstavet variabelnavn), eller null. */
+const setErrorWord = StateEffect.define<string | null>();
 /** Linjenummeret som er markert som feil, eller null. Forsvinner når koden endres. */
 const errorLine = StateField.define<number | null>({
   create: () => null,
@@ -126,13 +134,33 @@ const errorLine = StateField.define<number | null>({
     if (tr.docChanged) return null;
     return line !== null && line <= tr.state.doc.lines ? line : null;
   },
-  provide: (field) =>
-    EditorView.decorations.compute([field], (state) => {
-      const line = state.field(field);
-      return line === null
-        ? Decoration.none
-        : Decoration.set([Decoration.line({ class: "cm-error-line" }).range(state.doc.line(line).from)]);
-    }),
+});
+const errorWord = StateField.define<string | null>({
+  create: () => null,
+  update(word, tr) {
+    for (const effect of tr.effects) if (effect.is(setErrorWord)) word = effect.value;
+    return tr.docChanged ? null : word;
+  },
+});
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Feillinjen får bakgrunn; står navnet som er feil på linjen, er det bare det som får bølgestrek. */
+const errorDecorations = EditorView.decorations.compute([errorLine, errorWord], (state) => {
+  const line = state.field(errorLine);
+  if (line === null) return Decoration.none;
+  const target = state.doc.line(line);
+  const word = state.field(errorWord);
+  const found = word
+    ? [...target.text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegExp(word)}(?![\\p{L}\\p{N}_])`, "gu"))]
+    : [];
+  const marks = found.map((m) =>
+    Decoration.mark({ class: "cm-error-word" }).range(target.from + m.index!, target.from + m.index! + word!.length),
+  );
+  return Decoration.set(
+    [Decoration.line({ class: found.length ? "cm-error-line cm-has-word" : "cm-error-line" }).range(target.from), ...marks],
+    true,
+  );
 });
 
 class ErrorMarker extends GutterMarker {
@@ -201,6 +229,8 @@ export default function PythonEditor(props: {
   onRun: () => void;
   /** Linjen som skal markeres som feil i dokumentet som vises, eller null. */
   errorLine: number | null;
+  /** Navnet som er feil på feillinjen; bare det får bølgestrek. */
+  errorWord: string | null;
   completion: CompletionSettings;
   /** Sanntidssjekk med Ruff. */
   liveCheck: boolean;
@@ -298,6 +328,8 @@ export default function PythonEditor(props: {
         indentGuides,
         editorTheme,
         errorLine,
+        errorWord,
+        errorDecorations,
         leaveField,
         keymap.of([
           { key: "Shift-Enter", run },
@@ -362,7 +394,7 @@ export default function PythonEditor(props: {
         const doc = view!.state.doc;
         if (line < 1 || line > doc.lines) return false;
         const target = doc.line(line);
-        const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])${wrong.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_])`, "gu");
+        const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegExp(wrong)}(?![\\p{L}\\p{N}_])`, "gu");
         const changes = [...target.text.matchAll(pattern)].map((m) => ({
           from: target.from + m.index!,
           to: target.from + m.index! + wrong.length,
@@ -394,7 +426,7 @@ export default function PythonEditor(props: {
     states.delete(doc.key);
     // Feillinjen hører til fila som vises nå; effekten for den kan ha kjørt før dokumentet byttet.
     view.dispatch({ effects: settings(doc.python, doc.label) });
-    view.dispatch({ effects: setErrorLine.of(untrack(() => props.errorLine)) });
+    view.dispatch({ effects: [setErrorLine.of(untrack(() => props.errorLine)), setErrorWord.of(untrack(() => props.errorWord))] });
   });
 
   createEffect(() => {
@@ -406,7 +438,8 @@ export default function PythonEditor(props: {
   });
   createEffect(() => {
     const line = props.errorLine;
-    view?.dispatch({ effects: setErrorLine.of(line) });
+    const word = props.errorWord;
+    view?.dispatch({ effects: [setErrorLine.of(line), setErrorWord.of(word)] });
   });
 
   onCleanup(() => view?.destroy());
