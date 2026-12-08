@@ -1,13 +1,13 @@
 // CAS-visningen: nummererte rader med hver sin inntasting og sitt svar. `$n` følger svaret på rad
 // n, `#n` kopierer det. Alt regnes ut i Rust.
 import { createEffect, createSignal, Index, Show } from "solid-js";
-import { api, type CasMode, type CasRow } from "../api";
+import { api, type CasMode } from "../api";
 import { documentEpoch, onNewDocument } from "../documentScope";
 import { errorText, t, type Key } from "../i18n";
 import { insert } from "../keyboard";
 import { rowLines } from "../lists";
 import { setTool, tool } from "../layout";
-import { casRows, change, fail, objects } from "../state";
+import { casRows, change, fail } from "../state";
 import "../styles/cas.css";
 import { inform } from "../toast";
 import { announce, speak } from "../a11y";
@@ -67,11 +67,6 @@ export default function CasPanel() {
     });
     if (error()?.row === row) setError(undefined);
   }
-
-  const casOnly = (saved: CasRow) =>
-    saved.defines && !saved.shown && !objects().some((o) => o.name === saved.defines)
-      ? saved.defines
-      : undefined;
 
   const enterMode = (row: number): CasMode => {
     const own = casRows()[row - 1]?.mode;
@@ -140,10 +135,9 @@ export default function CasPanel() {
     if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
     // Svaret leses opp; feil har sin egen varsling.
     if (result.status === "ok") {
-      const { output, error, note, fromFigure } = result.row;
+      const { output, error, fromFigure } = result.row;
       // Navnene fra figuren leses opp sammen med svaret; ellers høres bare tallet.
-      const explained =
-        (fromFigure ? `. ${errorText(fromFigure)}` : "") + (note ? `. ${errorText(note)}` : "");
+      const explained = fromFigure ? `. ${errorText(fromFigure)}` : "";
       if (output) announce(`${t("a11y.row", { row })}: ${await speak(output.text)}${explained}`);
       else if (error) announce(`${t("a11y.row", { row })}: ${errorText(error)}`);
     }
@@ -350,14 +344,15 @@ export default function CasPanel() {
                           </output>
                         </Clip>
                       </Show>
+                      {/* Hvordan inntastingen ble tolket; står i DOM-rekkefølge etter svaret. */}
+                      <Show when={slot().defines || slot().equation}>
+                        <span class="cas-tag" classList={{ definisjon: !!slot().defines }}>
+                          {slot().defines ? t("cas.tag.definition") : t("cas.tag.equation")}
+                        </span>
+                      </Show>
                     </div>
                     <Show when={slot().fromFigure}>
                       {(figure) => <Note class="hint cas-figure" note={figure()} />}
-                    </Show>
-                    <Show when={slot().note}>{(note) => <Note class="hint" note={note()} />}</Show>
-                    {/* Definisjoner står ikke i algebrafeltet av seg selv. */}
-                    <Show when={casOnly(slot())}>
-                      {(name) => <p class="hint">{t("flow.casOnlyRow", { name: name() })}</p>}
                     </Show>
                     <Show when={slot().error}>
                       {(e) => (

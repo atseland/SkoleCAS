@@ -196,7 +196,9 @@ export interface CasRow {
   shown: boolean;
   /** Navnet raden definerer for senere rader. */
   defines?: string;
-  /** Forklaringen under svaret: hva en tom løsningsmengde betyr, eller hvordan en likning løses. */
+  /** Raden er en likning som er regnet ut uten å bli løst; grensesnittet merker den «Likning». */
+  equation?: boolean;
+  /** Forklaringen under svaret: hva en tom løsningsmengde betyr (brukes i utskriften). */
   note?: EngineError;
   /**
    * «Fra figuren: a = 1, b = 1»: navnene raden bruker som er hentet fra objektene i dokumentet,

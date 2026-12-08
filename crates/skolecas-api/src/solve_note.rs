@@ -1,5 +1,5 @@
-//! Forklaringen under svaret på en likning: hva en tom løsningsmengde betyr, og hva man gjør med
-//! en likning som bare er gjentatt. Meldingene er koder som andre feil og beskjeder.
+//! Forklaringen under svaret på en likning: hva en tom løsningsmengde betyr, og om en likning bare
+//! er regnet ut uten å bli løst. Meldingene er koder som andre feil og beskjeder.
 
 use skolecas_expr::commands::{self, CasOp, Op};
 use skolecas_expr::{Expr, Message, msg};
@@ -58,9 +58,8 @@ fn math(value: ValueDto) -> Message {
     msg!("math.value", text = value.text).with("latex", value.latex)
 }
 
-/// Hintet under en likning som er regnet ut uten å bli løst.
-pub(crate) fn unsolved(mode: CasMode, typed: &Expr) -> Option<Message> {
+/// Er raden en likning som er regnet ut uten å bli løst? Grensesnittet merker den «Likning».
+pub(crate) fn unsolved(mode: CasMode, typed: &Expr) -> bool {
     let computed = matches!(mode, CasMode::Exact | CasMode::Numeric | CasMode::Keep);
-    (computed && matches!(typed, Expr::Equation { .. }) && !typed.free_symbols().is_empty())
-        .then(|| msg!("solve.hint"))
+    computed && matches!(typed, Expr::Equation { .. }) && !typed.free_symbols().is_empty()
 }

@@ -112,9 +112,11 @@ describe("Elev- og lærerflyt", () => {
     };
     await enter(1, "x^2 = 4");
     const rows = t.page.locator(".cas-row");
-    await rows.nth(0).getByText("Likningen er ikke løst. Trykk «Løs» for å finne løsningene.").waitFor();
+    await rows.nth(0).locator(".cas-tag", { hasText: "Likning" }).waitFor();
+    assert.equal(await rows.nth(0).getByText("Likningen er ikke løst").count(), 0);
     await enter(2, "Løs(x^2 + 1 = 0)");
-    await rows.nth(1).getByText("Ingen reelle løsninger. Komplekse løsninger (KLøs):", { exact: false }).waitFor();
+    await rows.nth(1).locator("output").waitFor();
+    assert.equal(await rows.nth(1).getByText("Ingen reelle løsninger").count(), 0);
     await t.page.locator(".cas-keys").getByText("«Løs» løser en likning").waitFor({ state: "attached" });
     assert.deepEqual(await violations(), []);
 
@@ -162,7 +164,9 @@ describe("Elev- og lærerflyt", () => {
     await t.idle();
     await field.press("Enter");
     await t.idle();
-    await check(t.page.locator(".cas-row").first().locator("p.hint").filter({ hasText: lead }));
+    // CAS-raden har ikke lenger forklaringen under svaret.
+    await t.page.locator(".cas-row").first().locator("output").waitFor();
+    assert.equal(await t.page.locator(".cas-row").first().locator("p.hint").count(), 0);
 
     await t.app("Kalkulator");
     const calc = t.page.getByRole("combobox", { name: "Regnestykke" });

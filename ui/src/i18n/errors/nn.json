@@ -747,6 +747,5 @@
   "error.sequence.belowFirst": "«{name}({index})» er ikkje definert. Første ledd er «{name}({first})».",
   "error.sequence.notInteger": "Leddnummeret i «{name}» må vere eit heilt tal.",
   "error.sequence.tooFar": "«{name}» blir berre rekna ut til og med ledd nummer {limit}.",
-  "error.sequence.reference": "Formelen til «{name}» kan berre vise til tidlegare ledd, som «{name}(n - 1)» og «{name}(n - 2)».",
-  "error.solve.hint":"Likninga er ikkje løyst. Trykk «Løys» for å finne løysingane."
+  "error.sequence.reference": "Formelen til «{name}» kan berre vise til tidlegare ledd, som «{name}(n - 1)» og «{name}(n - 2)»."
 }

@@ -386,7 +386,10 @@ pub struct CasRowDto {
     /// Navnet raden definerer for senere rader.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defines: Option<String>,
-    /// Forklaringen under svaret: hva en tom løsningsmengde betyr, eller hvordan en likning løses.
+    /// Raden er en likning som er regnet ut uten å bli løst; grensesnittet merker den «Likning».
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub equation: bool,
+    /// Forklaringen under svaret: hva en tom løsningsmengde betyr (brukes i utskriften).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<ErrorDto>,
     /// «Fra figuren: a = 1, b = 1»: navnene raden bruker som er hentet fra objektene i dokumentet,
