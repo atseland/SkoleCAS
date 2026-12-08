@@ -359,7 +359,10 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await enter(casField(1), "p(x) := x^2");
     await t.page.locator(".cas-row").first().locator(".cas-tag", { hasText: "Definisjon" }).waitFor();
     // En funksjon fra CAS tegnes med en gang; skjult står den bare i CAS, og merknaden vises.
-    await t.rpc("cas_show", { row: 1, shown: false });
+    const eye = t.page.locator(".cas-row").first().getByRole("button", { name: /Vis i grafikk/ });
+    await t.until(async () => (await eye.getAttribute("aria-pressed")) === "true", "at p vises");
+    await eye.click();
+    await t.until(async () => (await eye.getAttribute("aria-pressed")) === "false", "at p er skjult");
     await t.app("Graf");
     const note = t.page.locator(".cas-only");
     await note.getByText("p", { exact: true }).waitFor();
