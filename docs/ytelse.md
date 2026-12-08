@@ -125,7 +125,9 @@ kurve til slippet. Den fine samplingen har et tak på 5 s.
   inne i et annet kall (nøkkel: funksjon og argumentene som bitmønstre) så lenge miljøet lever, så
   `a_n(x) = a_{n-1}(x) + a_{n-1}(x)` koster n kall og ikke 2^n. Verdier regnet ut mens taket ble
   nådd, huskes ikke, og hvert husket kall har med hvor dypt det gikk, så dybdetaket slår til likt
-  med og uten hukommelse. Treff teller ikke mot kalltaket. Målt med
+  med og uten hukommelse. Treff teller ikke mot kalltaket. Delte forskrifter med grenser
+  (`p(x) := 7, x > 0; …`) huskes ikke, fordi grensene ikke typesjekkes som kroppen og kan måle et
+  objekt med tidsgrense (Codex-review 2026-12-08). Målt med
   `cargo run --release -p skolecas-api --example bench_kjede` (a_0 … a_40, 500×500 px):
   `draw_list` 2,73 s → 0,12 s, `objects()` 26 ms → 0,7 ms, innskriving av de 41 objektene 38 ms →
   5 ms. a_14 … a_40 får nå verdi og tegnes (før: «vet ikke»). `bench_interaktiv a b`, tre
