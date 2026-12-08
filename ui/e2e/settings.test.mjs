@@ -75,10 +75,49 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.page.locator('output[data-exact="1/2"]').waitFor();
   });
 
+  it("Bruk uten endringer merker ikke dokumentet som endret", async () => {
+    assert.equal((await t.rpc("document_state")).dirty, false);
+    await t.menu("Innstillinger …");
+    const box = t.dialog("Innstillinger");
+    await box.getByRole("button", { name: "Bruk", exact: true }).click();
+    await t.closed(box);
+    assert.equal((await t.rpc("document_state")).dirty, false);
+  });
+
+  it("skjuler arbeidsområder i toppfeltet, men minst ett blir stående", async () => {
+    const hide = async (names, shown) => {
+      await t.menu("Innstillinger …");
+      const box = t.dialog("Innstillinger");
+      for (const name of names) await box.getByRole("checkbox", { name, exact: true })[shown ? "check" : "uncheck"]();
+      await box.getByRole("button", { name: "Bruk", exact: true }).click();
+      await t.closed(box);
+    };
+    await hide(["Regneark", "Python"], false);
+    try {
+      await t.tabs().getByRole("tab", { name: "Regneark", exact: true }).waitFor({ state: "detached" });
+      assert.deepEqual((await t.rpc("app_settings")).hiddenApps.sort(), ["python", "sheet"]);
+      // Alle unntatt ett er av; den siste kan ikke slås av.
+      await t.menu("Innstillinger …");
+      const box = t.dialog("Innstillinger");
+      for (const name of ["Graf", "Geometri", "3D", "Sannsynlighet", "Kalkulator"]) {
+        await box.getByRole("checkbox", { name, exact: true }).uncheck();
+      }
+      await box.getByRole("checkbox", { name: "CAS", exact: true }).dispatchEvent("click");
+      assert.equal(await box.getByRole("checkbox", { name: "CAS", exact: true }).isChecked(), true);
+      await box.getByRole("button", { name: "Avbryt" }).click();
+      await t.closed(box);
+    } finally {
+      await hide(["Regneark", "Python"], true);
+    }
+    await t.tabs().getByRole("tab", { name: "Regneark", exact: true }).waitFor();
+  });
+
   it("husker språk og skriftstørrelse i appen", async () => {
     await t.menu("Innstillinger …");
     const box = t.dialog("Innstillinger");
+    await box.getByRole("tab", { name: "Lesing og syn" }).click();
     await choose(box, "Skriftstørrelse", "18 px");
+    await box.getByRole("tab", { name: "Generelt" }).click();
     await choose(box, "Språk i appen", "Nynorsk");
     // Språket virker straks, så dialogen heter nå det den heter på nynorsk.
     const renamed = t.dialog("Innstillingar");
@@ -117,7 +156,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     // Standardoppløsningen er 2×; bredden står i IHDR.
     assert.ok(Math.abs(png.readUInt32BE(16) - 2 * shown.width) <= 2, `${png.readUInt32BE(16)}`);
 
-    await choose(box, "Oppløsning", "4×");
+    await box.getByRole("button", { name: "4×", exact: true }).click();
     await box.getByRole("checkbox", { name: "Gjennomsiktig bakgrunn" }).check();
     const large = await t.written("stor.png", press("Lagre PNG …"));
     assert.ok(Math.abs(large.readUInt32BE(16) - 4 * shown.width) <= 4);

@@ -100,6 +100,14 @@ const TABS: [TabId, Key][] = [
   ["reading", "prefs.tab.reading"],
 ];
 
+/** JSON med sorterte nøkler, så rekkefølgen i objektene ikke teller som en endring. */
+const stable = (value: unknown): string =>
+  JSON.stringify(value, (_, v) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  );
+
 export default function SettingsPreferences(props: { onClose: () => void }) {
   const [draft, setDraft] = createStore<DocSettings>(structuredClone(unwrap(docSettings())));
   const opened = { language: language(), theme: theme() };
@@ -148,7 +156,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     try {
       const next = result();
       // Et dokument som ikke er rørt, skal ikke merkes som endret av at innstillingene åpnes og brukes.
-      const docChanged = JSON.stringify(next) !== JSON.stringify(unwrap(docSettings()));
+      const docChanged = stable(next) !== stable(unwrap(docSettings()));
       const size = chosenFont();
       if (size !== fontSize()) setFontSize(size);
       const current = appSettings();
