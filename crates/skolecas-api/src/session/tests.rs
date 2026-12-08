@@ -386,7 +386,7 @@ fn a_doubling_chain_gets_its_value_quickly() {
 fn a_function_over_the_call_limit_is_not_called_without_values() {
     let mut s = Session::new();
     let chain = exploding_chain(&mut s, 16);
-    // Under taket finnes verdiene; over taket vet vi ikke, og da sies ingenting.
+    // Under taket finnes verdiene; over taket vet vi ikke, og da er svaret «for tung» (`too_heavy`), ikke «ingen verdier».
     assert!(chain.iter().all(|f| !f.no_values));
 }
 
