@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Panelhode</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; z-index: {{lag}}; width: {{bpx}}; height: 60px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 {{venstrePad}}; background: var(--flate); color: var(--blekk); border-bottom: 1px solid var(--linje); font-family: var(--font-tekst)">
+<sc-if value="{{harTilbake}}" hint-placeholder-val="{{false}}">
+<button class="ikonknapp" aria-label="Tilbake til {{tilbake}}" title="Tilbake til {{tilbake}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+</sc-if>
+<h2 style="flex: 1 1 auto; min-width: 0; margin: 0; font: 700 20px/1.2 var(--font-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{tittel}}</h2>
+<sc-if value="{{harSteg}}" hint-placeholder-val="{{false}}">
+<button class="tekstknapp" aria-pressed="{{stegTrykket}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 5l1.5-1v4M4 12h2l-2 3h2"></path></svg>Steg for steg</button>
+</sc-if>
+<sc-if value="{{harGrafikk}}" hint-placeholder-val="{{false}}">
+<button class="ikonknapp" aria-pressed="{{grafikkVises}}" aria-label="Vis grafikken" title="{{grafikkTittel}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M6 16c3-8 5-8 6-4s3 4 6-4"></path></svg></button>
+</sc-if>
+<sc-if value="{{harSorter}}" hint-placeholder-val="{{false}}">
+<button class="ikonknapp" aria-label="Sorter: {{sortering}}" title="Sorter: {{sortering}}" aria-haspopup="menu" aria-expanded="{{sortApen}}" aria-pressed="{{sortApen}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h8M4 18h5M18 5v14M14.5 15.5 18 19l3.5-3.5"></path></svg></button>
+</sc-if>
+<sc-if value="{{visSortMeny}}" hint-placeholder-val="{{false}}">
+<div class="meny" role="menu" aria-label="Sorter" style="position: absolute; right: 8px; top: 56px; width: 330px">
+<span class="merkelapp" style="padding: 6px 12px 4px">Sorter etter</span>
+<sc-for list="{{sortValg}}" as="o" hint-placeholder-count="3">
+<button class="menyvalg to-linjer" role="menuitemradio" aria-checked="{{o.valgt}}">
+<span class="hake" aria-hidden="true">{{o.hake}}</span>
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 700">{{o.navn}}</span><span class="liten dempet">{{o.besk}}</span></span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tittel":{"editor":"text","default":"Utforsk"},"grafikk":{"editor":"enum","options":["","vist","skjult"],"default":""},"tilbake":{"editor":null,"default":""},"bredde":{"editor":null,"default":"440"},"sorter":{"editor":"boolean","default":false},"sortering":{"editor":"enum","options":["Rekkefølge","Type","Avhengighet"],"default":"Rekkefølge"},"sortMeny":{"editor":"boolean","default":false},"steg":{"editor":"boolean","default":false},"stegTrykket":{"editor":"boolean","default":false},"$preview":{"width":440,"height":60}}'>
+class Component extends DCLogic {
+renderVals() {
+const ja = (v) => v === true || v === 'true' || v === 'ja';
+const tilbake = this.props.tilbake ?? '';
+const sortering = this.props.sortering ?? 'Rekkefølge';
+const sortApen = ja(this.props.sortMeny);
+const valg = [
+{ navn: 'Rekkefølge', besk: 'Slik du la dem inn' },
+{ navn: 'Type', besk: 'Funksjoner, punkter og glidere hver for seg' },
+{ navn: 'Avhengighet', besk: 'Det som bygger på noe, står under det' }
+];
+return {
+bpx: (this.props.bredde ?? '440') + 'px',
+tittel: this.props.tittel ?? 'Utforsk',
+tilbake,
+harTilbake: tilbake !== '',
+venstrePad: tilbake !== '' ? '8px' : '20px',
+harSteg: ja(this.props.steg),
+stegTrykket: ja(this.props.stegTrykket) ? 'true' : 'false',
+harSorter: ja(this.props.sorter),
+sortering,
+sortApen: sortApen ? 'true' : 'false',
+visSortMeny: sortApen,
+lag: sortApen ? '3' : 'auto',
+harGrafikk: (this.props.grafikk ?? '') !== '',
+grafikkVises: this.props.grafikk === 'skjult' ? 'false' : 'true',
+grafikkTittel: this.props.grafikk === 'skjult' ? 'Vis grafikken' : 'Skjul grafikken',
+sortValg: valg.map((v) => ({ navn: v.navn, besk: v.besk, valgt: v.navn === sortering ? 'true' : 'false', hake: v.navn === sortering ? '✓' : '' }))
+};
+}
+}
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@ Endres grensesnittet eller det motoren svarer: kjør e2e-filene som dekker det d
 
 ## Tester: hva kjøres når
 Full e2e tar ca. 15 min og ble kjørt 130–160 ganger på to døgn, ofte to til fire ganger på samme kode. Det er for mye.
-**CI er slått av til lansering** (2026-12-06): arbeidsflytene ligger i `.github/workflows/`, men er deaktivert på GitHub. Lokalt kjøres bare de berørte testene. Full e2e kjøres bare når brukeren ber om det.
+**CI er slått av til lansering** (2026-12-06): `ci.yml` og `slow-tests.yml` ligger i `.github/workflows/`, men er deaktivert på GitHub. `python-selftest.yml` er aktiv, men startes bare for hånd. Lokalt kjøres bare de berørte testene. Full e2e kjøres bare når brukeren ber om det.
 - **Agenten i worktreen:** `cargo test` for det berørte cratet, `cargo check --workspace --all-targets` og clippy før den melder ferdig (ikke `cargo test --workspace`), og de berørte e2e-filene: `pnpm -C ui build && (cd ui && node --test e2e/<område>.test.mjs)`. Velg filene etter område (`cas`, `numbers`, `geometry-dynamics`, `sheet`, `probability`, `settings` osv. i `ui/e2e/`). Endringer bare i CSS, tekst eller dokumentasjon trenger ingen e2e.
 - **Etter å ha flettet inn `main` uten konflikter:** kjør de berørte e2e-filene igjen, ikke hele suiten.
 - **Orkestratoren:** kjører ikke full e2e lokalt. Etter siste merge i en bølge pushes `main`, og neste bølge startes med en gang.

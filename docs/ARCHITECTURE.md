@@ -81,8 +81,10 @@ sier):
   bokstaver (`max` er et alias). Eksakt regning er `skolecas_cas::reduce`, flyttall er
   `skolecas_num::summarize`; regnearket har egne Excel-navn og former (`SheetOp`) og deler bare
   regnemåten. Kallet med feil form (`Maks(x^2, x, 0, 2)`, `Median()`) gir en feilmelding.
-  Mellomregelen `commands::is_series_form` skiller rekken `Sum(k^2, k, 1, 10)` fra summen av fire
-  ledd, til semikolon er bygd (docs/inntasting.md). `Lengde` er bare geometrisk lengde.
+  Rekken skrives med semikolon, `Sum(k^2; k, 1, 10)` (`commands::series_arguments`); `Sum(k^2, k, 1, 10)`
+  med komma er fire ledd og gir en melding om `;` (`series_with_commas`), og en oppsummering i
+  funksjonsform (`Maks(x^2, x, 0, 2)`) avvises av `looks_like_function_form` (docs/inntasting.md).
+  `Lengde` er bare geometrisk lengde.
 - `DrawList` – liste av primitiver (`DrawItem`: polylinje, punkt, tekst, polygon, sirkel, markør,
   tekstboks) i verdenskoordinater med stil; frontend transformerer til skjerm.
 
@@ -148,7 +150,8 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
 - **Algebra heter «Utforsk»** (en: «Explore») overalt brukeren ser det. Panel-id `algebra`,
   i18n-nøklene `algebra.*`, filformatet og perspektivene beholder det interne navnet.
   Kommandokategorien «Algebra» er faget, ikke flaten, og står.
-- Paneler: CAS, Utforsk (panel-id `algebra`), Grafikk, Grafikk 2, 3D, Regneark, Sannsynlighet, Verditabell, Kalkulator, Python.
+- Paneler (`PANELS` i `ui/src/layout.ts`): CAS, Utforsk (panel-id `algebra`), Verktøy (`tools`), Verditabell,
+  Regneark, Grafikk, Grafikk 2, 3D, Sannsynlighet, Kalkulator, Forklaring (`protocol`) og Python.
 - **Python-delappen** (`python`, sist i delapp-raden) er en Python-editor med Pyodide i en Web
   Worker, lagret i dokumentet (`python/` i `.skcas`) og med «Send til grafikk» som lager punktlister
   og `Polylinje`. Den krever at vinduet er cross-origin-isolert (COOP/COEP i `tauri.conf.json`,
@@ -159,14 +162,16 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
 
 ## CI
 
-`.github/workflows/ci.yml` kjører Rust-sjekkene i CLAUDE.md på macOS og Linux, og e2e delt i tre
-samtidige biter per nettleser: Chromium på Linux og WebKit på macOS. Endringer bare i `docs/` og
-`*.md` kjører ikke CI. `slow-tests.yml` kjører de ignorerte og tidsfølsomme testene i release hver mandag og på
-bestilling.
+CI er slått av til lansering (CLAUDE.md): `ci.yml` og `slow-tests.yml` ligger i `.github/workflows/`,
+men er deaktivert på GitHub, og lokalt kjøres bare de berørte testene. `ci.yml` kjører Rust-sjekkene
+i CLAUDE.md på macOS og Linux, og e2e delt i tre samtidige biter per nettleser: Chromium på Linux og
+WebKit på macOS, ved push til `main` (ikke for endringer bare i `docs/` og `*.md`). `slow-tests.yml`
+kjører de ignorerte og tidsfølsomme testene i release hver mandag og på bestilling. `python-selftest.yml`
+er aktiv og startes bare manuelt ([python-selvtest.md](python-selvtest.md)).
 
 ## Kvalitetskrav
 
-`cargo fmt`, `cargo clippy -D warnings`, `cargo test --workspace` grønt. CAS har omfattende
+`cargo fmt`, `cargo clippy --workspace --all-targets -D warnings` og `cargo test` for de berørte cratene grønt. CAS har omfattende
 enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
 
 ## Faste regler
@@ -378,7 +383,7 @@ så lagring, angring og navnebytte følger med.
 
 ## Differensiallikninger og matriser
 
-- `LøsODE` ligger i `skolecas-cas` (`ode.rs`). Geometrilaget holder `y`, `y'`, `y''`, variabelen og
+- `LøsODE` ligger i `skolecas-cas` (`ode/`). Geometrilaget holder `y`, `y'`, `y''`, variabelen og
   kall som `y(0)` utenfor innsettingen av definisjoner.
 - `NLøsODE` og `Retningsfelt` er vanlige uttrykk (`skolecas_geo::ode`); numerikken er i
   `skolecas_num::ode`. `Retningsfelt` og `NLøsODE` **uten sluttverdi** har typen kurve og samples

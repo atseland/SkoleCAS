@@ -1,6 +1,6 @@
 # SkoleCAS
 
-Desktop-app for matematikk i skolen: graftegner, geometri, CAS og sannsynlighet.
+Desktop-app for matematikk i skolen: graftegner, geometri, 3D, CAS, regneark, sannsynlighet og Python.
 Backend i Rust (Tauri 2), grensesnitt i SolidJS. Se [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Forutsetninger
@@ -34,7 +34,7 @@ feiler, siden de går gjennom Tauri).
 ```sh
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo test --workspace   # eller `cargo test -p <crate>` for de berørte cratene
 pnpm -C ui build       # typesjekk og produksjonsbygg
 pnpm -C ui e2e         # nettlesertester mot den ekte motoren
 ```
@@ -59,21 +59,25 @@ cargo run -p skolecas-app --features custom-protocol
 | Mappe | Innhold |
 | --- | --- |
 | `crates/skolecas-expr` | lexer, parser, AST, utskrift som tekst og LaTeX (grammatikken er beskrevet i `src/lib.rs`) |
-| `crates/skolecas-cas` | symbolsk motor (skall) |
+| `crates/skolecas-cas` | symbolsk motor (CAS) |
 | `crates/skolecas-num` | numerikk: sampling, implisitte kurver, nullpunkter, statistikk |
 | `crates/skolecas-geo` | objektmodellen: alle objekter, avhengigheter, verktøy og angrelogg |
 | `crates/skolecas-doc` | dokumentmodell og filformatet `.skcas` |
+| `crates/skolecas-sheet` | regneark: celler, formler, CSV |
+| `crates/skolecas-space` | 3D: flater, kurver og 3D-geometri med tegnelister |
 | `crates/skolecas-api` | DTO-er, `Session`, filer og tegnelister |
 | `src-tauri` | Tauri-appen |
 | `ui` | grensesnittet; `src/api.ts` speiler DTO-ene |
 
-Den symbolske motoren kobles på gjennom `Cas` i `crates/skolecas-api/src/seams.rs`, gitt til
-`Session::with_engines`. Tauri-appen og testserveren kaller samme kommandotolk
+`skolecas-api` bruker den symbolske motoren (`skolecas-cas`) direkte, blant annet i
+`cas_engine.rs`. Tauri-appen og testserveren kaller samme kommandotolk
 (`crates/skolecas-api/src/rpc.rs`).
 
-Ikonet lages fra `src-tauri/app-icon.svg` med `cargo tauri icon src-tauri/app-icon.svg -o src-tauri/icons`
-(mobilikonene kan slettes).
+Ikonet lages fra `src-tauri/app-icon.svg` (sirkel, Windows og resten) med
+`cargo tauri icon src-tauri/app-icon.svg -o src-tauri/icons` (mobilikonene kan slettes).
+macOS bruker en avrundet firkant: kjør `cargo tauri icon src-tauri/app-icon-macos.svg -o <tmp>`
+etterpå og kopier bare `icon.icns` inn i `src-tauri/icons/`.
 
 ## Lisens
 
-Koden er lisensiert under MIT, se [LICENSE](LICENSE). Skriftene som følger med har egne lisenser, se [docs/lisenser-skrifter.md](docs/lisenser-skrifter.md).
+Koden er lisensiert under MIT, se [LICENSE](LICENSE). Skriftene som følger med har egne lisenser, se [docs/lisenser-skrifter.md](docs/lisenser-skrifter.md) og [docs/lisenser-python.md](docs/lisenser-python.md).

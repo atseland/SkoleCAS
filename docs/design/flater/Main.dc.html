@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Graf og Utforsk</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app" data-theme="{{tema}}">
+<dc-import name="Toppfelt" modus="Graf" visning="{{visningStr}}" hint-size="1440px,64px"></dc-import>
+<div class="kropp">
+<section class="panel" aria-label="Utforsk" style="width: 440px">
+<dc-import name="Panelfaner" tittel="Utforsk" bredde="440" sorter="ja" sortering="{{sortering}}" sort-meny="{{sortMeny}}" hint-size="440px,60px"></dc-import>
+<ul class="liste" aria-label="Objekter">
+<sc-if value="{{erRekkefolge}}" hint-placeholder-val="{{true}}">
+<li class="objekt er-valgt">
+<button class="merke-knapp" aria-pressed="true" aria-label="f vises i grafikken" title="Skjul f"><svg viewBox="0 0 28 20" aria-hidden="true"><path class="g-kurve g-matte" d="M2 10h24"></path></svg></button>
+<div class="innhold">
+<div class="mat"><i>f</i>(<i>x</i>) = <i>k</i>(<i>x</i> − 3)<sup>2</sup> − 2</div>
+<div class="mat mat-s dempet">= <i>kx</i><sup>2</sup> − 6<i>kx</i> + 9<i>k</i> − 2</div>
+</div>
+<div class="handlinger">
+<button class="ikonknapp" aria-label="Vis desimaltall for f" title="Vis desimaltall"><span class="mat" style="font-size: 24px">≈</span></button>
+<button class="ikonknapp" aria-label="Flere valg for f" title="Flere valg"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"></circle><circle cx="12" cy="12" r="1.2"></circle><circle cx="19" cy="12" r="1.2"></circle></svg></button>
+</div>
+<div class="ekstra" style="grid-column: 2 / 4; margin-top: 4px">
+<button class="tekstknapp kant" aria-haspopup="menu" aria-expanded="{{analyserApen}}" aria-pressed="{{analyserApen}}">Analyser <i class="mat" style="font-size: 19px">f</i><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+</div>
+</li>
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="k vises i grafikken" title="Skjul k"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="6" class="fyll-flate strek-blekk" stroke-width="2.5"></circle></svg></button>
+<div class="innhold" style="gap: 4px">
+<div class="mat"><i>k</i> = 0.8</div>
+<div class="rad-flex" style="gap: 6px; margin-left: -10px">
+<button class="ikonknapp" aria-label="Spill av k" title="Spill av"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg></button>
+<span class="mono liten dempet" aria-hidden="true">−5</span>
+<input type="range" class="glider" min="-5" max="5" step="0.1" value="0.8" aria-label="Verdien til k">
+<span class="mono liten dempet" aria-hidden="true">5</span>
+</div>
+</div>
+<div class="handlinger"></div>
+</li>
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="g vises i grafikken" title="Skjul g"><svg viewBox="0 0 28 20" aria-hidden="true"><path class="g-kurve g-fysikk" d="M2 10h24" stroke-dasharray="7 5"></path></svg></button>
+<div class="innhold"><div class="mat"><i>g</i>(<i>x</i>) = sin(<i>x</i>)</div></div>
+<div class="handlinger"></div>
+</li>
+<sc-if value="{{visA}}" hint-placeholder-val="{{true}}">
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="A vises i grafikken" title="Skjul A"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="6" class="fyll-blekk"></circle></svg></button>
+<div class="innhold">
+<div class="mat"><i>A</i> = Nullpunkt(<i>f</i>, 1)</div>
+<div class="mat mat-s dempet">≈ (1.4189, 0)</div>
+</div>
+<div class="handlinger"></div>
+</li>
+</sc-if>
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="B vises i grafikken" title="Skjul B"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="6" class="fyll-blekk"></circle></svg></button>
+<div class="innhold">
+<div class="mat"><i>B</i> = Nullpunkt(<i>f</i>, 2)</div>
+<div class="mat mat-s dempet">≈ (4.5811, 0)</div>
+</div>
+<div class="handlinger"></div>
+</li>
+</sc-if>
+<sc-if value="{{erType}}" hint-placeholder-val="{{false}}">
+<li><button class="gruppehode" aria-expanded="true"><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>Funksjoner<span class="antall">2</span></button></li>
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="f vises i grafikken" title="Skjul f"><svg viewBox="0 0 28 20" aria-hidden="true"><path class="g-kurve g-matte" d="M2 10h24"></path></svg></button>
+<div class="innhold">
+<div class="mat"><i>f</i>(<i>x</i>) = <i>k</i>(<i>x</i> − 3)<sup>2</sup> − 2</div>
+<div class="mat mat-s dempet">= <i>kx</i><sup>2</sup> − 6<i>kx</i> + 9<i>k</i> − 2</div>
+</div>
+<div class="handlinger"></div>
+</li>
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="g vises i grafikken" title="Skjul g"><svg viewBox="0 0 28 20" aria-hidden="true"><path class="g-kurve g-fysikk" d="M2 10h24" stroke-dasharray="7 5"></path></svg></button>
+<div class="innhold"><div class="mat"><i>g</i>(<i>x</i>) = sin(<i>x</i>)</div></div>
+<div class="handlinger"></div>
+</li>
+<li><button class="gruppehode" aria-expanded="true"><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>Glidere<span class="antall">1</span></button></li>
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="k vises i grafikken" title="Skjul k"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="6" class="fyll-flate strek-blekk" stroke-width="2.5"></circle></svg></button>
+<div class="innhold" style="gap: 4px">
+<div class="mat"><i>k</i> = 0.8</div>
+<div class="rad-flex" style="gap: 6px; margin-left: -10px">
+<button class="ikonknapp" aria-label="Spill av k" title="Spill av"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg></button>
+<span class="mono liten dempet" aria-hidden="true">−5</span>
+<input type="range" class="glider" min="-5" max="5" step="0.1" value="0.8" aria-label="Verdien til k">
+<span class="mono liten dempet" aria-hidden="true">5</span>
+</div>
+</div>
+<div class="handlinger"></div>
+</li>
+<li><button class="gruppehode" aria-expanded="true"><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>Punkter<span class="antall">2</span></button></li>
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="A vises i grafikken" title="Skjul A"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="6" class="fyll-blekk"></circle></svg></button>
+<div class="innhold">
+<div class="mat"><i>A</i> = Nullpunkt(<i>f</i>, 1)</div>
+<div class="mat mat-s dempet">≈ (1.4189, 0)</div>
+</div>
+<div class="handlinger"></div>
+</li>
+<li class="objekt er-valgt" aria-current="true">
+<button class="merke-knapp" aria-pressed="true" aria-label="B vises i grafikken" title="Skjul B"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="6" class="fyll-blekk"></circle></svg></button>
+<div class="innhold">
+<div class="mat"><i>B</i> = Nullpunkt(<i>f</i>, 2)</div>
+<div class="mat mat-s dempet">≈ (4.5811, 0)</div>
+</div>
+<div class="handlinger"></div>
+</li>
+</sc-if>
+<sc-if value="{{erTom}}" hint-placeholder-val="{{false}}">
+<li class="tomtilstand">
+<span style="display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--matte-flate); color: var(--matte)"><svg class="ik ik-l" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20c4 0 5-14 9-14s5 14 9 14"></path></svg></span>
+<h3 style="margin: 0; font: 700 24px/1.2 var(--font-display)">Hva vil du utforske?</h3>
+<p style="margin: 0; color: var(--blekk-dempet)">Skriv i feltet nederst, eller start med et eksempel:</p>
+<div style="display: flex; flex-direction: column; gap: 8px; align-self: stretch">
+<button class="tekstknapp kant" style="justify-content: flex-start; min-height: 52px"><span class="mat" style="font-size: 20px"><i>f</i>(<i>x</i>) = <i>x</i><sup>2</sup> − 2</span><span class="liten dempet" style="margin-left: auto; font-weight: 400">funksjon</span></button>
+<button class="tekstknapp kant" style="justify-content: flex-start; min-height: 52px"><span class="mat" style="font-size: 20px"><i>A</i> = (1, 2)</span><span class="liten dempet" style="margin-left: auto; font-weight: 400">punkt</span></button>
+<button class="tekstknapp kant" style="justify-content: flex-start; min-height: 52px"><span class="mat" style="font-size: 20px"><i>a</i> = 1</span><span class="liten dempet" style="margin-left: auto; font-weight: 400">glider</span></button>
+<button class="tekstknapp kant" style="justify-content: flex-start; min-height: 52px"><span class="mat" style="font-size: 20px"><i>x</i><sup>2</sup> + <i>y</i><sup>2</sup> = 9</span><span class="liten dempet" style="margin-left: auto; font-weight: 400">sirkel</span></button>
+</div>
+</li>
+</sc-if>
+</ul>
+<div class="komponist">
+<sc-if value="{{erFeil}}" hint-placeholder-val="{{false}}">
+<div id="feilmelding" class="melding-boks" role="alert" style="flex-direction: column; gap: 10px">
+<div class="rad-flex" style="align-items: flex-start; gap: 12px">
+<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5M12 16.5h.01"></path></svg>
+<p style="margin: 0; font-size: 17px; line-height: 1.45">Uttrykket er ikke ferdig. Det mangler en <b>avsluttende parentes</b> etter <span class="mono">x +</span> og et tall eller uttrykk.</p>
+</div>
+<div class="rad-flex" style="padding-left: 34px">
+<button class="tekstknapp kant" style="background: var(--flate)">Sett inn <span class="mono">)</span></button>
+<button class="tekstknapp">Se eksempler</button>
+</div>
+</div>
+</sc-if>
+<label class="etikett" for="ny-inntasting">Ny inntasting</label>
+<div class="linje">
+<div class="inntasting {{feltKlasse}}">
+<input id="ny-inntasting" value="{{innVerdi}}" placeholder="f.eks. h(x) = x^2 + 1" aria-invalid="{{ugyldig}}">
+<button class="ikonknapp" aria-label="Matematisk tastatur" title="Matematisk tastatur" aria-pressed="{{tastaturStr}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7.5 14h9"></path></svg></button>
+<button class="ikonknapp" aria-label="Kommandohjelp (F1)" title="Kommandohjelp (F1)" aria-haspopup="dialog"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.6"></path><path d="M12 17h.01"></path></svg></button>
+<button class="sendknapp" aria-label="Legg til (Enter)" title="Legg til (Enter)"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"></path></svg></button>
+</div>
+</div>
+<sc-if value="{{erAuto}}" hint-placeholder-val="{{false}}">
+<div id="forslag" class="meny" role="listbox" aria-label="Forslag" style="position: absolute; left: 12px; right: 12px; bottom: 76px; z-index: 2">
+<div class="menyvalg er-aktiv forslag" role="option" aria-selected="true">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span class="mono">sin( &lt;Vinkel&gt; )</span>
+<span class="liten dempet">Sinus til en vinkel</span>
+</div>
+<span class="merkelapp" style="margin-left: auto">Funksjon</span>
+</div>
+<div class="menyvalg forslag" role="option" aria-selected="false">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span class="mono">sinh( &lt;Tall&gt; )</span>
+<span class="liten dempet">Hyperbolsk sinus</span>
+</div>
+<span class="merkelapp" style="margin-left: auto">Funksjon</span>
+</div>
+<hr>
+<p class="hjelp" style="padding: 2px 12px 4px"><span class="tast">Enter</span> setter inn · <span class="tast">F1</span> hjelp · <span class="tast">Esc</span> lukker</p>
+</div>
+</sc-if>
+</div>
+</section>
+<div style="position: relative; width: 964px; height: 824px">
+<dc-import name="Grafikk" variant="{{grafVariant}}" bredde="964" hoyde="824" hint-size="964px,824px"></dc-import>
+</div>
+</div>
+<sc-if value="{{visTastatur}}" hint-placeholder-val="{{false}}">
+<div class="tastatur" role="group" aria-label="Matematisk tastatur" style="left: 464px; right: 12px; bottom: 12px; height: 324px">
+<div class="rad-flex" style="justify-content: space-between">
+<div class="segment" role="group" aria-label="Tegnsett">
+<button aria-pressed="true">123</button>
+<button aria-pressed="false"><span class="mat" style="font-size: 18px; color: inherit"><i>f</i>(<i>x</i>)</span></button>
+<button aria-pressed="false">ABC</button>
+<button aria-pressed="false">αβγ</button>
+</div>
+<button class="tekstknapp kant"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>Lukk tastaturet</button>
+</div>
+<div style="display: flex; gap: 20px; justify-content: center">
+<div class="tastgrid">
+<button class="tastknapp"><i>x</i></button>
+<button class="tastknapp"><i>y</i></button>
+<button class="tastknapp" aria-label="i andre"><span><i>a</i><sup style="font-size: 12px">2</sup></span></button>
+<button class="tastknapp" aria-label="opphøyd i"><span><i>a</i><sup style="font-size: 12px"><i>b</i></sup></span></button>
+<button class="tastknapp" aria-label="kvadratrot">√</button>
+<button class="tastknapp" aria-label="absoluttverdi">|<i>a</i>|</button>
+<button class="tastknapp">(</button>
+<button class="tastknapp">)</button>
+<button class="tastknapp">π</button>
+<button class="tastknapp"><i>e</i></button>
+<button class="tastknapp">&lt;</button>
+<button class="tastknapp">&gt;</button>
+<button class="tastknapp">=</button>
+<button class="tastknapp tall">,</button>
+<button class="tastknapp tall" aria-label="defineres som">:=</button>
+<button class="tastknapp tall" aria-label="senket">_</button>
+</div>
+<div class="tastgrid">
+<button class="tastknapp tall">7</button><button class="tastknapp tall">8</button><button class="tastknapp tall">9</button><button class="tastknapp" aria-label="delt på">÷</button>
+<button class="tastknapp tall">4</button><button class="tastknapp tall">5</button><button class="tastknapp tall">6</button><button class="tastknapp" aria-label="ganger">·</button>
+<button class="tastknapp tall">1</button><button class="tastknapp tall">2</button><button class="tastknapp tall">3</button><button class="tastknapp" aria-label="minus">−</button>
+<button class="tastknapp tall">0</button><button class="tastknapp tall" aria-label="desimalpunktum">.</button><button class="tastknapp" aria-label="grader">°</button><button class="tastknapp" aria-label="pluss">+</button>
+</div>
+<div class="tastgrid" style="grid-template-columns: repeat(2, 72px)">
+<button class="tastknapp" aria-label="Flytt markøren til venstre"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+<button class="tastknapp" aria-label="Flytt markøren til høyre"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+<button class="tastknapp handling" style="grid-column: span 2">Slett tegn</button>
+<button class="tastknapp handling primar" style="grid-column: span 2; grid-row: span 2">Legg til</button>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{visAnalyser}}" hint-placeholder-val="{{false}}">
+<div class="meny" role="menu" aria-label="Analyser f" style="position: absolute; left: 85px; top: 252px; width: 320px; z-index: 4">
+<button class="menyvalg" role="menuitem"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18"></path><circle cx="8" cy="12" r="2.2"></circle><circle cx="16" cy="12" r="2.2"></circle></svg>Nullpunkter</button>
+<button class="menyvalg" role="menuitem"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18c3-10 6-12 9-12s6 2 9 12"></path><circle cx="12" cy="6" r="2"></circle></svg>Topp- og bunnpunkt</button>
+<button class="menyvalg" role="menuitem"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20 21 4M3 6c6 0 12 6 18 14"></path><circle cx="11.3" cy="12.6" r="2"></circle></svg>Skjæring med …</button>
+<button class="menyvalg" role="menuitem"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 20 6M14 6h6v6"></path></svg>Derivert</button>
+<button class="menyvalg" role="menuitem"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20c4-12 14-12 18 0z"></path></svg>Integral …</button>
+<hr>
+<button class="menyvalg er-aktiv" role="menuitem"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9.5h18M11 4v16"></path></svg>Verditabell</button>
+<button class="menyvalg" role="menuitem"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"></path><circle cx="15" cy="6" r="2"></circle><circle cx="9" cy="12" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg>Egenskaper …</button>
+</div>
+</sc-if>
+<sc-if value="{{visVisning}}" hint-placeholder-val="{{false}}">
+<div class="dialog" role="dialog" aria-labelledby="vis-tittel" style="position: absolute; right: 12px; top: 58px; width: 392px; gap: 18px; padding: 24px; border-color: var(--kontur)">
+<h2 id="vis-tittel" style="font-size: 20px">Visning</h2>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<x-import component-from-global-scope="LektorSeland.Lesemodus" etikett="Lesemodus for dysleksi"></x-import>
+<p class="hjelp" style="padding-left: 60px">Mer luft mellom bokstaver, ord og linjer.</p>
+</div>
+<div class="felt-gruppe"><span class="etikett" id="vis-str">Tekststørrelse</span>
+<div class="segment" role="group" aria-labelledby="vis-str" style="display: flex"><button aria-pressed="true" style="flex: 1 1 0">Normal</button><button aria-pressed="false" style="flex: 1 1 0">Stor</button><button aria-pressed="false" style="flex: 1 1 0">Størst</button></div></div>
+<div class="felt-gruppe"><span class="etikett" id="vis-tema">Fargetema</span>
+<div class="segment" role="group" aria-labelledby="vis-tema" style="display: flex"><button aria-pressed="true" style="flex: 1.3 1 0">Som systemet</button><button aria-pressed="false" style="flex: 1 1 0">Lyst</button><button aria-pressed="false" style="flex: 1 1 0">Mørkt</button></div></div>
+<div class="felt-gruppe"><span class="etikett" id="vis-figur">Figurer fra Python</span>
+<div class="segment" role="group" aria-labelledby="vis-figur" aria-describedby="vis-figur-hjelp" style="display: flex"><button aria-pressed="true" style="flex: 1 1 0">Som i Python</button><button aria-pressed="false" style="flex: 1 1 0">Lettlest</button></div>
+<p class="hjelp" id="vis-figur-hjelp">Lettlest gir tykkere linjer, merker og større tekst. Figuren blir da merket som tilpasset.</p></div>
+<div class="bryterrad" style="border-top: 1px solid var(--linje); padding-top: 12px">
+<div class="tekst"><span id="vis-stor" style="font: 700 17px/1.3 var(--font-tekst)">Storskjerm</span><span class="hjelp">Stor tekst og tykke streker for tavle og prosjektor.</span></div>
+<button class="bryter" role="switch" aria-checked="false" aria-labelledby="vis-stor"><span class="spor"><span class="knott"></span></span><span class="tilstand">Av</span></button>
+</div>
+<x-import component-from-global-scope="LektorSeland.Knapp" variant="lenke">Flere innstillinger</x-import>
+</div>
+</sc-if>
+<sc-if value="{{visAngre}}" hint-placeholder-val="{{false}}">
+<div class="varsel" role="status" style="left: 666px; bottom: 36px; width: 560px">
+<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
+<p style="flex: 1 1 auto; margin: 0; font-size: 17px; line-height: 1.4">Slettet <i class="mat" style="font-size: 19px">A</i> og ett objekt som bygde på det.</p>
+<x-import component-from-global-scope="LektorSeland.Knapp" variant="sekundar">Angre</x-import>
+<button class="ikonknapp" aria-label="Lukk varselet" title="Lukk"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["light","dark"],"default":"light"},"tilstand":{"editor":"enum","options":["standard","autofullfor","feil","angre","analyser","tom","visning","type","sortmeny"],"default":"standard"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const t = this.props.tilstand ?? 'standard';
+const tastatur = t === 'autofullfor';
+return {
+tema: this.props.tema ?? 'light',
+erRekkefolge: t !== 'tom' && t !== 'type' && t !== 'sortmeny',
+erType: t === 'type' || t === 'sortmeny',
+sortering: (t === 'type' || t === 'sortmeny') ? 'Type' : 'Rekkefølge',
+sortMeny: t === 'sortmeny' ? 'true' : 'false',
+erTom: t === 'tom',
+erAuto: t === 'autofullfor',
+erFeil: t === 'feil',
+visA: t !== 'angre',
+visAngre: t === 'angre',
+visAnalyser: t === 'analyser',
+analyserApen: t === 'analyser' ? 'true' : 'false',
+visVisning: t === 'visning',
+visningStr: t === 'visning' ? 'true' : 'false',
+visTastatur: tastatur,
+tastaturStr: tastatur ? 'true' : 'false',
+grafVariant: t === 'tom' ? 'tom' : 'k',
+innVerdi: t === 'autofullfor' ? 'sin' : (t === 'feil' ? 'f(x) = (x +' : ''),
+ugyldig: t === 'feil' ? 'true' : 'false',
+feltKlasse: t === 'feil' ? 'er-feil' : (t === 'autofullfor' ? 'er-fokus' : '')
+};
+}
+}
+</script>
+</body>
+</html>

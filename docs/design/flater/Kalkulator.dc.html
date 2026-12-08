@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Kalkulator</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app" data-theme="light">
+<dc-import name="Toppfelt" modus="Kalkulator" hint-size="1440px,64px"></dc-import>
+<div class="kropp">
+<section class="kort" aria-label="Kalkulator" style="flex: 1 1 auto; height: 824px; align-items: center; background: var(--papir)">
+<div style="width: {{bredde}}; height: 100%; display: flex; flex-direction: column; background: var(--flate); border-left: 1px solid var(--linje); border-right: 1px solid var(--linje)">
+<div style="flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--linje)">
+<div class="segment" role="group" aria-label="Vinkelenhet" style="padding: 3px"><button aria-pressed="true" style="min-height: 40px">Radianer</button><button aria-pressed="false" style="min-height: 40px">Grader</button></div>
+<div class="segment" role="group" aria-label="Svar som" style="padding: 3px"><button aria-pressed="true" style="min-height: 40px">Eksakt</button><button aria-pressed="false" style="min-height: 40px">Desimaltall</button></div>
+<span style="flex: 1 1 auto"></span>
+<button class="bryter" role="switch" aria-checked="{{tallStr}}" aria-labelledby="kalk-tt"><span id="kalk-tt" style="font: 500 16px/1.2 var(--font-tekst)">Talltaster</span><span class="spor"><span class="knott"></span></span></button>
+<button class="tekstknapp">Tøm historikken</button>
+</div>
+<ol aria-label="Historikk" class="liste" style="display: flex; flex-direction: column; justify-content: flex-end">
+<li><button class="historikkrad" aria-label="16 opphøyd i en halv er lik 4, ans1. Velg for å sette inn svaret.">
+<span class="nr" aria-hidden="true">ans1</span>
+<span class="mat" style="font-size: 26px" aria-hidden="true">16<sup><span class="brok"><span>1</span><span>2</span></span></sup></span>
+<span class="svar" aria-hidden="true"><span class="mat" style="font-size: 32px">= 4</span></span>
+</button></li>
+<li><button class="historikkrad" aria-label="2 opphøyd i 10 er lik 1024, ans2. Velg for å sette inn svaret.">
+<span class="nr" aria-hidden="true">ans2</span>
+<span class="mat" style="font-size: 26px" aria-hidden="true">2<sup>10</sup></span>
+<span class="svar" aria-hidden="true"><span class="mat" style="font-size: 32px">= 1024</span></span>
+</button></li>
+<li><button class="historikkrad" aria-label="pi delt på 4 er lik pi fjerdedeler, ans3. Velg for å sette inn svaret.">
+<span class="nr" aria-hidden="true">ans3</span>
+<span class="mat" style="font-size: 26px" aria-hidden="true"><span class="brok"><span>π</span><span>4</span></span></span>
+<span class="svar" aria-hidden="true"><span class="mat" style="font-size: 32px">= <span class="brok"><span>π</span><span>4</span></span></span><span class="tilnaerming">≈ 0.7854</span></span>
+</button></li>
+<li><button class="historikkrad" aria-label="sinus til pi halve er lik 1, ans4. Velg for å sette inn svaret.">
+<span class="nr" aria-hidden="true">ans4</span>
+<span class="mat" style="font-size: 26px" aria-hidden="true">sin <span class="brok"><span>π</span><span>2</span></span></span>
+<span class="svar" aria-hidden="true"><span class="mat" style="font-size: 32px">= 1</span></span>
+</button></li>
+<li><button class="historikkrad" style="background: var(--papir)" aria-label="10 over 3 ganger 0.5 opphøyd i 10 er lik 15 delt på 128, ans5. Velg for å sette inn svaret.">
+<span class="nr" aria-hidden="true">ans5</span>
+<span class="mat" style="font-size: 26px" aria-hidden="true"><i>C</i>(10, 3) · 0.5<sup>10</sup></span>
+<span class="svar" aria-hidden="true"><span class="mat" style="font-size: 32px">= <span class="brok"><span>15</span><span>128</span></span></span><span class="tilnaerming">≈ 0.1172</span></span>
+</button></li>
+</ol>
+<div style="flex: none; padding: 16px 20px; border-top: 1px solid var(--linje)">
+<div role="toolbar" aria-label="Tastatur. Bruk piltastene for å flytte mellom tastene." style="display: flex; gap: 24px">
+<div role="group" aria-label="Funksjoner" style="flex: 10 1 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px">
+<button class="kalk-tast" aria-label="i andre" tabindex="0"><i>x</i><sup>2</sup></button>
+<button class="kalk-tast" aria-label="opphøyd i" tabindex="-1"><i>x</i><sup><i>y</i></sup></button>
+<button class="kalk-tast" aria-label="kvadratrot" tabindex="-1">√<i>x</i></button>
+<button class="kalk-tast" aria-label="n-te rot" tabindex="-1"><sup><i>n</i></sup>√<i>x</i></button>
+<button class="kalk-tast" aria-label="absoluttverdi" tabindex="-1">|<i>x</i>|</button>
+<button class="kalk-tast" aria-label="en delt på" tabindex="-1"><span class="brok"><span>1</span><span><i>x</i></span></span></button>
+<button class="kalk-tast" aria-label="ganger ti opphøyd i" tabindex="-1">×10<sup><i>n</i></sup></button>
+<button class="kalk-tast mono" aria-label="prosent" tabindex="-1">%</button>
+<button class="kalk-tast" aria-label="grader" tabindex="-1">°</button>
+<button class="kalk-tast" aria-label="pi" tabindex="-1">π</button>
+<button class="kalk-tast" tabindex="-1">sin</button>
+<button class="kalk-tast" tabindex="-1">cos</button>
+<button class="kalk-tast" tabindex="-1">tan</button>
+<button class="kalk-tast" aria-label="invers sinus" tabindex="-1">sin<sup>−1</sup></button>
+<button class="kalk-tast" aria-label="invers cosinus" tabindex="-1">cos<sup>−1</sup></button>
+<button class="kalk-tast" aria-label="invers tangens" tabindex="-1">tan<sup>−1</sup></button>
+<button class="kalk-tast" tabindex="-1">ln</button>
+<button class="kalk-tast" tabindex="-1">log</button>
+<button class="kalk-tast" aria-label="e opphøyd i" tabindex="-1"><i>e</i><sup><i>x</i></sup></button>
+<button class="kalk-tast" aria-label="tallet e" tabindex="-1"><i>e</i></button>
+<button class="kalk-tast" aria-label="fakultet" tabindex="-1"><i>n</i>!</button>
+<button class="kalk-tast mono" aria-label="kombinasjoner" tabindex="-1">nCr</button>
+<button class="kalk-tast mono" aria-label="permutasjoner" tabindex="-1">nPr</button>
+<button class="kalk-tast mono" aria-label="forrige svar" tabindex="-1">ans</button>
+<button class="kalk-tast tekst" aria-label="Flytt markøren til venstre" tabindex="-1">←</button>
+<button class="kalk-tast tekst" aria-label="Flytt markøren til høyre" tabindex="-1">→</button>
+<button class="kalk-tast" tabindex="-1">(</button>
+<button class="kalk-tast" tabindex="-1">)</button>
+<button class="kalk-tast tekst" aria-label="Forrige regnestykke" tabindex="-1"><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"></path></svg> Forrige</button>
+<button class="kalk-tast tekst" aria-label="Tøm feltet" tabindex="-1">Tøm</button>
+</div>
+<sc-if value="{{talltaster}}" hint-placeholder-val="{{false}}">
+<div role="group" aria-label="Tall og regnearter" style="flex: 6 1 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px">
+<button class="kalk-tast tall" tabindex="-1">7</button>
+<button class="kalk-tast tall" tabindex="-1">8</button>
+<button class="kalk-tast tall" tabindex="-1">9</button>
+<button class="kalk-tast op" aria-label="delt på" tabindex="-1">÷</button>
+<button class="kalk-tast op" aria-label="ganger" tabindex="-1">·</button>
+<button class="kalk-tast tekst" aria-label="Slett tegn" tabindex="-1">⌫</button>
+<button class="kalk-tast tall" tabindex="-1">4</button>
+<button class="kalk-tast tall" tabindex="-1">5</button>
+<button class="kalk-tast tall" tabindex="-1">6</button>
+<button class="kalk-tast op" aria-label="minus" tabindex="-1">−</button>
+<button class="kalk-tast op" aria-label="pluss" tabindex="-1">+</button>
+<button class="kalk-tast mono" aria-label="negativt tall" tabindex="-1">(−)</button>
+<button class="kalk-tast tall" tabindex="-1">1</button>
+<button class="kalk-tast tall" tabindex="-1">2</button>
+<button class="kalk-tast tall" tabindex="-1">3</button>
+<button class="kalk-tast tall" style="grid-column: span 2" tabindex="-1">0</button>
+<button class="kalk-tast tall" aria-label="desimalpunktum" tabindex="-1">.</button>
+</div>
+</sc-if>
+</div>
+</div>
+<div class="komponist" style="flex: none; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px 20px; border-top: 1px solid var(--linje)">
+<label class="etikett" for="kalk-inn">Regnestykke</label>
+<div class="inntasting er-fokus" style="min-height: 64px">
+<input id="kalk-inn" style="font-size: 24px; height: 56px" value="ans5 · 100">
+<button class="sendknapp" aria-label="Regn ut (Enter)" title="Regn ut (Enter)" style="width: 52px; height: 52px"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"></path></svg></button>
+</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"talltaster":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const t = this.props.talltaster === true || this.props.talltaster === 'true';
+return { talltaster: t, tallStr: t ? 'true' : 'false', bredde: t ? '1320px' : '900px' };
+}
+}
+</script>
+</body>
+</html>

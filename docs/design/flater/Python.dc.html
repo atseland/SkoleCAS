@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Python</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app" data-theme="{{tema}}">
+<dc-import name="Toppfelt" modus="Python" status="Lagret" hint-size="1440px,64px"></dc-import>
+<div class="kropp" style="gap: 0">
+<section class="kort" aria-label="Editor" style="width: 766px; height: 824px">
+<div class="korthode" style="padding-left: 8px">
+<div role="tablist" aria-label="Filer" style="align-self: stretch; display: flex">
+<button class="fane mono" role="tab" aria-selected="true" style="font-size: 16px" title="main.py er startfilen. Det er den som kjøres."><svg class="startfil" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>main.py<span class="skjult"> (startfil)</span></button>
+<button class="fane mono" role="tab" aria-selected="false" style="font-size: 16px">hjelp.py</button>
+<button class="fane mono" role="tab" aria-selected="false" style="font-size: 16px">data.csv</button>
+</div>
+<button class="ikonknapp" aria-label="Ny fil" title="Ny fil"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<span style="flex: 1 1 auto"></span>
+<button class="ikonknapp" aria-label="Program: åpne, eksporter og del" title="Program" aria-haspopup="menu"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
+</div>
+<sc-if value="{{erKjort}}" hint-placeholder-val="{{false}}">
+<div class="kode" role="textbox" aria-multiline="true" aria-label="Kode i main.py">
+<div class="kl"><span class="ln" aria-hidden="true">1</span><span class="kt"><span class="py-k">import</span> numpy <span class="py-k">as</span> np</span></div>
+<div class="kl"><span class="ln" aria-hidden="true">2</span><span class="kt"><span class="py-k">import</span> matplotlib.pyplot <span class="py-k">as</span> plt</span></div>
+<div class="kl"><span class="ln" aria-hidden="true">3</span><span class="kt"> </span></div>
+<div class="kl"><span class="ln" aria-hidden="true">4</span><span class="kt">x = np.linspace(<span class="py-n">-2</span>, <span class="py-n">2</span>, <span class="py-n">50</span>)</span></div>
+<div class="kl"><span class="ln" aria-hidden="true">5</span><span class="kt">plt.plot(x, x**<span class="py-n">2</span>, label=<span class="py-s">"f"</span>)</span></div>
+<div class="kl"><span class="ln" aria-hidden="true">6</span><span class="kt">plt.plot(x, x**<span class="py-n">3</span>, label=<span class="py-s">"g"</span>)</span></div>
+<div class="kl"><span class="ln" aria-hidden="true">7</span><span class="kt">plt.title(<span class="py-s">"To funksjoner"</span>)</span></div>
+<div class="kl"><span class="ln" aria-hidden="true">8</span><span class="kt">plt.legend()</span></div>
+<div class="kl"><span class="ln" aria-hidden="true">9</span><span class="kt">plt.show()</span></div>
+<div class="kl er-aktiv"><span class="ln" aria-hidden="true">10</span><span class="kt"><span class="py-f">print</span>(<span class="py-s">"Ferdig tegnet"</span>)<span class="markor" aria-hidden="true"></span></span></div>
+</div>
+</sc-if>
+<sc-if value="{{erFeil}}" hint-placeholder-val="{{false}}">
+<div class="kode" role="textbox" aria-multiline="true" aria-label="Kode i main.py">
+<div class="kl"><span class="ln" aria-hidden="true">1</span><span class="kt">radius = <span class="py-n">2</span></span></div>
+<div class="kl er-feil"><span class="ln" aria-hidden="true">2 !</span><span class="kt"><span class="py-f">print</span>(<span class="py-n">3.14</span> * <span class="bolge">raduis</span>**<span class="py-n">2</span>)</span></div>
+</div>
+</sc-if>
+<sc-if value="{{erInput}}" hint-placeholder-val="{{false}}">
+<div class="kode" role="textbox" aria-multiline="true" aria-label="Kode i main.py">
+<div class="kl er-aktiv"><span class="ln" aria-hidden="true">1</span><span class="kt">navn = <span class="py-f">input</span>(<span class="py-s">"Hva heter du? "</span>)</span></div>
+<div class="kl"><span class="ln" aria-hidden="true">2</span><span class="kt"><span class="py-f">print</span>(<span class="py-s">"Hei,"</span>, navn)</span></div>
+</div>
+</sc-if>
+<sc-if value="{{erForslag}}" hint-placeholder-val="{{false}}">
+<div class="kode" role="textbox" aria-multiline="true" aria-label="Kode i main.py" style="position: relative; overflow: visible">
+<div class="kl"><span class="ln" aria-hidden="true">1</span><span class="kt"><span class="py-k">import</span> numpy <span class="py-k">as</span> np</span></div>
+<div class="kl er-aktiv"><span class="ln" aria-hidden="true">2</span><span class="kt">np.lin<span class="markor" aria-hidden="true"></span></span></div>
+<div class="meny" role="listbox" aria-label="Forslag" style="position: absolute; left: 112px; top: 74px; width: 400px; z-index: 2">
+<div class="menyvalg er-aktiv forslag" role="option" aria-selected="true"><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mono" style="font-weight: 700">linspace</span><span class="liten dempet">Lager tall med lik avstand mellom</span></div><span class="merkelapp" style="margin-left: auto">funksjon</span></div>
+<div class="menyvalg forslag" role="option" aria-selected="false"><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mono" style="font-weight: 700">linalg</span><span class="liten dempet">Lineær algebra: matriser og likningssett</span></div><span class="merkelapp" style="margin-left: auto">modul</span></div>
+<div class="menyvalg forslag" role="option" aria-selected="false"><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mono" style="font-weight: 700">log</span><span class="liten dempet">Naturlig logaritme, ln</span></div><span class="merkelapp" style="margin-left: auto">funksjon</span></div>
+<hr>
+<p class="hjelp" style="padding: 2px 12px 4px; font-family: var(--font-tekst)"><span class="tast">Enter</span> setter inn · <span class="tast">F1</span> forklarer · <span class="tast">Esc</span> lukker</p>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{erStor}}" hint-placeholder-val="{{false}}">
+<div class="kode" role="textbox" aria-multiline="true" aria-label="Kode i main.py" style="font-size: 26px; line-height: 40px">
+<div class="kl" style="min-height: 40px"><span class="ln" aria-hidden="true">1</span><span class="kt" style="white-space: pre-wrap; padding-left: 44px; text-indent: -40px"><span class="py-c"># Gjennomsnitt av målingene</span></span></div>
+<div class="kl" style="min-height: 40px"><span class="ln" aria-hidden="true">2</span><span class="kt" style="white-space: pre-wrap; padding-left: 44px; text-indent: -40px">malinger = [<span class="py-n">3</span>, <span class="py-n">7</span>, <span class="py-n">12</span>, <span class="py-n">5</span>]</span></div>
+<div class="kl" style="min-height: 40px"><span class="ln" aria-hidden="true">3</span><span class="kt" style="white-space: pre-wrap; padding-left: 44px; text-indent: -40px">summen = <span class="py-n">0</span></span></div>
+<div class="kl" style="min-height: 40px"><span class="ln" aria-hidden="true">4</span><span class="kt" style="white-space: pre-wrap; padding-left: 44px; text-indent: -40px"><span class="py-k">for</span> m <span class="py-k">in</span> malinger:</span></div>
+<div class="kl" style="min-height: 40px"><span class="ln" aria-hidden="true">5</span><span class="kt" style="white-space: pre-wrap; padding-left: 44px; text-indent: -40px"><span class="innrykk">    </span>summen += m</span></div>
+<div class="kl" style="min-height: 40px"><span class="ln" aria-hidden="true">6</span><span class="kt" style="white-space: pre-wrap; padding-left: 44px; text-indent: -40px"><span class="py-f">print</span>(<span class="py-s">"Summen er"</span>, summen)</span></div>
+<div class="kl er-aktiv" style="min-height: 40px"><span class="ln" aria-hidden="true">7</span><span class="kt" style="white-space: pre-wrap; padding-left: 44px; text-indent: -40px"><span class="py-f">print</span>(<span class="py-s">"Gjennomsnitt:"</span>, summen / <span class="py-f">len</span>(malinger))<span class="markor" aria-hidden="true"></span></span></div>
+</div>
+</sc-if>
+<div class="kodefot">
+<sc-if value="{{iEditor}}" hint-placeholder-val="{{true}}">
+<span><span class="tast">Esc</span> og så <span class="tast">Tab</span> går ut av editoren</span>
+</sc-if>
+<span style="margin-left: auto">{{posisjon}}</span>
+</div>
+</section>
+<div class="delelinje" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Bredden på editoren" aria-valuemin="25" aria-valuemax="75" aria-valuenow="55" aria-valuetext="Editoren 55 prosent, resultatet 45 prosent" title="Dra, eller bruk piltastene, for å endre bredden. Dobbeltklikk gir resultatet hele bredden."><span class="grep" aria-hidden="true"></span></div>
+<section class="kort" aria-label="Resultat" style="width: 626px; height: 824px">
+<div class="korthode" style="gap: 12px; padding-left: 12px">
+<h2 class="skjult">Resultat</h2>
+<sc-if value="{{visKjor}}" hint-placeholder-val="{{true}}">
+<button class="tekstknapp primar" title="Kjør main.py ({{sKjor}})" aria-keyshortcuts="{{aKjor}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Kjør <span class="mono" style="font-weight: 700">main.py</span></button>
+</sc-if>
+<sc-if value="{{erInput}}" hint-placeholder-val="{{false}}">
+<button class="tekstknapp kant" title="Stopp programmet ({{sStopp}})" aria-keyshortcuts="{{aStopp}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stopp</button>
+</sc-if>
+<div aria-live="polite">
+<sc-if value="{{erKjort}}" hint-placeholder-val="{{false}}">
+<span class="statuschip ok"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Ferdig på 0,6 s</span>
+</sc-if>
+<sc-if value="{{erFeil}}" hint-placeholder-val="{{false}}">
+<span class="statuschip feil"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>Stoppet på linje 2</span>
+</sc-if>
+<sc-if value="{{erInput}}" hint-placeholder-val="{{false}}">
+<span class="statuschip kjorer"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>Venter på svar</span>
+</sc-if>
+<sc-if value="{{erForslag}}" hint-placeholder-val="{{false}}">
+<span class="statuschip"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>Klar</span>
+</sc-if>
+<sc-if value="{{erStor}}" hint-placeholder-val="{{false}}">
+<span class="statuschip ok"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Ferdig på 0 s</span>
+</sc-if>
+</div>
+<span style="flex: 1 1 auto"></span>
+<button class="tekstknapp" aria-disabled="{{tomtDisabled}}" title="Tøm resultatet"><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Tøm</button>
+</div>
+<div class="utskrift" aria-live="polite">
+<sc-if value="{{erKjort}}" hint-placeholder-val="{{false}}">
+<div class="figurkort">
+<div class="rad-flex" style="justify-content: space-between"><span style="font: 700 17px/1.3 var(--font-tekst)">Figur 1</span><span class="liten dempet">Laget av plt.show() på linje 9</span></div>
+<sc-if value="{{erOriginal}}" hint-placeholder-val="{{true}}">
+<svg width="100%" viewBox="0 0 640 480" role="img" aria-label="Figur 1, To funksjoner. To kurver, f og g, for x fra −2 til 2. Andreaksen går fra −8,8 til 8,8." style="display: block; border-radius: var(--radius-s)">
+<rect x="0" y="0" width="640" height="480" fill="#ffffff"></rect>
+<path d="M102.5 427.2V432.1M158.9 427.2V432.1M215.3 427.2V432.1M271.6 427.2V432.1M328.0 427.2V432.1M384.4 427.2V432.1M440.7 427.2V432.1M497.1 427.2V432.1M553.5 427.2V432.1M80.0 399.9H75.1M80.0 347.4H75.1M80.0 294.9H75.1M80.0 242.4H75.1M80.0 189.9H75.1M80.0 137.4H75.1M80.0 84.9H75.1" stroke="#000000" stroke-width="1.1" fill="none"></path>
+<text x="102.5" y="447.4" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">−2.0</text>
+<text x="158.9" y="447.4" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">−1.5</text>
+<text x="215.3" y="447.4" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">−1.0</text>
+<text x="271.6" y="447.4" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">−0.5</text>
+<text x="328.0" y="447.4" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">0.0</text>
+<text x="384.4" y="447.4" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">0.5</text>
+<text x="440.7" y="447.4" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">1.0</text>
+<text x="497.1" y="447.4" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">1.5</text>
+<text x="553.5" y="447.4" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">2.0</text>
+<text x="71.6" y="404.8" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">−7.5</text>
+<text x="71.6" y="352.3" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">−5.0</text>
+<text x="71.6" y="299.8" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">−2.5</text>
+<text x="71.6" y="247.3" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">0.0</text>
+<text x="71.6" y="194.8" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">2.5</text>
+<text x="71.6" y="142.3" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">5.0</text>
+<text x="71.6" y="89.8" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">7.5</text>
+<text x="328.0" y="49.3" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 16.7px; fill: #000000">To funksjoner</text>
+<path d="M102.5 158.4L108.2 162.5L113.8 166.6L119.5 170.5L125.1 174.4L130.7 178.1L136.4 181.7L142.0 185.2L147.6 188.6L153.3 191.9L158.9 195.2L164.5 198.2L170.2 201.2L175.8 204.1L181.5 206.9L187.1 209.6L192.7 212.2L198.4 214.6L204.0 217.0L209.6 219.2L215.3 221.4L220.9 223.4L226.5 225.4L232.2 227.2L237.8 229.0L243.5 230.6L249.1 232.1L254.7 233.5L260.4 234.8L266.0 236.0L271.6 237.2L277.3 238.1L282.9 239.0L288.5 239.8L294.2 240.5L299.8 241.1L305.5 241.6L311.1 241.9L316.7 242.2L322.4 242.3L328.0 242.4L333.6 242.3L339.3 242.2L344.9 241.9L350.5 241.6L356.2 241.1L361.8 240.5L367.5 239.8L373.1 239.0L378.7 238.1L384.4 237.2L390.0 236.0L395.6 234.8L401.3 233.5L406.9 232.1L412.5 230.6L418.2 229.0L423.8 227.2L429.5 225.4L435.1 223.4L440.7 221.4L446.4 219.2L452.0 217.0L457.6 214.6L463.3 212.2L468.9 209.6L474.5 206.9L480.2 204.1L485.8 201.2L491.5 198.2L497.1 195.2L502.7 191.9L508.4 188.6L514.0 185.2L519.6 181.7L525.3 178.1L530.9 174.4L536.5 170.5L542.2 166.6L547.8 162.5L553.5 158.4" stroke="#1f77b4" stroke-width="2.08" fill="none" stroke-linejoin="round" stroke-linecap="square"></path>
+<path d="M102.5 410.4L108.2 398.1L113.8 386.4L119.5 375.4L125.1 364.9L130.7 354.9L136.4 345.6L142.0 336.7L147.6 328.4L153.3 320.6L158.9 313.3L164.5 306.4L170.2 300.0L175.8 294.1L181.5 288.5L187.1 283.4L192.7 278.7L198.4 274.3L204.0 270.4L209.6 266.7L215.3 263.4L220.9 260.4L226.5 257.7L232.2 255.3L237.8 253.2L243.5 251.3L249.1 249.6L254.7 248.2L260.4 246.9L266.0 245.9L271.6 245.0L277.3 244.3L282.9 243.7L288.5 243.3L294.2 243.0L299.8 242.7L305.5 242.6L311.1 242.5L316.7 242.4L322.4 242.4L328.0 242.4L333.6 242.4L339.3 242.4L344.9 242.3L350.5 242.2L356.2 242.1L361.8 241.8L367.5 241.5L373.1 241.1L378.7 240.5L384.4 239.8L390.0 238.9L395.6 237.9L401.3 236.6L406.9 235.2L412.5 233.5L418.2 231.6L423.8 229.5L429.5 227.1L435.1 224.4L440.7 221.4L446.4 218.1L452.0 214.4L457.6 210.5L463.3 206.1L468.9 201.4L474.5 196.3L480.2 190.7L485.8 184.8L491.5 178.4L497.1 171.5L502.7 164.2L508.4 156.4L514.0 148.1L519.6 139.2L525.3 129.9L530.9 119.9L536.5 109.4L542.2 98.4L547.8 86.7L553.5 74.4" stroke="#ff7f0e" stroke-width="2.08" fill="none" stroke-linejoin="round" stroke-linecap="square"></path>
+<rect x="80" y="57.6" width="496" height="369.6" fill="none" stroke="#000000" stroke-width="1.1"></rect>
+<rect x="86.9" y="64.5" width="66" height="49.0" rx="3" fill="#ffffff" fill-opacity="0.8" stroke="#cccccc" stroke-width="1.1"></rect>
+<path d="M92.4 79.2h27.8" stroke="#1f77b4" stroke-width="2.08"></path>
+<text x="131.2" y="84.1" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">f</text>
+<path d="M92.4 98.8h27.8" stroke="#ff7f0e" stroke-width="2.08"></path>
+<text x="131.2" y="103.6" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 13.9px; fill: #000000">g</text>
+</svg>
+</sc-if>
+<sc-if value="{{erLettlest}}" hint-placeholder-val="{{false}}">
+<svg width="100%" viewBox="0 0 640 480" role="img" aria-label="Figur 1, To funksjoner. To kurver, f og g, for x fra −2 til 2. Andreaksen går fra −8,8 til 8,8." style="display: block; border-radius: var(--radius-s)">
+<rect x="0" y="0" width="640" height="480" fill="#ffffff"></rect>
+<path d="M102.5 427.2V432.1M158.9 427.2V432.1M215.3 427.2V432.1M271.6 427.2V432.1M328.0 427.2V432.1M384.4 427.2V432.1M440.7 427.2V432.1M497.1 427.2V432.1M553.5 427.2V432.1M80.0 399.9H75.1M80.0 347.4H75.1M80.0 294.9H75.1M80.0 242.4H75.1M80.0 189.9H75.1M80.0 137.4H75.1M80.0 84.9H75.1" stroke="#000000" stroke-width="1.1" fill="none"></path>
+<text x="102.5" y="450.9" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">−2.0</text>
+<text x="158.9" y="450.9" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">−1.5</text>
+<text x="215.3" y="450.9" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">−1.0</text>
+<text x="271.6" y="450.9" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">−0.5</text>
+<text x="328.0" y="450.9" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">0.0</text>
+<text x="384.4" y="450.9" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">0.5</text>
+<text x="440.7" y="450.9" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">1.0</text>
+<text x="497.1" y="450.9" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">1.5</text>
+<text x="553.5" y="450.9" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">2.0</text>
+<text x="71.6" y="406.2" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">−7.5</text>
+<text x="71.6" y="353.7" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">−5.0</text>
+<text x="71.6" y="301.2" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">−2.5</text>
+<text x="71.6" y="248.7" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">0.0</text>
+<text x="71.6" y="196.2" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">2.5</text>
+<text x="71.6" y="143.7" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">5.0</text>
+<text x="71.6" y="91.2" text-anchor="end" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">7.5</text>
+<text x="328.0" y="49.3" text-anchor="middle" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 22px; fill: #000000">To funksjoner</text>
+<path d="M102.5 158.4L108.2 162.5L113.8 166.6L119.5 170.5L125.1 174.4L130.7 178.1L136.4 181.7L142.0 185.2L147.6 188.6L153.3 191.9L158.9 195.2L164.5 198.2L170.2 201.2L175.8 204.1L181.5 206.9L187.1 209.6L192.7 212.2L198.4 214.6L204.0 217.0L209.6 219.2L215.3 221.4L220.9 223.4L226.5 225.4L232.2 227.2L237.8 229.0L243.5 230.6L249.1 232.1L254.7 233.5L260.4 234.8L266.0 236.0L271.6 237.2L277.3 238.1L282.9 239.0L288.5 239.8L294.2 240.5L299.8 241.1L305.5 241.6L311.1 241.9L316.7 242.2L322.4 242.3L328.0 242.4L333.6 242.3L339.3 242.2L344.9 241.9L350.5 241.6L356.2 241.1L361.8 240.5L367.5 239.8L373.1 239.0L378.7 238.1L384.4 237.2L390.0 236.0L395.6 234.8L401.3 233.5L406.9 232.1L412.5 230.6L418.2 229.0L423.8 227.2L429.5 225.4L435.1 223.4L440.7 221.4L446.4 219.2L452.0 217.0L457.6 214.6L463.3 212.2L468.9 209.6L474.5 206.9L480.2 204.1L485.8 201.2L491.5 198.2L497.1 195.2L502.7 191.9L508.4 188.6L514.0 185.2L519.6 181.7L525.3 178.1L530.9 174.4L536.5 170.5L542.2 166.6L547.8 162.5L553.5 158.4" stroke="#0072B2" stroke-width="4" fill="none" stroke-linejoin="round" stroke-linecap="square"></path>
+<path d="M102.5 410.4L108.2 398.1L113.8 386.4L119.5 375.4L125.1 364.9L130.7 354.9L136.4 345.6L142.0 336.7L147.6 328.4L153.3 320.6L158.9 313.3L164.5 306.4L170.2 300.0L175.8 294.1L181.5 288.5L187.1 283.4L192.7 278.7L198.4 274.3L204.0 270.4L209.6 266.7L215.3 263.4L220.9 260.4L226.5 257.7L232.2 255.3L237.8 253.2L243.5 251.3L249.1 249.6L254.7 248.2L260.4 246.9L266.0 245.9L271.6 245.0L277.3 244.3L282.9 243.7L288.5 243.3L294.2 243.0L299.8 242.7L305.5 242.6L311.1 242.5L316.7 242.4L322.4 242.4L328.0 242.4L333.6 242.4L339.3 242.4L344.9 242.3L350.5 242.2L356.2 242.1L361.8 241.8L367.5 241.5L373.1 241.1L378.7 240.5L384.4 239.8L390.0 238.9L395.6 237.9L401.3 236.6L406.9 235.2L412.5 233.5L418.2 231.6L423.8 229.5L429.5 227.1L435.1 224.4L440.7 221.4L446.4 218.1L452.0 214.4L457.6 210.5L463.3 206.1L468.9 201.4L474.5 196.3L480.2 190.7L485.8 184.8L491.5 178.4L497.1 171.5L502.7 164.2L508.4 156.4L514.0 148.1L519.6 139.2L525.3 129.9L530.9 119.9L536.5 109.4L542.2 98.4L547.8 86.7L553.5 74.4" stroke="#D55E00" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="14 8"></path>
+<circle cx="102.5" cy="158.4" r="6" fill="#0072B2" stroke="#ffffff" stroke-width="1.5"></circle><rect x="97.0" y="404.9" width="11" height="11" fill="#D55E00" stroke="#ffffff" stroke-width="1.5"></rect><circle cx="158.9" cy="195.2" r="6" fill="#0072B2" stroke="#ffffff" stroke-width="1.5"></circle><rect x="153.4" y="307.8" width="11" height="11" fill="#D55E00" stroke="#ffffff" stroke-width="1.5"></rect><circle cx="215.3" cy="221.4" r="6" fill="#0072B2" stroke="#ffffff" stroke-width="1.5"></circle><rect x="209.8" y="257.9" width="11" height="11" fill="#D55E00" stroke="#ffffff" stroke-width="1.5"></rect><circle cx="271.6" cy="237.2" r="6" fill="#0072B2" stroke="#ffffff" stroke-width="1.5"></circle><rect x="266.1" y="239.5" width="11" height="11" fill="#D55E00" stroke="#ffffff" stroke-width="1.5"></rect><circle cx="328.0" cy="242.4" r="6" fill="#0072B2" stroke="#ffffff" stroke-width="1.5"></circle><rect x="322.5" y="236.9" width="11" height="11" fill="#D55E00" stroke="#ffffff" stroke-width="1.5"></rect><circle cx="384.4" cy="237.2" r="6" fill="#0072B2" stroke="#ffffff" stroke-width="1.5"></circle><rect x="378.9" y="234.3" width="11" height="11" fill="#D55E00" stroke="#ffffff" stroke-width="1.5"></rect><circle cx="440.7" cy="221.4" r="6" fill="#0072B2" stroke="#ffffff" stroke-width="1.5"></circle><rect x="435.2" y="215.9" width="11" height="11" fill="#D55E00" stroke="#ffffff" stroke-width="1.5"></rect><circle cx="497.1" cy="195.2" r="6" fill="#0072B2" stroke="#ffffff" stroke-width="1.5"></circle><rect x="491.6" y="166.0" width="11" height="11" fill="#D55E00" stroke="#ffffff" stroke-width="1.5"></rect><circle cx="553.5" cy="158.4" r="6" fill="#0072B2" stroke="#ffffff" stroke-width="1.5"></circle><rect x="548.0" y="68.9" width="11" height="11" fill="#D55E00" stroke="#ffffff" stroke-width="1.5"></rect>
+<text x="584" y="166" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 22px; font-weight: 700; fill: #0072B2">f</text>
+<text x="584" y="82" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 22px; font-weight: 700; fill: #D55E00">g</text>
+<rect x="80" y="57.6" width="496" height="369.6" fill="none" stroke="#000000" stroke-width="1.1"></rect>
+<rect x="86.9" y="64.5" width="104" height="62" rx="3" fill="#ffffff" fill-opacity="0.8" stroke="#cccccc" stroke-width="1.1"></rect>
+<path d="M92.4 82.5h40" stroke="#0072B2" stroke-width="4"></path>
+<circle cx="112.4" cy="82.5" r="6" fill="#0072B2" stroke="#ffffff" stroke-width="1.5"></circle>
+<text x="143.4" y="88.8" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">f</text>
+<path d="M92.4 108.5h40" stroke="#D55E00" stroke-width="4" stroke-dasharray="10 6"></path>
+<rect x="106.9" y="103.0" width="11" height="11" fill="#D55E00" stroke="#ffffff" stroke-width="1.5"></rect>
+<text x="143.4" y="114.8" style="font-family: 'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif; font-size: 18px; fill: #000000">g</text>
+</svg>
+</sc-if>
+<sc-if value="{{erLettlest}}" hint-placeholder-val="{{false}}">
+<div class="tilpasset" role="note">
+<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0"><b>Tilpasset av SkoleCAS.</b> Figuren ser annerledes ut enn det koden din tegner. Vi har lagt til tykkere linjer, merker, andre farger og større tekst for å gjøre den lettere å lese. Tallene og kurvene er de samme.</p>
+<div class="knapperad" style="gap: 4px 20px"><button class="lenkeknapp">Slik gjør du det selv i koden</button><button class="lenkeknapp">Slå av under Visning</button></div>
+</div>
+</div>
+</sc-if>
+
+<div class="knapperad" style="gap: 4px; margin-left: -12px">
+<button class="tekstknapp"><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Kopier</button>
+<button class="tekstknapp"><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Lagre …</button>
+<button class="tekstknapp" aria-haspopup="dialog"><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Send til Graf</button>
+</div>
+</div>
+<div>Ferdig tegnet</div>
+</sc-if>
+<sc-if value="{{erFeil}}" hint-placeholder-val="{{false}}">
+<div class="feilkort" role="alert">
+<div class="rad-flex" style="align-items: flex-start; gap: 12px"><svg class="ik" style="color: var(--penn); margin-top: 3px" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg><h3 style="margin: 0; font: 700 20px/1.3 var(--font-display)">Python kjenner ikke navnet «raduis»</h3></div>
+<p style="margin: 0; padding-left: 34px">Mente du <b>radius</b>? Sjekk stavemåten, og at variabelen er laget før linjen som bruker den.</p>
+<div class="knapperad" style="padding-left: 34px">
+<button class="tekstknapp kant" style="background: var(--flate)">Bytt til <span class="mono">radius</span></button>
+<button class="tekstknapp kant" style="background: var(--flate)">Gå til linje 2</button>
+</div>
+<details class="sammenlegg" style="padding-left: 34px"><summary><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Vis feilmeldingen fra Python</summary><pre class="mono" style="margin: 4px 0 0; font-size: 15px; white-space: pre-wrap">NameError: name 'raduis' is not defined. Did you mean: 'radius'?</pre></details>
+</div>
+</sc-if>
+<sc-if value="{{erInput}}" hint-placeholder-val="{{false}}">
+<div>Hva heter du?</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label class="skjult" for="py-svar">Svar til programmet</label>
+<div class="inntasting er-fokus">
+<input id="py-svar" placeholder="Skriv svaret, og trykk Enter">
+<button class="sendknapp" aria-label="Send svaret (Enter)" title="Send svaret (Enter)"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{erForslag}}" hint-placeholder-val="{{false}}">
+<div style="flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; font-family: var(--font-tekst)">
+<svg class="ik" style="width: 40px; height: 40px; stroke-width: 1.6; color: var(--blekk-dempet)" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>
+<p style="margin: 0; font: 700 20px/1.3 var(--font-display)">Resultatet kommer her</p>
+<p class="hjelp" style="max-width: 22em">Trykk «Kjør main.py», eller <span class="tast">{{modTast}}</span> + <span class="tast">{{enterTast}}</span>, for å kjøre programmet.</p>
+</div>
+</sc-if>
+<sc-if value="{{erStor}}" hint-placeholder-val="{{false}}">
+<div style="font-size: 26px; line-height: 40px">Summen er 27<br>Gjennomsnitt: 6.75</div>
+</sc-if>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["light","dark"],"default":"light"},"tilstand":{"editor":"enum","options":["kjort","feil","input","forslag","storskjerm"],"default":"kjort"},"figur":{"editor":"enum","options":["python","lettlest"],"default":"python"},"plattform":{"editor":"enum","options":["windows","mac","chromebook"],"default":"windows"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const t = this.props.tilstand ?? 'kjort';
+const mac = this.props.plattform === 'mac';
+const sx = (x) => 310 + x * 135;
+const sy = (y) => 150 - y * 12.5;
+const kurve = (f) => {
+let d = '';
+for (let i = 0; i <= 80; i++) {
+const x = -2 + 4 * i / 80;
+d += (i === 0 ? 'M' : 'L') + sx(x).toFixed(1) + ' ' + sy(f(x)).toFixed(1);
+}
+return d;
+};
+const pos = { kjort: 'Linje 10, kolonne 25', feil: 'Linje 2, kolonne 16', input: 'Linje 1, kolonne 1', forslag: 'Linje 2, kolonne 7', storskjerm: 'Linje 7, kolonne 52' };
+return {
+tema: this.props.tema ?? 'light',
+erKjort: t === 'kjort', erFeil: t === 'feil', erInput: t === 'input', erForslag: t === 'forslag', erStor: t === 'storskjerm',
+visKjor: t !== 'input',
+sKjor: mac ? '⌘ + Enter' : 'Ctrl + Enter', aKjor: mac ? 'Meta+Enter' : 'Control+Enter', sStopp: mac ? '⌘ + .' : 'Ctrl + .', aStopp: mac ? 'Meta+.' : 'Control+.', modTast: mac ? '⌘' : 'Ctrl', enterTast: mac ? 'Return' : 'Enter',
+erLettlest: this.props.figur === 'lettlest', erOriginal: this.props.figur !== 'lettlest',
+iEditor: t === 'kjort' || t === 'forslag' || t === 'storskjerm',
+tomtDisabled: t === 'forslag' ? 'true' : 'false',
+storTrykket: t === 'storskjerm' ? 'true' : 'false',
+posisjon: pos[t] || '',
+k1: kurve((x) => x * x),
+k2: kurve((x) => x * x * x)
+};
+}
+}
+</script>
+</body>
+</html>

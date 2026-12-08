@@ -1,5 +1,7 @@
 # Prototype: Python-kjøringen i Tauri (fra SkolePy)
 
+> Status: det prototypen viste, er bygget inn i appen: kjøringen i `ui/src/python/`, delt minne i `shared.ts`, CSP i `src-tauri/tauri.conf.json` og selvtesten i `src-tauri/src/selftest.rs`. `spike/tauri` finnes ikke i dette repoet. Windows og Linux er ikke testet her.
+
 > Prototypen `spike/tauri` ble liggende i SkolePy-repoet og er ikke med i SkoleCAS. Teksten beholdes
 > fordi den dokumenterer hva som ble bekreftet om WKWebView, CSP og delt minne. Selvtesten i den
 > ekte appen står i `python-selvtest.md`.

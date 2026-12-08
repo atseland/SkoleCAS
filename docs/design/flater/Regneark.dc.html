@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Regneark med statistikk</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app" data-theme="light">
+<dc-import name="Toppfelt" modus="Regneark" hint-size="1440px,64px"></dc-import>
+<div class="kropp">
+<section class="panel" aria-label="Regneark" style="width: 680px">
+<dc-import name="Panelfaner" tittel="Regneark" grafikk="vist" bredde="680" hint-size="680px,60px"></dc-import>
+<div class="verktoyrad">
+<button class="tekstknapp kant"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Importer CSV …</button>
+<button class="tekstknapp kant"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"></path></svg>Eksporter CSV …</button>
+<button class="tekstknapp kant" aria-pressed="true"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"></path></svg>Statistikk og regresjon …</button>
+</div>
+<div style="display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--linje)">
+<label class="ls-skjult" for="ra-ref">Valgte celler</label>
+<input id="ra-ref" class="felt liten-felt" value="A1:A8" style="width: 110px">
+<label class="ls-skjult" for="ra-inn">Innhold i cellen</label>
+<input id="ra-inn" class="felt liten-felt" value="2">
+</div>
+<div class="panelinnhold">
+<div role="table" aria-label="Regneark" style="font: 400 16px/1 var(--font-mono); color: var(--blekk); border-top: 1px solid var(--linje)">
+<div role="row" style="display: flex">
+<span role="columnheader" style="width: 52px; height: 40px; box-sizing: border-box; border-right: 1px solid var(--linje); border-bottom: 1px solid var(--linje); background: var(--papir)"><span class="ls-skjult">Rad</span></span>
+<sc-for list="{{kolonner}}" as="k" hint-placeholder-count="7">
+<span role="columnheader" style="width: 86px; height: 40px; box-sizing: border-box; border-right: 1px solid var(--linje); border-bottom: 1px solid var(--linje); display: grid; place-items: center; background: {{k.bg}}; font: 700 15px/1 var(--font-tekst)">{{k.navn}}</span>
+</sc-for>
+</div>
+<sc-for list="{{rader}}" as="r" hint-placeholder-count="14">
+<div role="row" style="display: flex">
+<span role="rowheader" style="width: 52px; height: 40px; box-sizing: border-box; border-right: 1px solid var(--linje); border-bottom: 1px solid var(--linje); display: grid; place-items: center; background: {{r.bg}}; font-size: 15px; color: var(--blekk-dempet)">{{r.nr}}</span>
+<span role="cell" style="width: 86px; height: 40px; box-sizing: border-box; border-right: 1px solid var(--linje); border-bottom: 1px solid var(--linje); display: flex; align-items: center; justify-content: flex-end; padding: 0 10px; background: {{r.abg}}; box-shadow: {{r.akant}}">{{r.a}}</span>
+<span role="cell" style="width: 86px; height: 40px; box-sizing: border-box; border-right: 1px solid var(--linje); border-bottom: 1px solid var(--linje)"></span>
+<span role="cell" style="width: 86px; height: 40px; box-sizing: border-box; border-right: 1px solid var(--linje); border-bottom: 1px solid var(--linje)"></span>
+<span role="cell" style="width: 86px; height: 40px; box-sizing: border-box; border-right: 1px solid var(--linje); border-bottom: 1px solid var(--linje)"></span>
+<span role="cell" style="width: 86px; height: 40px; box-sizing: border-box; border-right: 1px solid var(--linje); border-bottom: 1px solid var(--linje)"></span>
+<span role="cell" style="width: 86px; height: 40px; box-sizing: border-box; border-right: 1px solid var(--linje); border-bottom: 1px solid var(--linje)"></span>
+<span role="cell" style="width: 86px; height: 40px; box-sizing: border-box; border-right: 1px solid var(--linje); border-bottom: 1px solid var(--linje)"></span>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+<div style="position: relative; width: 724px; height: 824px">
+<dc-import name="Grafikk" variant="tom" bredde="724" hoyde="824" hint-size="724px,824px"></dc-import>
+</div>
+</div>
+<div class="scrim" aria-hidden="true"></div>
+<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="stat-tittel" style="position: absolute; left: 340px; top: 150px; width: 760px">
+<div class="dialoghode">
+<div>
+<h2 id="stat-tittel">Statistikk for A1:A8</h2>
+<p class="hjelp">8 tall fra kolonne A</p>
+</div>
+<button class="ikonknapp" aria-label="Lukk" title="Lukk"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</div>
+<div class="rad-flex" style="gap: 16px">
+<div class="segment" role="group" aria-label="Analyse">
+<button aria-pressed="true">Én variabel</button>
+<button aria-pressed="false">Regresjon</button>
+</div>
+<p class="hjelp" style="max-width: 300px">Regresjon trenger to kolonner. Merk for eksempel A1:B8.</p>
+</div>
+<div style="display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px">
+<dl style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0; margin: 0; font-size: 17px">
+<dt style="padding: 8px 0; border-bottom: 1px solid var(--linje)">Antall</dt><dd class="mono" style="margin: 0; padding: 8px 0; border-bottom: 1px solid var(--linje); text-align: right">8</dd>
+<dt style="padding: 8px 0; border-bottom: 1px solid var(--linje)">Sum</dt><dd class="mono" style="margin: 0; padding: 8px 0; border-bottom: 1px solid var(--linje); text-align: right">40</dd>
+<dt style="padding: 8px 0; border-bottom: 1px solid var(--linje)">Gjennomsnitt</dt><dd class="mono" style="margin: 0; padding: 8px 0; border-bottom: 1px solid var(--linje); text-align: right">5</dd>
+<dt style="padding: 8px 0; border-bottom: 1px solid var(--linje)">Median</dt><dd class="mono" style="margin: 0; padding: 8px 0; border-bottom: 1px solid var(--linje); text-align: right">4.5</dd>
+<dt style="padding: 8px 0; border-bottom: 1px solid var(--linje)">Minste</dt><dd class="mono" style="margin: 0; padding: 8px 0; border-bottom: 1px solid var(--linje); text-align: right">2</dd>
+<dt style="padding: 8px 0; border-bottom: 1px solid var(--linje)">Største</dt><dd class="mono" style="margin: 0; padding: 8px 0; border-bottom: 1px solid var(--linje); text-align: right">9</dd>
+<dt style="padding: 8px 0; border-bottom: 1px solid var(--linje)">Nedre kvartil</dt><dd class="mono" style="margin: 0; padding: 8px 0; border-bottom: 1px solid var(--linje); text-align: right">4</dd>
+<dt style="padding: 8px 0; border-bottom: 1px solid var(--linje)">Øvre kvartil</dt><dd class="mono" style="margin: 0; padding: 8px 0; border-bottom: 1px solid var(--linje); text-align: right">6</dd>
+<dt style="padding: 8px 0; border-bottom: 1px solid var(--linje)">Standardavvik, utvalg</dt><dd class="mono" style="margin: 0; padding: 8px 0; border-bottom: 1px solid var(--linje); text-align: right">2.13809</dd>
+<dt style="padding: 8px 0">Standardavvik, populasjon</dt><dd class="mono" style="margin: 0; padding: 8px 0; text-align: right">2</dd>
+</dl>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h3 class="gruppetittel">Histogram</h3>
+<svg width="352" height="170" viewBox="0 0 352 170" role="img" aria-label="Histogram: 1 verdi mellom 2 og 4, 5 verdier mellom 4 og 6, 1 mellom 6 og 8 og 1 mellom 8 og 10.">
+<path class="g-rute" d="M30 30H340M30 70H340M30 110H340"></path>
+<path d="M34 142h74v-20H34zM112 142h74V42h-74zM190 142h74v-20h-74zM268 142h74v-20h-74z" style="fill: var(--matte-flate); stroke: var(--matte); stroke-width: 2"></path>
+<path class="g-akse" d="M30 142H344"></path>
+<text class="g-tall" x="71" y="114" text-anchor="middle">1</text>
+<text class="g-tall" x="149" y="34" text-anchor="middle">5</text>
+<text class="g-tall" x="227" y="114" text-anchor="middle">1</text>
+<text class="g-tall" x="305" y="114" text-anchor="middle">1</text>
+<text class="g-tall" x="34" y="162" text-anchor="middle">2</text>
+<text class="g-tall" x="112" y="162" text-anchor="middle">4</text>
+<text class="g-tall" x="190" y="162" text-anchor="middle">6</text>
+<text class="g-tall" x="268" y="162" text-anchor="middle">8</text>
+<text class="g-tall" x="342" y="162" text-anchor="middle">10</text>
+</svg>
+<h3 class="gruppetittel">Boksplott</h3>
+<svg width="352" height="80" viewBox="0 0 352 80" role="img" aria-label="Boksplott: minste 2, nedre kvartil 4, median 4,5, øvre kvartil 6, største 9.">
+<path d="M34 28V52M34 40H112M190 40H307M307 28V52" style="fill: none; stroke: var(--blekk); stroke-width: 2"></path>
+<path d="M112 22h78v36h-78z" style="fill: var(--matte-flate); stroke: var(--matte); stroke-width: 2"></path>
+<path d="M131.5 22v36" style="stroke: var(--blekk); stroke-width: 3"></path>
+<text class="g-tall" x="34" y="74" text-anchor="middle">2</text>
+<text class="g-tall" x="112" y="74" text-anchor="middle">4</text>
+<text class="g-tall" x="138" y="14" text-anchor="middle">4.5</text>
+<text class="g-tall" x="190" y="74" text-anchor="middle">6</text>
+<text class="g-tall" x="307" y="74" text-anchor="middle">9</text>
+</svg>
+</div>
+</div>
+<div class="dialogfot">
+<button class="tekstknapp kant venstre"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>Kopier tallene</button>
+<x-import component-from-global-scope="LektorSeland.Knapp" variant="primar">Lukk</x-import>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const data = [2, 4, 4, 4, 5, 5, 7, 9];
+const kolonner = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n) => ({ navn: n, bg: n === 'A' ? 'var(--matte-flate)' : 'var(--papir)' }));
+const rader = [];
+for (let i = 1; i <= 14; i++) {
+const iA = i <= 8;
+rader.push({
+nr: String(i),
+bg: iA ? 'var(--matte-flate)' : 'var(--papir)',
+a: iA ? String(data[i - 1]) : '',
+abg: iA ? 'var(--matte-flate)' : 'transparent',
+akant: iA ? 'inset 2px 0 0 var(--blekk), inset -2px 0 0 var(--blekk)' + (i === 1 ? ', inset 0 2px 0 var(--blekk)' : '') + (i === 8 ? ', inset 0 -2px 0 var(--blekk)' : '') : 'none'
+});
+}
+return { kolonner, rader };
+}
+}
+</script>
+</body>
+</html>

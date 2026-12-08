@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Toppfelt</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<header style="width: 1440px; height: 64px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 12px 0 16px; background: var(--papir); color: var(--blekk); font-family: var(--font-tekst)">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="display: inline-flex; align-items: center; gap: 10px">
+<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x="0.5" y="0.5" width="31" height="31" rx="9" fill="#0d2044" stroke="#44b6ad" stroke-opacity="0.35"></rect><path d="M7 22c3.5 0 4.5-11 9-11s5.5 11 9 11" fill="none" stroke="#44b6ad" stroke-width="2.6" stroke-linecap="round"></path><circle cx="16" cy="11" r="2.6" fill="#f1b555"></circle></svg>
+<span style="font: 800 21px/1 var(--font-display); letter-spacing: -0.02em">SkoleCAS</span>
+</span>
+<button class="filknapp" aria-haspopup="menu" aria-expanded="{{arkivApen}}" aria-label="Arkiv: {{dokument}}, {{status}}">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font: 700 16px/1.2 var(--font-tekst)">{{dokument}}</span>
+<span style="font: 500 13px/1.2 var(--font-tekst); color: var(--blekk-dempet)">{{status}}</span>
+</span>
+<svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+</div>
+<nav style="align-self: stretch; display: flex">
+<div role="tablist" aria-label="Arbeidsområde" style="display: flex; align-items: center; gap: 2px">
+<sc-for list="{{faner}}" as="fane" hint-placeholder-count="8">
+<button type="button" class="fane hovedfane" role="tab" aria-selected="{{fane.trykket}}">{{fane.navn}}</button>
+</sc-for>
+</div>
+</nav>
+<div style="display: flex; align-items: center; gap: 4px">
+<button class="ikonknapp" aria-label="Angre" title="Angre"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h11a5 5 0 0 1 0 10h-3"></path></svg></button>
+<button class="ikonknapp" aria-label="Gjør om" title="Gjør om"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"></path><path d="M20 9H9a5 5 0 0 0 0 10h3"></path></svg></button>
+<span aria-hidden="true" style="width: 1px; height: 24px; margin: 0 6px; background: var(--linje)"></span>
+<button class="tekstknapp" aria-haspopup="dialog" aria-expanded="{{visningApen}}" aria-pressed="{{visningApen}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5.2 14h7.6"></path><path d="M15.5 19l3-8 3 8M16.6 16.3h3.8"></path></svg>Visning<svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+</div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"modus":{"editor":"enum","options":["CAS","Graf","Geometri","3D","Regneark","Python","Sannsynlighet","Kalkulator"],"default":"Graf"},"dokument":{"editor":null,"default":"Uten navn"},"status":{"editor":null,"default":"Ikke lagret"},"arkiv":{"editor":"boolean","default":false},"visning":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":64}}'>
+class Component extends DCLogic {
+renderVals() {
+const modus = this.props.modus ?? 'Graf';
+const navn = ['CAS', 'Graf', 'Geometri', '3D', 'Regneark', 'Python', 'Sannsynlighet', 'Kalkulator'];
+return {
+faner: navn.map((n) => ({ navn: n, trykket: n === modus ? 'true' : 'false' })),
+dokument: this.props.dokument ?? 'Uten navn',
+status: this.props.status ?? 'Ikke lagret',
+arkivApen: this.props.arkiv ? 'true' : 'false',
+visningApen: (this.props.visning === true || this.props.visning === 'true') ? 'true' : 'false'
+};
+}
+}
+</script>
+</body>
+</html>

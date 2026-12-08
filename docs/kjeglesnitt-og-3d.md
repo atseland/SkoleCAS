@@ -6,8 +6,8 @@
 
 En likning av andre grad i `x` og `y` blir et **kjeglesnitt**: `x^2/9 + y^2/4 = 1`, `y^2 = 4x`,
 `x y = 1`, `x = y^2` og generelt `a x^2 + b x y + c y^2 + d x + e y + f = 0` (frie bokstaver blir
-glidere; `e` er Eulers tall). Undertypen – sirkel, ellipse, hyperbel, parabel eller utartet (to
-linjer, én linje, ett punkt, ingen punkter) – følger verdiene og kan skifte når en glider dras.
+glidere; `e` er Eulers tall). Undertypen (sirkel, ellipse, hyperbel, parabel eller utartet: to
+linjer, én linje, ett punkt, ingen punkter) følger verdiene og kan skifte når en glider dras.
 
 Likningen kan få et navn med kolon, `k: x^2/16 + y^2/4 = 1`, og navnet brukes i kommandoer:
 `Skjæring(k, y = x/2 + 1)`. Argumenter kan skrives rett inn i alle kommandoer i planet:
@@ -46,8 +46,8 @@ Verktøyene Ellipse, Hyperbel, Parabel og Kjeglesnitt gjennom fem punkter ligger
 
 Utforsk viser standardformen, med brøker når alle tallene er det (også for dreide kurver med
 rasjonale akser: `x y = 1` vises som `(x + y)^2/4 - (x - y)^2/4 = 1`). Menyen på raden bytter til
-generell form og tilbake; valget lagres med dokumentet. Kurvene tegnes fra parametriseringen – ikke
-sporet i et rutenett – så ellipsen er lukket og hyperbelen har to adskilte grener. Asymptoter
+generell form og tilbake; valget lagres med dokumentet. Kurvene tegnes fra parametriseringen, ikke
+sporet i et rutenett, så ellipsen er lukket og hyperbelen har to adskilte grener. Asymptoter
 tegnes når de lages med `Asymptote`.
 
 ## 3D

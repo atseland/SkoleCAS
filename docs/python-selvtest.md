@@ -8,7 +8,7 @@ grafikk» gjennom motoren.
 
 - `SKOLECAS_SELFTEST=1` slår den på. Appen starter som vanlig med synlig vindu, men
   datamappa (innstillinger, nylige filer, sikkerhetskopi, perspektiver, verktøybibliotek) er
-  `$TMPDIR/skolecas-selftest-<pid>`, som slettes ved avslutning. Brukerens egen datamappe røres ikke.
+  en ny mappe `skolecas-selftest-<pid>-…` i den midlertidige mappa, som slettes ved avslutning. Brukerens egen datamappe røres ikke.
   Selvtesten gjør dessuten `localStorage.setItem/removeItem/clear` om til ingenting.
 - Rust (`src-tauri/src/selftest.rs`) registrerer kommandoene `selftest_config`, `selftest_log` og
   `selftest_report` bare i denne modusen. Grensesnittet (`ui/src/index.tsx`) spør `selftest_config`;

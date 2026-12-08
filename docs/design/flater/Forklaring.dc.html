@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Forklaring</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app" data-theme="light">
+<dc-import name="Toppfelt" modus="Geometri" hint-size="1440px,64px"></dc-import>
+<div class="kropp">
+<section class="panel" aria-label="Forklaring" style="width: 640px">
+<dc-import name="Panelfaner" tittel="Steg for steg" tilbake="Utforsk" bredde="640" hint-size="640px,60px"></dc-import>
+<div class="verktoyrad" role="group" aria-label="Spill av konstruksjonen">
+<button class="ikonknapp kant" aria-label="Første steg" title="Første steg"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6l-6 6 6 6M7 6v12"></path></svg></button>
+<button class="ikonknapp kant" aria-label="Forrige steg" title="Forrige steg"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<button class="tekstknapp primar"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>Spill av</button>
+<button class="ikonknapp kant" aria-label="Neste steg" title="Neste steg"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+<button class="ikonknapp kant" aria-label="Siste steg" title="Siste steg"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6 6 6-6 6M17 6v12"></path></svg></button>
+<span class="mono" aria-live="polite" style="margin-left: 8px; font-size: 16px">Steg 7 av 7</span>
+<span style="flex: 1 1 auto"></span>
+<label class="avkryss"><input type="checkbox">Bare stoppunkter</label>
+</div>
+<div class="panelinnhold" style="padding: 0 8px">
+<table class="tabell" aria-label="Konstruksjonssteg">
+<thead><tr><th scope="col" class="tall" style="width: 52px">Nr.</th><th scope="col" style="width: 84px">Navn</th><th scope="col">Definisjon</th><th scope="col" style="width: 118px">Verdi</th><th scope="col" style="width: 70px; text-align: center">Stopp</th></tr></thead>
+<tbody>
+<tr><td class="tall" style="height: 48px">1</td><td style="font-weight: 700">A</td><td><span class="mat" style="font-size: 19px"><i>A</i> = (−5, −2)</span></td><td><span class="mat" style="font-size: 19px"></span></td><td style="text-align: center"><input type="checkbox" aria-label="Stopp etter steg 1" style="width: 22px; height: 22px; accent-color: var(--blekk)"></td></tr>
+<tr><td class="tall" style="height: 48px">2</td><td style="font-weight: 700">B</td><td><span class="mat" style="font-size: 19px"><i>B</i> = (−1, −2)</span></td><td><span class="mat" style="font-size: 19px"></span></td><td style="text-align: center"><input type="checkbox" aria-label="Stopp etter steg 2" style="width: 22px; height: 22px; accent-color: var(--blekk)"></td></tr>
+<tr><td class="tall" style="height: 48px">3</td><td style="font-weight: 700">C</td><td><span class="mat" style="font-size: 19px"><i>C</i> = (−4, 2)</span></td><td><span class="mat" style="font-size: 19px"></span></td><td style="text-align: center"><input type="checkbox" aria-label="Stopp etter steg 3" checked="" style="width: 22px; height: 22px; accent-color: var(--blekk)"></td></tr>
+<tr><td class="tall" style="height: 48px">4</td><td style="font-weight: 700">poly1</td><td><span class="mat" style="font-size: 19px">poly1 = Mangekant(<i>A</i>, <i>B</i>, <i>C</i>)</span></td><td><span class="mat" style="font-size: 19px">≈ 8</span></td><td style="text-align: center"><input type="checkbox" aria-label="Stopp etter steg 4" checked="" style="width: 22px; height: 22px; accent-color: var(--blekk)"></td></tr>
+<tr><td class="tall" style="height: 48px">5</td><td style="font-weight: 700">a</td><td><span class="mat" style="font-size: 19px"><i>a</i> = Linjestykke(<i>A</i>, <i>B</i>)</span></td><td><span class="mat" style="font-size: 19px">≈ 4</span></td><td style="text-align: center"><input type="checkbox" aria-label="Stopp etter steg 5" style="width: 22px; height: 22px; accent-color: var(--blekk)"></td></tr>
+<tr><td class="tall" style="height: 48px">6</td><td style="font-weight: 700">b</td><td><span class="mat" style="font-size: 19px"><i>b</i> = Linjestykke(<i>B</i>, <i>C</i>)</span></td><td><span class="mat" style="font-size: 19px">≈ 5</span></td><td style="text-align: center"><input type="checkbox" aria-label="Stopp etter steg 6" style="width: 22px; height: 22px; accent-color: var(--blekk)"></td></tr>
+<tr class="er-valgt" aria-current="step"><td class="tall" style="height: 48px">7</td><td style="font-weight: 700">c</td><td><span class="mat" style="font-size: 19px"><i>c</i> = Linjestykke(<i>C</i>, <i>A</i>)</span></td><td><span class="mat" style="font-size: 19px">≈ 4.1231</span></td><td style="text-align: center"><input type="checkbox" aria-label="Stopp etter steg 7" style="width: 22px; height: 22px; accent-color: var(--blekk)"></td></tr>
+</tbody>
+</table>
+</div>
+<div class="knapperad" style="padding: 16px 24px; border-top: 1px solid var(--linje)">
+<button class="tekstknapp kant">Lagre som Markdown …</button>
+<button class="tekstknapp kant">Lagre som HTML …</button>
+<button class="tekstknapp kant">Skriv ut …</button>
+</div>
+</section>
+<div style="position: relative; width: 764px; height: 824px">
+<dc-import name="Grafikk" variant="trekant" bredde="764" hoyde="824" stripe="ja" aktivt-verktoy="Mangekant" sist-brukt="Midtpunkt" verktoy="Mangekant" verktoyhjelp="Velg hjørnene. Avslutt med det første igjen." hint-size="764px,824px"></dc-import>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

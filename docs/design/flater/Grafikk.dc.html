@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Grafikk</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<section class="grafikk" aria-label="{{tittel}}" style="width: {{wpx}}; height: {{hpx}}; color: var(--blekk); font-family: var(--font-tekst)">
+<sc-if value="{{harStripe}}" hint-placeholder-val="{{false}}">
+<div class="verktoykolonne" role="toolbar" aria-label="Konstruksjonsverktøy" aria-orientation="vertical">
+<sc-for list="{{verktoyliste}}" as="v" hint-placeholder-count="6">
+<button class="stripeknapp" aria-pressed="{{v.trykket}}" title="{{v.tips}}" aria-keyshortcuts="{{v.tast}}" aria-haspopup="{{v.popup}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="{{v.ikon}}"></path></svg>{{v.navn}}<sc-if value="{{v.harVarianter}}" hint-placeholder-val="{{false}}"><span class="variantmerke" aria-hidden="true"></span></sc-if></button>
+</sc-for>
+<hr>
+<span class="merkelapp" aria-hidden="true">Sist brukt</span>
+<button class="stripeknapp" aria-pressed="{{sist.trykket}}" title="{{sist.navn}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="{{sist.ikon}}"></path></svg>{{sist.navn}}</button>
+<span style="flex: 1 1 auto"></span>
+<button class="stripeknapp" aria-haspopup="dialog" aria-pressed="{{alleTrykket}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"></path></svg>Alle verktøy</button>
+</div>
+</sc-if>
+<sc-if value="{{visVarianter}}" hint-placeholder-val="{{false}}">
+<div class="meny" role="menu" aria-label="Sirkel" style="position: absolute; left: 112px; top: {{variantTopp}}; width: 320px; z-index: 3">
+<sc-for list="{{varianter}}" as="m" hint-placeholder-count="3">
+<button class="menyvalg" role="menuitemradio" aria-checked="{{m.valgt}}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="{{m.ikon}}"></path></svg>{{m.navn}}<span class="snarvei">{{m.hake}}</span></button>
+</sc-for>
+</div>
+</sc-if>
+<div style="position: absolute; left: {{tvx}}; top: 0; width: {{twpx}}; height: {{ghpx}}">
+<svg class="flate-svg" width="{{W}}" height="{{gh}}" viewBox="{{vb}}" role="img" aria-label="{{beskrivelse}}">
+<path class="g-rute" d="{{rute}}"></path>
+<path class="g-flate" d="{{flate}}"></path>
+<path class="g-tynn" d="{{tynn}}"></path>
+<path class="g-akse" d="{{akse}}"></path>
+<path class="g-kurve {{k1.k}}" d="{{k1.d}}" stroke-dasharray="{{k1.dash}}"></path>
+<path class="g-kurve {{k2.k}}" d="{{k2.d}}" stroke-dasharray="{{k2.dash}}"></path>
+<path class="g-punkt" d="{{punkter}}"></path>
+<path class="g-ring" d="{{ring}}"></path>
+</svg>
+<sc-for list="{{tall}}" as="t" hint-placeholder-count="12">
+<span class="g-lapp g-tall-h" aria-hidden="true" style="left: {{t.l}}; top: {{t.t}}; transform: {{t.tr}}">{{t.tekst}}</span>
+</sc-for>
+<sc-for list="{{navn}}" as="n" hint-placeholder-count="4">
+<span class="{{n.klasse}}" style="left: {{n.l}}; top: {{n.t}}">{{n.tekst}}</span>
+</sc-for>
+<sc-if value="{{harVerktoy}}" hint-placeholder-val="{{false}}">
+<div class="hjelpepille" role="status" aria-live="polite">
+<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="{{aktivtIkon}}"></path></svg>
+<span><b>{{verktoy}}:</b> {{verktoyhjelp}}</span>
+<button class="tekstknapp kant">Avbryt <span class="tast">Esc</span></button>
+</div>
+</sc-if>
+<div class="flytende" role="group" aria-label="Visning" style="right: 16px; bottom: 16px; flex-direction: column">
+<button class="ikonknapp" aria-label="Innstillinger for grafikken" title="Innstillinger for grafikken"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"></path><circle cx="15" cy="6" r="2"></circle><circle cx="9" cy="12" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg></button>
+<button class="ikonknapp" aria-label="Akser og rutenett" title="Akser og rutenett" aria-haspopup="menu"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16M9 4v16M14 4v16M19 4v16M4 9h16M4 14h16" stroke-width="1.2"></path><path d="M4 20V4M4 20h16"></path></svg></button>
+<span aria-hidden="true" style="height: 1px; margin: 2px 6px; background: var(--linje)"></span>
+<button class="ikonknapp" aria-label="Tilbake til startvisning" title="Tilbake til startvisning"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"></path><path d="M6 9.5V20h12V9.5"></path></svg></button>
+<button class="ikonknapp" aria-label="Zoom inn" title="Zoom inn"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button class="ikonknapp" aria-label="Zoom ut" title="Zoom ut"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+</div>
+</div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["k","parabel","tredje","trekant","kvadrat","tabell","tom"],"default":"k"},"bredde":{"editor":null,"default":"868"},"hoyde":{"editor":null,"default":"836"},"tittel":{"editor":null,"default":"Grafikk"},"verktoy":{"editor":null,"default":""},"verktoyhjelp":{"editor":null,"default":""},"fremdrift":{"editor":null,"default":""},"stripe":{"editor":"boolean","default":false},"aktivtVerktoy":{"editor":null,"default":""},"alle":{"editor":"boolean","default":false},"sistBrukt":{"editor":null,"default":"Midtpunkt"},"varianter":{"editor":"boolean","default":false},"$preview":{"width":868,"height":836}}'>
+class Component extends DCLogic {
+renderVals() {
+const ja0 = (x) => x === true || x === 'true' || x === 'ja';
+const kol = ja0(this.props.stripe) ? 104 : 0;
+const Wfull = Number(this.props.bredde ?? 868);
+const W = Wfull - kol;
+const H = Number(this.props.hoyde ?? 836);
+const gh = H;
+const verktoy = this.props.verktoy ?? '';
+const v = this.props.variant ?? 'k';
+const oppsett = { k: [64, 0.34, 0.5], parabel: [64, 0.5, 0.55], tredje: [60, 0.5, 0.5], trekant: [64, 0.66, 0.5], kvadrat: [44, 0.5, 0.72], tabell: [56, 0.5, 0.6], tom: [64, 0.5, 0.5] };
+const c = oppsett[v] || oppsett.tom;
+const s = c[0];
+const X0 = Math.round(W * c[1]);
+const Y0 = Math.round(gh * c[2]);
+const sx = (x) => X0 + x * s;
+const sy = (y) => Y0 - y * s;
+const f1 = (n) => n.toFixed(1);
+const fmt = (n) => (n < 0 ? '−' + Math.abs(n) : String(n));
+const i0 = Math.ceil(-X0 / s), i1 = Math.floor((W - X0) / s);
+const j0 = Math.ceil(-(gh - Y0) / s), j1 = Math.floor(Y0 / s);
+let rute = '';
+for (let i = i0; i <= i1; i++) { if (i !== 0 && i % 2 === 0) rute += 'M' + f1(sx(i)) + ' 0V' + gh; }
+for (let j = j0; j <= j1; j++) { if (j !== 0 && j % 2 === 0) rute += 'M0 ' + f1(sy(j)) + 'H' + W; }
+const akse = 'M0 ' + Y0 + 'H' + W + 'M' + X0 + ' 0V' + gh;
+const tall = [];
+for (let i = i0; i <= i1; i++) {
+if (i !== 0 && i % 2 === 0 && sx(i) > 24 && sx(i) < W - 80) tall.push({ l: f1(sx(i)) + 'px', t: (Y0 + 8) + 'px', tr: 'translateX(-50%)', tekst: fmt(i) });
+}
+for (let j = j0; j <= j1; j++) {
+if (j !== 0 && j % 2 === 0 && sy(j) > (verktoy ? 96 : 24) && sy(j) < gh - 24) tall.push({ l: (X0 - 8) + 'px', t: f1(sy(j)) + 'px', tr: 'translate(-100%, -50%)', tekst: fmt(j) });
+}
+tall.push({ l: (X0 - 8) + 'px', t: (Y0 + 8) + 'px', tr: 'translateX(-100%)', tekst: '0' });
+const xa = -X0 / s, xb = (W - X0) / s;
+const kurve = (f) => {
+let d = '', pen = false;
+for (let n = 0; n <= 480; n++) {
+const x = xa + (xb - xa) * n / 480;
+const Y = sy(f(x));
+if (!isFinite(Y) || Y < -400 || Y > gh + 400) { pen = false; continue; }
+d += (pen ? 'L' : 'M') + f1(sx(x)) + ' ' + f1(Y);
+pen = true;
+}
+return d;
+};
+const sirkel = (cx, cy, r) => 'M' + f1(cx - r) + ' ' + f1(cy) + 'a' + r + ' ' + r + ' 0 1 0 ' + (2 * r) + ' 0a' + r + ' ' + r + ' 0 1 0 ' + (-2 * r) + ' 0';
+const k1 = { d: '', k: 'g-matte', dash: 'none' };
+const k2 = { d: '', k: 'g-fysikk', dash: '10 7' };
+const navn = [];
+let punkter = '', ring = '', flate = '', tynn = '';
+const P = (x, y, n, dx, dy) => {
+punkter += sirkel(sx(x), sy(y), 6);
+if (n) navn.push({ l: f1(sx(x) + dx) + 'px', t: f1(sy(y) + dy) + 'px', tekst: n, klasse: 'g-lapp g-punkt-h' });
+};
+const N = (x, y, n, farge, dx, dy) => navn.push({ l: f1(sx(x) + dx) + 'px', t: f1(sy(y) + dy) + 'px', tekst: n, klasse: 'g-lapp g-navn-h farge-' + farge });
+let beskrivelse = 'Tomt koordinatsystem';
+if (v === 'k') {
+k1.d = kurve((x) => 0.8 * (x - 3) * (x - 3) - 2);
+k2.d = kurve(Math.sin);
+N(5.3, 0.8 * 2.3 * 2.3 - 2, 'f', 'matte', 14, -20);
+N(1.5708, 1, 'g', 'fysikk', -10, -44);
+P(1.4189, 0, 'A', -34, -34);
+P(4.5811, 0, 'B', 12, -34);
+beskrivelse = 'Grafen til f, en parabel med bunnpunkt i (3, −2), og g = sin x. Nullpunktene A og B er markert.';
+} else if (v === 'parabel') {
+k1.d = kurve((x) => x * x - 2);
+k2.d = kurve((x) => 0.5 * x + 1);
+N(2.35, 2.35 * 2.35 - 2, 'f', 'matte', 14, -18);
+N(-5, -1.5, 'g', 'fysikk', -8, -46);
+beskrivelse = 'Grafene til f(x) = x² − 2 og g(x) = 0,5x + 1.';
+} else if (v === 'tredje') {
+k1.d = kurve((x) => x * x * x - 3 * x);
+N(2.18, 2.18 * 2.18 * 2.18 - 3 * 2.18, 'f', 'matte', 14, -14);
+P(-1, 2, '', 0, 0);
+P(1, -2, '', 0, 0);
+beskrivelse = 'Grafen til f(x) = x³ − 3x med toppunkt i (−1, 2) og bunnpunkt i (1, −2).';
+} else if (v === 'trekant') {
+flate = 'M' + sx(-5) + ' ' + sy(-2) + 'L' + sx(-1) + ' ' + sy(-2) + 'L' + sx(-4) + ' ' + sy(2) + 'Z';
+tynn = sirkel(sx(-3), sy(-0.375), 2.577 * s);
+P(-5, -2, 'A', -34, 2);
+P(-1, -2, 'B', 12, 2);
+P(-4, 2, 'C', -10, -40);
+N(-3, -2, 'a', 'matte', -6, 6);
+N(-2.5, 0, 'b', 'matte', 10, -14);
+N(-4.5, 0, 'c', 'matte', -34, -14);
+ring = sirkel(sx(-5), sy(-2), 15);
+beskrivelse = 'Trekant ABC med omskrevet sirkel. Punkt A er valgt.';
+} else if (v === 'tabell') {
+k1.d = kurve((x) => x * x - 4);
+k2.d = kurve((x) => 0.5 * x + 1);
+for (let x = -4; x <= 4; x++) { if (Math.abs(x * x - 4) <= 9) P(x, x * x - 4, '', 0, 0); P(x, 0.5 * x + 1, '', 0, 0); }
+N(2.75, 2.75 * 2.75 - 4, 'f', 'matte', 14, -18);
+N(-4, -1, 'g', 'fysikk', -6, -44);
+ring = sirkel(sx(2), sy(0), 15) + sirkel(sx(2), sy(2), 15);
+beskrivelse = 'Grafene til f(x) = x² − 4 og g(x) = 0,5x + 1 med punktene fra verditabellen. Raden x = 2 er valgt.';
+} else if (v === 'kvadrat') {
+k1.d = kurve((x) => x * x - 4);
+for (let x = -3; x <= 3; x++) P(x, x * x - 4, '', 0, 0);
+N(2.75, 2.75 * 2.75 - 4, 'f', 'matte', 14, -18);
+beskrivelse = 'Grafen til f(x) = x² − 4 med punktene fra verditabellen.';
+}
+const ja = ja0;
+const harStripe = ja(this.props.stripe);
+const aktivt = this.props.aktivtVerktoy ?? '';
+const ikoner = {
+Flytt: 'M6 3.5 18 11l-5.5 1.5L10 18z',
+Punkt: 'M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0',
+Linjestykke: 'M6 18 18 6M3 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M17 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+Mangekant: 'M12 3l9 7-3.5 10h-11L3 10z',
+Sirkel: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+Vinkel: 'M4 19h16M4 19 15 6M10 19a6 6 0 0 0-1.8-4.3',
+Midtpunkt: 'M4 18 20 6M9.4 12a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0',
+Normal: 'M3 20h18M12 20V4M12 16h4v4'
+};
+const kjerne = [['Flytt', false], ['Punkt', false], ['Linjestykke', true], ['Mangekant', true], ['Sirkel', true], ['Vinkel', false]];
+const sistNavn = this.props.sistBrukt ?? 'Midtpunkt';
+const visVarianter = ja(this.props.varianter);
+return {
+harStripe,
+verktoyliste: kjerne.map((k, i) => ({ navn: k[0], ikon: ikoner[k[0]], trykket: k[0] === aktivt ? 'true' : 'false', harVarianter: k[1], popup: k[1] ? 'menu' : 'false', tast: String(i + 1), tips: k[0] + ' (' + (i + 1) + ')' + (k[1] ? ', flere varianter' : '') })),
+sist: { navn: sistNavn, ikon: ikoner[sistNavn] || ikoner.Punkt, trykket: sistNavn === aktivt ? 'true' : 'false' },
+aktivtIkon: ikoner[aktivt] || ikoner.Punkt,
+alleTrykket: ja(this.props.alle) ? 'true' : 'false',
+visVarianter,
+variantTopp: (8 + 4 * 66) + 'px',
+varianter: [
+{ navn: 'Sirkel med sentrum og punkt', ikon: ikoner.Sirkel + 'M12 12l6-5', valgt: 'true', hake: '✓' },
+{ navn: 'Sirkel med sentrum og radius', ikon: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 12h8', valgt: 'false', hake: '' },
+{ navn: 'Sirkel gjennom tre punkter', ikon: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M3 11a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M18 7a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M10 20a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0', valgt: 'false', hake: '' }
+],
+tvx: kol + 'px', twpx: W + 'px',
+W, gh, wpx: Wfull + 'px', hpx: H + 'px', ghpx: gh + 'px', vb: '0 0 ' + W + ' ' + gh,
+tittel: this.props.tittel ?? 'Grafikk',
+rute, akse, tall, navn, k1, k2, punkter, ring, flate, tynn, beskrivelse,
+harVerktoy: verktoy !== '',
+verktoy,
+verktoyhjelp: this.props.verktoyhjelp ?? '',
+fremdrift: this.props.fremdrift ?? ''
+};
+}
+}
+</script>
+</body>
+</html>

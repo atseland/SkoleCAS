@@ -1,0 +1,21 @@
+<!-- @dsCard group="Handlinger" height=190 -->
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Inntasting</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=Figtree:wght@600;700;800&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
+</head>
+<body>
+<div class="ds-ramme">
+<div class="komponist" style="width: 440px; border: 1px solid var(--linje); border-radius: var(--radius-xl)">
+<label class="etikett" for="ds-inn">Ny inntasting</label>
+<div class="inntasting"><input id="ds-inn" placeholder="f.eks. h(x) = x^2 + 1"><button class="ikonknapp" aria-label="Matematisk tastatur" title="Matematisk tastatur" aria-pressed="false"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7.5 14h9"/></svg></button><button class="ikonknapp" aria-label="Kommandohjelp (F1)" title="Kommandohjelp (F1)" aria-haspopup="dialog"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.6"/><path d="M12 17h.01"/></svg></button><button class="sendknapp" aria-label="Legg til (Enter)" title="Legg til (Enter)"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div>
+</div>
+<div class="komponist" style="width: 440px; border: 1px solid var(--linje); border-radius: var(--radius-xl)">
+<p class="melding-boks" role="alert" style="margin: 0; display: flex; gap: 8px; padding: 8px 12px; border-radius: var(--radius-m); background: var(--fysikk-flate); font-size: 15px"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>Det mangler en parentes. Sjekk at hver ( har en ).</p>
+<div class="inntasting er-feil"><input value="f(x) = (x + 1" aria-invalid="true" aria-label="Ny inntasting"><button class="sendknapp" aria-label="Legg til (Enter)" title="Legg til (Enter)"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div>
+</div>
+</div>
+</body>
+</html>

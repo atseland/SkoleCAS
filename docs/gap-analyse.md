@@ -1,8 +1,8 @@
 # Gap-analyse: SkoleCAS mot studiene og læreplanen
 
-Dato: 2026-12-03. Kilder: `docs/study/classic6.md`, `docs/study/calculator-suite.md`, `docs/*.md`,
-`crates/skolecas-cas/LIMITATIONS.md`, `crates/skolecas-api/src/commands_help/registry.rs` (146 kommandoer og
-funksjoner), `ui/src/layout.ts`, `ui/src/tools.ts`, `ui/e2e/*.test.mjs`. Ingen kode er endret, ingen tester er kjørt.
+Dato: 2026-12-03, statusene oppdatert mot koden 2026-12-08. Kilder: `docs/study/classic6.md`, `docs/study/calculator-suite.md`, `docs/*.md`,
+`crates/skolecas-cas/LIMITATIONS.md`, kommandoregisteret `crates/skolecas-expr/src/commands.rs` (`COMMANDS`), hjelperegisteret
+`crates/skolecas-api/src/commands_help/registry.rs`, `ui/src/layout.ts`, `ui/src/tools.ts`, `ui/e2e/*.test.mjs`. Ingen kode er endret, ingen tester er kjørt.
 
 **Status:** *Finnes* = implementert og dekket av kode eller e2e-test. *Delvis* = noe av funksjonen finnes,
 resten mangler. *Mangler* = finnes ikke i registeret eller UI-et. Studienes punkter merket «(fra offentlig
@@ -16,7 +16,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 |---|---|---|
 | **Må ha:** sammenkoblede visninger (algebra ↔ grafikk ↔ CAS/regneark) | Finnes | `ui/src/layout.ts` (PRESETS); ARCHITECTURE «Én objektmodell»; e2e `sheet.test.mjs`: «lar celler følge glidere, og objekter følge celler» |
 | **Må ha:** inntasting med kommandoer, norske navn + engelske aliaser | Finnes | `registry.rs`, f.eks. `&["Løs", "Solve"]`; e2e `autocomplete.test.mjs` |
-| **Må ha:** verktøylinje med geometriverktøy og hjelpelinje | Finnes | `layout.ts` (grupper per delapp); `tools.ts`; 41 `hint.*`-nøkler i `i18n/nb.json` |
+| **Må ha:** verktøylinje med geometriverktøy og hjelpelinje | Finnes | `layout.ts` (grupper per delapp); `tools.ts`; 54 `hint.*`-nøkler i `i18n/nb.json` |
 | **Må ha:** CAS-rader, eksakt/numerisk, `$n`-referanser, substitusjon | Finnes | e2e `cas.test.mjs`: «regner ut CAS-rader, og $1 følger raden over»; `Substituer`, `Numerisk`; `CasSubstituteDialog.tsx` |
 | **Må ha:** glidere med animasjon og synlighetsbetingelser | Finnes | `components/SliderControl.tsx` (spill/pause); e2e «skjuler objekter etter vilkår» |
 | **Må ha:** tilgjengelighet fra start (roller, etiketter, tastatur) | Delvis | `docs/universell-utforming.md`; e2e `a11y.test.mjs`. VoiceOver og NVDA/JAWS er ikke prøvd («Kjente mangler») |
@@ -26,30 +26,30 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | **Bør ha:** sannsynlighetspanel med fordelingsvisning | Finnes | `ProbabilityDistribution.tsx`; e2e `probability.test.mjs` |
 | **Bør ha:** egenskapsdialog med faner | Delvis | `SettingsProperties.tsx`: fire faner (Grunnleggende, Farge, Stil, Avansert). Ingen egen Algebra-fane |
 | **Bør ha:** lag (nivåer) | Finnes | `props.layer` 0–9 i `SettingsProperties.tsx`; `geo/style.rs` (`layer: u8`) |
-| **Bør ha:** perspektiver som kan lagres og byttes | Delvis | Paneloppsett lagres med dokumentet (e2e «lagrer utsnitt og paneler med dokumentet»). Navngitte perspektiver som kan byttes mangler |
+| **Bør ha:** perspektiver som kan lagres og byttes | Finnes | Paneloppsett lagres med dokumentet (e2e «lagrer utsnitt og paneler med dokumentet»). Navngitte perspektiver: `PerspectiveMenu.tsx`, `skolecas-api/src/perspectives.rs` |
 | **Bør ha:** innstillinger for avrunding, vinkelenhet, språk | Finnes | e2e: «avrunder verdiene som vises», «sin(30) = 0,5 i gradmodus», «husker språk og skriftstørrelse» |
 | **Kan ha:** 3D med kamera og flater | Finnes | `docs/kjeglesnitt-og-3d.md`; `ui/e2e/space.test.mjs` |
 | **Kan ha:** Grafikk 2 | Finnes | `layout.ts` (`graphics2`); `Workspace.tsx` rendrer `GraphicsView view="graphics2"` |
-| **Kan ha:** dynamisk farge | Mangler | Ingen treff i registeret, `props`, `geo/style.rs` eller UI |
+| **Kan ha:** dynamisk farge | Finnes | `ColorRule` i `skolecas-geo/src/actions.rs`; `Farge`-kommandoen; `dynamicColour` i `SettingsProperties.tsx` |
 | **Kan ha:** tekst i grafikk | Finnes | `components/GraphicsTexts.tsx`; e2e «tegner tekster og glidere i grafikkfeltet» |
-| **Kan ha:** regresjon og statistikkpanel med boksplott | Delvis | `SheetStatsDialog.tsx` («Histogram og boksplott», `sheet.stats.plot`). Ikke som algebrakommando |
+| **Kan ha:** regresjon og statistikkpanel med boksplott | Delvis | Regresjon er algebrakommandoer (`RegLin`, `RegPoly` osv.). `SheetStatsDialog.tsx` («Histogram og boksplott», `sheet.stats.plot`); histogram og boksplott er ikke kommandoer |
 | **Kan ha:** delingslenker | Mangler | Bevisst utelatt; lokal lagring er prinsippet (ARCHITECTURE) |
 
 ### 1b. Classic 6, funksjonsseksjoner
 
 | Funksjon | Status | Bevis |
 |---|---|---|
-| Delapper: Grafikk, Geometri, 3D, CAS, Regneark, Sannsynlighet | Finnes | `layout.ts` `APPS` (graph, geometry, threeD, cas, probability, calculator) og `PANELS` |
+| Delapper: Grafikk, Geometri, 3D, CAS, Regneark, Sannsynlighet | Finnes | `APPS` i `ui/src/generated/contract.ts` (cas, graph, geometry, threeD, probability, calculator, python) og `PANELS` i `layout.ts` |
 | Perspektiver med flere paneler samtidig, dra/dokke | Delvis | `layout.ts` `togglePanel`, `weight`; ingen dokking, bare sidestilling og størrelse |
 | Verktøy: Flytt, Punkt, Linje, Vinkelrett/parallell | Finnes | `layout.ts` (`perpendicular`, `parallel`) |
-| Median i trekant, aksedeling | Delvis | Aksedeling = `angleBisector`. Ingen `tool.median` i `i18n` og ingen `Median`-kommando for trekanter (`Median` finnes kun som statistikk) |
+| Median i trekant, aksedeling | Finnes | `median` og `angleBisector` i `layout.ts` (gruppen `group.triangle`) |
 | Mangekant og regulær mangekant | Finnes | `polygon`, `regularPolygon` i `layout.ts` |
 | Sirkel med tre punkter, sirkel med radius | Finnes | `circle3`, `circleRadius` i `layout.ts` |
 | Kjeglesnitt (ellipse, hyperbel, parabel), fem punkter | Finnes | `ellipse`, `hyperbola`, `parabola`, `conic5`; e2e `conics.test.mjs` |
 | Vinkel, avstand, areal, stigning | Finnes | `angle`, `distance`, `area`, `slope` i `layout.ts` |
 | Speiling, rotasjon, translasjon, skalering | Finnes | `reflect`, `rotate`, `translate`, `dilate`; `Speil`, `Roter`, `Forskyv`, `Skaler` i registeret |
 | Glidebryter, flytt grafikkfelt | Finnes | `slider`; `ytelse.test.mjs: bevegelser` |
-| Bue, sektor, tekstverktøy som verktøy | Mangler | Ingen `tool.*` for disse i `i18n/nb.json` |
+| Bue, sektor, tekstverktøy som verktøy | Finnes | `arc`, `arc3`, `sector`, `sector3`, `text` i `layout.ts` |
 | Angre/gjør om, søk | Finnes | `geo/history.rs`; `Header.tsx` |
 | Hjelp til kommando (F1) | Finnes | e2e `autocomplete.test.mjs`: «åpner hjelpen … med F1» |
 | CAS: `$n`, eksakt/numerisk, substitusjon, grafikk fra rad | Finnes | e2e `cas.test.mjs`: «viser en rad i grafikken, og den følger raden» |
@@ -65,10 +65,10 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | Funksjon | Status | Bevis |
 |---|---|---|
 | 1. Tydelig app-velger i headeren | Finnes | `layout.ts` `APPS`; `Header.tsx` |
-| 2. Sidebar med få ikoner for paneler | Finnes | `SIDE_PANELS` i `layout.ts` (algebra, tools, table, sheet, cas); `Sidebar.tsx` |
+| 2. Sidebar med få ikoner for paneler | Finnes | `SIDE_PANELS` i `layout.ts` (cas, algebra, tools, table, sheet, protocol); `Sidebar.tsx` |
 | 3. Ulagrede data-varsel (Lagre / Ikke lagre / Avbryt) | Finnes | `CloseDialog.tsx`; e2e «lagrer fra spørsmålet når vinduet lukkes» |
 | 4. Algebrapanel med forslag og spesielle punkter | Delvis | Forslag finnes (`CompletionLayer.tsx`, e2e «foreslår Løs»). Forslag for nullpunkt, skjæring, topp/bunn er ikke verifisert |
-| 4b. Eksakt/desimal-veksling | Finnes | `AlgebraRow.tsx` linje 108–112 (`o.exact`, `decimalValue`) |
+| 4b. Eksakt/desimal-veksling | Finnes | `AlgebraRow.tsx` (`o.exact`, `decimalValue`) |
 | 5. Glidere for parametre | Finnes | Lages bare eksplisitt: feilen «a, b er ikke definert.» har knappen «Lag glidere a, b» (`InputError.tsx`); e2e «avviser navn som ikke er definert, og lager glidere bare med knappen» |
 | 6. Angre/gjør om og zoom i hjørnene | Finnes | `GraphicsView.tsx` (`ZOOM_STEP`); `graphics.zoomIn` / `graphics.zoomOut` i i18n |
 | 7. Matematisk tastatur med faner | Finnes | `MathKeyboard.tsx` |
@@ -80,42 +80,38 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | Statistikk og regresjon fra regneark | Finnes | `stats.rs` (`stats_regression`); e2e «finner R² = 1 for eksakte data» |
 | Lokal lagring som standard | Finnes | `.skcas` |
 
-## 2. Kommandoer som mangler i registeret
+## 2. Kommandoer: status
 
-Verifisert mot `registry.rs` og UI-nøkler. Der noe finnes i motoren uten registerpost, står det i kolonnen.
+Verifisert mot `commands.rs` (`COMMANDS`), `registry.rs` og UI-nøkler.
 
 | Kommando / funksjon | Status | Merknad |
 |---|---|---|
-| **Liste** (`{…}` som verdi) | Delvis | `Expr::List` finnes i ARCHITECTURE; ingen listekommando i registeret |
-| **Element**, **Lengde** på liste | Mangler | `Lengde` finnes kun som segmentlengde (`Geometry`) |
-| **Sorter**, **Filter**, **Unik** | Mangler | Ingen treff |
-| **Sekvens / Zip** | Mangler | `Følge` finnes, men ingen zip |
-| Sum, Produkt, Følge | Finnes | `Lists`-kategorien (`registry.rs`) |
-| **Geometrisk sted / Locus** | Mangler | Ingen treff |
-| **Spor / Trace** | Mangler | Ingen `tool.trace` og ingen kommando |
-| **Konstruksjonsforklaring** | Mangler | Ingen treff |
-| **Egendefinerte verktøy (makroer)** | Mangler | Ingen treff utenom `macro_rules!` i `geo/command.rs` |
-| **Grafikk 2** | Finnes | Se 1a. Ikke en kommando, men et panel |
-| **Dynamiske farger** | Mangler | Ingen treff |
-| **Animasjon eksport** (GIF/video) | Mangler | Bare glidernes spill/pause (`SliderControl.tsx`) |
-| **Vektorregning 2D** (skalarprodukt, projeksjon, vinkel mellom vektorer) | Delvis | `Vektor` og `Vinkel` finnes. Ingen `Skalarprodukt`, `Projeksjon` eller `Kryssprodukt` i registeret. `Vector.dot` brukes internt |
-| **Matriser** | Delvis | `Expr::Matrix` i `skolecas-expr/src/ast.rs`. Ingen `Matrise`, `Determinant`, `Invers` eller matriseproduktet i CAS |
-| **Komplekse tall i UI** | Delvis | `i` er en konstant, `KLøs` finnes (`registry.rs`). Ingen `Re`, `Im`, `Konjugert`, `Arg`, og ingen kompleks visning i grafikk |
-| **Differensiallikninger / LøsODE** | Mangler | Ingen treff |
-| **Rekker / Taylor** | Delvis | `series.rs` gir lukkede former for summer og geometriske rekker. Ingen `Taylor` eller `Rekke` |
-| **Trigonometriske likninger i grader** | Delvis | Gradmodus finnes (`calc.degrees`). LIMITATIONS: trig-likninger uten kjent metode avvises. Trig-ulikheter er ikke støttet |
-| **Prosent / vekstfaktor** | Mangler | Ingen treff. LIMITATIONS nevner at `r` i `K0(1+r/100)^n` ikke kan isoleres |
-| **Regresjon fra algebralister** (`FitLinje`, `FitPoly`, `FitExp` …) | Delvis | Motoren finnes: `skolecas-num/src/regression.rs` (`Fit`, lineær, eksponentiell). Bare via regneark (`stats.rs`). Ingen algebrakommando |
-| Median (triangel) | Mangler | Bare statistisk `Median` |
+| Lister (`{…}`), `Element`, `Sorter`, `Filtrer`, `Unik`, `Snu`, `Median` | Finnes | `Op::List` i `commands.rs`; `skolecas-geo/src/lists.rs`. Listelengde heter `Antall`; `Lengde` er segment og vektor |
+| `Zip` | Mangler | Ingen treff. `Følge` (`Sequence`) finnes |
+| Sum, Produkt, Følge | Finnes | `commands.rs` |
+| Geometrisk sted (`GeometriskSted`, `Locus`) | Finnes | `skolecas-geo/src/locus.rs`; verktøyet `locus` |
+| Spor | Finnes | `skolecas-api/src/trace.rs`; `TraceControls.tsx`. Egenskap ved objektet, ikke en kommando |
+| Konstruksjonsforklaring | Finnes | `skolecas-api/src/protocol.rs`; `ProtocolPanel.tsx` |
+| Egendefinerte verktøy (makroer) | Finnes | `skolecas-api/src/custom_tools.rs`; `skolecas-geo/src/macros.rs`; `CustomToolsSection.tsx`; filformat `toolfile.rs` i `skolecas-doc` |
+| Grafikk 2 | Finnes | Panel, ikke kommando |
+| Dynamiske farger | Finnes | `Farge` med kanaler, `ColorRule` |
+| Animasjonseksport | Finnes | GIF og PNG-bilder i zip: `skolecas-api/src/animate.rs`; `AnimationExportDialog.tsx` |
+| Vektorregning 2D | Delvis | `Skalarprodukt`, `Projeksjon`, `Vektor`, `Vinkel` finnes. `Kryssprodukt` finnes ikke |
+| Matriser | Finnes | `Matrise`, `Determinant`, `Invers`, `Rang`, `Trappeform` i `commands.rs`; `skolecas-geo/src/matrices.rs`. Begrensninger i LIMITATIONS |
+| Komplekse tall i UI | Delvis | `i` er en konstant, `KLøs` finnes. Ingen `Re`, `Im`, `Konjugert`, `Arg`, og ingen kompleks visning i grafikk |
+| Differensiallikninger | Finnes | `LøsODE` (analytisk), `NLøsODE`, `Retningsfelt` |
+| Rekker / Taylor | Finnes | `Taylor` (`Taylorpolynom`), `Rekke` (alias for `Sum`), `GeometriskSum` |
+| Trigonometriske likninger i grader | Delvis | Gradmodus finnes. Trig-likninger uten kjent metode avvises, og trig-ulikheter krever intervall (LIMITATIONS) |
+| Prosent / vekstfaktor | Finnes | `Prosent`, `Vekstfaktor`, `Helhet` i `commands.rs` |
+| Regresjon fra algebralister | Finnes | `RegLin`, `RegPoly`, `RegEksp`, `RegPot`, `RegLog`, `RegLogistisk` (`Op::Regression`) |
 | Polynomdivisjon (rest) | Mangler | Ingen treff. `Delbrøk` finnes |
-| Vis / Skjul / Farge / Vinduoppsett / ZoomInn / ZoomUt som kommandoer | Mangler | Finnes som UI-handlinger, ikke som kommandoer |
+| Vis / Skjul / Farge som kommandoer | Finnes | `Op::Action` i `commands.rs` |
+| ZoomInn / ZoomUt / Vinduoppsett som kommandoer | Mangler | Finnes som UI-handlinger |
 | Histogram / boksplott som kommando | Mangler | Finnes i regnearkdialogen (`SheetStatsDialog.tsx`) |
-| Trig-ulikheter | Mangler | LIMITATIONS: «Ikke støttet ennå» |
 | Integral mellom to kurver | Ikke verifisert | Bestemt `Integral` finnes. Areal mellom kurver er ikke sjekket |
 
-**Navnekollisjon (feil å rette):** `Normal` er både alias for `Normalfordeling` (Sannsynlighet) og for
-`Normal` (normal/vinkelrett linje, Geometri) i `registry.rs`. Ett av dem må få et annet navn eller en egen
-kontekst, ellers blir kommandoen tvetydig.
+`Normal` er både fordelingen og den vinkelrette linjen. Motoren avgjør etter argumentene (tall gir
+fordelingen, geometri gir linjen), og hjelpen viser begge (`commands_help/tests.rs`, `DISPATCHED`).
 
 ## 3. Forventninger i norsk matematikk (læreplan)
 
@@ -123,17 +119,17 @@ kontekst, ellers blir kommandoen tvetydig.
 |---|---|---|
 | 1T | Likninger, ulikheter, faktorisering, lineære systemer | Finnes. Faktorisering av grad ≥ 3 uten rasjonale røtter er ufullstendig (LIMITATIONS) |
 | 1T | Funksjoner og grafer, derivasjon | Finnes |
-| 1P | Prosent og vekst | Mangler (se rad over) |
+| 1P | Prosent og vekst | Finnes (`Prosent`, `Vekstfaktor`) |
 | 1P | Sannsynlighet, kombinatorikk (`nCr`, `nPr`, `Fakultet`) | Finnes |
-| R1 | Vektorer i planet, skalarprodukt | Delvis |
+| R1 | Vektorer i planet, skalarprodukt | Finnes (`Skalarprodukt`, `Projeksjon`); kryssprodukt mangler |
 | R1 | Trigonometri i grader og likninger | Delvis |
 | R2 | Derivasjon, integrasjon, grenser | Finnes |
-| R2 | Differensiallikninger | Mangler |
-| R2 | Rekker og Taylor-rekker | Delvis |
-| R2 | Matriser og komplekse tall | Delvis |
+| R2 | Differensiallikninger | Finnes (`LøsODE`, `NLøsODE`) |
+| R2 | Rekker og Taylor-rekker | Finnes (`Taylor`, `Rekke`) |
+| R2 | Matriser og komplekse tall | Matriser finnes; komplekse tall delvis |
 | R2 | Kurver (parameter) | Finnes (`Kurve`) |
-| S1 | Statistikk, histogram, boksplott | Delvis (regneark) |
-| S1 | Regresjon fra data | Delvis (regneark). Ikke fra algebralister |
+| S1 | Statistikk, histogram, boksplott | Delvis (regneark; ikke som kommandoer) |
+| S1 | Regresjon fra data | Finnes (regneark og `RegLin` m.fl.) |
 | S2 | Normal, binomisk, konfidensintervall, hypotesetest | Finnes (e2e `probability.test.mjs`, t-test og intervall) |
 | Del 2 på eksamen | Eksamensmodus, utskrift, eksport | Finnes |
 
@@ -141,28 +137,24 @@ kontekst, ellers blir kommandoen tvetydig.
 
 Størrelse: S = én implementer-økt, M = en til to økter over flere lag, L = flere økter med avhengigheter.
 
-| # | Tiltak | Størrelse | Berører |
-|---|---|---|---|
-| 1 | Rett navnekollisjonen `Normal` (sannsynlighet vs. geometri) | S | `skolecas-api/commands_help/registry.rs`, `skolecas-geo` |
-| 2 | Listefunksjoner: `Element`, `Lengde` (liste), `Sorter`, `Filter`, `Unik`, `Sekvens`/`Zip` | M | `skolecas-expr`, `skolecas-cas`, `skolecas-api` (registry), `skolecas-geo` |
-| 3 | Regresjon som algebrakommandoer (`FitLinje`, `FitPoly`, `FitExp`, `FitPot`, `FitLog`) med graf-resultat | S–M | `skolecas-num/regression.rs`, `skolecas-api/stats.rs`, registry, `skolecas-geo` |
-| 4 | Prosent og vekst: `Prosent`, `Vekstfaktor`, isolering av `r` i `K0(1+r/100)^n` | S | `skolecas-cas/solve.rs`, registry |
-| 5 | Trig-likninger i grader med periodisk løsning (`x = … + k·360°`) og enkle trig-ulikheter | M–L | `skolecas-cas` (`solve.rs`, `inequality.rs`), LIMITATIONS |
-| 6 | Matriser: `Matrise`, `Determinant`, `Invers`, matriseprodukt, Gauss-reduksjon | M | `skolecas-expr` (`Expr::Matrix`), `skolecas-cas`, `skolecas-api` |
-| 7 | Vektorregning 2D: `Skalarprodukt`, `Projeksjon`, vinkel mellom vektorer | S | `skolecas-geo/angles.rs`, registry |
-| 8 | Taylor og rekker: `Taylor`, `Rekke`, bruk av `series.rs` | M | `skolecas-cas` (`calculus.rs`, `series.rs`) |
-| 9 | Geometrisk sted (`Locus`) og Spor (`Trace`) med animasjon | L | `skolecas-geo`, `skolecas-api/draw.rs`, `ui/components/GraphicsView.tsx` |
-| 10 | Konstruksjonsforklaring (liste over steg, eksporterbar) | M | `skolecas-geo/construction.rs`, `skolecas-api`, ny UI-panel |
-| 11 | Differensiallikninger: `LøsODE` (separable og lineære analytisk, RK4 numerisk) | L | `skolecas-cas`, `skolecas-num`, registry |
-| 12 | Dynamisk farge og synlighetskommandoer (`Farge`, `Vis`, `Skjul`) | M | `skolecas-geo/style.rs`, `skolecas-api/props.rs`, `SettingsProperties.tsx` |
-| 13 | Manglende verktøy i verktøylinjen: median i trekant, bue og sektor, tekstverktøy | S–M | `skolecas-geo/tools.rs`, `ui/src/tools.ts`, `layout.ts`, i18n |
-| 14 | Egendefinerte verktøy (makroer) med lagring i `.skcas` | L | `skolecas-geo`, `skolecas-doc`, `ui/components/ToolsPanel.tsx` |
-| 15 | Navngitte perspektiver som kan lagres og byttes, og animasjonseksport (GIF) | M | `ui/src/layout.ts`, `skolecas-doc`, `skolecas-api/export.rs` |
+## 4. Gjenstående mangler
 
-## 5. Begrensninger i denne analysen
+Resten av den opprinnelige listen over anbefalinger (liste- og regresjonskommandoer, prosent, matriser,
+Taylor, ODE, sted, spor, konstruksjonsforklaring, dynamisk farge, manglende verktøy, makroer,
+perspektiver, animasjonseksport) er bygget. Størrelse: S = én implementer-økt, M = en til to økter, L = flere.
 
-- Ingen av testene er kjørt. Statusene bygger på navn i e2e-filer, registeret og kildekoden, ikke på kjøring.
-- Studienes punkter merket «(fra offentlig kunnskap)» er ikke verifisert mot appen.
+| # | Tiltak | Størrelse |
+|---|---|---|
+| 1 | `Zip` for lister | S |
+| 2 | `Kryssprodukt` | S |
+| 3 | `Re`, `Im`, `Konjugert`, `Arg` og kompleks visning | M |
+| 4 | Polynomdivisjon med rest | S |
+| 5 | Histogram og boksplott som kommandoer | S–M |
+| 6 | `ZoomInn`, `ZoomUt`, `Vinduoppsett` som kommandoer | S |
+| 7 | PDF-eksport av bilde | M |
+| 8 | Trig-ulikheter uten intervall | L |
+| 9 | Dokking av paneler | L |
+
 - Gjennomgangen av registeret er gjort med grep på navn. Kommandoer som bare finnes i motoren uten
   registerpost, kan være undervurdert der det er merket «Delvis» eller «Mangler».
 - Forslag for «spesielle punkter» i algebrafeltet og areal mellom kurver er ikke verifisert.
