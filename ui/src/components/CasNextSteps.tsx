@@ -1,0 +1,45 @@
+// «Neste steg»-knappene. Under en rad fører de svaret videre; under inntastingen virker de på det
+// som er skrevet. «Flere» åpner radens meny (`CasCtx.moreItems`), som CasPanel tegner.
+import { Index } from "solid-js";
+import { type CasMode } from "../api";
+import { t } from "../i18n";
+import { PRIMARY, type CasCtx } from "./CasController";
+
+export default function CasNextSteps(props: { ctx: CasCtx; row: number; saved: boolean }) {
+  const ctx = props.ctx;
+  const label = (mode: CasMode) => (props.saved && mode === "solve" ? t("cas.next.solve") : ctx.modeLabel(mode));
+  const go = (mode: CasMode) => (props.saved ? ctx.next(props.row, mode) : ctx.run(props.row, mode, false));
+  return (
+    <div
+      class="nestesteg"
+      role="group"
+      aria-label={t("cas.next", { row: props.row })}
+      // Markøren blir stående i raden når en knapp klikkes.
+      onPointerDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      <Index each={PRIMARY}>
+        {(mode) => (
+          <button type="button" class="tekstknapp kant" onClick={() => go(mode())}>
+            {label(mode())}
+          </button>
+        )}
+      </Index>
+      <button
+        type="button"
+        class="tekstknapp"
+        aria-haspopup="menu"
+        aria-expanded={ctx.more()?.row === props.row}
+        onClick={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          ctx.setMore({ x: box.left, y: box.bottom + 4, row: props.row });
+        }}
+      >
+        {t("cas.more")}
+        <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+    </div>
+  );
+}
