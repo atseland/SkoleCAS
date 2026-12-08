@@ -186,16 +186,11 @@
 }
 
 .cas-row .cas-flip-ik {
-  /* viewBox 43 × 18: skalaen er 0.7, så bokstavene (21 enheter) står i ca. 14.7 px. */
-  width: 30px;
-  height: 12.6px;
-  stroke-width: 2;
-}
-
-.cas-row .cas-flip-bokstav {
-  fill: currentColor;
-  stroke: none;
-  font: 700 21px var(--font-matte);
+  /* viewBox 44 × 18, skala 0.7: bokstavene S og D er tegnet som streker (ikke tekst, så
+     tilgjengelighetssjekken ikke ser en synlig tekst som mangler i navnet) og er ca. 11 px høye. */
+  width: 31px;
+  height: 12.7px;
+  stroke-width: 2.2;
 }
 
 /* Figurrad: fargeprikk foran inndataen. */

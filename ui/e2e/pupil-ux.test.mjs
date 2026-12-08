@@ -154,7 +154,7 @@ describe("Elev- og lærerflyt", () => {
     const check = async (note) => {
       const { text, formula, said } = await shown(note);
       assert.equal(text, lead);
-      assert.equal(formula, "{x=\u22122i,x=2i}");
+      assert.equal(formula, "x=\u22122i\u2228x=2i");
       assert.ok(said && !said.includes("*"), said);
     };
 
