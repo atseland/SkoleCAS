@@ -107,4 +107,12 @@ Nye oppgaver fra brukeren **[bruker]**:
 - A10–A13: syntaksfarger behandles separat i designsystemet.
 - A40: verktøy i 3D er åpent for endring.
 
-Åpne etter gjennomgangen: A16, A22, A41, A44, A46, A49, A50 (forklart/vist i chat, venter på svar).
+Svar på de åpne punktene **[bruker]**:
+- A16: tilstanden etter (Regneark som eget arbeidsområde, lagret som «regneark») er riktig.
+- A22: brukeren skal kunne tilpasse panelbredden; de faste verdiene er standard.
+- A41: hjelpepillen sier hva som er valgt og neste steg («A er valgt. Velg ett punkt til.»), som foreslått.
+- A42: implementeres av en Sonnet-agent.
+- A44: «Lag nytt verktøy» og «Administrer verktøy» brukes lite; kobles ut, og koden blir liggende død som eksamensmodus.
+- A46: Enter = gi nytt navn (Finder) skal ikke kopieres; Enter beholder redigering.
+- A49: står som nå; tas i en større diskusjon om siste versjon av UI/UX.
+- A50: Pythons ekstra kodestørrelse under Storskjerm fjernes, og toppfeltet holdes på én linje.
