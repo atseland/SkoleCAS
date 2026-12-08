@@ -29,6 +29,13 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A15 | Storskjerm finnes i Visning (globalt) og i Python. | Én kilde: global `largeScreen`. `python.large` i gamle innstillinger migreres. | [agent] (1R) |
 | A16 | Regneark lagres i filen som `"regneark"`. En eldre app åpner slike filer i Graf. | Akseptert. | [agent] (1R) |
 | A17 | Skjuler eleven alle arbeidsområder i Innstillinger, vises CAS igjen. | Minst ett må synes. | [agent] (1R) |
+| A18 | Verditabell ligger i designet i «Analyser f ▾». | Midlertidig ikonknapp i Utforsk-hodet til Analyser-menyen er bygget. | [agent] (2S) |
+| A19 | Steg for steg i designet bare i Geometri. | Bare i Geometri. 3D har det ikke. | [agent] (2S) |
+| A20 | Tekststørrelse Normal/Stor/Størst. | 14, 18 og 22 px (100/129/157 % zoom). | [agent] (2S) |
+| A21 | Verktøyene i Geometri og 3D. | Midlertidig verktøypanel (168 px) mellom Utforsk og grafikk til verktøykolonnen er bygget. | [agent] (2S) |
+| A22 | Paneler med fast bredde; ingen dragbar delelinje utenom Python («Tilpass oppsett» er avviklet). | Fjernet `Splitter`. Under 900 px stables kortene. | [agent] (2S) |
+| A23 | Filknappen har synlig navn og status. | Tilgjengelig navn «Arkiv: navn status», bygget av synlig tekst (axe-krav). | [agent] (2S) |
+| A24 | «Nylige filer» er ikke tegnet i Arkiv. | Beholdt i Arkiv. | [agent] (2S) |
 
 ## Ramme for natten
 
@@ -42,4 +49,5 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | Bølge | Spor | Status |
 |---|---|---|
 | 1 | F: tokens, fonter, basisstil. R: Rust/kontrakt (8 arbeidsområder, nye innstillinger) | flettet (e981f8b, bcf9b2f) |
-| 2 | Skall: toppfelt, Visning, Arkiv, faste oppsett, panelhode, harness | startet |
+| 2 | Skall: toppfelt, Visning, Arkiv, faste oppsett, panelhode, harness | flettet (ca89835) |
+| 3 | P: Python. G: Graf/Utforsk og CAS. K: Kalkulator og Sannsynlighet | startet |
