@@ -67,7 +67,11 @@ export default function ToolColumn() {
       role="toolbar"
       aria-label={t("toolcolumn.label")}
       aria-orientation="vertical"
-      onKeyDown={arrowNav}
+      onKeyDown={(event) => {
+        // Pilene i variantmenyen er menyens egne.
+        if ((event.target as HTMLElement).closest('[role="menu"]')) return;
+        arrowNav(event);
+      }}
       onFocusIn={(event) => {
         const key = (event.target as HTMLElement).dataset.key;
         if (key) setRover(key);

@@ -50,6 +50,9 @@ def _axes(ax):
         "ylabel": ax.get_ylabel() or None,
         "xlim": [_number(x0), _number(x1)],
         "ylim": [_number(y0), _number(y1)],
+        # Akseskalaen («linear», «log» …), eller navnet på koordinatsystemet (f.eks. «polar»).
+        "xscale": ax.get_xscale() if ax.name == "rectilinear" else ax.name,
+        "yscale": ax.get_yscale() if ax.name == "rectilinear" else ax.name,
         "curves": len(curves),
         "guides": len(guides),
         "points": sum(len(c.get_offsets()) for c in scatters),

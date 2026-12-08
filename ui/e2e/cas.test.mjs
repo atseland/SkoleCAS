@@ -342,4 +342,40 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.until(async () => (await rows()).length >= 6 && (await rows())[5].status === "ok", "rad 6");
     assert.ok((await condition(6).first().textContent()).includes("m \\neq 0"));
   });
+
+  it("≈ legger desimalformen i en ny rad og lar raden og svaret stå", async () => {
+    await t.app("CAS");
+    await enter(1, "1/3 + 1/4");
+    await expect(["7/12"], "rad 1");
+    await t.page.getByRole("button", { name: "Vis som desimaltall (rad 1)" }).click();
+    await t.until(async () => (await rows()).length === 2 && (await rows())[1].status === "ok", "desimalrad");
+    const [first, second] = await rows();
+    assert.equal(first.output.text, "7/12");
+    assert.equal(first.mode, "exact");
+    assert.equal(second.input, "$1");
+    assert.equal(second.mode, "numeric");
+  });
+
+  it("Slett finnes på alle lagrede rader, også med uferdig redigering", async () => {
+    await t.app("CAS");
+    await enter(1, "1 + 1");
+    await enter(2, "2 + 2");
+    await expect(["2", "4"], "to rader");
+    await field(1).fill("3 + 3");
+    await t.page.getByRole("button", { name: "Slett rad 1" }).click();
+    await t.until(async () => (await rows()).length === 1, "én rad igjen");
+    assert.deepEqual(await outputs(), ["4"]);
+  });
+
+  it("neste steg på en tidligere rad flytter ikke utkastet i inntastingen til den nye raden", async () => {
+    await t.app("CAS");
+    await enter(1, "x^2 - 4");
+    await t.until(async () => (await rows()).length === 1, "rad 1");
+    await field(2).fill("1 +");
+    await field(1).focus();
+    await more("Eksakt =");
+    await t.until(async () => (await rows()).length === 2, "rad 2");
+    await t.until(async () => (await field(3).inputValue()) === "1 +", "utkastet står i inntastingen");
+    assert.equal((await rows())[1].input, "$1");
+  });
 });

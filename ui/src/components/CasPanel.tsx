@@ -90,13 +90,38 @@ export default function CasPanel() {
     ).catch(fail);
   }
 
-  /** Neste steg på en rad: svaret føres videre i en ny rad nederst (`$n`), og den blir den aktive. */
+  /**
+   * Neste steg på en rad: svaret føres videre i en ny rad (`$n`), og den blir den aktive. Et uferdig
+   * utkast i komponisten flyttes ett hakk ned, så det ikke havner på den nye raden.
+   */
   function next(from: number, mode: CasMode) {
     const row = count() + 1;
     const source = mode === "solve" ? `$${from} = 0` : `$${from}`;
+    const pending = drafts()[row];
+    const held = pending !== undefined && pending.trim() !== "";
+    if (held) {
+      setDrafts((all) => {
+        const rest = { ...all, [row + 1]: pending };
+        delete rest[row];
+        return rest;
+      });
+    }
     setActive(row);
     const born = documentEpoch();
-    void evaluations(() => (born === documentEpoch() ? evaluate(row, source, mode, false) : undefined)).catch(fail);
+    void evaluations(async () => {
+      if (born !== documentEpoch()) return;
+      await evaluate(row, source, mode, false);
+      // Feilet raden, får utkastet plassen tilbake, og feilen sies i en beskjed.
+      if (born !== documentEpoch() || !held || count() >= row) return;
+      const failed = error();
+      setError(undefined);
+      setDrafts((all) => {
+        const rest = { ...all, [row]: pending };
+        delete rest[row + 1];
+        return rest;
+      });
+      if (failed) inform(() => errorText(failed), "error");
+    }).catch(fail);
   }
 
   async function evaluate(row: number, source: string, mode: CasMode, advance: boolean) {
@@ -351,26 +376,31 @@ export default function CasPanel() {
                     <button
                       type="button"
                       class="ikonknapp"
-                      aria-pressed={slot().mode === "numeric"}
                       aria-label={t("cas.approx", { row })}
                       title={t("cas.approx", { row })}
                       onPointerDown={(e) => e.preventDefault()}
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        const numeric = slot().mode === "numeric";
-                        const born = documentEpoch();
-                        void evaluations(() =>
-                          born === documentEpoch()
-                            ? evaluate(row, slot().input, numeric ? "exact" : "numeric", false)
-                            : undefined,
-                        ).catch(fail);
-                      }}
+                      // Raden og svaret står som de er; desimalformen kommer i en ny rad (`$n`).
+                      onClick={() => next(row, "numeric")}
                     >
                       <span class="mat" aria-hidden="true">
                         ≈
                       </span>
                     </button>
                   </Show>
+                  <button
+                    type="button"
+                    class="ikonknapp"
+                    aria-label={t("cas.delete", { row })}
+                    title={t("cas.delete", { row })}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => void remove(row)}
+                  >
+                    <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                  </button>
                   <Show when={slot() && !changed(row) && (slot().status === "ok" || slot().shown)}>
                     <button
                       type="button"

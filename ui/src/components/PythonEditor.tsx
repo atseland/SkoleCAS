@@ -4,7 +4,14 @@
 import { closeBrackets, closeBracketsKeymap, completionStatus, currentCompletions } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
 import { python as python_ } from "@codemirror/lang-python";
-import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
+import {
+  bracketMatching,
+  HighlightStyle,
+  indentOnInput,
+  indentUnit,
+  syntaxHighlighting,
+  syntaxTree,
+} from "@codemirror/language";
 import { Compartment, EditorSelection, EditorState, StateEffect, StateField } from "@codemirror/state";
 import {
   Decoration,
@@ -395,11 +402,22 @@ export default function PythonEditor(props: {
         if (line < 1 || line > doc.lines) return false;
         const target = doc.line(line);
         const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegExp(wrong)}(?![\\p{L}\\p{N}_])`, "gu");
-        const changes = [...target.text.matchAll(pattern)].map((m) => ({
-          from: target.from + m.index!,
-          to: target.from + m.index! + wrong.length,
-          insert: right,
-        }));
+        // Bare selve navnet: treff i strenger og kommentarer røres ikke (uttrykk i f-strenger er kode).
+        const tree = syntaxTree(view!.state);
+        const isCode = (pos: number) => {
+          for (let node: ReturnType<typeof tree.resolveInner> | null = tree.resolveInner(pos, 1); node; node = node.parent) {
+            if (node.name === "FormatReplacement") return true;
+            if (node.name === "String" || node.name === "FormatString" || node.name === "Comment") return false;
+          }
+          return true;
+        };
+        const changes = [...target.text.matchAll(pattern)]
+          .filter((m) => isCode(target.from + m.index!))
+          .map((m) => ({
+            from: target.from + m.index!,
+            to: target.from + m.index! + wrong.length,
+            insert: right,
+          }));
         if (changes.length === 0) return false;
         view!.dispatch({ changes, userEvent: "input" });
         view!.focus();
