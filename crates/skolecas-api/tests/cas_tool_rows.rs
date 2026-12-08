@@ -192,3 +192,53 @@ fn tool_rows_survive_saving_and_opening() {
     assert_eq!(names(&loaded), ["C"]);
     std::fs::remove_dir_all(dir).ok();
 }
+
+#[test]
+fn deleting_a_typed_row_takes_unlisted_points_from_another_tab_and_one_undo_restores_all() {
+    // Punkter laget i Geometri står under raden som «Nye punkter» og går med raden.
+    let mut s = Session::new();
+    for (x, y) in [(0.0, 0.0), (4.0, 0.0)] {
+        assert_eq!(click(&mut s, "geometry", "point", x, y), ToolStatus::Created);
+    }
+    assert!(matches!(s.cas_eval(1, "c = Sirkel(A, B)", CasMode::Exact), CasResult::Ok { .. }));
+    assert!(matches!(s.cas_show(1, true), CasResult::Ok { .. }));
+    assert_eq!(
+        new_points(&s.cas_rows()[0]).as_deref(),
+        Some("Nye punkter: A = (0, 0), B = (4, 0)")
+    );
+    assert!(s.cas_delete(1));
+    assert!(names(&s).is_empty() && inputs(&s).is_empty(), "{:?}", names(&s));
+    assert!(s.undo());
+    assert_eq!(names(&s), ["A", "B", "c"]);
+    assert_eq!(inputs(&s), ["c = Sirkel(A, B)"]);
+    assert!(s.cas_rows()[0].shown);
+}
+
+#[test]
+fn undo_after_a_drag_restores_both_the_point_and_the_text() {
+    let mut s = Session::new();
+    cas(&mut s, "point", &[(1.0, 1.0)]);
+    let a = id(&s, "A");
+    assert!(s.move_point(a, 2.5, -1.0, 0.02, Some(1)));
+    s.release_gesture(Some(1));
+    assert!(s.undo());
+    assert_eq!(inputs(&s), ["A = (1, 1)"]);
+    let point = |s: &Session| {
+        s.construction()
+            .objects()
+            .find(|o| o.name == "A")
+            .unwrap()
+            .value
+            .as_point()
+            .map(|p| (p.x, p.y))
+    };
+    assert_eq!(point(&s), Some((1.0, 1.0)));
+    assert!(s.redo());
+    assert_eq!(inputs(&s), ["A = (2.5, -1)"]);
+    assert_eq!(point(&s), Some((2.5, -1.0)));
+    assert!(s.undo());
+    // En annen rad regnes ut; punktet blir der angringen satte det.
+    s.cas_eval(2, "1 + 1", CasMode::Exact);
+    assert_eq!(point(&s), Some((1.0, 1.0)));
+    assert_eq!(inputs(&s)[0], "A = (1, 1)");
+}
