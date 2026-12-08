@@ -116,3 +116,6 @@ Svar på de åpne punktene **[bruker]**:
 - A46: Enter = gi nytt navn (Finder) skal ikke kopieres; Enter beholder redigering.
 - A49: står som nå; tas i en større diskusjon om siste versjon av UI/UX.
 - A50: Pythons ekstra kodestørrelse under Storskjerm fjernes, og toppfeltet holdes på én linje.
+- A53 (Q1): Slett er synlig på alle lagrede CAS-rader igjen, som lærerne fikk svar om (i tillegg til under Flere).
+- A20 (Q2): tekststørrelsen skal kunne stilles finere: standardtrinn som kan overstyres.
+- A33 (Q3): Verditabell er god nok som den er; designets ekstra valg bygges ikke nå.
