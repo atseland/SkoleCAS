@@ -107,7 +107,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await ask(3).getByRole("button", { name: "Likning i a", exact: true }).waitFor();
     await ask(3).getByRole("button", { name: "Likning i a", exact: true }).click();
     await t.until(async () => (await rows())[2].interpretation?.reading === "equation", "likning");
-    await line(3).getByText("usann").waitFor();
+    await line(3).locator("output").getByText("usann").first().waitFor();
     await line(3).getByRole("button", { name: /^Likning/ }).click();
     await t.page.getByRole("menuitemradio", { name: "Definisjon", exact: true }).click();
     await t.until(async () => (await rows())[2].interpretation?.reading === "definition", "valget");
