@@ -344,6 +344,7 @@ fn remembered_rows_follow_every_change() {
             &document::rows(&s.construction),
             &s.construction,
             &crate::cas_engine::SymbolicCas::default(),
+            skolecas_doc::AnswerForm::Exact,
         );
         assert_eq!(remembered, fresh);
         remembered

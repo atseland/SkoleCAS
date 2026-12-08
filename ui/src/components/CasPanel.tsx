@@ -195,6 +195,12 @@ export default function CasPanel() {
     else setError(undefined);
   }
 
+  async function flip(row: number) {
+    const result = await change(api.casFlip(row));
+    if (result?.status === "error") setError({ ...result, source: text(row), row });
+    else setError(undefined);
+  }
+
   /** Velg hvordan raden leses; inntastingen står som den er. */
   async function interpret(row: number, choice: Interpretation | undefined) {
     const result = await change(api.casInterpret(row, choice));
@@ -304,7 +310,11 @@ export default function CasPanel() {
                   >
                     {row}
                   </button>
-                  <Show when={slot() && !changed(row) && (slot().status === "ok" || slot().shown)}>
+                  <Show
+                    when={
+                      slot() && !changed(row) && (slot().status === "ok" || slot().shown) && !slot().numberOnly
+                    }
+                  >
                     <button
                       type="button"
                       class="ikonknapp cas-eye"
@@ -438,6 +448,24 @@ export default function CasPanel() {
                         )}
                       </Show>
                       </Show>
+                      {/* Bytter svaret i denne raden mellom eksakt form og desimalform. */}
+                      <Show when={slot().alternate}>
+                        <button
+                          type="button"
+                          class="ikonknapp cas-flip"
+                          aria-label={t("cas.flip", { row })}
+                          title={t("cas.flip", { row })}
+                          onPointerDown={(e) => e.preventDefault()}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => void flip(row)}
+                        >
+                          <svg class="ik cas-flip-ik" viewBox="0 0 40 20" aria-hidden="true">
+                            <text x="0" y="15" class="cas-flip-bokstav">S</text>
+                            <path d="M11.5 7.5h16M11.5 12.5h16M14.5 5 10.5 10l4 5M24.5 5l4 5-4 5" />
+                            <text x="29.5" y="15" class="cas-flip-bokstav">D</text>
+                          </svg>
+                        </button>
+                      </Show>
                     </div>
                     </Show>
                     <Show when={slot().interpretation?.reading === "ask"}>
@@ -484,22 +512,6 @@ export default function CasPanel() {
                   </Show>
                 </div>
                 <div class="cas-side">
-                  <Show when={slot() && !changed(row) && slot().status === "ok" && slot().output}>
-                    <button
-                      type="button"
-                      class="ikonknapp cas-side-extra"
-                      aria-label={t("cas.approx", { row })}
-                      title={t("cas.approx", { row })}
-                      onPointerDown={(e) => e.preventDefault()}
-                      onMouseDown={(e) => e.preventDefault()}
-                      // Raden og svaret står som de er; desimalformen kommer i en ny rad (`$n`).
-                      onClick={() => next(row, "numeric")}
-                    >
-                      <span class="mat" aria-hidden="true">
-                        ≈
-                      </span>
-                    </button>
-                  </Show>
                   {/* Slett er synlig på alle lagrede rader (brukerens valg 2026-12-08, etter lærerinnspill). */}
                   <Show when={slot()}>
                     <button

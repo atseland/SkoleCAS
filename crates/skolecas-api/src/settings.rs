@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 use skolecas_doc::{
-    AngleUnit, Document, GraphicsView, Labeling, Language, Panel, Rounding, RoundingMode, SubApp,
-    ViewportBounds,
+    AngleUnit, AnswerForm, Document, GraphicsView, Labeling, Language, Panel, Rounding,
+    RoundingMode, SubApp, ViewportBounds,
 };
 use skolecas_geo::Construction;
 
@@ -30,6 +30,8 @@ pub(crate) const DEFAULT_ROUNDING: Rounding =
 #[serde(default, rename_all = "camelCase")]
 pub struct DocSettings {
     pub rounding: Rounding,
+    /// Om tallsvar i CAS-radene står eksakt eller som desimaltall.
+    pub answer_form: AnswerForm,
     pub angle_unit: AngleUnit,
     pub labeling: Labeling,
     pub graphics: GraphicsView,
@@ -40,6 +42,7 @@ impl Default for DocSettings {
     fn default() -> Self {
         DocSettings {
             rounding: DEFAULT_ROUNDING,
+            answer_form: AnswerForm::Exact,
             angle_unit: AngleUnit::Standard,
             labeling: Labeling::Automatic,
             graphics: GraphicsView::default(),
@@ -82,6 +85,7 @@ impl DocSettings {
     pub(crate) fn of(document: &Document) -> Self {
         DocSettings {
             rounding: document.settings.rounding,
+            answer_form: document.settings.answer_form,
             angle_unit: document.settings.angle_unit,
             labeling: document.settings.labeling,
             graphics: known(&document.views.graphics),
@@ -92,6 +96,7 @@ impl DocSettings {
     /// Skriv valgene inn i dokumentet. Utsnittene beholdes.
     pub(crate) fn write(&self, document: &mut Document) {
         document.settings.rounding = self.rounding;
+        document.settings.answer_form = self.answer_form;
         document.settings.angle_unit = self.angle_unit;
         document.settings.labeling = self.labeling;
         document.settings.chosen = true;

@@ -375,6 +375,10 @@ pub struct CasRowDto {
     /// Linjene som viser svaret.
     #[serde(default)]
     pub result: Vec<ResultLine>,
+    /// Svaret kan skrives både eksakt og som desimaltall, og de to formene er ulike. Bare da viser
+    /// grensesnittet knappen som bytter form (`cas_flip`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub alternate: bool,
     pub status: CasStatus,
     pub error: Option<ErrorDto>,
     /// Raden er en sammenligning av tall som er avgjort: sann eller usann. Grensesnittet skriver
@@ -383,6 +387,10 @@ pub struct CasRowDto {
     pub boolean: Option<bool>,
     /// Raden vises som et objekt i grafikken.
     pub shown: bool,
+    /// Svaret er bare et tall, raden definerer ikke et navn og vises ikke i grafikken: det er
+    /// ingenting å vise, så grensesnittet skjuler øyet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub number_only: bool,
     /// Navnet raden definerer for senere rader.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defines: Option<String>,

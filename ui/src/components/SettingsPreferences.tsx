@@ -238,6 +238,12 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         </label>
       </Show>
       <Choice
+        label={t("prefs.answerForm")}
+        value={draft.answerForm}
+        options={(["exact", "decimal"] as const).map((v) => [v, t(`prefs.answerForm.${v}`)])}
+        onChange={(v) => setDraft("answerForm", v)}
+      />
+      <Choice
         label={t("prefs.angle")}
         value={draft.angleUnit}
         options={(["standard", "degrees", "radians"] as const).map((v) => [v, t(`prefs.angle.${v}`)])}

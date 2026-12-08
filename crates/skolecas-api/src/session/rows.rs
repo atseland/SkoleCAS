@@ -10,13 +10,14 @@ impl Session {
             revision: self.revision(),
             degrees: self.construction.degrees(),
             rounding: settings.rounding,
+            answer_form: settings.answer_form,
             angle_unit: settings.angle_unit,
             language: self.language,
         };
         self.row_memo.borrow_mut().get(stamp, || {
             let _format = self.format_scope();
             let rows = document::rows(&self.construction);
-            cas_rows::evaluate(&rows, &self.construction, &self.cas)
+            cas_rows::evaluate(&rows, &self.construction, &self.cas, settings.answer_form)
         })
     }
 
@@ -60,7 +61,9 @@ impl Session {
             .get(row - 1)
             .filter(|r| r.input == text && r.mode == mode)
             .and_then(|r| r.interpretation);
-        let saved = Row { input: text.clone(), mode, graphics, interpretation };
+        let flipped =
+            rows.get(row - 1).is_some_and(|r| r.input == text && r.mode == mode && r.flipped);
+        let saved = Row { input: text.clone(), mode, graphics, interpretation, flipped };
         if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
         }
@@ -116,6 +119,22 @@ impl Session {
             cas_rows::sync(c, rows, row);
             Ok(())
         }) {
+            Ok(()) => self.row_result(row),
+            Err(e) => input_failure(geo_error(&e, None), &text),
+        }
+    }
+
+    /// Bytt svaret i rad `row` (fra 1) til den andre formen enn dokumentets svarform, eller
+    /// tilbake. Valget lagres på raden og er ett angresteg.
+    pub fn cas_flip(&mut self, row: usize) -> CasResult {
+        self.end_gesture();
+        let mut rows = document::rows(&self.construction);
+        if row == 0 || row > rows.len() {
+            return input_failure(msg!("cas.unknownRowUnnamed"), "");
+        }
+        let text = rows[row - 1].input.clone();
+        rows[row - 1].flipped = !rows[row - 1].flipped;
+        match self.change_rows(rows, |_, _| Ok(())) {
             Ok(()) => self.row_result(row),
             Err(e) => input_failure(geo_error(&e, None), &text),
         }

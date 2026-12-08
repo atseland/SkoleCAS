@@ -181,3 +181,78 @@ pub(crate) fn row(mode: CasMode, read: &Expr, value: ValueDto, degrees: bool) ->
         _ => exact(ResultSign::Gives, value, read, || approximation(read, degrees)),
     }
 }
+
+/// Et svar skrevet som desimaltall, og om noen av tallene er avrundet.
+struct Decimal {
+    value: ValueDto,
+    rounded: bool,
+}
+
+/// Tallet `read` (uten ukjente) som desimaltall; `rounded` når det skrives annerledes enn det
+/// eksakte.
+fn decimal_number(read: &Expr, degrees: bool) -> Option<Decimal> {
+    let value = approximation(read, degrees)?;
+    let rounded = value.text != shown(&rounded_expr(read)).text;
+    Some(Decimal { value, rounded })
+}
+
+/// `name` og desimalverdien av høyresiden. Et avrundet tall står med `≈`, et eksakt med `=`.
+fn decimal_binding(head: ValueDto, rhs: &Expr, degrees: bool) -> Option<Decimal> {
+    let Decimal { value, rounded } = decimal_number(rhs, degrees)?;
+    let (text, latex) = if rounded { ("≈", r"\approx") } else { ("=", "=") };
+    Some(Decimal {
+        value: ValueDto {
+            text: format!("{} {text} {}", head.text, value.text),
+            latex: format!("{} {latex} {}", head.latex, value.latex),
+        },
+        rounded,
+    })
+}
+
+fn decimal_answer(read: &Expr, degrees: bool) -> Option<Decimal> {
+    let each = |items: &[Expr]| {
+        items.iter().map(|i| decimal_answer(i, degrees)).collect::<Option<Vec<_>>>()
+    };
+    let joined_of = |parts: Vec<Decimal>, text: [&str; 2], latex: [&str; 2]| Decimal {
+        rounded: parts.iter().any(|p| p.rounded),
+        value: joined(parts.into_iter().map(|p| p.value).collect(), text, latex),
+    };
+    match read {
+        Expr::List(items) => Some(joined_of(each(items)?, ["{", "}"], [r"\{", r"\}"])),
+        Expr::Tuple(items) => Some(joined_of(each(items)?, ["(", ")"], ["(", ")"])),
+        // Løsninger og navn med en verdi: `x = sqrt(2)`. Andre likninger er uttrykk og står som de er.
+        Expr::Equation { lhs, rhs } if matches!(**lhs, Expr::Symbol(_)) => {
+            decimal_binding(shown(lhs), rhs, degrees)
+        }
+        Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
+            [piece] if piece.condition.is_none() => {
+                decimal_binding(shown(&Expr::Symbol(name.clone())), &piece.value, degrees)
+            }
+            _ => None,
+        },
+        Expr::Equation { .. } | Expr::Assign { .. } | Expr::Relation { .. } => None,
+        value => decimal_number(value, degrees),
+    }
+}
+
+/// Svaret som desimaltall, når det skrives annerledes enn det eksakte. `None` for uttrykk og
+/// likninger med variabler, for svar som er like i begge former og for rader som ikke gir et
+/// eksakt svar (`Keep` og `Numeric`).
+pub(crate) fn decimal_lines(
+    mode: CasMode,
+    read: &Expr,
+    exact: &[ResultLine],
+    degrees: bool,
+) -> Option<Vec<ResultLine>> {
+    if matches!(mode, CasMode::Keep | CasMode::Numeric)
+        || exact.iter().any(|l| l.condition.is_some())
+    {
+        return None;
+    }
+    let Decimal { value, rounded } = decimal_answer(read, degrees)?;
+    if !rounded {
+        return None;
+    }
+    let sign = if is_statement(read) { ResultSign::Gives } else { ResultSign::Approx };
+    Some(vec![line(sign, value)])
+}

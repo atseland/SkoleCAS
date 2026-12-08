@@ -279,6 +279,9 @@ pub struct CasRow {
     /// feltet, leser motoren raden etter reglene; inntastingen skrives aldri om.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
     pub interpretation: Option<Interpretation>,
+    /// Svaret står i den andre formen enn dokumentets svarform (`Settings::answer_form`).
+    #[serde(skip_serializing_if = "std::ops::Not::not", deserialize_with = "lenient")]
+    pub flipped: bool,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }
@@ -474,6 +477,9 @@ pub struct Settings {
     pub font_size: u16,
     #[serde(deserialize_with = "lenient")]
     pub labeling: Labeling,
+    /// Hvordan tallsvar i CAS-radene skrives: eksakt eller som desimaltall.
+    #[serde(deserialize_with = "lenient")]
+    pub answer_form: AnswerForm,
     /// Valgene er skrevet av en app som lar brukeren velge dem. Uten dette gjelder appens
     /// standardvalg, så eldre filer ikke bytter avrunding eller vinkelenhet.
     pub chosen: bool,
@@ -489,6 +495,7 @@ impl Default for Settings {
             language: Language::default(),
             font_size: 16,
             labeling: Labeling::default(),
+            answer_form: AnswerForm::default(),
             chosen: false,
             unknown: UnknownFields::new(),
         }
@@ -516,6 +523,16 @@ pub enum RoundingMode {
     #[default]
     Decimals,
     SignificantFigures,
+}
+
+/// Hvordan et tallsvar i en CAS-rad skrives. Motoren regner alltid eksakt; valget gjelder bare
+/// visningen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AnswerForm {
+    #[default]
+    Exact,
+    Decimal,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

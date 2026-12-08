@@ -1,4 +1,4 @@
-/* CAS-radene: nummer, inntasting i mono, svar i matte, og ≈ og øye til høyre (design: .casrad). */
+/* CAS-radene: nummer, inntasting i mono, svar i matte, og S⇔D og slett til høyre (design: .casrad). */
 .cas-rows {
   flex: 1 1 auto;
   min-height: 0;
@@ -94,8 +94,7 @@
 }
 
 /* Raden er lav: nummer og inndata ved siden av hverandre, knappene vannrett øverst til høyre.
-   Slett står alltid; ≈ og øye vises på valgt rad, ved hover og når fokus er i raden (de ligger
-   i DOM hele tiden, så tastatur og skjermleser når dem). */
+   Slett står alltid. */
 .cas-row.casrad {
   position: relative;
   grid-template-columns: 36px minmax(0, 1fr);
@@ -139,8 +138,9 @@
   padding: 4px 10px;
 }
 
+/* Plass til slett-knappen, som ligger over inndatafeltet øverst til høyre. */
 .cas-row .row-body form {
-  padding-right: 96px;
+  padding-right: 36px;
 }
 
 .cas-row .svar {
@@ -167,20 +167,29 @@
   height: 32px;
 }
 
-.cas-row .cas-side-extra {
-  opacity: 0;
-  transition: opacity 0.12s;
+/* S⇔D står på svarlinjen, helt til høyre rett under slett, like stor som de andre ikonknappene.
+   Negativ marg gjør at knappen ikke gjør raden høyere. Tegnet er SVG: skriftene våre har ikke ⇔. */
+.cas-row .cas-flip {
+  width: 32px;
+  height: 32px;
+  margin: -4px 0;
+  color: var(--blekk-dempet);
 }
 
-.cas-row.selected .cas-side-extra,
-.cas-row:hover .cas-side-extra,
-.cas-row:focus-within .cas-side-extra {
-  opacity: 1;
+.cas-row .cas-flip:hover {
+  color: var(--blekk);
 }
 
-.cas-row .cas-side .mat {
-  font-size: 20px;
-  line-height: 1;
+.cas-row .cas-flip-ik {
+  width: 30px;
+  height: 15px;
+  stroke-width: 1.4;
+}
+
+.cas-row .cas-flip-bokstav {
+  fill: currentColor;
+  stroke: none;
+  font: 15px var(--font-matte);
 }
 
 /* Figurrad: fargeprikk foran inndataen. */

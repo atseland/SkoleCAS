@@ -119,6 +119,7 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/camera.rs", "OrbitState", "Orbit"),
     out(MODEL, "Rounding", "Rounding"),
     out(MODEL, "RoundingMode", "RoundingMode"),
+    out(MODEL, "AnswerForm", "AnswerForm"),
     out(MODEL, "AngleUnit", "AngleUnit"),
     out(MODEL, "Labeling", "Labeling"),
     out(MODEL, "GraphicsView", "GraphicsSettings"),

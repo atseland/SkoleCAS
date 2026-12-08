@@ -138,6 +138,8 @@ export const api = {
     call<CasResult>("cas_interpret", { row, choice: choice ?? null }),
   casShow: (row: number, shown: boolean, createSliders = false) =>
     call<CasResult>("cas_show", { row, shown, createSliders }),
+  /** Bytt svaret i raden til den andre formen enn dokumentets svarform, eller tilbake. */
+  casFlip: (row: number) => call<CasResult>("cas_flip", { row }),
   /** Regn ut med de tidligere svarene som `ans`; motoren husker utregningen. */
   calcRun: (text: string) => call<CalcRun>("calc_run", { text }),
   calcHistory: () => call<CalcEntry[]>("calc_history"),

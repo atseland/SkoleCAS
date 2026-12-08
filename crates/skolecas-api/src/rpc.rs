@@ -261,6 +261,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             let a: Show = arguments(args)?;
             reply(host.session.cas_show_with(a.row, a.shown, sliders(a.create_sliders)))
         }
+        "cas_flip" => reply(host.session.cas_flip(arguments::<Row>(args)?.row)),
         "cas_interpret" => {
             let a: Interpret = arguments(args)?;
             reply(host.session.cas_interpret(a.row, a.choice))

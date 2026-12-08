@@ -83,6 +83,8 @@ fn api_mode(mode: skolecas_doc::CasMode) -> CasMode {
 const SHOWN: char = '|';
 /// Etter navnet i merket: valget mellom definisjon (`d`) og likning (`e`).
 const CHOICE: char = '~';
+/// Sist i merket: svaret står i den andre formen enn dokumentets svarform.
+const FLIP: char = '^';
 
 /// CAS-radene lagres i objektmodellen, så de følger samme angrelogg.
 pub(crate) fn text_row(row: &Row) -> TextRow {
@@ -98,6 +100,9 @@ pub(crate) fn text_row(row: &Row) -> TextRow {
         tag.push(CHOICE);
         tag.push(if choice == Interpretation::Definition { 'd' } else { 'e' });
     }
+    if row.flipped {
+        tag.push(FLIP);
+    }
     TextRow { input: row.input.clone(), tag }
 }
 
@@ -105,10 +110,14 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
     c.rows()
         .iter()
         .map(|r| {
-            let (tag, interpretation) = match r.tag.rsplit_once(CHOICE) {
+            let (flipped_tag, flipped) = match r.tag.strip_suffix(FLIP) {
+                Some(rest) => (rest, true),
+                None => (r.tag.as_str(), false),
+            };
+            let (tag, interpretation) = match flipped_tag.rsplit_once(CHOICE) {
                 Some((tag, "d")) => (tag, Some(Interpretation::Definition)),
                 Some((tag, "e")) => (tag, Some(Interpretation::Equation)),
-                _ => (r.tag.as_str(), None),
+                _ => (flipped_tag, None),
             };
             let (mode, graphics) = match tag.split_once(SHOWN) {
                 Some((mode, name)) => (mode, Some(name.to_owned())),
@@ -120,6 +129,7 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                     .unwrap_or(CasMode::Exact),
                 graphics,
                 interpretation,
+                flipped,
             }
         })
         .collect()
@@ -291,6 +301,7 @@ pub(crate) fn write(
             mode: doc_mode(row.mode),
             graphics: row.graphics,
             interpretation: row.interpretation,
+            flipped: row.flipped,
             output: result.output.as_ref().map(|o| CasOutput {
                 text: o.text.clone(),
                 latex: Some(o.latex.clone()),
@@ -389,6 +400,7 @@ fn read_content(document: &Document) -> Result<Construction, Message> {
                 mode: api_mode(r.mode),
                 graphics: r.graphics.clone(),
                 interpretation: r.interpretation,
+                flipped: r.flipped,
             })
         })
         .collect();

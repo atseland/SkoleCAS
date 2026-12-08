@@ -21,6 +21,7 @@ export type Command =
   | "calc_run"
   | "cas_delete"
   | "cas_eval"
+  | "cas_flip"
   | "cas_interpret"
   | "cas_rows"
   | "cas_show"

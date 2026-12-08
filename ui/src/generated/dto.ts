@@ -198,6 +198,11 @@ export interface CasRow {
   output: Value | null;
   /** Linjene som viser svaret. */
   result: ResultLine[];
+  /**
+   * Svaret kan skrives både eksakt og som desimaltall, og de to formene er ulike. Bare da viser
+   * grensesnittet knappen som bytter form (`cas_flip`).
+   */
+  alternate?: boolean;
   status: CasStatus;
   error: EngineError | null;
   /**
@@ -207,6 +212,11 @@ export interface CasRow {
   boolean?: boolean;
   /** Raden vises som et objekt i grafikken. */
   shown: boolean;
+  /**
+   * Svaret er bare et tall, raden definerer ikke et navn og vises ikke i grafikken: det er
+   * ingenting å vise, så grensesnittet skjuler øyet.
+   */
+  numberOnly?: boolean;
   /** Navnet raden definerer for senere rader. */
   defines?: string;
   /** Raden er en likning som er regnet ut uten å bli løst; grensesnittet merker den «Likning». */
@@ -543,6 +553,8 @@ export interface A11yView {
 /** Valgene som lagres sammen med dokumentet. */
 export interface DocSettings {
   rounding: Rounding;
+  /** Om tallsvar i CAS-radene står eksakt eller som desimaltall. */
+  answerForm: AnswerForm;
   angleUnit: AngleUnit;
   labeling: Labeling;
   graphics: GraphicsSettings;
@@ -658,6 +670,12 @@ export interface Rounding {
 }
 
 export type RoundingMode = "decimals" | "significantFigures";
+
+/**
+ * Hvordan et tallsvar i en CAS-rad skrives. Motoren regner alltid eksakt; valget gjelder bare
+ * visningen.
+ */
+export type AnswerForm = "exact" | "decimal";
 
 export type AngleUnit = "degrees" | "radians" | "standard";
 

@@ -501,4 +501,44 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.until(async () => (await field(3).inputValue()) === "1 +", "utkastet står i inntastingen");
     assert.equal((await rows())[1].input, "$1");
   });
+
+  it("S⇔D bytter svaret mellom eksakt og desimal, og angre virker", async () => {
+    await t.app("CAS");
+    for (const text of ["A = (0, 0)", "B = (4, 0)", "C = (2, 3)", "T = Mangekant(A, B, C)"]) {
+      await t.rpc("eval_input", { text });
+    }
+    await enter(1, "Omkrets(T)");
+    await t.until(async () => (await rows()).length === 1, "rad 1");
+    const flip = line(1).getByRole("button", { name: "Bytt mellom eksakt og desimal (rad 1)" });
+    await flip.waitFor();
+    const answer = async () => (await rows())[0].result[0];
+    assert.equal((await answer()).sign, "equals");
+    assert.match((await answer()).value.text, /sqrt\(13\)/);
+    // Raden blir ikke høyere av knappen.
+    const height = await line(1).evaluate((el) => el.getBoundingClientRect().height);
+
+    await flip.click();
+    await t.until(async () => /^11\.2111/.test((await answer()).value.text), "desimalformen");
+    assert.equal((await answer()).sign, "approx");
+    await line(1).locator("output math").first().waitFor();
+    assert.match(await line(1).locator("output").innerText(), /11[.,]2111/);
+
+    await t.rpc("undo");
+    await t.until(async () => /sqrt\(13\)/.test((await answer()).value.text), "angret til eksakt");
+    assert.equal(await line(1).evaluate((el) => el.getBoundingClientRect().height), height);
+
+    // Dokumentets svarform er desimal: raden står som desimaltall, og knappen bytter til eksakt.
+    const { settings } = await t.rpc("view_state");
+    await t.rpc("set_settings", { settings: { ...settings, answerForm: "decimal" } });
+    await t.until(async () => (await answer()).sign === "approx", "dokumentet i desimalform");
+    await flip.click();
+    await t.until(async () => /sqrt\(13\)/.test((await answer()).value.text), "eksakt via knappen");
+
+    // Et svar som er likt i begge former har ingen knapp, og et tall uten navn har ikke øye.
+    await enter(2, "6");
+    await t.until(async () => (await rows()).length === 2, "rad 2");
+    assert.equal(await line(2).getByRole("button", { name: /^Bytt mellom/ }).count(), 0);
+    assert.equal(await line(2).locator(".cas-eye").count(), 0, "tallsvar har ikke øye");
+    assert.equal(await line(2).locator(".cas-side-extra").count(), 0);
+  });
 });

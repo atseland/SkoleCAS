@@ -6,7 +6,7 @@ use skolecas_expr::msg;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use skolecas_doc::{AngleUnit, Interpretation, Language, Rounding};
+use skolecas_doc::{AngleUnit, AnswerForm, Interpretation, Language, Rounding};
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp};
 use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
 use skolecas_expr::{to_latex, to_text};
@@ -30,6 +30,8 @@ pub(crate) struct Row {
     pub graphics: Option<String>,
     /// Valget mellom definisjon og likning for `a = 3`; uten valg gjelder `reading`.
     pub interpretation: Option<Interpretation>,
+    /// Svaret står i den andre formen enn dokumentets svarform.
+    pub flipped: bool,
 }
 
 /// Navnet en `$n`-referanse leses som før den byttes ut.
@@ -422,6 +424,8 @@ struct Outcome {
     /// Det senere rader får når de viser til denne.
     result: Option<Expr>,
     lines: Vec<ResultLine>,
+    /// Svaret som desimaltall, når det skrives annerledes enn `lines`.
+    decimal: Option<Vec<ResultLine>>,
     /// Sammenligningen er avgjort til sann eller usann.
     boolean: Option<bool>,
     note: Option<Message>,
@@ -437,6 +441,7 @@ impl Outcome {
             error: Some(error.into()),
             result: None,
             lines: Vec::new(),
+            decimal: None,
             boolean: None,
             note: None,
             used: Vec::new(),
@@ -561,6 +566,7 @@ fn run(
     // `read` er svaret slik det leses, `output` teksten raden viser.
     let ok = |read: &Expr, output: ValueDto, result| Outcome {
         lines: result::row(mode, read, output.clone(), c.degrees()),
+        decimal: None,
         output: Some(output),
         status: CasStatus::Ok,
         error: None,
@@ -600,11 +606,13 @@ fn run(
             }));
     // Svaret før det ble skrevet med desimaler; en avrundet verdi får `≈`.
     let mut exact_text = None;
+    let mut exact_value = None;
     let answer = answer.map(|result| match decimal_row {
         // Lar motoren svaret eksakt stå når det ikke lar seg skrive som desimaltall.
         true => match skolecas_cas::decimalize(&result, cas_engine::DIGITS) {
             Ok(decimal) => {
                 exact_text = Some(skolecas_cas::display_text(&result));
+                exact_value = skolecas_expr::eval_f64(&result, &skolecas_expr::EmptyEnv).ok();
                 decimal
             }
             Err(_) => result,
@@ -632,11 +640,14 @@ fn run(
             let value = shown(&format::rounded_expr(&read));
             let decided = decided(mode, &expr, &result);
             let mut outcome = Outcome { note, used, ..ok(&read, value, result) };
+            outcome.decimal = result::decimal_lines(mode, &read, &outcome.lines, c.degrees());
             if mode == CasMode::Exact
                 && let Some(before) = exact_text
                 && let Some(line) = outcome.lines.first_mut()
                 && line.sign == ResultSign::Equals
                 && line.value.text != before
+                // `0.5` er eksakt det samme som `1/2`; bare et avrundet tall får `≈`.
+                && exact_value != line.value.text.parse::<f64>().ok()
             {
                 line.sign = ResultSign::Approx;
             }
@@ -687,6 +698,7 @@ fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
     let value = ValueDto { text: text.to_owned(), latex: format!(r"\text{{{text}}}") };
     Outcome {
         lines: vec![result::line(crate::ResultSign::Gives, value.clone())],
+        decimal: None,
         output: Some(value),
         ..outcome
     }
@@ -717,6 +729,7 @@ fn compute(
     rows: &[Row],
     c: &Construction,
     cas: &SymbolicCas,
+    form: AnswerForm,
 ) -> (Vec<CasRowDto>, Vec<Option<Expr>>) {
     cas.make_room(rows.len());
     let mut results: Vec<Option<Expr>> = Vec::new();
@@ -805,7 +818,27 @@ fn compute(
             }
             Err(e) => (String::new(), false, Outcome::failed(e.error)),
         };
+        let shown = saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some());
+        // Et svar som bare er et tall, gir ingenting å vise i grafikken.
+        let number_only = outcome.error.is_none()
+            && outcome.boolean.is_none()
+            && defined.is_none()
+            && !shown
+            && !is_figure
+            && outcome.result.as_ref().is_some_and(|r| {
+                !result::is_statement(r)
+                    && r.free_symbols().is_empty()
+                    && skolecas_expr::eval_f64(r, &skolecas_expr::EmptyEnv).is_ok()
+            });
         results.push(outcome.result);
+        // Motoren har regnet eksakt; svarformen avgjør bare hvilke linjer som vises.
+        let alternate = outcome.decimal.is_some();
+        let mut lines = outcome.lines;
+        if let Some(decimal) = outcome.decimal
+            && (form == AnswerForm::Decimal) != saved.flipped
+        {
+            lines = decimal;
+        }
         let from_figure = figure_message(c, cas, &figure);
         marks.push(figure);
         out.push(CasRowDto {
@@ -815,11 +848,13 @@ fn compute(
             input_display: set.then(|| latex.clone()),
             input_latex: latex,
             output: outcome.output,
-            result: outcome.lines,
+            result: lines,
+            alternate,
             boolean: outcome.boolean,
             status: outcome.status,
             error: outcome.error,
-            shown: saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some()),
+            shown,
+            number_only,
             defines: defined,
             equation,
             interpretation,
@@ -864,8 +899,13 @@ fn figure_message(
     (!entries.is_empty()).then(|| msg!("cas.fromFigure", names = entries).into())
 }
 
-pub(crate) fn evaluate(rows: &[Row], c: &Construction, cas: &SymbolicCas) -> Vec<CasRowDto> {
-    compute(rows, c, cas).0
+pub(crate) fn evaluate(
+    rows: &[Row],
+    c: &Construction,
+    cas: &SymbolicCas,
+    form: AnswerForm,
+) -> Vec<CasRowDto> {
+    compute(rows, c, cas, form).0
 }
 
 /// Alt radsvarene regnes ut av.
@@ -878,6 +918,7 @@ pub(crate) struct Stamp {
     pub degrees: bool,
     /// Valgene svarene skrives etter.
     pub rounding: Rounding,
+    pub answer_form: AnswerForm,
     pub angle_unit: AngleUnit,
     pub language: Language,
 }
@@ -925,7 +966,8 @@ pub(crate) fn copy_outputs(
     if !text.contains('#') {
         return Ok(text.to_owned());
     }
-    let (_, results) = compute(&rows[..rows.len().min(row.saturating_sub(1))], c, cas);
+    let (_, results) =
+        compute(&rows[..rows.len().min(row.saturating_sub(1))], c, cas, AnswerForm::Exact);
     map_marks(text, '#', |n| {
         let found = n.checked_sub(1).and_then(|i| results.get(i)?.as_ref());
         let Some(result) = found else {
@@ -1211,7 +1253,13 @@ pub(crate) fn adopt(
     }
     let (input, _) = definition_text(c, main)?;
     let name = c.get(main).map(|o| o.name.clone());
-    rows.push(Row { input, mode: CasMode::Exact, graphics: name, interpretation: None });
+    rows.push(Row {
+        input,
+        mode: CasMode::Exact,
+        graphics: name,
+        interpretation: None,
+        flipped: false,
+    });
     Ok(kept)
 }
 

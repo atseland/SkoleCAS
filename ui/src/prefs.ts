@@ -31,6 +31,7 @@ export const BASE_FONT = 14;
 
 export const [docSettings, setDocSettings] = createSignal<DocSettings>({
   rounding: { mode: "significantFigures", digits: 10 },
+  answerForm: "exact",
   angleUnit: "standard",
   labeling: "automatic",
   graphics: GRAPHICS,
