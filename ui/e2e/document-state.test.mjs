@@ -391,7 +391,8 @@ describe("Dokumenttilstand, angring og flyt", () => {
       await t.rpc("eval_input", { text: `a_${i}(x) = a_${i - 1}(x) + 1` });
     }
     await t.type("a_70(x) = a_69(x) + 1");
-    await t.page.locator("[data-row]").getByText("For tung å regne ut").waitFor();
+    const row = t.page.getByRole("listitem", { name: /^Objekt a_70\(x\)/ });
+    await row.getByText("For tung å regne ut, dobbeltsjekk oppgaven.").waitFor();
   });
 
   // Ugyldige parametre i sannsynlighet.
