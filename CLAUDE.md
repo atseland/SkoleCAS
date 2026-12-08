@@ -8,6 +8,7 @@ Endres kommandoer eller DTO-er: skriv `ui/src/generated/` på nytt med `UPDATE_T
 Endres grensesnittet eller det motoren svarer: kjør e2e-filene som dekker det du endret (se «Tester» under), ikke hele suiten.
 
 ## Tester: hva kjøres når
+Foreslått nytt testregime (ikke innført ennå): `docs/TESTING.md`. Til det er vedtatt, gjelder reglene under.
 Full e2e tar ca. 15 min og ble kjørt 130–160 ganger på to døgn, ofte to til fire ganger på samme kode. Det er for mye.
 **CI er slått av til lansering** (2026-12-06): `ci.yml` og `slow-tests.yml` ligger i `.github/workflows/`, men er deaktivert på GitHub. `python-selftest.yml` er aktiv, men startes bare for hånd. Lokalt kjøres bare de berørte testene. Full e2e kjøres bare når brukeren ber om det.
 - **Agenten i worktreen:** `cargo test` for det berørte cratet, `cargo check --workspace --all-targets` og clippy før den melder ferdig (ikke `cargo test --workspace`), og de berørte e2e-filene: `pnpm -C ui build && (cd ui && node --test e2e/<område>.test.mjs)`. Velg filene etter område (`cas`, `numbers`, `geometry-dynamics`, `sheet`, `probability`, `settings` osv. i `ui/e2e/`). Endringer bare i CSS, tekst eller dokumentasjon trenger ingen e2e.
