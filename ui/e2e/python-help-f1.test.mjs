@@ -61,7 +61,7 @@ describe("F1 i Python-editoren", () => {
     await dialog().getByRole("button", { name: "Lukk" }).click();
     await dialog().waitFor({ state: "detached" });
     // Hjelpen fra overskriften er den vanlige: ingen Python-kategori.
-    await app.page.getByRole("button", { name: /Kommandohjelp/ }).first().click();
+    await app.menu("Hjelp og hurtigtaster …");
     await dialog().waitFor();
     const options = await dialog().getByRole("combobox").locator("option").allInnerTexts();
     assert.ok(!options.includes("Python"), options.join());
