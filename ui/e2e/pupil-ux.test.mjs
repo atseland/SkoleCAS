@@ -64,7 +64,7 @@ describe("Elev- og lærerflyt", () => {
     }, "utsnittet rundt dataene");
 
   it("zoomer til dataene, navngir punktene og kvitterer med angre", async () => {
-    await size(800, 600);
+    await size(900, 600);
     const rows = [[20, 31], [22, 36], [25, 41], [29, 50]];
     await copyRegression(rows);
     await toast().getByText("Punktene (data1) og modellen f er kopiert til grafikken.").waitFor();
@@ -205,8 +205,9 @@ describe("Elev- og lærerflyt", () => {
     await menu.waitFor({ state: "detached" });
     assert.equal(await focused(more), true);
     await more.click();
-    await t.press(menu.getByRole("menuitem", { name: "Skjæring med y-aksen" }));
-    await t.until(async () => (await t.objects()).length === 3, "skjæringspunktet");
+    await t.press(menu.getByRole("menuitem", { name: "Skjæring mellom to grafer" }));
+    // g(x) = x og f(x) = x² − 4 krysser hverandre to steder.
+    await t.until(async () => (await t.objects()).length === 4, "skjæringspunktene");
   });
 
   it("kaller verditabellen det samme i tittel og område", async () => {

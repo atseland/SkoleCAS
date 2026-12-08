@@ -5,7 +5,8 @@
 
 .angle-badge {
   flex: none;
-  min-height: 0;
+  min-width: 24px;
+  min-height: 24px;
   padding: 1px 6px;
   border: 1px solid var(--line);
   border-radius: 4px;

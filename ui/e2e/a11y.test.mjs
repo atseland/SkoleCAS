@@ -173,7 +173,7 @@ const SCENARIOS = {
     await submit(field);
     await t.page.locator("output[data-exact]").first().waitFor();
     await check(name);
-    await t.page.getByRole("button", { name: "Vis eller skjul tastaturet" }).click();
+    await t.page.getByRole("button", { name: "Matematisk tastatur" }).click();
     await check(`${name}, matematisk tastatur`);
   },
   Regneark: async (name) => {

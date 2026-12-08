@@ -134,8 +134,8 @@ describe("Dynamisk geometri", () => {
     await t.closed(print);
     assert.equal(await covered(), 0);
     assert.equal(await printButton.evaluate((e) => e === document.activeElement), true);
-    // Lukkes panelet, vises alt igjen.
-    await t.show("Steg for steg");
+    // Tilbake til Utforsk, og alt vises igjen.
+    await t.show("Utforsk");
     await t.until(async () => (await shown()).size === 4, "alt etter lukking");
   });
 

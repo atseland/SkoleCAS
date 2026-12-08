@@ -200,7 +200,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal((await points(objects[0].id)).length, 4);
     assert.ok((await t.drawList()).some((i) => i.type === "polyline" && i.object === objects[1].id));
     // Angreknappen ved grafikken; kvitteringen har sin egen.
-    await t.page.locator('.icon-button[aria-label="Angre"]').click();
+    await t.page.locator("header").getByRole("button", { name: "Angre" }).click();
     await t.until(async () => (await t.objects()).length === 0, "ett angresteg");
   });
 
@@ -375,7 +375,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.getByRole("button", { name: "Fjern rad 1" }).click();
     await t.until(async () => (await points(list.id)).length === 1, "ett punkt");
     // Angring i dokumentet vises i tabellen.
-    await t.page.getByRole("button", { name: "Angre" }).click();
+    await t.page.locator("header").getByRole("button", { name: "Angre" }).click();
     await t.until(async () => (await field("x", 1).inputValue()) === "1", "angringen");
   });
 });

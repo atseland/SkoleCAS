@@ -197,7 +197,8 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.chooseTheme("Lyst");
     // Motorkallene holdes igjen, så ingen senere henting tegner lerretet på nytt.
     const held = await hold(() => true);
-    await t.chooseTheme("Mørkt");
+    // Visning står åpen fra forrige valg; klikket går uten å vente på motoren.
+    await t.page.getByRole("dialog", { name: "Visning" }).getByRole("button", { name: "Mørkt", exact: true }).click();
     await t.page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
     await t.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const found = await t.page.evaluate(() => {

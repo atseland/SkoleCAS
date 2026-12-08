@@ -234,7 +234,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await help().waitFor({ state: "detached" });
     await t.language("en");
     await t.idle();
-    await t.page.getByRole("button", { name: "Command help" }).click();
+    await t.menu("Help and keyboard shortcuts", { exact: false });
     const english = t.page.getByRole("dialog", { name: "Command help" });
     await english.getByRole("heading", { name: "Frequently used" }).waitFor();
     await english.getByRole("heading", { name: "Constants" }).waitFor();
