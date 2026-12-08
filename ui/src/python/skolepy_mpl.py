@@ -159,7 +159,10 @@ def _scatter_style(collection):
     alpha = collection.get_alpha()
     if alpha is None:
         alpha = next(iter(colors))[3] if len(colors) == 1 else 1.0
-    return {"alpha": float(alpha), "uniform": collection.get_array() is None and len(colors) <= 1 and len(sizes) <= 1}
+    # Kanten i samme farge som fyllet (edgecolors="face") gjør punktet linjebredden større; «none» gir ingen kant.
+    widths = collection.get_linewidths()
+    edge = float(widths[0]) if len(widths) and len(collection.get_edgecolors()) else 0.0
+    return {"alpha": float(alpha), "edge": edge, "uniform": collection.get_array() is None and len(colors) <= 1 and len(sizes) <= 1}
 
 
 def _marker(collection):

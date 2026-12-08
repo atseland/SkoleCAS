@@ -116,6 +116,8 @@ export interface LayoutAxes {
     name: string | null;
     /** Gjennomsiktigheten Python satte (1 = ingen). */
     alpha: number;
+    /** Kantbredden i punkt (0 uten kant); matplotlib tegner kanten i fyllfargen, så punktet blir så mye større. */
+    edge: number;
     /** Falsk med fargekart eller ulike farger eller størrelser per punkt. */
     uniform: boolean;
     /** [x, y, størrelse i punkt²]. */

@@ -29,7 +29,7 @@ export interface ReadableSeries {
   marks: [number, number][];
   name: string;
   /** Punktsett: alle punktene som én bane, med matplotlibs form og størrelse. */
-  scatter: { ds: string[]; filled: boolean; glyph: string; alpha: number; edge: boolean } | null;
+  scatter: { ds: string[]; filled: boolean; glyph: string; alpha: number; edge: boolean; edgeWidth: number } | null;
 }
 
 export interface PieceText {
@@ -266,6 +266,7 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
         glyph: markerPath(set.marker, 0, 0, 7 * k * 2),
         alpha: set.alpha,
         edge: set.alpha >= 1 && set.points.length <= MAX_EDGE_POINTS,
+        edgeWidth: set.edge * pxPerPoint,
       };
       series.push(s);
       axisSeries[a].push(s);

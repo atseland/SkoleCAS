@@ -223,9 +223,9 @@ function ReadableSvg(props: { figure: ReadableFigure; label: string; id: string 
                         d={d}
                         fill={sc().filled ? s.color : "none"}
                         fill-opacity={sc().alpha < 1 ? sc().alpha : undefined}
-                        stroke={sc().filled ? (sc().edge ? "var(--py-bakgrunn)" : "none") : s.color}
-                        stroke-width={(sc().filled ? 1 : 2.5) * k()}
-                        stroke-opacity={sc().alpha < 1 && !sc().filled ? sc().alpha : undefined}
+                        stroke={!sc().filled ? s.color : sc().edgeWidth === 0 ? "none" : sc().edge ? "var(--py-bakgrunn)" : s.color}
+                        stroke-width={sc().filled ? sc().edgeWidth : 2.5 * k()}
+                        stroke-opacity={sc().alpha < 1 ? sc().alpha : undefined}
                         stroke-linejoin="round"
                       />
                     )}

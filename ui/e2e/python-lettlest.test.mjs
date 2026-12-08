@@ -104,12 +104,12 @@ test("logaritmisk akse: 10-potenser og små merker mellom, samme akse", async ()
   assert.equal(yTicks.filter((v) => v >= 5).length, 6);
 });
 
-test("mange punkter: alle punktene med matplotlibs gjennomsiktighet, uten hvit kant", async () => {
+test("mange punkter: alle punktene med matplotlibs gjennomsiktighet, med kant i fyllfargen", async () => {
   await draw(CASES.scatter);
   const points = svg().locator("g[clip-path] > path");
   assert.equal(await points.count(), 5000, "hvert punkt er et eget element, så de legger seg oppå hverandre");
   const style = await points.first().evaluate((p) => [p.getAttribute("fill-opacity"), p.getAttribute("stroke")]);
-  assert.deepEqual(style, ["0.4", "none"]);
+  assert.deepEqual(style, ["0.4", "var(--py-lettlest-1)"], "kanten i fyllfargen, som matplotlib");
 });
 
 test("få punkter uten gjennomsiktighet: tynn hvit kant, alle punktene i én bane", async () => {
