@@ -82,7 +82,7 @@ header {
 }
 
 .filnavn {
-  min-width: 3em;
+  min-width: 6em;
   max-width: 16em;
   overflow: hidden;
   font: 700 16px/1.2 var(--font-tekst);
@@ -114,14 +114,11 @@ header {
   min-width: 0;
 }
 
-/* Fanene krymper (polstring, så ellipse) før toppfeltet brytes; alle blir stående på én linje. */
+/* Fanene krymper aldri. Får de ikke plass, velger Header.tsx (data-topbar) først kompakt form og så to
+   linjer; valget følger den faktiske bredden og virker likt med CSS-zoom og webview-zoom. */
 .apps .hovedfane {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
   min-height: 44px;
-  padding: 0 clamp(4px, 1vw, 14px);
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .topbar-actions {
@@ -138,30 +135,20 @@ header {
   background: var(--linje);
 }
 
-/* Smalt vindu eller forstørret grensesnitt (Storskjerm, Stor tekst; roten får data-forstoret): «Visning»
-   blir bare ikon (navnet står for skjermlesere), merkenavnet viker, og fanene bruker mindre tekst, så
-   alle åtte står på én linje. Mediespørringen dekker det smale vinduet, attributtet forstørringen. */
-@media (max-width: 1339px) {
-  .topbar .merke {
-    font-size: 0;
-    gap: 0;
-  }
-
-  .visning-tekst {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+/* Kompakt toppfelt (data-topbar="kompakt"): merkenavnet og «Visning» står bare for skjermlesere, fanene
+   og knappene har mindre tekst og polstring, og dokumentnavnet krymper med ellipse. */
+.topbar[data-topbar="kompakt"] {
+  gap: 4px 6px;
+  padding: 0 8px;
 }
 
-:root[data-forstoret] .topbar .merke {
+.topbar[data-topbar="kompakt"] .merke {
   font-size: 0;
   gap: 0;
 }
 
-:root[data-forstoret] .visning-tekst {
+.topbar[data-topbar="kompakt"] .visning-tekst,
+.topbar[data-topbar="kompakt"] .filstatus {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -169,84 +156,56 @@ header {
   clip-path: inset(50%);
 }
 
-:root[data-forstoret] .apps .hovedfane {
-  padding: 0 clamp(2px, 0.45vw, 8px);
-  font-size: 14px;
-}
-
-:root[data-forstoret] .apps [role="tablist"],
-:root[data-forstoret] .topbar-actions {
-  gap: 0;
-}
-
-:root[data-forstoret] .topbar-actions .tekstknapp {
-  gap: 2px;
-  padding: 0 6px;
-}
-
-:root[data-forstoret] .topbar-actions .ikonknapp {
-  min-width: 40px;
-  width: 40px;
-}
-
-/* Dokumentnavnet krymper med ellipse; statusen står for skjermlesere og i tittelen. */
-:root[data-forstoret] .topbar {
-  gap: 4px 6px;
-  padding: 0 8px;
-}
-
-:root[data-forstoret] .topbar-left {
+.topbar[data-topbar="kompakt"] .topbar-left {
   gap: 4px;
 }
 
-:root[data-forstoret] .filnavn {
+.topbar[data-topbar="kompakt"] .filnavn {
   min-width: 0;
   max-width: 7em;
 }
 
-:root[data-forstoret] .filstatus {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
+.topbar[data-topbar="kompakt"] .apps [role="tablist"],
+.topbar[data-topbar="kompakt"] .topbar-actions {
+  gap: 0;
 }
 
-:root[data-forstoret] .skille {
+.topbar[data-topbar="kompakt"] .apps .hovedfane {
+  padding: 0 clamp(2px, 0.45vw, 8px);
+  font-size: 14px;
+}
+
+.topbar[data-topbar="kompakt"] .topbar-actions .tekstknapp {
+  gap: 2px;
+  padding: 0 6px;
+}
+
+.topbar[data-topbar="kompakt"] .topbar-actions .ikonknapp {
+  width: 40px;
+  min-width: 40px;
+}
+
+.topbar[data-topbar="kompakt"] .skille {
   margin: 0 2px;
 }
 
-/* Under 1280 piksler er det ikke plass til alt på én linje; arbeidsområdene får sin egen, og fanene
-   beholder full tekst (ingen krymping). */
-@media (max-width: 1279px) {
-  .topbar {
-    flex-wrap: wrap;
-  }
+/* Brutt toppfelt (data-topbar="brutt"): ikke plass til alt på én linje, så arbeidsområdene får sin egen. */
+.topbar[data-topbar="brutt"] {
+  flex-wrap: wrap;
+}
 
-  .apps [role="tablist"] {
-    flex-wrap: wrap;
-  }
+.topbar[data-topbar="brutt"] .topbar-left {
+  margin-right: auto;
+}
 
-  .apps .hovedfane,
-  :root[data-forstoret] .apps .hovedfane {
-    flex: 0 0 auto;
-    overflow: visible;
-  }
+.topbar[data-topbar="brutt"] .apps {
+  flex: 1 1 100%;
+  order: 10;
+  padding-bottom: 6px;
+}
 
-  .topbar-left {
-    margin-right: auto;
-  }
-
-  .apps {
-    flex: 1 1 100%;
-    order: 10;
-    padding-bottom: 6px;
-  }
-
-  .topbar .merke,
-  :root[data-forstoret] .topbar .merke {
-    font-size: 21px;
-    gap: 10px;
-  }
+.topbar[data-topbar="brutt"] .apps [role="tablist"] {
+  flex-wrap: wrap;
 }
 
 /* Visning: en flate under knappen, ikke en modal dialog. */

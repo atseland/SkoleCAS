@@ -70,24 +70,34 @@ describe("Layout og navigasjon", () => {
       }
     }
     await t.language("nb");
-    // Uten plass til alt på én linje får fanene en egen linje under logo, fil og Visning; i et bredt
-    // vindu står de mellom dem.
+    // Toppfeltet velger form etter hvor mye plass innholdet faktisk får (normal, kompakt, brutt), ikke
+    // etter vindusbredden. Harnessen zoomer med CSS-zoom på roten; layoutbredden blir da vindu / zoom,
+    // som i appen (webview-zoom), og det er den toppfeltet måler. Uten plass til alt på én linje får
+    // fanene en egen linje under logo, fil og Visning.
     const box = async (selector) => t.page.locator(selector).boundingBox();
-    await size(1100, 480);
-    assert.deepEqual(await topbarProblems(), [], "1100 × 480");
+    await size(720, 600);
+    assert.deepEqual(await topbarProblems(), [], "720 × 600");
     assert.ok((await box(".apps")).y >= (await box(".topbar-left")).y + (await box(".topbar-left")).height - 1, "fanene på egen linje");
-    // Fra 1280 står alt på én linje, også med Storskjerm og Stor tekst (alle faner synlige, ingen klipping).
-    for (const [width, height] of [[1440, 900], [1280, 800]]) {
-      await size(width, height);
-      assert.ok((await box(".apps")).y < (await box(".topbar-left")).y + (await box(".topbar-left")).height, `${width}: fanene på samme linje`);
+    const oneLine = () =>
+      t.until(
+        () => t.page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height / (Number(document.documentElement.style.zoom) || 1) < 70),
+        "ett linjes toppfelt",
+      );
+    const view = async (largeScreen, fontSize) => {
+      await t.rpc("set_app_settings", { settings: { ...(await t.rpc("app_settings")), largeScreen, fontSize } });
+      await t.reload();
+    };
+    // Normal, Storskjerm (zoom 1,29: layoutbredde 1120 og 996) og Storskjerm + Stor tekst (zoom 1,57: 917 og 815).
+    for (const [largeScreen, fontSize, widths] of [[false, 14, [1440, 1280]], [true, 14, [1440, 1280]], [true, 18, [1440, 1280]]]) {
+      await view(largeScreen, fontSize);
+      for (const width of widths) {
+        await size(width, 800);
+        await oneLine();
+        assert.deepEqual(await topbarProblems(), [], `${width}, Storskjerm ${largeScreen}, tekst ${fontSize}`);
+        assert.equal(await t.page.getByRole("tab").count(), 8, "alle faner er der");
+      }
     }
-    await t.rpc("set_app_settings", { settings: { ...(await t.rpc("app_settings")), largeScreen: true, fontSize: 18 } });
-    await t.reload();
-    // 64 px × zoom 22/14 = 101 px; to linjer ville gitt over 150.
-    assert.ok((await t.page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height)) < 110, "1280: toppfeltet har én linje");
-    assert.deepEqual(await topbarProblems(), [], "1280, Storskjerm og Stor tekst");
-    await t.rpc("set_app_settings", { settings: { ...(await t.rpc("app_settings")), largeScreen: false, fontSize: 14 } });
-    await t.reload();
+    await view(false, 14);
     await size(1440, 900);
     await size(800, 600);
     await t.app("Kalkulator");
