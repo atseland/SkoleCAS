@@ -248,23 +248,19 @@ impl Construction {
     /// Utseendet et inntastet objekt får: glider på frie tall og, for nye objekter, farge etter
     /// tur.
     fn dress(&mut self, id: ObjectId, new: bool) -> Result<(), GeoError> {
-        // Fargen og strektypen går etter tur blant objektene som får egen farge: første kurve
-        // matte og heltrukket, andre fysikk og stiplet, så punktert og strekpunkt.
-        let curve = |k: ObjectKind| {
-            matches!(k, ObjectKind::Function | ObjectKind::Equation | ObjectKind::Curve)
+        let own = self.get(id).is_some_and(is_curve);
+        let (colored, dash) = if own {
+            self.next_curve_style(id)
+        } else {
+            let used =
+                self.objects().filter(|o| o.id < id && takes_palette(o) && !is_curve(o)).count();
+            (PALETTE[used % PALETTE.len()], Dash::Auto)
         };
-        let own = self.get(id).map(|o| curve(o.kind)).unwrap_or(false);
-        let used = self
-            .objects()
-            .filter(|o| o.id < id && takes_palette(o) && curve(o.kind) == own)
-            .count();
-        let colored = PALETTE[used % PALETTE.len()];
-        let dash = [Dash::Auto, Dash::Dashed, Dash::Dotted, Dash::DashDot][used % 4];
         self.edit(|state| {
             let object = state.get_mut(id)?;
             if new && takes_palette(object) {
                 object.style.color = colored.to_owned();
-                if curve(object.kind) {
+                if own {
                     object.style.look.dash = dash;
                 }
             }
@@ -419,8 +415,17 @@ impl Construction {
         let name = self.state.get(id)?.name.clone();
         let sliders = self.add_missing_sliders(&expr, Some(&name))?;
         made.extend(self.names_of(&sliders));
+        let was = self.state.get(id)?.kind;
         self.redefine(id, Definition::Expression(expr))?;
         self.dress(id, false)?;
+        // En strek som ble gitt automatisk følger ikke med til en ulikhet: randen får da den
+        // strekfamilien ulikheten selv tilsier.
+        if was != ObjectKind::Inequality && self.state.get(id)?.kind == ObjectKind::Inequality {
+            self.edit(|state| {
+                state.get_mut(id)?.style.look.dash = Dash::Auto;
+                Ok(())
+            })?;
+        }
         Ok(sliders)
     }
 
@@ -723,10 +728,19 @@ impl Construction {
             (object.definition.clone(), object.style.clone(), object.slider);
         self.transaction(|c| {
             let copy = c.insert(None, definition)?;
-            let color = PALETTE[(c.len() - 1) % PALETTE.len()].to_owned();
+            let curve = c.get(copy).is_some_and(is_curve);
+            let (color, dash) = if curve {
+                let (color, dash) = c.next_curve_style(copy);
+                (color.to_owned(), Some(dash))
+            } else {
+                (PALETTE[(c.len() - 1) % PALETTE.len()].to_owned(), None)
+            };
             c.edit(|state| {
                 let object = state.get_mut(copy)?;
                 object.style = crate::Style { color, ..style };
+                if let Some(dash) = dash {
+                    object.style.look.dash = dash;
+                }
                 object.slider = slider;
                 Ok(())
             })?;
@@ -813,6 +827,35 @@ impl Construction {
             }
         }
         Ok(created)
+    }
+}
+
+/// Kurver som deler rotasjonen av farge og strek: funksjoner, innskrevne likninger og kjeglesnitt
+/// og parameterkurver. Konstruerte kjeglesnitt beholder sin stil.
+fn is_curve(object: &crate::GeoObject) -> bool {
+    matches!(object.kind, ObjectKind::Function | ObjectKind::Equation | ObjectKind::Curve)
+        || (object.kind == ObjectKind::Conic
+            && matches!(object.definition, Definition::Expression(_)))
+}
+
+const CURVE_DASHES: [Dash; 4] = [Dash::Auto, Dash::Dashed, Dash::Dotted, Dash::DashDot];
+/// Antall ulike par av farge og strek før rotasjonen gjentar seg.
+const CURVE_SLOTS: usize = 12;
+
+impl Construction {
+    /// Neste stilplass (farge og strek) for en kurve: den første som ingen andre kurver bruker.
+    /// Er alle brukt, går det etter tur på antall kurver. Utfallet avhenger bare av de andre
+    /// kurvene, så det er det samme etter lagring og gjenåpning.
+    pub(crate) fn next_curve_style(&self, except: ObjectId) -> (&'static str, Dash) {
+        let others: Vec<&crate::GeoObject> =
+            self.objects().filter(|o| o.id != except && is_curve(o)).collect();
+        let slot = |i: usize| (PALETTE[i % PALETTE.len()], CURVE_DASHES[i % CURVE_DASHES.len()]);
+        (0..CURVE_SLOTS)
+            .map(slot)
+            .find(|(color, dash)| {
+                !others.iter().any(|o| o.style.color == *color && o.style.look.dash == *dash)
+            })
+            .unwrap_or_else(|| slot(others.len() % CURVE_SLOTS))
     }
 }
 

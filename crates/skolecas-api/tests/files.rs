@@ -259,6 +259,7 @@ fn unreadable_appdata_is_set_aside_and_reported() {
         ("tools.json", "[{ truncated"),
         ("tools.json", "{}"),
         ("settings.json", "{\"language\": \"n"),
+        ("settings.json", "{\"theme\": \"dark\", \"fontSize\": \"stor\"}"),
         ("perspectives.json", "[{\"name\""),
         ("recent.json", "{\"files\": ["),
         ("autosave.skcas", "ikke en zip"),
