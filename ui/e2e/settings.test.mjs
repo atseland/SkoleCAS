@@ -230,7 +230,12 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.rpc("update_object", { ids: [(await t.named("B")).id], patch: { color: "#123456" } });
     await t.reload();
     const dot = t.page.getByRole("button", { name: `Skjul ${(await t.named("B")).text}` });
-    assert.equal(await dot.evaluate((e) => getComputedStyle(e).backgroundColor), "rgb(18, 52, 86)");
+    // Merket er en figur med fargen som strek (kryss, ring) eller fyll.
+    const colours = await dot.evaluate((e) => {
+      const shape = getComputedStyle(e.querySelector("svg > :not(title)"));
+      return [shape.stroke, shape.fill];
+    });
+    assert.ok(colours.includes("rgb(18, 52, 86)"), colours.join(" | "));
     // Vilkåret på A er beholdt.
     const [a] = await t.rpc("object_props", { ids: [(await t.named("A")).id] });
     assert.equal(a.condition, "k > 2");

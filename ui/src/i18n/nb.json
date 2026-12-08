@@ -67,7 +67,7 @@
   "engine.crashed": "Noe gikk galt i SkoleCAS, så den siste handlingen ble ikke fullført. Du kan arbeide videre.",
   "graphics.zoomIn": "Zoom inn",
   "graphics.zoomOut": "Zoom ut",
-  "graphics.home": "Hjem",
+  "graphics.home": "Startvisning",
   "graphics.undo": "Angre",
   "graphics.redo": "Gjør om",
   "graphics.selected": "Valgt punkt {text}",
@@ -1107,5 +1107,10 @@
   "props.tab.look": "Utseende",
   "props.immediate": "Endringer vises med en gang.",
   "props.done": "Ferdig",
-  "panel.properties": "Egenskaper"
+  "panel.properties": "Egenskaper",
+  "graphics.settings": "Innstillinger for grafikken",
+  "graphics.axesGrid": "Akser og rutenett",
+  "graphics.axes": "Akser",
+  "graphics.grid": "Rutenett",
+  "graphics.numbers": "Tall på aksene"
 }

@@ -210,7 +210,7 @@ describe("3D", () => {
     assert.ok((await attribute("half")) < half);
     await view("Forfra");
     assert.equal(await attribute("elevation"), 0);
-    await t.press(t.page.getByRole("button", { name: "Hjem", exact: true }));
+    await t.press(t.page.getByRole("button", { name: "Startvisning", exact: true }));
     assert.deepEqual(
       [await attribute("azimuth"), await attribute("elevation"), await attribute("half")],
       [azimuth, elevation, half],
@@ -235,7 +235,7 @@ describe("3D", () => {
       spinning,
     );
     await spin.click();
-    await t.press(t.page.getByRole("button", { name: "Hjem", exact: true }));
+    await t.press(t.page.getByRole("button", { name: "Startvisning", exact: true }));
   });
 
   it("drar punkter i xy-planet, i høyden med Skift, og med tastaturet", async () => {

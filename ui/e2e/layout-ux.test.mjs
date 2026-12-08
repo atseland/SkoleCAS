@@ -290,7 +290,7 @@ describe("Layout og navigasjon", () => {
     }
     await t.tool("Kule");
     await t.page.locator(".space .tool-guide").getByText("Velg sentrum og et punkt på kula.").waitFor();
-    await t.page.getByRole("button", { name: "Hjem", exact: true }).waitFor();
+    await t.page.getByRole("button", { name: "Startvisning", exact: true }).waitFor();
   });
 
   it("gir nytt navn fra radmenyen og viser egenskapene med pen tittel", async () => {

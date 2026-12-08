@@ -209,6 +209,7 @@ export default function GraphicsView(props: { view: ViewId }) {
           register={(enter) => (enterList = enter)}
         />
         <ViewCorner
+          view={props.view}
           onHome={home}
           onZoomIn={() => zoom(ZOOM_STEP)}
           onZoomOut={() => zoom(1 / ZOOM_STEP)}

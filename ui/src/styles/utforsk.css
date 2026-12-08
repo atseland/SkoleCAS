@@ -261,3 +261,18 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
+
+/* Knappene i hjørnet av grafikken: ett kort med en strek mellom innstillingene og zoom. */
+.corner.bottom-right {
+  gap: 4px;
+  padding: 6px;
+  border-color: var(--linje);
+  border-radius: var(--radius-l);
+}
+
+.corner .skille {
+  align-self: stretch;
+  height: 1px;
+  margin: 2px 6px;
+  background: var(--linje);
+}

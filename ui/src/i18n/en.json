@@ -67,7 +67,7 @@
   "engine.crashed": "Something went wrong in SkoleCAS, so the last action was not completed. You can keep working.",
   "graphics.zoomIn": "Zoom in",
   "graphics.zoomOut": "Zoom out",
-  "graphics.home": "Home view",
+  "graphics.home": "Initial view",
   "graphics.undo": "Undo",
   "graphics.redo": "Redo",
   "graphics.selected": "Selected point {text}",
@@ -1107,5 +1107,10 @@
   "props.tab.look": "Appearance",
   "props.immediate": "Changes show immediately.",
   "props.done": "Done",
-  "panel.properties": "Properties"
+  "panel.properties": "Properties",
+  "graphics.settings": "Graphics settings",
+  "graphics.axesGrid": "Axes and grid",
+  "graphics.axes": "Axes",
+  "graphics.grid": "Grid",
+  "graphics.numbers": "Numbers on the axes"
 }
