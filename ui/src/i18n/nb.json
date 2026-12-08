@@ -913,6 +913,7 @@
   "flow.deletedMany": "Slettet {name} og {count} objekter som bygde på det: {others}",
   "flow.redefined": "{name} ble endret.",
   "flow.noGraph": "Fant ingen verdier for funksjonen, så det er ingen graf å vise.",
+  "flow.tooHeavy": "For tung å regne ut, dobbeltsjekk oppgaven.",
   "flow.mixedColumns": "«Én variabel» for hele merkingen slår sammen kolonnene til ett datasett.",
   "flow.casOnly": "Definert i CAS, men ikke vist her:",
   "flow.casShow": "Vis {name} i grafikk",

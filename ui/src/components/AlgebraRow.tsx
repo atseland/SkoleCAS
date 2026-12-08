@@ -388,6 +388,9 @@ export default function AlgebraRow(props: {
         <Show when={object().noValues}>
           <p class="hint">{t("flow.noGraph")}</p>
         </Show>
+        <Show when={object().tooHeavy}>
+          <p class="hint">{t("flow.tooHeavy")}</p>
+        </Show>
         <Show when={object().slider}>
           <SliderControl object={object()} />
         </Show>

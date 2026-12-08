@@ -132,8 +132,9 @@ kurve til slippet. Den fine samplingen har et tak på 5 s.
   uendret innen støyen (medianene ±0,01 ms).
 - **Kalltaket**: når en utregning når taket for dybde eller antall funksjonskall
   (`skolecas-geo/src/expression.rs`), merker `GeoEnv` det. Grafsamplingen stopper da og tegner ikke
-  objektet, og `no_values` svarer «vet ikke» (ingen melding om manglende graf) etter første punkt i
-  stedet for å prøve alle.
+  objektet. Sjekken av funksjoner av én variabel (`flow::no_graph`) stopper ved første punkt som
+  når taket, i stedet for å prøve alle, og raden får `too_heavy` («For tung å regne ut,
+  dobbeltsjekk oppgaven.») i stedet for `no_values`.
 
 ## Områder i regnearket og CAS-radene
 

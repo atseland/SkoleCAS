@@ -5,6 +5,7 @@ use skolecas_expr::{Expr, Message, Number, to_latex, to_text};
 use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as Kind, Point2};
 
 use crate::cas_engine::SymbolicCas;
+use crate::flow::NoGraph;
 use crate::format::{self, Value, decimal_text, number_expr};
 use crate::{
     ErrorDto, Extremum, ObjectDto, ObjectKind, ResultLine, ResultSign, SliderDto, ValueDto,
@@ -357,6 +358,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
         let value = object.value.as_number()?;
         Some(SliderDto { value, min: s.min, max: s.max, step: s.step })
     });
+    let no_graph = crate::flow::no_graph(c, object);
     ObjectDto {
         id: object.id.0,
         name: Some(object.name.clone()),
@@ -389,7 +391,8 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
         searched: c.search_limit(object.id),
         incomplete: object.search_incomplete(),
         approximate: object.search_approximate(),
-        no_values: crate::flow::no_values(c, object),
+        no_values: no_graph == Some(NoGraph::NoValues),
+        too_heavy: no_graph == Some(NoGraph::TooHeavy),
         note: solve_note(c, object, cas).map(Into::into),
     }
 }
