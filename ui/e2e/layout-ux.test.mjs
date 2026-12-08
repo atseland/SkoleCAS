@@ -302,9 +302,9 @@ describe("Layout og navigasjon", () => {
       await t.press(t.page.getByRole("menuitem", { name: item, exact: true }));
     };
     await open("Egenskaper …");
-    const properties = t.page.getByRole("dialog", { name: "Egenskaper for f", exact: true });
-    await properties.locator(".dialog-subtitle .katex").waitFor();
-    await t.press(properties.getByRole("button", { name: "Avbryt" }));
+    const properties = t.properties("Egenskaper for f");
+    await t.page.locator(".panelhode-under .katex").waitFor();
+    await t.press(properties.getByRole("button", { name: "Ferdig" }));
 
     await open("Gi nytt navn …");
     const rename = t.page.getByRole("dialog", { name: "Gi f nytt navn" });

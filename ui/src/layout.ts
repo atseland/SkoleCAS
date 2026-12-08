@@ -22,7 +22,7 @@ export const PANELS = [
 export type PanelId = (typeof PANELS)[number];
 
 /** Det som kan åpnes inne i Utforsk-panelet, med tilbakepil i panelhodet. */
-export type Drill = "table" | "protocol";
+export type Drill = "table" | "protocol" | "properties";
 
 export interface ToolGroup {
   title: Key;
@@ -96,7 +96,7 @@ export const [tool, setTool] = createSignal("move");
 /** Delappene der grafikken kan skjules; i de andre er den alltid framme (eller finnes ikke). */
 export const HIDEABLE_GRAPHICS: readonly AppId[] = ["cas", "sheet"];
 const [hiddenGraphics, setHiddenGraphics] = createSignal<Partial<Record<AppId, boolean>>>({});
-/** Verditabell eller Steg for steg, åpnet inne i Utforsk. */
+/** Verditabell, Steg for steg eller Egenskaper, åpnet inne i Utforsk. */
 export const [drill, setDrill] = createSignal<Drill>();
 
 /** Panelene som vises, fra venstre mot høyre. Oppsettet er fast for hver delapp. */

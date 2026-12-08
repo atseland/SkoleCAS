@@ -4,6 +4,8 @@ import { t } from "../i18n";
 
 export default function Panelhode(props: {
   title: string;
+  /** Under tittelen, f.eks. formelen Egenskaper gjelder. */
+  subtitle?: JSX.Element;
   /** Navnet på panelet pilen går tilbake til; uten dette vises ingen pil. */
   back?: { label: string; onClick: () => void };
   children?: JSX.Element;
@@ -25,7 +27,12 @@ export default function Panelhode(props: {
           </button>
         )}
       </Show>
-      <h2>{props.title}</h2>
+      <Show when={props.subtitle} fallback={<h2>{props.title}</h2>}>
+        <div class="panelhode-tekst">
+          <h2>{props.title}</h2>
+          <div class="panelhode-under">{props.subtitle}</div>
+        </div>
+      </Show>
       {props.children}
     </div>
   );

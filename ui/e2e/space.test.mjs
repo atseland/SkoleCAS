@@ -323,7 +323,7 @@ describe("3D", () => {
     const { text, id } = await t.named("k");
     await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
     await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
-    const box = t.page.getByRole("dialog", { name: /^Egenskaper/ });
+    const box = t.properties();
     await box.waitFor();
     await t.page.keyboard.press("Escape");
     await box.waitFor({ state: "detached" });

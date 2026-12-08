@@ -1,9 +1,11 @@
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
-import { createSignal, For, lazy, Match, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, lazy, Match, on, Show, Switch } from "solid-js";
 import { t, type Key } from "../i18n";
 import { setSorting, sorting, type Sorting } from "../sorting";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import { keyboardOpen } from "../keyboard";
+import { objects } from "../state";
+import { closeProperties, propertiesFor, setPropertiesFor } from "../selection";
 import {
   app,
   drill,
@@ -15,7 +17,9 @@ import {
   widthOf,
   type PanelId,
 } from "../layout";
+import Formula from "./Formula";
 import MathKeyboard from "./MathKeyboard";
+import SettingsProperties, { propertiesTitle } from "./SettingsProperties";
 import Panelhode from "./Panelhode";
 import AlgebraPanel from "./AlgebraPanel";
 import AngleBadge from "./AngleBadge";
@@ -46,6 +50,9 @@ function Content(props: { panel: PanelId }) {
         </Show>
         <Show when={drill() === "protocol"}>
           <ProtocolPanel />
+        </Show>
+        <Show when={drill() === "properties" && propertiesFor()} keyed>
+          {(ids) => <SettingsProperties ids={ids} onClose={closeProperties} />}
         </Show>
       </Match>
       <Match when={props.panel === "tools"}>
@@ -146,13 +153,26 @@ function SortButton() {
 /** Panelhodet for panelene som har ett; grafikken og Python har ingen (tittelen er bare for skjermlesere). */
 function Header(props: { panel: PanelId }) {
   const algebra = () => props.panel === "algebra";
-  const title = () => (algebra() && drill() ? t(`panel.${drill()!}`) : t(`panel.${props.panel}`));
+  const properties = () => (algebra() && drill() === "properties" ? propertiesFor() : undefined);
+  const title = () => {
+    const ids = properties();
+    if (ids) return propertiesTitle(ids);
+    return algebra() && drill() ? t(`panel.${drill()!}`) : t(`panel.${props.panel}`);
+  };
+  const shown = () => {
+    const ids = properties();
+    return ids?.length === 1 ? objects().find((o) => o.id === ids[0]) : undefined;
+  };
   return (
     <Panelhode
       title={title()}
+      subtitle={<Show when={shown()}>{(o) => <Formula latex={o().latex} text={o().text} />}</Show>}
       back={
         algebra() && drill()
-          ? { label: t("panel.algebra"), onClick: () => setDrill(undefined) }
+          ? {
+              label: t("panel.algebra"),
+              onClick: () => (drill() === "properties" ? closeProperties() : setDrill(undefined)),
+            }
           : undefined
       }
     >
@@ -192,6 +212,11 @@ function Header(props: { panel: PanelId }) {
 const HEADED: PanelId[] = ["algebra", "cas", "sheet", "tools", "probability", "calculator"];
 
 export default function Workspace() {
+  // Egenskapene hører til visningen i Utforsk eller en dialog; en gammel forespørsel følger ikke med videre.
+  createEffect(() => {
+    if (drill() !== "properties" && panels().includes("algebra")) setPropertiesFor(undefined);
+  });
+  createEffect(on(app, () => setPropertiesFor(undefined), { defer: true }));
   const grid = (panel: PanelId) => panel === "graphics" || panel === "graphics3d";
   return (
     <main class="workspace kropp">

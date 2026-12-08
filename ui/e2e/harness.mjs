@@ -393,6 +393,8 @@ export async function start({ args = [] } = {}) {
   /** Raden i algebrafeltet for objektet med teksten `text`. */
   const rowFor = (text) => page.locator(`[data-row][aria-label="Objekt ${text}"]`);
   const dialog = (name) => page.getByRole("dialog", { name });
+  /** Egenskapene til et objekt: visningen i Utforsk (eller dialogen når Utforsk ikke finnes). */
+  const properties = (name = /^Egenskaper/) => page.getByRole("region", { name });
   /** Vent til dialogen er borte og det den satte i gang, er ferdig. */
   async function closed(box) {
     await box.waitFor({ state: "detached" });
@@ -504,6 +506,7 @@ export async function start({ args = [] } = {}) {
     until,
     press,
     show,
+    properties,
     analyse,
     language,
     tabs,

@@ -1,0 +1,200 @@
+/* Egenskaper som visning inne i Utforsk (design: Egenskaper.png): felt med etikett over,
+   brytere til høyre, og «Ferdig» nederst. */
+.panelhode .panelhode-tekst {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.panelhode .panelhode-tekst h2 {
+  font-size: 22px;
+}
+
+.panelhode-under {
+  font-size: 17px;
+  color: var(--blekk-dempet);
+}
+
+.panel-body.egenskaper {
+  min-height: 0;
+}
+
+.egenskaper-skjema {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.egenskaper-innhold {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 16px 24px;
+  overflow-y: auto;
+}
+
+.egenskaper .dialog-tabs.segment {
+  display: flex;
+  flex-wrap: nowrap;
+  padding: 4px;
+  border-bottom: 1.5px solid var(--kontur);
+}
+
+.egenskaper .dialog-tabs.segment [role="tab"] {
+  flex: 1 1 0;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: 500 16px/1 var(--font-tekst);
+}
+
+.egenskaper .dialog-tabs.segment [role="tab"][aria-selected="true"] {
+  background: var(--matte-flate);
+  box-shadow: inset 0 0 0 1.5px var(--matte);
+  font-weight: 700;
+}
+
+.egenskaper .dialog-tab {
+  gap: 16px;
+  min-height: 0;
+}
+
+.egenskaper .field-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.egenskaper .field-row > span {
+  font: 700 15px/1.3 var(--font-tekst);
+}
+
+.egenskaper .field-row input:not([type="color"], [type="range"]),
+.egenskaper .field-row select {
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--kontur);
+  border-radius: var(--radius-m);
+  background: var(--flate);
+  color: var(--blekk);
+  font: 400 17px/1.2 var(--font-tekst);
+}
+
+.egenskaper .field-row input[type="text"] {
+  font-family: var(--font-mono);
+}
+
+.egenskaper .field-row select {
+  cursor: pointer;
+}
+
+.egenskaper .field-row input[type="color"] {
+  width: 64px;
+  height: 44px;
+}
+
+/* Avkrysning som bryter. */
+.egenskaper .check-row {
+  justify-content: space-between;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.egenskaper .check-row input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  order: 2;
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border: 1.5px solid var(--kontur);
+  border-radius: var(--radius-pille);
+  background: var(--flate);
+  cursor: pointer;
+}
+
+.egenskaper .check-row input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--kontur);
+}
+
+.egenskaper .check-row input[type="checkbox"]:checked {
+  border-color: var(--blekk);
+  background: var(--blekk);
+}
+
+.egenskaper .check-row input[type="checkbox"]:checked::before {
+  left: 21px;
+  background: var(--pa-blekk);
+}
+
+.egenskaper .check-row input[type="checkbox"]:focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+.egenskaper .check-row span {
+  font: 400 17px/1.3 var(--font-tekst);
+}
+
+.egenskaper .swatches,
+.egenskaper .dynamic-colour {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.egenskaper .swatches legend,
+.egenskaper .dynamic-colour legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font: 700 15px/1.3 var(--font-tekst);
+}
+
+.egenskaper-fot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--linje);
+}
+
+.egenskaper-fot .hint {
+  padding: 0;
+}
+
+.egenskaper .egenskaper-innhold > *,
+.egenskaper .dialog-tab > * {
+  flex: none;
+}
+
+.egenskaper .dialog-tabs.segment [role="tab"] {
+  padding: 0 6px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.egenskaper-fot .primar {
+  min-width: 112px;
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--blekk);
+  color: var(--pa-blekk);
+  font: 700 18px var(--font-tekst);
+  cursor: pointer;
+}

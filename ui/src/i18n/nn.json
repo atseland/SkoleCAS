@@ -1103,5 +1103,9 @@
   "cas.next": "Neste steg for rad {row}",
   "cas.next.solve": "Løys = 0",
   "cas.more": "Fleire",
-  "cas.approx": "Vis som desimaltal (rad {row})"
+  "cas.approx": "Vis som desimaltal (rad {row})",
+  "props.tab.look": "Utsjånad",
+  "props.immediate": "Endringar vert viste med ein gong.",
+  "props.done": "Ferdig",
+  "panel.properties": "Eigenskapar"
 }

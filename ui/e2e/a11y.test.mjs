@@ -238,7 +238,7 @@ const SCENARIOS = {
     const { text } = await t.named("a");
     await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
     await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
-    await tabs(t.dialog(/^Egenskaper/), name);
+    await tabs(t.properties(), name);
   },
   "Dialog hjelp": async (name) => {
     await t.menu("Hjelp og hurtigtaster", { exact: false });
@@ -420,9 +420,9 @@ function keyboardTests() {
     await announced(/Punkt A i \(3, 2\.2\)/);
     // Egenskapene nås uten høyreklikk, og fokus kommer tilbake til listen.
     await press("Shift+F10");
-    await t.dialog(/^Egenskaper/).waitFor();
+    await t.properties().waitFor();
     await press("Escape");
-    await t.dialog(/^Egenskaper/).waitFor({ state: "detached" });
+    await t.properties().waitFor({ state: "detached" });
     await focusIs(/^Punkt A/, "fokus tilbake i listen");
     // Escape slipper punktet, neste lukker listen og går tilbake til knappen.
     await press("Escape");

@@ -1103,5 +1103,9 @@
   "cas.next": "Next steps for row {row}",
   "cas.next.solve": "Solve = 0",
   "cas.more": "More",
-  "cas.approx": "Show as decimal number (row {row})"
+  "cas.approx": "Show as decimal number (row {row})",
+  "props.tab.look": "Appearance",
+  "props.immediate": "Changes show immediately.",
+  "props.done": "Done",
+  "panel.properties": "Properties"
 }
