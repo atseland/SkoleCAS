@@ -6,7 +6,7 @@ import Icon from "./Icon";
 
 function Close(props: { onClose: () => void }) {
   return (
-    <button type="button" class="icon-button" aria-label={t("common.close")} onClick={props.onClose}>
+    <button type="button" class="ikonknapp" aria-label={t("common.close")} onClick={props.onClose}>
       <Icon name="close" />
     </button>
   );
@@ -59,7 +59,7 @@ export default function Toasts() {
                 {(offer) => (
                   <button
                     type="button"
-                    class="chip toast-action"
+                    class="tekstknapp kant toast-action"
                     onClick={() => {
                       const { run } = offer();
                       close();

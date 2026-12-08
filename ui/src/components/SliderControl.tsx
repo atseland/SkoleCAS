@@ -11,6 +11,9 @@ const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Ke
   { key: "step", patch: "sliderStep", label: "slider.step" },
 ];
 
+/** Grensene vises med ekte minustegn, som i matematikken. */
+const minus = (value: number) => String(value).replace("-", "−");
+
 export default function SliderControl(props: { object: ObjectDto }) {
   const [editing, setEditing] = createSignal(false);
   const [problem, setProblem] = createWording();
@@ -49,15 +52,19 @@ export default function SliderControl(props: { object: ObjectDto }) {
       <div class="slider-row">
         <button
           type="button"
-          class="icon-button"
+          class="ikonknapp"
           aria-label={t(isPlaying() ? "slider.pause" : "slider.play", { name: name() })}
           title={t(isPlaying() ? "slider.pause" : "slider.play", { name: name() })}
           onClick={() => (isPlaying() ? pause(props.object.id) : play(props.object.id))}
         >
           <Icon name={isPlaying() ? "pause" : "play"} />
         </button>
+        <span class="slider-grense" aria-hidden="true">
+          {minus(slider().min)}
+        </span>
         <input
           type="range"
+          class="glider"
           aria-label={t("slider.label", { name: name() })}
           min={slider().min}
           max={slider().max}
@@ -70,9 +77,12 @@ export default function SliderControl(props: { object: ObjectDto }) {
             gesture = undefined;
           }}
         />
+        <span class="slider-grense" aria-hidden="true">
+          {minus(slider().max)}
+        </span>
         <button
           type="button"
-          class="icon-button"
+          class="ikonknapp"
           aria-label={t("slider.range")}
           title={t("slider.range")}
           aria-expanded={editing()}
