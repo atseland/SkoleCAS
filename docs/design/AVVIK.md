@@ -43,6 +43,15 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A29 | Klikk på en kalkulatorrad setter inn svaret (designet). | Å hente tilbake uttrykket ved klikk er erstattet; pil opp og «Forrige» finnes fortsatt. | [bruker], fra designet |
 | A30 | Sannsynlighet: designet viser 3–4 desimaler og y-trinn 0.05. | Tallene kommer fra Rust (6/10 siffer, trinn 0.1). Backlog. Valgt søyle er fylt, de andre omriss, uten skravur. | [agent] (3K) |
 | A31 | Kumulativ/Normaltilnærming er knapper i designet. | Veksleknapper (`aria-pressed`) i stedet for avkrysning; fordelingsfanene er segment. | [bruker], fra designet |
+| A32 | Kurvenavn ved enden av kurven (f, g) og strektype i Utforsk-merket som speiler tegningen. | Ikke bygget: krever motorendring (navn på kurver, `lineDash` i `ObjectDto`). Backlog. | [agent] (3G) |
+| A33 | Verditabell i designet har ekstra valg (vis punktene, Kopier tabellen, Åpne i Regneark). | Ikke bygget i natt. Backlog. Sortering på avhengighet er vist, men deaktivert. | [agent] (3G) |
+| A34 | «RAD»-merket står i panelhodet i appen, ikke i designet. | Står igjen. Backlog: flytt til Innstillinger/Regning eller fjern. | [agent] (3G/4R) |
+| A35 | Regneark: valgramme. | `blekk`-kant på `matte-flate`, som i flaten (ikke `matte`). Statistikk med SVG-histogram og -boksplott; «Kopier tallene» lagt til. Tall fra Rust har 10 siffer (som A30). | [bruker], fra designet / [agent] (4R) |
+| A36 | Innstillinger: Innrykk og Innrykksguider i Python vises i designet. | Ikke vist: finnes ikke i kontrakten. Skriftstørrelse i px vises i tillegg til Normal/Stor/Størst. «Beslektet» i Kommandohjelp er samme kategori. | [agent] (4D) |
+| A37 | Små dialoger har ingen lukkekryss i designet. | Som designet. «Lagre …» bare for dokument som aldri er lagret. | [bruker], fra designet |
+| A38 | Høyreklikk på objekter: ikoner og hurtigtaster (Gi nytt navn, Dupliser, Egenskaper, Slett). | Menystilen er felles, men objektmenyen i `AlgebraRow` mangler ikoner og hurtigtaster, og Ctrl+D/Ctrl+I/F2 er ikke bundet. Backlog. | [agent] (4D) |
+| A39 | Matematisk tastatur. | Over grafikken (fra x = 464, 324 høyt); i Kalkulator dokket i panelet. | [bruker], fra designet |
+| A40 | Designet viser ingen verktøykolonne i 3D. | 3D-verktøyene nås via «Verktøy» i korthodet (samme Alle verktøy-vindu) med hjelpepille, så ingen funksjon forsvinner. | [agent] (5) |
 
 ## Ramme for natten
 
@@ -57,5 +66,6 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 |---|---|---|
 | 1 | F: tokens, fonter, basisstil. R: Rust/kontrakt (8 arbeidsområder, nye innstillinger) | flettet (e981f8b, bcf9b2f) |
 | 2 | Skall: toppfelt, Visning, Arkiv, faste oppsett, panelhode, harness | flettet (ca89835) |
-| 3 | P: Python. G: Graf/Utforsk og CAS. K: Kalkulator og Sannsynlighet | P og K flettet; G pågår |
-| 4 | R: Regneark. D: Innstillinger, Kommandohjelp, dialoger, høyreklikk, Lag nytt verktøy | startet |
+| 3 | P: Python. G: Graf/Utforsk og CAS. K: Kalkulator og Sannsynlighet | flettet |
+| 4 | R: Regneark. D: Innstillinger, Kommandohjelp, dialoger, høyreklikk, Lag nytt verktøy | flettet (52d3e2b) |
+| 5 | Geometri (verktøykolonne, varianter, Alle verktøy, hjelpepille, Steg for steg) og 3D | startet |
