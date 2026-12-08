@@ -40,7 +40,7 @@ test("import numpy as np: np.lin foreslår linspace først; Tab setter inn navne
   assert.equal((await lines())[1], "x = np.linspace");
 });
 
-test("forslagene kommer også rett etter punktumet, og navnene fra oppslaget står først", async () => {
+test("forslagene kommer også rett etter punktumet, og alle er navn fra oppslaget", async () => {
   await begin("import numpy as np\n");
   await type("np.");
   await list().waitFor();

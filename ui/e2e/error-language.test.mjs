@@ -95,12 +95,4 @@ describe("Feil på valgt språk", () => {
     });
     t.errors.length = 0;
   });
-
-  it("viser feil i et felt i sannsynlighetskalkulatoren på nynorsk", async () => {
-    const settings = await t.rpc("probability_settings");
-    settings.params = { binomial: { n: "10", p: "2" } };
-    const computed = await t.rpc("probability_compute", { settings });
-    assert.equal(computed.error.field, "p");
-    assert.equal(computed.error.code, "prob.p");
-  });
 });

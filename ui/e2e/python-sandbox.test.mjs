@@ -77,17 +77,14 @@ const stored = () =>
     };
   });
 
-test("elevkode når ikke nettet eller varig lagring", async () => {
+test("elevkode når ikke nettet eller varig lagring, og lagrene er tomme etterpå", async () => {
   const report = await sandboxReport();
   const lines = report.split("\n");
   assert.ok(lines.includes("DONE"), report);
   assert.deepEqual(lines.filter((l) => l.startsWith("FAIL")), [], report);
   assert.ok(lines.filter((l) => l.startsWith("PASS")).length >= 15, report);
   assert.deepEqual(hits, [], "noe nådde det andre opphavet");
-});
-
-test("etterpå ligger det ingenting i nettleserens lagre", async () => {
-  await sandboxReport();
+  // Etterpå ligger det ingenting i nettleserens lagre.
   const found = await stored();
   assert.deepEqual(found.databases, []);
   assert.deepEqual(found.caches, []);

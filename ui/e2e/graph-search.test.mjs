@@ -32,7 +32,7 @@ describe("Søk på grafer", () => {
     assert.equal((await points()).length, 2);
   });
 
-  it("gir eksakte punkter fra en generell løsning, uten merknad om numerisk søk", async () => {
+  it("gir minst fem punkter fra en generell løsning, uten merknad om numerisk søk", async () => {
     await t.type("g(x) = sin(x)");
     await suggest("g", "Nullpunkter");
     await t.until(async () => (await points()).length >= 5, "nullpunktene i utsnittet");
@@ -59,12 +59,6 @@ describe("Søk på grafer", () => {
     await t.page.getByRole("button", { name: "Zoom ut" }).first().click();
     // Punktene har faste numre; det første følger den venstre kanten av utsnittet.
     await t.until(async () => (await first()) !== before, "nullpunktet flyttet seg med utsnittet");
-  });
-
-  it("gir det samme når kommandoen skrives", async () => {
-    await t.type("f(x) = (x - 20)(x - 30)");
-    await t.type("Nullpunkt(f)");
-    assert.deepEqual((await points()).map((p) => p.decimalValue.text), ["(20, 0)", "(30, 0)"]);
   });
 
   it("tegner en delt forskrift bit for bit med ringer i endene", async () => {

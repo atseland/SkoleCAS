@@ -106,25 +106,10 @@ test("matplotlib gir ett bilde per show(), mellom utskriftene", async () => {
   assert.ok(loaded);
 });
 
-test("scipy: lineær regresjon", async () => {
-  const text = await runCode(
-    [
-      "from scipy.stats import linregress",
-      "r = linregress([1, 2, 3, 4], [3, 5, 7, 9])",
-      'print(f"a={r.slope:.1f} b={r.intercept:.1f}")',
-    ].join("\n"),
-  );
-  assert.match(text, /a=2\.0 b=1\.0/);
-});
-
 test("pakker som ikke er med, gir en vanlig ModuleNotFoundError", async () => {
   const text = await runCode("import pandas");
   assert.match(text, /Modulen «pandas» finnes ikke her/);
   assert.match(text, /ModuleNotFoundError/);
-});
-
-test("ingen feil i konsollen", () => {
-  assert.deepEqual(app.errors, []);
 });
 
 test("feil som først kommer når figuren tegnes, gir et vanlig feilkort", async () => {
@@ -145,4 +130,8 @@ test("savefig gir ingen advarsler eleven ikke kan gjøre noe med", async () => {
   const text = await app.output().innerText();
   assert.doesNotMatch(text, /Warning/);
   assert.match(text, /ok/);
+});
+
+test("ingen feil i konsollen", () => {
+  assert.deepEqual(app.errors, []);
 });

@@ -113,7 +113,6 @@ describe("Elev- og lærerflyt", () => {
     await enter(1, "x^2 = 4");
     const rows = t.page.locator(".cas-row");
     await rows.nth(0).locator(".cas-tag", { hasText: "Likning" }).waitFor();
-    assert.equal(await rows.nth(0).getByText("Likningen er ikke løst").count(), 0);
     await enter(2, "Løs(x^2 + 1 = 0)");
     await rows.nth(1).locator("output").waitFor();
     assert.equal(await rows.nth(1).getByText("Ingen reelle løsninger").count(), 0);

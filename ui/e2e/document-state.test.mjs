@@ -3,7 +3,7 @@
 // inntasting.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { coordinates, start } from "./harness.mjs";
 
 let t;
 
@@ -444,8 +444,11 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.page.keyboard.press("Shift+ArrowRight");
     held.release();
     await t.idle();
-    const x = Number(/\(([\d.]+),/.exec((await t.named("A")).text)[1]);
-    assert.ok(x > 1.45, `x = ${x}`);
+    // Ett hakk er 10 piksler (NUDGE_PX i canvasKeys.ts), tre trykk gir tre hakk.
+    const view = (await t.rpc("view_state")).graphics;
+    const perPixel = (view.xmax - view.xmin) / (await canvas.boundingBox()).width;
+    const [x] = coordinates(await t.named("A"));
+    assert.ok(Math.abs(x - (1 + 3 * 10 * perPixel)) < 1e-6, `x = ${x}, ventet ${1 + 30 * perPixel}`);
   });
 
   it("beholder parametre som endres mens grensen løses", async () => {

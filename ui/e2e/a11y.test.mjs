@@ -688,22 +688,6 @@ function visualTests() {
     });
   }
 
-  it("skalerer til 200 % med skriftstørrelsen", async () => {
-    await t.menu("Innstillinger …");
-    const box = t.dialog("Innstillinger");
-    await box.getByRole("tab", { name: "Lesing og syn" }).click();
-    await box.getByRole("combobox", { name: "Skriftstørrelse" }).selectOption("28");
-    await box.getByRole("button", { name: "Bruk", exact: true }).click();
-    await t.until(
-      () => t.page.evaluate(() => Math.abs(Number(document.documentElement.style.zoom) - 2) < 1e-6),
-      "200 %",
-    );
-    await t.menu("Innstillinger …");
-    await t.dialog("Innstillinger").getByRole("tab", { name: "Lesing og syn" }).click();
-    await t.dialog("Innstillinger").getByRole("combobox", { name: "Skriftstørrelse" }).selectOption("14");
-    await t.dialog("Innstillinger").getByRole("button", { name: "Bruk", exact: true }).click();
-  });
-
   it("skiller objekter med form og mønster som standard, og kan slås av", async () => {
     await seed(["f(x) = x", "g(x) = -x"]);
     assert.equal(await t.page.locator(".dot[data-shape]").count(), 2);

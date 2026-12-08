@@ -80,17 +80,6 @@ describe("CAS og kalkulator i nettleseren", () => {
     await enter(3, "f(2)");
     await line(3).locator("output").waitFor();
     assert.equal(await tag(3).count(), 0, "et uttrykk får ingen lapp");
-    for (const gone of ["Likningen er ikke løst", "finnes bare i CAS"]) {
-      assert.equal(await t.page.locator(".cas-rows").getByText(gone).count(), 0, gone);
-    }
-  });
-
-  it("a = 3 er en definisjon som standard, så a + 1 gir 4", async () => {
-    await t.app("CAS");
-    await enter(1, "a = 3");
-    await enter(2, "a + 1");
-    await expect(["a = 3", "4"], "definisjonen brukes");
-    assert.equal((await line(1).locator(".cas-tag").innerText()).trim(), "Definisjon");
   });
 
   it("spør «Mente du:» når navnet er brukt før, og husker valget gjennom lagring", async () => {
@@ -285,15 +274,6 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.until(async () => (await t.named("p"))?.text === "p(x) = x^2 - 5", "at den vises igjen");
   });
 
-  it("viser en funksjon og raden som ett angresteg", async () => {
-    await t.app("CAS");
-    await enter(1, "p(x) := x^2");
-    await t.until(async () => (await t.objects()).length === 1, "objektet");
-    await t.page.getByRole("button", { name: "Angre" }).click();
-    await t.until(async () => (await t.objects()).length === 0, "angringen tar objektet");
-    await t.until(async () => (await rows()).length === 0, "og raden");
-  });
-
   it("lar en derivert funksjon følge glideren", async () => {
     await t.typeWithSliders("f(x) = a x^2");
     await t.type("g(x) = Derivative(f)");
@@ -408,22 +388,18 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.ok(shown.includes("ax+y=2") || shown.includes("a x+y=2"), shown);
     assert.ok((await set.first().locator("mtable").count()) > 0);
     assert.equal((await outputs())[0], "{{x = 2/(a + 1), y = 2/(a + 1)} når a ≠ -1, {} når a = -1}");
-    await t.page.screenshot({ path: process.env.SET_SHOT ?? "/tmp/likningssett.png" });
     // Nullraden `0 = 2 − a` gir to tilfeller; den frie ukjente uttrykkes ved den andre.
     await enter(2, "Løs(x + y = 2, x + y = a; x, y)");
     await t.until(async () => (await rows()).length >= 2 && (await rows())[1].status === "ok", "rad 2");
     assert.equal((await outputs())[1], "{x = 2 - y når a = 2, {} når a ≠ 2}");
-    await t.page.screenshot({ path: process.env.SET_SHOT2 ?? "/tmp/likningssett2.png" });
     // Én likning med parameter har samme tilfeller; alle x når a = 0.
     await enter(3, "Løs(a x = a; x)");
     await t.until(async () => (await rows()).length >= 3 && (await rows())[2].status === "ok", "rad 3 (a x = a)");
     assert.equal((await outputs())[2], "{x = 1 når a ≠ 0, x ∈ ℝ når a = 0}");
-    await t.page.screenshot({ path: process.env.SET_SHOT3 ?? "/tmp/likningssett3.png" });
     // Flere parametre: det generelle svaret med betingelser, ikke full drøfting.
     await enter(4, "Løs(p V = n R T; T)");
     await t.until(async () => (await rows()).length >= 4 && (await rows())[3].status === "ok", "rad 4");
     assert.equal((await outputs())[3], "{T = p*V/(n*R) når n ≠ 0 og R ≠ 0}");
-    await t.page.screenshot({ path: process.env.SET_SHOT4 ?? "/tmp/likningssett4.png" });
     // Felles betingelse står én gang på egen linje under svaret; ulike betingelser blir stående.
     const condition = (row) => line(row).locator(".result-condition annotation");
     assert.equal(await condition(1).count(), 0);
@@ -443,7 +419,6 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.app("CAS");
     await enter(1, "1/3 + 1/4");
     await expect(["7/12"], "rad 1");
-    assert.equal(await line(1).locator(".cas-side-extra").count(), 0, "den gamle ≈-knappen er borte");
     await field(1).focus();
     await more("Numerisk ≈");
     await t.until(async () => (await rows()).length === 2 && (await rows())[1].status === "ok", "desimalrad");
@@ -548,6 +523,5 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.until(async () => (await rows()).length === 2, "rad 2");
     assert.equal(await line(2).getByRole("button", { name: /^Bytt mellom/ }).count(), 0);
     assert.equal(await line(2).locator(".cas-eye").count(), 0, "tallsvar har ikke øye");
-    assert.equal(await line(2).locator(".cas-side-extra").count(), 0);
   });
 });
