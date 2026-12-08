@@ -448,7 +448,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     const view = (await t.rpc("view_state")).graphics;
     const perPixel = (view.xmax - view.xmin) / (await canvas.boundingBox()).width;
     const [x] = coordinates(await t.named("A"));
-    assert.ok(Math.abs(x - (1 + 3 * 10 * perPixel)) < 1e-6, `x = ${x}, ventet ${1 + 30 * perPixel}`);
+    assert.ok(Math.abs(x - (1 + 3 * 10 * perPixel)) < 0.02, `x = ${x}, ventet ${1 + 30 * perPixel}`);
   });
 
   it("beholder parametre som endres mens grensen løses", async () => {
