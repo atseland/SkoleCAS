@@ -53,7 +53,7 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A39 | Matematisk tastatur. | Over grafikken (fra x = 464, 324 høyt); i Kalkulator dokket i panelet. | [bruker], fra designet |
 | A40 | Designet viser ingen verktøykolonne i 3D. | 3D-verktøyene nås via «Verktøy» i korthodet (samme Alle verktøy-vindu) med hjelpepille, så ingen funksjon forsvinner. | [agent] (5) |
 | A41 | Geometri: klikk på et kjerneverktøy med varianter. | Velger husket variant og åpner variantmenyen. Hjelpepillen viser fast hint og «n valgt», ikke dynamisk «A er valgt …» (krever motorstøtte). | [agent] (5) |
-| A42 | 3D: designets tegning (trinnvis gjennomsiktighet, radialt kulefyll, stiplede skjulte kanter). | Delvis: flater og legemer gjennomsiktige (maks 22 %), farger etter design. Resten ikke bygget. «Roter» lagt til visningsknappene; innstillinger og akser er skjult. Navn i 3D er sans-serif (DOM-overlegg). | [agent] (5/6a) |
+| A42 | 3D: designets tegning (trinnvis gjennomsiktighet, radialt kulefyll, stiplede skjulte kanter). | Bygget 2026-12-08 i to runder: trinnvis gjennomsiktighet, radialt kulefyll, stiplede skjulte kanter, ingen ytre boks, glisnere nett (10/9 linjer), blekk-akser med få merker, kursive STIX-navn med lapp, gulv som tones ut. Avvik [agent]: aksetall også negative (−4, −2); navn på flater står ved nettets høyeste hjørne; kameraet er uendret; ingen kollisjonshåndtering for etiketter. | [agent] (5/6a) |
 | A43 | Steg for steg: definisjoner med matte kuttes med … ved 640 px. | Akseptert i natt. Backlog. | [agent] (5) |
 | A44 | «Lag nytt verktøy» og «Administrer verktøy». | Finnes både i Arkiv og i Alle verktøy. | [agent] (5) |
 | A45 | Standardstil for nye objekter. | Etter designet: frie punkter `blekk` fylt prikk, avhengige `blekk-dempet`; kurve 1 `matte` heltrukket, 2 `fysikk` stiplet 10 7, 3 punktert, 4 strekpunkt; mangekanter `matte` med svak fyll; kule `fysikk`; kurvenavn ved kurven på (A32 løst). Lagrede dokumenter tolkes som før, men stiplede objekter får 10 7. Vektorer beholder lilla. SVG/PNG-eksport bruker fortsatt systemfont. | [agent] (6a) |
@@ -107,4 +107,15 @@ Nye oppgaver fra brukeren **[bruker]**:
 - A10–A13: syntaksfarger behandles separat i designsystemet.
 - A40: verktøy i 3D er åpent for endring.
 
-Åpne etter gjennomgangen: A16, A22, A41, A44, A46, A49, A50 (forklart/vist i chat, venter på svar).
+Svar på de åpne punktene **[bruker]**:
+- A16: tilstanden etter (Regneark som eget arbeidsområde, lagret som «regneark») er riktig.
+- A22: brukeren skal kunne tilpasse panelbredden; de faste verdiene er standard.
+- A41: hjelpepillen sier hva som er valgt og neste steg («A er valgt. Velg ett punkt til.»), som foreslått.
+- A42: implementeres av en Sonnet-agent.
+- A44: «Lag nytt verktøy» og «Administrer verktøy» brukes lite; kobles ut, og koden blir liggende død som eksamensmodus.
+- A46: Enter = gi nytt navn (Finder) skal ikke kopieres; Enter beholder redigering.
+- A49: står som nå; tas i en større diskusjon om siste versjon av UI/UX.
+- A50: Pythons ekstra kodestørrelse under Storskjerm fjernes, og toppfeltet holdes på én linje.
+- A53 (Q1): Slett er synlig på alle lagrede CAS-rader igjen, som lærerne fikk svar om (i tillegg til under Flere).
+- A20 (Q2): tekststørrelsen skal kunne stilles finere: standardtrinn som kan overstyres.
+- A33 (Q3): Verditabell er god nok som den er; designets ekstra valg bygges ikke nå.
