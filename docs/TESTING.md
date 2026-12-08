@@ -81,7 +81,7 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
   - eksamensmodus: så lenge den er avskrudd (brukerens valg 2026-12-07, `EXAM_MODE_ENABLED` i `crates/skolecas-api/src/contract.rs`), brukes testen i `shell.test.mjs` som sjekker at menyvalget er borte og at motoren avviser start. Testen av aktiv eksamen i `settings.test.mjs` hoppes over nå og teller ikke. Når modusen slås på, byttes den inn igjen.
   - a11y-sjekkene for skjermene som endres
   - En røyktest som hoppes over, regnes som feilet. Røykkjøringen skal vise at hver obligatorisk test faktisk besto.
-- **T2, flere filer samtidig (forslag):** `pnpm e2e` kjører filene én om gangen (`--test-concurrency=1`). Serverne har egen port og arbeidsmappe, så full kjøring kan ta to filer samtidig. Anslag: omtrent halv tid, ikke målt. Det prøves første gang brukeren ber om full e2e, og innføres bare hvis ingen test blir ustabil av det. En full kjøring med to filer samtidig bruker hele maskinens e2e-kvote (`CLAUDE.md`: maks to samtidig).
+- **T2, flere filer samtidig (forslag, målt 2026-12-08):** `pnpm e2e` kjører filene én om gangen (`--test-concurrency=1`). Serverne har egen port og arbeidsmappe. Målt på 10 filer (82 tester): 452 s én om gangen, 177 s med 3 samtidig, 114 s med 5 samtidig, alle bestått, og tiden per fil var uendret. Taket er den lengste fila. Én kjøring med parallelle filer teller som én e2e-kjøring (brukerens valg, `CLAUDE.md`). Hver fil kjører i dag `cargo build` av testserveren (3,3 s selv når ingenting er endret); bygg den én gang per kjøring (`E2E_SERVER_BIN` eller `--test-global-setup`). Stabilitet under last er bare prøvd én gang per nivå.
   - **Må rettes først (review 2026-12-08):** `cas.test.mjs` skriver fire skjermbilder til faste navn i `/tmp`, og hver fil kaller `cargo build` mot samme `target` (`buildServer()` i `harness.mjs`). Serveren bør bygges én gang per kjøring, slik `stress.mjs` gjør, og bildene legges i testens arbeidsmappe. Reviewen peker også på at to kalde bygg kan ødelegge hverandres Pyodide-cache (`ui/scripts/fetch-pyodide.mjs`). Det er ikke kontrollert.
 - **Plattform (H4):** appen skal støtte Windows og macOS. e2e starter motoren bak en testserver og kjører grensesnittet i en hodeløs nettleser, ikke i Tauri. Standard er Chromium, samme motor som WebView2 på Windows. `E2E_BROWSER=webkit` gir WebKit, nærmest WKWebView på macOS (`ui/e2e/harness.mjs`). Begge kan kjøres lokalt på macen.
   - **Forslag:** røyktesten kjøres i både Chromium og WebKit. Det dekker begge nettlesermotorene uten ventetid.
@@ -191,6 +191,11 @@ Chromium på macen, 2026-12-06, fra tabellen i `ui/e2e/shard.mjs`. Tabellen dekk
 | `python-*` (15 filer) | ikke målt |
 
 `a11y` alene er 18 % av den målte tiden og bør gjennomgås først, sammen med Python-filene når de er målt.
+
+### Målt 2026-12-08
+- e2e per fil har endret seg siden tabellen over: `cas` 101 s (var 39), `a11y` 227 s, `layout-ux` 131 s, `document-state` 87–115 s, `space` 76 s, `sheet` 71 s. De fire Python-filene `python-runtime`, `-sandbox`, `-ui` og `-members` tok 31 s til sammen.
+- Tregeste e2e-tester: «tastatur, skjermleser og visning» 114 s, «axe, light» og «axe, dark» 56 s hver (alle i `a11y`), «topplinje uten overlapp» 44 s (`layout-ux`).
+- Rust, hele workspacet, bygget på forhånd: `cargo test` 185 s, `cargo nextest run` 76 s (1368 tester) pluss `cargo test --doc` 3 s (5 doc-tester, som nextest ikke kjører). Nextest-tiden er nesten bare én test: `session::tests::deep_chains_do_not_hang` (75 s, debug-bygg). Nest tregest: `unified symbolic_linear_systems…` 29 s, `adversarial formulas` 23 s.
 
 ### Anslag per scenario (gjetning, ikke målt)
 
