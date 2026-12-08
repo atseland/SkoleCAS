@@ -34,27 +34,35 @@ impl Style {
     /// Standardutseendet for en objekttype. `free` skiller dragbare punkter fra avhengige.
     pub fn for_kind(kind: ObjectKind, free: bool) -> Style {
         let color = match kind {
-            ObjectKind::Point if free => PALETTE[4],
+            ObjectKind::Point if free => INK,
             ObjectKind::Point => DEPENDENT,
-            ObjectKind::Polygon => PALETTE[1],
-            ObjectKind::Sector => PALETTE[1],
+            ObjectKind::Polygon => PALETTE[0],
+            ObjectKind::Sector => PALETTE[0],
             ObjectKind::Angle => PALETTE[0],
             ObjectKind::Vector => PALETTE[2],
             ObjectKind::Function
             | ObjectKind::Equation
             | ObjectKind::Inequality
             | ObjectKind::Curve => PALETTE[0],
-            ObjectKind::Point3 if free => PALETTE[4],
+            ObjectKind::Point3 if free => INK,
             ObjectKind::Point3 => DEPENDENT,
             ObjectKind::Surface | ObjectKind::Curve3 => PALETTE[0],
-            ObjectKind::Plane | ObjectKind::Polygon3 => PALETTE[1],
-            ObjectKind::Sphere | ObjectKind::Vector3 => PALETTE[2],
-            ObjectKind::Solid => PALETTE[3],
+            ObjectKind::Plane | ObjectKind::Polygon3 => PALETTE[0],
+            ObjectKind::Sphere => PALETTE[1],
+            ObjectKind::Vector3 => PALETTE[2],
+            ObjectKind::Solid => INK,
             _ => INK,
         };
         Style {
             color: color.to_owned(),
-            line_thickness: 2.0,
+            line_thickness: if matches!(
+                kind,
+                ObjectKind::Function | ObjectKind::Equation | ObjectKind::Curve
+            ) {
+                3.0
+            } else {
+                2.0
+            },
             point_size: 5.0,
             fill_opacity: match kind {
                 ObjectKind::Polygon
@@ -66,7 +74,11 @@ impl Style {
             visible: true,
             label_visible: matches!(
                 kind,
-                ObjectKind::Point | ObjectKind::Angle | ObjectKind::Point3
+                ObjectKind::Point
+                    | ObjectKind::Angle
+                    | ObjectKind::Point3
+                    | ObjectKind::Function
+                    | ObjectKind::Curve
             ),
             layer: 0,
             exact: true,
