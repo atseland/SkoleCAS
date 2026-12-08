@@ -8,6 +8,7 @@ Endres kommandoer eller DTO-er: skriv `ui/src/generated/` på nytt med `UPDATE_T
 Endres grensesnittet eller det motoren svarer: kjør e2e-filene som dekker det du endret (se «Tester» under), ikke hele suiten.
 
 ## Tester: hva kjøres når
+Foreslått nytt testregime (ikke innført ennå): `docs/TESTING.md`. Til det er vedtatt, gjelder reglene under.
 Full e2e tar ca. 15 min og ble kjørt 130–160 ganger på to døgn, ofte to til fire ganger på samme kode. Det er for mye.
 **CI er slått av til lansering** (2026-12-06): `ci.yml` og `slow-tests.yml` ligger i `.github/workflows/`, men er deaktivert på GitHub. `python-selftest.yml` er aktiv, men startes bare for hånd. Lokalt kjøres bare de berørte testene. Full e2e kjøres bare når brukeren ber om det.
 - **Agenten i worktreen:** `cargo test` for det berørte cratet, `cargo check --workspace --all-targets` og clippy før den melder ferdig (ikke `cargo test --workspace`), og de berørte e2e-filene: `pnpm -C ui build && (cd ui && node --test e2e/<område>.test.mjs)`. Velg filene etter område (`cas`, `numbers`, `geometry-dynamics`, `sheet`, `probability`, `settings` osv. i `ui/e2e/`). Endringer bare i CSS, tekst eller dokumentasjon trenger ingen e2e.
@@ -25,7 +26,7 @@ Mange worktrees bygger parallelt. Unngå `--release` med mindre oppgaven krever 
 byggende agenter samtidig og fjerner worktrees etter merge.
 
 ## Arbeidsmåte for orkestrator og agenter
-Fra review av agentenes arbeid 2026-12-04. `.claude/hooks/agent-guard.sh` håndhever disk, antall worktrees, `pkill` og globale installasjoner.
+Fra review av agentenes arbeid 2026-12-04. `.claude/hooks/agent-guard.sh` håndhever disk, antall worktrees, `pkill`, globale installasjoner og e2e: samme e2e-fil nektes på nytt på samme kode, og hele suiten krever `# godkjent-av-bruker` (brukerens valg 2026-12-08).
 - **Felles kontrakter før parallelle bølger.** Delte filer (register, tabeller, felles typer) har én eier per bølge, eller endres i serie. Ingen «merkede blokker» i delte filer. Etter hver bølge: kort review for duplisering (samme ting løst flere steder), før neste bølge starter.
 - **En ustabil test stopper flettingen.** En e2e-feil som ikke kan gjenskapes stopper nye flettinger til den er rettet eller lagt i karantene med begrunnelse. «Kjent ustabil» er ikke en gyldig merge-status.
 - **Flettekø.** Agenten fletter inn `main` før den melder ferdig. Ikke start agenter som endrer de samme filene samtidig. Hvilke tester som kjøres når, står under «Tester».

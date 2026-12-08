@@ -63,6 +63,50 @@ $merged}"
   fi
 }
 
+# Samme e2e-fil to ganger på samme kode (brukerens valg 2026-12-08, etter kvelder med 2–4 like
+# kjøringer). Koden er HEAD pluss uncommittede endringer i worktreen. Hele suiten krever brukerens ja.
+# Loggen ligger i git-mappa, delt av alle worktrees: <nøkkel> <fil> <tid>.
+e2e_gate() {
+  local cmd=$1 cwd=${2:-$dir} here=${2:-$dir} target wt key log file pattern when hits files
+  grep -Eq '\bnode\b[^;&|]*[[:space:]]--test\b|\bpnpm\b[^;&|]*[[:space:]](run[[:space:]]+)?e2e([[:space:];&|)]|$)' <<<"$cmd" || return 0
+
+  if [ "$approved" = 0 ] &&
+    { grep -Eq '\bpnpm\b[^;&|]*[[:space:]](run[[:space:]]+)?e2e([[:space:];&|)]|$)' <<<"$cmd" ||
+      grep -Eq 'e2e/(\*|\*\.test\.mjs)?([[:space:];&|)]|$)' <<<"$cmd"; }; then
+    deny "Hele e2e-suiten (ca. 15 min) kjøres bare når brukeren ber om det (CLAUDE.md, «Tester»). Kjør de berørte filene: (cd ui && node --test e2e/<område>.test.mjs). Har brukeren bedt om full e2e: legg til '# godkjent-av-bruker'."
+  fi
+
+  files=$(grep -oE 'e2e/[A-Za-z0-9_.-]+\.test\.mjs' <<<"$cmd" | sort -u)
+  [ -n "$files" ] || return 0
+  [ "$approved" = 1 ] && return 0
+
+  # Worktreen kommandoen kjører i: cwd, så hver `cd` og `pnpm -C` i rekkefølge.
+  while read -r target; do
+    [ -n "$target" ] || continue
+    case "$target" in /*) ;; *) target="$here/$target" ;; esac
+    [ -d "$target" ] && here=$target
+  done < <(grep -oE '(^|[;&|[:space:](])(cd|pnpm[[:space:]]+-C)[[:space:]]+[^;&|[:space:])]+' <<<"$cmd" | awk '{print $NF}')
+  wt=$(git -C "$here" rev-parse --show-toplevel 2>/dev/null) || wt=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || return 0
+
+  key=$({
+    git -C "$wt" rev-parse HEAD
+    git -C "$wt" diff HEAD --binary
+    git -C "$wt" ls-files -o --exclude-standard -z | (cd "$wt" && xargs -0 shasum 2>/dev/null)
+  } | shasum | cut -c1-16)
+  pattern=$(grep -oE -- "--test-name-pattern[= ](\"[^\"]*\"|'[^']*'|[^[:space:]]+)" <<<"$cmd" | shasum | cut -c1-8)
+  log="$(git -C "$wt" rev-parse --path-format=absolute --git-common-dir)/agent-e2e-runs.log"
+
+  hits=""
+  for file in $files; do
+    when=$(awk -v k="$key-$pattern" -v f="$file" '$1==k && $2==f {print $3}' "$log" 2>/dev/null | tail -1)
+    [ -n "$when" ] && hits="$hits $file (kjørt $when)"
+  done
+  if [ -n "$hits" ]; then
+    deny "Allerede kjørt på nøyaktig denne koden i $wt:$hits. Ikke kjør samme e2e på nytt: les utdataene du har. Send utdata til en fil neste gang (> \"\$TMPDIR/e2e.log\" 2>&1) og les den med tail/grep, så du slipper å kjøre igjen for å se resultatet. Ble kjøringen avbrutt før den ga svar, eller har brukeren bedt om ny kjøring: legg til '# godkjent-av-bruker'."
+  fi
+  for file in $files; do echo "$key-$pattern $file $(date '+%Y-%m-%dT%H:%M')" >>"$log"; done
+}
+
 case "$event" in
 SessionStart)
   free=$(free_gb)
@@ -98,6 +142,8 @@ Bash)
   if grep -Eq '(^|[;&|[:space:](])(pkill|killall)\b' <<<"$cmd" && ! grep -qF "$dir" <<<"$cmd"; then
     deny "Ikke bruk pkill/killall på et navn: det treffer andre agenters (og brukerens) prosesser. Finn PID-en for din egen prosess (lsof -ti :PORT, eller pgrep -f med full sti til denne mappa: $dir) og bruk kill <pid>."
   fi
+
+  e2e_gate "$cmd" "$(jq -r '.cwd // empty' <<<"$input")"
 
   if grep -Eq '\bgit\b[^;&|]*\bworktree add\b' <<<"$cmd"; then
     worktree_gate
