@@ -105,7 +105,7 @@ fn exact_big_integers() {
 }
 
 #[test]
-fn terms_are_computed_by_iteration_so_a_long_sequence_is_fast() {
+fn the_terms_of_a_long_sequence_have_the_right_values() {
     let mut doc = Rows::new();
     doc.ok("a(n) := Følge(a(n-1) + 2, a(1) = 1)");
     assert_eq!(doc.ok("a(1000)"), "1999");

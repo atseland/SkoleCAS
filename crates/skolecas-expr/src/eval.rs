@@ -536,6 +536,7 @@ mod tests {
                 true
             }
         }
+        let mut checked = 0;
         for name in crate::builtin_function_names() {
             let arguments = if name == "atan2" { "(0.5, 0.25)" } else { "(0.5)" };
             let Ok(call) = parse(&format!("{name}{arguments}")) else { continue };
@@ -556,7 +557,11 @@ mod tests {
                     || (degrees - expected).abs() < 1e-12 * expected.abs(),
                 "{name}: {degrees} mot {expected}"
             );
+            checked += 1;
         }
+        // Funksjoner som ikke tar ett tall, hoppes over; en løkke som sjekker (nesten) ingenting,
+        // skal ikke bestå.
+        assert!(checked >= 35, "bare {checked} funksjoner sjekket");
         // Feil antall argumenter meldes likt i begge enhetene.
         for text in ["sin(1, 2)", "asin(1, 2)", "atan2(1)"] {
             let call = parse(text).unwrap_or_else(|_| Expr::call("atan2", vec![Expr::int(1)]));

@@ -92,26 +92,6 @@ pub(crate) fn numeric_roots(
     found.into_iter().map(|v| numeric_solution(var, v)).collect()
 }
 
-/// Newtons metode fra en startverdi.
-pub(crate) fn numeric_near(expr: &Expr, var: &str, start: f64) -> Result<Vec<Solution>> {
-    let fun = function_of(expr, var)?;
-    let f = |x: f64| fun.at(x);
-    let mut conditions = Vec::new();
-    constraint::as_written(expr, var, &mut conditions);
-    let real = |x: &f64| !in_hole(&conditions, var, *x);
-    let found = numeric::newton(&f, start).filter(real).or_else(|| {
-        numeric::roots_global(&f)
-            .into_iter()
-            .filter(real)
-            .min_by(|a, b| (a - start).abs().total_cmp(&(b - start).abs()))
-    });
-    if found.is_none() {
-        let (a, b) = SEARCHED;
-        return Err(nothing_found(a, b));
-    }
-    found.into_iter().map(|v| numeric_solution(var, v)).collect()
-}
-
 /// Newtons metode for et kvadratisk system fra flere startpunkter.
 pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution>> {
     use skolecas_expr::Env;

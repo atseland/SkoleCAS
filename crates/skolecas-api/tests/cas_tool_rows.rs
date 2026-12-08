@@ -307,7 +307,7 @@ fn a_circle_through_a_construction_answers_with_decimals() {
 }
 
 #[test]
-fn polygon_and_point_rows_have_no_answer() {
+fn a_polygon_row_has_no_answer_and_a_point_row_has_one() {
     let mut s = Session::new();
     cas(&mut s, "polygon", &[(0.0, 0.0), (4.0, 0.0), (1.0, 3.0), (0.0, 0.0)]);
     assert!(s.cas_rows()[0].result.is_empty());

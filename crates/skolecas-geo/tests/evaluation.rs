@@ -42,9 +42,10 @@ fn piecewise_function_with_several_branches() {
     }
 }
 
-/// Eksakte brøker med hundrevis av siffer i teller og nevner, her fra en sum av potenser.
+/// En sum av potenser (brøker med mange siffer) stemmer med flyttallssummen til 1e-9. Testen
+/// sjekker ikke at svaret er en eksakt brøk.
 #[test]
-fn an_exact_sum_with_hundreds_of_digits() {
+fn a_sum_of_powers_matches_the_floating_point_sum() {
     let mut c = Construction::new();
     for t in [0.000000123456789012, 0.000123456789012, 1.24938268] {
         value(&mut c, &format!("t = {t:.18}"));
