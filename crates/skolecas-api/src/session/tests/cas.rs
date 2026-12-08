@@ -81,7 +81,7 @@ fn rows_have_a_local_scope() {
     assert_eq!(now[3], "73/3");
     assert_eq!(now[line - 1], "110/3");
     // Bare funksjonen vises i grafikken; ingen av de andre radene lager objekter.
-    let names: Vec<String> = s.objects().into_iter().map(|o| o.name).collect();
+    let names: Vec<_> = s.objects().iter().filter_map(|o| o.name.clone()).collect();
     assert_eq!(names, ["f"]);
     assert!(s.undo());
     assert_eq!(outputs(&s)[2], "12");

@@ -294,18 +294,6 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.until(async () => (await rows()).length === 0, "og raden");
   });
 
-  it("viser likningen som svar på en sirkelrad", async () => {
-    await t.app("CAS");
-    await enter(1, "A = (2, 3)");
-    await enter(2, "B = (4, 6)");
-    await enter(3, "c = Sirkel(A, B)");
-    await line(3).getByRole("button", { name: /Vis i grafikk/ }).click();
-    await t.until(async () => (await rows())[2]?.figure === true, "figurraden");
-    await line(3).locator(".svar").waitFor();
-    assert.equal((await rows())[2].result[0].value.text, "(x - 2)^2 + (y - 3)^2 = 13");
-    assert.equal(await line(3).locator(".cas-tag").count(), 0);
-  });
-
   it("lar en derivert funksjon følge glideren", async () => {
     await t.typeWithSliders("f(x) = a x^2");
     await t.type("g(x) = Derivative(f)");
@@ -479,6 +467,11 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.deepEqual((await t.objects()).map((o) => o.name).sort(), ["A", "B", "c"]);
     // Punktene som ble klikket inn, står under raden.
     assert.match(row.newPoints?.message ?? "", /^Nye punkter: A = \(.+\), B = \(.+\)$/);
+    // Raden svarer med likningen til sirkelen, uten merkelapp. Sentrum (0, 0) og radius 2.
+    assert.equal(row.figure, true);
+    assert.equal(row.result[0].value.text, "x^2 + y^2 = 4");
+    await line(1).locator(".svar output").waitFor();
+    assert.equal(await line(1).locator(".cas-tag").count(), 0);
     await line(1).locator(".cas-new-points").getByText(/^Nye punkter:/).waitFor();
 
     await t.page.getByRole("button", { name: "Slett rad 1" }).click();
