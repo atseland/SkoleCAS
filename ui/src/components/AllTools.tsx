@@ -49,7 +49,7 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
   // Esc lukker det åpne vinduet først, også når fokus står på lerretet; ellers ville den avbrutt
   // verktøyet bak. En åpen meny tar Esc selv.
   function escape(event: KeyboardEvent) {
-    if (event.key !== "Escape" || event.isComposing || document.querySelector('[role="menu"]')) return;
+    if (event.key !== "Escape" || event.isComposing || document.querySelector('[role="menu"], dialog[open]')) return;
     event.preventDefault();
     event.stopPropagation();
     close();

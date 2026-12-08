@@ -388,19 +388,22 @@ export default function CasPanel() {
                       </span>
                     </button>
                   </Show>
-                  <button
-                    type="button"
-                    class="ikonknapp"
-                    aria-label={t("cas.delete", { row })}
-                    title={t("cas.delete", { row })}
-                    onPointerDown={(e) => e.preventDefault()}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => void remove(row)}
-                  >
-                    <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M6 6l12 12M18 6 6 18" />
-                    </svg>
-                  </button>
+                  {/* Slett ligger under Flere; der Flere ikke vises (feil, redigert utkast), står den her. */}
+                  <Show when={slot() && !(!changed(row) && (slot().status === "ok" || slot().shown))}>
+                    <button
+                      type="button"
+                      class="ikonknapp"
+                      aria-label={t("cas.delete", { row })}
+                      title={t("cas.delete", { row })}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => void remove(row)}
+                    >
+                      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6 6 18" />
+                      </svg>
+                    </button>
+                  </Show>
                   <Show when={slot() && !changed(row) && (slot().status === "ok" || slot().shown)}>
                     <button
                       type="button"

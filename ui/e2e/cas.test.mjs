@@ -356,7 +356,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(second.mode, "numeric");
   });
 
-  it("Slett finnes på alle lagrede rader, også med uferdig redigering", async () => {
+  it("Slett finnes også på rader der Flere er skjult (uferdig redigering)", async () => {
     await t.app("CAS");
     await enter(1, "1 + 1");
     await enter(2, "2 + 2");

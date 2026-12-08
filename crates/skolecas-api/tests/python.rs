@@ -280,4 +280,24 @@ fn app_wide_display_options_default_are_cleaned_and_migrate_old_files() {
     let all = json!({ "hiddenApps": ["cas", "graph", "geometry", "threeD", "sheet", "python", "probability", "calculator"] });
     fs::write(data.join("settings.json"), all.to_string()).unwrap();
     assert_eq!(load(&data)["hiddenApps"].as_array().unwrap().len(), 7);
+    // En hel fil i formatet fra før redesignet leses som før og settes ikke til side.
+    let mut old = fresh.clone();
+    let object = old.as_object_mut().unwrap();
+    for key in ["hiddenApps", "dyslexia", "largeScreen", "pythonFigures"] {
+        object.remove(key);
+    }
+    object.insert("theme".into(), json!("dark"));
+    object.insert("fontSize".into(), json!(18));
+    object["python"]["large"] = json!(true);
+    fs::write(data.join("settings.json"), old.to_string()).unwrap();
+    let loaded = load(&data);
+    assert_eq!(
+        (&loaded["theme"], &loaded["fontSize"], &loaded["largeScreen"]),
+        (&json!("dark"), &json!(18), &json!(true))
+    );
+    let aside = fs::read_dir(&data)
+        .unwrap()
+        .flatten()
+        .any(|e| e.file_name().to_string_lossy().contains("damaged"));
+    assert!(!aside, "en gyldig gammel fil skal ikke settes til side");
 }
