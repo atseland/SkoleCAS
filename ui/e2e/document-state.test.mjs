@@ -285,7 +285,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.type("s = Linjestykke(A, B)");
     const remove = async (name) => {
       await t.press(t.page.getByRole("button", { name: new RegExp(`^Meny for ${name} =`) }));
-      await t.press(t.page.getByRole("menuitem", { name: "Slett", exact: true }));
+      await t.press(t.page.getByRole("menuitem", { name: /^Slett [A-Za-z]$/ }));
     };
     await remove("A");
     await t.page.locator(".toasts").getByText("Slettet A og 1 objekt som bygde på det: s").waitFor();

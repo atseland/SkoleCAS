@@ -81,11 +81,18 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.until(async () => (await signs(answer)).join() === "equals,approx", "to linjer");
   });
 
-  it("har én vinkelenhet, synlig og byttbar i alle delappene", async () => {
+  it("har én vinkelenhet; merket «Grader» vises bare når enheten ikke er standard", async () => {
     const badge = (unit) =>
       t.page.getByRole("button", { name: new RegExp(`vinkelenhet: ${unit}\\.`) });
+    const unit = async (angleUnit) => {
+      const settings = (await t.rpc("view_state")).settings;
+      await t.rpc("set_settings", { settings: { ...settings, angleUnit } });
+      await t.reload();
+    };
     await t.type("b = sin(30)");
-    await t.press(badge("radianer"));
+    // Standard (radianer): ingen merke i panelhodet.
+    assert.equal(await badge("grader").count(), 0);
+    await unit("degrees");
     await badge("grader").waitFor();
     await t.until(async () => (await t.named("b")).decimalValue?.text === "0.5", "grader i Graf");
 
@@ -101,17 +108,18 @@ describe("Tall og vinkler i alle delapper", () => {
     // Byttet i kalkulatoren gjelder også de andre.
     await t.press(t.page.getByRole("button", { name: "Radianer", exact: true }));
     await t.app("CAS");
-    await badge("radianer").waitFor();
+    assert.equal(await badge("grader").count(), 0);
     await t.until(async () => (await t.rpc("cas_rows"))[0]?.output?.text !== "1/2", "radianer");
 
     for (const app of ["Geometri", "3D", "Graf"]) {
       await t.app(app);
-      await badge("radianer").first().waitFor();
+      assert.equal(await badge("grader").count(), 0);
     }
+    await unit("degrees");
     await sheet();
     await enter(t.page.getByRole("combobox", { name: "Formellinje" }), "=sin(30)");
     const sheetPanel = t.page.getByRole("region", { name: "Regneark", exact: true });
-    await t.press(sheetPanel.getByRole("button", { name: /vinkelenhet:/ }));
+    await sheetPanel.getByRole("button", { name: /vinkelenhet: grader/ }).waitFor();
     await t.until(
       async () => (await t.rpc("sheet_copy", { range: "A1", inputs: false })) === "0.5",
       "grader i regnearket",
@@ -127,11 +135,10 @@ describe("Tall og vinkler i alle delapper", () => {
       t.rpc("set_app_settings", { settings: { ...app, defaults: { ...app.defaults, angleUnit } } });
     await newDocumentsIn("degrees");
     try {
-      // Dokumentet viser vinkler i radianer; byttet til grader husker det.
+      // Dokumentet har valgt radianer uttrykkelig: ingen merke.
       await t.rpc("set_settings", { settings: { ...(await settings()), angleUnit: "radians" } });
       await t.reload();
-      await t.press(badge("radianer"));
-      await badge("grader").waitFor();
+      assert.equal(await badge("grader").count(), 0);
       const before = (await t.rpc("document_state")).generation;
       await t.page.keyboard.press("Control+n");
       await t.idle();
@@ -143,7 +150,7 @@ describe("Tall og vinkler i alle delapper", () => {
       );
       assert.equal((await settings()).angleUnit, "degrees");
       await t.press(badge("grader"));
-      await badge("radianer").waitFor();
+      await t.until(async () => (await settings()).angleUnit !== "degrees", "tilbake til radianer");
       assert.equal((await settings()).angleUnit, "standard");
     } finally {
       await newDocumentsIn(app.defaults.angleUnit);
