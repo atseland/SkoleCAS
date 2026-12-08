@@ -1,6 +1,7 @@
-// Egenskapsdialogen for ett eller flere objekter. Bare feltene brukeren endrer, sendes, så
-// forskjeller mellom objektene ellers beholdes.
-import { createResource, createSignal, For, Show } from "solid-js";
+// Egenskapene til ett eller flere objekter, som visning inne i Utforsk (tilbakepil, «Ferdig»).
+// Endringene gjelder med en gang. Bare feltene brukeren endrer, sendes, så forskjeller mellom
+// objektene ellers beholdes.
+import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { createStore, unwrap } from "solid-js/store";
 import { api, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
@@ -8,13 +9,12 @@ import { prefsApi, type ObjectProps } from "../prefsApi";
 import { change, fail, objects } from "../state";
 import { cameras, sizes, viewportOf } from "../viewstate";
 import DecimalInput from "./DecimalInput";
-import Dialog from "./Dialog";
-import Formula from "./Formula";
 import { Check, Choice } from "./SettingsPreferences";
 import { OBJECT_PALETTE } from "../generated/contract";
 import { cssColors } from "../canvas";
 import { colors } from "../theme";
 import SettingsTabs from "./SettingsTabs";
+import { serial } from "../queue";
 
 
 /** Hvor en glider som slås på, legges: øverst til venstre i det synlige utsnittet. */
@@ -34,30 +34,67 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   const slider = () => objects().find((o) => o.id === first.id)?.slider ?? undefined;
   const [range, setRange] = createSignal<{ min: number; max: number; step: number }>();
 
-  function set<K extends keyof ObjectProps>(key: K, value: ObjectProps[K]) {
-    changed.add(key);
-    setValues(key, value as never);
-  }
-
-  async function apply(event: SubmitEvent) {
-    event.preventDefault();
-    const patch: Record<string, unknown> = {};
-    for (const key of changed) patch[key] = unwrap(values)[key];
-    const ids = props.found.map((p) => p.id);
-    if (changed.has("sliderShown") && values.sliderShown) {
-      const taken = objects().filter((o) => o.slider).findIndex((o) => o.id === first.id);
-      patch.sliderAt = sliderPlace(Math.max(0, taken));
-    }
-    // Området finnes bare å endre for ett objekt.
-    const r = range();
-    if (r) Object.assign(patch, { sliderMin: r.min, sliderMax: r.max, sliderStep: r.step });
-    if (Object.keys(patch).length > 0) {
+  /** Endringene sendes i rekkefølge, og det som er skrevet siden sist, tas med i neste pakke. */
+  const saves = serial();
+  let rangeChanged = false;
+  function commit() {
+    return saves(async () => {
+      const patch: Record<string, unknown> = {};
+      for (const key of changed) patch[key] = unwrap(values)[key];
+      changed.clear();
+      const ids = props.found.map((p) => p.id);
+      if (patch.sliderShown) {
+        const taken = objects().filter((o) => o.slider).findIndex((o) => o.id === first.id);
+        patch.sliderAt = sliderPlace(Math.max(0, taken));
+      }
+      // Området finnes bare å endre for ett objekt.
+      const r = range();
+      if (r && rangeChanged) Object.assign(patch, { sliderMin: r.min, sliderMax: r.max, sliderStep: r.step });
+      rangeChanged = false;
+      if (Object.keys(patch).length === 0) return;
       const result = await change(api.updateObjects(ids, patch as ObjectPatch));
       if (!result) return;
-      if (result.status === "error") return setProblem(errorText(result));
-    }
+      setProblem(result.status === "error" ? errorText(result) : undefined);
+    }).catch(fail);
+  }
+
+  function set<K extends keyof ObjectProps>(key: K, value: ObjectProps[K], now = true) {
+    changed.add(key);
+    setValues(key, value as never);
+    if (now) void commit();
+  }
+
+  /** «Ferdig», tilbakepilen og Escape: det som venter, sendes før visningen lukkes. */
+  async function done() {
+    await commit();
     props.onClose();
   }
+  // Visningen kan lukkes utenfra (Escape, bytte av delapp); det som er skrevet, går da med.
+  onCleanup(() => void commit());
+
+  // Tastaturet følger med inn i visningen, så Escape virker, og tilbake til raden når den lukkes.
+  let form!: HTMLFormElement;
+  const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  onMount(() => {
+    form.querySelector<HTMLElement>("button, input, select, textarea")?.focus({ preventScroll: true });
+  });
+  const beforeObject = before?.getAttribute("data-a11y-object");
+  onCleanup(() => {
+    // Raden kan være tegnet på nytt mens visningen var åpen (ny beskrivelse); finn den igjen. Står
+    // fokus ikke lenger på en rad, går det til raden som er valgt i objektlisten, om den er åpen.
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const row = before?.isConnected
+        ? before
+        : document.querySelector<HTMLElement>(
+            beforeObject
+              ? `[data-a11y-object="${CSS.escape(beforeObject)}"]`
+              : '.a11y-navigator.open [data-a11y-object][aria-pressed="true"]',
+          );
+      row?.focus({ preventScroll: true });
+    });
+  });
+
 
   const text = (key: "name" | "definition" | "caption" | "condition", label: Key, placeholder = "") => (
     <label class="field-row">
@@ -70,7 +107,8 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         autocomplete="off"
         autocapitalize="off"
         spellcheck={false}
-        onInput={(e) => set(key, e.currentTarget.value)}
+        onInput={(e) => set(key, e.currentTarget.value, false)}
+        onChange={() => void commit()}
       />
     </label>
   );
@@ -84,7 +122,8 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         max={max}
         step={step}
         value={values[key]}
-        onInput={(e) => set(key, e.currentTarget.valueAsNumber)}
+        onInput={(e) => set(key, e.currentTarget.valueAsNumber, false)}
+        onChange={() => void commit()}
       />
     </label>
   );
@@ -122,7 +161,11 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
                     {t(`slider.${key}`)}
                     <DecimalInput
                       value={found()[key]}
-                      onValue={(value) => setRange({ ...(range() ?? found()), [key]: value })}
+                      onValue={(value) => {
+                        setRange({ ...(range() ?? found()), [key]: value });
+                        rangeChanged = true;
+                        void commit();
+                      }}
                     />
                   </label>
                 )}
@@ -164,7 +207,8 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         <input
           type="color"
           value={shownColor()}
-          onInput={(e) => set("color", e.currentTarget.value)}
+          onInput={(e) => set("color", e.currentTarget.value, false)}
+          onChange={() => void commit()}
         />
       </label>
       {dynamicColour()}
@@ -199,8 +243,9 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
               autocomplete="off"
               spellcheck={false}
               onInput={(e) =>
-                set("colorRule", values.colorRule.map((v, at) => (at === i ? e.currentTarget.value : v)))
+                set("colorRule", values.colorRule.map((v, at) => (at === i ? e.currentTarget.value : v)), false)
               }
+              onChange={() => void commit()}
             />
           </label>
         )}
@@ -248,7 +293,10 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
           value={values.layer}
           onInput={(e) => {
             const value = e.currentTarget.valueAsNumber;
-            if (Number.isInteger(value)) set("layer", Math.min(9, Math.max(0, value)));
+            if (Number.isInteger(value)) set("layer", Math.min(9, Math.max(0, value)), false);
+          }}
+          onChange={() => {
+            void commit();
           }}
         />
       </label>
@@ -258,31 +306,60 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   );
 
   return (
-    <form class="wide-form" onSubmit={apply}>
-      <SettingsTabs
-        label={t("props.tabs")}
-        tabs={[
-          { id: "basic", label: t("props.tab.basic"), content: basic },
-          { id: "colour", label: t("props.tab.colour"), content: colour },
-          { id: "style", label: t("props.tab.style"), content: style },
-          { id: "advanced", label: t("props.tab.advanced"), content: advanced },
-        ]}
-      />
-      <Show when={problem()}>
-        <p class="error" role="alert">
-          {problem()}
-        </p>
-      </Show>
-      <div class="actions">
-        <button type="button" onClick={props.onClose}>
-          {t("common.cancel")}
-        </button>
-        <button type="submit" class="primary">
-          {t("common.ok")}
+    <form
+      ref={form}
+      class="egenskaper-skjema"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void done();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented) {
+          event.preventDefault();
+          void done();
+        }
+      }}
+    >
+      <div class="egenskaper-innhold">
+        <SettingsTabs
+          class="segment"
+          label={t("props.tabs")}
+          tabs={[
+            { id: "basic", label: t("props.tab.basic"), content: basic },
+            {
+              id: "look",
+              label: t("props.tab.look"),
+              content: () => (
+                <>
+                  {colour()}
+                  {style()}
+                </>
+              ),
+            },
+            { id: "advanced", label: t("props.tab.advanced"), content: advanced },
+          ]}
+        />
+        <Show when={problem()}>
+          <p class="error" role="alert">
+            {problem()}
+          </p>
+        </Show>
+      </div>
+      <div class="egenskaper-fot">
+        <span class="hint">{t("props.immediate")}</span>
+        <button type="submit" class="primar">
+          {t("props.done")}
         </button>
       </div>
     </form>
   );
+}
+
+/** Tittelen i panelhodet: navnet på objektet, eller hvor mange som endres. */
+export function propertiesTitle(ids: number[]) {
+  if (ids.length > 1) return t("props.titleMany", { count: ids.length });
+  const name = objects().find((o) => o.id === ids[0])?.name;
+  return name ? t("props.title", { text: name }) : t("props.titleObject");
 }
 
 export default function SettingsProperties(props: { ids: number[]; onClose: () => void }) {
@@ -297,26 +374,11 @@ export default function SettingsProperties(props: { ids: number[]; onClose: () =
         (reason) => (fail(reason), props.onClose(), []),
       ),
   );
-  // Navnet i tittelen og formelen satt under, ikke den rå inntastingen.
-  const shown = () =>
-    props.ids.length === 1 ? objects().find((o) => o.id === props.ids[0]) : undefined;
-  const title = () => {
-    const all = found() ?? [];
-    if (all.length > 1) return t("props.titleMany", { count: all.length });
-    const name = shown()?.name;
-    return name ? t("props.title", { text: name }) : t("props.titleObject");
-  };
   return (
     <Show when={found()?.length}>
-      <Dialog
-        title={title()}
-        subtitle={
-          <Show when={shown()}>{(o) => <Formula latex={o().latex} text={o().text} />}</Show>
-        }
-        onCancel={props.onClose}
-      >
+      <div class="panel-body egenskaper" role="region" aria-label={propertiesTitle(props.ids)}>
         <Form found={found()!} onClose={props.onClose} />
-      </Dialog>
+      </div>
     </Show>
   );
 }

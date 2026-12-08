@@ -32,12 +32,15 @@ interface Painter {
   ctx: CanvasRenderingContext2D;
   color: (name: string) => string;
   font: string;
+  /** Skriften til tallene på aksene (mono, dempet), slik grafikk.md ber om. */
+  mono: string;
   /** Fysiske piksler per CSS-piksel. */
   ratio: number;
 }
 
 function painter(ctx: CanvasRenderingContext2D, ratio: number): Painter {
-  return { ctx, color: cssColors(ctx.canvas), font: fontOf(ctx.canvas), ratio };
+  const mono = getComputedStyle(ctx.canvas).getPropertyValue("--font-mono").trim();
+  return { ctx, color: cssColors(ctx.canvas), font: fontOf(ctx.canvas), mono: mono || "monospace", ratio };
 }
 
 function stroke({ ctx, color }: Painter, style: Style) {
@@ -75,7 +78,8 @@ function path(ctx: CanvasRenderingContext2D, points: Vec2[]) {
 }
 
 function text(p: Painter, color: string, size: number, content: string, [x, y]: Vec2) {
-  p.ctx.font = `${size}px ${p.font}`;
+  // Tallene på aksene har egen farge (--axis-label) og står i mono; navn og tekster i vanlig skrift.
+  p.ctx.font = `${size}px ${color === "--axis-label" ? p.mono : p.font}`;
   p.ctx.lineWidth = 3;
   p.ctx.setLineDash([]);
   p.ctx.strokeStyle = p.color("--surface");

@@ -1,0 +1,283 @@
+/* Utforsk og inntastingen: objektrader, gruppeoverskrifter, Analyser-menyen, komponisten nederst og
+   feilkortet over den. Bygger på designets klasser (design/components.css). */
+
+.panel-body > .liste {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* Objektrad. */
+.objekt {
+  cursor: default;
+}
+
+.objekt:focus-visible {
+  outline-offset: -3px;
+}
+
+.objekt .definition {
+  display: block;
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  font-size: 17.4px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: text;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.objekt.hidden .definition {
+  color: var(--blekk-dempet);
+}
+
+.objekt.hidden .merke-knapp svg {
+  opacity: 0.4;
+}
+
+.objekt .result {
+  padding: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 15.7px;
+  color: var(--blekk-dempet);
+}
+
+.objekt .result .result-line + .result-line {
+  margin-top: 2px;
+}
+
+.objekt .handlinger .mat {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.objekt .ekstra {
+  grid-column: 2 / 4;
+  margin-top: 4px;
+}
+
+.objekt .ekstra .analyse-navn {
+  font-size: 19px;
+}
+
+.objekt form {
+  display: block;
+}
+
+.objekt .field {
+  font-size: 16px;
+}
+
+.objekt .search-note,
+.objekt .hint {
+  padding: 0;
+  font-size: 14px;
+  color: var(--blekk-dempet);
+}
+
+.objekt p.error {
+  margin-top: 4px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-m);
+  font-size: 15px;
+}
+
+/* Glider: spill av, minste verdi, linjal og største verdi. */
+.objekt .slider-row {
+  gap: 6px;
+  margin-left: -10px;
+}
+
+.objekt .slider-grense {
+  flex: none;
+  font: 400 14px/1 var(--font-mono);
+  color: var(--blekk-dempet);
+}
+
+.objekt .slider-range input {
+  font-size: 15px;
+}
+
+/* Overskrifter når Utforsk er sortert etter type. */
+.liste .gruppehode {
+  width: 100%;
+  border-radius: 0;
+}
+
+/* Tom liste. */
+.tomtilstand h3 {
+  margin: 0;
+  font: 700 24px/1.2 var(--font-display);
+}
+
+.tomtilstand p {
+  margin: 0;
+  color: var(--blekk-dempet);
+}
+
+.tomtilstand .tom-ikon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--matte-flate);
+  color: var(--matte);
+}
+
+.tomtilstand .eksempler {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+}
+
+.tomtilstand .eksempler .tekstknapp {
+  justify-content: flex-start;
+  min-height: 52px;
+}
+
+.tomtilstand .eksempler .liten {
+  margin-left: auto;
+  font-weight: 400;
+}
+
+/* Definert i CAS, men ikke i Utforsk. */
+.cas-only {
+  flex: none;
+  padding: 8px 16px;
+  border-top: 1px solid var(--linje);
+}
+
+/* Komponisten. */
+.komponist .field {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 17px;
+}
+
+.komponist .field[aria-invalid="true"] {
+  border: 0;
+}
+
+.komponist .inntasting {
+  position: relative;
+}
+
+.komponist .inntasting .keyboard-toggle {
+  flex: none;
+}
+
+/* Feilkortet over feltet: aldri rødt, med forklaringen i elevens ord. */
+.melding-boks.error {
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius-l);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.melding-boks .feil-innhold {
+  min-width: 0;
+}
+
+.melding-boks .feil-innhold p {
+  margin: 0 0 6px;
+}
+
+.melding-boks .feil-innhold code {
+  display: block;
+  margin-bottom: 6px;
+  font: 400 15px/1.4 var(--font-mono);
+}
+
+.melding-boks .feil-innhold .feil-handlinger {
+  margin: 0;
+}
+
+.melding-boks .tekstknapp.kant {
+  background: var(--flate);
+}
+
+/* Menyer: valg med ikon, hake og to linjer. */
+.menu.meny {
+  gap: 2px;
+  padding: 8px;
+  border-color: var(--kontur);
+  border-radius: var(--radius-l);
+}
+
+.menu .menyvalg {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-s);
+  font-size: 17px;
+}
+
+.menu .menyvalg .menu-label {
+  flex: 1 1 auto;
+}
+
+.menu .menyvalg .menu-shortcut {
+  margin-left: auto;
+}
+
+.menu .menyvalg[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.menu .menyvalg.to-linjer {
+  min-height: 60px;
+  padding: 8px 12px;
+  align-items: flex-start;
+}
+
+.menu .menyvalg.to-linjer .menu-label {
+  font-weight: 700;
+}
+
+.menu .menyvalg.to-linjer .menu-detail {
+  font-weight: 400;
+  font-size: 14px;
+}
+
+.menu .menu-heading {
+  padding: 6px 12px 4px;
+  font-size: 14px;
+}
+
+/* Resultatlinjen i kalkulatoren hadde stil fra Utforsk før. */
+.calc-row output {
+  display: block;
+  padding: 2px 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* Knappene i hjørnet av grafikken: ett kort med en strek mellom innstillingene og zoom. */
+.corner.bottom-right {
+  gap: 4px;
+  padding: 6px;
+  border-color: var(--linje);
+  border-radius: var(--radius-l);
+}
+
+.corner .skille {
+  align-self: stretch;
+  height: 1px;
+  margin: 2px 6px;
+  background: var(--linje);
+}

@@ -1,37 +1,81 @@
-/* CAS-radene. */
-.cas-modes {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
+/* CAS-radene: nummer, inntasting i mono, svar i matte, og ≈ og øye til høyre (design: .casrad). */
+.cas-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  list-style: none;
 }
 
-.cas-row .cas-number {
-  margin-top: 6px;
+.cas-row .nr {
+  width: 36px;
+  height: 36px;
+  padding: 8px 0 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
-.cas-input {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 14px;
+.cas-row .nr:hover {
+  color: var(--blekk);
 }
 
-.cas-meta {
+.cas-row .row-body {
+  min-width: 0;
+}
+
+.cas-row .inn {
+  font-family: var(--font-mono);
+}
+
+.cas-row .inn:focus {
+  border-color: var(--fokus);
+  background: var(--flate);
+  outline: none;
+}
+
+.cas-row .svar {
+  font-size: 21px;
+}
+
+.cas-row .svar output {
+  display: block;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  color: var(--blekk);
+}
+
+.cas-row .cas-side {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.cas-show {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 12px;
+.cas-row .cas-side .mat {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.cas-row .hint,
+.cas-row .error {
+  margin: 4px 0 0 10px;
+  padding-left: 0;
 }
 
 .cas-keys {
-  border-top: 1px solid var(--line);
-  font-size: 12px;
+  margin: 0;
+}
+
+.nestesteg {
+  padding-bottom: 4px;
+}
+
+.komponist > .nestesteg {
+  margin: 0 0 8px;
+  padding: 0;
 }
 
 .cas-substitute {

@@ -74,7 +74,7 @@ const frame = () => new Promise((done) => requestAnimationFrame(done));
 
 function mainInput(field: Field) {
   const selector: Record<Field, string> = {
-    algebra: '.input-row input[data-complete="algebra"]',
+    algebra: 'input[data-complete="algebra"]',
     cas: 'input[data-complete="cas"]',
     calculator: 'input[data-complete="calculator"]',
     sheet: 'input[data-complete="sheet"]',

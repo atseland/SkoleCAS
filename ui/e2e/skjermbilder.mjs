@@ -33,11 +33,13 @@ try {
   await t.type("g(x) = sin(x)");
   if (names.includes("CAS")) {
     await t.app("CAS");
-    const field = t.page.getByRole("combobox", { name: /CAS-inntasting for rad 1/ });
-    await field.fill("Løs(x^2 - 2 = 0)");
-    await t.idle();
-    await field.press("Enter");
-    await t.idle();
+    for (const [row, text] of [[1, "f(x) := x^3 - 3x"], [2, "Derivert(f)"], [3, "Løs(f(x) = 0)"]]) {
+      const field = t.page.getByRole("combobox", { name: new RegExp(`CAS-inntasting for rad ${row}$`) });
+      await field.fill(text);
+      await t.idle();
+      await field.press("Enter");
+      await t.idle();
+    }
   }
 
   // Regneark med noen celler.
@@ -67,6 +69,33 @@ try {
   await t.page.mouse.move(0, 0);
   await t.page.screenshot({ path: resolve(dir, "visning-lys.png") });
   console.log(resolve(dir, "visning-lys.png"));
+  const shot = async (name) => {
+    await t.page.mouse.move(0, 0);
+    await t.page.waitForTimeout(300);
+    await t.page.screenshot({ path: resolve(dir, `${name}.png`) });
+    console.log(resolve(dir, `${name}.png`));
+  };
+  // CAS med en aktiv rad og neste steg.
+  if (names.includes("CAS")) {
+    await t.app("CAS");
+    await t.page.getByRole("combobox", { name: /CAS-inntasting for rad 2$/ }).focus();
+    await shot("cas-aktiv-lys");
+  }
+  // Analyser-menyen og Verditabell på en funksjon i Graf.
+  await t.app("Graf");
+  const row = t.page.getByRole("listitem", { name: /^Objekt f\(x\)/ });
+  await row.click({ position: { x: 5, y: 5 } });
+  await t.press(row.locator("[data-analyze]"));
+  await shot("analyser-lys");
+  await t.page.keyboard.press("Escape");
+  await t.show("Verditabell");
+  await shot("verditabell-lys");
+  await t.show("Utforsk");
+  // Egenskaper som visning i Utforsk.
+  await t.analyse("f", "Egenskaper …");
+  await t.properties().waitFor();
+  await shot("egenskaper-lys");
+  await t.properties().getByRole("button", { name: "Ferdig" }).click();
   if (t.errors.length) console.error(t.errors);
 } finally {
   await t.stop();

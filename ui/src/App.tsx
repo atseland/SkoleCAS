@@ -34,6 +34,8 @@ import { cancel } from "./tools";
 import { inApp, onHost } from "./transport";
 // Sist, så reglene går foran de tidligere.
 import "./styles/layout-ux.css";
+import "./styles/utforsk.css";
+import "./styles/egenskaper.css";
 import "./styles/shell.css";
 
 /** Inndata uten tekst å angre; alle andre felt har sin egen angring. */

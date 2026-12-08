@@ -8,12 +8,12 @@ export interface Tab {
   content: () => JSX.Element;
 }
 
-export default function SettingsTabs(props: { label: string; tabs: Tab[] }) {
+export default function SettingsTabs(props: { label: string; tabs: Tab[]; class?: string }) {
   const prefix = createUniqueId();
   const [current, setCurrent] = createSignal(props.tabs[0].id);
   return (
     <>
-      <div class="dialog-tabs" role="tablist" aria-label={props.label} onKeyDown={arrowNav}>
+      <div class={`dialog-tabs ${props.class ?? ""}`} role="tablist" aria-label={props.label} onKeyDown={arrowNav}>
         <For each={props.tabs}>
           {(tab) => (
             <button

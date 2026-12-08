@@ -115,7 +115,7 @@ describe("Elev- og lærerflyt", () => {
     await rows.nth(0).getByText("Likningen er ikke løst. Trykk «Løs» for å finne løsningene.").waitFor();
     await enter(2, "Løs(x^2 + 1 = 0)");
     await rows.nth(1).getByText("Ingen reelle løsninger. Komplekse løsninger (KLøs):", { exact: false }).waitFor();
-    await t.page.locator(".cas-keys").getByText("«Løs» løser en likning").waitFor();
+    await t.page.locator(".cas-keys").getByText("«Løs» løser en likning").waitFor({ state: "attached" });
     assert.deepEqual(await violations(), []);
 
     await t.app("Graf");
@@ -177,29 +177,25 @@ describe("Elev- og lærerflyt", () => {
     assert.deepEqual(await violations(), []);
   });
 
-  it("holder forslagene på én linje og legger resten under «Mer …»", async () => {
+  it("samler forslagene i Analyser-menyen, som kan brukes med tastaturet", async () => {
     await t.typeAll("g(x) = x", "f(x) = x^2 - 4");
-    const row = t.page.locator("[data-row]").nth(1);
     for (const [width, height] of [[800, 600], [1280, 800]]) {
       await size(width, height);
+      const row = t.page.locator("[data-row]").nth(1);
       await row.focus();
-      const group = row.getByRole("group", { name: "Forslag" });
-      await group.getByRole("button", { name: "Nullpunkter" }).waitFor();
-      const boxes = await group.locator("button:visible").evaluateAll((all) =>
-        all.map((b) => {
-          const r = b.getBoundingClientRect();
-          return { top: Math.round(r.top), right: r.right, clipped: b.scrollWidth > b.clientWidth + 1 };
-        }),
-      );
-      assert.equal(new Set(boxes.map((b) => b.top)).size, 1, `én linje ved ${width}`);
-      const edge = await group.evaluate((e) => e.getBoundingClientRect().right);
-      assert.ok(boxes.every((b) => !b.clipped && b.right <= edge + 0.5), JSON.stringify(boxes));
+      const analyze = row.locator("[data-analyze]");
+      await analyze.waitFor();
+      const box = await analyze.boundingBox();
+      const edge = await row.boundingBox();
+      assert.ok(box.x + box.width <= edge.x + edge.width + 0.5, `knappen er hel ved ${width}`);
     }
     await size(900, 600);
+    const row = t.page.locator("[data-row]").nth(1);
     await row.focus();
-    const more = row.getByRole("button", { name: "Mer …" });
+    const more = row.locator("[data-analyze]");
     await more.click();
-    const menu = t.page.getByRole("menu", { name: "Forslag" });
+    const menu = t.page.getByRole("menu", { name: /^Analyser/ });
+    await menu.getByRole("menuitem", { name: "Nullpunkter" }).waitFor();
     assert.deepEqual(await violations(), []);
     await t.page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
@@ -211,7 +207,7 @@ describe("Elev- og lærerflyt", () => {
   });
 
   it("kaller verditabellen det samme i tittel og knapp", async () => {
-    await t.page.getByRole("button", { name: "Verditabell", exact: true }).waitFor();
+    await t.type("f(x) = x");
     await t.show("Verditabell");
     await t.page.locator(".panelhode h2", { hasText: /^Verditabell$/ }).waitFor();
     assert.deepEqual(await violations(), []);

@@ -123,10 +123,10 @@ describe("Layout og navigasjon", () => {
         const css = getComputedStyle(e);
         return { clip: css.backgroundClip, width: css.width, color: css.backgroundColor };
       });
-    // Prikken er 24 piksler å treffe med en skive på 18 inni, også når objektet vises.
+    // Prikken er 44 piksler å treffe (merket tegnes inni), også når objektet vises.
     const dot = t.page.locator("[data-row] .dot").first();
     assert.equal(await dot.getAttribute("aria-pressed"), "true");
-    assert.deepEqual([(await look(dot)).width, (await look(dot)).clip], ["24px", "padding-box"]);
+    assert.deepEqual([(await look(dot)).width, (await look(dot)).clip], ["44px", "border-box"]);
   });
 
   it("viser objektets egen farge i feltet for egendefinert farge", async () => {
@@ -134,8 +134,8 @@ describe("Layout og navigasjon", () => {
     const { text, color } = (await t.named("h")) ?? {};
     await t.press(t.page.getByRole("button", { name: `Meny for ${text}` }));
     await t.press(t.page.getByRole("menuitem", { name: "Egenskaper …" }));
-    const box = t.page.getByRole("dialog");
-    await t.press(box.getByRole("tab", { name: "Farge" }));
+    const box = t.properties();
+    await t.press(box.getByRole("tab", { name: "Utseende" }));
     const chosen = await box.locator("input[name=color]:checked").getAttribute("value");
     assert.notEqual(chosen, "--obj-1", String(color));
     const expected = await t.page.evaluate(
@@ -249,7 +249,7 @@ describe("Layout og navigasjon", () => {
     await t.type("f(x) = x^2 + 1");
     const workspace = () => t.page.locator(".workspace").boundingBox();
     const before = await workspace();
-    await t.press(t.page.getByRole("button", { name: "Nullpunkter", exact: true }));
+    await t.analyse("f", "Nullpunkter");
     const message = t.page.getByRole("status").getByText("Grafen har ingen slike punkter.");
     await message.waitFor();
     assert.deepEqual(await workspace(), before);
@@ -290,7 +290,7 @@ describe("Layout og navigasjon", () => {
     }
     await t.tool("Kule");
     await t.page.locator(".space .tool-guide").getByText("Velg sentrum og et punkt på kula.").waitFor();
-    await t.page.getByRole("button", { name: "Hjem", exact: true }).waitFor();
+    await t.page.getByRole("button", { name: "Startvisning", exact: true }).waitFor();
   });
 
   it("gir nytt navn fra radmenyen og viser egenskapene med pen tittel", async () => {
@@ -302,9 +302,9 @@ describe("Layout og navigasjon", () => {
       await t.press(t.page.getByRole("menuitem", { name: item, exact: true }));
     };
     await open("Egenskaper …");
-    const properties = t.page.getByRole("dialog", { name: "Egenskaper for f", exact: true });
-    await properties.locator(".dialog-subtitle .katex").waitFor();
-    await t.press(properties.getByRole("button", { name: "Avbryt" }));
+    const properties = t.properties("Egenskaper for f");
+    await t.page.locator(".panelhode-under .katex").waitFor();
+    await t.press(properties.getByRole("button", { name: "Ferdig" }));
 
     await open("Gi nytt navn …");
     const rename = t.page.getByRole("dialog", { name: "Gi f nytt navn" });
@@ -368,6 +368,8 @@ describe("Layout og navigasjon", () => {
 
   it("har en ren tom tilstand i tabellen med vei til algebrafeltet", async () => {
     await t.show("Verditabell");
+    // Tabellen nås fra en funksjon; angres den, står den tomme tilstanden igjen.
+    await t.page.keyboard.press("Control+z");
     await t.page.getByText("Skriv inn en funksjon i Utforsk først.").waitFor();
     assert.equal(await t.page.getByRole("table").count(), 0);
     assert.equal(await t.page.getByRole("textbox", { name: "Start" }).count(), 0);

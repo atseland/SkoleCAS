@@ -60,7 +60,8 @@ describe("Felles byggeklosser (FE-14)", () => {
     only(/devicePixelRatio/, "src/canvas.ts");
     // Autoforslaget måler hele skriften i et inntastingsfelt; det er noe annet.
     only(/getComputedStyle\([^)]*\)\.fontFamily/, "src/canvas.ts");
-    only(/\.toDataURL\(|\.toBlob\(|new ClipboardItem/, "src/canvas.ts");
+    // Python-panelet lagrer og kopierer sine egne bilder (turtle, resultatark) og er ikke grafikken.
+    only(/\.toDataURL\(|\.toBlob\(|new ClipboardItem/, "src/canvas.ts", "src/python/sheetImage.ts", "src/python/store.ts", "src/python/turtleScene.ts");
     only(/data:image\/svg\+xml/, "src/canvas.ts");
     only(/width: 900, height: 600/, "src/canvas.ts");
   });
@@ -131,23 +132,31 @@ describe("Konstanter og CSS med én kilde (FE-15)", () => {
   it("bruker de samme fargene i bildefilene fra motoren som i det lyse temaet", () => {
     // SVG og PNG lages i Rust, som ikke leser stilarkene.
     const light = new Map(
-      sheets.flatMap((path) =>
+      ["src/design/tokens.css", ...sheets].flatMap((path) =>
         rules(path)
-          .filter((r) => r.within === "" && r.selector === ":root")
+          .filter((r) => r.within === "" && (r.selector === ":root" || r.selector === '[data-theme="light"]'))
           .flatMap((r) => [...r.declarations]),
       ),
     );
+    // Stilarkene peker på designets tokens (var(--flate)); bildefilene vil ha den ferdige verdien.
+    const resolved = (name) => {
+      let value = light.get(name);
+      for (let i = 0; i < 5 && /^var\((--[\w-]+)\)$/.test(value ?? ""); i++) value = light.get(value.slice(4, -1));
+      return value;
+    };
     const svg = read("../crates/skolecas-api/src/svg.rs");
     const palette = [...svg.matchAll(/\("(--[\w-]+)", "(#[0-9a-f]{6})"\)/g)];
     assert.ok(palette.length > 10);
-    for (const [, name, value] of palette) assert.equal(value, light.get(name), name);
-    assert.equal(svg.match(/const INK: &str = "(#[0-9a-f]{6})"/)[1], light.get("--ink"));
+    for (const [, name, value] of palette) assert.equal(value, resolved(name), name);
+    assert.equal(svg.match(/const INK: &str = "(#[0-9a-f]{6})"/)[1], resolved("--ink"));
   });
 
   it("skriver ikke temafargene inn i koden", () => {
     // Krasjskjermen vises uten stilark, logoen har sin egen hvite strek, og en egen bakgrunn er
-    // en verdi i dokumentet.
-    const allowed = ["src/crash.ts", "src/components/Icon.tsx", "src/components/SettingsPreferences.tsx"];
+    // en verdi i dokumentet. «Kopier som bilde» fra Python tegnes alltid lyst, uansett tema.
+    const allowed = ["src/crash.ts", "src/components/Icon.tsx", "src/components/SettingsPreferences.tsx", "src/python/sheetImage.ts",
+      // Python-figurene har en fast, fargeblindtrygg palett og en lys ramme uansett tema.
+      "src/python/readableFigure.ts", "src/components/PythonFigure.tsx"];
     assert.deepEqual(
       holding(/["'`]#(?:[0-9a-fA-F]{3}){1,2}["'`;]/).filter((p) => !allowed.includes(p)),
       [],

@@ -114,7 +114,7 @@
 
 .toasts {
   position: absolute;
-  top: 8px;
+  bottom: 36px;
   left: 50%;
   z-index: var(--z-overlay);
   display: flex;
@@ -129,7 +129,6 @@
 @media (max-width: 760px), (max-height: 480px) {
   .toasts {
     position: fixed;
-    top: auto;
     bottom: 8px;
   }
 }
@@ -139,11 +138,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 8px 6px 14px;
-  border: 1px solid var(--accent);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+  padding: 8px 8px 8px 20px;
+  border: 1.5px solid var(--kontur);
+  border-radius: var(--radius-l);
+  background: var(--flate);
+  box-shadow: 0 8px 24px rgb(13 32 68 / 0.16);
+  font-size: 17px;
   overflow-wrap: anywhere;
   pointer-events: auto;
 }
@@ -262,7 +262,7 @@
 
 .row.selected .clip,
 .cas-row.selected .clip {
-  --behind: var(--panel);
+  --behind: var(--matte-flate);
 }
 
 .row.marked .clip {
@@ -283,23 +283,6 @@
 
 .clip[data-more="true"] > .clip-mark {
   display: flex;
-}
-
-.row {
-  flex-wrap: wrap;
-}
-
-.row > .suggestions {
-  flex: 1 0 100%;
-  flex-wrap: nowrap;
-  min-width: 0;
-  gap: 4px;
-  padding: 0;
-}
-
-.row > .suggestions .chip {
-  flex: 0 0 auto;
-  padding: 2px 8px;
 }
 
 .empty-state {

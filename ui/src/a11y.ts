@@ -159,6 +159,14 @@ export function paletteIndex(color: string): number | undefined {
   return found < 0 ? undefined : found;
 }
 
+/** Strekmønsteret og punktformen objektet får i grafikken, slik at merket i Utforsk viser det samme. */
+export function patternOf(color: string): { dash: number[] | null; shape: (typeof SHAPES)[number] } {
+  const index = patterns() ? paletteIndex(color) : undefined;
+  if (index === undefined) return { dash: null, shape: "dot" };
+  const shape = SHAPES[index] === "triangle" ? "ring" : SHAPES[index];
+  return { dash: DASHES[index], shape };
+}
+
 /** Tegnelisten der objekter i ulike farger også har ulike mønstre, når brukeren har valgt det. */
 export function patterned(list: DrawList): DrawList {
   if (!patterns()) return list;

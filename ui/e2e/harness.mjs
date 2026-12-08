@@ -324,6 +324,14 @@ export async function start({ args = [] } = {}) {
   const tabs = () => page.getByRole("tablist", { name: /^(Arbeidsområde|Workspace)$/ });
   const app = (name) => press(tabs().getByRole("tab", { name, exact: true }));
   const tool = (name) => press(page.getByRole("button", { name, exact: true }));
+  /** Velg raden til funksjonen `name` og velg `item` i Analyser-menyen på den (som forslagsknappene før). */
+  const analyse = async (name, item) => {
+    await idle();
+    const row = page.getByRole("listitem", { name: new RegExp(`^Objekt ${name}\\b`) });
+    await row.click({ position: { x: 5, y: 5 } });
+    await press(row.locator("[data-analyze]"));
+    await press(page.getByRole("menu", { name: /^Analyser/ }).getByRole("menuitem", { name: item, exact: true }));
+  };
   /**
    * Vis det som før lå i venstremenyen. Verditabell og Steg for steg åpnes inne i Utforsk (tilbakepilen
    * går tilbake), Regneark og CAS er arbeidsområder. Står det alt framme, skjer ingenting.
@@ -347,7 +355,14 @@ export async function start({ args = [] } = {}) {
       // Knappene står i Utforsk (Verditabell) og i Geometri (Steg for steg).
       if (name === "Steg for steg" && !(await page.locator(".panel-tools").count())) await app("Geometri");
       else if (!(await page.locator(".panel-algebra").count())) await app("Graf");
-      return press(page.locator(".panelhode").getByRole("button", { name, exact: true }));
+      if (name === "Steg for steg") return press(page.locator(".panelhode").getByRole("button", { name, exact: true }));
+      // Verditabell ligger i Analyser-menyen på en funksjonsrad; uten funksjon lages f(x) = x først.
+      let fn = (await objects()).find((o) => o.kind === "function" && o.name);
+      if (!fn) {
+        await type("f(x) = x");
+        fn = await until(async () => (await objects()).find((o) => o.kind === "function" && o.name), "funksjonen");
+      }
+      return analyse(fn.name, "Verditabell");
     }
     throw new Error(`show(«${name}») finnes ikke`);
   };
@@ -378,6 +393,8 @@ export async function start({ args = [] } = {}) {
   /** Raden i algebrafeltet for objektet med teksten `text`. */
   const rowFor = (text) => page.locator(`[data-row][aria-label="Objekt ${text}"]`);
   const dialog = (name) => page.getByRole("dialog", { name });
+  /** Egenskapene til et objekt: visningen i Utforsk (eller dialogen når Utforsk ikke finnes). */
+  const properties = (name = /^Egenskaper/) => page.getByRole("region", { name });
   /** Vent til dialogen er borte og det den satte i gang, er ferdig. */
   async function closed(box) {
     await box.waitFor({ state: "detached" });
@@ -489,6 +506,8 @@ export async function start({ args = [] } = {}) {
     until,
     press,
     show,
+    properties,
+    analyse,
     language,
     tabs,
     canvas,

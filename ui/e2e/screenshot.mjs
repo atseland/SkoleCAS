@@ -25,8 +25,7 @@ try {
   await t.page.getByRole("slider", { name: "Glider k" }).fill("0.8");
   const row = t.page.getByRole("listitem", { name: /Objekt f\(x\)/ });
   for (const suggestion of ["Nullpunkter", "Topp- og bunnpunkt"]) {
-    await row.click({ position: { x: 5, y: 5 } });
-    await row.getByRole("button", { name: suggestion }).click();
+    await t.analyse("f", suggestion);
     await t.page.waitForTimeout(200);
   }
   await row.click({ position: { x: 5, y: 5 } });

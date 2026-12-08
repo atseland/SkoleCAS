@@ -1,11 +1,9 @@
 // CAS-visningen: nummererte rader med hver sin inntasting og sitt svar. `$n` følger svaret på rad
 // n, `#n` kopierer det. Alt regnes ut i Rust.
-import KeyboardToggle from "./KeyboardToggle";
-import { createEffect, createSignal, For, Index, Show } from "solid-js";
+import { createEffect, createSignal, Index, Show } from "solid-js";
 import { api, type CasMode, type CasRow } from "../api";
 import { documentEpoch, onNewDocument } from "../documentScope";
-import { arrowNav } from "../focus";
-import { errorText, t } from "../i18n";
+import { errorText, t, type Key } from "../i18n";
 import { insert } from "../keyboard";
 import { rowLines } from "../lists";
 import { setTool, tool } from "../layout";
@@ -15,7 +13,8 @@ import { inform } from "../toast";
 import { announce, speak } from "../a11y";
 import Clip from "./Clip";
 import Formula from "./Formula";
-import Icon from "./Icon";
+import ContextMenu, { type MenuItem } from "./ContextMenu";
+import Komponist from "./Komponist";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines from "./ResultLines";
 import SubstituteDialog from "./CasSubstituteDialog";
@@ -23,17 +22,9 @@ import { serial } from "../queue";
 import { createSlidersKey } from "../sliders";
 import Note from "./Note";
 
-const MODES: CasMode[] = [
-  "exact",
-  "numeric",
-  "keep",
-  "solve",
-  "nSolve",
-  "factor",
-  "expand",
-  "derivative",
-  "integral",
-];
+/** Knappene som står framme under en rad; resten ligger under «Flere». */
+const PRIMARY: CasMode[] = ["solve", "factor", "integral"];
+const MORE: CasMode[] = ["exact", "numeric", "keep", "nSolve", "expand", "derivative"];
 /** Knappene som utfører en kommando; Enter på en slik rad beholder den. */
 const COMMANDS: CasMode[] = ["solve", "nSolve", "factor", "expand", "derivative", "integral"];
 
@@ -49,12 +40,11 @@ export default function CasPanel() {
   const [active, setActive] = createSignal<number>();
   const [error, setError] = createSignal<RowFailure>();
   const [substituting, setSubstituting] = createSignal<number>();
+  const [more, setMore] = createSignal<{ x: number; y: number; row: number }>();
   /** Utregningene kjøres i rekkefølge, så en Enter som kommer tett ikke går tapt. */
   const evaluations = serial();
 
   const count = () => casRows().length;
-  /** Radene og den tomme raden nederst. */
-  const slots = (): (CasRow | undefined)[] => [...casRows(), undefined];
   const current = () => Math.min(active() ?? count() + 1, count() + 1);
   const text = (row: number) => drafts()[row] ?? casRows()[row - 1]?.input ?? "";
   const changed = (row: number) => {
@@ -65,7 +55,7 @@ export default function CasPanel() {
   function focusRow(row: number) {
     const at = Math.max(1, Math.min(row, count() + 1));
     setActive(at);
-    list.querySelector<HTMLInputElement>(`[data-cas-row="${at}"]`)?.focus();
+    list.parentElement?.querySelector<HTMLInputElement>(`[data-cas-row="${at}"]`)?.focus();
   }
 
   function setDraft(row: number, value: string | undefined) {
@@ -98,6 +88,15 @@ export default function CasPanel() {
     void evaluations(() =>
       born === documentEpoch() ? evaluate(row, source, mode, advance) : undefined,
     ).catch(fail);
+  }
+
+  /** Neste steg på en rad: svaret føres videre i en ny rad nederst (`$n`), og den blir den aktive. */
+  function next(from: number, mode: CasMode) {
+    const row = count() + 1;
+    const source = mode === "solve" ? `$${from} = 0` : `$${from}`;
+    setActive(row);
+    const born = documentEpoch();
+    void evaluations(() => (born === documentEpoch() ? evaluate(row, source, mode, false) : undefined)).catch(fail);
   }
 
   async function evaluate(row: number, source: string, mode: CasMode, advance: boolean) {
@@ -195,55 +194,79 @@ export default function CasPanel() {
     setSubstituting(current());
   });
 
-  return (
-    <div class="panel-body cas-panel">
+  const composer = () => count() + 1;
+  const composerFailure = () => (error()?.row === composer() ? error() : undefined);
+  const modeLabel = (mode: CasMode) => t(`cas.mode.${mode}` as Key);
+
+  /** «Neste steg»-knappene. Under en rad fører de svaret videre; under inntastingen virker de på det som er skrevet. */
+  function NextSteps(props: { row: number; saved: boolean }) {
+    const label = (mode: CasMode) => (props.saved && mode === "solve" ? t("cas.next.solve") : modeLabel(mode));
+    const go = (mode: CasMode) => (props.saved ? next(props.row, mode) : run(props.row, mode, false));
+    return (
       <div
-        class="modes cas-modes"
-        role="toolbar"
-        aria-label={t("cas.modes")}
-        onKeyDown={arrowNav}
+        class="nestesteg"
+        role="group"
+        aria-label={t("cas.next", { row: props.row })}
         // Markøren blir stående i raden når en knapp klikkes.
         onPointerDown={(e) => e.preventDefault()}
         onMouseDown={(e) => e.preventDefault()}
       >
-        <For each={MODES}>
+        <Index each={PRIMARY}>
           {(mode) => (
-            <button type="button" class="chip" onClick={() => run(current(), mode, false)}>
-              {t(`cas.mode.${mode}`)}
+            <button type="button" class="tekstknapp kant" onClick={() => go(mode())}>
+              {label(mode())}
             </button>
           )}
-        </For>
-        <button type="button" class="chip" onClick={() => setSubstituting(current())}>
-          {t("cas.mode.substitute")}
+        </Index>
+        <button
+          type="button"
+          class="tekstknapp"
+          aria-haspopup="menu"
+          aria-expanded={more()?.row === props.row}
+          onClick={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            setMore({ x: box.left, y: box.bottom + 4, row: props.row });
+          }}
+        >
+          {t("cas.more")}
+          <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </button>
       </div>
-      <ol ref={list} class="cas-rows" aria-label={t("cas.rows")}>
-        <Index each={slots()}>
+    );
+  }
+
+  const moreItems = (row: number): MenuItem[] => {
+    const saved = row <= count();
+    const go = (mode: CasMode) => (saved ? next(row, mode) : run(row, mode, false));
+    return [
+      ...MORE.map((mode) => ({ label: modeLabel(mode), run: () => go(mode) })),
+      { label: t("cas.mode.substitute"), run: () => setSubstituting(row) },
+      ...(saved ? [{ label: t("cas.delete", { row }), run: () => void remove(row) }] : []),
+    ];
+  };
+
+  return (
+    <div class="panel-body cas-panel">
+      <ol ref={list} class="cas-rows liste" aria-label={t("cas.rows")}>
+        <Index each={casRows()}>
           {(slot, index) => {
             const row = index + 1;
             const failure = () => (error()?.row === row ? error() : undefined);
             return (
-              <li class="cas-row" classList={{ selected: current() === row }}>
-                <Show
-                  when={slot()}
-                  fallback={
-                    <span class="cas-number" aria-hidden="true">
-                      {row}
-                    </span>
-                  }
+              <li class="cas-row casrad" classList={{ selected: current() === row, "er-aktiv": current() === row }}>
+                <button
+                  type="button"
+                  class="cas-number nr"
+                  aria-label={t("cas.reference", { row })}
+                  title={t("cas.referenceHelp", { row })}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => reference(row, e.shiftKey)}
                 >
-                  <button
-                    type="button"
-                    class="cas-number"
-                    aria-label={t("cas.reference", { row })}
-                    title={t("cas.referenceHelp", { row })}
-                    onPointerDown={(e) => e.preventDefault()}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={(e) => reference(row, e.shiftKey)}
-                  >
-                    {row}
-                  </button>
-                </Show>
+                  {row}
+                </button>
                 <div class="row-body">
                   <form
                     onSubmit={(event) => {
@@ -260,12 +283,11 @@ export default function CasPanel() {
                       data-math
                       data-cas-row={row}
                       type="text"
-                      class="field cas-input"
+                      class="inn cas-input"
                       value={text(row)}
                       onInput={(e) => setDraft(row, e.currentTarget.value)}
                       onFocus={() => setActive(row)}
                       onKeyDown={(event) => keys(event, row)}
-                      placeholder={slot() ? undefined : t("cas.placeholder")}
                       aria-label={t("cas.input", { row })}
                       aria-invalid={failure() !== undefined}
                       aria-describedby={failure() ? `cas-error-${row}` : undefined}
@@ -273,9 +295,6 @@ export default function CasPanel() {
                       autocapitalize="off"
                       spellcheck={false}
                     />
-                    <Show when={!slot()}>
-                      <KeyboardToggle />
-                    </Show>
                   </form>
                   <Show when={failure()}>
                     {(e) => (
@@ -286,90 +305,139 @@ export default function CasPanel() {
                       />
                     )}
                   </Show>
-                  <Show when={changed(row) && slot() && !failure()}>
+                  <Show when={changed(row) && !failure()}>
                     <p class="hint">{t("cas.pending")}</p>
                   </Show>
                   <Show when={!changed(row) && slot()}>
-                    {(saved) => (
-                      <>
-                        {/* Et likningssett vises med klamme, én likning per linje. */}
-                        <Show when={saved().inputDisplay}>
-                          {(latex) => (
-                            <div class="cas-input-set">
-                              <Formula latex={latex()} text={saved().input} />
-                            </div>
-                          )}
-                        </Show>
-                        <Show when={saved().result.length > 0}>
-                          <Clip>
-                            <output>
-                              <ResultLines lines={rowLines(saved())} />
-                            </output>
-                          </Clip>
-                        </Show>
-                        <Show when={saved().fromFigure}>
-                          {(figure) => <Note class="hint cas-figure" note={figure()} />}
-                        </Show>
-                        <Show when={saved().note}>
-                          {(note) => <Note class="hint" note={note()} />}
-                        </Show>
-                        {/* Definisjoner står ikke i algebrafeltet av seg selv. */}
-                        <Show when={casOnly(saved())}>
-                          {(name) => <p class="hint">{t("flow.casOnlyRow", { name: name() })}</p>}
-                        </Show>
-                        <Show when={saved().error}>
-                          {(e) => (
-                            <p class="error" role="status">
-                              {errorText(e())}
-                            </p>
-                          )}
-                        </Show>
-                        <div class="cas-meta">
-                          <span class="badge">{t(`cas.mode.${saved().mode}`)}</span>
-                          <Show when={saved().status === "ok" || saved().shown}>
-                            <label class="cas-show">
-                              <input
-                                type="checkbox"
-                                checked={saved().shown}
-                                onKeyDown={(event) =>
-                                  createSlidersKey(event, failure(), () => void show(row, true, true))
-                                }
-                                onChange={(e) => {
-                                  const box = e.currentTarget;
-                                  const wanted = box.checked;
-                                  // Boksen følger motoren, også når den sier nei.
-                                  box.checked = saved().shown;
-                                  void show(row, wanted);
-                                }}
-                              />
-                              {t("cas.show")}
-                              <span class="visually-hidden"> {t("cas.row", { row })}</span>
-                            </label>
-                          </Show>
-                        </div>
-                      </>
-                    )}
+                    <div class="svar">
+                      {/* Et likningssett vises med klamme, én likning per linje. */}
+                      <Show when={slot().inputDisplay}>
+                        {(latex) => (
+                          <div class="cas-input-set">
+                            <Formula latex={latex()} text={slot().input} />
+                          </div>
+                        )}
+                      </Show>
+                      <Show when={slot().result.length > 0}>
+                        <Clip>
+                          <output class="mat">
+                            <ResultLines lines={rowLines(slot())} />
+                          </output>
+                        </Clip>
+                      </Show>
+                    </div>
+                    <Show when={slot().fromFigure}>
+                      {(figure) => <Note class="hint cas-figure" note={figure()} />}
+                    </Show>
+                    <Show when={slot().note}>{(note) => <Note class="hint" note={note()} />}</Show>
+                    {/* Definisjoner står ikke i algebrafeltet av seg selv. */}
+                    <Show when={casOnly(slot())}>
+                      {(name) => <p class="hint">{t("flow.casOnlyRow", { name: name() })}</p>}
+                    </Show>
+                    <Show when={slot().error}>
+                      {(e) => (
+                        <p class="error" role="status">
+                          {errorText(e())}
+                        </p>
+                      )}
+                    </Show>
+                    <Show when={current() === row && slot().status === "ok"}>
+                      <NextSteps row={row} saved />
+                    </Show>
                   </Show>
                 </div>
-                <Show when={slot()}>
-                  <button
-                    type="button"
-                    class="icon-button"
-                    aria-label={t("cas.delete", { row })}
-                    title={t("cas.delete", { row })}
-                    onClick={() => void remove(row)}
-                  >
-                    <Icon name="close" />
-                  </button>
-                </Show>
+                <div class="cas-side">
+                  <Show when={slot() && !changed(row) && slot().status === "ok" && slot().output}>
+                    <button
+                      type="button"
+                      class="ikonknapp"
+                      aria-pressed={slot().mode === "numeric"}
+                      aria-label={t("cas.approx", { row })}
+                      title={t("cas.approx", { row })}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        const numeric = slot().mode === "numeric";
+                        const born = documentEpoch();
+                        void evaluations(() =>
+                          born === documentEpoch()
+                            ? evaluate(row, slot().input, numeric ? "exact" : "numeric", false)
+                            : undefined,
+                        ).catch(fail);
+                      }}
+                    >
+                      <span class="mat" aria-hidden="true">
+                        ≈
+                      </span>
+                    </button>
+                  </Show>
+                  <Show when={slot() && !changed(row) && (slot().status === "ok" || slot().shown)}>
+                    <button
+                      type="button"
+                      class="ikonknapp"
+                      aria-pressed={slot().shown}
+                      aria-label={`${t("cas.show")} ${t("cas.row", { row })}`}
+                      title={t("cas.show")}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onKeyDown={(event) => createSlidersKey(event, failure(), () => void show(row, true, true))}
+                      onClick={() => void show(row, !slot().shown)}
+                    >
+                      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </button>
+                  </Show>
+                </div>
               </li>
             );
           }}
         </Index>
       </ol>
-      <p class="hint cas-keys">
+      <p id="cas-keys" class="cas-keys visually-hidden">
         {t("cas.keys")} · {t("cas.keys.solve")}
       </p>
+      <Komponist
+        label={t("cas.label", { row: composer() })}
+        id="cas-ny"
+        complete="cas"
+        name={t("cas.input", { row: composer() })}
+        placeholder={t("cas.placeholder")}
+        value={text(composer())}
+        onInput={(value) => setDraft(composer(), value)}
+        onSubmit={() => run(composer(), enterMode(composer()), true)}
+        send={t("cas.send")}
+        onKeyDown={(event) => keys(event, composer())}
+        onFocus={() => setActive(composer())}
+        invalid={composerFailure() !== undefined}
+        describedBy={composerFailure() ? `cas-error-${composer()}` : "cas-keys"}
+        rowNumber={composer()}
+      >
+        <Show when={current() === composer() && text(composer()).trim() !== ""}>
+          <NextSteps row={composer()} saved={false} />
+        </Show>
+        <Show when={composerFailure()}>
+          {(e) => (
+            <InputError
+              error={e()}
+              id={`cas-error-${composer()}`}
+              onCreateSliders={() => void show(composer(), true, true)}
+            />
+          )}
+        </Show>
+      </Komponist>
+      <Show when={more()}>
+        {(at) => (
+          <ContextMenu
+            x={at().x}
+            y={at().y}
+            label={t("cas.more")}
+            items={moreItems(at().row)}
+            onClose={() => setMore(undefined)}
+          />
+        )}
+      </Show>
       <Show when={substituting()}>
         <SubstituteDialog onApply={substitute} onCancel={() => setSubstituting(undefined)} />
       </Show>

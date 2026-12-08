@@ -17,8 +17,13 @@ describe("CAS og kalkulator i nettleseren", () => {
   const outputs = async () => (await rows()).map((r) => r.output?.text);
   const field = (row) => t.page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}` });
   const line = (row) => t.page.locator(".cas-row").nth(row - 1);
-  const mode = (name) =>
-    t.page.getByRole("toolbar", { name: "Operasjon" }).getByRole("button", { name, exact: true });
+  /** «Neste steg»-knappene under raden som er valgt, eller under inntastingen når den har tekst. */
+  const mode = (name) => t.page.getByRole("group", { name: /^Neste steg/ }).getByRole("button", { name, exact: true });
+  /** Et valg under «Flere». */
+  const more = async (name) => {
+    await mode("Flere").click();
+    await t.page.getByRole("menu", { name: "Flere" }).getByRole("menuitem", { name, exact: true }).click();
+  };
   const expect = (wanted, what) =>
     t.until(async () => JSON.stringify(await outputs()) === JSON.stringify(wanted), what);
   const focused = () => t.page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
@@ -79,26 +84,27 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Markøren går videre når grensesnittet har fått svaret; først da flyttes den tilbake.
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 4", "rad 4");
     await field(3).focus();
-    await mode("Substituer").click();
+    await more("Substituer");
     const dialog = t.page.getByRole("dialog", { name: "Substituer" });
     await dialog.getByRole("textbox", { name: "Verdi" }).fill("3");
     await dialog.getByRole("textbox", { name: "Verdi" }).press("Enter");
     await expect(["a = 7", "{x = 1, x = 6}", "10"], "innsettingen");
 
     await enter(4, "x^x");
-    await mode("Integrer").waitFor();
     // Svaret flytter markøren til rad 5; først da flyttes den tilbake.
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 5", "rad 5");
     await field(4).focus();
+    await mode("Integrer").waitFor();
+    // Neste steg fører svaret på rad 4 videre i en ny rad.
     await mode("Integrer").click();
-    await line(4).getByText(/antiderivert/).waitFor();
+    await line(5).getByText(/antiderivert/).waitFor();
   });
 
   it("lager glidere av en CAS-rad bare når knappen i feilen trykkes", async () => {
     await t.app("CAS");
     await enter(1, "q(x) := a x^2 + b");
     await expect(["q(x) = a*x^2 + b"], "definisjonen");
-    await line(1).getByRole("checkbox", { name: /Vis i grafikk/ }).click();
+    await line(1).getByRole("button", { name: /Vis i grafikk/ }).click();
     const button = t.page.locator("#cas-error-1").getByRole("button", { name: "Lag glidere a, b" });
     await button.waitFor();
     assert.equal((await t.objects()).length, 0);
@@ -116,7 +122,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Uten feil gjør Skift+Enter det Enter gjør: raden regnes ut på nytt, ingenting lages.
     await field(1).press("Shift+Enter");
     assert.equal((await t.objects()).length, 0);
-    const box = line(1).getByRole("checkbox", { name: /Vis i grafikk/ });
+    const box = line(1).getByRole("button", { name: /Vis i grafikk/ });
     await box.click();
     const alert = t.page.locator("#cas-error-1");
     await alert.getByText("eller trykk Skift+Enter i feltet").waitFor();
@@ -131,7 +137,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Én angring tar bort funksjonen og gliderne; boksen følger.
     await t.page.getByRole("button", { name: "Angre" }).click();
     await t.until(async () => (await t.objects()).length === 0, "angringen");
-    await t.until(async () => !(await box.isChecked()), "boksen følger angringen");
+    await t.until(async () => (await box.getAttribute("aria-pressed")) === "false", "knappen følger angringen");
     // Fra avkrysningsboksen.
     await box.click();
     await alert.waitFor();
@@ -184,11 +190,11 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.app("CAS");
     await enter(1, "p(x) := x^2 - 1");
     await expect(["p(x) = x^2 - 1"], "definisjonen");
-    await line(1).getByRole("checkbox", { name: /Vis i grafikk/ }).click();
+    await line(1).getByRole("button", { name: /Vis i grafikk/ }).click();
     await t.until(async () => (await t.named("p"))?.text === "p(x) = x^2 - 1", "objektet");
     await enter(1, "p(x) := x^2 - 4");
     await t.until(async () => (await t.named("p")).text === "p(x) = x^2 - 4", "at objektet følger");
-    await line(1).getByRole("checkbox", { name: /Vis i grafikk/ }).click();
+    await line(1).getByRole("button", { name: /Vis i grafikk/ }).click();
     await t.until(async () => (await t.objects()).length === 0, "at objektet fjernes");
   });
 

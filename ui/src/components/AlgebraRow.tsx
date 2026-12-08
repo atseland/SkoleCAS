@@ -1,9 +1,8 @@
 import { createResource, createSignal, onCleanup, Show, createMemo } from "solid-js";
 import { paletteIndex, patterns, useSpeech } from "../a11y";
 import { api, type ObjectDto, type ResultLine } from "../api";
-import { cssColor } from "../color";
 import { conicApi } from "../conicApi";
-import { errorText, t } from "../i18n";
+import { errorText, t, type Key } from "../i18n";
 import { onNewDocument } from "../documentScope";
 import { booleanValue } from "../lists";
 import { clearMarks, marked, openProperties, setRenaming, toggleMark } from "../selection";
@@ -11,15 +10,29 @@ import { spaceApi } from "../spaceApi";
 import { calmRevision, change, fail, pause } from "../state";
 import { inform } from "../toast";
 import Clip from "./Clip";
-import ContextMenu from "./ContextMenu";
+import ContextMenu, { type MenuSection } from "./ContextMenu";
 import Formula from "./Formula";
-import Icon from "./Icon";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines from "./ResultLines";
 import SliderControl from "./SliderControl";
 import { createSlidersKey } from "../sliders";
-import SuggestionChips from "./SuggestionChips";
+import Merke from "./Merke";
 import Note from "./Note";
+import { setDrill } from "../layout";
+import { fillComposer } from "../composer";
+
+/** Strekikonene i Analyser-menyen. */
+const ANALYSIS_ICONS: Record<string, string> = {
+  roots: "M3 12h18M6 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+  extrema: "M3 18c3-10 6-12 9-12s6 2 9 12M10 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+  intersections: "M3 20 21 4M3 6c6 0 12 6 18 14M9.3 12.6a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+  yIntercept: "M12 3v18M4 17c6-1 9-6 16-9M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+  derivative: "M4 18 20 6M14 6h6v6",
+  integral: "M3 20c4-12 14-12 18 0z",
+  table: "M3 4h18v16H3zM3 9.5h18M11 4v16",
+  properties:
+    "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M13 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+};
 
 export default function AlgebraRow(props: {
   object: ObjectDto;
@@ -62,6 +75,46 @@ export default function AlgebraRow(props: {
       inform(() => t(result.found ? "suggest.exists" : "suggest.none"));
     }
   }
+
+  const [analysis, setAnalysis] = createSignal<{ x: number; y: number }>();
+  const isFunction = () => object().kind === "function" && !!object().name;
+  /** Valgene i Analyser-menyen finnes for funksjoner og for alt motoren har forslag til. */
+  const analyzable = () => !object().error && (isFunction() || !!suggestions.latest?.length);
+  async function derive() {
+    const result = await change(api.evalInput(`Derivert(${object().name})`, false));
+    if (result?.status === "error") inform(() => errorText(result), "error");
+  }
+  /** Motorens forslag først, så tabell og egenskaper under en strek. */
+  const analysisMenu = (): MenuSection[] => [
+    {
+      items: [
+        ...(suggestions.latest ?? []).map((s) => ({
+          label: t(`suggest.${s.key}` as Key),
+          icon: ANALYSIS_ICONS[s.key],
+          disabled: !s.available,
+          run: () => void suggest(s.key),
+        })),
+        ...(isFunction()
+          ? [
+              { label: t("analyze.derivative"), icon: ANALYSIS_ICONS.derivative, run: () => void derive() },
+              {
+                label: t("analyze.integral"),
+                icon: ANALYSIS_ICONS.integral,
+                run: () => fillComposer(`Integral(${object().name}, `),
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      items: [
+        ...(isFunction()
+          ? [{ label: t("panel.table"), icon: ANALYSIS_ICONS.table, run: () => setDrill("table") }]
+          : []),
+        { label: t("row.settings"), icon: ANALYSIS_ICONS.properties, run: () => openProperties(object().id) },
+      ],
+    },
+  ];
 
   const toggle = () => void change(api.updateObject(object().id, { visible: !object().visible }));
   const traceable = () => !["number", "text", "matrix"].includes(object().kind);
@@ -140,9 +193,10 @@ export default function AlgebraRow(props: {
   return (
     <li
       ref={row}
-      class="row"
+      class="row objekt"
       classList={{
         selected: props.selected,
+        "er-valgt": props.selected,
         hidden: !object().visible,
         marked: marked().has(object().id),
         pending: object().pending === true,
@@ -171,16 +225,17 @@ export default function AlgebraRow(props: {
     >
       <button
         type="button"
-        class="dot"
-        // Med mønstre skilles fargene også av formen på prikken.
+        class="dot merke-knapp"
+        // Med mønstre skilles fargene også av formen på merket.
         data-shape={patterns() ? paletteIndex(object().color) : undefined}
-        style={{ "--dot": cssColor(object().color) }}
         aria-pressed={object().visible}
         aria-label={t(object().visible ? "row.hide" : "row.show", { text: object().text })}
         title={t(object().visible ? "row.hide" : "row.show", { text: object().text })}
         onClick={toggle}
-      />
-      <div class="row-body">
+      >
+        <Merke object={object()} />
+      </button>
+      <div class="row-body innhold">
         <Show
           when={draft() !== undefined}
           fallback={
@@ -278,21 +333,23 @@ export default function AlgebraRow(props: {
           )}
         </Show>
       </div>
-      <div class="row-actions">
+      <div class="row-actions handlinger">
         <Show when={object().decimalValue || object().exactValue}>
           <button
             type="button"
-            class="icon-button"
+            class="ikonknapp"
             aria-label={t(object().exact ? "row.decimal" : "row.exact")}
             title={t(object().exact ? "row.decimal" : "row.exact")}
             onClick={() => void change(api.updateObject(object().id, { exact: !object().exact }))}
           >
-            {object().exact ? "≈" : "="}
+            <span class="mat" aria-hidden="true">
+              {object().exact ? "≈" : "="}
+            </span>
           </button>
         </Show>
         <button
           type="button"
-          class="icon-button"
+          class="ikonknapp"
           aria-haspopup="menu"
           aria-label={t("row.menu", { text: object().text })}
           onClick={(e) => {
@@ -300,12 +357,47 @@ export default function AlgebraRow(props: {
             openMenu(box.left, box.bottom);
           }}
         >
-          <Icon name="more" />
+          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="5" cy="12" r="1.2" />
+            <circle cx="12" cy="12" r="1.2" />
+            <circle cx="19" cy="12" r="1.2" />
+          </svg>
         </button>
       </div>
-      {/* Forslagene får hele bredden, så de ikke blir en høy spalte. */}
-      <Show when={props.selected && suggestions.latest?.length}>
-        <SuggestionChips suggestions={suggestions.latest!} onPick={(key) => void suggest(key)} />
+      {/* «Analyser f ▾» får hele bredden under raden. */}
+      <Show when={props.selected && analyzable()}>
+        <div class="ekstra">
+          <button
+            type="button"
+            class="tekstknapp kant"
+            data-analyze
+            aria-haspopup="menu"
+            aria-expanded={analysis() !== undefined}
+            aria-pressed={analysis() !== undefined}
+            onClick={(e) => {
+              // WebKit gir ikke knapper fokus ved klikk; menyen skal gi det tilbake hit.
+              e.currentTarget.focus();
+              const box = e.currentTarget.getBoundingClientRect();
+              setAnalysis({ x: box.left, y: box.bottom + 4 });
+            }}
+          >
+            {t("analyze.button")}
+            <Show when={object().name}>{(name) => <i class="mat analyse-navn">{name()}</i>}</Show>
+            <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+        </div>
+      </Show>
+      <Show when={analysis()}>
+        {(at) => (
+          <ContextMenu
+            {...at()}
+            label={t("analyze.label", { name: object().name ?? object().text })}
+            sections={analysisMenu()}
+            onClose={() => setAnalysis(undefined)}
+          />
+        )}
       </Show>
       <Show when={menu()}>
         {(at) => (

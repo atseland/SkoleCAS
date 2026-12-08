@@ -37,7 +37,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     const { text } = await t.named(name);
     await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
     await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
-    const box = t.page.getByRole("dialog", { name: /^Egenskaper/ });
+    const box = t.properties();
     await box.waitFor();
     await t.idle();
     return box;
@@ -200,8 +200,8 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     let box = await properties("A");
     await box.getByRole("tab", { name: "Avansert" }).click();
     await box.getByRole("textbox", { name: "Vis bare når" }).fill("k > 2");
-    await box.getByRole("button", { name: "Bruk", exact: true }).click();
-    await t.closed(box);
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
+    await box.waitFor({ state: "detached" });
     assert.equal((await t.drawn("A")).length, 0);
     await t.rpc("set_slider", { id: (await t.named("k")).id, value: 3, gesture: null });
     assert.equal((await t.drawn("A", "point")).length, 1);
@@ -210,27 +210,32 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     box = await properties("B");
     await box.getByRole("tab", { name: "Avansert" }).click();
     await box.getByRole("textbox", { name: "Vis bare når" }).fill("Q(1) > 2");
-    await box.getByRole("button", { name: "Bruk", exact: true }).click();
+    await box.getByRole("textbox", { name: "Vis bare når" }).press("Tab");
     await box.getByRole("alert").waitFor();
-    await box.getByRole("button", { name: "Avbryt" }).click();
-    await t.closed(box);
+    await box.getByRole("button", { name: "Ferdig" }).click();
+    await box.waitFor({ state: "detached" });
 
     // Cmd på macOS og Ctrl ellers merker objekter, også med klikk på definisjonen.
     const rows = t.page.locator("[data-row] .definition");
     await rows.nth(0).click({ modifiers: ["ControlOrMeta"] });
     await rows.nth(1).click({ modifiers: ["ControlOrMeta"] });
     box = await properties("B");
-    await t.dialog("Egenskaper for 2 objekter").waitFor();
-    await box.getByRole("tab", { name: "Stil" }).click();
+    await t.properties("Egenskaper for 2 objekter").waitFor();
+    await box.getByRole("tab", { name: "Utseende" }).click();
     await choose(box, "Punktmerke", "Kryss");
-    await box.getByRole("button", { name: "Bruk", exact: true }).click();
-    await t.closed(box);
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
+    await box.waitFor({ state: "detached" });
     for (const name of ["A", "B"]) assert.equal((await t.drawn(name, "marker")).length, 1, name);
     // Egne farger vises også på merket i algebrafeltet.
     await t.rpc("update_object", { ids: [(await t.named("B")).id], patch: { color: "#123456" } });
     await t.reload();
     const dot = t.page.getByRole("button", { name: `Skjul ${(await t.named("B")).text}` });
-    assert.equal(await dot.evaluate((e) => getComputedStyle(e).backgroundColor), "rgb(18, 52, 86)");
+    // Merket er en figur med fargen som strek (kryss, ring) eller fyll.
+    const colours = await dot.evaluate((e) => {
+      const shape = getComputedStyle(e.querySelector("svg > :not(title)"));
+      return [shape.stroke, shape.fill];
+    });
+    assert.ok(colours.includes("rgb(18, 52, 86)"), colours.join(" | "));
     // Vilkåret på A er beholdt.
     const [a] = await t.rpc("object_props", { ids: [(await t.named("A")).id] });
     assert.equal(a.condition, "k > 2");
@@ -270,8 +275,8 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
 
     const box = await properties("k");
     await box.getByRole("checkbox", { name: "Vis glideren i grafikkfeltet" }).check();
-    await box.getByRole("button", { name: "Bruk", exact: true }).click();
-    await t.closed(box);
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
+    await box.waitFor({ state: "detached" });
     const [widget] = await t.drawn("k", "slider");
     assert.equal(widget.text, "k = 1");
 

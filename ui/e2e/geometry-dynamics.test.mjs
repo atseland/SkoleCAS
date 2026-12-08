@@ -157,13 +157,13 @@ describe("Dynamisk geometri", () => {
     await t.reload();
     await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
     await rowMenu("P", "Egenskaper …");
-    const box = t.page.getByRole("dialog", { name: /^Egenskaper/ });
-    await box.getByRole("tab", { name: "Farge" }).click();
+    const box = t.properties();
+    await box.getByRole("tab", { name: "Utseende" }).click();
     assert.equal(await box.getByRole("textbox", { name: "Rødt (0–1)" }).inputValue(), "a/5");
     assert.deepEqual(await violations(), []);
     await box.getByRole("combobox", { name: "Fargen regnes ut av" }).selectOption({ label: "Fargetone" });
     await box.getByRole("textbox", { name: "Fargetone (0–1)" }).fill("a/10");
-    await box.getByRole("button", { name: "Bruk", exact: true }).click();
+    await box.getByRole("textbox", { name: "Fargetone (0–1)" }).press("Tab");
     await t.until(async () => !["#ff0000", "#0000ff"].includes(await colour()), "fargetonen");
   });
 

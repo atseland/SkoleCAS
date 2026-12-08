@@ -96,16 +96,19 @@ function Values() {
       }
     >
         <fieldset class="table-functions">
-          <legend>{t("table.functions")}</legend>
+          <legend class="visually-hidden">{t("table.functions")}</legend>
           <For each={functions()}>
             {(f) => (
-              <label>
+              <label class="funksjonsvalg">
                 <input
                   type="checkbox"
                   checked={!leftOut().has(f.id)}
                   onChange={(e) => toggle(f.id, e.currentTarget.checked)}
                 />
-                <span style={{ color: `var(${f.color})` }}>{`${f.name}(${f.variable})`}</span>
+                <svg class="strek" viewBox="0 0 28 20" aria-hidden="true">
+                  <path d="M2 10h24" style={{ stroke: `var(${f.color})` }} />
+                </svg>
+                <span class="mat">{`${f.name}(${f.variable})`}</span>
               </label>
             )}
           </For>
@@ -141,7 +144,11 @@ function Values() {
                   <tr>
                     <th scope="col">x</th>
                     <Index each={data().columns}>
-                      {(f) => <th scope="col">{`${f().name}(${f().variable})`}</th>}
+                      {(f) => (
+                        <th scope="col" class="mat" style={{ color: `var(${f().color})` }}>
+                          {`${f().name}(${f().variable})`}
+                        </th>
+                      )}
                     </Index>
                   </tr>
                 </thead>
