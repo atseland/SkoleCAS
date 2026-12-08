@@ -7,8 +7,8 @@
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::borrow::Cow;
-use std::cell::Cell;
-use std::collections::BTreeSet;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeSet, HashMap};
 
 use skolecas_expr::commands::{self, Op, Owner, TextOp};
 use skolecas_expr::{
@@ -43,6 +43,13 @@ fn text_command(name: &str) -> Option<TextOp> {
 const MAX_DEPTH: u32 = 64;
 /// Flest funksjonskall i én utregning; en kjede av funksjoner kan ellers vokse eksponentielt.
 const MAX_CALLS: u32 = 20_000;
+/// Flest kallverdier ett miljø husker før hukommelsen tømmes.
+const MAX_KNOWN: usize = 1 << 16;
+/// Flest argumenter i et kall som huskes.
+const MAX_KEY_ARGS: usize = 4;
+
+/// Funksjonen, antall argumenter og argumentene som bitmønstre (så `-0` og `0` er ulike).
+type Key = (ObjectId, usize, [u64; MAX_KEY_ARGS]);
 
 pub(crate) use skolecas_expr::commands::MeasureOp as Hook;
 
@@ -607,12 +614,25 @@ pub(crate) fn rename_references(
 
 /// Konstruksjonen sett fra evaluatoren: tall, vinkler og linjestykkelengder som variabler,
 /// brukerfunksjoner som kall og målefunksjoner (`x(A)`, `Area(poly1)`) på objekter.
+///
+/// Miljøet husker verdien av funksjonskall så lenge det lever, så `a_n(x) = a_{n-1}(x) +
+/// a_{n-1}(x)` koster n kall og ikke 2^n. Det holder fordi tilstanden er lånt uforanderlig og
+/// verdien av et kall bare avhenger av den og argumentene: kroppen regnes ut med parametrene
+/// bundet rett over miljøet, og ingen innebygd funksjon er tilfeldig.
 pub(crate) struct GeoEnv<'a> {
     state: &'a State,
     depth: Cell<u32>,
     calls: Cell<u32>,
     /// Nådde en utregning med dette miljøet taket for dybde eller kall? Nullstilles aldri.
     limited: Cell<bool>,
+    /// Hvor mange ganger taket er nådd. Øker det under et kall, er verdien ukjent og huskes ikke.
+    limit_hits: Cell<u64>,
+    /// Verdiene av kall regnet ut uten å nå taket, med hvor mange nivåer av funksjonskall
+    /// utregningen gikk ned. Treff teller ikke mot `MAX_CALLS`, siden de ikke koster en
+    /// utregning; taket gjelder arbeidet som faktisk gjøres.
+    known: RefCell<HashMap<Key, (f64, u32)>>,
+    /// Dypeste nivå utregningen som pågår har nådd, også gjennom treff i `known`.
+    reach: Cell<u32>,
     /// Svar `NaN` på hvert funksjonskall etter at taket er nådd, i stedet for å regne på nytt.
     stop_at_limit: bool,
 }
@@ -628,6 +648,9 @@ impl<'a> GeoEnv<'a> {
             depth: Cell::new(0),
             calls: Cell::new(0),
             limited: Cell::new(false),
+            limit_hits: Cell::new(0),
+            known: RefCell::new(HashMap::new()),
+            reach: Cell::new(0),
             stop_at_limit: false,
         }
     }
@@ -658,35 +681,86 @@ impl<'a> GeoEnv<'a> {
         if params.len() != args.len() {
             return None;
         }
-        // En delt forskrift regnes med biten der argumentet ligger; ligger det utenfor alle
-        // bitene, er funksjonen udefinert. Det samme gjelder utenfor én enkelt bit.
-        let chosen = match (params.as_slice(), args) {
-            ([param, ..], [x, ..]) => {
-                skolecas_expr::pieces::index_at(pieces, param, *x, self).map(|i| &pieces[i])
-            }
-            _ => pieces.first(),
-        };
-        let Some(skolecas_expr::Piece { value, .. }) = chosen else {
-            return Some(f64::NAN);
-        };
         if !object.value.is_defined() {
             return Some(f64::NAN);
         }
         if self.depth.get() == 0 {
             self.calls.set(0);
         }
-        if self.stop_at_limit && self.limited.get() {
-            return Some(f64::NAN);
+        let depth = self.depth.get();
+        if (self.stop_at_limit && self.limited.get())
+            || depth >= MAX_DEPTH
+            || self.calls.get() >= MAX_CALLS
+        {
+            return Some(self.hit_limit());
         }
-        if self.depth.get() >= MAX_DEPTH || self.calls.get() >= MAX_CALLS {
-            self.limited.set(true);
-            return Some(f64::NAN);
+        let key = self.key(id, args);
+        if let Some(key) = &key
+            && let Some((value, frames)) = self.known.borrow().get(key).copied()
+        {
+            // Når kjeden under kallet taket herfra, svares det som om kallet ble regnet ut på
+            // nytt: hva miljøet har regnet ut før, avgjør ikke om taket nås.
+            if depth + frames > MAX_DEPTH {
+                return Some(self.hit_limit());
+            }
+            self.reach.set(self.reach.get().max(depth + frames));
+            return Some(value);
         }
+        let hits = self.limit_hits.get();
+        let outer = self.reach.replace(depth + 1);
+        let result = self.evaluate(params, pieces, args);
+        let reach = self.reach.get();
+        self.reach.set(outer.max(reach));
+        // En verdi regnet ut mens taket ble nådd, er ukjent og huskes ikke.
+        if let Some(key) = key
+            && self.limit_hits.get() == hits
+        {
+            let mut known = self.known.borrow_mut();
+            if known.len() >= MAX_KNOWN {
+                known.clear();
+            }
+            known.insert(key, (result, reach - depth));
+        }
+        Some(result)
+    }
+
+    /// Taket for dybde eller kall er nådd: verdien er ukjent.
+    fn hit_limit(&self) -> f64 {
+        self.limited.set(true);
+        self.limit_hits.set(self.limit_hits.get() + 1);
+        f64::NAN
+    }
+
+    /// Nøkkelen et kall huskes under, eller `None` når det ikke huskes: kall rett fra et uttrykk
+    /// (dybde 0) gjentas sjelden med samme argumenter, og funksjoner av mange variabler er sjeldne.
+    fn key(&self, id: ObjectId, args: &[f64]) -> Option<Key> {
+        if self.depth.get() == 0 || args.len() > MAX_KEY_ARGS {
+            return None;
+        }
+        let mut bits = [0; MAX_KEY_ARGS];
+        for (b, a) in bits.iter_mut().zip(args) {
+            *b = a.to_bits();
+        }
+        Some((id, args.len(), bits))
+    }
+
+    /// Verdien av forskriften med argumentene bundet. Én delt forskrift regnes med biten der
+    /// argumentet ligger; ligger det utenfor alle bitene, er funksjonen udefinert.
+    fn evaluate(&self, params: &[String], pieces: &[skolecas_expr::Piece], args: &[f64]) -> f64 {
+        let chosen = match (params, args) {
+            ([param, ..], [x, ..]) => {
+                skolecas_expr::pieces::index_at(pieces, param, *x, self).map(|i| &pieces[i])
+            }
+            _ => pieces.first(),
+        };
+        let Some(skolecas_expr::Piece { value, .. }) = chosen else {
+            return f64::NAN;
+        };
         self.depth.set(self.depth.get() + 1);
         self.calls.set(self.calls.get() + 1);
         let result = eval_bound(value, params, args, self);
         self.depth.set(self.depth.get() - 1);
-        Some(result)
+        result
     }
 }
 
@@ -752,5 +826,69 @@ fn eval_bound(body: &Expr, params: &[String], args: &[f64], env: &dyn Env) -> f6
             eval_bound(body, params, args, &BindVar { name, value: *value, parent: env })
         }
         _ => eval_f64(body, env).unwrap_or(f64::NAN),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Construction;
+
+    fn define(c: &mut Construction, text: &str) -> ObjectId {
+        let expr = c.parse(text).unwrap_or_else(|e| panic!("{text}: {}", e.message));
+        c.input(expr).unwrap_or_else(|e| panic!("{text}: {e}"))[0]
+    }
+
+    /// `e_n(x) = e_{n-1}(x) + e_{n-1}(x + 2^-n)`: alle argumentene er ulike, så hukommelsen treffer
+    /// aldri, og `e_14` trenger 32 767 kall.
+    fn exploding(c: &mut Construction, top: i32) -> ObjectId {
+        let mut id = define(c, "e_0(x) = x");
+        for i in 1..=top {
+            let step = 0.5f64.powi(i);
+            id = define(c, &format!("e_{i}(x) = e_{p}(x) + e_{p}(x + {step})", p = i - 1));
+        }
+        id
+    }
+
+    #[test]
+    fn a_value_reached_at_the_limit_is_not_remembered() {
+        let mut c = Construction::new();
+        let top = exploding(&mut c, 14);
+        // Taket gir NaN i betingelsen, men `g` får likevel et tall; det må ikke huskes.
+        let g = define(&mut c, "g(x) = If(e_14(x) > 0, 1, 2)");
+        let h = define(&mut c, "h(x) = g(x) + g(x)");
+        let env = GeoEnv::new(&c.state);
+        assert!(env.function(h, &[1.0]).is_some());
+        assert!(env.limit_reached());
+        let known = env.known.borrow();
+        for id in [g, top] {
+            assert!(!known.keys().any(|(k, ..)| *k == id), "{id:?} er husket");
+        }
+        // Kall som ble ferdige før taket, er ekte verdier og huskes.
+        assert!(!known.is_empty());
+        assert!(known.values().all(|(v, _)| v.is_finite()));
+    }
+
+    #[test]
+    fn the_depth_limit_holds_even_when_the_bottom_is_known() {
+        let mut c = Construction::new();
+        let mut ids = vec![define(&mut c, "a_0(x) = x")];
+        for i in 1..=70 {
+            ids.push(define(&mut c, &format!("a_{i}(x) = a_{}(x) + 1", i - 1)));
+        }
+        // Taket går ved samme ledd med og uten husket bunn: 64 nivåer går, 65 går ikke.
+        for warm in [false, true] {
+            let env = GeoEnv::new(&c.state);
+            if warm {
+                // `a_20(1)` husker `a_0` … `a_19` ved 1.
+                assert_eq!(env.function(ids[20], &[1.0]), Some(21.0));
+                assert!(env.known.borrow().keys().any(|(k, ..)| *k == ids[0]));
+            }
+            assert_eq!(env.function(ids[63], &[1.0]), Some(64.0), "{warm}");
+            assert!(!env.limit_reached(), "{warm}");
+            assert!(env.function(ids[64], &[1.0]).is_some_and(f64::is_nan), "{warm}");
+            assert!(env.limit_reached(), "{warm}");
+            assert!(env.function(ids[70], &[1.0]).is_some_and(f64::is_nan), "{warm}");
+        }
     }
 }

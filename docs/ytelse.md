@@ -121,6 +121,15 @@ kurve til slippet. Den fine samplingen har et tak på 5 s.
   allerede høyst ett slikt kall av gangen per kontroll, så dette er en sikring. På samme måte hoppes
   en eldre `draw_list` over når en nyere for samme visning venter og bare lesinger står imellom
   (`SUPERSEDABLE_READS`), så panorering ikke legger tunge tegninger i kø.
+- **Kallhukommelse** (2026-12-08, brukerens valg): `GeoEnv` husker verdien av hvert funksjonskall
+  inne i et annet kall (nøkkel: funksjon og argumentene som bitmønstre) så lenge miljøet lever, så
+  `a_n(x) = a_{n-1}(x) + a_{n-1}(x)` koster n kall og ikke 2^n. Verdier regnet ut mens taket ble
+  nådd, huskes ikke, og hvert husket kall har med hvor dypt det gikk, så dybdetaket slår til likt
+  med og uten hukommelse. Treff teller ikke mot kalltaket. Målt med
+  `cargo run --release -p skolecas-api --example bench_kjede` (a_0 … a_40, 500×500 px):
+  `draw_list` 2,73 s → 0,12 s, `objects()` 26 ms → 0,7 ms, innskriving av de 41 objektene 38 ms →
+  5 ms. a_14 … a_40 får nå verdi og tegnes (før: «vet ikke»). `bench_interaktiv a b d f` er
+  uendret innen støyen (medianene ±0,01 ms).
 - **Kalltaket**: når en utregning når taket for dybde eller antall funksjonskall
   (`skolecas-geo/src/expression.rs`), merker `GeoEnv` det. Grafsamplingen stopper da og tegner ikke
   objektet, og `no_values` svarer «vet ikke» (ingen melding om manglende graf) etter første punkt i

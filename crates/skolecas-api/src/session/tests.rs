@@ -332,10 +332,22 @@ fn circular_definitions_are_rejected() {
 
 /// `a_0(x) = x` og `a_i(x) = a_{i-1}(x) + a_{i-1}(x)` til og med `a_top`. `a_i` trenger
 /// 2^(i+1) − 1 kall per verdi, så fra `a_14` går den over kalltaket. Gir objektene i rekkefølge.
+/// `a_i(x) = a_{i-1}(x) + a_{i-1}(x)`: samme kall to ganger, som motoren regner ut én gang.
 fn doubling_chain(s: &mut Session, top: u32) -> Vec<ObjectDto> {
     let mut chain = vec![ok(s, "a_0(x) = x")];
     for i in 1..=top {
         chain.push(ok(s, &format!("a_{i}(x) = a_{}(x) + a_{}(x)", i - 1, i - 1)));
+    }
+    chain
+}
+
+/// `a_i(x) = a_{i-1}(x) + a_{i-1}(x + 2^-i)`: hvert kall har egne argumenter, så kjeden trenger
+/// 2^(i+1) - 1 kall, og fra `a_14` når den kalltaket.
+fn exploding_chain(s: &mut Session, top: i32) -> Vec<ObjectDto> {
+    let mut chain = vec![ok(s, "a_0(x) = x")];
+    for i in 1..=top {
+        let step = 0.5f64.powi(i);
+        chain.push(ok(s, &format!("a_{i}(x) = a_{p}(x) + a_{p}(x + {step})", p = i - 1)));
     }
     chain
 }
@@ -349,15 +361,31 @@ const QUICK: std::time::Duration = std::time::Duration::from_secs(2);
 fn deep_chains_do_not_hang() {
     let start = std::time::Instant::now();
     let mut s = Session::new();
-    doubling_chain(&mut s, 16);
+    exploding_chain(&mut s, 16);
     assert_eq!(ok(&mut s, "a_16(1)").decimal_value.unwrap().text, "?");
     assert!(start.elapsed() < QUICK, "{:?}", start.elapsed());
+}
+
+/// Like kall regnes ut én gang, så doblingskjeden gir riktig tall, også langt over der den
+/// ellers ville nådd kalltaket (`a_14`).
+#[test]
+fn a_doubling_chain_gets_its_value_quickly() {
+    let start = std::time::Instant::now();
+    let mut s = Session::new();
+    let chain = doubling_chain(&mut s, 40);
+    assert_eq!(ok(&mut s, "a_16(1)").decimal_value.unwrap().text, "65536");
+    assert!(chain.iter().all(|f| !f.no_values));
+    assert!(start.elapsed() < QUICK, "{:?}", start.elapsed());
+    let hidden = ObjectPatch { visible: Some(false), ..Default::default() };
+    let below: Vec<u64> = chain[..40].iter().map(|f| f.id).collect();
+    s.update_objects(&below, &hidden);
+    assert!(!drawn(&s, chain[40].id).is_empty());
 }
 
 #[test]
 fn a_function_over_the_call_limit_is_not_called_without_values() {
     let mut s = Session::new();
-    let chain = doubling_chain(&mut s, 16);
+    let chain = exploding_chain(&mut s, 16);
     // Under taket finnes verdiene; over taket vet vi ikke, og da sies ingenting.
     assert!(chain.iter().all(|f| !f.no_values));
 }
@@ -365,7 +393,7 @@ fn a_function_over_the_call_limit_is_not_called_without_values() {
 #[test]
 fn drawing_a_function_over_the_call_limit_is_quick() {
     let mut s = Session::new();
-    let chain = doubling_chain(&mut s, 16);
+    let chain = exploding_chain(&mut s, 16);
     let hidden = ObjectPatch { visible: Some(false), ..Default::default() };
     let below: Vec<u64> = chain[..16].iter().map(|f| f.id).collect();
     s.update_objects(&below, &hidden);

@@ -156,8 +156,10 @@ fn large_constants_keep_the_slope() {
 fn deep_function_chains_do_not_hang() {
     let mut c = Construction::new();
     one(&mut c, "a_0(x) = x");
+    // Ulike argumenter i de to kallene, så ingen verdi gjenbrukes og kjeden trenger 2^40 kall.
     for i in 1..40 {
-        one(&mut c, &format!("a_{i}(x) = a_{}(x) + a_{}(x)", i - 1, i - 1));
+        let step = 0.5f64.powi(i);
+        one(&mut c, &format!("a_{i}(x) = a_{p}(x) + a_{p}(x + {step})", p = i - 1));
     }
     let last = c.find("a_39").unwrap();
     assert!(c.eval_function(last, &[1.0]).unwrap().is_nan());
