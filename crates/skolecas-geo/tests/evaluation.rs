@@ -32,22 +32,49 @@ fn numbers_in_the_algebra_view() {
     assert!(message.contains('≠'), "{message}");
 }
 
-#[test]
-fn reaching_the_call_limit_is_reported() {
-    let mut c = Construction::new();
+/// Funksjonene `a_0(x) = x` og `a_i(x) = a_{i-1}(x) + a_{i-1}(x + step(i))` for i = 1..=top.
+fn doubling_chain(
+    c: &mut Construction,
+    top: i32,
+    step: fn(i32) -> f64,
+) -> Vec<skolecas_geo::ObjectId> {
     let mut ids = Vec::new();
-    for i in 0..=14 {
+    for i in 0..=top {
         let text = if i == 0 {
             "a_0(x) = x".to_owned()
         } else {
-            format!("a_{i}(x) = a_{}(x) + a_{}(x)", i - 1, i - 1)
+            format!("a_{i}(x) = a_{p}(x) + a_{p}(x + {})", step(i), p = i - 1)
         };
         ids.push(c.input(c.parse(&text).unwrap()).unwrap()[0]);
     }
+    ids
+}
+
+#[test]
+fn reaching_the_call_limit_is_reported() {
+    let mut c = Construction::new();
+    // Argumentene `x + 2^-i` gjør hvert kall ulikt, så ingen verdi kan gjenbrukes.
+    let ids = doubling_chain(&mut c, 14, |i| 0.5f64.powi(i));
     // `a_13` trenger 16 383 kall og ligger under taket; `a_14` trenger 32 767 og går over.
-    assert_eq!(c.eval_function_checked(ids[13], &[1.0]), Ok(Some(8192.0)));
+    // a_n(1) = 2^n + 2^(n-1)·(1 - 2^-n).
+    assert_eq!(c.eval_function_checked(ids[13], &[1.0]), Ok(Some(12287.5)));
     assert_eq!(c.eval_function_checked(ids[14], &[1.0]), Err(LimitReached));
     assert!(c.eval_function(ids[14], &[1.0]).is_some_and(f64::is_nan));
+}
+
+/// Samme kall regnes ut én gang per utregning, så en kjede der hvert ledd kaller det forrige to
+/// ganger med samme argument, koster ett kall per ledd og ikke 2^n.
+#[test]
+fn a_doubling_chain_with_equal_arguments_is_quick() {
+    let mut c = Construction::new();
+    let ids = doubling_chain(&mut c, 60, |_| 0.0);
+    let start = std::time::Instant::now();
+    for (n, id) in ids.iter().enumerate() {
+        let want = 2f64.powi(n as i32);
+        assert_eq!(c.eval_function_checked(*id, &[1.0]), Ok(Some(want)), "a_{n}");
+    }
+    // Romslig grense; uten hukommelse ville a_20 alene nådd kalltaket.
+    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
 }
 
 #[test]
