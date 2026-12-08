@@ -152,6 +152,31 @@ pub struct AppSettings {
     pub defaults: DocSettings,
     /// Visningsvalgene i Python-delappen.
     pub python: PythonSettings,
+    /// Id-er (se [`app_ids`]) på arbeidsområder som er skjult i toppfeltet. Minst ett er alltid
+    /// synlig.
+    #[serde(deserialize_with = "lenient")]
+    pub hidden_apps: Vec<String>,
+    /// Lesemodus for dysleksi.
+    #[serde(deserialize_with = "lenient")]
+    pub dyslexia: bool,
+    /// Storskjerm: stor tekst og tykke streker for tavle og prosjektor. Gjelder hele appen og er
+    /// eneste kilde; Python-delappen leser den også.
+    #[serde(deserialize_with = "lenient")]
+    pub large_screen: bool,
+    /// Hvordan figurer fra Python vises.
+    #[serde(deserialize_with = "lenient")]
+    pub python_figures: PythonFigures,
+}
+
+/// Hvordan figurer fra Python (matplotlib) vises.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PythonFigures {
+    /// Slik Python tegner dem.
+    #[default]
+    AsPython,
+    /// Tegnet om med større tekst og tykkere streker.
+    Readable,
 }
 
 /// Skriftstørrelsene i Python-editoren.
@@ -230,9 +255,6 @@ pub struct PythonSettings {
     /// Bryt lange linjer.
     #[serde(deserialize_with = "lenient")]
     pub wrap: bool,
-    /// Storskjerm: større tekst og alltid linjebryting.
-    #[serde(deserialize_with = "lenient")]
-    pub large: bool,
     #[serde(deserialize_with = "lenient")]
     pub layout: PythonLayout,
     #[serde(deserialize_with = "lenient")]
@@ -255,7 +277,6 @@ impl Default for PythonSettings {
             completion_keywords: true,
             live_check: true,
             wrap: false,
-            large: false,
             layout: PythonLayout::Auto,
             verbosity: PythonVerbosity::Summary,
             font_size: 15,
@@ -284,6 +305,13 @@ impl PythonSettings {
 impl AppSettings {
     fn cleaned(mut self) -> Self {
         self.python = self.python.cleaned();
+        self.hidden_apps.retain(|id| app_ids().contains(&id.as_str()));
+        self.hidden_apps.sort_by_key(|id| app_ids().iter().position(|a| a == id));
+        self.hidden_apps.dedup();
+        if self.hidden_apps.len() == APPS.len() {
+            // Minst ett arbeidsområde må være synlig: det første i raden.
+            self.hidden_apps.remove(0);
+        }
         self.theme = self.theme.filter(|t| THEMES.contains(&t.as_str()));
         self.font_size = self.font_size.map(|s| s.clamp(10, 28));
         self.defaults = self.defaults.cleaned();
@@ -291,7 +319,18 @@ impl AppSettings {
     }
 
     pub(crate) fn load(dir: &Path, files: &mut AppData) -> Self {
-        files.read::<AppSettings>(dir, SETTINGS_FILE).unwrap_or_default().cleaned()
+        let Some(mut raw) = files.read::<serde_json::Value>(dir, SETTINGS_FILE) else {
+            return AppSettings::default();
+        };
+        // Eldre filer har Storskjerm under `python.large`. Den globale bryteren overtar, med
+        // mindre filen allerede har valgt den.
+        if let Some(object) = raw.as_object_mut()
+            && !object.contains_key("largeScreen")
+            && object.get("python").and_then(|p| p.get("large")) == Some(&true.into())
+        {
+            object.insert("largeScreen".into(), true.into());
+        }
+        serde_json::from_value::<AppSettings>(raw).unwrap_or_default().cleaned()
     }
 }
 
@@ -310,18 +349,19 @@ pub struct LayoutState {
 }
 
 /// Rekkefølgen er den i delapp-raden: CAS først, siden det er den eleven leverer fra.
-const APPS: [(&str, SubApp); 7] = [
+const APPS: [(&str, SubApp); 8] = [
     ("cas", SubApp::Cas),
     ("graph", SubApp::Graf),
     ("geometry", SubApp::Geometri),
     ("threeD", SubApp::TreD),
+    ("sheet", SubApp::Regneark),
+    ("python", SubApp::Python),
     ("probability", SubApp::Sannsynlighet),
     ("calculator", SubApp::Kalkulator),
-    ("python", SubApp::Python),
 ];
 
 /// Delappene, med navnet grensesnittet bruker.
-pub fn app_ids() -> [&'static str; 7] {
+pub fn app_ids() -> [&'static str; 8] {
     APPS.map(|(name, _)| name)
 }
 

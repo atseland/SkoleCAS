@@ -190,9 +190,10 @@ export const APPS = [
   "graph",
   "geometry",
   "threeD",
+  "sheet",
+  "python",
   "probability",
   "calculator",
-  "python",
 ] as const;
 export type AppId = (typeof APPS)[number];
 export const VIEWS = [

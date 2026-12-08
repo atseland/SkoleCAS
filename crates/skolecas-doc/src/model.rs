@@ -436,6 +436,7 @@ pub enum SubApp {
     Sannsynlighet,
     Kalkulator,
     Python,
+    Regneark,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

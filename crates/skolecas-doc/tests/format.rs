@@ -331,6 +331,18 @@ fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
 }
 
 #[test]
+fn spreadsheet_sub_app_is_saved_and_read() {
+    let mut document = full_document();
+    document.layout.sub_app = SubApp::Regneark;
+    let back = from_bytes(&to_bytes(&document).unwrap()).unwrap();
+    assert_eq!(back.layout.sub_app, SubApp::Regneark);
+    let mut value = serde_json::to_value(full_document()).unwrap();
+    value["layout"]["subApp"] = json!("regneark");
+    let read = from_bytes(&file_with(&value)).unwrap();
+    assert_eq!(read.layout.sub_app, SubApp::Regneark);
+}
+
+#[test]
 fn missing_fields_get_defaults() {
     let value = json!({"format": {"major": 1}, "objects": [{"definition": "a = 1"}]});
     let document = from_bytes(&file_with(&value)).unwrap();

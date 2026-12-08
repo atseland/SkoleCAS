@@ -82,6 +82,7 @@ export const PRESETS: Record<AppId, Preset> = {
     // «Substituer» står blant operasjonene i CAS-panelet.
     tools: [MOVE],
   },
+  sheet: { panels: ["sheet", "graphics"], tools: [MOVE] },
   probability: { panels: ["probability"], tools: [] },
   calculator: { panels: ["calculator"], tools: [] },
   // Python-panelet er to felter (kode og resultat) og trenger bredden, så delappen viser det alene.

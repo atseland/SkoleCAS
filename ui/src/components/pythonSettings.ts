@@ -21,13 +21,15 @@ const DEFAULTS: PythonSettings = {
   completionKeywords: true,
   liveCheck: true,
   wrap: false,
-  large: false,
   layout: "auto",
   verbosity: "summary",
   fontSize: 15,
   fontSizeLarge: 24,
   split: 50,
 };
+
+/** Storskjerm er en global innstilling, ikke en Python-innstilling. */
+const large = () => appSettings()?.largeScreen ?? false;
 
 const current = (): PythonSettings => appSettings()?.python ?? DEFAULTS;
 
@@ -56,18 +58,24 @@ export const settings = {
   liveCheck: () => current().liveCheck,
   setLiveCheck: (liveCheck: boolean) => choose({ liveCheck }),
   /** Storskjerm bryter alltid linjene. */
-  wrap: () => current().wrap || current().large,
+  wrap: () => current().wrap || large(),
   wrapChoice: () => current().wrap,
   setWrap: (wrap: boolean) => choose({ wrap }),
-  large: () => current().large,
-  setLarge: (large: boolean) => choose({ large }),
+  large,
+  setLarge: (largeScreen: boolean) => {
+    const all = appSettings();
+    if (!all) return;
+    const next = { ...all, largeScreen };
+    setAppSettings(next);
+    void save(next);
+  },
   layout: () => current().layout,
   setLayout: (layout: Layout) => choose({ layout }),
   verbosity: (): Verbosity => current().verbosity,
   setVerbosity: (verbosity: Verbosity) => choose({ verbosity }),
   // Storskjerm har sin egen skriftstørrelse, så bryteren alene gir lesbar tekst på tavla.
-  fontSize: () => (current().large ? current().fontSizeLarge : current().fontSize),
-  setFontSize: (size: number) => choose(current().large ? { fontSizeLarge: size } : { fontSize: size }),
+  fontSize: () => (large() ? current().fontSizeLarge : current().fontSize),
+  setFontSize: (size: number) => choose(large() ? { fontSizeLarge: size } : { fontSize: size }),
   split: () => current().split,
   setSplit: (split: number) => choose({ split }),
 };
