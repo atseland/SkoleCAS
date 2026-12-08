@@ -83,6 +83,7 @@ pub use construction::{Construction, GeoObject, TextRow};
 pub use defer::DeferPolicy;
 pub use definition::{Definition, ObjectKind};
 pub use error::GeoError;
+pub use expression::LimitReached;
 pub use geom::Point2;
 pub(crate) use geom::Vec2;
 pub use graph::{GraphEnd, GraphFeatures, Turning};

@@ -160,6 +160,10 @@ pub const WRITE_COMMANDS: &[&str] = &[
 pub const SUPERSEDABLE_COMMANDS: &[&str] =
     &["set_slider", "drag_slider", "move_point", "drag_object", "space_move_point", "move_slider"];
 
+/// Lesekommandoer der en nyere for samme visning gjør en eldre i køen overflødig, når bare andre
+/// lesinger står imellom: grensesnittet viser uansett bare det nyeste svaret.
+pub const SUPERSEDABLE_READS: &[&str] = &["draw_list"];
+
 /// Kommandoer skallet utfører selv; de går ikke til motoren.
 pub const SHELL_COMMANDS: &[&str] = &["check_before_closing", "close_window"];
 

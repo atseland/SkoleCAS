@@ -1,11 +1,12 @@
 //! Sammenslåing av dra- og gliderkommandoer i motorkøen. Henger motoren etter pekeren, trengs bare
 //! den nyeste posisjonen: en eldre kommando for samme objekt i samme bevegelse hoppes over og får
-//! svaret til den nyere. Alt annet kjøres i den rekkefølgen det kom.
+//! svaret til den nyere. Det samme gjelder tegninger av samme visning når bare lesinger står
+//! imellom. Alt annet kjøres i den rekkefølgen det kom.
 
 use std::collections::VecDeque;
 
 use serde_json::Value;
-use skolecas_api::contract::{READ_COMMANDS, SUPERSEDABLE_COMMANDS};
+use skolecas_api::contract::{READ_COMMANDS, SUPERSEDABLE_COMMANDS, SUPERSEDABLE_READS};
 
 /// Én motorkommando i kø, med dem som venter på svaret.
 pub struct Job<R> {
@@ -20,8 +21,15 @@ fn supersedes<R>(newer: &Job<R>, older: &Job<R>) -> bool {
         let value = older.args.get(key);
         value.is_some_and(|v| !v.is_null()) && value == newer.args.get(key)
     };
-    SUPERSEDABLE_COMMANDS.contains(&older.command.as_str())
-        && older.command == newer.command
+    let command = older.command.as_str();
+    if older.command != newer.command {
+        return false;
+    }
+    if SUPERSEDABLE_READS.contains(&command) {
+        // En nyere tegning av samme visning; utsnittet kan være et annet.
+        return same("view");
+    }
+    SUPERSEDABLE_COMMANDS.contains(&command)
         && same("id")
         // Uten bevegelsesnummer er hver kommando sitt eget angresteg.
         && same("gesture")
@@ -127,5 +135,38 @@ mod tests {
         ] {
             assert_eq!(replies(vec![a, b]), [vec![1], vec![2]]);
         }
+    }
+
+    fn draw(view: &str, xmin: f64, reply: u32) -> Job<u32> {
+        let args = json!({ "view": view, "viewport": { "xmin": xmin } });
+        Job { command: "draw_list".to_owned(), args, replies: vec![reply] }
+    }
+
+    #[test]
+    fn only_the_newest_drawing_of_a_view_runs() {
+        let mut queue: VecDeque<_> =
+            [draw("graphics", 0.0, 1), other("objects", 2), draw("graphics", 1.0, 3)].into();
+        let names: Vec<_> = std::iter::from_fn(|| next(&mut queue))
+            .map(|j| (j.command, j.args["viewport"]["xmin"].clone(), j.replies))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("objects".to_owned(), serde_json::Value::Null, vec![2]),
+                ("draw_list".to_owned(), json!(1.0), vec![3, 1]),
+            ]
+        );
+    }
+
+    #[test]
+    fn drawings_of_other_views_or_across_changes_are_kept() {
+        let other_view = replies(vec![draw("graphics", 0.0, 1), draw("graphics2", 1.0, 2)]);
+        assert_eq!(other_view, [vec![1], vec![2]]);
+        let across = replies(vec![
+            draw("graphics", 0.0, 1),
+            slide(1, 1.0, Some(5), 2),
+            draw("graphics", 1.0, 3),
+        ]);
+        assert_eq!(across, [vec![1], vec![2], vec![3]]);
     }
 }

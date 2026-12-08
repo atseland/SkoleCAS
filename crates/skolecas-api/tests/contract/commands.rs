@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 use skolecas_api::contract::{
-    READ_COMMANDS, SHELL_COMMANDS, SUPERSEDABLE_COMMANDS, WRITE_COMMANDS,
+    READ_COMMANDS, SHELL_COMMANDS, SUPERSEDABLE_COMMANDS, SUPERSEDABLE_READS, WRITE_COMMANDS,
 };
 use skolecas_api::rpc::{FILE_COMMANDS, FileChooser, call, call_file};
 use skolecas_api::{ErrorDto, Host};
@@ -37,6 +37,9 @@ fn every_command_is_listed_once() {
     assert_eq!(unique.len(), all.len(), "en kommando står i flere lister");
     for command in SUPERSEDABLE_COMMANDS {
         assert!(WRITE_COMMANDS.contains(command), "{command} endrer noe og må stå som skriving");
+    }
+    for command in SUPERSEDABLE_READS {
+        assert!(READ_COMMANDS.contains(command), "{command} må bare lese");
     }
 }
 
