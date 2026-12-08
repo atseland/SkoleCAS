@@ -55,7 +55,9 @@ impl Report {
         }
     }
 
-    fn finish(self) {
+    /// `max_refused` er taket på ærlige avslag: dagens antall. En motor som avslår flere oppgaver
+    /// enn før, feiler testen selv om ingen svar er gale.
+    fn finish(self, max_refused: usize) {
         eprintln!(
             "== {}: {} oppgaver, {} gale, {} avvist",
             self.name,
@@ -70,6 +72,12 @@ impl Report {
             eprintln!("  GALT    {w}");
         }
         assert!(self.wrong.is_empty(), "{} gale svar i {}", self.wrong.len(), self.name);
+        assert!(
+            self.refused.len() <= max_refused,
+            "{} avslag i {}, taket er {max_refused}",
+            self.refused.len(),
+            self.name
+        );
     }
 }
 
@@ -101,7 +109,7 @@ fn equations() {
             })
         });
     }
-    report.finish();
+    report.finish(7);
 }
 
 #[test]
@@ -124,7 +132,7 @@ fn required_solutions() {
             if ok { Ok(None) } else { Err(format!("fikk {got:?}, ventet {want:?}")) }
         });
     }
-    report.finish();
+    report.finish(0);
 }
 
 #[test]
@@ -138,7 +146,7 @@ fn inequalities() {
             })
         });
     }
-    report.finish();
+    report.finish(6);
 }
 
 #[test]
@@ -151,7 +159,7 @@ fn systems() {
             judged(skolecas_cas::solve(&e, &[]), |sols| oracle::system(items, &sols))
         });
     }
-    report.finish();
+    report.finish(3);
 }
 
 #[test]
@@ -169,7 +177,7 @@ fn derivatives() {
             })
         });
     }
-    report.finish();
+    report.finish(0);
 }
 
 #[test]
@@ -181,7 +189,7 @@ fn integrals() {
             judged(skolecas_cas::integrate(&e, "x"), |g| oracle::is_derivative(&g, &e, "x"))
         });
     }
-    report.finish();
+    report.finish(7);
 }
 
 #[test]
@@ -219,7 +227,7 @@ fn definite_integrals() {
             })
         });
     }
-    report.finish();
+    report.finish(24);
 }
 
 #[test]
@@ -237,7 +245,7 @@ fn limits() {
             })
         });
     }
-    report.finish();
+    report.finish(28);
 }
 
 #[test]
@@ -257,7 +265,7 @@ fn transforms() {
             });
         }
     }
-    report.finish();
+    report.finish(0);
 }
 
 /// Formler fra fysikk og matematikk: skal løses, og betingelsene kontrolleres med parametre av
@@ -291,7 +299,7 @@ fn formulas() {
             oracle::conditional(&e, var, &sols, assumed).map(|()| None)
         });
     }
-    report.finish();
+    report.finish(0);
 }
 
 /// Svar med fasit for de betingede løsningene og de nye kommandoene.
@@ -326,7 +334,6 @@ const EXPECTED: &[(&str, &str)] = &[
     ("Løs(sign(x) > 0; x)", "{x > 0}"),
     ("Løs(sign(x - 2) <= 0; x)", "{x <= 2}"),
     ("Løs(sign(x) != 0; x)", "{x < 0, x > 0}"),
-    ("Løs(sign(x^2 - 4) = 1 or x > 5; x)", ""),
     ("Substituer(Løs(sqrt(x) = a; x); a = 3)", "x = 9"),
     ("NLøs(x^2 = 4, 0 <= x <= 5; x)", "x = 2"),
     ("NLøs(x^2 = 4, 0 <= x <= 5)", "x = 2"),
@@ -358,14 +365,14 @@ const EXPECTED: &[(&str, &str)] = &[
 #[test]
 fn expected_answers() {
     let mut report = Report::new("påkrevde svar");
-    for (input, want) in EXPECTED.iter().filter(|(_, want)| !want.is_empty()) {
+    for (input, want) in EXPECTED {
         report.run(input, move || match command(input) {
             Ok(got) if skolecas_cas::display_text(&got) == *want => Ok(None),
             Ok(got) => Err(format!("fikk {}, ventet {want}", skolecas_cas::display_text(&got))),
             Err(e) => Err(e.to_string()),
         });
     }
-    report.finish();
+    report.finish(0);
     let latex = command("Løs(sqrt(x) = v; x)").unwrap();
     assert_eq!(skolecas_cas::display_latex(&latex), r"\{x = v^{2} \text{ når } v \geq 0\}");
     // Den lagrede formen kan leses tilbake av tolken.
@@ -389,7 +396,7 @@ fn sign_inequalities() {
             oracle::inequality(&e, "x", &v).map(|()| None)
         });
     }
-    report.finish();
+    report.finish(0);
 }
 
 #[test]
@@ -404,7 +411,7 @@ fn partial_fractions() {
             oracle::partial_form(&out, "x").map(|()| None)
         });
     }
-    report.finish();
+    report.finish(0);
 }
 
 #[test]
@@ -487,7 +494,7 @@ fn sums_and_products() {
             Ok(None)
         });
     }
-    report.finish();
+    report.finish(0);
 }
 
 /// Kommandoer med fasit: hvert tilfelle ga tidligere et galt eller ufullstendig svar.
@@ -649,7 +656,7 @@ fn regressions() {
             Err(_) => Ok(None),
         });
     }
-    report.finish();
+    report.finish(0);
 }
 
 /// Utmultipliserte, dårlig kondisjonerte polynomer: flyttall alene ga helt gale røtter.
@@ -692,7 +699,7 @@ fn ill_conditioned_polynomials() {
             });
         }
     }
-    report.finish();
+    report.finish(0);
 }
 
 /// Antiderivert, ulikheter og røtter som tidligere var gale.
@@ -739,7 +746,7 @@ fn regression_oracle() {
             judged(skolecas_cas::solve(&e, &["x".into()]), |v| oracle::equation(&e, "x", &v))
         });
     }
-    report.finish();
+    report.finish(3);
 }
 
 #[test]
@@ -786,7 +793,7 @@ fn hostile_sizes() {
             Ok(None)
         });
     }
-    report.finish();
+    report.finish(5);
 }
 
 /// Trær dypere enn tolken lager avvises før de når de rekursive delene av motoren.
@@ -868,7 +875,7 @@ fn analysis() {
             })
         });
     }
-    report.finish();
+    report.finish(34);
 }
 
 /// Trær tett oppunder dybdegrensen regnes på en egen stakk og må ikke sprenge kallerens.
@@ -1115,5 +1122,5 @@ fn differential_equations() {
         ode_task(&mut report, e.to_owned(), "x", "y", vec![(0, 1.0, 0.5)], false);
         ode_task(&mut report, e.to_owned(), "x", "y", vec![(0, 1.0, -2.0)], false);
     }
-    report.finish();
+    report.finish(65);
 }

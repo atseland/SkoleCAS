@@ -361,11 +361,6 @@ pub fn nsolve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
     })
 }
 
-/// Numerisk løsning med Newtons metode fra `start`.
-pub fn nsolve_near(expr: &Expr, var: &str, start: f64) -> Result<Vec<Solution>> {
-    budget::run(&[expr], || solve::numeric_near(&as_equations(expr), var, start))
-}
-
 /// Alle numeriske løsninger i `[a, b]`.
 pub fn nsolve_interval(expr: &Expr, var: &str, a: f64, b: f64) -> Result<Vec<Solution>> {
     budget::run(&[expr], || solve::numeric_roots(&as_equations(expr), var, Some((a, b))))

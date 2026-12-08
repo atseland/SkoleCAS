@@ -421,9 +421,7 @@ fn a_regression_gives_an_object_with_the_coefficients_the_dialog_shows() {
         call(&mut h, "sheet_paste", json!({ "cell": "A1", "text": data }));
         let range = json!({ "range": "A1:B6", "model": model });
         let dialog = call(&mut h, "stats_regression", range.clone());
-        if dialog["status"] != "ok" {
-            continue;
-        }
+        assert_eq!(dialog["status"], "ok", "{model}: {dialog}");
         let formula = dialog["result"]["formula"]["text"].as_str().unwrap().to_owned();
         let added = call(&mut h, "stats_to_graphics", range);
         assert_eq!(added["status"], "ok", "{model}: {added}");

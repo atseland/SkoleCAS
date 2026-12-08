@@ -112,9 +112,9 @@ mod tests {
         }
     }
 
-    /// Det som ikke er et polynom, og randtilfellene, for kjeglesnitt og grafsøk.
+    /// Det som ikke er et polynom, og randtilfellene, for kjeglesnitt.
     #[test]
-    fn what_conics_and_searches_refuse() {
+    fn what_conics_refuse() {
         let conic = |text: &str| quadratic(&parse(text).unwrap(), &EmptyEnv);
         assert_eq!(conic("x^0 + y"), None);
         assert_eq!(conic("x/(y - y)"), None);

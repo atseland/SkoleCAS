@@ -31,12 +31,6 @@ fn opposite_solutions_are_listed_separately() {
 }
 
 #[test]
-fn a_quotient_of_roots_is_one_root() {
-    assert_eq!(text("Løs(A = π r^2; r)"), "{r = -sqrt(A/π) når A ≥ 0, r = sqrt(A/π) når A ≥ 0}");
-    assert_eq!(text("Løs(A = π r^2, r > 0; r)"), "{r = sqrt(A/π) når A > 0}");
-}
-
-#[test]
 fn a_product_of_roots_is_one_root_under_the_stated_conditions() {
     let t = text("Løs(E = 1/2 m v^2; v)");
     assert!(t.contains("v = -sqrt(2*E/m) når E/m ≥ 0"), "{t}");

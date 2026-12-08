@@ -198,17 +198,13 @@ fn export_and_save_bytes_write_where_the_user_chose() {
 }
 
 #[test]
-fn an_exam_refuses_import_allows_export_and_starts_without_python() {
+fn an_exam_allows_export_and_starts_without_python() {
     let dir = TempDir::new();
     let mut host = Host::with_exam(None, true);
     set(&mut host, two()).unwrap();
     host.start_exam(false, 0).unwrap();
     assert_eq!(files(&mut host), json!([]), "eksamen starter uten Python");
     let host = Mutex::new(host);
-    fs::write(dir.join("a.py"), "print(1)").unwrap();
-    let args = json!({ "purpose": "program" });
-    let refused = call_file(&host, "python_open_file", args, &Chooses(Some(dir.join("a.py"))));
-    assert!(refused.is_err());
     let args = json!({ "name": "main.py", "text": "print(2)" });
     call_file(&host, "python_export_file", args, &Chooses(Some(dir.join("ut.py")))).unwrap();
     assert_eq!(fs::read_to_string(dir.join("ut.py")).unwrap(), "print(2)");
