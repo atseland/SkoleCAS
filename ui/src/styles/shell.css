@@ -175,6 +175,7 @@ header {
 /* Kortene står på papir med 12 pikslers mellomrom. */
 .workspace {
   position: relative;
+  display: flex;
   flex: 1;
   gap: 12px;
   min-height: 0;

@@ -64,7 +64,7 @@ for (const scheme of ["light", "dark"]) {
     it("Visning åpen, merknad fra sanntidssjekken, side ved side", async () => {
       await app.setCode("print(raduis)\nx = 1");
       await app.page.locator(".cm-lintRange-error").waitFor();
-      await app.page.getByRole("button", { name: "Visning" }).click();
+      await app.page.locator(".workspace").getByRole("button", { name: "Visning" }).click();
       assert.deepEqual(await scan(), []);
       await app.page.keyboard.press("Escape");
     });

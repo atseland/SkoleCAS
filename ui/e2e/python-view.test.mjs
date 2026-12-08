@@ -16,7 +16,7 @@ after(() => app?.stop());
 
 const panel = () => app.page.locator(".python-panel");
 const button = (name) => app.page.getByRole("button", { name, exact: true });
-const viewButton = () => app.page.getByRole("button", { name: "Visning" });
+const viewButton = () => app.page.locator(".workspace").getByRole("button", { name: "Visning" });
 const codeSize = () => panel().evaluate((el) => getComputedStyle(el).getPropertyValue("--code-size").trim());
 
 async function runCode(code) {
