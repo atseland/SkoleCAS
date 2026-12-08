@@ -14,6 +14,7 @@ import { fail } from "../state";
 import { inform } from "../toast";
 import "../styles/calculator.css";
 import Formula from "./Formula";
+import KeyboardToggle from "./KeyboardToggle";
 import { KeyFace } from "./MathKeyboard";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines, { SIGNS } from "./ResultLines";
@@ -265,6 +266,7 @@ export default function CalculatorPanel() {
           autocapitalize="off"
           spellcheck={false}
         />
+        <KeyboardToggle />
         <button type="submit" class="primary">
           {t("calc.run")}
         </button>

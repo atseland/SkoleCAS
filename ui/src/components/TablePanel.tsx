@@ -2,7 +2,7 @@
 // Verdiene regnes ut i Rust og følger gliderne.
 import { createEffect, createSignal, For, Index, Show } from "solid-js";
 import { errorText, t, type Key } from "../i18n";
-import { panels, togglePanel } from "../layout";
+import { setDrill } from "../layout";
 import { change, fail, revision } from "../state";
 import { mainInput } from "./A11yAnnouncer";
 import "../styles/table.css";
@@ -77,7 +77,7 @@ function Values() {
 
   /** Vis algebrafeltet, som tabellen har byttet ut, og sett markøren i det. */
   function toAlgebra() {
-    if (!panels().includes("algebra")) togglePanel("algebra");
+    setDrill(undefined);
     queueMicrotask(() => mainInput()?.focus());
   }
 

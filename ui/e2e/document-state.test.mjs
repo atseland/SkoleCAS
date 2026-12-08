@@ -53,7 +53,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     );
   };
   const openSheet = async () => {
-    await t.side("Regneark");
+    await t.show("Regneark");
     await cell("A1").waitFor();
     await t.idle();
   };
@@ -164,14 +164,14 @@ describe("Dokumenttilstand, angring og flyt", () => {
     const row = () => t.page.locator("[data-row]").first();
     await row().click({ modifiers: ["ControlOrMeta"], position: { x: 40, y: 8 } });
     await t.page.locator("[data-row].marked").waitFor();
-    await t.side("Verditabell");
+    await t.show("Verditabell");
     const box = () => t.page.getByRole("group", { name: "Funksjoner" }).getByRole("checkbox");
     await box().uncheck();
     await newDocument();
-    await t.side("Utforsk");
+    await t.show("Utforsk");
     await t.type("g(x) = x");
     assert.equal(await t.page.locator("[data-row].marked").count(), 0);
-    await t.side("Verditabell");
+    await t.show("Verditabell");
     assert.equal(await box().isChecked(), true);
   });
 
@@ -194,11 +194,11 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   it("tegner lerretet med de nye fargene straks temaet byttes", async () => {
     await t.idle();
-    const theme = () => t.page.getByRole("button", { name: /^Fargetema:/ });
-    await t.press(theme());
+    await t.chooseTheme("Lyst");
     // Motorkallene holdes igjen, så ingen senere henting tegner lerretet på nytt.
     const held = await hold(() => true);
-    await theme().click();
+    // Visning står åpen fra forrige valg; klikket går uten å vente på motoren.
+    await t.page.getByRole("dialog", { name: "Visning" }).getByRole("button", { name: "Mørkt", exact: true }).click();
     await t.page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
     await t.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const found = await t.page.evaluate(() => {

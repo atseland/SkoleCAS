@@ -1,0 +1,269 @@
+/* Skallet: toppfelt, kort på papir med fast bredde, panelhode og Visning. Bruker designets klasser
+   (design/components.css) og tokens. Importeres sist i App.tsx. */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--papir);
+  color: var(--blekk);
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+header {
+  position: relative;
+  z-index: var(--z-navigator);
+}
+
+/* Toppfeltet ligger rett på papir. */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: 64px;
+  padding: 0 12px 0 16px;
+  background: var(--papir);
+  color: var(--blekk);
+  font-size: 17px;
+}
+
+.topbar .merke {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 800 21px/1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.logo {
+  width: 32px;
+  height: 32px;
+}
+
+.topbar-left {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.filknapp {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.filtekst {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.filnavn {
+  max-width: 16em;
+  overflow: hidden;
+  font: 700 16px/1.2 var(--font-tekst);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filstatus {
+  font: 500 13px/1.2 var(--font-tekst);
+  color: var(--blekk-dempet);
+  white-space: nowrap;
+}
+
+.apps {
+  display: flex;
+  flex: 1 1 auto;
+  align-self: stretch;
+  justify-content: center;
+  min-width: 0;
+}
+
+.apps [role="tablist"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.apps .hovedfane {
+  flex: 0 0 auto;
+}
+
+.topbar-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.skille {
+  width: 1px;
+  height: 24px;
+  margin: 0 6px;
+  background: var(--linje);
+}
+
+/* Under denne bredden er det ikke plass til alt på én linje; arbeidsområdene får sin egen. */
+@media (max-width: 1339px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .topbar-left {
+    margin-right: auto;
+  }
+
+  .apps {
+    flex: 1 1 100%;
+    order: 10;
+    padding-bottom: 6px;
+  }
+}
+
+/* Visning: en flate under knappen, ikke en modal dialog. */
+.visning {
+  position: absolute;
+  top: calc(100% - 6px);
+  right: 12px;
+  z-index: var(--z-menu);
+  width: min(392px, calc(100vw - 24px));
+  max-height: calc(100vh - 80px);
+  gap: 18px;
+  padding: 24px;
+  overflow-y: auto;
+  border-color: var(--kontur);
+}
+
+.visning h2 {
+  font-size: 20px;
+}
+
+.lenkeknapp {
+  align-self: flex-start;
+  min-height: 0;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 2px solid var(--blekk);
+  border-radius: 0;
+  background: none;
+  color: var(--blekk);
+  font: 700 17px/1.3 var(--font-tekst);
+  cursor: pointer;
+}
+
+/* Kortene står på papir med 12 pikslers mellomrom. */
+.workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-height: 0;
+  padding: 0 12px 12px;
+  overflow: hidden;
+}
+
+.workspace > .panel {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-l);
+  background: var(--flate);
+  overflow: hidden;
+}
+
+.workspace > .panel-fast {
+  flex: 0 0 var(--bredde);
+}
+
+.panel-slot {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.panel-slot[hidden] {
+  display: none;
+}
+
+.panelhode h2 {
+  min-width: 0;
+  font-size: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panelhode.med-tilbake {
+  padding-left: 8px;
+}
+
+/* Tastaturet ligger over grafikken, ikke over panelet; uten grafikk nederst over hele flaten. */
+.workspace > .panel > .keyboard {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: var(--z-local-top);
+}
+
+.workspace > .keyboard {
+  position: absolute;
+  inset: auto 12px 12px;
+  z-index: var(--z-local-top);
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-l);
+}
+
+.input-row .keyboard-toggle,
+.cas-row form .keyboard-toggle {
+  flex: none;
+}
+
+.cas-row form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cas-row form .field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Smale vinduer og stor forstørring: kortene kommer under hverandre. */
+@media (max-width: 899px) {
+  .workspace {
+    flex-direction: column;
+    overflow: auto;
+  }
+
+  .workspace > .panel,
+  .workspace > .panel-fast {
+    flex: 0 0 auto;
+    height: max(420px, 80vh);
+  }
+}

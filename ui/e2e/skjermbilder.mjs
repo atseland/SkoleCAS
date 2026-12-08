@@ -25,8 +25,7 @@ const t = await start();
 try {
   await t.reset();
   await t.page.setViewportSize({ width: 1440, height: 900 });
-  const nav = t.page.getByRole("navigation", { name: "Velg app" });
-  const names = (await nav.getByRole("button").allInnerTexts()).map((s) => s.trim()).filter(Boolean);
+  const names = (await t.tabs().getByRole("tab").allInnerTexts()).map((s) => s.trim()).filter(Boolean);
 
   // Eksempelinnhold.
   await t.app("Graf");
@@ -38,6 +37,14 @@ try {
     await field.fill("Løs(x^2 - 2 = 0)");
     await t.idle();
     await field.press("Enter");
+    await t.idle();
+  }
+
+  // Regneark med noen celler.
+  if (names.includes("Regneark")) {
+    await t.app("Regneark");
+    await t.page.getByRole("grid").first().click();
+    await t.page.keyboard.type("1\t2\t3\n");
     await t.idle();
   }
 
@@ -53,6 +60,13 @@ try {
       console.log(path);
     }
   }
+  // Visning-menyen åpen over Graf.
+  await t.emulateMedia({ colorScheme: "light" });
+  await t.app("Graf");
+  await t.press(t.page.getByRole("button", { name: "Visning", exact: true }));
+  await t.page.mouse.move(0, 0);
+  await t.page.screenshot({ path: resolve(dir, "visning-lys.png") });
+  console.log(resolve(dir, "visning-lys.png"));
   if (t.errors.length) console.error(t.errors);
 } finally {
   await t.stop();

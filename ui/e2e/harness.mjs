@@ -128,7 +128,7 @@ export async function start({ args = [] } = {}) {
   /** En ny nettleserkontekst: tomt lager, ingen tidtakere eller kall fra før. */
   async function open() {
     context = await browser.newContext({
-      viewport: { width: 1280, height: 800 },
+      viewport: { width: 1440, height: 900 },
       locale: "nb-NO",
       colorScheme: "light",
     });
@@ -251,6 +251,8 @@ export async function start({ args = [] } = {}) {
   /** Skjermpunktet til et punkt i koordinatsystemet, med utgangsutsnittet. */
   async function screen(x, y) {
     await idle();
+    // Under 900 px ruller siden; flaten må være i synet for at musen treffer.
+    await canvas().scrollIntoViewIfNeeded();
     const box = await canvas().boundingBox();
     return [box.x + box.width / 2 + x * SCALE, box.y + box.height / 2 - y * SCALE];
   }
@@ -318,17 +320,47 @@ export async function start({ args = [] } = {}) {
     await button.click();
     await idle();
   }
-  const app = (name) =>
-    press(page.getByRole("navigation", { name: "Velg app" }).getByRole("button", { name }));
+  /** Fanene i toppfeltet: arbeidsområdene. Ordet «Arbeidsområde» er navnet på listen på bokmål. */
+  const tabs = () => page.getByRole("tablist", { name: /^(Arbeidsområde|Workspace)$/ });
+  const app = (name) => press(tabs().getByRole("tab", { name, exact: true }));
   const tool = (name) => press(page.getByRole("button", { name, exact: true }));
-  /** Vis panelet fra sidefeltet; står det alt framme, skjer ingenting. */
-  const side = async (name) => {
-    const button = page
-      .getByRole("navigation", { name: "Paneler" })
-      .getByRole("button", { name, exact: true });
+  /**
+   * Vis det som før lå i venstremenyen. Verditabell og Steg for steg åpnes inne i Utforsk (tilbakepilen
+   * går tilbake), Regneark og CAS er arbeidsområder. Står det alt framme, skjer ingenting.
+   */
+  const show = async (name) => {
     await idle();
-    if ((await button.getAttribute("aria-pressed")) !== "true") await press(button);
+    if (name === "Regneark" || name === "CAS") return app(name);
+    if (name === "Utforsk") {
+      if (!(await page.locator(".panel-algebra").count())) return app("Graf");
+      const back = page.getByRole("button", { name: "Tilbake til Utforsk", exact: true });
+      if (await back.count()) await press(back);
+      return;
+    }
+    if (name === "Verktøy") {
+      if (!(await page.locator(".panel-tools").count())) return app("Geometri");
+      return;
+    }
+    if (name === "Verditabell" || name === "Steg for steg") {
+      const shown = page.locator(".panelhode h2", { hasText: new RegExp(`^${name}$`) });
+      if (await shown.count()) return;
+      // Knappene står i Utforsk (Verditabell) og i Geometri (Steg for steg).
+      if (name === "Steg for steg" && !(await page.locator(".panel-tools").count())) await app("Geometri");
+      else if (!(await page.locator(".panel-algebra").count())) await app("Graf");
+      return press(page.locator(".panelhode").getByRole("button", { name, exact: true }));
+    }
+    throw new Error(`show(«${name}») finnes ikke`);
   };
+  /** Bytt språk i Innstillinger → Generelt (språkvelgeren i toppfeltet er borte), og bruk valget. */
+  async function language(id) {
+    await idle();
+    await page.keyboard.press("Control+,");
+    const box = page.getByRole("dialog");
+    await box.waitFor();
+    await box.locator("select").first().selectOption(id);
+    await box.locator("button[type=submit]").click();
+    await closed(box);
+  }
 
   async function typeAll(...texts) {
     for (const text of texts) await type(text);
@@ -355,8 +387,23 @@ export async function start({ args = [] } = {}) {
   /** Velg i Arkiv-menyen. */
   async function menu(item, { exact = true } = {}) {
     await idle();
-    await page.getByRole("button", { name: "Arkiv" }).click();
+    await page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
     await page.getByRole("menuitem", { name: item, exact }).click();
+    await idle();
+  }
+
+  /** Åpne Visning (om den ikke står åpen) og gi flaten. */
+  async function view() {
+    const box = page.getByRole("dialog", { name: /^(Visning|View)$/ });
+    if (!(await box.count())) await press(page.getByRole("button", { name: /^(Visning|View)/ }));
+    await box.waitFor();
+    return box;
+  }
+
+  /** Velg fargetema i Visning: `Lyst`, `Mørkt` eller `Som systemet`. */
+  async function chooseTheme(name) {
+    const box = await view();
+    await press(box.getByRole("button", { name, exact: true }));
     await idle();
   }
 
@@ -417,7 +464,7 @@ export async function start({ args = [] } = {}) {
     errors.length = 0;
     await open();
     await page.goto(url);
-    await page.getByRole("navigation", { name: "Velg app" }).waitFor();
+    await tabs().waitFor();
     await idle();
     if (start) {
       await app(start);
@@ -441,7 +488,9 @@ export async function start({ args = [] } = {}) {
     idle,
     until,
     press,
-    side,
+    show,
+    language,
+    tabs,
     canvas,
     screen,
     click,
@@ -455,6 +504,8 @@ export async function start({ args = [] } = {}) {
     dialog,
     closed,
     menu,
+    view,
+    chooseTheme,
     written,
     app,
     tool,

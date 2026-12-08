@@ -21,8 +21,8 @@ export const PANELS = [
 ] as const;
 export type PanelId = (typeof PANELS)[number];
 
-/** Panelene i venstre sidefelt. Utenfor perspektivmodus vises ett av dem om gangen. */
-export const SIDE_PANELS: PanelId[] = ["cas", "algebra", "tools", "table", "sheet", "protocol"];
+/** Det som kan åpnes inne i Utforsk-panelet, med tilbakepil i panelhodet. */
+export type Drill = "table" | "protocol";
 
 export interface ToolGroup {
   title: Key;
@@ -46,7 +46,7 @@ export const PRESETS: Record<AppId, Preset> = {
     ],
   },
   geometry: {
-    panels: ["tools", "graphics"],
+    panels: ["algebra", "tools", "graphics"],
     tools: [
       MOVE,
       { title: "group.points", tools: ["point", "pointOnObject", "midpoint", "intersect"] },
@@ -68,7 +68,7 @@ export const PRESETS: Record<AppId, Preset> = {
   },
   threeD: {
     // Verktøyene har samme plass som i Geometri.
-    panels: ["tools", "graphics3d"],
+    panels: ["algebra", "tools", "graphics3d"],
     tools: [
       MOVE,
       { title: "group.points", tools: ["point", "intersect"] },
@@ -86,76 +86,81 @@ export const PRESETS: Record<AppId, Preset> = {
   probability: { panels: ["probability"], tools: [] },
   calculator: { panels: ["calculator"], tools: [] },
   // Python-panelet er to felter (kode og resultat) og trenger bredden, så delappen viser det alene.
-  // Grafikk legges til ved siden av i perspektivmodus.
   python: { panels: ["python"], tools: [] },
 };
-
-const presets = () =>
-  Object.fromEntries(APPS.map((a) => [a, [...PRESETS[a].panels]])) as Record<AppId, PanelId[]>;
 
 /** Delappen appen starter i, og som «Nytt» og eksamen gir (dokumenter uten lagret oppsett). */
 export const DEFAULT_APP: AppId = "cas";
 export const [app, setAppSignal] = createSignal<AppId>(DEFAULT_APP);
 export const [tool, setTool] = createSignal("move");
-export const [perspective, setPerspective] = createSignal(false);
-const [layouts, setLayouts] = createSignal(presets());
-export const [weights, setWeights] = createSignal<Partial<Record<PanelId, number>>>({});
+/** Delappene der grafikken kan skjules; i de andre er den alltid framme (eller finnes ikke). */
+export const HIDEABLE_GRAPHICS: readonly AppId[] = ["cas", "sheet"];
+const [hiddenGraphics, setHiddenGraphics] = createSignal<Partial<Record<AppId, boolean>>>({});
+/** Verditabell eller Steg for steg, åpnet inne i Utforsk. */
+export const [drill, setDrill] = createSignal<Drill>();
 
-export const panels = () => layouts()[app()];
+/** Panelene som vises, fra venstre mot høyre. Oppsettet er fast for hver delapp. */
+export const panels = (): PanelId[] =>
+  PRESETS[app()].panels.filter((p) => p !== "graphics" || !hiddenGraphics()[app()]);
 
-/** Regneark og forklaring trenger mer plass enn andre sidepaneler, og CAS er hovedsaken i CAS. */
-const wide = (panel: PanelId) => panel === "sheet" || panel === "protocol" || (panel === "cas" && app() === "cas");
+/** Bredden i piksler ved 1440; paneler uten bredde deler resten av plassen. */
+const WIDTHS: Partial<Record<AppId, Partial<Record<PanelId, number>>>> = {
+  graph: { algebra: 440 },
+  geometry: { algebra: 440, tools: 168 },
+  threeD: { algebra: 440, tools: 168 },
+  cas: { cas: 580 },
+  sheet: { sheet: 680 },
+};
+export const widthOf = (panel: PanelId): number | undefined => WIDTHS[app()]?.[panel];
 
-export const weight = (panel: PanelId) =>
-  weights()[panel] ?? (wide(panel) ? 2 : SIDE_PANELS.includes(panel) ? 1 : 2.2);
+export const graphicsHideable = () => HIDEABLE_GRAPHICS.includes(app());
+export const graphicsShown = () => panels().some((p) => p.startsWith("graphics"));
+export const toggleGraphics = () =>
+  setHiddenGraphics((all) => ({ ...all, [app()]: !all[app()] }));
 
 export function setApp(next: AppId) {
   setAppSignal(next);
+  setDrill(undefined);
   setTool("move");
 }
 
-const setPanels = (next: PanelId[]) => setLayouts((all) => ({ ...all, [app()]: next }));
-
-export function togglePanel(panel: PanelId) {
-  const current = panels();
-  if (current.includes(panel)) {
-    setPanels(current.filter((p) => p !== panel));
-  } else if (SIDE_PANELS.includes(panel)) {
-    const rest = perspective() ? current : current.filter((p) => !SIDE_PANELS.includes(p));
-    const at = rest.findIndex((p) => !SIDE_PANELS.includes(p));
-    setPanels(at < 0 ? [...rest, panel] : [...rest.slice(0, at), panel, ...rest.slice(at)]);
-  } else {
-    setPanels([...current, panel]);
+/** Gjør panelet synlig der det hører hjemme; bytter delapp om dette oppsettet ikke har det. */
+export function showPanel(panel: PanelId) {
+  if (panel === "graphics") {
+    if (hiddenGraphics()[app()]) toggleGraphics();
+    return;
   }
+  if (panel === "table" || panel === "protocol") {
+    if (!PRESETS[app()].panels.includes("algebra")) setApp("graph");
+    setDrill(panel);
+    return;
+  }
+  if (panel === "algebra" && drill()) setDrill(undefined);
+  if (panels().includes(panel)) return;
+  const home = APPS.find((a) => PRESETS[a].panels.includes(panel));
+  if (home) setApp(home);
 }
 
-export function resetLayout() {
-  setPanels([...PRESETS[app()].panels]);
-  setWeights({});
-}
-
-/** Delappen og panelene slik de lagres med dokumentet. */
+/** Delappen og panelene slik de lagres med dokumentet. Alle har samme vekt; bredden er fast. */
 export const layoutState = () => ({
   app: app(),
-  perspective: perspective(),
-  panels: panels().map((id) => ({ id, size: weight(id) })),
+  perspective: false,
+  panels: panels().map((id) => ({ id, size: 1 })),
 });
 
-export function restoreLayout(state: {
-  app: string;
-  perspective: boolean;
-  panels: { id: string; size: number }[];
-}) {
+/** Eldre filer kan ha perspektiver og andre paneler; her brukes bare delappen og om grafikken vises. */
+export function restoreLayout(state: { app: string; perspective: boolean; panels: { id: string; size: number }[] }) {
   const next = APPS.find((a) => a === state.app);
   const known = state.panels.filter((p) => (PANELS as readonly string[]).includes(p.id));
   if (!next || known.length === 0) return;
   if (next !== app()) setApp(next);
-  setPerspective(state.perspective);
-  setPanels(known.map((p) => p.id as PanelId));
-  setWeights((all) => ({ ...all, ...Object.fromEntries(known.map((p) => [p.id, p.size])) }));
+  const shown = known.some((p) => p.id === "graphics");
+  setHiddenGraphics((all) => ({ ...all, [next]: HIDEABLE_GRAPHICS.includes(next) && !shown }));
 }
 
 /** Et dokument uten lagret oppsett (nytt, eksamen, første oppstart) starter i `DEFAULT_APP`. */
 export function showDefaultApp() {
   if (app() !== DEFAULT_APP) setApp(DEFAULT_APP);
+  setDrill(undefined);
+  setHiddenGraphics({});
 }

@@ -97,10 +97,9 @@ export default function Icon(props: { name: string }) {
 export function Logo() {
   return (
     <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="var(--logo-bg)" />
-      <path d="M6 7v19h20" fill="none" stroke="var(--logo-axis)" stroke-width="2" />
-      <path d="M8 22C13 22 13 9 17 9s4 9 9 9" fill="none" stroke="#fff" stroke-width="2.5" />
-      <circle cx="17" cy="9" r="3" fill="var(--logo-dot)" />
+      <rect x="0.5" y="0.5" width="31" height="31" rx="9" fill="#0d2044" stroke="#44b6ad" stroke-opacity="0.35" />
+      <path d="M7 22c3.5 0 4.5-11 9-11s5.5 11 9 11" fill="none" stroke="#44b6ad" stroke-width="2.6" stroke-linecap="round" />
+      <circle cx="16" cy="11" r="2.6" fill="#f1b555" />
     </svg>
   );
 }

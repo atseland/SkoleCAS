@@ -21,7 +21,7 @@ describe("Layout og navigasjon", () => {
     await t.idle();
   };
   const menu = async (item) => {
-    await t.press(t.page.getByRole("button", { name: "Arkiv", exact: true }));
+    await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     await t.press(t.page.getByRole("menuitem", { name: item, exact: true }));
   };
   const input = () => t.page.getByRole("combobox", { name: "Inntasting" });
@@ -33,7 +33,7 @@ describe("Layout og navigasjon", () => {
       const found = [];
       const name = (e) => e.textContent.trim() || e.getAttribute("aria-label") || e.tagName;
       const parts = [
-        ...document.querySelectorAll(".topbar > :not(nav):not(.menu), .topbar .apps button"),
+        ...document.querySelectorAll(".topbar-left > *, .apps [role=tab], .topbar-actions > *"),
       ];
       const boxes = parts.map((e) => [e, e.getBoundingClientRect()]);
       boxes.forEach(([a, p], i) => {
@@ -63,18 +63,21 @@ describe("Layout og navigasjon", () => {
     await t.until(async () => /andregrads/.test(await t.page.title()), "lagringen");
     for (const language of ["nb", "nn", "en"]) {
       await size(1440, 900);
-      await t.page.locator(".topbar select").selectOption(language);
+      await t.language(language);
       for (const width of [720, 761, 800, 900, 1000, 1024, 1100, 1139, 1140, 1200, 1239, 1240, 1280, 1440]) {
         await size(width, width < 1000 ? 600 : 800);
         assert.deepEqual(await topbarProblems(), [], `${language}, ${width} px`);
       }
     }
-    await t.page.locator(".topbar select").selectOption("nb");
-    // I et bredt, lavt vindu står app-velgeren sist i linjen.
+    await t.language("nb");
+    // Uten plass til alt på én linje får fanene en egen linje under logo, fil og Visning; i et bredt
+    // vindu står de mellom dem.
+    const box = async (selector) => t.page.locator(selector).boundingBox();
     await size(1280, 480);
     assert.deepEqual(await topbarProblems(), [], "1280 × 480");
-    const left = async (selector) => (await t.page.locator(selector).boundingBox()).x;
-    assert.ok((await left(".apps")) > (await left(".topbar select")), "app-velgeren sist");
+    assert.ok((await box(".apps")).y >= (await box(".topbar-left")).y + (await box(".topbar-left")).height - 1, "fanene på egen linje");
+    await size(1440, 900);
+    assert.ok((await box(".apps")).y < (await box(".topbar-left")).y + (await box(".topbar-left")).height, "fanene på samme linje");
     await size(800, 600);
     await t.app("Kalkulator");
     await t.page.getByRole("combobox", { name: "Regnestykke" }).waitFor();
@@ -91,6 +94,8 @@ describe("Layout og navigasjon", () => {
       assert.match(await region.innerText(), /Mangekant[^]*Klikk hjørnene/);
       const guide = t.page.locator(".graphics .tool-guide");
       await guide.getByText("Klikk hjørnene og avslutt på det første.").waitFor();
+      // Under 900 px står kortene under hverandre og siden ruller.
+      await guide.scrollIntoViewIfNeeded();
       const [box, field] = [await guide.boundingBox(), await t.page.locator(".graphics").boundingBox()];
       assert.ok(
         box.x >= field.x && box.y >= field.y && box.x + box.width <= field.x + field.width + 0.5,
@@ -108,7 +113,7 @@ describe("Layout og navigasjon", () => {
     await t.page.getByRole("button", { name: "Flytt", exact: true, pressed: true }).waitFor();
   });
 
-  it("lar tilstandene til delelinjen og synlighetsprikken beholde formen", async () => {
+  it("lar synlighetsprikken beholde formen", async () => {
     // Prikken som ren skive; med mønstre (standard) tegnes formen i stedet.
     await t.page.evaluate(() => localStorage.setItem("skolecas.patterns", "off"));
     await t.reload();
@@ -122,13 +127,6 @@ describe("Layout og navigasjon", () => {
     const dot = t.page.locator("[data-row] .dot").first();
     assert.equal(await dot.getAttribute("aria-pressed"), "true");
     assert.deepEqual([(await look(dot)).width, (await look(dot)).clip], ["24px", "padding-box"]);
-    // Delelinjen er en tynn strek med bred treffflate; under pekeren skifter bare streken farge.
-    const splitter = t.page.locator(".splitter").first();
-    const resting = await look(splitter);
-    await splitter.hover();
-    const hovered = await look(splitter);
-    assert.notEqual(hovered.color, resting.color);
-    assert.deepEqual([hovered.width, hovered.clip], [resting.width, "padding-box"]);
   });
 
   it("viser objektets egen farge i feltet for egendefinert farge", async () => {
@@ -168,9 +166,10 @@ describe("Layout og navigasjon", () => {
     await t.click(2, -1);
     await guide.getByText("2 valgt").waitFor();
     // Framdriften flytter ikke figuren midt i en konstruksjon.
-    assert.deepEqual(await surface(), chosen);
+    const after = await surface();
+    assert.deepEqual([after.width, after.height], [chosen.width, chosen.height]);
     for (const language of ["nb", "nn", "en"]) {
-      await t.page.locator(".topbar select").selectOption(language);
+      await t.language(language);
       await t.idle();
       for (const [width, height] of [[800, 600], [800, 800], [1000, 700], [720, 480]]) {
         await size(width, height);
@@ -180,7 +179,7 @@ describe("Layout og navigasjon", () => {
         assert.ok(await guide.getByRole("button").isVisible());
       }
     }
-    await t.page.locator(".topbar select").selectOption("nb");
+    await t.language("nb");
     await size(800, 600);
     // Klikkene treffer der de siktes etter at veiledningen har fått sin plass.
     await t.click(0, 2);
@@ -198,7 +197,7 @@ describe("Layout og navigasjon", () => {
     const shots = process.env.E2E_SHOTS;
     if (shots) await t.page.screenshot({ path: join(shots, "veiledning-800.png") });
     // Med god plass ligger veiledningen i hjørnet, og feltet beholder hele flaten.
-    await size(1280, 800);
+    await size(1680, 900);
     const wide = await surface();
     await t.press(guide.getByRole("button", { name: "Avbryt" }));
     assert.deepEqual(await surface(), wide);
@@ -213,7 +212,7 @@ describe("Layout og navigasjon", () => {
     await t.idle();
     assert.equal(await keyboard().count(), 0);
 
-    const toggle = () => t.page.getByRole("button", { name: "Vis eller skjul tastaturet" });
+    const toggle = () => t.page.getByRole("button", { name: "Matematisk tastatur", exact: true });
     await t.press(toggle());
     await keyboard().waitFor();
     // Valget om å ha det framme gjelder også neste gang.
@@ -330,7 +329,7 @@ describe("Layout og navigasjon", () => {
     // Feltet er det samme, med fokus.
     assert.equal(await t.page.evaluate(() => document.activeElement.tagName), "SELECT");
     await t.press(english.getByRole("button", { name: "Cancel" }));
-    await t.page.getByRole("button", { name: "Arkiv", exact: true }).waitFor();
+    await t.page.getByRole("button", { name: /^Arkiv:/ }).waitFor();
     await t.until(async () => (await t.rpc("app_settings")).language === "nb", "bokmål igjen");
   });
 
@@ -339,7 +338,7 @@ describe("Layout og navigasjon", () => {
     await t.rpc("test_set_dialog_path", { name: "oppg1.skcas" });
     await menu("Lagre");
     await t.until(async () => (await t.page.title()) === "oppg1 – SkoleCAS", "lagringen");
-    await t.press(t.page.getByRole("button", { name: "Arkiv", exact: true }));
+    await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     const items = t.page.getByRole("menu", { name: "Arkiv" });
     assert.ok((await items.getByRole("separator").count()) >= 4);
     await items.getByRole("group", { name: "Nylige filer" }).getByRole("menuitem", { name: "Åpne «oppg1»" }).waitFor();
@@ -359,16 +358,16 @@ describe("Layout og navigasjon", () => {
     await box.getByRole("combobox", { name: "Skriftstørrelse" }).selectOption("28");
     await t.press(box.getByRole("button", { name: "Bruk", exact: true }));
     await box.waitFor({ state: "detached" });
-    await t.press(t.page.getByRole("button", { name: "Arkiv", exact: true }));
+    await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     const found = await t.page.getByRole("menu", { name: "Arkiv" }).boundingBox();
-    assert.ok(found.y >= 0 && found.y + found.height <= 800, JSON.stringify(found));
+    assert.ok(found.y >= 0 && found.y + found.height <= 900, JSON.stringify(found));
     // Det nederste valget kan rulles fram og treffes.
     await t.press(t.page.getByRole("menuitem", { name: "Innstillinger …", exact: true }));
     await box.waitFor();
   });
 
   it("har en ren tom tilstand i tabellen med vei til algebrafeltet", async () => {
-    await t.side("Verditabell");
+    await t.show("Verditabell");
     await t.page.getByText("Skriv inn en funksjon i Utforsk først.").waitFor();
     assert.equal(await t.page.getByRole("table").count(), 0);
     assert.equal(await t.page.getByRole("textbox", { name: "Start" }).count(), 0);

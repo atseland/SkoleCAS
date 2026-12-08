@@ -1,3 +1,4 @@
+import KeyboardToggle from "./KeyboardToggle";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { api, type ObjectDto } from "../api";
 import { documentEpoch } from "../documentScope";
@@ -194,6 +195,7 @@ export default function AlgebraPanel() {
           autocapitalize="off"
           spellcheck={false}
         />
+        <KeyboardToggle />
         <button type="submit" class="primary">
           {t("algebra.add")}
         </button>

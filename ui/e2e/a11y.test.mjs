@@ -109,11 +109,7 @@ const submit = async (field, key = "Enter") => {
   await t.idle();
   await field.press(key);
 };
-const panel = async (name) => {
-  await t.idle();
-  await t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name }).click();
-  await t.idle();
-};
+const panel = (name) => t.show(name);
 
 /** Gå gjennom fanene i en åpen dialog og undersøk hver av dem. */
 async function tabs(box, name) {
@@ -177,7 +173,7 @@ const SCENARIOS = {
     await submit(field);
     await t.page.locator("output[data-exact]").first().waitFor();
     await check(name);
-    await t.page.getByRole("button", { name: "Vis eller skjul tastaturet" }).click();
+    await t.page.getByRole("button", { name: "Matematisk tastatur" }).click();
     await check(`${name}, matematisk tastatur`);
   },
   Regneark: async (name) => {
@@ -213,12 +209,11 @@ const SCENARIOS = {
   },
   Verktøypanel: async (name) => {
     await t.app("Geometri");
-    await t.page.getByRole("button", { name: "Perspektiver" }).click();
-    await check(`${name} og perspektiver`);
+    await check(name);
   },
   "Meny, forslag og fullføring": async (name) => {
     await seed(["f(x) = x^2"]);
-    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    await t.page.getByRole("button", { name: /^Arkiv:/ }).click();
     await t.page.getByRole("menu").waitFor();
     await check(`${name}: arkivmeny`);
     await t.page.keyboard.press("Escape");
@@ -246,7 +241,7 @@ const SCENARIOS = {
     await tabs(t.dialog(/^Egenskaper/), name);
   },
   "Dialog hjelp": async (name) => {
-    await t.page.getByRole("button", { name: "Kommandohjelp" }).click();
+    await t.menu("Hjelp og hurtigtaster", { exact: false });
     const box = t.dialog("Kommandohjelp");
     await box.waitFor();
     await check(name);
@@ -495,7 +490,7 @@ function keyboardTests() {
   });
 
   it("holder fokus i dialoger og gir det tilbake", async () => {
-    const file = t.page.getByRole("button", { name: "Arkiv" });
+    const file = t.page.getByRole("button", { name: /^Arkiv:/ });
     await file.focus();
     await press("Enter");
     const item = t.page.getByRole("menuitem", { name: "Innstillinger …" });
@@ -516,7 +511,7 @@ function keyboardTests() {
     }
     await press("Escape");
     await t.dialog("Innstillinger").waitFor({ state: "detached" });
-    await focusIs(/^Arkiv$/, "fokus tilbake");
+    await focusIs(/^Arkiv:/, "fokus tilbake");
   });
 
   for (const app of ["Graf", "Geometri", "CAS", "Sannsynlighet", "Kalkulator", "3D"]) {

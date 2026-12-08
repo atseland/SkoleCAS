@@ -1,7 +1,20 @@
-// Panelene side om side, med skillelinjer som kan dras.
+// Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
 import { For, lazy, Match, Show, Switch } from "solid-js";
 import { t } from "../i18n";
-import { panels, setWeights, weight, type PanelId } from "../layout";
+import { keyboardOpen } from "../keyboard";
+import {
+  app,
+  drill,
+  graphicsHideable,
+  graphicsShown,
+  panels,
+  setDrill,
+  toggleGraphics,
+  widthOf,
+  type PanelId,
+} from "../layout";
+import MathKeyboard from "./MathKeyboard";
+import Panelhode from "./Panelhode";
 import AlgebraPanel from "./AlgebraPanel";
 import AngleBadge from "./AngleBadge";
 import CalculatorPanel from "./CalculatorPanel";
@@ -18,25 +31,20 @@ const SpaceView = lazy(() => import("./SpaceView"));
 // CodeMirror og Ruff lastes først når Python-panelet vises, og Pyodide startes først da.
 const PythonPanel = lazy(() => import("./PythonPanel"));
 
-/** Smaleste panel, i piksler. */
-const MIN_WIDTH = 240;
-const KEY_STEP = 24;
-
-/** Paneler der det regnes med vinkler. Kalkulatoren har egne knapper for enheten. */
-const ANGLED: PanelId[] = ["algebra", "cas", "sheet", "table"];
-
-/** Merket står i hvert panel som regner; vises ingen av dem, i det første grafikkpanelet. */
-function badged(panel: PanelId) {
-  if (ANGLED.includes(panel)) return true;
-  if (panels().some((p) => ANGLED.includes(p))) return false;
-  return panel === panels().find((p) => p.startsWith("graphics"));
-}
-
 function Content(props: { panel: PanelId }) {
   return (
     <Switch fallback={<p class="hint">{t("panel.later")}</p>}>
       <Match when={props.panel === "algebra"}>
-        <AlgebraPanel />
+        {/* Utforsk beholder teksten og valget mens Verditabell eller Steg for steg er åpen. */}
+        <div class="panel-slot" hidden={drill() !== undefined}>
+          <AlgebraPanel />
+        </div>
+        <Show when={drill() === "table"}>
+          <TablePanel />
+        </Show>
+        <Show when={drill() === "protocol"}>
+          <ProtocolPanel />
+        </Show>
       </Match>
       <Match when={props.panel === "tools"}>
         <ToolsPanel />
@@ -56,14 +64,8 @@ function Content(props: { panel: PanelId }) {
       <Match when={props.panel === "graphics2"}>
         <GraphicsView view="graphics2" />
       </Match>
-      <Match when={props.panel === "protocol"}>
-        <ProtocolPanel />
-      </Match>
       <Match when={props.panel === "sheet"}>
         <SheetPanel />
-      </Match>
-      <Match when={props.panel === "table"}>
-        <TablePanel />
       </Match>
       <Match when={props.panel === "python"}>
         <PythonPanel />
@@ -75,79 +77,98 @@ function Content(props: { panel: PanelId }) {
   );
 }
 
-function Splitter(props: { left: PanelId; right: PanelId }) {
-  let element!: HTMLDivElement;
-  let start: { x: number; left: number; right: number } | undefined;
+const ICON = {
+  table: "M3 5h18v14H3zM3 10h18M11 5v14",
+  protocol: "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v4M4 12h2l-2 3h2",
+  graphics: "M3 4h18v16H3zM6 16c3-8 5-8 6-4s3 4 6-4",
+};
+const Glyph = (props: { d: string }) => (
+  <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+    <path d={props.d} />
+  </svg>
+);
 
-  const widths = () => ({
-    left: (element.previousElementSibling as HTMLElement).offsetWidth,
-    right: (element.nextElementSibling as HTMLElement).offsetWidth,
-  });
-
-  /** Flytt skillet `delta` piksler; summen av de to vektene er uendret. */
-  function resize(from: { left: number; right: number }, delta: number) {
-    const total = from.left + from.right;
-    if (total < 2 * MIN_WIDTH) return;
-    const left = Math.min(total - MIN_WIDTH, Math.max(MIN_WIDTH, from.left + delta));
-    const sum = weight(props.left) + weight(props.right);
-    setWeights((all) => ({
-      ...all,
-      [props.left]: (sum * left) / total,
-      [props.right]: (sum * (total - left)) / total,
-    }));
-  }
-
+/** Panelhodet for panelene som har ett; grafikken og Python har ingen (tittelen er bare for skjermlesere). */
+function Header(props: { panel: PanelId }) {
+  const algebra = () => props.panel === "algebra";
+  const title = () => (algebra() && drill() ? t(`panel.${drill()!}`) : t(`panel.${props.panel}`));
   return (
-    <div
-      ref={element}
-      class="splitter"
-      role="separator"
-      tabindex="0"
-      aria-orientation="vertical"
-      aria-label={t("panel.resize")}
-      aria-valuenow={Math.round((100 * weight(props.left)) / (weight(props.left) + weight(props.right)))}
-      aria-valuemin="0"
-      aria-valuemax="100"
-      onPointerDown={(event) => {
-        element.setPointerCapture(event.pointerId);
-        start = { x: event.clientX, ...widths() };
-      }}
-      onPointerMove={(event) => start && resize(start, event.clientX - start.x)}
-      onLostPointerCapture={() => (start = undefined)}
-      onKeyDown={(event) => {
-        const step = { ArrowLeft: -KEY_STEP, ArrowRight: KEY_STEP }[event.key];
-        if (!step) return;
-        event.preventDefault();
-        resize(widths(), step);
-      }}
-    />
+    <Panelhode
+      title={title()}
+      back={
+        algebra() && drill()
+          ? { label: t("panel.algebra"), onClick: () => setDrill(undefined) }
+          : undefined
+      }
+    >
+      <Show when={["algebra", "cas", "sheet"].includes(props.panel)}>
+        <AngleBadge />
+      </Show>
+      <Show when={algebra() && !drill()}>
+        <Show when={app() === "geometry"}>
+          <button
+            type="button"
+            class="tekstknapp"
+            aria-pressed="false"
+            onClick={() => setDrill("protocol")}
+          >
+            <Glyph d={ICON.protocol} />
+            {t("panel.protocol")}
+          </button>
+        </Show>
+        <button
+          type="button"
+          class="ikonknapp"
+          aria-label={t("panel.table")}
+          title={t("panel.table")}
+          onClick={() => setDrill("table")}
+        >
+          <Glyph d={ICON.table} />
+        </button>
+      </Show>
+      <Show when={graphicsHideable() && ["cas", "sheet"].includes(props.panel)}>
+        <button
+          type="button"
+          class="ikonknapp"
+          aria-pressed={graphicsShown()}
+          aria-label={t("panel.showGraphics")}
+          title={graphicsShown() ? t("panel.hideGraphics") : t("panel.showGraphics")}
+          onClick={toggleGraphics}
+        >
+          <Glyph d={ICON.graphics} />
+        </button>
+      </Show>
+    </Panelhode>
   );
 }
 
+const HEADED: PanelId[] = ["algebra", "cas", "sheet", "tools", "probability", "calculator"];
+
 export default function Workspace() {
+  const grid = (panel: PanelId) => panel === "graphics" || panel === "graphics3d";
   return (
-    <main class="workspace">
-      <Show when={panels().length > 0} fallback={<p class="hint">{t("panel.empty")}</p>}>
-        <For each={panels()}>
-          {(panel, index) => (
-            <>
-              <Show when={index() > 0}>
-                <Splitter left={panels()[index() - 1]} right={panel} />
-              </Show>
-              <section
-                class={`panel panel-${panel}`}
-                style={{ flex: `${weight(panel)} 1 0px` }}
-                aria-label={t(`panel.${panel}`)}
-              >
-                <h2>{t(`panel.${panel}`)}</h2>
-                <Show when={badged(panel)}>
-                  <AngleBadge />
-                </Show>
-                <Content panel={panel} />
-              </section>
-            </>
-          )}
-        </For>
+    <main class="workspace kropp">
+      <For each={panels()}>
+        {(panel) => (
+          <section
+            class={`panel panel-${panel}`}
+            classList={{ "panel-fast": widthOf(panel) !== undefined }}
+            style={widthOf(panel) ? { "--bredde": `${widthOf(panel)}px` } : undefined}
+            aria-label={t(`panel.${panel}`)}
+          >
+            <Show when={HEADED.includes(panel)} fallback={<h2 class="visually-hidden">{t(`panel.${panel}`)}</h2>}>
+              <Header panel={panel} />
+            </Show>
+            <Content panel={panel} />
+            <Show when={grid(panel) && keyboardOpen()}>
+              <MathKeyboard />
+            </Show>
+          </section>
+        )}
+      </For>
+      {/* Uten grafikk (Kalkulator, skjult grafikk) ligger tastaturet nederst over hele flaten. */}
+      <Show when={keyboardOpen() && !graphicsShown()}>
+        <MathKeyboard />
       </Show>
     </main>
   );

@@ -35,7 +35,7 @@ describe("Elev- og lærerflyt", () => {
   const copyRegression = async (rows) => {
     await t.rpc("sheet_paste", { cell: "A1", text: rows.map((r) => r.join("\t")).join("\n") });
     await t.reload();
-    await t.side("Regneark");
+    await t.show("Regneark");
     const address = t.page.getByRole("textbox", { name: "Celle eller område" });
     await address.fill(`A1:B${rows.length}`);
     await address.press("Enter");
@@ -64,7 +64,7 @@ describe("Elev- og lærerflyt", () => {
     }, "utsnittet rundt dataene");
 
   it("zoomer til dataene, navngir punktene og kvitterer med angre", async () => {
-    await size(800, 600);
+    await size(900, 600);
     const rows = [[20, 31], [22, 36], [25, 41], [29, 50]];
     await copyRegression(rows);
     await toast().getByText("Punktene (data1) og modellen f er kopiert til grafikken.").waitFor();
@@ -80,7 +80,7 @@ describe("Elev- og lærerflyt", () => {
 
     // En lang rad som fortsetter utenfor panelet, har et tegn i kanten.
     await copyRegression(rows);
-    await t.side("Utforsk");
+    await t.show("Utforsk");
     const clip = t.page.locator("[data-row]").first().locator(".clip").first();
     await clip.locator(".clip-mark").waitFor();
     assert.equal(await clip.getAttribute("data-more"), "true");
@@ -171,7 +171,7 @@ describe("Elev- og lærerflyt", () => {
     await calc.press("Enter");
     await check(t.page.locator(".calc-note"));
     // Setningen rundt formelen følger språket.
-    await t.page.locator(".topbar select").selectOption("en");
+    await t.language("en");
     await t.page.locator(".calc-note").getByText("Complex solutions (CSolve):", { exact: false }).waitFor();
     await t.page.locator(".calc-note .katex").waitFor();
     assert.deepEqual(await violations(), []);
@@ -195,7 +195,7 @@ describe("Elev- og lærerflyt", () => {
       const edge = await group.evaluate((e) => e.getBoundingClientRect().right);
       assert.ok(boxes.every((b) => !b.clipped && b.right <= edge + 0.5), JSON.stringify(boxes));
     }
-    await size(800, 600);
+    await size(900, 600);
     await row.focus();
     const more = row.getByRole("button", { name: "Mer …" });
     await more.click();
@@ -205,35 +205,24 @@ describe("Elev- og lærerflyt", () => {
     await menu.waitFor({ state: "detached" });
     assert.equal(await focused(more), true);
     await more.click();
-    await t.press(menu.getByRole("menuitem", { name: "Skjæring med y-aksen" }));
-    await t.until(async () => (await t.objects()).length === 3, "skjæringspunktet");
+    await t.press(menu.getByRole("menuitem", { name: "Skjæring mellom to grafer" }));
+    // g(x) = x og f(x) = x² − 4 krysser hverandre to steder.
+    await t.until(async () => (await t.objects()).length === 4, "skjæringspunktene");
   });
 
-  it("sier hva CAS-panelet og perspektivene er, og kaller verditabellen det samme", async () => {
-    await t.side("CAS");
-    await t.page.getByText("Samme CAS-rader som i del-appen CAS.").waitFor();
+  it("kaller verditabellen det samme i tittel og knapp", async () => {
+    await t.page.getByRole("button", { name: "Verditabell", exact: true }).waitFor();
+    await t.show("Verditabell");
+    await t.page.locator(".panelhode h2", { hasText: /^Verditabell$/ }).waitFor();
     assert.deepEqual(await violations(), []);
-    await t.press(t.page.getByRole("button", { name: "Åpne CAS-appen" }));
-    await t.page.locator(".cas-shared").waitFor({ state: "detached" });
-    const apps = t.page.getByRole("navigation", { name: "Velg app" });
-    assert.equal(await apps.getByRole("button", { name: "CAS" }).getAttribute("aria-current"), "true");
-
-    await t.app("Graf");
-    await t.press(t.page.getByRole("button", { name: "Perspektiver" }));
-    await t.page.locator(".perspectives-help").getByText("side om side").waitFor();
-    await t.page.getByRole("group", { name: "Paneler" }).getByRole("checkbox", { name: "Verditabell" }).waitFor();
-    assert.deepEqual(await violations(), []);
-    await t.press(t.page.getByRole("button", { name: "Perspektiver" }));
-    await t.side("Verditabell");
-    await t.page.getByRole("region", { name: "Verditabell", exact: true }).waitFor();
   });
 
   it("har egne verktøy under samme navn i Arkiv og verktøypanelet", async () => {
-    await t.side("Verktøy");
+    await t.show("Verktøy");
     const section = t.page.locator(".custom-tools");
     await section.getByRole("heading", { name: "Egne verktøy" }).waitFor();
     const inPanel = await section.locator(".custom-tools-actions button").allInnerTexts();
-    await t.press(t.page.getByRole("button", { name: "Arkiv", exact: true }));
+    await t.press(t.page.getByRole("button", { name: /^(Arkiv|File):/ }));
     const group = t.page.getByRole("menu", { name: "Arkiv" }).getByRole("group", { name: "Egne verktøy" });
     assert.deepEqual(await group.getByRole("menuitem").allInnerTexts(), inPanel);
     await t.page.keyboard.press("Escape");
@@ -241,7 +230,7 @@ describe("Elev- og lærerflyt", () => {
 
   it("gir fokus tilbake til Arkiv etter utskrift valgt med musen", async () => {
     await t.type("a = 1");
-    const file = t.page.getByRole("button", { name: "Arkiv", exact: true });
+    const file = t.page.getByRole("button", { name: /^(Arkiv|File):/ });
     await t.menu("Skriv ut …");
     const view = t.dialog("Utskrift");
     await view.waitFor();

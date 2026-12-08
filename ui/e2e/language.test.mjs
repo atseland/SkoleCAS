@@ -18,8 +18,7 @@ describe("Språkbytte", () => {
   });
 
   const language = async (id) => {
-    await t.page.locator(".topbar select").selectOption(id);
-    await t.idle();
+    await t.language(id);
   };
   const button = (name) => t.page.getByRole("button", { name, exact: true }).first();
   const casAnswers = async () => (await t.rpc("cas_rows")).map((r) => r.output?.text ?? "");

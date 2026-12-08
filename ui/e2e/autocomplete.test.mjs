@@ -149,8 +149,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await t.page.locator('.calc-row output[data-exact="4"]').waitFor();
 
     await t.app("Graf");
-    await t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name: "Regneark" }).click();
-    await t.idle();
+    await t.show("Regneark");
     const formula = combo("Formellinje");
     await formula.click();
     await write(formula, "Snit");
@@ -181,7 +180,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   it("finner Nullpunkt i hjelpen, og eksempelet kan regnes ut", async () => {
     // Brukerens f skal ikke overskrives av eksempelet.
     await t.type("f(x) = x + 100");
-    await t.page.getByRole("button", { name: "Kommandohjelp" }).click();
+    await t.menu("Hjelp og hurtigtaster", { exact: false });
     await help().getByRole("searchbox", { name: "Søk i kommandoer" }).fill("Nullpunkt");
     // Treffene velger selv det beste når de kommer; da skal de være kommet før det velges for hånd.
     await t.idle();
@@ -203,7 +202,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   });
 
   it("viser det som brukes mest øverst i hjelpen og konstantene for seg", async () => {
-    await t.page.getByRole("button", { name: "Kommandohjelp" }).click();
+    await t.menu("Hjelp og hurtigtaster", { exact: false });
     const commands = help().getByRole("list", { name: "Kommandoer" });
     await commands.getByRole("button").first().waitFor();
     await t.idle();
@@ -233,9 +232,9 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     assert.deepEqual(algebra.map(([h]) => h), ["", "Konstanter"]);
     await t.page.keyboard.press("Escape");
     await help().waitFor({ state: "detached" });
-    await t.page.locator(".topbar select").selectOption("en");
+    await t.language("en");
     await t.idle();
-    await t.page.getByRole("button", { name: "Command help" }).click();
+    await t.menu("Help and keyboard shortcuts", { exact: false });
     const english = t.page.getByRole("dialog", { name: "Command help" });
     await english.getByRole("heading", { name: "Frequently used" }).waitFor();
     await english.getByRole("heading", { name: "Constants" }).waitFor();

@@ -14,7 +14,7 @@ describe("Feil på valgt språk", () => {
   beforeEach(() => t.reset());
   afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
 
-  const language = (id) => t.page.locator(".topbar select").selectOption(id);
+  const language = (id) => t.language(id);
 
   /** Skriv noe motoren avviser, og vent på forklaringen. */
   async function refused(text) {
@@ -75,6 +75,8 @@ describe("Feil på valgt språk", () => {
     await language("nn");
     await t.rpc("test_set_dialog_path", { name: "finst-ikkje.skcas" });
     await t.page.keyboard.press("Control+o");
+    // Innstillinger-dialogen rører dokumentets valg, så Åpne spør først om endringene.
+    await t.press(t.page.getByRole("dialog").getByRole("button", { name: "Ikkje lagre" }));
     await t.page.getByText(/^Kunne ikkje opne: Kunne ikkje lese eller skrive «.*finst-ikkje\.skcas»: /).waitFor();
 
     const refusal = await t.rpc("open", { path: null }).catch((e) => e.error);

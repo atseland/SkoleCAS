@@ -15,13 +15,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const panelButton = (name) =>
-    t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name });
-  const panel = async (name) => {
-    await t.idle();
-    await panelButton(name).click();
-    await t.idle();
-  };
+  const panel = (name) => t.show(name);
   const cell = (name) => t.page.locator(`[data-cell="${name}"]`);
   const editor = () => t.page.locator(".sheet-editor");
   const formula = () => t.page.getByRole("combobox", { name: "Formellinje" });
@@ -38,10 +32,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     t.until(async () => (await cell(name).textContent()) === text, `at ${name} viser «${text}»`);
   const open = async () => {
     await t.idle();
-    // Knappen veksler, og dokumentet kan alt ha regnearket framme etter en omlasting.
-    if ((await panelButton("Regneark").getAttribute("aria-pressed")) !== "true") {
-      await panel("Regneark");
-    }
+    // Dokumentet kan alt ha regnearket framme etter en omlasting; da gjør fanen ingenting.
+    await panel("Regneark");
     await cell("A1").waitFor();
     await t.idle();
   };
@@ -208,7 +200,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal((await points(objects[0].id)).length, 4);
     assert.ok((await t.drawList()).some((i) => i.type === "polyline" && i.object === objects[1].id));
     // Angreknappen ved grafikken; kvitteringen har sin egen.
-    await t.page.locator('.icon-button[aria-label="Angre"]').click();
+    await t.page.locator("header").getByRole("button", { name: "Angre" }).click();
     await t.until(async () => (await t.objects()).length === 0, "ett angresteg");
   });
 
@@ -349,8 +341,6 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   it("oppdaterer regnearket og tabellen mens glideren flyttes", async () => {
     await t.type("fart := 2");
     await t.type("g(x) = fart x");
-    // Med perspektiver står panelene side om side, så ingenting bygges opp på nytt.
-    await t.page.getByRole("button", { name: "Perspektiver" }).click();
     await open();
     await cell("A1").click();
     await t.page.keyboard.type("=fart*10");
@@ -360,9 +350,13 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     const table = t.page.getByRole("table", { name: "Verditabell" });
     const last = () => table.locator("tbody tr").last().locator("td").textContent();
     await t.until(async () => (await last()) === "10", "g(5) = 10");
+    // Glideren står i Utforsk; regnearket og tabellen følger den når de kommer fram igjen.
+    await panel("Utforsk");
     await t.page.getByRole("slider", { name: "Glider fart" }).fill("3");
-    await shows("A1", "30");
+    await panel("Verditabell");
     await t.until(async () => (await last()) === "15", "g(5) = 15");
+    await open();
+    await shows("A1", "30");
   });
 
   it("tegner punktene i den manuelle tabellen", async () => {
@@ -381,7 +375,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.getByRole("button", { name: "Fjern rad 1" }).click();
     await t.until(async () => (await points(list.id)).length === 1, "ett punkt");
     // Angring i dokumentet vises i tabellen.
-    await t.page.getByRole("button", { name: "Angre" }).click();
+    await t.page.locator("header").getByRole("button", { name: "Angre" }).click();
     await t.until(async () => (await field("x", 1).inputValue()) === "1", "angringen");
   });
 });

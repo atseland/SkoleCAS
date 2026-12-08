@@ -151,7 +151,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
 
   it("lagrer utsnitt og paneler med dokumentet", async () => {
     // Et bytte av appens valg i et urørt dokument må ikke stoppe lagringen av utsnittet.
-    await t.page.getByRole("button", { name: /^Fargetema/ }).click();
+    await t.chooseTheme("Mørkt");
     await t.until(async () => (await t.rpc("app_settings")).theme !== null, "appens valg");
     await t.app("Geometri");
     await t.page.getByRole("button", { name: "Punkt", exact: true }).waitFor();
@@ -181,11 +181,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.page.keyboard.press("Control+o");
     await t.until(async () => (await t.objects()).length === 1, "åpningen");
     // Delappen og utsnittet kommer tilbake.
-    await t.page
-      .getByRole("navigation", { name: "Velg app" })
-      .getByRole("button", { name: "Geometri", exact: true })
-      .and(t.page.locator('[aria-current="true"]'))
-      .waitFor();
+    await t.tabs().getByRole("tab", { name: "Geometri", exact: true, selected: true }).waitFor();
     // Koordinatene regnes ut når pekeren flyttes, så utsnittet må være på plass først.
     await t.idle();
     const box = await t.canvas().boundingBox();
@@ -314,12 +310,11 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.idle();
     assert.equal((await t.objects()).length, 0);
     // Eksamen starter i CAS, også når dokumentet før lå i Graf.
-    const cas = t.page.getByRole("navigation", { name: "Velg app" }).getByRole("button", { name: "CAS" });
-    await t.until(async () => (await cas.getAttribute("aria-current")) === "true", "CAS under eksamen");
+    await t.tabs().getByRole("tab", { name: "CAS", exact: true, selected: true }).waitFor();
     await t.app("Graf");
 
     // Eksisterende filer kan verken velges i menyen eller åpnes gjennom motoren.
-    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    await t.page.getByRole("button", { name: /^Arkiv:/ }).click();
     assert.equal(await t.page.getByRole("menuitem", { name: /^Åpne/ }).count(), 0);
     await t.page.keyboard.press("Escape");
     await assert.rejects(t.rpc("open", { path: null }), /eksamensmodus/);

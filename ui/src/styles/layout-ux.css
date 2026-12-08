@@ -1,41 +1,4 @@
 /* Layout og navigasjon. Importeres sist i App.tsx. */
-
-/* App-knappene krympes aldri; navnet på dokumentet viker først. */
-.apps button {
-  flex: 0 0 auto;
-}
-
-.topbar > button,
-.topbar select,
-.topbar h1 {
-  flex: 0 0 auto;
-}
-
-.document {
-  flex: 0 1000 auto;
-  min-width: 3em;
-}
-
-/* Under denne bredden er det ikke plass til alt på én linje; app-velgeren får sin egen. */
-@media (max-width: 1239px) {
-  .topbar {
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-
-  .apps {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    order: 10;
-  }
-
-  .document {
-    flex: 1 1 3em;
-    max-width: none;
-    text-align: right;
-  }
-}
-
 /* Klikk går gjennom til figuren, unntatt på «Avbryt». */
 .tool-guide {
   position: absolute;
@@ -90,7 +53,7 @@
 
 /* I et smalt grafikkfelt ville hjørnet dekket figuren: veiledningen står da som en stripe over
    tegneflaten. Høyden rommer framdriften, så figuren ikke flytter seg mens det velges. */
-@container (max-width: 760px) {
+@container (max-width: 800px) {
   .graphics > .tool-guide:not(.idle) {
     position: static;
     display: grid;
@@ -244,11 +207,6 @@
   font-size: 12px;
 }
 
-.topbar .menu-label,
-.topbar .menu-heading {
-  white-space: nowrap;
-}
-
 .dialog-subtitle {
   margin: -6px 0 12px;
   max-width: 100%;
@@ -354,11 +312,4 @@
 
 .empty-state .hint {
   padding-inline: 0;
-}
-
-.perspectives-help {
-  flex: 1 0 100%;
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
 }

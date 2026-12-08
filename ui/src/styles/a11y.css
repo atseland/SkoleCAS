@@ -229,52 +229,6 @@ label:has(> input[type="radio"]) {
     min-height: 100vh;
   }
 
-  .topbar {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  /* Bredden på app-velgeren settes i layout-ux.css; dette gjelder også brede, lave vinduer. */
-  .apps {
-    flex-wrap: wrap;
-    order: 10;
-  }
-
-  .body {
-    flex-direction: column;
-  }
-
-  .sidebar {
-    flex-direction: row;
-    flex-wrap: wrap;
-    width: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .sidebar button {
-    padding: 6px 8px;
-  }
-
-  .sidebar .keyboard-toggle {
-    margin-top: 0;
-  }
-
-  .workspace {
-    flex-direction: column;
-    overflow: visible;
-  }
-
-  .workspace > .panel {
-    flex: 0 0 auto !important;
-    min-width: 0;
-    height: max(360px, 80vh);
-  }
-
-  .splitter {
-    display: none;
-  }
-
   .key-row {
     flex-wrap: wrap;
   }

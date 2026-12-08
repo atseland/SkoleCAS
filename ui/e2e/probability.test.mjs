@@ -57,7 +57,7 @@ describe("Sannsynlighet", () => {
         "Student's t distribution", "Chi-squared distribution (χ²)"],
     };
     for (const [language, expected] of Object.entries(names)) {
-      await t.page.locator(".topbar select").selectOption(language);
+      await t.language(language);
       await t.idle();
       assert.deepEqual(await select.locator("option").allInnerTexts(), expected, language);
     }

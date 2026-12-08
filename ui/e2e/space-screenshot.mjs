@@ -13,7 +13,7 @@ try {
   await t.page.emulateMedia({ colorScheme: process.argv[3] ?? "light" });
   await t.app("3D");
   // 3D åpner med verktøyene.
-  await t.side("Utforsk");
+  await t.show("Utforsk");
   for (const text of [
     "z = (x^2 - y^2) / 8 - 2",
     "M = (-2, 2, 2)",

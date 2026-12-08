@@ -1,7 +1,7 @@
 // Måledata kopiert til grafikken: utsnittet legges rundt punktene, og kopien kvitteres med «Angre».
 import { flowApi } from "./flow";
 import { t } from "./i18n";
-import { panels, togglePanel } from "./layout";
+import { showPanel } from "./layout";
 import { applySettings, docSettings, ratioOf } from "./prefs";
 import type { Camera, Size } from "./render";
 import { change, documentState, fail, objects, pauseAll } from "./state";
@@ -53,7 +53,7 @@ export async function showCopied(ids: number[], points: [number, number][]) {
   const camera = cameras.graphics[0]();
   const settings = docSettings();
   const [data, model] = ids.map((id) => objects().find((o) => o.id === id)?.name ?? "");
-  if (!panels().includes("graphics")) togglePanel("graphics");
+  showPanel("graphics");
   try {
     const unequal = await fit(points);
     const revision = documentState().revision;
