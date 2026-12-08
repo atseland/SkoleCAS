@@ -878,6 +878,10 @@
   "appdata.locked": "The file “{file}” in the app data folder could neither be read nor moved. It will not be overwritten, so changes to it are not saved.",
   "appdata.newerFormat": "The document was made with a newer version of SkoleCAS (file format {version}). Some of its content may be lost if you save over the file.",
   "toolguide.picked": "{count} selected",
+  "toolguide.selected": "{names} selected.",
+  "toolguide.next.point": "Pick one more point.",
+  "toolguide.next.object": "Pick the next object.",
+  "toolguide.next.either": "Pick the next point or object.",
   "toolguide.cancel": "Cancel",
   "layout.group.linesPlanes": "Lines and planes",
   "layout.table.goAlgebra": "Go to Explore",
@@ -1210,5 +1214,8 @@
   "sheet.stats.histogramLabel": "Histogram: {counts} values in each group, from {low} to {high}.",
   "sheet.stats.boxplotLabel": "Box plot: minimum {min}, lower quartile {q1}, median {median}, upper quartile {q3}, maximum {max}.",
   "sheet.stats.copy": "Copy the numbers",
-  "sheet.stats.formula": "Formula"
+  "sheet.stats.formula": "Formula",
+  "layout.splitter": "Panel width",
+  "layout.splitterValue": "Panel width {px} pixels",
+  "layout.splitterHint": "Drag, or use the arrow keys, to change the width. Double-click or Enter restores the default width."
 }

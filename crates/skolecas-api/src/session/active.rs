@@ -1,7 +1,9 @@
 //! Klikkverktøyet som er i bruk. Verktøyene i planet, de egne og de i 3D utelukker hverandre.
 
 use crate::toolbox::{self, ValueQuestion};
-use skolecas_geo::{CustomTool, CustomToolSession, SpaceTool, SpaceToolSession, Tool, ToolSession};
+use skolecas_geo::{
+    CustomTool, CustomToolSession, NextPick, SpaceTool, SpaceToolSession, Tool, ToolSession,
+};
 
 enum Running {
     Plane(ToolSession),
@@ -42,6 +44,11 @@ impl ActiveTool {
             None => Vec::new(),
         };
         ids.iter().map(|id| id.0).collect()
+    }
+
+    /// Hva neste valg bør være. Bare de innebygde planverktøyene vet det.
+    pub(crate) fn next_pick(&self) -> Option<NextPick> {
+        self.plane().and_then(ToolSession::next_pick)
     }
 
     pub(crate) fn pick_count(&self) -> usize {

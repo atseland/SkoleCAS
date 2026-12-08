@@ -178,6 +178,8 @@ pub fn axes(view: &ViewBox, options: AxisOptions) -> Vec<Item3> {
         0f64.clamp(view.min.z, view.max.z),
     );
     let steps: [f64; 3] = std::array::from_fn(|a| tick_step(view.size().get(a), 10.0));
+    // Aksene har få merker (omtrent fem på hele lengden), rutenettet ett for hver enhet.
+    let mark_steps: [f64; 3] = std::array::from_fn(|a| tick_step(view.size().get(a), 5.0));
     if options.grid {
         let style = Style3::color("--grid").with_width(1.0);
         for (along, across) in [(0, 1), (1, 0)] {
@@ -192,23 +194,32 @@ pub fn axes(view: &ViewBox, options: AxisOptions) -> Vec<Item3> {
         }
     }
     if options.axes {
-        for (axis, name) in ["x", "y", "z"].into_iter().enumerate() {
-            let style = Style3 { point_size: 12.0, ..Style3::color(format!("--axis-{name}")) };
+        let axis = Style3::color("--axis").with_width(1.5);
+        let number = Style3 { point_size: 14.0, ..Style3::color("--axis-label") };
+        let name = Style3 { point_size: 24.0, ..Style3::color("--axis") };
+        for (axis_no, label) in ["x", "y", "z"].into_iter().enumerate() {
             let (mut a, mut b) = (origin, origin);
-            a.set(axis, view.min.get(axis));
-            b.set(axis, view.max.get(axis));
-            items.push(Item3::polyline([a, b], style.clone(), None));
-            for t in ticks(view.min.get(axis), view.max.get(axis), steps[axis]) {
-                if (t - origin.get(axis)).abs() < steps[axis] * 1e-6 {
+            a.set(axis_no, view.min.get(axis_no));
+            b.set(axis_no, view.max.get(axis_no));
+            items.push(Item3::polyline([a, b], axis.clone(), None));
+            // Merkestrekene står på tvers av aksen: x og z langs y og x, y langs x.
+            let across = if axis_no == 0 { 1 } else { 0 };
+            let half = view.size().get(across) * 0.012;
+            for t in ticks(view.min.get(axis_no), view.max.get(axis_no), mark_steps[axis_no]) {
+                if (t - origin.get(axis_no)).abs() < mark_steps[axis_no] * 1e-6 {
                     continue;
                 }
                 let mut p = origin;
-                p.set(axis, t);
-                items.push(Item3::label(p, tick_text(t, steps[axis]), style.clone()));
+                p.set(axis_no, t);
+                let (mut lo, mut hi) = (p, p);
+                lo.set(across, p.get(across) - half);
+                hi.set(across, p.get(across) + half);
+                items.push(Item3::polyline([lo, hi], axis.clone(), None));
+                items.push(Item3::label(p, tick_text(t, mark_steps[axis_no]), number.clone()));
             }
             let mut end = b;
-            end.set(axis, view.max.get(axis) + 0.05 * view.size().get(axis));
-            items.push(Item3::label(end, name, style));
+            end.set(axis_no, view.max.get(axis_no) + 0.05 * view.size().get(axis_no));
+            items.push(Item3::label(end, label, name.clone()));
         }
     }
     if options.frame {

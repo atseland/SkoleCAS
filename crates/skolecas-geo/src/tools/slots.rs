@@ -15,6 +15,25 @@ pub enum Slot {
     ObjectOrPoint(fn(ObjectKind) -> bool),
 }
 
+/// Hva neste klikk bør være, grovt, til veiledningen i grensesnittet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NextPick {
+    Point,
+    Object,
+    /// Et eksisterende objekt eller et punkt.
+    Either,
+}
+
+impl From<Slot> for NextPick {
+    fn from(slot: Slot) -> Self {
+        match slot {
+            Slot::Point => NextPick::Point,
+            Slot::Object(_) => NextPick::Object,
+            Slot::ObjectOrPoint(_) => NextPick::Either,
+        }
+    }
+}
+
 fn is_circle(k: ObjectKind) -> bool {
     // Tangentverktøyet virker på begge.
     matches!(k, ObjectKind::Circle | ObjectKind::Conic)

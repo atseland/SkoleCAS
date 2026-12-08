@@ -878,6 +878,10 @@
   "appdata.locked": "Fila «{file}» i datamappa til appen kunne korkje lesast eller flyttast. Ho blir ikkje skriven over, så endringar i henne blir ikkje lagra.",
   "appdata.newerFormat": "Dokumentet er laga med ein nyare versjon av SkoleCAS (filformat {version}). Noko av innhaldet kan gå tapt om du lagrar over fila.",
   "toolguide.picked": "{count} valde",
+  "toolguide.selected": "{names} er vald.",
+  "toolguide.next.point": "Vel eitt punkt til.",
+  "toolguide.next.object": "Vel neste objekt.",
+  "toolguide.next.either": "Vel neste punkt eller objekt.",
   "toolguide.cancel": "Avbryt",
   "layout.group.linesPlanes": "Linjer og plan",
   "layout.table.goAlgebra": "Gå til Utforsk",
@@ -1210,5 +1214,8 @@
   "sheet.stats.histogramLabel": "Histogram: {counts} verdiar i kvar gruppe, frå {low} til {high}.",
   "sheet.stats.boxplotLabel": "Boksplott: minste {min}, nedre kvartil {q1}, median {median}, øvre kvartil {q3}, største {max}.",
   "sheet.stats.copy": "Kopier tala",
-  "sheet.stats.formula": "Formel"
+  "sheet.stats.formula": "Formel",
+  "layout.splitter": "Breidda på panelet",
+  "layout.splitterValue": "Panelbreidd {px} pikslar",
+  "layout.splitterHint": "Dra, eller bruk piltastane, for å endre breidda. Dobbeltklikk eller Enter gir standardbreidda."
 }

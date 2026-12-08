@@ -18,7 +18,7 @@ mod slots;
 pub use resolve::Pick;
 pub(crate) use session::DEFAULT_VIEW;
 pub use session::{PlaneRules, ToolSession};
-pub use slots::Slot;
+pub use slots::{NextPick, Slot};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tool {

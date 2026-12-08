@@ -383,8 +383,8 @@ export default function CasPanel() {
                       </span>
                     </button>
                   </Show>
-                  {/* Slett ligger under Flere; der Flere ikke vises (feil, redigert utkast), står den her. */}
-                  <Show when={slot() && !(!changed(row) && (slot().status === "ok" || slot().shown))}>
+                  {/* Slett er synlig på alle lagrede rader (brukerens valg 2026-12-08, etter lærerinnspill). */}
+                  <Show when={slot()}>
                     <button
                       type="button"
                       class="ikonknapp"

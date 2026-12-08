@@ -21,9 +21,9 @@ use crate::perf::DrawCache;
 use crate::preserved::Preserved;
 use crate::settings::{self, DocSettings};
 use crate::{
-    CasMode, CasResult, CasRowDto, DocumentState, DrawList, InputResult, ObjectDto, PickDto,
-    SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport, document, draw,
-    grid, object,
+    CasMode, CasResult, CasRowDto, DocumentState, DrawList, InputResult, NextPickDto, ObjectDto,
+    PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport,
+    document, draw, grid, object,
 };
 use active::ActiveTool;
 pub use slider::SweepPhase;
