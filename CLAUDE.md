@@ -3,15 +3,15 @@
 Les docs/ARCHITECTURE.md først. Backend er Rust (Cargo-workspace i crates/ + src-tauri/); ui/ er kun visning.
 Clean room: ikke kopier kode, tekst, ikoner eller ressurser fra GeoGebra.
 Roller: orkestrator (hovedøkt) fletter worktrees og gjør små endringer (tekst, oppsett, noen få linjer) selv rett på `main`; `implementer` (Sonnet) tar større arbeid i worktrees; `reader` (Haiku) gjør store leseoperasjoner; `advisor` (Fable 5.2, medium) gir råd.
-Sjekk før commit: cargo fmt --all, cargo clippy --workspace --all-targets -- -D warnings, `cargo test` for de berørte cratene, pnpm -C ui build.
+Sjekk før commit: cargo fmt --all, cargo clippy --workspace --all-targets -- -D warnings, `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for de berørte cratene (nextest kjører ikke doc-tester; brukerens valg 2026-12-08), pnpm -C ui build.
 Endres kommandoer eller DTO-er: skriv `ui/src/generated/` på nytt med `UPDATE_TS=1 cargo test -p skolecas-api --test contract` (rediger aldri filene for hånd).
 Endres grensesnittet eller det motoren svarer: kjør e2e-filene som dekker det du endret (se «Tester» under), ikke hele suiten.
 
 ## Tester: hva kjøres når
 Foreslått nytt testregime (ikke innført ennå): `docs/TESTING.md`. Til det er vedtatt, gjelder reglene under.
-Full e2e tar ca. 15 min og ble kjørt 130–160 ganger på to døgn, ofte to til fire ganger på samme kode. Det er for mye.
+Full e2e tok ca. 15 min med én fil om gangen og ble kjørt 130–160 ganger på to døgn, ofte to til fire ganger på samme kode. Det er for mye. Nå kjøres fem filer samtidig og testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs`, brukerens valg 2026-12-08); full kjøring er ikke målt på nytt.
 **CI er slått av til lansering** (2026-12-06): `ci.yml` og `slow-tests.yml` ligger i `.github/workflows/`, men er deaktivert på GitHub. `python-selftest.yml` er aktiv, men startes bare for hånd. Lokalt kjøres bare de berørte testene. Full e2e kjøres bare når brukeren ber om det.
-- **Agenten i worktreen:** `cargo test` for det berørte cratet, `cargo check --workspace --all-targets` og clippy før den melder ferdig (ikke `cargo test --workspace`), og de berørte e2e-filene: `pnpm -C ui build && (cd ui && node --test e2e/<område>.test.mjs)`. Velg filene etter område (`cas`, `numbers`, `geometry-dynamics`, `sheet`, `probability`, `settings` osv. i `ui/e2e/`). Endringer bare i CSS, tekst eller dokumentasjon trenger ingen e2e.
+- **Agenten i worktreen:** `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for det berørte cratet, `cargo check --workspace --all-targets` og clippy før den melder ferdig (ikke hele workspacet), og de berørte e2e-filene i én kommando, i forgrunnen og med utdata til fil: `pnpm -C ui e2e:files e2e/<område>.test.mjs e2e/<annet>.test.mjs > "$TMPDIR/e2e.log" 2>&1` (bygger ui, kjører fem filer samtidig). Velg filene etter område (`cas`, `numbers`, `geometry-dynamics`, `sheet`, `probability`, `settings` osv. i `ui/e2e/`). Endringer bare i CSS, tekst eller dokumentasjon trenger ingen e2e.
 - **Etter å ha flettet inn `main` uten konflikter:** kjør de berørte e2e-filene igjen, ikke hele suiten.
 - **Orkestratoren:** kjører ikke full e2e lokalt. Etter siste merge i en bølge pushes `main`, og neste bølge startes med en gang.
 - **Maskinen** (Mac mini M5 Pro, 15 kjerner, 24 GB RAM) tåler maks to e2e-kjøringer samtidig i tillegg til tre byggende agenter. Vent heller enn å starte en tredje. Én kjøring er én løype gjennom filene, også når filene i den går parallelt (`--test-concurrency`) (brukerens valg 2026-12-08).

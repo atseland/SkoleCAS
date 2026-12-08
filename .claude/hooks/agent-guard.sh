@@ -79,6 +79,10 @@ e2e_gate() {
   while IFS= read -r seg; do
     case "$seg" in
     *--check*) ;;
+    *e2e:files*)
+      grep -Eq '\.test\.mjs' <<<"$seg" || full=1
+      grep -Eq '[^[:space:]]*\*[^[:space:]]*' <<<"$seg" && full=1
+      ;;
     *stress*) grep -Eq -- '--file[= ]' <<<"$seg" || full=1 ;;
     *shard.mjs*) grep -Eq -- '--list\b' <<<"$seg" || full=1 ;;
     *) full=1 ;;
@@ -89,10 +93,10 @@ e2e_gate() {
     grep -Eq "[^[:space:]]*\*[^[:space:]]*\.mjs|(^|[[:space:]\"'/])e2e/?$end" <<<"$seg" && full=1
   done < <(grep -oE "$direct" <<<"$cmd")
   if [ "$approved" = 0 ] && [ -n "$full" ]; then
-    deny "Hele e2e-suiten (over 15 min) kjøres bare når brukeren ber om det (CLAUDE.md, «Tester»). Kjør de berørte filene med navn, uten globmønster: (cd ui && node --test e2e/<område>.test.mjs). Én ustabil test: pnpm -C ui e2e:stress --file <område> --runs 5. Har brukeren bedt om full e2e: legg til '# godkjent-av-bruker'."
+    deny "Hele e2e-suiten kjøres bare når brukeren ber om det (CLAUDE.md, «Tester»). Kjør de berørte filene med navn, uten globmønster: pnpm -C ui e2e:files e2e/<område>.test.mjs [flere filer]. Én ustabil test: pnpm -C ui e2e:stress --file <område> --runs 5. Har brukeren bedt om full e2e: legg til '# godkjent-av-bruker'."
   fi
 
-  files=$(grep -oE "$direct" <<<"$cmd" | grep -oE '[A-Za-z0-9_.-]+\.test\.mjs' | sort -u | sed 's|^|e2e/|')
+  files=$(grep -oE "$direct|$pnpm" <<<"$cmd" | grep -oE '[A-Za-z0-9_.-]+\.test\.mjs' | sort -u | sed 's|^|e2e/|')
   [ -n "$files" ] || return 0
   [ "$approved" = 1 ] && return 0
 

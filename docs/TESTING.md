@@ -81,7 +81,7 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
   - eksamensmodus: så lenge den er avskrudd (brukerens valg 2026-12-07, `EXAM_MODE_ENABLED` i `crates/skolecas-api/src/contract.rs`), brukes testen i `shell.test.mjs` som sjekker at menyvalget er borte og at motoren avviser start. Testen av aktiv eksamen i `settings.test.mjs` hoppes over nå og teller ikke. Når modusen slås på, byttes den inn igjen.
   - a11y-sjekkene for skjermene som endres
   - En røyktest som hoppes over, regnes som feilet. Røykkjøringen skal vise at hver obligatorisk test faktisk besto.
-- **T2, flere filer samtidig (forslag, målt 2026-12-08):** `pnpm e2e` kjører filene én om gangen (`--test-concurrency=1`). Serverne har egen port og arbeidsmappe. Målt på 10 filer (82 tester): 452 s én om gangen, 177 s med 3 samtidig, 114 s med 5 samtidig, alle bestått, og tiden per fil var uendret. Taket er den lengste fila. Én kjøring med parallelle filer teller som én e2e-kjøring (brukerens valg, `CLAUDE.md`). Hver fil kjører i dag `cargo build` av testserveren (3,3 s selv når ingenting er endret); bygg den én gang per kjøring (`E2E_SERVER_BIN` eller `--test-global-setup`). Stabilitet under last er bare prøvd én gang per nivå.
+- **T2, flere filer samtidig (innført 2026-12-08, brukerens valg):** `pnpm e2e` og `pnpm e2e:files <filer>` kjører fem filer samtidig (`--test-concurrency=5`; `E2E_CONCURRENCY` overstyrer i `shard.mjs`, CI bruker 2; WebKit og stress går fortsatt én om gangen). Før: én om gangen. Serverne har egen port og arbeidsmappe. Målt på 10 filer (82 tester): 452 s én om gangen, 177 s med 3 samtidig, 114 s med 5 samtidig, alle bestått, og tiden per fil var uendret. Taket er den lengste fila. Én kjøring med parallelle filer teller som én e2e-kjøring (brukerens valg, `CLAUDE.md`). Hver fil kjører i dag `cargo build` av testserveren (3,3 s selv når ingenting er endret); bygg den én gang per kjøring (`E2E_SERVER_BIN` eller `--test-global-setup`). Stabilitet under last er bare prøvd én gang per nivå.
   - **Må rettes først (review 2026-12-08):** `cas.test.mjs` skriver fire skjermbilder til faste navn i `/tmp`, og hver fil kaller `cargo build` mot samme `target` (`buildServer()` i `harness.mjs`). Serveren bør bygges én gang per kjøring, slik `stress.mjs` gjør, og bildene legges i testens arbeidsmappe. Reviewen peker også på at to kalde bygg kan ødelegge hverandres Pyodide-cache (`ui/scripts/fetch-pyodide.mjs`). Det er ikke kontrollert.
 - **Plattform (H4):** appen skal støtte Windows og macOS. e2e starter motoren bak en testserver og kjører grensesnittet i en hodeløs nettleser, ikke i Tauri. Standard er Chromium, samme motor som WebView2 på Windows. `E2E_BROWSER=webkit` gir WebKit, nærmest WKWebView på macOS (`ui/e2e/harness.mjs`). Begge kan kjøres lokalt på macen.
   - **Forslag:** røyktesten kjøres i både Chromium og WebKit. Det dekker begge nettlesermotorene uten ventetid.
@@ -93,7 +93,7 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
 | Gate | Når | Innhold | Håndheving |
 |---|---|---|---|
 | G1 | commit | `cargo fmt --all`, `cargo check` | forslag: hook |
-| G2 | agenten melder ferdig | `cargo test` for berørt crate, clippy, kontrakt, `pnpm -C ui build`, berørte e2e-filer | agentens ansvar. Gjentatt e2e på samme kode nektes av `agent-guard.sh`. |
+| G2 | agenten melder ferdig | `cargo nextest run` og `cargo test --doc` for berørt crate, clippy, kontrakt, `pnpm -C ui build`, berørte e2e-filer | agentens ansvar. Gjentatt e2e på samme kode nektes av `agent-guard.sh`. |
 | G3 | før push av `main` | alle Rust-tester (L1–L3), LP, LU og røyktesten | hook (bestemt av brukeren, ikke bygget) |
 | Full | når brukeren ber om det | alle e2e-filer | `agent-guard.sh` krever `# godkjent-av-bruker` |
 
@@ -116,7 +116,7 @@ I dag velger agenten e2e-filer etter skjønn. Ingen verktøy finner dem automati
 - En test som feiler og så består uten at koden er endret, er ustabil. Den kjøres ikke om igjen til den blir grønn. Den gjenskapes med `pnpm -C ui e2e:stress --file <område> --runs 5` og stopper flettingen til den er rettet (se `CLAUDE.md`). Uten `--file` kjører stresstesten alle filene 20 ganger og krever brukerens ja.
 - **Kjent svakhet i sperren:** den logger kjøringen før testen har startet. Feiler bygget foran testen, eller blir kjøringen avbrutt, nektes neste forsøk som «allerede kjørt». Da brukes `# godkjent-av-bruker`. Sperren ser heller ikke om `ui/dist` er bygget på nytt. En bedre løsning logger resultatet etter kjøringen. Ikke bygget.
 - Agenten melder kommandoen og resultatlinjen (antall bestått og feilet) for hver gate. «Alle tester består» uten utdata regnes ikke som bevis.
-- Rust: `cargo test -p <crate>` for den berørte craten, med testnavn som filter mens feilen rettes. `cargo test --workspace` hører til G3.
+- Rust: `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for den berørte craten, med testnavn som filter mens feilen rettes. Hele workspacet hører til G3.
 
 ### Når full e2e er på sin plass
 Brukeren bestemmer. Orkestratoren melder ved hver push av `main` hvor mange commits som har kommet siden forrige fulle kjøring, så valget tas med tall (forslag). Naturlige tidspunkter er før en release og etter en stor sammenslåing.

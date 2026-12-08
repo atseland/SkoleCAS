@@ -4,36 +4,37 @@
 // Filene fordeles etter omtrentlig kjøretid (størst først, hver til den letteste biten), så én tung
 // fil ikke gjør én bit mye tregere enn de andre. Alle `*.test.mjs` kjøres i nøyaktig én bit; en fil
 // som ikke står i tabellen, regnes som middels tung. Tallene er sekunder i Chromium på en M-Mac
-// (2026-12-06) og trenger bare å stemme omtrent.
+// (2026-12-06, de største oppdatert 2026-12-08) og trenger bare å stemme omtrent.
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { run } from "node:test";
 import { spec } from "node:test/reporters";
 import { fileURLToPath } from "node:url";
+import { CONCURRENCY, globalSetup } from "./global-setup.mjs";
 
 const SECONDS = {
-  "a11y.test.mjs": 177,
-  "layout-ux.test.mjs": 88,
-  "space.test.mjs": 77,
-  "document-state.test.mjs": 68,
-  "sheet.test.mjs": 59,
+  "a11y.test.mjs": 227,
+  "layout-ux.test.mjs": 131,
+  "space.test.mjs": 76,
+  "document-state.test.mjs": 87,
+  "sheet.test.mjs": 71,
   "app.test.mjs": 47,
   "geometry-dynamics.test.mjs": 46,
-  "conics.test.mjs": 46,
-  "lists-vectors.test.mjs": 44,
+  "conics.test.mjs": 39,
+  "lists-vectors.test.mjs": 39,
   "settings.test.mjs": 41,
-  "pupil-ux.test.mjs": 41,
-  "cas.test.mjs": 39,
+  "pupil-ux.test.mjs": 45,
+  "cas.test.mjs": 101,
   "custom-tools.test.mjs": 36,
   "numbers.test.mjs": 26,
   "autocomplete.test.mjs": 24,
   "input-language.test.mjs": 20,
   "ytelse.test.mjs": 18,
   "probability.test.mjs": 17,
-  "error-language.test.mjs": 11,
+  "error-language.test.mjs": 23,
   "language.test.mjs": 10,
   "ode.test.mjs": 10,
-  "graph-search.test.mjs": 9,
+  "graph-search.test.mjs": 19,
   "shell.test.mjs": 7,
   "files.test.mjs": 5,
   "touch.test.mjs": 4,
@@ -69,9 +70,10 @@ for (const file of files) {
 const mine = shards[index - 1];
 console.log(`bit ${index}/${count}, ca. ${mine.seconds} s: ${mine.files.join(", ")}`);
 if (list) process.exit(0);
+globalSetup();
 const tests = run({
   files: mine.files.sort().map((name) => join(here, name)),
-  concurrency: false,
+  concurrency: CONCURRENCY,
   timeout: 1_800_000,
 });
 tests.on("test:fail", () => (process.exitCode = 1));

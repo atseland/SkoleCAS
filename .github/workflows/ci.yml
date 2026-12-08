@@ -108,4 +108,7 @@ jobs:
       # på en ledig port.
       - name: E2e, part ${{ matrix.shard }} of 3
         working-directory: ui
+        # Runnerne har 4 kjerner; 5 filer samtidig er målt bare på macen (2026-12-08).
+        env:
+          E2E_CONCURRENCY: "2"
         run: node e2e/shard.mjs ${{ matrix.shard }} 3
