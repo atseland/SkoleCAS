@@ -2,6 +2,7 @@
 // Samme vindu åpnes fra «Verktøy» i 3D-kortet, der det ikke finnes noen kolonne å feste i.
 import { createMemo, createSignal, createUniqueId, For, onCleanup, onMount, Show } from "solid-js";
 import { setDialog } from "../commands";
+import { CUSTOM_TOOLS_ENABLED } from "../flags";
 import { loadTools, PREFIX, toolTitle, usableTools } from "../customTools";
 import { iconFor, isPinned, recent, selectTool, setAllToolsOpen, togglePin } from "../geometryTools";
 import { t } from "../i18n";
@@ -153,7 +154,7 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
             )}
           </For>
         </Show>
-        <Show when={pinnable() && !query()}>
+        <Show when={CUSTOM_TOOLS_ENABLED && pinnable() && !query()}>
           <div class="alle-verktoy-egne">
             <For each={[["toolCreate", "tools.menu.create"], ["toolManage", "tools.menu.manage"]] as const}>
               {([dialogName, label]) => (

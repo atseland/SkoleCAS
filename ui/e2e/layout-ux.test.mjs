@@ -377,4 +377,62 @@ describe("Layout og navigasjon", () => {
     await t.press(t.page.getByRole("button", { name: "Gå til Utforsk" }));
     await t.until(() => input().evaluate((e) => e === document.activeElement), "fokus i algebrafeltet");
   });
+
+  describe("justerbar panelbredde", () => {
+    const splitter = () => t.page.getByRole("separator", { name: "Bredden på panelet" });
+    const now = async () => Number(await splitter().getAttribute("aria-valuenow"));
+    const panelWidth = () => t.page.locator(".panel-algebra").evaluate((e) => Math.round(e.getBoundingClientRect().width));
+
+    it("har standardbredde og kan flyttes med tastatur, dra og dobbeltklikk", async () => {
+      await size(1440, 900);
+      await splitter().waitFor();
+      assert.equal(await now(), 440);
+      assert.equal(await panelWidth(), 440);
+      await splitter().focus();
+      await t.page.keyboard.press("ArrowRight");
+      assert.equal(await now(), 460);
+      assert.equal(await panelWidth(), 460);
+      await t.page.keyboard.press("Shift+ArrowLeft");
+      assert.equal(await now(), 380);
+      await t.page.keyboard.press("Home");
+      assert.equal(await now(), 280);
+      await t.page.keyboard.press("End");
+      assert.ok((await now()) <= 1440 - 24 - 12 - 320, "grafikken beholder plass");
+      await t.page.keyboard.press("Enter");
+      assert.equal(await now(), 440);
+      // Dra med musen.
+      const box = await splitter().boundingBox();
+      await t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await t.page.mouse.down();
+      await t.page.mouse.move(box.x + box.width / 2 + 100, box.y + box.height / 2, { steps: 4 });
+      await t.page.mouse.up();
+      assert.equal(await now(), 540);
+      await splitter().dblclick();
+      assert.equal(await now(), 440);
+    });
+
+    it("følger dokumentet, og et nytt dokument får standardbredden", async () => {
+      await size(1440, 900);
+      await splitter().focus();
+      await t.page.keyboard.press("ArrowRight");
+      await t.page.keyboard.press("ArrowRight");
+      assert.equal(await now(), 480);
+      await t.until(
+        async () => (await t.rpc("view_state")).layout?.panels.some((p) => p.id === "algebra" && p.size === 480),
+        "at bredden er lagret i dokumentet",
+      );
+      await t.reload();
+      await splitter().waitFor();
+      assert.equal(await now(), 480);
+      await t.rpc("new_document");
+      await t.reload();
+      await splitter().waitFor();
+      assert.equal(await now(), 440);
+    });
+
+    it("er borte når kortene stables", async () => {
+      await size(800, 900);
+      assert.equal(await splitter().isVisible(), false);
+    });
+  });
 });

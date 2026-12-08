@@ -3,6 +3,7 @@ import { createSignal, Show } from "solid-js";
 import type { AppDialog } from "../commands";
 import type { MenuAction } from "../generated/contract";
 import type { RecentFile } from "../api";
+import { CUSTOM_TOOLS_ENABLED } from "../flags";
 import { fileCommand, openDocument, recentFiles } from "../files";
 import { openHelp } from "../help";
 import { t, type Key } from "../i18n";
@@ -53,11 +54,16 @@ export default function FileMenu() {
         command("print", "prefs.menu.print", "print"),
       ],
     },
-    {
-      // Samme overskrift og valg som nederst i verktøypanelet.
-      heading: t("tools.custom"),
-      items: [command("toolCreate", "tools.menu.create"), command("toolManage", "tools.menu.manage")],
-    },
+    // Egne verktøy er koblet ut (brukerens beslutning 2026-12-08); se CUSTOM_TOOLS_ENABLED.
+    ...(CUSTOM_TOOLS_ENABLED
+      ? [
+          {
+            // Samme overskrift og valg som nederst i verktøypanelet.
+            heading: t("tools.custom"),
+            items: [command("toolCreate", "tools.menu.create"), command("toolManage", "tools.menu.manage")],
+          },
+        ]
+      : []),
     {
       items: [
         command("settings", "prefs.menu.settings", "settings"),
