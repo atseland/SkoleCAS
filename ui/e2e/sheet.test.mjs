@@ -220,8 +220,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       await Promise.all(["n", "mean", "median", "stdPopulation", "q1", "q3"].map(value)),
       ["8", "5", "4.5", "2", "4", "6"],
     );
-    await dialog.getByRole("img", { name: "Histogram og boksplott" }).waitFor();
-    await dialog.getByRole("button", { name: "Lukk" }).click();
+    await dialog.getByRole("img", { name: "Histogram" }).waitFor();
+    await dialog.getByRole("button", { name: "Lukk" }).last().click();
   });
 
   it("kopierer og limer inn, setter inn rader og endrer kolonnebredden", async () => {

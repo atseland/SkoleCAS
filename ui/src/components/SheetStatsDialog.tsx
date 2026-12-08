@@ -1,6 +1,6 @@
 // Statistikk og regresjon for tallene i et område. Alle tall regnes ut i Rust; her tegnes
-// histogrammet, boksplottet og spredningsplottet.
-import { createEffect, createResource, createSignal, For, Show } from "solid-js";
+// histogrammet, boksplottet og spredningsplottet som SVG i designsystemets farger.
+import { createResource, createSignal, For, Show } from "solid-js";
 import { showCopied } from "../dataView";
 import { errorText, t, type Key } from "../i18n";
 import {
@@ -13,139 +13,160 @@ import {
   type Regression,
   type StatsRequest,
 } from "../sheet";
-import { cssColors, fitCanvas } from "../canvas";
-import { change, revision } from "../state";
-import { colors } from "../theme";
+import { change, fail, revision } from "../state";
 import Dialog from "./Dialog";
 import Formula from "./Formula";
 
-const WIDTH = 460;
-const MARGIN = 28;
+const WIDTH = 352;
 
-/** Temaets farger. */
-const themeColors = () => cssColors(document.documentElement);
-
-/** Lerret i riktig oppløsning, tømt og klart til tegning. */
-function prepare(canvas: HTMLCanvasElement, height: number) {
-  const ctx = fitCanvas(canvas, WIDTH, height).ctx!;
-  ctx.font = "11px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  return ctx;
-}
-
-/** Verdi → piksel, med litt luft når alle verdiene er like. */
+/** Verdi → posisjon, med litt luft når alle verdiene er like. */
 function scale(low: number, high: number, from: number, to: number) {
   const [a, b] = low === high ? [low - 1, high + 1] : [low, high];
   return (v: number) => from + ((v - a) / (b - a)) * (to - from);
 }
 
-function Distribution(props: { stats: OneVariable }) {
-  let canvas!: HTMLCanvasElement;
-  const HEIGHT = 230;
-  createEffect(() => {
-    colors();
-    const { bins, five, labels } = props.stats;
-    const ctx = prepare(canvas, HEIGHT);
-    const css = themeColors();
-    const [min, q1, median, q3, max] = five;
-    const low = bins[0]?.start ?? min;
-    const high = bins[bins.length - 1]?.end ?? max;
-    const x = scale(low, high, MARGIN, WIDTH - MARGIN);
-    const tallest = Math.max(1, ...bins.map((b) => b.count));
-    const base = 140;
-    ctx.strokeStyle = css("--axis");
-    ctx.fillStyle = css("--accent-soft");
-    for (const bin of bins) {
-      const height = (bin.count / tallest) * (base - 20);
-      const left = x(bin.start);
-      const width = x(bin.end) - left;
-      ctx.fillRect(left, base - height, width, height);
-      ctx.strokeRect(left, base - height, width, height);
-    }
-    ctx.fillStyle = css("--axis-label");
-    for (const bin of bins) {
-      if (bin.count) {
-        const height = (bin.count / tallest) * (base - 20);
-        ctx.fillText(String(bin.count), (x(bin.start) + x(bin.end)) / 2, base - height - 4);
-      }
-    }
-    ctx.fillText(labels.low, x(low), base + 14);
-    ctx.fillText(labels.high, x(high), base + 14);
+const value = (stats: OneVariable, key: string) => stats.rows.find((r) => r.key === key)?.value ?? "";
 
-    // Boksplottet under, på samme akse.
-    const mid = 190;
-    ctx.beginPath();
-    for (const [from, to] of [[min, q1], [q3, max]]) {
-      ctx.moveTo(x(from), mid);
-      ctx.lineTo(x(to), mid);
-    }
-    for (const end of [min, max]) {
-      ctx.moveTo(x(end), mid - 8);
-      ctx.lineTo(x(end), mid + 8);
-    }
-    ctx.stroke();
-    ctx.fillStyle = css("--accent-soft");
-    ctx.fillRect(x(q1), mid - 14, x(q3) - x(q1), 28);
-    ctx.strokeRect(x(q1), mid - 14, x(q3) - x(q1), 28);
-    ctx.beginPath();
-    ctx.moveTo(x(median), mid - 14);
-    ctx.lineTo(x(median), mid + 14);
-    ctx.stroke();
-    ctx.fillStyle = css("--axis-label");
-    ctx.fillText(labels.median, x(median), mid + 28);
-  });
+/** Rekkefølgen i designet; Rust leverer radene i beregningsrekkefølge. */
+const ORDER = ["n", "sum", "mean", "median", "min", "max", "q1", "q3", "stdSample", "stdPopulation"];
+const ordered = (stats: OneVariable) =>
+  [...stats.rows].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
+
+function Histogram(props: { stats: OneVariable }) {
+  const geometry = () => {
+    const { bins, five, labels } = props.stats;
+    const low = bins[0]?.start ?? five[0];
+    const high = bins[bins.length - 1]?.end ?? five[4];
+    const x = scale(low, high, 34, 342);
+    const tallest = Math.max(1, ...bins.map((b) => b.count));
+    const bars = bins.map((b) => {
+      const height = (b.count / tallest) * 100;
+      const left = x(b.start) + 2;
+      return { left, width: x(b.end) - x(b.start) - 4, height, count: b.count };
+    });
+    return { bars, low: x(low), high: x(high), labels };
+  };
+  const label = () =>
+    t("sheet.stats.histogramLabel", {
+      counts: props.stats.bins.map((b) => b.count).join(", "),
+      low: props.stats.labels.low,
+      high: props.stats.labels.high,
+    });
   return (
-    <canvas
-      ref={canvas}
-      class="stats-plot"
-      style={{ height: `${HEIGHT}px` }}
-      role="img"
-      aria-label={t("sheet.stats.plot")}
-    />
+    <svg width={WIDTH} height="170" viewBox="0 0 352 170" role="img" aria-label={label()}>
+      <path class="g-rute" d="M30 30H340M30 70H340M30 110H340" />
+      <For each={geometry().bars}>
+        {(bar) => (
+          <>
+            <rect class="stats-bar" x={bar.left} y={142 - bar.height} width={bar.width} height={bar.height} />
+            <Show when={bar.count > 0}>
+              <text
+                class="g-tall"
+                x={bar.left + bar.width / 2}
+                y={142 - bar.height - 8}
+                text-anchor="middle"
+              >
+                {bar.count}
+              </text>
+            </Show>
+          </>
+        )}
+      </For>
+      <path class="g-akse" d="M30 142H344" />
+      <text class="g-tall" x={geometry().low} y="162" text-anchor="middle">
+        {geometry().labels.low}
+      </text>
+      <text class="g-tall" x={geometry().high} y="162" text-anchor="middle">
+        {geometry().labels.high}
+      </text>
+    </svg>
+  );
+}
+
+function Boxplot(props: { stats: OneVariable }) {
+  const x = () => scale(props.stats.five[0], props.stats.five[4], 34, 318);
+  const label = () =>
+    t("sheet.stats.boxplotLabel", {
+      min: value(props.stats, "min"),
+      q1: value(props.stats, "q1"),
+      median: value(props.stats, "median"),
+      q3: value(props.stats, "q3"),
+      max: value(props.stats, "max"),
+    });
+  const ends = () => {
+    const [min, q1, median, q3, max] = props.stats.five.map(x());
+    return { min, q1, median, q3, max };
+  };
+  return (
+    <svg width={WIDTH} height="80" viewBox="0 0 352 80" role="img" aria-label={label()}>
+      <path
+        class="stats-line"
+        d={`M${ends().min} 28V52M${ends().min} 40H${ends().q1}M${ends().q3} 40H${ends().max}M${ends().max} 28V52`}
+      />
+      <rect class="stats-bar" x={ends().q1} y="22" width={ends().q3 - ends().q1} height="36" />
+      <path d={`M${ends().median} 22v36`} style={{ stroke: "var(--blekk)", "stroke-width": 3 }} />
+      <text class="g-tall" x={ends().min} y="74" text-anchor="middle">
+        {value(props.stats, "min")}
+      </text>
+      <text class="g-tall" x={ends().q1} y="74" text-anchor="middle">
+        {value(props.stats, "q1")}
+      </text>
+      <text class="g-tall" x={ends().median} y="14" text-anchor="middle">
+        {value(props.stats, "median")}
+      </text>
+      <text class="g-tall" x={ends().q3} y="74" text-anchor="middle">
+        {value(props.stats, "q3")}
+      </text>
+      <text class="g-tall" x={ends().max} y="74" text-anchor="middle">
+        {value(props.stats, "max")}
+      </text>
+    </svg>
   );
 }
 
 function Scatter(props: { fit: Regression }) {
-  let canvas!: HTMLCanvasElement;
-  const HEIGHT = 240;
-  createEffect(() => {
-    colors();
-    const { points, curve, ends } = props.fit;
-    const ctx = prepare(canvas, HEIGHT);
-    const css = themeColors();
+  const H = 240;
+  const geometry = () => {
+    const { points, curve } = props.fit;
     const xs = points.map((p) => p[0]);
     const ys = points.map((p) => p[1]);
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const x = scale(x0, x1, MARGIN + 12, WIDTH - MARGIN);
-    const y = scale(y0, y1, HEIGHT - MARGIN, MARGIN / 2);
-    ctx.strokeStyle = css("--grid");
-    ctx.strokeRect(MARGIN, 4, WIDTH - MARGIN - 12, HEIGHT - MARGIN + 4);
-    ctx.strokeStyle = css("--obj-2");
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    curve.forEach(([a, b], i) => (i ? ctx.lineTo(x(a), y(b)) : ctx.moveTo(x(a), y(b))));
-    ctx.stroke();
-    ctx.fillStyle = css("--accent");
-    for (const [a, b] of points) {
-      ctx.beginPath();
-      ctx.arc(x(a), y(b), 3.5, 0, 2 * Math.PI);
-      ctx.fill();
-    }
-    ctx.fillStyle = css("--axis-label");
-    ctx.fillText(ends.x0, x(x0), HEIGHT - 8);
-    ctx.fillText(ends.x1, x(x1), HEIGHT - 8);
-    ctx.textAlign = "left";
-    ctx.fillText(ends.y1, 0, y(y1) + 4);
-    ctx.fillText(ends.y0, 0, y(y0) + 4);
-  });
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const y0 = Math.min(...ys);
+    const y1 = Math.max(...ys);
+    const x = scale(x0, x1, 56, WIDTH - 12);
+    const y = scale(y0, y1, H - 36, 16);
+    const line = curve.map(([a, b], i) => `${i ? "L" : "M"}${x(a)} ${y(b)}`).join("");
+    return { x, y, line, x0: x(x0), x1: x(x1), y0: y(y0), y1: y(y1) };
+  };
   return (
-    <canvas
-      ref={canvas}
-      class="stats-plot"
-      style={{ height: `${HEIGHT}px` }}
+    <svg
+      width={WIDTH}
+      height={H}
+      viewBox={`0 0 ${WIDTH} ${H}`}
       role="img"
       aria-label={t("sheet.stats.scatter")}
-    />
+    >
+      <path class="g-akse" d={`M52 8V${H - 28}H${WIDTH - 4}`} />
+      <path class="stats-line" d={geometry().line} />
+      <For each={props.fit.points}>
+        {([a, b]) => (
+          <circle cx={geometry().x(a)} cy={geometry().y(b)} r="4" style={{ fill: "var(--matte)" }} />
+        )}
+      </For>
+      <text class="g-tall" x={geometry().x0} y={H - 8} text-anchor="middle">
+        {props.fit.ends.x0}
+      </text>
+      <text class="g-tall" x={geometry().x1} y={H - 8} text-anchor="middle">
+        {props.fit.ends.x1}
+      </text>
+      <text class="g-tall" x="46" y={geometry().y1 + 5} text-anchor="end">
+        {props.fit.ends.y1}
+      </text>
+      <text class="g-tall" x="46" y={geometry().y0 + 5} text-anchor="end">
+        {props.fit.ends.y0}
+      </text>
+    </svg>
   );
 }
 
@@ -168,6 +189,11 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
       : [];
   /** Regresjon trenger x i én kolonne og y i den neste. */
   const paired = whole.right - whole.left === 1;
+  /** Et eksempel på en merking regresjon kan bruke. */
+  const example = rangeName({
+    active: { col: whole.left, row: whole.top },
+    end: { col: whole.left + 1, row: Math.max(whole.bottom, whole.top + 7) },
+  });
   // Fra en regresjon er det y-verdiene man vanligvis vil se på for seg.
   const [part, setPart] = createSignal(
     props.request.part ??
@@ -189,6 +215,16 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
     return reply?.status === "error" ? errorText(reply.error) : problem();
   };
 
+  /** «8 tall fra kolonne A» når tallene kommer fra én kolonne. */
+  const subtitle = () => {
+    const stats = mode() === "one" ? result(one.latest) : undefined;
+    if (!stats) return undefined;
+    const count = value(stats, "n");
+    const single =
+      whole.right === whole.left ? columnName(whole.left) : columns.find((c) => c.range === part())?.name;
+    return single ? t("sheet.stats.subColumn", { count, column: single }) : t("sheet.stats.sub", { count });
+  };
+
   async function toGraphics() {
     const points = result(two.latest)?.points;
     if (!points) return;
@@ -199,32 +235,57 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
     } else if (reply) setProblem(errorText(reply.error));
   }
 
+  /** Tallene som tekst, én verdi per linje: navn, tabulator, verdi. */
+  function numbers(): string {
+    const stats = mode() === "one" ? result(one.latest) : undefined;
+    if (stats) return ordered(stats).map((r) => `${t(`sheet.stat.${r.key}` as Key)}\t${r.value}`).join("\n");
+    const fit = result(two.latest);
+    return fit ? `${t("sheet.stats.formula")}\t${fit.formula.text}\nR²\t${fit.r2}` : "";
+  }
+  const copyNumbers = () => {
+    const text = numbers();
+    if (text) void navigator.clipboard.writeText(text).catch(fail);
+  };
+
   return (
-    <Dialog title={t("sheet.stats.title", { range })} onCancel={props.onClose}>
+    <Dialog title={t("sheet.stats.title", { range })} subtitle={subtitle()} onCancel={props.onClose}>
       <div class="stats">
-        <div class="stats-modes" role="group" aria-label={t("sheet.stats.kind")}>
-          <button type="button" aria-pressed={mode() === "one"} onClick={() => setMode("one")}>
-            {t("sheet.stats.one")}
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode() === "two"}
-            disabled={!paired}
-            aria-describedby={paired ? undefined : "stats-needs-two"}
-            onClick={() => setMode("two")}
-          >
-            {t("sheet.stats.two")}
-          </button>
+        <button
+          type="button"
+          class="ikonknapp stats-close"
+          aria-label={t("common.close")}
+          title={t("common.close")}
+          onClick={props.onClose}
+        >
+          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+        <div class="stats-top">
+          <div class="segment" role="group" aria-label={t("sheet.stats.kind")}>
+            <button type="button" aria-pressed={mode() === "one"} onClick={() => setMode("one")}>
+              {t("sheet.stats.one")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode() === "two"}
+              disabled={!paired}
+              aria-describedby={paired ? undefined : "stats-needs-two"}
+              onClick={() => setMode("two")}
+            >
+              {t("sheet.stats.two")}
+            </button>
+          </div>
+          <Show when={!paired}>
+            <p class="hjelp" id="stats-needs-two">
+              {t("sheet.stats.needsTwo", { example })}
+            </p>
+          </Show>
         </div>
-        <Show when={!paired}>
-          <p class="hint" id="stats-needs-two">
-            {t("flow.regressionNeedsTwo")}
-          </p>
-        </Show>
         <Show when={mode() === "one" && columns.length > 0}>
-          <label class="stats-model">
+          <label class="stats-pick">
             {t("sheet.stats.data")}
-            <select value={part()} onChange={(e) => setPart(e.currentTarget.value)}>
+            <select class="felt liten-felt tekst" value={part()} onChange={(e) => setPart(e.currentTarget.value)}>
               <option value={range} selected={part() === range}>
                 {t("sheet.stats.all")}
               </option>
@@ -239,12 +300,13 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
           </label>
         </Show>
         <Show when={mode() === "one" && columns.length > 0 && part() === range}>
-          <p class="hint">{t("flow.mixedColumns")}</p>
+          <p class="hjelp">{t("flow.mixedColumns")}</p>
         </Show>
         <Show when={mode() === "two"}>
-          <label class="stats-model">
+          <label class="stats-pick">
             {t("sheet.stats.model")}
             <select
+              class="felt liten-felt tekst"
               autofocus
               value={model()}
               onChange={(e) => {
@@ -265,9 +327,9 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
         </Show>
         <Show when={mode() === "one" && result(one.latest)}>
           {(stats) => (
-            <>
+            <div class="stats-body">
               <dl class="stats-values">
-                <For each={stats().rows}>
+                <For each={ordered(stats())}>
                   {(row) => (
                     <div data-stat={row.key}>
                       <dt>{t(`sheet.stat.${row.key}` as Key)}</dt>
@@ -276,35 +338,49 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
                   )}
                 </For>
               </dl>
-              <Distribution stats={stats()} />
-            </>
+              <div class="stats-plots">
+                <h3 class="gruppetittel">{t("sheet.stats.histogram")}</h3>
+                <Histogram stats={stats()} />
+                <h3 class="gruppetittel">{t("sheet.stats.boxplot")}</h3>
+                <Boxplot stats={stats()} />
+              </div>
+            </div>
           )}
         </Show>
         <Show when={mode() === "two" && result(two.latest)}>
           {(fit) => (
-            <>
-              <p class="stats-formula" data-formula={fit().formula.text}>
-                <Formula latex={fit().formula.latex} text={fit().formula.text} />
-              </p>
-              <p class="stats-r2">R² = {fit().r2}</p>
+            <div class="stats-body">
+              <div class="stats-plots">
+                <p class="stats-formula" data-formula={fit().formula.text}>
+                  <Formula latex={fit().formula.latex} text={fit().formula.text} />
+                </p>
+                <p class="stats-r2">R² = {fit().r2}</p>
+              </div>
               <Scatter fit={fit()} />
-            </>
+            </div>
           )}
         </Show>
-        <div class="actions">
-          <button type="button" onClick={props.onClose}>
-            {t("common.close")}
+        <div class="dialogfot">
+          <button type="button" class="tekstknapp kant venstre" onClick={copyNumbers}>
+            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="8" y="8" width="12" height="12" rx="2" />
+              <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+            </svg>
+            {t("sheet.stats.copy")}
           </button>
           <Show when={mode() === "two"}>
             <button
               type="button"
-              class="primary"
+              class="tekstknapp primar"
               disabled={!result(two.latest)}
               onClick={() => void toGraphics()}
             >
               {t("sheet.stats.toGraphics")}
             </button>
           </Show>
+          <button type="button" class={mode() === "two" ? "tekstknapp kant" : "tekstknapp primar"} onClick={props.onClose}>
+            {t("common.close")}
+          </button>
         </div>
       </div>
     </Dialog>
