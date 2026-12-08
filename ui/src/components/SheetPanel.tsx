@@ -38,6 +38,17 @@ import { sheetKeyboard } from "./sheetKeyboard";
 import { sheetPointer } from "./sheetPointer";
 import { moved, ROW_H, sheetViewport, type SheetDom } from "./sheetViewport";
 
+const ICON = {
+  import: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  export: "M12 15V4M7 9l5-5 5 5M5 20h14",
+  stats: "M4 20V10M10 20V4M16 20v-7M21 20H3",
+};
+const Glyph = (props: { d: string }) => (
+  <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+    <path d={props.d} />
+  </svg>
+);
+
 export default function SheetPanel() {
   // Fylles av `ref` når elementene lages.
   const dom = {} as SheetDom;
@@ -183,21 +194,29 @@ export default function SheetPanel() {
 
   return (
     <div class="panel-body sheet">
-      <div class="sheet-tools" role="toolbar" aria-label={t("sheet.toolbar")}>
-        <button type="button" onClick={() => void fileCommand("import")}>
+      <div class="verktoyrad sheet-tools" role="toolbar" aria-label={t("sheet.toolbar")}>
+        <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("import")}>
+          <Glyph d={ICON.import} />
           {t("sheet.import")}
         </button>
-        <button type="button" onClick={() => void fileCommand("export")}>
+        <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("export")}>
+          <Glyph d={ICON.export} />
           {t("sheet.export")}
         </button>
-        <button type="button" onClick={() => void statistics()}>
-          {t("sheet.analysis")}
+        <button
+          type="button"
+          class="tekstknapp kant"
+          aria-pressed={statsRequest() !== undefined}
+          onClick={() => void statistics()}
+        >
+          <Glyph d={ICON.stats} />
+          {t("sheet.analysisOpen")}
         </button>
       </div>
       <div class="sheet-bar">
         <input
           type="text"
-          class="sheet-address"
+          class="felt liten-felt sheet-address"
           aria-label={t("sheet.address")}
           value={address() ?? rangeName(selection())}
           onInput={(e) => setAddress(e.currentTarget.value)}
@@ -214,7 +233,7 @@ export default function SheetPanel() {
           aria-autocomplete="list"
           aria-expanded="false"
           aria-controls="completions"
-          class="sheet-formula"
+          class="felt liten-felt sheet-formula"
           aria-label={t("sheet.formula")}
           value={cell.editing()?.text ?? view.inputOf(selection().active)}
           onFocus={() => {

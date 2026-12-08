@@ -16,9 +16,9 @@ import {
 } from "../sheet";
 import { fail, revision } from "../state";
 
-export const ROW_H = 24;
+export const ROW_H = 40;
 export const MIN_WIDTH = 32;
-const WIDTH = 88;
+const WIDTH = 86;
 /** Utsnittet hentes i blokker, så små rullinger ikke gir nye forespørsler. */
 const ROW_BLOCK = 20;
 const COL_BLOCK = 4;

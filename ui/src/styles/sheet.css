@@ -1,40 +1,23 @@
-/* Regnearket og statistikkdialogen. */
-.panel-sheet {
-  min-width: 320px;
-}
-
+/* Regnearket og statistikkdialogen, i designsystemets tokens. */
 .sheet-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  padding: 8px 12px;
+  border-radius: 0;
 }
 
-.sheet-tools button {
-  padding: 4px 10px;
+.sheet-tools:hover {
+  background: transparent;
 }
 
 .sheet-bar {
   display: flex;
-  gap: 6px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--line);
-}
-
-.sheet-bar input {
-  min-width: 0;
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--linje);
 }
 
 .sheet-address {
-  width: 96px;
+  flex: none;
+  width: 110px;
 }
 
 .sheet-formula {
@@ -44,25 +27,27 @@
 .sheet-grid {
   display: grid;
   flex: 1;
-  grid-template-columns: 48px minmax(0, 1fr);
-  grid-template-rows: 24px minmax(0, 1fr);
+  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-rows: 40px minmax(0, 1fr);
   min-height: 0;
-  background: var(--surface);
-  font-size: 13px;
+  border-top: 1px solid var(--linje);
+  background: var(--flate);
+  color: var(--blekk);
+  font: 400 16px/1 var(--font-mono);
   user-select: none;
 }
 
 .sheet-corner {
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
+  border-right: 1px solid var(--linje);
+  border-bottom: 1px solid var(--linje);
+  background: var(--papir);
 }
 
 .sheet-columns,
 .sheet-rows {
   position: relative;
   overflow: hidden;
-  background: var(--panel);
+  background: var(--papir);
 }
 
 .sheet-columns > div,
@@ -73,23 +58,29 @@
 .sheet-head {
   position: absolute;
   box-sizing: border-box;
-  height: 24px;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  line-height: 23px;
-  text-align: center;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border-right: 1px solid var(--linje);
+  border-bottom: 1px solid var(--linje);
+  background: var(--papir);
+  color: var(--blekk-dempet);
+  font: 400 15px/1 var(--font-tekst);
   cursor: default;
+}
+
+.sheet-columns .sheet-head {
+  color: var(--blekk);
+  font-weight: 700;
 }
 
 .sheet-rows .sheet-head {
   left: 0;
-  width: 48px;
+  width: 52px;
 }
 
 .sheet-head.selected {
-  background: var(--accent-soft);
-  color: var(--ink);
+  background: var(--matte-flate);
 }
 
 .sheet-resize {
@@ -118,34 +109,33 @@
 .sheet-row {
   position: absolute;
   left: 0;
-  height: 24px;
+  height: 40px;
 }
 
 .sheet-cell {
   position: absolute;
   top: 0;
   box-sizing: border-box;
-  height: 24px;
+  height: 40px;
   overflow: hidden;
-  padding: 0 5px;
-  border-right: 1px solid var(--grid);
-  border-bottom: 1px solid var(--grid);
-  line-height: 23px;
+  padding: 0 10px;
+  border-right: 1px solid var(--linje);
+  border-bottom: 1px solid var(--linje);
+  line-height: 39px;
   text-overflow: ellipsis;
   white-space: pre;
 }
 
 .sheet-cell[aria-selected="true"] {
-  background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+  background: var(--matte-flate);
 }
 
 .sheet-cell.number {
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .sheet-cell.error {
-  color: var(--danger);
+  color: var(--penn);
   text-align: center;
 }
 
@@ -169,7 +159,7 @@
 .sheet-preview {
   position: absolute;
   box-sizing: border-box;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--blekk);
   pointer-events: none;
 }
 
@@ -183,8 +173,8 @@
   bottom: -5px;
   width: 9px;
   height: 9px;
-  border: 1px solid var(--surface);
-  background: var(--accent);
+  border: 1px solid var(--flate);
+  background: var(--blekk);
   cursor: crosshair;
   pointer-events: auto;
   touch-action: none;
@@ -195,7 +185,7 @@
   box-sizing: border-box;
   width: auto;
   max-width: 480px;
-  padding: 0 5px;
+  padding: 0 10px;
   border: 0;
   opacity: 0;
   pointer-events: none;
@@ -204,64 +194,136 @@
 
 .sheet-editor.editing {
   z-index: var(--z-local-top);
-  border: 2px solid var(--focus);
+  border: 2px solid var(--fokus);
   outline: none;
-  background: var(--surface);
+  background: var(--flate);
+  color: var(--blekk);
   opacity: 1;
   pointer-events: auto;
   user-select: text;
 }
 
-.sheet-grid:focus-within .sheet-selection {
-  border-color: var(--focus);
+/* Statistikkdialogen: designsystemets dialog, 760 px bred. */
+dialog:has(.stats) {
+  position: fixed;
+  width: min(760px, calc(100% - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 28px;
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-xl);
+  background: var(--flate);
+  color: var(--blekk);
+  font-family: var(--font-tekst);
 }
 
-dialog:has(.stats) {
-  width: min(510px, calc(100% - 32px));
+dialog:has(.stats) h2 {
+  margin: 0 56px 4px 0;
+  font: 700 24px/1.2 var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+dialog:has(.stats) .dialog-subtitle {
+  margin: 0 0 20px;
+  color: var(--blekk-dempet);
+  font-size: 15px;
 }
 
 .stats {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 20px;
 }
 
-.stats-modes {
+.stats-close {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+}
+
+.stats-top {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
 }
 
-.stats-modes button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+.stats-top .hjelp {
+  max-width: 300px;
 }
 
-.stats-model {
+.stats-pick {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+}
+
+.stats-pick select {
+  width: auto;
+  min-width: 200px;
+}
+
+.stats-body {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 32px;
+}
+
+@media (max-width: 760px) {
+  .stats-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .stats-values {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px 16px;
   margin: 0;
+  font-size: 17px;
 }
 
-.stats-values div {
+.stats-values > div {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linje);
+}
+
+.stats-values > div:last-child {
+  border-bottom: 0;
 }
 
 .stats-values dt {
-  color: var(--muted);
+  color: var(--blekk);
 }
 
 .stats-values dd {
   margin: 0;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.stats-plots {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.stats-plots svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.stats-bar {
+  fill: var(--matte-flate);
+  stroke: var(--matte);
+  stroke-width: 2;
+}
+
+.stats-line {
+  fill: none;
+  stroke: var(--blekk);
+  stroke-width: 2;
 }
 
 .stats-formula,
@@ -270,7 +332,7 @@ dialog:has(.stats) {
   overflow-x: auto;
 }
 
-.stats-plot {
-  width: 100%;
-  max-width: 460px;
+.stats-r2 {
+  font-family: var(--font-mono);
+  font-size: 17px;
 }

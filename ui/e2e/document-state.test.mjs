@@ -313,8 +313,8 @@ describe("Dokumenttilstand, angring og flyt", () => {
     const dialog = t.page.getByRole("dialog");
     const regression = dialog.getByRole("button", { name: "Regresjon", exact: true });
     assert.equal(await regression.isDisabled(), true);
-    await dialog.getByText("Merk to kolonner for å bruke regresjonsanalyse.").waitFor();
-    await t.press(dialog.getByRole("button", { name: "Lukk" }));
+    await dialog.getByText("Regresjon trenger to kolonner.").waitFor();
+    await t.press(dialog.getByRole("button", { name: "Lukk" }).last());
     await t.closed(dialog);
     await goTo("A1:B3");
     await statistics();
