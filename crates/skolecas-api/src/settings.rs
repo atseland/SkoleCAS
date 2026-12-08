@@ -330,7 +330,15 @@ impl AppSettings {
         {
             object.insert("largeScreen".into(), true.into());
         }
-        serde_json::from_value::<AppSettings>(raw).unwrap_or_default().cleaned()
+        // Gyldig JSON med feil felttype er like ødelagt som ugyldig JSON: sett filen til side og
+        // varsle, så neste lagring ikke overskriver originalen.
+        match serde_json::from_value::<AppSettings>(raw) {
+            Ok(settings) => settings.cleaned(),
+            Err(_) => {
+                files.set_aside(dir, SETTINGS_FILE);
+                AppSettings::default()
+            }
+        }
     }
 }
 
