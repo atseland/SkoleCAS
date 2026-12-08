@@ -210,8 +210,8 @@ export default function A11yNavigator(props: NavigatorProps) {
       classList={{ open: open() }}
       onFocusOut={(event) => {
         const next = event.relatedTarget;
-        // Et klikk utenfor eller Tab videre lukker listen; en dialog fra verktøyet gjør det ikke.
-        if (next instanceof Node && !root.contains(next) && !(next as Element).closest?.("dialog")) {
+        // Et klikk utenfor eller Tab videre lukker listen; en dialog fra verktøyet eller egenskapene gjør det ikke.
+        if (next instanceof Node && !root.contains(next) && !(next as Element).closest?.("dialog, .egenskaper")) {
           setOpen(false);
         }
       }}

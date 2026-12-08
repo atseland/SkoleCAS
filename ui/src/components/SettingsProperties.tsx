@@ -1,7 +1,7 @@
 // Egenskapene til ett eller flere objekter, som visning inne i Utforsk (tilbakepil, «Ferdig»).
 // Endringene gjelder med en gang. Bare feltene brukeren endrer, sendes, så forskjeller mellom
 // objektene ellers beholdes.
-import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
+import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { createStore, unwrap } from "solid-js/store";
 import { api, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
@@ -71,6 +71,30 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   }
   // Visningen kan lukkes utenfra (Escape, bytte av delapp); det som er skrevet, går da med.
   onCleanup(() => void commit());
+
+  // Tastaturet følger med inn i visningen, så Escape virker, og tilbake til raden når den lukkes.
+  let form!: HTMLFormElement;
+  const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  onMount(() => {
+    form.querySelector<HTMLElement>("button, input, select, textarea")?.focus({ preventScroll: true });
+  });
+  const beforeObject = before?.getAttribute("data-a11y-object");
+  onCleanup(() => {
+    // Raden kan være tegnet på nytt mens visningen var åpen (ny beskrivelse); finn den igjen. Står
+    // fokus ikke lenger på en rad, går det til raden som er valgt i objektlisten, om den er åpen.
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const row = before?.isConnected
+        ? before
+        : document.querySelector<HTMLElement>(
+            beforeObject
+              ? `[data-a11y-object="${CSS.escape(beforeObject)}"]`
+              : '.a11y-navigator.open [data-a11y-object][aria-pressed="true"]',
+          );
+      row?.focus({ preventScroll: true });
+    });
+  });
+
 
   const text = (key: "name" | "definition" | "caption" | "condition", label: Key, placeholder = "") => (
     <label class="field-row">
@@ -283,6 +307,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
 
   return (
     <form
+      ref={form}
       class="egenskaper-skjema"
       onSubmit={(event) => {
         event.preventDefault();

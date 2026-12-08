@@ -295,7 +295,9 @@ const SCENARIOS = {
   },
   "Dialog substituer": async (name) => {
     await t.app("CAS");
-    await t.page.getByRole("button", { name: "Substituer", exact: true }).click();
+    await t.page.getByRole("combobox", { name: /^CAS-inntasting for rad/ }).last().fill("x^2 + 1");
+    await t.page.getByRole("group", { name: /^Neste steg/ }).getByRole("button", { name: "Flere", exact: true }).click();
+    await t.page.getByRole("menu", { name: "Flere" }).getByRole("menuitem", { name: "Substituer", exact: true }).click();
     await t.dialog("Substituer").waitFor();
     await check(name);
   },

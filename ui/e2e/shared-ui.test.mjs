@@ -154,7 +154,9 @@ describe("Konstanter og CSS med én kilde (FE-15)", () => {
   it("skriver ikke temafargene inn i koden", () => {
     // Krasjskjermen vises uten stilark, logoen har sin egen hvite strek, og en egen bakgrunn er
     // en verdi i dokumentet. «Kopier som bilde» fra Python tegnes alltid lyst, uansett tema.
-    const allowed = ["src/crash.ts", "src/components/Icon.tsx", "src/components/SettingsPreferences.tsx", "src/python/sheetImage.ts"];
+    const allowed = ["src/crash.ts", "src/components/Icon.tsx", "src/components/SettingsPreferences.tsx", "src/python/sheetImage.ts",
+      // Python-figurene har en fast, fargeblindtrygg palett og en lys ramme uansett tema.
+      "src/python/readableFigure.ts", "src/components/PythonFigure.tsx"];
     assert.deepEqual(
       holding(/["'`]#(?:[0-9a-fA-F]{3}){1,2}["'`;]/).filter((p) => !allowed.includes(p)),
       [],

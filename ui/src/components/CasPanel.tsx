@@ -414,6 +414,9 @@ export default function CasPanel() {
         describedBy={composerFailure() ? `cas-error-${composer()}` : "cas-keys"}
         rowNumber={composer()}
       >
+        <Show when={current() === composer() && text(composer()).trim() !== ""}>
+          <NextSteps row={composer()} saved={false} />
+        </Show>
         <Show when={composerFailure()}>
           {(e) => (
             <InputError
@@ -422,9 +425,6 @@ export default function CasPanel() {
               onCreateSliders={() => void show(composer(), true, true)}
             />
           )}
-        </Show>
-        <Show when={current() === composer() && text(composer()).trim() !== ""}>
-          <NextSteps row={composer()} saved={false} />
         </Show>
       </Komponist>
       <Show when={more()}>

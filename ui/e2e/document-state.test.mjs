@@ -339,7 +339,8 @@ describe("Dokumenttilstand, angring og flyt", () => {
       assert.equal(await error.getAttribute("role"), "alert");
       const [above, below] = [await error.boundingBox(), await field.boundingBox()];
       const gap = Math.min(Math.abs(below.y - (above.y + above.height)), Math.abs(above.y - (below.y + below.height)));
-      assert.ok(gap < 24, `${gap} px mellom felt og feil`);
+      // Navnet på raden står mellom feilen og feltet.
+      assert.ok(gap < 48, `${gap} px mellom felt og feil`);
       await field.fill("1");
       await t.until(async () => (await error.count()) === 0, "at feilen fjernes");
     };

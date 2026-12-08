@@ -123,10 +123,10 @@ describe("Layout og navigasjon", () => {
         const css = getComputedStyle(e);
         return { clip: css.backgroundClip, width: css.width, color: css.backgroundColor };
       });
-    // Prikken er 24 piksler å treffe med en skive på 18 inni, også når objektet vises.
+    // Prikken er 44 piksler å treffe (merket tegnes inni), også når objektet vises.
     const dot = t.page.locator("[data-row] .dot").first();
     assert.equal(await dot.getAttribute("aria-pressed"), "true");
-    assert.deepEqual([(await look(dot)).width, (await look(dot)).clip], ["24px", "padding-box"]);
+    assert.deepEqual([(await look(dot)).width, (await look(dot)).clip], ["44px", "border-box"]);
   });
 
   it("viser objektets egen farge i feltet for egendefinert farge", async () => {
@@ -134,8 +134,8 @@ describe("Layout og navigasjon", () => {
     const { text, color } = (await t.named("h")) ?? {};
     await t.press(t.page.getByRole("button", { name: `Meny for ${text}` }));
     await t.press(t.page.getByRole("menuitem", { name: "Egenskaper …" }));
-    const box = t.page.getByRole("dialog");
-    await t.press(box.getByRole("tab", { name: "Farge" }));
+    const box = t.properties();
+    await t.press(box.getByRole("tab", { name: "Utseende" }));
     const chosen = await box.locator("input[name=color]:checked").getAttribute("value");
     assert.notEqual(chosen, "--obj-1", String(color));
     const expected = await t.page.evaluate(
@@ -368,6 +368,8 @@ describe("Layout og navigasjon", () => {
 
   it("har en ren tom tilstand i tabellen med vei til algebrafeltet", async () => {
     await t.show("Verditabell");
+    // Tabellen nås fra en funksjon; angres den, står den tomme tilstanden igjen.
+    await t.page.keyboard.press("Control+z");
     await t.page.getByText("Skriv inn en funksjon i Utforsk først.").waitFor();
     assert.equal(await t.page.getByRole("table").count(), 0);
     assert.equal(await t.page.getByRole("textbox", { name: "Start" }).count(), 0);
