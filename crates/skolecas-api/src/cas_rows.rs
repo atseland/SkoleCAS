@@ -520,6 +520,7 @@ fn compute(
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
         let mut defined = None;
+        let mut equation = false;
         let mut figure = BTreeSet::new();
         let (latex, set, outcome) = match parse_row(saved, row, c, &locals) {
             Ok((expr, refs)) => {
@@ -565,12 +566,8 @@ fn compute(
                     }
                     None => outcome,
                 };
-                let outcome = match crate::solve_note::unsolved(saved.mode, &expr) {
-                    Some(hint) if outcome.error.is_none() => {
-                        Outcome { note: Some(hint), ..outcome }
-                    }
-                    _ => outcome,
-                };
+                equation =
+                    outcome.error.is_none() && crate::solve_note::unsolved(saved.mode, &expr);
                 (latex, set, outcome)
             }
             Err(e) => (String::new(), false, Outcome::failed(e.error)),
@@ -591,6 +588,7 @@ fn compute(
             error: outcome.error,
             shown: saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some()),
             defines: defined,
+            equation,
             note: outcome.note.map(Into::into),
             from_figure,
         });

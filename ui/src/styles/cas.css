@@ -48,6 +48,24 @@
   color: var(--blekk);
 }
 
+/* Merkelappen står til høyre i svarlinjen, rett til venstre for ikonkolonnen. */
+.cas-row .cas-tag {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-pille);
+  color: var(--blekk-dempet);
+  font: 500 13px/1.3 var(--font-tekst);
+  white-space: nowrap;
+}
+
+.cas-row .cas-tag.definisjon {
+  border-color: transparent;
+  background: var(--matte-flate);
+  color: var(--matte);
+}
+
 .cas-row .cas-side {
   display: flex;
   flex-direction: column;

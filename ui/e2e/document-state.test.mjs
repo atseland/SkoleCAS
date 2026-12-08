@@ -357,7 +357,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
   it("forklarer CAS-definisjoner som ikke står i algebrafeltet, og kan vise dem", async () => {
     await t.app("CAS");
     await enter(casField(1), "p(x) := x^2");
-    await t.page.locator(".cas-row").first().getByText("finnes bare i CAS").waitFor();
+    await t.page.locator(".cas-row").first().locator(".cas-tag", { hasText: "Definisjon" }).waitFor();
     await t.app("Graf");
     const note = t.page.locator(".cas-only");
     await note.getByText("p", { exact: true }).waitFor();

@@ -747,6 +747,5 @@
   "error.sequence.belowFirst": "“{name}({index})” is not defined. The first term is “{name}({first})”.",
   "error.sequence.notInteger": "The term number in “{name}” must be an integer.",
   "error.sequence.tooFar": "“{name}” is only computed up to and including term number {limit}.",
-  "error.sequence.reference": "The formula of “{name}” can only refer to earlier terms, such as “{name}(n - 1)” and “{name}(n - 2)”.",
-  "error.solve.hint":"The equation is not solved. Press “Solve” to find the solutions."
+  "error.sequence.reference": "The formula of “{name}” can only refer to earlier terms, such as “{name}(n - 1)” and “{name}(n - 2)”."
 }

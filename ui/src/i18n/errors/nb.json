@@ -721,7 +721,6 @@
   "error.solve.noRealUseComplex": "Ingen reelle løsninger. Likningen har komplekse løsninger; se dem med KLøs.",
   "error.solve.none": "Ingen løsninger.",
   "error.solve.noneFound": "Fant ingen løsninger i søket.",
-  "error.solve.hint": "Likningen er ikke løst. Trykk «Løs» for å finne løsningene.",
   "error.parse.sequencePart": "Foran semikolonet kan det bare stå formelen og startverdier som «{name}(1) = 2».",
   "error.parse.sequenceUseCommand": "Startverdier hører til «Følge». Skriv for eksempel «{name}(n) := Følge(2{name}(n - 1), {name}(1) = 2; n >= 2)».",
   "error.parse.sequenceStart": "Følgen «{name}» bruker tidligere ledd og trenger startverdier, som «{name}(1) = 2», foran semikolonet.",

@@ -311,7 +311,7 @@ const SCENARIOS = {
     await t.page.locator(".cas-only").waitFor();
     await check(`${name}: algebra`);
     await t.app("CAS");
-    await t.page.getByText("finnes bare i CAS").waitFor();
+    await t.page.locator(".cas-tag", { hasText: "Definisjon" }).waitFor();
     await check(`${name}: CAS`);
     await t.app("Sannsynlighet");
     const region = t.page.getByRole("region", { name: "Sannsynlighet", exact: true });
