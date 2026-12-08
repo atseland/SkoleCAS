@@ -19,7 +19,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | **Må ha:** verktøylinje med geometriverktøy og hjelpelinje | Finnes | `layout.ts` (grupper per delapp); `tools.ts`; 54 `hint.*`-nøkler i `i18n/nb.json` |
 | **Må ha:** CAS-rader, eksakt/numerisk, `$n`-referanser, substitusjon | Finnes | e2e `cas.test.mjs`: «regner ut CAS-rader, og $1 følger raden over»; `Substituer`, `Numerisk`; `CasSubstituteDialog.tsx` |
 | **Må ha:** glidere med animasjon og synlighetsbetingelser | Finnes | `components/SliderControl.tsx` (spill/pause); e2e «skjuler objekter etter vilkår» |
-| **Må ha:** tilgjengelighet fra start (roller, etiketter, tastatur) | Delvis | `docs/universell-utforming.md`; e2e `a11y.test.mjs`. VoiceOver og NVDA/JAWS er ikke prøvd («Kjente mangler») |
+| **Må ha:** tilgjengelighet fra start (roller, etiketter, tastatur) | Delvis | `docs/universell-utforming.md`; e2e `a11y-axe.test.mjs` og `a11y.test.mjs`. VoiceOver og NVDA/JAWS er ikke prøvd («Kjente mangler») |
 | **Må ha:** eksport PNG/SVG og eget format | Finnes | e2e `settings.test.mjs`: «eksporterer SVG … PNG og tekstfiler»; `.skcas` i ARCHITECTURE |
 | **Må ha:** eksamensmodus (låst, begrenset deling) | Finnes | `docs/eksamensmodus.md`; e2e `settings.test.mjs`: «kjører eksamensmodus med banner, sperrer og logg» |
 | **Bør ha:** regneark med formelreferanser og fylling | Finnes | e2e `sheet.test.mjs`: «skriver, regner ut og fyller formler med relative referanser». Fylling mot høyre krever peker (kjent mangel) |

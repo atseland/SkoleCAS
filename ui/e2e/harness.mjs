@@ -9,13 +9,16 @@
 // vises (Playwrights lokatorer) og på at grensesnittet er ledig (`idle`).
 //
 // Miljøvariabler: E2E_CPU_THROTTLE bremser siden så mange ganger (bare Chromium), E2E_SERVER_BIN
-// peker på en ferdig bygget testserver (brukt av stress.mjs).
+// peker på en ferdig bygget testserver (brukt av stress.mjs), E2E_TRACE=0 slår av trace ved feil.
+//
+// Trace: hver test tas opp med Playwrights tracing, og opptaket lagres i ui/e2e-traces/ bare når
+// testen feiler (docs/TESTING.md sier hvordan det åpnes).
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -51,6 +54,31 @@ export const coordinates = (object) =>
 
 /** Lengste ventetid. Romslig, så en travel maskin ikke feller en test. */
 const TIMEOUT = 30_000;
+
+/** Trace tas bare opp i en testprosess fra `node --test` (ikke i skjermbilde- og stresskriptene). */
+const TRACE = process.env.E2E_TRACE !== "0" && process.env.NODE_TEST_CONTEXT !== undefined;
+const TRACES = join(ui, "e2e-traces");
+/** `settle` for hvert testoppsett som er i gang, og testen (node:test-konteksten) som går nå. */
+const live = new Set();
+let running;
+if (TRACE) {
+  const { beforeEach } = await import("node:test");
+  // Testen før gjøres opp her og ikke i en afterEach: feiler en afterEach i testfila (f.eks. «feil i
+  // konsollen»), hoppes de neste over. Denne kroken går før testfilas beforeEach, som lukker siden.
+  // Den siste testen gjøres opp i `stop`.
+  beforeEach(async (test) => {
+    for (const settle of live) await settle(running);
+    running = test;
+  });
+}
+
+/** Filnavnet til en trace: testfila og hele testnavnet. */
+function traceFile(test) {
+  const file = basename(process.argv[1] ?? "e2e", ".test.mjs");
+  const browser = BROWSER === "chromium" ? "" : `-${BROWSER}`;
+  const name = `${file}-${test.fullName ?? test.name}`.replace(/[^\p{L}\p{N}._-]+/gu, "-").slice(0, 150);
+  return join(TRACES, `${name}${browser}.zip`);
+}
 
 /** WebKits melding om et kall som ble avbrutt fordi siden forlates. */
 const CANCELLED = /^(Error: )?Fetch API cannot load .*\/rpc due to access control checks/;
@@ -108,8 +136,34 @@ export async function start({ args = [] } = {}) {
   let page;
   let media = {};
   const errors = [];
+  /** Tas konteksten opp nå? Testen som gikk da oppsettet startet, hører ikke til det. */
+  let tracing = false;
+  const born = running;
+
+  /**
+   * Avslutt opptaket for `test`: lagre det hvis testen feilet, ellers kast det, og ta opp videre i
+   * samme kontekst. En trace skal aldri felle en test, så feil her svelges.
+   */
+  async function settle(test) {
+    if (!tracing || !test || test === born) return;
+    tracing = false;
+    try {
+      const path = test.passed ? undefined : traceFile(test);
+      if (path) mkdirSync(TRACES, { recursive: true });
+      await context.tracing.stopChunk({ path });
+      if (path) console.log(`trace: ${path}`);
+      await context.tracing.startChunk();
+      tracing = true;
+    } catch {
+      // Konteksten er lukket eller tracing er ikke i gang.
+    }
+  }
+
+  live.add(settle);
 
   async function stop() {
+    live.delete(settle);
+    await settle(running);
     try {
       await browser?.close();
     } finally {
@@ -132,6 +186,12 @@ export async function start({ args = [] } = {}) {
       locale: "nb-NO",
       colorScheme: "light",
     });
+    if (TRACE) {
+      tracing = await context.tracing.start({ screenshots: true, snapshots: true }).then(
+        () => true,
+        () => false,
+      );
+    }
     page = await context.newPage();
     page.setDefaultTimeout(TIMEOUT);
     await page.emulateMedia(media);
@@ -495,6 +555,8 @@ export async function start({ args = [] } = {}) {
     // Det forrige siden holder på med, skal ikke treffe den nye motoren. En side som aldri blir
     // ledig etter en feilet test, lukkes likevel.
     if (page.url().startsWith(url)) await idle(5000).catch(() => undefined);
+    // Opptaket av den gamle konteksten kastes; `open` starter et nytt.
+    tracing = false;
     await context.close();
     await rpc("test_reset");
     await rpc("test_set_dialog_path", { name: null });

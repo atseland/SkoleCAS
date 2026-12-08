@@ -13,7 +13,9 @@ import { fileURLToPath } from "node:url";
 import { CONCURRENCY, globalSetup } from "./global-setup.mjs";
 
 const SECONDS = {
-  "a11y.test.mjs": 227,
+  // a11y delt i to 2026-12-08 (anslått fra gruppene i den gamle fila: 114 s og 2 × 56 s).
+  "a11y.test.mjs": 115,
+  "a11y-axe.test.mjs": 112,
   "layout-ux.test.mjs": 131,
   "space.test.mjs": 76,
   "document-state.test.mjs": 87,

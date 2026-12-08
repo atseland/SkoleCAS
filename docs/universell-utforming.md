@@ -3,7 +3,7 @@
 Mål: WCAG 2.1 nivå A og AA, som norsk lov krever for programvare i skolen. Dokumentet sier hva som
 støttes, hvordan det brukes, hva som mangler, og hvordan det prøves for hånd.
 
-**Status for etterprøving:** det automatiske settet (`ui/e2e/a11y.test.mjs`) kjører i hodeløs
+**Status for etterprøving:** det automatiske settet (`ui/e2e/a11y-axe.test.mjs` og `ui/e2e/a11y.test.mjs`) kjører i hodeløs
 Chromium. Appen bruker WKWebView på macOS, og **VoiceOver er ikke prøvd**. Sjekklisten nederst må
 gjennomføres av et menneske før appen kan sies å virke med skjermleser. Automatisk testing finner
 bare en del av WCAG-kravene og er ingen samsvarserklæring.
@@ -121,9 +121,13 @@ en glider eller rotasjon i 3D, går den i hopp, ett i sekundet. Zoom skjer allti
 
 ```
 pnpm -C ui e2e                      # hele settet
-node --test ui/e2e/a11y.test.mjs    # bare universell utforming (etter pnpm -C ui build)
-A11Y_RECORD=funn.json node --test ui/e2e/a11y.test.mjs   # skriv ned funn uten å feile
+pnpm -C ui e2e:files e2e/a11y-axe.test.mjs e2e/a11y.test.mjs   # bare universell utforming
+A11Y_RECORD=funn.json pnpm -C ui e2e:files e2e/a11y-axe.test.mjs e2e/a11y.test.mjs   # skriv ned funn uten å feile
 ```
+
+`a11y-axe` kjører axe på alle visninger og dialoger i begge temaer; `a11y` har tastatur, skjermleser
+og visning. Med `A11Y_RECORD=funn.json` skriver hver fil sin egen: `funn.a11y-axe.json` og
+`funn.a11y.json` (agentens valg ved delingen 2026-12-08, så filene ikke skriver over hverandre).
 
 Testen kjører axe-core (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, pluss regler for landemerker og
 overskrifter) på alle delapper, regnearket, verditabellen, menyene og dialogene i lyst og mørkt
