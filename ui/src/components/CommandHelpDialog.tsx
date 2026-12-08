@@ -1,6 +1,6 @@
 // «Kommandohjelp»: alle kommandoer, funksjoner og konstanter, med søk, skrivemåter og eksempler
 // som settes inn med ett klikk. Tekstene og søket kommer fra motoren.
-import { createEffect, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, on, Show } from "solid-js";
 import { fieldOf, helpRequest, insertLine, setHelpRequest, type HelpRequest } from "../help";
 import { CATEGORIES, helpApi, type Category, type Example, type Help, type HelpItem } from "../helpApi";
 import { arrowNav } from "../focus";
@@ -20,6 +20,10 @@ function Contents(props: { request: HelpRequest }) {
   const [problem, setProblem] = createSignal<string>();
   const search = newest();
   const lookup = newest();
+  const related = newest();
+  const [others, setOthers] = createSignal<HelpItem[]>([]);
+  const searchId = createUniqueId();
+  const categoryId = createUniqueId();
   let list!: HTMLUListElement;
 
   createEffect(
@@ -48,6 +52,23 @@ function Contents(props: { request: HelpRequest }) {
       helpApi
         .command(name, lang)
         .then((found) => current() && setDetails(found))
+        .catch(fail);
+    }),
+  );
+
+  // Beslektet: andre kommandoer i samme kategori som den valgte, bare mens det søkes.
+  createEffect(
+    on([selected, query, language], ([name, text, lang]) => {
+      const current = related();
+      const kind = items().find((i) => i.id === name)?.category;
+      if (!name || !kind || text.trim() === "") return setOthers([]);
+      helpApi
+        .list("", kind, lang)
+        .then((found) => {
+          if (!current()) return;
+          const shown = new Set(items().map((i) => i.id));
+          setOthers(found.filter((i) => !shown.has(i.id)).slice(0, 5));
+        })
         .catch(fail);
     }),
   );
@@ -89,39 +110,62 @@ function Contents(props: { request: HelpRequest }) {
 
   return (
     <div class="help">
-      <div class="help-search">
-        <input
-          type="search"
-          class="field"
-          aria-label={t("help.search")}
-          placeholder={t("help.search")}
-          value={query()}
-          onInput={(e) => setQuery(e.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowDown" && event.key !== "Enter") return;
-            event.preventDefault();
-            list.querySelector<HTMLElement>("button")?.focus();
-          }}
-          autocomplete="off"
-          spellcheck={false}
-        />
+      <div class="help-search" classList={{ "uten-kategori": !!python }}>
+        <div class="felt-gruppe">
+          <label class="etikett" for={searchId}>
+            {t("help.search")}
+          </label>
+          <span class="soke">
+            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="6" />
+              <path d="m20 20-4.2-4.2" />
+            </svg>
+            <input
+              id={searchId}
+              type="search"
+              class="felt tekst"
+              placeholder={t("help.placeholder")}
+              value={query()}
+              onInput={(e) => setQuery(e.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowDown" && event.key !== "Enter") return;
+                event.preventDefault();
+                list.querySelector<HTMLElement>("button")?.focus();
+              }}
+              autocomplete="off"
+              spellcheck={false}
+            />
+          </span>
+        </div>
         <Show when={!python}>
-        <select
-          aria-label={t("help.category")}
-          value={category() ?? ""}
-          onChange={(e) => setCategory((e.currentTarget.value || null) as Category | null)}
-        >
-          <option value="">{t("help.all")}</option>
-          <For each={CATEGORIES.filter((c) => c !== "python")}>
-            {(c) => <option value={c}>{t(`help.category.${c}`)}</option>}
-          </For>
-        </select>
+          <div class="felt-gruppe">
+            <label class="etikett" for={categoryId}>
+              {t("help.category")}
+            </label>
+            <span class="velg">
+              <select
+                id={categoryId}
+                class="felt tekst"
+                value={category() ?? ""}
+                onChange={(e) => setCategory((e.currentTarget.value || null) as Category | null)}
+              >
+                <option value="">{t("help.all")}</option>
+                <For each={CATEGORIES.filter((c) => c !== "python")}>
+                  {(c) => <option value={c}>{t(`help.category.${c}`)}</option>}
+                </For>
+              </select>
+              <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </div>
         </Show>
       </div>
-      <p class="visually-hidden" aria-live="polite">
-        {t("help.found", { n: items().length })}
-      </p>
       <div class="help-body">
+        <nav class="help-nav" aria-label={t("help.list")}>
+        <span class="merkelapp" aria-live="polite">
+          {t("help.found", { n: items().length })}
+        </span>
         <ul ref={list} class="help-list" aria-label={t("help.list")} onKeyDown={arrowNav}>
           <For each={items()}>
             {(item, index) => (
@@ -142,30 +186,45 @@ function Contents(props: { request: HelpRequest }) {
             <li class="hint">{t("help.noResults")}</li>
           </Show>
         </ul>
+        <Show when={others().length > 0}>
+          <span class="merkelapp">{t("help.related")}</span>
+          <ul class="help-related" aria-label={t("help.related")} onKeyDown={arrowNav}>
+            <For each={others()}>
+              {(item) => (
+                <li>
+                  <button type="button" onClick={() => setSelected(item.id)} onFocus={() => setSelected(item.id)}>
+                    {item.name}
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+        </nav>
         <div class="help-detail" tabindex="0" role="region" aria-label={t("help.detail")}>
           <For each={details()} fallback={<p class="hint">{t("help.choose")}</p>}>
             {(entry) => (
               <article>
                 <h3>{entry.name}</h3>
                 <p class="help-meta">
-                  <span class="badge">{t(`help.category.${entry.category}`)}</span>
+                  <span class="merkelapp">{t(`help.category.${entry.category}`)}</span>
                   <Show when={entry.aliases.length > 0}>
-                    <span>{t("help.aliases", { names: entry.aliases.join(", ") })}</span>
+                    <span class="liten dempet">{t("help.aliases", { names: entry.aliases.join(", ") })}</span>
                   </Show>
                 </p>
                 <p>{entry.description}</p>
-                <h4>{t("help.syntax")}</h4>
+                <h4 class="gruppetittel">{t("help.syntax")}</h4>
                 <ul class="help-syntax">
                   <For each={entry.signatures}>
                     {(signature) => (
                       <li>
                         <code>{signature.label}</code>
-                        <span>{signature.fields.map((f) => t(`panel.${f}`)).join(", ")}</span>
+                        <span class="liten dempet">{signature.fields.map((f) => t(`panel.${f}`)).join(", ")}</span>
                       </li>
                     )}
                   </For>
                 </ul>
-                <h4>{t("help.examples")}</h4>
+                <h4 class="gruppetittel">{t("help.examples")}</h4>
                 <ul class="help-examples">
                   <For each={entry.examples}>
                     {(example) => (
@@ -185,7 +244,7 @@ function Contents(props: { request: HelpRequest }) {
                         </div>
                         <button
                           type="button"
-                          class="chip"
+                          class="tekstknapp kant"
                           aria-label={t("help.insertExample", { example: example.line.split("\n")[0] })}
                           onClick={() => void insert(entry, example)}
                         >
@@ -205,7 +264,7 @@ function Contents(props: { request: HelpRequest }) {
           </Show>
         </div>
       </div>
-      <div class="actions">
+      <div class="dialogfot">
         <button type="button" onClick={() => setHelpRequest(undefined)}>
           {t("common.close")}
         </button>
@@ -218,7 +277,13 @@ export default function CommandHelpDialog() {
   return (
     <Show when={helpRequest()} keyed>
       {(request) => (
-        <Dialog title={t("help.title")} onCancel={() => setHelpRequest(undefined)}>
+        <Dialog
+          title={t("help.title")}
+          size="ramme"
+          class="kommandohjelp"
+          closeLabel={t("help.close")}
+          onCancel={() => setHelpRequest(undefined)}
+        >
           <Contents request={request} />
         </Dialog>
       )}

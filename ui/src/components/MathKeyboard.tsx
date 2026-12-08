@@ -90,7 +90,7 @@ export function KeyFace(props: { label: string; name?: Key }) {
   );
 }
 
-export default function MathKeyboard() {
+export default function MathKeyboard(props: { docked?: boolean }) {
   const [tab, setTab] = createSignal<(typeof TABS)[number]>("123");
   const [upper, setUpper] = createSignal(false);
   const rows = () => {
@@ -118,6 +118,7 @@ export default function MathKeyboard() {
   return (
     <section
       class="keyboard"
+      classList={{ dokket: props.docked }}
       data-keyboard
       aria-label={t("keyboard.label")}
       // Beholder fokus og markør i feltet.

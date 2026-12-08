@@ -37,6 +37,7 @@ import "./styles/layout-ux.css";
 import "./styles/utforsk.css";
 import "./styles/egenskaper.css";
 import "./styles/shell.css";
+import "./styles/dialog.css";
 
 /** Inndata uten tekst å angre; alle andre felt har sin egen angring. */
 const WITHOUT_TEXT = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"];

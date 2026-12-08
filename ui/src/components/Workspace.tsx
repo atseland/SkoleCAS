@@ -209,7 +209,7 @@ function Header(props: { panel: PanelId }) {
   );
 }
 
-const HEADED: PanelId[] = ["algebra", "cas", "sheet", "tools", "probability", "calculator"];
+const HEADED: PanelId[] = ["algebra", "cas", "sheet", "tools"];
 
 export default function Workspace() {
   // Egenskapene hører til visningen i Utforsk eller en dialog; en gammel forespørsel følger ikke med videre.
@@ -232,16 +232,18 @@ export default function Workspace() {
               <Header panel={panel} />
             </Show>
             <Content panel={panel} />
+            {/* Over grafikken, aldri over panelet. */}
             <Show when={grid(panel) && keyboardOpen()}>
               <MathKeyboard />
+            </Show>
+            {/* Uten grafikk (Kalkulator, skjult grafikk) er tastaturet dokket nederst i det siste panelet,
+                så feltet og tastene over det rykker opp i stedet for å bli dekket. */}
+            <Show when={keyboardOpen() && !graphicsShown() && panel === panels()[panels().length - 1]}>
+              <MathKeyboard docked />
             </Show>
           </section>
         )}
       </For>
-      {/* Uten grafikk (Kalkulator, skjult grafikk) ligger tastaturet nederst over hele flaten. */}
-      <Show when={keyboardOpen() && !graphicsShown()}>
-        <MathKeyboard />
-      </Show>
     </main>
   );
 }

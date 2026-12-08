@@ -88,11 +88,13 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await t.menu("Lag nytt verktøy …");
     const box = t.dialog("Lag nytt verktøy");
     await box.getByRole("checkbox", { name: /^g/ }).check();
+    await box.getByRole("button", { name: "Neste", exact: true }).click();
     // Forslaget er de frie punktene, i den rekkefølgen de ble laget.
     await box.getByRole("checkbox", { name: "Inndata: A (punkt)", checked: true }).waitFor();
     await box.getByRole("checkbox", { name: "Inndata: B (punkt)", checked: true }).waitFor();
     const order = box.getByRole("list", { name: "Rekkefølgen på inndata" });
-    assert.match(await order.innerText(), /A \(punkt\)[\s\S]*B \(punkt\)/);
+    assert.match(await order.innerText(), /A punkt[\s\S]*B punkt/);
+    await box.getByRole("button", { name: "Neste", exact: true }).click();
     await box.getByRole("textbox", { name: "Navn (også kommandoen)" }).fill("MinNormal");
     await box.getByRole("textbox", { name: "Hjelpetekst" }).fill("Midtnormalen til to punkter");
     await box.getByRole("radio", { name: "Midtnormal" }).focus();

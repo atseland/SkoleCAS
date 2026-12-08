@@ -96,7 +96,7 @@ export default function ContextMenu(props: {
       </span>
       <Show when={item.shortcut}>
         {(shortcut) => (
-          <kbd class="menu-shortcut" aria-hidden="true">
+          <kbd class="menu-shortcut snarvei" aria-hidden="true">
             {shortcut().shown}
           </kbd>
         )}

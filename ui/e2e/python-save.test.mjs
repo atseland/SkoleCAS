@@ -47,7 +47,7 @@ const closeVerified = () =>
   page().evaluate(() =>
     window.dispatchEvent(new CustomEvent("skolecas:close-requested", { detail: { verify: true } })),
   );
-const askDialog = () => page().getByRole("dialog", { name: "Ulagrede endringer" });
+const askDialog = () => page().getByRole("dialog", { name: "Lagre endringene?" });
 
 /** Kallene grensesnittet sender til `close_window` fra nå av. */
 function closeCalls() {

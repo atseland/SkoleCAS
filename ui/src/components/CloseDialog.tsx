@@ -79,14 +79,14 @@ export default function CloseDialog() {
           </p>
         </Show>
         <div class="actions">
-          <button type="button" onClick={() => void answer(false)}>
+          <button type="button" class="leading" onClick={() => void answer(false)}>
             {t("close.discard")}
           </button>
           <button type="button" onClick={dismiss}>
             {t("close.cancel")}
           </button>
           <button type="button" class="primary" autofocus onClick={() => void answer(true)}>
-            {t("close.save")}
+            {t(documentState().name === null ? "close.saveAs" : "close.save")}
           </button>
         </div>
       </Dialog>

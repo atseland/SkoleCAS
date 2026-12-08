@@ -30,7 +30,7 @@ export default function RenameDialog(props: { id: number; onClose: () => void })
     >
       <form onSubmit={apply}>
         <label class="field-row">
-          <span>{t("props.name")}</span>
+          <span>{t("rename.label")}</span>
           <input
             ref={(input) => queueMicrotask(() => input.select())}
             type="text"
@@ -38,7 +38,7 @@ export default function RenameDialog(props: { id: number; onClose: () => void })
             required
             value={name()}
             aria-invalid={problem() !== undefined}
-            aria-describedby={problem() ? "rename-error" : undefined}
+            aria-describedby={problem() ? "rename-help rename-error" : "rename-help"}
             autocomplete="off"
             autocapitalize="off"
             spellcheck={false}
@@ -48,6 +48,7 @@ export default function RenameDialog(props: { id: number; onClose: () => void })
             }}
           />
         </label>
+        <p class="hint" id="rename-help">{t("rename.help")}</p>
         <Show when={problem()}>
           <p class="error" role="alert" id="rename-error">
             {problem()}
@@ -58,7 +59,7 @@ export default function RenameDialog(props: { id: number; onClose: () => void })
             {t("common.cancel")}
           </button>
           <button type="submit" class="primary">
-            {t("common.ok")}
+            {t("rename.submit")}
           </button>
         </div>
       </form>

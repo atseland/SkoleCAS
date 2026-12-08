@@ -230,12 +230,31 @@ header {
   z-index: var(--z-local-top);
 }
 
-.workspace > .keyboard {
-  position: absolute;
-  inset: auto 12px 12px;
-  z-index: var(--z-local-top);
-  border: 1px solid var(--linje);
-  border-radius: var(--radius-l);
+/* Over grafikken er tastaturet 324 piksler høyt; tastene fyller høyden. */
+.workspace > .panel > .keyboard:not(.dokket) {
+  display: flex;
+  flex-direction: column;
+  height: 324px;
+}
+
+.workspace > .panel > .keyboard:not(.dokket) .keys {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.workspace > .panel > .keyboard:not(.dokket) .key-row {
+  flex: 1 1 0;
+}
+
+.workspace > .panel > .keyboard:not(.dokket) .key {
+  height: auto;
+}
+
+/* Uten grafikk er tastaturet dokket nederst i panelet: feltet og tastene over det rykker opp. */
+.workspace > .panel > .keyboard.dokket {
+  position: static;
+  flex: none;
+  border-top: 1px solid var(--linje);
 }
 
 .input-row .keyboard-toggle,

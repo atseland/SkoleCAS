@@ -8,6 +8,7 @@ import { prefsApi } from "../prefsApi";
 import { copy3dImage, save3dPng } from "../space/snapshot";
 import Dialog from "./Dialog";
 import { Check, Choice } from "./SettingsPreferences";
+import { Segment } from "./ViewMenu";
 
 export default function SettingsExport(props: { onClose: () => void }) {
   // Vises bare 3D, er det den som foreslås.
@@ -50,23 +51,23 @@ export default function SettingsExport(props: { onClose: () => void }) {
             ]}
             onChange={setView}
           />
-          <Choice
-            label={t("export.scale")}
+          <Segment<number>
+            label="export.scale"
             value={scale()}
             options={[1, 2, 4].map((v) => [v, `${v}×`])}
             onChange={setScale}
           />
           <Check label={t("export.transparent")} checked={transparent()} onChange={setTransparent} />
           <div class="export-buttons">
-            <button type="button" onClick={() => void run(png, "saved")}>
+            <button type="button" class="tekstknapp kant" onClick={() => void run(png, "saved")}>
               {t("export.png")}
             </button>
             <Show when={!space()}>
-              <button type="button" onClick={() => void run(() => prefsApi.saveSvg(request()), "saved")}>
+              <button type="button" class="tekstknapp kant" onClick={() => void run(() => prefsApi.saveSvg(request()), "saved")}>
                 {t("export.svg")}
               </button>
             </Show>
-            <button type="button" onClick={() => void run(copy, "copied")}>
+            <button type="button" class="tekstknapp kant" onClick={() => void run(copy, "copied")}>
               {t("export.copy")}
             </button>
           </div>
@@ -74,10 +75,10 @@ export default function SettingsExport(props: { onClose: () => void }) {
         <fieldset class="export-group">
           <legend>{t("export.data")}</legend>
           <div class="export-buttons">
-            <button type="button" onClick={() => void run(prefsApi.saveMarkdown, "saved")}>
+            <button type="button" class="tekstknapp kant" onClick={() => void run(prefsApi.saveMarkdown, "saved")}>
               {t("export.markdown")}
             </button>
-            <button type="button" onClick={() => void run(prefsApi.saveCsv, "saved")}>
+            <button type="button" class="tekstknapp kant" onClick={() => void run(prefsApi.saveCsv, "saved")}>
               {t("export.csv")}
             </button>
           </div>

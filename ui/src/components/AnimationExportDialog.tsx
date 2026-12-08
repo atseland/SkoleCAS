@@ -196,17 +196,23 @@ function ExportDialog(props: { onClose: () => void }) {
               onChange={setView}
             />
           </Show>
-          <DecimalField label={t(object()?.angle ? "animation.fromDegrees" : "animation.from")} value={from()} onChange={setFrom} />
-          <DecimalField label={t(object()?.angle ? "animation.toDegrees" : "animation.to")} value={to()} onChange={setTo} />
-          <Field label={t("animation.frames")} value={frames()} min={2} max={600} onChange={setFrames} />
-          <Field label={t("animation.fps")} value={fps()} min={1} max={50} onChange={setFps} />
-          <Choice label={t("animation.size")} value={size()} options={SIZES} onChange={setSize} />
-          <Choice<AnimationRequest["format"]>
-            label={t("animation.format")}
-            value={format()}
-            options={(["gif", "frames"] as const).map((f) => [f, t(`animation.format.${f}` as Key)])}
-            onChange={setFormat}
-          />
+          <div class="felt-par">
+            <DecimalField label={t(object()?.angle ? "animation.fromDegrees" : "animation.from")} value={from()} onChange={setFrom} />
+            <DecimalField label={t(object()?.angle ? "animation.toDegrees" : "animation.to")} value={to()} onChange={setTo} />
+          </div>
+          <div class="felt-par">
+            <Field label={t("animation.frames")} value={frames()} min={2} max={600} onChange={setFrames} />
+            <Field label={t("animation.fps")} value={fps()} min={1} max={50} onChange={setFps} />
+          </div>
+          <div class="felt-par">
+            <Choice label={t("animation.size")} value={size()} options={SIZES} onChange={setSize} />
+            <Choice<AnimationRequest["format"]>
+              label={t("animation.format")}
+              value={format()}
+              options={(["gif", "frames"] as const).map((f) => [f, t(`animation.format.${f}` as Key)])}
+              onChange={setFormat}
+            />
+          </div>
         </Show>
         <Show when={progress()}>
           {(p) => (
