@@ -1,21 +1,24 @@
-// Dokumentets vinkelenhet, synlig i panelene som regner trigonometri. Et trykk bytter.
+// Vinkelenheten velges i Innstillinger → Regning. Merket vises bare når den ikke er standard
+// (Grader), så panelhodet er rent i vanlig bruk. Et trykk bytter tilbake til radianer.
+import { Show } from "solid-js";
 import { t } from "../i18n";
 import { inDegrees, setDegrees } from "../prefs";
 import { fail } from "../state";
 import "../styles/angle.css";
 
 export default function AngleBadge() {
-  const label = () => t(inDegrees() ? "angle.badge.inDegrees" : "angle.badge.inRadians");
   return (
-    <button
-      type="button"
-      class="angle-badge"
-      data-unit={inDegrees() ? "degrees" : "radians"}
-      aria-label={label()}
-      title={label()}
-      onClick={() => void setDegrees(!inDegrees()).catch(fail)}
-    >
-      {t(inDegrees() ? "angle.badge.degrees" : "angle.badge.radians")}
-    </button>
+    <Show when={inDegrees()}>
+      <button
+        type="button"
+        class="angle-badge"
+        data-unit="degrees"
+        aria-label={t("angle.badge.inDegrees")}
+        title={t("angle.badge.inDegrees")}
+        onClick={() => void setDegrees(false).catch(fail)}
+      >
+        {t("angle.badge.degrees")}
+      </button>
+    </Show>
   );
 }

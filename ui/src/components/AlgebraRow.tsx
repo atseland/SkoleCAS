@@ -20,6 +20,7 @@ import Merke from "./Merke";
 import Note from "./Note";
 import { setDrill } from "../layout";
 import { fillComposer } from "../composer";
+import { onMac, shortcut } from "../shortcuts";
 
 /** Strekikonene i Analyser-menyen. */
 const ANALYSIS_ICONS: Record<string, string> = {
@@ -32,6 +33,15 @@ const ANALYSIS_ICONS: Record<string, string> = {
   table: "M3 4h18v16H3zM3 9.5h18M11 4v16",
   properties:
     "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M13 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+};
+
+/** Strekikonene i objektmenyen. */
+const MENU_ICONS = {
+  rename: "M4 20h4L19 9l-4-4L4 16z",
+  duplicate: "M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2",
+  trace: "M3 17c4-8 8-8 9-4s5 4 9-4",
+  properties: ANALYSIS_ICONS.properties,
+  delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
 };
 
 export default function AlgebraRow(props: {
@@ -167,6 +177,62 @@ export default function AlgebraRow(props: {
     else if (result) leave(focus);
   }
 
+  /** Objektmenyen: valgene først, Slett sist etter en skillelinje. Hurtigtastene følger plattformen. */
+  const objectMenu = (): MenuSection[] => [
+    {
+      items: [
+        ...(object().name
+          ? [
+              {
+                label: t("row.rename"),
+                icon: MENU_ICONS.rename,
+                // På Mac er ↩ i designet, men Enter åpner definisjonen til redigering; ingen tast vises der.
+                shortcut: onMac() ? undefined : shortcut("rename"),
+                run: () => setRenaming(object().id),
+              },
+            ]
+          : []),
+        { label: t("row.duplicate"), icon: MENU_ICONS.duplicate, shortcut: shortcut("duplicate"), run: duplicate },
+        ...(object().conic
+          ? [
+              {
+                label: t(object().conic!.general ? "conic.standard" : "conic.general"),
+                run: () => void change(conicApi.form(object().id, !object().conic!.general)),
+              },
+            ]
+          : []),
+        ...(object().vectorForm !== undefined
+          ? [
+              {
+                label: t(object().vectorForm ? "space.asPoint" : "space.asVector"),
+                run: () => void showAsVector(!object().vectorForm),
+              },
+            ]
+          : []),
+        ...(traceable()
+          ? [{ label: t(object().trace ? "trace.off" : "trace.on"), icon: MENU_ICONS.trace, run: toggleTrace }]
+          : []),
+        {
+          label: t("row.settings"),
+          icon: MENU_ICONS.properties,
+          shortcut: shortcut("properties"),
+          run: () => openProperties(object().id),
+        },
+      ],
+    },
+    {
+      items: [
+        {
+          label: t("row.delete"),
+          short: object().name ? t("row.deleteNamed", { name: object().name! }) : undefined,
+          icon: MENU_ICONS.delete,
+          shortcut: shortcut("delete"),
+          run: remove,
+        },
+      ],
+    },
+  ];
+
   function openMenu(x?: number, y?: number) {
     props.onSelect();
     const box = row.getBoundingClientRect();
@@ -175,9 +241,14 @@ export default function AlgebraRow(props: {
 
   function keys(event: KeyboardEvent) {
     if (event.target !== row) return;
-    if (event.key === "Enter" || event.key === "F2") edit();
-    else if (event.key === " " && (event.ctrlKey || event.metaKey)) toggleMark(object().id);
+    const command = event.ctrlKey || event.metaKey;
+    if (event.key === "Enter") edit();
+    // F2 (Søk+2 på Chromebook) gir nytt navn; uten navn er det definisjonen som kan endres.
+    else if (event.key === "F2") (object().name ? setRenaming(object().id) : edit());
+    else if (event.key === " " && command) toggleMark(object().id);
     else if (event.key === " ") toggle();
+    else if (command && !event.altKey && event.key.toLowerCase() === "d") duplicate();
+    else if (command && !event.altKey && event.key.toLowerCase() === "i") openProperties(object().id);
     else if (event.key === "Delete" || event.key === "Backspace") remove();
     else if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) openMenu();
     else return;
@@ -405,32 +476,7 @@ export default function AlgebraRow(props: {
             {...at()}
             label={t("row.menu", { text: object().text })}
             onClose={() => setMenu(undefined)}
-            items={[
-              { label: t("row.delete"), run: remove },
-              { label: t("row.duplicate"), run: duplicate },
-              ...(object().conic
-                ? [
-                    {
-                      label: t(object().conic!.general ? "conic.standard" : "conic.general"),
-                      run: () =>
-                        void change(conicApi.form(object().id, !object().conic!.general)),
-                    },
-                  ]
-                : []),
-              ...(object().vectorForm !== undefined
-                ? [
-                    {
-                      label: t(object().vectorForm ? "space.asPoint" : "space.asVector"),
-                      run: () => void showAsVector(!object().vectorForm),
-                    },
-                  ]
-                : []),
-              ...(traceable()
-                ? [{ label: t(object().trace ? "trace.off" : "trace.on"), run: toggleTrace }]
-                : []),
-              ...(object().name ? [{ label: t("row.rename"), run: () => setRenaming(object().id) }] : []),
-              { label: t("row.settings"), run: () => openProperties(object().id) },
-            ]}
+            sections={objectMenu()}
           />
         )}
       </Show>

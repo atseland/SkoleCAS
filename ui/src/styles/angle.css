@@ -8,17 +8,17 @@
   min-width: 24px;
   min-height: 24px;
   padding: 1px 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--linje);
   border-radius: 4px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 11px;
+  background: var(--flate);
+  color: var(--blekk-dempet);
+  font-size: 13px;
   font-weight: 600;
 }
 
 .angle-badge[data-unit="degrees"] {
-  border-color: var(--accent);
-  color: var(--ink);
+  border-color: var(--matte);
+  color: var(--blekk);
 }
 
 @media print {
