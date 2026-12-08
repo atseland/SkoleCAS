@@ -1209,5 +1209,8 @@
   "sheet.stats.histogramLabel": "Histogram: {counts} values in each group, from {low} to {high}.",
   "sheet.stats.boxplotLabel": "Box plot: minimum {min}, lower quartile {q1}, median {median}, upper quartile {q3}, maximum {max}.",
   "sheet.stats.copy": "Copy the numbers",
-  "sheet.stats.formula": "Formula"
+  "sheet.stats.formula": "Formula",
+  "layout.splitter": "Panel width",
+  "layout.splitterValue": "Panel width {px} pixels",
+  "layout.splitterHint": "Drag, or use the arrow keys, to change the width. Double-click or Enter restores the default width."
 }

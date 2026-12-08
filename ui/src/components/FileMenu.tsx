@@ -81,6 +81,7 @@ export default function FileMenu() {
       <button
         type="button"
         class="filknapp"
+        title={`${name()}. ${status()}`}
         aria-haspopup="menu"
         aria-expanded={menu() !== undefined}
         onClick={(e) => void show(e.currentTarget)}

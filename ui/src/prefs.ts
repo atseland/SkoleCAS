@@ -176,6 +176,8 @@ createRoot(() => {
     const settings = appSettings();
     root.toggleAttribute("data-dysleksi", settings?.dyslexia ?? false);
     root.toggleAttribute("data-storskjerm", settings?.largeScreen ?? false);
+    // Forstørret grensesnitt (Storskjerm eller større tekst enn Normal): toppfeltet bruker kompakt visning.
+    root.toggleAttribute("data-forstoret", (settings?.largeScreen ?? false) || fontSize() > BASE_FONT);
   });
   createEffect(
     on(

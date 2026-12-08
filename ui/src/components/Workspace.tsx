@@ -1,5 +1,5 @@
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
-import { createEffect, createSignal, For, lazy, Match, on, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import { t, type Key } from "../i18n";
 import { setSorting, sorting, type Sorting } from "../sorting";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
@@ -11,8 +11,11 @@ import {
   drill,
   graphicsHideable,
   graphicsShown,
+  defaultWidth,
   panels,
   setDrill,
+  setPanelWidth,
+  sizedPanel,
   toggleGraphics,
   widthOf,
   type PanelId,
@@ -21,6 +24,7 @@ import Formula from "./Formula";
 import MathKeyboard from "./MathKeyboard";
 import SettingsProperties, { propertiesTitle } from "./SettingsProperties";
 import Panelhode from "./Panelhode";
+import Splitter from "./Splitter";
 import AlgebraPanel from "./AlgebraPanel";
 import AngleBadge from "./AngleBadge";
 import CalculatorPanel from "./CalculatorPanel";
@@ -218,11 +222,19 @@ export default function Workspace() {
   // Fast bredde bare når et annet panel deler plassen; ellers fyller panelet flaten.
   const fixed = (panel: PanelId) => (panels().length > 1 ? widthOf(panel) : undefined);
   const grid = (panel: PanelId) => panel === "graphics" || panel === "graphics3d";
+  let main!: HTMLElement;
+  const [room, setRoom] = createSignal(0);
+  onMount(() => {
+    const watch = new ResizeObserver(() => setRoom(main.clientWidth - 24 - 12));
+    watch.observe(main);
+    onCleanup(() => watch.disconnect());
+  });
   return (
-    <main class="workspace kropp">
+    <main class="workspace kropp" ref={main}>
       <For each={panels()}>
         {(panel) => (
           <section
+            id={`panel-${panel}`}
             class={`panel panel-${panel}`}
             classList={{ "panel-fast": fixed(panel) !== undefined }}
             style={fixed(panel) ? { "--bredde": `${fixed(panel)}px` } : undefined}
@@ -251,6 +263,17 @@ export default function Workspace() {
           </section>
         )}
       </For>
+      <Show when={sizedPanel()}>
+        {(panel) => (
+          <Splitter
+            value={widthOf(panel())!}
+            default={defaultWidth()!}
+            room={room}
+            controls={`panel-${panel()}`}
+            onChange={setPanelWidth}
+          />
+        )}
+      </Show>
     </main>
   );
 }

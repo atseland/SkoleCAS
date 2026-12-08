@@ -1209,5 +1209,8 @@
   "sheet.stats.histogramLabel": "Histogram: {counts} verdiar i kvar gruppe, frå {low} til {high}.",
   "sheet.stats.boxplotLabel": "Boksplott: minste {min}, nedre kvartil {q1}, median {median}, øvre kvartil {q3}, største {max}.",
   "sheet.stats.copy": "Kopier tala",
-  "sheet.stats.formula": "Formel"
+  "sheet.stats.formula": "Formel",
+  "layout.splitter": "Breidda på panelet",
+  "layout.splitterValue": "Panelbreidd {px} pikslar",
+  "layout.splitterHint": "Dra, eller bruk piltastane, for å endre breidda. Dobbeltklikk eller Enter gir standardbreidda."
 }

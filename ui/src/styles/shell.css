@@ -33,8 +33,7 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 8px 12px;
   min-height: 64px;
   padding: 0 12px 0 16px;
   background: var(--papir);
@@ -70,6 +69,10 @@ header {
   min-width: 0;
 }
 
+.filknapp > .ik {
+  flex: none;
+}
+
 .filtekst {
   display: flex;
   flex-direction: column;
@@ -78,6 +81,7 @@ header {
 }
 
 .filnavn {
+  min-width: 3em;
   max-width: 16em;
   overflow: hidden;
   font: 700 16px/1.2 var(--font-tekst);
@@ -86,8 +90,10 @@ header {
 }
 
 .filstatus {
+  overflow: hidden;
   font: 500 13px/1.2 var(--font-tekst);
   color: var(--blekk-dempet);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -101,13 +107,20 @@ header {
 
 .apps [role="tablist"] {
   display: flex;
-  flex-wrap: wrap;
+  flex: 0 1 auto;
   align-items: center;
   gap: 2px;
+  min-width: 0;
 }
 
+/* Fanene krymper (polstring, så ellipse) før toppfeltet brytes; alle blir stående på én linje. */
 .apps .hovedfane {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 clamp(4px, 1vw, 14px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-actions {
@@ -124,8 +137,85 @@ header {
   background: var(--linje);
 }
 
-/* Under denne bredden er det ikke plass til alt på én linje; arbeidsområdene får sin egen. */
+/* Smalt vindu eller forstørret grensesnitt (Storskjerm, Stor tekst; roten får data-forstoret): «Visning»
+   blir bare ikon (navnet står for skjermlesere), merkenavnet viker, og fanene bruker mindre tekst, så
+   alle åtte står på én linje. Mediespørringen dekker det smale vinduet, attributtet forstørringen. */
 @media (max-width: 1339px) {
+  .topbar .merke {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .visning-tekst {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+:root[data-forstoret] .topbar .merke {
+  font-size: 0;
+  gap: 0;
+}
+
+:root[data-forstoret] .visning-tekst {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+:root[data-forstoret] .apps .hovedfane {
+  padding: 0 clamp(2px, 0.45vw, 8px);
+  font-size: 14px;
+}
+
+:root[data-forstoret] .apps [role="tablist"],
+:root[data-forstoret] .topbar-actions {
+  gap: 0;
+}
+
+:root[data-forstoret] .topbar-actions .tekstknapp {
+  gap: 2px;
+  padding: 0 6px;
+}
+
+:root[data-forstoret] .topbar-actions .ikonknapp {
+  min-width: 40px;
+  width: 40px;
+}
+
+/* Dokumentnavnet krymper med ellipse; statusen står for skjermlesere og i tittelen. */
+:root[data-forstoret] .topbar {
+  gap: 4px 6px;
+  padding: 0 8px;
+}
+
+:root[data-forstoret] .topbar-left {
+  gap: 4px;
+}
+
+:root[data-forstoret] .filnavn {
+  min-width: 0;
+  max-width: 7em;
+}
+
+:root[data-forstoret] .filstatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+:root[data-forstoret] .skille {
+  margin: 0 2px;
+}
+
+/* Under 900 piksler er det ikke plass til alt på én linje; arbeidsområdene får sin egen. */
+@media (max-width: 899px) {
   .topbar {
     flex-wrap: wrap;
   }
@@ -138,6 +228,12 @@ header {
     flex: 1 1 100%;
     order: 10;
     padding-bottom: 6px;
+  }
+
+  .topbar .merke,
+  :root[data-forstoret] .topbar .merke {
+    font-size: 21px;
+    gap: 10px;
   }
 }
 
@@ -198,6 +294,21 @@ header {
 
 .workspace > .panel-fast {
   flex: 0 0 var(--bredde);
+  /* Grafikken beholder minst 320 px, også når vinduet blir smalere enn den lagrede bredden. */
+  max-width: calc(100% - 332px);
+}
+
+/* Delelinjen står i mellomrommet etter det første panelet (designets .delelinje). */
+.workspace > .panel-splitter {
+  position: absolute;
+  top: 0;
+  bottom: 12px;
+  left: calc(12px + min(var(--bredde), 100% - 356px));
+  z-index: var(--z-local-top);
+}
+
+.workspace > .panel-splitter .grep {
+  opacity: 0.35;
 }
 
 .panel-slot {
@@ -280,8 +391,13 @@ header {
     overflow: auto;
   }
 
+  .workspace > .panel-splitter {
+    display: none;
+  }
+
   .workspace > .panel,
   .workspace > .panel-fast {
+    max-width: none;
     flex: 0 0 auto;
     height: max(420px, 80vh);
   }
