@@ -6,13 +6,16 @@ import {
   Color,
   DirectionalLight,
   DoubleSide,
+  FrontSide,
+  GreaterDepth,
+  LessEqualDepth,
+  ShaderMaterial,
   HemisphereLight,
   LineBasicMaterial,
   LineSegments,
   Material,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
   PerspectiveCamera,
   Plane,
   Raycaster,
@@ -27,12 +30,16 @@ import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { floats, integers, type Item3, type Scene as Content, type Vec3 } from "../spaceApi";
 import { distance, FOV, outward, type Orbit } from "./camera";
+import { classify, levels, SOLID_OPACITY, STEPS, SURFACE_OPACITY } from "./shading";
+import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 
 /** Hvor nær pekeren må være, i piksler. */
 const POINT_RADIUS = 14;
 const LINE_RADIUS = 8;
-/** Største dekning for flater og legemer. */
-const FILL_OPACITY = 0.22;
+/** Strektykkelse og strekmønster (piksler) for kantene på legemer. */
+const EDGE_WIDTH = 1.5;
+const EDGE_DASH = 5;
 
 export type PointItem = Extract<Item3, { type: "point" }>;
 export type LabelItem = Extract<Item3, { type: "label" }>;
@@ -66,9 +73,42 @@ interface Stroke {
 
 interface Surface {
   object: number;
-  mesh: Mesh<BufferGeometry, MeshLambertMaterial>;
+  mesh: Mesh;
+  tint: Color;
+  /** Farger fyllet, blandet mot fokusfargen når objektet er uthevet. */
+  paint: (color: Color, focus: number) => void;
   edges?: LineSegments<BufferGeometry, LineBasicMaterial>;
 }
+
+/** Kantene på et legeme: heltrukket der de er synlige, stiplet bak legemet. */
+interface Rim {
+  center: Vec3;
+  dashed: LineMaterial;
+  lines: LineMaterial[];
+}
+
+const SPHERE_VERTEX = `
+#include <clipping_planes_pars_vertex>
+varying vec3 vNormal;
+void main() {
+  vNormal = normalize(normalMatrix * normal);
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+#include <clipping_planes_vertex>
+}`;
+
+// Radialt fyll: 14 % ved lyspunktet oppe til venstre, 42 % ved randen.
+const SPHERE_FRAGMENT = `
+#include <clipping_planes_pars_fragment>
+uniform vec3 uColor;
+varying vec3 vNormal;
+void main() {
+#include <clipping_planes_fragment>
+  vec3 n = normalize(vNormal);
+  float t = clamp(length(n.xy - vec2(-0.28, 0.36)) / 1.5, 0.0, 1.0);
+  gl_FragColor = vec4(uColor, mix(0.14, 0.42, t));
+#include <colorspace_fragment>
+}`;
 
 export class SpaceRenderer {
   private readonly renderer: WebGLRenderer;
@@ -83,6 +123,8 @@ export class SpaceRenderer {
   private dots: Dot[] = [];
   private strokes: Stroke[] = [];
   private surfaces: Surface[] = [];
+  private readonly edgeScene = new Scene();
+  private rims: Rim[] = [];
   private clip: Plane[] = [];
   private highlighted = new Set<number>();
   private focus = new Color();
@@ -91,6 +133,8 @@ export class SpaceRenderer {
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.autoClear = false;
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.localClippingEnabled = true;
     this.camera.up.set(0, 0, 1);
     // Lyset følger kameraet, så flatene har form fra alle kanter.
@@ -117,6 +161,8 @@ export class SpaceRenderer {
     this.dots = [];
     this.strokes = [];
     this.surfaces = [];
+    this.rims = [];
+    this.edgeScene.clear();
     this.labels = [];
     this.points = [];
   }
@@ -158,33 +204,69 @@ export class SpaceRenderer {
   }
 
   private addMesh(item: Extract<Item3, { type: "mesh" }>, color: (name: string) => string) {
-    const position = new BufferAttribute(floats(item.positions), 3);
+    const positions = floats(item.positions);
+    const normals = floats(item.normals);
+    const indices = integers(item.indices);
+    const position = new BufferAttribute(positions, 3);
     const geometry = this.keep(new BufferGeometry());
     geometry.setAttribute("position", position);
-    geometry.setAttribute("normal", new BufferAttribute(floats(item.normals), 3));
-    geometry.setIndex(new BufferAttribute(integers(item.indices), 1));
+    geometry.setAttribute("normal", new BufferAttribute(normals, 3));
     const tint = new Color(color(item.style.color));
-    // Flater og legemer tegnes gjennomsiktige (høyst 22 %), så kantene og det bak dem synes.
-    const opacity = Math.min(item.style.opacity, FILL_OPACITY);
-    const material = this.keep(
-      new MeshLambertMaterial({
-        color: tint,
-        side: DoubleSide,
-        transparent: opacity < 1,
-        opacity,
-        depthWrite: false,
-        // Kantene skal ligge oppå flaten de hører til.
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1,
-        clippingPlanes: this.clip,
-      }),
-    );
-    const mesh = new Mesh(geometry, material);
-    const surface: Surface = { object: item.object ?? -1, mesh };
-    this.scene.add(mesh);
+    const shape = classify(positions, indices);
+    const surface: Surface = { object: item.object ?? -1, mesh: undefined as unknown as Mesh, tint, paint: () => {} };
+    const common = {
+      transparent: true,
+      depthWrite: false,
+      // Kantene skal ligge oppå flaten de hører til.
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
+      clippingPlanes: this.clip,
+    };
+    if (shape.sphere) {
+      geometry.setIndex(new BufferAttribute(indices, 1));
+      const material = this.keep(
+        new ShaderMaterial({
+          ...common,
+          vertexShader: SPHERE_VERTEX,
+          fragmentShader: SPHERE_FRAGMENT,
+          uniforms: { uColor: { value: tint.clone() } },
+          clipping: true,
+          side: FrontSide,
+        }),
+      );
+      surface.paint = (c, mix) => material.uniforms.uColor.value.copy(c).lerp(this.focus, mix);
+      surface.mesh = new Mesh(geometry, material);
+    } else {
+      // Ett materiale per gjennomsiktighetstrinn; trekantene sorteres etter trinn.
+      const steps = levels(normals, indices, shape.closed);
+      const order: number[] = [];
+      const groups: [number, number, number][] = [];
+      for (let step = 0; step < STEPS; step++) {
+        const start = order.length;
+        for (let t = 0; t < steps.length; t++) {
+          if (steps[t] === step) order.push(indices[3 * t], indices[3 * t + 1], indices[3 * t + 2]);
+        }
+        if (order.length > start) groups.push([start, order.length - start, step]);
+      }
+      geometry.setIndex(new BufferAttribute(new Uint32Array(order), 1));
+      const opacities = shape.closed ? SOLID_OPACITY : SURFACE_OPACITY;
+      const materials = opacities.map((opacity) =>
+        this.keep(
+          new MeshBasicMaterial({ ...common, color: tint, opacity, side: shape.closed ? FrontSide : DoubleSide }),
+        ),
+      );
+      for (const [start, count, step] of groups) geometry.addGroup(start, count, step);
+      surface.paint = (c, mix) => {
+        for (const m of materials) m.color.copy(c).lerp(this.focus, mix);
+      };
+      surface.mesh = new Mesh(geometry, materials);
+    }
+    this.scene.add(surface.mesh);
+    this.surfaces.push(surface);
     const edges = integers(item.edges);
-    if (edges.length) {
+    if (shape.closed) this.addRim(positions, edges, shape.sphere, tint, surface.mesh.geometry);
+    else if (edges.length) {
       const wire = this.keep(new BufferGeometry());
       wire.setAttribute("position", position);
       wire.setIndex(new BufferAttribute(edges, 1));
@@ -192,7 +274,7 @@ export class SpaceRenderer {
         new LineBasicMaterial({
           color: tint,
           transparent: true,
-          // Tette nett (kuler, flater) får svakere streker enn kantene i en figur.
+          // Tette nett (flater) får svakere streker enn kantene i en figur.
           opacity: edges.length > 200 ? 0.35 : 0.9,
           clippingPlanes: this.clip,
         }),
@@ -200,7 +282,84 @@ export class SpaceRenderer {
       surface.edges = new LineSegments(wire, ink);
       this.scene.add(surface.edges);
     }
-    this.surfaces.push(surface);
+  }
+
+  /**
+   * Kantene på et lukket legeme. De tegnes i egen scene etter en dybdeforgang med selve legemet:
+   * der kanten ligger foran flaten er den heltrukket, der den ligger bak er den stiplet.
+   * Kula får bare ekvator, ikke hele nettet.
+   */
+  private addRim(
+    positions: Float32Array,
+    edges: Uint32Array | Uint16Array | number[],
+    sphere: { center: Vec3; radius: number } | undefined,
+    tint: Color,
+    geometry: BufferGeometry,
+  ) {
+    const segments: number[] = [];
+    if (sphere) {
+      const [cx, cy, cz] = sphere.center;
+      const n = 72;
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [(2 * Math.PI * i) / n, (2 * Math.PI * (i + 1)) / n];
+        segments.push(
+          cx + sphere.radius * Math.cos(a),
+          cy + sphere.radius * Math.sin(a),
+          cz,
+          cx + sphere.radius * Math.cos(b),
+          cy + sphere.radius * Math.sin(b),
+          cz,
+        );
+      }
+    } else {
+      for (const i of edges) segments.push(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]);
+    }
+    if (!segments.length) return;
+    const occluder = this.keep(
+      new MeshBasicMaterial({
+        colorWrite: false,
+        depthWrite: true,
+        side: FrontSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 2,
+        polygonOffsetUnits: 2,
+        clippingPlanes: this.clip,
+      }),
+    );
+    const depth = new Mesh(geometry, occluder);
+    depth.renderOrder = -1;
+    this.edgeScene.add(depth);
+    const pass = (dashed: boolean) => {
+      const line = this.keep(new LineSegmentsGeometry());
+      line.setPositions(segments);
+      const material = this.keep(
+        new LineMaterial({
+          color: tint.getHex(),
+          linewidth: EDGE_WIDTH,
+          clippingPlanes: this.clip,
+          depthFunc: dashed ? GreaterDepth : LessEqualDepth,
+          dashed,
+        }),
+      );
+      material.resolution.set(this.size.width, this.size.height);
+      const mesh = new LineSegments2(line, material);
+      mesh.renderOrder = 1;
+      if (dashed) mesh.computeLineDistances();
+      this.edgeScene.add(mesh);
+      return material;
+    };
+    const solid = pass(false);
+    const dashed = pass(true);
+    const [lo, hi] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+    for (let i = 0; i < positions.length; i++) {
+      lo[i % 3] = Math.min(lo[i % 3], positions[i]);
+      hi[i % 3] = Math.max(hi[i % 3], positions[i]);
+    }
+    this.rims.push({
+      center: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2],
+      dashed,
+      lines: [solid, dashed],
+    });
   }
 
   private addLine(
@@ -255,10 +414,7 @@ export class SpaceRenderer {
 
   private applyHighlight() {
     const on = (object: number | null) => object !== null && this.highlighted.has(object);
-    for (const s of this.surfaces) {
-      s.mesh.material.emissive.set(on(s.object) ? this.focus : 0x000000);
-      s.mesh.material.emissiveIntensity = 0.45;
-    }
+    for (const s of this.surfaces) s.paint(s.tint, on(s.object) ? 0.45 : 0);
     for (const s of this.strokes) s.material.linewidth = on(s.object) ? s.width + 3 : s.width;
     for (const d of this.dots) d.material.userData.large = on(d.item.object);
   }
@@ -268,6 +424,7 @@ export class SpaceRenderer {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.size.width, this.size.height, false);
     for (const s of this.strokes) s.material.resolution.set(this.size.width, this.size.height);
+    for (const r of this.rims) for (const m of r.lines) m.resolution.set(this.size.width, this.size.height);
   }
 
   private place(orbit: Orbit) {
@@ -296,7 +453,17 @@ export class SpaceRenderer {
       const pixels = (item.style.pointSize / 2) * (material.userData.large ? 1.6 : 1);
       mesh.scale.setScalar(pixels * this.unitsPerPx(item.pos));
     }
+    for (const rim of this.rims) {
+      const unit = EDGE_DASH * this.unitsPerPx(rim.center);
+      rim.dashed.dashSize = unit;
+      rim.dashed.gapSize = unit;
+    }
+    this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
+    if (this.rims.length) {
+      this.renderer.clearDepth();
+      this.renderer.render(this.edgeScene, this.camera);
+    }
   }
 
   project(at: Vec3): Projected {
