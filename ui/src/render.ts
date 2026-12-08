@@ -32,6 +32,8 @@ interface Painter {
   ctx: CanvasRenderingContext2D;
   color: (name: string) => string;
   font: string;
+  /** Navn og objekttekster står i kursiv STIX (--font-matte), slik grafikk.md ber om. */
+  matte: string;
   /** Skriften til tallene på aksene (mono, dempet), slik grafikk.md ber om. */
   mono: string;
   /** Fysiske piksler per CSS-piksel. */
@@ -40,7 +42,9 @@ interface Painter {
 
 function painter(ctx: CanvasRenderingContext2D, ratio: number): Painter {
   const mono = getComputedStyle(ctx.canvas).getPropertyValue("--font-mono").trim();
-  return { ctx, color: cssColors(ctx.canvas), font: fontOf(ctx.canvas), mono: mono || "monospace", ratio };
+  const matte = getComputedStyle(ctx.canvas).getPropertyValue("--font-matte").trim();
+  const font = fontOf(ctx.canvas);
+  return { ctx, color: cssColors(ctx.canvas), font, matte: matte || font, mono: mono || "monospace", ratio };
 }
 
 function stroke({ ctx, color }: Painter, style: Style) {
@@ -77,13 +81,23 @@ function path(ctx: CanvasRenderingContext2D, points: Vec2[]) {
   points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
 }
 
-function text(p: Painter, color: string, size: number, shown: string, [x, y]: Vec2) {
+function text(p: Painter, color: string, size: number, shown: string, [x, y]: Vec2, italic = false) {
   // Tallene på aksene får et ekte minustegn (U+2212) i stedet for bindestrek.
   const content = color === "--axis-label" ? shown.replace(/^-(?=\d)/, "\u2212") : shown;
   // Tallene på aksene har egen farge (--axis-label) og står i mono; navn og tekster i vanlig skrift.
-  p.ctx.font = `${size}px ${color === "--axis-label" ? p.mono : p.font}`;
-  p.ctx.lineWidth = 3;
+  p.ctx.font = italic ? `italic ${size}px ${p.matte}` : `${size}px ${color === "--axis-label" ? p.mono : p.font}`;
   p.ctx.setLineDash([]);
+  if (italic) {
+    // Liten flate-lapp bak navnet, så det leses mot kurver og rutenett.
+    const { width } = p.ctx.measureText(content);
+    p.ctx.fillStyle = p.color("--surface");
+    p.ctx.globalAlpha *= 0.9;
+    p.ctx.beginPath();
+    p.ctx.roundRect(x - 3, y - size * 0.8, width + 6, size * 1.1, 4);
+    p.ctx.fill();
+    p.ctx.globalAlpha /= 0.9;
+  }
+  p.ctx.lineWidth = 3;
   p.ctx.strokeStyle = p.color("--surface");
   p.ctx.strokeText(content, x, y);
   p.ctx.fillStyle = p.color(color);
@@ -208,14 +222,19 @@ export function render(
         ctx.arc(x, y, radius, 0, 2 * Math.PI);
         ctx.fillStyle = p.color(item.style.color);
         ctx.fill();
+        // Fylt prikk med flate-kant, slik at den skiller seg fra streker under.
+        ctx.lineWidth = 2;
+        ctx.setLineDash([]);
+        ctx.strokeStyle = p.color("--surface");
+        ctx.stroke();
         if (item.label !== null) {
           // Punktstørrelsen er diameteren, så etiketten får fast skriftstørrelse.
-          text(p, item.style.color, POINT_LABEL_PX, item.label, [x + radius + 3, y - radius - 3]);
+          text(p, item.style.color, POINT_LABEL_PX, item.label, [x + radius + 3, y - radius - 3], true);
         }
         break;
       }
       case "text":
-        text(p, item.style.color, item.style.pointSize, item.text, screen(item.pos));
+        text(p, item.style.color, item.style.pointSize, item.text, screen(item.pos), item.style.color !== "--axis-label");
         break;
       case "background":
         ctx.fillStyle = p.color(item.color);
@@ -240,7 +259,7 @@ export function render(
         }
         marker(p, item.shape, item.style, [x, y], radius);
         if (item.label !== null) {
-          text(p, item.style.color, POINT_LABEL_PX, item.label, [x + radius + 3, y - radius - 3]);
+          text(p, item.style.color, POINT_LABEL_PX, item.label, [x + radius + 3, y - radius - 3], true);
         }
         break;
       }
@@ -263,7 +282,7 @@ export function render(
         ctx.arc(knob, y, marked(item.object) ? KNOB_PX + 2 : KNOB_PX, 0, 2 * Math.PI);
         ctx.fillStyle = p.color(item.style.color);
         ctx.fill();
-        text(p, item.style.color, POINT_LABEL_PX, item.text, [x, y - 12]);
+        text(p, item.style.color, POINT_LABEL_PX, item.text, [x, y - 12], true);
         break;
       }
     }

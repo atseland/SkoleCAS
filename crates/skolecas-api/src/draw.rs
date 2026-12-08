@@ -12,7 +12,7 @@ use crate::perf::ViewCache;
 use crate::{DrawItem, Style, Viewport, format, labels, region, svg};
 
 /// Skriftstørrelsen på etiketter, i piksler.
-const LABEL_PX: f32 = 13.0;
+const LABEL_PX: f32 = 19.0;
 /// Radien til vinkelmarkører, i piksler.
 const ANGLE_PX: f64 = 26.0;
 /// Lengden på pilspissen til vektorer, i piksler.
