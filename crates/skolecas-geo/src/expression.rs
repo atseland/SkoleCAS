@@ -618,7 +618,10 @@ pub(crate) fn rename_references(
 /// Miljøet husker verdien av funksjonskall så lenge det lever, så `a_n(x) = a_{n-1}(x) +
 /// a_{n-1}(x)` koster n kall og ikke 2^n. Det holder fordi tilstanden er lånt uforanderlig og
 /// verdien av et kall bare avhenger av den og argumentene: kroppen regnes ut med parametrene
-/// bundet rett over miljøet, og ingen innebygd funksjon er tilfeldig.
+/// bundet rett over miljøet, og ingen innebygd funksjon er tilfeldig. Et skrevet objekt som
+/// argument til en målefunksjon (`Avstand((0, 0), A)`) regnes ut i en kladd der symbolske svar og
+/// geometriske steder har tidsgrenser, men det er ikke lov inne i funksjoner (se `walk`), og
+/// 3D-argumentene (`Volum(Kube(A, B))`) regnes ut uten tidsgrense.
 pub(crate) struct GeoEnv<'a> {
     state: &'a State,
     depth: Cell<u32>,
@@ -698,8 +701,9 @@ impl<'a> GeoEnv<'a> {
         if let Some(key) = &key
             && let Some((value, frames)) = self.known.borrow().get(key).copied()
         {
-            // Når kjeden under kallet taket herfra, svares det som om kallet ble regnet ut på
-            // nytt: hva miljøet har regnet ut før, avgjør ikke om taket nås.
+            // Når kjeden under kallet når dybdetaket herfra, svares det som om kallet ble regnet
+            // ut på nytt: hva miljøet har regnet ut før, avgjør ikke om dybdetaket nås. For
+            // kalltaket kan det avgjøre det, siden treff ikke teller.
             if depth + frames > MAX_DEPTH {
                 return Some(self.hit_limit());
             }
@@ -711,7 +715,6 @@ impl<'a> GeoEnv<'a> {
         let result = self.evaluate(params, pieces, args);
         let reach = self.reach.get();
         self.reach.set(outer.max(reach));
-        // En verdi regnet ut mens taket ble nådd, er ukjent og huskes ikke.
         if let Some(key) = key
             && self.limit_hits.get() == hits
         {
@@ -890,5 +893,32 @@ mod tests {
             assert!(env.limit_reached(), "{warm}");
             assert!(env.function(ids[70], &[1.0]).is_some_and(f64::is_nan), "{warm}");
         }
+    }
+
+    fn remembers(env: &GeoEnv<'_>, id: ObjectId) -> bool {
+        env.known.borrow().keys().any(|(k, ..)| *k == id)
+    }
+
+    /// En ekte udefinert verdi (utenfor definisjonsmengden) er en verdi som kan huskes.
+    #[test]
+    fn an_undefined_value_is_remembered() {
+        let mut c = Construction::new();
+        let h = define(&mut c, "h(x) = sqrt(x)");
+        let k = define(&mut c, "k(x) = h(x) + h(x)");
+        let env = GeoEnv::new(&c.state);
+        assert!(env.function(k, &[-1.0]).is_some_and(f64::is_nan));
+        assert!(!env.limit_reached());
+        assert!(remembers(&env, h));
+    }
+
+    /// Hukommelsen bygger på at en funksjon ikke kan måle et skrevet objekt, som regnes ut i en
+    /// kladd med tidsgrenser. Utenfor funksjoner går det.
+    #[test]
+    fn a_function_cannot_measure_a_written_object() {
+        let mut c = Construction::new();
+        define(&mut c, "A = (0, 3)");
+        assert_eq!(c.eval(&c.parse("Distance(A, Line((0, 0), (1, 0)))").unwrap()), Ok(3.0));
+        let f = c.parse("f(x) = x + Distance(A, Line((0, 0), (1, 0)))").unwrap();
+        assert!(c.input(f).is_err());
     }
 }
