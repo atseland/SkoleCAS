@@ -605,10 +605,10 @@ function visualTests() {
             assert.ok(ratio >= (more ? 7 : 4.5), `${name} mot ${back}: ${ratio.toFixed(2)}`);
           }
         }
-        // Aksenavnene i 3D skrives i aksens farge; stilarket lastes sammen med 3D-visningen.
+        // Aksene og aksenavnene i 3D tegnes i --axis (blekk, A42); stilarket lastes sammen med 3D-visningen.
         await t.app("3D");
         await t.page.locator(".space canvas").waitFor();
-        for (const [name, value] of Object.entries(await tokens(["axis-x", "axis-y", "axis-z"]))) {
+        for (const [name, value] of Object.entries(await tokens(["axis"]))) {
           const ratio = contrast(value, found.surface);
           assert.ok(ratio >= 4.5, `${name}: ${ratio.toFixed(2)}`);
         }
@@ -639,7 +639,8 @@ function visualTests() {
           'button, a[href], select, input, summary, [role="slider"], [role="separator"][tabindex]',
         );
         for (let e of all) {
-          if (e.matches(".sheet-editor, .skip-link")) continue;
+          // Delelinjen (12 px) står alene i mellomrommet mellom panelene, så WCAG 2.5.8 sitt unntak for avstand gjelder.
+          if (e.matches(".sheet-editor, .skip-link, .panel-splitter")) continue;
           if (e.matches('input[type="checkbox"], input[type="radio"]')) e = e.closest("label") ?? e;
           const box = e.getBoundingClientRect();
           // Skjulte og visuelt skjulte elementer har ingen trykkflate.
