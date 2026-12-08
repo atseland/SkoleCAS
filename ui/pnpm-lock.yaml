@@ -41,6 +41,9 @@ importers:
       '@fontsource/figtree':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/stix-two-math':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/stix-two-text':
         specifier: ^5.3.1
         version: 5.3.1
@@ -362,6 +365,9 @@ packages:
 
   '@fontsource/figtree@5.3.1':
     resolution: {integrity: sha512-gFL+iWf8pq4tHWaeRzPyQlZZF/0hqDOUhkg1y+6pRmVFmOUGn7GqasNFTmlWoiolxzAvEVjUdHD39Qio8zcK8Q==}
+
+  '@fontsource/stix-two-math@5.3.1':
+    resolution: {integrity: sha512-PFbVOp3bLbdHizxc82Wv5nI/BiDvF4mNXxxyVDEP1t+3PFKAVhrs+6QvuBmVu9OA8kTkPI13GyrXDjBiwu5mkg==}
 
   '@fontsource/stix-two-text@5.3.1':
     resolution: {integrity: sha512-ZKAPLqUM1xmgC3uQ3X8CbQ9RmQ7ugB5H4KnqD45zdQRyqODOT6tApDsghvBw8PtbRyfo0b2Mt3Fgrdb2i0lhuw==}
@@ -1114,6 +1120,8 @@ snapshots:
   '@fontsource/atkinson-hyperlegible-next@5.3.1': {}
 
   '@fontsource/figtree@5.3.1': {}
+
+  '@fontsource/stix-two-math@5.3.1': {}
 
   '@fontsource/stix-two-text@5.3.1': {}
 

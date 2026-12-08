@@ -159,7 +159,7 @@ fn circle_equation(c: Point2, r: f64) -> ValueDto {
             (format!("{name}^2"), format!("{name}^{{2}}"))
         } else {
             let inner = format!("{name} {}", term(-v));
-            (format!("({inner})^2"), format!(r"\left({inner}\right)^{{2}}"))
+            (format!("({inner})^2"), format!("{}^{{2}}", skolecas_expr::fenced("(", ")", &inner)))
         }
     };
     let (x, y) = (part('x', c.x), part('y', c.y));

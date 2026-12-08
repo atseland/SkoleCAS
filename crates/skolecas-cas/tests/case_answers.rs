@@ -23,7 +23,7 @@ fn latex(input: &str) -> String {
 fn several_cases_are_shown_as_a_brace_with_one_row_each() {
     assert_eq!(
         latex("Løs(a x + y = 2, x - y = 0; x, y)"),
-        r"\begin{cases} \left\{x = \frac{2}{a + 1}, y = \frac{2}{a + 1}\right\} & \text{når } a \neq -1 \\ \left\{\right\} & \text{når } a = -1 \end{cases}"
+        r"\begin{cases} \left\{x = \frac{2}{a + 1}, y = \frac{2}{a + 1}\right\} & \text{når } a \neq -1 \\ \{\} & \text{når } a = -1 \end{cases}"
     );
     // Teksten har fortsatt én linje.
     assert_eq!(
@@ -34,7 +34,7 @@ fn several_cases_are_shown_as_a_brace_with_one_row_each() {
 
 #[test]
 fn one_case_alone_and_same_conditions_are_not_a_brace() {
-    assert_eq!(latex("Løs(x/a = 1; x)"), r"\left\{x = a \text{ når } a \neq 0\right\}");
+    assert_eq!(latex("Løs(x/a = 1; x)"), r"\{x = a \text{ når } a \neq 0\}");
     // To løsninger under samme betingelse er ikke to tilfeller.
     assert!(!latex("Løs(x^2 = a; x)").contains("cases"));
     // En løsning uten betingelse blant tilfeller er en union, ikke en klamme.

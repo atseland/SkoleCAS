@@ -557,7 +557,7 @@ function keyboardTests() {
       .getByRole("math", { name: /f av x er lik x i andre minus brøk: teller 1, nevner 2/ })
       .first()
       .waitFor();
-    assert.ok((await t.page.locator("[data-row] .katex-mathml math").count()) > 0, "MathML finnes");
+    assert.ok((await t.page.locator("[data-row] .math math").count()) > 0, "MathML finnes");
     await announced(/Lagt til: Funksjonen f av x/);
     const description = t.page.locator("#graphics-description");
     await t.until(async () => /Grafikkfeltet viser x fra .* 1 objekt/.test(await description.textContent()), "oppsummeringen");

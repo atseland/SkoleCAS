@@ -487,13 +487,13 @@ fn graph_points_keep_their_arguments_in_the_row() {
     object(&mut h, "f(x) = x^2 - 4");
     object(&mut h, "g(x) = x - 2");
     for (text, shown) in [
-        ("A = Nullpunkt(f, 1)", r"\left(f, 1\right)"),
-        ("B = Nullpunkt(f, 2)", r"\left(f, 2\right)"),
-        ("C = Ekstremalpunkt(f, 1)", r"\left(f, 1\right)"),
-        ("D = Ekstremalpunkt(f, 1)", r"\left(f, 1\right)"),
-        ("E = Skjæring(f, g, 1)", r"\left(f, g, 1\right)"),
-        ("F = GrafSkjæring(f, g, 2, -20, 20)", r"\left(f, g, 2\right)"),
-        ("G = Skjæring(x^2, x + 2)", r"\left(x^{2}, x + 2, 1\right)"),
+        ("A = Nullpunkt(f, 1)", r"(f, 1)"),
+        ("B = Nullpunkt(f, 2)", r"(f, 2)"),
+        ("C = Ekstremalpunkt(f, 1)", r"(f, 1)"),
+        ("D = Ekstremalpunkt(f, 1)", r"(f, 1)"),
+        ("E = Skjæring(f, g, 1)", r"(f, g, 1)"),
+        ("F = GrafSkjæring(f, g, 2, -20, 20)", r"(f, g, 2)"),
+        ("G = Skjæring(x^2, x + 2)", r"(x^{2}, x + 2, 1)"),
     ] {
         let latex = object(&mut h, text)["latex"].as_str().unwrap().to_owned();
         assert!(latex.ends_with(shown), "{text}: {latex}");

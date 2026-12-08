@@ -75,7 +75,7 @@
   line-height: 1.8;
 }
 
-:root[data-dysleksi] :is(.katex, .field, input[role="combobox"], .cm-editor, .python-panel) {
+:root[data-dysleksi] :is(math, .field, input[role="combobox"], .cm-editor, .python-panel) {
   letter-spacing: normal;
   word-spacing: normal;
 }
@@ -199,28 +199,18 @@ button.primary {
   min-height: 0;
 }
 
-/* Vist matematikk settes i STIX Two Text med kursive variabler, ikke i KaTeX sine egne skrifter.
-   Store operatorer, parenteser og rottegn beholder KaTeX sine størrelsesskrifter (Size1–4, AMS). */
-.katex,
-.katex .mathrm,
-.katex .textrm,
-.katex .mathbf,
-.katex .textbf {
+/* Vist matematikk er MathML, satt av nettleseren i STIX Two Math (token --font-matte). Fargen
+   arves fra teksten rundt, så tema, høy kontrast og utskrift virker som for annen tekst. */
+math {
   font-family: var(--font-matte);
   font-variant-numeric: lining-nums;
 }
 
-.katex .mathnormal,
-.katex .mathit,
-.katex .textit,
-.katex .mathbfit {
-  font-family: var(--font-matte);
-  font-style: italic;
-}
-
 /* Formler ruller sidelengs i smale paneler i stedet for å brytes midt i. */
-.math .katex {
+.math math {
   white-space: nowrap;
+  /* Samme størrelse som formlene hadde da de var satt av KaTeX (1,21 em). */
+  font-size: 1.21em;
 }
 
 .chip {

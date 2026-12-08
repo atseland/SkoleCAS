@@ -303,7 +303,7 @@ describe("Layout og navigasjon", () => {
     };
     await open("Egenskaper …");
     const properties = t.properties("Egenskaper for f");
-    await t.page.locator(".panelhode-under .katex").waitFor();
+    await t.page.locator(".panelhode-under math").waitFor();
     await t.press(properties.getByRole("button", { name: "Ferdig" }));
 
     await open("Gi nytt navn …");

@@ -41,7 +41,7 @@ fn periodic_solutions_follow_the_angle_unit() {
     assert_eq!(cas.0, degrees);
     assert_eq!(
         cas.1,
-        r"x = 30^{\circ} + k \cdot 360^{\circ} \lor x = 150^{\circ} + k \cdot 360^{\circ} \quad \left(k \in \mathbb{Z}\right)"
+        r"x = 30^{\circ} + k \cdot 360^{\circ} \lor x = 150^{\circ} + k \cdot 360^{\circ} \quad (k \in \mathbb{Z})"
     );
     assert_eq!(calculator.0, degrees);
     assert_eq!(algebra.0, degrees);

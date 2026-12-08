@@ -43,7 +43,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 2", "neste rad");
     await enter(2, "12$1");
     await expect(["7/12", "7"], "referansen");
-    await line(2).locator("output .katex").first().waitFor();
+    await line(2).locator("output math").first().waitFor();
 
     // Rad 1 redigeres, og rad 2 regnes ut på nytt.
     await enter(1, "√8");
@@ -75,7 +75,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await field(2).fill("x^2 - a x + 6 = 0");
     await mode("Løs").click();
     await expect(["a = 5", "{x = 2, x = 3}"], "løsningene");
-    await line(2).locator("output .katex").first().waitFor();
+    await line(2).locator("output math").first().waitFor();
     await enter(1, "a := 7");
     await expect(["a = 7", "{x = 1, x = 6}"], "at løsningene følger a");
 
@@ -293,7 +293,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.app("CAS");
     await enter(1, "f(x) := x^2 - 1, x < -1; 1 - x^2, -1 <= x < 1; x^2 - 1, x >= 1");
     await t.until(async () => (await rows()).length >= 1 && (await rows())[0].status === "ok", "rad 1");
-    const shown = line(1).locator("output .katex");
+    const shown = line(1).locator("output math");
     await shown.first().waitFor();
     // Tre biter står under hverandre i en tabell med krøllparentes foran.
     assert.ok((await shown.first().locator(".mtable, .arraycolsep, .delimsizing").count()) > 0);
@@ -306,7 +306,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.app("CAS");
     await enter(1, "Løs(a x + y = 2, x - y = 0; x, y)");
     await t.until(async () => (await rows()).length >= 1 && (await rows())[0].status === "ok", "rad 1");
-    const set = line(1).locator(".cas-input-set .katex");
+    const set = line(1).locator(".cas-input-set math");
     await set.first().waitFor();
     const shown = await set.first().textContent();
     assert.ok(shown.includes("ax+y=2") || shown.includes("a x+y=2"), shown);

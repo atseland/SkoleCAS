@@ -24,7 +24,7 @@ describe("Differensiallikninger og matriser", () => {
       async () => (await t.rpc("cas_rows"))[0]?.output?.text === "y = 3*e^(2*x)",
       "løsningen",
     );
-    await t.page.locator(".cas-row").first().locator("output .katex").first().waitFor();
+    await t.page.locator(".cas-row").first().locator("output math").first().waitFor();
   });
 
   it("tegner retningsfeltet", async () => {
@@ -56,7 +56,7 @@ describe("Differensiallikninger og matriser", () => {
     await t.type("B = A^(-1)");
     assert.equal((await t.named("B")).decimalValue.text, "[[-2, 1], [1.5, -0.5]]");
     const row = t.page.locator('[data-row][aria-label^="Objekt A "]');
-    await row.locator(".katex").first().waitFor();
-    assert.match(await row.locator(".katex").first().textContent(), /1/);
+    await row.locator("math").first().waitFor();
+    assert.match(await row.locator("math").first().textContent(), /1/);
   });
 });

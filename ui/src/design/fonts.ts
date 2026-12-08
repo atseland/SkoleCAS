@@ -13,3 +13,4 @@ import "@fontsource/stix-two-text/latin-400-italic.css";
 import "@fontsource/stix-two-text/latin-700.css";
 import "@fontsource/stix-two-text/greek-400.css";
 import "@fontsource/stix-two-text/greek-400-italic.css";
+import "@fontsource/stix-two-math/latin-400.css";

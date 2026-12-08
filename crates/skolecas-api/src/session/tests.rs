@@ -78,7 +78,7 @@ fn eval_gives_canonical_text_and_latex() {
     let o = ok(&mut s, "f(x)=2x^2");
     assert_eq!(o.name.as_deref(), Some("f"));
     assert_eq!(o.text, "f(x) = 2*x^2");
-    assert_eq!(o.latex, r"f\left(x\right) = 2 x^{2}");
+    assert_eq!(o.latex, r"f(x) = 2 x^{2}");
     assert_eq!(s.objects(), vec![o]);
 }
 

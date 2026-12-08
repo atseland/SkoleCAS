@@ -93,7 +93,7 @@ fn cases_show_in_latex() {
     // Ett tilfelle per rad i en klamme.
     assert_eq!(
         latex,
-        r"\begin{cases} x = 2 - y & \text{når } a = 2 \\ \left\{\right\} & \text{når } a \neq 2 \end{cases}"
+        r"\begin{cases} x = 2 - y & \text{når } a = 2 \\ \{\} & \text{når } a \neq 2 \end{cases}"
     );
 }
 

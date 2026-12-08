@@ -267,7 +267,7 @@ export function render(
         break;
       }
       case "textBox":
-        // LaTeX settes av KaTeX i et lag over lerretet.
+        // LaTeX settes som MathML i et lag over lerretet.
         if (!item.latex) {
           text(p, item.style.color, item.style.pointSize, item.text, screen(item.pos));
         }

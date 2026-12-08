@@ -26,7 +26,7 @@ fn opposite_solutions_are_listed_separately() {
     assert!(!text("Løs(abs(x) = a; x)").contains('±'));
     assert_eq!(
         display_latex(&answer("Løs(A = π r^2; r)")),
-        r"\left\{r = -\sqrt{\frac{A}{\pi}} \text{ når } A \geq 0, r = \sqrt{\frac{A}{\pi}} \text{ når } A \geq 0\right\}"
+        r"\left\{r = {-\sqrt{\frac{A}{\pi}}} \text{ når } A \geq 0, r = \sqrt{\frac{A}{\pi}} \text{ når } A \geq 0\right\}"
     );
 }
 

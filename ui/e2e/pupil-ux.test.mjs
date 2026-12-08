@@ -135,13 +135,16 @@ describe("Elev- og lærerflyt", () => {
     const lead = "Ingen reelle løsninger. Komplekse løsninger (KLøs):";
     /** Formelen i hintet slik den står på skjermen, og teksten rundt den. */
     const shown = async (note) => {
-      await note.locator(".katex").waitFor();
+      await note.locator("math").waitFor();
       return note.evaluate((p) => {
         const rest = p.cloneNode(true);
         rest.querySelectorAll(".math").forEach((m) => m.remove());
         return {
           text: rest.textContent.trim(),
-          formula: p.querySelector(".katex-html").textContent.replace(/[\s\u200b]/g, ""),
+          formula: [...p.querySelector("math").querySelectorAll("mi, mn, mo, mtext")]
+            .map((e) => e.textContent)
+            .join("")
+            .replace(/[\s\u200b]/g, ""),
           said: p.querySelector("[role=math]")?.getAttribute("aria-label"),
         };
       });
@@ -173,7 +176,7 @@ describe("Elev- og lærerflyt", () => {
     // Setningen rundt formelen følger språket.
     await t.language("en");
     await t.page.locator(".calc-note").getByText("Complex solutions (CSolve):", { exact: false }).waitFor();
-    await t.page.locator(".calc-note .katex").waitFor();
+    await t.page.locator(".calc-note math").waitFor();
     assert.deepEqual(await violations(), []);
   });
 

@@ -367,10 +367,7 @@ fn expected_answers() {
     }
     report.finish();
     let latex = command("Løs(sqrt(x) = v; x)").unwrap();
-    assert_eq!(
-        skolecas_cas::display_latex(&latex),
-        r"\left\{x = v^{2} \text{ når } v \geq 0\right\}"
-    );
+    assert_eq!(skolecas_cas::display_latex(&latex), r"\{x = v^{2} \text{ når } v \geq 0\}");
     // Den lagrede formen kan leses tilbake av tolken.
     assert_eq!(p(&to_text(&latex)), latex);
     let message = command("NLøs(e^x = 2x, 0 <= x <= 5; x)").unwrap_err().to_string();

@@ -157,8 +157,8 @@ impl Value {
         let join = |v: &[Value]| v.iter().map(Value::latex).collect::<Vec<_>>().join(", ");
         match self {
             Value::Number(n) => decimal_latex(*n),
-            Value::Tuple(v) => format!(r"\left({}\right)", join(v)),
-            Value::List(v) => format!(r"\left\{{{}\right\}}", join(v)),
+            Value::Tuple(v) => skolecas_expr::fenced("(", ")", &join(v)),
+            Value::List(v) => skolecas_expr::fenced(r"\{", r"\}", &join(v)),
         }
     }
 }

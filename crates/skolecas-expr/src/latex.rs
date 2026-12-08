@@ -20,9 +20,9 @@ pub fn to_latex(e: &Expr) -> String {
         Expr::Unary { op, expr } => unary(*op, expr),
         Expr::Binary { op, lhs, rhs } => binary(*op, lhs, rhs),
         Expr::Call { name, args } => call(name, args),
-        Expr::List(items) => format!(r"\left\{{{}\right\}}", join(items)),
+        Expr::List(items) => fenced(r"\{", r"\}", &join(items)),
         Expr::Tuple(items) => parens(&join(items)),
-        Expr::Equation { lhs, rhs } => format!("{} = {}", to_latex(lhs), to_latex(rhs)),
+        Expr::Equation { lhs, rhs } => format!("{} = {}", to_latex(lhs), signed(rhs)),
         Expr::Relation { op, lhs, rhs } => {
             let op = match op {
                 RelOp::Lt => "<",
@@ -31,7 +31,7 @@ pub fn to_latex(e: &Expr) -> String {
                 RelOp::Ge => r"\ge",
                 RelOp::Ne => r"\ne",
             };
-            format!("{} {op} {}", to_latex(lhs), to_latex(rhs))
+            format!("{} {op} {}", to_latex(lhs), signed(rhs))
         }
         Expr::Assign { name, params, pieces } => {
             let head = match params {
@@ -42,7 +42,7 @@ pub fn to_latex(e: &Expr) -> String {
                 None => symbol(name),
             };
             if let Some(parts) = crate::sequence::parts(e) {
-                return format!("{head} = {}", to_latex(&crate::sequence::definition_call(&parts)));
+                return format!("{head} = {}", signed(&crate::sequence::definition_call(&parts)));
             }
             let [Piece { value, condition: domain }] = pieces.as_slice() else {
                 // Delt forskrift: en klamme med én rad per bit.
@@ -60,7 +60,7 @@ pub fn to_latex(e: &Expr) -> String {
             if params.is_none() && level(value) < LEVEL_ADD {
                 format!(r"{head}\colon\ {}{tail}", to_latex(value))
             } else {
-                format!("{head} = {}{tail}", to_latex(value))
+                format!("{head} = {}{tail}", signed(value))
             }
         }
         Expr::Matrix(rows) => {
@@ -70,23 +70,54 @@ pub fn to_latex(e: &Expr) -> String {
                 .collect();
             format!(r"\begin{{bmatrix}} {} \end{{bmatrix}}", rows.join(r" \\ "))
         }
-        Expr::Interval { start, end, start_closed, end_closed } => format!(
-            r"\left{} {}, {} \right{}",
+        Expr::Interval { start, end, start_closed, end_closed } => fenced(
             if *start_closed { "[" } else { r"\langle" },
-            to_latex(start),
-            to_latex(end),
             if *end_closed { "]" } else { r"\rangle" },
+            &format!("{}, {}", to_latex(start), signed(end)),
         ),
         Expr::Text(s) => format!(r"\text{{{}}}", escape_text(s)),
     }
 }
 
 fn join(items: &[Expr]) -> String {
-    items.iter().map(to_latex).collect::<Vec<_>>().join(", ")
+    items.iter().map(signed).collect::<Vec<_>>().join(", ")
+}
+
+/// Utskriften av et uttrykk som står etter en operator, et skilletegn eller en åpningsparentes.
+fn signed(e: &Expr) -> String {
+    sign_group(to_latex(e))
+}
+
+/// Et fortegnsminus først i en delformel settes i en egen gruppe. Da blir det til en egen
+/// MathML-rad der minuset står først, og nettleseren setter det som fortegn og ikke som
+/// regneart med luft på begge sider. (`{-1}` i LaTeX er en gruppe, ikke et tall.)
+fn sign_group(latex: String) -> String {
+    if latex.starts_with('-') { format!("{{{latex}}}") } else { latex }
+}
+
+/// Innholdet er så høyt at parenteser må vokse (`\left` og `\right`) for å dekke det.
+fn is_tall(inner: &str) -> bool {
+    [r"\frac", r"\dfrac", r"\binom", r"\begin", r"\sum", r"\prod", r"\int", r"\left"]
+        .iter()
+        .any(|tall| inner.contains(tall))
+}
+
+/// Innholdet omsluttet av `open` og `close`. Vanlige tegn når innholdet er lavt: nettleserne
+/// setter `\left(`/`\right)` med luft rundt også om innholdet er en enkel `x - 2`. Er det
+/// høyt (brøk, matrise, sum), brukes `\left`/`\right` så tegnene vokser.
+pub fn fenced(open: &str, close: &str, inner: &str) -> String {
+    let inner = sign_group(inner.to_owned());
+    // Et kontrollord som `\lfloor` må skilles fra det som følger.
+    let gap = if open.ends_with(|c: char| c.is_ascii_alphabetic()) { " " } else { "" };
+    if is_tall(&inner) {
+        format!(r"\left{open}{gap}{inner}\right{close}")
+    } else {
+        format!("{open}{gap}{inner}{close}")
+    }
 }
 
 fn parens(inner: &str) -> String {
-    format!(r"\left({inner}\right)")
+    fenced("(", ")", inner)
 }
 
 fn paren_if(e: &Expr, condition: bool) -> String {
@@ -362,15 +393,15 @@ fn call(name: &str, args: &[Expr]) -> String {
             Some(options) => format!("{set}; {}", join(options)),
             None => set,
         };
-        return format!(r"{}\left({inside}\right)", function_name(name));
+        return format!("{}{}", function_name(name), parens(&inside));
     }
     match (name, args) {
         ("sqrt", [x]) => format!(r"\sqrt{{{}}}", to_latex(x)),
         ("cbrt", [x]) => format!(r"\sqrt[3]{{{}}}", to_latex(x)),
         ("root", [x, n]) => format!(r"\sqrt[{}]{{{}}}", to_latex(n), to_latex(x)),
-        ("abs", [x]) => format!(r"\left|{}\right|", to_latex(x)),
-        ("floor", [x]) => format!(r"\left\lfloor {} \right\rfloor", to_latex(x)),
-        ("ceil", [x]) => format!(r"\left\lceil {} \right\rceil", to_latex(x)),
+        ("abs", [x]) => fenced("|", "|", &to_latex(x)),
+        ("floor", [x]) => fenced(r"\lfloor", r"\rfloor", &to_latex(x)),
+        ("ceil", [x]) => fenced(r"\lceil", r"\rceil", &to_latex(x)),
         ("exp", [x]) => format!("e^{{{}}}", to_latex(x)),
         ("factorial", [x]) => unary(UnaryOp::Factorial, x),
         ("log", [b, x]) => format!(r"\log_{{{}}}{}", to_latex(b), parens(&to_latex(x))),

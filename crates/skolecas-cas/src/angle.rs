@@ -325,7 +325,7 @@ fn angle_term(e: &Expr, degrees: bool, latex: bool) -> String {
     let written = plain(e, latex);
     let wrapped = || match (atom(e), latex) {
         (true, _) => written.clone(),
-        (false, true) => format!(r"\left({written}\right)"),
+        (false, true) => skolecas_expr::fenced("(", ")", &written),
         (false, false) => format!("({written})"),
     };
     if !degrees || has_call(e, &INVERSE) {
@@ -379,7 +379,7 @@ fn value(e: &Expr, k: Option<&str>, degrees: bool, latex: bool) -> String {
     {
         let parts: Vec<String> = items.iter().map(|i| value(i, k, degrees, latex)).collect();
         return if latex {
-            format!(r"\left({}\right)", parts.join(", "))
+            skolecas_expr::fenced("(", ")", &parts.join(", "))
         } else {
             format!("({})", parts.join(", "))
         };
@@ -432,7 +432,7 @@ fn line(base: &Expr, k: Option<&str>, degrees: bool, latex: bool) -> String {
         Expr::List(items) => {
             let items: Vec<String> = items.iter().map(|i| line(i, k, degrees, latex)).collect();
             if latex {
-                format!(r"\left\{{{}\right\}}", items.join(", "))
+                skolecas_expr::fenced(r"\{", r"\}", &items.join(", "))
             } else {
                 format!("{{{}}}", items.join(", "))
             }
@@ -457,7 +457,10 @@ pub(crate) fn marked<'a>(
 pub(crate) fn integer_note(k: &str, limits: &[String], latex: bool) -> String {
     let more: String = limits.iter().map(|l| format!(", {l}")).collect();
     if latex {
-        format!(r" \quad \left({k} \in \mathbb{{Z}}{more}\right)")
+        format!(
+            r" \quad {}",
+            skolecas_expr::fenced("(", ")", &format!(r"{k} \in \mathbb{{Z}}{more}"))
+        )
     } else {
         format!(" ({k} ∈ ℤ{more})")
     }

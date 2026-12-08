@@ -1,4 +1,4 @@
-// LaTeX-tekstene i grafikkvisningen. KaTeX setter dem i vanlig HTML, så de ligger i et lag over
+// LaTeX-tekstene i grafikkvisningen. KaTeX gjør dem til MathML i vanlig HTML, så de ligger i et lag over
 // lerretet; i eksporterte bilder skrives de som vanlig tekst.
 import { For } from "solid-js";
 import type { DrawItem, DrawList } from "../api";

@@ -195,7 +195,7 @@ impl Writer {
         let sum = self.sum(&[(1.0, Some(Piece::same(name))), (-by, None)])?;
         Some(Piece {
             text: format!("({})", sum.text),
-            latex: format!(r"\left({}\right)", sum.latex),
+            latex: skolecas_expr::fenced("(", ")", &sum.latex),
         })
     }
 
@@ -244,7 +244,7 @@ impl Writer {
             ])?;
             let piece = Piece {
                 text: format!("({})", sum.text),
-                latex: format!(r"\left({}\right)", sum.latex),
+                latex: skolecas_expr::fenced("(", ")", &sum.latex),
             };
             Some((piece, 1.0 / (d.x * d.x)))
         };
@@ -315,7 +315,7 @@ impl Writer {
                             .iter()
                             .map(|s| Piece {
                                 text: format!("({})", s.text),
-                                latex: format!(r"\left({}\right)", s.latex),
+                                latex: skolecas_expr::fenced("(", ")", &s.latex),
                             })
                             .collect::<Vec<_>>(),
                     ),

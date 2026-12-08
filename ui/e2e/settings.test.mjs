@@ -356,7 +356,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.type("k = 1");
     const kinds = (await t.drawList()).filter((i) => i.type === "textBox").map((i) => i.latex);
     assert.deepEqual(kinds, [false, true]);
-    await t.page.locator(".graphics-texts .katex").waitFor();
+    await t.page.locator(".graphics-texts math").waitFor();
 
     const box = await properties("k");
     await box.getByRole("checkbox", { name: "Vis glideren i grafikkfeltet" }).check();

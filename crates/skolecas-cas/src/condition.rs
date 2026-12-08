@@ -626,7 +626,7 @@ fn display(e: &Expr, latex: bool) -> String {
             }
             let items: Vec<String> = items.iter().map(|i| display(i, latex)).collect();
             if latex {
-                format!(r"\left\{{{}\right\}}", items.join(", "))
+                skolecas_expr::fenced(r"\{", r"\}", &items.join(", "))
             } else {
                 format!("{{{}}}", items.join(", "))
             }
@@ -702,7 +702,7 @@ pub fn split_condition(e: &Expr) -> Option<SplitAnswer> {
         }
         let items: Vec<String> = bases.iter().map(|b| one(b)).collect();
         if latex {
-            format!(r"\left\{{{}\right\}}", items.join(", "))
+            skolecas_expr::fenced(r"\{", r"\}", &items.join(", "))
         } else {
             format!("{{{}}}", items.join(", "))
         }

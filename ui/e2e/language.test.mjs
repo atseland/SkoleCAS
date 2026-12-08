@@ -78,7 +78,7 @@ describe("Språkbytte", () => {
 
     await language("en");
     assert.match(await exact(), / when /);
-    await answer.locator(".katex-html").filter({ hasText: "when" }).first().waitFor();
+    await answer.locator("math").filter({ hasText: "when" }).first().waitFor();
     await language("nb");
     assert.match(await exact(), / når /);
   });

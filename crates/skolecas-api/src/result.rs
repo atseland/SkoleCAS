@@ -108,7 +108,7 @@ fn joined(parts: Vec<ValueDto>, text: [&str; 2], latex: [&str; 2]) -> ValueDto {
     };
     ValueDto {
         text: format!("{}{}{}", text[0], join(|p| &p.text), text[1]),
-        latex: format!("{}{}{}", latex[0], join(|p| &p.latex), latex[1]),
+        latex: skolecas_expr::fenced(latex[0], latex[1], &join(|p| &p.latex)),
     }
 }
 
@@ -118,8 +118,8 @@ pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
         items.iter().map(|i| approximation(i, degrees)).collect::<Option<Vec<_>>>()
     };
     match read {
-        Expr::List(items) => Some(joined(each(items)?, ["{", "}"], [r"\left\{", r"\right\}"])),
-        Expr::Tuple(items) => Some(joined(each(items)?, ["(", ")"], [r"\left(", r"\right)"])),
+        Expr::List(items) => Some(joined(each(items)?, ["{", "}"], [r"\{", r"\}"])),
+        Expr::Tuple(items) => Some(joined(each(items)?, ["(", ")"], ["(", ")"])),
         Expr::Equation { lhs, rhs } => {
             let (head, value) = (shown(lhs), approximation(rhs, degrees)?);
             Some(ValueDto {

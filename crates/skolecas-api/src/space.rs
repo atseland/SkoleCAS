@@ -349,7 +349,7 @@ fn square(name: char, center: f64) -> (String, String) {
     }
     let sign = if center < 0.0 { '+' } else { '-' };
     let inner = format!("{name} {sign} {}", decimal_text(center.abs()));
-    (format!("({inner})^2"), format!(r"\left({inner}\right)^{{2}}"))
+    (format!("({inner})^2"), format!("{}^{{2}}", skolecas_expr::fenced("(", ")", &inner)))
 }
 
 fn plain(text: String) -> ValueDto {
