@@ -147,9 +147,9 @@ describe("Sannsynlighet", () => {
     await chart.hover();
     await panel().locator(".probability-readout").getByText("P(X = x) =").waitFor();
 
-    await panel().getByRole("checkbox", { name: "Normaltilnærming" }).check();
+    await panel().getByRole("button", { name: "Normaltilnærming", exact: true }).click();
     await panel().getByText("med heltallskorreksjon").waitFor();
-    await panel().getByRole("checkbox", { name: "Kumulativ" }).check();
+    await panel().getByRole("button", { name: "Kumulativ", exact: true }).click();
     await t.until(async () => (await stored()).cumulative === true, "valget");
   });
 
@@ -159,7 +159,7 @@ describe("Sannsynlighet", () => {
     await panel().getByRole("slider", { name: "Glider for n" }).fill("20");
     await shows("P(X ≤ 3) = 0.001288");
     assert.equal(await field("n").inputValue(), "20");
-    await t.page.getByRole("heading", { name: "Sannsynlighet" }).click();
+    await panel().locator(".probability-hode h2").click();
     await t.page.keyboard.press("Control+z");
     await shows("P(X ≤ 3) = 0.171875");
     assert.equal(await field("n").inputValue(), "10");
@@ -189,7 +189,7 @@ describe("Sannsynlighet", () => {
 
   it("t-test: p-verdi, intervall og konklusjon", async () => {
     await open();
-    await panel().getByRole("tab", { name: "Hypotesetest" }).click();
+    await panel().getByRole("button", { name: "Hypotesetest", exact: true }).click();
     await field("μ₀ under H₀").fill("50");
     await field("Gjennomsnitt x̄").fill("52");
     await field("Standardavvik s").fill("sqrt(10)");

@@ -72,5 +72,8 @@ export const [keyboardChoice, setKeyboardChoice] = remembered<KeyboardChoice>(
   oneOf(["auto", "open", "closed"]),
 );
 
+/** Talltastene ved siden av funksjonstastene i kalkulatoren. */
+export const [numberKeys, setNumberKeys] = remembered("calc.numberKeys", false, onOff);
+
 /** Forslagene brukeren sist har valgt. */
 export const [recentHelp, setRecentHelp] = remembered<string[]>("help.recent", [], texts);

@@ -14,6 +14,7 @@ import {
   type TestSettings,
 } from "../probability";
 import { fail } from "../state";
+import ProbabilitySwitch from "./ProbabilitySwitch";
 
 interface Field {
   key: string;
@@ -46,6 +47,12 @@ const FIELDS: Record<TestKind, Field[]> = {
   chiFit: [area("observed", "18 22 20"), area("expected", "1 1 1")],
   chiIndependence: [area("table", "10 20\n20 10")],
 };
+
+const Chevron = () => (
+  <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
 
 const chi = (kind: TestKind) => kind === "chiFit" || kind === "chiIndependence";
 
@@ -88,10 +95,14 @@ export default function ProbabilityTests() {
   return (
     <div class="probability-layout">
       <form class="probability-controls" onSubmit={run} aria-label={t("probability.section.tests")}>
+        <ProbabilitySwitch />
+        <div class="probability-body">
         <div class="probability-field">
-          <label for="probability-test">{t("probability.test")}</label>
+          <label class="etikett" for="probability-test">{t("probability.test")}</label>
+          <span class="velg">
           <select
             id="probability-test"
+            class="felt tekst"
             value={test().kind}
             onChange={(e) => save({ kind: e.currentTarget.value as TestKind })}
           >
@@ -103,6 +114,8 @@ export default function ProbabilityTests() {
               )}
             </For>
           </select>
+          <Chevron />
+          </span>
         </div>
         <div class="probability-fields">
           <For each={FIELDS[test().kind]}>
@@ -110,12 +123,12 @@ export default function ProbabilityTests() {
               const text = createMemo(() => test().fields[item.key] ?? "");
               return (
                 <label class="probability-field" classList={{ wide: item.area }}>
-                  <span>{t(item.label)}</span>
+                  <span class="etikett">{t(item.label)}</span>
                   <Show
                     when={item.area}
                     fallback={
                       <input
-                        class="field"
+                        class="felt liten-felt"
                         type="text"
                         inputmode="decimal"
                         autocomplete="off"
@@ -128,7 +141,7 @@ export default function ProbabilityTests() {
                     }
                   >
                     <textarea
-                      class="field"
+                      class="felt probability-area"
                       rows={item.key === "table" ? 4 : 2}
                       spellcheck={false}
                       name={item.key}
@@ -146,9 +159,11 @@ export default function ProbabilityTests() {
         </div>
         <Show when={!chi(test().kind)}>
           <div class="probability-field">
-            <label for="probability-alternative">{t("probability.alternative")}</label>
+            <label class="etikett" for="probability-alternative">{t("probability.alternative")}</label>
+            <span class="velg">
             <select
               id="probability-alternative"
+              class="felt tekst"
               value={test().alternative}
               onChange={(e) =>
                 save({ alternative: e.currentTarget.value as TestSettings["alternative"] })
@@ -162,12 +177,14 @@ export default function ProbabilityTests() {
                 )}
               </For>
             </select>
+            <Chevron />
+            </span>
           </div>
         </Show>
         <label class="probability-field">
-          <span>{t("probability.alpha")}</span>
+          <span class="etikett">{t("probability.alpha")}</span>
           <input
-            class="field"
+            class="felt liten-felt"
             type="text"
             inputmode="decimal"
             autocomplete="off"
@@ -178,7 +195,7 @@ export default function ProbabilityTests() {
             onChange={(e) => save({ alpha: e.currentTarget.value })}
           />
         </label>
-        <button type="submit" class="primary">
+        <button type="submit" class="tekstknapp primar">
           {t("probability.run")}
         </button>
         <Show when={error()}>
@@ -188,6 +205,7 @@ export default function ProbabilityTests() {
             </p>
           )}
         </Show>
+        </div>
       </form>
 
       <section
@@ -195,6 +213,9 @@ export default function ProbabilityTests() {
         aria-live="polite"
         aria-label={t("probability.testResult")}
       >
+        <div class="panelhode">
+          <h2>{t("probability.testResult")}</h2>
+        </div>
         <Show when={result()} fallback={<p class="hint">{t("probability.testHint")}</p>}>
           {(r) => (
             <div class="probability-test-result">

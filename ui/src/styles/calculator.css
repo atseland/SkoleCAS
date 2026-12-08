@@ -1,39 +1,179 @@
-/* Kalkulatoren. */
-.calc-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
-}
-
-.calc-options [role="group"] {
-  display: flex;
-  gap: 4px;
-}
-
-.calc-options .chip[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.calc-answer {
-  display: flex;
+/* Kalkulatoren: ett kort på papir med én kolonne midt i (900 px, 1320 px med talltaster). Selve
+   komponentene (segment, bryter, historikkrad, kalk-tast, inntasting) kommer fra designsystemet. */
+.workspace > .panel.panel-calculator {
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  background: var(--papir);
 }
 
-.calc-answer output {
-  color: var(--ink);
+/* Kortet har ingen egen overskrift i designet; navnet står på seksjonen. */
+.panel-calculator > .panelhode {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
 }
 
-.calc-keys {
-  padding: 8px 10px 0;
+.kalk {
+  --kalk-bredde: 900px;
+  flex: 1 1 auto;
+  width: min(var(--kalk-bredde), 100%);
+  min-height: 0;
+  border-inline: 1px solid var(--linje);
+  background: var(--flate);
+}
+
+.kalk.med-tall {
+  --kalk-bredde: 1320px;
+}
+
+.kalk-topp {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--linje);
+}
+
+.kalk-topp .segment {
+  padding: 3px;
+}
+
+.kalk-topp .segment button {
+  min-height: 40px;
+}
+
+.kalk-topp .fyll {
+  flex: 1 1 auto;
+}
+
+.kalk-topp .bryter-tekst {
+  font: 500 16px/1.2 var(--font-tekst);
+}
+
+/* Historikken fyller fra bunnen og ruller oppover. */
+.kalk-historikk {
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.kalk-historikk > li:first-child {
+  margin-top: auto;
+}
+
+.kalk-historikk .historikkrad {
+  border-radius: 0;
+  font-size: 22px;
+}
+
+.kalk-historikk .inn {
+  min-width: 0;
+  font-size: inherit;
+}
+
+.kalk-historikk .svar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+  padding: 0;
+  overflow: visible;
+  color: var(--blekk);
+  font-size: 26px;
+}
+
+.kalk-historikk .result-line {
+  max-width: 100%;
+}
+
+/* Eksakt svar først, desimalverdien mindre og dempet under. */
+.kalk-historikk .result-line[data-sign="approx"]:not(:first-child) {
+  color: var(--blekk-dempet);
+  font-size: 15px;
 }
 
 .calc-note {
-  padding: 2px 0 0;
+  margin: 0;
+  padding: 0 28px 10px;
+  border-bottom: 1px solid var(--linje);
+  font-size: 14px;
   text-align: right;
-  font-size: 12px;
+}
+
+.kalk-tastatur {
+  flex: none;
+  padding: 16px 20px;
+  border-top: 1px solid var(--linje);
+}
+
+.kalk-verktoylinje {
+  display: flex;
+  gap: 24px;
+}
+
+.kalk-funksjoner,
+.kalk-tall {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kalk-funksjoner {
+  flex: 10 1 0;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+
+.kalk-tall {
+  flex: 6 1 0;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+/* Tegnet ligger i en egen span, så opphevet og stablet skrift står i flyt og ikke som rutenettceller. */
+.kalk-tast > span {
+  display: block;
+}
+
+.kalk-tast.tekst > span {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.kalk-tast:focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: 1px;
+}
+
+.kalk-komponist {
+  padding: 16px 20px 20px;
+}
+
+.kalk-komponist .inntasting {
+  min-height: 64px;
+}
+
+.kalk-komponist .inntasting input {
+  height: 56px;
+  font-size: 24px;
+}
+
+.kalk-komponist .sendknapp {
+  width: 52px;
+  height: 52px;
+}
+
+/* Smale vinduer: tallene kommer under funksjonstastene. */
+@media (max-width: 1100px) {
+  .kalk-verktoylinje {
+    flex-direction: column;
+    gap: 8px;
+  }
 }

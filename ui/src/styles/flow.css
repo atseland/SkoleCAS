@@ -26,8 +26,7 @@
 }
 
 /* Feilen står på egen linje rett under feltet den gjelder. */
-.probability-parameter > .error,
-.probability-bounds > .error {
+.probability-parameter > .error {
   grid-column: 1 / -1;
   margin: 0;
 }
