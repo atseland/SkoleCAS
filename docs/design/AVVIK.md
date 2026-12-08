@@ -61,9 +61,10 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A47 | «RAD»-merket finnes ikke i designet. | Vises bare når Grader er valgt («Grader»); A34 løst. | [agent] (6b) |
 | A48 | ≈ på en CAS-rad (review). | ≈ legger desimalformen i en ny rad i stedet for å regne raden om, så operasjon, svar og `$n`-referanser står. Knappen er en handling, ikke en av/på-bryter. | [agent] (review) |
 | A49 | Verditabell uten funksjon (review). | Analyser-menyen vises på alle gyldige rader, og Verditabell ligger alltid der, så punkttabellen kan åpnes uten funksjon. Tall, tekst og punkter får dermed også en Analyser-knapp. | [agent] (review) |
-| A50 | Storskjerm utenfor Python (review). | Visning lovet større tekst og tykkere streker overalt. Storskjerm gir nå +4 px tekst i hele appen og 1,5 ganger tykkere streker i grafikken. | [agent] (review) |
+| A50 | Storskjerm utenfor Python (review). | Visning lovet større tekst og tykkere streker overalt. Storskjerm gir nå +4 px tekst i hele appen og 1,5 ganger tykkere streker i grafikken. Python får i tillegg sin egen kodestørrelse (26 px), så koden blir ekstra stor der. Kjent: toppfeltet brytes på to linjer ved 1440 px med Storskjerm, det samme som med tekststørrelse Stor (backlog). | [agent] (review) |
 | A51 | Kurvestil ved sletting, kopi og ulikheter (review). | Neste kurve får første ledige par av farge og strek; innskrevne kjeglesnitt og kopier følger samme tur. Redefineres et objekt til en ulikhet, settes streken til automatisk, også om brukeren hadde valgt en selv (filformatet skiller ikke auto fra valgt). | [agent] (review) |
 | A52 | Lettlest i Python (review). | Log-akser, snudde akser og punktsett over 3000 punkter vises som originalfiguren; punktsett tynnes aldri. | [agent] (review) |
+| A53 | Slett for CAS-rader med feil (review). | Slett ligger fortsatt under Flere. Der Flere ikke vises (rad med feil eller uferdig redigering), står en egen Slett-knapp på raden. | [agent] (review) |
 
 ## Ramme for natten
 
@@ -82,4 +83,4 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | 4 | R: Regneark. D: Innstillinger, Kommandohjelp, dialoger, høyreklikk, Lag nytt verktøy | flettet (52d3e2b) |
 | 5 | Geometri (verktøykolonne, varianter, Alle verktøy, hjelpepille, Steg for steg) og 3D | flettet (e7c3846) |
 | 6 | a: standardstil for objekter (Rust + tegning). b: objektmeny, hurtigtaster, vinkelmerke | flettet (1f99f64) |
-| Review | Codex, tre moduler: 28 funn, alle rettet (P7 delvis: aksetype lagt til i figurbeskrivelsen) | flettet (ccda77d, a77a964, 091bb51) |
+| Review | Codex, tre moduler: 28 funn, 26 unike, alle rettet (P7 delvis: aksetype lagt til i figurbeskrivelsen). 12 har egen test (S1–S3, S6, P1–P3, R1–R5), resten er bare bygget og typesjekket | flettet (ccda77d, a77a964, 091bb51, dbc9098) |
