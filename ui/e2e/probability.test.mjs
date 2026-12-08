@@ -159,7 +159,7 @@ describe("Sannsynlighet", () => {
     await panel().getByRole("slider", { name: "Glider for n" }).fill("20");
     await shows("P(X ≤ 3) = 0.001288");
     assert.equal(await field("n").inputValue(), "20");
-    await t.page.getByRole("heading", { name: "Sannsynlighet" }).click();
+    await panel().locator(".probability-hode h2").click();
     await t.page.keyboard.press("Control+z");
     await shows("P(X ≤ 3) = 0.171875");
     assert.equal(await field("n").inputValue(), "10");

@@ -282,11 +282,12 @@ export default function CalculatorPanel() {
       style={tast.look === "tall" && tast.face === "0" ? { "grid-column": "span 2" } : undefined}
       tabindex={tabStop() === id ? 0 : -1}
       title={tast.name && t(tast.name)}
-      aria-label={tast.name && t(tast.name)}
       onFocus={() => setStop(id)}
       onClick={() => (tast.run ? tast.run() : put(tast.text ?? "", tast.back))}
     >
-      <span>{tast.face}</span>
+      {/* Tegnet leses ikke opp; navnet gjør det, slik som på skjermtastaturet. */}
+      <span aria-hidden={tast.name ? "true" : undefined}>{tast.face}</span>
+      <Show when={tast.name}>{(name) => <span class="visually-hidden">{t(name())}</span>}</Show>
     </button>
   );
 

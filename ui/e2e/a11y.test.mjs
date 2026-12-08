@@ -173,8 +173,8 @@ const SCENARIOS = {
     await submit(field);
     await t.page.locator("output[data-exact]").first().waitFor();
     await check(name);
-    await t.page.getByRole("button", { name: "Matematisk tastatur" }).click();
-    await check(`${name}, matematisk tastatur`);
+    await t.page.getByRole("switch", { name: "Talltaster" }).click();
+    await check(`${name}, talltaster`);
   },
   Regneark: async (name) => {
     await t.rpc("sheet_paste", { cell: "A1", text: "x\ty\n1\t2\n2\t4\n3\t7\n=A2+\t=1/0" });
@@ -533,7 +533,7 @@ function keyboardTests() {
           // Fokuset kan vises på elementet selv eller på merkingen det styrer (regnearket).
           const shown = (n) => {
             const s = getComputedStyle(n);
-            return (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) || n.matches(".sheet-editor, .splitter");
+            return (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) || n.matches(".sheet-editor, .splitter") || (n.matches(".inntasting input") && parseFloat(getComputedStyle(n.parentElement).outlineWidth) >= 2);
           };
           const box = e.getBoundingClientRect();
           return { id: e.dataset.visited, ok: shown(e) && box.width > 1 && box.height > 1, html: e.outerHTML.slice(0, 120) };
