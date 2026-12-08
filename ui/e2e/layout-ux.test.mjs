@@ -73,11 +73,22 @@ describe("Layout og navigasjon", () => {
     // Uten plass til alt på én linje får fanene en egen linje under logo, fil og Visning; i et bredt
     // vindu står de mellom dem.
     const box = async (selector) => t.page.locator(selector).boundingBox();
-    await size(1280, 480);
-    assert.deepEqual(await topbarProblems(), [], "1280 × 480");
+    await size(1100, 480);
+    assert.deepEqual(await topbarProblems(), [], "1100 × 480");
     assert.ok((await box(".apps")).y >= (await box(".topbar-left")).y + (await box(".topbar-left")).height - 1, "fanene på egen linje");
+    // Fra 1280 står alt på én linje, også med Storskjerm og Stor tekst (alle faner synlige, ingen klipping).
+    for (const [width, height] of [[1440, 900], [1280, 800]]) {
+      await size(width, height);
+      assert.ok((await box(".apps")).y < (await box(".topbar-left")).y + (await box(".topbar-left")).height, `${width}: fanene på samme linje`);
+    }
+    await t.rpc("set_app_settings", { settings: { ...(await t.rpc("app_settings")), largeScreen: true, fontSize: 18 } });
+    await t.reload();
+    // 64 px × zoom 22/14 = 101 px; to linjer ville gitt over 150.
+    assert.ok((await t.page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height)) < 110, "1280: toppfeltet har én linje");
+    assert.deepEqual(await topbarProblems(), [], "1280, Storskjerm og Stor tekst");
+    await t.rpc("set_app_settings", { settings: { ...(await t.rpc("app_settings")), largeScreen: false, fontSize: 14 } });
+    await t.reload();
     await size(1440, 900);
-    assert.ok((await box(".apps")).y < (await box(".topbar-left")).y + (await box(".topbar-left")).height, "fanene på samme linje");
     await size(800, 600);
     await t.app("Kalkulator");
     await t.page.getByRole("combobox", { name: "Regnestykke" }).waitFor();
@@ -340,7 +351,7 @@ describe("Layout og navigasjon", () => {
     await t.until(async () => (await t.page.title()) === "oppg1 – SkoleCAS", "lagringen");
     await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     const items = t.page.getByRole("menu", { name: "Arkiv" });
-    assert.ok((await items.getByRole("separator").count()) >= 4);
+    assert.ok((await items.getByRole("separator").count()) >= 3); // «Egne verktøy» er koblet ut (CUSTOM_TOOLS_ENABLED)
     await items.getByRole("group", { name: "Nylige filer" }).getByRole("menuitem", { name: "Åpne «oppg1»" }).waitFor();
     const save = items.getByRole("menuitem", { name: "Lagre", exact: true });
     assert.match(await save.getAttribute("aria-keyshortcuts"), /^(Meta|Control)\+S$/);
@@ -427,7 +438,7 @@ describe("Layout og navigasjon", () => {
       await t.rpc("new_document");
       await t.reload();
       await splitter().waitFor();
-      assert.equal(await now(), 440);
+      assert.equal(await now(), 580, "nytt dokument starter i CAS med standardbredden");
     });
 
     it("er borte når kortene stables", async () => {

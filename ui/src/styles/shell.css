@@ -58,7 +58,8 @@ header {
 
 .topbar-left {
   display: flex;
-  flex: 0 1 auto;
+  /* Dokumentnavnet krymper først; fanene er det siste som gir etter. */
+  flex: 0 100 auto;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -214,10 +215,21 @@ header {
   margin: 0 2px;
 }
 
-/* Under 900 piksler er det ikke plass til alt på én linje; arbeidsområdene får sin egen. */
-@media (max-width: 899px) {
+/* Under 1280 piksler er det ikke plass til alt på én linje; arbeidsområdene får sin egen, og fanene
+   beholder full tekst (ingen krymping). */
+@media (max-width: 1279px) {
   .topbar {
     flex-wrap: wrap;
+  }
+
+  .apps [role="tablist"] {
+    flex-wrap: wrap;
+  }
+
+  .apps .hovedfane,
+  :root[data-forstoret] .apps .hovedfane {
+    flex: 0 0 auto;
+    overflow: visible;
   }
 
   .topbar-left {
