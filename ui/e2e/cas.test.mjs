@@ -434,6 +434,28 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(second.mode, "numeric");
   });
 
+  it("sirkelverktøyet i grafikken gir én rad som eier sirkelen, og slettes raden, går sirkelen", async () => {
+    await t.app("CAS");
+    // Kolonnen i CAS har bare de fire verktøyene.
+    const column = t.page.getByRole("toolbar", { name: "Konstruksjonsverktøy" });
+    assert.deepEqual(await column.getByRole("button").allTextContents(), ["Flytt", "Punkt", "Sirkel", "Mangekant"]);
+    await t.tool("Sirkel");
+    await t.click(0, 0);
+    await t.click(2, 0);
+    await t.until(async () => (await rows()).length === 1, "raden fra sirkelverktøyet");
+    const [row] = await rows();
+    assert.equal(row.input, "c = Sirkel(A, B)");
+    assert.ok(row.shown, "raden viser sirkelen");
+    assert.deepEqual((await t.objects()).map((o) => o.name).sort(), ["A", "B", "c"]);
+    // Punktene som ble klikket inn, står under raden.
+    assert.match(row.newPoints?.message ?? "", /^Nye punkter: A = \(.+\), B = \(.+\)$/);
+    await line(1).locator(".cas-new-points").getByText(/^Nye punkter:/).waitFor();
+
+    await t.page.getByRole("button", { name: "Slett rad 1" }).click();
+    await t.until(async () => (await rows()).length === 0, "raden er borte");
+    await t.until(async () => (await t.objects()).length === 0, "sirkelen og punktene er borte");
+  });
+
   it("Slett er synlig på alle lagrede rader, også med uferdig redigering", async () => {
     await t.app("CAS");
     await enter(1, "1 + 1");

@@ -79,8 +79,13 @@ export const PRESETS: Record<AppId, Preset> = {
   },
   cas: {
     panels: ["cas", "graphics"],
-    // «Substituer» står blant operasjonene i CAS-panelet.
-    tools: [MOVE],
+    // «Substituer» står blant operasjonene i CAS-panelet. Verktøyene står i kolonnen i grafikken
+    // (CAS_CORE), og det de lager, blir rader.
+    tools: [
+      MOVE,
+      { title: "group.points", tools: ["point"] },
+      { title: "group.shapes", tools: ["circle", "polygon"] },
+    ],
   },
   sheet: { panels: ["sheet", "graphics"], tools: [MOVE] },
   probability: { panels: ["probability"], tools: [] },

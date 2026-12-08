@@ -436,6 +436,9 @@ export default function CasPanel() {
                     <Show when={slot().fromFigure}>
                       {(figure) => <Note class="hint cas-figure" note={figure()} />}
                     </Show>
+                    <Show when={slot().newPoints}>
+                      {(points) => <Note class="hint cas-figure cas-new-points" note={points()} />}
+                    </Show>
                     <Show when={slot().error}>
                       {(e) => (
                         <p class="error" role="status">

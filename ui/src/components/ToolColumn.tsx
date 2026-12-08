@@ -1,5 +1,6 @@
-// Verktøykolonnen til venstre i grafikken i Geometri: de seks kjerneverktøyene (hurtigtast 1–6),
-// verktøyene brukeren har festet, «Sist brukt» og «Alle verktøy». Én `toolbar` med én tabulatorstopp.
+// Verktøykolonnen til venstre i grafikken. I Geometri: de seks kjerneverktøyene (hurtigtast 1–6),
+// verktøyene brukeren har festet, «Sist brukt» og «Alle verktøy». I CAS: bare `CAS_CORE`. Én
+// `toolbar` med én tabulatorstopp.
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { loadTools, toolTitle } from "../customTools";
 import { arrowNav } from "../focus";
@@ -20,13 +21,19 @@ import {
 import ContextMenu from "./ContextMenu";
 import { iconPath, ToolIcon } from "./Icon";
 
-export default function ToolColumn() {
+/**
+ * `core` gir bare disse knappene (CAS). Uten den står Geometris seks kjerneverktøy med hurtigtaster,
+ * de festede, de sist brukte og «Alle verktøy».
+ */
+export default function ToolColumn(props: { core?: readonly CoreTool[] }) {
+  const cores = props.core ?? CORE;
+  const full = !props.core;
   void loadTools();
   const [menu, setMenu] = createSignal<{ core: CoreTool; x: number; y: number }>();
   // Den ene tabulatorstoppen: knappen fokus sist var på, ellers den som er valgt.
   const [rover, setRover] = createSignal<string>();
   const active = createMemo(() => {
-    const index = CORE.findIndex((c) => (c.tools as string[]).includes(tool()));
+    const index = cores.findIndex((c) => (c.tools as string[]).includes(tool()));
     if (index >= 0) return `core:${index}`;
     const id = tool();
     if (pinned().includes(id)) return `pin:${id}`;
@@ -36,7 +43,7 @@ export default function ToolColumn() {
   const recents = () => recent().filter((id) => !coreOf(id) && !pinned().includes(id)).slice(0, 3);
 
   function press(index: number, event: MouseEvent) {
-    const core = CORE[index];
+    const core = cores[index];
     selectTool(variantOf(core));
     if (core.tools.length < 2) return;
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -77,11 +84,16 @@ export default function ToolColumn() {
         if (key) setRover(key);
       }}
     >
-      <For each={CORE}>
+      <For each={cores}>
         {(core, index) => {
           const variants = core.tools.length > 1;
           const name = () => t(core.label);
           const key = `core:${index()}`;
+          // Hurtigtastene 1–6 finnes bare i Geometri.
+          const title = () =>
+            full
+              ? t(variants ? "toolcolumn.tipVariants" : "toolcolumn.tip", { name: name(), key: index() + 1 })
+              : name();
           return (
             <button
               type="button"
@@ -91,8 +103,8 @@ export default function ToolColumn() {
               aria-pressed={(core.tools as string[]).includes(tool())}
               aria-haspopup={variants ? "menu" : undefined}
               aria-expanded={variants ? menu()?.core === core : undefined}
-              aria-keyshortcuts={String(index() + 1)}
-              title={t(variants ? "toolcolumn.tipVariants" : "toolcolumn.tip", { name: name(), key: index() + 1 })}
+              aria-keyshortcuts={full ? String(index() + 1) : undefined}
+              title={title()}
               onClick={(event) => press(index(), event)}
             >
               <ToolIcon name={core.tools[0]} />
@@ -104,15 +116,18 @@ export default function ToolColumn() {
           );
         }}
       </For>
-      <For each={pinned()}>{quick}</For>
-      <Show when={recents().length > 0}>
-        <hr />
-        <span class="merkelapp" aria-hidden="true">
-          {t("tools.recent")}
-        </span>
-        <For each={recents()}>{quick}</For>
+      <Show when={full}>
+        <For each={pinned()}>{quick}</For>
+        <Show when={recents().length > 0}>
+          <hr />
+          <span class="merkelapp" aria-hidden="true">
+            {t("tools.recent")}
+          </span>
+          <For each={recents()}>{quick}</For>
+        </Show>
       </Show>
       <span class="verktoykolonne-rom" />
+      <Show when={full}>
       <button
         type="button"
         class="stripeknapp"
@@ -128,6 +143,7 @@ export default function ToolColumn() {
         </svg>
         {t("tools.all")}
       </button>
+      </Show>
       <Show when={menu()}>
         {(open) => (
           <ContextMenu

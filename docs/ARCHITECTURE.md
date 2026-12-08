@@ -198,7 +198,13 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
 
 - **Utforske og regne er to ting.** Utforsk (panel-id `algebra`) er for utforskning (levende objekter, glidere,
   dra); CAS-visningen er en nummerert logg der eleven viser veien til svaret. Det som går mellom
-  dem, skal være synlig:
+  dem, skal være synlig.
+  > Merknad (2026-12-08): Prinsippet var en arbeidshypotese, og brukeren vurderer det på nytt. En
+  > prøve på en samlet arbeidsflate ligger på grenen `t3/cas-verktoy-rader-eksakt-maaling` og er
+  > ikke besluttet. I prøven gir verktøyene i CAS-fanens grafikk CAS-rader som eier objektet, og
+  > målinger på objekter som er skrevet inn, regnes eksakt.
+
+  Dette gjelder til videre:
   - Glidere lages bare eksplisitt. `Construction::input`/`edit_input` avviser navn som ikke er
     definert med `GeoError::UndefinedNames` (`geo.undefinedName(s)`, med navnene som liste), og
     `input_with`/`edit_input_with` med `Sliders::Create` lager dem i samme angresteg. Feilen er en

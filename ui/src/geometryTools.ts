@@ -24,6 +24,14 @@ export const CORE: readonly CoreTool[] = [
   { label: "tool.angle", tools: ["angle"] },
 ];
 
+/** Verktøyene i kolonnen i CAS. Det de lager, blir en rad i CAS-loggen (se `adopt` i Rust). */
+export const CAS_CORE: readonly CoreTool[] = [
+  { label: "tool.move", tools: ["move"] },
+  { label: "tool.point", tools: ["point"] },
+  { label: "toolcolumn.circle", tools: ["circle"] },
+  { label: "tool.polygon", tools: ["polygon"] },
+];
+
 const MAX_RECENT = 8;
 
 /** «Alle verktøy» er åpent (kolonnen i Geometri og knappen i 3D åpner det samme vinduet). */
