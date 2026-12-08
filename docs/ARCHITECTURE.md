@@ -199,10 +199,11 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
 - **Utforske og regne er to ting.** Utforsk (panel-id `algebra`) er for utforskning (levende objekter, glidere,
   dra); CAS-visningen er en nummerert logg der eleven viser veien til svaret. Det som går mellom
   dem, skal være synlig.
-  > Merknad (2026-12-08): Prinsippet var en arbeidshypotese, og brukeren vurderer det på nytt. En
-  > prøve på en samlet arbeidsflate ligger på grenen `t3/cas-verktoy-rader-eksakt-maaling` og er
-  > ikke besluttet. I prøven gir verktøyene i CAS-fanens grafikk CAS-rader som eier objektet, og
-  > målinger på objekter som er skrevet inn, regnes eksakt.
+  > Merknad (2026-12-09): Prinsippet var en arbeidshypotese og er erstattet. **Brukerens valg
+  > 2026-12-09:** Utforsk, Graf og Geometri fjernes, og alt gjøres i én flate der CAS-loggen eier
+  > objektene. Første steg (verktøy i CAS-fanen gir rader, eksakt måling) ligger på main
+  > (`8ce8cf7`). Resten bygges på grenen `integrasjon/en-flate` etter [en-flate.md](en-flate.md).
+  > Til den er flettet inn, beskriver reglene under det som finnes på main.
 
   Reglene under gjelder til noe annet er besluttet:
   - Glidere lages bare eksplisitt. `Construction::input`/`edit_input` avviser navn som ikke er

@@ -1,0 +1,70 @@
+# Én flate: CAS-loggen eier objektene
+
+Mål (brukerens valg 2026-12-09): Utforsk (panel `algebra`), Graf og Geometri fjernes. Alt de kunne,
+gjøres i én flate med CAS-logg og grafikk, der CAS håndterer objektene slik første steg la opp til
+(én handling gir én rad, raden eier objektet). Første steg ligger på main (`8ce8cf7`); backlog fra
+reviewen av det står i [review/2026-12-08/cas-flate-codex-backlog.md](review/2026-12-08/cas-flate-codex-backlog.md).
+
+## Valg
+
+Brukerens valg 2026-12-09 (anbefalt av orkestratoren, godtatt av brukeren):
+- **3D** får CAS-panelet i stedet for Utforsk, og romverktøyene gir rader. Siste bølge.
+- **Sortering og gruppering etter type** (fantes bare i Utforsk) droppes. Loggen står i rekkefølgen
+  eleven skrev.
+- **Objekter fra Python, regneark, tastaturvalg og egne verktøy** får en figurrad. En punktliste er
+  én rad.
+- **Vis ved Enter:** alt som kan tegnes, vises når raden lagres, slik funksjoner gjør i dag. Glidere
+  for udefinerte navn og navn på objekter uten navn kommer i samme steg.
+- **Full e2e** kjøres én gang før Codex-reviewen.
+- **Ingen gamle filer finnes:** `graf` og `geometri` kan fjernes fra `SubApp`; standarddelapp og
+  reserveverdi blir `cas`.
+
+Orkestratorens valg (kan endres av brukeren):
+- **Én handling, én rad, også når verktøyet lager flere objekter.** Raden skal lage det samme som
+  når eleven skriver den inn selv (skjæring gir begge punktene, mangekant gir sidene, speiling gir
+  hjørnene). `adopt` sletter ikke lenger det teksten ville laget.
+- **Rene tall blir ikke objekter**, og CAS regner eksakt (`sin(30)` står). Uendret fra main.
+- **Integrasjonsgren:** bølgene flettes inn i `integrasjon/en-flate`, ikke i main. Main flettes
+  først etter full e2e og review, så main aldri står med fanene halvveis fjernet.
+
+## Funn som styrer bølge 0
+
+Fra to målinger mot motoren 2026-12-09 (grenene `t3/spike-cas-planverktoy-adopt` og
+`t3/spike-utforsk-cas-paritet`, testene `spike_all_tools.rs` og `spike_input_parity.rs`):
+
+| Kode | Funn |
+|---|---|
+| V1 | Verktøy med verdispørsmål (fast lengde, regulær mangekant, sirkel med radius, rotasjon, forstørrelse, tekst) gir ingen rad: `tool_value` kaller ikke `adopt`. |
+| V2/Å2 | Konstruksjonskommandoer (`Midtpunkt`, `Skjæring`, `PunktPå`, `Sirkel(O, 2)`, `Linje(A, B)`, `Plan`, `NLøsODE`, `Forklaringsgrad` m.fl.) gir feilrad (`cas.notPoint`, `cas.notRelation`, `fit.input`), og da skjules øyet. 19 av 71 inndata. |
+| V3 | `definition_text` skriver `navn = …`; navn med flere bokstaver (`trekant1 = Mangekant(…)`) leses ikke inn igjen. Skal være `:=`. |
+| V4 | `adopt` sletter andre skjæringspunkt, tangent nr. 2, sidene i mangekanten og hjørnene i speil- og forskyvningsbildet. |
+| V5 | Vinkel vises i radianer (1.5708), ikke 90°. |
+| V6 | `PunktPå` skrives med rå parameter (`1.5707963267948966`). |
+| Å1 | Bare funksjoner vises ved Enter. |
+| Å4 | Glidere lages ikke ved Enter. |
+| Å6 | `Hvis`-funksjoner står med `cas.ifUndecided` selv om grafen tegnes. |
+| Å7 | Objekter uten navn får navn først ved visning. |
+| A3 | Raden peker på objektet med navn, ikke id. |
+| A9/B3 | Tastaturvalg (`a11y_tool_pick`) går forbi `adopt`. |
+
+## Bølger
+
+Maks tre byggende agenter samtidig. Filer med én eier per bølge.
+
+| Bølge | Spor | Eier av |
+|---|---|---|
+| 0 | **0M motor:** V1–V6, Å1, Å2, Å4, Å6, Å7, A3 | `crates/` (rader, adopt, cas_rows, session) |
+| 0 | **0U UI-oppdeling:** `CasPanel.tsx` deles i rad-, verktøy- og loggkomponenter uten endret oppførsel; e2e-harness får hjelpere for CAS-flaten | `ui/src/components/Cas*`, `ui/e2e/harness.mjs` |
+| 0b | **0R hvert objekt har en rad:** Python, regneark, tastaturvalg (app i RPC), egne verktøy, ett sted i `Session` | `crates/skolecas-api/src/session/`, RPC-kontrakt |
+| 1 | **1V verktøy:** alle planverktøy i CAS-flaten med varianter, Alle verktøy, egne verktøy, festet/nylig, taster 1–6, Steg for steg | `ToolColumn`, `AllTools`, `geometryTools.ts`, `GraphicsView.tsx` |
+| 1 | **1R radfunksjoner:** glider som kan dras i raden, egenskaper (farge, stil, lag osv.), gi nytt navn, dupliser, analyse, søk-notater, verditabell | CAS-radkomponentene fra 0U, `SettingsProperties.tsx`, `TablePanel.tsx` |
+| 2 | **2F fjern fanene:** `SubApp`/`APPS`, `PRESETS`, panel `algebra`, i18n, innstillinger, Header; e2e flyttes til CAS-flaten | `layout.ts`, `settings.rs`, `model.rs`, `ui/e2e/` |
+| 3 | **3D:** CAS-panel i 3D, romverktøy gir rader | `SpaceView.tsx`, `session/space.rs` |
+| Slutt | Full e2e én gang, Codex safe-to-merge per modul, funn sjekkes i koden og vurderes før retting, flett til main | orkestrator |
+
+Regler for agentene:
+- Start med `git merge integrasjon/en-flate` i worktreen. Før du melder ferdig: flett inn
+  `integrasjon/en-flate` på nytt og kjør de berørte testene.
+- Tester flyttes, de slettes ikke. En test som må bort, står i rapporten med grunn.
+- Ferdig når sporets funn er rettet og testene er grønne. Stopp og meld fra når noe krever nytt
+  design, endring i filformatet utover `SubApp`, eller en tredje rettingsrunde.
