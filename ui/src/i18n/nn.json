@@ -1048,7 +1048,6 @@
   "app.nav": "Arbeidsområde",
   "document.saved": "Lagra",
   "document.notSaved": "Ikkje lagra",
-  "file.button": "Arkiv: {name}, {status}",
   "file.help": "Hjelp og hurtigtastar …",
   "shortcut.search": "Søk",
   "panel.backTo": "Tilbake til {name}",

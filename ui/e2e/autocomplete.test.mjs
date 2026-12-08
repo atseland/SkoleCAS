@@ -180,7 +180,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   it("finner Nullpunkt i hjelpen, og eksempelet kan regnes ut", async () => {
     // Brukerens f skal ikke overskrives av eksempelet.
     await t.type("f(x) = x + 100");
-    await t.page.getByRole("button", { name: "Kommandohjelp" }).click();
+    await t.menu("Hjelp og hurtigtaster", { exact: false });
     await help().getByRole("searchbox", { name: "Søk i kommandoer" }).fill("Nullpunkt");
     // Treffene velger selv det beste når de kommer; da skal de være kommet før det velges for hånd.
     await t.idle();
@@ -202,7 +202,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   });
 
   it("viser det som brukes mest øverst i hjelpen og konstantene for seg", async () => {
-    await t.page.getByRole("button", { name: "Kommandohjelp" }).click();
+    await t.menu("Hjelp og hurtigtaster", { exact: false });
     const commands = help().getByRole("list", { name: "Kommandoer" });
     await commands.getByRole("button").first().waitFor();
     await t.idle();

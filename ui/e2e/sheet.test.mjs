@@ -32,10 +32,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     t.until(async () => (await cell(name).textContent()) === text, `at ${name} viser «${text}»`);
   const open = async () => {
     await t.idle();
-    // Knappen veksler, og dokumentet kan alt ha regnearket framme etter en omlasting.
-    if ((await panelButton("Regneark").getAttribute("aria-pressed")) !== "true") {
-      await panel("Regneark");
-    }
+    // Dokumentet kan alt ha regnearket framme etter en omlasting; da gjør fanen ingenting.
+    await panel("Regneark");
     await cell("A1").waitFor();
     await t.idle();
   };
@@ -343,8 +341,6 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   it("oppdaterer regnearket og tabellen mens glideren flyttes", async () => {
     await t.type("fart := 2");
     await t.type("g(x) = fart x");
-    // Med perspektiver står panelene side om side, så ingenting bygges opp på nytt.
-    await t.page.getByRole("button", { name: "Perspektiver" }).click();
     await open();
     await cell("A1").click();
     await t.page.keyboard.type("=fart*10");
@@ -354,9 +350,13 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     const table = t.page.getByRole("table", { name: "Verditabell" });
     const last = () => table.locator("tbody tr").last().locator("td").textContent();
     await t.until(async () => (await last()) === "10", "g(5) = 10");
+    // Glideren står i Utforsk; regnearket og tabellen følger den når de kommer fram igjen.
+    await panel("Utforsk");
     await t.page.getByRole("slider", { name: "Glider fart" }).fill("3");
-    await shows("A1", "30");
+    await panel("Verditabell");
     await t.until(async () => (await last()) === "15", "g(5) = 15");
+    await open();
+    await shows("A1", "30");
   });
 
   it("tegner punktene i den manuelle tabellen", async () => {

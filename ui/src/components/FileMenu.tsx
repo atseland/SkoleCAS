@@ -83,10 +83,10 @@ export default function FileMenu() {
         class="filknapp"
         aria-haspopup="menu"
         aria-expanded={menu() !== undefined}
-        aria-label={t("file.button", { name: name(), status: status() })}
         onClick={(e) => void show(e.currentTarget)}
       >
         <span class="filtekst">
+          <span class="visually-hidden">{t("file.menu")}: </span>
           <span class="filnavn">{name()}</span>
           <span class="filstatus">{status()}</span>
         </span>

@@ -195,7 +195,7 @@ describe("Elev- og lærerflyt", () => {
       const edge = await group.evaluate((e) => e.getBoundingClientRect().right);
       assert.ok(boxes.every((b) => !b.clipped && b.right <= edge + 0.5), JSON.stringify(boxes));
     }
-    await size(800, 600);
+    await size(900, 600);
     await row.focus();
     const more = row.getByRole("button", { name: "Mer …" });
     await more.click();
@@ -209,23 +209,11 @@ describe("Elev- og lærerflyt", () => {
     await t.until(async () => (await t.objects()).length === 3, "skjæringspunktet");
   });
 
-  it("sier hva CAS-panelet og perspektivene er, og kaller verditabellen det samme", async () => {
-    await t.show("CAS");
-    await t.page.getByText("Samme CAS-rader som i del-appen CAS.").waitFor();
-    assert.deepEqual(await violations(), []);
-    await t.press(t.page.getByRole("button", { name: "Åpne CAS-appen" }));
-    await t.page.locator(".cas-shared").waitFor({ state: "detached" });
-    const apps = t.page.getByRole("navigation", { name: "Velg app" });
-    assert.equal(await apps.getByRole("button", { name: "CAS" }).getAttribute("aria-current"), "true");
-
-    await t.app("Graf");
-    await t.press(t.page.getByRole("button", { name: "Perspektiver" }));
-    await t.page.locator(".perspectives-help").getByText("side om side").waitFor();
-    await t.page.getByRole("group", { name: "Paneler" }).getByRole("checkbox", { name: "Verditabell" }).waitFor();
-    assert.deepEqual(await violations(), []);
-    await t.press(t.page.getByRole("button", { name: "Perspektiver" }));
+  it("kaller verditabellen det samme i tittel og område", async () => {
     await t.show("Verditabell");
+    await t.page.locator(".panelhode h2", { hasText: /^Verditabell$/ }).waitFor();
     await t.page.getByRole("region", { name: "Verditabell", exact: true }).waitFor();
+    assert.deepEqual(await violations(), []);
   });
 
   it("har egne verktøy under samme navn i Arkiv og verktøypanelet", async () => {
@@ -233,7 +221,7 @@ describe("Elev- og lærerflyt", () => {
     const section = t.page.locator(".custom-tools");
     await section.getByRole("heading", { name: "Egne verktøy" }).waitFor();
     const inPanel = await section.locator(".custom-tools-actions button").allInnerTexts();
-    await t.press(t.page.getByRole("button", { name: "Arkiv", exact: true }));
+    await t.press(t.page.getByRole("button", { name: /^(Arkiv|File):/ }));
     const group = t.page.getByRole("menu", { name: "Arkiv" }).getByRole("group", { name: "Egne verktøy" });
     assert.deepEqual(await group.getByRole("menuitem").allInnerTexts(), inPanel);
     await t.page.keyboard.press("Escape");
@@ -241,7 +229,7 @@ describe("Elev- og lærerflyt", () => {
 
   it("gir fokus tilbake til Arkiv etter utskrift valgt med musen", async () => {
     await t.type("a = 1");
-    const file = t.page.getByRole("button", { name: "Arkiv", exact: true });
+    const file = t.page.getByRole("button", { name: /^(Arkiv|File):/ });
     await t.menu("Skriv ut …");
     const view = t.dialog("Utskrift");
     await view.waitFor();

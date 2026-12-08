@@ -194,11 +194,10 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   it("tegner lerretet med de nye fargene straks temaet byttes", async () => {
     await t.idle();
-    const theme = () => t.page.getByRole("button", { name: /^Fargetema:/ });
-    await t.press(theme());
+    await t.chooseTheme("Lyst");
     // Motorkallene holdes igjen, så ingen senere henting tegner lerretet på nytt.
     const held = await hold(() => true);
-    await theme().click();
+    await t.chooseTheme("Mørkt");
     await t.page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
     await t.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const found = await t.page.evaluate(() => {

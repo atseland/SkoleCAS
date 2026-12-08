@@ -241,7 +241,7 @@ const SCENARIOS = {
     await tabs(t.dialog(/^Egenskaper/), name);
   },
   "Dialog hjelp": async (name) => {
-    await t.page.getByRole("button", { name: "Kommandohjelp" }).click();
+    await t.menu("Hjelp og hurtigtaster", { exact: false });
     const box = t.dialog("Kommandohjelp");
     await box.waitFor();
     await check(name);

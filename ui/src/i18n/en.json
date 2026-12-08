@@ -1048,7 +1048,6 @@
   "app.nav": "Workspaces",
   "document.saved": "Saved",
   "document.notSaved": "Not saved",
-  "file.button": "File: {name}, {status}",
   "file.help": "Help and keyboard shortcuts …",
   "shortcut.search": "Search",
   "panel.backTo": "Back to {name}",

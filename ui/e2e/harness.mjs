@@ -344,6 +344,9 @@ export async function start({ args = [] } = {}) {
     if (name === "Verditabell" || name === "Steg for steg") {
       const shown = page.locator(".panelhode h2", { hasText: new RegExp(`^${name}$`) });
       if (await shown.count()) return;
+      // Knappene står i Utforsk (Verditabell) og i Geometri (Steg for steg).
+      if (name === "Steg for steg" && !(await page.locator(".panel-tools").count())) await app("Geometri");
+      else if (!(await page.locator(".panel-algebra").count())) await app("Graf");
       return press(page.locator(".panelhode").getByRole("button", { name, exact: true }));
     }
     throw new Error(`show(«${name}») finnes ikke`);
@@ -386,6 +389,21 @@ export async function start({ args = [] } = {}) {
     await idle();
     await page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
     await page.getByRole("menuitem", { name: item, exact }).click();
+    await idle();
+  }
+
+  /** Åpne Visning (om den ikke står åpen) og gi flaten. */
+  async function view() {
+    const box = page.getByRole("dialog", { name: /^(Visning|View)$/ });
+    if (!(await box.count())) await press(page.getByRole("button", { name: /^(Visning|View)/ }));
+    await box.waitFor();
+    return box;
+  }
+
+  /** Velg fargetema i Visning: `Lyst`, `Mørkt` eller `Som systemet`. */
+  async function chooseTheme(name) {
+    const box = await view();
+    await press(box.getByRole("button", { name, exact: true }));
     await idle();
   }
 
@@ -486,6 +504,8 @@ export async function start({ args = [] } = {}) {
     dialog,
     closed,
     menu,
+    view,
+    chooseTheme,
     written,
     app,
     tool,
