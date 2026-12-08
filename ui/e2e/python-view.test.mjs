@@ -16,7 +16,7 @@ after(() => app?.stop());
 
 const panel = () => app.page.locator(".python-panel");
 const button = (name) => app.page.getByRole("button", { name, exact: true });
-const viewButton = () => app.page.locator(".workspace").getByRole("button", { name: "Visning" });
+const viewButton = () => app.page.locator(".workspace").getByRole("button", { name: "Valg for Python" });
 const codeSize = () => panel().evaluate((el) => getComputedStyle(el).getPropertyValue("--code-size").trim());
 
 async function runCode(code) {
@@ -73,26 +73,29 @@ test("plott får alt-tekst fra backenden: type, tittel, forklaring og akser", as
 
 test("figurer kan kopieres og lagres", async () => {
   await runCode("import matplotlib.pyplot as plt\nplt.plot([1, 2, 3], [1, 4, 9])\nplt.show()");
-  const png = await app.written("main-figur-1.png", () => button("Lagre Figur 1").click());
+  const png = await app.written("main-figur-1.png", () => button("Lagre … Figur 1").click());
   assert.equal(png.subarray(1, 4).toString(), "PNG");
   await button("Kopier Figur 1").click();
-  const caption = app.page.locator(".python-figure figcaption");
-  await caption.getByText(/Kopiert ✓|Kunne ikke kopiere/).waitFor();
+  const actions = app.page.locator(".python-figure .python-figure-actions");
+  await actions.getByText(/Kopiert ✓|Kunne ikke kopiere/).waitFor();
   if (chromium) {
-    assert.match(await caption.innerText(), /Kopiert ✓/);
+    assert.match(await actions.innerText(), /Kopiert ✓/);
     const image = await clipboardImage();
     assert.ok(image && image.width > 600, JSON.stringify(image));
   }
 });
 
-test("Kopier som bilde; Kjør og kopier når koden er endret", async () => {
-  const copy = () => app.page.locator(".python-copy");
-  assert.equal(await copy().getAttribute("aria-disabled"), "true");
+test("Kopier som bilde i programmenyen; Kjør og kopier når koden er endret", async () => {
+  const menu = () => app.page.getByRole("button", { name: "Program: åpne, eksporter og del" });
+  const item = (name) => app.page.getByRole("menuitem", { name });
+  await menu().click();
+  assert.equal(await item("Kopier som bilde").getAttribute("aria-disabled"), "true");
+  await app.page.keyboard.press("Escape");
   await runCode('print("første")\nimport matplotlib.pyplot as plt\nplt.plot([1, 2], [2, 1])\nplt.show()');
-  assert.equal(await copy().innerText(), "Kopier som bilde");
   const runs = Number(await panel().getAttribute("data-runs"));
-  await copy().click();
-  await copy().getByText(/Kopiert ✓|Lagret som fil/).waitFor();
+  await menu().click();
+  await item("Kopier som bilde").click();
+  await app.spoken().filter({ hasText: /kopiert som bilde|lagret som fil/ }).waitFor();
   if (chromium) {
     const image = await clipboardImage();
     assert.ok(image && image.width === 1520 && image.height > 400, JSON.stringify(image));
@@ -102,32 +105,29 @@ test("Kopier som bilde; Kjør og kopier når koden er endret", async () => {
   await app.page.locator(".cm-content").click();
   await app.page.keyboard.press("ControlOrMeta+End");
   await app.page.keyboard.type("\nprint('andre')");
-  await button("Kjør og kopier").waitFor();
-  await button("Kjør og kopier").click();
+  await menu().click();
+  await item("Kjør og kopier").click();
   await panel().and(app.page.locator(`[data-runs="${runs + 1}"]`)).waitFor();
   await app.output().getByText("andre").waitFor();
-  await copy().getByText(/Kopiert ✓|Lagret som fil/).waitFor();
+  await app.spoken().filter({ hasText: /kopiert som bilde|lagret som fil/ }).waitFor();
 });
 
-test("Visning: Storskjerm har egen skriftstørrelse, tykk markør og linjebryting", async () => {
-  assert.equal(await codeSize(), "15px");
-  await choose("Storskjerm");
-  assert.equal(await codeSize(), "24px");
-  assert.equal(await panel().getAttribute("data-large"), "");
-  assert.equal(await app.page.locator(".cm-editor .cm-lineWrapping").count(), 1);
-  await button("Større skrift").click();
-  assert.equal(await codeSize(), "28px");
-  await choose("Storskjerm");
-  assert.equal(await codeSize(), "15px", "vanlig størrelse er uendret");
+test("Storskjerm (global) gir større kode, tykk markør og linjebryting", async () => {
+  assert.equal(await codeSize(), "17px");
   assert.equal(await app.page.locator(".cm-editor .cm-lineWrapping").count(), 0);
-  await choose("Storskjerm");
-  assert.equal(await codeSize(), "28px", "Storskjerm husker sin egen størrelse");
+  await app.rpc("set_app_settings", { settings: { ...(await app.rpc("app_settings")), largeScreen: true } });
+  await app.page.reload();
+  await app.idle();
+  await app.app("Python");
+  await app.ready();
+  assert.equal(await codeSize(), "26px");
+  assert.equal(await app.page.locator(".cm-editor .cm-lineWrapping").count(), 1);
 });
 
 test("Visning lukkes med Escape, og fokus går tilbake til knappen", async () => {
   await viewButton().click();
   assert.equal(await viewButton().getAttribute("aria-expanded"), "true");
-  assert.ok(await app.page.getByLabel("Storskjerm").evaluate((el) => el === document.activeElement));
+  assert.ok(await app.page.locator(".python-view-panel input").first().evaluate((el) => el === document.activeElement));
   await app.page.keyboard.press("Escape");
   assert.equal(await viewButton().getAttribute("aria-expanded"), "false");
   assert.ok(await viewButton().evaluate((el) => el === document.activeElement));
@@ -138,14 +138,14 @@ test("Visning: over hverandre, uten skillelinje", async () => {
   await app.page.keyboard.press("Escape");
   assert.equal(await app.page.getByRole("separator").count(), 0);
   const [code, output] = await app.page
-    .locator(".python-side")
+    .locator(".python-code-card, .python-result-card")
     .evaluateAll((sides) => sides.map((s) => s.getBoundingClientRect().toJSON()));
   assert.ok(output.top >= code.bottom, `${output.top} >= ${code.bottom}`);
 });
 
 test("skillelinjen flyttes med piltaster, Home/End og Enter", async () => {
-  const separator = app.page.getByRole("separator", { name: "Skillelinje mellom kode og resultat" });
-  const codeWidth = () => app.page.locator(".python-side").first().evaluate((el) => el.getBoundingClientRect().width);
+  const separator = app.page.getByRole("separator", { name: "Bredden på editoren" });
+  const codeWidth = () => app.page.locator(".python-code-card").evaluate((el) => el.getBoundingClientRect().width);
   const before = await codeWidth();
   await separator.focus();
   await app.page.keyboard.press("ArrowRight");
@@ -156,8 +156,12 @@ test("skillelinjen flyttes med piltaster, Home/End og Enter", async () => {
   assert.equal(await separator.getAttribute("aria-valuenow"), "25");
   await app.page.keyboard.press("End");
   assert.equal(await separator.getAttribute("aria-valuenow"), "75");
+  // Enter (som dobbeltklikk) gir resultatet hele bredden; en gang til gir tilbake delingen.
   await app.page.keyboard.press("Enter");
-  assert.equal(await separator.getAttribute("aria-valuenow"), "50");
+  assert.equal(await panel().getAttribute("data-full"), "");
+  await app.page.keyboard.press("Enter");
+  assert.equal(await panel().getAttribute("data-full"), null);
+  assert.equal(await separator.getAttribute("aria-valuenow"), "75");
 });
 
 test("sanntidssjekk: bare reelle feil, etter en pause, aldri på linjen markøren står i", async () => {
