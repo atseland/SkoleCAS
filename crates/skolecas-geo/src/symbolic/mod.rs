@@ -157,6 +157,14 @@ pub fn number(value: f64) -> Result<Expr, Message> {
     literal(rounded).map_err(|_| msg!("geo.noValueDefined"))
 }
 
+/// Navnene kommandoen regner med som variabler, og som derfor ikke settes inn selv om de er
+/// definert: den ukjente i `Løs(t^2 = 4)` når `t` er en glider.
+pub fn command_unknowns(expr: &Expr, lookup: &dyn Lookup) -> BTreeSet<String> {
+    let Expr::Call { name, args } = expr else { return BTreeSet::new() };
+    let Some(kind) = family(name) else { return BTreeSet::new() };
+    command_variables(kind, &command_view(kind, args), lookup)
+}
+
 /// Er hele uttrykket én kommando? Da beholdes formen motoren gir (f.eks. faktorisert).
 pub fn is_single_command(expr: &Expr, lookup: &dyn Lookup) -> bool {
     match expr {

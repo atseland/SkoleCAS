@@ -1,8 +1,12 @@
 //! Klikkverktøyene: valg, verdier, avbryt og forhåndsvisning.
 
 use super::*;
+use crate::format::pixel_decimals;
 use crate::toolbox;
 use skolecas_geo::{Click, NextPick};
+
+/// Delappen der verktøyene i grafikken lager CAS-rader.
+const CAS_APP: &str = "cas";
 
 /// Det et verktøyvalg i planet pekte på.
 pub(crate) enum Pointed {
@@ -64,7 +68,26 @@ impl Session {
             position: Point2::new(click.x, click.y),
             tolerance: HIT_PX * click.units_per_px,
         });
-        self.plane_pick(&click.tool, pointed, click.x_range)
+        if click.app != CAS_APP {
+            return self.plane_pick(&click.tool, pointed, click.x_range);
+        }
+        // I CAS blir det verktøyet lager, en rad, og klikket og raden er ett angresteg.
+        self.end_gesture();
+        self.construction.begin_group();
+        let mut result = self.plane_pick(&click.tool, pointed, click.x_range);
+        if result.status == ToolStatus::Created {
+            let created: Vec<ObjectId> = result.created.iter().map(|id| ObjectId(*id)).collect();
+            let decimals = pixel_decimals(click.units_per_px);
+            match self.adopt(&created, decimals) {
+                Ok(kept) => result.created = kept.iter().map(|id| id.0).collect(),
+                Err(e) => {
+                    self.construction.cancel_group();
+                    return self.tool_result(Err(e));
+                }
+            }
+        }
+        self.construction.end_group();
+        result
     }
 
     /// Det eneste stedet et valg går til et verktøy i planet. `view` er `x`-intervallet grafer

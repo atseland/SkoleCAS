@@ -401,6 +401,10 @@ pub struct CasRowDto {
     /// er ikke med. En rad som viser til svaret på en annen med `$n`, arver merket.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_figure: Option<ErrorDto>,
+    /// «Nye punkter: A = (0, 0), B = (4, 0)»: de frie punktene objektet raden viser er laget av,
+    /// når ingen rad viser dem selv. Et punkt står under den første raden som bruker det.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_points: Option<ErrorDto>,
 }
 
 /// Hvordan en rad som både kan være en definisjon og en likning, leses.

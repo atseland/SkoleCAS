@@ -224,6 +224,11 @@ export interface CasRow {
    * er ikke med. En rad som viser til svaret på en annen med `$n`, arver merket.
    */
   fromFigure?: EngineError;
+  /**
+   * «Nye punkter: A = (0, 0), B = (4, 0)»: de frie punktene objektet raden viser er laget av,
+   * når ingen rad viser dem selv. Et punkt står under den første raden som bruker det.
+   */
+  newPoints?: EngineError;
 }
 
 /** Svaret fra `cas_eval`. */

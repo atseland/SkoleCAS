@@ -7,9 +7,11 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use skolecas_doc::{AngleUnit, Interpretation, Language, Rounding};
+use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp};
 use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
 use skolecas_expr::{to_latex, to_text};
-use skolecas_geo::{Construction, GeoError, ObjectId, ObjectKind, Sliders, angles, symbolic};
+use skolecas_geo::{Construction, Definition as Built, GeoError, ObjectId, ObjectKind, Sliders};
+use skolecas_geo::{angles, symbolic};
 
 use crate::cas_engine::{self, shown};
 use crate::cas_engine::{Definition, Definitions, SymbolicCas};
@@ -471,13 +473,79 @@ fn measured_from(
         if !hook {
             return None;
         }
-        let number = symbolic::number(c.eval(e).ok()?).ok()?;
+        // Er alt objektene bygger på skrevet inn, regner motoren målingen eksakt i navnene
+        // objektene er skrevet med; ellers er det tallet i figuren som måles.
+        let value = match exact_measure(name, args, c) {
+            Some(exact) => measured_from(&exact, c, definitions, used),
+            None => symbolic::number(c.eval(e).ok()?).ok()?,
+        };
         used.borrow_mut().extend(args.iter().filter_map(|a| match a {
             Expr::Symbol(s) => Some(s.clone()),
             _ => None,
         }));
-        Some(number)
+        Some(value)
     })
+}
+
+/// Objektet som uttrykk motoren kan regne eksakt med: et punkt som tallpar og en mangekant som
+/// `Mangekant(hjørner)`. Et fritt punkt står med koordinatene sine; et punkt skrevet som tallpar
+/// beholder navnene (glidere) det er skrevet med. `None` når noe av det bygger på er konstruert.
+fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
+    let object = c.get(id)?;
+    if object.kind.is_space() {
+        return None;
+    }
+    match &object.definition {
+        Built::FreePoint { x, y } => {
+            Some(Expr::Tuple(vec![symbolic::number(*x).ok()?, symbolic::number(*y).ok()?]))
+        }
+        Built::Expression(pair @ Expr::Tuple(items))
+            if items.len() == 2 && cas_engine::written_all_the_way(c, object) =>
+        {
+            Some(pair.clone())
+        }
+        Built::Polygon { points } => {
+            let corners = points.iter().map(|p| exact_form(c, *p)).collect::<Option<Vec<_>>>()?;
+            Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Polygon)), corners))
+        }
+        _ => None,
+    }
+}
+
+/// `Avstand(A, B)`, `Areal(T)` og `Omkrets(T)` skrevet med [`exact_form`], så motoren regner dem
+/// eksakt. `None` for andre målinger og objekter som ikke er skrevet inn hele veien.
+fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
+    let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    let forms = args
+        .iter()
+        .map(|a| match a {
+            Expr::Symbol(s) => exact_form(c, c.find(s)?),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let corners = |polygon: &Expr| match polygon {
+        Expr::Call { args, .. } => Some(args.clone()),
+        _ => None,
+    };
+    let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
+    match forms.as_slice() {
+        [Expr::Tuple(_), Expr::Tuple(_)] if is(MeasureOp::Distance) => {
+            Some(Expr::call(name, forms))
+        }
+        [polygon @ Expr::Call { .. }] if is(MeasureOp::Area) => {
+            Some(Expr::call(name, vec![polygon.clone()]))
+        }
+        // Omkretsen er summen av sidene.
+        [polygon @ Expr::Call { .. }] if is(MeasureOp::Perimeter) => {
+            let corners = corners(polygon)?;
+            let sides = (0..corners.len()).map(|i| {
+                let next = corners[(i + 1) % corners.len()].clone();
+                Expr::call(distance, vec![corners[i].clone(), next])
+            });
+            sides.reduce(|sum, side| Expr::binary(skolecas_expr::BinaryOp::Add, sum, side))
+        }
+        _ => None,
+    }
 }
 
 fn run(
@@ -661,6 +729,7 @@ fn compute(
     let mut local_marks: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     // Objekter radene selv har vist i grafikken; raden er kilden til dem.
     let shown_by_rows: BTreeSet<&str> = rows.iter().filter_map(|r| r.graphics.as_deref()).collect();
+    let mut listed_points = BTreeSet::new();
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
         let mut defined = None;
@@ -681,6 +750,9 @@ fn compute(
                     .and_then(|e| cas_sequences::classify(&saved.input, saved.mode, e));
                 let outcome = match (&full, &sequence) {
                     (_, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, &definitions),
+                    (Some(full), None) if figure_row(saved, full, c) => {
+                        run(CasMode::Keep, full.clone(), c, cas, &definitions)
+                    }
                     (Some(full), None) => {
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
                         // ut mot en tidligere definisjon av samme navn.
@@ -750,6 +822,7 @@ fn compute(
             interpretation,
             note: outcome.note.map(Into::into),
             from_figure,
+            new_points: new_points(c, saved, &shown_by_rows, &mut listed_points),
         });
     }
     (out, results)
@@ -1037,4 +1110,155 @@ pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
             rows[row - 1].graphics = c.get(id).map(|o| o.name.clone());
         }
     }
+}
+
+// Objekter laget med verktøy i CAS. Raden eier objektet: teksten er definisjonen, og punktene
+// objektet ble laget med, regnes ut av figuren hver gang i stedet for å lagres.
+
+/// Verdien i `navn = verdi` eller `navn := verdi`.
+fn value_of<'a>(expr: &'a Expr, name: &str) -> Option<&'a Expr> {
+    match expr {
+        Expr::Assign { name: n, params: None, .. } if n == name => expr.assigned_value(),
+        Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(n) if n == name) => Some(rhs),
+        _ => None,
+    }
+}
+
+/// Objektet skrevet som en rad: `A = (1, 2)`, `c = Sirkel(A, B)`.
+fn definition_text(c: &Construction, id: ObjectId) -> Result<(String, String), GeoError> {
+    let name = c.get(id).map(|o| o.name.clone()).ok_or(GeoError::UnknownObject(id))?;
+    let expr = c.definition_expr(id)?;
+    let value = value_of(&expr, &name).unwrap_or(&expr);
+    Ok((format!("{name} = {}", to_text(value)), format!("{name} = {}", to_latex(value))))
+}
+
+fn is_free_point(c: &Construction, id: ObjectId) -> bool {
+    c.get(id).is_some_and(|o| matches!(o.definition, Built::FreePoint { .. }))
+}
+
+/// De frie punktene objektet er laget av.
+fn free_points_of(c: &Construction, id: ObjectId) -> Vec<ObjectId> {
+    let parents = c.get(id).map(|o| o.parents().to_vec()).unwrap_or_default();
+    parents.into_iter().filter(|p| is_free_point(c, *p)).collect()
+}
+
+/// Objektene et verktøy har laget i CAS. Hovedobjektet (det første som ikke er et nytt fritt
+/// punkt, ellers punktet) blir en ny rad som viser det. Nye frie punkter rundes av til `decimals`
+/// desimaler, så raden kan skrive dem. Andre objekter verktøyet laget i tillegg (sidene i en
+/// mangekant), fjernes, siden ingen rad viser dem. Gir objektene som står igjen.
+pub(crate) fn adopt(
+    c: &mut Construction,
+    rows: &mut Vec<Row>,
+    created: &[ObjectId],
+    decimals: u8,
+) -> Result<Vec<ObjectId>, GeoError> {
+    let Some(&main) = created.iter().find(|id| !is_free_point(c, **id)).or(created.last()) else {
+        return Ok(Vec::new());
+    };
+    let scale = 10f64.powi(decimals.into());
+    // `+ 0.0` gjør -0 til 0.
+    let round = |v: f64| (v * scale).round() / scale + 0.0;
+    let mut kept = Vec::new();
+    for &id in created {
+        match c.get(id).map(|o| o.definition.clone()) {
+            Some(Built::FreePoint { x, y }) => {
+                c.drag_point(id, round(x), round(y))?;
+                kept.push(id);
+            }
+            Some(_) if id == main => kept.push(id),
+            Some(_) => drop(c.delete(id)?),
+            None => {}
+        }
+    }
+    let (input, _) = definition_text(c, main)?;
+    let name = c.get(main).map(|o| o.name.clone());
+    rows.push(Row { input, mode: CasMode::Exact, graphics: name, interpretation: None });
+    Ok(kept)
+}
+
+/// Radene som viser et fritt punkt skrevet som tallpar, får koordinatene punktet har nå. `true`
+/// når en rad er endret.
+pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> bool {
+    let mut changed = false;
+    for row in rows.iter_mut() {
+        let Some(name) = row.graphics.clone() else { continue };
+        let Some(object) = c.find(&name).and_then(|id| c.get(id)) else { continue };
+        let Built::FreePoint { x, y } = object.definition else { continue };
+        let Ok(written) = skolecas_expr::parse(&row.input) else { continue };
+        let Some(Expr::Tuple(items)) = value_of(&written, &name) else { continue };
+        let at = |e: &Expr| skolecas_expr::eval_f64(e, &skolecas_expr::EmptyEnv).ok();
+        if let [a, b] = items.as_slice()
+            && at(a) == Some(x)
+            && at(b) == Some(y)
+        {
+            continue;
+        }
+        if let Ok((text, _)) = definition_text(c, object.id) {
+            row.input = text;
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// Fjern objektet en rad viste, og de frie punktene det var laget av som ingenting annet bruker
+/// og ingen av `rows` (radene som er igjen) viser.
+pub(crate) fn withdraw_with_points(
+    c: &mut Construction,
+    rows: &[Row],
+    name: &str,
+) -> Result<(), GeoError> {
+    let points = c.find(name).map(|id| free_points_of(c, id)).unwrap_or_default();
+    withdraw(c, name)?;
+    for p in points {
+        let Some(point) = c.get(p).map(|o| o.name.clone()) else { continue };
+        let shown = rows.iter().any(|r| r.graphics.as_deref() == Some(point.as_str()));
+        if !shown && c.deletion_set(&[p]).len() == 1 {
+            c.delete(p)?;
+        }
+    }
+    Ok(())
+}
+
+/// «Nye punkter: A = (0, 0), B = (4, 0)» under raden som viser et objekt laget av frie punkter
+/// ingen rad viser. Et punkt står under den første raden som bruker det; `listed` er punktene
+/// som alt står under en rad.
+fn new_points(
+    c: &Construction,
+    saved: &Row,
+    shown_by_rows: &BTreeSet<&str>,
+    listed: &mut BTreeSet<ObjectId>,
+) -> Option<ErrorDto> {
+    let id = saved.graphics.as_deref().and_then(|n| c.find(n))?;
+    let entries: Vec<Message> = free_points_of(c, id)
+        .into_iter()
+        .filter(|p| c.get(*p).is_some_and(|o| !shown_by_rows.contains(o.name.as_str())))
+        .filter(|p| listed.insert(*p))
+        .filter_map(|p| definition_text(c, p).ok())
+        .map(|(text, latex)| msg!("math.value", text = text).with("latex", latex))
+        .collect();
+    (!entries.is_empty()).then(|| msg!("cas.newPoints", names = entries).into())
+}
+
+/// En rad som viser en figur laget med en konstruksjonskommando (`c = Sirkel(A, B)`). Motoren har
+/// ikke noe svar på den, så raden står som den er skrevet.
+fn figure_row(saved: &Row, expr: &Expr, c: &Construction) -> bool {
+    use ObjectKind as K;
+    let Some(name) = saved.graphics.as_deref() else { return false };
+    let kind = c.find(name).and_then(|id| c.get(id)).map(|o| o.kind);
+    let figure = matches!(
+        kind,
+        Some(
+            K::Line
+                | K::Segment
+                | K::Ray
+                | K::Circle
+                | K::Polygon
+                | K::Conic
+                | K::Arc
+                | K::Sector
+                | K::Locus
+        )
+    );
+    figure && matches!(value_of(expr, name).unwrap_or(expr), Expr::Call { .. })
 }

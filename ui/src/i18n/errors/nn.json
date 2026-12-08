@@ -508,6 +508,7 @@
   "error.geo.wrongType": "«{name}» er {found}, som ikkje kan brukast her.",
   "error.geo.cycle": "Definisjonen ville gjort at objektet er avhengig av seg sjølv.",
   "error.cas.fromFigure": "Frå figuren: {names}",
+  "error.cas.newPoints": "Nye punkt: {names}",
   "error.geo.undefinedName": "{names} er ikkje definert.",
   "error.geo.undefinedNames": "{names} er ikkje definerte.",
   "error.geo.toolInput": "Punktet «{name}» er verken blant inndataa eller avhengig av dei.",

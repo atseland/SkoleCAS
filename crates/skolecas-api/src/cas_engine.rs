@@ -243,9 +243,20 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
     .map_err(|e| e.message())
 }
 
-/// Navnene motoren fikk en definisjon på.
-fn found(looked_up: &BTreeMap<String, Option<Definition>>) -> Vec<String> {
-    looked_up.iter().filter(|(_, d)| d.is_some()).map(|(name, _)| name.clone()).collect()
+/// Navnene motoren fikk en definisjon på. Den ukjente i en likning som løses, er slått opp, men
+/// ikke brukt.
+fn found(
+    looked_up: &BTreeMap<String, Option<Definition>>,
+    mode: CasMode,
+    expr: &Expr,
+    definitions: &Definitions,
+) -> Vec<String> {
+    let unknowns = symbolic::command_unknowns(&with_command(mode, expr), &Scope::new(definitions));
+    looked_up
+        .iter()
+        .filter(|(name, d)| d.is_some() && !unknowns.contains(*name))
+        .map(|(name, _)| name.clone())
+        .collect()
 }
 
 impl SymbolicCas {
@@ -298,7 +309,7 @@ impl SymbolicCas {
         if let Some(known) = known {
             known.used = now;
             skolecas_cas::set_approximation(known.approximated);
-            return (known.answer.clone(), found(&known.looked_up));
+            return (known.answer.clone(), found(&known.looked_up, mode, expr, definitions));
         }
         let scope = Scope::new(definitions);
         let answer = skolecas_cas::with_display_order(expr, || compute(mode, expr, &scope));
@@ -308,7 +319,7 @@ impl SymbolicCas {
             memory.computed += 1;
         }
         let looked_up = scope.looked_up.into_inner();
-        let names = found(&looked_up);
+        let names = found(&looked_up, mode, expr, definitions);
         memory.remember(
             question,
             Remembered { looked_up, answer: answer.clone(), approximated, used: now },
@@ -346,7 +357,7 @@ pub(crate) fn shown(expr: &Expr) -> ValueDto {
 }
 
 /// Verdien og alt den bygger på er skrevet inn, så den kan regnes eksakt.
-fn written_all_the_way(c: &Construction, object: &GeoObject) -> bool {
+pub(crate) fn written_all_the_way(c: &Construction, object: &GeoObject) -> bool {
     let mut stack: Vec<ObjectId> = object.parents().to_vec();
     let mut seen = std::collections::BTreeSet::new();
     while let Some(id) = stack.pop() {

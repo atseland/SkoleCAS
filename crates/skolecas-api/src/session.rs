@@ -361,6 +361,9 @@ impl Session {
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
         let moved = self.construction.drag_point(ObjectId(id), round(x), round(y)).is_ok();
+        if moved {
+            self.follow_points();
+        }
         self.record_traces();
         moved
     }
@@ -375,6 +378,9 @@ impl Session {
         self.record_traces();
         let moved =
             self.construction.drag_object(ObjectId(id), dx - applied.0, dy - applied.1).is_ok();
+        if moved {
+            self.follow_points();
+        }
         self.record_traces();
         if moved && let Some(g) = &mut self.gesture {
             g.applied = (dx, dy);

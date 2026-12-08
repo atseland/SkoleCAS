@@ -118,6 +118,30 @@ impl Session {
         }
     }
 
+    /// Objektene et verktøy nettopp har laget, blir en ny CAS-rad som viser hovedobjektet. Gir
+    /// objektene som står igjen.
+    pub(crate) fn adopt(
+        &mut self,
+        created: &[ObjectId],
+        decimals: u8,
+    ) -> Result<Vec<ObjectId>, GeoError> {
+        let mut kept = Vec::new();
+        let rows = document::rows(&self.construction);
+        self.change_rows(rows, |c, rows| {
+            kept = cas_rows::adopt(c, rows, created, decimals)?;
+            Ok(())
+        })?;
+        Ok(kept)
+    }
+
+    /// Etter at punkter er dratt: radene som viser et fritt punkt, får de nye koordinatene.
+    pub(crate) fn follow_points(&mut self) {
+        let mut rows = document::rows(&self.construction);
+        if cas_rows::follow_points(&self.construction, &mut rows) {
+            self.construction.set_rows(rows.iter().map(document::text_row).collect());
+        }
+    }
+
     /// Fjern en CAS-rad. Radene etter får nye numre.
     pub fn cas_delete(&mut self, row: usize) -> bool {
         self.end_gesture();
@@ -129,7 +153,7 @@ impl Session {
         cas_rows::renumber(&mut rows, row);
         self.change_rows(rows, |c, rows| {
             if let Some(name) = &removed.graphics {
-                cas_rows::withdraw(c, name)?;
+                cas_rows::withdraw_with_points(c, rows, name)?;
             }
             cas_rows::sync(c, rows, row);
             Ok(())
