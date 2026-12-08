@@ -198,7 +198,13 @@ impl Session {
                     c.edit_input_with(id, expr, sliders)?;
                 }
                 if single && let Some(name) = &patch.name {
+                    let old = c.get(id).map(|o| o.name.clone()).unwrap_or_default();
                     c.rename(id, name)?;
+                    // Raden som viser objektet, definerer det nye navnet.
+                    let mut rows = crate::document::rows(c);
+                    if crate::cas_rows::rename_shown(c, &mut rows, id, &old) {
+                        c.set_rows(rows.iter().map(crate::document::text_row).collect());
+                    }
                 }
                 let object = c.get(id).ok_or(GeoError::UnknownObject(id))?;
                 let mut style = object.style.clone();

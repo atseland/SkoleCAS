@@ -48,7 +48,7 @@ fn circle(s: &mut Session) {
 fn the_point_tool_gives_a_row_with_rounded_coordinates() {
     let mut s = Session::new();
     cas(&mut s, "point", &[(1.23456, -0.0004)]);
-    assert_eq!(inputs(&s), ["A = (1.23, 0)"]);
+    assert_eq!(inputs(&s), ["A := (1.23, 0)"]);
     let row = &s.cas_rows()[0];
     assert!(row.shown && row.error.is_none(), "{row:?}");
     assert_eq!(new_points(row), None);
@@ -59,7 +59,7 @@ fn the_point_tool_gives_a_row_with_rounded_coordinates() {
 fn the_circle_tool_gives_one_row_and_names_its_new_points_under_it() {
     let mut s = Session::new();
     circle(&mut s);
-    assert_eq!(inputs(&s), ["c = Sirkel(A, B)"]);
+    assert_eq!(inputs(&s), ["c := Sirkel(A, B)"]);
     let row = &s.cas_rows()[0];
     assert!(row.shown && row.error.is_none(), "{row:?}");
     assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("x^2 + y^2 = 16"));
@@ -74,7 +74,7 @@ fn the_polygon_tool_gives_the_polygon_without_separate_sides() {
     cas(&mut s, "polygon", &[(0.0, 0.0), (4.0, 0.0), (1.0, 3.0), (0.0, 0.0)]);
     let rows = s.cas_rows();
     assert_eq!(rows.len(), 1);
-    assert!(rows[0].input.ends_with(" = Mangekant(A, B, C)"), "{}", rows[0].input);
+    assert_eq!(rows[0].input, "trekant1 := Mangekant(A, B, C)");
     assert_eq!(names(&s).len(), 4, "{:?}", names(&s));
     assert_eq!(
         new_points(&rows[0]).as_deref(),
@@ -89,8 +89,50 @@ fn a_point_is_named_under_the_first_row_that_uses_it() {
     // Sentrum i (4, 0) er punktet B fra før.
     cas(&mut s, "circle", &[(4.0, 0.0), (8.0, 0.0)]);
     let rows = s.cas_rows();
-    assert_eq!(rows[1].input, "d = Sirkel(B, C)");
+    assert_eq!(rows[1].input, "d := Sirkel(B, C)");
     assert_eq!(new_points(&rows[1]).as_deref(), Some("Nye punkter: C = (8, 0)"));
+}
+
+fn point_at(s: &Session, name: &str) -> Option<(f64, f64)> {
+    let object = s.construction().objects().find(|o| o.name == name)?;
+    object.value.as_point().map(|p| (p.x, p.y))
+}
+
+#[test]
+fn a_new_object_that_takes_a_deleted_objects_name_is_not_the_rows() {
+    // A3: raden peker på objektet med id, ikke navn.
+    let mut s = Session::new();
+    cas(&mut s, "point", &[(1.0, 1.0)]);
+    assert!(s.delete_object(id(&s, "A")));
+    assert_eq!(click(&mut s, "geometry", "point", 5.0, 5.0), ToolStatus::Created);
+    assert_eq!(point_at(&s, "A"), Some((5.0, 5.0)));
+    assert!(!s.cas_rows()[0].shown);
+    // En ny rad regner ut og oppdaterer radene; det nye punktet flyttes ikke.
+    assert!(matches!(s.cas_eval(2, "1 + 1", CasMode::Exact), CasResult::Ok { .. }));
+    assert_eq!(point_at(&s, "A"), Some((5.0, 5.0)));
+    // Å slette raden sletter ikke det nye punktet.
+    assert!(s.cas_delete(1));
+    assert_eq!(point_at(&s, "A"), Some((5.0, 5.0)));
+}
+
+#[test]
+fn a_renamed_object_stays_the_rows_and_the_row_takes_the_new_name() {
+    // A3: raden følger objektet når det får nytt navn.
+    let mut s = Session::new();
+    cas(&mut s, "point", &[(1.0, 1.0)]);
+    let patch = skolecas_api::ObjectPatch { name: Some("P".into()), ..Default::default() };
+    assert!(matches!(
+        s.update_objects(&[id(&s, "A")], &patch),
+        skolecas_api::InputResult::Ok { .. }
+    ));
+    assert!(s.cas_rows()[0].shown);
+    assert_eq!(inputs(&s), ["P := (1, 1)"]);
+    assert!(matches!(s.cas_eval(2, "1 + 1", CasMode::Exact), CasResult::Ok { .. }));
+    assert_eq!(point_at(&s, "P"), Some((1.0, 1.0)));
+    let document = s.to_document().unwrap();
+    assert_eq!(document.cas_rows[0].graphics.as_deref(), Some("P"));
+    assert!(s.cas_delete(1));
+    assert!(names(&s).is_empty(), "{:?}", names(&s));
 }
 
 #[test]
@@ -100,7 +142,7 @@ fn the_whole_action_is_one_undo_step() {
     assert!(s.undo());
     assert!(names(&s).is_empty() && inputs(&s).is_empty());
     assert!(s.redo());
-    assert_eq!(inputs(&s), ["c = Sirkel(A, B)"]);
+    assert_eq!(inputs(&s), ["c := Sirkel(A, B)"]);
 }
 
 #[test]
@@ -144,7 +186,7 @@ fn a_tool_skips_names_rows_already_define() {
     assert!(matches!(s.cas_eval(1, "A = (1, 2)", CasMode::Exact), CasResult::Ok { .. }));
     assert!(matches!(s.cas_eval(2, "a := 3", CasMode::Exact), CasResult::Ok { .. }));
     cas(&mut s, "point", &[(5.0, 5.0)]);
-    assert_eq!(inputs(&s)[2], "B = (5, 5)");
+    assert_eq!(inputs(&s)[2], "B := (5, 5)");
 }
 
 #[test]
@@ -173,7 +215,7 @@ fn dragging_a_free_point_updates_the_text() {
     cas(&mut s, "point", &[(1.0, 1.0)]);
     let a = id(&s, "A");
     assert!(s.move_point(a, 2.5, -1.0, 0.02, Some(1)));
-    assert_eq!(inputs(&s), ["A = (2.5, -1)"]);
+    assert_eq!(inputs(&s), ["A := (2.5, -1)"]);
     // En annen rad regnes ut; punktet blir der det ble dratt.
     s.cas_eval(2, "1 + 1", CasMode::Exact);
     let moved = s.construction().objects().find(|o| o.name == "A").unwrap();
@@ -209,7 +251,7 @@ fn tool_rows_survive_saving_and_opening() {
     s.save_to(path.clone()).unwrap();
     let mut loaded = Session::new();
     loaded.open(path).unwrap();
-    assert_eq!(inputs(&loaded), ["c = Sirkel(A, B)", "C = (2, 2)"]);
+    assert_eq!(inputs(&loaded), ["c := Sirkel(A, B)", "C := (2, 2)"]);
     assert_eq!(names(&loaded), names(&s));
     assert!(loaded.cas_rows().iter().all(|r| r.shown));
     assert!(loaded.cas_delete(1));
@@ -246,7 +288,7 @@ fn undo_after_a_drag_restores_both_the_point_and_the_text() {
     assert!(s.move_point(a, 2.5, -1.0, 0.02, Some(1)));
     s.release_gesture(Some(1));
     assert!(s.undo());
-    assert_eq!(inputs(&s), ["A = (1, 1)"]);
+    assert_eq!(inputs(&s), ["A := (1, 1)"]);
     let point = |s: &Session| {
         s.construction()
             .objects()
@@ -258,13 +300,13 @@ fn undo_after_a_drag_restores_both_the_point_and_the_text() {
     };
     assert_eq!(point(&s), Some((1.0, 1.0)));
     assert!(s.redo());
-    assert_eq!(inputs(&s), ["A = (2.5, -1)"]);
+    assert_eq!(inputs(&s), ["A := (2.5, -1)"]);
     assert_eq!(point(&s), Some((2.5, -1.0)));
     assert!(s.undo());
     // En annen rad regnes ut; punktet blir der angringen satte det.
     s.cas_eval(2, "1 + 1", CasMode::Exact);
     assert_eq!(point(&s), Some((1.0, 1.0)));
-    assert_eq!(inputs(&s)[0], "A = (1, 1)");
+    assert_eq!(inputs(&s)[0], "A := (1, 1)");
 }
 
 fn answer(row: &CasRowDto) -> Option<String> {

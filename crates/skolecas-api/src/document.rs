@@ -11,8 +11,8 @@ use skolecas_expr::Message;
 use skolecas_expr::msg;
 use skolecas_expr::to_text;
 use skolecas_geo::{
-    ColorRule, Construction, Dash, LabelContent, Look, ObjectKind, PointStyle, Record, SliderSpec,
-    Style, TextRow,
+    ColorRule, Construction, Dash, LabelContent, Look, ObjectId, ObjectKind, PointStyle, Record,
+    SliderSpec, Style, TextRow,
 };
 
 use crate::cas_rows::Row;
@@ -86,15 +86,24 @@ const CHOICE: char = '~';
 /// Sist i merket: svaret står i den andre formen enn dokumentets svarform.
 const FLIP: char = '^';
 
-/// CAS-radene lagres i objektmodellen, så de følger samme angrelogg.
+/// Foran id-en til objektet i merket. Uten står navnet der, slik det er lest fra en fil.
+const BY_ID: char = '#';
+
+/// CAS-radene lagres i objektmodellen, så de følger samme angrelogg. Objektet raden viser, står
+/// med id-en i merket; navnet hentes først når dokumentet skrives.
 pub(crate) fn text_row(row: &Row) -> TextRow {
+    tagged(row, row.graphics.map(|id| format!("{BY_ID}{}", id.0)))
+}
+
+/// Raden med `shown` (id-en med [`BY_ID`] foran, eller navnet) som objektet den viser.
+fn tagged(row: &Row, shown: Option<String>) -> TextRow {
     let mut tag = serde_json::to_value(row.mode)
         .ok()
         .and_then(|v| v.as_str().map(str::to_owned))
         .unwrap_or_default();
-    if let Some(name) = &row.graphics {
+    if let Some(shown) = shown {
         tag.push(SHOWN);
-        tag.push_str(name);
+        tag.push_str(&shown);
     }
     if let Some(choice) = row.interpretation {
         tag.push(CHOICE);
@@ -120,7 +129,13 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 _ => (flipped_tag, None),
             };
             let (mode, graphics) = match tag.split_once(SHOWN) {
-                Some((mode, name)) => (mode, Some(name.to_owned())),
+                Some((mode, shown)) => {
+                    let id = match shown.strip_prefix(BY_ID) {
+                        Some(id) => id.parse().ok().map(ObjectId),
+                        None => c.find(shown),
+                    };
+                    (mode, id)
+                }
                 None => (tag, None),
             };
             Row {
@@ -297,9 +312,9 @@ pub(crate) fn write(
         .into_iter()
         .zip(results)
         .map(|(row, result)| CasRow {
+            graphics: row.shown_name(c).map(str::to_owned),
             input: row.input,
             mode: doc_mode(row.mode),
-            graphics: row.graphics,
             interpretation: row.interpretation,
             flipped: row.flipped,
             output: result.output.as_ref().map(|o| CasOutput {
@@ -395,18 +410,23 @@ fn read_content(document: &Document) -> Result<Construction, Message> {
         .cas_rows
         .iter()
         .map(|r| {
-            text_row(&Row {
+            let row = Row {
                 input: r.input.clone(),
                 mode: api_mode(r.mode),
-                graphics: r.graphics.clone(),
+                graphics: None,
                 interpretation: r.interpretation,
                 flipped: r.flipped,
-            })
+            };
+            tagged(&row, r.graphics.clone())
         })
         .collect();
     let settings = DocSettings::of(document);
     let degrees = document.settings.angle_unit == AngleUnit::Degrees;
     let mut c = Construction::import_with(&records, rows, degrees).map_err(Reason::reason)?;
+    // Filen viser til objektene med navn; i minnet holder radene id-en.
+    let by_id = self::rows(&c).iter().map(text_row).collect();
+    c.set_rows(by_id);
+    c.clear_history();
     settings.configure(&mut c);
     if let Some(state) = &document.probability {
         let state = crate::probability::with_points(state.clone());

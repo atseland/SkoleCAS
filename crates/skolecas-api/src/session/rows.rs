@@ -55,7 +55,7 @@ impl Session {
             Ok(text) => text,
             Err(e) => return *row_failure(text, e),
         };
-        let graphics = rows.get(row - 1).and_then(|r| r.graphics.clone());
+        let graphics = rows.get(row - 1).and_then(|r| r.graphics);
         // Valget gjelder inntastingen det ble gjort for.
         let interpretation = rows
             .get(row - 1)
@@ -174,8 +174,8 @@ impl Session {
         let removed = rows.remove(row - 1);
         cas_rows::renumber(&mut rows, row);
         self.change_rows(rows, |c, rows| {
-            if let Some(name) = &removed.graphics {
-                cas_rows::withdraw_with_points(c, rows, name)?;
+            if let Some(id) = removed.graphics {
+                cas_rows::withdraw_with_points(c, rows, id)?;
             }
             cas_rows::sync(c, rows, row);
             Ok(())

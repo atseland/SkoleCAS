@@ -26,12 +26,30 @@ use crate::{ResultLine, ResultSign, ValueDto};
 pub(crate) struct Row {
     pub input: String,
     pub mode: CasMode,
-    /// Navnet på objektet raden vises som i grafikken.
-    pub graphics: Option<String>,
+    /// Objektet raden vises som i grafikken. Raden holder id-en, ikke navnet, så et nytt objekt
+    /// som får navnet etter et slettet eller omdøpt objekt, ikke tas over av raden.
+    pub graphics: Option<ObjectId>,
     /// Valget mellom definisjon og likning for `a = 3`; uten valg gjelder `reading`.
     pub interpretation: Option<Interpretation>,
     /// Svaret står i den andre formen enn dokumentets svarform.
     pub flipped: bool,
+}
+
+impl Row {
+    /// Objektet raden viser, hvis det finnes.
+    pub(crate) fn object<'c>(&self, c: &'c Construction) -> Option<&'c skolecas_geo::GeoObject> {
+        self.graphics.and_then(|id| c.get(id))
+    }
+
+    /// Navnet på objektet raden viser, hvis det finnes.
+    pub(crate) fn shown_name<'c>(&self, c: &'c Construction) -> Option<&'c str> {
+        self.object(c).map(|o| o.name.as_str())
+    }
+
+    /// Viser raden objektet `name`?
+    fn shows(&self, c: &Construction, name: &str) -> bool {
+        self.shown_name(c) == Some(name)
+    }
 }
 
 /// Navnet en `$n`-referanse leses som før den byttes ut.
@@ -108,7 +126,7 @@ struct Readable {
 /// Er navnet brukt fra før: definert i en tidligere rad eller et objekt i dokumentet som ikke er
 /// raden selv?
 fn known_name(saved: &Row, name: &str, c: &Construction, locals: &Locals) -> bool {
-    let own = saved.graphics.as_deref() == Some(name);
+    let own = saved.shows(c, name);
     locals.contains_key(name) || (!own && c.find(name).is_some())
 }
 
@@ -163,7 +181,7 @@ fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Opti
 }
 
 fn known_function(saved: &Row, name: &str, c: &Construction, locals: &Locals) -> bool {
-    let own = saved.graphics.as_deref() == Some(name);
+    let own = saved.shows(c, name);
     locals.get(name).copied().unwrap_or_else(|| {
         !own && c
             .find(name)
@@ -741,7 +759,7 @@ fn compute(
     let mut marks: Vec<BTreeSet<String>> = Vec::new();
     let mut local_marks: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     // Objekter radene selv har vist i grafikken; raden er kilden til dem.
-    let shown_by_rows: BTreeSet<&str> = rows.iter().filter_map(|r| r.graphics.as_deref()).collect();
+    let shown_by_rows: BTreeSet<&str> = rows.iter().filter_map(|r| r.shown_name(c)).collect();
     let mut listed_points = BTreeSet::new();
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
@@ -818,7 +836,7 @@ fn compute(
             }
             Err(e) => (String::new(), false, Outcome::failed(e.error)),
         };
-        let shown = saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some());
+        let shown = saved.object(c).is_some();
         // Et svar som bare er et tall, gir ingenting å vise i grafikken.
         let number_only = outcome.error.is_none()
             && outcome.boolean.is_none()
@@ -1083,7 +1101,7 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
         if let Some((name, function)) = definition {
             locals.insert(name.clone(), function);
             sources.retain(|s| s.name != name);
-            let live = saved.graphics.as_deref() == Some(name.as_str()) && c.find(&name).is_some();
+            let live = saved.shows(c, &name);
             // En følge regnes av motoren, ikke av innsetting av formelen.
             let sequence = cas_sequences::classify(&saved.input, saved.mode, &expr).is_some();
             if let Some(Expr::Assign { params, .. }) = &full
@@ -1100,8 +1118,10 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
 }
 
 /// Fjern objektet en rad viste. Bygger andre objekter på det, blir det stående skjult.
-pub(crate) fn withdraw(c: &mut Construction, name: &str) -> Result<(), GeoError> {
-    let Some(id) = c.find(name) else { return Ok(()) };
+pub(crate) fn withdraw(c: &mut Construction, id: ObjectId) -> Result<(), GeoError> {
+    if c.get(id).is_none() {
+        return Ok(());
+    }
     if c.deletion_set(&[id]).len() == 1 { c.delete(id).map(drop) } else { c.set_visible(id, false) }
 }
 
@@ -1116,16 +1136,16 @@ pub(crate) fn set_shown(
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else {
         return Err(GeoError::Symbolic(msg!("row.missing")));
     };
-    let current = saved.graphics.as_deref().filter(|n| c.find(n).is_some()).map(str::to_owned);
+    let current = saved.object(c).map(|o| o.id);
     match (on, current) {
         (true, Some(_)) => Ok(()),
         (false, None) => {
             rows[row - 1].graphics = None;
             Ok(())
         }
-        (false, Some(name)) => {
+        (false, Some(id)) => {
             rows[row - 1].graphics = None;
-            withdraw(c, &name)
+            withdraw(c, id)
         }
         (true, None) => {
             let expr = graphics_source(rows, row, c)?;
@@ -1139,7 +1159,7 @@ pub(crate) fn set_shown(
                 .input_with(expr, sliders)?
                 .first()
                 .ok_or_else(|| GeoError::Symbolic(msg!("row.noObject")))?;
-            rows[row - 1].graphics = c.get(id).map(|o| o.name.clone());
+            rows[row - 1].graphics = Some(id);
             Ok(())
         }
     }
@@ -1149,16 +1169,14 @@ pub(crate) fn set_shown(
 /// rad ikke lenger noe gyldig objekt, beholdes objektet slik det var.
 pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
     for row in from.max(1)..=rows.len() {
-        let Some(name) = rows[row - 1].graphics.clone() else { continue };
-        let Some(id) = c.find(&name) else {
-            // Objektet er slettet i algebrafeltet.
+        let Some(id) = rows[row - 1].graphics else { continue };
+        if c.get(id).is_none() {
+            // Objektet er slettet utenfor raden.
             rows[row - 1].graphics = None;
             continue;
-        };
-        let Ok(expr) = graphics_source(rows, row, c) else { continue };
-        if c.edit_input(id, expr).is_ok() {
-            rows[row - 1].graphics = c.get(id).map(|o| o.name.clone());
         }
+        let Ok(expr) = graphics_source(rows, row, c) else { continue };
+        let _ = c.edit_input(id, expr);
     }
 }
 
@@ -1182,7 +1200,7 @@ pub(crate) fn show_function(
     before: Option<&Row>,
 ) {
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else { return };
-    if saved.graphics.as_deref().is_some_and(|n| c.find(n).is_some()) {
+    if saved.object(c).is_some() {
         return;
     }
     if let Some(old) = before
@@ -1209,12 +1227,63 @@ fn value_of<'a>(expr: &'a Expr, name: &str) -> Option<&'a Expr> {
     }
 }
 
-/// Objektet skrevet som en rad: `A = (1, 2)`, `c = Sirkel(A, B)`.
+/// Objektet slik det vises under en rad: `A = (1, 2)`, `c = Sirkel(A, B)`, som tekst og LaTeX.
 fn definition_text(c: &Construction, id: ObjectId) -> Result<(String, String), GeoError> {
     let name = c.get(id).map(|o| o.name.clone()).ok_or(GeoError::UnknownObject(id))?;
     let expr = c.definition_expr(id)?;
     let value = value_of(&expr, &name).unwrap_or(&expr);
     Ok((format!("{name} = {}", to_text(value)), format!("{name} = {}", to_latex(value))))
+}
+
+/// `name := value` slik en rad skriver det, så raden leses inn igjen som definisjonen av navnet
+/// uansett hvor mange bokstaver det har (`trekant1 := Mangekant(A, B, C)`). En likning får navnet
+/// med kolon (`f: y = 1`), og en funksjon står som `f(x) = …`.
+fn row_input(name: &str, params: Option<Vec<String>>, value: &Expr) -> String {
+    let functional = params.is_some();
+    let text = to_text(&Expr::assign(name.to_owned(), params, value.clone()));
+    let plain = format!("{} = ", to_text(&Expr::symbol(name)));
+    match text.strip_prefix(&plain) {
+        Some(rest) if !functional => format!("{} := {rest}", to_text(&Expr::symbol(name))),
+        _ => text,
+    }
+}
+
+/// Objektet skrevet som en rad som lager det igjen: `A := (1, 2)`, `c := Sirkel(A, B)`.
+fn object_row_input(c: &Construction, id: ObjectId) -> Result<String, GeoError> {
+    let name = c.get(id).map(|o| o.name.clone()).ok_or(GeoError::UnknownObject(id))?;
+    let expr = c.definition_expr(id)?;
+    Ok(match &expr {
+        Expr::Assign { name: n, params, pieces } if *n == name && pieces.len() == 1 => {
+            row_input(&name, params.clone(), &pieces[0].value)
+        }
+        Expr::Assign { .. } => to_text(&expr),
+        Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(n) if *n == name) => {
+            row_input(&name, None, rhs)
+        }
+        other => row_input(&name, None, other),
+    })
+}
+
+/// Etter at objektet `id` har fått navnet `new`: raden som viser det og definerer det gamle
+/// navnet, definerer det nye. `true` når en rad er endret.
+pub(crate) fn rename_shown(c: &Construction, rows: &mut [Row], id: ObjectId, old: &str) -> bool {
+    let Some(new) = c.get(id).map(|o| o.name.clone()) else { return false };
+    let mut changed = false;
+    for row in rows.iter_mut().filter(|r| r.graphics == Some(id)) {
+        let Ok(expr) = skolecas_expr::parse(&row.input) else { continue };
+        let text = match &expr {
+            Expr::Assign { name, params, pieces } if name == old && pieces.len() == 1 => {
+                row_input(&new, params.clone(), &pieces[0].value)
+            }
+            _ => match value_of(&expr, old) {
+                Some(value) => row_input(&new, None, value),
+                None => continue,
+            },
+        };
+        row.input = text;
+        changed = true;
+    }
+    changed
 }
 
 fn is_free_point(c: &Construction, id: ObjectId) -> bool {
@@ -1271,12 +1340,11 @@ pub(crate) fn adopt(
             None => {}
         }
     }
-    let (input, _) = definition_text(c, main)?;
-    let name = c.get(main).map(|o| o.name.clone());
+    let input = object_row_input(c, main)?;
     rows.push(Row {
         input,
         mode: CasMode::Exact,
-        graphics: name,
+        graphics: Some(main),
         interpretation: None,
         flipped: false,
     });
@@ -1288,11 +1356,11 @@ pub(crate) fn adopt(
 pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> bool {
     let mut changed = false;
     for row in rows.iter_mut() {
-        let Some(name) = row.graphics.clone() else { continue };
-        let Some(object) = c.find(&name).and_then(|id| c.get(id)) else { continue };
+        let Some(object) = row.object(c) else { continue };
+        let name = object.name.as_str();
         let Built::FreePoint { x, y } = object.definition else { continue };
         let Ok(written) = skolecas_expr::parse(&row.input) else { continue };
-        let Some(Expr::Tuple(items)) = value_of(&written, &name) else { continue };
+        let Some(Expr::Tuple(items)) = value_of(&written, name) else { continue };
         let at = |e: &Expr| skolecas_expr::eval_f64(e, &skolecas_expr::EmptyEnv).ok();
         if let [a, b] = items.as_slice()
             && at(a) == Some(x)
@@ -1300,7 +1368,7 @@ pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> bool {
         {
             continue;
         }
-        if let Ok((text, _)) = definition_text(c, object.id) {
+        if let Ok(text) = object_row_input(c, object.id) {
             row.input = text;
             changed = true;
         }
@@ -1313,18 +1381,17 @@ pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> bool {
 pub(crate) fn withdraw_with_points(
     c: &mut Construction,
     rows: &[Row],
-    name: &str,
+    id: ObjectId,
 ) -> Result<(), GeoError> {
-    let points = c.find(name).map(|id| free_points_of(c, id)).unwrap_or_default();
-    withdraw(c, name)?;
+    let points = free_points_of(c, id);
+    withdraw(c, id)?;
     // En rad som ikke kan leses, kan bruke punktet; da står det igjen.
-    let uses = |r: &Row, point: &str| {
-        r.graphics.as_deref() == Some(point)
-            || skolecas_expr::parse(&r.input).map_or(true, |e| e.mentions(point))
+    let uses = |r: &Row, p: ObjectId, point: &str| {
+        r.graphics == Some(p) || skolecas_expr::parse(&r.input).map_or(true, |e| e.mentions(point))
     };
     for p in points {
         let Some(point) = c.get(p).map(|o| o.name.clone()) else { continue };
-        let used = rows.iter().any(|r| uses(r, &point));
+        let used = rows.iter().any(|r| uses(r, p, &point));
         if !used && c.deletion_set(&[p]).len() == 1 {
             c.delete(p)?;
         }
@@ -1341,7 +1408,7 @@ fn new_points(
     shown_by_rows: &BTreeSet<&str>,
     listed: &mut BTreeSet<ObjectId>,
 ) -> Option<ErrorDto> {
-    let id = saved.graphics.as_deref().and_then(|n| c.find(n))?;
+    let id = saved.object(c)?.id;
     let entries: Vec<Message> = free_points_of(c, id)
         .into_iter()
         .filter(|p| c.get(*p).is_some_and(|o| !shown_by_rows.contains(o.name.as_str())))
@@ -1362,7 +1429,7 @@ fn figure_outcome(
     definitions: &Definitions,
 ) -> Outcome {
     let mut outcome = Outcome { lines: Vec::new(), ..kept };
-    let id = saved.graphics.as_deref().and_then(|n| c.find(n));
+    let id = saved.object(c).map(|o| o.id);
     if let Some((equation, exact)) = id.and_then(|id| circle_answer(c, id, cas, definitions)) {
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
         outcome.lines = vec![result::line(sign, equation.clone())];
@@ -1471,8 +1538,8 @@ fn circle_answer(
 /// ikke noe svar på den, så raden står som den er skrevet.
 fn figure_row(saved: &Row, expr: &Expr, c: &Construction) -> bool {
     use ObjectKind as K;
-    let Some(name) = saved.graphics.as_deref() else { return false };
-    let kind = c.find(name).and_then(|id| c.get(id)).map(|o| o.kind);
+    let Some(object) = saved.object(c) else { return false };
+    let (name, kind) = (object.name.as_str(), Some(object.kind));
     let figure = matches!(
         kind,
         Some(
