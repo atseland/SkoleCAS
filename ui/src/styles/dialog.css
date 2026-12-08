@@ -242,6 +242,7 @@ dialog.dialog-ramme > form {
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: 0;
 }
 
 .dialog .export-group + .export-group {
@@ -268,7 +269,7 @@ dialog.dialog-ramme > form {
 }
 
 /* Innstillinger. */
-dialog.innstillinger {
+dialog.dialog.innstillinger {
   width: min(860px, calc(100% - 32px));
 }
 
@@ -349,4 +350,353 @@ dialog.innstillinger {
 
 .dialog .hjelp {
   margin: 0;
+}
+
+/* Kommandohjelp: søk og kategori øverst, treff til venstre, skrivemåter og eksempler til høyre. */
+dialog.dialog.kommandohjelp {
+  width: min(1040px, calc(100% - 32px));
+  height: min(770px, calc(100% - 32px));
+}
+
+.kommandohjelp .help {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+.kommandohjelp .help-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  align-items: end;
+  gap: 16px;
+  padding: 20px 28px;
+  border-bottom: 1px solid var(--linje);
+}
+
+.kommandohjelp .help-search.uten-kategori {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kommandohjelp .help-search .felt {
+  height: 58px;
+}
+
+.kommandohjelp .soke {
+  position: relative;
+  display: block;
+}
+
+.kommandohjelp .soke .ik {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  margin-top: -11px;
+  color: var(--blekk-dempet);
+  pointer-events: none;
+}
+
+.kommandohjelp .soke .felt {
+  padding-left: 48px;
+}
+
+.kommandohjelp .help-body {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 0;
+  height: auto;
+  min-height: 0;
+}
+
+.kommandohjelp .help-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 16px 12px;
+  overflow-y: auto;
+  background: var(--papir);
+  border-right: 1px solid var(--linje);
+}
+
+.kommandohjelp .help-nav > ul {
+  flex: none;
+}
+
+.kommandohjelp .help-nav .merkelapp {
+  padding: 0 12px;
+}
+
+.kommandohjelp .help-list,
+.kommandohjelp .help-related {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  list-style: none;
+}
+
+.kommandohjelp .help-list h3 {
+  margin: 12px 12px 4px;
+  font: 400 13px/1.4 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--blekk-dempet);
+}
+
+.kommandohjelp .help-list button,
+.kommandohjelp .help-related button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--blekk);
+  font: 400 17px/1.2 var(--font-tekst);
+  text-align: left;
+}
+
+.kommandohjelp .help-list button:hover,
+.kommandohjelp .help-related button:hover {
+  background: var(--matte-flate);
+}
+
+.kommandohjelp .help-list button[aria-current="true"] {
+  border-color: var(--matte);
+  background: var(--matte-flate);
+  font-weight: 700;
+}
+
+.kommandohjelp .help-detail {
+  min-height: 0;
+  padding: 24px 28px;
+  overflow-y: auto;
+}
+
+.kommandohjelp .help-detail article {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.kommandohjelp .help-detail h3 {
+  margin: 0;
+  font: 700 28px/1.15 var(--font-display);
+}
+
+.kommandohjelp .help-detail h4 {
+  margin: 0 0 4px;
+}
+
+.kommandohjelp .help-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.kommandohjelp .help-detail article > p {
+  margin: 0;
+  max-width: 34em;
+}
+
+.kommandohjelp .help-syntax li,
+.kommandohjelp .help-examples li {
+  min-height: 40px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linje);
+}
+
+.kommandohjelp .help-syntax code,
+.kommandohjelp .help-examples code {
+  font-family: var(--font-mono);
+  font-size: 17px;
+}
+
+.kommandohjelp .help-examples span {
+  color: var(--blekk-dempet);
+  font: 400 15px/1.45 var(--font-tekst);
+}
+
+.kommandohjelp .help-code {
+  background: var(--papir);
+  border-color: var(--linje);
+  font-family: var(--font-mono);
+}
+
+.kommandohjelp .dialogfot {
+  padding: 12px 20px 12px 28px;
+  border-top: 1px solid var(--linje);
+}
+
+/* Menyer (Arkiv, høyreklikk, ⋯): designsystemets Meny. */
+.menu.meny {
+  min-width: 280px;
+  padding: 8px;
+  border: 1px solid var(--kontur);
+  border-radius: var(--radius-l);
+  background: var(--flate);
+  box-shadow: 0 10px 30px rgba(11, 18, 38, 0.18);
+  font-family: var(--font-tekst);
+}
+
+.menu.meny .menyvalg {
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  font: 400 17px/1.2 var(--font-tekst);
+}
+
+.menu.meny .menyvalg:hover,
+.menu.meny .menyvalg:focus-visible {
+  background: var(--matte-flate);
+}
+
+.menu.meny .menyvalg:focus-visible {
+  outline-offset: -3px;
+}
+
+.menu.meny .menu-label {
+  flex: 1 1 auto;
+}
+
+.menu.meny .snarvei {
+  margin-left: auto;
+  font: 400 14px/1 var(--font-mono);
+  color: var(--blekk-dempet);
+}
+
+.menu.meny .menu-separator {
+  flex: 0 0 1px;
+  margin: 6px 0;
+  background: var(--linje);
+}
+
+.menu.meny .menu-heading {
+  padding: 6px 12px 2px;
+  color: var(--blekk-dempet);
+  font: 500 14px/1.4 var(--font-tekst);
+}
+
+/* Lag nytt verktøy: veiviser med tre steg. */
+dialog.dialog.lag-verktoy {
+  width: min(760px, calc(100% - 32px));
+}
+
+.tool-steps {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 20px;
+  border-bottom: 1px solid var(--linje);
+  list-style: none;
+}
+
+.tool-steps li {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 10px;
+  color: var(--blekk-dempet);
+  font: 400 16px/1.2 var(--font-tekst);
+}
+
+.tool-steps li.ferdig {
+  color: var(--blekk);
+}
+
+.tool-steps li[aria-current="step"] {
+  color: var(--blekk);
+  font-weight: 700;
+}
+
+.tool-step-merke {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px dashed var(--kontur);
+  border-radius: 50%;
+  font: 400 16px/1 var(--font-mono);
+}
+
+.tool-steps li.ferdig .tool-step-merke {
+  border: 0;
+  background: var(--blekk);
+  color: var(--pa-blekk);
+}
+
+.tool-steps li[aria-current="step"] .tool-step-merke {
+  border: 2px solid var(--blekk);
+  font-weight: 700;
+}
+
+.dialog .tool-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dialog .tool-step legend {
+  float: left;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font: 700 22px/1.15 var(--font-display);
+}
+
+.dialog .tool-step legend + * {
+  clear: both;
+}
+
+.dialog .tool-order {
+  gap: 8px;
+  list-style: none;
+}
+
+.dialog .tool-order li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-l);
+  background: var(--flate);
+}
+
+.dialog .tool-order li > .mono {
+  width: 24px;
+}
+
+.dialog .tool-order .tool-order-navn {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.dialog .tool-order li button {
+  margin: 0;
+}
+
+.dialog .tool-objects {
+  max-height: 200px;
+}
+
+.dialog .actions button.tekstknapp {
+  min-height: 44px;
+  padding: 0 12px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 700;
 }

@@ -51,6 +51,8 @@ function CreateDialog(props: { onClose: () => void }) {
   const [inputs, setInputs] = createSignal<number[]>([]);
   const [library, setLibrary] = createSignal(false);
   const [problem, setProblem] = createSignal<string>();
+  /** Veiviseren: 1 utdata, 2 inndata, 3 navn og ikon. */
+  const [step, setStep] = createSignal(1);
 
   const dependent = () => objects().filter((o) => o.name !== null);
 
@@ -87,8 +89,12 @@ function CreateDialog(props: { onClose: () => void }) {
     setInputs(next);
   }
 
+  const canNext = () => (step() === 1 ? outputs().length > 0 : step() === 2 ? inputs().length > 0 : false);
+
   async function create(event: Event) {
     event.preventDefault();
+    // Enter før siste steg går videre, den lager ikke verktøyet.
+    if (step() < 3) return void (canNext() && setStep(step() + 1));
     setProblem(undefined);
     try {
       await propose.idle();
@@ -110,87 +116,128 @@ function CreateDialog(props: { onClose: () => void }) {
     }
   }
 
+  const STEPS: Key[] = ["tools.step.1", "tools.step.2", "tools.step.3"];
+
   return (
-    <Dialog title={t("tools.create.title")} onCancel={props.onClose}>
+    <Dialog
+      title={t("tools.create.title")}
+      subtitle={<p class="hjelp">{t("tools.create.intro")}</p>}
+      class="lag-verktoy"
+      closeLabel={t("common.close")}
+      onCancel={props.onClose}
+    >
       <form class="wide-form" onSubmit={(e) => void create(e)}>
-        <fieldset class="export-group">
-          <legend>{t("tools.outputs")}</legend>
-          <p class="hint">{t("tools.outputs.help")}</p>
-          <div class="tool-objects">
-            <For each={dependent()} fallback={<p class="hint">{t("tools.outputs.none")}</p>}>
-              {(o) => (
-                <Check
-                  label={o.text.startsWith(o.name!) ? o.text : `${o.name}: ${o.text}`}
-                  checked={outputs().includes(o.id)}
-                  onChange={(on) => choose(o.id, on)}
-                />
-              )}
-            </For>
+        <ol class="tool-steps" aria-label={t("tools.steps")}>
+          <For each={STEPS}>
+            {(label, at) => (
+              <li aria-current={step() === at() + 1 ? "step" : undefined} classList={{ ferdig: step() > at() + 1 }}>
+                <span class="tool-step-merke">
+                  {step() > at() + 1 ? (
+                    <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m5 12 5 5 9-10" />
+                    </svg>
+                  ) : (
+                    at() + 1
+                  )}
+                </span>
+                {t(label)}
+              </li>
+            )}
+          </For>
+        </ol>
+        <Show when={step() === 1}>
+          <fieldset class="tool-step">
+            <legend>{t("tools.outputs")}</legend>
+            <p class="hint">{t("tools.outputs.help")}</p>
+            <div class="tool-objects">
+              <For each={dependent()} fallback={<p class="hint">{t("tools.outputs.none")}</p>}>
+                {(o) => (
+                  <Check
+                    label={o.text.startsWith(o.name!) ? o.text : `${o.name}: ${o.text}`}
+                    checked={outputs().includes(o.id)}
+                    onChange={(on) => choose(o.id, on)}
+                  />
+                )}
+              </For>
+            </div>
+          </fieldset>
+        </Show>
+        <Show when={step() === 2}>
+          <fieldset class="tool-step">
+            <legend>{t("tools.inputs")}</legend>
+            <p class="hint">{t("tools.inputs.help")}</p>
+            <ol class="tool-order" aria-label={t("tools.inputs.order")}>
+              <For each={inputs()}>
+                {(id, at) => (
+                  <li>
+                    <span class="mono dempet">{at() + 1}.</span>
+                    <span class="tool-order-navn">
+                      <i class="mat">{candidate(id)?.name}</i> <span class="liten dempet">{kindName(candidate(id)?.kind ?? "")}</span>
+                    </span>
+                    <button
+                      type="button"
+                      class="ikonknapp kant"
+                      aria-label={t("tools.up", { name: candidate(id)?.name ?? "" })}
+                      disabled={at() === 0}
+                      onClick={() => shift(at(), -1)}
+                    >
+                      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 19V5M6 11l6-6 6 6" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="ikonknapp kant"
+                      aria-label={t("tools.down", { name: candidate(id)?.name ?? "" })}
+                      disabled={at() === inputs().length - 1}
+                      onClick={() => shift(at(), 1)}
+                    >
+                      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 5v14M6 13l6 6 6-6" />
+                      </svg>
+                    </button>
+                  </li>
+                )}
+              </For>
+            </ol>
+            <div class="tool-objects">
+              <For each={candidates()}>
+                {(c) => (
+                  <Check
+                    label={t("tools.inputs.use", { name: c.name, kind: kindName(c.kind) })}
+                    checked={inputs().includes(c.id)}
+                    onChange={(on) =>
+                      setInputs(on ? [...inputs(), c.id] : inputs().filter((x) => x !== c.id))
+                    }
+                  />
+                )}
+              </For>
+            </div>
+          </fieldset>
+        </Show>
+        <Show when={step() === 3}>
+          <div class="tool-step">
+            <label class="field-row">
+              <span>{t("tools.name")}</span>
+              <input
+                type="text"
+                required
+                maxLength={40}
+                spellcheck={false}
+                autocomplete="off"
+                value={name()}
+                onInput={(e) => setName(e.currentTarget.value)}
+              />
+            </label>
+            <label class="field-row">
+              <span>{t("tools.help")}</span>
+              <textarea rows={2} maxLength={500} value={help()} onInput={(e) => setHelp(e.currentTarget.value)} />
+            </label>
+            <IconChoice value={icon()} onChange={setIcon} />
+            <Show when={!shelves().libraryHidden}>
+              <Check label={t("tools.toLibrary")} checked={library()} onChange={setLibrary} />
+            </Show>
           </div>
-        </fieldset>
-        <fieldset class="export-group">
-          <legend>{t("tools.inputs")}</legend>
-          <p class="hint">{t("tools.inputs.help")}</p>
-          <ol class="tool-order" aria-label={t("tools.inputs.order")}>
-            <For each={inputs()}>
-              {(id, at) => (
-                <li>
-                  <span>
-                    {candidate(id)?.name} ({kindName(candidate(id)?.kind ?? "")})
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={t("tools.up", { name: candidate(id)?.name ?? "" })}
-                    disabled={at() === 0}
-                    onClick={() => shift(at(), -1)}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t("tools.down", { name: candidate(id)?.name ?? "" })}
-                    disabled={at() === inputs().length - 1}
-                    onClick={() => shift(at(), 1)}
-                  >
-                    ↓
-                  </button>
-                </li>
-              )}
-            </For>
-          </ol>
-          <div class="tool-objects">
-            <For each={candidates()}>
-              {(c) => (
-                <Check
-                  label={t("tools.inputs.use", { name: c.name, kind: kindName(c.kind) })}
-                  checked={inputs().includes(c.id)}
-                  onChange={(on) =>
-                    setInputs(on ? [...inputs(), c.id] : inputs().filter((x) => x !== c.id))
-                  }
-                />
-              )}
-            </For>
-          </div>
-        </fieldset>
-        <label class="field-row">
-          <span>{t("tools.name")}</span>
-          <input
-            type="text"
-            required
-            maxLength={40}
-            spellcheck={false}
-            autocomplete="off"
-            value={name()}
-            onInput={(e) => setName(e.currentTarget.value)}
-          />
-        </label>
-        <label class="field-row">
-          <span>{t("tools.help")}</span>
-          <textarea rows={2} maxLength={500} value={help()} onInput={(e) => setHelp(e.currentTarget.value)} />
-        </label>
-        <IconChoice value={icon()} onChange={setIcon} />
-        <Show when={!shelves().libraryHidden}>
-          <Check label={t("tools.toLibrary")} checked={library()} onChange={setLibrary} />
         </Show>
         <Show when={problem()}>
           <p class="error" role="alert">
@@ -198,16 +245,29 @@ function CreateDialog(props: { onClose: () => void }) {
           </p>
         </Show>
         <div class="actions">
+          <Show when={step() > 1}>
+            <button type="button" class="leading tekstknapp" onClick={() => setStep(step() - 1)}>
+              <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15 6l-6 6 6 6" />
+              </svg>
+              {t("tools.back")}
+            </button>
+          </Show>
           <button type="button" onClick={props.onClose}>
             {t("common.cancel")}
           </button>
-          <button
-            type="submit"
-            class="primary"
-            disabled={outputs().length === 0 || inputs().length === 0 || name().trim() === ""}
+          <Show
+            when={step() < 3}
+            fallback={
+              <button type="submit" class="primary" disabled={name().trim() === ""}>
+                {t("tools.create.confirm")}
+              </button>
+            }
           >
-            {t("tools.create.confirm")}
-          </button>
+            <button type="submit" class="primary" disabled={!canNext()}>
+              {t("tools.next")}
+            </button>
+          </Show>
         </div>
       </form>
     </Dialog>

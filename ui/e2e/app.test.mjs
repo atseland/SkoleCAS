@@ -295,14 +295,14 @@ describe("SkoleCAS i nettleseren", () => {
     await t.type("q = 7");
     await t.page.getByRole("button", { name: "Arkiv" }).click();
     await t.page.getByRole("menuitem", { name: "Åpne «rundtur»" }).click();
-    const ask = t.page.getByRole("dialog", { name: "Ulagrede endringer" });
+    const ask = t.page.getByRole("dialog", { name: "Lagre endringene?" });
     await ask.getByRole("button", { name: "Ikke lagre" }).click();
     await t.until(async () => (await t.objects()).length === before.length, "gjenåpningen");
   });
 
   it("lagrer fra spørsmålet når vinduet lukkes", async () => {
     await t.type("a = 3");
-    const ask = t.page.getByRole("dialog", { name: "Ulagrede endringer" });
+    const ask = t.page.getByRole("dialog", { name: "Lagre endringene?" });
     await t.page.evaluate(() => window.dispatchEvent(new CustomEvent("skolecas:close-requested")));
     // Avbrytes filvelgeren, blir spørsmålet stående.
     await ask.getByRole("button", { name: "Lagre", exact: true }).click();

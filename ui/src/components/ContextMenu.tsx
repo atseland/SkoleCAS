@@ -10,6 +10,8 @@ export interface MenuItem {
   detail?: string;
   /** Teksten som vises, når den er kortere enn navnet knappen leses opp som. */
   short?: string;
+  /** Banen til et ikon (24 × 24, strek) foran teksten. */
+  icon?: string;
 }
 
 /** Valg som hører sammen; gruppene skilles med en strek. */
@@ -53,6 +55,7 @@ export default function ContextMenu(props: {
   const entry = (item: MenuItem) => (
     <button
       type="button"
+      class="menyvalg"
       role="menuitem"
       aria-label={item.short ? item.label : undefined}
       aria-description={item.detail}
@@ -63,6 +66,13 @@ export default function ContextMenu(props: {
         item.run();
       }}
     >
+      <Show when={item.icon}>
+        {(icon) => (
+          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+            <path d={icon()} />
+          </svg>
+        )}
+      </Show>
       <span class="menu-label">
         {item.short ?? item.label}
         <Show when={item.detail}>
@@ -73,7 +83,7 @@ export default function ContextMenu(props: {
       </span>
       <Show when={item.shortcut}>
         {(shortcut) => (
-          <kbd class="menu-shortcut" aria-hidden="true">
+          <kbd class="menu-shortcut snarvei" aria-hidden="true">
             {shortcut().shown}
           </kbd>
         )}
@@ -83,7 +93,7 @@ export default function ContextMenu(props: {
   return (
     <div
       ref={menu}
-      class="menu"
+      class="menu meny"
       role="menu"
       aria-label={props.label}
       onKeyDown={(event) => {

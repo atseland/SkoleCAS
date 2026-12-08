@@ -71,6 +71,26 @@ try {
     await t.closed(box);
   }
 
+  // Matematisk tastatur i Graf og Kalkulator.
+  if (want("TastaturGraf") || want("TastaturKalkulator")) {
+    await t.app("Graf");
+    await t.page.getByRole("button", { name: /Matematisk tastatur/ }).first().click();
+    await shot("TastaturGraf");
+    await t.page.getByRole("button", { name: /Matematisk tastatur/ }).first().click();
+    await t.app("Kalkulator");
+    await t.page.getByRole("button", { name: /Matematisk tastatur/ }).first().click();
+    await shot("TastaturKalkulator");
+    await t.page.getByRole("button", { name: /Matematisk tastatur/ }).first().click();
+  }
+
+  // Arkiv-menyen.
+  if (want("Arkiv")) {
+    await t.app("Graf");
+    await t.page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
+    await shot("Arkiv");
+    await t.page.keyboard.press("Escape");
+  }
+
   // Gi nytt navn.
   if (want("GiNyttNavn")) {
     await t.page.getByRole("button", { name: /^Meny for/ }).first().click();
