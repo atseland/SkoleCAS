@@ -16,7 +16,7 @@ use crate::defer::{self, Deferral};
 use crate::expression::{self, GeoEnv};
 use crate::graph;
 use crate::history::{Entry, Snapshot};
-use crate::naming::{auto_name, is_valid_name, name_error};
+use crate::naming::{auto_name, is_valid_name, name_error, polygon_name};
 use crate::object_table::Objects;
 use crate::sheet::{self, SheetData};
 use crate::{Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, SliderSpec, Style};
@@ -529,8 +529,13 @@ impl Construction {
             let analysis = analyze(state, &definition)?;
             let name = name.unwrap_or_else(|| {
                 // Bildet av `A` under en avbildning heter `A'` når det er ledig.
-                image_name(state, &definition)
-                    .unwrap_or_else(|| auto_name(analysis.kind, |n| state.names.contains_key(n)))
+                image_name(state, &definition).unwrap_or_else(|| {
+                    let taken = |n: &str| state.names.contains_key(n);
+                    match &definition {
+                        Definition::Polygon { points } => polygon_name(points.len(), taken),
+                        _ => auto_name(analysis.kind, taken),
+                    }
+                })
             });
             set_function_name(definition.expr_mut(), &name);
             let object = GeoObject {

@@ -7,6 +7,17 @@ import { appSettings } from "../prefs";
 /** `\vec` bruker et kombinerende tegn som nettleserne setter feil over en bokstav. */
 const MACROS = { "\\vec": "\\overrightarrow{#1}" };
 
+/** Sluttparenteser: et minus etter dem er regnetegn, ikke fortegn. */
+const CLOSERS = new Set([")", "]", "}", "|", "⟩", "‖"]);
+
+/** KaTeX legger fortegnet i `x ≈ -1.4` flatt etter `≈`, og nettleseren setter det da som
+    regnetegn med luft på begge sider. Står minus eller pluss rett etter et annet tegn (ikke en
+    sluttparentes), er det et fortegn og merkes som prefiks. */
+const prefixSigns = (mathml: string) =>
+  mathml.replace(/(<mo(?: [^>]*)?>([^<]*)<\/mo>)<mo>([−+])<\/mo>/g, (all, prev, op, sign) =>
+    CLOSERS.has(op) ? all : `${prev}<mo form="prefix">${sign}</mo>`,
+  );
+
 export default function Formula(props: {
   latex: string;
   /** Uttrykket som tekst; da får formelen en opplest etikett laget i Rust. */
@@ -27,7 +38,7 @@ export default function Formula(props: {
     const latex = appSettings()?.dyslexia
       ? props.latex.replaceAll("\\lor", `\\text{ ${t("cas.or")} }`)
       : props.latex;
-    const out = katex.renderToString(latex, { throwOnError: false, output: "mathml", macros: { ...MACROS } });
+    const out = prefixSigns(katex.renderToString(latex, { throwOnError: false, output: "mathml", macros: { ...MACROS } }));
     return label() ? out.replace("<math ", '<math aria-hidden="true" ') : out;
   });
   return (

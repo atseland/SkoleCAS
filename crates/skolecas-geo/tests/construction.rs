@@ -61,7 +61,7 @@ fn auto_names() {
     let v = add(&mut c, D::Vector { from: a, to: b });
     let names: Vec<&str> =
         [line, seg, circle, poly, angle, dist, v].iter().map(|i| name(&c, *i)).collect();
-    assert_eq!(names, ["f", "a", "c", "poly1", "α", "β", "u"]);
+    assert_eq!(names, ["f", "a", "c", "trekant1", "α", "β", "u"]);
     let image = add(&mut c, D::Reflect { object: p, mirror: line });
     assert_eq!(name(&c, image), "C'");
     assert_eq!(c.find("C'"), Some(image));

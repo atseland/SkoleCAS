@@ -582,7 +582,7 @@ fn tools_build_a_triangle() {
     assert!(preview.items.iter().any(|i| matches!(i, DrawItem::Polygon { .. })));
     let done = click(&mut s, "polygon", 0.0, 0.0);
     assert_eq!((done.status, done.created.len()), (ToolStatus::Created, 7));
-    assert_eq!(named(&s, "poly1").decimal_value.unwrap().text, "6");
+    assert_eq!(named(&s, "trekant1").decimal_value.unwrap().text, "6");
     assert!(s.undo());
     assert!(s.objects().is_empty());
 

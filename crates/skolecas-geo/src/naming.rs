@@ -20,7 +20,7 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Conic => (LOWER, 'c'),
         ObjectKind::Vector => (VECTORS, 'u'),
         ObjectKind::Number | ObjectKind::Angle => (GREEK, 'α'),
-        ObjectKind::Polygon => return numbered("poly", taken),
+        ObjectKind::Polygon => return numbered("mangekant", taken),
         ObjectKind::Equation => return numbered("eq", taken),
         ObjectKind::Inequality => return numbered("ul", taken),
         ObjectKind::Curve => return numbered("kurve", taken),
@@ -34,7 +34,7 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Vector3 => (VECTORS, 'u'),
         ObjectKind::Plane => return numbered("plan", taken),
         ObjectKind::Sphere => return numbered("kule", taken),
-        ObjectKind::Polygon3 => return numbered("poly", taken),
+        ObjectKind::Polygon3 => return numbered("mangekant", taken),
         ObjectKind::Solid => return numbered("figur", taken),
         ObjectKind::Surface => return numbered("flate", taken),
         ObjectKind::Curve3 => return numbered("romkurve", taken),
@@ -52,6 +52,17 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         })
         .find(|s| !taken(s))
         .expect("uendelig mange navn")
+}
+
+/// Navnet en mangekant med kjent antall hjørner får: `trekant1`, `firkant1`, ellers `mangekant1`.
+/// Valgt av orkestratoren 2026-12-08 (U4): norske skolenavn leser bedre i CAS enn `poly1`.
+pub(crate) fn polygon_name(corners: usize, taken: impl Fn(&str) -> bool) -> String {
+    let prefix = match corners {
+        3 => "trekant",
+        4 => "firkant",
+        _ => "mangekant",
+    };
+    numbered(prefix, taken)
 }
 
 /// Navnet et inntastet tall uten navn får: en latinsk bokstav.
@@ -158,7 +169,7 @@ mod tests {
         for bad in ["", "x", "e", "pi", "sin", "Distance", "2a", "a b", "a+b"] {
             assert!(!is_valid_name(bad), "{bad}");
         }
-        for good in ["A", "r", "A'", "A_1", "radius", "α", "poly1"] {
+        for good in ["A", "r", "A'", "A_1", "radius", "α", "poly1", "trekant1", "firkant1"] {
             assert!(is_valid_name(good), "{good}");
         }
     }

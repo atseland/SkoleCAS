@@ -180,7 +180,7 @@ describe("SkoleCAS i nettleseren", () => {
     await t.until(async () => (await t.objects()).length === 7, "trekanten");
     const kinds = (await t.objects()).map((o) => o.kind);
     assert.deepEqual(kinds, ["point", "point", "point", "polygon", "segment", "segment", "segment"]);
-    assert.equal((await t.named("poly1")).decimalValue.text, "3");
+    assert.equal((await t.named("trekant1")).decimalValue.text, "3");
 
     // Escape avbryter et påbegynt verktøy; neste Escape går tilbake til «Flytt».
     await t.tool("Linjestykke");

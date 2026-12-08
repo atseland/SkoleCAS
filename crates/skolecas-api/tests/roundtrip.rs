@@ -262,7 +262,7 @@ fn everything() -> Session {
     input(s_, "fn3(x) = x(Q_9)*x + Distance(A, Q_9)");
     input(s_, "fn4(s, t) = s t + fn3(s)");
     input(s_, "θ = 30°");
-    input(s_, "total := fn3(2) + Area(poly1)");
+    input(s_, "total := fn3(2) + Area(trekant1)");
     let f = s_.objects().into_iter().find(|o| o.name.as_deref() == Some("fn1")).unwrap().id;
     for key in ["roots", "extrema", "yIntercept", "intersections"] {
         assert!(s_.apply_suggestion(f, key).unwrap().created > 0, "{key}");
