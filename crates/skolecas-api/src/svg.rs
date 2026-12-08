@@ -7,24 +7,24 @@ use std::fmt::Write;
 use crate::{DrawItem, DrawList, Style, Viewport};
 
 /// Blekkfargen i det lyse temaet: skriften i eksporterte filer, og fargen når navnet ikke kjennes.
-pub(crate) const INK: &str = "#1b2430";
+pub(crate) const INK: &str = "#0d2044";
 
 /// Fargene i det lyse temaet; navnene er CSS-variablene i grensesnittet.
 const PALETTE: [(&str, &str); 14] = [
     ("--surface", "#ffffff"),
     ("--ink", INK),
-    ("--grid", "#e6eaf0"),
-    ("--grid-minor", "#f1f3f7"),
-    ("--axis", "#3a4657"),
-    ("--axis-label", "#566275"),
-    ("--obj-1", "#0f7c85"),
-    ("--obj-2", "#c94028"),
+    ("--grid", "#d7dde8"),
+    ("--grid-minor", "#f4f6fa"),
+    ("--axis", "#0d2044"),
+    ("--axis-label", "#4a5672"),
+    ("--obj-1", "#0e766d"),
+    ("--obj-2", "#9a5a00"),
     ("--obj-3", "#8c47e1"),
     ("--obj-4", "#740666"),
     ("--obj-5", "#1337a9"),
     ("--obj-6", "#363f08"),
-    ("--geo-ink", "#2b3443"),
-    ("--geo-dependent", "#586577"),
+    ("--geo-ink", "#0d2044"),
+    ("--geo-dependent", "#4a5672"),
 ];
 
 const FONT: &str = "system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -407,23 +407,39 @@ mod tests {
         }
     }
 
-    /// Verdien variabelen har i den første `:root`-blokken (lyst tema) i stilarket.
-    fn light_value<'a>(css: &'a str, name: &str) -> Option<&'a str> {
-        let root = css.split_once(":root {")?.1.split_once('}')?.0;
-        root.lines()
-            .find_map(|line| line.trim().strip_prefix(name)?.strip_prefix(':'))
-            .map(|value| value.trim().trim_end_matches(';'))
+    /// Innholdet i lyst-tema-blokken i et stilark.
+    fn light_block(css: &str) -> &str {
+        for opener in [":root, [data-theme=\"light\"] {", ":root {"] {
+            if let Some((_, rest)) = css.split_once(opener) {
+                return rest.split_once('}').map_or(rest, |(block, _)| block);
+            }
+        }
+        ""
+    }
+
+    /// Verdien variabelen har i lyst tema; `var(--x)` følges gjennom alle arkene.
+    fn light_value(sheets: &[&str], name: &str) -> Option<String> {
+        let raw = sheets.iter().find_map(|css| {
+            light_block(css)
+                .lines()
+                .find_map(|line| line.trim().strip_prefix(name)?.strip_prefix(':'))
+                .map(|value| value.trim().trim_end_matches(';').to_string())
+        })?;
+        match raw.strip_prefix("var(").and_then(|r| r.strip_suffix(')')) {
+            Some(inner) => light_value(sheets, inner.trim()),
+            None => Some(raw),
+        }
     }
 
     #[test]
     fn the_palette_matches_the_light_theme_of_the_interface() {
         let sheets = [
             include_str!("../../../ui/src/styles.css"),
+            include_str!("../../../ui/src/design/tokens.css"),
             include_str!("../../../ui/src/styles/settings.css"),
         ];
         for (name, value) in PALETTE {
-            let found = sheets.iter().find_map(|css| light_value(css, name));
-            assert_eq!(found, Some(value), "{name}");
+            assert_eq!(light_value(&sheets, name).as_deref(), Some(value), "{name}");
         }
         // Alle navn objekter kan få, har en verdi i bildene.
         let object_colors = skolecas_geo::PALETTE.iter().copied();
@@ -434,7 +450,7 @@ mod tests {
 
     #[test]
     fn colours_and_text_are_safe() {
-        assert_eq!(color("--obj-1"), "#0f7c85");
+        assert_eq!(color("--obj-1"), "#0e766d");
         assert_eq!(color("#abcdef"), "#abcdef");
         assert_eq!(color("#abc"), "#abc");
         assert_eq!(color(r#"red" onload="x"#), INK);
