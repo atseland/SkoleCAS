@@ -14,7 +14,8 @@ Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og fo
 | G3 (før push) håndheves med en hook. | brukeren | bestemt, ikke bygget |
 | Appen skal støtte Windows og macOS ved lansering (Q7). | brukeren | bestemt |
 | Tester på Windows/WebView2 mangler og er et hull (H4). | brukeren | bestemt |
-| Røyktesten kjøres på Windows via GitHub Actions, startet for hånd. | agenten | forslag |
+| Windows-appen testes i GitHub Actions hvis kjøringen kommer i gang med en gang, ellers finnes en annen løsning (Q8). | brukeren | bestemt, tid ikke målt |
+| Røyktesten kjøres i både Chromium (WebView2) og WebKit (WKWebView) lokalt. | agenten | forslag |
 | Om fasitsvarene lagres som filer eller GIAC kjøres i testene (Q4). | brukeren | utsatt |
 | Måling av faktiske tider før regimet innføres. | brukeren | ikke nå |
 | Lag, merkelapper, budsjetter og prosessen under. | agenten | forslag |
@@ -59,7 +60,10 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
 - **Faste e2e-tester som alltid er med i røyktesten:**
   - eksamensmodus låser det den skal og slipper ikke ut noe
   - a11y-sjekkene for skjermene som endres
-- **Plattform (H4):** appen skal støtte Windows og macOS. e2e kjører i dag bare på macOS/WebKit, mens Windows bruker WebView2 (Chromium). Ingen av maskinene våre kjører Windows, og Hermes (Linux) bruker WebKitGTK, så heller ikke den tester WebView2. Forslag: røyktesten kjøres på `windows-latest` i GitHub Actions med `workflow_dispatch`, altså startet for hånd, slik som `python-selftest.yml`. Den kjøres før release og når noe plattformavhengig endres (skrift, MathML, filer, Python-kjøring). Alternativet er en lokal Windows-VM på macen, men det er mer vedlikehold. Ikke sjekket: om e2e-harnessen kan kjøre på Windows uten endringer.
+- **Plattform (H4):** appen skal støtte Windows og macOS. e2e starter motoren bak en testserver og kjører grensesnittet i en hodeløs nettleser, ikke i Tauri. Standard er Chromium, samme motor som WebView2 på Windows. `E2E_BROWSER=webkit` gir WebKit, nærmest WKWebView på macOS (`ui/e2e/harness.mjs`). Begge kan kjøres lokalt på macen.
+  - **Forslag:** røyktesten kjøres i både Chromium og WebKit. Det dekker begge nettlesermotorene uten ventetid.
+  - **Det dette ikke dekker:** selve Windows-appen, altså Tauri-skallet, WebView2-isolering (COOP/COEP), filstier og dialoger, skrifter og skalering, og Python i appen. Det testes i den ekte appen på `windows-latest` i GitHub Actions, startet for hånd. `python-selftest.yml` gjør dette for Python allerede, men er aldri kjørt. Forslag: kjøres før release og når noe plattformavhengig endres.
+  - **Alternativ hvis Actions er for tregt:** en Windows 11 ARM-VM på macen, eventuelt som self-hosted runner. Raskere å starte, men trenger 4–8 GB av macens 24 GB og må vedlikeholdes.
 
 ## 3. Gates
 
@@ -127,7 +131,7 @@ Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest.
 | H1 Python mangler et lag uten UI | kritisk | LP |
 | H2 Eksamensmodus er ikke en fast gate | kritisk | røyktesten |
 | H3 Gamle lagrede filer testes ikke systematisk | kritisk | L1 |
-| H4 Ingen e2e på Windows/WebView2 | kritisk (brukeren) | L4, røyktest i GitHub Actions (forslag) |
+| H4 Den ekte Windows-appen testes ikke (nettlesermotoren dekkes av Chromium) | kritisk (brukeren) | Actions eller VM, se L4 |
 | H5 Heng og ytelse | middels | L1 |
 | H6 Visuell gjengivelse (MathML, grafer) testes av ingen lag | middels | skjermbildeliste ved release (forslag) |
 | H7 Universell utforming er ikke en gate | middels | røyktesten |
@@ -135,4 +139,4 @@ Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest.
 ## 8. Åpne spørsmål
 
 - **Q4:** Lagres fasitsvarene som filer, eller kjøres GIAC i testene? Utsatt av brukeren.
-- **Q8:** Skal røyktesten på Windows kjøres i GitHub Actions eller i en lokal VM?
+- **Q8:** Kommer Windows-kjøringen i Actions raskt nok i gang? Avgjøres ved å kjøre `python-selftest.yml` én gang og måle.
