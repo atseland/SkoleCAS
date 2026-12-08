@@ -55,7 +55,7 @@ fn five_thousand_points_make_save_and_open() {
 }
 
 #[test]
-fn dragging_an_unrelated_point_does_not_rebuild_the_polyline() {
+fn a_long_polyline_is_built_and_dragging_points_keeps_it_intact() {
     let mut c = Construction::new();
     let parse = |c: &mut Construction, text: &str| c.parse(text).unwrap();
     let e = parse(&mut c, "A = (0, 0)");
@@ -72,7 +72,7 @@ fn dragging_an_unrelated_point_does_not_rebuild_the_polyline() {
     }
     eprintln!("20 drag av et uavhengig punkt: {:?}", t.elapsed());
     assert!(matches!(c.value(s), Some(GeoValue::Locus(l)) if l[0].len() == POINTS));
-    // Dras et punkt i listen, bygges kurven på nytt.
+    // Dras et punkt i listen, bygges kurven på nytt. Tidene skrives bare ut; det er ingen tidsgrense.
     let e = parse(&mut c, "B = (1, 1)");
     let b = c.input(e).unwrap()[0];
     let e = parse(&mut c, "m = Polylinje(Kombiner(l, {B}))");

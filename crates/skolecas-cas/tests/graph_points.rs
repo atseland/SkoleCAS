@@ -69,6 +69,8 @@ fn a_half_open_domain_is_searched_from_its_end_to_the_edge_of_the_view() {
     let f = parse("f(x) := sin(x), x >= 0").unwrap();
     let found = graph_points_in(Wanted::Roots, &f, "x", (-10.0, 7.0));
     assert_eq!(found.searched, Some((0.0, 7.0)));
+    // 0, π og 2π.
+    assert_eq!(found.points.len(), 3);
     assert!(found.points.iter().all(|p| p.x >= 0.0 && p.x <= 7.0));
 }
 

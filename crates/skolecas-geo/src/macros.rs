@@ -964,7 +964,7 @@ mod tests {
     }
 
     #[test]
-    fn templates_survive_json() {
+    fn a_template_needs_inputs() {
         let (_, tool) = bisector();
         assert!(tool.validate().is_ok());
         assert!(CustomTool { inputs: Vec::new(), ..tool.clone() }.validate().is_err());

@@ -49,8 +49,7 @@ pub(crate) use forms::{prepare, zeros};
 pub(crate) use inversion::PARAMETER_NAMES;
 use inversion::*;
 pub(crate) use nsolve::{
-    SEARCHED, nothing_found, numeric_near, numeric_roots, numeric_system, proves_no_roots,
-    search_is_empty,
+    SEARCHED, nothing_found, numeric_roots, numeric_system, proves_no_roots, search_is_empty,
 };
 use parametric::*;
 pub(crate) use parametric::{linear_cases, single};

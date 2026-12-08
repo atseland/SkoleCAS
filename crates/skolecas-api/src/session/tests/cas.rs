@@ -127,7 +127,8 @@ fn rows_shown_in_graphics_follow_edits_as_one_undo_step() {
     next(&mut s, "a := 3", CasMode::Exact);
     next(&mut s, "p(x) := a x^2", CasMode::Exact);
     next(&mut s, "p", CasMode::Derivative);
-    assert!(row(s.cas_show(2, true)).shown);
+    // Funksjoner vises automatisk når raden lagres.
+    assert!(s.cas_rows()[1].shown);
     assert!(row(s.cas_show(3, true)).shown);
     let p = named(&s, "p");
     assert_eq!((p.kind, p.text.as_str()), (ObjectKind::Function, "p(x) = 3*x^2"));

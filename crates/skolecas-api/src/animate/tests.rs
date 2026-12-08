@@ -91,13 +91,19 @@ fn a_slider_becomes_a_gif_and_the_document_is_untouched() {
 
 #[test]
 fn frames_are_pngs_in_a_zip_and_a_full_turn_does_not_repeat() {
-    let host = host(&["O = (0, 0)", "A = (2, 0)", "k = Sirkel(O, A)", "P = PunktPå(k, 0)"]);
+    let mut host = host(&["O = (0, 0)", "A = (2, 0)", "k = Sirkel(O, A)", "P = PunktPå(k, 0)"]);
     let p = id(&host, "P");
     let objects = host.session.animatable(&VIEW);
     assert_eq!(objects.len(), 1);
     let mut args = request(p, "frames");
     args["request"]["from"] = json!(0.0);
     args["request"]["to"] = json!(std::f64::consts::TAU);
+    // En hel runde gjentar ikke første bilde: bilde 4 av 5 står 4/5 av veien rundt.
+    let round: AnimationRequest = serde_json::from_value(args["request"].clone()).unwrap();
+    let turn = host.session.start_animation(round).unwrap();
+    assert_eq!(turn.value(0), 0.0);
+    assert!((turn.value(4) - 0.8 * std::f64::consts::TAU).abs() < 1e-9);
+    assert_eq!(turn.value(5), std::f64::consts::TAU);
     let job = {
         let mut host = Host::new(None);
         host.session.load_document(&export_document(&["a = 1"])).unwrap();

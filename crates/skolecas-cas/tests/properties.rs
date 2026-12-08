@@ -3,7 +3,7 @@
 
 use skolecas_cas::{
     CasError, Mode, Solution, derivative, eval_command, expand, factor, integrate, nsolve_interval,
-    nsolve_near, numeric, simplify, solve, substitute,
+    numeric, simplify, solve, substitute,
 };
 use skolecas_expr::{BindVar, EmptyEnv, Expr, eval_f64, parse, to_text};
 
@@ -265,8 +265,6 @@ fn public_functions() {
     let e = p("x^2 + y");
     assert_eq!(to_text(&substitute(&e, "x", &p("a + 1")).unwrap()), "a^2 + 2*a + y + 1");
     assert_eq!(to_text(&numeric(&p("sqrt(2)"), 4).unwrap()), "1.414");
-    let near = nsolve_near(&p("x^2 = 10"), "x", -3.0).unwrap();
-    assert_eq!(to_text(&near[0].to_expr()), "x = -3.16227766017");
     assert_eq!(nsolve_interval(&p("sin(x) = 0"), "x", 1.0, 10.0).unwrap().len(), 3);
     assert!(nsolve_interval(&p("x = 0"), "x", 1.0, 0.0).is_err());
 }

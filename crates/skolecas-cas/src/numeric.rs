@@ -11,7 +11,7 @@ use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 use skolecas_num::quadrature::{self, Refusal};
 use skolecas_num::search::{self, horner};
-pub(crate) use skolecas_num::search::{MAX_ROOTS, changes_far_out, complex_roots, newton};
+pub(crate) use skolecas_num::search::{MAX_ROOTS, changes_far_out, complex_roots};
 
 use crate::convert;
 use crate::error::{CasError, Result, unsupported};
