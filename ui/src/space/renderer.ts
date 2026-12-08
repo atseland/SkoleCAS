@@ -11,7 +11,6 @@ import {
   LessEqualDepth,
   ShaderMaterial,
   HemisphereLight,
-  LineBasicMaterial,
   LineSegments,
   Material,
   Mesh,
@@ -77,7 +76,7 @@ interface Surface {
   tint: Color;
   /** Farger fyllet, blandet mot fokusfargen når objektet er uthevet. */
   paint: (color: Color, focus: number) => void;
-  edges?: LineSegments<BufferGeometry, LineBasicMaterial>;
+  edges?: LineSegments2;
 }
 
 /** Kantene på et legeme: heltrukket der de er synlige, stiplet bak legemet. */
@@ -86,6 +85,26 @@ interface Rim {
   dashed: LineMaterial;
   lines: LineMaterial[];
 }
+
+// Gulvrutenettet er lyst og tones ut mot kanten.
+const FLOOR_VERTEX = `
+varying vec3 vWorld;
+void main() {
+  vWorld = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+const FLOOR_FRAGMENT = `
+uniform vec3 uColor;
+uniform vec2 uCenter;
+uniform vec2 uHalf;
+varying vec3 vWorld;
+void main() {
+  vec2 d = abs(vWorld.xy - uCenter) / uHalf;
+  float fade = 1.0 - smoothstep(0.45, 1.0, max(d.x, d.y));
+  gl_FragColor = vec4(uColor, 0.9 * fade);
+#include <colorspace_fragment>
+}`;
 
 const SPHERE_VERTEX = `
 #include <clipping_planes_pars_vertex>
@@ -125,6 +144,7 @@ export class SpaceRenderer {
   private surfaces: Surface[] = [];
   private readonly edgeScene = new Scene();
   private rims: Rim[] = [];
+  private nets: LineMaterial[] = [];
   private clip: Plane[] = [];
   private highlighted = new Set<number>();
   private focus = new Color();
@@ -162,6 +182,7 @@ export class SpaceRenderer {
     this.strokes = [];
     this.surfaces = [];
     this.rims = [];
+    this.nets = [];
     this.edgeScene.clear();
     this.labels = [];
     this.points = [];
@@ -197,7 +218,20 @@ export class SpaceRenderer {
     if (grid.length) {
       const geometry = this.keep(new BufferGeometry());
       geometry.setAttribute("position", new BufferAttribute(new Float32Array(grid), 3));
-      const material = this.keep(new LineBasicMaterial({ color: color("--grid") }));
+      const [lo, hi] = [content.view.min, content.view.max];
+      const material = this.keep(
+        new ShaderMaterial({
+          vertexShader: FLOOR_VERTEX,
+          fragmentShader: FLOOR_FRAGMENT,
+          transparent: true,
+          depthWrite: false,
+          uniforms: {
+            uColor: { value: new Color(color("--grid")) },
+            uCenter: { value: new Vector2((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2) },
+            uHalf: { value: new Vector2((hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2) },
+          },
+        }),
+      );
       this.scene.add(new LineSegments(geometry, material));
     }
     this.applyHighlight();
@@ -267,19 +301,17 @@ export class SpaceRenderer {
     const edges = integers(item.edges);
     if (shape.closed) this.addRim(positions, edges, shape.sphere, tint, surface.mesh.geometry);
     else if (edges.length) {
-      const wire = this.keep(new BufferGeometry());
-      wire.setAttribute("position", position);
-      wire.setIndex(new BufferAttribute(edges, 1));
+      // Nettet på flaten: glisne, tydelige streker i flatens farge.
+      const net: number[] = [];
+      for (const i of edges) net.push(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]);
+      const wire = this.keep(new LineSegmentsGeometry());
+      wire.setPositions(net);
       const ink = this.keep(
-        new LineBasicMaterial({
-          color: tint,
-          transparent: true,
-          // Tette nett (flater) får svakere streker enn kantene i en figur.
-          opacity: edges.length > 200 ? 0.35 : 0.9,
-          clippingPlanes: this.clip,
-        }),
+        new LineMaterial({ color: tint.getHex(), linewidth: EDGE_WIDTH, clippingPlanes: this.clip }),
       );
-      surface.edges = new LineSegments(wire, ink);
+      ink.resolution.set(this.size.width, this.size.height);
+      this.nets.push(ink);
+      surface.edges = new LineSegments2(wire, ink);
       this.scene.add(surface.edges);
     }
   }
@@ -424,6 +456,7 @@ export class SpaceRenderer {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.size.width, this.size.height, false);
     for (const s of this.strokes) s.material.resolution.set(this.size.width, this.size.height);
+    for (const m of this.nets) m.resolution.set(this.size.width, this.size.height);
     for (const r of this.rims) for (const m of r.lines) m.resolution.set(this.size.width, this.size.height);
   }
 

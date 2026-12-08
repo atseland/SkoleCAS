@@ -1,9 +1,4 @@
-/* 3D-visningen. Aksene er ikke røde eller grønne: de skilles med navn og tykkelse. */
-:root {
-  --axis-x: var(--fysikk);
-  --axis-y: var(--matte);
-  --axis-z: var(--blekk);
-}
+/* 3D-visningen. Aksene er mørke (blekk) og skilles med navn: x, y og z. */
 
 .space-view {
   display: flex;
@@ -50,7 +45,4 @@
   top: 0;
   left: 0;
   white-space: nowrap;
-  text-shadow:
-    0 0 3px var(--surface),
-    0 0 3px var(--surface);
 }
