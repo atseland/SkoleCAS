@@ -141,8 +141,12 @@ test("navneforslag kommer etter en pause; Enter gir ny linje, Tab velger", async
   await app.page.keyboard.press("Enter");
   const lines = (await app.page.locator(".cm-line").allInnerTexts()).map((l) => l.trim());
   assert.deepEqual(lines, ["pri", ""]);
+  // Enter lukker lista; vent på det, så ventingen under ikke treffer den gamle lista.
+  await list.waitFor({ state: "detached" });
   await type("pri");
-  await list.waitFor();
+  await list.getByText("print").first().waitFor();
+  // CodeMirror godtar ikke et forslag de første 75 ms etter at lista åpnes (interactionDelay).
+  await app.page.waitForTimeout(150);
   await app.page.keyboard.press("Tab");
   assert.equal(await app.page.locator(".cm-line").nth(1).innerText(), "print");
 });
