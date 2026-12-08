@@ -113,6 +113,27 @@ describe("Layout og navigasjon", () => {
     await t.page.getByRole("button", { name: "Flytt", exact: true, pressed: true }).waitFor();
   });
 
+  it("sier i hjelpepillen hva som er valgt og hva som er neste steg", async () => {
+    await size(1280, 800);
+    await t.app("Geometri");
+    await t.tool("Punkt");
+    await t.click(0, 0);
+    await t.click(3, 2);
+    await t.tool("Linje");
+    const region = t.page.locator(".graphics .tool-guide [role=status]");
+    assert.equal(await region.getAttribute("aria-live"), "polite");
+    // Før første klikk: den vanlige instruksen.
+    assert.match(await region.innerText(), /Klikk to punkter/);
+    await t.click(0, 0);
+    await region.getByText("A er valgt. Velg ett punkt til.").waitFor();
+    assert.equal(await t.page.getByText("Klikk to punkter.").count(), 0);
+    if (process.env.PILL_SHOT) await t.page.locator(".graphics").screenshot({ path: process.env.PILL_SHOT });
+    await t.click(3, 2);
+    await t.page.locator(".tool-guide-picked").waitFor({ state: "detached" });
+    // Verktøyet er ferdig og venter på et nytt par: instruksen er tilbake.
+    await region.getByText("Klikk to punkter.").waitFor();
+  });
+
   it("lar synlighetsprikken beholde formen", async () => {
     // Prikken som ren skive; med mønstre (standard) tegnes formen i stedet.
     await t.page.evaluate(() => localStorage.setItem("skolecas.patterns", "off"));

@@ -105,7 +105,7 @@ pub use skolecas_num::Viewport;
 pub use skolecas_sheet as spreadsheet;
 pub use space::{Solid, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue};
 pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};
-pub use tools::{Click, Tool, ToolOutcome, ToolSession};
+pub use tools::{Click, NextPick, Tool, ToolOutcome, ToolSession};
 pub use value::{AngleArc, AngleValue, GeoValue, Line};
 
 /// Identifikator for et objekt i konstruksjonen.

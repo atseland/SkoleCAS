@@ -52,7 +52,7 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A38 | Høyreklikk på objekter: ikoner og hurtigtaster (Gi nytt navn, Dupliser, Egenskaper, Slett). | Menystilen er felles, men objektmenyen i `AlgebraRow` mangler ikoner og hurtigtaster, og Ctrl+D/Ctrl+I/F2 er ikke bundet. Backlog. | [agent] (4D) |
 | A39 | Matematisk tastatur. | Over grafikken (fra x = 464, 324 høyt); i Kalkulator dokket i panelet. | [bruker], fra designet |
 | A40 | Designet viser ingen verktøykolonne i 3D. | 3D-verktøyene nås via «Verktøy» i korthodet (samme Alle verktøy-vindu) med hjelpepille, så ingen funksjon forsvinner. | [agent] (5) |
-| A41 | Geometri: klikk på et kjerneverktøy med varianter. | Velger husket variant og åpner variantmenyen. Hjelpepillen viser fast hint og «n valgt», ikke dynamisk «A er valgt …» (krever motorstøtte). | [agent] (5) |
+| A41 | Geometri: klikk på et kjerneverktøy med varianter. | Velger husket variant og åpner variantmenyen. Hjelpepillen viser «A er valgt. Velg ett punkt til.» etter første valg (motoren sender `selectedNames` og `next`; bare innebygde planverktøy har neste-steg, egne og 3D-verktøy viser navn + vanlig hint). Løst 2026-12-08. | [agent] (5) |
 | A42 | 3D: designets tegning (trinnvis gjennomsiktighet, radialt kulefyll, stiplede skjulte kanter). | Delvis: flater og legemer gjennomsiktige (maks 22 %), farger etter design. Resten ikke bygget. «Roter» lagt til visningsknappene; innstillinger og akser er skjult. Navn i 3D er sans-serif (DOM-overlegg). | [agent] (5/6a) |
 | A43 | Steg for steg: definisjoner med matte kuttes med … ved 640 px. | Akseptert i natt. Backlog. | [agent] (5) |
 | A44 | «Lag nytt verktøy» og «Administrer verktøy». | Finnes både i Arkiv og i Alle verktøy. | [agent] (5) |

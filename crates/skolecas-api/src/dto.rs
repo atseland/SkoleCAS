@@ -469,6 +469,16 @@ pub enum ToolStatus {
     Error,
 }
 
+/// Hva neste valg i et verktøy bør være.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NextPickDto {
+    Point,
+    Object,
+    /// Et objekt eller et punkt.
+    Either,
+}
+
 /// Svaret på et klikk med et verktøy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -476,8 +486,12 @@ pub struct ToolResult {
     pub status: ToolStatus,
     /// Eksisterende objekter som er valgt så langt.
     pub selected: Vec<u64>,
+    /// Navnene på `selected`, i samme rekkefølge, til hjelpepillen.
+    pub selected_names: Vec<String>,
     /// Antall valg så langt, også punkter som først lages når verktøyet fullføres.
     pub picks: usize,
+    /// Hva neste valg bør være, når verktøyet venter på mer og vet det.
+    pub next: Option<NextPickDto>,
     pub created: Vec<u64>,
     pub error: Option<ErrorDto>,
     /// Spørsmålet når `status` er [`ToolStatus::NeedsValue`].
