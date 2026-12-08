@@ -162,7 +162,7 @@ pub const SUPERSEDABLE_COMMANDS: &[&str] =
 pub const SHELL_COMMANDS: &[&str] = &["check_before_closing", "close_window"];
 
 /// Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler.
-pub const POINT_LABEL_PX: f64 = 14.0;
+pub const POINT_LABEL_PX: f64 = 21.0;
 /// Lengden på sporet til en glider i grafikkfeltet, i skjermpiksler.
 pub const SLIDER_PX: f64 = 140.0;
 /// Radien til gliderknotten, i skjermpiksler.

@@ -275,7 +275,7 @@ export const CUSTOM_TOOL_PREFIX = "custom:";
 export const EXAM_MODE_ENABLED = false;
 
 /** Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler. */
-export const POINT_LABEL_PX = 14;
+export const POINT_LABEL_PX = 21;
 /** Lengden på sporet til en glider i grafikkfeltet, i skjermpiksler. */
 export const SLIDER_PX = 140;
 /** Radien til gliderknotten, i skjermpiksler. */

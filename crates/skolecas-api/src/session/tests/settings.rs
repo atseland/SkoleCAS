@@ -201,7 +201,7 @@ fn properties_apply_to_several_objects_and_survive_saving() {
     // Ett angresteg for hele endringen.
     s.undo();
     s.undo();
-    assert_eq!(s.object_props(&[a])[0].color, "--obj-5");
+    assert_eq!(s.object_props(&[a])[0].color, "--geo-ink");
     assert_eq!(s.object_props(&[b])[0].condition, "");
 
     let bad = ObjectPatch { condition: Some("ukjent_1 > 0".into()), ..ObjectPatch::default() };

@@ -36,7 +36,7 @@ const TEXT_PX: f32 = 16.0;
 fn dash_pattern(dash: Dash) -> Option<Vec<f32>> {
     match dash {
         Dash::Auto | Dash::Solid => None,
-        Dash::Dashed => Some(vec![8.0, 5.0]),
+        Dash::Dashed => Some(vec![10.0, 7.0]),
         Dash::Dotted => Some(vec![2.0, 4.0]),
         Dash::DashDot => Some(vec![10.0, 4.0, 2.0, 4.0]),
     }

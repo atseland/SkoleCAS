@@ -16,7 +16,7 @@ use crate::naming::{auto_name, is_valid_name, typed_number_name};
 use crate::search::WHOLE_LINE;
 use crate::style::PALETTE;
 use crate::symbolic::{self, StateLookup};
-use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, SliderSpec};
+use crate::{Construction, Dash, Definition, GeoError, ObjectId, ObjectKind, SliderSpec};
 
 /// Flest punkter ett forslag lager.
 const MAX_SUGGESTED: usize = 50;
@@ -248,21 +248,25 @@ impl Construction {
     /// Utseendet et inntastet objekt får: glider på frie tall og, for nye objekter, farge etter
     /// tur.
     fn dress(&mut self, id: ObjectId, new: bool) -> Result<(), GeoError> {
-        let colored = {
-            let used = self.objects().filter(|o| o.id < id).count();
-            PALETTE[used % PALETTE.len()]
+        // Fargen og strektypen går etter tur blant objektene som får egen farge: første kurve
+        // matte og heltrukket, andre fysikk og stiplet, så punktert og strekpunkt.
+        let curve = |k: ObjectKind| {
+            matches!(k, ObjectKind::Function | ObjectKind::Equation | ObjectKind::Curve)
         };
+        let own = self.get(id).map(|o| curve(o.kind)).unwrap_or(false);
+        let used = self
+            .objects()
+            .filter(|o| o.id < id && takes_palette(o) && curve(o.kind) == own)
+            .count();
+        let colored = PALETTE[used % PALETTE.len()];
+        let dash = [Dash::Auto, Dash::Dashed, Dash::Dotted, Dash::DashDot][used % 4];
         self.edit(|state| {
             let object = state.get_mut(id)?;
-            if new
-                && (object.kind.is_sampled()
-                    || matches!(object.kind, ObjectKind::Surface | ObjectKind::Curve3)
-                    // Innskrevne likninger får farge etter tur, konstruerte ikke.
-                    || (object.kind == ObjectKind::Conic
-                        && matches!(object.definition, Definition::Expression(_)))
-                    || matches!(object.kind, ObjectKind::Number | ObjectKind::List))
-            {
+            if new && takes_palette(object) {
                 object.style.color = colored.to_owned();
+                if curve(object.kind) {
+                    object.style.look.dash = dash;
+                }
             }
             // Navnet ville stått midt i retningsfeltet.
             if new && object.definition.expr().is_some_and(crate::ode::is_field) {
@@ -810,4 +814,14 @@ impl Construction {
         }
         Ok(created)
     }
+}
+
+/// Objekter som får farge etter tur (og strektype, for kurver) når de skrives inn.
+fn takes_palette(object: &crate::GeoObject) -> bool {
+    object.kind.is_sampled()
+        || matches!(object.kind, ObjectKind::Surface | ObjectKind::Curve3)
+        // Innskrevne likninger får farge etter tur, konstruerte ikke.
+        || (object.kind == ObjectKind::Conic
+            && matches!(object.definition, Definition::Expression(_)))
+        || matches!(object.kind, ObjectKind::Number | ObjectKind::List)
 }
