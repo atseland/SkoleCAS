@@ -304,6 +304,7 @@ button.primary {
   flex-direction: column;
   min-width: 180px;
   min-height: 0;
+  background: var(--flate);
 }
 
 .panel > h2 {
@@ -326,6 +327,25 @@ button.primary {
 .panel-cas,
 .panel-tools {
   min-width: 240px;
+}
+
+/* Vist matematikk settes i STIX Two Text med kursive variabler, ikke i KaTeX sine egne skrifter.
+   Store operatorer, parenteser og rottegn beholder KaTeX sine størrelsesskrifter (Size1–4, AMS). */
+.katex,
+.katex .mathrm,
+.katex .textrm,
+.katex .mathbf,
+.katex .textbf {
+  font-family: var(--font-matte);
+  font-variant-numeric: lining-nums;
+}
+
+.katex .mathnormal,
+.katex .mathit,
+.katex .textit,
+.katex .mathbfit {
+  font-family: var(--font-matte);
+  font-style: italic;
 }
 
 /* Formler ruller sidelengs i smale paneler i stedet for å brytes midt i. */
@@ -442,6 +462,7 @@ button.primary {
   overflow-x: auto;
   overflow-y: hidden;
   border: 0;
+  background: transparent;
   text-align: left;
   cursor: text;
 }
