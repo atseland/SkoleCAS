@@ -223,8 +223,8 @@ export default function AlgebraRow(props: {
     {
       items: [
         {
-          label: t("row.delete"),
-          short: object().name ? t("row.deleteNamed", { name: object().name! }) : undefined,
+          // Navnet står i valget, som i designet; synlig tekst og tilgjengelig navn er like.
+          label: object().name ? t("row.deleteNamed", { name: object().name! }) : t("row.delete"),
           icon: MENU_ICONS.delete,
           shortcut: shortcut("delete"),
           run: remove,

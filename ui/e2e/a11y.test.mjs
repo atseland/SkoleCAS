@@ -306,7 +306,7 @@ const SCENARIOS = {
     await t.rpc("cas_eval", { row: 1, text: "p(x) := x^2", mode: "exact" });
     await seed(["A = (0, 0)", "B = (2, 0)", "s = Linjestykke(A, B)", "h(x) = 1/0"]);
     await t.page.getByRole("button", { name: /^Meny for A =/ }).click();
-    await t.page.getByRole("menuitem", { name: "Slett", exact: true }).click();
+    await t.page.getByRole("menuitem", { name: /^Slett [A-Za-z]$/ }).click();
     await t.page.locator(".toasts").getByRole("button", { name: "Angre" }).waitFor();
     await t.page.locator(".cas-only").waitFor();
     await check(`${name}: algebra`);
