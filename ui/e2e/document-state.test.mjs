@@ -358,6 +358,8 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.app("CAS");
     await enter(casField(1), "p(x) := x^2");
     await t.page.locator(".cas-row").first().locator(".cas-tag", { hasText: "Definisjon" }).waitFor();
+    // En funksjon fra CAS tegnes med en gang; skjult står den bare i CAS, og merknaden vises.
+    await t.rpc("cas_show", { row: 1, shown: false });
     await t.app("Graf");
     const note = t.page.locator(".cas-only");
     await note.getByText("p", { exact: true }).waitFor();
