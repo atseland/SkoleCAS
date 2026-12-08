@@ -5,7 +5,7 @@ import { createEffect, createSignal, For, Match, on, Show, Switch } from "solid-
 import { language, t } from "../i18n";
 import type { Chunk } from "../python/consoleModel";
 import type { FigureData } from "../python/runner";
-import { onMac } from "../shortcuts";
+import { onMac, shortcut } from "../shortcuts";
 import type { ImageSource } from "./PythonFigureActions";
 import PythonErrorCard from "./PythonErrorCard";
 import PythonFigure from "./PythonFigure";
@@ -90,7 +90,14 @@ export default function PythonConsole(props: {
             <p class="python-empty-title">{t("python.empty.title")}</p>
             <p class="hjelp">
               {t("python.empty.before")}
-              <span class="tast">{onMac() ? "⌘" : "Ctrl"}</span> + <span class="tast">{onMac() ? "Return" : "Enter"}</span>
+              <For each={shortcut("run").shown.split("+")}>
+                {(key, i) => (
+                  <>
+                    {i() > 0 && " + "}
+                    <span class="tast">{key}</span>
+                  </>
+                )}
+              </For>
               {t("python.empty.after")}
             </p>
           </div>

@@ -9,6 +9,9 @@ import { readableFigure, type Marker, type ReadableFigure, type ReadableSeries }
 import { FigureActions, type ImageSource } from "./PythonFigureActions";
 import { settings } from "./pythonSettings";
 
+/** Eksemplet under «Slik gjør du det selv i koden»: kode, ikke tekst som oversettes. */
+const HOW_CODE = 'plt.plot(x, y, linewidth=4, marker="o", linestyle="--")';
+
 type FigureChunk = Extract<Chunk, { kind: "figure" }>;
 
 const FONT = "'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif";
@@ -191,7 +194,7 @@ function Custom() {
         </div>
         <Show when={how()}>
           <p>{t("python.custom.howText")}</p>
-          <pre class="mono python-custom-code">plt.plot(x, y, linewidth=4, marker="o", linestyle="--")</pre>
+          <pre class="mono python-custom-code">{HOW_CODE}</pre>
         </Show>
       </div>
     </div>

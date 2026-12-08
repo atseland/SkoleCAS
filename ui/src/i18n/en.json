@@ -1087,6 +1087,7 @@
   "python.files.startFileShort": "start file",
   "python.program.label": "Program: open, export and share",
   "python.leaveHint": "{esc} then {tab} leaves the editor",
+  "python.key.esc": "Esc",
   "python.position": "Line {line}, column {column}",
   "python.splitterFull": "The result has the full width",
   "python.splitterHint": "Drag, or use the arrow keys, to change the width. Double-click gives the result the full width."

@@ -606,9 +606,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
         <div class="kodefot">
           <Show when={editorFocused()}>
             <span class="python-leave-hint" aria-hidden="true">
-              <span class="tast">Esc</span>
+              <span class="tast">{t("python.key.esc")}</span>
               {leaveHint()[1]}
-              <span class="tast">Tab</span>
+              <span class="tast">{"Tab"}</span>
               {leaveHint()[2]}
             </span>
           </Show>

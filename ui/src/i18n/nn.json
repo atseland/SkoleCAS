@@ -1087,6 +1087,7 @@
   "python.files.startFileShort": "startfil",
   "python.program.label": "Program: opne, eksporter og del",
   "python.leaveHint": "{esc} og så {tab} går ut av editoren",
+  "python.key.esc": "Esc",
   "python.position": "Linje {line}, kolonne {column}",
   "python.splitterFull": "Resultatet har heile breidda",
   "python.splitterHint": "Dra, eller bruk piltastane, for å endre breidda. Dobbeltklikk gir resultatet heile breidda."
