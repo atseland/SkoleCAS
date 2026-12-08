@@ -36,6 +36,13 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A22 | Paneler med fast bredde; ingen dragbar delelinje utenom Python («Tilpass oppsett» er avviklet). | Fjernet `Splitter`. Under 900 px stables kortene. | [agent] (2S) |
 | A23 | Filknappen har synlig navn og status. | Tilgjengelig navn «Arkiv: navn status», bygget av synlig tekst (axe-krav). | [agent] (2S) |
 | A24 | «Nylige filer» er ikke tegnet i Arkiv. | Beholdt i Arkiv. | [agent] (2S) |
+| A25 | Python-delelinjen står 55/45 i designet. | 50/50 foreløpig: standarden ligger i Rust-DTO-en `PythonSettings`. Backlog. | [agent] (3P) |
+| A26 | Python har ingen egen visningsknapp i designet. | Ikonknapp «Valg for Python» beholdt med bare Python-spesifikke valg; resten ligger i toppfeltets Visning. Kopier som bilde og Slett fil i ⋯-menyen. | [agent] (3P) |
+| A27 | Lettlest: designet har to `py-lettlest`-farger. | Flere serier får en egen utvidet palett. Søyle-, kake- og flerakse-figurer vises som originalen uten merknad. | [agent] (3P) |
+| A28 | Python-skriftstørrelsen følger nå den globale tekststørrelsen og Storskjerm. | `PythonSettings.fontSize`/`fontSizeLarge` brukes ikke lenger av UI. Backlog: fjern fra DTO. | [agent] (3P) |
+| A29 | Klikk på en kalkulatorrad setter inn svaret (designet). | Å hente tilbake uttrykket ved klikk er erstattet; pil opp og «Forrige» finnes fortsatt. | [bruker], fra designet |
+| A30 | Sannsynlighet: designet viser 3–4 desimaler og y-trinn 0.05. | Tallene kommer fra Rust (6/10 siffer, trinn 0.1). Backlog. Valgt søyle er fylt, de andre omriss, uten skravur. | [agent] (3K) |
+| A31 | Kumulativ/Normaltilnærming er knapper i designet. | Veksleknapper (`aria-pressed`) i stedet for avkrysning; fordelingsfanene er segment. | [bruker], fra designet |
 
 ## Ramme for natten
 
@@ -50,4 +57,5 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 |---|---|---|
 | 1 | F: tokens, fonter, basisstil. R: Rust/kontrakt (8 arbeidsområder, nye innstillinger) | flettet (e981f8b, bcf9b2f) |
 | 2 | Skall: toppfelt, Visning, Arkiv, faste oppsett, panelhode, harness | flettet (ca89835) |
-| 3 | P: Python. G: Graf/Utforsk og CAS. K: Kalkulator og Sannsynlighet | startet |
+| 3 | P: Python. G: Graf/Utforsk og CAS. K: Kalkulator og Sannsynlighet | P og K flettet; G pågår |
+| 4 | R: Regneark. D: Innstillinger, Kommandohjelp, dialoger, høyreklikk, Lag nytt verktøy | startet |
