@@ -128,8 +128,9 @@ kurve til slippet. Den fine samplingen har et tak på 5 s.
   med og uten hukommelse. Treff teller ikke mot kalltaket. Målt med
   `cargo run --release -p skolecas-api --example bench_kjede` (a_0 … a_40, 500×500 px):
   `draw_list` 2,73 s → 0,12 s, `objects()` 26 ms → 0,7 ms, innskriving av de 41 objektene 38 ms →
-  5 ms. a_14 … a_40 får nå verdi og tegnes (før: «vet ikke»). `bench_interaktiv a b d f` er
-  uendret innen støyen (medianene ±0,01 ms).
+  5 ms. a_14 … a_40 får nå verdi og tegnes (før: «vet ikke»). `bench_interaktiv a b`, tre
+  kjøringer før og etter: motorsteget har samme median (høyst 0,06 ms forskjell) og p95 innen
+  støyen; `d` og `f`, én kjøring: samme median.
 - **Kalltaket**: når en utregning når taket for dybde eller antall funksjonskall
   (`skolecas-geo/src/expression.rs`), merker `GeoEnv` det. Grafsamplingen stopper da og tegner ikke
   objektet. Sjekken av funksjoner av én variabel (`flow::no_graph`) stopper ved første punkt som
