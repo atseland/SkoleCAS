@@ -624,7 +624,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   arbeidsflaten bygges opp på nytt.
 - **Kontrakten genereres.** `ui/src/generated/` skrives fra Rust og redigeres aldri for hånd. En ny
   rpc-kommando føres i `skolecas_api::contract` (`READ_COMMANDS` eller `WRITE_COMMANDS`, eventuelt
-  `SUPERSEDABLE_COMMANDS`/`SHELL_COMMANDS`), og lesekommandoer får eksempelargumenter i
+  `SUPERSEDABLE_COMMANDS`/`SUPERSEDABLE_READS`/`SHELL_COMMANDS`), og lesekommandoer får eksempelargumenter i
   `tests/contract/commands.rs`. En ny DTO føres i `TYPES` i `tests/contract/main.rs`; et svar skrives som en type
   med `Serialize`, ikke med `json!`, og et felt med faste verdier som en enum. Skriv filene
   med `UPDATE_TS=1 cargo test -p skolecas-api --test contract`; testen feiler ved drift.
