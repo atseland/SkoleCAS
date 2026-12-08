@@ -225,7 +225,7 @@ fn python_display_options_default_are_cleaned_and_survive_a_restart() {
         settings(&mut host),
         json!({
             "completion": true, "completionKeywords": true, "liveCheck": true, "wrap": false,
-            "large": false, "layout": "auto", "verbosity": "summary", "fontSize": 15,
+            "layout": "auto", "verbosity": "summary", "fontSize": 15,
             "fontSizeLarge": 24, "split": 50
         })
     );
@@ -252,4 +252,32 @@ fn python_display_options_default_are_cleaned_and_survive_a_restart() {
         (&python["layout"], &python["fontSize"], &python["wrap"]),
         (&json!("auto"), &json!(15), &json!(true))
     );
+}
+
+#[test]
+fn app_wide_display_options_default_are_cleaned_and_migrate_old_files() {
+    let dir = TempDir::new();
+    let data = dir.join("data");
+    fs::create_dir_all(&data).unwrap();
+    let load = |data: &std::path::Path| {
+        call(&mut Host::new(Some(data.to_path_buf())), "app_settings", json!({})).unwrap()
+    };
+    let fresh = load(&data);
+    assert_eq!(
+        (&fresh["hiddenApps"], &fresh["dyslexia"], &fresh["largeScreen"], &fresh["pythonFigures"]),
+        (&json!([]), &json!(false), &json!(false), &json!("asPython"))
+    );
+    // Gammel fil: Storskjerm lå under python.
+    fs::write(data.join("settings.json"), json!({ "python": { "large": true } }).to_string())
+        .unwrap();
+    assert_eq!(load(&data)["largeScreen"], true);
+    // Ukjente id-er filtreres bort, og minst ett arbeidsområde er synlig.
+    let hidden = json!({ "hiddenApps": ["python", "nope", "python", "cas"], "dyslexia": "ja" });
+    fs::write(data.join("settings.json"), hidden.to_string()).unwrap();
+    let loaded = load(&data);
+    assert_eq!(loaded["hiddenApps"], json!(["cas", "python"]));
+    assert_eq!(loaded["dyslexia"], false);
+    let all = json!({ "hiddenApps": ["cas", "graph", "geometry", "threeD", "sheet", "python", "probability", "calculator"] });
+    fs::write(data.join("settings.json"), all.to_string()).unwrap();
+    assert_eq!(load(&data)["hiddenApps"].as_array().unwrap().len(), 7);
 }

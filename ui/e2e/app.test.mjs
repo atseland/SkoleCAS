@@ -355,9 +355,10 @@ describe("SkoleCAS i nettleseren", () => {
         "Graf",
         "Geometri",
         "3D",
+        "Regneark",
+        "Python",
         "Sannsynlighet",
         "Kalkulator",
-        "Python",
       ]);
       assert.equal(await current(), "CAS");
       const side = await sideButtons().allTextContents();

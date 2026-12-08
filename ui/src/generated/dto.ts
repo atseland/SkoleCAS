@@ -516,6 +516,9 @@ export type PythonLayout = "auto" | "side" | "stacked";
 /** Hvor mye av kjøringen som leses opp. */
 export type PythonVerbosity = "all" | "summary" | "status";
 
+/** Hvordan figurer fra Python (matplotlib) vises. */
+export type PythonFigures = "asPython" | "readable";
+
 /** Visningsvalgene i Python-delappen. De gjelder appen, ikke dokumentet. */
 export interface PythonSettings {
   /** Forslag mens man skriver. */
@@ -526,8 +529,6 @@ export interface PythonSettings {
   liveCheck: boolean;
   /** Bryt lange linjer. */
   wrap: boolean;
-  /** Storskjerm: større tekst og alltid linjebryting. */
-  large: boolean;
   layout: PythonLayout;
   verbosity: PythonVerbosity;
   /** En av `PYTHON_FONT_SIZES`. */
@@ -547,6 +548,20 @@ export interface AppSettings {
   defaults: DocSettings;
   /** Visningsvalgene i Python-delappen. */
   python: PythonSettings;
+  /**
+   * Id-er (se `app_ids`) på arbeidsområder som er skjult i toppfeltet. Minst ett er alltid
+   * synlig.
+   */
+  hiddenApps: string[];
+  /** Lesemodus for dysleksi. */
+  dyslexia: boolean;
+  /**
+   * Storskjerm: stor tekst og tykke streker for tavle og prosjektor. Gjelder hele appen og er
+   * eneste kilde; Python-delappen leser den også.
+   */
+  largeScreen: boolean;
+  /** Hvordan figurer fra Python vises. */
+  pythonFigures: PythonFigures;
 }
 
 export interface PanelSize {

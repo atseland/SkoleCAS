@@ -7,6 +7,7 @@
   "app.probability": "Probability",
   "app.calculator": "Calculator",
   "app.python": "Python",
+  "app.sheet": "Spreadsheet",
   "header.perspectives": "Perspectives",
   "header.panels": "Panels in the layout",
   "header.reset": "Reset layout",
