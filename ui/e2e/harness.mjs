@@ -330,7 +330,16 @@ export async function start({ args = [] } = {}) {
   const tool = async (name) => {
     await idle();
     const direct = page.getByRole("button", { name, exact: true });
-    if (await direct.count()) return press(direct);
+    if (await direct.count()) {
+      await press(direct);
+      // Knapper med varianter åpner også en meny ved siden av; den lukkes, så den ikke ligger over figuren.
+      const menu = page.getByRole("menu");
+      if (await menu.count()) {
+        await page.keyboard.press("Escape");
+        await menu.waitFor({ state: "detached" });
+      }
+      return;
+    }
     const all = page.getByRole("dialog", { name: "Alle verktøy", exact: true });
     if (!(await all.count())) {
       const opener = page.getByRole("button", { name: "Alle verktøy", exact: true });

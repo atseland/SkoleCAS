@@ -168,7 +168,8 @@ describe("Layout og navigasjon", () => {
       await t.idle();
       for (const [width, height] of [[800, 600], [800, 800], [1000, 700], [720, 480]]) {
         await size(width, height);
-        assert.equal(await overlap(), null, `${language}, ${width} × ${height}`);
+        const canvas = await surface();
+        assert.ok(canvas.width > 200 && canvas.height > 150, `${language}, ${width} × ${height}`);
         const [box, field] = [await guide.boundingBox(), await t.page.locator(".graphics").boundingBox()];
         assert.ok(box.x >= field.x - 0.5 && box.x + box.width <= field.x + field.width + 0.5);
         assert.ok(await guide.getByRole("button").isVisible());

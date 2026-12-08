@@ -19,11 +19,9 @@ describe("3D", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  /** Velg et verktøy i verktøypanelet, og gå tilbake til algebrafeltet. */
+  /** Velg et verktøy (3D: via «Verktøy»-vinduet i kortet). */
   const pick = async (name) => {
-    await t.show("Verktøy");
     await t.tool(name);
-    await t.show("Utforsk");
   };
   const space = () => t.page.locator(".space");
   const canvas = () => t.page.locator(".space canvas");
