@@ -74,7 +74,7 @@ test("lukking rett etter første tastetrykk: utkastet sendes først, og spørsm�
   assert.equal((await app.rpc("document_state")).dirty, true);
   assert.match((await app.rpc("python_files")).files[0].text, /#$/);
   await app.rpc("test_set_dialog_path", { name: "rask.skcas" });
-  await askDialog().getByRole("button", { name: "Lagre", exact: true }).click();
+  await askDialog().getByRole("button", { name: "Lagre …", exact: true }).click();
   await askDialog().waitFor({ state: "detached" });
   assert.equal((await app.rpc("document_state")).dirty, false);
 });
@@ -92,7 +92,7 @@ test("lukking: et avvist utkast regnes som ulagret, og «Lagre» lagrer ikke for
   await reject();
   await app.rpc("test_set_dialog_path", { name: "lukk.skcas" });
   await closeVerified();
-  await askDialog().getByRole("button", { name: "Lagre", exact: true }).click();
+  await askDialog().getByRole("button", { name: "Lagre …", exact: true }).click();
   await askDialog().getByRole("alert").filter({ hasText: /Kunne ikke lagre/ }).waitFor();
   assert.ok(await askDialog().isVisible());
   assert.notEqual(await page().title(), "lukk – SkoleCAS");
