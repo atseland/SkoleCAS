@@ -151,6 +151,17 @@ def _legend(legend, renderer, height):
     }
 
 
+def _scatter_style(collection):
+    """Gjennomsiktigheten matplotlib satte, og om alle punktene ser like ut. Med fargekart eller ulike
+    farger og størrelser per punkt mister «Lettlest» data ved å bruke én farge; da vises originalen."""
+    colors = {tuple(round(float(v), 4) for v in row) for row in collection.get_facecolors()}
+    sizes = {round(float(v), 4) for v in collection.get_sizes()}
+    alpha = collection.get_alpha()
+    if alpha is None:
+        alpha = next(iter(colors))[3] if len(colors) == 1 else 1.0
+    return {"alpha": float(alpha), "uniform": collection.get_array() is None and len(colors) <= 1 and len(sizes) <= 1}
+
+
 def _marker(collection):
     """Formen på punktene i et scatter, normalisert (diameter 1) som banen matplotlib bruker."""
     path = collection.get_paths()[0]
@@ -208,7 +219,7 @@ def _axes_layout(ax, renderer, width, height):
             if math.isfinite(x) and math.isfinite(y):
                 points.append([round(x, 6), round(y, 6), float(sizes[i % len(sizes)]) if len(sizes) else 36.0])
         if points:
-            scatters.append({"name": _label(c), "points": points, "marker": _marker(c)})
+            scatters.append({"name": _label(c), "points": points, "marker": _marker(c), **_scatter_style(c)})
     texts = []
     for text in ax.texts:
         if isinstance(text, Annotation) or not text.get_text():

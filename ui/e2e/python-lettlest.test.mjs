@@ -104,13 +104,27 @@ test("logaritmisk akse: 10-potenser og små merker mellom, samme akse", async ()
   assert.equal(yTicks.filter((v) => v >= 5).length, 6);
 });
 
-test("mange punkter: alle punktene, samme form, tynn hvit kant, ingen gjennomsiktighet", async () => {
+test("mange punkter: alle punktene med matplotlibs gjennomsiktighet, uten hvit kant", async () => {
   await draw(CASES.scatter);
+  const points = svg().locator("g[clip-path] > path");
+  assert.equal(await points.count(), 5000, "hvert punkt er et eget element, så de legger seg oppå hverandre");
+  const style = await points.first().evaluate((p) => [p.getAttribute("fill-opacity"), p.getAttribute("stroke")]);
+  assert.deepEqual(style, ["0.4", "none"]);
+});
+
+test("få punkter uten gjennomsiktighet: tynn hvit kant, alle punktene i én bane", async () => {
+  await draw(CASES.scatterSmall);
   const path = svg().locator("g[clip-path] > path");
   assert.equal(await path.count(), 1);
   assert.equal(await path.getAttribute("stroke"), "var(--py-bakgrunn)");
   assert.equal(await path.getAttribute("fill-opacity"), null);
-  assert.equal(await path.getAttribute("opacity"), null);
-  const d = await path.getAttribute("d");
-  assert.equal(d.split("M").length - 1, 5000);
+  assert.equal((await path.getAttribute("d")).split("M").length - 1, 4);
+});
+
+test("scatter med fargekart: vises som originalen, ikke tegnet på nytt", async () => {
+  await app.setCode(CASES.colormap);
+  await app.run();
+  await app.finished();
+  await app.page.locator(".python-figure img").waitFor();
+  assert.equal(await app.page.locator(".python-figure svg[data-readable]").count(), 0);
 });

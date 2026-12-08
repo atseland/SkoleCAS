@@ -48,4 +48,13 @@ plt.xlabel("x")
 plt.ylabel("y")
 plt.legend()
 plt.show()`,
+  scatterSmall: `${HEAD}
+plt.scatter([1, 2, 3, 4], [2, 4, 3, 5], s=60, label="Få")
+plt.legend()
+plt.show()`,
+  colormap: `${HEAD}
+x = np.linspace(0, 10, 200)
+plt.scatter(x, np.sin(x), c=x, cmap="viridis")
+plt.colorbar()
+plt.show()`,
 };

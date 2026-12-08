@@ -114,6 +114,10 @@ export interface LayoutAxes {
   lines: { name: string | null; points: ([number, number] | null)[] }[];
   scatters: {
     name: string | null;
+    /** Gjennomsiktigheten Python satte (1 = ingen). */
+    alpha: number;
+    /** Falsk med fargekart eller ulike farger eller størrelser per punkt. */
+    uniform: boolean;
     /** [x, y, størrelse i punkt²]. */
     points: [number, number, number][];
     marker: { vertices: [number, number][]; codes: number[] | null };

@@ -29,7 +29,7 @@ export interface ReadableSeries {
   marks: [number, number][];
   name: string;
   /** Punktsett: alle punktene som én bane, med matplotlibs form og størrelse. */
-  scatter: { d: string; filled: boolean; glyph: string } | null;
+  scatter: { ds: string[]; filled: boolean; glyph: string; alpha: number; edge: boolean } | null;
 }
 
 export interface PieceText {
@@ -103,6 +103,10 @@ const MAX_MARKS = 9;
 /** Flest punkter i punktsettene til sammen som tegnes på nytt; flere vises som originalen. Hvert punkt er
  *  ca. 90 tegn bane, så taket holder banen under 2 MB. */
 const MAX_POINTS = 20000;
+/** Flest gjennomsiktige punkter; hvert er et eget element i SVG-en. */
+const MAX_ALPHA_POINTS = 10000;
+/** Flest punkter i et punktsett som får tynn hvit kant; flere tette punkter blir et hvitt hull i midten. */
+const MAX_EDGE_POINTS = 500;
 
 const minus = (text: string) => text.replace("-", "−");
 
@@ -183,6 +187,11 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
   if (ys.some((s) => !s)) return null;
   const totalPoints = layout.axes.reduce((sum, a) => sum + a.scatters.reduce((s, c) => s + c.points.length, 0), 0);
   if (totalPoints > MAX_POINTS) return null;
+  const sets = layout.axes.flatMap((a) => a.scatters);
+  // Fargekart og ulike farger eller størrelser per punkt kan ikke vises med én farge uten å miste data.
+  if (sets.some((set) => !set.uniform)) return null;
+  // Gjennomsiktige punkter må være egne elementer for å legge seg oppå hverandre som i matplotlib.
+  if (sets.filter((set) => set.alpha < 1).reduce((sum, set) => sum + set.points.length, 0) > MAX_ALPHA_POINTS) return null;
 
   const k = w / 640;
   const [bx0, by0, bx1, by1] = first.box;
@@ -252,9 +261,11 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
         parts.push(markerPath(set.marker, px, py, Math.sqrt(area) * pxPerPoint));
       }
       s.scatter = {
-        d: parts.join(""),
+        ds: set.alpha < 1 ? parts : [parts.join("")],
         filled,
         glyph: markerPath(set.marker, 0, 0, 7 * k * 2),
+        alpha: set.alpha,
+        edge: set.alpha >= 1 && set.points.length <= MAX_EDGE_POINTS,
       };
       series.push(s);
       axisSeries[a].push(s);
@@ -306,8 +317,8 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
 
   // Større tekst tar mer plass enn matplotlib regnet med; da utvides lerretet utenfor figuren i stedet for
   // å flytte noe.
-  const leftNeed = Math.max(0, ...yAxes.filter((a) => a.side === "left").map((a) => 12 * k - (a.title ? a.titleX : box.x - 8 * k - 40 * k)));
-  const rightNeed = Math.max(0, ...yAxes.filter((a) => a.side === "right").map((a) => (a.title ? a.titleX : box.x + box.w + 8 * k + 40 * k) + 12 * k - w));
+  const leftNeed = Math.max(0, ...yAxes.filter((a) => a.side === "left").map((a) => 16 * k - (a.title ? a.titleX : box.x - 8 * k - 40 * k)));
+  const rightNeed = Math.max(0, ...yAxes.filter((a) => a.side === "right").map((a) => (a.title ? a.titleX : box.x + box.w + 8 * k + 40 * k) + 16 * k - w));
   const xlabelY = Math.max(h - 6 * k, box.y + box.h + 46 * k);
   const view = { x: -leftNeed, y: 0, w: w + leftNeed + rightNeed, h: Math.max(h, first.xlabel ? xlabelY + 6 * k : h) };
 

@@ -164,14 +164,14 @@ function ReadableSvg(props: { figure: ReadableFigure; label: string; id: string 
             <Show when={axis.title}>
               {(title) => (
                 <g transform={`translate(${axis.titleX} ${f().box.y + f().box.h / 2}) rotate(${axis.side === "left" ? -90 : 90})`}>
-                  <Show when={axis.glyph}>
-                    {(glyph) => (
-                      <MarkerShape marker={glyph().marker} x={-(title().length * 20 * k() * 0.62) / 2 - 16 * k()} y={-6 * k()} color={glyph().color} k={k()} />
-                    )}
-                  </Show>
-                  <text text-anchor="middle" font-size={String(20 * k())} font-family={FONT} fill={axis.ink}>
-                    {title()}
-                  </text>
+                  <g transform={`translate(${-(title().length * 20 * k() * 0.58 + (axis.glyph ? 20 * k() : 0)) / 2} 0)`}>
+                    <Show when={axis.glyph}>
+                      {(glyph) => <MarkerShape marker={glyph().marker} x={0} y={-7 * k()} color={glyph().color} k={k()} />}
+                    </Show>
+                    <text x={axis.glyph ? 18 * k() : 0} text-anchor="start" font-size={String(20 * k())} font-family={FONT} fill={axis.ink}>
+                      {title()}
+                    </text>
+                  </g>
                 </g>
               )}
             </Show>
@@ -217,13 +217,19 @@ function ReadableSvg(props: { figure: ReadableFigure; label: string; id: string 
               <For each={s.marks}>{([x, y]) => <MarkerShape marker={s.marker} x={x} y={y} color={s.color} k={k()} />}</For>
               <Show when={s.scatter}>
                 {(sc) => (
-                  <path
-                    d={sc().d}
-                    fill={sc().filled ? s.color : "none"}
-                    stroke={sc().filled ? "var(--py-bakgrunn)" : s.color}
-                    stroke-width={(sc().filled ? 1 : 2.5) * k()}
-                    stroke-linejoin="round"
-                  />
+                  <For each={sc().ds}>
+                    {(d) => (
+                      <path
+                        d={d}
+                        fill={sc().filled ? s.color : "none"}
+                        fill-opacity={sc().alpha < 1 ? sc().alpha : undefined}
+                        stroke={sc().filled ? (sc().edge ? "var(--py-bakgrunn)" : "none") : s.color}
+                        stroke-width={(sc().filled ? 1 : 2.5) * k()}
+                        stroke-opacity={sc().alpha < 1 && !sc().filled ? sc().alpha : undefined}
+                        stroke-linejoin="round"
+                      />
+                    )}
+                  </For>
                 )}
               </Show>
             </>
