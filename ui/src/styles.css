@@ -65,6 +65,11 @@
   line-height: 1.8;
 }
 
+:root[data-dysleksi] :is(.katex, .field, input[role="combobox"], .cm-editor, .python-panel) {
+  letter-spacing: normal;
+  word-spacing: normal;
+}
+
 
 * {
   box-sizing: border-box;
@@ -89,6 +94,19 @@ input,
 select {
   font: inherit;
   color: inherit;
+}
+
+/* Alt eleven skriver står i mono. */
+.field,
+input[role="combobox"] {
+  font-family: var(--font-mono);
+}
+
+/* Titler i panel og dialog står i display. */
+.panel > h2,
+dialog h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 
 button,
@@ -162,7 +180,9 @@ button.primary {
   height: 100%;
 }
 
+/* Midlertidig: toppfeltet beholder den gamle skriftstørrelsen til det bygges om etter designet. */
 .topbar {
+  font-size: 14px;
   display: flex;
   align-items: center;
   gap: 12px;

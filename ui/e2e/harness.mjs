@@ -376,6 +376,20 @@ export async function start({ args = [] } = {}) {
   async function emulateMedia(change) {
     media = { ...media, ...change };
     await page.emulateMedia(change);
+    // «Som systemet» løses i appen (theme.ts) når nettleseren melder at fargevalget er endret; vent
+    // til roten har fått det nye temaet, så neste lesing ikke ser det gamle.
+    if (change.colorScheme && change.colorScheme !== "no-preference" && page.url().startsWith(url)) {
+      await page
+        .waitForFunction(
+          (scheme) => {
+            const chosen = localStorage.getItem("skolecas.theme");
+            return (chosen && chosen !== "system") || document.documentElement.dataset.theme === scheme;
+          },
+          change.colorScheme,
+          { timeout: 5000 },
+        )
+        .catch(() => undefined);
+    }
   }
 
   /** Last siden på nytt og vent til oppstarten er ferdig. */

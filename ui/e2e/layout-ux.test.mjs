@@ -109,6 +109,9 @@ describe("Layout og navigasjon", () => {
   });
 
   it("lar tilstandene til delelinjen og synlighetsprikken beholde formen", async () => {
+    // Prikken som ren skive; med mønstre (standard) tegnes formen i stedet.
+    await t.page.evaluate(() => localStorage.setItem("skolecas.patterns", "off"));
+    await t.reload();
     await t.type("f(x) = x^2");
     const look = (locator) =>
       locator.evaluate((e) => {
