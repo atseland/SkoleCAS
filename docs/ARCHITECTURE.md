@@ -204,7 +204,7 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
   > ikke besluttet. I prøven gir verktøyene i CAS-fanens grafikk CAS-rader som eier objektet, og
   > målinger på objekter som er skrevet inn, regnes eksakt.
 
-  Dette gjelder til videre:
+  Reglene under gjelder til noe annet er besluttet:
   - Glidere lages bare eksplisitt. `Construction::input`/`edit_input` avviser navn som ikke er
     definert med `GeoError::UndefinedNames` (`geo.undefinedName(s)`, med navnene som liste), og
     `input_with`/`edit_input_with` med `Sliders::Create` lager dem i samme angresteg. Feilen er en
