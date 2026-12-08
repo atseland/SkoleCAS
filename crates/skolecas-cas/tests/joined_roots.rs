@@ -85,4 +85,7 @@ fn solutions_are_written_with_or_not_as_a_set() {
     assert_eq!(display_text(&parse("{}").unwrap()), "{}");
     assert_eq!(display_text(&parse("{1, 2}").unwrap()), "{1, 2}");
     assert!(matches!(two, Expr::List(_)));
+    // En liste med likninger for ulike navn er ikke alternativer.
+    let list = display_text(&parse("{x = 1, y = 2}").unwrap());
+    assert!(!list.contains('∨'), "{list}");
 }

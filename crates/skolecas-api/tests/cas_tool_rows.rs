@@ -126,6 +126,28 @@ fn deleting_a_row_keeps_points_other_rows_use() {
 }
 
 #[test]
+fn deleting_a_row_keeps_points_a_calculation_row_uses() {
+    // Codex-review 2026-12-08: en regnerad som ikke vises i grafikken, mistet punktene sine.
+    let mut s = Session::new();
+    circle(&mut s);
+    assert!(matches!(s.cas_eval(2, "Avstand(A, B)", CasMode::Exact), CasResult::Ok { .. }));
+    assert!(s.cas_delete(1));
+    assert_eq!(names(&s), ["A", "B"]);
+    let row = &s.cas_rows()[0];
+    assert!(row.error.is_none(), "{row:?}");
+}
+
+#[test]
+fn a_tool_skips_names_rows_already_define() {
+    // Codex-review 2026-12-08: punktverktøyet ga et nytt punkt navnet til en uvist CAS-rad.
+    let mut s = Session::new();
+    assert!(matches!(s.cas_eval(1, "A = (1, 2)", CasMode::Exact), CasResult::Ok { .. }));
+    assert!(matches!(s.cas_eval(2, "a := 3", CasMode::Exact), CasResult::Ok { .. }));
+    cas(&mut s, "point", &[(5.0, 5.0)]);
+    assert_eq!(inputs(&s)[2], "B = (5, 5)");
+}
+
+#[test]
 fn editing_the_row_changes_the_object() {
     let mut s = Session::new();
     circle(&mut s);

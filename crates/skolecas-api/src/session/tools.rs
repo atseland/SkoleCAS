@@ -74,7 +74,11 @@ impl Session {
         // I CAS blir det verktøyet lager, en rad, og klikket og raden er ett angresteg.
         self.end_gesture();
         self.construction.begin_group();
+        // Nye objekter får ikke navn som en CAS-rad alt gir en verdi.
+        let rows = crate::document::rows(&self.construction);
+        self.construction.reserve_names(crate::cas_rows::defined_names(&rows));
         let mut result = self.plane_pick(&click.tool, pointed, click.x_range);
+        self.construction.reserve_names(Default::default());
         if result.status == ToolStatus::Created {
             let created: Vec<ObjectId> = result.created.iter().map(|id| ObjectId(*id)).collect();
             let decimals = pixel_decimals(click.units_per_px);

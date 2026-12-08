@@ -477,7 +477,7 @@ pub fn solution_groups(e: &Expr) -> Option<Vec<Vec<&Expr>>> {
     if items.is_empty() {
         return None;
     }
-    items
+    let groups: Vec<Vec<&Expr>> = items
         .iter()
         .map(|item| match item {
             Expr::List(inner) if !inner.is_empty() && inner.iter().all(is_binding) => {
@@ -486,7 +486,16 @@ pub fn solution_groups(e: &Expr) -> Option<Vec<Vec<&Expr>>> {
             single if is_binding(single) => Some(vec![single]),
             _ => None,
         })
-        .collect()
+        .collect::<Option<_>>()?;
+    // Enkle likninger er alternativer bare for samme ukjente: `{x = 1, y = 2}` er en liste med to
+    // likninger, ikke «x = 1 ∨ y = 2» (Codex-review 2026-12-08).
+    let unknown = |eq: &Expr| match eq {
+        Expr::Equation { lhs, .. } => Some((**lhs).clone()),
+        _ => None,
+    };
+    let singles: Vec<&Expr> = groups.iter().filter(|g| g.len() == 1).map(|g| g[0]).collect();
+    let same = singles.windows(2).all(|w| unknown(w[0]) == unknown(w[1]));
+    same.then_some(groups)
 }
 
 /// Løsningene skrevet etter hverandre: «x = -√2 ∨ x = √2». En løsning med flere ukjente står med

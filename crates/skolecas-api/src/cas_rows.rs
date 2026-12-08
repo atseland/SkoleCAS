@@ -1227,6 +1227,22 @@ fn free_points_of(c: &Construction, id: ObjectId) -> Vec<ObjectId> {
     parents.into_iter().filter(|p| is_free_point(c, *p)).collect()
 }
 
+/// Navnene radene gir en verdi (`A = (1, 2)`, `a := 3`, `f(x) := …`). Et verktøy i CAS gir ikke
+/// nye objekter disse navnene, så en rad lenger ned ikke viser til to ting med samme navn.
+pub(crate) fn defined_names(rows: &[Row]) -> BTreeSet<String> {
+    rows.iter()
+        .filter_map(|r| skolecas_expr::parse(&r.input).ok())
+        .filter_map(|e| match e {
+            Expr::Assign { name, .. } => Some(name),
+            Expr::Equation { lhs, .. } => match *lhs {
+                Expr::Symbol(name) => Some(name),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
+
 /// Objektene et verktøy har laget i CAS. Hovedobjektet (det første som ikke er et nytt fritt
 /// punkt, ellers punktet) blir en ny rad som viser det. Nye frie punkter rundes av til `decimals`
 /// desimaler, så raden kan skrive dem. Andre objekter verktøyet laget i tillegg (sidene i en
@@ -1293,7 +1309,7 @@ pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> bool {
 }
 
 /// Fjern objektet en rad viste, og de frie punktene det var laget av som ingenting annet bruker
-/// og ingen av `rows` (radene som er igjen) viser.
+/// og ingen av `rows` (radene som er igjen) viser eller regner med.
 pub(crate) fn withdraw_with_points(
     c: &mut Construction,
     rows: &[Row],
@@ -1301,10 +1317,15 @@ pub(crate) fn withdraw_with_points(
 ) -> Result<(), GeoError> {
     let points = c.find(name).map(|id| free_points_of(c, id)).unwrap_or_default();
     withdraw(c, name)?;
+    // En rad som ikke kan leses, kan bruke punktet; da står det igjen.
+    let uses = |r: &Row, point: &str| {
+        r.graphics.as_deref() == Some(point)
+            || skolecas_expr::parse(&r.input).map_or(true, |e| e.mentions(point))
+    };
     for p in points {
         let Some(point) = c.get(p).map(|o| o.name.clone()) else { continue };
-        let shown = rows.iter().any(|r| r.graphics.as_deref() == Some(point.as_str()));
-        if !shown && c.deletion_set(&[p]).len() == 1 {
+        let used = rows.iter().any(|r| uses(r, &point));
+        if !used && c.deletion_set(&[p]).len() == 1 {
             c.delete(p)?;
         }
     }

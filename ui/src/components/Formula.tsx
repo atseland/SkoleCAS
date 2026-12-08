@@ -7,15 +7,16 @@ import { appSettings } from "../prefs";
 /** `\vec` bruker et kombinerende tegn som nettleserne setter feil over en bokstav. */
 const MACROS = { "\\vec": "\\overrightarrow{#1}" };
 
-/** Sluttparenteser: et minus etter dem er regnetegn, ikke fortegn. */
-const CLOSERS = new Set([")", "]", "}", "|", "⟩", "‖"]);
+/** Tegnene et fortegn kan stå rett etter: sammenligninger, piler, «eller/og», åpne parenteser og
+    skilletegn. Etter alt annet (`)`, `!`, `⌋` …) er minus et regnetegn. */
+const BEFORE_SIGN = new Set(["=", "≈", "≠", "<", ">", "≤", "≥", "→", "⇒", "⇔", "∨", "∧", "(", "[", "{", ",", ";", ":"]);
 
 /** KaTeX legger fortegnet i `x ≈ -1.4` flatt etter `≈`, og nettleseren setter det da som
-    regnetegn med luft på begge sider. Står minus eller pluss rett etter et annet tegn (ikke en
-    sluttparentes), er det et fortegn og merkes som prefiks. */
+    regnetegn med luft på begge sider. Står minus eller pluss rett etter et av tegnene over, er
+    det et fortegn og merkes som prefiks. */
 const prefixSigns = (mathml: string) =>
   mathml.replace(/(<mo(?: [^>]*)?>([^<]*)<\/mo>)<mo>([−+])<\/mo>/g, (all, prev, op, sign) =>
-    CLOSERS.has(op) ? all : `${prev}<mo form="prefix">${sign}</mo>`,
+    BEFORE_SIGN.has(op) ? `${prev}<mo form="prefix">${sign}</mo>` : all,
   );
 
 export default function Formula(props: {

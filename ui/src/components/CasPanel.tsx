@@ -1,6 +1,6 @@
 // CAS-visningen: nummererte rader med hver sin inntasting og sitt svar. `$n` følger svaret på rad
 // n, `#n` kopierer det. Alt regnes ut i Rust.
-import { createEffect, createSignal, Index, Show } from "solid-js";
+import { createEffect, createSignal, Index, on, Show } from "solid-js";
 import { api, type CasMode, type Interpretation } from "../api";
 import { documentEpoch, onNewDocument } from "../documentScope";
 import { errorText, t, type Key } from "../i18n";
@@ -58,6 +58,28 @@ export default function CasPanel() {
     setActive(at);
     list.parentElement?.querySelector<HTMLInputElement>(`[data-cas-row="${at}"]`)?.focus();
   }
+
+  // Lager et verktøy i grafikken nye rader, flyttes utkastet på den tomme raden nederst ned
+  // forbi dem, så det ikke står over (og senere erstatter) figurraden. Egne utregninger
+  // (`evaluating`) styrer utkastene selv.
+  let evaluating = 0;
+  createEffect(
+    on(
+      count,
+      (now, before) => {
+        if (before === undefined || now <= before || evaluating > 0) return;
+        const pending = drafts()[before + 1];
+        if (pending === undefined) return;
+        setDrafts((all) => {
+          const rest = { ...all, [now + 1]: pending };
+          delete rest[before + 1];
+          return rest;
+        });
+        if (active() === before + 1) setActive(now + 1);
+      },
+      { defer: true },
+    ),
+  );
 
   function setDraft(row: number, value: string | undefined) {
     setDrafts((all) => {
@@ -122,7 +144,8 @@ export default function CasPanel() {
 
   async function evaluate(row: number, source: string, mode: CasMode, advance: boolean) {
     const born = documentEpoch();
-    const result = await change(api.casEval(row, source, mode));
+    evaluating++;
+    const result = await change(api.casEval(row, source, mode)).finally(() => evaluating--);
     if (!result || born !== documentEpoch()) return;
     // Har brukeren gått videre i mellomtiden, blir markøren stående.
     const stayed = current() === row;

@@ -322,11 +322,19 @@ pub struct Construction {
     /// Utsnittet av grafen som er synlig akkurat nå. Hører ikke til dokumentet og angres ikke.
     pub(crate) view: Option<(f64, f64)>,
     pub(crate) labeling: Labeling,
+    /// Navn som er tatt utenfor konstruksjonen (CAS-rader), og som automatiske navn hopper over.
+    /// Hører ikke til dokumentet og angres ikke.
+    reserved: BTreeSet<String>,
 }
 
 impl Construction {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Navnene automatiske navn ikke skal bruke, i tillegg til objektenes egne.
+    pub fn reserve_names(&mut self, names: BTreeSet<String>) {
+        self.reserved = names;
     }
 
     /// Nummeret på gjeldende innhold. Det endres ved hver endring og kommer tilbake ved angring,
@@ -372,6 +380,7 @@ impl Construction {
             degrees: self.degrees,
             view: self.view,
             labeling: self.labeling,
+            reserved: self.reserved.clone(),
             ..Construction::default()
         }
     }
@@ -513,6 +522,7 @@ impl Construction {
     ) -> Result<(), GeoError> {
         let mut definition = normalize(definition);
         let labeling = self.labeling;
+        let reserved = self.reserved.clone();
         self.edit(|state| {
             if state.objects.contains_key(&id) {
                 return Err(GeoError::InvalidDefinition(msg!("geo.idInUse")));
@@ -530,7 +540,7 @@ impl Construction {
             let name = name.unwrap_or_else(|| {
                 // Bildet av `A` under en avbildning heter `A'` når det er ledig.
                 image_name(state, &definition).unwrap_or_else(|| {
-                    let taken = |n: &str| state.names.contains_key(n);
+                    let taken = |n: &str| state.names.contains_key(n) || reserved.contains(n);
                     match &definition {
                         Definition::Polygon { points } => polygon_name(points.len(), taken),
                         _ => auto_name(analysis.kind, taken),

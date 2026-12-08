@@ -173,8 +173,9 @@ export default function GraphicsView(props: { view: ViewId }) {
 
   return (
     <div class="graphics" classList={{ "med-kolonne": columned() }}>
-      <Show when={columned()}>
-        <ToolColumn core={app() === "cas" ? CAS_CORE : undefined} />
+      {/* Nøklet på delappen: bytte rett mellom CAS og Geometri lager kolonnen på nytt. */}
+      <Show when={columned() ? app() : undefined} keyed>
+        {(current) => <ToolColumn core={current === "cas" ? CAS_CORE : undefined} />}
       </Show>
       {/* Tegneflaten med alt som ligger oppå den, også hjelpepillen. */}
       <div class="graphics-surface">
