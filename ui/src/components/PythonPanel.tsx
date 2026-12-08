@@ -1,5 +1,6 @@
-// Python-delappen: dokumentlinje og editor til venstre, kjørestripe og resultat til høyre. Panelet
-// vises av Workspace; filene og filvelgerne går gjennom ../python/store.ts.
+// Python-delappen: to kort med en delelinje mellom. Editoren (filfaner, kode og bunnlinje) til venstre,
+// resultatet (Kjør, status, Tøm og utskrift) til høyre. Panelet vises av Workspace; filene og
+// filvelgerne går gjennom ../python/store.ts.
 //
 // Tastatur: Ctrl/⌘+Enter og Shift+Enter kjører, Ctrl/⌘+. stopper, F6 og Shift+F6 bytter mellom
 // editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad fra sanntidssjekken.
@@ -28,7 +29,8 @@ import { figureText } from "../python/figureText";
 import PythonConsole, { seconds } from "./PythonConsole";
 import type { ImageSource } from "./PythonFigureActions";
 import PythonSendDialog from "./PythonSendDialog";
-import PythonDocumentBar from "./PythonDocumentBar";
+import PythonViewMenu from "./PythonViewMenu";
+import PythonFileMenu from "./PythonFileMenu";
 import PythonEditor, { type EditorDocument, type EditorHandle } from "./PythonEditor";
 import PythonFileTabs, { FILE_TYPES, invalidName, tabId } from "./PythonFileTabs";
 import { errorAnnouncement } from "./PythonErrorCard";
@@ -43,7 +45,6 @@ const PYODIDE_URL = new URL("pyodide/", document.baseURI).href;
 /** Etter så lenge vises brukt tid, og etter LONG_RUN_S et rolig hint om Stopp. */
 const SHOW_TIME_S = 2;
 const LONG_RUN_S = 30;
-const COPIED_MS = 2500;
 
 const baseName = (file: string) => file.replace(/\.py$/i, "");
 const extension = (name: string) => name.split(".").pop()?.toLowerCase() ?? "";
@@ -64,7 +65,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   const [sending, setSending] = createSignal<{ n: number; data: FigureData } | null>(null);
   const [elapsed, setElapsed] = createSignal(0);
   /** Feillinjen fra forrige kjøring, i hovedprogrammet ("") eller en annen fil. */
-  const [errorAt, setErrorAt] = createSignal<{ file: string; line: number } | null>(null);
+  const [errorAt, setErrorAt] = createSignal<{ file: string; line: number; word: string | null } | null>(null);
   /** Elevens andre filer: egne moduler og data. */
   const [files, setFiles] = createSignal<UserFile[]>([]);
   /** Fila som vises i editoren; "" er hovedprogrammet. */
@@ -79,7 +80,14 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   const [saved, setSaved] = createSignal(false);
   /** Rust har avvist programmet og filene: utkastet står her, men er ikke lagret i dokumentet. */
   const [rejected, setRejected] = createSignal(false);
-  const [copied, setCopied] = createSignal<string | null>(null);
+  /** Markørens plass i fila som vises, til bunnlinjen. */
+  const [position, setPosition] = createSignal({ line: 1, column: 1 });
+  const [editorFocused, setEditorFocused] = createSignal(false);
+  /** Resultatet har hele bredden (dobbeltklikk på delelinjen); editoren er skjult. */
+  const [full, setFull] = createSignal(false);
+  /** Sekunder kjøringen brukte, og linjen Stopp falt på, til statuschipet. */
+  const [finishedIn, setFinishedIn] = createSignal(0);
+  const [stoppedAt, setStoppedAt] = createSignal<number | null>(null);
   /** Antall fullførte kjøringer; testene venter på at tallet øker. */
   const [runs, setRuns] = createSignal(0);
   const announcer = createAnnouncer(settings.verbosity);
@@ -88,9 +96,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   let editor: EditorHandle | undefined;
   let consoleBox: HTMLDivElement | undefined;
   let strip: HTMLDivElement | undefined;
-  let root!: HTMLElement;
+  let root!: HTMLDivElement;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
-  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
   let filesTimer: ReturnType<typeof setTimeout> | undefined;
   let stopWaiting: (() => void) | undefined;
   let pendingCode: string | null = null;
@@ -133,9 +140,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       }
       scene.add(ops);
     },
-    figure(png, width, height, description, data) {
+    figure(png, width, height, description, data, origin) {
       const n = ++figures;
-      output.push({ kind: "figure", url: URL.createObjectURL(png), png, width, height, n, alt: figureText(n, description), data });
+      output.push({ kind: "figure", url: URL.createObjectURL(png), png, width, height, n, alt: figureText(n, description), data, description, ...origin });
     },
     loading(waiting) {
       setLoading(waiting.length > 0 ? waiting : null);
@@ -169,12 +176,15 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     window.removeEventListener("pagehide", flushSaves);
     runner.dispose();
     clearInterval(clock);
-    clearTimeout(copiedTimer);
   });
 
   const busy = () => queued() || phase() === "running" || phase() === "waiting";
 
+  /** Tilstanden chipet viser: venter programmet på et svar, er det egen tilstand. */
+  const shownPhase = (): Phase => (queued() ? "preparing" : waitingFor() !== null ? "waiting" : phase());
+
   function status() {
+    if (waitingFor() !== null) return t("python.phase.waiting");
     switch (phase()) {
       case "preparing":
         return queued() ? t("python.phase.queued") : t("python.phase.preparing");
@@ -183,6 +193,14 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
         if (packages) return t("python.phase.loading", { packages: packages.join(", ") });
         return elapsed() >= SHOW_TIME_S ? t("python.phase.runningFor", { seconds: elapsed() }) : t("python.phase.running");
       }
+      case "done":
+        return t("python.phase.doneIn", { seconds: seconds(finishedIn()) });
+      case "error": {
+        const line = errorAt()?.line;
+        return line ? t("python.phase.errorAt", { line }) : t("python.phase.error");
+      }
+      case "stopped":
+        return stoppedAt() ? t("python.phase.stoppedAt", { line: stoppedAt()! }) : t("python.phase.stopped");
       default:
         return t(`python.phase.${phase()}`);
     }
@@ -217,21 +235,27 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     setQueued(false);
     setLoading(null);
     setWaitingFor(null);
-    const seconds = (performance.now() - started) / 1000;
+    const took = (performance.now() - started) / 1000;
+    setFinishedIn(took);
+    setStoppedAt(result.stoppedAt);
     if (result.error) {
       const { line, file } = result.error;
       const text = file ? sent.find((f) => f.name === file)?.text : code;
       const source = line && text !== undefined ? (text.split("\n")[line - 1] ?? null) : null;
       output.push({ kind: "error", error: result.error, source });
-      setErrorAt(line ? { file: file ?? "", line } : null);
+      setErrorAt(
+        line
+          ? { file: file ?? "", line, word: result.error.kind === "NameError" || result.error.kind === "UnboundLocalError" ? result.error.name : null }
+          : null,
+      );
       setPhase("error");
       announcer.alert(errorAnnouncement(result.error));
     } else if (result.interrupted) {
-      output.push({ kind: "end", status: "stopped", seconds, line: result.stoppedAt });
+      output.push({ kind: "end", status: "stopped", seconds: took, line: result.stoppedAt });
       setPhase(runner.state === "starting" ? "preparing" : "stopped");
       announcer.say(t("python.say.stopped"));
     } else {
-      output.push({ kind: "end", status: "done", seconds, line: null });
+      output.push({ kind: "end", status: "done", seconds: took, line: null });
       setPhase("done");
       announcer.say(t("python.say.done", { summary: summary() }));
     }
@@ -424,11 +448,25 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     void copyImage(image).then(async (ok) => {
       const blob = ok ? null : await image.catch(() => null);
       if (blob) void saveFile(`${baseName(fileName())}-${t("python.sheetFile")}.png`, blob);
-      setCopied(ok ? t("python.copied") : blob ? t("python.savedInstead") : t("python.copyFailed"));
       announcer.say(ok ? t("python.say.copiedSheet") : blob ? t("python.say.savedInstead") : t("python.say.copyFailed"));
-      clearTimeout(copiedTimer);
-      copiedTimer = setTimeout(() => setCopied(null), COPIED_MS);
     });
+  }
+
+  /** Tøm resultatet. Koden og filene står som de er. */
+  function clearOutput() {
+    if (busy()) return;
+    output.clear();
+    setErrorAt(null);
+    setStale(false);
+    setRanOnce(false);
+    if (phase() === "done" || phase() === "error" || phase() === "stopped") setPhase("ready");
+    announcer.say(t("python.say.cleared"));
+  }
+
+  /** «Bytt til radius»: rett navnet på feillinjen, i fila feilen står i. */
+  function fixName(line: number, wrong: string, right: string, file = "") {
+    if (active() !== file) setActive(file);
+    queueMicrotask(() => editor?.fixName(line, wrong, right));
   }
 
   /** F6: editor → kjørestripe → resultat → editor. */
@@ -496,8 +534,12 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
 
   props.ref?.({ open: openProgram, save: exportShown });
 
+  // «{esc} og så {tab} går ut av editoren»: tastene settes inn som egne elementer.
+  const leaveHint = () => t("python.leaveHint", { esc: "\u0001", tab: "\u0002" }).split(/[\u0001\u0002]/);
+  const showSplit = () => settings.layout() !== "stacked";
+
   return (
-    <section
+    <div
       class="python-panel"
       ref={root}
       data-phase={phase()}
@@ -505,93 +547,119 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       data-rejected={rejected() ? "" : undefined}
       data-packages={packages().join(",")}
       data-layout={settings.layout()}
-      data-large={settings.large() ? "" : undefined}
+      data-full={full() ? "" : undefined}
       style={{
-        "--code-size": `${settings.fontSize()}px`,
-        "--split-code": `${settings.split()}fr`,
-        "--split-output": `${100 - settings.split()}fr`,
+        "--split-code": `${settings.split()}`,
+        "--split-output": `${100 - settings.split()}`,
       }}
       onKeyDown={onKeyDown}
     >
-      <div class="python-split">
-        <div class="python-side" id={codeSide}>
-          <PythonDocumentBar
-            files={
-              <PythonFileTabs
-                idPrefix={tabPrefix}
-                panelId={editorPanel}
-                mainName={fileName()}
-                files={files().map((f) => f.name)}
-                active={active()}
-                onSelect={setActive}
-                onCreate={createFile}
-                onImport={importFile}
-                onDelete={deleteFile}
-                status={rejected() ? t("python.file.rejected") : saved() ? t("python.file.saved") : t("python.file.backup")}
-              />
-            }
-            fontSize={settings.fontSize()}
-            onFontSize={settings.setFontSize}
+      <div class="kort python-code-card" id={codeSide}>
+        <div class="korthode python-head">
+          <PythonFileTabs
+            idPrefix={tabPrefix}
+            panelId={editorPanel}
+            mainName={fileName()}
+            files={files().map((f) => f.name)}
+            active={active()}
+            onSelect={setActive}
+            onCreate={createFile}
+            onImport={importFile}
+          />
+          <span class="python-strip-gap" />
+          <Show when={rejected()}>
+            <span class="statuschip feil">{t("python.file.rejected")}</span>
+          </Show>
+          <span class="python-file-state visually-hidden">
+            {rejected() ? t("python.file.rejected") : saved() ? t("python.file.saved") : t("python.file.backup")}
+          </span>
+          <PythonViewMenu />
+          <PythonFileMenu
             canOpen={!busy()}
             onOpen={() => void openProgram()}
             onExport={exportShown}
+            copy={stale() ? "runAndCopy" : "copy"}
+            canCopy={ranOnce() && !busy() && phase() !== "failed"}
+            onCopy={copySheet}
+            deletable={active() === "" ? null : active()}
+            onDelete={deleteFile}
           />
-          <div class="python-editor" role="tabpanel" id={editorPanel} aria-labelledby={tabId(tabPrefix, active())}>
-            <Show when={loaded()}>
-              <PythonEditor
-                document={shownDocument()}
-                onChange={onEdit}
-                onRun={() => void run()}
-                errorLine={errorAt()?.file === active() ? errorAt()!.line : null}
-                completion={{ enabled: settings.completion(), keywords: settings.keywords() }}
-                liveCheck={settings.liveCheck()}
-                wrap={settings.wrap()}
-                onAnnounce={(text) => announcer.say(text)}
-                ref={(handle) => (editor = handle)}
-              />
-            </Show>
-          </div>
-          <p id="python-editor-hint" class="python-editor-hint">
+        </div>
+        <div class="python-editor" role="tabpanel" id={editorPanel} aria-labelledby={tabId(tabPrefix, active())}>
+          <Show when={loaded()}>
+            <PythonEditor
+              document={shownDocument()}
+              onChange={onEdit}
+              onRun={() => void run()}
+              errorLine={errorAt()?.file === active() ? errorAt()!.line : null}
+              errorWord={errorAt()?.file === active() ? errorAt()!.word : null}
+              completion={{ enabled: settings.completion(), keywords: settings.keywords() }}
+              liveCheck={settings.liveCheck()}
+              wrap={settings.wrap()}
+              onAnnounce={(text) => announcer.say(text)}
+              onPosition={(line, column) => setPosition({ line, column })}
+              onFocusChange={setEditorFocused}
+              ref={(handle) => (editor = handle)}
+            />
+          </Show>
+        </div>
+        <div class="kodefot">
+          <Show when={editorFocused()}>
+            <span class="python-leave-hint" aria-hidden="true">
+              <span class="tast">{t("python.key.esc")}</span>
+              {leaveHint()[1]}
+              <span class="tast">{"Tab"}</span>
+              {leaveHint()[2]}
+            </span>
+          </Show>
+          <p id="python-editor-hint" class="visually-hidden">
             {t("python.editorHint")}
           </p>
+          <span class="python-position">{t("python.position", position())}</span>
         </div>
-        <Show when={settings.layout() !== "stacked"}>
-          <PythonSplitter value={settings.split()} controls={codeSide} onChange={settings.setSplit} />
-        </Show>
-        <div class="python-side">
-          <div ref={strip}>
-            <PythonRunStrip
-              phase={queued() ? "preparing" : phase()}
-              status={status()}
-              hint={phase() === "running" && elapsed() >= LONG_RUN_S ? t("python.phase.longRun") : null}
-              canRun={!busy() && phase() !== "failed"}
-              canStop={busy()}
-              onRun={() => void run()}
-              onStop={stop}
-              copy={stale() ? "runAndCopy" : "copy"}
-              canCopy={ranOnce() && !busy() && phase() !== "failed"}
-              copied={copied()}
-              onCopy={copySheet}
-            />
-          </div>
-          <PythonConsole
-            chunks={output.chunks()}
-            waitingFor={waitingFor()}
-            stale={stale()}
-            empty={!ranOnce()}
-            onAnswer={answer}
-            onGoTo={goToLine}
-            onOpenFile={(name) => {
-              setActive(name);
-              queueMicrotask(() => editor?.focus());
-            }}
-            onDownload={(name, bytes) => void saveFile(name, bytes as Uint8Array)}
-            onCopyFigure={copyFigure}
-            onSaveFigure={saveFigure}
-            onSendFigure={(n, data) => setSending({ n, data })}
-            ref={(el) => (consoleBox = el)}
+      </div>
+      <Show when={showSplit()}>
+        <PythonSplitter
+          value={settings.split()}
+          controls={codeSide}
+          full={full()}
+          onChange={settings.setSplit}
+          onToggleFull={() => setFull(!full())}
+        />
+      </Show>
+      <div class="kort python-result-card">
+        <div class="python-strip-wrap" ref={strip}>
+          <PythonRunStrip
+            phase={shownPhase()}
+            file={fileName()}
+            status={status()}
+            hint={phase() === "running" && elapsed() >= LONG_RUN_S ? t("python.phase.longRun") : null}
+            canRun={!busy() && phase() !== "failed"}
+            canStop={busy()}
+            canClear={!busy() && output.chunks().length > 0}
+            onRun={() => void run()}
+            onStop={stop}
+            onClear={clearOutput}
           />
         </div>
+        <PythonConsole
+          chunks={output.chunks()}
+          waitingFor={waitingFor()}
+          stale={stale()}
+          empty={!ranOnce()}
+          onAnswer={answer}
+          onGoTo={goToLine}
+          onFix={fixName}
+          onOpenFile={(name) => {
+            setActive(name);
+            queueMicrotask(() => editor?.focus());
+          }}
+          onDownload={(name, bytes) => void saveFile(name, bytes as Uint8Array)}
+          onCopyFigure={copyFigure}
+          onSaveFigure={saveFigure}
+          onSendFigure={(n, data) => setSending({ n, data })}
+          ref={(el) => (consoleBox = el)}
+        />
       </div>
       <Show when={sending()}>
         {(figure) => (
@@ -608,6 +676,6 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       <div class="visually-hidden" role="alert">
         {announcer.alertText()}
       </div>
-    </section>
+    </div>
   );
 }

@@ -44,11 +44,15 @@ export default function PythonTurtle(props: {
   onCleanup(() => player?.dispose());
 
   return (
-    <figure class="python-el python-figure python-turtle" data-mark="▣">
+    <figure class="figurkort python-figure python-turtle">
+      <div class="python-figure-head">
+        <span class="python-figure-title">{t("python.figure", { n: props.n })}</span>
+        <span class="liten dempet">{t("python.figure.madeTurtle")}</span>
+      </div>
       <canvas ref={canvas} role="img" aria-label={label()} />
       <FigureActions n={props.n} png={() => props.scene.png()} onCopy={props.onCopy} onSave={props.onSave}>
         <Show when={!done()}>
-          <button type="button" class="python-link" onClick={() => player?.skip()}>
+          <button type="button" class="tekstknapp" onClick={() => player?.skip()}>
             {t("python.turtle.skip")}
           </button>
         </Show>

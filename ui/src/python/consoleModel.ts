@@ -1,7 +1,7 @@
 // Innholdet i resultatfeltet: en liste av elementer i den rekkefølgen de kom. Hendelser fra Python
 // samles og tegnes høyst én gang per bilde, så et program som skriver mye ikke låser grensesnittet.
 import { createSignal } from "solid-js";
-import type { FigureData, PyError } from "./runner";
+import type { FigureData, FigureDescription, PyError } from "./runner";
 import type { TurtleScene } from "./turtleScene";
 
 export type Chunk =
@@ -18,6 +18,11 @@ export type Chunk =
       n: number;
       alt: string;
       data: FigureData | null;
+      /** Titler og tellinger fra backenden; «Lettlest» tegner titlene og forklaringen etter dem. */
+      description: FigureDescription | null;
+      /** Linjen og fila som kalte show(); linjen er 0 når den ikke er kjent. */
+      line: number;
+      file: string;
     }
   /** Tegningen fra turtle; scenen fylles mens programmet kjører. */
   | { kind: "turtle"; scene: TurtleScene; n: number }

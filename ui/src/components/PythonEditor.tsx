@@ -16,6 +16,9 @@ import {
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
+  ViewPlugin,
+  type DecorationSet,
+  type ViewUpdate,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { createEffect, onCleanup, onMount, untrack } from "solid-js";
@@ -33,6 +36,7 @@ const highlight = HighlightStyle.define([
   { tag: [tags.string, tags.special(tags.string)], color: "var(--syn-string)" },
   { tag: tags.number, color: "var(--syn-number)" },
   { tag: tags.comment, color: "var(--syn-comment)", fontStyle: "italic" },
+  { tag: tags.function(tags.variableName), fontWeight: "700" },
   {
     tag: [tags.function(tags.definition(tags.variableName)), tags.definition(tags.className)],
     color: "var(--syn-def)",
@@ -40,40 +44,88 @@ const highlight = HighlightStyle.define([
 ]);
 
 const editorTheme = EditorView.theme({
-  "&": { height: "100%", fontSize: "var(--code-size)", backgroundColor: "var(--surface)", color: "var(--ink)" },
+  "&": { height: "100%", fontSize: "var(--code-size)", backgroundColor: "var(--flate)", color: "var(--blekk)" },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "var(--code-font)", lineHeight: "1.5", fontVariantLigatures: "none" },
-  ".cm-content": { caretColor: "var(--ink)", padding: "8px 0" },
-  ".cm-gutters": { backgroundColor: "var(--panel)", color: "var(--muted)", border: "none" },
-  ".cm-activeLine": { backgroundColor: "var(--code-active-line)" },
-  ".cm-activeLineGutter": { backgroundColor: "var(--code-active-line)", color: "var(--ink)" },
-  "&.cm-focused .cm-cursor": { borderLeftColor: "var(--ink)", borderLeftWidth: "2px" },
+  ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "var(--code-line)", fontVariantLigatures: "none" },
+  ".cm-content": { caretColor: "var(--blekk)", padding: "12px 0" },
+  ".cm-line": { padding: "0 16px 0 4px" },
+  ".cm-gutters": { backgroundColor: "var(--flate)", color: "var(--blekk-dempet)", border: "none" },
+  ".cm-lineNumbers .cm-gutterElement": { minWidth: "56px", padding: "0 8px 0 0", fontSize: "calc(var(--code-size) * 0.88)" },
+  ".cm-activeLine": { backgroundColor: "var(--papir)" },
+  ".cm-activeLineGutter": { backgroundColor: "var(--papir)", color: "var(--blekk)", fontWeight: "700" },
+  "&.cm-focused .cm-cursor": { borderLeftColor: "var(--blekk)", borderLeftWidth: "2px" },
   "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "var(--code-selection) !important",
   },
   ".cm-error-line": {
-    backgroundColor: "var(--danger-soft)",
-    textDecoration: "underline wavy var(--danger)",
-    textUnderlineOffset: "4px",
+    backgroundColor: "var(--fysikk-flate)",
+    textDecoration: "underline wavy var(--penn)",
+    textDecorationThickness: "2px",
+    textUnderlineOffset: "5px",
   },
-  ".cm-error-gutter": { width: "1.4em" },
-  ".cm-error-marker": { color: "var(--danger)", fontWeight: "700", textAlign: "center" },
-  ".cm-tooltip": { border: "1px solid var(--field-line)", backgroundColor: "var(--surface)", color: "var(--ink)" },
-  ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--code-font)", maxHeight: "12em" },
+  ".cm-error-line.cm-has-word": { textDecoration: "none" },
+  ".cm-error-word": {
+    textDecoration: "underline wavy var(--penn)",
+    textDecorationThickness: "2px",
+    textUnderlineOffset: "5px",
+  },
+  ".cm-error-gutter": { width: "1.4em", backgroundColor: "var(--flate)" },
+  ".cm-error-marker": { color: "var(--penn)", fontWeight: "700", textAlign: "center" },
+  ".cm-indent": {
+    backgroundImage: "linear-gradient(to right, var(--linje) 1.5px, transparent 1.5px)",
+    backgroundSize: "4ch 100%",
+    backgroundRepeat: "repeat-x",
+  },
+  ".cm-tooltip": {
+    border: "1px solid var(--linje)",
+    borderRadius: "var(--radius-m)",
+    backgroundColor: "var(--flate)",
+    color: "var(--blekk)",
+    overflow: "hidden",
+  },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-mono)", maxHeight: "12em" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "2px 10px" },
-  ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "var(--accent)", color: "var(--accent-ink)" },
+  ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "var(--matte-flate)", color: "var(--blekk)" },
   ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "700" },
   ".cm-lintRange-error": {
     backgroundImage: "none",
-    textDecoration: "underline wavy var(--danger)",
+    textDecoration: "underline wavy var(--penn)",
     textDecorationSkipInk: "none",
     textUnderlineOffset: "4px",
   },
-  ".cm-tooltip-lint": { fontFamily: "var(--ui-font, inherit)", maxWidth: "32em" },
-  ".cm-diagnostic-error": { borderLeftColor: "var(--danger)" },
+  ".cm-tooltip-lint": { fontFamily: "var(--font-tekst)", maxWidth: "32em" },
+  ".cm-diagnostic-error": { borderLeftColor: "var(--penn)" },
 });
 
+/** Innrykket i begynnelsen av hver linje får en tynn guide for hvert nivå (4 tegn). */
+const indentGuides = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = this.build(view);
+    }
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.viewportChanged) this.decorations = this.build(update.view);
+    }
+    build(view: EditorView) {
+      const marks = [];
+      for (const { from, to } of view.visibleRanges) {
+        for (let pos = from; pos <= to; ) {
+          const line = view.state.doc.lineAt(pos);
+          const spaces = /^ */.exec(line.text)![0].length;
+          if (spaces >= 4) marks.push(Decoration.mark({ class: "cm-indent" }).range(line.from, line.from + spaces - (spaces % 4)));
+          pos = line.to + 1;
+        }
+      }
+      return Decoration.set(marks);
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+);
+
 const setErrorLine = StateEffect.define<number | null>();
+/** Navnet som er feil på feillinjen (for eksempel et feilstavet variabelnavn), eller null. */
+const setErrorWord = StateEffect.define<string | null>();
 /** Linjenummeret som er markert som feil, eller null. Forsvinner når koden endres. */
 const errorLine = StateField.define<number | null>({
   create: () => null,
@@ -82,13 +134,33 @@ const errorLine = StateField.define<number | null>({
     if (tr.docChanged) return null;
     return line !== null && line <= tr.state.doc.lines ? line : null;
   },
-  provide: (field) =>
-    EditorView.decorations.compute([field], (state) => {
-      const line = state.field(field);
-      return line === null
-        ? Decoration.none
-        : Decoration.set([Decoration.line({ class: "cm-error-line" }).range(state.doc.line(line).from)]);
-    }),
+});
+const errorWord = StateField.define<string | null>({
+  create: () => null,
+  update(word, tr) {
+    for (const effect of tr.effects) if (effect.is(setErrorWord)) word = effect.value;
+    return tr.docChanged ? null : word;
+  },
+});
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Feillinjen får bakgrunn; står navnet som er feil på linjen, er det bare det som får bølgestrek. */
+const errorDecorations = EditorView.decorations.compute([errorLine, errorWord], (state) => {
+  const line = state.field(errorLine);
+  if (line === null) return Decoration.none;
+  const target = state.doc.line(line);
+  const word = state.field(errorWord);
+  const found = word
+    ? [...target.text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegExp(word)}(?![\\p{L}\\p{N}_])`, "gu"))]
+    : [];
+  const marks = found.map((m) =>
+    Decoration.mark({ class: "cm-error-word" }).range(target.from + m.index!, target.from + m.index! + word!.length),
+  );
+  return Decoration.set(
+    [Decoration.line({ class: found.length ? "cm-error-line cm-has-word" : "cm-error-line" }).range(target.from), ...marks],
+    true,
+  );
 });
 
 class ErrorMarker extends GutterMarker {
@@ -136,6 +208,8 @@ export interface EditorHandle {
   focus(): void;
   /** Flytt markøren til begynnelsen av linjen, vis den og gi editoren fokus. */
   goToLine(line: number): void;
+  /** Bytt navnet `wrong` med `right` (hele ord) på en linje; gir false når navnet ikke står der. */
+  fixName(line: number, wrong: string, right: string): boolean;
 }
 
 /** Dokumentet som vises: hovedprogrammet (nøkkel "") eller en annen fil. */
@@ -155,6 +229,8 @@ export default function PythonEditor(props: {
   onRun: () => void;
   /** Linjen som skal markeres som feil i dokumentet som vises, eller null. */
   errorLine: number | null;
+  /** Navnet som er feil på feillinjen; bare det får bølgestrek. */
+  errorWord: string | null;
   completion: CompletionSettings;
   /** Sanntidssjekk med Ruff. */
   liveCheck: boolean;
@@ -162,6 +238,10 @@ export default function PythonEditor(props: {
   wrap: boolean;
   /** Kort tekst til skjermleseren, for eksempel antall forslag. */
   onAnnounce: (text: string) => void;
+  /** Markøren flyttet seg: linje og kolonne, begge fra 1. */
+  onPosition: (line: number, column: number) => void;
+  /** Editoren fikk eller mistet fokus. */
+  onFocusChange: (focused: boolean) => void;
   ref: (handle: EditorHandle) => void;
 }) {
   let host!: HTMLDivElement;
@@ -245,8 +325,11 @@ export default function PythonEditor(props: {
         wrapping.of(props.wrap ? EditorView.lineWrapping : []),
         labelling.of(contentLabel(label)),
         syntaxHighlighting(highlight),
+        indentGuides,
         editorTheme,
         errorLine,
+        errorWord,
+        errorDecorations,
         leaveField,
         keymap.of([
           { key: "Shift-Enter", run },
@@ -271,6 +354,12 @@ export default function PythonEditor(props: {
         ]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) props.onChange(key, update.state.doc.toString());
+          if (update.selectionSet || update.docChanged) {
+            const head = update.state.selection.main.head;
+            const line = update.state.doc.lineAt(head);
+            props.onPosition(line.number, head - line.from + 1);
+          }
+          if (update.focusChanged) props.onFocusChange(update.view.hasFocus);
           const status = completionStatus(update.state);
           if (status === "active" && lastStatus !== "active")
             props.onAnnounce(t("python.say.completions", { n: currentCompletions(update.state).length }));
@@ -301,6 +390,21 @@ export default function PythonEditor(props: {
       setText: replace,
       forget: (key) => void states.delete(key),
       focus: () => view!.focus(),
+      fixName(line, wrong, right) {
+        const doc = view!.state.doc;
+        if (line < 1 || line > doc.lines) return false;
+        const target = doc.line(line);
+        const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegExp(wrong)}(?![\\p{L}\\p{N}_])`, "gu");
+        const changes = [...target.text.matchAll(pattern)].map((m) => ({
+          from: target.from + m.index!,
+          to: target.from + m.index! + wrong.length,
+          insert: right,
+        }));
+        if (changes.length === 0) return false;
+        view!.dispatch({ changes, userEvent: "input" });
+        view!.focus();
+        return true;
+      },
       goToLine(line) {
         const target = view!.state.doc.line(Math.min(Math.max(line, 1), view!.state.doc.lines));
         view!.dispatch({
@@ -322,7 +426,7 @@ export default function PythonEditor(props: {
     states.delete(doc.key);
     // Feillinjen hører til fila som vises nå; effekten for den kan ha kjørt før dokumentet byttet.
     view.dispatch({ effects: settings(doc.python, doc.label) });
-    view.dispatch({ effects: setErrorLine.of(untrack(() => props.errorLine)) });
+    view.dispatch({ effects: [setErrorLine.of(untrack(() => props.errorLine)), setErrorWord.of(untrack(() => props.errorWord))] });
   });
 
   createEffect(() => {
@@ -334,7 +438,8 @@ export default function PythonEditor(props: {
   });
   createEffect(() => {
     const line = props.errorLine;
-    view?.dispatch({ effects: setErrorLine.of(line) });
+    const word = props.errorWord;
+    view?.dispatch({ effects: [setErrorLine.of(line), setErrorWord.of(word)] });
   });
 
   onCleanup(() => view?.destroy());

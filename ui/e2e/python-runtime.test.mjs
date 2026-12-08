@@ -7,11 +7,17 @@ let app;
 before(async () => (app = await start()));
 after(() => app?.stop());
 
+/** Utskriften med den tekniske feilmeldingen åpnet (den ligger bak «Vis feilmeldingen fra Python»). */
+async function fullText() {
+  await app.output().evaluate((el) => el.querySelectorAll("details").forEach((d) => (d.open = true)));
+  return app.output().innerText();
+}
+
 async function runCode(code) {
   await app.setCode(code);
   await app.run();
   await app.finished();
-  return app.output().innerText();
+  return fullText();
 }
 
 test("vinduet er isolert, så delt minne finnes", async () => {
@@ -65,7 +71,7 @@ test("Stopp mens programmet venter på input()", async () => {
 test("feil viser linjen i elevens kode", async () => {
   const text = await runCode('a = 1\nb = 2\nprint(c)');
   assert.match(text, /Python kjenner ikke navnet «c»/);
-  assert.match(text, /Linje 3: print\(c\)/);
+  assert.match(text, /Gå til linje 3/);
   assert.match(text, /NameError: name 'c' is not defined/);
   assert.doesNotMatch(text, /_skolepy|pyodide/);
   assert.equal(await app.page.locator(".cm-error-line").count(), 1);
@@ -93,7 +99,7 @@ test("matplotlib gir ett bilde per show(), mellom utskriftene", async () => {
   const images = app.output().locator(".python-figure img");
   assert.equal(await images.count(), 2);
   const order = await app.output().evaluate((el) =>
-    [...el.querySelectorAll(".python-el")].map((c) => (c.tagName === "FIGURE" ? "FIG" : c.textContent.trim())),
+    [...el.querySelectorAll(".python-el, .python-figure")].map((c) => (c.tagName === "FIGURE" ? "FIG" : c.textContent.trim())),
   );
   assert.deepEqual(order.slice(0, 4), ["før", "FIG", "mellom", "FIG"]);
   const loaded = await images.first().evaluate((img) => img.complete && img.naturalWidth > 0);
@@ -126,7 +132,7 @@ test("feil som først kommer når figuren tegnes, gir et vanlig feilkort", async
   await app.run();
   await app.finished();
   assert.equal(await app.page.locator(".python-panel").getAttribute("data-phase"), "error");
-  const text = await app.output().innerText();
+  const text = await fullText();
   assert.match(text, /før/);
   assert.match(text, /ParseSyntaxException|ValueError/);
   assert.doesNotMatch(text, /PythonError/);

@@ -4,6 +4,8 @@
 import io
 import json
 import math
+import os
+import sys
 
 from matplotlib._pylab_helpers import Gcf
 from matplotlib.backend_bases import FigureManagerBase as FigureManager  # noqa: F401
@@ -112,7 +114,21 @@ def data(figure):
     return json.dumps({"series": series, "view": view})
 
 
+def _caller():
+    """Linjen i elevens kode som kalte show(), og fila (tom for main.py); (0, "") hvis ukjent."""
+    frame = sys._getframe(1)
+    while frame is not None:
+        name = frame.f_code.co_filename
+        if name == "main.py":
+            return frame.f_lineno, ""
+        if os.path.dirname(name) == "/home/pyodide/skolepy":
+            return frame.f_lineno, os.path.basename(name)
+        frame = frame.f_back
+    return 0, ""
+
+
 def show(*args, **kwargs):
+    line, file = _caller()
     for manager in Gcf.get_all_fig_managers():
         figure = manager.canvas.figure
         buffer = io.BytesIO()
@@ -127,5 +143,5 @@ def show(*args, **kwargs):
             series = data(figure)
         except Exception:
             series = "null"
-        js.skolepyFigure(to_js(buffer.getvalue()), float(width), float(height), description, series)
+        js.skolepyFigure(to_js(buffer.getvalue()), float(width), float(height), description, series, line, file)
     Gcf.destroy_all()

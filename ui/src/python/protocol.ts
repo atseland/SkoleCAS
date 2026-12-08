@@ -101,6 +101,10 @@ export type FromWorker =
       description: FigureDescription | null;
       /** Linjene og punktsettene i figuren; `null` uten noen. */
       data: FigureData | null;
+      /** Linjen i elevens kode som kalte show(), eller 0 hvis den ikke er kjent. */
+      line: number;
+      /** Fila linjen står i; tom for hovedprogrammet. */
+      file: string;
     }
   /** Tegnekommandoer fra turtle, som JSON (se skolepy_turtle.py og turtleScene.ts). */
   | { type: "turtle"; id: number; ops: string }

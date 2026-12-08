@@ -56,7 +56,8 @@ for (const scheme of ["light", "dark"]) {
       assert.deepEqual(await scan(), []);
       await app.page.keyboard.press("Escape");
       await app.page.getByRole("tab", { name: "ut.txt" }).click();
-      await app.page.getByRole("button", { name: "Slett ut.txt" }).click();
+      await app.page.getByRole("button", { name: "Program: åpne, eksporter og del" }).click();
+      await app.page.getByRole("menuitem", { name: "Slett ut.txt" }).click();
       await app.page.getByRole("button", { name: "Slett", exact: true }).click();
       await app.page.getByRole("tab", { name: "main.py" }).waitFor();
     });
@@ -64,7 +65,7 @@ for (const scheme of ["light", "dark"]) {
     it("Visning åpen, merknad fra sanntidssjekken, side ved side", async () => {
       await app.setCode("print(raduis)\nx = 1");
       await app.page.locator(".cm-lintRange-error").waitFor();
-      await app.page.locator(".workspace").getByRole("button", { name: "Visning" }).click();
+      await app.page.locator(".workspace").getByRole("button", { name: "Valg for Python" }).click();
       assert.deepEqual(await scan(), []);
       await app.page.keyboard.press("Escape");
     });
