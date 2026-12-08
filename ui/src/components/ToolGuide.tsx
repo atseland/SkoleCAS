@@ -2,10 +2,10 @@
 import { Show } from "solid-js";
 import { toolTitle } from "../customTools";
 import { iconFor } from "../geometryTools";
-import { t } from "../i18n";
+import { language, t } from "../i18n";
 import { setTool, tool } from "../layout";
 import { shortcut } from "../shortcuts";
-import { pickCount } from "../tools";
+import { pickCount, pickedNames, pickNext } from "../tools";
 import { ToolIcon } from "./Icon";
 
 /** Uten `hint` er det ikke noe verktøy å veilede om. */
@@ -19,6 +19,16 @@ export default function ToolGuide(props: { hint: string | undefined }) {
     canvas?.focus();
   }
 
+  // Etter første valg sier pillen hva som er valgt og hva som venter; ellers verktøyets vanlige hint.
+  const text = () => {
+    const next = pickNext();
+    const names = pickedNames();
+    if (pickCount() === 0 || (next === undefined && names.length === 0)) return props.hint;
+    const list = new Intl.ListFormat(language(), { type: "conjunction" }).format(names);
+    const done = names.length > 0 ? `${t("toolguide.selected", { names: list })} ` : "";
+    return `${done}${next ? t(`toolguide.next.${next}` as const) : props.hint}`;
+  };
+
   return (
     <div class="tool-guide" classList={{ idle: !active() }}>
       <div class="hjelpepille">
@@ -31,7 +41,7 @@ export default function ToolGuide(props: { hint: string | undefined }) {
         <div role="status" aria-live="polite" class="tool-guide-tekst">
           <Show when={active()}>
             <span>
-              <b>{toolTitle(tool())}:</b> {props.hint}
+              <b>{toolTitle(tool())}:</b> {text()}
             </span>
           </Show>
         </div>

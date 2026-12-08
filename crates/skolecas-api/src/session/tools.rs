@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::toolbox;
-use skolecas_geo::Click;
+use skolecas_geo::{Click, NextPick};
 
 /// Det et verktøyvalg i planet pekte på.
 pub(crate) enum Pointed {
@@ -18,14 +18,23 @@ impl Session {
         let mut result = ToolResult {
             status: ToolStatus::Ignored,
             selected: self.active.selected(),
+            selected_names: Vec::new(),
             picks: self.active.pick_count(),
+            next: None,
             created: Vec::new(),
             error: None,
             asks: None,
         };
         match outcome {
             Ok(ToolOutcome::Ignored) => {}
-            Ok(ToolOutcome::Pending) => result.status = ToolStatus::Pending,
+            Ok(ToolOutcome::Pending) => {
+                result.status = ToolStatus::Pending;
+                result.next = self.active.next_pick().map(|n| match n {
+                    NextPick::Point => NextPickDto::Point,
+                    NextPick::Object => NextPickDto::Object,
+                    NextPick::Either => NextPickDto::Either,
+                });
+            }
             Ok(ToolOutcome::NeedsValue) => {
                 result.status = ToolStatus::NeedsValue;
                 result.asks = self.active.question();
@@ -39,6 +48,12 @@ impl Session {
                 result.error = Some(geo_error(&e, None).into());
             }
         }
+        result.selected_names = result
+            .selected
+            .iter()
+            .filter_map(|id| self.construction.get(ObjectId(*id)))
+            .map(|o| o.name.clone())
+            .collect();
         result
     }
 
