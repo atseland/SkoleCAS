@@ -213,11 +213,12 @@ describe("Elev- og lærerflyt", () => {
     assert.deepEqual(await violations(), []);
   });
 
-  it("har egne verktøy under samme navn i Arkiv og verktøypanelet", async () => {
+  it("har egne verktøy under samme navn i Arkiv og «Alle verktøy»", async () => {
     await t.show("Verktøy");
-    const section = t.page.locator(".custom-tools");
-    await section.getByRole("heading", { name: "Egne verktøy" }).waitFor();
-    const inPanel = await section.locator(".custom-tools-actions button").allInnerTexts();
+    await t.press(t.page.getByRole("button", { name: "Alle verktøy", exact: true }));
+    const all = t.page.getByRole("dialog", { name: "Alle verktøy", exact: true });
+    const inPanel = await all.locator(".alle-verktoy-egne button").allInnerTexts();
+    await t.press(all.getByRole("button", { name: "Lukk" }));
     await t.press(t.page.getByRole("button", { name: /^(Arkiv|File):/ }));
     const group = t.page.getByRole("menu", { name: "Arkiv" }).getByRole("group", { name: "Egne verktøy" });
     assert.deepEqual(await group.getByRole("menuitem").allInnerTexts(), inPanel);
@@ -238,15 +239,15 @@ describe("Elev- og lærerflyt", () => {
   it("verktøynavn, CAS-feltet og fokusrammen får plass", async () => {
     await size(1440, 900);
     await t.app("Geometri");
-    for (const name of ["Skjæringspunkt", "Halveringslinje"]) {
-      const label = t.page.getByRole("button", { name, exact: true }).locator("span").last();
+    for (const name of ["Linjestykke", "Mangekant"]) {
+      const label = t.page.locator(".verktoykolonne").getByRole("button", { name, exact: true }).locator(".navn");
       const lines = await label.evaluate((span) => {
         const range = document.createRange();
         range.selectNodeContents(span);
         return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
       });
       // Systemskriften på Linux (DejaVu Sans) er bredere enn på macOS og Windows; der deles
-      // navnet med bindestrek (se `.tool` i styles.css), som er den tiltenkte reserveløsningen.
+      // navnet med bindestrek (se `.verktoykolonne .stripeknapp` i geometri.css), som er den tiltenkte reserveløsningen.
       assert.equal(lines, process.platform === "linux" ? Math.min(lines, 2) : 1, `${name} står på én linje`);
     }
 

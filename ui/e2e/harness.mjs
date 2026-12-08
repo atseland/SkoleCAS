@@ -323,7 +323,30 @@ export async function start({ args = [] } = {}) {
   /** Fanene i toppfeltet: arbeidsområdene. Ordet «Arbeidsområde» er navnet på listen på bokmål. */
   const tabs = () => page.getByRole("tablist", { name: /^(Arbeidsområde|Workspace)$/ });
   const app = (name) => press(tabs().getByRole("tab", { name, exact: true }));
-  const tool = (name) => press(page.getByRole("button", { name, exact: true }));
+  /**
+   * Velg et verktøy: fra kolonnen i Geometri når det står der, ellers fra «Alle verktøy», som åpnes fra
+   * kolonnen (Geometri) eller fra «Verktøy» i korthodet (3D).
+   */
+  const tool = async (name) => {
+    await idle();
+    const direct = page.getByRole("button", { name, exact: true });
+    if (await direct.count()) {
+      await press(direct);
+      // Knapper med varianter åpner også en meny ved siden av; den lukkes, så den ikke ligger over figuren.
+      const menu = page.getByRole("menu");
+      if (await menu.count()) {
+        await page.keyboard.press("Escape");
+        await menu.waitFor({ state: "detached" });
+      }
+      return;
+    }
+    const all = page.getByRole("dialog", { name: "Alle verktøy", exact: true });
+    if (!(await all.count())) {
+      const opener = page.getByRole("button", { name: "Alle verktøy", exact: true });
+      await press((await opener.count()) ? opener : page.getByRole("button", { name: "Verktøy", exact: true }));
+    }
+    return press(all.getByRole("button", { name, exact: true }).first());
+  };
   /** Velg raden til funksjonen `name` og velg `item` i Analyser-menyen på den (som forslagsknappene før). */
   const analyse = async (name, item) => {
     await idle();
@@ -346,14 +369,14 @@ export async function start({ args = [] } = {}) {
       return;
     }
     if (name === "Verktøy") {
-      if (!(await page.locator(".panel-tools").count())) return app("Geometri");
+      if (!(await page.locator(".verktoykolonne").count())) return app("Geometri");
       return;
     }
     if (name === "Verditabell" || name === "Steg for steg") {
       const shown = page.locator(".panelhode h2", { hasText: new RegExp(`^${name}$`) });
       if (await shown.count()) return;
       // Knappene står i Utforsk (Verditabell) og i Geometri (Steg for steg).
-      if (name === "Steg for steg" && !(await page.locator(".panel-tools").count())) await app("Geometri");
+      if (name === "Steg for steg" && !(await page.locator(".verktoykolonne").count())) await app("Geometri");
       else if (!(await page.locator(".panel-algebra").count())) await app("Graf");
       if (name === "Steg for steg") return press(page.locator(".panelhode").getByRole("button", { name, exact: true }));
       // Verditabell ligger i Analyser-menyen på en funksjonsrad; uten funksjon lages f(x) = x først.

@@ -4,7 +4,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
 import type { A11yObject } from "../a11y";
 import type { Vec2, Viewport } from "../api";
-import { arrowNav } from "../focus";
+import { allToolsOpen, setAllToolsOpen } from "../geometryTools";
 import { t, type Key } from "../i18n";
 import { app, PRESETS, tool } from "../layout";
 import { standard, viewBox, type StandardView } from "../space/camera";
@@ -21,7 +21,9 @@ import { colors } from "../theme";
 import { apply, needsValue, picked } from "../tools";
 import { track } from "../transport";
 import A11yNavigator from "./A11yNavigator";
+import AllTools from "./AllTools";
 import Icon from "./Icon";
+import Panelhode from "./Panelhode";
 import ToolGuide from "./ToolGuide";
 import { coalescing, serial } from "../queue";
 import { cssColors, pixelRatio } from "../canvas";
@@ -137,6 +139,12 @@ export default function SpaceView() {
 
   autoSpin(spinning);
 
+  /** Kameraet står i den standardvisningen (til «Se fra»-valget). */
+  const isView = (id: StandardView) => {
+    const [now, target] = [orbit(), standard(id, orbit())];
+    return Math.abs(now.azimuth - target.azimuth) < 1e-3 && Math.abs(now.elevation - target.elevation) < 1e-3;
+  };
+
   function show(next: StandardView) {
     setSpinning(false);
     setOrbit((o) => standard(next, o));
@@ -247,18 +255,31 @@ export default function SpaceView() {
 
   return (
     <div class="space-view">
-      <div class="space-views" role="toolbar" aria-label={t("space.views")} onKeyDown={arrowNav}>
-        <For each={VIEWS}>
-          {(id) => (
-            <button type="button" onClick={() => show(id)}>
-              {t(`space.view.${id}`)}
-            </button>
-          )}
-        </For>
-        <button type="button" aria-pressed={spinning()} onClick={() => setSpinning((s) => !s)}>
-          {t("space.spin")}
+      <Panelhode title={t("panel.graphics3d")}>
+        {/* Verktøyene har ingen kolonne i 3D; de åpnes herfra i det samme vinduet som i Geometri. */}
+        <button
+          type="button"
+          class="tekstknapp kant"
+          aria-haspopup="dialog"
+          aria-expanded={allToolsOpen()}
+          aria-pressed={allToolsOpen()}
+          onClick={() => setAllToolsOpen(!allToolsOpen())}
+        >
+          {t("panel.tools")}
         </button>
-      </div>
+        <div class="segment" role="group" aria-label={t("space.views")}>
+          <For each={VIEWS}>
+            {(id) => (
+              <button type="button" aria-pressed={isView(id)} onClick={() => show(id)}>
+                {t(`space.view.${id}`)}
+              </button>
+            )}
+          </For>
+        </div>
+      </Panelhode>
+      <Show when={allToolsOpen()}>
+        <AllTools fromHeader />
+      </Show>
       <div
         ref={container}
         class="space"
@@ -310,7 +331,7 @@ export default function SpaceView() {
         >
           <button
             type="button"
-            class="icon-button"
+            class="ikonknapp"
             aria-label={t("space.rotateLeft")}
             title={t("space.rotateLeft")}
             onClick={() => turn(-3 * TURN_STEP, 0)}
@@ -319,12 +340,23 @@ export default function SpaceView() {
           </button>
           <button
             type="button"
-            class="icon-button"
+            class="ikonknapp"
             aria-label={t("space.rotateRight")}
             title={t("space.rotateRight")}
             onClick={() => turn(3 * TURN_STEP, 0)}
           >
             <Icon name="rotateRight" />
+          </button>
+          {/* Fortsetter rotasjonen til den slås av; ikke med i designet, men uten den er funksjonen borte. */}
+          <button
+            type="button"
+            class="ikonknapp"
+            aria-label={t("space.spin")}
+            title={t("space.spin")}
+            aria-pressed={spinning()}
+            onClick={() => setSpinning((s) => !s)}
+          >
+            <Icon name={spinning() ? "pause" : "play"} />
           </button>
         </ViewCorner>
         <ToolGuide

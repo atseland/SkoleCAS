@@ -10,7 +10,6 @@ import { change, fail, revision } from "../state";
 import { inform } from "../toast";
 import { printPage } from "../transport";
 import Formula from "./Formula";
-import Icon from "./Icon";
 import { ResultFormula } from "./ResultLines";
 import { useCover } from "../cover";
 
@@ -24,16 +23,18 @@ function Table(props: {
   onBreakpoint?: (step: ProtocolStep, on: boolean) => void;
 }) {
   return (
-    <table class="protocol-table">
+    <table class="tabell protocol-table">
       <caption class="visually-hidden">{t("panel.protocol")}</caption>
       <thead>
         <tr>
-          <th scope="col">{t("protocol.nr")}</th>
+          <th scope="col" class="tall">{t("protocol.nr")}</th>
           <th scope="col">{t("protocol.name")}</th>
           <th scope="col">{t("protocol.definition")}</th>
           <th scope="col">{t("protocol.value")}</th>
           <Show when={props.onBreakpoint}>
-            <th scope="col">{t("protocol.breakpoint")}</th>
+            <th scope="col" class="stopp">
+              {t("protocol.breakpoint")}
+            </th>
           </Show>
         </tr>
       </thead>
@@ -45,7 +46,7 @@ function Table(props: {
               classList={{ current: step.nr === props.current, later: step.nr > props.current }}
               aria-current={step.nr === props.current ? "step" : undefined}
             >
-              <td>
+              <td class="tall">
                 <Show when={props.onGo} fallback={step.nr}>
                   <button
                     type="button"
@@ -57,10 +58,7 @@ function Table(props: {
                   </button>
                 </Show>
               </td>
-              <th scope="row">
-                <Icon name={step.icon} />
-                <span>{step.name}</span>
-              </th>
+              <th scope="row">{step.name}</th>
               <td>
                 <Formula latex={step.latex} text={step.definition} />
               </td>
@@ -77,7 +75,7 @@ function Table(props: {
                 </Show>
               </td>
               <Show when={props.onBreakpoint}>
-                <td>
+                <td class="stopp">
                   <input
                     type="checkbox"
                     aria-label={t("protocol.breakpointFor", { name: step.name })}
@@ -226,10 +224,10 @@ export default function ProtocolPanel() {
     );
   }
 
-  const button = (label: string, symbol: string, run: () => void, disabled = false) => (
+  const button = (label: string, icon: string, run: () => void, disabled = false) => (
     <button
       type="button"
-      class="icon-button"
+      class="ikonknapp kant"
       aria-label={label}
       title={label}
       disabled={disabled}
@@ -238,31 +236,30 @@ export default function ProtocolPanel() {
         run();
       }}
     >
-      <span aria-hidden="true">{symbol}</span>
+      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+        <path d={icon} />
+      </svg>
     </button>
   );
 
   return (
     <div class="panel-body protocol">
       <Show when={steps().length > 0} fallback={<p class="hint">{t("protocol.empty")}</p>}>
-        <div class="protocol-nav" role="group" aria-label={t("protocol.navigation")}>
-          {button(t("protocol.first"), "⏮", () => void go(0), current() === 0)}
-          {button(t("protocol.previous"), "◀", () => void go(neighbour(at(), -1)), current() === 0)}
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={t(timer() ? "protocol.pause" : "protocol.play")}
-            title={t(timer() ? "protocol.pause" : "protocol.play")}
-            onClick={play}
-          >
-            <Icon name={timer() ? "pause" : "play"} />
+        <div class="verktoyrad protocol-nav" role="group" aria-label={t("protocol.navigation")}>
+          {button(t("protocol.first"), "M17 6l-6 6 6 6M7 6v12", () => void go(0), current() === 0)}
+          {button(t("protocol.previous"), "M15 6l-6 6 6 6", () => void go(neighbour(at(), -1)), current() === 0)}
+          <button type="button" class="tekstknapp primar" onClick={play}>
+            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+              <path d={timer() ? "M9 5v14M15 5v14" : "M8 5v14l11-7z"} />
+            </svg>
+            {t(timer() ? "protocol.pause" : "protocol.play")}
           </button>
-          {button(t("protocol.next"), "▶", () => void go(neighbour(at(), 1)), current() === steps().length)}
-          {button(t("protocol.last"), "⏭", () => void go(steps().length), current() === steps().length)}
-          <span class="protocol-position">
+          {button(t("protocol.next"), "m9 6 6 6-6 6", () => void go(neighbour(at(), 1)), current() === steps().length)}
+          {button(t("protocol.last"), "m7 6 6 6-6 6M17 6v12", () => void go(steps().length), current() === steps().length)}
+          <span class="mono protocol-position" aria-live="polite">
             {t("protocol.stepOf", { nr: current(), count: steps().length })}
           </span>
-          <label>
+          <label class="avkryss">
             <input
               type="checkbox"
               checked={onlyBreakpoints()}
@@ -282,15 +279,16 @@ export default function ProtocolPanel() {
             onBreakpoint={(step, on) => void breakpoint(step, on)}
           />
         </div>
-        <div class="protocol-export" role="group" aria-label={t("protocol.export")}>
-          <button type="button" onClick={() => void save("markdown")}>
+        <div class="knapperad protocol-export" role="group" aria-label={t("protocol.export")}>
+          <button type="button" class="tekstknapp kant" onClick={() => void save("markdown")}>
             {t("protocol.markdown")}
           </button>
-          <button type="button" onClick={() => void save("html")}>
+          <button type="button" class="tekstknapp kant" onClick={() => void save("html")}>
             {t("protocol.html")}
           </button>
           <button
             type="button"
+            class="tekstknapp kant"
             onClick={(event) => {
               // WebKit gir ikke knapper fokus ved klikk; utskriften skal gi fokus tilbake hit.
               event.currentTarget.focus();

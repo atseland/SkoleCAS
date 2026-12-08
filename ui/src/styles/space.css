@@ -12,23 +12,6 @@
   min-height: 0;
 }
 
-.space-views {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 0 10px 6px;
-}
-
-.space-views button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.space-views button {
-  padding: 3px 10px;
-  font-size: 13px;
-}
-
 /* Rutenettet er tynne streker uten flate bak, så det trenger litt mer kontrast enn i 2D. */
 .space {
   --grid: var(--kontur);

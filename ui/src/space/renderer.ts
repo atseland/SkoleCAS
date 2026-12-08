@@ -31,6 +31,8 @@ import { distance, FOV, outward, type Orbit } from "./camera";
 /** Hvor nær pekeren må være, i piksler. */
 const POINT_RADIUS = 14;
 const LINE_RADIUS = 8;
+/** Største dekning for flater og legemer. */
+const FILL_OPACITY = 0.22;
 
 export type PointItem = Extract<Item3, { type: "point" }>;
 export type LabelItem = Extract<Item3, { type: "label" }>;
@@ -162,13 +164,15 @@ export class SpaceRenderer {
     geometry.setAttribute("normal", new BufferAttribute(floats(item.normals), 3));
     geometry.setIndex(new BufferAttribute(integers(item.indices), 1));
     const tint = new Color(color(item.style.color));
+    // Flater og legemer tegnes gjennomsiktige (høyst 22 %), så kantene og det bak dem synes.
+    const opacity = Math.min(item.style.opacity, FILL_OPACITY);
     const material = this.keep(
       new MeshLambertMaterial({
         color: tint,
         side: DoubleSide,
-        transparent: item.style.opacity < 1,
-        opacity: item.style.opacity,
-        depthWrite: item.style.opacity > 0.75,
+        transparent: opacity < 1,
+        opacity,
+        depthWrite: false,
         // Kantene skal ligge oppå flaten de hører til.
         polygonOffset: true,
         polygonOffsetFactor: 1,
@@ -186,10 +190,10 @@ export class SpaceRenderer {
       wire.setIndex(new BufferAttribute(edges, 1));
       const ink = this.keep(
         new LineBasicMaterial({
-          color: tint.clone().lerp(new Color(color("--ink")), 0.45),
+          color: tint,
           transparent: true,
           // Tette nett (kuler, flater) får svakere streker enn kantene i en figur.
-          opacity: edges.length > 200 ? 0.35 : 0.8,
+          opacity: edges.length > 200 ? 0.35 : 0.9,
           clippingPlanes: this.clip,
         }),
       );

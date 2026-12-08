@@ -77,7 +77,9 @@ function path(ctx: CanvasRenderingContext2D, points: Vec2[]) {
   points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
 }
 
-function text(p: Painter, color: string, size: number, content: string, [x, y]: Vec2) {
+function text(p: Painter, color: string, size: number, shown: string, [x, y]: Vec2) {
+  // Tallene på aksene får et ekte minustegn (U+2212) i stedet for bindestrek.
+  const content = color === "--axis-label" ? shown.replace(/^-(?=\d)/, "\u2212") : shown;
   // Tallene på aksene har egen farge (--axis-label) og står i mono; navn og tekster i vanlig skrift.
   p.ctx.font = `${size}px ${color === "--axis-label" ? p.mono : p.font}`;
   p.ctx.lineWidth = 3;

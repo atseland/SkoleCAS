@@ -83,7 +83,7 @@ describe("Layout og navigasjon", () => {
     await t.page.getByRole("combobox", { name: "Regnestykke" }).waitFor();
   });
 
-  it("viser veiledningen for valgt verktøy i grafikkfeltet", async () => {
+  it("viser hjelpepillen for valgt verktøy i grafikkfeltet", async () => {
     for (const [width, height] of [[800, 600], [1280, 800]]) {
       await size(width, height);
       await t.app("Geometri");
@@ -109,7 +109,7 @@ describe("Layout og navigasjon", () => {
     await t.click(2, -1);
     await t.page.locator(".tool-guide").getByText("2 valgt").waitFor();
     await t.press(t.page.locator(".tool-guide").getByRole("button", { name: "Avbryt" }));
-    await t.page.locator(".tool-guide-foot").waitFor({ state: "detached" });
+    await t.page.locator(".tool-guide-picked").waitFor({ state: "detached" });
     await t.page.getByRole("button", { name: "Flytt", exact: true, pressed: true }).waitFor();
   });
 
@@ -145,23 +145,18 @@ describe("Layout og navigasjon", () => {
     assert.equal(await box.locator("input[type=color]").inputValue(), expected);
   });
 
-  it("dekker ikke tegneflaten med veiledningen når grafikkfeltet er smalt", async () => {
+  it("lar hjelpepillen ligge over tegneflaten uten å flytte den, også når grafikkfeltet er smalt", async () => {
     const guide = t.page.locator(".graphics .tool-guide");
     const surface = () => t.canvas().boundingBox();
-    const overlap = async () => {
-      const [a, b] = [await guide.boundingBox(), await surface()];
-      const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
-      const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
-      return across > 0.5 && down > 0.5 ? { guide: a, canvas: b } : null;
-    };
     await size(800, 600);
     await t.app("Geometri");
     const whole = await surface();
     await t.tool("Mangekant");
     const chosen = await surface();
-    assert.equal(await overlap(), null, "veiledningen ligger over tegneflaten");
-    // Figuren får resten av feltet.
-    assert.ok(chosen.height >= 0.8 * whole.height, JSON.stringify({ whole, chosen }));
+    // Pillen er et overlegg: figuren beholder størrelsen, og pillen holder seg inni kortet.
+    assert.deepEqual([chosen.width, chosen.height], [whole.width, whole.height]);
+    const [pill, card] = [await guide.boundingBox(), await t.page.locator(".graphics").boundingBox()];
+    assert.ok(pill.x >= card.x && pill.x + pill.width <= card.x + card.width + 0.5, JSON.stringify({ pill, card }));
     await t.click(-2, -1);
     await t.click(2, -1);
     await guide.getByText("2 valgt").waitFor();
@@ -173,7 +168,8 @@ describe("Layout og navigasjon", () => {
       await t.idle();
       for (const [width, height] of [[800, 600], [800, 800], [1000, 700], [720, 480]]) {
         await size(width, height);
-        assert.equal(await overlap(), null, `${language}, ${width} × ${height}`);
+        const canvas = await surface();
+        assert.ok(canvas.width > 200 && canvas.height > 150, `${language}, ${width} × ${height}`);
         const [box, field] = [await guide.boundingBox(), await t.page.locator(".graphics").boundingBox()];
         assert.ok(box.x >= field.x - 0.5 && box.x + box.width <= field.x + field.width + 0.5);
         assert.ok(await guide.getByRole("button").isVisible());
@@ -278,16 +274,20 @@ describe("Layout og navigasjon", () => {
   it("har 3D-verktøyene ett sted, gruppert", async () => {
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
-    for (const name of ["Punkt", "Linje", "Plan gjennom 3 punkter", "Kule", "Volum"]) {
-      assert.equal(await t.page.getByRole("button", { name, exact: true }).count(), 1, name);
-    }
-    for (const [group, name] of [
-      ["Linjer og plan", "Linje"],
-      ["Linjer og plan", "Plan gjennom 3 punkter"],
-      ["Romfigurer", "Kule"],
+    // Ingen kolonne i 3D: verktøyene står i «Alle verktøy», fra «Verktøy» i korthodet, i grupper.
+    assert.equal(await t.page.locator(".verktoykolonne").count(), 0);
+    await t.press(t.page.getByRole("button", { name: "Verktøy", exact: true }));
+    const all = t.page.getByRole("dialog", { name: "Alle verktøy", exact: true });
+    for (const [group, names] of [
+      ["Punkter", ["Punkt"]],
+      ["Linjer og plan", ["Linje", "Plan gjennom 3 punkter"]],
+      ["Romfigurer", ["Kule"]],
+      ["Målinger", ["Volum"]],
     ]) {
-      await t.page.getByRole("toolbar", { name: group }).getByRole("button", { name, exact: true }).waitFor();
+      const section = all.locator("section", { has: t.page.getByRole("heading", { name: group, exact: true }) });
+      for (const name of names) await section.getByRole("button", { name, exact: true }).waitFor();
     }
+    await t.press(all.getByRole("button", { name: "Lukk" }));
     await t.tool("Kule");
     await t.page.locator(".space .tool-guide").getByText("Velg sentrum og et punkt på kula.").waitFor();
     await t.page.getByRole("button", { name: "Startvisning", exact: true }).waitFor();

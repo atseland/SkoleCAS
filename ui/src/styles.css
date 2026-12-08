@@ -342,42 +342,6 @@ input[type="number"] {
   background: var(--accent-soft);
 }
 
-.tool-group h3 {
-  margin: 0;
-  padding: 10px 12px 4px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.tool-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 6px;
-  padding: 4px 10px;
-}
-
-.tool {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 2px;
-  font-size: 12px;
-  /* Lange sammensatte navn deles med bindestrek, ikke tilfeldig midt i ordet. */
-  -webkit-hyphens: auto;
-  hyphens: auto;
-  hyphenate-limit-chars: 10 4 4;
-  -webkit-hyphenate-limit-before: 4;
-  -webkit-hyphenate-limit-after: 4;
-  overflow-wrap: anywhere;
-}
-
-.tool[aria-pressed="true"] {
-  border-color: var(--matte);
-  box-shadow: inset 0 0 0 1px var(--matte);
-  background: var(--accent-soft);
-}
-
 .graphics {
   position: relative;
   display: flex;

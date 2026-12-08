@@ -29,21 +29,22 @@ export default function ViewCorner(props: {
   };
   return (
     <div class="corner bottom-right">
-      <button
-        type="button"
-        class="ikonknapp"
-        aria-label={t("graphics.settings")}
-        title={t("graphics.settings")}
-        aria-haspopup="dialog"
-        onClick={() => setDialog("settings")}
-      >
-        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 7h8M18 7h2M4 17h2M12 17h8" />
-          <circle cx="15" cy="7" r="2.2" />
-          <circle cx="9" cy="17" r="2.2" />
-        </svg>
-      </button>
+      {/* Innstillingene og rutenettet gjelder de flate visningene; 3D-kortet har bare kamerastyring. */}
       <Show when={props.view}>
+        <button
+          type="button"
+          class="ikonknapp"
+          aria-label={t("graphics.settings")}
+          title={t("graphics.settings")}
+          aria-haspopup="dialog"
+          onClick={() => setDialog("settings")}
+        >
+          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h8M18 7h2M4 17h2M12 17h8" />
+            <circle cx="15" cy="7" r="2.2" />
+            <circle cx="9" cy="17" r="2.2" />
+          </svg>
+        </button>
         <button
           type="button"
           class="ikonknapp"
