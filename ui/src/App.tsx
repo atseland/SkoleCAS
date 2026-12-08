@@ -27,6 +27,7 @@ import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
 import { openHelp } from "./help";
 import { onMac } from "./shortcuts";
+import { CORE, selectTool, variantOf } from "./geometryTools";
 import { app, setTool, tool } from "./layout";
 import { documentState, redo, refresh, undo } from "./state";
 import { applyTheme } from "./theme";
@@ -37,6 +38,7 @@ import "./styles/layout-ux.css";
 import "./styles/utforsk.css";
 import "./styles/egenskaper.css";
 import "./styles/shell.css";
+import "./styles/geometri.css";
 import "./styles/dialog.css";
 
 /** Inndata uten tekst å angre; alle andre felt har sin egen angring. */
@@ -77,6 +79,16 @@ export default function App() {
       event.preventDefault();
       void cancel().then((had) => had || setTool("move"));
       return;
+    }
+    // Geometriverktøy 1–6; i felt og menyer er sifrene vanlige tegn.
+    if (app() === "geometry" && /^[1-6]$/.test(event.key) && !(event.metaKey || event.ctrlKey || event.altKey)) {
+      const into = event.target;
+      const typing = writes(into) || into instanceof HTMLInputElement || into instanceof HTMLSelectElement;
+      if (!typing && !(into instanceof Element && into.closest('[role="menu"], [role="dialog"]'))) {
+        event.preventDefault();
+        selectTool(variantOf(CORE[Number(event.key) - 1]));
+        return;
+      }
     }
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();

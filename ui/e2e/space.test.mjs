@@ -58,7 +58,7 @@ describe("3D", () => {
   const view = async (name) => {
     await t.idle();
     await t.page
-      .getByRole("toolbar", { name: "Visninger" })
+      .getByRole("group", { name: "Visninger" })
       .getByRole("button", { name, exact: true })
       .click();
     await t.idle();
@@ -224,9 +224,7 @@ describe("3D", () => {
     await t.until(async () => (await attribute("half")) < half, "zoom med hjulet");
     // Så lenge visningen roterer, blir grensesnittet aldri ledig: oppsummeringen utsettes for hvert
     // bilde. Rotasjonen startes, følges og stoppes derfor uten å vente på det.
-    const spin = t.page
-      .getByRole("toolbar", { name: "Visninger" })
-      .getByRole("button", { name: "Roter", exact: true });
+    const spin = t.page.getByRole("button", { name: "Roter", exact: true });
     await t.idle();
     const spinning = await attribute("azimuth");
     await spin.click();

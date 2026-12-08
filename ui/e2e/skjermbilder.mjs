@@ -96,6 +96,37 @@ try {
   await t.properties().waitFor();
   await shot("egenskaper-lys");
   await t.properties().getByRole("button", { name: "Ferdig" }).click();
+
+  // Geometri: trekant med omsirkel, aktivt verktøy, variantmeny, Alle verktøy og Steg for steg.
+  await t.reset();
+  await t.app("Geometri");
+  await t.typeAll(
+    "A = (-5, -2)",
+    "B = (-1, -2)",
+    "C = (-4, 2)",
+    "poly1 = Mangekant(A, B, C)",
+    "a = Linjestykke(A, B)",
+    "s = Sirkel(A, B, C)",
+  );
+  await t.tool("Midtpunkt");
+  await t.click(-5, -2);
+  await shot("geometri-verktoy-lys");
+  await t.tool("Sirkel");
+  await shot("geometri-varianter-lys");
+  await t.page.keyboard.press("Escape");
+  await t.press(t.page.getByRole("button", { name: "Alle verktøy", exact: true }));
+  await shot("geometri-alle-verktoy-lys");
+  await t.press(t.page.getByRole("dialog", { name: "Alle verktøy" }).getByRole("button", { name: "Lukk" }));
+  await t.tool("Mangekant");
+  await t.show("Steg for steg");
+  await shot("geometri-steg-lys");
+  await t.press(t.page.getByRole("button", { name: "Tilbake til Utforsk", exact: true }));
+
+  // 3D: kule, flate og kube.
+  await t.app("3D");
+  await t.typeAll("f(x, y) = (x^2 - y^2) / 8 - 2", "M = (-2, 2, 2)", "k = Kule(M, 1.5)");
+  await t.page.locator(".space[data-quality=fine]").waitFor();
+  await shot("3d-lys");
   if (t.errors.length) console.error(t.errors);
 } finally {
   await t.stop();

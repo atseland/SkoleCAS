@@ -1,0 +1,256 @@
+/* Geometri og 3D: verktøykolonnen, hjelpepillen og «Alle verktøy». Klassene (.verktoykolonne,
+   .stripeknapp, .hjelpepille, .verktoyrad) kommer fra designsystemet i design/components.css. */
+
+/* Kolonnen ligger inni grafikk-kortet, og tegneflaten starter der kolonnen slutter. */
+.graphics.med-kolonne > .graphics-surface {
+  margin-left: 104px;
+}
+
+.verktoykolonne {
+  overflow-y: auto;
+}
+
+.verktoykolonne .stripeknapp {
+  flex: none;
+  /* Lange navn (egne verktøy) deles med bindestrek, ikke midt i ordet. */
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.verktoykolonne-rom {
+  flex: 1 1 auto;
+  min-height: 8px;
+}
+
+/* Hjelpepillen står øverst og midt i tegneflaten. Området er med hele tiden (tomt uten verktøy), så
+   skjermleseren leser opp verktøyet når det velges; klikk går gjennom til figuren, unntatt «Avbryt». */
+.tool-guide {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  z-index: var(--z-local-top);
+  display: flex;
+  max-width: calc(100% - 32px);
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.tool-guide .hjelpepille {
+  position: static;
+  max-width: 100%;
+  transform: none;
+  white-space: normal;
+}
+
+.tool-guide .hjelpepille .tekstknapp {
+  flex: none;
+  pointer-events: auto;
+}
+
+.tool-guide.idle .hjelpepille {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.tool-guide-ikon {
+  display: inline-flex;
+  flex: none;
+}
+
+.tool-guide-tekst {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tool-guide-picked {
+  flex: none;
+  color: var(--blekk-dempet);
+  font-variant-numeric: tabular-nums;
+}
+
+/* «Alle verktøy» ligger i kortet, ved siden av kolonnen (3D: under korthodet). */
+.alle-verktoy {
+  position: absolute;
+  bottom: 12px;
+  left: 116px;
+  z-index: var(--z-menu);
+  width: 400px;
+  max-width: calc(100% - 128px);
+  height: min(700px, calc(100% - 24px));
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-color: var(--kontur);
+  box-shadow: 0 8px 24px rgb(13 32 68 / 0.16);
+}
+
+.alle-verktoy.fra-hode {
+  top: 68px;
+  right: 12px;
+  bottom: auto;
+  left: auto;
+  height: min(700px, calc(100% - 80px));
+  max-width: calc(100% - 24px);
+}
+
+.alle-verktoy .dialoghode {
+  align-items: center;
+  padding: 16px 12px 8px 20px;
+}
+
+.alle-verktoy h2 {
+  font-size: 20px;
+}
+
+.alle-verktoy-sok {
+  padding: 0 20px 12px;
+}
+
+.alle-verktoy .soke {
+  position: relative;
+  display: block;
+}
+
+.alle-verktoy .soke .ik {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  margin-top: -11px;
+  color: var(--blekk-dempet);
+  pointer-events: none;
+}
+
+.alle-verktoy .soke .felt {
+  padding-left: 48px;
+}
+
+.alle-verktoy-liste {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  border-top: 1px solid var(--linje);
+}
+
+.alle-verktoy-liste ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alle-verktoy-liste .gruppetittel {
+  padding: 12px 12px 4px;
+}
+
+.alle-verktoy-liste .verktoyrad .tekstknapp {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  padding: 0;
+  text-align: left;
+}
+
+.alle-verktoy-egne {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 12px 8px;
+}
+
+/* Steg for steg: avspillingsknapper og tabell over stegene, inne i Utforsk (640 bredt). */
+.protocol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.protocol-nav {
+  flex: none;
+  padding: 12px 24px 4px;
+  border-bottom: 0;
+}
+
+.protocol-nav .protocol-position {
+  margin-left: 8px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.protocol-nav .avkryss {
+  margin-left: auto;
+}
+
+.protocol-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px;
+  overflow: auto;
+}
+
+.protocol-table {
+  font-family: var(--font-tekst);
+}
+
+.protocol-table th,
+.protocol-table td {
+  text-align: left;
+}
+
+.protocol-table .tall {
+  width: 52px;
+  text-align: right;
+}
+
+.protocol-table .stopp {
+  width: 70px;
+  text-align: center;
+}
+
+.protocol-table tbody th {
+  height: 48px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--linje);
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.protocol-table td {
+  height: 48px;
+}
+
+.protocol-table tr.current td,
+.protocol-table tr.current th {
+  background: var(--matte-flate);
+}
+
+.protocol-table tr.later {
+  color: var(--blekk-dempet);
+}
+
+.protocol-table .step-number {
+  min-width: 28px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.protocol-table input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--blekk);
+}
+
+.protocol-export {
+  flex: none;
+  padding: 16px 24px;
+  border-top: 1px solid var(--linje);
+}

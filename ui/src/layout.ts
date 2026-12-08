@@ -8,7 +8,6 @@ export { APPS, type AppId };
 export const PANELS = [
   "cas",
   "algebra",
-  "tools",
   "table",
   "sheet",
   "graphics",
@@ -46,7 +45,8 @@ export const PRESETS: Record<AppId, Preset> = {
     ],
   },
   geometry: {
-    panels: ["algebra", "tools", "graphics"],
+    // Verktøyene står i kolonnen inne i grafikken (se ToolColumn).
+    panels: ["algebra", "graphics"],
     tools: [
       MOVE,
       { title: "group.points", tools: ["point", "pointOnObject", "midpoint", "intersect"] },
@@ -67,8 +67,8 @@ export const PRESETS: Record<AppId, Preset> = {
     ],
   },
   threeD: {
-    // Verktøyene har samme plass som i Geometri.
-    panels: ["algebra", "tools", "graphics3d"],
+    // Verktøyene åpnes fra «Verktøy» i korthodet (se AllTools).
+    panels: ["algebra", "graphics3d"],
     tools: [
       MOVE,
       { title: "group.points", tools: ["point", "intersect"] },
@@ -106,12 +106,15 @@ export const panels = (): PanelId[] =>
 /** Bredden i piksler ved 1440; paneler uten bredde deler resten av plassen. */
 const WIDTHS: Partial<Record<AppId, Partial<Record<PanelId, number>>>> = {
   graph: { algebra: 440 },
-  geometry: { algebra: 440, tools: 168 },
-  threeD: { algebra: 440, tools: 168 },
+  geometry: { algebra: 440 },
+  threeD: { algebra: 440 },
   cas: { cas: 580 },
   sheet: { sheet: 680 },
 };
-export const widthOf = (panel: PanelId): number | undefined => WIDTHS[app()]?.[panel];
+/** Steg for steg trenger plass til tabellen, så Utforsk er bredere mens den er åpen. */
+const PROTOCOL_WIDTH = 640;
+export const widthOf = (panel: PanelId): number | undefined =>
+  panel === "algebra" && drill() === "protocol" ? PROTOCOL_WIDTH : WIDTHS[app()]?.[panel];
 
 export const graphicsHideable = () => HIDEABLE_GRAPHICS.includes(app());
 export const graphicsShown = () => panels().some((p) => p.startsWith("graphics"));

@@ -30,7 +30,6 @@ import ProbabilityPanel from "./ProbabilityPanel";
 import ProtocolPanel from "./ProtocolPanel";
 import SheetPanel from "./SheetPanel";
 import TablePanel from "./TablePanel";
-import ToolsPanel from "./ToolsPanel";
 
 // three.js lastes først når 3D-panelet vises.
 const SpaceView = lazy(() => import("./SpaceView"));
@@ -54,9 +53,6 @@ function Content(props: { panel: PanelId }) {
         <Show when={drill() === "properties" && propertiesFor()} keyed>
           {(ids) => <SettingsProperties ids={ids} onClose={closeProperties} />}
         </Show>
-      </Match>
-      <Match when={props.panel === "tools"}>
-        <ToolsPanel />
       </Match>
       <Match when={props.panel === "probability"}>
         <ProbabilityPanel />
@@ -209,7 +205,9 @@ function Header(props: { panel: PanelId }) {
   );
 }
 
-const HEADED: PanelId[] = ["algebra", "cas", "sheet", "tools"];
+const HEADED: PanelId[] = ["algebra", "cas", "sheet"];
+/** 3D-kortet har sitt eget hode (tittel, «Se fra» og «Verktøy»), tegnet i SpaceView. */
+const OWN_HEADER: PanelId[] = ["graphics3d"];
 
 export default function Workspace() {
   // Egenskapene hører til visningen i Utforsk eller en dialog; en gammel forespørsel følger ikke med videre.
@@ -228,7 +226,14 @@ export default function Workspace() {
             style={widthOf(panel) ? { "--bredde": `${widthOf(panel)}px` } : undefined}
             aria-label={t(`panel.${panel}`)}
           >
-            <Show when={HEADED.includes(panel)} fallback={<h2 class="visually-hidden">{t(`panel.${panel}`)}</h2>}>
+            <Show
+              when={HEADED.includes(panel)}
+              fallback={
+                <Show when={!OWN_HEADER.includes(panel)}>
+                  <h2 class="visually-hidden">{t(`panel.${panel}`)}</h2>
+                </Show>
+              }
+            >
               <Header panel={panel} />
             </Show>
             <Content panel={panel} />

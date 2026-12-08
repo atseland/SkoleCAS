@@ -23,22 +23,22 @@ const PATHS = {
   theme: ["M12 4a8 8 0 1 0 0 16z", "M12 4a8 8 0 0 1 0 16"],
   layout: ["M4 5h16v14H4z", "M10 5v14M10 12h10"],
   // Verktøy
-  move: ["M7 4l11 8-5 1 3 6-3 1-3-6-3 4z"],
-  point: ["M12 12h.01", "M12 8a4 4 0 1 0 .01 0"],
-  intersect: ["M5 6l14 12M5 18L19 6", "M12 12h.01"],
-  midpoint: ["M4 18L20 6", "M2 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "M18 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0"],
-  line: ["M2 20L22 4", "M6 15.2a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "M14 8.8a2 2 0 1 0 4 0a2 2 0 1 0-4 0"],
-  segment: ["M5 17L19 7", "M3 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "M17 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0"],
-  ray: ["M5 17L22 5", "M3 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "M11 11.4a2 2 0 1 0 4 0a2 2 0 1 0-4 0"],
-  perpendicular: ["M4 18h16M12 18V4", "M12 14h4v4"],
-  parallel: ["M3 14L17 5M7 20l14-9"],
-  circle: ["M12 4a8 8 0 1 0 .01 0", "M12 12h.01"],
-  polygon: ["M12 3l8 7-3 10H7L4 10z"],
-  pointOnObject: ["M3 19C9 19 9 7 21 6", "M9 13a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0"],
+  move: ["M6 3.5 18 11l-5.5 1.5L10 18z"],
+  point: ["M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0"],
+  intersect: ["M4 4l16 16M20 4 4 20M9.4 12a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0"],
+  midpoint: ["M4 18 20 6M9.4 12a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0"],
+  line: ["M2 20 22 4"],
+  segment: ["M6 18 18 6M3 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M17 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"],
+  ray: ["M6.6 16.8 22 5M3 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"],
+  perpendicular: ["M3 20h18M12 20V4M12 16h4v4"],
+  parallel: ["M3 15 15 3M9 21 21 9"],
+  circle: ["M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"],
+  polygon: ["M12 3l9 7-3.5 10h-11L3 10z"],
+  pointOnObject: ["M3 18C8 7 15 6 21 11M7 10.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0"],
   segmentFixed: ["M5 15h14", "M5 12v6M19 12v6", "M9 7h6"],
-  vector: ["M5 19L18 6", "M11 6h7v7"],
-  perpBisector: ["M3 16h18", "M12 4v17", "M6 13l2 6M16 13l2 6"],
-  angleBisector: ["M4 19L19 5M4 19h17", "M4 19l17-7"],
+  vector: ["M5 19 19 5M11 5h8v8"],
+  perpBisector: ["M3 14h18M12 4v16M7 12v4M17 12v4"],
+  angleBisector: ["M4 20h16M4 20 17 7M4 20l16-7"],
   tangents: ["M13 13a5 5 0 1 0 .01 0", "M3 11L17 4M3 11l9 10"],
   regularPolygon: ["M12 3l8.5 6.2-3.3 10H6.8l-3.3-10z", "M12 12h.01"],
   circleRadius: ["M12 4a8 8 0 1 0 .01 0", "M12 12h8"],
@@ -47,7 +47,7 @@ const PATHS = {
   hyperbola: ["M4 4c6 5 6 11 0 16", "M20 4c-6 5-6 11 0 16", "M5 12h.01M19 12h.01"],
   parabola: ["M5 3c2 17 12 17 14 0", "M3 21h18", "M12 10h.01"],
   conic5: ["M4 15c-1.5-4 2-9 8-10s9 2 9 6-5 8-10 8-6-2-7-4z", "M6.5 8h.01M15 5.5h.01M21 11h.01M12 19h.01M4 15h.01"],
-  angle: ["M4 19h16M4 19L16 6", "M13 19a9 9 0 0 0-3-7"],
+  angle: ["M4 19h16M4 19 15 6M10 19a6 6 0 0 0-1.8-4.3"],
   distance: ["M4 17L18 7", "M3 13l4 6M15 3l4 6"],
   area: ["M4 19V7l9-3 7 8-3 7z", "M8 15l6-6M11 17l6-6"],
   slope: ["M4 19h16V6z", "M8 19v-3"],
@@ -85,6 +85,18 @@ export type IconName = keyof typeof PATHS;
 // Ikonnavn fra filer kan være ukjente.
 export const iconOr = (name: string, fallback: IconName): IconName =>
   Object.hasOwn(PATHS, name) ? (name as IconName) : fallback;
+
+/** Banen til et ikon som én tekst, for menyer (`MenuItem.icon`). */
+export const iconPath = (name: string): string => (PATHS[name as IconName] ?? PATHS.point).join(" ");
+
+/** Ikonet i designsystemets stil (`.ik`: strek i `currentColor`), for knapper og rader. */
+export function ToolIcon(props: { name: string }) {
+  return (
+    <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={iconPath(props.name)} />
+    </svg>
+  );
+}
 
 export default function Icon(props: { name: string }) {
   return (

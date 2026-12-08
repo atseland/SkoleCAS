@@ -76,6 +76,7 @@ const KEYS = {
     ariaChromebook: "Alt+Backspace",
   },
   run: { windows: "Ctrl+Enter", mac: "⌘↩", chromebook: "Ctrl+Enter", aria: "Control+Enter", ariaMac: "Meta+Enter" },
+  cancelTool: { windows: "Esc", mac: "Esc", chromebook: "Esc", aria: "Escape", ariaMac: "Escape" },
   stop: { windows: "Ctrl+.", mac: "⌘.", chromebook: "Ctrl+.", aria: "Control+.", ariaMac: "Meta+." },
 } satisfies Record<string, Keys>;
 
