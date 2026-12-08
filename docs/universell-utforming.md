@@ -127,7 +127,7 @@ A11Y_RECORD=funn.json pnpm -C ui e2e:files e2e/a11y-axe.test.mjs e2e/a11y.test.m
 
 `a11y-axe` kjører axe på alle visninger og dialoger i begge temaer; `a11y` har tastatur, skjermleser
 og visning. Med `A11Y_RECORD=funn.json` skriver hver fil sin egen: `funn.a11y-axe.json` og
-`funn.a11y.json`.
+`funn.a11y.json` (agentens valg ved delingen 2026-12-08, så filene ikke skriver over hverandre).
 
 Testen kjører axe-core (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, pluss regler for landemerker og
 overskrifter) på alle delapper, regnearket, verditabellen, menyene og dialogene i lyst og mørkt
