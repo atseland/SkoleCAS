@@ -48,7 +48,7 @@ const FIELDS: Record<TestKind, Field[]> = {
   chiIndependence: [area("table", "10 20\n20 10")],
 };
 
-const chevron = (
+const Chevron = () => (
   <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
     <path d="m6 9 6 6 6-6" />
   </svg>
@@ -114,7 +114,7 @@ export default function ProbabilityTests() {
               )}
             </For>
           </select>
-          {chevron}
+          <Chevron />
           </span>
         </div>
         <div class="probability-fields">
@@ -177,7 +177,7 @@ export default function ProbabilityTests() {
                 )}
               </For>
             </select>
-            {chevron}
+            <Chevron />
             </span>
           </div>
         </Show>

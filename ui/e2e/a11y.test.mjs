@@ -175,6 +175,8 @@ const SCENARIOS = {
     await check(name);
     await t.page.getByRole("switch", { name: "Talltaster" }).click();
     await check(`${name}, talltaster`);
+    await t.page.getByRole("button", { name: "Matematisk tastatur" }).click();
+    await check(`${name}, matematisk tastatur`);
   },
   Regneark: async (name) => {
     await t.rpc("sheet_paste", { cell: "A1", text: "x\ty\n1\t2\n2\t4\n3\t7\n=A2+\t=1/0" });

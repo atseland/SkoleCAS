@@ -13,6 +13,7 @@ import { fail } from "../state";
 import { inform } from "../toast";
 import "../styles/calculator.css";
 import Formula from "./Formula";
+import KeyboardToggle from "./KeyboardToggle";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines, { SIGNS } from "./ResultLines";
 import Note from "./Note";
@@ -427,6 +428,7 @@ export default function CalculatorPanel() {
             aria-autocomplete="list"
             aria-expanded="false"
             aria-controls="completions"
+            data-math
             type="text"
             value={input()}
             onInput={(e) => typed(e.currentTarget.value)}
@@ -437,6 +439,7 @@ export default function CalculatorPanel() {
             autocapitalize="off"
             spellcheck={false}
           />
+          <KeyboardToggle />
           <button type="submit" class="sendknapp" aria-label={t("calc.runKey")} title={t("calc.runKey")}>
             <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />

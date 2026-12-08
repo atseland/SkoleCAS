@@ -35,23 +35,20 @@ const MODE_LABEL: Record<Mode, string> = {
 };
 
 /** Intervallet slik det står på valget, med kursive variabler. */
-const MODE_FACE: Record<Mode, JSX.Element> = {
-  left: (
+const modeFace = (mode: Mode): JSX.Element =>
+  mode === "left" ? (
     <>
       <i>P</i>(<i>X</i> ≤ <i>b</i>)
     </>
-  ),
-  between: (
-    <>
-      <i>P</i>(<i>a</i> ≤ <i>X</i> ≤ <i>b</i>)
-    </>
-  ),
-  right: (
+  ) : mode === "right" ? (
     <>
       <i>P</i>(<i>X</i> ≥ <i>a</i>)
     </>
-  ),
-};
+  ) : (
+    <>
+      <i>P</i>(<i>a</i> ≤ <i>X</i> ≤ <i>b</i>)
+    </>
+  );
 
 /** Grensene modusen bruker. */
 const used = (mode: Mode): BoundKey[] =>
@@ -355,7 +352,7 @@ export default function ProbabilityDistribution() {
                     onClick={() => change({ ...s(), mode })}
                   >
                     <span class="mat" aria-hidden="true">
-                      {MODE_FACE[mode]}
+                      {modeFace(mode)}
                     </span>
                     <span class="visually-hidden">{MODE_LABEL[mode]}</span>
                   </button>

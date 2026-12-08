@@ -125,7 +125,9 @@ function draw(
     const slot = (f.x(chart.stride) - f.x(0)) as number;
     // Stolpene er opptil 44 piksler brede, med luft imellom.
     const width = Math.max(1, Math.min(44, slot > 6 ? slot - Math.max(2, slot * 0.2) : slot));
-    const labelled = slot >= 48;
+    // Verdiene over stolpene vises bare når den lengste får plass uten å treffe naboen.
+    const widest = Math.max(...chart.bars.map((b) => ctx.measureText(props.cumulative ? b.cText : b.pText).width));
+    const labelled = slot >= widest + 6;
     const raised: number[] = [];
     for (const bar of chart.bars) {
       const height = base - f.y(props.cumulative ? bar.c : bar.p);
