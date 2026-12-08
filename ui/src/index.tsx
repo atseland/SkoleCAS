@@ -1,5 +1,8 @@
 import { reportStartup } from "./crash";
 import { render } from "solid-js/web";
+import "./design/fonts";
+import "./design/tokens.css";
+import "./design/components.css";
 import "katex/dist/katex.min.css";
 import "./styles.css";
 import App from "./App";

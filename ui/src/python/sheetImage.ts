@@ -23,8 +23,8 @@ const COLORS = {
   ink: "#1a1d23",
   muted: "#5b6472",
   answer: "#4338ca",
-  error: "#b42318",
-  errorSoft: "#fdecea",
+  error: "#9a5a00",
+  errorSoft: "#fcf0da",
   line: "#d0d5dd",
 };
 

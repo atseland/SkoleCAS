@@ -62,7 +62,7 @@ export const [language, rememberLanguage] = remembered<Language>("language", "nb
 export const [theme, rememberTheme] = remembered<Theme>("theme", "system", oneOf(THEMES));
 
 /** Strekmønster og punktmerke i tillegg til farge. */
-export const [patterns, setPatterns] = remembered("patterns", false, onOff);
+export const [patterns, setPatterns] = remembered("patterns", true, onOff);
 
 /** `auto` til skjermtastaturet selv er åpnet eller lukket. */
 export type KeyboardChoice = "auto" | "open" | "closed";

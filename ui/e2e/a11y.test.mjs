@@ -617,7 +617,7 @@ function visualTests() {
           const ratio = contrast(found.focus, found[back]);
           assert.ok(ratio >= 3, `fokusringen mot ${back}: ${ratio.toFixed(2)}`);
         }
-        assert.ok(contrast("#f6b23d", found.bar) >= 3, "fokusringen i topplinjen");
+        assert.ok(contrast(found.focus, found.bar) >= 3, "fokusringen i topplinjen");
         await t.emulateMedia({ colorScheme: "light", contrast: "no-preference" });
       });
     }
@@ -700,16 +700,16 @@ function visualTests() {
     await t.dialog("Innstillinger").getByRole("button", { name: "Bruk", exact: true }).click();
   });
 
-  it("skiller objekter med form og mønster når det er valgt", async () => {
+  it("skiller objekter med form og mønster som standard, og kan slås av", async () => {
     await seed(["f(x) = x", "g(x) = -x"]);
-    assert.equal(await t.page.locator(".dot[data-shape]").count(), 0);
-    await t.menu("Innstillinger …");
-    const box = t.dialog("Innstillinger");
-    await box.getByRole("checkbox", { name: "Skill objekter med mønster og form" }).check();
-    await box.getByRole("button", { name: "Bruk", exact: true }).click();
-    await t.until(async () => (await t.page.locator(".dot[data-shape]").count()) === 2, "formene");
+    assert.equal(await t.page.locator(".dot[data-shape]").count(), 2);
     const shapes = await t.page.locator(".dot").evaluateAll((all) => all.map((e) => e.dataset.shape));
     assert.notEqual(shapes[0], shapes[1]);
+    await t.menu("Innstillinger …");
+    const box = t.dialog("Innstillinger");
+    await box.getByRole("checkbox", { name: "Skill objekter med mønster og form" }).uncheck();
+    await box.getByRole("button", { name: "Bruk", exact: true }).click();
+    await t.until(async () => (await t.page.locator(".dot[data-shape]").count()) === 0, "uten former");
   });
 
   it("animerer i rolige hopp når mindre bevegelse er ønsket", async () => {

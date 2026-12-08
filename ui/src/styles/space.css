@@ -1,22 +1,8 @@
-/* 3D-visningen. */
+/* 3D-visningen. Aksene er ikke røde eller grønne: de skilles med navn og tykkelse. */
 :root {
-  --axis-x: #c0392b;
-  --axis-y: #2e7d32;
-  --axis-z: #1d4ed8;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --axis-x: #ff8a80;
-    --axis-y: #81c784;
-    --axis-z: #82aaff;
-  }
-}
-
-:root[data-theme="dark"] {
-  --axis-x: #ff8a80;
-  --axis-y: #81c784;
-  --axis-z: #82aaff;
+  --axis-x: var(--fysikk);
+  --axis-y: var(--matte);
+  --axis-z: var(--blekk);
 }
 
 .space-view {
@@ -45,17 +31,7 @@
 
 /* Rutenettet er tynne streker uten flate bak, så det trenger litt mer kontrast enn i 2D. */
 .space {
-  --grid: #cdd4de;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .space {
-    --grid: #35404d;
-  }
-}
-
-:root[data-theme="dark"] .space {
-  --grid: #35404d;
+  --grid: var(--kontur);
 }
 
 .space {

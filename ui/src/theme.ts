@@ -5,15 +5,21 @@ export { theme, type Theme };
 
 const dark = window.matchMedia("(prefers-color-scheme: dark)");
 const [systemDark, setSystemDark] = createSignal(dark.matches);
-dark.addEventListener("change", (e) => setSystemDark(e.matches));
+dark.addEventListener("change", (e) => {
+  // CSS leser bare data-theme, så roten settes før signalet endres og lerretene tegnes på nytt.
+  applyTheme();
+  setSystemDark(e.matches);
+});
 
 /** Endres når fargene endres, så lerretet kan tegnes på nytt. */
 export const colors = () => (theme() === "system" ? (systemDark() ? "dark" : "light") : theme());
 
+/** Roten har alltid data-theme="light" eller "dark"; «som systemet» løses her med matchMedia. */
 export function applyTheme(value: Theme = theme()) {
-  if (value === "system") delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = value;
+  document.documentElement.dataset.theme = value === "system" ? (dark.matches ? "dark" : "light") : value;
 }
+
+applyTheme();
 
 export function nextTheme() {
   chooseTheme(THEMES[(THEMES.indexOf(theme()) + 1) % THEMES.length]);

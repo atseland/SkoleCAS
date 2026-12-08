@@ -25,7 +25,7 @@ function report(kind: string, detail: unknown) {
   if (root && root.childElementCount === 0) {
     const box = document.createElement("pre");
     box.setAttribute("role", "alert");
-    box.style.cssText = "margin:2rem;padding:1rem;white-space:pre-wrap;font:13px ui-monospace,monospace;color:#b00020;background:#fff3f3;border:1px solid #b00020;border-radius:8px";
+    box.style.cssText = "margin:2rem;padding:1rem;white-space:pre-wrap;font:13px ui-monospace,monospace;color:#0d2044;background:#fcf0da;border:2px solid #9a5a00;border-radius:8px";
     box.textContent = `${startupFailed()}\n\n${text}`;
     root.append(box);
   }

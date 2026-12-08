@@ -1,45 +1,17 @@
-/* Python-delappen. Bruker fargevariablene fra SkoleCAS, pluss variablene under, som er foreslått
-   for SkoleCAS (se docs/ui-forslag.md). Kontrastene er regnet mot --surface:
-   --wait 7,9/8,7 · --field-line 4,5/4,9 · --syn-keyword 6,1/8,9 · --syn-string 6,5/10,3 ·
-   --syn-number 5,8/9,5 · --syn-def 9,8/8,3 (lyst/mørkt). */
+/* Python-delappen. Kodefarger fra designsystemet: nøkkelord i matte, tall og strenger i fysikk.
+   Kontrasten er regnet av tokenene (minst 4,5:1 mot flate i begge tema). */
 :root {
-  --code-font: "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --wait: #4338ca;
-  --wait-soft: #e6e8fb;
-  --field-line: #6b7789;
-  --syn-keyword: #7a3fd0;
-  --syn-string: #1a6b45;
-  --syn-number: #a8480a;
-  --syn-def: #1337a9;
+  --code-font: var(--font-mono);
+  --wait: var(--matte);
+  --wait-soft: var(--matte-flate);
+  --field-line: var(--kontur);
+  --syn-keyword: var(--matte);
+  --syn-string: var(--fysikk);
+  --syn-number: var(--fysikk);
+  --syn-def: var(--blekk);
   --syn-comment: var(--muted);
-  --code-active-line: #f1f4f8;
-  --code-selection: #cfe3ff;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --wait: #a5b4fc;
-    --wait-soft: #272c55;
-    --field-line: #7d8a9c;
-    --syn-keyword: #b9b1fc;
-    --syn-string: #7ddba6;
-    --syn-number: #feb13d;
-    --syn-def: #7cb7ff;
-    --code-active-line: #1f2731;
-    --code-selection: #2c4466;
-  }
-}
-
-:root[data-theme="dark"] {
-  --wait: #a5b4fc;
-  --wait-soft: #272c55;
-  --field-line: #7d8a9c;
-  --syn-keyword: #b9b1fc;
-  --syn-string: #7ddba6;
-  --syn-number: #feb13d;
-  --syn-def: #7cb7ff;
-  --code-active-line: #1f2731;
-  --code-selection: #2c4466;
+  --code-active-line: var(--papir);
+  --code-selection: color-mix(in srgb, var(--matte) 24%, var(--flate));
 }
 
 .python-panel {

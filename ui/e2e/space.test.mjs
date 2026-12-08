@@ -356,8 +356,8 @@ describe("3D", () => {
     const light = await printed("light");
     assert.match(light, /^data:image\/png/);
     assert.equal(await printed("dark"), light);
-    // Temaet står som før.
-    assert.equal(await t.page.evaluate(() => document.documentElement.dataset.theme), undefined);
+    // Temaet står som før: systemets, siste valgt til mørkt.
+    assert.equal(await t.page.evaluate(() => document.documentElement.dataset.theme), "dark");
   });
 
   it("viser plane objekter i xy-planet og tegner noe synlig", async () => {

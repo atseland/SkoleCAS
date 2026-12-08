@@ -8,3 +8,4 @@ src-tauri/gen/
 
 # Pyodide ligger i et delt mellomlager; ui/public/pyodide er en symlenke dit (ui/scripts/fetch-pyodide.mjs)
 ui/public/pyodide
+ui/e2e/.skjermbilder/

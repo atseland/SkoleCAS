@@ -4,18 +4,8 @@
 }
 
 .probability {
-  --probability-rest: #a8b3c2;
+  --probability-rest: var(--kontur);
   container-type: inline-size;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .probability {
-    --probability-rest: #556274;
-  }
-}
-
-:root[data-theme="dark"] .probability {
-  --probability-rest: #556274;
 }
 
 .probability-tabs {
