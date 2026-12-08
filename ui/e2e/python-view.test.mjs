@@ -2,9 +2,10 @@
 // sanntidssjekken med Ruff og knappen som viser at programmet venter på svar.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
+import { BROWSER } from "./harness.mjs";
 import { start } from "./python-harness.mjs";
 
-const chromium = process.env.BROWSER !== "webkit";
+const chromium = BROWSER !== "webkit";
 let app;
 before(async () => {
   app = await start();

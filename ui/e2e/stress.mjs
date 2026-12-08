@@ -1,8 +1,10 @@
 // Kjører nettlesertestene mange ganger på rad, med bremset prosessor i siden og annen last på
 // maskinen, og teller hvilke tester som svikter.
 //
-// pnpm -C ui e2e:stress [--runs 20] [--throttle 4] [--load 4]
+// pnpm -C ui e2e:stress [--file cas] [--runs 20] [--throttle 4] [--load 4]
 //
+// --file      bare denne testfilen (`cas` eller `cas.test.mjs`); kan gjentas. Uten den kjøres alle
+//             filene, og det krever brukerens ja (se .claude/hooks/agent-guard.sh).
 // --runs      antall gjennomkjøringer
 // --throttle  hvor mange ganger siden bremses (1 slår det av)
 // --load      antall prosesser som holder hver sin kjerne opptatt mens testene går
@@ -26,12 +28,23 @@ const { values } = parseArgs({
     runs: { type: "string", default: "20" },
     throttle: { type: "string", default: "4" },
     load: { type: "string", default: "4" },
+    file: { type: "string", multiple: true, default: [] },
   },
 });
 const [runs, throttle, load] = [values.runs, values.throttle, values.load].map(Number);
 if (![runs, throttle, load].every(Number.isInteger) || runs < 1 || throttle < 1 || load < 0) {
   throw new Error("--runs, --throttle og --load må være hele tall");
 }
+
+const all = readdirSync(here)
+  .filter((name) => name.endsWith(".test.mjs"))
+  .sort();
+const wanted = values.file.map((name) => (name.endsWith(".test.mjs") ? name : `${name}.test.mjs`));
+const unknown = wanted.filter((name) => !all.includes(name));
+if (unknown.length) throw new Error(`fant ikke ${unknown.join(", ")} i ui/e2e/`);
+const files = (wanted.length ? all.filter((name) => wanted.includes(name)) : all).map((name) =>
+  join(here, name),
+);
 
 const logs = mkdtempSync(join(tmpdir(), "skolecas-stress-"));
 // Testserveren bygges én gang og kopieres unna, så andre cargo-bygg i samme mappe kan gå mens
@@ -59,11 +72,6 @@ process.on("exit", () => {
   rmSync(flakes.size ? process.env.E2E_SERVER_BIN : logs, { recursive: true, force: true });
 });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(130));
-
-const files = readdirSync(here)
-  .filter((name) => name.endsWith(".test.mjs"))
-  .sort()
-  .map((name) => join(here, name));
 
 async function once() {
   let passed = 0;

@@ -67,16 +67,32 @@ $merged}"
 # kjøringer). Koden er HEAD pluss uncommittede endringer i worktreen. Hele suiten krever brukerens ja.
 # Loggen ligger i git-mappa, delt av alle worktrees: <nøkkel> <fil> <tid>.
 e2e_gate() {
-  local cmd=$1 cwd=${2:-$dir} here=${2:-$dir} target wt key log file pattern when hits files
-  grep -Eq '\bnode\b[^;&|]*[[:space:]]--test\b|\bpnpm\b[^;&|]*[[:space:]](run[[:space:]]+)?e2e([[:space:];&|)]|$)' <<<"$cmd" || return 0
+  local cmd=$1 cwd=${2:-$dir} here=${2:-$dir} target wt key log file pattern when hits files seg full=""
+  local pnpm='\bpnpm\b[^;&|]*[[:space:]](run[[:space:]]+)?e2e(:[a-z]+)?([[:space:]][^;&|]*|[;&|)]|$)'
+  local runner='\bnode\b[^;&|]*e2e/(stress|webkit|shard)\.mjs\b[^;&|]*'
+  local direct='\bnode\b[^;&|]*[[:space:]]--test\b[^;&|]*'
+  local end="([[:space:]\"')]|\$)"
+  grep -Eq "$pnpm|$runner|$direct" <<<"$cmd" || return 0
 
-  if [ "$approved" = 0 ] &&
-    { grep -Eq '\bpnpm\b[^;&|]*[[:space:]](run[[:space:]]+)?e2e([[:space:];&|)]|$)' <<<"$cmd" ||
-      grep -Eq 'e2e/(\*|\*\.test\.mjs)?([[:space:];&|)]|$)' <<<"$cmd"; }; then
-    deny "Hele e2e-suiten (ca. 15 min) kjøres bare når brukeren ber om det (CLAUDE.md, «Tester»). Kjør de berørte filene: (cd ui && node --test e2e/<område>.test.mjs). Har brukeren bedt om full e2e: legg til '# godkjent-av-bruker'."
+  # Hele suiten (funn fra review 2026-12-08): pnpm e2e og e2e:webkit, stress uten --file, shard uten
+  # --list, og node --test uten filnavn, med en mappe eller med et globmønster.
+  while IFS= read -r seg; do
+    case "$seg" in
+    *--check*) ;;
+    *stress*) grep -Eq -- '--file[= ]' <<<"$seg" || full=1 ;;
+    *shard.mjs*) grep -Eq -- '--list\b' <<<"$seg" || full=1 ;;
+    *) full=1 ;;
+    esac
+  done < <(grep -oE "$pnpm|$runner" <<<"$cmd")
+  while IFS= read -r seg; do
+    grep -Eq "\.[cm]?[jt]s$end" <<<"$seg" || full=1
+    grep -Eq "[^[:space:]]*\*[^[:space:]]*\.mjs|(^|[[:space:]\"'/])e2e/?$end" <<<"$seg" && full=1
+  done < <(grep -oE "$direct" <<<"$cmd")
+  if [ "$approved" = 0 ] && [ -n "$full" ]; then
+    deny "Hele e2e-suiten (over 15 min) kjøres bare når brukeren ber om det (CLAUDE.md, «Tester»). Kjør de berørte filene med navn, uten globmønster: (cd ui && node --test e2e/<område>.test.mjs). Én ustabil test: pnpm -C ui e2e:stress --file <område> --runs 5. Har brukeren bedt om full e2e: legg til '# godkjent-av-bruker'."
   fi
 
-  files=$(grep -oE 'e2e/[A-Za-z0-9_.-]+\.test\.mjs' <<<"$cmd" | sort -u)
+  files=$(grep -oE "$direct" <<<"$cmd" | grep -oE '[A-Za-z0-9_.-]+\.test\.mjs' | sort -u | sed 's|^|e2e/|')
   [ -n "$files" ] || return 0
   [ "$approved" = 1 ] && return 0
 

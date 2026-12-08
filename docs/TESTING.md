@@ -1,7 +1,7 @@
 # Testregime for SkoleCAS
 
 **Status:** forslag, ikke innført. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester» til dette er gjennomgått og vedtatt.
-Bygget så langt: e2e-sperren i `.claude/hooks/agent-guard.sh` (2026-12-08). Ikke bygget: G3-hooken, fasitfilene, røyktesten, tabellen fra sti til e2e-filer og UI-laget uten nettleser.
+Bygget så langt: e2e-sperren i `.claude/hooks/agent-guard.sh` (2026-12-08). Forslaget er gjennomgått mot koden av to andre modeller samme dag (GPT-6.2 Astra og Gemini 4 Neon), og funnene er ført inn. Ikke bygget: G3-hooken, fasitfilene, røyktesten, tabellen fra sti til e2e-filer og UI-laget uten nettleser.
 
 Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og for agenter som skriver nye.
 
@@ -60,26 +60,29 @@ Bakgrunn: full e2e ble kjørt 130–160 ganger på to døgn, ofte to til fire ga
 - **Q4, agentens forslag:** fasitsvarene lages på forhånd av et skript som kjører SymPy eller GIAC, og lagres som filer i repoet. Testene leser filene og trenger ikke fasitverktøyet installert. Skriptet kjøres på nytt når tabellen får nye rader. Ikke bestemt.
 
 ### L3 Kontrakt
-- `UPDATE_TS=1 cargo test -p skolecas-api --test contract` skal ikke gi noen diff.
+- I en gate kjøres `cargo test -p skolecas-api --test contract` uten `UPDATE_TS`. Da feiler testen når `ui/src/generated/` ikke stemmer med Rust. Med `UPDATE_TS=1` skrives filene på nytt uten sammenligning, så den varianten er bare for å oppdatere dem.
 - Kommandoregisteret og feilkodene på nb, nn og en skal være komplette.
 
 ### LP Python uten UI
 En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes uten å starte appen. Gjennomgangen avklarer hvordan, og om `python-selftest` allerede dekker noe av det. Det er ikke sjekket.
 
 ### LU UI-logikk uten nettleser (forslag)
-- `ui/` har ingen enhetstester i dag. All UI-logikk testes gjennom nettleseren.
-- Vitest på rene funksjoner, uten å starte appen. Eksempler på kandidater: fortegnsregelen i `Formula.tsx` og flyttingen av utkast i `CasPanel.tsx`.
-- Laget innføres når gjennomgangen (avsnitt 5) finner e2e-tester som bare sjekker slik logikk. Det bygges ikke på forhånd.
-- Komponenttester i et simulert nettlesermiljø (jsdom med Solid Testing Library) tas bare inn hvis rene funksjoner ikke rekker. jsdom viser ikke layout, KaTeX-gjengivelse eller canvas, så slike sjekker blir i L4.
+- **I dag:** tre filer i `ui/e2e/` kjører uten motor og nettleser. `queue.test.mjs` importerer `ui/src/queue.ts` direkte, og `shared-ui` og `i18n-text` leser kildefilene som tekst. Resten av UI-logikken testes gjennom nettleseren.
+- **Hvorfor `node --test` ikke rekker:** Node leser ikke `.tsx`, og heller ikke `.ts`-filer som importerer andre filer uten filendelse (`from "../api"`), slik koden i `ui/src` gjør. `queue.ts` virker fordi den ikke importerer noe lokalt. Kontrollert 2026-12-08 på `graphics/pointer.ts` og `components/Formula.tsx`.
+- **Forslag:** Vitest uten jsdom, som bruker Vite-oppsettet som finnes og leser både `.tsx` og importer uten filendelse. Eksempler på kandidater: fortegnsregelen i `Formula.tsx` og flyttingen av utkast i `CasPanel.tsx`.
+- Laget innføres når gjennomgangen (avsnitt 5) finner e2e-tester som bare sjekker slik logikk. Det bygges ikke på forhånd, fordi en ekstra testkjører koster i regler, hooks og agentenes kontekst.
+- Komponenttester i et simulert nettlesermiljø (jsdom med Solid Testing Library) og Vitests nettlesermodus tas bare inn når et konkret behov er vist. jsdom viser ikke layout, KaTeX-gjengivelse eller canvas, så slike sjekker blir i L4.
 
 ### L4 e2e
 - Én test per brukerflyt. Den viser at motor og UI henger sammen, ikke at matematikken er riktig.
-- **Slik er den bygget i dag:** 43 filer med ca. 370 tester i `ui/e2e/`. Playwright brukes som bibliotek under `node --test`. Hver fil starter sin egen testserver på en ledig port, sin egen arbeidsmappe og sin egen nettleser, og hver test får en ny nettleserkontekst (`ui/e2e/harness.mjs`). Oppsettet venter på tilstand, ikke på tid. Unntak som skal rettes: fem kall til `waitForTimeout` i `python-ui`, `python-members` og `python-view`, og én fast pause på 50 ms i `a11y`.
+- **Slik er den bygget i dag:** 43 filer med ca. 370 testkall i `ui/e2e/`. Noen av dem ligger i løkker, så antall testtilfeller er høyere. Playwright brukes som bibliotek under `node --test`. 40 av filene starter sin egen testserver på en ledig port, sin egen arbeidsmappe og sin egen nettleser, og hver test får en ny nettleserkontekst (`ui/e2e/harness.mjs`). Python-filene gjenbruker til dels konteksten (`python-harness.mjs`). Oppsettet venter på tilstand, ikke på tid. Unntak som skal rettes: faste ventinger i `python-ui`, `python-members`, `python-view`, `python-sandbox` og `python-packages` (opptil 4 s), og én pause på 50 ms i `a11y`.
 - **Røyktest:** én kort test per område (cas, numbers, geometry, sheet, probability, python, settings, files). Hele settet bør ta under 2 min.
 - **Faste e2e-tester som alltid er med i røyktesten:**
-  - eksamensmodus låser det den skal og slipper ikke ut noe
+  - eksamensmodus: så lenge den er avskrudd (brukerens valg 2026-12-07, `EXAM_MODE_ENABLED` i `crates/skolecas-api/src/contract.rs`), brukes testen i `shell.test.mjs` som sjekker at menyvalget er borte og at motoren avviser start. Testen av aktiv eksamen i `settings.test.mjs` hoppes over nå og teller ikke. Når modusen slås på, byttes den inn igjen.
   - a11y-sjekkene for skjermene som endres
-- **T2, flere filer samtidig (forslag):** `pnpm e2e` kjører filene én om gangen (`--test-concurrency=1`). Filene er allerede isolert fra hverandre, så full kjøring kan ta to filer samtidig. Anslag: omtrent halv tid, ikke målt. Det prøves første gang brukeren ber om full e2e, og innføres bare hvis ingen test blir ustabil av det. En full kjøring med to filer samtidig bruker hele maskinens e2e-kvote (`CLAUDE.md`: maks to samtidig).
+  - En røyktest som hoppes over, regnes som feilet. Røykkjøringen skal vise at hver obligatorisk test faktisk besto.
+- **T2, flere filer samtidig (forslag):** `pnpm e2e` kjører filene én om gangen (`--test-concurrency=1`). Serverne har egen port og arbeidsmappe, så full kjøring kan ta to filer samtidig. Anslag: omtrent halv tid, ikke målt. Det prøves første gang brukeren ber om full e2e, og innføres bare hvis ingen test blir ustabil av det. En full kjøring med to filer samtidig bruker hele maskinens e2e-kvote (`CLAUDE.md`: maks to samtidig).
+  - **Må rettes først (review 2026-12-08):** `cas.test.mjs` skriver fire skjermbilder til faste navn i `/tmp`, og hver fil kaller `cargo build` mot samme `target` (`buildServer()` i `harness.mjs`). Serveren bør bygges én gang per kjøring, slik `stress.mjs` gjør, og bildene legges i testens arbeidsmappe. Reviewen peker også på at to kalde bygg kan ødelegge hverandres Pyodide-cache (`ui/scripts/fetch-pyodide.mjs`). Det er ikke kontrollert.
 - **Plattform (H4):** appen skal støtte Windows og macOS. e2e starter motoren bak en testserver og kjører grensesnittet i en hodeløs nettleser, ikke i Tauri. Standard er Chromium, samme motor som WebView2 på Windows. `E2E_BROWSER=webkit` gir WebKit, nærmest WKWebView på macOS (`ui/e2e/harness.mjs`). Begge kan kjøres lokalt på macen.
   - **Forslag:** røyktesten kjøres i både Chromium og WebKit. Det dekker begge nettlesermotorene uten ventetid.
   - **Det dette ikke dekker:** selve Windows-appen, altså Tauri-skallet, WebView2-isolering (COOP/COEP), filstier og dialoger, skrifter og skalering, og Python i appen. Det testes i den ekte appen på `windows-latest` i GitHub Actions, startet for hånd. `python-selftest.yml` gjør dette for Python allerede, men er aldri kjørt. Forslag: kjøres før release og når noe plattformavhengig endres.
@@ -94,22 +97,24 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
 | G3 | før push av `main` | alle Rust-tester (L1–L3), LP, LU og røyktesten | hook (bestemt av brukeren, ikke bygget) |
 | Full | når brukeren ber om det | alle e2e-filer | `agent-guard.sh` krever `# godkjent-av-bruker` |
 
-**Endring i en delt crate** (`skolecas-expr`, `skolecas-api` o.l.): «berørte e2e» blir ellers nesten alle filene. Da kjøres L1–L3 og røyktesten i stedet. Full e2e bare på forespørsel.
+**Endring i en delt crate eller i `ui/src/generated/`** (`skolecas-expr`, `skolecas-api` o.l.): «berørte e2e» kan ikke bety alle filene. Da kjøres L1–L3, røyktesten og i tillegg e2e-filene som bruker akkurat det som ble endret. Eksempler: en endret kommandosignatur i registeret utløser `autocomplete`, og en endret konstant i `generated/` utløser filene som tester den. Røyktesten alene er ikke nok, for den dekker ett eksempel per område. Full e2e bare på forespørsel.
 
-**Bare CSS, tekst eller dokumentasjon:** G1 og `pnpm -C ui build`. Ingen e2e.
+**Bare CSS, tekst eller dokumentasjon:** G1 og `pnpm -C ui build`. Ingen e2e. Dette er det eneste unntaket fra G2.
 
 ### Hva «berørt» betyr (T1, forslag)
 I dag velger agenten e2e-filer etter skjønn. Ingen verktøy finner dem automatisk, fordi e2e-filene ikke importerer kildekoden de tester. Forslaget er en håndskrevet tabell:
 - En fil i `ui/e2e/` med mønstre for stier og hvilke e2e-filer de utløser, f.eks. `ui/src/components/Cas*` → `cas`, `pupil-ux`.
 - Et skript leser `git diff` mot `main` og skriver ut filene som skal kjøres. Agenten kjører den listen, verken mer eller mindre.
-- Delte filer (kommandoregisteret, `ui/src/generated/`, felles typer, `harness.mjs`) utløser røyktesten i stedet for en lang liste.
+- Delte filer (kommandoregisteret, `ui/src/generated/`, felles typer, `harness.mjs`) utløser røyktesten og filene som bruker det endrede, ikke hele listen.
 - En endret sti som ikke står i tabellen, utløser røyktesten, og skriptet sier fra at tabellen mangler en rad. En ukjent sti skal aldri bety «ingen tester».
 - Den som legger til en e2e-fil eller en ny mappe, legger til raden i samme commit.
 
 ### Slik kjøres en test
-- Send utdata til en fil (`> "$TMPDIR/e2e.log" 2>&1`) og les den med `tail` eller `grep`. En kjøring startes aldri på nytt for å se utdataene en gang til.
+- Send utdata til en fil med eget navn per kjøring (`> "$TMPDIR/e2e-cas.log" 2>&1`) og les den med `tail` eller `grep`. En kjøring startes aldri på nytt for å se utdataene en gang til.
+- Filene nevnes med navn. Globmønstre, mappen `e2e/` og `node --test` uten filnavn regnes som hele suiten og nektes av sperren.
 - Feiler én test: rett feilen, kjør den testen alene (`--test-name-pattern`), og kjør deretter filen én gang.
-- En test som feiler og så består uten at koden er endret, er ustabil. Den kjøres ikke om igjen til den blir grønn. Den gjenskapes med `pnpm -C ui e2e:stress` og stopper flettingen til den er rettet (se `CLAUDE.md`).
+- En test som feiler og så består uten at koden er endret, er ustabil. Den kjøres ikke om igjen til den blir grønn. Den gjenskapes med `pnpm -C ui e2e:stress --file <område> --runs 5` og stopper flettingen til den er rettet (se `CLAUDE.md`). Uten `--file` kjører stresstesten alle filene 20 ganger og krever brukerens ja.
+- **Kjent svakhet i sperren:** den logger kjøringen før testen har startet. Feiler bygget foran testen, eller blir kjøringen avbrutt, nektes neste forsøk som «allerede kjørt». Da brukes `# godkjent-av-bruker`. Sperren ser heller ikke om `ui/dist` er bygget på nytt. En bedre løsning logger resultatet etter kjøringen. Ikke bygget.
 - Agenten melder kommandoen og resultatlinjen (antall bestått og feilet) for hver gate. «Alle tester består» uten utdata regnes ikke som bevis.
 - Rust: `cargo test -p <crate>` for den berørte craten, med testnavn som filter mens feilen rettes. `cargo test --workspace` hører til G3.
 
@@ -125,12 +130,13 @@ Brukeren bestemmer. Orkestratoren melder ved hver push av `main` hvor mange comm
 - En test som ikke kan gjenskapes stopper flettingen (se `CLAUDE.md`).
 
 ### Regler som hindrer at testingen blir slapp
-- **Flytt før du sletter.** En e2e-test som flyttes ned, får erstatningen på det lavere laget i samme commit, og erstatningen skal feile på samme feil. Først da slettes e2e-testen.
-- **Ingen sletting uten merkelapp.** En test fjernes bare med merkelappen SLETT eller SLÅ SAMMEN fra gjennomgangen, godkjent av brukeren (avsnitt 5).
+- **Flytt før du sletter.** En e2e-test med merkelappen FLYTT NED får erstatningen på det lavere laget i samme commit. Commit-meldingen navngir den gamle og den nye testen, og erstatningen skal feile på samme feil. Først da slettes e2e-testen. Sjekker e2e-testen også noe i grensesnittet, f.eks. at svaret vises på riktig rad, blir den delen igjen i e2e.
+- **Ingen fjerning uten merkelapp.** En test fjernes bare med merkelappen SLETT, SLÅ SAMMEN eller FLYTT NED fra gjennomgangen. SLETT og SLÅ SAMMEN godkjennes av brukeren (avsnitt 5).
 - **En forventet verdi endres ikke for å få grønt.** Når en test feiler, er utgangspunktet at koden er feil. Endres fasiten, står grunnen i commit-meldingen: hva som var galt med den gamle verdien, og hvordan den nye er kontrollert.
 - **Ingen masseoppdatering av fasit.** Miljøvariabler og kommandoer som skriver alle forventede verdier på nytt brukes bare for genererte filer (`UPDATE_TS=1` for kontrakten). Matematiske fasitsvar oppdateres rad for rad.
 - **Tidsgrenser senkes ikke for fart.** e2e-ventetiden på 30 s står, fordi en kortere grense gir ustabile tester på en travel maskin.
-- **Færre kjøringer gir ikke færre sjekker.** G2 og G3 gjelder uansett hvor liten endringen virker. Det som spares, er gjentak og tester utenfor det endringen berører.
+- **Færre kjøringer gir ikke færre sjekker.** G2 og G3 gjelder uansett hvor liten en kodeendring virker. Det eneste unntaket er endringer bare i CSS, tekst eller dokumentasjon (avsnitt 3). Det som spares, er gjentak og tester utenfor det endringen berører.
+- **Reglene her kontrolleres i dag bare av review.** Minste mekaniske sjekk (forslag, ikke bygget): et skript som før push lister fjernede testnavn, endrede fasitrader og senkede tidsgrenser i diffen, så de må begrunnes. Om en ny fasit er riktig, krever fortsatt faglig kontroll.
 
 ## 5. Gjennomgang av eksisterende tester
 
@@ -158,9 +164,10 @@ Funn merkes [kode] eller [docs].
 5. Neste område. Python og CAS tidlig, fordi de trolig har flest e2e-tester som hører hjemme på et lavere lag (antakelse).
 
 ### Rust: færre testbinærer (T3, forslag)
-- Det finnes ca. 1350 Rust-tester i 117 filer under `crates/*/tests/`. Hver fil blir sitt eget program som lenkes for seg, og `cargo test` kjører programmene etter hverandre. `skolecas-api` har 40 slike filer, `skolecas-geo` 33 og `skolecas-cas` 25.
+- Det finnes ca. 1350 Rust-tester: 950 under `crates/*/tests/` og 404 i `src/`. Testene under `tests/` ligger i 117 filer pluss `contract/main.rs`, altså 118 programmer som lenkes hver for seg, og `cargo test` kjører dem etter hverandre. `skolecas-api` har 40 slike filer, `skolecas-geo` 33 og `skolecas-cas` 25.
 - Forslag: én binær per crate (`tests/it/main.rs` med én modul per dagens fil). Testene og filtreringen på navn er som før: `cargo test -p skolecas-api --test it cas_tool_rows`.
-- `contract` blir stående som egen binær, fordi kommandoen i `CLAUDE.md` peker på den.
+- `contract` blir stående som egen binær, fordi kommandoen i `CLAUDE.md` peker på den. `fuzz` i `skolecas-cas` og `perf` i `skolecas-space` beholdes også, eller `.github/workflows/slow-tests.yml` oppdateres.
+- CAS-testene deler modulene `common`, `corpus`, `oracle` og `school` og bruker `crate::oracle`. De flyttes til testroten, så stiene fortsatt stemmer. Ingen crate bruker `harness = false`, egne `[[test]]`-oppføringer eller `CARGO_BIN_EXE` (review 2026-12-08).
 - Mål først med én kjøring av `cargo test -p skolecas-api --timings` hvor mye av tiden som er lenking. Er det lite, droppes forslaget.
 
 ## 6. Tid
@@ -211,7 +218,7 @@ Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest.
 | H5 Heng og ytelse | middels | L1 |
 | H6 Visuell gjengivelse (MathML, grafer) testes av ingen lag | middels | skjermbildeliste ved release (forslag) |
 | H7 Universell utforming er ikke en gate | middels | røyktesten |
-| H8 UI-logikk har ingen tester under nettleseren | middels | LU |
+| H8 Nesten all UI-logikk testes bare gjennom nettleseren | middels | LU |
 | H9 Hva som er «berørte e2e» avgjøres av agentens skjønn | middels | T1 |
 
 ## 8. Åpne spørsmål
@@ -227,7 +234,7 @@ Vurdert av agenten etter et forslag fra ChatGPT og et søk på nett. Ingenting h
 
 | Verktøy | Vurdering | Hvorfor |
 |---|---|---|
-| Vitest på rene funksjoner | foreslått (LU) | dekker UI-logikk uten å starte appen |
+| Vitest uten jsdom | foreslått (LU), når gjennomgangen viser behovet | leser `.tsx` og importer uten filendelse, som `node --test` ikke gjør |
 | Tabell fra sti til e2e-filer | foreslått (T1) | ingen verktøy velger e2e-filer fra en endring |
 | Én testbinær per crate | foreslått etter måling (T3) | Cargos egne tester ble ca. 3 ganger raskere å bygge slik (matklad, «Delete Cargo Integration Tests») |
 | `cargo-nextest` | ikke nå | kjører tester parallelt, men kutter ikke bygge- og lenketid. Kjører ikke doctester. Vurderes på nytt etter T3. Installeres i så fall med `mise`. |
