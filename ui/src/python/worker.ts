@@ -24,7 +24,7 @@ declare const self: {
   postMessage(message: FromWorker, transfer: Transferable[]): void;
   onmessage: ((event: MessageEvent<ToWorker>) => void) | null;
   skolepyReadLine: () => string | null;
-  skolepyFigure: (png: Uint8Array, width: number, height: number, description: string, data: string) => void;
+  skolepyFigure: (png: Uint8Array, width: number, height: number, description: string, data: string, line: number, file: string) => void;
   skolepyTurtle: (ops: string) => void;
 };
 
@@ -100,7 +100,7 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
     for (const module of entry.imports) packageOf.set(module, name);
 
   self.skolepyReadLine = readLine;
-  self.skolepyFigure = (png, width, height, description, data) => {
+  self.skolepyFigure = (png, width, height, description, data, line, file) => {
     const bytes = png.slice();
     let parsed: FigureDescription | null = null;
     let figureData: FigureData | null = null;
@@ -115,7 +115,7 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
       // Uten dataene får figuren ikke «Send til grafikk».
     }
     post(
-      { type: "figure", id: current, png: bytes, width, height, description: parsed, data: figureData },
+      { type: "figure", id: current, png: bytes, width, height, description: parsed, data: figureData, line, file },
       [bytes.buffer],
     );
   };

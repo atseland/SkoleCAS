@@ -163,7 +163,7 @@ const SCENARIOS = {
     await region.getByRole("button", { name: "Tabell", exact: true }).click();
     await region.locator("tbody tr").first().waitFor();
     await check(`${name}, tabell`);
-    await region.getByRole("tab").nth(1).click();
+    await region.getByRole("button", { name: "Hypotesetest", exact: true }).click();
     await check(`${name}, tester`);
   },
   Kalkulator: async (name) => {
@@ -173,6 +173,8 @@ const SCENARIOS = {
     await submit(field);
     await t.page.locator("output[data-exact]").first().waitFor();
     await check(name);
+    await t.page.getByRole("switch", { name: "Talltaster" }).click();
+    await check(`${name}, talltaster`);
     await t.page.getByRole("button", { name: "Matematisk tastatur" }).click();
     await check(`${name}, matematisk tastatur`);
   },
@@ -533,7 +535,7 @@ function keyboardTests() {
           // Fokuset kan vises på elementet selv eller på merkingen det styrer (regnearket).
           const shown = (n) => {
             const s = getComputedStyle(n);
-            return (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) || n.matches(".sheet-editor, .splitter");
+            return (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) || n.matches(".sheet-editor, .splitter") || (n.matches(".inntasting input") && parseFloat(getComputedStyle(n.parentElement).outlineWidth) >= 2);
           };
           const box = e.getBoundingClientRect();
           return { id: e.dataset.visited, ok: shown(e) && box.width > 1 && box.height > 1, html: e.outerHTML.slice(0, 120) };

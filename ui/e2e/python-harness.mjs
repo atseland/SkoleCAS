@@ -66,7 +66,7 @@ export async function start({ isolated = true, ...options } = {}) {
   /** Trykk Kjør. Vent på resultatet med finished(). */
   async function run() {
     runs = Number(await panel().getAttribute("data-runs"));
-    await app.page.getByRole("button", { name: "Kjør", exact: true }).click();
+    await app.page.getByRole("button", { name: /^Kjør main\.py$/ }).click();
   }
   /** Vent til kjøringen er ferdig og utskriften er tegnet. */
   const finished = () => app.page.locator(`.python-panel[data-runs="${runs + 1}"]`).waitFor();

@@ -40,7 +40,7 @@ test("turtle tegner på et lerret i resultatfeltet, med alt-tekst når tegningen
   assert.equal(await app.page.getByRole("button", { name: "Vis ferdig" }).count(), 0);
   // Utskriften kommer etter tegningen, i den rekkefølgen den kom.
   const order = await app.output().evaluate((el) =>
-    [...el.querySelectorAll(".python-el")].map((e) => e.className.match(/python-(turtle|stdout|end)/)?.[1]),
+    [...el.querySelectorAll(".python-el, .python-turtle, .python-end")].map((e) => e.className.match(/python-(turtle|stdout|end)/)?.[1]),
   );
   assert.deepEqual(order.filter(Boolean), ["turtle", "stdout", "end"]);
 });
@@ -103,8 +103,9 @@ test("ukjent farge gir et feilkort på norsk, på linjen i elevens kode", async 
   assert.equal(await phase(), "error");
   const text = await app.output().innerText();
   assert.match(text, /Fargen «rød» finnes ikke/);
-  assert.match(text, /Linje 3:/);
-  assert.match(text, /TurtleGraphicsError: bad color string: rød/);
+  assert.match(text, /Gå til linje 3/);
+  await app.page.getByText("Vis feilmeldingen fra Python").click();
+  assert.match(await app.output().innerText(), /TurtleGraphicsError: bad color string: rød/);
   // Det som ble tegnet før feilen, vises.
   await canvas().waitFor();
 });

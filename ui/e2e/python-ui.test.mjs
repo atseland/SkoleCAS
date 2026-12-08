@@ -8,7 +8,7 @@ before(async () => (app = await start()));
 after(() => app?.stop());
 
 const panel = () => app.page.locator(".python-panel");
-const runButton = () => app.page.getByRole("button", { name: "Kjør", exact: true });
+const runButton = () => app.page.getByRole("button", { name: /^Kjør main\.py$/ });
 const stopButton = () => app.page.getByRole("button", { name: "Stopp", exact: true });
 const phase = () => panel().getAttribute("data-phase");
 
@@ -23,20 +23,22 @@ async function type(text) {
   await app.page.keyboard.type(text, { delay: 20 });
 }
 
-test("Kjør og Stopp står fast; den som ikke kan brukes, er aria-disabled", async () => {
+test("Kjør blir til Stopp mens programmet går; Tøm er aria-disabled uten utskrift", async () => {
   assert.equal(await phase(), "ready");
   assert.equal(await runButton().getAttribute("aria-disabled"), "false");
-  assert.equal(await stopButton().getAttribute("aria-disabled"), "true");
+  assert.equal(await stopButton().count(), 0);
+  assert.equal(await app.page.getByRole("button", { name: "Tøm", exact: true }).getAttribute("aria-disabled"), "true");
   await app.setCode('print("start")\nwhile True:\n    pass');
   await app.run();
   await app.output().getByText("start").waitFor();
   assert.equal(await phase(), "running");
-  assert.equal(await runButton().getAttribute("aria-disabled"), "true");
+  assert.equal(await runButton().count(), 0);
   assert.equal(await stopButton().getAttribute("aria-disabled"), "false");
   await stopButton().click();
   await app.finished();
   assert.equal(await phase(), "stopped");
-  assert.equal(await stopButton().getAttribute("aria-disabled"), "true");
+  assert.equal(await stopButton().count(), 0);
+  assert.equal(await app.page.locator(".python-phase-text").innerText(), "Stoppet på linje 3");
 });
 
 test("sluttlinjen sier hvor lang tid kjøringen tok", async () => {
@@ -64,7 +66,7 @@ test("feil leses som varsel, og Gå til linje flytter markøren dit", async () =
   assert.equal(await phase(), "error");
   await app.alerted().filter({ hasText: /Feil på linje 2\. Python kjenner ikke navnet «raduis»/ }).waitFor();
   const text = await app.output().innerText();
-  assert.match(text, /Mente du «radius»\?/);
+  assert.match(text, /Mente du radius\?/);
   await app.page.getByRole("button", { name: "Gå til linje 2" }).click();
   assert.equal(await app.page.locator(".cm-activeLine").innerText(), "print(3.14 * raduis**2)");
   assert.ok(await app.page.locator(".cm-content").evaluate((el) => el === document.activeElement));
@@ -80,7 +82,8 @@ test("vanlige feil får norsk forklaring; ukjente bare Pythons melding", async (
   await runCode('raise LookupError("noe rart")');
   const text = await app.output().innerText();
   assert.match(text, /Feil på linje 1/);
-  assert.match(text, /LookupError: noe rart/);
+  await app.page.getByText("Vis feilmeldingen fra Python").click();
+  assert.match(await app.output().innerText(), /LookupError: noe rart/);
 });
 
 test("arket merkes når koden endres etter en kjøring", async () => {
@@ -106,7 +109,7 @@ test("tastatur: F6 går mellom editor, kjørestripe og resultat; Alt+F8 til feil
   await runCode("x = 1\ny = x +\nprint(y)");
   await app.page.locator(".cm-content").click();
   await app.page.keyboard.press("F6");
-  assert.equal(await app.page.evaluate(() => document.activeElement?.textContent?.trim().startsWith("▶")), true);
+  assert.equal(await app.page.evaluate(() => document.activeElement?.classList.contains("python-run")), true);
   await app.page.keyboard.press("F6");
   assert.equal(await app.page.evaluate(() => document.activeElement?.classList.contains("python-console")), true);
   await app.page.keyboard.press("F6");
@@ -171,15 +174,11 @@ test("navneforslag foreslår aldri kodemaler", async () => {
   assert.ok(options.every((o) => !o.includes("in ") && !o.includes(":")), options.join(" | "));
 });
 
-test("skriftstørrelsen gjelder både kode og resultat, og huskes", async () => {
-  const size = () => panel().evaluate((el) => getComputedStyle(el).getPropertyValue("--code-size").trim());
-  assert.equal(await size(), "15px");
-  await app.page.getByRole("button", { name: "Større skrift" }).click();
-  assert.equal(await size(), "16px");
-  // Valget lagres i appinnstillingene (Rust), ikke i nettleseren.
-  await app.until(async () => (await app.rpc("app_settings")).python.fontSize === 16, "lagret skriftstørrelse");
-  await app.page.getByRole("button", { name: "Mindre skrift" }).click();
-  assert.equal(await size(), "15px");
+test("skriftstørrelsen i kode og resultat følger den globale tekststørrelsen", async () => {
+  const size = (sel) => app.page.locator(sel).first().evaluate((el) => getComputedStyle(el).fontSize);
+  assert.equal(await panel().evaluate((el) => getComputedStyle(el).getPropertyValue("--code-size").trim()), "17px");
+  assert.equal(await size(".cm-content"), "17px");
+  assert.equal(await size(".python-console"), "17px");
 });
 
 test("ingen feil i konsollen", () => {

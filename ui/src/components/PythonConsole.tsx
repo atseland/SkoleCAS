@@ -5,8 +5,10 @@ import { createEffect, createSignal, For, Match, on, Show, Switch } from "solid-
 import { language, t } from "../i18n";
 import type { Chunk } from "../python/consoleModel";
 import type { FigureData } from "../python/runner";
-import { FigureActions, type ImageSource } from "./PythonFigureActions";
+import { onMac, shortcut } from "../shortcuts";
+import type { ImageSource } from "./PythonFigureActions";
 import PythonErrorCard from "./PythonErrorCard";
+import PythonFigure from "./PythonFigure";
 import PythonTurtle from "./PythonTurtle";
 
 /** Sekunder med én desimal og riktig desimaltegn for språket. */
@@ -23,6 +25,8 @@ export default function PythonConsole(props: {
   empty: boolean;
   onAnswer: (line: string) => void;
   onGoTo: (line: number, file?: string) => void;
+  /** Bytt et feilstavet navn på feillinjen med forslaget. */
+  onFix: (line: number, wrong: string, right: string, file?: string) => void;
   /** Vis en fil programmet skrev, i editoren. */
   onOpenFile: (name: string) => void;
   onDownload: (name: string, bytes: Uint8Array) => void;
@@ -64,7 +68,7 @@ export default function PythonConsole(props: {
   return (
     <div class="python-console-wrap">
       <div
-        class="python-console"
+        class="python-console utskrift"
         ref={(el) => {
           box = el;
           props.ref(el);
@@ -75,10 +79,28 @@ export default function PythonConsole(props: {
         tabindex="0"
       >
         <Show when={props.stale}>
-          <p class="python-stale">{t("python.stale")}</p>
+          <p class="python-stale hjelp">{t("python.stale")}</p>
         </Show>
         <Show when={props.empty && props.chunks.length === 0 && props.waitingFor === null}>
-          <p class="python-empty">{t("python.empty")}</p>
+          <div class="python-empty tomtilstand">
+            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="m7 9 3 3-3 3M13 15h4" />
+            </svg>
+            <p class="python-empty-title">{t("python.empty.title")}</p>
+            <p class="hjelp">
+              {t("python.empty.before")}
+              <For each={shortcut("run").shown.split("+")}>
+                {(key, i) => (
+                  <>
+                    {i() > 0 && " + "}
+                    <span class="tast">{key}</span>
+                  </>
+                )}
+              </For>
+              {t("python.empty.after")}
+            </p>
+          </div>
         </Show>
         <For each={props.chunks}>
           {(chunk) => (
@@ -88,23 +110,17 @@ export default function PythonConsole(props: {
               </Match>
               <Match when={chunk.kind === "answer" && chunk}>
                 {(c) => (
-                  <div class="python-el python-answer" data-mark="▸">
-                    {c().text}
-                  </div>
+                  <div class="python-el python-answer">{c().text}</div>
                 )}
               </Match>
               <Match when={chunk.kind === "figure" && chunk}>
                 {(c) => (
-                  <figure class="python-el python-figure" data-mark="▣">
-                    <img src={c().url} width={c().width} height={c().height} alt={c().alt} />
-                    <FigureActions
-                      n={c().n}
-                      png={() => c().png}
-                      onCopy={props.onCopyFigure}
-                      onSave={props.onSaveFigure}
-                      onSend={c().data ? () => props.onSendFigure(c().n, c().data!) : undefined}
-                    />
-                  </figure>
+                  <PythonFigure
+                    chunk={c()}
+                    onCopy={props.onCopyFigure}
+                    onSave={props.onSaveFigure}
+                    onSend={props.onSendFigure}
+                  />
                 )}
               </Match>
               <Match when={chunk.kind === "turtle" && chunk}>
@@ -114,19 +130,19 @@ export default function PythonConsole(props: {
               </Match>
               <Match when={chunk.kind === "file" && chunk}>
                 {(c) => (
-                  <p class="python-el python-file-el" data-mark="▤">
+                  <p class="python-el python-file-el">
                     {c().changed ? t("python.files.changed", { name: c().name }) : t("python.files.created", { name: c().name })}{" "}
                     <Show
                       when={c().bytes}
                       fallback={
-                        <button type="button" class="python-link" onClick={() => props.onOpenFile(c().name)}>
+                        <button type="button" class="lenkeknapp" onClick={() => props.onOpenFile(c().name)}>
                           {t("python.files.show")}
                           <span class="visually-hidden"> {c().name}</span>
                         </button>
                       }
                     >
                       {(bytes) => (
-                        <button type="button" class="python-link" onClick={() => props.onDownload(c().name, bytes())}>
+                        <button type="button" class="lenkeknapp" onClick={() => props.onDownload(c().name, bytes())}>
                           {t("python.files.download")}
                           <span class="visually-hidden"> {c().name}</span>
                         </button>
@@ -137,14 +153,14 @@ export default function PythonConsole(props: {
               </Match>
               <Match when={chunk.kind === "error" && chunk}>
                 {(c) => (
-                  <div class="python-el python-error-el" data-mark="!">
-                    <PythonErrorCard error={c().error} source={c().source} onGoTo={props.onGoTo} />
+                  <div class="python-el python-error-el">
+                    <PythonErrorCard error={c().error} onGoTo={props.onGoTo} onFix={props.onFix} />
                   </div>
                 )}
               </Match>
               <Match when={chunk.kind === "end" && chunk}>
                 {(c) => (
-                  <p class={`python-el python-end python-end-${c().status}`} data-mark={c().status === "done" ? "✓" : "■"}>
+                  <p class={`python-end python-end-${c().status} visually-hidden`}>
                     {c().status === "done"
                       ? t("python.end.done", { seconds: seconds(c().seconds) })
                       : c().line
@@ -154,29 +170,40 @@ export default function PythonConsole(props: {
                 )}
               </Match>
               <Match when={chunk.kind === "truncated"}>
-                <p class="python-el python-truncated">{t("python.truncated")}</p>
+                <p class="python-truncated hjelp">{t("python.truncated")}</p>
               </Match>
             </Switch>
           )}
         </For>
         <Show when={props.waitingFor !== null}>
           <form
-            class="python-el python-answer-form"
-            data-mark="▸"
+            class="python-answer-form"
             onSubmit={(e) => {
               e.preventDefault();
               props.onAnswer(field!.value);
             }}
           >
-            <input
-              ref={field}
-              aria-label={props.waitingFor || t("python.answerLabel")}
-              aria-describedby="python-answer-help"
-              autocomplete="off"
-              spellcheck={false}
-            />
-            <button type="submit">{t("python.answerSend")}</button>
-            <span id="python-answer-help" class="python-answer-help">
+            <div class="inntasting">
+              <input
+                ref={field}
+                aria-label={props.waitingFor || t("python.answerLabel")}
+                aria-describedby="python-answer-help"
+                placeholder={t("python.answerPlaceholder")}
+                autocomplete="off"
+                spellcheck={false}
+              />
+              <button
+                type="submit"
+                class="sendknapp"
+                aria-label={t("python.answerSend")}
+                title={`${t("python.answerSend")} (${onMac() ? "Return" : "Enter"})`}
+              >
+                <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+                </svg>
+              </button>
+            </div>
+            <span id="python-answer-help" class="visually-hidden">
               {t("python.answerHelp")}
             </span>
           </form>
@@ -185,7 +212,7 @@ export default function PythonConsole(props: {
       <Show when={!following() && (missed() || props.waitingFor !== null)}>
         <button
           type="button"
-          class="python-to-end"
+          class="tekstknapp kant python-to-end"
           classList={{ "python-to-answer": props.waitingFor !== null }}
           onClick={toEnd}
         >

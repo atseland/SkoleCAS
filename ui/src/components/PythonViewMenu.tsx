@@ -1,4 +1,5 @@
-// Visning: valgene for hvordan delappen ser ut og oppfører seg. Et ikke-modalt panel under knappen;
+// Python-valg: det som bare gjelder Python (plassering, kodehjelp, hva skjermleseren leser). Tekststørrelse,
+// fargetema, storskjerm og figurer ligger i Visning-menyen i toppfeltet. Et ikke-modalt panel under knappen;
 // Escape eller klikk utenfor lukker det, og fokus går tilbake til knappen.
 import { createSignal, createUniqueId, For, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
@@ -83,6 +84,10 @@ export default function PythonViewMenu() {
       <button
         ref={button}
         type="button"
+        class="ikonknapp"
+        aria-label={t("python.view")}
+        title={t("python.view")}
+        aria-haspopup="dialog"
         aria-expanded={open()}
         aria-controls={panelId}
         onClick={() => {
@@ -90,14 +95,17 @@ export default function PythonViewMenu() {
           if (open()) queueMicrotask(() => panel?.querySelector<HTMLElement>("input")?.focus());
         }}
       >
-        {t("python.view")}
-        <span aria-hidden="true"> ▾</span>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+          <circle cx="16" cy="7" r="2" />
+          <circle cx="8" cy="17" r="2" />
+        </svg>
       </button>
       <Show when={open()}>
         <div
           ref={panel}
           id={panelId}
-          class="python-view-panel"
+          class="meny python-view-panel"
           role="group"
           aria-label={t("python.view")}
           onKeyDown={(e) => {
@@ -108,12 +116,6 @@ export default function PythonViewMenu() {
             }
           }}
         >
-          <Check
-            label={t("python.view.large")}
-            help={t("python.view.largeHelp")}
-            checked={settings.large()}
-            onChange={settings.setLarge}
-          />
           <Choice
             legend={t("python.view.layout")}
             name={`${panelId}-layout`}

@@ -10,7 +10,9 @@ before(async () => (app = await start()));
 after(() => app?.stop());
 
 const page = () => app.page;
-const tab = (name) => page().getByRole("tab", { name, exact: true });
+// Startfila har «(startfil)» som skjult tillegg i det tilgjengelige navnet.
+const tab = (name) => (name === "main.py" ? page().getByRole("tab", { name: /^main\.py( \(startfil\))?$/ }) : page().getByRole("tab", { name, exact: true }));
+const tabNames = async () => (await page().locator(".python-head").getByRole("tab").allInnerTexts()).map((n) => n.replace(/\s*\(startfil\)$/, "").trim());
 const button = (name) => page().getByRole("button", { name, exact: true });
 const phase = () => page().locator(".python-panel").getAttribute("data-phase");
 
@@ -74,7 +76,7 @@ test("feil i en modul viser fila og linjen, og Gå til linje åpner fila", async
   assert.equal(await phase(), "error");
   const text = await app.output().innerText();
   assert.match(text, /Deling med null/);
-  assert.match(text, /Linje 2 i hjelp\.py: return 10 \/ x/);
+  assert.match(text, /Gå til linje 2 i hjelp\.py/);
   await app.alerted().filter({ hasText: /Feil på linje 2 i hjelp\.py\./ }).waitFor();
   await button("Gå til linje 2 i hjelp.py").click();
   await tab("hjelp.py").and(page().locator('[aria-selected="true"]')).waitFor();
@@ -126,7 +128,8 @@ test("filnavn som ikke kan brukes, gir en melding; filer kan slettes med bekreft
   assert.ok(await button("Ny fil").evaluate((el) => el === document.activeElement));
 
   await newFile("data.txt", "1 2 3");
-  await button("Slett data.txt").click();
+  await button("Program: åpne, eksporter og del").click();
+  await page().getByRole("menuitem", { name: "Slett data.txt" }).click();
   await button("Slett").click();
   assert.equal(await tab("data.txt").count(), 0);
   assert.equal(await tab("main.py").getAttribute("aria-selected"), "true");
@@ -138,7 +141,7 @@ test("filene huskes i dokumentet, og piltastene flytter mellom fanene", async ()
   await newFile("a.csv", "x\n1");
   await newFile("b.txt", "hei");
   await remount();
-  assert.deepEqual(await page().getByRole("tab").allInnerTexts(), ["main.py", "a.csv", "b.txt"]);
+  assert.deepEqual(await tabNames(), ["main.py", "a.csv", "b.txt"]);
   await tab("main.py").focus();
   await page().keyboard.press("ArrowRight");
   assert.equal(await tab("a.csv").getAttribute("aria-selected"), "true");
@@ -167,8 +170,8 @@ test("hent en fil fra maskinen", async () => {
 test("Program-menyen: åpne et program (.py) fra maskinen", async () => {
   writeFileSync(join(app.work, "eget.py"), 'print("fra fil")\n');
   await app.rpc("test_set_dialog_path", { name: "eget.py" });
-  await button("Program").click();
-  await button("Åpne .py …").click();
+  await button("Program: åpne, eksporter og del").click();
+  await page().getByRole("menuitem", { name: "Åpne .py …" }).click();
   await page().locator(".cm-content").getByText('print("fra fil")').waitFor();
   await app.run();
   await app.finished();
@@ -178,8 +181,8 @@ test("Program-menyen: åpne et program (.py) fra maskinen", async () => {
 test("Program-menyen: eksporter som .py gjennom filvelgeren", async () => {
   await app.setCode('print("eksport")');
   const bytes = await app.written("min.py", async () => {
-    await button("Program").click();
-    await button("Eksporter som .py …").click();
+    await button("Program: åpne, eksporter og del").click();
+    await page().getByRole("menuitem", { name: "Eksporter som .py …" }).click();
   });
   assert.equal(bytes.toString("utf8"), 'print("eksport")');
 });
@@ -206,11 +209,11 @@ test("filene lagres i dokumentet og følger med en .skcas-fil", async () => {
   // «Ny» gir CAS; Python-delappen er tom.
   await app.app("Python");
   await app.ready();
-  assert.deepEqual(await page().getByRole("tab").allInnerTexts(), ["main.py"]);
+  assert.deepEqual(await tabNames(), ["main.py"]);
   await page().keyboard.press("Control+o");
   await app.until(async () => (await app.rpc("python_files")).files.length === 2, "åpningen");
   await app.ready();
-  assert.deepEqual(await page().getByRole("tab").allInnerTexts(), ["main.py", "data.csv"]);
+  assert.deepEqual(await tabNames(), ["main.py", "data.csv"]);
   await page().locator(".cm-content").waitFor();
   assert.equal((await page().locator(".cm-line").first().innerText()).trim(), "print(42)");
 });

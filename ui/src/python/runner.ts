@@ -27,6 +27,8 @@ export interface RunnerEvents {
     height: number,
     description: FigureDescription | null,
     data: FigureData | null,
+    /** Hvor show() ble kalt: linjen (0 når den ikke er kjent) og fila (tom for hovedprogrammet). */
+    origin: { line: number; file: string },
   ): void;
   /** En porsjon tegnekommandoer fra turtle, som JSON. */
   turtle(ops: string): void;
@@ -142,6 +144,7 @@ export class PythonRunner {
           message.height,
           message.description,
           message.data,
+          { line: message.line, file: message.file },
         );
         break;
       case "loading":
