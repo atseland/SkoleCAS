@@ -288,16 +288,16 @@ fn an_empty_solution_set_is_explained() {
 }
 
 #[test]
-fn an_equation_that_is_only_computed_says_how_to_solve_it() {
+fn an_equation_that_is_only_computed_is_marked_as_an_equation() {
     let mut s = session();
-    assert_eq!(code(&eval(&mut s, 1, "x^2 = 4", CasMode::Exact).note), Some("solve.hint"));
-    assert_eq!(code(&eval(&mut s, 2, "x^2 = 4", CasMode::Numeric).note), Some("solve.hint"));
-    assert_eq!(code(&eval(&mut s, 3, "x^2 = 4", CasMode::Keep).note), Some("solve.hint"));
+    assert!(eval(&mut s, 1, "x^2 = 4", CasMode::Exact).equation);
+    assert!(eval(&mut s, 2, "x^2 = 4", CasMode::Numeric).equation);
+    assert!(eval(&mut s, 3, "x^2 = 4", CasMode::Keep).equation);
     for (line, text) in ["2 = 3", "a := 4", "x^2 - 4", "f(x) = x^2"].into_iter().enumerate() {
-        assert_eq!(code(&eval(&mut s, line + 4, text, CasMode::Exact).note), None, "{text}");
+        assert!(!eval(&mut s, line + 4, text, CasMode::Exact).equation, "{text}");
     }
-    assert_eq!(code(&eval(&mut s, 8, "f(x) = 0", CasMode::Exact).note), Some("solve.hint"));
-    assert_eq!(code(&eval(&mut s, 9, "x^2 = 4", CasMode::Solve).note), None);
+    assert!(eval(&mut s, 8, "f(x) = 0", CasMode::Exact).equation);
+    assert!(!eval(&mut s, 9, "x^2 = 4", CasMode::Solve).equation);
 }
 
 /// Utregninger av alle radene, og utregninger i den symbolske motoren, så langt.

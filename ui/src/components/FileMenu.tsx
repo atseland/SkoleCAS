@@ -3,6 +3,7 @@ import { createSignal, Show } from "solid-js";
 import type { AppDialog } from "../commands";
 import type { MenuAction } from "../generated/contract";
 import type { RecentFile } from "../api";
+import { CUSTOM_TOOLS_ENABLED } from "../flags";
 import { fileCommand, openDocument, recentFiles } from "../files";
 import { openHelp } from "../help";
 import { t, type Key } from "../i18n";
@@ -10,15 +11,37 @@ import { shortcut, type ShortcutId } from "../shortcuts";
 import { documentState } from "../state";
 import ContextMenu, { type MenuItem, type MenuSection } from "./ContextMenu";
 
-export default function FileMenu() {
-  const [menu, setMenu] = createSignal<{ x: number; y: number; recent: RecentFile[] }>();
+/** Én meny for to knapper: filnavnet og menyknappen helt til høyre (brukerens valg 2026-12-08). */
+const [menu, setMenu] = createSignal<{ x: number; y: number; recent: RecentFile[] }>();
 
-  async function show(button: HTMLElement) {
-    // WebKit gir ikke knapper fokus ved klikk; det menyen åpner, skal gi fokus tilbake hit.
-    button.focus();
-    const box = button.getBoundingClientRect();
-    setMenu({ x: box.left, y: box.bottom + 4, recent: await recentFiles() });
-  }
+/** Åpne menyen under knappen; `right` legger den inntil høyre kant (menyen holdes inne i vinduet). */
+async function show(button: HTMLElement, right = false) {
+  // WebKit gir ikke knapper fokus ved klikk; det menyen åpner, skal gi fokus tilbake hit.
+  button.focus();
+  const box = button.getBoundingClientRect();
+  setMenu({ x: right ? box.right : box.left, y: box.bottom + 4, recent: await recentFiles() });
+}
+
+/** Menyknappen (☰) ytterst til høyre i toppfeltet. Åpner samme meny som filnavnet. */
+export function MenuButton() {
+  return (
+    <button
+      type="button"
+      class="ikonknapp"
+      aria-label={t("filemenu.button")}
+      title={t("filemenu.button")}
+      aria-haspopup="menu"
+      aria-expanded={menu() !== undefined}
+      onClick={(e) => void show(e.currentTarget, true)}
+    >
+      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </svg>
+    </button>
+  );
+}
+
+export default function FileMenu() {
 
   const command = (id: MenuAction | AppDialog, label: Key, keys?: ShortcutId): MenuItem => ({
     label: t(label),
@@ -53,11 +76,16 @@ export default function FileMenu() {
         command("print", "prefs.menu.print", "print"),
       ],
     },
-    {
-      // Samme overskrift og valg som nederst i verktøypanelet.
-      heading: t("tools.custom"),
-      items: [command("toolCreate", "tools.menu.create"), command("toolManage", "tools.menu.manage")],
-    },
+    // Egne verktøy er koblet ut (brukerens beslutning 2026-12-08); se CUSTOM_TOOLS_ENABLED.
+    ...(CUSTOM_TOOLS_ENABLED
+      ? [
+          {
+            // Samme overskrift og valg som nederst i verktøypanelet.
+            heading: t("tools.custom"),
+            items: [command("toolCreate", "tools.menu.create"), command("toolManage", "tools.menu.manage")],
+          },
+        ]
+      : []),
     {
       items: [
         command("settings", "prefs.menu.settings", "settings"),
@@ -81,6 +109,7 @@ export default function FileMenu() {
       <button
         type="button"
         class="filknapp"
+        title={`${name()}. ${status()}`}
         aria-haspopup="menu"
         aria-expanded={menu() !== undefined}
         onClick={(e) => void show(e.currentTarget)}

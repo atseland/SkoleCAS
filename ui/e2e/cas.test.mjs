@@ -68,6 +68,23 @@ describe("CAS og kalkulator i nettleseren", () => {
     await expect(["2*sqrt(2)", "24*sqrt(2)", "0.25"], "angringen");
   });
 
+  it("merker raden «Definisjon» eller «Likning», uten forklaringstekst under svaret", async () => {
+    await t.app("CAS");
+    const tag = (row) => line(row).locator(".cas-tag");
+    await enter(1, "f(x) := 2x + 1");
+    await tag(1).waitFor();
+    assert.equal(await tag(1).innerText(), "Definisjon");
+    await enter(2, "2x + 1 = 7");
+    await tag(2).waitFor();
+    assert.equal(await tag(2).innerText(), "Likning");
+    await enter(3, "f(2)");
+    await line(3).locator("output").waitFor();
+    assert.equal(await tag(3).count(), 0, "et uttrykk får ingen lapp");
+    for (const gone of ["Likningen er ikke løst", "finnes bare i CAS"]) {
+      assert.equal(await t.page.locator(".cas-rows").getByText(gone).count(), 0, gone);
+    }
+  });
+
   it("husker definisjoner, løser andregradslikningen og substituerer", async () => {
     await t.app("CAS");
     await enter(1, "a := 5");
@@ -356,7 +373,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(second.mode, "numeric");
   });
 
-  it("Slett finnes også på rader der Flere er skjult (uferdig redigering)", async () => {
+  it("Slett er synlig på alle lagrede rader, også med uferdig redigering", async () => {
     await t.app("CAS");
     await enter(1, "1 + 1");
     await enter(2, "2 + 2");

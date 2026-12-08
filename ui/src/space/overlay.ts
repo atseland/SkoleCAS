@@ -1,6 +1,6 @@
 // Tekstene og punktmerkene ligger som vanlige elementer over lerretet.
 import type { Vec3 } from "../spaceApi";
-import { MARKS } from "./marks";
+import { MARKS, markOf, type Mark } from "./marks";
 import type { LabelItem, PointItem, SpaceRenderer } from "./renderer";
 
 interface Placed {
@@ -12,22 +12,20 @@ export function spaceOverlay(host: () => HTMLElement, color: (name: string) => s
   let marks: Placed[] = [];
   return {
     build(labels: LabelItem[], points: PointItem[]) {
-      const element = (kind: keyof typeof MARKS, pos: Vec3, text: string, tint: string) => {
+      const element = (kind: "label" | "point", mark: Mark, pos: Vec3, text: string, tint: string) => {
         const node = document.createElement("span");
-        node.className = `space-${kind}`;
+        node.className = `space-${kind} ${mark.className}`;
         node.textContent = text;
-        const { size, weight, dx, dy } = MARKS[kind];
+        // Størrelse, skrift og lapp kommer fra designets klasser; her settes bare farge og plass.
         Object.assign(node.style, {
-          color: color(tint),
-          fontSize: `${size}px`,
-          fontWeight: String(weight),
-          margin: `${dy}px 0 0 ${dx}px`,
+          color: kind === "point" ? "" : color(tint),
+          margin: `${mark.dy}px 0 0 ${mark.dx}px`,
         });
         return { element: node, pos };
       };
-      marks = labels.map((l) => element("label", l.pos, l.text, l.style.color));
+      marks = labels.map((l) => element("label", markOf(l.style.color), l.pos, l.text, l.style.color));
       for (const p of points) {
-        const mark = element("point", p.pos, p.label ?? "", p.style.color);
+        const mark = element("point", MARKS.point, p.pos, p.label ?? "", p.style.color);
         if (p.object !== null) mark.element.dataset.object = String(p.object);
         if (p.draggable) mark.element.dataset.draggable = "";
         marks.push(mark);

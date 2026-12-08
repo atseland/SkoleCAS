@@ -73,6 +73,7 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/toolbox.rs", "ValueKind", "ValueKind"),
     out("skolecas-api/src/toolbox.rs", "ValueQuestion", "ValueQuestion"),
     out(DTO, "ToolStatus", "ToolStatus"),
+    out(DTO, "NextPickDto", "NextPick"),
     out(DTO, "ToolResult", "ToolResult"),
     out(DTO, "PickDto", "Pick"),
     out(DTO, "RecentDto", "RecentFile"),

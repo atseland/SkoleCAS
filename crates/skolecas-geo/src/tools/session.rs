@@ -3,7 +3,7 @@
 use skolecas_expr::Expr;
 
 use super::resolve::{Choice, Pick, intersection_near, resolve_click, resolve_world};
-use super::{Click, Slot, Tool, ToolOutcome, build};
+use super::{Click, NextPick, Slot, Tool, ToolOutcome, build};
 use crate::picks::{Clicks, Rules, Session};
 use crate::primitives::{self, primitive};
 use crate::{Construction, GeoError, GeoPrimitive, ObjectId, ObjectKind, Point2, Shape, Style};
@@ -200,6 +200,11 @@ impl Session<Builtin> {
 
     pub fn tool(&self) -> Tool {
         self.rules.tool
+    }
+
+    /// Hva neste valg bør være; `None` når verktøyet ikke tar flere.
+    pub fn next_pick(&self) -> Option<NextPick> {
+        self.rules.tool.slot(&self.clicks.picks).map(NextPick::from)
     }
 
     /// Oppgi verdien på forhånd (lengde, radius, vinkel, antall hjørner eller gliderverdi).

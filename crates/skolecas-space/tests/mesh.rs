@@ -341,8 +341,8 @@ fn axes_and_grid() {
     let view = ViewBox::cube(5.0);
     let items = axes(&view, AxisOptions { axes: true, grid: true, frame: true });
     let lines = items.iter().filter(|i| matches!(i, Item3::Polyline { .. })).count();
-    // 2·11 rutelinjer, 3 akser, 12 kanter.
-    assert_eq!(lines, 22 + 3 + 12);
+    // 2·11 rutelinjer, 3 akser med 4 merkestreker hver, 12 kanter.
+    assert_eq!(lines, 22 + 3 + 12 + 12);
     let texts: Vec<&str> = items
         .iter()
         .filter_map(|i| match i {
@@ -350,7 +350,7 @@ fn axes_and_grid() {
             _ => None,
         })
         .collect();
-    assert!(texts.contains(&"-5") && texts.contains(&"3") && texts.contains(&"z"));
+    assert!(texts.contains(&"-4") && texts.contains(&"2") && texts.contains(&"z"));
     assert!(!texts.contains(&"0"));
     // Origo utenfor boksen.
     let off = ViewBox::new(v(10.0, 10.0, 10.0), v(11.0, 12.0, 15.0)).unwrap();

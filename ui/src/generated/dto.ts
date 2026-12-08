@@ -196,7 +196,9 @@ export interface CasRow {
   shown: boolean;
   /** Navnet raden definerer for senere rader. */
   defines?: string;
-  /** Forklaringen under svaret: hva en tom løsningsmengde betyr, eller hvordan en likning løses. */
+  /** Raden er en likning som er regnet ut uten å bli løst; grensesnittet merker den «Likning». */
+  equation?: boolean;
+  /** Forklaringen under svaret: hva en tom løsningsmengde betyr (brukes i utskriften). */
   note?: EngineError;
   /**
    * «Fra figuren: a = 1, b = 1»: navnene raden bruker som er hentet fra objektene i dokumentet,
@@ -259,13 +261,20 @@ export interface ValueQuestion {
 /** Hva et klikk med et verktøy førte til. */
 export type ToolStatus = "ignored" | "pending" | "needsValue" | "created" | "error";
 
+/** Hva neste valg i et verktøy bør være. */
+export type NextPick = "point" | "object" | "either";
+
 /** Svaret på et klikk med et verktøy. */
 export interface ToolResult {
   status: ToolStatus;
   /** Eksisterende objekter som er valgt så langt. */
   selected: number[];
+  /** Navnene på `selected`, i samme rekkefølge, til hjelpepillen. */
+  selectedNames: string[];
   /** Antall valg så langt, også punkter som først lages når verktøyet fullføres. */
   picks: number;
+  /** Hva neste valg bør være, når verktøyet venter på mer og vet det. */
+  next: NextPick | null;
   created: number[];
   error: EngineError | null;
   /** Spørsmålet når `status` er `ToolStatus::NeedsValue`. */
