@@ -52,6 +52,14 @@ const frac = (top: JSX.Element, bottom: JSX.Element) => (
   </span>
 );
 const x = () => <i>x</i>;
+/** Navnet med −1 løftet, for de inverse trigonometriske tastene. */
+const inverse = (name: string) => (
+  <>
+    {name}
+    <sup>−1</sup>
+  </>
+);
+
 const call = (name: string): Tast => ({ face: name, text: `${name}()`, back: 1 });
 
 /** Svaret med ordlyden på valgt språk. */
@@ -205,9 +213,9 @@ export default function CalculatorPanel() {
     call("sin"),
     call("cos"),
     call("tan"),
-    { face: <>sin<sup>−1</sup></>, name: "ckey.asin", text: "asin()", back: 1 },
-    { face: <>cos<sup>−1</sup></>, name: "ckey.acos", text: "acos()", back: 1 },
-    { face: <>tan<sup>−1</sup></>, name: "ckey.atan", text: "atan()", back: 1 },
+    { face: inverse("sin"), name: "ckey.asin", text: "asin()", back: 1 },
+    { face: inverse("cos"), name: "ckey.acos", text: "acos()", back: 1 },
+    { face: inverse("tan"), name: "ckey.atan", text: "atan()", back: 1 },
     call("ln"),
     call("log"),
     { face: <><i>e</i><sup><i>x</i></sup></>, name: "ckey.exp", text: "e^()", back: 1 },
