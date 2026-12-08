@@ -405,6 +405,10 @@ pub struct CasRowDto {
     /// når ingen rad viser dem selv. Et punkt står under den første raden som bruker det.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_points: Option<ErrorDto>,
+    /// Raden er et objekt laget med verktøy eller en konstruksjonskommando (`c = Sirkel(A, B)`).
+    /// Grensesnittet viser inndataen med en fargeprikk og hverken svar eller merkelapp.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub figure: bool,
 }
 
 /// Hvordan en rad som både kan være en definisjon og en likning, leses.

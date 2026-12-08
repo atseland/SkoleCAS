@@ -93,15 +93,77 @@
   margin-top: 4px;
 }
 
+/* Raden er lav: nummer og inndata ved siden av hverandre, knappene vannrett øverst til høyre.
+   Slett står alltid; ≈ og øye vises på valgt rad, ved hover og når fokus er i raden (de ligger
+   i DOM hele tiden, så tastatur og skjermleser når dem). */
+.cas-row.casrad {
+  position: relative;
+  grid-template-columns: 36px minmax(0, 1fr);
+  padding: 4px 8px 4px 12px;
+}
+
+.cas-row .nr {
+  width: 36px;
+  height: 32px;
+  padding: 6px 0 0;
+}
+
+.cas-row .inn {
+  min-height: 32px;
+  padding: 4px 10px;
+}
+
+.cas-row .row-body form {
+  padding-right: 96px;
+}
+
+.cas-row .svar {
+  min-height: 0;
+  margin-top: 0;
+}
+
+.cas-row .hint,
+.cas-row .error {
+  margin-top: 2px;
+}
+
 .cas-row .cas-side {
+  position: absolute;
+  top: 4px;
+  right: 8px;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-direction: row;
+  gap: 0;
+}
+
+.cas-row .cas-side .ikonknapp {
+  width: 32px;
+  height: 32px;
+}
+
+.cas-row .cas-side-extra {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.cas-row.selected .cas-side-extra,
+.cas-row:hover .cas-side-extra,
+.cas-row:focus-within .cas-side-extra {
+  opacity: 1;
 }
 
 .cas-row .cas-side .mat {
-  font-size: 24px;
+  font-size: 20px;
   line-height: 1;
+}
+
+/* Figurrad: fargeprikk foran inndataen. */
+.cas-row .cas-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--matte, var(--blekk));
 }
 
 .cas-row .hint,

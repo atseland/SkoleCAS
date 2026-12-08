@@ -52,6 +52,7 @@ fn the_point_tool_gives_a_row_with_rounded_coordinates() {
     let row = &s.cas_rows()[0];
     assert!(row.shown && row.error.is_none(), "{row:?}");
     assert_eq!(new_points(row), None);
+    assert!(!row.figure, "{row:?}");
 }
 
 #[test]
@@ -64,6 +65,7 @@ fn the_circle_tool_gives_one_row_and_names_its_new_points_under_it() {
     assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("c = Sirkel(A, B)"));
     assert_eq!(new_points(row).as_deref(), Some("Nye punkter: A = (0, 0), B = (4, 0)"));
     assert_eq!(names(&s), ["A", "B", "c"]);
+    assert!(row.figure, "{row:?}");
 }
 
 #[test]

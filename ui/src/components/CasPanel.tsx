@@ -310,6 +310,9 @@ export default function CasPanel() {
                       run(row, enterMode(row), true);
                     }}
                   >
+                    <Show when={slot()?.figure && !changed(row)}>
+                      <span class="cas-dot" aria-hidden="true" />
+                    </Show>
                     <input
                       data-complete="cas"
                       role="combobox"
@@ -345,6 +348,7 @@ export default function CasPanel() {
                     <p class="hint">{t("cas.pending")}</p>
                   </Show>
                   <Show when={!changed(row) && slot()}>
+                    <Show when={!slot().figure}>
                     <div class="svar">
                       {/* Et likningssett vises med klamme, én likning per linje. */}
                       <Show when={slot().inputDisplay}>
@@ -408,6 +412,7 @@ export default function CasPanel() {
                         )}
                       </Show>
                     </div>
+                    </Show>
                     <Show when={slot().interpretation?.reading === "ask"}>
                       <div
                         class="cas-ask"
@@ -455,7 +460,7 @@ export default function CasPanel() {
                   <Show when={slot() && !changed(row) && slot().status === "ok" && slot().output}>
                     <button
                       type="button"
-                      class="ikonknapp"
+                      class="ikonknapp cas-side-extra"
                       aria-label={t("cas.approx", { row })}
                       title={t("cas.approx", { row })}
                       onPointerDown={(e) => e.preventDefault()}
@@ -487,7 +492,7 @@ export default function CasPanel() {
                   <Show when={slot() && !changed(row) && (slot().status === "ok" || slot().shown)}>
                     <button
                       type="button"
-                      class="ikonknapp"
+                      class="ikonknapp cas-side-extra"
                       aria-pressed={slot().shown}
                       aria-label={`${t("cas.show")} ${t("cas.row", { row })}`}
                       title={t("cas.show")}

@@ -735,6 +735,7 @@ fn compute(
         let mut defined = None;
         let mut equation = false;
         let mut interpretation = None;
+        let mut is_figure = false;
         let mut figure = BTreeSet::new();
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok((expr, refs, choice)) => {
@@ -751,6 +752,7 @@ fn compute(
                 let outcome = match (&full, &sequence) {
                     (_, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, &definitions),
                     (Some(full), None) if figure_row(saved, full, c) => {
+                        is_figure = true;
                         run(CasMode::Keep, full.clone(), c, cas, &definitions)
                     }
                     (Some(full), None) => {
@@ -823,6 +825,7 @@ fn compute(
             note: outcome.note.map(Into::into),
             from_figure,
             new_points: new_points(c, saved, &shown_by_rows, &mut listed_points),
+            figure: is_figure,
         });
     }
     (out, results)

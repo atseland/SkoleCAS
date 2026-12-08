@@ -229,6 +229,11 @@ export interface CasRow {
    * når ingen rad viser dem selv. Et punkt står under den første raden som bruker det.
    */
   newPoints?: EngineError;
+  /**
+   * Raden er et objekt laget med verktøy eller en konstruksjonskommando (`c = Sirkel(A, B)`).
+   * Grensesnittet viser inndataen med en fargeprikk og hverken svar eller merkelapp.
+   */
+  figure?: boolean;
 }
 
 /** Svaret fra `cas_eval`. */
