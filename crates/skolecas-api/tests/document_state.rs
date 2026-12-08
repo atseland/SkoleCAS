@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{Value, json};
 use skolecas_api::rpc::call;
-use skolecas_api::{CasMode, Host, InputResult, Session};
+use skolecas_api::{CasMode, Host, InputResult, ObjectDto, Session};
 
 struct TempDir(PathBuf);
 
@@ -229,6 +229,31 @@ fn a_function_without_values_says_so() {
         "a = 1/0",
     ] {
         assert!(!undefined(text), "{text}");
+    }
+}
+
+#[test]
+fn a_function_too_deep_to_calculate_says_so() {
+    // Hvert ledd kaller det forrige, så kjeden blir dypere enn taket for dybde (64).
+    let mut s = Session::new();
+    let mut chain = vec![];
+    for i in 1..=70 {
+        let text = match i {
+            1 => "a_1(x) = x + 1".to_string(),
+            _ => format!("a_{i}(x) = a_{}(x) + 1", i - 1),
+        };
+        match s.eval_input(&text) {
+            InputResult::Ok { object } => chain.push(object),
+            other => panic!("{text}: {other:?}"),
+        }
+    }
+    let flags = |f: &ObjectDto| (f.no_values, f.too_heavy);
+    assert_eq!(flags(&chain[9]), (false, false), "a_10 har verdier");
+    assert_eq!(flags(&chain[69]), (false, true), "a_70 er for tung");
+    assert!(chain.iter().all(|f| !(f.no_values && f.too_heavy)));
+    match s.eval_input("h(x) = 1/0") {
+        InputResult::Ok { object } => assert_eq!(flags(&object), (true, false)),
+        other => panic!("{other:?}"),
     }
 }
 

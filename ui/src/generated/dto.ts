@@ -155,6 +155,11 @@ export interface ObjectDto {
   approximate?: boolean;
   /** En funksjon det ikke ble funnet noen verdier for, så den har ingen graf. */
   noValues?: boolean;
+  /**
+   * En funksjon som nådde taket for dybde eller antall kall, så grafen ikke tegnes. Aldri
+   * sann samtidig med `no_values`.
+   */
+  tooHeavy?: boolean;
   /** Forklaringen under en tom løsningsmengde. */
   note?: EngineError;
 }
