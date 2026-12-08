@@ -374,7 +374,7 @@ fn a_doubling_chain_gets_its_value_quickly() {
     let mut s = Session::new();
     let chain = doubling_chain(&mut s, 40);
     assert_eq!(ok(&mut s, "a_16(1)").decimal_value.unwrap().text, "65536");
-    assert!(chain.iter().all(|f| !f.no_values));
+    assert!(chain.iter().all(|f| !f.no_values && !f.too_heavy));
     assert!(start.elapsed() < QUICK, "{:?}", start.elapsed());
     let hidden = ObjectPatch { visible: Some(false), ..Default::default() };
     let below: Vec<u64> = chain[..40].iter().map(|f| f.id).collect();
