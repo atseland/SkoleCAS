@@ -262,7 +262,7 @@
 
 .row.selected .clip,
 .cas-row.selected .clip {
-  --behind: var(--panel);
+  --behind: var(--matte-flate);
 }
 
 .row.marked .clip {
@@ -283,23 +283,6 @@
 
 .clip[data-more="true"] > .clip-mark {
   display: flex;
-}
-
-.row {
-  flex-wrap: wrap;
-}
-
-.row > .suggestions {
-  flex: 1 0 100%;
-  flex-wrap: nowrap;
-  min-width: 0;
-  gap: 4px;
-  padding: 0;
-}
-
-.row > .suggestions .chip {
-  flex: 0 0 auto;
-  padding: 2px 8px;
 }
 
 .empty-state {

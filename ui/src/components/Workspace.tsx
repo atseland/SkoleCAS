@@ -1,6 +1,8 @@
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
-import { For, lazy, Match, Show, Switch } from "solid-js";
-import { t } from "../i18n";
+import { createSignal, For, lazy, Match, Show, Switch } from "solid-js";
+import { t, type Key } from "../i18n";
+import { setSorting, sorting, type Sorting } from "../sorting";
+import ContextMenu, { type MenuItem } from "./ContextMenu";
 import { keyboardOpen } from "../keyboard";
 import {
   app,
@@ -78,7 +80,7 @@ function Content(props: { panel: PanelId }) {
 }
 
 const ICON = {
-  table: "M3 5h18v14H3zM3 10h18M11 5v14",
+  sort: "M4 6h11M4 12h8M4 18h5M18 5v14M14.5 15.5 18 19l3.5-3.5",
   protocol: "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v4M4 12h2l-2 3h2",
   graphics: "M3 4h18v16H3zM6 16c3-8 5-8 6-4s3 4 6-4",
 };
@@ -87,6 +89,59 @@ const Glyph = (props: { d: string }) => (
     <path d={props.d} />
   </svg>
 );
+
+/** Sorteringsknappen i Utforsk-hodet: Rekkefølge, Type eller Avhengighet. */
+function SortButton() {
+  const [menu, setMenu] = createSignal<{ x: number; y: number }>();
+  const label = () => t(`sort.${sorting()}`);
+  const choice = (mode: Sorting | "dependency", help: Key, disabled = false): MenuItem => ({
+    label: t(`sort.${mode}`),
+    detail: help ? t(help) : undefined,
+    checked: sorting() === mode,
+    disabled,
+    run: () => mode !== "dependency" && setSorting(mode),
+  });
+  return (
+    <>
+      <button
+        type="button"
+        class="ikonknapp"
+        aria-haspopup="menu"
+        aria-expanded={menu() !== undefined}
+        aria-pressed={menu() !== undefined}
+        aria-label={t("sort.button", { mode: label() })}
+        title={t("sort.button", { mode: label() })}
+        onClick={(e) => {
+          e.currentTarget.focus();
+          const box = e.currentTarget.getBoundingClientRect();
+          setMenu({ x: box.right - 330, y: box.bottom + 4 });
+        }}
+      >
+        <Glyph d={ICON.sort} />
+      </button>
+      <Show when={menu()}>
+        {(at) => (
+          <ContextMenu
+            {...at()}
+            label={t("sort.label")}
+            sections={[
+              {
+                heading: t("sort.by"),
+                items: [
+                  choice("order", "sort.order.help"),
+                  choice("type", "sort.type.help"),
+                  // Motoren gir ikke hva et objekt bygger på ennå.
+                  { ...choice("dependency", "sort.dependency.help", true), detail: t("sort.dependency.later") },
+                ],
+              },
+            ]}
+            onClose={() => setMenu(undefined)}
+          />
+        )}
+      </Show>
+    </>
+  );
+}
 
 /** Panelhodet for panelene som har ett; grafikken og Python har ingen (tittelen er bare for skjermlesere). */
 function Header(props: { panel: PanelId }) {
@@ -116,15 +171,7 @@ function Header(props: { panel: PanelId }) {
             {t("panel.protocol")}
           </button>
         </Show>
-        <button
-          type="button"
-          class="ikonknapp"
-          aria-label={t("panel.table")}
-          title={t("panel.table")}
-          onClick={() => setDrill("table")}
-        >
-          <Glyph d={ICON.table} />
-        </button>
+        <SortButton />
       </Show>
       <Show when={graphicsHideable() && ["cas", "sheet"].includes(props.panel)}>
         <button

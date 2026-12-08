@@ -165,54 +165,7 @@ label:has(> input[type="radio"]) {
   height: 28px;
 }
 
-/* Med mønstre tegnes fargen som en form. */
-.dot[data-shape],
-.dot[data-shape][aria-pressed="true"] {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.dot[data-shape]::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border: 2px solid var(--dot);
-  border-radius: 50%;
-}
-
-.dot[data-shape][aria-pressed="true"]::before {
-  background: var(--dot);
-}
-
-.dot[data-shape="1"]::before {
-  border-radius: 0;
-}
-
-.dot[data-shape="2"]::before {
-  inset: 5px;
-  border-radius: 0;
-  transform: rotate(45deg);
-}
-
-.dot[data-shape="3"]::before {
-  border-width: 6px;
-  border-style: double;
-}
-
-.dot[data-shape="3"][aria-pressed="true"]::before {
-  background: var(--dot) content-box;
-}
-
-.dot[data-shape="4"]::before {
-  border-style: dashed;
-  border-radius: 4px;
-}
-
-.dot[data-shape="5"]::before {
-  inset: 6px 2px;
-  border-radius: 10px 10px 0 0;
-}
+/* Med mønstre tegnes fargen også som strekmønster og form i merket (Merke.tsx). */
 
 /* Lav eller smal flate, f.eks. 200 % forstørring: alt kommer under hverandre og kan rulles. */
 @media (max-width: 760px), (max-height: 480px) {

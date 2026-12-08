@@ -10,6 +10,12 @@ export interface MenuItem {
   detail?: string;
   /** Teksten som vises, når den er kortere enn navnet knappen leses opp som. */
   short?: string;
+  /** Banen til et strekikon på et 24×24-rutenett, foran navnet. */
+  icon?: string;
+  /** Valget er ikke tilgjengelig ennå: vises dempet, og gjør ingenting. */
+  disabled?: boolean;
+  /** Et valg i en gruppe der ett er valgt: vises med hake og leses som radioknapp. */
+  checked?: boolean;
 }
 
 /** Valg som hører sammen; gruppene skilles med en strek. */
@@ -53,16 +59,33 @@ export default function ContextMenu(props: {
   const entry = (item: MenuItem) => (
     <button
       type="button"
-      role="menuitem"
+      role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+      aria-checked={item.checked}
+      class="menyvalg"
+      classList={{ "to-linjer": item.detail !== undefined && item.checked !== undefined }}
+      aria-disabled={item.disabled || undefined}
       aria-label={item.short ? item.label : undefined}
       aria-description={item.detail}
       aria-keyshortcuts={item.shortcut?.keys}
       title={item.detail}
       onClick={() => {
+        if (item.disabled) return;
         close();
         item.run();
       }}
     >
+      <Show when={item.checked !== undefined}>
+        <span class="hake" aria-hidden="true">
+          {item.checked ? "✓" : ""}
+        </span>
+      </Show>
+      <Show when={item.icon}>
+        {(d) => (
+          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+            <path d={d()} />
+          </svg>
+        )}
+      </Show>
       <span class="menu-label">
         {item.short ?? item.label}
         <Show when={item.detail}>
@@ -83,7 +106,7 @@ export default function ContextMenu(props: {
   return (
     <div
       ref={menu}
-      class="menu"
+      class="menu meny"
       role="menu"
       aria-label={props.label}
       onKeyDown={(event) => {
