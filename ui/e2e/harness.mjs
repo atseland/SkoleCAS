@@ -497,6 +497,8 @@ export async function start({ args = [] } = {}) {
 
   /**
    * Skriv en ny rad i inntastingen nederst, og vent til motoren har lagret den. Gir radnummeret.
+   * «Lagret» er ikke det samme som at et objekt finnes (slik `type` venter på): raden kan være en
+   * feilrad, vente på tolkning (Definisjon/Likning) eller ikke vises. Vent på objektet selv ved behov.
    * Avvises inntastingen (feil under feltet), feiler hjelperen, med mindre `rejected: true`; da gis
    * radnummeret når feilen står.
    */
