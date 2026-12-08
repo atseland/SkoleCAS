@@ -2,7 +2,7 @@
 // har valgt, og om hjelpen er framme.
 import { createSignal } from "solid-js";
 import { helpApi, type Field } from "./helpApi";
-import { panels, showPanel } from "./layout";
+import { drill, panels, setDrill, showPanel } from "./layout";
 import { fail } from "./state";
 import { recentHelp, setRecentHelp } from "./choices";
 
@@ -85,6 +85,11 @@ function mainInput(field: Field) {
 
 /** Sett en eksempellinje inn i feltet den hører til, og vis panelet hvis det er skjult. */
 export async function insertLine(line: string, field: Field, origin?: HTMLInputElement) {
+  // Utforsk skjuler inntastingen mens Verditabell, Steg for steg eller Egenskaper er åpen.
+  if (field === "algebra" && drill() !== undefined) {
+    setDrill(undefined);
+    await frame();
+  }
   const same = origin?.isConnected && fieldOf(origin) === field;
   let input = same ? origin : mainInput(field);
   if (!input) {

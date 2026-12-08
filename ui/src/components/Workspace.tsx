@@ -215,6 +215,8 @@ export default function Workspace() {
     if (drill() !== "properties" && panels().includes("algebra")) setPropertiesFor(undefined);
   });
   createEffect(on(app, () => setPropertiesFor(undefined), { defer: true }));
+  // Fast bredde bare når et annet panel deler plassen; ellers fyller panelet flaten.
+  const fixed = (panel: PanelId) => (panels().length > 1 ? widthOf(panel) : undefined);
   const grid = (panel: PanelId) => panel === "graphics" || panel === "graphics3d";
   return (
     <main class="workspace kropp">
@@ -222,8 +224,8 @@ export default function Workspace() {
         {(panel) => (
           <section
             class={`panel panel-${panel}`}
-            classList={{ "panel-fast": widthOf(panel) !== undefined }}
-            style={widthOf(panel) ? { "--bredde": `${widthOf(panel)}px` } : undefined}
+            classList={{ "panel-fast": fixed(panel) !== undefined }}
+            style={fixed(panel) ? { "--bredde": `${fixed(panel)}px` } : undefined}
             aria-label={t(`panel.${panel}`)}
           >
             <Show

@@ -155,10 +155,13 @@ export const layoutState = () => ({
 export function restoreLayout(state: { app: string; perspective: boolean; panels: { id: string; size: number }[] }) {
   const next = APPS.find((a) => a === state.app);
   const known = state.panels.filter((p) => (PANELS as readonly string[]).includes(p.id));
-  if (!next || known.length === 0) return;
-  if (next !== app()) setApp(next);
-  const shown = known.some((p) => p.id === "graphics");
-  setHiddenGraphics((all) => ({ ...all, [next]: HIDEABLE_GRAPHICS.includes(next) && !shown }));
+  if (!next) return;
+  // Dokumentets visningstilstand starter blank: ingen åpen Egenskaper og ingen skjult grafikk fra før.
+  setApp(next);
+  setHiddenGraphics({});
+  // En eldre fil med bare ukjente paneler (f.eks. «tools») gir delappen, og grafikken vises.
+  const shown = known.length === 0 || known.some((p) => p.id === "graphics");
+  if (HIDEABLE_GRAPHICS.includes(next) && !shown) setHiddenGraphics({ [next]: true });
 }
 
 /** Et dokument uten lagret oppsett (nytt, eksamen, første oppstart) starter i `DEFAULT_APP`. */

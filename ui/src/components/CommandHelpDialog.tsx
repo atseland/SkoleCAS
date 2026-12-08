@@ -60,7 +60,8 @@ function Contents(props: { request: HelpRequest }) {
   createEffect(
     on([selected, query, language], ([name, text, lang]) => {
       const current = related();
-      const kind = items().find((i) => i.id === name)?.category;
+      // Valgt kommando kan komme fra «Beslektet» selv; da beholdes gruppen.
+      const kind = (items().find((i) => i.id === name) ?? others().find((i) => i.id === name))?.category;
       if (!name || !kind || text.trim() === "") return setOthers([]);
       helpApi
         .list("", kind, lang)
