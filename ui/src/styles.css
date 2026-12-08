@@ -48,6 +48,16 @@
   line-height: 1.5;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --obj-3: #b9b1fc;
+    --obj-4: #dd639a;
+    --obj-5: #0590f9;
+    --obj-6: #8a950c;
+    color-scheme: dark;
+  }
+}
+
 :root[data-theme="dark"] {
   --obj-3: #b9b1fc;
   --obj-4: #dd639a;
