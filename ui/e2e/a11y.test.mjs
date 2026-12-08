@@ -304,6 +304,8 @@ const SCENARIOS = {
   // Beskjed med «Angre», merknadene om CAS og tomme grafer, og feil ved feltet.
   "Beskjeder og merknader": async (name) => {
     await t.rpc("cas_eval", { row: 1, text: "p(x) := x^2", mode: "exact" });
+    // En funksjon fra CAS tegnes med en gang; skjult står den bare i CAS, og merknaden vises.
+    await t.rpc("cas_show", { row: 1, shown: false });
     await seed(["A = (0, 0)", "B = (2, 0)", "s = Linjestykke(A, B)", "h(x) = 1/0"]);
     await t.page.getByRole("button", { name: /^Meny for A =/ }).click();
     await t.page.getByRole("menuitem", { name: /^Slett [A-Za-z]$/ }).click();
