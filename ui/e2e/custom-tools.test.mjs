@@ -6,6 +6,9 @@ import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { BROWSER, CLICK_ERROR, injectAxe, start, VIEWPORT } from "./harness.mjs";
 
+const CUSTOM_TOOLS_SKIP =
+  "Egne verktøy er bevisst koblet ut (brukerens beslutning 2026-12-08); se CUSTOM_TOOLS_ENABLED i ui/src/flags.ts";
+
 let t;
 
 /** Bildene i en GIF, talt ved å gå gjennom blokkene. */
@@ -104,7 +107,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await t.closed(box);
   }
 
-  it("lager et verktøy, bruker det på nye punkter og som kommando", async () => {
+  it("lager et verktøy, bruker det på nye punkter og som kommando", { skip: CUSTOM_TOOLS_SKIP }, async () => {
     await createTool({ audit: true });
     await t.app("Geometri");
     await t.tool("MinNormal");
@@ -138,7 +141,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     assert.equal((await t.objects()).length, count - 1);
   });
 
-  it("beholder verktøyet gjennom lagring, eksport, sletting og import", async () => {
+  it("beholder verktøyet gjennom lagring, eksport, sletting og import", { skip: CUSTOM_TOOLS_SKIP }, async () => {
     await createTool();
     await t.rpc("test_set_dialog_path", { name: "verktoy.skcas" });
     await t.rpc("save", { saveAs: true });
@@ -181,7 +184,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     assert.equal((await t.rpc("customtool_list")).library[0].name, "Speilakse");
   });
 
-  it("gir verktøyet objekter fra objektlisten med tastaturet", async () => {
+  it("gir verktøyet objekter fra objektlisten med tastaturet", { skip: CUSTOM_TOOLS_SKIP }, async () => {
     await createTool();
     await t.type("C = (4, 2)");
     await t.app("Geometri");

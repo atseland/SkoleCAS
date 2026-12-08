@@ -33,8 +33,7 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 8px 12px;
   min-height: 64px;
   padding: 0 12px 0 16px;
   background: var(--papir);
@@ -59,7 +58,8 @@ header {
 
 .topbar-left {
   display: flex;
-  flex: 0 1 auto;
+  /* Dokumentnavnet krymper først; fanene er det siste som gir etter. */
+  flex: 0 100 auto;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -70,6 +70,10 @@ header {
   min-width: 0;
 }
 
+.filknapp > .ik {
+  flex: none;
+}
+
 .filtekst {
   display: flex;
   flex-direction: column;
@@ -78,6 +82,7 @@ header {
 }
 
 .filnavn {
+  min-width: 6em;
   max-width: 16em;
   overflow: hidden;
   font: 700 16px/1.2 var(--font-tekst);
@@ -86,8 +91,10 @@ header {
 }
 
 .filstatus {
+  overflow: hidden;
   font: 500 13px/1.2 var(--font-tekst);
   color: var(--blekk-dempet);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -101,13 +108,17 @@ header {
 
 .apps [role="tablist"] {
   display: flex;
-  flex-wrap: wrap;
+  flex: 0 1 auto;
   align-items: center;
   gap: 2px;
+  min-width: 0;
 }
 
+/* Fanene krymper aldri. Får de ikke plass, velger Header.tsx (data-topbar) først kompakt form og så to
+   linjer; valget følger den faktiske bredden og virker likt med CSS-zoom og webview-zoom. */
 .apps .hovedfane {
   flex: 0 0 auto;
+  min-height: 44px;
 }
 
 .topbar-actions {
@@ -124,21 +135,77 @@ header {
   background: var(--linje);
 }
 
-/* Under denne bredden er det ikke plass til alt på én linje; arbeidsområdene får sin egen. */
-@media (max-width: 1339px) {
-  .topbar {
-    flex-wrap: wrap;
-  }
+/* Kompakt toppfelt (data-topbar="kompakt"): merkenavnet og «Visning» står bare for skjermlesere, fanene
+   og knappene har mindre tekst og polstring, og dokumentnavnet krymper med ellipse. */
+.topbar[data-topbar="kompakt"] {
+  gap: 4px 6px;
+  padding: 0 8px;
+}
 
-  .topbar-left {
-    margin-right: auto;
-  }
+.topbar[data-topbar="kompakt"] .merke {
+  font-size: 0;
+  gap: 0;
+}
 
-  .apps {
-    flex: 1 1 100%;
-    order: 10;
-    padding-bottom: 6px;
-  }
+.topbar[data-topbar="kompakt"] .visning-tekst,
+.topbar[data-topbar="kompakt"] .filstatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.topbar[data-topbar="kompakt"] .topbar-left {
+  gap: 4px;
+}
+
+.topbar[data-topbar="kompakt"] .filnavn {
+  min-width: 0;
+  max-width: 7em;
+}
+
+.topbar[data-topbar="kompakt"] .apps [role="tablist"],
+.topbar[data-topbar="kompakt"] .topbar-actions {
+  gap: 0;
+}
+
+.topbar[data-topbar="kompakt"] .apps .hovedfane {
+  padding: 0 clamp(2px, 0.45vw, 8px);
+  font-size: 14px;
+}
+
+.topbar[data-topbar="kompakt"] .topbar-actions .tekstknapp {
+  gap: 2px;
+  padding: 0 6px;
+}
+
+.topbar[data-topbar="kompakt"] .topbar-actions .ikonknapp {
+  width: 40px;
+  min-width: 40px;
+}
+
+.topbar[data-topbar="kompakt"] .skille {
+  margin: 0 2px;
+}
+
+/* Brutt toppfelt (data-topbar="brutt"): ikke plass til alt på én linje, så arbeidsområdene får sin egen. */
+.topbar[data-topbar="brutt"] {
+  flex-wrap: wrap;
+}
+
+.topbar[data-topbar="brutt"] .topbar-left {
+  margin-right: auto;
+}
+
+.topbar[data-topbar="brutt"] .apps {
+  flex: 1 1 100%;
+  order: 10;
+  padding-bottom: 6px;
+}
+
+.topbar[data-topbar="brutt"] .apps [role="tablist"] {
+  flex-wrap: wrap;
 }
 
 /* Visning: en flate under knappen, ikke en modal dialog. */
@@ -198,6 +265,21 @@ header {
 
 .workspace > .panel-fast {
   flex: 0 0 var(--bredde);
+  /* Grafikken beholder minst 320 px, også når vinduet blir smalere enn den lagrede bredden. */
+  max-width: calc(100% - 332px);
+}
+
+/* Delelinjen står i mellomrommet etter det første panelet (designets .delelinje). */
+.workspace > .panel-splitter {
+  position: absolute;
+  top: 0;
+  bottom: 12px;
+  left: calc(12px + min(var(--bredde), 100% - 356px));
+  z-index: var(--z-local-top);
+}
+
+.workspace > .panel-splitter .grep {
+  opacity: 0.35;
 }
 
 .panel-slot {
@@ -280,8 +362,13 @@ header {
     overflow: auto;
   }
 
+  .workspace > .panel-splitter {
+    display: none;
+  }
+
   .workspace > .panel,
   .workspace > .panel-fast {
+    max-width: none;
     flex: 0 0 auto;
     height: max(420px, 80vh);
   }

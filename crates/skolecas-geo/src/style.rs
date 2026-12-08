@@ -77,6 +77,10 @@ impl Style {
                 ObjectKind::Point
                     | ObjectKind::Angle
                     | ObjectKind::Point3
+                    | ObjectKind::Sphere
+                    | ObjectKind::Solid
+                    | ObjectKind::Plane
+                    | ObjectKind::Surface
                     | ObjectKind::Function
                     | ObjectKind::Curve
             ),

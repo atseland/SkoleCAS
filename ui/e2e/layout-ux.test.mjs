@@ -70,14 +70,35 @@ describe("Layout og navigasjon", () => {
       }
     }
     await t.language("nb");
-    // Uten plass til alt på én linje får fanene en egen linje under logo, fil og Visning; i et bredt
-    // vindu står de mellom dem.
+    // Toppfeltet velger form etter hvor mye plass innholdet faktisk får (normal, kompakt, brutt), ikke
+    // etter vindusbredden. Harnessen zoomer med CSS-zoom på roten; layoutbredden blir da vindu / zoom,
+    // som i appen (webview-zoom), og det er den toppfeltet måler. Uten plass til alt på én linje får
+    // fanene en egen linje under logo, fil og Visning.
     const box = async (selector) => t.page.locator(selector).boundingBox();
-    await size(1280, 480);
-    assert.deepEqual(await topbarProblems(), [], "1280 × 480");
+    await size(720, 600);
+    assert.deepEqual(await topbarProblems(), [], "720 × 600");
     assert.ok((await box(".apps")).y >= (await box(".topbar-left")).y + (await box(".topbar-left")).height - 1, "fanene på egen linje");
+    const oneLine = () =>
+      t.until(
+        () => t.page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height / (Number(document.documentElement.style.zoom) || 1) < 70),
+        "ett linjes toppfelt",
+      );
+    const view = async (largeScreen, fontSize) => {
+      await t.rpc("set_app_settings", { settings: { ...(await t.rpc("app_settings")), largeScreen, fontSize } });
+      await t.reload();
+    };
+    // Normal, Storskjerm (zoom 1,29: layoutbredde 1120 og 996) og Storskjerm + Stor tekst (zoom 1,57: 917 og 815).
+    for (const [largeScreen, fontSize, widths] of [[false, 14, [1440, 1280]], [true, 14, [1440, 1280]], [true, 18, [1440, 1280]]]) {
+      await view(largeScreen, fontSize);
+      for (const width of widths) {
+        await size(width, 800);
+        await oneLine();
+        assert.deepEqual(await topbarProblems(), [], `${width}, Storskjerm ${largeScreen}, tekst ${fontSize}`);
+        assert.equal(await t.page.getByRole("tab").count(), 8, "alle faner er der");
+      }
+    }
+    await view(false, 14);
     await size(1440, 900);
-    assert.ok((await box(".apps")).y < (await box(".topbar-left")).y + (await box(".topbar-left")).height, "fanene på samme linje");
     await size(800, 600);
     await t.app("Kalkulator");
     await t.page.getByRole("combobox", { name: "Regnestykke" }).waitFor();
@@ -361,7 +382,7 @@ describe("Layout og navigasjon", () => {
     await t.until(async () => (await t.page.title()) === "oppg1 – SkoleCAS", "lagringen");
     await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     const items = t.page.getByRole("menu", { name: "Arkiv" });
-    assert.ok((await items.getByRole("separator").count()) >= 4);
+    assert.ok((await items.getByRole("separator").count()) >= 3); // «Egne verktøy» er koblet ut (CUSTOM_TOOLS_ENABLED)
     await items.getByRole("group", { name: "Nylige filer" }).getByRole("menuitem", { name: "Åpne «oppg1»" }).waitFor();
     const save = items.getByRole("menuitem", { name: "Lagre", exact: true });
     assert.match(await save.getAttribute("aria-keyshortcuts"), /^(Meta|Control)\+S$/);
@@ -397,5 +418,63 @@ describe("Layout og navigasjon", () => {
     assert.equal(await t.page.getByRole("textbox", { name: "Start" }).count(), 0);
     await t.press(t.page.getByRole("button", { name: "Gå til Utforsk" }));
     await t.until(() => input().evaluate((e) => e === document.activeElement), "fokus i algebrafeltet");
+  });
+
+  describe("justerbar panelbredde", () => {
+    const splitter = () => t.page.getByRole("separator", { name: "Bredden på panelet" });
+    const now = async () => Number(await splitter().getAttribute("aria-valuenow"));
+    const panelWidth = () => t.page.locator(".panel-algebra").evaluate((e) => Math.round(e.getBoundingClientRect().width));
+
+    it("har standardbredde og kan flyttes med tastatur, dra og dobbeltklikk", async () => {
+      await size(1440, 900);
+      await splitter().waitFor();
+      assert.equal(await now(), 440);
+      assert.equal(await panelWidth(), 440);
+      await splitter().focus();
+      await t.page.keyboard.press("ArrowRight");
+      assert.equal(await now(), 460);
+      assert.equal(await panelWidth(), 460);
+      await t.page.keyboard.press("Shift+ArrowLeft");
+      assert.equal(await now(), 380);
+      await t.page.keyboard.press("Home");
+      assert.equal(await now(), 280);
+      await t.page.keyboard.press("End");
+      assert.ok((await now()) <= 1440 - 24 - 12 - 320, "grafikken beholder plass");
+      await t.page.keyboard.press("Enter");
+      assert.equal(await now(), 440);
+      // Dra med musen.
+      const box = await splitter().boundingBox();
+      await t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await t.page.mouse.down();
+      await t.page.mouse.move(box.x + box.width / 2 + 100, box.y + box.height / 2, { steps: 4 });
+      await t.page.mouse.up();
+      assert.equal(await now(), 540);
+      await splitter().dblclick();
+      assert.equal(await now(), 440);
+    });
+
+    it("følger dokumentet, og et nytt dokument får standardbredden", async () => {
+      await size(1440, 900);
+      await splitter().focus();
+      await t.page.keyboard.press("ArrowRight");
+      await t.page.keyboard.press("ArrowRight");
+      assert.equal(await now(), 480);
+      await t.until(
+        async () => (await t.rpc("view_state")).layout?.panels.some((p) => p.id === "algebra" && p.size === 480),
+        "at bredden er lagret i dokumentet",
+      );
+      await t.reload();
+      await splitter().waitFor();
+      assert.equal(await now(), 480);
+      await t.rpc("new_document");
+      await t.reload();
+      await splitter().waitFor();
+      assert.equal(await now(), 580, "nytt dokument starter i CAS med standardbredden");
+    });
+
+    it("er borte når kortene stables", async () => {
+      await size(800, 900);
+      assert.equal(await splitter().isVisible(), false);
+    });
   });
 });

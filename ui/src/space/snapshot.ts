@@ -7,7 +7,7 @@ import "../styles/space.css";
 import { viewBox } from "./camera";
 import { orbit, spaceSize } from "./orbit";
 import { copyPng, cssColors, fontOf, pngData, UNSHOWN } from "../canvas";
-import { MARKS, type Mark } from "./marks";
+import { MARKS, markOf, type Mark } from "./marks";
 
 /** Største side på bildet, i piksler. */
 const LARGEST = 8192;
@@ -59,16 +59,26 @@ export async function snapshot3d(scale: number, transparent: boolean): Promise<H
       paint.drawImage(renderer.canvas, 0, 0, canvas.width, canvas.height);
       paint.scale(ratio, ratio);
       paint.textBaseline = "top";
-      const family = fontOf(document.body);
+      const style = getComputedStyle(document.body);
+      const families = {
+        body: fontOf(document.body),
+        mono: style.getPropertyValue("--font-mono").trim() || "monospace",
+        matte: style.getPropertyValue("--font-matte").trim() || fontOf(document.body),
+      };
       const write = (text: string, pos: [number, number, number], tint: string, mark: Mark) => {
         const at = renderer.project(pos);
         if (!at.visible || !text) return;
-        paint.font = `${mark.weight} ${mark.size}px ${family}`;
+        paint.font = `${mark.italic ? "italic " : ""}${mark.weight} ${mark.size}px ${families[mark.face]}`;
+        // Lappen bak teksten i designet er flate-farget; i bildet er det en glorie.
+        paint.lineWidth = 4;
+        paint.lineJoin = "round";
+        paint.strokeStyle = color("--surface");
+        paint.strokeText(text, at.x + mark.dx, at.y + mark.dy + 1);
         paint.fillStyle = color(tint);
         // Linjen på skjermen har en piksel luft over bokstavene.
         paint.fillText(text, at.x + mark.dx, at.y + mark.dy + 1);
       };
-      for (const label of renderer.labels) write(label.text, label.pos, label.style.color, MARKS.label);
+      for (const label of renderer.labels) write(label.text, label.pos, label.style.color, markOf(label.style.color));
       for (const p of renderer.points) write(p.label ?? "", p.pos, p.style.color, MARKS.point);
     });
   } finally {
