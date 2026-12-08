@@ -46,13 +46,16 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
   const close = () => setAllToolsOpen(false);
   const names = () => [...dialog.querySelectorAll<HTMLElement>(".verktoyrad > .tekstknapp")];
 
-  function keys(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-    }
+  // Esc lukker det åpne vinduet først, også når fokus står på lerretet; ellers ville den avbrutt
+  // verktøyet bak. En åpen meny tar Esc selv.
+  function escape(event: KeyboardEvent) {
+    if (event.key !== "Escape" || event.isComposing || document.querySelector('[role="menu"]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
   }
+  window.addEventListener("keydown", escape, true);
+  onCleanup(() => window.removeEventListener("keydown", escape, true));
 
   /** Pil opp og ned går mellom verktøyene (ikke festeknappene); fra søkefeltet ned til det første. */
   function arrows(event: KeyboardEvent) {
@@ -73,7 +76,6 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
       classList={{ "fra-hode": props.fromHeader }}
       role="dialog"
       aria-labelledby={titleId}
-      onKeyDown={keys}
     >
       <div class="dialoghode">
         <div>

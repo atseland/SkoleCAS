@@ -204,8 +204,10 @@ export default function ProbabilityDistribution() {
   };
 
   /** Uttrykket med grensene som felt: `P(X ≤ [b]) = [sannsynlighet]`. */
+  // Bare byttet modus bygger feltene på nytt; en endring av en grense beholder dem (og fokuset).
+  const mode = createMemo(() => s().mode);
   const formula = () => {
-    switch (s().mode) {
+    switch (mode()) {
       case "left":
         return (
           <>

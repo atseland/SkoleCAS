@@ -242,8 +242,10 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
     const fit = result(two.latest);
     return fit ? `${t("sheet.stats.formula")}\t${fit.formula.text}\nR²\t${fit.r2}` : "";
   }
+  /** Motoren har ikke svart for gjeldende kolonne og modus ennå; da er tallene i `latest` fra før. */
+  const waiting = () => (mode() === "one" ? one.loading : two.loading);
   const copyNumbers = () => {
-    const text = numbers();
+    const text = waiting() ? "" : numbers();
     if (text) void navigator.clipboard.writeText(text).catch(fail);
   };
 
@@ -361,7 +363,12 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
           )}
         </Show>
         <div class="dialogfot">
-          <button type="button" class="tekstknapp kant venstre" onClick={copyNumbers}>
+          <button
+            type="button"
+            class="tekstknapp kant venstre"
+            disabled={waiting() || numbers() === ""}
+            onClick={copyNumbers}
+          >
             <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="8" y="8" width="12" height="12" rx="2" />
               <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />

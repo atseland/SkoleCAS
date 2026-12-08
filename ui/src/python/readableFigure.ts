@@ -57,7 +57,8 @@ const TOP = 0.88;
 
 /** Hvor mange merker en kurve får, så merkene ikke dekker linjen. */
 const MAX_MARKS = 9;
-const MAX_POINTS = 400;
+/** Flest punkter i et punktsett som tegnes på nytt; flere vises som originalen. */
+const MAX_POINTS = 3000;
 
 const minus = (text: string) => text.replace("-", "−");
 
@@ -97,6 +98,11 @@ export function readableFigure(
   const ax = description?.axes[0];
   if (!data || !data.view || !ax || description!.axes.length !== 1) return null;
   if (ax.bars > 0 || ax.wedges > 0) return null;
+  // Bare lineære akser i vanlig retning tegnes på nytt; log-akser, polar og snudde akser vises som originalen.
+  if ((ax.xscale ?? "linear") !== "linear" || (ax.yscale ?? "linear") !== "linear") return null;
+  if (ax.xlim[0] > ax.xlim[1] || ax.ylim[0] > ax.ylim[1]) return null;
+  // Svært mange punkter blir ikke lesbare som SVG; da vises originalen.
+  if (data.series.some((s) => s.kind !== "line" && s.points.length > MAX_POINTS)) return null;
   const { xmin, xmax, ymin, ymax } = data.view;
   if (!(xmax > xmin) || !(ymax > ymin)) return null;
 
@@ -126,7 +132,8 @@ export function readableFigure(
       }
       if (current) paths.push(current);
     }
-    const step = Math.max(1, Math.ceil(real.length / (line ? MAX_MARKS : MAX_POINTS)));
+    // Merkene på en kurve tynnes ut; et punktsett beholder alle punktene, ellers endres formen.
+    const step = line ? Math.max(1, Math.ceil(real.length / MAX_MARKS)) : 1;
     // Hver serie begynner på sin egen plass, så merkene på to kurver ikke havner oppå hverandre.
     for (let j = line ? (i * Math.floor(step / 2)) % step : 0; j < real.length; j += step) {
       const [x, y] = real[j];

@@ -88,8 +88,8 @@ export default function AlgebraRow(props: {
 
   const [analysis, setAnalysis] = createSignal<{ x: number; y: number }>();
   const isFunction = () => object().kind === "function" && !!object().name;
-  /** Valgene i Analyser-menyen finnes for funksjoner og for alt motoren har forslag til. */
-  const analyzable = () => !object().error && (isFunction() || !!suggestions.latest?.length);
+  /** Analyser-menyen finnes på alle gyldige rader: Verditabell åpnes også uten funksjon (manuelle punkter). */
+  const analyzable = () => !object().error;
   async function derive() {
     const result = await change(api.evalInput(`Derivert(${object().name})`, false));
     if (result?.status === "error") inform(() => errorText(result), "error");
@@ -118,9 +118,7 @@ export default function AlgebraRow(props: {
     },
     {
       items: [
-        ...(isFunction()
-          ? [{ label: t("panel.table"), icon: ANALYSIS_ICONS.table, run: () => setDrill("table") }]
-          : []),
+        { label: t("panel.table"), icon: ANALYSIS_ICONS.table, run: () => setDrill("table") },
         { label: t("row.settings"), icon: ANALYSIS_ICONS.properties, run: () => openProperties(object().id) },
       ],
     },

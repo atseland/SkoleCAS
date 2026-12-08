@@ -60,6 +60,9 @@ export interface FigureDescription {
     ylabel: string | null;
     xlim: [number, number];
     ylim: [number, number];
+    /** Akseskalaen («linear», «log» …) eller navnet på koordinatsystemet («polar» …). */
+    xscale?: string;
+    yscale?: string;
     /** Kurver fra plot(). */
     curves: number;
     /** Vannrette og loddrette hjelpelinjer (axhline, axvline). */
