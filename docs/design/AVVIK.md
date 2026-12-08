@@ -21,6 +21,14 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A7 | Designet setter matte i STIX med `.brok`. Appen bruker KaTeX. | Beholder KaTeX og gir det STIX-skrift og designets farger. Ingen ny matte-renderer i natt. | [agent] |
 | A8 | Tekststørrelse Normal/Stor/Størst. Appen har `font_size` i px via zoom. | Tre trinn i UI oppå dagens zoom-mekanisme, med mindre CSS-skalering viser seg billig. | [agent] |
 | A9 | Repo-CLAUDE.md sier push av `main` etter hver bølge. `origin` er offentlig, og designkildene (inkl. Lektor Seland-profilen) er nye i repoet. Brukeren vil reviewe hele leveransen etterpå. | Ingen push i natt. Alt ligger committet lokalt på `main`. Brukeren avgjør push etter review. | [agent] |
+| A10 | Designet har to kurvefarger. Appen har seks objektfarger. | `--obj-3..6` beholder gamle farger; objekter skilles i tillegg med mønster og form, nå på som standard. | [agent] (1F) |
+| A11 | Hovedknapp: `--primar` (navy i lyst, grønn i mørkt). Appens `--accent` peker på `matte`. | Som designet; `--accent` brukes for markering, `--primar` bare for hovedknappen. | [agent] (1F) |
+| A12 | `prefers-contrast: more` finnes ikke i designet. | Appens høykontrast-overstyringer beholdes, med feilfarge byttet fra rød til mørk rav. | [agent] (1F) |
+| A13 | Kodemarkering i editoren har ikke eget token. | `color-mix` av `matte` og `flate`. | [agent] (1F) |
+| A14 | Brøker: motoren lager `\frac`, KaTeX stabler dem. Skråstrek kan bare dukke opp der appen viser ren tekst. | Ingen endring i motoren. | [agent] (1F, verifisert i Graf) |
+| A15 | Storskjerm finnes i Visning (globalt) og i Python. | Én kilde: global `largeScreen`. `python.large` i gamle innstillinger migreres. | [agent] (1R) |
+| A16 | Regneark lagres i filen som `"regneark"`. En eldre app åpner slike filer i Graf. | Akseptert. | [agent] (1R) |
+| A17 | Skjuler eleven alle arbeidsområder i Innstillinger, vises CAS igjen. | Minst ett må synes. | [agent] (1R) |
 
 ## Ramme for natten
 
@@ -33,4 +41,5 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 
 | Bølge | Spor | Status |
 |---|---|---|
-| 1 | F: tokens, fonter, basisstil. R: Rust/kontrakt (8 arbeidsområder, nye innstillinger) | startet |
+| 1 | F: tokens, fonter, basisstil. R: Rust/kontrakt (8 arbeidsområder, nye innstillinger) | flettet (e981f8b, bcf9b2f) |
+| 2 | Skall: toppfelt, Visning, Arkiv, faste oppsett, panelhode, harness | startet |
