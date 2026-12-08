@@ -13,7 +13,7 @@ use skolecas_num::Viewport;
 use crate::command;
 use crate::compute::{self, analyze};
 use crate::defer::{self, Deferral};
-use crate::expression::{self, GeoEnv};
+use crate::expression::{self, GeoEnv, LimitReached};
 use crate::graph;
 use crate::history::{Entry, Snapshot};
 use crate::naming::{auto_name, is_valid_name, name_error, polygon_name};
@@ -478,7 +478,19 @@ impl Construction {
 
     /// Verdien til et funksjonsobjekt, f.eks. ved plotting.
     pub fn eval_function(&self, id: ObjectId, args: &[f64]) -> Option<f64> {
-        GeoEnv::new(&self.state).function(id, args)
+        self.eval_function_checked(id, args).unwrap_or(Some(f64::NAN))
+    }
+
+    /// Som [`Construction::eval_function`], men sier fra når utregningen nådde taket for dybde
+    /// eller antall kall, i stedet for å svare `NaN`.
+    pub fn eval_function_checked(
+        &self,
+        id: ObjectId,
+        args: &[f64],
+    ) -> Result<Option<f64>, LimitReached> {
+        let env = GeoEnv::new(&self.state);
+        let value = env.function(id, args);
+        if env.limit_reached() { Err(LimitReached) } else { Ok(value) }
     }
 
     /// Evaluatormiljø med konstruksjonens tall, funksjoner og målefunksjoner.

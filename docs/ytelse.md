@@ -118,7 +118,13 @@ kurve til slippet. Den fine samplingen har et tak på 5 s.
 - **Kø i skallet**: ligger motoren etter, hoppes en eldre `set_slider`, `drag_slider`, `move_point`, `drag_object`,
   `space_move_point` eller `move_slider` over når en nyere for samme objekt og bevegelse venter; den
   får samme svar. Andre endringer krysses aldri (`src-tauri/src/coalesce.rs`). Grensesnittet sender
-  allerede høyst ett slikt kall av gangen per kontroll, så dette er en sikring.
+  allerede høyst ett slikt kall av gangen per kontroll, så dette er en sikring. På samme måte hoppes
+  en eldre `draw_list` over når en nyere for samme visning venter og bare lesinger står imellom
+  (`SUPERSEDABLE_READS`), så panorering ikke legger tunge tegninger i kø.
+- **Kalltaket**: når en utregning når taket for dybde eller antall funksjonskall
+  (`skolecas-geo/src/expression.rs`), merker `GeoEnv` det. Grafsamplingen stopper da og tegner ikke
+  objektet, og `no_values` svarer «vet ikke» (ingen melding om manglende graf) etter første punkt i
+  stedet for å prøve alle.
 
 ## Områder i regnearket og CAS-radene
 

@@ -1,5 +1,5 @@
 // Funksjonene evaluatoren regner ut, sett gjennom konstruksjonen (KJ-5, KJ-6, KJ-7, KJ-9).
-use skolecas_geo::Construction;
+use skolecas_geo::{Construction, LimitReached};
 
 #[track_caller]
 fn value(c: &mut Construction, text: &str) -> f64 {
@@ -30,6 +30,24 @@ fn numbers_in_the_algebra_view() {
     assert_eq!(c.value(h).unwrap().as_number(), Some(12.0));
     let message = c.parse("k = 5!=120").unwrap_err().message.to_string();
     assert!(message.contains('≠'), "{message}");
+}
+
+#[test]
+fn reaching_the_call_limit_is_reported() {
+    let mut c = Construction::new();
+    let mut ids = Vec::new();
+    for i in 0..=14 {
+        let text = if i == 0 {
+            "a_0(x) = x".to_owned()
+        } else {
+            format!("a_{i}(x) = a_{}(x) + a_{}(x)", i - 1, i - 1)
+        };
+        ids.push(c.input(c.parse(&text).unwrap()).unwrap()[0]);
+    }
+    // `a_13` trenger 16 383 kall og ligger under taket; `a_14` trenger 32 767 og går over.
+    assert_eq!(c.eval_function_checked(ids[13], &[1.0]), Ok(Some(8192.0)));
+    assert_eq!(c.eval_function_checked(ids[14], &[1.0]), Err(LimitReached));
+    assert!(c.eval_function(ids[14], &[1.0]).is_some_and(f64::is_nan));
 }
 
 #[test]

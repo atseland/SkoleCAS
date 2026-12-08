@@ -199,7 +199,7 @@ Chromium på macen, 2026-12-06, fra tabellen i `ui/e2e/shard.mjs`. Tabellen dekk
 - Tregeste e2e-tester: «tastatur, skjermleser og visning» 114 s, «axe, light» og «axe, dark» 56 s hver (alle i `a11y`), «topplinje uten overlapp» 44 s (`layout-ux`).
 - `a11y` delt i to: `a11y` (tastatur, skjermleser, visning) 116 s og `a11y-axe` (axe i lyst og mørkt tema) 116 s, kjørt samtidig med `ytelse` og `python-runtime` og med trace på. Før: 229 s i én fil. Taket for `e2e:files` er nå `layout-ux` (131 s).
 - Trace ved feil, `geometry-dynamics` alene, én kjøring hver: 49,5 s med trace, 49,7 s uten (`E2E_TRACE=0`). Forskjellen er innenfor støy, så trace står på som standard. En lagret trace var 0,7–2,6 MB.
-- Rust, hele workspacet, bygget på forhånd: `cargo test` 185 s, `cargo nextest run` 76 s (1368 tester) pluss `cargo test --doc` 3 s (5 doc-tester, som nextest ikke kjører). Nextest-tiden er nesten bare én test: `session::tests::deep_chains_do_not_hang` (75 s, debug-bygg). Nest tregest: `unified symbolic_linear_systems…` 29 s, `adversarial formulas` 23 s.
+- Rust, hele workspacet, bygget på forhånd: `cargo test` 185 s, `cargo nextest run` 76 s (1368 tester) pluss `cargo test --doc` 3 s (5 doc-tester, som nextest ikke kjører). Nextest-tiden er nesten bare én test: `session::tests::deep_chains_do_not_hang` (75 s, debug-bygg; etter at kalltaket stopper utregningen 0,06 s, med tidsgrense 2 s). Nest tregest: `unified symbolic_linear_systems…` 29 s, `adversarial formulas` 23 s.
 
 ### Anslag per scenario (gjetning, ikke målt)
 

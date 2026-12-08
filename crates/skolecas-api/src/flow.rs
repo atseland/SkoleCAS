@@ -42,6 +42,7 @@ fn samples() -> impl Iterator<Item = f64> {
 }
 
 /// Fant vi ingen verdier for funksjonen av én variabel? Da har den ingen graf, og det bør sies.
+/// Når en utregning når taket for dybde eller kall, vet vi ikke, og da svares det nei med en gang.
 pub(crate) fn no_values(c: &Construction, object: &GeoObject) -> bool {
     if object.kind != ObjectKind::Function || c.is_pending(object.id) {
         return false;
@@ -50,7 +51,9 @@ pub(crate) fn no_values(c: &Construction, object: &GeoObject) -> bool {
         c.definition_expr(object.id),
         Ok(Expr::Assign { params: Some(params), .. }) if params.len() == 1
     );
-    one && samples().all(|x| !c.eval_function(object.id, &[x]).is_some_and(f64::is_finite))
+    one && samples().all(|x| {
+        c.eval_function_checked(object.id, &[x]).is_ok_and(|y| !y.is_some_and(f64::is_finite))
+    })
 }
 
 impl Session {
