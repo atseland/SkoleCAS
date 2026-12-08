@@ -84,3 +84,27 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | 5 | Geometri (verktøykolonne, varianter, Alle verktøy, hjelpepille, Steg for steg) og 3D | flettet (e7c3846) |
 | 6 | a: standardstil for objekter (Rust + tegning). b: objektmeny, hurtigtaster, vinkelmerke | flettet (1f99f64) |
 | Review | Codex, tre moduler: 28 funn, 26 unike, alle rettet (P7 delvis: aksetype lagt til i figurbeskrivelsen). 12 har egen test (S1–S3, S6, P1–P3, R1–R5), resten er bare bygget og typesjekket | flettet (ccda77d, a77a964, 091bb51, dbc9098) |
+
+## Brukerens gjennomgang 2026-12-08
+
+Avgjort av brukeren **[bruker]**:
+- A9: designkildene pushes til det offentlige repoet.
+- A5: eksamenskoden blir liggende som død kode til den trengs igjen.
+- A6: gamle filer er ikke relevante; feltene kan fjernes.
+- A48, A51, A17, A23, A26, A28, A53: godkjent. A25: 50/50 er ok. A43: avkorting gir mening.
+- A2/A3: riktig; designsystemet kan endres under iterasjon.
+- A14: alle brøker skrives med vannrett brøkstrek, aldri skrå kompakt visning.
+- A33: Verditabell er et pedagogisk verktøy for alternativ representasjon av en funksjon.
+
+Nye oppgaver fra brukeren **[bruker]**:
+- A7: runde på mattefont og inndatafont med tanke på universell utforming.
+- A20: tekststørrelsen skal kunne stilles inn.
+- A24: Nylige filer kan høre hjemme på en startskjerm.
+- A27/A52: vurder Lettlest også for søyle-, kake- og fleraksefigurer, log-akser og store punktsett (Python).
+- A30: Sannsynlighet viser 5 gjeldende siffer; Regneark 2 desimaler som standard; begge kan settes i Innstillinger.
+- A36: innstilling for innrykk i Python, 4 som standard.
+- A42: 3D-tegningen etter designet skal implementeres.
+- A10–A13: syntaksfarger behandles separat i designsystemet.
+- A40: verktøy i 3D er åpent for endring.
+
+Åpne etter gjennomgangen: A16, A22, A41, A44, A46, A49, A50 (forklart/vist i chat, venter på svar).
