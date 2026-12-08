@@ -234,8 +234,7 @@ fn a_function_without_values_says_so() {
 
 #[test]
 fn a_function_too_deep_to_calculate_says_so() {
-    // Hvert ledd kaller det forrige, så kjeden blir dypere enn taket for dybde (64), uansett
-    // hvor mye av utregningen som huskes.
+    // Hvert ledd kaller det forrige, så kjeden blir dypere enn taket for dybde (64).
     let mut s = Session::new();
     let mut chain = vec![];
     for i in 1..=70 {
