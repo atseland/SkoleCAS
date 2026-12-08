@@ -134,6 +134,7 @@ export class SpaceRenderer {
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.autoClear = false;
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.localClippingEnabled = true;
     this.camera.up.set(0, 0, 1);
     // Lyset følger kameraet, så flatene har form fra alle kanter.
