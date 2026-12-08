@@ -13,9 +13,7 @@ describe("Søk på grafer", () => {
   afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
 
   const suggest = async (name, button) => {
-    const row = t.page.getByRole("listitem", { name: new RegExp(`Objekt ${name}\\(x\\)`) });
-    await row.click({ position: { x: 5, y: 5 } });
-    await row.getByRole("button", { name: button }).click();
+    await t.analyse(name, button);
     await t.idle();
   };
   const points = async () => (await t.objects()).filter((o) => o.kind === "point");

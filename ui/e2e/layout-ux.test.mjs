@@ -249,7 +249,7 @@ describe("Layout og navigasjon", () => {
     await t.type("f(x) = x^2 + 1");
     const workspace = () => t.page.locator(".workspace").boundingBox();
     const before = await workspace();
-    await t.press(t.page.getByRole("button", { name: "Nullpunkter", exact: true }));
+    await t.analyse("f", "Nullpunkter");
     const message = t.page.getByRole("status").getByText("Grafen har ingen slike punkter.");
     await message.waitFor();
     assert.deepEqual(await workspace(), before);
