@@ -74,7 +74,10 @@ function Switch(props: {
       <span class="spor">
         <span class="knott" />
       </span>
-      <span class="tilstand">{props.checked ? t("view.on") : t("view.off")}</span>
+      {/* På eller Av står ved siden av, så tilstanden ikke bare vises med farge. */}
+      <Show when={!props.below}>
+        <span class="tilstand">{props.checked ? t("view.on") : t("view.off")}</span>
+      </Show>
     </button>
   );
   return props.below ? (
@@ -83,6 +86,9 @@ function Switch(props: {
         {toggle}
         <span id={`${id}-l`} style={{ font: "700 17px/1.3 var(--font-tekst)" }}>
           {t(props.label)}
+        </span>
+        <span class="tilstand" style={{ font: "400 14px/1 var(--font-mono)", color: "var(--blekk-dempet)" }}>
+          {props.checked ? t("view.on") : t("view.off")}
         </span>
       </div>
       <p class="hjelp" style={{ "padding-left": "60px" }}>

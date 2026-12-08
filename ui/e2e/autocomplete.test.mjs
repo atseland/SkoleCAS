@@ -149,8 +149,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await t.page.locator('.calc-row output[data-exact="4"]').waitFor();
 
     await t.app("Graf");
-    await t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name: "Regneark" }).click();
-    await t.idle();
+    await t.show("Regneark");
     const formula = combo("Formellinje");
     await formula.click();
     await write(formula, "Snit");
@@ -233,7 +232,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     assert.deepEqual(algebra.map(([h]) => h), ["", "Konstanter"]);
     await t.page.keyboard.press("Escape");
     await help().waitFor({ state: "detached" });
-    await t.page.locator(".topbar select").selectOption("en");
+    await t.language("en");
     await t.idle();
     await t.page.getByRole("button", { name: "Command help" }).click();
     const english = t.page.getByRole("dialog", { name: "Command help" });

@@ -326,12 +326,17 @@ export async function start({ args = [] } = {}) {
    * Vis det som før lå i venstremenyen. Verditabell og Steg for steg åpnes inne i Utforsk (tilbakepilen
    * går tilbake), Regneark og CAS er arbeidsområder. Står det alt framme, skjer ingenting.
    */
-  const open = async (name) => {
+  const show = async (name) => {
     await idle();
     if (name === "Regneark" || name === "CAS") return app(name);
     if (name === "Utforsk") {
+      if (!(await page.locator(".panel-algebra").count())) return app("Graf");
       const back = page.getByRole("button", { name: "Tilbake til Utforsk", exact: true });
       if (await back.count()) await press(back);
+      return;
+    }
+    if (name === "Verktøy") {
+      if (!(await page.locator(".panel-tools").count())) return app("Geometri");
       return;
     }
     if (name === "Verditabell" || name === "Steg for steg") {
@@ -339,7 +344,7 @@ export async function start({ args = [] } = {}) {
       if (await shown.count()) return;
       return press(page.locator(".panelhode").getByRole("button", { name, exact: true }));
     }
-    throw new Error(`open(«${name}») finnes ikke`);
+    throw new Error(`show(«${name}») finnes ikke`);
   };
   /** Bytt språk i Innstillinger → Generelt (språkvelgeren i toppfeltet er borte), og bruk valget. */
   async function language(id) {
@@ -463,7 +468,7 @@ export async function start({ args = [] } = {}) {
     idle,
     until,
     press,
-    open,
+    show,
     language,
     tabs,
     canvas,

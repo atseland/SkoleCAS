@@ -15,13 +15,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const panelButton = (name) =>
-    t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name });
-  const panel = async (name) => {
-    await t.idle();
-    await panelButton(name).click();
-    await t.idle();
-  };
+  const panel = (name) => t.show(name);
   const cell = (name) => t.page.locator(`[data-cell="${name}"]`);
   const editor = () => t.page.locator(".sheet-editor");
   const formula = () => t.page.getByRole("combobox", { name: "Formellinje" });

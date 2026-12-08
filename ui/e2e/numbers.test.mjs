@@ -30,10 +30,7 @@ describe("Tall og vinkler i alle delapper", () => {
   const probability = () => t.page.getByRole("region", { name: "Sannsynlighet", exact: true });
   const sheet = async () => {
     await t.idle();
-    const button = t.page
-      .getByRole("navigation", { name: "Paneler" })
-      .getByRole("button", { name: "Regneark" });
-    if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+    await t.show("Regneark");
     await t.page.locator('[data-cell="A1"]').waitFor();
     await t.idle();
   };

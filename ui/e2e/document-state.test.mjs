@@ -53,7 +53,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     );
   };
   const openSheet = async () => {
-    await t.side("Regneark");
+    await t.show("Regneark");
     await cell("A1").waitFor();
     await t.idle();
   };
@@ -164,14 +164,14 @@ describe("Dokumenttilstand, angring og flyt", () => {
     const row = () => t.page.locator("[data-row]").first();
     await row().click({ modifiers: ["ControlOrMeta"], position: { x: 40, y: 8 } });
     await t.page.locator("[data-row].marked").waitFor();
-    await t.side("Verditabell");
+    await t.show("Verditabell");
     const box = () => t.page.getByRole("group", { name: "Funksjoner" }).getByRole("checkbox");
     await box().uncheck();
     await newDocument();
-    await t.side("Utforsk");
+    await t.show("Utforsk");
     await t.type("g(x) = x");
     assert.equal(await t.page.locator("[data-row].marked").count(), 0);
-    await t.side("Verditabell");
+    await t.show("Verditabell");
     assert.equal(await box().isChecked(), true);
   });
 

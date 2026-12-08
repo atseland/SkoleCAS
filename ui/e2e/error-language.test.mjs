@@ -14,7 +14,7 @@ describe("Feil på valgt språk", () => {
   beforeEach(() => t.reset());
   afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
 
-  const language = (id) => t.page.locator(".topbar select").selectOption(id);
+  const language = (id) => t.language(id);
 
   /** Skriv noe motoren avviser, og vent på forklaringen. */
   async function refused(text) {

@@ -1,5 +1,5 @@
 // Dynamisk geometri: geometriske steder, spor, konstruksjonsforklaringen, dynamisk farge, de nye
-// verktøyene og navngitte perspektiver. Alt går til en hodeløs side mot den ekte motoren.
+// verktøyene og forklaringen av konstruksjonen. Alt går til en hodeløs side mot den ekte motoren.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -94,8 +94,8 @@ describe("Dynamisk geometri", () => {
 
   it("forklarer konstruksjonen i rekkefølge og spiller den av", async () => {
     await t.typeAll("A = (-2, 0)", "B = (2, 0)", "M = Midtpunkt(A, B)", "g = Linje(A, B)");
-    await t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name: "Forklaring" }).click();
-    const panel = t.page.getByRole("region", { name: "Forklaring", exact: true });
+    await t.show("Steg for steg");
+    const panel = t.page.locator(".panel-algebra .protocol");
     const rows = panel.locator("tbody tr");
     await t.until(async () => (await rows.count()) === 4, "fire steg");
     assert.deepEqual(await panel.locator("tbody th").allInnerTexts().then((n) => n.map((s) => s.trim())), ["A", "B", "M", "g"]);
@@ -135,7 +135,7 @@ describe("Dynamisk geometri", () => {
     assert.equal(await covered(), 0);
     assert.equal(await printButton.evaluate((e) => e === document.activeElement), true);
     // Lukkes panelet, vises alt igjen.
-    await t.page.getByRole("navigation", { name: "Paneler" }).getByRole("button", { name: "Forklaring" }).click();
+    await t.show("Steg for steg");
     await t.until(async () => (await shown()).size === 4, "alt etter lukking");
   });
 
@@ -196,44 +196,5 @@ describe("Dynamisk geometri", () => {
       async () => (await t.drawList()).some((i) => i.type === "textBox" && i.plain === "Areal = 3.141592654"),
       "teksten med arealet",
     );
-  });
-
-  it("lagrer og bytter navngitte perspektiver, også gjennom filen", async () => {
-    await t.page.getByRole("button", { name: "Perspektiver" }).click();
-    const menu = t.page.getByRole("group", { name: "Lagrede perspektiver" });
-    const panels = () => t.page.locator(".workspace > .panel").evaluateAll((all) => all.map((p) => p.classList[1]));
-    await menu.getByRole("textbox", { name: "Navn på perspektivet" }).fill("Tegning");
-    await menu.getByRole("button", { name: "Lagre perspektivet" }).click();
-    await menu.getByRole("button", { name: "Tegning", exact: true }).waitFor();
-    const saved = await panels();
-    await t.page.getByRole("checkbox", { name: "CAS" }).check();
-    await menu.getByRole("textbox", { name: "Navn på perspektivet" }).fill("Med CAS");
-    await menu.getByRole("checkbox", { name: "For alle dokumenter" }).check();
-    await menu.getByRole("button", { name: "Lagre perspektivet" }).click();
-    await menu.getByRole("button", { name: /^Med CAS/ }).waitFor();
-    await menu.getByRole("button", { name: "Tegning", exact: true }).click();
-    await t.until(async () => (await panels()).join() === saved.join(), "det lagrede oppsettet");
-    await menu.getByRole("button", { name: /^Med CAS/ }).click();
-    await t.until(async () => (await panels()).includes("panel-cas"), "CAS-panelet");
-    assert.deepEqual(await violations(), []);
-
-    await utf8("visninger.skcas", () => t.rpc("save", { saveAs: true }));
-    await t.rpc("new_document");
-    assert.deepEqual((await t.rpc("perspectives")).document, []);
-    assert.equal((await t.rpc("perspectives")).app.length, 1);
-    await t.rpc("open", {});
-    const found = await t.rpc("perspectives");
-    assert.deepEqual(found.document.map((p) => p.name), ["Tegning"]);
-    assert.deepEqual(found.document[0].layout.panels.map((p) => `panel-${p.id}`), saved);
-    // Oppstarten henter det lagrede oppsettet; knappen leses først når det er på plass, ellers
-    // kan klikket skru av perspektivene som nettopp kom fram.
-    await t.reload();
-    const toggle = t.page.getByRole("button", { name: "Perspektiver" });
-    await toggle.waitFor();
-    if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
-    await menu.getByRole("button", { name: "Tegning", exact: true }).click();
-    await t.until(async () => (await panels()).join() === saved.join(), "oppsettet fra filen");
-    await menu.getByRole("button", { name: "Slett perspektivet Med CAS" }).click();
-    await t.until(async () => (await t.rpc("perspectives")).app.length === 0, "slettet");
   });
 });

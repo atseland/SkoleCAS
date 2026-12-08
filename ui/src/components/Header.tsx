@@ -21,11 +21,13 @@ export default function Header() {
     <header>
       <SkipLink />
       <div class="topbar">
-        <h1 class="merke">
-          <Logo />
-          SkoleCAS
-        </h1>
-        <FileMenu />
+        <div class="topbar-left">
+          <h1 class="merke">
+            <Logo />
+            SkoleCAS
+          </h1>
+          <FileMenu />
+        </div>
         <nav class="apps" aria-label={t("app.nav")}>
           <div role="tablist" aria-label={t("app.switcher")} onKeyDown={arrowNav}>
             <For each={tabs()}>

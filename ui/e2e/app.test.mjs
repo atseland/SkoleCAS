@@ -120,8 +120,7 @@ describe("SkoleCAS i nettleseren", () => {
 
   it("lager glidere med knappen også i Geometri", async () => {
     await t.app("Geometri");
-    // Algebrapanelet hentes fram fra sidefeltet.
-    await t.side("Utforsk");
+    // Utforsk står alltid framme i Geometri.
     const label = await t.typeWithSliders("g(x) = c x + d");
     assert.equal(label, "Lag glidere c, d");
     assert.deepEqual((await t.objects()).map((o) => o.name), ["g", "c", "d"]);
@@ -336,10 +335,9 @@ describe("SkoleCAS i nettleseren", () => {
   });
 
   describe("startdelapp og navnet Utforsk", () => {
-    const apps = () => t.page.getByRole("navigation", { name: "Velg app" }).getByRole("button");
+    const apps = () => t.tabs().getByRole("tab");
     const current = async () =>
-      (await apps().evaluateAll((all) => all.find((b) => b.ariaCurrent === "true")?.textContent)) ?? "";
-    const sideButtons = () => t.page.locator("nav.sidebar button:not(.keyboard-toggle)");
+      (await apps().evaluateAll((all) => all.find((b) => b.ariaSelected === "true")?.textContent)) ?? "";
     const newDocument = async () => {
       const before = (await t.rpc("document_state")).generation;
       await t.page.keyboard.press("Control+n");
@@ -348,7 +346,7 @@ describe("SkoleCAS i nettleseren", () => {
       await t.until(async () => (await t.rpc("document_state")).generation !== before, "nytt dokument");
     };
 
-    it("starter i CAS, med CAS først i delapp-raden og i sidefeltet", async () => {
+    it("starter i CAS, med CAS først i fanene", async () => {
       await t.reset({ start: null });
       assert.deepEqual(await apps().allTextContents(), [
         "CAS",
@@ -361,8 +359,6 @@ describe("SkoleCAS i nettleseren", () => {
         "Kalkulator",
       ]);
       assert.equal(await current(), "CAS");
-      const side = await sideButtons().allTextContents();
-      assert.deepEqual(side.slice(0, 2), ["CAS", "Utforsk"]);
       await t.page.getByRole("combobox", { name: "CAS-inntasting for rad 1" }).waitFor();
     });
 
@@ -383,17 +379,15 @@ describe("SkoleCAS i nettleseren", () => {
     });
 
     it("heter «Utforsk» på bokmål og nynorsk og «Explore» på engelsk", async () => {
-      await t.side("CAS");
-      assert.ok((await sideButtons().allTextContents()).includes("Utforsk"));
+      const title = () => t.page.locator(".panel-algebra .panelhode h2");
+      assert.equal(await title().textContent(), "Utforsk");
       for (const [id, name] of [
         ["nn", "Utforsk"],
         ["en", "Explore"],
       ]) {
-        await t.page.locator(".topbar select").selectOption(id);
-        await t.idle();
-        const side = await sideButtons().allTextContents();
-        assert.equal(side[1], name, id);
-        assert.ok(!side.some((s) => /algebra/i.test(s)), id);
+        await t.language(id);
+        assert.equal(await title().textContent(), name, id);
+        assert.ok(!/algebra/i.test(await title().textContent()), id);
       }
     });
   });

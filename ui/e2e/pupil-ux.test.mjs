@@ -35,7 +35,7 @@ describe("Elev- og lærerflyt", () => {
   const copyRegression = async (rows) => {
     await t.rpc("sheet_paste", { cell: "A1", text: rows.map((r) => r.join("\t")).join("\n") });
     await t.reload();
-    await t.side("Regneark");
+    await t.show("Regneark");
     const address = t.page.getByRole("textbox", { name: "Celle eller område" });
     await address.fill(`A1:B${rows.length}`);
     await address.press("Enter");
@@ -80,7 +80,7 @@ describe("Elev- og lærerflyt", () => {
 
     // En lang rad som fortsetter utenfor panelet, har et tegn i kanten.
     await copyRegression(rows);
-    await t.side("Utforsk");
+    await t.show("Utforsk");
     const clip = t.page.locator("[data-row]").first().locator(".clip").first();
     await clip.locator(".clip-mark").waitFor();
     assert.equal(await clip.getAttribute("data-more"), "true");
@@ -171,7 +171,7 @@ describe("Elev- og lærerflyt", () => {
     await calc.press("Enter");
     await check(t.page.locator(".calc-note"));
     // Setningen rundt formelen følger språket.
-    await t.page.locator(".topbar select").selectOption("en");
+    await t.language("en");
     await t.page.locator(".calc-note").getByText("Complex solutions (CSolve):", { exact: false }).waitFor();
     await t.page.locator(".calc-note .katex").waitFor();
     assert.deepEqual(await violations(), []);
@@ -210,7 +210,7 @@ describe("Elev- og lærerflyt", () => {
   });
 
   it("sier hva CAS-panelet og perspektivene er, og kaller verditabellen det samme", async () => {
-    await t.side("CAS");
+    await t.show("CAS");
     await t.page.getByText("Samme CAS-rader som i del-appen CAS.").waitFor();
     assert.deepEqual(await violations(), []);
     await t.press(t.page.getByRole("button", { name: "Åpne CAS-appen" }));
@@ -224,12 +224,12 @@ describe("Elev- og lærerflyt", () => {
     await t.page.getByRole("group", { name: "Paneler" }).getByRole("checkbox", { name: "Verditabell" }).waitFor();
     assert.deepEqual(await violations(), []);
     await t.press(t.page.getByRole("button", { name: "Perspektiver" }));
-    await t.side("Verditabell");
+    await t.show("Verditabell");
     await t.page.getByRole("region", { name: "Verditabell", exact: true }).waitFor();
   });
 
   it("har egne verktøy under samme navn i Arkiv og verktøypanelet", async () => {
-    await t.side("Verktøy");
+    await t.show("Verktøy");
     const section = t.page.locator(".custom-tools");
     await section.getByRole("heading", { name: "Egne verktøy" }).waitFor();
     const inPanel = await section.locator(".custom-tools-actions button").allInnerTexts();
