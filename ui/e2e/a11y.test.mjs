@@ -686,6 +686,7 @@ function visualTests() {
   it("skalerer til 200 % med skriftstørrelsen", async () => {
     await t.menu("Innstillinger …");
     const box = t.dialog("Innstillinger");
+    await box.getByRole("tab", { name: "Lesing og syn" }).click();
     await box.getByRole("combobox", { name: "Skriftstørrelse" }).selectOption("28");
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
     await t.until(
@@ -693,6 +694,7 @@ function visualTests() {
       "200 %",
     );
     await t.menu("Innstillinger …");
+    await t.dialog("Innstillinger").getByRole("tab", { name: "Lesing og syn" }).click();
     await t.dialog("Innstillinger").getByRole("combobox", { name: "Skriftstørrelse" }).selectOption("14");
     await t.dialog("Innstillinger").getByRole("button", { name: "Bruk", exact: true }).click();
   });
@@ -704,7 +706,8 @@ function visualTests() {
     assert.notEqual(shapes[0], shapes[1]);
     await t.menu("Innstillinger …");
     const box = t.dialog("Innstillinger");
-    await box.getByRole("checkbox", { name: "Skill objekter med mønster og form" }).uncheck();
+    await box.getByRole("tab", { name: "Lesing og syn" }).click();
+    await box.getByRole("switch", { name: "Skill objekter med mønster og form" }).click();
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
     await t.until(async () => (await t.page.locator(".dot[data-shape]").count()) === 0, "uten former");
   });

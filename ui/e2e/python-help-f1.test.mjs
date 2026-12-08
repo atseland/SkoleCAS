@@ -58,7 +58,7 @@ describe("F1 i Python-editoren", () => {
     await dialog().waitFor();
     assert.equal(await dialog().getByRole("searchbox").inputValue(), "");
     await dialog().locator(".help-list button").nth(39).waitFor();
-    await dialog().getByRole("button", { name: "Lukk" }).click();
+    await dialog().getByRole("button", { name: "Lukk", exact: true }).click();
     await dialog().waitFor({ state: "detached" });
     // Hjelpen fra overskriften er den vanlige: ingen Python-kategori.
     await app.menu("Hjelp og hurtigtaster …");
@@ -67,7 +67,7 @@ describe("F1 i Python-editoren", () => {
     assert.ok(!options.includes("Python"), options.join());
     const names = await dialog().locator(".help-list button").allInnerTexts();
     assert.ok(!names.includes("math.sqrt"));
-    await dialog().getByRole("button", { name: "Lukk" }).click();
+    await dialog().getByRole("button", { name: "Lukk", exact: true }).click();
   });
 });
 

@@ -355,6 +355,7 @@ describe("Layout og navigasjon", () => {
   it("holder arkivmenyen innenfor vinduet ved 200 %", async () => {
     await menu("Innstillinger …");
     const box = t.page.getByRole("dialog", { name: "Innstillinger" });
+    await box.getByRole("tab", { name: "Lesing og syn" }).click();
     await box.getByRole("combobox", { name: "Skriftstørrelse" }).selectOption("28");
     await t.press(box.getByRole("button", { name: "Bruk", exact: true }));
     await box.waitFor({ state: "detached" });
