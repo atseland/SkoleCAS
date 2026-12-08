@@ -1097,5 +1097,11 @@
   "algebra.example.point": "point",
   "algebra.example.slider": "slider",
   "algebra.example.circle": "circle",
-  "help.commandHelp": "Command help (F1)"
+  "help.commandHelp": "Command help (F1)",
+  "cas.label": "Row {row}",
+  "cas.send": "Calculate (Enter)",
+  "cas.next": "Next steps for row {row}",
+  "cas.next.solve": "Solve = 0",
+  "cas.more": "More",
+  "cas.approx": "Show as decimal number (row {row})"
 }

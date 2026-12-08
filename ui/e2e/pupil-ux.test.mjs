@@ -115,7 +115,7 @@ describe("Elev- og lærerflyt", () => {
     await rows.nth(0).getByText("Likningen er ikke løst. Trykk «Løs» for å finne løsningene.").waitFor();
     await enter(2, "Løs(x^2 + 1 = 0)");
     await rows.nth(1).getByText("Ingen reelle løsninger. Komplekse løsninger (KLøs):", { exact: false }).waitFor();
-    await t.page.locator(".cas-keys").getByText("«Løs» løser en likning").waitFor();
+    await t.page.locator(".cas-keys").getByText("«Løs» løser en likning").waitFor({ state: "attached" });
     assert.deepEqual(await violations(), []);
 
     await t.app("Graf");

@@ -1097,5 +1097,11 @@
   "algebra.example.point": "punkt",
   "algebra.example.slider": "glider",
   "algebra.example.circle": "sirkel",
-  "help.commandHelp": "Kommandohjelp (F1)"
+  "help.commandHelp": "Kommandohjelp (F1)",
+  "cas.label": "Rad {row}",
+  "cas.send": "Regn ut (Enter)",
+  "cas.next": "Neste steg for rad {row}",
+  "cas.next.solve": "Løs = 0",
+  "cas.more": "Flere",
+  "cas.approx": "Vis som desimaltall (rad {row})"
 }
