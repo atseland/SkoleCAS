@@ -800,7 +800,9 @@ fn borders(expr: &Expr, out: &mut Vec<Expr>) {
     }
 }
 
-/// Polylinjene som tegner et samplet objekt i utsnittet.
+/// Polylinjene som tegner et samplet objekt i utsnittet. Når en utregning når taket for dybde
+/// eller kall, stopper samplingen, og objektet tegnes ikke: en halv graf ville sett ut som om
+/// resten var udefinert.
 pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f64, f64)>> {
     let Some(object) = state.objects.get(&id).filter(|o| o.value.is_defined()) else {
         return Vec::new();
@@ -809,35 +811,45 @@ pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f
     if let GeoValue::Conic(c) = &object.value {
         return c.polylines(view);
     }
-    let env = GeoEnv::new(state);
+    let env = GeoEnv::stopping(state);
+    let lines = sampled_curves(state, object, &env, view);
+    if env.limit_reached() { Vec::new() } else { lines }
+}
+
+fn sampled_curves(
+    state: &State,
+    object: &GeoObject,
+    env: &GeoEnv<'_>,
+    view: &Viewport,
+) -> Vec<Vec<(f64, f64)>> {
     if let Some((body, var)) = body(object) {
         let range = (view.ymin, view.ymax);
         let g = Graph::Body { body, var, domain: bounds_of(object) };
         // Grafen tegnes bare over definisjonsmengden.
-        let Some((from, to)) = within_domain(&g, &env, view.xmin, view.xmax) else {
+        let Some((from, to)) = within_domain(&g, env, view.xmin, view.xmax) else {
             return Vec::new();
         };
         let width = view.px_width * (to - from) / (view.xmax - view.xmin);
-        return sample_function(body, var, &env, from, to, width.max(2.0), range);
+        return sample_function(body, var, env, from, to, width.max(2.0), range);
     }
     if let Some((var, pieces)) = piecewise(object) {
-        return piece_curves(pieces, var, &env, view);
+        return piece_curves(pieces, var, env, view);
     }
     let Some(expr) = object.effective_expr() else { return Vec::new() };
     let resolution = (view.px_width / IMPLICIT_CELL_PX).clamp(100.0, 400.0) as usize;
     match (object.kind, &object.value) {
-        (ObjectKind::Equation, _) => implicit_curve(expr, &env, view, resolution),
+        (ObjectKind::Equation, _) => implicit_curve(expr, env, view, resolution),
         (ObjectKind::Inequality, _) => {
             let mut sides = Vec::new();
             borders(expr, &mut sides);
-            sides.iter().flat_map(|s| implicit_curve(s, &env, view, resolution)).collect()
+            sides.iter().flat_map(|s| implicit_curve(s, env, view, resolution)).collect()
         }
         (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {
             crate::ode::curves(state, expr, view)
         }
         (ObjectKind::Curve, GeoValue::Curve { from, to }) => expression::curve_parts(expr)
             .map_or_else(Vec::new, |c| {
-                sample_parametric(c.x, c.y, c.param, &env, (*from, *to), view)
+                sample_parametric(c.x, c.y, c.param, env, (*from, *to), view)
             }),
         _ => Vec::new(),
     }

@@ -611,11 +611,37 @@ pub(crate) struct GeoEnv<'a> {
     state: &'a State,
     depth: Cell<u32>,
     calls: Cell<u32>,
+    /// Nådde en utregning med dette miljøet taket for dybde eller kall? Nullstilles aldri.
+    limited: Cell<bool>,
+    /// Svar `NaN` på hvert funksjonskall etter at taket er nådd, i stedet for å regne på nytt.
+    stop_at_limit: bool,
 }
+
+/// En utregning nådde taket for dybde eller antall funksjonskall, så verdien er ukjent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LimitReached;
 
 impl<'a> GeoEnv<'a> {
     pub(crate) fn new(state: &'a State) -> Self {
-        GeoEnv { state, depth: Cell::new(0), calls: Cell::new(0) }
+        GeoEnv {
+            state,
+            depth: Cell::new(0),
+            calls: Cell::new(0),
+            limited: Cell::new(false),
+            stop_at_limit: false,
+        }
+    }
+
+    /// Som [`GeoEnv::new`], men når én utregning har nådd taket, svarer alle senere funksjonskall
+    /// `NaN` med en gang. For sampling av ett objekt i mange punkter, der taket ellers ville
+    /// blitt regnet ut på nytt i hvert punkt.
+    pub(crate) fn stopping(state: &'a State) -> Self {
+        GeoEnv { stop_at_limit: true, ..GeoEnv::new(state) }
+    }
+
+    /// Har en utregning med dette miljøet nådd taket for dybde eller kall?
+    pub(crate) fn limit_reached(&self) -> bool {
+        self.limited.get()
     }
 
     pub(crate) fn state(&self) -> &'a State {
@@ -649,7 +675,11 @@ impl<'a> GeoEnv<'a> {
         if self.depth.get() == 0 {
             self.calls.set(0);
         }
+        if self.stop_at_limit && self.limited.get() {
+            return Some(f64::NAN);
+        }
         if self.depth.get() >= MAX_DEPTH || self.calls.get() >= MAX_CALLS {
+            self.limited.set(true);
             return Some(f64::NAN);
         }
         self.depth.set(self.depth.get() + 1);
