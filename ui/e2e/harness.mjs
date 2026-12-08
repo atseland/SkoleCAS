@@ -251,6 +251,8 @@ export async function start({ args = [] } = {}) {
   /** Skjermpunktet til et punkt i koordinatsystemet, med utgangsutsnittet. */
   async function screen(x, y) {
     await idle();
+    // Under 900 px ruller siden; flaten må være i synet for at musen treffer.
+    await canvas().scrollIntoViewIfNeeded();
     const box = await canvas().boundingBox();
     return [box.x + box.width / 2 + x * SCALE, box.y + box.height / 2 - y * SCALE];
   }

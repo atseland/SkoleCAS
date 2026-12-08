@@ -53,7 +53,7 @@
 
 /* I et smalt grafikkfelt ville hjørnet dekket figuren: veiledningen står da som en stripe over
    tegneflaten. Høyden rommer framdriften, så figuren ikke flytter seg mens det velges. */
-@container (max-width: 760px) {
+@container (max-width: 800px) {
   .graphics > .tool-guide:not(.idle) {
     position: static;
     display: grid;
