@@ -115,7 +115,7 @@ I dag velger agenten e2e-filer etter skjønn. Ingen verktøy finner dem automati
 - Filene nevnes med navn. Globmønstre, mappen `e2e/` og `node --test` uten filnavn regnes som hele suiten og nektes av sperren.
 - Feiler én test: rett feilen, kjør den testen alene (`--test-name-pattern`), og kjør deretter filen én gang.
 - En test som feiler og så består uten at koden er endret, er ustabil. Den kjøres ikke om igjen til den blir grønn. Den gjenskapes med `pnpm -C ui e2e:stress --file <område> --runs 5` og stopper flettingen til den er rettet (se `CLAUDE.md`). Uten `--file` kjører stresstesten alle filene 20 ganger og krever brukerens ja.
-- En avbrutt kjøring lagres ikke, så neste forsøk kjører. Er en test ustabil, gir `--på-nytt` til slutt en ny kjøring på samme kode.
+- En avbrutt kjøring lagres ikke, så neste forsøk kjører. En ny kjøring på samme kode (`--på-nytt` til slutt) krever brukerens ja; en ustabil test gjenskapes med stresskommandoen.
 - Agenten melder kommandoen og resultatlinjen (antall bestått og feilet) for hver gate. «Alle tester består» uten utdata regnes ikke som bevis.
 - Rust: `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for den berørte craten, med testnavn som filter mens feilen rettes. Hele workspacet hører til G3.
 

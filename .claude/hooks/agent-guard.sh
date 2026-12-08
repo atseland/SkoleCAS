@@ -103,6 +103,9 @@ e2e_gate() {
   fi
 
   [ "$approved" = 1 ] && return 0
+  if grep -Eq -- '--p(å|a)-nytt' <<<"$cmd"; then
+    deny "--på-nytt kjører e2e igjen på kode som allerede har et resultat. Les sammendraget fra forrige kjøring (stien står i utdataene, under .git/testkjor/). En test du mistenker er ustabil, gjenskapes med pnpm -C ui e2e:stress --file <område> --runs 5. Har brukeren bedt om ny kjøring: legg til '# godkjent-av-bruker'."
+  fi
   local direkte=""
   while IFS= read -r seg; do
     case "$seg" in "" | *--check* | *shard.mjs*--list*) ;; *) direkte=1 ;; esac
