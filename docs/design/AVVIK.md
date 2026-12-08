@@ -125,3 +125,6 @@ Avklaringer 2026-12-08, runde 2:
 - A27/A52 [bruker]: Lettlest bytter aldri figurtype (oppgaver etterspør typen). Lettlest beholder matplotlibs visning og tilpasser bare for universell utforming, slik linjefigurene gjør. Log-akser beholder 10ⁿ-merkene. To y-akser og store punktsett: brukeren er usikker; forslag på vurdering [agent]: én figur med fargede akser, og punktsett med samme merker og tynn hvit kant.
 - F1 [bruker]: merkelapp (O1) høyrestilt i CAS-raden; O4 (spør ved tvil) vurderes mot forslaget om å velge definisjon med en lenke for å bruke som likning [agent].
 - A24 [bruker]: startvalg (S1) foretrekkes, gjerne som modal ved oppstart, med tydelig lukking. Lukkes den, havner eleven i CAS. Om det skal være modal eller noe annet, diskuteres.
+- F1 [bruker]: merkelapp høyrestilt i CAS-raden; tvetydige rader (`a = 3`) blir definisjon med mulighet til å bytte til likning. De forklarende tekstlinjene under svaret i CAS-rader fjernes. Byttet ligger i lappen («Definisjon ▾») i stedet for en tekstlinje [agent], siden tekstlinjene skal bort.
+- L4 og L5 [bruker]: enig i forslaget (matplotlibs log-akse beholdes; punktsett med samme merker og tynn hvit kant).
+- A24 [bruker]: S2 (nylige filer i tomt panel) foretrekkes, men det S3 gir må også finnes. Arkiv-menyen bak filnavnet er ikke intuitiv; egen menyknapp drøftes.
