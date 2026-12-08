@@ -134,7 +134,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.page.getByRole("menuitemradio", { name: "Likning", exact: true }).click();
     await t.until(async () => (await rows())[0].interpretation?.reading === "equation", "byttet");
     assert.equal((await line(1).locator(".cas-tag").innerText()).trim(), "Likning");
-    await expect(["a = 3", "a + 1"], "a er ikke lenger definert");
+    await expect(["a == 3", "a + 1"], "a er ikke lenger definert");
     await line(1).getByRole("button", { name: /^Likning/ }).click();
     await t.page.getByRole("menuitemradio", { name: "Definisjon", exact: true }).click();
     await expect(["a = 3", "4"], "tilbake til definisjon");

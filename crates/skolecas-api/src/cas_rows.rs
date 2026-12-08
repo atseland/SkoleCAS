@@ -93,8 +93,6 @@ const UNKNOWNS: [&str; 3] = ["x", "y", "z"];
 /// En rad på formen `navn = høyreside` eller `f(x) = høyreside`, som kan leses som definisjon
 /// eller likning. Reglene for hva den er, står bare her.
 struct Readable {
-    /// Navnet som defineres.
-    name: String,
     /// Variabelen likningen løses i: navnet selv, eller den første parameteren til en funksjon.
     variable: String,
     /// Reglene uten valget: `Ask` når raden er uklar.
@@ -144,7 +142,7 @@ fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Opti
         } else {
             (CasReading::Definition, Interpretation::Definition)
         };
-        return Some(Readable { name: name.clone(), variable: name.clone(), reading, fallback });
+        return Some(Readable { variable: name.clone(), reading, fallback });
     };
     let variable = params.first()?.clone();
     let constant = params.iter().all(|p| !value.free_symbols().contains(p));
@@ -157,7 +155,7 @@ fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Opti
     } else {
         (CasReading::Ask, Interpretation::Definition)
     };
-    Some(Readable { name: name.clone(), variable, reading, fallback })
+    Some(Readable { variable, reading, fallback })
 }
 
 fn known_function(saved: &Row, name: &str, c: &Construction, locals: &Locals) -> bool {
@@ -229,7 +227,7 @@ fn interpret(
     let circular = found.reading == CasReading::Equation;
     let resolved = if circular { Interpretation::Equation } else { resolved };
     let reading = if circular { CasReading::Equation } else { reading };
-    let switch = (!circular).then(|| InterpretationDto { reading, variable: found.variable });
+    let switch = (!circular).then_some(InterpretationDto { reading, variable: found.variable });
     (as_reading(expr, resolved), switch)
 }
 
