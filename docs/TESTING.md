@@ -12,7 +12,9 @@ Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og fo
 | Full e2e kjøres bare når brukeren ber om det. Ingen nattlig kjøring. | brukeren | bestemt |
 | GIAC eller SymPy kan brukes som fasit for matematisk riktighet. GIAC er antatt raskest. | brukeren | bestemt |
 | G3 (før push) håndheves med en hook. | brukeren | bestemt, ikke bygget |
+| Appen skal støtte Windows og macOS ved lansering (Q7). | brukeren | bestemt |
 | Tester på Windows/WebView2 mangler og er et hull (H4). | brukeren | bestemt |
+| Røyktesten kjøres på Windows via GitHub Actions, startet for hånd. | agenten | forslag |
 | Om fasitsvarene lagres som filer eller GIAC kjøres i testene (Q4). | brukeren | utsatt |
 | Måling av faktiske tider før regimet innføres. | brukeren | ikke nå |
 | Lag, merkelapper, budsjetter og prosessen under. | agenten | forslag |
@@ -57,7 +59,7 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
 - **Faste e2e-tester som alltid er med i røyktesten:**
   - eksamensmodus låser det den skal og slipper ikke ut noe
   - a11y-sjekkene for skjermene som endres
-- **Plattform (H4):** e2e kjører i dag bare på macOS/WebKit. Windows bruker WebView2 (Chromium). Røyktesten skal også kjøre der. Hvordan er ikke bestemt.
+- **Plattform (H4):** appen skal støtte Windows og macOS. e2e kjører i dag bare på macOS/WebKit, mens Windows bruker WebView2 (Chromium). Ingen av maskinene våre kjører Windows, og Hermes (Linux) bruker WebKitGTK, så heller ikke den tester WebView2. Forslag: røyktesten kjøres på `windows-latest` i GitHub Actions med `workflow_dispatch`, altså startet for hånd, slik som `python-selftest.yml`. Den kjøres før release og når noe plattformavhengig endres (skrift, MathML, filer, Python-kjøring). Alternativet er en lokal Windows-VM på macen, men det er mer vedlikehold. Ikke sjekket: om e2e-harnessen kan kjøre på Windows uten endringer.
 
 ## 3. Gates
 
@@ -125,7 +127,7 @@ Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest.
 | H1 Python mangler et lag uten UI | kritisk | LP |
 | H2 Eksamensmodus er ikke en fast gate | kritisk | røyktesten |
 | H3 Gamle lagrede filer testes ikke systematisk | kritisk | L1 |
-| H4 Ingen e2e på Windows/WebView2 | kritisk (brukeren) | L4, løsning ikke valgt |
+| H4 Ingen e2e på Windows/WebView2 | kritisk (brukeren) | L4, røyktest i GitHub Actions (forslag) |
 | H5 Heng og ytelse | middels | L1 |
 | H6 Visuell gjengivelse (MathML, grafer) testes av ingen lag | middels | skjermbildeliste ved release (forslag) |
 | H7 Universell utforming er ikke en gate | middels | røyktesten |
@@ -133,4 +135,4 @@ Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest.
 ## 8. Åpne spørsmål
 
 - **Q4:** Lagres fasitsvarene som filer, eller kjøres GIAC i testene? Utsatt av brukeren.
-- **Q7:** Hvilke plattformer skal appen støtte ved lansering? Avgjør hvordan H4 løses.
+- **Q8:** Skal røyktesten på Windows kjøres i GitHub Actions eller i en lokal VM?
