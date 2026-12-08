@@ -883,6 +883,7 @@
   "toolguide.cancel": "Avbryt",
   "layout.group.linesPlanes": "Linjer og plan",
   "layout.table.goAlgebra": "Gå til Utforsk",
+  "filemenu.button": "Meny",
   "filemenu.recent": "Nylige filer",
   "filemenu.shift": "Skift",
   "filemenu.saved": "Lagret «{name}».",

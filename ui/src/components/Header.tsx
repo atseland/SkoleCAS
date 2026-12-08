@@ -7,7 +7,7 @@ import { app, APPS, setApp } from "../layout";
 import { redo, undo, documentState } from "../state";
 import { shortcut, withShortcut } from "../shortcuts";
 import { SkipLink } from "./A11yAnnouncer";
-import FileMenu from "./FileMenu";
+import FileMenu, { MenuButton } from "./FileMenu";
 import { Logo } from "./Icon";
 import ViewMenu from "./ViewMenu";
 
@@ -128,6 +128,7 @@ export default function Header() {
           </button>
           <span class="skille" aria-hidden="true" />
           <ViewMenu />
+          <MenuButton />
         </div>
       </div>
     </header>

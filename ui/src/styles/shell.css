@@ -162,7 +162,12 @@ header {
 
 .topbar[data-topbar="kompakt"] .filnavn {
   min-width: 0;
-  max-width: 7em;
+  max-width: 5em;
+}
+
+/* Menyknappen til høyre åpner samme meny, så pilen ved filnavnet kan vike når plassen er knapp. */
+.topbar[data-topbar="kompakt"] .filknapp > .ik {
+  display: none;
 }
 
 .topbar[data-topbar="kompakt"] .apps [role="tablist"],

@@ -375,6 +375,18 @@ describe("Layout og navigasjon", () => {
     await t.until(async () => (await t.rpc("app_settings")).language === "nb", "bokmål igjen");
   });
 
+  it("menyknappen ytterst til høyre åpner samme meny som filnavnet, inntil høyre kant", async () => {
+    const button = t.page.getByRole("button", { name: "Meny", exact: true });
+    await t.press(button);
+    const items = t.page.getByRole("menu", { name: "Arkiv" });
+    await items.getByRole("menuitem", { name: "Lagre", exact: true }).waitFor();
+    const [menuBox, buttonBox] = [await items.boundingBox(), await button.boundingBox()];
+    assert.ok(menuBox.x + menuBox.width > buttonBox.x, "menyen står under knappen til høyre");
+    await t.page.keyboard.press("Escape");
+    await items.waitFor({ state: "detached" });
+    assert.equal(await t.page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Meny");
+  });
+
   it("grupperer arkivmenyen, viser hurtigtaster og skiller nylige filer", async () => {
     await t.type("a = 1");
     await t.rpc("test_set_dialog_path", { name: "oppg1.skcas" });

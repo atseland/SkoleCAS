@@ -883,6 +883,7 @@
   "toolguide.cancel": "Cancel",
   "layout.group.linesPlanes": "Lines and planes",
   "layout.table.goAlgebra": "Go to Explore",
+  "filemenu.button": "Menu",
   "filemenu.recent": "Recent files",
   "filemenu.shift": "Shift",
   "filemenu.saved": "Saved “{name}”.",
