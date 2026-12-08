@@ -15,3 +15,22 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A1 | Designet laster fonter fra Google Fonts. Appen kjører offline i Tauri. | Fontene pakkes lokalt (fontsource-pakker / woff2 i repoet). Samme familier. | [agent] |
 | A2 | Flatene bruker `lektorseland`-tokens, designsystemet har SkoleCAS-tokenene (norske navn). | Appen bruker SkoleCAS-tokenene fra `system/tokens.css` som eneste kilde. | [agent] |
 | A3 | `flater/skolecas.css` er `system/components/bundle.css` pluss regler kun for forhåndsvisning. | Forhåndsvisningsreglene tas ikke med i appen. | [agent] |
+| A4 | Designet har «Som systemet / Lyst / Mørkt» i Visning. | Beholder `THEMES` (system, light, dark) uendret. | [bruker], fra designet |
+| A5 | Designet sier eksamensmodus er avviklet. ARCHITECTURE.md: «koden beholdes … ikke slett» (brukerens beslutning 2026-12-07). | Fjerner bare inngangene i UI (Arkiv o.l.). Koden bak `EXAM_MODE_ENABLED` blir liggende. | [agent], begge brukervalg respektert |
+| A6 | Perspektiver, «Grafikk 2» og sidepaneler er avviklet, men ligger i filformatet (`graphics2`, `perspective`, `panels`). | Fjernes fra UI. Rust-feltene og innlesingen beholdes, så gamle `.skcas` åpnes. Fjerning av feltene er backlog. | [agent] |
+| A7 | Designet setter matte i STIX med `.brok`. Appen bruker KaTeX. | Beholder KaTeX og gir det STIX-skrift og designets farger. Ingen ny matte-renderer i natt. | [agent] |
+| A8 | Tekststørrelse Normal/Stor/Størst. Appen har `font_size` i px via zoom. | Tre trinn i UI oppå dagens zoom-mekanisme, med mindre CSS-skalering viser seg billig. | [agent] |
+| A9 | Repo-CLAUDE.md sier push av `main` etter hver bølge. `origin` er offentlig, og designkildene (inkl. Lektor Seland-profilen) er nye i repoet. Brukeren vil reviewe hele leveransen etterpå. | Ingen push i natt. Alt ligger committet lokalt på `main`. Brukeren avgjør push etter review. | [agent] |
+
+## Ramme for natten
+
+- Tilbakerullingspunkt: tag `for-redesign` (commit før første kodeendring).
+- **Ferdig når:** alle 44 flater er bygget eller har et begrunnet avvik her, berørte tester er grønne, og hver bølge har skjermbilder av appen ved siden av referansen.
+- **Stopp når:** en bølge ikke konvergerer etter to rettingsrunder, eller disk under 20 GB.
+- **Prioritet hvis natten tar slutt:** 1) fundament og toppfelt, 2) Graf/Utforsk og CAS, 3) Python, Kalkulator, Sannsynlighet, 4) dialoger og Innstillinger, 5) Regneark, 3D, 6) Geometriens verktøykolonne (største nybygg).
+
+## Bølger
+
+| Bølge | Spor | Status |
+|---|---|---|
+| 1 | F: tokens, fonter, basisstil. R: Rust/kontrakt (8 arbeidsområder, nye innstillinger) | startet |
