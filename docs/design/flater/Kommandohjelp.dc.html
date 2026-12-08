@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Kommandohjelp</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 900px; overflow: hidden">
+<dc-import name="Main" hint-size="1440px,900px"></dc-import>
+<div class="scrim" aria-hidden="true"></div>
+<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="kh-tittel" style="position: absolute; left: 200px; top: 66px; width: 1040px; height: 770px; padding: 0; gap: 0; overflow: hidden">
+<div class="dialoghode" style="align-items: center; padding: 18px 20px 18px 28px; border-bottom: 1px solid var(--linje)">
+<div><h2 id="kh-tittel">Kommandohjelp</h2></div>
+<button class="ikonknapp" aria-label="Lukk kommandohjelpen" title="Lukk"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: end; padding: 20px 28px; border-bottom: 1px solid var(--linje)">
+<x-import component-from-global-scope="LektorSeland.Sokefelt" etikett="Søk i kommandoer" verdi="sirkel" plassholder="Skriv navnet eller hva du vil gjøre"></x-import>
+<div class="felt-gruppe"><label class="etikett" for="kh-kat">Kategori</label><span class="velg"><select id="kh-kat" class="felt tekst" style="height: 58px"><option>Alle kategorier</option><option>Geometri</option><option>Funksjoner</option><option>Algebra</option><option>Statistikk</option></select><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div>
+</div>
+<div style="display: flex; height: 492px">
+<nav aria-label="Kommandoer" style="width: 300px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 16px 12px; background: var(--papir); border-right: 1px solid var(--linje); overflow: hidden">
+<span class="merkelapp" style="padding: 0 12px" aria-live="polite">2 treff</span>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+<li><a class="menyvalg" aria-current="page" href="#sirkel" style="text-decoration: none">Sirkel</a></li>
+<li><a class="menyvalg" href="#omskrevetsirkel" style="text-decoration: none">OmskrevetSirkel</a></li>
+</ul>
+<span class="merkelapp" style="padding: 12px 12px 0">Beslektet</span>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+<li><a class="menyvalg" href="#passer" style="text-decoration: none">Passer</a></li>
+<li><a class="menyvalg" href="#radius" style="text-decoration: none">Radius</a></li>
+<li><a class="menyvalg" href="#sentrum" style="text-decoration: none">Sentrum</a></li>
+<li><a class="menyvalg" href="#sektor" style="text-decoration: none">Sektor</a></li>
+</ul>
+</nav>
+<article style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 18px; padding: 24px 28px; min-width: 0; overflow: hidden">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div class="rad-flex" style="gap: 12px"><h3 style="margin: 0; font: 700 28px/1.15 var(--font-display)">Sirkel</h3><span class="merkelapp">Geometri</span><span class="liten dempet">Også: Circle</span></div>
+<p style="margin: 0; max-width: 34em">Lager en sirkel ut fra sentrum og radius, sentrum og et punkt på sirkelen, eller tre punkter på sirkelen.</p>
+</div>
+<section aria-labelledby="kh-skriv" style="display: flex; flex-direction: column; gap: 4px">
+<h4 id="kh-skriv" class="gruppetittel">Skrivemåter</h4>
+<ul style="list-style: none; margin: 0; padding: 0">
+<li style="display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--linje)"><span class="mono" style="flex: 1 1 auto">Sirkel( &lt;Sentrum&gt;, &lt;Radius&gt; )</span><span class="liten dempet">Utforsk, CAS</span></li>
+<li style="display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--linje)"><span class="mono" style="flex: 1 1 auto">Sirkel( &lt;Sentrum&gt;, &lt;Punkt&gt; )</span><span class="liten dempet">Utforsk</span></li>
+<li style="display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--linje)"><span class="mono" style="flex: 1 1 auto">Sirkel( &lt;Punkt&gt;, &lt;Punkt&gt;, &lt;Punkt&gt; )</span><span class="liten dempet">Utforsk</span></li>
+</ul>
+</section>
+<section aria-labelledby="kh-eks" style="display: flex; flex-direction: column; gap: 4px">
+<h4 id="kh-eks" class="gruppetittel">Eksempler</h4>
+<ul style="list-style: none; margin: 0; padding: 0">
+<li style="display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--linje)"><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px"><span class="mono">Sirkel(M, 2)</span><span class="hjelp">Lager først M = (0, 0)</span></div><button class="tekstknapp kant">Sett inn</button></li>
+<li style="display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--linje)"><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px"><span class="mono">Sirkel(A, B, C)</span><span class="hjelp">Lager først A = (0, 0), B = (4, 0) og C = (1, 3)</span></div><button class="tekstknapp kant">Sett inn</button></li>
+<li style="display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--linje)"><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px"><span class="mono">Sirkel((0, 0), 3)</span></div><button class="tekstknapp kant">Sett inn</button></li>
+</ul>
+</section>
+</article>
+</div>
+<div class="dialogfot" style="padding: 12px 20px 12px 28px; border-top: 1px solid var(--linje)">
+<x-import component-from-global-scope="LektorSeland.Knapp" variant="sekundar">Lukk</x-import>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

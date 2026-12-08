@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Små dialoger</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: {{h}}; box-sizing: border-box; padding: 48px 40px; background: var(--papir); color: var(--blekk); font-family: var(--font-tekst)">
+<h1 style="margin: 0; font: 700 44px/1.05 var(--font-display); letter-spacing: -0.02em">Små dialoger</h1>
+<p style="margin: 12px 0 40px; max-width: 34em; font: 400 20px/1.5 var(--font-tekst); color: var(--blekk-dempet)">Alle dialoger følger samme mønster: tittel som spørsmål eller handling, feltene med etikett over, og hovedknappen nederst til høyre med et verb.</p>
+<div style="display: flex; gap: 30px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 30px"><section class="dialog" role="dialog" aria-labelledby="d-ulagret" style="width: 420px; box-sizing: border-box; gap: 18px; padding: 24px">
+<div class="dialoghode"><div><h2 id="d-ulagret">Lagre endringene?</h2></div></div>
+<p class="ingress-s">«Uten navn» har endringer som ikke er lagret. Vil du lagre før du lukker?</p>
+<div class="dialogfot"><button class="tekstknapp venstre">Ikke lagre</button><x-import component-from-global-scope="LektorSeland.Knapp" variant="sekundar">Avbryt</x-import><x-import component-from-global-scope="LektorSeland.Knapp" variant="primar">Lagre …</x-import></div>
+</section>
+<section class="dialog" role="dialog" aria-labelledby="d-navn" style="width: 420px; box-sizing: border-box; gap: 18px; padding: 24px">
+<div class="dialoghode"><div><h2 id="d-navn">Gi <i class="mat" style="font-size: 26px">f</i> nytt navn</h2><span class="mat mat-s dempet"><i>f</i>(<i>x</i>) = <i>x</i><sup>2</sup> − 2</span></div></div>
+<div class="felt-gruppe"><label class="etikett" for="d-navn-f">Nytt navn</label><input id="d-navn-f" class="felt liten-felt er-fokus" value="f"><p class="hjelp">Bruk bokstaver og tall. Navnet kan ikke starte med et tall.</p></div>
+<div class="dialogfot"><x-import component-from-global-scope="LektorSeland.Knapp" variant="sekundar">Avbryt</x-import><x-import component-from-global-scope="LektorSeland.Knapp" variant="primar">Gi nytt navn</x-import></div>
+</section>
+<section class="dialog" role="dialog" aria-labelledby="d-nyfil" style="width: 420px; box-sizing: border-box; gap: 18px; padding: 24px">
+<div class="dialoghode"><div><h2 id="d-nyfil">Ny Python-fil</h2></div></div>
+<div class="felt-gruppe"><label class="etikett" for="d-nyfil-f">Filnavn</label><div class="rad-flex"><input id="d-nyfil-f" class="felt liten-felt er-fokus" value="beregning"><span class="mono" style="font-size: 17px">.py</span></div><p class="hjelp">Bruk små bokstaver, tall og understrek. Filen kan importeres fra main.py.</p></div>
+<div class="dialogfot"><x-import component-from-global-scope="LektorSeland.Knapp" variant="sekundar">Avbryt</x-import><x-import component-from-global-scope="LektorSeland.Knapp" variant="primar">Lag filen</x-import></div>
+</section>
+</div>
+<div style="display: flex; flex-direction: column; gap: 30px"><section class="dialog" role="dialog" aria-labelledby="d-radius" style="width: 420px; box-sizing: border-box; gap: 18px; padding: 24px">
+<div class="dialoghode"><div><h2 id="d-radius">Sirkel med radius</h2><p class="hjelp">Sentrum: <span class="mono">A = (−5, −2)</span></p></div></div>
+<div class="felt-gruppe"><label class="etikett" for="d-radius-f">Radius</label><input id="d-radius-f" class="felt liten-felt er-fokus" value="3"><p class="hjelp">Du kan også skrive et uttrykk, for eksempel <span class="mono">Avstand(A, B)</span>.</p></div>
+<div class="dialogfot"><x-import component-from-global-scope="LektorSeland.Knapp" variant="sekundar">Avbryt</x-import><x-import component-from-global-scope="LektorSeland.Knapp" variant="primar">Lag sirkelen</x-import></div>
+</section>
+<section class="dialog" role="dialog" aria-labelledby="d-sub" style="width: 420px; box-sizing: border-box; gap: 18px; padding: 24px">
+<div class="dialoghode"><div><h2 id="d-sub">Substituer i rad 1</h2><span class="mat mat-s dempet">(<i>x</i> + 1)<sup>2</sup></span></div></div>
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px"><div class="felt-gruppe"><label class="etikett" for="d-sub-var">Variabel</label><input id="d-sub-var" class="felt liten-felt" value="x"></div><div class="felt-gruppe"><label class="etikett" for="d-sub-verdi">Erstatt med</label><input id="d-sub-verdi" class="felt liten-felt er-fokus" placeholder="f.eks. 2 eller a + 1"></div></div>
+<div class="dialogfot"><x-import component-from-global-scope="LektorSeland.Knapp" variant="sekundar">Avbryt</x-import><x-import component-from-global-scope="LektorSeland.Knapp" variant="primar">Substituer</x-import></div>
+</section>
+<section class="dialog" role="dialog" aria-labelledby="d-send" style="width: 420px; box-sizing: border-box; gap: 18px; padding: 24px">
+<div class="dialoghode"><div><h2 id="d-send">Send figur 1 til Graf</h2><p class="hjelp">Kurvene blir objekter i Utforsk som du kan analysere videre.</p></div></div>
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column">
+<legend class="etikett" style="padding: 0; margin-bottom: 4px">Hva skal sendes?</legend>
+<label class="avkryss"><input type="checkbox" checked><span><i class="mat" style="font-size: 19px">f</i> · linje med 50 punkter</span></label>
+<label class="avkryss"><input type="checkbox" checked><span><i class="mat" style="font-size: 19px">g</i> · linje med 50 punkter</span></label>
+</fieldset>
+<label class="avkryss" style="padding-top: 8px; border-top: 1px solid var(--linje)"><input type="checkbox" checked>Bruk samme utsnitt som figuren</label>
+<div class="dialogfot"><x-import component-from-global-scope="LektorSeland.Knapp" variant="sekundar">Avbryt</x-import><x-import component-from-global-scope="LektorSeland.Knapp" variant="primar">Send til Graf</x-import></div>
+</section>
+</div>
+<div style="display: flex; flex-direction: column; gap: 30px"><section class="dialog" role="dialog" aria-labelledby="d-eksport" style="width: 420px; box-sizing: border-box; gap: 18px; padding: 24px">
+<div class="dialoghode"><div><h2 id="d-eksport">Eksporter</h2></div></div>
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 12px">
+<legend class="gruppetittel" style="padding: 0; margin-bottom: 8px; font-size: 17px">Bilde av grafikken</legend>
+<div class="felt-gruppe"><label class="etikett" for="d-visning">Visning</label><span class="velg"><select id="d-visning" class="felt tekst liten-felt"><option>Grafikk</option></select><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div>
+<div class="felt-gruppe"><span class="etikett" id="d-opp">Oppløsning</span><div class="segment" role="group" aria-labelledby="d-opp" style="display: flex"><button aria-pressed="false" style="flex: 1 1 0">1×</button><button aria-pressed="true" style="flex: 1 1 0">2×</button><button aria-pressed="false" style="flex: 1 1 0">4×</button></div></div>
+<label class="avkryss"><input type="checkbox">Gjennomsiktig bakgrunn</label>
+<div class="knapperad"><button class="tekstknapp kant">Lagre PNG …</button><button class="tekstknapp kant">Lagre SVG …</button><button class="tekstknapp kant">Kopier bildet</button></div>
+</fieldset>
+<fieldset style="margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--linje); display: flex; flex-direction: column; gap: 12px">
+<legend class="gruppetittel" style="float: left; padding: 0; margin-bottom: 8px; font-size: 17px">Data</legend>
+<div class="knapperad" style="clear: both"><button class="tekstknapp kant">CAS-rader som Markdown …</button><button class="tekstknapp kant">Objekter som CSV …</button></div>
+</fieldset>
+<div class="dialogfot"><x-import component-from-global-scope="LektorSeland.Knapp" variant="primar">Lukk</x-import></div>
+</section>
+<section class="dialog" role="dialog" aria-labelledby="d-anim" style="width: 420px; box-sizing: border-box; gap: 18px; padding: 24px">
+<div class="dialoghode"><div><h2 id="d-anim">Eksporter animasjon</h2></div></div>
+<div class="felt-gruppe"><label class="etikett" for="d-anim-g">Glider som skal animeres</label><span class="velg"><select id="d-anim-g" class="felt tekst liten-felt"><option>a</option></select><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px"><div class="felt-gruppe"><label class="etikett" for="d-fra">Fra</label><input id="d-fra" class="felt liten-felt" value="-5"></div><div class="felt-gruppe"><label class="etikett" for="d-til">Til</label><input id="d-til" class="felt liten-felt" value="5"></div><div class="felt-gruppe"><label class="etikett" for="d-bilder">Antall bilder</label><input id="d-bilder" class="felt liten-felt" value="40"></div><div class="felt-gruppe"><label class="etikett" for="d-fps">Bilder per sekund</label><input id="d-fps" class="felt liten-felt" value="15"></div></div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px"><div class="felt-gruppe"><label class="etikett" for="d-str">Størrelse</label><span class="velg"><select id="d-str" class="felt tekst liten-felt"><option>480 × 320</option></select><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div><div class="felt-gruppe"><label class="etikett" for="d-format">Format</label><span class="velg"><select id="d-format" class="felt tekst liten-felt"><option>Animert GIF</option></select><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div></div><p class="hjelp" aria-live="polite">Animasjonen varer i 2,7 sekunder.</p>
+<div class="dialogfot"><x-import component-from-global-scope="LektorSeland.Knapp" variant="sekundar">Lukk</x-import><x-import component-from-global-scope="LektorSeland.Knapp" variant="primar">Lag animasjonen</x-import></div>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+renderVals() { return { h: '1560px' }; }
+}
+</script>
+</body>
+</html>

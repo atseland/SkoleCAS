@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>3D</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app" data-theme="light">
+<dc-import name="Toppfelt" modus="3D" hint-size="1440px,64px"></dc-import>
+<div class="kropp">
+<section class="panel" aria-label="Utforsk" style="width: 440px">
+<dc-import name="Panelfaner" tittel="Utforsk" bredde="440" sorter="ja" hint-size="440px,60px"></dc-import>
+<ul class="liste" aria-label="Objekter">
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="Flaten f vises" title="Skjul f"><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M3 14 9 5h16l-6 9Z" class="g-flatefyll" style="fill-opacity: 0.2"></path><path class="g-matte" d="M3 14 9 5h16l-6 9Z" style="fill: none; stroke: var(--matte); stroke-width: 2; stroke-linejoin: round"></path></svg></button>
+<div class="innhold"><div class="mat" role="img" aria-label="f av x og y er lik x i andre minus y i andre, delt på 8, minus 2"><i>f</i>(<i>x</i>, <i>y</i>) = <span class="brok"><span><i>x</i><sup>2</sup> − <i>y</i><sup>2</sup></span><span>8</span></span> − 2</div></div>
+<div class="handlinger"></div>
+</li>
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="M vises" title="Skjul M"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="6" class="fyll-blekk"></circle></svg></button>
+<div class="innhold"><div class="mat"><i>M</i> = (−2, 2, 2)</div></div>
+<div class="handlinger"></div>
+</li>
+<li class="objekt er-valgt">
+<button class="merke-knapp" aria-pressed="true" aria-label="Kula k vises" title="Skjul k"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="8" class="strek-fysikk" fill="none" stroke-width="2.5"></circle></svg></button>
+<div class="innhold">
+<div class="mat"><i>k</i> = Kule(<i>M</i>, 1.5)</div>
+<div class="mat mat-s dempet">(<i>x</i> + 2)<sup>2</sup> + (<i>y</i> − 2)<sup>2</sup> + (<i>z</i> − 2)<sup>2</sup> = 2.25</div>
+</div>
+<div class="handlinger"><button class="ikonknapp" aria-label="Flere valg for k" title="Flere valg"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"></circle><circle cx="12" cy="12" r="1.2"></circle><circle cx="19" cy="12" r="1.2"></circle></svg></button></div>
+</li>
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="A vises" title="Skjul A"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="6" class="fyll-blekk"></circle></svg></button>
+<div class="innhold"><div class="mat"><i>A</i> = (1, −3, 0)</div></div>
+<div class="handlinger"></div>
+</li>
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="B vises" title="Skjul B"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="6" class="fyll-blekk"></circle></svg></button>
+<div class="innhold"><div class="mat"><i>B</i> = (3, −3, 0)</div></div>
+<div class="handlinger"></div>
+</li>
+<li class="objekt">
+<button class="merke-knapp" aria-pressed="true" aria-label="Kuben K vises" title="Skjul K"><svg viewBox="0 0 28 20" aria-hidden="true"><rect x="7" y="3" width="14" height="14" class="strek-blekk" fill="none" stroke-width="2.5"></rect></svg></button>
+<div class="innhold">
+<div class="mat"><i>K</i> = Kube(<i>A</i>, <i>B</i>)</div>
+<div class="mat mat-s dempet">Volum = 8</div>
+</div>
+<div class="handlinger"></div>
+</li>
+</ul>
+<div class="komponist">
+<label class="etikett" for="ny3">Ny inntasting</label>
+<div class="linje">
+<div class="inntasting">
+<input id="ny3" placeholder="f.eks. P = (1, 2, 3)">
+<button class="ikonknapp" aria-label="Matematisk tastatur" title="Matematisk tastatur" aria-pressed="false"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7.5 14h9"></path></svg></button>
+<button class="ikonknapp" aria-label="Kommandohjelp (F1)" title="Kommandohjelp (F1)" aria-haspopup="dialog"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.6"></path><path d="M12 17h.01"></path></svg></button>
+<button class="sendknapp" aria-label="Legg til (Enter)" title="Legg til (Enter)"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"></path></svg></button>
+</div>
+</div>
+</div>
+</section>
+<section class="grafikk" aria-labelledby="g3-tittel" style="width: 964px; height: 824px">
+<div class="panelhode" style="gap: 12px">
+<h2 id="g3-tittel">3D-grafikk</h2>
+<div class="segment" role="group" aria-label="Se fra" style="padding: 3px">
+<button aria-pressed="false" style="min-height: 40px">Ovenfra</button>
+<button aria-pressed="false" style="min-height: 40px">Forfra</button>
+<button aria-pressed="false" style="min-height: 40px">Fra siden</button>
+</div>
+</div>
+<div style="position: absolute; left: 0; top: 60px; width: 964px; height: 764px">
+<svg class="flate-svg" width="964" height="764" viewBox="0 0 964 764" role="img" aria-label="3D-visning: sadelflaten f, kula k med sentrum M og kuben K mellom A og B.">
+<path class="g-flatefyll" style="fill-opacity: 0.07" d="{{fyll0}}"></path>
+<path class="g-flatefyll" style="fill-opacity: 0.10" d="{{fyll1}}"></path>
+<path class="g-flatefyll" style="fill-opacity: 0.13" d="{{fyll2}}"></path>
+<path class="g-flatefyll" style="fill-opacity: 0.16" d="{{fyll3}}"></path>
+<path class="g-flatefyll" style="fill-opacity: 0.19" d="{{fyll4}}"></path>
+<path class="g-flatefyll" style="fill-opacity: 0.22" d="{{fyll5}}"></path>
+<path class="g-rute" d="{{gulv}}"></path>
+<path class="g-kurve g-matte" style="stroke-width: 1.5" d="{{flate}}"></path>
+<path class="g-akse" d="{{akser}}"></path>
+<path class="g-akse" style="stroke-width: 1.5" d="{{merker}}"></path>
+<path d="{{kubeTopp}}" style="fill: var(--blekk); fill-opacity: 0.05; stroke: none"></path>
+<path d="{{kubeSideX}}" style="fill: var(--blekk); fill-opacity: 0.11; stroke: none"></path>
+<path d="{{kubeSideY}}" style="fill: var(--blekk); fill-opacity: 0.16; stroke: none"></path>
+<path d="{{kubeSkjult}}" style="fill: none; stroke: var(--blekk); stroke-width: 1.5" stroke-dasharray="5 5"></path>
+<path d="{{kubeSynlig}}" style="fill: none; stroke: var(--blekk); stroke-width: 2; stroke-linejoin: round"></path>
+<defs><radialGradient id="kule-volum" cx="0.36" cy="0.32" r="0.75"><stop offset="0" style="stop-color: var(--fysikk); stop-opacity: 0.14"></stop><stop offset="1" style="stop-color: var(--fysikk); stop-opacity: 0.42"></stop></radialGradient></defs>
+<path d="{{kule}}" style="fill: url(#kule-volum); stroke: var(--fysikk); stroke-width: 2.5"></path>
+<path d="{{ekvatorBak}}" style="fill: none; stroke: var(--fysikk); stroke-width: 1.5" stroke-dasharray="5 5"></path>
+<path d="{{ekvatorForan}}" style="fill: none; stroke: var(--fysikk); stroke-width: 1.5"></path>
+<path class="g-punkt" d="{{punkter}}"></path>
+</svg>
+<sc-for list="{{tall}}" as="t" hint-placeholder-count="6">
+<span class="g-lapp g-tall-h" aria-hidden="true" style="left: {{t.l}}; top: {{t.t}}">{{t.tekst}}</span>
+</sc-for>
+<sc-for list="{{lapper}}" as="n" hint-placeholder-count="6">
+<span class="{{n.klasse}}" style="left: {{n.l}}; top: {{n.t}}">{{n.tekst}}</span>
+</sc-for>
+<div class="flytende" role="group" aria-label="Visning" style="right: 16px; bottom: 16px; flex-direction: column">
+<button class="ikonknapp" aria-label="Tilbake til startvisning" title="Tilbake til startvisning"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"></path><path d="M6 9.5V20h12V9.5"></path></svg></button>
+<button class="ikonknapp" aria-label="Roter mot venstre" title="Roter mot venstre"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"></path><path d="M4 4v5h5"></path></svg></button>
+<button class="ikonknapp" aria-label="Roter mot høyre" title="Roter mot høyre"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"></path><path d="M20 4v5h-5"></path></svg></button>
+<button class="ikonknapp" aria-label="Zoom inn" title="Zoom inn"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button class="ikonknapp" aria-label="Zoom ut" title="Zoom ut"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+</div>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const u = 50, cx = 452, cy = 343, k = 1.2247, sv = 0.7071;
+const va = 22 * Math.PI / 180, ca = Math.cos(va), sa = Math.sin(va);
+const P = (x, y, z) => [cx + (x * ca - y * sa) * k * u, cy + (x * sa + y * ca) * sv * u - z * u];
+const dybde = (x, y) => x * sa + y * ca;
+const M = (p) => 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+const L = (p) => 'L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+const linje = (a, b) => M(P(a[0], a[1], a[2])) + L(P(b[0], b[1], b[2]));
+let gulv = '';
+for (let i = -5; i <= 5; i++) gulv += linje([i, -5, 0], [i, 5, 0]) + linje([-5, i, 0], [5, i, 0]);
+const f = (x, y) => (x * x - y * y) / 8 - 2;
+let flate = '';
+for (let i = -4; i <= 4; i++) {
+for (let j = -4; j <= 4; j += 0.25) flate += (j === -4 ? M : L)(P(i, j, f(i, j)));
+for (let j = -4; j <= 4; j += 0.25) flate += (j === -4 ? M : L)(P(j, i, f(j, i)));
+}
+const lys = [-0.35, -0.45, 0.82], celler = [];
+for (let i = -4; i < 4; i += 0.5) {
+for (let j = -4; j < 4; j += 0.5) {
+const mx = i + 0.25, my = j + 0.25, n = [-mx / 4, my / 4, 1], nl = Math.hypot(n[0], n[1], n[2]);
+const hj = [[i, j], [i + 0.5, j], [i + 0.5, j + 0.5], [i, j + 0.5]];
+celler.push({ d: (n[0] * lys[0] + n[1] * lys[1] + n[2] * lys[2]) / nl, sti: hj.map((p, q) => (q === 0 ? M : L)(P(p[0], p[1], f(p[0], p[1])))).join('') + 'Z' });
+}
+}
+celler.sort((p, q) => q.d - p.d);
+const fyll = ['', '', '', '', '', ''];
+celler.forEach((c, r) => { fyll[Math.min(5, Math.floor(r * 6 / celler.length))] += c.sti; });
+const akser = linje([-5, 0, 0], [6, 0, 0]) + linje([0, -5, 0], [0, 6, 0]) + linje([0, 0, -3], [0, 0, 5.2]);
+const tall = [];
+const tallLapp = (p, dx, dy, t) => tall.push({ l: (p[0] + dx).toFixed(0) + 'px', t: (p[1] + dy).toFixed(0) + 'px', tekst: t });
+let merker = '';
+for (const v of [2, 4]) {
+const px = P(v, 0, 0), py = P(0, v, 0), pz = P(0, 0, v);
+merker += M([px[0], px[1] - 5]) + L([px[0], px[1] + 5]) + M([py[0], py[1] - 5]) + L([py[0], py[1] + 5]) + M([pz[0] - 5, pz[1]]) + L([pz[0] + 5, pz[1]]);
+tallLapp(px, -4, 8, String(v)); tallLapp(py, -4, 8, String(v)); tallLapp(pz, 10, -8, String(v));
+}
+const q = (pts) => pts.map((p, i) => (i === 0 ? M : L)(P(p[0], p[1], p[2]))).join('') + 'Z';
+const kubeTopp = q([[1, -3, 2], [3, -3, 2], [3, -1, 2], [1, -1, 2]]);
+const kubeSideX = q([[3, -3, 0], [3, -1, 0], [3, -1, 2], [3, -3, 2]]);
+const kubeSideY = q([[1, -1, 0], [3, -1, 0], [3, -1, 2], [1, -1, 2]]);
+const hjorner = [];
+for (const x of [1, 3]) for (const y of [-3, -1]) for (const z of [0, 2]) hjorner.push([x, y, z]);
+const skjult = hjorner.filter((h) => h[2] === 0).reduce((m, h) => (dybde(h[0], h[1]) < dybde(m[0], m[1]) ? h : m));
+let kubeSkjult = '', kubeSynlig = '';
+for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) {
+const a = hjorner[i], b = hjorner[j], ulike = (a[0] !== b[0]) + (a[1] !== b[1]) + (a[2] !== b[2]);
+if (ulike !== 1) continue;
+const bak = [a, b].some((h) => h[0] === skjult[0] && h[1] === skjult[1] && h[2] === skjult[2]);
+if (bak) kubeSkjult += linje(a, b); else kubeSynlig += linje(a, b);
+}
+const m = P(-2, 2, 2), r = 1.5 * u * 1.1, ry = r * 0.42;
+const kule = 'M' + (m[0] - r).toFixed(1) + ' ' + m[1].toFixed(1) + 'a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0a' + r + ' ' + r + ' 0 1 0 ' + -2 * r + ' 0';
+const ekvatorBak = 'M' + (m[0] - r).toFixed(1) + ' ' + m[1].toFixed(1) + 'a' + r + ' ' + ry + ' 0 0 1 ' + 2 * r + ' 0';
+const ekvatorForan = 'M' + (m[0] - r).toFixed(1) + ' ' + m[1].toFixed(1) + 'a' + r + ' ' + ry + ' 0 0 0 ' + 2 * r + ' 0';
+const sirkel = (p) => 'M' + (p[0] - 6).toFixed(1) + ' ' + p[1].toFixed(1) + 'a6 6 0 1 0 12 0a6 6 0 1 0 -12 0';
+const pa = P(1, -3, 0), pb = P(3, -3, 0);
+const punkter = sirkel(m) + sirkel(pa) + sirkel(pb);
+const lapp = (p, dx, dy, tekst, klasse) => ({ l: (p[0] + dx).toFixed(0) + 'px', t: (p[1] + dy).toFixed(0) + 'px', tekst, klasse });
+const ax = P(6, 0, 0), ay = P(0, 6, 0), az = P(0, 0, 5.2), hf = P(4, -4, f(4, -4)), kt = P(3, -3, 2);
+const lapper = [
+lapp(ax, 8, -10, 'x', 'g-lapp g-navn-h farge-blekk'),
+lapp(ay, -24, -10, 'y', 'g-lapp g-navn-h farge-blekk'),
+lapp(az, 8, -14, 'z', 'g-lapp g-navn-h farge-blekk'),
+lapp(m, 10, -32, 'M', 'g-lapp g-punkt-h'),
+lapp(pa, -32, -14, 'A', 'g-lapp g-punkt-h'),
+lapp(pb, 10, 2, 'B', 'g-lapp g-punkt-h'),
+lapp([m[0] - r, m[1] - r], -10, -10, 'k', 'g-lapp g-navn-h farge-fysikk'),
+lapp(kt, 12, -30, 'K', 'g-lapp g-navn-h farge-blekk'),
+lapp(hf, 10, -12, 'f', 'g-lapp g-navn-h farge-matte')
+];
+return { gulv, fyll0: fyll[0], fyll1: fyll[1], fyll2: fyll[2], fyll3: fyll[3], fyll4: fyll[4], fyll5: fyll[5], flate, akser, merker, tall, kubeTopp, kubeSideX, kubeSideY, kubeSkjult, kubeSynlig, kule, ekvatorBak, ekvatorForan, punkter, lapper };
+}
+}
+</script>
+</body>
+</html>

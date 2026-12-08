@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Sannsynlighet</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app" data-theme="light">
+<dc-import name="Toppfelt" modus="Sannsynlighet" hint-size="1440px,64px"></dc-import>
+<div class="kropp">
+<section class="panel" aria-labelledby="ss-tittel" style="width: 480px">
+<div class="panelhode" style="padding: 0 12px">
+<h2 id="ss-tittel" class="ls-skjult">Sannsynlighet</h2>
+<div class="segment" role="group" aria-label="Type" style="display: flex; flex: 1 1 auto; padding: 3px">
+<button aria-pressed="true" style="flex: 1 1 0; min-height: 40px">Fordelinger</button>
+<button aria-pressed="false" style="flex: 1 1 0; min-height: 40px">Hypotesetest</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 28px; padding: 24px">
+<div class="ss-seksjon">
+<label class="ls-skjult" for="ss-ford">Fordeling</label>
+<span class="velg"><select id="ss-ford" class="felt tekst" style="height: 56px; font: 700 20px/1.2 var(--font-display)"><option>Binomisk fordeling</option><option>Normalfordeling</option><option>Hypergeometrisk fordeling</option><option>Poissonfordeling</option></select><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span>
+<div class="ss-param">
+<label for="ss-n"><i class="mat" style="font-size: 22px">n</i><span class="liten dempet">antall forsøk</span></label>
+<input id="ss-n" class="felt liten-felt" value="10" inputmode="numeric">
+<input type="range" class="glider" min="1" max="50" value="10" aria-label="Antall forsøk, n">
+</div>
+<div class="ss-param">
+<label for="ss-p"><i class="mat" style="font-size: 22px">p</i><span class="liten dempet">sannsynlighet</span></label>
+<input id="ss-p" class="felt liten-felt" value="0.5" inputmode="decimal">
+<input type="range" class="glider" min="0" max="1" step="0.01" value="0.5" aria-label="Sannsynlighet, p">
+</div>
+</div>
+<div class="ss-seksjon" style="padding-top: 24px; border-top: 1px solid var(--linje)">
+<div class="segment" role="group" aria-label="Hva vil du finne?" style="display: flex">
+<button aria-pressed="true" style="flex: 1 1 0"><span class="mat" style="font-size: 18px; color: inherit"><i>P</i>(<i>X</i> ≤ <i>b</i>)</span></button>
+<button aria-pressed="false" style="flex: 1.3 1 0"><span class="mat" style="font-size: 18px; color: inherit"><i>P</i>(<i>a</i> ≤ <i>X</i> ≤ <i>b</i>)</span></button>
+<button aria-pressed="false" style="flex: 1 1 0"><span class="mat" style="font-size: 18px; color: inherit"><i>P</i>(<i>X</i> ≥ <i>a</i>)</span></button>
+</div>
+<div aria-live="polite" style="display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: var(--radius-l); background: var(--matte-flate)">
+<div class="mat" style="display: flex; align-items: center; gap: 8px; font-size: 26px; flex-wrap: wrap">
+<span><i>P</i>(<i>X</i> ≤</span>
+<label class="ls-skjult" for="ss-b">Øvre grense b</label><input id="ss-b" class="formelfelt er-fokus" value="3" inputmode="numeric">
+<span>) =</span>
+<label class="ls-skjult" for="ss-sann">Sannsynlighet</label><input id="ss-sann" class="formelfelt bred" value="0.171875" inputmode="decimal">
+</div>
+<span class="liten">Det er 17,19 % sannsynlig å få høyst 3 suksesser. Endre sannsynligheten for å finne grensen.</span>
+</div>
+</div>
+<details class="sammenlegg" style="margin-top: -8px">
+<summary><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>Forventning og spredning</summary>
+<dl style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0">
+<div><dt class="liten dempet">Forventning <i class="mat" style="font-size: 17px">E</i>(<i class="mat" style="font-size: 17px">X</i>)</dt><dd class="mono" style="margin: 2px 0 0; font-size: 18px">5</dd></div>
+<div><dt class="liten dempet">Varians</dt><dd class="mono" style="margin: 2px 0 0; font-size: 18px">2.5</dd></div>
+<div><dt class="liten dempet">Standardavvik <i class="mat" style="font-size: 17px">σ</i></dt><dd class="mono" style="margin: 2px 0 0; font-size: 18px">1.58114</dd></div>
+</dl>
+</details>
+</div>
+</section>
+<section class="grafikk" aria-labelledby="ss-graf" style="width: 924px; height: 824px">
+<div class="panelhode" style="gap: 12px">
+<h2 id="ss-graf"><span class="mat" style="font-size: 22px"><i>n</i> = 10, <i>p</i> = 0.5</span></h2>
+<div class="segment" role="group" aria-label="Vis som" style="padding: 3px">
+<button aria-pressed="true" style="min-height: 40px">Graf</button>
+<button aria-pressed="false" style="min-height: 40px">Tabell</button>
+</div>
+<button class="tekstknapp kant" aria-pressed="false">Kumulativ</button>
+<button class="tekstknapp kant" aria-pressed="false">Normaltilnærming</button>
+</div>
+<div style="position: absolute; left: 0; top: 60px; width: 924px; height: 764px">
+<svg class="flate-svg" width="924" height="764" viewBox="0 0 924 764" role="img" aria-label="Søylediagram for binomisk fordeling med n = 10 og p = 0,5. Søylene for 0 til 3 suksesser er fylt og utgjør 0,1719.">
+<path class="g-rute" d="{{rute}}"></path>
+<path class="g-akse" d="{{akse}}"></path>
+<path d="{{klamme}}" style="fill: none; stroke: var(--blekk); stroke-width: 2; stroke-linecap: round"></path>
+</svg>
+<sc-for list="{{soyler}}" as="s" hint-placeholder-count="11">
+<div style="position: absolute; left: {{s.l}}; top: {{s.t}}; width: 44px; height: {{s.h}}; box-sizing: border-box; border-radius: 4px 4px 0 0; background: {{s.fyll}}; border: 1.5px solid {{s.kant}}"></div>
+<span class="g-lapp g-tall-h" style="left: {{s.lx}}; top: {{s.ty}}; transform: translateX(-50%)">{{s.verdi}}</span>
+<span class="g-lapp mono" style="left: {{s.lx}}; top: 656px; transform: translateX(-50%); font-size: 16px; color: var(--blekk)">{{s.k}}</span>
+</sc-for>
+<sc-for list="{{ytall}}" as="y" hint-placeholder-count="6">
+<span class="g-lapp g-tall-h" style="left: 68px; top: {{y.t}}; transform: translate(-100%, -50%)">{{y.tekst}}</span>
+</sc-for>
+<span class="g-lapp" style="left: {{klammeX}}; top: {{klammeY}}; transform: translateX(-50%); padding: 2px 8px; background: var(--flate); font: 400 19px/1.2 'STIX Two Text', serif; color: var(--blekk)"><i>P</i>(<i>X</i> ≤ 3) ≈ 0.1719</span>
+<span class="g-lapp liten" style="left: 482px; top: 688px; transform: translateX(-50%); color: var(--blekk)">Antall suksesser, <i class="mat" style="font-size: 17px">X</i></span>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const L = 80, R = 884, T = 60, B = 640, maks = 0.25;
+const binom = [1, 10, 45, 120, 210, 252, 210, 120, 45, 10, 1].map((c) => c / 1024);
+const slot = (R - L) / 11;
+const sy = (p) => B - (p / maks) * (B - T);
+let rute = '';
+const ytall = [];
+for (let i = 1; i <= 5; i++) {
+const p = i * 0.05;
+rute += 'M' + L + ' ' + sy(p).toFixed(1) + 'H' + R;
+ytall.push({ t: sy(p).toFixed(1) + 'px', tekst: p.toFixed(2) });
+}
+ytall.push({ t: B + 'px', tekst: '0' });
+const soyler = binom.map((p, k) => {
+const x = L + slot * k + (slot - 44) / 2;
+const h = Math.max(2, B - sy(p));
+const valgt = k <= 3;
+return {
+k: String(k), l: x.toFixed(1) + 'px', t: (B - h).toFixed(1) + 'px', h: h.toFixed(1) + 'px',
+lx: (x + 22).toFixed(1) + 'px', ty: (B - h - 22).toFixed(1) + 'px',
+verdi: p.toFixed(3),
+fyll: valgt ? 'var(--matte)' : 'var(--papir)',
+kant: valgt ? 'var(--matte)' : 'var(--kontur)'
+};
+});
+const x0 = L + (slot - 44) / 2, x3 = L + slot * 3 + (slot - 44) / 2 + 44;
+const ky = sy(binom[3]) - 44;
+const klamme = 'M' + x0.toFixed(1) + ' ' + (ky + 10) + 'V' + ky + 'H' + x3.toFixed(1) + 'V' + (ky + 10);
+return {
+rute, ytall, soyler, klamme,
+akse: 'M' + L + ' ' + B + 'H' + R + 'M' + L + ' ' + T + 'V' + B,
+klammeX: ((x0 + x3) / 2).toFixed(1) + 'px', klammeY: (ky - 34) + 'px'
+};
+}
+}
+</script>
+</body>
+</html>

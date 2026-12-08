@@ -1,0 +1,485 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "AlleVerktoy.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Alle verktøy",
+      "w": 1440,
+      "x": 1520,
+      "y": 4136
+    },
+    "AnalyserMeny.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Analyser-menyen: veien til Verditabell",
+      "w": 1440,
+      "x": 3040,
+      "y": 3060
+    },
+    "Angre.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Slettet, med angre",
+      "w": 1440,
+      "x": 3040,
+      "y": 1020
+    },
+    "Arkiv.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Arkiv-menyen",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "ArkivMac.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Arkiv på Mac",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Autofullfor.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Autofullfør og matematisk tastatur",
+      "w": 1440,
+      "x": 0,
+      "y": 1020
+    },
+    "CAS.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "CAS",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Dialoger.dc.html": {
+      "h": 1560,
+      "page": "dialoger",
+      "title": "Små dialoger",
+      "w": 1440,
+      "x": 0,
+      "y": 3116
+    },
+    "Egenskaper.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Egenskaper i panelet",
+      "w": 1440,
+      "x": 1520,
+      "y": 2040
+    },
+    "Feil.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Feil i inntastingen",
+      "w": 1440,
+      "x": 1520,
+      "y": 1020
+    },
+    "Forklaring.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Steg for steg (Geometri)",
+      "w": 1440,
+      "x": 3040,
+      "y": 2040
+    },
+    "Geometri.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Geometri: verktøystripe og Utforsk",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "Graf3D.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "3D",
+      "w": 1440,
+      "x": 0,
+      "y": 1020
+    },
+    "Grafikk.dc.html": {
+      "h": 836,
+      "page": "komponenter",
+      "title": "Grafikk",
+      "w": 868,
+      "x": 540,
+      "y": 184
+    },
+    "Hoyreklikk.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Valg for et objekt",
+      "w": 1440,
+      "x": 1520,
+      "y": 3116
+    },
+    "HoyreklikkChromebook.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Høyreklikk på Chromebook",
+      "w": 1440,
+      "x": 0,
+      "y": 6216
+    },
+    "HoyreklikkMac.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Høyreklikk på Mac",
+      "w": 1440,
+      "x": 3040,
+      "y": 5196
+    },
+    "Innstillinger.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Innstillinger",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "InnstillingerLesing.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Innstillinger – lesing og syn",
+      "w": 1440,
+      "x": 0,
+      "y": 5196
+    },
+    "InnstillingerPython.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Innstillinger – Python",
+      "w": 1440,
+      "x": 1520,
+      "y": 5196
+    },
+    "Kalkulator.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Kalkulator",
+      "w": 1440,
+      "x": 3040,
+      "y": 1020
+    },
+    "KalkulatorTall.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Kalkulator med talltaster",
+      "w": 1440,
+      "x": 0,
+      "y": 5100
+    },
+    "Kommandohjelp.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Kommandohjelp",
+      "w": 1440,
+      "x": 3040,
+      "y": 2040
+    },
+    "LagVerktoy.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Lag nytt verktøy",
+      "w": 1440,
+      "x": 3040,
+      "y": 3116
+    },
+    "Main.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Graf: Utforsk og grafikk",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "MorkCAS.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Mørkt tema: CAS",
+      "w": 1440,
+      "x": 1520,
+      "y": 3060
+    },
+    "MorkGraf.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Mørkt tema: Graf",
+      "w": 1440,
+      "x": 0,
+      "y": 3060
+    },
+    "MorkPython.dc.html": {
+      "h": 900,
+      "page": "python",
+      "title": "Python i mørkt tema",
+      "w": 1440,
+      "x": 3040,
+      "y": 1020
+    },
+    "NyttDokument.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Nytt dokument",
+      "w": 1440,
+      "x": 0,
+      "y": 4080
+    },
+    "Panelfaner.dc.html": {
+      "h": 60,
+      "page": "komponenter",
+      "title": "Panelhode",
+      "w": 460,
+      "x": 0,
+      "y": 184
+    },
+    "Python.dc.html": {
+      "h": 900,
+      "page": "python",
+      "title": "Python: kjørt program med figur",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "PythonFeil.dc.html": {
+      "h": 900,
+      "page": "python",
+      "title": "Python: feil i programmet",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "PythonForslag.dc.html": {
+      "h": 900,
+      "page": "python",
+      "title": "Python: forslag mens du skriver",
+      "w": 1440,
+      "x": 0,
+      "y": 1020
+    },
+    "PythonInput.dc.html": {
+      "h": 900,
+      "page": "python",
+      "title": "Python: programmet spør",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "PythonLettlest.dc.html": {
+      "h": 900,
+      "page": "python",
+      "title": "Python – lettlest figur",
+      "w": 1440,
+      "x": 0,
+      "y": 2040
+    },
+    "PythonStorskjerm.dc.html": {
+      "h": 900,
+      "page": "python",
+      "title": "Python: storskjerm",
+      "w": 1440,
+      "x": 1520,
+      "y": 1020
+    },
+    "Regneark.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Regneark med statistikk",
+      "w": 1440,
+      "x": 0,
+      "y": 2040
+    },
+    "Sannsynlighet.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Sannsynlighet",
+      "w": 1440,
+      "x": 1520,
+      "y": 1020
+    },
+    "SortMeny.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Sorteringsmenyen",
+      "w": 1440,
+      "x": 3040,
+      "y": 4080
+    },
+    "SortertType.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Utforsk sortert etter type",
+      "w": 1440,
+      "x": 1520,
+      "y": 4080
+    },
+    "Toppfelt.dc.html": {
+      "h": 64,
+      "page": "komponenter",
+      "title": "Toppfelt",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Varianter.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Varianter av Sirkel",
+      "w": 1440,
+      "x": 3040,
+      "y": 4136
+    },
+    "Verditabell.dc.html": {
+      "h": 900,
+      "page": "hoved",
+      "title": "Verditabell (åpnet fra f)",
+      "w": 1440,
+      "x": 1520,
+      "y": 2040
+    },
+    "Visning.dc.html": {
+      "h": 900,
+      "page": "dialoger",
+      "title": "Visning-menyen",
+      "w": 1440,
+      "x": 0,
+      "y": 2040
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-07T21:08:00Z",
+    "v": 1
+  },
+  "designSystems": [
+    {
+      "artifact": "https://claude.ai/artifact/VfTcs1fJi14vpd5qdeXrEJ",
+      "copiedAt": "2026-12-08T02:20:45Z",
+      "namespace": "skolecas",
+      "title": "SkoleCAS",
+      "version": "1796696348-f6cf"
+    },
+    {
+      "artifact": "https://claude.ai/artifact/XsREWyQJLYqodL6Vvr2J5H",
+      "copiedAt": "2026-12-07T21:06:52Z",
+      "namespace": "lektorseland",
+      "title": "Lektor Seland",
+      "version": "1796677053-8058"
+    }
+  ],
+  "launch": {
+    "page": "hoved",
+    "view": "canvas"
+  },
+  "notes": {
+    "tittel-dialoger": {
+      "kind": "title1",
+      "maxW": 4400,
+      "page": "dialoger",
+      "text": "SkoleCAS – inntasting, menyer og dialoger",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tittel-hoved": {
+      "kind": "title1",
+      "maxW": 4400,
+      "page": "hoved",
+      "text": "SkoleCAS – hovedflatene",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tittel-komp": {
+      "kind": "title1",
+      "maxW": 2520,
+      "page": "komponenter",
+      "text": "Appdeler som alle flatene bruker",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tittel-python": {
+      "kind": "title1",
+      "maxW": 4400,
+      "page": "python",
+      "text": "SkoleCAS – Python",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Toppfelt.dc.html",
+    "Panelfaner.dc.html",
+    "Grafikk.dc.html",
+    "CAS.dc.html",
+    "Geometri.dc.html",
+    "Graf3D.dc.html",
+    "Sannsynlighet.dc.html",
+    "Kalkulator.dc.html",
+    "Regneark.dc.html",
+    "Verditabell.dc.html",
+    "Forklaring.dc.html",
+    "MorkGraf.dc.html",
+    "MorkCAS.dc.html",
+    "Autofullfor.dc.html",
+    "Feil.dc.html",
+    "Angre.dc.html",
+    "Arkiv.dc.html",
+    "Innstillinger.dc.html",
+    "Egenskaper.dc.html",
+    "Kommandohjelp.dc.html",
+    "Dialoger.dc.html",
+    "Hoyreklikk.dc.html",
+    "LagVerktoy.dc.html",
+    "Python.dc.html",
+    "PythonFeil.dc.html",
+    "PythonInput.dc.html",
+    "PythonForslag.dc.html",
+    "PythonStorskjerm.dc.html",
+    "MorkPython.dc.html",
+    "Visning.dc.html",
+    "AlleVerktoy.dc.html",
+    "NyttDokument.dc.html",
+    "SortertType.dc.html",
+    "SortMeny.dc.html",
+    "AnalyserMeny.dc.html",
+    "Varianter.dc.html",
+    "KalkulatorTall.dc.html",
+    "PythonLettlest.dc.html",
+    "ArkivMac.dc.html",
+    "InnstillingerLesing.dc.html",
+    "InnstillingerPython.dc.html",
+    "HoyreklikkMac.dc.html",
+    "HoyreklikkChromebook.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "hoved",
+      "name": "Hovedflater"
+    },
+    {
+      "id": "python",
+      "name": "Python"
+    },
+    {
+      "id": "dialoger",
+      "name": "Inntasting og dialoger"
+    },
+    {
+      "id": "komponenter",
+      "name": "Appdeler"
+    }
+  ],
+  "title": "SkoleCAS – nytt design"
+}

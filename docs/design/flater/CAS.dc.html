@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>CAS</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app" data-theme="{{tema}}">
+<dc-import name="Toppfelt" modus="CAS" hint-size="1440px,64px"></dc-import>
+<div class="kropp">
+<section class="panel" aria-label="CAS" style="width: 580px">
+<dc-import name="Panelfaner" tittel="CAS" grafikk="vist" bredde="580" hint-size="580px,60px"></dc-import>
+<ol class="liste" aria-label="CAS-rader">
+<li class="casrad">
+<span class="nr">1</span>
+<div>
+<button class="inn">f(x) := x^3 - 3x</button>
+<div class="svar"><span class="mat"><i>f</i>(<i>x</i>) := <i>x</i><sup>3</sup> − 3<i>x</i></span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px"><button class="ikonknapp" aria-pressed="true" aria-label="f vises i grafikken" title="Vises i grafikken"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div>
+</li>
+<li class="casrad er-aktiv">
+<span class="nr">2</span>
+<div>
+<button class="inn">Deriver(f)</button>
+<div class="svar"><span class="mat">= 3<i>x</i><sup>2</sup> − 3</span></div>
+<div class="nestesteg" role="group" aria-label="Neste steg for rad 2">
+<button class="tekstknapp kant">Løs = 0</button>
+<button class="tekstknapp kant">Faktoriser</button>
+<button class="tekstknapp kant">Integrer</button>
+<button class="tekstknapp" aria-haspopup="menu">Flere<svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px"><button class="ikonknapp" aria-pressed="false" aria-label="Vis som desimaltall" title="Vis som desimaltall"><span class="mat" style="font-size: 24px; color: inherit">≈</span></button>
+<button class="ikonknapp" aria-pressed="false" aria-label="Vis i grafikken" title="Vis i grafikken"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div>
+</li>
+<li class="casrad">
+<span class="nr">3</span>
+<div>
+<button class="inn">Løs(f(x) = 0)</button>
+<div class="svar"><span class="mat">→ { <i>x</i> = −√<span class="rot">3</span>, <i>x</i> = 0, <i>x</i> = √<span class="rot">3</span> }</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px"></div>
+</li>
+<li class="casrad">
+<span class="nr">4</span>
+<div>
+<button class="inn">Løs(x^2 = 4)</button>
+<div class="svar"><span class="mat">→ { <i>x</i> = −2, <i>x</i> = 2 }</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px"></div>
+</li>
+</ol>
+<div class="komponist">
+<label class="etikett" for="cas-ny">Rad 5</label>
+<div class="linje">
+<div class="inntasting er-fokus">
+<input id="cas-ny" placeholder="Skriv et uttrykk, f.eks. g(x) := 2x + 1">
+<button class="ikonknapp" aria-label="Matematisk tastatur" title="Matematisk tastatur" aria-pressed="false"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7.5 14h9"></path></svg></button>
+<button class="ikonknapp" aria-label="Kommandohjelp og hurtigtaster (F1)" title="Kommandohjelp og hurtigtaster (F1)" aria-haspopup="dialog"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.6"></path><path d="M12 17h.01"></path></svg></button>
+<button class="sendknapp" aria-label="Regn ut (Enter)" title="Regn ut (Enter)"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"></path></svg></button>
+</div>
+</div>
+</div>
+</section>
+<div style="position: relative; width: 824px; height: 824px">
+<dc-import name="Grafikk" variant="tredje" bredde="824" hoyde="824" hint-size="824px,824px"></dc-import>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+tema: this.props.tema ?? 'light'
+};
+}
+}
+</script>
+</body>
+</html>

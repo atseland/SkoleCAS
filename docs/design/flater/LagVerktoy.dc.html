@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Lag nytt verktøy</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lektorseland/tokens.css">
+<link rel="stylesheet" href="ds/lektorseland/components/bundle.css">
+<script src="ds/lektorseland/components/bundle.js"></script>
+<link rel="stylesheet" href="skolecas.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 900px; overflow: hidden">
+<dc-import name="Main" hint-size="1440px,900px"></dc-import>
+<div class="scrim" aria-hidden="true"></div>
+<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="lv-tittel" style="position: absolute; left: 340px; top: 130px; width: 760px; gap: 24px">
+<div class="dialoghode">
+<div><h2 id="lv-tittel">Lag nytt verktøy</h2><p class="hjelp">Et eget verktøy gjentar en konstruksjon du allerede har laget.</p></div>
+<button class="ikonknapp" aria-label="Lukk" title="Lukk"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</div>
+<ol aria-label="Steg" style="list-style: none; margin: 0; padding: 0 0 20px; display: flex; gap: 12px; border-bottom: 1px solid var(--linje)">
+<li style="display: flex; align-items: center; gap: 10px; flex: 1 1 0; font: 400 16px/1.2 var(--font-tekst); color: var(--blekk)"><span style="display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--blekk); color: var(--pa-blekk)"><svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span>Hva verktøyet lager</li><li aria-current="step" style="display: flex; align-items: center; gap: 10px; flex: 1 1 0; font: 700 16px/1.2 var(--font-tekst); color: var(--blekk)"><span style="display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--blekk); font: 700 16px/1 var(--font-mono)">2</span>Hva brukeren velger</li><li style="display: flex; align-items: center; gap: 10px; flex: 1 1 0; font: 400 16px/1.2 var(--font-tekst); color: var(--blekk-dempet)"><span style="display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px dashed var(--kontur); font: 400 16px/1 var(--font-mono); color: var(--blekk-dempet)">3</span>Navn og ikon</li>
+</ol>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font: 700 22px/1.15 var(--font-display)">Hvilke punkter skal brukeren klikke på?</h3>
+<p style="margin: 0; max-width: 34em">Verktøyet <span class="mat" style="font-size: 19px"><i>g</i> = Midtnormal(<i>A</i>, <i>B</i>)</span> bygger på disse punktene. Rekkefølgen her er rekkefølgen brukeren klikker i.</p>
+<ol style="list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<li style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 8px 8px 16px; border: 1px solid var(--linje); border-radius: var(--radius-l); background: var(--flate)">
+<span class="mono" style="width: 24px; color: var(--blekk-dempet)">1.</span>
+<span style="flex: 1 1 auto"><i class="mat">A</i> <span class="liten dempet">punkt</span></span>
+<button class="ikonknapp kant" aria-label="Flytt A opp" aria-disabled="true"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button><button class="ikonknapp kant" aria-label="Flytt A ned"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+</li>
+<li style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 8px 8px 16px; border: 1px solid var(--linje); border-radius: var(--radius-l); background: var(--flate)">
+<span class="mono" style="width: 24px; color: var(--blekk-dempet)">2.</span>
+<span style="flex: 1 1 auto"><i class="mat">B</i> <span class="liten dempet">punkt</span></span>
+<button class="ikonknapp kant" aria-label="Flytt B opp"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button><button class="ikonknapp kant" aria-label="Flytt B ned" aria-disabled="true"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+</li>
+</ol>
+</div>
+<div class="dialogfot">
+<button class="tekstknapp venstre"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Tilbake</button>
+<x-import component-from-global-scope="LektorSeland.Knapp" variant="sekundar">Avbryt</x-import><x-import component-from-global-scope="LektorSeland.Knapp" variant="primar">Neste</x-import>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

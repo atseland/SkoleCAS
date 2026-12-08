@@ -1,0 +1,537 @@
+{
+  "v": 3,
+  "assetGroups": {
+    "Ikoner": {
+      "files": {
+        "akser-og-rutenett.svg": {
+          "blob": "7798fc0d336c7d4e0b046014ac0ad412",
+          "name": "akser-og-rutenett.svg",
+          "size": 277,
+          "type": "image/svg+xml"
+        },
+        "alle-verktoy.svg": {
+          "blob": "014d9cf7afd2b67073e53832226124c8",
+          "name": "alle-verktoy.svg",
+          "size": 255,
+          "type": "image/svg+xml"
+        },
+        "angre.svg": {
+          "blob": "5841eb7042183b578b7c4728a4fa8e49",
+          "name": "angre.svg",
+          "size": 261,
+          "type": "image/svg+xml"
+        },
+        "apne-ned.svg": {
+          "blob": "64f6db0d1e1e73be1206bb1dc5814b67",
+          "name": "apne-ned.svg",
+          "size": 217,
+          "type": "image/svg+xml"
+        },
+        "derivert.svg": {
+          "blob": "409281aa3511e8ad47f0f0f69b9d56d9",
+          "name": "derivert.svg",
+          "size": 224,
+          "type": "image/svg+xml"
+        },
+        "eksporter.svg": {
+          "blob": "ebec659e83dfcae8bb65e69237d900cf",
+          "name": "eksporter.svg",
+          "size": 233,
+          "type": "image/svg+xml"
+        },
+        "feil.svg": {
+          "blob": "6cfe5272d71fbfb0895a768ae1ab9b74",
+          "name": "feil.svg",
+          "size": 267,
+          "type": "image/svg+xml"
+        },
+        "ferdig.svg": {
+          "blob": "e48f9e50c0072c659a18c95c42900916",
+          "name": "ferdig.svg",
+          "size": 219,
+          "type": "image/svg+xml"
+        },
+        "fest.svg": {
+          "blob": "4f99bcca1a9d5cafffd37a9ba5980089",
+          "name": "fest.svg",
+          "size": 235,
+          "type": "image/svg+xml"
+        },
+        "flere-valg.svg": {
+          "blob": "0347c7c95333a10a26d2b46088e91549",
+          "name": "flere-valg.svg",
+          "size": 309,
+          "type": "image/svg+xml"
+        },
+        "forrige-regnestykke.svg": {
+          "blob": "1bb99e527a2cb87a81468e63cc7766b2",
+          "name": "forrige-regnestykke.svg",
+          "size": 249,
+          "type": "image/svg+xml"
+        },
+        "forrige.svg": {
+          "blob": "3d2c27ffae57789c1f087f1e366390f2",
+          "name": "forrige.svg",
+          "size": 219,
+          "type": "image/svg+xml"
+        },
+        "forste.svg": {
+          "blob": "2b5c3c902109b8e4a488e64036a3ae7f",
+          "name": "forste.svg",
+          "size": 226,
+          "type": "image/svg+xml"
+        },
+        "gi-nytt-navn.svg": {
+          "blob": "4338438193e5ad34a5933bafeae3ed81",
+          "name": "gi-nytt-navn.svg",
+          "size": 228,
+          "type": "image/svg+xml"
+        },
+        "gjor-om.svg": {
+          "blob": "70199790d580f8f48afe25b4b320528f",
+          "name": "gjor-om.svg",
+          "size": 261,
+          "type": "image/svg+xml"
+        },
+        "hjelp.svg": {
+          "blob": "6339b960d9af2486b0fc9e31be800654",
+          "name": "hjelp.svg",
+          "size": 325,
+          "type": "image/svg+xml"
+        },
+        "innstillinger.svg": {
+          "blob": "527a34846d1d1bf7b4eeed5b1fee3c57",
+          "name": "innstillinger.svg",
+          "size": 364,
+          "type": "image/svg+xml"
+        },
+        "integral.svg": {
+          "blob": "5c9b7a1a6f8e5a222eb8df05ab727361",
+          "name": "integral.svg",
+          "size": 227,
+          "type": "image/svg+xml"
+        },
+        "kjor.svg": {
+          "blob": "b9bc41deeeb3185b130025b40c4a7a2b",
+          "name": "kjor.svg",
+          "size": 218,
+          "type": "image/svg+xml"
+        },
+        "kjorer.svg": {
+          "blob": "3cee48e8c28a10621c289156331fe471",
+          "name": "kjorer.svg",
+          "size": 224,
+          "type": "image/svg+xml"
+        },
+        "klar.svg": {
+          "blob": "23e3d8cb42356c1f83d6244e379f8bb1",
+          "name": "klar.svg",
+          "size": 226,
+          "type": "image/svg+xml"
+        },
+        "kopier.svg": {
+          "blob": "60d8880d0c852ee316e59c1446569241",
+          "name": "kopier.svg",
+          "size": 315,
+          "type": "image/svg+xml"
+        },
+        "lagre.svg": {
+          "blob": "959225b301d64e4e7ec32fb499bc7f7f",
+          "name": "lagre.svg",
+          "size": 234,
+          "type": "image/svg+xml"
+        },
+        "legg-til.svg": {
+          "blob": "f69c465ce3334c405482799b011dec42",
+          "name": "legg-til.svg",
+          "size": 221,
+          "type": "image/svg+xml"
+        },
+        "lukk.svg": {
+          "blob": "e0216999768bc5d14680a4a55b7d27cd",
+          "name": "lukk.svg",
+          "size": 225,
+          "type": "image/svg+xml"
+        },
+        "neste.svg": {
+          "blob": "99d04f2f14d04b6f221172604163cd2d",
+          "name": "neste.svg",
+          "size": 217,
+          "type": "image/svg+xml"
+        },
+        "nullpunkter.svg": {
+          "blob": "1e72ef41663d74106c7a375d6263d950",
+          "name": "nullpunkter.svg",
+          "size": 294,
+          "type": "image/svg+xml"
+        },
+        "pil-hoyre.svg": {
+          "blob": "29514860047575464ec6490d571dde5d",
+          "name": "pil-hoyre.svg",
+          "size": 226,
+          "type": "image/svg+xml"
+        },
+        "pil-ned.svg": {
+          "blob": "f48a793abd240b09f13988af22bc78d6",
+          "name": "pil-ned.svg",
+          "size": 226,
+          "type": "image/svg+xml"
+        },
+        "pil-opp.svg": {
+          "blob": "a49ac52fcecae608ba3bfad96fb64c49",
+          "name": "pil-opp.svg",
+          "size": 226,
+          "type": "image/svg+xml"
+        },
+        "roter-hoyre.svg": {
+          "blob": "f61807d470f65a6a3ded8c2fc71a6ebc",
+          "name": "roter-hoyre.svg",
+          "size": 257,
+          "type": "image/svg+xml"
+        },
+        "roter-venstre.svg": {
+          "blob": "e03124e7f4eba5d9d145794bdd00eda5",
+          "name": "roter-venstre.svg",
+          "size": 254,
+          "type": "image/svg+xml"
+        },
+        "send.svg": {
+          "blob": "a5bc32b39a822905131f5b080ff6df4e",
+          "name": "send.svg",
+          "size": 235,
+          "type": "image/svg+xml"
+        },
+        "siste.svg": {
+          "blob": "1d6517ad64f9b3ff91cf3cf9b8b1a59a",
+          "name": "siste.svg",
+          "size": 225,
+          "type": "image/svg+xml"
+        },
+        "skjaering-med.svg": {
+          "blob": "271ab9b4e962da1fc160dcec716f4a61",
+          "name": "skjaering-med.svg",
+          "size": 277,
+          "type": "image/svg+xml"
+        },
+        "sorter.svg": {
+          "blob": "b6db4eec7dbe6ef9c308b8824b0e2b7c",
+          "name": "sorter.svg",
+          "size": 258,
+          "type": "image/svg+xml"
+        },
+        "spor.svg": {
+          "blob": "3788b6289915990120bc8c69057d1561",
+          "name": "spor.svg",
+          "size": 253,
+          "type": "image/svg+xml"
+        },
+        "startvisning.svg": {
+          "blob": "bd7ac7e04509ba4a942c3412372bd5ee",
+          "name": "startvisning.svg",
+          "size": 257,
+          "type": "image/svg+xml"
+        },
+        "statistikk.svg": {
+          "blob": "e74e4df3e3e55ebe93f58ce57cbb4e0e",
+          "name": "statistikk.svg",
+          "size": 238,
+          "type": "image/svg+xml"
+        },
+        "steg-for-steg.svg": {
+          "blob": "8fedce5863289fda4a4438b2be3e9bca",
+          "name": "steg-for-steg.svg",
+          "size": 257,
+          "type": "image/svg+xml"
+        },
+        "stopp.svg": {
+          "blob": "2f7890169be0b5aaf7f7febffb7e73fa",
+          "name": "stopp.svg",
+          "size": 242,
+          "type": "image/svg+xml"
+        },
+        "tastatur.svg": {
+          "blob": "d601dbda30a98856039acdcaa4ea085e",
+          "name": "tastatur.svg",
+          "size": 308,
+          "type": "image/svg+xml"
+        },
+        "terminal.svg": {
+          "blob": "3a47b874d7ed88965b8e893b3d3e84e7",
+          "name": "terminal.svg",
+          "size": 280,
+          "type": "image/svg+xml"
+        },
+        "tilbake.svg": {
+          "blob": "cdbe7dcc0ae2645a12f7a8afbee338c8",
+          "name": "tilbake.svg",
+          "size": 227,
+          "type": "image/svg+xml"
+        },
+        "tilpasset.svg": {
+          "blob": "2ae1a8f5d6da3f98ad08762e248a3f7d",
+          "name": "tilpasset.svg",
+          "size": 314,
+          "type": "image/svg+xml"
+        },
+        "tom.svg": {
+          "blob": "a476b93fe7e182d83e65387202b0bdd7",
+          "name": "tom.svg",
+          "size": 239,
+          "type": "image/svg+xml"
+        },
+        "topp-og-bunnpunkt.svg": {
+          "blob": "ab270f468de7c8ae1001d2118ec58adb",
+          "name": "topp-og-bunnpunkt.svg",
+          "size": 272,
+          "type": "image/svg+xml"
+        },
+        "verditabell.svg": {
+          "blob": "1436e22789fb49c636fbe0eb49a21145",
+          "name": "verditabell.svg",
+          "size": 277,
+          "type": "image/svg+xml"
+        },
+        "vis-grafikken.svg": {
+          "blob": "d91513abfca8aa563833cee6c6cfa243",
+          "name": "vis-grafikken.svg",
+          "size": 285,
+          "type": "image/svg+xml"
+        },
+        "vis.svg": {
+          "blob": "33dcf8827006d00d4c14fdd07140123b",
+          "name": "vis.svg",
+          "size": 292,
+          "type": "image/svg+xml"
+        },
+        "visning.svg": {
+          "blob": "8a0bce5a156a80902ac7a9de130734c1",
+          "name": "visning.svg",
+          "size": 283,
+          "type": "image/svg+xml"
+        },
+        "zoom-ut.svg": {
+          "blob": "9fe6296b25d0e28e7b2d3c8bcfae0b80",
+          "name": "zoom-ut.svg",
+          "size": 213,
+          "type": "image/svg+xml"
+        }
+      },
+      "name": "Ikoner",
+      "order": [
+        "akser-og-rutenett.svg",
+        "alle-verktoy.svg",
+        "angre.svg",
+        "apne-ned.svg",
+        "derivert.svg",
+        "eksporter.svg",
+        "feil.svg",
+        "ferdig.svg",
+        "fest.svg",
+        "flere-valg.svg",
+        "forrige-regnestykke.svg",
+        "forrige.svg",
+        "forste.svg",
+        "gi-nytt-navn.svg",
+        "gjor-om.svg",
+        "hjelp.svg",
+        "innstillinger.svg",
+        "integral.svg",
+        "kjor.svg",
+        "kjorer.svg",
+        "klar.svg",
+        "kopier.svg",
+        "lagre.svg",
+        "legg-til.svg",
+        "lukk.svg",
+        "neste.svg",
+        "nullpunkter.svg",
+        "pil-hoyre.svg",
+        "pil-ned.svg",
+        "pil-opp.svg",
+        "roter-hoyre.svg",
+        "roter-venstre.svg",
+        "send.svg",
+        "siste.svg",
+        "skjaering-med.svg",
+        "sorter.svg",
+        "spor.svg",
+        "startvisning.svg",
+        "statistikk.svg",
+        "steg-for-steg.svg",
+        "stopp.svg",
+        "tastatur.svg",
+        "terminal.svg",
+        "tilbake.svg",
+        "tilpasset.svg",
+        "tom.svg",
+        "topp-og-bunnpunkt.svg",
+        "verditabell.svg",
+        "vis-grafikken.svg",
+        "vis.svg",
+        "visning.svg",
+        "zoom-ut.svg"
+      ],
+      "tile": "s"
+    },
+    "Logo": {
+      "files": {
+        "skolecas-merke.svg": {
+          "blob": "caac7f03f69abceac76cc12cf363dc99",
+          "name": "skolecas-merke.svg",
+          "size": 382,
+          "type": "image/svg+xml"
+        }
+      },
+      "name": "Logo",
+      "order": [
+        "skolecas-merke.svg"
+      ],
+      "tile": "l"
+    },
+    "Verktoy": {
+      "files": {
+        "flytt.svg": {
+          "blob": "f17d2d20ee2da3062b403b32a12a2e7e",
+          "name": "flytt.svg",
+          "size": 233,
+          "type": "image/svg+xml"
+        },
+        "halveringslinje.svg": {
+          "blob": "8e6f4f16c7295bcfbe7f13ee1123af70",
+          "name": "halveringslinje.svg",
+          "size": 233,
+          "type": "image/svg+xml"
+        },
+        "linje.svg": {
+          "blob": "cc7a68c990012172b16d85f3f793c554",
+          "name": "linje.svg",
+          "size": 215,
+          "type": "image/svg+xml"
+        },
+        "linjestykke.svg": {
+          "blob": "efb5791ebfa362a660770b6b09fe18f6",
+          "name": "linjestykke.svg",
+          "size": 283,
+          "type": "image/svg+xml"
+        },
+        "mangekant.svg": {
+          "blob": "60456ad0db7e2026f0ef4008c39a49b9",
+          "name": "mangekant.svg",
+          "size": 231,
+          "type": "image/svg+xml"
+        },
+        "midtnormal.svg": {
+          "blob": "2407149c2af53df9f5e7be176f438d2f",
+          "name": "midtnormal.svg",
+          "size": 236,
+          "type": "image/svg+xml"
+        },
+        "midtpunkt.svg": {
+          "blob": "117238c58165072238a44a4313fb1855",
+          "name": "midtpunkt.svg",
+          "size": 263,
+          "type": "image/svg+xml"
+        },
+        "normal.svg": {
+          "blob": "c020bcf4043fd18f49053ddc13db4642",
+          "name": "normal.svg",
+          "size": 231,
+          "type": "image/svg+xml"
+        },
+        "parallell.svg": {
+          "blob": "c4e548569d901bec0f64b2ca912f1f88",
+          "name": "parallell.svg",
+          "size": 225,
+          "type": "image/svg+xml"
+        },
+        "punkt-pa-objekt.svg": {
+          "blob": "ff51dadfb77c3d7cb247b9cb8a076f6f",
+          "name": "punkt-pa-objekt.svg",
+          "size": 269,
+          "type": "image/svg+xml"
+        },
+        "punkt.svg": {
+          "blob": "a61c3d73f2a110c3b2fbe1d688a989ed",
+          "name": "punkt.svg",
+          "size": 249,
+          "type": "image/svg+xml"
+        },
+        "sirkel.svg": {
+          "blob": "d204f47ca80f41024751298e1806ab74",
+          "name": "sirkel.svg",
+          "size": 276,
+          "type": "image/svg+xml"
+        },
+        "skjaeringspunkt.svg": {
+          "blob": "ff106484aa7d3ecb43f607f1204a0ba9",
+          "name": "skjaeringspunkt.svg",
+          "size": 273,
+          "type": "image/svg+xml"
+        },
+        "straale.svg": {
+          "blob": "0d0843a462aacc33c3b9bdc958f2f4d9",
+          "name": "straale.svg",
+          "size": 253,
+          "type": "image/svg+xml"
+        },
+        "vektor.svg": {
+          "blob": "ee3f4bb20644537a2b9eaaa28a60cdb6",
+          "name": "vektor.svg",
+          "size": 224,
+          "type": "image/svg+xml"
+        },
+        "vinkel.svg": {
+          "blob": "53ec8d3e5785c5c30cc5c133969efaa8",
+          "name": "vinkel.svg",
+          "size": 247,
+          "type": "image/svg+xml"
+        }
+      },
+      "name": "Verktoy",
+      "order": [
+        "flytt.svg",
+        "halveringslinje.svg",
+        "linje.svg",
+        "linjestykke.svg",
+        "mangekant.svg",
+        "midtnormal.svg",
+        "midtpunkt.svg",
+        "normal.svg",
+        "parallell.svg",
+        "punkt-pa-objekt.svg",
+        "punkt.svg",
+        "sirkel.svg",
+        "skjaeringspunkt.svg",
+        "straale.svg",
+        "vektor.svg",
+        "vinkel.svg"
+      ],
+      "tile": "s"
+    }
+  },
+  "blobs": {},
+  "createdOnFiles": {
+    "at": "2026-12-08T02:18:33Z",
+    "v": 1
+  },
+  "docs": {
+    "readme": "project/README.md",
+    "sections": []
+  },
+  "groups": [
+    "Logo",
+    "Ikoner",
+    "Verktoy"
+  ],
+  "lastChange": {
+    "at": "2026-12-08T02:18:33Z",
+    "by": "Aleksander Trovum Seland",
+    "note": "Første versjon, bygd fra designfilen «SkoleCAS – nytt design».",
+    "via": "Claude"
+  },
+  "layout": "files",
+  "libraries": [],
+  "namespace": "SkoleCAS",
+  "sections": {},
+  "title": "SkoleCAS"
+}
