@@ -5,7 +5,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { t } from "../i18n";
 import type { Chunk } from "../python/consoleModel";
-import { readableFigure, type Marker, type ReadableFigure, type ReadableSeries } from "../python/readableFigure";
+import { readableFigure, type Fill, type Marker, type PieceText, type ReadableFigure, type ReadableSeries } from "../python/readableFigure";
 import { FigureActions, type ImageSource } from "./PythonFigureActions";
 import { settings } from "./pythonSettings";
 
@@ -41,43 +41,148 @@ function MarkerShape(props: { marker: Marker; x: number; y: number; color: strin
   );
 }
 
+/** Skravurmønstrene (antall: PATTERN_COUNT i readableFigure.ts): hvite streker over fargen. */
+function PatternBody(props: { pattern: number; k: number }) {
+  const k = props.k;
+  const line = { stroke: "#ffffff", "stroke-width": 2.5 * k, fill: "none" } as const;
+  const size = 10 * k;
+  switch (props.pattern) {
+    case 0:
+      return <path d={`M0 ${size}L${size} 0M${-size / 2} ${size / 2}L${size / 2} ${-size / 2}M${size / 2} ${size * 1.5}L${size * 1.5} ${size / 2}`} {...line} />;
+    case 1:
+      return <path d={`M0 0L${size} ${size}M${-size / 2} ${size / 2}L${size / 2} ${size * 1.5}M${size / 2} ${-size / 2}L${size * 1.5} ${size / 2}`} {...line} />;
+    case 2:
+      return <circle cx={size / 2} cy={size / 2} r={2.2 * k} fill="#ffffff" />;
+    case 3:
+      return <path d={`M0 ${size / 2}H${size}`} {...line} />;
+    default:
+      return <path d={`M${size / 2} 0V${size}M0 ${size / 2}H${size}`} {...line} />;
+  }
+}
+
+const fillKey = (fill: Fill) => `${fill.color}|${fill.pattern}`;
+
 function ReadableSvg(props: { figure: ReadableFigure; label: string; id: string }) {
   const f = () => props.figure;
   const k = () => f().k;
   const text = { "font-family": FONT, fill: "var(--py-blekk)" } as const;
   const dash = (s: ReadableSeries, scale = 1) =>
     s.dash ? s.dash.split(" ").map((n) => Number(n) * scale * k()).join(" ") : undefined;
+  /** Hvert fyll (farge + skravur) som brukes, med en id til mønsteret. */
+  const fills = createMemo(() => {
+    const map = new Map<string, Fill>();
+    const add = (fill: Fill) => fill.pattern !== null && map.set(fillKey(fill), fill);
+    for (const bar of f().bars) add(bar.fill);
+    for (const wedge of f().wedges) add(wedge.fill);
+    for (const row of f().legend?.rows ?? []) if (row.glyph.kind === "fill") add(row.glyph.fill);
+    return [...map.entries()];
+  });
+  const fillId = (fill: Fill) => `${props.id}-f${fills().findIndex(([key]) => key === fillKey(fill))}`;
+  const paint = (fill: Fill) => (fill.pattern === null ? fill.color : `url(#${fillId(fill)})`);
+  const Pieces = (p: { label: PieceText[] }) => (
+    <For each={p.label}>
+      {(piece) => (piece.sup ? <tspan dy={String(-7 * k())} font-size={String(12.6 * k())}>{piece.t}</tspan> : <tspan>{piece.t}</tspan>)}
+    </For>
+  );
+  const xTickY = () => (f().xSide === "bottom" ? f().box.y + f().box.h : f().box.y);
+  const tickLen = (minor: boolean) => (minor ? 3 : 5) * k();
   return (
-    <svg width="100%" viewBox={`0 0 ${f().width} ${f().height}`} role="img" aria-label={props.label} class="python-figure-svg" data-readable="">
+    <svg width="100%" viewBox={`${f().view.x} ${f().view.y} ${f().view.w} ${f().view.h}`} role="img" aria-label={props.label} class="python-figure-svg" data-readable="">
       <defs>
         <clipPath id={props.id}>
           <rect x={f().box.x} y={f().box.y} width={f().box.w} height={f().box.h} />
         </clipPath>
+        <For each={fills()}>
+          {([, fill]) => (
+            <pattern id={fillId(fill)} width={10 * k()} height={10 * k()} patternUnits="userSpaceOnUse">
+              <rect width={10 * k()} height={10 * k()} fill={fill.color} />
+              <PatternBody pattern={fill.pattern!} k={k()} />
+            </pattern>
+          )}
+        </For>
       </defs>
-      <rect width={f().width} height={f().height} fill="var(--py-bakgrunn)" />
+      <rect x={f().view.x} y={f().view.y} width={f().view.w} height={f().view.h} fill="var(--py-bakgrunn)" />
+      <Show when={f().grid}>
+        <path d={f().grid} stroke="#b0b0b0" stroke-width={1.2 * k()} fill="none" clip-path={`url(#${props.id})`} />
+      </Show>
       <path
         d={[
-          ...f().xTicks.map((tick) => `M${tick.at} ${f().box.y + f().box.h}v${5 * k()}`),
-          ...f().yTicks.map((tick) => `M${f().box.x} ${tick.at}h${-5 * k()}`),
+          ...f().xTicks.map((tick) => `M${tick.at} ${xTickY()}v${(f().xSide === "bottom" ? 1 : -1) * tickLen(tick.minor)}`),
+          ...f().yAxes.flatMap((axis) =>
+            axis.ticks.map((tick) => {
+              const x = axis.side === "left" ? f().box.x : f().box.x + f().box.w;
+              return `M${x} ${tick.at}h${(axis.side === "left" ? -1 : 1) * tickLen(tick.minor)}`;
+            }),
+          ),
         ].join("")}
         stroke="var(--py-blekk)"
         stroke-width={1.1 * k()}
         fill="none"
       />
-      <For each={f().xTicks}>
+      <For each={f().xTicks.filter((tick) => tick.label.length > 0)}>
         {(tick) => (
-          <text x={tick.at} y={f().box.y + f().box.h + 24 * k()} text-anchor="middle" font-size={String(18 * k())} {...text}>
-            {tick.text}
+          <text
+            x={tick.at}
+            y={f().xSide === "bottom" ? f().box.y + f().box.h + 24 * k() : f().box.y - 10 * k()}
+            text-anchor="middle"
+            font-size={String(18 * k())}
+            {...text}
+          >
+            <Pieces label={tick.label} />
           </text>
         )}
       </For>
-      <For each={f().yTicks}>
-        {(tick) => (
-          <text x={f().box.x - 8 * k()} y={tick.at + 6 * k()} text-anchor="end" font-size={String(18 * k())} {...text}>
-            {tick.text}
-          </text>
+      <For each={f().yAxes}>
+        {(axis) => (
+          <>
+            <For each={axis.ticks.filter((tick) => tick.label.length > 0)}>
+              {(tick) => (
+                <text
+                  x={axis.side === "left" ? f().box.x - 8 * k() : f().box.x + f().box.w + 8 * k()}
+                  y={tick.at + 6 * k()}
+                  text-anchor={axis.side === "left" ? "end" : "start"}
+                  font-size={String(18 * k())}
+                  font-family={FONT}
+                  fill={axis.ink}
+                >
+                  <Pieces label={tick.label} />
+                </text>
+              )}
+            </For>
+            <Show when={axis.offset}>
+              <text
+                x={axis.side === "left" ? f().box.x : f().box.x + f().box.w}
+                y={f().box.y - 6 * k()}
+                text-anchor={axis.side === "left" ? "start" : "end"}
+                font-size={String(16 * k())}
+                font-family={FONT}
+                fill={axis.ink}
+              >
+                {axis.offset}
+              </text>
+            </Show>
+            <Show when={axis.title}>
+              {(title) => (
+                <g transform={`translate(${axis.titleX} ${f().box.y + f().box.h / 2}) rotate(${axis.side === "left" ? -90 : 90})`}>
+                  <Show when={axis.glyph}>
+                    {(glyph) => (
+                      <MarkerShape marker={glyph().marker} x={-(title().length * 20 * k() * 0.62) / 2 - 16 * k()} y={-6 * k()} color={glyph().color} k={k()} />
+                    )}
+                  </Show>
+                  <text text-anchor="middle" font-size={String(20 * k())} font-family={FONT} fill={axis.ink}>
+                    {title()}
+                  </text>
+                </g>
+              )}
+            </Show>
+          </>
         )}
       </For>
+      <Show when={f().xOffset}>
+        <text x={f().box.x + f().box.w} y={f().box.y + f().box.h + 44 * k()} text-anchor="end" font-size={String(16 * k())} {...text}>
+          {f().xOffset}
+        </text>
+      </Show>
       <Show when={f().title}>
         {(title) => (
           <text x={f().box.x + f().box.w / 2} y={f().box.y - 8 * k()} text-anchor="middle" font-size={String(22 * k())} {...text}>
@@ -87,24 +192,20 @@ function ReadableSvg(props: { figure: ReadableFigure; label: string; id: string 
       </Show>
       <Show when={f().xlabel}>
         {(label) => (
-          <text x={f().box.x + f().box.w / 2} y={f().height - 6 * k()} text-anchor="middle" font-size={String(20 * k())} {...text}>
-            {label()}
-          </text>
-        )}
-      </Show>
-      <Show when={f().ylabel}>
-        {(label) => (
-          <text
-            transform={`translate(${18 * k()} ${f().box.y + f().box.h / 2}) rotate(-90)`}
-            text-anchor="middle"
-            font-size={String(20 * k())}
-            {...text}
-          >
+          <text x={f().box.x + f().box.w / 2} y={f().xlabelY} text-anchor="middle" font-size={String(20 * k())} {...text}>
             {label()}
           </text>
         )}
       </Show>
       <g clip-path={`url(#${props.id})`}>
+        <For each={f().bars}>
+          {(bar) => (
+            <rect x={bar.x} y={bar.y} width={bar.w} height={bar.h} fill={paint(bar.fill)} stroke="var(--py-blekk)" stroke-width={2 * k()} />
+          )}
+        </For>
+        <For each={f().wedges}>
+          {(wedge) => <path d={wedge.d} fill={paint(wedge.fill)} stroke="var(--py-bakgrunn)" stroke-width={3 * k()} stroke-linejoin="round" />}
+        </For>
         <For each={f().series}>
           {(s) => (
             <>
@@ -114,26 +215,45 @@ function ReadableSvg(props: { figure: ReadableFigure; label: string; id: string 
                 )}
               </For>
               <For each={s.marks}>{([x, y]) => <MarkerShape marker={s.marker} x={x} y={y} color={s.color} k={k()} />}</For>
+              <Show when={s.scatter}>
+                {(sc) => (
+                  <path
+                    d={sc().d}
+                    fill={sc().filled ? s.color : "none"}
+                    stroke={sc().filled ? "var(--py-bakgrunn)" : s.color}
+                    stroke-width={(sc().filled ? 1 : 2.5) * k()}
+                    stroke-linejoin="round"
+                  />
+                )}
+              </Show>
             </>
           )}
         </For>
       </g>
-      <For each={f().series.filter((s) => s.label)}>
-        {(s) => (
-          <text
-            x={s.label!.x}
-            y={s.label!.y}
-            text-anchor={s.label!.inside ? "end" : "start"}
-            font-size={String(22 * k())}
-            font-weight="700"
-            font-family={FONT}
-            fill={s.color}
-          >
-            {s.name}
+      <For each={f().texts}>
+        {(item) => (
+          <text x={item.x} y={item.y} dy={item.dy} text-anchor={item.anchor} font-size={String(18 * k())} font-weight="700" {...text}>
+            {item.text}
           </text>
         )}
       </For>
-      <rect x={f().box.x} y={f().box.y} width={f().box.w} height={f().box.h} fill="none" stroke="var(--py-blekk)" stroke-width={1.1 * k()} />
+      <path
+        d={(
+          [
+            ["left", `M${f().box.x} ${f().box.y}v${f().box.h}`],
+            ["right", `M${f().box.x + f().box.w} ${f().box.y}v${f().box.h}`],
+            ["top", `M${f().box.x} ${f().box.y}h${f().box.w}`],
+            ["bottom", `M${f().box.x} ${f().box.y + f().box.h}h${f().box.w}`],
+          ] as const
+        )
+          .filter(([side]) => f().spines[side])
+          .map(([, d]) => d)
+          .join("")}
+        data-frame=""
+        fill="none"
+        stroke="var(--py-blekk)"
+        stroke-width={1.1 * k()}
+      />
       <Show when={f().legend}>
         {(legend) => (
           <>
@@ -151,15 +271,21 @@ function ReadableSvg(props: { figure: ReadableFigure; label: string; id: string 
             <For each={legend().rows}>
               {(row) => (
                 <>
-                  <path
-                    d={`M${legend().x + 6 * k()} ${row.y}h${36 * k()}`}
-                    stroke={row.series.color}
-                    stroke-width={4 * k()}
-                    stroke-dasharray={dash(row.series, 0.7)}
-                  />
-                  <MarkerShape marker={row.series.marker} x={legend().x + 24 * k()} y={row.y} color={row.series.color} k={k()} />
-                  <text x={legend().x + 52 * k()} y={row.y + 6 * k()} font-size={String(18 * k())} {...text}>
-                    {row.series.name}
+                  {row.glyph.kind === "series" ? (
+                    <LegendSeries series={row.glyph.series} x={legend().x} y={row.y} k={k()} dash={dash(row.glyph.series, 0.7)} />
+                  ) : (
+                    <rect
+                      x={legend().x + 8 * k()}
+                      y={row.y - 8 * k()}
+                      width={32 * k()}
+                      height={16 * k()}
+                      fill={paint(row.glyph.fill)}
+                      stroke="var(--py-blekk)"
+                      stroke-width={2 * k()}
+                    />
+                  )}
+                  <text x={legend().x + 52 * k()} y={row.y + 6 * k()} font-size={String(16 * k())} {...text}>
+                    {row.name}
                   </text>
                 </>
               )}
@@ -168,6 +294,32 @@ function ReadableSvg(props: { figure: ReadableFigure; label: string; id: string 
         )}
       </Show>
     </svg>
+  );
+}
+
+/** Tegnet foran navnet i forklaringen: strek og merke for en kurve, bare formen for et punktsett. */
+function LegendSeries(props: { series: ReadableSeries; x: number; y: number; k: number; dash: string | undefined }) {
+  const s = () => props.series;
+  return (
+    <Show
+      when={s().scatter}
+      fallback={
+        <>
+          <path d={`M${props.x + 6 * props.k} ${props.y}h${36 * props.k}`} stroke={s().color} stroke-width={4 * props.k} stroke-dasharray={props.dash} />
+          <MarkerShape marker={s().marker} x={props.x + 24 * props.k} y={props.y} color={s().color} k={props.k} />
+        </>
+      }
+    >
+      {(sc) => (
+        <path
+          transform={`translate(${props.x + 24 * props.k} ${props.y})`}
+          d={sc().glyph}
+          fill={sc().filled ? s().color : "none"}
+          stroke={sc().filled ? "var(--py-bakgrunn)" : s().color}
+          stroke-width={(sc().filled ? 1 : 2.5) * props.k}
+        />
+      )}
+    </Show>
   );
 }
 
@@ -209,7 +361,7 @@ export default function PythonFigure(props: {
 }) {
   const c = () => props.chunk;
   const readable = createMemo(() =>
-    settings.figures() === "readable" ? readableFigure(c().width, c().height, c().data, c().description) : null,
+    settings.figures() === "readable" ? readableFigure(c().layout) : null,
   );
   const origin = () =>
     c().line > 0

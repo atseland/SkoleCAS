@@ -86,6 +86,56 @@ export interface FigureData {
   view: Bounds | null;
 }
 
+/** Tick: [verdi på aksen, tekst slik matplotlib skrev den (kan være mathtext)]. */
+export type LayoutTick = [number, string];
+
+/** Én akse slik matplotlib har satt den opp. Koordinatene i `box` er i figurens piksler fra øverst til venstre;
+ *  seriene står i dataenes koordinater. */
+export interface LayoutAxes {
+  box: [number, number, number, number];
+  xlim: [number, number];
+  ylim: [number, number];
+  xscale: string;
+  yscale: string;
+  title: string | null;
+  xlabel: string | null;
+  ylabel: string | null;
+  xticks: LayoutTick[];
+  yticks: LayoutTick[];
+  xminor: LayoutTick[];
+  yminor: LayoutTick[];
+  xoffset: string;
+  yoffset: string;
+  xtop: boolean;
+  yright: boolean;
+  xgrid: boolean;
+  ygrid: boolean;
+  spines: Record<"left" | "right" | "top" | "bottom", boolean>;
+  lines: { name: string | null; points: ([number, number] | null)[] }[];
+  scatters: {
+    name: string | null;
+    /** [x, y, størrelse i punkt²]. */
+    points: [number, number, number][];
+    marker: { vertices: [number, number][]; codes: number[] | null };
+  }[];
+  bars: { name: string | null; rects: [number, number, number, number][] }[];
+  wedges: { center: [number, number]; r: number; width: number | null; theta1: number; theta2: number }[];
+  texts: { x: number; y: number; text: string; ha: string; va: string }[];
+  legend: { box: [number, number, number, number]; labels: string[] } | null;
+}
+
+/** Det «Lettlest» trenger for å tegne figuren på nytt: én akse, eller to (twinx) med felles x-akse. */
+export interface FigureLayout {
+  width: number;
+  height: number;
+  twin: boolean;
+  /** Piksler per tomme; et punkt (1/72 tomme) er `dpi / 72` piksler. */
+  dpi: number;
+  axes: LayoutAxes[];
+  /** Forklaringer som hører til figuren (`fig.legend`), ikke til en akse. */
+  legends: NonNullable<LayoutAxes["legend"]>[];
+}
+
 export type FromWorker =
   | { type: "ready"; python: string }
   /** Pakkene som er lastet nå (bakgrunnslastingen og kjøringene legger til). */
@@ -104,6 +154,8 @@ export type FromWorker =
       description: FigureDescription | null;
       /** Linjene og punktsettene i figuren; `null` uten noen. */
       data: FigureData | null;
+      /** Oppsettet til «Lettlest»; `null` for figurer som vises som originalen. */
+      layout: FigureLayout | null;
       /** Linjen i elevens kode som kalte show(), eller 0 hvis den ikke er kjent. */
       line: number;
       /** Fila linjen står i; tom for hovedprogrammet. */

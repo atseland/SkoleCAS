@@ -1186,7 +1186,7 @@
   "python.figure.madeUnknown": "Laget av plt.show()",
   "python.figure.madeTurtle": "Laget av turtle",
   "python.custom.title": "Tilpasset av SkoleCAS.",
-  "python.custom.text": "Figuren ser annerledes ut enn det koden din tegner. Vi har lagt til tykkere linjer, merker, andre farger og større tekst for å gjøre den lettere å lese. Tallene og kurvene er de samme.",
+  "python.custom.text": "Figuren ser annerledes ut enn det koden din tegner. Vi har lagt til tykkere linjer, merker, mønster, andre farger og større tekst for å gjøre den lettere å lese. Tallene og kurvene er de samme.",
   "python.custom.how": "Slik gjør du det selv i koden",
   "python.custom.off": "Slå av under Visning",
   "python.custom.howText": "Legg til linewidth, marker og linestyle i plt.plot(), så får du det samme:",

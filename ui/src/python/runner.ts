@@ -3,6 +3,7 @@
 import {
   DATA_BYTES,
   type FigureData,
+  type FigureLayout,
   type FigureDescription,
   type FromWorker,
   type PyError,
@@ -14,7 +15,7 @@ import {
 } from "./protocol";
 import { sharedMemory } from "./shared";
 
-export type { FigureData, FigureDescription, PyError, UserFile, WrittenFile } from "./protocol";
+export type { FigureData, FigureDescription, FigureLayout, PyError, UserFile, WrittenFile } from "./protocol";
 
 export type RunnerState = "starting" | "ready" | "running" | "waiting" | "failed";
 
@@ -27,6 +28,8 @@ export interface RunnerEvents {
     height: number,
     description: FigureDescription | null,
     data: FigureData | null,
+    /** Aksene og seriene slik matplotlib har dem, til «Lettlest»; `null` for figurer som vises som originalen. */
+    layout: FigureLayout | null,
     /** Hvor show() ble kalt: linjen (0 når den ikke er kjent) og fila (tom for hovedprogrammet). */
     origin: { line: number; file: string },
   ): void;
@@ -144,6 +147,7 @@ export class PythonRunner {
           message.height,
           message.description,
           message.data,
+          message.layout,
           { line: message.line, file: message.file },
         );
         break;

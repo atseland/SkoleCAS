@@ -7,6 +7,7 @@ import type { PyodideAPI } from "pyodide";
 import {
   DATA_BYTES,
   type FigureData,
+  type FigureLayout,
   type FigureDescription,
   type FromWorker,
   type SharedBuffers,
@@ -24,7 +25,7 @@ declare const self: {
   postMessage(message: FromWorker, transfer: Transferable[]): void;
   onmessage: ((event: MessageEvent<ToWorker>) => void) | null;
   skolepyReadLine: () => string | null;
-  skolepyFigure: (png: Uint8Array, width: number, height: number, description: string, data: string, line: number, file: string) => void;
+  skolepyFigure: (png: Uint8Array, width: number, height: number, description: string, data: string, layout: string, line: number, file: string) => void;
   skolepyTurtle: (ops: string) => void;
 };
 
@@ -100,7 +101,7 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
     for (const module of entry.imports) packageOf.set(module, name);
 
   self.skolepyReadLine = readLine;
-  self.skolepyFigure = (png, width, height, description, data, line, file) => {
+  self.skolepyFigure = (png, width, height, description, data, layout, line, file) => {
     const bytes = png.slice();
     let parsed: FigureDescription | null = null;
     let figureData: FigureData | null = null;
@@ -114,8 +115,14 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
     } catch {
       // Uten dataene får figuren ikke «Send til grafikk».
     }
+    let figureLayout: FigureLayout | null = null;
+    try {
+      figureLayout = JSON.parse(layout) as FigureLayout | null;
+    } catch {
+      // Uten oppsettet vises figuren som originalen i Lettlest.
+    }
     post(
-      { type: "figure", id: current, png: bytes, width, height, description: parsed, data: figureData, line, file },
+      { type: "figure", id: current, png: bytes, width, height, description: parsed, data: figureData, layout: figureLayout, line, file },
       [bytes.buffer],
     );
   };

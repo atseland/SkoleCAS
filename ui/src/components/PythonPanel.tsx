@@ -140,9 +140,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       }
       scene.add(ops);
     },
-    figure(png, width, height, description, data, origin) {
+    figure(png, width, height, description, data, layout, origin) {
       const n = ++figures;
-      output.push({ kind: "figure", url: URL.createObjectURL(png), png, width, height, n, alt: figureText(n, description), data, description, ...origin });
+      output.push({ kind: "figure", url: URL.createObjectURL(png), png, width, height, n, alt: figureText(n, description), data, layout, description, ...origin });
     },
     loading(waiting) {
       setLoading(waiting.length > 0 ? waiting : null);

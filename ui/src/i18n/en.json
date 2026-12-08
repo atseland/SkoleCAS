@@ -1186,7 +1186,7 @@
   "python.figure.madeUnknown": "Made by plt.show()",
   "python.figure.madeTurtle": "Made by turtle",
   "python.custom.title": "Adapted by SkoleCAS.",
-  "python.custom.text": "The figure looks different from what your code draws. We have added thicker lines, markers, other colours and larger text to make it easier to read. The numbers and curves are the same.",
+  "python.custom.text": "The figure looks different from what your code draws. We have added thicker lines, markers, patterns, other colours and larger text to make it easier to read. The numbers and curves are the same.",
   "python.custom.how": "How to do it yourself in code",
   "python.custom.off": "Turn off under View",
   "python.custom.howText": "Add linewidth, marker and linestyle to plt.plot() to get the same:",

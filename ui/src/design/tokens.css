@@ -23,6 +23,8 @@
   --py-c1: #ff7f0e;
   --py-lettlest-1: #0072b2;
   --py-lettlest-2: #d55e00;
+  /* Mørkere variant til tekst: #d55e00 har under 4,5:1 mot hvitt. */
+  --py-lettlest-2-tekst: #c25600;
   --py-bakgrunn: #ffffff;
   --py-blekk: #000000;
 }
