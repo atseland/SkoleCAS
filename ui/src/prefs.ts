@@ -45,9 +45,11 @@ export function ratioOf(view: ViewId): number {
   return graphics.lockRatio ? 1 : graphics.ratio;
 }
 
+/** Storskjerm gir ett trinn større tekst enn det som er valgt i Visning. */
+const LARGE_SCREEN_STEP = 4;
+
 export function setFontSize(size: number) {
   setFontSizeSignal(size);
-  setZoom(size / BASE_FONT);
 }
 
 /** Dokumentets nummer; `undefined` til dets utsnitt er hentet. */
@@ -175,6 +177,13 @@ createRoot(() => {
     root.toggleAttribute("data-dysleksi", settings?.dyslexia ?? false);
     root.toggleAttribute("data-storskjerm", settings?.largeScreen ?? false);
   });
+  createEffect(
+    on(
+      [fontSize, () => appSettings()?.largeScreen ?? false],
+      ([size, large]) => setZoom((size + (large ? LARGE_SCREEN_STEP : 0)) / BASE_FONT),
+      { defer: true },
+    ),
+  );
 });
 
 /** Hent appens valg ved oppstart, og husk senere bytter av språk og tema. */

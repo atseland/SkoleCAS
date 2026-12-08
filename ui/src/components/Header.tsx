@@ -1,5 +1,5 @@
 // Toppfeltet: logo, filknapp med dokumentnavn, arbeidsområdene som faner, og angre, gjør om og Visning.
-import { For } from "solid-js";
+import { createEffect, For, on } from "solid-js";
 import { appSettings } from "../prefs";
 import { arrowNav } from "../focus";
 import { t } from "../i18n";
@@ -17,6 +17,18 @@ export default function Header() {
     const hidden = appSettings()?.hiddenApps ?? [];
     return APPS.filter((id) => !hidden.includes(id) || id === app());
   };
+  // Skjuler brukeren arbeidsområdet som er framme, går visningen til første synlige fane.
+  createEffect(
+    on(
+      () => (appSettings()?.hiddenApps ?? []).join(","),
+      () => {
+        const hidden = appSettings()?.hiddenApps ?? [];
+        const first = APPS.find((id) => !hidden.includes(id));
+        if (first && hidden.includes(app())) setApp(first);
+      },
+      { defer: true },
+    ),
+  );
   return (
     <header>
       <SkipLink />

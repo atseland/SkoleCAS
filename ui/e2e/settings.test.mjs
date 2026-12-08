@@ -112,6 +112,46 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.tabs().getByRole("tab", { name: "Regneark", exact: true }).waitFor();
   });
 
+  it("bildetekst skrevet i Egenskaper kommer med når dokumentet lagres", async () => {
+    await t.type("A = (1, 2)");
+    const box = await properties("A");
+    await box.getByRole("textbox", { name: "Bildetekst" }).fill("skrevet, ikke forlatt");
+    // Feltet beholder fokus; lagring skal likevel ta med teksten.
+    await t.rpc("test_set_dialog_path", { name: "bildetekst.skcas" });
+    await t.page.keyboard.press("Control+s");
+    await t.until(async () => (await t.page.title()) === "bildetekst – SkoleCAS", "lagringen");
+    const [a] = await t.rpc("object_props", { ids: [(await t.named("A")).id] });
+    assert.equal(a.caption, "skrevet, ikke forlatt");
+  });
+
+  it("Esc på tilbakeknappen lukker Egenskaper", async () => {
+    await t.type("A = (1, 2)");
+    const box = await properties("A");
+    await t.page.getByRole("button", { name: "Utforsk" }).first().focus();
+    await t.page.keyboard.press("Escape");
+    await box.waitFor({ state: "detached" });
+  });
+
+  it("skjules arbeidsområdet som er framme, går visningen til første synlige fane", async () => {
+    await t.app("Regneark");
+    await t.menu("Innstillinger …");
+    const box = t.dialog("Innstillinger");
+    await box.getByRole("checkbox", { name: "Regneark", exact: true }).uncheck();
+    await box.getByRole("button", { name: "Bruk", exact: true }).click();
+    await t.closed(box);
+    try {
+      await t.tabs().getByRole("tab", { name: "Regneark", exact: true }).waitFor({ state: "detached" });
+      const active = await t.tabs().getByRole("tab", { selected: true }).innerText();
+      assert.notEqual(active.trim(), "Regneark");
+    } finally {
+      await t.menu("Innstillinger …");
+      const again = t.dialog("Innstillinger");
+      await again.getByRole("checkbox", { name: "Regneark", exact: true }).check();
+      await again.getByRole("button", { name: "Bruk", exact: true }).click();
+      await t.closed(again);
+    }
+  });
+
   it("husker språk og skriftstørrelse i appen", async () => {
     await t.menu("Innstillinger …");
     const box = t.dialog("Innstillinger");
@@ -251,6 +291,12 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await box.getByRole("textbox", { name: "Vis bare når" }).fill("Q(1) > 2");
     await box.getByRole("textbox", { name: "Vis bare når" }).press("Tab");
     await box.getByRole("alert").waitFor();
+    // «Ferdig» lukker ikke mens motoren avviser endringen; utkastet blir stående.
+    await box.getByRole("button", { name: "Ferdig" }).click();
+    await t.idle();
+    await box.getByRole("alert").waitFor();
+    assert.equal(await box.getByRole("textbox", { name: "Vis bare når" }).inputValue(), "Q(1) > 2");
+    await box.getByRole("textbox", { name: "Vis bare når" }).fill("");
     await box.getByRole("button", { name: "Ferdig" }).click();
     await box.waitFor({ state: "detached" });
 

@@ -15,6 +15,7 @@ import { cssColors } from "../canvas";
 import { colors } from "../theme";
 import SettingsTabs from "./SettingsTabs";
 import { serial } from "../queue";
+import { onPendingEdits } from "../documentScope";
 
 
 /** Hvor en glider som slås på, legges: øverst til venstre i det synlige utsnittet. */
@@ -37,10 +38,12 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   /** Endringene sendes i rekkefølge, og det som er skrevet siden sist, tas med i neste pakke. */
   const saves = serial();
   let rangeChanged = false;
-  function commit() {
+  /** Løses til `true` når alt er godtatt av motoren (eller ikke var noe å sende). */
+  function commit(): Promise<boolean> {
     return saves(async () => {
       const patch: Record<string, unknown> = {};
-      for (const key of changed) patch[key] = unwrap(values)[key];
+      const sent = [...changed];
+      for (const key of sent) patch[key] = unwrap(values)[key];
       changed.clear();
       const ids = props.found.map((p) => p.id);
       if (patch.sliderShown) {
@@ -49,14 +52,26 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
       }
       // Området finnes bare å endre for ett objekt.
       const r = range();
-      if (r && rangeChanged) Object.assign(patch, { sliderMin: r.min, sliderMax: r.max, sliderStep: r.step });
+      const sendRange = r && rangeChanged;
+      if (r && sendRange) Object.assign(patch, { sliderMin: r.min, sliderMax: r.max, sliderStep: r.step });
       rangeChanged = false;
-      if (Object.keys(patch).length === 0) return;
+      if (Object.keys(patch).length === 0) return true;
       const result = await change(api.updateObjects(ids, patch as ObjectPatch));
-      if (!result) return;
-      setProblem(result.status === "error" ? errorText(result) : undefined);
-    }).catch(fail);
+      if (!result) return true;
+      if (result.status === "error") {
+        // Utkastet beholdes og sendes på nytt ved neste forsøk.
+        for (const key of sent) changed.add(key);
+        if (sendRange) rangeChanged = true;
+        setProblem(errorText(result));
+        return false;
+      }
+      setProblem(undefined);
+      return true;
+    }).catch((reason) => (fail(reason), false));
   }
+  // Ctrl/⌘+S og bytte av dokument venter på det som er skrevet i feltene her.
+  const unregister = onPendingEdits(() => commit());
+  onCleanup(unregister);
 
   function set<K extends keyof ObjectProps>(key: K, value: ObjectProps[K], now = true) {
     changed.add(key);
@@ -66,8 +81,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
 
   /** «Ferdig», tilbakepilen og Escape: det som venter, sendes før visningen lukkes. */
   async function done() {
-    await commit();
-    props.onClose();
+    if (await commit()) props.onClose();
   }
   // Visningen kan lukkes utenfra (Escape, bytte av delapp); det som er skrevet, går da med.
   onCleanup(() => void commit());
@@ -78,6 +92,17 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   onMount(() => {
     form.querySelector<HTMLElement>("button, input, select, textarea")?.focus({ preventScroll: true });
   });
+  // Escape virker i hele visningen, også på tilbakeknappen i panelhodet (utenfor skjemaet), men
+  // ikke mens en meny eller dialog er åpen.
+  const onEscape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    const panel = form.closest(".panel");
+    if (!(event.target instanceof Node) || !panel?.contains(event.target)) return;
+    event.preventDefault();
+    void done();
+  };
+  document.addEventListener("keydown", onEscape);
+  onCleanup(() => document.removeEventListener("keydown", onEscape));
   const beforeObject = before?.getAttribute("data-a11y-object");
   onCleanup(() => {
     // Raden kan være tegnet på nytt mens visningen var åpen (ny beskrivelse); finn den igjen. Står
@@ -312,12 +337,6 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
       onSubmit={(event) => {
         event.preventDefault();
         void done();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented) {
-          event.preventDefault();
-          void done();
-        }
       }}
     >
       <div class="egenskaper-innhold">

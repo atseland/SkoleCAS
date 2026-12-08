@@ -38,19 +38,22 @@ interface Painter {
   mono: string;
   /** Fysiske piksler per CSS-piksel. */
   ratio: number;
+  /** Storskjerm: tykkere streker overalt i grafikken. */
+  thick: number;
 }
 
 function painter(ctx: CanvasRenderingContext2D, ratio: number): Painter {
   const mono = getComputedStyle(ctx.canvas).getPropertyValue("--font-mono").trim();
   const matte = getComputedStyle(ctx.canvas).getPropertyValue("--font-matte").trim();
   const font = fontOf(ctx.canvas);
-  return { ctx, color: cssColors(ctx.canvas), font, matte: matte || font, mono: mono || "monospace", ratio };
+  const thick = ctx.canvas.ownerDocument.documentElement.hasAttribute("data-storskjerm") ? 1.5 : 1;
+  return { ctx, color: cssColors(ctx.canvas), font, matte: matte || font, mono: mono || "monospace", ratio, thick };
 }
 
-function stroke({ ctx, color }: Painter, style: Style) {
+function stroke({ ctx, color, thick }: Painter, style: Style) {
   if (style.width <= 0) return;
   ctx.strokeStyle = color(style.color);
-  ctx.lineWidth = style.width;
+  ctx.lineWidth = style.width * thick;
   ctx.lineJoin = "round";
   ctx.setLineDash(style.dash ?? []);
   ctx.stroke();
