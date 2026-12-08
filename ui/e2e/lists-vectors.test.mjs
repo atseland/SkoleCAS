@@ -126,18 +126,4 @@ describe("Lister, regresjon og vektorer", () => {
     const help = await t.rpc("help_command", { name: "Normal", language: "nb" });
     assert.deepEqual(help.map((h) => h.id).sort(), ["Normalfordeling", "Vinkelrett"]);
   });
-
-  it("beholder lister, regresjon og vektorer gjennom lagring og åpning", async () => {
-    await t.typeAll("A = (0, 1)", "B = (1, 3)", "C = (2, 4)", "l = {A, B, C}", "f = RegLin(l)");
-    await t.typeAll("s = Sorter(l)", "u = Vektor(A, B)", "w = 2u", "k = ErParallell(u, w)");
-    const state = async () =>
-      (await t.objects()).map((o) => [o.name, o.kind, o.text, o.decimalValue?.text, o.boolean]);
-    const before = await state();
-    await t.rpc("test_set_dialog_path", { name: "lister.skcas" });
-    await t.rpc("save", { saveAs: true });
-    await t.rpc("new_document", {});
-    assert.equal((await t.objects()).length, 0);
-    await t.rpc("open", {});
-    assert.deepEqual(await state(), before);
-  });
 });

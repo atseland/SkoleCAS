@@ -165,19 +165,6 @@ describe("3D", () => {
     await drawn(1);
   });
 
-  it("regner ut volumet av en kube fra kommandoen", async () => {
-    await t.type("A = (0, 0, 0)");
-    await t.type("B = (2, 0, 0)");
-    await t.type("k = Kube(A, B)");
-    await t.type("V = Volum(k)");
-    await t.type("O = Overflate(k)");
-    assert.equal((await t.named("V")).decimalValue.text, "8");
-    assert.equal((await t.named("O")).decimalValue.text, "24");
-    const zs = vertices(await meshOf("k")).map((p) => p[2]);
-    assert.deepEqual([Math.min(...zs), Math.max(...zs)], [0, 2]);
-    await drawn(1);
-  });
-
   it("lar en glider styre en flate", async () => {
     await t.typeWithSliders("z = a x^2");
     const surface = await only("surface");

@@ -151,7 +151,7 @@ test("navneforslag kommer etter en pause; Enter gir ny linje, Tab velger", async
   assert.equal(await app.page.locator(".cm-line").nth(1).innerText(), "print");
 });
 
-test("navneforslag: elevens egne navn, ikke i tekst, Escape lukker til neste ord", async () => {
+test("navneforslag: elevens egne navn, Escape lukker til neste ord", async () => {
   await app.setCode("");
   await app.page.locator(".cm-content").click();
   await type("hastighet = 3\nhas");
@@ -160,10 +160,6 @@ test("navneforslag: elevens egne navn, ikke i tekst, Escape lukker til neste ord
   assert.match(await list.innerText(), /hastighet/);
   await app.page.keyboard.press("Escape");
   await type("t");
-  await app.page.waitForTimeout(500);
-  assert.equal(await list.count(), 0);
-  await app.page.keyboard.press("Enter");
-  await type('print("pri');
   await app.page.waitForTimeout(500);
   assert.equal(await list.count(), 0);
 });

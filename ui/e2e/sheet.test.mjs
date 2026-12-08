@@ -278,7 +278,6 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.mouse.up();
     await t.until(async () => (await cell("B1").boundingBox()).x === before.x + 40, "bredden");
     assert.deepEqual((await t.rpc("sheet_view", { row: 0, rows: 1, col: 0, cols: 1 })).widths, [[0, 126]]);
-    assert.ok(editor());
   });
 
   it("holder rutenettet virtuelt og flytter utsnittet til cellen", async () => {

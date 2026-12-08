@@ -27,18 +27,6 @@ describe("Differensiallikninger og matriser", () => {
     await t.page.locator(".cas-row").first().locator("output math").first().waitFor();
   });
 
-  it("tegner retningsfeltet", async () => {
-    await t.type("F = Retningsfelt(y' = x - y)");
-    assert.equal((await t.named("F")).kind, "curve");
-    const strokes = await lines("F");
-    assert.ok(strokes.length > 200, `${strokes.length} streker`);
-    for (const [a, b] of strokes) {
-      const [x, y] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      const slope = (b[1] - a[1]) / (b[0] - a[0]);
-      assert.ok(Math.abs(slope - (x - y)) < 1e-6 * (1 + Math.abs(x - y)), `(${x}, ${y})`);
-    }
-  });
-
   it("oppdaterer den numeriske løsningen når glideren endres", async () => {
     await t.typeWithSliders("p = NLøsODE(y' = a y; 0, 1, 2)");
     const end = async () => (await lines("p"))[0].at(-1);

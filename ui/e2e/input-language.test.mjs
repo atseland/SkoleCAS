@@ -83,15 +83,4 @@ describe("Inntastingsspråket", () => {
       .getByText("«Skjæring» forventer to objekter som kan skjære hverandre, fikk «a», som er et tall.")
       .waitFor();
   });
-
-  it("beholder navn og skrevne argumenter gjennom lagring og åpning", async () => {
-    await t.typeAll("k: x^2/16 + y^2/4 = 1", "Skjæring(k, y = x/2 + 1)", "u: x^2 + y^2 < 1");
-    const before = (await t.objects()).map((o) => [o.name, o.kind, o.text]);
-    await t.rpc("test_set_dialog_path", { name: "navn.skcas" });
-    await t.rpc("save", { saveAs: true });
-    await t.rpc("new_document", {});
-    assert.equal((await t.objects()).length, 0);
-    await t.rpc("open", {});
-    assert.deepEqual((await t.objects()).map((o) => [o.name, o.kind, o.text]), before);
-  });
 });

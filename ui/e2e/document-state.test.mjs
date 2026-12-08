@@ -3,7 +3,7 @@
 // inntasting.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { coordinates, start } from "./harness.mjs";
 
 let t;
 
@@ -358,6 +358,11 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.app("CAS");
     await enter(casField(1), "p(x) := x^2");
     await t.page.locator(".cas-row").first().locator(".cas-tag", { hasText: "Definisjon" }).waitFor();
+    // En funksjon fra CAS tegnes med en gang; skjult står den bare i CAS, og merknaden vises.
+    const eye = t.page.locator(".cas-row").first().getByRole("button", { name: /Vis i grafikk/ });
+    await t.until(async () => (await eye.getAttribute("aria-pressed")) === "true", "at p vises");
+    await eye.click();
+    await t.until(async () => (await eye.getAttribute("aria-pressed")) === "false", "at p er skjult");
     await t.app("Graf");
     const note = t.page.locator(".cas-only");
     await note.getByText("p", { exact: true }).waitFor();
@@ -444,8 +449,11 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.page.keyboard.press("Shift+ArrowRight");
     held.release();
     await t.idle();
-    const x = Number(/\(([\d.]+),/.exec((await t.named("A")).text)[1]);
-    assert.ok(x > 1.45, `x = ${x}`);
+    // Ett hakk er 10 piksler (NUDGE_PX i canvasKeys.ts), tre trykk gir tre hakk.
+    const view = (await t.rpc("view_state")).graphics;
+    const perPixel = (view.xmax - view.xmin) / (await canvas.boundingBox()).width;
+    const [x] = coordinates(await t.named("A"));
+    assert.ok(Math.abs(x - (1 + 3 * 10 * perPixel)) < 0.02, `x = ${x}, ventet ${1 + 30 * perPixel}`);
   });
 
   it("beholder parametre som endres mens grensen løses", async () => {

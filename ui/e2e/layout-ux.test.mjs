@@ -413,6 +413,10 @@ describe("Layout og navigasjon", () => {
     await box.getByRole("combobox", { name: "Skriftstørrelse" }).selectOption("28");
     await t.press(box.getByRole("button", { name: "Bruk", exact: true }));
     await box.waitFor({ state: "detached" });
+    await t.until(
+      () => t.page.evaluate(() => Math.abs(Number(document.documentElement.style.zoom) - 2) < 1e-6),
+      "200 %",
+    );
     await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     const found = await t.page.getByRole("menu", { name: "Arkiv" }).boundingBox();
     assert.ok(found.y >= 0 && found.y + found.height <= 900, JSON.stringify(found));
