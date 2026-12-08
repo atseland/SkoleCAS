@@ -27,11 +27,11 @@
 .tool-guide {
   position: absolute;
   top: 16px;
-  left: 50%;
+  left: 16px;
+  right: 16px;
+  justify-content: center;
   z-index: var(--z-local-top);
   display: flex;
-  max-width: calc(100% - 32px);
-  translate: -50% 0;
   pointer-events: none;
 }
 
@@ -253,4 +253,20 @@
   flex: none;
   padding: 16px 24px;
   border-top: 1px solid var(--linje);
+}
+
+/* Steg for steg: tabellen holdes innenfor panelbredden. */
+.protocol-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.protocol-table th:first-child {
+  width: 30%;
+}
+
+.protocol-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
