@@ -439,11 +439,13 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.ok((await condition(6).first().textContent()).includes("m \\neq 0"));
   });
 
-  it("≈ legger desimalformen i en ny rad og lar raden og svaret stå", async () => {
+  it("Numerisk under Neste steg legger desimalformen i en ny rad og lar raden og svaret stå", async () => {
     await t.app("CAS");
     await enter(1, "1/3 + 1/4");
     await expect(["7/12"], "rad 1");
-    await t.page.getByRole("button", { name: "Vis som desimaltall (rad 1)" }).click();
+    assert.equal(await line(1).locator(".cas-side-extra").count(), 0, "den gamle ≈-knappen er borte");
+    await field(1).focus();
+    await more("Numerisk ≈");
     await t.until(async () => (await rows()).length === 2 && (await rows())[1].status === "ok", "desimalrad");
     const [first, second] = await rows();
     assert.equal(first.output.text, "7/12");
@@ -515,7 +517,12 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal((await answer()).sign, "equals");
     assert.match((await answer()).value.text, /sqrt\(13\)/);
     // Raden blir ikke høyere av knappen.
-    const height = await line(1).evaluate((el) => el.getBoundingClientRect().height);
+    const height = () => line(1).evaluate((el) => el.getBoundingClientRect().height);
+    const withButton = await height();
+    const button = line(1).locator(".cas-flip");
+    await button.evaluate((el) => (el.style.display = "none"));
+    assert.equal(withButton, await height(), "knappen gjør ikke raden høyere");
+    await button.evaluate((el) => (el.style.display = ""));
 
     await flip.click();
     await t.until(async () => /^11\.2111/.test((await answer()).value.text), "desimalformen");
@@ -525,7 +532,6 @@ describe("CAS og kalkulator i nettleseren", () => {
 
     await t.rpc("undo");
     await t.until(async () => /sqrt\(13\)/.test((await answer()).value.text), "angret til eksakt");
-    assert.equal(await line(1).evaluate((el) => el.getBoundingClientRect().height), height);
 
     // Dokumentets svarform er desimal: raden står som desimaltall, og knappen bytter til eksakt.
     const { settings } = await t.rpc("view_state");

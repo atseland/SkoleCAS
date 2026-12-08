@@ -123,6 +123,7 @@ fn full_document() -> Document {
             input: "solve(x^2 = 2)".into(),
             graphics: None,
             interpretation: Some(Interpretation::Definition),
+            flipped: true,
             mode: CasMode::Numeric,
             output: Some(CasOutput {
                 text: "x = 1.41".into(),
@@ -165,6 +166,7 @@ fn full_document() -> Document {
             language: Language::Nn,
             font_size: 22,
             labeling: Labeling::PointsOnly,
+            answer_form: AnswerForm::Decimal,
             chosen: true,
             unknown: later("valg"),
         },
@@ -456,6 +458,7 @@ fn markdown_export_escapes_table_syntax() {
             output: None,
             graphics: None,
             interpretation: None,
+            flipped: false,
             unknown: UnknownFields::new(),
         },
         full_document().cas_rows.remove(0),

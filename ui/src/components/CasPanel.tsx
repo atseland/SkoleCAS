@@ -460,9 +460,9 @@ export default function CasPanel() {
                           onClick={() => void flip(row)}
                         >
                           <svg class="ik cas-flip-ik" viewBox="0 0 40 20" aria-hidden="true">
-                            <text x="0" y="15" class="cas-flip-bokstav">S</text>
-                            <path d="M11.5 7.5h16M11.5 12.5h16M14.5 5 10.5 10l4 5M24.5 5l4 5-4 5" />
-                            <text x="29.5" y="15" class="cas-flip-bokstav">D</text>
+                            <text x="0" y="15.5" class="cas-flip-bokstav">S</text>
+                            <path d="M12 8h14M12 12h14M14.5 5.5 11.5 10l3 4.5M23.5 5.5l3 4.5-3 4.5" />
+                            <text x="27.5" y="15.5" class="cas-flip-bokstav">D</text>
                           </svg>
                         </button>
                       </Show>

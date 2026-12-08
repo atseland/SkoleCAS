@@ -172,8 +172,13 @@
 .cas-row .cas-flip {
   width: 32px;
   height: 32px;
-  margin: -4px 0;
+  margin: -4px 0 -4px auto;
   color: var(--blekk-dempet);
+}
+
+/* Lappen (Definisjon, Likning) står rett til venstre for knappen. */
+.cas-row .cas-tag + .cas-flip {
+  margin-left: 0;
 }
 
 .cas-row .cas-flip:hover {
@@ -181,15 +186,15 @@
 }
 
 .cas-row .cas-flip-ik {
-  width: 30px;
-  height: 15px;
-  stroke-width: 1.4;
+  width: 29px;
+  height: 14.5px;
+  stroke-width: 1.5;
 }
 
 .cas-row .cas-flip-bokstav {
   fill: currentColor;
   stroke: none;
-  font: 15px var(--font-matte);
+  font: 16px var(--font-matte);
 }
 
 /* Figurrad: fargeprikk foran inndataen. */
