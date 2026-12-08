@@ -35,6 +35,15 @@ importers:
       '@fontsource/atkinson-hyperlegible-mono':
         specifier: ^5.3.0
         version: 5.3.1
+      '@fontsource/atkinson-hyperlegible-next':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/figtree':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/stix-two-text':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
@@ -347,6 +356,15 @@ packages:
 
   '@fontsource/atkinson-hyperlegible-mono@5.3.1':
     resolution: {integrity: sha512-S+hQ0n4YYYihRpgrsIVri3syqkSVAnVEzJ1rSDoJ+rvjyL1JnRq3/105/h3qkqtCcLNcxY9cgX2txM8e+mt44g==}
+
+  '@fontsource/atkinson-hyperlegible-next@5.3.1':
+    resolution: {integrity: sha512-1rns40sm/+KEdu4BfW71d5UTU/+VzuilnIyPSs/kWNl0hzJs43MPhzD9FlUopzNWK+zLOILcYFauymy8tLJN/A==}
+
+  '@fontsource/figtree@5.3.1':
+    resolution: {integrity: sha512-gFL+iWf8pq4tHWaeRzPyQlZZF/0hqDOUhkg1y+6pRmVFmOUGn7GqasNFTmlWoiolxzAvEVjUdHD39Qio8zcK8Q==}
+
+  '@fontsource/stix-two-text@5.3.1':
+    resolution: {integrity: sha512-ZKAPLqUM1xmgC3uQ3X8CbQ9RmQ7ugB5H4KnqD45zdQRyqODOT6tApDsghvBw8PtbRyfo0b2Mt3Fgrdb2i0lhuw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1092,6 +1110,12 @@ snapshots:
     optional: true
 
   '@fontsource/atkinson-hyperlegible-mono@5.3.1': {}
+
+  '@fontsource/atkinson-hyperlegible-next@5.3.1': {}
+
+  '@fontsource/figtree@5.3.1': {}
+
+  '@fontsource/stix-two-text@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

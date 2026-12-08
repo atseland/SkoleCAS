@@ -3,9 +3,6 @@
 //
 // Tastatur: Ctrl/⌘+Enter og Shift+Enter kjører, Ctrl/⌘+. stopper, F6 og Shift+F6 bytter mellom
 // editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad fra sanntidssjekken.
-import "@fontsource/atkinson-hyperlegible-mono/latin-400.css";
-import "@fontsource/atkinson-hyperlegible-mono/latin-400-italic.css";
-import "@fontsource/atkinson-hyperlegible-mono/latin-700.css";
 import "../styles/python.css";
 import { createMemo, createSignal, createUniqueId, onCleanup, onMount, Show, untrack } from "solid-js";
 import { t } from "../i18n";

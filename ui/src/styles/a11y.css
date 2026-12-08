@@ -13,7 +13,7 @@
 
 .topbar :focus-visible,
 .exam-banner :focus-visible {
-  outline-color: #f6b23d;
+  outline-color: var(--focus);
 }
 
 .topbar .menu :focus-visible {
@@ -84,7 +84,6 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
 }
 
 .a11y-navigator-panel p {
@@ -312,7 +311,7 @@ label:has(> input[type="radio"]) {
     --accent: #064e48;
     --accent-ink: #ffffff;
     --accent-soft: #d6ebe8;
-    --danger: #8c1d18;
+    --danger: #6b3d00;
     --focus: #7c2d12;
     --grid: #9aa4b2;
     --grid-minor: #c8ced8;
@@ -339,33 +338,6 @@ label:has(> input[type="radio"]) {
   }
 }
 
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ink: #ffffff;
-    --muted: #e5e9f0;
-    --line: #aab4c3;
-    --surface: #000000;
-    --panel: #000000;
-    --accent: #7ff0e0;
-    --accent-ink: #000000;
-    --accent-soft: #0d3b36;
-    --danger: #ffb4ad;
-    --focus: #ffd166;
-    --grid: #5b6675;
-    --grid-minor: #333c49;
-    --axis: #ffffff;
-    --axis-label: #ffffff;
-    --geo-ink: #ffffff;
-    --geo-dependent: #e5e9f0;
-    --obj-1: #5ff5d0;
-    --obj-2: #ffc766;
-    --obj-3: #d2ccff;
-    --obj-4: #ff94c2;
-    --obj-5: #66bbff;
-    --obj-6: #c3d11f;
-  }
-}
-
 @media (prefers-contrast: more) {
   :root[data-theme="dark"] {
     --ink: #ffffff;
@@ -376,7 +348,7 @@ label:has(> input[type="radio"]) {
     --accent: #7ff0e0;
     --accent-ink: #000000;
     --accent-soft: #0d3b36;
-    --danger: #ffb4ad;
+    --danger: #ffd28a;
     --focus: #ffd166;
     --grid: #5b6675;
     --grid-minor: #333c49;

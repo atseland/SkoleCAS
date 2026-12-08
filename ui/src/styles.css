@@ -1,5 +1,8 @@
+/* Fargene kommer fra designsystemet (src/design/tokens.css, tema satt som data-theme på roten av
+   theme.ts). Variablene under er appens gamle navn, pekt på de nye tokenene, så alle flater får
+   nytt utseende på en gang. Nye flater bruker tokenene (--blekk, --flate, --matte ...) direkte. */
 :root {
-  --ink: #1b2430;
+  --ink: var(--blekk);
   /* Skrift på flater som er hvite uansett tema, f.eks. utskrift. */
   --paper-ink: #1b2430;
   /* Lagene, nederst til øverst. */
@@ -11,92 +14,57 @@
   --z-overlay: 20;
   --z-skip: 30;
   --z-completion: 40;
-  --muted: #586577;
-  --line: #dde2ea;
-  --surface: #ffffff;
-  --panel: #f6f7f9;
-  --accent: #0f766e;
-  --accent-ink: #ffffff;
-  --accent-soft: #dcefec;
-  --danger: #b3261e;
-  --danger-soft: #fbdcd9;
-  --focus: #b45309;
-  --bar: #14323b;
-  --bar-ink: #f2f7f8;
-  --grid: #e6eaf0;
-  --axis: #3a4657;
-  --axis-label: #566275;
-  --obj-1: #0f7c85;
-  --obj-2: #c94028;
+  --muted: var(--blekk-dempet);
+  --line: var(--linje);
+  --surface: var(--flate);
+  --panel: var(--papir);
+  --accent: var(--matte);
+  --accent-ink: var(--pa-primar);
+  --accent-soft: var(--matte-flate);
+  /* Feil er aldri røde: penn på fysikk-flate. */
+  --danger: var(--penn);
+  --danger-soft: var(--fysikk-flate);
+  --focus: var(--fokus);
+  --bar: var(--flate);
+  --bar-ink: var(--blekk);
+  --grid: var(--linje);
+  --axis: var(--blekk);
+  --axis-label: var(--blekk-dempet);
+  /* Kurve 1 er matte (heltrukket), kurve 2 fysikk (stiplet). Resten skilles med mønster og form. */
+  --obj-1: var(--matte);
+  --obj-2: var(--fysikk);
   --obj-3: #8c47e1;
   --obj-4: #740666;
   --obj-5: #1337a9;
   --obj-6: #363f08;
-  --geo-ink: #2b3443;
-  --geo-dependent: #586577;
-  --logo-bg: #0f766e;
-  --logo-axis: #8fd3c8;
-  --logo-dot: #f6b23d;
+  --geo-ink: var(--blekk);
+  --geo-dependent: var(--blekk-dempet);
+  --logo-bg: var(--navy);
+  --logo-axis: var(--teal);
+  --logo-dot: var(--rav);
   color-scheme: light;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 14px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ink: #e7ecf2;
-    --muted: #a3afbf;
-    --line: #303a47;
-    --surface: #161b22;
-    --panel: #1d242d;
-    --accent: #4fd1c0;
-    --accent-ink: #0b1f1c;
-    --accent-soft: #1d3d3a;
-    --danger: #ff9b93;
-    --danger-soft: #522422;
-    --focus: #f6b23d;
-    --bar: #0e2229;
-    --grid: #262f3a;
-    --axis: #b9c4d3;
-    --axis-label: #9aa7b8;
-    --obj-1: #1decb6;
-    --obj-2: #feb13d;
-    --obj-3: #b9b1fc;
-    --obj-4: #dd639a;
-    --obj-5: #0590f9;
-    --obj-6: #8a950c;
-    --geo-ink: #d5dde8;
-    --geo-dependent: #a3afbf;
-    color-scheme: dark;
-  }
+  font-family: var(--font-tekst);
+  font-size: 17px;
+  line-height: 1.5;
 }
 
 :root[data-theme="dark"] {
-  --ink: #e7ecf2;
-  --muted: #a3afbf;
-  --line: #303a47;
-  --surface: #161b22;
-  --panel: #1d242d;
-  --accent: #4fd1c0;
-  --accent-ink: #0b1f1c;
-  --accent-soft: #1d3d3a;
-  --danger: #ff9b93;
-  --danger-soft: #522422;
-  --focus: #f6b23d;
-  --bar: #0e2229;
-  --grid: #262f3a;
-  --axis: #b9c4d3;
-  --axis-label: #9aa7b8;
-  --obj-1: #1decb6;
-  --obj-2: #feb13d;
   --obj-3: #b9b1fc;
   --obj-4: #dd639a;
   --obj-5: #0590f9;
   --obj-6: #8a950c;
-  --geo-ink: #d5dde8;
-  --geo-dependent: #a3afbf;
   color-scheme: dark;
 }
+
+/* Lesemodus for dysleksi: bare tekst byttes; matte og kode beholder sine skrifter. Kobles til en
+   bryter i innstillingene senere. */
+:root[data-dysleksi] {
+  --font-tekst: var(--font-dysleksi);
+  letter-spacing: 0.05em;
+  word-spacing: 0.16em;
+  line-height: 1.8;
+}
+
 
 * {
   box-sizing: border-box;
@@ -112,7 +80,8 @@ body,
 
 body {
   color: var(--ink);
-  background: var(--surface);
+  background: var(--papir);
+  font: 400 17px/1.5 var(--font-tekst);
 }
 
 button,
@@ -125,10 +94,15 @@ select {
 button,
 select {
   cursor: pointer;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1.5px solid var(--kontur);
+  border-radius: var(--radius-s);
   padding: 6px 12px;
   background: var(--surface);
+}
+
+button:hover:not(:disabled):not([aria-disabled="true"]),
+select:hover {
+  border-color: var(--blekk);
 }
 
 button:disabled,
@@ -138,14 +112,14 @@ button[aria-disabled="true"] {
 }
 
 button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
+  border-color: var(--primar);
+  background: var(--primar);
+  color: var(--pa-primar);
 }
 
 :focus-visible {
   outline: 3px solid var(--focus);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .visually-hidden {
@@ -193,6 +167,7 @@ button.primary {
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
+  border-bottom: 1px solid var(--linje);
   background: var(--bar);
   color: var(--bar-ink);
 }
@@ -233,12 +208,13 @@ button.primary {
 
 .topbar button[aria-current="true"],
 .topbar button[aria-pressed="true"] {
-  background: rgb(255 255 255 / 0.16);
-  box-shadow: inset 0 -2px 0 #f6b23d;
+  background: var(--matte-flate);
+  box-shadow: inset 0 0 0 1.5px var(--matte);
+  font-weight: 700;
 }
 
 .topbar .icon-button:hover {
-  background: rgb(255 255 255 / 0.16);
+  background: var(--matte-flate);
 }
 
 .with-icon {
@@ -421,7 +397,8 @@ button.primary {
 
 .row.selected,
 .cas-row.selected {
-  background: var(--panel);
+  background: var(--matte-flate);
+  box-shadow: inset 0 0 0 1.5px var(--matte);
 }
 
 /* Raden fyller hele rullefeltet; rammen tegnes innenfor så den ikke klippes. */
@@ -498,6 +475,7 @@ button.primary {
 }
 
 .field[aria-invalid="true"] {
+  border-width: 2px;
   border-color: var(--danger);
 }
 
@@ -512,7 +490,10 @@ button.primary {
 .error {
   margin: 0;
   padding: 4px;
-  color: var(--danger);
+  border: 1px solid var(--penn);
+  border-radius: var(--radius-s);
+  background: var(--fysikk-flate);
+  color: var(--blekk);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -666,7 +647,8 @@ span.cas-number {
 }
 
 .tool[aria-pressed="true"] {
-  border-color: var(--accent);
+  border-color: var(--matte);
+  box-shadow: inset 0 0 0 1px var(--matte);
   background: var(--accent-soft);
 }
 
@@ -806,7 +788,6 @@ span.cas-number {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
 }
 
 .menu button {
@@ -830,7 +811,7 @@ dialog {
 }
 
 dialog::backdrop {
-  background: rgb(0 0 0 / 0.4);
+  background: var(--scrim);
 }
 
 dialog h2 {
