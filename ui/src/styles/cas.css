@@ -170,7 +170,7 @@
 /* S⇔D står på svarlinjen, helt til høyre rett under slett, like stor som de andre ikonknappene.
    Negativ marg gjør at knappen ikke gjør raden høyere. Tegnet er SVG: skriftene våre har ikke ⇔. */
 .cas-row .cas-flip {
-  width: 32px;
+  width: 48px;
   height: 32px;
   margin: -4px 0 -4px auto;
   color: var(--blekk-dempet);
@@ -186,11 +186,11 @@
 }
 
 .cas-row .cas-flip-ik {
-  /* viewBox 44 × 18, skala 0.7: bokstavene S og D er tegnet som streker (ikke tekst, så
-     tilgjengelighetssjekken ikke ser en synlig tekst som mangler i navnet) og er ca. 11 px høye. */
-  width: 31px;
-  height: 12.7px;
-  stroke-width: 2.2;
+  /* viewBox 44 × 18, skala 0.95: bokstavene S og D er tegnet som streker (ikke tekst, så
+     tilgjengelighetssjekken ikke ser en synlig tekst som mangler i navnet) og er ca. 14 px høye. */
+  width: 42px;
+  height: 17px;
+  stroke-width: 1.8;
 }
 
 /* Figurrad: fargeprikk foran inndataen. */
