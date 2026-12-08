@@ -1,14 +1,13 @@
-// Visningsvalgene for Python-delappen. De ligger i appinnstillingene (`AppSettings.python`, Rust
-// renser og begrenser dem) og gjelder appen, ikke dokumentet.
-import type { AppSettings, PythonSettings } from "../generated/dto";
-import { PYTHON_FONT_SIZES, PYTHON_SPLIT_MAX, PYTHON_SPLIT_MIN } from "../generated/contract";
+// Valgene for Python-delappen. De ligger i appinnstillingene (`AppSettings.python`, Rust renser og
+// begrenser dem) og gjelder appen, ikke dokumentet. Storskjerm og figurvisning er globale (Visning-menyen).
+import type { AppSettings, PythonFigures, PythonSettings } from "../generated/dto";
+import { PYTHON_SPLIT_MAX, PYTHON_SPLIT_MIN } from "../generated/contract";
 import { appSettings, setAppSettings } from "../prefs";
 import { prefsApi } from "../prefsApi";
 import { fail } from "../state";
 import { coalescing } from "../queue";
 import type { Verbosity } from "../python/announcer";
 
-export const FONT_SIZES: readonly number[] = PYTHON_FONT_SIZES;
 export type Layout = PythonSettings["layout"];
 
 /** Kodefeltets andel av bredden ved side ved side, i prosent. */
@@ -62,10 +61,12 @@ export const settings = {
   wrapChoice: () => current().wrap,
   setWrap: (wrap: boolean) => choose({ wrap }),
   large,
-  setLarge: (largeScreen: boolean) => {
+  /** Figurene: «Som i Python» eller «Lettlest». Valget gjelder appen og står i Visning-menyen i toppfeltet. */
+  figures: (): PythonFigures => appSettings()?.pythonFigures ?? "asPython",
+  setFigures: (pythonFigures: PythonFigures) => {
     const all = appSettings();
     if (!all) return;
-    const next = { ...all, largeScreen };
+    const next = { ...all, pythonFigures };
     setAppSettings(next);
     void save(next);
   },
@@ -73,9 +74,6 @@ export const settings = {
   setLayout: (layout: Layout) => choose({ layout }),
   verbosity: (): Verbosity => current().verbosity,
   setVerbosity: (verbosity: Verbosity) => choose({ verbosity }),
-  // Storskjerm har sin egen skriftstørrelse, så bryteren alene gir lesbar tekst på tavla.
-  fontSize: () => (large() ? current().fontSizeLarge : current().fontSize),
-  setFontSize: (size: number) => choose(large() ? { fontSizeLarge: size } : { fontSize: size }),
   split: () => current().split,
   setSplit: (split: number) => choose({ split }),
 };

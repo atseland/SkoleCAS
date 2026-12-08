@@ -1,7 +1,7 @@
-// Filene i programmet: hovedprogrammet og elevens andre filer (egne moduler og data som .csv og .txt)
-// som faner over editoren. Piltastene flytter mellom fanene. «Ny fil» lager en tom fil eller henter
-// en fra maskinen; filer kan slettes med bekreftelse.
-import { createSignal, createUniqueId, For, Show } from "solid-js";
+// Filene i programmet som faner i editorhodet: hovedprogrammet (med et lite ▶ som startfil) og elevens
+// andre filer (egne moduler og data som .csv og .txt). Piltastene flytter mellom fanene. «+» åpner et
+// lite panel der eleven lager en tom fil eller henter en fra maskinen. Å slette en fil ligger i ⋯-menyen.
+import { createSignal, createUniqueId, For, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
 
 /** Filtypene elevene kan ha ved siden av programmet. */
@@ -31,21 +31,25 @@ export default function PythonFileTabs(props: {
   onCreate: (name: string) => string | null;
   /** Hent en fil fra maskinen. Gir true når en fil ble lagt til. */
   onImport: () => Promise<boolean>;
-  onDelete: (name: string) => void;
-  /** Lagringstilstanden, for eksempel «Sikkerhetskopiert». */
-  status: string;
 }) {
   const [adding, setAdding] = createSignal(false);
   const [problem, setProblem] = createSignal<string | null>(null);
-  const [confirming, setConfirming] = createSignal(false);
   const inputId = createUniqueId();
   const problemId = createUniqueId();
   let list!: HTMLDivElement;
   let input: HTMLInputElement | undefined;
   let addButton!: HTMLButtonElement;
+  let form: HTMLFormElement | undefined;
 
   const keys = () => ["", ...props.files];
   const label = (key: string) => (key === "" ? props.mainName : key);
+
+  const outside = (event: PointerEvent) => {
+    const target = event.target as Node;
+    if (adding() && !form?.contains(target) && !addButton.contains(target)) setAdding(false);
+  };
+  onMount(() => document.addEventListener("pointerdown", outside));
+  onCleanup(() => document.removeEventListener("pointerdown", outside));
 
   function onKeyDown(event: KeyboardEvent) {
     const all = keys();
@@ -77,23 +81,36 @@ export default function PythonFileTabs(props: {
   }
 
   return (
-    <div class="python-files">
-      <div class="python-tabs" role="tablist" aria-label={t("python.files")} ref={list} onKeyDown={onKeyDown}>
+    <>
+      <div
+        class="python-tabs"
+        role="tablist"
+        aria-label={t("python.files")}
+        ref={list}
+        onKeyDown={onKeyDown}
+      >
         <For each={keys()}>
           {(key) => (
             <button
               type="button"
+              class="fane mono"
               role="tab"
               id={tabId(props.idPrefix, key)}
               aria-selected={props.active === key}
               aria-controls={props.panelId}
               tabindex={props.active === key ? 0 : -1}
-              onClick={() => {
-                setConfirming(false);
-                props.onSelect(key);
-              }}
+              title={key === "" ? t("python.files.startFile", { name: props.mainName }) : undefined}
+              onClick={() => props.onSelect(key)}
             >
+              <Show when={key === ""}>
+                <svg class="startfil" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              </Show>
               {label(key)}
+              <Show when={key === ""}>
+                <span class="skjult"> ({t("python.files.startFileShort")})</span>
+              </Show>
             </button>
           )}
         </For>
@@ -101,7 +118,10 @@ export default function PythonFileTabs(props: {
       <button
         ref={addButton}
         type="button"
-        class="python-link"
+        class="ikonknapp"
+        aria-label={t("python.files.new")}
+        title={t("python.files.new")}
+        aria-haspopup="dialog"
         aria-expanded={adding()}
         onClick={() => {
           setAdding(!adding());
@@ -109,40 +129,16 @@ export default function PythonFileTabs(props: {
           if (adding()) queueMicrotask(() => input?.select());
         }}
       >
-        <span aria-hidden="true">+ </span>
-        {t("python.files.new")}
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
       </button>
-      <span class="python-file-state">{props.status}</span>
-      <Show when={props.active !== "" && !adding()}>
-        <Show
-          when={confirming()}
-          fallback={
-            <button type="button" class="python-link" onClick={() => setConfirming(true)}>
-              {t("python.files.delete", { name: props.active })}
-            </button>
-          }
-        >
-          <span class="python-files-confirm" role="group" aria-label={t("python.files.confirmDelete", { name: props.active })}>
-            <span>{t("python.files.confirmDelete", { name: props.active })}</span>
-            <button
-              type="button"
-              class="python-link python-danger"
-              onClick={() => {
-                setConfirming(false);
-                props.onDelete(props.active);
-              }}
-            >
-              {t("python.files.deleteYes")}
-            </button>
-            <button type="button" class="python-link" onClick={() => setConfirming(false)}>
-              {t("python.files.cancel")}
-            </button>
-          </span>
-        </Show>
-      </Show>
       <Show when={adding()}>
         <form
-          class="python-files-new"
+          ref={form}
+          class="meny python-files-new"
+          role="dialog"
+          aria-label={t("python.files.new")}
           onSubmit={create}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
@@ -156,26 +152,35 @@ export default function PythonFileTabs(props: {
           <input
             ref={input}
             id={inputId}
+            class="felt mono"
             value={props.files.some((n) => n === "data.csv") ? "" : "data.csv"}
             autocomplete="off"
             spellcheck={false}
             aria-invalid={problem() !== null}
             aria-describedby={problem() ? problemId : undefined}
           />
-          <button type="submit">{t("python.files.create")}</button>
-          <button type="button" onClick={() => void props.onImport().then((ok) => ok && setAdding(false))}>
-            {t("python.files.import")}
-          </button>
-          <button type="button" onClick={cancel}>
-            {t("python.files.cancel")}
-          </button>
           <Show when={problem()}>
-            <span id={problemId} class="python-files-problem" role="alert">
+            <span id={problemId} class="python-files-problem liten" role="alert">
               {problem()}
             </span>
           </Show>
+          <div class="knapperad">
+            <button type="submit" class="tekstknapp primar">
+              {t("python.files.create")}
+            </button>
+            <button
+              type="button"
+              class="tekstknapp kant"
+              onClick={() => void props.onImport().then((ok) => ok && setAdding(false))}
+            >
+              {t("python.files.import")}
+            </button>
+            <button type="button" class="tekstknapp" onClick={cancel}>
+              {t("python.files.cancel")}
+            </button>
+          </div>
         </form>
       </Show>
-    </div>
+    </>
   );
 }

@@ -57,6 +57,8 @@ const KEYS = {
     aria: "Control+Y",
     ariaMac: "Meta+Shift+Z",
   },
+  run: { windows: "Ctrl+Enter", mac: "⌘↩", chromebook: "Ctrl+Enter", aria: "Control+Enter", ariaMac: "Meta+Enter" },
+  stop: { windows: "Ctrl+.", mac: "⌘.", chromebook: "Ctrl+.", aria: "Control+.", ariaMac: "Meta+." },
 } satisfies Record<string, Keys>;
 
 export type ShortcutId = keyof typeof KEYS;

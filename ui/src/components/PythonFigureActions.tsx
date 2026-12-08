@@ -1,17 +1,24 @@
-// Figurlinjen under plott og turtle-tegninger: nummer, Kopier og Lagre.
+// Knappene under en figur eller tegning: Kopier, Lagre … og Send til Graf. Tekstknapper uten kant,
+// slik figurkortet i designet har dem. «Vis ferdig» (turtle) står foran når tegningen animeres.
 import { createSignal, type JSX } from "solid-js";
 import { t } from "../i18n";
 
 /** Bildet til en figur eller tegning, til Kopier og Lagre. */
 export type ImageSource = () => Blob | Promise<Blob>;
 
-/** Figurlinjen: «Figur 1 · Kopier · Lagre». Kopier viser «Kopiert» en liten stund. */
+const Icon = (props: { d: string }) => (
+  <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+    <path d={props.d} />
+  </svg>
+);
+
+/** Kopier viser «Kopiert» en liten stund. */
 export function FigureActions(props: {
   n: number;
   png: ImageSource;
   onCopy: (n: number, png: ImageSource) => Promise<boolean>;
   onSave: (n: number, png: ImageSource) => void;
-  /** «Send til grafikk»; mangler når figuren ikke har noen linjer eller punkter. */
+  /** «Send til Graf»; mangler når figuren ikke har noen linjer eller punkter. */
   onSend?: () => void;
   /** Vises foran Kopier og Lagre, for eksempel «Vis ferdig» mens en tegning animeres. */
   children?: JSX.Element;
@@ -24,24 +31,27 @@ export function FigureActions(props: {
     clearTimeout(timer);
     timer = setTimeout(() => setCopied(null), 2500);
   };
+  const figure = () => <span class="visually-hidden"> {t("python.figure", { n: props.n })}</span>;
   return (
-    <figcaption>
-      <span>{t("python.figure", { n: props.n })}</span>
+    <div class="knapperad python-figure-actions">
       {props.children}
-      <button type="button" class="python-link" onClick={copy}>
+      <button type="button" class="tekstknapp" onClick={copy}>
+        <Icon d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
         {copied() === "yes" ? t("python.copied") : copied() === "no" ? t("python.copyFailed") : t("python.copy")}
-        <span class="visually-hidden"> {t("python.figure", { n: props.n })}</span>
+        {figure()}
       </button>
-      <button type="button" class="python-link" onClick={() => props.onSave(props.n, props.png)}>
+      <button type="button" class="tekstknapp" onClick={() => props.onSave(props.n, props.png)}>
+        <Icon d="M12 4v11M7 10l5 5 5-5M5 20h14" />
         {t("python.saveFigure")}
-        <span class="visually-hidden"> {t("python.figure", { n: props.n })}</span>
+        {figure()}
       </button>
       {props.onSend && (
-        <button type="button" class="python-link" onClick={props.onSend}>
+        <button type="button" class="tekstknapp" aria-haspopup="dialog" onClick={props.onSend}>
+          <Icon d="M5 12h14M13 6l6 6-6 6" />
           {t("python.send.button")}
-          <span class="visually-hidden"> {t("python.figure", { n: props.n })}</span>
+          {figure()}
         </button>
       )}
-    </figcaption>
+    </div>
   );
 }

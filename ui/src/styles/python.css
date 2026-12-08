@@ -1,165 +1,156 @@
-/* Python-delappen. Kodefarger fra designsystemet: nøkkelord i matte, tall og strenger i fysikk.
-   Kontrasten er regnet av tokenene (minst 4,5:1 mot flate i begge tema). */
+/* Python-delappen: to kort med en delelinje mellom (designets Python.dc.html). Fargene og målene kommer
+   fra tokenene i design/tokens.css; klassene .kort, .korthode, .fane, .kode m.fl. fra design/components.css.
+   Kodefarger: nøkkelord i matte, tall og strenger i fysikk, kommentarer i blekk-dempet. */
 :root {
-  --code-font: var(--font-mono);
-  --wait: var(--matte);
-  --wait-soft: var(--matte-flate);
-  --field-line: var(--kontur);
   --syn-keyword: var(--matte);
   --syn-string: var(--fysikk);
   --syn-number: var(--fysikk);
   --syn-def: var(--blekk);
-  --syn-comment: var(--muted);
-  --code-active-line: var(--papir);
+  --syn-comment: var(--blekk-dempet);
   --code-selection: color-mix(in srgb, var(--matte) 24%, var(--flate));
 }
 
+/* Python har to kort og en delelinje i stedet for ett kort rundt hele panelet. */
+.workspace > .panel-python {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
 .python-panel {
-  --code-size: 15px;
+  --code-size: 17px;
+  --code-line: 28px;
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
-  flex-direction: column;
-  background: var(--panel);
   container-type: inline-size;
 }
 
-/* Dobbel fokusring: en smal ring i flatefargen innerst og fokusfargen ytterst, så ringen synes også
-   rundt den fylte Kjør-knappen (fokus mot --accent har bare 1,1:1). */
-.python-panel :focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--surface);
+/* Storskjerm (Visning → Storskjerm) gir 26/40 px kode og linjebryting. */
+:root[data-storskjerm] .python-panel {
+  --code-size: 26px;
+  --code-line: 40px;
 }
 
-.python-panel button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 2.5rem;
-  padding: 0 14px;
-  border: 1px solid var(--field-line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
+:root[data-storskjerm] .python-panel .cm-editor.cm-focused .cm-cursor {
+  border-left-width: 4px;
 }
 
-.python-panel button:hover:not([aria-disabled="true"]) {
-  background: var(--panel);
+.python-code-card,
+.python-result-card {
+  min-width: 0;
 }
 
-.python-panel button[aria-disabled="true"] {
-  opacity: 0.55;
-  cursor: default;
+.python-code-card {
+  flex: var(--split-code, 55) 1 0;
 }
 
-.python-panel kbd {
-  font-family: inherit;
-  font-size: 0.8em;
-  opacity: 0.85;
+.python-result-card {
+  flex: var(--split-output, 45) 1 0;
 }
 
-.python-split {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, var(--split-code, 1fr)) 12px minmax(0, var(--split-output, 1fr));
-  padding: 12px;
+/* Dobbeltklikk på delelinjen: resultatet får hele bredden. */
+.python-panel[data-full] .python-code-card {
+  display: none;
 }
 
-/* Skillelinjen: 12 px å treffe, en synlig strek i midten (kontrast 4,5:1 mot flaten). */
-.python-splitter {
-  position: relative;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-/* Et kort grep midt på, og hele linjen i aksentfarge ved peker eller fokus. */
-.python-splitter::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 4px;
-  width: 4px;
-  height: 3rem;
-  transform: translateY(-50%);
-  border-radius: 2px;
-  background: var(--field-line);
-}
-
-.python-splitter:hover::before,
-.python-splitter:focus-visible::before {
-  top: 0;
-  height: 100%;
-  transform: none;
-  background: var(--accent);
-}
-
-.python-panel .python-splitter:focus-visible {
-  outline-offset: -1px;
-}
-
-.python-side {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* Smale vinduer og høy zoom: koden øverst, kjørestripen og resultatet under. */
+/* Smale vinduer og høy zoom, eller valgt «Over hverandre»: kortene kommer under hverandre. */
 @container (max-width: 900px) {
-  .python-panel[data-layout="auto"] .python-split {
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: minmax(16rem, auto);
-    row-gap: 12px;
+  .python-panel[data-layout="auto"] {
+    flex-direction: column;
+    gap: 12px;
     overflow: auto;
+  }
+
+  .python-panel[data-layout="auto"] .python-code-card,
+  .python-panel[data-layout="auto"] .python-result-card {
+    flex: 0 0 auto;
+    min-height: 420px;
   }
 
   .python-panel[data-layout="auto"] .python-splitter {
     display: none;
   }
+
+  .python-panel[data-layout="auto"][data-full] .python-code-card {
+    display: flex;
+  }
 }
 
-.python-panel[data-layout="stacked"] .python-split {
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: minmax(16rem, 1fr);
-  row-gap: 12px;
+.python-panel[data-layout="stacked"] {
+  flex-direction: column;
+  gap: 12px;
   overflow: auto;
 }
 
-/* Storskjerm: tykkere markør og tydeligere aktiv linje (skriftstørrelse og linjebryting settes i koden). */
-.python-panel[data-large] .cm-editor.cm-focused .cm-cursor {
-  border-left-width: 4px;
+.python-panel[data-layout="stacked"] .python-code-card,
+.python-panel[data-layout="stacked"] .python-result-card {
+  flex: 0 0 auto;
+  min-height: 420px;
 }
 
-.python-panel[data-large] .cm-activeLine {
-  box-shadow: inset 3px 0 0 var(--accent);
+.python-panel[data-layout="stacked"][data-full] .python-code-card {
+  display: flex;
 }
 
-/* Visning */
+/* Editorhodet */
+.python-head {
+  position: relative;
+  padding-left: 8px;
+}
+
+.python-tabs {
+  align-self: stretch;
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.python-strip-gap {
+  flex: 1 1 auto;
+}
+
+.python-strip-wrap {
+  display: contents;
+}
+
+.python-menu,
 .python-view {
   position: relative;
 }
 
+.python-menu-panel,
 .python-view-panel {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
   z-index: 20;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
+}
+
+.python-menu-panel {
+  min-width: 280px;
+}
+
+.python-view-panel {
   width: min(24rem, 80vw);
   max-height: 70vh;
   overflow: auto;
-  display: flex;
-  flex-direction: column;
   gap: 10px;
   padding: 12px 14px;
-  border: 1px solid var(--field-line);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}
+
+.python-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.python-confirm p {
+  margin: 0;
 }
 
 .python-view-set {
@@ -173,7 +164,7 @@
 
 .python-view-set legend {
   padding: 0 0 4px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .python-view-row {
@@ -187,7 +178,7 @@
   width: 1.15rem;
   height: 1.15rem;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--matte);
 }
 
 .python-view-row input[aria-disabled="true"],
@@ -197,286 +188,213 @@
 
 .python-view-help {
   grid-column: 2;
-  color: var(--muted);
+  color: var(--blekk-dempet);
   font-size: 0.9em;
 }
 
-/* Dokumentlinjen */
-.python-docbar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 2.5rem;
-}
-
-/* Filene: faner over editoren, «Ny fil» og sletting. */
-.python-file {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  min-width: 0;
-}
-
-.python-files {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  min-width: 0;
-}
-
-.python-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.python-panel .python-tabs [role="tab"] {
-  min-height: 2rem;
-  padding: 0 10px;
-  border-color: var(--line);
-  background: var(--panel);
-  color: var(--muted);
-}
-
-.python-panel .python-tabs [role="tab"][aria-selected="true"] {
-  border-color: var(--field-line);
-  border-bottom: 3px solid var(--accent);
-  background: var(--surface);
-  color: var(--ink);
-  font-weight: 600;
-}
-
+/* «+»: nytt filnavn i et lite panel under hodet. */
 .python-files-new {
-  flex-basis: 100%;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.python-files-new input {
-  min-height: 2.25rem;
-  min-width: 10rem;
-  padding: 0 8px;
-  border: 1px solid var(--field-line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  font-family: var(--code-font);
+  position: absolute;
+  left: 12px;
+  top: calc(100% + 4px);
+  z-index: 20;
+  width: min(26rem, 92%);
+  padding: 12px;
+  gap: 8px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
 }
 
 .python-files-problem {
-  flex-basis: 100%;
-  color: var(--danger);
-}
-
-.python-files-confirm {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.python-panel .python-link.python-danger {
-  color: var(--danger);
-}
-
-.python-file-el {
-  font-family: system-ui, sans-serif;
-  color: var(--muted);
-}
-
-.python-file-state {
-  color: var(--muted);
-  font-size: 0.9em;
-}
-
-.python-font {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.python-font-size {
-  min-width: 3.5em;
-  text-align: center;
-  color: var(--muted);
+  color: var(--blekk);
+  padding: 6px 8px;
+  border-radius: var(--radius-s);
+  background: var(--fysikk-flate);
 }
 
 /* Editoren */
 .python-editor {
   flex: 1;
-  min-height: 12rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
+  min-height: 0;
   overflow: hidden;
-}
-
-.python-editor:focus-within {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+  background: var(--flate);
 }
 
 .python-code {
   height: 100%;
 }
 
-.python-editor-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9em;
-}
-
-/* Kjørestripen */
-.python-strip {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-height: 2.5rem;
-}
-
-.python-panel .python-run {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-
-.python-panel .python-run:hover:not([aria-disabled="true"]) {
-  background: var(--accent);
-  filter: brightness(1.08);
-}
-
-.python-panel .python-stop:not([aria-disabled="true"]) {
-  border-color: var(--danger);
-  color: var(--danger);
-  font-weight: 600;
-}
-
-.python-btn-icon {
-  font-size: 0.8em;
-}
-
-.python-phase {
+.python-position {
   margin-left: auto;
+}
+
+.python-leave-hint {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-weight: 600;
+  gap: 4px;
 }
 
-.python-phase-shape {
-  display: inline-grid;
-  place-items: center;
-  width: 1.5em;
-  height: 1.5em;
-  border-radius: 50%;
-}
-
-.python-phase-running .python-phase-shape {
-  color: var(--accent);
-}
-
-.python-phase-waiting {
-  color: var(--wait);
-}
-
-.python-phase-error .python-phase-shape,
-.python-phase-failed .python-phase-shape {
-  color: var(--accent-ink);
-  background: var(--danger);
+/* Resultathodet */
+.python-strip {
+  gap: 12px;
+  padding-left: 12px;
 }
 
 .python-phase-hint {
-  flex-basis: 100%;
-  text-align: right;
-  font-weight: normal;
-  color: var(--muted);
+  max-width: 14em;
 }
 
-/* Resultatet: ett ark med merker i margen */
+/* Resultatet: utskrift i mono, kort for figurer og feil */
 .python-console-wrap {
   position: relative;
   flex: 1;
-  min-height: 12rem;
+  min-height: 0;
   display: flex;
 }
 
 .python-console {
   flex: 1;
+  min-width: 0;
   overflow: auto;
-  padding: 12px 12px 12px 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  font-family: var(--code-font);
   font-size: var(--code-size);
-  line-height: 1.5;
+  line-height: var(--code-line);
   font-variant-ligatures: none;
 }
 
+.python-console:focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: -3px;
+}
+
+.python-console > * {
+  flex: none;
+}
+
 .python-el {
-  position: relative;
   margin: 0;
-  padding-left: 3rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.python-el[data-mark]::before {
-  content: attr(data-mark);
-  content: attr(data-mark) / "";
-  position: absolute;
-  left: 0;
-  width: 2.5rem;
-  text-align: center;
-  color: var(--muted);
-}
-
+/* Feilutskrift (stderr) er ikke rød: en strek til venstre skiller den fra vanlig utskrift. */
 .python-stderr {
-  color: var(--danger);
+  padding-left: 12px;
+  border-left: 3px solid var(--penn);
 }
 
 .python-answer {
-  color: var(--wait);
+  color: var(--matte);
   font-weight: 700;
 }
 
-.python-answer::before,
-.python-answer-form::before {
-  color: var(--wait) !important;
-}
-
-.python-figure,
-.python-error-el,
-.python-end,
+.python-file-el,
+.python-stale,
 .python-truncated {
-  margin: 12px 0;
+  font-family: var(--font-tekst);
+  color: var(--blekk-dempet);
+  font-size: 16px;
+  line-height: 1.45;
 }
 
-.python-figure img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  border-radius: 4px;
-  /* Plott står alltid på hvitt ark, også i mørkt tema. */
-  background: #fff;
+.python-stale {
+  margin: 0;
+  font-style: italic;
 }
 
-.python-figure figcaption {
+.python-empty {
+  flex: 1 1 auto;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-family: system-ui, sans-serif;
-  font-size: 0.85em;
-  color: var(--muted);
-  margin-top: 4px;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  font-family: var(--font-tekst);
+}
+
+.python-empty .ik {
+  width: 40px;
+  height: 40px;
+  stroke-width: 1.6;
+  color: var(--blekk-dempet);
+}
+
+.python-empty-title {
+  margin: 0;
+  font: 700 20px/1.3 var(--font-display);
+}
+
+.python-empty .hjelp {
+  max-width: 22em;
+}
+
+/* Input: appens inntastingsfelt med den runde ↑-knappen */
+.python-answer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.python-to-end {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  background: var(--flate);
+}
+
+.python-to-answer {
+  border-color: var(--matte);
+  background: var(--matte-flate);
+}
+
+/* Figurkortet */
+.python-figure {
+  margin: 0;
+}
+
+.python-figure-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.python-figure-title {
+  font: 700 17px/1.3 var(--font-tekst);
+}
+
+.python-figure img,
+.python-figure-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-s);
+  /* Plott står alltid på hvitt ark, også i mørkt tema. */
+  background: var(--py-bakgrunn);
+}
+
+.python-figure-actions {
+  gap: 4px;
+  margin-left: -12px;
+}
+
+.python-custom-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.python-custom-body p {
+  margin: 0;
+}
+
+.python-custom-links {
+  gap: 4px 20px;
+}
+
+.python-custom-code {
+  margin: 0;
+  font-size: 15px;
+  white-space: pre-wrap;
 }
 
 /* Turtle: lerretet skaleres ned i smale felt, men aldri opp. */
@@ -484,137 +402,51 @@
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-s);
 }
 
-/* Små tekstknapper ved figurene: understreket tekst, men fortsatt 24 px å treffe (WCAG 2.5.8). */
-.python-panel .python-link {
-  min-height: 1.5rem;
-  padding: 0 4px;
-  border: none;
-  background: none;
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  font: inherit;
+/* Feilkortet: fysikk-flate og penn, aldri rødt. */
+.python-error-el {
+  margin: 0;
 }
 
-.python-panel .python-link:hover {
-  background: var(--panel);
-}
-
-.python-panel .python-copy {
-  min-width: 10rem;
-  justify-content: center;
-}
-
-.python-end,
-.python-truncated,
-.python-empty,
-.python-stale {
-  font-family: system-ui, sans-serif;
-  color: var(--muted);
-}
-
-.python-empty,
-.python-stale {
-  margin: 0 0 12px;
-  padding-left: 3rem;
-}
-
-.python-stale {
-  font-style: italic;
-}
-
-.python-answer-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding-top: 4px;
-  padding-bottom: 4px;
-  background: var(--wait-soft);
-  border-radius: 6px;
-}
-
-.python-answer-form input {
-  flex: 1;
-  min-width: 8rem;
-  min-height: 2.5rem;
-  border: 2px solid var(--wait);
-  border-radius: 6px;
-  padding: 0 8px;
-  background: var(--surface);
-  font-family: var(--code-font);
-  font-size: var(--code-size);
-}
-
-.python-answer-help {
-  flex-basis: 100%;
-  font-family: system-ui, sans-serif;
-  font-size: 0.85em;
-  color: var(--ink);
-}
-
-.python-to-end {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-}
-
-.python-panel .python-to-answer {
-  border: 2px solid var(--wait);
-  background: var(--wait-soft);
-  color: var(--wait);
-  font-weight: 700;
-}
-
-/* Feilkortet: en rød strek og et merke, teksten i vanlig blekk. */
 .python-error {
-  border-left: 4px solid var(--danger);
-  padding: 4px 0 4px 12px;
-  font-family: system-ui, sans-serif;
   white-space: normal;
-}
-
-.python-error-el::before {
-  color: var(--danger) !important;
-  font-weight: 700;
 }
 
 .python-error-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.python-error-head .ik {
+  flex: none;
+  margin-top: 3px;
+  color: var(--penn);
 }
 
 .python-error h3 {
   margin: 0;
-  font-size: 1.05em;
+  font: 700 20px/1.3 var(--font-display);
 }
 
-.python-error p {
-  margin: 6px 0 0;
-}
-
-.python-error code,
-.python-error pre {
-  font-family: var(--code-font);
-}
-
+.python-error > p,
+.python-error-actions,
 .python-error-original {
-  color: var(--muted);
+  margin: 0;
+  padding-left: 34px;
 }
 
-.python-error details {
-  margin-top: 6px;
+.python-error-actions .tekstknapp {
+  background: var(--flate);
 }
 
-.python-error pre {
-  margin: 6px 0 0;
+.python-error-original pre {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
   white-space: pre-wrap;
 }
 
@@ -649,8 +481,3 @@
   opacity: 0.8;
 }
 
-/* Program-menyen */
-.python-program-panel {
-  display: grid;
-  gap: 0.25rem;
-}
