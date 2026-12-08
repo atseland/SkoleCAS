@@ -85,6 +85,61 @@ describe("CAS og kalkulator i nettleseren", () => {
     }
   });
 
+  it("a = 3 er en definisjon som standard, så a + 1 gir 4", async () => {
+    await t.app("CAS");
+    await enter(1, "a = 3");
+    await enter(2, "a + 1");
+    await expect(["a = 3", "4"], "definisjonen brukes");
+    assert.equal((await line(1).locator(".cas-tag").innerText()).trim(), "Definisjon");
+  });
+
+  it("spør «Mente du:» når navnet er brukt før, og husker valget gjennom lagring", async () => {
+    await t.app("CAS");
+    const ask = (row) => line(row).getByRole("group", { name: "Mente du:" });
+    await enter(1, "a = 3");
+    await enter(2, "a + 1");
+    await enter(3, "a = 5");
+    await ask(3).waitFor();
+    assert.equal((await line(3).locator(".cas-tag").innerText()).trim(), "Uklart");
+    assert.equal(await ask(1).count(), 0, "den første raden er klar");
+    await ask(3).getByRole("button", { name: "Likning i a", exact: true }).waitFor();
+    await ask(3).getByRole("button", { name: "Definer a = 5", exact: true }).click();
+    await t.until(async () => (await rows())[2].interpretation?.reading === "definition", "valget");
+    assert.equal(await ask(3).count(), 0, "spørsmålet er besvart");
+    assert.equal((await rows())[2].input, "a = 5", "inntastingen er uendret");
+    await enter(4, "a + 1");
+    await expect(["a = 3", "4", "a = 5", "6"], "a er omdefinert");
+
+    await t.rpc("test_set_dialog_path", { name: "tolkning.skcas" });
+    await t.rpc("save", { saveAs: true });
+    await t.rpc("new_document", {});
+    await t.rpc("open", {});
+    await t.until(async () => (await rows()).length === 4, "filen er åpnet");
+    assert.equal((await rows())[2].interpretation?.reading, "definition");
+    assert.deepEqual((await outputs()).slice(2), ["a = 5", "6"]);
+  });
+
+  it("lappen byttes mellom definisjon og likning, og kan nås med tastatur", async () => {
+    await t.app("CAS");
+    await enter(1, "a = 3");
+    await enter(2, "a + 1");
+    await expect(["a = 3", "4"], "før byttet");
+    const tag = line(1).getByRole("button", { name: /^Definisjon/ });
+    assert.equal(await tag.getAttribute("aria-haspopup"), "menu");
+    const box = await tag.boundingBox();
+    assert.ok(box.width >= 24 && box.height >= 24, "trykkflate på minst 24 × 24");
+    await tag.focus();
+    await t.page.keyboard.press("Enter");
+    await t.page.getByRole("menu", { name: "Hvordan raden leses" }).waitFor();
+    await t.page.getByRole("menuitemradio", { name: "Likning", exact: true }).click();
+    await t.until(async () => (await rows())[0].interpretation?.reading === "equation", "byttet");
+    assert.equal((await line(1).locator(".cas-tag").innerText()).trim(), "Likning");
+    await expect(["a = 3", "a + 1"], "a er ikke lenger definert");
+    await line(1).getByRole("button", { name: /^Likning/ }).click();
+    await t.page.getByRole("menuitemradio", { name: "Definisjon", exact: true }).click();
+    await expect(["a = 3", "4"], "tilbake til definisjon");
+  });
+
   it("husker definisjoner, løser andregradslikningen og substituerer", async () => {
     await t.app("CAS");
     await enter(1, "a := 5");

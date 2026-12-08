@@ -82,10 +82,10 @@ pub use appdata::{AppNotice, NoticeKind};
 pub use conic::{ConicDto, ConicSubtype};
 pub use dto::{CalcDto, CalcResult, CalcTranslation};
 pub use dto::{
-    CasMode, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList, ErrorDto,
-    Extremum, GraphicsFrame, InputResult, NextPickDto, ObjectDto, ObjectKind, PickDto, RecentDto,
-    ResultLine, ResultSign, SliderDto, Style, SuggestionDto, SuggestionResult, ToolClick,
-    ToolResult, ToolStatus, ValueDto, Viewport,
+    CasMode, CasReading, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList,
+    ErrorDto, Extremum, GraphicsFrame, InputResult, InterpretationDto, NextPickDto, ObjectDto,
+    ObjectKind, PickDto, RecentDto, ResultLine, ResultSign, SliderDto, Style, SuggestionDto,
+    SuggestionResult, ToolClick, ToolResult, ToolStatus, ValueDto, Viewport,
 };
 pub use exam::{ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary, exam_clock};
 pub use exam_policy::ExamRules;

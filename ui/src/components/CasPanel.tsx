@@ -1,7 +1,7 @@
 // CAS-visningen: nummererte rader med hver sin inntasting og sitt svar. `$n` følger svaret på rad
 // n, `#n` kopierer det. Alt regnes ut i Rust.
 import { createEffect, createSignal, Index, Show } from "solid-js";
-import { api, type CasMode } from "../api";
+import { api, type CasMode, type Interpretation } from "../api";
 import { documentEpoch, onNewDocument } from "../documentScope";
 import { errorText, t, type Key } from "../i18n";
 import { insert } from "../keyboard";
@@ -41,6 +41,7 @@ export default function CasPanel() {
   const [error, setError] = createSignal<RowFailure>();
   const [substituting, setSubstituting] = createSignal<number>();
   const [more, setMore] = createSignal<{ x: number; y: number; row: number }>();
+  const [reading, setReading] = createSignal<{ x: number; y: number; row: number }>();
   /** Utregningene kjøres i rekkefølge, så en Enter som kommer tett ikke går tapt. */
   const evaluations = serial();
 
@@ -194,6 +195,22 @@ export default function CasPanel() {
     else setError(undefined);
   }
 
+  /** Velg hvordan raden leses; inntastingen står som den er. */
+  async function interpret(row: number, choice: Interpretation | undefined) {
+    const result = await change(api.casInterpret(row, choice));
+    if (result?.status === "error") setError({ ...result, source: text(row), row });
+    else setError(undefined);
+  }
+
+  const readingItems = (row: number): MenuItem[] => {
+    const now = casRows()[row - 1]?.interpretation?.reading;
+    return (["definition", "equation"] as const).map((choice) => ({
+      label: t(choice === "definition" ? "cas.tag.definition" : "cas.tag.equation"),
+      checked: now === choice,
+      run: () => void interpret(row, choice),
+    }));
+  };
+
   function substitute(variable: string, value: string) {
     const row = substituting()!;
     setSubstituting(undefined);
@@ -345,12 +362,77 @@ export default function CasPanel() {
                         </Clip>
                       </Show>
                       {/* Hvordan inntastingen ble tolket; står i DOM-rekkefølge etter svaret. */}
-                      <Show when={slot().defines || slot().equation}>
-                        <span class="cas-tag" classList={{ definisjon: !!slot().defines }}>
-                          {slot().defines ? t("cas.tag.definition") : t("cas.tag.equation")}
-                        </span>
+                      <Show
+                        when={slot().interpretation}
+                        fallback={
+                          <Show when={slot().defines || slot().equation}>
+                            <span class="cas-tag" classList={{ definisjon: !!slot().defines }}>
+                              {slot().defines ? t("cas.tag.definition") : t("cas.tag.equation")}
+                            </span>
+                          </Show>
+                        }
+                      >
+                        {(found) => (
+                          <Show
+                            when={found().reading !== "ask"}
+                            fallback={<span class="cas-tag uklart">{t("cas.tag.unclear")}</span>}
+                          >
+                            <button
+                              type="button"
+                              class="cas-tag cas-tag-valg"
+                              classList={{ definisjon: found().reading === "definition" }}
+                              aria-haspopup="menu"
+                              aria-expanded={reading()?.row === row}
+                              aria-label={t("cas.tag.change", {
+                                tag: t(
+                                  found().reading === "definition"
+                                    ? "cas.tag.definition"
+                                    : "cas.tag.equation",
+                                ),
+                              })}
+                              onPointerDown={(e) => e.preventDefault()}
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={(e) => {
+                                const box = e.currentTarget.getBoundingClientRect();
+                                setReading({ x: box.left, y: box.bottom + 4, row });
+                              }}
+                            >
+                              {found().reading === "definition"
+                                ? t("cas.tag.definition")
+                                : t("cas.tag.equation")}
+                              <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="m6 9 6 6 6-6" />
+                              </svg>
+                            </button>
+                          </Show>
+                        )}
                       </Show>
                     </div>
+                    <Show when={slot().interpretation?.reading === "ask"}>
+                      <div
+                        class="cas-ask"
+                        role="group"
+                        aria-label={t("cas.ask.label")}
+                        onPointerDown={(e) => e.preventDefault()}
+                        onMouseDown={(e) => e.preventDefault()}
+                      >
+                        <span class="hint">{t("cas.ask.label")}</span>
+                        <button
+                          type="button"
+                          class="tekstknapp kant"
+                          onClick={() => void interpret(row, "definition")}
+                        >
+                          {t("cas.ask.define", { text: slot().input.trim() })}
+                        </button>
+                        <button
+                          type="button"
+                          class="tekstknapp kant"
+                          onClick={() => void interpret(row, "equation")}
+                        >
+                          {t("cas.ask.equation", { variable: slot().interpretation!.variable })}
+                        </button>
+                      </div>
+                    </Show>
                     <Show when={slot().fromFigure}>
                       {(figure) => <Note class="hint cas-figure" note={figure()} />}
                     </Show>
@@ -463,6 +545,17 @@ export default function CasPanel() {
             label={t("cas.more")}
             items={moreItems(at().row)}
             onClose={() => setMore(undefined)}
+          />
+        )}
+      </Show>
+      <Show when={reading()}>
+        {(at) => (
+          <ContextMenu
+            x={at().x}
+            y={at().y}
+            label={t("cas.tag.menu")}
+            items={readingItems(at().row)}
+            onClose={() => setReading(undefined)}
           />
         )}
       </Show>

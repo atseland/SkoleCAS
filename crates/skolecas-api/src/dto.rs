@@ -389,6 +389,10 @@ pub struct CasRowDto {
     /// Raden er en likning som er regnet ut uten å bli løst; grensesnittet merker den «Likning».
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub equation: bool,
+    /// Raden kan leses både som definisjon og som likning (`a = 3`); `None` for alle andre rader.
+    /// Grensesnittet viser lappen med et valg, og «Mente du:» når lesingen er uklar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interpretation: Option<InterpretationDto>,
     /// Forklaringen under svaret: hva en tom løsningsmengde betyr (brukes i utskriften).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<ErrorDto>,
@@ -397,6 +401,25 @@ pub struct CasRowDto {
     /// er ikke med. En rad som viser til svaret på en annen med `$n`, arver merket.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_figure: Option<ErrorDto>,
+}
+
+/// Hvordan en rad som både kan være en definisjon og en likning, leses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CasReading {
+    Definition,
+    Equation,
+    /// Reglene avgjør ikke; grensesnittet spør eleven.
+    Ask,
+}
+
+/// Lesingen av en rad som kan være både definisjon og likning.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InterpretationDto {
+    pub reading: CasReading,
+    /// Variabelen en likning løses i: navnet, eller parameteren til en funksjon.
+    pub variable: String,
 }
 
 /// Svaret fra `cas_eval`.

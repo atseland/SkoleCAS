@@ -89,6 +89,7 @@ pub const WRITE_COMMANDS: &[&str] = &[
     "calc_run",
     "cas_delete",
     "cas_eval",
+    "cas_interpret",
     "cas_show",
     "conic_form",
     "customtool_copy",

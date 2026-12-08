@@ -6,7 +6,7 @@ use skolecas_expr::msg;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use skolecas_doc::Document;
+use skolecas_doc::{Document, Interpretation};
 use skolecas_expr::{Expr, Span};
 use skolecas_geo::{
     Construction, DeferPolicy, GeoError, ObjectId, Point2, Sliders, Suggestion, Tool, ToolOutcome,

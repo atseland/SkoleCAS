@@ -170,6 +170,19 @@ export type CasMode = "exact" | "numeric" | "solve" | "factor" | "expand" | "der
 /** Hvor godt utfallet av en CAS-rad er. */
 export type CasStatus = "ok" | "error";
 
+/** Hvordan en rad som både kan være en definisjon og en likning, leses. */
+export type CasReading = "definition" | "equation" | "ask";
+
+/** Lesingen av en rad som kan være både definisjon og likning. */
+export interface CasInterpretation {
+  reading: CasReading;
+  /** Variabelen en likning løses i: navnet, eller parameteren til en funksjon. */
+  variable: string;
+}
+
+/** Valget som er lagret for en CAS-rad som både kan være en definisjon og en likning. */
+export type Interpretation = "definition" | "equation";
+
 /** En nummerert rad i CAS-visningen. */
 export interface CasRow {
   /** Radnummeret, fra 1. Brukes i `$n`. */
@@ -198,6 +211,11 @@ export interface CasRow {
   defines?: string;
   /** Raden er en likning som er regnet ut uten å bli løst; grensesnittet merker den «Likning». */
   equation?: boolean;
+  /**
+   * Raden kan leses både som definisjon og som likning (`a = 3`); `None` for alle andre rader.
+   * Grensesnittet viser lappen med et valg, og «Mente du:» når lesingen er uklar.
+   */
+  interpretation?: CasInterpretation;
   /** Forklaringen under svaret: hva en tom løsningsmengde betyr (brukes i utskriften). */
   note?: EngineError;
   /**

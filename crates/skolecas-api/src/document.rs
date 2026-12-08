@@ -4,7 +4,7 @@ use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::{
-    AngleUnit, CasOutput, CasRow, Document, LabelMode, LineDash, ObjectRecord,
+    AngleUnit, CasOutput, CasRow, Document, Interpretation, LabelMode, LineDash, ObjectRecord,
     PointStyle as DocPoint, Style as DocStyle, UnknownFields,
 };
 use skolecas_expr::Message;
@@ -81,6 +81,8 @@ fn api_mode(mode: skolecas_doc::CasMode) -> CasMode {
 
 /// Skiller operasjonen fra navnet på objektet raden vises som i merket på en rad.
 const SHOWN: char = '|';
+/// Etter navnet i merket: valget mellom definisjon (`d`) og likning (`e`).
+const CHOICE: char = '~';
 
 /// CAS-radene lagres i objektmodellen, så de følger samme angrelogg.
 pub(crate) fn text_row(row: &Row) -> TextRow {
@@ -92,6 +94,10 @@ pub(crate) fn text_row(row: &Row) -> TextRow {
         tag.push(SHOWN);
         tag.push_str(name);
     }
+    if let Some(choice) = row.interpretation {
+        tag.push(CHOICE);
+        tag.push(if choice == Interpretation::Definition { 'd' } else { 'e' });
+    }
     TextRow { input: row.input.clone(), tag }
 }
 
@@ -99,15 +105,21 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
     c.rows()
         .iter()
         .map(|r| {
-            let (mode, graphics) = match r.tag.split_once(SHOWN) {
+            let (tag, interpretation) = match r.tag.rsplit_once(CHOICE) {
+                Some((tag, "d")) => (tag, Some(Interpretation::Definition)),
+                Some((tag, "e")) => (tag, Some(Interpretation::Equation)),
+                _ => (r.tag.as_str(), None),
+            };
+            let (mode, graphics) = match tag.split_once(SHOWN) {
                 Some((mode, name)) => (mode, Some(name.to_owned())),
-                None => (r.tag.as_str(), None),
+                None => (tag, None),
             };
             Row {
                 input: r.input.clone(),
                 mode: serde_json::from_value(Value::String(mode.to_owned()))
                     .unwrap_or(CasMode::Exact),
                 graphics,
+                interpretation,
             }
         })
         .collect()
@@ -278,6 +290,7 @@ pub(crate) fn write(
             input: row.input,
             mode: doc_mode(row.mode),
             graphics: row.graphics,
+            interpretation: row.interpretation,
             output: result.output.as_ref().map(|o| CasOutput {
                 text: o.text.clone(),
                 latex: Some(o.latex.clone()),
@@ -375,6 +388,7 @@ fn read_content(document: &Document) -> Result<Construction, Message> {
                 input: r.input.clone(),
                 mode: api_mode(r.mode),
                 graphics: r.graphics.clone(),
+                interpretation: r.interpretation,
             })
         })
         .collect();

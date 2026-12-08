@@ -66,6 +66,33 @@
   color: var(--matte);
 }
 
+/* Lappen er en knapp når eleven kan bytte hvordan raden leses. */
+.cas-row .cas-tag-valg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.cas-row .cas-tag-valg:hover {
+  border-color: var(--kontur);
+}
+
+.cas-row .cas-tag.uklart {
+  border-color: var(--kontur);
+  color: var(--blekk);
+}
+
+/* «Mente du:» med de to lesingene under svaret. */
+.cas-row .cas-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+
 .cas-row .cas-side {
   display: flex;
   flex-direction: column;

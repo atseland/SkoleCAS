@@ -55,7 +55,12 @@ impl Session {
             Err(e) => return *row_failure(text, e),
         };
         let graphics = rows.get(row - 1).and_then(|r| r.graphics.clone());
-        let saved = Row { input: text.clone(), mode, graphics };
+        // Valget gjelder inntastingen det ble gjort for.
+        let interpretation = rows
+            .get(row - 1)
+            .filter(|r| r.input == text && r.mode == mode)
+            .and_then(|r| r.interpretation);
+        let saved = Row { input: text.clone(), mode, graphics, interpretation };
         if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
         }
@@ -89,6 +94,25 @@ impl Session {
         }
         let text = rows[row - 1].input.clone();
         match self.change_rows(rows, |c, rows| cas_rows::set_shown(c, rows, row, shown, sliders)) {
+            Ok(()) => self.row_result(row),
+            Err(e) => input_failure(geo_error(&e, None), &text),
+        }
+    }
+
+    /// Velg om rad `row` (fra 1) er en definisjon eller en likning, eller fjern valget (`None`) så
+    /// reglene gjelder igjen. Inntastingen er uendret; valget er ett angresteg.
+    pub fn cas_interpret(&mut self, row: usize, choice: Option<Interpretation>) -> CasResult {
+        self.end_gesture();
+        let mut rows = document::rows(&self.construction);
+        if row == 0 || row > rows.len() {
+            return input_failure(msg!("cas.unknownRowUnnamed"), "");
+        }
+        let text = rows[row - 1].input.clone();
+        rows[row - 1].interpretation = choice;
+        match self.change_rows(rows, |c, rows| {
+            cas_rows::sync(c, rows, row);
+            Ok(())
+        }) {
             Ok(()) => self.row_result(row),
             Err(e) => input_failure(geo_error(&e, None), &text),
         }

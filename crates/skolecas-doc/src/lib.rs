@@ -19,8 +19,9 @@ pub use file::{FILE_EXTENSION, from_bytes, load, migrate, save, to_bytes, write_
 pub use limits::{MAX_CELLS, MAX_PYTHON_FILE_BYTES, MAX_PYTHON_FILES};
 pub use model::{
     AngleUnit, Camera, CasMode, CasOutput, CasRow, Document, FormatVersion, GraphicsView, GridType,
-    LabelMode, Labeling, Language, Layout, LineDash, Metadata, ObjectRecord, Panel, PointStyle,
-    Rounding, RoundingMode, Settings, Style, SubApp, UnknownFields, View3d, ViewportBounds, Views,
+    Interpretation, LabelMode, Labeling, Language, Layout, LineDash, Metadata, ObjectRecord, Panel,
+    PointStyle, Rounding, RoundingMode, Settings, Style, SubApp, UnknownFields, View3d,
+    ViewportBounds, Views,
 };
 pub use python::{
     FILE_TYPES as PYTHON_FILE_TYPES, MAIN_PROGRAM as PYTHON_MAIN, PythonFile, PythonProgram,
