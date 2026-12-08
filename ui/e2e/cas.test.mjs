@@ -506,6 +506,9 @@ describe("CAS og kalkulator i nettleseren", () => {
 
   it("S⇔D bytter svaret mellom eksakt og desimal, og angre virker", async () => {
     await t.app("CAS");
+    // Tre desimaler, så ≈ 11,211 er svaret i desimalform.
+    const before = (await t.rpc("view_state")).settings;
+    await t.rpc("set_settings", { settings: { ...before, rounding: { mode: "decimals", digits: 3 } } });
     for (const text of ["A = (0, 0)", "B = (4, 0)", "C = (2, 3)", "T = Mangekant(A, B, C)"]) {
       await t.rpc("eval_input", { text });
     }
@@ -525,10 +528,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     await button.evaluate((el) => (el.style.display = ""));
 
     await flip.click();
-    await t.until(async () => /^11\.2111/.test((await answer()).value.text), "desimalformen");
+    await t.until(async () => (await answer()).value.text === "11.211", "desimalformen");
     assert.equal((await answer()).sign, "approx");
     await line(1).locator("output math").first().waitFor();
-    assert.match(await line(1).locator("output").innerText(), /11[.,]2111/);
+    assert.match(await line(1).locator("output").innerText(), /11[.,]211/);
 
     await t.rpc("undo");
     await t.until(async () => /sqrt\(13\)/.test((await answer()).value.text), "angret til eksakt");

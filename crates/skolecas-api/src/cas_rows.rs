@@ -606,13 +606,13 @@ fn run(
             }));
     // Svaret før det ble skrevet med desimaler; en avrundet verdi får `≈`.
     let mut exact_text = None;
-    let mut exact_value = None;
+    let mut exact_answer = None;
     let answer = answer.map(|result| match decimal_row {
         // Lar motoren svaret eksakt stå når det ikke lar seg skrive som desimaltall.
         true => match skolecas_cas::decimalize(&result, cas_engine::DIGITS) {
             Ok(decimal) => {
                 exact_text = Some(skolecas_cas::display_text(&result));
-                exact_value = skolecas_expr::eval_f64(&result, &skolecas_expr::EmptyEnv).ok();
+                exact_answer = Some(result.clone());
                 decimal
             }
             Err(_) => result,
@@ -647,7 +647,7 @@ fn run(
                 && line.sign == ResultSign::Equals
                 && line.value.text != before
                 // `0.5` er eksakt det samme som `1/2`; bare et avrundet tall får `≈`.
-                && exact_value != line.value.text.parse::<f64>().ok()
+                && !exact_answer.as_ref().is_some_and(|e| result::same_value(e, &line.value.text))
             {
                 line.sign = ResultSign::Approx;
             }
@@ -834,9 +834,13 @@ fn compute(
         // Motoren har regnet eksakt; svarformen avgjør bare hvilke linjer som vises.
         let alternate = outcome.decimal.is_some();
         let mut lines = outcome.lines;
+        let mut output = outcome.output;
         if let Some(decimal) = outcome.decimal
             && (form == AnswerForm::Decimal) != saved.flipped
         {
+            // Opplesing, lagret svar og eksport følger formen raden står i. `$n` og definisjoner
+            // bruker fortsatt det eksakte uttrykket (`result`).
+            output = decimal.first().map(|l| l.value.clone()).or(output);
             lines = decimal;
         }
         let from_figure = figure_message(c, cas, &figure);
@@ -847,7 +851,7 @@ fn compute(
             mode: saved.mode,
             input_display: set.then(|| latex.clone()),
             input_latex: latex,
-            output: outcome.output,
+            output,
             result: lines,
             alternate,
             boolean: outcome.boolean,

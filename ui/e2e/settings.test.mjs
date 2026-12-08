@@ -58,6 +58,18 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.equal((await t.rpc("document_state")).dirty, true);
   });
 
+  it("Svar som: Desimal gir desimalsvar i CAS-radene, og valget følger dokumentet", async () => {
+    await settings("Regning", async (box) => {
+      await choose(box, "Svar som", "Desimal");
+      await choose(box, "Avrunding", "Antall desimaler");
+      await box.getByRole("spinbutton", { name: "Antall" }).fill("3");
+    });
+    assert.equal((await t.rpc("view_state")).settings.answerForm, "decimal");
+    const row = await t.rpc("cas_eval", { row: 1, text: "4 + 2*sqrt(13)", mode: "exact" });
+    assert.deepEqual(row.row.result.map((l) => [l.sign, l.value.text]), [["approx", "11.211"]]);
+    assert.equal(row.row.alternate, true);
+  });
+
   it("regner sin(30) = 0.5 i gradmodus, også i CAS og kalkulatoren", async () => {
     await t.type("b = sin(30)");
     assert.notEqual(await value("b"), "0.5");

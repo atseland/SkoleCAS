@@ -182,30 +182,44 @@ pub(crate) fn row(mode: CasMode, read: &Expr, value: ValueDto, degrees: bool) ->
     }
 }
 
-/// Et svar skrevet som desimaltall, og om noen av tallene er avrundet.
-struct Decimal {
-    value: ValueDto,
-    rounded: bool,
+/// Er `exact` nøyaktig det samme som tallet `text`? Avgjort eksakt av motoren, ikke med flyttall.
+pub(crate) fn same_value(exact: &Expr, text: &str) -> bool {
+    let Ok(written) = skolecas_expr::parse(text) else { return false };
+    let equal = Expr::Equation { lhs: Box::new(exact.clone()), rhs: Box::new(written) };
+    skolecas_cas::decide(&equal) == Some(true)
 }
 
-/// Tallet `read` (uten ukjente) som desimaltall; `rounded` når det skrives annerledes enn det
-/// eksakte.
+/// Et svar skrevet som desimaltall.
+struct Decimal {
+    value: ValueDto,
+    /// Desimaltallet skrives annerledes enn det eksakte svaret.
+    differs: bool,
+    /// Desimaltallet er ikke nøyaktig det samme som svaret: siffer er falt bort.
+    inexact: bool,
+}
+
+/// Tallet `read` (uten ukjente) som desimaltall.
 fn decimal_number(read: &Expr, degrees: bool) -> Option<Decimal> {
     let value = approximation(read, degrees)?;
-    let rounded = value.text != shown(&rounded_expr(read)).text;
-    Some(Decimal { value, rounded })
+    let other = value.text != shown(&rounded_expr(read)).text;
+    let inexact = other && !same_value(read, &value.text);
+    // Et heltall er det samme i begge former, også når det står som produkt (`2^2*3` fra
+    // `Faktoriser(12)`): da er det uttrykket som er svaret.
+    let whole = !inexact && value.text.trim_start_matches('-').chars().all(|c| c.is_ascii_digit());
+    Some(Decimal { value, differs: other && !whole, inexact })
 }
 
 /// `name` og desimalverdien av høyresiden. Et avrundet tall står med `≈`, et eksakt med `=`.
 fn decimal_binding(head: ValueDto, rhs: &Expr, degrees: bool) -> Option<Decimal> {
-    let Decimal { value, rounded } = decimal_number(rhs, degrees)?;
-    let (text, latex) = if rounded { ("≈", r"\approx") } else { ("=", "=") };
+    let Decimal { value, differs, inexact } = decimal_number(rhs, degrees)?;
+    let (text, latex) = if inexact { ("≈", r"\approx") } else { ("=", "=") };
     Some(Decimal {
         value: ValueDto {
             text: format!("{} {text} {}", head.text, value.text),
             latex: format!("{} {latex} {}", head.latex, value.latex),
         },
-        rounded,
+        differs,
+        inexact,
     })
 }
 
@@ -214,7 +228,8 @@ fn decimal_answer(read: &Expr, degrees: bool) -> Option<Decimal> {
         items.iter().map(|i| decimal_answer(i, degrees)).collect::<Option<Vec<_>>>()
     };
     let joined_of = |parts: Vec<Decimal>, text: [&str; 2], latex: [&str; 2]| Decimal {
-        rounded: parts.iter().any(|p| p.rounded),
+        differs: parts.iter().any(|p| p.differs),
+        inexact: parts.iter().any(|p| p.inexact),
         value: joined(parts.into_iter().map(|p| p.value).collect(), text, latex),
     };
     match read {
@@ -237,7 +252,8 @@ fn decimal_answer(read: &Expr, degrees: bool) -> Option<Decimal> {
 
 /// Svaret som desimaltall, når det skrives annerledes enn det eksakte. `None` for uttrykk og
 /// likninger med variabler, for svar som er like i begge former og for rader som ikke gir et
-/// eksakt svar (`Keep` og `Numeric`).
+/// eksakt svar (`Keep` og `Numeric`). Tegnet er `≈` bare når siffer er falt bort; en brøk som
+/// `1/4` er nøyaktig `0.25` og står med `=`.
 pub(crate) fn decimal_lines(
     mode: CasMode,
     read: &Expr,
@@ -249,10 +265,14 @@ pub(crate) fn decimal_lines(
     {
         return None;
     }
-    let Decimal { value, rounded } = decimal_answer(read, degrees)?;
-    if !rounded {
+    let Decimal { value, differs, inexact } = decimal_answer(read, degrees)?;
+    if !differs {
         return None;
     }
-    let sign = if is_statement(read) { ResultSign::Gives } else { ResultSign::Approx };
+    let sign = match (is_statement(read), inexact) {
+        (true, _) => ResultSign::Gives,
+        (false, true) => ResultSign::Approx,
+        (false, false) => ResultSign::Equals,
+    };
     Some(vec![line(sign, value)])
 }
