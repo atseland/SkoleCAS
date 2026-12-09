@@ -329,22 +329,34 @@ fn refusal(
     statement: &Option<Statement>,
     outcome: &Outcome,
 ) -> Option<Message> {
-    // En definisjon (`p = ErVinkelrett(u, v)`) er ingen sjekk, selv om svaret er sann eller usann.
-    let equation = matches!(expr, Expr::Equation { .. });
-    if outcome.error.is_some()
-        || !equation
-        || !matches!(top_equality(saved), Some(TopEquality::Single(_)))
-    {
+    if outcome.error.is_some() || !is_single_equation(saved, expr) {
         return None;
     }
-    let answers = outcome.boolean.is_some();
-    match statement {
-        Some(s) if !s.function || answers => {
-            Some(msg!("cas.nameTaken", name = s.name.clone(), row = s.row))
-        }
-        _ if answers => Some(msg!("cas.equalsIsNotACheck")),
+    // Navnet er tatt uansett svar; ellers nektes raden bare når svaret er sann eller usann.
+    name_taken(saved, expr, statement).or_else(|| match (statement, outcome.boolean.is_some()) {
+        (Some(s), true) => Some(taken_message(s)),
+        (None, true) => Some(msg!("cas.equalsIsNotACheck")),
         _ => None,
-    }
+    })
+}
+
+/// `a = …` skrevet med én `=` på øverste nivå. En definisjon (`p = ErVinkelrett(u, v)`) er ingen
+/// sjekk, selv om svaret er sann eller usann.
+fn is_single_equation(saved: &Row, expr: &Expr) -> bool {
+    matches!(expr, Expr::Equation { .. })
+        && matches!(top_equality(saved), Some(TopEquality::Single(_)))
+}
+
+fn taken_message(s: &Statement) -> Message {
+    msg!("cas.nameTaken", name = s.name.clone(), row = s.row)
+}
+
+/// Nektelsen som ikke trenger svaret: `a = 3` der `a` er definert over, uansett hva høyresiden
+/// gir. Svar ([`compute`]), grafikk ([`graphics_source`], [`sync`]) og knappen «Sjekk i stedet»
+/// bruker denne avgjørelsen, så en nektet rad ikke tegnes og ikke gir radene under noe objekt.
+fn name_taken(saved: &Row, expr: &Expr, statement: &Option<Statement>) -> Option<Message> {
+    let s = statement.as_ref().filter(|s| !s.function)?;
+    is_single_equation(saved, expr).then(|| taken_message(s))
 }
 
 /// Er `value` et tall eller et uttrykk i tall? Bare da gir `a = value` mening som likning. Punkter,
@@ -1690,6 +1702,17 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
                 continue;
             }
         };
+        // En nektet rad (`a = 3` med a definert over, Q13) tegnes ikke og gir ikke radene under
+        // noe: som i svaret ([`compute`]) har den ingen kilde.
+        let statement = statement_of(saved, &expr, &locals);
+        if let Some(message) = name_taken(saved, &expr, &statement) {
+            if current {
+                answer = Err(GeoError::Symbolic(message));
+            }
+            advance(&mut locals, saved, index + 1, Some(&expr));
+            built.push(None);
+            continue;
+        }
         if let Some((name, at)) = advance(&mut locals, saved, index + 1, Some(&expr)) {
             if current {
                 answer = Err(GeoError::Symbolic(msg!("cas.alreadyDefined", name = name, row = at)));
@@ -1932,8 +1955,12 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
         // En rad som nå definerer et navn som er definert over (en rad over er skrevet om til
         // det, R-a), gir feil og eier ikke lenger objektet.
         let locals = locals_before(rows, row, c);
-        let redefines = parse_row(&rows[row - 1], row, c, &locals)
-            .is_ok_and(|(expr, _)| locals.redefinition(&rows[row - 1], &expr).is_some());
+        // Det samme gjelder en nektet rad (`a = 3` med a definert over, Q13): den tegnes ikke.
+        let redefines = parse_row(&rows[row - 1], row, c, &locals).is_ok_and(|(expr, _)| {
+            let saved = &rows[row - 1];
+            locals.redefinition(saved, &expr).is_some()
+                || name_taken(saved, &expr, &statement_of(saved, &expr, &locals)).is_some()
+        });
         if redefines {
             let _ = withdraw(c, rows, id);
             rows[row - 1].graphics = None;

@@ -140,7 +140,7 @@ export interface CasCtx {
   flip: (row: number) => Promise<void>;
   interpret: (row: number, choice: Interpretation | undefined) => Promise<void>;
   /** Sjekk i stedet om det raden sier stemmer: `a = 3` blir `a == 3`. */
-  check: (row: number) => Promise<void>;
+  check: (row: number, input: string) => Promise<void>;
   substitute: (variable: string, value: string) => void;
   moreItems: (row: number) => MenuItem[];
   readingItems: (row: number) => MenuItem[];
@@ -395,9 +395,12 @@ export function createCasController(): CasCtx {
     else setError(undefined);
   }
 
-  /** Gjør den nektede `a = 3` om til `a == 3` (Q13); motoren skriver om teksten som ett angresteg. */
-  async function check(row: number) {
-    const result = await change(api.casCheck(row));
+  /**
+   * Gjør den nektede `a = 3` om til `a == 3` (Q13); motoren skriver om teksten som ett angresteg.
+   * `input` er teksten eleven så på knappen: er raden en annen nå, gjør motoren ingenting.
+   */
+  async function check(row: number, input: string) {
+    const result = await change(api.casCheck(row, input));
     if (result?.status === "error") setError({ ...result, source: text(row), row });
     else {
       setError(undefined);

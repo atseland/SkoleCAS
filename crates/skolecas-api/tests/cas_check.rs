@@ -151,7 +151,7 @@ fn the_check_button_turns_the_row_into_a_check_in_one_undo_step() {
     put(&mut s, 1, "a = 5");
     put(&mut s, 2, "a = 3");
     assert!(s.cas_rows()[1].can_check);
-    let CasResult::Ok { row } = s.cas_check(2) else { panic!("sjekken feilet") };
+    let CasResult::Ok { row } = s.cas_check(2, "a = 3") else { panic!("sjekken feilet") };
     assert_eq!((row.input.as_str(), row.boolean), ("a == 3", Some(false)));
     assert!(!row.can_check && row.error.is_none());
     assert_eq!(s.cas_rows().len(), 2);
@@ -163,8 +163,50 @@ fn the_check_button_turns_the_row_into_a_check_in_one_undo_step() {
     // Rader uten nytt navn: `1/3 + 1/4 = 7/12` blir en sjekk som svarer sann.
     let mut s = Session::new();
     put(&mut s, 1, "1/3 + 1/4 = 7/12");
-    let CasResult::Ok { row } = s.cas_check(1) else { panic!("sjekken feilet") };
+    let CasResult::Ok { row } = s.cas_check(1, "1/3 + 1/4 = 7/12") else {
+        panic!("sjekken feilet")
+    };
     assert_eq!((row.input.as_str(), row.boolean), ("1/3 + 1/4 == 7/12", Some(true)));
+}
+
+#[test]
+fn the_check_button_answers_true_or_false_whatever_the_mode_the_row_was_written_in() {
+    // R2: `a = 3` skrevet i modusen Behold beholdt modusen og viste bare uttrykket med ≟.
+    for mode in [CasMode::Keep, CasMode::Numeric] {
+        let mut s = Session::new();
+        put(&mut s, 1, "a := 5");
+        let CasResult::Ok { row } = s.cas_eval(2, "a = 3", mode) else { panic!() };
+        assert_refused(&row, "cas.nameTaken");
+        let CasResult::Ok { row } = s.cas_check(2, "a = 3") else { panic!("sjekken feilet") };
+        assert_eq!((row.input.as_str(), row.boolean), ("a == 3", Some(false)), "{mode:?}");
+        assert_eq!(row.mode, CasMode::Exact, "{mode:?}");
+        assert_eq!(text(&row), "false", "{mode:?}");
+    }
+}
+
+#[test]
+fn the_check_button_only_rewrites_the_row_the_student_saw() {
+    // R3: en rad over ble slettet før visningen ble oppdatert; klikket treffer nå en annen rad.
+    let mut s = Session::new();
+    put(&mut s, 1, "a := 5");
+    put(&mut s, 2, "a = 3");
+    put(&mut s, 3, "b = 4");
+    assert!(s.cas_delete(2));
+    // Rad 2 er nå `b = 4`, ikke den nektede `a = 3` eleven så.
+    let CasResult::Ok { row } = s.cas_check(2, "a = 3") else { panic!() };
+    assert_eq!((row.input.as_str(), row.boolean), ("b = 4", None));
+    assert_eq!(s.cas_rows()[1].input, "b = 4");
+    assert_eq!(s.cas_rows().len(), 2);
+    // Samme tekst, men raden er ikke nektet lenger (`a` er ikke definert over): ingen omskriving.
+    let mut s = Session::new();
+    put(&mut s, 1, "a := 5");
+    put(&mut s, 2, "a = 3");
+    put(&mut s, 1, "c := 5");
+    let before = s.cas_rows()[1].clone();
+    assert!(!before.can_check);
+    let CasResult::Ok { row } = s.cas_check(2, "a = 3") else { panic!() };
+    assert_eq!(row.input, "a = 3");
+    assert_eq!(s.cas_rows()[1], before);
 }
 
 #[test]
@@ -174,7 +216,7 @@ fn the_check_button_keeps_references_and_the_rest_of_the_text() {
     put(&mut s, 2, "a + 1");
     let CasResult::Ok { row } = s.cas_eval(3, "$2 = 6", CasMode::Exact) else { panic!() };
     assert_refused(&row, "cas.equalsIsNotACheck");
-    let CasResult::Ok { row } = s.cas_check(3) else { panic!("sjekken feilet") };
+    let CasResult::Ok { row } = s.cas_check(3, "$2 = 6") else { panic!("sjekken feilet") };
     assert_eq!((row.input.as_str(), row.boolean), ("$2 == 6", Some(true)));
 }
 
@@ -188,4 +230,42 @@ fn a_file_with_old_statement_rows_opens_and_shows_the_new_message() {
     loaded.load_document(&document).unwrap();
     assert_eq!(code(&loaded.cas_rows()[1]), Some("cas.nameTaken"));
     assert_eq!(loaded.cas_rows()[1].input, "a = 3");
+}
+
+fn objects(s: &Session) -> Vec<String> {
+    s.objects().into_iter().map(|o| o.text).collect()
+}
+
+#[test]
+fn a_refused_row_is_not_drawn() {
+    // R1: `a = y + 1` etter `a := 5` er nektet; grafikken tegner den ikke heller.
+    let mut s = Session::new();
+    put(&mut s, 1, "a := 5");
+    assert_refused(&put(&mut s, 2, "a = y + 1"), "cas.nameTaken");
+    let before = objects(&s);
+    let shown = s.cas_show(2, true);
+    assert!(matches!(shown, CasResult::Error { .. }), "{shown:?}");
+    assert_eq!(objects(&s), before, "ingen linje tegnet");
+    assert_refused(&s.cas_rows()[1], "cas.nameTaken");
+}
+
+#[test]
+fn a_stored_object_of_a_refused_row_is_not_kept() {
+    // R1: raden ble vist før en rad over tok navnet; da skal objektet ikke bli stående.
+    let mut s = Session::new();
+    put(&mut s, 1, "c := 1");
+    put(&mut s, 2, "a = x + 1");
+    assert!(s.cas_rows()[1].shown, "uten navnet a over er raden en linje som tegnes");
+    let with_line = objects(&s);
+    put(&mut s, 1, "a := 5");
+    let row = &s.cas_rows()[1];
+    assert_eq!(code(row), Some("cas.nameTaken"), "{row:?}");
+    assert!(!row.shown && row.object.is_none(), "{row:?}");
+    assert!(objects(&s).len() < with_line.len(), "{:?}", objects(&s));
+    // Og etter lagring og åpning.
+    let document = s.to_document().unwrap();
+    let mut loaded = Session::new();
+    loaded.load_document(&document).unwrap();
+    assert!(!loaded.cas_rows()[1].shown, "{:?}", loaded.cas_rows()[1]);
+    assert_eq!(objects(&loaded), objects(&s));
 }

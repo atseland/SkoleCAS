@@ -139,7 +139,7 @@ export const api = {
   casInterpret: (row: number, choice?: Interpretation) =>
     call<CasResult>("cas_interpret", { row, choice: choice ?? null }),
   /** Gjør en nektet `=`-rad om til en sjekk: `a = 3` blir `a == 3`. */
-  casCheck: (row: number) => call<CasResult>("cas_check", { row }),
+  casCheck: (row: number, input: string) => call<CasResult>("cas_check", { row, input }),
   casShow: (row: number, shown: boolean, createSliders = false) =>
     call<CasResult>("cas_show", { row, shown, createSliders }),
   /** Bytt svaret i raden til den andre formen enn dokumentets svarform, eller tilbake. */

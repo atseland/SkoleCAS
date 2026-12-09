@@ -306,7 +306,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               class="tekstknapp kant cas-check"
               onPointerDown={(e) => e.preventDefault()}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => void check(row)}
+              onClick={() => void check(row, slot().input)}
             >
               {t("cas.checkInstead", { text: slot().input.trim() })}
             </button>

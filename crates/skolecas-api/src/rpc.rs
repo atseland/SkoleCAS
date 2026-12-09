@@ -162,6 +162,13 @@ struct Row {
     row: usize,
 }
 
+/// «Sjekk i stedet»: raden og teksten eleven så på knappen.
+#[derive(Deserialize)]
+struct Check {
+    row: usize,
+    input: String,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Show {
@@ -273,7 +280,10 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             reply(host.session.cas_show_with(a.row, a.shown, sliders(a.create_sliders)))
         }
         "cas_flip" => reply(host.session.cas_flip(arguments::<Row>(args)?.row)),
-        "cas_check" => reply(host.session.cas_check(arguments::<Row>(args)?.row)),
+        "cas_check" => {
+            let Check { row, input } = arguments::<Check>(args)?;
+            reply(host.session.cas_check(row, &input))
+        }
         "cas_interpret" => {
             let a: Interpret = arguments(args)?;
             reply(host.session.cas_interpret(a.row, a.choice))

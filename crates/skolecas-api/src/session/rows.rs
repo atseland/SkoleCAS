@@ -174,16 +174,21 @@ impl Session {
         }
     }
 
-    /// Gjør den nektede raden `row` (fra 1) om til en sjekk (`a = 3` blir `a == 3`).
-    /// Er raden ingen `=`-rad, endres ingenting. Omskrivingen er en vanlig redigering av raden
-    /// (`cas_eval`), så den er ett angresteg.
-    pub fn cas_check(&mut self, row: usize) -> CasResult {
+    /// Gjør den nektede raden `row` (fra 1) om til en sjekk (`a = 3` blir `a == 3`). `input` er
+    /// teksten eleven så på knappen: er raden ikke lenger akkurat den (en rad over er slettet, eller
+    /// raden er skrevet om) eller ikke nektet lenger, endres ingenting, og svaret er raden som den
+    /// står nå. Omskrivingen er en vanlig redigering av raden (`cas_eval`), så den er ett angresteg.
+    /// Sjekken svarer sann eller usann uansett hvilken modus den nektede raden ble skrevet i.
+    pub fn cas_check(&mut self, row: usize, input: &str) -> CasResult {
         let rows = document::rows(&self.construction);
         let Some(saved) = row.checked_sub(1).and_then(|i| rows.get(i)) else {
             return input_failure(msg!("cas.unknownRowUnnamed"), "");
         };
+        if saved.input != input || !self.cas_rows()[row - 1].can_check {
+            return self.row_result(row);
+        }
         match skolecas_expr::as_check(&saved.input) {
-            Some(text) => self.cas_eval(row, &text, saved.mode),
+            Some(text) => self.cas_eval(row, &text, CasMode::Exact),
             None => self.row_result(row),
         }
     }
