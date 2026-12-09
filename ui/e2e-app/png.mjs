@@ -1,6 +1,6 @@
 // Minimal PNG-leser for skjermbildene fra WebDriver (8 bit, RGB eller RGBA, uten linjeflett).
 // Bare brukt til å se om et område har innhold; ingen avhengighet utover node:zlib.
-import { inflateSync } from "node:zlib";
+import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 /** Les en PNG og gi `{ width, height, channels, data }` (data = pakkede rader uten filterbyte). */
 export function decodePng(buffer) {
@@ -65,4 +65,40 @@ export function contentIn(png, { x, y, w, h }) {
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
   const background = Math.max(...counts.values());
   return { total, colors: counts.size, share: total ? (total - background) / total : 0 };
+}
+
+/** Utsnittet (`x`, `y`, `w`, `h` i bildepunkter) av et dekodet bilde, skrevet som PNG (RGB). */
+export function cropToPng(png, { x, y, w, h }) {
+  const left = Math.max(0, x);
+  const top = Math.max(0, y);
+  const width = Math.min(png.width, x + w) - left;
+  const height = Math.min(png.height, y + h) - top;
+  const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < width; col++) {
+      const from = ((top + row) * png.width + left + col) * png.channels;
+      const to = row * (width * 3 + 1) + 1 + col * 3;
+      raw[to] = png.data[from];
+      raw[to + 1] = png.data[from + 1];
+      raw[to + 2] = png.data[from + 2];
+    }
+  }
+  const chunk = (type, body) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(body.length, 0);
+    head.write(type, 4, "latin1");
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), body])), 0);
+    return Buffer.concat([head, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
