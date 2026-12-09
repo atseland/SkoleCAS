@@ -544,10 +544,15 @@ mod tests {
     fn cas_rows_follow_the_form() {
         use crate::{CasMode, CasResult};
         let mut s = Session::new();
-        for (row, text) in
-            ["x^2/9 + y^2/4 = 1", "F := (-2, 0)", "G := (2, 0)", "P := (0, 2)", "k := Ellipse(F, G, P)"]
-                .iter()
-                .enumerate()
+        for (row, text) in [
+            "x^2/9 + y^2/4 = 1",
+            "F := (-2, 0)",
+            "G := (2, 0)",
+            "P := (0, 2)",
+            "k := Ellipse(F, G, P)",
+        ]
+        .iter()
+        .enumerate()
         {
             assert!(matches!(s.cas_eval(row + 1, text, CasMode::Exact), CasResult::Ok { .. }));
         }
