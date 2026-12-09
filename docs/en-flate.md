@@ -27,7 +27,9 @@ Orkestratorens valg (kan endres av brukeren):
 - **Integrasjonsgren:** bølgene flettes inn i `integrasjon/en-flate`, ikke i main. Main flettes
   først etter full e2e og review, så main aldri står med fanene halvveis fjernet.
 
-## Funn som styrer bølge 0
+## Funn som styrer bølge 0 (historisk)
+
+**Status 2026-12-09: tabellen er historisk.** Den styrte bølge 0 og er ikke en liste over åpne feil. Spikene er blitt regresjonstester (se under), og A9/B3 er sjekket i koden: `a11y_tool_pick` går via `pick_in` og `adopt` (`cas_every_object.rs`), og A3 er rettet i `961fb84`. Hva som er åpent nå, står i [gjenstar.md](gjenstar.md). Q-valgene lenger ned er ikke endret.
 
 Fra to målinger mot motoren 2026-12-09 (grenene `t3/spike-cas-planverktoy-adopt` og
 `t3/spike-utforsk-cas-paritet`, testene `spike_all_tools.rs` og `spike_input_parity.rs`):

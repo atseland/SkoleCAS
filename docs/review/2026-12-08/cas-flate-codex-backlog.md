@@ -12,6 +12,20 @@ A10 (verktøy i CAS ga nytt punkt navnet til en CAS-rad), B1 (verktøykolonnen b
 ved fanebytte CAS ↔ Geometri), B2 (utkast nederst i CAS havnet over en ny figurrad), B5
 (`{x = 1, y = 2}` ble vist som `x = 1 ∨ y = 2`), B8 (minus etter `!` og `⌋` ble satt som fortegn).
 
+## Status 2026-12-09
+
+Sjekket mot koden ved opprydding ([gjenstar.md](../../gjenstar.md) har de åpne). Tabellen «Venter» under er uendret og viser stillingen 2026-12-08.
+
+| Kode | Status | Bevis |
+|---|---|---|
+| A3 | **Rettet** | Raden holder objektets id i minnet; filen lagrer navn og leser det om til id (commit `961fb84`; `crates/skolecas-api/tests/cas_tool_rows.rs:126` og `:143`) [kode]. |
+| A9/B3 | **Rettet** | `a11y_tool_pick` (`crates/skolecas-api/src/a11y.rs:518`) kaller `pick_in`, som i CAS går gjennom `as_cas_row` og `adopt` (`session/tools.rs:76–107`). `cas_every_object.rs:244–255` plukker to punkter med `a11y_tool_pick` og får raden `a := Linjestykke(A, B)`; ett angresteg tar alt [kode]. Beskrivelsen i tabellen under («går rett til `plane_pick`») stemmer ikke lenger. |
+| A7 | Åpen | Ikke gjenskapt; ingen lagret «ønsket vist» (se H3 i [en-flate-backlog.md](../2026-12-09/en-flate-backlog.md)) [docs]. |
+| A5 | Åpen | Ikke gjenskapt; ingen test med `cos(60)` i `crates/skolecas-api` [docs]. |
+| B4 | Åpen | `number_only` i `crates/skolecas-api/src/cas_rows.rs:1331` skjuler øyet for alle svar som er et tall uten frie symboler, også `Deriver(2x + 3)` [kode]. |
+| B7 | Uklart | `speak_answer` (`crates/skolecas-api/src/a11y/speech.rs:691`) deler på « ∨ », men om ≈-svar tolkes, er ikke sjekket [docs]. |
+| A4, A6, A8, A11, B6 | Åpne | Ikke sjekket ved opprydding utover at de ikke står som rettet i git-loggen [docs]. |
+
 ## Avvist
 
 | Kode | Funn | Grunn |
