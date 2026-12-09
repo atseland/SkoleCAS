@@ -895,6 +895,8 @@
   "flow.deletedOne": "Deleted {name} and 1 object that depended on it: {others}",
   "flow.deletedMany": "Deleted {name} and {count} objects that depended on it: {others}",
   "flow.redefined": "{name} was changed.",
+  "flow.noGraph": "No values were found for the function, so there is no graph to show.",
+  "flow.tooHeavy": "Too heavy to calculate, double-check the problem.",
   "flow.casDiscarded": "The edit in row {row} was discarded.",
   "flow.historyCleared": "The history was cleared.",
   "flow.mixedColumns": "“One variable” on the whole selection merges the columns into one data set.",
