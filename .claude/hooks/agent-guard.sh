@@ -120,19 +120,30 @@ e2e_gate() {
 # crates/, ui/ og src-tauri/, og slipper gjennom når kommandoen har en begrunnelse
 # ('# skriptredigering: <grunn>') eller brukerens ja.
 script_edit_gate() {
-  local cmd=$1 bare paths='(^|[[:space:]/=<>])(crates|ui|src-tauri)(/|[[:space:]]|$)' hit=""
+  local cmd=$1 cwd=$2 bare paths='(^|[[:space:]/=<>])(crates|ui|src-tauri)(/|[[:space:]]|$)' hit="" incode=""
+  local code='(crates|ui|src-tauri)/'
   grep -Eq '# skriptredigering:[[:space:]]*[^[:space:]]' <<<"$cmd" && return 0
   # Tekst i anførselstegn er argumenter (regex i sed, commit-meldinger), ikke stier eller flagg.
   bare=$(sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g" <<<"$cmd")
-  grep -Eq "$paths" <<<"$bare" && {
+  # Står kommandoen i en kodemappe (cwd eller `cd crates/…`), er en relativ sti også kode (funn fra
+  # review-rettingen 2026-12-09: `cat >> tests/x.rs` fra crates/skolecas-api slapp gjennom).
+  if grep -Eq '/(crates|ui|src-tauri)(/|$)' <<<"$cwd" ||
+    grep -Eq '(^|[;&|[:space:](])cd[[:space:]]+([^;&|[:space:]]*/)?(crates|ui|src-tauri)([/[:space:];&|]|$)' <<<"$bare"; then
+    incode=1
+    # En relativ sti (ikke /, ~ eller et flagg) eller en sti gjennom en kodemappe.
+    code='([^-/~[:space:]&;|]|[^[:space:]&;|]*(crates|ui|src-tauri)/)'
+  else
+    code='[^[:space:]&;|]*(crates|ui|src-tauri)/'
+  fi
+  if [ -n "$incode" ] || grep -Eq "$paths" <<<"$bare"; then
     grep -Eq '\b(perl|sed)\b[^;&|]*[[:space:]](-[a-zA-Z]*i([.[:space:]]|$)|--in-place)' <<<"$bare" && hit=1
-    grep -Eq '(^|[^0-9&>])>>?[[:space:]]*[^[:space:]&;|]*(crates|ui|src-tauri)/' <<<"$bare" && hit=1
-    grep -Eq '\btee\b[^;&|]*(crates|ui|src-tauri)/' <<<"$bare" && hit=1
-  }
+    grep -Eq "(^|[^0-9&>])>>?[[:space:]]*$code" <<<"$bare" && hit=1
+    grep -Eq "\\btee\\b[^;&|]*[[:space:]]$code" <<<"$bare" && hit=1
+  fi
   # Python og node skriver ofte med stien i anførselstegn, så her sjekkes hele kommandoen.
   grep -Eq '\b(python3?|node)\b' <<<"$cmd" &&
     grep -Eq 'write_text|write_bytes|\.write\(|writeFileSync|appendFileSync|open\([^)]*,[[:space:]]*['"'"'"][wa]' <<<"$cmd" &&
-    grep -Eq "(crates|ui|src-tauri)/" <<<"$cmd" && hit=1
+    { [ -n "$incode" ] || grep -Eq "(crates|ui|src-tauri)/" <<<"$cmd"; } && hit=1
   [ -n "$hit" ] || return 0
   deny "Kode i crates/, ui/ og src-tauri/ redigeres med Edit-verktøyet (CLAUDE.md, «Arbeidsmåte»), ikke med perl -i, sed -i, >, >>, tee eller python/node som skriver filer. Les med Read og rediger med Edit. Trengs en masseendring som Edit ikke klarer: legg til '# skriptredigering: <hvorfor>' i kommandoen."
 }
@@ -173,7 +184,7 @@ Bash)
     deny "Ikke bruk pkill/killall på et navn: det treffer andre agenters (og brukerens) prosesser. Finn PID-en for din egen prosess (lsof -ti :PORT, eller pgrep -f med full sti til denne mappa: $dir) og bruk kill <pid>."
   fi
 
-  [ "$approved" = 1 ] || script_edit_gate "$cmd"
+  [ "$approved" = 1 ] || script_edit_gate "$cmd" "$(jq -r '.cwd // empty' <<<"$input")"
 
   e2e_gate "$cmd" "$(jq -r '.cwd // empty' <<<"$input")"
 
