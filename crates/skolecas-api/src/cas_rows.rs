@@ -380,6 +380,8 @@ impl Scope {
         let mut name_uses: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut row_uses: Vec<BTreeSet<String>> = Vec::new();
         let mut circular = BTreeMap::new();
+        // En følge bygges over flere rader (`a(1) := 1`, `a(n) := …`); det er ingen ny definisjon.
+        let mut sequences = BTreeSet::new();
         for (index, saved) in rows.iter().enumerate() {
             let row = index + 1;
             let Ok((expr, refs)) = parse_row(saved, row, c, &locals) else {
@@ -400,6 +402,9 @@ impl Scope {
                 through.extend(row_uses.get(n - 1).into_iter().flatten().cloned());
             }
             if let Some((name, function)) = defined {
+                if cas_sequences::classify(&saved.input, saved.mode, &expr).is_some() {
+                    sequences.insert(name.clone());
+                }
                 let earlier = definers.entry(name.clone()).or_default();
                 if !earlier.is_empty()
                     && name_uses
@@ -417,9 +422,12 @@ impl Scope {
             row_uses.push(through);
         }
         definers.retain(|name, rows_of| {
-            rows_of.len() > 1 && !circular.contains_key(name) && !live(rows, c, name)
+            rows_of.len() > 1
+                && !circular.contains_key(name)
+                && !sequences.contains(name)
+                && !live(rows, c, name)
         });
-        circular.retain(|name, _| !live(rows, c, name));
+        circular.retain(|name, _| !live(rows, c, name) && !sequences.contains(name));
         Scope { definers, circular }
     }
 

@@ -93,6 +93,7 @@ Orkestratorens valg:
   eleven velger. Endres eller slettes en definisjon, oppdateres objektene fra den første raden som
   definerer navnet (`Scope::reach`). «Erstattet av rad n» krever nå at den senere raden definerer
   navnet; et objekt som bare har fått navnet ved visning (`f(x) + 1` blir g), tar ikke over.
+  Rader som bygger en følge (`a(1) := 1`, `a(n) := a(n-1) + 2`), er ikke nye definisjoner av a.
 - **Definisjoner med glidere står med glidernavnet (R2, B2-a, orkestratorens valg 2026-12-09):**
   `f(x) := a x^3` og `f(x) = a x^3` svarer `f(x) = a x^3`, slik Utforsk viste definisjonen. Rader
   som regner (`f(2)`, `Løs(…)`, `Nullpunkt(f)`), bruker verdiene som før, og følger glideren.

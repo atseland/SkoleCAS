@@ -441,8 +441,9 @@ pub struct CasRowDto {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub undefined_names: Vec<String>,
     /// Raden definerer et navn som en senere rad har tatt over (`f(x) := x^2` etter
-    /// `f(x) := x`): nummeret på den raden. Raden står som historikk uten øye. Utledes av hvilken
-    /// rad som viser objektet, så det lagres ikke.
+    /// `f(x) := x`, eller `a := 5` etter `a := 3`): nummeret på den raden. Raden står som
+    /// historikk uten øye. Utledes av hvilken rad som viser objektet, eller, for et navn uten
+    /// objekt, hvilken rad som definerer det sist, så det lagres ikke.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaced_by: Option<usize>,
 }

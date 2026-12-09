@@ -274,8 +274,9 @@ export interface CasRow {
   undefinedNames?: string[];
   /**
    * Raden definerer et navn som en senere rad har tatt over (`f(x) := x^2` etter
-   * `f(x) := x`): nummeret på den raden. Raden står som historikk uten øye. Utledes av hvilken
-   * rad som viser objektet, så det lagres ikke.
+   * `f(x) := x`, eller `a := 5` etter `a := 3`): nummeret på den raden. Raden står som
+   * historikk uten øye. Utledes av hvilken rad som viser objektet, eller, for et navn uten
+   * objekt, hvilken rad som definerer det sist, så det lagres ikke.
    */
   replacedBy?: number;
 }

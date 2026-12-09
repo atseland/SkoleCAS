@@ -607,3 +607,32 @@ fn a_definition_answers_with_the_slider_names() {
     let solved = next(&mut s, "Løs(g(1) = 3, g(2) = 9; c, d)", CasMode::Exact);
     assert_eq!(solved, "c = 2, d = 1");
 }
+
+#[test]
+fn sequence_rows_are_not_redefinitions() {
+    // `a(1) := 1` og `a(n) := …` er én følge, ikke en ny definisjon av a, i begge rekkefølger.
+    for texts in
+        [["a(1) := 1", "a(n) := a(n-1) + 2", "a(5)"], ["a(n) := a(n-1) + 2", "a(1) := 1", "a(5)"]]
+    {
+        let mut s = session();
+        for text in texts {
+            next(&mut s, text, CasMode::Exact);
+        }
+        let rows = s.cas_rows();
+        assert!(rows.iter().all(|r| r.replaced_by.is_none()), "{texts:?}");
+        assert_eq!(outputs(&s)[2], "9", "{texts:?}");
+    }
+}
+
+#[test]
+fn a_figure_follows_a_redefined_name() {
+    // Sirkelen bruker den siste r; teksten i raden står som skrevet.
+    let mut s = session();
+    for text in ["r := 2", "c := Sirkel((0, 0), r)", "r := 3"] {
+        next(&mut s, text, CasMode::Exact);
+    }
+    assert_eq!(outputs(&s)[1], "x^2 + y^2 = 9");
+    assert_eq!(s.cas_rows()[1].input, "c := Sirkel((0, 0), r)");
+    assert!(s.cas_delete(3));
+    assert_eq!(outputs(&s)[1], "x^2 + y^2 = 4");
+}
