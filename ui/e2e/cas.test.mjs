@@ -439,7 +439,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.click(2, 0);
     await t.until(async () => (await rows()).length === 1, "raden fra sirkelverktøyet");
     const [row] = await rows();
-    assert.equal(row.input, "c = Sirkel(A, B)");
+    // Verktøyrader skrives med `:=`, så de leses inn igjen som definisjon (V3 i en-flate.md).
+    assert.equal(row.input, "c := Sirkel(A, B)");
     assert.ok(row.shown, "raden viser sirkelen");
     assert.deepEqual((await t.objects()).map((o) => o.name).sort(), ["A", "B", "c"]);
     // Punktene som ble klikket inn, står under raden.
