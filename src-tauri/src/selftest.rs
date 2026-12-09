@@ -22,7 +22,7 @@ pub fn enabled() -> bool {
 
 /// `SKOLECAS_E2E_TEMP_DATA` for e2e mot den ekte appen (`ui/e2e-app/`), bare i bygg med featuren
 /// `e2e-webdriver`: `1` eller en mappe som den midlertidige datamappa lages i.
-fn e2e_temp_data() -> Option<std::ffi::OsString> {
+pub fn e2e_temp_data() -> Option<std::ffi::OsString> {
     if !cfg!(feature = "e2e-webdriver") {
         return None;
     }
@@ -36,7 +36,7 @@ pub fn temp_data() -> bool {
 }
 
 /// Skal appen ligge i bakgrunnen uten å ta fokus fra skrivebordet (`SKOLECAS_E2E_BACKGROUND=1`, bare
-/// i bygg med featuren `e2e-webdriver`)? På macOS betyr det også uten Dock-ikon og menylinje.
+/// i bygg med featuren `e2e-webdriver`)? Vinduet vises fortsatt, men uten fokus.
 pub fn background() -> bool {
     cfg!(feature = "e2e-webdriver")
         && std::env::var_os("SKOLECAS_E2E_BACKGROUND").is_some_and(|v| v == "1")

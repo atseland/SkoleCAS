@@ -34,11 +34,37 @@ function freePort() {
  * uten server når porten er tatt, og da kunne testen styrt en annen kjørings app. Appen vår har den
  * unike datamappa i miljøet sitt; `ps eww` viser miljøet til egne prosesser.
  */
-function listenerIsOurs(port, marker) {
+function listenerPid(port, marker) {
   const pids = execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], { encoding: "utf8" })
     .split("\n")
     .filter(Boolean);
-  return pids.length === 1 && execFileSync("ps", ["eww", "-p", pids[0]], { encoding: "utf8" }).includes(marker);
+  const ours = pids.length === 1 && execFileSync("ps", ["eww", "-p", pids[0]], { encoding: "utf8" }).includes(marker);
+  return ours ? Number(pids[0]) : null;
+}
+
+/**
+ * Dreper appen og sletter datamappa når node avsluttes (også med SIGTERM/SIGINT fra køen eller et
+ * tidsavbrudd), ellers lever appen videre og holder en plass i testkjor-køen. SIGKILL kan ikke fanges.
+ */
+function guardLifetime(pid, dir) {
+  const release = () => {
+    try {
+      // Bare hvis prosessen fortsatt er appen vår (pid-en kan være gjenbrukt etter en vanlig `stop`).
+      if (execFileSync("ps", ["eww", "-p", String(pid)], { encoding: "utf8" }).includes(dir)) {
+        process.kill(pid, "SIGKILL");
+      }
+    } catch {
+      // Prosessen er borte (ps feiler) eller kan ikke drepes.
+    }
+    rmSync(dir, { recursive: true, force: true });
+  };
+  process.once("exit", release);
+  for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+    process.once(signal, () => {
+      release();
+      process.exit(128);
+    });
+  }
 }
 
 /** Start appen med en midlertidig datamappe, og gi `{ browser, port, stop }`. */
@@ -64,7 +90,9 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
         },
       },
     });
-    if (!listenerIsOurs(port, dir)) throw new Error(`porten ${port} er ikke bundet av appen testen startet`);
+    const pid = listenerPid(port, dir);
+    if (!pid) throw new Error(`porten ${port} er ikke bundet av appen testen startet`);
+    guardLifetime(pid, dir);
   } catch (error) {
     if (browser) await cleanupWdioSession(browser).catch(() => {});
     rmSync(dir, { recursive: true, force: true });

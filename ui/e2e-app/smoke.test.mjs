@@ -35,7 +35,9 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
       url: location.href,
       ipc: typeof window.__TAURI_INTERNALS__?.invoke,
       agent: navigator.userAgent,
+      stored: localStorage.length,
     }));
+    assert.equal(info.stored, 0, "webviewens lagring er ikke isolert fra dev-kjøringer");
     assert.equal(info.ipc, "function", "Tauri-IPC finnes ikke");
     assert.ok(!info.url.includes("localhost:1420"), `lastet devUrl: ${info.url}`);
     assert.match(info.agent, /AppleWebKit/);
@@ -63,6 +65,15 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
         return space?.dataset.quality === "fine" && space.dataset.meshes === "1";
       }),
     );
+
+    // Lerretet har en ekte WebGL-kontekst (getContext gir den eksisterende, ikke en ny).
+    const gl = await b.execute(() => {
+      const canvas = document.querySelector(".space canvas");
+      const context = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+      return context ? String(context.getParameter(context.VERSION)) : null;
+    });
+    assert.ok(gl, "lerretet har ingen WebGL-kontekst");
+    console.log(`WebGL: ${gl}`);
 
     // Skjermbildet av hele vinduet, og utsnittet der lerretet står.
     const full = Buffer.from(await b.takeScreenshot(), "base64");

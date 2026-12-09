@@ -424,6 +424,11 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
     if selftest::background() {
         builder = builder.focused(false);
     }
+    // e2e: webviewens egen lagring (localStorage m.m.) ligger ellers under binærnavnet i
+    // ~/Library/WebKit og deles med dev-kjøringer. Inkognito gir en tom, flyktig lagring.
+    if selftest::e2e_temp_data().is_some() {
+        builder = builder.incognito(true);
+    }
     if let Some(csp) = csp.and_then(|c| tauri::http::HeaderValue::from_str(&c).ok()) {
         builder = builder.on_web_resource_request(move |_, response| {
             response
