@@ -18,6 +18,7 @@ Full e2e tok ca. 15 min med én fil om gangen og ble kjørt 130–160 ganger på
 - **Maskinen** (Mac mini M5 Pro, 15 kjerner, 24 GB RAM) tåler maks to e2e-kjøringer samtidig i tillegg til tre byggende agenter. `pnpm e2e`-skriptene går gjennom en kø for hele maskinen som holder dette: en tredje kjøring venter opptil 5 min og avslutter så med kode 75. Kjør da igjen senere, ikke utenom køen. Samme kode og samme kommando gir det lagrede resultatet uten ny kjøring; `--på-nytt` til slutt kjører likevel, men bare når brukeren ber om det (vakta krever `# godkjent-av-bruker`). Én kjøring er én løype gjennom filene, også når filene i den går parallelt (`--test-concurrency`) (brukerens valg 2026-12-08).
 
 ## Pekere
+- Alt som er åpent (bestemt men ikke bygget, venter på brukerens valg, kjente feil, senere, uprøvd) står i `docs/gjenstar.md`. Fjern et punkt der når det er bygget og sjekket i koden, og legg nye åpne punkter inn der.
 - Kommandonavn står bare i registeret `crates/skolecas-expr/src/commands.rs` (`COMMANDS`).
 - Feilmeldinger er koder (`msg!`) med tekster bare i `ui/src/i18n/errors/{nb,nn,en}.json`; `cargo test` feiler på manglende og ubrukte koder.
 
