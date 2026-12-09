@@ -168,7 +168,8 @@ async function python() {
   });
   for (const [name, code] of [
     ["numpy", "import numpy as np\nprint(int(np.arange(4).sum()))"],
-    ["matplotlib", "import matplotlib.pyplot as plt\nplt.plot([1, 2], [3, 4])\nplt.show()"],
+    // contourpy importeres eksplisitt: matplotlib starter uten den, men konturplott trenger den.
+    ["matplotlib", "import contourpy\nimport matplotlib.pyplot as plt\nplt.plot([1, 2], [3, 4])\nplt.show()"],
     ["scipy", "from scipy.stats import linregress\nprint(round(linregress([1, 2, 3], [2, 4, 6]).slope, 3))"],
   ]) {
     await check(`import ${name}`, async () => {

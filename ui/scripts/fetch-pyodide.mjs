@@ -24,6 +24,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -97,15 +98,29 @@ async function wheel(entry) {
   return cached;
 }
 
-/** Kompiler .py til .pyc i hjulene og stdlib-fila. Feiler det, brukes settet som det er. */
+/**
+ * Kompiler .py til .pyc i hjulene og stdlib-fila. py-compile skriver om hjulene ett for ett og
+ * låsefila til slutt, så den kjøres på en kopi: krasjer den halvveis, ville sjekksummene i
+ * låsefila ikke passe med hjulene, og Pyodide nekter å laste dem («Failed to fetch», sett på
+ * Windows med contourpy). Feiler det, brukes settet ukompilert.
+ */
 function precompile(dir) {
+  const copy = `${dir}.pyc`;
+  rmSync(copy, { recursive: true, force: true });
+  cpSync(dir, copy, { recursive: true });
   try {
-    execFileSync("uvx", ["--python", "3.14", "--from", BUILD_TOOL, "pyodide", "py-compile", "--silent", dir], {
+    execFileSync("uvx", ["--python", "3.14", "--from", BUILD_TOOL, "pyodide", "py-compile", "--silent", copy], {
       stdio: ["ignore", "ignore", "pipe"],
     });
   } catch (error) {
+    rmSync(copy, { recursive: true, force: true });
+    const stderr = String(error.stderr ?? "").trim().split("\n").slice(-5).join("\n");
     console.warn(`Advarsel: py-compile feilet, pakkene brukes ukompilert (${String(error.message).split("\n")[0]})`);
+    if (stderr) console.warn(stderr);
+    return;
   }
+  rmSync(dir, { recursive: true, force: true });
+  renameSync(copy, dir);
 }
 
 async function assemble() {
