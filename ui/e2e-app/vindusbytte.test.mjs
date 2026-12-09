@@ -7,7 +7,7 @@
 // aktivt element ved `blur`, og at feltene oppfører seg riktig i begge tilfellene.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { startApp } from "./app.mjs";
+import { MOD, startApp } from "./app.mjs";
 
 let app;
 let b;
@@ -56,7 +56,7 @@ describe("vindusbytte i den ekte appen (WKWebView)", () => {
     const before = await output();
     await field.click();
     // WebDriver sin `clear`/`setValue` blurrer feltet; tastene gir en vanlig redigering.
-    await b.keys(["Meta", "a"]);
+    await b.keys([MOD, "a"]);
     await b.keys("17");
     await b.execute(() => {
       const field = document.getElementById("probability-n");
@@ -85,7 +85,7 @@ describe("vindusbytte i den ekte appen (WKWebView)", () => {
   it("Tab i appen flytter fokus med body som aktivt element ved blur, og sender inn", async () => {
     const field = await b.$("#probability-n");
     await field.click();
-    await b.keys(["Meta", "a"]);
+    await b.keys([MOD, "a"]);
     await b.keys("18");
     const before = await output();
     await b.execute(() => {

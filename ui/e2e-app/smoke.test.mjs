@@ -40,7 +40,7 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     assert.equal(info.stored, 0, "webviewens lagring er ikke isolert fra dev-kjøringer");
     assert.equal(info.ipc, "function", "Tauri-IPC finnes ikke");
     assert.ok(!info.url.includes("localhost:1420"), `lastet devUrl: ${info.url}`);
-    assert.match(info.agent, /AppleWebKit/);
+    assert.match(info.agent, process.platform === "win32" ? /Edg\// : /AppleWebKit/);
   });
 
   it("skriver en CAS-rad og får svaret", async () => {

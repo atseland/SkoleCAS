@@ -1,4 +1,4 @@
-// Starter den ekte Tauri-appen (WKWebView på macOS) og gir en WebDriver-økt mot den.
+// Starter den ekte Tauri-appen (WKWebView på macOS, WebView2 på Windows) og gir en WebDriver-økt mot den.
 // Bygges av `pnpm e2e:app` (se package.json): debug-binær med UI innebygd og featuren
 // `e2e-webdriver`, som legger en WebDriver-server i selve appen. Serveren starter bare når
 // tjenesten setter `TAURI_WEBDRIVER_PORT`, og bare på 127.0.0.1.
@@ -14,7 +14,11 @@ process.env.WDIO_LOG_LEVEL ??= "warn";
 const { cleanupWdioSession, startWdioSession } = await import("@wdio/tauri-service");
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const BINARY = process.env.E2E_APP_BIN || path.resolve(here, "../../target/debug/skolecas-app-e2e");
+const WINDOWS = process.platform === "win32";
+export const BINARY =
+  process.env.E2E_APP_BIN || path.resolve(here, `../../target/debug/skolecas-app-e2e${WINDOWS ? ".exe" : ""}`);
+/** Tasten som markerer alt i et felt sammen med «a». */
+export const MOD = process.platform === "darwin" ? "Meta" : "Control";
 export const SHOTS = path.resolve(here, "skjermbilder");
 
 /** En ledig port på 127.0.0.1, ny for hver kjøring, så to kjøringer i køen ikke deler port. */
@@ -35,6 +39,7 @@ function freePort() {
  * unike datamappa i miljøet sitt; `ps eww` viser miljøet til egne prosesser.
  */
 function listenerPid(port, marker) {
+  if (WINDOWS) return windowsListenerPid(port);
   const pids = execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], { encoding: "utf8" })
     .split("\n")
     .filter(Boolean);
@@ -43,22 +48,54 @@ function listenerPid(port, marker) {
 }
 
 /**
+ * Windows: miljøet til en annen prosess kan ikke leses, så sjekken er svakere enn på macOS: én
+ * prosess lytter på porten, og den kjører binæren testen startet (bildenavnet). To samtidige
+ * kjøringer av samme binær skilles ikke; i VM-en kjøres én om gangen.
+ */
+function windowsListenerPid(port) {
+  // Lyttende TCP-porter har fremmed adresse 0.0.0.0:0; tilstandsordet (LISTENING) er oversatt.
+  const pids = new Set(
+    execFileSync("netstat", ["-ano", "-p", "TCP"], { encoding: "utf8" })
+      .split("\n")
+      .map((line) => line.trim().split(/\s+/))
+      .filter((cols) => cols[1] === `127.0.0.1:${port}` && cols[2] === "0.0.0.0:0")
+      .map((cols) => cols.at(-1)),
+  );
+  if (pids.size !== 1) return null;
+  const [pid] = pids;
+  const image = execFileSync("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { encoding: "utf8" });
+  return image.toLowerCase().startsWith(`"${path.basename(BINARY).toLowerCase()}"`) ? Number(pid) : null;
+}
+
+/** Sletter datamappa; på Windows kan filer i den være låst et øyeblikk etter at appen er stoppet. */
+function removeDir(dir) {
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
+
+/**
  * Dreper appen og sletter datamappa når node avsluttes (også med SIGTERM/SIGINT fra køen eller et
  * tidsavbrudd), ellers lever appen videre og holder en plass i testkjor-køen. SIGKILL kan ikke fanges.
  * Settes opp idet mappa lages, før appen startes, så et signal under oppstarten også rydder. Appen
- * finnes på datamappa i miljøet sitt (`ps -E`), så pid-en trengs ikke på forhånd.
+ * finnes på datamappa i miljøet sitt (`ps -E`), så pid-en trengs ikke på forhånd. På Windows finnes
+ * ikke `ps -E`; der drepes pid-en `startApp` fant (med barneprosessene til WebView2), via funksjonen
+ * som returneres.
  */
 function guardLifetime(dir) {
+  const known = new Set();
   const release = () => {
     try {
-      for (const line of execFileSync("ps", ["-A", "-ww", "-E", "-o", "pid=,command="], { encoding: "utf8" }).split("\n")) {
-        const pid = Number(line.trim().split(/\s+/)[0]);
-        if (pid && pid !== process.pid && line.includes(dir)) process.kill(pid, "SIGKILL");
+      if (WINDOWS) {
+        for (const pid of known) execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+      } else {
+        for (const line of execFileSync("ps", ["-A", "-ww", "-E", "-o", "pid=,command="], { encoding: "utf8" }).split("\n")) {
+          const pid = Number(line.trim().split(/\s+/)[0]);
+          if (pid && pid !== process.pid && line.includes(dir)) process.kill(pid, "SIGKILL");
+        }
       }
     } catch {
-      // ps feilet, eller prosessen er borte eller kan ikke drepes.
+      // ps/taskkill feilet, eller prosessen er borte eller kan ikke drepes.
     }
-    rmSync(dir, { recursive: true, force: true });
+    removeDir(dir);
   };
   process.once("exit", release);
   for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
@@ -67,6 +104,7 @@ function guardLifetime(dir) {
       process.exit(128);
     });
   }
+  return (pid) => known.add(pid);
 }
 
 /** Start appen med en midlertidig datamappe, og gi `{ browser, port, stop }`. */
@@ -75,7 +113,7 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
   // Appen lager datamappa i denne mappa (selftest::data_dir) og får aldri røre brukerens ekte data.
   // Mappa slettes i `stop`, også når appen avsluttes med signal og ikke rydder selv.
   const dir = mkdtempSync(path.join(tmpdir(), "skolecas-app-e2e-"));
-  guardLifetime(dir);
+  const remember = guardLifetime(dir);
   let browser;
   try {
     browser = await startWdioSession({
@@ -95,9 +133,10 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
     });
     const pid = listenerPid(port, dir);
     if (!pid) throw new Error(`porten ${port} er ikke bundet av appen testen startet`);
+    remember(pid);
   } catch (error) {
     if (browser) await cleanupWdioSession(browser).catch(() => {});
-    rmSync(dir, { recursive: true, force: true });
+    removeDir(dir);
     throw error;
   }
   return {
@@ -108,7 +147,7 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
       try {
         await cleanupWdioSession(browser);
       } finally {
-        rmSync(dir, { recursive: true, force: true });
+        removeDir(dir);
       }
     },
   };
