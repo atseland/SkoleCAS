@@ -906,12 +906,12 @@ fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
 /// symboler, slik Utforsk viste definisjonen (R2, orkestratorens valg 2026-12-09). Bare svaret
 /// som vises, endres: det raden gir videre (`result`), har fortsatt verdiene, så `f(2)` og
 /// `Løs(…)` regner som før. Andre definisjoner (`b := 2a`) svarer med verdien (agentens forslag).
+/// `local` sier om et navn er definert i en rad over uten å være et objekt en rad viser.
 fn with_parameters(
     saved: &Row,
     full: &Expr,
     outcome: Outcome,
-    rows: &[Row],
-    locals: &Locals,
+    local: impl Fn(&str) -> bool,
     c: &Construction,
     cas: &SymbolicCas,
     definitions: &Definitions,
@@ -925,7 +925,7 @@ fn with_parameters(
         .free_symbols()
         .into_iter()
         .filter(|n| c.find(n).and_then(|id| c.get(id)).is_some_and(|o| o.slider.is_some()))
-        .filter(|n| !locals.contains_key(n) || live(rows, c, n))
+        .filter(|n| !local(n))
         .collect();
     if sliders.is_empty() {
         return outcome;
@@ -1109,7 +1109,8 @@ fn compute_with(
                 }
                 let outcome = match (&full, sequence.is_none() && !is_figure) {
                     (Some(full), true) => {
-                        with_parameters(saved, full, outcome, rows, &locals, c, cas, definitions)
+                        let local = |n: &str| locals.contains_key(n) && !live(rows, c, n);
+                        with_parameters(saved, full, outcome, local, c, cas, definitions)
                     }
                     _ => outcome,
                 };
