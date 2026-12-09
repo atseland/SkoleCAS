@@ -69,17 +69,40 @@ fn the_circle_tool_gives_one_row_and_names_its_new_points_under_it() {
 }
 
 #[test]
-fn the_polygon_tool_gives_the_polygon_without_separate_sides() {
+fn the_polygon_tool_gives_one_row_that_owns_the_sides() {
+    // R5 (0R, orkestratorens valg): mangekanten lager sidene, skrevet som med verktøyet, og
+    // raden eier dem.
     let mut s = Session::new();
     cas(&mut s, "polygon", &[(0.0, 0.0), (4.0, 0.0), (1.0, 3.0), (0.0, 0.0)]);
     let rows = s.cas_rows();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].input, "trekant1 := Mangekant(A, B, C)");
-    assert_eq!(names(&s).len(), 4, "{:?}", names(&s));
+    assert_eq!(names(&s).len(), 7, "{:?}", names(&s));
     assert_eq!(
         new_points(&rows[0]).as_deref(),
         Some("Nye punkter: A = (0, 0), B = (4, 0), C = (1, 3)")
     );
+    assert!(s.cas_delete(1));
+    assert!(names(&s).is_empty(), "{:?}", names(&s));
+}
+
+#[test]
+fn a_typed_polygon_makes_its_sides_and_a_regular_polygon_its_corners() {
+    let mut s = Session::new();
+    for (i, text) in
+        ["A := (0, 0)", "B := (4, 0)", "C := (1, 3)", "Mangekant(A, B, C)"].into_iter().enumerate()
+    {
+        assert!(matches!(s.cas_eval(i + 1, text, CasMode::Exact), CasResult::Ok { .. }), "{text}");
+    }
+    assert_eq!(names(&s).len(), 7, "{:?}", names(&s));
+    assert_eq!(s.cas_rows().len(), 4);
+    let regular = s.cas_eval(5, "RegulærMangekant(A, B, 5)", CasMode::Exact);
+    assert!(matches!(regular, CasResult::Ok { .. }), "{regular:?}");
+    // Mangekanten og tre nye hjørner, som verktøyet.
+    assert_eq!(names(&s).len(), 11, "{:?}", names(&s));
+    assert_eq!(s.cas_rows().len(), 5);
+    assert!(s.cas_delete(5) && s.cas_delete(4));
+    assert_eq!(names(&s), ["A", "B", "C"]);
 }
 
 #[test]

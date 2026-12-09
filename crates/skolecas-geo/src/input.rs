@@ -293,8 +293,9 @@ impl Construction {
         })
     }
 
-    /// Legg til en definisjon, med hjørnepunkter til bildet av en mangekant. Det første id-et er
-    /// objektet selv.
+    /// Legg til en definisjon med det den lager i tillegg, likt for skrevet og verktøy: en
+    /// mangekant får sidene som ikke er tegnet fra før, en regulær mangekant hjørnene utover de to
+    /// første punktene, og bildet av en mangekant hjørnene sine. Det første id-et er objektet selv.
     pub(crate) fn add_with_companions(
         &mut self,
         name: Option<String>,
@@ -309,16 +310,45 @@ impl Construction {
                     (Definition::RegularPolygon { n, .. }, _) => Some(*n as usize),
                     (_, points) => points.map(<[_]>::len),
                 })
-                .unwrap_or(0);
+                .map_or(0..0, |n| 0..n);
+            let sides = match &definition {
+                Definition::Polygon { points } => polygon_sides(c, points),
+                _ => Vec::new(),
+            };
+            let corners = match &definition {
+                Definition::RegularPolygon { n, .. } => 2..*n as usize,
+                _ => corners,
+            };
             let id = c.insert(name, definition)?;
             let mut created = vec![id];
-            for index in 0..corners {
+            for index in corners {
                 created.push(c.insert(None, Definition::PolygonVertex { polygon: id, index })?);
+            }
+            for side in sides {
+                created.push(c.insert(None, side)?);
             }
             Ok(created)
         })
     }
+}
 
+/// Sidene i mangekanten gjennom `points` som ikke er tegnet fra før.
+fn polygon_sides(c: &Construction, points: &[ObjectId]) -> Vec<Definition> {
+    let mut sides = Vec::new();
+    for (i, &a) in points.iter().enumerate() {
+        let b = points[(i + 1) % points.len()];
+        let drawn = c.objects().any(|o| {
+            matches!(o.definition, Definition::Segment { a: p, b: q }
+                if (p, q) == (a, b) || (p, q) == (b, a))
+        });
+        if a != b && !drawn {
+            sides.push(Definition::Segment { a, b });
+        }
+    }
+    sides
+}
+
+impl Construction {
     /// Utfør en inntasting der navn som ikke er definert avvises ([`Sliders::Reject`]).
     pub fn input(&mut self, expr: Expr) -> Result<Vec<ObjectId>, GeoError> {
         self.input_with(expr, Sliders::Reject)

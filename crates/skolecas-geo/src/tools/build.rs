@@ -132,12 +132,10 @@ pub(super) fn build(
         (T::Compass, [a, b, m]) => {
             vec![D::Shape(ShapeDef::Compass { points: [*a, *b, *m] })]
         }
-        (T::Polygon, _) => polygon_with_sides(c, &ids),
+        // Sidene og hjørnene lages som for en skrevet mangekant (`add_with_companions`).
+        (T::Polygon, _) => vec![D::Polygon { points: ids.clone() }],
         (T::RegularPolygon, [a, b]) => {
-            let n = corner_count(c, &required()?)?;
-            let polygon = c.add(D::RegularPolygon { a: *a, b: *b, n })?;
-            created.push(polygon);
-            (2..n as usize).map(|index| D::PolygonVertex { polygon, index }).collect()
+            vec![D::RegularPolygon { a: *a, b: *b, n: corner_count(c, &required()?)? }]
         }
         (T::CircleCenterPoint, [center, through]) => {
             vec![D::CircleCenterPoint { center: *center, through: *through }]
@@ -204,21 +202,6 @@ fn intersection_points(
 }
 
 /// Mangekanten og sidene som ikke er tegnet fra før.
-fn polygon_with_sides(c: &Construction, ids: &[ObjectId]) -> Vec<Definition> {
-    let mut definitions = vec![Definition::Polygon { points: ids.to_vec() }];
-    for (i, a) in ids.iter().enumerate() {
-        let b = ids[(i + 1) % ids.len()];
-        let drawn = c.objects().any(|o| {
-            matches!(o.definition, Definition::Segment { a: p, b: q }
-                if (p, q) == (*a, b) || (p, q) == (b, *a))
-        });
-        if !drawn {
-            definitions.push(Definition::Segment { a: *a, b });
-        }
-    }
-    definitions
-}
-
 fn corner_count(c: &Construction, value: &Expr) -> Result<u32, GeoError> {
     let n = c.eval(value)?;
     if n.fract() != 0.0 || !(3.0..=360.0).contains(&n) {

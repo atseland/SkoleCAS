@@ -1173,9 +1173,10 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
     Err(GeoError::Symbolic(msg!("row.missing")))
 }
 
-/// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: hjørnene til et
-/// bilde (`Hjørne(t', 1)`) og de andre løsningene av samme kall (`Skjæring(c, f, 2)` ved siden av
-/// `Skjæring(c, f, 1)`). De hører til raden og går med den.
+/// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: sidene i en
+/// mangekant, hjørnene til en regulær mangekant eller et bilde (`Hjørne(t', 1)`) og de andre
+/// løsningene av samme kall (`Skjæring(c, f, 2)` ved siden av `Skjæring(c, f, 1)`). De hører til
+/// raden og går med den.
 fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
     let value = |id: ObjectId| {
         let name = c.get(id)?.name.clone();
@@ -1183,6 +1184,14 @@ fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
         Some(value_of(&expr, &name).unwrap_or(&expr).clone())
     };
     let Some(object) = c.get(main) else { return Vec::new() };
+    if matches!(object.definition, Built::Polygon { .. }) {
+        return c
+            .objects()
+            .filter(|o| side_of(c, o.id) == Some(main))
+            .filter(|o| !rows.iter().any(|r| r.graphics == Some(o.id)))
+            .map(|o| o.id)
+            .collect();
+    }
     let Some(Expr::Call { name: command, args }) = value(main) else { return Vec::new() };
     let symbol = Expr::symbol(object.name.clone());
     // Samme kall med en annen indeks til slutt.
@@ -1202,6 +1211,23 @@ fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
         })
         .map(|o| o.id)
         .collect()
+}
+
+/// Mangekanten linjestykket `id` er laget som side i: den siste før linjestykket som har
+/// endepunktene som nabohjørner. En side to mangekanter deler, lages bare med den første.
+fn side_of(c: &Construction, id: ObjectId) -> Option<ObjectId> {
+    let Some(Built::Segment { a, b }) = c.get(id).map(|o| &o.definition) else { return None };
+    let neighbours = |points: &[ObjectId]| {
+        (0..points.len()).any(|i| {
+            let (p, q) = (points[i], points[(i + 1) % points.len()]);
+            (p, q) == (*a, *b) || (p, q) == (*b, *a)
+        })
+    };
+    c.objects()
+        .filter(|o| o.id < id)
+        .filter(|o| matches!(&o.definition, Built::Polygon { points } if neighbours(points)))
+        .map(|o| o.id)
+        .max()
 }
 
 /// Fjern objektet en rad viste, med det teksten laget i tillegg ([`companions`]). Bygger andre
@@ -1632,14 +1658,15 @@ pub(crate) fn adopt(
     round_parameter(c, main, 0.5 / scale);
     let input = object_row_input(c, main)?;
     // Raden skal lage det samme som teksten: det verktøyet laget i tillegg, står bare når teksten
-    // også lager det (hjørnene til et bilde, men ikke sidene i en mangekant).
+    // også lager det (sidene i en mangekant, hjørnene til en regulær mangekant og et bilde).
     let mut also = made_by_text(c, &input);
     let mut kept = Vec::new();
     for &id in created {
         let Some(object) = c.get(id) else { continue };
         let free = matches!(object.definition, Built::FreePoint { .. });
         let key = (object.kind, format!("{:?}", object.value));
-        if free || id == main {
+        // Sidene verktøyet tegnet, er de teksten lager; teksten ser dem som tegnet fra før.
+        if free || id == main || side_of(c, id) == Some(main) {
             kept.push(id);
         } else if let Some(i) = also.iter().position(|k| *k == key) {
             also.swap_remove(i);
