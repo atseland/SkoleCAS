@@ -174,14 +174,21 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     await (await row2.$(".cas-check")).click();
     await until("rad 2 er `a == 3`", async () => (await inputs())[1] === "a == 3");
     await until("svaret usann", async () => /usann/i.test(await answer(2)));
-    assert.equal((await row2.$$(".cas-check")).length, 0, "knappen er borte");
-    assert.equal((await row2.$$(".cas-go-to")).length, 0, "ingen lenke til rad 1 for en sjekk");
+    // Raden tegnes på nytt etter omskrivingen, så den slås opp igjen.
+    const inRow2 = (selector) =>
+      b.execute((s) => document.querySelectorAll(".cas-row")[1].querySelectorAll(s).length, selector);
+    assert.equal(await inRow2(".cas-check"), 0, "knappen er borte");
+    assert.equal(await inRow2(".cas-go-to"), 0, "ingen lenke til rad 1 for en sjekk");
+    assert.equal(await inRow2(".cas-tag"), 0, "en avgjort sjekk har ikke lappen «Likning»");
     assert.equal((await inputs())[0], "a = 5", "rad 1 er uendret");
     // ≟: likhetstegnet har et spørsmålstegn over seg i den formaterte raden.
-    const sign = await b.execute(
-      () => document.querySelectorAll(".cas-row")[1].querySelector(".katex .mrel .mover, .katex .mover") !== null,
+    // Formelen er MathML (Formula.tsx), og tegnet er ≟ (ett tegn; `\overset{?}{=}` ga ugyldig MathML).
+    await until("formelen over svaret", async () => (await inRow2(".cas-input-set math")) === 1);
+    const shown = await b.execute(
+      () => document.querySelectorAll(".cas-row")[1].querySelector(".cas-input-set math")?.textContent ?? "",
     );
-    assert.equal(sign, true, "likhetstegnet er satt over med et spørsmålstegn");
+    // textContent tar også med LaTeX-kilden i `<annotation>`, så bare begynnelsen sjekkes.
+    assert.match(shown.replace(/\s/g, ""), /^a≟3/, "formelen står med ≟");
     await shotOf(".cas-row:nth-child(2)", "A2-sjekk-likhet");
   });
 

@@ -700,10 +700,12 @@ fn input_latex(text: &str, expr: &Expr, refs: &[usize]) -> String {
             let all: Vec<String> = all.map(to_latex).collect();
             format!("{head} = {}", all.join(r",\; "))
         }
-        // `a == 3` står med et spørsmålstegn over likhetstegnet (≟), slik `:=` står som ≔.
+        // `a == 3` står med ≟ (likhetstegn med spørsmålstegn over), slik `:=` står som ≔. Tegnet
+        // skrives som ett tegn: KaTeX gir ugyldig MathML for `\overset{?}{=}`, og
+        // WKWebView tegner det som «=?» på en linje (sett i den ekte appen).
         None => match (expr, skolecas_expr::top_level_equality(text)) {
             (Expr::Equation { lhs, rhs }, Some(TopEquality::Double(_))) if !text.contains(":=") => {
-                format!(r"{} \mathrel{{\overset{{?}}{{=}}}} {}", to_latex(lhs), to_latex(rhs))
+                format!("{} ≟ {}", to_latex(lhs), to_latex(rhs))
             }
             _ => to_latex(expr),
         },
@@ -1169,7 +1171,9 @@ fn compute(
                     });
                 sliders = used_sliders(saved, &expr, c, &locals);
                 let latex = input_latex(&saved.input, &expr, &refs);
-                let set = skolecas_expr::is_equation_set(&expr);
+                // Et likningssett og en sjekk (`a == 3`, med ≟) vises som formel over svaret.
+                let set = skolecas_expr::is_equation_set(&expr)
+                    || (is_check(saved) && matches!(expr, Expr::Equation { .. }));
                 // Før svar fra tidligere rader settes inn; de er alt på radianform.
                 let asked = if c.degrees() { angles::radian_form(&expr) } else { expr.clone() };
                 let full = substitute(&asked, &results);
@@ -1286,8 +1290,10 @@ fn compute(
                     },
                     _ => outcome,
                 };
-                equation =
-                    outcome.error.is_none() && crate::solve_note::unsolved(saved.mode, &expr);
+                // En sjekk som er avgjort (`a == 3` gir usann), er ingen likning å løse: ingen lapp.
+                equation = outcome.error.is_none()
+                    && outcome.boolean.is_none()
+                    && crate::solve_note::unsolved(saved.mode, &expr);
                 (latex, set, outcome)
             }
             Err(e) => (String::new(), false, Outcome::failed(e.error)),

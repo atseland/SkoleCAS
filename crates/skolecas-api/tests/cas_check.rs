@@ -46,6 +46,7 @@ fn double_equals_checks_and_answers_true_or_false() {
         assert_eq!((no.boolean, text(&no)), (Some(false), "false"), "{above}");
         assert!(no.error.is_none() && no.note.is_none(), "{above}");
         assert_eq!((no.defined_in, no.can_check), (None, false), "{above}");
+        assert!(!no.equation, "{above}: en avgjort sjekk har ikke lappen «Likning»");
         let yes = after(&[above], "a == 5");
         assert_eq!((yes.boolean, text(&yes)), (Some(true), "true"), "{above}");
     }
@@ -64,11 +65,13 @@ fn double_equals_never_asks_or_defines() {
 #[test]
 fn double_equals_is_shown_with_a_question_mark_over_the_sign() {
     let row = after(&["a := 5"], "a == 3");
-    assert!(row.input_latex.contains(r"\overset{?}{=}"), "{}", row.input_latex);
-    assert!(!row.input_latex.contains(" = "), "{}", row.input_latex);
-    // Fortsatt `=` i en vanlig likning.
+    assert_eq!(row.input_latex, "a ≟ 3");
+    assert!(!row.input_latex.contains('='), "{}", row.input_latex);
+    // Sjekken vises som formel over svaret; en vanlig likning vises bare i tekstfeltet.
+    assert_eq!(row.input_display.as_deref(), Some(row.input_latex.as_str()));
     let plain = after(&[], "x^2 = 4");
-    assert!(!plain.input_latex.contains("overset"), "{}", plain.input_latex);
+    assert!(!plain.input_latex.contains('≟'), "{}", plain.input_latex);
+    assert_eq!(plain.input_display, None);
 }
 
 #[test]

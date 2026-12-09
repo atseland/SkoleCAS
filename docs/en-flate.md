@@ -115,7 +115,8 @@ Orkestratorens valg:
   - Q13 (`=` og `==`; punkt 1 og 2 er brukerens valg 2026-12-09, punkt 3 og 4 er orkestratorens
     tolkning, sagt til brukeren uten innvending, og punkt 5 til 7 er agentens forslag):
     1. **Brukerens valg:** `==` er den boolske sjekken. Den står som ≟ (likhetstegn med
-       spørsmålstegn over; LaTeX `\mathrel{\overset{?}{=}}`) i den formaterte raden, slik `:=`
+       spørsmålstegn over; skrevet som tegnet ≟ i LaTeX, fordi `\overset{?}{=}` gir ugyldig MathML i
+       KaTeX og tegnes som «=?» i WKWebView) i den formaterte raden over svaret, slik `:=`
        står som ≔. Raden svarer `sann`/`usann`. `==` spør aldri «Mente du» og definerer ikke.
     2. **Brukerens valg:** `a = 3` på en rad etter `a = 5` (navnet er definert over) nektes:
        teksten blir stående, men raden gir ikke svar, definerer ingenting, tegnes ikke og har

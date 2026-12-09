@@ -372,7 +372,7 @@ pub struct CasRowDto {
     pub mode: CasMode,
     pub input_latex: String,
     /// Inndataen skrevet som formel over svaret, for et likningssett (klamme med én likning per
-    /// linje). Andre rader viser bare tekstfeltet.
+    /// linje) og for en sjekk (`a == 3`, vist med ≟; Q13). Andre rader viser bare tekstfeltet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_display: Option<String>,
     pub output: Option<ValueDto>,
