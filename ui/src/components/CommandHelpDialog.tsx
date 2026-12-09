@@ -8,6 +8,11 @@ import { language, t } from "../i18n";
 import { change, fail } from "../state";
 import Dialog from "./Dialog";
 import { newest } from "../queue";
+import type { Field } from "../helpApi";
+
+/** Feltene en skrivemåte virker i. Utforsk (`algebra`) er borte; det den tok, tar CAS. */
+const fieldNames = (fields: Field[]) =>
+  [...new Set(fields.map((f) => (f === "algebra" ? "cas" : f)))].map((f) => t(`panel.${f}`)).join(", ");
 
 function Contents(props: { request: HelpRequest }) {
   const python = props.request.python;
@@ -220,7 +225,7 @@ function Contents(props: { request: HelpRequest }) {
                     {(signature) => (
                       <li>
                         <code>{signature.label}</code>
-                        <span class="liten dempet">{signature.fields.map((f) => t(`panel.${f}`)).join(", ")}</span>
+                        <span class="liten dempet">{fieldNames(signature.fields)}</span>
                       </li>
                     )}
                   </For>

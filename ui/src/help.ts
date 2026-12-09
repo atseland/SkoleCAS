@@ -73,8 +73,9 @@ export function write(input: HTMLInputElement, text: string, from: number, to: n
 const frame = () => new Promise((done) => requestAnimationFrame(done));
 
 function mainInput(field: Field) {
+  // Utforsk (`algebra`) er borte; det som hørte til der, skrives i CAS.
   const selector: Record<Field, string> = {
-    algebra: 'input[data-complete="algebra"]',
+    algebra: 'input[data-complete="cas"]',
     cas: 'input[data-complete="cas"]',
     calculator: 'input[data-complete="calculator"]',
     sheet: 'input[data-complete="sheet"]',
@@ -84,19 +85,19 @@ function mainInput(field: Field) {
 }
 
 /**
- * Feltet et eksempel settes inn i når hjelpen ikke er åpnet fra et felt. Utforsk finnes bare i 3D,
- * så utenfor 3D går et eksempel som også virker i CAS, dit.
+ * Feltet et eksempel settes inn i når hjelpen ikke er åpnet fra et felt. Utforsk (`algebra`) er
+ * borte, og CAS tar alt den tok, så et eksempel derfra går til CAS.
  */
 export function exampleField(fields: Field[]): Field {
   const [first] = fields;
-  if (first === "algebra" && !panels().includes("algebra") && fields.includes("cas")) return "cas";
-  return first;
+  return first === "algebra" ? "cas" : first;
 }
 
 /** Sett en eksempellinje inn i feltet den hører til, og vis panelet hvis det er skjult. */
-export async function insertLine(line: string, field: Field, origin?: HTMLInputElement) {
-  // Utforsk og CAS skjuler inntastingen mens Verditabell, Steg for steg eller Egenskaper er åpen.
-  if ((field === "algebra" || field === "cas") && drill() !== undefined) {
+export async function insertLine(line: string, to: Field, origin?: HTMLInputElement) {
+  const field = to === "algebra" ? "cas" : to;
+  // CAS skjuler inntastingen mens Verditabell eller Steg for steg er åpen.
+  if (field === "cas" && drill() !== undefined) {
     setDrill(undefined);
     await frame();
   }

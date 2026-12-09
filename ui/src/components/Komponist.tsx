@@ -1,4 +1,4 @@
-// Inntastingen nederst i Utforsk og CAS: etikett, feltet i mono med ikonknappene Matematisk
+// Inntastingen nederst i CAS: etikett, feltet i mono med ikonknappene Matematisk
 // tastatur og Kommandohjelp, og den runde ↑-knappen inne i feltet. Meldinger om inntastingen
 // (feil) legges som barn og står over etiketten. Forslag mens du skriver vises av CompletionLayer.
 import type { JSX } from "solid-js";
@@ -11,7 +11,7 @@ export default function Komponist(props: {
   label: string;
   id: string;
   /** Hvilket felt forslagene hentes for. */
-  complete: "algebra" | "cas";
+  complete: "cas";
   /** Navnet feltet har for skjermleser. */
   name: string;
   placeholder: string;

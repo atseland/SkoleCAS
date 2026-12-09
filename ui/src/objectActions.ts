@@ -1,5 +1,4 @@
-// Det eleven kan gjøre med et objekt, delt av Utforsk (`AlgebraRow`) og CAS-raden som eier objektet
-// (`CasRowExtras`): strekikonene i menyene, forslagene (nullpunkter, ekstremalpunkt …) og
+// Det eleven kan gjøre med et objekt fra CAS-raden som eier det (`CasRowExtras`): strekikonene i menyene, forslagene (nullpunkter, ekstremalpunkt …) og
 // dupliser. Motoren gjør arbeidet; her står bare kallene og beskjedene etterpå.
 import { api } from "./api";
 import { t } from "./i18n";

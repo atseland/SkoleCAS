@@ -165,8 +165,6 @@ label:has(> input[type="radio"]) {
   height: 28px;
 }
 
-/* Med mønstre tegnes fargen også som strekmønster og form i merket (Merke.tsx). */
-
 /* Lav eller smal flate, f.eks. 200 % forstørring: alt kommer under hverandre og kan rulles. */
 @media (max-width: 760px), (max-height: 480px) {
   html,

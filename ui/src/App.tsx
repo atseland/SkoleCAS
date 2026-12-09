@@ -10,7 +10,6 @@ import { startPreferences } from "./prefs";
 import "./styles/settings.css";
 import CommandHelpDialog from "./components/CommandHelpDialog";
 import CompletionLayer from "./components/CompletionLayer";
-import "./styles/ytelse.css";
 import "./styles/dynamics.css";
 import AnimationExport from "./components/AnimationExportDialog";
 import CustomToolDialogs from "./components/CustomToolDialogs";

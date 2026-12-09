@@ -1,12 +1,9 @@
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
 import { createEffect, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
-import { t, type Key } from "../i18n";
+import { t } from "../i18n";
 import { ANALYSIS_ICONS } from "../objectActions";
-import { setSorting, sorting, type Sorting } from "../sorting";
-import ContextMenu, { type MenuItem } from "./ContextMenu";
 import { keyboardOpen } from "../keyboard";
-import { objects } from "../state";
-import { closeProperties, propertiesFor, setPropertiesFor } from "../selection";
+import { setPropertiesFor } from "../selection";
 import {
   app,
   drill,
@@ -21,12 +18,9 @@ import {
   widthOf,
   type PanelId,
 } from "../layout";
-import Formula from "./Formula";
 import MathKeyboard from "./MathKeyboard";
-import SettingsProperties, { propertiesTitle } from "./SettingsProperties";
 import Panelhode from "./Panelhode";
 import Splitter from "./Splitter";
-import AlgebraPanel from "./AlgebraPanel";
 import AngleBadge from "./AngleBadge";
 import CalculatorPanel from "./CalculatorPanel";
 import CasPanel from "./CasPanel";
@@ -44,22 +38,6 @@ const PythonPanel = lazy(() => import("./PythonPanel"));
 function Content(props: { panel: PanelId }) {
   return (
     <Switch fallback={<p class="hint">{t("panel.later")}</p>}>
-      <Match when={props.panel === "algebra"}>
-        {/* Utforsk finnes bare i 3D (til 3D får CAS-panelet, bølge 3 i docs/en-flate.md). Den beholder
-            teksten og valget mens Verditabell eller Egenskaper er åpen. */}
-        <div class="panel-slot" hidden={drill() !== undefined}>
-          <AlgebraPanel />
-        </div>
-        <Show when={drill() === "table"}>
-          <TablePanel />
-        </Show>
-        <Show when={drill() === "protocol"}>
-          <ProtocolPanel />
-        </Show>
-        <Show when={drill() === "properties" && propertiesFor()} keyed>
-          {(ids) => <SettingsProperties ids={ids} onClose={closeProperties} />}
-        </Show>
-      </Match>
       <Match when={props.panel === "probability"}>
         <ProbabilityPanel />
       </Match>
@@ -98,7 +76,6 @@ function Content(props: { panel: PanelId }) {
 }
 
 const ICON = {
-  sort: "M4 6h11M4 12h8M4 18h5M18 5v14M14.5 15.5 18 19l3.5-3.5",
   table: ANALYSIS_ICONS.table,
   protocol: "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v4M4 12h2l-2 3h2",
   graphics: "M3 4h18v16H3zM6 16c3-8 5-8 6-4s3 4 6-4",
@@ -109,89 +86,18 @@ const Glyph = (props: { d: string }) => (
   </svg>
 );
 
-/** Sorteringsknappen i Utforsk-hodet: Rekkefølge, Type eller Avhengighet. */
-function SortButton() {
-  const [menu, setMenu] = createSignal<{ x: number; y: number }>();
-  const label = () => t(`sort.${sorting()}`);
-  const choice = (mode: Sorting | "dependency", help: Key, disabled = false): MenuItem => ({
-    label: t(`sort.${mode}`),
-    detail: help ? t(help) : undefined,
-    checked: sorting() === mode,
-    disabled,
-    run: () => mode !== "dependency" && setSorting(mode),
-  });
-  return (
-    <>
-      <button
-        type="button"
-        class="ikonknapp"
-        aria-haspopup="menu"
-        aria-expanded={menu() !== undefined}
-        aria-pressed={menu() !== undefined}
-        aria-label={t("sort.button", { mode: label() })}
-        title={t("sort.button", { mode: label() })}
-        onClick={(e) => {
-          e.currentTarget.focus();
-          const box = e.currentTarget.getBoundingClientRect();
-          setMenu({ x: box.right - 330, y: box.bottom + 4 });
-        }}
-      >
-        <Glyph d={ICON.sort} />
-      </button>
-      <Show when={menu()}>
-        {(at) => (
-          <ContextMenu
-            {...at()}
-            label={t("sort.label")}
-            sections={[
-              {
-                heading: t("sort.by"),
-                items: [
-                  choice("order", "sort.order.help"),
-                  choice("type", "sort.type.help"),
-                  // Motoren gir ikke hva et objekt bygger på ennå.
-                  { ...choice("dependency", "sort.dependency.help", true), detail: t("sort.dependency.later") },
-                ],
-              },
-            ]}
-            onClose={() => setMenu(undefined)}
-          />
-        )}
-      </Show>
-    </>
-  );
-}
-
 /** Panelhodet for panelene som har ett; grafikken og Python har ingen (tittelen er bare for skjermlesere). */
 function Header(props: { panel: PanelId }) {
-  const algebra = () => props.panel === "algebra";
   const cas = () => props.panel === "cas";
-  // Det som er åpnet inne i panelet: alt fra Utforsk (3D), og Verditabell og Steg for steg i CAS.
-  const opened = () => (algebra() || cas() ? drill() : undefined);
-  const properties = () => (algebra() && drill() === "properties" ? propertiesFor() : undefined);
-  const title = () => {
-    const ids = properties();
-    if (ids) return propertiesTitle(ids);
-    return opened() ? t(`panel.${opened()!}`) : t(`panel.${props.panel}`);
-  };
-  const shown = () => {
-    const ids = properties();
-    return ids?.length === 1 ? objects().find((o) => o.id === ids[0]) : undefined;
-  };
+  // Verditabell og Steg for steg åpnes i stedet for CAS-loggen.
+  const opened = () => (cas() ? drill() : undefined);
+  const title = () => (opened() ? t(`panel.${opened()!}`) : t(`panel.${props.panel}`));
   return (
     <Panelhode
       title={title()}
-      subtitle={<Show when={shown()}>{(o) => <Formula latex={o().latex} text={o().text} />}</Show>}
-      back={
-        opened()
-          ? {
-              label: t(`panel.${algebra() ? "algebra" : "cas"}`),
-              onClick: () => (drill() === "properties" ? closeProperties() : setDrill(undefined)),
-            }
-          : undefined
-      }
+      back={opened() ? { label: t("panel.cas"), onClick: () => setDrill(undefined) } : undefined}
     >
-      <Show when={["algebra", "cas", "sheet"].includes(props.panel)}>
+      <Show when={["cas", "sheet"].includes(props.panel)}>
         <AngleBadge />
       </Show>
       {/* Hele verditabellen (flere funksjoner og Punkter) og Steg for steg vises i stedet for loggen. */}
@@ -210,9 +116,6 @@ function Header(props: { panel: PanelId }) {
           {t("panel.protocol")}
         </button>
       </Show>
-      <Show when={algebra() && !drill()}>
-        <SortButton />
-      </Show>
       <Show when={graphicsHideable() && ["cas", "sheet"].includes(props.panel)}>
         <button
           type="button"
@@ -229,15 +132,12 @@ function Header(props: { panel: PanelId }) {
   );
 }
 
-const HEADED: PanelId[] = ["algebra", "cas", "sheet"];
+const HEADED: PanelId[] = ["cas", "sheet"];
 /** 3D-kortet har sitt eget hode (tittel, «Se fra» og «Verktøy»), tegnet i SpaceView. */
 const OWN_HEADER: PanelId[] = ["graphics3d"];
 
 export default function Workspace() {
-  // Egenskapene hører til visningen i Utforsk eller en dialog; en gammel forespørsel følger ikke med videre.
-  createEffect(() => {
-    if (drill() !== "properties" && panels().includes("algebra")) setPropertiesFor(undefined);
-  });
+  // Egenskapsdialogen hører til delappen; en gammel forespørsel følger ikke med videre.
   createEffect(on(app, () => setPropertiesFor(undefined), { defer: true }));
   // Fast bredde bare når et annet panel deler plassen; ellers fyller panelet flaten.
   const fixed = (panel: PanelId) => (panels().length > 1 ? widthOf(panel) : undefined);
