@@ -186,9 +186,11 @@ describe("CAS-radene eier objektene sine", () => {
     await slider.fill("3");
     await t.until(async () => (await t.casRows())[row - 1].output?.text === "7", "g(2) med m = 3");
     assert.equal(await graphAt("g", 2), "7");
-    await t.rpc("undo");
-    await t.rpc("undo");
-    await t.until(async () => (await t.casRows()).length === 0, "glider og rader er borte");
+    // Angre tilbake til før «Lag glidere»: gliderraden er borte, og raden spør igjen.
+    for (let i = 0; i < 6 && (await t.casRows()).length > 1; i++) await t.rpc("undo");
+    const back = await t.casRows();
+    assert.equal(back.length, 1);
+    assert.deepEqual(back[0].undefinedNames, ["m"]);
   });
 
   // H2: `f(x) = 2` med f definert over er en likning med den definerte f, ikke en ny definisjon.
