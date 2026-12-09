@@ -90,8 +90,13 @@ e2e_gate() {
       grep -Eq '[^[:space:]]*\*[^[:space:]]*' <<<"$seg" && full=1
       ;;
     # e2e:app kjører én fast fil mot den ekte Tauri-appen (ui/e2e-app/), ikke suiten.
-    # Filer eller globmønster etter skriptet legges bak `node --test` og gir hele suiten.
-    *e2e:app*) grep -Eq '\.mjs|\*' <<<"$seg" && full=1 ;;
+    # Bare skriptet alene (med -C/--dir og en omdirigering til slutt) er unntatt: argumenter etter det
+    # (filer, mapper, globmønster) legges bak `node --test`, og en kommentar kan skjule et annet skript.
+    *e2e:app*)
+      grep -Eq '^pnpm([[:space:]]+(-C|--dir)[[:space:]=]+[^[:space:]]+)*[[:space:]]+(run[[:space:]]+)?e2e:app([[:space:]]+[0-9]?>)?[[:space:]]*$' <<<"$seg" || full=1
+      # Argumenter i anførselstegn er fjernet fra $seg; se etter dem i den opprinnelige kommandoen.
+      grep -Eq "e2e:app[[:space:]]+[^[:space:]0-9;&|]" <<<"$1" && full=1
+      ;;
     *stress*) grep -Eq -- '--file[= ]' <<<"$seg" || full=1 ;;
     *shard.mjs*) grep -Eq -- '--list\b' <<<"$seg" || full=1 ;;
     *) full=1 ;;

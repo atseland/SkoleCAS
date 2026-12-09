@@ -14,7 +14,7 @@ process.env.WDIO_LOG_LEVEL ??= "warn";
 const { cleanupWdioSession, startWdioSession } = await import("@wdio/tauri-service");
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const BINARY = process.env.E2E_APP_BIN || path.resolve(here, "../../target/debug/skolecas-app");
+export const BINARY = process.env.E2E_APP_BIN || path.resolve(here, "../../target/debug/skolecas-app-e2e");
 export const SHOTS = path.resolve(here, "skjermbilder");
 
 /** En ledig port på 127.0.0.1, ny for hver kjøring, så to kjøringer i køen ikke deler port. */
@@ -45,16 +45,18 @@ function listenerPid(port, marker) {
 /**
  * Dreper appen og sletter datamappa når node avsluttes (også med SIGTERM/SIGINT fra køen eller et
  * tidsavbrudd), ellers lever appen videre og holder en plass i testkjor-køen. SIGKILL kan ikke fanges.
+ * Settes opp idet mappa lages, før appen startes, så et signal under oppstarten også rydder. Appen
+ * finnes på datamappa i miljøet sitt (`ps -E`), så pid-en trengs ikke på forhånd.
  */
-function guardLifetime(pid, dir) {
+function guardLifetime(dir) {
   const release = () => {
     try {
-      // Bare hvis prosessen fortsatt er appen vår (pid-en kan være gjenbrukt etter en vanlig `stop`).
-      if (execFileSync("ps", ["eww", "-p", String(pid)], { encoding: "utf8" }).includes(dir)) {
-        process.kill(pid, "SIGKILL");
+      for (const line of execFileSync("ps", ["-A", "-ww", "-E", "-o", "pid=,command="], { encoding: "utf8" }).split("\n")) {
+        const pid = Number(line.trim().split(/\s+/)[0]);
+        if (pid && pid !== process.pid && line.includes(dir)) process.kill(pid, "SIGKILL");
       }
     } catch {
-      // Prosessen er borte (ps feiler) eller kan ikke drepes.
+      // ps feilet, eller prosessen er borte eller kan ikke drepes.
     }
     rmSync(dir, { recursive: true, force: true });
   };
@@ -73,6 +75,7 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
   // Appen lager datamappa i denne mappa (selftest::data_dir) og får aldri røre brukerens ekte data.
   // Mappa slettes i `stop`, også når appen avsluttes med signal og ikke rydder selv.
   const dir = mkdtempSync(path.join(tmpdir(), "skolecas-app-e2e-"));
+  guardLifetime(dir);
   let browser;
   try {
     browser = await startWdioSession({
@@ -92,7 +95,6 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
     });
     const pid = listenerPid(port, dir);
     if (!pid) throw new Error(`porten ${port} er ikke bundet av appen testen startet`);
-    guardLifetime(pid, dir);
   } catch (error) {
     if (browser) await cleanupWdioSession(browser).catch(() => {});
     rmSync(dir, { recursive: true, force: true });

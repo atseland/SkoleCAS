@@ -9,3 +9,6 @@ cd "$(dirname "$0")/.."
 pnpm build
 cd ..
 cargo build -p skolecas-app --features custom-protocol,e2e-webdriver
+# Testene starter bare denne kopien: et vanlig debug-bygg kan erstatte target/debug/skolecas-app når
+# som helst, og uten featuren ignorerer appen testens datamappe og åpner brukerens ekte data.
+cp target/debug/skolecas-app target/debug/skolecas-app-e2e
