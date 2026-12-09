@@ -49,7 +49,33 @@ impl Session {
 
     /// Skriv rad `row` (fra 1) og regn den ut. Et nummer etter siste rad legger til en ny.
     pub fn cas_eval(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
-        self.with_rows(|s| s.write_row(row, text, mode))
+        // Et eget verktøy skrevet som tekst (`Normalen(A, B)`) lager objekter, og de får rader
+        // (M14). Raden som ble skrevet, blir ikke stående som tekst.
+        let mut made = None;
+        let result = self.with_rows(|s| {
+            let new_row = row > document::rows(&s.construction).len();
+            let custom = if new_row { s.eval_custom(text) } else { s.reject_custom(text) };
+            match custom {
+                Some(InputResult::Ok { object }) => {
+                    made = Some(ObjectId(object.id));
+                    None
+                }
+                Some(InputResult::Error { error, start, end }) => {
+                    Some(CasResult::Error { error, start, end })
+                }
+                None => Some(s.write_row(row, text, mode)),
+            }
+        });
+        if let (None, Some(id)) = (&result, made) {
+            let rows = document::rows(&self.construction);
+            // Raden til første utdata; ellers den siste, siden nye rader kommer på slutten.
+            let at = rows.iter().position(|r| r.graphics == Some(id)).or(rows.len().checked_sub(1));
+            return match at {
+                Some(at) => self.row_result(at + 1),
+                None => input_failure(msg!("notFound"), text),
+            };
+        }
+        result.unwrap_or_else(|| input_failure(msg!("notFound"), text))
     }
 
     fn write_row(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {

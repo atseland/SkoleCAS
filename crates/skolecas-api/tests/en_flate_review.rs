@@ -308,3 +308,44 @@ fn m13_removing_the_last_table_point_takes_the_row_that_owns_the_list() {
     assert!(names(&host.session).is_empty(), "{:?}", names(&host.session));
     assert!(inputs(&host.session).is_empty(), "{:?}", inputs(&host.session));
 }
+
+#[test]
+fn m14_a_document_tool_typed_in_cas_works_and_gets_rows() {
+    use serde_json::json;
+    use skolecas_api::Host;
+    let mut host = Host::new(None);
+    for (i, text) in [
+        "A := (0, 0)",
+        "B := (4, 0)",
+        "c := Sirkel(A, B)",
+        "d := Sirkel(B, A)",
+        "P := Skjæring(c, d, 1)",
+        "Q := Skjæring(c, d, 2)",
+        "g := Linje(P, Q)",
+    ]
+    .iter()
+    .enumerate()
+    {
+        eval(&mut host.session, i + 1, text);
+    }
+    let pick = |h: &Host, n: &str| id(&h.session, n);
+    let (a, b) = (pick(&host, "A"), pick(&host, "B"));
+    let outputs = [pick(&host, "P"), pick(&host, "Q"), pick(&host, "g")];
+    skolecas_api::rpc::call(
+        &mut host,
+        "customtool_create",
+        json!({ "name": "Normalen", "help": "", "icon": "", "inputs": [a, b],
+                "outputs": outputs, "library": false }),
+    )
+    .unwrap();
+    let before = host.session.construction().objects().count();
+    let next = inputs(&host.session).len() + 1;
+    let result = host.session.cas_eval(next, "Normalen(A, B)", CasMode::Exact);
+    assert!(matches!(result, CasResult::Ok { .. }), "{result:?}");
+    assert_eq!(host.session.construction().objects().count(), before + 3);
+    let rows = host.session.cas_rows();
+    assert_eq!(rows.len(), next + 2, "{:?}", inputs(&host.session));
+    assert!(rows.iter().all(|r| r.error.is_none()), "{rows:?}");
+    // Raden som ble skrevet, er ikke igjen som tekst.
+    assert!(!inputs(&host.session).iter().any(|t| t.contains("Normalen")));
+}
