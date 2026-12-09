@@ -791,13 +791,22 @@ fn compute(
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
                         // ut mot en tidligere definisjon av samme navn.
                         let unasked = unasked_name(&interpretation, full);
-                        match unasked {
+                        let outcome = match unasked {
                             Some(name) => {
                                 let mut without = definitions.clone();
                                 without.remove(name);
                                 run(saved.mode, full.clone(), c, cas, &without)
                             }
                             None => run(saved.mode, full.clone(), c, cas, &definitions),
+                        };
+                        if builds_figure(saved, full, &outcome, c, &locals) {
+                            is_figure = true;
+                            let kept = run(CasMode::Keep, full.clone(), c, cas, &definitions);
+                            figure_outcome(saved, kept, c, cas, &definitions)
+                        } else if defines_by_cases(full, &outcome) {
+                            run(CasMode::Keep, full.clone(), c, cas, &definitions)
+                        } else {
+                            outcome
                         }
                     }
                     (None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
@@ -1125,6 +1134,18 @@ pub(crate) fn withdraw(c: &mut Construction, id: ObjectId) -> Result<(), GeoErro
     if c.deletion_set(&[id]).len() == 1 { c.delete(id).map(drop) } else { c.set_visible(id, false) }
 }
 
+/// Et kall til en handling i registeret, som virker på objekter som finnes, i stedet for å lage
+/// et.
+fn is_action(expr: &Expr) -> bool {
+    let value = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
+        other => other,
+    };
+    let Expr::Call { name, .. } = value else { return false };
+    let mut rows = commands::named(name).peekable();
+    rows.peek().is_some() && rows.all(|r| r.owner() == commands::Owner::Action)
+}
+
 /// Vis rad `row` (fra 1) i grafikken som et nytt objekt, eller fjern det igjen.
 pub(crate) fn set_shown(
     c: &mut Construction,
@@ -1149,6 +1170,12 @@ pub(crate) fn set_shown(
         }
         (true, None) => {
             let expr = graphics_source(rows, row, c)?;
+            // En handling (`Farge(A, "red")`, `Skjul(A)`) gjøres, men raden eier ikke objektet den
+            // virker på: å skjule eller slette raden skal ikke ta med seg punktet.
+            if is_action(&expr) {
+                c.input_with(expr, sliders)?;
+                return Ok(());
+            }
             // En definisjon skal ikke ta over et objekt brukeren har laget fra før.
             if let Expr::Assign { name, .. } = &expr
                 && c.find(name).is_some()
@@ -1262,6 +1289,8 @@ fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
         set_shown(c, rows, row, true, SLIDERS_ON_ENTER)?;
         match rows[row - 1].object(c) {
             Some(o) if drawable(o) => Ok(()),
+            // En handling er gjort og står; raden viser ikke noe eget objekt.
+            None if graphics_source(rows, row, c).is_ok_and(|e| is_action(&e)) => Ok(()),
             _ => Err(GeoError::Symbolic(msg!("row.noObject"))),
         }
     });
@@ -1506,8 +1535,52 @@ fn new_points(
     (!entries.is_empty()).then(|| msg!("cas.newPoints", names = entries).into())
 }
 
+/// Feilene motoren gir for en kommando som bygger en figur: den regner ikke med punkter som skal
+/// konstrueres, likninger som argument eller en regresjon den ikke kjenner.
+const FIGURE_ERRORS: [&str; 3] = ["cas.notPoint", "cas.notRelation", "fit.input"];
+
+/// Motoren kunne ikke regne raden fordi den lager en figur (`Midtpunkt(A, B)`, `Kule(O, 2)`,
+/// `Farge(A, "red")`): et kall til en kommando i registeret som ikke bare er en CAS-kommando, med
+/// riktig antall argumenter og bare kjente navn. Raden blir en figurrad; en skrivefeil i et navn
+/// står fortsatt som feil.
+fn builds_figure(
+    saved: &Row,
+    full: &Expr,
+    outcome: &Outcome,
+    c: &Construction,
+    locals: &Locals,
+) -> bool {
+    let Some(error) = &outcome.error else { return false };
+    if !FIGURE_ERRORS.contains(&error.code.as_str()) {
+        return false;
+    }
+    // Raden viser et objekt (`w = u + v` med vektorer): figuren har det motoren ikke kunne regne.
+    if saved.object(c).is_some() {
+        return true;
+    }
+    let value = match full {
+        Expr::Assign { params: None, .. } => full.assigned_value().unwrap_or(full),
+        other => other,
+    };
+    let Expr::Call { name, args } = value else { return false };
+    commands::named(name).any(|r| r.owner() != commands::Owner::Cas && r.arity.accepts(args.len()))
+        && value
+            .free_symbols()
+            .iter()
+            .all(|n| UNKNOWNS.contains(&n.as_str()) || known_name(saved, n, c, locals))
+}
+
+/// En funksjon definert med `Hvis` (`h(x) := Hvis(x < 1, x, 2)`): vilkåret kan ikke avgjøres før
+/// funksjonen brukes, så definisjonen står som den er skrevet i stedet for som feil. Grenen velges
+/// når en senere rad setter inn et tall.
+fn defines_by_cases(full: &Expr, outcome: &Outcome) -> bool {
+    matches!(full, Expr::Assign { params: Some(_), .. })
+        && outcome.error.as_ref().is_some_and(|e| e.code == "cas.ifUndecided")
+}
+
 /// Svaret til en figurrad. Raden står som den er skrevet og har ikke noe svar, bortsett fra en
-/// sirkel: den svarer med likningen sin.
+/// sirkel, som svarer med likningen sin, og et punkt eller en vektor, som svarer med verdien i
+/// figuren.
 fn figure_outcome(
     saved: &Row,
     kept: Outcome,
@@ -1516,11 +1589,18 @@ fn figure_outcome(
     definitions: &Definitions,
 ) -> Outcome {
     let mut outcome = Outcome { lines: Vec::new(), ..kept };
-    let id = saved.object(c).map(|o| o.id);
-    if let Some((equation, exact)) = id.and_then(|id| circle_answer(c, id, cas, definitions)) {
+    let object = saved.object(c);
+    if let Some((equation, exact)) = object.and_then(|o| circle_answer(c, o.id, cas, definitions)) {
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
         outcome.lines = vec![result::line(sign, equation.clone())];
         outcome.output = Some(equation);
+    } else if let Some(o) = object.filter(|o| {
+        matches!(o.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Vector)
+            && o.value.is_defined()
+    }) && let Some(value) = crate::object::decimal_value(o)
+    {
+        outcome.lines = vec![result::line(ResultSign::Approx, value.clone())];
+        outcome.output = Some(value);
     }
     outcome
 }
