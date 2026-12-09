@@ -230,3 +230,25 @@ fn intersections_from_the_analysis_menu_are_one_row_like_typed() {
     assert_eq!(point_names(&host).len(), 2);
     reads_back(&host);
 }
+
+/// R2 (A9/B3): et verktøy brukt med tastaturet i CAS gir samme rad som et klikk.
+#[test]
+fn a_keyboard_pick_in_cas_gives_the_same_row_as_a_click() {
+    let mut host = Host::new(None);
+    let a = eval(&mut host, "A := (0, 0)").object.unwrap();
+    let b = eval(&mut host, "B := (3, 4)").object.unwrap();
+    let viewport =
+        json!({ "xmin": -6, "xmax": 6, "ymin": -4, "ymax": 4, "widthPx": 600, "heightPx": 400 });
+    for id in [a, b] {
+        let pick = json!({ "app": "cas", "tool": "segment", "id": id, "viewport": viewport });
+        call(&mut host, "a11y_tool_pick", pick).unwrap();
+    }
+    let all = rows(&host);
+    assert_eq!(all.len(), 3, "{all:#?}");
+    assert_eq!(all[2].input, "a := Linjestykke(A, B)");
+    assert!(all[2].object.is_some());
+    // Ett angresteg tar raden og linjestykket.
+    assert!(host.session.undo());
+    assert_eq!(rows(&host).len(), 2);
+    assert_eq!(ids(&host).len(), 2);
+}

@@ -5,7 +5,7 @@ import { api, type ToolClick, type ToolResult, type Viewport } from "./api";
 import { toolHint } from "./customTools";
 import { onNewDocument } from "./documentScope";
 import { errorText, t } from "./i18n";
-import { tool } from "./layout";
+import { app, tool } from "./layout";
 import type { NextPick, ValueQuestion } from "./generated/dto";
 import { fail, refresh } from "./state";
 import { inform } from "./toast";
@@ -57,8 +57,8 @@ async function report(result: ToolResult) {
 
 /** Gi verktøyet et objekt valgt fra objektlisten, som om det ble klikket på. */
 export function pickObject(id: number, viewport: Viewport) {
-  const active = tool();
-  void enqueue(async () => apply(await a11yApi.toolPick<ToolResult>(active, id, viewport))).catch(fail);
+  const [active, from] = [tool(), app()];
+  void enqueue(async () => apply(await a11yApi.toolPick<ToolResult>(from, active, id, viewport))).catch(fail);
 }
 
 /** Verktøykommandoene sendes i rekkefølge, også når de kommer tett. */

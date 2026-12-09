@@ -68,13 +68,26 @@ impl Session {
             position: Point2::new(click.x, click.y),
             tolerance: HIT_PX * click.units_per_px,
         });
-        if click.app != CAS_APP {
+        self.pick_in(&click.app, &click.tool, pointed, click.x_range, click.units_per_px)
+    }
+
+    /// Et valg i delappen `app`, med pekeren eller fra tastaturet. I CAS blir det verktøyet lager,
+    /// en rad; `units_per_px` gir desimalene nye punkter rundes til.
+    pub(crate) fn pick_in(
+        &mut self,
+        app: &str,
+        tool: &str,
+        pointed: Option<Pointed>,
+        view: Option<[f64; 2]>,
+        units_per_px: f64,
+    ) -> ToolResult {
+        if app != CAS_APP {
             self.cas_tool = None;
-            return self.plane_pick(&click.tool, pointed, click.x_range);
+            return self.plane_pick(tool, pointed, view);
         }
-        let decimals = pixel_decimals(click.units_per_px);
+        let decimals = pixel_decimals(units_per_px);
         self.cas_tool = Some(decimals);
-        self.as_cas_row(decimals, |s| s.plane_pick(&click.tool, pointed, click.x_range))
+        self.as_cas_row(decimals, |s| s.plane_pick(tool, pointed, view))
     }
 
     /// I CAS blir det verktøyet lager, en rad, og handlingen og raden er ett angresteg.
