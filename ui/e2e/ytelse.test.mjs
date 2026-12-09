@@ -143,7 +143,8 @@ describe("ytelse: bevegelser i nettleseren", () => {
     const field = t.field();
     await field.fill("B = (2, 2)");
     await field.press("Enter");
-    await t.until(async () => (await t.casRows()).length === 3, "den nye raden mens animasjonen går");
+    // `until` venter på at grensesnittet blir ledig, og det blir det ikke under animasjonen.
+    await t.page.locator(".cas-row").nth(2).waitFor();
     await t.page.getByRole("button", { name: "Stopp animasjon av a" }).click();
     await t.idle();
     assert.ok(await t.named("B"));
