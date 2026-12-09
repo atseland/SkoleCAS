@@ -739,6 +739,15 @@ impl Construction {
             };
             if let Some(definitions) = found {
                 return match definitions.as_slice() {
+                    // En mangekant med nye hjørner får sidene den ikke har fra før, som når den
+                    // skrives inn. Er hjørnene de samme, lages ingen side eleven har slettet.
+                    [definition @ Definition::Polygon { points }]
+                        if c.state.get(id)?.definition != *definition =>
+                    {
+                        let sides = polygon_sides(c, points);
+                        c.redefine(id, definition.clone())?;
+                        sides.into_iter().try_for_each(|side| c.insert(None, side).map(drop))
+                    }
                     [definition] => c.redefine(id, definition.clone()),
                     [] => Err(no_points()),
                     several => Err(several_solutions(&expr, several.len())),

@@ -1239,9 +1239,20 @@ fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
     }
     let Some(Expr::Call { name: command, args }) = value(main) else { return Vec::new() };
     let symbol = Expr::symbol(object.name.clone());
+    // Raden lager de andre løsningene bare når teksten er skrevet uten indeksen (`Skjæring(c, f)`);
+    // `Skjæring(c, f, 1)` lager én.
+    let written = rows.iter().find(|r| r.graphics == Some(main)).and_then(|r| {
+        let expr = skolecas_expr::parse(&r.input).ok()?;
+        match expr.assigned_value().unwrap_or(&expr) {
+            Expr::Call { args, .. } => Some(args.len()),
+            _ => None,
+        }
+    });
+    let all_solutions = written.is_none_or(|n| n < args.len());
     // Samme kall med en annen indeks til slutt.
     let same_call = |other: &[Expr]| {
-        matches!((args.split_last(), other.split_last()),
+        all_solutions
+            && matches!((args.split_last(), other.split_last()),
             (Some((Expr::Number(_), rest)), Some((Expr::Number(_), others))) if rest == others)
     };
     c.objects()
@@ -1357,7 +1368,28 @@ pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
             continue;
         }
         let Ok(expr) = graphics_source(rows, row, c) else { continue };
-        let _ = c.edit_input(id, expr);
+        let sides = companions(c, rows, id);
+        if c.edit_input(id, expr).is_ok() {
+            drop_old_sides(c, &sides);
+        }
+    }
+}
+
+/// Sidene til en mangekant som har fått andre hjørner, og som ingen mangekant har lenger, går
+/// med raden. Bygger noe på en av dem, blir den stående skjult.
+fn drop_old_sides(c: &mut Construction, before: &[ObjectId]) {
+    let stale: Vec<ObjectId> = before
+        .iter()
+        .copied()
+        .filter(|&id| matches!(c.get(id).map(|o| &o.definition), Some(Built::Segment { .. })))
+        .filter(|&id| side_of(c, id).is_none())
+        .collect();
+    for id in stale {
+        let _ = if c.deletion_set(&[id]).len() == 1 {
+            c.delete(id).map(drop)
+        } else {
+            c.set_visible(id, false)
+        };
     }
 }
 
@@ -1573,7 +1605,15 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
                 Expr::Equation { lhs, .. } if matches!(&**lhs, Expr::Symbol(n) if n == old) => {
                     **lhs = Expr::Symbol(new.clone());
                 }
-                _ => {}
+                // En rad uten navn (`Mangekant(A, B, C)`) får navnet eleven ga, foran.
+                Expr::Assign { .. } | Expr::Equation { .. } => {}
+                _ => {
+                    if let Ok(text) = object_row_input(c, id) {
+                        row.input = text;
+                        changed = true;
+                    }
+                    continue;
+                }
             }
         }
         if renamed == expr {
@@ -1688,6 +1728,7 @@ pub(crate) fn adopt(
     rows: &mut Vec<Row>,
     created: &[ObjectId],
     decimals: u8,
+    keep_all: bool,
 ) -> Result<Vec<ObjectId>, GeoError> {
     let Some(&main) = created.iter().find(|id| !is_free_point(c, **id)).or(created.last()) else {
         return Ok(Vec::new());
@@ -1715,6 +1756,8 @@ pub(crate) fn adopt(
             kept.push(id);
         } else if let Some(i) = also.iter().position(|k| *k == key) {
             also.swap_remove(i);
+            kept.push(id);
+        } else if keep_all {
             kept.push(id);
         } else {
             c.delete(id)?;

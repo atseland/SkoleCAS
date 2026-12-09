@@ -62,6 +62,13 @@ test("send lager punktlister og polylinje, utsnittet følger plottet, ett angre 
   assert.ok(Math.abs(view.xmin - 0) < 1e-6 && Math.abs(view.xmax - 6) < 1e-6, JSON.stringify(view));
   assert.ok(Math.abs((view.ymin + view.ymax) / 2 - 5.5) < 1e-6, JSON.stringify(view));
 
+  // Hver serie står som en rad i CAS (0R R1), og radene vises i delappen.
+  await app.app("CAS");
+  await app.page.locator(".cas-row").nth(2).waitFor();
+  const inputs = (await app.rpc("cas_rows")).map((r) => r.input);
+  assert.deepEqual(inputs.map((i) => i.split(" :=")[0]), ["måling", "målingLinje", "data1"]);
+  await app.app("Graf");
+
   // Ett angresteg fjerner alt Python laget (utsnittet blir stående), og gjentak får det tilbake.
   await app.rpc("undo");
   await app.idle();

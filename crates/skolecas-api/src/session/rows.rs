@@ -153,11 +153,12 @@ impl Session {
         &mut self,
         created: &[ObjectId],
         decimals: u8,
+        keep_all: bool,
     ) -> Result<Vec<ObjectId>, GeoError> {
         let mut kept = Vec::new();
         let rows = document::rows(&self.construction);
         self.change_rows(rows, |c, rows| {
-            kept = cas_rows::adopt(c, rows, created, decimals)?;
+            kept = cas_rows::adopt(c, rows, created, decimals, keep_all)?;
             Ok(())
         })?;
         Ok(kept)

@@ -315,3 +315,93 @@ fn a_figure_point_is_approximate_only_when_rounded() {
     let third = eval(&mut host, "T := Tyngdepunkt(Mangekant(A, B, C))");
     assert_eq!(sign(&third), Some(ResultSign::Approx), "{third:?}");
 }
+
+/// R4: en rad uten navn får navnet foran når objektet den viser, får nytt navn.
+#[test]
+fn renaming_an_unnamed_rows_object_puts_the_name_in_front() {
+    let mut host = Host::new(None);
+    for text in ["A := (0, 0)", "B := (4, 0)", "C := (0, 3)"] {
+        eval(&mut host, text);
+    }
+    let polygon = eval(&mut host, "Mangekant(A, B, C)").object.unwrap();
+    let patch = json!({ "ids": [polygon], "patch": { "name": "T" } });
+    call(&mut host, "update_object", patch).unwrap();
+    assert_eq!(rows(&host)[3].input, "T := Mangekant(A, B, C)");
+    assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
+    reads_back(&host);
+}
+
+/// R5: en mangekantrad som skrives om, tar sidene med seg, og sidene blir med gjennom lagring.
+#[test]
+fn a_rewritten_polygon_row_replaces_its_sides_and_survives_saving() {
+    let mut host = Host::new(None);
+    for text in ["A := (0, 0)", "B := (4, 0)", "C := (0, 3)", "D := (4, 3)"] {
+        eval(&mut host, text);
+    }
+    eval(&mut host, "Mangekant(A, B, C)");
+    let r = host.session.cas_eval(5, "Mangekant(A, B, D)", CasMode::Exact);
+    assert!(matches!(r, CasResult::Ok { .. }), "{r:?}");
+    let sides = |h: &Host| {
+        let c = h.session.construction();
+        let mut all: Vec<String> = c
+            .objects()
+            .filter(|o| o.parents().len() == 2)
+            .map(|o| {
+                o.parents().iter().map(|p| c.get(*p).unwrap().name.clone()).collect::<String>()
+            })
+            .collect();
+        all.sort();
+        all
+    };
+    assert_eq!(sides(&host), ["AB", "AD", "BD"]);
+    assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
+    let dir = std::env::temp_dir().join(format!("skolecas-test-{}-sides", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("sider.skcas");
+    host.session.save_to(path.clone()).unwrap();
+    let mut loaded = Host::new(None);
+    loaded.session.open(path).unwrap();
+    assert_eq!(sides(&loaded), ["AB", "AD", "BD"]);
+    assert!(loaded.session.cas_delete(5));
+    assert_eq!(ids(&loaded).len(), 4, "ingen sider blir igjen");
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// R1: et eget verktøy med flere utdata brukt i CAS gir rader for alt, og ingenting slettes.
+#[test]
+fn a_custom_tool_with_several_outputs_gets_rows_in_cas() {
+    let mut host = Host::new(None);
+    for text in [
+        "A := (0, 0)",
+        "B := (4, 0)",
+        "c := Sirkel(A, B)",
+        "d := Sirkel(B, A)",
+        "P := Skjæring(c, d, 1)",
+        "Q := Skjæring(c, d, 2)",
+        "g := Linje(P, Q)",
+    ] {
+        eval(&mut host, text);
+    }
+    let id = |h: &Host, n: &str| h.session.construction().find(n).unwrap().0;
+    let (a, b) = (id(&host, "A"), id(&host, "B"));
+    let outputs = [id(&host, "P"), id(&host, "Q"), id(&host, "g")];
+    call(
+        &mut host,
+        "customtool_create",
+        json!({ "name": "Normalen", "help": "", "icon": "", "inputs": [a, b],
+                "outputs": outputs, "library": false }),
+    )
+    .unwrap();
+    let before = ids(&host).len();
+    let viewport =
+        json!({ "xmin": -6, "xmax": 6, "ymin": -4, "ymax": 4, "widthPx": 600, "heightPx": 400 });
+    for point in [a, b] {
+        let pick =
+            json!({ "app": "cas", "tool": "custom:Normalen", "id": point, "viewport": viewport });
+        call(&mut host, "a11y_tool_pick", pick).unwrap();
+    }
+    assert_eq!(ids(&host).len(), before + 3, "{:#?}", rows(&host));
+    assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
+    assert!(rows(&host).iter().all(|r| r.error.is_none()), "{:#?}", rows(&host));
+    reads_back(&host);
+}
