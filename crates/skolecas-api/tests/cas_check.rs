@@ -104,6 +104,22 @@ fn equals_never_gives_true_or_false_also_without_a_new_name() {
 }
 
 #[test]
+fn the_rule_holds_in_the_numeric_mode_and_for_names_defined_by_expressions() {
+    // Ctrl/⌘+Enter (`Numeric`) er en vanlig inntasting, ikke en kommando.
+    let mut s = Session::new();
+    put(&mut s, 1, "a := 5");
+    for (text, why) in [("a = 3", "cas.nameTaken"), ("1/3 + 1/4 = 7/12", "cas.equalsIsNotACheck")] {
+        let CasResult::Ok { row } = s.cas_eval(2, text, CasMode::Numeric) else { panic!() };
+        assert_refused(&row, why);
+    }
+    let CasResult::Ok { row } = s.cas_eval(2, "a == 3", CasMode::Numeric) else { panic!() };
+    assert_eq!((row.boolean, row.can_check), (Some(false), false));
+    // Et navn som er definert med et uttrykk (`a := b + 1`), kan heller ikke defineres på nytt.
+    let row = after(&["b := 2", "a := b + 1"], "a = 3");
+    assert_refused(&row, "cas.nameTaken");
+}
+
+#[test]
 fn equals_inside_commands_and_in_ordinary_equations_is_unchanged() {
     // `Løs(x = 2)` og en likning med frie symboler gir svar som før.
     assert_eq!(text(&after(&[], "Løs(x = 2)")), "x = 2");

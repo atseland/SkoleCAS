@@ -113,7 +113,7 @@ Orkestratorens valg:
     knappen dit (`statement_of` gjelder også funksjonsnavn). Q13 nekter den bare når svaret ville
     blitt sann/usann (f er en konstant).
   - Q13 (`=` og `==`; punkt 1 og 2 er brukerens valg 2026-12-09, punkt 3 og 4 er orkestratorens
-    tolkning, sagt til brukeren uten innvending, og punkt 5 til 7 er agentens forslag):
+    tolkning, sagt til brukeren uten innvending, og punkt 5 til 8 er agentens forslag):
     1. **Brukerens valg:** `==` er den boolske sjekken. Den står som ≟ (likhetstegn med
        spørsmålstegn over; skrevet som tegnet ≟ i LaTeX, fordi `\overset{?}{=}` gir ugyldig MathML i
        KaTeX og tegnes som «=?» i WKWebView) i den formaterte raden over svaret, slik `:=`
@@ -140,6 +140,18 @@ Orkestratorens valg:
        meldingen. Knappen er `cas_check` og er én vanlig redigering av raden (ett angresteg).
     7. **Agentens forslag:** `$2 = 6` (`=` med et svar fra en rad) var en definisjon av «Zref_2»
        og er nå en likning, så den behandles som andre `=`-rader (nektet, med «Sjekk i stedet»).
+    8. **Avgrensninger (agentens valg, ikke avklart med brukeren):**
+       - `p = ErVinkelrett(u, v)` er en definisjon og svarer fortsatt sann/usann; det er et unntak
+         fra «`=` svarer aldri sann/usann» i punkt 3.
+       - Formelen over svaret for `==`-rader er ny; uten den ville ≟ bare stått i utskriften, for
+         CAS-raden viser ellers bare tekstfeltet (unntatt likningssett).
+       - Lappen «Likning» fjernes på alle rader som er avgjort sann/usann, ikke bare nektede rader.
+       - En `a = …` (ikke funksjonsform) nektes også der den før løste en likning, f.eks. `a = 3`
+         når a er definert som `b + 1`.
+       - Knappene som kjører en kommando (Løs, NLøs, Faktoriser, Utvid, Deriver, Integrer) er
+         uendret: `=` og `==` løses der. Ctrl/⌘+Enter (`Numeric`) og Behold er vanlig inntasting og
+         følger reglene over.
+       - Kalkulatoren og algebrafeltet er ikke endret (de bruker ikke CAS-radene).
   - H3 (agentens funn, ikke gjort): en rad som feilet fordi et navn manglet, vises ikke av seg selv
     når den senere blir gyldig. Raden har ikke noe lagret «ønsket vist»; uten det kan ikke en rad
     som bevisst står uvist (spør «Lag glidere») skilles fra en som feilet. Å lagre det endrer

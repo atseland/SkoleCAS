@@ -128,6 +128,27 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.deepEqual((await outputs()).slice(3), ["x := 5", "6"]);
   });
 
+  // Q13 (2026-12-09): `==` skrevet for hånd er sjekken; `=` på en lukket likning er nektet.
+  it("== svarer sann eller usann, og = på en lukket likning nektes med «Sjekk i stedet»", async () => {
+    await t.app("CAS");
+    await enter(1, "a := 5");
+    await enter(2, "a == 3");
+    await line(2).locator("output").getByText("usann").first().waitFor();
+    assert.equal((await rows())[1].inputDisplay, "a ≟ 3");
+    await line(2).locator(".cas-input-set math").waitFor();
+    assert.equal(await line(2).locator(".cas-tag").count(), 0, "en avgjort sjekk har ikke lappen «Likning»");
+    await enter(3, "1/3 + 1/4 = 7/12");
+    await line(3).getByText(/^= definerer et navn eller løser en likning/).waitFor();
+    assert.equal(await line(3).locator("output").count(), 0, "den nektede raden gir ikke svar");
+    await line(3).getByRole("button", { name: "Sjekk i stedet om 1/3 + 1/4 = 7/12", exact: true }).click();
+    await line(3).locator("output").getByText("sann").first().waitFor();
+    assert.equal((await rows())[2].input, "1/3 + 1/4 == 7/12");
+    assert.equal((await rows())[2].boolean, true);
+    // Ett angresteg gir den nektede raden tilbake.
+    await t.rpc("undo");
+    await t.until(async () => (await rows())[2].input === "1/3 + 1/4 = 7/12", "angret");
+  });
+
   it("lappen byttes mellom definisjon og likning, og kan nås med tastatur", async () => {
     await t.app("CAS");
     await enter(1, "a = 3");
