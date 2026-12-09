@@ -467,3 +467,16 @@ fn remembered_rows_follow_every_change() {
     assert_eq!(s.revision(), before);
     check(&s);
 }
+
+#[test]
+fn a_taken_over_object_survives_saving() {
+    let mut s = session();
+    next(&mut s, "f(x) := x", CasMode::Exact);
+    next(&mut s, "f(x) := x^2", CasMode::Exact);
+    let document = s.to_document().unwrap();
+    let mut loaded = session();
+    loaded.load_document(&document).unwrap();
+    let rows = loaded.cas_rows();
+    assert_eq!((rows[0].shown, rows[0].replaced_by, rows[1].shown), (false, Some(2), true));
+    assert_eq!(named(&loaded, "f").text, "f(x) = x^2");
+}
