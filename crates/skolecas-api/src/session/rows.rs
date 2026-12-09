@@ -74,8 +74,8 @@ impl Session {
         }
         let stored = self.change_rows(rows, |c, rows| {
             cas_rows::sync(c, rows, row);
-            // En funksjon vises i grafikken med en gang, som del av samme angresteg.
-            cas_rows::show_function(c, rows, row, before.as_ref());
+            // Det som kan tegnes, vises med en gang, som del av samme angresteg.
+            cas_rows::show_on_enter(c, rows, row, before.as_ref());
             Ok(())
         });
         match stored {

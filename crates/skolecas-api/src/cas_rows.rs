@@ -1189,11 +1189,92 @@ fn is_function_row(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> b
         && cas_sequences::classify(&saved.input, saved.mode, &expr).is_none()
 }
 
-/// Etter at rad `row` (fra 1) er skrevet eller endret: en funksjon av én variabel vises i
-/// grafikken med en gang, som om eleven trykket vis. `before` er raden slik den var. Er den et
-/// skjult funksjonsuttrykk fra før, har eleven latt den være skjult (eller den trengte glidere),
-/// og den blir det. Trengs det nye glidere, står raden uvist; ingenting endres da.
-pub(crate) fn show_function(
+/// Kan rad `row` (fra 1) tegnes, slik den er skrevet? En funksjon av én variabel kan det. Ellers
+/// ikke en knapp for en kommando, en følge, en utregning med en CAS-kommando (`Løs`, `Nullpunkt`)
+/// eller en likning uten `y` og `z`: den løses, den tegnes ikke. Om det som lages faktisk kan
+/// tegnes, avgjør [`drawable`].
+fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
+    if is_function_row(saved, row, rows, c) {
+        return true;
+    }
+    if cas_engine::command_of(saved.mode).is_some() {
+        return false;
+    }
+    let locals = locals_before(rows, row, c);
+    let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
+    if cas_sequences::classify(&saved.input, saved.mode, &expr).is_some() {
+        return false;
+    }
+    let value = match &expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(&expr),
+        Expr::Assign { .. } => return false,
+        other => other,
+    };
+    match value {
+        Expr::Equation { .. } | Expr::Relation { .. } => {
+            let free = value.free_symbols();
+            free.contains("y") || free.contains("z")
+        }
+        Expr::Call { name, .. } => {
+            !commands::named(name).any(|r| r.op.owner() == commands::Owner::Cas)
+        }
+        _ => true,
+    }
+}
+
+/// Kan objektet tegnes? Tall, matriser, tekst uten plass og lister uten punkter kan ikke; en
+/// vinkel bare når den er målt mellom objekter.
+fn drawable(o: &skolecas_geo::GeoObject) -> bool {
+    use skolecas_geo::GeoValue;
+    match o.kind {
+        ObjectKind::Number | ObjectKind::Matrix => false,
+        ObjectKind::Angle => !o.parents().is_empty(),
+        ObjectKind::Text => {
+            !matches!(o.definition.expr(), Some(Expr::Text(_)) | None)
+                && !matches!(
+                    o.definition.expr().and_then(Expr::assigned_value),
+                    Some(Expr::Text(_))
+                )
+        }
+        ObjectKind::List => match &o.value {
+            GeoValue::List(items) => items.iter().any(|v| {
+                !matches!(v, GeoValue::Number(_) | GeoValue::Text(_) | GeoValue::Undefined)
+            }),
+            _ => false,
+        },
+        _ => true,
+    }
+}
+
+/// Glidere ved Enter (Å4) venter på et valg: en glider radene regner med, gjør parametere til
+/// tall (`Løs(…; a, b)` med `f(x) := a x^2 + b` slutter å virke), og en glider laget ved Enter
+/// kan ikke skilles fra en eleven laget uten et nytt felt i filen. Til da står en rad med navn
+/// som ikke er definert, uvist, og øyeknappen spør før den lager glidere.
+const SLIDERS_ON_ENTER: Sliders = Sliders::Reject;
+
+/// Vis rad `row` (fra 1) hvis den lager noe som kan tegnes. Ellers rulles alt tilbake, og raden
+/// står uvist. `true` når raden ble vist.
+fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
+    if !may_draw(&rows[row - 1], row, rows, c) {
+        return false;
+    }
+    let shown = c.transaction(|c| {
+        set_shown(c, rows, row, true, SLIDERS_ON_ENTER)?;
+        match rows[row - 1].object(c) {
+            Some(o) if drawable(o) => Ok(()),
+            _ => Err(GeoError::Symbolic(msg!("row.noObject"))),
+        }
+    });
+    if shown.is_err() {
+        rows[row - 1].graphics = None;
+    }
+    shown.is_ok()
+}
+
+/// Etter at rad `row` (fra 1) er skrevet eller endret: alt som kan tegnes, vises i grafikken med
+/// en gang, som om eleven trykket vis, i samme angresteg. Objekter uten navn får navn da. `before` er raden slik den var: ble den ikke vist selv om den
+/// kunne, har eleven skjult den, og den blir skjult. Mislykkes visningen, står raden uvist.
+pub(crate) fn show_on_enter(
     c: &mut Construction,
     rows: &mut [Row],
     row: usize,
@@ -1204,15 +1285,21 @@ pub(crate) fn show_function(
         return;
     }
     if let Some(old) = before
-        && old.graphics.is_none()
-        && is_function_row(old, row, rows, c)
+        && old.object(c).is_none()
     {
-        return;
+        // Prøv den gamle raden og rull tilbake: kunne den vises, har eleven skjult den.
+        let mut trial = rows.to_vec();
+        trial[row - 1] = Row { graphics: None, ..old.clone() };
+        let mut could = false;
+        let _ = c.transaction(|c| {
+            could = show_drawable(c, &mut trial, row);
+            Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
+        });
+        if could {
+            return;
+        }
     }
-    if is_function_row(&saved, row, rows, c) {
-        // Mislykkes visningen, rulles den tilbake alene; raden er lagret uansett.
-        let _ = c.transaction(|c| set_shown(c, rows, row, true, Sliders::Reject));
-    }
+    show_drawable(c, rows, row);
 }
 
 // Objekter laget med verktøy i CAS. Raden eier objektet: teksten er definisjonen, og punktene
