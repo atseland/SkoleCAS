@@ -89,6 +89,8 @@ e2e_gate() {
       grep -Eq '\.test\.mjs' <<<"$seg" || full=1
       grep -Eq '[^[:space:]]*\*[^[:space:]]*' <<<"$seg" && full=1
       ;;
+    # e2e:app kjører én fast fil mot den ekte Tauri-appen (ui/e2e-app/), ikke suiten.
+    *e2e:app*) ;;
     *stress*) grep -Eq -- '--file[= ]' <<<"$seg" || full=1 ;;
     *shard.mjs*) grep -Eq -- '--list\b' <<<"$seg" || full=1 ;;
     *) full=1 ;;
