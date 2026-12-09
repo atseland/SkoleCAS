@@ -19,10 +19,14 @@ describe("Dynamisk geometri", () => {
 
   const dots = async () =>
     (await t.drawList()).filter((i) => i.type === "dots").reduce((n, i) => n + i.points.length, 0);
-  const rowMenu = async (name, item) => {
-    const { text } = await t.named(name);
-    await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
-    await t.page.getByRole("menuitem", { name: item, exact: true }).click();
+  /** Slå sporet til raden `input` av eller på i egenskapene (Spor står der i CAS). */
+  const setTrace = async (input, on) => {
+    const box = await t.casProperties(input);
+    const check = box.getByRole("checkbox", { name: "Spor", exact: true });
+    if (on) await check.check();
+    else await check.uncheck();
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
+    await t.closed(box);
   };
   const utf8 = async (name, action) => (await t.written(name, action)).toString("utf8");
   const violations = async () => {
@@ -63,7 +67,7 @@ describe("Dynamisk geometri", () => {
 
   it("lager et geometrisk sted med verktøyet", async () => {
     await t.typeAll("O = (0, 0)", "c = Sirkel(O, 2)", "A = PunktPå(c, 1.5708)", "B = (4, 0)", "M = Midtpunkt(A, B)");
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("Geometrisk sted");
     await t.click(2, 1);
     await t.click(0, 2);
@@ -73,7 +77,8 @@ describe("Dynamisk geometri", () => {
 
   it("samler opp sporet mens et punkt dras, og tømmer det", async () => {
     await t.typeAll("A = (0, 0)");
-    await rowMenu("A", "Slå på spor");
+    // I CAS slås sporet på i egenskapene til raden (radmenyen har det ikke).
+    await setTrace("A = (0, 0)", true);
     await t.until(async () => (await t.named("A")).trace, "sporet slått på");
     // Sporet får ett merke for hvert sted motoren får.
     await t.drag([0, 0], [3, 1], { every: true });
@@ -88,14 +93,14 @@ describe("Dynamisk geometri", () => {
     await t.page.getByRole("button", { name: "Tøm spor" }).click();
     await t.until(async () => (await dots()) === 0, "tomt spor");
     await t.page.getByRole("button", { name: "Tøm spor" }).waitFor({ state: "detached" });
-    await rowMenu("A", "Slå av spor");
+    await setTrace("A = (0, 0)", false);
     await t.until(async () => !(await t.named("A")).trace, "sporet slått av");
   });
 
   it("forklarer konstruksjonen i rekkefølge og spiller den av", async () => {
     await t.typeAll("A = (-2, 0)", "B = (2, 0)", "M = Midtpunkt(A, B)", "g = Linje(A, B)");
     await t.show("Steg for steg");
-    const panel = t.page.locator(".panel-algebra .protocol");
+    const panel = t.page.locator(".panel-cas .protocol");
     const rows = panel.locator("tbody tr");
     await t.until(async () => (await rows.count()) === 4, "fire steg");
     assert.deepEqual(await panel.locator("tbody th").allInnerTexts().then((n) => n.map((s) => s.trim())), ["A", "B", "M", "g"]);
@@ -134,20 +139,22 @@ describe("Dynamisk geometri", () => {
     await t.closed(print);
     assert.equal(await covered(), 0);
     assert.equal(await printButton.evaluate((e) => e === document.activeElement), true);
-    // Tilbake til Utforsk, og alt vises igjen.
-    await t.show("Utforsk");
+    // Tilbake til CAS-loggen, og alt vises igjen.
+    await t.show("CAS");
     await t.until(async () => (await shown()).size === 4, "alt etter lukking");
   });
 
   it("lar fargen følge en glider", async () => {
-    await t.typeAll("a = 0", "P = (1, 1)", "Farge(P, a/5, 0, 1 - a/5)");
+    // I CAS blir et tall en glider først når raden vises.
+    await t.casShow(await t.casType("a := 0"));
+    await t.typeAll("P = (1, 1)", "Farge(P, a/5, 0, 1 - a/5)");
     const colour = async () => (await t.drawn("P")).find((i) => i.type === "point").style.color;
     assert.equal(await colour(), "#0000ff");
     const slider = t.page.getByRole("slider", { name: /\ba\b/ }).first();
     await slider.focus();
     await t.page.keyboard.press("End");
     await t.until(async () => (await colour()) === "#ff0000", "rød");
-    await t.until(async () => (await t.named("P")).color === "#ff0000", "rødt i algebrafeltet");
+    await t.until(async () => (await t.named("P")).color === "#ff0000", "rødt på objektet");
     // Kommandoene endrer objektet og kan angres.
     await t.type("Skjul(P)");
     assert.equal((await t.drawn("P")).length, 0);
@@ -155,9 +162,7 @@ describe("Dynamisk geometri", () => {
     assert.ok((await t.drawn("P")).length > 0);
     // Fargen kan redigeres i egenskapsdialogen.
     await t.reload();
-    await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
-    await rowMenu("P", "Egenskaper …");
-    const box = t.properties();
+    const box = await t.casProperties("P = (1, 1)");
     await box.getByRole("tab", { name: "Utseende" }).click();
     assert.equal(await box.getByRole("textbox", { name: "Rødt (0–1)" }).inputValue(), "a/5");
     assert.deepEqual(await violations(), []);
@@ -168,7 +173,7 @@ describe("Dynamisk geometri", () => {
   });
 
   it("lager en sektor, et tyngdepunkt og en tekst med verdi med verktøyene", async () => {
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("Sektor");
     await t.click(0, 0);
     await t.click(2, 0);

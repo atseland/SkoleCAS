@@ -346,9 +346,19 @@ export async function start({ args = [] } = {}) {
     await idle();
   }
 
-  /** Skriv i inntastingsfeltet og vent til objektet er der. */
+  /** Står Utforsk framme? Den finnes bare i 3D (til 3D får CAS-panelet, bølge 3 i docs/en-flate.md). */
+  const explore = async () => (await page.locator(".panel-algebra").count()) > 0;
+
+  /**
+   * Skriv en inntasting og vent til den er godtatt: i Utforsk i 3D, ellers som en ny rad i
+   * CAS-loggen (`casType`, som feiler om raden avvises). I CAS blir rene tall ikke objekter.
+   */
   async function type(text) {
     await idle();
+    if (!(await explore())) {
+      await casType(text);
+      return;
+    }
     const field = page.getByRole("combobox", { name: "Inntasting" });
     await field.fill(text);
     // Forslagslisten kommer etter en kort pause, og tar da Enter; ventes den inn, er det avgjort.
@@ -363,6 +373,7 @@ export async function start({ args = [] } = {}) {
    */
   async function typeWithSliders(text) {
     await idle();
+    if (!(await explore())) return casTypeWithSliders(text);
     const field = page.getByRole("combobox", { name: "Inntasting" });
     await field.fill(text);
     await idle();
@@ -384,8 +395,8 @@ export async function start({ args = [] } = {}) {
   const tabs = () => page.getByRole("tablist", { name: /^(Arbeidsområde|Workspace)$/ });
   const app = (name) => press(tabs().getByRole("tab", { name, exact: true }));
   /**
-   * Velg et verktøy: fra kolonnen i Geometri når det står der, ellers fra «Alle verktøy», som åpnes fra
-   * kolonnen (Geometri) eller fra «Verktøy» i korthodet (3D).
+   * Velg et verktøy: fra kolonnen i CAS når det står der, ellers fra «Alle verktøy», som åpnes fra
+   * kolonnen (CAS) eller fra «Verktøy» i korthodet (3D).
    */
   const tool = async (name) => {
     await idle();
@@ -407,45 +418,51 @@ export async function start({ args = [] } = {}) {
     }
     return press(all.getByRole("button", { name, exact: true }).first());
   };
-  /** Velg raden til funksjonen `name` og velg `item` i Analyser-menyen på den (som forslagsknappene før). */
+  /**
+   * Velg `item` i Analyser-menyen til objektet `name`: på raden i Utforsk (3D), ellers i menyen til
+   * CAS-raden som definerer det (`casAnalyse`).
+   */
   const analyse = async (name, item) => {
     await idle();
+    if (!(await explore())) {
+      const at = await until(async () => {
+        const index = (await casRows()).findIndex((r) => r.defines === name);
+        return index >= 0 ? index + 1 : undefined;
+      }, `CAS-raden som definerer ${name}`);
+      return casAnalyse(at, item);
+    }
     const row = page.getByRole("listitem", { name: new RegExp(`^Objekt ${name}\\b`) });
     await row.click({ position: { x: 5, y: 5 } });
     await press(row.locator("[data-analyze]"));
     await press(page.getByRole("menu", { name: /^Analyser/ }).getByRole("menuitem", { name: item, exact: true }));
   };
   /**
-   * Vis det som før lå i venstremenyen. Verditabell og Steg for steg åpnes inne i Utforsk (tilbakepilen
-   * går tilbake), Regneark og CAS er arbeidsområder. Står det alt framme, skjer ingenting.
+   * Vis et panel. «Utforsk», «Verktøy» og «CAS» gir CAS-loggen med verktøykolonnen (i 3D gir
+   * «Utforsk» Utforsk-panelet), «Regneark» regnearket. «Steg for steg» og «Verditabell» åpnes i
+   * stedet for loggen (tilbakepilen går tilbake); Verditabell er hele tabellen med valg av
+   * funksjoner og «Punkter», og uten funksjon lages `f(x) = x` først. Står det alt framme, skjer
+   * ingenting. Tabellen under én CAS-rad er `casView("Verditabell")`.
    */
   const show = async (name) => {
     await idle();
-    if (name === "Regneark" || name === "CAS") return app(name);
-    if (name === "Utforsk") {
-      if (!(await page.locator(".panel-algebra").count())) return app("Graf");
+    if (name === "Regneark") return app(name);
+    if (name === "Utforsk" && (await explore())) {
       const back = page.getByRole("button", { name: "Tilbake til Utforsk", exact: true });
       if (await back.count()) await press(back);
       return;
     }
-    if (name === "Verktøy") {
-      if (!(await page.locator(".verktoykolonne").count())) return app("Geometri");
-      return;
-    }
-    if (name === "Verditabell" || name === "Steg for steg") {
-      const shown = page.locator(".panelhode h2", { hasText: new RegExp(`^${name}$`) });
-      if (await shown.count()) return;
-      // Knappene står i Utforsk (Verditabell) og i Geometri (Steg for steg).
-      if (name === "Steg for steg" && !(await page.locator(".verktoykolonne").count())) await app("Geometri");
-      else if (!(await page.locator(".panel-algebra").count())) await app("Graf");
-      if (name === "Steg for steg") return press(page.locator(".panelhode").getByRole("button", { name, exact: true }));
-      // Verditabell ligger i Analyser-menyen på en funksjonsrad; uten funksjon lages f(x) = x først.
-      let fn = (await objects()).find((o) => o.kind === "function" && o.name);
-      if (!fn) {
+    if (name === "Utforsk" || name === "Verktøy" || name === "CAS") return casView("CAS");
+    if (name === "Steg for steg") return casView(name);
+    if (name === "Verditabell") {
+      await casOpen();
+      const header = page.locator("#panel-cas .panelhode");
+      if (await header.locator("h2", { hasText: /^Verditabell$/ }).count()) return;
+      if (!(await objects()).some((o) => o.kind === "function" && o.name)) {
         await type("f(x) = x");
-        fn = await until(async () => (await objects()).find((o) => o.kind === "function" && o.name), "funksjonen");
+        await until(async () => (await objects()).some((o) => o.kind === "function" && o.name), "funksjonen");
       }
-      return analyse(fn.name, "Verditabell");
+      await press(header.getByRole("button", { name, exact: true }));
+      return header.locator("h2", { hasText: /^Verditabell$/ }).waitFor();
     }
     throw new Error(`show(«${name}») finnes ikke`);
   };
@@ -754,11 +771,10 @@ export async function start({ args = [] } = {}) {
   }
 
   /**
-   * Tom motor, tom arbeidsmappe og en ny side. Appen starter i CAS; de fleste testene forutsetter
-   * Graf, så den velges her. `{ start: null }` lar appen stå der den starter (og testen at den gjør
-   * det); et annet navn velger den delappen.
+   * Tom motor, tom arbeidsmappe og en ny side. Appen starter i CAS, og der står den til testen
+   * velger noe annet; `start` velger en annen delapp med en gang.
    */
-  async function reset({ start = "Graf" } = {}) {
+  async function reset({ start = null } = {}) {
     // Det forrige siden holder på med, skal ikke treffe den nye motoren. En side som aldri blir
     // ledig etter en feilet test, lukkes likevel.
     if (page.url().startsWith(url)) await idle(5000).catch(() => undefined);
@@ -777,7 +793,6 @@ export async function start({ args = [] } = {}) {
     await idle();
     if (start) {
       await app(start);
-      if (start === "Graf") await page.getByRole("combobox", { name: "Inntasting" }).waitFor();
       // Fokus blir ikke stående på knappen som ble klikket.
       await page.evaluate(() => document.activeElement?.blur?.());
     }
