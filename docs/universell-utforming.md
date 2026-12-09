@@ -37,9 +37,10 @@ Beskrivelsene lages i `crates/skolecas-api/src/a11y.rs` og `a11y/speech.rs` (kom
 - Standardpaletten for objekter er valgt for fargeblinde (simulert protanopi, deuteranopi og
   tritanopi) og har minst 4,5 : 1 mot flatene i begge temaer. Egne farger fra egenskapsdialogen
   kontrolleres ikke.
-- **Innstillinger → Generelt → Skill objekter med mønster og form**: hver farge får egen strek, eget
-  punktmerke og egen form på prikken i Utforsk. Strekmønster og punktmerke kan også velges per
-  objekt.
+- **Innstillinger → Generelt → Skill objekter med mønster og form**: kurver og linjer får strek etter
+  fargen, punktene får hvert sitt merke etter tur (punkter har ingen palettfarge), i 2D og 3D.
+  Merket vises ved øyet i CAS-raden. Mønsteret erstatter motorens egen strek på kurver; en strek
+  valgt i egenskapene på andre objekter står. Eier: `patternOf` i `ui/src/a11y.ts`.
 - Utvalgte stolper og areal i sannsynlighetsvisningen har skravur (og stolpene kontur).
 - «Mer kontrast» i systemet gir et høykontrasttema.
 - Skriftstørrelse opp til 28 px (200 %). I lave eller smale vinduer legges panelene under hverandre

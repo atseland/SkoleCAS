@@ -2,7 +2,7 @@
 // `space/renderer.ts`; pekerne, tastene, kamerabevegelsene og merkene over lerretet har hver sin
 // modul i `space/`.
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
-import type { A11yObject } from "../a11y";
+import { patternOf, type A11yObject } from "../a11y";
 import type { Vec2, Viewport } from "../api";
 import { allToolsOpen, setAllToolsOpen } from "../geometryTools";
 import { t, type Key } from "../i18n";
@@ -109,10 +109,12 @@ export default function SpaceView() {
   createEffect(() => {
     const current = content();
     colors();
+    // Leses her, så scenen tegnes på nytt når valget eller punktrekkefølgen endres.
+    patternOf(-1);
     if (!ready() || !view || !current) return;
     const space = view;
     untrack(() => {
-      space.setContent(current.scene, color);
+      space.setContent(current.scene, color, patternOf);
       marks.build(space.labels, space.points);
       redraw();
     });

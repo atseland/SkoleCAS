@@ -133,6 +133,18 @@
   color: var(--matte);
 }
 
+/* Merket objektet har i figuren (strek eller punktmerke) når «Skill objekter med mønster og form»
+   står på, i objektets egen farge. */
+.cas-row .pattern-badge {
+  width: 24px;
+  height: 14px;
+  margin-top: 2px;
+}
+
+.cas-row.casrad:has(.pattern-badge) {
+  min-height: 84px;
+}
+
 .cas-row .inn {
   min-height: 32px;
   padding: 4px 10px;

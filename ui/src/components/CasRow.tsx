@@ -14,6 +14,8 @@ import Note from "./Note";
 import NextSteps from "./CasNextSteps";
 import { CasRowBelow, CasRowSide } from "./CasRowExtras";
 import { rowObject } from "./CasRowObject";
+import { patternOf } from "../a11y";
+import PatternBadge from "./PatternBadge";
 import { clearMarks, marked, toggleMark } from "../selection";
 import { type CasCtx } from "./CasController";
 
@@ -90,6 +92,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               </Show>
             </svg>
           </button>
+          <Show when={slot().shown ? patternOf(slot().object) : undefined}>
+            {(mark) => <PatternBadge mark={mark()} color={object()?.color} />}
+          </Show>
         </Show>
       </div>
       <div class="row-body">

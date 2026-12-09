@@ -693,7 +693,7 @@
   "a11y.canvas3d": "3D-koordinatsystem. Piltastar roterer, pluss og minus zoomar, Home gir standardvising, N vel neste punkt, Skift og piltast flyttar valt punkt, Page Up og Page Down flyttar det i høgda, Enter opnar objektlista eller gir verktøyet det valde punktet.",
   "a11y.completion": "Forslag og parameterhjelp",
   "a11y.patterns": "Skil objekt med mønster og form",
-  "a11y.patternsHelp": "Kvar farge får òg sin eigen strek, sitt eige punktmerke og si eiga form på prikken i Utforsk i 3D.",
+  "a11y.patternsHelp": "Kurver og linjer får ein strek som følgjer fargen, og punkta får kvart sitt merke. Merket står òg ved auga i CAS-rada, så du kan koble rada til figuren utan farge.",
   "a11y.row": "Rad {row}",
   "group.conics": "Kjeglesnitt",
   "tool.ellipse": "Ellipse",
