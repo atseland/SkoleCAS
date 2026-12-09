@@ -405,3 +405,33 @@ fn a_custom_tool_with_several_outputs_gets_rows_in_cas() {
     assert!(rows(&host).iter().all(|r| r.error.is_none()), "{:#?}", rows(&host));
     reads_back(&host);
 }
+
+/// R4 og R6: et punkt fra `Nullpunkt(f)` som får nytt navn, lar raden stå; den svarer fortsatt
+/// med begge løsningene og eier begge punktene.
+#[test]
+fn renaming_a_root_keeps_the_row_that_makes_all_roots() {
+    let mut host = Host::new(None);
+    eval(&mut host, "f(x) := x^2 - 1");
+    let root = eval(&mut host, "Nullpunkt(f)").object.unwrap();
+    call(&mut host, "update_object", json!({ "ids": [root], "patch": { "name": "N" } })).unwrap();
+    let row = &rows(&host)[1];
+    assert_eq!(row.input, "Nullpunkt(f)");
+    assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("x = -1 ∨ x = 1"));
+    assert!(host.session.cas_delete(2));
+    assert!(point_names(&host).is_empty(), "{:?}", point_names(&host));
+}
+
+/// R4: en vist rad uten navn i en annen modus får navnet foran og beholder modusen.
+#[test]
+fn renaming_an_unnamed_numeric_row_keeps_its_mode() {
+    let mut host = Host::new(None);
+    let next = rows(&host).len() + 1;
+    let r = host.session.cas_eval(next, "Linje((0, 0), (1, 2))", CasMode::Numeric);
+    let CasResult::Ok { row } = r else { panic!("{r:?}") };
+    let line = row.object.unwrap();
+    call(&mut host, "update_object", json!({ "ids": [line], "patch": { "name": "l" } })).unwrap();
+    let row = &rows(&host)[0];
+    assert!(row.input.starts_with("l := ") || row.input.starts_with("l: "), "{row:?}");
+    assert_eq!(row.mode, CasMode::Numeric);
+    assert!(row.error.is_none(), "{row:?}");
+}

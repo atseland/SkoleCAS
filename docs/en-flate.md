@@ -76,7 +76,11 @@ Orkestratorens valg:
 - **Raden lager det samme som teksten, ikke mer.** Skrevet `Mangekant(A, B, C)` lager sidene, og
   `RegulærMangekant` lager hjørnene, som verktøyet (orkestratorens valg i 0R, R5; geo
   `add_with_companions`). Raden eier sidene, hjørnene, skjæringspunkt nr. 2 og hjørnene til et
-  bilde, og de går med raden.
+  bilde, og de går med raden. Skrives raden om til andre hjørner, går sidene ingen mangekant har
+  lenger, og de nye lages. Skjæringspunkt nr. 2 eies bare når raden er skrevet uten indeksen.
+- **Et eget verktøy i CAS beholder alle utdata** (agentens forslag i 0R, R1): hovedobjektet får
+  raden fra verktøyet, og hvert annet utdata sin egen rad. Ingenting eleven har valgt som utdata,
+  slettes. Innebygde verktøy følger fortsatt «det samme som teksten».
 - **CAS-kommandoer svarer og tegner** (orkestratorens valg i 0R, R6): `Nullpunkt(f)`,
   `Ekstremalpunkt(f)`, `Skjæring(f, g)` og `Tangent(1, f)` svarer med løsningene og tegner punktene
   eller linja ved Enter. Raden eier alle punktene.

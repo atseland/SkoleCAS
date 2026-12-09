@@ -1220,8 +1220,8 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
 
 /// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: sidene i en
 /// mangekant, hjørnene til en regulær mangekant eller et bilde (`Hjørne(t', 1)`) og de andre
-/// løsningene av samme kall (`Skjæring(c, f, 2)` ved siden av `Skjæring(c, f, 1)`). De hører til
-/// raden og går med den.
+/// løsningene av samme kall (`Skjæring(c, f, 2)` ved siden av `Skjæring(c, f, 1)`) når raden er
+/// skrevet uten indeksen (`Skjæring(c, f)`). De hører til raden og går med den.
 fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
     let value = |id: ObjectId| {
         let name = c.get(id)?.name.clone();
@@ -1605,10 +1605,14 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
                 Expr::Equation { lhs, .. } if matches!(&**lhs, Expr::Symbol(n) if n == old) => {
                     **lhs = Expr::Symbol(new.clone());
                 }
-                // En rad uten navn (`Mangekant(A, B, C)`) får navnet eleven ga, foran.
+                // En rad uten navn (`Mangekant(A, B, C)`) får navnet eleven ga, foran, når det
+                // ellers står det samme. `Nullpunkt(f)` lager alle løsningene og står som før.
                 Expr::Assign { .. } | Expr::Equation { .. } => {}
                 _ => {
-                    if let Ok(text) = object_row_input(c, id) {
+                    let named = object_row_input(c, id).ok().filter(|text| {
+                        c.parse(text).is_ok_and(|e| e.assigned_value() == Some(&expr))
+                    });
+                    if let Some(text) = named {
                         row.input = text;
                         changed = true;
                     }
@@ -1745,6 +1749,7 @@ pub(crate) fn adopt(
     let input = object_row_input(c, main)?;
     // Raden skal lage det samme som teksten: det verktøyet laget i tillegg, står bare når teksten
     // også lager det (sidene i en mangekant, hjørnene til en regulær mangekant og et bilde).
+    // Med `keep_all` (et eget verktøy) står resten også, og får egne rader etterpå.
     let mut also = made_by_text(c, &input);
     let mut kept = Vec::new();
     for &id in created {
