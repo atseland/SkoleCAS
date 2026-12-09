@@ -550,7 +550,11 @@ export async function start({ args = [] } = {}) {
     await button.waitFor();
     const label = await button.textContent();
     await press(button);
-    await until(async () => (await casRows())[row - 1]?.shown, `glidere for rad ${row}`);
+    // Gliderradene settes inn over raden som spurte (H1), så raden finnes igjen på teksten.
+    await until(
+      async () => (await casRows()).some((r) => r.input === text && r.shown),
+      `glidere for rad ${row}`,
+    );
     return label;
   }
 

@@ -712,3 +712,48 @@ fn a_sheet_that_is_edited_again_is_no_new_definition() {
     let rows = s.cas_rows();
     assert!(rows.iter().all(|r| r.error.is_none() && r.defined_in.is_none()), "{rows:?}");
 }
+
+#[test]
+fn sliders_get_rows_above_the_row_that_asked() {
+    // H1 (orkestratorens valg 2026-12-09): «Lag glidere» setter gliderradene rett over raden som
+    // spurte, så raden og radene under ser dem. Angre tar dem bort igjen.
+    let mut s = session();
+    next_any(&mut s, "P := (1, 2)");
+    next_any(&mut s, "k(x) := q x^2 + t");
+    next_any(&mut s, "k(1)");
+    assert_eq!(s.cas_rows()[1].undefined_names, ["q", "t"]);
+    let before = outputs_or_errors(&s);
+    s.cas_show_with(2, true, Sliders::Create);
+    let rows = s.cas_rows();
+    assert_eq!(rows.len(), 5, "{rows:?}");
+    let inputs: Vec<&str> = rows.iter().map(|r| r.input.as_str()).collect();
+    assert_eq!(inputs[0], "P := (1, 2)");
+    assert!(inputs[1].starts_with('q') && inputs[2].starts_with('t'), "{inputs:?}");
+    assert_eq!(inputs[3], "k(x) := q x^2 + t");
+    // Raden som spurte ser gliderne, og grafen følger dem.
+    assert!(rows[3].shown && rows[3].undefined_names.is_empty(), "{:?}", rows[3]);
+    assert!(rows[3].error.is_none() && rows[4].error.is_none(), "{rows:?}");
+    assert!(rows[3].object.is_some());
+    assert!(s.undo());
+    let back = s.cas_rows();
+    assert_eq!(back.len(), 3);
+    assert_eq!(outputs_or_errors(&s), before);
+    assert_eq!(back[1].undefined_names, ["q", "t"]);
+}
+
+#[test]
+fn a_function_defined_above_is_not_redefined_by_an_equals_sign() {
+    // H2 (orkestratorens valg 2026-12-09): `f(x) = 2` etter `f(x) := x` tilbyr ikke «Definer».
+    let mut s = session();
+    next_any(&mut s, "f(x) := x");
+    let claim = eval(&mut s, 2, "f(x) = 2", CasMode::Exact);
+    assert_eq!(claim.interpretation, None);
+    assert_eq!(claim.error, None);
+    assert_eq!(claim.defined_in, Some(1));
+    assert_eq!(claim.note.as_ref().map(|n| n.code.as_str()), Some("cas.definedAbove"));
+    assert!(output(&claim).contains("x = 2"), "{:?}", claim.output);
+    // En funksjon som ikke er definert over, spør som før.
+    let mut s = session();
+    next_any(&mut s, "g(x) = 2");
+    assert!(s.cas_rows()[0].defined_in.is_none());
+}

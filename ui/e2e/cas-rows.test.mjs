@@ -165,12 +165,41 @@ describe("CAS-radene eier objektene sine", () => {
     assert.ok(owner > 0, "raden som eier glideren");
     const row = await t.casType("f(2)");
     const at = async () => (await t.casRows())[row - 1].output?.text;
-    assert.equal((await t.casRows())[0].output.text, "f(x) = a*x^3");
+    // Gliderraden står over raden som spurte (H1), så definisjonen er rad 2.
+    assert.equal(owner, 1);
+    assert.equal((await t.casRows())[1].output.text, "f(x) = a*x^3");
     const slider = t.casLine(owner).getByRole("slider", { name: "Glider a" });
     await slider.fill("2");
     await t.until(async () => (await at()) === "16", "f(2) med a = 2");
-    assert.equal((await t.casRows())[0].output.text, "f(x) = a*x^3");
+    assert.equal((await t.casRows())[1].output.text, "f(x) = a*x^3");
     assert.equal(await graphAt("f", 2), "16");
+  });
+
+  // H1: gliderne står over raden som spurte, så raden svarer med glideren og grafen stemmer.
+  it("setter gliderradene over raden som spurte, og angre tar dem bort", async () => {
+    await t.casTypeWithSliders("g(x) := m x + 1");
+    const rows = await t.casRows();
+    assert.deepEqual(rows.map((r) => r.defines), ["m", "g"]);
+    assert.equal(rows[1].error, undefined);
+    const row = await t.casType("g(2)");
+    const slider = t.casLine(1).getByRole("slider", { name: "Glider m" });
+    await slider.fill("3");
+    await t.until(async () => (await t.casRows())[row - 1].output?.text === "7", "g(2) med m = 3");
+    assert.equal(await graphAt("g", 2), "7");
+    await t.rpc("undo");
+    await t.rpc("undo");
+    await t.until(async () => (await t.casRows()).length === 0, "glider og rader er borte");
+  });
+
+  // H2: `f(x) = 2` med f definert over er en likning med den definerte f, ikke en ny definisjon.
+  it("leser f(x) = 2 som likning når f er definert over", async () => {
+    await t.casType("f(x) := x");
+    const row = await t.casType("f(x) = 2");
+    const line = (await t.casRows())[row - 1];
+    assert.equal(line.definedIn, 1);
+    assert.equal(line.interpretation, undefined);
+    assert.equal(line.output?.text, "x = 2");
+    await t.casLine(row).getByText(/f er definert i rad 1/).waitFor();
   });
 
   // R3: en kule og et plan svarer med likningen, som en sirkel.

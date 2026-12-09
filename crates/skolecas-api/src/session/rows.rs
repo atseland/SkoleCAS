@@ -108,8 +108,21 @@ impl Session {
             return input_failure(msg!("cas.unknownRowUnnamed"), "");
         }
         let text = rows[row - 1].input.clone();
-        match self.change_rows(rows, |c, rows| cas_rows::set_shown(c, rows, row, shown, sliders)) {
-            Ok(()) => self.row_result(row),
+        let known: std::collections::BTreeSet<ObjectId> =
+            self.construction.objects().map(|o| o.id).collect();
+        let mut added = 0;
+        let done = self.change_rows(rows, |c, rows| {
+            cas_rows::set_shown(c, rows, row, shown, sliders)?;
+            // Gliderne som ble laget, får rader rett over raden som spurte (Q10, H1).
+            let made: Vec<ObjectId> =
+                c.objects().map(|o| o.id).filter(|id| !known.contains(id)).collect();
+            let own = rows[row - 1].graphics;
+            let made: Vec<ObjectId> = made.into_iter().filter(|id| Some(*id) != own).collect();
+            added = cas_rows::give_rows_above(c, rows, row, &made);
+            Ok(())
+        });
+        match done {
+            Ok(()) => self.row_result(row + added),
             Err(e) => input_failure(geo_error(&e, None), &text),
         }
     }

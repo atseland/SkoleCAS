@@ -229,9 +229,13 @@ fn statement_of(saved: &Row, expr: &Expr, locals: &Locals) -> Option<(String, us
     let (name, rhs) = match expr {
         Expr::Equation { lhs, rhs } => match lhs.as_ref() {
             Expr::Symbol(name) => (name, rhs.as_ref()),
+            Expr::Call { name, args } if args.iter().all(|a| matches!(a, Expr::Symbol(_))) => {
+                (name, rhs.as_ref())
+            }
             _ => return None,
         },
-        Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
+        // `f(x) = 2` med f definert over: likning eller påstand med den definerte f (H2).
+        Expr::Assign { name, pieces, .. } => match pieces.as_slice() {
             [skolecas_expr::Piece { value, condition: None }] => (name, value),
             _ => return None,
         },
@@ -281,6 +285,14 @@ fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Opti
         return Some(Readable { variable: name.clone(), reading, fallback });
     };
     let variable = params.first()?.clone();
+    // Er navnet definert i en rad over, tilbys ikke «Definer» (H2, orkestratorens valg).
+    if statement_of(saved, expr, locals).is_some() {
+        return Some(Readable {
+            variable,
+            reading: CasReading::Equation,
+            fallback: Interpretation::Equation,
+        });
+    }
     let constant = params.iter().all(|p| !value.free_symbols().contains(p));
     // Før valget gjelder det motoren alltid har gjort: en funksjon som finnes fra før og får en
     // konstant høyreside, er en likning.
@@ -2310,6 +2322,32 @@ pub(crate) fn give_rows(c: &Construction, rows: &mut Vec<Row>, made: &[ObjectId]
         });
         owned.extend(owned_with(c, rows, id));
     }
+}
+
+/// Objektene i `made` som ingen rad eier, får figurrader rett over rad `row` (fra 1), så raden og
+/// radene under ser dem (Q10, H1, orkestratorens valg 2026-12-09). `$n` i radene fra `row` og
+/// nedover følger med. Gir antall rader som kom til.
+pub(crate) fn give_rows_above(
+    c: &Construction,
+    rows: &mut Vec<Row>,
+    row: usize,
+    made: &[ObjectId],
+) -> usize {
+    let before = rows.len();
+    give_rows(c, rows, made);
+    let added = rows.len() - before;
+    if added == 0 {
+        return 0;
+    }
+    let new: Vec<Row> = rows.split_off(before);
+    for later in rows.iter_mut().skip(row - 1) {
+        let shifted = map_marks::<std::convert::Infallible>(&later.input, '$', |n| {
+            Ok(if n >= row { format!("${}", n + added) } else { format!("${n}") })
+        });
+        later.input = shifted.unwrap_or_default();
+    }
+    rows.splice(row - 1..row - 1, new);
+    added
 }
 
 /// Den første av løsningene fra et analyseforslag (`A = Nullpunkt(f, 1)`, `D = GrafSkjæring(f,

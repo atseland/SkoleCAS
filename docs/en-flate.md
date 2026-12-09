@@ -89,6 +89,17 @@ Orkestratorens valg:
     er a definert over, er raden en påstand (`sann`/`usann`) med merknaden «a er definert i rad n»
     og en knapp til raden; er a bare definert under, spør raden, og velges «Definer», får den
     senere definisjonen feilen. `f(x) = …` med f definert over spør fortsatt.
+  - H1 (orkestratorens valg 2026-12-09): «Lag glidere» på en rad setter gliderradene rett over
+    raden som spurte (`cas_rows::give_rows_above`), så raden og radene under ser dem og grafen
+    følger samme regel som svaret. `$n` i radene fra den raden og nedover flyttes med. Angre
+    fjerner gliderne og gir raden tilbake som før.
+  - H2 (orkestratorens valg 2026-12-09): `f(x) = 2` etter `f(x) := x` tilbyr ikke «Definer». Som
+    `a = 5` leses den med den definerte f (likning i x, `x = 2`), med merknaden «f er definert i
+    rad n» og knappen dit (`statement_of` gjelder også funksjonsnavn).
+  - H3 (agentens funn, ikke gjort): en rad som feilet fordi et navn manglet, vises ikke av seg selv
+    når den senere blir gyldig. Raden har ikke noe lagret «ønsket vist»; uten det kan ikke en rad
+    som bevisst står uvist (spør «Lag glidere») skilles fra en som feilet. Å lagre det endrer
+    radformatet (filformatet), så det trenger et valg fra brukeren.
   - Agentens forslag: filer åpnes uten migrering. Objekter uten rad (eldre filer) får rader i
     avhengighetsrekkefølge ved innlasting, nederst, så en CAS-rad over dem ser navnene deres som
     frie symboler.
