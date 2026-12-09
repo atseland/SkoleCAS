@@ -26,7 +26,7 @@ async function runCode(code) {
 }
 
 const dialog = () => app.page.getByRole("dialog", { name: /Send figur 1 til grafikk/ });
-const sendButton = () => app.page.getByRole("button", { name: /^Send til Graf/ });
+const sendButton = () => app.page.getByRole("button", { name: /^Send til CAS og grafikk/ });
 const toast = () => app.page.locator('.toasts [role="status"]');
 const names = async () => (await app.objects()).map((o) => o.name);
 

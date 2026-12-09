@@ -1,4 +1,4 @@
-// Knappene under en figur eller tegning: Kopier, Lagre … og Send til Graf. Tekstknapper uten kant,
+// Knappene under en figur eller tegning: Kopier, Lagre … og Send til CAS og grafikk. Tekstknapper uten kant,
 // slik figurkortet i designet har dem. «Vis ferdig» (turtle) står foran når tegningen animeres.
 import { createSignal, type JSX } from "solid-js";
 import { t } from "../i18n";
@@ -18,7 +18,7 @@ export function FigureActions(props: {
   png: ImageSource;
   onCopy: (n: number, png: ImageSource) => Promise<boolean>;
   onSave: (n: number, png: ImageSource) => void;
-  /** «Send til Graf»; mangler når figuren ikke har noen linjer eller punkter. */
+  /** «Send til CAS og grafikk»; mangler når figuren ikke har noen linjer eller punkter. */
   onSend?: () => void;
   /** Vises foran Kopier og Lagre, for eksempel «Vis ferdig» mens en tegning animeres. */
   children?: JSX.Element;

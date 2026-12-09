@@ -539,16 +539,15 @@ export async function start({ args = [] } = {}) {
   }
 
   /**
-   * Skriv en rad med navn som ikke er definert, og lag gliderne med knappen i feilen (fra
-   * inntastingen eller fra øyet). Gir teksten på knappen, eller `undefined` om raden ble vist uten.
+   * Skriv en rad med navn som ikke er definert, og lag gliderne med «Lag glidere»-knappen på raden
+   * (raden lagres og spør, brukerens valg S1). Gir teksten på knappen, eller `undefined` når raden
+   * ikke spør (navnene finnes alt). Avvises inntastingen, feiler hjelperen.
    */
   async function casTypeWithSliders(text) {
-    const row = await casType(text, { rejected: true });
-    const button = casError(row).getByRole("button", { name: /^Lag glider/ });
-    if (!(await button.count()) && (await casRows()).length >= row) {
-      if ((await casEye(row).count()) && !(await casRows())[row - 1].shown) await casShow(row);
-    }
-    if (!(await button.count())) return undefined;
+    const row = await casType(text);
+    if (!(await casRows())[row - 1]?.undefinedNames?.length) return undefined;
+    const button = casLine(row).locator(".cas-make-sliders").getByRole("button", { name: /^Lag glider/ });
+    await button.waitFor();
     const label = await button.textContent();
     await press(button);
     await until(async () => (await casRows())[row - 1]?.shown, `glidere for rad ${row}`);

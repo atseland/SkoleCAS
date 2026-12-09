@@ -1,5 +1,5 @@
 // Figurkortet i resultatet: «Figur n» og hvor den ble laget, figuren, merknaden «Tilpasset av SkoleCAS»
-// når den vises som Lettlest, og knappene Kopier, Lagre … og Send til Graf. «Som i Python» er bildet
+// når den vises som Lettlest, og knappene Kopier, Lagre … og Send til CAS og grafikk. «Som i Python» er bildet
 // matplotlib laget; «Lettlest» tegnes på nytt av dataene (readableFigure.ts). Kopier og Lagre gir alltid
 // originalen.
 import { createMemo, createSignal, For, Show } from "solid-js";
