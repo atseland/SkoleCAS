@@ -62,7 +62,12 @@ fn m2_showing_a_slider_rebinds_the_graphs_below() {
     assert_eq!(names(&s), ["f"]);
     assert!(parents(&s, "f").is_empty());
     assert!(matches!(show(&mut s, 1), CasResult::Ok { .. }));
-    assert_eq!(parents(&s, "f"), ["a"], "{:?}", s.construction().definition_expr(skolecas_geo::ObjectId(id(&s, "f"))));
+    assert_eq!(
+        parents(&s, "f"),
+        ["a"],
+        "{:?}",
+        s.construction().definition_expr(skolecas_geo::ObjectId(id(&s, "f")))
+    );
     assert!(s.set_slider(id(&s, "a"), 3.0, None));
     assert_eq!(inputs(&s)[0], "a := 3");
     assert_eq!(value(&s, "a"), 3.0);
@@ -145,7 +150,8 @@ fn m7_fixed_length_segment_row_represents_the_segment() {
     s.tool_value("3");
     let rows = s.cas_rows();
     assert_eq!(rows.len(), 1, "{:?}", inputs(&s));
-    let shown = s.construction().get(skolecas_geo::ObjectId(rows[0].object.expect("objekt"))).unwrap();
+    let shown =
+        s.construction().get(skolecas_geo::ObjectId(rows[0].object.expect("objekt"))).unwrap();
     assert_eq!(shown.kind, skolecas_geo::ObjectKind::Segment, "{:?}", inputs(&s));
     assert!(inputs(&s)[0].contains("Linjestykke"), "{:?}", inputs(&s));
 }
@@ -269,4 +275,18 @@ fn m10_a_typed_function_skips_names_that_a_row_defines() {
     let result = s.eval_input("x^2");
     assert!(matches!(result, skolecas_api::InputResult::Ok { .. }), "{result:?}");
     assert!(!names(&s).contains(&"f".to_string()), "{:?}", names(&s));
+}
+
+#[test]
+fn m12_inserting_rows_above_moves_references_but_not_dollar_signs_in_quoted_text() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "g(x) := a*x");
+    eval(&mut s, 2, "\"Pris $1\"");
+    eval(&mut s, 3, "$1(2)");
+    let result = s.cas_show_with(1, true, Sliders::Create);
+    assert!(matches!(result, CasResult::Ok { .. }), "{result:?}");
+    let rows = inputs(&s);
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    assert_eq!(rows[2], "\"Pris $1\"");
+    assert_eq!(rows[3], "$2(2)");
 }

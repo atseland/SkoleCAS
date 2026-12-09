@@ -189,6 +189,45 @@ fn map_marks<E>(
     Ok(out)
 }
 
+/// Som [`map_marks`], men hopper over tekst i anførselstegn: `"Pris $2"` har ingen radreferanse.
+fn map_marks_outside_text<E>(
+    text: &str,
+    mark: char,
+    mut replace: impl FnMut(usize) -> Result<String, E>,
+) -> Result<String, E> {
+    let mut out = String::new();
+    let mut start = 0;
+    let mut quoted = false;
+    let mut escaped = false;
+    let mut flush = |out: &mut String, part: &str, quoted: bool| -> Result<(), E> {
+        if quoted {
+            out.push_str(part);
+        } else {
+            out.push_str(&map_marks(part, mark, &mut replace)?);
+        }
+        Ok(())
+    };
+    for (at, ch) in text.char_indices() {
+        if quoted && escaped {
+            escaped = false;
+        } else if quoted && ch == '\\' {
+            escaped = true;
+        } else if ch == '"' {
+            // Selve anførselstegnet hører til teksten.
+            if quoted {
+                flush(&mut out, &text[start..at + 1], true)?;
+                start = at + 1;
+            } else {
+                flush(&mut out, &text[start..at], false)?;
+                start = at;
+            }
+            quoted = !quoted;
+        }
+    }
+    flush(&mut out, &text[start..], quoted)?;
+    Ok(out)
+}
+
 /// Bytt `$n` med plassholdernavn. Returnerer teksten og radnumrene som ble brukt.
 fn placeholders(text: &str) -> (String, Vec<usize>) {
     let mut refs = Vec::new();
@@ -1469,7 +1508,7 @@ pub(crate) fn copy_outputs(
 /// referanser til den fjernede raden peker ingen steder.
 pub(crate) fn renumber(rows: &mut [Row], removed: usize) {
     for row in rows.iter_mut().skip(removed - 1) {
-        let renumbered = map_marks::<std::convert::Infallible>(&row.input, '$', |n| {
+        let renumbered = map_marks_outside_text::<std::convert::Infallible>(&row.input, '$', |n| {
             Ok(match n {
                 n if n == removed => "$0".to_owned(),
                 n if n > removed => format!("${}", n - 1),
@@ -1572,7 +1611,9 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
                 let below: Vec<String> = shown
                     .free_symbols()
                     .into_iter()
-                    .filter(|n| blocked.contains(n) && !params.contains(n) && Some(n) != own.as_ref())
+                    .filter(|n| {
+                        blocked.contains(n) && !params.contains(n) && Some(n) != own.as_ref()
+                    })
                     .collect();
                 if !below.is_empty() {
                     answer = Err(GeoError::UndefinedNames(below));
@@ -1807,8 +1848,10 @@ fn other_solutions(c: &Construction, main: ObjectId, companions: &[ObjectId]) ->
     };
     let Some((command, _)) = call(main) else { return Vec::new() };
     let index = |args: &[Expr]| match args.last() {
-        Some(Expr::Number(n)) => skolecas_expr::eval_f64(&Expr::Number(n.clone()), &skolecas_expr::EmptyEnv)
-            .unwrap_or(0.0),
+        Some(Expr::Number(n)) => {
+            skolecas_expr::eval_f64(&Expr::Number(n.clone()), &skolecas_expr::EmptyEnv)
+                .unwrap_or(0.0)
+        }
         _ => 0.0,
     };
     let mut found: Vec<(f64, ObjectId)> = companions
@@ -2274,7 +2317,8 @@ pub(crate) fn adopt(
     }
     round_parameter(c, main, 0.5 / scale);
     inline_parts(c, main, created)?;
-    let input = all_solutions_row(c, main, created).map_or_else(|| object_row_input(c, main), Ok)?;
+    let input =
+        all_solutions_row(c, main, created).map_or_else(|| object_row_input(c, main), Ok)?;
     // Raden skal lage det samme som teksten: det verktøyet laget i tillegg, står bare når teksten
     // også lager det (sidene i en mangekant, hjørnene til en regulær mangekant og et bilde).
     // Med `keep_all` (et eget verktøy) står resten også, og får egne rader etterpå.
@@ -2534,7 +2578,7 @@ pub(crate) fn give_rows_above(
     }
     let new: Vec<Row> = rows.split_off(before);
     for later in rows.iter_mut().skip(row - 1) {
-        let shifted = map_marks::<std::convert::Infallible>(&later.input, '$', |n| {
+        let shifted = map_marks_outside_text::<std::convert::Infallible>(&later.input, '$', |n| {
             Ok(if n >= row { format!("${}", n + added) } else { format!("${n}") })
         });
         later.input = shifted.unwrap_or_default();
