@@ -42,9 +42,7 @@ describe("SkoleCAS i nettleseren", () => {
     // funksjon og gir ingen feil, heller ikke fra øyet. Feil i inntastingen dekkes i layout-ux.
   });
 
-  // Venter på glider-raden (docs/en-flate.md, brukerens valg 2026-12-09): glidere fra «Lag glidere»
-  // i CAS får ingen rad og dermed ingen glider å dra, når Utforsk er borte.
-  it("lager glidere for frie parametre, og grafen følger dem", { todo: true }, async () => {
+  it("lager glidere for frie parametre, og grafen følger dem", async () => {
     await t.typeWithSliders("f(x) = a x + b");
     assert.deepEqual(
       (await t.objects()).map((o) => o.text),
@@ -57,9 +55,10 @@ describe("SkoleCAS i nettleseren", () => {
     assert.ok(Math.abs(y - (2 * x + 1)) < 1e-9);
   });
 
-  // Venter på Å4 (glidere ved Enter, docs/en-flate.md): CAS godtar `f(x) = a x^2 + b` symbolsk, og
-  // «Lag glidere» kommer foreløpig fra øyet (dekket i cas.test.mjs). Feilen i feltet med Skift+Enter
-  // fantes bare i Utforsk.
+  // Strider mot S1 (docs/en-flate.md): CAS godtar `f(x) = a x^2 + b`, og raden spør med «Lag
+  // glidere» uten egen tast (dekket i cas.test.mjs). Feilen i feltet med Skift+Enter fantes bare i
+  // Utforsk. Denne og de fire neste står som todo til orkestratoren avgjør om de skrives om eller
+  // fjernes.
   it("avviser navn som ikke er definert, og lager glidere bare når eleven ber om det", { todo: true }, async () => {
     const field = t.field();
     await field.fill("f(x) = a x^2 + b");
@@ -90,7 +89,7 @@ describe("SkoleCAS i nettleseren", () => {
 
   // WebKit på macOS hopper over knapper med Tab som standard (som Safari); der er hurtigtasten
   // veien til glidere, og her sjekkes bare at knappen kan nås der Tab tar knapper.
-  // Venter på Å4, som testen over.
+  // Strider mot S1, som testen over.
   it("når knappen i feilen med Skift+Tab, og lager glidere med Enter", { skip: BROWSER === "webkit", todo: true }, async () => {
     const field = t.field();
     await field.fill("f(x) = a x^2 + b");
@@ -106,7 +105,7 @@ describe("SkoleCAS i nettleseren", () => {
     assert.equal((await t.objects()).length, 3);
   });
 
-  // Venter på Å4, som testene over.
+  // Strider mot S1, som testene over.
   it("Skift+Enter virker ikke etter at teksten er endret, og gjelder den nye feilen", { todo: true }, async () => {
     const field = t.field();
     await field.fill("f(x) = a x");
@@ -132,7 +131,7 @@ describe("SkoleCAS i nettleseren", () => {
     assert.deepEqual((await t.objects()).map((o) => o.name), ["g", "c", "d"]);
   });
 
-  // Venter på Å4: en redigert rad som trenger glidere, godtas symbolsk i CAS.
+  // Strider mot S1: en redigert rad som trenger glidere, godtas i CAS og spør med «Lag glidere».
   it("avviser en redefinisjon som trenger glidere, og lar raden stå", { todo: true }, async () => {
     await t.type("f(x) = x^2");
     // I CAS redigeres raden i sitt eget felt.
@@ -149,7 +148,7 @@ describe("SkoleCAS i nettleseren", () => {
     );
   });
 
-  // Venter på Å4, som testen over.
+  // Strider mot S1, som testen over.
   it("lager glidere med Skift+Enter når en rad redigeres", { todo: true }, async () => {
     await t.type("f(x) = x^2");
     const edit = t.casField(1);
@@ -168,9 +167,7 @@ describe("SkoleCAS i nettleseren", () => {
     assert.deepEqual((await t.objects()).map((o) => o.text), ["f(x) = x^2"]);
   });
 
-  // Venter på R5 (0R, orkestratorens valg i docs/en-flate.md): Mangekant-verktøyet i CAS lager
-  // foreløpig bare hjørnene og mangekanten (4 objekter), ikke sidene.
-  it("bygger en trekant med verktøyene", { todo: true }, async () => {
+  it("bygger en trekant med verktøyene", async () => {
     await t.show("Verktøy");
     await t.tool("Mangekant");
     for (const [x, y] of [[0, 0], [3, 0], [0, 2]]) await t.click(x, y);
@@ -239,8 +236,7 @@ describe("SkoleCAS i nettleseren", () => {
     assert.equal((await t.named("A")).text, "A = (1, -1)");
   });
 
-  // Venter på glider-raden: gliderne fra «Lag glidere» har ingen kontroll i CAS (se over).
-  it("lager punkter fra forslagene, og de følger glideren", { todo: true }, async () => {
+  it("lager punkter fra forslagene, og de følger glideren", async () => {
     await t.typeWithSliders("f(x) = x^2 - k");
     await t.page.getByRole("slider", { name: "Glider k" }).fill("4");
     await t.until(async () => (await t.named("k")).slider.value === 4, "glideren");
@@ -265,10 +261,9 @@ describe("SkoleCAS i nettleseren", () => {
     await t.show("Verktøy");
     await t.tool("Mangekant");
     for (const [x, y] of [[0, 0], [3, 0], [0, 2], [0, 0]]) await t.click(x, y);
-    // Hvor mange objekter trekanten gir, avhenger av R5 (sider og hjørner, se testen over).
-    await t.until(async () => (await t.objects()).some((o) => o.kind === "polygon"), "trekanten");
+    await t.until(async () => (await t.objects()).length === 7, "trekanten");
     await t.show("CAS");
-    // Uten glidere: en udefinert a står uregnet i CAS og blir ikke noe objekt (Å4).
+    // Uten glidere: en udefinert a står uregnet i CAS og blir ikke noe objekt før «Lag glidere» (S1).
     await t.type("f(x) = 2 x^2 + y(C)");
     await t.type("L = {(1, 1), (2, 3)}");
     const before = await summary();
