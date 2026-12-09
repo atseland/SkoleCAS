@@ -99,7 +99,9 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(await ask(3).count(), 0, "spørsmålet er besvart");
     assert.equal((await rows())[2].input, "a = 5", "inntastingen er uendret");
     await enter(4, "a + 1");
-    await expect(["a = 3", "4", "a = 5", "6"], "a er omdefinert");
+    // Den siste definisjonen gjelder også for radene over (R1, orkestratorens valg 2026-12-09).
+    await expect(["a = 3", "6", "a = 5", "6"], "a er omdefinert");
+    await line(1).getByText("Erstattet av rad 3").waitFor();
 
     await t.rpc("test_set_dialog_path", { name: "tolkning.skcas" });
     await t.rpc("save", { saveAs: true });
