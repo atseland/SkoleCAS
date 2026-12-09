@@ -108,7 +108,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.tabs().getByRole("tab", { name: "Regneark", exact: true }).waitFor();
   });
 
-  // I 3D: utenfor 3D er Egenskaper en dialog, og der lagrer ikke Ctrl+S (meldt til orkestratoren).
+  // I 3D; samme lagring fra Egenskaper-dialogen utenfor 3D står i document-state.test.mjs.
   it("bildetekst skrevet i Egenskaper kommer med når dokumentet lagres", async () => {
     await t.app("3D");
     await t.type("A = (1, 2, 3)");

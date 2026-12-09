@@ -407,6 +407,18 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await (await t.casRowFor("a_70(x) = a_69(x) + 1")).getByText("For tung å regne ut, dobbeltsjekk oppgaven.").waitFor();
   });
 
+  it("lagrer med Ctrl+S fra Egenskaper-dialogen, med teksten som står i feltet", async () => {
+    await t.type("A = (1, 2)");
+    const box = await t.casProperties("A = (1, 2)");
+    await box.getByRole("textbox", { name: "Bildetekst" }).fill("skrevet, ikke forlatt");
+    await t.rpc("test_set_dialog_path", { name: "egenskaper.skcas" });
+    await t.page.keyboard.press("Control+s");
+    await t.until(async () => (await t.page.title()) === "egenskaper – SkoleCAS", "lagringen");
+    const [a] = await t.rpc("object_props", { ids: [(await t.named("A")).id] });
+    assert.equal(a.caption, "skrevet, ikke forlatt");
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
+  });
+
   // Ugyldige parametre i sannsynlighet.
 
   it("beholder graf og grenser ved en ugyldig parameter, med feilen ved feltet", async () => {

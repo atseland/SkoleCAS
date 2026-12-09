@@ -66,8 +66,10 @@ export default function App() {
   const menuHandlesFiles = inApp && onMac();
 
   function shortcuts(event: KeyboardEvent) {
-    // Dialoger håndterer tastene sine selv.
-    if (event.target instanceof Element && event.target.closest("dialog")) return;
+    // Dialoger håndterer tastene sine selv. Lagring virker også der: utenfor 3D skrives
+    // Egenskaper i en dialog, og det som står i feltene, kommer med (`onPendingEdits`).
+    const saving = (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "s";
+    if (!saving && event.target instanceof Element && event.target.closest("dialog")) return;
     // Felt og menyer som selv bruker Escape, har allerede tatt den.
     if (event.key === "Escape" && !event.defaultPrevented && keyboardOpen()) {
       event.preventDefault();
