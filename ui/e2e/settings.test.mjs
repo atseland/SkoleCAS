@@ -230,8 +230,8 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.menu("Skriv ut …");
     const view = t.dialog("Utskrift");
     await view.getByRole("img", { name: "Grafikk" }).waitFor();
-    // f står både i objektlisten og som CAS-rad.
-    assert.equal(await view.locator("ul > li").count(), 1);
+    // f står bare som CAS-rad: objekter en rad eier, listes ikke for seg (E4).
+    assert.equal(await view.locator("ul > li").count(), 0);
     assert.equal(await view.locator("ol > li").count(), 1);
     await t.page.keyboard.press("Escape");
     await t.closed(view);

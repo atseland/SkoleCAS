@@ -910,20 +910,29 @@ fn with_parameters(
     saved: &Row,
     full: &Expr,
     outcome: Outcome,
-    sliders: &[u64],
+    rows: &[Row],
+    locals: &Locals,
     c: &Construction,
     cas: &SymbolicCas,
     definitions: &Definitions,
 ) -> Outcome {
-    if outcome.error.is_some()
-        || sliders.is_empty()
-        || !matches!(full, Expr::Assign { params: Some(_), .. })
-    {
+    if outcome.error.is_some() || !matches!(full, Expr::Assign { params: Some(_), .. }) {
+        return outcome;
+    }
+    // Glidere i figuren, også de en rad viser (`a := 2` med glider); et lokalt tall med samme
+    // navn er ingen glider.
+    let sliders: Vec<String> = full
+        .free_symbols()
+        .into_iter()
+        .filter(|n| c.find(n).and_then(|id| c.get(id)).is_some_and(|o| o.slider.is_some()))
+        .filter(|n| !locals.contains_key(n) || live(rows, c, n))
+        .collect();
+    if sliders.is_empty() {
         return outcome;
     }
     let mut without = definitions.clone();
-    for o in sliders.iter().filter_map(|id| c.get(ObjectId(*id))) {
-        without.remove(&o.name);
+    for name in &sliders {
+        without.remove(name);
     }
     let symbolic = run(saved.mode, full.clone(), c, cas, &without);
     if symbolic.error.is_some() || symbolic.output.is_none() {
@@ -1100,7 +1109,7 @@ fn compute_with(
                 }
                 let outcome = match (&full, sequence.is_none() && !is_figure) {
                     (Some(full), true) => {
-                        with_parameters(saved, full, outcome, &sliders, c, cas, definitions)
+                        with_parameters(saved, full, outcome, rows, &locals, c, cas, definitions)
                     }
                     _ => outcome,
                 };

@@ -80,6 +80,28 @@ Orkestratorens valg:
   objekt en rad viser; et objekt uten rad gir fortsatt `nameTaken`. Det som bygger på f, følger
   objektet også når radene regnes ut på nytt (`graphics_source` setter ikke inn den gamle teksten
   når en rad viser navnet).
+- **Radene over følger et navn som endres (R1, C8b-b, orkestratorens valg 2026-12-09):** når et
+  objekt endres, regnes radene som bygger på navnet, ut på nytt, så svar og graf alltid stemmer,
+  som når en glider dras. `f(x) := x^2`, `g(x) := f(x) + 1`, `f(x) := x^2 + 3` gir g med den nye f;
+  `a := 3`, `p(x) := a x^2`, `a := 5` gir p med a = 5 i både svar og graf. Regelen har én eier,
+  `Scope` i `cas_rows.rs`, som både svaret (`compute`) og objektet (`graphics_source`) spør.
+  Agentens forslag: den siste raden som definerer et navn uten objekt, gjelder for alle radene
+  etter den første definisjonen, og de tidligere definisjonsradene står med «Erstattet av rad n».
+  En rad som definerer navnet på nytt, regner selv med verdien før (`a := a + 1`). Bygger den nye
+  definisjonen på navnet gjennom en rad over (`a := p(2)` etter `p(x) := a x^2`), gir den feilen
+  `circular`, og radene over regner med den gamle. `a = 5` uten `:=` er fortsatt en likning til
+  eleven velger. Endres eller slettes en definisjon, oppdateres objektene fra den første raden som
+  definerer navnet (`Scope::reach`). «Erstattet av rad n» krever nå at den senere raden definerer
+  navnet; et objekt som bare har fått navnet ved visning (`f(x) + 1` blir g), tar ikke over.
+- **Definisjoner med glidere står med glidernavnet (R2, B2-a, orkestratorens valg 2026-12-09):**
+  `f(x) := a x^3` og `f(x) = a x^3` svarer `f(x) = a x^3`, slik Utforsk viste definisjonen. Rader
+  som regner (`f(2)`, `Løs(…)`, `Nullpunkt(f)`), bruker verdiene som før, og følger glideren.
+  Agentens forslag: bare svaret som vises, endres; det raden gir videre, har verdiene. Bare
+  funksjonsdefinisjoner (`b := 2a` svarer med verdien), og bare navn som er glidere i figuren,
+  også en glider en rad eier (`a := 2` med glider). Et lokalt tall (`a := 3`) settes inn.
+- **Kule og plan svarer med likningen (R3, orkestratorens valg 2026-12-09):** som en sirkel i
+  planet (`space::equation`). Agentens forslag: bare plan og kule; linjer og sirkler i rommet har
+  ingen likning på én linje og svarer som før. `≈` når tallene i likningen er avrundet.
 - **«Fra figuren» (B1, agentens funn):** merket står fortsatt for punkter et verktøy lager uten
   egen rad («Nye punkter»): `Avstand(A, B)` etter sirkelverktøyet. Testen bruker det tilfellet.
 

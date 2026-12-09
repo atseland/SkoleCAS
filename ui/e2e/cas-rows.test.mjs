@@ -131,6 +131,48 @@ describe("CAS-radene eier objektene sine", () => {
     await t.casLine(row).getByRole("slider", { name: /^Glider / }).waitFor();
   });
 
+  /** Verdien grafen til `name` har i `x`, fra objektet (verditabellen), ikke fra raden. */
+  const graphAt = async (name, x) => {
+    const id = (await t.named(name)).id;
+    const reply = await t.rpc("table_values", { ids: [id], start: x, end: x, step: 1 });
+    return reply.table.rows[0].values[0];
+  };
+
+  // R1 (orkestratorens valg 2026-12-09): svar og graf stemmer når et navn defineres på nytt.
+  it("regner radene over på nytt når en senere rad endrer objektet", async () => {
+    await t.casTypeAll("f(x) := x^2", "g(x) := f(x) + 1", "f(x) := x^2 + 3");
+    await expect(["f(x) = x^2", "g(x) = x^2 + 4", "f(x) = x^2 + 3"], "g med den nye f");
+    assert.equal(await graphAt("g", 2), "8");
+  });
+
+  it("regner radene over på nytt når en senere rad gir navnet en ny verdi", async () => {
+    await t.casTypeAll("a := 3", "p(x) := a x^2", "a := 5");
+    await expect(["a = 3", "p(x) = 5*x^2", "a = 5"], "p med a = 5");
+    assert.equal(await graphAt("p", 1), "5");
+    await t.casLine(1).getByText("Erstattet av rad 3").waitFor();
+  });
+
+  // R2: definisjonen står med glideren som symbol, og det som regner med verdien, følger glideren.
+  it("viser glideren som symbol i definisjonen og regner med verdien", async () => {
+    await t.casTypeWithSliders("f(x) := a x^3");
+    const owner = (await t.casRows()).findIndex((r) => r.defines === "a") + 1;
+    assert.ok(owner > 0, "raden som eier glideren");
+    const row = await t.casType("f(2)");
+    const at = async () => (await t.casRows())[row - 1].output?.text;
+    assert.equal((await t.casRows())[0].output.text, "f(x) = a*x^3");
+    const slider = t.casLine(owner).getByRole("slider", { name: "Glider a" });
+    await slider.fill("2");
+    await t.until(async () => (await at()) === "16", "f(2) med a = 2");
+    assert.equal((await t.casRows())[0].output.text, "f(x) = a*x^3");
+    assert.equal(await graphAt("f", 2), "16");
+  });
+
+  // R3: en kule og et plan svarer med likningen, som en sirkel.
+  it("svarer med likningen til en kule og et plan", async () => {
+    await t.casTypeAll("k := Kule((0, 0, 0), 2)", "p := Plan((0, 0, 1), (1, 0, 1), (0, 1, 1))");
+    await expect(["x^2 + y^2 + z^2 = 4", "z = 1"], "likningene");
+  });
+
   it("CAS-hjelperne finner raden etter inntastingen, og åpner Steg for steg", async () => {
     await t.casView("Steg for steg");
     await t.casView("CAS");

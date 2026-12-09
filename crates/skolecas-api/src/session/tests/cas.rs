@@ -505,8 +505,7 @@ fn rows_above_follow_a_redefined_object() {
     next(&mut s, "g(x) := f(x) + 1", CasMode::Exact);
     next(&mut s, "f(x) := x^2 + 3", CasMode::Exact);
     assert_eq!(outputs(&s)[1], "g(x) = x^2 + 4");
-    assert_eq!(answer_and_graph(&s, 2, "g", 2.0), (8.0, 8.0));
-    // Angre gir den gamle f, og g følger.
+    assert_eq!(answer_and_graph(&s, 2, "g", 2.0), (8.0, 8.0)); // Angre gir den gamle f, og g følger.
     assert!(s.undo());
     assert_eq!(answer_and_graph(&s, 2, "g", 2.0), (5.0, 5.0));
 }
@@ -591,6 +590,17 @@ fn a_definition_answers_with_the_slider_names() {
     s.set_slider(a.id, 2.0, None);
     assert_eq!(outputs(&s), ["f(x) = a*x^3", "16", "h(x) = a*x^3"]);
     assert_eq!(s.construction().eval_function(ObjectId(named(&s, "f").id), &[2.0]), Some(16.0));
+    // En glider en rad eier, står også som symbol; et lokalt tall settes inn.
+    let mut s = session();
+    next(&mut s, "a := 2", CasMode::Exact);
+    row(s.cas_show(1, true));
+    next(&mut s, "b := 3", CasMode::Exact);
+    next(&mut s, "f(x) := a x^2 + b", CasMode::Exact);
+    next(&mut s, "f(1)", CasMode::Exact);
+    assert_eq!(outputs(&s)[2..], ["f(x) = a*x^2 + 3", "5"]);
+    s.set_slider(named(&s, "a").id, 4.0, None);
+    assert_eq!(outputs(&s)[2..], ["f(x) = a*x^2 + 3", "7"]);
+    assert_eq!(s.construction().eval_function(ObjectId(named(&s, "f").id), &[1.0]), Some(7.0));
     // Løs med parametrene som ukjente virker som før når de ikke er glidere.
     let mut s = session();
     next(&mut s, "g(x) := c x^2 + d", CasMode::Exact);
