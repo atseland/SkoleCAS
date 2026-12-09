@@ -2,7 +2,8 @@
 
 Fra Codex-reviewen av `integrasjon/en-flate` (motor og UI), agentrapportene og orkestratorens
 gjennomgang. Funnene som ble rettet, står i `crates/skolecas-api/tests/en_flate_review.rs` og
-`ui/e2e/cas-review.test.mjs`. Det som står her, er bevisst ikke rettet ennå.
+`ui/e2e/cas-review.test.mjs`. Det som står her, er bevisst ikke rettet ennå. Samlet liste over alle åpne punkter: [gjenstar.md](../../gjenstar.md).
+(M14: nye rader med eget verktøy som tekst virker siden `fee6435`; bare redigering av en rad til et verktøykall gir fortsatt `tool.inputOnly`.)
 
 ## Ikke rettet (orkestratorens vurdering)
 - **F14:** et eldre dokument med over 10 000 objekter uten CAS-rader får én rad per objekt ved
@@ -22,7 +23,7 @@ gjennomgang. Funnene som ble rettet, står i `crates/skolecas-api/tests/en_flate
 - **M14:** et eget verktøy skrevet som tekst virker bare i en ny rad; redigeres en rad til et
   verktøykall, gir det `tool.inputOnly`.
 - **Rad 1 som bruker navn fra rader under** er nå løst av Q10 (frie symboler).
-- `docs/screenshots/3d.png` viser fortsatt Utforsk.
+- `docs/screenshots/3d.png` viser fortsatt Utforsk. Skriptet `ui/e2e/space-screenshot.mjs` er oppdatert til CAS-loggen i 3D; lag bildet på nytt med `pnpm -C ui build` og så `node e2e/space-screenshot.mjs` fra `ui/` (se P6 i [gjenstar.md](../../gjenstar.md)).
 
 ## Fjernet fordi det fantes bare i Utforsk (agentenes valg, ikke vedtatt av brukeren)
 - Forklaringene under raden for tom mengde og komplekse løsninger (2F).
