@@ -11,6 +11,7 @@ mod pratt;
 use crate::lexer::{self, ParseContext, Tok, Token};
 use crate::{Constant, Expr, ParseError, Span, msg};
 
+pub use definition::{TopEquality, as_check, top_level_equality};
 pub(crate) use definition::{assigns_with_equals, equals_defines};
 
 /// Hvor store tekster som tolkes.

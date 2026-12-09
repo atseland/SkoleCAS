@@ -577,7 +577,7 @@ fn a_definition_never_sees_its_own_name_twice() {
     }
     assert_eq!(outputs_or_errors(&s), ["a = 3", "b = 6", "cas.alreadyDefined", "9"]);
     // `$n` til en rad som feiler, finnes ikke.
-    // `a = 5` uten `:=` etter `a := 3` er en påstand: raden sier hvor a er definert.
+    // `a = 5` uten `:=` etter `a := 3` er nektet (Q13, 2026-12-09): raden sier hvor a er definert.
     let mut s = session();
     for text in ["a := 3", "a + 1"] {
         next_any(&mut s, text);
@@ -585,13 +585,15 @@ fn a_definition_never_sees_its_own_name_twice() {
     let claim = eval(&mut s, 3, "a = 5", CasMode::Exact);
     assert_eq!(claim.interpretation, None);
     assert_eq!(claim.defined_in, Some(1));
-    assert_eq!(claim.note.as_ref().map(|n| n.code.as_str()), Some("cas.definedAbove"));
-    assert_eq!(claim.boolean, Some(false));
-    // Som `3 = 5`.
-    let plain = eval(&mut s, 3, "3 = 5", CasMode::Exact);
+    assert_eq!(claim.error.as_ref().map(|e| e.code.as_str()), Some("cas.nameTaken"));
+    assert_eq!((claim.boolean, claim.output.as_ref(), claim.can_check), (None, None, true));
+    assert_eq!(output(&s.cas_rows()[1]), "4");
+    // Sjekken gir det `=` ga før: `a == 5` er som `3 == 5`.
+    let claim = eval(&mut s, 3, "a == 5", CasMode::Exact);
+    let plain = eval(&mut s, 3, "3 == 5", CasMode::Exact);
     assert_eq!((claim.boolean, output(&claim)), (plain.boolean, output(&plain)));
-    assert_eq!(outputs(&s)[1], "4");
-    let truth = eval(&mut s, 3, "a = 3", CasMode::Exact);
+    assert_eq!(claim.boolean, Some(false));
+    let truth = eval(&mut s, 3, "a == 3", CasMode::Exact);
     assert_eq!((truth.boolean, output(&truth)), (Some(true), "true"));
 }
 

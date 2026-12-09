@@ -87,6 +87,7 @@ pub const WRITE_COMMANDS: &[&str] = &[
     "calc_clear",
     "calc_restore",
     "calc_run",
+    "cas_check",
     "cas_delete",
     "cas_eval",
     "cas_flip",

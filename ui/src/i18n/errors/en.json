@@ -511,6 +511,8 @@
   "error.cas.newPoints": "New points: {names}",
   "error.cas.alreadyDefined": "{name} is already defined in row {row}.",
   "error.cas.definedAbove": "{name} is defined in row {row}.",
+  "error.cas.nameTaken": "{name} is defined in row {row}. In CAS a name can only be defined in one place, so use another name.",
+  "error.cas.equalsIsNotACheck": "= defines a name or solves an equation, and does not give true or false. To check whether it holds, use ==.",
   "error.geo.undefinedName": "{names} is not defined.",
   "error.geo.undefinedNames": "{names} are not defined.",
   "error.geo.toolInput": "The point “{name}” is neither among the inputs nor dependent on them.",

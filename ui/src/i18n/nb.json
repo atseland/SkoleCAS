@@ -220,6 +220,7 @@
   "cas.ask.equation": "Likning i {variable}",
   "cas.show": "Vis i grafikk",
   "cas.goToRow": "Gå til rad {row}",
+  "cas.checkInstead": "Sjekk i stedet om {text}",
   "cas.row": "for rad {row}",
   "cas.keys": "Enter regner ut · Ctrl/⌘+Enter gir desimaltall · Alt+Enter beholder inntastingen · pil opp og ned bytter rad · Ctrl/⌘+Skift+mellomrom merker raden",
   "cas.marked": "Rad {row} er merket",

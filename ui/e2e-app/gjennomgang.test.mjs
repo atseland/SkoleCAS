@@ -140,19 +140,26 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     assert.equal((await b.$$("#cas-error-3")).length, 0);
   });
 
-  it("A2: en dobbel definisjon er en påstand med «Gå til rad 1»", async () => {
+  it("A2: en dobbel definisjon nektes, med «Gå til rad 1» og «Sjekk i stedet om a = 3»", async () => {
+    // Q13 (brukerens valg 2026-12-09): `a = 3` etter `a = 5` er ingen påstand. Raden står uten
+    // svar, forklarer at et navn bare defineres ett sted, og tilbyr to knapper.
     await type("a = 5");
     await until("a er definert i rad 1", async () => /a=5/.test(await answer(1)));
     await type("a = 3");
     const second = await b.$$(".cas-row");
     const row2 = second[1];
-    await until("merknaden «a er definert i rad 1»", async () => /a er definert i rad 1/.test(await row2.getText()));
-    await shot("A2-pastand");
+    await until("meldingen «a er definert i rad 1»", async () => /a er definert i rad 1/.test(await row2.getText()));
+    assert.match(await row2.getText(), /bare defineres ett sted/, "forklaringen");
+    await shot("A2-nektet");
     const goTo = await row2.$(".cas-go-to");
     assert.equal(await goTo.getText(), "Gå til rad 1");
-    // Svaret er en påstand (sann/usann), ikke en definisjon eller et spørsmål.
-    assert.match(await row2.$("output").getText(), /usann/i, "a = 3 etter a = 5 er usann");
+    const check = await row2.$(".cas-check");
+    assert.equal(await check.getText(), "Sjekk i stedet om a = 3");
+    // Raden gir ikke svar, spør ikke «Mente du», og har ikke lappen «Likning».
+    assert.equal((await row2.$$("output")).length, 0, "ingen svar");
     assert.equal((await row2.$$(".cas-ask")).length, 0, "raden spør ikke «Mente du»");
+    assert.equal((await row2.$$(".cas-tag")).length, 0, "ingen lapp");
+    assert.deepEqual((await inputs()).slice(0, 2), ["a = 5", "a = 3"], "teksten blir stående");
 
     // Flytt markøren bort fra rad 1, så fokuset kan måles som flyttet.
     await (await field(2)).click();
@@ -162,6 +169,20 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     const marked = await b.execute(() => [...document.querySelectorAll(".cas-row")].map((r) => r.classList.contains("selected")));
     assert.deepEqual(marked.slice(0, 2), [true, false], "rad 1 er markert som aktiv");
     await shot("A2-gaa-til-rad-1");
+
+    // «Sjekk i stedet om a = 3» gjør raden om til `a == 3`, vist med ≟, og den svarer usann.
+    await (await row2.$(".cas-check")).click();
+    await until("rad 2 er `a == 3`", async () => (await inputs())[1] === "a == 3");
+    await until("svaret usann", async () => /usann/i.test(await answer(2)));
+    assert.equal((await row2.$$(".cas-check")).length, 0, "knappen er borte");
+    assert.equal((await row2.$$(".cas-go-to")).length, 0, "ingen lenke til rad 1 for en sjekk");
+    assert.equal((await inputs())[0], "a = 5", "rad 1 er uendret");
+    // ≟: likhetstegnet har et spørsmålstegn over seg i den formaterte raden.
+    const sign = await b.execute(
+      () => document.querySelectorAll(".cas-row")[1].querySelector(".katex .mrel .mover, .katex .mover") !== null,
+    );
+    assert.equal(sign, true, "likhetstegnet er satt over med et spørsmålstegn");
+    await shotOf(".cas-row:nth-child(2)", "A2-sjekk-likhet");
   });
 
   it("A2b: a = 5 uten definisjon over spør «Mente du: Definer a = 5 / Likning i a»", async () => {

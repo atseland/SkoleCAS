@@ -511,6 +511,8 @@
   "error.cas.newPoints": "Nye punkt: {names}",
   "error.cas.alreadyDefined": "{name} er alt definert i rad {row}.",
   "error.cas.definedAbove": "{name} er definert i rad {row}.",
+  "error.cas.nameTaken": "{name} er definert i rad {row}. I CAS kan eit namn berre definerast éin stad, så bruk eit anna namn.",
+  "error.cas.equalsIsNotACheck": "= definerer eit namn eller løyser ei likning, og gir ikkje sant eller usant. Vil du sjekke om det stemmer, bruk ==.",
   "error.geo.undefinedName": "{names} er ikkje definert.",
   "error.geo.undefinedNames": "{names} er ikkje definerte.",
   "error.geo.toolInput": "Punktet «{name}» er verken blant inndataa eller avhengig av dei.",

@@ -22,7 +22,7 @@ import { type CasCtx } from "./CasController";
 export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; index: number }) {
   const ctx = props.ctx;
   const { current, reference, changed, show, run, enterMode, text, setDraft, setActive, keys } = ctx;
-  const { reading, setReading, flip, interpret, remove, focusRow } = ctx;
+  const { reading, setReading, flip, interpret, check, remove, focusRow } = ctx;
   const slot = props.slot;
   const row = props.index + 1;
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
@@ -298,6 +298,18 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                 </button>
               </>
             )}
+          </Show>
+          {/* `=` svarer ikke sann eller usann (Q13): den nektede raden kan bli en sjekk med `==`. */}
+          <Show when={slot().canCheck}>
+            <button
+              type="button"
+              class="tekstknapp kant cas-check"
+              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => void check(row)}
+            >
+              {t("cas.checkInstead", { text: slot().input.trim() })}
+            </button>
           </Show>
           <CasRowBelow ctx={ctx} row={row} slot={slot} />
           <Show when={current() === row && slot().status === "ok"}>

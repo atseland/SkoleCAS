@@ -83,14 +83,18 @@ describe("CAS og kalkulator i nettleseren", () => {
     const ask = (row) => line(row).getByRole("group", { name: "Mente du:" });
     await enter(1, "a = 3");
     await enter(2, "a + 1");
-    // a er definert i rad 1: ingen spørsmål, raden er en påstand med lenke til rad 1
-    // (R-a, brukerens valg 2026-12-09, Q10).
+    // a er definert i rad 1: ingen spørsmål, raden er nektet med lenke til rad 1 og en knapp som
+    // sjekker i stedet (R-a, Q10, brukerens valg 2026-12-09; Q13, brukerens valg 2026-12-09).
     await enter(3, "a = 5");
-    await line(3).getByText("a er definert i rad 1.").waitFor();
+    await line(3).getByText(/^a er definert i rad 1\./).waitFor();
     await line(3).getByRole("button", { name: "Gå til rad 1" }).waitFor();
     assert.equal(await ask(3).count(), 0, "ingen valg når navnet er definert over");
+    assert.equal(await line(3).locator("output").count(), 0, "den nektede raden gir ikke svar");
+    await expect(["a = 3", "4", undefined], "den nektede raden endrer ikke a");
+    await line(3).getByRole("button", { name: "Sjekk i stedet om a = 5", exact: true }).click();
     await line(3).locator("output").getByText("usann").first().waitFor();
-    await expect(["a = 3", "4", "false"], "påstanden endrer ikke a");
+    await expect(["a = 3", "4", "false"], "sjekken svarer usann og endrer ikke a");
+    assert.equal((await rows())[2].input, "a == 5");
     // Q11 (brukerens valg 2026-12-09): `a = 3` med nytt a spør også. Til eleven har valgt, regnes
     // raden som definisjon (Q12), så radene under har a.
     await ask(1).waitFor();

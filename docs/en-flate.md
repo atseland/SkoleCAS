@@ -85,11 +85,11 @@ Orkestratorens valg:
     oppdaterer sine egne objekter og er ingen ny definisjon.
   - R-e: overtakelsen (`replaced_by`, «Erstattet av rad n», «f ble endret») og R1 er fjernet.
     R2 og R3 gjelder som før.
-  - `a = 5` uten `:=`: er a definert over, er raden en påstand (`sann`/`usann`) med merknaden
-    «a er definert i rad n» og en knapp til raden; ellers spør raden («Mente du: Definer a = 5 /
-    Likning i a», se Q11 og Q12). Er a bare definert under, spør raden også, og regnes som
-    definisjon til eleven velger; velges «Definer», får den senere definisjonen feilen. `f(x) = …`
-    med f definert over spør fortsatt.
+  - `a = 5` uten `:=`: er a definert over, er raden nektet og gir ingen påstand (Q13, som
+    erstatter «påstand» fra denne Q10-teksten: `sann`/`usann` kommer bare fra `==`); ellers spør
+    raden («Mente du: Definer a = 5 / Likning i a», se Q11 og Q12). Er a bare definert under, spør
+    raden også, og regnes som definisjon til eleven velger; velges «Definer», får den senere
+    definisjonen feilen. `f(x) = …` med f definert over spør fortsatt.
   - Q11 (brukerens valg 2026-12-09): `a = 5` med et nytt navn spør «Mente du: Definer a = 5 /
     Likning i a», slik `x = 5`, `y = 5` og `z = 5` alltid har gjort. Før Q11 ble raden en
     definisjon uten spørsmål.
@@ -108,9 +108,37 @@ Orkestratorens valg:
     raden som spurte (`cas_rows::give_rows_above`), så raden og radene under ser dem og grafen
     følger samme regel som svaret. `$n` i radene fra den raden og nedover flyttes med. Angre
     fjerner gliderne og gir raden tilbake som før.
-  - H2 (orkestratorens valg 2026-12-09): `f(x) = 2` etter `f(x) := x` tilbyr ikke «Definer». Som
-    `a = 5` leses den med den definerte f (likning i x, `x = 2`), med merknaden «f er definert i
-    rad n» og knappen dit (`statement_of` gjelder også funksjonsnavn).
+  - H2 (orkestratorens valg 2026-12-09): `f(x) = 2` etter `f(x) := x` tilbyr ikke «Definer». Den
+    leses med den definerte f (likning i x, `x = 2`), med merknaden «f er definert i rad n» og
+    knappen dit (`statement_of` gjelder også funksjonsnavn). Q13 nekter den bare når svaret ville
+    blitt sann/usann (f er en konstant).
+  - Q13 (`=` og `==`; punkt 1 og 2 er brukerens valg 2026-12-09, punkt 3 og 4 er orkestratorens
+    tolkning, sagt til brukeren uten innvending, og punkt 5 til 7 er agentens forslag):
+    1. **Brukerens valg:** `==` er den boolske sjekken. Den står som ≟ (likhetstegn med
+       spørsmålstegn over; LaTeX `\mathrel{\overset{?}{=}}`) i den formaterte raden, slik `:=`
+       står som ≔. Raden svarer `sann`/`usann`. `==` spør aldri «Mente du» og definerer ikke.
+    2. **Brukerens valg:** `a = 3` på en rad etter `a = 5` (navnet er definert over) nektes:
+       teksten blir stående, men raden gir ikke svar, definerer ingenting, tegnes ikke og har
+       ikke lappen «Likning». Meldingen forklarer at et navn bare kan defineres ett sted, og at
+       eleven må bruke et annet navn (`cas.nameTaken`). Raden har to knapper: «Gå til rad n» og
+       «Sjekk i stedet om a = 3» (ordlyden er brukerens valg), som gjør raden om til `a == 3`.
+    3. **Orkestratorens tolkning:** `=` svarer aldri sann/usann. Også rader som `2a = 10` med a
+       definert over og `1/3 + 1/4 = 7/12` (som før ble påstander) nektes, med meldingen
+       «= definerer et navn eller løser en likning, og gir ikke sann eller usann. Vil du sjekke om
+       det stemmer, bruk ==.» (`cas.equalsIsNotACheck`, agentens ordlyd) og knappen «Sjekk i
+       stedet om …». Likninger med frie symboler (`x^2 = 4`) er som før.
+    4. **Orkestratorens tolkning:** inne i kommandoer (`Løs(x = 2)`, `Hvis(a = 5, 1, 2)`) betyr
+       `=` det samme som før. Parseren hadde `==` fra før som synonym for `=` (`Tok::EqEq`), også
+       inne i kommandoer, og det er uendret; bare øverst i en CAS-rad betyr `==` sjekk
+       (`skolecas_expr::top_level_equality`). Det finnes ikke to veier: samme `Expr::Equation`.
+    5. **Agentens forslag:** `==` med frie symboler (`x^2 == 4`, `(x+1)^2 == x^2 + 2x + 1`) svarer
+       som `=` gjør i dag (løsning eller likning, ikke sann/usann); det finnes ingen ny logikk for
+       «identisk likhet». Sjekken er `sann`/`usann` når begge sider er tall etter innsetting.
+    6. **Agentens forslag:** nekting er en feil på raden (`error`, `CasRowDto::can_check`), utledd
+       hver gang og ikke lagret, så gamle filer med påstandsrader åpnes uten feil og viser den nye
+       meldingen. Knappen er `cas_check` og er én vanlig redigering av raden (ett angresteg).
+    7. **Agentens forslag:** `$2 = 6` (`=` med et svar fra en rad) var en definisjon av «Zref_2»
+       og er nå en likning, så den behandles som andre `=`-rader (nektet, med «Sjekk i stedet»).
   - H3 (agentens funn, ikke gjort): en rad som feilet fordi et navn manglet, vises ikke av seg selv
     når den senere blir gyldig. Raden har ikke noe lagret «ønsket vist»; uten det kan ikke en rad
     som bevisst står uvist (spør «Lag glidere») skilles fra en som feilet. Å lagre det endrer

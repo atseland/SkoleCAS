@@ -104,12 +104,12 @@ fn the_app_asks_for_x_y_z_and_for_names_defined_only_below() {
     for typed in ["x = 3", "y = 2x + 1", "z = 1"] {
         assert_eq!(reading(&after(&[], typed)), Some(CasReading::Ask), "{typed}");
     }
-    // Q10 (2026-12-09): et navn definert ovenfor gir ikke noe valg, raden er et utsagn.
+    // Q10 + Q13 (2026-12-09): et navn definert ovenfor gir ikke noe valg, og raden er nektet.
     for above in ["a = 3", "a := 3"] {
         let row = after(&[above], "a = 5");
         assert_eq!(reading(&row), None, "{above}");
         assert_eq!(row.defined_in, Some(1), "{above}");
-        assert_eq!(row.note.as_ref().map(|n| n.code.as_str()), Some("cas.definedAbove"));
+        assert_eq!(row.error.as_ref().map(|e| e.code.as_str()), Some("cas.nameTaken"));
     }
     // Et navn som bare er definert lenger ned, spør som før.
     let mut s = Session::new();

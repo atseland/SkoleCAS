@@ -174,6 +174,20 @@ impl Session {
         }
     }
 
+    /// Gjør den nektede raden `row` (fra 1) om til en sjekk (`a = 3` blir `a == 3`).
+    /// Er raden ingen `=`-rad, endres ingenting. Omskrivingen er en vanlig redigering av raden
+    /// (`cas_eval`), så den er ett angresteg.
+    pub fn cas_check(&mut self, row: usize) -> CasResult {
+        let rows = document::rows(&self.construction);
+        let Some(saved) = row.checked_sub(1).and_then(|i| rows.get(i)) else {
+            return input_failure(msg!("cas.unknownRowUnnamed"), "");
+        };
+        match skolecas_expr::as_check(&saved.input) {
+            Some(text) => self.cas_eval(row, &text, saved.mode),
+            None => self.row_result(row),
+        }
+    }
+
     /// Bytt svaret i rad `row` (fra 1) til den andre formen enn dokumentets svarform, eller
     /// tilbake. Valget lagres på raden og er ett angresteg.
     pub fn cas_flip(&mut self, row: usize) -> CasResult {

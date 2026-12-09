@@ -275,11 +275,18 @@ export interface CasRow {
   /**
    * Raden som definerer navnet denne raden gjelder: ett navn har én definisjon (R-a, brukerens
    * valg 2026-12-09, Q10). Satt når raden definerer et navn som alt er definert i en rad over
-   * (`f(x) := …` etter `f(x) := …`; feilen «f er alt definert i rad n»), og når `a = 5` leses
-   * som en påstand fordi `a` er definert over (merknaden «a er definert i rad n»). Grensesnittet
-   * viser knappen som går til raden. Utledes hver gang, så det lagres ikke.
+   * (`f(x) := …` etter `f(x) := …`; feilen «f er alt definert i rad n»), når `a = 5` er nektet
+   * fordi `a` er definert over (feilen «a er definert i rad n …», Q13), og når `f(x) = 2` leses
+   * som likning med den definerte f (merknaden «f er definert i rad n», H2). Grensesnittet viser
+   * knappen som går til raden. Utledes hver gang, så det lagres ikke.
    */
   definedIn?: number;
+  /**
+   * Raden er nektet fordi `=` ikke svarer sann eller usann (Q13, brukerens valg 2026-12-09):
+   * grensesnittet viser knappen «Sjekk i stedet om …», som gjør raden om til `lhs == rhs`
+   * (`cas_check`). Utledes hver gang, så det lagres ikke.
+   */
+  canCheck?: boolean;
 }
 
 /** Svaret fra `cas_eval`. */

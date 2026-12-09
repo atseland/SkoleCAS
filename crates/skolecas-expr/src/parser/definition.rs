@@ -493,6 +493,34 @@ fn definition_head(src: &str) -> Option<Head> {
         .then_some(Head { name, params: Some(params) })
 }
 
+/// Likhetstegnet en inntasting har på øverste nivå (utenfor parenteser og klammer).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TopEquality {
+    /// `=`: definisjon eller likning.
+    Single(Span),
+    /// `==`: sjekken som svarer sann eller usann.
+    Double(Span),
+}
+
+/// Likhetstegnet på øverste nivå i `src`, eller `None` når teksten ikke har noe eller ikke lar seg
+/// lese. `=` og `==` inne i en kommando (`Løs(x = 2)`, `Hvis(a == 5, 1, 2)`) telles ikke. En `$n`
+/// leses som et navn, så teksten til en rad med referanser leses uten å bytte den ut.
+pub fn top_level_equality(src: &str) -> Option<TopEquality> {
+    let plain = src.replace('$', "Z");
+    let tokens = lexer::lex(&plain, &ParseContext::default()).ok()?;
+    if let Some(at) = top_level_position(&tokens, &Tok::EqEq) {
+        return Some(TopEquality::Double(tokens[at].span));
+    }
+    top_level_position(&tokens, &Tok::Eq).map(|at| TopEquality::Single(tokens[at].span))
+}
+
+/// Teksten med `=` på øverste nivå byttet til `==`, så resten av det eleven skrev står som det var.
+/// `None` når teksten ikke har en enkel `=` der.
+pub fn as_check(src: &str) -> Option<String> {
+    let Some(TopEquality::Single(at)) = top_level_equality(src) else { return None };
+    Some(format!("{}=={}", &src[..at.start], &src[at.end..]))
+}
+
 fn top_level_position(tokens: &[Token], wanted: &Tok) -> Option<usize> {
     let mut depth = 0i32;
     for (i, t) in tokens.iter().enumerate() {
@@ -517,6 +545,31 @@ mod tests {
         match parse(src).unwrap_or_else(|e| panic!("{src}: {e}")) {
             Expr::Assign { name, params, .. } => Some((name, params)),
             _ => None,
+        }
+    }
+
+    #[test]
+    fn the_top_level_sign_is_found_outside_commands_and_brackets() {
+        let sign = |s: &str| top_level_equality(s);
+        assert_eq!(sign("a = 3"), Some(TopEquality::Single(Span::new(2, 3))));
+        assert_eq!(sign("a == 3"), Some(TopEquality::Double(Span::new(2, 4))));
+        for inside in
+            ["Løs(x = 2)", "Hvis(a == 5, 1, 2)", "{x + y = 3, x - y = 1}", "a + 1", "a := 3"]
+        {
+            assert_eq!(sign(inside), None, "{inside}");
+        }
+        // `$n` leses som et navn, så teksten kan gjøres om uten å bytte den ut.
+        assert_eq!(sign("$2 = 6"), Some(TopEquality::Single(Span::new(3, 4))));
+    }
+
+    #[test]
+    fn a_single_equals_can_be_rewritten_to_a_check_and_nothing_else_changes() {
+        assert_eq!(as_check("a = 3").as_deref(), Some("a == 3"));
+        assert_eq!(as_check("  2a=10 ").as_deref(), Some("  2a==10 "));
+        assert_eq!(as_check("$2 = 6").as_deref(), Some("$2 == 6"));
+        assert_eq!(as_check("1/3 + 1/4 = 7/12").as_deref(), Some("1/3 + 1/4 == 7/12"));
+        for none in ["a == 3", "Løs(x = 2)", "a := 3", "x^2"] {
+            assert_eq!(as_check(none), None, "{none}");
         }
     }
 

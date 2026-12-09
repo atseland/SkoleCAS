@@ -138,6 +138,8 @@ export const api = {
   /** Velg om raden er en definisjon eller en likning; uten valg gjelder reglene igjen. */
   casInterpret: (row: number, choice?: Interpretation) =>
     call<CasResult>("cas_interpret", { row, choice: choice ?? null }),
+  /** Gjør en nektet `=`-rad om til en sjekk: `a = 3` blir `a == 3`. */
+  casCheck: (row: number) => call<CasResult>("cas_check", { row }),
   casShow: (row: number, shown: boolean, createSliders = false) =>
     call<CasResult>("cas_show", { row, shown, createSliders }),
   /** Bytt svaret i raden til den andre formen enn dokumentets svarform, eller tilbake. */

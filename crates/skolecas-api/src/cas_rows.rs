@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use skolecas_doc::{AngleUnit, AnswerForm, Interpretation, Language, Rounding};
+use skolecas_expr::TopEquality;
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp};
 use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
 use skolecas_expr::{to_latex, to_text};
@@ -259,10 +260,35 @@ fn known_name(name: &str, c: &Construction, locals: &Locals) -> bool {
     locals.defined_at(name).is_some() || (c.find(name).is_some() && !locals.is_below(name))
 }
 
-/// Raden `a = 5` der `a` er definert i en rad over: den leses som en påstand, ikke som en
-/// definisjon eller en likning å løse (R-a, brukerens valg 2026-12-09, Q10). Gir navnet og raden.
-fn statement_of(saved: &Row, expr: &Expr, locals: &Locals) -> Option<(String, usize)> {
+/// Likhetstegnet raden har på øverste nivå: `=` (definisjon eller likning) eller `==` (sjekken).
+/// `None` for en rad med `:=` og for knappene som utfører en kommando; der er `=` det den alltid var.
+fn top_equality(saved: &Row) -> Option<TopEquality> {
     if saved.input.contains(":=") || cas_engine::command_of(saved.mode).is_some() {
+        return None;
+    }
+    skolecas_expr::top_level_equality(&saved.input)
+}
+
+/// Raden er skrevet med `==`, den boolske sjekken (Q13, brukerens valg 2026-12-09). Den er aldri
+/// en definisjon, og den spør ikke.
+fn is_check(saved: &Row) -> bool {
+    matches!(top_equality(saved), Some(TopEquality::Double(_)))
+}
+
+/// Raden `a = 5` der navnet `a` er definert i en rad over (R-a, Q10).
+struct Statement {
+    name: String,
+    /// Raden (fra 1) som definerer navnet.
+    row: usize,
+    function: bool,
+}
+
+/// Raden `a = 5` der `a` er definert i en rad over. Radene som regner `a = 5` som en påstand, er
+/// nektet (Q13, brukerens valg 2026-12-09, se [`refusal`]). `f(x) = 2` med f definert over er en
+/// likning i x (H2) og leses fortsatt slik, med merknaden «f er definert i rad n».
+fn statement_of(saved: &Row, expr: &Expr, locals: &Locals) -> Option<Statement> {
+    if saved.input.contains(":=") || cas_engine::command_of(saved.mode).is_some() || is_check(saved)
+    {
         return None;
     }
     let (name, rhs, function) = match expr {
@@ -273,7 +299,7 @@ fn statement_of(saved: &Row, expr: &Expr, locals: &Locals) -> Option<(String, us
             }
             _ => return None,
         },
-        // `f(x) = 2` med f definert over: likning eller påstand med den definerte f (H2).
+        // `f(x) = 2` med f definert over: likning i x med den definerte f (H2).
         Expr::Assign { name, params, pieces } => match pieces.as_slice() {
             [skolecas_expr::Piece { value, condition: None }] => (name, value, params.is_some()),
             _ => return None,
@@ -289,7 +315,36 @@ fn statement_of(saved: &Row, expr: &Expr, locals: &Locals) -> Option<(String, us
     if function && !locals.contains_key(name) {
         return None;
     }
-    Some((name.clone(), locals.defined_at(name)?))
+    Some(Statement { name: name.clone(), row: locals.defined_at(name)?, function })
+}
+
+/// Hvorfor en `=`-rad ikke svarer sann eller usann (Q13, brukerens valg 2026-12-09): `=` definerer
+/// eller løser, og `==` sjekker. Raden nektes når den ville ha blitt en påstand: navnet er definert
+/// over (`a = 3` etter `a = 5`), eller svaret er sann eller usann (`2a = 10` med a definert,
+/// `1/3 + 1/4 = 7/12`; det siste er orkestratorens tolkning). Likninger med frie symboler og `f(x) = 2`
+/// med f definert (en likning i x) er som før.
+fn refusal(
+    saved: &Row,
+    expr: &Expr,
+    statement: &Option<Statement>,
+    outcome: &Outcome,
+) -> Option<Message> {
+    // En definisjon (`p = ErVinkelrett(u, v)`) er ingen sjekk, selv om svaret er sann eller usann.
+    let equation = matches!(expr, Expr::Equation { .. });
+    if outcome.error.is_some()
+        || !equation
+        || !matches!(top_equality(saved), Some(TopEquality::Single(_)))
+    {
+        return None;
+    }
+    let answers = outcome.boolean.is_some();
+    match statement {
+        Some(s) if !s.function || answers => {
+            Some(msg!("cas.nameTaken", name = s.name.clone(), row = s.row))
+        }
+        _ if answers => Some(msg!("cas.equalsIsNotACheck")),
+        _ => None,
+    }
 }
 
 /// Er `value` et tall eller et uttrykk i tall? Bare da gir `a = value` mening som likning. Punkter,
@@ -325,7 +380,8 @@ fn is_scalar(value: &Expr, c: &Construction, locals: &Locals) -> bool {
 /// - Uklart: navnet er x, y eller z, eller finnes fra før (`a = 5` etter `a = 3`), og reserven er
 ///   likning; eller navnet er nytt og verdien er et tall (`a = 5`), og reserven er definisjon.
 fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Option<Readable> {
-    if saved.input.contains(":=") || cas_engine::command_of(saved.mode).is_some() {
+    if saved.input.contains(":=") || cas_engine::command_of(saved.mode).is_some() || is_check(saved)
+    {
         return None;
     }
     let (name, params, value) = match expr {
@@ -431,6 +487,11 @@ fn interpret(
     locals: &Locals,
 ) -> (Expr, Option<InterpretationDto>) {
     let Some(found) = readable(saved, &expr, c, locals) else {
+        // `$2 = 6` er en likning om svaret i rad 2, aldri en definisjon av «$2».
+        let of_row = matches!(&expr, Expr::Assign { name, params: None, .. } if name.starts_with(PLACEHOLDER));
+        if of_row && !saved.input.contains(":=") {
+            return (as_reading(expr, Interpretation::Equation), None);
+        }
         return (as_equation(saved, expr), None);
     };
     // En definisjon som bruker navnet selv, er sirkulær; den kan bare være en likning.
@@ -639,7 +700,13 @@ fn input_latex(text: &str, expr: &Expr, refs: &[usize]) -> String {
             let all: Vec<String> = all.map(to_latex).collect();
             format!("{head} = {}", all.join(r",\; "))
         }
-        None => to_latex(expr),
+        // `a == 3` står med et spørsmålstegn over likhetstegnet (≟), slik `:=` står som ≔.
+        None => match (expr, skolecas_expr::top_level_equality(text)) {
+            (Expr::Equation { lhs, rhs }, Some(TopEquality::Double(_))) if !text.contains(":=") => {
+                format!(r"{} \mathrel{{\overset{{?}}{{=}}}} {}", to_latex(lhs), to_latex(rhs))
+            }
+            _ => to_latex(expr),
+        },
     };
     // Høyeste nummer først, så `1` ikke treffer begynnelsen av `12`.
     let mut sorted = refs.to_vec();
@@ -1086,6 +1153,7 @@ fn compute(
         let mut sliders = Vec::new();
         let mut redefined = None;
         let mut statement = None;
+        let mut can_check = false;
         let mut passed = None;
         let definitions = &sequential;
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
@@ -1165,6 +1233,16 @@ fn compute(
                     }
                     (_, None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
                 };
+                // `=` svarer aldri sann eller usann (Q13): raden nektes, og eleven kan sjekke i stedet.
+                let refused = match (is_figure, &sequence) {
+                    (false, None) => refusal(saved, &expr, &statement, &outcome),
+                    _ => None,
+                };
+                can_check = refused.is_some();
+                let outcome = match refused {
+                    Some(message) => Outcome::failed(message),
+                    None => outcome,
+                };
                 if outcome.error.is_none() {
                     for name in &outcome.used {
                         match local_marks.get(name) {
@@ -1199,9 +1277,10 @@ fn compute(
                     }
                     None => outcome,
                 };
-                // `a = 5` med `a` definert over raden er en påstand; raden sier hvor.
+                // `f(x) = 2` med f definert over raden er en likning i x; raden sier hvor f er
+                // definert. (`a = 5` med a definert er nektet og alt en feil.)
                 let outcome = match (&statement, outcome.error.is_none()) {
-                    (Some((name, at)), true) => Outcome {
+                    (Some(Statement { name, row: at, .. }), true) => Outcome {
                         note: Some(msg!("cas.definedAbove", name = name, row = *at)),
                         ..outcome
                     },
@@ -1265,7 +1344,8 @@ fn compute(
         }
         let from_figure = figure_message(c, cas, &figure);
         marks.push(figure);
-        let defined_in = redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.1));
+        let defined_in =
+            redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.row));
         out.push(CasRowDto {
             row,
             input: saved.input.clone(),
@@ -1298,6 +1378,7 @@ fn compute(
             sliders,
             undefined_names,
             defined_in,
+            can_check,
         });
     }
     (out, results)

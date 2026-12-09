@@ -16,9 +16,10 @@ fn closed_comparisons_get_a_truth_value() {
     for (line, (text, expected)) in [
         ("2^40 > 3^25", true),
         ("2^40 < 3^25", false),
-        ("1/3 = 2/6", true),
+        // Q13 (2026-12-09): likhet er `==`; `1/3 = 2/6` er nektet (tests/cas_check.rs).
+        ("1/3 == 2/6", true),
         ("1/3 ≠ 1/4", true),
-        ("0.1 + 0.2 = 0.3", true),
+        ("0.1 + 0.2 == 0.3", true),
     ]
     .into_iter()
     .enumerate()
