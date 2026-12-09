@@ -226,3 +226,16 @@ fn m9_a_new_definition_in_the_properties_rewrites_the_row() {
     assert_eq!(inputs(&s)[1], "b := 3");
     assert_eq!(value(&s, "b"), 3.0);
 }
+
+#[test]
+fn m8_renaming_a_point_rewrites_rows_that_refer_to_other_rows() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "A := (1, 2)");
+    eval(&mut s, 2, "7");
+    eval(&mut s, 3, "Avstand(A, (0, 0)) + $2");
+    let a = id(&s, "A");
+    let result = s.update_objects(&[a], &patch(|p| p.name = Some("B".into())));
+    assert!(matches!(result, skolecas_api::InputResult::Ok { .. }), "{result:?}");
+    assert_eq!(inputs(&s), ["B := (1, 2)", "7", "Avstand(B, (0, 0)) + $2"]);
+    assert!(s.cas_rows()[2].error.is_none(), "{:?}", s.cas_rows()[2]);
+}

@@ -2036,8 +2036,26 @@ fn rename_shown(expr: &Expr, old: &str, new: &str) -> Option<String> {
 pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old: &str) -> bool {
     let Some(new) = c.get(id).map(|o| o.name.clone()) else { return false };
     let mut changed = false;
+    // Radene leses som CAS-raden leser dem, med `$n` (M8).
+    let read = |text: &str| -> Option<Expr> {
+        let (source, refs) = placeholders(text);
+        let mut ctx: ParseContext = c.parse_context();
+        for n in refs {
+            ctx.define_variable(format!("{PLACEHOLDER}_{n}"));
+        }
+        parse_with(&source, &ctx).ok()
+    };
+    let count = rows.len();
+    let write = |expr: &Expr| -> String {
+        let mut text = to_text(expr);
+        // Høyeste nummer først, så `Zref_1` ikke treffer begynnelsen av `Zref_12`.
+        for n in (1..=count).rev() {
+            text = text.replace(&format!("{PLACEHOLDER}_{n}"), &format!("${n}"));
+        }
+        text
+    };
     for row in rows.iter_mut() {
-        let Ok(expr) = c.parse(&row.input) else { continue };
+        let Some(expr) = read(&row.input) else { continue };
         let owner = row.graphics == Some(id);
         let mut renamed = expr.clone();
         if Construction::rename_in(&mut renamed, old, &new).is_err() {
@@ -2068,12 +2086,12 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
             continue;
         }
         let words = crate::commands_help::rename_words(&row.input, &[(old.into(), new.clone())]);
-        row.input = if c.parse(&words).is_ok_and(|e| e == renamed) {
+        row.input = if read(&words).is_some_and(|e| e == renamed) {
             words
         } else if let Some(text) = owner.then(|| rename_shown(&expr, old, &new)).flatten() {
             text
         } else {
-            to_text(&renamed)
+            write(&renamed)
         };
         changed = true;
     }
