@@ -85,10 +85,25 @@ Orkestratorens valg:
     oppdaterer sine egne objekter og er ingen ny definisjon.
   - R-e: overtakelsen (`replaced_by`, «Erstattet av rad n», «f ble endret») og R1 er fjernet.
     R2 og R3 gjelder som før.
-  - `a = 5` uten `:=`: er a ikke definert over, spør raden som før («Definer a = 5» / «Likning i a»);
-    er a definert over, er raden en påstand (`sann`/`usann`) med merknaden «a er definert i rad n»
-    og en knapp til raden; er a bare definert under, spør raden, og velges «Definer», får den
-    senere definisjonen feilen. `f(x) = …` med f definert over spør fortsatt.
+  - `a = 5` uten `:=`: er a definert over, er raden en påstand (`sann`/`usann`) med merknaden
+    «a er definert i rad n» og en knapp til raden; ellers spør raden («Mente du: Definer a = 5 /
+    Likning i a», se Q11 og Q12). Er a bare definert under, spør raden også, og regnes som
+    definisjon til eleven velger; velges «Definer», får den senere definisjonen feilen. `f(x) = …`
+    med f definert over spør fortsatt.
+  - Q11 (brukerens valg 2026-12-09): `a = 5` med et nytt navn spør «Mente du: Definer a = 5 /
+    Likning i a», slik `x = 5`, `y = 5` og `z = 5` alltid har gjort. Før Q11 ble raden en
+    definisjon uten spørsmål.
+  - Q12 (brukerens valg 2026-12-09): en uklar rad tegnes og regnes etter reserve-tolkningen mens
+    den venter på elevens valg. Et lagret valg vinner alltid.
+  - Reserven og avgrensningen (orkestratorens valg 2026-12-09, `readable` og `is_scalar` i
+    `cas_rows.rs`): for et nytt navn er reserven definisjon, så radene under og filer lagret før
+    Q11 (der `a = 5` ble definisjon uten lagret valg) har de samme verdiene som før; de får bare
+    «Mente du» i tillegg. For x, y, z og navn som finnes fra før, er reserven likning. Raden spør
+    bare når verdien er et tall eller et uttrykk i tall (tall, konstanter, navn som ikke er
+    funksjoner, regneoperasjoner og innebygde funksjoner som `sqrt(4)`). `A = (1, 2)`, vektorer,
+    lister, tekst, kommandoer (`c = Sirkel(A, 2)`) og `f(x) = …` er definisjoner uten spørsmål.
+    Et navn en rad definerer i tekst, regnes som tall; at det kan være en liste, ser ikke raden.
+    Rader som programmet setter inn (`Lag glidere`, `give_rows`) skrives med `:=` og spør aldri.
   - H1 (orkestratorens valg 2026-12-09): «Lag glidere» på en rad setter gliderradene rett over
     raden som spurte (`cas_rows::give_rows_above`), så raden og radene under ser dem og grafen
     følger samme regel som svaret. `$n` i radene fra den raden og nedover flyttes med. Angre

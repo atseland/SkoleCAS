@@ -164,15 +164,19 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     await shot("A2-gaa-til-rad-1");
   });
 
-  it("A2b: a = 5 uten definisjon over er en definisjon, og x = 5 spør «Mente du»", async () => {
-    // Uten definisjon over leses `a = 5` som definisjon (cas_rows.rs `readable`): navnet er nytt og
-    // verken x, y eller z. Raden har valget i etiketten («Definisjon»), ikke «Mente du:».
+  it("A2b: a = 5 uten definisjon over spør «Mente du: Definer a = 5 / Likning i a»", async () => {
+    // Q11 (brukerens valg 2026-12-09): et nytt navn med tall som verdi spør som x, y og z. Til
+    // eleven har valgt, regnes raden som definisjon (Q12, reserven), så svaret står som før.
     await type("a = 5");
     await until("svaret a = 5", async () => /a=5/.test(await answer(1)));
     const row1 = (await b.$$(".cas-row"))[0];
-    assert.equal((await row1.$$(".cas-ask")).length, 0, "a = 5 spør ikke");
-    assert.match(await row1.$(".cas-tag").getText(), /Definisjon/);
-    await shot("A2-uten-definisjon-a");
+    const ask = await row1.$(".cas-ask");
+    await ask.waitForDisplayed();
+    const text = await ask.getText();
+    assert.match(text, /Mente du:/);
+    assert.match(text, /Definer a = 5/);
+    assert.match(text, /Likning i a/);
+    await shot("A2-mente-du-a");
   });
 
   it("A2c: x = 5 er uklart og spør «Mente du: Definer / Likning»", async () => {

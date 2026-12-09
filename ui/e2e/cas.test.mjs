@@ -90,8 +90,16 @@ describe("CAS og kalkulator i nettleseren", () => {
     await line(3).getByRole("button", { name: "Gå til rad 1" }).waitFor();
     assert.equal(await ask(3).count(), 0, "ingen valg når navnet er definert over");
     await line(3).locator("output").getByText("usann").first().waitFor();
-    assert.equal(await ask(1).count(), 0, "den første raden er klar");
     await expect(["a = 3", "4", "false"], "påstanden endrer ikke a");
+    // Q11 (brukerens valg 2026-12-09): `a = 3` med nytt a spør også. Til eleven har valgt, regnes
+    // raden som definisjon (Q12), så radene under har a.
+    await ask(1).waitFor();
+    assert.equal((await line(1).locator(".cas-tag").innerText()).trim(), "Uklart");
+    assert.equal((await rows())[0].interpretation?.reading, "ask");
+    await ask(1).getByRole("button", { name: "Definer a = 3", exact: true }).click();
+    await t.until(async () => (await rows())[0].interpretation?.reading === "definition", "a er definert");
+    assert.equal(await ask(1).count(), 0, "spørsmålet er besvart");
+    await expect(["a = 3", "4", "false"], "valget endrer ikke svarene");
 
     await enter(4, "x = 5");
     await ask(4).waitFor();
@@ -120,6 +128,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.app("CAS");
     await enter(1, "a = 3");
     await enter(2, "a + 1");
+    // Raden spør først (Q11); eleven velger Definer, og lappen kan så byttes.
+    await line(1).getByRole("group", { name: "Mente du:" }).getByRole("button", { name: "Definer a = 3", exact: true }).click();
     await expect(["a = 3", "4"], "før byttet");
     const tag = line(1).getByRole("button", { name: /^Definisjon/ });
     assert.equal(await tag.getAttribute("aria-haspopup"), "menu");

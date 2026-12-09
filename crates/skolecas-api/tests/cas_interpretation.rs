@@ -29,12 +29,56 @@ fn after(before: &[&str], text: &str) -> CasRowDto {
 }
 
 #[test]
-fn a_new_name_with_a_right_side_that_ignores_it_is_a_definition() {
-    for typed in ["a = 3", "f(x) = 2x + 1", "k = 2a"] {
+fn a_new_name_with_a_scalar_value_asks_and_is_drawn_as_a_definition_meanwhile() {
+    // Q11 + Q12 (brukerens valg 2026-12-09): `a = 5` med nytt a spør, og regnes som definisjon til
+    // eleven har valgt (orkestratorens valg), så radene under ser a.
+    for typed in ["a = 3", "k = 2a", "b = sqrt(4)", "c = 1/3 + pi"] {
+        let row = after(&[], typed);
+        assert_eq!(reading(&row), Some(CasReading::Ask), "{typed}");
+        assert!(row.defines.is_some(), "{typed} regnes som definisjon mens raden spør");
+    }
+    let mut s = Session::new();
+    put(&mut s, 1, "a = 5");
+    assert_eq!(reading(&s.cas_rows()[0]), Some(CasReading::Ask));
+    assert_eq!(text(&put(&mut s, 2, "a + 1")), "6");
+}
+
+#[test]
+fn a_function_form_or_a_non_scalar_value_is_a_definition_without_asking() {
+    for typed in ["f(x) = 2x + 1", "A = (1, 2)", "v = (1, 2, 3)", "L = {1, 2, 3}", "t = \"hei\""] {
         let row = after(&[], typed);
         assert_eq!(reading(&row), Some(CasReading::Definition), "{typed}");
         assert!(row.defines.is_some(), "{typed} definerer");
     }
+}
+
+#[test]
+fn a_saved_choice_wins_over_the_question_for_a_new_name() {
+    let mut s = Session::new();
+    put(&mut s, 1, "a = 5");
+    s.cas_interpret(1, Some(Interpretation::Equation));
+    assert_eq!(reading(&s.cas_rows()[0]), Some(CasReading::Equation));
+    assert!(s.cas_rows()[0].defines.is_none());
+    s.cas_interpret(1, Some(Interpretation::Definition));
+    assert_eq!(reading(&s.cas_rows()[0]), Some(CasReading::Definition));
+    let document = s.to_document().unwrap();
+    let mut loaded = Session::new();
+    loaded.load_document(&document).unwrap();
+    assert_eq!(reading(&loaded.cas_rows()[0]), Some(CasReading::Definition));
+    // En fil lagret før Q11 (`a = 5` uten lagret valg) åpnes med samme verdier, og spør nå.
+    let mut old = document;
+    old.cas_rows[0].interpretation = None;
+    let mut plain = Session::new();
+    plain.load_document(&old).unwrap();
+    assert_eq!(reading(&plain.cas_rows()[0]), Some(CasReading::Ask));
+    assert_eq!(plain.cas_rows()[0].defines.as_deref(), Some("a"));
+}
+
+#[test]
+fn an_unknown_like_x_still_falls_back_to_an_equation() {
+    let row = after(&[], "x = 5");
+    assert_eq!(reading(&row), Some(CasReading::Ask));
+    assert!(row.defines.is_none());
 }
 
 #[test]

@@ -292,12 +292,38 @@ fn statement_of(saved: &Row, expr: &Expr, locals: &Locals) -> Option<(String, us
     Some((name.clone(), locals.defined_at(name)?))
 }
 
+/// Er `value` et tall eller et uttrykk i tall? Bare da gir `a = value` mening som likning. Punkter,
+/// vektorer, lister, tekst, kommandoer og funksjoner er alltid definisjoner (orkestratorens valg
+/// 2026-12-09). Et navn en rad definerer i tekst, regnes som tall når det ikke er en funksjon;
+/// at det kan være en liste, ser ikke raden (agentens avgrensning).
+fn is_scalar(value: &Expr, c: &Construction, locals: &Locals) -> bool {
+    match value {
+        Expr::Number(_) | Expr::Constant(_) => true,
+        Expr::Symbol(name) => match locals.get(name) {
+            Some(function) => !function,
+            None => c
+                .find(name)
+                .and_then(|id| c.get(id))
+                .is_none_or(|o| matches!(o.kind, ObjectKind::Number | ObjectKind::Angle)),
+        },
+        Expr::Unary { expr, .. } => is_scalar(expr, c, locals),
+        Expr::Binary { lhs, rhs, .. } => is_scalar(lhs, c, locals) && is_scalar(rhs, c, locals),
+        Expr::Call { name, args } => {
+            (is_builtin_function(name) || locals.get(name).copied().unwrap_or(false))
+                && args.iter().all(|a| is_scalar(a, c, locals))
+        }
+        _ => false,
+    }
+}
+
 /// Hvordan raden `expr` leses etter reglene. `None` når den verken er `navn = …` eller
 /// `f(x) = …`, når den har `:=` (alltid en definisjon) eller hører til en knapp for en kommando.
 ///
-/// - Definisjon: navnet er nytt og høyresiden bruker det ikke (`a = 3`, `f(x) = 2x + 1`).
+/// - Definisjon: navnet er nytt, høyresiden bruker det ikke, og verdien er ikke et tall
+///   (`A = (1, 2)`, `L = {1, 2}`, `f(x) = 2x + 1`).
 /// - Likning: høyresiden bruker navnet (`x = 2x - 3`).
-/// - Uklart: navnet er x, y eller z, eller finnes fra før (`a = 5` etter `a = 3`).
+/// - Uklart: navnet er x, y eller z, eller finnes fra før (`a = 5` etter `a = 3`), og reserven er
+///   likning; eller navnet er nytt og verdien er et tall (`a = 5`), og reserven er definisjon.
 fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Option<Readable> {
     if saved.input.contains(":=") || cas_engine::command_of(saved.mode).is_some() {
         return None;
@@ -324,6 +350,11 @@ fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Opti
                 (CasReading::Equation, Interpretation::Equation)
             } else if UNKNOWNS.contains(&name.as_str()) || known_name(name, c, locals) {
                 (CasReading::Ask, Interpretation::Equation)
+            } else if is_scalar(value, c, locals) {
+                // Q11 (brukerens valg 2026-12-09): `a = 5` med nytt a kan også være en likning.
+                // Til eleven har valgt, regnes raden som definisjon (Q12), så radene under og
+                // filer lagret uten valget har samme verdier som før (orkestratorens valg).
+                (CasReading::Ask, Interpretation::Definition)
             } else {
                 (CasReading::Definition, Interpretation::Definition)
             };

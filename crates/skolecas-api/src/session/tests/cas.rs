@@ -605,9 +605,10 @@ fn an_equation_in_a_name_defined_only_below_asks_what_was_meant() {
     eval(&mut s, 1, "b = 5", CasMode::Exact);
     let rows = s.cas_rows();
     let choice = rows[0].interpretation.as_ref().unwrap();
-    assert_eq!((choice.reading, choice.variable.as_str()), (crate::CasReading::Definition, "b"));
+    // Q11 (2026-12-09): raden spør nå; reserven er definisjon (som før), til eleven har valgt.
+    assert_eq!((choice.reading, choice.variable.as_str()), (crate::CasReading::Ask, "b"));
     assert_eq!(rows[0].error, None);
-    // Den senere definisjonen av b får feilen når eleven velger Definer (her er det valget).
+    // Den senere definisjonen av b får feilen så lenge raden regnes som definisjon (reserven).
     assert_eq!(rows[1].error.as_ref().map(|e| e.code.as_str()), Some("cas.alreadyDefined"));
     assert_eq!(rows[1].defined_in, Some(1));
     // Velger eleven Likning, er b fri og rad 2 definerer den.
@@ -730,6 +731,9 @@ fn sliders_get_rows_above_the_row_that_asked() {
     assert_eq!(inputs[0], "P := (1, 2)");
     assert!(inputs[1].starts_with('q') && inputs[2].starts_with('t'), "{inputs:?}");
     assert_eq!(inputs[3], "k(x) := q x^2 + t");
+    // Q11: gliderradene skrives med `:=`, så de ikke får «Mente du».
+    assert!(inputs[1].contains(":=") && inputs[2].contains(":="), "{inputs:?}");
+    assert!(rows[1].interpretation.is_none() && rows[2].interpretation.is_none(), "{rows:?}");
     // Raden som spurte ser gliderne, og grafen følger dem.
     assert!(rows[3].shown && rows[3].undefined_names.is_empty(), "{:?}", rows[3]);
     assert!(rows[3].error.is_none() && rows[4].error.is_none(), "{rows:?}");
