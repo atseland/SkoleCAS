@@ -150,7 +150,8 @@ function keys(event: KeyboardEvent) {
     event.preventDefault();
     event.stopPropagation();
   };
-  if (command && event.code === "Space") {
+  // Med Skift er det raden som merkes (CAS-raden, `casRowKeys`), ikke forslagslista.
+  if (command && !event.shiftKey && event.code === "Space") {
     consume();
     return schedule(input, "ask");
   }

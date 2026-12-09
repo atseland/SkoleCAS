@@ -56,8 +56,10 @@ export default function ContextMenu(props: {
   }
   const buttons = () => [...menu.querySelectorAll<HTMLButtonElement>("button")];
   // Valget som hadde fokus, så fokus kan settes tilbake når valgene tegnes på nytt (forslagene til
-  // en funksjon kommer etter at menyen er åpnet).
+  // en funksjon kommer etter at menyen er åpnet, foran valgene som står der). Valget kjennes på
+  // navnet, ikke plassen; plassen brukes bare når valget er borte.
   let focusedAt = 0;
+  let focusedItem: string | undefined;
   // Esc lukker menyen også når fokus er falt ut av den, til `body`.
   const escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -85,7 +87,8 @@ export default function ContextMenu(props: {
         if (menu.contains(document.activeElement)) return;
         if (document.activeElement && document.activeElement !== document.body) return;
         const all = buttons();
-        all[Math.min(focusedAt, all.length - 1)]?.focus();
+        const same = all.find((button) => button.dataset.item === focusedItem);
+        (same ?? all[Math.min(focusedAt, all.length - 1)])?.focus();
       },
       { defer: true },
     ),
@@ -96,6 +99,7 @@ export default function ContextMenu(props: {
       role={item.checked === undefined ? "menuitem" : "menuitemradio"}
       aria-checked={item.checked}
       class="menyvalg"
+      data-item={item.label}
       classList={{ "to-linjer": item.detail !== undefined && item.checked !== undefined }}
       aria-disabled={item.disabled || undefined}
       aria-label={item.short ? item.label : undefined}
@@ -145,7 +149,9 @@ export default function ContextMenu(props: {
       aria-label={props.label}
       onFocusIn={(event) => {
         const at = buttons().indexOf(event.target as HTMLButtonElement);
-        if (at >= 0) focusedAt = at;
+        if (at < 0) return;
+        focusedAt = at;
+        focusedItem = (event.target as HTMLButtonElement).dataset.item;
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape" || event.key === "Tab") {

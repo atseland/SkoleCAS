@@ -65,10 +65,12 @@ export default function App() {
   const menuHandlesFiles = inApp && onMac();
 
   function shortcuts(event: KeyboardEvent) {
-    // Dialoger håndterer tastene sine selv. Lagring virker også der: utenfor 3D skrives
-    // Egenskaper i en dialog, og det som står i feltene, kommer med (`onPendingEdits`).
+    // Dialoger håndterer tastene sine selv. Lagring virker bare fra Egenskaper: utenfor 3D skrives
+    // de i en dialog, og det som står i feltene, kommer med (`onPendingEdits`). Fra «Lagre
+    // endringene?» og de andre dialogene ville lagringen skje mens spørsmålet venter.
     const saving = (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "s";
-    if (!saving && event.target instanceof Element && event.target.closest("dialog")) return;
+    const dialog = event.target instanceof Element ? event.target.closest("dialog") : null;
+    if (dialog && !(saving && dialog.classList.contains("dialog-egenskaper"))) return;
     // Felt og menyer som selv bruker Escape, har allerede tatt den.
     if (event.key === "Escape" && !event.defaultPrevented && keyboardOpen()) {
       event.preventDefault();

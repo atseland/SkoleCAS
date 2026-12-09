@@ -11,7 +11,8 @@ import { errorText, t, type Key } from "../i18n";
 import { spaceApi } from "../spaceApi";
 import { inform } from "../toast";
 import { ANALYSIS_ICONS, applySuggestion, duplicateObject } from "../objectActions";
-import { openProperties, setRenaming } from "../selection";
+import { announce } from "../a11y";
+import { marked, openProperties, setRenaming, toggleMark } from "../selection";
 import { calmRevision, casRows, change, fail } from "../state";
 import { type CasCtx } from "./CasController";
 import { type MenuItem } from "./ContextMenu";
@@ -129,10 +130,18 @@ export function useCasRowExtras(ctx: CasCtx) {
     const found = at && isFunction(casRows()[at.row - 1]);
     return found ? `${found.id} ${calmRevision()}` : false;
   });
-  const [suggestions] = createResource(asked, (key) =>
-    api.suggestions(Number(key.split(" ")[0])).catch((reason) => (fail(reason), [])),
-  );
-  suggestionsOpen = () => suggestions.latest;
+  // Svaret husker funksjonen det gjelder: `latest` er også svaret på en tidligere forespørsel, og
+  // det må ikke vises (eller klikkes) under en annen funksjon (U9).
+  const [suggestions] = createResource(asked, async (key) => {
+    const id = Number(key.split(" ")[0]);
+    return { id, list: await api.suggestions(id).catch((reason) => (fail(reason), [] as Suggestion[])) };
+  });
+  suggestionsOpen = () => {
+    const at = ctx.more();
+    const found = at && isFunction(casRows()[at.row - 1]);
+    const answer = suggestions.latest;
+    return found && answer?.id === found.id ? answer.list : undefined;
+  };
 }
 
 /**
@@ -207,10 +216,18 @@ export function casRowMenuItems(ctx: CasCtx, row: number): MenuItem[] {
  * Tastene på en lagret rad som eier et objekt: F2 gir nytt navn og Ctrl/Cmd+D dupliserer, som i
  * radmenyen. `true` når tasten er brukt.
  */
-export function casRowKeys(event: KeyboardEvent, row: number): boolean {
+export function casRowKeys(ctx: CasCtx, event: KeyboardEvent, row: number): boolean {
   const object = rowObject(casRows()[row - 1]);
-  if (!object) return false;
+  // Feltet viser en annen tekst enn den lagrede: objektet er ikke det eleven ser på (U5).
+  if (!object || ctx.changed(row)) return false;
   const command = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+  // Ctrl/Cmd+Skift+mellomrom merker eller avmerker raden, som Ctrl/Cmd-klikk. (Ctrl/Cmd+mellomrom
+  // er forslagslista i feltet.)
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.code === "Space") {
+    toggleMark(object.id);
+    announce(t(marked().has(object.id) ? "cas.marked" : "cas.unmarked", { row }));
+    return true;
+  }
   if (event.key === "F2" && object.name) setRenaming(object.id);
   else if (command && event.key.toLowerCase() === "d") duplicateObject(object.id);
   else return false;

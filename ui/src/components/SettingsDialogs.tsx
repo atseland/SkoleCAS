@@ -33,7 +33,7 @@ export default function SettingsDialogs() {
       </Switch>
       <Show when={propertiesFor()} keyed>
         {(ids) => (
-          <Dialog title={propertiesTitle(ids)} onCancel={closeProperties}>
+          <Dialog title={propertiesTitle(ids)} onCancel={closeProperties} class="dialog-egenskaper">
             <SettingsProperties ids={ids} onClose={closeProperties} />
           </Dialog>
         )}
