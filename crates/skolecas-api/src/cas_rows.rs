@@ -616,6 +616,7 @@ fn run(
         let read = readable(&expr);
         return ok(&read, shown(&read), expr);
     }
+    let predicate = is_predicate(&expr);
     let measures = RefCell::default();
     let expr = measured_from(&expr, c, definitions, &measures);
     let measured_names = || measures.take();
@@ -672,7 +673,10 @@ fn run(
                 cas.evaluate(CasMode::Exact, &complex, definitions).ok()
             });
             let value = shown(&format::rounded_expr(&read));
-            let decided = decided(mode, &expr, &result);
+            let decided = match predicate {
+                true => predicate_truth(&result),
+                false => decided(mode, &expr, &result),
+            };
             let mut outcome = Outcome { note, used, ..ok(&read, value, result) };
             outcome.decimal = result::decimal_lines(mode, &read, &outcome.lines, c.degrees());
             if mode == CasMode::Exact
@@ -724,6 +728,31 @@ fn decided(mode: CasMode, question: &Expr, result: &Expr) -> Option<bool> {
         return None;
     }
     skolecas_cas::decide(result)
+}
+
+/// Er raden et ja/nei-spørsmål til figuren (`ErVinkelrett(u, v)`, `p = ErParallell(g, h)`)?
+/// Figuren svarer med 1 eller 0, som raden skriver «sann» eller «usann», slik objektet gjør.
+fn is_predicate(expr: &Expr) -> bool {
+    let value = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
+        other => other,
+    };
+    let Expr::Call { name, .. } = value else { return false };
+    commands::named(name)
+        .any(|r| matches!(r.op, Op::Measure(MeasureOp::IsParallel | MeasureOp::IsPerpendicular)))
+}
+
+/// Svaret 1 eller 0 (også `p = 0`) på et ja/nei-spørsmål som sann eller usann.
+fn predicate_truth(result: &Expr) -> Option<bool> {
+    let value = match result {
+        Expr::Assign { params: None, .. } => result.assigned_value()?,
+        other => other,
+    };
+    match skolecas_expr::eval_f64(value, &skolecas_expr::EmptyEnv).ok()? {
+        v if v == 1.0 => Some(true),
+        v if v == 0.0 => Some(false),
+        _ => None,
+    }
 }
 
 /// Raden med svaret «sann» eller «usann». Teksten er nøytral; grensesnittet bruker `boolean`.
@@ -827,7 +856,18 @@ fn compute(
                             }
                             None => run(saved.mode, full.clone(), c, cas, &definitions),
                         };
-                        if builds_figure(saved, full, &outcome, c, &locals) {
+                        let unanswered = outcome
+                            .error
+                            .as_ref()
+                            .is_some_and(|e| FIGURE_ERRORS.contains(&e.code.as_str()))
+                            || (outcome.error.is_none() && outcome.result.as_ref() == Some(full));
+                        let refused = match unanswered && saved.object(c).is_none() {
+                            true => figure_refusal(c, rows, row, &mut trial),
+                            false => None,
+                        };
+                        if let Some(message) = refused {
+                            Outcome::failed(message)
+                        } else if builds_figure(saved, full, &outcome, c, &locals) {
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, &definitions);
                             figure_outcome(saved, kept, c, cas, &definitions)
@@ -978,6 +1018,44 @@ fn wanted_sliders(
     match tried {
         Err(GeoError::UndefinedNames(names)) => names,
         _ => Vec::new(),
+    }
+}
+
+/// Forklaringen figuren gir når en konstruksjonskommando får argumenter den ikke kan bruke
+/// (`Midtpunkt(A, 3, 4)`, `Skjæring(a, y = x)`, `Normal(1, 2)`), slik Utforsk ga den. Motoren
+/// har da bare en uklar feil (`cas.notPoint`) eller lar kallet stå uregnet. Kallet prøves på en
+/// kopi av konstruksjonen (`trial`), som rulles tilbake. `None` når figuren godtar kallet, eller
+/// feilen ikke forklarer argumentene (et navn som ikke er definert, gir «Lag glidere»).
+fn figure_refusal(
+    c: &Construction,
+    rows: &[Row],
+    row: usize,
+    trial: &mut Option<Construction>,
+) -> Option<Message> {
+    let expr = graphics_source(rows, row, c).ok()?;
+    let value = match &expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(&expr),
+        other => other,
+    };
+    let Expr::Call { name, .. } = value else { return None };
+    if !commands::named(name).any(|r| r.owner() != commands::Owner::Cas) {
+        return None;
+    }
+    let copy = trial.get_or_insert_with(|| c.clone());
+    let mut refused = None;
+    let _ = copy.transaction(|copy| {
+        if let Err(e) = copy.input_with(expr, Sliders::Reject) {
+            refused = Some(e);
+        }
+        // Alt prøves bare; kopien rulles tilbake.
+        Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
+    });
+    match refused? {
+        e @ (GeoError::Arguments { .. } | GeoError::WrongType { .. }) => Some(e.message()),
+        GeoError::InvalidDefinition(m) | GeoError::InvalidExpression(m) if m.is_sentence() => {
+            Some(m)
+        }
+        _ => None,
     }
 }
 
