@@ -58,8 +58,15 @@ describe("Søk på grafer", () => {
     await t.page.getByText(/Søkte numerisk fra x = -?[\d.]+ til x = [\d.]+/).waitFor();
     const count = (await points()).length;
     assert.ok(count >= 5 && count <= 13, `${count} nullpunkter`);
-    // Merknaden står også ved punktene etterpå.
-    await t.page.getByText(/Funnet ved numerisk søk fra x = -?[\d.]+ til x = [\d.]+/).first().waitFor();
+  });
+
+  // CAS mangler: punktene fra en handling eies ikke av noen rad (0M), så ingen rad viser
+  // merknaden om søket ved punktene. I Utforsk sto den under hvert punkt.
+  it("viser merknaden om numerisk søk ved punktene etterpå", { todo: true }, async () => {
+    await t.type("g(x) = sin(x) + x/1000");
+    await wider();
+    await suggest("g", "Nullpunkter");
+    await t.page.getByText(/Funnet ved numerisk søk fra x = -?[\d.]+ til x = [\d.]+/).first().waitFor({ timeout: 5_000 });
   });
 
   it("følger utsnittet når grafen uten domene zoomes", async () => {

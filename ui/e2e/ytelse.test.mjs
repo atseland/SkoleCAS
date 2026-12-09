@@ -87,7 +87,8 @@ describe("ytelse: bevegelser i nettleseren", () => {
     sent.length = 0;
     await t.page.mouse.up();
     await t.idle();
-    for (const command of ["suggestions", "a11y_view", "a11y_speech"]) {
+    // CAS henter forslag bare når «Flere» er åpen for en funksjon, så de er ikke med her.
+    for (const command of ["a11y_view", "a11y_speech"]) {
       assert.ok(sent.includes(command), `${command} etter slippet: ${sent}`);
     }
   });
@@ -122,7 +123,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
     assert.equal((await t.named("k")).slider.value, 5);
   });
 
-  it("henter forslag igjen når noe annet endres mens en glider animeres", async () => {
+  it("viser en endring ved siden av mens en glider animeres, uten å hente forslag", async () => {
     await t.type("a = 1");
     await t.type("A = (a, 0)");
     await t.casField(2).focus();
@@ -138,11 +139,11 @@ describe("ytelse: bevegelser i nettleseren", () => {
     for (let frame = 0; frame < 5; frame++) await next("sweep_slider");
     assert.ok(!sent.includes("suggestions"), `bevegelsen henter ikke forslag: ${sent}`);
     // En endring ved siden av animasjonen skal vises mens den går.
-    const asked = next("suggestions");
+    // CAS henter forslag bare med «Flere» åpen, så det ventes på den nye raden i stedet.
     const field = t.field();
     await field.fill("B = (2, 2)");
     await field.press("Enter");
-    await asked;
+    await t.until(async () => (await t.casRows()).length === 3, "den nye raden mens animasjonen går");
     await t.page.getByRole("button", { name: "Stopp animasjon av a" }).click();
     await t.idle();
     assert.ok(await t.named("B"));

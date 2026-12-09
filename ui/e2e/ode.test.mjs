@@ -28,7 +28,10 @@ describe("Differensiallikninger og matriser", () => {
   });
 
   it("oppdaterer den numeriske løsningen når glideren endres", async () => {
-    await t.typeWithSliders("p = NLøsODE(y' = a y; 0, 1, 2)");
+    // I CAS står NLøsODE med en udefinert a som feil uten «Lag glider» til valget om glidere
+    // ved Enter (Å4) er tatt (AWAITS_SLIDERS i cas_input_parity.rs). Derfor lages a først.
+    await t.type("a = 1");
+    await t.type("p = NLøsODE(y' = a y; 0, 1, 2)");
     const end = async () => (await lines("p"))[0].at(-1);
     const near = ([x, y], k) => Math.abs(x - 2) < 1e-9 && Math.abs(y - Math.exp(2 * k)) < 1e-5;
     assert.ok(near(await end(), 1), `${await end()}`);
