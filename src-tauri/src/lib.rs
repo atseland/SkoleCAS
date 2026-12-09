@@ -421,6 +421,9 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
         .ok_or_else(|| tauri::Error::WindowNotFound)?;
     let csp = config.app.security.csp.as_ref().map(ToString::to_string);
     let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), window)?;
+    if selftest::background() {
+        builder = builder.focused(false);
+    }
     if let Some(csp) = csp.and_then(|c| tauri::http::HeaderValue::from_str(&c).ok()) {
         builder = builder.on_web_resource_request(move |_, response| {
             response
@@ -433,13 +436,24 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+// En innebygd WebDriver-server er en lokal fjernkontroll av appen og må aldri følge med i et bygg
+// som sendes ut (eksamensmodus). Featuren er derfor bare tillatt i debug-bygg.
+#[cfg(all(feature = "e2e-webdriver", not(debug_assertions)))]
+compile_error!("featuren `e2e-webdriver` er bare for debug-bygg (ikke --release)");
+
 pub fn run() {
-    let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    // e2e mot den ekte appen (`ui/e2e-app/`): serveren starter bare når `TAURI_WEBDRIVER_PORT` er satt.
+    #[cfg(feature = "e2e-webdriver")]
+    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    // e2e i bakgrunnen: tao aktiverer ellers appen ved oppstart og tar fokus fra skrivebordet.
+    #[cfg(target_os = "macos")]
+    let builder = builder.activate_ignoring_other_apps(!selftest::background());
+    let builder = builder
         .setup(|app| {
             create_main_window(app)?;
             #[allow(unused_mut)]
-            let mut host = Host::new(if selftest::enabled() {
+            let mut host = Host::new(if selftest::temp_data() {
                 // Selvtesten rører aldri brukerens egne innstillinger, filer og sikkerhetskopi.
                 Some(selftest::data_dir())
             } else {

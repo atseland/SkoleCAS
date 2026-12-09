@@ -20,6 +20,28 @@ pub fn enabled() -> bool {
     std::env::var_os("SKOLECAS_SELFTEST").is_some_and(|v| v == "1")
 }
 
+/// `SKOLECAS_E2E_TEMP_DATA` for e2e mot den ekte appen (`ui/e2e-app/`), bare i bygg med featuren
+/// `e2e-webdriver`: `1` eller en mappe som den midlertidige datamappa lages i.
+fn e2e_temp_data() -> Option<std::ffi::OsString> {
+    if !cfg!(feature = "e2e-webdriver") {
+        return None;
+    }
+    std::env::var_os("SKOLECAS_E2E_TEMP_DATA").filter(|v| !v.is_empty() && v != "0")
+}
+
+/// Skal appen bruke en midlertidig datamappe? Selvtestmodus gjør det, og e2e mot den ekte appen
+/// (`SKOLECAS_E2E_TEMP_DATA`) uten å starte selvtesten.
+pub fn temp_data() -> bool {
+    enabled() || e2e_temp_data().is_some()
+}
+
+/// Skal appen ligge i bakgrunnen uten å ta fokus fra skrivebordet (`SKOLECAS_E2E_BACKGROUND=1`, bare
+/// i bygg med featuren `e2e-webdriver`)? På macOS betyr det også uten Dock-ikon og menylinje.
+pub fn background() -> bool {
+    cfg!(feature = "e2e-webdriver")
+        && std::env::var_os("SKOLECAS_E2E_BACKGROUND").is_some_and(|v| v == "1")
+}
+
 /// Datamappa denne kjøringen laget, så `cleanup` aldri sletter en mappe som fantes fra før.
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 
@@ -29,7 +51,13 @@ static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 pub fn data_dir() -> PathBuf {
     DATA_DIR
         .get_or_init(|| {
-            let base = std::env::temp_dir();
+            // e2e eier mappa selv og sletter den, også når appen avsluttes med signal (da kjører ikke
+            // `cleanup`).
+            let base = e2e_temp_data()
+                .filter(|v| v != "1")
+                .map(PathBuf::from)
+                .filter(|p| p.is_dir())
+                .unwrap_or_else(std::env::temp_dir);
             let nanos = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.subsec_nanos());
