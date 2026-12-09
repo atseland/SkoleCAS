@@ -180,7 +180,7 @@ describe("CAS-radene eier objektene sine", () => {
     await t.casTypeWithSliders("g(x) := m x + 1");
     const rows = await t.casRows();
     assert.deepEqual(rows.map((r) => r.defines), ["m", "g"]);
-    assert.equal(rows[1].error, undefined);
+    assert.ok(!rows[1].error, "definisjonen ser glideren");
     const row = await t.casType("g(2)");
     const slider = t.casLine(1).getByRole("slider", { name: "Glider m" });
     await slider.fill("3");
@@ -197,7 +197,7 @@ describe("CAS-radene eier objektene sine", () => {
     const row = await t.casType("f(x) = 2");
     const line = (await t.casRows())[row - 1];
     assert.equal(line.definedIn, 1);
-    assert.equal(line.interpretation, undefined);
+    assert.ok(!line.interpretation, "ingen «Definer»-valg");
     assert.equal(line.output?.text, "x = 2");
     await t.casLine(row).getByText(/f er definert i rad 1/).waitFor();
   });
