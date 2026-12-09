@@ -60,9 +60,7 @@ describe("Søk på grafer", () => {
     assert.ok(count >= 5 && count <= 13, `${count} nullpunkter`);
   });
 
-  // CAS mangler: punktene fra en handling eies ikke av noen rad (0M), så ingen rad viser
-  // merknaden om søket ved punktene. I Utforsk sto den under hvert punkt.
-  it("viser merknaden om numerisk søk ved punktene etterpå", { todo: true }, async () => {
+  it("viser merknaden om numerisk søk ved punktene etterpå", async () => {
     await t.type("g(x) = sin(x) + x/1000");
     await wider();
     await suggest("g", "Nullpunkter");
