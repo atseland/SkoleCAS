@@ -110,11 +110,12 @@ function precompile(dir) {
   cpSync(dir, copy, { recursive: true });
   try {
     execFileSync("uvx", ["--python", "3.14", "--from", BUILD_TOOL, "pyodide", "py-compile", "--silent", copy], {
-      stdio: ["ignore", "ignore", "pipe"],
+      stdio: ["ignore", "pipe", "pipe"],
     });
   } catch (error) {
     rmSync(copy, { recursive: true, force: true });
-    const stderr = String(error.stderr ?? "").trim().split("\n").slice(-5).join("\n");
+    const output = `${error.stdout ?? ""}\n${error.stderr ?? ""}`;
+    const stderr = output.trim().split("\n").slice(-8).join("\n");
     console.warn(`Advarsel: py-compile feilet, pakkene brukes ukompilert (${String(error.message).split("\n")[0]})`);
     if (stderr) console.warn(stderr);
     return;

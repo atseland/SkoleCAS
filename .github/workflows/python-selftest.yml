@@ -89,7 +89,7 @@ jobs:
       # Debug-appen for Windows, til testing for hånd i Windows-VM-en på hermes. Grensesnittet er
       # bygget inn (custom-protocol); WebView2 følger med Windows 11.
       - uses: actions/upload-artifact@v4
-        if: matrix.os == 'windows-latest'
+        if: always() && matrix.os == 'windows-latest'
         with:
           name: skolecas-app-windows-debug
           path: target/debug/skolecas-app.exe
