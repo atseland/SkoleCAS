@@ -226,22 +226,28 @@ fn statement_of(saved: &Row, expr: &Expr, locals: &Locals) -> Option<(String, us
     if saved.input.contains(":=") || cas_engine::command_of(saved.mode).is_some() {
         return None;
     }
-    let (name, rhs) = match expr {
+    let (name, rhs, function) = match expr {
         Expr::Equation { lhs, rhs } => match lhs.as_ref() {
-            Expr::Symbol(name) => (name, rhs.as_ref()),
+            Expr::Symbol(name) => (name, rhs.as_ref(), false),
             Expr::Call { name, args } if args.iter().all(|a| matches!(a, Expr::Symbol(_))) => {
-                (name, rhs.as_ref())
+                (name, rhs.as_ref(), true)
             }
             _ => return None,
         },
         // `f(x) = 2` med f definert over: likning eller påstand med den definerte f (H2).
-        Expr::Assign { name, pieces, .. } => match pieces.as_slice() {
-            [skolecas_expr::Piece { value, condition: None }] => (name, value),
+        Expr::Assign { name, params, pieces } => match pieces.as_slice() {
+            [skolecas_expr::Piece { value, condition: None }] => (name, value, params.is_some()),
             _ => return None,
         },
         _ => return None,
     };
     if name.starts_with(PLACEHOLDER) || rhs.free_symbols().contains(name) {
+        return None;
+    }
+    // En funksjon regnes som definert over bare når en rad definerer den i tekst. Et objekt en
+    // rad ga navnet `f` selv (`x^2 - 4` vist i grafen), er ikke noe eleven har definert (H2,
+    // agentens valg).
+    if function && !locals.contains_key(name) {
         return None;
     }
     Some((name.clone(), locals.defined_at(name)?))
@@ -1323,7 +1329,9 @@ fn used_sliders(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> 
     };
     expr.free_symbols()
         .iter()
-        .filter(|n| !params.contains(n) && !locals.contains_key(n.as_str()))
+        // Gliderne står i rader over (H1), så også navn definert over gjelder, men ikke en glider
+        // raden selv eller en rad under eier.
+        .filter(|n| !params.contains(n) && !locals.is_below(n.as_str()))
         .filter_map(|n| c.find(n))
         .filter(|id| Some(*id) != own)
         .filter(|id| c.get(*id).is_some_and(|o| o.slider.is_some()))

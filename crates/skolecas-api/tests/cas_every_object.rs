@@ -167,9 +167,10 @@ fn make_sliders_gives_each_slider_a_row_that_the_function_row_uses() {
     r.unwrap();
     let all = rows(&host);
     let inputs: Vec<&str> = all.iter().map(|r| r.input.as_str()).collect();
-    assert_eq!(inputs, ["f(x) := a x^2 + b", "a := 1", "b := 1"]);
-    assert_eq!(all[0].sliders, [all[1].object.unwrap(), all[2].object.unwrap()]);
-    assert!(all[1].sliders.is_empty());
+    // Gliderne står over raden som spurte (Q10, H1).
+    assert_eq!(inputs, ["a := 1", "b := 1", "f(x) := a x^2 + b"]);
+    assert_eq!(all[2].sliders, [all[0].object.unwrap(), all[1].object.unwrap()]);
+    assert!(all[0].sliders.is_empty());
     assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
 }
 
