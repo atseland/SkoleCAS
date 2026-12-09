@@ -20,7 +20,7 @@ import { type CasCtx } from "./CasController";
 export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; index: number }) {
   const ctx = props.ctx;
   const { current, reference, changed, show, run, enterMode, text, setDraft, setActive, keys } = ctx;
-  const { reading, setReading, flip, interpret, remove } = ctx;
+  const { reading, setReading, flip, interpret, remove, focusRow } = ctx;
   const slot = props.slot;
   const row = props.index + 1;
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
@@ -65,9 +65,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             slot() &&
             !changed(row) &&
             (slot().status === "ok" || slot().shown) &&
-            !slot().numberOnly &&
-            // En senere rad har tatt over objektet; denne står som historikk.
-            !slot().replacedBy
+            !slot().numberOnly
           }
         >
           <button
@@ -270,14 +268,30 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
           <Show when={slot().newPoints}>
             {(points) => <Note class="hint cas-figure cas-new-points" note={points()} />}
           </Show>
-          <Show when={slot().replacedBy}>
-            {(by) => <p class="hint cas-figure cas-replaced">{t("cas.replacedBy", { row: by() })}</p>}
-          </Show>
           <Show when={slot().error}>
             {(e) => (
               <p class="error" role="status">
                 {errorText(e())}
               </p>
+            )}
+          </Show>
+          {/* Ett navn har én definisjon (R-a): feilen og påstanden peker til raden som definerer. */}
+          <Show when={slot().definedIn}>
+            {(at) => (
+              <>
+                <Show when={!slot().error && slot().note}>
+                  {(note) => <Note class="hint cas-figure cas-defined-above" note={note()} />}
+                </Show>
+                <button
+                  type="button"
+                  class="tekstknapp kant cas-go-to"
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => focusRow(at())}
+                >
+                  {t("cas.goToRow", { row: at() })}
+                </button>
+              </>
             )}
           </Show>
           <CasRowBelow ctx={ctx} row={row} slot={slot} />

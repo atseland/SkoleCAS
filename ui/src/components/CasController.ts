@@ -176,27 +176,12 @@ export function createCasController(): CasCtx {
     }).catch(fail);
   }
 
-  /** Radene som viser et objekt med navn nå; til `sayTakeover`. */
-  const owners = () => new Set(casRows().filter((r) => r.shown && r.defines).map((r) => r.row));
-
-  /**
-   * Har rad `row` tatt over objektet en annen rad viste (`f(x) := x^2` etter `f(x) := x`), sies
-   * det fra med angre, slik Utforsk sa fra når en definisjon ble erstattet.
-   */
-  function sayTakeover(row: number, before: Set<number>) {
-    const old = casRows().find((r) => r.replacedBy === row && before.has(r.row));
-    const name = old?.defines;
-    if (name) informStep(() => t("flow.redefined", { name }));
-  }
-
   async function evaluate(row: number, source: string, mode: CasMode, advance: boolean) {
     const born = documentEpoch();
     const fromComposer = row === count() + 1;
-    const before = owners();
     evaluating++;
     const result = await change(api.casEval(row, source, mode)).finally(() => evaluating--);
     if (!result || born !== documentEpoch()) return;
-    if (result.status === "ok") sayTakeover(row, before);
     // Har brukeren gått videre i mellomtiden, blir markøren stående.
     const stayed = current() === row;
     if (result.status === "error") {
@@ -297,13 +282,9 @@ export function createCasController(): CasCtx {
   }
 
   async function show(row: number, shown: boolean, createSliders = false) {
-    const before = owners();
     const result = await change(api.casShow(row, shown, createSliders));
     if (result?.status === "error") setError({ ...result, source: text(row), row });
-    else {
-      setError(undefined);
-      if (result) sayTakeover(row, before);
-    }
+    else setError(undefined);
   }
 
   async function flip(row: number) {
