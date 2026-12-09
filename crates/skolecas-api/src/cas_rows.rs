@@ -800,7 +800,13 @@ fn compute(
                     .and_then(|e| cas_sequences::classify(&saved.input, saved.mode, e));
                 let outcome = match (&full, &sequence) {
                     (_, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, &definitions),
-                    (Some(full), None) if figure_row(saved, full, c) => {
+                    (Some(full), None)
+                        if figure_row(saved, full, c)
+                            && !(answered_by_cas(saved, full, c)
+                                && run(saved.mode, full.clone(), c, cas, &definitions)
+                                    .error
+                                    .is_none()) =>
+                    {
                         is_figure = true;
                         let kept = match size(full) > MAX_NODES {
                             true => Outcome::echo(full.clone()),
@@ -2019,7 +2025,12 @@ fn figure_row(saved: &Row, expr: &Expr, c: &Construction) -> bool {
     // En punktliste (fra Python, regnearket eller statistikken) står som den er skrevet.
     let points = kind == Some(K::List)
         && matches!(value, Expr::List(items) if items.iter().all(|i| matches!(i, Expr::Tuple(_))));
-    // `Tangent(1, f)` svarer med likningen fra motoren, selv om den tegnes.
-    let construction = matches!(value, Expr::Call { name, .. } if !drawn_by_cas(name));
-    points || (figure && construction)
+    points || (figure && matches!(value, Expr::Call { .. }))
+}
+
+/// En rad som tegnes av en CAS-kommando ([`drawn_by_cas`]): motoren svarer på den først, og den
+/// blir en figurrad bare når motoren ikke kan (`Tangent(C, c, 1)` fra et punkt til en sirkel).
+fn answered_by_cas(saved: &Row, full: &Expr, c: &Construction) -> bool {
+    let name = saved.shown_name(c).unwrap_or_default();
+    matches!(value_of(full, name).unwrap_or(full), Expr::Call { name, .. } if drawn_by_cas(name))
 }

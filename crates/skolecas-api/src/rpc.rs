@@ -190,21 +190,21 @@ struct Accept {
 
 /// Utfør en kommando uten filvelger.
 pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, ErrorDto> {
-    Ok(dispatch(host, command, args)?)
+    Ok(owning_rows(host, command, args)?)
 }
 
-fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
+fn owning_rows(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     // Det kommandoen lager, får en rad i CAS (se `session/owned.rs`).
     if crate::session::MAKES_OBJECTS.contains(&command) {
         let before = host.session.begin_rows();
-        let reply = route(host, command, args);
+        let reply = dispatch(host, command, args);
         host.session.end_rows(before);
         return reply;
     }
-    route(host, command, args)
+    dispatch(host, command, args)
 }
 
-fn route(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
+fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "eval_input" => {
             let a: Typed = arguments(args)?;
