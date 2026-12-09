@@ -139,17 +139,20 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
 
 - App-velger (Suite-stil) + "Perspektiver" (Classic-stil, flere paneler side om side, kan dras).
 - **Startdelapp: CAS.** Elever begynner å skrive i den første flaten de ser, så den første er den de
-  leverer fra. Rekkefølgen i delapp-raden (CAS, Graf, Geometri, 3D, Sannsynlighet, Kalkulator) er
-  `APPS` i `skolecas-api/src/settings.rs` (kontrakten gir den til `ui/src/generated/contract.ts`), og
-  sidepanelene har CAS foran Utforsk (`SIDE_PANELS` i `ui/src/layout.ts`). Delapper har ingen
+  leverer fra. Rekkefølgen i delapp-raden (CAS, 3D, Regneark, Python, Sannsynlighet, Kalkulator) er
+  `APPS` i `skolecas-api/src/settings.rs` (kontrakten gir den til `ui/src/generated/contract.ts`).
+  Graf og Geometri er fjernet (brukerens valg 2026-12-09): grafer, verktøy, verditabell og
+  Forklaring brukes i CAS-fanen, ved siden av grafikken. Delapper har ingen
   nummererte hurtigtaster; raden nås med Tab og piltaster, så tastaturrekkefølgen følger den
   visuelle. Appen husker ikke siste delapp. Delappen kommer fra dokumentet: et dokument med lagret
   oppsett åpnes i den delappen (gamle filer og perspektiver som før), og et dokument uten (første
   oppstart, «Nytt», eksamen) får `DEFAULT_APP` (`showDefaultApp` i `loadView`, `ui/src/prefs.ts`).
-  Filformatet er uendret: `Layout::sub_app` har fortsatt `Graf` som verdi når feltet mangler.
-- **Algebra heter «Utforsk»** (en: «Explore») overalt brukeren ser det. Panel-id `algebra`,
-  i18n-nøklene `algebra.*`, filformatet og perspektivene beholder det interne navnet.
-  Kommandokategorien «Algebra» er faget, ikke flaten, og står.
+  `Layout::sub_app` er `Cas` når feltet mangler, og en fil lagret i Graf eller Geometri åpnes i CAS
+  (`skolecas-doc`, `lenient`); ellers er filformatet uendret.
+- **Algebra heter «Utforsk»** (en: «Explore») overalt brukeren ser det. Utforsk finnes bare i 3D,
+  til 3D får CAS-panelet (bølge 3 i [en-flate.md](en-flate.md)). Utenfor 3D åpnes Egenskaper i en
+  dialog. Panel-id `algebra`, i18n-nøklene `algebra.*`, filformatet og perspektivene beholder det
+  interne navnet. Kommandokategorien «Algebra» er faget, ikke flaten, og står.
 - Paneler (`PANELS` i `ui/src/layout.ts`): CAS, Utforsk (panel-id `algebra`), Verktøy (`tools`), Verditabell,
   Regneark, Grafikk, Grafikk 2, 3D, Sannsynlighet, Kalkulator, Forklaring (`protocol`) og Python.
 - **Python-delappen** (`python`, sist i delapp-raden) er en Python-editor med Pyodide i en Web
@@ -203,7 +206,8 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
   > 2026-12-09:** Utforsk, Graf og Geometri fjernes, og alt gjøres i én flate der CAS-loggen eier
   > objektene. Første steg (verktøy i CAS-fanen gir rader, eksakt måling) ligger på main
   > (`8ce8cf7`). Resten bygges på grenen `integrasjon/en-flate` etter [en-flate.md](en-flate.md).
-  > Til den er flettet inn, beskriver reglene under det som finnes på main.
+  > Der er Graf, Geometri og Utforsk utenom 3D fjernet (spor 2F). Til den er flettet inn,
+  > beskriver reglene under det som finnes på main.
 
   Reglene under gjelder til noe annet er besluttet:
   - Glidere lages bare eksplisitt. `Construction::input`/`edit_input` avviser navn som ikke er
