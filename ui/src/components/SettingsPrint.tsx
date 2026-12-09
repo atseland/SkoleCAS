@@ -42,6 +42,11 @@ export default function SettingsPrint(props: { onClose: () => void }) {
         .catch((reason) => (fail(reason), undefined)),
   );
   useCover(() => view);
+  // Objekter en CAS-rad eier, står på raden sin; listen tar bare med resten.
+  const listed = () => {
+    const owned = new Set(casRows().flatMap((row) => row.owns ?? []));
+    return objects().filter((o) => o.visible && !owned.has(o.id));
+  };
 
   return (
     <div
@@ -68,10 +73,10 @@ export default function SettingsPrint(props: { onClose: () => void }) {
         <h1>{documentState().name ?? t("document.untitled")}</h1>
         <Show when={image()}>{(src) => <img src={src()} alt={t("panel.graphics")} />}</Show>
         <Show when={picture()}>{(src) => <img src={src()} alt={t("panel.graphics3d")} />}</Show>
-        <Show when={objects().length > 0}>
+        <Show when={listed().length > 0}>
           <h2>{t("algebra.list")}</h2>
           <ul>
-            <For each={objects().filter((o) => o.visible)}>
+            <For each={listed()}>
               {(o) => (
                 <li>
                   <Formula latex={o.latex} text={o.text} />

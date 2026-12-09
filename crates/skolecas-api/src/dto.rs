@@ -428,6 +428,10 @@ pub struct CasRowDto {
     /// raden ikke har noe navn (`x^2 + y^2 = 9`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub object: Option<u64>,
+    /// Alt raden eier: `object` og det som hører med (sidene i en mangekant, frie punkter den
+    /// bygger på). Utskriften lister ikke disse objektene en gang til.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub owns: Vec<u64>,
     /// Gliderne raden bruker uten å eie dem (`a` i `f(x) := a x^2` etter «Lag glidere»). Hver
     /// glider eies av sin egen rad, der den vises.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

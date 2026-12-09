@@ -435,3 +435,25 @@ fn renaming_an_unnamed_numeric_row_keeps_its_mode() {
     assert_eq!(row.mode, CasMode::Numeric);
     assert!(row.error.is_none(), "{row:?}");
 }
+
+/// E4: raden oppgir alt den eier (objektet og sidene), så utskriften ikke lister dem to ganger.
+/// Punktene eies også av sine egne rader.
+#[test]
+fn a_row_lists_what_it_owns() {
+    let mut host = Host::new(None);
+    for text in ["A := (0, 0)", "B := (4, 0)", "C := (0, 3)"] {
+        eval(&mut host, text);
+    }
+    let row = eval(&mut host, "Mangekant(A, B, C)");
+    let polygon = row.object.unwrap();
+    // Mangekanten, de tre sidene og de frie punktene den bygger på.
+    let mut owns = rows(&host)[3].owns.clone();
+    assert!(owns.contains(&polygon), "{owns:?}");
+    owns.sort_unstable();
+    assert_eq!(owns, ids(&host));
+    let a = rows(&host)[0].object.unwrap();
+    assert_eq!(rows(&host)[0].owns, vec![a]);
+    let every: std::collections::BTreeSet<u64> =
+        rows(&host).iter().flat_map(|r| r.owns.clone()).collect();
+    assert_eq!(every.into_iter().collect::<Vec<_>>(), ids(&host));
+}

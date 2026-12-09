@@ -975,6 +975,13 @@ fn compute(
             new_points: new_points(c, saved, &shown_by_rows, &mut listed_points),
             figure: is_figure,
             object: saved.object(c).map(|o| o.id.0),
+            owns: saved
+                .object(c)
+                .map(|o| owned_with(c, rows, o.id))
+                .unwrap_or_default()
+                .into_iter()
+                .map(|id| id.0)
+                .collect(),
             sliders,
             undefined_names,
         });

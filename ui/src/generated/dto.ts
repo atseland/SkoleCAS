@@ -258,6 +258,11 @@ export interface CasRow {
    */
   object?: number;
   /**
+   * Alt raden eier: `object` og det som hører med (sidene i en mangekant, frie punkter den
+   * bygger på). Utskriften lister ikke disse objektene en gang til.
+   */
+  owns?: number[];
+  /**
    * Gliderne raden bruker uten å eie dem (`a` i `f(x) := a x^2` etter «Lag glidere»). Hver
    * glider eies av sin egen rad, der den vises.
    */
