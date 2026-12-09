@@ -2573,8 +2573,15 @@ pub(crate) fn follow_definitions(
         let Some(id) = rows[index].graphics else { continue };
         let Some((old, input)) = before.get(&id) else { continue };
         let Ok(now) = c.definition_expr(id) else { continue };
+        // Et nytt navn er ikke en ny definisjon; omdøping skriver radene selv (`rename_rows`).
+        let unnamed = |expr: &Expr| match expr {
+            Expr::Assign { params, pieces, .. } => {
+                Expr::Assign { name: String::new(), params: params.clone(), pieces: pieces.clone() }
+            }
+            other => other.clone(),
+        };
         if *input == rows[index].input
-            && now != *old
+            && unnamed(&now) != unnamed(old)
             && !graphics_source(rows, index + 1, c).is_ok_and(|own| own == now)
             && let Ok(text) = object_row_input(c, id)
         {
