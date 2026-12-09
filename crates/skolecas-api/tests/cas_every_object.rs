@@ -271,6 +271,19 @@ fn renaming_an_object_rewrites_the_rows_that_use_it() {
     reads_back(&host);
 }
 
+/// En vist rad eleven skriver om, beholder teksten eleven skrev; bare en endring utenfra skriver
+/// raden ut fra objektet.
+#[test]
+fn a_shown_row_keeps_the_text_the_student_wrote() {
+    let mut host = Host::new(None);
+    eval(&mut host, "x^2 + 1");
+    for text in ["x^2 + 3", "Substituer(x^2 + 1; x = 3)"] {
+        let r = host.session.cas_eval(1, text, CasMode::Exact);
+        assert!(matches!(r, CasResult::Ok { .. }), "{text}: {r:?}");
+        assert_eq!(rows(&host)[0].input, text);
+    }
+}
+
 /// R7 (S1): en rad med navn som ikke er definert, står uvist og gir navnene «Lag glidere» skal
 /// lage. Etter knappen er raden vist, og navnene er borte.
 #[test]

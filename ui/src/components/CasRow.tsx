@@ -5,7 +5,7 @@ import { type Accessor, Show } from "solid-js";
 import { type CasRow as CasRowDto } from "../api";
 import { errorText, t } from "../i18n";
 import { rowLines } from "../lists";
-import { createSlidersKey, makeSlidersLabel, SLIDERS_SHORTCUT } from "../sliders";
+import { createSlidersKey, makeSlidersLabel } from "../sliders";
 import Clip from "./Clip";
 import Formula from "./Formula";
 import InputError from "./InputError";
@@ -113,8 +113,6 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             <button
               type="button"
               class="tekstknapp kant chip"
-              title={t("algebra.makeSlidersKey")}
-              aria-keyshortcuts={SLIDERS_SHORTCUT}
               onClick={() => void show(row, true, true)}
             >
               {makeSlidersLabel(slot().undefinedNames ?? [])}

@@ -1853,25 +1853,30 @@ fn all_solutions_input(c: &Construction, id: ObjectId) -> Option<String> {
 }
 
 /// Definisjonene til objektene radene viser, slik de er nå; til [`follow_definitions`].
-pub(crate) fn shown_definitions(c: &Construction, rows: &[Row]) -> BTreeMap<ObjectId, Expr> {
+pub(crate) fn shown_definitions(
+    c: &Construction,
+    rows: &[Row],
+) -> BTreeMap<ObjectId, (Expr, String)> {
     rows.iter()
-        .filter_map(|r| r.graphics)
-        .filter_map(|id| Some((id, c.definition_expr(id).ok()?)))
+        .filter_map(|r| Some((r.graphics?, r.input.clone())))
+        .filter_map(|(id, input)| Some((id, (c.definition_expr(id).ok()?, input))))
         .collect()
 }
 
 /// Radene som viser et objekt som har fått en ny definisjon utenfor CAS (Python sender samme
 /// serie på nytt, tabellen skriver listen), skrives om, så raden fortsatt er kilden. Bare objekter
-/// som er endret siden `before`; en rad med radlokale navn står ellers urørt.
+/// som er endret siden `before`, og bare når radens tekst er den samme: har eleven skrevet om
+/// raden, er det teksten som endret objektet.
 pub(crate) fn follow_definitions(
     c: &Construction,
     rows: &mut [Row],
-    before: &BTreeMap<ObjectId, Expr>,
+    before: &BTreeMap<ObjectId, (Expr, String)>,
 ) {
     for row in rows.iter_mut() {
         let Some(id) = row.graphics else { continue };
-        let Some(old) = before.get(&id) else { continue };
-        if c.definition_expr(id).is_ok_and(|now| now != *old)
+        let Some((old, input)) = before.get(&id) else { continue };
+        if *input == row.input
+            && c.definition_expr(id).is_ok_and(|now| now != *old)
             && let Ok(text) = object_row_input(c, id)
         {
             row.input = text;

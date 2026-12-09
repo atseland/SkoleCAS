@@ -25,7 +25,8 @@ pub(crate) const MAKES_OBJECTS: [&str; 6] = [
 /// Det som fantes før handlingen.
 pub(crate) struct Before {
     ids: BTreeSet<ObjectId>,
-    definitions: BTreeMap<ObjectId, Expr>,
+    /// Definisjonen til hvert objekt en rad viser, og radens tekst.
+    definitions: BTreeMap<ObjectId, (Expr, String)>,
 }
 
 impl Session {

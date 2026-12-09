@@ -100,15 +100,17 @@ test("ny sending av samme navn oppdaterer listen, og dialogen sier det", async (
 
 test("avkryssing og utsnittsvalget følger med til motoren", async () => {
   await app.fresh();
+  const before = (await app.rpc("view_state")).graphics;
   await openDialog(PLOT);
   await dialog().getByRole("checkbox", { name: /data1/ }).uncheck();
   await dialog().getByRole("checkbox", { name: /utsnitt/ }).uncheck();
   await dialog().getByRole("button", { name: "Send", exact: true }).click();
   await dialog().waitFor({ state: "detached" });
   assert.deepEqual((await names()).filter(Boolean).sort(), ["måling", "målingLinje"].sort());
-  // Uten valget står utsnittet slik det var (ikke plottets 0 til 6).
+  // Uten valget står utsnittet slik det var, ikke plottets 0 til 6. Standardutsnittet kan selv
+  // gå til omtrent 6, så det sammenlignes med utsnittet før sendingen.
   const view = (await app.rpc("view_state")).graphics;
-  assert.ok(!view || Math.abs(view.xmax - 6) > 0.5, JSON.stringify(view));
+  assert.deepEqual(view, before);
 });
 
 test("over 5 000 punkter gir beskjed om uttynning", async () => {
