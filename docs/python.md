@@ -39,7 +39,8 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 - **Delappen Python viser Python-panelet alene.** Panelet har to felter (kode og resultat) og
   stables over hverandre når det er smalt. Grafikk og andre paneler legges til i perspektivmodus
   (sjekket: Python + Utforsk + Grafikk i 1280 px). «Send til grafikk» kan gjøre Grafikk til en del av
-  oppsettet senere. Panelet ligger ikke i sidefeltet (`SIDE_PANELS`), så det erstatter ingen andre.
+  oppsettet senere. Panelet hører bare til delappen Python (`PRESETS` i `layout.ts`); det finnes
+  ikke noe sidefelt, så det erstatter ingen andre.
 - **Panelet bygges opp på nytt når delappen forlates og åpnes igjen**: Python startes på nytt (noen
   sekunder), og resultatfeltet er tomt; koden og filene hentes fra `store.ts`.
 - **Pakkene lastes i bakgrunnen** (forslag fra integreringen): kjernen startes fortsatt først når

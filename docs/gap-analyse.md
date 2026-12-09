@@ -65,7 +65,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | Funksjon | Status | Bevis |
 |---|---|---|
 | 1. Tydelig app-velger i headeren | Finnes | `layout.ts` `APPS`; `Header.tsx` |
-| 2. Sidebar med få ikoner for paneler | Finnes | `SIDE_PANELS` i `layout.ts` (cas, algebra, tools, table, sheet, protocol); `Sidebar.tsx` |
+| 2. Sidebar med få ikoner for paneler | Fjernet | Ingen sidebar; panelene følger delappen (`PRESETS` i `layout.ts`), og CAS-flaten har verktøykolonnen i grafikken |
 | 3. Ulagrede data-varsel (Lagre / Ikke lagre / Avbryt) | Finnes | `CloseDialog.tsx`; e2e «lagrer fra spørsmålet når vinduet lukkes» |
 | 4. Algebrapanel med forslag og spesielle punkter | Delvis | Forslag finnes (`CompletionLayer.tsx`, e2e «foreslår Løs»). Forslag for nullpunkt, skjæring, topp/bunn er ikke verifisert |
 | 4b. Eksakt/desimal-veksling | Finnes | `AlgebraRow.tsx` (`o.exact`, `decimalValue`) |

@@ -56,7 +56,6 @@ test("send lager punktlister og polylinje, utsnittet følger plottet, ett angre 
   assert.match(await toast().innerText(), /Laget .*måling.*målingLinje.*data1/);
   assert.deepEqual((await names()).filter(Boolean).sort(), ["data1", "måling", "målingLinje"].sort());
 
-  await app.app("Graf");
   const view = (await app.rpc("view_state")).graphics;
   assert.ok(view, "utsnittet er lagret");
   assert.ok(Math.abs(view.xmin - 0) < 1e-6 && Math.abs(view.xmax - 6) < 1e-6, JSON.stringify(view));
@@ -67,7 +66,6 @@ test("send lager punktlister og polylinje, utsnittet følger plottet, ett angre 
   await app.page.locator(".cas-row").nth(2).waitFor();
   const inputs = (await app.rpc("cas_rows")).map((r) => r.input);
   assert.deepEqual(inputs.map((i) => i.split(" :=")[0]), ["måling", "målingLinje", "data1"]);
-  await app.app("Graf");
 
   // Ett angresteg fjerner alt Python laget (utsnittet blir stående), og gjentak får det tilbake.
   await app.rpc("undo");
@@ -80,7 +78,7 @@ test("send lager punktlister og polylinje, utsnittet følger plottet, ett angre 
   // PunktPå på polylinjen og RegLin på listen virker etterpå.
   await app.page.reload();
   await app.idle();
-  await app.app("Graf");
+  await app.app("CAS");
   await app.type("P = PunktPå(målingLinje, 0.5)");
   await app.type("R = RegLin(måling)");
   assert.ok(await app.named("P"));
@@ -173,7 +171,6 @@ test("brudd i en linje (NaN) gir en polylinje med flere deler", async () => {
   );
   await dialog().getByRole("button", { name: "Send", exact: true }).click();
   await dialog().waitFor({ state: "detached" });
-  await app.app("Graf");
   const { id } = await app.named("bruddLinje");
   const { items } = await app.rpc("draw_list", {
     view: "graphics",

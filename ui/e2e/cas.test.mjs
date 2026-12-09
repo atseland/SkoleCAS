@@ -242,34 +242,38 @@ describe("CAS og kalkulator i nettleseren", () => {
     await enter(1, "Expand((a+b)^2)");
     await expect(["a^2 + 2*a*b + b^2"], "uten figur");
     assert.equal(await line(1).locator(".cas-figure").count(), 0);
-    // Funksjonen lages i Graf; gliderne lages med knappen, og først da henter raden verdiene.
-    await t.app("Graf");
+    // Funksjonen lages på flaten; gliderne lages med knappen, og først da henter rad 1 verdiene.
     await t.typeWithSliders("f(x) = a x^2 + b");
-    await t.app("CAS");
-    await expect(["4"], "med gliderne");
+    const first = (wanted, what) => t.until(async () => (await outputs())[0] === wanted, what);
+    await first("4", "med gliderne");
     const mark = line(1).locator(".cas-figure");
     await mark.getByText(/^Fra figuren:/).waitFor();
     const marked = async (row) => (await rows())[row - 1].fromFigure?.message;
     assert.equal(await marked(1), "Fra figuren: a = 1, b = 1");
     // Drar man glideren, viser merket den nye verdien.
     await t.rpc("set_slider", { id: (await t.named("a")).id, value: 2 });
-    await expect(["9"], "etter glideren");
+    await first("9", "etter glideren");
     await t.until(async () => (await marked(1)) === "Fra figuren: a = 2, b = 1", "merket følger glideren");
     // Skjermleseren får merket sammen med svaret.
-    await enter(2, "$1 + 1");
+    const next = (await rows()).length + 1;
+    await enter(next, "$1 + 1");
     await t.until(
       async () =>
-        /Rad 2: 10.*Fra figuren/.test(
+        new RegExp(`Rad ${next}: 10.*Fra figuren`).test(
           await t.page.locator("[data-announcer]").textContent(),
         ),
       "kunngjøringen",
     );
-    // Utskriften har merket også.
+    assert.equal(await marked(next), "Fra figuren: a = 2, b = 1");
+    // Utskriften har merket også, på hver rad som har det.
     await t.menu("Skriv ut …");
     const view = t.dialog("Utskrift");
     await view.locator(".cas-figure").first().waitFor();
-    assert.equal(await view.locator(".cas-figure").count(), 2, "arvet av rad 2");
-    assert.equal(await marked(2), "Fra figuren: a = 2, b = 1");
+    const wanted = (await rows()).filter((r) => r.fromFigure).length;
+    assert.ok(wanted >= 2, "rad 1 og raden som arver");
+    assert.equal(await view.locator(".cas-figure").count(), wanted);
+    // f og gliderne står på radene sine, ikke en gang til i objektlisten (E4).
+    assert.equal(await view.getByRole("heading", { name: "Objekter", exact: true }).count(), 0);
     await t.page.keyboard.press("Escape");
     await t.closed(view);
   });
