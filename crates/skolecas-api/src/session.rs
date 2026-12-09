@@ -179,6 +179,20 @@ impl Session {
         }
     }
 
+    /// Gjør `act` som ett angresteg også uten en pågående gest: verdien og radene som følger den,
+    /// angres sammen (M11). Med en gest er alt alt ett steg.
+    pub(crate) fn grouped<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
+        let own = self.gesture.is_none();
+        if own {
+            self.construction.begin_group();
+        }
+        let out = act(self);
+        if own {
+            self.construction.end_group();
+        }
+        out
+    }
+
     pub(crate) fn continue_gesture(&mut self, key: Option<(u64, u64)>) {
         if self.gesture.as_ref().map(|g| g.key) == key {
             return;
@@ -340,10 +354,13 @@ impl Session {
         }
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
-        let moved = self.construction.set_number(ObjectId(id), value).is_ok();
-        if moved {
-            self.follow_points();
-        }
+        let moved = self.grouped(|s| {
+            let moved = s.construction.set_number(ObjectId(id), value).is_ok();
+            if moved {
+                s.follow_points();
+            }
+            moved
+        });
         self.record_traces();
         moved
     }
@@ -367,10 +384,13 @@ impl Session {
         let round = |v: f64| (v * scale).round() / scale;
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
-        let moved = self.construction.drag_point(ObjectId(id), round(x), round(y)).is_ok();
-        if moved {
-            self.follow_points();
-        }
+        let moved = self.grouped(|s| {
+            let moved = s.construction.drag_point(ObjectId(id), round(x), round(y)).is_ok();
+            if moved {
+                s.follow_points();
+            }
+            moved
+        });
         self.record_traces();
         moved
     }

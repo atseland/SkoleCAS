@@ -119,6 +119,8 @@ impl Session {
             let own = rows[row - 1].graphics;
             let made: Vec<ObjectId> = made.into_iter().filter(|id| Some(*id) != own).collect();
             added = cas_rows::give_rows_above(c, rows, row, &made);
+            // Gliderne og det som nå vises, endrer hva grafene under binder (M2).
+            cas_rows::sync(c, rows, row + added + 1);
             Ok(())
         });
         match done {
@@ -182,9 +184,12 @@ impl Session {
     /// Etter at punkter er dratt: radene som viser et fritt punkt, får de nye koordinatene.
     pub(crate) fn follow_points(&mut self) {
         let mut rows = document::rows(&self.construction);
-        if cas_rows::follow_points(&self.construction, &mut rows) {
-            self.construction.set_rows(rows.iter().map(document::text_row).collect());
-        }
+        let Some(first) = cas_rows::follow_points(&self.construction, &mut rows) else { return };
+        // Grafene under den endrede raden er laget av teksten den ga (R-c, M2).
+        let _ = self.change_rows(rows, |c, rows| {
+            cas_rows::sync(c, rows, first + 1);
+            Ok(())
+        });
     }
 
     /// Fjern en CAS-rad, se [`Self::cas_delete_reporting`]. `false` når raden ikke finnes.

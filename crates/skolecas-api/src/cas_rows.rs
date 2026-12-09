@@ -2180,10 +2180,11 @@ pub(crate) fn adopt(
 }
 
 /// Radene som viser et fritt punkt eller en glider, får verdien objektet har nå, så radene etter
-/// regnes med den. `true` når en rad er endret.
-pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> bool {
-    let mut changed = false;
-    for row in rows.iter_mut() {
+/// regnes med den. Gir den første raden (fra 1) som er endret. En rad uten navn (`(1, 2)`) følger
+/// objektet etter id og beholder formen uten navn (M6).
+pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> Option<usize> {
+    let mut changed = None;
+    for (index, row) in rows.iter_mut().enumerate() {
         let Some(object) = row.object(c) else { continue };
         let name = object.name.as_str();
         let now = match object.definition {
@@ -2201,7 +2202,12 @@ pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> bool {
             _ => continue,
         };
         let Ok(written) = skolecas_expr::parse(&row.input) else { continue };
-        let Some(value) = value_of(&written, name) else { continue };
+        let named = matches!(written, Expr::Assign { .. } | Expr::Equation { .. });
+        let value = match value_of(&written, name) {
+            Some(value) => value,
+            None if !named => &written,
+            None => continue,
+        };
         let items = match value {
             Expr::Tuple(items) => items.clone(),
             other => vec![other.clone()],
@@ -2212,9 +2218,14 @@ pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> bool {
         if items.len() == now.len() && items.iter().zip(&now).all(|(e, &v)| same(e, v)) {
             continue;
         }
-        if let Ok(text) = object_row_input(c, object.id) {
+        let text = if named {
+            object_row_input(c, object.id)
+        } else {
+            c.definition_expr(object.id).map(|expr| to_text(value_of(&expr, name).unwrap_or(&expr)))
+        };
+        if let Ok(text) = text {
             row.input = text;
-            changed = true;
+            changed.get_or_insert(index + 1);
         }
     }
     changed

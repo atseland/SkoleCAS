@@ -125,13 +125,15 @@ impl Session {
         }
         let round = rounding(units_per_px);
         self.continue_gesture(gesture.map(|g| (id, g)));
-        let moved =
-            self.construction.drag_point3(ObjectId(id), [round(x), round(y), round(z)]).is_ok();
         // Raden som viser punktet, får de nye koordinatene.
-        if moved {
-            self.follow_points();
-        }
-        moved
+        self.grouped(|s| {
+            let moved =
+                s.construction.drag_point3(ObjectId(id), [round(x), round(y), round(z)]).is_ok();
+            if moved {
+                s.follow_points();
+            }
+            moved
+        })
     }
 
     /// Et klikk i 3D-visningen med et verktøy valgt. 3D har CAS-loggen ved siden av, så det
