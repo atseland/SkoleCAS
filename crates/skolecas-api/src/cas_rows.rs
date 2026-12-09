@@ -806,7 +806,7 @@ fn compute(
                         } else if defines_by_cases(full, &outcome) {
                             run(CasMode::Keep, full.clone(), c, cas, &definitions)
                         } else {
-                            outcome
+                            in_degrees(saved, outcome, c)
                         }
                     }
                     (None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
@@ -1468,6 +1468,46 @@ pub(crate) fn defined_names(rows: &[Row]) -> BTreeSet<String> {
 /// punkt, ellers punktet) blir en ny rad som viser det. Nye frie punkter rundes av til `decimals`
 /// desimaler, så raden kan skrive dem. Andre objekter verktøyet laget i tillegg (sidene i en
 /// mangekant), fjernes, siden ingen rad viser dem. Gir objektene som står igjen.
+/// Et punkt på et objekt fra verktøyet (`PunktPå(c, 0.9292401586969873)`) får så få desimaler i
+/// parameteren at det flytter seg mindre enn `tolerance`, så raden kan leses og objektet står der
+/// raden sier (V6). Ellers står det som det er.
+fn round_parameter(c: &mut Construction, id: ObjectId, tolerance: f64) {
+    let point_on = |name: &str| {
+        commands::named(name).any(|r| matches!(r.op, Op::Construction { tag: "PointOnObject", .. }))
+    };
+    let Some(object) = c.get(id) else { return };
+    let skolecas_geo::GeoValue::Point(at) = object.value else { return };
+    let Ok(expr) = c.definition_expr(id) else { return };
+    let Some(Expr::Call { name, args }) = value_of(&expr, &object.name).cloned() else { return };
+    let [path, parameter] = args.as_slice() else { return };
+    let Ok(t) = skolecas_expr::eval_f64(parameter, &skolecas_expr::EmptyEnv) else { return };
+    if !point_on(&name) {
+        return;
+    }
+    for digits in 0..=12 {
+        let scale = 10f64.powi(digits);
+        let Some(rounded) = written((t * scale).round() / scale + 0.0) else { continue };
+        if *parameter == rounded {
+            return;
+        }
+        let call = Expr::call(name.clone(), vec![path.clone(), rounded]);
+        let near = c.transaction(|c| {
+            c.edit_input(id, call)?;
+            match c.get(id).map(|o| &o.value) {
+                Some(skolecas_geo::GeoValue::Point(p))
+                    if (p.x - at.x).hypot(p.y - at.y) < tolerance =>
+                {
+                    Ok(())
+                }
+                _ => Err(GeoError::Symbolic(msg!("row.noObject"))),
+            }
+        });
+        if near.is_ok() {
+            return;
+        }
+    }
+}
+
 /// Det `input` lager når det skrives inn, utenom objektet selv: typen og verdien til hvert av de
 /// andre objektene. Prøves og rulles tilbake; ingenting endres.
 fn made_by_text(c: &mut Construction, input: &str) -> Vec<(ObjectKind, String)> {
@@ -1506,6 +1546,7 @@ pub(crate) fn adopt(
             c.drag_point(id, round(x), round(y))?;
         }
     }
+    round_parameter(c, main, 0.5 / scale);
     let input = object_row_input(c, main)?;
     // Raden skal lage det samme som teksten: det verktøyet laget i tillegg, står bare når teksten
     // også lager det (hjørnene til et bilde, men ikke sidene i en mangekant).
@@ -1636,6 +1677,40 @@ fn builds_figure(
             .free_symbols()
             .iter()
             .all(|n| UNKNOWNS.contains(&n.as_str()) || known_name(saved, n, c, locals))
+}
+
+/// En rad som viser en vinkel (`α := Vinkel(A, B, C)` fra vinkelverktøyet), svarer i gradmodus
+/// med gradtegn: `90°`, som vinkelen i figuren. Et tall skrevet uten objekt (`Vinkel((1, 0),
+/// (0, 1))`) svarer fortsatt med tallet.
+fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) -> Outcome {
+    let angle = saved.object(c).is_some_and(|o| o.kind == ObjectKind::Angle);
+    let Some(result) = outcome.result.as_ref().filter(|_| angle && c.degrees()) else {
+        return outcome;
+    };
+    let degrees =
+        |e: &Expr| Expr::Unary { op: skolecas_expr::UnaryOp::Degree, expr: Box::new(e.clone()) };
+    // Svaret er `α = 90` eller bare `90`.
+    let read = match angles::degree_form(result) {
+        Expr::Assign { name, params: None, pieces }
+            if pieces.len() == 1 && pieces[0].value.free_symbols().is_empty() =>
+        {
+            Expr::assign(name, None, degrees(&pieces[0].value))
+        }
+        Expr::Equation { lhs, rhs } if rhs.free_symbols().is_empty() => {
+            Expr::Equation { lhs, rhs: Box::new(degrees(&rhs)) }
+        }
+        number @ Expr::Number(_) => degrees(&number),
+        _ => return outcome,
+    };
+    if outcome.error.is_some() {
+        return outcome;
+    }
+    let value = shown(&read);
+    if let Some(line) = outcome.lines.first_mut() {
+        line.value = value.clone();
+    }
+    outcome.output = Some(value);
+    outcome
 }
 
 /// En funksjon definert med `Hvis` (`h(x) := Hvis(x < 1, x, 2)`): vilkåret kan ikke avgjøres før

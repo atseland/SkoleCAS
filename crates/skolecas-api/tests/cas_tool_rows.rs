@@ -364,3 +364,41 @@ fn a_tool_circle_with_decimal_points_answers_with_decimals() {
     let row = &s.cas_rows()[0];
     assert_eq!(answer(row).as_deref(), Some("(x - 1.23)^2 + y^2 = 7.6729"), "{row:?}");
 }
+
+/// V1: et verktøy som spør etter et tall, gir rad, og klikket og tallet er ett angresteg.
+#[test]
+fn a_tool_that_asks_for_a_value_gives_one_row_and_one_undo_step() {
+    let mut s = Session::new();
+    assert_eq!(click(&mut s, "cas", "circleRadius", 0.0, 0.0), ToolStatus::NeedsValue);
+    assert_eq!(s.tool_value("3").status, ToolStatus::Created);
+    assert_eq!(inputs(&s), ["c := Sirkel(A, 3)"]);
+    assert!(s.cas_rows()[0].error.is_none());
+    assert!(s.undo());
+    assert!(names(&s).is_empty() && s.cas_rows().is_empty());
+}
+
+/// V5: vinkelen fra vinkelverktøyet står i grader i gradmodus.
+#[test]
+fn an_angle_from_the_tool_reads_in_degrees() {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.angle_unit = skolecas_doc::AngleUnit::Degrees;
+    s.set_settings(settings);
+    cas(&mut s, "angle", &[(4.0, 0.0), (0.0, 0.0), (0.0, 4.0)]);
+    let row = &s.cas_rows()[0];
+    assert_eq!(answer(row).as_deref(), Some("α = 90°"), "{row:?}");
+}
+
+/// V6: et punkt på et objekt får en parameter som kan leses, og står der raden sier.
+#[test]
+fn a_point_on_an_object_has_a_readable_parameter() {
+    let mut s = Session::new();
+    circle(&mut s);
+    cas(&mut s, "pointOnObject", &[(4.0 * 0.6, 4.0 * 0.8 + 0.013)]);
+    let row = s.cas_rows()[1].input.clone();
+    assert_eq!(row, "C := PunktPå(c, 0.93)");
+    let at = point_at(&s, "C");
+    // En ny utregning av raden flytter ikke punktet.
+    assert!(matches!(s.cas_eval(2, &row, CasMode::Exact), CasResult::Ok { .. }));
+    assert_eq!(point_at(&s, "C"), at);
+}
