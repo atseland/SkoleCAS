@@ -218,21 +218,23 @@ describe("Sannsynlighet", () => {
   });
 
   it("fordelingene virker som kommandoer i algebrafeltet", async () => {
-    await t.type("Binomial(10, 0.5, 3, true)");
+    // Et rent tall uten navn blir et svar i raden, ikke et objekt (én flate, orkestratorens valg).
+    const row = await t.casType("Binomial(10, 0.5, 3, true)");
+    assert.equal(await t.casAnswer(row), "0.171875");
+    assert.deepEqual(await t.objects(), [], "et rent tall er ikke et objekt");
     await t.type("q = InversNormal(0, 1, 0.975)");
     await t.type("f(x) = Normal(0, 1, x, false)");
     const all = await t.objects();
     assert.deepEqual(
       all.map((o) => o.kind),
-      ["number", "number", "function"],
+      ["number", "function"],
     );
-    assert.equal(all[0].decimalValue.text, "0.171875");
-    assert.equal(all[1].decimalValue.text, "1.959963985");
-    const row = await t.rpc("cas_eval", {
+    assert.equal(all[0].decimalValue.text, "1.959963985");
+    const norwegian = await t.rpc("cas_eval", {
       row: 1,
       text: "Binomisk(10, 0.5, 3, sann)",
       mode: "exact",
     });
-    assert.equal(row.row.output.text, "0.171875");
+    assert.equal(norwegian.row.output.text, "0.171875");
   });
 });
