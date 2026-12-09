@@ -200,9 +200,9 @@ fn clicks_and_the_object_list_use_the_tool() {
         height_px: 480.0,
     };
     let (a, b) = (named(&host.session, "A").id, named(&host.session, "B").id);
-    let first = host.session.a11y_tool_pick("custom:MinNormal", a, &vp);
+    let first = host.session.a11y_tool_pick("", "custom:MinNormal", a, &vp);
     assert_eq!(first.selected, [a]);
-    let made = host.session.a11y_tool_pick("custom:MinNormal", b, &vp);
+    let made = host.session.a11y_tool_pick("", "custom:MinNormal", b, &vp);
     assert_eq!(made.created.len(), 1);
 }
 

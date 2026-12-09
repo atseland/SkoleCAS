@@ -750,6 +750,12 @@ impl Construction {
         })
     }
 
+    /// Bytt `old` med `new` i et uttrykk utenfor konstruksjonen (en CAS-rad), slik `rename` gjør i
+    /// definisjonene: `f'` følger `f`, og bundne variabler (`a` i `g(a) := a^2`) røres ikke.
+    pub fn rename_in(expr: &mut Expr, old: &str, new: &str) -> Result<(), GeoError> {
+        expression::rename_references(expr, old, new, &[])
+    }
+
     /// Slett objektet og alt som avhenger av det. Returnerer det som ble fjernet.
     pub fn delete(&mut self, id: ObjectId) -> Result<Vec<ObjectId>, GeoError> {
         self.delete_many(&[id])

@@ -739,7 +739,7 @@ pub(super) fn rename_taken(session: &Session, setup: &[&str], line: &str) -> (Ve
 }
 
 /// Bytt hele ord utenfor anførselstegn.
-fn rename(text: &str, renames: &[(String, String)]) -> String {
+pub(crate) fn rename(text: &str, renames: &[(String, String)]) -> String {
     let mut out = String::new();
     let mut rest = text;
     let mut quoted = false;

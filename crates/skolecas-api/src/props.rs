@@ -200,9 +200,10 @@ impl Session {
                 if single && let Some(name) = &patch.name {
                     let old = c.get(id).map(|o| o.name.clone()).unwrap_or_default();
                     c.rename(id, name)?;
-                    // Raden som viser objektet, definerer det nye navnet.
+                    // Raden som viser objektet, definerer det nye navnet, og radene som
+                    // bruker det, bruker det nye.
                     let mut rows = crate::document::rows(c);
-                    if crate::cas_rows::rename_shown(c, &mut rows, id, &old) {
+                    if crate::cas_rows::rename_rows(c, &mut rows, id, &old) {
                         c.set_rows(rows.iter().map(crate::document::text_row).collect());
                     }
                 }

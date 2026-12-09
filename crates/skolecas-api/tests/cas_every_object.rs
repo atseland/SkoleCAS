@@ -252,3 +252,21 @@ fn a_keyboard_pick_in_cas_gives_the_same_row_as_a_click() {
     assert_eq!(rows(&host).len(), 2);
     assert_eq!(ids(&host).len(), 2);
 }
+
+/// R4: et objekt som får nytt navn (1R F2), tar radene som bruker det med seg. En parameter med
+/// samme navn er ikke objektet.
+#[test]
+fn renaming_an_object_rewrites_the_rows_that_use_it() {
+    let mut host = Host::new(None);
+    let f = eval(&mut host, "f(x) := x^2").object.unwrap();
+    eval(&mut host, "g(x) := f(x) + 1");
+    eval(&mut host, "f(3)");
+    eval(&mut host, "k(f) := f + 1");
+    let patch = json!({ "ids": [f], "patch": { "name": "p" } });
+    call(&mut host, "update_object", patch).unwrap();
+    let all = rows(&host);
+    let inputs: Vec<&str> = all.iter().map(|r| r.input.as_str()).collect();
+    assert_eq!(inputs, ["p(x) := x^2", "g(x) := p(x) + 1", "p(3)", "k(f) := f + 1"]);
+    assert!(all.iter().all(|r| r.error.is_none()), "{all:#?}");
+    reads_back(&host);
+}

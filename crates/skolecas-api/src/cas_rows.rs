@@ -1472,23 +1472,50 @@ fn object_row_input(c: &Construction, id: ObjectId) -> Result<String, GeoError> 
     })
 }
 
-/// Etter at objektet `id` har fått navnet `new`: raden som viser det og definerer det gamle
-/// navnet, definerer det nye. `true` når en rad er endret.
-pub(crate) fn rename_shown(c: &Construction, rows: &mut [Row], id: ObjectId, old: &str) -> bool {
+/// Raden som viser objektet og definerer det gamle navnet `old`, skrevet med det nye `new`.
+fn rename_shown(expr: &Expr, old: &str, new: &str) -> Option<String> {
+    match expr {
+        Expr::Assign { name, params, pieces } if name == old && pieces.len() == 1 => {
+            Some(row_input(new, params.clone(), &pieces[0].value))
+        }
+        _ => value_of(expr, old).map(|value| row_input(new, None, value)),
+    }
+}
+
+/// Etter at objektet `id` har fått nytt navn (`old` var det gamle): raden som eier det, definerer
+/// det nye navnet, og de andre radene som bruker det gamle, bruker det nye. En parameter med
+/// samme navn (`g(a) := a^2`) er ikke objektet og står. Teksten eleven skrev, beholdes når det
+/// holder å bytte ordet; ellers skrives raden ut på nytt. `true` når en rad er endret.
+pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old: &str) -> bool {
     let Some(new) = c.get(id).map(|o| o.name.clone()) else { return false };
     let mut changed = false;
-    for row in rows.iter_mut().filter(|r| r.graphics == Some(id)) {
+    for row in rows.iter_mut() {
         let Ok(expr) = c.parse(&row.input) else { continue };
-        let text = match &expr {
-            Expr::Assign { name, params, pieces } if name == old && pieces.len() == 1 => {
-                row_input(&new, params.clone(), &pieces[0].value)
+        let owner = row.graphics == Some(id);
+        let mut renamed = expr.clone();
+        if Construction::rename_in(&mut renamed, old, &new).is_err() {
+            continue;
+        }
+        if owner {
+            match &mut renamed {
+                Expr::Assign { name, .. } if name == old => *name = new.clone(),
+                Expr::Equation { lhs, .. } if matches!(&**lhs, Expr::Symbol(n) if n == old) => {
+                    **lhs = Expr::Symbol(new.clone());
+                }
+                _ => {}
             }
-            _ => match value_of(&expr, old) {
-                Some(value) => row_input(&new, None, value),
-                None => continue,
-            },
+        }
+        if renamed == expr {
+            continue;
+        }
+        let words = crate::commands_help::rename_words(&row.input, &[(old.into(), new.clone())]);
+        row.input = if c.parse(&words).is_ok_and(|e| e == renamed) {
+            words
+        } else if let Some(text) = owner.then(|| rename_shown(&expr, old, &new)).flatten() {
+            text
+        } else {
+            to_text(&renamed)
         };
-        row.input = text;
         changed = true;
     }
     changed
