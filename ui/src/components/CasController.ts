@@ -1,8 +1,8 @@
 // Tilstanden og handlingene i CAS-flaten: utkast, aktiv rad, feil, menyer og utregning. Komponentene
 // (CasLog, CasRow, CasComposer, CasNextSteps) leser og kaller bare gjennom `CasCtx`. Alt regnes ut i
 // Rust; her styres bare hva som vises og sendes.
-import { createSignal, type Accessor, type Setter } from "solid-js";
-import { api, type CasMode, type Interpretation } from "../api";
+import { createEffect, createRoot, createSignal, on, onCleanup, type Accessor, type Setter } from "solid-js";
+import { api, type CasMode, type CasRow, type Interpretation } from "../api";
 import { documentEpoch, onNewDocument } from "../documentScope";
 import { errorText, t, type Key } from "../i18n";
 import { insert } from "../keyboard";
@@ -37,6 +37,66 @@ const [drafts, setDrafts] = createSignal<Record<number, string>>({});
 // Utkastene viser til radene i dokumentet.
 onNewDocument(() => setDrafts({}));
 
+/** Der radene ble satt inn eller tatt bort: `at` rader står foran, og `delta` rader kom til (eller gikk). */
+type RowShift = { at: number; delta: number };
+
+/** Er det samme rad før og etter? Tallene etter `$` og `#` flyttes når rader settes inn over. */
+function sameRow(a: CasRow, b: CasRow): boolean {
+  if (a.object !== undefined && b.object !== undefined) return a.object === b.object;
+  const plain = (row: CasRow) => row.input.replace(/([$#])\d+/g, "$1");
+  return plain(a) === plain(b);
+}
+
+/** Utregninger fra panelet som pågår; de styrer utkastene selv (`evaluate`, `append`). */
+let evaluating = 0;
+
+/**
+ * Finn ut hvor rader er satt inn eller tatt bort mellom to utlistinger (gliderne som settes inn
+ * over raden som spurte, verktøy som lager rader nederst, og angre av dem). `undefined` når antallet
+ * er det samme, eller når radene ikke lar seg legge oppå hverandre.
+ */
+export function rowShift(before: CasRow[], after: CasRow[]): RowShift | undefined {
+  const delta = after.length - before.length;
+  if (delta === 0 || before.length === 0) return undefined;
+  const [short, long] = delta > 0 ? [before, after] : [after, before];
+  const size = Math.abs(delta);
+  // Fra nederst: en ny rad nederst er den vanlige.
+  for (let at = short.length; at >= 0; at--) {
+    if (short.every((row, i) => sameRow(row, long[i < at ? i : i + size]!))) return { at, delta };
+  }
+  return undefined;
+}
+
+/** Hvor rad `row` står etter flyttingen; `undefined` når raden gikk bort. */
+export function movedRow(row: number, { at, delta }: RowShift): number | undefined {
+  if (row <= at) return row;
+  if (delta > 0) return row + delta;
+  return row <= at - delta ? undefined : row + delta;
+}
+
+const shiftListeners = new Set<(shift: RowShift) => void>();
+let listed: CasRow[] = [];
+onNewDocument(() => (listed = []));
+createRoot(() =>
+  createEffect(
+    on(casRows, (rows) => {
+      const shift = rowShift(listed, rows);
+      listed = rows;
+      if (!shift || evaluating > 0) return;
+      // Utkastene følger raden de hører til.
+      setDrafts((all) => {
+        const next: Record<number, string> = {};
+        for (const [key, text] of Object.entries(all)) {
+          const moved = movedRow(Number(key), shift);
+          if (moved !== undefined) next[moved] = text;
+        }
+        return next;
+      });
+      shiftListeners.forEach((listener) => listener(shift));
+    }),
+  ),
+);
+
 /** Det CAS-komponentene deler. Lages én gang per `CasPanel`. */
 export interface CasCtx {
   /** Lista med radene; `CasLog` setter den. */
@@ -55,8 +115,6 @@ export interface CasCtx {
   /** Menyen for hvordan raden leses (Definisjon/Likning). */
   reading: Accessor<MenuAt | undefined>;
   setReading: Setter<MenuAt | undefined>;
-  /** Utregninger fra panelet som pågår; verktøy som lager rader, ser på denne. */
-  evaluating: () => number;
 
   count: () => number;
   current: () => number;
@@ -95,7 +153,34 @@ export function createCasController(): CasCtx {
   const [reading, setReading] = createSignal<MenuAt>();
   /** Utregningene kjøres i rekkefølge, så en Enter som kommer tett ikke går tapt. */
   const evaluations = serial();
-  let evaluating = 0;
+  /** Operasjoner i køen; radnummeret følger raden når rader settes inn over eller tas bort. */
+  const waiting = new Set<{ row: number }>();
+  const moveRow = (shift: RowShift) => (row: number) => movedRow(row, shift);
+  const listener = (shift: RowShift) => {
+    const moved = moveRow(shift);
+    for (const op of waiting) op.row = moved(op.row) ?? shift.at + 1;
+    setActive((row) => (row === undefined ? row : (moved(row) ?? shift.at + 1)));
+    setError((failure) => {
+      const row = failure && moved(failure.row);
+      return failure && row !== undefined ? { ...failure, row } : undefined;
+    });
+    const follow = <T extends { row: number }>(at: T | undefined) => {
+      const row = at && moved(at.row);
+      return at && row !== undefined ? { ...at, row } : undefined;
+    };
+    setMore(follow);
+    setReading(follow);
+    setSubstituting((row) => (row === undefined ? row : moved(row)));
+  };
+  shiftListeners.add(listener);
+  onCleanup(() => shiftListeners.delete(listener));
+
+  /** Legg en operasjon på raden i køen; den får radnummeret slik raden står når den kjøres. */
+  function queue<T>(row: number, task: (row: () => number) => Promise<T> | T): Promise<T> {
+    const op = { row };
+    waiting.add(op);
+    return evaluations(() => task(() => op.row)).finally(() => waiting.delete(op));
+  }
 
   const count = () => casRows().length;
   const current = () => Math.min(active() ?? count() + 1, count() + 1);
@@ -133,8 +218,8 @@ export function createCasController(): CasCtx {
     if (source.trim() === "") return focusRow(row);
     const born = documentEpoch();
     // En utregning som venter i køen, skal ikke havne i et nytt dokument.
-    void evaluations(() =>
-      born === documentEpoch() ? evaluate(row, source, mode, advance) : undefined,
+    void queue(row, (at) =>
+      born === documentEpoch() ? evaluate(at(), source, mode, advance) : undefined,
     ).catch(fail);
   }
 
@@ -160,16 +245,17 @@ export function createCasController(): CasCtx {
     }
     setActive(row);
     const born = documentEpoch();
-    void evaluations(async () => {
+    void queue(row, async (at) => {
       if (born !== documentEpoch()) return;
-      await evaluate(row, source, mode, false);
+      await evaluate(at(), source, mode, false);
       // Feilet raden, får utkastet plassen tilbake, og feilen sies i en beskjed.
-      if (born !== documentEpoch() || !held || count() >= row) return;
+      const now = at();
+      if (born !== documentEpoch() || !held || count() >= now) return;
       const failed = error();
       setError(undefined);
       setDrafts((all) => {
-        const rest = { ...all, [row]: pending };
-        delete rest[row + 1];
+        const rest = { ...all, [now]: pending };
+        delete rest[now + 1];
         return rest;
       });
       if (failed) inform(() => errorText(failed), "error");
@@ -281,10 +367,17 @@ export function createCasController(): CasCtx {
     focusRow(Math.min(row, count() + 1));
   }
 
+  /**
+   * Vis eller skjul raden. Går gjennom køen: «Lag glidere» setter inn rader over raden, og det som
+   * venter på en rad, skal regnes ut før det og følge raden etter det (U1).
+   */
   async function show(row: number, shown: boolean, createSliders = false) {
-    const result = await change(api.casShow(row, shown, createSliders));
-    if (result?.status === "error") setError({ ...result, source: text(row), row });
-    else setError(undefined);
+    await queue(row, async (at) => {
+      const result = await change(api.casShow(at(), shown, createSliders));
+      const now = at();
+      if (result?.status === "error") setError({ ...result, source: text(now), row: now });
+      else setError(undefined);
+    }).catch(fail);
   }
 
   async function flip(row: number) {
@@ -347,7 +440,6 @@ export function createCasController(): CasCtx {
     setMore,
     reading,
     setReading,
-    evaluating: () => evaluating,
     count,
     current,
     composer,
