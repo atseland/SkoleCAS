@@ -47,6 +47,21 @@ Fra to målinger mot motoren 2026-12-09 (grenene `t3/spike-cas-planverktoy-adopt
 | A3 | Raden peker på objektet med navn, ikke id. |
 | A9/B3 | Tastaturvalg (`a11y_tool_pick`) går forbi `adopt`. |
 
+Spikene er nå regresjonstester: `cas_input_parity.rs` (CAS mot Utforsk) og `cas_all_tools.rs`
+(hvert verktøy gir én rad som leses inn igjen til det samme og slettes med alt den laget).
+
+### Fra 0M (agentens forslag, ikke vedtatt)
+- **Å4 venter på et valg.** En glider radene regner med, gjør parametere til tall:
+  `f(x) := a x^2 + b` og så `Løs(f(1) = 3, f(2) = 9; a, b)` feiler. En glider laget ved Enter kan
+  ikke skilles fra en eleven laget uten et nytt felt i filen. Til valget er tatt, står en rad med
+  udefinerte navn uvist, som på main (`SLIDERS_ON_ENTER` i `cas_rows.rs`).
+- **Raden lager det samme som teksten, ikke mer.** Skrevet `Mangekant(A, B, C)` lager ikke sidene,
+  og `RegulærMangekant` lager ikke hjørnene, så verktøyet beholder dem heller ikke (avvik fra
+  parentesen over). Skjæringspunkt nr. 2 og hjørnene til et bilde beholdes og går med raden.
+- **CAS-kommandoer tegner ikke:** `Nullpunkt(f)`, `Ekstremalpunkt(f)` og `Tangent(1, x^2)` svarer
+  med løsningene og lager ingen punkter ved Enter, selv om Utforsk gjorde det.
+- **Rader holder objektets id** i minnet; filen bruker fortsatt navn (`CasRow.graphics`).
+
 ## Bølger
 
 Maks tre byggende agenter samtidig. Filer med én eier per bølge.
