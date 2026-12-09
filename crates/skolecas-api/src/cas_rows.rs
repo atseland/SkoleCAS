@@ -902,6 +902,36 @@ fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
     }
 }
 
+/// En funksjonsdefinisjon som bruker glidere (`f(x) := a x^3`), svarer med glidernavnene som
+/// symboler, slik Utforsk viste definisjonen (R2, orkestratorens valg 2026-12-09). Bare svaret
+/// som vises, endres: det raden gir videre (`result`), har fortsatt verdiene, så `f(2)` og
+/// `Løs(…)` regner som før. Andre definisjoner (`b := 2a`) svarer med verdien (agentens forslag).
+fn with_parameters(
+    saved: &Row,
+    full: &Expr,
+    outcome: Outcome,
+    sliders: &[u64],
+    c: &Construction,
+    cas: &SymbolicCas,
+    definitions: &Definitions,
+) -> Outcome {
+    if outcome.error.is_some()
+        || sliders.is_empty()
+        || !matches!(full, Expr::Assign { params: Some(_), .. })
+    {
+        return outcome;
+    }
+    let mut without = definitions.clone();
+    for o in sliders.iter().filter_map(|id| c.get(ObjectId(*id))) {
+        without.remove(&o.name);
+    }
+    let symbolic = run(saved.mode, full.clone(), c, cas, &without);
+    if symbolic.error.is_some() || symbolic.output.is_none() {
+        return outcome;
+    }
+    Outcome { lines: symbolic.lines, output: symbolic.output, decimal: symbolic.decimal, ..outcome }
+}
+
 /// La senere rader se det raden definerer. En rad uten svar skygger for navnet.
 fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcome {
     definitions.remove(name);
@@ -1068,6 +1098,12 @@ fn compute_with(
                         figure.extend(inherited.into_iter().flatten().cloned());
                     }
                 }
+                let outcome = match (&full, sequence.is_none() && !is_figure) {
+                    (Some(full), true) => {
+                        with_parameters(saved, full, outcome, &sliders, c, cas, definitions)
+                    }
+                    _ => outcome,
+                };
                 let outcome = match defines(&saved.input, saved.mode, &expr) {
                     Some((name, function)) => {
                         locals.insert(name.to_owned(), function);

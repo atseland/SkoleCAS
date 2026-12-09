@@ -577,3 +577,23 @@ fn a_redefinition_through_a_row_above_is_circular() {
     assert_eq!(rows[2].error.as_ref().map(|e| e.code.as_str()), Some("circular"));
     assert_eq!(answer_and_graph(&s, 2, "p", 1.0), (3.0, 3.0));
 }
+
+#[test]
+fn a_definition_answers_with_the_slider_names() {
+    // R2: definisjonen står med glideren som symbol; rader som regner, bruker verdien.
+    let mut s = session();
+    let a = ok(&mut s, "a = 1");
+    next(&mut s, "f(x) := a x^3", CasMode::Exact);
+    next(&mut s, "f(2)", CasMode::Exact);
+    next(&mut s, "h(x) = a x^3", CasMode::Exact);
+    assert_eq!(outputs(&s), ["f(x) = a*x^3", "8", "h(x) = a*x^3"]);
+    // Glideren dras: grafen og raden som regner, følger.
+    s.set_slider(a.id, 2.0, None);
+    assert_eq!(outputs(&s), ["f(x) = a*x^3", "16", "h(x) = a*x^3"]);
+    assert_eq!(s.construction().eval_function(ObjectId(named(&s, "f").id), &[2.0]), Some(16.0));
+    // Løs med parametrene som ukjente virker som før når de ikke er glidere.
+    let mut s = session();
+    next(&mut s, "g(x) := c x^2 + d", CasMode::Exact);
+    let solved = next(&mut s, "Løs(g(1) = 3, g(2) = 9; c, d)", CasMode::Exact);
+    assert_eq!(solved, "c = 2, d = 1");
+}
