@@ -127,6 +127,50 @@ describe("CAS-flaten: funn fra reviewen", () => {
     return release;
   }
 
+  /** Merkene ved øyene: `dash|shape`, og om merket er en strek (`line`) eller en figur (`shape`). */
+  const badges = () =>
+    t.page.locator(".cas-row .pattern-badge").evaluateAll((all) =>
+      all.map((b) => ({
+        key: `${b.dataset.patternDash}|${b.dataset.patternShape}`,
+        kind: b.querySelector("circle, rect") && !b.querySelector("path[stroke-width='3']") ? "shape" : "line",
+      })),
+    );
+
+  // U10: punktmerket hører til objektet, ikke til plassen blant de synlige punktene.
+  it("U10: B beholder merket når A skjules", async () => {
+    await t.casTypeAll("A := (1, 2)", "B := (3, 4)");
+    await t.until(async () => (await t.casRows()).every((r) => r.shown), "punktene vises");
+    await t.idle();
+    const before = await badges();
+    assert.equal(before.length, 2);
+    assert.notEqual(before[0].key, before[1].key, "punktene har ulikt merke");
+    await t.casShow(1, false);
+    await t.idle();
+    const after = await badges();
+    assert.equal(after.length, 1, "bare B har merke");
+    assert.equal(after[0].key, before[1].key, "B byttet merke da A ble skjult");
+  });
+
+  // U7: merket ved raden er det som tegnes: eksplisitt stil teller, og heltrukken strek er ikke en prikk.
+  it("U7: merket følger den endelige stilen, og en heltrukken strek er ikke en prikk", async () => {
+    await t.casTypeAll("A := (1, 2)", "s := Linjestykke((0, 0), (1, 1))");
+    await t.until(async () => (await t.casRows()).every((r) => r.shown), "objektene vises");
+    const [a, s] = [(await t.named("A")).id, (await t.named("s")).id];
+    await t.rpc("update_object", { ids: [a], patch: { pointStyle: "ring" } });
+    await t.rpc("update_object", { ids: [s], patch: { dash: "dotted", color: "--obj-2" } });
+    await t.casType("f(x) := x");
+    await t.until(async () => (await t.casRows()).every((r) => r.shown), "alt vises");
+    await t.reload();
+    await t.casOpen();
+    await t.idle();
+    const marks = await badges();
+    assert.equal(marks.length, 3, JSON.stringify(marks));
+    assert.equal(marks[0].key.split("|")[1], "ring", "punktet tegnes som ring, ikke etter rekkefølgen");
+    assert.equal(marks[1].key.split("|")[0], "2 4", "den eksplisitte stiplingen står i merket");
+    assert.equal(marks[2].kind, "line", "en heltrukken kurve er en strek, ikke en prikk");
+    assert.equal(marks[2].key.split("|")[0], "solid");
+  });
+
   /** Åpne «Flere» på rad `row` uten å vente på at grensesnittet er ledig (t.casMenu gjør det). */
   async function openMenu(row) {
     await t.casField(row).focus();

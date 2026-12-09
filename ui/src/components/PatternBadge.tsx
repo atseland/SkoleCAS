@@ -15,8 +15,9 @@ export default function PatternBadge(props: { mark: PatternMark; color?: string 
       data-pattern-shape={props.mark.shape}
       style={{ color: stroke() }}
     >
+      {/* En strek (også heltrukken) er en linje; bare punkter er figurer. */}
       <Show
-        when={props.mark.shape !== "dot" || props.mark.dash === null}
+        when={!props.mark.stroke}
         fallback={<path d="M2 12H22" stroke-dasharray={dash()} stroke-width="3" fill="none" stroke="currentColor" />}
       >
         <Shape shape={props.mark.shape} />

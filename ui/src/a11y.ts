@@ -1,11 +1,12 @@
 // Universell utforming i grensesnittet: kunngjøringer til skjermleser, opplest matematikk,
 // mønstre som skiller objekter uten farge, og brukerens ønske om mindre bevegelse.
 // Alle beskrivelser lages i Rust (crates/skolecas-api/src/a11y.rs).
-import { createEffect, createMemo, createRoot, createSignal, onCleanup, type Accessor } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import type { DrawItem, DrawList, ViewId, Viewport } from "./api";
 import { inMotion } from "./calm";
 import { OBJECT_PALETTE } from "./generated/contract";
 import type { ObjectKind } from "./generated/dto";
+import { onNewDocument } from "./documentScope";
 import { objects } from "./state";
 import { language, t } from "./i18n";
 import { patterns, setPatterns } from "./choices";
@@ -164,6 +165,8 @@ export interface PatternMark {
   shape: PatternShape;
   /** Motoren gir selv kurven en strek som ikke følger fargen; mønsteret erstatter den. */
   rotating: boolean;
+  /** Objektet tegnes med strek (kurve, linje, mangekant …), ikke som punkt. */
+  stroke: boolean;
 }
 
 /** Nummeret til fargen i paletten, fra 0. */
@@ -183,22 +186,40 @@ const ROTATING = new Set<ObjectKind>(["function", "equation", "curve", "conic", 
 /**
  * Merket hvert objekt har når valget står på. Kurver får strek etter fargen i paletten. Punkter
  * har ingen palettfarge (frie punkter er svarte, avhengige grå), så de får punktmerke etter tur
- * blant punktene, i rekkefølgen objektene ble laget. Dette er det eneste stedet merket bestemmes:
- * tegningen (2D og 3D) og raden bruker det samme.
+ * etter tur, i rekkefølgen objektene ble laget; et punkt beholder merket så lenge det finnes, så
+ * de andre ikke bytter merke når et punkt skjules eller tas bort (U10). Merket er det mønsteret
+ * gir; det som faktisk tegnes i 2D, kan være annerledes når eleven har valgt stil selv, og det
+ * står i `drawn` (`patterned`).
  */
+const shapes = new Map<number, PatternShape>();
+onNewDocument(() => shapes.clear());
+
+/** Merket punktet `id` har; et nytt punkt får det første merket som ikke er i bruk. */
+function shapeOf(id: number): PatternShape {
+  let shape = shapes.get(id);
+  if (!shape) {
+    const used = new Set(shapes.values());
+    shape = SHAPES.find((s) => !used.has(s)) ?? SHAPES[shapes.size % SHAPES.length];
+    shapes.set(id, shape);
+  }
+  return shape;
+}
+
 const marks = createRoot(() =>
   createMemo(() => {
     const found = new Map<number, PatternMark>();
     if (!patterns()) return found;
-    let points = 0;
-    for (const o of objects()) {
-      if (!o.visible) continue;
+    const all = objects();
+    const present = new Set(all.map((o) => o.id));
+    for (const id of shapes.keys()) if (!present.has(id)) shapes.delete(id);
+    for (const o of all) {
       if (o.kind === "point" || o.kind === "point3") {
-        found.set(o.id, { dash: null, shape: SHAPES[points++ % SHAPES.length], rotating: false });
-      } else if (STROKED.has(o.kind)) {
+        const shape = shapeOf(o.id);
+        if (o.visible) found.set(o.id, { dash: null, shape, rotating: false, stroke: false });
+      } else if (o.visible && STROKED.has(o.kind)) {
         const index = paletteIndex(o.color);
         if (index !== undefined) {
-          found.set(o.id, { dash: DASHES[index], shape: "dot", rotating: ROTATING.has(o.kind) });
+          found.set(o.id, { dash: DASHES[index], shape: "dot", rotating: ROTATING.has(o.kind), stroke: true });
         }
       }
     }
@@ -206,29 +227,55 @@ const marks = createRoot(() =>
   }),
 );
 
-/** Merket til objektet `id`, eller `undefined` når valget står av eller objektet ikke har noe. */
+/** Det som ble tegnet i 2D sist, per objekt: den endelige stilen, med det eleven selv har valgt. */
+const [drawn, setDrawn] = createRoot(() => createSignal<ReadonlyMap<number, PatternMark>>(new Map()));
+let drawnKey = "";
+
+/**
+ * Merket til objektet `id`, eller `undefined` når valget står av eller objektet ikke har noe. Er
+ * objektet tegnet i 2D, er det den endelige stilen som gis, så raden og tegningen viser det samme.
+ */
 export function patternOf(id: number | null | undefined): PatternMark | undefined {
-  return id === null || id === undefined ? undefined : marks().get(id);
+  if (id === null || id === undefined) return undefined;
+  const planned = marks().get(id);
+  return planned && (drawn().get(id) ?? planned);
 }
 
 /** Tegnelisten der objekter i ulike farger også har ulike mønstre, når brukeren har valgt det. */
 export function patterned(list: DrawList): DrawList {
   if (!patterns()) return list;
-  return {
+  const final = new Map<number, PatternMark>();
+  const result: DrawList = {
     items: list.items.map((item): DrawItem => {
       if (!("style" in item) || !("object" in item) || item.object === null) return item;
       const mark = marks().get(item.object);
       if (!mark) return item;
       if (item.type === "point") {
+        final.set(item.object, mark);
         return mark.shape === "dot" ? item : ({ ...item, type: "marker", shape: mark.shape } as DrawItem);
+      }
+      // Et punkt med stil eleven har valgt (ring, kors …), tegnes slik og beholder den.
+      if (item.type === "marker") {
+        final.set(item.object, { ...mark, shape: item.shape });
+        return item;
       }
       if (item.type === "polyline" || item.type === "circle" || item.type === "polygon") {
         // Motorens egen strek på kurver følger ikke fargen, så den byttes; en strek brukeren har
         // valgt på andre objekter står.
         const dash = mark.rotating ? mark.dash : (item.style.dash ?? mark.dash);
+        final.set(item.object, { ...mark, dash });
         return { ...item, style: { ...item.style, dash } };
       }
       return item;
     }),
   };
+  // Raden ved øyet viser det samme som er tegnet. Flere visninger tegner ulike objekter, så det
+  // nye legges til det som står.
+  const merged = new Map([...untrack(drawn), ...final]);
+  const key = JSON.stringify([...merged]);
+  if (key !== drawnKey) {
+    drawnKey = key;
+    setDrawn(merged);
+  }
+  return result;
 }
