@@ -1782,10 +1782,41 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
         }
         let Ok(expr) = graphics_source(rows, row, c) else { continue };
         let sides = companions(c, rows, id);
-        if c.edit_input(id, expr).is_ok() {
+        if c.edit_input(id, expr.clone()).is_ok() {
             drop_old_sides(c, &sides);
+        } else {
+            // Raden lager flere løsninger av samme kall (`Skjæring(c, l)` med to punkter): alle
+            // oppdateres, ikke bare det første (M5).
+            let group: Vec<ObjectId> =
+                std::iter::once(id).chain(other_solutions(c, id, &sides)).collect();
+            let _ = c.edit_input_all(&group, expr);
         }
     }
+}
+
+/// De av `companions` som er andre løsninger av samme kall som `main` (`Skjæring(c, f, 2)` ved
+/// siden av `Skjæring(c, f, 1)`), i rekkefølgen av løsningsnummeret.
+fn other_solutions(c: &Construction, main: ObjectId, companions: &[ObjectId]) -> Vec<ObjectId> {
+    let call = |id: ObjectId| {
+        let name = c.get(id)?.name.clone();
+        let expr = c.definition_expr(id).ok()?;
+        match value_of(&expr, &name).unwrap_or(&expr) {
+            Expr::Call { name, args } => Some((name.clone(), args.clone())),
+            _ => None,
+        }
+    };
+    let Some((command, _)) = call(main) else { return Vec::new() };
+    let index = |args: &[Expr]| match args.last() {
+        Some(Expr::Number(n)) => skolecas_expr::eval_f64(&Expr::Number(n.clone()), &skolecas_expr::EmptyEnv)
+            .unwrap_or(0.0),
+        _ => 0.0,
+    };
+    let mut found: Vec<(f64, ObjectId)> = companions
+        .iter()
+        .filter_map(|id| call(*id).filter(|(n, _)| *n == command).map(|(_, a)| (index(&a), *id)))
+        .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found.into_iter().map(|(_, id)| id).collect()
 }
 
 /// Sidene til en mangekant som har fått andre hjørner, og som ingen mangekant har lenger, går

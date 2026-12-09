@@ -168,3 +168,27 @@ fn m4_deleting_a_point_row_takes_what_the_dependent_rows_own() {
     assert_eq!(names(&s).len(), 7);
     assert_eq!(inputs(&s).len(), 4);
 }
+
+fn point_of(s: &Session, name: &str) -> (f64, f64) {
+    match &s.construction().objects().find(|o| o.name == name).expect(name).value {
+        skolecas_geo::GeoValue::Point(p) => (p.x, p.y),
+        other => panic!("{name}: {other:?}"),
+    }
+}
+
+#[test]
+fn m5_editing_a_row_with_two_solutions_updates_both_points() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "c := Sirkel((0, 0), 5)");
+    eval(&mut s, 2, "l := Linje((-9, 3), (9, 3))");
+    eval(&mut s, 3, "m := Linje((-9, 4), (9, 4))");
+    eval(&mut s, 4, "E := Skjæring(c, l)");
+    assert_eq!(names(&s), ["c", "l", "m", "E", "A"]);
+    assert!((point_of(&s, "E").1 - 3.0).abs() < 1e-9 && (point_of(&s, "A").1 - 3.0).abs() < 1e-9);
+    eval(&mut s, 4, "E := Skjæring(c, m)");
+    assert!((point_of(&s, "E").1 - 4.0).abs() < 1e-9, "E står på {:?}", point_of(&s, "E"));
+    assert!((point_of(&s, "A").1 - 4.0).abs() < 1e-9, "A står på {:?}", point_of(&s, "A"));
+    // Raden eier fortsatt begge punktene: sletting tar dem med.
+    assert!(s.cas_delete(4));
+    assert_eq!(names(&s), ["c", "l", "m"]);
+}

@@ -760,6 +760,48 @@ impl Construction {
         })
     }
 
+    /// Som [`Self::edit_input`] for en rad som eier alle løsningene av en kommando (`E :=
+    /// Skjæring(c, l)` med to punkter): `ids` er objektene, løsning for løsning (det første får
+    /// navnet i uttrykket). Hver av dem får sin løsning i den nye kommandoen. Gir kommandoen flere
+    /// løsninger enn det er objekter, lages de som mangler; færre, går de overflødige (eller
+    /// skjules når noe bygger på dem). Alt eller ingenting.
+    pub fn edit_input_all(&mut self, ids: &[ObjectId], expr: Expr) -> Result<(), GeoError> {
+        let Some((&first, _)) = ids.split_first() else { return Ok(()) };
+        self.transaction(|c| {
+            let found = match c.classify(&expr)? {
+                Intent::Commands(found) => found,
+                Intent::Graph(kind, graph_ids) => {
+                    let (from, to) = WHOLE_LINE;
+                    graph::definitions(&c.state, kind, &graph_ids, from, to)
+                }
+                _ => return c.edit_input(first, expr),
+            };
+            if found.is_empty() {
+                return Err(no_points());
+            }
+            let old = c.state.get(first)?.name.clone();
+            if let Expr::Assign { name, .. } = &expr
+                && *name != old
+            {
+                c.rename(first, name)?;
+            }
+            for (id, definition) in ids.iter().zip(&found) {
+                c.redefine(*id, definition.clone())?;
+            }
+            for definition in found.iter().skip(ids.len()) {
+                c.add_with_companions(None, definition.clone())?;
+            }
+            for &id in ids.iter().skip(found.len()) {
+                if c.deletion_set(&[id]).len() == 1 {
+                    c.delete(id)?;
+                } else {
+                    c.set_visible(id, false)?;
+                }
+            }
+            Ok(())
+        })
+    }
+
     /// Kopi av et objekt, med nytt navn.
     pub fn duplicate(&mut self, id: ObjectId) -> Result<ObjectId, GeoError> {
         let object = self.state.get(id)?;
