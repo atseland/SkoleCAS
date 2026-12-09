@@ -177,7 +177,10 @@ fn rows_and_symbolic_objects_survive_saving() {
     // Filen har navnet; id-en regnes ut på nytt ved åpning.
     let without_ids = |s: &Session| {
         let mut rows = s.cas_rows();
-        rows.iter_mut().for_each(|r| r.object = r.object.map(|_| 0));
+        rows.iter_mut().for_each(|r| {
+            r.object = r.object.map(|_| 0);
+            r.owns.iter_mut().for_each(|id| *id = 0);
+        });
         rows
     };
     assert_eq!(without_ids(&loaded), without_ids(&s));

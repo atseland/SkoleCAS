@@ -748,10 +748,13 @@ fn predicate_truth(result: &Expr) -> Option<bool> {
         Expr::Assign { params: None, .. } => result.assigned_value()?,
         other => other,
     };
-    match skolecas_expr::eval_f64(value, &skolecas_expr::EmptyEnv).ok()? {
-        v if v == 1.0 => Some(true),
-        v if v == 0.0 => Some(false),
-        _ => None,
+    let v = skolecas_expr::eval_f64(value, &skolecas_expr::EmptyEnv).ok()?;
+    if v == 1.0 {
+        Some(true)
+    } else if v == 0.0 {
+        Some(false)
+    } else {
+        None
     }
 }
 
