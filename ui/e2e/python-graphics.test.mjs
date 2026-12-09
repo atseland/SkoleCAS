@@ -101,6 +101,10 @@ test("ny sending av samme navn oppdaterer listen, og dialogen sier det", async (
   assert.equal(list.id, before.id);
   assert.match(list.text, /20\.5/);
   assert.equal((await names()).filter((n) => n === "måling").length, 1);
+  // R-d (brukerens valg 2026-12-09, Q10): en ny sending er ingen ny definisjon.
+  const cas = await app.rpc("cas_rows");
+  assert.equal(cas.length, 3);
+  assert.ok(cas.every((r) => !r.error), JSON.stringify(cas.map((r) => r.error)));
 });
 
 test("avkryssing og utsnittsvalget følger med til motoren", async () => {

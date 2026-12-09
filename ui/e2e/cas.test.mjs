@@ -113,7 +113,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.rpc("open", {});
     await t.until(async () => (await rows()).length === 5, "filen er åpnet");
     assert.equal((await rows())[3].interpretation?.reading, "definition");
-    assert.deepEqual((await outputs()).slice(3), ["x = 5", "6"]);
+    assert.deepEqual((await outputs()).slice(3), ["x := 5", "6"]);
   });
 
   it("lappen byttes mellom definisjon og likning, og kan nås med tastatur", async () => {
@@ -310,8 +310,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     const [x, y] = list.items.find((i) => i.object === id).points[0];
     assert.ok(Math.abs(y - 6 * x) < 1e-9);
 
-    // En ny rad med f tar over objektet f (C8b), og g følger.
-    await t.type("f(x) = a x^3");
+    // Endres rad 1, endres f, og g under den følger (R-c, brukerens valg 2026-12-09, Q10).
+    await t.casEnter(1, "f(x) = a x^3");
     await t.until(async () => (await g()).exactValue.text === "9*x^2", "at g følger f");
 
     // Eksakt er standard; Numerisk er dekket av testen for Neste steg.

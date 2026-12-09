@@ -698,3 +698,17 @@ fn a_figure_follows_an_edited_name() {
     assert!(s.cas_delete(3));
     assert_eq!(outputs(&s)[1], "x^2 + y^2 = 9");
 }
+
+#[test]
+fn a_sheet_that_is_edited_again_is_no_new_definition() {
+    // R-d (brukerens valg 2026-12-09, Q10): regnearket oppdaterer sine egne objekter.
+    let mut s = session();
+    for text in ["3", "4"] {
+        s.with_rows(|s| s.sheet_set("A1", text).unwrap());
+        s.with_rows(|s| s.sheet_set("B1", "=A1*2").unwrap());
+    }
+    s.with_rows(|s| s.eval_input("P = (A1, B1)"));
+    s.with_rows(|s| s.sheet_set("A1", "5").unwrap());
+    let rows = s.cas_rows();
+    assert!(rows.iter().all(|r| r.error.is_none() && r.defined_in.is_none()), "{rows:?}");
+}

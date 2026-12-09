@@ -72,28 +72,27 @@ Orkestratorens valg:
   Agentens forslag: meldingen nevner ikke det raden selv eier (sider, hjørner, nye punkter), og de
   nye punktene til en rad som går med, slettes når ingen annen rad bruker dem. En regnerad uten
   objekt (`Avstand(A, B)`) står igjen.
-- **Redefinisjon (C8b, orkestratorens valg 2026-12-09):** en ny rad `f(x) := …` når en tidligere
-  rad viser f, tar over f. Objektet endres på stedet, så det som bygger på f, følger med, og
-  meldingen «f ble endret» har angre. Den gamle raden står som historikk uten øye, med «Erstattet
-  av rad n» (`CasRowDto::replaced_by`, utledet av hvilken rad som viser objektet, ikke lagret).
-  Angre gir den gamle raden f tilbake. Agentens forslag: bare en *senere* rad tar over, og bare et
-  objekt en rad viser; et objekt uten rad gir fortsatt `nameTaken`. Det som bygger på f, følger
-  objektet også når radene regnes ut på nytt (`graphics_source` setter ikke inn den gamle teksten
-  når en rad viser navnet).
-- **Radene over følger et navn som endres (R1, C8b-b, orkestratorens valg 2026-12-09):** når et
-  objekt endres, regnes radene som bygger på navnet, ut på nytt, så svar og graf alltid stemmer,
-  som når en glider dras. `f(x) := x^2`, `g(x) := f(x) + 1`, `f(x) := x^2 + 3` gir g med den nye f;
-  `a := 3`, `p(x) := a x^2`, `a := 5` gir p med a = 5 i både svar og graf. Regelen har én eier,
-  `Scope` i `cas_rows.rs`, som både svaret (`compute`) og objektet (`graphics_source`) spør.
-  Agentens forslag: den siste raden som definerer et navn uten objekt, gjelder for alle radene
-  etter den første definisjonen, og de tidligere definisjonsradene står med «Erstattet av rad n».
-  En rad som definerer navnet på nytt, regner selv med verdien før (`a := a + 1`). Bygger den nye
-  definisjonen på navnet gjennom en rad over (`a := p(2)` etter `p(x) := a x^2`), gir den feilen
-  `circular`, og radene over regner med den gamle. `a = 5` uten `:=` er fortsatt en likning til
-  eleven velger. Endres eller slettes en definisjon, oppdateres objektene fra den første raden som
-  definerer navnet (`Scope::reach`). «Erstattet av rad n» krever nå at den senere raden definerer
-  navnet; et objekt som bare har fått navnet ved visning (`f(x) + 1` blir g), tar ikke over.
-  Rader som bygger en følge (`a(1) := 1`, `a(n) := a(n-1) + 2`), er ikke nye definisjoner av a.
+- **Ett navn har én definisjon (Q10, brukerens valg 2026-12-09; erstatter C8b og R1):**
+  - R-a: en rad som definerer et navn som alt er definert i en rad over (`:=`, `f(x) = …`,
+    `a(1) := …` unntatt følger), gir feilen «f er alt definert i rad n» (`cas.alreadyDefined`) med
+    en knapp som går til rad n. Feilen og `CasRowDto::defined_in` utledes hver gang og lagres ikke;
+    en fil med to definisjoner av samme navn åpnes, og den senere raden viser feilen.
+  - R-b: en rad ser bare oppover. Et navn som bare er definert lenger ned, er et fritt symbol
+    (`Løs(f(1) = 3, f(2) = 9; a, b)` med frie a og b virker), og grafen følger samme regel som
+    svaret (`Locals` i `cas_rows.rs`, som både `compute` og `graphics_source` spør).
+  - R-c: dras en glider eller et punkt, eller endres en rad, regnes radene under på nytt.
+  - R-d: følger (`a(1) := 1`, `a(n) := …`) er én definisjon. Python og regneark som kjøres på nytt,
+    oppdaterer sine egne objekter og er ingen ny definisjon.
+  - R-e: overtakelsen (`replaced_by`, «Erstattet av rad n», «f ble endret») og R1 er fjernet.
+    R2 og R3 gjelder som før.
+  - `a = 5` uten `:=`: er a ikke definert over, spør raden som før («Definer a = 5» / «Likning i a»);
+    er a definert over, er raden en påstand (`sann`/`usann`) med merknaden «a er definert i rad n»
+    og en knapp til raden; er a bare definert under, spør raden, og velges «Definer», får den
+    senere definisjonen feilen. `f(x) = …` med f definert over spør fortsatt.
+  - Agentens forslag: filer åpnes uten migrering. Objekter uten rad (eldre filer) får rader i
+    avhengighetsrekkefølge ved innlasting, nederst, så en CAS-rad over dem ser navnene deres som
+    frie symboler.
+  - C8b og R1 (orkestratorens valg tidligere 2026-12-09) er erstattet av dette.
 - **Definisjoner med glidere står med glidernavnet (R2, B2-a, orkestratorens valg 2026-12-09):**
   `f(x) := a x^3` og `f(x) = a x^3` svarer `f(x) = a x^3`, slik Utforsk viste definisjonen. Rader
   som regner (`f(2)`, `Løs(…)`, `Nullpunkt(f)`), bruker verdiene som før, og følger glideren.
