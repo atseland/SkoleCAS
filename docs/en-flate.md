@@ -70,8 +70,9 @@ Orkestratorens valg:
 ### Fra 0M (agentens forslag; Å4 og mangekanter er avgjort over)
 - **Å4 venter på et valg.** En glider radene regner med, gjør parametere til tall:
   `f(x) := a x^2 + b` og så `Løs(f(1) = 3, f(2) = 9; a, b)` feiler. En glider laget ved Enter kan
-  ikke skilles fra en eleven laget uten et nytt felt i filen. Til valget er tatt, står en rad med
-  udefinerte navn uvist, som på main (`SLIDERS_ON_ENTER` i `cas_rows.rs`).
+  ikke skilles fra en eleven laget uten et nytt felt i filen. En rad med udefinerte navn står
+  uvist (`SLIDERS_ON_ENTER` i `cas_rows.rs`), og etter valget over spør raden med «Lag glidere»
+  (`CasRowDto::undefined_names`, 0R R7).
 - **Raden lager det samme som teksten, ikke mer.** Skrevet `Mangekant(A, B, C)` lager sidene, og
   `RegulærMangekant` lager hjørnene, som verktøyet (orkestratorens valg i 0R, R5; geo
   `add_with_companions`). Raden eier sidene, hjørnene, skjæringspunkt nr. 2 og hjørnene til et
