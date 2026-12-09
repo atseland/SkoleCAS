@@ -38,7 +38,7 @@ describe("Tall og vinkler i alle delapper", () => {
   const signs = (scope) =>
     scope.locator(".result-line").evaluateAll((all) => all.map((e) => e.dataset.sign));
 
-  it("forklarer desimalkomma i Graf, CAS, Kalkulator, Sannsynlighet og Regneark", async () => {
+  it("forklarer desimalkomma i CAS, Kalkulator, Sannsynlighet og Regneark", async () => {
     await enter(algebra(), "f(x) = 100*1,03^x");
     await t.page.getByRole("alert").getByText(HELP("1.03")).waitFor();
     assert.equal((await t.objects()).length, 0);
@@ -64,14 +64,15 @@ describe("Tall og vinkler i alle delapper", () => {
   });
 
   it("viser 1000·1.03^10 både eksakt og som desimaltall", async () => {
+    // Objektet har begge formene; Utforsk viste dem som to linjer, CAS-raden viser desimaltallet.
     await t.type("a = 1000*1.03^10");
-    const row = t.page.locator("[data-row]").first();
-    await t.until(async () => (await signs(row)).join() === "equals,approx", "to linjer i algebra");
+    const signsOf = async (name) => (await t.named(name))?.result.map((r) => r.sign).join();
+    await t.until(async () => (await signsOf("a")) === "equals,approx", "to former for objektet");
     assert.equal((await t.named("a")).result[1].value.text, "1343.916379");
 
     await t.app("CAS");
-    await enter(cas(1), "1000*1.03^10");
-    const first = t.page.locator(".cas-row").first();
+    await enter(cas(2), "1000*1.03^10");
+    const first = t.page.locator(".cas-row").nth(1);
     // Brukerens valg 2026-12-07: en CAS-rad med desimaltall svarer med desimaltall.
     await t.until(async () => (await signs(first)).join() === "approx", "desimalsvar i CAS");
 
@@ -94,12 +95,13 @@ describe("Tall og vinkler i alle delapper", () => {
     assert.equal(await badge("grader").count(), 0);
     await unit("degrees");
     await badge("grader").waitFor();
-    await t.until(async () => (await t.named("b")).decimalValue?.text === "0.5", "grader i Graf");
+    await t.until(async () => (await t.named("b")).decimalValue?.text === "0.5", "grader i objektet");
 
     await t.app("CAS");
     await badge("grader").waitFor();
-    await enter(cas(1), "sin(30)");
-    await t.until(async () => (await t.rpc("cas_rows"))[0]?.output?.text === "1/2", "CAS");
+    // Rad 1 er `b = sin(30)`; regnestykket står på rad 2.
+    await enter(cas(2), "sin(30)");
+    await t.until(async () => (await t.rpc("cas_rows"))[1]?.output?.text === "1/2", "CAS");
 
     await t.app("Kalkulator");
     await t.page.getByRole("button", { name: "Grader", exact: true, pressed: true }).waitFor();
@@ -109,9 +111,9 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.press(t.page.getByRole("button", { name: "Radianer", exact: true }));
     await t.app("CAS");
     assert.equal(await badge("grader").count(), 0);
-    await t.until(async () => (await t.rpc("cas_rows"))[0]?.output?.text !== "1/2", "radianer");
+    await t.until(async () => (await t.rpc("cas_rows"))[1]?.output?.text !== "1/2", "radianer");
 
-    for (const app of ["Geometri", "3D", "Graf"]) {
+    for (const app of ["3D", "CAS"]) {
       await t.app(app);
       assert.equal(await badge("grader").count(), 0);
     }

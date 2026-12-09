@@ -11,7 +11,7 @@ describe("3D", () => {
     await t.reset();
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
-    // 3D åpner med verktøyene, som Geometri; testene skriver i algebrafeltet.
+    // 3D åpner med verktøyene; testene skriver i Utforsk.
     await t.show("Utforsk");
   });
   afterEach(async () => {

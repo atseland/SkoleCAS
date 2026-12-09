@@ -66,7 +66,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
     await t.type("B = (3, 1)");
     await t.type("s = Linjestykke(A, B)");
     // En valgt rad har forslag, som ikke skal hentes for hvert steg.
-    await t.page.locator("[data-row]").first().click();
+    await t.casField(1).focus();
     await t.idle();
     const sent = record();
     const from = await t.screen(0, 0);
@@ -125,7 +125,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
   it("henter forslag igjen når noe annet endres mens en glider animeres", async () => {
     await t.type("a = 1");
     await t.type("A = (a, 0)");
-    await t.page.locator("[data-row]").nth(1).click();
+    await t.casField(2).focus();
     await t.idle();
     const sent = record();
     // Grensesnittet blir ikke ledig så lenge animasjonen går, så det ventes på kallene.

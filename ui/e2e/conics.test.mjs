@@ -49,15 +49,16 @@ describe("Kjeglesnitt og 3D", () => {
     const ellipse = await only("conic");
     assert.deepEqual(ellipse.conic, { subtype: "ellipse", general: false });
 
-    // Generell form velges fra menyen på raden.
-    const row = t.page.locator("[data-row]").first();
-    await t.page.getByRole("button", { name: `Meny for ${ellipse.text}` }).click();
-    await t.page.getByRole("menuitem", { name: "Vis generell form" }).click();
-    await t.until(async () => (await only("conic")).conic.general, "generell form");
-    await t.until(async () => (await row.innerText()).includes("36"), "likningen i raden");
-
     const [said] = await t.rpc("a11y_describe", { ids: [ellipse.id], language: "nb" });
     assert.match(said, /^Ellipsen .* med sentrum \(0, 0\) og halvakser 3 og 2; likning/);
+  });
+
+  // venter på M1: valget av form for et kjeglesnitt fantes bare i menyen på raden i Utforsk.
+  it("viser den generelle formen fra menyen på CAS-raden", { todo: "venter på M1" }, async () => {
+    await t.type("x^2/9 + y^2/4 = 1");
+    await t.casMenuItem(1, "Vis generell form");
+    await t.until(async () => (await only("conic")).conic.general, "generell form");
+    await t.until(async () => (await t.casLine(1).innerText()).includes("36"), "likningen i raden");
   });
 
   it("holder ellipsen gjennom punktet mens et brennpunkt dras", async () => {

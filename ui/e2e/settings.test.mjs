@@ -31,16 +31,12 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
   const choose = (box, label, option) =>
     box.getByRole("combobox", { name: label, exact: true }).selectOption({ label: option });
 
-  /** Egenskapsdialogen til objektet i algebrafeltet. */
+  /** Egenskapsdialogen til objektet, åpnet fra CAS-raden som definerer det. */
   async function properties(name) {
     await t.idle();
-    const { text } = await t.named(name);
-    await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
-    await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
-    const box = t.properties();
-    await box.waitFor();
-    await t.idle();
-    return box;
+    const row = (await t.casRows()).findIndex((r) => r.defines === name) + 1;
+    assert.ok(row > 0, `ingen CAS-rad definerer ${name}`);
+    return t.casProperties(row);
   }
 
 
@@ -54,7 +50,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     });
     assert.equal((await t.rpc("view_state")).settings.answerForm, "decimal");
     assert.equal(await value("a"), "0.667");
-    const row = t.page.locator("[data-row]").first();
+    const row = t.casLine(1);
     await t.until(async () => (await row.innerText()).includes("0.667"), "avrundingen i raden");
     assert.ok(!(await row.innerText()).includes("0.6666"));
     assert.equal((await t.rpc("document_state")).dirty, true);
@@ -99,7 +95,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       // Alle unntatt ett er av; den siste kan ikke slås av.
       await t.menu("Innstillinger …");
       const box = t.dialog("Innstillinger");
-      for (const name of ["Graf", "Geometri", "3D", "Sannsynlighet", "Kalkulator"]) {
+      for (const name of ["3D", "Sannsynlighet", "Kalkulator"]) {
         await box.getByRole("checkbox", { name, exact: true }).uncheck();
       }
       await box.getByRole("checkbox", { name: "CAS", exact: true }).dispatchEvent("click");
@@ -127,7 +123,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
   it("Esc på tilbakeknappen lukker Egenskaper", async () => {
     await t.type("A = (1, 2)");
     const box = await properties("A");
-    await t.page.getByRole("button", { name: "Utforsk" }).first().focus();
+    await t.page.getByRole("button", { name: "Tilbake til CAS" }).first().focus();
     await t.page.keyboard.press("Escape");
     await box.waitFor({ state: "detached" });
   });
@@ -255,12 +251,13 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       const at = await centre();
       return at && Math.abs(at[0]) < 1e-6 && Math.abs(at[1]) < 1e-6;
     }, "utgangsutsnittet");
-    await t.show("CAS");
+    // En annen delapp, så åpningen må hente CAS tilbake (før: lagret i Geometri, byttet til Graf).
+    await t.app("Kalkulator");
 
     await t.page.keyboard.press("Control+o");
     await t.until(async () => (await t.objects()).length === 1, "åpningen");
     // Delappen og utsnittet kommer tilbake.
-    await t.tabs().getByRole("tab", { name: "Geometri", exact: true, selected: true }).waitFor();
+    await t.tabs().getByRole("tab", { name: "CAS", exact: true, selected: true }).waitFor();
     // Koordinatene regnes ut når pekeren flyttes, så utsnittet må være på plass først.
     await t.idle();
     const box = await t.canvas().boundingBox();
@@ -272,7 +269,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     }, "det lagrede utsnittet i visningen");
   });
 
-  it("skjuler objekter etter vilkår og endrer flere samtidig", async () => {
+  it("skjuler objekter etter vilkår", async () => {
     await t.type("A = (1, 1)");
     await t.type("B = (2, 1)");
     await t.type("k = 1");
@@ -300,30 +297,27 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await box.getByRole("button", { name: "Ferdig" }).click();
     await box.waitFor({ state: "detached" });
 
-    // Cmd på macOS og Ctrl ellers merker objekter, også med klikk på definisjonen.
-    const rows = t.page.locator("[data-row] .definition");
-    await rows.nth(0).click({ modifiers: ["ControlOrMeta"] });
-    await rows.nth(1).click({ modifiers: ["ControlOrMeta"] });
-    box = await properties("B");
+    // Fargen på prikken i Utforsk (merket med objektets farge) finnes ikke på CAS-raden, som har øyet.
+    await t.reload();
+    // Vilkåret på A er beholdt.
+    const [a] = await t.rpc("object_props", { ids: [(await t.named("A")).id] });
+    assert.equal(a.condition, "k > 2");
+  });
+
+  // venter på M2: merking av flere rader fantes bare i Utforsk.
+  it("endrer flere merkede objekter samtidig", { todo: "venter på M2" }, async () => {
+    await t.type("A = (1, 1)");
+    await t.type("B = (2, 1)");
+    // Cmd på macOS og Ctrl ellers merker radene.
+    await t.casLine(1).click({ modifiers: ["ControlOrMeta"] });
+    await t.casLine(2).click({ modifiers: ["ControlOrMeta"] });
+    const box = await properties("B");
     await t.properties("Egenskaper for 2 objekter").waitFor();
     await box.getByRole("tab", { name: "Utseende" }).click();
     await choose(box, "Punktmerke", "Kryss");
     await box.getByRole("button", { name: "Ferdig", exact: true }).click();
     await box.waitFor({ state: "detached" });
     for (const name of ["A", "B"]) assert.equal((await t.drawn(name, "marker")).length, 1, name);
-    // Egne farger vises også på merket i algebrafeltet.
-    await t.rpc("update_object", { ids: [(await t.named("B")).id], patch: { color: "#123456" } });
-    await t.reload();
-    const dot = t.page.getByRole("button", { name: `Skjul ${(await t.named("B")).text}` });
-    // Merket er en figur med fargen som strek (kryss, ring) eller fyll.
-    const colours = await dot.evaluate((e) => {
-      const shape = getComputedStyle(e.querySelector("svg > :not(title)"));
-      return [shape.stroke, shape.fill];
-    });
-    assert.ok(colours.includes("rgb(18, 52, 86)"), colours.join(" | "));
-    // Vilkåret på A er beholdt.
-    const [a] = await t.rpc("object_props", { ids: [(await t.named("A")).id] });
-    assert.equal(a.condition, "k > 2");
   });
 
   it("skraverer ulikheter", async () => {

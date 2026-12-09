@@ -159,7 +159,11 @@ describe("Layout og navigasjon", () => {
     // Prikken som ren skive; med mønstre (standard) tegnes formen i stedet.
     await t.page.evaluate(() => localStorage.setItem("skolecas.patterns", "off"));
     await t.reload();
-    await t.type("f(x) = x^2");
+    // Prikken står på radene i Utforsk, som bare finnes i 3D (CAS-raden har øyet).
+    await t.app("3D");
+    await t.page.locator(".space[data-quality]").waitFor();
+    await t.show("Utforsk");
+    await t.type("P = (1, 2, 3)");
     const look = (locator) =>
       locator.evaluate((e) => {
         const css = getComputedStyle(e);
@@ -173,10 +177,8 @@ describe("Layout og navigasjon", () => {
 
   it("viser objektets egen farge i feltet for egendefinert farge", async () => {
     await t.typeAll("f(x) = x", "g(x) = x + 1", "h(x) = x + 2");
-    const { text, color } = (await t.named("h")) ?? {};
-    await t.press(t.page.getByRole("button", { name: `Meny for ${text}` }));
-    await t.press(t.page.getByRole("menuitem", { name: "Egenskaper …" }));
-    const box = t.properties();
+    const { color } = (await t.named("h")) ?? {};
+    const box = await t.casProperties("h(x) = x + 2");
     await t.press(box.getByRole("tab", { name: "Utseende" }));
     const chosen = await box.locator("input[name=color]:checked").getAttribute("value");
     assert.notEqual(chosen, "--obj-1", String(color));
@@ -338,11 +340,8 @@ describe("Layout og navigasjon", () => {
   it("gir nytt navn fra radmenyen og viser egenskapene med pen tittel", async () => {
     await t.type("f(x) = 0.5*x^2");
     await t.type("g(x) = x");
-    const open = async (item) => {
-      const { text } = await t.named("f");
-      await t.press(t.page.getByRole("button", { name: `Meny for ${text}` }));
-      await t.press(t.page.getByRole("menuitem", { name: item, exact: true }));
-    };
+    // Menyen «Flere» under CAS-raden til f (rad 1).
+    const open = (item) => t.casMenuItem(1, item);
     await open("Egenskaper …");
     const properties = t.properties("Egenskaper for f");
     await t.page.locator(".panelhode-under math").waitFor();
@@ -425,48 +424,49 @@ describe("Layout og navigasjon", () => {
     await box.waitFor();
   });
 
-  it("har en ren tom tilstand i tabellen med vei til algebrafeltet", async () => {
+  it("har en ren tom tilstand i tabellen med vei til inntastingen", async () => {
     await t.show("Verditabell");
     // Tabellen nås fra en funksjon; angres den, står den tomme tilstanden igjen.
     await t.page.keyboard.press("Control+z");
-    await t.page.getByText("Skriv inn en funksjon i Utforsk først.").waitFor();
+    await t.page.getByText("Skriv inn en funksjon i CAS først.").waitFor();
     assert.equal(await t.page.getByRole("table").count(), 0);
     assert.equal(await t.page.getByRole("textbox", { name: "Start" }).count(), 0);
-    await t.press(t.page.getByRole("button", { name: "Gå til Utforsk" }));
-    await t.until(() => input().evaluate((e) => e === document.activeElement), "fokus i algebrafeltet");
+    await t.press(t.page.getByRole("button", { name: "Skriv en funksjon" }));
+    await t.until(() => input().evaluate((e) => e === document.activeElement), "fokus i CAS-inntastingen");
   });
 
   describe("justerbar panelbredde", () => {
     const splitter = () => t.page.getByRole("separator", { name: "Bredden på panelet" });
     const now = async () => Number(await splitter().getAttribute("aria-valuenow"));
-    const panelWidth = () => t.page.locator(".panel-algebra").evaluate((e) => Math.round(e.getBoundingClientRect().width));
+    // CAS-panelet er standard (580 piksler); Utforsk i Graf var 440.
+    const panelWidth = () => t.page.locator(".panel-cas").evaluate((e) => Math.round(e.getBoundingClientRect().width));
 
     it("har standardbredde og kan flyttes med tastatur, dra og dobbeltklikk", async () => {
       await size(1440, 900);
       await splitter().waitFor();
-      assert.equal(await now(), 440);
-      assert.equal(await panelWidth(), 440);
+      assert.equal(await now(), 580);
+      assert.equal(await panelWidth(), 580);
       await splitter().focus();
       await t.page.keyboard.press("ArrowRight");
-      assert.equal(await now(), 460);
-      assert.equal(await panelWidth(), 460);
+      assert.equal(await now(), 600);
+      assert.equal(await panelWidth(), 600);
       await t.page.keyboard.press("Shift+ArrowLeft");
-      assert.equal(await now(), 380);
+      assert.equal(await now(), 520);
       await t.page.keyboard.press("Home");
       assert.equal(await now(), 280);
       await t.page.keyboard.press("End");
       assert.ok((await now()) <= 1440 - 24 - 12 - 320, "grafikken beholder plass");
       await t.page.keyboard.press("Enter");
-      assert.equal(await now(), 440);
+      assert.equal(await now(), 580);
       // Dra med musen.
       const box = await splitter().boundingBox();
       await t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await t.page.mouse.down();
       await t.page.mouse.move(box.x + box.width / 2 + 100, box.y + box.height / 2, { steps: 4 });
       await t.page.mouse.up();
-      assert.equal(await now(), 540);
+      assert.equal(await now(), 680);
       await splitter().dblclick();
-      assert.equal(await now(), 440);
+      assert.equal(await now(), 580);
     });
 
     it("følger dokumentet, og et nytt dokument får standardbredden", async () => {
@@ -474,14 +474,14 @@ describe("Layout og navigasjon", () => {
       await splitter().focus();
       await t.page.keyboard.press("ArrowRight");
       await t.page.keyboard.press("ArrowRight");
-      assert.equal(await now(), 480);
+      assert.equal(await now(), 620);
       await t.until(
-        async () => (await t.rpc("view_state")).layout?.panels.some((p) => p.id === "algebra" && p.size === 480),
+        async () => (await t.rpc("view_state")).layout?.panels.some((p) => p.id === "cas" && p.size === 620),
         "at bredden er lagret i dokumentet",
       );
       await t.reload();
       await splitter().waitFor();
-      assert.equal(await now(), 480);
+      assert.equal(await now(), 620);
       await t.rpc("new_document");
       await t.reload();
       await splitter().waitFor();

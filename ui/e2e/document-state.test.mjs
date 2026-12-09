@@ -159,20 +159,27 @@ describe("Dokumenttilstand, angring og flyt", () => {
     assert.equal(await input().inputValue(), "");
   });
 
-  it("lar ikke merking og utelatte funksjoner treffe objekter i neste dokument", async () => {
+  it("lar ikke utelatte funksjoner treffe objekter i neste dokument", async () => {
     await t.type("f(x) = x");
-    const row = () => t.page.locator("[data-row]").first();
-    await row().click({ modifiers: ["ControlOrMeta"], position: { x: 40, y: 8 } });
-    await t.page.locator("[data-row].marked").waitFor();
     await t.show("Verditabell");
     const box = () => t.page.getByRole("group", { name: "Funksjoner" }).getByRole("checkbox");
     await box().uncheck();
     await newDocument();
-    await t.show("Utforsk");
+    await t.show("CAS");
     await t.type("g(x) = x");
-    assert.equal(await t.page.locator("[data-row].marked").count(), 0);
     await t.show("Verditabell");
     assert.equal(await box().isChecked(), true);
+  });
+
+  // venter på M2: merking av rader fantes bare i Utforsk.
+  it("lar ikke merking treffe objekter i neste dokument", { todo: "venter på M2" }, async () => {
+    await t.type("f(x) = x");
+    await t.casLine(1).click({ modifiers: ["ControlOrMeta"], position: { x: 40, y: 8 } });
+    await t.page.locator(".cas-row.marked").waitFor();
+    await newDocument();
+    await t.show("CAS");
+    await t.type("g(x) = x");
+    assert.equal(await t.page.locator(".cas-row.marked").count(), 0);
   });
 
   it("spør om lagring når en celle er halvskrevet, og tar den ikke med videre", async () => {
@@ -279,13 +286,15 @@ describe("Dokumenttilstand, angring og flyt", () => {
     assert.equal(await entries.count(), 1);
   });
 
-  it("sier hva som ble slettet sammen med et punkt, og kan angre", async () => {
+  // venter på svar fra orkestratoren: meldingen om det som ble slettet med objektet (flow.deletedOne)
+  // fantes bare i Utforsk, og en CAS-rad som slettes, skjuler objekter som bygger på den.
+  it("sier hva som ble slettet sammen med et punkt, og kan angre", { todo: "CAS mangler meldingen" }, async () => {
     await t.type("A = (0, 0)");
     await t.type("B = (2, 0)");
     await t.type("s = Linjestykke(A, B)");
     const remove = async (name) => {
-      await t.press(t.page.getByRole("button", { name: new RegExp(`^Meny for ${name} =`) }));
-      await t.press(t.page.getByRole("menuitem", { name: /^Slett [A-Za-z]$/ }));
+      const row = (await t.casRows()).findIndex((r) => r.defines === name) + 1;
+      await t.press(t.casLine(row).getByRole("button", { name: `Slett rad ${row}`, exact: true }));
     };
     await remove("A");
     await t.page.locator(".toasts").getByText("Slettet A og 1 objekt som bygde på det: s").waitFor();
@@ -373,9 +382,11 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   // Funksjoner uten verdier og erstattede definisjoner.
 
-  it("sier fra om en funksjon uten verdier, og at en definisjon erstattes", async () => {
+  // venter på svar fra orkestratoren: «ingen graf» (flow.noGraph) og «f ble endret» (flow.redefined)
+  // fantes bare i Utforsk. I CAS gjelder en ny rad med f bare radene etter seg.
+  it("sier fra om en funksjon uten verdier, og at en definisjon erstattes", { todo: "CAS mangler meldingene" }, async () => {
     await t.type("h(x) = 1/0");
-    await t.page.locator("[data-row]").getByText("ingen graf").waitFor();
+    await t.casLine(1).getByText("ingen graf").waitFor();
     await t.type("f(x) = x");
     assert.equal(await toastUndo().count(), 0);
     await t.type("f(x) = x^2");
@@ -384,15 +395,15 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.until(async () => (await t.named("f")).text === "f(x) = x", "den gamle");
   });
 
-  it("sier fra om en funksjon som er for tung å regne ut", async () => {
+  // venter på svar fra orkestratoren: «For tung å regne ut» (flow.tooHeavy) fantes bare i Utforsk.
+  it("sier fra om en funksjon som er for tung å regne ut", { todo: "CAS mangler meldingen" }, async () => {
     // Hvert ledd kaller det forrige, så a_70 går dypere enn taket for dybde.
     await t.rpc("eval_input", { text: "a_1(x) = x + 1" });
     for (let i = 2; i < 70; i++) {
       await t.rpc("eval_input", { text: `a_${i}(x) = a_${i - 1}(x) + 1` });
     }
     await t.type("a_70(x) = a_69(x) + 1");
-    const row = t.page.getByRole("listitem", { name: /^Objekt a_70\(x\)/ });
-    await row.getByText("For tung å regne ut, dobbeltsjekk oppgaven.").waitFor();
+    await (await t.casRowFor("a_70(x) = a_69(x) + 1")).getByText("For tung å regne ut, dobbeltsjekk oppgaven.").waitFor();
   });
 
   // Ugyldige parametre i sannsynlighet.
@@ -415,7 +426,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
   // Skriving og piltaster mens svaret ventes.
 
   for (const [app, command, field] of [
-    ["Graf", "eval_input", input],
+    ["CAS", "cas_eval", input],
     ["Kalkulator", "calc_run", calcField],
   ]) {
     it(`beholder det som skrives mens svaret ventes (${app})`, async () => {
@@ -435,11 +446,11 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   it("sender en redigert rad bare én gang når fokus flyttes før svaret", async () => {
     await t.type("a = 1");
-    await t.press(t.page.locator("[data-row] .definition"));
-    const edit = t.page.getByRole("combobox", { name: "Rediger definisjonen" });
+    // I CAS redigeres raden i sitt eget felt.
+    const edit = t.casField(1);
     await edit.fill("a = 2");
     await t.idle();
-    const held = await hold((call) => call.command === "update_object");
+    const held = await hold((call) => call.command === "cas_eval");
     await edit.press("Enter");
     await held.arrived();
     await input().focus();
@@ -509,7 +520,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     const field = t.field();
     const alerts = t.page.locator(".toasts [role=alert]");
     for (const reason of ["den første", "den andre"]) {
-      await failing("eval_input", reason);
+      await failing("cas_eval", reason);
       await field.fill("a = 1");
       await field.press("Enter");
       await alerts.filter({ hasText: reason }).waitFor();

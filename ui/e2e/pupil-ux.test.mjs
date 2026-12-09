@@ -77,15 +77,8 @@ describe("Elev- og lærerflyt", () => {
       const { graphics: view } = await t.rpc("view_state");
       return view && Math.abs(view.xmin + view.xmax) < 1e-6;
     }, "utsnittet som før");
-
-    // En lang rad som fortsetter utenfor panelet, har et tegn i kanten.
-    await copyRegression(rows);
-    await t.show("Utforsk");
-    const clip = t.page.locator("[data-row]").first().locator(".clip").first();
-    await clip.locator(".clip-mark").waitFor();
-    assert.equal(await clip.getAttribute("data-more"), "true");
-    await clip.locator(".definition").evaluate((e) => (e.scrollLeft = e.scrollWidth));
-    await clip.locator(".clip-mark").waitFor({ state: "hidden" });
+    // Tegnet i kanten av en lang rad i Utforsk (`.clip-mark`) er fjernet med Utforsk: CAS-raden er
+    // et tekstfelt som ruller selv.
   });
 
   it("gir aksene ulik målestokk når dataene krever det, og setter dem tilbake", async () => {
@@ -118,10 +111,7 @@ describe("Elev- og lærerflyt", () => {
     assert.equal(await rows.nth(1).getByText("Ingen reelle løsninger").count(), 0);
     await t.page.locator(".cas-keys").getByText("«Løs» løser en likning").waitFor({ state: "attached" });
     assert.deepEqual(await violations(), []);
-
-    await t.show("CAS");
-    await t.type("Løs(x^2 = -4)");
-    await t.page.locator("[data-row]").getByText("Ingen reelle løsninger.", { exact: false }).waitFor();
+    // Utforsk forklarte den tomme mengden under raden; CAS-raden gjør det ikke (sjekket over).
 
     await t.app("Kalkulator");
     const calc = t.page.getByRole("combobox", { name: "Regnestykke" });
@@ -157,9 +147,7 @@ describe("Elev- og lærerflyt", () => {
       assert.ok(said && !said.includes("*"), said);
     };
 
-    await t.type("Løs(x^2 = -4)");
-    await check(t.page.locator("[data-row] .search-note"));
-
+    // Utforsk viste hintet under raden; i CAS står det bare i kalkulatoren (under).
     await t.app("CAS");
     const field = t.page.getByRole("combobox", { name: "Rad 1", exact: false });
     await field.fill("Løs(x^2 = -4)");
@@ -183,24 +171,27 @@ describe("Elev- og lærerflyt", () => {
     assert.deepEqual(await violations(), []);
   });
 
-  it("samler forslagene i Analyser-menyen, som kan brukes med tastaturet", async () => {
+  it("samler forslagene i menyen «Flere» under CAS-raden, som kan brukes med tastaturet", async () => {
     await t.typeAll("g(x) = x", "f(x) = x^2 - 4");
+    // Knappen står under raden som er valgt (i Utforsk var det Analyser-knappen på raden).
+    const flere = () =>
+      t.page
+        .getByRole("group", { name: "Neste steg for rad 2", exact: true })
+        .getByRole("button", { name: "Flere", exact: true });
     for (const [width, height] of [[800, 600], [1280, 800]]) {
       await size(width, height);
-      const row = t.page.locator("[data-row]").nth(1);
-      await row.focus();
-      const analyze = row.locator("[data-analyze]");
+      await t.casField(2).focus();
+      const analyze = flere();
       await analyze.waitFor();
       const box = await analyze.boundingBox();
-      const edge = await row.boundingBox();
+      const edge = await t.casLine(2).boundingBox();
       assert.ok(box.x + box.width <= edge.x + edge.width + 0.5, `knappen er hel ved ${width}`);
     }
     await size(900, 600);
-    const row = t.page.locator("[data-row]").nth(1);
-    await row.focus();
-    const more = row.locator("[data-analyze]");
+    await t.casField(2).focus();
+    const more = flere();
     await more.click();
-    const menu = t.page.getByRole("menu", { name: /^Analyser/ });
+    const menu = t.page.getByRole("menu", { name: "Flere", exact: true });
     await menu.getByRole("menuitem", { name: "Nullpunkter" }).waitFor();
     assert.deepEqual(await violations(), []);
     await t.page.keyboard.press("Escape");
