@@ -237,6 +237,8 @@ export function render(
         break;
       }
       case "text":
+        // Aksenavnene er bokser i HTML-laget over lerretet (AxisNames).
+        if (item.axis) break;
         text(p, item.style.color, item.style.pointSize, item.text, screen(item.pos), item.style.color !== "--axis-label");
         break;
       case "background":

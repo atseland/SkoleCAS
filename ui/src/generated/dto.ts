@@ -27,11 +27,14 @@ export interface Style {
   pointSize: number;
 }
 
+/** Hvilken akse et aksenavn hører til. */
+export type AxisId = "x" | "y";
+
 /** Ett primitivt tegneelement i verdenskoordinater. */
 export type DrawItem =
   | { type: "polyline"; points: [number, number][]; style: Style; object: number | null }
   | { type: "point"; pos: [number, number]; style: Style; label: string | null; object: number | null; draggable: boolean }
-  | { type: "text"; pos: [number, number]; text: string; style: Style }
+  | { type: "text"; pos: [number, number]; text: string; style: Style; axis?: AxisId }
   | { type: "polygon"; points: [number, number][]; style: Style; object: number | null }
   | { type: "circle"; center: [number, number]; radius: number; style: Style; object: number | null }
   | { type: "marker"; pos: [number, number]; shape: PointStyle; style: Style; label: string | null; object: number | null; draggable: boolean }

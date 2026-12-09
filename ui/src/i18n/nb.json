@@ -59,6 +59,8 @@
   "graphics.redo": "Gjør om",
   "graphics.selected": "Valgt punkt {text}",
   "graphics.coordinates": "Pekerens koordinater",
+  "graphics.axisEdit": "{axis}: {name}. Trykk Enter for å endre",
+  "graphics.axisEditTitle": "Endre navnet",
   "toolcolumn.label": "Konstruksjonsverktøy",
   "toolcolumn.circle": "Sirkel",
   "toolcolumn.tip": "{name} ({key})",

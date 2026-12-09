@@ -151,7 +151,7 @@ impl<'a> Painter<'a> {
             fill_opacity: 0.0,
             point_size: LABEL_PX,
         };
-        self.push(LABEL, layer, DrawItem::Text { pos, text: text.to_owned(), style });
+        self.push(LABEL, layer, DrawItem::Text { pos, text: text.to_owned(), style, axis: None });
     }
 
     fn shape(&mut self, primitive: &GeoPrimitive, draggable: bool) {

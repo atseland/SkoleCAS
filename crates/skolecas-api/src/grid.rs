@@ -3,6 +3,7 @@
 use skolecas_doc::{GraphicsView, GridType};
 use skolecas_expr::format::{nice_step, tick_text};
 
+use crate::dto::AxisId;
 use crate::{DrawItem, DrawList, Style, Viewport};
 
 /// Delinger av hovedruten når finrutenettet vises.
@@ -161,7 +162,7 @@ pub(crate) fn grid_with(vp: &Viewport, view: &GraphicsView) -> DrawList {
     let ink = style("--axis-label", 1.0);
     let origin_visible = x_axis_visible && y_axis_visible;
     let mut text = |pos: [f64; 2], text: String| {
-        items.push(DrawItem::Text { pos, text, style: ink.clone() });
+        items.push(DrawItem::Text { pos, text, style: ink.clone(), axis: None });
     };
 
     // Merkene følger aksen, men blir stående ved kanten når aksen er utenfor utsnittet.
@@ -185,16 +186,19 @@ pub(crate) fn grid_with(vp: &Viewport, view: &GraphicsView) -> DrawList {
             text([5.0 * ux, -15.0 * uy], "0".to_owned());
         }
     }
-    // Aksenavnene står ytterst på aksene.
+    // Aksenavnene står ytterst på aksene. Tomt navn betyr standardnavnet, så en akse har alltid
+    // en boks eleven kan skrive i.
     let width = |t: &str| 8.0 * t.chars().count() as f64 * ux;
-    if !view.x_label.is_empty() {
-        let y = keep_inside(8.0 * uy, ymin, ymax, 4.0 * uy, 28.0 * uy);
-        text([xmax - width(&view.x_label) - 8.0 * ux, y], view.x_label.clone());
-    }
-    if !view.y_label.is_empty() {
-        let x = keep_inside(8.0 * ux, xmin, xmax, 4.0 * ux, width(&view.y_label));
-        text([x, ymax - 18.0 * uy], view.y_label.clone());
-    }
+    let name = |chosen: &str, standard: &str| {
+        Some(chosen.trim()).filter(|n| !n.is_empty()).unwrap_or(standard).to_owned()
+    };
+    let (x_name, y_name) = (name(&view.x_label, "x"), name(&view.y_label, "y"));
+    let y = keep_inside(8.0 * uy, ymin, ymax, 4.0 * uy, 28.0 * uy);
+    let x = keep_inside(8.0 * ux, xmin, xmax, 4.0 * ux, width(&y_name));
+    let at = [xmax - width(&x_name) - 8.0 * ux, y];
+    items.push(DrawItem::Text { pos: at, text: x_name, style: ink.clone(), axis: Some(AxisId::X) });
+    let at = [x, ymax - 18.0 * uy];
+    items.push(DrawItem::Text { pos: at, text: y_name, style: ink.clone(), axis: Some(AxisId::Y) });
 
     DrawList { items }
 }
@@ -252,9 +256,52 @@ mod tests {
         let lines = list.items.iter().filter(|i| matches!(i, DrawItem::Polyline { .. })).count();
         assert_eq!(lines, 18);
         let texts = texts(&list);
-        assert_eq!(texts.len(), 8 + 6 + 1);
+        // Tallmerkene og «0», pluss aksenavnene x og y.
+        assert_eq!(texts.len(), 8 + 6 + 1 + 2);
         assert_eq!(texts.iter().filter(|t| **t == "0").count(), 1);
         assert!(texts.contains(&"-4") && texts.contains(&"3"));
+    }
+
+    fn axis_names(list: &DrawList) -> Vec<(AxisId, &str)> {
+        list.items
+            .iter()
+            .filter_map(|i| match i {
+                DrawItem::Text { axis: Some(axis), text, .. } => Some((*axis, text.as_str())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn axes_are_named_x_and_y_until_the_pupil_chooses() {
+        let vp = viewport(-4.0, 4.0, -3.0, 3.0);
+        assert_eq!(axis_names(&grid(&vp)), [(AxisId::X, "x"), (AxisId::Y, "y")]);
+        let named = GraphicsView {
+            x_label: "t".into(),
+            y_label: "Høyde (m)".into(),
+            ..GraphicsView::default()
+        };
+        assert_eq!(
+            axis_names(&grid_with(&vp, &named)),
+            [(AxisId::X, "t"), (AxisId::Y, "Høyde (m)")]
+        );
+        // Bare mellomrom er ikke et navn.
+        let blank = GraphicsView { x_label: "  ".into(), ..GraphicsView::default() };
+        assert_eq!(axis_names(&grid_with(&vp, &blank))[0], (AxisId::X, "x"));
+        // Uten akser er det ingenting å navngi.
+        let hidden = GraphicsView { axes_visible: false, ..GraphicsView::default() };
+        assert!(axis_names(&grid_with(&vp, &hidden)).is_empty());
+    }
+
+    #[test]
+    fn axis_names_stay_inside_the_view() {
+        let vp = viewport(10.0, 18.0, 20.0, 26.0);
+        for item in &grid(&vp).items {
+            if let DrawItem::Text { pos, axis: Some(_), .. } = item {
+                assert!(pos[0] >= vp.xmin && pos[0] <= vp.xmax && pos[1] >= vp.ymin);
+                assert!(pos[1] <= vp.ymax);
+            }
+        }
     }
 
     #[test]

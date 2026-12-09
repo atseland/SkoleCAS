@@ -292,7 +292,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
           {(key) => (
             <label class="field-row">
               <span>{t(`prefs.${key}`)}</span>
-              <input type="text" maxLength={40} value={graphics()[key]} onInput={(e) => set(key, e.currentTarget.value)} />
+              <input type="text" maxLength={40} placeholder={key === "xLabel" ? "x" : "y"} value={graphics()[key]} onInput={(e) => set(key, e.currentTarget.value)} />
             </label>
           )}
         </For>

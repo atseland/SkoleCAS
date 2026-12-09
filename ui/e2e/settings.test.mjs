@@ -335,6 +335,86 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     for (const name of ["A", "B"]) assert.equal((await t.drawn(name, "marker")).length, 1, name);
   });
 
+  describe("aksenavn i grafikken", () => {
+    const xBox = () => t.page.getByRole("button", { name: /^Navn på x-aksen: / });
+    const yBox = () => t.page.getByRole("button", { name: /^Navn på y-aksen: / });
+    const labels = async () => {
+      const { graphics } = (await t.rpc("view_state")).settings;
+      return [graphics.xLabel, graphics.yLabel];
+    };
+
+    it("står som bokser med x og y, og navnet kan endres med tastaturet", async () => {
+      await t.idle();
+      assert.equal(await xBox().innerText(), "x");
+      assert.equal(await yBox().innerText(), "y");
+      assert.equal(await xBox().getAttribute("aria-label"), "Navn på x-aksen: x. Trykk Enter for å endre");
+      assert.equal(await t.rpc("document_state").then((d) => d.dirty), false);
+
+      // Enter starter redigeringen, og Enter lagrer. Fokus går tilbake til boksen.
+      await xBox().focus();
+      await t.page.keyboard.press("Enter");
+      const field = t.page.getByRole("textbox", { name: "Navn på x-aksen", exact: true });
+      await field.waitFor();
+      assert.equal(await field.inputValue(), "x");
+      await t.page.keyboard.type("tid (s)");
+      await t.page.keyboard.press("Enter");
+      await t.until(async () => (await labels())[0] === "tid (s)", "navnet lagres i dokumentet");
+      assert.equal(await xBox().innerText(), "tid (s)");
+      assert.equal(await t.rpc("document_state").then((d) => d.dirty), true);
+      assert.ok(await xBox().evaluate((el) => el === document.activeElement), "fokus tilbake på boksen");
+
+      // Escape avbryter, og et uendret navn lager ikke en endring.
+      await t.page.keyboard.press("Enter");
+      await field.waitFor();
+      await t.page.keyboard.type("støy");
+      await t.page.keyboard.press("Escape");
+      await field.waitFor({ state: "detached" });
+      assert.equal(await xBox().innerText(), "tid (s)");
+      assert.deepEqual(await labels(), ["tid (s)", ""]);
+
+      // Tom tekst gir standardnavnet igjen.
+      await t.page.keyboard.press("Enter");
+      await field.waitFor();
+      await field.fill("");
+      await t.page.keyboard.press("Enter");
+      await t.until(async () => (await labels())[0] === "", "tomt navn");
+      assert.equal(await xBox().innerText(), "x");
+    });
+
+    it("y-aksen redigeres likedan, og innstillingene viser samme navn", async () => {
+      await yBox().click();
+      await t.page.getByRole("textbox", { name: "Navn på y-aksen", exact: true }).fill("høyde");
+      await t.page.keyboard.press("Enter");
+      await t.until(async () => (await labels())[1] === "høyde", "navnet lagres");
+      await t.menu("Innstillinger …");
+      const box = t.dialog("Innstillinger");
+      await box.getByRole("tab", { name: "Grafikk" }).click();
+      assert.equal(await box.getByRole("textbox", { name: "Navn på y-aksen" }).inputValue(), "høyde");
+      assert.equal(await box.getByRole("textbox", { name: "Navn på x-aksen" }).getAttribute("placeholder"), "x");
+    });
+
+    it("tar bare imot pekeren med Flytt, så de andre verktøyene klikker gjennom", async () => {
+      await t.show("Verktøy");
+      await t.idle();
+      const over = () =>
+        xBox().evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.tagName;
+        });
+      assert.equal(await over(), "BUTTON");
+      await t.tool("Punkt");
+      assert.equal(await over(), "CANVAS");
+      // Tastaturet når boksen likevel.
+      await xBox().focus();
+      await t.page.keyboard.press("Enter");
+      await t.page.getByRole("textbox", { name: "Navn på x-aksen", exact: true }).waitFor();
+      await t.page.keyboard.press("Escape");
+      await xBox().waitFor();
+      // Escape i boksen avbryter bare redigeringen; verktøyet står.
+      assert.equal((await t.objects()).length, 0);
+    });
+  });
+
   it("skraverer ulikheter", async () => {
     await t.type("y < 2x + 1");
     await t.type("x^2 + y^2 <= 4");

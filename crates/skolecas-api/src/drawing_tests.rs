@@ -41,7 +41,7 @@ fn everything() -> DrawList {
             object: Some(5),
             draggable: true,
         },
-        DrawItem::Text { pos: [-4.5, -1.0], text: "a<b & π".to_owned(), style: s() },
+        DrawItem::Text { pos: [-4.5, -1.0], text: "a<b & π".to_owned(), style: s(), axis: None },
         DrawItem::TextBox {
             pos: [0.0, -1.0],
             text: r"\frac{1}{2}".to_owned(),

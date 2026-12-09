@@ -48,6 +48,7 @@ const COMPLETE: &str = "skolecas-api/src/commands_help/complete.rs";
 const TYPES: &[Entry] = &[
     out(DTO, "Viewport", "Viewport"),
     out(DTO, "Style", "Style"),
+    out(DTO, "AxisId", "AxisId"),
     out(DTO, "DrawItem", "DrawItem"),
     out(DTO, "DrawList", "DrawList"),
     out(DTO, "GraphicsFrame", "GraphicsFrame"),

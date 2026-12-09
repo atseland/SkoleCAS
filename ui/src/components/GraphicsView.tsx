@@ -31,6 +31,7 @@ import {
 import { allToolsOpen, hasColumn } from "../geometryTools";
 import A11yNavigator from "./A11yNavigator";
 import AllTools from "./AllTools";
+import AxisNames from "./AxisNames";
 import GraphicsTexts from "./GraphicsTexts";
 import ToolColumn from "./ToolColumn";
 import ToolGuide from "./ToolGuide";
@@ -204,6 +205,7 @@ export default function GraphicsView(props: { view: ViewId }) {
           onContextMenu={(event) => void pointers.contextMenu(event)}
         />
         <GraphicsTexts list={list()} camera={camera()} size={size()} />
+        <AxisNames view={props.view} list={list()} camera={camera()} size={size()} />
         <p id={`${props.view}-description`} class="visually-hidden">
           {summary()}
           <Show when={selectedText()}>{(text) => ` ${t("graphics.selected", { text: text() })}`}</Show>

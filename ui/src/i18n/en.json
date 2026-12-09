@@ -59,6 +59,8 @@
   "graphics.redo": "Redo",
   "graphics.selected": "Selected point {text}",
   "graphics.coordinates": "Pointer coordinates",
+  "graphics.axisEdit": "{axis}: {name}. Press Enter to change",
+  "graphics.axisEditTitle": "Rename",
   "toolcolumn.label": "Construction tools",
   "toolcolumn.circle": "Circle",
   "toolcolumn.tip": "{name} ({key})",
