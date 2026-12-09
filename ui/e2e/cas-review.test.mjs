@@ -71,6 +71,22 @@ describe("CAS-flaten: funn fra reviewen", () => {
     await box.getByRole("button", { name: "Ferdig", exact: true }).click();
   });
 
+  // U4: merkingen avstemmes mot objektene.
+  it("U4: et slettet objekt blir ikke stående merket", async () => {
+    await t.casTypeAll("A := (1, 1)", "B := (2, 1)");
+    await t.until(async () => (await t.casRows()).every((r) => r.shown), "punktene vises");
+    await t.casLine(1).click({ modifiers: ["ControlOrMeta"], position: { x: 12, y: 12 } });
+    await t.casLine(2).click({ modifiers: ["ControlOrMeta"] });
+    await t.until(async () => (await t.page.locator(".cas-row.marked").count()) === 2, "to merkede rader");
+    await t.casField(1).focus();
+    await t.page.getByRole("button", { name: "Slett rad 1" }).click();
+    await t.until(async () => (await t.casRows()).length === 1, "A er slettet");
+    await t.idle();
+    const box = await t.casProperties(1);
+    assert.equal(await box.getAttribute("aria-label"), "Egenskaper for B", "bare B finnes");
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
+  });
+
   it("U1: utkastet følger raden også når gliderne angres", async () => {
     await t.casType("f(x) := a x");
     await t.casType("2 + 2");
