@@ -350,17 +350,29 @@ export async function start({ args = [] } = {}) {
   const explore = async () => (await page.locator(".panel-algebra").count()) > 0;
   /** Inntastingen nederst: i CAS-loggen, eller i Utforsk i 3D (de står aldri framme samtidig). */
   const field = () => page.locator("#cas-ny, #panel-algebra .komponist input");
-  /** Feilen under inntastingen nederst (CAS eller Utforsk). */
-  const inputError = () => page.locator('#panel-cas .komponist [id^="cas-error-"], #algebra-error');
+  /**
+   * Teksten i den siste feilen fra inntastingen: i feilkortet under feltet (CAS eller Utforsk i 3D),
+   * eller i raden CAS lagret med feilen (en utregning motoren ikke får til, lagres som feilrad).
+   */
+  const inputError = () =>
+    page
+      .locator('[id^="cas-error-"] .feil-innhold > p:first-child, #algebra-error .feil-innhold > p:first-child, #panel-cas .cas-row p.error')
+      .last();
 
   /**
    * Skriv en inntasting og vent til den er godtatt: i Utforsk i 3D, ellers som en ny rad i
-   * CAS-loggen (`casType`, som feiler om raden avvises). I CAS blir rene tall ikke objekter.
+   * CAS-loggen (`casType`, som feiler om raden avvises). I CAS blir rene tall, matriser og
+   * tallister ikke objekter ved Enter; definerer raden et navn, vises den derfor med øyet, så
+   * navnet blir et objekt slik det ble i Utforsk og testene kan lese det med `named`.
    */
   async function type(text) {
     await idle();
     if (!(await explore())) {
-      await casType(text);
+      const row = await casType(text);
+      const saved = (await casRows())[row - 1];
+      if (saved?.defines && !saved.shown && !saved.error && (await casEye(row).count())) {
+        await casShow(row);
+      }
       return;
     }
     const field = page.getByRole("combobox", { name: "Inntasting" });

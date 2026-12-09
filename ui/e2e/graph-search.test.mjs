@@ -17,6 +17,16 @@ describe("Søk på grafer", () => {
     await t.idle();
   };
   const points = async () => (await t.objects()).filter((o) => o.kind === "point");
+  /**
+   * Grafikken står ved siden av CAS-loggen og er smalere enn den var ved siden av Utforsk; to
+   * steg ut gir igjen et utsnitt med minst fem nullpunkter av sin(x).
+   */
+  const wider = async () => {
+    for (let i = 0; i < 2; i++) {
+      await t.page.getByRole("button", { name: "Zoom ut" }).first().click();
+      await t.idle();
+    }
+  };
 
   it("finner alle nullpunktene til et polynom, også utenfor utsnittet", async () => {
     await t.type("f(x) = (x - 20)(x - 30)");
@@ -34,6 +44,7 @@ describe("Søk på grafer", () => {
 
   it("gir minst fem punkter fra en generell løsning, uten merknad om numerisk søk", async () => {
     await t.type("g(x) = sin(x)");
+    await wider();
     await suggest("g", "Nullpunkter");
     await t.until(async () => (await points()).length >= 5, "nullpunktene i utsnittet");
     assert.equal(await t.page.getByText(/numerisk søk/i).count(), 0);
@@ -41,6 +52,7 @@ describe("Søk på grafer", () => {
 
   it("sier fra når søket er numerisk og avgrenset", async () => {
     await t.type("g(x) = sin(x) + x/1000");
+    await wider();
     await suggest("g", "Nullpunkter");
     // Uten domene er det synlige utsnittet søkeområdet.
     await t.page.getByText(/Søkte numerisk fra x = -?[\d.]+ til x = [\d.]+/).waitFor();
@@ -52,7 +64,9 @@ describe("Søk på grafer", () => {
 
   it("følger utsnittet når grafen uten domene zoomes", async () => {
     await t.type("g(x) = sin(x)");
-    await t.type("Nullpunkt(g)");
+    await wider();
+    // I CAS løses `Nullpunkt` i raden; øyet viser punktene i grafikken.
+    await t.casShow(await t.casType("Nullpunkt(g)"));
     const first = async () => (await points())[0].decimalValue.text;
     const before = await first();
     assert.ok((await points()).length >= 5);

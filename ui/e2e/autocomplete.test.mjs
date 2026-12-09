@@ -73,8 +73,8 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await write(input(), "x");
     await input().press("Enter");
     await value(input(), "");
-    const [solved] = await t.objects();
-    assert.equal(solved.exactValue.text, "x = -2 ∨ x = 2");
+    // I CAS blir løsningen en rad, ikke et objekt.
+    await t.until(async () => (await t.casAnswer(1)) === "x = -2 ∨ x = 2", "løsningen på rad 1");
   });
 
   it("velger med piltastene, lukker med Escape og slipper Tab ut av feltet", async () => {
@@ -104,10 +104,12 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   it("viser parameterhint og hele listen når den blir bedt om", async () => {
     await write(input(), "Løs(x^2 = 4, ");
     await param("<Variabel>");
-    assert.equal(await input().getAttribute("aria-describedby"), "completion-hint");
+    // CAS-feltet beskrives også av tastaturhjelpen (`cas-keys`); hintet kommer i tillegg.
+    const describedBy = async () => (await input().getAttribute("aria-describedby"))?.split(" ") ?? [];
+    assert.ok((await describedBy()).includes("completion-hint"));
     await input().press("Escape");
     await activeParam().waitFor({ state: "detached" });
-    assert.equal(await input().getAttribute("aria-describedby"), null);
+    assert.ok(!(await describedBy()).includes("completion-hint"));
 
     await input().fill("");
     await t.type("radien := 3");
@@ -125,7 +127,8 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await list().waitFor({ state: "hidden" });
     await input().press("Enter");
     await value(input(), "");
-    assert.ok(await t.named("k"));
+    // Et tall blir ikke objekt i CAS; raden definerer navnet.
+    await t.until(async () => (await t.casRows())[0]?.defines === "k", "raden som definerer k");
   });
 
   it("virker i CAS-radene, kalkulatoren og formellinjen", async () => {
