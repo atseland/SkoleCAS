@@ -66,6 +66,22 @@ Orkestratorens valg:
 - **Spor M etter 0R:** kjeglesnitt i generell form/standardform (M1), merke flere objekter med
   Ctrl/Cmd-klikk (M2), Derivert/Integral i radens Analyser-meny (N2), Ctrl+D og F2 på valgt rad
   (N3). Eksempelknappene i tom Utforsk (N4) tas ikke med.
+- **Sletting (C5, orkestratorens valg 2026-12-09):** som i Utforsk. Slettes raden til A, går A og
+  alt som bygger på A, og radene som viser noe av det. Meldingen sier hva som gikk med
+  (`flow.deletedOne/Many`), og angre gir alt tilbake (`cas_delete` svarer med `DeleteReport`).
+  Agentens forslag: meldingen nevner ikke det raden selv eier (sider, hjørner, nye punkter), og de
+  nye punktene til en rad som går med, slettes når ingen annen rad bruker dem. En regnerad uten
+  objekt (`Avstand(A, B)`) står igjen.
+- **Redefinisjon (C8b, orkestratorens valg 2026-12-09):** en ny rad `f(x) := …` når en tidligere
+  rad viser f, tar over f. Objektet endres på stedet, så det som bygger på f, følger med, og
+  meldingen «f ble endret» har angre. Den gamle raden står som historikk uten øye, med «Erstattet
+  av rad n» (`CasRowDto::replaced_by`, utledet av hvilken rad som viser objektet, ikke lagret).
+  Angre gir den gamle raden f tilbake. Agentens forslag: bare en *senere* rad tar over, og bare et
+  objekt en rad viser; et objekt uten rad gir fortsatt `nameTaken`. Det som bygger på f, følger
+  objektet også når radene regnes ut på nytt (`graphics_source` setter ikke inn den gamle teksten
+  når en rad viser navnet).
+- **«Fra figuren» (B1, agentens funn):** merket står fortsatt for punkter et verktøy lager uten
+  egen rad («Nye punkter»): `Avstand(A, B)` etter sirkelverktøyet. Testen bruker det tilfellet.
 
 ### Fra 0M (agentens forslag; Å4 og mangekanter er avgjort over)
 - **Å4 venter på et valg.** En glider radene regner med, gjør parametere til tall:
