@@ -35,5 +35,5 @@ Fra review av agentenes arbeid 2026-12-04. `.claude/hooks/agent-guard.sh` håndh
 - **Sluttrapport per runde:** gjort / bevisst utelatt / ikke verifisert / hva som bør sjekkes i appen.
 - **Commit før lange ventinger** (e2e o.l.), så ingenting står ucommittet hvis økten stopper.
 - **Prosesser drepes på PID** eller med full sti til worktreen, aldri `pkill`/`killall` på navn.
-- **Kontekst:** les med `Read` og offset/limit, rediger med `Edit`, og send testutdata gjennom `tail`/`grep`. Ikke `cat` hele store filer eller rediger med Python-skript. La `reader` kartlegge først.
+- **Kontekst:** les med `Read` og offset/limit, rediger med `Edit`, og send testutdata gjennom `tail`/`grep`. Ikke `cat` hele store filer eller rediger med Python-skript. La `reader` kartlegge først. Vakta nekter `perl -i`, `sed -i`, `>`, `>>`, `tee` og python/node som skriver til filer i `crates/`, `ui/` og `src-tauri/`; en masseendring som `Edit` ikke klarer, slipper gjennom med `# skriptredigering: <hvorfor>` i kommandoen (brukerens valg 2026-12-09).
 - **Remote:** `origin` er det offentlige repoet github.com/atseland/SkoleCAS.
