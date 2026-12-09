@@ -285,8 +285,15 @@ export function createCasController(): CasCtx {
   async function remove(row: number) {
     setDrafts({});
     setError(undefined);
-    await change(api.casDelete(row));
-    focusRow(row);
+    const report = await change(api.casDelete(row));
+    // Forsvant det mer enn raden eier, sies det hva, med angre (som Utforsk gjorde).
+    const others = report?.dependents ?? [];
+    if (report && others.length > 0) {
+      const key = others.length === 1 ? "flow.deletedOne" : "flow.deletedMany";
+      const values = { name: report.name, count: others.length, others: others.join(", ") };
+      informStep(() => t(key, values), report.revision);
+    }
+    focusRow(Math.min(row, count() + 1));
   }
 
   async function show(row: number, shown: boolean, createSliders = false) {

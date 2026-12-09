@@ -285,10 +285,8 @@ describe("Dokumenttilstand, angring og flyt", () => {
     assert.equal(await entries.count(), 1);
   });
 
-  // Venter på et valg om radmodellen: Utforsk slettet s sammen med A og sa det (flow.deletedOne).
-  // `cas_delete` sletter ikke det som bygger på punktet; A blir stående skjult uten rad, og s og
-  // raden dens står. Meldingen ville vært usann før det er avgjort om slettingen skal gå videre.
-  it("sier hva som ble slettet sammen med et punkt, og kan angre", { todo: "sletting av en CAS-rad skjuler A i stedet for å slette s (valg om radmodellen)" }, async () => {
+  // Som i Utforsk går s med A, og raden til s går også (C5); meldingen sier det (flow.deletedOne).
+  it("sier hva som ble slettet sammen med et punkt, og kan angre", async () => {
     await t.type("A = (0, 0)");
     await t.type("B = (2, 0)");
     await t.type("s = Linjestykke(A, B)");
@@ -298,6 +296,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     };
     await remove("A");
     await t.page.locator(".toasts").getByText("Slettet A og 1 objekt som bygde på det: s").waitFor();
+    assert.deepEqual((await t.casRows()).map((r) => r.defines), ["B"]);
     await t.press(toastUndo());
     await t.until(async () => (await t.objects()).length === 3, "angringen");
     // Etter en annen endring ville «Angre» tatt feil steg, så knappen forsvinner.

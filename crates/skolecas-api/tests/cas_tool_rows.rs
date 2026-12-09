@@ -202,6 +202,63 @@ fn deleting_a_row_keeps_points_a_calculation_row_uses() {
     assert!(row.error.is_none(), "{row:?}");
 }
 
+fn type_rows(s: &mut Session, texts: &[&str]) {
+    for text in texts {
+        let line = s.cas_rows().len() + 1;
+        let result = s.cas_eval(line, text, CasMode::Exact);
+        assert!(matches!(result, CasResult::Ok { .. }), "{text}: {result:?}");
+    }
+}
+
+#[test]
+fn deleting_a_point_row_deletes_what_builds_on_it_with_its_rows() {
+    // C5 (orkestratorens valg 2026-12-09): som i Utforsk går s med A, og raden til s går også.
+    let mut s = Session::new();
+    type_rows(&mut s, &["A = (0, 0)", "B = (2, 0)", "s = Linjestykke(A, B)", "Avstand(A, B)"]);
+    assert_eq!(names(&s), ["A", "B", "s"]);
+    let before = inputs(&s);
+    let report = s.cas_delete_reporting(1).unwrap();
+    assert_eq!(
+        (report.name.as_str(), report.dependents.as_slice()),
+        ("A", ["s".to_owned()].as_slice())
+    );
+    assert_eq!(names(&s), ["B"]);
+    // En regnerad som bare nevner A, eier ingenting og blir stående.
+    assert_eq!(inputs(&s), [before[1].as_str(), "Avstand(A, B)"]);
+    // Ett angresteg gir alt tilbake.
+    assert!(s.undo());
+    assert_eq!(names(&s), ["A", "B", "s"]);
+    assert_eq!(inputs(&s), before);
+}
+
+#[test]
+fn deleting_a_row_reports_nothing_for_what_it_owns() {
+    let mut s = Session::new();
+    cas(&mut s, "polygon", &[(0.0, 0.0), (4.0, 0.0), (1.0, 3.0), (0.0, 0.0)]);
+    let report = s.cas_delete_reporting(1).unwrap();
+    assert!(report.dependents.is_empty(), "{report:?}");
+    assert!(names(&s).is_empty(), "{:?}", names(&s));
+    // En rad uten objekt slettes uten at noe annet går.
+    type_rows(&mut s, &["1 + 1"]);
+    let report = s.cas_delete_reporting(1).unwrap();
+    assert!(report.dependents.is_empty() && s.cas_rows().is_empty(), "{report:?}");
+    assert!(s.cas_delete_reporting(1).is_none());
+}
+
+#[test]
+fn a_row_deleted_with_a_point_takes_its_new_points_along() {
+    let mut s = Session::new();
+    type_rows(&mut s, &["P = (0, 0)"]);
+    // Sirkelen har sentrum i P og et nytt punkt på periferien.
+    cas(&mut s, "circle", &[(0.0, 0.0), (4.0, 0.0)]);
+    assert_eq!(s.cas_rows().len(), 2, "{:?}", inputs(&s));
+    assert_eq!(names(&s).len(), 3, "{:?}", names(&s));
+    let report = s.cas_delete_reporting(1).unwrap();
+    assert_eq!(report.dependents.len(), 1, "{report:?}");
+    assert!(names(&s).is_empty(), "{:?}", names(&s));
+    assert!(s.cas_rows().is_empty());
+}
+
 #[test]
 fn a_tool_skips_names_rows_already_define() {
     // Codex-review 2026-12-08: punktverktøyet ga et nytt punkt navnet til en uvist CAS-rad.

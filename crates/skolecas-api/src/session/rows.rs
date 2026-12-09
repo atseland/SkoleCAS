@@ -1,6 +1,7 @@
 //! CAS-radene i økten: utregning, visning i grafikken og sletting.
 
 use super::*;
+use crate::DeleteReport;
 
 impl Session {
     pub fn cas_rows(&self) -> Vec<CasRowDto> {
@@ -172,22 +173,29 @@ impl Session {
         }
     }
 
-    /// Fjern en CAS-rad. Radene etter får nye numre.
+    /// Fjern en CAS-rad, se [`Self::cas_delete_reporting`]. `false` når raden ikke finnes.
     pub fn cas_delete(&mut self, row: usize) -> bool {
+        self.cas_delete_reporting(row).is_some()
+    }
+
+    /// Fjern en CAS-rad med objektet den viser, alt som bygger på det, og radene som viser det
+    /// (C5, som Utforsk slettet), som ett angresteg. Radene etter får nye numre. Rapporten sier hva
+    /// som gikk med, til meldingen med angre. `None` når raden ikke finnes eller ikke kunne slettes.
+    pub fn cas_delete_reporting(&mut self, row: usize) -> Option<DeleteReport> {
         self.end_gesture();
-        let mut rows = document::rows(&self.construction);
+        let rows = document::rows(&self.construction);
         if row == 0 || row > rows.len() {
-            return false;
+            return None;
         }
-        let removed = rows.remove(row - 1);
-        cas_rows::renumber(&mut rows, row);
+        let removal = cas_rows::removal(&self.construction, &rows, row);
+        let first = removal.rows[0];
         self.change_rows(rows, |c, rows| {
-            if let Some(id) = removed.graphics {
-                cas_rows::withdraw_with_points(c, rows, id)?;
-            }
-            cas_rows::sync(c, rows, row);
+            cas_rows::remove_rows(c, rows, &removal)?;
+            cas_rows::sync(c, rows, first);
             Ok(())
         })
-        .is_ok()
+        .ok()?;
+        let cas_rows::Removal { name, dependents, .. } = removal;
+        Some(DeleteReport { name, dependents, revision: self.step() })
     }
 }

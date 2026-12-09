@@ -1,6 +1,7 @@
 // Kommandoene i crates/skolecas-api/src/rpc.rs. Typene genereres fra Rust (ui/src/generated).
 import { call } from "./transport";
 import type {
+  DeleteReport,
   Viewport,
   Style,
   DrawItem,
@@ -130,7 +131,8 @@ export const api = {
   casRows: () => call<CasRow[]>("cas_rows"),
   casEval: (row: number, text: string, mode: CasMode) =>
     call<CasResult>("cas_eval", { row, text, mode }),
-  casDelete: (row: number) => call<boolean>("cas_delete", { row }),
+  /** Slett raden med det som bygger på objektet den viser; rapporten sier hva som gikk med. */
+  casDelete: (row: number) => call<DeleteReport | null>("cas_delete", { row }),
   casSubstitution: (row: number, text: string, variable: string, value: string) =>
     call<Substitution | null>("cas_substitution", { row, text, variable, value }),
   /** Velg om raden er en definisjon eller en likning; uten valg gjelder reglene igjen. */

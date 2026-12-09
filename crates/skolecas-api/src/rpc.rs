@@ -267,7 +267,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             let a: CasInput = arguments(args)?;
             reply(host.session.cas_eval(a.row, &a.text, a.mode))
         }
-        "cas_delete" => reply(host.session.cas_delete(arguments::<Row>(args)?.row)),
+        "cas_delete" => reply(host.session.cas_delete_reporting(arguments::<Row>(args)?.row)),
         "cas_show" => {
             let a: Show = arguments(args)?;
             reply(host.session.cas_show_with(a.row, a.shown, sliders(a.create_sliders)))

@@ -1967,20 +1967,86 @@ pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> bool {
     changed
 }
 
-/// Fjern objektet en rad viste, og de frie punktene det var laget av som ingenting annet bruker
-/// og ingen av `rows` (radene som er igjen) viser eller regner med.
-pub(crate) fn withdraw_with_points(
+/// Det som går når en rad slettes (C5, som Utforsk slettet): objektet raden viser med det teksten
+/// lager i tillegg, alt som bygger på dem, og radene som viser noe av det.
+pub(crate) struct Removal {
+    /// Radene som slettes (fra 1, stigende); raden det ble bedt om, er alltid med.
+    pub rows: Vec<usize>,
+    /// Objektet raden viser og det teksten lager i tillegg ([`companions`]); tom uten objekt.
+    group: Vec<ObjectId>,
+    /// Frie punkter radene som slettes, er laget av; de går også når ingenting annet bruker dem.
+    points: Vec<ObjectId>,
+    /// Navnet på objektet raden viser; uten objekt er det inntastingen.
+    pub name: String,
+    /// Navnene på objektene som bygde på det og går med, utenom det raden selv eier.
+    pub dependents: Vec<String>,
+}
+
+/// Hva som går når rad `row` (fra 1) slettes, se [`Removal`].
+pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
+    let saved = &rows[row - 1];
+    let Some(id) = saved.object(c).map(|o| o.id) else {
+        let name = saved.input.clone();
+        return Removal {
+            rows: vec![row],
+            group: Vec::new(),
+            points: Vec::new(),
+            name,
+            dependents: Vec::new(),
+        };
+    };
+    let group: Vec<ObjectId> = std::iter::once(id).chain(companions(c, rows, id)).collect();
+    let gone = c.deletion_set(&group);
+    let owned: BTreeSet<ObjectId> = owned_with(c, rows, id).into_iter().collect();
+    let dependents = gone
+        .iter()
+        .filter(|o| !owned.contains(o))
+        .filter_map(|o| c.get(*o))
+        .filter(|o| !o.auxiliary)
+        .map(|o| o.name.clone())
+        .collect();
+    let doomed: Vec<usize> = (1..=rows.len())
+        .filter(|&r| r == row || rows[r - 1].graphics.is_some_and(|g| gone.contains(&g)))
+        .collect();
+    let mut points: Vec<ObjectId> = Vec::new();
+    for p in doomed.iter().filter_map(|&r| rows[r - 1].graphics).flat_map(|g| free_points_of(c, g))
+    {
+        if !points.contains(&p) {
+            points.push(p);
+        }
+    }
+    let name = c.get(id).map(|o| o.name.clone()).unwrap_or_default();
+    Removal { rows: doomed, group, points, name, dependents }
+}
+
+/// Slett radene og objektene i `removal`. Radene etter får nye numre.
+pub(crate) fn remove_rows(
+    c: &mut Construction,
+    rows: &mut Vec<Row>,
+    removal: &Removal,
+) -> Result<(), GeoError> {
+    for &row in removal.rows.iter().rev() {
+        rows.remove(row - 1);
+        renumber(rows, row);
+    }
+    if !removal.group.is_empty() {
+        c.delete_many(&removal.group)?;
+    }
+    drop_unused_points(c, rows, &removal.points)
+}
+
+/// Slett de frie punktene i `points` som ingenting annet bruker og ingen av `rows` (radene som
+/// er igjen) viser eller regner med.
+fn drop_unused_points(
     c: &mut Construction,
     rows: &[Row],
-    id: ObjectId,
+    points: &[ObjectId],
 ) -> Result<(), GeoError> {
-    let points = free_points_of(c, id);
-    withdraw(c, rows, id)?;
     // En rad som ikke kan leses, kan bruke punktet; da står det igjen.
     let uses = |r: &Row, p: ObjectId, point: &str| {
         r.graphics == Some(p) || skolecas_expr::parse(&r.input).map_or(true, |e| e.mentions(point))
     };
-    for p in points {
+    for &p in points {
         let Some(point) = c.get(p).map(|o| o.name.clone()) else { continue };
         let used = rows.iter().any(|r| uses(r, p, &point));
         if !used && c.deletion_set(&[p]).len() == 1 {
