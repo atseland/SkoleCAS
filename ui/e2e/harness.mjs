@@ -586,6 +586,91 @@ export async function start({ args = [] } = {}) {
     await press(menu.getByRole("menuitem", { name: item, exact: true }));
   }
 
+  // CAS-versjonene av hjelperne for Utforsk (`show`, `properties`, `analyse`, `rowFor`), så testene
+  // kan flyttes til CAS-flaten når Utforsk fjernes. Raden eier objektet: alt åpnes fra raden.
+
+  /**
+   * Nummeret på den lagrede raden med inntastingen `text`, når den finnes. Venter på den.
+   */
+  const casRowNumber = (text) =>
+    until(async () => {
+      const index = (await casRows()).findIndex((r) => r.input === text);
+      return index >= 0 ? index + 1 : undefined;
+    }, `CAS-raden «${text}»`);
+
+  /** Listepunktet for CAS-raden med inntastingen `text` (CAS-versjonen av `rowFor`). Venter på raden. */
+  const casRowFor = async (text) => casLine(await casRowNumber(text));
+
+  /**
+   * Åpne egenskapene til objektet rad `row` eier (knappen ved siden av Slett), og gi visningen
+   * (CAS-versjonen av `properties`). `row` kan også være inntastingen på raden.
+   */
+  async function casProperties(row) {
+    await idle();
+    const at = typeof row === "number" ? row : await casRowNumber(row);
+    await press(casLine(at).getByRole("button", { name: `Egenskaper for rad ${at}`, exact: true }));
+    const box = properties();
+    await box.waitFor();
+    await idle();
+    return box;
+  }
+
+  /**
+   * Velg `item` (f.eks. «Topp- og bunnpunkt», «Verditabell») i menyen til raden som eier
+   * funksjonen (CAS-versjonen av `analyse`). `row` er radnummeret eller inntastingen på raden.
+   */
+  async function casAnalyse(row, item) {
+    const at = typeof row === "number" ? row : await casRowNumber(row);
+    await casMenuItem(at, item);
+    await idle();
+  }
+
+  /**
+   * CAS-versjonen av `show`: «CAS», «Utforsk» og «Verktøy» går til CAS-flaten (med
+   * verktøykolonnen), «Regneark» til regnearket, «Steg for steg» åpner den i CAS-panelet, og
+   * «Verditabell» åpner tabellen under første funksjonsrad (lager `f(x) = x` om det ikke finnes
+   * en). Gir listepunktet for raden med tabellen ved «Verditabell». Tabellen viser bare den ene
+   * funksjonen, uten valg av funksjoner og uten «Punkter».
+   */
+  async function casView(name) {
+    await idle();
+    if (name === "CAS" || name === "Utforsk" || name === "Verktøy") {
+      await casOpen();
+      // Står Steg for steg framme, gir tilbakepilen loggen igjen.
+      const back = page.getByRole("button", { name: "Tilbake til CAS", exact: true });
+      if (await back.count()) await press(back);
+      return;
+    }
+    if (name === "Regneark") return app(name);
+    if (name === "Steg for steg") {
+      await casOpen();
+      const header = page.locator("#panel-cas .panelhode");
+      if (await header.locator("h2", { hasText: /^Steg for steg$/ }).count()) return;
+      await press(header.getByRole("button", { name, exact: true }));
+      return header.locator("h2", { hasText: /^Steg for steg$/ }).waitFor();
+    }
+    if (name === "Verditabell") {
+      await casOpen();
+      const fn = async () => {
+        const all = await objects();
+        const rows = await casRows();
+        const index = rows.findIndex(
+          (r) => r.shown && r.defines && all.some((o) => o.kind === "function" && o.name === r.defines),
+        );
+        return index >= 0 ? index + 1 : undefined;
+      };
+      let row = await fn();
+      if (!row) {
+        await casType("f(x) = x");
+        row = await until(fn, "funksjonsraden");
+      }
+      if (!(await casLine(row).locator(".cas-row-table").count())) await casAnalyse(row, "Verditabell");
+      await casLine(row).locator(".cas-row-table").waitFor();
+      return casLine(row);
+    }
+    throw new Error(`casView(«${name}») finnes ikke`);
+  }
+
   /** Tegnelisten motoren gir for `view` i utsnittet `VIEWPORT`. */
   const drawList = async (view = "graphics") =>
     (await rpc("draw_list", { view, viewport: VIEWPORT })).items;
@@ -739,6 +824,10 @@ export async function start({ args = [] } = {}) {
     casConstruct,
     casMenu,
     casMenuItem,
+    casRowFor,
+    casProperties,
+    casAnalyse,
+    casView,
     drawList,
     drawn,
     rowFor,

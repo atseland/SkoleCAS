@@ -14,10 +14,12 @@ import CasLog from "./CasLog";
 import CasComposer from "./CasComposer";
 import { createCasController } from "./CasController";
 import { useCasTools } from "./CasTools";
+import { useCasRowExtras } from "./CasRowExtras";
 
 export default function CasPanel() {
   const ctx = createCasController();
   useCasTools(ctx);
+  useCasRowExtras(ctx);
 
   return (
     <div class="panel-body cas-panel">

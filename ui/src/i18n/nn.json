@@ -1178,6 +1178,8 @@
   "cas.next.solve": "Løys = 0",
   "cas.more": "Fleire",
   "cas.flip": "Byt mellom eksakt og desimal (rad {row})",
+  "cas.properties": "Eigenskapar for rad {row}",
+  "cas.table.close": "Lukk verditabellen for {name}",
   "props.tab.look": "Utsjånad",
   "props.immediate": "Endringar vert viste med ein gong.",
   "props.done": "Ferdig",

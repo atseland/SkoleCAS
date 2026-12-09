@@ -312,9 +312,15 @@ export function createCasController(): CasCtx {
     moreItems: (row) => {
       const saved = row <= count();
       const go = (mode: CasMode) => (saved ? next(row, mode) : run(row, mode, false));
+      // En figurrad (sirkel, mangekant …) regnes ikke videre på; menyen har bare objektvalgene.
+      const figure = !!casRows()[row - 1]?.figure;
       return [
-        ...MORE.map((mode) => ({ label: modeLabel(mode), run: () => go(mode) })),
-        { label: t("cas.mode.substitute"), run: () => setSubstituting(row) },
+        ...(figure
+          ? []
+          : [
+              ...MORE.map((mode) => ({ label: modeLabel(mode), run: () => go(mode) })),
+              { label: t("cas.mode.substitute"), run: () => setSubstituting(row) },
+            ]),
         ...casRowMenuItems(ctx, row),
         ...(saved ? [{ label: t("cas.delete", { row }), run: () => void remove(row) }] : []),
       ];

@@ -1178,6 +1178,8 @@
   "cas.next.solve": "Solve = 0",
   "cas.more": "More",
   "cas.flip": "Switch between exact and decimal (row {row})",
+  "cas.properties": "Properties of row {row}",
+  "cas.table.close": "Close the value table for {name}",
   "props.tab.look": "Appearance",
   "props.immediate": "Changes show immediately.",
   "props.done": "Done",

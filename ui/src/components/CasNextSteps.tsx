@@ -5,7 +5,7 @@ import { type CasMode } from "../api";
 import { t } from "../i18n";
 import { PRIMARY, type CasCtx } from "./CasController";
 
-export default function CasNextSteps(props: { ctx: CasCtx; row: number; saved: boolean }) {
+export default function CasNextSteps(props: { ctx: CasCtx; row: number; saved: boolean; figure?: boolean }) {
   const ctx = props.ctx;
   const label = (mode: CasMode) => (props.saved && mode === "solve" ? t("cas.next.solve") : ctx.modeLabel(mode));
   const go = (mode: CasMode) => (props.saved ? ctx.next(props.row, mode) : ctx.run(props.row, mode, false));
@@ -18,7 +18,8 @@ export default function CasNextSteps(props: { ctx: CasCtx; row: number; saved: b
       onPointerDown={(e) => e.preventDefault()}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <Index each={PRIMARY}>
+      {/* En figurrad regnes ikke videre på: bare «Flere», med objektvalgene. */}
+      <Index each={props.figure ? [] : PRIMARY}>
         {(mode) => (
           <button type="button" class="tekstknapp kant" onClick={() => go(mode())}>
             {label(mode())}

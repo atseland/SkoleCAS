@@ -1,10 +1,20 @@
-// Innfestingspunktene for radfunksjoner i CAS-loggen (bølge 1R: glider i raden, egenskaper, gi nytt
-// navn, dupliser, analyse, verditabell). Alt her er tomt i dag og gir ingen DOM. Nye funksjoner
-// legges i egne `CasRow*`-filer og kobles inn her, så CasRow og CasController står urørt.
-import { type Accessor } from "solid-js";
-import { type CasRow as CasRowDto } from "../api";
+// Radfunksjonene i CAS-loggen (bølge 1R): det eleven kunne gjøre med et objekt i Utforsk, gjøres fra
+// raden som eier objektet (`rowObject`). Under svaret: merknader om søket, glideren og
+// verditabellen. I høyre kolonne: Egenskaper. I radens meny («Flere»): forslagene (nullpunkter,
+// ekstremalpunkt …), verditabell, gi nytt navn, dupliser og egenskaper.
+import { createMemo, createResource, createSignal, type Accessor, Show } from "solid-js";
+import { api, type CasRow as CasRowDto, type Suggestion } from "../api";
+import { onNewDocument } from "../documentScope";
+import { t, type Key } from "../i18n";
+import { ANALYSIS_ICONS, applySuggestion, duplicateObject } from "../objectActions";
+import { openProperties, setRenaming } from "../selection";
+import { calmRevision, casRows, fail } from "../state";
 import { type CasCtx } from "./CasController";
 import { type MenuItem } from "./ContextMenu";
+import CasRowSlider from "./CasRowSlider";
+import { rowObject } from "./CasRowObject";
+import SearchNotes, { ExtremumNote } from "./SearchNotes";
+import { FunctionTable } from "./TablePanel";
 
 export type CasRowSlotProps = {
   ctx: CasCtx;
@@ -14,23 +24,130 @@ export type CasRowSlotProps = {
   slot: Accessor<CasRowDto>;
 };
 
-/**
- * Under svaret i en lagret rad, før «Neste steg»-knappene (f.eks. en glider som kan dras, eller
- * en verditabell). Vises bare når raden ikke er redigert.
- */
-export function CasRowBelow(_props: CasRowSlotProps) {
-  return undefined;
+// Funksjonene (objekt-id) som har verditabellen åpen under raden sin. Følger objektet, ikke
+// radnummeret, så tabellen blir stående når rader over slettes.
+const [tables, setTables] = createSignal<ReadonlySet<number>>(new Set<number>());
+onNewDocument(() => setTables(new Set<number>()));
+function toggleTable(id: number) {
+  const next = new Set(tables());
+  if (!next.delete(id)) next.add(id);
+  setTables(next);
 }
 
-/** Knapper i høyre kolonne på en lagret rad, før Slett (f.eks. egenskaper). */
-export function CasRowSide(_props: CasRowSlotProps) {
-  return undefined;
+const isFunction = (slot: CasRowDto | undefined) => {
+  const object = rowObject(slot);
+  return object?.kind === "function" && !!object.name ? object : undefined;
+};
+
+/**
+ * Under svaret i en lagret rad, før «Neste steg»-knappene: hvordan et punkt er funnet, glideren
+ * og verditabellen. Vises bare når raden ikke er redigert.
+ */
+export function CasRowBelow(props: CasRowSlotProps) {
+  const object = () => rowObject(props.slot());
+  const table = () => {
+    const found = isFunction(props.slot());
+    return found && tables().has(found.id) ? found : undefined;
+  };
+  return (
+    <>
+      <Show when={object()}>
+        {(found) => (
+          <>
+            <ExtremumNote object={found()} />
+            <SearchNotes object={found()} />
+          </>
+        )}
+      </Show>
+      <CasRowSlider {...props} />
+      <Show when={table()}>
+        {(found) => (
+          <div class="cas-row-table">
+            <button
+              type="button"
+              class="ikonknapp cas-row-table-close"
+              aria-label={t("cas.table.close", { name: found().name! })}
+              title={t("cas.table.close", { name: found().name! })}
+              onClick={() => toggleTable(found().id)}
+            >
+              <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+            <FunctionTable id={found().id} />
+          </div>
+        )}
+      </Show>
+    </>
+  );
+}
+
+/** Knapper i høyre kolonne på en lagret rad, før Slett: Egenskaper for objektet raden eier. */
+export function CasRowSide(props: CasRowSlotProps) {
+  const object = () => rowObject(props.slot());
+  return (
+    <Show when={object()}>
+      {(found) => (
+        <button
+          type="button"
+          class="ikonknapp cas-props"
+          aria-label={t("cas.properties", { row: props.row })}
+          title={t("cas.properties", { row: props.row })}
+          onPointerDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => openProperties(found().id)}
+        >
+          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+            <path d={ANALYSIS_ICONS.properties} />
+          </svg>
+        </button>
+      )}
+    </Show>
+  );
 }
 
 /**
- * Ekstra valg i radens meny («Flere» under raden), før Slett. `row` kan være inntastingen nederst
- * (`row > ctx.count()`), som ikke er lagret.
+ * Forslagene for funksjonen i raden som har menyen åpen. Kalles én gang i `CasPanel`; menyen leser
+ * dem i `casRowMenuItems`.
  */
-export function casRowMenuItems(_ctx: CasCtx, _row: number): MenuItem[] {
-  return [];
+let suggestionsOpen: Accessor<Suggestion[] | undefined> = () => undefined;
+export function useCasRowExtras(ctx: CasCtx) {
+  // En tekst, så objektet kan flytte seg uten at det spørres på nytt.
+  const asked = createMemo(() => {
+    const at = ctx.more();
+    const found = at && isFunction(casRows()[at.row - 1]);
+    return found ? `${found.id} ${calmRevision()}` : false;
+  });
+  const [suggestions] = createResource(asked, (key) =>
+    api.suggestions(Number(key.split(" ")[0])).catch((reason) => (fail(reason), [])),
+  );
+  suggestionsOpen = () => suggestions.latest;
+}
+
+/**
+ * Ekstra valg i radens meny («Flere»), før Slett. `row` kan være inntastingen nederst
+ * (`row > ctx.count()`), som ikke er lagret og ikke eier noe objekt.
+ */
+export function casRowMenuItems(_ctx: CasCtx, row: number): MenuItem[] {
+  const slot = casRows()[row - 1];
+  const object = rowObject(slot);
+  if (!object) return [];
+  const fn = isFunction(slot);
+  // Uten ikoner, som de andre valgene i menyen.
+  const analysis: MenuItem[] = fn
+    ? [
+        ...(suggestionsOpen() ?? []).map((s) => ({
+          label: t(`suggest.${s.key}` as Key),
+          disabled: !s.available,
+          run: () => void applySuggestion(fn.id, s.key),
+        })),
+        { label: t("panel.table"), run: () => toggleTable(fn.id) },
+      ]
+    : [];
+  return [
+    ...analysis,
+    ...(object.name ? [{ label: t("row.rename"), run: () => setRenaming(object.id) }] : []),
+    { label: t("row.duplicate"), run: () => duplicateObject(object.id) },
+    { label: t("row.settings"), run: () => openProperties(object.id) },
+  ];
 }

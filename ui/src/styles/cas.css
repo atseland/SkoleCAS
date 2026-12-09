@@ -268,6 +268,52 @@
   padding: 0.25rem 0.5rem;
 }
 
+/* Radfunksjonene (spor 1R). En rad som eier et objekt, har Egenskaper ved siden av Slett; feltet
+   gir plass til begge. */
+.cas-row:has(.cas-side .cas-props) .row-body form {
+  padding-right: 68px;
+}
+
+/* Glideren under raden: én lav linje (32 px, som knappene ellers i raden). */
+.cas-row .slider .ikonknapp,
+.cas-row .slider input[type="range"] {
+  height: 32px;
+}
+
+.cas-row .slider .ikonknapp {
+  width: 32px;
+}
+
+.cas-row .slider-grense {
+  flex: none;
+  font: 400 14px/1 var(--font-mono);
+  color: var(--blekk-dempet);
+}
+
+/* Verditabellen under raden: lukkes med krysset, og rulles innenfor en lav ramme. */
+.cas-row .cas-row-table {
+  position: relative;
+  margin-top: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s, 6px);
+}
+
+.cas-row .cas-row-table-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+}
+
+.cas-row .cas-table .table-interval {
+  padding-right: 40px;
+}
+
+.cas-row .cas-table .table-scroll {
+  max-height: 220px;
+}
+
 /* Betingelsen som gjelder alle løsningene, under svaret. */
 .result-condition {
   color: var(--muted);
