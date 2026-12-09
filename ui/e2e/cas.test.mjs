@@ -437,9 +437,16 @@ describe("CAS og kalkulator i nettleseren", () => {
 
   it("sirkelverktøyet i grafikken gir én rad som eier sirkelen, og slettes raden, går sirkelen", async () => {
     await t.app("CAS");
-    // Kolonnen i CAS har bare de fire verktøyene.
+    // Kolonnen i CAS har de seks kjerneverktøyene fra Geometri (resten: se cas-tools.test.mjs).
     const column = t.page.getByRole("toolbar", { name: "Konstruksjonsverktøy" });
-    assert.deepEqual(await column.getByRole("button").allTextContents(), ["Flytt", "Punkt", "Sirkel", "Mangekant"]);
+    assert.deepEqual((await column.getByRole("button").allTextContents()).slice(0, 6), [
+      "Flytt",
+      "Punkt",
+      "Linjestykke",
+      "Mangekant",
+      "Sirkel",
+      "Vinkel",
+    ]);
     assert.equal(await t.casConstruct("Sirkel", [0, 0], [2, 0]), 1, "raden fra sirkelverktøyet");
     const [row] = await rows();
     assert.equal(row.input, "c = Sirkel(A, B)");
