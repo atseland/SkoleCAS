@@ -194,6 +194,17 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, ErrorD
 }
 
 fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
+    // Det kommandoen lager, får en rad i CAS (se `session/owned.rs`).
+    if crate::session::MAKES_OBJECTS.contains(&command) {
+        let before = host.session.begin_rows();
+        let reply = route(host, command, args);
+        host.session.end_rows(before);
+        return reply;
+    }
+    route(host, command, args)
+}
+
+fn route(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "eval_input" => {
             let a: Typed = arguments(args)?;

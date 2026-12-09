@@ -475,6 +475,8 @@ impl Session {
 }
 
 mod active;
+mod owned;
+pub(crate) use owned::MAKES_OBJECTS;
 mod rows;
 mod slider;
 mod storage;

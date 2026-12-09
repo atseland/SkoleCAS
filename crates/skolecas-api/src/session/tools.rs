@@ -83,24 +83,21 @@ impl Session {
         decimals: u8,
         act: impl FnOnce(&mut Self) -> ToolResult,
     ) -> ToolResult {
-        self.end_gesture();
-        self.construction.begin_group();
-        // Nye objekter får ikke navn som en CAS-rad alt gir en verdi.
-        let rows = crate::document::rows(&self.construction);
-        self.construction.reserve_names(crate::cas_rows::defined_names(&rows));
+        let before = self.begin_rows();
         let mut result = act(self);
-        self.construction.reserve_names(Default::default());
         if result.status == ToolStatus::Created {
             let created: Vec<ObjectId> = result.created.iter().map(|id| ObjectId(*id)).collect();
             match self.adopt(&created, decimals) {
                 Ok(kept) => result.created = kept.iter().map(|id| id.0).collect(),
                 Err(e) => {
+                    self.construction.reserve_names(Default::default());
                     self.construction.cancel_group();
                     return self.tool_result(Err(e));
                 }
             }
         }
-        self.construction.end_group();
+        // Det verktøyet laget som raden ikke eier, får egne rader.
+        self.end_rows(before);
         result
     }
 

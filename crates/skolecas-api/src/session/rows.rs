@@ -22,7 +22,7 @@ impl Session {
     }
 
     /// Endre radene og objektene de viser, som ett angresteg.
-    fn change_rows(
+    pub(super) fn change_rows(
         &mut self,
         mut rows: Vec<Row>,
         f: impl FnOnce(&mut Construction, &mut Vec<Row>) -> Result<(), GeoError>,
@@ -48,7 +48,10 @@ impl Session {
 
     /// Skriv rad `row` (fra 1) og regn den ut. Et nummer etter siste rad legger til en ny.
     pub fn cas_eval(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
-        self.end_gesture();
+        self.with_rows(|s| s.write_row(row, text, mode))
+    }
+
+    fn write_row(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
         let mut rows = document::rows(&self.construction);
         let row = row.clamp(1, rows.len() + 1);
         let text = match cas_rows::copy_outputs(text, row, &rows, &self.construction, self.cas()) {
@@ -93,7 +96,11 @@ impl Session {
     /// Som [`Self::cas_show`], men navn som ikke er definert, blir glidere hvis `sliders` sier
     /// det.
     pub fn cas_show_with(&mut self, row: usize, shown: bool, sliders: Sliders) -> CasResult {
-        self.end_gesture();
+        // Gliderne som lages, får egne rader.
+        self.with_rows(|s| s.show_row(row, shown, sliders))
+    }
+
+    fn show_row(&mut self, row: usize, shown: bool, sliders: Sliders) -> CasResult {
         let rows = document::rows(&self.construction);
         if row == 0 || row > rows.len() {
             return input_failure(msg!("cas.unknownRowUnnamed"), "");

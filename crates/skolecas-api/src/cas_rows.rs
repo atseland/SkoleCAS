@@ -469,6 +469,22 @@ impl Outcome {
     fn engine(message: Message) -> Self {
         Outcome::failed(message)
     }
+
+    /// En figurrad som er for stor til å skrives ut på nytt (en punktliste fra Python): raden
+    /// står som den er, og senere rader kan vise til den.
+    fn echo(expr: Expr) -> Self {
+        Outcome {
+            output: None,
+            status: CasStatus::Ok,
+            error: None,
+            result: Some(expr),
+            lines: Vec::new(),
+            decimal: None,
+            boolean: None,
+            note: None,
+            used: Vec::new(),
+        }
+    }
 }
 
 /// Målefunksjoner (`x(A)`, `Distance(A, B)`) regnes ut mot konstruksjonen før motoren får se
@@ -768,9 +784,11 @@ fn compute(
         let mut interpretation = None;
         let mut is_figure = false;
         let mut figure = BTreeSet::new();
+        let mut sliders = Vec::new();
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok((expr, refs, choice)) => {
                 interpretation = choice;
+                sliders = used_sliders(saved, &expr, c, &locals);
                 let latex = input_latex(&saved.input, &expr, &refs);
                 let set = skolecas_expr::is_equation_set(&expr);
                 // Før svar fra tidligere rader settes inn; de er alt på radianform.
@@ -784,7 +802,10 @@ fn compute(
                     (_, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, &definitions),
                     (Some(full), None) if figure_row(saved, full, c) => {
                         is_figure = true;
-                        let kept = run(CasMode::Keep, full.clone(), c, cas, &definitions);
+                        let kept = match size(full) > MAX_NODES {
+                            true => Outcome::echo(full.clone()),
+                            false => run(CasMode::Keep, full.clone(), c, cas, &definitions),
+                        };
                         figure_outcome(saved, kept, c, cas, &definitions)
                     }
                     (Some(full), None) => {
@@ -893,9 +914,29 @@ fn compute(
             from_figure,
             new_points: new_points(c, saved, &shown_by_rows, &mut listed_points),
             figure: is_figure,
+            object: saved.object(c).map(|o| o.id.0),
+            sliders,
         });
     }
     (out, results)
+}
+
+/// Gliderne raden bruker uten å eie dem: navn i raden som ikke er definert i en tidligere rad,
+/// og som er en glider i figuren.
+fn used_sliders(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Vec<u64> {
+    let own = saved.graphics;
+    let params: BTreeSet<&String> = match expr {
+        Expr::Assign { params: Some(p), .. } => p.iter().collect(),
+        _ => BTreeSet::new(),
+    };
+    expr.free_symbols()
+        .iter()
+        .filter(|n| !params.contains(n) && !locals.contains_key(n.as_str()))
+        .filter_map(|n| c.find(n))
+        .filter(|id| Some(*id) != own)
+        .filter(|id| c.get(*id).is_some_and(|o| o.slider.is_some()))
+        .map(|id| id.0)
+        .collect()
 }
 
 /// «Fra figuren: a = 1, f(x) = x²»: tall med verdi, funksjoner med definisjon og andre objekter
@@ -1279,10 +1320,19 @@ fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
             free.contains("y") || free.contains("z")
         }
         Expr::Call { name, .. } => {
-            !commands::named(name).any(|r| r.op.owner() == commands::Owner::Cas)
+            drawn_by_cas(name)
+                || !commands::named(name).any(|r| r.op.owner() == commands::Owner::Cas)
         }
         _ => true,
     }
+}
+
+/// CAS-kommandoene som svarer med løsningene og også tegnes: `Nullpunkt(f)`, `Ekstremalpunkt(f)`
+/// og `Tangent(1, f)` (`Skjæring(f, g)` er en konstruksjon og tegnes alltid). Svaret er motorens;
+/// punktene eller linjen i grafikken eies av raden.
+fn drawn_by_cas(name: &str) -> bool {
+    use skolecas_expr::commands::CasOp as C;
+    commands::named(name).any(|r| matches!(r.op, Op::Cas(C::Roots | C::Extremum | C::Tangent)))
 }
 
 /// Kan objektet tegnes? Tall, matriser, tekst uten plass og lister uten punkter kan ikke; en
@@ -1633,6 +1683,97 @@ pub(crate) fn withdraw_with_points(
     Ok(())
 }
 
+// Hvert objekt har en rad.
+
+/// Det raden som viser `id`, eier: objektet, det teksten lager i tillegg ([`companions`]) og de
+/// frie punktene det er laget av («Nye punkter»).
+fn owned_with(c: &Construction, rows: &[Row], id: ObjectId) -> Vec<ObjectId> {
+    let mut owned = vec![id];
+    owned.extend(companions(c, rows, id));
+    owned.extend(free_points_of(c, id));
+    owned
+}
+
+/// Objektene radene eier, se [`owned_with`].
+pub(crate) fn owned(c: &Construction, rows: &[Row]) -> BTreeSet<ObjectId> {
+    let shown: Vec<ObjectId> = rows.iter().filter_map(|r| r.object(c)).map(|o| o.id).collect();
+    shown.into_iter().flat_map(|id| owned_with(c, rows, id)).collect()
+}
+
+/// Objektene i `made` (laget av Python, regnearket, dupliser, forslag, glidere …) som ingen rad
+/// eier, får hver sin figurrad som viser dem, i rekkefølgen de ble laget. Ingenting slettes; et
+/// objekt som ikke kan skrives som en rad, står uten.
+pub(crate) fn give_rows(c: &Construction, rows: &mut Vec<Row>, made: &[ObjectId]) {
+    let mut owned = owned(c, rows);
+    for &id in made {
+        if owned.contains(&id) || c.get(id).is_none() {
+            continue;
+        }
+        let Some(input) = all_solutions_input(c, id).or_else(|| object_row_input(c, id).ok())
+        else {
+            continue;
+        };
+        rows.push(Row {
+            input,
+            mode: CasMode::Exact,
+            graphics: Some(id),
+            interpretation: None,
+            flipped: false,
+        });
+        owned.extend(owned_with(c, rows, id));
+    }
+}
+
+/// Den første av løsningene fra et analyseforslag (`A = Nullpunkt(f, 1)`, `D = GrafSkjæring(f,
+/// g, 1)`) skrevet som raden som lager alle: `Nullpunkt(f)`, `Skjæring(f, g)`. Raden svarer med
+/// løsningene og eier punktene ([`companions`]). `None` for alt annet.
+fn all_solutions_input(c: &Construction, id: ObjectId) -> Option<String> {
+    let object = c.get(id)?;
+    let expr = c.definition_expr(id).ok()?;
+    let Expr::Call { name, args } = value_of(&expr, &object.name)? else { return None };
+    let (first, rest) = args.split_last()?;
+    if *first != Expr::int(1) {
+        return None;
+    }
+    let tagged = |op: &Op, tag: &str| matches!(op, Op::Construction { tag: t, .. } if *t == tag);
+    let call = if drawn_by_cas(name) {
+        Expr::call(name.clone(), rest.to_vec())
+    } else if commands::named(name).any(|r| tagged(&r.op, "GraphIntersection")) {
+        let typed = commands::COMMANDS.iter().find(|r| tagged(&r.op, "Intersection"))?;
+        Expr::call(commands::norwegian(typed.op), rest.iter().take(2).cloned().collect())
+    } else {
+        return None;
+    };
+    Some(to_text(&call))
+}
+
+/// Definisjonene til objektene radene viser, slik de er nå; til [`follow_definitions`].
+pub(crate) fn shown_definitions(c: &Construction, rows: &[Row]) -> BTreeMap<ObjectId, Expr> {
+    rows.iter()
+        .filter_map(|r| r.graphics)
+        .filter_map(|id| Some((id, c.definition_expr(id).ok()?)))
+        .collect()
+}
+
+/// Radene som viser et objekt som har fått en ny definisjon utenfor CAS (Python sender samme
+/// serie på nytt, tabellen skriver listen), skrives om, så raden fortsatt er kilden. Bare objekter
+/// som er endret siden `before`; en rad med radlokale navn står ellers urørt.
+pub(crate) fn follow_definitions(
+    c: &Construction,
+    rows: &mut [Row],
+    before: &BTreeMap<ObjectId, Expr>,
+) {
+    for row in rows.iter_mut() {
+        let Some(id) = row.graphics else { continue };
+        let Some(old) = before.get(&id) else { continue };
+        if c.definition_expr(id).is_ok_and(|now| now != *old)
+            && let Ok(text) = object_row_input(c, id)
+        {
+            row.input = text;
+        }
+    }
+}
+
 /// «Nye punkter: A = (0, 0), B = (4, 0)» under raden som viser et objekt laget av frie punkter
 /// ingen rad viser. Et punkt står under den første raden som bruker det; `listed` er punktene
 /// som alt står under en rad.
@@ -1874,5 +2015,11 @@ fn figure_row(saved: &Row, expr: &Expr, c: &Construction) -> bool {
                 | K::Locus
         )
     );
-    figure && matches!(value_of(expr, name).unwrap_or(expr), Expr::Call { .. })
+    let value = value_of(expr, name).unwrap_or(expr);
+    // En punktliste (fra Python, regnearket eller statistikken) står som den er skrevet.
+    let points = kind == Some(K::List)
+        && matches!(value, Expr::List(items) if items.iter().all(|i| matches!(i, Expr::Tuple(_))));
+    // `Tangent(1, f)` svarer med likningen fra motoren, selv om den tegnes.
+    let construction = matches!(value, Expr::Call { name, .. } if !drawn_by_cas(name));
+    points || (figure && construction)
 }

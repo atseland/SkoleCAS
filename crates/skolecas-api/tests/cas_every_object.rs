@@ -1,0 +1,232 @@
+//! Hvert objekt har en rad (docs/en-flate.md, spor 0R): det Python, regnearket, statistikken,
+//! dupliser, forslagene og «Lag glidere» lager, får en figurrad i samme angresteg. Raden eier
+//! objektet med id, leses inn igjen til det samme, og ingenting eleven har laget slettes.
+
+use serde_json::{Value, json};
+use skolecas_api::rpc::call;
+use skolecas_api::{CasMode, CasResult, CasRowDto, Host};
+
+fn rows(host: &Host) -> Vec<CasRowDto> {
+    host.session.cas_rows()
+}
+
+fn ids(host: &Host) -> Vec<u64> {
+    let mut ids: Vec<u64> = host.session.construction().objects().map(|o| o.id.0).collect();
+    ids.sort_unstable();
+    ids
+}
+
+/// Objektene ingen rad viser eller eier via teksten: tomt når regelen holder.
+fn without_row(host: &Host) -> Vec<String> {
+    let c = host.session.construction();
+    let shown: Vec<u64> = rows(host).iter().filter_map(|r| r.object).collect();
+    c.objects()
+        .filter(|o| !shown.contains(&o.id.0))
+        // Et punkt et vist objekt er laget av, eller det teksten lager i tillegg, står under raden.
+        .filter(|o| !c.objects().any(|p| shown.contains(&p.id.0) && p.parents().contains(&o.id)))
+        .filter(|o| !o.parents().iter().any(|p| shown.contains(&p.0)))
+        .map(|o| o.name.clone())
+        .collect()
+}
+
+fn eval(host: &mut Host, text: &str) -> CasRowDto {
+    let next = rows(host).len() + 1;
+    match host.session.cas_eval(next, text, CasMode::Exact) {
+        CasResult::Ok { row } => *row,
+        other => panic!("{text}: {other:?}"),
+    }
+}
+
+/// Radene skrevet inn i en ny økt gir de samme objektene, med samme type og verdi.
+fn reads_back(host: &Host) {
+    let mut fresh = Host::new(None);
+    for row in rows(host) {
+        let next = rows(&fresh).len() + 1;
+        let r = fresh.session.cas_eval(next, &row.input, row.mode);
+        assert!(matches!(r, CasResult::Ok { .. }), "{}: {r:?}", row.input);
+    }
+    let describe = |h: &Host| {
+        let c = h.session.construction();
+        let mut all: Vec<String> =
+            c.objects().map(|o| format!("{} {:?} {:?}", o.name, o.kind, o.value)).collect();
+        all.sort();
+        all
+    };
+    assert_eq!(describe(&fresh), describe(host));
+}
+
+fn points(n: usize) -> Value {
+    (0..n).map(|i| json!([i as f64 / 7.0, (i as f64 / 3.0).sin()])).collect()
+}
+
+#[test]
+fn python_point_list_and_polyline_get_one_row_each_in_one_undo_step() {
+    let mut host = Host::new(None);
+    let sent = json!({ "series": [
+        { "name": "data", "kind": "points", "points": [[1.5, 2.25], [0.1, 0.3], [0.5, 2.0]] },
+        { "name": "kurve", "kind": "line", "points": [[0.0, 0.0], [1.0, 1.0]] },
+    ]});
+    call(&mut host, "python_to_graphics", sent).unwrap();
+    let all = rows(&host);
+    let inputs: Vec<&str> = all.iter().map(|r| r.input.as_str()).collect();
+    assert_eq!(
+        inputs,
+        [
+            "data := {(1.5, 2.25), (0.1, 0.3), (0.5, 2)}",
+            "kurve := {(0, 0), (1, 1)}",
+            "kurveLinje := Polylinje(kurve)"
+        ]
+    );
+    assert!(all.iter().all(|r| r.object.is_some() && r.error.is_none()), "{all:#?}");
+    assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
+    reads_back(&host);
+    // Ett angresteg tar objektene og radene, og gjør om gir begge tilbake.
+    assert!(host.session.undo());
+    assert!(rows(&host).is_empty() && ids(&host).is_empty());
+    assert!(host.session.redo());
+    assert_eq!(rows(&host).len(), 3);
+    assert_eq!(ids(&host).len(), 3);
+}
+
+#[test]
+fn python_sending_the_same_series_again_rewrites_its_row() {
+    let mut host = Host::new(None);
+    let send = |host: &mut Host, y: f64| {
+        let sent = json!({ "series": [{ "name": "data", "kind": "points", "points": [[1.0, y]] }]});
+        call(host, "python_to_graphics", sent).unwrap();
+    };
+    send(&mut host, 2.0);
+    send(&mut host, 5.0);
+    let inputs: Vec<String> = rows(&host).into_iter().map(|r| r.input).collect();
+    assert_eq!(inputs, ["data := {(1, 5)}"]);
+    reads_back(&host);
+}
+
+#[test]
+fn a_long_python_list_is_one_figure_row_without_an_answer() {
+    let mut host = Host::new(None);
+    let sent = json!({ "series": [{ "name": "stor", "kind": "line", "points": points(2_000) }]});
+    call(&mut host, "python_to_graphics", sent).unwrap();
+    let all = rows(&host);
+    assert_eq!(all.len(), 2);
+    assert!(all[0].figure && all[0].error.is_none(), "{:?}", all[0].error);
+    reads_back(&host);
+}
+
+/// Grensen: 5000 punkter med full presisjon er lenger enn en rad kan være (200 000 tegn). Raden
+/// står med feilen, men eier fortsatt listen, og ingenting er slettet.
+#[test]
+fn the_largest_python_list_keeps_its_object_when_the_row_is_too_long() {
+    let mut host = Host::new(None);
+    let sent = json!({ "series": [{ "name": "stor", "kind": "points", "points": points(5_000) }]});
+    call(&mut host, "python_to_graphics", sent).unwrap();
+    let all = rows(&host);
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].error.as_ref().map(|e| e.code.as_str()), Some("parse.tooLong"));
+    assert!(all[0].object.is_some());
+    assert!(host.session.cas_delete(1));
+    assert!(ids(&host).is_empty());
+}
+
+#[test]
+fn duplicate_and_suggestions_get_rows_and_roots_are_one_row() {
+    let mut host = Host::new(None);
+    let f = eval(&mut host, "f(x) := x^3 - 4x").object.expect("f vises");
+    call(&mut host, "apply_suggestion", json!({ "id": f, "key": "roots" })).unwrap();
+    // Tre nullpunkter fra ett forslag er én rad; de to andre går med den.
+    assert_eq!(rows(&host).len(), 2, "{:#?}", rows(&host));
+    let a = eval(&mut host, "P := (1, 2)").object.unwrap();
+    call(&mut host, "duplicate_object", json!({ "id": a })).unwrap();
+    let all = rows(&host);
+    assert_eq!(all.len(), 4, "{all:#?}");
+    assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
+    reads_back(&host);
+    // Slett raden med nullpunktene: alle tre går.
+    let before = ids(&host).len();
+    assert!(host.session.cas_delete(2));
+    assert_eq!(ids(&host).len(), before - 3);
+}
+
+#[test]
+fn sheet_list_and_regression_get_rows() {
+    let mut host = Host::new(None);
+    host.session.sheet_paste("A1", "1\t3\n2\t5\n3\t7").unwrap();
+    let made = call(&mut host, "sheet_make_list", json!({ "range": "A1:B3", "points": true }));
+    made.unwrap();
+    call(&mut host, "stats_to_graphics", json!({ "range": "A1:B3", "model": "linear" })).unwrap();
+    let inputs: Vec<String> = rows(&host).into_iter().map(|r| r.input).collect();
+    assert_eq!(inputs.len(), 3, "{inputs:?}");
+    assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
+}
+
+#[test]
+fn make_sliders_gives_each_slider_a_row_that_the_function_row_uses() {
+    let mut host = Host::new(None);
+    eval(&mut host, "f(x) := a x^2 + b");
+    let r = call(&mut host, "cas_show", json!({ "row": 1, "shown": true, "createSliders": true }));
+    r.unwrap();
+    let all = rows(&host);
+    let inputs: Vec<&str> = all.iter().map(|r| r.input.as_str()).collect();
+    assert_eq!(inputs, ["f(x) := a x^2 + b", "a := 1", "b := 1"]);
+    assert_eq!(all[0].sliders, [all[1].object.unwrap(), all[2].object.unwrap()]);
+    assert!(all[1].sliders.is_empty());
+    assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
+}
+
+#[test]
+fn a_shown_row_without_a_name_has_its_object_id() {
+    let mut host = Host::new(None);
+    let row = eval(&mut host, "x^2 + y^2 = 9");
+    let id = row.object.expect("vist");
+    assert!(host.session.object(id).is_some());
+}
+
+fn point_names(host: &Host) -> Vec<String> {
+    let c = host.session.construction();
+    c.objects()
+        .filter(|o| o.kind == skolecas_geo::ObjectKind::Point)
+        .map(|o| o.name.clone())
+        .collect()
+}
+
+/// R6: CAS-kommandoene som svarer med løsninger, tegner også, ved Enter. Svaret er motorens, og
+/// punktene følger funksjonen og går med raden.
+#[test]
+fn roots_extrema_and_tangent_answer_and_are_drawn_on_enter() {
+    let mut host = Host::new(None);
+    eval(&mut host, "f(x) := x^2 - 1");
+    let answers: Vec<(String, bool)> = ["Nullpunkt(f)", "Ekstremalpunkt(f)", "Tangent(1, f)"]
+        .into_iter()
+        .map(|t| {
+            let r = eval(&mut host, t);
+            assert!(r.error.is_none() && !r.figure, "{t}: {r:?}");
+            (r.output.map(|o| o.text).unwrap_or_default(), r.shown)
+        })
+        .collect();
+    assert_eq!(answers[0], ("x = -1 ∨ x = 1".to_owned(), true));
+    assert!(answers[1].1 && answers[1].0.contains("(0, -1)"), "{answers:?}");
+    assert_eq!(answers[2], ("y = 2*x - 2".to_owned(), true));
+    assert_eq!(point_names(&host).len(), 3);
+    assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
+    // Ny funksjon: punktene flytter seg.
+    host.session.cas_eval(1, "f(x) := x^2 - 4", CasMode::Exact);
+    let c = host.session.construction();
+    let a = c.get(c.find("A").unwrap()).unwrap();
+    assert_eq!(format!("{:?}", a.value), "Point(Point2 { x: -2.0, y: 0.0 })");
+    reads_back(&host);
+    // Slett raden med nullpunktene: begge punktene går.
+    assert!(host.session.cas_delete(2));
+    assert_eq!(point_names(&host).len(), 1);
+}
+
+#[test]
+fn intersections_from_the_analysis_menu_are_one_row_like_typed() {
+    let mut host = Host::new(None);
+    let f = eval(&mut host, "f(x) := x^2 - 1").object.unwrap();
+    eval(&mut host, "g(x) := x + 1");
+    call(&mut host, "apply_suggestion", json!({ "id": f, "key": "intersections" })).unwrap();
+    let inputs: Vec<String> = rows(&host).into_iter().map(|r| r.input).collect();
+    assert_eq!(inputs.last().map(String::as_str), Some("Skjæring(f, g)"), "{inputs:?}");
+    assert_eq!(point_names(&host).len(), 2);
+    reads_back(&host);
+}
