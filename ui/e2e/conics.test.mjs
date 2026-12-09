@@ -138,18 +138,16 @@ describe("Kjeglesnitt og 3D", () => {
     await t.type("S = Skjæring(Plan(A, B, C), Linje(D, E))");
     await t.type("u = Vektor(1, 2, 3)");
 
-    // Et skrevet punkt kan gjøres om til vektor og tilbake fra menyen.
+    // Et skrevet punkt kan gjøres om til vektor og tilbake fra menyen på CAS-raden, og raden
+    // skrives om til den nye formen.
     await t.type("Q = (1, 1, 1)");
-    const toggle = async (item) => {
-      await t.idle();
-      const { text } = await t.named("Q");
-      await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
-      await t.page.getByRole("menuitem", { name: item }).click();
-    };
-    await toggle("Gjør om til vektor");
+    const row = (await t.casRows()).findIndex((r) => r.defines === "Q") + 1;
+    assert.ok(row > 0, "raden til Q");
+    await t.casMenuItem(row, "Gjør om til vektor");
     await t.until(async () => (await t.named("Q")).kind === "vector3", "vektoren");
     assert.equal((await t.named("Q")).text, "Q = Vektor(1, 1, 1)");
-    await toggle("Gjør om til punkt");
+    assert.match((await t.casRows())[row - 1].input, /Vektor\(1, 1, 1\)/);
+    await t.casMenuItem(row, "Gjør om til punkt");
     await t.until(async () => (await t.named("Q")).kind === "point3", "punktet");
 
     // Objektlisten i 3D virker fortsatt, og har de nye objektene.

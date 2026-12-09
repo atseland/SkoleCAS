@@ -109,12 +109,15 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
   });
 
   // I 3D, der Egenskaper før var en visning i Utforsk; nå er det dialogen fra CAS-raden, som i planet.
+  // Dialoger tar ikke Ctrl+S (`shortcuts` i App.tsx), så den lukkes med «Ferdig» før lagringen.
   it("bildetekst skrevet i Egenskaper kommer med når dokumentet lagres", async () => {
     await t.app("3D");
     await t.type("A = (1, 2, 3)");
     const box = await properties("A");
     await box.getByRole("textbox", { name: "Bildetekst" }).fill("skrevet, ikke forlatt");
-    // Feltet beholder fokus; lagring skal likevel ta med teksten.
+    // Feltet har ikke mistet fokus før «Ferdig»; teksten skal likevel med.
+    await box.getByRole("button", { name: "Ferdig" }).click();
+    await t.closed(box);
     await t.rpc("test_set_dialog_path", { name: "bildetekst.skcas" });
     await t.page.keyboard.press("Control+s");
     await t.until(async () => (await t.page.title()) === "bildetekst – SkoleCAS", "lagringen");

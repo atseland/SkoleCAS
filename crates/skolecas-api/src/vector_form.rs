@@ -18,10 +18,11 @@ struct Form {
 }
 
 impl Session {
-    /// Gjør et punkt i rommet til en vektor (`true`) eller omvendt, som ett angresteg.
+    /// Gjør et punkt i rommet til en vektor (`true`) eller omvendt, som ett angresteg. CAS-raden
+    /// som eier objektet, skrives om til den nye formen (`with_rows`), så raden fortsatt er kilden.
     pub fn set_vector_form(&mut self, id: u64, vector: bool) -> InputResult {
-        self.end_gesture();
-        match self.construction.set_vector_form(ObjectId(id), vector) {
+        let changed = self.with_rows(|s| s.construction.set_vector_form(ObjectId(id), vector));
+        match changed {
             Ok(()) => match self.object(id) {
                 Some(object) => InputResult::Ok { object: Box::new(object) },
                 None => self.failed(&skolecas_geo::GeoError::UnknownObject(ObjectId(id))),

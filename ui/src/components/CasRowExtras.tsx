@@ -1,13 +1,15 @@
 // Radfunksjonene i CAS-loggen (bølge 1R): det eleven kunne gjøre med et objekt i Utforsk, gjøres fra
 // raden som eier objektet (`rowObject`). Under svaret: merknader om søket, glideren og
 // verditabellen. I høyre kolonne: Egenskaper. I radens meny («Flere»): forslagene (nullpunkter,
-// ekstremalpunkt …), Derivert, Integral, verditabell, form på kjeglesnitt, gi nytt navn, dupliser
-// og egenskaper. Tastene F2 og Ctrl/Cmd+D på raden (`casRowKeys`).
+// ekstremalpunkt …), Derivert, Integral, verditabell, form på kjeglesnitt, punkt eller vektor i
+// rommet, gi nytt navn, dupliser og egenskaper. Tastene F2 og Ctrl/Cmd+D på raden (`casRowKeys`).
 import { createMemo, createResource, createSignal, type Accessor, Show } from "solid-js";
 import { api, type CasRow as CasRowDto, type ObjectDto, type Suggestion } from "../api";
 import { conicApi } from "../conicApi";
 import { onNewDocument } from "../documentScope";
-import { t, type Key } from "../i18n";
+import { errorText, t, type Key } from "../i18n";
+import { spaceApi } from "../spaceApi";
+import { inform } from "../toast";
 import { ANALYSIS_ICONS, applySuggestion, duplicateObject } from "../objectActions";
 import { openProperties, setRenaming } from "../selection";
 import { calmRevision, casRows, change, fail } from "../state";
@@ -139,6 +141,12 @@ function derive(ctx: CasCtx, fn: ObjectDto) {
   ctx.append(`${name}(${variable}) := Derivert(${fn.name})`, "exact");
 }
 
+/** Gjør punktet i rommet `id` om til vektor (`true`) eller tilbake. */
+async function showAsVector(id: number, vector: boolean) {
+  const result = await change(spaceApi.vectorForm(id, vector));
+  if (result?.status === "error") inform(() => errorText(result), "error");
+}
+
 /**
  * Ekstra valg i radens meny («Flere»), før Slett. `row` kan være inntastingen nederst
  * (`row > ctx.count()`), som ikke er lagret og ikke eier noe objekt.
@@ -170,6 +178,15 @@ export function casRowMenuItems(ctx: CasCtx, row: number): MenuItem[] {
           {
             label: t(conic.general ? "conic.standard" : "conic.general"),
             run: () => void change(conicApi.form(object.id, !conic.general)),
+          },
+        ]
+      : []),
+    // Et punkt i rommet kan gjøres om til vektor og tilbake; motoren skriver raden om.
+    ...(object.vectorForm != null
+      ? [
+          {
+            label: t(object.vectorForm ? "space.asPoint" : "space.asVector"),
+            run: () => void showAsVector(object.id, !object.vectorForm),
           },
         ]
       : []),

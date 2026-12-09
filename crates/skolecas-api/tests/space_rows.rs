@@ -3,7 +3,9 @@
 //! slette raden fjerner alt handlingen laget. Skrevne 3D-objekter vises ved Enter, og en rad som
 //! viser et fritt punkt i rommet, følger punktet når det dras.
 
-use skolecas_api::{CasMode, CasResult, Session, SpaceToolClick, ToolResult, ToolStatus};
+use skolecas_api::{
+    CasMode, CasResult, InputResult, Session, SpaceToolClick, ToolResult, ToolStatus,
+};
 use skolecas_geo::{GeoValue, SpaceValue};
 use std::collections::BTreeMap;
 
@@ -243,4 +245,27 @@ fn a_row_follows_a_dragged_point_in_space() {
     let input = s.cas_rows()[0].input.clone();
     s.cas_eval(1, &input, CasMode::Exact);
     assert_eq!(value(&s), moved);
+}
+
+#[test]
+fn the_row_follows_a_point_turned_into_a_vector_and_back() {
+    let mut s = Session::new();
+    eval(&mut s, "Q := (1, 1, 1)");
+    let kind = |s: &Session| {
+        format!("{:?}", s.construction().get(skolecas_geo::ObjectId(id(s, "Q"))).unwrap().kind)
+    };
+    let point = kind(&s);
+    assert!(matches!(s.set_vector_form(id(&s, "Q"), true), InputResult::Ok { .. }));
+    assert_eq!(s.cas_rows()[0].input, "Q := Vektor(1, 1, 1)");
+    let vector = kind(&s);
+    assert_ne!(vector, point);
+    // Ett angresteg gir punktet og raden tilbake.
+    assert!(s.undo());
+    assert_eq!((s.cas_rows()[0].input.as_str(), kind(&s)), ("Q := (1, 1, 1)", point.clone()));
+    assert!(s.redo());
+    // Raden er kilden: regnes den ut på nytt, blir Q stående som vektor.
+    s.cas_eval(1, "Q := Vektor(1, 1, 1)", CasMode::Exact);
+    assert_eq!(kind(&s), vector);
+    assert!(matches!(s.set_vector_form(id(&s, "Q"), false), InputResult::Ok { .. }));
+    assert_eq!((s.cas_rows()[0].input.as_str(), kind(&s)), ("Q := (1, 1, 1)", point));
 }
